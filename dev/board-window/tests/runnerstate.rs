@@ -116,6 +116,26 @@ fn a_gate_note_says_room_and_next_look() {
 }
 
 #[test]
+fn a_note_from_an_earlier_pause_is_not_this_pauses_room() {
+    let t = Tools::new("oldnote");
+    let case = Case::new(BOTH);
+    let all = case.read(&t, &[
+        "Build paused: 80 % of the window used. Room about 13:25",
+        "2026-11-09 13:08 [bugs]   goes on: no ticket waits",
+        "2026-11-09 13:40 [bugs] paused by the usage gate; looking again in 30 min",
+    ]);
+    let pause = of(&all, "bugs").paused.clone().unwrap();
+    assert_eq!((pause.until.as_str(), pause.next_look.as_str()), ("", "14:10"));
+    // a note after the last "goes on" still counts
+    let all = case.read(&t, &[
+        "2026-11-09 13:08 [bugs]   goes on: no ticket waits",
+        "Build paused: 80 % of the window used. Room about 13:25",
+        "2026-11-09 13:40 [bugs] paused by the usage gate; looking again in 30 min",
+    ]);
+    assert_eq!(of(&all, "bugs").paused.clone().unwrap().until, "13:25");
+}
+
+#[test]
 fn the_whole_week_pauses_the_feature_runner_not_at_all() {
     let t = Tools::new("whole");
     let mut case = Case::new(BOTH);

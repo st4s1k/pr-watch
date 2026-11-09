@@ -121,8 +121,9 @@ fn the_fix_session_never_takes_the_pr_while_your_session_waits_at_a_prompt() {
     std::fs::remove_file(file).unwrap();
     holder(&w, "idle");
     check(&w, T10);
+    // the session starts in a host of its own: under load its record shows a moment after the check
     assert!(
-        w.session(FIX).is_some(),
+        common::wait(|| w.session(FIX).is_some()),
         "it takes the PR once the prompt is answered"
     );
 }

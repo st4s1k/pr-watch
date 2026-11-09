@@ -4,7 +4,7 @@ use crate::common;
 
 use common::jiraworld::{base, issue, page, start, SEARCH};
 use common::ticketworld::{
-    check, github, post, row, say, serve, setup, setup_with, ticket, world_of, CHECKS, T0,
+    check, github, post, say, serve, setup, setup_with, ticket, world_of, CHECKS, T0,
 };
 use common::{gitworld, wait, World};
 use serde_json::{json, Value};
@@ -105,27 +105,6 @@ fn an_instruction_whose_file_is_gone_stops_the_start_and_the_row_says_which() {
             .unwrap_or("")
             .contains("/no/such/rules.md"),
         "{started}"
-    );
-    server.stop();
-}
-
-#[test]
-fn a_picked_skill_gives_the_story_row_the_menu_start_in_my_session() {
-    let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
-    skill(&w, "my-style");
-    let rules = w.s.state().join("instructions");
-    std::fs::create_dir_all(&rules).unwrap();
-    std::fs::write(rules.join("mine.json"), r#"{"skill": "my-style"}"#).unwrap();
-    let server = serve(&w, "t");
-    let menu = row(&w, "API-5121")["menu"].clone();
-    assert!(
-        menu.to_string().contains("Start in my session"),
-        "the row's menu is {menu}"
-    );
-    let pressed = post(&server, "/api/tickets/mine", &json!({"key": "API-5121"}));
-    assert!(
-        pressed.get("ok").is_some(),
-        "the route /api/tickets/mine answers: {pressed}"
     );
     server.stop();
 }

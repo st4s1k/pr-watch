@@ -131,7 +131,6 @@ fn a_session_is_exported_as_the_turns_of_its_claude_log() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-author-names: the card gives the login as the display name; the Recent list is not kept"]
 fn a_card_names_the_opener_by_display_name() {
     let s = Sandbox::new(PRW);
     s.config(r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);

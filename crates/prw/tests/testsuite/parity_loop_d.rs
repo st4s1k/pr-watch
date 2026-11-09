@@ -9,7 +9,7 @@ use testkit::Sandbox;
 use common::loopworld::{check_once, get, serve, world, CONFIG};
 
 #[test]
-#[ignore = "gap, item rust-parity-page-fields: the status has no github block (kind, hosts, asOf, triedAt) for the cover"]
+#[ignore = "gap, item parity-page-fields: the status has no github block (kind, hosts, asOf, triedAt) for the cover"]
 fn the_status_gives_the_time_of_the_last_try_of_the_page_s_own_health() {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);
@@ -21,7 +21,7 @@ fn the_status_gives_the_time_of_the_last_try_of_the_page_s_own_health() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-page-fields: the question has no costs list (what a review used on this computer)"]
+#[ignore = "gap, item parity-page-fields: the question has no costs list (what a review used on this computer)"]
 fn raising_the_workers_past_four_asks_first_and_says_what_a_review_cost() {
     let s = Sandbox::new(PRW);
     s.config(r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}], "auto_review": {"on": true, "at_once": {"prs": 4, "mine": 1}}}"#);
@@ -38,7 +38,6 @@ fn raising_the_workers_past_four_asks_first_and_says_what_a_review_cost() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-page-fields: the interval fields are fixed pick lists, the old time field took any number typed"]
 fn a_time_field_takes_a_number_typed_in_minutes() {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);
@@ -55,7 +54,7 @@ fn a_time_field_takes_a_number_typed_in_minutes() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-page-fields: the Rules list has no locked row for a repo own Auto review switch"]
+#[ignore = "gap, item parity-page-fields: the Rules list has no locked row for a repo own Auto review switch"]
 fn the_repo_s_own_rule_is_a_row_of_the_rules_list() {
     let s = Sandbox::new(PRW);
     s.config(r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders", "auto_review": false}]}"#);

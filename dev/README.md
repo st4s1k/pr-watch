@@ -199,6 +199,9 @@ in by `inbox-take` at the next pass (no stop needed). Found 2026-10-07: an item 
 through and the queue lost an item, so a count that differs removes what was written and nothing moves. A new item has
 the personal and company strings of `tests/strings.sh` put out of it (`runner/ts/stringscrub.ts`). `--lane refactor` refuses an item with no `Gain:` line holding a number (`--force` passes it).
 
+A need is `Needs: item <id> done`. `Needs: item <id>#<N> done` waits for part N of an item built in parts.
+`queue-add` refuses an N above the item's parts. A need on the whole item beside it wins.
+
 `run-queue.sh overlap <item>` lists the queued items that name the same files. The groom session runs it for each new
 item and folds it with one it names only when both change the same code for the same goal, or ask the same thing. A file both only name (run-queue.sh, README, DECISIONS, CHANGELOG, a mod.rs, lib.rs or main.rs list) is no reason. Items linked by Needs stay apart. `queue-add` asks for no `Speeds:` line; the comfort check ended on 2026-11-07 (DECISIONS: "the hold has ended, so queue-add asks for no \"Speeds:\" line and comfort no longer goes to `later/` by default").
 
@@ -308,6 +311,7 @@ A VIP waits for the items it needs. Each item it needs counts as VIP too, all th
 2026-11-03: "if an item has dependecies, and becomes vip, it's deps become vip, and their deps become vip and so on").
 The queue is read, and the lift is worked out then. It is never written as marks. Unmark the top item and its needs go
 back to their places (`runner/ts/vipneeds.ts`, `board-window/src/reader/vipneeds.rs`).
+A need may be `<id>#<N>`: it is met once part N of that item is built, and the lift stops then (2026-11-09).
 
 ## The tests runner (2026-10-22)
 

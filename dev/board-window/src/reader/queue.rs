@@ -9,6 +9,7 @@ use super::buildcosts::{price, Built};
 use super::holds::{PAUSE_ROWS, RUNNERS};
 use super::items::{self, dots_off, same_title, Item, Kind, Listed, Size};
 use super::order;
+use super::parts;
 use super::vipneeds::{self, Lift, Lifter};
 use super::runner::Runner;
 use super::stages::StageName;
@@ -92,8 +93,8 @@ enum At {
     Done,
 }
 
-/// Every item by id, in any lane and any state: its title and where it is. A done one wins
-type Known = HashMap<String, (String, At)>;
+/// Every item by id, in any lane and any state: its fields and where it is. A done one wins
+type Known = HashMap<String, (Item, At)>;
 
 /// The items of the five lanes' folders (queued, parked, later, done), their fields only
 fn known(kept: &mut Kept, queue: &Path) -> Known {
@@ -102,7 +103,7 @@ fn known(kept: &mut Kept, queue: &Path) -> Known {
         for (dir, at) in [("", At::Queued), ("parked/", At::Parked), ("later/", At::Later), ("done/", At::Done)] {
             for (item, _, _) in items::fields_in(kept, queue, &format!("{dir}{id}")).rows {
                 if all.get(&item.id).is_none_or(|(_, was)| *was != At::Done) {
-                    all.insert(item.id, (item.title, at));
+                    all.insert(item.id.clone(), (item, at));
                 }
             }
         }
@@ -111,14 +112,28 @@ fn known(kept: &mut Kept, queue: &Path) -> Known {
 }
 
 /// "waits for <title>": a need in the queue or parked says its title, one in later or in no folder "<title or id>: not in the
-/// queue"; the parts joined by " · "
-fn wait_words(ids: &[String], known: &Known) -> String {
-    let part = |id: &String| match known.get(id) {
-        Some((title, At::Queued | At::Parked)) => title.clone(),
-        Some((title, _)) => format!("{title}: not in the queue"),
-        None => format!("{id}: not in the queue"),
+/// queue"; a part need says its part ("<head>, part 5 of 8"); the parts joined by " · ". `text_of`: a queued, parked or later
+/// item's text by id
+fn wait_words(needs: &[String], known: &Known, mut text_of: impl FnMut(&str) -> Option<String>) -> String {
+    let mut part = |need: &String| {
+        let (id, n) = parts::need_of(need);
+        let Some((item, at)) = known.get(id) else { return format!("{need}: not in the queue") };
+        let title = match n {
+            Some(n) => {
+                let total = parts::total_of_item(item.content.len(), &text_of(id).unwrap_or_default());
+                parts::part_title(&parts::head_of(&item.title), n, total, "")
+            }
+            None => item.title.clone(),
+        };
+        if matches!(at, At::Queued | At::Parked) { title } else { format!("{title}: not in the queue") }
     };
-    format!("waits for {}", ids.iter().map(part).collect::<Vec<_>>().join(" · "))
+    format!("waits for {}", needs.iter().map(&mut part).collect::<Vec<_>>().join(" · "))
+}
+
+/// An item's text, the first of its files, when it is not done (a done item's needs are met whole)
+fn text_in(kept: &mut Kept, queue: &Path, known: &Known, id: &str) -> Option<String> {
+    let (item, _) = known.get(id).filter(|(_, at)| *at != At::Done)?;
+    kept.read(&queue.join(item.content.first()?))
 }
 
 /// A row of an item: its fields, its text and the spec its text names when that file is there
@@ -193,9 +208,17 @@ fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str,
         }
         let mut r = row(item, md, tools, rows.len() + 1);
         if let Some(known) = known_of.as_ref() {
-            let unmet: Vec<String> = item.needs.iter().filter(|id| known.get(*id).is_none_or(|(_, at)| *at != At::Done)).cloned().collect();
+            let done = |id: &str| known.get(id).is_some_and(|(_, at)| *at == At::Done);
+            let unmet = parts::unmet(&item.needs, done, |id| text_in(kept, &queue, known, id));
             if !unmet.is_empty() {
-                (r.waits, r.after) = (wait_words(&unmet, known), unmet);
+                let mut after: Vec<String> = vec![];
+                for need in &unmet {
+                    let id = parts::need_of(need).0.to_string();
+                    if !after.contains(&id) {
+                        after.push(id);
+                    }
+                }
+                (r.waits, r.after) = (wait_words(&unmet, known, |id| text_in(kept, &queue, known, id)), after);
             }
         }
         rows.push(r);

@@ -3,6 +3,7 @@
 use super::world::{Entry, Fate, Place, World};
 use crate::cmds::overlap::files;
 use crate::reader::items::dots_off;
+use crate::reader::parts;
 use regex::Regex;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
@@ -43,13 +44,13 @@ fn needs(w: &World, e: &Entry, queue: &Path, out: &mut Vec<Flag>) {
         }
     }
     for n in &e.item.needs {
-        match fate(w, n) {
+        match fate(w, parts::need_of(n).0) {
             None => out.push(flag(e, format!("needs {n}: no such item"))),
             Some(Fate::Cut) => out.push(flag(e, format!("needs {n}, which was cut"))),
             _ => {}
         }
     }
-    let met = !e.item.needs.is_empty() && e.item.needs.iter().all(|n| fate(w, n) == Some(&Fate::Done));
+    let met = !e.item.needs.is_empty() && w.unmet(&e.item.needs).is_empty();
     if met && e.place != Place::Queued {
         out.push(flag(e, format!("{}, and its needs are all done: is it still waiting?", e.place.word())));
     }
@@ -59,7 +60,7 @@ fn needs(w: &World, e: &Entry, queue: &Path, out: &mut Vec<Flag>) {
 fn waits(w: &World, e: &Entry, out: &mut Vec<Flag>) {
     let Some(p) = e.item.parked.as_ref().filter(|_| e.place == Place::Parked) else { return };
     let text = format!("{} {}", p.why, e.item.waits.join(" "));
-    let done: BTreeSet<&str> = words(&text).filter(|t| t.len() >= 6 && t.contains('-') && fate(w, t) == Some(&Fate::Done)).filter(|t| !e.item.needs.iter().any(|n| n == t)).collect();
+    let done: BTreeSet<&str> = words(&text).filter(|t| t.len() >= 6 && t.contains('-') && fate(w, t) == Some(&Fate::Done)).filter(|t| !e.item.needs.iter().any(|n| parts::need_of(n).0 == *t)).collect();
     for id in done {
         out.push(flag(e, format!("its reason names {id}, which is done")));
     }

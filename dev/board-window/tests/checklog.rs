@@ -3,15 +3,29 @@
 use prw_dev::reader::checklog::read;
 use std::path::Path;
 
+// the temp folder goes when the test ends, a failed one included
+struct Dir(std::path::PathBuf);
+impl Drop for Dir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+impl std::ops::Deref for Dir {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
 /// A tools folder with these logs under sessions/, in a temp folder of its own
-fn world(name: &str, files: &[(&str, String)]) -> std::path::PathBuf {
+fn world(name: &str, files: &[(&str, String)]) -> Dir {
     let dir = std::env::temp_dir().join(format!("checklog-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("sessions")).expect("sessions");
     for (name, text) in files {
         std::fs::write(dir.join("sessions").join(name), text).expect("a log");
     }
-    dir
+    Dir(dir)
 }
 
 fn logs(pairs: &[(&str, &str)]) -> Vec<(String, String)> {

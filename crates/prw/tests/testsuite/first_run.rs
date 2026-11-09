@@ -82,7 +82,7 @@ fn world(signed_in: bool, mine: bool, more: Vec<Value>) -> String {
     } else {
         json!({"args": ["auth", "status"], "stderr": "You are not logged in", "code": 1})
     });
-    answers.push(json!({"args": ["auth", "login"], "early": "! First copy your one-time code: 8F2A-91C3\nPress Enter to open github.com in your browser...", "sleep_ms": 900}));
+    answers.push(json!({"args": ["auth", "login"], "early": "! First copy your one-time code: 8F2A-91C3\nPress Enter to open github.com in your browser...", "until": "login-ends"}));
     answers.push(json!({"args": ["api", "user"], "stdout": "octo-reviewer\n"}));
     if mine {
         let authored = found("acme/api", 12, "2026-10-20T10:00:00Z")
@@ -224,7 +224,8 @@ fn shown(html: &str) -> Vec<String> {
 }
 
 fn wait_for(server: &Server, path: &str, text: &str) -> String {
-    for _ in 0..60 {
+    let ends = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while std::time::Instant::now() < ends {
         let reply = part(server, "GET", path, "");
         if reply.body.contains(text) {
             return reply.body;
@@ -301,8 +302,8 @@ fn screen_one_is_there_only_when_something_blocks_and_sign_in_shows_the_code() {
     }
 
     // gh ends well and the world says signed in: the row turns green and Continue goes on.
-    std::thread::sleep(std::time::Duration::from_millis(1200));
     w.s.world(&world(true, true, vec![]));
+    fs::write(w.s.root().join("login-ends"), "").unwrap();
     let done = wait_for(&server, "/setup/before", "Ready: ");
     assert!(
         !done.contains("Sign in to GitHub first.") && done.contains("Continue"),

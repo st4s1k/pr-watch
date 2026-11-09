@@ -1,7 +1,8 @@
 //! The fake gh: answers from the world file `FAKE_GH_WORLD` names, `{"answers": [{"args": [...], "stdout": "...",
 //! "stderr": "...", "code": 0}]}`: the first answer whose args are the start of the call's wins. An answer may add
 //! `"has": ["text", ...]` (each text must be somewhere in the call's args), `"early": "text"` (said on stderr before
-//! it hangs, as a device login says its code), `"sleep_ms": n` (it hangs first) and `"files": {"name": "path"}` (a
+//! it hangs, as a device login says its code), `"until": "name"` (it hangs until the file `name` exists beside the world
+//! file, 120 s at most), `"sleep_ms": n` (it hangs first) and `"files": {"name": "path"}` (a
 //! `release download -p name -D folder` copies the file at `path` into the folder as `name`).
 //! A `release` call with `--hostname` fails as real gh does. `repo clone <repo> <folder> -- <flags>` is answered as real
 //! gh does: a real `git clone` of the address the world's `"git_protocol": {"<host>": "ssh" | "https"}` gives the host
@@ -74,6 +75,16 @@ fn main() -> ExitCode {
             if let Some(from) = files.get(name).and_then(Value::as_str) {
                 let _ = std::fs::copy(from, std::path::Path::new(folder).join(name));
             }
+        }
+    }
+    if let Some(name) = answer["until"].as_str() {
+        let mark = std::env::var_os("FAKE_GH_WORLD")
+            .map(|world| std::path::Path::new(&world).with_file_name(name));
+        let give_up = std::time::Instant::now() + std::time::Duration::from_secs(120);
+        while mark.as_ref().is_some_and(|mark| !mark.exists())
+            && std::time::Instant::now() < give_up
+        {
+            std::thread::sleep(std::time::Duration::from_millis(20));
         }
     }
     if let Some(ms) = answer["sleep_ms"].as_u64() {

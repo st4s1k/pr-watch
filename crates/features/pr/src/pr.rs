@@ -1,5 +1,5 @@
 //! A PR is in one state at a time, and that state owns it (dev/specs/state-machine.md). A check sends only Merged and
-//! Closed as moves, and Draft's way out once GitHub says ready; every other fact it reads is for the owner.
+//! Closed as moves, Closed's way out once GitHub shows the PR open again, and Draft's way out once GitHub says ready; every other fact it reads is for the owner.
 use crate::event::PrEvent;
 use crate::flow::PICKS;
 use prw_core::states;
@@ -238,6 +238,9 @@ fn moves() -> (Vec<Row>, Vec<Row>) {
         quiet.push((*state, PrEvent::Merged, Pr::Merged, CHECK));
         quiet.push((*state, PrEvent::Closed, Pr::Closed, CHECK));
     }
+    // a PR closed and opened again by hand leaves Closed: Merged stays final, GitHub cannot reopen a merged PR
+    quiet.push((Pr::Closed, PrEvent::Reopened, Pr::InReview, CHECK));
+    quiet.push((Pr::Closed, PrEvent::ReopenedDraft, Pr::Draft, CHECK));
     (rows, quiet)
 }
 

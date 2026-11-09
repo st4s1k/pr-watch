@@ -110,10 +110,38 @@ pub fn edit(repo: &Repo, number: u64, id: &str, body: &str) -> Result<(), String
     call(repo, &["api", &path, "-X", "PUT", "-f", &body]).map(|_| ())
 }
 
+/// What GitHub shows of a review of ours now.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Standing {
+    Active,
+    Dismissed,
+    Gone,
+}
+
+/// A refusal that says the review is not there (404).
+fn says_gone(line: &str) -> bool {
+    line.contains("404") || line.contains("Not Found")
+}
+
+/// A refusal that says the review is dismissed already: what was asked is done.
+const ALREADY: &str = "dismissed pull request review";
+
+/// The review as GitHub shows it: active, dismissed (by anyone) or gone.
+pub fn standing(repo: &Repo, number: u64, id: &str) -> Result<Standing, String> {
+    let path = format!("repos/{}/pulls/{number}/reviews/{id}", repo.repo);
+    match call(repo, &["api", &path, "--jq", ".state"]) {
+        Ok(state) if state.trim() == "DISMISSED" => Ok(Standing::Dismissed),
+        Ok(_) => Ok(Standing::Active),
+        Err(line) if says_gone(&line) => Ok(Standing::Gone),
+        Err(line) => Err(line),
+    }
+}
+
+/// Dismissed; a review dismissed already counts as done.
 pub fn dismiss(repo: &Repo, number: u64, id: &str, message: &str) -> Result<(), String> {
     let path = format!("repos/{}/pulls/{number}/reviews/{id}/dismissals", repo.repo);
     let message = field("message", message);
-    call(
+    let done = call(
         repo,
         &[
             "api",
@@ -125,8 +153,11 @@ pub fn dismiss(repo: &Repo, number: u64, id: &str, message: &str) -> Result<(), 
             "-f",
             &message,
         ],
-    )
-    .map(|_| ())
+    );
+    match done {
+        Err(line) if line.contains(ALREADY) => Ok(()),
+        other => other.map(|_| ()),
+    }
 }
 
 /// A comment on the PR itself; its id.

@@ -458,9 +458,10 @@ fn to_pr(
     );
     assert!(wait(|| w.state_of(build.0) == "working"));
     assert_eq!(say(w, build, &["step", "API-5121", "test"]).code, 0);
-    assert_eq!(say(w, build, &["step", "API-5121", "pr"]).code, 0);
+    // `step pr` is said once the PR is open, as the session does after `pr-staged`
     github(w, &[(167, "API-5121", "open")]);
     check(w, LATER);
+    assert_eq!(say(w, build, &["step", "API-5121", "pr"]).code, 0);
     assert_ne!(w.state_of(build.0), "ended", "its PR is open: it runs on");
     quit(w, build);
     (build, folder)

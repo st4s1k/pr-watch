@@ -61,12 +61,12 @@ fn file(path: &str, what: &str) -> Result<PathBuf, String> {
     }
 }
 
-/// The PR already open for `key`, as `<repo>#<number>`.
-fn open_one(conn: &Connection, key: &str, repo: &str) -> Option<String> {
+/// The PR already open for `key` in `repo` (any repo when none is given), as `<repo>#<number>`.
+pub(crate) fn open_one(conn: &Connection, key: &str, repo: &str) -> Option<String> {
     prs::by_ticket(conn)
         .get(key)?
         .iter()
-        .find(|pr| pr.repo == repo && pr.open())
+        .find(|pr| (repo.is_empty() || pr.repo == repo) && pr.open())
         .map(prs::Pr::key)
 }
 
@@ -169,6 +169,34 @@ fn create(
         .to_string())
 }
 
+/// The address of the open PR on `branch` that GitHub has, when the check has not shown it yet.
+fn listed(watched: &settings::Repo, branch: &str) -> Result<Option<String>, String> {
+    let gh = Gh::find()?;
+    let args: Vec<String> = [
+        "pr",
+        "list",
+        "--repo",
+        &watched.repo,
+        "--head",
+        branch,
+        "--state",
+        "open",
+        "--json",
+        "url",
+        "--jq",
+        ".[0].url // empty",
+    ]
+    .map(String::from)
+    .to_vec();
+    let reply = gh
+        .call(&watched.host, &args, LIMIT)
+        .map_err(|failed| match failed {
+            Failed::TimedOut => "GitHub did not answer: say the word again".to_string(),
+            Failed::Said(why) => why,
+        })?;
+    Ok(Some(reply.out.trim().to_string()).filter(|url| !url.is_empty()))
+}
+
 /// The first PR of `key` (a ticket, or a part `<KEY>@<repo>`), opened: its address. Where the PR is open already it
 /// opens none.
 pub fn open(
@@ -188,22 +216,15 @@ pub fn open(
         ));
     };
     let open = open_one(conn, ticket, &here.repo);
-    let second = |open: Option<String>| {
-        let open = open.map_or_else(
-            || "its PR is open".to_string(),
-            |pr| format!("{pr} is open"),
-        );
-        Ok(format!("{key}: {open}, no second PR"))
-    };
-    if part {
-        // a part has no step of its own: its PR being open is what a second word meets
-        if open.is_some() {
-            return second(open);
+    // a PR really open is what a second word meets; a ticket on pr with none (its step said before the PR) gets it
+    if let Some(pr) = open {
+        if part || step.as_deref() == Some("pr") {
+            return Ok(format!("{key}: {pr} is open, no second PR"));
         }
-    } else {
+    }
+    if !part {
         match step.as_deref() {
-            Some("pr") => return second(open),
-            Some("test") => {}
+            Some("pr" | "test") => {}
             other => {
                 return Err(format!(
                     "{key} is in {}: say `prw step {key} test` first",
@@ -221,6 +242,12 @@ pub fn open(
     );
     let watched = settings::repo(state_dir, &here.repo)
         .ok_or_else(|| format!("{} is not one of your repos", here.repo))?;
+    // on pr with no PR in the table: the PR of an earlier word may be there before the check shows it
+    if step.as_deref() == Some("pr") {
+        if let Some(url) = listed(&watched, paths::ticket_of(key))? {
+            return Ok(format!("{key}: {url} is open, no second PR"));
+        }
+    }
     let folder = PathBuf::from(&here.folder);
     if !folder.join(".git").exists() {
         return Err(format!(
@@ -264,8 +291,8 @@ pub fn open(
     )?;
     // the PR's own fix session works in a worktree of its own: this one lets go of the branch
     let _ = git.run(&folder, &["checkout", "--quiet", "--detach"]);
-    if !part {
-        words::step(reg, conn, session, (key, "pr"), now)?;
+    if !part && step.as_deref() != Some("pr") {
+        words::reached(reg, conn, session, (key, "pr"), now)?;
     }
     log::action(&format!("tickets: {key}: PR opened {address}"));
     Ok(format!("{key}: PR opened {address}"))

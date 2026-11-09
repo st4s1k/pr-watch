@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The chat's refusal line draws red
+
+- **Fixed** A refusal in the chat thread now draws red, not grey like a status line. `.cht-note` came before
+  `.cht-sys` in `dashboard/ui/chat/chat.css`, so the muted colour won. The order is swapped.
+
 ## v1.331.16 · 2026-11-09
 
 ### A review with several inline comments posts each whole

@@ -36,6 +36,7 @@ mod cards_comment_words;
 mod cards_pills;
 mod cards_ready;
 mod cards_rounds;
+mod chat_refusal_red;
 mod chats;
 mod check_loop;
 mod checkout_dirty;

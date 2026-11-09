@@ -19,8 +19,8 @@
   .cht-head { display: flex; align-items: center; gap: 12px; padding: 10px var(--space-l); border-bottom: 1px solid var(--edge); background: var(--wash); }
   .cht-head b { font-family: var(--font-title); font-size: var(--size-heading); color: var(--title); }
   .cht-list { flex: 1; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-m); padding: var(--space-s) var(--space-l); }
-  .cht-note { color: var(--red); }
   .cht-sys { align-self: center; text-align: center; color: var(--muted); font-size: var(--size-small); }
+  .cht-note { color: var(--red); }
   .cht-m, .cht-text { overflow-wrap: anywhere; }
   .cht-m, .cht-work { position: relative; align-self: flex-start; max-width: 80%; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-xs);
     padding: var(--space-s) 12px; border-radius: var(--radius-s); background: var(--wash); line-height: 1.4; }

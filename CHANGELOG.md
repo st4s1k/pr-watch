@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The review lock no longer shows a red macro box
+
+- **Fixed** The review lock on GitHub no longer shows "The following macros are not allowed: phantom" under Ticket.
+  The indent of Ticket's two lines used `\phantom`, which GitHub's math refuses. They are plain Markdown now.
+- **Changed** The stepper is back across the top of the lock, six bars with their names and every gap equal. Under it
+  an open fold, **How this review works**, lists the six steps as a numbered list.
+
 ## v1.331.3 · 2026-11-09
 
 ### Replies wait for their fix to be on GitHub

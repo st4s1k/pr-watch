@@ -1,19 +1,9 @@
-//! The rows of a review lock: one line per step, from step 1. Each has the step's bar in its state's colour, its name
-//! and what it does; a skipped step says why. Ticket adds two lines while it ran or waits: what it reads, and the
-//! reference repos with their commits. GitHub strips inline SVG and data: images but draws math, and `\color` works in
-//! it; a newline in a comment is a break (DECISIONS: GitHub breaks lines in comments).
+//! The list of a review lock: the six steps as a numbered list in an open fold, from step 1. Each item has the step's
+//! name and what it does; a skipped step says why. Ticket adds two lines under its item while it ran or waits: what it
+//! reads, and the reference repos with their commits. Plain Markdown, no math: GitHub's math refuses some macros.
 use crate::lock::STEPS;
 use crate::lockqa::{plain, Source};
 
-const COLOURS: [(&str, &str); 5] = [
-    ("done", "#2da44e"),
-    ("now", "#0969da"),
-    ("waits", "#bf8700"),
-    ("next", "#8c959f"),
-    ("skipped", "#8c959f"),
-];
-/// Short, so a row's words start close to its bar.
-const BAR: &str = "\\rule{32px}{6px}";
 /// What each step does, by step.
 const HOW: [&str; 6] = [
     "holds the merge while the review runs.",
@@ -28,13 +18,6 @@ const TICKET: usize = 2;
 const READS: &str = "Reads decision records, contracts and library code the change touches, and sibling services for house style.";
 const NO_REPOS: &str = "No reference repos set; reads sibling services for house style.";
 
-fn colour(state: &str) -> &'static str {
-    COLOURS
-        .iter()
-        .find(|(name, _)| *name == state)
-        .map_or("", |(_, hex)| hex)
-}
-
 /// "architecture a1b2c3d"; a failed fetch says so, and which commit it reads when it has one.
 fn source_words(repo: &Source) -> String {
     let (name, sha) = (plain(&repo.name), &repo.sha[..repo.sha.len().min(7)]);
@@ -44,10 +27,6 @@ fn source_words(repo: &Source) -> String {
         None if sha.is_empty() => format!("{name} not fetched"),
         None => format!("{name} {sha}"),
     }
-}
-
-fn indented(words: &str) -> String {
-    format!("$`\\phantom{{{BAR}}}`$ {words}")
 }
 
 fn ticket_lines(repos: &[Source]) -> [String; 2] {
@@ -60,27 +39,28 @@ fn ticket_lines(repos: &[Source]) -> [String; 2] {
             named.join(" · ")
         )
     };
-    [indented(READS), indented(&second)]
+    [format!("   {READS}"), format!("   {second}")]
 }
 
-/// The rows of the six steps. `states[i]` is step i+1's (state, why): done, now, waits, next or skipped.
-pub(crate) fn rows(states: &[(&str, Option<&str>)], repos: &[Source]) -> String {
+/// The open fold of the six steps as a numbered list. `states[i]` is step i+1's (state, why): done, now, waits, next or
+/// skipped.
+pub(crate) fn how(states: &[(&str, Option<&str>)], repos: &[Source]) -> String {
     let mut lines = Vec::new();
     for (at, (state, why)) in states.iter().enumerate() {
-        let name = STEPS[at];
-        let bar = format!("$`\\color{{{}}}{{{BAR}}}`$", colour(state));
-        let line = match (*state, why) {
-            ("skipped", Some(why)) => format!("{bar} {name} · skipped ({}).", plain(why)),
-            ("skipped", None) => format!("{bar} {name} · skipped."),
-            ("now" | "waits", _) => format!("{bar} **{name}** · {}", HOW[at]),
-            _ => format!("{bar} {name} · {}", HOW[at]),
-        };
-        lines.push(line);
-        if at + 1 == TICKET && ["done", "now", "waits"].contains(state) {
+        let (number, name) = (at + 1, STEPS[at]);
+        lines.push(match (*state, why) {
+            ("skipped", Some(why)) => format!("{number}. **{name}** · skipped ({}).", plain(why)),
+            ("skipped", None) => format!("{number}. **{name}** · skipped."),
+            _ => format!("{number}. **{name}** · {}", HOW[at]),
+        });
+        if number == TICKET && ["done", "now", "waits"].contains(state) {
             lines.extend(ticket_lines(repos));
         }
     }
-    lines.join("\n")
+    format!(
+        "<details open><summary><b>How this review works</b></summary>\n\n{}\n\n</details>",
+        lines.join("\n")
+    )
 }
 
 #[cfg(test)]
@@ -99,41 +79,34 @@ mod tests {
         }
     }
 
-    fn bar(hex: &str) -> String {
-        format!("$`\\color{{{hex}}}{{\\rule{{32px}}{{6px}}}}`$")
-    }
-
     #[test]
-    fn a_row_says_each_state() {
+    fn an_item_says_each_step() {
         let mut states = all("next");
-        states[0] = ("done", None);
         states[1] = ("skipped", Some("no ticket"));
-        states[2] = ("now", None);
-        states[3] = ("waits", None);
-        let said = rows(&states, &[]);
-        let lines: Vec<&str> = said.lines().collect();
-        let row = |name: &str| *lines.iter().find(|l| l.contains(name)).unwrap();
-        assert!(row("Lock").starts_with(&format!("{} Lock · holds", bar("#2da44e"))));
-        assert_eq!(
-            row("Ticket ·"),
-            format!("{} Ticket · skipped (no ticket).", bar("#8c959f"))
-        );
-        assert!(row("Code").starts_with(&format!("{} **Code** · reads", bar("#0969da"))));
-        assert!(row("Find").starts_with(&format!("{} **Find** · answers", bar("#bf8700"))));
-        assert!(row("Comments").starts_with(&format!("{} Comments · posts", bar("#8c959f"))));
+        let said = how(&states, &[]);
+        assert!(said.starts_with(
+            "<details open><summary><b>How this review works</b></summary>\n\n1. **Lock** · holds"
+        ));
+        assert!(said.ends_with("</details>"), "{said}");
         assert!(
-            row("Verdict").ends_with(
-                "Verdict · gives its verdict, says what it did not check, and takes the lock off."
+            said.contains("\n2. **Ticket** · skipped (no ticket).\n"),
+            "{said}"
+        );
+        assert!(said.contains("\n3. **Code** · reads"), "{said}");
+        assert!(
+            said.contains(
+                "\n6. **Verdict** · gives its verdict, says what it did not check, and takes the lock off.\n"
             ),
             "{said}"
         );
+        assert!(!said.contains('$'), "no math: {said}");
     }
 
     #[test]
     fn a_skipped_step_with_no_reason_still_says_skipped() {
         let mut states = all("next");
         states[4] = ("skipped", None);
-        assert!(rows(&states, &[]).contains("Comments · skipped."));
+        assert!(how(&states, &[]).contains("5. **Comments** · skipped."));
     }
 
     #[test]
@@ -148,20 +121,24 @@ mod tests {
         ];
         let mut states = all("next");
         states[1] = ("done", None);
-        let said = rows(&states, &repos);
-        assert!(said.contains(&format!("{} {READS}", "$`\\phantom{\\rule{32px}{6px}}`$")));
-        assert!(said.contains(
-            "Reference repos at their latest main · architecture a1b2c3d · platform library 4e5f6a7."
-        ));
+        let said = how(&states, &repos);
+        let list = said.split("\n\n").nth(1).unwrap();
+        assert_eq!(
+            list.split("\n3. ").next().unwrap().split("\n2. ").nth(1).unwrap(),
+            format!(
+                "**Ticket** · {}\n   {READS}\n   Reference repos at their latest main · architecture a1b2c3d · platform library 4e5f6a7.",
+                HOW[1]
+            )
+        );
         for state in ["next", "skipped"] {
             states[1] = (state, None);
-            let said = rows(&states, &repos);
+            let said = how(&states, &repos);
             assert!(!said.contains("Reads decision records"), "{state}: {said}");
             assert!(!said.contains("Reference repos"), "{state}: {said}");
         }
         for state in ["now", "waits"] {
             states[1] = (state, None);
-            assert!(rows(&states, &repos).contains("Reads decision records"));
+            assert!(how(&states, &repos).contains("Reads decision records"));
         }
         let failed = [
             source(
@@ -173,9 +150,9 @@ mod tests {
             source("tools", "", None),
         ];
         states[1] = ("done", None);
-        let said = rows(&states, &failed);
+        let said = how(&states, &failed);
         assert!(said.contains("architecture not fetched (no access to origin), reads a1b2c3d"));
         assert!(said.contains("platform library not fetched (x) · tools not fetched."));
-        assert!(rows(&states, &[]).contains("No reference repos set"));
+        assert!(how(&states, &[]).contains("No reference repos set"));
     }
 }

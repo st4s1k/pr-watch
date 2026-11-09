@@ -1,7 +1,7 @@
 //! The review's note on the PR, end to end: `prw` runs as a program with the fake gh. The lock says its result in
-//! words, the time in UTC and the reader's own zone, one row per step, and what the review checked, while it runs and
-//! once it ended. The finished note is compared with `shapes/review_note_2026_10_29.md`, the note of the same pass as
-//! rows (DECISIONS: the review lock shows its six steps as rows).
+//! words, the time in UTC and the reader's own zone, the stepper, what the review checked and the open list of the six
+//! steps, while it runs and once it ended. The finished note is compared with `shapes/review_note_2026_10_29.md`
+//! (DECISIONS: the review lock shows its six steps as rows).
 use crate::common;
 
 use common::ghworld::answer;
@@ -14,7 +14,7 @@ const CONFIG: &str = r#"{"me": "me", "review_level": "comments",
 const REVIEWS: &str = "repos/acme/orders/pulls/301/reviews";
 const HEAD: &str = "206fde1000000000000000000000000000000000";
 const SHORT: &str = "<sub>🤖 Written by AI. It can be wrong.</sub>";
-const BAR: &str = "$`\\color{#8c959f}{\\rule{32px}{6px}}`$";
+const BAR: &str = "\\color{#8c959f}{\\rule{72px}{6px}}";
 
 fn sandbox() -> Sandbox {
     let s = Sandbox::new(PRW);
@@ -160,11 +160,11 @@ fn while_it_runs_the_note_has_its_words_the_bar_the_questions_and_the_time_in_tw
     ok(&prw(&s, &["start-pass", "orders", "301"]));
     let first = last_body(&s);
     assert!(
-        first.starts_with("**Reviewing** · step 1 of 6 · under 1 min\n\n$`\\color{#0969da}{\\rule{32px}{6px}}`$ **Lock** · holds the merge"),
+        first.starts_with("**Reviewing** · step 1 of 6 · under 1 min\n\n$`\\begin{array}{llllll}"),
         "{first}"
     );
     assert!(
-        !first.contains("<details>"),
+        !first.contains("What the review"),
         "no question yet, no fold:\n{first}"
     );
     assert!(
@@ -200,7 +200,7 @@ fn while_it_runs_the_note_has_its_words_the_bar_the_questions_and_the_time_in_tw
     let body = last_body(&s);
     assert!(
         body.starts_with(
-            "**Reviewing** · step 3 of 6 · reading the code, 1 of 2 files · under 1 min · Ticket skipped (no ticket)\n\n$`\\color{#2da44e}{\\rule{32px}{6px}}`$ Lock · holds the merge"
+            "**Reviewing** · step 3 of 6 · reading the code, 1 of 2 files · under 1 min · Ticket skipped (no ticket)\n\n$`\\begin{array}{llllll}"
         ),
         "a skipped step counts as the next one:\n{body}"
     );
@@ -272,8 +272,7 @@ fn a_step_that_waits_for_someone_is_amber_with_what_it_waits_for() {
         "{body}"
     );
     assert!(
-        body.contains("$`\\color{#bf8700}{\\rule{32px}{6px}}`$ **Code** · reads")
-            && !body.contains("\\color{#0969da}"),
+        body.contains("\\color{#bf8700}{\\textsf{Code}}") && !body.contains("\\color{#0969da}"),
         "{body}"
     );
 }
@@ -389,13 +388,13 @@ fn assert_stopped_at_three(body: &str) {
     assert!(!body.contains("Reviewed"), "{body}");
     assert!(!body.contains("nothing to fix"), "{body}");
     assert!(
-        body.contains("Comments · posts one comment") && !body.contains("nothing posted"),
+        body.contains("**Comments** · posts one comment") && !body.contains("nothing posted"),
         "steps after the stop are to come, not skipped:\n{body}"
     );
     assert_eq!(
-        body.matches(GREEN).count(),
+        body.matches(GREEN).count() / 2,
         2,
-        "only Lock and Ticket are green:\n{body}"
+        "only Lock and Ticket are green (a bar and a name each):\n{body}"
     );
 }
 

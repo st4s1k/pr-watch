@@ -3856,6 +3856,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   moves by itself, a release goes out after 3 hours, and features wait as below. Both marks mark a row, not a line.
   Then (2026-11-09 19:45) when the usage gate holds the builds for more than 3 hours, the release goes out at once.
   Why: the maintainer, 19:45, "if waits for limit is more than 3 hours, doesn't make sense to wait".
+  The 3 hours after the last release stays too, for short holds one after another. Why: the maintainer, 20:01, "ok".
 - **One folder per doc: `docs/<doc>/README.md`, with its pictures beside it; `docs/README.md` lists them.** The
   picture scripts live in `docs/development/`. Settings has a folder per section (`docs/configuration/<section>/`),
   the dashboard one per part (`docs/using/<part>/`: what it is for first, then each control); an item that adds or

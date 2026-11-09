@@ -36,7 +36,8 @@ pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
     let used = points(&d["used"]);
     let today = d["today"].as_bool() == Some(true);
     ui.visuals_mut().override_text_color = Some(TEXT3);
-    let shown = Plot::new(("day chart", num(d, "start") as i64))
+    let shown = Plot::new("day chart")
+        .id(egui::Id::new(("day chart", num(d, "start") as i64))) // a day of its own; the test reads its range by it
         .height(CHART_HIGH)
         .show_background(false)
         .allow_drag(false)
@@ -49,6 +50,7 @@ pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
         .y_axis_min_width(36.0)
         .default_x_bounds(from, to)
         .default_y_bounds(foot, high * 1.04)
+        .reset() // the range follows the day: egui_plot keeps the first draw's range in memory, and the day grows
         .x_grid_spacer(move |_| {
             (0..=24)
                 .map(|h| GridMark {
@@ -260,5 +262,37 @@ fn room_bar(p: &mut egui_plot::PlotUi<'_>, d: &Value, now: [f64; 2], week: egui:
                 .filled(false)
                 .color(AMBER),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::{Cell, RefCell};
+    use std::rc::Rc;
+
+    /// The maintainer, 2026-11-09 11:50: "can't see shit". The Day chart's top stayed at the day's height of its first
+    /// draw (2 %) while the day went on to 2.9 %: the plot kept its first range in egui's memory
+    #[test]
+    fn the_day_chart_grows_with_the_day() {
+        let day = |high: f64| serde_json::json!({"from": 0.0, "to": 24.0, "high": high, "start": 1, "base": 0.0});
+        let d = Rc::new(RefCell::new(day(1.9)));
+        let top = Rc::new(Cell::new(0.0));
+        let (seen, shown) = (d.clone(), top.clone());
+        let mut h = egui_kittest::Harness::builder()
+            .with_size(egui::vec2(600.0, 400.0))
+            .with_context_setup(crate::fonts::install)
+            .build_ui(move |ui| {
+                chart(ui, &Usage::default(), &seen.borrow());
+                let id = egui::Id::new(("day chart", 1i64));
+                if let Some(m) = egui_plot::PlotMemory::load(ui.ctx(), id) {
+                    shown.set(m.bounds().max()[1]);
+                }
+            });
+        h.run_ok();
+        assert!(top.get() >= 1.9, "the first draw shows the day: top {}", top.get());
+        *d.borrow_mut() = day(3.5);
+        h.run_ok();
+        assert!(top.get() >= 3.5, "the day grew to 3.5 % and the top stayed at {}", top.get());
     }
 }

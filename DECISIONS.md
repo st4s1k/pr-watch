@@ -7220,7 +7220,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   a claim marked as an own task, so the ticket stays out of Plan, its session ends and Start is blocked. My tickets
   shows "Your own task · <why>" with no button, and the reminder after 4 hours still comes. The guard lets a ticket
   session run `git update-index --chmod=+x <path>` in its own checkout, and a read-only `pgrep` with only the f, l
-  and a flags. Why: API-5109 is a staging walk with no code, and its plan session had no word to hand it back. Not
+  and a flags, and `bash -n <script>` in its own checkout. Why: API-5109 is a staging walk with no code, and its plan session had no word to hand it back. Not
   yours goes back to Plan at the next check while Jira says the ticket is yours. API-5108's build could not make a
   script executable, and the maintainer's verify skill asks for `pgrep -fl`. The maintainer, 13:29: "Your own task
   row", "Plan and build", "Allow both" (topic own-task-word).

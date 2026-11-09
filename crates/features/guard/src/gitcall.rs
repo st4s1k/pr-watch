@@ -20,6 +20,7 @@ const READS: [&str; 12] = [
     "range-diff",
     "merge-tree",
 ];
+const CHMOD_ONLY: &str = "git update-index runs only as --chmod=+x <path> in your folder";
 /// Options that run a command or write a file, refused after any allowed start.
 const DENIED: [&str; 6] = [
     "--output",
@@ -58,6 +59,9 @@ pub fn check(args: &[String], cwd: &Path, limits: &Limits) -> Result<Pass, Strin
             }
         ));
     }
+    if sub == "update-index" {
+        chmod_x(&args[1..], (folder, cwd), limits)?;
+    }
     if let Some(option) = args
         .iter()
         .find(|arg| DENIED.iter().any(|denied| arg.contains(denied)))
@@ -70,6 +74,24 @@ pub fn check(args: &[String], cwd: &Path, limits: &Limits) -> Result<Pass, Strin
         return Err("git runs only in your own folder".into());
     }
     Ok(Pass::Plain)
+}
+
+/// `update-index` only as `--chmod=+x <path>…`, each path inside the session's own folder.
+fn chmod_x(rest: &[String], (folder, cwd): (&Path, &Path), limits: &Limits) -> Result<(), String> {
+    let paths = match rest {
+        [flag, paths @ ..] if flag == "--chmod=+x" && !paths.is_empty() => paths,
+        _ => return Err(CHMOD_ONLY.into()),
+    };
+    let inside = |path: &String| {
+        !path.starts_with('-')
+            && !path.split(['/', '\\']).any(|part| part == "..")
+            && limits.may_write(&cwd.join(folder).join(path).to_string_lossy(), cwd)
+    };
+    if paths.iter().all(inside) {
+        Ok(())
+    } else {
+        Err(CHMOD_ONLY.into())
+    }
 }
 
 /// A rebase or a cherry-pick a handed change lends (`prw_core::lent`), in the folder it names or the one it runs in.

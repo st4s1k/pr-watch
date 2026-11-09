@@ -29,7 +29,7 @@ d6afe21f (dev/state/git-hooks/commit-msg, see "Commits here carry no AI attribut
 
 **How to apply:** a push that fails only on github.com is that copy (login, outage), not the company's. Claude may
 push there itself: since 2026-10-29 `.claude/settings.local.json` allows `git push personal *` and
-`dev/release-mirror.sh` (the maintainer: "I want you to be able to do it"); auth is gh's github.com login over HTTPS, so
+`run-queue.sh release-mirror`, i.e. `prw-dev run release-mirror` (the maintainer: "I want you to be able to do it"); auth is gh's github.com login over HTTPS, so
 no SSH key is needed. The release mirror catches up missing tags, branches and releases at every release.
 Before the copy goes public: suggest what to clean (see [[initiative]]), and Buy Me a Coffee for donations.
 

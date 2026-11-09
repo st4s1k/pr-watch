@@ -23,7 +23,7 @@ threads-required = "num-cpus"
 browser = { max-threads = 2 }
 
 [[profile.default.overrides]]
-filter = 'test(/^(confirm_dangerous|jump_buttons|maps_done|review_card_look|session_places|session_row|session_screen|session_view|settings_checkboxes|settings_controls|settings_fields|settings_gated|settings_general_look|settings_pieces|settings_repo_card|tickets_story_card|title_rename|your_call_card)::/)'
+filter = 'test(/^(confirm_dangerous|jump_buttons|maps_done|rebase_note|review_card_look|session_places|session_row|session_screen|session_view|settings_checkboxes|settings_controls|settings_fields|settings_gated|settings_general_look|settings_pieces|settings_repo_card|tickets_story_card|title_rename|your_call_card)::/)'
 test-group = 'browser'
 slow-timeout = { period = "120s", terminate-after = 3 }
 

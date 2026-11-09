@@ -766,3 +766,90 @@ fn a_pr_met_for_the_first_time_starts_with_auto_fix_and_auto_push_off() {
         "turned on by hand, the fix session starts"
     );
 }
+
+/// A change closed with `--no-code` goes Agreed then Done by the `edited` move, so the log never reads as a fix.
+#[test]
+fn a_change_closed_with_no_code_goes_agreed_then_done_never_fixed() {
+    let w = World::new(NO_REVIEW);
+    let remote = remote(&w.s);
+    github(&w, &remote, json!({}));
+    let check = |now| {
+        let run = prw(&w, now, &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    };
+    check(T0);
+    let job = kept(&w.s, "orders#167")["job"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    one_line(&prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]));
+    let found = prw(
+        &w,
+        T0,
+        &[
+            "state",
+            "item",
+            "orders#167",
+            "f1",
+            "found",
+            "--by",
+            "app",
+            "--job",
+            &job,
+            "--kind",
+            "finding",
+        ],
+    );
+    assert_eq!(found.code, 0, "{}", found.err);
+    check(T10);
+    one_line(&prw(
+        &w,
+        T20,
+        &[
+            "change",
+            "orders",
+            "167",
+            "redraft the reply",
+            "--finding",
+            "f1",
+        ],
+    ));
+    one_line(&prw(
+        &w,
+        T20,
+        &[
+            "change-done",
+            "orders",
+            "167",
+            "h1",
+            "redrafted",
+            "--no-code",
+        ],
+    ));
+    assert_eq!(state_of(&w, "h1"), "done");
+    assert_eq!(state_of(&w, "f1"), "done", "the rider is done with it");
+    let log = std::fs::read_to_string(w.s.state().join("logs/state-machine.log")).unwrap();
+    for id in ["h1", "f1"] {
+        let moves: Vec<&str> = log
+            .lines()
+            .filter(|l| l.contains(&format!("/{id}:")))
+            .collect();
+        for word in ["(agree)", "(edited)"] {
+            assert!(moves.iter().any(|l| l.contains(word)), "{id} {word}: {log}");
+        }
+        for word in ["(fixed)", "(applied)", "Fixed locally"] {
+            assert!(
+                !moves.iter().any(|l| l.contains(word)),
+                "{id} {word}: {log}"
+            );
+        }
+    }
+    // other staged code is pushed without the change asking for anything
+    let folder = checkout(&w);
+    std::fs::write(std::path::Path::new(&folder).join("fix.txt"), "the fix\n").unwrap();
+    git(&w.s, std::path::Path::new(&folder), &["add", "fix.txt"]);
+    one_line(&prw(&w, T20, &["switch", "orders#167", "auto_push", "on"]));
+    let staged = prw(&w, T20, &["fixes-staged", "orders", "167", "--json"]);
+    assert_eq!(staged.code, 0, "{}", staged.err);
+    assert_eq!(state_of(&w, "h1"), "done");
+}

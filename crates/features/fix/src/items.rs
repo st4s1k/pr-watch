@@ -190,8 +190,8 @@ pub fn fixed(ctx: &mut Ctx, key: &str, id: &str, job: &str) -> Result<(), Failur
     Ok(())
 }
 
-/// A finding about the description, closed by the edit of the description: no push, the description is not in the commit.
-fn edited(ctx: &mut Ctx, key: &str, id: &str, job: &str) -> Result<(), Failure> {
+/// An item closed with no code in the commit (a description edit, a reply redrafted): Agreed, then Done by `edited`.
+pub(crate) fn edited(ctx: &mut Ctx, key: &str, id: &str, job: &str) -> Result<(), Failure> {
     let row = item(ctx, key, id)?.ok_or_else(|| refused(format!("{key} has no item {id}")))?;
     if !ANSWERABLE.contains(&row.state.as_str()) {
         return Err(refused(format!("{id} is {}: nothing to fix", row.word)));

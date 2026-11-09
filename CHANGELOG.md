@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A change closed with --no-code is no longer logged as a fix
+
+- **Fixed** Nothing changes for you, only the log. A change closed with `prw change-done ... --no-code` now shows
+  "Open → Agreed (agree)" then "Agreed → Done (edited)" in `state-machine.log`. Before, it also showed
+  "Fixed locally", so it read as a fix. Its rider finding takes the same two moves.
+
 ## v1.331.33 · 2026-11-10
 
 ### Rebase now on a PR behind main with a green Stale main check

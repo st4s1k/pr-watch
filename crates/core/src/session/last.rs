@@ -8,10 +8,11 @@ use serde_json::Value;
 use crate::{clock, paths};
 
 /// Keeps `screen` (`cols`, `rows`, `ansi`: the host's answer to a screen request) as the session's last one, with the
-/// time it ended. Written to a side file first, so a reader never sees half of it.
-pub fn keep(state_dir: &Path, id: &str, screen: &Value, ended: i64) {
+/// time it ended and `how` its program ended ("Success", "Terminated by Killed: 9"). Written to a side file first, so a reader never sees half of it.
+pub fn keep(state_dir: &Path, id: &str, screen: &Value, how: &str, ended: i64) {
     let mut last = screen.clone();
     last["ended"] = clock::stamp(ended).into();
+    last["how"] = how.into();
     let file = paths::session_screen(state_dir, id);
     let side = file.with_extension("screen.part");
     if std::fs::write(&side, last.to_string()).is_ok() {
@@ -56,9 +57,11 @@ mod tests {
             &dir,
             "a",
             &json!({"cols": 80, "rows": 24, "ansi": "x"}),
+            "Success",
             1_000,
         );
         assert_eq!(read(&dir, "a").unwrap()["ended"], clock::stamp(1_000));
+        assert_eq!(read(&dir, "a").unwrap()["how"], "Success");
         let kept_now = SystemTime::now();
         assert_eq!(
             prune(&dir, kept_now + Duration::from_secs(6 * 86_400), 7),

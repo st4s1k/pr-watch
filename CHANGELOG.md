@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Rebase now on a PR behind main with a green Stale main check
+
+- **Fixed** A PR behind main now shows "Behind main" with its main commit and `Rebase now` even when the repo's
+  Stale main check is green. Before, only a red or missing check filled them in.
+
 ## v1.331.32 · 2026-11-10
 
 ### The shared helpers of the parity tests move to common

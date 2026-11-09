@@ -177,6 +177,35 @@ fn the_card_names_the_leftover_files_for_the_dialog() {
     );
 }
 
+/// Reading the card runs `git status` in the checkout; it must not take the index lock to save refreshed file data,
+/// or a press of Throw away at the same time fails with "could not write index".
+#[test]
+fn reading_the_card_leaves_the_checkouts_index_as_it_is() {
+    let w = World::new(CONFIG);
+    let (_, folder, _) = behind_and_dirty(&w);
+    let ahead = std::time::SystemTime::now() + std::time::Duration::from_secs(10);
+    std::fs::File::options()
+        .write(true)
+        .open(folder.join("a.txt"))
+        .unwrap()
+        .set_modified(ahead)
+        .unwrap();
+    let index = git(
+        &w.s,
+        &folder,
+        &["rev-parse", "--path-format=absolute", "--git-path", "index"],
+    );
+    let before = std::fs::read(&index).unwrap();
+    let server = Server::start(&w.s, &[]);
+    let said = server.api("GET", "/api/status", &json!({}));
+    server.stop();
+    assert_eq!(said.code, 200, "{}", said.body);
+    assert!(
+        std::fs::read(&index).unwrap() == before,
+        "the index changed"
+    );
+}
+
 /// The card's button as the page sends it.
 fn press(server: &Server, what: &str) -> serde_json::Value {
     let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": what});

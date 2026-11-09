@@ -1,7 +1,7 @@
 //! The review's note on the PR, end to end: `prw` runs as a program with the fake gh. The lock says its result in
-//! words, the time in UTC and the reader's own zone, the six-step bar, what the review checked and how it works, while
-//! it runs and once it ended. The finished note is compared with the one the Python app wrote on 2026-10-29
-//! (`shapes/review_note_2026_10_29.md`, the Python's own output for the same pass).
+//! words, the time in UTC and the reader's own zone, one row per step, and what the review checked, while it runs and
+//! once it ended. The finished note is compared with `shapes/review_note_2026_10_29.md`, the note of the same pass as
+//! rows (DECISIONS: the review lock shows its six steps as rows).
 use crate::common;
 
 use common::ghworld::answer;
@@ -14,7 +14,7 @@ const CONFIG: &str = r#"{"me": "me", "review_level": "comments",
 const REVIEWS: &str = "repos/acme/orders/pulls/301/reviews";
 const HEAD: &str = "206fde1000000000000000000000000000000000";
 const SHORT: &str = "<sub>🤖 Written by AI. It can be wrong.</sub>";
-const BAR: &str = "\\color{#8c959f}{\\rule{72px}{6px}}";
+const BAR: &str = "$`\\color{#8c959f}{\\rule{32px}{6px}}`$";
 
 fn sandbox() -> Sandbox {
     let s = Sandbox::new(PRW);
@@ -69,7 +69,7 @@ fn last_body(s: &Sandbox) -> String {
 }
 
 #[test]
-fn the_finished_note_comes_back_whole_as_the_python_app_wrote_it() {
+fn the_finished_note_comes_back_whole_as_rows() {
     let s = sandbox();
     ok(&prw(&s, &["start-pass", "orders", "301"]));
     ok(&prw(
@@ -150,7 +150,7 @@ fn the_finished_note_comes_back_whole_as_the_python_app_wrote_it() {
     let body = last_body(&s);
     let rest = body
         .strip_prefix(gold.trim_end())
-        .unwrap_or_else(|| panic!("not the 2026-10-29 note:\n{body}"));
+        .unwrap_or_else(|| panic!("not the golden note:\n{body}"));
     assert_eq!(rest.trim(), SHORT, "only the footer follows the note");
 }
 
@@ -160,7 +160,7 @@ fn while_it_runs_the_note_has_its_words_the_bar_the_questions_and_the_time_in_tw
     ok(&prw(&s, &["start-pass", "orders", "301"]));
     let first = last_body(&s);
     assert!(
-        first.starts_with("**Reviewing** · step 1 of 6 · under 1 min\n\n$`\\begin{array}{llllll}"),
+        first.starts_with("**Reviewing** · step 1 of 6 · under 1 min\n\n$`\\color{#0969da}{\\rule{32px}{6px}}`$ **Lock** · holds the merge"),
         "{first}"
     );
     assert!(
@@ -200,7 +200,7 @@ fn while_it_runs_the_note_has_its_words_the_bar_the_questions_and_the_time_in_tw
     let body = last_body(&s);
     assert!(
         body.starts_with(
-            "**Reviewing** · step 3 of 6 · reading the code, 1 of 2 files · under 1 min · Ticket skipped: no ticket\n\n$`\\begin{array}{llllll}"
+            "**Reviewing** · step 3 of 6 · reading the code, 1 of 2 files · under 1 min · Ticket skipped (no ticket)\n\n$`\\color{#2da44e}{\\rule{32px}{6px}}`$ Lock · holds the merge"
         ),
         "a skipped step counts as the next one:\n{body}"
     );
@@ -214,7 +214,7 @@ fn while_it_runs_the_note_has_its_words_the_bar_the_questions_and_the_time_in_tw
         "{body}"
     );
     assert!(
-        body.contains("⏳ **Checking now: Does it lock?** · AC 1"),
+        body.contains("⏳ **Does it lock?** · AC 1 · checking now"),
         "{body}"
     );
     assert!(
@@ -237,7 +237,9 @@ fn while_it_runs_the_note_has_its_words_the_bar_the_questions_and_the_time_in_tw
     ok(&prw(&s, &["heartbeat", "orders", "301"]));
     let body = last_body(&s);
     assert!(
-        body.contains("⏳ **Checking now: Does it log List&lt;Order&gt;"),
+        body.contains(
+            "⏳ **Does it log List&lt;Order&gt; for &#36;5?** · ticket, Logs · checking now"
+        ),
         "the next open one:\n{body}"
     );
     assert!(
@@ -270,7 +272,8 @@ fn a_step_that_waits_for_someone_is_amber_with_what_it_waits_for() {
         "{body}"
     );
     assert!(
-        body.contains("\\color{#bf8700}{\\textsf{Code}}") && !body.contains("\\color{#0969da}"),
+        body.contains("$`\\color{#bf8700}{\\rule{32px}{6px}}`$ **Code** · reads")
+            && !body.contains("\\color{#0969da}"),
         "{body}"
     );
 }
@@ -357,7 +360,7 @@ fn the_plan_words_refuse_what_does_not_fit() {
     let body = last_body(&s);
     assert!(
         body.contains(
-            "✅ Read all 3 changed files, 32 lines, for anything else: found nothing new."
+            "✅ Read all 3 changed files, 32 lines, for anything else, and found nothing new."
         ),
         "{body}"
     );
@@ -385,8 +388,12 @@ fn assert_stopped_at_three(body: &str) {
     );
     assert!(!body.contains("Reviewed"), "{body}");
     assert!(!body.contains("nothing to fix"), "{body}");
+    assert!(
+        body.contains("Comments · posts one comment") && !body.contains("nothing posted"),
+        "steps after the stop are to come, not skipped:\n{body}"
+    );
     assert_eq!(
-        body.matches(GREEN).count() / 2,
+        body.matches(GREEN).count(),
         2,
         "only Lock and Ticket are green:\n{body}"
     );

@@ -7,6 +7,15 @@ use prw_core::gh::Gh;
 use serde_json::Value;
 
 const LIMIT: Duration = Duration::from_secs(30);
+const OPEN: &str = "Open";
+const MERGED: &str = "Merged";
+const CLOSED: &str = "Closed";
+const UNKNOWN: &str = "Unknown";
+
+/// "Merged (`1a2b3c4`)": the merge commit, seven characters.
+fn merged(oid: &str) -> String {
+    format!("{MERGED} (`{}`)", oid.chars().take(7).collect::<String>())
+}
 
 /// (host, owner/repo, number) of the PR a cell links: `https://<host>/<owner>/<repo>/pull/<number>`.
 fn pull_of(cell: &str) -> Option<(String, String, String)> {
@@ -36,19 +45,19 @@ fn state_of(gh: &Gh, (host, repo, number): &(String, String, String)) -> String 
     .map(|arg| arg.to_string())
     .collect();
     let Ok(reply) = gh.call(host, &args, LIMIT) else {
-        return "Unknown".into();
+        return UNKNOWN.into();
     };
     let Ok(pr) = serde_json::from_str::<Value>(&reply.out) else {
-        return "Unknown".into();
+        return UNKNOWN.into();
     };
     match pr["state"].as_str() {
-        Some("OPEN") => "Open".into(),
+        Some("OPEN") => OPEN.into(),
         Some("MERGED") => match pr["mergeCommit"]["oid"].as_str() {
-            Some(sha) => format!("Merged (`{}`)", sha.chars().take(7).collect::<String>()),
-            None => "Merged".into(),
+            Some(oid) => merged(oid),
+            None => MERGED.into(),
         },
-        Some("CLOSED") => "Closed".into(),
-        _ => "Unknown".into(),
+        Some("CLOSED") => CLOSED.into(),
+        _ => UNKNOWN.into(),
     }
 }
 
@@ -101,7 +110,7 @@ pub fn fill(markdown: &str) -> String {
                 row.resize(row.len().max(state + 1), String::new());
                 row[state] = match gh.as_ref() {
                     Some(Ok(gh)) => state_of(gh, &pull),
-                    _ => "Unknown".into(),
+                    _ => UNKNOWN.into(),
                 };
                 out.push(format!("| {} |", row.join(" | ")));
             } else {
@@ -111,4 +120,30 @@ pub fn fill(markdown: &str) -> String {
         }
     }
     out.join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A text the check flags is a failure; a sentence over 25 words or an AI tell is one.
+    fn passes(name: &str, text: &str) {
+        let (lines, flagged) = prw_writing::report(name, text);
+        assert!(
+            !flagged,
+            "{name} fails the writing check:\n{}",
+            lines.join("\n")
+        );
+    }
+
+    #[test]
+    fn every_word_prw_writes_in_jira_passes_the_writing_check() {
+        passes("the For QA heading", crate::qa::HEADING);
+        for (name, text) in [("open", OPEN), ("closed", CLOSED), ("unknown", UNKNOWN)] {
+            passes(name, text);
+        }
+        passes("merged", &merged("1a2b3c4d5e6f"));
+        assert_eq!(merged("1a2b3c4d5e6f"), "Merged (`1a2b3c4`)");
+        passes("merged with no commit", MERGED);
+    }
 }

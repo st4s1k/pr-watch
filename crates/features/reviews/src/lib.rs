@@ -17,12 +17,15 @@ mod github;
 mod holds;
 mod hung;
 pub use prw_settings::level;
+#[cfg(test)]
+mod fixedwords;
 mod lacking;
 mod limit;
 mod lock;
 mod lockbody;
 mod lockleft;
 mod lockqa;
+mod lockrows;
 pub mod mark;
 pub mod mine;
 mod netcut;

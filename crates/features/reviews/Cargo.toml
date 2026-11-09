@@ -20,3 +20,6 @@ prw-usage.workspace = true
 serde.workspace = true
 sha2.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+prw-writing.workspace = true

@@ -16,7 +16,7 @@ use crate::{github, lockqa, plan, runs};
 pub const STEPS: [&str; 6] = prw_pr::lockline::STEPS;
 /// How often the body is refreshed.
 pub const REFRESH: i64 = 60;
-const OFF: &str = "Lock off: this review no longer holds the merge.";
+pub(crate) const OFF: &str = "Lock off: this review no longer holds the merge.";
 
 fn line(why: Failure) -> String {
     why.line
@@ -46,6 +46,30 @@ fn running(
     ))
 }
 
+/// The steps a finished pass skipped, each with why: its own skips and the steps it never entered.
+fn finished_skips(
+    lock: &Lock,
+    moves: &[(usize, i64)],
+    comments: Option<usize>,
+) -> Vec<(usize, String)> {
+    let why: Vec<(usize, &str)> = lock
+        .skips
+        .iter()
+        .map(|(step, short)| (*step, short.as_str()))
+        .collect();
+    let pass = Pass { moves, skips: &why };
+    let ending = Ending::Finished {
+        last: STEPS.len(),
+        comments: comments.unwrap_or_default(),
+    };
+    passsteps::steps(&pass, &[], &ending)
+        .iter()
+        .enumerate()
+        .filter(|(_, step)| step["state"] == "skipped")
+        .map(|(at, step)| (at + 1, step["why"].as_str().unwrap_or_default().to_string()))
+        .collect()
+}
+
 /// The lock once the pass is over: what it did, what it skipped and what it checked.
 fn finished(
     conn: &Connection,
@@ -55,27 +79,14 @@ fn finished(
     (state_dir, early): (&Path, bool),
 ) -> Result<String, String> {
     let plan = lockqa::load(conn, key).map_err(line)?;
-    let moves = runs::moves(conn, key).map_err(line)?;
     let comments = runs::counted(conn, key).map_err(line)?;
-    let why: Vec<(usize, &str)> = lock
-        .skips
-        .iter()
-        .map(|(step, short)| (*step, short.as_str()))
-        .collect();
-    let pass = Pass {
-        moves: &moves,
-        skips: &why,
+    // A pass that ended early has only its own skips: the steps after where it stopped are to come, not skipped.
+    let skipped = if early {
+        lock.skips.clone()
+    } else {
+        let moves = runs::moves(conn, key).map_err(line)?;
+        finished_skips(lock, &moves, comments)
     };
-    let ending = Ending::Finished {
-        last: STEPS.len(),
-        comments: comments.unwrap_or_default(),
-    };
-    let skipped: Vec<usize> = passsteps::steps(&pass, &[], &ending)
-        .iter()
-        .enumerate()
-        .filter(|(_, step)| step["state"] == "skipped")
-        .map(|(at, _)| at + 1)
-        .collect();
     let ended = Ended {
         head: &lock.head,
         comments,

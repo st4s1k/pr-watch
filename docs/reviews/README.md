@@ -382,8 +382,8 @@ A session you open follows no monitor: trouble shows in Errors and Health.
 - `prw review start-pass <repo> <pr>` claims the PR, posts the reviewing lock, starts its status loop
   and prints the head, base, author and lock, then what the pass needs, its ticket among them: a Jira key in the branch, title or description (the Jira
   team's own key first). A PR that names none never shows "reading the ticket": its Ticket step is skipped from the
-  first status on: grey in the lock's stepper, as a step to come, with why on its line ("· Ticket skipped: no
-  ticket"), **no ticket** on the card, and the review reads the PR against its description.
+  first status on: grey in the lock's rows, with why on its row ("Ticket · skipped (no ticket).") and on its line
+  ("· Ticket skipped (no ticket)"), **no ticket** on the card, and the review reads the PR against its description.
 - `prw review end-pass <repo> <pr> --head <sha> --verdict approve|request|comment|none` (or `--no-mark`, with no verdict)
   `[--note <file>] [--conflicts <file,file>]` pushes the finished status, takes the lock off, posts the verdict and the triage note, marks the head and releases
   the claim. A verdict the PR's settings forbid (below) is refused with exit 1, and nothing is done.
@@ -412,23 +412,23 @@ A session you open follows no monitor: trouble shows in Errors and Health.
   (only its holder can).
 
 **The lock on GitHub** opens with one line of plain words, never a heading or a quote (GitHub greys a quote's text),
-and a stepper of the six steps under it: a bar per step and its name, green done, blue now, amber while it waits for
-someone, grey to come or skipped. It is one line of inline math, which GitHub Enterprise draws (it strips SVG).
+and one row per step under it, from step 1: a bar, the step's name and what it does, the bar green when done, blue
+now, amber while it waits for someone, grey to come or skipped. A skipped step says why. Ticket adds two lines: what
+it reads, and the reference repos at their commits (or why one was not fetched). Each bar is inline math, which
+GitHub Enterprise draws (it strips SVG).
 
 - While it runs: "**Reviewing** · step 3 of 6 · reading the code, 9 of 19 files · 4 min", a skipped step adding
-  "· Ticket skipped: no ticket", what it waits for under it, then one closed fold, **What the review is checking** ·
-  "3 questions so far": the questions it asks of this PR, the first one it has not answered yet marked "Checking
-  now". "Updated 09:02 UTC" at the end.
+  "· Ticket skipped (no ticket)", what it waits for under it, then one closed fold, **What the review is checking** ·
+  "3 questions so far": the questions it asks of this PR, the first one it has not answered yet marked "· checking now". "Updated 09:02 UTC" at the end.
 
 **The finished lock** stays on the PR, dismissed so it holds nothing.
 
 - One line, "**Reviewed** 4600d2e · 1 comment · finished 09:06 UTC (12:06 GMT+3)": the commit it reviewed, its open
-  comments ("nothing to fix" with none), "· 1 step skipped" when one was. The stepper under it, then one closed fold,
+  comments ("nothing to fix" with none), "· 1 step skipped" when one was. The rows under it, then one closed fold,
   **What the review checked** · "7 questions, 16 files, its limits". The session writes it with `prw review ask`.
   Inside: **Checked on purpose** (each question with its source, ✅ or ❌ and one line of what decided it; a ❌ links
   its comment), **Searched broadly** (the files and lines it read for anything else, and what that found), **Not
-  checked** (what it left out, one line each) and **How this review works** (the six steps in a line each; step 2, Ticket, names the reference repos
-  it read, each at its commit, or why one was not fetched). A pass
+  checked** (what it left out, one line each). A pass
   that wrote no questions shows no fold. The list of its actions is not on the PR: the card keeps it.
 - The release folds away (GitHub's Hide → Outdated) your older finished locks on that PR, so only the latest pass's
   stays shown, and a stopped pass's lock, while `gh` posts as `me`.

@@ -1,6 +1,6 @@
 //! What the review checked: the questions a pass asks, the broad search it makes and what it did not check, kept in
 //! `pr-watch.db` for the PR. The session writes them with `prw review ask|answer|searched|limit`; the lock shows them as
-//! one closed fold under its line and bar (`checked_fold`). Never a finding's text beyond the one line that says what
+//! one closed fold under its line and rows (`checked_fold`). Never a finding's text beyond the one line that says what
 //! decided a question: it is the answer, not the comment.
 use std::path::Path;
 
@@ -10,21 +10,8 @@ use prw_core::wire::{usage, Failure};
 use prw_settings::refs;
 use serde::{Deserialize, Serialize};
 
-use crate::lock::STEPS;
-
 const PLAN: &str = "review-plan";
 const USAGE: &str = "prw review ask <repo> <pr> <source> <question>, answer <repo> <pr> <n> yes|no <answer> [<comment link>], searched <repo> <pr> <files> <lines> <found> [<earlier comments, one line>], limit <repo> <pr> <what was not checked>";
-/// What each step does, by step.
-const HOW: [&str; 6] = [
-    "holds the merge while the review runs.",
-    "reads the story and its acceptance criteria, and writes the questions this change must answer.",
-    "reads every changed file at the PR head, and adds the questions the change itself raises.",
-    "answers each question from the code, searches the rest for anything else, and tries to disprove every problem before saying it.",
-    "posts one comment per problem, on its line, with a fix.",
-    "approves or asks for changes, says what it did not check, and takes the lock off.",
-];
-const TICKET: usize = 1;
-const SOURCES_USE: &str = "decision records, contracts and library code wherever the change touches them; sibling services for house style.";
 
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
@@ -78,7 +65,7 @@ pub fn sources(state_dir: &Path) -> Vec<Source> {
 
 /// A text that renders as written: one line, no HTML ("List<Order>"), no mention of a GitHub user ("@Transactional"),
 /// no math ("$").
-fn plain(text: &str) -> String {
+pub(crate) fn plain(text: &str) -> String {
     let one: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
     one.chars()
         .take(300)
@@ -171,56 +158,18 @@ fn plural(count: usize, word: &str) -> String {
     format!("{count} {word}{}", if count == 1 { "" } else { "s" })
 }
 
-fn source_words(repo: &Source) -> String {
-    let (name, sha) = (plain(&repo.name), &repo.sha[..repo.sha.len().min(7)]);
-    match &repo.error {
-        Some(error) if sha.is_empty() => format!("{name}: not fetched, {}", plain(error)),
-        Some(error) => format!("{name}: not fetched, {} (reads {sha})", plain(error)),
-        None if sha.is_empty() => format!("{name}: not fetched"),
-        None => format!("{name} at {sha}"),
-    }
-}
-
-fn sources_words(repos: &[Source]) -> String {
-    if repos.is_empty() {
-        return "No reference repos set; reads sibling services for house style.".into();
-    }
-    let named: Vec<String> = repos.iter().map(source_words).collect();
-    format!(
-        "Reads the reference repos at their latest main ({}): {SOURCES_USE}",
-        named.join(", ")
-    )
-}
-
-/// The fold "How this review works": one numbered line per step, the reference repos in Ticket's.
-fn how(repos: &[Source]) -> String {
-    let mut lines: Vec<String> = Vec::new();
-    for (at, name) in STEPS.iter().enumerate() {
-        let extra = if at == TICKET {
-            format!(" {}", sources_words(repos))
-        } else {
-            String::new()
-        };
-        lines.push(format!("{}. **{name}** · {}{extra}", at + 1, HOW[at]));
-    }
-    format!(
-        "<details><summary>How this review works</summary>\n\n{}\n\n</details>",
-        lines.join("\n")
-    )
-}
-
 fn question_block(item: &Question, checking_now: bool) -> String {
     let mark = match item.ok {
         None => "⏳",
         Some(true) => "✅",
         Some(false) => "❌",
     };
-    let now = if checking_now { "Checking now: " } else { "" };
+    let now = if checking_now { " · checking now" } else { "" };
     let mut said = item.answer.clone();
     if let (Some(false), Some(link)) = (item.ok, &item.link) {
         said.push_str(&format!(" [See the comment]({link})."));
     }
-    let first = format!("{mark} **{now}{}** · {}", item.q, item.source);
+    let first = format!("{mark} **{}** · {}{now}", item.q, item.source);
     if said.is_empty() {
         first
     } else {
@@ -240,14 +189,14 @@ fn questions_part(questions: &[Question], running: bool) -> String {
 
 fn search_part(search: &Searched) -> String {
     let said = format!(
-        "Read all {}, {}, for anything else: ",
+        "Read all {}, {}, for anything else",
         plural(search.files, "changed file"),
         plural(search.lines, "line")
     );
     let line = if search.found == 0 {
-        format!("✅ {said}found nothing new.")
+        format!("✅ {said}, and found nothing new.")
     } else {
-        format!("❌ {said}found {}: see the comments.", search.found)
+        format!("❌ {said}, and found {}. See the comments.", search.found)
     };
     if search.earlier.is_empty() {
         format!("#### Searched broadly\n\n{line}")
@@ -257,8 +206,8 @@ fn search_part(search: &Searched) -> String {
 }
 
 /// The fold "What the review checked" ("is checking" while it runs), "" when the plan has no question, no search and no
-/// limit. Closed; the nested "How this review works" last, its Ticket step naming `repos`.
-pub fn checked_fold(plan: &Plan, running: bool, repos: &[Source]) -> String {
+/// limit. Closed.
+pub fn checked_fold(plan: &Plan, running: bool) -> String {
     let (questions, limits) = (&plan.questions, &plan.limits);
     if questions.is_empty() && plan.searched.is_none() && limits.is_empty() {
         return String::new();
@@ -292,67 +241,8 @@ pub fn checked_fold(plan: &Plan, running: bool, repos: &[Source]) -> String {
         let lines: Vec<String> = limits.iter().map(|line| format!("⚪ {line}")).collect();
         inner.push(format!("#### Not checked\n\n{}", lines.join("\n")));
     }
-    inner.push(how(repos));
     format!(
         "<details><summary>{title}</summary>\n\n{}\n\n</details>",
         inner.join("\n\n")
     )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn source(name: &str, sha: &str, error: Option<&str>) -> Source {
-        Source {
-            name: name.into(),
-            sha: sha.into(),
-            error: error.map(str::to_string),
-        }
-    }
-
-    #[test]
-    fn the_ticket_step_names_each_repo_with_its_commit_a_failed_fetch_and_none_set() {
-        let repos = [
-            source("architecture", &format!("a1b2c3d{}", "0".repeat(33)), None),
-            source(
-                "platform library",
-                &format!("4e5f6a7{}", "0".repeat(33)),
-                None,
-            ),
-        ];
-        assert!(how(&repos).contains(
-            "2. **Ticket** · reads the story and its acceptance criteria, and writes the questions this change must answer. Reads the reference repos at their latest main (architecture at a1b2c3d, platform library at 4e5f6a7): decision records, contracts and library code wherever the change touches them; sibling services for house style."
-        ));
-        let failed = [
-            source(
-                "architecture",
-                &format!("a1b2c3d{}", "0".repeat(33)),
-                Some("no access to origin"),
-            ),
-            source("platform library", "", Some("x")),
-        ];
-        let said = how(&failed);
-        assert!(said.contains("architecture: not fetched, no access to origin (reads a1b2c3d)"));
-        assert!(said.contains("platform library: not fetched, x"));
-        assert!(
-            how(&[]).contains("No reference repos set; reads sibling services for house style.")
-        );
-    }
-
-    #[test]
-    fn how_this_review_works_has_one_numbered_step_per_review_step() {
-        let lines: Vec<String> = how(&[])
-            .lines()
-            .filter(|line| line.starts_with(|c: char| c.is_ascii_digit()))
-            .map(str::to_string)
-            .collect();
-        assert_eq!(lines.len(), STEPS.len());
-        for (at, line) in lines.iter().enumerate() {
-            assert!(
-                line.starts_with(&format!("{}. **{}** · ", at + 1, STEPS[at])),
-                "{line}"
-            );
-        }
-    }
 }

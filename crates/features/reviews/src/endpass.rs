@@ -22,6 +22,9 @@ use crate::runs::{self, Ended, How};
 use crate::{github, lock, pass};
 
 const END: &str = "review-end";
+/// The verdict bodies of a comment-only review: nothing blocks, or nothing is outstanding and approval is ready.
+pub(crate) const NOTHING_BLOCKING: &str = "Reviewed: nothing blocking from me.";
+pub(crate) const READY: &str = "Reviewed: nothing outstanding, ready for approval.";
 const ANSWER: Duration = Duration::from_secs(25);
 /// A posting nobody finished (its program died) is taken up again by the next check after this long.
 const ABANDONED: i64 = 120;
@@ -259,11 +262,8 @@ fn verdict(
 ) -> Result<(), String> {
     let head = end.head.as_str();
     let (event, body) = match end.verdict.as_str() {
-        "comment" if level.comments_only() => ("COMMENT", "Reviewed: nothing blocking from me."),
-        "comment" => (
-            "COMMENT",
-            "Reviewed: nothing outstanding, ready for approval.",
-        ),
+        "comment" if level.comments_only() => ("COMMENT", NOTHING_BLOCKING),
+        "comment" => ("COMMENT", READY),
         "approve" => ("APPROVE", ""),
         // Findings that stand post nothing: the lock was the change request, and a dropped approval stays gone.
         "request" => return claim::offer(ctx.conn, key, None).map_err(|why| why.line),

@@ -23,7 +23,7 @@ Read first: `prw sessions {id} list` and `prw sessions {id} read <who>` for the 
 pages, GitHub and Jira. Answer with `prw chat {id} say \"<text>\"`. Message a session with `prw sessions {id} tell <who> \"<text>\"` \
 only to ask it to do or decide something its log cannot answer; the told session answers in this chat. You never start, stop or \
 end a session, push, commit, merge or write to Jira. `prw ticket-draft {id} edit <KEY>` and `body` prepare a change of {key} or one \
-of its subtasks that your user applies with Update.\n{extra}";
+of its subtasks that your user applies with Update. Write every message to the writing-std skill.\n{extra}";
 
 /// The first message of the chat's session.
 pub fn text(state_dir: &Path, chat: &Chat, extra: &str) -> String {
@@ -54,4 +54,20 @@ pub fn text(state_dir: &Path, chat: &Chat, extra: &str) -> String {
         .replace("{team}", &value("jira_team"))
         .replace("{repos}", &repos)
         .replace("{extra}", &format!("{about}{extra}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn both_chats_write_by_the_writing_std_skill() {
+        for (name, template) in [("new ticket", NEW_TICKET_TEXT), ("ticket", TICKET_TEXT)] {
+            assert_eq!(
+                template.matches("writing-std skill").count(),
+                1,
+                "the {name} chat's prompt names the skill once"
+            );
+        }
+    }
 }

@@ -229,21 +229,24 @@ fn on_origin(state_dir: &Path, key: &str) -> Result<Option<String>, String> {
     }))
 }
 
-/// The one check of "someone is already on it" (dev/specs/ticket-states.md, decision 3), minus the claims: a PR of
-/// any state that names `key`, else a branch on origin that names it. A ticket PR Watch's own session worked on has
-/// its own branch, so with a session of PR Watch's on it only a PR counts. A line names what was found; none when
-/// nobody is on it; an error when a branch cannot be looked up.
-pub fn found(state_dir: &Path, conn: &Connection, key: &str) -> Result<Option<String>, String> {
+/// What pr-watch.db shows of someone, not PR Watch, on `key`: a PR of any state that names it (the ticket's own PRs
+/// included), else an open PR of a teammate that names it. A line names what was found.
+pub fn on_it_by_pr(conn: &Connection, key: &str) -> Option<String> {
     if let Some(pr) = prs::by_ticket(conn)
         .get(key)
         .and_then(|list| prs::shown(list))
     {
-        return Ok(Some(format!(
-            "{key}: on it by hand: {} #{}",
-            pr.repo, pr.number
-        )));
+        return Some(format!("{key}: on it by hand: {} #{}", pr.repo, pr.number));
     }
-    if let Some(line) = who::teammate_pr(conn, key) {
+    who::teammate_pr(conn, key)
+}
+
+/// The one check of "someone is already on it" (dev/specs/ticket-states.md, decision 3), minus the claims: a PR
+/// (`on_it_by_pr`), else a branch on origin that names it. A ticket PR Watch's own session worked on has its own
+/// branch, so with a session of PR Watch's on it only a PR counts. A line names what was found; none when nobody is
+/// on it; an error when a branch cannot be looked up.
+pub fn found(state_dir: &Path, conn: &Connection, key: &str) -> Result<Option<String>, String> {
+    if let Some(line) = on_it_by_pr(conn, key) {
         return Ok(Some(line));
     }
     if !button::no_session(conn, key) {

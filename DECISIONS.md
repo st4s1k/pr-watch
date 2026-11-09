@@ -4762,7 +4762,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   parks a move that fails it. Typestate and state machine crates are out. The state lives in SQLite and comes back as
   text, and the table plus the door is the tested pattern here. Why: the misses came from the edges. A row had no
   sender, and Fixing sat over an hour. A sender had no guard, twice, on 11-03 and 11-05. The maintainer, 2026-11-07
-  23:35, "B then C, A" (topic structs-and-traits).
+  23:35, "B then C, A" (topic structs-and-traits). Built 2026-11-09:
+  `Call::send` is the one way in and a state keeps its rule in `TableDef::rule`; a check that keeps a ticket or a PR
+  out of a state goes there, never on one sender.
 
 - **Code watches long sessions; a model looks only on a sign of trouble (2026-11-08).** Each minute, code reads every
   long session's beats, the tool calls the PostToolUse hook stamps. Every 10 minutes it writes a progress line to the

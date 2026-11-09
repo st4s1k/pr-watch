@@ -55,11 +55,17 @@ fn pr(s: &Sandbox, merged: bool) {
     );
 }
 
+/// API-2's session plans before anyone has a PR on it: the rule keeps a plan session off a ticket someone is on.
+fn session_planned(s: &Sandbox) {
+    for (event, by) in [("plan", "session:t"), ("written", "session:t")] {
+        let run = s.prw(&["state", "move", "step", "API-2", event, "--by", by]);
+        assert_eq!(run.code, 0, "{event}: {}", run.err);
+    }
+}
+
 /// API-2's session reports its PR: the step walks to "pr", as the session's own `step` words do.
 fn session_opened_pr(s: &Sandbox) {
     for (event, by) in [
-        ("plan", "session:t"),
-        ("written", "session:t"),
         ("build_it", "you"),
         ("test", "session:t"),
         ("pr_opened", "session:t"),
@@ -128,6 +134,7 @@ fn an_open_pr_moves_a_ticket_to_pending_only_once_a_session_reported_it() {
         &jira,
         moves(("Pending", "auto"), ("—", "auto"), ("—", "auto")),
     );
+    session_planned(&s);
     pr(&s, false);
     check(&s);
     assert!(
@@ -211,6 +218,7 @@ fn my_tickets_list_the_sprint_and_its_pr_opens_moves_a_ticket_by_two_transitions
             ("Ready to Test", "ask"),
         ),
     );
+    session_planned(&s);
     pr(&s, false);
     session_opened_pr(&s);
 
@@ -317,6 +325,7 @@ fn a_status_no_path_reaches_moves_nothing_and_the_row_says_why() {
             ("Ready to Test", "ask"),
         ),
     );
+    session_planned(&s);
     pr(&s, false);
     session_opened_pr(&s);
     check(&s);
@@ -485,6 +494,7 @@ fn ask_me_puts_a_question_on_the_row_and_move_moves_it() {
             &jira,
             moves(("Pending", "ask"), ("—", "auto"), ("—", "auto")),
         );
+        session_planned(&s);
         pr(&s, false);
         session_opened_pr(&s);
         check(&s);
@@ -551,6 +561,7 @@ fn a_failed_move_is_one_line_in_errors_and_tried_again_at_the_next_check() {
         &jira,
         moves(("Pending", "auto"), ("—", "auto"), ("—", "auto")),
     );
+    session_planned(&s);
     pr(&s, false);
     session_opened_pr(&s);
     check(&s);

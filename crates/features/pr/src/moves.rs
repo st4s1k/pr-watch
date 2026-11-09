@@ -1,6 +1,6 @@
 //! A handed change that moves the branch ("... onto <sha>") needs no answer once a newer change is handed or the PR's
 //! head is the commit it names. It is closed with the words the card shows: "replaced by h3", "done in <sha>".
-use prw_core::door::{self, Call};
+use prw_core::door::Call;
 use prw_core::keep;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
@@ -52,7 +52,7 @@ fn close(ctx: &mut Ctx, key: &str, id: &str, words: &str) -> Result<(), Failure>
         why: Some(words),
         job_kind: None,
     };
-    door::move_key(ctx.conn, ctx.reg, &call, ctx.now)?;
+    call.send(ctx.conn, ctx.reg, ctx.now)?;
     keep::note_put(ctx.conn, CLOSED, &at, words)
 }
 

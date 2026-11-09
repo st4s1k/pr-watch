@@ -110,7 +110,7 @@ fn question_move(
         why: Some("its session asks"),
         job_kind: None,
     };
-    door::move_key(conn, reg, &call, now)
+    call.send(conn, reg, now)
         .map(|_| ())
         .map_err(|failure| failure.line)
 }

@@ -32,7 +32,7 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
                 why: args.flag("--why"),
                 job_kind: None,
             };
-            let moved = door::move_key(&mut conn, registry, &call, clock::now())?;
+            let moved = call.send(&mut conn, registry, clock::now())?;
             Ok(moved_answer(args, tbl, key, &moved))
         }
         ["move", ..] => Err(usage(MOVE)),

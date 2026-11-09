@@ -172,3 +172,79 @@ fn an_unclaim_with_an_open_pr_refuses_and_the_claim_stays() {
     assert_eq!(kept(&w, "API-5121")["state"], "not_yours");
     server.stop();
 }
+
+/// `prw state move step <key> <event> --by <by>`.
+fn step_move(w: &World, key: &str, event: &str, by: &str) -> testkit::Run {
+    w.run(&[], "", &["state", "move", "step", key, event, "--by", by])
+}
+
+/// A started ticket gone to Not yours by a claim: the PR Watch's session on it ends there.
+fn claimed_ticket(w: &World, tag: &str) {
+    let server = serve(w, tag);
+    assert_eq!(
+        post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+        true
+    );
+    server.stop();
+    assert_eq!(step_move(w, "API-5121", "claimed", "you").code, 0);
+}
+
+#[test]
+fn a_ticket_with_a_pr_is_not_moved_into_plan_by_any_sender_and_the_same_ticket_with_none_is() {
+    let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+    claimed_ticket(&w, "door");
+    // no PR names it: back on it goes to Planning, and a claim takes it out again
+    assert_eq!(step_move(&w, "API-5121", "back_on_it", "you").code, 0);
+    assert_eq!(kept(&w, "API-5121")["state"], "plan");
+    assert_eq!(step_move(&w, "API-5121", "claimed", "you").code, 0);
+    github(&w, &[(138, "API-5121", "open")]);
+    check(&w, LATER);
+    for (event, by) in [("back_on_it", "you"), ("back_on_it", "check")] {
+        let run = step_move(&w, "API-5121", event, by);
+        assert_eq!(run.code, 1, "{event} by {by}: {}", run.out);
+        let state = kept(&w, "API-5121");
+        assert_eq!(state["state"], "not_yours", "it stays");
+        assert_eq!(state["parked"], true);
+    }
+}
+
+#[test]
+fn a_move_into_the_session_steps_with_a_pr_on_the_ticket_is_parked_whoever_sends_it() {
+    let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+    let server = serve(&w, "door2");
+    assert_eq!(
+        post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+        true
+    );
+    server.stop();
+    assert_eq!(kept(&w, "API-5121")["state"], "read");
+    github(&w, &[(138, "API-5121", "open")]);
+    check(&w, LATER);
+    let run = step_move(&w, "API-5121", "plan", "session:t");
+    assert_eq!(run.code, 1, "{}", run.out);
+    assert_eq!(kept(&w, "API-5121")["state"], "read", "it stays");
+    assert_eq!(kept(&w, "API-5121")["parked"], true);
+}
+
+#[test]
+fn a_move_that_fails_a_rule_and_a_move_with_no_row_both_park_and_the_lines_tell_them_apart() {
+    let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+    claimed_ticket(&w, "door3");
+    github(&w, &[(138, "API-5121", "open")]);
+    check(&w, LATER);
+    let ruled = step_move(&w, "API-5121", "back_on_it", "you");
+    let said = ruled.err.clone();
+    assert!(
+        said.contains("Planning")
+            && said.contains("no plan session while someone is on the ticket"),
+        "{said}"
+    );
+    assert_eq!(kept(&w, "API-5121")["parked"], true);
+    // park by hand: lifted by any move that works
+    assert_eq!(step_move(&w, "API-5121", "stop", "you").code, 1);
+    let norow = step_move(&w, "API-5121", "build_it", "you");
+    assert!(norow.err.contains("not a next step"), "{}", norow.err);
+    assert!(!norow.err.contains("no plan session"), "{}", norow.err);
+    assert!(!said.contains("not a next step"), "{said}");
+    assert_eq!(kept(&w, "API-5121")["parked"], true);
+}

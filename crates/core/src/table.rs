@@ -1,6 +1,7 @@
 //! A state table as data: its states (word, owner, time limit, end) and its rows (from, event, to, who may send
 //! it). Each feature crate keeps its tables as enums with exhaustive matches (no `_` arm) and builds the data from
 //! them with `build`; the door, `prw tables` and the checks read only the data.
+use rusqlite::Connection;
 
 /// An enum of states with `ALL`, its list, made from the same names: the list cannot miss a state.
 #[macro_export]
@@ -141,6 +142,13 @@ pub struct Expect {
     pub minutes: u32,
 }
 
+/// A rule a state keeps: asked of the key on every move into the state, whoever sends it. Err says why not.
+#[derive(Clone, Copy, Debug)]
+pub struct Rule {
+    pub name: &'static str,
+    pub check: fn(&Connection, &str) -> Result<(), String>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct TableDef {
     pub name: &'static str,
@@ -151,6 +159,8 @@ pub struct TableDef {
     /// What the world outside (GitHub, Jira) may say while a state is kept, by the state's id; a state not listed is
     /// not checked. The self-check's `truth` reads it.
     pub truth: Vec<(&'static str, &'static [&'static str])>,
+    /// The rules a move into a state must pass, by the state's id.
+    pub rules: Vec<(&'static str, Rule)>,
 }
 
 /// The first rows: (event, the state it starts in, who may send it).
@@ -226,6 +236,25 @@ impl TableDef {
         self.truth
             .extend(states.iter().map(|&state| (state, facts)));
         self
+    }
+
+    /// Every move into any of `states` must pass `rule`.
+    pub fn rule(mut self, states: &[&'static str], rule: Rule) -> TableDef {
+        self.rules.extend(states.iter().map(|&state| (state, rule)));
+        self
+    }
+
+    /// The first rule of `state` that `key` fails: (the rule's name, why).
+    pub fn broken_rule(
+        &self,
+        conn: &Connection,
+        state: &str,
+        key: &str,
+    ) -> Option<(&'static str, String)> {
+        self.rules
+            .iter()
+            .filter(|(id, _)| *id == state)
+            .find_map(|(_, rule)| (rule.check)(conn, key).err().map(|why| (rule.name, why)))
     }
 
     /// The moves a key entering `state` expects.

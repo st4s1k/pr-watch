@@ -232,7 +232,7 @@ fn close(
             why: Some("carried over from the old app"),
             job_kind: None,
         };
-        door::move_key(conn, reg, &call, now)?;
+        call.send(conn, reg, now)?;
     }
     Ok(())
 }

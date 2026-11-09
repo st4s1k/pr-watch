@@ -356,13 +356,13 @@ fn a_fixing_card_names_the_fix_session_while_auto_fix_is_on() {
 #[test]
 fn prw_serve_gives_the_cards() {
     let s = Sandbox::new(PRW);
-    world(&s);
-    let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
-    assert_eq!(run.code, 0, "{}", run.err);
     for event in ["read", "plan"] {
         let moved = s.prw(&["state", "move", "step", "ORD-5", event, "--by", "session"]);
         assert_eq!(moved.code, 0, "{}", moved.err);
     }
+    world(&s);
+    let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
+    assert_eq!(run.code, 0, "{}", run.err);
     let server = Server::start(&s, &[("PRW_NOW", T0)]);
     let get = |path: &str| server.api("GET", path, &json!({}));
 

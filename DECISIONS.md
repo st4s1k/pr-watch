@@ -3771,6 +3771,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   criterion. And (2026-10-08), asked whether builders should test again now that the suite takes 13 min (it took 44):
   "keep testing later".
   Then (2026-10-27): see Tests.
+  Then (2026-11-10): the tests job runs once an hour on the newest release, not after every release, and the night
+  run stays. A break may then sit in a release up to an hour. Why: it ran 35 times on 2026-11-09 for 375 minutes. The
+  maintainer picked "Hourly" at 00:33 (topic too-many-tests).
 - **Bugs have their own queue and their own runner, and run before features.** WORK.md's "Bugs (in order)" holds every
   item tagged bug (the maintainer's bug reports, the errors triage's defects; the tests job's failures no longer: they
   have their own queue, below); a second runner works it beside the feature runner, in its own folders, and the two take
@@ -5886,6 +5889,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: the item's own words, the maintainer, 2026-10-27: "no, drop test-later, queue it". The rule sat in eight places, so
   the 2026-10-26 "features fully covered" change reached builders by a side note. The `.test-later` switch (builders write
   tests and run none) is gone: builders always run the tests they write.
+  Then (2026-11-10): no test for words, markup or CSS, and a page test only where a control is pressed. The runner
+  refuses a browser test in a bug or tools commit. The 35 page tests that press nothing go, with the other dead tests
+  (a 122 s wait, duplicate parity tests, two timing tests). Why: on 2026-11-09 tests ran 588 of 1,020 minutes from
+  07:00 to 24:00 and caught 2 real failures in 60 runs. The maintainer picked "No page test" at 00:33 (topic
+  too-many-tests).
 - **A My PRs card says "Not ready · N left before merge" and lists only what is not green (2026-10-22).** Closed,
   the card is its title row and that one line; opened: the title, the step bar (Built, Review, Fix, Push, Merge),
   then the fold. Its rows are the points not green, one each, with who acts in one right column (a session's name

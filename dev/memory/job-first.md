@@ -1,15 +1,12 @@
 ---
 name: job-first
-description: "the maintainer's paid job comes first; asks from their job sessions (ticket board, ticket-workflow, notes on their PRs) jump the pr-watch line"
+description: "The paid job comes first: job-session asks jump the line; no job questions mid-workday; on Saturday and Sunday no job questions or job PR news for the maintainer"
 metadata:
-  node_type: memory
   type: feedback
-  originSessionId: e3de8dc5-04a6-4116-ba86-26e79359f79a
-  modified: 2026-11-05T12:14:42.733Z
 ---
 
-The maintainer's job comes first. While they work, asks that come from their job sessions jump ahead of pr-watch's own work: the ticket board, ticket-workflow, and PR Watch's notes on their PRs. Build each one right after its dig, not after the open topic, and ask them nothing during the work day unless it blocks the job.
+The maintainer's job comes first. Asks from their job sessions (ticket board, ticket-workflow, PR Watch's notes on their PRs) jump ahead of pr-watch work. Build each right after its dig, not after the open topic. Ask them nothing in the work day unless it blocks the job. Check the auto-flow items stay first in their lane, since a VIP mark can be lost ([[queuing]]).
 
-**Why:** the maintainer, 2026-11-05: "I'm trying to do my actual job in parallel with pr-watch auto-flow broken", "doing it from terminal with ticketboard and ticket-workflow", "that's where those messages are from", "someone has to pay for Claude subscription".
+**Why:** 2026-11-05 "I'm trying to do my actual job in parallel with pr-watch auto-flow broken ... someone has to pay for Claude subscription".
 
-**How to apply:** a request from a job session (a session in a job repo) goes first. Check that the auto-flow items stay first in their lane, because a VIP mark can be lost ([[queuing]]). Report in one line. See [[weekends]] for days off.
+**Weekends:** on Saturday and Sunday no job questions or news, whether tickets, job PRs and reviews, Jira or the flow watch's job-PR lines. Collect them in the hand-over's Monday list. PR Watch and dev tool questions are fine. This is the maintainer's own preference, never build a weekend rule into PR Watch or the flow watch (2026-10-31 "that's my specific preference").

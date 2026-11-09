@@ -1,29 +1,23 @@
-- [Talking to the maintainer](talking-to-the-maintainer.md) — short and plain; tag every question [topic-N]; debate then quiz; answer every question; check claims, picture paths, no assumed balances
-- [Dev chat role](dev-chat-role.md) — this chat analyzes, agents work (Sonnet); sessions keep their jobs; the chain review/fix > story > dev; agent kebab names
+- [Talking to the maintainer](talking-to-the-maintainer.md) — short and plain; debate then quiz; tag every question [topic-N]; answer every question; check claims, open pictures, no assumed balances
+- [Dev chat role](dev-chat-role.md) — this chat analyzes, agents work (Sonnet); sessions keep their jobs; the chain review/fix > story > dev; agent kebab names; ticket tools built apart
 - [Initiative](initiative.md) — suggest unasked; order is the goal; automate repeats; fix own breakage; decide what my findings settle; save a correction at once
-- [Queuing](queuing.md) — mockup or three lines and a yes before queuing; check overlap; fold when discussed; small jobs now; queue-add forms
-- [Machine and tools](machine-and-tools.md) — Ghostty and terminals; Mac awake on charger; load limits; zsh traps (arrays, path, globs); unpark by hand
-- [Git and GitHub](git-and-github.md) — private st4s1k copy, Claude may push there; no AI trailer in commits; delete only on the word; job repos need GH_HOST
-- [Usage](usage.md) — week only, in %; gate read from dev/state/gate.json; short sessions; API credit runners until 2026-11-25
-- [Auto mode refusals](auto-mode-refusals.md) — what auto mode refuses here: Jira writes for sessions, an agent's push to main, ref deletes on origin, prw serve
-- [Session names](session-names.md) — ticket board names sessions <title number>-<repo>; the agreed live-session rule
-- [Reuse tested designs](reuse-tested-designs.md) — name the time-tested tool or pattern before designing; build our own only when none fits
-- [GitHub settings out of reach](github-settings-out-of-reach.md) — company repo settings cannot change; PR Watch keeps its own rebase, merge, clean-up
-- [Least code, same features](least-code-same-features.md) — cut accidental complexity, never features; say what a proposal adds and deletes
+- [Queuing](queuing.md) — mockup or three lines and a yes before queuing; check overlap and fold; DECISIONS the same day; queue-add forms; small jobs now
+- [Machine and tools](machine-and-tools.md) — Ghostty; Mac awake on charger; load limits; dev board edits go live; size reminder; zsh traps; unpark by hand
+- [Git and GitHub](git-and-github.md) — private st4s1k copy, Claude may push there; no AI trailer; delete only on the word; GH_HOST for job repos; company repo settings out of reach
+- [Usage](usage.md) — week only, in %; gate read live; short sessions; API credit runners until 2026-11-25
+- [Auto mode refusals](auto-mode-refusals.md) — what auto mode refuses here: Jira writes, an agent's push to main, ref deletes on origin, prw serve, forced reset
+- [Session names](session-names.md) — this chat is always pr-watch-dev; ticket board names sessions <title number>-<repo>; the live-session rule
+- [Reuse tested designs](reuse-tested-designs.md) — name the time-tested tool, our own tool or crate before designing; build our own only when none fits
+- [Least code, same features](least-code-same-features.md) — cut accidental complexity, never features; say what a proposal adds and deletes; a port lists old controls
 - [Flag max effort](flag-max-effort.md) — say "Worth /effort max" in one line first and wait; ask for "Back to /effort medium" once settled
 - [Reviewers](reviewers.md) — the maintainer's PRs get only their team's Java developers, never .NET or DevOps
-- [Dev board instrument look](dev-board-instrument-look.md) — the board window is dense like Blender or IntelliJ: 22 px rows, flat buttons, radius 3
+- [Devboard look](dev-board-instrument-look.md) — dense like Blender or IntelliJ: 22 px rows, flat buttons, radius 3; judge layout by alignment and boxes; say "the devboard"
 - [Fast and cheap](fast-and-cheap.md) — not production code: take risks, cheapest path; no trial runs; no timers or holds for a start date
-- [Rust for everything but UI](rust-everything-but-ui.md) — no Python, no TS/JS outside UI, no shell; app first, then dev tools
-- [Devboard name](devboard-name.md) — call the egui window "the devboard", never "board window"; prw-dev is the program
+- [Rust for everything but UI](rust-everything-but-ui.md) — no Python, no TS/JS outside UI, no shell; a new script is a Rust command
 - [Live after setup](live-after-setup.md) — "Live after dev/setup.sh <part>" runs by the post-merge hook; a commit runs here only once main has it; /reload-plugins
 - [No approvals, no connecting](delegation-no-approvals.md) — delegated work runs unattended; the maintainer does no sign-ins or token passing
-- [Weekends](weekends.md) — Sat and Sun: no job questions or job PR news for the maintainer; their own preference, not a PR Watch rule
-- [Settle reminder](settle-reminder.md) — clear by topic, not size; run /settle myself at once when a topic settles; waiting topics live in dev/topics/
+- [Settle reminder](settle-reminder.md) — clear by topic, not size; run /settle myself at once; waiting topics live in dev/topics/
 - [Notes in my words](notes-in-my-words.md) — reasons in my words with the date; quotes only in three places; times from date; new text passes prw writing check
-- [Job first](job-first.md) — the paid job comes first; job-session asks jump the line; no questions mid-workday
-- [Session name](session-name.md) — this chat is always pr-watch-dev; nothing renames it
-- [Judging a layout](judging-a-layout.md) — look before measuring: alignment and boxes before distance; compare pictures in one theme
-- [Separate baskets](separate-baskets.md) — a tool for ticket sessions is its own skill or mod, never an extension of the dev chat's
-- [Checks](checks.md) — table of each rule, what enforces it, and the past mistake; add a row when a mistake teaches a rule
+- [Job first](job-first.md) — the paid job comes first; job-session asks jump the line; no questions mid-workday; weekends quiet
 - [Plan by owner](plan-by-owner.md) — fix by who owns the action: correct, consistent, organic; no guard widening or relays
+- [Checks](checks.md) — the few rules only memory enforces; add a row when a mistake teaches one

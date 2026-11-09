@@ -1,28 +1,20 @@
 ---
 name: dev-board-instrument-look
-description: "The dev board window is a technical instrument, dense like Blender or IntelliJ, not a web UI with big buttons and round corners"
+description: "The devboard (egui window, prw-dev) is a dense technical instrument like Blender or IntelliJ; how to judge a layout; name it 'the devboard'"
 metadata:
-  node_type: memory
   type: feedback
-  originSessionId: 537d8f00-a76e-40c0-bc9a-86c5ee164bc4
-  modified: 2026-10-29T22:00:41.536Z
 ---
 
-The dev board window (dev/board-window, egui) is styled as a technical instrument, like Blender or IntelliJ: dense rows,
-small flat buttons, small corner radius, labels and values at text size, no big display numbers, no web-style pills.
+## Look
 
-**Why:** the maintainer, 2026-10-29, on the first live window: "too much spacing in the runner ... some fonts are
-excessively big", "I want compact content, but padding around and inside cards", then "remember this devboard is not
-web UI where we need big buttons and very round corners, it is a technical instrument, have you seen for example
-blender or intellij to use this styling of spacing and labels and buttons?"
+The devboard (dev/board-window, egui) is a technical instrument. It has dense rows, small flat buttons, small radius, text-size labels, no big display numbers, no web pills. Start every window mockup from IntelliJ's new UI and Blender ([[reuse-tested-designs]]). Use about 13 px text, 22 px rows, 20-22 px buttons with radius 3, 16 px icons, 8 px panel padding. Keep egui's defaults. Separate things as egui's own demo does. Use framed panels with a header strip, 1 px separators, aligned two-column grids with striped rows, tables with a header row. The PR Watch page keeps its own look.
 
-Then, the same night, on the colours and structure: "you did a beautiful job with colors, looks modern, but also seems
-like things are not clearly separated, blend together, there's no structure seems like, take a look at egui website".
-So keep the colours, and separate things the way egui's own demo (www.egui.rs) does: framed panels with a header
-strip, visible 1 px separators, facts in aligned two-column grids with striped rows, framed groups, tables with a
-header row.
+**Why:** 2026-10-29 "too much spacing ... not web UI where we need big buttons and very round corners, look at blender or intellij", then "things are not clearly separated, take a look at egui website".
 
-**How to apply:** every window mockup or item starts from IntelliJ's new UI and Blender as the reference (see
-[[reuse-tested-designs]]): about 13 px text, 22 px rows, 20–22 px buttons with radius 3, 16 px icons, panels with an
-8 px inside padding. egui's own defaults are already close; don't inflate them. The PR Watch app's page is a different
-thing and keeps its own look.
+## Judging a layout
+
+Look before measuring. Check alignment on a shared edge. Switches at the end of their labels zigzag. Check table lines too. Row lines meeting a divider read as a spreadsheet, so give each control its own box with a gap. Compare two pictures only in the same theme (2026-11-07 a "blue checkbox" was the default theme). Add alignment and boxes to every ux-check next to distance (2026-11-07 Settings two columns, A rated on distance, B won).
+
+## Name
+
+Say "the devboard", never "the board window" or "the window". The program is `prw-dev`, the folder `board-window` stays a code path (2026-10-30, 2026-11-04).

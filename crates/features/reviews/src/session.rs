@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use crate::claim::{self, Claim};
 use crate::github::{self, Inline};
-use crate::{endpass, level, lock, lockleft, lockqa, pass, runs};
+use crate::{endpass, level, lock, lockleft, lockqa, pass, runs, standing};
 
 type Said = Result<String, Failure>;
 
@@ -123,9 +123,10 @@ pub fn start_pass(
     }
     let _ = runs::begin(ctx, &key, session, 1);
     Ok(format!(
-        "head: {}\nbase: {}\nauthor: {}\nlock: {}\nreview level: {}\nverdict: {}\npass: {}\n",
+        "head: {}\nbase: {}\n{}author: {}\nlock: {}\nreview level: {}\nverdict: {}\npass: {}\n",
         facts.head,
         facts.base,
+        standing::lines(&ctx.picture(&key).unwrap_or_default()),
         facts.author,
         lock.id,
         level.level,

@@ -129,6 +129,10 @@ fn a_pass_claims_locks_posts_and_ends_with_one_lock_one_verdict_and_one_note() {
         "{said}"
     );
     assert!(said.contains("review level: comments"), "{said}");
+    assert!(
+        said.contains("mergeable: unknown\nbase PR: unknown\n"),
+        "{said}"
+    );
     let lock = calls(&s);
     let locks = with(&lock, "event=REQUEST_CHANGES");
     assert_eq!(locks.len(), 1, "{lock:?}");

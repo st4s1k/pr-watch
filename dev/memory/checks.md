@@ -18,3 +18,5 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | Before calling a line on a chart a bug, read the comment where it is cut or drawn. | 2026-11-04 the Day view's Calendar line from 00:30 was called a bug. dayscale.rs:16 says it starts under 0 on a day the week is ahead. |
 | Never put a bare `python3 -` or other stdin reader in a shell line. Edit files with Edit, not perl or Python. | 2026-11-09 18:06 a stray `python3 -` waited on stdin, so the DECISIONS edit hung 2 minutes and never ran. |
 | A DECISIONS line that changes a setting is checked live the same hour, in the setting or the code that applies it. | DECISIONS said docs sweep and triage run on Gemini Flash again, but the code allowed Gemini only for builds and fixes. |
+| The pause and release marks sit on a row, never a line (dev-board-instrument-look). | 2026-11-09 called the pause mark a line and proposed a release line row. |
+| A diff that only moves a timestamp or a newline is committed without asking (initiative). | 2026-11-09 asked the maintainer to keep or drop a timestamp-only diff. |

@@ -547,6 +547,15 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   plan- or build- is told nothing (PR Watch's check session answers there), a board that only looks tells nothing, a closed
   or merged PR is told no checks. The board only tells; whether to rebase is the session's, and PR Watch's Auto-rebase can
   still race it on a ticket nobody claimed (`prw claim-ticket`).
+- **0.42.0 A backoff, a Pause button and an auto-pause** (the dev chat, 2026-11-08; the maintainer: "button plus
+  circuitbreaker-like backoff then auto-pause, if nothing changes"). Each Jira probe or scheduled GitHub read that found
+  nothing new doubled the wait before the next (30 s, 1 min, 2 min, up to 15 min); a change, or any press on the pane,
+  brought it back to 30 s. After two hours with no change all reads stopped (Jira, GitHub, the local files, the WORK.md
+  URL checks) and the status line said "Paused: nothing changed since HH:MM". A Pause / Resume button in the story
+  card's head did the same by hand; Resume read once at once. The decisions are pure (`hooks/backoff.ts`). gh's cache
+  lives just under the wait, so the 10 s local read does not ask GitHub between the scheduled ones. The Jira timer is a
+  5 s clock with a due time; the 4-minute full read and the failed card's 2-minute retry count from the last full
+  read. The two-hour auto-pause is gone since 0.45.0.
 - **0.43.0 A /clear tells nothing again, and the name goes first** (the dev chat, 2026-11-08; the maintainer: "the rename
   should always be the utmost first operation executed"). In the ticket session ORD-028-orders a comment told on 11-05 came
   again after a /clear, and a plain `/rename` line ran after the comment turn. Comments and CI news are kept in $.store
@@ -568,3 +577,18 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   quiet time and the Jira read. The pause is kept in $.store `paused:<session id>`, one per board; the shared `paused` and
   `changedAt` keys are not read any more, and another session's Pause no longer pauses this one. One message now holds a
   thread comment and a Jira comment that were first told together on opening, not two.
+- **0.45.0 The refresh never stops, it backs off to 15 min and a change sets it back to 30 s** (the dev chat, 2026-11-09;
+  the maintainer, 14:14: "ticketboard refresh should never stop, just backoff, and as soon as changes happen, reset
+  refresh timer to the lowest interval again"). The cause: 0.42.0's two-hour auto-pause on top of the backoff, so after
+  a weekend the board knew nothing until a key was pressed. The auto-pause is deleted (`QUIET_MS`, `quiet`, the check in
+  `pause.ts`). Jira and GitHub wait 30 s, 1, 2, 4, 8 min, then 15 min for good. The WORK.md URL checks, which ran every
+  2 min forever, now wait 2, 4, 8 min, then 15 min. Any change found by any read (the scheduled GitHub read, the 10 s
+  local read, the Jira probe or full read, a URL check whose code changed) sets Jira and GitHub back to 30 s and the URL
+  checks to 2 min and pulls their next reads in; a press on the pane, opening it and Resume do the same. The Jira
+  4-minute full read stays, so at the top wait every Jira tick is a full read, about 4 an hour. The Pause button stays
+  as a hand stop; its record in `$.store` (`paused:<session id>`) carries `by: 'hand'`, and a record without it, left by
+  the old auto-pause, is dropped on load, else every old session would stay stuck. The pause line reads "Paused by you
+  at HH:MM". Test: `tests/backoff.test.ts` (both ladders, the reset by any reader, a day of quiet, the stored pause),
+  `tests/pause.test.ts` (still asked after quiet and back to 30 s on a change, a hand pause, an old record dropped),
+  `tests/checks.test.ts` (2, 4, 8, then reset). Live after dev/setup.sh: nothing, the mod reloads by itself once the
+  main checkout has the commit.

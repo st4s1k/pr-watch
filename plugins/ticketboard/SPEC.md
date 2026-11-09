@@ -122,7 +122,7 @@ subtask change; that writes the tickets folder.
   PR's page. Once per check per head; the first read with no store tells the red ones and learns the green ones. Pending and
   cancelled are not told. Nothing on the card changes.
 - A check WORK.md declares, `Check: AC 5 waits on 404 from <url>, <url>` (the URLs on that line or on the lines right
-  under it that hold only URLs): every 2 minutes the board GETs each URL with curl, no credentials, 20 s at most. The
+  under it that hold only URLs): the board GETs each URL with curl, no credentials, 20 s at most: 2 minutes after a change, then 4, 8 and every 15 minutes while no code changes (a changed code is a change for Jira and GitHub too). The
   acceptance card shows it ("○ AC 5  check: waits on 404 · 1 of 3 answer 404", ✓ once all do). Each URL's last code
   is kept in $.store for the session, so a reload or a resume compares with it. A code that changed is told:
   `WORK.md's check for AC 5: <url> answered 200, now 404. 1 of 3 answer 404.`, and `: the check is met.` once all

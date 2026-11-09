@@ -117,7 +117,9 @@ fn day_piece(g: &Gate, at: i64, walk: &Walk, week_walk: &Walk, reset: i64, day: 
 pub fn update(g: &Gate, saved: &[Piece], walk: &Walk, week_walk: &Walk, now: i64, reset: i64, day: f64, end: f64, tz: &TimeZone) -> Vec<Piece> {
     let mut pieces = saved.to_vec();
     if pieces.is_empty() {
-        pieces.push(day_piece(g, day_start(now, reset, tz), walk, week_walk, reset, day, end, tz));
+        // A first piece mid-day starts at the look, from the builds' use then: what ran before it ran free
+        let first = day_piece(g, day_start(now, reset, tz), walk, week_walk, reset, day, end, tz);
+        pieces.push(Piece { at: now.max(first.at), y0: own_at(walk, now.max(first.at)), ..first });
     }
     loop {
         let next = next_day(day_start(pieces[pieces.len() - 1].at, reset, tz), reset, tz);
@@ -166,5 +168,16 @@ mod tests {
         let line = line_for(&made[..2], reset, &tz);
         let Track::Line(l) = line(at("2026-07-15T03:00:00")) else { panic!("a line") };
         assert_eq!(l.end, Some(at("2026-07-15T07:00:00")), "the night piece ends at the day's start");
+    }
+
+    #[test]
+    fn a_first_piece_mid_day_starts_at_the_look_from_the_builds_use_then() {
+        let tz = TimeZone::get("Europe/Berlin").unwrap();
+        let at = |t: &str| crate::clock::iso(t, &tz).unwrap();
+        let (reset, now, g) = (at("2026-11-09T07:00:00"), at("2026-11-09T10:14:00"), Gate::default());
+        let walk: Walk = vec![(at("2026-11-09T07:30:00"), 0.6), (at("2026-11-09T09:00:00"), 1.3)];
+        let made = update(&g, &[], &walk, &walk, now, reset, 12.0, 18.0, &tz);
+        assert_eq!(made[0].at, now, "the line starts at the look, not the day's start");
+        assert!((made[0].y0 - 1.3).abs() < 1e-9, "from what the builds used by then, got {}", made[0].y0);
     }
 }

@@ -1768,6 +1768,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   conflict session, which rebases and reports. The maintainer: "A conflict session replaces both".
   Then (2026-10-28), step 5 part 3: built. Your PRs are still trial-merged (the files stay on the card) but none is
   queued for a pass; one queued before the update is dropped when it comes due (bin/rebase/conflictpass.py).
+  Then (2026-11-10): a trial merge that finds a PR behind main keeps main's commit and the count behind. This holds even when
+  the repo's Stale main check is green. So the card names main's commit and shows Rebase now. Why: orders #194 was
+  behind main with a green Stale main, and its card had no Rebase now. The maintainer picked this at 01:05.
 - **A failing check gets a short pass that investigates it and suggests a fix; finding it is code.** The cards' read
   already has each PR's failing checks (others' PRs and yours, required or not); one GitHub requires failing at a PR's
   head queues one short session per (head, check), after the full reviews in its queue, decided as an event and
@@ -6759,6 +6762,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   merged or closed, no session works in the folder and `git status` is clean; the ticket keeps its repo.
   Why: the item "Tickets in prw" part 4 (the maintainer, 2026-10-30, "No releases, bigger items"): the old claims.json
   and the checkout sweep lived in two files each; the removal runs `git worktree remove --force`, so unsaved work stops it.
+  Then (2026-11-10): a ticket row you claimed has a Give back button on My tickets; an own task has none. With your
+  own open PR, Give back moves the ticket to PR open and starts no plan; PR Watch then rebases and watches that PR.
+  A teammate's PR or branch still refuses it. With no PR, it goes to plan as before. A card of a claimed ticket's PR
+  names you, not PR Watch: "Behind main · you claimed API-5412". Why: API-5412 was claimed by Start in my session,
+  and its PR #194 sat behind main. The unclaim refused because of the ticket's own PR, and the card said PR Watch
+  should act. The maintainer, 00:59: "a button that restores the ownership to the app"; picked at 01:05.
 - **Settings › Usage in prw keeps its state in pr-watch.db, and a held review names the limit (2026-10-30).** The
   reading (5 min), the failed read, the units a % costs, the resume hold, what holds each kind and the day told are
   notes of pr-watch.db (`usage-plan`, `usage-per-point`, `usage-held`, `usage-waits`, `usage-told`), not the files of

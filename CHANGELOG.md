@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A description edit is found by its PR number
+
+- **Fixed** A fix session that edits a PR description from a folder other than the PR's own checkout no longer gets "the description is not edited yet" from `prw reply --description`. The edit is now also kept under the PR number given to `gh pr edit`.
+
 ## v1.330.0 · 2026-11-09
 
 ### Review passes name the mergeable state and the base PR

@@ -21,9 +21,7 @@ Ghostty since 2026-10-09 (also IntelliJ's terminal). Ghostty draws block glyphs 
 
 ## Machine load
 
-One full test suite at a time, no fifth build beside the runners, heavy jobs under `nice -n 10`, ticket sessions first. Numbers are in DECISIONS "The Mac stays cool" and dev/state/sessions.json. Check `uptime` before another heavy job. A build agent never waits on the Mac's load. A guard rule for that was removed 2026-11-08 ("unpredictable").
-
-A build by hand waits while queue.log says "holds, <pr> waits for the Mac" (2026-11-05, two builds at load 80 to 107 while orders-179 waited).
+One full test suite at a time, no fifth build beside the runners, heavy jobs under `nice -n 10`, ticket sessions first. Numbers are in DECISIONS "The Mac stays cool" and dev/state/sessions.json. Check `uptime` before another heavy job. A build agent never waits on the Mac's load. A guard rule for that was removed 2026-11-08 ("unpredictable"). The 2026-11-05 rule that a hand build waits for the Mac was dropped 16:49 on 11-09, the newer rule wins.
 
 ## Dev board and mod edits go live
 

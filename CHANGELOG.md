@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.331.8 · 2026-11-09
 
 ### Approved teammate PRs go to Quiet again
 - **Fixed** A teammate's PR that is approved on GitHub, with nothing owed by the author, sits in Quiet again. So does a PR

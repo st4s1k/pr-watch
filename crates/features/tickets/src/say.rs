@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use crate::plan::Plan;
 use crate::prs::Pr;
 use crate::ticket::Ticket;
-use crate::{dialog, ended, words};
+use crate::{claims, dialog, ended, words};
 
 const YOU: &str = "You:";
 const NOT_YOU: &str = "Nothing for you now:";
@@ -67,6 +67,13 @@ fn finishing(conn: &Connection, key: &str, prs: &[Pr]) -> String {
     }
 }
 
+/// The reason of the own task `key` was handed back as, while it is at Not yours.
+fn own_task_of(conn: &Connection, key: &str, step: Option<&str>) -> Option<String> {
+    (step == Some("not_yours"))
+        .then(|| claims::own_task(conn, key))
+        .flatten()
+}
+
 /// The card's {"say", "owner", "tone"} for `key`: the delivery's end first, then what waits for you (Claude Code's
 /// dialog, a question), then the step it is on.
 pub fn of(state_dir: &Path, conn: &Connection, key: &str, plan: &Plan, prs: &[Pr]) -> Value {
@@ -79,6 +86,8 @@ pub fn of(state_dir: &Path, conn: &Connection, key: &str, plan: &Plan, prs: &[Pr
             "you stopped it. Resume goes on from its plan.".to_string(),
             true,
         )
+    } else if let Some(why) = own_task_of(conn, key, step) {
+        (format!("your own task · {why}."), true)
     } else if ended::of(state_dir, conn, key).is_some() {
         (
             "its session ended. Resume goes on from its plan.".to_string(),

@@ -502,6 +502,24 @@ fn a_plan_and_a_build_session_may_ask_a_round_with_its_flags() {
 }
 
 #[test]
+fn prw_own_is_a_word_of_the_plan_and_build_kinds_only() {
+    let (s, folder) = world();
+    for kind in KINDS {
+        let run = bash(
+            &s,
+            &limits(kind, &folder, &[]),
+            &folder,
+            "prw own API-1 \"why\"",
+        );
+        if kind == "plan" || kind == "build" {
+            assert_eq!(run.code, 0, "{kind}: {}", run.err);
+        } else {
+            assert!(refused(&run), "{kind}: {}", run.err);
+        }
+    }
+}
+
+#[test]
 fn a_review_may_search_the_tickets_folder_and_read_a_repo_it_watches() {
     let (s, folder) = world();
     fs::create_dir_all(s.home().join("t/X")).expect("a ticket folder");

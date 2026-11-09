@@ -1,4 +1,4 @@
-//! The words of a ticket's own session: `prw step | pr-staged | ask | unask | question | decided | repo | ticket-needed`. They parse
+//! The words of a ticket's own session: `prw own | step | pr-staged | ask | unask | question | decided | repo | ticket-needed`. They parse
 //! the call and print the answer; what they do is in prw-tickets. The session is the one named in
 //! `PR_WATCH_BACKGROUND`, which PR Watch sets in every session it starts.
 use std::path::Path;
@@ -14,6 +14,7 @@ pub fn answers(word: &str) -> bool {
     [
         "claim-ticket",
         "unclaim-ticket",
+        "own",
         "step",
         "pr-staged",
         "ask",
@@ -49,6 +50,10 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, word: &str, rest:
         } else {
             prw_tickets::unclaim(state_dir, registry, &mut conn, key, now)
         };
+        return said.map(|line| format!("{line}\n")).map_err(usage);
+    }
+    if let ("own", [key, why]) = (word, rest) {
+        let said = prw_tickets::own(state_dir, registry, &mut conn, (key, &claimer(), why), now);
         return said.map(|line| format!("{line}\n")).map_err(usage);
     }
     // a ticket you are on stops its session before its next word
@@ -159,4 +164,4 @@ fn round_of(args: &Args) -> Option<Vec<Asked>> {
     (!asked.is_empty()).then_some(asked)
 }
 
-const USAGE: &str = "usage: prw claim-ticket <KEY> | unclaim-ticket <KEY> | pr-staged <KEY> --title \"<title>\" --message-file <file> --body-file <file> | step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\" | ticket-needed-done [<KEY>] <id> --why \"<line>\"";
+const USAGE: &str = "usage: prw claim-ticket <KEY> | unclaim-ticket <KEY> | own <KEY> \"<why>\" | pr-staged <KEY> --title \"<title>\" --message-file <file> --body-file <file> | step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\" | ticket-needed-done [<KEY>] <id> --why \"<line>\"";

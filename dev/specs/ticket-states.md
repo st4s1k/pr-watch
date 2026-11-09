@@ -27,7 +27,7 @@ Nothing here is queued. The maintainer reviews it first.
 | 10 | Merged | "Merged · finishing in Jira" | Merge, or anyone, merges its last PR | a subtask to Closed; a story or lone ticket to Ready to Test or Closed (T11) | 30 min |
 | 11 | In testing | "In Testing · Ola" | Jira shows a testing status (T4) | nothing, because the tester moves it | none: the tester's time |
 | 12 | Done | "Closed" | Jira shows a status of the Done category (api: Closed, Won't Do) | nothing | none |
-| 13 | Left | "Story is Ana's", "For devops", "Reassigned to Ana", "Out of Sprint 42", "You took it" | T3, T5, T6, triage, or your claim | nothing, ever | none |
+| 13 | Left | "Story is Ana's", "For devops", "Reassigned to Ana", "Out of Sprint 42", "You took it", "Your own task · <why>" | T3, T5, T6, triage, your claim, or the word `own` | nothing, ever | none |
 
 Four side states can happen in states 4 to 10:
 

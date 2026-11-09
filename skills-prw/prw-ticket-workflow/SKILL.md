@@ -224,6 +224,8 @@ Sort them by what each one needs to already exist:
   **"Released" means published and registered.** A schema or a library counts as released only when it is published
   in the package registry and registered in the schema registry (the dev environment part of `TEAM.md` names both). A
   merged PR is not enough: check both at the source before you pin it or tell anyone it is released.
+- **A subtask with no code is your user's own task** (a walk or a check by hand): PR Watch's session hands it back with
+  `prw own <KEY> "<why>"`, last, and builds nothing.
 - **A blocked subtask does not stop the others.** Look for the parts that are unblocked whatever the
   answer turns out to be, and do those now.
 - **Check the assignee on every subtask in the dependency chain, including the parent story's.**

@@ -17,6 +17,7 @@ build prw jira transition
 build prw libfile
 build prw now
 build prw open
+build prw own
 build prw pr-staged --body-file --message-file --title
 build prw question
 build prw read refs
@@ -116,6 +117,7 @@ plan prw jira text
 plan prw jira transition
 plan prw libfile
 plan prw now
+plan prw own
 plan prw question
 plan prw read refs
 plan prw repo
@@ -167,6 +169,7 @@ prompts-and-skills prw jira transition
 prompts-and-skills prw libfile
 prompts-and-skills prw net-failed
 prompts-and-skills prw not-mine
+prompts-and-skills prw now
 prompts-and-skills prw now --clear
 prompts-and-skills prw now --on --waits
 prompts-and-skills prw open
@@ -179,6 +182,7 @@ prompts-and-skills prw question --blocks --file --for --pr
 prompts-and-skills prw read
 prompts-and-skills prw read code
 prompts-and-skills prw read list
+prompts-and-skills prw read pr
 prompts-and-skills prw read refs
 prompts-and-skills prw reply
 prompts-and-skills prw reply --description

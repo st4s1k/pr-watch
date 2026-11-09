@@ -83,6 +83,11 @@ const WRITING: Word = word(
     "check a text against the writing rules: the sentences over 25 words and the reading grade",
 );
 const NOW: Word = word("now", &[""], "set the line the card shows");
+const OWN: Word = word(
+    "own",
+    &[""],
+    "hand back a ticket with nothing to code as your own task: `<KEY> \"<why>\"`, last, after plan.md and `prw now`; it ends this session",
+);
 const OPEN: Word = word("open", &[""], "list the open items of the PR");
 const WAIT: Word = word("wait", &[""], "wait for something");
 const UNWAIT: Word = word("unwait", &[""], "stop waiting");
@@ -321,6 +326,7 @@ const PLAN: Spec = Spec {
         QUESTION,
         DECIDED,
         NOW,
+        OWN,
         CHAT_SAY,
         CONFIG,
         WRITING,
@@ -370,6 +376,7 @@ const BUILD: Spec = Spec {
         ),
         JIRA,
         NOW,
+        OWN,
         CHAT_SAY,
         OPEN,
         WAIT,

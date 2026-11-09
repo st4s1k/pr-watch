@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Review passes name the mergeable state and the base PR
+
+- **Added** A review session now sees whether GitHub can merge the PR and what became of its base PR. `prw review
+  start-pass` and `prw review self-start` print two more lines, `mergeable:` and `base PR:`.
+- **Added** The lines come from the picture of the last check, so they make no GitHub call. A picture not read yet
+  says `unknown`.
+
 ## v1.329.0 · 2026-11-09
 
 ### A My PRs card in Your call says the call once, and its Fix step names who holds the ticket

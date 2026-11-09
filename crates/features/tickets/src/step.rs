@@ -2,7 +2,8 @@
 use prw_core::states;
 
 use crate::event::StepEvent;
-use prw_core::table::{build, Move, Owner, StateDef, TableDef, Who};
+use crate::work;
+use prw_core::table::{build, Move, Owner, Rule, StateDef, TableDef, Who};
 
 states!(Step {
     Read,
@@ -155,12 +156,23 @@ pub fn parse(id: &str) -> Option<Step> {
     Step::ALL.iter().copied().find(|step| def(*step).id == id)
 }
 
+/// The steps that run a plan session.
+const PLANNING: [Step; 2] = [Step::Read, Step::Plan];
+
+/// Never a plan session on a ticket someone is on, by any move into the planning steps: Start, the wait, a click, the
+/// CLI. It sits on the steps, not on a sender (it missed twice: 2026-11-03 Start and Plan only, 2026-11-05 the wait).
+const NO_PLAN_WHILE_ON_IT: Rule = Rule {
+    name: "no plan session while someone is on the ticket",
+    check: |conn, key| work::on_it_by_pr(conn, key).map_or(Ok(()), Err),
+};
+
 pub fn table() -> TableDef {
     let ids: Vec<&str> = WORKING.iter().map(|state| def(*state).id).collect();
     let (told, quiet) = moves();
     let first = FIRST.map(|(event, to, by)| (event.as_str(), to, by));
     build("step", Step::ALL, def, &first, &worded(&told))
         .quiet(def, &worded(&quiet))
+        .rule(&PLANNING.map(|step| def(step).id), NO_PLAN_WHILE_ON_IT)
         .true_while(&ids, WORKING_FACTS)
         .true_while(
             &[def(Step::Finishing).id, def(Step::Done).id],

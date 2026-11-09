@@ -67,13 +67,19 @@ pub fn run(
             return Ok(());
         }
         if let Ok(Some(status)) = child.try_wait() {
-            return Err(format!(
-                "the host ended at once ({status}); its reason is in the log"
-            ));
+            return Err(ended_at_once(status, super::last::read(state_dir, id)));
         }
         std::thread::sleep(Duration::from_millis(25));
     }
     Err(format!("the host did not answer within {READY:?}"))
+}
+
+/// What an early end says: how the session's program ended when the host kept it, else the host's own status.
+fn ended_at_once(status: std::process::ExitStatus, last: Option<serde_json::Value>) -> String {
+    match last.as_ref().and_then(|last| last["how"].as_str()) {
+        Some(how) => format!("the session's program ended at once: {how}"),
+        None => format!("the host ended at once ({status}) and kept no word on why"),
+    }
 }
 
 #[cfg(unix)]
@@ -110,4 +116,19 @@ fn host_exe(state_dir: &Path) -> Result<PathBuf, String> {
         std::fs::copy(&beside, &copy).map_err(|why| why.to_string())?;
     }
     Ok(copy)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use std::os::unix::process::ExitStatusExt;
+
+    #[test]
+    fn an_early_end_says_how_the_program_ended() {
+        let status = std::process::ExitStatus::from_raw(256);
+        let said = ended_at_once(status, Some(json!({"how": "Terminated by Hangup"})));
+        assert!(said.contains("Terminated by Hangup"), "{said}");
+        assert!(ended_at_once(status, None).contains("kept no word"));
+    }
 }

@@ -17,6 +17,7 @@ use prw_sessions::record;
 use serde::Deserialize;
 
 use crate::findings::Read;
+use crate::standing;
 use crate::{
     closes, criteria, endpass, findings, recheck, refschange, runs, textpass, ticketprint,
 };
@@ -166,9 +167,10 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Resul
     }
     let rows = items::list(ctx, key)?;
     let mut said = format!(
-        "{key}: private review, nothing goes to GitHub\nhead: {}\nbase: {}\nticket: {}\nfindings file: {}\nyou answer to: {}\n",
+        "{key}: private review, nothing goes to GitHub\nhead: {}\nbase: {}\n{}ticket: {}\nfindings file: {}\nyou answer to: {}\n",
         picture.head,
         picture.base,
+        standing::lines(&picture),
         if picture.ticket.is_empty() { "none" } else { &picture.ticket },
         file_of(state_dir, session).display(),
         yours(ctx, &picture.ticket),

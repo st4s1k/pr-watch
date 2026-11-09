@@ -40,6 +40,9 @@ impl Sandbox {
             std::process::id(),
             COUNT.fetch_add(1, Ordering::SeqCst)
         ));
+        // nextest runs each test in its own process, and a process id comes round again: a folder an earlier process
+        // left (killed before its drop) is not this test's world
+        let _ = fs::remove_dir_all(&root);
         let sandbox = Sandbox {
             root,
             prw: PathBuf::from(prw),

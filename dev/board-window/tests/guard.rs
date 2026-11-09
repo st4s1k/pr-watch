@@ -60,7 +60,7 @@ fn an_agent_without_a_model_is_refused() {
 }
 
 #[test]
-fn the_binary_exits_2_with_the_reason_and_lists_twelve_rules() {
+fn the_binary_exits_2_with_the_reason_and_lists_thirteen_rules() {
     let exe = env!("CARGO_BIN_EXE_dev-guard");
     let mut child = Command::new(exe).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     child.stdin.take().unwrap().write_all(bash("git stash pop").to_string().as_bytes()).unwrap();
@@ -68,6 +68,16 @@ fn the_binary_exits_2_with_the_reason_and_lists_twelve_rules() {
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("stash"));
     let list = Command::new(exe).arg("--list").output().unwrap();
-    assert_eq!(String::from_utf8_lossy(&list.stdout).lines().count(), 12);
+    assert_eq!(String::from_utf8_lossy(&list.stdout).lines().count(), 13);
     assert!(!String::from_utf8_lossy(&list.stdout).contains("build-load"));
+}
+
+// 2026-11-09 18:06 and 2026-11-10 00:28: a stray `python3 -` waited on stdin and hung the whole shell line
+#[test]
+fn a_bare_stdin_script_is_refused_and_a_fed_one_allowed() {
+    assert!(refusal(&bash("cd x; python3 - 2>/dev/null; cat > /tmp/a.md")).is_some());
+    assert!(refusal(&bash("node -")).is_some());
+    assert!(refusal(&bash("python3 - <<'EOF'\nprint(1)\nEOF")).is_none());
+    assert!(refusal(&bash("cat a.py | python3 -")).is_none());
+    assert!(refusal(&bash("grep -n - file")).is_none());
 }

@@ -74,10 +74,15 @@ pub fn start(routes: &[(String, String)]) -> FakeJira {
 }
 
 pub fn sandbox(jira: &FakeJira, moves: Value) -> Sandbox {
+    sandbox_full(jira, moves, false)
+}
+
+/// The same with the top Fully automatic switch (`tickets.auto_full`) set to `full`.
+pub fn sandbox_full(jira: &FakeJira, moves: Value, full: bool) -> Sandbox {
     let s = Sandbox::new(PRW);
     s.config(
         &json!({"me": "me", "jira_site": jira.url, "repos": [{"repo": "acme/orders", "name": "orders"}],
-            "tickets": {"jira_moves": moves}})
+            "tickets": {"jira_moves": moves, "auto_full": full}})
         .to_string(),
     );
     s.jira_login();

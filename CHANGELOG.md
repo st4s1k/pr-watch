@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### With Fully automatic on, the Jira move after a merge is made with no ask
+
+- **Changed** With Fully automatic on, a merge moves its ticket in Jira by itself, whatever the move's How says in
+  Settings › Tickets › Jira moves. There is no "Move it to ...?" question. With the switch off, each How works as before.
+- **Fixed** A question asked before the switch was turned on is made as a move at the next check, to the status QA's
+  note gives. A move whose row has no status stays unmoved.
+
 ## v1.331.14 · 2026-11-09
 
 ### The Not ready row shows only when something is open and names who holds the ticket

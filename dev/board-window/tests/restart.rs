@@ -126,7 +126,7 @@ fn a_commit_of_only_dev_commands_offers_no_restart() {
         "src/guard.rs", "src/notetime.rs", "src/away.rs", "src/held.rs", "src/openquestion.rs", "src/settle.rs",
         "src/bin/dev-guard.rs", "src/bin/dev-open-question.rs", "src/cmds/endsession.rs", "src/cmds/gateset.rs",
         "src/cmds/lanemark.rs", "src/cmds/overlap.rs", "src/cmds/setsetting.rs", "src/cmds/switches.rs",
-        "src/cmds/groomcheck/checks.rs",
+        "src/cmds/groomcheck/checks.rs", "src/cmds/devsetup/mod.rs",
     ] {
         commit_all(&dir, &[&format!("{CRATE}/{file}")]);
         assert!(!older(&krate, Some(&built)), "{file} offered a restart");

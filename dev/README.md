@@ -72,7 +72,9 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 
 - `run-queue.sh`: the one entry the hooks and skills call; it hands its arguments to `runner/ts/cli.mjs`.
   `run-queue.sh boot` is what the LaunchAgent `local.pr-watch-runner` runs at login.
-- `setup.sh`: a Mac ready to develop from this clone; `defaults/`: the runner's state a new Mac starts from.
+- `setup.sh`: a Mac ready to develop from this clone. It builds `prw-dev`, rustup first on a Mac with no Rust, and hands its parts to
+  `prw-dev run setup` (`board-window/src/cmds/devsetup/`). `run-queue.sh release-mirror` (`prw-dev run release-mirror`) copies each
+  release the personal copy lacks, and `bin/release.sh` runs it through `prwatch.afterRelease`. `defaults/`: the runner's state a new Mac starts from.
 - `runner/`: the runner in TypeScript, in `ts/` (below): `commands.mjs` and `parts.mjs` (the commands, with their
   help), `tools/` (one file per tool, `run-queue.sh <tool>`), `ts.sh` (finds node), `prompt*.md` (the sessions'
   prompts), `charter.md` (who does what; every runner session's prompt opens with it), `tools-runner.sh`.

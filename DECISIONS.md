@@ -2300,6 +2300,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   The tool never pulls, checks out or resets in those folders. A failed fetch does not stop the review: the record
   says so, and findings that rest on that repo say "as of" the last good fetch.
   Why: a local platform library checkout was found 3 days behind GitHub; the user may have their own work in those folders.
+  Then (2026-11-10): the review lock lists the repos it read under step 2, one line each, "<repo> at <commit>".
+  The commit links to GitHub, from the folder's origin remote. Why: one flat line of names and commits was hard to
+  read. And there was no way to open what the review read. The maintainer picked this at 00:55.
 - **The desktop app is a Swift app today and moves to a Tauri window on Windows, Linux and macOS.** First
   launch opens the setup. App installs update by swapping the app from the release, git checkouts by fast-forward;
   both follow tags.

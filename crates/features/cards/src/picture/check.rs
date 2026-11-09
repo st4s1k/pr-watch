@@ -1,13 +1,14 @@
-//! What a hand-made layout gets wrong, as words, so a test can fail on it: a state with no box, a start dot no move
+//! What a hand-made layout gets wrong, as `Fault`s, so a test can fail on it: a state with no box, a start dot no move
 //! needs, a text wider than its box, notes taller than it, a member outside its group, a route or side naming no arrow,
 //! a route that does not start and end at its boxes, an arrow on a slant, an arrow through a box, two arrows on one line, words over a box,
 //! an arrow or other words, a group arrow whose moves have different words, and a drawn move with no arrow.
-use prw_core::table::{Owner, TableDef};
+use prw_core::table::Owner;
 
-use super::arrows::{arrows, moves, Arrow};
+use super::arrows::{moves, Arrow};
 use super::draw::first_note;
 use super::geometry::{label_box, CHAR};
-use super::layout::{Layout, Pt, Rect};
+use super::layout::{Pt, Rect};
+use super::map::Map;
 
 /// A title's width per character.
 const TITLE: f64 = 8.0;
@@ -83,213 +84,331 @@ fn said(arrow: &Arrow) -> String {
         .unwrap_or_default()
 }
 
+/// One thing a layout gets wrong; its `Display` is the words for the test's message.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Fault {
+    NoPlace(String),
+    WiderThanBox {
+        line: String,
+        state: String,
+    },
+    NotesTaller(String),
+    StartWithNoMove(String),
+    OutsideGroup {
+        member: String,
+        group: String,
+    },
+    RouteWithNoArrow {
+        from: String,
+        to: String,
+    },
+    RouteMisses {
+        from: String,
+        to: String,
+        end: String,
+    },
+    SideWithNoArrow {
+        from: String,
+        to: String,
+    },
+    OneLine {
+        a: Move,
+        b: Move,
+    },
+    RunsThrough {
+        arrow: Move,
+        state: String,
+    },
+    WordsOverBox {
+        words: String,
+        arrow: Move,
+        state: String,
+    },
+    WordsOverArrow {
+        words: String,
+        arrow: Move,
+    },
+    WordsOverWords {
+        a: Move,
+        b: Move,
+    },
+    Slant(Move),
+    DifferentWords(Move),
+    NoArrow(Move),
+}
+
+/// A move's ends, for a fault's words.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Move(String, String);
+
+impl Move {
+    fn of(arrow: &Arrow) -> Move {
+        Move(name(arrow.ends.0).to_string(), arrow.ends.1.to_string())
+    }
+}
+
+impl std::fmt::Display for Move {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "{} to {}", self.0, self.1)
+    }
+}
+
+impl std::fmt::Display for Fault {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Fault::NoPlace(id) => write!(f, "{id} has no place"),
+            Fault::WiderThanBox { line, state } => {
+                write!(f, "'{line}' is wider than the box of {state}")
+            }
+            Fault::NotesTaller(id) => write!(f, "the notes of {id} are taller than its box"),
+            Fault::StartWithNoMove(id) => write!(
+                f,
+                "a start dot for {id}, which no move from no state enters"
+            ),
+            Fault::OutsideGroup { member, group } => {
+                write!(f, "{member} is not inside its group {group}")
+            }
+            Fault::RouteWithNoArrow { from, to } => {
+                write!(f, "a route for {from} to {to}, which no arrow runs")
+            }
+            Fault::RouteMisses { from, to, end } => {
+                write!(f, "the route {from} to {to} does not meet {end}")
+            }
+            Fault::SideWithNoArrow { from, to } => {
+                write!(f, "a side for {from} to {to}, which no arrow runs")
+            }
+            Fault::OneLine { a, b } => write!(f, "the arrows {a} and {b} run on one line"),
+            Fault::RunsThrough { arrow, state } => {
+                write!(f, "the arrow {arrow} runs through {state}")
+            }
+            Fault::WordsOverBox {
+                words,
+                arrow,
+                state,
+            } => write!(f, "the words '{words}' of {arrow} run over {state}"),
+            Fault::WordsOverArrow { words, arrow } => {
+                write!(f, "the words '{words}' run over the arrow {arrow}")
+            }
+            Fault::WordsOverWords { a, b } => write!(f, "the words of {a} run over those of {b}"),
+            Fault::Slant(arrow) => write!(f, "the arrow {arrow} runs on a slant"),
+            Fault::DifferentWords(arrow) => {
+                write!(f, "the moves of the arrow {arrow} have different words")
+            }
+            Fault::NoArrow(mv) => write!(f, "the move {mv} has no arrow"),
+        }
+    }
+}
+
 fn name(end: Option<&str>) -> &str {
     end.unwrap_or("no state")
 }
 
-fn boxes(table: &TableDef, layout: &Layout) -> Vec<String> {
-    let mut faults = Vec::new();
-    for state in &table.states {
-        let Some(one) = layout.boxes.iter().find(|one| one.id == state.id) else {
-            faults.push(format!("{} has no place", state.id));
-            continue;
-        };
-        let owner = (state.owner != Owner::Nobody).then(|| state.owner.word());
-        let mut lines = vec![(state.word.to_string(), TITLE)];
-        lines.extend(owner.iter().map(|words| (words.clone(), CHAR)));
-        lines.extend(one.notes.iter().map(|note| (note.to_string(), CHAR)));
-        faults.extend(
-            lines
-                .iter()
-                .filter(|(line, width)| line.len() as f64 * width + 24.0 > one.rect.2)
-                .map(|(line, _)| format!("'{line}' is wider than the box of {}", state.id)),
-        );
-        let last = first_note(owner.is_some()) + 16.0 * (one.notes.len() as f64 - 1.0) + 8.0;
-        if !one.notes.is_empty() && last > one.rect.3 {
-            faults.push(format!("the notes of {} are taller than its box", state.id));
-        }
+impl Map<'_> {
+    /// The faults of the drawing; [] for a drawing that is right.
+    pub fn faults(&self) -> Vec<Fault> {
+        [
+            self.boxes(),
+            self.routes(),
+            self.arrows_and_words(),
+            self.covered(),
+        ]
+        .concat()
     }
-    let starts: Vec<_> = moves(table)
-        .into_iter()
-        .filter(|(from, _, _)| from.is_none())
-        .collect();
-    for (state, _) in layout.starts {
-        if !starts.iter().any(|(_, to, _)| to == state) {
-            faults.push(format!(
-                "a start dot for {state}, which no move from no state enters"
-            ));
-        }
-    }
-    for group in layout.groups {
-        let frame = ltrb(group.rect);
-        for member in group.members {
-            let inside = layout.rect_of(member).map(ltrb).is_some_and(|rect| {
-                frame.0 <= rect.0 && rect.2 <= frame.2 && frame.1 <= rect.1 && rect.3 <= frame.3
-            });
-            if !inside {
-                faults.push(format!("{member} is not inside its group {}", group.name));
-            }
-        }
-    }
-    faults
-}
 
-fn routes(layout: &Layout, drawn: &[Arrow]) -> Vec<String> {
-    let has = |from: &str, to: &str| {
-        drawn.iter().any(|arrow| {
-            arrow.ends == (Some(from), to) || (arrow.ends.0 == Some(from) && arrow.ends.1 == to)
-        })
-    };
-    let mut faults = Vec::new();
-    for route in layout.routes {
-        if !has(route.from, route.to) {
-            faults.push(format!(
-                "a route for {} to {}, which no arrow runs",
-                route.from, route.to
-            ));
-            continue;
-        }
-        for (point, end) in [
-            (route.points[0], route.from),
-            (route.points[route.points.len() - 1], route.to),
-        ] {
-            if !layout.rect_of(end).is_some_and(|rect| on_edge(point, rect)) {
-                faults.push(format!(
-                    "the route {} to {} does not meet {end}",
-                    route.from, route.to
-                ));
-            }
-        }
-    }
-    for side in layout.sides {
-        if !has(side.from, side.to) {
-            faults.push(format!(
-                "a side for {} to {}, which no arrow runs",
-                side.from, side.to
-            ));
-        }
-    }
-    faults
-}
-
-fn arrows_and_words(layout: &Layout, drawn: &[Arrow]) -> Vec<String> {
-    let solid: Vec<(&str, Rect)> = layout
-        .boxes
-        .iter()
-        .map(|one| (one.id, ltrb(one.rect)))
-        .collect();
-    let labels: Vec<(&Arrow, Rect)> = drawn
-        .iter()
-        .filter_map(|arrow| arrow.label.as_ref().map(|label| (arrow, label_box(label))))
-        .collect();
-    let mut faults = Vec::new();
-    for (number, arrow) in drawn.iter().enumerate() {
-        let (from, to) = (name(arrow.ends.0), arrow.ends.1);
-        for other in &drawn[number + 1..] {
-            if same_line(&arrow.points, &other.points) {
-                faults.push(format!(
-                    "the arrows {from} to {to} and {} to {} run on one line",
-                    name(other.ends.0),
-                    other.ends.1
-                ));
-            }
-        }
-        for (id, rect) in &solid {
-            if Some(*id) != arrow.ends.0 && *id != to && crosses(&arrow.points, *rect) {
-                faults.push(format!("the arrow {from} to {to} runs through {id}"));
-            }
-        }
-    }
-    for (number, (arrow, rect)) in labels.iter().enumerate() {
-        let (from, to) = (name(arrow.ends.0), arrow.ends.1);
-        for (id, solid) in &solid {
-            if meets(*rect, *solid) {
-                faults.push(format!(
-                    "the words '{}' of {from} to {to} run over {id}",
-                    said(arrow)
-                ));
-            }
-        }
-        for other in drawn.iter().filter(|other| !std::ptr::eq(*other, *arrow)) {
-            if crosses(&other.points, *rect) {
-                faults.push(format!(
-                    "the words '{}' run over the arrow {} to {}",
-                    said(arrow),
-                    name(other.ends.0),
-                    other.ends.1
-                ));
-            }
-        }
-        for (other, rival) in &labels[number + 1..] {
-            if meets(*rect, *rival) {
-                faults.push(format!(
-                    "the words of {from} to {to} run over those of {} to {}",
-                    name(other.ends.0),
-                    other.ends.1
-                ));
-            }
-        }
-    }
-    faults
-}
-
-/// The arrows that run on a slant. Not part of `faults`: the tickets' map still has some.
-pub fn slanted(table: &TableDef, layout: &Layout) -> Vec<String> {
-    arrows(table, layout)
-        .iter()
-        .filter(|arrow| slants(&arrow.points))
-        .map(|arrow| {
-            format!(
-                "the arrow {} to {} runs on a slant",
-                name(arrow.ends.0),
-                arrow.ends.1
-            )
-        })
-        .collect()
-}
-
-/// The words of every move an arrow stands for are the same (unless the layout says which),  and every drawn move has an arrow.
-fn covered(table: &TableDef, layout: &Layout, drawn: &[Arrow]) -> Vec<String> {
-    let all = moves(table);
-    let mut faults = Vec::new();
-    for arrow in drawn {
-        let said: Vec<_> = arrow
-            .covers
+    /// The arrows that run on a slant. Not part of `faults`: the tickets' map still has some.
+    pub fn slanted(&self) -> Vec<Fault> {
+        self.arrows
             .iter()
-            .filter_map(|pair| all.iter().find(|m| (m.0, m.1) == *pair))
-            .map(|m| &m.2)
+            .filter(|arrow| slants(&arrow.points))
+            .map(|arrow| Fault::Slant(Move::of(arrow)))
+            .collect()
+    }
+
+    fn boxes(&self) -> Vec<Fault> {
+        let (table, layout) = (self.table, self.layout);
+        let mut faults = Vec::new();
+        for state in &table.states {
+            let Some(one) = layout.boxes.iter().find(|one| one.id == state.id) else {
+                faults.push(Fault::NoPlace(state.id.to_string()));
+                continue;
+            };
+            let owner = (state.owner != Owner::Nobody).then(|| state.owner.word());
+            let mut lines = vec![(state.word.to_string(), TITLE)];
+            lines.extend(owner.iter().map(|words| (words.clone(), CHAR)));
+            lines.extend(one.notes.iter().map(|note| (note.to_string(), CHAR)));
+            faults.extend(
+                lines
+                    .iter()
+                    .filter(|(line, width)| line.len() as f64 * width + 24.0 > one.rect.2)
+                    .map(|(line, _)| Fault::WiderThanBox {
+                        line: line.clone(),
+                        state: state.id.to_string(),
+                    }),
+            );
+            let last = first_note(owner.is_some()) + 16.0 * (one.notes.len() as f64 - 1.0) + 8.0;
+            if !one.notes.is_empty() && last > one.rect.3 {
+                faults.push(Fault::NotesTaller(state.id.to_string()));
+            }
+        }
+        let starts: Vec<_> = moves(table)
+            .into_iter()
+            .filter(|(from, _, _)| from.is_none())
             .collect();
-        let chosen = arrow
-            .ends
-            .0
-            .is_some_and(|from| layout.say(from, arrow.ends.1).is_some());
-        if !chosen && said.windows(2).any(|two| two[0] != two[1]) {
-            faults.push(format!(
-                "the moves of the arrow {} to {} have different words",
-                name(arrow.ends.0),
-                arrow.ends.1
-            ));
+        for (state, _) in layout.starts {
+            if !starts.iter().any(|(_, to, _)| to == state) {
+                faults.push(Fault::StartWithNoMove(state.to_string()));
+            }
         }
-    }
-    for (from, to, _) in &all {
-        if !drawn
-            .iter()
-            .any(|arrow| arrow.covers.contains(&(*from, *to)))
-        {
-            faults.push(format!("the move {} to {to} has no arrow", name(*from)));
+        for group in layout.groups {
+            let frame = ltrb(group.rect);
+            for member in group.members {
+                let inside = layout.rect_of(member).map(ltrb).is_some_and(|rect| {
+                    frame.0 <= rect.0 && rect.2 <= frame.2 && frame.1 <= rect.1 && rect.3 <= frame.3
+                });
+                if !inside {
+                    faults.push(Fault::OutsideGroup {
+                        member: member.to_string(),
+                        group: group.name.to_string(),
+                    });
+                }
+            }
         }
+        faults
     }
-    faults
-}
 
-/// The faults of one table's drawing; [] for a drawing that is right.
-pub fn faults(table: &TableDef, layout: &Layout) -> Vec<String> {
-    let drawn = arrows(table, layout);
-    [
-        boxes(table, layout),
-        routes(layout, &drawn),
-        arrows_and_words(layout, &drawn),
-        covered(table, layout, &drawn),
-    ]
-    .concat()
+    fn routes(&self) -> Vec<Fault> {
+        let layout = self.layout;
+        let has = |from: &str, to: &str| {
+            self.arrows
+                .iter()
+                .any(|arrow| arrow.ends.0 == Some(from) && arrow.ends.1 == to)
+        };
+        let (own, mut faults) = (
+            |from: &str, to: &str| (from.to_string(), to.to_string()),
+            Vec::new(),
+        );
+        for route in layout.routes {
+            let (from, to) = own(route.from, route.to);
+            if !has(route.from, route.to) {
+                faults.push(Fault::RouteWithNoArrow { from, to });
+                continue;
+            }
+            for (point, end) in [
+                (route.points[0], route.from),
+                (route.points[route.points.len() - 1], route.to),
+            ] {
+                if !layout.rect_of(end).is_some_and(|rect| on_edge(point, rect)) {
+                    faults.push(Fault::RouteMisses {
+                        from: from.clone(),
+                        to: to.clone(),
+                        end: end.to_string(),
+                    });
+                }
+            }
+        }
+        for side in layout.sides {
+            if !has(side.from, side.to) {
+                let (from, to) = own(side.from, side.to);
+                faults.push(Fault::SideWithNoArrow { from, to });
+            }
+        }
+        faults
+    }
+
+    fn arrows_and_words(&self) -> Vec<Fault> {
+        let drawn = &self.arrows;
+        let solid: Vec<(&str, Rect)> = self
+            .layout
+            .boxes
+            .iter()
+            .map(|one| (one.id, ltrb(one.rect)))
+            .collect();
+        let labels: Vec<(&Arrow, Rect)> = drawn
+            .iter()
+            .filter_map(|arrow| arrow.label.as_ref().map(|label| (arrow, label_box(label))))
+            .collect();
+        let mut faults = Vec::new();
+        for (number, arrow) in drawn.iter().enumerate() {
+            let to = arrow.ends.1;
+            for other in &drawn[number + 1..] {
+                if same_line(&arrow.points, &other.points) {
+                    faults.push(Fault::OneLine {
+                        a: Move::of(arrow),
+                        b: Move::of(other),
+                    });
+                }
+            }
+            for (id, rect) in &solid {
+                if Some(*id) != arrow.ends.0 && *id != to && crosses(&arrow.points, *rect) {
+                    faults.push(Fault::RunsThrough {
+                        arrow: Move::of(arrow),
+                        state: id.to_string(),
+                    });
+                }
+            }
+        }
+        for (number, (arrow, rect)) in labels.iter().enumerate() {
+            for (id, solid) in &solid {
+                if meets(*rect, *solid) {
+                    faults.push(Fault::WordsOverBox {
+                        words: said(arrow),
+                        arrow: Move::of(arrow),
+                        state: id.to_string(),
+                    });
+                }
+            }
+            for other in drawn.iter().filter(|other| !std::ptr::eq(*other, *arrow)) {
+                if crosses(&other.points, *rect) {
+                    faults.push(Fault::WordsOverArrow {
+                        words: said(arrow),
+                        arrow: Move::of(other),
+                    });
+                }
+            }
+            for (other, rival) in &labels[number + 1..] {
+                if meets(*rect, *rival) {
+                    faults.push(Fault::WordsOverWords {
+                        a: Move::of(arrow),
+                        b: Move::of(other),
+                    });
+                }
+            }
+        }
+        faults
+    }
+
+    /// The words of every move an arrow stands for are the same (unless the layout says which), and every drawn move
+    /// has an arrow.
+    fn covered(&self) -> Vec<Fault> {
+        let all = moves(self.table);
+        let mut faults = Vec::new();
+        for arrow in self.arrows.iter() {
+            let said: Vec<_> = arrow
+                .covers
+                .iter()
+                .filter_map(|pair| all.iter().find(|m| (m.0, m.1) == *pair))
+                .map(|m| &m.2)
+                .collect();
+            let chosen = arrow
+                .ends
+                .0
+                .is_some_and(|from| self.layout.say(from, arrow.ends.1).is_some());
+            if !chosen && said.windows(2).any(|two| two[0] != two[1]) {
+                faults.push(Fault::DifferentWords(Move::of(arrow)));
+            }
+        }
+        for (from, to, _) in &all {
+            if !self
+                .arrows
+                .iter()
+                .any(|arrow| arrow.covers.contains(&(*from, *to)))
+            {
+                faults.push(Fault::NoArrow(Move(
+                    name(*from).to_string(),
+                    to.to_string(),
+                )));
+            }
+        }
+        faults
+    }
 }

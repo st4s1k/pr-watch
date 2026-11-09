@@ -6,9 +6,10 @@ use std::fmt::Write;
 use prw_core::html::escape;
 use prw_core::table::{Owner, TableDef};
 
-use super::arrows::{arrows, Arrow};
+use super::arrows::Arrow;
 use super::geometry::{Label, LINE};
-use super::layout::{Layout, Place};
+use super::layout::Place;
+use super::map::Map;
 use crate::map::kind;
 
 /// Where the page puts the picture.
@@ -195,40 +196,41 @@ fn draw_arrow(out: &mut String, part: &str, table: &TableDef, arrow: &Arrow) {
     }
 }
 
-/// The picture of `table` at `layout`'s places: `part` is the page's name for it (`data-state="pr:Fixing"`), `title`
-/// the words for a screen reader.
-pub fn svg(part: &str, title: &str, table: &TableDef, layout: &Layout) -> String {
-    let (left, top, width, height) = layout.view;
-    let mut out = format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{} {} {} {}\" width=\"{}\" height=\"{}\" role=\"img\" aria-label=\"{}\">\
-         <defs><marker id=\"a\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" \
-         orient=\"auto-start-reverse\"><path class=\"ah\" d=\"M0 0 L10 5 L0 10 z\"/></marker></defs>\
-         <rect class=\"bg\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"/>",
-        num(left), num(top), num(width), num(height), num(width), num(height), escape(title),
-        num(left), num(top), num(width), num(height)
-    );
-    for group in layout.groups {
-        let (x, y, w, h) = group.rect;
-        let _ = write!(
-            out,
-            "<rect class=\"grp\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"14\"/><text class=\"gl\" x=\"{}\" y=\"{}\">{}</text>",
-            num(x), num(y), num(w), num(h), num(x), num(y - 8.0), escape(group.name)
+impl Map<'_> {
+    /// The picture of the table at the layout's places.
+    pub fn svg(&self) -> String {
+        let (left, top, width, height) = self.layout.view;
+        let mut out = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{} {} {} {}\" width=\"{}\" height=\"{}\" role=\"img\" aria-label=\"{}\">\
+             <defs><marker id=\"a\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" \
+             orient=\"auto-start-reverse\"><path class=\"ah\" d=\"M0 0 L10 5 L0 10 z\"/></marker></defs>\
+             <rect class=\"bg\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"/>",
+            num(left), num(top), num(width), num(height), num(width), num(height), escape(self.title),
+            num(left), num(top), num(width), num(height)
         );
+        for group in self.layout.groups {
+            let (x, y, w, h) = group.rect;
+            let _ = write!(
+                out,
+                "<rect class=\"grp\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"14\"/><text class=\"gl\" x=\"{}\" y=\"{}\">{}</text>",
+                num(x), num(y), num(w), num(h), num(x), num(y - 8.0), escape(group.name)
+            );
+        }
+        for (_, (x, y)) in self.layout.starts {
+            let _ = write!(
+                out,
+                "<circle class=\"dot\" cx=\"{}\" cy=\"{}\" r=\"5\"/>",
+                num(*x),
+                num(*y)
+            );
+        }
+        for arrow in self.arrows.iter() {
+            draw_arrow(&mut out, self.part, self.table, arrow);
+        }
+        for one in self.layout.boxes {
+            draw_box(&mut out, self.part, self.table, one);
+        }
+        out.push_str("</svg>");
+        out
     }
-    for (_, (x, y)) in layout.starts {
-        let _ = write!(
-            out,
-            "<circle class=\"dot\" cx=\"{}\" cy=\"{}\" r=\"5\"/>",
-            num(*x),
-            num(*y)
-        );
-    }
-    for arrow in arrows(table, layout) {
-        draw_arrow(&mut out, part, table, &arrow);
-    }
-    for one in layout.boxes {
-        draw_box(&mut out, part, table, one);
-    }
-    out.push_str("</svg>");
-    out
 }

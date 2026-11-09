@@ -1,6 +1,6 @@
 // What the module keeps between hooks, in one place. A reload (each save under --plugin-dir, /reload-plugins) starts
 // it over; session.start sets it again. What must outlive a reload is in $.store: the conversations, Jira's "seen".
-import { BASE_MS, fresh, observed, pausedLine, pressed, sooner } from './backoff.ts'
+import { BASE_MS, fresh, observed, pausedLine, sooner } from './backoff.ts'
 import { statusLine, type View } from './lines.ts'
 import type { Convos, Data, Jira, Tone } from './model.ts'
 import type { Io } from './reader/real.ts'
@@ -49,35 +49,37 @@ export const jira = {
   stamps: null as Record<string, string> | null,   // the keys and `updated` the change probe last saw when it asked for the read now on the card; none: compare with the card
 }
 
-// The pace of the reads (backoff.ts) and the pause (pause.ts). The numbers are the pure file's; `paused` and `since` mirror
+// The pace of the reads (backoff.ts) and the hand pause (pause.ts). The numbers are the pure file's; `paused` and `since` mirror
 // what $.store keeps for this session's board
 export const pace = {
-  ...fresh(0),
+  ...fresh(),
   paused: false,
-  since: 0,                            // the time of the last change when the pause began: what the pause line says
+  since: 0,                            // the time the Pause button was pressed: what the pause line says
   busy: false,                         // a press on Pause or Resume is being kept in $.store: the timer waits
   loadedFor: '',                       // the session id whose kept pause was read
   jiraDue: 0,                          // clock time of the next Jira probe
   closedDue: 0,                        // clock time of the next read while the pane is closed
+  urlsDue: 0,                          // clock time of the next read of the URLs WORK.md's checks wait on
 }
 
-// A scheduled read of `who` ended at `now`. Paused: it was a person's read, it changes nothing. A change goes back to 30 s
-// for both and pulls the next reads in; else the wait doubles
-export function observe(who: 'github' | 'jira', changed: boolean, now: number) {
+// A scheduled read of `who` ended at `now`. Paused: it was a person's read, it changes nothing. A change sets all three waits
+// back to their lowest and pulls the next reads in; else that wait doubles
+export function observe(who: 'github' | 'jira' | 'urls', changed: boolean, now: number) {
   if (pace.paused) return
-  Object.assign(pace, observed(pace, who, changed, now))
+  Object.assign(pace, observed(pace, who, changed))
   if (changed) pull(now)
 }
-// A press: the waits go back to 30 s and the next reads come at most that soon
+// A press: the waits go back to their lowest and the next reads come at most that soon
 export function press(now: number) {
   if (pace.paused) return
-  Object.assign(pace, pressed(pace))
+  Object.assign(pace, fresh())
   pull(now)
 }
 function pull(now: number) {
   board.nextCheck = sooner(board.nextCheck, now, pace.github)
   pace.closedDue = sooner(pace.closedDue, now, pace.github)
   pace.jiraDue = sooner(pace.jiraDue, now, pace.jira)
+  pace.urlsDue = sooner(pace.urlsDue, now, pace.urls)
 }
 
 // The URLs WORK.md's checks wait on (checks.ts): each one's last status code; in $.store under checks:<session id>
@@ -122,12 +124,12 @@ export const sessionsView = {
   top: 0, showEnded: false, selected: false, selectedAt: 0, lastWheel: -Infinity, cols: 0, offset: 0, bodyRows: 40,
 }
 
-// This session's board was opened: its status line shows and its timers read, with the quiet time starting now. True when
+// This session's board was opened: its status line shows and its timers read, from the lowest waits. True when
 // it was not open before: the caller reads Jira then.
 export function activate(now: number): boolean {
   if (board.active) return false
   board.active = true
-  Object.assign(pace, fresh(now))
+  Object.assign(pace, fresh())
   pace.jiraDue = pace.closedDue = now + BASE_MS
   return true
 }

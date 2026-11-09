@@ -22,7 +22,7 @@ test('a session where no board was opened shows no status line, not even the pau
   await start($)
   await pass(clock, 10 * S)                                   // the first reads, for the session's name
   const before = ghAsked(calls) + (world.fetched || []).length
-  await pass(clock, 2 * 3600 * S + 120 * S, 20 * S)           // past the two quiet hours
+  await pass(clock, 2 * 3600 * S + 120 * S, 20 * S)           // two hours on, as the old auto-pause would have waited
   expect(shownText(calls.status)).toEqual([])
   expect(ghAsked(calls) + (world.fetched || []).length).toBe(before)
 })
@@ -50,12 +50,12 @@ test('a story picked for the session earlier opens the board by itself after a r
 })
 
 test('the pause is the board\'s own: kept under paused:<session id>, and another board\'s pause does not pause this one', async ($, on) => {
-  const store = new Map<string, unknown>([['comments:s-own', ['jira:ABC-102:0']], ['paused:s-other', { on: true, since: 1000 }], ['paused', { on: true, since: 1000 }]])
+  const store = new Map<string, unknown>([['comments:s-own', ['jira:ABC-102:0']], ['paused:s-other', { on: true, since: 1000, by: 'hand' }], ['paused', { on: true, since: 1000, by: 'hand' }]])
   const { clock } = stubs(on, { store })
   const ui = await opened($)
   await pass(clock, 12 * S)
   expect((await ui.find({ key: 'pause' }))?.props.label).toBe('Pause')
   await ui.press({ key: 'pause' })
   expect(store.get('paused:s-own')).toMatchObject({ on: true })
-  expect(store.get('paused:s-other')).toMatchObject({ on: true, since: 1000 })
+  expect(store.get('paused:s-other')).toMatchObject({ on: true, since: 1000, by: 'hand' })
 })

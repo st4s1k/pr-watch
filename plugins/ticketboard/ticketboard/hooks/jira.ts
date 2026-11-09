@@ -3,7 +3,7 @@
 // through wire.refreshJira after a pick, and a fresh one on Refresh.
 //
 // The pace (backoff.ts): the probe comes 30 s after a change or a press, then after twice as long for each probe that finds
-// nothing new, up to 15 min; two quiet hours, or the Pause button, stop it (pause.ts). The counts below are for the 30 s pace.
+// nothing new, up to 15 min for good; only the Pause button stops it, by hand (pause.ts). The counts below are for the 30 s pace.
 //
 // The timer is a probe, not a read (the maintainer, 2026-11-05: "I don't want that 2 min sync is not fast enough, if you
 // can optimize, please do"). Every 30 s one search asks Jira the `updated` of the card's tickets and of the story's

@@ -39,13 +39,16 @@ other in a loop.
 
 ## 5. Pause
 
-*The board asks less when nothing changes, and stops after two quiet hours.*
+*The board never stops asking; it asks less when nothing changes, and starts again at once when something does.*
 
-Jira and GitHub are asked every 30 s. Each read that finds nothing new doubles the wait, up to 15 minutes; a change, or
-any press on the pane, brings it back to 30 s. After two hours with no change the reads stop and the pane head and the
-status line say "Paused: nothing changed since HH:MM". The Pause button in the story card's head (or `p`) stops them by
-hand, and Resume (or `p`) reads once at once and starts again at 30 s. The pause belongs to the session's own board. Opening the
-pane while paused reads once to show fresh data, then stays paused.
+Jira and GitHub are asked 30 s after a change, then every 1, 2, 4 and 8 minutes while nothing is new, then every 15 minutes
+for good. The URL checks in WORK.md start at 2 minutes, then 4, 8, and every 15 minutes. A change found by any of them (a
+Jira or GitHub change, or a URL that answers another code), any press on the pane, opening it, or Resume takes all three
+back to their lowest: 30 s, and 2 minutes for the URLs. Nothing stops by itself, so a quiet weekend costs about four
+Jira reads an hour. The Pause button in the story card's head (or `p`) stops every read by hand, and the pane head and
+the status line say "Paused by you at HH:MM". Resume (or `p`) reads once at once and starts again at the lowest waits.
+The pause belongs to the session's own board and survives a reload. Opening the pane while paused reads once to show fresh
+data, then stays paused.
 
 A session where the board was never opened shows no status line and makes no timed reads. The board counts as opened
 once the pane is shown (`/ticketboard`, the open tool) or a story is kept as the session's pick.

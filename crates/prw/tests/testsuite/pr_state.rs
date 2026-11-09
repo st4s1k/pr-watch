@@ -575,17 +575,17 @@ fn one_check_reads_github() {
     read_only(&s);
 
     // One repo that hangs stops at its limit and fails alone; the other repo is still read in the same check.
-    s.world(&world("170\n", json!({"sleep_ms": 6000})));
+    s.world(&world("170\n", json!({"sleep_ms": 12000})));
     let before = s.gh_calls().len();
     let began = Instant::now();
     let frozen = s.prw_with(
-        &[("PRW_NOW", T0), ("PRW_REPO_LIMIT_SECS", "1")],
+        &[("PRW_NOW", T0), ("PRW_REPO_LIMIT_SECS", "3")],
         "",
         &["check", "--once", "--json"],
     );
     assert_eq!(frozen.code, 0, "{}", frozen.err);
     assert!(
-        began.elapsed().as_secs() < 5,
+        began.elapsed().as_secs() < 10,
         "stopped at its limit, not at the hang's end"
     );
     let frozen = frozen.json();

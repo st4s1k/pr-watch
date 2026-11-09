@@ -1942,6 +1942,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "prw-core",
+ "prw-writing",
  "serde_json",
 ]
 
@@ -2079,6 +2080,7 @@ dependencies = [
  "prw-settings",
  "prw-tickets",
  "prw-usage",
+ "prw-writing",
  "serde",
  "serde_json",
  "sha2",

@@ -13,7 +13,7 @@ use crate::comment::OWN;
 use crate::status::status_comment;
 use crate::{adf, failure, open};
 
-const HEADING: &str = "For QA";
+pub(crate) const HEADING: &str = "For QA";
 
 fn is_heading(node: &Value) -> bool {
     node["type"] == "heading"

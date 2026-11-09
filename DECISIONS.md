@@ -2627,6 +2627,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   "**Reviewed** 4600d2e · 1 comment · finished 09:06 UTC". Why: the maintainer: "can we do something beautiful there
   as well?", then "yes, A2 works, queue it" and "a6b". GitHub Enterprise strips SVG and images, but draws inline
   math. Mockups: `mockups/lockstepper` in the maintainer's tools.
+  Then (2026-11-04), see "The review lock shows its six steps as rows from step 1": the stepper is one row per step, and
+  the fold has no "How this review works". Was: a stepper of six bars in one line of math, and "How this review works"
+  as the fold's last part.
+  Then (2026-11-09), the first open question is marked after its source, "· checking now", because the writing check
+  flags the colon of "Checking now: ". Was: "Checking now: " before the question.
   Also: the questions are written by the review as it goes, never rebuilt after the fact (a reconstruction on #92 was
   a mockup and was said so). Try GitHub looks by hand on a real PR's lock before queueing (PUT the review body, keep
   the old one): GitHub comments turn newlines into breaks, mermaid needs its own colours, and <sub> is too small for
@@ -6649,6 +6654,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   said "final status pushed" when GitHub refused it and ran past the 120 s Bash limit. Known gaps: the lock's stepper and
   "What the review checked" fold, approving again after the dismissal dropped an earlier approval, no approval on a PR that
   conflicts with main, and a stacked PR never approved.
+  Then (2026-11-04), see "The review lock shows its six steps as rows from step 1": the lock holds one row per step
+  from step 1, and "How this review works" is no fold. Was: "How this review works" as its own closed fold, from step 1.
 - **A claim on a ticket puts it in Not yours, and a ticket's checkout goes only when nothing is lost.** `prw claim-ticket
   <KEY>` keeps the claim (the first stays), moves the ticket and a story's subtasks at work to Not yours, ends their
   sessions and makes the session's `step`, `ask` and `question` exit 3; the check never takes a claimed ticket back and Start
@@ -7089,7 +7096,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   branches, cause it's gonna be merged one by one and rebased each time". And at 01:14 a "yes" to all of it.
 - **The review lock shows its six steps as rows from step 1 (2026-11-04).** One row per step holds its bar, its name
   and one line of what it does. A skipped step says why. The horizontal stepper and the numbered list in the fold go.
-  This is a Then on the entries at `:2476-2481`, `:2491-2496` and `:6135-6137`. Line 1, `Waiting for` and `Updated`
+  This is a Then on the entries "The lock shows the review's questions, its broad search and its limits" and "The
+  review session's words are prw's". Line 1, `Waiting for` and `Updated`
   stay, because `bin/cardread.py` reads them. Step 6 says "gives its verdict" in place of "approves or asks for
   changes". Rust item review-steps-as-rows, queued in the Rust lane now and not in `later/`. Why: the maintainer,
   2026-11-03: "how review works should always be visible, as soon as the progress message appears". Then

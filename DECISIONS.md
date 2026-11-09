@@ -6283,7 +6283,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   <pattern>` and `code <repo> show <path>`, with `refs`; each argument is checked as a name, a number or a path inside the
   repo, and a bad one exits 2. The bare-word bug cannot come back: a kind's table is the guard and the first prompt.
 
-- **A chat has its own session; it reads its card's sessions and messages them only through PR Watch (2026-10-27).**
+- **A chat has its own session; it reads its card's sessions and messages them only through PR Watch; a told session may ask back (2026-10-27, ask back 2026-11-09).**
   Every chat starts a session of its own; the Ticket chat no longer borrows the ticket's. A chat talks only to PR
   Watch's own sessions of its card. It reads the history of each, live or ended, read-only (`sessions <id> read`). It
   messages the story's sessions while they run (`sessions <id> tell`); a running fix session hears only about its own
@@ -6336,6 +6336,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   "One chat per card", "Switches at once, rest waits", "Yes, shown in the thread", "Rebase, then tell your session",
   "Only on the opened row" and "Yes, with Undo" (topic card-chat).
   Then (2026-11-09 16:35) the maintainer picked "Only after the pass (Recommended)". The card chat may not edit a review lock comment while its pass runs, because the pass rewrites that comment each minute. After the pass it may, with Undo. This narrows the 14:04 line on editing PR Watch's own comment.
+  Then (2026-11-09 18:06) a told session may also ask you back with `chat <id> ask` while its ask is open. The
+  question shows in the thread under its name and keeps the ask open. Your answer goes to that session, as `tell`
+  sends it. Its `say` gives the result and closes the ask. A refused word states the real rule, and the chat words
+  its asks for that reply. Was: the told session replies only with `chat <id> say`. Why: the maintainer said "yes yes
+  yes" at 18:05 to the true refusal words, to a question back, and to keeping the ask open for it (topic
+  chat-wrong-session).
 - **A runner resumed under the top Pause ends the top pause; the others stay paused on their own (2026-10-27).** The
   top Pause holds every runner. Resume on one runner removes it and pauses each other runner on its own button; the top
   Pause then pauses only the runners still going. Why: the maintainer, "it's not a global pause anymore, and if I press

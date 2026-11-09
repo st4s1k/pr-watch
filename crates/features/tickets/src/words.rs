@@ -11,7 +11,7 @@ use std::path::Path;
 
 use crate::event::StepEvent;
 use crate::ticket::Ticket;
-use crate::{asks, mirror, prs, unsent, work};
+use crate::{asks, firstpr, mirror, prs, unsent, work};
 
 /// A step word: the event it is on the step table, and the state it reaches.
 const STEPS: [(&str, StepEvent, &str); 7] = [
@@ -41,7 +41,29 @@ fn put(conn: &mut Connection, kind: &str, key: &str, value: &str) -> Result<(), 
 }
 
 /// `prw step <KEY> <word>`: the ticket's step as its session reports it. The step it is on already says nothing new.
+/// `pr` is the word `prw pr-staged` says for the session, once the PR exists: none open, it is refused.
 pub fn step(
+    reg: &Registry,
+    conn: &mut Connection,
+    session: &str,
+    (key, word): (&str, &str),
+    now: i64,
+) -> Result<String, String> {
+    if word == "pr" && Ticket::of(conn, key).kept_state() != Some("pr") {
+        let repo = work::work_of(conn, key)
+            .map(|here| here.repo)
+            .unwrap_or_default();
+        if firstpr::open_one(conn, key, &repo).is_none() {
+            return Err(format!(
+                "{key}: no PR is open; `prw pr-staged` opens it and moves the step"
+            ));
+        }
+    }
+    reached(reg, conn, session, (key, word), now)
+}
+
+/// The step a word reaches, with no look for a PR: `prw pr-staged` has just opened it.
+pub(crate) fn reached(
     reg: &Registry,
     conn: &mut Connection,
     session: &str,

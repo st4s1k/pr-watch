@@ -247,6 +247,9 @@ fn step_pr_asks_jira_first_and_stops_a_session_whose_ticket_left_you() {
     let w = world(&jira);
     check(&w, T0);
     walk(&w, &TO_TEST);
+    // its PR is open, so only Jira can stop the word
+    github(&w, &[(167, "API-2", "open")]);
+    check(&w, "2026-11-02T09:01:00Z");
     let session = ("s", "word");
     for why in ["not yours", "done"] {
         let refused = say(&w, session, &["step", "API-2", "pr"]);

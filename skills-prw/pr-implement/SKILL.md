@@ -52,7 +52,8 @@ folder.
    question: the Branch step's rule picks it. A question answered elsewhere (your user did it another way, or said
    it in the session): take it back with `prw unask $KEY "<why>"`. A step never clears it.
 4. **Say where you are.** `prw step $KEY <step>` at the start of each step below: `read`, `plan`, `planned`,
-   `build`, `test`, `pr`, `done`. PR Watch's row and card show it.
+   `build`, `test`, `done`. PR Watch's row and card show it. `pr-staged` (step 6) opens the PR and moves the step to `pr`
+   itself: `step $KEY pr` is refused while no PR is open, so never say it before.
    **A step or ask that answers "Stop:" (exit 3) means your user claimed the ticket, or it is no longer theirs to
    push** (reassigned, Done or out of its sprint: `step $KEY pr` asks Jira first). Run nothing more for it, push
    nothing. Leave your branch, your folder and the plan as they are.

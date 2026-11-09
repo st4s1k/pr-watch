@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## v1.330.1 · 2026-11-09
 
+### A ticket on pr with no PR gets its PR
+
+- **Fixed** `prw pr-staged` now opens the PR for a ticket whose step says pr while no PR is open, instead of answering "its PR is open, no second PR". It still opens none where a PR is open.
+- **Fixed** `prw step <KEY> pr` is refused while the ticket has no open PR: "no PR is open; `prw pr-staged` opens it and moves the step".
+
 ### A description edit is found by its PR number
 
 - **Fixed** A fix session that edits a PR description from a folder other than the PR's own checkout no longer gets "the description is not edited yet" from `prw reply --description`. The edit is now also kept under the PR number given to `gh pr edit`.

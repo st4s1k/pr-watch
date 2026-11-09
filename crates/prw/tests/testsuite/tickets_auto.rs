@@ -75,6 +75,24 @@ fn plan_by_itself_starts_to_do_tickets_inside_the_working_hours_up_to_sessions_a
             let _ = post_build(&w);
             continue;
         }
+        if word == "pr" {
+            // `step pr` is refused with no PR open: the PR itself is not this test's business
+            let run = w.run(
+                &[],
+                "",
+                &[
+                    "state",
+                    "move",
+                    "step",
+                    "API-10",
+                    "pr_opened",
+                    "--by",
+                    "session:auto",
+                ],
+            );
+            assert_eq!(run.code, 0, "{}", run.err);
+            continue;
+        }
         assert_eq!(say(&w, id, &words).code, 0, "{word}");
     }
     check_with(&w, "2026-11-02T09:03:00Z", "auto");

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A Task under an Epic no longer waits for a Story
+
+- **Fixed** A Task of yours under an Epic, beside a Story of yours under the same Epic, now gets its plan.
+  Before, its row said "Waits for a subtask" and named the Story.
+- **Changed** Only subtasks wait for subtasks. A subtask still waits for an earlier subtask of its own story, with the
+  same words.
+
 ## v1.331.29 · 2026-11-10
 
 ### A "Jira has no way" line goes once its ticket is done or past the move's target

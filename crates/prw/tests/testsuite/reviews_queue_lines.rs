@@ -5,7 +5,7 @@ use crate::common;
 use common::reviewsworld::{check, github, CONFIG, T1};
 use common::World;
 
-use crate::parity_reviews::{card, running, serve, status};
+use crate::common::reviewsworld::{card, running, serve, status};
 
 const MIN_16: &str = "2026-11-02T10:16:00Z";
 

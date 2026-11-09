@@ -3,11 +3,14 @@
 #![allow(dead_code)]
 pub mod browser;
 pub mod chatworld;
+pub mod fixworld;
 pub mod ghworld;
 pub mod gitworld;
 pub mod guardworld;
 pub mod jiraworld;
+pub mod loopworld;
 pub mod pages;
+pub mod privateworld;
 pub mod reviewsworld;
 pub mod server;
 pub mod shape;

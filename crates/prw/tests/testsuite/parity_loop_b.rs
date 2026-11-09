@@ -7,7 +7,7 @@ use common::PRW;
 use serde_json::{json, Value};
 use testkit::Sandbox;
 
-use super::parity_loop::{check_once, get, log, serve, CONFIG};
+use common::loopworld::{check_once, get, log, serve, CONFIG};
 
 #[test]
 fn a_session_is_exported_as_the_turns_of_its_claude_log() {

@@ -1,9 +1,9 @@
 //! Parity check, part 2, the reviews group, part d: what the page reads of the review fields on the cards (Part D of
 //! dev/specs/rust-parity.md): `prw serve` is run and the status field is read; the test shows what the field holds.
 use crate::common;
-use crate::parity_reviews::{bash, card, running, serve, status};
-use crate::parity_reviews_b as private;
-use crate::parity_reviews_c::{at, my_card, told, B};
+use crate::common::fixworld::{at, my_card, told, B};
+use crate::common::privateworld as private;
+use crate::common::reviewsworld::{bash, card, running, serve, status};
 
 use common::ghworld::{answer, node, world_for};
 use common::gitworld::{picture, send};

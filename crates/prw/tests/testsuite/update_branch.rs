@@ -6,7 +6,7 @@ use common::PRW;
 use serde_json::json;
 use testkit::Sandbox;
 
-use super::parity_loop_c::git_in;
+use common::gitworld::git_in;
 
 const LOG: &str =
     "# Changelog\n\n## v1.0.0 · 2026-10-20\n\n### The first\n\n- **Added** It starts.\n";

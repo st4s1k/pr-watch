@@ -2,7 +2,7 @@
 //! and whether a check starts the private review by itself (dev/specs/rust-parity.md). `prw` runs as a program with the
 //! fake gh.
 use crate::common;
-use crate::parity_reviews_c::{at, mine_github_with, my_card, thread, told, told_on, B};
+use crate::common::fixworld::{at, mine_github_with, my_card, thread, told, told_on, B};
 
 use common::gitworld::kept;
 use serde_json::Value;

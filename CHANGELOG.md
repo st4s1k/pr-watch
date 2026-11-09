@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Fixed a pass lock saying "nothing to fix" with a finding in the review body
+
+- **Fixed** A pass that posts its finding in the review body, with no inline comment, no longer ends its lock with
+  "nothing to fix". The lock now counts that finding and shows `1 comment`.
+
 ## v1.331.5 · 2026-11-09
 
 ### A review session is told its folder is not a git checkout

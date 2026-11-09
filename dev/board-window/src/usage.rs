@@ -4,6 +4,7 @@
 // gate lets the builds use: three blocks straight in the section, split by hairlines, none in a box (the maintainer,
 // 2026-10-30). As the terminal board's Usage.tsx, WeekChart.tsx and BuildsMay.tsx.
 use crate::controls::pick;
+use crate::cmds::usage::gate::whole;
 use crate::gate::resume_of;
 use crate::gatewords::{label, note, now_line};
 use crate::run::cmd;
@@ -78,6 +79,20 @@ pub fn tone(u: &Usage) -> Tone {
 mod tests {
     use super::*;
     use crate::cmds::usage::figures::Figures as Line;
+    use crate::reader::series::WeekSeries;
+
+    #[test]
+    fn pr_watch_with_no_use_says_0_never_minus_0() {
+        let path = |y: f64| vec![[0.0, 0.0], [50.0, y]];
+        let series = WeekSeries { points: path(40.0), builds: path(16.0), prwatch: path(-0.0), ..WeekSeries::default() };
+        let line = Line { week_used: Some(40.0), ..Line::default() };
+        let u = Usage { line: Ok(line), series: Ok(Some(series)), ..Usage::default() };
+        let said = who_line(&u).unwrap();
+        assert!(said.contains("PR Watch 0\u{a0}%") && !said.contains("-0"), "{said}");
+        let tiny = WeekSeries { prwatch: path(-0.2), builds: path(16.0), ..WeekSeries::default() };
+        let u = Usage { series: Ok(Some(tiny)), ..u };
+        assert!(!who_line(&u).unwrap().contains("-0"));
+    }
 
     #[test]
     fn the_week_takes_its_tone_from_the_number_only() {
@@ -440,6 +455,13 @@ fn who(u: &Usage) -> Option<(f64, f64)> {
     Some((u.used()? - last(&s.builds) - p, p))
 }
 
+/// The card's words on who used the week: a share that rounds to 0 says "0", never "-0"
+fn who_line(u: &Usage) -> Option<String> {
+    let (s, p) = who(u)?;
+    let (s, p) = (whole(s), whole(p));
+    Some(format!("Your sessions {s}\u{a0}%, PR Watch {p}\u{a0}%: the gate never stops these."))
+}
+
 /// What the gate lets the builds use, and what it never stops
 fn gate(ui: &mut Ui, b: &mut Board, u: &Usage) {
     let tz = TimeZone::system();
@@ -473,8 +495,7 @@ fn gate(ui: &mut Ui, b: &mut Board, u: &Usage) {
             ui.label(RichText::new(words).color(colour));
         }
     });
-    if let Some((s, p)) = who(u) {
-        let line = format!("Your sessions {s:.0}\u{a0}%, PR Watch {p:.0}\u{a0}%: the gate never stops these.");
+    if let Some(line) = who_line(u) {
         ui.label(RichText::new(line).color(TEXT3));
     }
 }

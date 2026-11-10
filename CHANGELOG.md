@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The missed-moves alarm no longer waits for Finishing on tickets that cannot reach it
+- **Fixed** The health list no longer shows "Missed moves" for a merged PR whose ticket is Not yours, Waits or Done.
+  Before, it expected Finishing after every merge, though only a ticket at PR open can reach it. A ticket at PR open
+  still alarms after 10 minutes.
+
 ## v1.337.2 · 2026-11-10
 
 ### The session kind is one type in the core

@@ -85,6 +85,23 @@ fn a_merged_pr_whose_ticket_step_does_not_finish_in_10_minutes_is_a_missed_move(
 }
 
 #[test]
+fn a_merged_pr_of_a_ticket_taken_by_someone_else_raises_no_missed_move() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    step(&s, T0, "API-8", &TO_PR);
+    pictures(&s, T0, &[open(187, "API-8")]);
+    // the ticket is claimed (Not yours): its table has no way into Finishing from there
+    let run = s.prw_with(
+        &[("PRW_NOW", T0)],
+        "",
+        &["state", "move", "step", "API-8", "claimed", "--by", "you"],
+    );
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    pictures(&s, T0, &[merged(187, "API-8")]);
+    assert_eq!(found(&s, "2026-11-02T09:30:00Z", "missed"), None);
+}
+
+#[test]
 fn a_merged_pr_expects_no_step_while_its_ticket_has_another_pr_open_or_has_no_step() {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);

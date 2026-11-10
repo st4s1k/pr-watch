@@ -41,6 +41,7 @@ const mineStrip = (() => {
     [(pr, o) => kind(o, "sent"), "run", (pr, o, v) => `told ${v.when(kind(o, "sent").at)}`],
     [held, "run", (pr, o) => `with ${held(pr, o).who}`, hinted],   // the maintainer, 2026-11-08: the full name, not the idle fix session's
     [(pr, o, v) => mineMove.sessionTone(pr, v) === "blue", "run", named, session],
+    [pr => tellOf(pr).startsAt, "waits", (pr, o, v) => ownerUi.starts(tellOf(pr), v)],   // Auto-fix's 10 minutes run: the fix session is coming
     [() => true, "you", () => "yours"],
   ];
   function fix(pr, v) {                                 // the review's findings and the teammates' comments

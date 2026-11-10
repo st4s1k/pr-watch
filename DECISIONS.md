@@ -6716,6 +6716,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: the item "What prw does to a PR" part 2 (the maintainer, 2026-10-30, "No releases, bigger items"): Auto-fix and
   its words were spread over about 15 files.
   Then (2026-11-05, plan-on-open-pr): "your own session" is the maintainer's own session. PR Watch's plan or build session never hears a PR's findings, which go to the PR's fix session. Quiz pick "Only the PR's fix session". Why: finding f1 of team-repo #138 reached API-4844's plan session, whose guard refuses every fix.
+  Then (2026-11-10, fix-wait-shown): while the 10 minutes run, the card says when the fix session starts: "fix
+  session starts at 11:54" in the Fix step, and in place of "No session" over the open items. The time is the tick's
+  own (`autofix::Wait`, as `thread.tell.startsAt`). Nothing is said with Auto-fix off, with a claim, or while
+  your own session holds the ticket. Why: on a card in Fixing the rows said "No session" and the step "yours" during
+  the wait, and the maintainer asked "why is it not addressing any comments".
 - **Behind main is the app's rebase and Conflicts with main is the conflict session's (prw, 2026-10-30).** A PR in
   Behind main is rebased by `prw-rebase` on its base's head only when the global `auto_rebase.on` (off until set) and the
   card's own switch (`prw switch <repo#pr> auto_rebase on|off`) are on, in the PR's worktree with `git rerere` on, and

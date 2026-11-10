@@ -1,7 +1,6 @@
-// The Released card's rows (the read in Rust, part 11; twin of devboard/hooks/reader/releases.ts, which /progress still
-// prints): PR Watch's releases, the "released vX" lines of queue.log with what each shipped, and the boards' and tools' own
-// (boards.rs). What a release shipped is the commit subjects of main from the tag before it, read from git once per tag's
-// commit and kept in state/.progress-releases-2.json (a released tag never changes; 2026-10-06: two git calls per release
+// The Released card's rows (the read in Rust, part 11): PR Watch's releases, the "released vX" lines of queue.log with what
+// each shipped, and the Ticket board's and the Devboard's own (boards.rs). What a release shipped is the commit subjects of main from the tag before it, read from git once per
+// tag's commit and kept in state/.progress-releases-2.json (a released tag never changes; 2026-10-06: two git calls per release
 // on every read were 40 of a read's 58 commands). Main's own line only (--first-parent), and none that touch only dev/ or
 // plugins/: the move of the tools and the ticket board into pr-watch merged their whole history in, and v1.170.6's
 // notification named all 562 of their old commits (the maintainer, 2026-10-13: "wtf is that last notification"). A git
@@ -23,17 +22,16 @@ const SHOWN: usize = 10;
 /// The subjects a release does not name (a Release commit, the skills' edits, a merge)
 const SKIP: [&str; 3] = ["Release ", "Skills: edits", "Merge "];
 
-/// Whose release it is: PR Watch's own, or a board's or the tools' push to main
+/// Whose release it is: PR Watch's own, or a board's
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub enum Made {
     PrWatch,
     Devboard,
     Ticketboard,
-    Tools,
 }
 
-/// One release: its tag ("v1.272.0", "Dev board 1.27.3"), when (seconds since 1970, and in pr-watch's words), what it
-/// shipped, and the commit of a board's or the tools' own ("" for PR Watch's)
+/// One release: its tag ("v1.272.0", "Devboard"), when (seconds since 1970, and in pr-watch's words), what it
+/// shipped, and the commit of a board's own ("" for PR Watch's)
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Release {
     pub made: Made,

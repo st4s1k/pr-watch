@@ -30,6 +30,11 @@ fn tests_costly() -> Value {
         f.units = Some(0.32);
         f.usual = Some(0.07);
     });
+    // an app release a minute old: the green note the red and costly ones sit before
+    common::released(&mut r, |x| {
+        x.rows[0].made = prw_dev::reader::releases::Made::PrWatch;
+        x.rows[0].at = jiff::Timestamp::now().as_second() - 60;
+    });
     r
 }
 

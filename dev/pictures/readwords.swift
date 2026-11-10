@@ -5,7 +5,7 @@ import ImageIO
 // readwords <picture.png> < pattern: the words of the picture that match the pattern (a regular expression, given on
 // stdin), one JSON object a line: {"word", "x", "y", "w", "h"}, the box in device px from the top left. The Mac's own
 // text reading (Vision): headless, no window. A tile it cannot read stops it with why: no words is not a clean
-// picture. Used by realwords.py, through swifttool.py.
+// picture. Used by board-window/src/pictures/realwords.rs, through swifttool.rs.
 let args = CommandLine.arguments
 guard args.count == 2 else { FileHandle.standardError.write("readwords <picture.png> < pattern\n".data(using: .utf8)!); exit(2) }
 let given = String(data: FileHandle.standardInput.readDataToEndOfFile(), encoding: .utf8) ?? ""

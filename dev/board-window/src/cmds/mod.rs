@@ -2,7 +2,7 @@
 // first), and what `prw-dev run <command>` runs for run-queue.sh, which forwards these names here so hooks and runners
 // change nothing. Each command is the twin of the node tool it replaced and writes the same files under the same locks
 // (runner/ts/records.mjs and the others the runners still use). The tools' own new Rust commands live here too (overlap).
-// `progress`, `health-check`, `tools-flight` and `live` are here too: node hands their words to this program (runner/ts/rusttool.mjs).
+// `side-by-side` (the pictures, pictures/) is here too. `progress`, `health-check`, `tools-flight` and `live` are here too: node hands their words to this program (runner/ts/rusttool.mjs).
 // Any other command is run-queue.sh's, which node runs.
 pub mod buildcost;
 pub mod devsetup;
@@ -20,6 +20,7 @@ pub mod overlap;
 pub mod restart;
 pub mod screenguard;
 pub mod setsetting;
+pub mod sidebyside;
 pub mod sizereminder;
 pub mod sonar;
 pub mod sonarscan;
@@ -45,6 +46,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("sonar-up", "", "makes sure the local SonarQube (localhost:9000) is up before a scan, starting its stopped Docker container: exit 0 up, 3 it cannot be (one line says why)."),
     ("sonar-rescan", "[--quiet] [--project <key>] [--dir <path>] [--only <a,b>]", "scans origin/main (or a folder) into the local SonarQube and prints the open Reliability, Security and Maintainability counts and the gate; --quiet: the scan only; exit 3: Docker or the server is down, 1: the scan failed."),
     ("git-hooks", "", "the git hooks installed: dev-git-hook linked as commit-msg, pre-commit, pre-push and post-merge in state/git-hooks, and core.hooksPath set to that folder (dev/setup.sh githooks)."),
+    ("side-by-side", "<built.png> <mockup.png> --out <picture.png>", "the built part next to its accepted mockup, in one picture (-h lists every option)."),
     ("setup", "[part]...", "this Mac ready to develop from this clone (dev/setup.sh forwards here): the parts work, state, agent, board, hooks, memory, githooks, rust, mirror, sonar, ci, macos, check, or only those named; changes only what is missing, says what it did; exit 0 ready, 1 something still needed, 2 a wrong call."),
     ("source", "<runner|bugs|testfix|tools|refactor> <subscription|api|antigravity>", "what a runner's sessions run on, as the board's Settings radio sets it (the maintainer, 2026-10-25); \"runner\" is the feature runner."),
     ("session-size-reminder", "", "the dev session's UserPromptSubmit hook: past 5 MB of transcript it asks Claude to save progress and run /handover, again after 5 MB more. Never blocks."),
@@ -84,6 +86,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "usage" => usage::run(tools, rest),
         "source" => source(tools, rest, board),
         "git-hooks" => crate::githooks::install(tools),
+        "side-by-side" => sidebyside::run(tools, rest),
         _ => return None,
     })
 }

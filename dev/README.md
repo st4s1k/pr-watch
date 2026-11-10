@@ -385,7 +385,7 @@ edits; while it cannot, the item stays Live and the board says why. Runner files
 - `run-queue.sh ship-docs` takes only `--changelog` (the maintainer, 2026-10-27: the queue is a folder, WORK.md keeps
   no items). It refuses release notes with an untagged line or a sentence over 25 words, a build that adds
   `cursor: pointer`, and a picture that shows a real word.
-- `run-queue.sh side-by-side` (the maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern"): the
+- `run-queue.sh side-by-side` (Rust, `board-window/src/cmds/sidebyside.rs`; the maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern"): the
   built part next to its accepted mockup in one picture. A look build no longer makes one (2026-10-23: the maintainer
   checks the look in the app).
 
@@ -393,7 +393,7 @@ edits; while it cannot, the item stays Live and the board says why. Runner files
 
 The dev board is a window of its own, the Rust crate `board-window/` drawn with egui (DECISIONS "The dev board is a
 window of its own, drawn with egui, not a Claude Code plugin"; the maintainer, 2026-10-29: "can't wait to get rid of
-this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Twenty-two of its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity`, the restart, `overlap`, `groom-check`, `usage` with every form, `progress`, `health-check`, `tools-flight`, `live`, and the tools' `source`, `buildcost`, `limit-alert`, `egui-version`, `screenguard`, `session-size-reminder`, `changelog-merge` and `ratchet-merge`) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, node hands a Rust tool's words to `prw-dev` (`runner/ts/rusttool.mjs`), and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
+this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Twenty-three of its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity`, the restart, `overlap`, `groom-check`, `usage` with every form, `progress`, `health-check`, `tools-flight`, `live`, and the tools' `source`, `buildcost`, `limit-alert`, `egui-version`, `screenguard`, `session-size-reminder`, `changelog-merge` and `ratchet-merge`, and `side-by-side`) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, node hands a Rust tool's words to `prw-dev` (`runner/ts/rusttool.mjs`), and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
 its place, unless a popup is open. If that build fails, "Restart to update" shows beside Live: it builds again, opens the new window in the same place and closes the old one. Left of them the header shows the Mac's load ("Load 12.0 · 10 cores" and 10 cells that fill up to
 the runners' limit of 20), and left of that Status (a green check, or an amber or red mark and a count) that opens a popup with Stuck, Watchdog, Builds (which Mac builds) and Read.
 Its layout and looks: `mockups/board-window/`. How it reads, acts and is tested: `specs/devboard.md` ("The window").

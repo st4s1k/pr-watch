@@ -4,7 +4,7 @@ import CoreImage
 import UniformTypeIdentifiers
 
 // blurboxes <picture.png> x,y,w,h ...: blurs each box (device px from the top left, as readwords.swift gives them),
-// 6 px around it too, in place; the picture keeps its dpi. Used by realwords.py, through swifttool.py.
+// 6 px around it too, in place; the picture keeps its dpi. Used by board-window/src/pictures/realwords.rs, through swifttool.rs.
 let args = CommandLine.arguments
 guard args.count >= 2 else { FileHandle.standardError.write("blurboxes <picture.png> x,y,w,h ...\n".data(using: .utf8)!); exit(2) }
 let url = URL(fileURLWithPath: args[1])

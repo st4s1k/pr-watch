@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Fixed a rebase restarting the fix wait
+
+- **Fixed** A PR that goes Fixing, Behind main, Fixing keeps its first start. The fix session now starts 10 minutes
+  after the first entry into Fixing, not 10 minutes after the rebase.
+
 ## v1.337.6 · 2026-11-10
 
 ### Every crate asks `PullRequest` about a PR, not the row's text

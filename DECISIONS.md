@@ -7533,6 +7533,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   and the app should allow fallback". Topic: `dev/topics/model-fit.md`. Judge the builds again after the review step
   has logged its finds for two weeks. It sits beside "The queue runner builds the queue, one fresh session per item".
 
+  Then (2026-11-10 11:32), digs run on Fable at high, not on Sonnet. The maintainer has 3 free Fable resets until
+  2027-03-08, and a reset gives back only the week's Fable share. So the maintainer picked "Hard work only", with digs
+  and max work on Fable and the runners as set. A reset is pressed only in a week near 100 % that Fable used a lot of.
+
 - **Their own rate is one line for the week, b % at the week's start and then a % a day (2026-11-10).** Settings ›
   Usage gives Rate mode two numbers, "Start at" (b) and the rate (a, % a day). The builds' line is b + a × days since
   the week started, up to 100. It no longer restarts each day at the builds' use, so room left unused carries to the

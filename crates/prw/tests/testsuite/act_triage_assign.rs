@@ -65,8 +65,8 @@ fn world(jira: &FakeJira) -> World {
     w
 }
 
-/// A check where the fake claude answers a one-off turn with `said`.
-fn check(w: &World, said: &str) {
+/// A check where the fake claude answers a one-off turn with `said`; the check's own answer.
+fn check(w: &World, said: &str) -> Value {
     let (answer, args) = (w.log("answer"), w.log("turns"));
     std::fs::write(&answer, said).unwrap();
     let run = w.run(
@@ -78,6 +78,27 @@ fn check(w: &World, said: &str) {
         &["check", "--once", "--json"],
     );
     assert_eq!(run.code, 0, "{}", run.err);
+    run.json()
+}
+
+/// What Errors holds.
+fn errors(w: &World) -> String {
+    w.s.prw(&["errors", "--json"]).json()["errors"].to_string()
+}
+
+/// What a check saw, for a failed assertion: its Jira step, Jira's requests and Errors.
+fn saw(w: &World, jira: &FakeJira, check: &Value) -> String {
+    let asked: Vec<String> = jira
+        .seen()
+        .iter()
+        .map(|one| format!("{} {}", one.method, one.path))
+        .collect();
+    format!(
+        "jira: {} · requests: {} · errors: {}",
+        check["jira"],
+        asked.join(", "),
+        errors(w)
+    )
 }
 
 /// The prompts of the one-off turns so far.
@@ -155,8 +176,8 @@ fn a_subtask_jira_says_someone_has_by_now_is_not_assigned_and_a_story_with_a_pr_
         &[("GET /rest/api/3/issue/API-11", taken), (ASSIGN, "")],
     );
     let w = world(&jira);
-    check(&w, r#"{"API-11": {"for": "you"}}"#);
-    assert_eq!(turns(&w).len(), 1);
+    let said = check(&w, r#"{"API-11": {"for": "you"}}"#);
+    assert_eq!(turns(&w).len(), 1, "{}", saw(&w, &jira, &said));
     assert!(puts(&jira).is_empty(), "Jira has someone on it: no write");
 
     let jira = self::jira(&[unassigned("API-11")], &routes());
@@ -185,7 +206,7 @@ fn an_answer_that_does_not_read_is_unsure_and_a_failed_write_is_in_errors_and_tr
         row(&w, "API-12")["now"]["text"],
         "Unsure if yours: assign it in Jira if it is"
     );
-    let errors = w.s.prw(&["errors", "--json"]).json()["errors"].to_string();
+    let errors = errors(&w);
     assert!(
         errors.contains("My tickets' sorting of a story's subtasks failed"),
         "{errors}"

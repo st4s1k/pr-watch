@@ -2,7 +2,7 @@
 // cost.ts and transcript.ts, which parts 14 and 15 retire). Claude Code's record of a live session (<claude>/sessions/
 // <pid>.json) names its session id and folder; its replies are in <claude>/projects/<folder>/<id>.jsonl and its agents'
 // in <id>/**/*.jsonl. Each reply counts once, weighed: input 1, cache write 1.25 (5 min) or 2 (1 h), cache read 0.1,
-// output 5; Sonnet is 0.6 of Opus and Haiku 0.2. A log is read on from where the last read stopped, a part at a time,
+// output 5; Fable 2.0; Sonnet is 0.6 of Opus and Haiku 0.2. A log is read on from where the last read stopped, a part at a time,
 // and the places are kept in state/.progress-board-costs.json so a restart does not read every log again.
 use serde::{Deserialize, Serialize};
 use jiff::Timestamp;
@@ -18,8 +18,8 @@ const CHUNK: u64 = 4 * 1024 * 1024;
 const KEYS: usize = 200;
 /// The logs of ended sessions kept in the file
 const ENDED: usize = 20;
-/// Each model's weight against Opus
-const MODEL: [(&str, f64); 4] = [("opus", 1.0), ("fable", 1.0), ("sonnet", 0.6), ("haiku", 0.2)];
+/// Each model's weight against Opus (list price: Fable 5.2 $8/$40 per M, Opus 5.5 $4/$20)
+const MODEL: [(&str, f64); 4] = [("opus", 1.0), ("fable", 2.0), ("sonnet", 0.6), ("haiku", 0.2)];
 
 /// Where the last read of a log stopped: the byte, the units so far, the last replies' keys, and the units of the replies
 /// from a moment on (the runners' shares of the week, shares.rs)

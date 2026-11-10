@@ -18,15 +18,16 @@ export const AGY_GOES_ON = 'A first session stopped partway: look at the folder\
 // own pool, refusal wait and quota line, so Argon's refusal does not rest it); every other session only the Claude pool, then the subscription
 export type Pool = 'claude' | 'gemini' | 'flash'   // flash: Gemini 3.8 Flash, its own wait and quota line
 export const isGemini = (model: string) => model.startsWith('gemini-')
+export const isFable = (model: string) => /fable/i.test(model)
 export const poolsOf = (label: string, s?: Settings): Pool[] => label === 'build' || label === 'fix' ? ['claude', 'gemini']
   : (label === 'docsweep' || label === 'triage') && s && isGemini(s.model) ? ['flash'] : ['claude']
 export const ARGON = 'gemini-4-argon'
 // What a pool is called in the log and in the message (2026-11-04: "Antigravity refused" did not say which pool)
 export const poolName = (pool: Pool) => pool === 'gemini' ? "Antigravity's Argon" : pool === 'flash' ? "Antigravity's Flash" : "Antigravity's Claude models"
 
-// agy's model: Argon for the Gemini pool, the settings' Gemini model for the Flash pool; else "opus" in the lane's model is Opus 5.5, any other (sonnet, haiku,
-// default) Sonnet 5.5; its effort low, medium or high (agy has no id above high); its id is the two with a hyphen
-export const agyName = (s: Settings, pool: Pool = 'claude') => pool === 'gemini' ? ARGON : pool === 'flash' ? s.model : `claude-${s.model.includes('opus') ? 'opus' : 'sonnet'}-5-5`
+// agy's model: Argon for the Gemini pool, the settings' Gemini model for the Flash pool: "fable" in the lane's model is Fable 5.2 (agy has none: a Fable stage never goes there, the id stays
+// honest), "opus" Opus 5.5, any other (sonnet, haiku, default) Sonnet 5.5; its effort low, medium or high (agy has no id above high); its id is the two with a hyphen
+export const agyName = (s: Settings, pool: Pool = 'claude') => pool === 'gemini' ? ARGON : pool === 'flash' ? s.model : s.model.includes('fable') ? 'claude-fable-5-2' : `claude-${s.model.includes('opus') ? 'opus' : 'sonnet'}-5-5`
 export const agyEffort = (s: Settings) => ['low', 'medium', 'high'].includes(s.effort) ? s.effort : 'high'
 export const agyModel = (s: Settings, pool: Pool = 'claude') => `${agyName(s, pool)}-${agyEffort(s)}`
 

@@ -10,7 +10,7 @@ export type Versions = Partial<Record<string, { version: string; line?: string }
 export const MODEL_ROWS: ModelRow[] = [
   { value: 'default', name: 'Default (recommended)', version: 'Opus 5.5', line: 'Best for everyday, complex tasks' },
   { value: 'opus', name: 'Opus', version: 'Opus 5.5', line: 'Best for everyday, complex tasks' },
-  { value: 'fable', name: 'Fable', version: 'Fable 5.1', line: 'Most capable for your hardest and longest-running tasks' },
+  { value: 'fable', name: 'Fable', version: 'Fable 5.2', line: 'Most capable for your hardest and longest-running tasks' },
   { value: 'sonnet', name: 'Sonnet', version: 'Sonnet 5.5', line: 'Efficient for routine tasks' },
   { value: 'haiku', name: 'Haiku', version: 'Haiku 5.5', line: 'Fastest for quick answers' },
 ]

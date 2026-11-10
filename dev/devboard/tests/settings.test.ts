@@ -19,7 +19,7 @@ test('the model list is /model\'s five in order, each with its version and line'
   expect(rows.map((o) => o.value)).toEqual(['default', 'opus', 'fable', 'sonnet', 'haiku'])
   expect(rows.map((o) => o.label)).toEqual(['Default (recommended)', 'Opus', 'Fable', 'Sonnet', 'Haiku'])
   expect(rows.map((o) => 'note' in o && o.note)).toEqual(MODEL_ROWS.map((r, i) => (i === 0 ? 'Opus 5.5' : r.version) + ' · ' + r.line))
-  expect(rows[2]).toMatchObject({ note: 'Fable 5.1 · Most capable for your hardest and longest-running tasks', short: 'Fable 5.1' })
+  expect(rows[2]).toMatchObject({ note: 'Fable 5.2 · Most capable for your hardest and longest-running tasks', short: 'Fable 5.2' })
   expect(rows[0]).toMatchObject({ note: 'Opus 5.5 · Best for everyday, complex tasks', short: 'Default · Opus 5.5' })
   const read = options('model', { sonnet: { version: 'Sonnet 6' } }, 'sonnet', '')
   expect(read[3]).toMatchObject({ note: 'Sonnet 6 · Efficient for routine tasks', short: 'Sonnet 6' })   // a read wins

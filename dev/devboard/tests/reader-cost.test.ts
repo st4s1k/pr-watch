@@ -18,10 +18,12 @@ const world = (text: string) => fakeIo({ files: { ...RECORD, [LOG]: text }, runs
   return text.slice(Number(argv[2]!.slice(1)) - 1)
 } })
 
-test("a reply's units: output 5, input 1, cache writes 1.25 or 2, cache reads 0.1; Sonnet 0.6 of Opus, Haiku 0.2", () => {
+test("a reply's units: output 5, input 1, cache writes 1.25 or 2, cache reads 0.1; Fable 2.0, Sonnet 0.6 of Opus, Haiku 0.2", () => {
   const usage = { input_tokens: 10, output_tokens: 2, cache_read_input_tokens: 100, cache_creation_input_tokens: 30,
     cache_creation: { ephemeral_1h_input_tokens: 10 } }
   expect(units(usage, 'claude-opus-5-5')).toBe(10 + 10 + 25 + 20 + 10)
+  expect(units({ output_tokens: 10 }, 'claude-fable-5-2')).toBe(100)
+  expect(units({ output_tokens: 10 }, 'claude-opus-5-5')).toBe(50)
   expect(units({ output_tokens: 10 }, 'claude-sonnet-5-5')).toBe(30)
   expect(units({ output_tokens: 10 }, 'claude-haiku-4-5')).toBe(10)
 })

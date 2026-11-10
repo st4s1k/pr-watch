@@ -1,5 +1,5 @@
 // What a runner session cost so far, in M units, from its own logs: each reply's tokens weighed by units() below
-// (usage/usage.ts weighs with it too) (output 5, input 1, cache write 1.25 for 5 min or 2 for 1 h, cache read 0.1; Sonnet 0.6 of
+// (usage/usage.ts weighs with it too) (output 5, input 1, cache write 1.25 for 5 min or 2 for 1 h, cache read 0.1; Fable 2.0, Sonnet 0.6 of
 // Opus, Haiku 0.2), each reply once. A log is read on from where the last read stopped (its place, its sum and its
 // last reply keys kept in state/.progress-cost-places.json), a part at a time: a log grows while its session runs,
 // and may be past what one read takes. Given a moment, the replies from it on are summed apart too (`week`: the
@@ -9,7 +9,8 @@ import { asRecord, readJson, replace, type Io } from './io.ts'
 import type { Files } from './paths.ts'
 import { logsOf, recordOf } from './transcript.ts'
 
-const MODEL: [string, number][] = [['opus', 1.0], ['fable', 1.0], ['sonnet', 0.6], ['haiku', 0.2]]
+// Each model's weight against Opus (list price: Fable 5.2 $8/$40 per M, Opus 5.5 $4/$20)
+const MODEL: [string, number][] = [['opus', 1.0], ['fable', 2.0], ['sonnet', 0.6], ['haiku', 0.2]]
 const KEYS = 200                                     // reply keys kept per log: a reply's lines come together
 const OTHERS = 20                                    // logs of ended sessions kept
 

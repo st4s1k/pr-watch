@@ -12,7 +12,7 @@
 // Pure: the runner's world comes in as a SessionWorld, the real one in sessionworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { JOBS } from '../../devboard/hooks/reader/sessionsettings.ts'
-import { AGY_GOES_ON, agyArgs, agyEffort, agyModel, agyName, poolName, isGemini, poolsOf, refusalLine, refused, refusalUntil, TOO_LOW, tokensLine, type Pool, type Quota } from './agy.ts'
+import { AGY_GOES_ON, agyArgs, agyEffort, agyModel, agyName, poolName, isFable, isGemini, poolsOf, refusalLine, refused, refusalUntil, TOO_LOW, tokensLine, type Pool, type Quota } from './agy.ts'
 import { limitWait, NO_RESET, type LimitWait } from './limitwait.ts'
 import { loginFailed } from './login.ts'
 import { modelNote } from './keepworking.ts'
@@ -58,8 +58,8 @@ export type SessionWorld = WaitsWorld & {
 // network or its login stopped it, and how long to wait for that limit (limitwait.ts)
 // and the model it ran on (the lane's; for "default" the one Claude Code said it started on, tools/live.mjs's
 // <answer>.model, '' when none: the one more session is not asked when that was Opus already)
-export type SessionEnd = { result: string; answer: string; limited: boolean; offline: boolean; login: boolean; credit: boolean; limitWait: LimitWait
-  model: string; stopped: boolean }   // stopped: its STOP came while it waited to start again
+export type SessionEnd = { result: string; answer: string; limited: boolean; fableLimit: boolean; offline: boolean; login: boolean; credit: boolean; limitWait: LimitWait
+  model: string; stopped: boolean }   // fableLimit: the limit is Fable's alone, not the plan's; stopped: its STOP came while it waited to start again
 
 // What a caller says of the session it starts: the item's size (S, M, L, XL; the settings' "by size"), a retry (Opus,
 // high: the one more session after a failed build or fix), the plan sessions this build follows and the failed builds
@@ -94,7 +94,7 @@ export const BACKGROUND_PROMPT = 'Your session ended while something you started
   '(run_in_background false) where you can, and wait for it to end, then finish your task. End as your task says, ' +
   'with its one last line.'
 
-const LIMITED = /usage limit|hit your .*limit|limit reached|rate limit/i
+const LIMITED = /usage limit|hit your .*limit|reached your .*limit|limit reached|rate limit/i
 // No network, VPN off, an outage
 const OFFLINE = /can't reach the api|ENOTFOUND|ECONNRESET|ETIMEDOUT|overloaded|network/i
 
@@ -115,6 +115,10 @@ const anyLine = (texts: string[], n: number, said: RegExp) => lastLines(texts, n
 // The session stopped on the account's usage limit (the week's or the 5 h window's): the last 5 lines of its answer
 // and of its stderr
 export const limited = (answer: string, err: string) => anyLine([answer, err], 5, LIMITED)
+
+// The limit is Fable's own ("You've reached your Fable limit"), not the plan's
+const FABLE_LIMIT = /reached your fable limit/i
+export const fableLimited = (answer: string, err: string) => anyLine([answer, err], 5, FABLE_LIMIT)
 
 // That limit's line, the one that names when it resets when one does ('' when none)
 export function limitLine(answer: string, err: string) {
@@ -239,9 +243,9 @@ export async function session(w: SessionWorld, task: string, label: string, opts
   let cuts = 0
   let onAgy = false
   let outTill = 0                                   // when Antigravity's refusal ends, once it has refused here
-  const pools = poolsOf(label, s)                    // the Antigravity pools to try in turn, then the subscription
+  const pools = isFable(s.model) ? [] : poolsOf(label, s)   // the Antigravity pools to try in turn, then the subscription; it has no Fable (agy models): a Fable stage runs on Claude Code only
   let at = 0                                        // the pool tried now
-  let pool = pools[0]!
+  let pool: Pool = pools[0] ?? 'claude'
   const goOnAtOnce = (next: string, nextSid: string) => {   // the credit's end and Antigravity's: no cut counted, no wait
     prompt = next
     sid = nextSid
@@ -256,10 +260,10 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     if (!ready(w, opts.ends ?? '', w.held, true, opts.over)) {  // a STOP while paused: what the item left stays
       w.say(opts.over?.() ? `  ${label} session: not started, its item ended while it waited`
         : `  ${label} session: not started again, the runner's STOP came while it waited`)
-      return { result: '', answer, limited: false, offline: false, login: false, credit: false, limitWait: NO_RESET, model: '', stopped: true }
+      return { result: '', answer, limited: false, fableLimit: false, offline: false, login: false, credit: false, limitWait: NO_RESET, model: '', stopped: true }
     }
     while (at < pools.length && (w.source(pools[at]!, stage) !== 'antigravity' || lowPool(pools[at]!))) at++   // a pool resting, off or nearly spent is passed over
-    pool = pools[Math.min(at, pools.length - 1)]!
+    pool = pools[Math.min(at, pools.length - 1)] ?? 'claude'
     onAgy = at < pools.length
     if (sid && sidAgy !== onAgy) {                  // the other source cannot go on in that one: the task again
       sid = ''
@@ -319,7 +323,7 @@ export async function session(w: SessionWorld, task: string, label: string, opts
   const shown = onAgy && pool !== 'claude' ? ran.replace(s.model || 'default', agyModel(s, pool)) : onAgy ? ran : ranOf(cs.model)   // the log names the model that ran
   w.say(`  ${label} session: ${result || `no result line (see ${answer})`} · ${used} · ${stage === label ? shown : `${stage} · ${shown}`}`)
   const [text, err] = [w.read(answer), w.read(answer + '.err')]
-  return { result, answer, limited: limited(text, err), offline: offline(text, err), login: !result && loginEnd(text, err),
+  return { result, answer, limited: limited(text, err), fableLimit: fableLimited(text, err), offline: offline(text, err), login: !result && loginEnd(text, err),
     credit: creditGone(text, err), limitWait: limitWait(limitLine(text, err), w.now()), model: cs.model || w.read(answer + '.model').trim(),
     stopped: false }
 }

@@ -10,12 +10,13 @@ const NOW = new Date(Date.UTC(2026, 9, 30, 18, 0, 0))
 const at = (s) => Math.round(NOW.getTime() / 1000) + s
 const real = readFileSync(new URL('./fixtures/agy-refused-stderr.txt', import.meta.url), 'utf8')
 
-test('the model id: opus is Opus, any other Sonnet; the effort in the id, nothing above high', () => {
+test('the model id: opus is Opus, fable Fable, any other Sonnet; the effort in the id, nothing above high', () => {
   for (const [model, family] of [['opus', 'opus'], ['sonnet', 'sonnet'], ['haiku', 'sonnet'], ['', 'sonnet']]) {
     for (const [effort, id] of [['low', 'low'], ['medium', 'medium'], ['high', 'high'], ['xhigh', 'high'], ['max', 'high'], ['', 'high']]) {
       assert.equal(agyModel({ model, effort, flows: '' }), `claude-${family}-5-5-${id}`)
     }
   }
+  assert.equal(agyModel({ model: 'fable', effort: 'high', flows: '' }), 'claude-fable-5-2-high')
   assert.equal(agyModel(RETRY), 'claude-opus-5-5-high')
 })
 

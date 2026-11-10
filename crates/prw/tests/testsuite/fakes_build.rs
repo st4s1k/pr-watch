@@ -5,8 +5,8 @@ use std::env;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
-use testkit::Sandbox;
 use testkit::build_fakes;
+use testkit::Sandbox;
 
 use crate::common::PRW;
 

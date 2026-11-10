@@ -23,3 +23,5 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | When a session waits on an item, tell it the moment the item ships. | 2026-11-09 API-5109's plan session waited for the own-task word, shipped 17:39, was never told and was closed idle. |
 | Name a `prw` word only after grepping its dispatch. | 2026-11-10 00:12 named a `prw fixed` word that does not exist. |
 | Times in `~/.pr-watch/logs` and GitHub are UTC: add the local offset (`date +%z`) before saying one. | 2026-11-10 00:56 told the maintainer the API-5412 claim was at 21:43; it was 23:43 local. |
+| Edit DECISIONS.md with Edit, never a multi-line perl or sed. | machine-and-tools.md | A perl multi-line replace on DECISIONS.md joined two lines. The diff caught it, and Edit redid it. |
+| an rm with a glob needs setopt nullglob | dev/board-window/src/guard.rs | a zsh glob with no match stopped the rm loop that deletes old topics, so 12 files stayed |

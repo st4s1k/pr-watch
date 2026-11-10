@@ -41,6 +41,8 @@ A one-off script, its folder, log, launchd entry and process are removed when do
 
 Before parking or pausing for the night, name the concrete harm. A lost night or usage is not one. Set an hourly check for stalls and hand over before /clear (2026-10-28 "I like waking up and seeing progress").
 
+At night, never stop on a question or a running agent. Dig further until my facts settle it, or write the question with my pick in dev/topics/overnight.md and go on to the next topic. A build agent reports when it ends, so I don't wait for it (2026-11-10 03:25, the maintainer: "try not to wait on answers while I'm asleep, either store them or investigate better").
+
 ## Decide what my findings settle
 
 When my own facts settle a question, act and say what I did. Ask only what is theirs, taste, scope, outward-facing. A change I can undo with a copy kept needs no question. A quiz needs a real doubt, with a strong argument, act and give the cons in one line.

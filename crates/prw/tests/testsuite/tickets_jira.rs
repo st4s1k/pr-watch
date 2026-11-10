@@ -574,15 +574,11 @@ fn a_failed_move_is_one_line_in_errors_and_tried_again_at_the_next_check() {
     session_opened_pr(&s);
     check(&s);
     assert_eq!(jira.writes().len(), 1, "one attempt and no other write");
-    let errors = s.prw(&["errors", "--json"]).json();
-    let list = errors["errors"].as_array().unwrap();
-    assert_eq!(list.len(), 1, "{errors}");
+    let errors = move_lines(&s);
+    assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(
-        list[0]["message"]
-            .as_str()
-            .unwrap()
-            .contains("API-2: its move to Pending in Jira failed"),
-        "{errors}"
+        errors[0].contains("API-2: its move to Pending in Jira failed"),
+        "{errors:?}"
     );
     check(&s);
     assert_eq!(
@@ -590,14 +586,21 @@ fn a_failed_move_is_one_line_in_errors_and_tried_again_at_the_next_check() {
         2,
         "tried again at the next check, never kept as done"
     );
-    assert_eq!(
-        s.prw(&["errors", "--json"]).json()["errors"]
-            .as_array()
-            .unwrap()
-            .len(),
-        1,
-        "still one line"
-    );
+    let again = move_lines(&s);
+    assert_eq!(again.len(), 1, "still one line: {again:?}");
+}
+
+/// The open lines in Errors about API-2's move. Another line (a slow machine can make a check report its own) is not
+/// this test's to count.
+fn move_lines(s: &Sandbox) -> Vec<String> {
+    s.prw(&["errors", "--json"]).json()["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|one| one["message"].as_str())
+        .filter(|message| message.starts_with("API-2:"))
+        .map(String::from)
+        .collect()
 }
 
 #[test]

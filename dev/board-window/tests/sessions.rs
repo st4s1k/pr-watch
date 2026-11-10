@@ -134,7 +134,7 @@ fn output_cache_and_sonnet_weights_add_up() {
         "cache_creation": {"ephemeral_5m_input_tokens": 1000, "ephemeral_1h_input_tokens": 1000}, "cache_read_input_tokens": 10000});
     // 1000 + 1.25 * 1000 + 2 * 1000 + 0.1 * 10000 + 5 * 100
     assert_eq!(transcripts::units(&usage, "claude-opus-5-5"), 5750.0);
-    assert_eq!(transcripts::units(&usage, "claude-fable-5-1"), 5750.0);
+    assert_eq!(transcripts::units(&usage, "claude-fable-5-2"), 11500.0);
     assert_eq!(transcripts::units(&usage, "claude-sonnet-5-5"), 3450.0);
     assert_eq!(transcripts::units(&usage, "claude-haiku-5-5"), 1150.0);
     assert_eq!(transcripts::units(&usage, "some-other-model"), 5750.0);

@@ -2,6 +2,7 @@
 //! stop) one run is saved, never rewritten: its kind, head, times, outcome, steps and every row its session did.
 //! `GET /api/runs` lists a PR's runs, newest first, and gives one; a running card shows its steps (`progress`) and a
 //! finished one What it did (`reviewed`). Past `KEEP` runs the oldest without findings go first.
+use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
 use prw_core::{clock, keep};
@@ -255,11 +256,11 @@ fn reviewed(conn: &Connection, key: &str) -> Result<Option<Value>, Failure> {
 /// Puts `background.progress` on the card of a pass that runs and `past.reviewed` on one whose session closed.
 pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), Failure> {
     let put = |card: &mut Value| -> Result<(), Failure> {
-        let key = format!(
-            "{}#{}",
+        let key = PrKey::new(
             card["repo"].as_str().unwrap_or_default(),
-            card["number"]
-        );
+            card["number"].as_u64().unwrap_or(0),
+        )
+        .to_string();
         if card["background"]["phase"] == "reviewing" {
             if let Some(progress) = progress(conn, &key)? {
                 card["lock"] = lock_of(&progress, clock::now());

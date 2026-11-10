@@ -3,6 +3,7 @@
 //! has a record (kind `mine`) so the PR or ticket knows it, the Sessions sheet lists it and the page's terminal opens it.
 use std::path::Path;
 
+use prw_core::prkey::PrKey;
 use prw_core::session::{env, start, Kind};
 use prw_core::{clock, paths, store};
 
@@ -10,16 +11,15 @@ use crate::options::Job;
 use crate::record::{self, Claim, Record};
 
 /// Opens your session on `<repo>#<number>` in `folder` with `prompt`, or takes the one it had up again; returns its id.
-pub fn open(
-    state_dir: &Path,
-    repo: &str,
-    number: &str,
-    folder: &Path,
-    prompt: &str,
-) -> Result<String, String> {
+pub fn open(state_dir: &Path, pr: &PrKey, folder: &Path, prompt: &str) -> Result<String, String> {
     let wanted = Record {
-        id: format!("{}-{number}-{}", repo.to_lowercase(), Kind::Mine),
-        pr: format!("{repo}#{number}"),
+        id: format!(
+            "{}-{}-{}",
+            pr.repo().to_lowercase(),
+            pr.number(),
+            Kind::Mine
+        ),
+        pr: pr.to_string(),
         ..Record::default()
     };
     launch_yours(state_dir, wanted, "", (folder, prompt))

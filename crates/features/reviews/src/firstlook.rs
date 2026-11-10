@@ -4,6 +4,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 
+use prw_core::prkey::PrKey;
 use prw_core::wire::Failure;
 use prw_core::{keep, paths};
 use prw_pr::engine::Ctx;
@@ -51,11 +52,10 @@ pub fn mark(
         if !read_well || known.contains(repo) || !done.insert(repo.clone()) {
             continue;
         }
-        let prefix = format!("{repo}#");
         // yours wait for no push: a PR of yours never met gets its private review at once
         for picture in found
             .iter()
-            .filter(|one| one.key.starts_with(&prefix) && !one.mine)
+            .filter(|one| PrKey::repo_of(&one.key) == Some(repo.as_str()) && !one.mine)
         {
             keep::note_put(ctx.conn, HELD, &picture.key, &signature(picture))?;
             keep::note_put(ctx.conn, NOT_STARTED, &picture.key, NEXT_PUSH)?;

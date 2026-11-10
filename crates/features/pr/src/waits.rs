@@ -2,6 +2,7 @@
 //! (`--story`) holds every PR of it, a mark on a PR holds it and the PRs of yours built on it, and a PR may merge only
 //! after another PR of its ticket. Each is a note; a mark goes when it is cleared.
 use prw_core::keep;
+use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
 use serde::{Deserialize, Serialize};
@@ -135,14 +136,9 @@ fn marked(conn: &Connection, picture: &Picture) -> Result<Option<Mark>, Failure>
                 return Ok(Some(mark));
             }
         }
-        let prefix = at.key.split('#').next().map(|name| format!("{name}#"));
         let base = keep::picture_keys(conn, PR)?
             .into_iter()
-            .filter(|key| {
-                prefix
-                    .as_ref()
-                    .is_some_and(|prefix| key.starts_with(prefix))
-            })
+            .filter(|key| PrKey::same_repo(&at.key, key))
             .filter_map(|key| picture_of(conn, &key))
             .find(|other| !other.branch.is_empty() && other.branch == at.base);
         match base {
@@ -168,7 +164,7 @@ pub fn held(conn: &Connection, picture: &Picture) -> Result<Option<Held>, Failur
     let Some(other) = keep::note_get(conn, AFTER, &picture.key)? else {
         return Ok(None);
     };
-    let name = other.replacen('#', " #", 1);
+    let name = PrKey::shown_of(&other);
     let text = match picture_of(conn, &other) {
         Some(theirs) if theirs.merged => return Ok(None),
         Some(theirs) if theirs.closed => format!("held: {name} closed unmerged"),

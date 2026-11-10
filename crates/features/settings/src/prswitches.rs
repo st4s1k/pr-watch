@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use prw_core::github::Github;
+use prw_core::prkey::PrKey;
 use prw_core::{clock, keep, paths, settings, store};
 use serde_json::{json, Value};
 
@@ -62,7 +63,7 @@ pub fn read(state_dir: &Path, repo: &str, number: u64) -> Result<Value, String> 
         return Err(why);
     }
     let conn = store::open(&paths::db(state_dir))?;
-    let key = format!("{}#{number}", watched.name);
+    let key = PrKey::new(&watched.name, number).to_string();
     let own = |name: &str| {
         keep::switch(&conn, &key, name)
             .ok()

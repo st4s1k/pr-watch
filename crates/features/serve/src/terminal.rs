@@ -13,6 +13,7 @@ use axum::http::{header, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
+use prw_core::prkey::PrKey;
 use prw_core::session::{
     client,
     relay::{self, Relay},
@@ -91,11 +92,16 @@ fn ok() -> Response {
 
 /// The session a request names: by its id or its Claude id (`session`), its PR (`repo` and `pr`) or its ticket; the newest.
 pub(crate) fn pick(conn: &store::Connection, request: &Value) -> Result<Record, Refused> {
-    let pr = match (request["repo"].as_str(), &request["pr"]) {
-        (Some(repo), Value::Number(number)) => format!("{repo}#{number}"),
-        (Some(repo), Value::String(number)) if !number.is_empty() => format!("{repo}#{number}"),
-        _ => String::new(),
+    let number = match &request["pr"] {
+        Value::Number(number) => number.as_u64(),
+        Value::String(number) => number.parse().ok(),
+        _ => None,
     };
+    let pr = request["repo"]
+        .as_str()
+        .zip(number)
+        .map(|(repo, number)| PrKey::new(repo, number).to_string())
+        .unwrap_or_default();
     let ticket = request["ticket"].as_str().unwrap_or_default();
     let session = request["session"].as_str().unwrap_or_default();
     // a ticket's "Open terminal" of Start in my session names your session, not the ticket's plan or build

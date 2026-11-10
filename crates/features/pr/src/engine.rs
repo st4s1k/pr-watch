@@ -3,6 +3,7 @@
 use prw_core::door;
 use prw_core::keep;
 use prw_core::pass::Pass;
+use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, TableDef};
 use prw_core::wire::{usage, Failure};
@@ -54,7 +55,7 @@ pub const MAIN_RED: &str = "mainred";
 
 /// The key of a PR's base branch in the notes: `<repo>:<base>`.
 pub fn main_key(pr_key: &str, base: &str) -> String {
-    format!("{}:{base}", pr_key.split('#').next().unwrap_or_default())
+    format!("{}:{base}", PrKey::repo_of(pr_key).unwrap_or(pr_key))
 }
 
 pub struct Ctx<'a> {
@@ -201,9 +202,8 @@ impl Ctx<'_> {
 
     /// The PR's base is the branch of another open PR of the same repo: its base merges it, never itself.
     fn built_on_open(&self, picture: &Picture) -> Result<bool, Failure> {
-        let prefix = format!("{}#", picture.key.split('#').next().unwrap_or_default());
         for key in crate::pictures::open_keys(self)? {
-            if key == picture.key || !key.starts_with(&prefix) {
+            if key == picture.key || !PrKey::same_repo(&picture.key, &key) {
                 continue;
             }
             let theirs: Option<Picture> = keep::picture(self.conn, PR, &key)?

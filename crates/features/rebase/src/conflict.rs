@@ -1,9 +1,9 @@
 //! Conflicts with main, owned by the conflict session (kind conflict, pr-conflict) when Solve conflicts is on. The
 //! rebase stops in the PR's worktree and the session solves the files there; its words end the job: `prw
 //! conflicts-solved` (the app continues the rebase and pushes with a lease) and `prw conflicts-call` (your call).
-use prw_core::prkey::PrKey;
 use std::path::{Path, PathBuf};
 
+use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{checkouts, keep, log};
@@ -42,8 +42,8 @@ fn place(state_dir: &Path, key: &str, folder: Option<&str>) -> Result<PathBuf, F
 }
 
 /// The words the session starts from: where the rebase stopped and what to run.
-fn brief(key: &str, base: &str, files: &[String]) -> String {
-    let (repo, number) = key.split_once('#').unwrap_or((key, ""));
+fn brief(key: &PrKey, base: &str, files: &[String]) -> String {
+    let (repo, number) = (key.repo(), key.number());
     format!(
         "PR Watch rebased {key} on {base} and it stopped. These files conflict: {}. Solve each, keeping what both sides \
          meant, run the tests, `git add` them, then run `prw conflicts-solved {repo} {number}`. If the code does not \
@@ -86,7 +86,7 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, Strin
     }
     let files = attempt::unmerged(&git, &folder)?;
     let number_text = number.to_string();
-    let text = brief(key, &picture.base, &files);
+    let text = brief(&PrKey::new(&repo.name, number), &picture.base, &files);
     let job = Job {
         kind: Kind::Conflict,
         repo: &repo.name,

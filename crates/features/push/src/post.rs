@@ -4,6 +4,7 @@ use prw_core::footer;
 use prw_core::github::{Github, Wrote};
 use prw_core::keep::{self, Reply};
 use prw_core::log;
+use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_pr::engine::{Ctx, REPLY_POSTED_AT, REPLY_UNSURE};
 use prw_pr::named;
@@ -48,15 +49,12 @@ fn send(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, St
         .threads
         .into_iter()
         .find(|open| open.id == reply.thread);
-    match reread::refusal(&github, repo, key, reply, thread.as_ref())? {
+    let number = key.parse::<PrKey>().map_or(0, |pr| pr.number());
+    match reread::refusal(&github, repo, number, reply, thread.as_ref())? {
         Some(Refusal::Drop(why)) => return Ok(Sent::Dropped(why)),
         Some(Refusal::Hold(why)) => return Ok(Sent::Held(why)),
         None => {}
     }
-    let number = key
-        .rsplit_once('#')
-        .and_then(|(_, number)| number.parse().ok())
-        .unwrap_or(0);
     let at = format!("{key}/{}", reply.thread);
     let pr = github.pr(repo, number);
     let wrote = match thread.as_ref().filter(|thread| !thread.kind.is_empty()) {

@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use prw_core::prkey::PrKey;
 use prw_core::session::{client, Kind};
 use prw_core::store::Connection;
 use prw_core::{clock, paths};
@@ -43,9 +44,9 @@ fn words_of(word: &str) -> (&str, &str) {
 
 /// `(repo, number)` of `<repo>#<number>`; none for a job with no PR yet.
 fn split(pr: &str) -> (Value, Value) {
-    match pr.split_once('#') {
-        Some((repo, number)) => (json!(repo), json!(number.parse::<u64>().ok())),
-        None => (Value::Null, Value::Null),
+    match pr.parse::<PrKey>() {
+        Ok(pr) => (json!(pr.repo()), json!(pr.number())),
+        Err(_) => (json!(PrKey::repo_of(pr)), Value::Null),
     }
 }
 
@@ -280,11 +281,11 @@ pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), String> {
         }
     }
     let put = |card: &mut Value| {
-        let key = format!(
-            "{}#{}",
+        let key = PrKey::new(
             card["repo"].as_str().unwrap_or_default(),
-            card["number"]
-        );
+            card["number"].as_u64().unwrap_or(0),
+        )
+        .to_string();
         let held = lines.get(&key).cloned().unwrap_or_default();
         card["past"] = past
             .get(&key)

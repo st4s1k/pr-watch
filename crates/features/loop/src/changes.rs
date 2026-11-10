@@ -1,6 +1,7 @@
 //! What changed on each PR since the last check (the page's "› each PR"), from the pictures before and now. A table of
 //! (what to compare, the words), never an if-chain: a new kind of change is a new row.
 use prw_check::Report;
+use prw_core::prkey::PrKey;
 use prw_pr::picture::Picture;
 use serde_json::{json, Value};
 
@@ -98,7 +99,7 @@ pub fn of(report: &Report, news: &[Event]) -> Value {
         .found
         .iter()
         .map(|picture| {
-            let (repo, number) = picture.key.split_once('#').unwrap_or((&picture.key, ""));
+            let (repo, number) = PrKey::parts_of(&picture.key);
             let mut said = match report.before.get(&picture.key) {
                 Some(old) => moved(old, picture),
                 None if report.seen.contains(repo) => vec![("opened".to_string(), false)],
@@ -117,7 +118,7 @@ pub fn of(report: &Report, news: &[Event]) -> Value {
                         )
                     }),
             );
-            pr(repo, number.parse().unwrap_or(0), said)
+            pr(repo, number, said)
         })
         .collect();
     found.extend(

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### `PrKey` reads and builds every `repo#number`
+
+- **Changed** Nothing changes for you, only the code. The last 43 hand reads and 28 hand builds of a PR's key now
+  go through `PrKey` in the core crate.
+- **Changed** The folding of old notes and old reviews moved from the `push` crate to the `Github` type in the core
+  crate. The `reviews` crate no longer depends on `push`.
+
 ## v1.338.1 · 2026-11-10
 
 ### A PR built on an open PR names that PR at every check

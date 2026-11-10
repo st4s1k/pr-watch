@@ -2071,7 +2071,6 @@ dependencies = [
  "prw-errors",
  "prw-jira",
  "prw-pr",
- "prw-push",
  "prw-sessions",
  "prw-settings",
  "prw-tickets",

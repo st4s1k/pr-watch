@@ -10,7 +10,6 @@
 //! last is kept for the card (`result`); a skip is tried again only once the PR's head or its base's moves. A push is
 //! followed by one comment (`note`), the private review carried over when no patch changed (`carry`, `rangediff`,
 //! `linemap`) and one line to the ticket's session (`told`).
-use prw_core::prkey::PrKey;
 pub mod act;
 mod attempt;
 mod carry;
@@ -30,6 +29,7 @@ pub mod trial;
 mod turn;
 mod unsaved;
 
+use prw_core::prkey::PrKey;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
@@ -43,9 +43,8 @@ pub const SOLVE_SWITCH: &str = "solve_conflicts";
 pub fn base_of(ctx: &Ctx, picture: &Picture) -> Result<Option<(String, Picture)>, Failure> {
     let pr_key: PrKey = picture.key.parse()?;
     let repo = pr_key.repo();
-    let prefix = format!("{repo}#");
     for key in open_keys(ctx)? {
-        if key == picture.key || !key.starts_with(&prefix) {
+        if key == picture.key || PrKey::repo_of(&key) != Some(repo) {
             continue;
         }
         let other = ctx.picture(&key)?;

@@ -3,6 +3,7 @@
 //! neither are your own sessions.
 use std::fs;
 
+use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_sessions::record::{self, Record};
@@ -32,8 +33,11 @@ fn on_card(record: &Record, card: &Card) -> bool {
         || (!record.pr.is_empty() && card.prs.contains(&record.pr))
 }
 
-fn number_of(record: &Record) -> &str {
-    record.pr.rsplit('#').next().unwrap_or("")
+fn number_of(record: &Record) -> String {
+    record
+        .pr
+        .parse::<PrKey>()
+        .map_or(String::new(), |pr| pr.number().to_string())
 }
 
 /// A member's role: `fix#<n>`, `review#<n>`, `story`, or `story@<repo>` for a story session after the first.

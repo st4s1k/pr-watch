@@ -3,6 +3,7 @@
 //! its reason.
 use std::path::PathBuf;
 
+use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::{paths, settings};
 
@@ -21,10 +22,9 @@ pub struct Job<'a> {
 impl Job<'_> {
     /// `<repo>#<number>`, or empty when the job has no PR yet.
     pub fn pr_key(&self) -> String {
-        match self.pr {
-            "" => String::new(),
-            pr => format!("{}#{pr}", self.repo),
-        }
+        self.pr
+            .parse()
+            .map_or(String::new(), |pr| PrKey::new(self.repo, pr).to_string())
     }
 
     /// `<ticket>-<repo>-<pr>-<job>`, from the widest scope to the narrowest: no PR yet, no PR part; no ticket, no
@@ -128,6 +128,20 @@ pub fn of(job: &Job, state_dir: &std::path::Path, id: &str) -> Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_job_with_no_pr_yet_has_no_pr_key() {
+        let job = |pr| Job {
+            kind: Kind::Build,
+            repo: "acme-orders",
+            pr,
+            ticket: "SHOP-12",
+            folder: None,
+            input: "",
+        };
+        assert_eq!(job("").pr_key(), "");
+        assert_eq!(job("171").pr_key(), "acme-orders#171");
+    }
 
     fn name(kind: Kind, ticket: &str, repo: &str, pr: &str) -> String {
         Job {

@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use prw_core::log;
+use prw_core::prkey::PrKey;
 use prw_pr::engine::Ctx;
 use prw_sessions::tell;
 
@@ -10,8 +11,8 @@ use prw_sessions::tell;
 const SETTLE: &str = "resolve the threads that are fixed with `prw resolve`, and keep open, with a reply saying why, the ones you disagree with or that wait on something";
 
 /// The text: the push, the items it fixed, and the threads to settle.
-fn text(key: &str, head: &str, ids: &[String]) -> String {
-    let (repo, number) = key.split_once('#').unwrap_or((key, ""));
+fn text(key: &PrKey, head: &str, ids: &[String]) -> String {
+    let (repo, number) = (key.repo(), key.number());
     let fixes = if ids.is_empty() {
         String::new()
     } else {
@@ -25,10 +26,10 @@ fn text(key: &str, head: &str, ids: &[String]) -> String {
 
 /// Tell the session that holds the PR, if one does, that its fixes are pushed. A word that did not arrive is only logged.
 pub fn pushed(ctx: &Ctx, state_dir: &Path, key: &str, (head, ids): (&str, &[String])) {
-    let Some(session) = tell::holder(ctx.conn, key) else {
+    let (Some(session), Ok(named)) = (tell::holder(ctx.conn, key), key.parse::<PrKey>()) else {
         return;
     };
-    if let Err(why) = tell::send(state_dir, &session, &text(key, head, ids)) {
+    if let Err(why) = tell::send(state_dir, &session, &text(&named, head, ids)) {
         log::action(&format!(
             "{key}: the session {} was not told of the push: {why}",
             session.id

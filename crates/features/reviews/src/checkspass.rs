@@ -5,6 +5,7 @@
 use std::path::Path;
 
 use prw_core::keep;
+use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
@@ -51,7 +52,7 @@ pub fn start(
     (repo, number): (&Repo, u64),
     session: &str,
 ) -> Result<String, Failure> {
-    let key = format!("{}#{number}", repo.name);
+    let key = PrKey::new(&repo.name, number).to_string();
     running(ctx, kind(), &key)?;
     let picture = ctx.picture(&key)?;
     let rows = &picture.checks.rows;
@@ -147,7 +148,12 @@ pub fn end(
     (session, none): (&str, bool),
 ) -> Result<String, Failure> {
     let said = post(ctx, state_dir, (repo, number), (session, none))?;
-    shortpost::finish(ctx, state_dir, &format!("{}#{number}", repo.name), session)?;
+    shortpost::finish(
+        ctx,
+        state_dir,
+        &PrKey::new(&repo.name, number).to_string(),
+        session,
+    )?;
     Ok(said)
 }
 
@@ -157,7 +163,7 @@ fn post(
     (repo, number): (&Repo, u64),
     (session, none): (&str, bool),
 ) -> Result<String, Failure> {
-    let key = format!("{}#{number}", repo.name);
+    let key = PrKey::new(&repo.name, number).to_string();
     running(ctx, kind(), &key)?;
     if none {
         return Ok("failing-check pass ended; nothing posted\n".into());

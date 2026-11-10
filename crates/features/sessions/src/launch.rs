@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use prw_core::prkey::PrKey;
 use prw_core::session::{client, env, start};
 use prw_core::{clock, paths, settings, store};
 use serde_json::{json, Value};
@@ -98,12 +99,15 @@ pub fn resume_with(state_dir: &Path, id: &str, input: &str) -> Result<(), String
     if kind == Kind::Mine {
         return Err("mine is no kind of session".into());
     }
-    let (_, pr) = session.pr.split_once('#').unwrap_or(("", ""));
+    let pr = session
+        .pr
+        .parse::<PrKey>()
+        .map_or(String::new(), |pr| pr.number().to_string());
     let repo = session.repo();
     let job = Job {
         kind,
         repo,
-        pr,
+        pr: &pr,
         ticket: &session.key,
         folder: Some(session.folder.clone())
             .filter(|folder| !folder.is_empty())

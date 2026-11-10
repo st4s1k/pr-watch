@@ -3,11 +3,11 @@
 use std::time::{Duration, Instant};
 
 use prw_core::gh::Failed;
-use prw_core::github::Github;
+use prw_core::github::{self, Github};
+use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::{clock, log};
 use prw_pr::picture::Picture;
-use prw_push::hide;
 use serde_json::Value;
 
 use crate::behind;
@@ -48,15 +48,15 @@ fn limit_text(limit: Duration) -> String {
 
 /// Your PR's older notes of PR Watch's kinds are folded away as outdated (all of them once it merged). A refusal is one
 /// line in the log; the next check asks again.
-fn hide_old_notes(repo: &Repo, node: &Value, merged: bool) {
+fn hide_old_notes(github: &Github, repo: &Repo, node: &Value, merged: bool) {
     let comments = node["comments"]["nodes"]
         .as_array()
         .map_or(&[][..], Vec::as_slice);
-    for id in hide::outdated(comments, &repo.me, merged) {
-        if let Err(why) = hide::minimize(repo, &id) {
+    for id in github::outdated(comments, &repo.me, merged) {
+        if let Err(why) = github.minimize(repo, &id).landed() {
             log::action(&format!(
-                "{}#{}: an old note was not hidden: {why}",
-                repo.name, node["number"]
+                "{}: an old note was not hidden: {why}",
+                PrKey::new(&repo.name, node["number"].as_u64().unwrap_or(0))
             ));
         }
     }
@@ -135,7 +135,7 @@ fn read_with(
                 let (mut picture, who) = read::picture(&repo.name, &repo.me, node);
                 picture.main = main.into();
                 if picture.mine {
-                    hide_old_notes(repo, node, picture.merged);
+                    hide_old_notes(github, repo, node, picture.merged);
                 }
                 pictures.push(picture);
                 ran.push(behind::ran(node));

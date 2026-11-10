@@ -2,6 +2,7 @@
 //! a teammate's open one that names it.
 use std::collections::HashMap;
 
+use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use prw_core::{door, keep};
 use prw_pr::engine::PR;
@@ -24,7 +25,7 @@ impl Pr {
 
     /// `<repo>#<number>`, the key the PR's state is kept under.
     pub fn key(&self) -> String {
-        format!("{}#{}", self.repo, self.number)
+        PrKey::new(&self.repo, self.number.parse().unwrap_or(0)).to_string()
     }
 }
 
@@ -42,7 +43,9 @@ pub fn by_ticket(conn: &Connection) -> HashMap<String, Vec<Pr>> {
         if !picture.mine || picture.ticket.is_empty() {
             continue;
         }
-        let (repo, number) = key.split_once('#').unwrap_or((&key, ""));
+        let Ok(named) = key.parse::<PrKey>() else {
+            continue;
+        };
         // PR Watch's own merge moves the state and leaves the picture as it was read: the kept state counts too
         let state = door::read(conn, PR, &key)
             .ok()
@@ -50,8 +53,8 @@ pub fn by_ticket(conn: &Connection) -> HashMap<String, Vec<Pr>> {
             .map(|kept| kept.state);
         let ended = |word: &str| state.as_deref() == Some(word);
         found.entry(picture.ticket).or_default().push(Pr {
-            repo: repo.into(),
-            number: number.into(),
+            repo: named.repo().into(),
+            number: named.number().to_string(),
             merged: picture.merged || ended("merged"),
             closed: picture.closed || ended("closed"),
         });
@@ -78,10 +81,10 @@ pub fn teammate(conn: &Connection, key: &str) -> Option<(Pr, String)> {
             if picture.mine || picture.ticket != key || picture.merged || picture.closed {
                 return None;
             }
-            let (repo, number) = id.split_once('#').unwrap_or((&id, ""));
+            let named: PrKey = id.parse().ok()?;
             let pr = Pr {
-                repo: repo.into(),
-                number: number.into(),
+                repo: named.repo().into(),
+                number: named.number().to_string(),
                 merged: false,
                 closed: false,
             };

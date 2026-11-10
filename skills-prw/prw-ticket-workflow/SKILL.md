@@ -794,7 +794,8 @@ times while PR Watch said "Flaky, not this PR: re-run the job".
   send (method, path, header, body), a query that runs as given, or a topic, key and the records expected in order.
   Check the table and column names against the code, and add whatever setup a query needs (TEAM.md lists it). A query you put in the status comment is run once in the team's database console before it is posted: post it only when it ran as written and returned the values you name. Each
   Expected line names its AC and shows real values. Whatever none of these show goes under "Not visible to QA", with
-  the automated test that checks it. "When" names the merge that puts it in dev and any other team's ticket a step
+  the automated test that checks it. A case that needs a write QA cannot make goes there too, with the automated test that covers it. TEAM.md says what QA can write; a read-only database is the usual case. Why: a note gave a case whose rows only a write could set up, and the tester had to ask the developer for test data.
+  "When" names the merge that puts it in dev and any other team's ticket a step
   still needs. A message that is deleted right after it is sent is checked on its topic, not in the database.
   **Every id a step uses says where it comes from**, and a step that must hit the same thing again says so ("the same
   id"). **Bodies are complete**: every selection of the call, the first call and the correction both written out; a

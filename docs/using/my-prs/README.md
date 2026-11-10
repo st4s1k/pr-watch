@@ -157,8 +157,8 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   shows **Waits for a decision**, with who decides); every required check is green and it is not behind main or in conflict; nothing waits for
   your call. The **Approval** row waits for a teammate until one approves; a push that dismisses an approval is
   not a missing point.
-  A row that is yours says what you do after "you": *Send to my session*, *Push*, *Re-run*, *Rebase now*, *Mark it
-  ready on GitHub* or *Answer it in its box*. A criterion whose findings are all fixed reads *"AC 9 fixed in aa8e194 ·
+  A row that is yours says what you do after "you": *Send to my session*, *Push*, *Re-run*, *Rebase now* or *Mark it
+  ready on GitHub*. A criterion whose findings are all fixed reads *"AC 9 fixed in aa8e194 ·
   the next review confirms"*, grey: it is nobody's move.
 - A session's name in the fold opens its screen, view only. Its menu is the small **⌄** beside it: pick another session there, or **Stop telling** or **Tell again**. Its hover
   says when it was told and what it does now (*"Fixing #107 · working · 2 runs going"*, what the session set with
@@ -366,7 +366,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 - Each review thread a teammate started on a PR of yours is a finding of its own group, **From
   reviewers**, under the private review's. Opened: its first comment in full (*"lena · 14:05 · …"*), *"outdated"*
   when GitHub says so, its replies (the newest 3; older ones fold, *"2 earlier replies"*), then one row: its place
-  (*"src/db.js:42"*) opening the thread on GitHub, a status menu (**Open**, **Done**, **Not relevant**, **Left as
+  (*"src/db.js:42"*) opening the thread on GitHub, a status box (reads **Mark**; **Open**, **Done**, **Not relevant**, **Left as
   is**) that marks it here only (nothing changes on GitHub) and **Copy as prompt**. One you started yourself does
   not show.
 - A teammate's comment in the PR's conversation shows the same way, and so does a review's own text when it says more

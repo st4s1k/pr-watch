@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The My PRs page drops "Answer it in its box" and names the Mark status box
+
+- **Changed** Nothing changes for you, only the docs. The My PRs page no longer lists "Answer it in its box", gone since `v1.329.0`.
+  It says the status box of a teammate's comment reads "Mark".
+
 ## v1.334.0 · 2026-11-10
 
 ### `prw waiting` says what a PR still has to post or push

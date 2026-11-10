@@ -5,8 +5,6 @@ use super::Setup;
 use serde_json::{json, Map, Value};
 use std::fs;
 
-const TOPIC_CHECK: &str = "echo 'Topic check: is this message about another thing than the topic in hand (a new bug, screen, setting or question), even without the word topic? Then run /settle first and carry the message word for word.'";
-
 type Hooks = Map<String, Value>;
 
 /// The object under `key`, made when it is not one
@@ -70,7 +68,8 @@ pub fn merge(settings: &mut Value, tools: &str) {
     put(hooks, "PreToolUse", Some("Workflow"), &["usage/usage.py --gate", "run-queue.sh usage --gate"], &format!("{tools}/run-queue.sh usage --gate"), 120);
     put(hooks, "PreToolUse", Some("Bash|Glob|Edit|Write|Agent|AskUserQuestion|SendMessage"), &["dev-guard"], &format!("{beside}/dev-guard"), 10);
     put(hooks, "UserPromptSubmit", None, &["hooks/session-size-reminder.py", "run-queue.sh session-size-reminder"], &format!("{tools}/run-queue.sh session-size-reminder"), 10);
-    put(hooks, "UserPromptSubmit", None, &["Topic check:"], TOPIC_CHECK, 5);
+    put(hooks, "UserPromptSubmit", None, &["Topic check:", "prw-dev topics check"], &format!("{beside}/prw-dev topics check {tools}"), 5); // in the dev chat only (devchat.rs)
+    drop(hooks, "UserPromptSubmit", &["Topic check ("]); // the echo with the time, added by hand: the command says it now
     drop(hooks, "UserPromptSubmit", &["board-window topics prompt", "prw-dev topics prompt"]); // a prompt never renames the chat (2026-11-06)
     let start = ["hooks/resume-after-clear.py", "run-queue.sh resume-after-clear", "board-window topics start", "prw-dev topics start"];
     put(hooks, "SessionStart", Some("startup|clear"), &start, &format!("{beside}/prw-dev topics start {tools}"), 10);

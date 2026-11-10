@@ -1,0 +1,116 @@
+// The dev chat's hooks act only in the session named pr-watch-dev (devchat.rs): the topic check, the size reminder, the
+// open-question check. A tab of another name is never quizzed from: the guard refuses its AskUserQuestion.
+use prw_dev::devchat;
+use serde_json::{json, Value};
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+/// A temp folder with a transcript that names its session, removed at the end
+struct World(PathBuf);
+
+impl World {
+    fn new(name: &str) -> World {
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("devchat-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("dev/state")).unwrap();
+        World(dir)
+    }
+
+    /// A transcript whose session was named `names`, in that order, padded to `mb`
+    fn transcript(&self, names: &[&str], mb: usize) -> String {
+        let mut text = String::new();
+        for name in names {
+            text += &json!({"type": "custom-title", "customTitle": name, "sessionId": "s1"}).to_string();
+            text += "\n";
+        }
+        text += &json!({"type": "user", "message": {"role": "user", "content": "x".repeat(mb * 1_000_000)}}).to_string();
+        text += "\n";
+        text += &json!({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Shall I push it?"}]}}).to_string();
+        let file = self.0.join(format!("{}.jsonl", names.join("-")));
+        fs::write(&file, text + "\n").unwrap();
+        file.to_string_lossy().into_owned()
+    }
+
+    /// The program run with the hook on stdin, HOME this folder (no dev mode set)
+    fn run(&self, exe: &str, args: &[&str], hook: &Value) -> Output {
+        let mut child = Command::new(exe)
+            .args(args)
+            .env("HOME", &self.0)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child.stdin.take().unwrap().write_all(hook.to_string().as_bytes()).unwrap();
+        child.wait_with_output().unwrap()
+    }
+
+    fn prw(&self, args: &[&str], hook: &Value) -> String {
+        let tools = self.0.join("dev").to_string_lossy().into_owned();
+        let args: Vec<&str> = args.iter().copied().chain([tools.as_str()]).collect();
+        String::from_utf8_lossy(&self.run(env!("CARGO_BIN_EXE_prw-dev"), &args, hook).stdout).into_owned()
+    }
+}
+
+impl Drop for World {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn the_name_is_the_hook_s_own_word_else_the_transcript_s_last_title() {
+    let w = World::new("name");
+    assert_eq!(devchat::name(&json!({"session_title": "temp-worker-1"})).as_deref(), Some("temp-worker-1"));
+    let renamed = w.transcript(&["temp-worker-1", "pr-watch-dev"], 0);
+    assert_eq!(devchat::name(&json!({"transcript_path": renamed})).as_deref(), Some("pr-watch-dev"));
+    assert!(devchat::is(&json!({"transcript_path": renamed})));
+    assert!(devchat::is(&json!({"session_title": "pr-watch-dev"})));
+    assert!(!devchat::is(&json!({"session_title": "temp-worker-1", "transcript_path": renamed}))); // the hook's word wins
+    assert_eq!(devchat::name(&json!({"transcript_path": "/no/such.jsonl"})), None);
+    assert!(!devchat::is(&json!({})));
+}
+
+#[test]
+fn the_topic_check_speaks_only_in_the_dev_chat() {
+    let w = World::new("topic-check");
+    let said = w.prw(&["topics", "check"], &json!({"session_title": "pr-watch-dev"}));
+    assert!(said.starts_with("Topic check (") && said.contains("run /settle first"), "{said}");
+    assert_eq!(w.prw(&["topics", "check"], &json!({"session_title": "temp-worker-1"})), "");
+    assert_eq!(w.prw(&["topics", "check"], &json!({})), "");
+}
+
+#[test]
+fn the_size_reminder_speaks_only_in_the_dev_chat() {
+    let w = World::new("size");
+    let worker = json!({"session_id": "s1", "transcript_path": w.transcript(&["temp-worker-1"], 6)});
+    assert_eq!(w.prw(&["run", "session-size-reminder"], &worker), "");
+    let dev = json!({"session_id": "s2", "transcript_path": w.transcript(&["pr-watch-dev"], 6)});
+    assert!(w.prw(&["run", "session-size-reminder"], &dev).contains("/handover"));
+}
+
+#[test]
+fn an_open_choice_goes_back_only_in_the_dev_chat() {
+    let w = World::new("open-question");
+    let exe = env!("CARGO_BIN_EXE_dev-open-question");
+    let worker = json!({"transcript_path": w.transcript(&["temp-worker-1"], 0), "last_assistant_message": "Shall I push it?"});
+    assert_eq!(w.run(exe, &[], &worker).status.code(), Some(0));
+    let dev = json!({"transcript_path": w.transcript(&["pr-watch-dev"], 0), "last_assistant_message": "Shall I push it?"});
+    assert_eq!(w.run(exe, &[], &dev).status.code(), Some(2));
+}
+
+#[test]
+fn a_tab_of_another_name_never_quizzes_the_maintainer() {
+    let quiz = |hook: Value| {
+        let mut hook = hook;
+        hook["tool_name"] = json!("AskUserQuestion");
+        hook["tool_input"] = json!({"questions": []});
+        prw_dev::guard::refusal(&hook)
+    };
+    let said = quiz(json!({"session_title": "temp-worker-1"})).unwrap();
+    assert!(said.starts_with("worker-quiz:") && said.contains("pr-watch-dev"), "{said}");
+    assert_eq!(quiz(json!({"session_title": "pr-watch-dev"})), None);
+    assert_eq!(quiz(json!({})), None); // a chat with no name is the maintainer's own: it may ask
+}

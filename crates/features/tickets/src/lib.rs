@@ -128,6 +128,12 @@ pub fn build_it(
     if !ok {
         return Err(line);
     }
+    if let (Some(base), Some(here)) = (
+        firstpr::base_named(state_dir, key),
+        work::work_of(conn, key),
+    ) {
+        here.on_base(&base, key);
+    }
     work::build_session(state_dir, conn, key)
 }
 

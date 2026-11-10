@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Build it puts the ticket's folder on the plan's base
+
+- **Fixed** After Build it, a ticket's folder is now on the base its plan names in its `Base:` line, for example
+  an open PR's branch. Before, it stayed on main, and the session's tests could not compile.
+- **Changed** The folder moves only when it has no tracked change. Untracked files stay. A plan with `Base: main`
+  changes nothing.
+
 ## v1.337.8 · 2026-11-10
 
 ### One `PrKey` for the `repo#number` of a PR

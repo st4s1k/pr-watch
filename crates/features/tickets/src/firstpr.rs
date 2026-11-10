@@ -24,7 +24,7 @@ pub struct Given<'a> {
 
 /// The base the plan names, in its `Base:` line (`Base: main, nothing it needs is only in an open PR`); a part names
 /// its own in its notes.
-fn base_named(state_dir: &Path, key: &str) -> Option<String> {
+pub(crate) fn base_named(state_dir: &Path, key: &str) -> Option<String> {
     let file = match key.split_once('@') {
         Some((_, repo)) => format!("notes-{repo}.md"),
         None => "plan.md".into(),

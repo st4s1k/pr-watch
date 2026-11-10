@@ -130,7 +130,7 @@ fn twins(w: &World, out: &mut Vec<Flag>) {
 }
 
 /// Every flag of the live items, sorted and each once
-pub fn all(w: &World, tools: &Path) -> Vec<Flag> {
+pub fn all(w: &World, tools: &Path, now: i64) -> Vec<Flag> {
     let queue = tools.join("queue");
     let mut out = vec![];
     for e in &w.live {
@@ -143,6 +143,7 @@ pub fn all(w: &World, tools: &Path) -> Vec<Flag> {
         }
     }
     twins(w, &mut out);
+    out.extend(super::stuck::flags(&super::stuck::looks(w, now)));
     out.sort();
     out.dedup();
     out

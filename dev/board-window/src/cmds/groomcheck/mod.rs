@@ -6,7 +6,7 @@
 //   groom-check tick             the watchdog's call: tend at every look, then the checks at most once an hour and when
 //                                the queue changed; the line "sweep due: daily|weekly|refill" when the model should sweep
 //   groom-check tend             later or parked items whose needs are all done go back (under 5, bug first); a down
-//                                runner whose lane holds an item starts
+//                                runner whose lane holds an item starts; the head of a lane that cannot build is pinned first
 //   groom-check add <title>...   "clean" when the code finds nothing about those just-added items (no flag, no shared
 //                                file, no fold or pin rule that wants the model), else "not clean: <why>"; reads only
 //   groom-check sweep on|off    the model sweeps (daily, weekly, refill) paused or on again; the code check and tend go on, and a
@@ -17,6 +17,7 @@
 //   groom-check start            the devboard's Run: `run-queue.sh groom sweep` with PRW_GROOM_NOW=1 in the tmux session
 //                                the watchdog uses (SWEEP); none while that session lives
 mod checks;
+mod stuck;
 mod sweep;
 mod tend;
 mod world;
@@ -78,7 +79,7 @@ fn fingerprint(tools: &Path) -> String {
 
 /// The checks run, the record kept. The flags, and the report's lines
 fn check(tools: &Path, w: &World, now: i64) -> Result<(Vec<Flag>, String), String> {
-    let flags = checks::all(w, tools);
+    let flags = checks::all(w, tools, now);
     let before = set_of(&object(&state_file(tools)), "flagged");
     let keys: HashSet<String> = flags.iter().map(key).collect();
     let fp = fingerprint(tools);
@@ -92,6 +93,7 @@ fn check(tools: &Path, w: &World, now: i64) -> Result<(Vec<Flag>, String), Strin
     }
     let mut lines: Vec<String> = flags.iter().map(|f| format!("{} · {}: {}", f.state, f.title, f.why)).collect();
     lines.extend(w.notes.iter().cloned());
+    lines.extend(stuck::lines(&stuck::looks(w, now)));
     lines.push(format!("{} flagged, {} other notes", flags.len(), w.notes.len()));
     Ok((flags, lines.join("\n")))
 }
@@ -150,7 +152,7 @@ fn set_sweep(tools: &Path, off: bool) -> Result<String, String> {
 
 fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, String> {
     let (w, state) = (load(tools), object(&state_file(tools)));
-    let flags = checks::all(&w, tools);
+    let flags = checks::all(&w, tools, now);
     let seen = seen_of(&state);
     let (gained, fresh) = news(&w, &flags, &seen);
     let short = sweep::short_key(&w);
@@ -237,7 +239,7 @@ pub fn run_at(tools: &Path, args: &[String], now: i64) -> Result<String, String>
         ["start"] => start(tools),
         ["add", titles @ ..] if !titles.is_empty() => {
             let w = load(tools);
-            let flags = checks::all(&w, tools);
+            let flags = checks::all(&w, tools, now);
             let titles: Vec<String> = titles.iter().map(|t| t.to_string()).collect();
             let why = unclean(&w, &flags, &titles);
             Ok(if why.is_empty() { "clean".into() } else { format!("not clean: {}", why.join("; ")) })

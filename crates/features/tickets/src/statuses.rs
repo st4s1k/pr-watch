@@ -6,7 +6,7 @@ use prw_core::store::Connection;
 use prw_core::{clock, keep, settings};
 use serde_json::{json, Value};
 
-use crate::{moves, read};
+use crate::{columns, moves, read};
 
 const KEY: &str = "tickets-statuses";
 
@@ -34,7 +34,7 @@ fn kept(conn: &Connection) -> Value {
         .unwrap_or_else(|| json!({}))
 }
 
-/// {"names", "ids": {status id: name}, "projects", "at"}: as kept; read again when `fresh`, a day old, or another site's or projects'.
+/// {"names", "ids": {status id: name}, "cats": {name: category key}, "projects", "at"}: as kept; read again when `fresh`, a day old, or another site's or projects'.
 fn statuses(state_dir: &std::path::Path, conn: &mut Connection, fresh: bool, now: i64) -> Value {
     let site = settings::setting(state_dir, "jira_site")
         .as_str()
@@ -45,8 +45,9 @@ fn statuses(state_dir: &std::path::Path, conn: &mut Connection, fresh: bool, now
     let projects = projects(&read::kept(conn));
     let was = kept(conn);
     let same = was["site"] == site.as_str() && was["projects"] == json!(projects);
-    let young =
-        was["at"].as_i64().is_some_and(|at| now - at < clock::DAY) && was["ids"].is_object();
+    let young = was["at"].as_i64().is_some_and(|at| now - at < clock::DAY)
+        && was["ids"].is_object()
+        && was["cats"].is_object();
     if same && !fresh && young {
         return was;
     }
@@ -59,6 +60,7 @@ fn statuses(state_dir: &std::path::Path, conn: &mut Connection, fresh: bool, now
     }
     let mut names: Vec<String> = Vec::new();
     let mut ids = serde_json::Map::new();
+    let mut cats = serde_json::Map::new();
     for project in &projects {
         match jira.get(&format!("/rest/api/3/project/{project}/statuses")) {
             Ok(listed) => {
@@ -74,6 +76,9 @@ fn statuses(state_dir: &std::path::Path, conn: &mut Connection, fresh: bool, now
                     if let Some(id) = status["id"].as_str() {
                         ids.insert(id.to_string(), json!(name));
                     }
+                    if let Some(key) = status["statusCategory"]["key"].as_str() {
+                        cats.insert(name.to_string(), json!(key));
+                    }
                     if !names.iter().any(|seen| seen == name) {
                         names.push(name.to_string());
                     }
@@ -86,7 +91,7 @@ fn statuses(state_dir: &std::path::Path, conn: &mut Connection, fresh: bool, now
             }
         }
     }
-    let found = json!({"at": now, "site": site, "projects": projects, "names": names, "ids": ids});
+    let found = json!({"at": now, "site": site, "projects": projects, "names": names, "ids": ids, "cats": cats});
     let _ = keep::serve_put(conn, KEY, &found.to_string());
     found
 }
@@ -101,6 +106,11 @@ pub(crate) fn names_by_id(
         .as_object()
         .cloned()
         .unwrap_or_default()
+}
+
+/// {status name: category key} of the kept statuses; no call to Jira.
+pub(crate) fn categories(conn: &Connection) -> serde_json::Map<String, Value> {
+    kept(conn)["cats"].as_object().cloned().unwrap_or_default()
 }
 
 /// The part's answer: {"names", "projects", "at", "rows": {point: {"status": a name or "—", "how"}}}.
@@ -119,5 +129,21 @@ pub fn shown(state_dir: &std::path::Path, conn: &mut Connection, fresh: bool) ->
         .as_i64()
         .filter(|at| *at > 0)
         .map_or(String::new(), clock::stamp);
-    json!({"names": found["names"], "projects": found["projects"], "at": at, "rows": rows})
+    let names: Vec<String> = serde_json::from_value(found["names"].clone()).unwrap_or_default();
+    json!({"names": columns::in_order(conn, names), "projects": found["projects"], "at": at, "rows": rows})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn categories_kept() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.execute("CREATE TABLE serve (name TEXT PRIMARY KEY, value TEXT)", [])
+            .unwrap();
+        let found = json!({"cats": {"Closed": "done"}, "ids": {}});
+        keep::serve_put(&mut conn, KEY, &found.to_string()).unwrap();
+        assert_eq!(categories(&conn)["Closed"], "done");
+    }
 }

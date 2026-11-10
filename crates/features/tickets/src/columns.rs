@@ -6,7 +6,7 @@ use std::path::Path;
 use prw_core::jira::Jira;
 use prw_core::store::Connection;
 use prw_core::{clock, keep};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 use crate::sprintmove::{target, AGILE};
 use crate::{path, read, statuses};
@@ -68,12 +68,33 @@ pub(crate) fn of_sprint(
         .as_i64()
         .is_some_and(|at| now - at < clock::DAY);
     if young {
-        return serde_json::from_value(all[&slot]["columns"].clone()).ok();
+        return kept_of(conn, &slot);
     }
     let columns = read_columns(state_dir, conn, jira, sprint, now)?;
     all[&slot] = json!({"at": now, "columns": columns});
     let _ = keep::serve_put(conn, KEY, &all.to_string());
     Some(columns)
+}
+
+/// The columns kept for `sprint`, of any age; no call to Jira.
+pub(crate) fn kept_of(conn: &Connection, sprint: &str) -> Option<Columns> {
+    serde_json::from_value(kept(conn)[sprint]["columns"].clone()).ok()
+}
+
+/// Reads (or renews) the board of each active sprint of the read, so the page finds them kept.
+pub(crate) fn follow(state_dir: &Path, conn: &mut Connection, jira: &Jira, read: &Value, now: i64) {
+    let mut seen: Vec<i64> = Vec::new();
+    for row in read::all(read) {
+        if let Some(id) = row["sprint"]["id"]
+            .as_i64()
+            .filter(|_| row["sprint"]["state"] == "active")
+        {
+            if !seen.contains(&id) {
+                seen.push(id);
+                of_sprint(state_dir, conn, jira, id, now);
+            }
+        }
+    }
 }
 
 /// The columns of the board of `key`'s sprint (its story's when it has none); none for no sprint.
@@ -102,6 +123,63 @@ fn place(columns: &[Vec<String>], status: &str) -> Option<usize> {
     })
 }
 
+/// The category of the status called `name` in the kept `cats` ({name: category key}); "" when unknown.
+pub(crate) fn category_of<'a>(cats: &'a Map<String, Value>, name: &str) -> &'a str {
+    cats.iter()
+        .find(|(known, _)| path::plain(known) == path::plain(name))
+        .and_then(|(_, key)| key.as_str())
+        .unwrap_or("")
+}
+
+/// Where `status` (of `category`) stands in Jira's order: (its column, its place in it). A status on no column goes
+/// after the last column holding a status of its category; with none, after every column, by category.
+pub(crate) fn rank(
+    columns: &[Vec<String>],
+    cats: &Map<String, Value>,
+    status: &str,
+    category: &str,
+) -> (usize, usize) {
+    if let Some(at) = place(columns, status) {
+        let inside = columns[at]
+            .iter()
+            .position(|name| path::plain(name) == path::plain(status));
+        return (at, inside.unwrap_or(0));
+    }
+    let last = columns.iter().rposition(|column| {
+        column
+            .iter()
+            .any(|name| category_of(cats, name) == category)
+    });
+    match last {
+        Some(at) => (at, usize::MAX),
+        None => (
+            usize::MAX,
+            [read::TODO, read::PROGRESS, read::DONE]
+                .iter()
+                .position(|one| *one == category)
+                .unwrap_or(3),
+        ),
+    }
+}
+
+/// `names` in the order of the newest kept board; as given when none is kept.
+pub(crate) fn in_order(conn: &Connection, names: Vec<String>) -> Vec<String> {
+    let all = kept(conn);
+    let newest = all
+        .as_object()
+        .into_iter()
+        .flatten()
+        .max_by_key(|(_, one)| one["at"].as_i64().unwrap_or(0))
+        .and_then(|(_, one)| serde_json::from_value::<Columns>(one["columns"].clone()).ok());
+    let Some(columns) = newest else {
+        return names;
+    };
+    let cats = statuses::categories(conn);
+    let mut names = names;
+    names.sort_by_key(|name| rank(&columns, &cats, name, category_of(&cats, name)));
+    names
+}
+
 /// Whether a ticket in `status` (of `category`) has nothing left to move to `target`: it is done, or its column is the
 /// target's or a later one. A status on no column, no board or a failed read: false, ask as before.
 pub(crate) fn passed(
@@ -122,6 +200,44 @@ pub(crate) fn passed(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn board(columns: &[&[&str]]) -> Columns {
+        columns
+            .iter()
+            .map(|one| one.iter().map(|name| name.to_string()).collect())
+            .collect()
+    }
+
+    fn cats() -> Map<String, Value> {
+        let all = [
+            ("Pending", "indeterminate"),
+            ("Ready to Test", "indeterminate"),
+            ("Testing", "indeterminate"),
+            ("Closed", "done"),
+            ("Won't Do", "done"),
+            ("Rejected", "done"),
+        ];
+        all.iter().map(|(n, c)| (n.to_string(), json!(c))).collect()
+    }
+
+    #[test]
+    fn rank_by_the_board() {
+        let cats = cats();
+        let one = board(&[
+            &["Pending"],
+            &["Ready to Test"],
+            &["Testing"],
+            &["Closed", "Won't Do"],
+        ]);
+        let at = |board: &Columns, name: &str| rank(board, &cats, name, category_of(&cats, name));
+        let names = ["Pending", "Ready to Test", "Testing", "Closed", "Won't Do"];
+        let ranks: Vec<_> = names.iter().map(|n| at(&one, n)).collect();
+        assert!(ranks.windows(2).all(|pair| pair[0] < pair[1]), "{ranks:?}");
+        let other = board(&[&["Pending"], &["Testing"], &["Ready to Test"], &["Closed"]]);
+        assert!(at(&other, "Testing") < at(&other, "Ready to Test"));
+        let off = at(&one, "Rejected");
+        assert!(off > at(&one, "Won't Do") && off.0 == 3);
+    }
 
     #[test]
     fn passed_by_column_order() {

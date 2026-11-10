@@ -97,6 +97,12 @@ Key `tickets.jira_moves`, each point `{"status", "how"}` (`start`, `pr`, `merge`
 On the phone the list only shows: change it on the Mac itself. Kept in `<state folder>/instructions/list.json`.
 Each change is a line in `settings.log`, shown in Activity.
 
+### Open groups up to
+
+`tickets.open_up_to`, default `"Pending"`. In each active sprint on My tickets, the tickets sit in a fold per Jira
+status, in the board's column order. The folds up to this status start open, the rest folded. A fold you press stays so
+until the page reloads.
+
 ### Testing statuses
 
 A ticket of yours in testing stays yours on **My tickets**, whoever tests it. A tester may take it in Jira; it is

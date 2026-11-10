@@ -83,17 +83,17 @@ pub fn shown(doc: &Doc, defaults: &Value, part: &Part) -> String {
             (_, value) => flag(truthy(value)),
         },
         Kind::Text | Kind::Number | Kind::Clock => text_of(value),
-        Kind::Time(_) | Kind::Status if empty(value) => Some(text_of(at(defaults, part.key)))
+        Kind::Time(_) | Kind::Status(_) if empty(value) => Some(text_of(at(defaults, part.key)))
             .filter(|default| !default.is_empty())
             .unwrap_or_else(|| {
-                if matches!(part.kind, Kind::Status) {
+                if matches!(part.kind, Kind::Status(_)) {
                     "—"
                 } else {
                     "0"
                 }
                 .into()
             }),
-        Kind::Time(_) | Kind::Status => text_of(value),
+        Kind::Time(_) | Kind::Status(_) => text_of(value),
         Kind::Pick(choices) if empty(value) => Some(text_of(at(defaults, part.key)))
             .filter(|default| !default.is_empty())
             .unwrap_or_else(|| choices.first().map_or(String::new(), |c| c.0.to_string())),
@@ -126,9 +126,12 @@ pub fn canon(part: &Part, sent: &str) -> String {
         Kind::Action(_) | Kind::Tool(_) | Kind::Look => String::new(),
         Kind::Rules => rules::canon(sent),
         Kind::Switch => flag(sent == "1"),
-        Kind::Text | Kind::Number | Kind::Pick(_) | Kind::Time(_) | Kind::Status | Kind::Clock => {
-            sent.trim().to_string()
-        }
+        Kind::Text
+        | Kind::Number
+        | Kind::Pick(_)
+        | Kind::Time(_)
+        | Kind::Status(_)
+        | Kind::Clock => sent.trim().to_string(),
         Kind::Lines(Lines::Groups) => groups_of(sent)
             .iter()
             .map(|(name, logins)| format!("{name}: {}", logins.join(", ")))
@@ -158,7 +161,7 @@ pub fn set(doc: &mut Doc, part: &Part, sent: &str) {
             json!(list.into_iter().map(|(rule, _)| rule).collect::<Vec<_>>())
         }
         Kind::Switch => json!(sent == "1"),
-        Kind::Text | Kind::Status | Kind::Clock => json!(sent.trim()),
+        Kind::Text | Kind::Status(_) | Kind::Clock => json!(sent.trim()),
         Kind::Number | Kind::Time(_) => loose(sent),
         Kind::Pick(_) => loose(sent),
         Kind::Lines(Lines::Plain) => json!(lines_of(sent)),

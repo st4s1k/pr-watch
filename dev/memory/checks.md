@@ -33,3 +33,4 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | Every file named in a reply is a link that can be clicked, or it is opened | dev/memory/talking-to-the-maintainer.md | Named files as plain paths in replies |
 | A step refused in a worker tab goes to the maintainer, never to this chat's Agent tool | dev/memory/machine-and-tools.md | Queued an item through this chat's Agent tool after a worker tab was refused |
 | DECISIONS.md is edited with Edit only | dev/memory/machine-and-tools.md | Edited DECISIONS.md with perl -0pi |
+| A brief to a worker tab starts with the worker line that sets the effort, so the tab clears first | dev/memory/machine-and-tools.md | Sent three dig briefs without the line, 2026-11-10 17:58, and the tabs kept their old chats |

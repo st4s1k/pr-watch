@@ -976,3 +976,82 @@ fn a_no_way_line_goes_once_the_ticket_is_done_or_at_or_past_the_target() {
         assert!(jira.writes().is_empty());
     }
 }
+
+/// API-2, a subtask in To Do, under API-1 at `story`, whose session planned; the start row says `start`. Two checks read
+/// the same sprint.
+fn start_world(story: (&str, &str), to: &str) -> (FakeJira, Sandbox) {
+    let mut mine = vec![
+        issue(
+            "API-2",
+            "Add the thing",
+            "Sub-task",
+            ("To Do", "new"),
+            Some("active"),
+        ),
+        issue("API-1", "The story", "Story", story, Some("active")),
+    ];
+    mine[0]["fields"]["parent"] = json!({"key": "API-1", "fields": {"summary": "The story"}});
+    let mut routes = base(&mine);
+    routes.extend([(SEARCH.into(), page(&mine)), (SEARCH.into(), page(&[]))]);
+    for key in ["API-1", "API-2"] {
+        let (name, category) = if key == "API-2" {
+            ("To Do", "new")
+        } else {
+            story
+        };
+        routes.extend([
+            (
+                format!("GET /rest/api/3/issue/{key}?fields=status,issuetype,project"),
+                ticket_status(name, category),
+            ),
+            (
+                format!("GET /rest/api/3/issue/{key}/transitions"),
+                transitions(&[("11", "Start", "In Progress", "indeterminate")]),
+            ),
+            (
+                format!("POST /rest/api/3/issue/{key}/transitions"),
+                String::new(),
+            ),
+        ]);
+    }
+    routes.extend(board());
+    let jira = start(&routes);
+    let row = json!({"start": {"status": to, "how": "auto"}, "pr": {"status": "—", "how": "auto"},
+        "merge": {"status": "—", "how": "auto"}, "story": {"status": "—", "how": "auto"}});
+    let s = sandbox(&jira, row);
+    session_planned(&s);
+    (jira, s)
+}
+
+fn started(jira: &FakeJira) -> Vec<String> {
+    let mut paths: Vec<String> = sent(jira).into_iter().map(|(path, _)| path).collect();
+    paths.sort();
+    paths
+}
+
+#[test]
+fn a_ticket_whose_session_started_and_its_story_in_to_do_move_to_in_progress_once() {
+    let (jira, s) = start_world(("To Do", "new"), "In Progress");
+    check(&s);
+    let both = [
+        "/rest/api/3/issue/API-1/transitions",
+        "/rest/api/3/issue/API-2/transitions",
+    ];
+    assert_eq!(started(&jira), both);
+    check(&s);
+    assert_eq!(started(&jira), both, "the second check moves nothing");
+}
+
+#[test]
+fn a_story_already_in_progress_is_not_moved_by_its_subtasks_start() {
+    let (jira, s) = start_world(("In Progress", "indeterminate"), "In Progress");
+    check(&s);
+    assert_eq!(started(&jira), ["/rest/api/3/issue/API-2/transitions"]);
+}
+
+#[test]
+fn with_the_start_row_at_a_dash_a_started_session_moves_nothing() {
+    let (jira, s) = start_world(("To Do", "new"), "—");
+    check(&s);
+    assert!(jira.writes().is_empty(), "{:?}", jira.writes());
+}

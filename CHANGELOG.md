@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A ticket's first session moves it and its story to In Progress
+
+- **Added** A ticket in To Do moves to In Progress at the next check after its PR Watch session starts. Start or
+  Plan on its own both count. Its story moves too, if the story is in To Do. The same session moves nothing more.
+- **Fixed** The "Work starts" row in Settings, Tickets, Jira moves did nothing since the Rust port. It works again.
+  With the row set to "—" nothing moves.
+
 ## v1.336.7 · 2026-11-10
 
 ### Core: GitHub reads before it writes, and one type owns every call

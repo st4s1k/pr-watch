@@ -1,5 +1,6 @@
 //! Where a ticket's work stands, as Jira moves see it: the points reached now, `(key, point, words)`, from the kept
-//! read and the PRs' kept pictures. pr: a ticket whose session reported its PR (the step "pr" or after) while a PR is open (or merged). merge: a subtask whose PRs
+//! read and the PRs' kept pictures. start: a ticket in To Do whose PR Watch session started (it has a step that a
+//! session works on), and its story while the story is in To Do too. pr: a ticket whose session reported its PR (the step "pr" or after) while a PR is open (or merged). merge: a subtask whose PRs
 //! all merged. story: a ticket that is no subtask (a Task under an epic too) whose PRs all merged, and a story each
 //! of whose subtasks is done or merged, one at least merged. Nothing under a story that is not yours.
 use std::collections::{HashMap, HashSet};
@@ -20,6 +21,18 @@ pub const WORDS: [(&str, &str); 4] = [
     ("pr", "Its PR opened"),
     ("merge", "Its PR merged"),
     ("story", "Its last subtask merged"),
+];
+/// The steps a session of PR Watch started: the ticket was read, planned, built or stopped. Not "waits" (no session
+/// yet), "not yours", "done" or "over".
+const STARTED: [&str; 8] = [
+    "read",
+    "plan",
+    "plan_ready",
+    "build",
+    "test",
+    "pr",
+    "finishing",
+    "stopped",
 ];
 const OWN: &str = "Its PR merged";
 
@@ -89,7 +102,31 @@ pub fn found(conn: &Connection, read: &Value) -> Vec<(String, &'static str, Stri
         .filter(|key| rows.contains_key(key.as_str()))
         .collect();
     keys.sort();
-    let mut out = Vec::new();
+    // The tickets in To Do whose session started, and their stories while in To Do, each once.
+    let todo = |key: &str| {
+        rows.get(key)
+            .is_some_and(|row| row["category"] == read::TODO)
+    };
+    let mut started: Vec<String> = Vec::new();
+    for (key, row) in &rows {
+        let begun = Ticket::of(conn, key)
+            .step_word()
+            .is_some_and(|step| STARTED.iter().any(|word| *word == step));
+        if !todo(key) || !begun {
+            continue;
+        }
+        let story = story_of(row).filter(|story| todo(story));
+        for one in std::iter::once(*key).chain(story) {
+            if !started.iter().any(|seen| seen == one) {
+                started.push(one.to_string());
+            }
+        }
+    }
+    started.sort();
+    let mut out: Vec<_> = started
+        .into_iter()
+        .map(|key| (key, "start", words("start").to_string()))
+        .collect();
     let mut merged: HashSet<&str> = HashSet::new();
     for key in &keys {
         let ours = &prs[*key];

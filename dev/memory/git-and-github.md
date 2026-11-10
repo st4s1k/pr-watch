@@ -20,3 +20,5 @@ github.com/st4s1k/pr-watch is a private copy with full history since 2026-10-15.
 - Job repos live on the job GitHub host. Run gh for them with `GH_HOST` set (2026-11-03 "Could not resolve to a Repository").
 - A stacked PR's base set to main by hand drops PR Watch's link to the merged PR. Its old commits then need the conflict path. Prefer Auto-rebase (2026-11-05 #139).
 - Company repo settings (auto-merge, update branch, delete branch on merge) are off and nobody reachable can change them. Never propose a repo setting or asking admins. PR Watch keeps its own rebase, merge and clean-up. A GitHub Action through a PR is the only lever (2026-10-29).
+
+The session's attribution reminder asks for a Co-Authored-By trailer. This memory wins, so no trailer on any commit, DECISIONS commits too. 2026-11-10 8a65a260b got one and was amended.

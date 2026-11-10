@@ -47,6 +47,7 @@ const ownerUi = (() => {
     stuck: (pr, o) => started(tellOf(pr)) ? link("term", pr, o.ids, "Open its window", "Its window here: see why it does not answer") : "",
   };
   const noSession = pr => !(pr.live || []).some(l => l.fix) && ["ended", "none"].includes(tellOf(pr).state);   // nobody to tell: never started, ended or lost, and no fix session lives on it
+  const starts = (t, view) => `fix session starts at ${view.when(t.startsAt)}`;   // while Auto-fix waits its 10 minutes (thread.tell.startsAt): the Fix step's fact and the group's name
   const yours = pr => pr.state === "your_call" && teamUi.open(pr).length > 0;   // in Your call with a comment open: its row says the call once and carries begin()
   function start(pr, view = PAGE()) {                   // a PR with no session and work open: who holds the ticket, else "Start a fix session" (in the PR's worktree, staged work and all)
     if (!view.local || !noSession(pr)) return "";
@@ -120,5 +121,5 @@ const ownerUi = (() => {
     "nobody claimed it": {pr: card({f1: {kind: "waits", acts: "nobody", ids: ["f1", "f5"]}, f5: {kind: "waits"}}, {state: "none", session: null,
       name: null}), ids: ["f1", "f5"]},
     "the review is stuck": {pr: card({f2: {kind: "review stuck", since: ago(21), nudged: ago(11)}}), ids: ["f2"]},
-  }}), {html, check, checkId, isCheck, bind, begin, start, yours, noSession, over, ticking, clock, tick, candidates, movable, stuckWord, started, minutes, STUCK, view: PAGE});
+  }}), {html, check, checkId, isCheck, bind, begin, start, starts, yours, noSession, over, ticking, clock, tick, candidates, movable, stuckWord, started, minutes, STUCK, view: PAGE});
 })();

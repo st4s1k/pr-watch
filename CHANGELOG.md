@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A card in Fixing says when the fix session starts
+- **Fixed** A My PRs card in Fixing with Auto-fix on now says when the fix session starts, for example "fix session
+  starts at 11:54". It says so in the Fix step and over the open items, for the 10 minutes Auto-fix waits. Before, the
+  step said "yours" and the items said "No session", as if nothing was coming.
+- **Fixed** With Auto-fix off the card reads as before, because no session is coming. The same holds while your own
+  session holds the ticket, or after `prw claim`.
+
 ## v1.338.5 · 2026-11-10
 
 ### Functions take a `PrKey`, not a repo and a number

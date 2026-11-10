@@ -497,3 +497,38 @@ fn the_row_names_your_session_that_holds_the_ticket_while_a_comment_is_open() {
     server.stop();
     std::fs::remove_file(held).unwrap();
 }
+
+const T9: &str = "2026-11-02T10:09:59Z";
+const T10: &str = "2026-11-02T10:10:00Z";
+
+/// A world with PR 167 in Fixing since T0, a teammate's comment open and nobody on it.
+fn fixing_since_t0() -> World {
+    let w = World::new(FIXING);
+    mine_github(&w);
+    at(&w, T0, &["check", "--once"]);
+    assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+    w
+}
+
+fn starts_at(w: &World, now: &str) -> Value {
+    let server = serve(w, now);
+    let tell = card(&server)["thread"]["tell"].clone();
+    server.stop();
+    tell["startsAt"].clone()
+}
+
+#[test]
+fn a_card_in_fixing_says_when_the_fix_session_starts_until_the_wait_is_over() {
+    let w = fixing_since_t0();
+    at(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
+    assert_eq!(starts_at(&w, T0), T10);
+    assert_eq!(starts_at(&w, T9), T10);
+    assert!(starts_at(&w, T10).is_null());
+}
+
+#[test]
+fn a_card_with_auto_fix_off_never_says_a_fix_session_starts() {
+    let w = fixing_since_t0();
+    assert!(starts_at(&w, T0).is_null());
+    assert!(starts_at(&w, T10).is_null());
+}

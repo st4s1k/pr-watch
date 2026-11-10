@@ -28,10 +28,8 @@ pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (u16, Value) {
     if let Some(refused) = refusal(ctx, &key, head) {
         return said(409, false, refused);
     }
-    let approved = Github::find().and_then(|github| {
-        let pr = github.pr(&repo, number);
-        pr.review("APPROVE", head, "", &[]).landed()
-    });
+    let approved =
+        Github::find().and_then(|github| github.pr(&repo, number).approve(head).landed());
     if let Err(line) = approved {
         return said(
             502,

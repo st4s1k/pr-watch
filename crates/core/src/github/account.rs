@@ -64,4 +64,15 @@ impl Github {
         )
         .map_err(brief)
     }
+
+    /// Whether `gh` is signed in on `host`.
+    pub fn signed_in(&self, host: &str) -> bool {
+        self.read_on(host, &["auth", "status"]).is_ok()
+    }
+
+    /// True when `host` does not answer for lack of a network: a timeout, DNS, a refused or reset connection.
+    pub fn unreachable(&self, host: &str) -> bool {
+        self.look(host, &["api", "rate_limit"])
+            .is_err_and(|failed| failed.is_network())
+    }
 }

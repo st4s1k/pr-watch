@@ -32,7 +32,9 @@ fn reviewers_are_asked_in_one_post() {
     assert_eq!(
         seen(&s),
         [
+            "pr view 167 --repo acme/orders --json state,mergeCommit,reviewRequests",
             "api -X POST repos/acme/orders/pulls/167/requested_reviewers -f reviewers[]=ann",
+            "pr view 167 --repo acme/orders --json state,mergeCommit,reviewRequests",
             "api -X POST repos/acme/orders/pulls/167/requested_reviewers -f reviewers[]=ann -f reviewers[]=bob"
         ]
     );

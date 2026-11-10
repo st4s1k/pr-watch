@@ -87,7 +87,11 @@ fn a_dismissal_of_a_dismissed_review_is_already() {
     assert_eq!(wrote, Wrote::Already);
     assert_eq!(
         seen(&s),
-        ["api repos/acme/orders/pulls/167/reviews/55/dismissals -X PUT -f event=DISMISS -f message=released"]
+        [
+            "api repos/acme/orders/pulls/167/reviews/55 --jq .state",
+            "api repos/acme/orders/pulls/167 --jq [.state,.head.sha,.user.login,.base.ref]|@tsv",
+            "api repos/acme/orders/pulls/167/reviews/55/dismissals -X PUT -f event=DISMISS -f message=released"
+        ]
     );
 }
 

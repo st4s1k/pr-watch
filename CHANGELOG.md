@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Core: GitHub reads before it writes, and one type owns every call
+- **Changed** PR Watch now reads a PR before it writes to it. It posts no push or rebase note on a merged or closed PR, and a rebase note is not posted twice.
+- **Changed** A reviewer already asked is not asked again, and an approval is refused when the PR ended or its head moved. A review already dismissed is not dismissed again.
+- **Changed** Every call to GitHub now goes through one type with one 60 s limit. The install check, the first-run screen and the update look waited 20 or 30 s before and wait 60 s now.
+
 ## v1.336.6 · 2026-11-10
 
 ### One list of what "it never reached GitHub" sounds like, and the merge's GitHub calls in `Github`

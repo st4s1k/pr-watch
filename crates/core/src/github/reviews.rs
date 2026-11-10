@@ -108,8 +108,18 @@ impl GithubPr<'_> {
         }
     }
 
-    /// The review dismissed; one dismissed already is `Already`.
+    /// True when the review needs no dismissal: it is dismissed (by anyone) or gone, or the PR is merged or closed.
+    pub fn review_off(&self, id: &str) -> bool {
+        matches!(self.standing(id), Ok(Standing::Dismissed | Standing::Gone))
+            || self.facts().is_ok_and(|facts| !facts.open)
+    }
+
+    /// The review dismissed. One dismissed already, gone, or on a PR that merged or closed is `Already`: GitHub is asked
+    /// first, and a refusal that says dismissed (a person did it between) counts the same.
     pub fn dismiss(&self, id: &str, message: &str) -> Wrote {
+        if self.review_off(id) {
+            return Wrote::Already;
+        }
         let path = format!("{}/{id}/dismissals", self.reviews_path());
         let wrote = self.github.write(
             self.repo,

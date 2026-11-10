@@ -2,9 +2,9 @@
 //! `If-None-Match`. Unchanged is a 304, tiny and, with a gh login, not counted against the API limit; changed (or the
 //! first one), the full look runs at once. A list that gives no ETag (a fake in a test) stands in as its hash.
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use prw_core::gh::{Failed, Gh};
+use prw_core::github::Github;
 use prw_core::{clock, uncounted};
 use serde_json::json;
 
@@ -13,7 +13,6 @@ use crate::here::Here;
 use crate::releases::list_path;
 use crate::{look, saved, time};
 
-const LIMIT: Duration = Duration::from_secs(30);
 /// The saved key of the list's ETag at the last quick look.
 const ETAG: &str = "etag";
 
@@ -45,18 +44,19 @@ fn split(out: &str) -> (Option<String>, &str) {
     (etag, body)
 }
 
-#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn ask(host: &str, repo: &str, kept: Option<&str>) -> Asked {
-    let Ok(gh) = Gh::find() else {
+    let Ok(github) = Github::find() else {
         return Asked::Unknown;
     };
-    let mut args = vec!["api".to_string(), list_path(repo), "-i".into()];
-    if let Some(etag) = kept {
-        args.extend(["-H".into(), format!("If-None-Match: {etag}")]);
+    let path = list_path(repo);
+    let condition = kept.map(|etag| format!("If-None-Match: {etag}"));
+    let mut args = vec!["api", &path, "-i"];
+    if let Some(condition) = &condition {
+        args.extend(["-H", condition]);
     }
-    match gh.call(host, &args, LIMIT) {
-        Ok(reply) => {
-            let (etag, body) = split(&reply.out);
+    match github.read_on(host, &args) {
+        Ok(out) => {
+            let (etag, body) = split(&out);
             let now = etag.unwrap_or_else(|| format!("sha256:{}", sha256_hex(body)));
             if kept == Some(now.as_str()) {
                 Asked::Unchanged
@@ -65,7 +65,7 @@ fn ask(host: &str, repo: &str, kept: Option<&str>) -> Asked {
             }
         }
         // gh exits 1 on a 304
-        Err(Failed::Said(why)) if why.contains("304") => Asked::Unchanged,
+        Err(why) if why.contains("304") => Asked::Unchanged,
         Err(_) => Asked::Unknown,
     }
 }

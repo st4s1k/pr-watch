@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::thread;
 use std::time::Duration;
 
-use prw_core::gh::Gh;
+use prw_core::github::Github;
 use prw_core::process;
 use prw_core::reach::says_network;
 use prw_core::settings::{self, Repo};
@@ -101,7 +101,6 @@ fn numbers_of(keys: &[String], repo: &Repo) -> Vec<u64> {
         .collect()
 }
 
-#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn once(
     state_dir: &std::path::Path,
     registry: &Registry,
@@ -119,10 +118,10 @@ pub fn once(
         auto_merge: settings::auto_merge(state_dir),
     };
     oldrows::fold_all(&mut ctx, &repos)?;
-    let gh = if repos.is_empty() {
+    let github = if repos.is_empty() {
         None
     } else {
-        Some(Gh::find().map_err(usage)?)
+        Some(Github::find().map_err(usage)?)
     };
     let open = pictures::open_keys(&ctx)?;
     let numbers: Vec<Vec<u64>> = repos.iter().map(|repo| numbers_of(&open, repo)).collect();
@@ -134,8 +133,9 @@ pub fn once(
             .zip(&numbers)
             .filter_map(|(repo, known)| {
                 let wanted = [known.clone(), numbers_of(&again, repo)].concat();
-                gh.as_ref()
-                    .map(|gh| scope.spawn(move || repo::read(gh, repo, &wanted, limit)))
+                github
+                    .as_ref()
+                    .map(|github| scope.spawn(move || repo::read(github, repo, &wanted, limit)))
             })
             .collect();
         tasks
@@ -204,9 +204,9 @@ pub fn once(
         .iter_mut()
         .for_each(|picture| prw_pr::closed::settle(ctx.conn, picture));
     prw_rebase::trial::run(state_dir, &mut found);
-    let main = gh
+    let main = github
         .as_ref()
-        .map(|gh| prw_mainred::check(gh, ctx.conn, &repos, now))
+        .map(|github| prw_mainred::check(github, ctx.conn, &repos, now))
         .unwrap_or_default();
     prw_merge::checks::main(&mut ctx, state_dir, &found);
     let kept_names = keep::put_names(ctx.conn, &names, now)?;

@@ -79,7 +79,8 @@ pub fn after(
     let check = settings::rebase_check(state_dir, &repo.name);
     let body = note::text(&words, &patches, &check);
     let (_, number) = prw_push::split(key)?;
-    let posted = Github::find().and_then(|github| github.pr(repo, number).comment(&body).landed());
+    let posted =
+        Github::find().and_then(|github| github.pr(repo, number).comment_once(&body).landed());
     if let Err(failed) = posted {
         log::action(&format!("{key}: no comment after the push: {failed}"));
     }

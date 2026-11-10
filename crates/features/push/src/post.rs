@@ -10,10 +10,17 @@ use prw_pr::named;
 
 use crate::reread::{self, Refusal};
 
-/// One comment in the PR's conversation. Err: why GitHub did not take it.
-pub fn comment(repo: &Repo, number: u64, body: &str) -> Result<(), String> {
+/// One comment in the PR's conversation, unless the PR ended. `again`: an earlier try may have landed, so the same words
+/// there are enough. Err: why GitHub did not take it.
+pub fn comment(repo: &Repo, number: u64, body: &str, again: bool) -> Result<(), String> {
     let github = Github::find()?;
-    github.pr(repo, number).comment(body).landed().map(drop)
+    let pr = github.pr(repo, number);
+    let wrote = if again {
+        pr.comment_once(body)
+    } else {
+        pr.comment_open(body)
+    };
+    wrote.landed().map(drop)
 }
 
 /// What became of one reply.

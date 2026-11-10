@@ -1,9 +1,7 @@
 //! The releases on GitHub, read with gh's login (the repo is private): the list, and which of them an update may take.
 //! A release is an update only once its app archive (`*.zip`) and the archive's `.sha256` are attached. A release
 //! GitHub marks as a pre-release is a beta, which an update takes only with Beta updates on.
-use std::time::Duration;
-
-use prw_core::gh::{Failed, Gh};
+use prw_core::github::Github;
 use serde_json::Value;
 
 use crate::version;
@@ -18,21 +16,9 @@ pub struct Release {
     pub beta: bool,
 }
 
-/// What gh said, as one line.
-pub fn said(failed: Failed) -> String {
-    match failed {
-        Failed::TimedOut => "gh took too long".into(),
-        Failed::Said(line) => line,
-    }
-}
-
-#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn api(host: &str, path: &str) -> Result<Value, String> {
-    let gh = Gh::find()?;
-    let reply = gh
-        .call(host, &["api".into(), path.into()], Duration::from_secs(60))
-        .map_err(said)?;
-    serde_json::from_str(&reply.out).map_err(|why| format!("the release list is not JSON: {why}"))
+    let out = Github::find()?.read_on(host, &["api", path])?;
+    serde_json::from_str(&out).map_err(|why| format!("the release list is not JSON: {why}"))
 }
 
 fn full(entry: &Value) -> bool {

@@ -1,4 +1,5 @@
 //! The writes that end a PR's review: its merge, the reviewers asked, a failed run run again.
+use super::first::needless;
 use super::{Github, GithubPr, Wrote};
 use crate::settings::Repo;
 
@@ -23,8 +24,19 @@ impl GithubPr<'_> {
         )
     }
 
-    /// The logins asked to review the PR, in one request.
+    /// The logins asked to review the PR, in one request, unless GitHub shows no request is needed: the PR merged or
+    /// closed, or has every one of them asked already (`Already`).
     pub fn request_reviewers(&self, logins: &[&str]) -> Wrote {
+        if self
+            .requests_now()
+            .is_some_and(|now| needless(&now, logins))
+        {
+            return Wrote::Already;
+        }
+        self.post_reviewers(logins)
+    }
+
+    fn post_reviewers(&self, logins: &[&str]) -> Wrote {
         let path = format!(
             "repos/{}/pulls/{}/requested_reviewers",
             self.repo.repo, self.number

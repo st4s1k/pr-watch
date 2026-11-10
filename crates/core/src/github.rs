@@ -13,6 +13,8 @@ use crate::settings::Repo;
 mod account;
 mod branches;
 mod create;
+mod downloads;
+mod first;
 mod merge;
 mod reviews;
 mod state;
@@ -29,6 +31,9 @@ use wrote::{classify, said};
 
 /// The limit of every call to GitHub (`PRW_GH_LIMIT_MS` shortens it for tests).
 const LIMIT: Duration = Duration::from_secs(60);
+
+/// The limit of a look at whether a host answers at all.
+const LOOK: Duration = Duration::from_secs(15);
 
 const REPLY: &str = "mutation($thread: ID!, $body: String!) { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $thread, body: $body}) { comment { url } } }";
 const MINIMIZE: &str = "mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { minimizedComment { isMinimized } } }";
@@ -60,6 +65,23 @@ impl Github {
     /// `gh <args>` on `host` (github.com when empty): its stdout, or why not.
     pub fn read_on(&self, host: &str, args: &[&str]) -> Result<String, String> {
         self.run(host, args, "").map_err(|failed| said(&failed))
+    }
+
+    /// `gh <args>` on `host`, killed after `limit`: its stdout, or how it failed. A read that keeps its own clock (the
+    /// check's, which stops at its limit) asks this.
+    pub fn read_within(
+        &self,
+        host: &str,
+        args: &[String],
+        limit: Duration,
+    ) -> Result<String, Failed> {
+        self.gh.call(host, args, limit).map(|reply| reply.out)
+    }
+
+    /// A quick look at `host`: `gh <args>` with a short limit, its stdout or how it failed.
+    pub fn look(&self, host: &str, args: &[&str]) -> Result<String, Failed> {
+        let args: Vec<String> = args.iter().map(ToString::to_string).collect();
+        self.read_within(host, &args, LOOK)
     }
 
     fn run(&self, host: &str, args: &[&str], input: &str) -> Result<String, Failed> {

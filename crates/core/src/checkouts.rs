@@ -1,19 +1,14 @@
 //! PR Watch's own checkouts in the state folder: one clone per repo (`checkouts/.repos/<repo>`) and one worktree per
 //! PR (`checkouts/<repo>-<pr>`), detached at the head its owner read. A worktree goes once its PR ended and no
 //! session runs in it. Your own folders are never touched.
-#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use crate::clock;
-use crate::gh::Gh;
 use crate::git::{said, Git};
+use crate::github::Github;
 use crate::paths;
 use crate::settings::Repo;
-
-/// The old app's limit for the first clone.
-const CLONE_LIMIT: Duration = Duration::from_secs(600);
 
 /// An https remote that finds no login is asked once more with gh as the credential helper.
 fn with_gh_helper(args: &[&str]) -> Vec<String> {
@@ -78,20 +73,9 @@ fn clone_fetch_specs(
         // A cut-off clone leaves a folder behind: git refuses to clone into it.
         let _ = fs::remove_dir_all(&clone);
         let target = clone.to_string_lossy().into_owned();
-        let args: Vec<String> = [
-            "repo",
-            "clone",
-            &repo.repo,
-            &target,
-            "--",
-            "--quiet",
-            "--no-checkout",
-        ]
-        .map(String::from)
-        .into();
-        Gh::find()
+        Github::find()
             .map_err(|why| format!("{}: {why}", repo.name))?
-            .call(repo.host_or_default(), &args, CLONE_LIMIT)
+            .clone_repo(repo, &target)
             .map_err(broken)?;
     }
     let mut fetch = vec!["fetch", "--quiet", "origin"];

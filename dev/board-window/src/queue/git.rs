@@ -1,0 +1,179 @@
+// Git on the queue folder: the worktree of branch `queue` made or found, every change committed, pulled and pushed (3 tries).
+// Git runs with a time limit: one hung call must not hold the lock for ever. Never in a folder that is no worktree of its own:
+// git would go on in the clone around it and commit its files on main.
+use super::{Queue, BRANCH};
+use std::fs;
+use std::io::{Read, Write};
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::time::Instant;
+
+const TRIES: u32 = 3; // a push that lost: pulled and pushed again this many times
+
+/// What a git call gave
+pub struct Ran {
+    pub status: i32,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+impl Ran {
+    pub fn ok(&self) -> bool {
+        self.status == 0
+    }
+
+    fn failed(why: String) -> Ran {
+        Ran { status: 1, stdout: String::new(), stderr: why }
+    }
+}
+
+fn drain(mut from: impl Read + Send + 'static) -> mpsc::Receiver<String> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = from.read_to_string(&mut text);
+        let _ = tx.send(text);
+    });
+    rx
+}
+
+impl Queue {
+    /// `git -C <folder> <args>` with `input` on its stdin; killed (one queue.log line) after the timeout
+    fn run(&self, folder: &Path, args: &[&str], input: &str) -> Ran {
+        let child = Command::new(&self.git_bin).arg("-C").arg(folder).args(args)
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
+        let mut child = match child {
+            Ok(c) => c,
+            Err(e) => return Ran::failed(format!("{}: {e}", self.git_bin.display())),
+        };
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(input.as_bytes());
+        }
+        let (out, err) = (drain(child.stdout.take().expect("piped")), drain(child.stderr.take().expect("piped")));
+        let began = Instant::now();
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(s)) => break s.code().unwrap_or(1),
+                Ok(None) if began.elapsed() > self.timeout => {
+                    let _ = child.kill(); // the kill lets the lock go
+                    let _ = child.wait();
+                    self.say(&format!("queue git timed out: {}", args.join(" ")));
+                    break 1;
+                }
+                Ok(None) => std::thread::sleep(std::time::Duration::from_millis(10)),
+                Err(_) => break 1,
+            }
+        };
+        let wait = std::time::Duration::from_secs(1); // a child of a killed git can hold the pipes: not waited for
+        Ran { status, stdout: out.recv_timeout(wait).unwrap_or_default(), stderr: err.recv_timeout(wait).unwrap_or_default() }
+    }
+
+    /// git in the queue worktree; refused when the folder is no worktree
+    pub fn git(&self, args: &[&str]) -> Ran {
+        if !self.root.join(".git").exists() {
+            return Ran::failed(format!("{} is no git worktree", self.root.display()));
+        }
+        self.run(&self.root, args, "")
+    }
+
+    /// git in the clone
+    fn git_repo(&self, args: &[&str]) -> Ran {
+        self.run(&self.repo, args, "")
+    }
+
+    /// The `queue` branch, new and empty: one commit on the empty tree. False when git said no
+    fn make_branch(&self) -> bool {
+        let tree = self.run(&self.repo, &["hash-object", "-t", "tree", "-w", "--stdin"], "").stdout.trim().to_string(); // the empty tree
+        let made = self.git_repo(&["commit-tree", &tree, "-m", "queue: the item files"]);
+        if !made.ok() {
+            self.say(&format!("no new branch: {}", made.stderr.trim()));
+            return false;
+        }
+        self.git_repo(&["branch", BRANCH, made.stdout.trim()]).ok()
+    }
+
+    /// The worktree dev/queue on branch `queue`: there, or made from origin's branch, or from a new one pushed to origin.
+    /// True when the folder works
+    pub fn ensure(&self) -> bool {
+        if self.root.join(".git").exists() {
+            return true;
+        }
+        self.git_repo(&["fetch", "-q", "origin", BRANCH]);
+        let has = |r: &str| self.git_repo(&["rev-parse", "-q", "--verify", r]).ok();
+        let (local, remote) = (has(&format!("refs/heads/{BRANCH}")), has(&format!("refs/remotes/origin/{BRANCH}")));
+        if !local && remote {
+            self.git_repo(&["branch", "--track", BRANCH, &format!("origin/{BRANCH}")]);
+        } else if !local && !self.make_branch() {
+            return false;
+        }
+        let _ = fs::create_dir_all(self.root.parent().unwrap_or(&self.root));
+        let aside = self.root.with_file_name("queue.before"); // files written by hand before the worktree was there: put back after
+        if self.root.is_dir() {
+            let _ = fs::rename(&self.root, &aside);
+        }
+        let added = self.git_repo(&["worktree", "add", "-q", &self.root.display().to_string(), BRANCH]);
+        if aside.is_dir() {
+            if added.ok() {
+                copy_dir(&aside, &self.root);
+                let _ = fs::remove_dir_all(&aside);
+            } else {
+                let _ = fs::remove_dir_all(&self.root);
+                let _ = fs::rename(&aside, &self.root);
+            }
+        }
+        if !added.ok() {
+            self.say(&format!("no worktree at {}: {}", self.root.display(), added.stderr.trim()));
+            return false;
+        }
+        if !remote {
+            let pushed = self.git(&["push", "-q", "-u", "origin", BRANCH]);
+            if !pushed.ok() {
+                self.say(&format!("the new branch was not pushed (offline?): {}", pushed.stderr.trim()));
+            }
+        }
+        true
+    }
+
+    /// The branch rebased on origin's and pushed: 3 tries. True when it went; false (said) when not
+    pub fn pull_push(&self) -> bool {
+        for _ in 0..TRIES {
+            let pulled = self.git(&["pull", "-q", "--rebase", "origin", BRANCH]);
+            if !pulled.ok() && !pulled.stderr.contains("couldn't find remote ref") {
+                self.git(&["rebase", "--abort"]);
+                self.say(&format!("pull failed: {}", pulled.stderr.trim()));
+                continue;
+            }
+            let pushed = self.git(&["push", "-q", "origin", &format!("HEAD:{BRANCH}")]);
+            if pushed.ok() {
+                return true;
+            }
+            self.say(&format!("push failed: {}", pushed.stderr.trim()));
+        }
+        false
+    }
+
+    /// Everything changed in the folder committed as one commit, then pulled and pushed. True when it is on origin. The caller holds
+    /// the lock (cmds/queuedir.rs)
+    pub fn save(&self, message: &str) -> bool {
+        self.git(&["add", "-A"]);
+        if !self.git(&["diff", "--cached", "--quiet"]).ok() {
+            let made = self.git(&["commit", "-q", "-m", message]);
+            if !made.ok() {
+                let why = if made.stderr.trim().is_empty() { made.stdout.trim().to_string() } else { made.stderr.trim().to_string() };
+                self.say(&format!("commit failed: {why}"));
+                return false;
+            }
+        }
+        self.pull_push()
+    }
+}
+
+/// `from` copied into `to`, folders and all (what was written by hand where the worktree goes)
+fn copy_dir(from: &Path, to: &Path) {
+    let _ = fs::create_dir_all(to);
+    for entry in fs::read_dir(from).into_iter().flatten().flatten() {
+        let (src, dst) = (entry.path(), to.join(entry.file_name()));
+        if src.is_dir() { copy_dir(&src, &dst) } else { let _ = fs::copy(&src, &dst); }
+    }
+}

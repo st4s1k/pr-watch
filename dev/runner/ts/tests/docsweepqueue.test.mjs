@@ -13,6 +13,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { crc32, deflateSync } from 'node:zlib'
 import { filesIn } from '../item.mjs'
+import { standIn } from './queuekit.mjs'
 import { tempDir } from './tempdir.mjs'
 
 const CLI = fileURLToPath(new URL('../cli.mjs', import.meta.url))
@@ -63,6 +64,7 @@ function sweeping(it) {
     'docs/using/dashboard.png': png(64, 32), 'dev/devboard/README.md': '# The dev board\n\n![The board](board.png)\n',
     'dev/devboard/board.png': png(20, 10) })
   git(clone, 'tag', 'v1.3.1')
+  standIn(t)                                        // the program that runs queuedir's moves
   const env = { ...process.env, HOME: d, PR_WATCH_TOOLS: t, PR_WATCH_REPO: clone }
   for (const k of ['LANE', 'HELD', 'WHO']) delete env[k]
   const s = {

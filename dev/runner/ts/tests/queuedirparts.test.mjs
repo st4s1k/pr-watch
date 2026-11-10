@@ -2,7 +2,7 @@
 // part's text, drop-part takes one out, all three refuse an item its lane builds now, and replace and replace-part reach
 // done items. Made-up clones (queuekit.mjs). Run: node --test runner/ts/tests/queuedirparts.test.mjs
 import assert from 'node:assert/strict'
-import { appendFileSync, existsSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { writePair } from '../item.mjs'
@@ -81,7 +81,11 @@ test('replace, replace-part and drop-part refuse an item its lane builds now; th
 
 test('replace and replace-part reach a done item and keep its done mark', (t) => {
   const k = fold(t)
-  k.node("q.done('tools', 'fold', 'abc1234'); q.save('done: Fold title. (abc1234)')")   // done, its record still on the disk
+  const queued = join(k.tools, 'queue', 'tools', 'fold.json')   // done, its record still on the disk: the verb takes it off at once
+  mkdirSync(join(k.tools, 'queue', 'done', 'tools'), { recursive: true })
+  writeFileSync(join(k.tools, 'queue', 'done', 'tools', 'fold.json'), JSON.stringify({ ...JSON.parse(readFileSync(queued, 'utf8')), done: { sha: 'abc1234' } }))
+  rmSync(queued)
+  k.node("q.save('done: Fold title. (abc1234)')")
   const text = k.write('new.item', '**Fold title.** *(M · behaviour)* Confirmed: the dev chat, 2026-11-08: fixed.\nWords.\n')
   ok(k.run('queuedir', ['replace', 'tools', 'fold', text]))
   const got = json(k, 'done', 'tools', 'fold.json')

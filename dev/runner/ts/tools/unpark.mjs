@@ -3,8 +3,9 @@
 // lane. Another item file: its text goes back through queue-add (its place by the queue rule). Exit 1 with why when it
 // cannot.
 import { existsSync } from 'node:fs'
-import { basename, sep } from 'node:path'
+import { basename, dirname, sep } from 'node:path'
 import * as queuedir from '../queuedir.mjs'
+import { hand } from '../rusttool.mjs'
 import { queueAdd } from './queue-add.mjs'
 
 export const USAGE = {
@@ -23,9 +24,9 @@ const fail = (line) => {
 export function main(args) {
   const [lane, title, file] = args
   if (args.length < 2 || args.length > 3 || !LANES.includes(lane)) return fail(WRONG)
-  if (lane === 'tools') return queuedir.run(['unpark', 'tools', title]) ? 0 : 1
+  if (lane === 'tools') return hand('queuedir', ['unpark', 'tools', title], dirname(queuedir.ROOT)) === 0 ? 0 : 1
   if (file?.endsWith('.json') && file.startsWith(queuedir.ROOT + sep)) {   // a pair in the queue folder: it moves, any lane
-    return queuedir.run(['unpark', lane, basename(file, '.json')]) ? 0 : 1
+    return hand('queuedir', ['unpark', lane, basename(file, '.json')], dirname(queuedir.ROOT)) === 0 ? 0 : 1
   }
   if (!file || !existsSync(file)) return fail(`unpark: no item file to read: ${file ?? '(none given)'}`)
   return queueAdd([queuedir.slug(title), file, '--force', ...(lane !== 'app' ? ['--lane', lane] : [])])

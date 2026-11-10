@@ -28,14 +28,15 @@ test('the count is what origin has in bugs/, read fresh: a bug another Mac added
   assert.equal(run(k.tools, 'console.log(b.bugsQueued())'), '0')
   k.node(`q.add('bugs', 'bug-a', ${JSON.stringify(item('Bug A.'))}); q.add('bugs', 'bug-b', ${JSON.stringify(item('Bug B.'))}); q.save('two bugs')`, other)
   assert.equal(run(k.tools, 'console.log(b.bugsQueued())'), '2')
-  k.node("q.remove('bugs', 'bug-a', 'shipped'); q.save('one left')", other)
+  assert.equal(k.run('queuedir', ['remove', 'bugs', 'bug-a', 'shipped'], other).status, 0)
   assert.equal(run(k.tools, 'console.log(b.bugsQueued())'), '1')
 })
 
 test('a bug that is parked, or an item of another lane, does not count', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
-  k.node(`q.add('bugs', 'bug-a', ${JSON.stringify(item('Bug A.'))}); q.add('app', 'feat', ${JSON.stringify(item('Feat.', 'M', 'feature'))}); q.park('bugs', 'bug-a', 'waits'); q.save('x')`)
+  k.node(`q.add('bugs', 'bug-a', ${JSON.stringify(item('Bug A.'))}); q.add('app', 'feat', ${JSON.stringify(item('Feat.', 'M', 'feature'))}); q.save('x')`)
+  assert.equal(k.run('queuedir', ['park', 'bugs', 'bug-a', 'waits']).status, 0)
   assert.equal(run(k.tools, 'console.log(b.bugsQueued())'), '0')
 })
 

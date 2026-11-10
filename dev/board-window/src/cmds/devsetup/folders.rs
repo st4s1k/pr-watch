@@ -78,8 +78,7 @@ pub fn work(s: &mut Setup) {
             }
         }
     }
-    // node until the queue's commands are Rust (the move's part 4)
-    if quiet(Command::new("bash").arg(s.t.join("run-queue.sh")).args(["queuedir", "ensure"])) {
+    if crate::queue::Queue::at(&s.t).ensure() {
         s.say("dev/queue: the worktree of branch queue");
     } else {
         s.say("dev/queue: not made (git could not; see state/queue.log); the runner makes it when it first needs it");

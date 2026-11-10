@@ -17,7 +17,7 @@ import { guardSettings } from './screen.ts'
 import { mcpWithout, session, settingsOf } from './session.ts'
 import { settingsAt } from './tools/settings.mjs'
 import { waitsWorld } from './waitsworld.mjs'
-import { exited, fileStamp, fillPrompt, readText, sayer, tool } from './world.mjs'
+import { BUILD_ENV, exited, fileStamp, fillPrompt, readText, sayer, tool } from './world.mjs'
 
 // claude <args> in <dir> (bin: agy, Antigravity's: no input, never the API key), its stream into cli.mjs live <answer>
 // <label> (board-window/src/cmds/livestream.rs; both children of this node, as the board's Watch finds them: live names the session), its
@@ -27,8 +27,9 @@ async function runClaude(f, dir, answer, label, args, bin = 'claude') {
   const live = spawn(process.execPath, ['--no-warnings', join(f.t, 'runner', 'ts', 'cli.mjs'), 'live', answer, label],
     { stdio: ['pipe', 'inherit', 1] })            // its errors on the tmux pane, as from bash
   const err = openSync(answer + '.err', 'a')
-  const { env, line } = bin === 'agy' ? { env: { ...process.env, WHO: f.who, QUEUE_NO_FOLD: '1' }, line: '' }
-    : withApiKey({ ...process.env, WHO: f.who, QUEUE_NO_FOLD: '1' },   // a runner's session adds with no fold question
+  const own = { ...process.env, ...BUILD_ENV, WHO: f.who, QUEUE_NO_FOLD: '1' }   // a runner's session adds with no fold question
+  const { env, line } = bin === 'agy' ? { env: own, line: '' }
+    : withApiKey(own,
        settingsAt(f.t, [...(label in JOBS ? ['--job', label] : [f.lane]), '--source']))   // the API credit for a runner or job on it
   if (line) appendFileSync(f.log, `${ymdhm(new Date())} ${f.tag}${line} (${label})\n`)
   const claude = spawn(bin, args, { cwd: dir, stdio: [bin === 'agy' ? 'ignore' : 'inherit', live.stdin, err], env })

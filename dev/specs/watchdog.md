@@ -133,6 +133,11 @@ from linux (log …)" and nothing more. A fix item in the Bugs lane (S · bug, t
 "I wanna see as much progress as possible on mac first"). A run that dies keeps no head, so the next day runs it again; a
 second run on the same sha asks and queues nothing. A look that throws is one line, "watchdog: systems look failed (<why>)".
 
+## The build files' net
+
+Each look runs `target-sweep net` (README.md, "Build files"), at most hourly. It deletes a work folder's or agent
+worktree's `target/` idle 24 h. Under 30 GB free it deletes any that is not in use. Each delete says the GB in queue.log.
+
 ## Live at once
 
 The watchdog has no item to finish: when a file of its code changes (runner/ts/, the board's readers) it says so and

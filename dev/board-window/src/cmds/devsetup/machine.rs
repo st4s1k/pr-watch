@@ -9,6 +9,7 @@ use std::os::unix::fs::symlink;
 use std::process::Command;
 
 const NEXTEST: &str = "0.9.150"; // the pinned cargo-nextest, a prebuilt binary
+const SWEEP: &str = "0.8.0"; // the pinned cargo-sweep (target-sweep), built by cargo install
 
 pub fn rust(s: &mut Setup) {
     println!("Rust");
@@ -31,6 +32,15 @@ pub fn rust(s: &mut Setup) {
             s.say("nextest: not installed");
             s.need(fetch);
         }
+    }
+    let install = ["install", "cargo-sweep", "--version", SWEEP, "--locked"];
+    if output(Command::new(bin.join("cargo-sweep")).arg("--version")).is_some_and(|v| v.contains(SWEEP)) {
+        s.say(format!("cargo-sweep: {SWEEP}"));
+    } else if quiet(Command::new(&cargo).args(install)) {
+        s.say(format!("cargo-sweep: {SWEEP}, in {}", bin.display()));
+    } else {
+        s.say("cargo-sweep: not installed");
+        s.need(format!("{} {}", cargo.display(), install.join(" ")));
     }
     if quiet(Command::new(bin.join("rustup")).args(["target", "add", "aarch64-apple-darwin", "x86_64-apple-darwin"])) {
         s.say("targets: aarch64-apple-darwin and x86_64-apple-darwin");

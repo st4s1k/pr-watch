@@ -75,6 +75,7 @@ pub fn merge(settings: &mut Value, tools: &str) {
     put(hooks, "SessionStart", Some("startup|clear"), &start, &format!("{beside}/prw-dev topics start {tools}"), 10);
     drop(hooks, "Stop", &["board-window settle stop", "prw-dev settle stop"]); // the settle mod runs it now
     put(hooks, "Stop", None, &["dev-open-question"], &format!("{beside}/dev-open-question"), 10);
+    put(hooks, "SubagentStop", None, &["target-sweep drop"], &format!("{beside}/prw-dev run target-sweep drop --hook"), 60); // an agent worktree's target/
     object(root, "extraKnownMarketplaces").insert("pr-watch-tools".into(), json!({"source": {"source": "directory", "path": tools}}));
     object(root, "enabledPlugins").insert("settle-mod@pr-watch-tools".into(), json!(true)); // the settle mod, in this clone only
     let permissions = object(root, "permissions");

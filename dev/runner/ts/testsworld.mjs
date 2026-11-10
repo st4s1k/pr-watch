@@ -21,7 +21,7 @@ import { rustRoot } from './rustroot.mjs'
 import { loopWorld } from './waitsworld.mjs'
 import { sonarWorld } from './sonarworld.mjs'
 import { vendorWorld } from './vendorworld.mjs'
-import { bugWorld, firstLine, git, isDir, macSlept, noRunner, quietGit, readText } from './world.mjs'
+import { bugWorld, firstLine, git, isDir, macSlept, noRunner, quietGit, readText, targetSweep } from './world.mjs'
 
 // One cargo nextest run of the checkout <f.test> into <log>, under the cargo lock (one full suite at a time on this Mac,
 // DECISIONS): <packages> (null: the workspace), or just the tests <names> (none: all); with no names, the doctests too.
@@ -34,6 +34,8 @@ async function runCargo(f, pkgs, packages, names, jobs, log, waits) {
     return { status: 127, lines: [`${CARGO}: not found`] }
   }
   const free = takeCargoLock(f, `tests job run of ${log.match(/suite-(\w+)/)?.[1] ?? 'a release'}`, log)
+  const whole = !packages && !names.length          // only a whole run sweeps: a part would delete what the rest uses
+  if (whole) targetSweep(f.log, 'stamp', f.test)
   try {
     const scope = packages ? packages.flatMap((p) => ['-p', p]) : ['--workspace']
     const filter = names.length ? ['-E', names.map(nextestFilter).join(' | ')] : []
@@ -47,6 +49,7 @@ async function runCargo(f, pkgs, packages, names, jobs, log, waits) {
     if ('yielded' in doc) return doc
     return { status: ran.status || doc.status, lines: doc.lines }
   } finally {
+    if (whole) targetSweep(f.log, 'used', f.test)
     free()
   }
 }

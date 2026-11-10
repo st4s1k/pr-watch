@@ -48,6 +48,7 @@ const DAY = 24 * 3600                               // seconds between two start
 
 export type WatchWorld = ControlWorld & DoctorWorld & FlowWorld & Pick<GroomLookWorld, 'groomTick'> & Pick<DocsLookWorld, 'sweptAgo'> & Pick<ReleaseWorld, 'seconds' | 'tagAt'> & {
   tagged(version: string): boolean                 // that release is tagged on origin
+  targetNet(): void                                 // target-sweep net: idle or, under 30 GB free, any target/ not in use deleted
   unreleased(): boolean                             // main has app changes and an Unreleased section after the newest tag
   table(): Proc[]                                   // every process (ps)
   panes(name: string): string[]                     // the pids of that tmux session's panes
@@ -349,6 +350,11 @@ export async function watch(w: WatchWorld): Promise<number> {
       docsLook(w)                                   // the daily docs sweep, in its own tmux session (docsweep.ts)
     } catch (e) {
       w.say(`watchdog: docs look failed (${e instanceof Error ? e.message : e})`)
+    }
+    try {
+      w.targetNet()                                 // the build files' net, at most hourly while the disk has room
+    } catch (e) {
+      w.say(`watchdog: target net failed (${e instanceof Error ? e.message : e})`)
     }
   }
 }

@@ -25,7 +25,7 @@ const PARTS: [(&str, &str); 13] = [
     ("hooks", "the dev session's hooks in the clone's .claude/settings.local.json: the usage gate, the guard, the topic check, the session size reminder, the open topics, the settle mod, the open-choice check, and the runner's commands allowed"),
     ("memory", "Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory"),
     ("githooks", "core.hooksPath at state/git-hooks, for every worktree: links to dev-git-hook (pre-commit, commit-msg, pre-push, post-merge)"),
-    ("rust", "Rust (rustup, the minimal profile, both Mac targets) and the pinned cargo-nextest"),
+    ("rust", "Rust (rustup, the minimal profile, both Mac targets), the pinned cargo-nextest and cargo-sweep"),
     ("mirror", "where origin has a second push address on github.com (the personal copy), git config prwatch.afterRelease, so bin/release.sh copies each release there; run once when set, to catch up"),
     ("sonar", "SonarQube for the releases' scan: the sonar CLI linked in ~/.local/bin, host.docker.internal in /etc/hosts, Docker, the server at localhost:9000 and the CLI's login; it prints what is missing and runs no sudo and no login"),
     ("ci", "the three systems' runners for the github.com copy: Actions on there, a macOS runner in ~/actions-runner-prw and a Linux runner in Docker (prw-linux-runner), each only when not there yet"),

@@ -68,6 +68,7 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   // VIP (vip.ts): the lane's first mark while its item is in the queue and not being shipped; one item's mark gone when its build ends with no READY (a shipped item's goes in queuedir done)
   vipItem?(): VipMark | null
   vipDone?(item: string): void
+  sweep?(verb: 'stamp' | 'used', folder: string): void   // target-sweep's: stamp before a build, used after it deletes what it did not use
 }
 
 const BUG_NOTE = ' You are the BUG runner: your build folder is ../pr-watch-work/bugs wherever the steps say ' +
@@ -292,6 +293,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         continue
       }
       keep(w, w.dev, nameOf(w.dev), LEFT_BEFORE)
+      w.sweep?.('stamp', w.dev)
       w.say(`start: ${item}${shipping ? ' (while the item before is tested)' : ''}`)
       w.turn(item)
       const spec = w.itemSpec?.(item) ?? item
@@ -309,6 +311,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         },
         stage: () => {},                              // the plan and build sessions say it in queue.log themselves
       }))!
+      w.sweep?.('used', w.dev)
       // a build cut off (the limit, the network, a STOP) is the same build again: its mark stays; a READY one's goes with
       // its ship (shipReady); else it is over
       if (vip && !end.result.startsWith('READY') && (end.result.startsWith('WAITING') || cannotCheck(end.result) ||

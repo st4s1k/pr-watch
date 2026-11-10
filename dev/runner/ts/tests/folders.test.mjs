@@ -52,3 +52,8 @@ test("the second Refactor builder has its own folders and tag, the Refactor lane
     delete process.env.BUILDER
   }
 })
+
+test("a runner's cargo builds with no incremental files, as CI builds do", () => {
+  assert.equal(ownEnv({}).CARGO_INCREMENTAL, '0')
+  assert.equal(ownEnv({ CARGO_INCREMENTAL: '1' }).CARGO_INCREMENTAL, '1')   // a caller's own word wins
+})

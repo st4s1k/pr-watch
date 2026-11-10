@@ -225,6 +225,9 @@ Nothing else is written anywhere.
   without the lease can drop a push made meanwhile. PR Watch does both steps right: stage and say `fixes staged`.
 - **A reply posted on GitHub before the push says "fixed" about code nobody can see yet.** Draft it with `--reply`;
   PR Watch posts it right after its push.
+- **Read `prw waiting $REPO $PR` before you say a reply is stuck, and before you post one with `gh`.** It lists each
+  reply as written, due, posted (with its time) or unsure, and the staged push and the kept note. Why: on 2026-11-09 a
+  session called a reply stuck twice, 12 and 40 minutes after it was posted, because nothing said "posted".
 - **A thread resolved with no reply hides why.** Keep open, with a reply, every thread you did not fix.
 - **The reference repos' folders hold your user's own branch and edits.** Read them only through `prw read refs`, never with
   Read, Grep or cat.

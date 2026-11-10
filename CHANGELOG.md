@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### `prw waiting` says what a PR still has to post or push
+
+- **Added** Your sessions can now tell a reply that waits from one that is posted. `prw waiting <repo> <pr>` lists
+  a line for each reply: "written, posts with the next push", "due, posts at the next check", "posted 15:08" or
+  "unsure, read before it goes again". It also lists a staged push, a kept push note and a pass end that is not
+  finished. A PR with nothing says "nothing waits". The word writes nothing.
+- **Changed** `prw post-replies` says why it posted nothing, such as "1 reply was posted at 15:08, none is due",
+  in place of "0 of 0 due replies posted". The fix, build, review and chat sessions may run `prw waiting`. The
+  `pr-fix` and `prw-ticket-workflow` skills tell a session to run it before it calls a reply stuck.
+
 ## v1.333.1 · 2026-11-10
 
 ### The review lock and the triage note are PR Watch's words

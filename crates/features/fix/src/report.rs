@@ -6,6 +6,7 @@ use prw_core::wire::{refused, Failure};
 use prw_core::{keep, settings};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
+use prw_push::waiting::{self, Tally};
 use prw_push::{key_of, post};
 use prw_sessions::event::one_line;
 use prw_sessions::record::{self, Line};
@@ -66,7 +67,30 @@ pub fn post_replies(
     PullRequest::load(ctx, &key)?;
     let watched = settings::repo(state_dir, repo)
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
-    let due = keep::due_replies(ctx.conn, &key)?.len();
-    let posted = post::due(ctx, &watched, &key);
-    Ok(format!("{key}: {posted} of {due} due replies posted\n"))
+    let before = waiting::tally(ctx.conn, &key)?;
+    let sent = post::due(ctx, &watched, &key);
+    Ok(format!("{key}: {}\n", says(&before, sent)))
+}
+
+/// What `prw post-replies` found and what comes next: `before` is how the PR's replies stood, `sent` how many went up.
+fn says(before: &Tally, sent: usize) -> String {
+    let mut parts = Vec::new();
+    match (before.posted, &before.posted_at) {
+        (0, _) => {}
+        (1, Some(time)) => parts.push(format!("1 reply was posted at {time}")),
+        (1, None) => parts.push("1 reply was posted".to_string()),
+        (many, Some(time)) => parts.push(format!("{many} replies were posted, the last at {time}")),
+        (many, None) => parts.push(format!("{many} replies were posted")),
+    }
+    match before.due {
+        0 => parts.push("none is due".into()),
+        due if sent >= due => parts.push(format!("{sent} of {due} due replies posted")),
+        due => parts.push(format!(
+            "{sent} of {due} due replies posted, see prw waiting for the rest"
+        )),
+    }
+    if before.written > 0 {
+        parts.push(format!("{} wait for a push", before.written));
+    }
+    parts.join(", ")
 }

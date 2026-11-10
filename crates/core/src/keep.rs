@@ -388,6 +388,49 @@ pub fn reply_due(conn: &mut Connection, id: i64) -> Result<(), Failure> {
     .map_err(broken)
 }
 
+/// Where a reply stands on its way up.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Standing {
+    /// Waits for the push of the fixes it tells about.
+    Written,
+    /// Posts at the next check.
+    Due,
+    Posted,
+}
+
+/// Every reply kept for a PR in the order written, with where it stands; of the posted ones only a thread's last.
+pub fn replies_of(conn: &Connection, key: &str) -> Result<Vec<(Reply, Standing)>, Failure> {
+    let mut query = conn
+        .prepare("SELECT id, thread, body, at, status FROM replies WHERE key = ?1 ORDER BY id")
+        .map_err(broken)?;
+    let rows = query
+        .query_map([key], |row| {
+            let standing = match row.get::<_, i64>(4)? {
+                WRITTEN => Standing::Written,
+                DUE => Standing::Due,
+                _ => Standing::Posted,
+            };
+            let reply = Reply {
+                id: row.get(0)?,
+                thread: row.get(1)?,
+                body: row.get(2)?,
+                at: row.get(3)?,
+            };
+            Ok((reply, standing))
+        })
+        .map_err(broken)?;
+    let mut all: Vec<(Reply, Standing)> = rows.collect::<Result<_, _>>().map_err(broken)?;
+    let last_posted: std::collections::HashMap<String, i64> = all
+        .iter()
+        .filter(|(_, standing)| *standing == Standing::Posted)
+        .map(|(reply, _)| (reply.thread.clone(), reply.id))
+        .collect();
+    all.retain(|(reply, standing)| {
+        *standing != Standing::Posted || last_posted.get(&reply.thread) == Some(&reply.id)
+    });
+    Ok(all)
+}
+
 /// The replies of a PR written and waiting for a push, in the order they were written.
 pub fn written_replies(conn: &Connection, key: &str) -> Result<Vec<Reply>, Failure> {
     replies_in(conn, key, WRITTEN)

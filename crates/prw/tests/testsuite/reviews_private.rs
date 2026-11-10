@@ -164,6 +164,7 @@ fn reviews_part_three_the_private_review_of_your_own_pr() {
     let server = serve(&w, T2);
     let (code, said) = press(&server, "review-mine");
     assert_eq!((code, &said["ok"]), (200, &json!(true)), "{said}");
+    assert!(wait(|| w.session(REVIEW).is_some()), "one review session");
     let started = w.session(REVIEW).expect("one review session");
     assert_eq!(started["pr"], "orders#167");
     let prompt = w.launched("priv")["args"]
@@ -296,7 +297,11 @@ fn reviews_part_three_the_private_review_of_your_own_pr() {
     // the stop of the session ends its pass; the head is reviewed, so nothing starts by itself again
     session_ends(&w);
     check(&w, T3);
-    assert_eq!(w.state_of(REVIEW), "ended");
+    assert!(
+        wait(|| w.state_of(REVIEW) == "ended"),
+        "{}",
+        w.state_of(REVIEW)
+    );
 
     // the fix session fixes in its folder and stages; with Auto-push off the fixes wait: Review now reads them first
     one_line(&prw(&w, T3, &["switch", "orders#167", "auto_push", "off"]));
@@ -351,10 +356,10 @@ fn reviews_part_three_the_private_review_of_your_own_pr() {
     check(&w, T5);
     assert_eq!(state(&w), "in_review", "the push carried the fixes");
     assert_ne!(remote.branch_head(&w.s), remote.head);
-    assert_eq!(
-        w.state_of(REVIEW),
-        "working",
-        "the new head starts the review by itself"
+    assert!(
+        wait(|| w.state_of(REVIEW) == "working"),
+        "the new head starts the review by itself: {}",
+        w.state_of(REVIEW)
     );
     github(&w, &remote.branch_head(&w.s));
     check(&w, T6);

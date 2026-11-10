@@ -416,8 +416,8 @@ A session you open follows no monitor: trouble shows in Errors and Health.
 **The lock on GitHub** opens with one line of plain words, never a heading or a quote (GitHub greys a quote's text),
 then the stepper across: six bars, one per step, each with its name under it, green when done, blue now, amber while
 it waits for someone, grey to come or skipped. It is inline math, which GitHub Enterprise draws (it strips SVG; its
-math refuses some macros, such as `\phantom`, so the lock uses none of them). Last, an open fold, **How this review
-works**, with the six steps as a numbered list: the step's name and what it does. A skipped step says why. Ticket
+math refuses some macros, such as `\phantom`, so the lock uses none of them). Last, a fold, **How this review
+works**, open while the review runs (and when nothing was checked), closed once a checked list is open above it, with the six steps as a numbered list: the step's name and what it does. A skipped step says why. Ticket
 adds two lines under its item: what it reads, and the reference repos at their commits (or why one was not fetched).
 
 - While it runs: "**Reviewing** · step 3 of 6 · reading the code, 9 of 19 files · 4 min", a skipped step adding
@@ -427,8 +427,8 @@ adds two lines under its item: what it reads, and the reference repos at their c
 **The finished lock** stays on the PR, dismissed so it holds nothing.
 
 - One line, "**Reviewed** 4600d2e · 1 comment · finished 09:06 UTC (12:06 GMT+3)": the commit it reviewed, its open
-  comments ("nothing to fix" with none), "· 1 step skipped" when one was. The stepper under it, then one closed fold,
-  **What the review checked** · "7 questions, 16 files, its limits", then the open list. The session writes it with `prw review ask`.
+  comments ("nothing to fix" with none), "· 1 step skipped" when one was. The stepper under it, then one open fold,
+  **What the review checked** · "7 questions, 16 files, its limits", then the closed list. The session writes it with `prw review ask`.
   Inside: **Checked on purpose** (each question with its source, ✅ or ❌ and one line of what decided it; a ❌ links
   its comment), **Searched broadly** (the files and lines it read for anything else, and what that found), **Not
   checked** (what it left out, one line each). A pass

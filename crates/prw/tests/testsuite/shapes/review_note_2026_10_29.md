@@ -2,7 +2,7 @@
 
 $`\begin{array}{llllll}\color{#2da44e}{\rule{72px}{6px}} & \color{#8c959f}{\rule{72px}{6px}} & \color{#2da44e}{\rule{72px}{6px}} & \color{#8c959f}{\rule{72px}{6px}} & \color{#8c959f}{\rule{72px}{6px}} & \color{#2da44e}{\rule{72px}{6px}} \cr \color{#2da44e}{\textsf{Lock}} & \color{#8c959f}{\textsf{Ticket}} & \color{#2da44e}{\textsf{Code}} & \color{#8c959f}{\textsf{Find}} & \color{#8c959f}{\textsf{Comments}} & \color{#2da44e}{\textsf{Verdict}}\end{array}`$
 
-<details><summary><b>What the review checked</b> · 1 question, 16 files, its limits</summary>
+<details open><summary><b>What the review checked</b> · 1 question, 16 files, its limits</summary>
 
 #### Checked on purpose
 
@@ -20,7 +20,7 @@ No earlier comment touches these.
 
 </details>
 
-<details open><summary><b>How this review works</b></summary>
+<details><summary><b>How this review works</b></summary>
 
 1. **Lock** · holds the merge while the review runs.
 2. **Ticket** · skipped (no ticket).

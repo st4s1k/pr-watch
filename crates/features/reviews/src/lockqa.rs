@@ -1,6 +1,6 @@
 //! What the review checked: the questions a pass asks, the broad search it makes and what it did not check, kept in
 //! `pr-watch.db` for the PR. The session writes them with `prw review ask|answer|searched|limit`; the lock shows them as
-//! one closed fold under its line and stepper (`checked_fold`). Never a finding's text beyond the one line that says what
+//! one fold under its line and stepper, closed while the pass runs and open once it ended (`checked_fold`). Never a finding's text beyond the one line that says what
 //! decided a question: it is the answer, not the comment.
 use std::path::Path;
 
@@ -206,7 +206,7 @@ fn search_part(search: &Searched) -> String {
 }
 
 /// The fold "What the review checked" ("is checking" while it runs), "" when the plan has no question, no search and no
-/// limit. Closed.
+/// limit. Closed while it runs, open once the pass ended.
 pub fn checked_fold(plan: &Plan, running: bool) -> String {
     let (questions, limits) = (&plan.questions, &plan.limits);
     if questions.is_empty() && plan.searched.is_none() && limits.is_empty() {
@@ -241,8 +241,13 @@ pub fn checked_fold(plan: &Plan, running: bool) -> String {
         let lines: Vec<String> = limits.iter().map(|line| format!("⚪ {line}")).collect();
         inner.push(format!("#### Not checked\n\n{}", lines.join("\n")));
     }
+    let tag = if running {
+        "<details>"
+    } else {
+        "<details open>"
+    };
     format!(
-        "<details><summary>{title}</summary>\n\n{}\n\n</details>",
+        "{tag}<summary>{title}</summary>\n\n{}\n\n</details>",
         inner.join("\n\n")
     )
 }

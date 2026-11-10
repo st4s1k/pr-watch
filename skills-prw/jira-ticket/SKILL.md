@@ -258,7 +258,7 @@ paragraphs without it, and the user: "you could've written a better styled ticke
 `prw jira create` sets no assignee or sprint. When asked, after the create: `PUT /rest/api/3/issue/<KEY>/assignee`
 with `{"accountId":…}` (own id from `/rest/api/3/myself`), and `POST /rest/agile/1.0/sprint/<id>/issue` with
 `{"issues":["<KEY>"]}`; the active sprint's id from `customfield_10020` of an issue found with
-`sprint in openSprints() AND assignee = currentUser()`. Both answer 204. Why: there is no prw command for either.
+`sprint in openSprints() AND assignee = currentUser()`. Both answer 204. Why: neither has a word in the app.
 
 ## 4c. Move a ticket's status (only when the user asks)
 

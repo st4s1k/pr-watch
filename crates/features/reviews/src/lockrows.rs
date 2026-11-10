@@ -42,9 +42,9 @@ fn ticket_lines(repos: &[Source]) -> [String; 2] {
     [format!("   {READS}"), format!("   {second}")]
 }
 
-/// The open fold of the six steps as a numbered list. `states[i]` is step i+1's (state, why): done, now, waits, next or
+/// The fold of the six steps as a numbered list, open when `open`. `states[i]` is step i+1's (state, why): done, now, waits, next or
 /// skipped.
-pub(crate) fn how(states: &[(&str, Option<&str>)], repos: &[Source]) -> String {
+pub(crate) fn how(states: &[(&str, Option<&str>)], repos: &[Source], open: bool) -> String {
     let mut lines = Vec::new();
     for (at, (state, why)) in states.iter().enumerate() {
         let (number, name) = (at + 1, STEPS[at]);
@@ -57,8 +57,9 @@ pub(crate) fn how(states: &[(&str, Option<&str>)], repos: &[Source]) -> String {
             lines.extend(ticket_lines(repos));
         }
     }
+    let tag = if open { "<details open>" } else { "<details>" };
     format!(
-        "<details open><summary><b>How this review works</b></summary>\n\n{}\n\n</details>",
+        "{tag}<summary><b>How this review works</b></summary>\n\n{}\n\n</details>",
         lines.join("\n")
     )
 }
@@ -83,7 +84,7 @@ mod tests {
     fn an_item_says_each_step() {
         let mut states = all("next");
         states[1] = ("skipped", Some("no ticket"));
-        let said = how(&states, &[]);
+        let said = how(&states, &[], true);
         assert!(said.starts_with(
             "<details open><summary><b>How this review works</b></summary>\n\n1. **Lock** · holds"
         ));
@@ -106,7 +107,7 @@ mod tests {
     fn a_skipped_step_with_no_reason_still_says_skipped() {
         let mut states = all("next");
         states[4] = ("skipped", None);
-        assert!(how(&states, &[]).contains("5. **Comments** · skipped."));
+        assert!(how(&states, &[], true).contains("5. **Comments** · skipped."));
     }
 
     #[test]
@@ -121,7 +122,7 @@ mod tests {
         ];
         let mut states = all("next");
         states[1] = ("done", None);
-        let said = how(&states, &repos);
+        let said = how(&states, &repos, true);
         let list = said.split("\n\n").nth(1).unwrap();
         assert_eq!(
             list.split("\n3. ").next().unwrap().split("\n2. ").nth(1).unwrap(),
@@ -132,13 +133,13 @@ mod tests {
         );
         for state in ["next", "skipped"] {
             states[1] = (state, None);
-            let said = how(&states, &repos);
+            let said = how(&states, &repos, true);
             assert!(!said.contains("Reads decision records"), "{state}: {said}");
             assert!(!said.contains("Reference repos"), "{state}: {said}");
         }
         for state in ["now", "waits"] {
             states[1] = (state, None);
-            assert!(how(&states, &repos).contains("Reads decision records"));
+            assert!(how(&states, &repos, true).contains("Reads decision records"));
         }
         let failed = [
             source(
@@ -150,9 +151,9 @@ mod tests {
             source("tools", "", None),
         ];
         states[1] = ("done", None);
-        let said = how(&states, &failed);
+        let said = how(&states, &failed, true);
         assert!(said.contains("architecture not fetched (no access to origin), reads a1b2c3d"));
         assert!(said.contains("platform library not fetched (x) · tools not fetched."));
-        assert!(how(&states, &[]).contains("No reference repos set"));
+        assert!(how(&states, &[], true).contains("No reference repos set"));
     }
 }

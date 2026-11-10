@@ -13,14 +13,14 @@ Finished (as specs/lockqa-accepted.md):
 2. The emoji progress bar, "5 steps done, 1 skipped · 2 min".
 3. A blank line, then `*Finished 11:53 UTC (14:53 GMT+3)*`, italic, normal size, left (cardread's LOCK_UPDATED and
    anything reading "Finished" keep working).
-4. One closed fold, `<b>What the review checked</b> · 8 questions, 18 files, its limits`, holding:
+4. One fold, open once the pass ended (closed while it runs), `<b>What the review checked</b> · 8 questions, 18 files, its limits`, holding:
    - **Checked on purpose**: each question the review set itself, `✅|❌ **question** · <source>` and its one-line
      answer under it. Sources: "AC n", "ticket", a requirement's name ("latency"), "the change", "always". A ❌
      answer says why in one line and points to its comment.
    - **Searched broadly**: "Read all N changed files, M lines, for anything else: found nothing new" (or "found K:
      see the comments"); then what happened to earlier comments.
    - **Not checked**: ⚪ one line each, what the review did not do or could not see.
-   - A closed "How this review works" fold: the six steps, as in the accepted markdown.
+   - A "How this review works" fold, closed when this fold is there, open when it is not: the six steps, as in the accepted markdown.
    Nothing else: no action log, no counts of actions, no bookkeeping, no links to files.
 
 Running: the same shape: `### 🟡 Reviewing · step 3 of 6, Code`, the bar with the step's words, a blank line,
@@ -54,7 +54,7 @@ can show there later (not this item).
 
 ## Tests
 
-- A finished body: heading, bar, blank line, italic "Finished …", one closed fold; inside, the three headings in
+- A finished body: heading, bar, blank line, italic "Finished …", one open fold; inside, the three headings in
   order and the "How this review works" fold; no "actions", no "bookkeeping", no file links.
 - review-plan.py ask/answer/searched/limit round-trips into the body; a ❌ answer carries its comment's link.
 - Running at step 2 with three asked questions: all ⏳, the current one "Checking now: …".

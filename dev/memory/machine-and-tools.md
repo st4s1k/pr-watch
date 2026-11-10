@@ -2,7 +2,10 @@
 name: machine-and-tools
 description: "The maintainer's Mac and tools: Ghostty, sleep, machine load, dev watch, create-mod check line, size reminder, zsh traps (arrays, path, globs), unpark by hand"
 metadata:
+  node_type: memory
   type: reference
+  originSessionId: c0dd0b61-89a5-42ad-b631-a524003511d3
+  modified: 2026-11-10T01:06:34.978Z
 ---
 
 ## Terminals
@@ -37,7 +40,7 @@ Suggest /clear when a session grows big, after saving the open topic to `dev/top
 
 - `for i in $L` over a string runs once. Use an array `L=(a b c)` (2026-11-02, a VIP reorder did nothing).
 - Never name a variable `path`, `fpath`, `cdpath` or `manpath`. `path` is PATH (2026-11-05, 3,665 "command not found, cut").
-- A glob that matches nothing stops the whole command. Search folders with `grep -r --include='*.md'` (quoted) or `find` (2026-11-05, twice).
+- A glob that matches nothing stops the whole command. Search folders with `grep -r --include='*.md'` (quoted) or `find` (2026-11-05, twice). In a loop that deletes, start with `setopt nullglob`. A missed match skipped the rm of 12 topic files (2026-11-10).
 - A `cd` stays for the next Bash call. Start each call from the repo's absolute path or `cd` in a subshell (2026-11-02).
 - Find a log's path by grepping the code that writes it, never a `**` glob over ~/Workspace (dev-guard `wide-glob`).
 - A skill that runs cargo calls `~/.cargo/bin/cargo`, it is not on PATH (2026-11-08 /devboard).
@@ -45,6 +48,9 @@ Suggest /clear when a session grows big, after saving the open topic to `dev/top
 - Restart the dev watch with Bash `run_in_background`, never `& disown` (2026-11-07).
 - A check on the live page masks its key in every printed line, the key rides in its links (2026-11-05).
 - `tail -F | grep -m1` never ends.
+- Edit DECISIONS.md with Edit, never `perl -0pi` or `sed` over many lines. A perl replace joined two lines, and only the diff caught it (2026-11-10).
+- The terminal is gvmux, which has Ghostty inside it. There is no separate Ghostty app. `gvmux +new-tab` opens no tab and starts a stray app copy that hangs, and `gvmux --help` opens the app (2026-11-10).
+- A model the Agent tool cannot name (it maps `fable` to 5.1) runs as `claude -p --model <id> --agent <name>` in the background. Its `-n` name is not found by `--resume`, so give the session id. A live read-only view is `tail -f <id>.jsonl | jq` (2026-11-10).
 
 ## Queue by hand
 

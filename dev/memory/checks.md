@@ -30,3 +30,6 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | An open choice goes in AskUserQuestion, never in prose. | dev/board-window/src/openquestion.rs | An open choice went out in prose, not as a quiz; the Stop hook caught it. |
 | Read the DECISIONS line for a setting before changing it | dev/memory/checks.md | Changed the dig agent's model before reading the DECISIONS line on agent models, which said digs run on Sonnet |
 | A mockup's source is HTML and CSS, or egui; never Python or shell | dev/agents/mockup.md | The mockup agent wrote its picture source in Python (dev/mockups/subtask-start/gen.py) |
+| Every file named in a reply is a link that can be clicked, or it is opened | dev/memory/talking-to-the-maintainer.md | Named files as plain paths in replies |
+| A step refused in a worker tab goes to the maintainer, never to this chat's Agent tool | dev/memory/machine-and-tools.md | Queued an item through this chat's Agent tool after a worker tab was refused |
+| DECISIONS.md is edited with Edit only | dev/memory/machine-and-tools.md | Edited DECISIONS.md with perl -0pi |

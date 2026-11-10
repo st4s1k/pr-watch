@@ -91,7 +91,7 @@ fn headline(pass: &Running) -> String {
         format!("step {} of {}", pass.step, STEPS.len()),
     ];
     if !pass.detail.is_empty() {
-        words.push(pass.detail.to_string());
+        words.push(lockqa::plain(pass.detail));
     }
     words.push(if pass.minutes >= 1 {
         format!("{} min", pass.minutes)
@@ -107,7 +107,10 @@ fn headline(pass: &Running) -> String {
     );
     let mut line = words.join(" · ");
     if !pass.waiting.is_empty() {
-        line.push_str(&format!("  \n⏳ **Waiting for:** {}", pass.waiting));
+        line.push_str(&format!(
+            "  \n⏳ **Waiting for:** {}",
+            lockqa::plain(pass.waiting)
+        ));
     }
     line
 }
@@ -259,6 +262,27 @@ mod tests {
             1,
             "only the session's own skip:\n{body}"
         );
+    }
+
+    #[test]
+    fn the_progress_line_shows_a_detail_and_a_wait_as_plain_text() {
+        let pass = Running {
+            step: 3,
+            detail: "reading @Transactional on List<Order>",
+            waiting: "the $build of List<Order>",
+            skips: &[],
+            minutes: 2,
+        };
+        let body = running(&pass, &Plan::default(), &[], MOMENT);
+        assert!(
+            body.contains("reading @\u{2060}Transactional on List&lt;Order&gt;"),
+            "{body}"
+        );
+        assert!(
+            body.contains("**Waiting for:** the &#36;build of List&lt;Order&gt;"),
+            "{body}"
+        );
+        assert!(!body.contains("List<Order>"), "{body}");
     }
 
     const CHECKED_OPEN: &str = "<details open><summary><b>What the review checked";

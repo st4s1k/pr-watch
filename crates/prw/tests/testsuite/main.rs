@@ -189,6 +189,7 @@ mod table_senders;
 mod teammates_closed;
 mod teammates_comments;
 mod teammates_post;
+mod ticket_row_chat;
 mod ticket_type;
 mod tickets;
 mod tickets_assignee;

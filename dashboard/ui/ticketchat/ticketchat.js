@@ -1,17 +1,17 @@
 // ---------- ticketchat: the Ticket chat of a ticket, opened beside its card (bin/ticketchat/) ----------
 // A card's bar has a Chat button (ui/minecard/ and ui/groupcard/ put `<button class="cbchat" data-chatkey="KEY">`; mount()
 // fills it): it opens the chat in the side pane (ui/sidechat/), and a blue dot says the session wrote since you last looked.
-// The chat is the chat part (ui/chat/) with the Ticket spec: it borrows the ticket's own PR Watch session, so it has no End
-// chat and no Stop; with no session running the box says "No session runs for this ticket" and Send is off. A ticket with no
-// chat and no session has no button. A card's buttons act: Build it (POST /api/tickets/build), Open a ticket… and Chat about
+// The chat is the chat part (ui/chat/) with the Ticket spec: it has its own session, which your message starts (opening
+// starts nothing), and again after 30 idle minutes. The box is on until the chat ends. A ticket with no chat and no session
+// has no button on a card's bar; the opened My tickets row's Chat (ui/ticketside/) shows for every ticket. A card's buttons act: Build it (POST /api/tickets/build), Open a ticket… and Chat about
 // it (POST /api/newticket/needed/open, then My tickets), Not needed (…/dismiss); a refusal shows under the chat. What the
 // buttons show is read from GET /api/ticketchat, at most every 30 s. Loads with My tickets (pages.py).
 const ticketChat = (() => {
   const {html, render, useState} = htmPreact;
-  const WHERE = "/api/ticketchat", SPEC = "Ticket", AGAIN = 30e3, OFF = "No session runs for this ticket", MOVING = "Its session starts in the new repo";
+  const WHERE = "/api/ticketchat", SPEC = "Ticket", AGAIN = 30e3, MOVING = "Its session starts in the new repo";
   let known = {}, readAt = 0, readFor = "", reading = false;   // the lines read, when, for which keys
 
-  const off = chat => chat && chat.state !== "started" ? (chat.hold === "moving" ? MOVING : OFF) : "";
+  const off = chat => chat && chat.hold === "moving" ? MOVING : "";
 
   // name: the ticket's key; info: GET /api/ticketchat's entry of it ({id, on, line, waits, unread}, {} for none); chatProps: the chat's, for a test or the gallery; onClose: the pane's ×
   function Pane({name, info = {}, chatProps = {}, onClose = null, quote = null, onUnquote = () => {}, call = (path, body) => api.post(path, body)}) {
@@ -73,10 +73,10 @@ const ticketChat = (() => {
   }
   const refresh = () => { readAt = 0; if (page) mount(page); };   // the buttons are read again now
 
-  // the gallery: an open chat with a plan card, a ticket whose session is gone
+  // the gallery: an open chat with a plan card, a chat whose session ended
   const at = hm => `2026-10-21T${hm}:00Z`;
   const msg = (n, hm, who, kind, text, fields = {}) => ({n, at: at(hm), who, kind, text, fields});
-  const record = (state, extra = {}) => ({id: "ab12cd34", spec: SPEC, state, hold: state === "held" ? "nosession" : "", view: "", borrowed: true, settles: ["status", "pr-ready"],
+  const record = (state, extra = {}) => ({id: "ab12cd34", spec: SPEC, state, hold: "", view: "", settles: ["status", "pr-ready"],
     buttons: {plan: ["Build it"], "ticket-needed": ["Open a ticket…", "Chat about it", "Not needed"]}, ...extra});
   const open = (chat, messages) => ({name: "API-7", info: {id: chat.id, on: chat.state === "started", line: "", waits: false},
     chatProps: {data: {chat, messages, live: null, noAnswer: false}, poll: 0, read: async () => ({ok: false})}});
@@ -88,6 +88,6 @@ const ticketChat = (() => {
     "open, with a plan": open(record("started"), PLAN),
     "asked about a row": Object.assign(open(record("started"), PLAN),
       {quote: {id: "x", head: "AC 2 · retry.py:48", words: "A voided market closes its payment check, and a cancelled one too, in the same way."}}),
-    "no session": open(record("held"), [msg(1, "09:20", "app", "status", "No session runs for this ticket.")]),
+    "stopped": open(record("stopped"), [msg(1, "09:20", "app", "status", "Its session ended after 30 idle minutes. Your next message starts it again.")]),
   }}), {mount, pane, refresh, Pane});
 })();

@@ -17,7 +17,7 @@ leak-timeout = "200ms"
 browser = { max-threads = 2 }
 
 [[profile.default.overrides]]
-filter = 'test(/^(confirm_dangerous|session_row|session_view|settings_checkboxes|settings_controls|settings_fields|settings_gated|settings_general_look|settings_pieces|settings_repo_card|title_rename)::/)'
+filter = 'test(/^(confirm_dangerous|session_row|session_view|settings_checkboxes|settings_controls|settings_fields|settings_gated|settings_general_look|settings_repo_card|title_rename)::/)'
 test-group = 'browser'
 slow-timeout = { period = "120s", terminate-after = 3 }
 

@@ -12,7 +12,6 @@
 
   const member = (login) => {
     const li = document.createElement("li");
-    li.tabIndex = 0;
     li.dataset.login = login;
     const name = document.createElement("span");
     name.textContent = login;
@@ -78,6 +77,5 @@
   document.addEventListener("pick", (e) => { if (e.target.matches?.('#groupRows [data-g="add"]')) add(e.target.closest(".gline")); });
   document.addEventListener("keydown", (e) => {
     if (e.target.matches?.('#groupRows [data-g="add"]') && e.key === "Enter" && !e.isComposing && !e.defaultPrevented) { e.preventDefault(); add(e.target.closest(".gline")); }
-    else if (e.target.matches?.("#groupRows .members li") && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); e.target.querySelector("[data-unmember]").click(); }
   });
 })();

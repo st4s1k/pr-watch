@@ -5,12 +5,12 @@
 (() => {
   const tiles = [...document.querySelectorAll(".tt-tile")];
   const token = () => document.querySelector("[data-token]")?.dataset.token ?? "";
-  const keep = (keys) => fetch(`/api/ui?t=${token()}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(keys) }).catch(() => {});
+  const keep = (keys) => void fetch(`/api/ui?t=${token()}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(keys) }).catch(() => {});
 
   const motion = document.querySelector('input[data-look="motion"]');
   if (motion) motion.addEventListener("change", () => {
     document.documentElement.dataset.motion = motion.checked ? "reduce" : "full";
-    keep({ motion: motion.checked ? "reduce" : "full" });
+    void keep({ motion: motion.checked ? "reduce" : "full" });
   });
 
   const box = document.querySelector(".tt-tiles");
@@ -38,7 +38,7 @@
     });
     document.querySelector(".tt-note").textContent = Object.keys(all).length === 1 ? tile.dataset.only : mode === "auto" ? all.auto.how : "";
   };
-  const choose = (id) => { current = id; show(id); apply(id); keep({ theme: id }); };
+  const choose = (id) => { current = id; show(id); apply(id); void keep({ theme: id }); };
 
   box.addEventListener("change", (e) => {
     const tile = e.target.closest(".tt-tile");

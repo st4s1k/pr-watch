@@ -12,7 +12,7 @@
   {% if data.chart %}
   <div class="uchartbox">
     <select name="view" aria-label="Chart view"><option value="week" selected>Week</option><option value="day">Day</option></select>
-    {% for v in data.chart %}<div class="uview" data-view="{{ v.pick }}">{{ v.svg|safe }}{% for t in v.texts %}<div class="small{{ ' out' if t.out }}">{{ t.text }}</div>{% endfor %}</div>
+    {% for v in data.chart %}<div class="uview" data-view="{{ v.pick }}">{{ drawn(v.svg) }}{% for t in v.texts %}<div class="small{{ ' out' if t.out }}">{{ t.text }}</div>{% endfor %}</div>
     {% endfor %}
   </div>
   {% endif %}

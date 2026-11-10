@@ -25,7 +25,7 @@ pub struct Real {
     week_reset: i64,
 }
 
-fn same_reset(a: Option<i64>, b: Option<i64>) -> bool {
+pub(super) fn same_reset(a: Option<i64>, b: Option<i64>) -> bool {
     matches!((a, b), (Some(a), Some(b)) if (a - b).abs() < HOUR) // the same weekly reset, give or take its seconds
 }
 

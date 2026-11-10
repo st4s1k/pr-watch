@@ -5,6 +5,7 @@
 // room for the next build as a bar on the dot. Every line is cut to the day's height. Under the bands, in the same plot
 // so the hours line up, each hour by who; the pointer shows its hour's use by who.
 use crate::area;
+use crate::limitmarks;
 use crate::dayscale::{hundred, runs, step, steps, y_marks};
 use crate::dayview::WHO;
 use crate::read::{list, num, point, points};
@@ -109,6 +110,7 @@ pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
                     });
                 }
             }
+            limitmarks::day(p, d, high, crate::limits::lit(p.ctx()).as_deref());
             for run in runs(&steps(d), high) {
                 p.line(
                     line(run)

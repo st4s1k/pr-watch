@@ -45,17 +45,22 @@ fn newest_of(crate_dir: &Path, rev: &str, paths: &[String]) -> Option<String> {
     (out.status.success() && !sha.is_empty()).then_some(sha)
 }
 
-/// Whether `built` is a strict ancestor of main's newest program commit. No stamp, a commit git cannot place, the
-/// same, a newer one and a commit off main are all false
+/// Whether the built commit is older than main's newest window commit: git knows it, it is not that commit, and
+/// main's is not already inside it. Behind main and rebased away (diverged) are older; ahead of main (a side
+/// branch), no stamp, the same and a commit git cannot place are not
 pub fn older(crate_dir: &Path, built: Option<&str>) -> bool {
     let (Some(built), Some(main)) = (built, newest(crate_dir, "main")) else {
         return false;
     };
-    built != main
-        && Command::new("git")
+    let git_ok = |args: &[&str]| {
+        Command::new("git")
             .arg("-C")
             .arg(crate_dir)
-            .args(["merge-base", "--is-ancestor", built, &main])
+            .args(args)
             .output()
             .is_ok_and(|o| o.status.success())
+    };
+    built != main
+        && git_ok(&["cat-file", "-e", &format!("{built}^{{commit}}")])
+        && !git_ok(&["merge-base", "--is-ancestor", &main, built])
 }

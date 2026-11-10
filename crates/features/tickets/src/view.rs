@@ -13,8 +13,8 @@ use serde_json::{json, Value};
 use crate::prs::{self, Pr};
 use crate::ticket::Ticket;
 use crate::{
-    auto, button, card, ended, moves, mysession, order, others, prstand, read, stage, storywork,
-    triage, waiting, who,
+    auto, button, card, ended, moves, mysession, order, others, prstand, read, stage, storystart,
+    storywork, triage, waiting, who,
 };
 use crate::{path, statusfolds::Folds};
 
@@ -154,7 +154,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let mut drawn = json!({
         "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
         "tone": tone(row), "points": points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
-        "button": button::of(kept.state_dir, kept.conn, row, stage_state.as_deref(), (!kept.prs.is_empty(), kept.head)), "card": card::of(kept.state_dir, kept.conn, (key, kept.family), kept.prs), "menu": mysession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, others::shown(kept.conn, row["parent"]["key"].as_str().unwrap_or(key))),
+        "button": button::of(kept.state_dir, kept.conn, row, stage_state.as_deref(), (!kept.prs.is_empty(), kept.head, kept.nested && row["subtask"] == true)), "card": card::of(kept.state_dir, kept.conn, (key, kept.family), kept.prs), "menu": mysession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, others::shown(kept.conn, row["parent"]["key"].as_str().unwrap_or(key))),
     });
     if let Some(stage) = storywork::stage(
         kept.conn,
@@ -179,12 +179,17 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     drawn
 }
 
-/// The card's muted line for a To Do ticket of a future sprint: Plan takes only an active sprint's.
+/// The card's muted line for a To Do ticket of a future sprint: Plan takes only an active sprint's, and Start does it now
+/// with the sprint left as it is.
 fn later(sprint: &Value) -> String {
     let name = sprint["name"].as_str().unwrap_or("");
     match day(&sprint["start"]) {
-        Some(when) => format!("Starts by itself when {name} begins, {when}."),
-        None => format!("Starts by itself when {name} begins."),
+        Some(when) => format!(
+            "Starts by itself when {name} begins, {when}. Start does it now, the sprint stays."
+        ),
+        None => {
+            format!("Starts by itself when {name} begins. Start does it now, the sprint stays.")
+        }
     }
 }
 
@@ -574,6 +579,11 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
         })
         .collect();
     lift_owner(&units, &mut lines);
+    for story in &keys {
+        if heads.contains(story) {
+            storystart::shown(conn, &all, &steps, &needs, story, &mut lines);
+        }
+    }
     let mut shown = groups(&units, &lines, &data, &Folds::kept(state_dir, conn, &data));
     let versions: serde_json::Map<String, Value> = steps
         .iter()

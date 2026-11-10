@@ -51,7 +51,6 @@ mod remind;
 mod repomove;
 mod round;
 mod say;
-mod sprintmove;
 mod stage;
 mod startfiles;
 mod statuses;
@@ -60,6 +59,7 @@ mod stay;
 mod step;
 pub mod storyline;
 mod storymap;
+mod storystart;
 mod storywork;
 mod strays;
 mod testing;
@@ -83,7 +83,7 @@ use prw_errors::Report;
 use serde_json::Value;
 
 pub use answer::send as send_answer;
-pub use autofix::{flip as fully_automatic, start_choice};
+pub use autofix::flip as fully_automatic;
 pub use button::stopped;
 pub use changes::{add as add_instruction, edit as edit_instruction, remove as remove_instruction};
 pub use claims::{claim, held, own, unclaim};
@@ -104,6 +104,7 @@ pub use repomove::{move_repo, Restart};
 pub use round::{lines as round_lines, press as press_round, One as Asked};
 pub use statuses::shown as jira_moves;
 pub use storymap::of as story_map;
+pub use storystart::{start, stop};
 use ticket::Ticket;
 pub use ticket::STALE;
 pub use view::{answer, groups_of};
@@ -111,7 +112,7 @@ pub use words::{
     ask, asked as open_question, decided, question, step as say_step, ticket_needed,
     ticket_needed_done, unask,
 };
-pub use work::{resume, start, stop};
+pub use work::resume;
 
 /// Build it: one move by you with the page's version, then the plan session's conversation goes on as the build.
 pub fn build_it(
@@ -213,7 +214,6 @@ pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) 
     lines.extend(ended::follow(state_dir, conn, &data, now));
     lines.extend(parts::follow(state_dir, conn, &data));
     lines.extend(back::follow(state_dir, conn, &jira, &data));
-    lines.extend(sprintmove::follow(state_dir, conn, &jira, &data));
     lines.extend(triage::follow(state_dir, conn, &jira, &data, now));
     lines.extend(late::run(state_dir, reg, conn, now));
     lines.extend(strays::end(state_dir, conn, &data, now));

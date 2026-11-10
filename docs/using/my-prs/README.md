@@ -75,14 +75,13 @@ while it is open). The card stays where you were. One chat is open at a time; pr
 it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept for next time.
 
 - Ask the session anything about the ticket. It answers in the chat. Nothing you type reaches Jira or GitHub.
-- The chat is the ticket's own session: it never starts one, and nothing in it ends it. There is no **End chat session** and no
-  **Stop** here; **Stop** stays on the ticket's card.
+- The chat has a session of its own. Your message starts it, opening starts nothing, and after 30 idle minutes your next
+  message starts it again. There is no **End chat session** and no **Stop** here; **Stop** stays on the ticket's card.
 - When the session asks a question, type the answer in the chat. It goes to the session as **Send** on My tickets sends
   it, so an answer is sent once, wherever you typed it.
 - The session's plan shows as a card with **Build it**. A ticket it says is needed shows as a card with **Open a
   ticket…**, **Chat about it** and **Not needed**; the first two open My tickets, where the New ticket chat is. A
   button PR Watch refuses says why under the chat.
-- With no session running for the ticket, the box says *"No session runs for this ticket"* and **Send** is off.
 - **Ask ›** on a criterion of the opened Review, or on a row of the Not ready fold, opens the chat with that row quoted
   above your words. **×** removes the quote. It goes with your message.
 - In a chat, point at the session's message for **Copy** and **Quote**. A right click on a message gives **Copy message**,

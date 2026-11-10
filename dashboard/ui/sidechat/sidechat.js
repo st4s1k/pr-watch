@@ -2,14 +2,14 @@
 // A card's Chat button (ui/ticketchat/ fills `.cbchat[data-chatkey]` in the bar) opens one chat at a time in this pane,
 // the last child of `.grid`: `.grid.chatting` hides the side column and the pane takes its cell, sticky. Under 820 px the
 // pane is a bottom sheet over the lower half (`body.chatsheet`), and the page scrolls so the card's button stays in view.
-// × in its head, Escape or the same Chat button closes it and gives the focus back to the button; leaving My PRs closes it
-// too. The pane is outside #prs: My PRs' redraws never touch it, so an open chat keeps its draft, cursor and scroll.
+// × in its head, Escape or the same Chat button closes it and gives the focus back to the button; leaving My PRs and My tickets closes
+// it too. The pane is outside #prs: My PRs' redraws never touch it, so an open chat keeps its draft, cursor and scroll.
 // Ask › on a card's row (ui/askrow/) opens the ticket's chat with that row quoted above the box: ask() keeps the quote
 // per ticket while the page lives, the box's × or a send drops it (unquote()), and askRow.mark() edges the asked row.
 // The chat itself is ticketChat.pane(key, onClose, quote, onUnquote) (ui/ticketchat/). Loads with My tickets' part (pages.py).
 const sideChat = (() => {
   const {render} = htmPreact;
-  const SHEET = "(max-width: 820px)", MINE = /^#my-prs(\/|$)/;
+  const SHEET = "(max-width: 820px)", MINE = /^#my-(prs|tickets)(\/|$)/;
   let shown = "", opener = null;                        // the ticket whose chat is open, and the button that opened it
   const quotes = new Map();                             // ticket key => {id, head, words}: the row its box quotes
 

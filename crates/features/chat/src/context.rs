@@ -23,7 +23,8 @@ Read first: `prw sessions {id} list` and `prw sessions {id} read <who>` for the 
 pages, GitHub and Jira. Answer with `prw chat {id} say \"<text>\"`. Message a session with `prw sessions {id} tell <who> \"<text>\"` \
 only to ask it to do or decide something its log cannot answer; the told session answers in this chat. You never start, stop or \
 end a session, push, commit, merge or write to Jira. `prw ticket-draft {id} edit <KEY>` and `body` prepare a change of {key} or one \
-of its subtasks that your user applies with Update. Write every message to the writing-std skill.\n{extra}";
+of its subtasks that your user applies with Update. A text your user will paste elsewhere goes alone in its own message, so Copy takes only it. \
+Such a text is a Jira comment, a message to a colleague or a query. Write every message to the writing-std skill.\n{extra}";
 
 /// The first message of the chat's session.
 pub fn text(state_dir: &Path, chat: &Chat, extra: &str) -> String {

@@ -28,6 +28,14 @@ pub fn open(server: &Server, spec: &str, args: Value) -> String {
     opened["chat"]["id"].as_str().expect("an id").to_string()
 }
 
+/// The chat of `spec` with `args`, opened and its session started the way the page does: by `start`.
+pub fn open_started(server: &Server, spec: &str, args: Value) -> String {
+    let id = open(server, spec, args);
+    let started = post(server, "/api/chat/send", &json!({"id": id, "start": true}));
+    assert_eq!(started["ok"], true, "{started}");
+    id
+}
+
 /// `GET /api/chat?id=`: the page's whole answer.
 pub fn chat(server: &Server, id: &str) -> Value {
     server

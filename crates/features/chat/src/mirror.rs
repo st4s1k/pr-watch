@@ -1,6 +1,6 @@
 //! What a ticket's session says through its own words (ask, plan, ticket-needed, the PR, the build) shown in the ticket's
-//! Ticket chat too: the chat of the story, made when there is none (a record only; its session starts when you open
-//! the chat). It never fails: a ticket's word that mirrors still succeeds.
+//! Ticket chat too: the chat of the story, made when there is none (a record only; its session starts by your message,
+//! not by opening it). It never fails: a ticket's word that mirrors still succeeds.
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 

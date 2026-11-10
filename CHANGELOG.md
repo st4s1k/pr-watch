@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Chat on the opened My tickets row
+
+- **Added** On My tickets, the opened ticket's side column has **Chat** for every ticket. It opens the Ticket chat.
+- **Changed** The Ticket chat's box is on until you end the chat. Your message starts its session, after 30 idle minutes
+  too. Opening the chat starts nothing.
+- **Changed** The Ticket chat puts a text you will paste elsewhere alone in its own message, so **Copy** takes only it.
+
 ## v1.337.9 · 2026-11-10
 
 ### Build it puts the ticket's folder on the plan's base

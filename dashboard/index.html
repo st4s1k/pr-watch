@@ -482,7 +482,7 @@ function parseHash() {                                  // #api, #api/209 (a car
 if (PANEL) tab = "all";
 function chooseTab(name, address = true) {             // address false: the tour gives your tab back (ui/tourtab/)
   tab = name; recentPage = 1;
-  if (name !== MINE_TAB && typeof sideChat !== "undefined") sideChat.close();   // a ticket's chat belongs to My PRs (ui/sidechat/)
+  if (name !== MINE_TAB && name !== ticketTab.KEY && typeof sideChat !== "undefined") sideChat.close();   // a ticket's chat belongs to My PRs and My tickets (ui/sidechat/)
   if (cardWanted && cardWanted.name !== name) cardWanted = null;   // a card asked for on another tab: you went elsewhere
   try { localStorage.setItem("prwatch.tab", name); } catch (e) { /* storage off: the tab still works */ }
   if (address) history.replaceState(null, "", name === "all" ? location.pathname + location.search

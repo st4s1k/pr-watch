@@ -62,7 +62,7 @@ subtask's key under the step it is in.
 ![A ticket's Stages, Where it is: Reading, Planning and Plan ready done, Building now, four steps to go](my-tickets-map.png)
 The part **Subtasks · N** has a head line, *"6 closed, 1 not yours · 5 PRs merged"*, then a box per
 subtask in two lines: its key, title and status; then where it is, or who acts. A subtask never opens: a click picks it
-for the side column. A Jira move asked of you shows **Move** and **Not now** right after its words. **My PRs** (when it
+for the side column. A Jira move asked of you shows **Move** and **Not now** right after its words. **Chat** (for every ticket; it opens the Ticket chat, and your message starts its session), **My PRs** (when it
 has a PR or its session runs) and **Stages** (when it has a step kept) sit at the top of the side column. A ticket with
 nothing in its card (no subtasks, no session of PR Watch's before the handover) has no chevron, and a click shows it in
 the side column. The card of a ticket shows the question

@@ -1,6 +1,7 @@
 //! The words of the fix session: `prw open | ack | not-mine | reply | comment | change | change-done | claim | unclaim |
 //! now | net-failed | post-replies | waiting | threads | resolve`. They parse the call and print the answer, one line each; what
 //! they do is in prw-fix (`threads` and `resolve` are a review session's, in prw-reviews).
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::settings::Repo;
@@ -72,7 +73,7 @@ pub fn run(
     };
     let on = (*repo, number(pr)?);
     let folder = args.flag("--folder");
-    let key = prw_push::key_of(repo, on.1);
+    let key = PrKey::new(*repo, on.1).to_string();
     match (word, rest) {
         ("open", []) => items::open(&ctx, &key),
         ("ack", ids) => items::ack(&mut ctx, &key, ids),

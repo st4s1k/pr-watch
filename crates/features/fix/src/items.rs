@@ -1,5 +1,6 @@
 //! The fix session's words about a PR's items and comments: `open`, `ack`, `not-mine` and `reply`. The session moves
 //! an item only while the fix job owns the PR; each word prints one line (`open`, one per open thing).
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::wire::{refused, Failure};
@@ -10,7 +11,6 @@ use prw_pr::items::{self, ItemRow, FIXED_AT, SAID};
 use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
 use prw_pr::seen;
-use prw_push::key_of;
 
 use crate::{finding, fix_job, message, place, staged};
 
@@ -240,7 +240,7 @@ pub fn reply(
     (id, text): (&str, &str),
     fix: Option<Fix>,
 ) -> Result<String, Failure> {
-    let key = key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     let Some(row) = item(ctx, &key, id)? else {
         return prw_push::reply::write(ctx, repo, number, id, text);
     };

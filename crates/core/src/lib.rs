@@ -29,6 +29,7 @@ pub mod pass;
 pub mod paths;
 pub mod plan;
 pub mod power;
+pub mod prkey;
 pub mod process;
 pub mod programs;
 pub mod reach;

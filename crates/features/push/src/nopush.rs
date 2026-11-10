@@ -3,6 +3,7 @@
 //! its job with nothing to push: the findings it fixed that way are done, and the replies it wrote go up now. With no
 //! finding fixed that way, only a reply that speaks of no change goes up: one that speaks of a change would point at
 //! a fix that is not on GitHub.
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::wire::{refused, Failure};
@@ -50,7 +51,8 @@ pub fn run(
     if fixed.is_empty() && written.is_empty() {
         return Err(nothing());
     }
-    let (name, number) = crate::split(key)?;
+    let pr_key: PrKey = key.parse()?;
+    let (name, number) = (pr_key.repo(), pr_key.number());
     if fixed.is_empty() && !bodyedit::edited(state_dir, name, number) {
         for reply in &written {
             if speaks_of_change(ctx, key, &reply.thread)? {

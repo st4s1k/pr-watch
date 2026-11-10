@@ -1,6 +1,7 @@
 //! The merged PRs' lines on the page: × takes one off the page (nothing on GitHub), Delete branch deletes its head
 //! branch on GitHub, and the two for many at once. A branch is deleted only when it is of the PR's own repo, still
 //! there, and no open PR is based on it or opened from it (GitHub would close that PR).
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::github::{Github, Wrote};
@@ -118,10 +119,7 @@ fn delete_one(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Answer {
 }
 
 fn asked(request: &Value) -> Option<String> {
-    Some(prw_push::key_of(
-        request["repo"].as_str()?,
-        request["pr"].as_u64()?,
-    ))
+    Some(PrKey::new(request["repo"].as_str()?, request["pr"].as_u64()?).to_string())
 }
 
 fn one(request: &Value, act: &mut dyn FnMut(&str) -> Answer) -> Answer {

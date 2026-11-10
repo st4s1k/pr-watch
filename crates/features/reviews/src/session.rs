@@ -1,12 +1,12 @@
 //! The words a review session runs, as `prw review <word> <repo> <pr>`: claim, start-pass, heartbeat, threads, resolve,
 //! hide, post, release, status and tidy. `end-pass` is in `endpass`. Each answers a line or more; a refusal is one line.
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::github::{Facts, Github, Inline, Thread};
 use prw_core::settings::{self, Repo};
 use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::Ctx;
-use prw_push::key_of;
 use serde_json::Value;
 
 use crate::claim::{self, Claim};
@@ -27,7 +27,7 @@ fn held(ctx: &Ctx, key: &str, session: &str) -> Result<Claim, Failure> {
 
 /// The PR as GitHub says it, if a pass may review it: open, not yours, not a Not-reviewed one unless asked.
 fn reviewable(state_dir: &Path, repo: &Repo, number: u64, full: bool) -> Result<Facts, Failure> {
-    let key = key_of(&repo.name, number);
+    let key = PrKey::new(&repo.name, number).to_string();
     let facts = Github::find()
         .and_then(|github| github.pr(repo, number).facts())
         .map_err(refused)?;
@@ -54,7 +54,7 @@ pub fn claim_pr(
     number: u64,
     (session, head, full): (&str, Option<&str>, bool),
 ) -> Said {
-    let key = key_of(&repo.name, number);
+    let key = PrKey::new(&repo.name, number).to_string();
     let facts = reviewable(state_dir, repo, number, full)?;
     let head = head.unwrap_or(&facts.head);
     claim::take(
@@ -75,7 +75,7 @@ pub fn start_pass(
     number: u64,
     (session, full): (&str, bool),
 ) -> Said {
-    let key = key_of(&repo.name, number);
+    let key = PrKey::new(&repo.name, number).to_string();
     let facts = reviewable(state_dir, repo, number, full)?;
     // a pass for news takes the head its earlier pass reviewed
     let news = !pass::news(ctx, &key)?.is_empty();
@@ -159,7 +159,7 @@ pub fn heartbeat(
     beat: &Beat,
 ) -> Said {
     let session = beat.session;
-    let key = key_of(&repo.name, number);
+    let key = PrKey::new(&repo.name, number).to_string();
     held(ctx, &key, session)?;
     let mut lock = claim::lock(ctx.conn, &key)?
         .filter(|lock| lock.session == session)
@@ -233,7 +233,7 @@ pub fn hide(repo: &Repo, number: u64, review: &str) -> Said {
 
 /// The findings of the pass, one comments review: never a change request, never an approval.
 pub fn post(ctx: &mut Ctx, repo: &Repo, number: u64, session: &str, file: &str) -> Said {
-    let key = key_of(&repo.name, number);
+    let key = PrKey::new(&repo.name, number).to_string();
     let claim = held(ctx, &key, session)?;
     let text = std::fs::read_to_string(file)
         .map_err(|why| usage(format!("{file} cannot be read: {why}")))?;
@@ -275,7 +275,7 @@ pub fn release(
     repo: &Repo,
     (number, session): (u64, &str),
 ) -> Said {
-    let key = key_of(&repo.name, number);
+    let key = PrKey::new(&repo.name, number).to_string();
     let held = claim::held(ctx.conn, &key, ctx.now)?.filter(|claim| claim.session == session);
     if held.is_some() && !endpass::pending(ctx, &key) {
         runs::stopped(ctx, &key, false);
@@ -321,9 +321,10 @@ pub fn status(ctx: &Ctx, key: &str) -> Result<String, Failure> {
 pub fn sweep(ctx: &mut Ctx, state_dir: &Path) -> usize {
     let mut off = 0;
     for (key, lock) in claim::locks(ctx.conn).unwrap_or_default() {
-        let Some((repo, number)) = prw_push::split(&key)
+        let Some((repo, number)) = key
+            .parse::<PrKey>()
             .ok()
-            .and_then(|(name, number)| Some((settings::repo(state_dir, name)?, number)))
+            .and_then(|pr| Some((settings::repo(state_dir, pr.repo())?, pr.number())))
         else {
             continue;
         };

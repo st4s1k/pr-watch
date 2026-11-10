@@ -1,6 +1,7 @@
 //! The findings of a private review kept as items of the PR (kind finding): the item holds the state, a note beside it
 //! holds what the card shows (where, the point, the problem, the fix, how bad).
 use prw_core::keep;
+use prw_core::prkey::PrKey;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::items::{self, mark_of, ItemRow, DETAIL};
@@ -74,7 +75,8 @@ pub fn debating_lines(ctx: &Ctx, key: &str) -> Result<String, Failure> {
     if rows.is_empty() {
         return Ok(String::new());
     }
-    let (repo, number) = prw_push::split(key)?;
+    let pr_key: PrKey = key.parse()?;
+    let (repo, number) = (pr_key.repo(), pr_key.number());
     let mut text = String::from(
         "debating: your session answered these findings. Check each answer as you checked the code, then give your verdict on each:\n",
     );

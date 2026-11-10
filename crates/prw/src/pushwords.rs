@@ -2,6 +2,7 @@
 //! parse the call and print the answer; what they do is in prw-push.
 use std::path::Path;
 
+use prw_core::prkey::PrKey;
 use prw_core::table::Registry;
 use prw_core::wire::{self, refused, usage, Args, Reply};
 use prw_core::{clock, keep, paths, settings, store};
@@ -167,7 +168,7 @@ pub fn switch(state_dir: &Path, key: &str, name: &str, value: &str) -> Reply {
                 "usage: prw switch <repo#pr> auto_push|auto_fix|auto_rebase|auto_merge|solve_conflicts on|off",
             )),
         };
-    prw_push::key_of_word(key)?;
+    key.parse::<PrKey>()?;
     keep::put_switch(&mut open(state_dir)?, key, name, on)?;
     Ok(format!("{key}: {name} {value}\n"))
 }

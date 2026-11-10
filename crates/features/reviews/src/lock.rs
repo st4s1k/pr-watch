@@ -155,10 +155,7 @@ pub fn refresh(
 
 /// The lock is off already: its review is dismissed or gone, or its PR is no longer open.
 fn off_already(repo: &Repo, number: u64, lock: &Lock) -> bool {
-    Github::find()
-        .and_then(|github| github.pr(repo, number).facts())
-        .is_ok_and(|facts| !facts.open)
-        || dismissed_by_hand(repo, number, lock)
+    Github::find().is_ok_and(|github| github.pr(repo, number).review_off(&lock.id))
 }
 
 /// The final body, then the dismissal; the lock's record goes only when both were taken. A lock that is off already

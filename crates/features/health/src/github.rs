@@ -1,12 +1,9 @@
 //! Can gh sign in on each host, and does each watched repo read? One look each, through gh.
-use std::time::Duration;
-
-use prw_core::gh::{Failed, Gh};
+use prw_core::gh::Failed;
+use prw_core::github::Github;
 use prw_core::settings;
 
 use crate::Problem;
-
-const LIMIT: Duration = Duration::from_secs(15);
 
 fn said(failure: Failed) -> String {
     match failure {
@@ -15,11 +12,10 @@ fn said(failure: Failed) -> String {
     }
 }
 
-#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn problems(state_dir: &std::path::Path) -> Vec<Problem> {
     let repos = settings::watched(state_dir);
-    let gh = match Gh::find() {
-        Ok(gh) => gh,
+    let github = match Github::find() {
+        Ok(github) => github,
         Err(why) => return vec![Problem::new("gh", why)],
     };
     let mut hosts: Vec<&str> = repos.iter().map(|repo| repo.host_or_default()).collect();
@@ -31,9 +27,8 @@ pub fn problems(state_dir: &std::path::Path) -> Vec<Problem> {
     let mut found = Vec::new();
     let mut out = Vec::new();
     for host in hosts {
-        let args: Vec<String> = ["api", "user", "--jq", ".login"].map(String::from).to_vec();
-        match gh.call(host, &args, LIMIT) {
-            Ok(reply) if !reply.out.trim().is_empty() => out.push(host),
+        match github.look(host, &["api", "user", "--jq", ".login"]) {
+            Ok(login) if !login.trim().is_empty() => out.push(host),
             Ok(_) => found.push(Problem::new(
                 &format!("login:{host}"),
                 format!("gh is not logged in on {host}"),
@@ -50,19 +45,18 @@ pub fn problems(state_dir: &std::path::Path) -> Vec<Problem> {
         .iter()
         .filter(|repo| out.contains(&repo.host_or_default()))
         .collect();
-    let gh = &gh;
+    let github = &github;
     let misses: Vec<Option<Problem>> = std::thread::scope(|scope| {
         let looks: Vec<_> = readable
             .iter()
             .map(|repo| {
                 scope.spawn(move || {
-                    let args: Vec<String> = vec![
-                        "api".into(),
-                        format!("repos/{}", repo.repo),
-                        "--jq".into(),
-                        ".full_name".into(),
-                    ];
-                    gh.call(repo.host_or_default(), &args, LIMIT)
+                    let path = format!("repos/{}", repo.repo);
+                    github
+                        .look(
+                            repo.host_or_default(),
+                            &["api", &path, "--jq", ".full_name"],
+                        )
                         .err()
                         .map(|why| {
                             Problem::new(

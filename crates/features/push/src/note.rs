@@ -36,7 +36,8 @@ pub fn post_kept(ctx: &mut Ctx, repo: &Repo, key: &str) {
     let Ok((_, number)) = crate::split(key) else {
         return;
     };
-    match post::comment(repo, number, &format!("{MARKER}\n{text}")) {
+    let again = keep::note_get(ctx.conn, PUSH_NOTE_DUE, key).is_ok_and(|due| due.is_some());
+    match post::comment(repo, number, &format!("{MARKER}\n{text}"), again) {
         Ok(()) => {
             let _ = keep::note_del(ctx.conn, PUSH_NOTE, key);
             let _ = keep::note_del(ctx.conn, PUSH_NOTE_DUE, key);

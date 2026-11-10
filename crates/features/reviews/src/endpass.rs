@@ -299,10 +299,13 @@ fn verdict(
         _ => return Ok(false),
     };
     let old = claim::note(ctx.conn, key).map_err(|why| why.line)?;
-    let id = Github::find()?
-        .pr(repo, number)
-        .review(event, head, &body, &[])
-        .landed()?;
+    let github = Github::find()?;
+    let pr = github.pr(repo, number);
+    let wrote = match event {
+        "APPROVE" => pr.approve(head),
+        _ => pr.review(event, head, &body, &[]),
+    };
+    let id = wrote.landed()?;
     let carried = end.verdict == "comment";
     if carried {
         let triage = claim::Triage { id, review: true };

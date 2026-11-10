@@ -54,8 +54,42 @@ pub fn ticket_draft(state_dir: &Path, rest: &[&str]) -> Reply {
     )
 }
 
-/// `prw read list | <address> | pr <repo> <n> [diff <from-line> | range <old> <new> | file <path>] | prs [all|<repo>] | ticket <KEY> | board [open|<words>] | log <repo> [<path>]
-/// | code <repo> <pattern> | code <repo> show <path>`; `read refs` is the settings'.
+/// Each read: its form in a kind's `read` word (the guard's table) and how it is called, in the usage's order.
+const READS: [(&str, &str); 9] = [
+    ("list", "list"),
+    ("/api/", "<address>"),
+    (
+        "pr",
+        "pr <repo> <n> [diff <from-line> | range <old> <new> | file <path>]",
+    ),
+    ("prs", "prs [all|<repo>]"),
+    ("ticket", "ticket <KEY>"),
+    ("board", "board [open|<words>]"),
+    ("log", "log <repo> [<path>]"),
+    ("code", "code <repo> <pattern> | code <repo> show <path>"),
+    ("refs", "refs ..."),
+];
+
+/// The usage of `prw read` for the calling session's kind: only the reads its kind may run, so the line never points a
+/// session at a read the guard refuses (a review session tried `list`, a chat's). A terminal sees them all.
+fn read_usage(kind: Option<prw_core::session::Kind>) -> String {
+    let forms = kind
+        .and_then(|kind| {
+            prw_guard::spec(kind)
+                .words
+                .iter()
+                .find(|word| word.name == "read")
+        })
+        .map(|word| word.forms);
+    let calls: Vec<&str> = READS
+        .iter()
+        .filter(|(form, _)| forms.is_none_or(|forms| forms.contains(form)))
+        .map(|(_, call)| *call)
+        .collect();
+    format!("usage: prw read {}", calls.join(" | "))
+}
+
+/// `prw read <one of READS>`; `read refs` is the settings'.
 pub fn read(state_dir: &Path, rest: &[&str]) -> Reply {
     match rest {
         ["list"] => Ok(prw_reads::addresses::list()),
@@ -64,7 +98,9 @@ pub fn read(state_dir: &Path, rest: &[&str]) -> Reply {
             if status == 200 {
                 Ok(body)
             } else if status == 404 || status == 405 {
-                Err(usage(format!("{path} is not an address a chat reads; `prw read list` names them")))
+                Err(usage(format!(
+                    "{path} is not an address a chat reads; `prw read list` names them"
+                )))
             } else {
                 Err(refused(format!("{path} answered {status}: {body}")))
             }
@@ -83,6 +119,12 @@ pub fn read(state_dir: &Path, rest: &[&str]) -> Reply {
         ["log", repo, path] => prw_reads::github::log(state_dir, repo, Some(path)),
         ["code", repo, "show", path] => prw_reads::github::show(state_dir, repo, path),
         ["code", repo, pattern] => prw_reads::github::code(state_dir, repo, pattern),
-        _ => Err(usage("usage: prw read list | <address> | pr <repo> <n> [diff <from-line> | range <old> <new> | file <path>] | prs [all|<repo>] | ticket <KEY> | board [open|<words>] | log <repo> [<path>] | code <repo> <pattern> | code <repo> show <path> | refs ...")),
+        _ => {
+            let kind = conn(state_dir)
+                .ok()
+                .and_then(|conn| prw_sessions::record::get(&conn, &session()).ok().flatten())
+                .map(|record| record.kind);
+            Err(usage(read_usage(kind)))
+        }
     }
 }

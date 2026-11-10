@@ -112,6 +112,7 @@ mod push_refused;
 mod pushes;
 mod python_gone;
 mod read_pr_head;
+mod read_usage;
 mod rebase_unsaved;
 mod release_cut;
 mod reply_answered;

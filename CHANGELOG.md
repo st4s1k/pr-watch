@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A review session's `prw read` usage names only its own reads
+- **Fixed** A review session no longer tries `prw read list` and lands a warning in Errors. The usage line of
+  `prw read` named `list`, `<address>`, `ticket` and `board` to every session. It now names only the reads the
+  calling session's kind may run. A chat and a terminal still see them all.
+
 ## v1.338.13 · 2026-11-10
 
 ### A fix session writes its description file to its scratchpad, not to `/tmp`

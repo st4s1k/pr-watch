@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use prw_core::git::Git;
+use prw_core::github::Github;
 use prw_core::jira::Jira;
 use prw_core::session::client;
 use prw_core::store::Connection;
@@ -63,25 +64,19 @@ fn parent_repos(state_dir: &Path, conn: &Connection, parent: &str) -> Vec<String
 }
 
 /// True when the PR changed a file that is not documentation; gh failing says no.
-#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn changes_code(state_dir: &Path, repo: &str, number: &str) -> bool {
-    let (Some(watched), Ok(gh)) = (settings::repo(state_dir, repo), prw_core::gh::Gh::find())
-    else {
+    let (Some(watched), Ok(github), Ok(number)) = (
+        settings::repo(state_dir, repo),
+        Github::find(),
+        number.parse::<u64>(),
+    ) else {
         return false;
     };
-    let args = [
-        "api".to_string(),
-        format!("repos/{}/pulls/{number}/files", watched.repo),
-        "--jq".into(),
-        ".[].filename".into(),
-    ];
-    gh.call(&watched.host, &args, std::time::Duration::from_secs(30))
-        .map(|reply| {
-            reply.out.lines().any(|file| {
-                !(file.ends_with(".md") || file.starts_with("docs/") || file.ends_with(".txt"))
-            })
+    github.pr(&watched, number).files().is_ok_and(|files| {
+        files.iter().any(|file| {
+            !(file.ends_with(".md") || file.starts_with("docs/") || file.ends_with(".txt"))
         })
-        .unwrap_or(false)
+    })
 }
 
 /// The text of the ticket's first prompt: what it is, where it works, and your instructions for that repo.

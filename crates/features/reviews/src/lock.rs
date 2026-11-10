@@ -3,15 +3,15 @@
 //! record of what the pass did.
 use std::path::Path;
 
+use prw_core::github::{Github, Standing};
 use prw_core::settings::Repo;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 
 use crate::claim::{self, Lock};
-use crate::github::Standing;
 use crate::lockbody::{self, Ended, Running};
 use crate::passsteps::{self, Ending, Pass};
-use crate::{github, lockqa, plan, runs};
+use crate::{lockqa, plan, runs};
 
 /// The six steps of a review.
 pub const STEPS: [&str; 6] = prw_pr::lockline::STEPS;
@@ -119,7 +119,10 @@ pub fn put_up(
         ..Lock::default()
     };
     let body = running(conn, key, &lock, now, state_dir)?;
-    lock.id = github::review(repo, number, "REQUEST_CHANGES", head, &body, &[])?;
+    lock.id = Github::find()?
+        .pr(repo, number)
+        .review("REQUEST_CHANGES", head, &body, &[])
+        .landed()?;
     claim::put_lock(conn, key, &lock).map_err(line)?;
     Ok(lock)
 }
@@ -127,7 +130,7 @@ pub fn put_up(
 /// The lock's review as someone left it by hand: dismissed or gone. Never written on again.
 fn dismissed_by_hand(repo: &Repo, number: u64, lock: &Lock) -> bool {
     matches!(
-        github::standing(repo, number, &lock.id),
+        Github::find().and_then(|github| github.pr(repo, number).standing(&lock.id)),
         Ok(Standing::Dismissed | Standing::Gone)
     )
 }
@@ -140,12 +143,11 @@ pub fn refresh(
     (now, state_dir): (i64, &Path),
 ) -> Result<(), String> {
     if !dismissed_by_hand(repo, number, lock) {
-        github::edit(
-            repo,
-            number,
-            &lock.id,
-            &running(conn, key, lock, now, state_dir)?,
-        )?;
+        let body = running(conn, key, lock, now, state_dir)?;
+        Github::find()?
+            .pr(repo, number)
+            .edit_review(&lock.id, &body)
+            .landed()?;
     }
     lock.at = now;
     claim::put_lock(conn, key, lock).map_err(line)
@@ -153,7 +155,9 @@ pub fn refresh(
 
 /// The lock is off already: its review is dismissed or gone, or its PR is no longer open.
 fn off_already(repo: &Repo, number: u64, lock: &Lock) -> bool {
-    github::facts(repo, number).is_ok_and(|facts| !facts.open)
+    Github::find()
+        .and_then(|github| github.pr(repo, number).facts())
+        .is_ok_and(|facts| !facts.open)
         || dismissed_by_hand(repo, number, lock)
 }
 
@@ -171,12 +175,10 @@ pub fn take_off(
         prw_core::log::action(&format!("{key}: the lock was off already: record dropped"));
         return claim::drop_lock(conn, key).map_err(line);
     }
-    github::edit(
-        repo,
-        number,
-        &lock.id,
-        &finished(conn, key, lock, now, (state_dir, early))?,
-    )?;
-    github::dismiss(repo, number, &lock.id, OFF)?;
+    let body = finished(conn, key, lock, now, (state_dir, early))?;
+    let github = Github::find()?;
+    let pr = github.pr(repo, number);
+    pr.edit_review(&lock.id, &body).landed()?;
+    pr.dismiss(&lock.id, OFF).landed()?;
     claim::drop_lock(conn, key).map_err(line)
 }

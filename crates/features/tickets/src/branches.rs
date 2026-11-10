@@ -4,24 +4,16 @@
 //! A branch names a key when the key stands in it on its own, in any case: "API-12-void" and "feature/api-12" do;
 //! "API-120" and "XSBK-12" do not.
 use std::path::Path;
-use std::time::Duration;
 
-use prw_core::gh::{Failed, Gh};
+use prw_core::github::Github;
 use prw_core::keep;
-use prw_core::settings::{self, Repo};
+use prw_core::settings;
 use prw_core::store::Connection;
 use prw_errors::Report;
 use serde_json::{json, Value};
 
 use crate::read;
 
-const QUERY: &str = "query($owner: String!, $name: String!, $key: String!) { repository(owner: $owner, name: $name) \
-    { refs(refPrefix: \"refs/heads/\", query: $key, first: 100) { nodes { name } } } }";
-const LIST: &str = "query($owner: String!, $name: String!, $after: String) { repository(owner: $owner, name: $name) \
-    { refs(refPrefix: \"refs/heads/\", first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { name } } } }";
-const LIMIT: Duration = Duration::from_secs(30);
-/// Calls per repo at most: 2000 branches.
-const PAGES: usize = 20;
 const NOTE: &str = "ticket-branches";
 
 /// True when `key` stands on its own in `branch`: not inside a longer word or number, in any case.
@@ -37,88 +29,18 @@ pub fn names(branch: &str, key: &str) -> bool {
 
 /// `<repo>: <branch>` for each branch of the watched repos that names `key`; an error when a repo cannot be asked (the
 /// answer is then unknown, not none).
-#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn naming(state_dir: &Path, key: &str) -> Result<Vec<String>, String> {
-    let gh = Gh::find()?;
+    let github = Github::find()?;
     let mut found = Vec::new();
     for repo in settings::watched(state_dir) {
-        let (owner, name) = repo.repo.split_once('/').unwrap_or(("", &repo.repo));
-        let args = [
-            "api".to_string(),
-            "graphql".into(),
-            "-f".into(),
-            format!("query={QUERY}"),
-            "-f".into(),
-            format!("owner={owner}"),
-            "-f".into(),
-            format!("name={name}"),
-            "-f".into(),
-            format!("key={key}"),
-        ];
-        let reply = gh
-            .call(&repo.host, &args, LIMIT)
-            .map_err(|failed| match failed {
-                Failed::TimedOut => format!("GitHub did not answer for {}", repo.name),
-                Failed::Said(why) => why,
-            })?;
-        let page: Value = serde_json::from_str(&reply.out)
-            .map_err(|why| format!("GitHub's answer for {} is no JSON: {why}", repo.name))?;
-        let nodes = page["data"]["repository"]["refs"]["nodes"].as_array();
         found.extend(
-            nodes
-                .into_iter()
-                .flatten()
-                .filter_map(|node| node["name"].as_str())
+            github
+                .branches_named(&repo, key)
+                .map_err(|why| format!("{}: {why}", repo.name))?
+                .iter()
                 .filter(|branch| names(branch, key))
                 .map(|branch| format!("{}: {branch}", repo.name)),
         );
-    }
-    Ok(found)
-}
-
-fn failed(repo: &Repo, failed: Failed) -> String {
-    match failed {
-        Failed::TimedOut => format!("GitHub did not answer for {}", repo.name),
-        Failed::Said(why) => why,
-    }
-}
-
-/// Every branch name of `repo`, `PAGES` pages at most.
-fn all_of(gh: &Gh, repo: &Repo) -> Result<Vec<String>, String> {
-    let (owner, name) = repo.repo.split_once('/').unwrap_or(("", &repo.repo));
-    let mut found = Vec::new();
-    let mut after = String::new();
-    for _ in 0..PAGES {
-        let mut args = vec![
-            "api".to_string(),
-            "graphql".into(),
-            "-f".into(),
-            format!("query={LIST}"),
-            "-f".into(),
-            format!("owner={owner}"),
-            "-f".into(),
-            format!("name={name}"),
-        ];
-        if !after.is_empty() {
-            args.extend(["-f".into(), format!("after={after}")]);
-        }
-        let reply = gh
-            .call(&repo.host, &args, LIMIT)
-            .map_err(|why| failed(repo, why))?;
-        let page: Value = serde_json::from_str(&reply.out)
-            .map_err(|why| format!("GitHub's answer for {} is no JSON: {why}", repo.name))?;
-        let refs = &page["data"]["repository"]["refs"];
-        found.extend(
-            refs["nodes"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|node| node["name"].as_str().map(String::from)),
-        );
-        match refs["pageInfo"]["endCursor"].as_str() {
-            Some(cursor) if refs["pageInfo"]["hasNextPage"] == true => after = cursor.into(),
-            _ => break,
-        }
     }
     Ok(found)
 }
@@ -177,7 +99,6 @@ fn had(before: &Value, repo: &str, keys: &[&str]) -> Vec<(String, String)> {
 
 /// The check's look: every branch of every watched repo that names a ticket of the read that is not done, kept. A repo
 /// that cannot be read keeps the branches it had; the line says which.
-#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn look(state_dir: &Path, conn: &mut Connection, data: &Value) -> Vec<String> {
     let keys: Vec<&str> = read::all(data)
         .into_iter()
@@ -188,7 +109,7 @@ pub fn look(state_dir: &Path, conn: &mut Connection, data: &Value) -> Vec<String
     let mut lines = Vec::new();
     let mut found: serde_json::Map<String, Value> = serde_json::Map::new();
     for repo in settings::watched(state_dir) {
-        let listed = Gh::find().and_then(|gh| all_of(&gh, &repo));
+        let listed = Github::find().and_then(|github| github.branches(&repo));
         let source = format!("tickets:branches:{}", repo.name);
         let named = match listed {
             Ok(listed) => {

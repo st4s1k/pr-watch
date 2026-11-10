@@ -7,14 +7,13 @@
 use std::collections::HashSet;
 use std::path::Path;
 
+use prw_core::github::Github;
 use prw_core::settings::Repo;
 use prw_core::{log, paths};
 use prw_errors::Report;
 use prw_pr::lockline;
 use prw_pr::picture::Picture;
 use serde_json::Value;
-
-use crate::github;
 
 const GONE: &str = "the Stale-main guard left pr-watch";
 const SOURCE: &str = "guard";
@@ -188,10 +187,13 @@ fn counted(kinds: &[&str]) -> String {
 /// (the repo is swept again at the next check); Err: why it did not go through.
 fn tidy(repo: &Repo, number: u64) -> Result<bool, String> {
     let at = format!("{} PR {number}", repo.name);
-    let (released, waits) = holds(&github::listed(repo, number)?, &repo.me);
+    let github = Github::find()?;
+    let pr = github.pr(repo, number);
+    let (released, waits) = holds(&pr.reviews()?, &repo.me);
     if !released.is_empty() {
         for id in &released {
-            github::dismiss(repo, number, &id.to_string(), &format!("released: {GONE}"))?;
+            pr.dismiss(&id.to_string(), &format!("released: {GONE}"))
+                .landed()?;
         }
         let ids: Vec<String> = released.iter().map(u64::to_string).collect();
         log::action(&format!(
@@ -199,10 +201,10 @@ fn tidy(repo: &Repo, number: u64) -> Result<bool, String> {
             ids.join(", ")
         ));
     }
-    let found = github::nodes(repo, number)?;
+    let found = pr.nodes()?;
     let folds = stale(&found, &repo.me);
     for (id, _) in &folds {
-        prw_push::hide::minimize(repo, id)?;
+        github.minimize(repo, id).landed()?;
     }
     if !folds.is_empty() {
         let kinds: Vec<&str> = folds.iter().map(|(_, kind)| *kind).collect();

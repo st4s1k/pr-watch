@@ -6,6 +6,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use prw_core::github::{Github, Thread};
 use prw_core::settings::Repo;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{keep, log};
@@ -17,10 +18,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::claim;
 use crate::closes;
-use crate::github::Thread;
 use crate::level::{self, Level};
 use crate::runs::{self, Ended, How};
-use crate::{github, lock, pass};
+use crate::{lock, pass};
 
 const END: &str = "review-end";
 const ANSWER: Duration = Duration::from_secs(25);
@@ -250,7 +250,7 @@ fn post_all(
     if let Some(held) = held.filter(|held| held.session == end.session) {
         lock::take_off(ctx.conn, at, &held, (ctx.now, state_dir), end.no_mark)?;
     }
-    let facts = github::facts(repo, number)?;
+    let facts = Github::find()?.pr(repo, number).facts()?;
     if facts.open {
         let level = level::of(state_dir, &repo.name, &end.author);
         let mut carried = false;
@@ -286,7 +286,7 @@ fn verdict(
             "COMMENT",
             framed(
                 head,
-                Thread::any_open(&github::threads(repo, number)?, &repo.me),
+                Thread::any_open(&Github::find()?.pr(repo, number).threads()?, &repo.me),
                 end.note.as_deref().unwrap_or(""),
             ),
         ),
@@ -299,7 +299,10 @@ fn verdict(
         _ => return Ok(false),
     };
     let old = claim::note(ctx.conn, key).map_err(|why| why.line)?;
-    let id = github::review(repo, number, event, head, &body, &[])?;
+    let id = Github::find()?
+        .pr(repo, number)
+        .review(event, head, &body, &[])
+        .landed()?;
     let carried = end.verdict == "comment";
     if carried {
         let triage = claim::Triage { id, review: true };
@@ -336,9 +339,11 @@ fn triage_note(
     head: &str,
     text: &str,
 ) -> Result<(), String> {
-    let open = Thread::any_open(&github::threads(repo, number)?, &repo.me);
+    let pr_github = Github::find()?;
+    let pr = pr_github.pr(repo, number);
+    let open = Thread::any_open(&pr.threads()?, &repo.me);
     let old = claim::note(ctx.conn, key).map_err(|why| why.line)?;
-    let id = github::note(repo, number, &framed(head, open, text))?;
+    let id = pr.note(&framed(head, open, text)).landed()?;
     let triage = claim::Triage { id, review: false };
     claim::put_note(ctx.conn, key, &triage).map_err(|why| why.line)?;
     triage.replace(old, repo, number)

@@ -1,37 +1,21 @@
 //! What Save asks GitHub: each repo readable with gh on its host, and gh logged in as the right login on each host (a
 //! wrong login would post reviews and comments under another name).
 use std::collections::BTreeMap;
-use std::time::Duration;
 
-use prw_core::gh::{Failed, Gh};
+use prw_core::github::Github;
 use serde_json::{json, Map, Value};
-
-const LIMIT: Duration = Duration::from_secs(20);
-
-#[allow(clippy::disallowed_methods)] // stray until github-owner
-fn call(host: &str, args: &[&str]) -> Result<String, String> {
-    let args: Vec<String> = args.iter().map(ToString::to_string).collect();
-    Gh::find()?
-        .call(host, &args, LIMIT)
-        .map(|reply| reply.out)
-        .map_err(|failed| match failed {
-            Failed::TimedOut => "gh did not answer in time".into(),
-            Failed::Said(text) => text.chars().take(160).collect(),
-        })
-}
 
 /// The account gh posts as on `host`.
 pub fn login_of(host: &str) -> Result<String, String> {
-    call(host, &["api", "user", "--jq", ".login"]).map(|out| out.trim().to_string())
+    Github::find()?.login(host)
 }
 
 /// None when gh can read owner/repo on host, else the error.
 pub fn readable(host: &str, repo: &str) -> Option<String> {
-    call(
-        host,
-        &["api", &format!("repos/{repo}"), "--jq", "{n: .full_name}"],
-    )
-    .err()
+    match Github::find() {
+        Ok(github) => github.unreadable(host, repo),
+        Err(why) => Some(why),
+    }
 }
 
 /// Errors of a clean config: `{field: text}`.

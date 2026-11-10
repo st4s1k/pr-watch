@@ -474,12 +474,20 @@ pub fn at_once(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     if n > now && request["ack"].as_bool() != Some(true) {
         let title = format!("Add another {worker} worker?");
         let sub = format!("{n} reviews would run at the same time, each using your Claude usage.");
+        // Rust keeps no memory of a review yet: the cost says "not known yet" (mb null) until it does
+        let past = n > rules::ALWAYS_PAST;
+        let costs = if past {
+            json!([{"reviews": rules::reviews_in(queue), "mb": null, "of": null}])
+        } else {
+            json!([])
+        };
         return Said {
             ok: false,
             message: title.clone(),
             extra: json!({"ask": {
                 "title": title, "sub": sub, "text": sub,
                 "queue": queue, "n": n, "yes": "Add a worker",
+                "costs": costs, "least": rules::COST_LEAST, "always": past, "past": rules::ALWAYS_PAST,
             }}),
         };
     }

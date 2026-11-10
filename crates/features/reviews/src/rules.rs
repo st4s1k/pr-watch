@@ -113,3 +113,14 @@ pub fn worker(queue: &str) -> Option<&'static str> {
 pub const MOST: u64 = AT_ONCE_MOST;
 /// A raise to more workers than this asks, with its cost, even when "add" is the kept answer.
 pub const ALWAYS_PAST: u64 = 4;
+/// Fewer reviews than this known: a cost says "not known yet".
+pub const COST_LEAST: u64 = 3;
+
+/// The queue's reviews in words, for the cost line.
+pub fn reviews_in(queue: &str) -> &'static str {
+    if queue == "mine" {
+        "private reviews of your PRs"
+    } else {
+        "PR reviews"
+    }
+}

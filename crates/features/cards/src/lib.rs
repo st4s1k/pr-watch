@@ -3,6 +3,7 @@
 //! `prw cards --json`.
 mod calls;
 mod diagram;
+mod github;
 mod map;
 mod merged;
 mod mergeline;

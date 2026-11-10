@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The page shows the rules row, the worker question's cost and the last try again
+- **Fixed** A repo's own Auto review switch shows in the Rules list again, as "Auto review switch on · Settings › Repos".
+- **Fixed** Raising a queue past 4 workers asks with a cost line. It says "not known yet" until PR Watch keeps what a review used.
+- **Fixed** When GitHub cannot be read, the cover shows the time of the last try, and each repo says why it failed.
+
 ## v1.332.1 · 2026-11-10
 
 ### My PRs are listed by their last activity on GitHub

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
 
-pub use crate::process::{says_network, Failed, Reply};
+pub use crate::process::{Failed, Reply};
 
 /// Where gh lives when it is not on PATH.
 const PLACES: [&str; 4] = [

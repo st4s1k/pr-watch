@@ -7,6 +7,7 @@
 use std::path::Path;
 
 use prw_core::clock;
+use prw_core::github::{Github, Wrote};
 use prw_core::settings::{self, Repo};
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
@@ -15,8 +16,6 @@ use prw_pr::engine::{Ctx, REBASED_SAME};
 use prw_pr::picture::{Picture, Review};
 use prw_pr::pictures::open_keys;
 use serde_json::Value;
-
-use crate::gh;
 
 const ASKED: &str = "asked";
 const AGAIN: &str = "asked-again";
@@ -75,14 +74,12 @@ fn not_asked(state_dir: &Path, key: &str, why: &str) {
     prw_errors::report(state_dir, &error);
 }
 
-/// The login asked to review, or why not.
-fn request(repo: &Repo, number: &str, login: &str) -> Result<bool, String> {
-    let path = format!("repos/{}/pulls/{number}/requested_reviewers", repo.repo);
-    let reviewer = format!("reviewers[]={login}");
-    match gh::call(repo, &["api", "-X", "POST", &path, "-f", &reviewer]) {
-        Ok(_) => Ok(true),
-        Err(failed) if gh::unanswered(&failed) => Err(gh::said(&failed)),
-        Err(_) => Ok(false),
+/// The login asked to review: true when asked, false when GitHub refused the request, or why not when it gave no answer.
+fn request(repo: &Repo, number: u64, login: &str) -> Result<bool, String> {
+    match Github::find()?.pr(repo, number).request_reviewers(&[login]) {
+        Wrote::Done(_) | Wrote::Already => Ok(true),
+        Wrote::Unsure(why) | Wrote::Unreached(why) => Err(why.to_string()),
+        Wrote::Refused(_) => Ok(false),
     }
 }
 
@@ -90,8 +87,7 @@ fn request(repo: &Repo, number: &str, login: &str) -> Result<bool, String> {
 fn reviewers(repo: &Repo, since: &str) -> Result<Vec<String>, String> {
     let query = format!("query={SEARCH}");
     let filter = format!("q=repo:{} is:pr is:merged merged:>={since}", repo.repo);
-    let out = gh::call(repo, &["api", "graphql", "-f", &query, "-f", &filter])
-        .map_err(|failed| gh::said(&failed))?;
+    let out = Github::find()?.read(repo, &["api", "graphql", "-f", &query, "-f", &filter])?;
     let found: Value = serde_json::from_str(&out).unwrap_or_default();
     let mut logins: Vec<String> = found["data"]["search"]["nodes"]
         .as_array()
@@ -126,8 +122,10 @@ fn in_turn(logins: Vec<String>, last: &str) -> Vec<String> {
     order
 }
 
-fn number(key: &str) -> &str {
-    key.split_once('#').map_or("", |(_, number)| number)
+fn number(key: &str) -> u64 {
+    key.split_once('#')
+        .and_then(|(_, number)| number.parse().ok())
+        .unwrap_or_default()
 }
 
 /// A PR prw sees with nobody asked: one reviewer, once. One GitHub asked, or a person reviewed, is asked already.

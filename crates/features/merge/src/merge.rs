@@ -7,14 +7,13 @@
 use std::collections::HashSet;
 use std::path::Path;
 
+use prw_core::github::{Github, Wrote};
 use prw_core::settings;
 use prw_core::wire::{refused, Failure};
 use prw_core::{door, keep, log};
 use prw_pr::done;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::pictures::open_keys;
-
-use crate::gh;
 
 /// The note of why GitHub refused a PR's merge.
 pub const REFUSED: &str = "refused";
@@ -65,37 +64,23 @@ fn one(ctx: &mut Ctx, state_dir: &Path, key: &str, job: &str) -> Result<Turn, Fa
     if !prw_errors::login::confirmed(state_dir, &repo) {
         return Ok(Turn::Waits);
     }
-    let how = format!("--{}", settings::merge_method(state_dir));
-    let args = [
-        "pr",
-        "merge",
-        &number.to_string(),
-        "-R",
-        &repo.repo,
-        &how,
-        "--match-head-commit",
-        &picture.head,
-    ];
-    match gh::call(&repo, &args) {
-        Ok(_) => {
+    let method = settings::merge_method(state_dir);
+    let github = Github::find().map_err(refused)?;
+    match github.pr(&repo, number).merge(method, &picture.head) {
+        Wrote::Done(_) | Wrote::Already => {
             keep::note_del(ctx.conn, REFUSED, key)?;
-            log::action(&format!(
-                "{key}: merged #{number} · {}",
-                how.trim_start_matches('-')
-            ));
+            log::action(&format!("{key}: merged #{number} · {method}"));
             if let Err(why) = prw_push::hide::after_merge(&repo, number) {
                 log::action(&format!("{key}: old notes not hidden: {why}"));
             }
             done::apply(ctx, key, "merged", job)?;
             Ok(Turn::Merged)
         }
-        Err(failed) if gh::unanswered(&failed) => Err(refused(format!(
-            "not merged, GitHub did not answer: {}",
-            gh::said(&failed)
-        ))),
-        Err(failed) => {
-            let why = gh::said(&failed);
-            keep::note_put(ctx.conn, REFUSED, key, &why)?;
+        Wrote::Unsure(why) | Wrote::Unreached(why) => {
+            Err(refused(format!("not merged, GitHub did not answer: {why}")))
+        }
+        Wrote::Refused(why) => {
+            keep::note_put(ctx.conn, REFUSED, key, &why.to_string())?;
             log::action(&format!("{key}: not merged: {why}"));
             done::apply(ctx, key, "refused", job)?;
             Ok(Turn::Refused)

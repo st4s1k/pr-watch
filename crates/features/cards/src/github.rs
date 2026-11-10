@@ -27,7 +27,7 @@ pub struct Failing {
 
 fn kind_of(why: &str) -> &'static str {
     let why = why.to_lowercase();
-    if prw_core::process::says_network(&why) {
+    if prw_core::reach::says_network(&why) {
         return "offline";
     }
     KINDS

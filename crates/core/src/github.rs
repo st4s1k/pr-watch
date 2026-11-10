@@ -13,6 +13,7 @@ use crate::settings::Repo;
 mod account;
 mod branches;
 mod create;
+mod merge;
 mod reviews;
 mod state;
 mod threads;

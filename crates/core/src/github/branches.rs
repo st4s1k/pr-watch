@@ -1,7 +1,7 @@
 //! The branches of a repo on origin, as GitHub's GraphQL lists them.
 use serde_json::Value;
 
-use super::Github;
+use super::{Github, Wrote};
 use crate::settings::Repo;
 
 const NAMED: &str = "query($owner: String!, $name: String!, $key: String!) { repository(owner: $owner, name: $name) \
@@ -56,6 +56,50 @@ impl Github {
         }
         Ok(found)
     }
+
+    /// The open PRs on `branch`: based on it or opened from it, by number.
+    pub fn open_prs_on(&self, repo: &Repo, branch: &str) -> Result<Vec<String>, String> {
+        let owner = repo.repo.split('/').next().unwrap_or_default();
+        let quoted = encode(branch, false);
+        let mut found = Vec::new();
+        for side in [format!("base={quoted}"), format!("head={owner}:{quoted}")] {
+            let path = format!("repos/{}/pulls?state=open&{side}&per_page=10", repo.repo);
+            let out = self.read(repo, &["api", &path, "--jq", ".[].number"])?;
+            found.extend(out.split_whitespace().map(String::from));
+        }
+        found.sort();
+        found.dedup();
+        Ok(found)
+    }
+
+    /// The branch deleted on GitHub; one gone already is `Already`.
+    pub fn delete_branch(&self, repo: &Repo, branch: &str) -> Wrote {
+        let path = format!(
+            "repos/{}/git/refs/heads/{}",
+            repo.repo,
+            encode(branch, true)
+        );
+        match self.write(repo, &["api", "-X", "DELETE", &path]) {
+            Wrote::Refused(why) if why.0.to_lowercase().contains(MISSING) => Wrote::Already,
+            other => other,
+        }
+    }
+}
+
+/// What GitHub answers when the branch to delete is not there.
+const MISSING: &str = "reference does not exist";
+
+/// Percent-encoded for a URL's query (or, with `slashes`, a path that keeps its `/`).
+fn encode(text: &str, slashes: bool) -> String {
+    text.bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                char::from(byte).to_string()
+            }
+            b'/' if slashes => "/".into(),
+            other => format!("%{other:02X}"),
+        })
+        .collect()
 }
 
 fn names(refs: &Value) -> Vec<String> {

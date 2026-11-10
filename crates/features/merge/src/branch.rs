@@ -3,19 +3,17 @@
 //! there, and no open PR is based on it or opened from it (GitHub would close that PR).
 use std::path::Path;
 
+use prw_core::github::{Github, Wrote};
 use prw_core::settings;
 use prw_core::{door, keep, log};
 use prw_pr::engine::{Ctx, PR};
 use serde_json::{json, Value};
-
-use crate::gh;
 
 /// The notes of a merged PR: taken off the page, and its branch deleted.
 pub const GONE: &str = "merged-gone";
 pub const DELETED: &str = "branch-deleted";
 /// What GitHub answered when it refused to delete the branch (until it is deleted).
 pub const REFUSED: &str = "branch-refused";
-const MISSING: &str = "reference does not exist";
 
 type Answer = (u16, Value);
 
@@ -49,35 +47,6 @@ fn remove_one(ctx: &mut Ctx, key: &str) -> Answer {
     }
 }
 
-/// Percent-encoded for a URL's query (or, with `slashes`, a path that keeps its `/`).
-fn encode(text: &str, slashes: bool) -> String {
-    text.bytes()
-        .map(|byte| match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                char::from(byte).to_string()
-            }
-            b'/' if slashes => "/".into(),
-            other => format!("%{other:02X}"),
-        })
-        .collect()
-}
-
-/// The open PRs on `branch`: based on it or opened from it.
-fn open_on(repo: &settings::Repo, branch: &str) -> Result<Vec<String>, String> {
-    let owner = repo.repo.split('/').next().unwrap_or_default();
-    let quoted = encode(branch, false);
-    let mut found = Vec::new();
-    for side in [format!("base={quoted}"), format!("head={owner}:{quoted}")] {
-        let path = format!("repos/{}/pulls?state=open&{side}&per_page=10", repo.repo);
-        let out = gh::call(repo, &["api", &path, "--jq", ".[].number"])
-            .map_err(|failed| gh::said(&failed))?;
-        found.extend(out.split_whitespace().map(String::from));
-    }
-    found.sort();
-    found.dedup();
-    Ok(found)
-}
-
 fn delete_one(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Answer {
     if let Err(answer) = merged(ctx, key) {
         return answer;
@@ -102,7 +71,11 @@ fn delete_one(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Answer {
             format!("{branch} lives in a fork: delete it there"),
         );
     }
-    match open_on(&repo, &branch) {
+    let github = match Github::find() {
+        Ok(github) => github,
+        Err(why) => return said(502, false, format!("{branch} not deleted: {why}")),
+    };
+    match github.open_prs_on(&repo, &branch) {
         Err(why) => {
             return said(
                 502,
@@ -123,18 +96,11 @@ fn delete_one(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Answer {
         }
         Ok(_) => {}
     }
-    let path = format!(
-        "repos/{}/git/refs/heads/{}",
-        repo.repo,
-        encode(&branch, true)
-    );
-    let told = match gh::call(&repo, &["api", "-X", "DELETE", &path]) {
-        Ok(_) => format!("Deleted {branch} on GitHub"),
-        Err(failed) if gh::said(&failed).to_lowercase().contains(MISSING) => {
-            format!("{branch} was already deleted on GitHub")
-        }
-        Err(failed) => {
-            let why = gh::said(&failed);
+    let told = match github.delete_branch(&repo, &branch) {
+        Wrote::Done(_) => format!("Deleted {branch} on GitHub"),
+        Wrote::Already => format!("{branch} was already deleted on GitHub"),
+        Wrote::Unsure(why) | Wrote::Unreached(why) | Wrote::Refused(why) => {
+            let why = why.to_string();
             let _ = keep::note_put(ctx.conn, REFUSED, key, &why);
             return said(502, false, format!("{branch} not deleted: {why}"));
         }

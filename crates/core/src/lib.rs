@@ -30,6 +30,7 @@ pub mod plan;
 pub mod power;
 pub mod process;
 pub mod programs;
+pub mod reach;
 pub mod session;
 pub mod settings;
 pub mod store;

@@ -6,6 +6,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::reach::{reach, says_network, Reach};
+
 const LOOK: Duration = Duration::from_millis(20);
 
 static HALTED: AtomicBool = AtomicBool::new(false);
@@ -43,29 +45,15 @@ pub enum Failed {
     Said(String),
 }
 
-/// What gh says when the network is gone.
-const NETWORK: [&str; 11] = [
-    "error connecting",
-    "dial tcp",
-    "no such host",
-    "could not resolve",
-    "connection refused",
-    "connection reset",
-    "network is unreachable",
-    "i/o timeout",
-    "timed out",
-    "tls handshake",
-    "unable to connect",
-];
-
-/// True when a failure's words say the network is gone: a timeout, DNS, a refused or reset connection. A pause, not an
-/// error.
-pub fn says_network(why: &str) -> bool {
-    let why = why.to_lowercase();
-    NETWORK.iter().any(|words| why.contains(words))
-}
-
 impl Failed {
+    /// How far the call got: one that went past its limit was killed.
+    pub fn reach(&self) -> Reach {
+        match self {
+            Failed::TimedOut => Reach::Lost,
+            Failed::Said(why) => reach(why),
+        }
+    }
+
     /// True when the call failed because the network is gone.
     pub fn is_network(&self) -> bool {
         match self {

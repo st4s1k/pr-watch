@@ -4,8 +4,9 @@ use std::collections::{HashMap, HashSet};
 use std::thread;
 use std::time::Duration;
 
-use prw_core::gh::{says_network, Gh};
+use prw_core::gh::Gh;
 use prw_core::process;
+use prw_core::reach::says_network;
 use prw_core::settings::{self, Repo};
 use prw_core::store::Connection;
 use prw_core::table::Registry;

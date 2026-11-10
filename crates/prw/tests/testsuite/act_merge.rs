@@ -161,3 +161,22 @@ fn a_merge_github_refuses_shows_its_why_and_is_not_marked_merged() {
     );
     assert_eq!(state(&s), "merge_refused");
 }
+
+#[test]
+fn a_merge_stopped_with_its_check_is_no_refusal_and_waits_for_the_next_check() {
+    let s = start(ON);
+    github(
+        &s,
+        quiet,
+        ("gh was stopped: its check ran past its limit", 1),
+    );
+    check(&s);
+    assert_eq!(merges(&s).len(), 1);
+    assert_eq!(
+        state(&s),
+        "merging",
+        "it may have landed: the next check reads it, it is not kept as refused"
+    );
+    check(&s);
+    assert_eq!(merges(&s).len(), 2, "the next check tries it again");
+}

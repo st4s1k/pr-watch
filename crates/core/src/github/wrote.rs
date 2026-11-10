@@ -1,8 +1,8 @@
 //! How one write to GitHub ended, parsed once from what `gh` said.
 use std::fmt;
 
-use crate::gh::{says_network, Failed};
-use crate::process::STOPPED;
+use crate::gh::Failed;
+use crate::reach::Reach;
 
 /// Why a write did not land, on one line.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,23 +48,14 @@ pub(super) fn said(failed: &Failed) -> String {
     }
 }
 
-/// The words of a call that may have reached GitHub before its answer was lost.
-const MAY_HAVE_LANDED: [&str; 3] = ["timed out", "i/o timeout", "connection reset"];
-
-/// What a failed write is: killed or answer lost (`Unsure`), never left this Mac (`Unreached`), or an answer (`Refused`).
+/// What a failed write is: killed or answer lost (`Unsure`), never left this Mac or turned away (`Unreached`), or an
+/// answer (`Refused`).
 pub(super) fn classify(failed: Failed) -> Wrote {
     let why = Why(said(&failed));
-    let low = why.0.to_lowercase();
-    match failed {
-        Failed::TimedOut => Wrote::Unsure(why),
-        Failed::Said(_) if low.contains(STOPPED) => Wrote::Unsure(why),
-        Failed::Said(_) if MAY_HAVE_LANDED.iter().any(|words| low.contains(words)) => {
-            Wrote::Unsure(why)
-        }
-        Failed::Said(_) if low.contains("cannot run") || says_network(&low) => {
-            Wrote::Unreached(why)
-        }
-        Failed::Said(_) => Wrote::Refused(why),
+    match failed.reach() {
+        Reach::Lost => Wrote::Unsure(why),
+        Reach::Offline | Reach::Turned => Wrote::Unreached(why),
+        Reach::Answered => Wrote::Refused(why),
     }
 }
 

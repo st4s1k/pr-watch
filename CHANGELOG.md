@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### One list of what "it never reached GitHub" sounds like, and the merge's GitHub calls in `Github`
+
+- **Changed** Nothing changes for you, except one case. A merge stopped with its check, because the check ran past
+  its limit, is no longer shown as "Merge refused". It stays in Merging, and the next check tries it again.
+- **Changed** `gh` and `git` failures are read by one list of words, not three. A 404 page that names a URL with
+  "network" in it, or a 504, no longer counts as the network being gone.
+- **Changed** A push stopped with its check is tried again at the next check. So is a reviewer asked while `gh` is
+  missing. Before, both were kept as refused.
+
 ## v1.336.5 · 2026-11-10
 
 ### The reviews, reads, Jira states, settings, first run and tickets ask GitHub through `Github`

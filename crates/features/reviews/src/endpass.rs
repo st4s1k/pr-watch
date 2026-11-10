@@ -251,7 +251,7 @@ fn post_all(
             ));
         }
         if let Some(text) = &end.note {
-            triage_note(ctx, at, text)?;
+            triage_note(ctx, at, &end.head, text)?;
         }
     }
     if !end.no_mark {
@@ -284,14 +284,37 @@ fn verdict(
     claim::offer(ctx.conn, key, offer).map_err(|why| why.line)
 }
 
+/// The note's first line is PR Watch's: the head, and "Nothing outstanding." when no thread of ours is open. The
+/// session's file goes under it.
+fn framed(head: &str, open: bool, text: &str) -> String {
+    let short: String = head.chars().take(7).collect();
+    let first = if open {
+        format!("**Triage: head `{short}`.**")
+    } else {
+        format!("**Triage: head `{short}`.** Nothing outstanding.")
+    };
+    match text.trim() {
+        "" => first,
+        under => format!("{first}\n\n{under}"),
+    }
+}
+
 /// The triage note is the last thing on the PR; the one before it is deleted.
 fn triage_note(
     ctx: &mut Ctx,
     (repo, number, key): (&Repo, u64, &str),
+    head: &str,
     text: &str,
 ) -> Result<(), String> {
+    let open = github::threads(repo, number)?.iter().any(|thread| {
+        thread.resolved_by.is_none()
+            && thread
+                .comments
+                .first()
+                .is_some_and(|(author, _)| *author == repo.me)
+    });
     let old = claim::note(ctx.conn, key).map_err(|why| why.line)?;
-    let id = github::note(repo, number, text)?;
+    let id = github::note(repo, number, &framed(head, open, text))?;
     claim::put_note(ctx.conn, key, &id).map_err(|why| why.line)?;
     if let Some(old) = old.filter(|old| *old != id) {
         github::delete_comment(repo, &old)?;
@@ -326,4 +349,38 @@ fn review_over(ctx: &mut Ctx, key: &str, word: &str) -> Result<(), Failure> {
         done::apply(ctx, key, word, &kept.job)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::framed;
+
+    #[test]
+    fn the_triage_note_starts_with_the_line_pr_watch_builds_and_the_sessions_file_goes_under_it() {
+        let head = "abc1234def5678";
+        assert_eq!(
+            framed(head, false, "Fixed in `def5678`.\n"),
+            "**Triage: head `abc1234`.** Nothing outstanding.\n\nFixed in `def5678`."
+        );
+        assert_eq!(
+            framed(head, false, ""),
+            "**Triage: head `abc1234`.** Nothing outstanding."
+        );
+        assert_eq!(
+            framed(head, true, "Fix the guard."),
+            "**Triage: head `abc1234`.**\n\nFix the guard."
+        );
+    }
+
+    #[test]
+    fn the_built_first_line_passes_the_writing_check() {
+        for open in [true, false] {
+            let note = framed("abc1234def", open, "");
+            let (lines, _) = prw_writing::report("note", &note);
+            assert!(
+                !lines.iter().any(|l| l.contains("unslop 13")),
+                "{note}: {lines:?}"
+            );
+        }
+    }
 }

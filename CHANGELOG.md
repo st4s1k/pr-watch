@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The review lock and the triage note are PR Watch's words
+
+- **Fixed** The review's progress line shows `@Transactional` and `List<Order>` as plain text. Before, a session's
+  `--detail` or `--waiting` reached the lock unchecked, so `List<Order>` broke the drawing and `@Transactional`
+  mentioned a user.
+- **Changed** `prw review end-pass` writes the triage note's first line itself. It names the head (`abc1234`) and says
+  "Nothing outstanding." when no thread of yours is open. The session's file goes under it.
+
 ## v1.333.0 · 2026-11-10
 
 ### The review lock opens what the review checked once it is done

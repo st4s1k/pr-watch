@@ -7,7 +7,7 @@
 //! it. Each comment is posted once with its one footer.
 use crate::common;
 
-use common::ghworld::answer;
+use common::ghworld::{answer, no_threads};
 use common::server::Server;
 use common::PRW;
 use serde_json::{json, Value};
@@ -42,6 +42,7 @@ fn world(s: &Sandbox) {
             answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}".into()),
             answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}".into()),
             answer(&["api", "repos/acme/orders/issues/301/comments"], &[], "7001\n".into()),
+            no_threads(),
         ]})
         .to_string(),
     );

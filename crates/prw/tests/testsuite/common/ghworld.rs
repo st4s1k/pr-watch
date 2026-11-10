@@ -114,6 +114,16 @@ pub fn mine(number: u32, (head, branch, base): (&str, &str, &str), merge: &str) 
 }
 
 /// The answer to the read of a thread just before a reply is posted in it: nothing new there.
+/// The PR's review threads, none yet: what `end-pass` reads to head its triage note.
+pub fn no_threads() -> Value {
+    answer(
+        &["api", "graphql"],
+        &["reviewThreads(first: 100)"],
+        json!({"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": []}}}}})
+            .to_string(),
+    )
+}
+
 pub fn thread_quiet() -> Value {
     answer(
         &["api", "graphql"],

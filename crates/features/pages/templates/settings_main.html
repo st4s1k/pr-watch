@@ -8,7 +8,7 @@
   <div class="path"><span class="plab">Config file</span> <span class="pfile">{{ config_path }}</span></div>
   <div class="actions" id="foot-{{ section.key }}">{% include "settings_foot.html" %}</div>
   {% else %}
-  <form id="form-{{ section.key }}" hx-post="/settings/{{ section.key }}/check?t={{ token }}" hx-trigger="input changed delay:300ms, change, submit" hx-swap="none">
+  <form id="form-{{ section.key }}" hx-post="/settings/{{ section.key }}/check?t={{ token }}" hx-trigger="input changed, change, submit" hx-sync="this:replace" hx-disinherit="hx-sync" hx-swap="none">
     <input type="hidden" name="find" value="{{ find }}">
     <div class="problems" id="strays-{{ section.key }}"{% if not strays %} hidden{% endif %} role="alert">{% for stray in strays %}<div>{{ stray }}</div>{% endfor %}</div>
     {% if find and not first and not advanced %}<p class="empty">No setting here matches “{{ find }}”.</p>{% endif %}

@@ -75,16 +75,49 @@ fn shown(seconds: i64) -> (String, &'static str, bool) {
     (number, "60", tenths * 6 == seconds)
 }
 
-/// The field for `value` (seconds as text): its presets with the one in force, and the number and unit when the value
-/// is no preset. A value that is no number shows as it is, in no preset.
-pub fn view(kind: &str, value: &str) -> Value {
-    let seconds = value.trim().parse::<i64>().ok().filter(|s| *s >= 0);
-    let listed = presets(kind);
-    let known = seconds.is_some_and(|s| listed.iter().any(|(at, ..)| *at == s));
-    let choices: Vec<Value> = listed
+/// Whether `kind`'s list has a preset of `seconds`.
+pub fn is_preset(kind: &str, seconds: i64) -> bool {
+    presets(kind).iter().any(|(at, ..)| *at == seconds)
+}
+
+/// The list's choices: the presets and each saved custom value no preset has, by seconds. A custom value reads as its
+/// number and unit, with no hover words.
+fn choices(kind: &str, seconds: Option<i64>, custom: &[i64]) -> Vec<(i64, Value)> {
+    let mut all: Vec<(i64, Value)> = presets(kind)
         .iter()
-        .map(|(at, name, title)| json!({"v": at.to_string(), "l": name, "t": title, "on": seconds == Some(*at)}))
+        .map(|(at, name, title)| {
+            (
+                *at,
+                json!({"v": at.to_string(), "l": name, "t": title, "on": seconds == Some(*at)}),
+            )
+        })
         .collect();
+    for at in custom.iter().filter(|at| !is_preset(kind, **at)) {
+        let (number, unit, exact) = shown(*at);
+        let unit = if unit == "3600" { "h" } else { "min" };
+        // a value the number cannot say exactly is named in seconds, so two such values never read the same
+        let name = if exact {
+            format!("{number} {unit}")
+        } else {
+            format!("{at} s")
+        };
+        all.push((
+            *at,
+            json!({"v": at.to_string(), "l": name, "t": "", "on": seconds == Some(*at)}),
+        ));
+    }
+    all.sort_by_key(|(at, _)| *at);
+    all.dedup_by_key(|(at, _)| *at);
+    all
+}
+
+/// The field for `value` (seconds as text): its presets and the custom values saved before, with the one in force, and
+/// the number and unit when the value is in neither. A value that is no number shows as it is, in no choice.
+pub fn view(kind: &str, value: &str, custom: &[i64]) -> Value {
+    let seconds = value.trim().parse::<i64>().ok().filter(|s| *s >= 0);
+    let listed = choices(kind, seconds, custom);
+    let known = seconds.is_some_and(|s| listed.iter().any(|(at, _)| *at == s));
+    let choices: Vec<Value> = listed.into_iter().map(|(_, choice)| choice).collect();
     let (number, unit, exact) = match seconds {
         Some(s) if !known => shown(s),
         _ => (String::new(), "60", true),
@@ -99,7 +132,7 @@ mod tests {
 
     #[test]
     fn a_value_with_no_preset_reads_other_in_the_unit_that_makes_it_whole() {
-        let one = view("check", "90");
+        let one = view("check", "90", &[]);
         assert_eq!(
             (
                 one["other"].clone(),
@@ -108,7 +141,7 @@ mod tests {
             ),
             (json!(true), json!("1.5"), json!("60"))
         );
-        let two = view("check", "7200");
+        let two = view("check", "7200", &[]);
         assert_eq!(
             (
                 two["other"].clone(),
@@ -117,7 +150,7 @@ mod tests {
             ),
             (json!(true), json!("2"), json!("3600"))
         );
-        let preset = view("check", "300");
+        let preset = view("check", "300", &[]);
         assert_eq!(
             (preset["other"].clone(), preset["number"].clone()),
             (json!(false), json!(""))
@@ -127,7 +160,7 @@ mod tests {
 
     #[test]
     fn a_value_that_is_not_whole_seconds_of_a_tenth_says_so() {
-        assert!(!view("update", "100")["exact"].as_bool().unwrap());
-        assert!(view("update", "420")["exact"].as_bool().unwrap());
+        assert!(!view("update", "100", &[])["exact"].as_bool().unwrap());
+        assert!(view("update", "420", &[])["exact"].as_bool().unwrap());
     }
 }

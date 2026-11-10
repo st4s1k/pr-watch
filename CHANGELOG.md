@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Settings fields remember your intervals, check as you type and keep help under them
+
+- **Added** "Check PRs every" and "Merged PRs stay for" list the last three custom values you saved, next to their
+  presets. A value in neither still reads Other.
+- **Changed** A field's red text shows as you type, with the same words Save gives. The 300 ms pause is gone.
+- **Changed** A field's help is one dim line under it. **More** opens the rest in place. The "?" stays on section
+  headings and "What these may never do".
+
 ## v1.339.1 · 2026-11-11
 
 ### `reviews` no longer depends on `tickets`

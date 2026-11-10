@@ -87,7 +87,7 @@ fn a_field_shows_what_is_saved_is_checked_as_you_type_and_save_shows_after_a_cha
     let (_s, server) = started();
     let reply = page(&server, "/settings/checking");
     assert_eq!(reply.code, 200, "{}", reply.body);
-    // What is saved is chosen; a value no preset has reads Other, with its number; help sits behind a "?".
+    // What is saved is chosen; a value no preset has reads Other, with its number; help is a line under the field.
     assert!(
         reply
             .body
@@ -97,9 +97,9 @@ fn a_field_shows_what_is_saved_is_checked_as_you_type_and_save_shows_after_a_cha
         "{}",
         reply.body
     );
-    assert!(reply.body.contains(
-        r#"<span class="swhelp" tabindex="0" role="button" aria-label="What it does">?<span class="tip">"#
-    ));
+    assert!(reply
+        .body
+        .contains(r#"<div class="fhelp">How often the watcher looks at your PRs."#));
     assert!(reply.body.contains(r#"name="notifications.on""#));
     assert!(
         !reply.body.contains("id=\"save-checking\""),
@@ -202,6 +202,65 @@ fn save_writes_config_json_and_undo_puts_the_last_save_back() {
     assert_eq!(
         fs::read_to_string(s.state().join("config.json")).unwrap(),
         before
+    );
+    server.stop();
+}
+
+#[test]
+fn a_custom_interval_saved_once_stays_in_its_list_after_a_preset_is_picked() {
+    let (_s, server) = started();
+    for seconds in ["420", "300"] {
+        let saved = post(
+            &server,
+            "/settings/checking/save",
+            &[("check_interval", seconds)],
+        );
+        assert!(saved.body.contains("Saved."), "{}", saved.body);
+    }
+    let checking = page(&server, "/settings/checking").body;
+    assert!(
+        checking.contains(r#"<option value="420" title="">7 min</option>"#)
+            && checking.contains(r#"<option value="other" hidden>Other</option>"#),
+        "{checking}"
+    );
+    for seconds in ["7200", "3600"] {
+        let saved = post(
+            &server,
+            "/settings/general/save",
+            &[("merged_keep", seconds)],
+        );
+        assert!(saved.body.contains("Saved."), "{}", saved.body);
+    }
+    let general = page(&server, "/settings/general").body;
+    assert!(
+        general.contains(r#"<option value="7200" title="">2 h</option>"#),
+        "{general}"
+    );
+    server.stop();
+}
+
+#[test]
+fn a_list_remembers_the_last_three_custom_values_and_never_the_after_hours_one() {
+    let (_s, server) = started();
+    for seconds in ["420", "450", "480", "510"] {
+        post(
+            &server,
+            "/settings/checking/save",
+            &[("check_interval", seconds), ("after_hours_interval", "540")],
+        );
+    }
+    let checking = page(&server, "/settings/checking").body;
+    let listed =
+        |seconds: &str| checking.contains(&format!(r#"<option value="{seconds}" title="""#));
+    assert!(
+        !listed("420") && listed("450") && listed("480") && listed("510"),
+        "{checking}"
+    );
+    // The after-hours list keeps the presets only.
+    assert_eq!(
+        checking.matches(r#"<option value="540""#).count(),
+        0,
+        "{checking}"
     );
     server.stop();
 }

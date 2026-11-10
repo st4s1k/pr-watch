@@ -2,6 +2,8 @@
 //! developing, packed in a release), the live reload of the open page and the page's small memory.
 mod claude;
 mod claudedefault;
+mod custom;
+mod docspage;
 mod interval;
 mod jiralogin;
 mod jirastatuses;

@@ -8,10 +8,11 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Form, Router};
 use prw_core::{clock, jira, memory, paths, store};
-use prw_settings::{apply, defaults, file, undo, validate};
+use prw_settings::{apply, defaults, fields, file, undo, validate};
 use serde_json::{json, Map, Value};
 
 use crate::claudedefault::Claude;
+use crate::custom::CustomIntervals;
 use crate::look::Pages;
 use crate::repos;
 use crate::rules;
@@ -175,6 +176,7 @@ fn context(pages: &Pages, doc: Result<&Doc, &str>, page: &Page) -> Value {
         let (edited, _, _) = patched(doc, section, page.sent);
         let listed = tools::data(pages, section);
         let claude = Claude::read();
+        let custom = CustomIntervals::read(&pages.state_dir);
         let ask = Ask {
             doc,
             defaults: &defaults,
@@ -185,6 +187,7 @@ fn context(pages: &Pages, doc: Result<&Doc, &str>, page: &Page) -> Value {
             edited: &edited.raw,
             tools: &listed,
             claude: &claude,
+            custom: &custom,
         };
         view::build(section.key, &ask)
     });
@@ -216,7 +219,7 @@ fn context(pages: &Pages, doc: Result<&Doc, &str>, page: &Page) -> Value {
         "sections": nav, "find": page.find, "find_q": encode(page.find),
         "first": first, "advanced": advanced, "open": forced || is_open(pages, section),
         "broken": doc.err(), "changed": changed, "undo": can_undo || doc.is_err(), "note": page.note,
-        "strays": strays, "rule_rows": rule_rows, "grid": grid, "picked": true, "config_path": config_path(pages),
+        "strays": strays, "rules": fields::page().to_string(), "rule_rows": rule_rows, "grid": grid, "picked": true, "config_path": config_path(pages),
     })
 }
 
@@ -355,6 +358,15 @@ pub(crate) fn failed(
     render(pages, "settings_main.html", &page)
 }
 
+/// The custom intervals the save holds go in the page's memory. A failed write loses only the list entry: the config is
+/// saved already.
+fn remember_intervals(pages: &Pages, section: &Section, saved: &Value) {
+    let mut custom = CustomIntervals::read(&pages.state_dir);
+    if custom.keep_saved(section.key, saved) {
+        let _ = custom.save(&pages.state_dir);
+    }
+}
+
 /// Save: the section's changed fields are put in config.json as it is, checked and saved whole by prw-settings. A
 /// refused save writes nothing and shows the form as sent, each error under its field and the fold open.
 async fn save(
@@ -398,6 +410,7 @@ async fn save(
                 done["errors"].as_object().cloned().unwrap_or_default(),
             );
         }
+        remember_intervals(&pages, section, &next.raw);
         note = "Saved.".into();
     }
     if look {

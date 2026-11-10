@@ -43,8 +43,8 @@ same list at the end of My PRs ([a merged PR](../../using/cards/README.md#a-merg
 page, a list's Clear all every one of that list; Delete branch deletes its branch on GitHub, after it asks. Off: a
 PR leaves the page the moment it merges, and the check reads no merged PRs.
 
-Key `merged_keep`, default `86400` (1 day), in seconds; `0` is Off. Presets from 1 h to 1 week, or a number in min
-or h. Rule: at least 1 min, or Off.
+Key `merged_keep`, default `86400` (1 day), in seconds; `0` is Off. Presets from 1 h to 1 week, one of the last three custom
+values you saved, or a number in min or h. Rule: at least 1 min, or Off.
 
 ### Keep logs for (days)
 

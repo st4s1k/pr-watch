@@ -15,8 +15,8 @@ checks only when you press **Check now** (none at login, at install or on Power 
 until you ask. The next check starts this long after the last one ended, so checks never overlap. A new value
 applies from the next check.
 
-Key `check_interval`, default `60` (1 min), in seconds; `0` is Manual. Pick a preset (Manual, 1 min to 1 h) or
-type a number in min or h. Rule: at least 30 seconds, or Manual.
+Key `check_interval`, default `60` (1 min), in seconds; `0` is Manual. Pick a preset (Manual, 1 min to 1 h), one of the last three custom
+values you saved, or type a number in min or h. Rule: at least 30 seconds, or Manual.
 
 ### Notifications
 

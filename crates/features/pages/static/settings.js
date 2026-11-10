@@ -1,5 +1,5 @@
 // Settings' own script, a small island: the Rules rows (a drag within the rule's kind, Alt+Up and Alt+Down, add, remove,
-// what an answer hides), the Repos rows (add a typed or found repo, stop watching one) and the fold a link or the tour opens. The checks, the saves and the folds' memory are htmx's.
+// what an answer hides), the Repos rows (add a typed or found repo, stop watching one), a field's More and the fold a link or the tour opens. The checks, the saves and the folds' memory are htmx's.
 (() => {
   const box = () => document.getElementById("rules-box");
   const rows = () => [...document.querySelectorAll("#rules-box .ruleline")];
@@ -201,6 +201,15 @@
   window.prwatchReveal = reveal;
   addEventListener("hashchange", () => reveal(decodeURIComponent(location.hash.slice(1))));
   rows().forEach(shape);
+
+  // a field's More opens the rest of its help in place (a button, not <details>: the app's window is WebKit)
+  document.addEventListener("click", (e) => {
+    const more = e.target.closest?.(".fhelp .more");
+    if (!more) return;
+    const rest = document.getElementById(more.getAttribute("aria-controls"));
+    rest.hidden = !rest.hidden;
+    more.setAttribute("aria-expanded", String(!rest.hidden));
+  });
 
   // Search filters as you type: a pause in the typing sends it, and the cursor comes back to the end of the field
   const search = document.querySelector(".cfghead input[type=search]");

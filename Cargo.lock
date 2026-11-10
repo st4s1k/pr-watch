@@ -2118,7 +2118,6 @@ dependencies = [
 name = "prw-sessions"
 version = "0.1.0"
 dependencies = [
- "prw-cards",
  "prw-core",
  "prw-errors",
  "prw-guard",

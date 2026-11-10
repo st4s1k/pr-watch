@@ -5,10 +5,26 @@
 use std::path::Path;
 use std::process::Command;
 
-use prw_cards::Card;
-use prw_core::table::Registry;
 use prw_core::{keep, settings, store};
 use serde_json::Value;
+
+/// An open PR as the hook reads it: a plain value the hook's parent makes of the card PR Watch keeps of it.
+pub struct OpenPr {
+    pub key: String,
+    pub repo: String,
+    pub number: u64,
+    pub title: String,
+    /// Its state as the card says it.
+    pub word: String,
+    /// The owner as the table says it (`you`: it waits for you).
+    pub owner: String,
+    pub branch: String,
+    pub head: String,
+    /// You are its author.
+    pub mine: bool,
+    /// The ids of the private review's findings still open.
+    pub findings: Vec<String>,
+}
 
 /// `(host, owner/name)` of a git remote, lower case: `https://host/owner/name.git`, `ssh://git@host:22/owner/name`
 /// and `git@host:owner/name.git` all give the same.
@@ -56,11 +72,11 @@ pub(crate) fn repo_of(state_dir: &Path, folder: &str) -> Option<settings::Repo> 
 }
 
 /// What waits for you in `repo`.
-fn waiting(cards: &[Card], repo: &settings::Repo) -> String {
-    let mine: Vec<String> = cards
+fn waiting(prs: &[OpenPr], repo: &settings::Repo) -> String {
+    let mine: Vec<String> = prs
         .iter()
-        .filter(|card| card.repo == repo.name && card.open() && card.owner == "you")
-        .map(|card| format!("  {} {} · {}\n", card.key, card.pic.title, card.word))
+        .filter(|pr| pr.repo == repo.name && pr.owner == "you")
+        .map(|pr| format!("  {} {} · {}\n", pr.key, pr.title, pr.word))
         .collect();
     match mine.len() {
         0 => String::new(),
@@ -76,7 +92,7 @@ fn waiting(cards: &[Card], repo: &settings::Repo) -> String {
 fn findings(
     conn: &mut store::Connection,
     state_dir: &Path,
-    cards: &[Card],
+    prs: &[OpenPr],
     repo: &settings::Repo,
     folder: &str,
     session: &str,
@@ -85,37 +101,33 @@ fn findings(
         return String::new();
     }
     let branch = git(folder, &["symbolic-ref", "--short", "-q", "HEAD"]);
-    let Some(card) = cards.iter().find(|card| {
-        card.repo == repo.name
-            && card.open()
-            && card.pic.mine
-            && !branch.is_empty()
-            && card.pic.branch == branch
-    }) else {
+    let Some(pr) = prs
+        .iter()
+        .find(|pr| pr.repo == repo.name && pr.mine && !branch.is_empty() && pr.branch == branch)
+    else {
         return String::new();
     };
-    let open: Vec<&str> = card
-        .items
-        .iter()
-        .filter(|item| item.kind == "finding" && item.state == "open")
-        .map(|item| item.id.as_str())
-        .collect();
-    let told = format!("told:{session}:{}@{}", card.key, card.pic.head);
+    let told = format!("told:{session}:{}@{}", pr.key, pr.head);
     let heard = keep::serve_get(conn, &told).ok().flatten().is_some();
-    if open.is_empty() || heard || keep::serve_put(conn, &told, "1").is_err() {
+    if pr.findings.is_empty() || heard || keep::serve_put(conn, &told, "1").is_err() {
         return String::new();
     }
     format!(
         "PR Watch: {} ({}) has {} open finding(s) from the private review: {}. PR Watch's fix session works on them.\n",
-        card.key,
-        card.pic.title,
-        open.len(),
-        open.join(", ")
+        pr.key,
+        pr.title,
+        pr.findings.len(),
+        pr.findings.join(", ")
     )
 }
 
-/// What the hook prints for the hook's JSON `input`; nothing when the folder is not a clone of a watched repo.
-pub fn hook(state_dir: &Path, registry: &Registry, input: &str) -> String {
+/// What the hook prints for the hook's JSON `input`; nothing when the folder is not a clone of a watched repo. `open`
+/// reads the open PRs for it, asked only in such a clone.
+pub fn hook(
+    state_dir: &Path,
+    input: &str,
+    open: impl FnOnce(&store::Connection) -> Option<Vec<OpenPr>>,
+) -> String {
     let hook: Value = serde_json::from_str(input).unwrap_or_default();
     let folder = hook["cwd"].as_str().map_or_else(
         || {
@@ -136,15 +148,15 @@ pub fn hook(state_dir: &Path, registry: &Registry, input: &str) -> String {
     let Ok(mut conn) = store::open(&prw_core::paths::db(state_dir)) else {
         return String::new();
     };
-    let Ok(cards) = prw_cards::all(&conn, registry) else {
+    let Some(prs) = open(&conn) else {
         return String::new();
     };
     let start = hook["hook_event_name"] != "UserPromptSubmit";
     let list = if start {
-        waiting(&cards, &repo)
+        waiting(&prs, &repo)
     } else {
         String::new()
     };
-    list + &findings(&mut conn, state_dir, &cards, &repo, &folder, session)
-        + &crate::pulled::note(&mut conn, &cards, (&folder, session))
+    list + &findings(&mut conn, state_dir, &prs, &repo, &folder, session)
+        + &crate::pulled::note(&mut conn, &prs, (&folder, session))
 }

@@ -39,7 +39,7 @@ export type SessionWorld = WaitsWorld & {
   write(path: string, text: string): void
   read(path: string): string                        // '' when none
   claude(answer: string, label: string, args: string[], bin?: string): Promise<void>   // claude <args> (bin: agy) in its
-  // folder, until it ends; its stream through tools/live.mjs (the tmux pane, live.log, <answer> and its .sid, a
+  // folder, until it ends; its stream through board-window/src/cmds/livestream.rs (the tmux pane, live.log, <answer> and its .sid, a
   // conversation id for agy), its pid in <answer>.pid
   source(pool: Pool, stage?: string): string        // what this lane's or job's sessions run on now (settings --source), read each run
   agyNote: string                                   // runner/prompt-agy.md: what an Antigravity session is told more
@@ -56,7 +56,7 @@ export type SessionWorld = WaitsWorld & {
 
 // How a session ended: its result line ('' when none), its answer file, whether the account's usage limit, the
 // network or its login stopped it, and how long to wait for that limit (limitwait.ts)
-// and the model it ran on (the lane's; for "default" the one Claude Code said it started on, tools/live.mjs's
+// and the model it ran on (the lane's; for "default" the one Claude Code said it started on, board-window/src/cmds/livestream.rs's
 // <answer>.model, '' when none: the one more session is not asked when that was Opus already)
 export type SessionEnd = { result: string; answer: string; limited: boolean; fableLimit: boolean; offline: boolean; login: boolean; credit: boolean; limitWait: LimitWait
   model: string; stopped: boolean }   // fableLimit: the limit is Fable's alone, not the plan's; stopped: its STOP came while it waited to start again

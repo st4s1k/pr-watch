@@ -1,8 +1,8 @@
 // state/api-credit.json and the flag state/api-key.on, read and written (runner/ts/apicredit.ts says what is in it):
-// the board's switch (run-queue.sh api-credit on|off), a keyed session's cost, the fallback's "used up"
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+// the board's switch (run-queue.sh api-credit on|off) and the fallback's "used up"; a keyed session's cost is added in Rust (cmds/switches.rs)
+import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { parse, plus, turnedOn, usedUp } from './apicredit.ts'
+import { parse, turnedOn, usedUp } from './apicredit.ts'
 
 const file = (stateDir) => join(stateDir, 'api-credit.json')
 
@@ -25,11 +25,6 @@ export function setSwitch(stateDir, on, now = new Date()) {
   if (!on) return rmSync(flag, { force: true })
   save(stateDir, turnedOn(readCredit(stateDir), now.toISOString()))
   writeFileSync(flag, 'x')
-}
-
-// A keyed session cost <usd>: added while the switch is on
-export function spend(stateDir, usd, now = new Date()) {
-  if (existsSync(join(stateDir, 'api-key.on'))) save(stateDir, plus(readCredit(stateDir), usd, now.toISOString()))
 }
 
 // The credit ran out at <now>: the record says when (the flag is taken off by apikey.mjs)

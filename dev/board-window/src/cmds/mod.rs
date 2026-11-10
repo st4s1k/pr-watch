@@ -2,7 +2,7 @@
 // first), and what `prw-dev run <command>` runs for run-queue.sh, which forwards these names here so hooks and runners
 // change nothing. Each command is the twin of the node tool it replaced and writes the same files under the same locks
 // (runner/ts/records.mjs and the others the runners still use). The tools' own new Rust commands live here too (overlap).
-// `progress`, `health-check` and `tools-flight` are here too: node hands their words to this program (runner/ts/rusttool.mjs).
+// `progress`, `health-check`, `tools-flight` and `live` are here too: node hands their words to this program (runner/ts/rusttool.mjs).
 // Any other command is run-queue.sh's, which node runs.
 pub mod buildcost;
 pub mod devsetup;
@@ -14,6 +14,7 @@ pub mod groomcheck;
 pub mod healthcheck;
 pub mod lanemark;
 pub mod limitalert;
+pub mod livestream;
 pub mod mergedrivers;
 pub mod overlap;
 pub mod restart;
@@ -57,6 +58,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("progress", "[--since ISO|--all] [--peek] [--json] [--tests-job PATH] [--log PATH] [--gate PATH]", "/progress outside the dev board, for the progress skill: the same read as the board in plain lines; --json: what the runner reads; --peek: leave the look as it was."),
     ("health-check", "[--cached N]", "GitHub, Claude's servers and Claude's login asked at once, state/health.json written, one line printed. Exit 0 green, 1 red; --cached N: the file while it is younger than N s."),
     ("tools-flight", "<stage> [--item TITLE] [--note WORDS] [--link URL] [--branch NAME] [--by hand|runner] [--if STAGE] [--failed WHAT] [--to FILE]", "the tools item in flight, for the board: state/tools-flight.json written whole (a temp file, then a rename). Stage: build, check, merge, live, done or clear."),
+    ("live", "<answer file> [<label>]", "a headless Claude session's stream, read from stdin, as one line per step on the screen, in state/live.log and in <answer file>.live; its final answer goes in <answer file>."),
     ("usage", "[--series | --figures | --gate [POINTS] [--cost C] [--running R] | --session SID.. | --since ISO | --calibrate W F WEEK_RESET WINDOW_RESET]", "no argument: the units used, the week in words, per day, the biggest sessions and the builds' share; --series: the week every 15 minutes as JSON, for the devboard's chart; --figures: the Usage card's numbers as JSON; --gate: before a build, exit 2 and the words why when it waits for room (R: what the builds running still spend, C: this build's cost, both in % of the week); --session: the units of those sessions alone; --since: all use since a moment; --calibrate: what /usage says now, W % of the week, F % of the 5 h window and when each resets."),
 ];
 
@@ -141,6 +143,7 @@ pub fn main(args: &[String]) -> i32 {
         "progress" => return crate::progress::main(&[&[tools.display().to_string()], &args[1..]].concat()), // the tools folder first, then its words
         "health-check" => return healthcheck::main(&tools, &args[1..]), // exit 1 is red
         "tools-flight" => return toolsflight::main(&tools, &args[1..]),
+        "live" => return livestream::main(&tools, &args[1..]), // the stream on stdin; exit 1 on a call with no answer file
         "changelog-merge" | "ratchet-merge" => return mergedrivers::main(name, &args[1..]), // exit 1 is a conflict for git
         "egui-version" => return eguiversion::main(&tools, &args[1..]), // always 0, so the skill always loads
         _ => {}

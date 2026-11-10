@@ -11,6 +11,7 @@ use crate::parts::fact;
 use crate::read::{errors as errors_of, lanes, released, systems, tests_job};
 use crate::reader::errors::{ErrorRow, Errors, Kind as Decided, Outcome};
 use crate::reader::flight::InFlight;
+use crate::reader::releases::{Made, Release};
 use crate::reader::testsjob::Outcome as JobOutcome;
 use crate::links::{named, page};
 use crate::tables::{col, table, Cell, Col, Row, Table};
@@ -86,9 +87,7 @@ fn notes(b: &Board) -> Vec<Note> {
         let key = newest.map(|(id, at)| format!("back:{id}:{at}"));
         all.push(Note::keyed(key, format!("{back} error came back"), Tone::Warn));
     }
-    for x in released(r).rows.iter().take(2) {
-        all.push(Note::keyed(Some(format!("release:{}:{}", x.tag, x.at)), format!("Released {} at {}", x.tag, x.when), Tone::Good));
-    }
+    all.extend(release_notes(&released(r).rows, jiff::Timestamp::now().as_second()));
     // a system the daily run found red, one per system and sha (the maintainer, 2026-10-29: "I wanna see as much
     // progress as possible on mac first": told, not queued as a fix)
     for s in systems(r) {
@@ -97,6 +96,19 @@ fn notes(b: &Board) -> Vec<Note> {
     }
     all.retain(|n| !b.seen.has(&n.key));
     all
+}
+
+/// A note for each app and Ticket board release under 15 min old, with its titles (the Devboard's own update has its note above)
+fn release_notes(rows: &[Release], now: i64) -> Vec<Note> {
+    rows.iter()
+        .filter(|x| matches!(x.made, Made::PrWatch | Made::Ticketboard) && now - x.at < 15 * 60)
+        .map(|x| Note {
+            key: format!("release:{}:{}", x.tag, x.at),
+            words: format!("Released {} at {}", x.tag, x.when),
+            tone: Tone::Good,
+            lines: x.titles.clone(),
+        })
+        .collect()
 }
 
 /// Drawn only while there is something new: with nothing to show the card is not there (the maintainer, 2026-10-29: "I
@@ -299,5 +311,25 @@ fn state(x: &ErrorRow) -> String {
         "came back".into()
     } else {
         x.status.words()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(made: Made, minutes: i64) -> Release {
+        Release { made, tag: "v1".into(), at: 10_000 - minutes * 60, when: "x".into(), titles: vec!["A title".into()], sha: String::new() }
+    }
+
+    #[test]
+    fn only_new_app_and_ticketboard_releases_are_noted() {
+        for made in [Made::PrWatch, Made::Ticketboard] {
+            let got = release_notes(&[row(made, 5)], 10_000);
+            assert_eq!(got.len(), 1);
+            assert_eq!(got[0].lines, ["A title"]);
+            assert!(release_notes(&[row(made, 20)], 10_000).is_empty());
+        }
+        assert!(release_notes(&[row(Made::Devboard, 1)], 10_000).is_empty());
     }
 }

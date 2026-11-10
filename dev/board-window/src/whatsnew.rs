@@ -1,56 +1,138 @@
 // What the devboard tells after it updated (the maintainer, 2026-11-05: "would be nice to se what's chaged somewhere"). At
-// start the window reads the last commit it showed from state/.board-built, writes its own, and lists the subjects of the
-// program commits between them (the window files stamp.rs counts) as one note in Notifications. A commit subject is the queue
-// item's title. No file before is no note, as the app's first install has no What's new.
+// start the window reads the last commit it showed from state/.board-built, and lists the titles of the program commits
+// between them (the window files stamp.rs counts) as one note in Notifications. Commits with one title are one line: "T
+// (parts 2 to 4 of 5)" when their bodies say "Part N of M.", else "T ×2". A commit title is the queue item's title.
+// The file is the restart record, one JSON line per start on new code ({"sha","at","titles"}, oldest first, the last 50
+// kept): its last line is the commit shown last, and the Released card's Devboard rows are its lines (reader/boards.rs).
+// A line that is no JSON is the old bare sha. No file before is no note, as the app's first install has no What's new.
 use crate::stamp;
+use regex::Regex;
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::process::Command;
+use std::sync::LazyLock;
 
-/// The commit the last window showed, kept in the tools folder's state
+/// The restart record, in the tools folder's state
 const FILE: &str = "state/.board-built";
+/// How many starts the record keeps
+const KEPT: usize = 50;
 
-/// The note's key (it is marked seen by it) and the titles, newest first
+/// "Parts 3 and 4 of 5." or "Part 2 of 5." at the start of a commit's body
+static PARTS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^Parts? (\d+)(?: (?:and|to) (\d+))? of (\d+)\.").expect("a fixed pattern"));
+
+/// The note's key (it is marked seen by it) and the lines, newest first
 pub struct News {
     pub key: String,
     pub titles: Vec<String>,
 }
 
-/// The program commits since the commit kept before, once; the file then holds `built`. None while no commit is kept, it is
-/// the same or git cannot say
-pub fn read(tools: &Path, built: Option<&str>) -> Option<News> {
-    let built = built?;
-    let file = tools.join(FILE);
-    let before = std::fs::read_to_string(&file)
-        .ok()
-        .map(|t| t.trim().to_string())
-        .filter(|t| !t.is_empty());
-    if before.as_deref() != Some(built) {
-        let _ = std::fs::create_dir_all(tools.join("state"));
-        let _ = std::fs::write(&file, built);
+/// One start of the window on new code: the commit it ran, when, and the lines it told
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Start {
+    pub sha: String,
+    #[serde(default)]
+    pub at: Option<i64>,
+    #[serde(default)]
+    pub titles: Vec<String>,
+}
+
+/// The starts kept, oldest first; none when there is no file
+pub fn starts(tools: &Path) -> Vec<Start> {
+    let text = std::fs::read_to_string(tools.join(FILE)).unwrap_or_default();
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(|l| serde_json::from_str(l).unwrap_or_else(|_| Start { sha: l.to_string(), at: None, titles: vec![] }))
+        .collect()
+}
+
+/// The lines for commits (subject, body), newest first: those with one title are one line, at the newest one's place
+fn join(commits: &[(&str, &str)]) -> Vec<String> {
+    let mut lines: Vec<String> = vec![];
+    let mut done: Vec<&str> = vec![];
+    for (title, _) in commits {
+        if done.contains(title) {
+            continue;
+        }
+        done.push(title);
+        let same: Vec<&str> = commits.iter().filter(|(t, _)| t == title).map(|(_, body)| *body).collect();
+        let parts: Vec<_> = same.iter().filter_map(|b| PARTS.captures(b.trim_start())).collect();
+        let num = |c: &regex::Captures, i: usize| c.get(i).and_then(|m| m.as_str().parse::<u32>().ok());
+        lines.push(match same.len() {
+            1 => title.to_string(),
+            n if parts.len() == n => {
+                let lo = parts.iter().filter_map(|c| num(c, 1)).min().unwrap_or(0);
+                let hi = parts.iter().filter_map(|c| num(c, 2).or(num(c, 1))).max().unwrap_or(lo);
+                let of = num(&parts[0], 3).unwrap_or(0);
+                if lo == hi { format!("{title} (part {lo} of {of})") } else { format!("{title} (parts {lo} to {hi} of {of})") }
+            }
+            n => format!("{title} ×{n}"),
+        });
     }
-    let before = before.filter(|b| b != built)?;
+    lines
+}
+
+/// The lines of the program commits `before..built`, newest first; none when git cannot say
+fn titles(tools: &Path, before: &str, built: &str) -> Vec<String> {
     let out = Command::new("git")
         .arg("-C")
         .arg(tools.join("board-window"))
-        .args(["log", "--format=%s", &format!("{before}..{built}"), "--"])
+        .args(["log", "--format=%x00%s%n%b", &format!("{before}..{built}"), "--"])
         .args(stamp::window_from())
         .output()
         .ok()
-        .filter(|o| o.status.success())?;
-    let titles: Vec<String> = String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .map(str::to_string)
+        .filter(|o| o.status.success());
+    let Some(out) = out else { return vec![] };
+    let text = String::from_utf8_lossy(&out.stdout);
+    let commits: Vec<(&str, &str)> = text
+        .split('\0')
+        .skip(1)
+        .map(|c| c.split_once('\n').unwrap_or((c, "")))
+        .map(|(subject, body)| (subject.trim(), body))
+        .filter(|(subject, _)| !subject.is_empty())
         .collect();
-    (!titles.is_empty()).then(|| News {
-        key: format!("built:{built}"),
-        titles,
-    })
+    join(&commits)
+}
+
+/// The program commits since the commit kept before, once; the record then holds a start for `built`. None while no commit
+/// is kept, it is the same or git cannot say
+pub fn read(tools: &Path, built: Option<&str>) -> Option<News> {
+    let built = built?;
+    let mut all = starts(tools);
+    let before = all.last().map(|s| s.sha.clone());
+    if before.as_deref() == Some(built) {
+        return None;
+    }
+    let titles = before.as_deref().map(|b| titles(tools, b, built)).unwrap_or_default();
+    all.push(Start { sha: built.to_string(), at: Some(jiff::Timestamp::now().as_second()), titles: titles.clone() });
+    let from = all.len().saturating_sub(KEPT);
+    let text: String = all[from..].iter().filter_map(|s| serde_json::to_string(s).ok()).map(|l| l + "\n").collect();
+    let _ = std::fs::create_dir_all(tools.join("state"));
+    let _ = std::fs::write(tools.join(FILE), text);
+    before?;
+    (!titles.is_empty()).then(|| News { key: format!("built:{built}"), titles })
 }
 
 /// The note's first line
 pub fn head(n: usize) -> String {
-    format!(
-        "Devboard updated: {n} {}",
-        if n == 1 { "change" } else { "changes" }
-    )
+    format!("Devboard updated: {n} {}", if n == 1 { "change" } else { "changes" })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn same_title_with_parts_is_one_line() {
+        let lines = join(&[("T", "Parts 3 and 4 of 5. x"), ("T", "Part 2 of 5. y")]);
+        assert_eq!(lines, ["T (parts 2 to 4 of 5)"]);
+        assert_eq!(head(lines.len()), "Devboard updated: 1 change");
+        assert_eq!(join(&[("T", "Part 2 of 5. y"), ("T", "Part 2 of 5. z")]), ["T (part 2 of 5)"]);
+    }
+
+    #[test]
+    fn same_title_without_parts_ends_x2() {
+        let lines = join(&[("A", ""), ("U", "no parts"), ("B", ""), ("U", "")]);
+        assert_eq!(lines, ["A", "U ×2", "B"]);
+    }
 }

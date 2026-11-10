@@ -9,7 +9,7 @@ use prw_settings::actions::interval_text;
 use serde_json::{json, Value};
 
 use crate::read::{self, Card};
-use crate::{calls, merged, mergeline, ready, steps, team, turn};
+use crate::{calls, github, merged, mergeline, ready, steps, team, turn};
 
 fn config(state_dir: &Path) -> Value {
     std::fs::read_to_string(paths::config(state_dir))
@@ -266,6 +266,7 @@ pub fn status(
     let watched = settings::watched(state_dir);
     let setup = config(state_dir);
     let mut repos = Vec::new();
+    let mut tried: Option<i64> = None;
     let mut mine_cards: Vec<((String, i64), Value)> = Vec::new();
     for repo in &watched {
         let own: Vec<&Card> = cards
@@ -295,11 +296,14 @@ pub fn status(
             .filter(|card| !card.pic.mine)
             .map(|card| to_review(card, host, &repo.repo))
             .collect();
+        let failing = github::failing(conn, &repo.name);
+        tried = tried.max(failing.as_ref().map(|one| one.tried));
         repos.push(json!({
             "name": repo.name, "host": host, "repo": repo.repo, "branch": prw_mainred::BRANCH, "prs": prs, "stale": false,
             "mainCi": prw_mainred::ci(conn, &repo.name),
             "autoReview": automatic_review(&setup, &repo.repo),
             "waiting": read_at.is_none(), "fetchedAt": read_at.map(clock::stamp), "asOf": read_at.map(clock::stamp),
+            "error": failing.as_ref().map(|one| &one.why), "errorKind": failing.as_ref().map(|one| one.kind),
         }));
     }
     mine_cards.sort_by(|(a, _), (b, _)| b.cmp(a));
@@ -313,11 +317,12 @@ pub fn status(
             me: repo.map(|repo| repo.me.clone()).unwrap_or_default(),
         }
     });
+    let github = github::block(&repos, tried);
     let loading = !repos.is_empty() && repos.iter().all(|repo| repo["waiting"] == true);
     Ok(json!({
         "configured": paths::config(state_dir).is_file(), "loading": loading,
         "title": setup["title"].as_str().unwrap_or("PR Watch"), "now": clock::stamp(now),
-        "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(), "merged": merged_prs,
+        "github": github, "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(), "merged": merged_prs,
         "timeline": timeline(conn)?, "limits": {"lockSlow": clock::LOCK_SLOW, "lockStuck": clock::LOCK_STUCK, "ageOld": clock::AGE_OLD},
         "autoFix": switch(&setup, "auto_fix", true), "autoPush": switch(&setup, "auto_push", true),
         "mineReview": json!({"on": setup["auto_review"]["mine"]["on"].as_bool().unwrap_or(true)}), "autoMerge": switch(&setup, "auto_merge", false),

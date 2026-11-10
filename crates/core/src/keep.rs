@@ -497,6 +497,11 @@ fn note_name(kind: &str, key: &str) -> String {
     format!("note:{kind}:{key}")
 }
 
+/// The notes of a repo whose read fails (key: the repo): `READ_FAILING` holds `since|loggedAt|why` in seconds, `READ_TRIED`
+/// the second of its last try. The check writes them (`faillog`), the cards read them.
+pub const READ_FAILING: &str = "read-failing";
+pub const READ_TRIED: &str = "read-tried";
+
 pub fn note_put(conn: &mut Connection, kind: &str, key: &str, value: &str) -> Result<(), Failure> {
     serve_put(conn, &note_name(kind, key), value)
 }

@@ -4,7 +4,7 @@ use prw_core::store::Connection;
 use prw_core::{clock, keep};
 
 /// The note of a failing read (key: the repo): `since|loggedAt|why`, as seconds.
-const KIND: &str = "read-failing";
+const KIND: &str = keep::READ_FAILING;
 /// A failure that goes on is said again after this long.
 const REMIND: i64 = 30 * 60;
 
@@ -22,6 +22,7 @@ fn hour_minute(at: i64) -> String {
 
 /// The line to write for `repo`'s read that failed with `why`, if it is to be said now.
 pub fn failed(conn: &mut Connection, repo: &str, why: &str, now: i64) -> Option<String> {
+    let _ = keep::note_put(conn, keep::READ_TRIED, repo, &now.to_string());
     let (since, said) = match kept(conn, repo) {
         Some((since, logged, old)) if old == why => {
             if now - logged < REMIND {
@@ -46,6 +47,7 @@ pub fn failed(conn: &mut Connection, repo: &str, why: &str, now: i64) -> Option<
 pub fn worked(conn: &mut Connection, repo: &str) -> Option<String> {
     let (since, _, _) = kept(conn, repo)?;
     let _ = keep::note_del(conn, KIND, repo);
+    let _ = keep::note_del(conn, keep::READ_TRIED, repo);
     Some(format!(
         "{repo} recovered (failing since {} UTC)",
         hour_minute(since)

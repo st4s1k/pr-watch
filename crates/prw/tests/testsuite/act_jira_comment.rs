@@ -122,3 +122,216 @@ fn a_comment_with_changed_text_is_posted() {
     assert_eq!(s.prw(&["jira", "comment", "API-1", &path]).code, 0);
     assert_eq!(jira.writes().len(), 2, "other words are a new comment");
 }
+
+const ANN: &str = r#"[{"accountId":"a-1","displayName":"AnnLee","active":true}]"#;
+
+/// A fake Jira with no comment on API-1 yet, plus `routes` (the people Jira's user search answers), and a note file
+/// holding `text`.
+fn mention_world(text: &str, routes: &[(&str, &str)]) -> (FakeJira, Sandbox, String) {
+    let mut all = vec![
+        ("GET /rest/api/3/myself", r#"{"accountId": "me-id"}"#),
+        (
+            "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created",
+            r#"{"comments": [], "total": 0}"#,
+        ),
+        ("POST /rest/api/3/issue/API-1/comment", r#"{"id": "77"}"#),
+        ("PUT /rest/api/3/issue/API-1/comment/77", r#"{"id": "77"}"#),
+    ];
+    all.extend_from_slice(routes);
+    let jira = FakeJira::start(&all);
+    let s = Sandbox::new(PRW);
+    s.config(&json!({"jira_site": jira.url}).to_string());
+    s.jira_login();
+    let file = s.home().join("note.md");
+    std::fs::write(&file, text).unwrap();
+    let path = file.to_str().unwrap().to_string();
+    (jira, s, path)
+}
+
+/// The inline parts of the first paragraph of the one comment sent.
+fn sent_parts(jira: &FakeJira) -> Vec<Value> {
+    let writes = jira.writes();
+    assert_eq!(writes.len(), 1, "one comment");
+    let sent: Value = serde_json::from_str(&writes[0].body).unwrap();
+    sent["body"]["content"][0]["content"]
+        .as_array()
+        .unwrap()
+        .clone()
+}
+
+fn mention(id: &str, text: &str) -> Value {
+    json!({"type": "mention", "attrs": {"id": id, "text": text}})
+}
+
+#[test]
+fn a_name_found_in_jira_goes_out_as_a_mention_part() {
+    let (jira, s, path) = mention_world(
+        "Ask @AnnLee today\n",
+        &[("GET /rest/api/3/user/search?query=AnnLee", ANN)],
+    );
+    let run = s.prw(&["jira", "comment", "API-1", &path]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert_eq!(
+        sent_parts(&jira),
+        vec![
+            json!({"type": "text", "text": "Ask "}),
+            mention("a-1", "@AnnLee"),
+            json!({"type": "text", "text": " today"}),
+        ]
+    );
+}
+
+#[test]
+fn a_name_close_but_not_exact_posts_nothing_and_names_the_nearest() {
+    let (jira, s, path) = mention_world(
+        "@Ann Lee\n",
+        &[("GET /rest/api/3/user/search?query=Ann", ANN)],
+    );
+    for extra in [&[][..], &["--update", "77"][..]] {
+        let mut words = vec!["jira", "comment", "API-1", path.as_str()];
+        words.extend_from_slice(extra);
+        let run = s.prw(&words);
+        assert_eq!(run.code, 1, "{}", run.err);
+        assert!(run.err.contains("'@Ann'"), "{}", run.err);
+        assert!(run.err.contains("AnnLee"), "{}", run.err);
+    }
+    assert!(jira.writes().is_empty(), "no POST and no PUT");
+}
+
+#[test]
+fn a_name_with_a_space_is_matched_whole_and_the_longer_name_wins() {
+    let (jira, s, path) = mention_world(
+        "@Dora Stone said yes\n",
+        &[(
+            "GET /rest/api/3/user/search?query=Dora",
+            r#"[{"accountId":"d-1","displayName":"Dora","active":true},
+                {"accountId":"d-2","displayName":"Dora Stone","active":true}]"#,
+        )],
+    );
+    let run = s.prw(&["jira", "comment", "API-1", &path]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert_eq!(
+        sent_parts(&jira),
+        vec![
+            mention("d-2", "@Dora Stone"),
+            json!({"type": "text", "text": " said yes"}),
+        ]
+    );
+}
+
+#[test]
+fn a_name_nobody_has_posts_nothing_and_says_the_name() {
+    let (jira, s, path) = mention_world(
+        "Ask @Zed\n",
+        &[("GET /rest/api/3/user/search?query=Zed", "[]")],
+    );
+    let run = s.prw(&["jira", "comment", "API-1", &path]);
+    assert_eq!(run.code, 1, "{}", run.err);
+    assert!(run.err.contains("'@Zed'"), "{}", run.err);
+    assert!(!run.err.contains("Nearest"), "{}", run.err);
+    assert!(jira.writes().is_empty(), "no POST and no PUT");
+}
+
+#[test]
+fn two_people_with_one_name_post_nothing_and_both_ids_are_named() {
+    let (jira, s, path) = mention_world(
+        "@Ann Lee\n",
+        &[(
+            "GET /rest/api/3/user/search?query=Ann",
+            r#"[{"accountId":"a-1","displayName":"Ann Lee","active":true},
+                {"accountId":"a-2","displayName":"Ann Lee","active":true}]"#,
+        )],
+    );
+    let run = s.prw(&["jira", "comment", "API-1", &path]);
+    assert_eq!(run.code, 1, "{}", run.err);
+    for word in ["Ann Lee", "a-1", "a-2"] {
+        assert!(run.err.contains(word), "{word}: {}", run.err);
+    }
+    assert!(jira.writes().is_empty(), "no POST and no PUT");
+}
+
+#[test]
+fn an_at_in_code_or_in_an_email_is_left_alone_with_no_lookup() {
+    let (jira, s, path) = mention_world(
+        "Mail ann@acme.test and run `@Test`\n\n```java\n@Override\n```\n",
+        &[],
+    );
+    let run = s.prw(&["jira", "comment", "API-1", &path]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert!(
+        jira.seen()
+            .iter()
+            .all(|one| !one.path.contains("user/search")),
+        "no lookup"
+    );
+    let writes = jira.writes();
+    assert_eq!(writes.len(), 1, "one POST");
+    assert!(writes[0].body.contains("ann@acme.test"));
+    assert!(!writes[0].body.contains("\"mention\""));
+}
+
+#[test]
+fn a_dry_run_shows_the_mention_part_and_writes_nothing() {
+    let (jira, s, path) = mention_world(
+        "Ask @AnnLee today\n",
+        &[("GET /rest/api/3/user/search?query=AnnLee", ANN)],
+    );
+    let run = s.prw(&["jira", "comment", "API-1", &path, "--dry-run"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert!(run.out.contains(r#""type": "mention""#), "{}", run.out);
+    assert!(run.out.contains(r#""a-1""#), "{}", run.out);
+    let shown: Value = serde_json::from_str(&run.out).unwrap();
+    assert_eq!(shown["type"], "doc", "the bare document, as with no name");
+    assert!(jira.writes().is_empty(), "a dry run writes nothing");
+}
+
+#[test]
+fn a_comment_with_a_mention_run_twice_is_posted_once() {
+    let mine = json!({"type": "doc", "version": 1, "content": [{"type": "paragraph", "content": [
+        {"type": "text", "text": "Ask "}, mention("a-1", "@AnnLee"), {"type": "text", "text": " today"}]}]});
+    let listed = json!({"comments": [{"id": "77", "author": {"accountId": "me-id"}, "body": mine}], "total": 1})
+        .to_string();
+    let (jira, s, path) = mention_world(
+        "Ask @AnnLee today\n",
+        &[
+            ("GET /rest/api/3/user/search?query=AnnLee", ANN),
+            (
+                "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created",
+                &listed,
+            ),
+        ],
+    );
+    assert_eq!(s.prw(&["jira", "comment", "API-1", &path]).code, 0);
+    let again = s.prw(&["jira", "comment", "API-1", &path]);
+    assert_eq!(again.code, 0, "{}", again.err);
+    assert!(again.out.starts_with("Already there 77 "), "{}", again.out);
+    assert_eq!(jira.writes().len(), 1, "the repeat posts nothing");
+}
+
+#[test]
+fn two_names_in_one_line_both_go_out_and_a_closed_account_or_a_link_is_no_name() {
+    let (jira, s, path) = mention_world(
+        "@AnnLee and @Bo see [@docs](https://acme.test/docs) or mail @AnnLee@acme.test\n",
+        &[
+            ("GET /rest/api/3/user/search?query=AnnLee", ANN),
+            (
+                "GET /rest/api/3/user/search?query=Bo",
+                r#"[{"accountId":"b-0","displayName":"Bo","active":false},
+                    {"accountId":"b-1","displayName":"Bo","active":true}]"#,
+            ),
+        ],
+    );
+    let run = s.prw(&["jira", "comment", "API-1", &path]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    let parts = sent_parts(&jira);
+    assert_eq!(parts[0], mention("a-1", "@AnnLee"));
+    assert_eq!(parts[1], json!({"type": "text", "text": " and "}));
+    assert_eq!(parts[2], mention("b-1", "@Bo"), "the closed account is out");
+    assert_eq!(parts[4]["text"], "@docs", "a link's label stays text");
+    assert_eq!(parts[6], mention("a-1", "@AnnLee"));
+    assert_eq!(
+        parts[7],
+        json!({"type": "text", "text": "@acme.test"}),
+        "an @ straight after a name is no second name"
+    );
+}

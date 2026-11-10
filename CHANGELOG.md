@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A Jira comment by PR Watch names a person with a real mention
+
+- **Fixed** A Jira comment that names a person with "@" and their exact Jira name now notifies them. Before, "@Name"
+  went out as plain text and Jira told nobody. It holds for `prw jira comment`, `prw jira qa` and
+  `prw jira worklog --comment`.
+- **Fixed** A name that is not exact, or that two people share, now sends nothing. The answer lists the nearest Jira
+  names, so you can correct the text. `--dry-run` shows the mention with its account id.
+
 ## v1.338.10 · 2026-11-10
 
 ### `prw writing check` passes a line that starts with a short label and a colon

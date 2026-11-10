@@ -4,7 +4,7 @@ use crate::common;
 
 use common::jiraworld::{base, issue, page, start, SEARCH};
 use common::ticketworld::{
-    check, github, post, say, serve, setup, setup_with, ticket, world_of, CHECKS, T0,
+    check, github, post, prompt, say, serve, setup, setup_with, ticket, world_of, CHECKS, T0,
 };
 use common::{gitworld, wait, World};
 use serde_json::{json, Value};
@@ -22,6 +22,27 @@ fn skill(w: &World, name: &str) {
 
 fn skills_path(work: &std::path::Path) -> String {
     work.join("skills.md").display().to_string()
+}
+
+/// The first prompt of API-5121's plan session, started with these `tickets` settings.
+fn first_prompt(settings: Value) -> String {
+    let (w, _jira) = setup_with(
+        &[ticket("API-5121", "Add the void flag to orders")],
+        settings,
+        None,
+    );
+    let server = serve(&w, "t");
+    let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+    assert_eq!(started["ok"], true, "{started}");
+    prompt(&w, "t", 0)
+}
+
+#[test]
+fn the_first_prompt_says_finish_in_jira_only_while_the_switch_is_on() {
+    let on = first_prompt(json!({}));
+    assert!(on.contains("\nFinish in Jira: on.\n"), "{on}");
+    let off = first_prompt(json!({"finish_in_jira": false}));
+    assert!(!off.contains("Finish in Jira"), "{off}");
 }
 
 #[test]

@@ -1,6 +1,7 @@
-//! The Jira keys a plan or build session may write on: its own ticket and the subtasks under it that the last read
-//! found. They go in a file the session's guard reads at every call (`paths::session_keys`), renewed at each check, so
-//! a subtask read after the session began is not refused. The file of a session that ended goes at the next check.
+//! The Jira keys a plan or build session may write on: its own ticket, its story and the subtasks of both that the last
+//! read found (the story holds the one status comment every subtask's session edits). They go in a file the session's
+//! guard reads at every call (`paths::session_keys`), renewed at each check, so a subtask read after the session began
+//! is not refused. The file of a session that ended goes at the next check.
 use std::fs;
 use std::path::Path;
 
@@ -11,15 +12,25 @@ use serde_json::Value;
 
 use crate::read;
 
-/// The ticket and the keys of the rows under it (their parent is the ticket).
+/// The ticket, its parent, and the keys of the rows under either, each once.
 fn keys_of(ticket: &str, data: &Value) -> Vec<String> {
+    let rows = read::all(data);
+    let story = rows
+        .iter()
+        .find(|row| row["key"].as_str() == Some(ticket))
+        .and_then(|row| row["parent"]["key"].as_str());
     let mut keys = vec![ticket.to_string()];
-    keys.extend(
-        read::all(data)
-            .into_iter()
-            .filter(|row| row["parent"]["key"].as_str() == Some(ticket))
-            .filter_map(|row| row["key"].as_str().map(String::from)),
-    );
+    keys.extend(story.map(String::from));
+    for row in &rows {
+        let parent = row["parent"]["key"].as_str();
+        if let Some(key) = row["key"].as_str() {
+            if parent.is_some_and(|parent| parent == ticket || Some(parent) == story)
+                && !keys.iter().any(|kept| kept == key)
+            {
+                keys.push(key.to_string());
+            }
+        }
+    }
     keys
 }
 
@@ -57,7 +68,7 @@ mod tests {
     use super::keys_of;
 
     #[test]
-    fn a_ticket_is_followed_by_the_subtasks_under_it_and_by_no_other_row() {
+    fn a_ticket_is_followed_by_its_story_and_the_subtasks_of_both_and_by_no_other_row() {
         let data = json!({
             "rows": [
                 {"key": "ORD-5", "parent": null},
@@ -69,6 +80,7 @@ mod tests {
             ],
         });
         assert_eq!(keys_of("ORD-5", &data), ["ORD-5", "ORD-6", "ORD-7"]);
-        assert_eq!(keys_of("ORD-6", &data), ["ORD-6"]);
+        assert_eq!(keys_of("ORD-6", &data), ["ORD-6", "ORD-5", "ORD-7"]);
+        assert_eq!(keys_of("ORD-8", &data), ["ORD-8", "ORD-9"]);
     }
 }

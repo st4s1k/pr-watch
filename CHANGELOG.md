@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### `sessions` no longer depends on `cards`
+- **Changed** Nothing changes for you, only the code. The hook of a Claude you open read PR Watch's cards itself.
+  Now `prw session-start` reads them and hands the hook the open PRs.
+- **Changed** The crate graph is 11 deep, from 12. The edge `prw-sessions -> prw-cards` is gone, and
+  `owners.json` holds the new count.
+
 ## v1.338.8 · 2026-11-10
 
 ### A review looks for WORK.md with `find`

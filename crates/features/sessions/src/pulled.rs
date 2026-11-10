@@ -5,12 +5,12 @@
 //! the PR's work; once the PR's head moves on (a later push), nobody does.
 use std::process::Command;
 
-use prw_cards::Card;
 use prw_core::{keep, store::Connection};
 use serde_json::Value;
 
 use crate::record;
 use crate::tell;
+use crate::yours::OpenPr;
 
 /// Whether the checkout in `folder` has the commit `sha` in its history.
 #[allow(clippy::disallowed_methods)] // stray: no owner item yet
@@ -32,14 +32,15 @@ fn branch(folder: &str) -> String {
 
 /// The note for the Claude `session` in `folder` (a checkout of a PR's branch), or "": said once per push to each
 /// session.
-pub fn note(conn: &mut Connection, cards: &[Card], (folder, session): (&str, &str)) -> String {
+pub fn note(conn: &mut Connection, prs: &[OpenPr], (folder, session): (&str, &str)) -> String {
     let branch = branch(folder);
-    let Some(card) = cards.iter().find(|card| {
-        card.open() && card.pic.mine && !branch.is_empty() && card.pic.branch == branch
-    }) else {
+    let Some(pr) = prs
+        .iter()
+        .find(|pr| pr.mine && !branch.is_empty() && pr.branch == branch)
+    else {
         return String::new();
     };
-    let pushed: Value = keep::note_get(conn, "pushed", &card.key)
+    let pushed: Value = keep::note_get(conn, "pushed", &pr.key)
         .ok()
         .flatten()
         .and_then(|text| serde_json::from_str(&text).ok())
@@ -51,12 +52,12 @@ pub fn note(conn: &mut Connection, cards: &[Card], (folder, session): (&str, &st
     // the holder's id, and the Claude id the hook gives for it
     let holder = record::get(conn, own).ok().flatten();
     let is_holder = own == session || holder.is_some_and(|one| one.claude == session);
-    let told = format!("pulled:{session}:{}@{sha}", card.key);
+    let told = format!("pulled:{session}:{}@{sha}", pr.key);
     if own.is_empty()
         || is_holder
         || sha.is_empty()
-        || sha != card.pic.head
-        || tell::stopped(conn, &card.key, session)
+        || sha != pr.head
+        || tell::stopped(conn, &pr.key, session)
         || has(folder, sha)
         || keep::serve_get(conn, &told).ok().flatten().is_some()
         || keep::serve_put(conn, &told, "1").is_err()
@@ -67,7 +68,7 @@ pub fn note(conn: &mut Connection, cards: &[Card], (folder, session): (&str, &st
         "PR Watch pushed {} on {}: pull before you work. Its own session folded the fixes of {} #{} into the PR's commit, so your copy is behind.\n",
         &sha[..sha.len().min(7)],
         branch,
-        card.repo,
-        card.number
+        pr.repo,
+        pr.number
     )
 }

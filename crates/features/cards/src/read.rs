@@ -171,6 +171,15 @@ impl Card {
             .iter()
             .any(|item| item.kind == "finding" && item.state == "your_call")
     }
+
+    /// The ids of the review's findings in the state `open`: the ones the hook of a Claude of yours names.
+    pub fn open_finding_ids(&self) -> Vec<String> {
+        self.items
+            .iter()
+            .filter(|item| item.kind == "finding" && item.state == "open")
+            .map(|item| item.id.clone())
+            .collect()
+    }
 }
 
 /// How many fix sessions PR Watch started for the PR's latest fix job (its id is `fix-<key>-<version>`; Your call runs

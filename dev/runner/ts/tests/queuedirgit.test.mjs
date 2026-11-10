@@ -3,7 +3,7 @@
 // done/<lane>/ with its line. Made-up clones with a bare origin (queuekit.mjs). Run:
 //   node --test runner/ts/tests/queuedirgit.test.mjs
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -120,6 +120,21 @@ test('retry pins the item and marks it Retry alone, it stays queued; unpark drop
   ok(k.run('queuedir', ['park', 'tools', 'One thing.', 'again']))
   ok(k.run('queuedir', ['unpark', 'tools', 'One thing.']))
   assert.equal(json(k, 'tools', 'one.json').retry, undefined)
+})
+
+test('pin pins a queued item first with one queue.log line', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  k.add('one', item('One thing.'))
+  ok(k.run('queuedir', ['pin', 'tools', 'One thing.', 'refactor: 20 queued, none can build']))
+  assert.equal(json(k, 'tools', 'one.json').pinned, true)
+  assert.equal(json(k, 'tools', 'one.json').retry, undefined)
+  assert.equal(last(k), 'pinned: One thing.')
+  assert.match(k.log(), /queued → queued \(pinned first: refactor: 20 queued, none can build\) by/)
+  appendFileSync(join(k.tools, 'state', 'queue.log'), '2026-11-10 09:00 [tools] start: One thing.\n')
+  const refused = k.run('queuedir', ['pin', 'tools', 'One thing.', 'again'])
+  assert.equal(refused.status, 1)
+  assert.match(refused.stderr, /building now/)
 })
 
 test('a dropped item is deleted (git keeps it), or goes to later/ with a Valuable line; a merged one leaves with one queue.log line', (t) => {

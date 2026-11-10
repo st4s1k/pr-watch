@@ -82,6 +82,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: the maintainer (2026-10-27), "Queue in bugs", after the order audit: `auto_fix.on` was "Enable Auto-fix" and
   "Fix", and `investigate_checks` had four names. You turned on "Fix"; the card and the log said "Auto-fix".
   The maintainer (2026-10-27), "Fold into the switch table item": the stored shape of a switch is one too.
+  Then (2026-11-08) a Settings field's help is one dim line under it again, as the old app had it, and its More opens
+  the field's section of docs/configuration in place; a field the docs do not name has the line and no More. The
+  section heading, "What these may never do" and the setup page keep the "?". Why: the maintainer, 2026-11-08, "ok 2 & 4, let's see how it goes"
+  (a hover tip has no hover on a phone).
 - **A config.json that does not parse takes nothing down.** The dashboard starts and shows the settings it had (at
   start, config.json.bak, else the defaults); its red line says what is wrong, with Open Settings and Undo last save;
   it is one critical record until it reads again. Settings shows only that problem, no form of defaults, and saves
@@ -94,6 +98,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
 - **Every time field shows presets and a number in min or h; config.json keeps seconds.** The presets are the
   header's (Manual, 1m to 1h; for updates Off, 5m to 1 day); a rule under its minimum says it in those units.
   Why: the maintainer: "not very user friendly to make the user calculate minutes/hours to seconds in their head".
+  Then (2026-11-08) Check PRs every and Merged PRs stay for also list the last three custom values you saved, kept in the
+  page's memory (`intervals.custom`), never in config.json. Why: the maintainer, 2026-11-08, a custom value typed
+  before is remembered.
 - **Settings shows Save only after a change, and checks each field as you type with the rules Save applies.** A
   value that breaks its rule is red with the rule under it, also one already wrong when Settings opens; a Save with
   a problem saves nothing, puts the cursor in the first field to fix and names them at the top. The rules live
@@ -101,6 +108,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   them with the config and never keeps its own.
   Why: the maintainer set the update check to 30 s and missed the small red "at least 300" line far down the
   sheet; a Save that is always there invites saving nothing; two sets of rules would drift apart.
+  Then (2026-11-08) the page checks at the keystroke with the server's rules (`fields::page()`, sent in the page); the
+  server's check follows with no pause and still owns the rows, the grid, the dot and the bar. The rules now live in
+  `crates/features/settings/src/fields.rs` (`FIELDS`), not `bin/setup.py` (`RULES`). Why: the maintainer, 2026-11-08,
+  "red text at once, checked in the page, no 300 ms pause".
 - **One mistake marks one field or row, and its red goes the moment it is fixed.** Each row of a list (a repo, a
   rule, a group) is checked as you type like a field: its rule under it, only the control at fault red, never the
   whole list; Save names the row (`rules.1`, `groups.<name>`, `repos.0`). The section's red dot and the line at the

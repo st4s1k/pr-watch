@@ -41,9 +41,9 @@ key in `config.json`, its default and its rule.
   its line is thicker and in the theme's accent. A toggle is a checkbox with a thin grey line and a
   green tick. The row under the pointer gets a faint wash and a hand. A click on its label flips it. A box that turns
   other fields on (Read my plan's usage, Working hours, Resume) greys them while it is off. They are at half strength and
-  take no click, and the "?" still opens its help. The path of `config.json` ends every section.
+  take no click, and More under each still opens. The path of `config.json` ends every section.
   The search at the top finds a field by its name or help in every section; Escape clears it.
-- Each field has one line of help; **More** shows the rest.
+- Each field has one dim line of help under it; **More** shows the rest in place, where the docs say more.
 - A link opens a section or a field: `#settings/reviews`, `#settings/check_interval`.
 - **On a phone** (below 700 px): the list of sections, each with a line of what it holds; a tap opens one, with
   **‹ Settings** to go back.

@@ -1,6 +1,7 @@
-//! The "?" of Settings (part 3 of the rows): every grey explaining line sits behind a "?" after its name, the words
-//! unchanged, its More link at the tooltip's end; the page loads the one script that places the tooltip. `prw serve`
-//! runs as a program in a sandbox with the fake gh.
+//! The help of Settings: a section's grey line sits behind a "?" after its name, with its More link at the tooltip's
+//! end; a field's help is one dim line under it, with a More that opens the rest of its docs in place (the maintainer,
+//! 2026-11-08). The page loads the one script that places a tooltip. Looks: `settingsframe.css`. `prw serve` runs as a
+//! program in a sandbox with the fake gh.
 use crate::common;
 
 use std::fs;
@@ -84,20 +85,90 @@ fn every_section_names_what_it_is_for_behind_a_question_mark_with_more_at_its_en
     }
 }
 
+/// The part of the page from the field named `name` to the next field.
+fn field_of<'a>(html: &'a str, name: &str) -> &'a str {
+    let from = html
+        .find(&format!("data-name=\"{name}\""))
+        .unwrap_or_else(|| panic!("no field {name}: {html}"));
+    let rest = &html[from..];
+    rest.split("<div class=\"field").next().unwrap()
+}
+
 #[test]
-fn a_fields_help_keeps_its_words_behind_the_same_question_mark() {
+fn every_field_shows_its_help_as_a_line_under_it_and_no_question_mark() {
     let (_s, server) = started(Some("github.example/acme/pr-watch"));
-    let html = server.page("/settings/general").body;
+    for (key, _) in SECTIONS {
+        let html = server.page(&format!("/settings/{key}")).body;
+        let form = html.split("<form id=\"form-").nth(1).unwrap_or("");
+        let form = form.split("</form>").next().unwrap();
+        // the "?" stays only on the heading, and on the instructions' "What these may never do"
+        let left = usize::from(key == "claude");
+        assert!(
+            form.contains("class=\"fhelp\"") && form.matches("class=\"swhelp\"").count() == left,
+            "{key}: a field's help is a line, never a ?: {form}"
+        );
+    }
+    let checking = server.page("/settings/checking").body;
+    let every = field_of(&checking, "Check PRs every");
     assert!(
-        tips(&html).iter().any(|tip| tip.starts_with(
-            "How this page looks. Kept on this Mac and on your phone. <a class=\"more\""
-        )),
-        "{html}"
+        every.contains("<div class=\"fhelp\">How often the watcher looks at your PRs. Manual: only when you press Check now. <button"),
+        "{every}"
     );
     assert!(
-        html.contains("class=\"swhelp\" tabindex=\"0\" role=\"button\""),
-        "the ? takes the keyboard and a tap: {html}"
+        every
+            .split("class=\"fhelp-rest\"")
+            .nth(1)
+            .is_some_and(|rest| rest.contains("checks never overlap")),
+        "{every}"
     );
+    // the docs' markdown reads as HTML: a heading that ends in (…) names its field, and *italics* are not stars
+    let reviews = server.page("/settings/reviews").body;
+    assert!(
+        field_of(&reviews, "Auto review up to (lines)").contains("class=\"linkbtn more\""),
+        "{reviews}"
+    );
+    let automation = server.page("/settings/automation").body;
+    let reply = field_of(&automation, "Post every reply");
+    assert!(
+        reply.contains("<i>&quot;waits for lena to read your reply&quot;</i>")
+            && !reply.contains("*&quot;"),
+        "{reply}"
+    );
+    // a field the docs do not name has its line and no More
+    let repos = server.page("/settings/repos").body;
+    let effective = field_of(&repos, "Effective settings");
+    assert!(
+        effective.contains("class=\"fhelp\"") && !effective.contains("class=\"linkbtn more\""),
+        "{effective}"
+    );
+}
+
+#[test]
+fn more_opens_the_rest_of_a_fields_help_in_place() {
+    let (_s, server) = started(Some("github.example/acme/pr-watch"));
+    let script = r#"
+  const field = document.querySelector('.field[data-name="Check PRs every"]');
+  const more = field.querySelector('.fhelp .more'), rest = document.getElementById(more.getAttribute('aria-controls'));
+  const out = {before: [rest.hidden, more.getAttribute('aria-expanded')]};
+  more.click();
+  out.open = [rest.hidden, more.getAttribute('aria-expanded'), rest.textContent];
+  more.click();
+  out.closed = [rest.hidden, more.getAttribute('aria-expanded')];
+  return out;"#;
+    let Some(got) = common::browser::run(&server, "/settings/checking", script) else {
+        return;
+    };
+    assert_eq!(got["before"], json!([true, "false"]), "{got}");
+    assert_eq!(
+        (&got["open"][0], &got["open"][1]),
+        (&json!(false), &json!("true")),
+        "{got}"
+    );
+    assert!(
+        got["open"][2].as_str().unwrap().contains("never overlap"),
+        "{got}"
+    );
+    assert_eq!(got["closed"], json!([true, "false"]), "{got}");
 }
 
 #[test]
@@ -108,7 +179,7 @@ fn without_a_known_place_the_tooltip_has_its_words_and_no_dead_more_link() {
         tips(&html).contains(&"Your name on this page, and how it looks."),
         "{html}"
     );
-    assert!(!html.contains("class=\"more\""), "{html}");
+    assert!(!html.contains("<a class=\"more\""), "{html}");
 }
 
 #[test]

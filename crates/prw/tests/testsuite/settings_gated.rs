@@ -1,7 +1,7 @@
 //! A box that gates content greys it while it is off (the maintainer, 2026-11-07: "if a checkbox and text controls some
 //! content underneath, if checkbox is off, content is grayed out, for exaple for read my plan's usage"; quiz pick "B, hint
 //! stays bright (Recommended)"): everything the box controls (numbers, words, pickers, clock fields) is at half strength
-//! and takes no click, the rule a disabled box already has. The parts keep `disabled` for the keyboard, the "?" stays
+//! and takes no click, the rule a disabled box already has. The parts keep `disabled` for the keyboard, More stays
 //! live, and "Turn on the read to see your plan and this in %." stays bright. The boxes: "Read my plan's usage",
 //! "Working hours", and Resume with its Gap and "Outside the hours", which the same rule fits. Each runs in headless Chrome
 //! against the real server (`common/browser.rs`).
@@ -55,7 +55,7 @@ fn usage_script(numbers: &str) -> String {
   const out = {{}};
   out.grid = [dim(grid), shut(grid)];
   out.keyboard = [...grid.querySelectorAll('select')].map(s => s.disabled);
-  out.help = [...grid.querySelectorAll('.swhelp')].map(h => getComputedStyle(h).pointerEvents);
+  out.help = [...grid.querySelectorAll('.fhelp .more')].map(h => getComputedStyle(h).pointerEvents);
   out.words = [...grid.querySelectorAll('.uname, .uhead, .wp')].map(e => dim(e)[1]);
   out.numbers = lines.filter(l => l !== hint).map(l => dim(l)[0]);
   out.hint = hint ? dim(hint) : null;
@@ -82,7 +82,7 @@ fn usage_with_its_box_off_greys_its_numbers_and_pickers_but_not_the_hint_and_the
     assert_eq!(
         got["help"],
         json!(["auto", "auto"]),
-        "the ? still opens its help: {got}"
+        "More still opens the rest of the help: {got}"
     );
     assert!(
         got["words"].as_array().unwrap().iter().all(|p| p == "none"),
@@ -134,7 +134,7 @@ fn working_hours_greys_from_and_to_with_the_box_off_and_the_title_stays_bright()
   out.parts = controls.map(c => dim(c).join(' '));
   out.title = dim(f.querySelector('.top'));
   out.disabled = [...f.querySelectorAll('input.clock')].map(i => i.disabled);
-  out.help = getComputedStyle(f.querySelector('.swhelp')).pointerEvents;
+  out.help = getComputedStyle(f.querySelector('.fhelp .more')).pointerEvents;
   const clock = f.querySelector('input.clock'), self = getComputedStyle(clock).opacity;
   out.once = self;
   const box = f.querySelector('input.cb'); box.checked = true; box.dispatchEvent(new Event('change', {{bubbles: true}})); await sleep(60);
@@ -176,7 +176,7 @@ fn outside_the_hours_is_grey_as_a_row_while_working_hours_is_off() {
   const after = document.getElementById('outside-the-hours');
   out.row = [dim(after).join(' '), shut(after), after.querySelectorAll('[data-gate="working_hours.on"]').length];
   out.words = [...after.querySelectorAll('.wp')].map(w => getComputedStyle(w).opacity);
-  out.help = getComputedStyle(after.querySelector('.swhelp')).pointerEvents;
+  out.help = getComputedStyle(after.querySelector('.fhelp .more')).pointerEvents;
   const hours = document.getElementById('f-working_hours_on');
   hours.checked = true; hours.dispatchEvent(new Event('change', {{bubbles: true}})); await sleep(60);
   out.flipped = [dim(after).join(' '), shut(after)];

@@ -101,7 +101,7 @@ fn team_presets_are_made_edited_copied_hidden_and_restored_on_settings() {
         assert!(repos.contains(needed), "{needed}: {repos}");
     }
     assert!(
-        !repos.contains("Restore built-ins"),
+        !repos.contains("/settings/repos/presets/restore"),
         "nothing hidden yet: {repos}"
     );
 

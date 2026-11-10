@@ -42,9 +42,20 @@
     display: grid; grid-template-columns: 180px 1fr; gap: var(--space-xs) var(--space-m); align-items: start; padding: 9px 0; border-top: 1px solid var(--hair); }
   .field .top { display: flex; align-items: flex-start; min-width: 0; }
   .field .name { font-weight: 600; padding-top: 6px; }
-  .field .top .swhelp { margin-top: 9px; }
   .field .err, .repo-row .err { grid-column: 2; color: var(--red); font-size: var(--size-small); font-weight: 600; }
   .field .err:empty { display: none; }
+  /* a field's help: one dim line under it (the maintainer, 2026-11-08), More opens the rest of its docs in place */
+  .fhelp { color: var(--muted); font-size: var(--size-small); line-height: 1.4; }
+  .field .fhelp { grid-column: 2; }
+  .field.wide .fhelp { margin-top: var(--space-xs); }
+  .fhelp .more { font-size: inherit; }
+  .fhelp-rest { margin-top: var(--space-xs); padding-left: var(--space-s); border-left: 2px solid var(--hair); }
+  .fhelp-rest p, .fhelp-rest ul { margin: 0 0 var(--space-xs); }
+  .fhelp-rest ul { padding-left: var(--space-m); }
+  /* under a checkbox row (never inside it: the wash covers only what clicks): in line with the label, 15 px box, 8 px gap */
+  .field.swf + .fhelp { margin: 0 0 var(--space-xs) 23px; }
+  .agroup ~ .field.swf + .fhelp { margin-left: 33px; }
+  .ugrid .fhelp { grid-column: 1 / -1; }
   .field .controls { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
   .field .control { display: flex; flex-wrap: wrap; gap: var(--space-s); align-items: center; }
   .field.wide .control { display: block; }
@@ -53,10 +64,10 @@
 
   /* a toggle is a checkbox (the maintainer, 2026-11-07, IntelliJ's Settings): a dark box with a green tick, never a solid
      green one, and one thin neutral line, ticked or empty ("can checkbox border not be colored and thinner?"). In a row of
-     its own (.field.swf) it comes first, then the label, then the "?"; rows 29 px apart, the box flush left, inset 20 px
-     under a group title (.agroup). A click on the label flips it (a real label, for=), not the "?". The row under the
+     its own (.field.swf) it comes first, then the label, then its help line under the row; rows 29 px apart, the box flush left, inset 20 px
+     under a group title (.agroup). A click on the label flips it (a real label, for=), not the help line. The row under the
      pointer gets the faint wash of My PRs' rows (the text colour at 5 %, specs/rowhover.md) around what clicks: the
-     box, the label and the "?" (the row is as wide as they are, its 10 px padding sits inside the margin). */
+     box and the label (the row is as wide as they are, its 10 px padding sits inside the margin). */
   .cb { appearance: none; position: relative; flex: none; box-sizing: border-box; width: 15px; height: 15px; margin: 0; cursor: pointer;
     border: 1px solid var(--field-line); border-radius: var(--radius-s); background: var(--bg); color: var(--text); }
   .cb:checked::after { content: ""; position: absolute; left: 4px; top: 1px; width: 3px; height: 7px;
@@ -66,9 +77,9 @@
   /* a box that gates parts (data-gate on each part, `disabled` while the box is off, controls.js) greys what it controls and
      shuts it to the pointer, the rule a disabled part has (the maintainer, 2026-11-07: "if checkbox is off, content is
      grayed out"): a part's own control and label, the row of a time field, the grid of the usage limits. `disabled` stays on
-     the parts for the keyboard, the "?" stays live, and a part is not dimmed twice. */
+     the parts for the keyboard, the help line's More stays live, and a part is not dimmed twice. */
   .control:has(> [data-gate]:disabled), .field:has(.timefield [data-gate]:disabled), .ugrid:has([data-gate]:disabled) { opacity: .5; pointer-events: none; }
-  :is(.field:has(.timefield [data-gate]:disabled), .ugrid:has([data-gate]:disabled)) .swhelp { pointer-events: auto; }
+  :is(.field:has(.timefield [data-gate]:disabled), .ugrid:has([data-gate]:disabled)) .fhelp .more { pointer-events: auto; }
   .field input[data-gate]:disabled { opacity: 1; }
   .control > .cb { order: -1; }   /* a part's box comes before its words (Resume, From) */
   .field.swf { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; width: fit-content; min-height: 29px; margin-left: -10px;
@@ -79,7 +90,6 @@
   .field.swf .control { min-height: 0; }
   .field.swf .top { align-items: center; }
   .field.swf .name { padding-top: 0; }
-  .field.swf .top .swhelp { margin: 0 0 0 6px; }
   .field.swf .err { flex-basis: 100%; }
   .plabel { color: var(--muted); font-size: var(--size-small); }
   .field input[type=search], .field textarea { width: 100%; padding: 6px 9px; border-radius: var(--radius-m); border: 1px solid var(--line);
@@ -115,7 +125,6 @@
   .jira-line .controls { flex-direction: row; align-items: center; }
   .field.wide { display: block; }
   .field.wide > .top { align-items: baseline; }
-  .field.wide > .top .swhelp { margin-top: 0; }
   .rcount { margin-left: auto; }
   .field.wide > .top .name { padding-top: 0; font-size: var(--size-title); font-weight: 650; color: var(--title); }
   .field.wide > .controls { margin-top: var(--space-s); }

@@ -138,15 +138,23 @@ fn a_word_on_a_comment_shows_under_it_on_the_card() {
     }
 }
 
+/// Merge on, so the card's merge line says why a PR is held.
+fn merge_on(w: &World) {
+    let path = w.s.state().join("config.json");
+    let mut config: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    config["auto_merge"] = json!({"on": true});
+    std::fs::write(path, config.to_string()).unwrap();
+}
+
 fn set_mark(w: &World, who: &str) {
     let run = w.run(&[], "", &["wait", "orders", "167", who, "the answer"]);
     assert_eq!(run.code, 0, "{}{}", run.out, run.err);
 }
 
 #[test]
-#[ignore = "gap, item parity-waits: only the word \"you\" makes a mark yours; your login, your GitHub name and its first word hold the merge for someone else"]
 fn a_mark_on_you_is_yours_by_login_by_name_and_by_first_word() {
     let w = World::new(CONFIG);
+    merge_on(&w);
     github(&w, "h167", vec![]);
     check(&w);
     let server = Server::start(&w.s, &[]);
@@ -164,7 +172,6 @@ fn a_mark_on_you_is_yours_by_login_by_name_and_by_first_word() {
 }
 
 #[test]
-#[ignore = "gap, item parity-waits: a mark stays after its PR is no longer open (and one on a story after its last open PR)"]
 fn a_mark_goes_when_its_pr_is_no_longer_open() {
     let w = World::new(CONFIG);
     github(&w, "h167", vec![]);
@@ -183,13 +190,13 @@ fn a_mark_goes_when_its_pr_is_no_longer_open() {
 }
 
 #[test]
-#[ignore = "gap, item parity-waits: a mark on the whole story is kept under the PR's own ticket, so a sibling subtask's PR is not held; the old app keyed it by the story"]
 fn a_mark_on_the_whole_story_holds_the_pr_of_a_sibling_subtask() {
     let jira = jira_of(&[
         sub("ORD-5", ("To Do", "new"), "ORD-1"),
         sub("ORD-6", ("To Do", "new"), "ORD-1"),
     ]);
     let w = world(&jira);
+    merge_on(&w);
     tickets_github(&w, &[(167, "ORD-5", "open"), (168, "ORD-6", "open")]);
     tickets_check(&w, T0);
     let run = w.run(

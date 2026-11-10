@@ -59,12 +59,58 @@ pub fn clear_after(conn: &mut Connection, key: &str) -> Result<bool, Failure> {
     Ok(had)
 }
 
-fn words(mark: &Mark) -> String {
-    if mark.who == "you" {
+/// A mark on you: the word "you", or your login, your GitHub name or its first word (on a PR of yours).
+fn is_you(conn: &Connection, mark: &Mark, picture: &Picture) -> bool {
+    let who = mark.who.trim();
+    if who.eq_ignore_ascii_case("you") {
+        return true;
+    }
+    if !picture.mine {
+        return false;
+    }
+    let name = keep::name_of(conn, &picture.author)
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    let first = name.split_whitespace().next().unwrap_or_default();
+    [picture.author.as_str(), name.as_str(), first]
+        .iter()
+        .any(|yours| !yours.is_empty() && yours.eq_ignore_ascii_case(who))
+}
+
+fn words(conn: &Connection, mark: &Mark, picture: &Picture) -> String {
+    if is_you(conn, mark, picture) {
         "held: your go".into()
     } else {
         format!("held: waits for {}", mark.who)
     }
+}
+
+/// A PR that is no longer open takes its marks with it, and its story's mark once no PR of the story is open.
+pub fn closed(conn: &mut Connection, picture: &Picture) -> Result<(), Failure> {
+    if !(picture.merged || picture.closed) {
+        return Ok(());
+    }
+    clear(conn, &picture.key)?;
+    clear_after(conn, &picture.key)?;
+    if picture.ticket.is_empty() {
+        return Ok(());
+    }
+    let story =
+        prw_core::claimed::story_of(conn, &picture.ticket).unwrap_or(picture.ticket.clone());
+    let in_story = |ticket: &str| {
+        ticket == story
+            || prw_core::claimed::story_of(conn, ticket).as_deref() == Some(story.as_str())
+    };
+    let still_open = keep::picture_keys(conn, PR)?
+        .into_iter()
+        .filter_map(|key| picture_of(conn, &key))
+        .any(|other| !(other.merged || other.closed) && in_story(&other.ticket));
+    if !still_open {
+        clear(conn, &story)?;
+        clear(conn, &picture.ticket)?;
+    }
+    Ok(())
 }
 
 /// The picture kept for a key.
@@ -75,12 +121,13 @@ fn picture_of(conn: &Connection, key: &str) -> Option<Picture> {
         .and_then(|facts| serde_json::from_str(&facts).ok())
 }
 
-/// The mark that holds `picture`: its own, its ticket's, or one on a PR of yours it is built on.
+/// The mark that holds `picture`: its own, its ticket's, its story's, or one on a PR of yours it is built on.
 fn marked(conn: &Connection, picture: &Picture) -> Result<Option<Mark>, Failure> {
     let mut at = picture.clone();
     let mut keys = vec![picture.key.clone()];
     if !picture.ticket.is_empty() {
         keys.push(picture.ticket.clone());
+        keys.extend(prw_core::claimed::story_of(conn, &picture.ticket));
     }
     for _ in 0..DEPTH {
         for key in &keys {
@@ -113,7 +160,7 @@ fn marked(conn: &Connection, picture: &Picture) -> Result<Option<Mark>, Failure>
 pub fn held(conn: &Connection, picture: &Picture) -> Result<Option<Held>, Failure> {
     if let Some(mark) = marked(conn, picture)? {
         return Ok(Some(Held {
-            text: words(&mark),
+            text: words(conn, &mark, picture),
             mark: Some(mark),
             after: None,
         }));

@@ -354,7 +354,8 @@ fn plan_by_itself_also_starts_an_in_progress_ticket_with_nothing_on_it() {
 }
 
 #[test]
-fn a_ticket_with_a_pr_in_any_state_is_skipped_by_plan_by_itself_and_refused_quietly_by_start() {
+fn a_ticket_with_a_pr_in_any_state_is_skipped_by_plan_by_itself_and_refused_by_start_with_the_pr_named(
+) {
     let (w, jira) = setup_with(
         &[
             ticket("API-30", "Merged one"),
@@ -385,7 +386,11 @@ fn a_ticket_with_a_pr_in_any_state_is_skipped_by_plan_by_itself_and_refused_quie
     for key in ["API-30", "API-31", "API-32"] {
         let refused = post(&server, "/api/tickets/start", &json!({"key": key}));
         assert_eq!(refused["ok"], false, "{key}: {refused}");
-        assert!(refused.get("message").is_none(), "{key} quietly: {refused}");
+        let message = refused["message"].as_str().unwrap_or("");
+        assert!(
+            message.starts_with(&format!("{key} already has a PR: ")),
+            "{key} names its PR: {refused}"
+        );
         assert_eq!(state_of(&w, key), "", "{key}: Start leaves it");
     }
     server.stop();

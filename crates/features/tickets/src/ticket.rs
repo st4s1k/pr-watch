@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use crate::event::StepEvent;
 use crate::flow::TABLE;
+use crate::prs;
 use crate::step::{self, Step};
 
 pub const STALE: &str = "This ticket changed: reload";
@@ -128,6 +129,19 @@ impl Ticket {
             Ok(Some(read))
         } else {
             Err(STALE.into())
+        }
+    }
+
+    /// Why Start is refused on a ticket with a PR of yours in any state: the line that names it ("API-1 already has a
+    /// PR: orders #167").
+    pub fn pr_hold(&self, conn: &Connection) -> Option<String> {
+        let key = &self.key;
+        match prs::by_ticket(conn).get(key).and_then(|prs| prs.first()) {
+            Some(pr) => Some(format!(
+                "{key} already has a PR: {} #{}",
+                pr.repo, pr.number
+            )),
+            None => prs::delivered(conn, key).then(|| format!("{key} already has a merged PR")),
         }
     }
 

@@ -59,7 +59,7 @@ const ticketCard = (() => {
   // onAct(act, more): a press ("stop", "auto" with {on}); onPress(): the row's own button (Start asks how far first);
   // onMove(subtask, yes): Move or Not now on a subtask's Jira move; onSub(subtask): its own button; onTerm(button): Open terminal; sent(q): your answer {text, why} to
   // question q on its way (no why) or refused, or null; onAnswer(q, text): Send; onMark(q, marks): a press on a round of
-  // questions (marks: answerround.js's), why(q): its refusal; onChoose(dialog, n): a choice;
+  // questions (marks: answerround.js's), why(q): the refusal of a press on q.key (a question's, a subtask's); onChoose(dialog, n): a choice;
   // stamp: changes when the tab's read does (its comments read again); readComments: theirs, the server's by default
   // Stop, then the row's own counterpart (Resume) in its place: one slot, first, so nothing before it comes or goes
   const slot = (c, r, busy, onAct, onPress) => (c && c.stop) || r.stop ? html`<button class="small danger" disabled=${busy}
@@ -76,7 +76,7 @@ const ticketCard = (() => {
     const qs = c ? c.questions || [] : [], keyed = qs.length > 1 || qs.some(q => q.key !== r.key), full = c && !r.onPrs;
     return html`<div class="tkcard" data-key=${r.key}>
       ${r.later && html`<p class="tkhead tdim tklater">${r.later}</p>`}
-      ${r.subtasks && html`<${ticketSubs.Part} r=${r} busy=${busy} onMove=${onMove} onSub=${onSub} comments=${got}/>`}
+      ${r.subtasks && html`<${ticketSubs.Part} r=${r} busy=${busy} onMove=${onMove} onSub=${onSub} comments=${got} why=${why}/>`}
       ${full && c.dialog && named("In its window", dialog(c.dialog, busy, onChoose))}
       ${full && qs.length > 0 && named("Question", html`<div class="tqs">${qs.map(q => question(q, keyed, sent(q), busy, onAnswer, onMark, why))}</div>`)}
       ${full && c.steps && named("Steps", html`<div class="tsteps">${c.steps.map(step)}${c.untested && html`<span class="tdim">${c.untested}</span>`}</div>`)}

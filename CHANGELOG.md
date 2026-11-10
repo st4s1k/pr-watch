@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.337.3 · 2026-11-10
 
 ### The missed-moves alarm no longer waits for Finishing on tickets that cannot reach it
 - **Fixed** The health list no longer shows "Missed moves" for a merged PR whose ticket is Not yours, Waits or Done.

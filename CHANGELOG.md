@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The QA note lists a case the tester cannot set up under Not visible to QA
+- **Changed** A QA note no longer gives the tester a step that needs a write they cannot make, such as rows
+  in a read-only database. The session puts that case under "Not visible to QA", with the automated test
+  that covers it. The rule is one line in `skills-prw/prw-ticket-workflow/SKILL.md`.
+
 ## v1.338.16 · 2026-11-11
 
 ### `tickets` no longer depends on `chat`

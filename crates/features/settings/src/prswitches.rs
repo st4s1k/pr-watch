@@ -18,21 +18,21 @@ fn gate(key: &str, default: bool, state_dir: &Path) -> bool {
 }
 
 /// Why the PR has no switches of yours (one line), or None: open and yours.
-fn refusal(repo: &settings::Repo, number: u64) -> Option<String> {
-    let what = format!("{} #{number}", repo.name);
-    let found = Github::find().and_then(|github| github.pr(repo, number).view("state,author"));
-    let pr = match found {
-        Ok(pr) => pr,
+fn refusal(repo: &settings::Repo, pr: &PrKey) -> Option<String> {
+    let what = pr.shown();
+    let found = Github::find().and_then(|github| github.pr(repo, pr.number()).view("state,author"));
+    let seen = match found {
+        Ok(seen) => seen,
         Err(why) => return Some(format!("{what} not read: {why}")),
     };
-    let state = pr["state"].as_str().unwrap_or("");
+    let state = seen["state"].as_str().unwrap_or("");
     if state != "OPEN" {
         return Some(format!(
             "{what} is {}: My PRs' switches are on open PRs only",
             state.to_lowercase()
         ));
     }
-    let login = pr["author"]["login"].as_str().unwrap_or("");
+    let login = seen["author"]["login"].as_str().unwrap_or("");
     (login != repo.me).then(|| {
         format!("{what} is not yours (by {login}): My PRs' switches are on your own PRs only")
     })
@@ -57,13 +57,14 @@ fn one(name: &str, on: bool, held: Option<&str>, more: &str, extra: Value) -> Va
 }
 
 /// `{"repo", "pr", per switch {"on", "held_by", "active", "words", ...}}`, or why there is none.
-pub fn read(state_dir: &Path, repo: &str, number: u64) -> Result<Value, String> {
+pub fn read(state_dir: &Path, pr: &PrKey) -> Result<Value, String> {
+    let repo = pr.repo();
     let watched = settings::repo(state_dir, repo).ok_or_else(|| format!("unknown repo {repo}"))?;
-    if let Some(why) = refusal(&watched, number) {
+    if let Some(why) = refusal(&watched, pr) {
         return Err(why);
     }
     let conn = store::open(&paths::db(state_dir))?;
-    let key = PrKey::new(&watched.name, number).to_string();
+    let key = pr.to_string();
     let own = |name: &str| {
         keep::switch(&conn, &key, name)
             .ok()
@@ -91,7 +92,7 @@ pub fn read(state_dir: &Path, repo: &str, number: u64) -> Result<Value, String> 
         )
     };
     Ok(json!({
-        "repo": watched.name, "pr": number,
+        "repo": watched.name, "pr": pr.number(),
         "auto_review": one("Private review", mine, None, "", json!({})),
         "auto_fix": one("Auto-fix", own("auto_fix"), (!fix_gate).then_some("Fix"), "", json!({})),
         "auto_push": one("Auto-push", own("auto_push"), (!push_gate).then_some("Push").or((!fix_gate).then_some("Fix")), "", json!({})),

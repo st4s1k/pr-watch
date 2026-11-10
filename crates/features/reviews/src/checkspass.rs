@@ -49,10 +49,11 @@ pub fn gh_repo(state_dir: &Path, name: &str) -> String {
 pub fn start(
     ctx: &mut Ctx,
     state_dir: &Path,
-    (repo, number): (&Repo, u64),
+    (repo, pr): (&Repo, &PrKey),
     session: &str,
 ) -> Result<String, Failure> {
-    let key = PrKey::new(&repo.name, number).to_string();
+    let key = pr.to_string();
+    let number = pr.number();
     running(ctx, kind(), &key)?;
     let picture = ctx.picture(&key)?;
     let rows = &picture.checks.rows;
@@ -144,26 +145,21 @@ fn fold(name: &str, verdict: &str, details: &str) -> String {
 pub fn end(
     ctx: &mut Ctx,
     state_dir: &Path,
-    (repo, number): (&Repo, u64),
+    (repo, pr): (&Repo, &PrKey),
     (session, none): (&str, bool),
 ) -> Result<String, Failure> {
-    let said = post(ctx, state_dir, (repo, number), (session, none))?;
-    shortpost::finish(
-        ctx,
-        state_dir,
-        &PrKey::new(&repo.name, number).to_string(),
-        session,
-    )?;
+    let said = post(ctx, state_dir, (repo, pr), (session, none))?;
+    shortpost::finish(ctx, state_dir, &pr.to_string(), session)?;
     Ok(said)
 }
 
 fn post(
     ctx: &mut Ctx,
     state_dir: &Path,
-    (repo, number): (&Repo, u64),
+    (repo, pr): (&Repo, &PrKey),
     (session, none): (&str, bool),
 ) -> Result<String, Failure> {
-    let key = PrKey::new(&repo.name, number).to_string();
+    let key = pr.to_string();
     running(ctx, kind(), &key)?;
     if none {
         return Ok("failing-check pass ended; nothing posted\n".into());
@@ -201,7 +197,7 @@ fn post(
         &head[..head.len().min(7)],
         folds.join("\n\n")
     );
-    let said = replace(ctx, state_dir, (repo, number), (kind(), &body))?;
+    let said = replace(ctx, state_dir, (repo, pr), (kind(), &body))?;
     keep::note_del(ctx.conn, NAMES, &key)?;
     Ok(said)
 }

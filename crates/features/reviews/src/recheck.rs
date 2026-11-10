@@ -6,6 +6,7 @@
 //! Why (the maintainer, 2026-10-10): after a fix the private review always found something else, because each push got
 //! a fresh full review that looked at what the last one did not.
 use prw_core::github::Github;
+use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 
 /// `git range-diff` pairs each commit with its old self, however much its patch changed.
@@ -17,7 +18,8 @@ fn short(sha: &str) -> &str {
 
 /// The `pass:` line, and a recheck's `range:` line. `since`: the head the last private review read (none: the PR was
 /// never reviewed here); `head`: the head now; `base`: the PR's base branch.
-pub fn lines(repo: &Repo, number: u64, base: &str, (since, head): (&str, &str)) -> Vec<String> {
+pub fn lines(repo: &Repo, pr: &PrKey, base: &str, (since, head): (&str, &str)) -> Vec<String> {
+    let number = pr.number();
     if since.is_empty() {
         return vec!["pass: a full review: the first private review of this PR".into()];
     }
@@ -29,7 +31,7 @@ pub fn lines(repo: &Repo, number: u64, base: &str, (since, head): (&str, &str)) 
     }
     let pass = format!("pass: a recheck since {}", short(since));
     let ahead = Github::find()
-        .and_then(|github| github.pr(repo, number).compare(since, head))
+        .and_then(|github| github.pr(repo, pr.number()).compare(since, head))
         .is_ok_and(|status| status == "ahead" || status == "identical");
     let range = if ahead {
         format!(

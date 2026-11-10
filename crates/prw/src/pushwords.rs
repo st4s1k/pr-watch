@@ -38,7 +38,7 @@ fn ctx<'a>(state_dir: &Path, conn: &'a mut store::Connection, registry: &'a Regi
 pub fn checkout(state_dir: &Path, registry: &Registry, repo: &str, pr: &str) -> Reply {
     let mut conn = open(state_dir)?;
     let ctx = ctx(state_dir, &mut conn, registry);
-    let folder = checkout::run(&ctx, state_dir, repo, number(pr)?)?;
+    let folder = checkout::run(&ctx, state_dir, &PrKey::new(repo, number(pr)?))?;
     Ok(format!("{}\n", folder.display()))
 }
 
@@ -51,7 +51,7 @@ pub fn checkout_press(
 ) -> Reply {
     let mut conn = open(state_dir)?;
     let ctx = ctx(state_dir, &mut conn, registry);
-    let folder = checkout::press(&ctx, state_dir, (repo, number(pr)?), how)?;
+    let folder = checkout::press(&ctx, state_dir, &PrKey::new(repo, number(pr)?), how)?;
     Ok(format!("{}\n", folder.display()))
 }
 
@@ -68,7 +68,7 @@ pub fn fixes_staged(
     let staged = fixes::run(
         &mut ctx,
         state_dir,
-        (repo, number(pr)?),
+        &PrKey::new(repo, number(pr)?),
         (args.flag("--folder"), note.as_deref()),
         prw_reviews::private_review_on(state_dir, repo),
     )?;
@@ -125,10 +125,11 @@ pub fn reply(
             "the description is not edited yet: run `gh pr edit <pr> --body-file <file>` (or `--title`), then say --description",
         ));
     }
+    let on = PrKey::new(repo, number);
     // the ids of one answer, comma between: each gets it
     let said: Reply = id
         .split(',')
-        .map(|id| prw_fix::items::reply(&mut ctx, (repo, number), (id, text), fix))
+        .map(|id| prw_fix::items::reply(&mut ctx, &on, (id, text), fix))
         .collect();
     if said.is_ok() && matches!(fix, Some(Fix::Description)) {
         prw_core::bodyedit::clear(state_dir, repo, number);
@@ -150,7 +151,7 @@ pub fn reply_drop(
     }
     let mut conn = open(state_dir)?;
     let mut ctx = ctx(state_dir, &mut conn, registry);
-    prw_push::reply::discard(&mut ctx, repo, number(pr)?, id)
+    prw_push::reply::discard(&mut ctx, &PrKey::new(repo, number(pr)?), id)
 }
 
 pub fn switch(state_dir: &Path, key: &str, name: &str, value: &str) -> Reply {

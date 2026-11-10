@@ -165,12 +165,12 @@ fn leftovers(state_dir: &Path, live: &[Record], key: &str, card: &Value) -> Vec<
     let (Ok(pr_key), Ok(git)) = (key.parse::<PrKey>(), Git::find()) else {
         return Vec::new();
     };
-    let place = checkouts::worktree(state_dir, pr_key.repo(), pr_key.number());
+    let place = checkouts::worktree(state_dir, &pr_key);
     let head = card["head"].as_str().unwrap_or_default();
     if live.iter().any(|one| Path::new(&one.folder) == place) {
         return Vec::new();
     }
-    checkouts::leftovers(&git, state_dir, pr_key.repo(), pr_key.number(), head)
+    checkouts::leftovers(&git, state_dir, &pr_key, head)
 }
 
 /// Your session's word on each failing check, as a finding's thread the page draws under the check (`check:<name>`).

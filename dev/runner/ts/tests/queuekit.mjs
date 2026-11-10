@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { program } from './boardkit.mjs'
 import { tempDir } from './tempdir.mjs'
 
 export const WORK = '# Tools queue\n\n## Queue (in order)\n\n## Done\n'
@@ -13,6 +14,14 @@ export const IDENTITY = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COM
 const CLI = fileURLToPath(new URL('../cli.mjs', import.meta.url))
 const QUEUEDIR = new URL('../queuedir.mjs', import.meta.url).href
 const TAKEN = ['LANE', 'HELD', 'WHO', 'PR_WATCH_REPO', 'PR_WATCH_WORK', 'PR_WATCH_TOOLS']   // the runner's own, never a test's
+
+// The devboard program of the tools folder <tools>, as the runner finds it (prw-dev): the real one (built once), which runs the
+// queue folder's moves in Rust; the same stand-in as homekit.mjs's
+export function standIn(tools) {
+  const file = join(tools, 'board-window', 'target', 'release', 'prw-dev')
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, `#!/bin/sh\nexec '${program()}' "$@"\n`, { mode: 0o755 })
+}
 
 export function git(folder, ...args) {
   const done = spawnSync('git', ['-C', folder, ...args], { encoding: 'utf8', env: { ...process.env, ...IDENTITY } })
@@ -47,6 +56,7 @@ export function queueClone(it, workMd = WORK) {
   const state = (dev) => {
     mkdirSync(join(dev, 'state'), { recursive: true })
     writeFileSync(join(dev, 'state', 'queue.log'), '')
+    standIn(dev)
   }
   state(tools)
   const k = {

@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { migrateLanes } from './lanestate.mjs'
-import { hand, RUST } from './rusttool.mjs'
+import { hand, handed } from './rusttool.mjs'
 
 const [name = '', ...args] = process.argv.slice(2)
 mkdirSync(new URL('../../state/', import.meta.url), { recursive: true })   // the tools root's state/ (world.mjs's f.s)
@@ -75,7 +75,8 @@ const helpBlock = (prefix, name, { args, help }) =>
 const HELP = { args: '', help: 'every command, part and tool and what it does; <name> --help: that one alone.' }
 // The devboard's own commands are Rust's (board-window/src/cmds/): run-queue.sh forwards them, this names them
 const MOVED = { args: '', help: 'gate-set, lane-mark, endsession, set-setting, api-credit, antigravity, usage, progress, health-check, tools-flight, live,\n' +
-  'overlap, groom-check, source, buildcost, limit-alert, egui-version, screenguard, session-size-reminder, changelog-merge, ratchet-merge, side-by-side and prw-dev run in Rust\n' +
+  'overlap, groom-check, source, buildcost, limit-alert, egui-version, screenguard, session-size-reminder, changelog-merge, ratchet-merge, side-by-side,\n' +
+  'queuedir (its moves: ensure, done, drop, remove, park, unpark, retry, pin, later, move, queue-it) and prw-dev run in Rust\n' +
   'and are not listed here: run-queue.sh forwards them to prw-dev run <command>, which says what each does.' }
 
 // Every block: the commands, the parts, the tools
@@ -99,7 +100,7 @@ const usage = async (commands, parts) => [
 
 try {
   const asked = args.length === 1 && args[0] === '--help'   // <name> --help: that one's block alone
-  if (RUST.has(name)) process.exitCode = hand(name, args, root)   // the Rust program's: its words go to prw-dev run <name>
+  if (handed(name, args)) process.exitCode = hand(name, args, root)   // the Rust program's: its words go to prw-dev run <name>
   else if (isTool) {
     if (asked) console.log(helpBlock('run-queue.sh', name, await usageOf(name)))
     else {

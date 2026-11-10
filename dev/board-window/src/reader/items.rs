@@ -12,7 +12,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 /// When and why an item was parked or cut
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Why {
     pub at: String,
@@ -20,24 +20,29 @@ pub struct Why {
 }
 
 /// What finished an item: its commit, its release, or both
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Done {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub sha: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
 }
 
 /// One part of an item built in steps
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Step {
     pub id: String,
     pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub content: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub done: Option<String>,
 }
 
-#[derive(Deserialize, Clone, Debug)]
+/// An item as its file is written: the fields in this order, a missing one and an empty list left out (item.ts's toJson)
+#[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Item {
     pub id: String,
@@ -46,22 +51,31 @@ pub struct Item {
     pub kind: Kind,
     pub lane: String,
     pub content: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub queued: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub pinned: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub retry: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub confirmed: Vec<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub waits: Vec<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub needs: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub steps: Vec<Step>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub valuable: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub parked: Option<Why>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub cut: Option<Why>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub done: Option<Done>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub vip: Option<bool>,
 }
 
@@ -112,7 +126,7 @@ fn is_sha(t: &str) -> bool {
     (7..=40).contains(&t.len()) && t.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-fn is_version(t: &str) -> bool {
+pub(crate) fn is_version(t: &str) -> bool {
     let parts: Vec<&str> = t.strip_prefix('v').unwrap_or("").split('.').collect();
     parts.len() == 3 && parts.iter().all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit()))
 }

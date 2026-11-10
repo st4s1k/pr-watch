@@ -19,24 +19,6 @@ function clone(t) {
   return k
 }
 
-test('move puts the item in another lane with its queued time, needs and confirmed', (t) => {
-  const k = clone(t)
-  ok(k.run('queuedir', ['move', 'refactor', 'one', 'app']))
-  assert.deepEqual(k.onOrigin('refactor'), [])
-  const got = json(k, 'app', 'one.json')
-  assert.equal(got.lane, 'app')
-  assert.equal(got.queued, '2026-11-08 18:36')
-  assert.deepEqual(got.needs, ['other'])
-  assert.deepEqual(got.confirmed, ['yes'])
-})
-
-test('move refuses a lane it is in already and one that is taken', (t) => {
-  const k = clone(t)
-  assert.equal(k.run('queuedir', ['move', 'refactor', 'one', 'refactor']).status, 1)
-  ok(k.run('queuedir', ['move', 'refactor', 'one', 'app']))
-  assert.equal(k.run('queuedir', ['move', 'app', 'one', 'nonsense']).status, 1)
-})
-
 test('replace with a text that has no Queued line keeps the item\'s queued time', (t) => {
   const k = clone(t)
   const text = k.write('new.txt', '**One.** *(S · behaviour)*\nNew words.\n')

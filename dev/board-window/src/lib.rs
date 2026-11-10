@@ -72,6 +72,7 @@ pub mod progress;
 pub mod quota;
 mod queuecard;
 pub mod read;
+pub mod queue;
 pub mod reader;
 pub mod restart;
 mod room;

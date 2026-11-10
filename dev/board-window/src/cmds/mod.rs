@@ -3,6 +3,7 @@
 // change nothing. Each command is the twin of the node tool it replaced and writes the same files under the same locks
 // (runner/ts/records.mjs and the others the runners still use). The tools' own new Rust commands live here too (overlap).
 // `side-by-side` (the pictures, pictures/) is here too. `progress`, `health-check`, `tools-flight` and `live` are here too: node hands their words to this program (runner/ts/rusttool.mjs).
+// `queuedir`'s moves (queuedir.rs) are here too; its verbs that make an item from text are still node's.
 // Any other command is run-queue.sh's, which node runs.
 pub mod buildcost;
 pub mod devsetup;
@@ -17,6 +18,7 @@ pub mod limitalert;
 pub mod livestream;
 pub mod mergedrivers;
 pub mod overlap;
+pub mod queuedir;
 pub mod restart;
 pub mod screenguard;
 pub mod setsetting;
@@ -62,6 +64,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("tools-flight", "<stage> [--item TITLE] [--note WORDS] [--link URL] [--branch NAME] [--by hand|runner] [--if STAGE] [--failed WHAT] [--to FILE]", "the tools item in flight, for the board: state/tools-flight.json written whole (a temp file, then a rename). Stage: build, check, merge, live, done or clear."),
     ("live", "<answer file> [<label>]", "a headless Claude session's stream, read from stdin, as one line per step on the screen, in state/live.log and in <answer file>.live; its final answer goes in <answer file>."),
     ("usage", "[--series | --figures | --gate [POINTS] [--cost C] [--running R] | --session SID.. | --since ISO | --calibrate W F WEEK_RESET WINDOW_RESET]", "no argument: the units used, the week in words, per day, the biggest sessions and the builds' share; --series: the week every 15 minutes as JSON, for the devboard's chart; --figures: the Usage card's numbers as JSON; --gate: before a build, exit 2 and the words why when it waits for room (R: what the builds running still spend, C: this build's cost, both in % of the week); --session: the units of those sessions alone; --since: all use since a moment; --calibrate: what /usage says now, W % of the week, F % of the 5 h window and when each resets."),
+    ("queuedir", "<ensure|done|drop|remove|park|unpark|retry|pin|later|move|queue-it> ...", "the queue folder's moves, one commit on branch queue pushed at once: ensure (the worktree there), done <lane> <name> <sha>, drop <lane> <name> <why>, remove <lane> <name> <word>, park|retry|pin|later <lane> <name> <why>, unpark|queue-it <lane> <name>, move <lane> <name> <to lane>. Exit 0 when the change is on origin, 1 when refused or not pushed. The verbs that make an item from text (sync, fold, replace, replace-part, drop-part, parkinbox) are node's."),
 ];
 
 /// Whether `name` is a moved command
@@ -87,6 +90,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "source" => source(tools, rest, board),
         "git-hooks" => crate::githooks::install(tools),
         "side-by-side" => sidebyside::run(tools, rest),
+        "queuedir" => return queuedir::run(tools, rest), // none for a verb that is node's
         _ => return None,
     })
 }
@@ -149,6 +153,7 @@ pub fn main(args: &[String]) -> i32 {
         "live" => return livestream::main(&tools, &args[1..]), // the stream on stdin; exit 1 on a call with no answer file
         "changelog-merge" | "ratchet-merge" => return mergedrivers::main(name, &args[1..]), // exit 1 is a conflict for git
         "egui-version" => return eguiversion::main(&tools, &args[1..]), // always 0, so the skill always loads
+        "queuedir" if args.get(1).is_some_and(|v| queuedir::MOVES.contains(&v.as_str())) => return queuedir::main(&tools, &args[1..]), // 1 refused or not pushed
         _ => {}
     }
     let board = std::env::var("PRW_BY").is_ok_and(|v| v == "board");

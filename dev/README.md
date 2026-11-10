@@ -96,7 +96,9 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 - Not in git: `state/` (what the runners write as they run: `queue.log` says each step), `sessions/` (each session's
   answer and logs), `inbox/`. Which file is whose: `runner/ts/world.mjs` and `devboard/hooks/statefiles.ts`.
 - The queue is the folder `queue/<lane>/` (items `<id>.json` plus `queue/items/<id>.md`, written only by code:
-  `queue-add`, `queuedir`), the worktree of the branch `queue`, ignored by main. Parked, done and later items have
+  `queue-add`, `queuedir`), the worktree of the branch `queue`, ignored by main. `queuedir`'s moves (ensure, done, drop, remove,
+  park, unpark, retry, pin, later, move, queue-it) run in `prw-dev` (`board-window/src/queue/`); its verbs that make an item
+  from text (sync, fold, replace, replace-part, drop-part, parkinbox) still run in node, under the same lock. Parked, done and later items have
   their own folders there. A parked or later item goes back by itself when its reason is gone.
   The groom's tend moves one whose needs are done, and its sweep moves the rest (see "Grooming by itself").
   Every move is one `queue.log` line; a delete names the commit to restore from.
@@ -211,7 +213,7 @@ It writes one new item with the parts' text files in order and the earliest queu
 fold. A building part is refused. A Pause skips the question, and a runner's own add and its sessions' (QUEUE_BY, QUEUE_NO_FOLD) ask none. The item stays
 queued alone whatever comes back.
 
-When an item ships, `queuedir done` moves it to `done/<lane>/`. A second commit (`shipped:`) then takes its files off the
+When an item ships, `queuedir done` (in `prw-dev`) moves it to `done/<lane>/`. A second commit (`shipped:`) then takes its files off the
 disk. Git keeps them in the done commit, where the board's Done reads its size and VIP tag. The same commit frees what waited
 for the item: its id leaves the Needs of every queued, later and parked item. A later or parked item left with no need goes
 back in the queue.

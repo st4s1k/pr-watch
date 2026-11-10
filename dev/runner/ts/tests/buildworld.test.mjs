@@ -114,7 +114,7 @@ q.add('app', 'first-one', ${JSON.stringify(item('First one.', 'M', 'bug'))}); q.
   const sha = git(k.clone, 'rev-parse', 'HEAD')
   const titles = () => JSON.parse(inWorld(k, `console.log(JSON.stringify(w.workAt('${sha}').map((q) => q.title)))`))
   assert.deepEqual(titles(), ['First one.', 'Plain one.'])
-  k.node(`q.done('app', 'first-one', 'abc1234'); q.save('done')`)
+  assert.equal(k.run('queuedir', ['done', 'app', 'first-one', 'abc1234']).status, 0)
   assert.deepEqual(titles().sort(), ['Later one.', 'Plain one.'])
 })
 

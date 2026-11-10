@@ -31,5 +31,11 @@ case "$1" in gate-set|lane-mark|endsession|set-setting|api-credit|antigravity|pr
     echo "prw-dev has no $1 yet: build it (dev/setup.sh board)" >&2; exit 75
   fi ;;
 esac
+# The queue folder's moves run in Rust too (`prw-dev run queuedir <move>`); a program that lacks them hands the call back here, and node
+# would hand it to the program again for ever: refused with 75 (node's rusttool.mjs builds it once and asks again)
+if [ -n "${PRW_DEV_RUN:-}" ] && [ "$1" = queuedir ]; then
+  case "${2:-}" in ensure|done|drop|remove|park|unpark|retry|pin|later|move|queue-it)
+    echo "prw-dev has no queuedir $2 yet: build it (dev/setup.sh board)" >&2; exit 75 ;; esac
+fi
 unset PRW_DEV_RUN                   # it marks one hand-back only: nothing below this line inherits it
 run_node "$@"

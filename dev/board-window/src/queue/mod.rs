@@ -1,0 +1,69 @@
+// The queue as a folder of item files, moved in Rust (the twin of runner/ts/queuedir.mjs and item.mjs; the dev tools' part 4,
+// first slice): the pairs (pair.rs), the worktree of branch `queue` and git on it (git.rs), the moves (moves.rs). The folder is
+// dev/queue, the worktree of a branch of its own; every change is one commit there, pushed at once. Node still writes the same
+// folder for the verbs that make an item from text, so both keep the one lock state/queue-folder.lock.d (cmds/queuedir.rs).
+pub mod git;
+pub mod moves;
+pub mod pair;
+
+use crate::cmds::files;
+use crate::reader::lanes::stamp_at;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+pub const BRANCH: &str = "queue";
+const REPEAT_SECS: i64 = 12 * 3600; // the same "not queued:" line is not said again for this long
+
+/// The queue folder of one tools folder, and the git it runs there
+pub struct Queue {
+    pub tools: PathBuf,
+    pub repo: PathBuf,
+    pub root: PathBuf,
+    pub git_bin: PathBuf,
+    pub timeout: Duration,
+}
+
+impl Queue {
+    /// The queue of this tools folder: the clone is PR_WATCH_REPO or the folder around it; git is QUEUE_GIT (a fixed path, not a
+    /// search through PATH), and one hung call ends after QUEUE_GIT_TIMEOUT_MS (60 s)
+    pub fn at(tools: &Path) -> Queue {
+        let env = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
+        let ms = env("QUEUE_GIT_TIMEOUT_MS").and_then(|v| v.to_str()?.parse::<u64>().ok()).filter(|n| *n > 0).unwrap_or(60000);
+        Queue {
+            tools: tools.to_path_buf(),
+            repo: env("PR_WATCH_REPO").map(PathBuf::from).unwrap_or_else(|| tools.parent().unwrap_or(tools).to_path_buf()),
+            root: tools.join(BRANCH),
+            git_bin: env("QUEUE_GIT").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/usr/bin/git")),
+            timeout: Duration::from_millis(ms),
+        }
+    }
+
+    /// One line in queue.log, as the runners write theirs
+    pub fn say(&self, line: &str) {
+        files::say(&self.tools, &format!("queue folder: {line}"));
+    }
+
+    /// "not queued: <line>" in queue.log (the line the board's Errors shows), once in 12 hours whatever process says it
+    pub fn not_queued(&self, line: &str) {
+        let text = format!("  not queued: {line}");
+        let log = fs::read_to_string(self.tools.join("state/queue.log")).unwrap_or_default();
+        let now = jiff::Timestamp::now().as_second();
+        let said = log.lines().rev().take(300).any(|l| {
+            l.get(16..).is_some_and(|t| t.trim() == text.trim()) && stamp_at(l).is_some_and(|at| now - at.as_second() < REPEAT_SECS)
+        });
+        if !said {
+            files::say(&self.tools, &text);
+        }
+    }
+}
+
+/// Who made a change: QUEUE_BY (the runner or the groom say so), else by hand
+pub fn by() -> String {
+    std::env::var("QUEUE_BY").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "hand".to_string())
+}
+
+/// This Mac's time as "YYYY-MM-DD HH:MM"
+pub fn now() -> String {
+    jiff::Zoned::now().strftime("%Y-%m-%d %H:%M").to_string()
+}

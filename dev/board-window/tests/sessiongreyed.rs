@@ -32,6 +32,8 @@ fn rust_session(minutes: u64) -> RunnerSession {
         cost: Ok(Cost::Units(0.4)),
         runs_on: Ok(RunsOn { on: On::Claude, model: "Opus 5.5".into(), effort: "high".into(), out_till: None }),
         step: String::new(),
+        step_words: String::new(),
+        step_at: None,
     }
 }
 
@@ -55,6 +57,8 @@ fn rust_in_check() -> Flight {
         by: None,
         release_eta: String::new(),
         check_logs: vec![],
+        parts: None,
+        step: None,
         vip: false,
     }
 }
@@ -76,6 +80,8 @@ fn rust_in_build() -> Flight {
         by: None,
         release_eta: "10:40".into(),
         check_logs: vec![],
+        parts: None,
+        step: None,
         vip: false,
     }
 }

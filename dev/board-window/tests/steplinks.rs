@@ -38,6 +38,8 @@ fn in_check() -> Flight {
         by: None,
         release_eta: String::new(),
         check_logs: vec![("cargo tests".into(), "sessions/cargo-3fa91c2.log".into())],
+        parts: None,
+        step: None,
         vip: false,
     }
 }

@@ -9,8 +9,12 @@ const OLD_PARTS: &[&str] = &[
     "prw", "features", "core", "host", "testkit", "Cargo", "target", ".config",
 ];
 
-/// Files that keep the old name on purpose: the released notes are history.
-const HISTORY: &[&str] = &["CHANGELOG.md"];
+/// Files that keep the old name on purpose: the released notes are history, and the sweep deletes the build files an
+/// old worktree still holds under it.
+const HISTORY: &[&str] = &[
+    "CHANGELOG.md",
+    "dev/board-window/src/cmds/targetsweep/mod.rs",
+];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")

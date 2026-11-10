@@ -56,7 +56,7 @@
   },
   "jira": {
     "collection_aliases": 0,
-    "context_first": 14,
+    "context_first": 12,
     "tuple_args": 0
   },
   "loop": {

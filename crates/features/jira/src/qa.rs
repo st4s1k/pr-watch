@@ -5,6 +5,7 @@
 use std::fs;
 use std::path::Path;
 
+use prw_core::jira::adf;
 use prw_core::wire::{refused, usage, Args, Reply};
 use prw_core::{keep, paths, store};
 use serde_json::{json, Value};
@@ -12,7 +13,7 @@ use serde_json::{json, Value};
 use crate::comment::OWN;
 use crate::mention::Mentions;
 use crate::status::status_comment;
-use crate::{adf, failure, open};
+use crate::{failure, open};
 
 pub(crate) const HEADING: &str = "For QA";
 

@@ -1,7 +1,6 @@
 //! The jira-ticket skill's words as `prw jira <word>`: fetch, root, sync, text, comment, qa, create, description,
 //! transition, changes, attachments, render and login. None takes a site: it is config.json's `jira_site`. With no
 //! login each says to run `prw jira login`. What a session may write is the guard's table (prw-guard).
-mod adf;
 mod attachments;
 mod changes;
 mod comment;
@@ -24,22 +23,12 @@ use std::path::Path;
 use prw_core::jira::{Fail, Jira};
 use prw_core::wire::{refused, usage, Args, Failure, Reply};
 
-pub use adf::plain;
 pub use comment::OWN;
 pub use create::{copy_fields, create_value, markdown_to_adf};
 pub use status::{comments, status_text};
 pub use transition::send as send_transition;
-pub use worklog::{body as worklog_body, post as post_worklog, seconds_of};
 
 const WORDS: &str = "prw jira login | fetch <KEY> [file] | root <KEY>... | sync <KEY> [service] | text <KEY>... | comment <KEY> <file> [--update <id>] [--reply-to <id>] [--dry-run] | qa <KEY> <file> [--dry-run] | create <body.md> --project <P> --type <T> --like <KEY> [--parent <KEY>] [--relates <K1,K2>] [--labels <A,B>] [--dry-run] | description <KEY> get|put <file> [--dry-run] | transition <KEY> [<id>] | worklog <KEY> <time> [--comment <text>] [--started <time>] [--dry-run] | changes [--mark] <KEY>... | attachments <KEY> <dir> | render <file.xml> [--comments] [--no-desc]";
-
-/// What a write to Jira came to when it did not fail: sent now, or found there already (a fail is the `Err`).
-/// The id is the worklog's or comment's, or the issue's key.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Wrote {
-    Posted(String),
-    AlreadyThere(String),
-}
 
 /// A Jira failure as the word's one line: no login and a refused one are refused (exit 1), any other broken (exit 2).
 pub fn failure(fail: Fail) -> Failure {

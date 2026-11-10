@@ -2,7 +2,7 @@
 //! `jira_site`; the work email and API token are what `prw jira login` saved in `~/.config/jira/credentials`, readable
 //! only by you and never in `config.json`. Its stand-in in tests is the testkit's fake Jira, reached by an `http://`
 //! site. The read side is `get`, `text` and `bytes`; the write side is `post` and `put`: every Jira write goes
-//! through those two.
+//! through those two. `adf` is Jira's document format, and `log_work` (`worklog`) is the verb that logs time.
 use std::fmt;
 use std::fs;
 use std::io;
@@ -13,6 +13,11 @@ use reqwest::blocking::{Client, RequestBuilder};
 use serde_json::Value;
 
 use crate::{home, settings};
+
+pub mod adf;
+mod worklog;
+
+pub use worklog::{Worklog, Wrote};
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 const LONG: Duration = Duration::from_secs(60);

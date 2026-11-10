@@ -5,14 +5,14 @@
 use std::fs;
 use std::path::Path;
 
-use prw_core::jira::Jira;
+use prw_core::jira::{adf, Jira};
 use prw_core::wire::{usage, Args, Reply};
 use prw_core::{keep, paths, store};
 use serde_json::{json, Value};
 
 use crate::mention::Mentions;
 use crate::status::comments;
-use crate::{adf, failure, open, states};
+use crate::{failure, open, states};
 
 pub const OWN: &str = "jira-own";
 

@@ -6,11 +6,11 @@
 use std::fs;
 use std::path::Path;
 
-use prw_core::jira::{Fail, Jira};
+use prw_core::jira::{adf, Fail, Jira};
 use prw_core::wire::{usage, Args, Failure, Reply};
 use serde_json::{json, Value};
 
-use crate::{adf, failure, open};
+use crate::{failure, open};
 
 const SKIP: [&str; 14] = [
     "labels",

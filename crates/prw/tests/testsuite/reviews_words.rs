@@ -242,23 +242,27 @@ fn a_pass_claims_locks_posts_and_ends_with_one_lock_one_verdict_and_one_note() {
         after[1].contains("reviews/9001/dismissals") && after[1].contains("event=DISMISS"),
         "{after:?}"
     );
-    assert!(
-        after
-            .iter()
-            .any(|call| call.contains("event=COMMENT") && body_of(call).contains("Reviewed")),
-        "{after:?}"
-    );
-    let notes: Vec<&&String> = after
+    // one post: a COMMENT review whose body is the framed triage text, and no separate note
+    let reviews: Vec<&&String> = after
         .iter()
-        .filter(|call| call.contains("issues/301/comments"))
+        .filter(|call| call.contains("event=COMMENT"))
         .collect();
-    assert_eq!(notes.len(), 1, "{after:?}");
-    let note_body = body_of(notes[0]);
+    assert_eq!(reviews.len(), 1, "{after:?}");
+    let note_body = body_of(reviews[0]);
     assert!(
-        note_body.contains("Nothing outstanding.") && note_body.trim_end().ends_with(SHORT),
+        note_body.starts_with("**Triage: head `h301`.**")
+            && note_body.contains("Nothing outstanding.")
+            && note_body.trim_end().ends_with(SHORT)
+            && !note_body.contains("Reviewed:"),
         "{note_body}"
     );
     assert_eq!(footers(&note_body), 1, "{note_body}");
+    assert!(
+        after
+            .iter()
+            .all(|call| !call.contains("issues/301/comments")),
+        "{after:?}"
+    );
     let everything = calls(&s);
     assert!(
         with(&everything, "event=APPROVE").is_empty()
@@ -276,14 +280,14 @@ fn a_pass_claims_locks_posts_and_ends_with_one_lock_one_verdict_and_one_note() {
     ));
     one_line(&prw(&s, "s3", &["review", "release", "orders", "301"]));
 
-    // the next pass's note replaces the last one: the old note is deleted
+    // the next pass's triage replaces the last one: the review that carried it is hidden after the new one is up
     let second_note = note(&s, "One thing is open.");
     world(
         &s,
         vec![answer(
-            &["api", "repos/acme/orders/issues/301/comments"],
-            &[],
-            "7002\n".into(),
+            &["api", REVIEWS],
+            &["event=COMMENT"],
+            "9003\n".into(),
         )],
     );
     prw(
@@ -293,9 +297,29 @@ fn a_pass_claims_locks_posts_and_ends_with_one_lock_one_verdict_and_one_note() {
             "review", "claim", "orders", "301", "--head", "h301", "--full",
         ],
     );
-    one_line(&prw(
-        &s,
-        "s4",
+    let before = calls(&s).len();
+    one_line(&end_comment(&s, "s4", &second_note));
+    let last: Vec<String> = calls(&s).into_iter().skip(before).collect();
+    let up = last
+        .iter()
+        .position(|call| call.contains("event=COMMENT"))
+        .expect("a review");
+    let hidden = last
+        .iter()
+        .position(|call| call.contains("minimizeComment"))
+        .expect("a hide");
+    assert!(up < hidden, "{last:?}");
+    assert!(
+        last.iter().any(|call| call.contains("reviews/9002")),
+        "{last:?}"
+    );
+    assert!(with(&last, "DELETE").is_empty(), "{last:?}");
+}
+
+fn end_comment(s: &Sandbox, session: &str, file: &str) -> Run {
+    prw(
+        s,
+        session,
         &[
             "review",
             "end-pass",
@@ -306,19 +330,65 @@ fn a_pass_claims_locks_posts_and_ends_with_one_lock_one_verdict_and_one_note() {
             "--verdict",
             "comment",
             "--note",
-            &second_note,
+            file,
+        ],
+    )
+}
+
+#[test]
+fn a_triage_note_from_an_earlier_pass_is_deleted_when_a_comment_review_carries_the_next() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    world(&s, vec![]);
+    one_line(&prw(
+        &s,
+        "s1",
+        &[
+            "review", "claim", "orders", "301", "--head", "h301", "--full",
         ],
     ));
-    let last = calls(&s);
+    // a pass with no verdict posts the triage note as before
+    let first = note(&s, "Nothing outstanding.");
+    one_line(&prw(
+        &s,
+        "s1",
+        &[
+            "review",
+            "end-pass",
+            "orders",
+            "301",
+            "--head",
+            "h301",
+            "--verdict",
+            "none",
+            "--note",
+            &first,
+        ],
+    ));
+    let calls1 = calls(&s);
+    assert_eq!(with(&calls1, "issues/301/comments").len(), 1, "{calls1:?}");
+    assert!(with(&calls1, "event=COMMENT").is_empty(), "{calls1:?}");
+    // the next pass ends with a comment verdict: one review, and the note is deleted
+    one_line(&prw(
+        &s,
+        "s2",
+        &[
+            "review", "claim", "orders", "301", "--head", "h301", "--full",
+        ],
+    ));
+    let second = note(&s, "Still fine.");
+    one_line(&end_comment(&s, "s2", &second));
+    let all = calls(&s);
+    assert_eq!(with(&all, "event=COMMENT").len(), 1, "{all:?}");
     assert_eq!(
-        with(&last, "issues/comments/7001 -X DELETE").len(),
+        with(&all, "issues/301/comments").len(),
         1,
-        "{last:?}"
+        "no second note: {all:?}"
     );
     assert_eq!(
-        with(&last, "issues/301/comments").len(),
-        2,
-        "two notes posted: {last:?}"
+        with(&all, "issues/comments/7001 -X DELETE").len(),
+        1,
+        "{all:?}"
     );
 }
 
@@ -476,7 +546,7 @@ fn end_pass_answers_before_a_slow_posting_is_done_and_the_posting_goes_on() {
     );
     assert!(end.out.contains("goes on"), "{}", end.out);
     let done = common::wait(|| {
-        !with(&calls(&s), "issues/301/comments").is_empty()
+        !with(&calls(&s), "event=COMMENT").is_empty()
             && prw(&s, "s3", &["review", "status", "orders", "301"])
                 .out
                 .contains("reviewed h301")

@@ -151,9 +151,13 @@ fn comments_only_posts_comments_and_a_note_and_never_an_approval_or_a_change_req
         .position(|call| call.contains("event=DISMISS"))
         .unwrap();
     assert!(lock_at < dismiss_at, "{all:?}");
-    // the findings, the closing comment and the note: each once, each with its one footer
+    // the findings and the comment review that carries the triage: each once, each with its one footer
     assert_eq!(count(&all, "event=COMMENT"), 2, "{all:?}");
-    assert_eq!(count(&all, "issues/301/comments"), 1, "{all:?}");
+    assert_eq!(
+        count(&all, "issues/301/comments"),
+        0,
+        "no separate note: {all:?}"
+    );
     let findings_review = all
         .iter()
         .find(|call| call.contains("Rename this."))
@@ -165,7 +169,7 @@ fn comments_only_posts_comments_and_a_note_and_never_an_approval_or_a_change_req
     );
     let note = all
         .iter()
-        .find(|call| call.contains("issues/301/comments"))
+        .find(|call| call.contains("**Triage: head"))
         .unwrap();
     assert_eq!(note.matches("🤖 Written by AI.").count(), 1, "{note}");
 }

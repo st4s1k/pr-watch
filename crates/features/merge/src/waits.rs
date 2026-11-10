@@ -9,7 +9,7 @@ use prw_pr::engine::Ctx;
 use prw_pr::waits::{self, Mark};
 use serde_json::{json, Value};
 
-/// The key a mark is kept under: the ticket for a whole story, else the PR.
+/// The key a mark is kept under: the story of the PR's ticket for a whole story, else the PR.
 fn place(ctx: &Ctx, key: &str, story: bool) -> Result<String, Failure> {
     if !story {
         return Ok(key.to_string());
@@ -20,7 +20,7 @@ fn place(ctx: &Ctx, key: &str, story: bool) -> Result<String, Failure> {
             "{key} has no ticket: a mark on its story has nowhere to go"
         )));
     }
-    Ok(ticket)
+    Ok(prw_core::claimed::story_of(ctx.conn, &ticket).unwrap_or(ticket))
 }
 
 /// `repo#pr`, or the number of a PR of the same repo.
@@ -81,6 +81,9 @@ pub fn clear(ctx: &mut Ctx, key: &str, ticket: &str) -> Result<String, Failure> 
     let mut had = waits::clear(ctx.conn, key)?;
     if !ticket.is_empty() {
         had |= waits::clear(ctx.conn, ticket)?;
+        if let Some(story) = prw_core::claimed::story_of(ctx.conn, ticket) {
+            had |= waits::clear(ctx.conn, &story)?;
+        }
     }
     had |= waits::clear_after(ctx.conn, key)?;
     if had {

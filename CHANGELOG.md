@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a mark on you or on a story holding the PR
+
+- **Fixed** A wait mark on you (`you`, your login, your GitHub name or its first word) now holds the merge as "held: your go".
+  Before, only the word `you` did.
+- **Fixed** A mark on a whole story (`--story`) now holds the PR of a sibling subtask too.
+- **Fixed** A mark goes when its PR is merged or closed, and a story's mark when no PR of the story is open.
+
 ### Tickets folder moves to Settings Tickets
 
 - **Changed** The Tickets folder field (`tickets_dir`) now sits under Advanced in Settings › Tickets, not Jira. The key and its meaning stay the same.

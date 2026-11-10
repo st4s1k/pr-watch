@@ -4292,6 +4292,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   the meter learn Fable. They read its limit line, keep it from turning into Sonnet, and count its price. Why: Anthropic puts Fable at high level with
   Opus at max for about half the cost. Nothing picked Fable, and an XL plan at Opus max cost 2.10 M units. The
   maintainer picked Fable at high at 02:00, over xhigh, as a sure saving rather than a gain no test can show.
+  Then (2026-11-10 02:25). An M, L or XL item's review is a runner step between build and merge. It is not a
+  line in the build prompt, and it cannot be skipped. Its model and effort are a Settings row, by size. M reviews on Opus
+  at high, L and XL on Fable 5.2 at high. The queue log counts what each review finds. Why: the prompt line ran in 8
+  of 99 such builds since 2026-10-28, as Sonnet skipped it "to save cost". It found 3 real problems in 8 runs. The
+  maintainer picked all of it at 02:24, for quality, not saving.
 - **The Mac stays cool: one full suite at a time, `TEST_JOBS=4`, four runners, `nice -n 10`, ticket sessions first
   (2026-09-26; numbers read 2026-10-27; Rust 2026-11-02).** At most one full `tests/run.sh` at a time, which is the tests job (a
   release is tested on its changed files, the full suite runs nightly). Four runners build side by side: app, bugs,
@@ -6541,6 +6546,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   separate settings section, not mix em all together in one settings section", "no pause button, no session button".
   Then "yes" at 15:26 to the redrawn mock. Tools item "the Settings card lines up, and the jobs get a card of their
   own".
+  Then (2026-11-10 02:25). The groom gets a freer prompt first, then runs on Fable 5.2. A dig settles which queue
+  moves it may make itself. Why: in 3 weeks it made 28 moves against 388 by hand, as its prompt forbids most moves.
+  A better model is wasted while it may not act. The maintainer picked this order at 02:24.
 - **A queue item is a JSON file in its state's folder that points to its markdown content (2026-10-27).** Content:
   `dev/queue/items/<id>.md`, prose, never moves, never parsed. State: `dev/queue/<lane>|parked|later|done/.../<id>.json`
   with fixed, checked keys (title, size, kind, lane, content, queued, pinned, confirmed, waits, valuable, parked, cut,
@@ -7270,6 +7278,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `pr-watch-refactor-2` is stopped. Set it to 2 to bring builder 2 back.
   Then (2026-11-09 13:20) a refactor item may change a test's call line when a function becomes a method. The
   inputs and the expected values stay the same, and nothing else in a test changes. See "The code is types with methods".
+  Then (2026-11-10 02:25). The Refactor lane plans its M and L items, as the other lanes do. Its L plans run on Fable
+  5.2 at high. Was: no plan at any size, a leftover of the Rust move (`noPlan` in buildloop.ts). Why: a refactor's
+  tests pass by rule, so a wrong shape fails no test and shows nowhere. The plan is the one place to catch it. The
+  maintainer said yes at 02:24.
 - **The code is types with methods; a free function is for a handler, `register`, `main`, word dispatch or a pure
   helper (2026-11-09).** A function whose first argument is a state folder, a connection, a `Ctx`, a repo or a card is
   a method of a type. A list or a map with functions of its own is a newtype, with `Deref` and never `DerefMut` on a

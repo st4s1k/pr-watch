@@ -1,5 +1,5 @@
 //! The body of a pass's lock. While the pass runs: one line of words, the stepper of the six steps, the fold of the
-//! questions it checks and the open list of the steps (`running`). Once it ended: the same, with the closed fold of
+//! questions it checks and the open list of the steps (`running`). Once it ended: the same, with the open fold of
 //! what it checked (`finished`). Its times say UTC first, the time every reader of the PR shares, then the maintainer's own zone. The
 //! actions stay on the card.
 use prw_core::clock;
@@ -158,7 +158,8 @@ pub struct Ended<'a> {
 }
 
 /// The finished lock: "**Reviewed** 4600d2e · 1 comment · 1 step skipped · finished 09:06 UTC (12:06 GMT+3)" ("nothing
-/// to fix" with no comment), the stepper, the closed fold of what the pass checked (none without a question, a search or a limit), then the list.
+/// to fix" with no comment), the stepper, the open fold of what the pass checked (none without a question, a search or a limit), then the list,
+/// closed when there is a checked fold.
 pub fn finished(ended: &Ended, plan: &Plan, repos: &[Source]) -> String {
     let mut words = vec![if ended.head.is_empty() {
         "**Reviewed**".to_string()
@@ -214,8 +215,8 @@ fn ended_states<'a>(
         .collect()
 }
 
-/// The line, the stepper, the fold of what the pass checked (none without a question, a search or a limit; open while
-/// `running`), then the open list of the six steps.
+/// The line, the stepper, the fold of what the pass checked (none without a question, a search or a limit; closed while
+/// `running`, open after), then the list of the six steps: open while `running` or with nothing checked.
 fn parts(
     line: &str,
     states: &[(&str, Option<&str>)],
@@ -224,11 +225,12 @@ fn parts(
     repos: &[Source],
 ) -> String {
     let checked = lockqa::checked_fold(plan, running);
+    let how_open = running || checked.is_empty();
     let mut parts = vec![line.to_string(), stepper(states)];
     if !checked.is_empty() {
         parts.push(checked);
     }
-    parts.push(how(states, repos));
+    parts.push(how(states, repos, how_open));
     parts.join("\n\n")
 }
 
@@ -257,6 +259,59 @@ mod tests {
             1,
             "only the session's own skip:\n{body}"
         );
+    }
+
+    const CHECKED_OPEN: &str = "<details open><summary><b>What the review checked";
+    const CHECKED_SHUT: &str = "<details><summary><b>What the review is checking";
+    const HOW_OPEN: &str = "<details open><summary><b>How this review works";
+    const HOW_SHUT: &str = "<details><summary><b>How this review works";
+
+    fn limited() -> Plan {
+        Plan {
+            limits: vec!["The `test` check was still running.".into()],
+            ..Plan::default()
+        }
+    }
+
+    fn ended_at<'a>(skipped: &'a [(usize, String)]) -> Ended<'a> {
+        Ended {
+            head: "206fde1000",
+            comments: Some(0),
+            skipped,
+            at: MOMENT,
+            goes_on: None,
+        }
+    }
+
+    #[test]
+    fn a_running_lock_opens_how_this_review_works_and_keeps_what_it_checks_closed() {
+        let pass = Running {
+            step: 3,
+            detail: "reading",
+            waiting: "",
+            skips: &[],
+            minutes: 2,
+        };
+        let body = running(&pass, &limited(), &[], MOMENT);
+        assert!(body.contains(CHECKED_SHUT), "{body}");
+        assert!(body.contains(HOW_OPEN), "{body}");
+    }
+
+    #[test]
+    fn a_finished_lock_with_a_checked_list_opens_it_and_closes_how_this_review_works() {
+        let body = finished(&ended_at(&[]), &limited(), &[]);
+        assert!(body.contains(CHECKED_OPEN), "{body}");
+        assert!(body.contains(HOW_SHUT), "{body}");
+        let body = stopped(3, &ended_at(&[]), &limited(), &[]);
+        assert!(body.contains(CHECKED_OPEN), "{body}");
+        assert!(body.contains(HOW_SHUT), "{body}");
+    }
+
+    #[test]
+    fn a_finished_lock_with_nothing_checked_has_no_fold_and_leaves_how_this_review_works_open() {
+        let body = finished(&ended_at(&[]), &Plan::default(), &[]);
+        assert!(!body.contains("What the review"), "{body}");
+        assert!(body.contains(HOW_OPEN), "{body}");
     }
 
     /// GitHub's math filter, as copied in jose-villegas/autana scripts/gates/check-math.mjs (dev/topics/phantom-macro.md,

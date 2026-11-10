@@ -50,6 +50,7 @@ pub fn apply(ctx: &mut Ctx, pictures: &[Picture]) -> Result<Vec<Answer>, Failure
         if picture.mine && picture.merged && !picture.ticket.is_empty() {
             keep::note_put(ctx.conn, MERGED_NOTE, &picture.ticket, &picture.key)?;
         }
+        crate::waits::closed(ctx.conn, picture)?;
         answers.push(settle(ctx, picture)?);
     }
     for key in open_keys(ctx)? {

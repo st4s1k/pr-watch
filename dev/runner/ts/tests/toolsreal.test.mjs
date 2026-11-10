@@ -84,8 +84,9 @@ describe('the tools runner, for real', { concurrency: 3 }, () => {
     assert.equal(h.mainLog(1)[0], 'The item')          // no work.md line, no Queue commit
     assert.equal(h.git(h.repo, 'rev-parse', 'main'), h.git(h.origin, 'rev-parse', 'main'))   // the clone took it
     assert.deepEqual(h.queued(), ['second-item.json'])   // the built one moved to done/
-    assert.equal(JSON.parse(read(join(h.t, 'queue', 'done', 'tools', 'first-item.json'))).done.sha, built)
-    assert.equal(h.git(h.origin, 'log', '-1', '--format=%s', 'queue'), `done: First item. (${built})`)
+    const doneAt = h.git(h.origin, 'log', '-1', '--format=%H', '--grep=^done: ', 'queue')   // its done file is in its done commit: the next commit took it off the disk
+    assert.equal(JSON.parse(h.git(h.origin, 'show', `${doneAt}:done/tools/first-item.json`)).done.sha, built)
+    assert.deepEqual(h.git(h.origin, 'log', '-2', '--format=%s', 'queue').split('\n'), ['shipped: First item.', `done: First item. (${built})`])
     assert.ok(!existsSync(h.wt))                       // the worktree and branch gone
     assert.equal(h.git(h.repo, 'branch', '--list', 'tools/*'), '')
     const [call] = h.calls()

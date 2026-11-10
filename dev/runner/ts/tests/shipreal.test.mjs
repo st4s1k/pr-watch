@@ -97,8 +97,10 @@ test('a ship moves the item to done/<lane>/ and touches neither file', async (it
   await h.queueItems('First item.', 'Second item.')
   const sha = h.commit({ 'docs/tool.txt': 'print(1)\n' }, 'First item. Built.')
   await h.ok(h.runQueue(['ship', sha, '', 'First item.']))
-  const done = read(join(h.t, 'queue', 'done', 'app', 'first-item.json'))
+  const q = join(h.t, 'queue')                      // its done file is in its done commit: the ship's next commit took it off the disk
+  const done = h.git(q, 'show', `${h.git(q, 'log', '-1', '--format=%H', '--grep=^done: First item')}:done/app/first-item.json`)
   assert.equal(JSON.parse(done).done.sha, sha.slice(0, 7), done)
+  assert.ok(!existsSync(join(q, 'done', 'app', 'first-item.json')))
   assert.ok(!existsSync(join(h.t, 'queue', 'app', 'first-item.json')))
   assert.ok(existsSync(join(h.t, 'queue', 'app', 'second-item.json')))
   assert.equal(h.git(h.repo, 'diff', '--name-only', h.base, h.main()), 'docs/tool.txt')   // WORK.md, tests-work.md: not in it

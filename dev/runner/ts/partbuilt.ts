@@ -1,5 +1,5 @@
 // A fold's build says it finished part N (run-queue.sh part-built <N> <words>): one line in the runner log, which the board's In
-// flight row shows as "part N of M". The fold is the item the lane started last (its start: line).
+// flight row shows as "part N of M". The fold is the item the lane started last (its start: line; the lines come from the kept days too, oldest first).
 export interface PartBuiltWorld {
   lines(): string[]                                   // this lane's own queue.log lines
   parts(title: string): number                        // the fold's part files (0: the lane has no such item)

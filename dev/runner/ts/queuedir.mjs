@@ -13,6 +13,8 @@
 //                                   ("queue: added by hand: <names>"), the branch pulled and pushed; an orphan is said
 //                                   in queue.log, nothing is committed by hand then
 //   done <lane> <name> <sha>        the item to done/<lane>/ with its sha
+//                                   then it leaves the disk (git keeps it); the items that waited for it are freed (shipped)
+//   fold <lane> <size> <title> <id>...  queued items folded into one new item (their texts in order, the earliest queued time)
 //   drop <lane> <name> <why>        the item to later/<lane>/ when it has a Valuable line, else deleted (git keeps it; the
 //                                   log line names the commit to restore from); one that shipped, is done, passes on main,
 //                                   merged or replaced leaves outright
@@ -46,10 +48,11 @@ import { checkItem, fromText, isRefused, isVersion, LANES, textOf, toJson } from
 import { startItem } from '../../devboard/hooks/reader/lanes.ts'
 import { builtOf, needOf, partFault } from '../../devboard/hooks/reader/needwait.ts'
 import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
+import { marks, VIP_LANES, vipDone } from './vip.ts'
 import { convertAll, deletePair, FOLDERS, filesIn, filesOf, moveItem, notQueuedTo, oldIds, onceTo, pairsIn, readAll, readItem, relOf, sayTo,
   writeAtomic, writeItem, writePair } from './item.mjs'
 import { PLAN_PREFIX, planOf } from './planworld.mjs'
-import { folders } from './world.mjs'
+import { folders, readText } from './world.mjs'
 
 const gitBin = () => process.env.QUEUE_GIT ?? '/usr/bin/git'     // a fixed path, not a search through PATH; the tests put a fake one
 
@@ -295,7 +298,52 @@ export function dropOldPlans() {
 
 // The item moved to done/<lane>/ with <mark>: its JSON with done {sha} or {version}; Refused when that is no sha
 export function done(lane, name, mark) {
-  return move(lane, name, 'queued', 'done', (i) => ({ ...i, done: isVersion(mark) ? { version: mark } : { sha: mark } }), `done ${mark}`)
+  const key = Object.keys(VIP_LANES).find((k) => VIP_LANES[k].folder === lane)   // the lane's VIP marks (state/vip-<lane>.json)
+  const files = { read: (n) => readText(join(f.s, n)), write: (n, t) => writeFileSync(join(f.s, n), t), remove: (n) => rmSync(join(f.s, n), { force: true }) }
+  const vip = key !== undefined && marks(files, key).some((m) => m.item === name)   // built first as a VIP: Done keeps its tag
+  const went = move(lane, name, 'queued', 'done', (i) => ({ ...i, done: isVersion(mark) ? { version: mark } : { sha: mark }, ...(vip ? { vip: true } : {}) }), `done ${mark}`)
+  if (vip && !isRefused(went)) vipDone(files, key, name)   // it ships: its mark goes with it
+  return went
+}
+
+const STATES = [['queued', ''], ['later', 'later'], ['parked', 'parked']]   // where an item waits: its state and its folder
+const waiting = () => LANES.flatMap((lane) => STATES.flatMap(([state, dir]) =>
+  pairsIn(ROOT, join(ROOT, dir, lane)).map(({ item }) => ({ state, item }))))   // every item that is queued, later or parked
+
+// The needs on the items <ids> changed to <to> (a part need id#N too), or dropped when <to> is null; a need said twice stays
+// once. A later or parked item that has no need left goes to the queue (<why> in the log). The titles of those that went
+export function retarget(ids, to, why) {
+  const back = []
+  for (const { state, item } of waiting()) {
+    if (!item.needs.some((n) => ids.includes(needOf(n).id))) continue
+    const needs = [...new Set(item.needs.flatMap((n) => (ids.includes(needOf(n).id) ? (to ? [to] : []) : [n])))]
+    if (isRefused(writeItem(ROOT, state, { ...item, needs })) || needs.length || state === 'queued') continue
+    const went = state === 'parked' ? unpark(item.lane, item.id, why)
+      : move(item.lane, item.id, 'later', 'queued', (i) => ({ ...i, queued: ymdhm(new Date()) }), why)
+    if (!isRefused(went)) back.push(item.title)
+  }
+  return back
+}
+
+// The done item <name> of <lane> leaves the disk (git keeps it in the done commit), except a text file another item lists;
+// the items that waited for it are freed. The titles of those that went back into the queue
+export function shipped(lane, name, title) {
+  const rel = relOf('done', lane, name)
+  const item = readItem(ROOT, rel)
+  if (isRefused(item)) return []
+  const listed = new Set(waiting().flatMap((w) => filesOf('', w.item)))
+  filesOf(rel, item).filter((p) => !listed.has(p)).forEach((p) => rmSync(join(ROOT, p), { force: true }))
+  return retarget([name], null, `waits for ${title} done`)
+}
+
+// The shas the queue branch names for <lane>'s item titled <title> (its "done: <title> (<sha>)" commits); none when it never
+// went to done/ (a title is the same with its final full stop or without)
+export function shippedShas(lane, title) {
+  const log = git(['log', '--format=%s', '--', lane, `done/${lane}`]).stdout.split('\n')
+  return log.flatMap((s) => {
+    const m = /^done: (.+) \(([0-9a-f]+)\)$/.exec(s)
+    return m && noDots(m[1]) === noDots(title) ? [m[2]] : []
+  })
 }
 
 // The item's whole text replaced by <text>: its fields and .md made from the text again; throws the fault's line when the
@@ -622,6 +670,33 @@ function namedBy(rel) {
   }
 }
 
+// The queued items <ids> of <lane> folded into one new item titled <title>, of size <size>: their text files in order, the
+// kind of the first, the earliest queued time, pinned when any is, their Confirmed and Waits lines joined, their needs joined
+// (but not those on one another). Each part's JSON goes, its .md stays; every need on a part now names the fold. The new id,
+// or Refused (nothing written) when a part is missing or building
+export function fold(lane, size, title, ids) {
+  if (new Set(ids).size !== ids.length) return { refused: `fold: an item named twice in ` }
+  const parts = ids.map((id) => readItem(ROOT, relOf('queued', lane, id)))
+  const bad = parts.find(isRefused)
+  if (bad) return bad
+  const building = parts.find((p) => isBuilding(lane, p.title))
+  if (building) return { refused: `${building.id}: building now, fold it after the build ends` }
+  const base = slug(title)
+  let id = freshId(base)
+  for (let n = 2; LANES.some((l) => FOLDERS.some((d) => existsSync(join(ROOT, d, l, id + '.json')))); n++) id = `${base}-${n}`   // a fold has no .md of its own: its id is free only when no JSON has it
+  const times = parts.flatMap((p) => (p.queued === undefined ? [] : [p.queued])).sort()
+  const joined = (key) => parts.flatMap((p) => p[key])
+  const made = { id, title, size, kind: parts[0].kind, lane, content: joined('content'), queued: times[0],
+    ...(parts.some((p) => p.pinned) ? { pinned: true } : {}), confirmed: joined('confirmed'), waits: joined('waits'),
+    needs: [...new Set(joined('needs'))].filter((n) => !ids.includes(needOf(n).id)), steps: joined('steps') }
+  const wrote = writeItem(ROOT, 'queued', made)
+  if (isRefused(wrote)) return wrote
+  ids.forEach((p) => unlinkSync(join(ROOT, relOf('queued', lane, p))))   // after the new JSON: nothing is lost on a crash
+  retarget(ids, id, `folded into ${title}`)
+  say(`${lane}: folded ${ids.length} items into ${title} by ${process.env.QUEUE_BY || 'hand'}`)
+  return id
+}
+
 // How many part files the item <name> of <lane> has (a fold: 2 or more); 0 for no such item
 export const partsOf = (lane, name) => (name ? namedBy(relOf('queued', lane, name)).length : 0)
 
@@ -631,6 +706,9 @@ export const USAGE = `queuedir: the queue as a folder of item files (dev/queue/<
   run-queue.sh queuedir ensure                        the worktree there
   run-queue.sh queuedir sync                          old .item files made pairs, files written by hand committed, branch pulled and pushed
   run-queue.sh queuedir done <lane> <name> <sha>      the item to done/<lane>/ with its sha
+                                                      then it leaves the disk (git keeps it) and frees the items that waited for it
+  run-queue.sh queuedir fold <lane> <size> <title> <id> <id>...  queued items folded into one: their texts in order, the earliest time,
+                                                      the needs on a part now on the fold (refused on one being built)
   run-queue.sh queuedir drop <lane> <name> <why>      the item to later/<lane>/ when it has a Valuable line, else deleted
                                                       (git keeps it); one that shipped, is done, passes on main, merged or
                                                       was replaced leaves outright
@@ -673,6 +751,17 @@ export function run(args) {
     })
     return typeof went === 'string' ? wrong(went) : went
   }
+  if (args[0] === 'fold' && args.length >= 6 && LANES.includes(args[1])) {   // fold <lane> <size> <title> <id> <id>...
+    const [, lane, size, title, ...asked] = args
+    const went = locked(() => {
+      const ids = asked.map((a) => find(lane, a, 'queued', true))
+      if (ids.includes(null)) return `queuedir fold: no ${lane} item '${asked[ids.indexOf(null)]}'`
+      const made = fold(lane, size, title, ids)
+      if (isRefused(made)) return made.refused
+      return save(`fold: ${title} (${ids.length} parts)`)
+    })
+    return typeof went === 'string' ? wrong(went) : went
+  }
   const wanted = SHORT.includes(args[0]) ? 3 : ['replace-part', 'drop-part'].includes(args[0]) || (args[0] === 'replace' && args.length === 5) ? 5 : 4   // replace may name its commit
   if (args.length !== wanted || !LANES.includes(args[1]) ||
     !['done', 'drop', 'remove', 'park', 'retry', 'later', 'move', ...TEXT, ...SHORT].includes(args[0])) wrong(USAGE)
@@ -690,7 +779,13 @@ export function run(args) {
       return moved.refused
     }
     if (how === 'unpark') return saved(unpark(lane, name), `unparked: ${title}`)
-    if (how === 'done') return saved(done(lane, name, last), `done: ${title} (${last})`)
+    if (how === 'done') {                           // two commits: the done file first, then gone from the disk, the waiting freed
+      const to = done(lane, name, last)
+      const first = saved(to, `done: ${title} (${last})`)
+      if (isRefused(to) || first !== true) return first   // a done commit that did not go: the files stay
+      const back = shipped(lane, name, title)
+      return save(`shipped: ${title}${back.length ? ` · ${back.length} back in the queue` : ''}`)
+    }
     if (how === 'park') return saved(park(lane, name, last), `parked: ${title}`)
     if (how === 'retry') return saved(retry(lane, name, last), `retry alone: ${title}`)
     if (how === 'later') return saved(later(lane, name, last), `later: ${title}`)

@@ -6,11 +6,11 @@ import { spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { nextestFailures } from './cargo.ts'
-import { LANE_IDS, LANE_ROWS } from '../../devboard/hooks/reader/lanetable.ts'
+import { LANE_IDS, LANE_ROWS, laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { queueBugs } from './bugitems.ts'
 import { buildLoop } from './buildloop.ts'
 import { takeCargoLock } from './cargoworld.mjs'
-import { buildWorld, laneOf } from './buildworld.mjs'
+import { buildWorld } from './buildworld.mjs'
 import { partBuilt } from './partbuilt.ts'
 import { pause, pauseAt, resume, RUNNERS, startAll, startOne, startTests, status, stopAfter, turnOff, WATCHDOG } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
@@ -47,7 +47,7 @@ import { tmuxWorld } from './tmux.mjs'
 import { toolsLoop } from './toolsloop.ts'
 import { toolsWorld } from './toolsworld.mjs'
 import { rotate } from './logrotate.ts'
-import { logRotateWorld } from './logrotateworld.mjs'
+import { logRotateWorld, pastLines } from './logrotateworld.mjs'
 import { loopExit, untilStop } from './untilstop.ts'
 import { unvip, vip } from './vip.ts'
 import { sleep } from './waitsworld.mjs'
@@ -232,9 +232,9 @@ export const COMMANDS = {
   'part-built': { args: '<N> <words>',
     help: "a fold's build says it finished part N: one line in the lane's log, \"part N of M built: <words>\" (M: the fold's part files).\nExit 1 when the lane builds no fold or N is out of range.",
     run: ([n, ...words]) => {
-      const folder = laneOf(f).folder
+      const folder = laneBy('env', f.lane)?.folder ?? 'app'   // the lane's queue folder (the tools lane too)
       const own = (l) => (f.tag ? l.slice(17).startsWith(f.tag) : !l.slice(17).startsWith('['))   // this lane's own lines
-      return partBuilt({ lines: () => logLines(f.log).filter(own),
+      return partBuilt({ lines: () => pastLines(f.log).filter(own),   // the kept days too: a fold can start yesterday
         parts: (title) => queuedir.partsOf(folder, queuedir.find(folder, title)), say: sayer(f), warn: (l) => console.error(l) }, n, words.join(' '))
     } },
   'sonar-check': { args: '<worktree>',

@@ -12,6 +12,9 @@ import { git, item, queueClone } from './queuekit.mjs'
 
 const ok = (ran) => assert.equal(ran.status, 0, ran.stderr)
 const last = (k) => git(k.origin, 'log', '-1', '--format=%s', 'queue')
+// A file as the newest done commit has it: the shipped commit after it took the item's files off the disk
+const showDone = (k, rel) => git(k.origin, 'show', `${git(k.origin, 'log', '-1', '--format=%H', '--grep=^done: ', 'queue')}:${rel}`)
+const atDone = (k, rel) => JSON.parse(showDone(k, rel))
 
 test('ensure makes an empty branch, pushes it and leaves main where it was', (t) => {
   const k = queueClone(t)
@@ -57,9 +60,9 @@ test('a finished item moves to done with its sha, in one commit', (t) => {
   k.add('one', item('One thing.'))
   ok(k.run('queuedir', ['done', 'tools', 'One thing.', 'abc1234']))
   assert.deepEqual(k.folder(), [])
-  assert.deepEqual(json(k, 'done', 'tools', 'one.json').done, { sha: 'abc1234' })
-  assert.equal(last(k), 'done: One thing. (abc1234)')
-  assert.equal(git(k.origin, 'ls-tree', '-r', '--name-only', 'queue'), 'done/tools/one.json\nitems/one.md')
+  assert.deepEqual(atDone(k, 'done/tools/one.json').done, { sha: 'abc1234' })
+  assert.deepEqual(git(k.origin, 'log', '-2', '--format=%s', 'queue').split('\n'), ['shipped: One thing.', 'done: One thing. (abc1234)'])   // two commits
+  assert.equal(git(k.origin, 'ls-tree', '-r', '--name-only', 'queue'), '', 'its files left the branch')
 })
 
 test('remove and replace commit on the branch with the words given', (t) => {
@@ -316,15 +319,15 @@ test('find prefers the whole title, so a fold drops the part and not the merged 
   assert.deepEqual(k.folder(), ['docs-sweep-2.json', 'docs-sweep-3.json'])
 })
 
-test('a finished item never writes over an earlier record of the same name', (t) => {
+test('an item of the same name shipped twice keeps each done commit; shippedShas names both', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
   for (const sha of ['aaa1111', 'bbb2222']) {
     k.add('docs-sweep', item('Docs sweep.'))
-    ok(k.run('queuedir', ['done', 'tools', sha === 'aaa1111' ? 'docs-sweep' : 'docs-sweep-2', sha]))
+    ok(k.run('queuedir', ['done', 'tools', 'docs-sweep', sha]))
   }
-  assert.deepEqual(readdirSync(join(k.tools, 'queue', 'done', 'tools')).sort(), ['docs-sweep-2.json', 'docs-sweep.json'])
-  assert.equal(json(k, 'done', 'tools', 'docs-sweep.json').done.sha, 'aaa1111')
+  assert.equal(k.node("console.log(JSON.stringify(q.shippedShas('tools', 'Docs sweep.').sort()))"), '["aaa1111","bbb2222"]')
+  assert.equal(atDone(k, 'done/tools/docs-sweep.json').done.sha, 'bbb2222')
 })
 
 test('with no queue worktree, git is never run in the clone around it', (t) => {
@@ -430,13 +433,13 @@ test('a pair done goes to done/tools/<id>.json with done.sha, the .md untouched'
   pair(k, 'one', 'One thing.')
   ok(k.run('queuedir', ['done', 'tools', 'One thing.', 'abc1234']))
   assert.deepEqual(k.folder(), [])
-  assert.deepEqual(json(k, 'done', 'tools', 'one.json').done, { sha: 'abc1234' })
-  assert.equal(k.read(k.tools, 'queue', 'items', 'one.md'), 'Words of One thing.\n')
-  assert.equal(last(k), 'done: One thing. (abc1234)')
-  assert.deepEqual(onBranch(k), ['done/tools/one.json', 'items/one.md'])
+  assert.deepEqual(atDone(k, 'done/tools/one.json').done, { sha: 'abc1234' })
+  assert.equal(showDone(k, 'items/one.md'), 'Words of One thing.')   // the .md untouched in the done commit
+  assert.equal(last(k), 'shipped: One thing.')
+  assert.deepEqual(onBranch(k), [''], 'both files left the branch with the ship')
   pair(k, 'two', 'Two things.')
   ok(k.run('queuedir', ['done', 'tools', 'Two things.', 'v1.2.3']))      // a release: its version
-  assert.deepEqual(json(k, 'done', 'tools', 'two.json').done, { version: 'v1.2.3' })
+  assert.deepEqual(atDone(k, 'done/tools/two.json').done, { version: 'v1.2.3' })
 })
 
 test('a done with no sha is refused with one line, nothing moved', (t) => {
@@ -607,7 +610,7 @@ test('replace on a pair keeps its group, steps and later .md; a move onto a reco
   const line = k.run('queuedir', ['park', 'tools', 'One thing.', 'two\nlines'])
   assert.equal(line.status, 1)
   assert.deepEqual(k.folder(), ['one.json'])
-  ok(k.run('queuedir', ['done', 'tools', 'One thing.', 'abc1234']))
+  k.node("q.done('tools', 'one', 'abc1234'); q.save('done: One thing. (abc1234)')")   // done, its record still on the disk
   pair(k, 'one', 'One again.', {}, false)            // the same id queued again while its record is in done/
   const again = k.run('queuedir', ['done', 'tools', 'One again.', 'def5678'])
   assert.equal(again.status, 1)

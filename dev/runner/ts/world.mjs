@@ -316,7 +316,8 @@ export function bugWorld(f) {
       mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, item.text)
       const args = ['queue-add', item.name, file, '--lane', lane, ...(force ? ['--force'] : [])]
-      const ran = spawnSync(join(f.t, 'run-queue.sh'), args, { encoding: 'utf8', timeout })
+      const ran = spawnSync(join(f.t, 'run-queue.sh'), args,
+        { encoding: 'utf8', timeout, env: { ...process.env, QUEUE_NO_FOLD: '1' } })   // a runner's add asks no fold question
       const said = firstLine(ran.stdout ?? '') || firstLine(ran.stderr ?? '') || String(ran.error ?? '')
       return { ok: ran.status === 0, said }
     },

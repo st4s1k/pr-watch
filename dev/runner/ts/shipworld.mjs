@@ -16,7 +16,6 @@ import { macWaits } from './macworld.mjs'
 import { PARSE_SECONDS, parseFile } from './parsefile.mjs'
 import { endLeftovers } from './leftoversworld.mjs'
 import { keepFailed, releaseLog } from './releaselog.mjs'
-import { doneShas } from './item.mjs'
 import { session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
 import { keepWork } from './keepwork.mjs'
@@ -202,7 +201,7 @@ export function shipWorld(f, end = '', queueLane = '') {
       return done.ok ? '' : 'the queue folder did not take it (see queue.log)'
     },
     itemDone: (title, sha) => {                      // in done/ with this commit: its sha, or its change is on main already
-      const shas = doneShas(queuedir.ROOT, fl, title)
+      const shas = queuedir.shippedShas(fl, title)
       if (!shas.length) return false
       const cherry = out(f.repo, 'cherry', 'origin/main', sha)
       return shas.some((s) => sha.startsWith(s)) || (cherry !== '' && !cherry.includes('+'))

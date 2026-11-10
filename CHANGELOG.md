@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### One Start on the story row starts its subtasks and leaves the sprint as it is
+
+- **Changed** On My tickets, Start sits on the story row only. One press moves the story to In Progress and starts
+  its first subtask. The others follow one at a time, as before. Subtask rows have no Start and show their place:
+  "1st", "2nd", "next".
+- **Changed** The story's card has Stop while one of its subtasks runs. It stops that subtask, and no later one starts.
+- **Changed** Start no longer moves a ticket of a future sprint into the active sprint. The sprint stays as it is.
+  The card says so: "Start does it now, the sprint stays."
+
 ## v1.336.8 · 2026-11-10
 
 ### A ticket's first session moves it and its story to In Progress

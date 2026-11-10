@@ -6008,6 +6008,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   with no ⋯. The row's buttons keep fixed columns; a count says the rows it shows. Why: the maintainer, "it seems like
   the only session control in my tickets, all the other controls are in My PRs", "but isn't that ticket done"; then
   "you're the boss" while away; the dev session settled it (dev/mockups/tab-jumps/mytickets-cleanup.png).
+  Then (2026-11-10): the story card on My tickets has Stop while a subtask of it runs (see "One Start on the story row").
 - **The side chat stands one column gap from the cards and always fits the window (2026-10-23, gap 2026-10-24).** One gap, 16 px
   (--cols-gap, --space-l), at every width, around it: from the cards, above it when stuck, below it at the window's bottom. At the page's top it
   starts where it does; scrolled, it sticks one gap from the top. Its thread scrolls inside; the message field never

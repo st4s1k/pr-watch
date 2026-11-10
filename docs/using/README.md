@@ -45,8 +45,8 @@ the plan with **Build it** and the steps are there, and so are the **Fully autom
 whose delivery is done sits in its sprint's **Done** fold, and the fold counts the
 rows it shows. The card of a ticket without a session of PR Watch's has its subtasks. The key on the row
 opens the ticket in Jira. The card of a To Do ticket in a future sprint starts with one muted line: *"Starts by itself
-when Sprint 22 begins, Wed 28 Oct."* **Start** on such a ticket first moves it into the active sprint of its board (a
-subtask moves its story); with no active sprint on that board it only starts.
+when Sprint 22 begins, Wed 28 Oct. Start does it now, the sprint stays."* **Start** on a story starts it now and leaves its
+sprint as it is: the sprint is never moved.
 ![A story's card on My tickets: its subtasks, one picked](my-tickets.png)
 The side column of My tickets shows the ticket you opened, as Jira does: its key, title, status, priority, assignee,
 type, sprint, points, parent, description, then its comments, newest last. Clicking a row or a subtask shows it, and its row turns light blue (a row that is open keeps its look).
@@ -172,7 +172,7 @@ step still needs your yes, its row says *"Approve in its session"* in amber: pre
 
 A story of yours that nobody has worked on gets its subtasks with no assignee sorted at once, by one look at each, kept: a subtask for you is assigned to you in Jira (its status stays), one for someone else says *"For devops"*, and one PR Watch is unsure of says *"Unsure if yours: assign it in Jira if it is"*; until then it says *"Sorting · yours or someone else's"*. Your Instructions give the team's rules for this. A subtask with an assignee, or a story with a PR, claim or branch, is left alone.
 
-A story's subtasks go one at a time, in its one session. Start and Resume sit on the subtask's own line, never on the story's; the story's line shows its subtask in work.
+A story's subtasks go one at a time, in its one session. **Start** sits on the story's row only: one press moves the story to In Progress and starts its first subtask. A subtask's line has no Start; it says its place in the order (*"1st"*, *"2nd"*, *"next"*, *"Waits for ABC-11"*) and, once it runs, what its session does. **Resume** stays on a subtask's line. **Stop** on the story's card halts the chain: the running subtask stops and no later one starts. The story's line shows its subtask in work.
 The first subtask of yours starts: the one the others need first (a tests subtask comes after the code it tests), then the one that blocks others, then Jira's order. The others wait: *"Waits for
 ABC-11's PR"*. Once that PR is open, the next one starts by itself, in a worktree of its own: on that PR's branch when
 it needs that PR's code (a Jira "depends on" or "is blocked by" link, or code only that PR has), else on main. When

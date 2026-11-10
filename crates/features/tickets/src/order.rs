@@ -10,7 +10,7 @@ use crate::ticket::Ticket;
 use crate::{read, triage};
 
 /// {ticket: the ticket}, for the ones that have a step.
-type Steps = HashMap<String, Ticket>;
+pub(crate) type Steps = HashMap<String, Ticket>;
 /// {ticket: the tickets it needs done first}.
 pub type Needs = HashMap<String, Vec<String>>;
 
@@ -86,4 +86,17 @@ pub fn blocker<'a>(
         .first()
         .copied()
         .filter(|first| *first != key)
+}
+
+/// The subtasks of yours of `story`, in the order they take their turns (the order `blocker` uses): the ones another
+/// needs first, then Jira's rank.
+pub fn turns<'a>(rows: &[&'a Value], needs: &Needs, story: &str) -> Vec<&'a str> {
+    let mine = rows
+        .iter()
+        .filter(|row| {
+            row["subtask"] == true && row["parent"]["key"] == story && row["mine"] == true
+        })
+        .filter_map(|row| row["key"].as_str())
+        .collect();
+    ordered(mine, needs)
 }

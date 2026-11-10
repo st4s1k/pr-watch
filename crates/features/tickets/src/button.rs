@@ -1,5 +1,6 @@
 //! A row's one button: Start on a ticket of yours that nothing is on, Resume on one you stopped or whose session ended,
-//! none otherwise. Both press `start` (a stopped or ended ticket's Start is its Resume). Nothing is on a ticket when it has no PR in any state, no
+//! none otherwise. Both press `start` (a stopped or ended ticket's Start is its Resume). A subtask under its story
+//! never has Start: the story row's Start starts it (`storystart`). Nothing is on a ticket when it has no PR in any state, no
 //! kept step, no session of PR Watch's, no teammate's PR and no branch on origin that names it (as the check last saw
 //! them; Start looks at the branches again when it is pressed).
 use std::path::Path;
@@ -11,7 +12,8 @@ use serde_json::{json, Value};
 use crate::ticket::Ticket;
 use crate::{ended, read, who};
 
-fn button(label: &str) -> Value {
+/// The row's button of this `label`: it presses `start`.
+pub(crate) fn labeled(label: &str) -> Value {
     json!({"label": label, "act": "start", "primary": false})
 }
 
@@ -40,13 +42,14 @@ pub fn stopped(state_dir: &Path, conn: &Connection, key: &str) -> bool {
 }
 
 /// The row's button, `null` for none. `step` is its kept step's state, `has_pr` that a PR of yours names it in any
-/// state, `head` that it is a story with subtasks (its subtasks are started, never the story).
+/// state, `head` that it is a story with subtasks (`storystart` gives it Start), `nested` that it is a subtask whose story
+/// is on the tab (it has no Start of its own, only Resume).
 pub fn of(
     state_dir: &Path,
     conn: &Connection,
     row: &Value,
     step: Option<&str>,
-    (has_pr, head): (bool, bool),
+    (has_pr, head, nested): (bool, bool, bool),
 ) -> Value {
     if row["mine"] != true || head || read::done(row) {
         return Value::Null;
@@ -54,8 +57,8 @@ pub fn of(
     let startable = row["category"] == read::TODO || row["category"] == read::PROGRESS;
     let key = row["key"].as_str().unwrap_or("");
     match step {
-        Some(_) if stopped(state_dir, conn, key) => button("Resume"),
-        None if startable && nobody(conn, key, has_pr) => button("Start"),
+        Some(_) if stopped(state_dir, conn, key) => labeled("Resume"),
+        None if startable && !nested && nobody(conn, key, has_pr) => labeled("Start"),
         _ => Value::Null,
     }
 }

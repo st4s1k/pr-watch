@@ -8,12 +8,20 @@ use prw_core::store::Connection;
 use prw_core::{clock, keep};
 use serde_json::{json, Map, Value};
 
-use crate::sprintmove::{target, AGILE};
 use crate::{path, read, statuses};
 
 const KEY: &str = "tickets-board-columns";
+const AGILE: &str = "/rest/agile/1.0";
 
 pub(crate) type Columns = Vec<Vec<String>>;
+
+/// The row whose sprint a ticket is in: a subtask's story (its own row when the read has none), else the ticket.
+fn target<'a>(row: &'a Value, rows: &[&'a Value]) -> &'a Value {
+    match row["parent"]["key"].as_str() {
+        Some(story) => rows.iter().find(|one| one["key"] == story).unwrap_or(&row),
+        None => row,
+    }
+}
 
 fn kept(conn: &Connection) -> Value {
     keep::serve_get(conn, KEY)
@@ -200,6 +208,17 @@ pub(crate) fn passed(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_subtask_reads_its_storys_sprint_and_a_story_its_own() {
+        let story = json!({"key": "S-1", "sprint": {"id": 5, "state": "future"}});
+        let sub = json!({"key": "S-2", "parent": {"key": "S-1"}, "sprint": null});
+        let rows = [&story, &sub];
+        assert_eq!(target(&sub, &rows)["key"], "S-1");
+        assert_eq!(target(&story, &rows)["key"], "S-1");
+        let orphan = json!({"key": "S-3", "parent": {"key": "S-9"}});
+        assert_eq!(target(&orphan, &[&orphan])["key"], "S-3");
+    }
 
     fn board(columns: &[&[&str]]) -> Columns {
         columns

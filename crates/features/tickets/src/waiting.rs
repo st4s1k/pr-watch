@@ -4,7 +4,7 @@ use prw_core::clock;
 use serde_json::{json, Value};
 
 /// 1 → "1st", 2 → "2nd", 11 → "11th", 22 → "22nd".
-fn ordinal(n: usize) -> String {
+pub(crate) fn ordinal(n: usize) -> String {
     let end = match (n % 100, n % 10) {
         (11..=13, _) => "th",
         (_, 1) => "st",

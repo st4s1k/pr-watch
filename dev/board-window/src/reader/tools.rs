@@ -4,13 +4,17 @@
 // failed check (failed{what, at}). Four stages: Build and Check run, with their minutes; Merge (onto main, pushed) and Live (the
 // clone took it, the runners restarted) are held, with no counter. Done before the stage it is in, waiting after. No record, or one
 // that says done, is no item in flight; a record that is no JSON, or says a stage, size, kind or builder the window does not
-// know, is an error shown red, not an empty lane. Twin of tools.ts in devboard/hooks/reader/, which /progress and the runner's
-// gate still use until parts 14 and 15.
+// know, is an error shown red, not an empty lane. A stage ends at the next one's start only when that is not before its own
+// (a time left by the slice before ends nothing). An item built in parts has a Parts row (partsrow.rs), and Build says its
+// session's last step (laststep.rs). Twin of tools.ts in devboard/hooks/reader/, which /progress and the runner's gate still
+// use until parts 14 and 15.
 use super::buildcosts::{self, Built};
 use super::flight::{hm, By, Flight, InFlight};
 use super::hang::hours_minutes;
 use super::holds::{iso, tools_paused_at};
 use super::items::{self, dots_off, same_title, Kind, Size};
+use super::laststep::LastStep;
+use super::partsrow;
 use super::sessions::{Cost, Sessions};
 use super::shipping::StageState;
 use super::stages::{Stage, StageName};
@@ -128,7 +132,9 @@ fn stages(r: &Record, paused: Option<Timestamp>, now: Timestamp) -> Vec<Stage> {
         .map(|(i, &(name, key, waits, done, weight))| {
             let timed = i < 2;
             let stop = if i == current { paused.unwrap_or(now) } else { now };
-            let took = minutes(time(i), time(i + 1), stop, r.held.get(key).copied().unwrap_or(0));
+            let start = time(i);
+            let end = time(i + 1).filter(|end| start.is_none_or(|start| *end >= start)); // an end before its start is the slice before's
+            let took = minutes(start, end, stop, r.held.get(key).copied().unwrap_or(0));
             match i.cmp(&current) {
                 std::cmp::Ordering::Less => match took.filter(|_| timed) {
                     Some(m) => Stage::new(name, StageState::Done, m.to_string(), "min", done, weight),
@@ -178,14 +184,21 @@ fn units(r: &Record, sessions: &Sessions, built: &[Built]) -> Option<f64> {
     titled.or_else(|| mine().next()).map(|b| b.units)
 }
 
-/// Whether a VIP mark lifts the Tools item of this title, by its id in dev/queue/tools
-fn is_vip(kept: &mut Kept, tools: &Path, title: &str) -> bool {
-    let lifted = vipneeds::lifted(kept, tools);
-    items::folder(kept, &tools.join("queue"), "tools").rows.iter().any(|(i, _, _)| same_title(&i.title, title) && lifted.contains(&i.id))
+/// The Tools item of this title in dev/queue/tools: its id and its text
+fn queued(kept: &mut Kept, tools: &Path, title: &str) -> Option<(String, String)> {
+    let found = items::folder(kept, &tools.join("queue"), "tools").rows.into_iter().find(|(i, _, _)| same_title(&i.title, title));
+    found.map(|(i, md, _)| (i.id, md))
 }
 
-/// The item in flight of the Tools lane, or why it cannot be made; `record` as read
-pub fn read(kept: &mut Kept, tools: &Path, record: &Result<Option<Record>, String>, sessions: &Sessions, built: &[Built], now: Timestamp) -> Result<InFlight, String> {
+/// The build session's last step and its age at `stop` (now, or when a pause began); none past Build, or with no step yet
+fn last_step(r: &Record, sessions: &Sessions, stop: Timestamp) -> Option<LastStep> {
+    let s = sessions.runner.iter().find(|s| r.stage == StageName::Build && s.lane == "tools" && s.label == "build")?;
+    let age = (stop.as_second() - s.step_at?).max(0) as u64;
+    Some(LastStep { words: s.step_words.clone(), age }).filter(|l| !l.words.is_empty())
+}
+
+/// The item in flight of the Tools lane, or why it cannot be made; `record` as read, `lines` the lane's lines of queue.log
+pub fn read(kept: &mut Kept, tools: &Path, record: &Result<Option<Record>, String>, sessions: &Sessions, built: &[Built], lines: &[String], now: Timestamp) -> Result<InFlight, String> {
     let Some(r) = record.as_ref().map_err(String::clone)? else { return Ok(InFlight::Nothing) };
     let paused = tools_paused_at(kept, &tools.join("state"));
     let mut all = stages(r, paused, now);
@@ -201,6 +214,7 @@ pub fn read(kept: &mut Kept, tools: &Path, record: &Result<Option<Record>, Strin
     }
     let began = r.since.map_or(String::new(), hm);
     let (size, kind) = (r.size.map_or("", Size::word), r.kind.as_ref().map_or("", Kind::word));
+    let file = queued(kept, tools, &r.item);
     Ok(InFlight::Item(Flight {
         item: r.item.clone(),
         commit: String::new(),
@@ -213,7 +227,9 @@ pub fn read(kept: &mut Kept, tools: &Path, record: &Result<Option<Record>, Strin
         since: began,
         by: Some(r.by),
         release_eta: String::new(),
-        vip: is_vip(kept, tools, &r.item),
+        vip: file.as_ref().is_some_and(|(id, _)| vipneeds::lifted(kept, tools).contains(id)), // by its id in dev/queue/tools
         check_logs: Some(r.branch.trim_start_matches("tools/")).filter(|b| !b.is_empty()).map(|b| ("check".to_string(), format!("sessions/tools-check-{b}.log"))).into_iter().collect(),
+        parts: file.as_ref().and_then(|(_, md)| partsrow::read(md, &r.item, lines, now)),
+        step: last_step(r, sessions, stop),
     }))
 }

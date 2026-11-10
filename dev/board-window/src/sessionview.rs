@@ -383,7 +383,7 @@ mod no_steps_tests {
 
     fn on(on: On) -> RunnerSession {
         let runs_on = Ok(RunsOn { on, model: "Sonnet 5.5".into(), effort: String::new(), out_till: None });
-        RunnerSession { label: "triage".into(), pid: "1".into(), minutes: 0, lane: "errors".into(), cost: Err(String::new()), runs_on, step: String::new() }
+        RunnerSession { label: "triage".into(), pid: "1".into(), minutes: 0, lane: "errors".into(), cost: Err(String::new()), runs_on, step: String::new(), step_words: String::new(), step_at: None }
     }
 
     #[test]

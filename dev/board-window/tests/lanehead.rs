@@ -22,6 +22,8 @@ fn flight(stages: &[(StageName, StageState)], since: &str) -> Flight {
         by: None,
         release_eta: String::new(),
         check_logs: vec![],
+        parts: None,
+        step: None,
         vip: false,
     }
 }

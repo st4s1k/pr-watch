@@ -53,12 +53,14 @@ mod kept;
 pub mod lanes;
 mod landed;
 pub mod later;
+pub mod laststep;
 pub mod log;
 pub mod loglines;
 pub mod order;
 pub mod originlock;
 pub mod parked;
 pub mod parts;
+pub mod partsrow;
 pub mod procs;
 pub mod queue;
 pub mod vipneeds;
@@ -169,7 +171,8 @@ pub fn overlay_at(kept: &mut Kept, tools: &Path, at: &Moment, read: &mut Value) 
     let with = flight::Inputs { tools, test_dir: &test_dir, runners: &runners, apart: &apart, log: &log, table: still, panes, sessions: &people, held: &held, built: &built, usual: &usual, watchdog: &dog.running };
     let record = tools::record(kept, &state);
     let mut flights = flight::read(kept, &with, now);
-    flights.push(("tools", tools::read(kept, tools, &record, &people, &built, now)));
+    let own = apart.iter().find(|(key, _)| *key == "tools").map_or(&[][..], |(_, l)| l.as_slice());
+    flights.push(("tools", tools::read(kept, tools, &record, &people, &built, own, now)));
     let gone = doctors::Down { runners: &runners, flights: &flights, held: &held, table, panes, state: &state, now };
     doctors::down(&mut dog.full, &gone);
     let job = table.as_ref().map_err(Clone::clone).and_then(|t| testsjob::live(tools, &test_dir, t, &log)).and_then(|(failing_now, rerunning)| {

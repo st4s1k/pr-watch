@@ -3,6 +3,7 @@
 // record that does not parse or a ps that cannot run is a red line, a cost or a source it cannot read is an error drawn
 // red and counted in the header, never a 0 or nothing. Twin of devboard/hooks/reader/sessions.ts, which parts 14 and 15 retire.
 use super::claudes;
+use super::laststep;
 use super::models::{self, ModelRow};
 use super::procs::{self, Proc};
 use super::transcripts;
@@ -103,6 +104,11 @@ pub struct RunnerSession {
     /// "HH:MM" of its newest step in <answer>.live ("" when it has none): a sign of life for a quiet lane
     #[serde(default)]
     pub step: String,
+    /// That step's words ("read items.rs", "" when it has none) and when <answer>.live last changed, seconds since 1970
+    #[serde(default)]
+    pub step_words: String,
+    #[serde(default)]
+    pub step_at: Option<i64>,
 }
 
 /// A Claude session of the maintainer's, on this Mac
@@ -205,8 +211,8 @@ fn runner_sessions(kept: &mut Kept, dirs: &Dirs, table: &[Proc], panes: &[(Strin
                 Some(_) if p.command.starts_with("agy ") => tokens(answer),
                 Some(_) => transcripts::cost(&dirs.claude, &p.pid, &mut kept.places).map(Cost::Units),
             };
-            let step = answer.map_or(String::new(), |a| last_step(kept, a));
-            RunnerSession { label: label.clone(), pid: p.pid.clone(), minutes: p.secs / 60, lane: lane.into(), cost, runs_on: runs_on(answer, models), step }
+            let (step, step_words, step_at) = answer.map_or_else(Default::default, |a| laststep::read(kept, &beside(a, ".live")));
+            RunnerSession { label: label.clone(), pid: p.pid.clone(), minutes: p.secs / 60, lane: lane.into(), cost, runs_on: runs_on(answer, models), step, step_words, step_at }
         })
         .collect()
 }
@@ -230,14 +236,6 @@ fn answers(folder: &Path) -> HashMap<String, PathBuf> {
 /// A file beside the answer: <answer><ext>
 fn beside(answer: &Path, ext: &str) -> PathBuf {
     PathBuf::from(format!("{}{ext}", answer.display()))
-}
-
-/// The time ("HH:MM") of the newest line of <answer>.live that starts with one, as live writes its steps ("15:54 run
-/// devboard/check.sh"); "" when it has none
-fn last_step(kept: &mut Kept, answer: &Path) -> String {
-    let text = kept.read(&beside(answer, ".live")).unwrap_or_default();
-    let step = |l: &&str| l.get(..5).is_some_and(|t| t.bytes().enumerate().all(|(i, c)| if i == 2 { c == b':' } else { c.is_ascii_digit() })) && l[5..].starts_with(' ');
-    text.lines().rfind(step).map_or(String::new(), |l| l[..5].to_string())
 }
 
 /// An Antigravity session's tokens so far, from <answer>.tokens that live keeps

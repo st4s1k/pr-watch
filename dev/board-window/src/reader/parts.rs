@@ -1,6 +1,7 @@
 // An item built in parts: how many parts, which one is built and which is next, from the item's own text, and the title the
 // In flight card shows for it (the read in Rust, part 7). A part's build writes "Part N built <date>: <what>" and "Next, part
-// N: <what it does>" in the item's file; a part's commit says "<title before its colon>, part N: <what>". Rust only.
+// N: <what it does>" in the item's file; a part's commit says "<title before its colon>, part N: <what>". A part built in
+// slices writes "Part N, first slice built <date>" for each: that part is in hand, at its next slice. Rust only.
 use super::items::{dots_off, is_id};
 use regex::Regex;
 use std::sync::LazyLock;
@@ -8,7 +9,10 @@ use std::sync::LazyLock;
 const NUMBERS: [&str; 12] = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 
 static TOTAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\bBuilt in (\w+) parts\b").expect("a fixed pattern"));
-static BUILT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bPart (\d+) built\b").expect("a fixed pattern"));
+/// The slices of a part, as a build names them: "Part 4, first slice built"
+const ORDINALS: [&str; 12] = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];
+
+static BUILT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bPart (\d+)(?:, (\w+) slice)? built\b").expect("a fixed pattern"));
 static NEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bNext, part (\d+): (.+)").expect("a fixed pattern"));
 static SAID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(.+?), part (\d+): (.+)$").expect("a fixed pattern"));
 
@@ -19,12 +23,14 @@ pub struct Part {
     pub words: String,
 }
 
-/// How many parts the item has (none: it does not say), how many are built, and the next
+/// How many parts the item has (none: it does not say), how many are built whole, and the next: the part in hand
 #[derive(Clone, Debug, PartialEq)]
 pub struct Parts {
     pub total: Option<u32>,
     pub built: u32,
     pub next: Option<Part>,
+    /// The slice of the next part that builds now, its slices built plus one; none while no slice of it is built
+    pub slice: Option<u32>,
 }
 
 /// The title before its colon: "One look across the app" for "One look across the app: each section one surface, ..."
@@ -68,15 +74,28 @@ fn total_of(text: &str) -> Option<u32> {
 /// An item's parts, from its own text; none when the text says it has none
 pub fn parts_of(md: &str) -> Option<Parts> {
     let own = md.split_whitespace().collect::<Vec<_>>().join(" ");
-    let built = BUILT.captures_iter(&own).filter_map(|c| c[1].parse().ok()).max().unwrap_or(0);
+    // each built line: its part and, for a slice line, which slice of it
+    let line = |c: regex::Captures| {
+        let slice = match c.get(2) {
+            Some(word) => Some(ORDINALS.iter().position(|o| *o == word.as_str())? as u32 + 1),
+            None => None,
+        };
+        Some((c[1].parse::<u32>().ok()?, slice))
+    };
+    let lines: Vec<(u32, Option<u32>)> = BUILT.captures_iter(&own).filter_map(line).collect();
+    let built = lines.iter().filter(|(_, slice)| slice.is_none()).map(|(n, _)| *n).max().unwrap_or(0);
     let total = total_of(&own);
-    if total.is_none() && built == 0 {
+    if total.is_none() && lines.is_empty() {
         return None;
     }
-    // the item's own "Next, part N:" counts only past the parts built (a later part's build may leave it as it was)
-    let said = NEXT.captures(&own).and_then(|c| Some(Part { n: c[1].parse().ok()?, words: words_of(&c[2]) })).filter(|p| p.n > built);
-    let next = said.or_else(|| (built > 0).then(|| Part { n: built + 1, words: String::new() }));
-    Some(Parts { total, built, next })
+    // the part in hand: the one after the whole parts built, or the highest part past them with a slice built (and its last slice)
+    let sliced = lines.iter().filter_map(|(n, slice)| Some((*n, (*slice)?))).filter(|(n, _)| *n > built).max();
+    let hand = sliced.map_or(built + 1, |(n, _)| n);
+    // the item's own "Next, part N:" counts only from the part in hand on (a later part's build may leave it as it was)
+    let said = NEXT.captures(&own).and_then(|c| Some(Part { n: c[1].parse().ok()?, words: words_of(&c[2]) })).filter(|p| p.n >= hand);
+    let next = said.or_else(|| (!lines.is_empty()).then(|| Part { n: hand, words: String::new() }));
+    let slice = sliced.filter(|(n, _)| next.as_ref().is_some_and(|p| p.n == *n)).map(|(_, last)| last + 1);
+    Some(Parts { total, built, next, slice })
 }
 
 /// A need's item id and its part: "x#5" is ("x", Some(5)), "x" is ("x", None)
@@ -169,6 +188,24 @@ mod tests {
             });
             assert_eq!(lifted_of(&strings(&c["marked"]), &items.collect()), strings(&c["lifted"]), "{}", c["name"]);
         }
+    }
+
+    #[test]
+    fn a_slice_built_names_the_part_in_hand_and_its_next_slice() {
+        let md = "Built in 8 parts: (1) the oak; (2) the elm.\nPart 1 built 2026-10-27: the oak.\nPart 2 built 2026-10-28: the elm.\n\
+            Part 3, first slice built 2026-10-29: a.\nPart 3, second slice built 2026-10-29. b.\nPart 4, first slice built 2026-10-30. c.\n";
+        let p = parts_of(md).unwrap();
+        assert_eq!((p.total, p.built, p.next.as_ref().map(|n| n.n), p.slice), (Some(8), 2, Some(4), Some(2)));
+        assert_eq!(in_flight("The tools move: all of them", md, None), "The tools move, part 4 of 8");
+        // an item's file may hold its lines twice: a slice counts once
+        let twice = format!("{md}{}\n", md.lines().skip(3).collect::<Vec<_>>().join("\n"));
+        assert_eq!(parts_of(&twice).unwrap().slice, Some(2));
+        // a whole part built: the part after it, with no slice of it yet
+        let p = parts_of(&format!("{md}Part 4 built 2026-10-31: d.\n")).unwrap();
+        assert_eq!((p.built, p.next.map(|n| n.n), p.slice), (4, Some(5), None));
+        // the item's own "Next, part N:" counts only from the part in hand on
+        let p = parts_of(&format!("{md}Next, part 3: the ash.\n")).unwrap();
+        assert_eq!(p.next, Some(Part { n: 4, words: String::new() }));
     }
 
     #[test]

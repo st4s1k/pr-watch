@@ -89,7 +89,7 @@ pub fn start(
     let made = claims::held(conn, key).is_none();
     claims::claim(state_dir, reg, conn, (key, BY), now)?;
     let prompt = format!("Use the {skill} skill: let's work on {key}");
-    match open_ticket(state_dir, key, &folder, &prompt) {
+    match open_ticket(state_dir, key, &named, &folder, &prompt) {
         Ok(id) => {
             log::action(&format!(
                 "tickets: {key}: Start in my session: your session {id} opened in {} with the {skill} skill",

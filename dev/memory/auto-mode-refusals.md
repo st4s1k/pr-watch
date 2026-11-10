@@ -2,7 +2,10 @@
 name: auto-mode-refusals
 description: "What this repo's auto mode refuses and allows (Jira writes for sessions, an agent's push to main, ref deletes on origin, prw serve, forced reset); the maintainer gives a ! line"
 metadata:
+  node_type: memory
   type: reference
+  originSessionId: c1c4a2ea-c463-4ff1-ad4e-56adef0b16dc
+  modified: 2026-11-10T20:18:37.154Z
 ---
 
 In this repo's auto mode a refusal ends the whole Bash call. Write files with the Write tool first. Then give the maintainer the `!` line.
@@ -13,4 +16,5 @@ In this repo's auto mode a refusal ends the whole Bash call. Write files with th
 - `kill <pid>` of a runner's fix session together with parking its item is refused as [Interfere With Workloads] (2026-11-02). Ask for a yes, or leave it to the runner.
 - `prw serve` is refused as [Irreversible Local Destruction] (2026-11-05). With a yes, run the app's own binary by full path, since the `~/.local/bin/prw` link cannot find the page files.
 - A forced reset of a PR checkout (`git checkout --force --detach`, `git clean -fd` in ~/.pr-watch/checkouts/) is refused even with a patch saved (2026-11-05). Ask the maintainer to press Throw away.
+- `cargo install cargo-sweep --version 0.8.0 --locked` by a tools build session is refused, no reason given (2026-11-10, item target-sweep). A plan whose test needs a tool that is not installed parks: the install goes first, by `dev/setup.sh` on the maintainer's side or a `!` line.
 - Editing a posted comment on a job PR (`gh api -X PATCH`) was refused as [External System Writes] (2026-11-09 15:49). Since 15:58 ~/.claude/settings.json allows `Bash(gh *)` and `Bash(GH_HOST=* gh *)` with an autoMode.allow line. So gh writes go through and the dev chat runs them itself (the maintainer 15:54 "that's the reason I installed gh"). Changing my own settings is refused as [Self-Modification], give the `!` line.

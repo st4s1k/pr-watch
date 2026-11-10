@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### An open My tickets group draws no line under it
+- **Fixed** On My tickets, an open group no longer has a line across under it. Its vertical line under the chevron
+  ends clean and no longer meets a horizontal line in a T. A closed group keeps its line.
+
 ## v1.336.0 · 2026-11-10
 
 ### My tickets groups a sprint by Jira status

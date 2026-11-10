@@ -1,5 +1,5 @@
-//! Parity check, part 2, tickets: where a story's PRs stand and its map (line 539) and the key put under "Waiting on"
-//! for the session whose ask for a ticket was made (line 544).
+//! Where a story's PRs stand and its map, and the key put under "Waiting on" for the session whose ask for a ticket
+//! was made.
 use crate::common;
 
 use common::chatworld::{get, jira_with_create, serve_at, story};

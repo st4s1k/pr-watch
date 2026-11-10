@@ -1,5 +1,5 @@
-//! Parity check, part 2, tickets: what a start gives its session (instructions and skills, line 518), the row menu
-//! "Start in my session" (520), a ticket that left its sprint (525) and when a session ends after its PR (528).
+//! What a start gives its session (instructions and skills), the row menu "Start in my session", a ticket that left
+//! its sprint and when a session ends after its PR.
 use crate::common;
 
 use common::jiraworld::{base, issue, page, start, SEARCH};

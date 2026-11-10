@@ -1,5 +1,5 @@
-//! Parity check, part 2, tickets: the order and the turn of a story's subtasks (line 529), the questions for others
-//! with their copy texts and their list (534, 703) and the point "Waits for a decision" on a PR's card (536).
+//! The order and the turn of a story's subtasks, the questions for others with their copy texts and their list, and
+//! the point "Waits for a decision" on a PR's card.
 use crate::common;
 
 use common::chatworld::serve_at;

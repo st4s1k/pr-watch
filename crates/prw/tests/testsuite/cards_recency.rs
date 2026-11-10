@@ -1,6 +1,4 @@
-//! Parity check, part 3 (dev/specs/rust-parity.md, "Spot-checks"): `in Rust` lines of the first check that named no
-//! test, run once as `prw` with the fake gh. One run per line; a run that shows a difference is ignored and names its
-//! item.
+//! The order of My PRs' cards by GitHub's last activity, and `prw switches` telling a PR's switches.
 use crate::common;
 
 use common::ghworld::{answer, mine, open_prs_with};

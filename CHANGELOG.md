@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The tickets tests and the spot-checks moved into their parts
+
+- **Changed** Nothing changes for you, only where tests live. The `parity_tickets*` and `parity_spotcheck` test files are now the `tickets/` folder and `cards_recency.rs`. No `parity_` file is left. No test changed.
+
 ## v1.332.2 · 2026-11-10
 
 ### The page shows the rules row, the worker question's cost and the last try again

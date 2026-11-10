@@ -1,5 +1,4 @@
-//! Parity check, part 2 (dev/specs/rust-parity.md): the unsure lines of the tickets group, settled by running prw.
-//! This file: the Ticket chat and the answers to a ticket's question (lines 452, 506, 508).
+//! The Ticket chat and the answers to a ticket's question.
 use crate::common;
 
 use common::chatworld::serve_at;

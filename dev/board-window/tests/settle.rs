@@ -290,9 +290,22 @@ fn the_handover_names_the_waiting_topic_it_opens() {
 
 /// `prw-dev settle resume <tools> <session id>`: what the mod's start hook asks, printing resume or nothing
 fn resume(tools: &Path, sid: &str) -> String {
-    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(["settle", "resume"]).arg(tools).arg(sid).output().unwrap();
+    resume_as(tools, sid, &["pr-watch-dev"])
+}
+
+/// The same ask from a session of that name (none: it has no name)
+fn resume_as(tools: &Path, sid: &str, name: &[&str]) -> String {
+    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(["settle", "resume"]).arg(tools).arg(sid).args(name).output().unwrap();
     assert_eq!(out.status.code(), Some(0));
     String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+#[test]
+fn a_clear_in_a_session_of_another_name_or_none_gets_no_resume() {
+    let repo = Repo::new("resume-worker");
+    assert_eq!(resume_as(&repo.tools(), "s1", &["temp-worker-1"]), "");
+    assert_eq!(resume_as(&repo.tools(), "s2", &[]), "");
+    assert_eq!(resume(&repo.tools(), "s1"), "resume\n"); // the dev chat's own ask is not used up by them
 }
 
 #[test]

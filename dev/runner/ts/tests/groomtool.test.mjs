@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { ymdhm } from '../../../devboard/hooks/reader/clock.ts'
-import { place, summary } from '../groomsort.ts'
+import { summary } from '../groomsort.ts'
 import { tempDir } from './tempdir.mjs'
 import * as G from '../tools/groom.mjs'
 
@@ -96,19 +96,6 @@ function captured(fn) {
     process.stderr.write = write
   }
 }
-
-test('a new item goes after the pinned ones and after its own size and kind; one pinned after an item, right after it', () => {
-  const items = ['**Pinned L.** *(L · behaviour)* Pinned: first.', '**Pinned S.** *(S · polish)* Pinned: first.',
-    '**M feature.** *(M · feature)* x', '**S polish.** *(S · polish)* x', '**S behaviour.** *(S · behaviour)* x']
-  const [spot, ordered] = place(items, '**New.** *(M · behaviour)* x', 0, NOW)
-  assert.equal(spot, 5)                             // not before the S items (2026-10-07's wrong place)
-  assert.deepEqual(ordered.slice(3).map((o) => o.split('**')[1]), ['S polish.', 'M feature.'])
-  assert.equal(place(items, '**Another.** *(S · polish)* x', 0, NOW)[0], 5)
-  const three = ['**M feature.** *(M · feature)* x', '**S polish.** *(S · polish)* x', '**L feature.** *(L · feature)* x']
-  assert.equal(place(three, '**New.** *(XL · polish)* x\nPinned: right after "M feature."', 0, NOW)[0], 3)   // not at the end
-  const older = ['**Old one.** *(S · bug)* x', `**Old two.** *(S · bug)* x\nQueued: ${ymdhm(new Date(NOW - 3600_000))}`]
-  assert.equal(place(older, '**New.** *(S · bug)* x', 0, NOW)[0], 3)   // after the older ones, stamped or not
-})
 
 // A queue folder of item files in <it>'s temp folder, its Old L stamped <stamp>
 function listed(h, stamp) {

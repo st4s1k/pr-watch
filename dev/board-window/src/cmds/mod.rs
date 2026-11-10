@@ -3,7 +3,8 @@
 // change nothing. Each command is the twin of the node tool it replaced and writes the same files under the same locks
 // (runner/ts/records.mjs and the others the runners still use). The tools' own new Rust commands live here too (overlap).
 // `side-by-side` (the pictures, pictures/) is here too. `progress`, `health-check`, `tools-flight` and `live` are here too: node hands their words to this program (runner/ts/rusttool.mjs).
-// `queuedir` (queuedir.rs) runs here whole: the moves, the verbs that make an item from text, and sync.
+// `queuedir` (queuedir.rs) runs here whole: the moves, the verbs that make an item from text, and sync. `queue-add` (queueadd.rs),
+// `unpark` (unpark.rs) and `inbox-take` (inboxtake.rs) run here whole too; node keeps only the fold question (queue-propose).
 // Any other command is run-queue.sh's, which node runs.
 pub mod buildcost;
 pub mod devsetup;
@@ -13,11 +14,13 @@ pub mod files;
 pub mod gateset;
 pub mod groomcheck;
 pub mod healthcheck;
+pub mod inboxtake;
 pub mod lanemark;
 pub mod limitalert;
 pub mod livestream;
 pub mod mergedrivers;
 pub mod overlap;
+pub mod queueadd;
 pub mod queuedir;
 pub mod restart;
 pub mod screenguard;
@@ -28,6 +31,7 @@ pub mod sonar;
 pub mod sonarscan;
 pub mod switches;
 pub mod toolsflight;
+pub mod unpark;
 pub mod usage;
 
 use std::path::{Path, PathBuf};
@@ -64,6 +68,9 @@ const HELP: &[(&str, &str, &str)] = &[
     ("tools-flight", "<stage> [--item TITLE] [--note WORDS] [--link URL] [--branch NAME] [--by hand|runner] [--if STAGE] [--failed WHAT] [--to FILE]", "the tools item in flight, for the board: state/tools-flight.json written whole (a temp file, then a rename). Stage: build, check, merge, live, done or clear."),
     ("live", "<answer file> [<label>]", "a headless Claude session's stream, read from stdin, as one line per step on the screen, in state/live.log and in <answer file>.live; its final answer goes in <answer file>."),
     ("usage", "[--series | --figures | --gate [POINTS] [--cost C] [--running R] | --session SID.. | --since ISO | --calibrate W F WEEK_RESET WINDOW_RESET]", "no argument: the units used, the week in words, per day, the biggest sessions and the builds' share; --series: the week every 15 minutes as JSON, for the devboard's chart; --figures: the Usage card's numbers as JSON; --gate: before a build, exit 2 and the words why when it waits for room (R: what the builds running still spend, C: this build's cost, both in % of the week); --session: the units of those sessions alone; --since: all use since a moment; --calibrate: what /usage says now, W % of the week, F % of the 5 h window and when each resets."),
+    ("queue-add", queueadd::ARGS, queueadd::HELP),
+    ("unpark", unpark::ARGS, unpark::HELP),
+    ("inbox-take", inboxtake::ARGS, inboxtake::HELP),
     ("queuedir", "<ensure|sync|done|fold|drop|remove|replace|replace-part|drop-part|park|parkinbox|retry|pin|unpark|later|move|queue-it> ...", "the queue folder by hand and for the runner, one commit on branch queue pushed at once: ensure (the worktree there), sync (files written by hand committed, the branch pulled and pushed), done <lane> <name> <sha>, fold <lane> <size> <title> <id> <id>..., drop <lane> <name> <why>, remove <lane> <name> <word>, replace <lane> <name> <file> [sha], replace-part <lane> <name> <part> <file>, drop-part <lane> <name> <part> <why>, park|retry|pin|later <lane> <name> <why>, parkinbox <title> <why>, unpark|queue-it <lane> <name>, move <lane> <name> <to lane>. Exit 0 when the change is on origin, 1 when refused or not pushed; a wrong call says each form."),
 ];
 
@@ -154,6 +161,9 @@ pub fn main(args: &[String]) -> i32 {
         "changelog-merge" | "ratchet-merge" => return mergedrivers::main(name, &args[1..]), // exit 1 is a conflict for git
         "egui-version" => return eguiversion::main(&tools, &args[1..]), // always 0, so the skill always loads
         "queuedir" => return queuedir::main(&tools, &args[1..]), // 1 refused or not pushed
+        "queue-add" => return queueadd::main(&tools, &args[1..]), // 1 refused, 2 a lane that is none
+        "unpark" => return unpark::main(&tools, &args[1..]),
+        "inbox-take" => return inboxtake::main(&tools, &args[1..]),
         _ => {}
     }
     let board = std::env::var("PRW_BY").is_ok_and(|v| v == "board");

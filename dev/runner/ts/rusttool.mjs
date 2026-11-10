@@ -8,10 +8,10 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { programOf } from './boardread.mjs'
 
-export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight', 'live'])
+export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight', 'live', 'queuedir', 'queue-add', 'unpark', 'inbox-take'])
 
-// Whether `prw-dev run <name> <args>` runs this call: a Rust tool, or queuedir (every verb of it)
-export const handed = (name) => RUST.has(name) || name === 'queuedir'
+// Whether `prw-dev run <name> <args>` runs this call (queuedir: every verb of it)
+export const handed = (name) => RUST.has(name)
 const LACKS = 75                                    // run-queue.sh's word for "the program has no such command"
 
 // Builds the program once, its words appended to state/prw-dev.log. <run>: spawnSync's shape (a test's stand-in)

@@ -1,126 +1,29 @@
 // The queue folder's verbs in Rust (src/queue/, src/cmds/queuedir.rs): made-up clones with a bare origin in temp folders, git on
 // the real program, nothing of this Mac's read or written. They were runner/ts/tests/queuedirgit, queuedirmove, queuedirship,
 // queuedirfold, queuedirparts and item (the old text's lines).
+#[path = "common/queueworld.rs"]
+mod queueworld;
 use prw_dev::cmds::files::with_lock;
 use prw_dev::cmds::queuedir;
 use prw_dev::queue::moves::is_replaced;
-use prw_dev::queue::pair::{to_json, write_item};
+use prw_dev::queue::pair::to_json;
 use prw_dev::queue::text::{from_text, text_of};
 use prw_dev::queue::Queue;
-use prw_dev::reader::items::{check, Item};
+use prw_dev::reader::items::check;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
-
-fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git").arg("-C").arg(dir).args(args).output().unwrap();
-    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8_lossy(&out.stdout).trim().to_string()
-}
-
-fn queue_of(clone: &Path) -> Queue {
-    let tools = clone.join("dev");
-    fs::create_dir_all(tools.join("state")).unwrap();
-    fs::write(tools.join("state/queue.log"), "").unwrap();
-    Queue { root: tools.join("queue"), tools, repo: clone.to_path_buf(), git_bin: PathBuf::from("/usr/bin/git"), timeout: Duration::from_secs(60) }
-}
-
-fn identity(clone: &Path) {
-    git(clone, &["config", "user.name", "t"]);
-    git(clone, &["config", "user.email", "t@t"]);
-}
-
-struct World {
-    tmp: PathBuf,
-    origin: PathBuf,
-    clone: PathBuf,
-    q: Queue,
-}
-
-/// A clone on main with a bare origin, its dev/ pushed (the queue is not made yet)
-fn world(name: &str) -> World {
-    let tmp = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("queuedir-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&tmp);
-    fs::create_dir_all(&tmp).unwrap();
-    let tmp = fs::canonicalize(tmp).unwrap();
-    let origin = tmp.join("origin.git");
-    git(&tmp, &["init", "-q", "--bare", "-b", "main", "origin.git"]);
-    let clone = tmp.join("clone");
-    fs::create_dir_all(clone.join("dev")).unwrap();
-    git(&clone, &["init", "-q", "-b", "main"]);
-    identity(&clone);
-    fs::write(clone.join("dev/work.md"), "# Tools queue\n").unwrap();
-    fs::write(clone.join("dev/.gitignore"), "state/\n/queue/\ninbox/\n").unwrap();
-    git(&clone, &["add", "-A"]);
-    git(&clone, &["commit", "-q", "-m", "start"]);
-    git(&clone, &["remote", "add", "origin", origin.to_str().unwrap()]);
-    git(&clone, &["push", "-q", "-u", "origin", "main"]);
-    let q = queue_of(&clone);
-    World { tmp, origin, clone, q }
-}
-
-/// The same with its queue made
-fn ready(name: &str) -> World {
-    let w = world(name);
-    assert!(w.q.ensure());
-    w
-}
-
-/// Another Mac: a clone of the same origin
-fn second(w: &World) -> Queue {
-    let other = w.tmp.join("other");
-    git(&w.tmp, &["clone", "-q", w.origin.to_str().unwrap(), "other"]);
-    identity(&other);
-    queue_of(&other)
-}
+use queueworld::*;
 
 fn call(q: &Queue, args: &[&str]) -> Result<String, String> {
     let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
     queuedir::run_on(q, &args)
 }
 
-/// An item of `lane` in `state`, its words and the commit that carries it (unless `commit` is false)
-fn put(q: &Queue, state: &str, lane: &str, id: &str, title: &str, extra: Value, commit: bool) {
-    let mut json = json!({"id": id, "title": title, "size": "S", "kind": "bug", "lane": lane, "content": [format!("items/{id}.md")], "queued": "2026-11-08 10:00"});
-    for (key, value) in extra.as_object().unwrap() {
-        json[key] = value.clone();
-    }
-    let item: Item = serde_json::from_value(json).unwrap();
-    write_item(&q.root, state, &item).unwrap();
-    fs::create_dir_all(q.root.join("items")).unwrap();
-    fs::write(q.root.join(format!("items/{id}.md")), format!("Words of {title}\n")).unwrap();
-    if commit {
-        assert!(q.save(&format!("added: {id}")));
-    }
-}
-
 fn add(q: &Queue, id: &str, title: &str) {
     put(q, "queued", "tools", id, title, json!({}), true);
-}
-
-fn last(w: &World) -> String {
-    git(&w.origin, &["log", "-1", "--format=%s", "queue"])
-}
-
-fn on_origin(w: &World) -> Vec<String> {
-    git(&w.origin, &["ls-tree", "-r", "--name-only", "queue"]).lines().map(String::from).collect()
-}
-
-fn files(q: &Queue, sub: &str) -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(q.root.join(sub)).map(|d| d.filter_map(|e| Some(e.ok()?.file_name().into_string().ok()?)).collect()).unwrap_or_default();
-    names.sort();
-    names
-}
-
-fn json_of(q: &Queue, rel: &str) -> Value {
-    serde_json::from_str(&fs::read_to_string(q.root.join(rel)).unwrap()).unwrap()
-}
-
-fn log(q: &Queue) -> String {
-    fs::read_to_string(q.tools.join("state/queue.log")).unwrap()
 }
 
 /// A file as the newest done commit has it (the shipped commit after it took the item's files off the disk)

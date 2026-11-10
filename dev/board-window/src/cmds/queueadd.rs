@@ -1,0 +1,150 @@
+// `run-queue.sh queue-add <name> <item file> [--dry-run] [--force] [--lane ...]` (it replaced node's queue-add.mjs): puts a new
+// queue item in its queue folder at the place the queue rule gives it, a pair dev/queue/<lane>/<id>.json + dev/queue/items/<id>.md,
+// committed and pushed on the `queue` branch (main never moves). It needs the size tag, gets a Queued line, and an item with its title
+// already there is refused. With no --lane the item's own kind says: a bug goes to bugs, the rest to app; --lane tests: the tests
+// runner's queue; --lane refactor: the Refactor lane's (kind refactor, a Gain: line with a number; --force passes both). An item is
+// about 10 lines: what you'll see first, then the smallest build; an XL is split into parts, each its own item (the maintainer,
+// 2026-10-22).
+// After the add is saved, `run-queue.sh queue-propose` asks one short session whether the new item folds with queued items that name
+// the same files (node keeps it until part 6). The add comes first: with no answer the item stays queued alone. A runner's own add
+// (QUEUE_BY) and a runner's session (QUEUE_NO_FOLD) ask nobody.
+use super::files::with_lock;
+use crate::queue::checks::{cut, has_gain, has_queued, place_line, py_repr, tag_of, title, trimmed, unbulleted, unconfirmed, unreadable, with_record};
+use crate::queue::scrub::{said as scrubbed, scrub, strings_pattern};
+use crate::queue::text::no_dots;
+use crate::queue::{now, Queue};
+use crate::reader::items::lanes;
+use std::io::Write;
+use std::path::Path;
+use std::process::Command;
+
+pub const ARGS: &str = "<name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|refactor]";
+pub const HELP: &str = "a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs the size tag, gets a Queued line; an item with its title already there is refused. No --lane: a bug goes to bugs, the rest to app. Then the fold question: queue-propose asks a session whether it folds with queued items.";
+
+/// What a call said and how it ended; `added`: the lane and id of the pair written
+#[derive(Default)]
+pub struct Said {
+    pub code: i32,
+    pub out: String,
+    pub err: String,
+    pub added: Option<(String, String)>,
+}
+
+impl Said {
+    fn line(&mut self, line: &str) {
+        self.out.push_str(line);
+        self.out.push('\n');
+    }
+
+    fn fail(mut self, code: i32, line: &str) -> Said {
+        self.err = format!("{line}\n");
+        self.code = code;
+        self
+    }
+}
+
+/// The item's lane: the flag's, else bugs for a bug, else app
+fn lane_of(flag: &str, text: &str) -> String {
+    if !flag.is_empty() {
+        return flag.to_string();
+    }
+    if tag_of(text).is_some_and(|(_, kind)| kind == "bug") { "bugs" } else { "app" }.to_string()
+}
+
+/// The add as the command line has it, on the queue `q`
+pub fn add_on(q: &Queue, args: &[String]) -> Said {
+    let mut told = Said::default();
+    let names: Vec<&str> = lanes().map(|(lane, _)| lane).collect();
+    let mut rest: Vec<&str> = args.iter().map(String::as_str).collect();
+    let mut flag = "";
+    if let Some(i) = rest.iter().position(|a| *a == "--lane") {
+        flag = rest.get(i + 1).copied().unwrap_or("");
+        if !names.contains(&flag) {
+            return told.fail(2, &format!("queue-add: --lane {} is none of {}", py_repr(flag), names.join(", ")));
+        }
+        rest.drain(i..(i + 2).min(rest.len()));
+    }
+    let (dry, force) = (args.iter().any(|a| a == "--dry-run"), args.iter().any(|a| a == "--force"));
+    rest.retain(|a| *a != "--dry-run" && *a != "--force");
+    let [name, file] = rest[..] else { return told.fail(1, &format!("usage: run-queue.sh queue-add {ARGS}")) };
+    let raw = match std::fs::read_to_string(file) {
+        Ok(raw) => raw,
+        Err(e) => return told.fail(1, &format!("queue-add: {file}: {e}")),
+    };
+    let mut text = unbulleted(trimmed(&raw)); // a "- " before the bold title is dropped
+    if let Some(why) = unreadable(&text) {
+        return told.fail(1, &format!("not queued: {why}")); // read as the runner's apply will read it (2026-10-07)
+    }
+    let pattern = strings_pattern(&std::fs::read_to_string(q.repo.join("tests/strings.sh")).unwrap_or_default());
+    let (clean, count) = match scrub(&with_record(name, &text), pattern.as_deref()) {
+        Ok(got) => got,
+        Err(why) => return told.fail(1, &format!("queue-add: {why}")),
+    };
+    text = clean;
+    if count > 0 {
+        told.line(&scrubbed(count));
+    }
+    if !force && unconfirmed(&text) {
+        return told.fail(1, "not queued: a visible or behavioural item needs the maintainer's yes first: show a mockup or three lines of what they will see, then add a line Confirmed: \"<their words>\" (memory: queuing; --force for a fix with no choice in it)");
+    }
+    let lane = lane_of(flag, &text);
+    if lane == "refactor" && !force {
+        // DECISIONS: The Refactor lane, 2026-11-08
+        if tag_of(&text).is_none_or(|(_, kind)| kind != "refactor") {
+            return told.fail(1, "not queued: a refactor item is kind refactor, not behaviour (the tag says *(S · refactor)*)");
+        }
+        if !has_gain(&text) {
+            return told.fail(1, "not queued: a refactor item names its gain as a number (lines deleted, ms saved, lints cleared)");
+        }
+    }
+    if tag_of(&text).is_none() {
+        return told.fail(1, &format!("no *(size · kind)* tag in: {}", cut(&text, 80)));
+    }
+    if !has_queued(&text) {
+        text.push_str(&format!("\nQueued: {}", now()));
+    }
+    if !q.ensure() {
+        return told.fail(1, "not queued: the queue folder dev/queue is not there (see queue.log)");
+    }
+    if let Some(id) = q.titles_of(&lane).get(&no_dots(&title(&text))) {
+        return told.fail(1, &format!("not queued: already queued as {id}"));
+    }
+    let (spot, titles) = q.place(&lane, &text);
+    let noun = if lane == "app" { String::new() } else { format!("{lane} ") };
+    told.line(&place_line(&noun, spot, &titles));
+    if dry {
+        return told;
+    }
+    let lock = q.tools.join("state/queue-folder.lock.d");
+    let got = with_lock(&lock, || {
+        let id = q.add(&lane, name, &text)?;
+        q.save(&format!("added: {}", title(&text))); // a push that failed is in queue.log: the item is written all the same
+        Ok::<String, String>(id)
+    })
+    .and_then(|r| r);
+    match got {
+        Err(why) => told.fail(1, &format!("not queued: {why}")),
+        Ok(id) => {
+            told.line(&format!("wrote dev/queue/{lane}/{id}.json"));
+            told.added = Some((lane, id));
+            told
+        }
+    }
+}
+
+/// `prw-dev run queue-add ...`: what the call said, then the fold question for a new item; the exit status
+pub fn main(tools: &Path, args: &[String]) -> i32 {
+    let done = add_on(&Queue::at(tools), args);
+    print!("{}", done.out);
+    eprint!("{}", done.err);
+    let _ = std::io::stdout().flush();
+    let by_runner = |name: &str| std::env::var_os(name).is_some_and(|v| !v.is_empty());
+    if let Some((lane, id)) = &done.added {
+        if !by_runner("QUEUE_BY") && !by_runner("QUEUE_NO_FOLD") {
+            // the fold question is a session: node asks it; the item is queued alone whatever comes back
+            let _ = Command::new("bash").arg(tools.join("run-queue.sh")).args(["queue-propose", lane, id]).env("PR_WATCH_TOOLS", tools).status();
+        }
+    }
+    done.code
+}
+

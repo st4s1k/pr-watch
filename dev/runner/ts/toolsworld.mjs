@@ -139,7 +139,6 @@ export function toolsWorld(f) {
       renameSync(join(dir, name), join(dir, 'done', why ? name + '.failed' : name))
       return why
     },
-    unarchive: () => runner('queue-unarchive').out,   // the old archive sorted: cut items parked, the rest removed
     newItems: () => {                               // the titles of the files added since the last look
       const all = files(true).map((x) => ({ ...x, name: stem(x.name) }))   // by stem: a file turned into a pair is not new
       const seen = json(seenFile, null)

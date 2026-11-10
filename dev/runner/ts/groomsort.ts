@@ -1,10 +1,8 @@
-// The groom's list work, pure (the maintainer, 2026-10-07: "you can even groom the queue"): the place a new item gets
-// (queue-add; the order is devboard/hooks/reader/order.ts, the one order of every list), the turn a started item moves
-// on, and the groom record's summary. The tool groom (tools/groom.mjs) reads
+// The groom's list work, pure (the maintainer, 2026-10-07: "you can even groom the queue"): the turn a started item moves
+// on (the order is devboard/hooks/reader/order.ts, the one order of every list), and the groom record's summary. The tool groom (tools/groom.mjs) reads
 // and writes the files.
-import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { laneBy, RUNNERS, type LaneId } from '../../devboard/hooks/reader/lanetable.ts'
-import { CYCLE, laid, order, plainIdx, queued } from '../../devboard/hooks/reader/order.ts'
+import { CYCLE, laid, plainIdx, queued } from '../../devboard/hooks/reader/order.ts'
 import { titleOf } from './queuedir.ts'
 import type { Block } from './queuefile.ts'
 
@@ -18,14 +16,6 @@ export type Note = { list: string; title: string; why: string; to?: 'later' | 'd
                                                     // a dropped or moved item went, or 'reworded' (its words were rewritten)
 export type GroomRecord = { at: string; dropped: Note[]; changed: Note[] }   // changed: moves and rewrites
 export const EMPTY: GroomRecord = { at: '', dropped: [], changed: [] }
-
-// (where a new item goes, 1 for the top; the list's items in order, without it): <items> the list's texts, <text> the
-// new item's, <turn> the list's slot (the saved turns)
-export function place(items: string[], text: string, turn = 0, now = new Date()): [number, string[]] {
-  if (queued(text) === null) text += `\nQueued: ${ymdhm(now)}`   // new: the newest of its size and kind, as inbox-take
-  const next = order([...items.map((i) => i.split('\n')), text.split('\n')], turn, now)   // stamps it
-  return [next.indexOf(items.length) + 1, next.filter((i) => i < items.length).map((i) => items[i]!)]
-}
 
 // Whose turn it is in state/queue-turns.json: the tools' queue and the tests runner's (their folders) have their own, else
 // the lane's. <name>: the folder's name

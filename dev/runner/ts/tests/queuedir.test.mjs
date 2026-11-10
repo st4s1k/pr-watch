@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { sameTitle } from '../../../devboard/hooks/reader/items.ts'
-import { added, cutWhy, exactNames, firstOf, isReplaced, titleOf, unreadable } from '../queuedir.ts'
+import { added, exactNames, firstOf, isReplaced, titleOf, unreadable } from '../queuedir.ts'
 
 const NOW = new Date(2026, 9, 22, 12, 0)
 const stamp = (hoursAgo) => {
@@ -94,11 +94,6 @@ test('isReplaced sorts the 2026-10-24 list as counted: 54 cut, 74 replaced or me
   for (const w of ['dropped', 'moot: no release check', 'duplicate of "Other"']) {
     assert.ok(!isReplaced(w), w)
   }
-})
-
-test('cutWhy puts "cut: " before a why, once', () => {
-  assert.equal(cutWhy('board polish'), 'cut: board polish')
-  assert.equal(cutWhy('cut: board polish'), 'cut: board polish')
 })
 
 const needing = (title, size, needs) => file(title, size, 1, needs.map((n) => `Needs: item ${n} done\n`).join(''))

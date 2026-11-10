@@ -33,8 +33,6 @@ export type ToolsWorld = LandWorld & PassWorld & Pick<PlanWorld, 'planFile'> & {
   oldInbox(): { name: string; title: string }[]     // the *.item files left in inbox/tools/ (the old tools inbox), by name
   takeOld(name: string): string                     // one of them through queue-add --lane tools, then to inbox/tools/done/:
                                                     // '' when queued, else the why it was refused (done/<name>.failed)
-  unarchive(): string                               // queue-unarchive: the old archive sorted (cut items parked, the rest
-                                                    // removed), its counts one per line; 'already sorted' when it is gone
   branchExists(branch: string): boolean
   freshTree(branch: string): boolean                // a new worktree of the repo at main on <branch>, the board's types
                                                     // copied in (Claude Code writes them where it loads the board)
@@ -73,12 +71,6 @@ export const planPrompt = (prompt: string, wt: string, branch: string, head: str
   'touch the live folder, its state/ or sessions/ (the plan file below is the one thing you write there). ' +
   'Write the plan to ' +
   `${file}.${wrong ? ` The build found your last plan wrong: ${wrong}. Correct the plan.` : ''} Your item: ${item}${text}`
-
-// The old archive is sorted into Parked at a start (a no-op once it is gone)
-export function sortArchive(w: ToolsWorld) {
-  const sorted = w.unarchive()                      // once: the archive is gone after it (the maintainer, 2026-10-24)
-  if (!/^already sorted/.test(sorted)) w.say(sorted.split('\n')[0]!)
-}
 
 // A file left in the old tools inbox (inbox/tools/: sessions still write there) goes into the queue folder, not unseen
 // (the maintainer, 2026-10-24: "Runner takes them"); one queue-add refuses goes to done/ as <name>.failed
@@ -153,7 +145,6 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
   const lock = lockGate()
   let heard = ''
   const code = w.code()
-  let sorted = false                                // the archive sorted at this start
   w.say("started: the queue folder, one item at a time")
   for (;;) {
     settleLive(w)                                   // first: stopped, this runner settles it no more
@@ -167,10 +158,6 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
     if (!lock.take(w)) {                            // another Mac builds: its queue changes too
       lock.wait(w)
       continue
-    }
-    if (!sorted) {
-      sorted = true
-      sortArchive(w)
     }
     takeOldInbox(w)                                 // before the groom, which then looks at what came
     await w.groom(w.newItems())                     // an item added: the groom looks at the queue

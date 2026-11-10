@@ -10,9 +10,10 @@
 // The queue folder's verbs run in Rust (board-window/src/cmds/queuedir.rs, `prw-dev run queuedir <verb>`, written for the
 // maintainer's call and the runners'; cli.mjs hands every call over, rusttool.mjs): ensure, sync, done, fold, drop, remove, replace,
 // replace-part, drop-part, park, parkinbox, retry, pin, unpark, later, move, queue-it; `run-queue.sh queuedir` says each form. Both
-// write the one folder under the one lock state/queue-folder.lock.d. This file keeps what node still uses until the next slices: the
-// reads (the build loops, the groom), `add` (queue-add), `unpark`, `replace` (the groom), and drop, remove, later and queueIt for the
-// groom tool, which calls them inside its own lock and says its own commit.
+// write the one folder under the one lock state/queue-folder.lock.d. queue-add, unpark and inbox-take run in Rust too (cmds/queueadd.rs,
+// unpark.rs, inboxtake.rs). This file keeps what node still uses until the next slice: the reads (the build loops, the groom), `add` (the
+// tests' way to put an item in), `unpark`, `replace` (the groom), and drop, remove, later and queueIt for the groom tool, which calls
+// them inside its own lock and says its own commit.
 //
 // A move changes the JSON's folder and field; the .md stays. An old .item file is not moved: it is refused. <name> is the item's id,
 // or its title (its start). Every change is one commit on `queue` pushed at once: 3 tries, each failure a line in queue.log.
@@ -215,13 +216,6 @@ export function add(lane, name, text) {
 // The first of <states> that has the item's JSON (else the first: pairAt says why not)
 const whereIs = (lane, name, states) => states.find((s) => existsSync(join(ROOT, relOf(s, lane, name)))) ?? states[0]
 
-// The pair deleted (queued, or in later/), no questions: one just written and taken back. The function that puts it back, or
-// Refused
-export function discard(lane, name) {
-  const pair = pairAt(whereIs(lane, name, ['queued', 'later']), lane, name)
-  return isRefused(pair) ? pair : deletePair(ROOT, pair)
-}
-
 // The pair at <rel> (in <from>) deleted when git has all its files as they are: the log line names the commit to restore them
 // from. Else Refused: kept (a file git never saw, or changed since, would not come back whole). The function that writes
 // them back, or Refused
@@ -317,27 +311,6 @@ export function isBuilding(lane, title) {
   })
 }
 
-// <text> written as a parked pair of the lane with <why> (a cut when it starts "cut: ") at <at>; its id (<name>, or <name>-2,
-// -3 … when taken), or Refused
-function writeParked(lane, name, text, why, at) {
-  const id = freshId(name)
-  const got = fromText(id, lane, text, titlesOf(lane))
-  if (isRefused(got)) return got
-  const now = ymdhm(at)
-  const mark = why.startsWith('cut: ') ? { cut: { at: now, why: why.slice(5) } } : { parked: { at: now, why } }
-  const wrote = writePair(ROOT, 'parked', { ...got.item, parked: undefined, cut: undefined, ...mark }, got.md)
-  return isRefused(wrote) ? wrote : id
-}
-
-// A cut item's <text> kept parked with <why>. The same title and text parked before is not written again (a removal applied
-// twice). Its id there, or Refused
-export function keepParked(lane, name, text, why, at = new Date()) {
-  const got = fromText(name, lane, text, titlesOf(lane))
-  const had = isRefused(got) ? undefined : pairsIn(ROOT, join(ROOT, 'parked', lane)).find((p) =>
-    noDots(p.item.title) === noDots(got.item.title) && p.md.trim() === got.md.trim())
-  return had ? had.item.id : writeParked(lane, name, text.trimEnd(), why, at)
-}
-
 const unmarked = ({ parked, cut: gone, retry: _r, ...i }) => i   // the item without its parked, cut and retry fields
 
 // The parked item back in <lane>/ without its parked and cut fields, its queued time new (the age starts again: the maintainer,
@@ -377,9 +350,6 @@ export function drop(lane, name, why) {
 }
 
 const leftSaid = (lane, title, why) => moved(lane, title, 'queued', 'gone', why)
-
-// The cuts' (and unparks') changes committed and pushed, when the worktree is there (else the next sync takes them)
-export const saveCuts = (message) => existsSync(join(ROOT, '.git')) && save(message)
 
 // The branch rebased on origin's and pushed: 3 tries. True when it went; false (said) when not
 function pullPush() {

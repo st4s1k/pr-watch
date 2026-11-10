@@ -4,8 +4,9 @@
 use std::path::Path;
 use std::sync::OnceLock;
 
+use prw_core::power::Power;
 use prw_core::store::{self, Connection};
-use prw_core::{clock, notify, paths, power, settings};
+use prw_core::{clock, notify, paths, settings};
 use rusqlite::{params, Row};
 
 use crate::rules::{self, Facts, SEVERITIES};
@@ -179,7 +180,7 @@ fn shortened(detail: &str) -> String {
 /// Keep one error and announce it by the rules; its record, or None when it could not be kept.
 pub fn report(state_dir: &Path, given: &Report) -> Option<(Record, bool)> {
     let mut conn = store::open(&paths::db(state_dir)).ok()?;
-    let silent = given.quiet || power::is_off(state_dir);
+    let silent = given.quiet || Power::of(state_dir).is_off();
     let every = rules::still_failing_minutes(state_dir);
     let release = RELEASE.get().map(|release| release());
     let (record, new, said) = keep(
@@ -371,7 +372,7 @@ pub fn announce_recovered(state_dir: &Path) {
             }
         }
     }
-    if tx.commit().is_ok() && !power::is_off(state_dir) {
+    if tx.commit().is_ok() && !Power::of(state_dir).is_off() {
         for record in &told {
             announce(state_dir, record);
         }

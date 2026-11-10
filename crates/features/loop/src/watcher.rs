@@ -5,8 +5,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use prw_core::power::Power;
 use prw_core::table::Registry;
-use prw_core::{clock, daily, keep, log, paths, power, settings, store, uncounted};
+use prw_core::{clock, daily, keep, log, paths, settings, store, uncounted};
 use serde_json::{json, Value};
 use tokio::sync::{watch, Notify};
 
@@ -54,7 +55,7 @@ fn limit() -> Duration {
 impl Watcher {
     pub fn new(state_dir: PathBuf, registry: Arc<Registry>) -> Arc<Watcher> {
         Arc::new(Watcher {
-            off: AtomicBool::new(power::is_off(&state_dir)),
+            off: AtomicBool::new(Power::of(&state_dir).is_off()),
             state_dir,
             registry,
             asked: AtomicBool::new(false),
@@ -206,7 +207,7 @@ impl Watcher {
             "shutdown" => {
                 self.off.store(true, Ordering::SeqCst);
                 self.asked.store(false, Ordering::SeqCst);
-                self.kept(power::set(&self.state_dir, false), "shut down")
+                self.kept(Power::of(&self.state_dir).set(false), "shut down")
             }
             "power-on" => self.power_on(),
             "reopen" if self.off.load(Ordering::SeqCst) => {
@@ -224,7 +225,7 @@ impl Watcher {
             self.asked.store(true, Ordering::SeqCst);
         }
         self.wake.notify_one();
-        self.kept(power::set(&self.state_dir, true), "powered on")
+        self.kept(Power::of(&self.state_dir).set(true), "powered on")
     }
 
     fn kept(&self, saved: Result<(), prw_core::wire::Failure>, said: &str) -> Value {

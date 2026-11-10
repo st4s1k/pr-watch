@@ -356,6 +356,34 @@ fn the_fix_skill_keeps_a_public_reply_free_of_sessions_and_hands_a_comment_back_
         }
     }
 }
+/// Errors c32b49c765af, 5161ab46e874 (2026-11-10): a fix session read "the temp folder" as `/tmp`, the guard refused
+/// the Write, and the description went into the worktree. The guard opens only the session's own scratchpad
+/// (`Limits::is_own_scratchpad`), so every skill names that folder, in one wording, and says `/tmp` is refused.
+#[test]
+fn no_skill_says_the_temp_folder_and_the_session_skills_name_the_scratchpad() {
+    const SCRATCHPAD: &str =
+        "your session's scratchpad folder (your system prompt names it; `/tmp` itself is refused)";
+    for tree in trees() {
+        for file in files(&tree) {
+            if file.file_name().is_some_and(|name| name == "SKILL.md") {
+                let text = fs::read_to_string(&file).unwrap().to_lowercase();
+                let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+                for vague in ["temp folder", "temporary folder", "temp directory"] {
+                    assert!(
+                        !flat.contains(vague),
+                        "{}: \"{vague}\" names no folder the guard opens",
+                        file.display()
+                    );
+                }
+            }
+        }
+        for skill in ["pr-fix", "pr-implement", "pr-check"] {
+            let text = fs::read_to_string(tree.join(skill).join("SKILL.md")).unwrap();
+            let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            assert!(flat.contains(SCRATCHPAD), "{skill}: {SCRATCHPAD}");
+        }
+    }
+}
 
 /// The maintainer, 2026-11-06: "let pr-fix sessions load verify-changes too andn integrate it into prw-watch then as
 /// prw-verify-changes and customization remain in verify-changes". The general checks ship as `prw-verify-changes`,

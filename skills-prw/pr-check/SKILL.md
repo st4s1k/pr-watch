@@ -25,7 +25,8 @@ other check, no other PR. Below, `$REPO` and `$PR` are the repo name and the PR 
 3. Run the repo's tests for what you changed, by `prw-verify-changes` (`../prw-verify-changes/SKILL.md`) and your user's
    `verify-changes` when it exists, its rules on top. A failure that came from your fix: fix it.
 4. `git add` each file you changed (`git rm` one that is deleted). Stage nothing else.
-5. Write a short note for the PR (what failed, what you changed, in plain words, by the writing-std skill; PR Watch adds the AI note, so write none) into a file in the temp folder,
+5. Write a short note for the PR (what failed, what you changed, in plain words, by the writing-std skill; PR Watch adds the AI note, so write none) into a file in
+   your session's scratchpad folder (your system prompt names it; `/tmp` itself is refused),
    then run `prw check-staged $REPO $PR --note <file>`. PR Watch keeps the fix as staged, the
    review reads it, and PR Watch pushes. Its answer `fix staged: your job is done`: stop.
 

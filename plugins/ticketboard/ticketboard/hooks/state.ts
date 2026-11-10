@@ -110,6 +110,7 @@ export const talk = {
 export const wire = {
   io: null as Io | null,                                   // facts.ts: the reader's way out, through $
   refresh: (_fresh?: boolean): void => {},                 // register.tsx: read the board again (a planning step was seen; fresh: past gh's cache)
+  read: async (): Promise<void> => {},                     // register.tsx: the board's first read, awaited (the start prompt's name needs the stories)
   pick: async (key: string): Promise<void> => {},          // register.tsx: show this story, as a press in the Stories view
   keepPick: async (): Promise<void> => {},                 // register.tsx: keep the story shown now as the pick, name the session
   refreshJira: (_now?: boolean): void => {},               // jira.ts: read Jira again (a story was picked; now: Refresh, past the cache)

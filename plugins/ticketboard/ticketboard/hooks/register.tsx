@@ -233,6 +233,7 @@ export const register: Register = (on) => {
     board.cwd = e.cwd
     board.known = Boolean(found.key)
     wire.refresh = (fresh = false) => { if (board.known && !pace.paused) void refresh($, fresh) }
+    wire.read = () => board.inflight || refresh($)
     wire.pick = (key) => pick($, key)
     wire.keepPick = () => keepPick($)
     // One set of timers per loaded module; a reload stops them and the new module starts its own

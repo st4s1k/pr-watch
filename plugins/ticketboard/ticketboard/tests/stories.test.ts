@@ -235,3 +235,23 @@ test('a typed /ticket-workflow KEY names the session as its prompt is sent, not 
   await clock.advance(2000)
   expect(calls.commands).toEqual([])
 })
+
+test('the prompt PR Watch starts a session with names it at once, also before the board has read anything', async ($, on) => {
+  const { calls, clock } = stubs(on)
+  on('classic.UserPromptSubmit', () => ({}))
+  await start($)                                                    // no read yet: the first one is a second away
+  const title = async (prompt: string, source?: string) => (await $.classic.UserPromptSubmit({ prompt, source } as never)).sessionTitle
+  expect(await title('Use the ticket-workflow skill: let\'s work on ABC-110', 'cli')).toBe('INV-8-invoices')
+  await clock.advance(2000)
+  expect(calls.commands).toEqual([])                                // no /rename behind the first turn
+})
+
+test('a prompt in other words names no session', async ($, on) => {
+  const { clock } = stubs(on)
+  on('classic.UserPromptSubmit', () => ({}))
+  await start($)
+  const title = async (prompt: string) => (await $.classic.UserPromptSubmit({ prompt })).sessionTitle
+  expect(await title('please use the ticket-workflow skill to work on ABC-110')).toBeUndefined()
+  expect(await title('Use the ticket-workflow skill: tell me about ABC-110')).toBeUndefined()
+  await clock.advance(2000)
+})

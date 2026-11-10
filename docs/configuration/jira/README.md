@@ -1,6 +1,6 @@
 # Settings → Jira
 
-Where Claude reads your Jira tickets and keeps its notes on them. Back to [Configuration](../README.md) or the
+Where Claude reads your Jira tickets. Back to [Configuration](../README.md) or the
 [README](../../../README.md).
 
 All optional: reviews work without them, they just cannot check a PR against its ticket.
@@ -22,10 +22,3 @@ Your team's value in the ticket's Team field, so Claude can tell your team's tic
 go to a folder of their own). Optional.
 
 Key `jira_team`, default `""`.
-
-### Tickets folder
-
-Where Claude keeps the tickets it read, its notes on each one and its review records. Change it to keep them with
-your other work.
-
-Key `tickets_dir`, default `~/tickets`.

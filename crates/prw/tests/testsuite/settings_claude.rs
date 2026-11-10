@@ -163,7 +163,10 @@ fn jira_is_tested_saved_and_connects_the_rows_that_waited_for_it() {
     let html = w.page("/settings/jira");
     let (outside, inside) = names(&html);
     assert_eq!(outside, ["Site", "Work email", "API token", "Jira team"]);
-    assert_eq!(inside, ["Tickets folder"]);
+    assert!(inside.is_empty(), "{inside:?}");
+    assert!(names(&w.page("/settings/tickets"))
+        .1
+        .contains(&"Tickets folder".into()));
     assert!(html.contains("Create a token"), "{html}");
     assert!(html.contains(r#"type="password""#), "{html}");
     assert!(html.contains("jira-test"), "the Test button");

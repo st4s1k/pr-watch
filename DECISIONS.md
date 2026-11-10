@@ -4287,6 +4287,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   not when a batch ends. The maintainer: "so it's like a queue, let's add a card for it and an in flight at the
   bottom", "I hoped it would be automated", then "I thought the queue would be the first thing to go, the visibility
   for me of what is happening".
+  Then (2026-11-10): the runs that were Opus at max or xhigh run on Fable 5.2 at high. Those are XL and L plans and max-effort
+  digs. Builds stay on Sonnet, and the groom and reviews stay on Opus. First the runner, the Antigravity runner and
+  the meter learn Fable. They read its limit line, keep it from turning into Sonnet, and count its price. Why: Anthropic puts Fable at high level with
+  Opus at max for about half the cost. Nothing picked Fable, and an XL plan at Opus max cost 2.10 M units. The
+  maintainer picked Fable at high at 02:00, over xhigh, as a sure saving rather than a gain no test can show.
 - **The Mac stays cool: one full suite at a time, `TEST_JOBS=4`, four runners, `nice -n 10`, ticket sessions first
   (2026-09-26; numbers read 2026-10-27; Rust 2026-11-02).** At most one full `tests/run.sh` at a time, which is the tests job (a
   release is tested on its changed files, the full suite runs nightly). Four runners build side by side: app, bugs,

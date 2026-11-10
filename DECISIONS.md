@@ -7528,3 +7528,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   worse at max than at xhigh. The maintainer said yes to all four picks at 03:09, and then: "don't forget that fable is limited
   and the app should allow fallback". Topic: `dev/topics/model-fit.md`. Judge the builds again after the review step
   has logged its finds for two weeks. It sits beside "The queue runner builds the queue, one fresh session per item".
+
+- **Their own rate is one line for the week, b % at the week's start and then a % a day (2026-11-10).** Settings ›
+  Usage gives Rate mode two numbers, "Start at" (b) and the rate (a, % a day). The builds' line is b + a × days since
+  the week started, up to 100. It no longer restarts each day at the builds' use, so room left unused carries to the
+  next day.
+
+  Why: the maintainer, 2026-11-10 10:59: "I'd like to configure the f = a*x + b for the build line, so how many
+  percentages it starts with allowed, and what is the rate of change after that". At 11:04 they put it in Rate mode,
+  with b for the start of the week and a in % a day. Topic: `dev/topics/build-line.md`.

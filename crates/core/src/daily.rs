@@ -1,5 +1,6 @@
 //! The daily step: the logs move to the archive and the days past "Keep logs for N days" go, then the keys whose end
 //! state is past the keep days are forgotten and the last screens of sessions that old go. `prw daily` runs it by hand; `prw serve` runs it once a day.
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::path::Path;
 
 use crate::table::Registry;

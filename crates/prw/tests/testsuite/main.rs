@@ -1,5 +1,6 @@
 //! The one test program of `prw`: every old test file is a module here, so cargo links and macOS checks one program,
 //! not seventy. A new test file goes here as a `mod` line (see `one_program.rs`).
+#![allow(clippy::disallowed_methods)] // tests run git, cargo and the fakes
 
 mod common;
 
@@ -44,6 +45,7 @@ mod check_loop;
 mod checkout_dirty;
 mod claimed_ticket;
 mod clone_protocol;
+mod code_shape;
 mod confirm_dangerous;
 mod controls;
 mod controls_own;
@@ -86,6 +88,7 @@ mod newticket;
 mod nothing_real;
 mod one_program;
 mod open_shows_draft;
+mod owners;
 mod page_rules;
 mod pages;
 mod post_not_changed;

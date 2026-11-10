@@ -1,6 +1,7 @@
 //! The fake claude: plays the script file named as its argument, one line each. `prw <words>` runs `PRW_BIN` with
 //! the words; `hook <words> -- <text>` the same, with the text on stdin (a hook's JSON). Every line's exit code is
 //! printed as `<code> <line>`; the last line that failed gives this program's exit code.
+#![allow(clippy::disallowed_methods)] // the test kit runs the fakes and the real programs
 use std::io::Write;
 use std::process::{Command, ExitCode, Stdio};
 

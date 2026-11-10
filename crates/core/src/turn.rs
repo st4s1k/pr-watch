@@ -1,6 +1,7 @@
 //! One-off Claude turns: `claude -p` once, with a prompt and a short list of tools, and its answer back. No window, no
 //! tmux session, nothing kept of the conversation. For a question PR Watch asks Claude itself, such as sorting a
 //! story's subtasks, never for work a person follows (that is a session).
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::path::Path;
 use std::process::Command;
 use std::time::Duration;

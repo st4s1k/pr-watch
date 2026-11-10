@@ -26,6 +26,7 @@ pub fn said(failed: Failed) -> String {
     }
 }
 
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn api(host: &str, path: &str) -> Result<Value, String> {
     let gh = Gh::find()?;
     let reply = gh

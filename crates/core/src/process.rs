@@ -1,4 +1,5 @@
 //! Running an outside program with a limit: a call that goes past it is killed. The gh and git adapters share it.
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::io::Read;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};

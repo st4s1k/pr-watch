@@ -41,6 +41,7 @@ fn say(failed: Failed) -> String {
     }
 }
 
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn call(repo: &Repo, args: &[&str]) -> Result<String, String> {
     let args: Vec<String> = args.iter().map(ToString::to_string).collect();
     Gh::find()?
@@ -70,6 +71,7 @@ pub fn facts(repo: &Repo, number: u64) -> Result<Facts, String> {
 /// A review: `event` (REQUEST_CHANGES, COMMENT or APPROVE) with a body and inline comments; the id GitHub gave it.
 /// The body goes up as JSON on stdin: gh's `-f comments[][path]` fields mix up the comments (and drop fields) when
 /// there is more than one.
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn review(
     repo: &Repo,
     number: u64,

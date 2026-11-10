@@ -51,6 +51,7 @@ fn name_of(command: &str) -> String {
     }
 }
 
+#[allow(clippy::disallowed_methods)] // stray: no owner item yet
 fn ask(program: &str, args: &[&str]) -> String {
     let mut command = Command::new(program);
     command.args(args);

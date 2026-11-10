@@ -2,6 +2,7 @@
 //! the fake gh) and the fakes, small Rust programs so they run on all three systems: `fake-gh` answers from a world
 //! file and logs each call, `fake-claude` plays a script of prw words and hooks, `FakeJira` is an HTTP server inside
 //! the test, and `git_remote` makes a bare repo. It depends on no prw crate: a test drives `prw` from outside.
+#![allow(clippy::disallowed_methods)] // the test kit runs the fakes and the real programs
 mod jira;
 mod sandbox;
 

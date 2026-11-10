@@ -99,6 +99,7 @@ pub(crate) fn sha256_hex(bytes: impl AsRef<[u8]>) -> String {
 }
 
 /// The Developer ID team that signed an app, or None (signed ad hoc, or not at all).
+#[allow(clippy::disallowed_methods)] // stray: no owner item yet
 fn team_of(app: &Path) -> Option<String> {
     let shown = Command::new("codesign").arg("-dv").arg(app).output().ok()?;
     String::from_utf8_lossy(&shown.stderr)
@@ -109,6 +110,7 @@ fn team_of(app: &Path) -> Option<String> {
 
 /// Why the unpacked app may not replace this one, or None: its signature must be whole, by this app's team when it
 /// has a Developer ID (macOS), and it must be the release it says.
+#[allow(clippy::disallowed_methods)] // stray: no owner item yet
 fn problem(app: &Path, fresh: &Path, release: &str, inside: &Path) -> Option<String> {
     if cfg!(target_os = "macos") {
         match Command::new("codesign")
@@ -147,6 +149,7 @@ fn problem(app: &Path, fresh: &Path, release: &str, inside: &Path) -> Option<Str
 
 /// The new app of `release` in place of this one. Err: nothing was changed. Ok: the old app's folder, to remove once
 /// what comes after the swap is done.
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn install(
     state_dir: &Path,
     here: &Here,

@@ -1,6 +1,7 @@
 //! PR Watch's own checkouts in the state folder: one clone per repo (`checkouts/.repos/<repo>`) and one worktree per
 //! PR (`checkouts/<repo>-<pr>`), detached at the head its owner read. A worktree goes once its PR ended and no
 //! session runs in it. Your own folders are never touched.
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;

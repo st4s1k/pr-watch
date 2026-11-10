@@ -17,6 +17,7 @@ const RESTART_WAIT: Duration = Duration::from_secs(30);
 /// page opened). A holder that does not
 /// answer (it is ending, as in a restart) is waited for up to 10 s. `restarted`: this start was made by the serve
 /// that ends after an update, so it waits for that one's lock to drop and never takes its address for a running one.
+#[allow(clippy::disallowed_methods)] // stray until app-root
 pub fn take(state_dir: &Path, restarted: bool) -> Result<Result<File, &'static str>, Failure> {
     std::fs::create_dir_all(state_dir).map_err(|why| usage(why.to_string()))?;
     let file = OpenOptions::new()

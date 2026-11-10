@@ -76,6 +76,7 @@ fn column(header: &[String], name: &str) -> Option<usize> {
 }
 
 /// The comment's markdown with each table's State column read from GitHub.
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn fill(markdown: &str) -> String {
     let lines: Vec<&str> = markdown.split('\n').collect();
     let mut gh = None;

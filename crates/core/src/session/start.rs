@@ -1,5 +1,6 @@
 //! Starting a host: the detached launch, never a child of the process that asked, and the wait until its socket
 //! answers.
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};

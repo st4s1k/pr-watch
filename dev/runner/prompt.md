@@ -47,7 +47,7 @@ and never start anything with run_in_background.
    want fast development", to save the review's third of a build's cost). For an M, L or XL item: spawn ONE review subagent (Agent tool with `model: "opus"` and `effort: "high"` in the call, the maintainer, 2026-10-15: a build on a cheaper model must not review on it; never Sonnet or Haiku) on the diff: behaviour, edge cases, a missing test,
    the house rules. Start it with run_in_background false and wait for its answer: claude -p stops what still runs
    10 min after your last turn (2026-10-09: a build lost its review so, and ended with no READY line). Fix what it
-   finds that is real (at most two rounds). No Workflow tool.
+   finds that is real (at most two rounds). For a Refactor item of M or larger, the review also asks: does the type live in the crate that owns the job; does the diff add a crate edge; does it add text for a closed set; does it use its siblings' name and shape; does it read top-down. No Workflow tool.
 5. Docs, then commit. The tour (`TOUR` in dashboard/index.html) follows the page: a part the item adds gets a stop
    (in its chapter, in page order; before the chapters ship: first list if it is everyday, else More), one it
    removes loses its stop, one it renames or changes gets new words; the tour's page test passes. A stop is a

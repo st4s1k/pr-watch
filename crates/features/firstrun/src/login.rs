@@ -72,6 +72,7 @@ fn read(
 
 impl DeviceLogin {
     /// Start `gh auth login --hostname <host> --web --git-protocol https --scopes repo,read:org`.
+    #[allow(clippy::disallowed_methods)] // stray: no owner item yet
     pub fn start(host: &str) -> Result<DeviceLogin, String> {
         let gh = programs::find("gh").ok_or("gh is not installed")?;
         let mut child = Command::new(gh)

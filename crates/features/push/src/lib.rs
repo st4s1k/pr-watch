@@ -16,6 +16,7 @@ mod push;
 pub mod reply;
 mod reread;
 mod told;
+pub mod waiting;
 
 use prw_core::wire::{refused, Failure};
 

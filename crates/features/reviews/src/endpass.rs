@@ -209,6 +209,17 @@ pub fn pending(ctx: &Ctx, key: &str) -> bool {
         .is_some_and(|end| end.state == "pending")
 }
 
+/// What the pass end of `key` still has to do, in a line: a posting on its way, or one that failed and waits for the
+/// session to end the pass again.
+pub fn waiting(ctx: &Ctx, key: &str) -> Option<String> {
+    let end = get(ctx, key).ok().flatten()?;
+    match end.state.as_str() {
+        "pending" => Some("pass end: posting, not finished".into()),
+        "failed" => Some(format!("pass end: failed, {}", end.line)),
+        _ => None,
+    }
+}
+
 /// Pending posts nobody is doing any more, done by the check.
 pub fn resume(ctx: &mut Ctx, state_dir: &Path) {
     let Ok(ends) = keep::notes(ctx.conn, END) else {

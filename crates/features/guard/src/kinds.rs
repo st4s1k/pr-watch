@@ -89,6 +89,11 @@ const OWN: Word = word(
     "hand back a ticket with nothing to code as your own task: `<KEY> \"<why>\"`, last, after plan.md and `prw now`; it ends this session",
 );
 const OPEN: Word = word("open", &[""], "list the open items of the PR");
+const WAITING: Word = word(
+    "waiting",
+    &[""],
+    "say what the PR still has to post or push: `<repo> <pr>`",
+);
 const WAIT: Word = word("wait", &[""], "wait for something");
 const UNWAIT: Word = word("unwait", &[""], "stop waiting");
 const CHAT_SAY: Word = word(
@@ -130,6 +135,7 @@ const JIRA: Word = word(
 const REVIEW: Spec = Spec {
     name: "review",
     words: &[
+        WAITING,
         REPORT,
         LIBFILE,
         CONFIG,
@@ -196,6 +202,7 @@ const FIX: Spec = Spec {
             "say a finding or a comment is not for this PR",
         ),
         OPEN,
+        WAITING,
         word("reply", &[""], "answer a finding or a teammate's comment"),
         word("comment", &[""], "give your word on a teammate's comment"),
         CHANGE,
@@ -379,6 +386,7 @@ const BUILD: Spec = Spec {
         OWN,
         CHAT_SAY,
         OPEN,
+        WAITING,
         WAIT,
         UNWAIT,
         CONFIG,
@@ -420,6 +428,7 @@ const BUILD: Spec = Spec {
 const CHAT: Spec = Spec {
     name: "chat",
     words: &[
+        WAITING,
         CHAT_SAY,
         word(
             "sessions",

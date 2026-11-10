@@ -398,7 +398,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 - A reply your session drafted (its `--reply`, optional) waits under its comment with **Post** (for a fix, once the fix
   is pushed): one click posts it on GitHub in your name, in the comment's thread, once. With **Auto-push** on, your
   session posts a fix's reply itself once its push is seen, by the same path (`prw post-replies <repo>
-  <pr>`). With **Post every reply** on (Settings → Automation, on by default) a *"not changed"* reply goes up the same way:
+  <pr>`). `prw waiting <repo> <pr>` lists what a PR still has to post or push, one line each. With **Post every reply** on (Settings → Automation, on by default) a *"not changed"* reply goes up the same way:
   after the push, or at once when no push is due. That comment then shows *"waits for lena to read your reply"*, and
   **Merge** waits until lena replies, resolves the thread or approves after your reply; an approving review's note holds
   nothing. Off, a *"not changed"* reply goes up only on your click. A reply of yours in the thread on GitHub, or the

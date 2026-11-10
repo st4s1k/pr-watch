@@ -145,6 +145,8 @@ export const toolLogged = (log, name, ...args) => intoLog(log, (fd) => runTool(n
 
 // target-sweep in a build folder: stamp before a whole cargo run; used after it deletes what that run did not use
 export const targetSweep = (log, verb, folder) => toolLogged(log, 'target-sweep', verb, folder)
+// test-sweep at a run's end in a build folder: what its dead test processes left in the temp folder goes
+export const testSweep = (log, folder) => toolLogged(log, 'test-sweep', folder)
 
 // <cmd> <args>, both what it prints and its errors into <log>, written afresh: what spawnSync said (its error: it did
 // not start)

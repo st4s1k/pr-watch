@@ -28,9 +28,13 @@ slow-timeout = { period = "120s", terminate-after = 3 }
 [scripts.setup.fakes]
 command = "cargo build --quiet -p testkit -p prw-host --bins"
 
+# What dead test processes left in the temp folder (their sandbox folders and session hosts) goes before the first test.
+[scripts.setup.sweep]
+command = "cargo run --quiet -p testkit --bin sweep-leftovers"
+
 [scripts.setup.warm]
 command = "cargo run --quiet -p testkit --bin warm-fakes"
 
 [[profile.default.scripts]]
 filter = 'all()'
-setup = ['fakes', 'warm']
+setup = ['fakes', 'sweep', 'warm']

@@ -407,8 +407,8 @@ Nothing else is written anywhere.
   agent (the Agent tool) that waits and reports, then end your turn, so your user's answer lands at once. Why: the
   maintainer, 2026-10-16, on a session that missed their answer while it fixed five PRs: "implementation just has to
   delegate better".
-- **The PR asks the repo's reviewers at once.** Say `prw pr-staged` only after the tests passed; it stops with
-  "Stop:" when the ticket is no longer yours.
+- **PR Watch asks the repo's reviewers within about two minutes of the PR opening; you add no one.** Say
+  `prw pr-staged` only after the tests passed; it stops with "Stop:" when the ticket is no longer yours.
 - **You never run `git switch`, `git commit` or `git push`:** the guard refuses them. PR Watch branches, commits and
   pushes on your staged word.
 - **A test or build that fails and you do not know why:** the `diagnose` skill (`../diagnose/SKILL.md`), before a

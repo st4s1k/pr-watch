@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { added, cutWhy, firstOf, isReplaced, titleOf, unreadable } from '../queuedir.ts'
+import { sameTitle } from '../../../devboard/hooks/reader/items.ts'
+import { added, cutWhy, exactNames, firstOf, isReplaced, titleOf, unreadable } from '../queuedir.ts'
 
 const NOW = new Date(2026, 9, 22, 12, 0)
 const stamp = (hoursAgo) => {
@@ -116,4 +117,13 @@ test('a needed item that is nowhere keeps the item passed over', () => {
   const files = [needing('Needs two', 'S', ['x', 'nowhere']), file('Plain M', 'M', 2)]
   assert.equal(firstOf(files, 0, NOW, new Set(['x'])).title, 'Plain M')
   assert.equal(firstOf([files[0]], 0, NOW, new Set(['x'])), null)
+})
+
+test('a title with backticks or ** matches the commit subject a session wrote without them', () => {
+  const title = 'Four dead tests go: the 122 s wait and `door_entry`.'
+  const subject = 'Four dead tests go: the 122 s wait and door_entry'
+  assert.ok(sameTitle(title, subject))
+  assert.ok(sameTitle(`**${title}**`, subject))
+  assert.ok(!sameTitle(title, 'Another title'))
+  assert.deepEqual(exactNames([file(title, 'S')], subject), [file(title, 'S').name])   // queuedir.find, parking
 })

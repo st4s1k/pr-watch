@@ -97,9 +97,9 @@ in seconds.
 | `auto_review` (limits and workers), `review_level` | [Reviews](reviews/README.md) |
 | `auto_approve`, `auto_rebase`, `auto_fix`, `auto_push`, `ask_again`, `post_every_reply`, `solve_conflicts`, `suggest_conflicts`, `investigate_checks`, and the switches inside `auto_review`, `auto_merge` and `tickets` | [Automation](automation/README.md) |
 | `auto_merge` (the method) | [My PRs](my-prs/README.md) |
-| `tickets` | [Tickets](tickets/README.md) |
+| `tickets`, `tickets_dir` | [Tickets](tickets/README.md) |
 | `repos`, `reference_repos`, `rules`, `groups` | [Repos & rules](repos-and-rules/README.md) |
-| `jira_site`, `jira_team`, `tickets_dir` | [Jira](jira/README.md) |
+| `jira_site`, `jira_team` | [Jira](jira/README.md) |
 | `auto_update`, `update_beta`, `update_show_whats_new`, `update_check_interval` | [Updates](updates/README.md) |
 | `session_list` | [Claude Code](claude-code/README.md) |
 | `phone_access` | [Phone](phone/README.md) |

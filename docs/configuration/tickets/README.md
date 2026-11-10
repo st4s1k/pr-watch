@@ -140,3 +140,10 @@ shows only on the Mac.
 
 **None** turns it off. A pick counts at once: no **Save** needed. On the phone it only shows. Kept in
 `<state folder>/instructions/mine.json`, and each change is a line in `settings.log`.
+
+### Tickets folder
+
+Where Claude keeps the tickets it read, its notes on each one and its review records. Change it to keep them with
+your other work.
+
+Key `tickets_dir`, default `~/tickets`.

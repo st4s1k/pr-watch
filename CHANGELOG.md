@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A refused Start on a subtask row says why
+
+- **Fixed** A refused Start or Resume on a subtask now shows the reason on that subtask's line for a minute. A
+  story row already did. For example: "This ticket changed: reload".
+- **Fixed** A Start refused because the ticket has a PR now names it: "API-213 already has a PR: orders #167". It
+  said nothing before. A refusal with no words shows "Start was refused".
+- **Added** Every refused press on a ticket leaves a line in `actions.log`:
+  `tickets: <key> <act> refused: <why>`.
+
 ## v1.338.3 · 2026-11-10
 
 ### A PR Watch session leaves its PR alone after the PR below it merges

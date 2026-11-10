@@ -37,13 +37,13 @@ const ticketSubs = (() => {
   // its place in the order of the story's subtasks ("1st", "2nd", "next"): before the words, on every open subtask (the story row's Start starts them)
   const place = s => s.turn && s.turn.place && html`<span class="s2pl">${s.turn.place}</span>`;
   const comments = (got, key) => { const n = jiraComments.count(got, key); return n > 0 && html`<span class="s2cm"> · ${n} ${n === 1 ? "comment" : "comments"}</span>`; };
-  // where a subtask is: the move asked of you, a failed one, its place in the order, its session's owner line, else the words of its row
+  // where a subtask is: why its press was refused (for a minute, as on a story row), the move asked of you, a failed one, its place in the order, its session's owner line, else the words of its row
   // a closed one always says "Nothing left", whatever its card says; the dot of "· 2 comments" follows no full stop
-  const words = s => asked(s) || stuck(s) ? `You: ${s.jira.text}` : s.jira && s.jira.failed ? s.jira.text
-    : closed(s) ? "Nothing left" : s.turn && s.turn.text ? s.turn.text : s.card ? `${s.card.owner} ${s.card.say}` : s.now ? owner(s.now) : "No session on it";
-  const line = (s, busy, onMove, onSub, got) => {
+  const words = (s, why) => why(s) || (asked(s) || stuck(s) ? `You: ${s.jira.text}` : s.jira && s.jira.failed ? s.jira.text
+    : closed(s) ? "Nothing left" : s.turn && s.turn.text ? s.turn.text : s.card ? `${s.card.owner} ${s.card.say}` : s.now ? owner(s.now) : "No session on it");
+  const line = (s, busy, onMove, onSub, got, why) => {
     const chosen = ticketSide.chosenKey() === s.key, pick = () => ticketSide.choose(s.key);
-    const said = jiraComments.count(got, s.key) > 0 ? words(s).replace(/\.$/, "") : words(s);
+    const text = words(s, why), said = jiraComments.count(got, s.key) > 0 ? text.replace(/\.$/, "") : text;
     return html`<div key=${s.key} data-key=${s.key} role="button" tabIndex="0" aria-current=${chosen ? "true" : undefined}
       class=${"s2" + (s.theirs ? " theirs" : "") + (chosen ? " chosen" : "")}
       onClick=${event => { if (!foldPiece.inside(event)) pick(); }} onKeyDown=${foldPiece.keyed(pick)}>
@@ -55,14 +55,14 @@ const ticketSubs = (() => {
     </div>`;
   };
 
-  function Part({r, busy = false, onMove = () => {}, onSub = () => {}, comments: got = null}) {
+  function Part({r, busy = false, onMove = () => {}, onSub = () => {}, comments: got = null, why = () => ""}) {
     const subs = r.subtasks, merged = (r.card || {}).merged || 0;
     return html`<div class="tpart tksubs"><b>Subtasks · ${subs.length}<span class="s2cnt"> · ${counts(subs, merged)}</span></b>
-      <div class="fpbody"><div class="fpin s2list">${subs.map(s => line(s, busy, onMove, onSub, got))}</div></div>
+      <div class="fpbody"><div class="fpin s2list">${subs.map(s => line(s, busy, onMove, onSub, got, why))}</div></div>
     </div>`;
   }
 
-  const draw = (el, {r, comments}) => render(html`<${Part} r=${r} comments=${comments}/>`, el);
+  const draw = (el, {r, comments, why}) => render(html`<${Part} r=${r} comments=${comments} why=${why}/>`, el);
 
   // the samples, for the gallery: closed, not yours, building, asking you, with a PR
   const sub = (key, title, status, tone, more = {}) => Object.assign({key, title, url: "#", status, tone, now: null}, more);
@@ -96,5 +96,10 @@ const ticketSubs = (() => {
       sub("API-213", "Payouts: find the voided bets", "In Progress", "prog", {turn: {place: "1st", text: ""}, now: {kind: "running", tone: "run",
         label: "Nothing for you now:", text: "it reads the ticket."}}),
       sub("API-214", "Payouts: send the money back", "To Do", "todo", {turn: {place: "next", text: "Starts when API-213's PR opens"}})]}},
+    "a refused press": {r: {key: "API-212", subtasks: [   // the server refused Resume on the first: its line says why, for a minute
+      sub("API-213", "Payouts: find the voided bets", "In Progress", "prog", {card: {owner: "You:",
+        say: "its session ended. Resume goes on from its plan."}, button: {act: "start", label: "Resume"}}),
+      sub("API-214", "Payouts: send the money back", "To Do", "todo")]},
+      why: s => s.key === "API-213" ? "This ticket changed: reload" : ""},
   }}), {Part});
 })();

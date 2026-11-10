@@ -65,7 +65,8 @@ folder.
    first. PR Watch adds the AI note to every GitHub comment it posts, so write none yourself.
 6. **Your user's answer is steering.** When their answer asks you to comment on a PR or on Jira, do exactly that,
    by the writing-std skill, and nothing more. Then go on with the rest of their answer. A PR comment:
-   `gh pr comment <number> -R <host>/<owner/repo> --body-file <file>`, the file in the temp folder. A Jira comment
+   `gh pr comment <number> -R <host>/<owner/repo> --body-file <file>`, the file in your session's scratchpad folder (your system
+   prompt names it; `/tmp` itself is refused). A Jira comment
    goes on `<target>`: the story's key for a subtask, else `$KEY`. Only developers read a subtask. For a subtask,
    its first words name the subtask ("<subtask key>: …"). Write it to `$WORK/jira-comment-<target>.md`, then
    `prw jira comment <target> $WORK/jira-comment-<target>.md`. A Jira move:

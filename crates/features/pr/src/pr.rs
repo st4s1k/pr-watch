@@ -45,7 +45,7 @@ const fn over(id: &'static str, word: &'static str) -> StateDef {
     }
 }
 
-fn def(state: Pr) -> StateDef {
+pub const fn def(state: Pr) -> StateDef {
     match state {
         Pr::Draft => waits("draft", "Draft", Owner::You, None),
         Pr::InReview => waits(
@@ -264,8 +264,63 @@ fn worded(rows: &[Row]) -> Vec<Move<Pr>> {
 
 impl Pr {
     /// The word the db keeps for a state.
-    pub fn id(self) -> &'static str {
+    pub const fn id(self) -> &'static str {
         def(self).id
+    }
+
+    /// Merged or Closed: nothing more happens to the PR.
+    pub fn has_ended(self) -> bool {
+        def(self).end
+    }
+
+    /// The PR waits for you to answer: your call, or a merge GitHub refused.
+    pub fn needs_your_call(self) -> bool {
+        match self {
+            Pr::YourCall | Pr::MergeRefused => true,
+            Pr::Draft
+            | Pr::InReview
+            | Pr::Fixing
+            | Pr::WaitsForGitHub
+            | Pr::Pushing
+            | Pr::Staged
+            | Pr::Held
+            | Pr::BehindMain
+            | Pr::ConflictsWithMain
+            | Pr::CheckFailing
+            | Pr::Reworking
+            | Pr::Merging
+            | Pr::Merged
+            | Pr::Closed => false,
+        }
+    }
+
+    /// A review of it can be asked for: it is in review or waits for GitHub.
+    pub fn takes_a_review(self) -> bool {
+        matches!(self, Pr::InReview | Pr::WaitsForGitHub)
+    }
+
+    /// You set it aside: a draft, or held.
+    pub fn is_set_aside(self) -> bool {
+        matches!(self, Pr::Draft | Pr::Held)
+    }
+
+    /// Whether its owner has the branch: a PR built on it waits.
+    pub fn holds_the_branch(self) -> bool {
+        match self {
+            Pr::BehindMain | Pr::ConflictsWithMain | Pr::Pushing | Pr::Staged => true,
+            Pr::Draft
+            | Pr::InReview
+            | Pr::Fixing
+            | Pr::WaitsForGitHub
+            | Pr::YourCall
+            | Pr::Held
+            | Pr::Reworking
+            | Pr::Merging
+            | Pr::MergeRefused
+            | Pr::CheckFailing
+            | Pr::Merged
+            | Pr::Closed => false,
+        }
     }
 }
 

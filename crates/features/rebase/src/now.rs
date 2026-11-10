@@ -9,6 +9,7 @@ use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::open_keys;
+use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use serde_json::{json, Value};
 
@@ -80,34 +81,33 @@ pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (bool, Value) 
 
 /// Why Rebase now leaves this PR alone, or None.
 fn refusal(ctx: &Ctx, key: &str) -> Option<String> {
-    let Ok(kept) = PullRequest::load(ctx, key).map(PullRequest::into_kept) else {
+    let Ok(state) = PullRequest::load(ctx, key).map(|pr| pr.state()) else {
         return Some("not one of your open PRs".into());
     };
     let picture = ctx.picture(key).ok()?;
     if !picture.mine || picture.merged || picture.closed {
         return Some("not one of your open PRs".into());
     }
-    let state = kept.state.as_str();
     let staged = "fixes are staged: the push comes first";
     match state {
-        "behind_main" => None,
-        "staged" | "pushing" => Some(staged.into()),
-        "your_call" if picture.staged_fixes => Some(staged.into()),
-        "your_call" if picture.behind_main => None,
+        Pr::BehindMain => None,
+        Pr::Staged | Pr::Pushing => Some(staged.into()),
+        Pr::YourCall if picture.staged_fixes => Some(staged.into()),
+        Pr::YourCall if picture.behind_main => None,
         other if picture.behind_main => Some(format!(
             "its card is {}, so no rebase can start now: {}",
-            ctx.word(other),
+            ctx.word(other.id()),
             what_to_press(other)
         )),
-        other => Some(format!("not behind main, it is {}", ctx.word(other))),
+        other => Some(format!("not behind main, it is {}", ctx.word(other.id()))),
     }
 }
 
 /// What to do when a PR behind main sits in a state Rebase now does not take.
-fn what_to_press(state: &str) -> &'static str {
+fn what_to_press(state: Pr) -> &'static str {
     match state {
-        "fixing" => "wait for its fix session to end, or stop it",
-        "conflicts_with_main" => "its conflict session is on it",
+        Pr::Fixing => "wait for its fix session to end, or stop it",
+        Pr::ConflictsWithMain => "its conflict session is on it",
         _ => "wait until it leaves that state",
     }
 }

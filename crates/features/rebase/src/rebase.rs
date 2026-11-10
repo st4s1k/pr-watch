@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 use prw_core::git::Git;
 use prw_core::settings::{self, Repo};
 use prw_core::wire::{refused, usage, Failure};
-use prw_core::{checkouts, door, keep, log};
+use prw_core::{checkouts, keep, log};
 use prw_pr::done;
-use prw_pr::engine::{Answer, Ctx, PR};
+use prw_pr::engine::{Answer, Ctx};
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_push::lease::{self, Leased};
@@ -42,9 +42,6 @@ pub enum By {
     Press,
 }
 
-/// The states whose owner has the branch of a PR: a PR built on it waits.
-const HOLDING: [&str; 4] = ["behind_main", "conflicts_with_main", "pushing", "staged"];
-
 /// The repo, the git and the PR's number of `key`.
 pub fn tools(state_dir: &Path, key: &str) -> Result<(Repo, Git, u64), Failure> {
     let (name, number) = prw_push::split(key)?;
@@ -65,13 +62,14 @@ pub fn run_under(
     key: &str,
     (under, by): (Option<Under>, By),
 ) -> Result<Ran, Failure> {
-    let kept = PullRequest::load(ctx, key)?.into_kept();
-    if kept.state != "behind_main" || !kept.job.starts_with("rebase-") {
+    let pr = PullRequest::load(ctx, key)?;
+    if !pr.is_rebasing() {
         return Err(refused(format!(
             "no rebase runs on {key}: it is {}",
-            ctx.word(&kept.state)
+            ctx.word(&pr.kept().state)
         )));
     }
+    let kept = pr.into_kept();
     let picture = ctx.picture(key)?;
     if matches!(by, By::Check) && !result::due(ctx, &picture) {
         return Ok(Ran::Waits(
@@ -80,11 +78,12 @@ pub fn run_under(
     }
     let built_on = crate::base_of(ctx, &picture)?;
     if let Some((base, _)) = &built_on {
-        let state = door::read(ctx.conn, PR, base)?.map_or(String::new(), |one| one.state);
-        if HOLDING.contains(&state.as_str()) {
+        if let Some(under) =
+            PullRequest::read(ctx, base)?.filter(|one| one.state().holds_the_branch())
+        {
             return Ok(Ran::Waits(format!(
                 "{key} is built on {base}, which is {} first",
-                ctx.word(&state).to_lowercase()
+                ctx.word(&under.kept().state).to_lowercase()
             )));
         }
     }

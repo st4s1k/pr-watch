@@ -1,10 +1,12 @@
 //! The hand-drawn routes of a PR's arrows: where a straight line would run across a box, the points it bends at.
+use prw_pr::pr::Pr;
+
 use super::layout::Route;
 
 pub const ROUTES: &[Route] = &[
     Route {
-        from: "draft",
-        to: "waits_for_github",
+        from: Pr::Draft.id(),
+        to: Pr::WaitsForGitHub.id(),
         points: &[
             (110.0, 691.0),
             (110.0, 634.0),
@@ -13,8 +15,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "in_review",
-        to: "waits_for_github",
+        from: Pr::InReview.id(),
+        to: Pr::WaitsForGitHub.id(),
         points: &[
             (350.0, 698.0),
             (350.0, 676.0),
@@ -23,8 +25,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "waits_for_github",
-        to: "in_review",
+        from: Pr::WaitsForGitHub.id(),
+        to: Pr::InReview.id(),
         points: &[
             (910.0, 698.0),
             (910.0, 650.0),
@@ -33,8 +35,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "fixing",
-        to: "waits_for_github",
+        from: Pr::Fixing.id(),
+        to: Pr::WaitsForGitHub.id(),
         points: &[
             (640.0, 761.0),
             (640.0, 786.0),
@@ -43,8 +45,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "in_review",
-        to: "pushing",
+        from: Pr::InReview.id(),
+        to: Pr::Pushing.id(),
         points: &[
             (260.0, 728.0),
             (240.0, 728.0),
@@ -53,8 +55,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "staged",
-        to: "in_review",
+        from: Pr::Staged.id(),
+        to: Pr::InReview.id(),
         points: &[
             (600.0, 848.0),
             (600.0, 780.0),
@@ -63,8 +65,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "your_call",
-        to: "in_review",
+        from: Pr::YourCall.id(),
+        to: Pr::InReview.id(),
         points: &[
             (830.0, 848.0),
             (830.0, 826.0),
@@ -73,8 +75,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "waits_for_github",
-        to: "merging",
+        from: Pr::WaitsForGitHub.id(),
+        to: Pr::Merging.id(),
         points: &[
             (960.0, 726.0),
             (1030.0, 726.0),
@@ -83,8 +85,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "reworking",
-        to: "pushing",
+        from: Pr::Reworking.id(),
+        to: Pr::Pushing.id(),
         points: &[
             (200.0, 1018.0),
             (238.0, 1018.0),
@@ -93,8 +95,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "fixing",
-        to: "pushing",
+        from: Pr::Fixing.id(),
+        to: Pr::Pushing.id(),
         points: &[
             (560.0, 761.0),
             (560.0, 828.0),
@@ -103,8 +105,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "pushing",
-        to: "waits_for_github",
+        from: Pr::Pushing.id(),
+        to: Pr::WaitsForGitHub.id(),
         points: &[
             (380.0, 848.0),
             (380.0, 812.0),
@@ -113,8 +115,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "pushing",
-        to: "fixing",
+        from: Pr::Pushing.id(),
+        to: Pr::Fixing.id(),
         points: &[
             (266.0, 848.0),
             (266.0, 794.0),
@@ -123,8 +125,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "behind_main",
-        to: "held",
+        from: Pr::BehindMain.id(),
+        to: Pr::Held.id(),
         points: &[
             (300.0, 1068.0),
             (300.0, 1076.0),
@@ -134,8 +136,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "conflicts_with_main",
-        to: "held",
+        from: Pr::ConflictsWithMain.id(),
+        to: Pr::Held.id(),
         points: &[
             (600.0, 1068.0),
             (600.0, 1092.0),
@@ -145,8 +147,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "check_failing",
-        to: "held",
+        from: Pr::CheckFailing.id(),
+        to: Pr::Held.id(),
         points: &[
             (900.0, 1068.0),
             (900.0, 1104.0),
@@ -156,8 +158,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "pushing",
-        to: "staged",
+        from: Pr::Pushing.id(),
+        to: Pr::Staged.id(),
         points: &[
             (330.0, 904.0),
             (330.0, 926.0),
@@ -166,8 +168,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "pushing",
-        to: "your_call",
+        from: Pr::Pushing.id(),
+        to: Pr::YourCall.id(),
         points: &[
             (400.0, 904.0),
             (400.0, 980.0),
@@ -176,8 +178,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "reworking",
-        to: "your_call",
+        from: Pr::Reworking.id(),
+        to: Pr::YourCall.id(),
         points: &[
             (110.0, 1061.0),
             (110.0, 1189.0),
@@ -187,8 +189,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "staged",
-        to: "pushing",
+        from: Pr::Staged.id(),
+        to: Pr::Pushing.id(),
         points: &[
             (540.0, 904.0),
             (540.0, 960.0),
@@ -197,8 +199,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "fixing",
-        to: "your_call",
+        from: Pr::Fixing.id(),
+        to: Pr::YourCall.id(),
         points: &[
             (700.0, 742.0),
             (712.0, 742.0),
@@ -207,8 +209,8 @@ pub const ROUTES: &[Route] = &[
         ],
     },
     Route {
-        from: "your_call",
-        to: "fixing",
+        from: Pr::YourCall.id(),
+        to: Pr::Fixing.id(),
         points: &[
             (780.0, 890.0),
             (706.0, 890.0),

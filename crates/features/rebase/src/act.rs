@@ -91,9 +91,7 @@ fn each(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         if let Some(moved) = free_from_fixing(ctx, &pr)? {
             pr = moved;
         }
-        let kept = pr.kept();
-        let behind = kept.state == "behind_main" && kept.job.starts_with("rebase-");
-        let conflict = kept.state == "conflicts_with_main" && kept.job.starts_with("conflict-");
+        let (behind, conflict) = (pr.is_rebasing(), pr.is_solving_conflict());
         if behind || conflict {
             let picture = ctx.picture(&key)?;
             if let Some(claim) = owner::held(

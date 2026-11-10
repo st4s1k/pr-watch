@@ -78,7 +78,7 @@ pub fn late(state_dir: &Path, registry: &Registry) -> Vec<Problem> {
             let state = *registry.table(&one.tbl)?.state(&one.to)?;
             // a PR In review whose pass is coming waits on the pass, which has its own limits
             if one.tbl == "pr"
-                && one.to == "in_review"
+                && one.to == prw_pr::pr::Pr::InReview.id()
                 && prw_pr::engine::pass_active(&conn, &one.key).unwrap_or(false)
             {
                 return None;

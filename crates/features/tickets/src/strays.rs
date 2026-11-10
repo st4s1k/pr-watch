@@ -35,7 +35,8 @@ fn over(conn: &Connection, key: &str) -> bool {
     door::read(conn, "pr", key)
         .ok()
         .flatten()
-        .is_some_and(|kept| matches!(kept.state.as_str(), "merged" | "closed"))
+        .and_then(|kept| prw_pr::pr::parse(&kept.state))
+        .is_some_and(prw_pr::pr::Pr::has_ended)
 }
 
 /// The check's turn: each such session is ended; the lines say which.

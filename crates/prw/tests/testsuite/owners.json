@@ -166,8 +166,8 @@
       "contains_as_str": 1
     },
     "cards": {
-      "contains_as_str": 7,
-      "match_as_str": 2,
+      "contains_as_str": 5,
+      "match_as_str": 1,
       "wildcard_own_enum": 2
     },
     "chat": {
@@ -212,7 +212,7 @@
       "contains_as_str": 3
     },
     "rebase": {
-      "contains_as_str": 2
+      "contains_as_str": 1
     },
     "reviews": {
       "contains_as_str": 4,

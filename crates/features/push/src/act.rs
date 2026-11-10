@@ -3,9 +3,10 @@
 use std::path::Path;
 
 use prw_core::git::Git;
-use prw_core::{checkouts, door, keep, log, settings};
-use prw_pr::engine::{Ctx, PR, PUSH_NOTE_DUE};
+use prw_core::{checkouts, keep, log, settings};
+use prw_pr::engine::{Ctx, PUSH_NOTE_DUE};
 use prw_pr::pictures::open_keys;
+use prw_pr::request::PullRequest;
 use prw_pr::unsent;
 use prw_sessions::record;
 
@@ -26,10 +27,10 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) {
 /// A PR in Pushing whose push has not run, or failed on the network: it runs now.
 fn pushes(ctx: &mut Ctx, state_dir: &Path) -> Result<(), prw_core::wire::Failure> {
     for key in open_keys(ctx)? {
-        let Some(kept) = door::read(ctx.conn, PR, &key)? else {
+        let Some(pr) = PullRequest::read(ctx, &key)? else {
             continue;
         };
-        if kept.state == "pushing" && kept.job.starts_with("push-") {
+        if pr.is_pushing() {
             match push::held(ctx, state_dir, &key) {
                 Ok(Some(why)) => {
                     log::action(&format!("{key}: the push waits: {why}"));
@@ -41,7 +42,7 @@ fn pushes(ctx: &mut Ctx, state_dir: &Path) -> Result<(), prw_core::wire::Failure
                     continue;
                 }
             }
-            match push::run(ctx, state_dir, &key, &kept.job) {
+            match push::run(ctx, state_dir, &key, &pr.kept().job) {
                 Ok((outcome, _)) => log::action(&format!("{key}: {}", outcome.word())),
                 Err(why) => log::action(&why.line),
             }
@@ -86,10 +87,10 @@ fn worktrees(ctx: &Ctx, state_dir: &Path) {
         .collect();
     for (name, number, folder) in checkouts::all(state_dir) {
         let key = crate::key_of(&name, number);
-        let ended = door::read(ctx.conn, PR, &key)
+        let ended = PullRequest::read(ctx, &key)
             .ok()
             .flatten()
-            .is_some_and(|kept| kept.state == "merged" || kept.state == "closed");
+            .is_some_and(|pr| !pr.is_open());
         let used = busy
             .iter()
             .any(|at| !at.is_empty() && Path::new(at).starts_with(&folder));

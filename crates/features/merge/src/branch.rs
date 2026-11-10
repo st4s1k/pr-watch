@@ -5,8 +5,10 @@ use std::path::Path;
 
 use prw_core::github::{Github, Wrote};
 use prw_core::settings;
-use prw_core::{door, keep, log};
-use prw_pr::engine::{Ctx, PR};
+use prw_core::{keep, log};
+use prw_pr::engine::Ctx;
+use prw_pr::pr::Pr;
+use prw_pr::request::PullRequest;
 use serde_json::{json, Value};
 
 /// The notes of a merged PR: taken off the page, and its branch deleted.
@@ -23,8 +25,8 @@ fn said(status: u16, ok: bool, message: impl Into<String>) -> Answer {
 
 /// The key of a merged PR the page names, or the answer that says it is not one.
 fn merged(ctx: &Ctx, key: &str) -> Result<String, Answer> {
-    match door::read(ctx.conn, PR, key) {
-        Ok(Some(kept)) if kept.state == "merged" => Ok(key.to_string()),
+    match PullRequest::read(ctx, key) {
+        Ok(Some(pr)) if pr.state() == Pr::Merged => Ok(key.to_string()),
         _ => Err(said(
             404,
             false,

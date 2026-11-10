@@ -81,8 +81,37 @@ impl PullRequest {
         self.state.id()
     }
 
+    /// Whether `job` runs on it: the state the job runs in, and a job of that kind on the row.
+    fn runs(&self, job: Job) -> bool {
+        self.state == job.state() && Job::of_id(&self.kept.job) == Some(job)
+    }
+
+    pub fn is_fixing(&self) -> bool {
+        self.runs(Job::Fix)
+    }
+
+    pub fn is_pushing(&self) -> bool {
+        self.runs(Job::Push)
+    }
+
+    pub fn is_rebasing(&self) -> bool {
+        self.runs(Job::Rebase)
+    }
+
+    pub fn is_solving_conflict(&self) -> bool {
+        self.runs(Job::Conflict)
+    }
+
+    pub fn is_checking(&self) -> bool {
+        self.runs(Job::Check)
+    }
+
+    pub fn is_merging(&self) -> bool {
+        self.runs(Job::Merge)
+    }
+
     pub fn is_open(&self) -> bool {
-        !matches!(self.state, Pr::Merged | Pr::Closed)
+        !self.state.has_ended()
     }
 
     pub fn is_in_review(&self) -> bool {

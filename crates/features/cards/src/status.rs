@@ -5,6 +5,7 @@ use prw_core::table::Registry;
 use prw_core::wire::Failure;
 use prw_core::{clock, door, paths, settings};
 use prw_pr::picture::Picture;
+use prw_pr::pr::Pr;
 use prw_settings::actions::interval_text;
 use serde_json::{json, Value};
 
@@ -81,7 +82,7 @@ fn facts(card: &Card, host: &str, repo: &str) -> Value {
         "behindMain": behind_main(pic), "rebase": rebase(card),
         "mergeState": pic.merge_state, "missingChecks": pic.missing_checks,
         "reviewDecision": if pic.approvals > 0 { "APPROVED" } else if pic.waits.iter().any(|w| w == "changes requested") { "CHANGES_REQUESTED" } else { "" },
-        "state": card.state, "stateWord": card.word, "owner": card.owner_name(), "stateName": card.say(),
+        "state": card.state.id(), "stateWord": card.word, "owner": card.owner_name(), "stateName": card.say(),
         "createdAt": (!pic.created_at.is_empty()).then_some(&pic.created_at),
         "since": clock::stamp(card.since), "activeAt": clock::stamp(card.since), "parked": card.parked, "why": card.why,
         "stale": false, "queued": card.review["queued"], "background": card.review["background"], "notStarted": card.review["notStarted"],
@@ -94,9 +95,9 @@ fn facts(card: &Card, host: &str, repo: &str) -> Value {
 /// else why nothing is pushed, when the fixes wait for your push.
 fn fix_push(card: &Card) -> Value {
     let mut push = json!({"on": card.auto_push});
-    let hold = if card.state == "staged" {
+    let hold = if card.state == Pr::Staged {
         Some("Fixes staged, waiting for you: Auto-push is off".to_string())
-    } else if card.state == "pushing" && !card.push_hold.is_empty() {
+    } else if card.state == Pr::Pushing && !card.push_hold.is_empty() {
         Some(format!("Fixes staged, the push waits: {}", card.push_hold))
     } else {
         None
@@ -377,9 +378,7 @@ pub fn summary(
         .filter(|card| !card.pic.mine && turn::base(card) == "me")
         .count();
     let needs = open
-        .filter(|card| {
-            card.pic.mine && ["your_call", "merge_refused"].contains(&card.state.as_str())
-        })
+        .filter(|card| card.pic.mine && card.state.needs_your_call())
         .count();
     Ok(json!({
         "configured": paths::config(state_dir).is_file(), "off": false, "paused": false, "since": null,

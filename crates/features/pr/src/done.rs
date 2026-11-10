@@ -10,11 +10,6 @@ use crate::jobs::Job;
 use crate::pr::Pr;
 use crate::request::PullRequest;
 
-/// The job's kind: its id starts with it.
-fn kind_of(job: &str) -> &str {
-    job.split('-').next().unwrap_or(job)
-}
-
 pub fn apply(ctx: &mut Ctx, key: &str, word: &str, job: &str) -> Result<Answer, Failure> {
     apply_because(ctx, key, word, job, None)
 }
@@ -29,13 +24,11 @@ pub fn apply_because(
 ) -> Result<Answer, Failure> {
     let pr = PullRequest::load(ctx, key)?;
     let (kept, state) = (pr.kept(), pr.state());
-    let outcome = Job::parse(kind_of(job))
-        .and_then(|job| job.outcome(word))
+    let outcome = Job::of_id(job)
+        .and_then(|kind| kind.outcome(word))
         .ok_or_else(|| {
-            usage(format!(
-                "{job} is a {} job and has no outcome {word}",
-                kind_of(job)
-            ))
+            let kind = job.split('-').next().unwrap_or(job);
+            usage(format!("{job} is a {kind} job and has no outcome {word}"))
         })?;
     let mut answer = Answer::new(key, pr.id());
     match keep::done_state(ctx.conn, key, job)? {

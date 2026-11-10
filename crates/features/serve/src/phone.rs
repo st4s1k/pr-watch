@@ -57,6 +57,9 @@ struct Inner {
 #[derive(Default)]
 pub struct Phone {
     inner: Mutex<Inner>,
+    /// One `reconcile` at a time: the follow loop and a press of the switch each read the switch and act on it as
+    /// one step. Two at once bound the port twice ("port-taken"), or closed a listener on a switch read before the press.
+    turn: tokio::sync::Mutex<()>,
 }
 
 /// This computer's local network: the test file's, else the address a route to the internet would leave from (no
@@ -173,6 +176,7 @@ impl Phone {
     /// Starts, keeps, moves or stops the listener to follow the switch and the network. Returns its status: off,
     /// listening, no-network, other-network or port-taken.
     pub async fn reconcile(&self, shared: &Arc<Shared>, build: fn(App) -> Router) -> String {
+        let _turn = self.turn.lock().await;
         let on = shared
             .with_db(|db| keep::serve_get(db, "phone"))
             .ok()

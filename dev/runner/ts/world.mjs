@@ -143,6 +143,9 @@ export const tool = (name, ...args) => runTool(name, args, 1)
 // The same tool run, its errors in queue.log
 export const toolLogged = (log, name, ...args) => intoLog(log, (fd) => runTool(name, args, fd))
 
+// target-sweep in a build folder: stamp before a whole cargo run; used after it deletes what that run did not use
+export const targetSweep = (log, verb, folder) => toolLogged(log, 'target-sweep', verb, folder)
+
 // <cmd> <args>, both what it prints and its errors into <log>, written afresh: what spawnSync said (its error: it did
 // not start)
 export function runInto(log, cmd, args, how, flag = 'w') {
@@ -286,10 +289,13 @@ export const fillPrompt = (text, f, stateDir = appStateDir()) => text.replaceAll
 export const TAKEN = ['LANE', 'BUILDER', 'HELD', 'WHO', 'FIRST', 'T', 'S', 'LOG', 'TAG', 'DEV', 'REPO', 'TEST', 'W', 'FIX', 'SHIPPED',
   'PR_WATCH_REPO', 'PR_WATCH_WORK', 'PR_WATCH_TOOLS']
 
+// What every runner build runs with: no incremental files, as CI builds do (a large share of each target/; target-sweep)
+export const BUILD_ENV = { CARGO_INCREMENTAL: '0' }
+
 // A command's environment: the runner's own, without what the runner takes from it (a command run under the tools
 // runner, check.sh's tests, is no tools runner; tests/run.sh gets no runner folder), with <extra>
 export const ownEnv = (extra) => {
-  const env = { ...process.env, ...extra }
+  const env = { ...process.env, ...BUILD_ENV, ...extra }
   for (const k of TAKEN) delete env[k]
   return env
 }

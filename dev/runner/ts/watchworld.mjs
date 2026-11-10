@@ -51,6 +51,9 @@ export function watchWorld(given) {
     groomTick: () => spawnSync(programOf(f.t), ['run', 'groom-check', 'tick'],
       { encoding: 'utf8', env: { ...process.env, PR_WATCH_TOOLS: f.t, PR_WATCH_REPO: f.repo } }).stdout ?? '',   // not built: ''
     sweptAgo: () => ageOf(join(f.s, '.docswept')),
+    targetNet: () => {                              // its lines are in queue.log; not built: nothing
+      spawnSync(programOf(f.t), ['run', 'target-sweep', 'net'], { stdio: 'ignore', env: { ...process.env, PR_WATCH_TOOLS: f.t, PR_WATCH_WORK: f.w } })
+    },
     laneMark: (key, kind) => laneMark(f.s, key, kind),
     setLaneMark: (key, kind, text) => setLaneMark(f.s, key, kind, text),
     stopped: loop.stopped,

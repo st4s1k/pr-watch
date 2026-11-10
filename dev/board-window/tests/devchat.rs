@@ -33,7 +33,8 @@ impl World {
         file.to_string_lossy().into_owned()
     }
 
-    /// The program run with the hook on stdin, HOME this folder (no dev mode set), the tools folder this World's `dev`
+    /// The program run with the hook on stdin, HOME this folder (no dev mode set) and the tools folder its dev/: `run`
+    /// takes its tools folder from PR_WATCH_TOOLS, else the built one, whose state would remember the last run's reminder
     fn run(&self, exe: &str, args: &[&str], hook: &Value) -> Output {
         let mut child = Command::new(exe)
             .args(args)

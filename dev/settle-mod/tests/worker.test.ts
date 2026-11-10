@@ -7,7 +7,7 @@ import { expect, mock, test } from 'claude-code/testing'
 const ran = (stdout: string) =>
   ({ value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
 const turn = { answer: '', durationMs: 1, isAborted: false, turnId: 't', reason: 'answer' } as never
-const cleared = (id: string) => ({ session_id: id, source: 'clear', session_title: 'pr-watch-dev' }) as never
+const cleared = (id: string) => ({ session_id: id, source: 'clear' }) as never
 const peer = (text: string) => ({ origin: { kind: 'peer' }, text }) as never
 const task = (effort: string, text: string) => `worker: effort=${effort}\n${text}`
 
@@ -24,7 +24,7 @@ function world(on: On) {
   on('command.register', (_$, e) => ({ value: { command: e.name } }))
   on('process.run', (_$, e) => {
     seen.argv.push([...e.argv])
-    if (e.argv[1] !== 'worker') return ran(e.argv[2] === 'resume' && e.argv[5] === 'pr-watch-dev' ? 'resume\n' : '')
+    if (e.argv[1] !== 'worker') return ran(e.argv[2] === 'resume' ? 'resume\n' : '') // the dev chat's clear: its grant waits
     if (e.argv[2] === 'take') {
       const [line = '', ...rest] = String(e.init?.stdin ?? '').split('\n')
       if (!line.startsWith('worker: effort=')) return ran('')

@@ -122,7 +122,7 @@ fn is_at(t: &str) -> bool {
     })
 }
 
-fn is_sha(t: &str) -> bool {
+pub(crate) fn is_sha(t: &str) -> bool {
     (7..=40).contains(&t.len()) && t.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
 }
 

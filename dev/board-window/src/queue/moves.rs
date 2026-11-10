@@ -2,6 +2,7 @@
 // move to another lane, drop, remove, done (and shipped, which frees what waited for it). Each move writes the item's new JSON, takes
 // the old one out and says one line in queue.log (what, from, to, why, by whom). Committing and pushing is `Queue::save`.
 use super::pair::{delete_pair, files_of, move_item, pairs_in, read_item, rel_of, write_item};
+use super::text::{no_dots, slug_of, title_of_text};
 use super::{by, now, Queue};
 use crate::reader::holds::PAUSE_ROWS;
 use crate::reader::items::{is_version, lanes, Done, Item, Why};
@@ -25,39 +26,7 @@ pub fn is_replaced(why: &str) -> bool {
     REPLACED.is_match(why).unwrap_or(false)
 }
 
-/// A title without its backticks and ** and its closing full stops (sessions drop them from commit subjects)
-fn no_dots(text: &str) -> String {
-    text.replace(['`'], "").replace("**", "").trim_end_matches('.').to_string()
-}
-
-/// The bold title an old .item file starts with, its words on one line; "" when it never closes (item.ts's titleOf)
-fn title_of_text(text: &str) -> String {
-    let one = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    let one = one.strip_prefix("- ").map(str::to_string).or_else(|| {
-        let digits = one.chars().take_while(char::is_ascii_digit).count();
-        (digits > 0).then(|| one[digits..].strip_prefix(". ").map(str::to_string)).flatten()
-    }).unwrap_or(one);
-    let Some(rest) = one.strip_prefix("**") else { return String::new() };
-    let close = (1..rest.len()).filter(|i| rest.is_char_boundary(*i)).find(|i| rest[*i..].starts_with("**") && !rest[..*i].ends_with(' '));
-    close.map_or(String::new(), |i| rest[..i].to_string())
-}
-
-/// The part of a title a plan file's name has (names.ts's slugOf)
-fn slug_of(title: &str) -> String {
-    let lower = title.to_lowercase();
-    let mut out = String::new();
-    for c in lower.chars() {
-        if c.is_ascii_lowercase() || c.is_ascii_digit() {
-            out.push(c);
-        } else if !out.ends_with('-') {
-            out.push('-');
-        }
-    }
-    let out: String = out.trim_start_matches('-').chars().take(40).collect();
-    out.trim_end_matches('-').to_string()
-}
-
-fn dir_of(state: &str, lane: &str) -> String {
+pub(super) fn dir_of(state: &str, lane: &str) -> String {
     if state == "queued" { lane.to_string() } else { format!("{state}/{lane}") }
 }
 
@@ -73,14 +42,14 @@ fn tags(lane: &str) -> Vec<&'static str> {
 }
 
 /// An item of a folder: its file name without an extension, its title
-struct Found {
-    name: String,
-    title: String,
+pub(super) struct Found {
+    pub(super) name: String,
+    pub(super) title: String,
 }
 
 impl Queue {
     /// The items of `lane` in `state` by file name: the pairs and any old .item file
-    fn items_in(&self, state: &str, lane: &str) -> Vec<Found> {
+    pub(super) fn items_in(&self, state: &str, lane: &str) -> Vec<Found> {
         let dir = dir_of(state, lane);
         let mut found: Vec<(String, Found)> = pairs_in(&self.root, &dir).into_iter().map(|i| (format!("{}.json", i.id), Found { name: i.id, title: i.title })).collect();
         let names = fs::read_dir(self.root.join(&dir)).map(|e| e.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect()).unwrap_or_else(|_| vec![]);
@@ -122,7 +91,7 @@ impl Queue {
 
     /// The path under the queue folder of the pair `name` in `state`, when its JSON is there; else why not: an old .item file waits
     /// for the conversion (sync)
-    fn pair_at(&self, state: &str, lane: &str, name: &str) -> Result<String, String> {
+    pub(super) fn pair_at(&self, state: &str, lane: &str, name: &str) -> Result<String, String> {
         let rel = rel_of(state, lane, name);
         if self.root.join(&rel).exists() { Ok(rel) } else { Err(format!("{}: not a pair yet (waits for the conversion)", rel.trim_end_matches(".json"))) }
     }
@@ -133,13 +102,13 @@ impl Queue {
     }
 
     /// One queue.log line for a move: what, from, to, why, by whom
-    fn moved(&self, lane: &str, title: &str, from: &str, to: &str, why: &str) {
+    pub(super) fn moved(&self, lane: &str, title: &str, from: &str, to: &str, why: &str) {
         self.say(&format!("{lane}: {title}: {from} → {to} ({why}) by {}", by()));
     }
 
     /// The item moved from state `from` to `to`, `change` applied to its fields, one queue.log line with `why`; the new path. A plan
     /// file of an item that is done or parked goes: it has done its work
-    fn mv(&self, lane: &str, name: &str, from: &str, to: &str, change: impl FnOnce(Item) -> Item, why: &str) -> Result<String, String> {
+    pub(super) fn mv(&self, lane: &str, name: &str, from: &str, to: &str, change: impl FnOnce(Item) -> Item, why: &str) -> Result<String, String> {
         let pair = self.pair_at(from, lane, name)?;
         let mut title = name.to_string();
         let went = move_item(&self.root, &pair, to, |i| {
@@ -285,23 +254,23 @@ impl Queue {
     }
 
     /// Every item that is queued, later or parked, in every lane, with the state it waits in
-    fn waiting(&self) -> Vec<(&'static str, Item)> {
+    pub(super) fn waiting(&self) -> Vec<(&'static str, Item)> {
         let lanes: Vec<&str> = lanes().map(|(l, _)| l).collect();
         ["queued", "later", "parked"].into_iter().flat_map(|state| lanes.iter().flat_map(move |lane| pairs_in(&self.root, &dir_of(state, lane))).map(move |i| (state, i)).collect::<Vec<_>>()).collect()
     }
 
-    /// The needs on the items `ids` dropped (a part need id#N too); a need said twice stays once. A later or parked item that has no
-    /// need left goes to the queue (`why` in the log). The titles of those that went
-    fn retarget(&self, ids: &[&str], why: &str) -> Vec<String> {
+    /// The needs on the items `ids` changed to `to` (a part need id#N too), or dropped when `to` is none; a need said twice stays once. A
+    /// later or parked item that has no need left goes to the queue (`why` in the log). The titles of those that went
+    pub(super) fn retarget(&self, ids: &[&str], to: Option<&str>, why: &str) -> Vec<String> {
         let mut back = vec![];
         for (state, item) in self.waiting() {
             if !item.needs.iter().any(|n| ids.contains(&need_of(n).0)) {
                 continue;
             }
             let mut needs: Vec<String> = vec![];
-            for n in item.needs.iter().filter(|n| !ids.contains(&need_of(n).0)) {
-                if !needs.contains(n) {
-                    needs.push(n.clone());
+            for n in item.needs.iter().filter_map(|n| if ids.contains(&need_of(n).0) { to } else { Some(n.as_str()) }) {
+                if !needs.iter().any(|x| x == n) {
+                    needs.push(n.to_string());
                 }
             }
             let (lane, id, title) = (item.lane.clone(), item.id.clone(), item.title.clone());
@@ -325,7 +294,7 @@ impl Queue {
         for file in files_of(&rel, &item).iter().filter(|p| !listed.contains(*p)) {
             let _ = fs::remove_file(self.root.join(file));
         }
-        self.retarget(&[name], &format!("waits for {title} done"))
+        self.retarget(&[name], None, &format!("waits for {title} done"))
     }
 }
 

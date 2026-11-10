@@ -346,6 +346,7 @@ pub static SETTINGS: &[Setting] = &[
     one!("Sessions at once", "tickets", true, "tickets.at_once", Kind::Number, "How many sessions on your tickets plan or build at the same time, 1 to 4."),
     counted!("Remind after", "tickets", true, "tickets.remind_hours", "(h)", "Hours. A state that waits for you reminds you once after this long. 1 to 168."),
     one!("Start in my session", "tickets", true, "tools.mine", Kind::Tool("mine"), "The row's ⋯ menu on My tickets then opens your own session with this skill on that ticket; you drive it. It has your settings and permissions, in your folder of the repo. PR Watch keeps off the ticket."),
+    one!("Tickets folder", "tickets", true, "tickets_dir", Kind::Text, "Where Claude keeps its notes on each ticket and its review records."),
     // Repos & rules
     one!("Repos", "repos", false, "repos", Kind::Repos, "The repos whose PRs you watch: Auto review for each, and under its details a short name, a host, a local folder and the Auto-rebase check. Search yours to add one."),
     one!("Team presets", "repos", false, "tools.presets", Kind::Tool("presets"), "A team's repos with their switches, in one go. Using one adds its repos and sets their switches; it never removes a repo."),
@@ -369,7 +370,6 @@ pub static SETTINGS: &[Setting] = &[
     one!("Work email", "jira", false, "tools.jira_email", Kind::Tool("jira_email"), "The address you sign in to Jira with. A personal address fails even with a good token. Kept with the token, never in config.json."),
     one!("API token", "jira", false, "tools.jira_token", Kind::Tool("jira_token"), "Made on Atlassian's token page. Kept on this Mac where only you can read it, never in config.json."),
     one!("Jira team", "jira", false, "jira_team", Kind::Text, "Your team's value in the ticket's Team field. Optional."),
-    one!("Tickets folder", "jira", true, "tickets_dir", Kind::Text, "Where Claude keeps its notes on each ticket and its review records."),
     // Updates
     switch!("Install updates automatically", "updates", false, "auto_update", "Installs a new release by itself when it is safe, and tells you what changed."),
     switch!("Beta updates", "updates", true, "update_beta", "Get each version as soon as it is built, before its full tests have run."),

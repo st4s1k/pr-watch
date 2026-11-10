@@ -3,6 +3,7 @@
 //! answers with `prw chat <id> say` while its ask is open, and that closes it. Every send is one marked line.
 use std::path::Path;
 
+use prw_core::chat::Chat;
 use prw_core::session::client;
 use prw_core::store::{self, Connection};
 use prw_sessions::record::{self, Change, Record};
@@ -10,7 +11,6 @@ use rusqlite::{params, OptionalExtension};
 use serde_json::json;
 
 use crate::card::Member;
-use crate::store::{self as chats, Chat};
 use crate::time;
 
 pub struct Ask {
@@ -89,7 +89,7 @@ fn mark(chat: &str, ask: &Ask) -> String {
 }
 
 fn status(conn: &mut Connection, chat: &str, text: &str, now: i64) {
-    let _ = chats::add(conn, chat, ("app", "status", text), &json!({}), now);
+    let _ = Chat::add(conn, chat, "app", "status", text, &json!({}), now);
 }
 
 /// What became of a try to hand an ask over.
@@ -285,7 +285,7 @@ pub fn late(conn: &mut Connection, now: i64) {
 
 /// The replies of told sessions since your last message, as one line for the chat's session.
 pub fn replies_since_you(conn: &Connection, chat: &str) -> String {
-    let messages = chats::messages(conn, chat, 0);
+    let messages = Chat::messages(conn, chat, 0);
     let from = messages
         .iter()
         .rposition(|one| one["who"] == "you")

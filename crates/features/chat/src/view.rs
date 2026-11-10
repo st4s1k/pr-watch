@@ -1,11 +1,10 @@
 //! What the page reads of a chat: `GET /api/chat` and the Ticket chat's line on its card (`GET /api/ticketchat`).
+use prw_core::chat::{Chat, ENDED, TICKET};
 use prw_core::clock;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
-use crate::spec::{self, TICKET};
-use crate::store::{self, ENDED};
-use crate::{session, time};
+use crate::{session, spec, time};
 
 const LONGEST: usize = 120;
 /// What the session puts to you: it waits for your move.
@@ -59,14 +58,14 @@ pub fn unread(messages: &[Value], seen: i64) -> bool {
 
 /// `GET /api/chat?id=&since=`.
 pub fn read(conn: &Connection, id: &str, since: i64, now: i64) -> (u16, Value) {
-    let Some(chat) = store::get(conn, id) else {
+    let Some(chat) = Chat::get(conn, id) else {
         return (
             404,
             json!({"ok": false, "message": "That chat is not there."}),
         );
     };
     let doing = session::live(conn, &chat);
-    let all = store::messages(conn, &chat.id, 0);
+    let all = Chat::messages(conn, &chat.id, 0);
     let unanswered = doing.is_some()
         && all.last().is_some_and(|last| {
             last["who"] == "you"
@@ -107,12 +106,12 @@ pub fn read(conn: &Connection, id: &str, since: i64, now: i64) -> (u16, Value) {
 /// runs, the line, whether it waits for you and whether it said something new since you looked.
 pub fn ticket_chats(conn: &Connection, keys: &[&str]) -> Value {
     let mut found = serde_json::Map::new();
-    for chat in store::all(conn) {
+    for chat in Chat::all(conn) {
         let key = chat.args["key"].as_str().unwrap_or("");
         if chat.spec != TICKET || chat.state == ENDED || !keys.contains(&key) {
             continue;
         }
-        let messages = store::messages(conn, &chat.id, 0);
+        let messages = Chat::messages(conn, &chat.id, 0);
         let (line, waits) = line_of(&messages);
         found.insert(
             key.to_string(),

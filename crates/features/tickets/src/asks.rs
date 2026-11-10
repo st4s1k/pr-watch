@@ -2,6 +2,7 @@
 //! New ticket chat drafts it. Each ask is {id, key, story, what, why, session, at, count, state, chat, how, created,
 //! told, hidden, withdrawn}. state: open, chat (a chat drafts it; it reads as open again when that chat ended with
 //! nothing created), created (the key is in `created`), not needed, withdrawn (its own story's session took the work).
+use prw_core::chat::{Chat, ENDED};
 use prw_core::store::{self, Connection};
 use rusqlite::params;
 use serde_json::{json, Value};
@@ -63,8 +64,8 @@ fn put(conn: &mut Connection, ask: &Value) -> Result<(), String> {
 pub fn reads(conn: &Connection, ask: &Value) -> Value {
     let mut ask = ask.clone();
     if ask["state"] == "chat" {
-        let ended = prw_chat::store::get(conn, ask["chat"].as_str().unwrap_or(""))
-            .is_none_or(|chat| chat.state == prw_chat::store::ENDED);
+        let ended = Chat::get(conn, ask["chat"].as_str().unwrap_or(""))
+            .is_none_or(|chat| chat.state == ENDED);
         if ended {
             ask["state"] = json!("open");
         }

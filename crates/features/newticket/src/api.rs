@@ -1,8 +1,7 @@
 //! The page's New ticket addresses as functions of the db; each answers (status, body). The routes in prw-serve call them.
 use std::path::Path;
 
-use prw_chat::spec::{NEW_TICKET, TICKET};
-use prw_chat::store;
+use prw_core::chat::{Chat, NEW_TICKET, TICKET};
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
@@ -18,7 +17,7 @@ fn missing(message: &str) -> (u16, Value) {
 /// The id of a chat of these uses that is there, else none.
 fn chat_id(conn: &Connection, request: &Value) -> Option<String> {
     let id = request["chat"].as_str()?;
-    store::get(conn, id).filter(|chat| [NEW_TICKET, TICKET].contains(&chat.spec.as_str()))?;
+    Chat::get(conn, id).filter(|chat| [NEW_TICKET, TICKET].contains(&chat.spec.as_str()))?;
     Some(id.to_string())
 }
 
@@ -154,7 +153,7 @@ pub fn unlink(conn: &mut Connection, request: &Value) -> (u16, Value) {
 }
 
 /// Undo of a change to the draft: what it did, in words.
-pub fn undo(conn: &mut Connection, chat: &store::Chat, token: &str) -> Option<String> {
+pub fn undo(conn: &mut Connection, chat: &Chat, token: &str) -> Option<String> {
     draft::undo(conn, &chat.id, token)
 }
 
@@ -214,7 +213,7 @@ pub fn needed_open(
     };
     let id = ask["id"].as_str().unwrap_or("");
     let args = json!({"needed": id});
-    let Ok(record) = store::open_record(conn, NEW_TICKET, &args, now) else {
+    let Ok(record) = Chat::open_record(conn, NEW_TICKET, &args, now) else {
         return (
             500,
             json!({"ok": false, "message": "the chat was not kept"}),

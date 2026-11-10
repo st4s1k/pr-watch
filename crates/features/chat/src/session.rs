@@ -3,6 +3,7 @@
 //! session does.
 use std::path::Path;
 
+use prw_core::chat::{Chat, ENDED, NEW_TICKET};
 use prw_core::paths;
 use prw_core::session::client;
 use prw_core::session::Kind;
@@ -14,9 +15,7 @@ use prw_sessions::record::{self, Change, Record};
 use serde_json::{json, Value};
 
 use crate::attach::{self, Offered};
-use crate::spec;
-use crate::store::{self, Chat, ENDED};
-use crate::{ask, clean, context, time};
+use crate::{ask, clean, context, spec, time};
 
 /// The chat's live session, if it has one.
 pub fn live(conn: &Connection, chat: &Chat) -> Option<Record> {
@@ -30,7 +29,7 @@ pub fn live(conn: &Connection, chat: &Chat) -> Option<Record> {
 }
 
 fn status(conn: &mut Connection, chat: &str, text: &str, now: i64) {
-    let _ = store::add(conn, chat, ("app", "status", text), &json!({}), now);
+    let _ = Chat::add(conn, chat, "app", "status", text, &json!({}), now);
 }
 
 /// Starts the chat's session (or takes the one it had up again) with the chat's context as its first message.
@@ -52,7 +51,7 @@ pub fn start(
     };
     match launch::start(state_dir, &job) {
         Ok(Started::Started(id) | Started::Has(id)) => {
-            store::set(conn, &chat.id, Some(&id), "started", "")
+            Chat::set(conn, &chat.id, Some(&id), "started", "")
         }
         Err(why) => {
             status(
@@ -77,13 +76,13 @@ pub fn ensure(
         return Ok(record);
     }
     start(state_dir, conn, chat, "", now)?;
-    let started = store::get(conn, &chat.id).ok_or("the chat is gone")?;
+    let started = Chat::get(conn, &chat.id).ok_or("the chat is gone")?;
     live(conn, &started).ok_or_else(|| "its session did not start".to_string())
 }
 
 /// A text through the chat's secret cut: the New ticket chat cuts, the Ticket chat keeps all. (The text, what was cut.)
 fn cleaned(chat: &Chat, text: &str) -> (String, Vec<String>) {
-    if chat.spec == spec::NEW_TICKET {
+    if chat.spec == NEW_TICKET {
         clean::clean(text)
     } else {
         (text.to_string(), Vec::new())
@@ -102,24 +101,28 @@ pub fn send(
 ) -> Result<Vec<Value>, String> {
     let (text, cut) = cleaned(chat, text);
     let since = ask::replies_since_you(conn, &chat.id);
-    let n = store::add(
+    let n = Chat::add(
         conn,
         &chat.id,
-        ("you", "say", &text),
+        "you",
+        "say",
+        &text,
         &json!({"sent": true, "attachments": []}),
         now,
     )?;
     let (kept, more) = attach::keep(state_dir, &chat.id, n, offered, |text| cleaned(chat, text));
     if !kept.is_empty() {
-        store::mark(conn, &chat.id, n, ("attachments", json!(kept)));
+        Chat::mark(conn, &chat.id, n, "attachments", json!(kept));
     }
     let mut first = n;
     let line = attach::said_cut(&[cut, more].concat());
     if !line.is_empty() {
-        first = first.min(store::add(
+        first = first.min(Chat::add(
             conn,
             &chat.id,
-            ("app", "status", &line),
+            "app",
+            "status",
+            &line,
             &json!({}),
             now,
         )?);
@@ -127,7 +130,7 @@ pub fn send(
     let record = match ensure(state_dir, conn, chat, now) {
         Ok(record) => record,
         Err(why) => {
-            store::mark(conn, &chat.id, n, ("sent", json!(false)));
+            Chat::mark(conn, &chat.id, n, "sent", json!(false));
             return Err(why);
         }
     };
@@ -152,7 +155,7 @@ pub fn send(
         ..Change::default()
     };
     let _ = record::change(conn, &record.id, &change, now);
-    Ok(store::messages(conn, &chat.id, first - 1))
+    Ok(Chat::messages(conn, &chat.id, first - 1))
 }
 
 pub const IDLE_WHY: &str = "idle for 30 minutes";
@@ -170,7 +173,7 @@ pub fn end(
         end::close(conn, state_dir, &record)?;
     }
     let keeps = spec::of(&chat.spec).is_some_and(|spec| !spec.ends_with_session);
-    store::set(
+    Chat::set(
         conn,
         &chat.id,
         None,
@@ -196,7 +199,7 @@ pub fn end(
 /// After each check: a chat whose session is gone, or that sat idle for 30 minutes, ends; a told session gets what
 /// waited for its turn, and one that did not answer in 10 minutes is said so.
 pub fn sweep(state_dir: &Path, conn: &mut Connection, now: i64) {
-    for chat in store::all(conn) {
+    for chat in Chat::all(conn) {
         if chat.state != "started" {
             continue;
         }
@@ -222,7 +225,7 @@ pub fn close(state_dir: &Path, conn: &mut Connection, chat: &Chat, now: i64) -> 
         return Ok(());
     }
     end(state_dir, conn, chat, "closed by you", now)?;
-    store::set(conn, &chat.id, None, ENDED, "")
+    Chat::set(conn, &chat.id, None, ENDED, "")
 }
 
 /// Stop: the session ends, the chat stays.
@@ -230,7 +233,7 @@ pub fn stop(state_dir: &Path, conn: &mut Connection, chat: &Chat, now: i64) -> R
     if live(conn, chat).is_some() {
         let record = live(conn, chat).ok_or("no session")?;
         end::close(conn, state_dir, &record)?;
-        store::set(conn, &chat.id, None, "stopped", "")?;
+        Chat::set(conn, &chat.id, None, "stopped", "")?;
         status(
             conn,
             &chat.id,

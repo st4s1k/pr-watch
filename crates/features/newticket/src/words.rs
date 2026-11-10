@@ -4,8 +4,7 @@
 //! values. The Ticket chat gets only `edit` of its own ticket and its subtasks, then `body` and `set summary=`.
 use std::path::Path;
 
-use prw_chat::spec::{NEW_TICKET, TICKET};
-use prw_chat::store::{self, Chat, ENDED};
+use prw_core::chat::{Chat, ENDED, NEW_TICKET, TICKET};
 use prw_core::jira::{adf, Jira};
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
@@ -27,10 +26,12 @@ fn changed(conn: &mut Connection, chat: &str, parts: &[String], before: i64, now
         return "nothing changed\n".into();
     }
     let text = format!("Changed: {}", parts.join(" · "));
-    let n = store::add(
+    let n = Chat::add(
         conn,
         chat,
-        ("session", "changed", &text),
+        "session",
+        "changed",
+        &text,
         &json!({"undo": before.to_string()}),
         now,
     )
@@ -82,10 +83,12 @@ fn show(state_dir: &Path, conn: &mut Connection, chat: &Chat, now: i64) -> Strin
         found["version"],
         draft::short(found["fields"]["summary"].as_str().unwrap_or(""))
     );
-    let n = store::add(
+    let n = Chat::add(
         conn,
         &chat.id,
-        ("session", "draft", ""),
+        "session",
+        "draft",
+        "",
         &json!({"label": label, "version": found["version"]}),
         now,
     )
@@ -161,14 +164,12 @@ fn edit(
         }
     })
     .map_err(usage)?;
-    let _ = store::add(
+    let _ = Chat::add(
         conn,
         &chat.id,
-        (
-            "session",
-            "changed",
-            &format!("Changed: now changing {key} instead of creating a ticket"),
-        ),
+        "session",
+        "changed",
+        &format!("Changed: now changing {key} instead of creating a ticket"),
         &json!({}),
         now,
     );
@@ -190,7 +191,7 @@ pub fn run(
     let [id, word, rest @ ..] = args else {
         return Err(usage(USAGE));
     };
-    let chat = store::get(conn, id)
+    let chat = Chat::get(conn, id)
         .filter(|chat| chat.state != ENDED && [NEW_TICKET, TICKET].contains(&chat.spec.as_str()))
         .ok_or_else(|| {
             usage(format!(
@@ -262,14 +263,12 @@ pub fn run(
             let (found, parts) =
                 draft::update(conn, id, |one| draft::set_body(one, &text)).map_err(usage)?;
             if !cut.is_empty() {
-                let _ = store::add(
+                let _ = Chat::add(
                     conn,
                     id,
-                    (
-                        "app",
-                        "status",
-                        &format!("Cut from the draft: {}", cut.join(" and ")),
-                    ),
+                    "app",
+                    "status",
+                    &format!("Cut from the draft: {}", cut.join(" and ")),
                     &json!({}),
                     now,
                 );

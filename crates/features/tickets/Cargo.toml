@@ -8,7 +8,6 @@ publish.workspace = true
 
 [dependencies]
 chrono.workspace = true
-prw-chat.workspace = true
 prw-core.workspace = true
 prw-errors.workspace = true
 prw-jira.workspace = true

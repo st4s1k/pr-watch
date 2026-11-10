@@ -1,12 +1,9 @@
 //! What one use of the chat part gives, as data: its name, the kinds of message its session may show besides the four
 //! every chat has, the cards and buttons the page draws, what settles a card, and whether the chat ends with its
 //! session. The New ticket chat and the Ticket chat are the two uses.
+use prw_core::chat::{Chat, NEW_TICKET, TICKET};
 use serde_json::{json, Value};
 
-use crate::store::Chat;
-
-pub const NEW_TICKET: &str = "New ticket";
-pub const TICKET: &str = "Ticket";
 /// The kinds of message a chat's own session says with `prw chat <id> <kind>`.
 pub const BASE_TOOLS: [&str; 4] = ["say", "ask", "changed", "working"];
 

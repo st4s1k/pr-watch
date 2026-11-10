@@ -1,6 +1,7 @@
 //! prw-core: the only crate that touches the outside world. One module per outside thing; the features (crates of
 //! their own) and the top (`prw`) reach the clock, the state folder, the logs and the db only through it.
 pub mod bodyedit;
+pub mod chat;
 pub mod checkouts;
 pub mod claimed;
 pub mod claude;

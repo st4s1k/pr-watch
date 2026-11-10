@@ -1,11 +1,11 @@
 //! The page's chat addresses as functions of the db: each answers (status, body). The routes in prw-serve call them.
 use std::path::Path;
 
+use prw_core::chat::{Chat, ENDED};
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
 use crate::attach::Offered;
-use crate::store::{self, Chat, ENDED};
 use crate::{session, spec};
 
 fn answer(status: u16, message: &str) -> (u16, Value) {
@@ -17,7 +17,7 @@ fn not_there() -> (u16, Value) {
 }
 
 fn chat_of(conn: &Connection, request: &Value) -> Result<Chat, (u16, Value)> {
-    store::get(conn, request["id"].as_str().unwrap_or("")).ok_or_else(not_there)
+    Chat::get(conn, request["id"].as_str().unwrap_or("")).ok_or_else(not_there)
 }
 
 /// `POST /api/chat/open {"spec", "args"}`: the chat of that use, opened (the one open already when there is one). The
@@ -35,8 +35,8 @@ pub fn open(
     if spec::of(name).is_none() || !args.is_object() {
         return answer(400, &format!("No chat is called {name:?}."));
     }
-    let known = store::find_open(conn, name, args).is_some();
-    let chat = match store::open_record(conn, name, args, now) {
+    let known = Chat::find_open(conn, name, args).is_some();
+    let chat = match Chat::open_record(conn, name, args, now) {
         Ok(chat) => chat,
         Err(why) => return answer(500, &why),
     };
@@ -44,7 +44,7 @@ pub fn open(
     if starts && (!known || chat.state == "stopped" && session::live(conn, &chat).is_none()) {
         let _ = session::start(state_dir, conn, &chat, extra, now);
     }
-    let chat = store::get(conn, &chat.id).unwrap_or(chat);
+    let chat = Chat::get(conn, &chat.id).unwrap_or(chat);
     (200, json!({"ok": true, "chat": spec::public(&chat)}))
 }
 
@@ -66,14 +66,14 @@ pub fn send(state_dir: &Path, conn: &mut Connection, request: &Value, now: i64) 
         return match session::ensure(state_dir, conn, &chat, now) {
             Ok(_) => (
                 200,
-                json!({"ok": true, "messages": [], "chat": spec::public(&store::get(conn, &chat.id).unwrap_or(chat))}),
+                json!({"ok": true, "messages": [], "chat": spec::public(&Chat::get(conn, &chat.id).unwrap_or(chat))}),
             ),
             Err(why) => answer(409, &why),
         };
     }
     match session::send(state_dir, conn, &chat, (text, &offered), now) {
         Ok(added) => {
-            let chat = store::get(conn, &chat.id).unwrap_or(chat);
+            let chat = Chat::get(conn, &chat.id).unwrap_or(chat);
             (
                 200,
                 json!({"ok": true, "messages": added, "chat": spec::public(&chat)}),
@@ -92,7 +92,7 @@ pub fn stop(state_dir: &Path, conn: &mut Connection, request: &Value, now: i64) 
     match session::stop(state_dir, conn, &chat, now) {
         Ok(()) => (
             200,
-            json!({"ok": true, "chat": spec::public(&store::get(conn, &chat.id).unwrap_or(chat))}),
+            json!({"ok": true, "chat": spec::public(&Chat::get(conn, &chat.id).unwrap_or(chat))}),
         ),
         Err(why) => answer(409, &why),
     }
@@ -107,7 +107,7 @@ pub fn close(state_dir: &Path, conn: &mut Connection, request: &Value, now: i64)
     match session::close(state_dir, conn, &chat, now) {
         Ok(()) => (
             200,
-            json!({"ok": true, "chat": spec::public(&store::get(conn, &chat.id).unwrap_or(chat))}),
+            json!({"ok": true, "chat": spec::public(&Chat::get(conn, &chat.id).unwrap_or(chat))}),
         ),
         Err(why) => answer(409, &why),
     }
@@ -127,15 +127,17 @@ pub fn undo(
     let Some(n) = request["n"].as_i64() else {
         return answer(400, "send {\"id\", \"n\"}");
     };
-    let Some(token) = store::claim_undo(conn, &chat.id, n) else {
+    let Some(token) = Chat::claim_undo(conn, &chat.id, n) else {
         return answer(409, "That change cannot be undone, or was undone already.");
     };
     match undoer(conn, &chat, &token) {
         Some(said) => {
-            let _ = store::add(
+            let _ = Chat::add(
                 conn,
                 &chat.id,
-                ("app", "status", &format!("Undone: {said}")),
+                "app",
+                "status",
+                &format!("Undone: {said}"),
                 &json!({}),
                 now,
             );
@@ -152,7 +154,7 @@ pub fn seen(conn: &mut Connection, request: &Value) -> (u16, Value) {
         Err(missing) => return missing,
     };
     match request["n"].as_i64().filter(|n| *n >= 0) {
-        Some(n) => match store::see(conn, &chat.id, n) {
+        Some(n) => match Chat::see(conn, &chat.id, n) {
             Ok(seen) => (200, json!({"ok": true, "seen": seen})),
             Err(why) => answer(500, &why),
         },

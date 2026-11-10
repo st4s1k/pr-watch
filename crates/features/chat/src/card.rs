@@ -3,13 +3,12 @@
 //! neither are your own sessions.
 use std::fs;
 
+use prw_core::chat::Chat;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_sessions::record::{self, Record};
 use serde_json::Value;
-
-use crate::store::Chat;
 
 /// What the card is made of, given by the use: the tickets whose sessions are the story's, the PRs whose fix and review
 /// sessions are the card's, and the sessions it names itself.

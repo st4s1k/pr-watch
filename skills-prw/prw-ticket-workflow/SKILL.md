@@ -753,9 +753,11 @@ times while PR Watch said "Flaky, not this PR: re-run the job".
       --title "[<KEY>] <Jira title>" --body-file -
   ```
   `--base` is the parent branch whenever this is stacked on an open PR, never `main`.
-  **Right after `gh pr create`, read the requested reviewers** (`gh pr view <n> --json reviewRequests`) and apply
-  TEAM.md's reviewer rules at once: remove whom it excludes, add whom it names. Why: GitHub or a tool requests
-  reviewers by itself, and a person TEAM.md excludes stayed on a new PR until the user asked to remove them.
+  **PR Watch asks the reviewers, not you.** Within about two minutes of the PR opening it asks the repo's reviewer
+  group from PR Watch's settings, else the default group. You add no one and remove no one. Do not report an empty
+  reviewer list in those first minutes. If the list is still empty after five minutes, or a person TEAM.md excludes
+  is on it, tell the dev chat (pr-watch-dev). Do not fix it by hand. Why: two sessions reported orders #195 and #196
+  as unasked on 2026-11-10 while the ask was 90 seconds away. Only PR Watch asks reviewers.
   **A stacked PR gets no test run, and none is started by hand** where the pipelines trigger only on PRs into `main`
   (TEAM.md says whether yours do). A stacked branch never merges; only `main` does. The PR gets its run once its base
   merges and it targets `main` (after the rebase onto `main`). Until then its Tests line says so and gives the local

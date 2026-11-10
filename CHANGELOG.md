@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.336.4 · 2026-11-10
 
 ### A pass that ends with a comment verdict leaves one review, not two posts
 - **Changed** A pass that ends with the comment verdict now leaves one COMMENT review on the PR. Its body is the triage text. The "Reviewed: nothing blocking from me." line and the separate triage note are gone.

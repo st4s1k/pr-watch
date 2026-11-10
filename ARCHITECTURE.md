@@ -26,7 +26,8 @@ dev/             the development tools (the queue runner, the devboard, specs); 
 
 ## Rules the code follows
 
-- **Three layers**: `core` touches the outside world; a feature reaches it only through core; `prw` only wires.
+- **Three layers**: `core` touches the outside world; a feature reaches it only through core; `prw` only wires. The crate
+  graph is 13 deep, held by `owners.rs` (it never grows).
 - **One owner per fact**: state lives in `pr-watch.db`, written in one transaction each; a worker or a page never
   keeps its own copy.
 - **State machines are tables**: a new state is a row, an enum case the compiler makes every `match` handle.
@@ -34,5 +35,32 @@ dev/             the development tools (the queue runner, the devboard, specs); 
   notification), and has its own test: `prw` run as a program with the fakes, which log what they were asked to do.
 - **The page's one way to the server** is `dashboard/ui/api.js`; each component reads one slice of `store.js`.
 - **No script ships**: what a script did is a `prw` command, and a skill that called a script calls the command.
+
+The five rules of "The code is one tree of types under `App`" (DECISIONS):
+
+1. One root type, `App`, with `App::run()`.
+2. Each part owns its parts: a parent tells its children what to do, a child never calls a sibling.
+3. Each type has its own verbs, and the code reads top-down from `App::run`.
+4. Tell, don't ask: the caller says what it wants, the owner decides.
+5. The outside world sits at the leaves in `core`, one type each: no other crate runs `gh` or `git`, starts a program or reads the clock.
+
+Owners (strays: places outside the owner that still do the job; each has an `allow` line naming its item):
+
+| Concept | Owner | Crate | Strays today | Removed by |
+|---|---|---|---|---|
+| GitHub | `Github` (today `Gh`) | core | `Gh::find` calls, see clippy | github-owner |
+| git | `Git` | core | `Command::new` calls, see clippy | none queued |
+| Jira | `Jira` | core | none counted | none queued |
+| Claude | `Claude` (today in `pages`) | core | not counted | none queued |
+| the clock | `Clock` (today `prw_core::clock`) | core | `Instant::now`, `SystemTime::now` calls, see clippy | app-root |
+| session kind | `Kind` (today `core::session::frame`) | core | text matches, see `owners.json` | kind-in-core |
+| PR key | `PrKey` | core | text matches, see `owners.json` | pr-key |
+| PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`) | pr | not counted | pull-request-everywhere |
+| action | `Action` | core | text matches, see `owners.json` | action-enum |
+| root | `App` (today `serve`) | prw | none | app-root |
+
+Two tests hold the counts and only let them fall: `code_shape.rs` (loose functions, collection aliases, tuple arguments, per
+crate) and `owners.rs` (crate edges and depth, `.as_str()` matches, `_ =>` arms on our own enums). Clippy bans `Gh::find`,
+`Command::new` and the clock reads outside `core` (`crates/clippy.toml`).
 
 How to run the tests and cut a release: [Development](docs/development/README.md).

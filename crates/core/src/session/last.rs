@@ -1,5 +1,6 @@
 //! The last screen of a session: the host writes it as its program ends, so the page can show what an ended session
 //! looked like. One small file for each session (`paths::session_screen`), gone after "Keep logs for N days".
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 

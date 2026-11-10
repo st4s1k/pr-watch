@@ -86,6 +86,7 @@ fn login(value: &Value) -> String {
 
 /// `read pr <repo> <n>`: title, state, author, branch, description, changed files with their line counts, the first
 /// 400 lines of the diff (the cut names the word for the rest), each comment, review and thread, and the checks failing on it; open or merged.
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn pr(state_dir: &Path, name: &str, n: &str) -> Result<String, Failure> {
     let (repo, n) = (repo(state_dir, name)?, number(n)?);
     let gh = Gh::find().map_err(usage)?;
@@ -218,6 +219,7 @@ fn page(diff: &str, from: usize, name: &str, n: &str) -> String {
 }
 
 /// `read pr <repo> <n> diff <from>`: the diff from line `from` on, one page.
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn pr_diff(state_dir: &Path, name: &str, n: &str, from: &str) -> Result<String, Failure> {
     let (repo, n) = (repo(state_dir, name)?, number(n)?);
     let from: usize = from
@@ -270,6 +272,7 @@ pub fn pr_file(state_dir: &Path, name: &str, n: &str, path: &str) -> Result<Stri
 }
 
 /// `read prs [all|<repo>]`: the open PRs of a watched repo, or of all of them.
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn prs(state_dir: &Path, which: &str) -> Result<String, Failure> {
     let repos: Vec<Repo> = if which == "all" {
         settings::watched(state_dir)

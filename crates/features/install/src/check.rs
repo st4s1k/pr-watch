@@ -49,6 +49,7 @@ fn tool(key: &'static str, name: &str, why: &str, needed: bool) -> Item {
     }
 }
 
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn signed_in(host: &str) -> Item {
     let ok = Gh::find().ok().is_some_and(|gh| {
         gh.call(

@@ -32,6 +32,7 @@ fn address(url: &str) -> Option<(String, String)> {
     ))
 }
 
+#[allow(clippy::disallowed_methods)] // stray: no owner item yet
 pub(crate) fn git(folder: &str, args: &[&str]) -> String {
     Command::new("git")
         .args(["-C", folder])

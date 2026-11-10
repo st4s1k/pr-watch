@@ -19,6 +19,7 @@ pub struct Step {
     pub state: Option<&'static str>,
 }
 
+#[allow(clippy::disallowed_methods)] // stray: no owner item yet
 fn call(args: &[&str]) -> Result<String, ()> {
     let tmux = programs::find("tmux").ok_or(())?;
     let mut command = Command::new(tmux);

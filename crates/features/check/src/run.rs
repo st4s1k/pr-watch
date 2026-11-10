@@ -100,6 +100,7 @@ fn numbers_of(keys: &[String], repo: &Repo) -> Vec<u64> {
         .collect()
 }
 
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn once(
     state_dir: &std::path::Path,
     registry: &Registry,

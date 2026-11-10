@@ -112,6 +112,7 @@ impl Watcher {
         )
     }
 
+    #[allow(clippy::disallowed_methods)] // stray until app-root
     async fn check(&self) {
         {
             let mut mark = self.mark();

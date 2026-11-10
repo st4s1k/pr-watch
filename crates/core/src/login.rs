@@ -1,5 +1,6 @@
 //! Who gh posts as, asked before a write that is done in your name (a merge, a force push): gh logged in as another
 //! account would do it under that name. One check for every act; an act that must not go out calls `confirm`.
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::time::Duration;
 
 use crate::gh::{Failed, Gh};

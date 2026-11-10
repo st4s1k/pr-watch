@@ -13,6 +13,7 @@ use crate::record;
 use crate::tell;
 
 /// Whether the checkout in `folder` has the commit `sha` in its history.
+#[allow(clippy::disallowed_methods)] // stray: no owner item yet
 fn has(folder: &str, sha: &str) -> bool {
     Command::new("git")
         .args(["-C", folder, "merge-base", "--is-ancestor", sha, "HEAD"])
@@ -20,6 +21,7 @@ fn has(folder: &str, sha: &str) -> bool {
         .is_ok_and(|run| run.status.success())
 }
 
+#[allow(clippy::disallowed_methods)] // stray: no owner item yet
 fn branch(folder: &str) -> String {
     Command::new("git")
         .args(["-C", folder, "symbolic-ref", "--short", "-q", "HEAD"])

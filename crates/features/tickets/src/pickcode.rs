@@ -97,6 +97,7 @@ fn holds(gh: &Gh, repo: &Repo, name: &str) -> Result<bool, String> {
 }
 
 /// The watched repo whose code holds the most names of `text`, or none.
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn repo(watched: &[Repo], text: &str) -> Option<String> {
     let names = names_in(text);
     if watched.len() < 2 || names.is_empty() {

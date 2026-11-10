@@ -63,6 +63,7 @@ fn hide_old_notes(repo: &Repo, node: &Value, merged: bool) {
 
 /// Read `repo`; `known` are the numbers of its PRs prw keeps. Err: one line for the check's report. The timing comes
 /// either way.
+#[allow(clippy::disallowed_methods)] // stray until app-root
 pub fn read(gh: &Gh, repo: &Repo, known: &[u64], limit: Duration) -> (Timed, Result<Read, String>) {
     let began = Instant::now();
     let mut timed = Timed {

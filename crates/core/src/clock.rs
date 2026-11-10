@@ -1,5 +1,6 @@
 //! Now and stamps. `PRW_NOW` fixes the time for tests: `YYYY-MM-DDTHH:MM:SSZ` or `YYYY-MM-DD` (midnight).
 //! All stamps are UTC seconds since 1970; a day is a `YYYY-MM-DD` string.
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use chrono::{Local, Offset, TimeZone};

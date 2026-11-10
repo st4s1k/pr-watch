@@ -1,0 +1,254 @@
+{
+  "depth": 13,
+  "edges": [
+    "prw -> prw-cards",
+    "prw -> prw-chat",
+    "prw -> prw-check",
+    "prw -> prw-core",
+    "prw -> prw-errors",
+    "prw -> prw-fix",
+    "prw -> prw-guard",
+    "prw -> prw-health",
+    "prw -> prw-install",
+    "prw -> prw-jira",
+    "prw -> prw-libfile",
+    "prw -> prw-merge",
+    "prw -> prw-newticket",
+    "prw -> prw-pr",
+    "prw -> prw-push",
+    "prw -> prw-reads",
+    "prw -> prw-rebase",
+    "prw -> prw-reviews",
+    "prw -> prw-serve",
+    "prw -> prw-sessions",
+    "prw -> prw-settings",
+    "prw -> prw-switch",
+    "prw -> prw-tickets",
+    "prw -> prw-updates",
+    "prw -> prw-writing",
+    "prw-activity -> prw-core",
+    "prw-activity -> prw-errors",
+    "prw-cards -> prw-core",
+    "prw-cards -> prw-mainred",
+    "prw-cards -> prw-pr",
+    "prw-cards -> prw-settings",
+    "prw-chat -> prw-core",
+    "prw-chat -> prw-errors",
+    "prw-chat -> prw-guard",
+    "prw-chat -> prw-sessions",
+    "prw-chat -> prw-usage",
+    "prw-check -> prw-chat",
+    "prw-check -> prw-core",
+    "prw-check -> prw-errors",
+    "prw-check -> prw-fix",
+    "prw-check -> prw-mainred",
+    "prw-check -> prw-merge",
+    "prw-check -> prw-pr",
+    "prw-check -> prw-push",
+    "prw-check -> prw-rebase",
+    "prw-check -> prw-reviews",
+    "prw-check -> prw-sessions",
+    "prw-check -> prw-tickets",
+    "prw-errors -> prw-core",
+    "prw-firstrun -> prw-core",
+    "prw-firstrun -> prw-install",
+    "prw-firstrun -> prw-settings",
+    "prw-fix -> prw-core",
+    "prw-fix -> prw-guard",
+    "prw-fix -> prw-pr",
+    "prw-fix -> prw-push",
+    "prw-fix -> prw-sessions",
+    "prw-guard -> prw-core",
+    "prw-guard -> prw-errors",
+    "prw-health -> prw-core",
+    "prw-health -> prw-errors",
+    "prw-health -> prw-loop",
+    "prw-health -> prw-pr",
+    "prw-health -> prw-sessions",
+    "prw-health -> prw-updates",
+    "prw-host -> prw-core",
+    "prw-install -> prw-core",
+    "prw-install -> prw-settings",
+    "prw-jira -> prw-core",
+    "prw-loop -> prw-check",
+    "prw-loop -> prw-core",
+    "prw-loop -> prw-errors",
+    "prw-loop -> prw-mainred",
+    "prw-loop -> prw-pr",
+    "prw-mainred -> prw-core",
+    "prw-merge -> prw-core",
+    "prw-merge -> prw-errors",
+    "prw-merge -> prw-guard",
+    "prw-merge -> prw-mainred",
+    "prw-merge -> prw-pr",
+    "prw-merge -> prw-push",
+    "prw-merge -> prw-sessions",
+    "prw-newticket -> prw-chat",
+    "prw-newticket -> prw-core",
+    "prw-newticket -> prw-errors",
+    "prw-newticket -> prw-jira",
+    "prw-newticket -> prw-sessions",
+    "prw-newticket -> prw-tickets",
+    "prw-pages -> prw-core",
+    "prw-pages -> prw-firstrun",
+    "prw-pages -> prw-install",
+    "prw-pages -> prw-sessions",
+    "prw-pages -> prw-settings",
+    "prw-pages -> prw-tickets",
+    "prw-pages -> prw-usage",
+    "prw-pr -> prw-core",
+    "prw-push -> prw-core",
+    "prw-push -> prw-pr",
+    "prw-push -> prw-sessions",
+    "prw-reads -> prw-core",
+    "prw-reads -> prw-jira",
+    "prw-rebase -> prw-core",
+    "prw-rebase -> prw-errors",
+    "prw-rebase -> prw-guard",
+    "prw-rebase -> prw-pr",
+    "prw-rebase -> prw-push",
+    "prw-rebase -> prw-sessions",
+    "prw-reviews -> prw-core",
+    "prw-reviews -> prw-errors",
+    "prw-reviews -> prw-guard",
+    "prw-reviews -> prw-jira",
+    "prw-reviews -> prw-pr",
+    "prw-reviews -> prw-push",
+    "prw-reviews -> prw-sessions",
+    "prw-reviews -> prw-settings",
+    "prw-reviews -> prw-tickets",
+    "prw-reviews -> prw-usage",
+    "prw-serve -> prw-activity",
+    "prw-serve -> prw-cards",
+    "prw-serve -> prw-chat",
+    "prw-serve -> prw-core",
+    "prw-serve -> prw-errors",
+    "prw-serve -> prw-fix",
+    "prw-serve -> prw-health",
+    "prw-serve -> prw-install",
+    "prw-serve -> prw-loop",
+    "prw-serve -> prw-merge",
+    "prw-serve -> prw-newticket",
+    "prw-serve -> prw-pages",
+    "prw-serve -> prw-pr",
+    "prw-serve -> prw-rebase",
+    "prw-serve -> prw-reviews",
+    "prw-serve -> prw-sessions",
+    "prw-serve -> prw-settings",
+    "prw-serve -> prw-tickets",
+    "prw-serve -> prw-updates",
+    "prw-serve -> prw-usage",
+    "prw-sessions -> prw-cards",
+    "prw-sessions -> prw-core",
+    "prw-sessions -> prw-errors",
+    "prw-sessions -> prw-guard",
+    "prw-sessions -> prw-jira",
+    "prw-sessions -> prw-pr",
+    "prw-sessions -> prw-usage",
+    "prw-settings -> prw-core",
+    "prw-settings -> prw-errors",
+    "prw-switch -> prw-core",
+    "prw-switch -> prw-install",
+    "prw-switch -> prw-pr",
+    "prw-switch -> prw-updates",
+    "prw-tickets -> prw-chat",
+    "prw-tickets -> prw-core",
+    "prw-tickets -> prw-errors",
+    "prw-tickets -> prw-guard",
+    "prw-tickets -> prw-jira",
+    "prw-tickets -> prw-pr",
+    "prw-tickets -> prw-sessions",
+    "prw-tickets -> prw-usage",
+    "prw-updates -> prw-core",
+    "prw-updates -> prw-errors",
+    "prw-updates -> prw-install",
+    "prw-updates -> prw-loop",
+    "prw-usage -> prw-core",
+    "prw-usage -> prw-errors",
+    "prw-writing -> prw-core"
+  ],
+  "text": {
+    "activity": {
+      "contains_as_str": 1
+    },
+    "cards": {
+      "contains_as_str": 7,
+      "match_as_str": 2,
+      "wildcard_own_enum": 2
+    },
+    "chat": {
+      "contains_as_str": 2,
+      "match_as_str": 3
+    },
+    "check": {
+      "contains_as_str": 1
+    },
+    "core": {
+      "contains_as_str": 2,
+      "match_as_str": 1,
+      "wildcard_own_enum": 4
+    },
+    "errors": {
+      "contains_as_str": 2
+    },
+    "fix": {
+      "contains_as_str": 11,
+      "match_as_str": 1
+    },
+    "guard": {
+      "contains_as_str": 4
+    },
+    "health": {
+      "contains_as_str": 4
+    },
+    "install": {
+      "contains_as_str": 5
+    },
+    "jira": {
+      "match_as_str": 1
+    },
+    "merge": {
+      "contains_as_str": 1
+    },
+    "newticket": {
+      "contains_as_str": 3
+    },
+    "pages": {
+      "contains_as_str": 2,
+      "match_as_str": 1,
+      "wildcard_own_enum": 2
+    },
+    "pr": {
+      "contains_as_str": 3
+    },
+    "rebase": {
+      "contains_as_str": 2
+    },
+    "reviews": {
+      "contains_as_str": 5,
+      "match_as_str": 5
+    },
+    "serve": {
+      "contains_as_str": 4
+    },
+    "sessions": {
+      "contains_as_str": 4
+    },
+    "settings": {
+      "contains_as_str": 2
+    },
+    "testkit": {
+      "match_as_str": 2
+    },
+    "tickets": {
+      "contains_as_str": 14,
+      "match_as_str": 6
+    },
+    "updates": {
+      "contains_as_str": 1
+    },
+    "writing": {
+      "contains_as_str": 1
+    }
+  }
+}

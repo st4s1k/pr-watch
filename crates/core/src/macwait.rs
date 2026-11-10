@@ -1,5 +1,6 @@
 //! A session that waits for the computer leaves a mark while it waits, so PR Watch's own test runs and `prw mac-waits`
 //! know: `macwait/<pid>.json` in the state folder. A mark whose process is gone, or older than the limit, counts as none.
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

@@ -1,0 +1,152 @@
+{
+  "activity": {
+    "collection_aliases": 0,
+    "context_first": 8,
+    "tuple_args": 1
+  },
+  "cards": {
+    "collection_aliases": 0,
+    "context_first": 45,
+    "tuple_args": 2
+  },
+  "chat": {
+    "collection_aliases": 0,
+    "context_first": 46,
+    "tuple_args": 6
+  },
+  "check": {
+    "collection_aliases": 0,
+    "context_first": 12,
+    "tuple_args": 0
+  },
+  "core": {
+    "collection_aliases": 0,
+    "context_first": 168,
+    "tuple_args": 6
+  },
+  "errors": {
+    "collection_aliases": 0,
+    "context_first": 16,
+    "tuple_args": 0
+  },
+  "firstrun": {
+    "collection_aliases": 0,
+    "context_first": 7,
+    "tuple_args": 0
+  },
+  "fix": {
+    "collection_aliases": 0,
+    "context_first": 64,
+    "tuple_args": 17
+  },
+  "guard": {
+    "collection_aliases": 0,
+    "context_first": 0,
+    "tuple_args": 4
+  },
+  "health": {
+    "collection_aliases": 0,
+    "context_first": 20,
+    "tuple_args": 0
+  },
+  "install": {
+    "collection_aliases": 0,
+    "context_first": 35,
+    "tuple_args": 0
+  },
+  "jira": {
+    "collection_aliases": 0,
+    "context_first": 14,
+    "tuple_args": 1
+  },
+  "loop": {
+    "collection_aliases": 0,
+    "context_first": 17,
+    "tuple_args": 1
+  },
+  "mainred": {
+    "collection_aliases": 0,
+    "context_first": 8,
+    "tuple_args": 0
+  },
+  "merge": {
+    "collection_aliases": 0,
+    "context_first": 34,
+    "tuple_args": 4
+  },
+  "newticket": {
+    "collection_aliases": 0,
+    "context_first": 34,
+    "tuple_args": 3
+  },
+  "pages": {
+    "collection_aliases": 2,
+    "context_first": 4,
+    "tuple_args": 1
+  },
+  "pr": {
+    "collection_aliases": 0,
+    "context_first": 47,
+    "tuple_args": 6
+  },
+  "prw": {
+    "collection_aliases": 0,
+    "context_first": 11,
+    "tuple_args": 5
+  },
+  "push": {
+    "collection_aliases": 1,
+    "context_first": 55,
+    "tuple_args": 6
+  },
+  "reads": {
+    "collection_aliases": 0,
+    "context_first": 13,
+    "tuple_args": 1
+  },
+  "rebase": {
+    "collection_aliases": 0,
+    "context_first": 56,
+    "tuple_args": 17
+  },
+  "reviews": {
+    "collection_aliases": 2,
+    "context_first": 272,
+    "tuple_args": 29
+  },
+  "serve": {
+    "collection_aliases": 0,
+    "context_first": 14,
+    "tuple_args": 0
+  },
+  "sessions": {
+    "collection_aliases": 0,
+    "context_first": 77,
+    "tuple_args": 11
+  },
+  "settings": {
+    "collection_aliases": 2,
+    "context_first": 54,
+    "tuple_args": 5
+  },
+  "switch": {
+    "collection_aliases": 0,
+    "context_first": 28,
+    "tuple_args": 0
+  },
+  "tickets": {
+    "collection_aliases": 3,
+    "context_first": 271,
+    "tuple_args": 45
+  },
+  "updates": {
+    "collection_aliases": 0,
+    "context_first": 28,
+    "tuple_args": 5
+  },
+  "usage": {
+    "collection_aliases": 1,
+    "context_first": 22,
+    "tuple_args": 1
+  }
+}

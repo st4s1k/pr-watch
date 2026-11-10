@@ -5,6 +5,7 @@
 //!
 //! Why: on 2026-10-19 PR Watch handed a rebase onto a new head, and the session was refused `git rebase --onto`: a
 //! hand added no grant. It read the hand as PR Watch's job and sat idle for an hour.
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::path::Path;
 use std::process::Command;
 

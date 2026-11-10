@@ -8,6 +8,7 @@ use serde_json::Value;
 
 const LIMIT: Duration = Duration::from_secs(60);
 
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn call(repo: &Repo, args: &[&str]) -> Result<String, String> {
     let gh = Gh::find()?;
     let args: Vec<String> = args.iter().map(|arg| (*arg).to_string()).collect();

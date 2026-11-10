@@ -30,6 +30,7 @@ fn hint(step: &str) -> &'static str {
 }
 
 /// True once no check runs (at most `SWAP_WAIT` of waiting): the swap never happens under a running check.
+#[allow(clippy::disallowed_methods)] // stray until app-root
 pub fn between_checks(state_dir: &Path) -> bool {
     let began = Instant::now();
     while prw_loop::check_running(state_dir, clock::now()) {

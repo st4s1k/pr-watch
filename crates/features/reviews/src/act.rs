@@ -28,8 +28,8 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path, offline: bool) {
         .and_then(|()| ticketprint::watch(ctx, state_dir))
         .and_then(|()| refschange::watch(ctx, state_dir))
         .and_then(|()| textpass::watch(ctx))
-        .and_then(|()| discover(ctx, state_dir))
         .and_then(|()| shortlook::run(ctx, state_dir))
+        .and_then(|()| discover(ctx, state_dir))
         .and_then(|()| start::next(ctx, state_dir))
         .and_then(|()| {
             if offline {

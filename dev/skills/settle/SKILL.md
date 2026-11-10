@@ -11,7 +11,7 @@ decisions before clear". This settles the topic, then /handover saves it, the ch
 
 A new topic while this one is still open: no /settle (the maintainer, 2026-11-03). Write it as `dev/topics/<name>.md` with "State: waiting (after <topic>)", their message word for word, and
 its pictures copied as /handover does. Say so in one line and go on with the open topic.
-Then start its dig at once in a fresh tmux session on Fable 5.2: `tmux new -d -s dig-<name> "claude --model claude-fable-5-2 --effort high --agent dig --permission-mode auto -n dig-<name> <brief>"`. The Agent tool runs `fable` as 5.1 (the maintainer, 2026-11-10). It writes the facts, cause, queued items, options, pick
+Then start its dig at once on Fable 5.2. Send its brief with SendMessage to an idle worker tab the maintainer opened (ListAgents), and ask it to work as the `dig` agent file says. No tmux, and never the Agent tool, which runs `fable` as 5.1 (the maintainer, 2026-11-10). It writes the facts, cause, queued items, options, pick
 and questions in a "## Dig" section at the end of that file, and nowhere else (2026-11-03). Its questions wait for the
 topic's turn. Before running /handover, wait for the digs still running.
 

@@ -214,12 +214,16 @@ refusal, a new criterion, a review fix).
 **Read the team's ticket rules first.** The part "Creating a ticket (write-ticket)" of the `ticket-workflow` skill's
 `TEAM.md` has the title tags, the type, the team fields and the labels of the team's tickets. Read it before you create
 a ticket. No such part, or it is empty: ask your user and write the answer there. Never guess a tag, a field or a label.
+Why: a ticket was created with a sibling's title form, without the tags the team's rules ask for, and had to be renamed.
 
 ```bash
 prw jira create <body.md> \
   --project <KEY> --type Task --like <recent sibling> --parent <epic> --relates <KEY>,<KEY> [--dry-run]
 ```
 
+- **Parent**: the epic of the ticket the work came from (the one in `--relates`), when the user names none. A sibling
+  copied for fields can have no parent. Why: a follow-up task was created without an epic and the user asked for its
+  related ticket's one.
 - **Project**: the story's key prefix; else the start of `prw config jira_team` ("ABC" of "ABC-Owls"); else ask.
 - **Type: Task** unless the user names another.
 - **Fields come from a recent sibling ticket** (`--like`): same epic, same team. It copies whatever that ticket set

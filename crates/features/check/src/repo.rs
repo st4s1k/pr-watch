@@ -145,19 +145,19 @@ fn read_with(
     }
     behind::fill_missing(&mut pictures, &ran);
     for at in 0..pictures.len() {
+        // The open PR a picture is built on is named at every check: the readers take 0 as "it merged or closed".
+        let sibling = behind::sibling_tip(&pictures, &pictures[at].base);
+        pictures[at].base_pr = sibling.as_ref().map_or(0, |(_, number)| *number);
         if behind::wanted(&pictures[at]) {
             let pic = pictures[at].clone();
-            let (tip, base_pr) = match behind::sibling_tip(&pictures, &pic.base) {
-                Some((tip, number)) => (tip, number),
-                None => (
-                    ask(
-                        format!("{} base", pic.base),
-                        behind::tip_args(&repo.repo, &pic.base),
-                    )
-                    .map(|out| out.trim().to_string())
-                    .unwrap_or_default(),
-                    0,
-                ),
+            let tip = match sibling {
+                Some((tip, _)) => tip,
+                None => ask(
+                    format!("{} base", pic.base),
+                    behind::tip_args(&repo.repo, &pic.base),
+                )
+                .map(|out| out.trim().to_string())
+                .unwrap_or_default(),
             };
             if tip.is_empty() {
                 continue;
@@ -169,7 +169,6 @@ fn read_with(
                 pictures[at].forked = forked;
             }
             pictures[at].tip = tip.chars().take(7).collect();
-            pictures[at].base_pr = base_pr;
         }
     }
     Ok(Read { pictures, names })

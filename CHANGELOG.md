@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A PR built on an open PR names that PR at every check
+
+- **Fixed** A PR of yours built on an open PR now always names that PR. Its card shows "Waits for #N to merge"
+  and is not ready. `prw review self-start` prints `base PR: #N is still open`.
+- **Fixed** Before, a green or pending Stale main check dropped the name. The review then said the base PR
+  "merged or closed", and the card looked ready.
+
 ## v1.338.0 · 2026-11-10
 
 ### Chat on the opened My tickets row

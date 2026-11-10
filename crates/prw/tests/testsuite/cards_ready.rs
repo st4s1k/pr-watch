@@ -5,12 +5,15 @@ use crate::common;
 use common::ghworld::{node, open_prs};
 use common::server::Server;
 use common::ticketworld::T0;
-use common::PRW;
+use common::{World, PRW};
 use serde_json::{json, Value};
 use testkit::Sandbox;
 
 const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
     "auto_review": {"on": false}}"#;
+/// The same with reviews on, so a review of your own PR can be asked for.
+const REVIEWS: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
+    "auto_review": {"on": true, "mine": {"on": false}, "at_once": {"prs": 1, "mine": 1}}}"#;
 
 fn missing(status: &Value, number: u64) -> Vec<(&str, &str, &str)> {
     let card = status["myPrs"]
@@ -217,4 +220,55 @@ fn the_call_row_links_the_first_open_comment_with_and_more_for_the_rest() {
         json!({"text": "ANN's comment and 1 more", "url": "https://github.com/acme/orders/pull/167#t-1"}),
         "{call}"
     );
+}
+
+/// The repo's Stale main check, green: the check reads no compare for such a PR.
+fn green_stale_main() -> Value {
+    json!({"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
+        {"context": "Stale main", "state": "SUCCESS", "description": "Checks run on the latest main"}
+    ]}}}}]})
+}
+
+#[test]
+fn a_pr_built_on_an_open_pr_names_it_with_a_green_stale_main_check() {
+    let w = World::new(REVIEWS);
+    let s = &w.s;
+    let on_top = json!({"baseRefName": "feature/x-401", "commits": green_stale_main()});
+    open_prs(
+        s,
+        &[
+            (
+                401,
+                node(401, "me", "Under", json!({"commits": green_stale_main()})),
+            ),
+            (402, node(402, "me", "ORD-5 On top", on_top)),
+        ],
+    );
+    for words in [&["check", "--once"][..], &["review-mine", "orders", "402"]] {
+        let run = s.prw_with(&[("PRW_NOW", T0)], "", words);
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+    let start = s.prw_with(
+        &[
+            ("PRW_NOW", T0),
+            ("PR_WATCH_BACKGROUND", "ORD-5-orders-402-review"),
+        ],
+        "",
+        &["review", "self-start", "orders", "402"],
+    );
+    assert!(
+        start.out.contains("base PR: #401 is still open\n"),
+        "{}{}",
+        start.out,
+        start.err
+    );
+    let server = Server::start(s, &[("PRW_NOW", T0)]);
+    let status = server.api("GET", "/api/status", &json!({})).json();
+    assert_eq!(
+        missing(&status, 402),
+        [("base", "Waits for #401 to merge", "#401")]
+    );
+    let card = &status["myPrs"].as_array().unwrap()[1];
+    assert_eq!(card["staleMain"]["state"], "green", "{card}");
+    assert_ne!(card["ready"]["ready"], true, "{card}");
 }

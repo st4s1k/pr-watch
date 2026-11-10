@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A fix session can read the verify-changes skill
+- **Fixed** A fix session can now read the verify skills. Before, its Read of `~/.claude/skills/verify-changes/SKILL.md`
+  was refused as outside its folders, and it went on without the build and test rules.
+
 ## v1.337.0 · 2026-11-10
 
 ### One Start on the story row starts its subtasks and leaves the sprint as it is

@@ -5948,7 +5948,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   as before. A subtask's story is what moves (Jira keeps a subtask in its story's sprint). A failed move is one line
   in Errors and is tried again at the next check; the start goes on. Why: the maintainer asked why API-4934 (Sprint 22,
   future) was not started, said "ok" to the card saying why, then: "when I hit Start I want sprint to change in ticket
-  to current".
+  to current". Replaced on 2026-11-10: the sprint is no longer moved (see "One Start on the story row").
+- **One Start on the story row starts the story and its subtasks, and leaves the sprint as it is (2026-11-10).**
+  Start sits on the story row only. Subtask rows lose it and show their place in the order ("1st", "2nd", "next"),
+  then their session words once running. The press moves the story to In Progress. Its subtasks then start one at a
+  time as "Start on a ticket" says: blockers, then rank, the next when the previous PR opens. The sprint is never
+  moved. The story card gets Stop, which halts the chain. Why: the maintainer, "I want a story level start, that moves
+  the ticket in progress and starts implementing subtasks", then "without moving into sprint". API-5082 is in a
+  future sprint, and its subtask Start did nothing (dev/topics/images/subtask-start-mockup-1.png).
 - **My PRs and My tickets jump to each other with a button, and the card you land on lights up (2026-10-23).** On
   My tickets, a row whose ticket runs on My PRs holds "My PRs" in its button slot (where Start, Resume and Build it
   sit), closed or open, and "Steps" (the ticket's map, until now "Map ›") beside it; at phone width (620 px and

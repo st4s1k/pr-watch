@@ -23,7 +23,8 @@ export function itemOf(text: string): Item | null {
 }
 
 // The same title, however its spaces fall
-export const sameTitle = (a: string, b: string) => plain(a).trim().replace(/\s+/g, ' ') === plain(b).trim().replace(/\s+/g, ' ')
+export const sameTitle = (a: string, b: string) => flat(a) === flat(b)
+const flat = (t: string) => plain(t.replace(/`|\*\*/g, '')).trim().replace(/\s+/g, ' ')   // no backticks, ** or end dots, one space
 
 // An inbox item (its bold title first, no number; a "- " before it dropped) as the runner puts it in a list
 // (queuefile.block_of), or null

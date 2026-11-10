@@ -128,5 +128,10 @@ fn a_lock_on_a_merged_pr_is_dropped() {
 fn a_lock_that_is_active_is_dismissed_once() {
     let (s, code) = ended_with(vec![], "open");
     assert_eq!(code, 0);
+    // Under load `end-pass` answers before its posting program has dismissed: wait for it.
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while dismissals(&s) == 0 && std::time::Instant::now() < until {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
     assert_eq!(dismissals(&s), 1);
 }

@@ -1,7 +1,8 @@
 // After /settle the chat clears and sends "resume", inside Claude Code: no key is typed into a terminal, so a half
 // typed message stays in the box (the maintainer, 2026-11-05: "Now, in tools"; dev/topics/done/settle-types-into-draft.md).
 // `prw-dev settle stop` decides (it takes /settle's flag once and prints clear) and `settle resume` decides (it prints
-// resume once per chat start, however many handlers ask: dev/topics/double-resume.md); this mod only does what they say.
+// resume once per clear of the dev chat, by the grant its start hook leaves, however many handlers ask:
+// dev/topics/double-resume.md, resume-missing.md); this mod only does what they say.
 // The one TypeScript file outside the board: DECISIONS "Rust for everything but UI" (2026-11-05 line) lets a mod be it.
 // A worker task (prw-dev worker, workertab.rs): a peer's message whose first line is `worker: effort=<level>` is taken
 // before Claude reads it; the tab runs /clear, then /effort, then gets the rest as a fresh chat's first message. A busy
@@ -93,7 +94,7 @@ export function register(on: On) {
           return
         }
         try {
-          const out = await $.process.run([`${tools}/board-window/target/release/prw-dev`, 'settle', 'resume', tools, id, e.session_title ?? ''])
+          const out = await $.process.run([`${tools}/board-window/target/release/prw-dev`, 'settle', 'resume', tools, id])
           if (out.stdout.trim() === 'resume') await $.prompt.submit({ text: 'resume' })
         } catch {
           // no program, no resume

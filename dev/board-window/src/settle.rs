@@ -1,4 +1,5 @@
-// `prw-dev settle save|usage: prw-dev settle save|stop|resume <tools> [session id] [session name] <tools>`: the save of /handover (skills/handover/SKILL.md), which /settle ends with. The maintainer
+// `prw-dev settle save|stop|resume <tools> [session id]`: the save of /handover (skills/handover/SKILL.md), which
+// /settle ends with. The maintainer
 // (2026-11-01): "a single command that does handover+clear+resume", "we don't need to clear based on chat size, but
 // based on topic lifecycle, then persist the decisions before clear"; "Lessons become checks".
 //
@@ -8,15 +9,18 @@
 //                           topic it came from, when set); else the hand-over, the lessons' table, the done topic, the flag
 //     settle stop <tools>   run at each reply's end by the settle mod (dev/settle-mod): only when the flag is there, it
 //                           drops it and prints clear; the mod then runs /clear (no key is typed)
-//     settle resume <tools> <session id> <session name>
-//                           run at each start after a clear: prints resume once per session id, however many
-//                           handlers ask at once (create-new is atomic), and only for the dev chat (its name,
-//                           devchat::NAME); the mod then sends "resume"
+//     settle resume <tools> <session id>
+//                           run by the mod at each start after a clear: prints resume only when it takes the grant
+//                           `topics start` left for that session id (the dev chat's clear only), waiting up to 2 s
+//                           for it; of handlers asking at once one takes it; the mod then sends "resume". A word
+//                           after the id (a mod loaded before 2026-11-10 passes the chat's name) is ignored
+//     state/settle-resume.log  one line per grant and per ask
 use crate::topics;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Read;
 use std::path::Path;
+use std::time::Duration;
 
 /// The topic as /settle hands it over; a mistyped field is refused, never dropped
 #[derive(Serialize, Deserialize)]
@@ -56,8 +60,10 @@ pub enum Fix {
 
 const FLAG: &str = "state/.settle-clear";
 const STALE_SECS: u64 = 300; // a flag older than this (its reply never ended) clears nothing
-const RESUMED: &str = "state/.settle-resumed"; // one empty file per session id that has had its resume
-const RESUMED_KEEP_SECS: u64 = 600; // a second ask for the same start comes within moments; older files are swept
+const GRANTS: &str = "state/.settle-grant"; // one empty file per session id whose clear may have its resume
+const LOG: &str = "state/settle-resume.log"; // each grant and each ask, so a missed resume is read, not dug
+const GRANT_WAIT_MS: u64 = 2000; // the maintainer (2026-11-10): "Yes, wait up to 2 s"; the hook runs in its own process
+const GRANT_STEP_MS: u64 = 50;
 const TABLE: &str = "| Rule | Enforced by | The past mistake |\n|---|---|---|\n";
 
 /// A point is `path[:line|#anchor]`, no spaces, its file there under the repo
@@ -201,22 +207,45 @@ fn stop(tools: &Path) {
     }
 }
 
-/// Run at each start after a clear: true for the first ask of a session id, false for every later one. The file is made
-/// with create-new, so of handlers asking at the same moment exactly one wins
-fn resume(tools: &Path, session: &str) -> bool {
-    let dir = tools.join(RESUMED);
+/// The grant's file of a session id; the id's letters, digits and dashes only, as it names a file
+fn grant_file(tools: &Path, session: &str) -> std::path::PathBuf {
     let name: String = session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
-    let name = if name.is_empty() { "unknown".to_string() } else { name };
-    if fs::create_dir_all(&dir).is_err() {
-        return false;
+    tools.join(GRANTS).join(if name.is_empty() { "unknown".to_string() } else { name })
+}
+
+/// One line of the resume log: the time, the session id, what happened; a log that cannot be written stops nothing
+fn log(tools: &Path, session: &str, what: &str) {
+    use std::io::Write;
+    let line = format!("{} {session} {what}
+", jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S"));
+    if let Ok(mut file) = fs::OpenOptions::new().append(true).create(true).open(tools.join(LOG)) {
+        let _ = file.write_all(line.as_bytes());
     }
-    for old in fs::read_dir(&dir).into_iter().flatten().flatten() {
-        let age = old.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
-        if age.is_some_and(|a| a.as_secs() > RESUMED_KEEP_SECS) {
-            let _ = fs::remove_file(old.path());
+}
+
+/// Left by the start hook (`topics start`) after a clear in the dev chat: that session id may have one resume
+pub fn grant(tools: &Path, session: &str) {
+    let file = grant_file(tools, session);
+    let made = fs::create_dir_all(tools.join(GRANTS)).and_then(|()| fs::write(&file, ""));
+    log(tools, session, if made.is_ok() { "grant left by the start hook" } else { "grant not written" });
+}
+
+/// Run by the mod at each start after a clear: true when it takes the session's grant, waiting a moment for the hook
+/// to leave it. Removing the file is the taking, so of handlers asking at the same moment exactly one wins
+fn resume(tools: &Path, session: &str) -> bool {
+    let file = grant_file(tools, session);
+    let asked = std::time::Instant::now(); // by the clock: a busy Mac stretches each step
+    let took = loop {
+        if fs::remove_file(&file).is_ok() {
+            break true;
         }
-    }
-    fs::OpenOptions::new().write(true).create_new(true).open(dir.join(name)).is_ok()
+        if asked.elapsed() >= Duration::from_millis(GRANT_WAIT_MS) {
+            break false;
+        }
+        std::thread::sleep(Duration::from_millis(GRANT_STEP_MS));
+    };
+    log(tools, session, if took { "asked: resume" } else { "asked: no resume, no grant waiting" });
+    took
 }
 
 pub fn main(args: &[String]) -> i32 {
@@ -237,8 +266,7 @@ pub fn main(args: &[String]) -> i32 {
             0
         }
         (Some("resume"), Some(tools)) => {
-            let dev_chat = args.get(3).is_some_and(|name| name == crate::devchat::NAME);
-            if dev_chat && resume(tools, args.get(2).map_or("", String::as_str)) {
+            if resume(tools, args.get(2).map_or("", String::as_str)) {
                 println!("resume");
             }
             0

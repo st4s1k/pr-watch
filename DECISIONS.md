@@ -6945,6 +6945,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   gone and the open-topics list no longer says the chat takes a topic's name. The notes files of the modes
   (dev/topics/away.md, overnight.md) are never listed as topics. Was: typing "away mode" renamed the chat "away".
   Why: the maintainer, 11:36: "never rename this session, you're pr-watch-dev".
+  Then (2026-11-10): "resume" goes only to the dev chat, and by a grant. The rule came at 16:58 (dc26c930c). Only the
+  session named pr-watch-dev gets a resume after a clear. That fix read the name from the mod's ask, and a mod
+  loaded before it passed none. At 17:55 /settle cleared the dev chat and no resume came for 74 seconds. Now the
+  start hook (`topics start`) leaves a grant for the session id after the dev chat's clear. `settle resume` prints
+  resume only when it takes that grant, and waits up to 2 s for it. The mod passes no name, so a mod of any
+  age works. Each grant and each ask is one line in dev/state/settle-resume.log. Why: the maintainer, quiz "Yes,
+  build now", "Yes, wait up to 2 s" (tools item resume-by-grant).
 - **The devboard is an app a developer installs by choice (2026-11-01, changed 2026-11-06).** Not in dev/setup.sh
   and no release carries it. `board-window app` builds `dev/state/Devboard.dmg` from the clone (the app plus an
   Applications link, as `bin/build-app.sh` does) and installs the app into /Applications, beside PR Watch. /devboard

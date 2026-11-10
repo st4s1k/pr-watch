@@ -9,11 +9,12 @@ const ran = (stdout: string) =>
 const sub = { agentId: 'a' } as never
 const esc = { isAborted: true } as never
 const turn = { answer: '', durationMs: 1, isAborted: false, turnId: 't', reason: 'answer' } as never
-const started = (source: string, id = 's', name = 'pr-watch-dev') => ({ session_id: id, source, session_title: name }) as never
+const started = (source: string, id = 's') => ({ session_id: id, source }) as never
 
 // The mod, interactive, with its engine stubs: what `prw-dev settle stop` prints (in order), the /clear and submit counts.
-// `settle resume <tools> <id> <name>` answers as the program does: resume for the dev chat's first ask of an id, else nothing.
-function world(on: On, prints: string[]) {
+// `settle resume <tools> <id>` answers as the program does: resume for the first ask of an id with a grant, else nothing.
+// `granted`: the ids whose clear was the dev chat's, as the start hook leaves them (none named: every id).
+function world(on: On, prints: string[], granted?: string[]) {
   const seen = {
     argv: [] as string[][], process: 0, clears: [] as string[], submits: [] as string[],
     logs: [] as string[], registered: [] as string[], refuse: false, noProgram: false,
@@ -28,7 +29,7 @@ function world(on: On, prints: string[]) {
     if (seen.noProgram) throw new Error('spawn failed')
     if (e.argv[2] !== 'resume') return ran(prints.shift() ?? '')
     const id = e.argv[4] ?? ''
-    return ran(e.argv[5] !== 'pr-watch-dev' || resumed.has(id) ? '' : (resumed.add(id), 'resume\n'))
+    return ran((granted && !granted.includes(id)) || resumed.has(id) ? '' : (resumed.add(id), 'resume\n'))
   })
   on('command.run', (_$, e) => (seen.clears.push(e.command), {}))
   on('prompt.submit', (_$, e) => (seen.submits.push(e.text), { drop: 'test' }))
@@ -73,18 +74,18 @@ test('a clear submits resume', async ($, on) => {
   expect(seen.submits).toEqual(['resume'])
 })
 
-test('a clear in a tab of another name, or of none, submits nothing', async ($, on) => {
-  const { seen, clock } = world(on, [])
+test('a clear with no grant (a tab of another name, or of none) submits nothing', async ($, on) => {
+  const { seen, clock } = world(on, [], [])
   on('classic.SessionStart', () => ({}))
   await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
-  await $.classic.SessionStart(started('clear', 'a', 'temp-worker-1'))
+  await $.classic.SessionStart(started('clear', 'a'))
   await clock.advance(500)
-  await $.classic.SessionStart({ session_id: 'b', source: 'clear' } as never)
+  await $.classic.SessionStart(started('clear', 'b'))
   await clock.advance(500)
   expect(seen.submits).toEqual([])
   expect(seen.argv).toEqual([
-    ['/clone/dev/board-window/target/release/prw-dev', 'settle', 'resume', '/clone/dev', 'a', 'temp-worker-1'],
-    ['/clone/dev/board-window/target/release/prw-dev', 'settle', 'resume', '/clone/dev', 'b', ''],
+    ['/clone/dev/board-window/target/release/prw-dev', 'settle', 'resume', '/clone/dev', 'a'],
+    ['/clone/dev/board-window/target/release/prw-dev', 'settle', 'resume', '/clone/dev', 'b'],
   ])
 })
 

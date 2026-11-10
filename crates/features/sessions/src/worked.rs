@@ -5,12 +5,11 @@
 //! session and ticket, so time is posted once.
 use serde_json::{json, Value};
 
-use prw_core::jira::{Fail, Jira};
+use prw_core::jira::{Fail, Jira, Worklog, Wrote};
 use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::{keep, log};
 use prw_errors::Report;
-use prw_jira::Wrote;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_usage::units::log_of;
@@ -150,9 +149,13 @@ fn post(
         return Ok(false);
     }
     let comment = format!("Worked by {} ({})", session.id, session.kind);
-    let request = prw_jira::worklog_body(share, began, &comment);
+    let work = Worklog {
+        seconds: share,
+        began,
+        comment: &comment,
+    };
     // the post reads the worklogs first: time Jira has already (a mark that failed, a kill) is not posted again
-    if let Wrote::AlreadyThere(id) = prw_jira::post_worklog(jira, key, &request)? {
+    if let Wrote::AlreadyThere(id) = jira.log_work(key, &work)? {
         log::action(&format!(
             "{}: the {share}s on {key} are in Jira already (worklog {id})",
             session.id

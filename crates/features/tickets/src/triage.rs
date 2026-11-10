@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::Duration;
 
-use prw_core::jira::Jira;
+use prw_core::jira::{adf, Jira};
 use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::turn::{self, Turn};
@@ -125,7 +125,7 @@ fn describe(row: &Value) -> String {
         "- {}: {}\n  {}",
         key(row),
         row["title"].as_str().unwrap_or(""),
-        prw_jira::plain(&row["descriptionDoc"])
+        adf::plain(&row["descriptionDoc"])
     )
 }
 
@@ -138,10 +138,7 @@ fn prompt(story: &Story, due: &[&Value], rules: &str) -> String {
     let due: Vec<String> = due.iter().map(|one| describe(one)).collect();
     ASK.replace("{story}", key(story.head))
         .replace("{title}", story.head["title"].as_str().unwrap_or(""))
-        .replace(
-            "{description}",
-            &prw_jira::plain(&story.head["descriptionDoc"]),
-        )
+        .replace("{description}", &adf::plain(&story.head["descriptionDoc"]))
         .replace("{due}", &due.join("\n"))
         .replace("{siblings}", &siblings.join("\n"))
         .replace("{rules}", rules)

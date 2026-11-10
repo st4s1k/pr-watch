@@ -1,5 +1,5 @@
 //! What a chat reads of Jira: `read board [open|<words>]` and `read ticket <KEY>`. Reads only.
-use prw_core::jira::Jira;
+use prw_core::jira::{adf, Jira};
 use prw_core::settings;
 use prw_core::wire::{usage, Failure};
 use serde_json::json;
@@ -87,7 +87,7 @@ pub fn ticket(state_dir: &Path, key: &str) -> Result<String, Failure> {
         "{key} · {}\nstatus: {}\n\n{}\n",
         fields["summary"].as_str().unwrap_or(""),
         fields["status"]["name"].as_str().unwrap_or(""),
-        prw_jira::plain(&fields["description"]).trim()
+        adf::plain(&fields["description"]).trim()
     );
     out.push_str("\nsubtasks:\n");
     for sub in fields["subtasks"].as_array().into_iter().flatten() {
@@ -124,7 +124,7 @@ pub fn ticket(state_dir: &Path, key: &str) -> Result<String, Failure> {
         out.push_str(&format!(
             "  {}: {}\n",
             comment["author"]["displayName"].as_str().unwrap_or(""),
-            prw_jira::plain(&comment["body"]).trim()
+            adf::plain(&comment["body"]).trim()
         ));
     }
     Ok(out)

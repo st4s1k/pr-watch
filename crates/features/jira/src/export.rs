@@ -5,11 +5,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::Git;
-use prw_core::jira::Jira;
+use prw_core::jira::{adf, Jira};
 use prw_core::wire::{usage, Failure, Reply};
 use prw_core::{home, settings};
 
-use crate::{adf, failure, filing, open, xml};
+use crate::{failure, filing, open, xml};
 
 /// The issue's XML export, checked to be the issue's.
 pub fn xml_of(jira: &Jira, key: &str) -> Result<String, Failure> {

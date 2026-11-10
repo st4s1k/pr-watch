@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
 use prw_core::github::Github;
+use prw_core::jira::adf;
 use prw_core::session::client;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
@@ -139,7 +140,7 @@ fn story_text(rows: &[&Value], row: &Value) -> String {
             pick::own_text(
                 story["title"].as_str().unwrap_or(""),
                 &texts(&story["components"]),
-                &prw_jira::plain(&story["descriptionDoc"]),
+                &adf::plain(&story["descriptionDoc"]),
             )
         })
         .unwrap_or_default()
@@ -158,7 +159,7 @@ fn texts(list: &Value) -> Vec<&str> {
 pub fn pick_repo(state_dir: &Path, conn: &Connection, row: &Value) -> String {
     let watched = settings::watched(state_dir);
     let names: Vec<&str> = watched.iter().map(|repo| repo.name.as_str()).collect();
-    let text = prw_jira::plain(&row["descriptionDoc"]);
+    let text = adf::plain(&row["descriptionDoc"]);
     let title = row["title"].as_str().unwrap_or("");
     let own = pick::own_text(title, &texts(&row["components"]), &text);
     let story = story_text(&read::all(&read::kept(conn)), row);

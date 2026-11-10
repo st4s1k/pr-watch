@@ -5,7 +5,7 @@
 //! unseen. Both answer (status, {ok, message, ...}); a Jira that refuses or fails leaves the draft as it is.
 use std::path::Path;
 
-use prw_core::jira::{Fail, Jira};
+use prw_core::jira::{adf, Fail, Jira};
 use prw_core::session::client;
 use prw_core::store::Connection;
 use prw_errors::Report;
@@ -340,7 +340,7 @@ pub fn update(
         let now_in_jira = jira.get(&format!("/rest/api/3/issue/{key}"))?["fields"].clone();
         if now_in_jira["updated"] != found["before"]["updated"] {
             let again = json!({"summary": now_in_jira["summary"], "updated": now_in_jira["updated"],
-                "body": prw_jira::plain(&now_in_jira["description"]).trim()});
+                "body": adf::plain(&now_in_jira["description"]).trim()});
             let _ = draft::update(conn, chat, |one| one["before"] = again);
             return Ok(Some(answer(
                 409,

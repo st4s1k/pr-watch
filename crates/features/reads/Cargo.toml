@@ -8,7 +8,6 @@ publish.workspace = true
 
 [dependencies]
 prw-core.workspace = true
-prw-jira.workspace = true
 serde_json.workspace = true
 
 [lib]

@@ -1,20 +1,22 @@
 //! `prw jira worklog <KEY> <time> [--comment <text>] [--started <time>] [--dry-run]`: time logged on a ticket by hand,
-//! for a correction. PR Watch logs a session's own time by itself (`prw_sessions::worked`) through `post` here.
+//! for a correction. PR Watch logs a session's own time by itself (`prw_sessions::worked`). Both post through
+//! `Jira::log_work`; this one fills the comment's mentions first, so it hands over the finished request
+//! (`Jira::log_request`).
 use std::path::Path;
 
 use prw_core::clock;
-use prw_core::jira::{Fail, Jira};
+use prw_core::jira::{Worklog, Wrote};
 use prw_core::wire::{usage, Args, Failure, Reply};
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::mention::Mentions;
-use crate::{adf::plain, create, failure, open, Wrote};
+use crate::{create, failure, open};
 
 const UNIT: [(char, i64); 3] = [('h', 3600), ('m', 60), ('s', 1)];
 const SHAPE: &str = "the time is written 90m, 1h 30m or a number of seconds";
 
 /// The seconds `text` says: `90m`, `1h 30m`, `2h`, `45s`, or a plain number of seconds. At least one second.
-pub fn seconds_of(text: &str) -> Result<i64, Failure> {
+fn seconds_of(text: &str) -> Result<i64, Failure> {
     let wrong = || usage(format!("{text:?} is not a time: {SHAPE}"));
     let words: Vec<&str> = text.split_whitespace().collect();
     let parts: Vec<i64> = match words.as_slice() {
@@ -40,65 +42,6 @@ pub fn seconds_of(text: &str) -> Result<i64, Failure> {
     Ok(total)
 }
 
-/// Jira's time shape for `secs`: `2026-11-04T10:00:00.000+0000`.
-pub fn started(secs: i64) -> String {
-    format!("{}.000+0000", clock::stamp(secs).trim_end_matches('Z'))
-}
-
-/// The worklog's request body.
-pub fn body(seconds: i64, began: i64, comment: &str) -> Value {
-    let mut body = json!({"timeSpentSeconds": seconds, "started": started(began)});
-    if !comment.is_empty() {
-        body["comment"] = create::markdown_to_adf(comment);
-    }
-    body
-}
-
-/// The instant of a Jira time (`2026-11-04T10:00:00.000+0100`), whatever zone Jira shows it in.
-fn instant(text: &str) -> Option<i64> {
-    let secs = clock::parse(&format!("{}Z", text.get(..19)?))?;
-    let zone = text.get(23..)?;
-    let (sign, digits) = match zone.split_at_checked(1)? {
-        ("+", digits) => (1, digits),
-        ("-", digits) => (-1, digits),
-        _ => return None,
-    };
-    let (hours, minutes): (i64, i64) = (
-        digits.get(..2)?.parse().ok()?,
-        digits.get(2..4)?.parse().ok()?,
-    );
-    Some(secs - sign * (hours * 3600 + minutes * 60))
-}
-
-/// The id of a worklog on `key` that begins when the request's begins and says the same words: the time is there.
-fn logged(jira: &Jira, key: &str, request: &Value) -> Result<Option<String>, Fail> {
-    let listed = jira.get(&format!("/rest/api/3/issue/{key}/worklog"))?;
-    let (began, words) = (
-        request["started"].as_str().and_then(instant),
-        plain(&request["comment"]),
-    );
-    Ok(listed["worklogs"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|one| {
-            one["started"].as_str().and_then(instant) == began
-                && plain(&one["comment"]).trim() == words.trim()
-        })
-        .map(|one| one["id"].as_str().unwrap_or_default().to_string()))
-}
-
-/// Posts a worklog on `key`, unless one with the same start and words is there: Jira has no key to make a repeat safe.
-pub fn post(jira: &Jira, key: &str, request: &Value) -> Result<Wrote, Fail> {
-    if let Some(id) = logged(jira, key, request)? {
-        return Ok(Wrote::AlreadyThere(id));
-    }
-    let said = jira.post(&format!("/rest/api/3/issue/{key}/worklog"), request)?;
-    Ok(Wrote::Posted(
-        said["id"].as_str().unwrap_or_default().to_string(),
-    ))
-}
-
 pub fn run(state_dir: &Path, args: &Args, key: &str, time: &str) -> Reply {
     let seconds = seconds_of(time)?;
     let now = clock::now();
@@ -110,11 +53,17 @@ pub fn run(state_dir: &Path, args: &Args, key: &str, time: &str) -> Reply {
         })?,
         None => now - seconds,
     };
-    let mut request = body(seconds, began, args.flag("--comment").unwrap_or_default());
+    let comment = create::unwrap(args.flag("--comment").unwrap_or_default());
+    let work = Worklog {
+        seconds,
+        began,
+        comment: &comment,
+    };
+    let mut request = work.body();
     let dry = |request: &Value| {
         format!(
             "POST /rest/api/3/issue/{key}/worklog\ntimeSpentSeconds: {seconds}\nstarted: {}\n{}\n",
-            started(began),
+            work.started(),
             serde_json::to_string_pretty(request).unwrap_or_default()
         )
     };
@@ -128,7 +77,7 @@ pub fn run(state_dir: &Path, args: &Args, key: &str, time: &str) -> Reply {
     if args.has("--dry-run") {
         return Ok(dry(&request));
     }
-    Ok(match post(&jira, key, &request).map_err(failure)? {
+    Ok(match jira.log_request(key, &request).map_err(failure)? {
         Wrote::Posted(id) => format!("200 {id} {seconds}s on {key}\n"),
         Wrote::AlreadyThere(id) => format!("Already there {id} {seconds}s on {key}\n"),
     })

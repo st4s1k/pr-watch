@@ -6,7 +6,7 @@ use std::path::Path;
 
 use prw_chat::spec::{NEW_TICKET, TICKET};
 use prw_chat::store::{self, Chat, ENDED};
-use prw_core::jira::Jira;
+use prw_core::jira::{adf, Jira};
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
 use serde_json::{json, Value};
@@ -146,7 +146,7 @@ fn edit(
         .map_err(|fail| usage(format!("could not read {key}: {}", plan::failed(fail))))?["fields"]
         .clone();
     let before = json!({"summary": read["summary"].as_str().unwrap_or(""), "updated": read["updated"].as_str().unwrap_or(""),
-        "body": prw_jira::plain(&read["description"]).trim()});
+        "body": adf::plain(&read["description"]).trim()});
     draft::update(conn, &chat.id, |found| {
         let other = found["mode"] == "edit" && found["key"] != key;
         found["mode"] = json!("edit");

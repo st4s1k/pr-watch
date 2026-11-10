@@ -2,7 +2,7 @@
 //! or the ended one goes on with it (`claude --resume`, the same conversation). Every check reads the comments of the
 //! tickets building, testing, in a PR or finishing; the first read only marks what is there. Your own comments (the
 //! status comment) never count. A comment not told because the session did not take it is told at the next check.
-use prw_core::jira::Jira;
+use prw_core::jira::{adf, Jira};
 use prw_core::keep;
 use prw_core::store::Connection;
 use serde_json::Value;
@@ -28,7 +28,7 @@ fn line(comment: &Value) -> String {
         comment["author"]["displayName"]
             .as_str()
             .unwrap_or("Someone"),
-        prw_jira::plain(&comment["body"]).trim()
+        adf::plain(&comment["body"]).trim()
     )
 }
 

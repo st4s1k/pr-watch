@@ -123,9 +123,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: the maintainer: "when I click outside the settings popup I want to see a save button as well, cause it's a
   long settings popup ... to scroll down to the bottom and save"; 2026-10-13: "when I save, I don't want to close the
   settings window".
-- **Settings is in sections with a sidebar.** General, GitHub, Checking, Automation, Reviews, Repos & rules, Jira, Updates,
-  Claude Code, Phone, then Advanced apart; Reference repos are in Repos & rules, under the watched repos, and Jira
-  holds only the Jira site, the Jira team and the tickets folder; one section at a time, a search over all of them, one line of help per
+- **Settings is in sections with a sidebar.** General, GitHub, Checking, Automation, Reviews, Usage, My PRs, Tickets,
+  Repos & rules, Jira, Updates, Claude Code, Phone, then Advanced apart; Reference repos are in Repos & rules, under the
+  watched repos. Jira holds only the Atlassian login: site, work email, API token and Jira team. Tickets holds what PR
+  Watch does with tickets, the tickets folder too. A second planning platform would get its own login tab next to
+  Jira, as GitHub has. Why: the maintainer, 2026-11-10, asked whether Tickets and Jira should merge in case another
+  planning platform comes, kept the two tabs and said no other platform is planned. One section at a time, a search over all of them, one line of help per
   field with More, the Save bar pinned with the sections it changes. Below 700 px: the list of sections (each with a
   line of what it holds), then one section with "‹ Settings" back. `#settings/<section or key>` opens there.
   Why: the maintainer: "anything about improving the layout of the settings to be more intuitive?", picked the

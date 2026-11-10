@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The session kind is one type in the core
+
+- **Changed** Nothing changes for you, only the code. A session's kind (`review`, `fix`, `plan` and the rest) is now
+  one type in the core, not text in seven crates.
+- **Changed** Six crates no longer depend on the guard. Stored rows keep the same kind words.
+
 ## v1.337.1 · 2026-11-10
 
 ### A fix session can read the verify-changes skill

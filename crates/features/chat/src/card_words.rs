@@ -2,6 +2,7 @@
 //! card. Only the chat's own session runs them. Reading is free; telling goes through `ask`.
 use std::path::Path;
 
+use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
 
@@ -52,10 +53,10 @@ pub fn run(
                     "this chat reads the sessions of its card; it does not message them",
                 ));
             }
-            match member.record.kind.as_str() {
-                "review" => return Err(usage(format!("{} is a private review, which holds a lock on GitHub: it is never messaged", member.record.id))),
-                "fix" => return Err(usage(format!("{} hears only about its own findings and comments, from PR Watch; ask the story's session, or hand the change through PR Watch", member.record.id))),
-                _ => {}
+            match member.record.kind {
+                Kind::Review => return Err(usage(format!("{} is a private review, which holds a lock on GitHub: it is never messaged", member.record.id))),
+                Kind::Fix => return Err(usage(format!("{} hears only about its own findings and comments, from PR Watch; ask the story's session, or hand the change through PR Watch", member.record.id))),
+                Kind::Plan | Kind::Build | Kind::Conflict | Kind::Check | Kind::Chat | Kind::Mine => {}
             }
             if member.record.state == "ended" {
                 return Err(usage(format!(

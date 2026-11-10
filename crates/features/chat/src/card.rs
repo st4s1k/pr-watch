@@ -3,6 +3,7 @@
 //! neither are your own sessions.
 use std::fs;
 
+use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_sessions::record::{self, Record};
 use serde_json::Value;
@@ -23,7 +24,7 @@ pub struct Member {
     pub record: Record,
 }
 
-const KINDS: [&str; 4] = ["plan", "build", "fix", "review"];
+const KINDS: [Kind; 4] = [Kind::Plan, Kind::Build, Kind::Fix, Kind::Review];
 
 fn on_card(record: &Record, card: &Card) -> bool {
     card.ids.contains(&record.id)
@@ -37,13 +38,15 @@ fn number_of(record: &Record) -> &str {
 
 /// A member's role: `fix#<n>`, `review#<n>`, `story`, or `story@<repo>` for a story session after the first.
 fn role(record: &Record, stories: usize) -> String {
-    match record.kind.as_str() {
-        "fix" => format!("fix#{}", number_of(record)),
-        "review" => format!("review#{}", number_of(record)),
-        _ => match record.repo() {
-            repo if stories > 1 && !repo.is_empty() => format!("story@{repo}"),
-            _ => "story".to_string(),
-        },
+    match record.kind {
+        Kind::Fix => format!("fix#{}", number_of(record)),
+        Kind::Review => format!("review#{}", number_of(record)),
+        Kind::Plan | Kind::Build | Kind::Conflict | Kind::Check | Kind::Chat | Kind::Mine => {
+            match record.repo() {
+                repo if stories > 1 && !repo.is_empty() => format!("story@{repo}"),
+                _ => "story".to_string(),
+            }
+        }
     }
 }
 
@@ -53,26 +56,24 @@ pub fn members(conn: &Connection, chat: &Chat, card: &Card) -> Vec<Member> {
         .unwrap_or_default()
         .into_iter()
         .filter(|record| {
-            record.id != chat.session
-                && KINDS.contains(&record.kind.as_str())
-                && on_card(record, card)
+            record.id != chat.session && KINDS.contains(&record.kind) && on_card(record, card)
         })
         .collect();
     // a plan that went on as a build shares its conversation: the build stands for both
     let goes_on: Vec<String> = found
         .iter()
-        .filter(|one| one.kind == "build")
+        .filter(|one| one.kind == Kind::Build)
         .map(|one| one.claude.clone())
         .collect();
     found.retain(|one| {
-        one.kind == "build" || one.claude.is_empty() || !goes_on.contains(&one.claude)
+        one.kind == Kind::Build || one.claude.is_empty() || !goes_on.contains(&one.claude)
     });
     found.sort_by_key(|record| std::cmp::Reverse(record.began));
     let mut stories = 0;
     found
         .into_iter()
         .map(|record| {
-            if !matches!(record.kind.as_str(), "fix" | "review") {
+            if !matches!(record.kind, Kind::Fix | Kind::Review) {
                 stories += 1;
             }
             let role = role(&record, stories);
@@ -180,7 +181,7 @@ mod tests {
     fn story(id: &str) -> Record {
         Record {
             id: id.into(),
-            kind: "build".into(),
+            kind: Kind::Build,
             key: "API-5121".into(),
             folder: "/s/checkouts/tickets/trading-API-5121".into(),
             ..Record::default()

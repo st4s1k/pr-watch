@@ -10,6 +10,7 @@ use std::path::Path;
 
 use prw_core::keep;
 use prw_core::log;
+use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_errors::Report;
 use prw_pr::engine::PR;
@@ -27,7 +28,7 @@ struct Reviewed {
 
 fn reviewed(conn: &Connection, session: &str) -> Option<Reviewed> {
     let review: Record = record::get(conn, session).ok()??;
-    if review.kind != "review" {
+    if review.kind != Kind::Review {
         return None;
     }
     let picture: Picture =

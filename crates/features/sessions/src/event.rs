@@ -112,7 +112,7 @@ pub fn apply(state_dir: &Path, id: &str, word: &str, input: &str) -> Result<Stri
     };
     record::change(&mut conn, id, &change, at)?;
     if word == "tool" {
-        did::keep(&mut conn, (id, &session.kind), &hook, at)?;
+        did::keep(&mut conn, (id, session.kind), &hook, at)?;
     }
     if word == "stop" && record::done_since(&conn, &session)? {
         end::close(&mut conn, state_dir, &session)?;

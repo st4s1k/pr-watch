@@ -5,6 +5,7 @@
 //! them; Start looks at the branches again when it is pressed).
 use std::path::Path;
 
+use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_sessions::record;
 use serde_json::{json, Value};
@@ -22,7 +23,7 @@ pub(crate) fn labeled(label: &str) -> Value {
 pub fn no_session(conn: &Connection, key: &str) -> bool {
     record::all(conn).is_ok_and(|all| {
         all.iter()
-            .all(|one| one.key != key || !["plan", "build", "mine"].contains(&one.kind.as_str()))
+            .all(|one| one.key != key || !matches!(one.kind, Kind::Plan | Kind::Build | Kind::Mine))
     })
 }
 

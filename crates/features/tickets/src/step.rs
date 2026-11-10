@@ -3,6 +3,7 @@ use prw_core::states;
 
 use crate::event::StepEvent;
 use crate::work;
+use prw_core::session::Kind;
 use prw_core::table::{build, Move, Owner, Rule, StateDef, TableDef, Who};
 
 states!(Step {
@@ -32,14 +33,19 @@ const fn waits(id: &'static str, word: &'static str, owner: Owner, limit: Option
 
 fn def(state: Step) -> StateDef {
     match state {
-        Step::Read => waits("read", "Reading", Owner::Session("plan"), Some(60)),
-        Step::Plan => waits("plan", "Planning", Owner::Session("plan"), Some(60)),
+        Step::Read => waits("read", "Reading", Owner::Session(Kind::Plan), Some(60)),
+        Step::Plan => waits("plan", "Planning", Owner::Session(Kind::Plan), Some(60)),
         Step::Waits => waits("waits", "Waits for a subtask", Owner::App, None),
         Step::PlanReady => waits("plan_ready", "Plan ready", Owner::You, None),
-        Step::Build => waits("build", "Building", Owner::Session("build"), Some(75)),
-        Step::Test => waits("test", "Testing", Owner::Session("build"), Some(60)),
+        Step::Build => waits("build", "Building", Owner::Session(Kind::Build), Some(75)),
+        Step::Test => waits("test", "Testing", Owner::Session(Kind::Build), Some(60)),
         Step::Pr => waits("pr", "PR open", Owner::App, None),
-        Step::Finishing => waits("finishing", "Finishing", Owner::Session("build"), Some(120)),
+        Step::Finishing => waits(
+            "finishing",
+            "Finishing",
+            Owner::Session(Kind::Build),
+            Some(120),
+        ),
         Step::Done => StateDef {
             id: "done",
             word: "Done",

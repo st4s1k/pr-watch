@@ -1,13 +1,14 @@
 //! One record per session in pr-watch.db: who owns it. A job claims its place here before its host starts, in one
 //! write: the PR's session if it has one, else a new place. Nothing else keeps who owns a
 //! session, and a message finds its session by the PR here, never by a name.
+use prw_core::session::Kind;
 use prw_core::store::{self, Connection};
 use rusqlite::{params, OptionalExtension, Row};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Record {
     pub id: String,
-    pub kind: String,
+    pub kind: Kind,
     /// The ticket's own key; a subtask's too. Empty when the job has none.
     pub key: String,
     /// `<repo>#<number>`; empty when the job has no PR yet.
@@ -240,9 +241,9 @@ pub fn story_of(conn: &Connection, ticket: &str) -> Result<Option<Record>, Strin
     if ticket.is_empty() {
         return Ok(None);
     }
-    Ok(live(conn)?.into_iter().find(|session| {
-        ["plan", "build"].contains(&session.kind.as_str()) && session.key == ticket
-    }))
+    Ok(live(conn)?
+        .into_iter()
+        .find(|session| session.kind.on_ticket() && session.key == ticket))
 }
 
 /// The live session that works on `pr`: the live session that holds it, a review session apart (it only reads).
@@ -325,7 +326,7 @@ pub fn done_since(conn: &Connection, record: &Record) -> Result<bool, String> {
 
 /// The record's kind (and job) and folder changed, for a session that goes on as another kind or in another folder:
 /// the ticket's repo moved. `restarted` is cleared so its end starts it again.
-pub fn retarget(conn: &mut Connection, id: &str, kind: &str, folder: &str) -> Result<(), String> {
+pub fn retarget(conn: &mut Connection, id: &str, kind: Kind, folder: &str) -> Result<(), String> {
     let tx = store::write(conn).map_err(broken)?;
     tx.execute(
         "UPDATE sessions SET kind = ?2, job = ?2, folder = ?3, restarted = 0 WHERE id = ?1",
@@ -336,7 +337,7 @@ pub fn retarget(conn: &mut Connection, id: &str, kind: &str, folder: &str) -> Re
 }
 
 /// The record's kind (and job) changed and nothing else: a short pass runs as a review session and is named for its own job.
-pub fn relabel(conn: &mut Connection, id: &str, kind: &str) -> Result<(), String> {
+pub fn relabel(conn: &mut Connection, id: &str, kind: Kind) -> Result<(), String> {
     let tx = store::write(conn).map_err(broken)?;
     tx.execute(
         "UPDATE sessions SET kind = ?2, job = ?2 WHERE id = ?1",

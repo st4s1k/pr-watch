@@ -3,7 +3,7 @@
 //! marked. A session whose terminal is open, or that works on a message since its pass ended, stays.
 use std::path::Path;
 
-use prw_core::session::client;
+use prw_core::session::{client, Kind};
 use prw_core::wire::{refused, Failure};
 use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
@@ -50,7 +50,7 @@ fn held(state_dir: &Path, session: &record::Record, ended: i64) -> bool {
 /// session of another kind is held while it works, waits for an approval or for an answer, or has a terminal open;
 /// idle with nothing to wait for, its job has ended.
 pub fn blocked(state_dir: &Path, session: &record::Record, ended: i64) -> Option<&'static str> {
-    if session.kind == "review" {
+    if session.kind == Kind::Review {
         return if busy(session, ended) || fresh(session, ended) {
             Some("working")
         } else {
@@ -84,16 +84,16 @@ pub fn replace(ctx: &mut Ctx, state_dir: &Path, key: &str, id: &str) -> Result<b
     let short = crate::short::of(ctx.conn, key).map(|(kind, _)| kind.noun);
     log::action(&format!(
         "{key}: {id} closed: {}",
-        why_closed(&session.kind, short)
+        why_closed(session.kind, short)
     ));
     Ok(true)
 }
 
 /// What the log says closed a session: a newer review, or the short pass (named) that is about to start.
-fn why_closed(kind: &str, short: Option<&str>) -> String {
+fn why_closed(kind: Kind, short: Option<&str>) -> String {
     match (kind, short) {
-        ("review", Some(noun)) => format!("replaced by the {noun}"),
-        ("review", None) => "replaced by a newer review".into(),
+        (Kind::Review, Some(noun)) => format!("replaced by the {noun}"),
+        (Kind::Review, None) => "replaced by a newer review".into(),
         _ => "its job ended, the review starts".into(),
     }
 }
@@ -130,7 +130,7 @@ pub fn check(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<(), Failure> 
     };
     let Some(session) = record::of_pr(ctx.conn, key)
         .map_err(refused)?
-        .filter(|session| session.kind == "review")
+        .filter(|session| session.kind == Kind::Review)
     else {
         return Ok(());
     };
@@ -152,7 +152,7 @@ pub fn check(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<(), Failure> 
 /// `check` for every PR whose private pass ended and whose session still runs.
 pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     for session in record::live(ctx.conn).map_err(refused)? {
-        if session.kind == "review" && !session.pr.is_empty() {
+        if session.kind == Kind::Review && !session.pr.is_empty() {
             check(ctx, state_dir, &session.pr)?;
         }
     }
@@ -166,14 +166,17 @@ mod tests {
     #[test]
     fn a_closed_review_window_names_what_replaced_it() {
         assert_eq!(
-            why_closed("review", Some("failing-check pass")),
+            why_closed(Kind::Review, Some("failing-check pass")),
             "replaced by the failing-check pass"
         );
         assert_eq!(
-            why_closed("review", Some("conflict pass")),
+            why_closed(Kind::Review, Some("conflict pass")),
             "replaced by the conflict pass"
         );
-        assert_eq!(why_closed("review", None), "replaced by a newer review");
-        assert_eq!(why_closed("fix", None), "its job ended, the review starts");
+        assert_eq!(why_closed(Kind::Review, None), "replaced by a newer review");
+        assert_eq!(
+            why_closed(Kind::Fix, None),
+            "its job ended, the review starts"
+        );
     }
 }

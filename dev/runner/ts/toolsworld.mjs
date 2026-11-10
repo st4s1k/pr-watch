@@ -13,6 +13,7 @@ import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { takeCargoLock } from './cargoworld.mjs'
 import { runWithRerun } from './checkparts.mjs'
+import { pageTests } from './covered.ts'
 import { clashWorld } from './clashworld.mjs'
 import { groomOn } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
@@ -195,6 +196,8 @@ export function toolsWorld(f) {
     },
     dirty: () => paths(git(wt, 'status', '--porcelain').stdout ?? ''),
     ahead: (branch) => Number(gitOut(repo, 'rev-list', '--count', `${MAIN}..${branch}`)) || 0,
+    pageTests: () => pageTests(splitLines(gitOut(wt, 'diff', '--name-only', '--no-renames', '--diff-filter=AM',
+      `${MAIN}...HEAD`)), (p) => readText(join(wt, p)) || null),
     onMain: () => gitOk(wt, 'merge-base', '--is-ancestor', MAIN, 'HEAD'),
     ...clashWorld(wt, inTree(), MAIN, pass.say),   // the rebase on main, a clash in the board's version settled
     // the check in two runs, one log: all but the window; then the window's cargo tests, under the cargo lock

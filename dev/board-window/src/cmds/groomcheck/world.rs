@@ -1,10 +1,11 @@
 // What the groom's code check reads, once per run: every live item of every lane (queued, parked, later) with the text of
 // its files, the ids done, the repo's tracked files and the files git shows deleted, and DECISIONS.md's titles.
 use crate::reader::donegit::git;
+use crate::reader::holds::{self, Holds};
 use crate::reader::items::{self, Item};
 use crate::reader::parts;
 use crate::reader::Kept;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -50,6 +51,9 @@ pub struct World {
     pub tracked: HashSet<String>,
     pub gone: HashSet<String>, // files git shows deleted and the repo no longer tracks
     pub decisions: Vec<String>, // each title in bold, as DECISIONS.md writes it
+    pub log: Vec<String>,       // the lines of state/queue.log (none when there is no file)
+    pub holds: Holds,
+    pub waits: BTreeMap<String, String>, // holds.json "waiting" by lane id: the Bugs-first wait, the usage gate's pause
 }
 
 impl World {
@@ -139,5 +143,10 @@ pub fn load(tools: &Path) -> World {
         Err(_) => HashSet::new(), // a repo with no commit yet
     };
     let decisions = fs::read_to_string(repo.join("DECISIONS.md")).map(|t| titles_of(&t)).unwrap_or_default();
-    World { live, fates, notes, repo, tracked, gone, decisions }
+    let state = tools.join("state");
+    let log = fs::read_to_string(state.join("queue.log")).map(|t| t.lines().map(str::to_string).collect()).unwrap_or_default();
+    let holds = holds::read(&mut kept, &state);
+    let waiting = kept.json(&state.join("holds.json")).and_then(|j| j.get("waiting").cloned());
+    let waits = waiting.as_ref().and_then(|v| v.as_object()).into_iter().flatten().filter_map(|(id, v)| Some((id.clone(), v.as_str()?.to_string()))).collect();
+    World { live, fates, notes, repo, tracked, gone, decisions, log, holds, waits }
 }

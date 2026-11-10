@@ -1,8 +1,11 @@
 // The groom's code step (`prw-dev run groom-check tend`, and the start of `tick`): a later or parked item whose needs are
 // all done goes back to its lane while the lane holds under 5 items, bug first, then in the runner's order. A runner that is
-// down while its lane holds an item starts again, unless you stopped, paused or switched it off.
-use super::world::{load, Entry, Fate, Place, World};
+// down while its lane holds an item starts again, unless you stopped, paused or switched it off. The head of a lane that
+// cannot build (every queued item waits on needs) is pinned first in its own lane, once.
+use super::stuck;
+use super::world::{load, Entry, Place, World};
 use crate::cmds::files::say;
+use crate::reader::hang::hours_minutes;
 use crate::reader::holds::{self, Holds};
 use crate::reader::items::{self, dots_off, Item, Kind};
 use crate::reader::{order, runner, runners, Kept};
@@ -26,6 +29,12 @@ pub enum Move {
         state: &'static str,
         tmux: &'static str,
         count: usize,
+    },
+    Pin {
+        folder: &'static str,
+        id: String,
+        title: String,
+        why: String,
     },
 }
 
@@ -57,6 +66,7 @@ fn plan(w: &World, holds: &Holds, up: &HashSet<String>, planned: impl Fn(&str) -
             });
             count += 1;
         }
+        // `waits` is left out on purpose: a runner the usage gate paused still restarts
         let held = holds.stop.is_some()
             || holds.pause.is_some()
             || holds.lanes.contains_key(state)
@@ -67,6 +77,27 @@ fn plan(w: &World, holds: &Holds, up: &HashSet<String>, planned: impl Fn(&str) -
                 out.push(Move::Start { state, tmux, count });
             }
         }
+    }
+    out.extend(pins(w, now.as_second()));
+    out
+}
+
+/// The head of each lane that cannot build goes first in its own lane, unless it is pinned, alone in its lane or started
+fn pins(w: &World, now: i64) -> Vec<Move> {
+    let (mut out, mut seen) = (vec![], HashSet::new());
+    for l in stuck::looks(w, now) {
+        let Some((h, _)) = l.head.filter(|(h, _)| h.place == Place::Queued && h.item.pinned != Some(true)) else { continue };
+        if !seen.insert(h.item.id.as_str()) {
+            continue; // two stuck lanes with one head: one pin
+        }
+        let alone = w.live.iter().filter(|e| e.folder == h.folder && e.place == Place::Queued).count() == 1;
+        let title = dots_off(&h.item.title);
+        let building = stuck::started(&w.log, h.state).is_some_and(|(t, _)| dots_off(&t) == title);
+        if alone || building {
+            continue;
+        }
+        let idle = l.idle.map_or("idle unknown".into(), |i| format!("{} idle", hours_minutes(i as f64 / 60.0)));
+        out.push(Move::Pin { folder: h.folder, id: h.item.id.clone(), title, why: format!("{}: {} queued, none can build, {idle}", l.folder, l.queued) });
     }
     out
 }
@@ -89,6 +120,10 @@ fn apply(tools: &Path, moves: Vec<Move>, mut run: impl FnMut(&[&str]) -> Result<
                     Err(why) => lines.push(failed(tools, &title, &why)),
                 }
             }
+            Move::Pin { folder, id, title, why } => match run(&["queuedir", "pin", folder, &id, &why]) {
+                Ok(()) => lines.push(format!("groom moved: {title}: pinned first; {why}")),
+                Err(e) => lines.push(failed(tools, &title, &e)),
+            },
             Move::Start { state, tmux, count } => {
                 let cmd = format!("start-{state}");
                 match run(&[&cmd]) {

@@ -573,3 +573,80 @@ fn the_old_pause_is_not_read_and_sweep_off_still_pauses() {
     assert_eq!((state["sweeps_off"].as_bool(), state.get("sweep_off")), (Some(true), None));
     assert_eq!(check(&t, &["sweep"], T0 + 8 * DAY), "", "paused again");
 }
+
+// ---- a lane that cannot build, and a lane that finished nothing for 3 h (the queue-stuck topic, 2026-11-10)
+
+/// A queue.log line stamped `secs` ago, in this Mac's time as `say` writes it
+fn log_line(t: &Tools, ago: i64, line: &str) {
+    let at = jiff::Timestamp::from_second(T0 - ago).unwrap().to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%d %H:%M").to_string();
+    let file = t.path().join("state/queue.log");
+    let old = fs::read_to_string(&file).unwrap_or_default();
+    t.file("state/queue.log", &format!("{old}{at} {line}\n"));
+}
+
+const GUARD: &str = "Guard tests hold the code's shape.";
+const SEVEN_FORTY: i64 = 7 * 3600 + 40 * 60;
+
+/// tools: the guard and a free item; refactor: a chain of two and 18 items behind it; refactor's last done 7 h 40 min ago
+fn chain(name: &str) -> Tools {
+    let t = Tools::new(name);
+    t.item("tools", "code-shape-guard", json!({"title": GUARD}));
+    t.item("tools", "devtools-rust", json!({"title": "The dev tools move to Rust."}));
+    t.item("refactor", "github-owner", json!({"title": "GitHub owner.", "needs": ["code-shape-guard"]}));
+    t.item("refactor", "kind-in-core", json!({"title": "Kind in core.", "needs": ["github-owner"]}));
+    for i in 1..=18 {
+        t.item("refactor", &format!("r{i}"), json!({"title": format!("R{i}."), "needs": ["kind-in-core"]}));
+    }
+    log_line(&t, SEVEN_FORTY, "queue folder: refactor: Some old one.: queued → done (done 37bdb12) by the runner");
+    t
+}
+
+#[test]
+fn a_lane_whose_items_all_wait_names_the_head_of_their_chain() {
+    let t = chain("gc-stuck-flag");
+    let f = flags(&t);
+    assert!(f.contains(&("refactor".into(), "the lane".into(), "20 queued, none can build; the head is tools code-shape-guard".into())), "{f:?}");
+    assert!(!f.iter().any(|f| f.0 == "tools"), "{f:?}");
+    assert!(check(&t, &[], T0).contains("refactor 7 h 40 min"));
+}
+
+#[test]
+fn tend_pins_the_head_first_once() {
+    let t = chain("gc-stuck-pin");
+    fake_queue(&t);
+    let why = "refactor: 20 queued, none can build, 7 h 40 min idle";
+    let out = tend_at(t.path(), &all_up(), T0).unwrap();
+    assert_eq!(calls(&t), [format!("the groom|queuedir pin tools code-shape-guard {why}")]);
+    assert_eq!(out, format!("groom moved: Guard tests hold the code's shape: pinned first; {why}"));
+    t.item("tools", "code-shape-guard", json!({"title": GUARD, "pinned": true}));
+    assert_eq!(tend_at(t.path(), &all_up(), T0).unwrap(), "");
+    assert!(calls(&t).is_empty());
+    let b = chain("gc-stuck-built");
+    fake_queue(&b);
+    log_line(&b, 60, &format!("[tools] start: {GUARD}"));
+    assert_eq!(tend_at(b.path(), &all_up(), T0).unwrap(), "");
+    assert!(calls(&b).is_empty());
+}
+
+#[test]
+fn a_lane_idle_3_h_with_ready_items_is_flagged_unless_a_hold_says_why() {
+    let idle = |t: &Tools| flags(t).into_iter().any(|f| f.0 == "tools" && f.2.starts_with("finished nothing in 3 h"));
+    let t = Tools::new("gc-idle");
+    t.item("tools", "a", json!({"title": "Tools one."}));
+    log_line(&t, 3 * 3600 + 10 * 60, "queue folder: tools: Old.: queued → done (done 1234567) by the runner");
+    assert!(idle(&t));
+    t.file("state/holds.json", &json!({"waiting": {"tools": "paused by the usage gate; room about 14:00"}}).to_string());
+    assert!(!idle(&t));
+    assert!(check(&t, &[], T0).contains("held: paused by the usage gate; room about 14:00"));
+    let a = Tools::new("gc-idle-app");
+    a.item("app", "x", json!({"title": "App one."}));
+    log_line(&a, 6 * 3600, "queue folder: app: Old.: queued → done (done 1234567) by the runner");
+    a.file("state/holds.json", &json!({"waiting": {"app": "waits: 18 bugs queued"}}).to_string());
+    assert!(check(&a, &[], T0).contains("held: waits: 18 bugs queued"));
+    let b = Tools::new("gc-idle-built");
+    b.item("tools", "a", json!({"title": "Tools one."}));
+    log_line(&b, 4 * 3600, "queue folder: tools: Old.: queued → done (done 1234567) by the runner");
+    log_line(&b, 30 * 60, "[tools] start: Tools one.");
+    assert!(!idle(&b));
+    assert!(check(&b, &[], T0).contains("builds Tools one since "));
+}

@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The ticket board names a session PR Watch starts before its first turn
+- **Fixed** A session PR Watch starts for a ticket now gets the board's name (for example `ORD-034-orders`) at once.
+  Before, the name came after the first turn as a `/rename` line, once 6 minutes late.
+- **Changed** The board's prompt hook (`ticketboard` 0.45.1) also matches the start prompt "Use the <skill> skill:
+  let's work on KEY". It reads the stories once first, about one second, then sets `sessionTitle`.
+
+### The ticket board names a session PR Watch starts before its first turn
+- **Fixed** A session PR Watch starts for a ticket now gets the board's name (for example `ORD-034-orders`) at once.
+  Before, the name came after the first turn as a `/rename` line, once 6 minutes late.
+- **Changed** The board's prompt hook (`ticketboard` 0.45.1) also matches the start prompt "Use the <skill> skill:
+  let's work on KEY". It reads the stories once first, about one second, then sets `sessionTitle`.
+
 ## v1.337.3 · 2026-11-10
 
 ### The missed-moves alarm no longer waits for Finishing on tickets that cannot reach it

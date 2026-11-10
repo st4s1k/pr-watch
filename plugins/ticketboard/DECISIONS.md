@@ -592,3 +592,9 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   `tests/pause.test.ts` (still asked after quiet and back to 30 s on a change, a hand pause, an old record dropped),
   `tests/checks.test.ts` (2, 4, 8, then reset). Live after dev/setup.sh: nothing, the mod reloads by itself once the
   main checkout has the commit.
+- **0.45.1 PR Watch's start prompt names the session before its first turn** (pr-watch-dev, 2026-11-10: Start in my
+  session opened with "Use the ticket-workflow skill: let's work on API-4725"; the name came 6 minutes late, as a
+  `/rename` held until the turn ended). The prompt hook (`classic.UserPromptSubmit`) now also matches that exact form,
+  as 0.26.2 does for a typed key, whatever its source (a command-line prompt has its own). With no read yet it awaits
+  one read of the stories (about a second), then returns `sessionTitle`. Prompts in other words name nothing. Test:
+  `tests/stories.test.ts` (the start form, with the board's data still null; other words).

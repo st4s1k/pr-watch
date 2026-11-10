@@ -7552,3 +7552,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: the maintainer, 2026-11-10 10:59: "I'd like to configure the f = a*x + b for the build line, so how many
   percentages it starts with allowed, and what is the rate of change after that". At 11:04 they put it in Rate mode,
   with b for the start of the week and a in % a day. Topic: `dev/topics/build-line.md`.
+- **A queue item is written by `prw-dev item` in its own session, never by hand in the dev chat (2026-11-10).**
+  Writing an item is planning, because the item decides what gets built. The dev chat hands `prw-dev item` the
+  maintainer's words, their yes and the mockup's path. Its session checks the queue for overlap, writes the item in
+  queue-add's form, runs `prw writing check` and queues it. It runs on the plan model and effort that the devboard's Settings hold for the item's lane and size, with no
+  row of its own. With no size handed over it takes M. The agent type `queue-edit` goes once the command is
+  built. Until then the dev chat sends every item to `queue-edit`. The mockup or three lines and the yes stay in the
+  dev chat, before anything is queued.
+  Why: on 2026-11-10 the dev chat wrote two items by hand. One had the wrong kind and went in VIP with no yes. The
+  maintainer, 16:18: "creating items, is planning - agreed? how about we delegate that to the prw-dev, with
+  appropriate planning model". Then "Yes, prw-dev item" (item-writer-1), and at 16:19 "should use planning model in dev settings".
+  Topic: `dev/topics/item-writer.md`.

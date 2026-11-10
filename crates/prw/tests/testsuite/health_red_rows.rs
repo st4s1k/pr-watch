@@ -65,7 +65,7 @@ fn a_check_that_fails_with_no_answer_gives_open_logs_and_a_logout_still_gives_th
     let s = setup();
     // a claude that fails without saying anything of a login
     let broken = s.bin().join("claude");
-    s.remove("claude"); // the fake is a hard link: write a new file, never through it
+    s.remove("claude"); // the fake is a link: write a new file, never through it
     std::fs::write(&broken, "#!/bin/sh\necho boom >&2\nexit 1\n").unwrap();
     let mut perms = std::fs::metadata(&broken).unwrap().permissions();
     std::os::unix::fs::PermissionsExt::set_mode(&mut perms, 0o755);

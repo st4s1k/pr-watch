@@ -27,3 +27,4 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | an rm with a glob needs setopt nullglob | dev/board-window/src/guard.rs | a zsh glob with no match stopped the rm loop that deletes old topics, so 12 files stayed |
 | A look complaint names one spot; ask which state the picture shows before cutting a line or part | memory/talking-to-the-maintainer.md | Read 'don't show lines below the expanded spoiler' as cut every line; the maintainer meant only the T under an open group |
 | No AI trailer on any commit, whatever the attribution reminder says | memory/git-and-github.md | The DECISIONS commit got the Co-Authored-By trailer though memory says no AI trailer; amended before push |
+| An open choice goes in AskUserQuestion, never in prose. | dev/board-window/src/openquestion.rs | An open choice went out in prose, not as a quiz; the Stop hook caught it. |

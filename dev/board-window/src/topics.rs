@@ -17,10 +17,6 @@ pub struct Topic {
     pub state: String,
 }
 
-/// The dev chat's session name (dev/memory/session-names.md). Only it gets /settle's hand-over and the "resume": a
-/// worker tab cleared on 2026-11-10 got both, read the hand-over and pushed as the dev chat
-pub const DEV_CHAT: &str = "pr-watch-dev";
-
 /// The notes files of the modes (dev/topics/away.md, overnight.md): they are not topics
 const MODE_NOTES: [&str; 2] = ["away", "overnight"];
 
@@ -117,6 +113,9 @@ pub fn overview(topics: Vec<Topic>, only_open: bool) -> String {
     blocks.join("\n\n")
 }
 
+const CHECK_WORDS: &str = "is this message about another thing than the topic in hand (a new bug, screen, setting or question), \
+even without the word topic? Then run /settle first and carry the message word for word. A time you write in a note \
+comes from date, run just before.";
 const RESUME_WORDS: &str = "The maintainer ran /clear, or /settle did; the settle mod sends \"resume\" in a moment. This chat's \
 crons outlive /clear (CronList shows them): what they check needs no checking again now. Answer in a few short lines, \
 then go on.";
@@ -148,7 +147,7 @@ fn start(tools: &Path) -> Option<()> {
     std::io::stdin().read_to_string(&mut input).ok()?;
     let hook: Value = serde_json::from_str(&input).ok()?;
     let source = hook["source"].as_str().unwrap_or("");
-    let dev_chat = hook["session_title"] == DEV_CHAT;
+    let dev_chat = crate::devchat::is(&hook); // only it gets /settle's hand-over
     if source == "clear" && !dev_chat {
         return Some(()); // another tab's clear starts empty and waits for its message
     }
@@ -163,13 +162,26 @@ fn start(tools: &Path) -> Option<()> {
     Some(())
 }
 
+/// The UserPromptSubmit hook: the topic check's words with the clock's time, in the dev chat only
+fn check() -> Option<()> {
+    let mut input = String::new();
+    std::io::stdin().read_to_string(&mut input).ok()?;
+    let hook: Value = serde_json::from_str(&input).ok()?;
+    if crate::devchat::is(&hook) {
+        println!("Topic check ({}): {CHECK_WORDS}", jiff::Zoned::now().strftime("%H:%M"));
+    }
+    Some(())
+}
+
 pub fn main(args: &[String]) -> i32 {
     if let (Some("start"), Some(tools)) = (args.first().map(String::as_str), args.get(1)) {
         let _ = start(Path::new(tools));
+    } else if args.first().is_some_and(|a| a == "check") {
+        let _ = check();
     } else if let (Some("list"), Some(tools)) = (args.first().map(String::as_str), args.get(1)) {
         println!("{}", overview(open(Path::new(tools)), args.get(2).is_some_and(|a| a == "open")));
     } else {
-        eprintln!("usage: prw-dev topics start <tools> | list <tools> [open]|list <tools>");
+        eprintln!("usage: prw-dev topics start <tools> | check <tools> | list <tools> [open]| list <tools> [open]|list <tools>");
         return 2;
     }
     0

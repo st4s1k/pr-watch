@@ -72,7 +72,7 @@ fn hooks_replace_ours_in_place_keep_yours_and_change_nothing_again() {
     assert_eq!(hook("PreToolUse", 1), json!({"matcher": "Bash|Glob|Edit|Write|Agent|AskUserQuestion|SendMessage", "hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/dev-guard"), "timeout": 10}]}));
     let prompt: Vec<String> = settings["hooks"]["UserPromptSubmit"].as_array().unwrap().iter().map(|e| e["hooks"][0]["command"].as_str().unwrap().to_string()).collect();
     assert_eq!(prompt[..2], ["echo mine".to_string(), format!("{t}/run-queue.sh session-size-reminder")]); // yours kept, ours in the old one's place
-    assert!(prompt[2].starts_with("echo 'Topic check:") && prompt.len() == 3, "{prompt:?}"); // no topics prompt hook: a prompt never renames the chat
+    assert!(prompt[2] == format!("{t}/board-window/target/release/prw-dev topics check {t}") && prompt.len() == 3, "{prompt:?}"); // no topics prompt hook: a prompt never renames the chat
     assert_eq!(hook("SessionStart", 0), json!({"matcher": "startup|clear", "hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/prw-dev topics start {t}"), "timeout": 10}]}));
     assert_eq!(settings["hooks"]["Stop"], json!([{"hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/dev-open-question"), "timeout": 10}]}])); // the old settle Stop hook is gone
     assert_eq!(settings["enabledPlugins"], json!({"settle-mod@pr-watch-tools": true}));

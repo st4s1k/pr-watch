@@ -3,21 +3,14 @@
 //! one shows What it did (`past.reviewed`). `prw` runs as a program with the fake gh and the fake claude.
 use crate::common;
 
-use common::reviewsworld::{check, github, CONFIG, T1};
+use common::reviewsworld::{check, github, serve, CONFIG, T1};
 use common::server::Server;
 use common::shape::reads;
-use common::{tag_env, World};
+use common::World;
 use serde_json::{json, Value};
 
 const SESSION: &str = "orders-201-review";
 const BOOK: &str = "to keep the lock and the status current";
-
-fn serve(w: &World, now: &str) -> Server {
-    let (args, log) = (w.log("rev-args"), w.log("rev"));
-    let mut env = tag_env(&args, &log).to_vec();
-    env.extend([("PRW_NOW", now), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
-    Server::start(&w.s, &env)
-}
 
 fn get(server: &Server, path: &str) -> Value {
     let said = server.api("GET", path, &json!({}));
@@ -133,8 +126,9 @@ fn a_pass_keeps_its_steps_and_rows_and_the_page_lists_and_opens_its_runs() {
         json!({"pattern": "unwrap", "description": "looking for a panic"}),
     );
 
-    // a running card carries its steps: the one it is at works, the ones behind it are done
-    let server = serve(&w, "2026-11-02T10:03:30Z");
+    // a running card carries its steps: the one it is at works, the ones behind it are done.
+    // One server for the whole test: a second start binds the kept port again, which another test may hold by then.
+    let server = serve(&w, "2026-11-02T10:06:00Z");
     let progress = pr_201(&get(&server, "/api/status"))["background"]["progress"].clone();
     assert_eq!(
         (
@@ -166,7 +160,6 @@ fn a_pass_keeps_its_steps_and_rows_and_the_page_lists_and_opens_its_runs() {
         json!(["Code", "read `src/b.rs`", "", 1, ""]),
         "{progress}"
     );
-    server.stop();
 
     // the end: the findings go up, the verdict is posted
     beat(&w, "2026-11-02T10:04:00Z", "5", "posting comments");
@@ -212,7 +205,6 @@ fn a_pass_keeps_its_steps_and_rows_and_the_page_lists_and_opens_its_runs() {
     );
 
     // the list: one run, in the words the picker shows
-    let server = serve(&w, "2026-11-02T10:06:00Z");
     let list = get(&server, "/api/runs?repo=orders&pr=201");
     reads(&list, "runs");
     let at = "2026-11-02T10:05:30Z";

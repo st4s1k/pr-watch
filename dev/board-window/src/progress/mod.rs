@@ -1,7 +1,7 @@
 // /progress as a Rust command (the item "/progress is a Rust command", parts 14 and 15): `prw-dev progress <tools> [flags]`
 // prints the lines the TypeScript reader printed, made from the window's own read (reader/), with its own git fetch and usage
 // figures each time (the window keeps them on threads), the look kept in state/.progress-seen, and with --json the names the runner's
-// gate, health check and error watch read (json.rs). run-queue.sh progress builds the program and runs it (runner/ts/tools/progress.mjs).
+// gate, health check and error watch read (json.rs). run-queue.sh progress builds the program and runs it as `prw-dev run progress` (runner/ts/rusttool.mjs).
 //   prw-dev progress <tools> [--since ISO|--all] [--peek] [--json] [--tests-job PATH] [--log PATH] [--gate PATH]
 // --peek leaves the look as it was; --tests-job, --log and --gate read other files, for a check of a state. A typo says how and
 // reads nothing, exit 2.

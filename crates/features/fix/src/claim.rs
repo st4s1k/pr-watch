@@ -1,11 +1,11 @@
 //! A session that takes a PR (`prw claim`) keeps Auto-fix from starting one; `prw unclaim` gives it back. A claim lasts
 //! while the PR is in Fixing.
 use prw_core::keep;
+use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
-use prw_push::key_of;
 
 const KIND: &str = "claim";
 
@@ -16,7 +16,7 @@ pub fn held(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
 
 /// `prw claim`: this session (the one that runs the word, else a terminal) takes the PR.
 pub fn take(ctx: &mut Ctx, (repo, number): (&str, u64)) -> Result<String, Failure> {
-    let key = key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     PullRequest::load(ctx, &key)?;
     let who = std::env::var("PR_WATCH_BACKGROUND").unwrap_or_else(|_| "a terminal".into());
     if let Some(other) = held(ctx.conn, &key)?.filter(|other| *other != who) {
@@ -28,7 +28,7 @@ pub fn take(ctx: &mut Ctx, (repo, number): (&str, u64)) -> Result<String, Failur
 
 /// `prw unclaim`
 pub fn give_back(ctx: &mut Ctx, (repo, number): (&str, u64)) -> Result<String, Failure> {
-    let key = key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     keep::note_del(ctx.conn, KIND, &key)?;
     Ok(format!("{key}: not claimed\n"))
 }

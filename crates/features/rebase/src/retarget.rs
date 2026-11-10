@@ -2,6 +2,7 @@
 //! the merged one, whether it deletes that branch or not. The PR's base is set to main (`gh pr edit --base`), then only
 //! its own commits (after the last one it shares with the merged PR) are rebased. A base with an open PR, or whose
 //! newest PR is someone else's or not merged into main, is never changed.
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::git::Git;
@@ -65,7 +66,8 @@ pub fn stranded(
     let Some((number, head)) = found else {
         return Ok(None);
     };
-    let (_, own) = prw_push::split(&picture.key)?;
+    let pr_key: PrKey = picture.key.parse()?;
+    let own = pr_key.number();
     if !prw_errors::login::confirmed(state_dir, repo) {
         return Err(refused(format!(
             "{}: #{number} merged, but gh does not post as you: its base stays {}",

@@ -1,5 +1,6 @@
 //! A change the ticket's session hands the PR's fix session (`prw change`), and the fix session's word that it is made
 //! (`prw change-done`). The change is an item of the PR; the merge waits for it.
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::door::Call;
@@ -10,7 +11,6 @@ use prw_pr::engine::Ctx;
 use prw_pr::items::{self, DETAIL, ITEM, OPEN_FINDING};
 use prw_pr::moves::{self, WHAT};
 use prw_pr::request::PullRequest;
-use prw_push::key_of;
 use serde_json::json;
 
 use crate::{fix_job, items as fixes, place, tell};
@@ -26,7 +26,7 @@ pub fn change(
     (repo, number): (&str, u64),
     (what, why, finding): (&str, Option<&str>, Option<&str>),
 ) -> Result<String, Failure> {
-    let key = key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     let pr = PullRequest::load(ctx, &key)?;
     if !pr.is_open() {
         return Err(refused(format!(
@@ -103,7 +103,7 @@ pub fn change(
 /// What the open changes of the PR lend its sessions (`prw_core::lent`): a rebase or a cherry-pick they name, in the PR's
 /// worktree. A done or replaced change lends nothing.
 fn lend(ctx: &Ctx, state_dir: &Path, (repo, number): (&str, u64)) -> Result<(), Failure> {
-    let key = key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     let mut commands: Vec<Vec<String>> = Vec::new();
     for row in items::list(ctx, &key)?
         .iter()
@@ -139,7 +139,7 @@ pub fn done(
     (id, did): (&str, &str),
     (folder, no_code): (Option<&str>, bool),
 ) -> Result<String, Failure> {
-    let key = key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     let job = fix_job(ctx, &key)?;
     let is_change = items::list(ctx, &key)?
         .iter()

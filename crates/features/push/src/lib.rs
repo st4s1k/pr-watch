@@ -20,23 +20,6 @@ pub mod waiting;
 
 use prw_core::wire::{refused, Failure};
 
-/// A PR's key, `<repo>#<number>`.
-pub fn key_of(repo: &str, number: u64) -> String {
-    format!("{repo}#{number}")
-}
-
-/// The repo's short name and the number of a key.
-pub fn split(key: &str) -> Result<(&str, u64), Failure> {
-    key.split_once('#')
-        .and_then(|(repo, number)| Some((repo, number.parse().ok()?)))
-        .ok_or_else(|| refused(format!("{key} is not a PR (repo#number)")))
-}
-
-/// Check that a word names a PR as a key (`repo#number`).
-pub fn key_of_word(key: &str) -> Result<(), Failure> {
-    split(key).map(|_| ())
-}
-
 /// A PR's number from a word's argument.
 pub fn number(word: &str) -> Result<u64, Failure> {
     word.trim_start_matches('#')

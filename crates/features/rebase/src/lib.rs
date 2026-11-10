@@ -10,6 +10,7 @@
 //! last is kept for the card (`result`); a skip is tried again only once the PR's head or its base's moves. A push is
 //! followed by one comment (`note`), the private review carried over when no patch changed (`carry`, `rangediff`,
 //! `linemap`) and one line to the ticket's session (`told`).
+use prw_core::prkey::PrKey;
 pub mod act;
 mod attempt;
 mod carry;
@@ -40,7 +41,8 @@ pub const SOLVE_SWITCH: &str = "solve_conflicts";
 
 /// The open PR of the same repo whose branch is `picture`'s base: the one it is built on.
 pub fn base_of(ctx: &Ctx, picture: &Picture) -> Result<Option<(String, Picture)>, Failure> {
-    let (repo, _) = prw_push::split(&picture.key)?;
+    let pr_key: PrKey = picture.key.parse()?;
+    let repo = pr_key.repo();
     let prefix = format!("{repo}#");
     for key in open_keys(ctx)? {
         if key == picture.key || !key.starts_with(&prefix) {

@@ -1,6 +1,7 @@
 //! Your mark on a finding of your own PR's private review, as the card's box sends it (`POST /api/action
 //! mark-finding`): done, not relevant, left as is, open again, or a pick of whose fix settles a call. Each is one move
 //! of the item by you, through the table; one with no row is refused with its line and nothing changes.
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::keep;
@@ -8,7 +9,6 @@ use prw_core::settings;
 use prw_pr::engine::Ctx;
 use prw_pr::items::{self, DETAIL};
 use prw_pr::request::PullRequest;
-use prw_push::key_of;
 use serde_json::Value;
 
 use crate::closes;
@@ -34,7 +34,10 @@ pub fn finding(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     if settings::repo(state_dir, name).is_none() || number == 0 {
         return no("which PR?");
     }
-    let (key, toast) = (key_of(name, number), format!("{name} #{number}"));
+    let (key, toast) = (
+        PrKey::new(name, number).to_string(),
+        format!("{name} #{number}"),
+    );
     let yours =
         PullRequest::is_open_at(ctx, &key) && ctx.picture(&key).is_ok_and(|picture| picture.mine);
     if !yours {

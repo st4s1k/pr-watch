@@ -1,6 +1,7 @@
 //! Check failing. Main's own checks are read before a check settles the PRs (a red base blames no PR); a required check
 //! that is red runs again once at each head; still red at the next check, the check session starts in the PR's
 //! worktree. Its words: `prw check-staged` (the fixes pushed like any fix) and `prw check-call` (your call).
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::github::Github;
@@ -22,8 +23,9 @@ const FAILED_ON_MAIN: &str =
     "[.check_runs[] | select(.conclusion == \"failure\" or .conclusion == \"timed_out\")] | length";
 
 fn repo_of(state_dir: &Path, key: &str) -> Option<Repo> {
-    key.split_once('#')
-        .and_then(|(name, _)| settings::repo(state_dir, name))
+    key.parse::<PrKey>()
+        .ok()
+        .and_then(|pr| settings::repo(state_dir, pr.repo()))
 }
 
 fn red(picture: &Picture) -> bool {
@@ -116,7 +118,7 @@ pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (bool, String)
         request["repo"].as_str().unwrap_or_default(),
         request["pr"].as_u64().unwrap_or_default(),
     );
-    let key = prw_push::key_of(name, number);
+    let key = PrKey::new(name, number).to_string();
     let (toast, check) = (
         format!("{name} #{number}"),
         request["check"].as_str().unwrap_or_default(),
@@ -198,7 +200,8 @@ pub fn sessions(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
 }
 
 fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, picture: &Picture) -> Result<String, String> {
-    let (repo, number) = prw_push::split(key).map_err(|why| why.line)?;
+    let pr_key = key.parse::<PrKey>().map_err(|bad| bad.to_string())?;
+    let (repo, number) = (pr_key.repo(), pr_key.number());
     let folder = prw_push::checkout::run(ctx, state_dir, repo, number).map_err(|why| why.line)?;
     let (number, text) = (number.to_string(), brief(key));
     let job = Job {
@@ -217,7 +220,7 @@ fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, picture: &Picture) -> Resul
 
 /// `prw check-call <repo> <pr> <why>`: not the session's to settle. The PR is your call.
 pub fn call(ctx: &mut Ctx, (repo, number): (&str, u64), why: &str) -> Result<String, Failure> {
-    let key = prw_push::key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     let pr = PullRequest::load(ctx, &key)?;
     if !pr.is_checking() {
         return Err(refused(format!(

@@ -1,6 +1,7 @@
 //! The session lines of a PR of yours, as the card reads them: `thread.tell` (the session PR Watch tells about the PR and
 //! how it stands) and `thread.owners` (who is on each open item, and since when). Both come from what the sessions and
 //! the notes of `tell` keep; nothing is guessed. A card whose items nobody has heard says "waits".
+use prw_core::prkey::PrKey;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -161,15 +162,15 @@ fn moves(owners: &mut BTreeMap<String, Value>, order: &[Open]) {
 
 /// The files of the card's checkout that hold unsaved changes behind its head, with no live session working in it.
 fn leftovers(state_dir: &Path, live: &[Record], key: &str, card: &Value) -> Vec<String> {
-    let (Ok((repo, number)), Ok(git)) = (prw_push::split(key), Git::find()) else {
+    let (Ok(pr_key), Ok(git)) = (key.parse::<PrKey>(), Git::find()) else {
         return Vec::new();
     };
-    let place = checkouts::worktree(state_dir, repo, number);
+    let place = checkouts::worktree(state_dir, pr_key.repo(), pr_key.number());
     let head = card["head"].as_str().unwrap_or_default();
     if live.iter().any(|one| Path::new(&one.folder) == place) {
         return Vec::new();
     }
-    checkouts::leftovers(&git, state_dir, repo, number, head)
+    checkouts::leftovers(&git, state_dir, pr_key.repo(), pr_key.number(), head)
 }
 
 /// Your session's word on each failing check, as a finding's thread the page draws under the check (`check:<name>`).

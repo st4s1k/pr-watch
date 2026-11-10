@@ -1,13 +1,13 @@
 //! A teammate's comment on your PR: the fix session's word on it (`prw comment`) with the reply it drafts, posted after
 //! the push; and the card's Mark (here only, nothing changes on GitHub) and Post (a draft, once, now).
 use prw_core::keep;
+use prw_core::prkey::PrKey;
 use prw_core::settings;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
 use prw_pr::seen;
-use prw_push::key_of;
 use prw_push::post::Sent;
 
 use crate::place;
@@ -35,7 +35,7 @@ pub fn comment(
     why: &str,
     (reply, folder): (Option<&str>, Option<&str>),
 ) -> Result<String, Failure> {
-    let key = key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     let open = open_thread(ctx, &key, thread)?;
     if !WORDS.contains(&word) {
         return Err(refused(format!(
@@ -73,7 +73,7 @@ pub fn mark(
     thread: &str,
     mark: &str,
 ) -> Result<String, Failure> {
-    let key = key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     open_thread(ctx, &key, thread)?;
     if mark.chars().count() > MARK {
         return Err(refused(format!("a mark is {MARK} letters at most")));
@@ -94,7 +94,7 @@ pub fn post(
     (repo, number): (&str, u64),
     thread: &str,
 ) -> Result<String, Failure> {
-    let key = key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     PullRequest::load(ctx, &key)?;
     let watched = settings::repo(state_dir, repo)
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;

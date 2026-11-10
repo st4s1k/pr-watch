@@ -1,6 +1,7 @@
 //! Conflicts with main, owned by the conflict session (kind conflict, pr-conflict) when Solve conflicts is on. The
 //! rebase stops in the PR's worktree and the session solves the files there; its words end the job: `prw
 //! conflicts-solved` (the app continues the rebase and pushes with a lease) and `prw conflicts-call` (your call).
+use prw_core::prkey::PrKey;
 use std::path::{Path, PathBuf};
 
 use prw_core::session::Kind;
@@ -32,7 +33,8 @@ fn job_of(ctx: &Ctx, key: &str) -> Result<String, Failure> {
 }
 
 fn place(state_dir: &Path, key: &str, folder: Option<&str>) -> Result<PathBuf, Failure> {
-    let (name, number) = prw_push::split(key)?;
+    let pr_key: PrKey = key.parse()?;
+    let (name, number) = (pr_key.repo(), pr_key.number());
     Ok(folder.map_or_else(
         || checkouts::worktree(state_dir, name, number),
         PathBuf::from,
@@ -102,7 +104,7 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, Strin
 /// Solve on a conflict's row: a PR of yours in Conflicts with main gets its conflict session now, though the switch
 /// that starts it by itself is off. `(ok, message)` in the toast's words.
 pub fn press(ctx: &mut Ctx, state_dir: &Path, repo: &str, number: u64) -> (bool, String) {
-    let key = prw_push::key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     let toast = format!("{repo} #{number}");
     if !ctx.picture(&key).is_ok_and(|picture| picture.mine) {
         return (false, format!("{toast} is not one of your open PRs"));
@@ -121,7 +123,7 @@ pub fn solved(
     (repo, number): (&str, u64),
     folder: Option<&str>,
 ) -> Result<String, Failure> {
-    let key = prw_push::key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     let job = job_of(ctx, &key)?;
     let folder = place(state_dir, &key, folder)?;
     let (repo, git, _) = tools(state_dir, &key)?;
@@ -180,7 +182,7 @@ pub fn call(
     why: &str,
     folder: Option<&str>,
 ) -> Result<String, Failure> {
-    let key = prw_push::key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     let job = job_of(ctx, &key)?;
     let folder = place(state_dir, &key, folder)?;
     let (_, git, _) = tools(state_dir, &key)?;

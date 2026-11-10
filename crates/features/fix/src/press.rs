@@ -1,6 +1,7 @@
 //! The card's presses on a PR of yours, as the page sends them: Send to my session, the Auto-fix and Auto-push switches
 //! and Tell.
 //! Each answers `(ok, message)` in the toast's words.
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::checkouts::{FIX_STOPPED, REBASE_STOPPED, UNSAVED};
@@ -10,7 +11,6 @@ use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_push::checkout::{self, Press};
-use prw_push::key_of;
 use prw_sessions::owner;
 use serde_json::Value;
 
@@ -33,7 +33,7 @@ fn pr_of(
     if prw_core::settings::repo(state_dir, name).is_none() || number == 0 {
         return Err("which PR?".into());
     }
-    let key = key_of(name, number);
+    let key = PrKey::new(name, number).to_string();
     let toast = format!("{name} #{number}");
     let open =
         PullRequest::is_open_at(ctx, &key) && ctx.picture(&key).is_ok_and(|picture| picture.mine);
@@ -185,9 +185,10 @@ fn unsaved_press(
     (key, toast, picture): (&str, &str, &Picture),
     how: Press,
 ) -> Said {
-    let Ok((repo, number)) = prw_push::split(key) else {
+    let Ok(pr_key) = key.parse::<PrKey>() else {
         return (false, format!("{toast}: which PR?"));
     };
+    let (repo, number) = (pr_key.repo(), pr_key.number());
     if let Err(why) = checkout::press(ctx, state_dir, (repo, number), how) {
         return (false, format!("{toast}: {}", why.line));
     }

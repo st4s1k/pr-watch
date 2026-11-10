@@ -2,12 +2,13 @@
 //! (`prw net-failed`) and the replies GitHub did not take (`prw post-replies`).
 use std::path::Path;
 
+use prw_core::prkey::PrKey;
 use prw_core::wire::{refused, Failure};
 use prw_core::{keep, settings};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
+use prw_push::post;
 use prw_push::waiting::{self, Tally};
-use prw_push::{key_of, post};
 use prw_sessions::event::one_line;
 use prw_sessions::record::{self, Line};
 
@@ -46,7 +47,7 @@ pub fn net_failed(
     step: &str,
     error: &str,
 ) -> Result<String, Failure> {
-    let key = key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     PullRequest::load(ctx, &key)?;
     if !STEPS.contains(&step) {
         return Err(refused(format!("{step} is no step: {}", STEPS.join(", "))));
@@ -63,7 +64,7 @@ pub fn post_replies(
     state_dir: &Path,
     (repo, number): (&str, u64),
 ) -> Result<String, Failure> {
-    let key = key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     PullRequest::load(ctx, &key)?;
     let watched = settings::repo(state_dir, repo)
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;

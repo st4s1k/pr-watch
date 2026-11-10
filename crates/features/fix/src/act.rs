@@ -1,6 +1,7 @@
 //! What Auto-fix does after each check: tells the sessions about the work of a PR in Fixing, starts the fix session
 //! once the PR has waited its 10 minutes with nobody on it, tells a session about a comment that came after the merge,
 //! and tells it that GitHub answers again after a step failed on the network.
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::checkouts::{FIX_STARTED as STARTED, FIX_STOPPED};
@@ -211,7 +212,8 @@ pub fn start(
     picture: &Picture,
     open: &Open,
 ) -> Result<String, String> {
-    let (repo, number) = prw_push::split(key).map_err(|why| why.line)?;
+    let pr_key = key.parse::<PrKey>().map_err(|bad| bad.to_string())?;
+    let (repo, number) = (pr_key.repo(), pr_key.number());
     let folder = prw_push::checkout::run(ctx, state_dir, repo, number).map_err(|why| why.line)?;
     let text = message::work(ctx, key, picture, open, Some(&folder.display().to_string()));
     let number = number.to_string();

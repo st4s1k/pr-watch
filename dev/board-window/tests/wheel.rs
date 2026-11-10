@@ -125,7 +125,8 @@ fn the_arrows_still_move_a_whole_window() {
 
 #[test]
 fn at_the_last_row_a_selected_table_keeps_the_wheel() {
-    let mut h = board(840.0);
+    // tall enough to show the whole table under Done, short enough that the board could scroll
+    let mut h = board(920.0);
     let top = card(&h, KEY).frame.min.y;
     select(&mut h);
     wheel(&mut h, 40.0);

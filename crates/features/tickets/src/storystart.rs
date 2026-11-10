@@ -1,0 +1,194 @@
+//! One Start on the story row (DECISIONS "One Start on the story row starts the story and its subtasks, and leaves the
+//! sprint as it is"): it starts the first open subtask by the usual Start checks and lines the later ones up to wait;
+//! the chain then goes on by itself, one subtask at a time. Stop on the story ends the chain. The subtask rows show
+//! their place in the order, and the story row its Start and Stop.
+use std::collections::HashMap;
+use std::path::Path;
+
+use prw_core::store::Connection;
+use prw_core::table::Registry;
+use serde_json::{json, Value};
+
+use crate::order::{self, Needs, Steps, ENDED};
+use crate::ticket::Ticket;
+use crate::{autofix, button, prs, read, waiting, work};
+
+/// The steps a session works in: Stop ends them.
+const RUNNING: [&str; 4] = ["read", "plan", "build", "test"];
+
+fn row_of<'a>(rows: &[&'a Value], key: &str) -> Option<&'a Value> {
+    rows.iter().copied().find(|row| row["key"] == key)
+}
+
+/// The story's subtasks of yours that are not Done in Jira, in the order of their turns.
+fn live<'a>(rows: &[&'a Value], needs: &Needs, story: &str) -> Vec<&'a str> {
+    order::turns(rows, needs, story)
+        .into_iter()
+        .filter(|key| row_of(rows, key).is_some_and(|row| !read::done(row)))
+        .collect()
+}
+
+/// `live`, less the ones whose turn ended (their PR is open, or they are finished).
+fn open<'a>(steps: &Steps, live: &[&'a str]) -> Vec<&'a str> {
+    live.iter()
+        .copied()
+        .filter(|key| !steps.get(*key).is_some_and(|one| ENDED.contains(&one.id())))
+        .collect()
+}
+
+fn step_of<'a>(steps: &'a Steps, key: &str) -> Option<&'a str> {
+    steps.get(key).map(Ticket::id)
+}
+
+/// Start on `key`: a story with subtasks of yours starts the first open one and lines the later ones up; any other
+/// ticket starts itself.
+pub fn start(
+    state_dir: &Path,
+    reg: &Registry,
+    conn: &mut Connection,
+    key: &str,
+    version: &Value,
+    full: Option<bool>,
+    now: i64,
+) -> Result<String, String> {
+    let data = read::kept(conn);
+    let rows = read::all(&data);
+    if !rows.iter().any(|row| row["parent"]["key"] == key) {
+        let said = work::start(state_dir, reg, conn, key, version, now)?;
+        autofix::start_choice(conn, state_dir, key, full)?;
+        return Ok(said);
+    }
+    let needs = order::needs(conn, &rows);
+    let steps = Ticket::with_steps(conn, &rows);
+    let open = open(&steps, &live(&rows, &needs, key));
+    let Some(first) = open.first() else {
+        return Err(format!("{key}: no subtask of yours is open"));
+    };
+    let said = work::start_by(state_dir, reg, conn, (first, "you"), &Value::Null, now)?;
+    autofix::start_choice(conn, state_dir, first, full)?;
+    for later in open.iter().skip(1).filter(|one| !steps.contains_key(**one)) {
+        Ticket::of(conn, later).wait((conn, reg), now);
+    }
+    Ok(said)
+}
+
+/// Stop on `key`: a story's subtasks that run stop, and the ones that wait are let go, so no later subtask starts from
+/// it. Any other ticket stops itself.
+pub fn stop(
+    state_dir: &Path,
+    reg: &Registry,
+    conn: &mut Connection,
+    key: &str,
+    version: &Value,
+    now: i64,
+) -> Result<String, String> {
+    let data = read::kept(conn);
+    let rows = read::all(&data);
+    let turns = order::turns(&rows, &order::needs(conn, &rows), key);
+    if turns.is_empty() {
+        return work::stop(state_dir, reg, conn, key, version, now);
+    }
+    let mut stopped = 0;
+    for sub in turns {
+        let ticket = Ticket::of(conn, sub);
+        if RUNNING.contains(&ticket.id()) {
+            work::stop(state_dir, reg, conn, sub, &Value::Null, now)?;
+        } else if ticket.id() == "waits" {
+            ticket.forget(conn)?;
+        } else {
+            continue;
+        }
+        stopped += 1;
+    }
+    if stopped == 0 {
+        return Err(format!("{key}: nothing of it runs"));
+    }
+    Ok(format!("{key}: stopped, {stopped} subtask(s)"))
+}
+
+/// A subtask's place in the order (`place` from 1) and the words for it, `before` the one it follows. `next`: it is
+/// the one that starts when the running one's PR opens.
+pub fn turn(place: usize, step: Option<&str>, next: bool, before: Option<&str>) -> Value {
+    let after = before.unwrap_or("");
+    match step {
+        None if place == 1 => json!({"place": "1st", "text": "Starts first, with the story"}),
+        None => {
+            json!({"place": waiting::ordinal(place), "text": format!("Waits for {after}")})
+        }
+        Some("waits") if next => {
+            json!({"place": "next", "text": format!("Starts when {after}'s PR opens")})
+        }
+        Some("waits") => {
+            json!({"place": waiting::ordinal(place), "text": format!("Waits for {after}")})
+        }
+        Some(_) => json!({"place": waiting::ordinal(place), "text": ""}),
+    }
+}
+
+/// The lines of `story` and of its subtasks of yours as the tab draws them: each open subtask its `turn`; the story its Start
+/// while its first open subtask has no step and nobody is on it, and its Stop while a subtask runs.
+pub fn shown(
+    conn: &Connection,
+    rows: &[&Value],
+    steps: &Steps,
+    needs: &Needs,
+    story: &str,
+    lines: &mut HashMap<String, Value>,
+) {
+    let live = live(rows, needs, story);
+    let open = open(steps, &live);
+    let first = open.first().copied();
+    let waiting_on_first = first.is_some_and(|first| step_of(steps, first).is_some());
+    for (at, key) in open.iter().enumerate() {
+        let next = waiting_on_first && at == 1;
+        let before = at.checked_sub(1).map(|before| open[before]);
+        if let Some(line) = lines.get_mut(*key) {
+            line["turn"] = turn(at + 1, step_of(steps, key), next, before);
+        }
+    }
+    let Some(head) = lines.get_mut(story) else {
+        return;
+    };
+    if live
+        .iter()
+        .any(|key| step_of(steps, key).is_some_and(|step| RUNNING.contains(&step)))
+    {
+        head["stop"] = json!(true);
+    }
+    let startable = |key: &str| {
+        row_of(rows, key)
+            .is_some_and(|row| row["category"] == read::TODO || row["category"] == read::PROGRESS)
+            && step_of(steps, key).is_none()
+            && button::nobody(conn, key, prs::has_any(conn, key))
+    };
+    let story_open = row_of(rows, story).is_some_and(|row| !read::done(row));
+    if story_open && first.is_some_and(startable) {
+        head["button"] = button::labeled("Start");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_subtask_says_its_place_before_and_after_the_press() {
+        assert_eq!(
+            turn(1, None, false, None),
+            json!({"place": "1st", "text": "Starts first, with the story"})
+        );
+        assert_eq!(
+            turn(2, None, false, Some("S-1")),
+            json!({"place": "2nd", "text": "Waits for S-1"})
+        );
+        assert_eq!(
+            turn(2, Some("waits"), true, Some("S-1")),
+            json!({"place": "next", "text": "Starts when S-1's PR opens"})
+        );
+        assert_eq!(
+            turn(3, Some("waits"), false, Some("S-2")),
+            json!({"place": "3rd", "text": "Waits for S-2"})
+        );
+        assert_eq!(turn(1, Some("plan"), false, None)["text"], "");
+    }
+}

@@ -183,16 +183,15 @@ fn key_of(request: &Value) -> String {
 async fn start(app: State<App>, Json(request): Json<Value>) -> Response {
     click(app, request, |shared, registry, conn, request| {
         let key = key_of(request);
-        let said = prw_tickets::start(
+        prw_tickets::start(
             &shared.state_dir,
             registry,
             conn,
             &key,
             &request["version"],
+            request["full"].as_bool(),
             clock::now(),
-        )?;
-        prw_tickets::start_choice(conn, &shared.state_dir, &key, request["full"].as_bool())?;
-        Ok(said)
+        )
     })
     .await
 }

@@ -7,7 +7,7 @@
 // A subtask never opens (the maintainer, 2026-10-25: "do we need expandable subtasks? what could be their content?"): a
 // click on its box but its key picks it for the side column (ui/ticketside/), where its comments, "My PRs" (ui/tabjump/)
 // and "Stages" are; the picked box has a blue tint. A subtask with a Jira move asked of you has Move and Not now, and a
-// subtask's own button (its "button": Resume, Start, Build it) is there too (onSub(subtask)), in one column at the right of
+// subtask's own button (its "button": Resume, Build it) is there too (onSub(subtask)), in one column at the right of
 // the first row, after the status, at the card's right edge, the same right edge on every line (the maintainer, 2026-11-06:
 // "should be aligned right", then "all the way to the right, after the status"); the columns fit their content, so a line
 // with no button gives its width to the title (2026-11-06 12:54), and the subtasks step in under the story's key. Move and
@@ -26,19 +26,21 @@ const ticketSubs = (() => {
 
   const asked = s => s.jira && s.jira.ask;              // a Jira move asked of you on this subtask
   const stuck = s => s.jira && s.jira.stuck;           // a Jira move with no path: its words are the line's owner, amber in the row
-  // the subtask's own button (Resume, Start, Build it: Rust runs one session per subtask, the maintainer, 2026-11-06): the
-  // column at the far right, after the status, the same right edge on every line, no width on a line with none
+  // the subtask's own button (Resume, Build it: Rust runs one session per subtask, the maintainer, 2026-11-06; Start is the
+  // story row's, 2026-11-10): the column at the far right, after the status, the same right edge on every line, no width on a line with none
   const own = (s, busy, onSub) => s.button && html`<span class="s2act"><button class=${"small" + (s.button.primary ? " primary" : "")}
     disabled=${busy} onClick=${() => onSub(s)}>${s.button.label}</button></span>`;
   // a Jira move's Move and Not now: in the words row, at the right edge, beside the question they answer, so they take no width
   // from the title in the first row (the maintainer, 2026-11-06 12:54: the columns fit their content)
   const move = (s, busy, onMove) => asked(s) && html`<span class="s2ask"><button class="small primary" disabled=${busy}
     onClick=${() => onMove(s, true)}>Move</button><button class="small" disabled=${busy} onClick=${() => onMove(s, false)}>Not now</button></span>`;
+  // its place in the order of the story's subtasks ("1st", "2nd", "next"): before the words, on every open subtask (the story row's Start starts them)
+  const place = s => s.turn && s.turn.place && html`<span class="s2pl">${s.turn.place}</span>`;
   const comments = (got, key) => { const n = jiraComments.count(got, key); return n > 0 && html`<span class="s2cm"> · ${n} ${n === 1 ? "comment" : "comments"}</span>`; };
-  // where a subtask is: the move asked of you, a failed one, its session's owner line, else the words of its row
+  // where a subtask is: the move asked of you, a failed one, its place in the order, its session's owner line, else the words of its row
   // a closed one always says "Nothing left", whatever its card says; the dot of "· 2 comments" follows no full stop
   const words = s => asked(s) || stuck(s) ? `You: ${s.jira.text}` : s.jira && s.jira.failed ? s.jira.text
-    : closed(s) ? "Nothing left" : s.card ? `${s.card.owner} ${s.card.say}` : s.now ? owner(s.now) : "No session on it";
+    : closed(s) ? "Nothing left" : s.turn && s.turn.text ? s.turn.text : s.card ? `${s.card.owner} ${s.card.say}` : s.now ? owner(s.now) : "No session on it";
   const line = (s, busy, onMove, onSub, got) => {
     const chosen = ticketSide.chosenKey() === s.key, pick = () => ticketSide.choose(s.key);
     const said = jiraComments.count(got, s.key) > 0 ? words(s).replace(/\.$/, "") : words(s);
@@ -49,7 +51,7 @@ const ticketSubs = (() => {
       <span class="s2t" title=${s.title}>${s.title}</span>
       <span class=${"s2st" + (s.tone ? " " + s.tone : "")}>${s.status}</span>
       ${own(s, busy, onSub)}
-      <span class=${"s2nx" + (asked(s) ? " asking" : "")}><span class=${"says" + (asked(s) || stuck(s) ? " you" : "")} title=${said}>${said}${comments(got, s.key)}</span>${move(s, busy, onMove)}</span>
+      <span class=${"s2nx" + (asked(s) ? " asking" : "")}>${place(s)}<span class=${"says" + (asked(s) || stuck(s) ? " you" : "")} title=${said}>${said}${comments(got, s.key)}</span>${move(s, busy, onMove)}</span>
     </div>`;
   };
 
@@ -87,5 +89,12 @@ const ticketSubs = (() => {
       sub("API-216", "Payouts: answer the bank", "In Progress", "prog",
         {card: {owner: "You:", say: "its session ended. Resume goes on from its plan."}})]},
       comments: {ok: true, rows: [{key: "API-213"}, {key: "API-216"}, {key: "API-216"}]}},
+    "the order before Start": {r: {key: "API-212", subtasks: [   // the story row's Start has not been pressed: each says its place
+      sub("API-213", "Payouts: find the voided bets", "To Do", "todo", {turn: {place: "1st", text: "Starts first, with the story"}}),
+      sub("API-214", "Payouts: send the money back", "To Do", "todo", {turn: {place: "2nd", text: "Waits for API-213"}})]}},
+    "the order after Start": {r: {key: "API-212", subtasks: [   // the first runs (its session's words), the next starts when its PR opens
+      sub("API-213", "Payouts: find the voided bets", "In Progress", "prog", {turn: {place: "1st", text: ""}, now: {kind: "running", tone: "run",
+        label: "Nothing for you now:", text: "it reads the ticket."}}),
+      sub("API-214", "Payouts: send the money back", "To Do", "todo", {turn: {place: "next", text: "Starts when API-213's PR opens"}})]}},
   }}), {Part});
 })();

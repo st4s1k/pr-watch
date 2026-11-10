@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 
 use prw_core::git::Git;
 use prw_core::github::Github;
-use prw_core::jira::Jira;
 use prw_core::session::client;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
@@ -20,8 +19,7 @@ use serde_json::{json, Value};
 use crate::event::StepEvent;
 use crate::ticket::Ticket;
 use crate::{
-    branches, button, claims, ended, left, others, pick, pickcode, prs, read, sprintmove,
-    startfiles, who,
+    branches, button, claims, ended, left, others, pick, pickcode, prs, read, startfiles, who,
 };
 
 const NOTE: &str = "ticket-work";
@@ -315,9 +313,6 @@ pub fn start_by(
         }
     }
     let work = prepare(state_dir, conn, row)?;
-    if let Ok(jira) = Jira::open(state_dir) {
-        sprintmove::attempt(state_dir, &jira, row, &rows); // a future sprint's ticket joins the active one
-    }
     ticket.move_as((conn, reg), (StepEvent::Read, by), pinned, now)?;
     keep_work(conn, key, &work)?;
     left::keep_sprint(conn, row);

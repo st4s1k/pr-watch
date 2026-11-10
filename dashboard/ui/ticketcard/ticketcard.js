@@ -12,7 +12,7 @@
 // repo (c.parts); Acceptance: each criterion of its plan with its status. Then, while a session holds the ticket, Flow:
 // the Fully automatic switch Start's dialog set (c.prs; flipped, it presses "auto") and a "?" whose hover says what off
 // means; then the
-// buttons (a To Do ticket of a future sprint opens with one muted line, r.later: when Plan would take it), none when there is none to show: Stop while it runs, and in its place (first, the same width) the row's
+// buttons (a To Do ticket of a future sprint opens with one muted line, r.later: when Plan would take it, and that Start does it now), none when there is none to show: Stop while it runs (a story: while one of its subtasks does, r.stop; it halts the rest), and in its place (first, the same width) the row's
 // Resume once it ended; the row's Build it (on a phone, where the row has no room for it), Open terminal (on the Mac,
 // while its session runs); the key on the row opens Jira. A ticket with no session of PR Watch's has no c: Subtasks
 // only. The comments are the side column's (ui/jiracomments/). A ticket whose session runs (r.onPrs, the jump to its card on My PRs) has only a short card: Subtasks; the rest of it (the switch, Open terminal, Stop) is the My PRs card's (ui/groupcard/).
@@ -62,7 +62,7 @@ const ticketCard = (() => {
   // questions (marks: answerround.js's), why(q): its refusal; onChoose(dialog, n): a choice;
   // stamp: changes when the tab's read does (its comments read again); readComments: theirs, the server's by default
   // Stop, then the row's own counterpart (Resume) in its place: one slot, first, so nothing before it comes or goes
-  const slot = (c, r, busy, onAct, onPress) => c && c.stop ? html`<button class="small danger" disabled=${busy}
+  const slot = (c, r, busy, onAct, onPress) => (c && c.stop) || r.stop ? html`<button class="small danger" disabled=${busy}
     onClick=${async () => { if (await groupCard.askStop(r.key)) onAct("stop"); }}>Stop</button>` : r.button && !r.button.primary && html`<button class="small"
     disabled=${busy} onClick=${() => onPress()}>${r.button.label}</button>`;
 
@@ -154,7 +154,9 @@ const ticketCard = (() => {
     "its session ended": {c: samples.ended, r: row},
     "on the phone: no terminal": {c: samples.asks, r: row, local: false},
     "no session of PR Watch's on it": {c: null, r: row},
-    "a ticket of a future sprint": {c: null, r: Object.assign({}, row, {later: "Starts by itself when Sprint 22 begins, Wed 28 Oct."})},
+    "a ticket of a future sprint": {c: null, r: Object.assign({}, row, {later: "Starts by itself when Sprint 22 begins, Wed 28 Oct. Start does it now, the sprint stays."})},
+    "a story whose subtask runs": {c: null, r: Object.assign({}, row, {stop: true, subtasks: [{key: "API-192", title: "Payouts: find the voided bets", url: "#", status: "In Progress", tone: "prog", now: null,
+      turn: {place: "1st", text: ""}}]})},
     "a session that runs: the short card": {c: samples.building, r: Object.assign({}, row, {onPrs: "#my-prs/ticket/API-191"})},
   })}), {TicketCard, samples, holds});
 })();

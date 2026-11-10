@@ -4,7 +4,9 @@ use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
 
-use crate::kinds::{Kind, Spec};
+use prw_core::session::Kind;
+
+use crate::kinds::{self, Spec};
 
 #[derive(Deserialize)]
 struct Raw {
@@ -29,6 +31,7 @@ struct Raw {
 }
 
 pub struct Limits {
+    pub kind: Kind,
     pub spec: &'static Spec,
     folders: Vec<PathBuf>,
     readable: Vec<PathBuf>,
@@ -42,8 +45,8 @@ impl Limits {
     pub fn parse(json: &str) -> Result<Limits, String> {
         let raw: Raw = serde_json::from_str(json)
             .map_err(|why| format!("its limits cannot be read ({why})"))?;
-        let kind = Kind::parse(&raw.kind)
-            .ok_or_else(|| format!("{} is no kind of session ({})", raw.kind, Kind::names()))?;
+        let kind = kinds::parse(&raw.kind)
+            .ok_or_else(|| format!("{} is no kind of session ({})", raw.kind, kinds::names()))?;
         let folders: Vec<PathBuf> = raw
             .folders
             .iter()
@@ -66,7 +69,8 @@ impl Limits {
             )
             .collect();
         Ok(Limits {
-            spec: kind.spec(),
+            kind,
+            spec: kinds::spec(kind),
             memory: folders.first().and_then(|start| memory_folder(start)),
             folders,
             readable,

@@ -1,6 +1,8 @@
 //! One word table per session kind. From it come the permission rules, the guard's words and the "Your words" block
 //! of the first prompt, so the three cannot drift apart. A kind's table is never empty.
 
+use prw_core::session::Kind;
+
 /// One word of `prw` a session may run: its name, the forms after it (`""`: it runs bare) and what it says.
 pub struct Word {
     pub name: &'static str,
@@ -12,20 +14,8 @@ const fn word(name: &'static str, forms: &'static [&'static str], says: &'static
     Word { name, forms, says }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Kind {
-    Review,
-    Fix,
-    Conflict,
-    Check,
-    Plan,
-    Build,
-    Chat,
-}
-
 /// What one kind of session may. A deliberate difference between kinds is a field here, with its reason.
 pub struct Spec {
-    pub name: &'static str,
     pub words: &'static [Word],
     /// The skills its first prompt names: all allowed.
     pub skills: &'static [&'static str],
@@ -133,7 +123,6 @@ const JIRA: Word = word(
 );
 
 const REVIEW: Spec = Spec {
-    name: "review",
     words: &[
         WAITING,
         REPORT,
@@ -193,7 +182,6 @@ const REVIEW: Spec = Spec {
 };
 
 const FIX: Spec = Spec {
-    name: "fix",
     words: &[
         word("ack", &[""], "mark a finding as read"),
         word(
@@ -262,7 +250,6 @@ const FIX: Spec = Spec {
 };
 
 const CONFLICT: Spec = Spec {
-    name: "conflict",
     words: &[
         word(
             "conflicts-solved",
@@ -289,7 +276,6 @@ const CONFLICT: Spec = Spec {
 };
 
 const CHECK: Spec = Spec {
-    name: "check",
     words: &[
         word(
             "check-staged",
@@ -323,7 +309,6 @@ const CHECK: Spec = Spec {
 };
 
 const PLAN: Spec = Spec {
-    name: "plan",
     words: &[
         STEP,
         ASK,
@@ -360,7 +345,6 @@ const PLAN: Spec = Spec {
 };
 
 const BUILD: Spec = Spec {
-    name: "build",
     words: &[
         STEP,
         ASK,
@@ -426,7 +410,6 @@ const BUILD: Spec = Spec {
 };
 
 const CHAT: Spec = Spec {
-    name: "chat",
     words: &[
         WAITING,
         CHAT_SAY,
@@ -473,49 +456,55 @@ const CHAT: Spec = Spec {
     resumes: true,
 };
 
-const ALL: [(Kind, &Spec); 7] = [
-    (Kind::Review, &REVIEW),
-    (Kind::Fix, &FIX),
-    (Kind::Conflict, &CONFLICT),
-    (Kind::Check, &CHECK),
-    (Kind::Plan, &PLAN),
-    (Kind::Build, &BUILD),
-    (Kind::Chat, &CHAT),
-];
+/// Your own session: no guard runs in it, so its table allows nothing.
+const YOURS: Spec = Spec {
+    words: &[],
+    skills: &[],
+    git_writes: &[],
+    gh: &[],
+    builds: false,
+    web: &[],
+    resumes: true,
+};
 
-impl Kind {
-    /// Plan and build work on a ticket: they write its folder and read the skills the first prompt names.
-    pub fn on_ticket(self) -> bool {
-        matches!(self, Kind::Plan | Kind::Build)
+/// What the kind may: every kind has a table, so a new kind does not compile until it has one.
+pub fn spec(kind: Kind) -> &'static Spec {
+    match kind {
+        Kind::Review => &REVIEW,
+        Kind::Fix => &FIX,
+        Kind::Conflict => &CONFLICT,
+        Kind::Check => &CHECK,
+        Kind::Plan => &PLAN,
+        Kind::Build => &BUILD,
+        Kind::Chat => &CHAT,
+        Kind::Mine => &YOURS,
     }
+}
 
-    pub fn parse(name: &str) -> Option<Kind> {
-        ALL.iter()
-            .find(|(_, spec)| spec.name == name)
-            .map(|(kind, _)| *kind)
-    }
+/// The kinds the guard watches: all but your own.
+pub fn guarded() -> impl Iterator<Item = Kind> {
+    Kind::ALL.into_iter().filter(|kind| *kind != Kind::Mine)
+}
 
-    /// Whether the kind's table has the `prw` word `name`.
-    pub fn has_word(self, name: &str) -> bool {
-        self.spec().words.iter().any(|word| word.name == name)
-    }
+/// The guarded kind named `word`; None: no such kind, or your own session.
+pub fn parse(word: &str) -> Option<Kind> {
+    guarded().find(|kind| kind.word() == word)
+}
 
-    pub fn spec(self) -> &'static Spec {
-        ALL.iter()
-            .find(|(kind, _)| *kind == self)
-            .map(|(_, spec)| *spec)
-            .expect("every kind has a table")
-    }
+pub fn names() -> String {
+    guarded().map(Kind::word).collect::<Vec<_>>().join(", ")
+}
 
-    pub fn names() -> String {
-        ALL.map(|(_, spec)| spec.name).join(", ")
-    }
+/// Whether the kind's table has the `prw` word `name`.
+pub fn has_word(kind: Kind, name: &str) -> bool {
+    spec(kind).words.iter().any(|word| word.name == name)
 }
 
 /// What a word says it does, from the first kind whose table has it: for `prw <word> --help`.
 pub fn says(word: &str) -> Option<&'static str> {
-    ALL.iter()
-        .flat_map(|(_, spec)| spec.words)
+    Kind::ALL
+        .into_iter()
+        .flat_map(|kind| spec(kind).words)
         .find(|one| one.name == word)
         .map(|one| one.says)
 }

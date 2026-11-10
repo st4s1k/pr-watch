@@ -1,6 +1,7 @@
 //! What a review session did: each tool call it made, in the order they ran, one note each in pr-watch.db until the
 //! job that owns the session clears them. The rows of a run (prw-reviews) are made of them.
 use prw_core::keep;
+use prw_core::session::Kind;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
@@ -8,7 +9,7 @@ use crate::event::one_line;
 
 const KIND: &str = "session-did";
 /// The kinds of session whose tool calls are kept.
-const KEPT: [&str; 1] = ["review"];
+const KEPT: [Kind; 1] = [Kind::Review];
 /// The tools whose call reads as "<verb> `<what it was given>`": the tool, the verb and the input that names its target.
 const VERBS: [(&str, &str, &str); 8] = [
     ("Read", "read", "file_path"),
@@ -33,7 +34,7 @@ pub struct Done {
     pub book: bool,
 }
 
-pub fn keeps(kind: &str) -> bool {
+pub fn keeps(kind: Kind) -> bool {
     KEPT.contains(&kind)
 }
 
@@ -78,7 +79,7 @@ fn row(hook: &Value, at: i64) -> Option<Done> {
 #[allow(clippy::disallowed_methods)] // stray until app-root
 pub fn keep(
     conn: &mut Connection,
-    (id, kind): (&str, &str),
+    (id, kind): (&str, Kind),
     hook: &Value,
     at: i64,
 ) -> Result<(), String> {

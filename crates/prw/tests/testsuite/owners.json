@@ -34,7 +34,6 @@
     "prw-cards -> prw-settings",
     "prw-chat -> prw-core",
     "prw-chat -> prw-errors",
-    "prw-chat -> prw-guard",
     "prw-chat -> prw-sessions",
     "prw-chat -> prw-usage",
     "prw-check -> prw-chat",
@@ -54,7 +53,6 @@
     "prw-firstrun -> prw-install",
     "prw-firstrun -> prw-settings",
     "prw-fix -> prw-core",
-    "prw-fix -> prw-guard",
     "prw-fix -> prw-pr",
     "prw-fix -> prw-push",
     "prw-fix -> prw-sessions",
@@ -78,7 +76,6 @@
     "prw-mainred -> prw-core",
     "prw-merge -> prw-core",
     "prw-merge -> prw-errors",
-    "prw-merge -> prw-guard",
     "prw-merge -> prw-mainred",
     "prw-merge -> prw-pr",
     "prw-merge -> prw-push",
@@ -104,13 +101,11 @@
     "prw-reads -> prw-jira",
     "prw-rebase -> prw-core",
     "prw-rebase -> prw-errors",
-    "prw-rebase -> prw-guard",
     "prw-rebase -> prw-pr",
     "prw-rebase -> prw-push",
     "prw-rebase -> prw-sessions",
     "prw-reviews -> prw-core",
     "prw-reviews -> prw-errors",
-    "prw-reviews -> prw-guard",
     "prw-reviews -> prw-jira",
     "prw-reviews -> prw-pr",
     "prw-reviews -> prw-push",
@@ -154,7 +149,6 @@
     "prw-tickets -> prw-chat",
     "prw-tickets -> prw-core",
     "prw-tickets -> prw-errors",
-    "prw-tickets -> prw-guard",
     "prw-tickets -> prw-jira",
     "prw-tickets -> prw-pr",
     "prw-tickets -> prw-sessions",
@@ -177,8 +171,8 @@
       "wildcard_own_enum": 2
     },
     "chat": {
-      "contains_as_str": 2,
-      "match_as_str": 3
+      "contains_as_str": 1,
+      "match_as_str": 1
     },
     "check": {
       "contains_as_str": 1
@@ -221,14 +215,14 @@
       "contains_as_str": 2
     },
     "reviews": {
-      "contains_as_str": 5,
+      "contains_as_str": 4,
       "match_as_str": 5
     },
     "serve": {
       "contains_as_str": 4
     },
     "sessions": {
-      "contains_as_str": 4
+      "contains_as_str": 1
     },
     "settings": {
       "contains_as_str": 2
@@ -237,7 +231,7 @@
       "match_as_str": 2
     },
     "tickets": {
-      "contains_as_str": 14,
+      "contains_as_str": 12,
       "match_as_str": 5
     },
     "updates": {

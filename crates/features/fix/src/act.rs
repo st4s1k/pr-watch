@@ -5,9 +5,9 @@ use std::path::Path;
 
 use prw_core::checkouts::{FIX_STARTED as STARTED, FIX_STOPPED};
 use prw_core::door::{self, Kept};
+use prw_core::session::Kind;
 use prw_core::wire::{usage, Failure};
 use prw_core::{keep, log};
-use prw_guard::Kind;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
 use prw_pr::pictures::open_keys;
@@ -77,7 +77,7 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         let silent =
             yours.is_some() && holder::silent(ctx.conn, &key, &holder::open_ids(&unsaid), ctx.now);
         // a fix session of PR Watch hears nothing new once your session holds the ticket: it has the review round
-        let beside = |session: &Record| held.is_some() && !silent && session.kind == "fix";
+        let beside = |session: &Record| held.is_some() && !silent && session.kind == Kind::Fix;
         if let Some(session) = tell::holder(ctx.conn, &key).filter(|session| !beside(session)) {
             let open = unsaid;
             let folder = Some(session.folder.as_str()).filter(|folder| !folder.is_empty());

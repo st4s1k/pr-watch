@@ -38,7 +38,7 @@ fn facts_of(state_dir: &Path, session: &Record, now: i64) -> (String, Vec<(&'sta
         let one = repos.iter().find(|one| one.name == name)?;
         Some(one.pr_url(number.parse().ok()?))
     });
-    let mut kind = session.kind.chars();
+    let mut kind = session.kind.word().chars();
     let title = format!(
         "{}{} session: {}",
         kind.next()

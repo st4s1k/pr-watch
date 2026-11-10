@@ -3,13 +3,10 @@
 //! has a record (kind `mine`) so the PR or ticket knows it, the Sessions sheet lists it and the page's terminal opens it.
 use std::path::Path;
 
-use prw_core::session::{env, start};
+use prw_core::session::{env, start, Kind};
 use prw_core::{clock, paths, store};
 
 use crate::record::{self, Claim, Record};
-
-/// The kind of the record of a session of yours.
-pub const KIND: &str = "mine";
 
 /// Opens your session on `<repo>#<number>` in `folder` with `prompt`, or takes the one it had up again; returns its id.
 pub fn open(
@@ -20,7 +17,7 @@ pub fn open(
     prompt: &str,
 ) -> Result<String, String> {
     let wanted = Record {
-        id: format!("{}-{number}-{KIND}", repo.to_lowercase()),
+        id: format!("{}-{number}-{}", repo.to_lowercase(), Kind::Mine),
         pr: format!("{repo}#{number}"),
         ..Record::default()
     };
@@ -36,7 +33,7 @@ pub fn open_ticket(
     prompt: &str,
 ) -> Result<String, String> {
     let wanted = Record {
-        id: format!("{}-{KIND}", key.to_lowercase()),
+        id: format!("{}-{}", key.to_lowercase(), Kind::Mine),
         key: key.into(),
         ..Record::default()
     };
@@ -56,8 +53,8 @@ fn launch_yours(
     let now = clock::now();
     let pr = wanted.pr.clone();
     let wanted = Record {
-        kind: KIND.into(),
-        job: KIND.into(),
+        kind: Kind::Mine,
+        job: Kind::Mine.word().into(),
         claude: env::new_claude_id()?,
         since: now,
         began: now,
@@ -85,7 +82,7 @@ fn launch_yours(
         unset: env::MARKS.map(String::from).to_vec(),
     };
     let label = start::Job {
-        job: KIND,
+        job: Kind::Mine.word(),
         ticket,
         pr: &pr,
     };

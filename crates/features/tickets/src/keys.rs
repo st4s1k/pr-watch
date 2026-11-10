@@ -27,9 +27,10 @@ fn keys_of(ticket: &str, data: &Value) -> Vec<String> {
 pub fn renew(state_dir: &Path, conn: &Connection, data: &Value) {
     let live = record::live(conn).unwrap_or_default();
     let mut wanted = Vec::new();
-    for session in live.iter().filter(|session| {
-        ["plan", "build"].contains(&session.kind.as_str()) && !session.key.is_empty()
-    }) {
+    for session in live
+        .iter()
+        .filter(|session| session.kind.on_ticket() && !session.key.is_empty())
+    {
         let file = paths::session_keys(state_dir, &session.id);
         let text = keys_of(&session.key, data).join("\n") + "\n";
         if fs::read_to_string(&file).ok().as_deref() != Some(text.as_str()) {

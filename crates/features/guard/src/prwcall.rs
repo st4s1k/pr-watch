@@ -17,7 +17,7 @@ pub fn check(program: &str, args: &[String], limits: &Limits) -> Result<(), Stri
     let Some(word) = limits.spec.words.iter().find(|word| word.name == name) else {
         return Err(format!(
             "prw {name} is not a word of a {} session. Your words: {}",
-            limits.spec.name,
+            limits.kind.word(),
             names(limits)
         ));
     };

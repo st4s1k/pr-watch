@@ -11,11 +11,11 @@ use std::path::Path;
 use std::time::Duration;
 
 use prw_core::jira::Jira;
+use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::turn::{self, Turn};
 use prw_core::{clock, keep, log, settings};
 use prw_errors::Report;
-use prw_guard::Kind;
 use serde_json::{json, Value};
 
 use crate::ticket::Ticket;

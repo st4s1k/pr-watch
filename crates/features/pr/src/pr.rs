@@ -2,6 +2,7 @@
 //! Closed as moves, Closed's way out once GitHub shows the PR open again, and Draft's way out once GitHub says ready; every other fact it reads is for the owner.
 use crate::event::PrEvent;
 use crate::flow::PICKS;
+use prw_core::session::Kind;
 use prw_core::states;
 use prw_core::table::{build, Expect, Move, Owner, StateDef, TableDef, Who};
 
@@ -47,8 +48,13 @@ const fn over(id: &'static str, word: &'static str) -> StateDef {
 fn def(state: Pr) -> StateDef {
     match state {
         Pr::Draft => waits("draft", "Draft", Owner::You, None),
-        Pr::InReview => waits("in_review", "In review", Owner::Session("review"), Some(10)),
-        Pr::Fixing => waits("fixing", "Fixing", Owner::Session("fix"), Some(70)),
+        Pr::InReview => waits(
+            "in_review",
+            "In review",
+            Owner::Session(Kind::Review),
+            Some(10),
+        ),
+        Pr::Fixing => waits("fixing", "Fixing", Owner::Session(Kind::Fix), Some(70)),
         Pr::WaitsForGitHub => waits("waits_for_github", "Waits for GitHub", Owner::Github, None),
         Pr::Pushing => waits("pushing", "Pushing", Owner::App, Some(55)),
         Pr::Staged => waits("staged", "Staged", Owner::App, None),
@@ -58,16 +64,21 @@ fn def(state: Pr) -> StateDef {
         Pr::ConflictsWithMain => waits(
             "conflicts_with_main",
             "Conflicts with main",
-            Owner::Session("conflict"),
+            Owner::Session(Kind::Conflict),
             Some(200),
         ),
         Pr::CheckFailing => waits(
             "check_failing",
             "Check failing",
-            Owner::Session("check"),
+            Owner::Session(Kind::Check),
             Some(60),
         ),
-        Pr::Reworking => waits("reworking", "Reworking", Owner::Session("build"), Some(60)),
+        Pr::Reworking => waits(
+            "reworking",
+            "Reworking",
+            Owner::Session(Kind::Build),
+            Some(60),
+        ),
         Pr::Merging => waits("merging", "Merging", Owner::App, Some(10)),
         Pr::MergeRefused => waits("merge_refused", "Merge refused", Owner::You, None),
         Pr::Merged => over("merged", "Merged"),

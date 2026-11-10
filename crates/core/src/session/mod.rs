@@ -8,8 +8,10 @@ mod endpoint;
 pub mod env;
 mod frame;
 pub mod host;
+pub mod kind;
 pub mod last;
 pub mod relay;
 pub mod start;
 
 pub use frame::PROTOCOL;
+pub use kind::Kind;

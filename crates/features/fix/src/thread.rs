@@ -6,6 +6,7 @@ use std::path::Path;
 
 use prw_core::clock::stamp;
 use prw_core::git::Git;
+use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::{checkouts, keep};
 use prw_sessions::owner;
@@ -205,7 +206,7 @@ fn thread(
         (None, true) => "none",
         (None, false) | (Some(_), false) => "off",
         (Some(told), true) if told.stopped => "stopped",
-        (Some(told), true) if told.session.kind == "fix" => "started",
+        (Some(told), true) if told.session.kind == Kind::Fix => "started",
         (Some(_), true) => "telling",
     };
     let work = open_work(card);
@@ -219,7 +220,12 @@ fn thread(
         now,
     );
     let beside = Some(())
-        .filter(|()| !silent && told.as_ref().is_none_or(|told| told.session.kind == "fix"))
+        .filter(|()| {
+            !silent
+                && told
+                    .as_ref()
+                    .is_none_or(|told| told.session.kind == Kind::Fix)
+        })
         .and_then(|()| {
             let ticket = card["ticket"].as_str().unwrap_or_default();
             let branch = card["branch"].as_str().unwrap_or_default();
@@ -258,7 +264,7 @@ fn thread(
     }
     let tell = json!({
         "state": state, "name": session.as_ref().map(|one| &one.id), "session": session.as_ref().map(|one| &one.id),
-        "ours": session.as_ref().is_some_and(|one| one.kind == "fix"), "ticket": card["ticket"], "number": card["number"],
+        "ours": session.as_ref().is_some_and(|one| one.kind == Kind::Fix), "ticket": card["ticket"], "number": card["number"],
         "branch": card["branch"], "ids": heard,
         "told": said.filter(|said| !said["at"].is_null()), "also": [], "waits": false,
         "holds": beside, "leftovers": leftovers,

@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use prw_core::git::Git;
 use prw_core::keep;
+use prw_core::session::Kind;
 use prw_core::settings;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
@@ -85,7 +86,7 @@ fn review_job(ctx: &Ctx, key: &str, session: &str) -> Result<String, Failure> {
     } else if record::get(ctx.conn, session)
         .ok()
         .flatten()
-        .is_some_and(|one| one.kind == "review")
+        .is_some_and(|one| one.kind == Kind::Review)
     {
         // a job id starts with its kind (`done` reads it); a session's name no longer does
         Ok(format!("review-{session}"))

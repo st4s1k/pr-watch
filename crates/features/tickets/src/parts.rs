@@ -10,9 +10,9 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use prw_core::session::client;
+use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::{keep, log, paths, settings};
-use prw_guard::Kind;
 use prw_pr::waits;
 use prw_sessions::options::Job;
 use prw_sessions::record::{self, Record};
@@ -70,7 +70,7 @@ fn live_parts(conn: &Connection) -> Vec<(String, String, Record)> {
     record::live(conn)
         .unwrap_or_default()
         .into_iter()
-        .filter(|one| one.kind == "build")
+        .filter(|one| one.kind == Kind::Build)
         .filter_map(|one| {
             let (ticket, repo) = one.key.split_once('@')?;
             Some((ticket.to_string(), repo.to_string(), one.clone()))

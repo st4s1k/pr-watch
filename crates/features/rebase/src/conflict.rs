@@ -3,9 +3,9 @@
 //! conflicts-solved` (the app continues the rebase and pushes with a lease) and `prw conflicts-call` (your call).
 use std::path::{Path, PathBuf};
 
+use prw_core::session::Kind;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{checkouts, keep, log};
-use prw_guard::Kind;
 use prw_pr::done;
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;

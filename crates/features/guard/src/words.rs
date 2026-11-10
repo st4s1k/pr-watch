@@ -4,7 +4,9 @@ use serde_json::{json, Value};
 
 use prw_core::paths;
 
-use crate::kinds::{Kind, Word};
+use prw_core::session::Kind;
+
+use crate::kinds::{spec, Word};
 use crate::reads;
 
 const ENDING: &str = "Run one plain command per call, no pipe, && or $(…).";
@@ -32,7 +34,7 @@ pub fn skill_name(skill: &str) -> String {
 
 /// The permission rules of a kind's launch.
 pub fn permissions(kind: Kind) -> Vec<String> {
-    let spec = kind.spec();
+    let spec = spec(kind);
     let mut rules: Vec<String> = spec
         .words
         .iter()
@@ -68,7 +70,7 @@ pub fn permissions(kind: Kind) -> Vec<String> {
 /// The block of the first prompt: one line per way to run a word.
 pub fn block(kind: Kind) -> String {
     let mut text = String::from("Your words:\n");
-    for word in kind.spec().words {
+    for word in spec(kind).words {
         for command in commands(word) {
             text.push_str(&format!("- `{command}`: {}\n", word.says));
         }
@@ -79,9 +81,9 @@ pub fn block(kind: Kind) -> String {
 }
 
 pub fn table(kind: Kind) -> Value {
-    let spec = kind.spec();
+    let spec = spec(kind);
     json!({
-        "kind": spec.name,
+        "kind": kind.word(),
         "words": spec.words.iter().map(|w| json!({"name": w.name, "forms": w.forms, "says": w.says})).collect::<Vec<_>>(),
         "skills": spec.skills.iter().map(|skill| skill_name(skill)).collect::<Vec<_>>(),
         "permissions": permissions(kind),

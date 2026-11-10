@@ -7,6 +7,7 @@
 //! per start, so a session started again counts again.
 use std::path::Path;
 
+use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::{claude, clock, door, keep, log, settings};
 use prw_sessions::record::Record;
@@ -46,7 +47,7 @@ fn opus_named(model: &str) -> bool {
 /// Whether the session runs on Opus: the model its kind is set to, else Claude Code's own (its env, then its
 /// settings.json; none named: Opus, Claude Code's default).
 fn on_opus(state_dir: &Path, session: &Record) -> bool {
-    let row = if session.kind == "build" {
+    let row = if session.kind == Kind::Build {
         "building"
     } else {
         "planning"

@@ -8,7 +8,7 @@ use prw_core::session::{client, env, start};
 use prw_core::{clock, paths, settings, store};
 use serde_json::{json, Value};
 
-use prw_guard::Kind;
+use prw_core::session::Kind;
 
 use crate::end;
 use crate::options::{self, Job, Options};
@@ -25,7 +25,7 @@ pub enum Started {
 /// Starts the session of `job`, or says why none started. A session of this PR (or ticket) and kind that ended is
 /// taken up again with `claude --resume`, unless the kind's table says it does not (a review pass is a new session).
 pub fn start(state_dir: &Path, job: &Job) -> Result<Started, String> {
-    start_as(state_dir, job, job.kind.spec().resumes, None)
+    start_as(state_dir, job, prw_guard::spec(job.kind).resumes, None)
 }
 
 /// `start`, and the PR's ended session of the kind is taken up again whatever the kind says: the review of your own
@@ -57,10 +57,10 @@ fn start_as(
     let claude = env::claude()?;
     let wanted = Record {
         id: job.name(),
-        kind: job.kind.spec().name.into(),
+        kind: job.kind,
         key: job.ticket.into(),
         pr: job.pr_key(),
-        job: job.kind.spec().name.into(),
+        job: job.kind.word().into(),
         claude: match from {
             Some(claude) => claude.into(),
             None => env::new_claude_id()?,
@@ -94,8 +94,10 @@ pub fn resume(state_dir: &Path, id: &str) -> Result<(), String> {
 pub fn resume_with(state_dir: &Path, id: &str, input: &str) -> Result<(), String> {
     let mut conn = store::open(&paths::db(state_dir))?;
     let session = record::get(&conn, id)?.ok_or_else(|| format!("no session {id} is kept"))?;
-    let kind = Kind::parse(&session.kind)
-        .ok_or_else(|| format!("{} is no kind of session", session.kind))?;
+    let kind = session.kind;
+    if kind == Kind::Mine {
+        return Err("mine is no kind of session".into());
+    }
     let (_, pr) = session.pr.split_once('#').unwrap_or(("", ""));
     let repo = session.repo();
     let job = Job {
@@ -206,7 +208,7 @@ fn run(
         unset: env::MARKS.map(String::from).to_vec(),
     };
     let label = start::Job {
-        job: job.kind.spec().name,
+        job: job.kind.word(),
         ticket: job.ticket,
         pr: &session.pr,
     };
@@ -217,8 +219,7 @@ fn run(
 /// is not there (Claude Code refuses a plugin folder it cannot find).
 fn session_skills(state_dir: &Path, kind: Kind) -> Option<PathBuf> {
     let folder = paths::session_skills(state_dir);
-    let wanted = kind
-        .spec()
+    let wanted = prw_guard::spec(kind)
         .skills
         .iter()
         .any(|skill| paths::SESSION_ONLY.contains(skill));
@@ -302,7 +303,7 @@ fn settings_json(prw: &Path, state_dir: &Path, options: &Options, job: &Job, id:
     let mut folders = vec![options.folder.clone()];
     folders.extend(ticket_work(state_dir, options.words, job.ticket));
     let limits = json!({
-        "kind": options.words.spec().name,
+        "kind": options.words.word(),
         "folders": folders,
         "read": read_folders(state_dir, options.words, on_ticket),
         "jira_keys": [job.ticket],
@@ -319,7 +320,7 @@ fn settings_json(prw: &Path, state_dir: &Path, options: &Options, job: &Job, id:
     allow.extend(["Read", "Write", "Edit", "Glob", "Grep"].map(String::from));
     // The repo's own build and test commands are many; the guard (above) checks every one of them, so the kinds that
     // build may run any Bash call that passes it.
-    if options.words.spec().builds {
+    if prw_guard::spec(options.words).builds {
         allow.push("Bash".into());
     }
     let event = |word: &str| json!([{"type": "command", "command": format!("\"{}\" event {id} {word}", prw.display())}]);

@@ -3,6 +3,8 @@
 //! them with `build`; the door, `prw tables` and the checks read only the data.
 use rusqlite::Connection;
 
+use crate::session::Kind;
+
 /// An enum of states with `ALL`, its list, made from the same names: the list cannot miss a state.
 #[macro_export]
 macro_rules! states {
@@ -86,8 +88,10 @@ pub enum Owner {
     You,
     App,
     Github,
-    /// A session of this kind (`review`, `fix`, `plan`).
-    Session(&'static str),
+    /// A session of this kind.
+    Session(Kind),
+    /// The session that holds the state itself (a session's own `working`).
+    Itself,
     Nobody,
 }
 
@@ -97,7 +101,8 @@ impl Owner {
             Owner::You => "you".into(),
             Owner::App => "app".into(),
             Owner::Github => "github".into(),
-            Owner::Session(kind) => format!("{kind} session"),
+            Owner::Session(kind) => format!("{} session", kind.word()),
+            Owner::Itself => "its session".into(),
             Owner::Nobody => "nobody".into(),
         }
     }
@@ -353,7 +358,7 @@ mod tests {
     const STATE: StateDef = StateDef {
         id: "fixing",
         word: "Fixing",
-        owner: Owner::Session("fix"),
+        owner: Owner::Session(Kind::Fix),
         limit: Some(70),
         end: false,
     };

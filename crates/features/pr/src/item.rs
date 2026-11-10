@@ -1,4 +1,5 @@
 //! An item of a PR: a finding, a teammate's comment, a handed change or a failing check. It has its own state.
+use prw_core::session::Kind;
 use prw_core::states;
 use prw_core::table::{build, First, Move, Owner, StateDef, TableDef, Who};
 
@@ -38,14 +39,19 @@ const fn over(id: &'static str, word: &'static str) -> StateDef {
 
 fn def(state: Item) -> StateDef {
     match state {
-        Item::Open => waits("open", "Open", Owner::Session("fix"), None),
-        Item::Asked => waits("asked", "Asked", Owner::Session("review"), Some(10)),
-        Item::Debating => waits("debating", "Debating", Owner::Session("review"), Some(30)),
-        Item::Agreed => waits("agreed", "Agreed", Owner::Session("fix"), None),
+        Item::Open => waits("open", "Open", Owner::Session(Kind::Fix), None),
+        Item::Asked => waits("asked", "Asked", Owner::Session(Kind::Review), Some(10)),
+        Item::Debating => waits(
+            "debating",
+            "Debating",
+            Owner::Session(Kind::Review),
+            Some(30),
+        ),
+        Item::Agreed => waits("agreed", "Agreed", Owner::Session(Kind::Fix), None),
         Item::FixedLocally => waits(
             "fixed_locally",
             "Fixed locally",
-            Owner::Session("fix"),
+            Owner::Session(Kind::Fix),
             None,
         ),
         Item::Staged => waits("staged", "Staged", Owner::App, None),

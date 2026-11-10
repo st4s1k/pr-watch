@@ -2,9 +2,9 @@
 //! and the one check every kind of session passes before it starts (your own chat never waits).
 use std::path::Path;
 
+use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
-use prw_guard::Kind;
 use prw_usage::Pass;
 
 use crate::record;
@@ -14,9 +14,9 @@ pub fn passes(conn: &Connection) -> Result<Vec<Pass>, Failure> {
     let all = record::all(conn).map_err(prw_core::wire::usage)?;
     Ok(all
         .into_iter()
-        .filter(|session| session.kind != crate::mine::KIND)
+        .filter(|session| session.kind != Kind::Mine)
         .map(|session| Pass {
-            kind: session.kind,
+            kind: session.kind.word().into(),
             claude: session.claude,
             began: session.since,
             live: session.state != "ended",
@@ -44,7 +44,7 @@ pub fn held(
     now: i64,
 ) -> Result<Option<String>, String> {
     let passes = passes(conn).map_err(|why| why.line)?;
-    let held = prw_usage::hold::check(conn, state_dir, kind.spec().name, now, &passes)
+    let held = prw_usage::hold::check(conn, state_dir, kind.word(), now, &passes)
         .map_err(|why| why.line)?;
     Ok(held.map(|held| prw_usage::refusal(&held, now)))
 }

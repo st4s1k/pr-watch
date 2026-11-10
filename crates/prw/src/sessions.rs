@@ -8,7 +8,6 @@ use prw_core::session::{attach, client, start};
 use prw_core::table::Registry;
 use prw_core::wire::{json, refused, usage, Args, Reply};
 use prw_core::{paths, store};
-use prw_guard::Kind;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
 use prw_sessions::{end, event, record, view, yours};
@@ -91,8 +90,12 @@ pub fn list(state_dir: &Path, args: &Args) -> Reply {
 
 /// `prw sessions start <kind> [--repo ..] [--pr ..] [--ticket ..] [--folder ..] [--input ..]`: the session of a job.
 pub fn start_job(state_dir: &Path, args: &Args, kind: &str) -> Reply {
-    let kind = Kind::parse(kind)
-        .ok_or_else(|| usage(format!("{kind} is no kind of session: {}", Kind::names())))?;
+    let kind = prw_guard::parse_kind(kind).ok_or_else(|| {
+        usage(format!(
+            "{kind} is no kind of session: {}",
+            prw_guard::kind_names()
+        ))
+    })?;
     let flag = |name| args.flag(name).unwrap_or_default();
     let job = Job {
         kind,

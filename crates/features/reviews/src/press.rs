@@ -3,6 +3,7 @@
 //! passes run at once. Each answers `Said`: whether it did it, one line, and what the page also needs (the question).
 use std::path::Path;
 
+use prw_core::session::Kind;
 use prw_core::{clock, settings};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
@@ -359,7 +360,7 @@ pub fn close(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     let session = record::of_pr(ctx.conn, &key)
         .ok()
         .flatten()
-        .filter(|session| session.kind == "review");
+        .filter(|session| session.kind == Kind::Review);
     match session {
         Some(session) => match end::close(ctx.conn, state_dir, &session) {
             Ok(()) => said(true, format!("{toast}: its session is closed")),

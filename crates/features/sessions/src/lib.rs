@@ -44,7 +44,7 @@ fn def(state: Session) -> StateDef {
     };
     match state {
         Session::Starting => waits("starting", "Starting", Owner::App, Some(10)),
-        Session::Working => waits("working", "Working", Owner::Session("its"), None),
+        Session::Working => waits("working", "Working", Owner::Itself, None),
         Session::WaitsForApproval => {
             waits("waits_for_approval", "Waits for approval", Owner::You, None)
         }

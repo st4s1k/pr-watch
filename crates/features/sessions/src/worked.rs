@@ -6,6 +6,7 @@
 use serde_json::{json, Value};
 
 use prw_core::jira::{Fail, Jira};
+use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::{keep, log};
 use prw_errors::Report;
@@ -23,8 +24,13 @@ const LEAST: i64 = 60;
 /// The note of what a session logged: `<session id>:<KEY>`.
 const NOTE: &str = "worklog";
 /// The kinds that log time, and the one that follows its pushes.
-const LOGS: [&str; 5] = ["plan", "build", "fix", "check", "conflict"];
-const FIX: &str = "fix";
+const LOGS: [Kind; 5] = [
+    Kind::Plan,
+    Kind::Build,
+    Kind::Fix,
+    Kind::Check,
+    Kind::Conflict,
+];
 
 /// The time of the entries from `from` on.
 #[derive(Debug, PartialEq, Eq)]
@@ -71,11 +77,11 @@ fn times_of(session: &Record) -> Vec<i64> {
 /// The tickets the session's time goes to: the PRs a fix session pushed (the notes `pushed` it owns) each name one;
 /// else its own ticket. A kind that logs no time has none.
 fn tickets_of(conn: &Connection, session: &Record) -> Vec<String> {
-    if !LOGS.contains(&session.kind.as_str()) {
+    if !LOGS.contains(&session.kind) {
         return Vec::new();
     }
     let mut keys: Vec<String> = Vec::new();
-    if session.kind == FIX {
+    if session.kind == Kind::Fix {
         for (pr, note) in keep::notes(conn, "pushed").unwrap_or_default() {
             let own =
                 serde_json::from_str::<Value>(&note).is_ok_and(|note| note["own"] == session.id);

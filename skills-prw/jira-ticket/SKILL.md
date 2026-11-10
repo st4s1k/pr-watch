@@ -255,6 +255,10 @@ The body is a markdown ticket body: a `# <summary>` line, then the text; the fie
 for a small follow-up a teammate asked for. Why: 2026-10-15, a follow-up ticket was created as plain Now/Expected
 paragraphs without it, and the user: "you could've written a better styled ticket".
 `prw jira comment`'s converter keeps a list item's line break where the line ends in two spaces (criteria).
+`prw jira create` sets no assignee or sprint. When asked, after the create: `PUT /rest/api/3/issue/<KEY>/assignee`
+with `{"accountId":…}` (own id from `/rest/api/3/myself`), and `POST /rest/agile/1.0/sprint/<id>/issue` with
+`{"issues":["<KEY>"]}`; the active sprint's id from `customfield_10020` of an issue found with
+`sprint in openSprints() AND assignee = currentUser()`. Both answer 204. Why: there is no prw command for either.
 
 ## 4c. Move a ticket's status (only when the user asks)
 

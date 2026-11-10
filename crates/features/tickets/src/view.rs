@@ -1,5 +1,5 @@
 //! My tickets' words: the kept read as the tab draws it. The groups go by where the work is, top to bottom: each active
-//! sprint open (its Done tickets in a fold under it), "Started, outside this sprint", a fold per future sprint,
+//! sprint open (its tickets in a fold per Jira status under it, in the board's order), "Started, outside this sprint", a fold per future sprint,
 //! "Backlog", a fold per past sprint, "Done, no sprint". A story goes as one unit with its subtasks under it, placed
 //! by the story's row. A row that is someone else's is grey and says whose it is.
 use std::collections::{HashMap, HashSet};
@@ -16,6 +16,7 @@ use crate::{
     auto, button, card, ended, moves, mysession, order, others, prstand, read, stage, storywork,
     triage, waiting, who,
 };
+use crate::{path, statusfolds::Folds};
 
 const NOBODY: &str = "Nobody";
 const PRIORITIES: [(&str, &str, &str); 5] = [
@@ -231,7 +232,7 @@ struct Unit<'a> {
 }
 
 fn group(id: &str, title: &str, note: String, rows: Vec<Value>, fold: bool) -> Value {
-    json!({"id": id, "title": title, "note": note, "rows": rows, "fold": fold})
+    json!({"id": id, "title": title, "note": note, "rows": rows, "fold": fold, "open": false})
 }
 
 /// How many of your tickets, stories and subtasks, the units hold: the Done ones (`done`) or those not done.
@@ -245,7 +246,12 @@ fn count(units: &[&Unit], lines: &HashMap<String, Value>, done: bool) -> usize {
         .count()
 }
 
-fn groups(units: &[Unit], lines: &HashMap<String, Value>, read: &Value) -> Vec<Value> {
+fn groups(
+    units: &[Unit],
+    lines: &HashMap<String, Value>,
+    read: &Value,
+    folds: &Folds,
+) -> Vec<Value> {
     let began = |unit: &Unit| {
         std::iter::once(unit.head)
             .chain(unit.subtasks.iter().copied())
@@ -324,8 +330,11 @@ fn groups(units: &[Unit], lines: &HashMap<String, Value>, read: &Value) -> Vec<V
                 .unwrap_or("");
             match kind {
                 "active" => {
-                    let (open, done): (Vec<&Unit>, Vec<&Unit>) =
-                        held.iter().partition(|unit| !read::done(unit.head));
+                    let open: Vec<&Unit> = held
+                        .iter()
+                        .copied()
+                        .filter(|unit| !read::done(unit.head))
+                        .collect();
                     let when = sprint
                         .as_ref()
                         .and_then(|one| day(&one["end"]))
@@ -334,17 +343,33 @@ fn groups(units: &[Unit], lines: &HashMap<String, Value>, read: &Value) -> Vec<V
                         &format!("active:{id}"),
                         name,
                         format!("{when}{}", count(&open, lines, false)),
-                        open.iter().map(|u| drawn(u)).collect(),
+                        Vec::new(),
                         false,
                     ));
-                    if !done.is_empty() {
-                        out.push(group(
-                            &format!("done:{id}"),
-                            "Done",
-                            done.len().to_string(),
-                            done.iter().map(|u| drawn(u)).collect(),
+                    let status =
+                        |unit: &Unit| unit.head["status"].as_str().unwrap_or("").to_string();
+                    let seen: Vec<(String, String)> = held
+                        .iter()
+                        .map(|unit| {
+                            let category = unit.head["category"].as_str().unwrap_or("");
+                            (status(unit), category.to_string())
+                        })
+                        .collect();
+                    for (name, open) in folds.order(&id, &seen) {
+                        let same: Vec<&Unit> = held
+                            .iter()
+                            .copied()
+                            .filter(|unit| path::plain(&status(unit)) == path::plain(&name))
+                            .collect();
+                        let mut fold = group(
+                            &format!("status:{id}:{}", path::plain(&name)),
+                            &name,
+                            same.len().to_string(),
+                            same.iter().map(|u| drawn(u)).collect(),
                             true,
-                        ));
+                        );
+                        fold["open"] = json!(open);
+                        out.push(fold);
                     }
                 }
                 "future" | "past" => {
@@ -549,7 +574,7 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
         })
         .collect();
     lift_owner(&units, &mut lines);
-    let mut shown = groups(&units, &lines, &data);
+    let mut shown = groups(&units, &lines, &data, &Folds::kept(state_dir, conn, &data));
     let versions: serde_json::Map<String, Value> = steps
         .iter()
         .map(|(key, ticket)| (key.clone(), json!(ticket.version().to_string())))
@@ -625,4 +650,42 @@ pub fn groups_of(state_dir: &std::path::Path, conn: &Connection, asked: &[&str])
         tickets.insert(key, group);
     }
     json!({"ok": true, "login": shown["login"], "tickets": tickets})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_empty_status_fold() {
+        let rows: Vec<Value> = ["API-1", "API-2"]
+            .iter()
+            .map(|key| {
+                json!({"key": key, "status": "Pending", "category": "indeterminate", "mine": true,
+                    "sprint": {"id": 42, "name": "Sprint 42", "state": "active"}})
+            })
+            .collect();
+        let units: Vec<Unit> = rows
+            .iter()
+            .map(|head| Unit {
+                head,
+                subtasks: vec![],
+            })
+            .collect();
+        let lines: HashMap<String, Value> = rows
+            .iter()
+            .map(|row| {
+                (
+                    row["key"].as_str().unwrap().to_string(),
+                    json!({"key": row["key"]}),
+                )
+            })
+            .collect();
+        let read = json!({"sprints": true, "rows": rows});
+        let shown = groups(&units, &lines, &read, &Folds::none());
+        let ids: Vec<&str> = shown.iter().filter_map(|g| g["id"].as_str()).collect();
+        assert_eq!(ids, ["active:42", "status:42:pending"]);
+        assert_eq!(shown[1]["rows"].as_array().unwrap().len(), 2);
+        assert_eq!(shown[1]["open"], true);
+    }
 }

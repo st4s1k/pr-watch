@@ -5,8 +5,8 @@
 // Settings › Jira; "No open ticket of yours, from Jira at 14:41"), with a Jira
 // login the flow (ui/mineflow/'s stepper: Plan, Build, "then My PRs: Review, Fix, Push, Merge"), then the
 // groups bin/tickets/view.py makes: a heading and its rows (each active sprint, "Started, outside this sprint"), or a fold,
-// closed until you open it and open after a reload once you did (a sprint's Done, each future and past sprint,
-// Backlog, "Done, no sprint"). A row, in two lines: the caret, the key "API-7 ↗" (the row's one link to Jira), the title
+// closed until you open it (each future and past sprint, Backlog, "Done, no sprint") or a sprint's status fold, open
+// when its status is up to Settings › Tickets › "Open groups up to"; a fold you press stays so until the page reloads. A row, in two lines: the caret, the key "API-7 ↗" (the row's one link to Jira), the title
 // (its hover: the parent and the type) and at the right its one button, the ⋯ menu and a move's Move and Not now; then
 // the owner line, a dot in its tone (amber yours, blue while PR Watch's session works, hollow otherwise), "You:" amber
 // when it waits for you or "Nothing for you now:" and the words (bin/tickets/card.py's table, one for the row and the
@@ -47,7 +47,7 @@
 const myTickets = (() => {
   const {html, render, useState, useRef, useLayoutEffect} = htmPreact;
   const caret = open => html`<span class=${caretUi.cls(open)} aria-hidden="true"></span>`;   // every fold's (ui/caret/)
-  const unfolded = new Set();                           // the ids of the folds you opened: closed at first
+  const flipped = new Set();                            // the ids of the folds you pressed since the page loaded: open becomes closed and back
 
   const refused = {};                                  // {key: {why, until}} of a press the server refused: a minute
   const sent = {};                                      // {key: {text, asked, why}}: your answer to the question asked,
@@ -157,7 +157,7 @@ const myTickets = (() => {
   // [a heading (none for the list of a read with no sprint field), then its rows] or one fold holding them, each keyed, so
   // a group that comes or goes above keeps the rows and cards below as they are
   const group = (g, t) => {
-    const open = unfolded.has(g.id);
+    const open = !!g.open !== flipped.has(g.id);
     if (g.fold) return [groupFold(g, open, () => t.unfold(g.id), open && g.rows.flatMap(r => row(r, t)))];
     return [g.title && html`<div class="tgroup" key=${g.id}>${titled(g)}</div>`, ...g.rows.flatMap(r => row(r, t))];
   };
@@ -170,7 +170,7 @@ const myTickets = (() => {
   function MyTickets({answer, onSettings, onAct, onFlip, onTerm, local, opened: first, needed, onNeeded, readComments, lit}) {
     const a = answer, [, redraw] = useState(0), [opened, setOpened] = useState(() => new Set(first)), ref = useRef();
     drawAgain = () => redraw(n => n + 1);
-    const unfold = id => { unfolded.has(id) ? unfolded.delete(id) : unfolded.add(id); drawAgain(); };
+    const unfold = id => { flipped.has(id) ? flipped.delete(id) : flipped.add(id); drawAgain(); };
     useLayoutEffect(() => ticketSide.place(ref.current, {groups: a.groups, login: a.login, again: drawAgain, onDecide: (key, text, link) => onAct(key, "decision", {text, link}), stamp: a.lastRead + a.note, readComments}));   // the side column, on every draw; a layout effect: one left to the next draw would render the column inside that draw and reset its hooks
     const needs = ticketNeeded.placed(needed, a.groups);
     const need = ask => html`<${ticketNeeded.Needed} key=${"need:" + ask.id} ask=${ask} onDismiss=${() => onNeeded("dismiss", {id: ask.id})}
@@ -283,7 +283,8 @@ const myTickets = (() => {
     line("API-105", "Brand provisioning", "Verified on Dev", "prog", "1 pt", "Low"),
     line("API-106", "Error codes", "Closed", "done", "2 pts", "Lowest")];
   const groups = [{id: "active:42", title: "Sprint 42", note: `ends Wed 14 Oct · ${sprint.length}`, rows: sprint, fold: false},
-    {id: "done:42", title: "Done", note: "2", rows: done("API-180", "API-181"), fold: true},
+    {id: "status:42:pending", title: "Pending", note: "1", rows: sprint.slice(0, 1), fold: true, open: true},
+    {id: "status:42:closed", title: "Closed", note: "2", rows: done("API-180", "API-181"), fold: true},
     {id: "started", title: "Started, outside this sprint", note: "2", rows: started, fold: false},
     {id: "future:43", title: "Sprint 43", note: "starts Mon 19 Oct · 1", rows: future, fold: true},
     {id: "backlog", title: "Backlog", note: "3", rows: backlog, fold: true},

@@ -55,6 +55,7 @@ mod sprintmove;
 mod stage;
 mod startfiles;
 mod statuses;
+mod statusfolds;
 mod stay;
 mod step;
 pub mod storyline;
@@ -201,6 +202,7 @@ pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) 
         Err(fail) => return failed_read(state_dir, conn, &fail, now, began),
     };
     read::keep_read(conn, &data);
+    columns::follow(state_dir, conn, &jira, &data, now);
     keys::renew(state_dir, conn, &data);
     prw_errors::recovered(state_dir, SOURCE);
     let mut lines = branches::look(state_dir, conn, &data);

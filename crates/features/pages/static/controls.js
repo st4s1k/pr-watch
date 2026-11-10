@@ -71,7 +71,8 @@
     if (!names.length) return;                          // not read yet: the one in force stays the only choice
     document.querySelectorAll("select[data-statuses]").forEach((select) => {
       const now = select.value, gone = names.length && now !== "—" && !names.includes(now);
-      select.replaceChildren(new Option("— (no move)", "—"), ...names.map((name) => new Option(name, name)), ...(gone ? [new Option(`${now} · gone`, now)] : []));
+      const none = select.dataset.statuses;
+      select.replaceChildren(...(none ? [new Option(none, "—")] : []), ...names.map((name) => new Option(name, name)), ...(gone ? [new Option(`${now} · gone`, now)] : []));
       select.value = now;
       tell(select);
     });

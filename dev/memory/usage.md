@@ -1,6 +1,6 @@
 ---
 name: usage
-description: "Keeping Claude usage down: week only, in %, short sessions, the gate read live, the API credit for the runners until 2026-11-25"
+description: "Keeping Claude usage down: week only, in %, short sessions, the gate read live, the API credit for the runners until 2026-11-25, 3 Fable resets until 2027-03-08"
 metadata:
   type: feedback
 ---
@@ -26,3 +26,9 @@ The $200 is the Ultra plan's monthly API credit (invoice 22 Oct, expires 2026-11
 **Why:** 2026-10-24 "Now, until spent", the week was at 98.3 % and the credit expires.
 
 **How:** the balance is only the Console billing page. This Mac's count in dev/state/api-credit.json misses spend (it said $137 spent when the Console showed it used up on 2026-11-01). Never state a balance not read this turn.
+
+## Fable resets
+
+3 free Fable resets, usable until 2027-03-08 (the maintainer, 2026-11-10). A reset gives back only the week's Fable share. Fable is for the hard work only (digs, reviews, max-effort topics); the runners stay as set.
+
+**How:** suggest pressing one only in a week near 100% where Fable used a big share. Never at 100% spent on other models.

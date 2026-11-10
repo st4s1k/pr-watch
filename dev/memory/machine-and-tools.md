@@ -57,3 +57,5 @@ Suggest /clear when a session grows big, after saving the open topic to `dev/top
 Unpark with `./dev/run-queue.sh queuedir unpark <lane> <id>`, as the devboard does. Take a queue command's form from the devboard code (dev/board-window/src/lane.rs), not from a note (2026-11-05, 8 failed calls).
 
 A tools item parked "clashes with main, rebase it by hand" is landed by hand, never unparked, since unpark rebuilds from nothing. Rebase in a worktree, run its tests, push to main, then `queuedir remove tools <id> "Shipped by hand as <sha>"` (2026-11-08 usage-stack).
+
+- Claude Code does not update itself while `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` is set (2026-11-09 17:00). A new model missing from /model means `claude update` by hand, then a new session (2026-11-10, 2.1.321 to 2.1.322).

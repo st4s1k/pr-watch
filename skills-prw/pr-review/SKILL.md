@@ -41,8 +41,9 @@ them"; then "there's no why here": the rule stood only in §5, deep in this skil
 descriptions.
 
 Ticket folders follow the `jira-ticket` skill: `$TICKETS/<service>/<ROOT-KEY>/`, and a
-story under an epic sits at `<service>/<EPIC>/<STORY>/`. Before writing a `WORK.md`, look for it with the Glob
-tool (`<tickets_dir>/<service>/*/*/WORK.md`, `<tickets_dir>/<service>/*/WORK.md`), never `ls` or `find`.
+story under an epic sits at `<service>/<EPIC>/<STORY>/`. Before writing a `WORK.md`, look for it with
+`find <tickets_dir>/<service> -name WORK.md` in Bash (or the Glob tool where the session has it:
+`<tickets_dir>/<service>/*/*/WORK.md`, `<tickets_dir>/<service>/*/WORK.md`), never `ls`.
 
 **A PR Watch problem you notice is reported, never asked about.** One of its commands fails, says something wrong
 or does the wrong thing: report it in one call and go on, with no question to anyone:
@@ -977,7 +978,7 @@ zero and does not re-chase a ghost.
       old threads resolved, never narrated
 - [ ] Every comment left on the PR still asks for something; fixed, withdrawn and informational ones resolved
 - [ ] `end-pass` ends the pass: it gives the lock its final body, dismisses it, then posts the verdict and the note
-- [ ] One plain command per Bash call, the values written in; files found with the Glob tool, never `ls` or `find`
+- [ ] One plain command per Bash call, the values written in; files found with `find` (or the Glob tool), never `ls`
 - [ ] `WORK.md` updated
 
 ## This skill is unfinished on purpose

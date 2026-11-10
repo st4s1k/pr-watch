@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.338.6 · 2026-11-10
 
 ### A card in Fixing says when the fix session starts
 - **Fixed** A My PRs card in Fixing with Auto-fix on now says when the fix session starts, for example "fix session

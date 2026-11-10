@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Fixed twelve code-scan findings
+- **Fixed** One small change you may notice. In Settings, a group's login row no longer takes keyboard focus, so `Delete` on it does nothing. Its × button still removes the login.
+- **Fixed** The Phone code and the usage chart are marked as our own drawing by one `drawn` function, not `|safe` in two templates.
+- **Fixed** Promise calls are marked `void`, the dialogs lose `autofocus`, and a test no longer reads a pattern that backtracks.
+
 ## v1.336.2 · 2026-11-10
 
 ### One `Github` type posts, replies, folds and changes a base

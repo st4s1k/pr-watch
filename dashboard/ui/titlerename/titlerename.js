@@ -38,8 +38,8 @@ const titleRename = (() => {
       };
       field.addEventListener("input", fit);
       field.addEventListener("keydown", e => {
-        if (e.key === "Enter") { e.preventDefault(); finish(true); }
-        else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+        if (e.key === "Enter") { e.preventDefault(); void finish(true); }
+        else if (e.key === "Escape") { e.preventDefault(); void finish(false); }
       });
       field.addEventListener("blur", () => finish(true));
       h1.classList.add("renaming"); h1.removeAttribute("title");

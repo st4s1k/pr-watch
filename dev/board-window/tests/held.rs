@@ -102,3 +102,33 @@ fn a_quiz_that_only_names_a_repo_passes() {
     std::fs::write(&w.decisions, "- **Each repo has its own check.**\n").unwrap();
     assert!(hold(&quiz("Can a session leave out <repo> <pr>?"), &w).is_none());
 }
+
+fn quiz_in(q: &str, session: &str) -> Value {
+    let mut v = quiz(q);
+    v["session_id"] = json!(session);
+    v
+}
+
+// 2026-11-10: three different quizzes saying "rebase" were held on the same lines
+#[test]
+fn a_second_quiz_on_lines_already_shown_in_the_session_passes() {
+    let w = world("seen");
+    assert!(hold(&quiz_in("Open it as a draft PR?", "s1"), &w).is_some());
+    assert!(hold(&quiz_in("Is a draft right here?", "s1"), &w).is_none(), "same line, different quiz");
+}
+
+#[test]
+fn a_second_quiz_with_a_new_line_is_held_with_only_the_new_line() {
+    let w = world("new-line");
+    assert!(hold(&quiz_in("Open it as a draft PR?", "s1"), &w).is_some());
+    let held = hold(&quiz_in("A draft, and prw repo too?", "s1"), &w).expect("held");
+    assert!(held.contains("DECISIONS.md:4"), "{held}");
+    assert!(!held.contains("DECISIONS.md:2"), "{held}");
+}
+
+#[test]
+fn another_session_is_held_again() {
+    let w = world("other-session");
+    assert!(hold(&quiz_in("Open it as a draft PR?", "s1"), &w).is_some());
+    assert!(hold(&quiz_in("Is a draft right here?", "s2"), &w).is_some());
+}

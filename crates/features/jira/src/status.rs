@@ -1,9 +1,8 @@
 //! The story's comments, and the one status comment among them (the pr-implement skill's "The status comment": a
 //! `#### Status` heading first, edited in place by every session of the story).
+use prw_core::jira::adf::plain;
 use prw_core::jira::{Fail, Jira};
 use serde_json::Value;
-
-use crate::adf::plain;
 
 /// Every comment on `key`, newest first, a page at a time.
 pub fn comments(jira: &Jira, key: &str) -> Result<Vec<Value>, Fail> {

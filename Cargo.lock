@@ -2046,7 +2046,6 @@ name = "prw-reads"
 version = "0.1.0"
 dependencies = [
  "prw-core",
- "prw-jira",
  "serde_json",
 ]
 
@@ -2121,7 +2120,6 @@ dependencies = [
  "prw-core",
  "prw-errors",
  "prw-guard",
- "prw-jira",
  "prw-pr",
  "prw-usage",
  "rusqlite",

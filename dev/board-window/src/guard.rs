@@ -15,6 +15,7 @@ pub const RULES: &[(&str, &str)] = &[
     ("queue-edit", "an edit to a file under dev/queue/ is lost: use run-queue.sh queuedir replace, replace-part or drop-part, or queue-add"),
     ("agent-model", "an agent with no model runs on Opus: name sonnet, or opus for a hard bug"),
     ("agent-max", "an agent at effort max on Sonnet or Opus: name fable at high"),
+    ("rm-glob", "an rm with a glob and no nullglob: in zsh a glob with no match stops the whole command, and the rest is not removed"),
     ("quiz-decisions", "a quiz whose words match DECISIONS.md lines is held once, with the lines (held.rs)"),
     ("quiz-away", "a quiz in mode night, remote or backpack, or on a turn the settle mod's resume started and the maintainer has typed nothing in, is refused (away.rs)"),
     ("note-time", "a note written into dev/topics/ or dev/memory/ with a time later than the clock: run date in a call of its own (notetime.rs)"),
@@ -54,6 +55,9 @@ fn bash(cmd: &str) -> Option<String> {
     if cmd.contains("Workspace/**") {
         return Some(wide_glob_message());
     }
+    if rm_glob(cmd) {
+        return Some("rm-glob: in zsh a glob with no match stops the whole command, so nothing after it is removed. Start with `setopt nullglob;`, or add `(N)` to the glob.".into());
+    }
     if stdin_script(cmd) {
         return Some("stdin-script: a bare `python3 -` (or node, perl, ruby) with nothing fed in waits on stdin and hangs the line. Feed it a heredoc, or edit with Edit.".into());
     }
@@ -65,6 +69,11 @@ fn bash(cmd: &str) -> Option<String> {
             _ => None,
         }
     })
+}
+
+fn rm_glob(cmd: &str) -> bool {
+    let rm = Regex::new(r"(^|[;&|(\s])rm\s[^;&|\n]*\*").expect("regex");
+    rm.is_match(cmd) && !cmd.contains("nullglob") && !cmd.contains("(N)")
 }
 
 fn wide_glob_message() -> String {

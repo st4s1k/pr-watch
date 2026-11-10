@@ -71,7 +71,7 @@ fn an_agent_at_max_runs_only_on_fable() {
 }
 
 #[test]
-fn the_binary_exits_2_with_the_reason_and_lists_fourteen_rules() {
+fn the_binary_exits_2_with_the_reason_and_lists_fifteen_rules() {
     let exe = env!("CARGO_BIN_EXE_dev-guard");
     let mut child = Command::new(exe).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     child.stdin.take().unwrap().write_all(bash("git stash pop").to_string().as_bytes()).unwrap();
@@ -79,7 +79,7 @@ fn the_binary_exits_2_with_the_reason_and_lists_fourteen_rules() {
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("stash"));
     let list = Command::new(exe).arg("--list").output().unwrap();
-    assert_eq!(String::from_utf8_lossy(&list.stdout).lines().count(), 14);
+    assert_eq!(String::from_utf8_lossy(&list.stdout).lines().count(), 15);
     assert!(!String::from_utf8_lossy(&list.stdout).contains("build-load"));
 }
 
@@ -91,4 +91,15 @@ fn a_bare_stdin_script_is_refused_and_a_fed_one_allowed() {
     assert!(refusal(&bash("python3 - <<'EOF'\nprint(1)\nEOF")).is_none());
     assert!(refusal(&bash("cat a.py | python3 -")).is_none());
     assert!(refusal(&bash("grep -n - file")).is_none());
+}
+
+#[test]
+fn an_rm_with_a_glob_needs_nullglob() {
+    let bash = |c: &str| json!({"tool_name": "Bash", "tool_input": {"command": c}});
+    let past = r#"for f in $(find . -name '*.md'); do n=$(basename $f .md); rm -f "$f" images/"$n"-*; done"#;
+    assert!(refusal(&bash(past)).unwrap().contains("nullglob"));
+    assert!(refusal(&bash(&format!("setopt nullglob; {past}"))).is_none());
+    assert!(refusal(&bash("rm -f images/a-*(N)")).is_none());
+    assert!(refusal(&bash("rm -f a.md b.md")).is_none());
+    assert!(refusal(&bash("grep -r 'x*' . | wc -l")).is_none());
 }

@@ -27,7 +27,11 @@ fn fault_of(state: &str, item: &Item) -> Option<String> {
     check(&to_json(item), &rel_of(state, &item.lane, &item.id), &item.lane).err()
 }
 
-fn write_whole(path: &Path, text: &str) -> Result<(), String> {
+/// The state folders before the lane: queued has none
+pub const FOLDERS: [&str; 4] = ["", "parked/", "later/", "done/"];
+
+/// `text` in `path`, its folder made, in one step
+pub fn write_whole(path: &Path, text: &str) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
@@ -85,4 +89,18 @@ pub fn pairs_in(root: &Path, dir: &str) -> Vec<Item> {
     names.retain(|n| n.ends_with(".json") && !n.starts_with('.'));
     names.sort();
     names.iter().filter_map(|n| read_item(root, &if dir.is_empty() { n.clone() } else { format!("{dir}/{n}") }).ok()).collect()
+}
+
+/// The words of an item (its first .md); "" when the file is missing
+pub fn md_of(root: &Path, item: &Item) -> String {
+    item.content.first().and_then(|p| fs::read_to_string(root.join(p)).ok()).unwrap_or_default()
+}
+
+/// The item and its words `md` written (the .md first, at the item's first path); its path under `root`, or why not (nothing written)
+pub fn write_pair(root: &Path, state: &str, item: &Item, md: &str) -> Result<String, String> {
+    if let Some(bad) = fault_of(state, item) {
+        return Err(bad);
+    }
+    write_whole(&root.join(&item.content[0]), md)?;
+    write_item(root, state, item)
 }

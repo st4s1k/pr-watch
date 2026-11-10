@@ -1,10 +1,14 @@
-// The queue as a folder of item files, moved in Rust (the twin of runner/ts/queuedir.mjs and item.mjs; the dev tools' part 4,
-// first slice): the pairs (pair.rs), the worktree of branch `queue` and git on it (git.rs), the moves (moves.rs). The folder is
+// The queue as a folder of item files, in Rust (the twin of what runner/ts/queuedir.mjs and item.mjs did; the dev tools' part 4): the pairs
+// (pair.rs), the worktree of branch `queue` and git on it (git.rs), the moves (moves.rs), the verbs that make an item from text
+// (text.rs reads the old text; edits.rs: replace, fold, parkinbox), and the sync of files written by hand (sync.rs). The folder is
 // dev/queue, the worktree of a branch of its own; every change is one commit there, pushed at once. Node still writes the same
-// folder for the verbs that make an item from text, so both keep the one lock state/queue-folder.lock.d (cmds/queuedir.rs).
+// folder for queue-add, unpark, inbox-take and the groom, so both keep the one lock state/queue-folder.lock.d (cmds/queuedir.rs).
+pub mod edits;
 pub mod git;
 pub mod moves;
 pub mod pair;
+pub mod sync;
+pub mod text;
 
 use crate::cmds::files;
 use crate::reader::lanes::stamp_at;

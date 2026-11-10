@@ -26,7 +26,7 @@ function world(on: On) {
     seen.argv.push([...e.argv])
     if (e.argv[1] !== 'worker') return ran(e.argv[2] === 'resume' ? 'resume\n' : '')
     if (e.argv[2] === 'take') {
-      const [line, ...rest] = String(e.init?.stdin ?? '').split('\n')
+      const [line = '', ...rest] = String(e.init?.stdin ?? '').split('\n')
       if (!line.startsWith('worker: effort=')) return ran('')
       const name = `task-${kept.size + 1}`
       kept.set(name, JSON.stringify({ effort: line.slice(15), text: rest.join('\n') }))

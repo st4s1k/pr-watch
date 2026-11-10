@@ -96,9 +96,9 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 - Not in git: `state/` (what the runners write as they run: `queue.log` says each step), `sessions/` (each session's
   answer and logs), `inbox/`. Which file is whose: `runner/ts/world.mjs` and `devboard/hooks/statefiles.ts`.
 - The queue is the folder `queue/<lane>/` (items `<id>.json` plus `queue/items/<id>.md`, written only by code:
-  `queue-add`, `queuedir`), the worktree of the branch `queue`, ignored by main. `queuedir`'s moves (ensure, done, drop, remove,
-  park, unpark, retry, pin, later, move, queue-it) run in `prw-dev` (`board-window/src/queue/`); its verbs that make an item
-  from text (sync, fold, replace, replace-part, drop-part, parkinbox) still run in node, under the same lock. Parked, done and later items have
+  `queue-add`, `queuedir`), the worktree of the branch `queue`, ignored by main. `queuedir` runs whole in `prw-dev`
+  (`board-window/src/queue/`: `moves.rs` the moves, `text.rs` and `edits.rs` the verbs that make an item from text, `sync.rs` the files
+  written by hand); node still writes the folder for `queue-add`, `unpark`, `inbox-take` and the groom, under the same lock. Parked, done and later items have
   their own folders there. A parked or later item goes back by itself when its reason is gone.
   The groom's tend moves one whose needs are done, and its sweep moves the rest (see "Grooming by itself").
   Every move is one `queue.log` line; a delete names the commit to restore from.
@@ -395,7 +395,7 @@ edits; while it cannot, the item stays Live and the board says why. Runner files
 
 The dev board is a window of its own, the Rust crate `board-window/` drawn with egui (DECISIONS "The dev board is a
 window of its own, drawn with egui, not a Claude Code plugin"; the maintainer, 2026-10-29: "can't wait to get rid of
-this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Twenty-three of its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity`, the restart, `overlap`, `groom-check`, `usage` with every form, `progress`, `health-check`, `tools-flight`, `live`, and the tools' `source`, `buildcost`, `limit-alert`, `egui-version`, `screenguard`, `session-size-reminder`, `changelog-merge` and `ratchet-merge`, and `side-by-side`) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, node hands a Rust tool's words to `prw-dev` (`runner/ts/rusttool.mjs`), and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
+this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Twenty-four of its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity`, the restart, `overlap`, `groom-check`, `usage` with every form, `progress`, `health-check`, `tools-flight`, `live`, and the tools' `source`, `buildcost`, `limit-alert`, `egui-version`, `screenguard`, `session-size-reminder`, `changelog-merge` and `ratchet-merge`, `side-by-side`, and `queuedir` with every verb) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, node hands a Rust tool's words to `prw-dev` (`runner/ts/rusttool.mjs`), and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
 its place, unless a popup is open. If that build fails, "Restart to update" shows beside Live: it builds again, opens the new window in the same place and closes the old one. Left of them the header shows the Mac's load ("Load 12.0 · 10 cores" and 10 cells that fill up to
 the runners' limit of 20), and left of that Status (a green check, or an amber or red mark and a count) that opens a popup with Stuck, Watchdog, Builds (which Mac builds) and Read.
 Its layout and looks: `mockups/board-window/`. How it reads, acts and is tested: `specs/devboard.md` ("The window").

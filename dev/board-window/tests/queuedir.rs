@@ -1,12 +1,15 @@
-// The queue folder's moves in Rust (src/queue/, src/cmds/queuedir.rs): made-up clones with a bare origin in temp folders, git on
-// the real program, nothing of this Mac's read or written. They were runner/ts/tests/queuedirgit, queuedirmove and queuedirship.
+// The queue folder's verbs in Rust (src/queue/, src/cmds/queuedir.rs): made-up clones with a bare origin in temp folders, git on
+// the real program, nothing of this Mac's read or written. They were runner/ts/tests/queuedirgit, queuedirmove, queuedirship,
+// queuedirfold, queuedirparts and item (the old text's lines).
 use prw_dev::cmds::files::with_lock;
 use prw_dev::cmds::queuedir;
 use prw_dev::queue::moves::is_replaced;
 use prw_dev::queue::pair::{to_json, write_item};
+use prw_dev::queue::text::{from_text, text_of};
 use prw_dev::queue::Queue;
 use prw_dev::reader::items::{check, Item};
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -76,7 +79,7 @@ fn second(w: &World) -> Queue {
 
 fn call(q: &Queue, args: &[&str]) -> Result<String, String> {
     let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-    queuedir::run_on(q, &args).expect("a verb of queuedir.rs")
+    queuedir::run_on(q, &args)
 }
 
 /// An item of `lane` in `state`, its words and the commit that carries it (unless `commit` is false)
@@ -606,4 +609,386 @@ fn a_why_that_says_replaced_is_told_as_node_told_it() {
         "built as fold-indent", "in abc1234", "folded into \"X\"", "merged into \"Y\""] {
         assert!(is_replaced(why), "{why}");
     }
+}
+
+// ---- the verbs that make an item from text, and sync
+
+/// A text file in the clone's temp folder; its path
+fn text_file(w: &World, name: &str, text: &str) -> String {
+    let path = w.tmp.join(name);
+    fs::write(&path, text).unwrap();
+    path.display().to_string()
+}
+
+/// A line at the end of queue.log, as the runner writes it
+fn say_in_log(q: &Queue, line: &str) {
+    let log = q.tools.join("state/queue.log");
+    fs::write(&log, format!("{}{line}\n", fs::read_to_string(&log).unwrap())).unwrap();
+}
+
+/// A fold-like item "Fold title." whose first text file is not named after its id, three parts
+fn fold_of_three(w: &World) {
+    put(&w.q, "queued", "tools", "fold", "Fold title.", json!({"kind": "behaviour", "size": "M", "group": "g", "content": ["items/first-part.md", "items/second-part.md", "items/third-part.md"]}), false);
+    fs::write(w.q.root.join("items/first-part.md"), "First words.\n").unwrap();
+    fs::write(w.q.root.join("items/second-part.md"), "Second words.\n").unwrap();
+    fs::write(w.q.root.join("items/third-part.md"), "Third words.\n").unwrap();
+    fs::remove_file(w.q.root.join("items/fold.md")).unwrap();
+    assert!(call(&w.q, &["sync"]).is_ok());
+}
+
+fn md(q: &Queue, name: &str) -> String {
+    fs::read_to_string(q.root.join("items").join(name)).unwrap()
+}
+
+#[test]
+fn sync_commits_good_files_and_leaves_a_refused_one_out() {
+    let w = ready("sync-hand");
+    put(&w.q, "queued", "tools", "good", "Good one.", json!({}), false);
+    fs::write(w.q.root.join("tools/bad.json"), "{not json").unwrap();
+    assert!(call(&w.q, &["sync"]).is_ok());
+    assert_eq!(on_origin(&w), vec!["items/good.md", "tools/good.json"]);
+    assert!(last(&w).starts_with("queue: added by hand: "));
+    assert!(log(&w.q).contains("not queued: queue check: tools/bad.json"), "{}", log(&w.q));
+    assert!(w.q.root.join("tools/bad.json").exists(), "the refused file is left as it is");
+    fs::write(w.q.root.join("tools/old.item"), "**Old.** *(S · bug)*\n").unwrap();
+    assert!(call(&w.q, &["sync"]).is_ok());
+    assert!(log(&w.q).contains("tools/old.item: an old .item file is no item; add it with queue-add"));
+    assert!(!on_origin(&w).contains(&"tools/old.item".to_string()));
+}
+
+#[test]
+fn sync_takes_the_lane_from_the_folder_only_when_alone() {
+    let w = ready("sync-lane");
+    put(&w.q, "queued", "tools", "alone", "Alone.", json!({}), false);
+    put(&w.q, "queued", "tools", "two", "Two.", json!({}), false);
+    let wrong = |id: &str, extra: Value| {
+        let mut json = json_of(&w.q, &format!("tools/{id}.json"));
+        json["lane"] = json!("bugs");
+        for (k, v) in extra.as_object().unwrap() {
+            json[k] = v.clone();
+        }
+        fs::write(w.q.root.join(format!("tools/{id}.json")), serde_json::to_string_pretty(&json).unwrap()).unwrap();
+    };
+    wrong("alone", json!({}));
+    wrong("two", json!({"kind": "two words"}));
+    assert!(call(&w.q, &["sync"]).is_ok());
+    assert_eq!(on_origin(&w), vec!["items/alone.md", "tools/alone.json"]);
+    assert_eq!(json_of(&w.q, "tools/alone.json")["lane"], "tools");
+    assert_eq!(json_of(&w.q, "tools/two.json")["lane"], "bugs", "a second wrong field: the file stays as it was");
+}
+
+#[test]
+fn sync_removes_a_stray_md_but_never_a_refused_items() {
+    let w = ready("sync-strays");
+    fs::create_dir_all(w.q.root.join("items")).unwrap();
+    fs::write(w.q.root.join("items/stray.md"), "No item.\n").unwrap();
+    add(&w.q, "keep", "Keep.");
+    assert!(on_origin(&w).contains(&"items/stray.md".to_string()));
+    assert!(call(&w.q, &["sync"]).is_ok());
+    assert!(!on_origin(&w).contains(&"items/stray.md".to_string()));
+    assert_eq!(last(&w), "queue: 1 items/ file(s) no item names removed");
+    let mut keep = json_of(&w.q, "tools/keep.json");
+    keep["size"] = json!("Q"); // refused now, its .md still named by its content
+    fs::write(w.q.root.join("tools/keep.json"), keep.to_string()).unwrap();
+    assert!(w.q.save("a refused item"));
+    assert!(call(&w.q, &["sync"]).is_ok());
+    assert!(w.q.root.join("items/keep.md").exists() && on_origin(&w).contains(&"items/keep.md".to_string()));
+    // 6 strays: a fault, not strays
+    let many = ready("sync-many");
+    for n in 0..6 {
+        fs::create_dir_all(many.q.root.join("items")).unwrap();
+        fs::write(many.q.root.join(format!("items/s{n}.md")), "x\n").unwrap();
+    }
+    assert!(many.q.save("six"));
+    assert!(call(&many.q, &["sync"]).is_ok());
+    assert_eq!(on_origin(&many).len(), 6);
+    // a folder that is no lane: nothing goes
+    let odd = ready("sync-odd");
+    fs::create_dir_all(odd.q.root.join("items")).unwrap();
+    fs::write(odd.q.root.join("items/stray.md"), "x\n").unwrap();
+    fs::create_dir_all(odd.q.root.join("parked/nolane")).unwrap();
+    assert!(odd.q.save("one"));
+    assert!(call(&odd.q, &["sync"]).is_ok());
+    assert!(odd.q.root.join("items/stray.md").exists());
+}
+
+#[test]
+fn replace_rewrites_words_and_keeps_what_text_cannot_hold() {
+    let w = ready("replace");
+    put(&w.q, "queued", "tools", "x", "Old title.", json!({"group": "g", "steps": [{"id": "s1", "title": "One"}], "content": ["items/x.md", "items/x-2.md"], "queued": "2026-11-08 10:00"}), false);
+    fs::write(w.q.root.join("items/x-2.md"), "Later part.\n").unwrap();
+    assert!(w.q.save("added"));
+    let file = text_file(&w, "new.item", "**New title.** *(M · feature)* New words.\nMore.\n");
+    assert!(call(&w.q, &["replace", "tools", "x", &file, "abc1234"]).is_ok());
+    let got = json_of(&w.q, "tools/x.json");
+    assert_eq!((got["title"].clone(), got["size"].clone(), got["kind"].clone()), (json!("New title."), json!("M"), json!("feature")));
+    assert_eq!(got["group"], "g");
+    assert_eq!(got["steps"][0]["id"], "s1");
+    assert_eq!(got["content"], json!(["items/x.md", "items/x-2.md"]));
+    assert_eq!(got["queued"], "2026-11-08 10:00", "the queued time stays when the text gives none");
+    assert_eq!(md(&w.q, "x.md"), "New words.\nMore.\n");
+    assert_eq!(md(&w.q, "x-2.md"), "Later part.\n");
+    assert_eq!(last(&w), "part: Old title. (abc1234)");
+    let words = text_file(&w, "words.item", "Only words.\n");
+    assert!(call(&w.q, &["replace", "tools", "x", &words]).is_ok());
+    let got = json_of(&w.q, "tools/x.json");
+    assert_eq!((got["title"].clone(), got["size"].clone()), (json!("New title."), json!("M")), "words with no bold title keep the head");
+    assert_eq!(md(&w.q, "x.md"), "Only words.\n");
+    assert_eq!(last(&w), "part: New title.");
+    assert!(call(&w.q, &["replace", "tools", "x", &w.tmp.join("none.item").display().to_string()]).unwrap_err().contains("none.item"));
+}
+
+#[test]
+fn replace_on_a_parked_item_keeps_its_marks() {
+    let w = ready("replace-parked");
+    put(&w.q, "parked", "tools", "p", "Parked one.", json!({"valuable": "worth it", "parked": {"at": "2026-11-08 11:00", "why": "a question"}, "needs": ["other"], "confirmed": ["yes"]}), true);
+    let words = text_file(&w, "w.item", "New words.\n");
+    assert!(call(&w.q, &["replace", "tools", "p", &words]).is_ok());
+    let got = json_of(&w.q, "parked/tools/p.json");
+    assert_eq!(got["valuable"], "worth it");
+    assert_eq!(got["parked"]["why"], "a question");
+    assert_eq!((got["needs"].clone(), got["confirmed"].clone()), (json!(["other"]), json!(["yes"])));
+    assert_eq!(md(&w.q, "p.md"), "New words.\n");
+    let text = text_file(&w, "t.item", "**Parked one.** *(S · bug)* Whole new text.\n");
+    assert!(call(&w.q, &["replace", "tools", "p", &text]).is_ok());
+    let got = json_of(&w.q, "parked/tools/p.json");
+    assert_eq!((got["valuable"].clone(), got["parked"]["why"].clone()), (json!("worth it"), json!("a question")), "a whole new text keeps them too");
+    assert!(got.get("needs").is_none(), "a need the new text does not name is gone");
+}
+
+#[test]
+fn replace_part_and_drop_part_touch_one_part() {
+    let w = ready("parts");
+    fold_of_three(&w);
+    let file = text_file(&w, "new.item", "**Fold title.** *(M · behaviour)* New first words.\n");
+    assert!(call(&w.q, &["replace", "tools", "fold", &file]).is_ok());
+    assert_eq!((md(&w.q, "first-part.md"), md(&w.q, "second-part.md")), ("New first words.\n".to_string(), "Second words.\n".to_string()));
+    assert!(!w.q.root.join("items/fold.md").exists(), "the first text goes to the item's own first file");
+    let part = text_file(&w, "part.md", "Third, corrected.\n");
+    assert!(call(&w.q, &["replace-part", "tools", "fold", "third-part.md", &part]).is_ok());
+    assert_eq!((md(&w.q, "third-part.md"), md(&w.q, "first-part.md")), ("Third, corrected.\n".to_string(), "New first words.\n".to_string()));
+    assert_eq!(last(&w), "words: Fold title. (third-part.md)");
+    assert!(call(&w.q, &["replace-part", "tools", "fold", "nowhere.md", &part]).unwrap_err().contains("nowhere.md"));
+    assert!(call(&w.q, &["drop-part", "tools", "fold", "second-part.md", "shipped as abc1234"]).is_ok());
+    assert_eq!(json_of(&w.q, "tools/fold.json")["content"], json!(["items/first-part.md", "items/third-part.md"]));
+    assert!(!w.q.root.join("items/second-part.md").exists());
+    assert_eq!(last(&w), "part dropped: Fold title. (second-part.md: shipped as abc1234)");
+    assert!(log(&w.q).contains("tools: Fold title.: part second-part.md dropped (shipped as abc1234) by hand"));
+    assert!(call(&w.q, &["drop-part", "tools", "fold", "third-part.md", "built"]).is_ok());
+    let before = git(&w.origin, &["rev-parse", "queue"]);
+    assert!(call(&w.q, &["drop-part", "tools", "fold", "first-part.md", "x"]).unwrap_err().contains("last part"));
+    assert_eq!(git(&w.origin, &["rev-parse", "queue"]), before);
+}
+
+#[test]
+fn text_verbs_refuse_a_building_item() {
+    let w = ready("building");
+    fold_of_three(&w);
+    say_in_log(&w.q, "2026-11-08 10:00 [tools] start: Fold title.");
+    let before = git(&w.origin, &["rev-parse", "queue"]);
+    let file = text_file(&w, "new.item", "**Fold title.** *(M · behaviour)* New.\n");
+    for args in [vec!["replace", "tools", "fold", file.as_str()], vec!["replace-part", "tools", "fold", "third-part.md", file.as_str()], vec!["drop-part", "tools", "fold", "third-part.md", "x"]] {
+        let why = call(&w.q, &args).unwrap_err();
+        assert!(why.contains("is building now"), "{}: {why}", args[0]);
+    }
+    assert_eq!(git(&w.origin, &["rev-parse", "queue"]), before);
+    assert_eq!(md(&w.q, "first-part.md"), "First words.\n");
+}
+
+#[test]
+fn fold_makes_one_item_and_moves_the_needs() {
+    let w = ready("fold");
+    put(&w.q, "queued", "tools", "p1", "Part one.", json!({"confirmed": ["yes one"], "queued": "2026-11-08 12:00"}), false);
+    put(&w.q, "queued", "tools", "p2", "Part two.", json!({"confirmed": ["yes two"], "needs": ["p1", "out"], "queued": "2026-11-08 09:00", "pinned": true}), false);
+    put(&w.q, "queued", "tools", "q", "Q.", json!({"needs": ["p1#2"]}), false);
+    put(&w.q, "queued", "tools", "r", "R.", json!({"needs": ["out"]}), false);
+    assert!(call(&w.q, &["sync"]).is_ok());
+    let fold = |ids: &[&str]| {
+        let mut args = vec!["fold", "tools", "M", "The fold."];
+        args.extend(ids);
+        call(&w.q, &args)
+    };
+    say_in_log(&w.q, "2026-11-08 13:00 [tools] start: Part two.");
+    assert!(fold(&["p1", "p2"]).unwrap_err().contains("building now"));
+    assert!(fold(&["p1", "nowhere"]).unwrap_err().contains("nowhere"));
+    assert!(w.q.root.join("tools/p1.json").exists(), "nothing changed");
+    say_in_log(&w.q, "2026-11-08 13:10 [tools] start: Q.");
+    assert!(fold(&["p1", "p2"]).is_ok());
+    let got = json_of(&w.q, "tools/the-fold.json");
+    assert_eq!(got["content"], json!(["items/p1.md", "items/p2.md"]));
+    assert_eq!(got["confirmed"], json!(["yes one", "yes two"]));
+    assert_eq!((got["queued"].clone(), got["pinned"].clone(), got["size"].clone()), (json!("2026-11-08 09:00"), json!(true), json!("M")));
+    assert_eq!(got["needs"], json!(["out"]), "the need on a part goes, the outside need stays");
+    assert!(!w.q.root.join("tools/p1.json").exists() && !w.q.root.join("tools/p2.json").exists());
+    assert_eq!(md(&w.q, "p2.md"), "Words of Part two.\n");
+    assert_eq!(json_of(&w.q, "tools/q.json")["needs"], json!(["the-fold"]), "a need on a part now names the fold");
+    assert_eq!(json_of(&w.q, "tools/r.json")["needs"], json!(["out"]));
+    assert!(log(&w.q).contains("folded 2 items into The fold."));
+    assert_eq!(last(&w), "fold: The fold. (2 parts)");
+    assert!(fold(&["the-fold", "q"]).is_err(), "q is building now");
+    say_in_log(&w.q, "2026-11-08 13:20 [tools] start: Something else.");
+    assert!(fold(&["the-fold", "q"]).is_ok());
+    assert_eq!(json_of(&w.q, "tools/the-fold-2.json")["content"], json!(["items/p1.md", "items/p2.md", "items/q.md"]));
+    assert!(fold(&["r", "r"]).unwrap_err().contains("named twice"));
+    assert!(w.q.root.join("tools/r.json").exists());
+}
+
+#[test]
+fn parkinbox_parks_an_inbox_file() {
+    let w = ready("parkinbox");
+    let inbox = w.q.tools.join("inbox/bugs");
+    fs::create_dir_all(&inbox).unwrap();
+    fs::write(inbox.join("one.item"), "**An inbox bug.** *(S · bug)*\nWords of it.\n").unwrap();
+    assert!(call(&w.q, &["parkinbox", "An inbox bug", "parked by you"]).is_ok());
+    let parked = json_of(&w.q, "parked/bugs/an-inbox-bug.json");
+    assert_eq!(parked["parked"]["why"], "parked by you");
+    assert!(!inbox.join("one.item").exists());
+    assert_eq!(md(&w.q, "an-inbox-bug.md"), "Words of it.\n");
+    assert_eq!(last(&w), "parked: An inbox bug.");
+    assert!(on_origin(&w).contains(&"parked/bugs/an-inbox-bug.json".to_string()));
+    assert!(call(&w.q, &["parkinbox", "Not there", "why"]).unwrap_err().contains("no inbox item 'Not there'"));
+    assert!(call(&w.q, &["no-such-verb"]).unwrap_err().starts_with("queuedir: the queue as a folder"));
+}
+
+fn conv(body: &str) -> prw_dev::queue::text::Converted {
+    let text = format!("**A title with \"quotes\" and a stop.** *(M · behaviour)* First words.\n{body}");
+    from_text("a-b", "tools", &text, &titles()).unwrap()
+}
+
+fn titles() -> HashMap<String, String> {
+    [("Other one", "other-one"), ("A \"quoted\" title", "quoted"), ("Short title", "short-title")].map(|(t, i)| (t.to_string(), i.to_string())).into()
+}
+
+#[test]
+fn from_text_maps_each_line() {
+    let got = from_text("a-b", "tools", "**A title with \"quotes\" and a stop.** *(S · docs)* First words.\nMore words.\n", &titles()).unwrap();
+    assert_eq!((got.item.title.as_str(), got.item.size.word(), got.item.kind.word(), got.md.as_str(), got.later), ("A title with \"quotes\" and a stop.", "S", "docs", "First words.\nMore words.\n", false));
+    assert_eq!(from_text("a", "tools", "**A title that\nruns on** *(L · feature)*\nBody.\n", &titles()).unwrap().item.title, "A title that runs on");
+    let q = conv("Queued: 2026-10-27 12:34\nPinned: first (the maintainer, 2026-10-27: \"now\")\nConfirmed: the maintainer, 2026-10-26, \"yes\".\n  Confirmed: the maintainer, 2026-10-27, \"ok\"\nBody line.\n");
+    assert_eq!((q.item.queued.as_deref(), q.item.pinned, q.item.confirmed.len(), q.md.as_str(), q.notes.len()), (Some("2026-10-27 12:34"), Some(true), 2, "First words.\nBody line.\n", 0));
+    assert_eq!(q.item.confirmed[0], "the maintainer, 2026-10-26, \"yes\".");
+    let right = conv("Pinned: right after \"Other one\" (why)\n");
+    assert_eq!((right.item.needs, right.item.pinned, right.md.as_str()), (vec!["other-one".to_string()], None, "First words.\n"));
+    assert_eq!(conv("Pinned: right after \"A \"quoted\" title.\" and \"more\" (why)\n").item.needs, ["quoted"]);
+    let unknown = conv("Pinned: right after \"Nobody\"\n");
+    assert!(unknown.item.needs.is_empty() && unknown.notes.len() == 1 && unknown.notes[0].contains("Nobody") && unknown.md.contains("Pinned: right after \"Nobody\""));
+    for line in ["Pinned: last", "Placed: last (the maintainer, 2026-10-22: \"later\")"] {
+        let got = conv(&format!("{line}\n"));
+        assert!(got.later && got.item.pinned.is_none() && got.md == "First words.\n", "{line}");
+    }
+    let cut = conv("Parked: 2026-10-22 23:24 · cut: dropped in a groom\n");
+    assert_eq!((cut.item.cut.as_ref().map(|c| c.why.as_str()), cut.item.parked.is_none()), (Some("dropped in a groom"), true));
+    let parked = conv("Parked: 2026-10-22 23:24 · a question; its branch: tools/x\n");
+    assert_eq!(parked.item.parked.as_ref().map(|c| (c.at.as_str(), c.why.as_str())), Some(("2026-10-22 23:24", "a question; its branch: tools/x")));
+    let done = |line: &str| conv(&format!("{line}\n")).item.done.map(|d| (d.sha, d.version));
+    assert_eq!(done("Done: v1.212.3"), Some((None, Some("v1.212.3".to_string()))));
+    assert_eq!(done("Done: v1.255.2 (2b295199c)"), Some((Some("2b295199c".to_string()), Some("v1.255.2".to_string()))));
+    assert_eq!(done("Shipped: d389efd"), Some((Some("d389efd".to_string()), None)));
+    let none = conv("Done: yesterday\n");
+    assert!(none.item.done.is_none() && none.notes.len() == 1 && none.md.contains("Done: yesterday"));
+    let lists = conv("Needs: item sm-step6-3 done\nWaits: item alive-one-check done\nWaits: the usage gate opens\nValuable: it saves a build\nRetry alone: no commit\n");
+    assert_eq!((lists.item.needs, lists.item.waits, lists.item.valuable.as_deref(), lists.item.retry.as_deref(), lists.md.as_str(), lists.notes.len()),
+        (vec!["sm-step6-3".to_string(), "alive-one-check".to_string()], vec!["the usage gate opens".to_string()], Some("it saves a build"), Some("no commit"), "First words.\n", 0));
+    let odd = conv("Needs: the maintainer\nPinned: 7\nParked: soon\nQueued: 2026-10-27 12:00\nQueued: 2026-10-28 12:00\nValuable: a\nValuable: b\n");
+    assert_eq!(odd.notes.len(), 4);
+    assert!(odd.md.contains("Needs: the maintainer") && odd.md.contains("Pinned: 7") && odd.md.contains("Parked: soon"));
+    assert!(odd.md.contains("Queued: 2026-10-28 12:00") && !odd.md.contains("Queued: 2026-10-27"));
+    let open = conv("Confirmed: the maintainer, \"I want it but don't\ndecide the release\" (2026-10-23)\n");
+    assert!(open.item.confirmed.is_empty() && open.notes.len() == 1);
+    let body = from_text("a", "tools", "**T** x\nBody quotes *(L · docs)* here.\n", &titles()).unwrap();
+    assert_eq!((body.item.size.word(), body.item.kind.word(), body.md.as_str(), body.notes.len()), ("L", "docs", "x\nBody quotes here.\n", 0));
+    let line2 = from_text("a", "tools", "**Error: x**\nIt broke. *(M · bug)* Fix it.\n", &titles()).unwrap();
+    assert_eq!((line2.item.size.word(), line2.item.kind.word(), line2.md.as_str()), ("M", "bug", "It broke. Fix it.\n"));
+    for (lane, kind) in [("bugs", "bug"), ("tests", "bug"), ("app", "behaviour"), ("tools", "behaviour")] {
+        let none = from_text("a", lane, "**A title.** Words.\n", &titles()).unwrap();
+        assert_eq!((none.item.size.word(), none.item.kind.word(), none.md.as_str(), none.notes), ("S", kind, "Words.\n", vec![format!("a: no tag, made S · {kind}")]), "{lane}");
+    }
+    assert!(from_text("a", "tools", "*(S · bug)* no title\n", &titles()).is_err());
+    assert!(from_text("A bad id", "tools", "**T** *(S · bug)*\n", &titles()).is_err());
+    assert_eq!(conv("Pinned: last\nDone: v1.2.3\n").later, false);
+    // text_of and from_text give the same item back
+    let full = check(r#"{"id":"a-b","title":"A title","size":"S","kind":"bug","lane":"tools","content":["items/a-b.md"],"queued":"2026-10-27 12:00","pinned":true,"retry":"no commit","confirmed":["yes"],"waits":["a release"],"needs":["other-one"],"valuable":"saves","parked":{"at":"2026-10-27 13:00","why":"a question"},"done":{"sha":"abc1234","version":"v1.2.3"}}"#, "tools/a-b.json", "tools").unwrap();
+    let back = from_text("a-b", "tools", &text_of(&full, "Body.\n"), &titles()).unwrap();
+    assert_eq!(to_json(&back.item), to_json(&full));
+    assert_eq!((back.md.as_str(), back.notes.len()), ("Body.\n", 0));
+}
+
+#[test]
+fn a_part_need_above_the_total_is_refused() {
+    let w = ready("part-need");
+    fold_of_three(&w);
+    put(&w.q, "queued", "tools", "eight", "Item eight.", json!({"kind": "feature"}), false);
+    fs::write(w.q.root.join("items/eight.md"), "Built in 8 parts\nPart 1 built 2026-11-07: one\n").unwrap();
+    put(&w.q, "queued", "tools", "plain", "Item plain.", json!({"kind": "feature"}), false);
+    put(&w.q, "queued", "tools", "w", "Waits.", json!({"kind": "feature"}), false);
+    assert!(call(&w.q, &["sync"]).is_ok());
+    let replace = |need: &str| {
+        let file = text_file(&w, "w.item", &format!("**Waits.** *(S · feature)* Why.\nNeeds: item {need} done\n"));
+        call(&w.q, &["replace", "tools", "w", &file])
+    };
+    assert!(replace("eight#9").unwrap_err().contains("needs eight#9: eight has 8 parts"));
+    assert!(replace("plain#2").unwrap_err().contains("needs plain#2: plain has no parts"));
+    assert!(replace("fold#4").unwrap_err().contains("needs fold#4: fold has 3 parts"));
+    assert!(replace("eight#8").is_ok());
+    assert!(replace("fold#3").is_ok(), "a fold has its part files for parts");
+    assert!(replace("nowhere#3").is_ok(), "an item that is not there is kept as written");
+}
+
+#[test]
+fn a_wrong_call_says_the_usage() {
+    let w = ready("wrong-call");
+    for args in [vec!["replace", "tools", "x"], vec!["replace", "tools", "x", "f", "s", "extra"], vec!["fold", "tools", "M", "t", "a"], vec!["fold", "nolane", "M", "t", "a", "b"],
+        vec!["parkinbox", "t"], vec!["sync", "x"], vec!["replace-part", "tools", "x", "p"], vec!["drop-part", "nolane", "x", "p", "w"], vec![]] {
+        assert!(call(&w.q, &args).unwrap_err().starts_with("queuedir: the queue as a folder"), "{args:?}");
+    }
+}
+
+#[test]
+fn the_runner_may_replace_the_item_it_builds() {
+    let w = ready("runner-replace");
+    add(&w.q, "one", "One thing.");
+    say_in_log(&w.q, "2026-11-08 10:00 [tools] start: One thing.");
+    let file = text_file(&w, "new.item", "**One thing.** *(S · bug)* Part built.\n");
+    let run = |by: Option<&str>| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_prw-dev"));
+        cmd.args(["run", "queuedir", "replace", "tools", "one", &file, "abc1234"]).env("PR_WATCH_TOOLS", &w.q.tools).env_remove("QUEUE_BY");
+        by.into_iter().for_each(|b| drop(cmd.env("QUEUE_BY", b)));
+        cmd.output().unwrap()
+    };
+    assert_eq!(run(None).status.code(), Some(1), "by hand: refused while it builds");
+    assert!(run(Some("the runner")).status.success());
+    assert_eq!(md(&w.q, "one.md"), "Part built.\n");
+    assert_eq!(last(&w), "part: One thing. (abc1234)");
+}
+
+#[test]
+fn replace_keeps_a_done_mark_and_reaches_a_part_in_a_folder() {
+    let w = ready("replace-done");
+    put(&w.q, "done", "tools", "d", "Done one.", json!({"done": {"sha": "abc1234"}, "content": ["items/d.md", "items/sub/d-2.md"]}), false);
+    fs::create_dir_all(w.q.root.join("items/sub")).unwrap();
+    fs::write(w.q.root.join("items/sub/d-2.md"), "Second.\n").unwrap();
+    assert!(w.q.save("done: Done one. (abc1234)"));
+    let text = text_file(&w, "t.item", "**Done one.** *(S · bug)* Fixed words.\n");
+    assert!(call(&w.q, &["replace", "tools", "d", &text]).is_ok());
+    assert_eq!(json_of(&w.q, "done/tools/d.json")["done"]["sha"], "abc1234");
+    assert_eq!(md(&w.q, "d.md"), "Fixed words.\n");
+    let part = text_file(&w, "p.md", "Second, fixed.\n");
+    assert!(call(&w.q, &["replace-part", "tools", "d", "d-2.md", &part]).is_ok());
+    fs::remove_dir_all(w.q.root.join("items/sub")).unwrap();
+    assert!(call(&w.q, &["replace-part", "tools", "d", "items/sub/d-2.md", &part]).is_ok(), "the part's folder is made");
+}
+
+#[test]
+fn parkinbox_makes_a_cut_and_leaves_a_file_with_no_title() {
+    let w = ready("parkinbox-cut");
+    let inbox = w.q.tools.join("inbox");
+    fs::create_dir_all(&inbox).unwrap();
+    fs::write(inbox.join("a.item"), "**An app item.** *(S · behaviour)*\nWords.\n").unwrap();
+    fs::write(inbox.join("b.item"), "No bold title here, but **a title later** in it.\n").unwrap();
+    assert!(call(&w.q, &["parkinbox", "An app item", "cut: not wanted"]).is_ok());
+    let cut = json_of(&w.q, "parked/app/an-app-item.json");
+    assert_eq!(cut["cut"]["why"], "not wanted");
+    assert!(cut.get("parked").is_none());
+    assert!(call(&w.q, &["parkinbox", "a title later", "why"]).is_err(), "a text with no bold title at its start makes no item");
+    assert!(inbox.join("b.item").exists(), "the file stays");
 }

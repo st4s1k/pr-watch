@@ -153,17 +153,22 @@ impl Queue {
         false
     }
 
+    /// What is staged committed as one commit; false (said) when git said no
+    pub fn commit(&self, message: &str) -> bool {
+        let made = self.git(&["commit", "-q", "-m", message]);
+        if !made.ok() {
+            let why = if made.stderr.trim().is_empty() { made.stdout.trim().to_string() } else { made.stderr.trim().to_string() };
+            self.say(&format!("commit failed: {why}"));
+        }
+        made.ok()
+    }
+
     /// Everything changed in the folder committed as one commit, then pulled and pushed. True when it is on origin. The caller holds
     /// the lock (cmds/queuedir.rs)
     pub fn save(&self, message: &str) -> bool {
         self.git(&["add", "-A"]);
-        if !self.git(&["diff", "--cached", "--quiet"]).ok() {
-            let made = self.git(&["commit", "-q", "-m", message]);
-            if !made.ok() {
-                let why = if made.stderr.trim().is_empty() { made.stdout.trim().to_string() } else { made.stderr.trim().to_string() };
-                self.say(&format!("commit failed: {why}"));
-                return false;
-            }
+        if !self.git(&["diff", "--cached", "--quiet"]).ok() && !self.commit(message) {
+            return false;
         }
         self.pull_push()
     }

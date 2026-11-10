@@ -1,11 +1,10 @@
 // The queue's item files, read and written for real (devboard/hooks/reader/item.ts says what an item is): the JSON of an
 // item in its state's folder under dev/queue (<lane>/<id>.json, parked|later|done/<lane>/<id>.json), its prose in
-// items/<id>.md. The runners read the pairs, and the old .item files of the inboxes (filesIn); every new item is a pair;
-// convertAll turns the old .item files of the queue folders into pairs.
+// items/<id>.md. The runners read the pairs, and the old .item files of the inboxes (filesIn); every new item is a pair.
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
-import { checkItem, fromText, isRefused, LANES, noDots, orphans, textOf, titleOf, toJson } from '../../devboard/hooks/reader/item.ts'
+import { checkItem, isRefused, LANES, textOf, toJson } from '../../devboard/hooks/reader/item.ts'
 
 const STATE_OF = { '': 'queued', 'parked/': 'parked', 'later/': 'later', 'done/': 'done' }   // the folder before the lane: queued has none
 export const FOLDERS = Object.keys(STATE_OF)
@@ -198,77 +197,4 @@ export function oldIds(root) {
     }
   }
   return ids
-}
-
-// Every item of every lane and state, the faults of those it refused, and the orphans: { items: [{ rel, item }], refused,
-// orphans }
-export function readAll(root) {
-  const items = []
-  const refused = []
-  for (const folder of FOLDERS) {
-    for (const lane of LANES) {
-      const dir = join(root, folder + lane)
-      if (!existsSync(dir)) continue
-      for (const name of readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) {
-        const rel = `${folder}${lane}/${name}`
-        const got = readItem(root, rel)
-        if (isRefused(got)) refused.push(got.refused)
-        else items.push({ rel, item: got })
-      }
-    }
-  }
-  const folder = join(root, 'items')
-  const mds = existsSync(folder) ? readdirSync(folder, { recursive: true }).filter((n) => n.endsWith('.md')).map((n) => 'items/' + n) : []
-  return { items, refused, orphans: orphans(items, mds.sort()) }
-}
-
-// The .item files of the queue folders (every lane, queued, parked, later, done) turned into pairs: { count, notes } (their
-// .item files gone), or { faults } with every pair it wrote deleted and every .item left. Checked before it lets go: each JSON
-// and .md read back as written, no refused file, no orphan, as many pairs as .item files.
-export function convertAll(root) {
-  const wrote = []                                  // the paths under root written, for the undo
-  const olds = []                                   // the .item files, by full path
-  const notes = []
-  const made = []                                   // { rel, item, md }
-  const undo = (fault) => {
-    for (const p of wrote) rmSync(join(root, p), { force: true })
-    return { faults: [fault] }
-  }
-  try {
-    for (const folder of FOLDERS) {
-      for (const lane of LANES) {
-        const dir = join(root, folder + lane)
-        const names = existsSync(dir) ? readdirSync(dir).filter((n) => n.endsWith('.item') && !n.startsWith('.')).sort() : []
-        const texts = names.map((n) => readFileSync(join(dir, n), 'utf8'))
-        const titles = new Map(names.map((n, i) => [noDots(titleOf(texts[i])), n.slice(0, -5)]))
-        names.forEach((n, i) => {
-          const id = n.slice(0, -5)
-          const got = fromText(id, lane, texts[i], titles)
-          if (isRefused(got)) throw new Error(got.refused)
-          if (existsSync(join(root, got.item.content[0])) || made.some((m) => m.item.id === id)) throw new Error(`${id}: a pair has that id already`)
-          const state = got.later && folder === '' ? 'later' : STATE_OF[folder]
-          const rel = writePair(root, state, got.item, got.md)
-          if (isRefused(rel)) throw new Error(rel.refused)
-          wrote.push(rel, got.item.content[0])
-          made.push({ rel, item: got.item, md: got.md })
-          olds.push(join(dir, n))
-          notes.push(...got.notes)
-        })
-      }
-    }
-    if (olds.length === 0) return { count: 0, notes }
-    for (const { rel, item, md } of made) {
-      if (readFileSync(join(root, rel), 'utf8') !== toJson(item) || readFileSync(join(root, item.content[0]), 'utf8') !== md) {
-        return undo(`${rel}: read back is not what was written`)
-      }
-    }
-    const all = readAll(root)
-    const bad = [...all.refused, ...all.orphans][0]
-    if (bad !== undefined) return undo(bad)
-    if (made.length !== olds.length) return undo(`${made.length} pairs for ${olds.length} .item files`)
-  } catch (e) {
-    return undo(String(e.message).split('\n')[0])
-  }
-  for (const old of olds) unlinkSync(old)
-  return { count: made.length, notes }
 }

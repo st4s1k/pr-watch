@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { checkItem, fromText, isRefused, orphans, textOf, toJson, whereOf } from '../../../devboard/hooks/reader/item.ts'
 import { order } from '../../../devboard/hooks/reader/order.ts'
-import { convertAll, deletePair, doneIds, moveItem, onceTo, readAll, readItem, writeItem, writePair } from '../item.mjs'
+import { deletePair, doneIds, moveItem, onceTo, readItem, writeItem, writePair } from '../item.mjs'
 import { tempDir } from './tempdir.mjs'
 
 const simple = { id: 'a-b', title: 'A title', size: 'S', kind: 'bug', lane: 'tools', content: ['items/a-b.md'],
@@ -107,26 +107,6 @@ test('orphans: an .md no item names, a content path with no .md, one id in two f
   const missing = orphans([entry('tools/b.json', B)], ['items/b.md'])
   assert.equal(missing.length, 2)
   assert.ok(missing.some((l) => l.includes('items/b-notes.md')) && missing.some((l) => l.includes('items/b-s.md')))
-})
-
-test('readAll: every state\'s folder and every .md, its faults and its orphans', (t) => {
-  const root = tempDir(t, 'item-all')
-  writeItem(root, 'queued', A)
-  writeItem(root, 'parked', { ...simple, ...lists, id: 'p', lane: 'app', content: ['items/p.md'] })
-  writeItem(root, 'later', { ...simple, ...lists, id: 'l', content: ['items/l.md'] })
-  writeItem(root, 'done', { ...simple, ...lists, id: 'd', lane: 'tests', content: ['items/d.md'] })
-  for (const id of ['a', 'p', 'l', 'd', 'extra']) put(root, `items/${id}.md`, 'x\n')
-  put(root, 'tools/broken.json', text({ ...simple, id: 'broken', kind: 'no pe' }))
-  const got = readAll(root)
-  assert.deepEqual(got.items.map((f) => f.rel).sort(), ['done/tests/d.json', 'later/tools/l.json', 'parked/app/p.json', 'tools/a.json'])
-  assert.equal(got.refused.length, 1)
-  assert.ok(got.refused[0].includes('tools/broken.json') && got.refused[0].includes('"no pe"'))
-  assert.ok(got.orphans.some((l) => l.includes('items/extra.md')))
-  assert.deepEqual(readdirSync(join(root, 'items')).length, 5)
-})
-
-test('readAll: a root with nothing in it gives nothing', (t) => {
-  assert.deepEqual(readAll(tempDir(t, 'item-none')), { items: [], refused: [], orphans: [] })
 })
 
 const TITLES = new Map([['Other one', 'other-one'], ['A "quoted" title', 'quoted'], ['Short title', 'short-title']])
@@ -367,44 +347,6 @@ const oldRoot = (t, name, files = OLD) => {
   for (const [rel, body] of Object.entries(files)) put(root, rel, body)
   return root
 }
-
-test('convertAll: queued, parked (a cut too) and done .item files become pairs, with no .item left', (t) => {
-  const root = oldRoot(t, 'item-convert')
-  const got = convertAll(root)
-  assert.equal(got.count, 8)
-  assert.deepEqual(got.notes, ['untagged: no tag, made S · bug'])
-  const at = (rel) => readItem(root, rel)
-  assert.deepEqual([at('tools/first.json').title, at('tools/first.json').size, at('tools/first.json').kind], ['First one.', 'M', 'behaviour'])
-  assert.deepEqual([at('tools/first.json').queued, at('tools/first.json').pinned], ['2026-10-27 12:00', true])
-  assert.equal(at('tools/first.json').confirmed.length, 1)
-  assert.equal(readFileSync(join(root, 'items/first.md'), 'utf8'), 'Body of first.\n')
-  assert.deepEqual(at('tools/second.json').needs, ['first'])
-  assert.equal(readFileSync(join(root, 'items/second.md'), 'utf8'), 'It breaks. Fix it.\n')
-  assert.equal(at('later/tools/last.json').kind, 'docs')
-  assert.deepEqual([at('bugs/untagged.json').size, at('bugs/untagged.json').kind], ['S', 'bug'])
-  assert.equal(at('parked/tools/waiting.json').parked.why, 'a question')
-  assert.equal(at('parked/app/gone.json').cut.why, 'not needed')
-  assert.deepEqual(at('done/tools/finished.json').done, { sha: 'abcdef1', version: 'v1.2.3' })
-  assert.deepEqual(at('done/app/shipped.json').done, { sha: 'd389efd' })
-  const left = readdirSync(root, { recursive: true }).filter((n) => n.endsWith('.item'))
-  assert.deepEqual(left, [])
-  const all = readAll(root)
-  assert.deepEqual([all.refused, all.orphans, all.items.length], [[], [], 8])
-})
-
-test('convertAll: one bad file (no bold title) writes no pair and leaves every .item', (t) => {
-  const root = oldRoot(t, 'item-convert-bad', { ...OLD, 'tools/zz-big.item': 'no bold title here\n' })
-  const got = convertAll(root)
-  assert.equal(got.count, undefined)
-  assert.equal(got.faults.length, 1)
-  assert.ok(got.faults[0].includes('no bold title'), got.faults[0])
-  const files = readdirSync(root, { recursive: true }).filter((n) => statSync(join(root, n)).isFile())
-  assert.deepEqual(files.filter((n) => !n.endsWith('.item')), [])
-  assert.equal(files.length, 9)
-  const taken = oldRoot(t, 'item-convert-taken', { 'tools/a.item': '**A.** *(S · bug)* x\n', 'bugs/a.item': '**A.** *(S · bug)* y\n' })
-  assert.ok(convertAll(taken).faults[0].includes('a pair has that id'))   // one id in two lanes: nothing written
-  assert.equal(readdirSync(taken, { recursive: true }).filter((n) => n.endsWith('.json')).length, 0)
-})
 
 test('Retry alone round-trips through textOf and fromText', () => {
   const item = { ...simple, pinned: true, retry: 'its batch build made no commit for it', confirmed: [], waits: [], needs: [], steps: [] }

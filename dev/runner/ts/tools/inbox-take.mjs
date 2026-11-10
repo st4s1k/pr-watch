@@ -4,11 +4,12 @@
 // the files made and exits 1: nothing taken. An item whose title is in the folder already is not written twice.
 // Prints "took <N>", or "nothing to take" (exit 0) when the inbox has no file.
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { ymdhm } from '../../../devboard/hooks/reader/clock.ts'
 import { isRefused } from '../../../devboard/hooks/reader/item.ts'
 import * as queuedir from '../queuedir.mjs'
 import { QUEUED, unbulleted, unreadable } from '../queuefile.ts'
+import { hand } from '../rusttool.mjs'
 import { folders } from '../world.mjs'
 
 export const USAGE = {
@@ -113,7 +114,7 @@ export function main(args) {
     console.error('inbox-take: the queue folder is not there (see queue.log)')
     return 1
   }
-  queuedir.sync()                                   // the branch as origin has it: another Mac may have moved it
+  hand('queuedir', ['sync'], dirname(queuedir.ROOT))                                // the branch as origin has it: another Mac may have moved it
   if (!inboxFiles(lane).length) {
     console.log('nothing to take')
     return 0

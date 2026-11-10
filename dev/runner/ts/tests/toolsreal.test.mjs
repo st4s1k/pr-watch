@@ -12,12 +12,13 @@ import assert from 'node:assert/strict'
 import { existsSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
+import { writePair } from '../item.mjs'
 import { afterCharter, clone, home, read, task, write } from './homekit.mjs'
 
-const ITEMS = {                                      // the queue folder's files
-  'first-item.item': '**First item.** *(S · feature)* Build the first thing.\nMore words.\n',
-  'second-item.item': '**Second item.** *(M · feature)* Text.\n',
-}
+const ITEMS = [                                      // the queue folder's pairs: the id, the title, the size, the words
+  ['first-item', 'First item.', 'S', 'Build the first thing.\nMore words.\n'],
+  ['second-item', 'Second item.', 'M', 'Text.\n'],
+]
 
 const CHECK = `#!/bin/bash
 # the runner runs it twice: all but the window, then the window (which passes here)
@@ -60,7 +61,10 @@ function toolsHome(it) {
     Object.assign(h.env, env)
     if (!existsSync(join(h.t, 'queue', 'tools'))) {   // the first pass: the queue folder made, its files put in
       await h.runQueue(['queuedir', 'ensure'])
-      for (const [name, text] of Object.entries(ITEMS)) write(join(h.t, 'queue', 'tools', name), text)
+      for (const [id, title, size, md] of ITEMS) {
+        writePair(join(h.t, 'queue'), 'queued', { id, title, size, kind: 'feature', lane: 'tools', content: [`items/${id}.md`], confirmed: [],
+          waits: [], needs: [], steps: [] }, md)
+      }
     }
     const r = await h.run('/bin/bash', ['runner/tools-runner.sh', 'loop'])
     assert.equal(r.code, 0, r.out + r.err + h.log() + h.errs())

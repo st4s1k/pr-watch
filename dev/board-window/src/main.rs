@@ -29,6 +29,10 @@ fn main() -> eframe::Result {
     if args.first().is_some_and(|a| a == "settle") {
         std::process::exit(prw_dev::settle::main(&args[1..]));
     }
+    // `prw-dev worker take|next`: a worker tab's task by message, kept over its clear (workertab.rs), no window
+    if args.first().is_some_and(|a| a == "worker") {
+        std::process::exit(prw_dev::workertab::main(&args[1..]));
+    }
     // `prw-dev run <command> ...`: the devboard's own commands (cmds/), no window; run-queue.sh forwards them here
     if args.first().is_some_and(|a| a == "run") {
         std::process::exit(prw_dev::cmds::main(&args[1..]));

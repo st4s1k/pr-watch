@@ -81,6 +81,7 @@ mod run;
 pub mod runners;
 pub mod settings;
 pub mod settle;
+pub mod workertab;
 mod sources;
 mod sessionrow;
 pub mod sessionview;

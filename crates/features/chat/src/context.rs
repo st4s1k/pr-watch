@@ -2,8 +2,7 @@
 //! are the guard's table for the kind (its prompt ends with them); nothing here names a command twice.
 use std::path::Path;
 
-use crate::spec::{NEW_TICKET, TICKET};
-use crate::store::Chat;
+use prw_core::chat::{Chat, NEW_TICKET, TICKET};
 use prw_core::settings;
 
 const NEW_TICKET_TEXT: &str = "Your user wants a Jira ticket drafted in chat {id}. You only draft: never create or edit a ticket yourself. \

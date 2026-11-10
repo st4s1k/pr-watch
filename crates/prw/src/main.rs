@@ -109,7 +109,7 @@ fn run(raw: &[String]) -> Reply {
         ["screen", id] => sessions::screen(&state_dir, &args, id),
         ["sessions"] => sessions::list(&state_dir, &args),
         ["chat", rest @ ..] => chatwords::chat(&state_dir, &args, rest),
-        ["sessions", id, rest @ ..] if prw_chat::store::is_id(id) => {
+        ["sessions", id, rest @ ..] if prw_core::chat::Chat::is_id(id) => {
             chatwords::sessions(&state_dir, &args, id, rest)
         }
         ["ticket-draft", rest @ ..] => chatwords::ticket_draft(&state_dir, rest),

@@ -7,8 +7,8 @@ use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use prw_chat::spec::TICKET;
-use prw_chat::{api, store, view};
+use prw_chat::{api, view};
+use prw_core::chat::{Chat, TICKET};
 use prw_core::clock;
 use prw_core::store::Connection;
 use prw_newticket::api as newticket;
@@ -81,11 +81,11 @@ fn ticket_answer(
     request: &Value,
     now: i64,
 ) -> Option<(u16, Value)> {
-    let chat = store::get(conn, request["id"].as_str()?).filter(|chat| chat.spec == TICKET)?;
+    let chat = Chat::get(conn, request["id"].as_str()?).filter(|chat| chat.spec == TICKET)?;
     let text = request["text"]
         .as_str()
         .filter(|text| !text.trim().is_empty())?;
-    let messages = store::messages(conn, &chat.id, 0);
+    let messages = Chat::messages(conn, &chat.id, 0);
     let asked = messages.iter().rev().find(|one| one["kind"] == "ask")?;
     let key = asked["fields"]["key"].as_str()?;
     let line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -102,10 +102,10 @@ fn ticket_answer(
     );
     Some(match said {
         Ok(message) => {
-            let n = store::add(conn, &chat.id, ("you", "say", text), &json!({}), now).unwrap_or(0);
+            let n = Chat::add(conn, &chat.id, "you", "say", text, &json!({}), now).unwrap_or(0);
             (
                 200,
-                json!({"ok": true, "message": message, "messages": store::messages(conn, &chat.id, n - 1)}),
+                json!({"ok": true, "message": message, "messages": Chat::messages(conn, &chat.id, n - 1)}),
             )
         }
         Err(why) => (409, json!({"ok": false, "message": why})),

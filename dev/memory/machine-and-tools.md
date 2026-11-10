@@ -64,3 +64,4 @@ Unpark with `./dev/run-queue.sh queuedir unpark <lane> <id>`, as the devboard do
 A tools item parked "clashes with main, rebase it by hand" is landed by hand, never unparked, since unpark rebuilds from nothing. Rebase in a worktree, run its tests, push to main, then `queuedir remove tools <id> "Shipped by hand as <sha>"` (2026-11-08 usage-stack).
 
 - Claude Code does not update itself while `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` is set (2026-11-09 17:00). A new model missing from /model means `claude update` by hand, then a new session (2026-11-10, 2.1.321 to 2.1.322).
+- A worker tab may run git inside its own worktree. `.claude/settings.local.json` allows git under `pr-watch-work.noindex/` since 2026-11-10 21:06, on the maintainer's yes in a quiz. Before that, fable-worker-1 could edit a build by hand and not commit it, and this chat committed c8fdd035a for it.

@@ -3,7 +3,7 @@
 // the runner's TypeScript shares, run-queue.sh) in ~/Workspace/pr-watch-tools, or a pr-watch clone's dev/ with its bare
 // origin (clone()); fakes first on PATH: claude (a test's own node script, fakeClaude), tmux that starts nothing (the
 // sessions it calls alive listed in ~/alive), pgrep that sees only the test's own processes; the usage gate a fake
-// that is open unless GATE_RC, and presses GATE_STOP when set. Each command runs in a process group of its own, ended
+// that is open unless GATE_RC, and presses GATE_STOP when set (the devboard program is the real one but for `usage`). Each command runs in a process group of its own, ended
 // with the test (a loop it started goes no further), and the HOME is deleted then. Never the live folder, its state/
 // or sessions/, never a real tmux or claude. It was devboard/tests/test_toolsrunner.py's Home.
 import assert from 'node:assert/strict'
@@ -15,6 +15,7 @@ import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isoSeconds } from '../../../devboard/hooks/reader/clock.ts'
 import { TAKEN } from '../world.mjs'
+import { program } from './boardkit.mjs'
 
 export const TOOLS = fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/$/, '')   // dev/
 export const STAMP = String.raw`\d{4}-\d\d-\d\d \d\d:\d\d `   // a queue.log line's stamp
@@ -29,17 +30,19 @@ exit 0
 const PGREP = `#!/bin/bash
 /usr/bin/pgrep -fl "$@" | grep -F "$HOME" | grep -qvF "/bin/pgrep"
 `
-// the usage gate: open unless $GATE_RC, $GATE_STOP pressed at each gate (a loop's nap ends at once); a cost when asked
-const USAGE = `import { appendFileSync } from 'node:fs'
-export const USAGE = { args: '', help: 'the fake gate' }
-export function main(args) {
-  if (args[0] === '--gate') {
-    if (process.env.GATE_STOP) appendFileSync(process.env.GATE_STOP, '')
-    return Number(process.env.GATE_RC ?? '0')
-  }
-  console.log('0.10 M units since ' + args.at(-1) + ' (1 replies)')
-  return 0
-}
+// The devboard program of the test's HOME: the usage gate a fake, open unless $GATE_RC, $GATE_STOP pressed at each gate (a loop's
+// nap ends at once), a cost when asked; every other command is the real program's (tools-flight and health-check run in Rust)
+const programOf = (real) => `#!/bin/sh
+if [ "\$1 \$2" = 'run usage' ]; then
+  if [ "\$3" = --gate ]; then
+    [ -n "\${GATE_STOP:-}" ] && : >> "\$GATE_STOP"
+    exit "\${GATE_RC:-0}"
+  fi
+  for last; do :; done
+  echo "0.10 M units since \$last (1 replies)"
+  exit 0
+fi
+exec '${real}' "\$@"
 `
 
 // The fake agy (Antigravity's CLI): <body> (JavaScript) says what it does; its call ({ bin: 'agy', cwd, argv, and what its
@@ -136,7 +139,7 @@ export function home(it) {
     cpSync(join(TOOLS, part), join(t, part), { recursive: true, filter: skip })    // the reader, shared with the board; what `help` loads
   }
   cpSync(join(TOOLS, 'run-queue.sh'), join(t, 'run-queue.sh'))
-  write(join(t, 'runner', 'ts', 'tools', 'usage.mjs'), USAGE)
+  write(join(t, 'board-window', 'target', 'release', 'prw-dev'), programOf(program()), 0o755)
   write(join(t, 'state', 'sessions.json'), JSON.stringify(Object.fromEntries(['', 'bugs', 'testfix', 'tools']
     .map((lane) => [lane, { plan: { model: 'opus' }, build: { model: 'opus' } }]))))
   write(join(t, 'state', 'health.json'), JSON.stringify({ green: true, at: isoSeconds(new Date()), failing: [], red_since: null }))

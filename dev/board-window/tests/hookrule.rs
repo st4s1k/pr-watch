@@ -1,7 +1,7 @@
 // run-queue.sh's rule for the hook-like commands (screenguard, session-size-reminder, changelog-merge, ratchet-merge): a
 // program that lacks them, with a build that fails, says so and exits 1, never 2 (2 from the screenguard hook refuses every
-// Bash call of every runner session); a program that has them runs them as they are. A made-up tools folder, a fake program
-// and a fake cargo: nothing real is built or started.
+// Bash call of every runner session); a program that has them runs them as they are. A name the program hands back is refused
+// with 75, never sent to node. A made-up tools folder, a fake program and a fake cargo: nothing real is built or started.
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -49,4 +49,12 @@ fn a_program_with_the_hooks_runs_them_without_a_build() {
     assert_eq!(out.status.code(), Some(7));
     assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "ran run screenguard");
     assert!(!tools.join("state/prw-dev.log").exists() || fs::read_to_string(tools.join("state/prw-dev.log")).unwrap().is_empty(), "no build ran");
+}
+
+#[test]
+fn a_name_handed_back_is_refused_with_75_and_never_sent_to_node() {
+    let (tools, home) = world("back", "exit 2");
+    let out = Command::new("/bin/bash").arg(tools.join("run-queue.sh")).arg("tools-flight").env("HOME", &home).env("PRW_DEV_RUN", "1").output().unwrap();
+    assert_eq!(out.status.code(), Some(75));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("no tools-flight yet"), "{}", String::from_utf8_lossy(&out.stderr));
 }

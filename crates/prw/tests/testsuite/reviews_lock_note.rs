@@ -4,7 +4,7 @@
 //! (DECISIONS: the review lock shows its six steps as rows).
 use crate::common;
 
-use common::ghworld::answer;
+use common::ghworld::{answer, no_threads};
 use common::PRW;
 use serde_json::json;
 use testkit::{Run, Sandbox};
@@ -26,6 +26,7 @@ fn sandbox() -> Sandbox {
             answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n".into()),
             answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}".into()),
             answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}".into()),
+            no_threads(),
         ]})
         .to_string(),
     );

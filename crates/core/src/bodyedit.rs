@@ -4,6 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::checkouts;
+use crate::prkey::PrKey;
 
 fn mark_of(state_dir: &Path, worktree: &str) -> PathBuf {
     state_dir.join("bodyedits").join(worktree)
@@ -32,7 +33,7 @@ pub fn mark(state_dir: &Path, worktree: &Path, number: Option<&str>) {
 }
 
 fn worktree_name(state_dir: &Path, repo: &str, number: u64) -> String {
-    let worktree = checkouts::worktree(state_dir, repo, number);
+    let worktree = checkouts::worktree(state_dir, &PrKey::new(repo, number));
     worktree
         .file_name()
         .and_then(|name| name.to_str())

@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use prw_core::checkouts::{REBASE_STOPPED, UNSAVED};
+use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_pr::done;
 use prw_pr::engine::Ctx;
@@ -16,10 +17,10 @@ use prw_pr::request::PullRequest;
 pub fn ensure(
     ctx: &mut Ctx,
     state_dir: &Path,
-    (repo, number): (&Repo, u64),
+    (repo, pr): (&Repo, &PrKey),
     picture: &Picture,
 ) -> Result<PathBuf, String> {
-    let refusal = match prw_push::checkout::ensure(ctx, state_dir, repo, number, picture) {
+    let refusal = match prw_push::checkout::ensure(ctx, state_dir, repo, pr, picture) {
         Err(why) if why.starts_with(UNSAVED) => why,
         found => return found,
     };

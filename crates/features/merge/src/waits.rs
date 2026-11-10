@@ -53,13 +53,13 @@ pub fn set(ctx: &mut Ctx, key: &str, mark: Mark, story: bool) -> Result<String, 
 /// `prw wait <repo> <pr> ...`: a mark, or `--after <pr>`.
 pub fn word(
     ctx: &mut Ctx,
-    (repo, number): (&str, u64),
+    pr: &PrKey,
     said: &[&str],
     (link, story, after): (Option<&str>, bool, Option<&str>),
 ) -> Result<String, Failure> {
-    let key = PrKey::new(repo, number).to_string();
+    let key = pr.to_string();
     if let Some(after) = after {
-        let then = other(repo, after)?;
+        let then = other(pr.repo(), after)?;
         waits::put_after(ctx.conn, &key, &then)?;
         log::action(&format!("{key}: merges after {then}"));
         return Ok(format!("{key} merges after {then}\n"));
@@ -97,8 +97,8 @@ pub fn clear(ctx: &mut Ctx, key: &str, ticket: &str) -> Result<String, Failure> 
     })
 }
 
-pub fn unwait(ctx: &mut Ctx, (repo, number): (&str, u64)) -> Result<String, Failure> {
-    let key = PrKey::new(repo, number).to_string();
+pub fn unwait(ctx: &mut Ctx, pr: &PrKey) -> Result<String, Failure> {
+    let key = pr.to_string();
     let ticket = ctx
         .picture(&key)
         .map(|picture| picture.ticket)

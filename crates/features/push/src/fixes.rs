@@ -46,11 +46,11 @@ impl Staged {
 pub fn run(
     ctx: &mut Ctx,
     state_dir: &Path,
-    (repo, number): (&str, u64),
+    pr: &PrKey,
     (folder, note): (Option<&str>, Option<&str>),
     review: bool,
 ) -> Result<Staged, Failure> {
-    let key = PrKey::new(repo, number).to_string();
+    let key = pr.to_string();
     let kept = PullRequest::load(ctx, &key)?.into_kept();
     let job = kept.job.clone();
     let Some((_, word)) = STAGERS
@@ -62,10 +62,7 @@ pub fn run(
             ctx.word(&kept.state)
         )));
     };
-    let folder: PathBuf = folder.map_or_else(
-        || checkouts::worktree(state_dir, repo, number),
-        PathBuf::from,
-    );
+    let folder: PathBuf = folder.map_or_else(|| checkouts::worktree(state_dir, pr), PathBuf::from);
     let git = Git::find().map_err(usage)?;
     let Some(head) = head_of(&git, &folder)? else {
         return nopush::run(ctx, state_dir, (&key, &job), &folder);

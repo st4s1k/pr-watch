@@ -46,12 +46,13 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
         ),
         ["resolve", repo, thread] => session::resolve(&repo_of(repo)?, thread),
         [word, repo, pr, more @ ..] => {
-            let (repo, pr): (Repo, u64) = (repo_of(repo)?, number(pr)?);
+            let repo: Repo = repo_of(repo)?;
+            let pr = PrKey::new(&repo.name, number(pr)?);
             on_pr(
                 &mut ctx,
                 state_dir,
                 args,
-                (word, &repo, pr),
+                (word, &repo, &pr),
                 (more, in_session()?),
             )
         }
@@ -65,7 +66,7 @@ fn on_pr(
     ctx: &mut Ctx,
     state_dir: &Path,
     args: &Args,
-    (word, repo, pr): (&str, &Repo, u64),
+    (word, repo, pr): (&str, &Repo, &PrKey),
     (more, id): (&[&str], &str),
 ) -> Reply {
     match (word, more) {
@@ -91,32 +92,21 @@ fn on_pr(
                 skips: args.all("--skip"),
             },
         ),
-        ("ask" | "answer" | "searched" | "limit", more) => prw_reviews::plan(
-            ctx.conn,
-            &PrKey::new(&repo.name, pr).to_string(),
-            word,
-            more,
-        ),
+        ("ask" | "answer" | "searched" | "limit", more) => {
+            prw_reviews::plan(ctx.conn, &pr.to_string(), word, more)
+        }
         ("threads", []) => session::threads(repo, pr),
         ("hide", [review]) => session::hide(repo, pr, review),
         ("post", [file]) => session::post(ctx, repo, pr, id, file),
         ("release", []) => session::release(ctx, state_dir, repo, (pr, id)),
         ("end-pass", []) => end_pass(ctx, state_dir, args, (repo, pr), id),
-        ("settle", [finding, word, texts @ ..]) => prw_reviews::settle::verdict(
-            ctx,
-            &PrKey::new(&repo.name, pr).to_string(),
-            id,
-            (finding, word, texts),
-        ),
-        ("self-start", []) => {
-            prw_reviews::mine::start(ctx, state_dir, &PrKey::new(&repo.name, pr).to_string(), id)
+        ("settle", [finding, word, texts @ ..]) => {
+            prw_reviews::settle::verdict(ctx, &pr.to_string(), id, (finding, word, texts))
         }
-        ("self-end", []) => prw_reviews::mine::end(
-            ctx,
-            state_dir,
-            &PrKey::new(&repo.name, pr).to_string(),
-            (id, args.flag("--file")),
-        ),
+        ("self-start", []) => prw_reviews::mine::start(ctx, state_dir, &pr.to_string(), id),
+        ("self-end", []) => {
+            prw_reviews::mine::end(ctx, state_dir, &pr.to_string(), (id, args.flag("--file")))
+        }
         ("conflict-start", []) => prw_reviews::conflictpass::start(ctx, state_dir, (repo, pr), id),
         ("conflict-end", []) => {
             prw_reviews::conflictpass::end(ctx, state_dir, (repo, pr), (id, args.has("--none")))
@@ -136,7 +126,7 @@ fn end_pass(
     ctx: &mut Ctx,
     state_dir: &Path,
     args: &Args,
-    (repo, pr): (&Repo, u64),
+    (repo, pr): (&Repo, &PrKey),
     id: &str,
 ) -> Reply {
     let no_mark = args.has("--no-mark");

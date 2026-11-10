@@ -1,7 +1,7 @@
 //! The replies due of a PR, each posted once in its thread as a comment: never a review, never a verdict.
 use prw_core::clock;
 use prw_core::footer;
-use prw_core::github::{Github, Wrote};
+use prw_core::github::{Github, GithubPr, Wrote};
 use prw_core::keep::{self, Reply};
 use prw_core::log;
 use prw_core::prkey::PrKey;
@@ -13,9 +13,7 @@ use crate::reread::{self, Refusal};
 
 /// One comment in the PR's conversation, unless the PR ended. `again`: an earlier try may have landed, so the same words
 /// there are enough. Err: why GitHub did not take it.
-pub fn comment(repo: &Repo, number: u64, body: &str, again: bool) -> Result<(), String> {
-    let github = Github::find()?;
-    let pr = github.pr(repo, number);
+pub fn comment(pr: &GithubPr, body: &str, again: bool) -> Result<(), String> {
     let wrote = if again {
         pr.comment_once(body)
     } else {

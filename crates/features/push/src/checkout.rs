@@ -24,29 +24,29 @@ pub fn ensure(
     ctx: &Ctx,
     state_dir: &Path,
     repo: &Repo,
-    number: u64,
+    pr: &PrKey,
     picture: &Picture,
 ) -> Result<PathBuf, String> {
     let git = Git::find()?;
-    let live = session_in(ctx, &checkouts::worktree(state_dir, &repo.name, number));
+    let live = session_in(ctx, &checkouts::worktree(state_dir, pr));
     checkouts::ensure(
         &git,
         state_dir,
         repo,
-        number,
+        pr,
         (&picture.branch, &picture.head),
         live,
     )
 }
 
-pub fn run(ctx: &Ctx, state_dir: &Path, repo: &str, number: u64) -> Result<PathBuf, Failure> {
-    let (watched, picture) = of(ctx, state_dir, repo, number)?;
-    ensure(ctx, state_dir, &watched, number, &picture).map_err(refused)
+pub fn run(ctx: &Ctx, state_dir: &Path, pr: &PrKey) -> Result<PathBuf, Failure> {
+    let (watched, picture) = of(ctx, state_dir, pr)?;
+    ensure(ctx, state_dir, &watched, pr, &picture).map_err(refused)
 }
 
 /// The watched repo and the picture of a PR whose checkout is asked for.
-fn of(ctx: &Ctx, state_dir: &Path, repo: &str, number: u64) -> Result<(Repo, Picture), Failure> {
-    let key = PrKey::new(repo, number).to_string();
+fn of(ctx: &Ctx, state_dir: &Path, pr: &PrKey) -> Result<(Repo, Picture), Failure> {
+    let (key, repo) = (pr.to_string(), pr.repo());
     let watched = settings::repo(state_dir, repo)
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
     let picture = ctx.picture(&key)?;
@@ -67,23 +67,19 @@ pub enum Press {
 
 /// Keep or Throw away the unsaved changes of a PR's checkout that no session works in. A live session's checkout is
 /// its owner's: the press is refused.
-pub fn press(
-    ctx: &Ctx,
-    state_dir: &Path,
-    (repo, number): (&str, u64),
-    how: Press,
-) -> Result<PathBuf, Failure> {
-    let (watched, picture) = of(ctx, state_dir, repo, number)?;
-    if session_in(ctx, &checkouts::worktree(state_dir, repo, number)) {
+pub fn press(ctx: &Ctx, state_dir: &Path, pr: &PrKey, how: Press) -> Result<PathBuf, Failure> {
+    let (watched, picture) = of(ctx, state_dir, pr)?;
+    if session_in(ctx, &checkouts::worktree(state_dir, pr)) {
         return Err(refused(format!(
-            "a session works in {repo} #{number}: its owner is working there"
+            "a session works in {}: its owner is working there",
+            pr.shown()
         )));
     }
     let git = Git::find().map_err(usage)?;
     let at = (picture.branch.as_str(), picture.head.as_str());
     match how {
-        Press::Keep => checkouts::keep(&git, state_dir, &watched, number, at),
-        Press::Throw => checkouts::throw_away(&git, state_dir, &watched, number, at),
+        Press::Keep => checkouts::keep(&git, state_dir, &watched, pr, at),
+        Press::Throw => checkouts::throw_away(&git, state_dir, &watched, pr, at),
     }
     .map_err(refused)
 }

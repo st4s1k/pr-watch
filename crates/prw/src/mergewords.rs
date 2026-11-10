@@ -3,6 +3,7 @@
 //! print the answer; what they do is in prw-merge.
 use std::path::Path;
 
+use prw_core::prkey::PrKey;
 use prw_core::table::Registry;
 use prw_core::wire::{usage, Args, Failure, Reply};
 use prw_core::{clock, paths, settings, store};
@@ -37,11 +38,13 @@ pub fn run(
                 args.has("--story"),
                 args.flag("--after"),
             );
-            waits::word(&mut ctx, (repo, number(pr)?), said, flags)
+            waits::word(&mut ctx, &PrKey::new(*repo, number(pr)?), said, flags)
                 .map(|line| format!("{}\n", line.trim_end()))
         }
-        ("unwait", [repo, pr]) => waits::unwait(&mut ctx, (repo, number(pr)?)),
-        ("check-call", [repo, pr, why]) => checks::call(&mut ctx, (repo, number(pr)?), why),
+        ("unwait", [repo, pr]) => waits::unwait(&mut ctx, &PrKey::new(*repo, number(pr)?)),
+        ("check-call", [repo, pr, why]) => {
+            checks::call(&mut ctx, &PrKey::new(*repo, number(pr)?), why)
+        }
         _ => Err(usage(format!(
             "that is not how prw {word} is written: see prw guard words fix"
         ))),

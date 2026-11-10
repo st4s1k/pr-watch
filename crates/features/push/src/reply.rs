@@ -10,14 +10,8 @@ use prw_pr::pictures::open_keys;
 use prw_pr::request::PullRequest;
 use prw_pr::seen;
 
-pub fn write(
-    ctx: &mut Ctx,
-    repo: &str,
-    number: u64,
-    thread: &str,
-    text: &str,
-) -> Result<String, Failure> {
-    let key = PrKey::new(repo, number).to_string();
+pub fn write(ctx: &mut Ctx, pr: &PrKey, thread: &str, text: &str) -> Result<String, Failure> {
+    let key = pr.to_string();
     PullRequest::load(ctx, &key)?;
     let picture = ctx.picture(&key)?;
     let Some(open) = picture.threads.iter().find(|open| open.id == thread) else {
@@ -34,8 +28,8 @@ pub fn write(
 
 /// `prw reply <repo> <pr> <thread> --drop`: the draft is taken back and the push posts nothing for it. A reply that is
 /// posted already stays, and a thread with no draft is told so.
-pub fn discard(ctx: &mut Ctx, repo: &str, number: u64, thread: &str) -> Result<String, Failure> {
-    let key = PrKey::new(repo, number).to_string();
+pub fn discard(ctx: &mut Ctx, pr: &PrKey, thread: &str) -> Result<String, Failure> {
+    let key = pr.to_string();
     PullRequest::load(ctx, &key)?;
     if keep::drop_draft(ctx.conn, &key, thread)? {
         return Ok(format!("{key}: the drafted reply to {thread} is dropped\n"));

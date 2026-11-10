@@ -202,7 +202,7 @@ pub fn sessions(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
 fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, picture: &Picture) -> Result<String, String> {
     let pr_key = key.parse::<PrKey>().map_err(|bad| bad.to_string())?;
     let (repo, number) = (pr_key.repo(), pr_key.number());
-    let folder = prw_push::checkout::run(ctx, state_dir, repo, number).map_err(|why| why.line)?;
+    let folder = prw_push::checkout::run(ctx, state_dir, &pr_key).map_err(|why| why.line)?;
     let (number, text) = (number.to_string(), brief(&pr_key));
     let job = Job {
         kind: Kind::Check,
@@ -219,8 +219,8 @@ fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, picture: &Picture) -> Resul
 }
 
 /// `prw check-call <repo> <pr> <why>`: not the session's to settle. The PR is your call.
-pub fn call(ctx: &mut Ctx, (repo, number): (&str, u64), why: &str) -> Result<String, Failure> {
-    let key = PrKey::new(repo, number).to_string();
+pub fn call(ctx: &mut Ctx, pr_key: &PrKey, why: &str) -> Result<String, Failure> {
+    let key = pr_key.to_string();
     let pr = PullRequest::load(ctx, &key)?;
     if !pr.is_checking() {
         return Err(refused(format!(

@@ -182,12 +182,11 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Resul
         yours(ctx, &picture.ticket),
     );
     let pr_key: PrKey = key.parse()?;
-    let (repo, number) = (pr_key.repo(), pr_key.number());
     if !short {
-        if let Some(watched) = settings::repo(state_dir, repo) {
+        if let Some(watched) = settings::repo(state_dir, pr_key.repo()) {
             for line in recheck::lines(
                 &watched,
-                number,
+                &pr_key,
                 &picture.base,
                 (&picture.private_head, &picture.head),
             ) {
@@ -198,7 +197,8 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Resul
             said.push_str(&format!("{line}\n"));
         }
     }
-    for line in prw_tickets::review_start_lines(state_dir, ctx.conn, &picture.ticket, repo) {
+    for line in prw_tickets::review_start_lines(state_dir, ctx.conn, &picture.ticket, pr_key.repo())
+    {
         said.push_str(&format!("{line}\n"));
     }
     if let Some(say) = changed {

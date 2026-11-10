@@ -29,13 +29,13 @@ fn open_thread(ctx: &Ctx, key: &str, thread: &str) -> Result<Thread, Failure> {
 /// `prw comment <thread> fixed|"your call"|"not changed" <why> [--reply <text>] [--folder <path>]`.
 pub fn comment(
     ctx: &mut Ctx,
-    (repo, number): (&str, u64),
+    pr: &PrKey,
     thread: &str,
     word: &str,
     why: &str,
     (reply, folder): (Option<&str>, Option<&str>),
 ) -> Result<String, Failure> {
-    let key = PrKey::new(repo, number).to_string();
+    let key = pr.to_string();
     let open = open_thread(ctx, &key, thread)?;
     if !WORDS.contains(&word) {
         return Err(refused(format!(
@@ -67,13 +67,8 @@ pub fn comment(
 }
 
 /// The card's Mark: a word of yours on the comment, kept here only; empty takes it off.
-pub fn mark(
-    ctx: &mut Ctx,
-    (repo, number): (&str, u64),
-    thread: &str,
-    mark: &str,
-) -> Result<String, Failure> {
-    let key = PrKey::new(repo, number).to_string();
+pub fn mark(ctx: &mut Ctx, pr: &PrKey, thread: &str, mark: &str) -> Result<String, Failure> {
+    let key = pr.to_string();
     open_thread(ctx, &key, thread)?;
     if mark.chars().count() > MARK {
         return Err(refused(format!("a mark is {MARK} letters at most")));
@@ -91,11 +86,12 @@ pub fn mark(
 pub fn post(
     ctx: &mut Ctx,
     state_dir: &std::path::Path,
-    (repo, number): (&str, u64),
+    pr: &PrKey,
     thread: &str,
 ) -> Result<String, Failure> {
-    let key = PrKey::new(repo, number).to_string();
+    let key = pr.to_string();
     PullRequest::load(ctx, &key)?;
+    let repo = pr.repo();
     let watched = settings::repo(state_dir, repo)
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
     let draft = keep::draft_reply(ctx.conn, &key, thread)?

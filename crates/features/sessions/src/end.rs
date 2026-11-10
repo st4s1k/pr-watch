@@ -2,7 +2,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use prw_core::session::client;
+use prw_core::session::{client, Kind};
 use prw_core::store::Connection;
 use prw_core::{clock, log, settings};
 
@@ -11,8 +11,6 @@ use crate::worked;
 
 /// A session is Starting from its claim until its host answers; this long before a silent host counts as gone.
 const START_GRACE: i64 = 30;
-/// The kind of a review session.
-const REVIEW: &str = "review";
 /// How long a closed host may take to go.
 const CLOSING: Duration = Duration::from_secs(3);
 
@@ -37,7 +35,7 @@ pub fn wait_gone(state_dir: &Path, id: &str, limit: Duration) {
 /// pass instead of the Idle table's time, and not while its terminal is open (`attached`).
 fn lasted(session: &Record, attached: bool, state_dir: &Path, now: i64) -> bool {
     let since = session.event_at.max(session.began);
-    if session.kind != REVIEW {
+    if session.kind != Kind::Review {
         return crate::overdue(&session.state, since, now);
     }
     session.state == "idle"

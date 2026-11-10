@@ -16,7 +16,7 @@ use crate::{claims, ended, remind, step, waiting, words, work};
 /// Whose move it is, as the row says it.
 fn owner_word(owner: Owner) -> &'static str {
     match owner {
-        Owner::Session(_) => "working",
+        Owner::Session(_) | Owner::Itself => "working",
         Owner::You => "yours",
         Owner::App => "PR Watch",
         Owner::Github => "waits for GitHub",

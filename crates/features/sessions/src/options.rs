@@ -3,8 +3,8 @@
 //! its reason.
 use std::path::PathBuf;
 
+use prw_core::session::Kind;
 use prw_core::{paths, settings};
-use prw_guard::Kind;
 
 /// What a job is about: the PR, the ticket, where it works and what it was told.
 pub struct Job<'a> {
@@ -34,7 +34,7 @@ impl Job<'_> {
         let repo = self.repo.to_lowercase();
         let ticket = self.ticket.replace('@', "-");
         let repo = if self.ticket.contains('@') { "" } else { &repo };
-        let parts = [&ticket, repo, self.pr, self.kind.spec().name];
+        let parts = [&ticket, repo, self.pr, self.kind.word()];
         parts
             .iter()
             .filter(|part| !part.is_empty())
@@ -75,6 +75,7 @@ fn row_and_task(kind: Kind) -> (&'static str, &'static str) {
         Kind::Plan => ("planning", "read and plan"),
         Kind::Build => ("building", "build"),
         Kind::Chat => ("chat", "answer the maintainer about"),
+        Kind::Mine => unreachable!("your own session is not a job PR Watch starts"),
     }
 }
 
@@ -94,8 +95,7 @@ pub fn of(job: &Job, state_dir: &std::path::Path, id: &str) -> Options {
         .find(|subject| !subject.is_empty())
         .unwrap_or_else(|| "the work PR Watch names".into());
     let skill = prw_guard::skill_name(
-        job.kind
-            .spec()
+        prw_guard::spec(job.kind)
             .skills
             .first()
             .copied()

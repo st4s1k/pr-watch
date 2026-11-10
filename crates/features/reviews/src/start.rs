@@ -3,8 +3,8 @@
 use std::path::Path;
 
 use prw_core::session::client;
+use prw_core::session::Kind;
 use prw_core::wire::{self, Failure};
-use prw_guard::Kind;
 use prw_pr::engine::Ctx;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
@@ -126,7 +126,7 @@ pub fn running_in(ctx: &Ctx, queue: &str) -> Result<Vec<String>, Failure> {
 
 /// The sessions that work for a PR: a review, fix, conflict or check session that is starting, working or waiting for
 /// approval. An idle one, a paused review's and a ticket's plan, build or chat session work for none.
-const WORKING: [&str; 4] = ["review", "fix", "conflict", "check"];
+const WORKING: [Kind; 4] = [Kind::Review, Kind::Fix, Kind::Conflict, Kind::Check];
 
 /// The PRs that hold a worker: one with a pass that runs, or with a session that works. A worker is one PR's whole
 /// review flow, so a PR counts once, whatever its sessions.
@@ -148,13 +148,13 @@ fn working_sessions(ctx: &Ctx) -> Result<Vec<(String, String)>, Failure> {
     Ok(sessions
         .into_iter()
         .filter(|session| {
-            WORKING.contains(&session.kind.as_str())
+            WORKING.contains(&session.kind)
                 && matches!(
                     session.state.as_str(),
                     "starting" | "working" | "waits_for_approval"
                 )
                 && !session.pr.is_empty()
-                && !(session.kind == "review" && paused.contains(&session.pr))
+                && !(session.kind == Kind::Review && paused.contains(&session.pr))
         })
         .map(|session| (session.pr, session.id))
         .collect())

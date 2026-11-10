@@ -4,10 +4,10 @@
 use std::path::Path;
 
 use prw_core::github::Github;
+use prw_core::session::Kind;
 use prw_core::settings::{self, Repo};
 use prw_core::wire::{refused, Failure};
 use prw_core::{door, keep, log};
-use prw_guard::Kind;
 use prw_pr::done;
 use prw_pr::engine::{main_key, Ctx, MAIN_RED, PR, RERUN};
 use prw_pr::picture::Picture;

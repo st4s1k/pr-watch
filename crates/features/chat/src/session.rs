@@ -5,8 +5,8 @@ use std::path::Path;
 
 use prw_core::paths;
 use prw_core::session::client;
+use prw_core::session::Kind;
 use prw_core::store::Connection;
-use prw_guard::Kind;
 use prw_sessions::end;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;

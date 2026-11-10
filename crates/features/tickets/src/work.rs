@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 use prw_core::git::Git;
 use prw_core::github::Github;
 use prw_core::session::client;
+use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{checkouts, keep, log, paths, settings};
-use prw_guard::Kind;
 use prw_sessions::end;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
@@ -388,8 +388,8 @@ pub fn last_session(conn: &Connection, key: &str) -> Option<Record> {
     record::all(conn)
         .ok()?
         .into_iter()
-        .filter(|one| one.key == key && (one.kind == "plan" || one.kind == "build"))
-        .max_by_key(|one| (one.kind == "build", one.began))
+        .filter(|one| one.key == key && one.kind.on_ticket())
+        .max_by_key(|one| (one.kind == Kind::Build, one.began))
 }
 
 /// Resume on a stopped `key`: the step reads again, its conversation goes on (`claude --resume`, the same id).
@@ -431,7 +431,7 @@ pub fn build_session(state_dir: &Path, conn: &mut Connection, key: &str) -> Resu
     for live in Ticket::of(conn, key).sessions(conn) {
         end::close(conn, state_dir, &live)?;
     }
-    if session.kind == "build" {
+    if session.kind == Kind::Build {
         launch::resume_with(state_dir, &session.id, input)?;
         return Ok(format!("{key}: building, session {} goes on", session.id));
     }

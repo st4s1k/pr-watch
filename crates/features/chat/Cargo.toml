@@ -9,7 +9,6 @@ publish.workspace = true
 [dependencies]
 prw-core.workspace = true
 prw-errors.workspace = true
-prw-guard.workspace = true
 prw-sessions.workspace = true
 prw-usage.workspace = true
 base64.workspace = true

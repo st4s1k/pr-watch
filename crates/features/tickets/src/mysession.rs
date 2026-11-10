@@ -6,10 +6,11 @@
 use std::path::Path;
 
 use prw_core::log;
+use prw_core::session::Kind;
 use prw_core::settings;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_sessions::mine::{open_ticket, KIND};
+use prw_sessions::mine::open_ticket;
 use prw_sessions::record;
 use serde_json::{json, Value};
 
@@ -25,7 +26,7 @@ fn yours_runs(conn: &Connection, key: &str) -> bool {
     record::live(conn)
         .unwrap_or_default()
         .iter()
-        .any(|one| one.kind == KIND && one.key == key)
+        .any(|one| one.kind == Kind::Mine && one.key == key)
 }
 
 /// The row's ⋯ menu: Open terminal while your session on it runs; else, with a skill picked and installed, Start in my

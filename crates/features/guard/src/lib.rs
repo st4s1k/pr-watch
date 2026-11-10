@@ -32,7 +32,7 @@ use prw_core::{clock, home, macwait};
 use serde_json::{json, Value};
 
 pub use builds::starts_build;
-pub use kinds::{says, Kind};
+pub use kinds::{has_word, names as kind_names, parse as parse_kind, says, spec, Spec};
 pub use words::{block, permissions, skill_name};
 
 /// What the hook says on stdout for a lent command: allowed, whatever the launch list holds.
@@ -51,7 +51,7 @@ pub fn hook(limits: &str) -> ExitCode {
         .and_then(|call| {
             let limits = limits::Limits::parse(limits)?;
             let heavy = tools::check(&call, &limits).inspect_err(|line| {
-                refused::told(limits.spec.name, &call, line);
+                refused::told(limits.kind.word(), &call, line);
             })?;
             Ok((heavy, call["cwd"].as_str().unwrap_or_default().to_string()))
         });
@@ -76,8 +76,8 @@ pub fn hook(limits: &str) -> ExitCode {
 
 /// `prw guard words <kind> [--json]`: the kind's table, and the block of its first prompt.
 pub fn kind_words(args: &Args, kind: &str) -> Reply {
-    let kind = Kind::parse(kind)
-        .ok_or_else(|| usage(format!("{kind} is no kind of session: {}", Kind::names())))?;
+    let kind = kinds::parse(kind)
+        .ok_or_else(|| usage(format!("{kind} is no kind of session: {}", kinds::names())))?;
     if args.json() {
         return Ok(json(words::table(kind)));
     }

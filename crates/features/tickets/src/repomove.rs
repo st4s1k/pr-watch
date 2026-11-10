@@ -63,7 +63,7 @@ pub fn move_repo(
             folder: folder.clone(),
         },
     )?;
-    record::retarget(conn, &session.id, &session.kind, &folder)?;
+    record::retarget(conn, &session.id, session.kind, &folder)?;
     let line = crate::words::moved_line(name);
     restart(
         state_dir,

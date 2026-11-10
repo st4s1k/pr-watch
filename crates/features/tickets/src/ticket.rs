@@ -21,7 +21,7 @@ fn version_of(sent: &Value) -> Option<i64> {
 
 /// Whether a live session works on a ticket: it plans or builds.
 fn is_work(one: &Record) -> bool {
-    one.kind == "build" || one.kind == "plan"
+    one.kind.on_ticket()
 }
 
 pub struct Ticket {
@@ -160,8 +160,8 @@ impl Ticket {
                 .find(|row| row.event == event.as_str())?
                 .to;
             match table.state(to)?.owner {
-                Owner::Session(kind) => Some(kind),
-                Owner::You | Owner::App | Owner::Github | Owner::Nobody => None,
+                Owner::Session(kind) => Some(kind.word()),
+                Owner::Itself | Owner::You | Owner::App | Owner::Github | Owner::Nobody => None,
             }
         });
         let call = Call {

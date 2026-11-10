@@ -22,7 +22,7 @@ pub enum Which {
 /// The kind of owner a state has, as the diagram colours it.
 pub fn kind(owner: Owner) -> &'static str {
     match owner {
-        Owner::Session(_) => "session",
+        Owner::Session(_) | Owner::Itself => "session",
         Owner::App => "app",
         Owner::You => "you",
         Owner::Github => "github",
@@ -136,7 +136,7 @@ pub fn map(
             "part": part, "state": word(table, &kept.state), "label": word(table, &kept.state),
             "since": clock::stamp(kept.since),
             "words": me.map_or(String::new(), |card| card.say()),
-            "running": !ended && !kept.parked && !stopped && matches!(owner, Owner::Session(_) | Owner::App),
+            "running": !ended && !kept.parked && !stopped && matches!(owner, Owner::Session(_) | Owner::Itself | Owner::App),
         },
         "keptFrom": moves.first().map(|row| row.at.clone()),
         "partial": partial,

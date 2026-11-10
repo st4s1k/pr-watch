@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use prw_core::session::client;
+use prw_core::session::{client, Kind};
 use prw_core::store::Connection;
 use prw_core::{clock, paths};
 use serde_json::{json, Value};
@@ -20,23 +20,25 @@ pub const PER_PAGE: usize = 50;
 const SHOWN: usize = 60;
 
 /// Per kind of session: its word in the sheet, and the name its line on a card begins with.
-const WORDS: [(&str, &str, &str); 8] = [
-    ("review", "review", "Review"),
-    ("fix", "fix session", "Fixing"),
-    ("conflict", "conflict pass", "Solving the conflict"),
-    ("check", "check session", "Fixing the check"),
-    ("plan", "plan session", "Planning"),
-    ("build", "build session", "Implementing"),
-    ("chat", "chat", "Chat"),
-    (crate::mine::KIND, "your session", "Yours"),
-];
+fn words(kind: Kind) -> (&'static str, &'static str) {
+    match kind {
+        Kind::Review => ("review", "Review"),
+        Kind::Fix => ("fix session", "Fixing"),
+        Kind::Conflict => ("conflict pass", "Solving the conflict"),
+        Kind::Check => ("check session", "Fixing the check"),
+        Kind::Plan => ("plan session", "Planning"),
+        Kind::Build => ("build session", "Implementing"),
+        Kind::Chat => ("chat", "Chat"),
+        Kind::Mine => ("your session", "Yours"),
+    }
+}
 
-/// `(job, role)` of a kind; a kind nobody listed names itself.
-fn words(kind: &str) -> (&str, &str) {
-    WORDS
-        .iter()
-        .find(|(name, ..)| *name == kind)
-        .map_or((kind, kind), |(_, job, role)| (job, role))
+/// `words` of a kind's word; a word that is no kind names itself.
+fn words_of(word: &str) -> (&str, &str) {
+    match Kind::parse(word) {
+        Some(kind) => words(kind),
+        None => (word, word),
+    }
 }
 
 /// `(repo, number)` of `<repo>#<number>`; none for a job with no PR yet.
@@ -101,13 +103,13 @@ fn of_record(record: &Record, live: bool) -> Value {
     let has_job = !record.pr.is_empty() || !record.key.is_empty();
     json!({
         "id": record.id, "tmux": record.host, "pid": null, "session": record.claude, "kind": record.kind,
-        "repo": repo, "pr": number, "job": words(&record.kind).0, "head": null, "key": record.key,
+        "repo": repo, "pr": number, "job": words(record.kind).0, "head": null, "key": record.key,
         "startedAt": clock::stamp(record.began), "endedAt": if ended { stamp(record.event_at) } else { Value::Null },
         "why": "", "detail": doing(record), "state": state, "until": closed.map_or(Value::Null, stamp), "owes": false,
         "rogue": "", "own": "", "model": null, "actions": null, "units": null,
         "can": {
             "term": live && has_job,
-            "end": match (live && record.kind == "review", state) {
+            "end": match (live && record.kind == Kind::Review, state) {
                 (true, "running") => "review-stop",
                 (true, _) => "review-close",
                 (false, _) => "",
@@ -123,7 +125,7 @@ fn of_rogue(host: &Value) -> Value {
     let (repo, number) = split(host["pr"].as_str().unwrap_or_default());
     json!({
         "id": id, "tmux": id, "pid": null, "session": null, "kind": host["job"], "repo": repo, "pr": number,
-        "job": words(host["job"].as_str().unwrap_or_default()).0, "head": null, "key": host["ticket"],
+        "job": words_of(host["job"].as_str().unwrap_or_default()).0, "head": null, "key": host["ticket"],
         "startedAt": host["since"], "endedAt": null, "why": "", "detail": "", "state": "running", "until": null,
         "owes": false, "rogue": "no session of PR Watch owns it", "own": "", "model": null, "actions": null,
         "units": null, "can": {"term": false, "end": "", "export": false, "endIt": true},
@@ -140,7 +142,7 @@ fn of_yours(one: &Listed) -> Value {
     };
     json!({
         "id": format!("claude-{}", one.pid), "tmux": null, "pid": one.pid, "session": one.session, "kind": "yours",
-        "repo": null, "pr": null, "job": words(crate::mine::KIND).0, "head": null, "key": "",
+        "repo": null, "pr": null, "job": words(Kind::Mine).0, "head": null, "key": "",
         "startedAt": stamp(one.started), "endedAt": null, "why": "", "detail": format!("{name} · {}", one.folder),
         "state": if one.busy { "running" } else { "open" }, "until": null, "owes": false, "rogue": "",
         "own": format!("{name} · {}", one.folder), "model": null, "actions": null, "units": null,
@@ -204,7 +206,7 @@ pub fn sheet(state_dir: &Path, conn: &Connection, page: usize) -> Result<Value, 
 
 /// The line on a card of the session working on its PR: a fix session's is `fix`; a session of yours has none.
 fn line(record: &Record) -> Value {
-    let role = words(&record.kind).1;
+    let role = words(record.kind).1;
     let busy = ["starting", "working"].contains(&record.state.as_str());
     let state = if busy { "working" } else { "idle" };
     let said_short = cut(said(record), SHOWN);
@@ -215,7 +217,7 @@ fn line(record: &Record) -> Value {
         .collect::<Vec<_>>()
         .join(" · ");
     json!({
-        "fix": record.kind != "review", "who": record.id, "name": role, "doing": said_short, "waits": record.line.waits, "on": record.line.on,
+        "fix": record.kind != Kind::Review, "who": record.id, "name": role, "doing": said_short, "waits": record.line.waits, "on": record.line.on,
         "busy": busy, "now": cut(&record.tool, SHOWN), "nowSince": stamp(record.tool_at), "text": text, "title": doing(record),
     })
 }
@@ -234,7 +236,7 @@ pub fn solving(conn: &Connection) -> Result<HashMap<String, (String, i64)>, Stri
     Ok(record::all(conn)?
         .into_iter()
         .filter(|record| {
-            record.kind == "conflict" && record.state != "ended" && !record.pr.is_empty()
+            record.kind == Kind::Conflict && record.state != "ended" && !record.pr.is_empty()
         })
         .map(|record| (record.pr, (record.id, record.began)))
         .collect())
@@ -264,7 +266,7 @@ pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), String> {
     let mut lines: HashMap<String, Vec<Value>> = HashMap::new();
     let mut past: HashMap<String, Value> = HashMap::new();
     for record in record::all(conn)? {
-        if record.pr.is_empty() || ["chat", crate::mine::KIND].contains(&record.kind.as_str()) {
+        if record.pr.is_empty() || matches!(record.kind, Kind::Chat | Kind::Mine) {
             continue;
         }
         if record.state != "ended" {
@@ -272,7 +274,7 @@ pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), String> {
                 .entry(record.pr.clone())
                 .or_default()
                 .push(line(&record));
-        } else if record.kind == "review" {
+        } else if record.kind == Kind::Review {
             past.entry(record.pr.clone())
                 .or_insert_with(|| closed(&record));
         }
@@ -314,10 +316,10 @@ pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    fn record(id: &str, kind: &str, key: &str, pr: &str, folder: &str) -> Record {
+    fn record(id: &str, kind: Kind, key: &str, pr: &str, folder: &str) -> Record {
         Record {
             id: id.into(),
-            kind: kind.into(),
+            kind,
             key: key.into(),
             pr: pr.into(),
             folder: folder.into(),
@@ -331,7 +333,7 @@ mod tests {
 
     #[test]
     fn a_restarted_session_row_shows_its_latest_start() {
-        let mut review = record("review-payouts-138", "review", "", "payouts#138", "");
+        let mut review = record("review-payouts-138", Kind::Review, "", "payouts#138", "");
         review.began = 1_200_000;
         let row = of_record(&review, true);
         assert_eq!(row["startedAt"], clock::stamp(1_200_000), "{row}");
@@ -340,7 +342,7 @@ mod tests {
     #[test]
     fn a_plan_row_names_its_repo_from_its_folder_and_has_both_links() {
         let folder = "/h/.pr-watch/checkouts/tickets/payouts-ABC-5012";
-        let plan = record("plan-ABC-5012-payouts", "plan", "ABC-5012", "", folder);
+        let plan = record("plan-ABC-5012-payouts", Kind::Plan, "ABC-5012", "", folder);
         let row = of_record(&plan, true);
         assert_eq!(
             (
@@ -362,11 +364,11 @@ mod tests {
     #[test]
     fn a_build_row_takes_its_repo_from_the_folder_when_its_id_lacks_it() {
         let folder = "/h/.pr-watch/checkouts/tickets/payouts-ABC-5011";
-        let build = record("plan-ABC-5011", "build", "ABC-5011", "", folder);
+        let build = record("plan-ABC-5011", Kind::Build, "ABC-5011", "", folder);
         assert_eq!(of_record(&build, true)["repo"], "payouts");
         let part = record(
             "build-ABC-5011-orders",
-            "build",
+            Kind::Build,
             "ABC-5011@orders",
             "",
             folder,
@@ -380,13 +382,13 @@ mod tests {
 
     #[test]
     fn a_row_with_no_repo_to_find_stays_without_one_and_a_chat_gets_no_links() {
-        let plan = record("plan-API-4849", "plan", "API-4849", "", "");
+        let plan = record("plan-API-4849", Kind::Plan, "API-4849", "", "");
         let row = of_record(&plan, true);
         assert_eq!(
             (&row["repo"], row["can"]["term"].as_bool()),
             (&Value::Null, Some(true))
         );
-        let chat = record("chat-1", "chat", "", "", "");
+        let chat = record("chat-1", Kind::Chat, "", "", "");
         let row = of_record(&chat, true);
         assert_eq!(
             (row["can"]["term"].as_bool(), row["can"]["export"].as_bool()),

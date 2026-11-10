@@ -24,7 +24,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   with `--json` it prints the names the runner's usage gate, health check and error watch read (`progress/json.rs`,
   `runner/ts/boardread.mjs`). The window computes Sessions (yours, the others on this Mac, Clean up), the Log, each runner's
   state, every lane's Queue and In flight (the Tools lane's too), the tests job and a release's suite log, and all of
-  `usage.chart` itself (the gate's room, where builds stop, the builds' line and each day; `board-window/src/chart.rs`). The
+  `usage.chart` itself (the gate's room, where builds stop, the builds' line, each day, the week from now (`zig`) and the picked mode's limits: pause, go on, quiet hours, free time, ring (`limits.rs`); `board-window/src/chart.rs`). The
   runner's state files as it writes them are described once, `hooks/statefiles.ts`, shared with the runner's parts in
   TypeScript (`runner/ts/`, specs/runner-typescript.md); `hooks/reader/` keeps only what the runner imports.
 - **Every button runs a `run-queue.sh` command and never edits a file.** The list is below ("The window").
@@ -75,7 +75,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   `tests/costly.rs`). A dismissal is by the lane and the item's part, so a cost that moves on does not bring it back.
 - **Restart to update** (the maintainer, 2026-10-30: "can we have a button on it appear saying to restart or update or
   whatever"): when the clone's main has a newer commit that touches the program (`src/`, `assets/`, `fixtures/`,
-  `Cargo.toml`, `Cargo.lock`; `build.rs` stamps the built one; command-only files (hooks, guard, topics, away, groom-check) build quietly: no restart, no Devboard updated note), checked after each `git fetch`, the window restarts itself, once per window, unless a popup is open (`restart::due`); the button shows beside
+  `Cargo.toml`, `Cargo.lock`; `build.rs` stamps the built one; command-only files (hooks, guard, topics, away, groom-check) build quietly: no restart, no Devboard updated note), checked after each `git fetch` (a build whose commit was rebased off main counts as older), the window restarts itself, once per window, unless a popup is open (`restart::due`); the button shows beside
   Live as the retry after a failed build. It runs `prw-dev restart <x,y,w,h>`: cargo builds, a good build opens the new window at this one's size and
   place and the old one closes; a failed build is a line in Notifications and the old window stays. While it builds the
   button says "Building…". The old window removes the pid file only while it holds its own pid. The new window

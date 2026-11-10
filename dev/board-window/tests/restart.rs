@@ -53,6 +53,23 @@ fn the_built_commit_is_older_only_when_main_has_newer_program_code() {
 }
 
 #[test]
+fn a_built_commit_rebased_off_main_is_older() {
+    let dir = std::env::temp_dir().join(format!("restart-rebased-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    git(&dir, &["init", "-q", "-b", "main"]);
+    let a = commit(&dir, "src/a.rs", "a");
+    let built = commit(&dir, "src/b.rs", "b");
+    git(&dir, &["checkout", "-q", "-B", "main", &a]);
+    commit(&dir, "src/c.rs", "c");
+    git(&dir, &["cherry-pick", &built]);
+    assert!(older(&dir, Some(&built)), "a rebased-away build offered no restart");
+    commit(&dir, "src/a.rs", "again");
+    assert!(older(&dir, Some(&built)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn let_go_keeps_another_windows_pid() {
     let dir = std::env::temp_dir().join(format!("restart-pid-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

@@ -2,6 +2,8 @@
 // parts of it at 144 dpi, in the states worth a look.
 mod common;
 use common::saved;
+use prw_dev::reader::gaterule::{Mode, MODES};
+use prw_dev::reader::usage::Usage;
 use prw_dev::{drawn, Board};
 use eframe::egui::{self, Rect};
 use egui_kittest::kittest::Queryable;
@@ -120,6 +122,46 @@ fn pictures() {
     // a narrow window
     let mut h = harness(board(&[]), 640.0, 1400.0, 2.0);
     shot(&mut h, f, "look-narrow", None);
+
+    limit_pictures(f);
+}
+
+/// The fixture's read with `mode` picked and today's gate numbers, its chart made; `past`: the week past 100 %
+fn mode_read(mode: Mode, past: bool) -> serde_json::Value {
+    let mut read: serde_json::Value = serde_json::from_str(include_str!("../fixtures/usage.json")).unwrap();
+    let mut u: Usage = serde_json::from_value(read["usage"].clone()).unwrap();
+    let g = &mut u.gate;
+    (g.mode, g.points, g.gap, g.pause_start, g.corner) = (mode, 10.0, 2.0, 2.0, 1.0);
+    (g.keep, g.keep_day, g.budget, g.rate, g.start) = (10.0, 8.0, 40.0, 5.0, 5.0);
+    (g.under, g.free_day, g.free_hour) = (10.0, 5.0, 17.0);
+    u.keep = matches!(mode, Mode::Workdays | Mode::Share | Mode::AutoDaily).then_some(10.0);
+    read["usage"] = serde_json::json!(u);
+    if past {
+        let series = &mut read["usage"]["series"]["Ok"];
+        let n = series["points"].as_array().unwrap().len();
+        series["points"][n - 1][1] = serde_json::json!(100.0);
+        let x = series["points"][n - 1][0].as_f64().unwrap();
+        series["extra"] = serde_json::json!([[x - 5.0, 100.0], [x - 2.0, 104.0], [x, 112.0]]);
+    }
+    prw_dev::chart::fill_in(&mut read, &jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone"));
+    read
+}
+
+/// Each mode's Week chart and Day chart, and a week past 100 %
+fn limit_pictures(f: &str) {
+    let all: Vec<(String, Mode, bool)> = MODES.iter().map(|m| (m.key().to_string(), *m, false)).chain([("past".to_string(), Mode::Calendar, true)]).collect();
+    for (key, mode, past) in all {
+        for (view, chart) in [("week", "WEEK CHART"), ("day", "DAY CHART")] {
+            let mut b = Board::new(mode_read(mode, past));
+            b.fold("RUNNERS");
+            if view == "day" {
+                b.picks.insert("chart".into(), "Day".into());
+            }
+            let mut h = harness(b, 1100.0, 1100.0, 2.0);
+            let around = card(&h, chart);
+            shot(&mut h, f, &format!("look-{view}-{key}"), Some(around.expand2(egui::vec2(60.0, 40.0))));
+        }
+    }
 }
 
 // The numbers of the ux check (dev/mockups/board-window/ux-check.md): with BOARD_MEASURE set, where each part starts

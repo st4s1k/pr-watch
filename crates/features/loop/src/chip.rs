@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use prw_core::clock;
+use prw_core::power::Power;
 use serde_json::{json, Value};
 
 use crate::net::Place;
@@ -50,7 +51,7 @@ pub fn watcher(state_dir: &Path, timing: &Timing, minutes: u32, now: i64, facts:
         "interval": timing.interval(), "checking": facts.checking,
         "afterHours": night.then(|| json!({"every": timing.after_hours(), "next": clock::stamp(next), "from": timing.hours_from()})),
         "steps": round,
-        "off": facts.off.then(|| json!({"since": clock::stamp(prw_core::power::off_since(state_dir).unwrap_or(now))})),
+        "off": facts.off.then(|| json!({"since": clock::stamp(Power::of(state_dir).off_since().unwrap_or(now))})),
         "pauseNote": null, "asked": facts.asked, "notify": prw_core::settings::notifications_on(state_dir),
     })
 }

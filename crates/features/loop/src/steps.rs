@@ -4,13 +4,13 @@
 use std::path::Path;
 
 use prw_check::{Progress, Report};
+use prw_core::power::CHECK as KEY;
 use prw_core::{clock, keep, paths, store};
 use serde_json::{json, Value};
 
 use crate::events::Event;
 use crate::{changes, reads};
 
-const KEY: &str = "check-steps";
 const ORDER: [(&str, &str); 4] = [
     ("github", "Read GitHub"),
     ("cards", "Write the cards"),
@@ -45,21 +45,6 @@ pub fn shown(state_dir: &Path) -> Value {
         settle(&mut round["last"], now);
     }
     round
-}
-
-/// A check that began and did not end, and began less than `SINCE` ago (one that died is not running for ever).
-pub fn running(state_dir: &Path, now: i64) -> bool {
-    on(&shown(state_dir), now)
-}
-
-const SINCE: i64 = 15 * 60;
-
-fn on(round: &Value, now: i64) -> bool {
-    round["endedAt"].is_null()
-        && round["startedAt"]
-            .as_str()
-            .and_then(clock::parse)
-            .is_some_and(|began| (0..SINCE).contains(&(now - began)))
 }
 
 fn save(state_dir: &Path, round: &Value) {
@@ -234,7 +219,20 @@ pub fn failed(state_dir: &Path, why: &str, ended: i64) {
 
 #[cfg(test)]
 mod tests {
+    use prw_core::power::Power;
+
     use super::*;
+
+    #[test]
+    fn a_check_the_loop_began_runs_for_the_power_until_the_loop_ends_it() {
+        let dir = std::env::temp_dir().join(format!("prw-steps-{}", std::process::id()));
+        let began = clock::parse("2026-10-30T08:00:00Z").unwrap();
+        begin(&dir, began);
+        assert!(Power::of(&dir).checking(began + 60));
+        failed(&dir, "stopped", began + 30);
+        assert!(!Power::of(&dir).checking(began + 60));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn a_jira_row_still_running_two_minutes_after_the_check_kept_the_last_read() {
@@ -254,15 +252,5 @@ mod tests {
         let parts: f64 = stops.windows(2).map(|pair| took(pair[0], pair[1])).sum();
         assert!(parts <= took(stops[0], stops[4]) + 1e-9, "{parts}");
         assert_eq!(took(0, 3_290), 3.2);
-    }
-
-    #[test]
-    fn a_check_runs_from_its_start_to_its_end_or_a_quarter_hour() {
-        let began = clock::parse("2026-10-30T08:00:00Z").unwrap();
-        let round = |ended: Value| json!({"startedAt": clock::stamp(began), "endedAt": ended});
-        assert!(on(&round(Value::Null), began + 60));
-        assert!(!on(&round(json!(clock::stamp(began + 30))), began + 60));
-        assert!(!on(&round(Value::Null), began + SINCE));
-        assert!(!on(&json!({}), began));
     }
 }

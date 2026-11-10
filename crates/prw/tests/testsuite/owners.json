@@ -1,5 +1,5 @@
 {
-  "depth": 13,
+  "depth": 12,
   "edges": [
     "prw -> prw-cards",
     "prw -> prw-chat",
@@ -155,7 +155,6 @@
     "prw-updates -> prw-core",
     "prw-updates -> prw-errors",
     "prw-updates -> prw-install",
-    "prw-updates -> prw-loop",
     "prw-usage -> prw-core",
     "prw-usage -> prw-errors",
     "prw-writing -> prw-core"

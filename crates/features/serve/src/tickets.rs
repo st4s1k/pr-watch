@@ -10,6 +10,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_core::clock;
+use prw_core::power::Power;
 use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
@@ -76,7 +77,7 @@ fn tab(shared: &Shared, fresh: bool) -> Value {
     match shared.reader() {
         Ok(conn) => {
             let mut answer = prw_tickets::answer(&shared.state_dir, &conn);
-            answer["checking"] = json!(prw_loop::check_running(&shared.state_dir, clock::now()));
+            answer["checking"] = json!(Power::of(&shared.state_dir).checking(clock::now()));
             answer
         }
         Err(why) => json!({"ok": false, "message": why}),

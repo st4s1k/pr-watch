@@ -14,11 +14,6 @@ mod stuck;
 mod watcher;
 
 pub use chip::health;
-pub use prw_core::power::is_off;
 pub use schedule::Timing;
-pub use steps::running as check_running;
 pub use steps::shown as check_steps;
 pub use watcher::Watcher;
-
-/// Apply `shutdown` or `power-on` when no prw serve is running, so the next start honours it.
-pub use prw_core::power::set as set_power;

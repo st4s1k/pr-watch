@@ -7,6 +7,7 @@ use std::path::Path;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use prw_core::power::Power;
 use prw_core::{clock, log};
 use prw_errors::Report;
 use serde_json::{json, Value};
@@ -33,7 +34,8 @@ fn hint(step: &str) -> &'static str {
 #[allow(clippy::disallowed_methods)] // stray until app-root
 pub fn between_checks(state_dir: &Path) -> bool {
     let began = Instant::now();
-    while prw_loop::check_running(state_dir, clock::now()) {
+    let power = Power::of(state_dir);
+    while power.checking(clock::now()) {
         if began.elapsed() >= SWAP_WAIT {
             return false;
         }

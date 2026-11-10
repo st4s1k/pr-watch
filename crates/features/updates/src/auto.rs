@@ -4,6 +4,7 @@
 //! later, with no notification.
 use std::path::Path;
 
+use prw_core::power::Power;
 use prw_core::{clock, log, notify, settings};
 use prw_errors::Report;
 use serde_json::{json, Value};
@@ -148,7 +149,8 @@ pub fn auto(state_dir: &Path) -> Value {
 /// `PRW_UPDATE_TICK=off` takes no turn (the tests' sandbox: a look must not reach the network on its own).
 /// True when the turn swapped the app: the code on disk is no longer the code that runs.
 pub fn tick(state_dir: &Path) -> bool {
-    if prw_loop::is_off(state_dir) || std::env::var("PRW_UPDATE_TICK").is_ok_and(|on| on == "off") {
+    let power = Power::of(state_dir);
+    if power.is_off() || std::env::var("PRW_UPDATE_TICK").is_ok_and(|on| on == "off") {
         return false;
     }
     let (cfg, kept, now) = (look::cfg(state_dir), saved::read(state_dir), clock::now());
@@ -160,7 +162,7 @@ pub fn tick(state_dir: &Path) -> bool {
         quick::run(state_dir, cfg.interval);
     }
     cfg.auto
-        && !prw_loop::check_running(state_dir, now)
+        && !power.checking(now)
         && auto(state_dir)["action"] == "updated"
         && crate::swapped_app()
 }

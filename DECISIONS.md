@@ -1560,6 +1560,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   maintainer (2026-10-08): "maybe PR watch should learn a thing or two from ticket workflow", then "queue 123".
   Then (2026-11-05) it also runs for a PR in Conflicts with main, before any conflict session. Why: #139 sat
   in Conflicts after #138 merged and its branch was deleted, since only Behind main set the base (6a0237a66).
+  Then (2026-11-10) a PR Watch session never sets that base or rebases itself, even when a team rule of the
+  maintainer's own skills says the session does it at once. That team rule holds for sessions the maintainer runs by
+  hand. Why: a build session planned `gh pr edit --base main` for after the merge, and the guard refuses its rebase
+  and push, so the PR would be left half done. The maintainer picked "PR Watch" at 18:53. Items: bugs
+  "session-never-retargets", app "session-github-words".
 - **A rebase's PR comment (Auto-rebase or Rebase now) says only what the PR's readers need.** What it was rebased on
   and why ("Rebased on main 1a2b3c4 after #72 merged"), the new head and the old one, in plain words whether the
   changes moved ("The changes are the same; only the base moved." or the files whose patches changed: "worth a second

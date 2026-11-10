@@ -104,12 +104,15 @@ pub fn missed(state_dir: &Path, registry: &Registry) -> Vec<Problem> {
             if came || minutes <= i64::from(expect.minutes) || minutes > DAY / 60 {
                 continue;
             }
-            // only a key the expected table keeps, and no other of its ticket's PRs still going
+            // only a key the expected table keeps, in a state whose table can reach the expected one
             let there = tied.iter().copied().chain([one.key.as_str()]).find(|key| {
-                door::read(&conn, expect.table, key)
-                    .ok()
-                    .flatten()
-                    .is_some()
+                let kept = door::read(&conn, expect.table, key).ok().flatten();
+                let table = registry.table(expect.table);
+                kept.zip(table).is_some_and(|(kept, table)| {
+                    table
+                        .next_from(&kept.state)
+                        .any(|row| expect.states.contains(&row.to))
+                })
             });
             let open = ticket
                 .as_deref()

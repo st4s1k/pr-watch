@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The review lock opens what the review checked once it is done
+- **Changed** Once a review has ended with a checked list, its lock on GitHub opens "What the review checked" and closes
+  "How this review works". While it runs, and when nothing was checked, "How this review works" stays open.
+
 ## v1.332.5 · 2026-11-10
 
 ### Fixed a mark on you or on a story holding the PR

@@ -32,20 +32,6 @@ test('two adds from two clones both land by a rebase, and main never moves', (t)
 
 const json = (k, ...rel) => JSON.parse(k.read(k.tools, 'queue', ...rel))
 
-test('the same title and text are parked once; another text of the same name gets a number', (t) => {
-  const k = queueClone(t)
-  k.run('queuedir', ['ensure'])
-  assert.equal(k.node("console.log([q.keepParked('app', 'x', '**X.** a\\n', 'cut: one'), q.keepParked('app', 'x', '**X.** a', 'cut: two'), " +
-    "q.keepParked('app', 'x', '**X.** b', 'cut: three')].join(' '))"), 'x x x-2')
-  assert.equal(json(k, 'parked', 'app', 'x.json').cut.why, 'one')
-  assert.equal(json(k, 'parked', 'app', 'x-2.json').cut.why, 'three')
-  // a park is never swallowed by an older cut copy: the copy took the id y-2
-  k.node("q.add('app', 'y', '**Y.** a'); q.keepParked('app', 'y', '**Y.** a', 'cut: old')")
-  ok(k.run('queuedir', ['park', 'app', 'y', 'build failed']))
-  assert.equal(json(k, 'parked', 'app', 'y.json').parked.why, 'build failed')
-  assert.equal(json(k, 'parked', 'app', 'y-2.json').cut.why, 'old')
-})
-
 test('a name taken gets a number', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
@@ -172,15 +158,11 @@ test('add writes a pair; an id taken in any lane or state gets -2', (t) => {
   assert.ok(!existsSync(join(k.tools, 'queue', 'items', 'v.md')))                                   // refused: nothing written
 })
 
-test('a new id keeps clear of an old .item waiting for the conversion; a cut with a pin is parked once', (t) => {
+test('a new id keeps clear of an old .item waiting for the conversion', (t) => {
   const k = pairClone(t)
   mkdirSync(join(k.tools, 'queue', 'tools'), { recursive: true })
   writeFileSync(join(k.tools, 'queue', 'tools', 'foo.item'), item('Foo.'))
   assert.equal(k.node("console.log(q.add('app', 'foo', '**Another.** *(S · bug)* Words.'))"), 'foo-2')
-  pair(k, 'base', 'Base item.')
-  const text = '**Pinned one.** *(S · bug)* Words.\nPinned: after "Base item."'
-  const again = `console.log([q.keepParked('tools', 'p', ${JSON.stringify(text)}, 'cut: x'), q.keepParked('tools', 'p', ${JSON.stringify(text)}, 'cut: x')].join(' '))`
-  assert.equal(k.node(again), 'p p')
 })
 
 test("a shipped or parked item's plan file goes; dropOldPlans removes the plans of no queued item", (t) => {

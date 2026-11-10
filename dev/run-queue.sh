@@ -31,10 +31,12 @@ case "$1" in gate-set|lane-mark|endsession|set-setting|api-credit|antigravity|pr
     echo "prw-dev has no $1 yet: build it (dev/setup.sh board)" >&2; exit 75
   fi ;;
 esac
-# `queuedir` runs in Rust too (`prw-dev run queuedir <verb>`); a program that lacks it hands the call back here, and node would hand it to
-# the program again for ever: refused with 75 (node's rusttool.mjs builds it once and asks again)
-if [ -n "${PRW_DEV_RUN:-}" ] && [ "$1" = queuedir ]; then
-  echo "prw-dev has no queuedir ${2:-} yet: build it (dev/setup.sh board)" >&2; exit 75
-fi
+# `queuedir`, `queue-add`, `unpark` and `inbox-take` run in Rust too (`prw-dev run <name> ...`); a program that lacks one hands the call back
+# here, and node would hand it to the program again for ever: refused with 75 (node's rusttool.mjs builds it once and asks again)
+case "$1" in queuedir|queue-add|unpark|inbox-take)
+  if [ -n "${PRW_DEV_RUN:-}" ]; then
+    echo "prw-dev has no $1 ${2:-} yet: build it (dev/setup.sh board)" >&2; exit 75
+  fi ;;
+esac
 unset PRW_DEV_RUN                   # it marks one hand-back only: nothing below this line inherits it
 run_node "$@"

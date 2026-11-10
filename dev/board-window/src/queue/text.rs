@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 /// A title without its backticks and ** and its closing full stops (sessions drop them from commit subjects)
-pub(super) fn no_dots(text: &str) -> String {
+pub(crate) fn no_dots(text: &str) -> String {
     text.replace(['`'], "").replace("**", "").trim_end_matches('.').to_string()
 }
 

@@ -1,6 +1,7 @@
 // The verbs that make an item from text (the twin of queuedir.mjs's replace, replace-part, drop-part, fold and parkinbox): the item's
 // words replaced, one part of a fold replaced or dropped, queued items folded into one, an inbox file kept parked. Each writes the
 // folder and says one queue.log line; committing and pushing is `Queue::save`, called by cmds/queuedir.rs.
+use super::inbox::{inbox_files, INBOXES};
 use super::pair::{md_of, pairs_in, read_item, rel_of, write_item, write_pair, write_whole, FOLDERS};
 use super::text::{from_text, inbox_title, no_dots, slug_of, text_of, title_of_text};
 use super::{by, now, Queue};
@@ -9,14 +10,10 @@ use crate::reader::parts::{need_of, total_of_item};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use regex::Regex;
-use std::path::Path;
 use std::sync::LazyLock;
 
-/// The inboxes under the tools folder, where the planners leave old .item files: the folder and the lane (the tools runner has none)
-const INBOXES: [(&str, &str); 4] = [("inbox", "app"), ("inbox/bugs", "bugs"), ("inbox/tests", "tests"), ("inbox/refactor", "refactor")];
-
 /// An id for the lane's own name: the title's slug, or "item" when it has none
-fn slug(title: &str) -> String {
+pub(crate) fn slug(title: &str) -> String {
     Some(slug_of(title)).filter(|s| !s.is_empty()).unwrap_or_else(|| "item".to_string())
 }
 
@@ -33,12 +30,12 @@ fn part_of(old: &Item, part: &str) -> Result<String, String> {
 
 impl Queue {
     /// A title with its full stops off, its item's id, for each queued item of the lane (what "Pinned: after <title>" names)
-    fn titles_of(&self, lane: &str) -> HashMap<String, String> {
+    pub(crate) fn titles_of(&self, lane: &str) -> HashMap<String, String> {
         self.items_in("queued", lane).into_iter().map(|f| (no_dots(&f.title), f.name)).collect()
     }
 
     /// A new id for the item `name`: `name`, or `name-2`, `-3` ... while an .md of that name is taken (ids are unique in every lane and state)
-    fn fresh_id(&self, name: &str) -> String {
+    pub(crate) fn fresh_id(&self, name: &str) -> String {
         let mut id = name.to_string();
         let mut n = 2;
         while self.root.join(format!("items/{id}.md")).exists() {
@@ -50,7 +47,7 @@ impl Queue {
 
     /// Why a part need (id#N) of `needs` cannot be: its item (any lane, any state) has fewer parts, or none; none when each can. A need
     /// on an item not in the queue folders is kept as written, as a bare need is
-    fn part_fault_of(&self, needs: &[String]) -> Option<String> {
+    pub(crate) fn part_fault_of(&self, needs: &[String]) -> Option<String> {
         let total_of = |id: &str| {
             lanes().flat_map(|(lane, _)| FOLDERS.map(|d| format!("{d}{lane}")))
                 .find_map(|dir| pairs_in(&self.root, &dir).into_iter().find(|i| i.id == id))
@@ -189,13 +186,5 @@ impl Queue {
         }
         Ok(None)
     }
-
 }
 
-/// The old .item files of an inbox folder, by name: (file name, text)
-fn inbox_files(dir: &Path) -> Vec<(String, String)> {
-    let mut names: Vec<String> = fs::read_dir(dir).map(|e| e.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect()).unwrap_or_default();
-    names.retain(|n| n.ends_with(".item") && !n.starts_with('.'));
-    names.sort();
-    names.into_iter().filter_map(|n| fs::read_to_string(dir.join(&n)).ok().map(|t| (n, t))).collect()
-}

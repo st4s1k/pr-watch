@@ -96,9 +96,9 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 - Not in git: `state/` (what the runners write as they run: `queue.log` says each step), `sessions/` (each session's
   answer and logs), `inbox/`. Which file is whose: `runner/ts/world.mjs` and `devboard/hooks/statefiles.ts`.
 - The queue is the folder `queue/<lane>/` (items `<id>.json` plus `queue/items/<id>.md`, written only by code:
-  `queue-add`, `queuedir`), the worktree of the branch `queue`, ignored by main. `queuedir` runs whole in `prw-dev`
-  (`board-window/src/queue/`: `moves.rs` the moves, `text.rs` and `edits.rs` the verbs that make an item from text, `sync.rs` the files
-  written by hand); node still writes the folder for `queue-add`, `unpark`, `inbox-take` and the groom, under the same lock. Parked, done and later items have
+  `queue-add`, `queuedir`), the worktree of the branch `queue`, ignored by main. `queuedir`, `queue-add`, `unpark` and `inbox-take` run whole in `prw-dev`
+  (`board-window/src/queue/`: `moves.rs` the moves, `text.rs` and `edits.rs` the verbs that make an item from text, `add.rs` a new item and its place,
+  `checks.rs` and `scrub.rs` the checks of its text, `inbox.rs` the inbox, `sync.rs` the files written by hand); node still writes the folder for the groom, under the same lock. Parked, done and later items have
   their own folders there. A parked or later item goes back by itself when its reason is gone.
   The groom's tend moves one whose needs are done, and its sweep moves the rest (see "Grooming by itself").
   Every move is one `queue.log` line; a delete names the commit to restore from.
@@ -201,12 +201,12 @@ parks and the queue goes on. Shipping never waits for the full suite.
 `run-queue.sh queue-add` puts an item in its queue at the place the queue rule gives it; a file in `inbox/` is taken
 in by `inbox-take` at the next pass (no stop needed). Found 2026-10-07: an item failed while the removal beside it went
 through and the queue lost an item, so a count that differs removes what was written and nothing moves. A new item has
-the personal and company strings of `tests/strings.sh` put out of it (`runner/ts/stringscrub.ts`). `--lane refactor` refuses an item with no `Gain:` line holding a number (`--force` passes it).
+the personal and company strings of `tests/strings.sh` put out of it (`board-window/src/queue/scrub.rs`). `--lane refactor` refuses an item with no `Gain:` line holding a number (`--force` passes it).
 
 A need is `Needs: item <id> done`. `Needs: item <id>#<N> done` waits for part N of an item built in parts.
 `queue-add` refuses an N above the item's parts. A need on the whole item beside it wins.
 
-After the add is saved, queue-add asks one short Sonnet session a question. Does the new item fold with the queued
+After the add is saved, queue-add runs `run-queue.sh queue-propose`, which asks one short Sonnet session a question (node keeps the session until part 6). Does the new item fold with the queued
 items of its lane that name the same files? A building item is left out. It prints "queued alone", or the fold it proposes
 and the command for the maintainer's yes. That command is `run-queue.sh queuedir fold <lane> <size> "<title>" <id> <id>...`.
 It writes one new item with the parts' text files in order and the earliest queued time. The needs on a part move to the

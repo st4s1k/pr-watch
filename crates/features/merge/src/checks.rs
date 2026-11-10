@@ -3,6 +3,7 @@
 //! worktree. Its words: `prw check-staged` (the fixes pushed like any fix) and `prw check-call` (your call).
 use std::path::Path;
 
+use prw_core::github::Github;
 use prw_core::settings::{self, Repo};
 use prw_core::wire::{refused, Failure};
 use prw_core::{door, keep, log};
@@ -16,8 +17,6 @@ use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
 use prw_sessions::owner;
 use serde_json::Value;
-
-use crate::gh;
 
 const FAILED_ON_MAIN: &str =
     "[.check_runs[] | select(.conclusion == \"failure\" or .conclusion == \"timed_out\")] | length";
@@ -68,13 +67,12 @@ pub fn main(ctx: &mut Ctx, state_dir: &Path, pictures: &[Picture]) {
 /// Whether a base branch other than main has failing checks: one read; None when it was not read.
 fn base_red(repo: &Repo, base: &str, name: &str) -> Option<bool> {
     let path = format!("repos/{}/commits/{base}/check-runs?per_page=100", repo.repo);
-    match gh::call(repo, &["api", &path, "--jq", FAILED_ON_MAIN]) {
+    match Github::find()
+        .and_then(|github| github.read(repo, &["api", &path, "--jq", FAILED_ON_MAIN]))
+    {
         Ok(out) => Some(out.trim().parse::<u64>().unwrap_or(0) > 0),
         Err(why) => {
-            log::action(&format!(
-                "{name}: its checks were not read: {}",
-                gh::said(&why)
-            ));
+            log::action(&format!("{name}: its checks were not read: {why}"));
             None
         }
     }
@@ -89,40 +87,21 @@ pub fn rerun(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         else {
             continue;
         };
-        let runs = gh::call(
-            &repo,
-            &[
-                "run",
-                "list",
-                "-R",
-                &repo.repo,
-                "--commit",
-                &picture.head,
-                "--status",
-                "failure",
-                "--json",
-                "databaseId",
-                "--jq",
-                ".[].databaseId",
-            ],
-        );
-        let runs = match runs {
-            Ok(out) => out,
+        let listed = Github::find().and_then(|github| {
+            let runs = github.failed_runs(&repo, &picture.head)?;
+            Ok((github, runs))
+        });
+        let (github, runs) = match listed {
+            Ok(found) => found,
             Err(why) => {
-                log::action(&format!(
-                    "{key}: its failed runs were not listed: {}",
-                    gh::said(&why)
-                ));
+                log::action(&format!("{key}: its failed runs were not listed: {why}"));
                 continue;
             }
         };
-        for id in runs.split_whitespace() {
-            match gh::call(&repo, &["run", "rerun", id, "-R", &repo.repo, "--failed"]) {
+        for id in &runs {
+            match github.rerun_failed(&repo, id).landed() {
                 Ok(_) => log::action(&format!("{key}: run {id} runs again")),
-                Err(why) => log::action(&format!(
-                    "{key}: run {id} was not run again: {}",
-                    gh::said(&why)
-                )),
+                Err(why) => log::action(&format!("{key}: run {id} was not run again: {why}")),
             }
         }
         keep::note_put(ctx.conn, RERUN, &key, &picture.head)?;
@@ -173,15 +152,12 @@ pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (bool, String)
     let Some(repo) = repo_of(state_dir, &key) else {
         return (false, format!("{toast}: which repo?"));
     };
-    match gh::call(&repo, &["run", "rerun", run, "-R", &repo.repo, "--failed"]) {
+    match Github::find().and_then(|github| github.rerun_failed(&repo, run).landed()) {
         Ok(_) => {
             log::action(&format!("{key}: run {run} of {check} runs again, by you"));
             (true, format!("{toast}: {check}'s failed jobs run again"))
         }
-        Err(why) => (
-            false,
-            format!("{toast}: {check} not re-run: {}", gh::said(&why)),
-        ),
+        Err(why) => (false, format!("{toast}: {check} not re-run: {why}")),
     }
 }
 

@@ -104,4 +104,26 @@ impl Github {
         let found: Value = serde_json::from_str(&out).unwrap_or(Value::Null);
         Ok(found.as_array().is_some_and(|list| !list.is_empty()))
     }
+
+    /// The Actions runs at `head` that failed: their ids.
+    pub fn failed_runs(&self, repo: &Repo, head: &str) -> Result<Vec<String>, String> {
+        let out = self.read(
+            repo,
+            &[
+                "run",
+                "list",
+                "-R",
+                &repo.repo,
+                "--commit",
+                head,
+                "--status",
+                "failure",
+                "--json",
+                "databaseId",
+                "--jq",
+                ".[].databaseId",
+            ],
+        )?;
+        Ok(out.split_whitespace().map(String::from).collect())
+    }
 }

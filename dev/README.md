@@ -392,6 +392,11 @@ target-sweep` (`board-window/src/cmds/targetsweep/`) deletes them:
   nothing changed for 24 hours. Under 30 GB free disk it skips the wait. Each delete is one queue.log line with the GB.
 A folder that a process works in or names is kept. So is one where the check fails.
 
+Test leftovers: a killed test process leaves its `prw-sandbox-<pid>-<n>` folder in the temp folder, and its sessions.
+Each nextest run sweeps them at its start (`.config/nextest.toml`, the testkit's `sweep-leftovers`). `run-queue.sh
+test-sweep <folder>` sweeps when a session, a cargo check or a tests job run ends. A folder goes, after its session hosts
+are killed, when the pid in its name is dead. It stays when the check cannot tell.
+
 ## Health, the dev board and the session
 
 - `run-queue.sh health` (the maintainer, 2026-10-28: "the dev board checks its own numbers"): the dev side answers "am

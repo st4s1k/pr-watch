@@ -27,7 +27,7 @@ import * as queuedir from './queuedir.mjs'
 import { titleOf } from './queuedir.ts'
 import { sleep } from './waitsworld.mjs'
 import { fillPrompt, git, gitOk as ok, gitOut as out, gitWithin, isDir, logLines, ownEnv, quietGit, runInto, runTests,
-  sayer, targetSweep, toolLogged } from './world.mjs'
+  sayer, targetSweep, testSweep, toolLogged } from './world.mjs'
 
 // The merge drivers a replay picks with: CHANGELOG.md and the test ratchet merge by themselves, docs pictures keep
 // main's (runner/changelog.attributes); the drivers are Rust's (board-window/src/cmds/mergedrivers.rs)
@@ -137,6 +137,7 @@ export function shipWorld(f, end = '', queueLane = '') {
             return run()
           } finally {
             endLeftovers(f.fix, 'cargo check', sayer(f), f.t)   // its test binaries and what they started
+            testSweep(f.log, f.fix)                    // and what the killed ones left in the temp folder
             free()
           }
         }, (tests) => flakyTests(f, sha, tests))

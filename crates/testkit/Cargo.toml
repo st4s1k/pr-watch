@@ -53,3 +53,8 @@ doctest = false
 name = "warm-fakes"
 path = "src/bin/warm-fakes.rs"
 test = false
+
+[[bin]]
+name = "sweep-leftovers"
+path = "src/bin/sweep-leftovers.rs"
+test = false

@@ -145,6 +145,7 @@ mod reviews_stale_picture_after_pass;
 mod reviews_start_fault;
 mod reviews_words;
 mod reviews_workers;
+mod run_leftovers;
 mod serve;
 mod serve_once;
 mod server_ends;

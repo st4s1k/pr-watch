@@ -58,6 +58,28 @@ impl Sandbox {
         sandbox
     }
 
+    /// A sandbox whose `prw` stands alone in a folder of its own, with no `pr-watch-session` beside it: a session
+    /// cannot start. The folder is inside the sandbox and goes with it.
+    pub fn alone(prw: &str) -> Sandbox {
+        let mut sandbox = Sandbox::new(prw);
+        let folder = sandbox.root.join("alone");
+        fs::create_dir_all(&folder).expect("the alone folder");
+        // the fakes stay beside it, the host does not
+        let built = Path::new(prw).parent().expect("prw has a folder");
+        for one in fs::read_dir(built).expect("the built folder").flatten() {
+            let name = one.file_name();
+            let text = name.to_string_lossy();
+            if one.path().is_file() && !text.starts_with("pr-watch-session") && !text.contains('.')
+            {
+                let to = folder.join(&name);
+                let _ = fs::hard_link(one.path(), &to)
+                    .or_else(|_| fs::copy(one.path(), &to).map(|_| ()));
+            }
+        }
+        sandbox.prw = folder.join(exe("prw"));
+        sandbox
+    }
+
     /// Replace the sandbox's config.json. Its repos count as looked at before (a first look starts no review; the
     /// tests of that one call `first_look`) and as swept for the old guard's holds (`unswept`). A PR of yours gets no
     /// private review by itself (`auto_review.mine.on` false) unless the config says otherwise: a test of anything
@@ -316,7 +338,7 @@ impl Sandbox {
 }
 
 /// Kills a host and, on unix, the process group it leads (its program and their children).
-fn kill_group(pid: u64) {
+pub(crate) fn kill_group(pid: u64) {
     #[cfg(unix)]
     let _ = Command::new("kill")
         .args(["-KILL", &format!("-{pid}")])

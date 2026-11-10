@@ -9,6 +9,7 @@ mod area;
 mod budget;
 pub mod bundle;
 pub mod cmds;
+pub mod pictures;
 mod checklog;
 pub mod seen;
 pub mod cards;

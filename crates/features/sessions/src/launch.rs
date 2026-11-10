@@ -276,7 +276,7 @@ fn environment(state_dir: &Path, prw: &Path, job: &Job, id: &str) -> Vec<(String
 
 /// The folders a session may only read: a plan or build session, the skills (`~/.claude/skills`, and the copies the
 /// session-only ones are links to); a fix session, the rules file of pr-implement that its own skill sends it to
-/// (`../pr-implement/references/rules.md`) and the team's `code-style-rules` skill.
+/// (`../pr-implement/references/rules.md`), the team's `code-style-rules` skill and the verify skills.
 fn read_folders(state_dir: &Path, kind: Kind, on_ticket: bool) -> Vec<String> {
     let copies = state_dir.join("skills");
     if on_ticket {
@@ -285,6 +285,8 @@ fn read_folders(state_dir: &Path, kind: Kind, on_ticket: bool) -> Vec<String> {
         vec![
             copies.join("pr-implement/references").display().to_string(),
             "~/.claude/skills/code-style-rules".into(),
+            "~/.claude/skills/verify-changes".into(),
+            copies.join("prw-verify-changes").display().to_string(),
         ]
     } else {
         Vec::new()
@@ -366,7 +368,9 @@ mod tests {
             read_folders(state, Kind::Fix, false),
             [
                 "/s/skills/pr-implement/references",
-                "~/.claude/skills/code-style-rules"
+                "~/.claude/skills/code-style-rules",
+                "~/.claude/skills/verify-changes",
+                "/s/skills/prw-verify-changes"
             ]
         );
         assert_eq!(

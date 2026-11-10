@@ -1,5 +1,6 @@
 //! Starting passes: what holds a queued pass, and the turn of the queue when a worker is free. A paused pass that goes
 //! on next takes the free worker before the queue does.
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::session::client;
@@ -184,7 +185,8 @@ pub fn free(ctx: &Ctx, state_dir: &Path, queue: &str) -> Result<usize, Failure> 
 /// Start the session of the queued pass `key`. If a newer review replaces its PR's older review session, that one is
 /// closed first. `None`: dropped, or a session holds the PR; its line is logged. `Err`: a real fault.
 pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String>, String> {
-    let (repo, number) = prw_push::split(key).map_err(|why| why.line)?;
+    let pr_key = key.parse::<PrKey>().map_err(|bad| bad.to_string())?;
+    let (repo, number) = (pr_key.repo(), pr_key.number());
     let picture = ctx.picture(key).map_err(|why| why.line)?;
     let number = number.to_string();
     let by_hand = queue::get(ctx.conn, key)

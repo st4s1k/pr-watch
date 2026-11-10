@@ -1,6 +1,7 @@
 //! The trial merge at each check: your open PRs are merged into their base in prw's own clone, changing nothing, and
 //! "behind" and "conflicts with main" become facts of the picture, from git instead of GitHub's lazy answer. A repo
 //! with no clone yet gets it at the first trial, as the old app did, so the first check already knows a PR is behind.
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::git::Git;
@@ -21,8 +22,9 @@ pub fn run(state_dir: &Path, pictures: &mut [Picture]) {
     {
         let Some(repo) = picture
             .key
-            .split_once('#')
-            .and_then(|(name, _)| settings::repo(state_dir, name))
+            .parse::<PrKey>()
+            .ok()
+            .and_then(|pr| settings::repo(state_dir, pr.repo()))
         else {
             continue;
         };

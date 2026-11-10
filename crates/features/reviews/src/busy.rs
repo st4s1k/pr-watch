@@ -1,6 +1,7 @@
 //! The busy question of a full queue, in the fields the page reads (dashboard/ui/busyask/busyask.js): `title`, `sub`
 //! and the three answers `pause`, `add` and `wait`, each `{title, text}`, null when not offered. `pause` also names the
 //! review it pauses.
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::clock;
@@ -14,7 +15,8 @@ use crate::{pass, press, rules, start};
 pub fn question(ctx: &Ctx, state_dir: &Path, key: &str) -> Result<Value, Failure> {
     let queue = start::queue_of(ctx, key);
     let n = rules::at_once(state_dir, queue);
-    let (repo, number) = prw_push::split(key)?;
+    let pr_key: PrKey = key.parse()?;
+    let (repo, number) = (pr_key.repo(), pr_key.number());
     let worker = rules::worker(queue).unwrap_or("review");
     let title = if n > 1 {
         format!("All {n} {worker} workers are busy")
@@ -38,9 +40,10 @@ fn pause_answer(ctx: &Ctx, queue: &str) -> Value {
     let Some(victim) = press::last_by_itself(ctx, queue) else {
         return Value::Null;
     };
-    let Ok((repo, number)) = prw_push::split(&victim) else {
+    let Ok(pr_key) = victim.parse::<PrKey>() else {
         return Value::Null;
     };
+    let (repo, number) = (pr_key.repo(), pr_key.number());
     let short = format!("{repo} #{number}");
     let since = prw_core::door::read(ctx.conn, pass::PASS, &victim)
         .ok()

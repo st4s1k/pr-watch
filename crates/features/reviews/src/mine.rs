@@ -1,6 +1,7 @@
 //! The private review of your own PR: nothing of it goes to GitHub. Review now moves the PR In review, the pass starts
 //! like any other, and the session runs `prw review self-start` (the head, the earlier findings and the staged work it
 //! reads) and `prw review self-end` (its findings file becomes items of the PR, and its done moves the PR on).
+use prw_core::prkey::PrKey;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::Git;
@@ -180,7 +181,8 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Resul
         file_of(state_dir, session).display(),
         yours(ctx, &picture.ticket),
     );
-    let (repo, number) = prw_push::split(key)?;
+    let pr_key: PrKey = key.parse()?;
+    let (repo, number) = (pr_key.repo(), pr_key.number());
     if !short {
         if let Some(watched) = settings::repo(state_dir, repo) {
             for line in recheck::lines(

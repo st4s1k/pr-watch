@@ -3,6 +3,7 @@
 //! off, a lost lease) leaves it kept for the push that does.
 use prw_core::keep;
 use prw_core::log;
+use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::wire::{usage, Failure};
 use prw_pr::engine::{Ctx, PUSH_NOTE, PUSH_NOTE_DUE};
@@ -33,9 +34,10 @@ pub fn post_kept(ctx: &mut Ctx, repo: &Repo, key: &str) {
     let Ok(Some(text)) = keep::note_get(ctx.conn, PUSH_NOTE, key) else {
         return;
     };
-    let Ok((_, number)) = crate::split(key) else {
+    let Ok(pr_key) = key.parse::<PrKey>() else {
         return;
     };
+    let number = pr_key.number();
     let again = keep::note_get(ctx.conn, PUSH_NOTE_DUE, key).is_ok_and(|due| due.is_some());
     match post::comment(repo, number, &format!("{MARKER}\n{text}"), again) {
         Ok(()) => {

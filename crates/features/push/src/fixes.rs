@@ -2,6 +2,7 @@
 //! fixes stay where they are staged, and its note with them (note.rs). When Private review is on and a finding of the
 //! review is among them, the review reads them first; then with Auto-push on the app pushes them, with it off they
 //! wait for you.
+use prw_core::prkey::PrKey;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
@@ -49,7 +50,7 @@ pub fn run(
     (folder, note): (Option<&str>, Option<&str>),
     review: bool,
 ) -> Result<Staged, Failure> {
-    let key = crate::key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     let kept = PullRequest::load(ctx, &key)?.into_kept();
     let job = kept.job.clone();
     let Some((_, word)) = STAGERS

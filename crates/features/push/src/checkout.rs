@@ -1,5 +1,6 @@
 //! `prw checkout <repo> <pr>`: the PR's worktree, at the head its picture says, made if it is not there. It prints the
 //! folder: the one place the fix is made.
+use prw_core::prkey::PrKey;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::Git;
@@ -45,7 +46,7 @@ pub fn run(ctx: &Ctx, state_dir: &Path, repo: &str, number: u64) -> Result<PathB
 
 /// The watched repo and the picture of a PR whose checkout is asked for.
 fn of(ctx: &Ctx, state_dir: &Path, repo: &str, number: u64) -> Result<(Repo, Picture), Failure> {
-    let key = crate::key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     let watched = settings::repo(state_dir, repo)
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
     let picture = ctx.picture(&key)?;

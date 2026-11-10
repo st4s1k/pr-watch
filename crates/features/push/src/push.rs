@@ -1,5 +1,6 @@
 //! The push job: fold the staged fixes into the PR's one commit (its message kept), push with a lease on the head its
 //! owner read, post the replies, move the items, and end the job with its outcome.
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::git::{said, Git};
@@ -50,7 +51,8 @@ pub const LOST: &str = "pushlost";
 /// Why the staged fixes of `key` are not pushed yet: your own checkout forbids it (local.rs). The reason is kept for
 /// the card; a push that may go clears it. None: nothing is staged, or nothing holds it.
 pub fn held(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String>, Failure> {
-    let (name, _) = crate::split(key)?;
+    let pr_key: PrKey = key.parse()?;
+    let name = pr_key.repo();
     let Some(staged) = keep::staged(ctx.conn, key)? else {
         return Ok(None);
     };
@@ -77,7 +79,8 @@ pub fn run(
     key: &str,
     job: &str,
 ) -> Result<(Outcome, Answer), Failure> {
-    let (name, _) = crate::split(key)?;
+    let pr_key: PrKey = key.parse()?;
+    let name = pr_key.repo();
     let repo = settings::repo(state_dir, name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
     let outcome = match keep::staged(ctx.conn, key)? {

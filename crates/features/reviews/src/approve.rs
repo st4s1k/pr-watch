@@ -1,11 +1,11 @@
 //! Approve and Approve again on a card (`POST /api/approve {"repo", "pr", "head"}`): your approval, once, at the head
 //! the last pass offered. A pass at Comments only offers none, a new head takes the offer away.
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::github::Github;
 use prw_core::settings;
 use prw_pr::engine::Ctx;
-use prw_push::key_of;
 use serde_json::{json, Value};
 
 use crate::claim;
@@ -24,7 +24,7 @@ pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (u16, Value) {
             format!("{name} #{number} is not a PR of a repo prw watches"),
         );
     };
-    let key = key_of(&repo.name, number);
+    let key = PrKey::new(&repo.name, number).to_string();
     if let Some(refused) = refusal(ctx, &key, head) {
         return said(409, false, refused);
     }

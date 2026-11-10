@@ -1,6 +1,7 @@
 //! The presses of the review queue, as the page sends them and as `prw review-now | review-stop | queue-order` say them:
 //! Review now (and Go first), Stop, Close, Pause, Resume, the busy question's answer, your own order and how many
 //! passes run at once. Each answers `Said`: whether it did it, one line, and what the page also needs (the question).
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::session::Kind;
@@ -8,7 +9,6 @@ use prw_core::{clock, settings};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
-use prw_push::key_of;
 use prw_sessions::{end, record};
 use serde_json::{json, Value};
 
@@ -49,7 +49,10 @@ fn named(state_dir: &Path, request: &Value) -> Result<(String, String), Said> {
     if settings::repo(state_dir, name).is_none() || number == 0 {
         return Err(no("which PR?"));
     }
-    Ok((key_of(name, number), format!("{name} #{number}")))
+    Ok((
+        PrKey::new(name, number).to_string(),
+        format!("{name} #{number}"),
+    ))
 }
 
 fn target(ctx: &Ctx, state_dir: &Path, request: &Value) -> Result<Target, Said> {

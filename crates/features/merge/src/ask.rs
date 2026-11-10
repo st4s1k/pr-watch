@@ -4,6 +4,7 @@
 //! is answered, inside the working hours (the switch `Ask again after fixes`); a push that only rebased leaves nobody
 //! behind. Never a bot, you or a draft. A request GitHub refuses (no
 //! collaborator, someone gone) counts as asked: the next in turn is tried.
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::clock;
@@ -37,8 +38,9 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     for key in keys {
         let picture = ctx.picture(&key)?;
         let Some(repo) = key
-            .split_once('#')
-            .and_then(|(name, _)| settings::repo(state_dir, name))
+            .parse::<PrKey>()
+            .ok()
+            .and_then(|pr| settings::repo(state_dir, pr.repo()))
         else {
             continue;
         };
@@ -123,9 +125,7 @@ fn in_turn(logins: Vec<String>, last: &str) -> Vec<String> {
 }
 
 fn number(key: &str) -> u64 {
-    key.split_once('#')
-        .and_then(|(_, number)| number.parse().ok())
-        .unwrap_or_default()
+    key.parse::<PrKey>().map_or(0, |pr| pr.number())
 }
 
 /// A PR prw sees with nobody asked: one reviewer, once. One GitHub asked, or a person reviewed, is asked already.

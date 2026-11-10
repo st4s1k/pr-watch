@@ -2,6 +2,7 @@
 //! owner read. A PR built on another of yours follows that one (it waits while that one is behind, in conflict or
 //! being pushed, and then moves only its own commits). Clean: done(rebased). A conflict git cannot replay: done(conflict)
 //! and the rebase stays stopped for the conflict session.
+use prw_core::prkey::PrKey;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::Git;
@@ -44,7 +45,8 @@ pub enum By {
 
 /// The repo, the git and the PR's number of `key`.
 pub fn tools(state_dir: &Path, key: &str) -> Result<(Repo, Git, u64), Failure> {
-    let (name, number) = prw_push::split(key)?;
+    let pr_key: PrKey = key.parse()?;
+    let (name, number) = (pr_key.repo(), pr_key.number());
     let repo = settings::repo(state_dir, name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
     Ok((repo, Git::find().map_err(usage)?, number))
@@ -128,7 +130,7 @@ pub fn run_under(
             let why = match (&under, &built_on) {
                 (Some(one), _) => Why::Merged(one.number),
                 (None, Some((other, _))) => {
-                    Why::Moved(prw_push::split(other).map_or(0, |(_, one)| one))
+                    Why::Moved(other.parse::<PrKey>().map_or(0, |one| one.number()))
                 }
                 (None, None) => Why::Main,
             };

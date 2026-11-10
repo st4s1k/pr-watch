@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### One `PrKey` for the `repo#number` of a PR
+
+- **Changed** Nothing changes for you, only the code. A PR's key is now parsed and built by `PrKey` in the core crate,
+  in 60 places that did it by hand.
+- **Changed** `push::split` and `push::key_of` are gone; each caller uses `PrKey`.
+
 ## v1.337.7 · 2026-11-10
 
 ### Fixed a rebase restarting the fix wait

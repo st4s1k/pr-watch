@@ -2,6 +2,7 @@
 //! marked reviewed only when both were posted, and the claim is always released. `run` writes what is to be posted,
 //! starts the posting as a program of its own and answers within `ANSWER` (its limit, `PRW_ANSWER_MS` for tests):
 //! a slow GitHub does not hold the session, the posting goes on. A failed post is one line and marks nothing.
+use prw_core::prkey::PrKey;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -13,7 +14,6 @@ use prw_core::{keep, log};
 use prw_pr::done;
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
-use prw_push::key_of;
 use serde::{Deserialize, Serialize};
 
 use crate::claim;
@@ -81,7 +81,7 @@ pub fn run(
     number: u64,
     ask: &Ask,
 ) -> Result<String, Failure> {
-    let key = key_of(&repo.name, number);
+    let key = PrKey::new(&repo.name, number).to_string();
     let claim = claim::held(ctx.conn, &key, ctx.now)?
         .filter(|claim| claim.session == ask.session)
         .ok_or_else(|| refused(format!("session {} holds no claim on {key}", ask.session)))?;
@@ -160,7 +160,7 @@ fn start(state_dir: &Path, repo: &str, number: u64) -> Result<(), Failure> {
 
 /// Do the posting of `key`'s pending end. The claim is released whatever happens.
 pub fn finish(ctx: &mut Ctx, state_dir: &Path, repo: &Repo, number: u64) -> Result<(), Failure> {
-    let key = key_of(&repo.name, number);
+    let key = PrKey::new(&repo.name, number).to_string();
     let Some(mut end) = get(ctx, &key)?.filter(|end| end.state == "pending") else {
         return Ok(());
     };
@@ -228,9 +228,10 @@ pub fn resume(ctx: &mut Ctx, state_dir: &Path) {
     for (key, text) in ends {
         let stuck = serde_json::from_str::<End>(&text)
             .is_ok_and(|end| end.state == "pending" && end.at + ABANDONED < ctx.now);
-        let Ok((name, number)) = prw_push::split(&key) else {
+        let Ok(pr_key) = key.parse::<PrKey>() else {
             continue;
         };
+        let (name, number) = (pr_key.repo(), pr_key.number());
         if let (true, Some(repo)) = (stuck, prw_core::settings::repo(state_dir, name)) {
             let _ = finish(ctx, state_dir, &repo, number);
         }
@@ -244,7 +245,7 @@ fn post_all(
     number: u64,
     end: &End,
 ) -> Result<(), String> {
-    let key = key_of(&repo.name, number);
+    let key = PrKey::new(&repo.name, number).to_string();
     let at = (repo, number, key.as_str());
     let held = claim::lock(ctx.conn, &key).map_err(|why| why.line)?;
     if let Some(held) = held.filter(|held| held.session == end.session) {

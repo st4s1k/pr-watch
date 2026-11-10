@@ -4,6 +4,7 @@
 //! after another of its ticket, `prw unwait <repo> <pr>` takes them off. POST /api/waits/set, /clear and /after/clear
 //! are the card's.
 use prw_core::log;
+use prw_core::prkey::PrKey;
 use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::waits::{self, Mark};
@@ -26,10 +27,10 @@ fn place(ctx: &Ctx, key: &str, story: bool) -> Result<String, Failure> {
 /// `repo#pr`, or the number of a PR of the same repo.
 fn other(repo: &str, word: &str) -> Result<String, Failure> {
     if word.contains('#') {
-        prw_push::key_of_word(word)?;
+        word.parse::<PrKey>()?;
         return Ok(word.to_string());
     }
-    Ok(prw_push::key_of(repo, prw_push::number(word)?))
+    Ok(PrKey::new(repo, prw_push::number(word)?).to_string())
 }
 
 pub fn set(ctx: &mut Ctx, key: &str, mark: Mark, story: bool) -> Result<String, Failure> {
@@ -56,7 +57,7 @@ pub fn word(
     said: &[&str],
     (link, story, after): (Option<&str>, bool, Option<&str>),
 ) -> Result<String, Failure> {
-    let key = prw_push::key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     if let Some(after) = after {
         let then = other(repo, after)?;
         waits::put_after(ctx.conn, &key, &then)?;
@@ -97,7 +98,7 @@ pub fn clear(ctx: &mut Ctx, key: &str, ticket: &str) -> Result<String, Failure> 
 }
 
 pub fn unwait(ctx: &mut Ctx, (repo, number): (&str, u64)) -> Result<String, Failure> {
-    let key = prw_push::key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     let ticket = ctx
         .picture(&key)
         .map(|picture| picture.ticket)
@@ -129,7 +130,7 @@ pub fn press_set(ctx: &mut Ctx, request: &Value) -> (u16, Value) {
         what: request["what"].as_str().unwrap_or_default().into(),
         link: request["link"].as_str().unwrap_or_default().into(),
     };
-    let key = prw_push::key_of(&repo, number);
+    let key = PrKey::new(&repo, number).to_string();
     match set(ctx, &key, mark, request["story"].as_bool().unwrap_or(false)) {
         Ok(said) => (200, json!({"ok": true, "message": said.trim_end()})),
         Err(why) => (400, json!({"ok": false, "message": why.line})),
@@ -141,7 +142,7 @@ pub fn press_clear(ctx: &mut Ctx, request: &Value) -> (u16, Value) {
     let Some((repo, number)) = asked(request) else {
         return wrong("{\"ticket\": <its ticket>, \"repo\": <name>, \"pr\": <number>}");
     };
-    let key = prw_push::key_of(&repo, number);
+    let key = PrKey::new(&repo, number).to_string();
     let ticket = request["ticket"].as_str().unwrap_or_default();
     match clear(ctx, &key, ticket) {
         Ok(said) => (200, json!({"ok": true, "message": said})),
@@ -154,7 +155,7 @@ pub fn press_after_clear(ctx: &mut Ctx, request: &Value) -> (u16, Value) {
     let Some((repo, number)) = asked(request) else {
         return wrong("{\"repo\": <name>, \"pr\": <number>}");
     };
-    let key = prw_push::key_of(&repo, number);
+    let key = PrKey::new(&repo, number).to_string();
     match waits::clear_after(ctx.conn, &key) {
         Ok(true) => (
             200,

@@ -1,6 +1,7 @@
 //! What a PR of yours lacks of its base, for its red line ("behind main, lacks 3 commits"), and the checks other PRs
 //! into the same base ran that a blocked PR never ran (bin/myprs/behind.py and missingchecks.py are the reference).
 //! Only a hint for the card: a failed call is no count, never a failed read.
+use prw_core::prkey::PrKey;
 use prw_pr::picture::Picture;
 use serde_json::Value;
 
@@ -78,10 +79,7 @@ pub fn sibling_tip(pictures: &[Picture], base: &str) -> Option<(String, u64)> {
 }
 
 fn number_of(key: &str) -> u64 {
-    key.rsplit('#')
-        .next()
-        .and_then(|n| n.parse().ok())
-        .unwrap_or(0)
+    key.parse::<PrKey>().map_or(0, |pr| pr.number())
 }
 
 /// `gh api` for the head of a branch that no open PR of the read has.

@@ -1,5 +1,6 @@
 //! `prw reply <repo> <pr> <thread> <text>`: a reply to a teammate's comment, kept for the push of the fixes it tells
 //! about; it is posted in its thread after that push, never before. `--drop` takes the draft back.
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::wire::{refused, Failure};
@@ -16,7 +17,7 @@ pub fn write(
     thread: &str,
     text: &str,
 ) -> Result<String, Failure> {
-    let key = crate::key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     PullRequest::load(ctx, &key)?;
     let picture = ctx.picture(&key)?;
     let Some(open) = picture.threads.iter().find(|open| open.id == thread) else {
@@ -34,7 +35,7 @@ pub fn write(
 /// `prw reply <repo> <pr> <thread> --drop`: the draft is taken back and the push posts nothing for it. A reply that is
 /// posted already stays, and a thread with no draft is told so.
 pub fn discard(ctx: &mut Ctx, repo: &str, number: u64, thread: &str) -> Result<String, Failure> {
-    let key = crate::key_of(repo, number);
+    let key = PrKey::new(repo, number).to_string();
     PullRequest::load(ctx, &key)?;
     if keep::drop_draft(ctx.conn, &key, thread)? {
         return Ok(format!("{key}: the drafted reply to {thread} is dropped\n"));

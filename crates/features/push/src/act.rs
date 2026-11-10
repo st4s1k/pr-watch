@@ -1,5 +1,6 @@
 //! What the app does after each check: the pushes that are still to run, the replies still due, and the worktrees of
 //! PRs that ended. One line in the actions log for each thing it did.
+use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::git::Git;
@@ -54,9 +55,10 @@ fn pushes(ctx: &mut Ctx, state_dir: &Path) -> Result<(), prw_core::wire::Failure
 /// Push notes that a push left and GitHub did not take: posted now.
 fn notes(ctx: &mut Ctx, state_dir: &Path) -> Result<(), prw_core::wire::Failure> {
     for (key, _) in keep::notes(ctx.conn, PUSH_NOTE_DUE)? {
-        if let Some(repo) = crate::split(&key)
+        if let Some(repo) = key
+            .parse::<PrKey>()
             .ok()
-            .and_then(|(name, _)| settings::repo(state_dir, name))
+            .and_then(|pr| settings::repo(state_dir, pr.repo()))
         {
             note::post_kept(ctx, &repo, &key);
         }
@@ -67,9 +69,10 @@ fn notes(ctx: &mut Ctx, state_dir: &Path) -> Result<(), prw_core::wire::Failure>
 /// Replies that came due and were not posted (GitHub failed): posted now.
 fn replies(ctx: &mut Ctx, state_dir: &Path) -> Result<(), prw_core::wire::Failure> {
     for key in keep::keys_with_due_replies(ctx.conn)? {
-        if let Some(repo) = crate::split(&key)
+        if let Some(repo) = key
+            .parse::<PrKey>()
             .ok()
-            .and_then(|(name, _)| settings::repo(state_dir, name))
+            .and_then(|pr| settings::repo(state_dir, pr.repo()))
         {
             post::due(ctx, &repo, &key);
         }
@@ -86,7 +89,7 @@ fn worktrees(ctx: &Ctx, state_dir: &Path) {
         .map(|session| session.folder)
         .collect();
     for (name, number, folder) in checkouts::all(state_dir) {
-        let key = crate::key_of(&name, number);
+        let key = PrKey::new(&name, number).to_string();
         let ended = PullRequest::read(ctx, &key)
             .ok()
             .flatten()

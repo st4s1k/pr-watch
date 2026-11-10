@@ -3,12 +3,13 @@
 //! prw-reviews.
 use std::path::Path;
 
+use prw_core::prkey::PrKey;
 use prw_core::settings::{self, Repo};
 use prw_core::table::Registry;
 use prw_core::wire::{usage, Args, Reply};
 use prw_core::{clock, paths, store};
 use prw_pr::engine::Ctx;
-use prw_push::{key_of, number};
+use prw_push::number;
 use prw_reviews::{
     session::{self, Beat},
     Ask,
@@ -39,7 +40,10 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
     let repo_of = |name: &str| watched(state_dir, name);
     match rest {
         ["tidy"] => Ok(session::tidy(&mut ctx, state_dir)),
-        ["status", repo, pr] => session::status(&ctx, &key_of(&repo_of(repo)?.name, number(pr)?)),
+        ["status", repo, pr] => session::status(
+            &ctx,
+            &PrKey::new(&repo_of(repo)?.name, number(pr)?).to_string(),
+        ),
         ["resolve", repo, thread] => session::resolve(&repo_of(repo)?, thread),
         [word, repo, pr, more @ ..] => {
             let (repo, pr): (Repo, u64) = (repo_of(repo)?, number(pr)?);
@@ -87,22 +91,30 @@ fn on_pr(
                 skips: args.all("--skip"),
             },
         ),
-        ("ask" | "answer" | "searched" | "limit", more) => {
-            prw_reviews::plan(ctx.conn, &key_of(&repo.name, pr), word, more)
-        }
+        ("ask" | "answer" | "searched" | "limit", more) => prw_reviews::plan(
+            ctx.conn,
+            &PrKey::new(&repo.name, pr).to_string(),
+            word,
+            more,
+        ),
         ("threads", []) => session::threads(repo, pr),
         ("hide", [review]) => session::hide(repo, pr, review),
         ("post", [file]) => session::post(ctx, repo, pr, id, file),
         ("release", []) => session::release(ctx, state_dir, repo, (pr, id)),
         ("end-pass", []) => end_pass(ctx, state_dir, args, (repo, pr), id),
-        ("settle", [finding, word, texts @ ..]) => {
-            prw_reviews::settle::verdict(ctx, &key_of(&repo.name, pr), id, (finding, word, texts))
+        ("settle", [finding, word, texts @ ..]) => prw_reviews::settle::verdict(
+            ctx,
+            &PrKey::new(&repo.name, pr).to_string(),
+            id,
+            (finding, word, texts),
+        ),
+        ("self-start", []) => {
+            prw_reviews::mine::start(ctx, state_dir, &PrKey::new(&repo.name, pr).to_string(), id)
         }
-        ("self-start", []) => prw_reviews::mine::start(ctx, state_dir, &key_of(&repo.name, pr), id),
         ("self-end", []) => prw_reviews::mine::end(
             ctx,
             state_dir,
-            &key_of(&repo.name, pr),
+            &PrKey::new(&repo.name, pr).to_string(),
             (id, args.flag("--file")),
         ),
         ("conflict-start", []) => prw_reviews::conflictpass::start(ctx, state_dir, (repo, pr), id),

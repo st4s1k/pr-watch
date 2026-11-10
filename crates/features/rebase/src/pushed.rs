@@ -1,5 +1,6 @@
 //! What a rebase that pushed leaves, before its job ends: the private review carried over when no patch changed, the
 //! card's result, the ticket's session told and the one comment on the PR.
+use prw_core::prkey::PrKey;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::Git;
@@ -78,7 +79,8 @@ pub fn after(
     result::rebased(ctx, state_dir, rebased)?;
     let check = settings::rebase_check(state_dir, &repo.name);
     let body = note::text(&words, &patches, &check);
-    let (_, number) = prw_push::split(key)?;
+    let pr_key: PrKey = key.parse()?;
+    let number = pr_key.number();
     let posted =
         Github::find().and_then(|github| github.pr(repo, number).comment_once(&body).landed());
     if let Err(failed) = posted {

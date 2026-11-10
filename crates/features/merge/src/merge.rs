@@ -4,6 +4,7 @@
 //! with its answer and the PR is Merge refused, for you; no answer from GitHub is tried again at the next check.
 //! One merge per repo at a check (main moved: the others stay in Merging and are compared with it at the next check),
 //! only inside the working hours, only in a repo this check read, only while gh posts as you.
+use prw_core::prkey::PrKey;
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -43,7 +44,8 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path, unread: &[String]) -> Result<(), Fai
         else {
             continue;
         };
-        let (name, _) = prw_push::split(&key)?;
+        let pr_key: PrKey = key.parse()?;
+        let name = pr_key.repo();
         if over.contains(name) {
             continue;
         }
@@ -60,7 +62,8 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path, unread: &[String]) -> Result<(), Fai
 
 fn one(ctx: &mut Ctx, state_dir: &Path, key: &str, job: &str) -> Result<Turn, Failure> {
     let picture = ctx.picture(key)?;
-    let (name, number) = prw_push::split(key)?;
+    let pr_key: PrKey = key.parse()?;
+    let (name, number) = (pr_key.repo(), pr_key.number());
     let repo = settings::repo(state_dir, name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
     if !prw_errors::login::confirmed(state_dir, &repo) {

@@ -8,6 +8,7 @@ use std::path::Path;
 
 use prw_core::jira::Jira;
 use prw_core::keep;
+use prw_core::story::Story;
 use prw_core::wire::Failure;
 use prw_pr::engine::{Ctx, PRIVATE};
 use serde_json::{json, Value};
@@ -148,7 +149,8 @@ fn read_tickets(ctx: &Ctx, state_dir: &Path, ticket: &str) -> Prints {
 
 /// A short hash of the story's decisions the review reads, "" with none: a new one makes the review out of date.
 fn decisions_print(conn: &prw_core::store::Connection, ticket: &str) -> String {
-    let found: Vec<Value> = prw_tickets::standing_decisions(conn, ticket)
+    let found: Vec<Value> = Story::of(conn, ticket)
+        .standing(conn)
         .iter()
         .map(|one| json!([one["id"], one["link"], one["text"]]))
         .collect();
@@ -235,7 +237,7 @@ pub fn watch(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     for (key, (read, decisions)) in due {
         let ticket = ctx.picture(&key).map(|p| p.ticket).unwrap_or_default();
         if decisions.is_some_and(|was| was != decisions_print(ctx.conn, &ticket)) {
-            let story = prw_tickets::story_of(ctx.conn, &ticket);
+            let story = Story::of(ctx.conn, &ticket).key;
             mark(ctx, &key, &format!("{story}'s decisions changed"))?;
         } else {
             by_jira.push((key, read));

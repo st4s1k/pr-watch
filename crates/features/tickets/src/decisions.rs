@@ -6,6 +6,7 @@ use std::collections::HashSet;
 
 use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
+use prw_core::story::Story;
 use serde_json::{json, Value};
 
 use crate::{others, words};
@@ -21,23 +22,6 @@ const HEAD: &str = "the story's decisions: read each as you read the ticket, the
 fn linked(link: &str) -> bool {
     (link.starts_with("http://") || link.starts_with("https://"))
         && !link.contains(char::is_whitespace)
-}
-
-/// `found` without the decisions a later one settles.
-pub(crate) fn standing_of(found: Vec<Value>) -> Vec<Value> {
-    let settled: HashSet<String> = found
-        .iter()
-        .filter_map(|one| one["settles"].as_str().map(String::from))
-        .collect();
-    found
-        .into_iter()
-        .filter(|one| !one["id"].as_str().is_some_and(|id| settled.contains(id)))
-        .collect()
-}
-
-/// The decisions of `ticket`'s story a private review reads, oldest first.
-pub fn standing(conn: &Connection, ticket: &str) -> Vec<Value> {
-    standing_of(others::decisions(conn, &others::story_of(conn, ticket)))
 }
 
 /// The first line of a text, cut at its first sentence and at `words` words, its end stop gone.
@@ -59,7 +43,7 @@ fn first(text: &str, words: usize) -> String {
 /// The private review's start lines for the story's decisions: the head, then each decision with its whole text; none
 /// without a decision.
 pub fn lines(conn: &Connection, ticket: &str) -> Vec<String> {
-    let found = standing(conn, ticket);
+    let found = Story::of(conn, ticket).standing(conn);
     let mut said = Vec::new();
     for one in &found {
         let text = one["text"].as_str().unwrap_or("");
@@ -115,8 +99,9 @@ pub fn ask_architect(
     (verdicts, now): (&[Value], i64),
 ) -> Result<Vec<String>, String> {
     let named = pr.parse::<PrKey>().map_err(|bad| bad.to_string())?;
-    let kept = standing(conn, ticket);
-    let (keys, _) = others::card(conn, &others::story_of(conn, ticket));
+    let story = Story::of(conn, ticket);
+    let kept = story.standing(conn);
+    let (keys, _) = others::card(conn, &story.key);
     let mut asked: HashSet<String> = keys
         .iter()
         .flat_map(|key| words::questions(conn, key))

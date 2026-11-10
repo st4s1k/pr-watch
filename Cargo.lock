@@ -2071,7 +2071,6 @@ dependencies = [
  "prw-pr",
  "prw-sessions",
  "prw-settings",
- "prw-tickets",
  "prw-usage",
  "prw-writing",
  "serde",

@@ -4,14 +4,15 @@
 use std::path::Path;
 
 use prw_core::store::Connection;
+use prw_core::story::Story;
 
-use crate::{decisions, instructions, others, work};
+use crate::{decisions, instructions, work};
 
 const RULES: &str = "ticket's rules: your user's rules for this ticket, read only; read them, and the skills they name, before any finding. A finding never asks for what they rule out (a title, a PR state, a layout they set)";
 
 /// True when PR Watch's session worked on `ticket` (or on its story, building its subtasks) in `repo`.
 fn made_in(conn: &Connection, ticket: &str, repo: &str) -> bool {
-    [ticket.to_string(), others::story_of(conn, ticket)]
+    [ticket.to_string(), Story::of(conn, ticket).key]
         .iter()
         .any(|key| work::work_of(conn, key).is_some_and(|work| work.repo == repo))
 }

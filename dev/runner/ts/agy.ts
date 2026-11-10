@@ -1,7 +1,7 @@
 // A runner session on Antigravity (the maintainer, 2026-10-30: "I don't want any approvals blocking work"): agy -p, the
 // Claude models and Gemini 4 Argon of the Google AI Pro plan, on a quota of its own that never counts in the Claude week. What it starts
 // with (its model id, its arguments), how a refusal reads, and when to try again. Pure; session.ts uses it, the stream
-// of a run is tools/live.mjs's. The words of a real refusal (2026-10-30): tests/fixtures/agy-refused-stderr.txt.
+// of a run is board-window/src/cmds/livestream.rs's. The words of a real refusal (2026-10-30): tests/fixtures/agy-refused-stderr.txt.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { resetOf } from './limitwait.ts'
 import type { Settings } from './session.ts'

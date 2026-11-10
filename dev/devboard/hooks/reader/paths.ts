@@ -19,7 +19,7 @@ export function filesOf(io: Io, given: { log?: string; testsJob?: string; gate?:
     log: given.log || state + '/queue.log',         // one line per step of the runners and the tests job
     testsJob: given.testsJob || state + '/tests-job.json',
     gate: given.gate || state + '/gate.json',       // the usage gate's numbers (the board's gate box writes it)
-    live: state + '/live.log',                      // each step of the running sessions (tools/live.mjs)
+    live: state + '/live.log',                      // each step of the running sessions (board-window/src/cmds/livestream.rs)
     health: state + '/health.json',                 // the health check (run-queue.sh health-check)
     errors: state + '/errors.json',                 // PR Watch's error records the runner triaged
     sessions: state + '/sessions.json',             // the runners' session settings

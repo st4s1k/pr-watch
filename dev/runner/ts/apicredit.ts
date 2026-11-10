@@ -3,10 +3,9 @@
 // cost for 8 days (the Usage card's $ bars; the maintainer, 2026-10-24: "gotta visualize cloud or api usage in chart
 // somehow"). No balance, no limit, no
 // end date (the maintainer, 2026-10-24: "you say left of 200, how do you know that it's 200?": the Console has them).
-// Pure: apicredit.mjs reads and writes it.
+// Pure: apicredit.mjs reads and writes it; a keyed session's cost is added by board-window/src/cmds/switches.rs (spend).
 export type Session = { at: string; usd: number }
 export type Credit = { since: string; spent: number; sessions: Session[]; used_up_at?: string }
-const KEPT_MS = 8 * 24 * 3600 * 1000                 // the week starts at most 7 days back
 
 const num = (v: unknown, or: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : or)
 const text = (v: unknown, or: string) => (typeof v === 'string' && v ? v : or)
@@ -23,13 +22,6 @@ export function parse(json: unknown): Credit {
 
 // The switch went on at <now>: the spent dollars stay, "used up" goes
 export const turnedOn = (c: Credit, now: string): Credit => ({ since: now, spent: c.spent, sessions: c.sessions })
-
-// A keyed session cost <usd> more at <at> (cents kept: 0.1 + 0.2 shows as 0.3); sessions older than 8 days go
-export function plus(c: Credit, usd: number, at: string): Credit {
-  const old = Date.parse(at) - KEPT_MS
-  const sessions = [...c.sessions, { at, usd: num(usd, 0) }].filter((e) => Date.parse(e.at) >= old)
-  return { ...c, spent: Math.round((c.spent + num(usd, 0)) * 1e6) / 1e6, sessions }
-}
 
 // The credit ran out at <at>
 export const usedUp = (c: Credit, at: string): Credit => ({ ...c, used_up_at: at })

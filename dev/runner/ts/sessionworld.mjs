@@ -1,5 +1,5 @@
 // One Claude or Antigravity session's world (runner/ts/session.ts), read and written for real: the lane's settings
-// (run-queue.sh settings), the answer files in sessions/, claude itself with its stream through tools/live.mjs, what it
+// (run-queue.sh settings), the answer files in sessions/, claude itself with its stream through board-window/src/cmds/livestream.rs, what it
 // cost (the tool usage, Rust's: cmds/usage), the file its caller reads its end from, the screen guard in the tools' runner/; the waits
 // are waitsworld.mjs's. Its folders: world.mjs's folders(); <dir>: the folder the session runs in.
 import { execFileSync, spawn } from 'node:child_process'
@@ -20,7 +20,7 @@ import { waitsWorld } from './waitsworld.mjs'
 import { exited, fileStamp, fillPrompt, readText, sayer, tool } from './world.mjs'
 
 // claude <args> in <dir> (bin: agy, Antigravity's: no input, never the API key), its stream into cli.mjs live <answer>
-// <label> (tools/live.mjs; both children of this node, as the board's Watch finds them: live names the session), its
+// <label> (board-window/src/cmds/livestream.rs; both children of this node, as the board's Watch finds them: live names the session), its
 // stderr added to <answer>.err, its pid in <answer>.pid while it runs (the dev board's Pause and Stop end it by that
 // pid); WHO: who a lock its commands hold names (a doctor's push)
 async function runClaude(f, dir, answer, label, args, bin = 'claude') {

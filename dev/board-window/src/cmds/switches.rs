@@ -2,7 +2,7 @@
 // state/api-credit.json) and `antigravity on|off` (the flag state/antigravity.on and the end of a refusal wait). Twins of
 // setSwitch in runner/ts/apicredit.mjs and setAntigravity in antigravity.mjs, which the runners still use.
 use super::files::{object, pretty, put_beside};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::Path;
 
@@ -24,16 +24,45 @@ pub fn api_credit(tools: &Path, args: &[String]) -> Result<String, String> {
         let _ = fs::remove_file(&flag);
         return Ok(String::new());
     }
+    let (spent, sessions, _) = old_credit(&state);
+    let credit = json!({"since": stamp(jiff::Timestamp::now()), "spent": spent, "sessions": sessions});
+    put_beside(&state.join("api-credit.json"), &(pretty(&credit) + "\n"))?;
+    fs::write(&flag, "x").map_err(|e| e.to_string())?;
+    Ok(String::new())
+}
+
+/// A moment as the record writes it: 2026-10-24T17:00:00.000Z
+fn stamp(at: jiff::Timestamp) -> String {
+    at.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
+}
+
+/// The old record's dollars spent, its sessions that are well formed, and its `since` and `used_up_at` words
+fn old_credit(state: &Path) -> (f64, Vec<Value>, Map<String, Value>) {
     let old = object(&state.join("api-credit.json"));
     let spent = old.get("spent").and_then(Value::as_f64).filter(|n| n.is_finite() && *n >= 0.0).unwrap_or(0.0);
     let sessions: Vec<Value> = old.get("sessions").and_then(Value::as_array).into_iter().flatten()
         .filter_map(|e| Some(json!({"at": e.get("at")?.as_str()?, "usd": e.get("usd")?.as_f64().filter(|u| *u >= 0.0)?})))
         .collect();
-    let since = jiff::Timestamp::now().strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
-    let credit = json!({"since": since, "spent": spent, "sessions": sessions});
-    put_beside(&state.join("api-credit.json"), &(pretty(&credit) + "\n"))?;
-    fs::write(&flag, "x").map_err(|e| e.to_string())?;
-    Ok(String::new())
+    let words = ["since", "used_up_at"].iter().filter_map(|k| Some((k.to_string(), Value::String(old.get(*k)?.as_str().filter(|s| !s.is_empty())?.to_string())))).collect();
+    (spent, sessions, words)
+}
+
+/// A keyed session cost `usd` more at `now`: added while the switch is on (a cent kept: 0.1 + 0.2 shows as 0.3); a session
+/// more than 8 days older than `now` goes. Twin of `spend` in runner/ts/apicredit.mjs's last life
+pub fn spend(state: &Path, usd: f64, now: jiff::Timestamp) {
+    if !state.join("api-key.on").exists() {
+        return;
+    }
+    let usd = if usd.is_finite() && usd >= 0.0 { usd } else { 0.0 };
+    let (spent, mut sessions, words) = old_credit(state);
+    sessions.push(json!({"at": stamp(now), "usd": usd}));
+    let oldest = now - jiff::SignedDuration::from_hours(8 * 24);
+    sessions.retain(|e| e["at"].as_str().and_then(|a| a.parse::<jiff::Timestamp>().ok()).is_some_and(|at| at >= oldest));
+    let mut credit = json!({"since": words.get("since").cloned().unwrap_or(json!("")), "spent": ((spent + usd) * 1e6).round() / 1e6, "sessions": sessions});
+    if let Some(used) = words.get("used_up_at") {
+        credit["used_up_at"] = used.clone();
+    }
+    let _ = put_beside(&state.join("api-credit.json"), &(pretty(&credit) + "\n"));
 }
 
 /// The Antigravity master switch: on puts the flag and ends the waits (a press means try now), off takes the flag away

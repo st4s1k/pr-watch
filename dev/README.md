@@ -301,7 +301,7 @@ the usage gate is not asked for such a runner, and it adds nothing to the others
   the stream's result has status ERROR and an empty response). Saved in runner/ts/tests/fixtures/agy-refused*.
 - No screen guard: agy has no `--settings` flag (it has `hooks.json`), so the screen rule stays in the prompt only
   (runner/prompt-agy.md says it). A hook is a later item.
-- Its steps show in In flight and Watch (tools/live.mjs reads agy's `init`, `step_update` and `result` events), the
+- Its steps show in In flight and Watch (board-window/src/cmds/livestream.rs reads agy's `init`, `step_update` and `result` events), the
   session line says "Antigravity 8.6k tokens", the Session window says it keeps no transcript.
 - `agy -p "/config"` (2026-10-30): `useG1Credits` false, so a refusal stays a refusal and no Google credit is spent.
   `artifactReviewPolicy` is `asks-for-review`: no run has waited on it, but watch the first real build. Nothing in agy's
@@ -393,7 +393,7 @@ edits; while it cannot, the item stays Live and the board says why. Runner files
 
 The dev board is a window of its own, the Rust crate `board-window/` drawn with egui (DECISIONS "The dev board is a
 window of its own, drawn with egui, not a Claude Code plugin"; the maintainer, 2026-10-29: "can't wait to get rid of
-this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Twenty-one of its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity`, the restart, `overlap`, `groom-check`, `usage` with every form, `progress`, `health-check`, `tools-flight`, and the tools' `source`, `buildcost`, `limit-alert`, `egui-version`, `screenguard`, `session-size-reminder`, `changelog-merge` and `ratchet-merge`) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, node hands a Rust tool's words to `prw-dev` (`runner/ts/rusttool.mjs`), and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
+this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Twenty-two of its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity`, the restart, `overlap`, `groom-check`, `usage` with every form, `progress`, `health-check`, `tools-flight`, `live`, and the tools' `source`, `buildcost`, `limit-alert`, `egui-version`, `screenguard`, `session-size-reminder`, `changelog-merge` and `ratchet-merge`) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, node hands a Rust tool's words to `prw-dev` (`runner/ts/rusttool.mjs`), and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
 its place, unless a popup is open. If that build fails, "Restart to update" shows beside Live: it builds again, opens the new window in the same place and closes the old one. Left of them the header shows the Mac's load ("Load 12.0 · 10 cores" and 10 cells that fill up to
 the runners' limit of 20), and left of that Status (a green check, or an amber or red mark and a count) that opens a popup with Stuck, Watchdog, Builds (which Mac builds) and Read.
 Its layout and looks: `mockups/board-window/`. How it reads, acts and is tested: `specs/devboard.md` ("The window").

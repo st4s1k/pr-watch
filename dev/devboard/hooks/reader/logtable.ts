@@ -8,7 +8,7 @@
 //           none: gone at the daily step
 export const LOGS = [
   { name: 'queue.log', writer: 'the runners (sayer, run_node, toolLogged)', where: 'state', keep: 'archive' },
-  { name: 'live.log', writer: 'tools/live.mjs, one line per step of a session', where: 'state', keep: 'archive' },
+  { name: 'live.log', writer: 'board-window/src/cmds/livestream.rs, one line per step of a session', where: 'state', keep: 'archive' },
   { name: 'flaky.log', writer: 'world.mjs bugWorld, a test that passed in the rerun', where: 'state', keep: 'archive' },
   { name: 'prw-dev.log', writer: 'the devboard (board-window/src/cmds/restart.rs): what the program says', where: 'state', keep: 'archive' },
   { name: 'boot.log', writer: 'setup.sh, the LaunchAgent', where: 'state', keep: 'archive' },

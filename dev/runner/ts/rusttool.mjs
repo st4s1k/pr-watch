@@ -8,7 +8,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { programOf } from './boardread.mjs'
 
-export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight'])
+export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight', 'live'])
 const LACKS = 75                                    // run-queue.sh's word for "the program has no such command"
 
 // Builds the program once, its words appended to state/prw-dev.log. <run>: spawnSync's shape (a test's stand-in)

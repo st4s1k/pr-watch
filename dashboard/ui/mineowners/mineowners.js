@@ -2,7 +2,8 @@
 // The maintainer, 2026-10-10, on #195's card: "hard to read, a lot of text, little structure", then "now looks
 // better" to specs/mycard-owners-accepted.png. Each open item (ui/mineitems/) goes to its owner's group, the first of
 // GROUPS that holds: your call goes to You; a session's answer (bin/owners.py: stuck, approval, not mine, on it,
-// sent) to that session, by its short name; the review stuck to The review; nobody to tell it to, to No session; a
+// sent) to that session, by its short name; the review stuck to The review; nobody to tell it to, to No session (while
+// Auto-fix waits its 10 minutes: "fix session starts at 11:54"); a
 // finding, a comment, a handed change or the conflict (once Solve handed it) with no answer yet to the session that
 // lives on the PR (pr.live, ownerUi.noSession()), else to No session when none lives; to the session told
 // (pr.thread.tell) while it takes them; a conflict Solve handed to a session not up yet to that session; the rest (a failing check nobody
@@ -41,12 +42,12 @@ const mineOwners = (() => {
     [i => i.call, YOU],
     [(i, o) => o && SESSION.includes(o.kind) && o.who, (i, o, c) => session(o.who, c)],
     [(i, o) => o && o.kind === "review stuck", () => ({key: "review", who: "The review"})],
-    [(i, o) => o && o.kind === "waits", () => ({key: "nobody", who: "No session"})],
+    [(i, o) => o && o.kind === "waits", (i, o, c) => ({key: "nobody", who: c.nobody})],
     [(i, o, c) => !o && c.live && (WORK.includes(i.kind) || i.kind === "conflict" && c.solver), (i, o, c) => session(c.live, c, c.liveId)],
-    [(i, o, c) => !o && c.none && (WORK.includes(i.kind) || i.kind === "conflict" && c.solver), () => ({key: "nobody", who: "No session", tone: "amber"})],
+    [(i, o, c) => !o && c.none && (WORK.includes(i.kind) || i.kind === "conflict" && c.solver), (i, o, c) => ({key: "nobody", who: c.nobody, tone: "amber"})],
     [(i, o, c) => !o && c.takes && WORK.includes(i.kind), (i, o, c) => session(c.name, c, c.id)],
     [(i, o, c) => !o && i.kind === "conflict" && c.solver, (i, o, c) => session(c.solver, c, c.solverId)],   // handed, its session not up yet
-    [(i, o) => !o && i.kind === "change", () => ({key: "nobody", who: "No session", tone: "amber"})],   // as one that waits
+    [(i, o) => !o && i.kind === "change", (i, o, c) => ({key: "nobody", who: c.nobody, tone: "amber"})],   // as one that waits
     [(i, o, c) => !o && i.kind === "conflict" && c.watch, () => ({key: "prwatch", who: "PR Watch", tone: "blue"})],   // its base PR merged: PR Watch's move
     [() => true, YOU],
   ];
@@ -73,6 +74,7 @@ const mineOwners = (() => {
   function groups(pr, view = ownerUi.view()) {         // [{key, who, tone, told, facts, also, items: [item + {owner, clock}]}]
     const t = (pr.thread || {}).tell || null, owners = (pr.thread || {}).owners || {};
     const c = {name: t && t.name ? mineSay.short(t.name, pr.repo) : "", id: t && t.session, takes: !!t && !!t.name && (TAKES.includes(t.state) || tellingUi.untold(t)),
+      nobody: t && t.startsAt ? ownerUi.starts(t, view).replace(/^f/, "F") : "No session",   // while Auto-fix waits: when the fix session starts
       watch: mineSay.watchMoves(pr), none: ownerUi.noSession(pr) && !ownerUi.yours(pr)};   // in Your call the call is yours, not "No session"
     const line = (pr.live || []).find(l => l.fix);
     Object.assign(c, {live: line && line.who ? mineSay.short(line.who, pr.repo) : "", liveId: line && line.who,

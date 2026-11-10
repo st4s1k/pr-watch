@@ -103,11 +103,11 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             }
         }
         let taken = tell::holder(ctx.conn, &key).is_some();
-        let since = kept.held_since(ctx.conn, PR, &key, "behind_main")?;
-        if !taken && autofix::waited(since, ctx.now) && claim::held(ctx.conn, &key)?.is_none() {
+        let wait = autofix::Wait::of(ctx.conn, &kept, &key)?;
+        if !taken && wait.over(ctx.now) && claim::held(ctx.conn, &key)?.is_none() {
             let takes = silent && yours.as_ref().is_some_and(|one| !one.waiting);
             if takes {
-                holder::take(ctx, &key, since)?;
+                holder::take(ctx, &key, wait.since)?;
             }
             if let Some(claim) = held.filter(|_| !takes) {
                 log::action(&format!("{key}: left alone: {claim}"));

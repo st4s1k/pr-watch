@@ -8,6 +8,7 @@ use crate::clock;
 use crate::git::{said, Git};
 use crate::github::Github;
 use crate::paths;
+use crate::prkey::PrKey;
 use crate::settings::Repo;
 
 /// An https remote that finds no login is asked once more with gh as the credential helper.
@@ -242,7 +243,7 @@ pub fn keep(
 
 /// The stash name of the PR's leftovers: the word `drop_leftovers` looks for, with its space so #16 never matches #167.
 fn leftovers_mark(repo: &str, number: u64) -> String {
-    format!("pr-watch: {repo}#{number} leftovers ")
+    format!("pr-watch: {} leftovers ", PrKey::new(repo, number))
 }
 
 /// Set aside (the card's Throw away): the unsaved changes are saved in a git stash of the PR's copy until its PR is

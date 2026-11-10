@@ -1,10 +1,10 @@
 //! The merged PRs' lines on the page: × takes one off the page (nothing on GitHub), Delete branch deletes its head
 //! branch on GitHub, and the two for many at once. A branch is deleted only when it is of the PR's own repo, still
 //! there, and no open PR is based on it or opened from it (GitHub would close that PR).
-use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::github::{Github, Wrote};
+use prw_core::prkey::PrKey;
 use prw_core::settings;
 use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
@@ -56,7 +56,7 @@ fn delete_one(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Answer {
     }
     let picture = ctx.picture(key).unwrap_or_default();
     let branch = picture.branch;
-    let name = key.split('#').next().unwrap_or_default();
+    let name = PrKey::repo_of(key).unwrap_or(key);
     let Some(repo) = settings::repo(state_dir, name) else {
         return said(404, false, format!("{key}: its repo is no longer watched"));
     };
@@ -146,9 +146,9 @@ fn many(request: &Value, did: &str, what: &str, act: &mut dyn FnMut(&str) -> Ans
     let (mut results, mut status) = (Vec::new(), 200);
     for key in &keys {
         let (code, mut answer) = act(key);
-        let (repo, number) = key.split_once('#').unwrap_or((key, ""));
+        let (repo, number) = PrKey::parts_of(key);
         answer["repo"] = json!(repo);
-        answer["pr"] = json!(number.parse::<u64>().unwrap_or(0));
+        answer["pr"] = json!(number);
         if status == 200 {
             status = code;
         }

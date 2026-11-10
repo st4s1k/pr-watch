@@ -1,5 +1,6 @@
 //! What each switch did in the act step, one line per PR it moved: told from the lines the step wrote in the actions
 //! log. A new switch is a new row of `SWITCHES`.
+use prw_core::prkey::PrKey;
 
 /// The words, and whether they need a look (amber).
 pub type Said = (String, bool);
@@ -40,9 +41,8 @@ const SWITCHES: [Switch; 4] = [
 /// "orders#12: rebased" as ("orders #12", "rebased"); a line that is no PR's gives nothing.
 fn split(line: &str) -> Option<(String, &str)> {
     let (key, said) = line.split_once(": ")?;
-    let (repo, number) = key.split_once('#')?;
-    (!repo.contains(' ') && !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()))
-        .then(|| (format!("{repo} #{number}"), said))
+    let pr = key.parse::<PrKey>().ok()?;
+    (!pr.repo().contains(' ')).then(|| (pr.shown(), said))
 }
 
 fn each(lines: &[String], rule: fn(&str, &str) -> Option<Said>) -> Vec<Said> {

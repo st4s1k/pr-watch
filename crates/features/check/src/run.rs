@@ -5,6 +5,7 @@ use std::thread;
 use std::time::Duration;
 
 use prw_core::github::Github;
+use prw_core::prkey::PrKey;
 use prw_core::process;
 use prw_core::reach::says_network;
 use prw_core::settings::{self, Repo};
@@ -95,9 +96,8 @@ fn limit() -> Duration {
 
 /// The numbers among `keys` that are `repo`'s.
 fn numbers_of(keys: &[String], repo: &Repo) -> Vec<u64> {
-    let prefix = format!("{}#", repo.name);
     keys.iter()
-        .filter_map(|key| key.strip_prefix(&prefix)?.parse().ok())
+        .filter_map(|key| PrKey::number_in(key, &repo.name))
         .collect()
 }
 
@@ -236,7 +236,7 @@ pub fn once(
             .filter(|answer| answer.moved || answer.parked || answer.start.is_some())
             .map(|answer| {
                 (
-                    format!("{}: {}", answer.key.replacen('#', " #", 1), answer.state),
+                    format!("{}: {}", PrKey::shown_of(&answer.key), answer.state),
                     answer.parked,
                 )
             }),

@@ -8,6 +8,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use prw_core::clock;
+use prw_core::prkey::PrKey;
 use prw_reviews::runs;
 use serde_json::json;
 
@@ -39,7 +40,7 @@ async fn answer(State(app): State<App>, Query(ask): Query<HashMap<String, String
     else {
         return failed(StatusCode::BAD_REQUEST, "no such repo or PR");
     };
-    let key = format!("{}#{number}", get("repo"));
+    let key = PrKey::new(get("repo"), number).to_string();
     let at = get("at");
     if !at.is_empty() && (at.len() != 20 || clock::parse(at).is_none()) {
         return failed(StatusCode::BAD_REQUEST, "no such time");

@@ -3,6 +3,7 @@
 //! has one row.
 use prw_core::door;
 use prw_core::fold::fold;
+use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::wire::Failure;
 use prw_pr::engine::{Ctx, PR};
@@ -12,12 +13,12 @@ pub fn fold_all(ctx: &mut Ctx, repos: &[Repo]) -> Result<(), Failure> {
     let kept = door::list(ctx.conn, ctx.reg, Some(PR))?;
     for repo in repos {
         for prefix in old_prefixes(repo) {
-            for old in kept.iter().filter_map(|row| row.key.strip_prefix(&prefix)) {
-                fold(
-                    ctx.conn,
-                    &format!("{prefix}{old}"),
-                    &format!("{}#{old}", repo.name),
-                )?;
+            for row in &kept {
+                let old = row.key.strip_prefix(&prefix);
+                if let Some(number) = old.and_then(|number| number.parse().ok()) {
+                    let new = PrKey::new(&repo.name, number).to_string();
+                    fold(ctx.conn, &row.key, &new)?;
+                }
             }
         }
     }

@@ -3,6 +3,7 @@
 //! nobody's terminal open. Its host is closed and one line says so. A session that has a record is `end::reap`'s.
 use std::path::Path;
 
+use prw_core::prkey::PrKey;
 use prw_core::session::client;
 use prw_core::store::Connection;
 use prw_core::{clock, door};
@@ -21,7 +22,7 @@ fn pr_of(id: &str, ticket: &str, number: &str) -> Option<String> {
     let repo = id
         .strip_prefix(&format!("{ticket}-"))?
         .strip_suffix(&format!("-{number}-{FIX}"))?;
-    Some(format!("{repo}#{number}"))
+    Some(PrKey::new(repo, number.parse().ok()?).to_string())
 }
 
 /// True when the kept read has `ticket` in Done.

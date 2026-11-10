@@ -8,6 +8,7 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use prw_core::github::Github;
+use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::{log, paths};
 use prw_errors::Report;
@@ -223,12 +224,11 @@ pub fn sweep(state_dir: &Path, repos: &[&Repo], found: &[Picture]) {
         .filter(|repo| !swept.contains(&repo.name))
         .collect();
     for repo in todo {
-        let prefix = format!("{}#", repo.name);
         let mut numbers: Vec<u64> = found
             .iter()
             .filter(|one| !one.mine && !one.merged && !one.closed)
             .filter(|one| one.reviews.iter().any(|review| review.mine))
-            .filter_map(|one| one.key.strip_prefix(&prefix)?.parse().ok())
+            .filter_map(|one| PrKey::number_in(&one.key, &repo.name))
             .collect();
         numbers.sort_unstable();
         let mut clean = true;

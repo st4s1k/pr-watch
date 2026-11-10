@@ -4,6 +4,7 @@
 //! their own, which `background` turns into the status's part.
 use std::path::Path;
 
+use prw_core::prkey::PrKey;
 use prw_core::wire::Failure;
 use prw_core::{clock, door, keep, settings, uncounted};
 use prw_pr::engine::Ctx;
@@ -38,7 +39,6 @@ fn queued(
     blocker: Option<Value>,
 ) -> Value {
     let (winner, all) = holds::card(held);
-    let (repo, number) = key.split_once('#').unwrap_or((key, ""));
     let by_hours = entry.asked.is_none() && held.iter().any(|hold| hold.reason == "hours");
     let mut card = json!({
         "why": if by_hours { "hours" } else { "auto" }, "at": clock::stamp(entry.at), "held": winner, "holds": all,
@@ -89,11 +89,12 @@ fn queued(
     }
     if let Some(hold) = held.iter().find(|hold| hold.reason == "usage") {
         let prompt = if mine { PRIVATE_PROMPT } else { PROMPT };
+        let (repo, number) = PrKey::parts_of(key);
         fields.insert(
             "usageWait".into(),
             json!({
                 "limit": hold.limit, "until": hold.until.map(clock::stamp),
-                "prompt": prompt.replace("{repo}", repo).replace("{number}", number),
+                "prompt": prompt.replace("{repo}", repo).replace("{number}", &number.to_string()),
             }),
         );
     }

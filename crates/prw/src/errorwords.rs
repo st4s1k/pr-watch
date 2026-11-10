@@ -2,6 +2,7 @@
 //! is in prw-errors and prw-health.
 use std::path::Path;
 
+use prw_core::prkey::PrKey;
 use prw_core::table::Registry;
 use prw_core::wire::{self, refused, usage, Args, Reply};
 use prw_core::{clock, paths, store};
@@ -16,13 +17,14 @@ pub fn report(state_dir: &Path, args: &Args, text: &str, number: Option<&str>) -
     error.detail = args.flag("--detail").map(String::from);
     error.reporter = prw_errors::caller();
     if let Some(pr) = args.flag("--pr") {
-        let (repo, pr) = match (pr.split_once('#'), number) {
-            (Some((repo, pr)), _) => (repo, pr),
-            (None, Some(pr_number)) => (pr, pr_number),
-            (None, None) => return Err(usage(REPORT)),
+        let not_a_number = || usage("the PR is a number");
+        let named = match (pr.contains('#'), number) {
+            (true, _) => pr.parse::<PrKey>().map_err(|_| not_a_number())?,
+            (false, Some(number)) => PrKey::new(pr, number.parse().map_err(|_| not_a_number())?),
+            (false, None) => return Err(usage(REPORT)),
         };
-        error.repo = Some(repo.to_string());
-        error.pr = Some(pr.parse().map_err(|_| usage("the PR is a number"))?);
+        error.repo = Some(named.repo().to_string());
+        error.pr = Some(i64::try_from(named.number()).map_err(|_| not_a_number())?);
     } else if number.is_some() {
         return Err(usage(REPORT));
     }

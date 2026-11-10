@@ -1,5 +1,6 @@
 //! The kept PRs: each one's state with its owner, its latest picture and its items.
 use prw_core::checkouts::FIX_STARTED;
+use prw_core::prkey::PrKey;
 use prw_core::table::Registry;
 use prw_core::wire::{refused, Failure};
 use prw_core::{clock, door, keep};
@@ -194,7 +195,8 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
     let items = door::list(conn, reg, Some(ITEM))?;
     let mut cards = Vec::new();
     for kept in door::list(conn, reg, Some(PR))? {
-        let (repo, number) = kept.key.rsplit_once('#').unwrap_or((&kept.key, "0"));
+        let (repo, number) = PrKey::parts_of(&kept.key);
+        let repo = repo.to_string();
         let mut pic: Picture = keep::picture(conn, PR, &kept.key)?
             .and_then(|facts| serde_json::from_str(&facts).ok())
             .unwrap_or_default();
@@ -250,8 +252,8 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             level: "",
             level_why: String::new(),
             fix_starts: fix_starts(conn, &kept_key)?,
-            repo: repo.into(),
-            number: number.parse().unwrap_or(0),
+            repo,
+            number,
             ended: table
                 .and_then(|t| t.state(&kept.state))
                 .is_some_and(|s| s.end),

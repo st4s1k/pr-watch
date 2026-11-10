@@ -1,9 +1,9 @@
 //! The presses of the review queue, as the page sends them and as `prw review-now | review-stop | queue-order` say them:
 //! Review now (and Go first), Stop, Close, Pause, Resume, the busy question's answer, your own order and how many
 //! passes run at once. Each answers `Said`: whether it did it, one line, and what the page also needs (the question).
-use prw_core::prkey::PrKey;
 use std::path::Path;
 
+use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::{clock, settings};
 use prw_pr::engine::Ctx;
@@ -423,10 +423,7 @@ pub fn order(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     if reset {
         return said(true, "Queue back to the automatic order");
     }
-    let named: Vec<String> = wanted
-        .iter()
-        .map(|key| key.replacen('#', " #", 1))
-        .collect();
+    let named: Vec<String> = wanted.iter().map(|key| PrKey::shown_of(key)).collect();
     let moved = request["moved"]
         .as_str()
         .filter(|moved| wanted.iter().any(|key| *key == moved));
@@ -435,8 +432,8 @@ pub fn order(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
         format!("Queue reordered by you: {}", named.join(", ")),
     );
     if let Some(moved) = moved {
-        if let Some((repo, number)) = moved.split_once('#') {
-            let again = json!({"repo": repo, "pr": number.parse::<u64>().unwrap_or(0)});
+        if let Ok(pr) = moved.parse::<PrKey>() {
+            let again = json!({"repo": pr.repo(), "pr": pr.number()});
             let front = now(ctx, state_dir, &again);
             answer.extra = front.extra;
         }

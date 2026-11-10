@@ -1,6 +1,7 @@
 //! One record per session in pr-watch.db: who owns it. A job claims its place here before its host starts, in one
 //! write: the PR's session if it has one, else a new place. Nothing else keeps who owns a
 //! session, and a message finds its session by the PR here, never by a name.
+use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::store::{self, Connection};
 use rusqlite::{params, OptionalExtension, Row};
@@ -40,7 +41,7 @@ impl Record {
     /// The session's repo: its PR's, else the one a part's key names (`<KEY>@<repo>`), else the one its ticket folder
     /// is made for (`.../tickets/<repo>-<KEY>`). Empty when none says.
     pub fn repo(&self) -> &str {
-        if let Some((repo, _)) = self.pr.split_once('#') {
+        if let Some(repo) = PrKey::repo_of(&self.pr) {
             return repo;
         }
         match self.key.split_once('@') {

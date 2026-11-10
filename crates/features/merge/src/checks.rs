@@ -1,10 +1,10 @@
 //! Check failing. Main's own checks are read before a check settles the PRs (a red base blames no PR); a required check
 //! that is red runs again once at each head; still red at the next check, the check session starts in the PR's
 //! worktree. Its words: `prw check-staged` (the fixes pushed like any fix) and `prw check-call` (your call).
-use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::github::Github;
+use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::settings::{self, Repo};
 use prw_core::wire::{refused, Failure};
@@ -163,8 +163,8 @@ pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (bool, String)
     }
 }
 
-fn brief(key: &str) -> String {
-    let (repo, number) = key.split_once('#').unwrap_or((key, ""));
+fn brief(key: &PrKey) -> String {
+    let (repo, number) = (key.repo(), key.number());
     format!(
         "PR Watch ran the red required check of {key} again and it is still red. Read the failed run's log, find why it \
          fails, make the smallest fix with a test, run the repo's tests and `git add` the files, then run `prw \
@@ -203,7 +203,7 @@ fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, picture: &Picture) -> Resul
     let pr_key = key.parse::<PrKey>().map_err(|bad| bad.to_string())?;
     let (repo, number) = (pr_key.repo(), pr_key.number());
     let folder = prw_push::checkout::run(ctx, state_dir, repo, number).map_err(|why| why.line)?;
-    let (number, text) = (number.to_string(), brief(key));
+    let (number, text) = (number.to_string(), brief(&pr_key));
     let job = Job {
         kind: Kind::Check,
         repo,

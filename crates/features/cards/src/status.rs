@@ -1,6 +1,7 @@
 //! /api/status (the cards part), /api/summary and `prw cards --json`.
 use std::path::Path;
 
+use prw_core::prkey::PrKey;
 use prw_core::table::Registry;
 use prw_core::wire::Failure;
 use prw_core::{clock, door, paths, settings};
@@ -355,7 +356,7 @@ fn timeline(conn: &prw_core::store::Connection) -> Result<Vec<Value>, Failure> {
         .take(80)
         .map(|row| {
             let from = if row.from.is_empty() { "new".to_string() } else { row.from.clone() };
-            json!({"at": row.at, "kind": "event", "text": format!("{}: {from} → {} ({})", row.key, row.to, row.by), "repo": row.key.split('#').next()})
+            json!({"at": row.at, "kind": "event", "text": format!("{}: {from} → {} ({})", row.key, row.to, row.by), "repo": PrKey::repo_of(&row.key).unwrap_or(&row.key)})
         })
         .collect())
 }

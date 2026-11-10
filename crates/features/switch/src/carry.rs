@@ -8,6 +8,7 @@ use std::fs;
 use std::path::Path;
 
 use prw_core::door::{self, Call};
+use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{keep, store};
@@ -113,7 +114,7 @@ fn finals(state_dir: &Path, plan: &mut Plan) {
             let file = file.file_name().to_string_lossy().into_owned();
             let Some(number) = file
                 .strip_suffix(".json")
-                .filter(|n| n.parse::<u64>().is_ok())
+                .and_then(|n| n.parse::<u64>().ok())
             else {
                 continue;
             };
@@ -128,7 +129,7 @@ fn finals(state_dir: &Path, plan: &mut Plan) {
                         .map(|key| (key.to_string(), found[*key].clone()))
                         .collect();
                     plan.finals.push(Final {
-                        pr: format!("{name}#{number}"),
+                        pr: PrKey::new(&name, number).to_string(),
                         id: text(found, "id"),
                         event,
                         detail: Some(Value::Object(detail)),

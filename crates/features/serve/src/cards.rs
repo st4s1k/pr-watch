@@ -8,6 +8,7 @@ use axum::routing::get;
 use axum::{Json, Router};
 use prw_cards::{Part, Which};
 use prw_core::clock;
+use prw_core::prkey::PrKey;
 use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
@@ -121,11 +122,11 @@ async fn map(State(app): State<App>, Query(ask): Ask, which: Which) -> Response 
     let (key, which) = match ask.get("ticket") {
         Some(ticket) => (ticket.clone(), Which::Ticket),
         None => (
-            format!(
-                "{}#{}",
+            PrKey::new(
                 ask.get("repo").map_or("", String::as_str),
-                ask.get("number").map_or("", String::as_str)
-            ),
+                ask.get("number").and_then(|n| n.parse().ok()).unwrap_or(0),
+            )
+            .to_string(),
             which,
         ),
     };

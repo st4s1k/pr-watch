@@ -15,6 +15,7 @@ mod branches;
 mod create;
 mod downloads;
 mod first;
+mod hide;
 mod merge;
 mod reviews;
 mod state;
@@ -22,6 +23,7 @@ mod threads;
 mod view;
 mod wrote;
 
+pub use hide::outdated;
 pub use reviews::{Facts, Inline, Standing};
 pub use state::PrState;
 pub use threads::Thread;

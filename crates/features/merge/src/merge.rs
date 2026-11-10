@@ -4,11 +4,11 @@
 //! with its answer and the PR is Merge refused, for you; no answer from GitHub is tried again at the next check.
 //! One merge per repo at a check (main moved: the others stay in Merging and are compared with it at the next check),
 //! only inside the working hours, only in a repo this check read, only while gh posts as you.
-use prw_core::prkey::PrKey;
 use std::collections::HashSet;
 use std::path::Path;
 
 use prw_core::github::{Github, Wrote};
+use prw_core::prkey::PrKey;
 use prw_core::settings;
 use prw_core::wire::{refused, Failure};
 use prw_core::{keep, log};
@@ -71,11 +71,12 @@ fn one(ctx: &mut Ctx, state_dir: &Path, key: &str, job: &str) -> Result<Turn, Fa
     }
     let method = settings::merge_method(state_dir);
     let github = Github::find().map_err(refused)?;
-    match github.pr(&repo, number).merge(method, &picture.head) {
+    let pr = github.pr(&repo, number);
+    match pr.merge(method, &picture.head) {
         Wrote::Done(_) | Wrote::Already => {
             keep::note_del(ctx.conn, REFUSED, key)?;
             log::action(&format!("{key}: merged #{number} · {method}"));
-            if let Err(why) = prw_push::hide::after_merge(&repo, number) {
+            if let Err(why) = pr.fold_notes_after_merge() {
                 log::action(&format!("{key}: old notes not hidden: {why}"));
             }
             done::apply(ctx, key, "merged", job)?;

@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 
 use prw_core::clock;
+use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use serde_json::{json, Map, Value};
 
@@ -42,7 +43,7 @@ pub fn session(state: &Value) -> Value {
         .map(|pr| (pr["repo"].as_str().unwrap_or_default().to_string(), pr));
     let mut cards = Map::new();
     for (repo, pr) in others.chain(mine) {
-        let key = format!("{repo}#{}", pr["number"]);
+        let key = PrKey::new(repo, pr["number"].as_u64().unwrap_or(0)).to_string();
         if names.contains(&key.as_str()) {
             let card = json!({"lock": pr["background"]["progress"], "reason": pr["reason"]});
             cards.insert(key, card);

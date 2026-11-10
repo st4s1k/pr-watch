@@ -12,7 +12,6 @@ prw-errors.workspace = true
 prw-jira.workspace = true
 prw-pr.workspace = true
 prw-settings.workspace = true
-prw-push.workspace = true
 prw-sessions.workspace = true
 prw-tickets.workspace = true
 prw-usage.workspace = true

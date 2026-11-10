@@ -1,5 +1,6 @@
 //! A card's way to the merge, in its words: the one line the page's Merge step shows (`merge`: `{kind, text}`), and the
 //! wait that holds it (`wait`: `{mark, after}`). Read from the kept state, picture and notes, never worked out again.
+use prw_core::prkey::PrKey;
 use serde_json::{json, Value};
 
 use prw_pr::pr::Pr;
@@ -98,7 +99,7 @@ pub fn wait(card: &Card) -> Value {
     match &card.held {
         Some(held) => json!({
             "mark": held.mark.as_ref().map(|mark| json!({"who": mark.who, "what": mark.what, "link": mark.link})),
-            "after": held.after.as_ref().map(|pr| json!({"pr": pr.replacen('#', " #", 1)})),
+            "after": held.after.as_ref().map(|pr| json!({"pr": PrKey::shown_of(pr)})),
         }),
         None => json!({"mark": null, "after": null}),
     }

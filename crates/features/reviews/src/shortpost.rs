@@ -4,6 +4,7 @@ use std::path::Path;
 
 use prw_core::github::Github;
 use prw_core::keep;
+use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
@@ -41,7 +42,7 @@ pub fn replace(
             "not posted: gh does not post as you on this host".to_string(),
         ));
     }
-    let key = format!("{}#{number}", repo.name);
+    let key = PrKey::new(&repo.name, number).to_string();
     let at = format!("{}/{key}", kind.key);
     let earlier = keep::note_get(ctx.conn, COMMENT, &at)?;
     let github = Github::find().map_err(|why| refused(format!("not posted: {why}")))?;

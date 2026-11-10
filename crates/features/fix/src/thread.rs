@@ -1,12 +1,12 @@
 //! The session lines of a PR of yours, as the card reads them: `thread.tell` (the session PR Watch tells about the PR and
 //! how it stands) and `thread.owners` (who is on each open item, and since when). Both come from what the sessions and
 //! the notes of `tell` keep; nothing is guessed. A card whose items nobody has heard says "waits".
-use prw_core::prkey::PrKey;
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use prw_core::clock::stamp;
 use prw_core::git::Git;
+use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::{checkouts, keep};
@@ -199,7 +199,7 @@ fn thread(
     card: &Value,
 ) -> Result<Value, String> {
     let repo = card["repo"].as_str().unwrap_or_default();
-    let key = format!("{repo}#{}", card["number"]);
+    let key = PrKey::new(repo, card["number"].as_u64().unwrap_or(0)).to_string();
     let session = tell::holder(conn, &key);
     let told = session.as_ref().map(|one| told(conn, &key, one));
     let auto = autofix::on(conn, state_dir, &key).map_err(|why| why.line)?;

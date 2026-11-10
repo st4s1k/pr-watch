@@ -2,6 +2,7 @@
 //! the moves and states prw keeps. A review's (`/api/map/review`) is the same from its pass, with the PR's `review`
 //! key, `repo`, `number` and `author` for its head.
 use prw_core::door;
+use prw_core::prkey::PrKey;
 use prw_core::table::{Owner, Registry, TableDef};
 use prw_core::wire::Failure;
 use prw_core::{clock, store::Connection};
@@ -142,10 +143,10 @@ pub fn map(
         "partial": partial,
     });
     if matches!(which, Which::Review) {
-        let (repo, number) = key.split_once('#').unwrap_or((key, ""));
+        let (repo, number) = PrKey::parts_of(key);
         answer["review"] = json!(key);
         answer["repo"] = json!(repo);
-        answer["number"] = json!(number.parse::<u64>().unwrap_or(0));
+        answer["number"] = json!(number);
         answer["author"] = json!(me.map_or("", |card| card.pic.author.as_str()));
     }
     Ok(Some(answer))

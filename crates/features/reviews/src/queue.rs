@@ -2,6 +2,7 @@
 //! now, Go first) go first in the order they were asked, then the ones you placed, then the ones that waited `max_wait`
 //! or longer (oldest first), then the smallest. The retries come after those, and the short passes last of all.
 use prw_core::keep;
+use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use prw_pr::picture::Picture;
@@ -157,9 +158,11 @@ pub fn in_order(mut entries: Vec<(String, Entry)>, now: i64, max_wait: i64) -> V
 
 /// The last tie-break, as the old app lists them: another's PRs by number, your own newest (the highest number) first.
 fn tie(key: &str, mine: bool) -> (String, i64) {
-    let (repo, number) = key.rsplit_once('#').unwrap_or((key, ""));
-    let number: i64 = number.parse().unwrap_or(0);
-    (repo.to_string(), if mine { -number } else { number })
+    let Ok(pr) = key.parse::<PrKey>() else {
+        return (key.to_string(), 0);
+    };
+    let number = i64::try_from(pr.number()).unwrap_or(0);
+    (pr.repo().to_string(), if mine { -number } else { number })
 }
 
 #[cfg(test)]

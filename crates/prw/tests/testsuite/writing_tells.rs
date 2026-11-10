@@ -17,6 +17,14 @@ const TELLS: &[(u32, &str)] = &[
         14,
         "# Title\n\nThe fix is simple: change the port to a free one.\n",
     ),
+    (
+        14,
+        "# Title\n\nThe build is slow for one reason: the cache is cold.\n",
+    ),
+    (
+        14,
+        "# Title\n\nThe cache on this Mac: cold since the update.\n",
+    ),
     (33, "# Title\n\nParser rejects bad date \u{2192} exit 2.\n"),
     (33, "# Title\n\nParser rejects bad date -> exit 2.\n"),
     (33, "# Title\n\n\u{2705} the build is green.\n"),
@@ -66,6 +74,10 @@ const PLAIN: &[&str] = &[
     "# Title\n\nIt starts at 10:30 and ends at 11:45.\n",
     "# Title\n\n- **Schema in TypeScript.** Tables live in one file.\n",
     "# Title\n\n- **Why:** the port is taken.\n",
+    "# Title\n\nState: waiting (after the build). Opened: 2026-11-10 16:42.\n",
+    "# Title\n\nThen (2026-11-10): the picker shows wide tiles.\n",
+    "# Title\n\nWhy: the old look was easier to scan.\n",
+    "# Title\n\n- Then (2026-11-10): the picker shows wide tiles.\n1. Why: the old look was easier to scan.\n",
     "# Title\n\n## Claude Code Review Tool\n\nAsk the Claude Code Review Tool about it.\n",
     "# Title\n\n## Release notes follow the standard\n",
     "# Title\n\nThe cache is plain and small.\n",
@@ -113,4 +125,14 @@ fn writing_std_passes_its_own_check() {
     let run = s.prw(&["writing", "check", &skill.to_string_lossy()]);
     assert_eq!(run.code, 0, "{}{}", run.out, run.err);
     assert!(!run.out.contains("unslop"), "{}", run.out);
+}
+
+/// The label lines of a plan.md, as the pr-implement skill asks for them: no full stop ends a line.
+const LABEL_LINES: &str = "# Title\n\nRepo: team-repo-orders\nWhy this repo: the story names team-repo-orders, module orders-api\nBase: main, nothing it needs is only in an open PR\nAlso in: web: the order page's Cancel button\nTests not run here: the IT suite\nNot run by CI: the contract tests\n";
+
+#[test]
+fn a_line_that_starts_with_a_label_of_up_to_four_words_and_a_colon_is_no_tell() {
+    let s = Sandbox::new(PRW);
+    let (_, out) = run(&s, "plan.md", LABEL_LINES);
+    assert!(!out.contains("unslop 14"), "{out}");
 }

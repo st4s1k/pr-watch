@@ -302,6 +302,45 @@ pub struct Kept {
     pub why: String,
 }
 
+impl Kept {
+    /// When the key first entered its state, counting a trip out to `via` and straight back as no break: the state's
+    /// `since`, moved back to the entry before each such trip.
+    pub fn held_since(
+        &self,
+        conn: &Connection,
+        tbl: &str,
+        key: &str,
+        via: &str,
+    ) -> Result<i64, Failure> {
+        let mut query = conn
+            .prepare(
+                "SELECT frm, \"to\", at FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0 AND version <= ?3
+                 ORDER BY id DESC",
+            )
+            .map_err(broken)?;
+        let steps: Vec<(String, String, i64)> = query
+            .query_map(params![tbl, key, self.version], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
+            .map_err(broken)?
+            .collect::<Result<_, _>>()
+            .map_err(broken)?;
+        let mut since = self.since;
+        let Some(mut at) = steps.iter().position(|(_, to, _)| *to == self.state) else {
+            return Ok(since);
+        };
+        // steps[at] entered the state; steps[at + 1] left it for `via`; steps[at + 2] is the entry before.
+        while let [(from, ..), (out_from, out_to, _), (_, before, entered), ..] = &steps[at..] {
+            if from != via || out_to != via || *out_from != self.state || *before != self.state {
+                break;
+            }
+            since = *entered;
+            at += 2;
+        }
+        Ok(since)
+    }
+}
+
 /// The key's row, if it has one.
 pub fn read(conn: &Connection, tbl: &str, key: &str) -> Result<Option<Kept>, Failure> {
     conn.query_row(
@@ -468,4 +507,64 @@ fn ended_before(
         }
     }
     Ok(found)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A key's accepted moves, as (from, to, at), version counted from 1.
+    fn history(steps: &[(&str, &str, i64)]) -> (Connection, Kept) {
+        let conn = Connection::open_in_memory().expect("memory db");
+        conn.execute(
+            "CREATE TABLE moves (id INTEGER PRIMARY KEY, tbl TEXT, key TEXT, frm TEXT, \"to\" TEXT, at INTEGER,
+             version INTEGER, refused INTEGER)",
+            [],
+        )
+        .expect("moves");
+        for (n, (from, to, at)) in steps.iter().enumerate() {
+            conn.execute(
+                "INSERT INTO moves (tbl, key, frm, \"to\", at, version, refused) VALUES ('pr', 'r#1', ?1, ?2, ?3, ?4, 0)",
+                params![from, to, at, n as i64 + 1],
+            )
+            .expect("move");
+        }
+        let (_, last, at) = steps[steps.len() - 1];
+        let kept = Kept {
+            state: last.into(),
+            version: steps.len() as i64,
+            since: at,
+            job: String::new(),
+            parked: false,
+            parked_at: 0,
+            why: String::new(),
+        };
+        (conn, kept)
+    }
+
+    #[test]
+    fn a_trip_through_behind_main_keeps_the_first_entry() {
+        let (conn, kept) = history(&[
+            ("approved", "fixing", 100),
+            ("fixing", "behind_main", 460),
+            ("behind_main", "fixing", 477),
+        ]);
+        assert_eq!(
+            kept.held_since(&conn, "pr", "r#1", "behind_main").unwrap(),
+            100
+        );
+    }
+
+    #[test]
+    fn a_trip_through_another_state_starts_again() {
+        let (conn, kept) = history(&[
+            ("approved", "fixing", 100),
+            ("fixing", "waiting", 460),
+            ("waiting", "fixing", 477),
+        ]);
+        assert_eq!(
+            kept.held_since(&conn, "pr", "r#1", "behind_main").unwrap(),
+            477
+        );
+    }
 }

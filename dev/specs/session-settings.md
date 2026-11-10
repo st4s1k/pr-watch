@@ -16,7 +16,7 @@ One line in the RUNNERS card's SETTINGS card (since 2026-10-13; under the board'
 opens the list over the board, a click on an option picks it; 2026-10-07, the maintainer: "I hoped the pickers for
 the model and effor would be dropdowns"), workflows a button. Model: what /model shows (the
 maintainer, 2026-10-15): five rows, Default, Opus, Fable, Sonnet, Haiku, each with its version and its line ("Fable
-5.1 · Most capable for your hardest and longest-running tasks"; shut, "model: Fable · Fable 5.1 ▾"); the version and the
+5.2 · Most capable for your hardest and longest-running tasks"; shut, "model: Fable · Fable 5.2 ▾"); the version and the
 line from the newest session that ran on the alias, then from Claude Code's cache of /model in `.claude.json`, then
 from the board's own table (`hooks/models.ts`). best, opusplan and the [1m] ones are gone; a value set by hand shows as
 it is. Effort: default, low, medium, high, xhigh, max (`claude --help`; "default":

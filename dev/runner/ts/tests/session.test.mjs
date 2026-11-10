@@ -15,7 +15,7 @@ import { AGY_GOES_ON } from '../agy.ts'
 import { SCREEN_RULE } from '../screen.ts'
 import { NO_RESET } from '../limitwait.ts'
 import { waitsWorld } from '../waitsworld.mjs'
-import { BACKGROUND_PROMPT, backgroundStopped, creditGone, claudeArgs, mcpWithout, cutOffPrompt, endLines, limited, limitLine, loginEnd, NO_WAKEUPS, sessionName,
+import { BACKGROUND_PROMPT, backgroundStopped, creditGone, claudeArgs, mcpWithout, cutOffPrompt, endLines, fableLimited, limited, limitLine, loginEnd, NO_WAKEUPS, sessionName,
   offline, resultOf, session, settingsOf, stageOf, WORKFLOWS_NOTE } from '../session.ts'
 import { asked } from './mackit.mjs'
 import { tempDir } from './tempdir.mjs'
@@ -81,7 +81,7 @@ test("a session runs on its lane's settings and says its result, its cost and wh
   assert.deepEqual(w.begun, [ANSWER])
   assert.deepEqual(w.said, ['  build session: READY abc1234 build · $0.42 of [] · opus · max · workflows off'])
   assert.deepEqual(end, { result: 'READY abc1234 build', answer: ANSWER, limited: false, offline: false, login: false, credit: false,
-    limitWait: NO_RESET, model: 'opus', stopped: false })
+    limitWait: NO_RESET, fableLimit: false, model: 'opus', stopped: false })
 })
 
 test('"default" passes no --model and no --effort; the feature runner is "runner" in its .how, its Pause "queue"', async () => {
@@ -202,7 +202,7 @@ test('at most 6 times on; no session id, or not cut off by the network or a Paus
   const w = world({ runs: Array(9).fill(cut) })
   const end = await session(w, 'x', 'build')
   assert.equal(w.calls.length, 7)
-  assert.deepEqual(end, { result: '', answer: ANSWER, limited: false, offline: true, login: false, credit: false, limitWait: NO_RESET, model: 'opus', stopped: false })
+  assert.deepEqual(end, { result: '', answer: ANSWER, limited: false, offline: true, login: false, credit: false, limitWait: NO_RESET, fableLimit: false, model: 'opus', stopped: false })
   assert.match(w.said.at(-1), new RegExp(`^  build session: no result line \\(see ${ANSWER}\\) · `))
   const noSid = world({ runs: [{ err: 'getaddrinfo ENOTFOUND api.anthropic.com' }] })
   await session(noSid, 'x', 'build')
@@ -210,6 +210,23 @@ test('at most 6 times on; no session id, or not cut off by the network or a Paus
   const quiet = world({ runs: [{ answer: 'I stopped.\n', sid: 's1' }] })
   await session(quiet, 'x', 'build')
   assert.equal(quiet.calls.length, 1)
+})
+
+test("a Fable stage never starts on Antigravity", async () => {
+  const w = world({ source: 'antigravity', said: 'fable high off', runs: [{ answer: 'READY abc1234 build\n' }] })
+  await session(w, 'Do the task.', 'build')
+  assert.equal(w.calls.length, 1)
+  assert.equal(w.calls[0].bin, 'claude')
+  assert.deepEqual(JSON.parse(w.files.get(ANSWER + '.source')), { source: 'claude', model: 'fable', effort: 'high', out_till: 0 })
+  assert.match(w.said[0], /fable · high · workflows off$/)
+})
+
+test("the Fable limit is a limit, and Fable's", () => {
+  const fable = "You've reached your Fable limit\n"
+  assert.equal(limited('', fable), true)
+  assert.equal(fableLimited('', fable), true)
+  assert.equal(limited('', "You've hit your session limit · resets 3pm\n"), true)
+  assert.equal(fableLimited('', "You've hit your session limit · resets 3pm\n"), false)
 })
 
 test('the usage limit: the last 5 lines of its answer or its stderr, any case', () => {

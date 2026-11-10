@@ -124,7 +124,7 @@ fn listed(row: &str, file: &str) -> bool {
 
 #[test]
 fn every_path_prw_leaves_in_the_state_folder_is_in_the_table() {
-    use common::chatworld::{open, serve_at};
+    use common::chatworld::{open_started, serve_at};
     use common::ticketworld::{post, setup, ticket, T0};
     let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
     let server = serve_at(&w, "tab", T0);
@@ -132,7 +132,7 @@ fn every_path_prw_leaves_in_the_state_folder_is_in_the_table() {
         post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
         true
     );
-    open(&server, "Ticket", json!({"key": "API-5121"}));
+    open_started(&server, "Ticket", json!({"key": "API-5121"}));
     assert!(wait(|| w.sessions().len() >= 2));
     server.stop();
     let table = w.s.prw(&["paths", "--json"]).json();

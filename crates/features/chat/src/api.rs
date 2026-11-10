@@ -20,8 +20,9 @@ fn chat_of(conn: &Connection, request: &Value) -> Result<Chat, (u16, Value)> {
     store::get(conn, request["id"].as_str().unwrap_or("")).ok_or_else(not_there)
 }
 
-/// `POST /api/chat/open {"spec", "args"}`: the chat of that use, opened with its session (the one open already when there
-/// is one). `extra` is a use's own words for its session's first message.
+/// `POST /api/chat/open {"spec", "args"}`: the chat of that use, opened (the one open already when there is one). The
+/// New ticket chat starts its session with it, `extra` being its first message's own words; the Ticket chat is a
+/// record only, and your message starts its session.
 pub fn open(
     state_dir: &Path,
     conn: &mut Connection,
@@ -39,8 +40,8 @@ pub fn open(
         Ok(chat) => chat,
         Err(why) => return answer(500, &why),
     };
-    // a chat the app made for a card has no session until it is opened; opening starts it
-    if !known || chat.state == "stopped" && session::live(conn, &chat).is_none() {
+    let starts = spec::of(name).is_some_and(|spec| spec.ends_with_session);
+    if starts && (!known || chat.state == "stopped" && session::live(conn, &chat).is_none()) {
         let _ = session::start(state_dir, conn, &chat, extra, now);
     }
     let chat = store::get(conn, &chat.id).unwrap_or(chat);

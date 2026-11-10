@@ -5,7 +5,9 @@
 //! a session asked for is closed by that session alone.
 use crate::common;
 
-use common::chatworld::{chat, get, jira_with_create, of_kind, open, serve_at, story, thread};
+use common::chatworld::{
+    chat, get, jira_with_create, of_kind, open, open_started, serve_at, story, thread,
+};
 use common::ticketworld::{post, say, stage, world_of, T0};
 use common::World;
 use serde_json::{json, Value};
@@ -212,7 +214,7 @@ fn a_field_jira_requires_is_asked_never_guessed() {
 fn the_ticket_chat_edits_only_its_own_ticket_and_its_subtasks_and_jira_changes_on_your_press() {
     let (w, jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let id = open(&server, "Ticket", json!({"key": "API-5121"}));
+    let id = open_started(&server, "Ticket", json!({"key": "API-5121"}));
     let session = format!("{id}-chat");
     let run = |words: &[&str]| say(&w, (&session, "nt"), words);
 

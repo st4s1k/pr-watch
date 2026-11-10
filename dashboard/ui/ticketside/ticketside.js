@@ -1,5 +1,5 @@
 // ---------- ticketside: My tickets' side column, the opened ticket like Jira (bin/tickets/view.py's "side") ----------
-// Picking a row or a subtask (ui/mytickets/, ui/ticketsubs/) shows that ticket here: its key ↗ with "My PRs" (ui/tabjump/)
+// Picking a row or a subtask (ui/mytickets/, ui/ticketsubs/) shows that ticket here: its key ↗ with "Chat" (ui/sidechat/: the Ticket chat, for every ticket), "My PRs" (ui/tabjump/)
 // and "Stages" (ui/statemap/) at the right of that line, each only when it applies, then its title, the attributes
 // (status, priority, assignee, type, sprint, points, parent), its Decisions (the story's, newest first, each with its date,
 // first sentence and link; "Add a decision" under them opens its box here), its description, whole (the column scrolls
@@ -44,7 +44,7 @@ const ticketSide = (() => {
   const prsHref = r => r.now && /^#my-prs\//.test(r.now.href || "") ? r.now.href : r.onPrs;   // the PR's card when its row links to one, else the ticket's
   const jumps = r => {
     const href = prsHref(r), steps = r.map && stateMap.link(r.key);
-    return (href || steps) && html`<div class="tsjumps">${href && html`<a class="small tabjump" href=${href}>My PRs</a>`}${steps}</div>`;
+    return html`<div class="tsjumps"><button class="small tschat" onClick=${e => sideChat.toggle(r.key, e.currentTarget)}>Chat</button>${href && html`<a class="small tabjump" href=${href}>My PRs</a>`}${steps}</div>`;
   };
 
   function Ticket({r, adding = false, readComments = read}) {
@@ -70,6 +70,7 @@ const ticketSide = (() => {
     const el = pane();
     if (!el) return;
     render(shown(), el);
+    if (sideChat.openKey() && (asking || sideChat.openKey() !== chosen)) sideChat.close();   // the chat stays only while the column shows its ticket
     const map = mapFor && rows.has(mapFor) && el.querySelector(`[data-map="${stateMap.ticketKey(mapFor)}"]`);
     mapFor = "";                                        // one draw for it, found or not
     if (map) map.click();

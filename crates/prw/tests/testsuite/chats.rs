@@ -5,7 +5,9 @@
 //! Ticket chat loses its Build it when the build starts by itself.
 use crate::common;
 
-use common::chatworld::{chat, get, jira_with_create, of_kind, open, serve_at, story, thread};
+use common::chatworld::{
+    chat, get, jira_with_create, of_kind, open, open_started, serve_at, story, thread,
+};
 use common::ghworld::answer;
 use common::ticketworld::{check, check_with, post, say, setup, setup_with, ticket, world_of, T0};
 use common::{wait, World};
@@ -80,6 +82,43 @@ fn a_chat_has_a_session_of_its_own_that_ends_after_30_idle_minutes_and_its_threa
     assert!(kept
         .iter()
         .any(|one| one["who"] == "app" && one["text"].as_str().unwrap().contains("30 idle")));
+    server.stop();
+}
+
+// Page side: `ticketside.js` has Chat for every ticket and `ticketchat.js` leaves its box on until the chat ends.
+#[test]
+fn a_message_starts_the_ticket_chats_session_and_opening_it_starts_none() {
+    let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+    let server = serve_at(&w, "tm", T0);
+    let id = open(&server, "Ticket", json!({"key": "API-5121"}));
+    let session = format!("{id}-chat");
+    assert_eq!(chat(&server, &id)["chat"]["state"], "stopped");
+    assert!(w.session(&session).is_none(), "opening starts nothing");
+
+    let sent = post(
+        &server,
+        "/api/chat/send",
+        &json!({"id": id, "text": "hello"}),
+    );
+    assert_eq!(sent["ok"], true, "{sent}");
+    assert!(w.session(&session).is_some(), "your message starts it");
+    assert_eq!(chat(&server, &id)["chat"]["state"], "started");
+    let first = common::ticketworld::prompt(&w, "tm", 0);
+    assert!(first.contains("alone in its own message"), "{first}");
+
+    check(&w, LATER);
+    assert_eq!(chat(&server, &id)["chat"]["state"], "stopped");
+    assert!(thread(&server, &id).iter().any(|one| one["text"]
+        .as_str()
+        .unwrap()
+        .contains("Your next message starts it again")));
+    let again = post(
+        &server,
+        "/api/chat/send",
+        &json!({"id": id, "text": "again"}),
+    );
+    assert_eq!(again["ok"], true, "{again}");
+    assert_eq!(chat(&server, &id)["chat"]["state"], "started");
     server.stop();
 }
 
@@ -239,7 +278,7 @@ fn tell_reaches_the_story_session_once_waits_for_a_working_one_and_sends_nothing
     assert_eq!(started["ok"], true, "{started}");
     let story_id = "API-5121-orders-plan";
     let plan_name = story_id;
-    let id = open(&server, "Ticket", json!({"key": "API-5121"}));
+    let id = open_started(&server, "Ticket", json!({"key": "API-5121"}));
     let mine = format!("{id}-chat");
     assert!(
         wait(|| w.session(&mine).is_some()),

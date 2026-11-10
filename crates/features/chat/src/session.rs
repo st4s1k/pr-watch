@@ -1,4 +1,4 @@
-//! A chat's own session: started when the chat opens (or when your message finds none), ended on close, on Stop or after
+//! A chat's own session: started by the New ticket chat's opening, or by your message when it finds none (the Ticket chat starts only so), ended on close, on Stop or after
 //! 30 idle minutes. The Ticket chat is never the ticket's session and never touches it. The thread stays whatever the
 //! session does.
 use std::path::Path;

@@ -6,7 +6,7 @@
   .sidechat[hidden] { display: none; }
   .sidechat .cht { flex: 1; min-height: 0; max-height: none; }
   @media (min-width: 821px) {
-    .grid.chatting > .side { display: none; }
+    .grid.chatting > .side, .grid.chatting > .ticketside { display: none; }
     .grid > .sidechat { grid-area: side; position: sticky; top: var(--cols-gap); align-self: start;
       height: var(--chat-h, 70vh); }   /* --chat-h: sidechat.js fit(), above the window's bottom at scroll 0 */
   }

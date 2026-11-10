@@ -367,11 +367,16 @@ pub fn build_fakes(cargo: &Path, manifest: &Path, target: &Path, under_nextest: 
     true
 }
 
-/// A fake program in a sandbox: a hard link to the built one, a copy where it cannot link. The system checks a new
-/// file at its first run (macOS: up to 40 s on a loaded Mac, past the 30 s the program under test gives a call); a
-/// link is a file it has checked already.
+/// A fake program in a sandbox: a symlink to the built one. cargo makes the built file new at every run, and the
+/// system checks a new file at its first run (macOS: up to 40 s on a loaded Mac, past the 30 s the program under test
+/// gives a call). macOS sometimes kills a program started through a hard link of a file it has not checked yet (cargo
+/// issues 7821 and 10060), and a copy is a new file that it checks again. Where there is no symlink: a hard link,
+/// else a copy.
 fn put(fake: &Path, to: &Path) {
     let _ = fs::remove_file(to);
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(fake, to).expect("a fake in bin");
+    #[cfg(not(unix))]
     if fs::hard_link(fake, to).is_err() {
         fs::copy(fake, to).expect("a fake in bin");
     }

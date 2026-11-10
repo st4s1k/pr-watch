@@ -84,6 +84,7 @@ pub fn before(
 }
 
 /// The repo's check command, run with sh in the worktree before the push. None: it passed (or there is none).
+#[allow(clippy::disallowed_methods)] // stray: no owner item yet
 pub fn check(command: &str, folder: &Path) -> Option<Skip> {
     if command.is_empty() {
         return None;

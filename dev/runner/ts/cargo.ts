@@ -23,6 +23,9 @@ export const REFACTOR_NOTE = ' You are the REFACTOR runner: your build folder is
   'simpler or closer to Rust\'s own idiom and changes no behaviour: its tests pass unchanged, and you change no test to make ' +
   'it so (add one only where the item asks). It names its gain as a number (ms saved, lines deleted, lints cleared): say ' +
   'the number in the commit. If the work needs a behaviour change, or the item has no number, end with FAILED and say so.' +
+  ' If the item asks for a crate cycle, build nothing and end with FAILED <title> · crate cycle <a> -> <b>.' +
+  ' Your review asks: does the type live in the crate that owns the job; does the diff add a crate edge; does it add text ' +
+  'for a closed set; does it use its siblings\' name and shape; does it read top-down.' +
   CARGO_NOTE
 
 // The tests nextest names as failed, timed out or leaky in its output, each once ("FAIL [ 0.9s] ( 3/9) crate test_name")
@@ -105,6 +108,6 @@ export function nextestFailures(log: string): string[] {
 
 // The count in nextest's Summary line ("925 tests run: 925 passed"), or null
 export const ranOf = (log: string): number | null => {
-  const m = /(\d+) tests? run:/.exec(log)
+  const m = /(\d{1,9}) tests? run:/.exec(log)
   return m ? Number(m[1]) : null
 }

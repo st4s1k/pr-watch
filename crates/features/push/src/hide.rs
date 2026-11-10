@@ -31,6 +31,7 @@ pub fn minimize(repo: &Repo, node: &str) -> Result<(), String> {
     .map(drop)
 }
 
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn call(repo: &Repo, args: &[&str]) -> Result<String, String> {
     let args: Vec<String> = args.iter().map(ToString::to_string).collect();
     Gh::find()?

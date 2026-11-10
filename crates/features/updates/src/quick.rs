@@ -45,6 +45,7 @@ fn split(out: &str) -> (Option<String>, &str) {
     (etag, body)
 }
 
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn ask(host: &str, repo: &str, kept: Option<&str>) -> Asked {
     let Ok(gh) = Gh::find() else {
         return Asked::Unknown;
@@ -70,6 +71,7 @@ fn ask(host: &str, repo: &str, kept: Option<&str>) -> Asked {
 }
 
 /// A full look just ran: the next quick look is `QUICK_EVERY` away.
+#[allow(clippy::disallowed_methods)] // stray until app-root
 pub fn mark() {
     if let Ok(mut last) = LAST.lock() {
         *last = Some((clock::now(), Instant::now()));
@@ -77,6 +79,7 @@ pub fn mark() {
 }
 
 /// The quick look when it is due: a full look at once when the list changed. True when it ran a full look.
+#[allow(clippy::disallowed_methods)] // stray until app-root
 pub fn run(state_dir: &std::path::Path, interval: i64) -> bool {
     {
         let Ok(mut last) = LAST.lock() else {

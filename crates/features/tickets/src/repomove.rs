@@ -14,6 +14,7 @@ pub enum Restart {
     Detached,
 }
 
+#[allow(clippy::disallowed_methods)] // stray: no owner item yet
 fn restart(state_dir: &Path, id: &str, text: &str, how: &Restart) -> Result<(), String> {
     match how {
         Restart::Now => {

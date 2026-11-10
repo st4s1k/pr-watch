@@ -37,6 +37,7 @@ impl Worked {
     }
 }
 
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn call(host: &str, args: &[&str]) -> Result<String, String> {
     let args: Vec<String> = args.iter().map(ToString::to_string).collect();
     Gh::find()?
@@ -139,6 +140,7 @@ type Remembered = (Instant, Arc<Vec<Seen>>);
 static REMEMBERED: Mutex<Option<HashMap<String, Remembered>>> = Mutex::new(None);
 
 /// `seen`, asked of gh at most every five minutes per host (the first run's search and Settings' search share it).
+#[allow(clippy::disallowed_methods)] // stray until app-root
 pub fn seen_kept(host: &str) -> Result<Arc<Vec<Seen>>, String> {
     let held = || {
         REMEMBERED

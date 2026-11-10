@@ -2,6 +2,7 @@
 //! every few seconds and tells when a pause begins and ends; a tick that finds more wall time passed than the
 //! awake clock saw means the Mac slept. Kept in memory: a restart forgets the spans, which only lets a pass that
 //! was running through one run out sooner, as the limit always did.
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::sync::Mutex;
 use std::time::Instant;
 

@@ -182,6 +182,7 @@ fn failed_read(
 }
 
 /// The Jira read of one check: your tickets and their family, kept; then the Jira moves of each point reached.
+#[allow(clippy::disallowed_methods)] // stray until app-root
 pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) -> Step {
     let began = Instant::now();
     goon::run(state_dir, conn, now);
@@ -231,6 +232,7 @@ pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) 
 }
 
 /// The tab opened: Jira is read again when the kept read is older than one minute, the moves left to the next check.
+#[allow(clippy::disallowed_methods)] // stray until app-root
 pub fn opened(state_dir: &Path, conn: &mut Connection, now: i64) {
     let kept = read::kept(conn);
     let young = kept["at"]

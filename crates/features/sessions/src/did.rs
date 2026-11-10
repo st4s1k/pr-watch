@@ -75,6 +75,7 @@ fn row(hook: &Value, at: i64) -> Option<Done> {
 }
 
 /// Keep the tool call `hook` of session `id` made at `at`; a kind of session that is not kept keeps nothing.
+#[allow(clippy::disallowed_methods)] // stray until app-root
 pub fn keep(
     conn: &mut Connection,
     (id, kind): (&str, &str),

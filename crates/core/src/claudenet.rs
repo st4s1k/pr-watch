@@ -2,6 +2,7 @@
 //! wanted, kept 10 minutes so a page that checks again does not start `claude` each time) and its servers (any
 //! answer to a look at `PRW_CLAUDE_URL`, else `ANTHROPIC_BASE_URL`, else Claude's servers). A failed login check while
 //! the servers do not answer is the network, not a logout: `gone` says so and the loop pauses.
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};

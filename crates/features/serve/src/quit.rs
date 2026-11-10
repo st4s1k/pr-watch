@@ -87,6 +87,7 @@ pub fn url(state_dir: &Path, path: &str) -> Result<String, wire::Failure> {
     ))
 }
 
+#[allow(clippy::disallowed_methods)] // stray until app-root
 pub fn run(state_dir: &Path) -> Reply {
     let Some(serve) = running(state_dir)? else {
         return Ok("prw serve is not running\n".into());

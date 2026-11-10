@@ -75,6 +75,7 @@ fn answer_within() -> Duration {
 }
 
 /// Check the ask, keep what is to be posted, start the posting and wait for it, the answer's limit at most.
+#[allow(clippy::disallowed_methods)] // stray until app-root
 pub fn run(
     ctx: &mut Ctx,
     state_dir: &Path,
@@ -138,6 +139,7 @@ pub fn run(
 }
 
 /// `prw review finish <repo> <pr>` as a program of its own, so it outlives the session's call.
+#[allow(clippy::disallowed_methods)] // stray: no owner item yet
 fn start(state_dir: &Path, repo: &str, number: u64) -> Result<(), Failure> {
     let program =
         std::env::current_exe().map_err(|why| usage(format!("prw cannot find itself: {why}")))?;

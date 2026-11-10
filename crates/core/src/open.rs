@@ -1,6 +1,7 @@
 //! The open adapter: a file or a folder shown with the system's own opener (`open` on macOS, `start` on Windows,
 //! `xdg-open` on Linux). `PRW_OPEN_LOG` is the stand-in for tests on every system: each call is one JSON line in that
 //! file, `{"what": "open" | "reveal", "path": ...}`.
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::Path;

@@ -37,6 +37,7 @@ pub fn names(branch: &str, key: &str) -> bool {
 
 /// `<repo>: <branch>` for each branch of the watched repos that names `key`; an error when a repo cannot be asked (the
 /// answer is then unknown, not none).
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn naming(state_dir: &Path, key: &str) -> Result<Vec<String>, String> {
     let gh = Gh::find()?;
     let mut found = Vec::new();
@@ -176,6 +177,7 @@ fn had(before: &Value, repo: &str, keys: &[&str]) -> Vec<(String, String)> {
 
 /// The check's look: every branch of every watched repo that names a ticket of the read that is not done, kept. A repo
 /// that cannot be read keeps the branches it had; the line says which.
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn look(state_dir: &Path, conn: &mut Connection, data: &Value) -> Vec<String> {
     let keys: Vec<&str> = read::all(data)
         .into_iter()

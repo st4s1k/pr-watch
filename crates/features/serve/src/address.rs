@@ -32,6 +32,7 @@ pub fn token(conn: &mut Connection) -> Result<String, Failure> {
 
 /// The listener on this computer: the saved port again (waiting up to 10 s for the old process to let it go), or a
 /// free one the first time. A saved port still taken after the wait is one line naming it.
+#[allow(clippy::disallowed_methods)] // stray until app-root
 pub async fn bind(conn: &mut Connection) -> Result<TcpListener, Failure> {
     let saved: Option<u16> = keep::serve_get(conn, "port")?.and_then(|port| port.parse().ok());
     let ends = Instant::now() + wait();

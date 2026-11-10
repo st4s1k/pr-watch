@@ -15,6 +15,7 @@ fn said(failure: Failed) -> String {
     }
 }
 
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn problems(state_dir: &std::path::Path) -> Vec<Problem> {
     let repos = settings::watched(state_dir);
     let gh = match Gh::find() {

@@ -2,6 +2,7 @@
 //! (posted in the app's name; a click opens the card or the link); on the other systems a stand-in until the window
 //! moves into Tauri. `PRW_NOTIFY_LOG` is the stand-in for tests on every system: each notification is one JSON line in
 //! that file.
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::fs::OpenOptions;
 use std::io::Write;
 

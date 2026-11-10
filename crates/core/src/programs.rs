@@ -2,6 +2,7 @@
 //! on Windows; then the places their installers use), and installing one that is missing with the system's own
 //! installer: brew on macOS, winget on Windows, the distro's package manager on Linux. A tool with no installer here
 //! has only its download page. The stand-in in tests is a fake installer first on PATH.
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;

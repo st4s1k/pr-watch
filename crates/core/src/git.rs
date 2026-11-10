@@ -1,6 +1,7 @@
 //! The git adapter: git is found per system (PATH first, which also knows `.exe` on Windows; then the places
 //! Homebrew and the installers use), and every call has a limit. It never asks a question: a call that wants a
 //! password fails. Its stand-in in tests is real git on temp bare remotes.
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;

@@ -43,6 +43,7 @@ pub fn waiting_for(state_dir: &Path) -> Option<Place> {
 }
 
 /// True when a host of the watched repos does not answer.
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn github_gone(state_dir: &Path) -> bool {
     let repos = settings::watched(state_dir);
     let Ok(gh) = Gh::find() else {

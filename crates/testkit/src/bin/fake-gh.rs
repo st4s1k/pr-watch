@@ -8,6 +8,7 @@
 //! gh does: a real `git clone` of the address the world's `"git_protocol": {"<host>": "ssh" | "https"}` gives the host
 //! (`GH_HOST`, github.com when unset; https when the world names none), the flags after `--` passed on.
 //! Every call is one JSON line (its args) at the end of `FAKE_GH_LOG`, written at once so parallel calls never mix. A call with no answer exits 1 and says so.
+#![allow(clippy::disallowed_methods)] // the test kit runs the fakes and the real programs
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::process::ExitCode;

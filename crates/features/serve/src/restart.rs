@@ -4,6 +4,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// Starts the next `prw serve` from this program's path, which the swap made the new app's.
+#[allow(clippy::disallowed_methods)] // stray: no owner item yet
 pub fn start_next(state_dir: &Path) -> Result<(), String> {
     let program = std::env::current_exe().map_err(|why| why.to_string())?;
     let mut command = Command::new(program);

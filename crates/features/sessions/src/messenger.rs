@@ -48,6 +48,7 @@ fn verdict(out: &str) -> Result<(), String> {
 }
 
 /// Send `text` to the session of yours `to`.
+#[allow(clippy::disallowed_methods)] // stray: no owner item yet
 pub fn send(state_dir: &Path, to: &Listed, text: &str) -> Result<(), String> {
     if to.socket.is_empty() {
         return Err(format!("{} takes no session messages", to.name));

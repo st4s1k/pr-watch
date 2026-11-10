@@ -1,5 +1,6 @@
 //! What a session's program needs from the outside, made for it at each start: where claude is, a Docker config of its
 //! own with the current context's host, and the folder trusted so no dialog waits.
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;

@@ -63,6 +63,7 @@ fn parent_repos(state_dir: &Path, conn: &Connection, parent: &str) -> Vec<String
 }
 
 /// True when the PR changed a file that is not documentation; gh failing says no.
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn changes_code(state_dir: &Path, repo: &str, number: &str) -> bool {
     let (Some(watched), Ok(gh)) = (settings::repo(state_dir, repo), prw_core::gh::Gh::find())
     else {

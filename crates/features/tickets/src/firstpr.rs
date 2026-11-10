@@ -131,6 +131,7 @@ fn commit(
 }
 
 /// `gh pr create` for the branch, ready for review: the PR's address.
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn create(
     watched: &settings::Repo,
     (branch, base): (&str, &str),
@@ -170,6 +171,7 @@ fn create(
 }
 
 /// The address of the open PR on `branch` that GitHub has, when the check has not shown it yet.
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn listed(watched: &settings::Repo, branch: &str) -> Result<Option<String>, String> {
     let gh = Gh::find()?;
     let args: Vec<String> = [

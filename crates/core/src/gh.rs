@@ -1,6 +1,7 @@
 //! The gh adapter: gh is found per system (PATH first, which also knows `.exe` and `.cmd` on Windows; then the places
 //! Homebrew and the installers use), and every call has a limit: a call that goes past it is killed. Its stand-in in
 //! tests is the testkit's fake gh, first on PATH.
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;

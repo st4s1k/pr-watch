@@ -4,6 +4,7 @@
 //! calls is asked over HTTPS. The address is not published: a changed answer is a failed read, never a crash. The token
 //! stays in a local of `read`: never written, never refreshed. `PRW_PLAN_ADDRESS` (with `PRW_PLAN_TOKEN`) is the
 //! stand-in for tests (`PRW_PLAN_TYPE` for the plan type); with it the secret store is never touched.
+#![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::time::{Duration, Instant};
 
 use reqwest::blocking::Client;

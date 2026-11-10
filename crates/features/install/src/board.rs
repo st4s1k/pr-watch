@@ -43,6 +43,7 @@ pub fn state() -> Board {
 }
 
 /// `claude plugin ...`: Ok when it ended well, else the last line it said.
+#[allow(clippy::disallowed_methods)] // stray: no owner item yet
 fn plugin(arguments: &[&str]) -> Result<(), String> {
     let claude = programs::find("claude").ok_or("Claude Code was not found")?;
     let mut command = Command::new(claude);

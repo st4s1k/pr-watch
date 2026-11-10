@@ -25,6 +25,7 @@ pub fn close(conn: &mut Connection, state_dir: &Path, session: &Record) -> Resul
 }
 
 /// Waits until no host answers under `id`, `limit` at most.
+#[allow(clippy::disallowed_methods)] // stray until app-root
 pub fn wait_gone(state_dir: &Path, id: &str, limit: Duration) {
     let ends = std::time::Instant::now() + limit;
     while client::info(state_dir, id).is_ok() && std::time::Instant::now() < ends {

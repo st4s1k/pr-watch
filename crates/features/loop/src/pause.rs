@@ -24,6 +24,7 @@ fn shown(age: f64) -> bool {
 }
 
 impl Pause {
+    #[allow(clippy::disallowed_methods)] // stray until app-root
     pub fn begin(since: i64, place: Place) -> Pause {
         Pause {
             since,

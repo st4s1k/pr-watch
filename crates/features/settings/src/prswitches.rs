@@ -18,6 +18,7 @@ fn gate(key: &str, default: bool, state_dir: &Path) -> bool {
 }
 
 /// Why the PR has no switches of yours (one line), or None: open and yours.
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn refusal(repo: &settings::Repo, number: u64) -> Option<String> {
     let what = format!("{} #{number}", repo.name);
     let args: Vec<String> = [

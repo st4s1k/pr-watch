@@ -30,6 +30,7 @@ fn comment_args(repo: &Repo, number: &str, body: &str) -> Vec<String> {
 }
 
 /// One comment in the PR's conversation. Err: why GitHub did not take it.
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn comment(repo: &Repo, number: &str, body: &str) -> Result<(), String> {
     Gh::find()?
         .call(&repo.host, &comment_args(repo, number, body), LIMIT)
@@ -72,6 +73,7 @@ pub fn one(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Sent {
     send(ctx, repo, key, reply).unwrap_or_else(Sent::Failed)
 }
 
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn send(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, String> {
     let gh = Gh::find()?;
     let thread = ctx

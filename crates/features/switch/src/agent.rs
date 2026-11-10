@@ -33,6 +33,7 @@ pub fn plist(state_dir: &std::path::Path) -> Option<PathBuf> {
 
 /// Boot the job out and remove its plist; one line says what happened. A job that is not loaded does not stop the
 /// plist from going; a boot-out launchd refuses leaves the plist where it is, and says why.
+#[allow(clippy::disallowed_methods)] // stray: no owner item yet
 pub fn retire(state_dir: &std::path::Path, dry: bool) -> String {
     let Some(plist) = plist(state_dir).filter(|plist| plist.is_file()) else {
         return "LaunchAgent: absent".into();

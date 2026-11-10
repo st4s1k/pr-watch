@@ -8,6 +8,7 @@ use serde_json::{json, Map, Value};
 
 const LIMIT: Duration = Duration::from_secs(20);
 
+#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn call(host: &str, args: &[&str]) -> Result<String, String> {
     let args: Vec<String> = args.iter().map(ToString::to_string).collect();
     Gh::find()?

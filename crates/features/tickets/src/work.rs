@@ -3,7 +3,7 @@
 //! click is one move of the ticket's step by you, with the version the page showed, written before anything starts.
 use std::path::{Path, PathBuf};
 
-use prw_core::git::Git;
+use prw_core::git::{said, Git};
 use prw_core::github::Github;
 use prw_core::session::client;
 use prw_core::session::Kind;
@@ -415,6 +415,33 @@ pub fn resume(
         Err(why) => {
             let _ = ticket.move_as((conn, reg), (StepEvent::Stop, "you"), None, now);
             Err(why)
+        }
+    }
+}
+
+impl Work {
+    /// Build it puts the ticket's folder on the plan's base (`Base: API-5443`): the session's tests need the base
+    /// PR's code, and its own `git checkout` is refused. Only a folder with no tracked change moves (untracked files
+    /// stay). The session still starts when the move fails; `prw pr-staged` says so again.
+    pub fn on_base(&self, base: &str, key: &str) {
+        if self.folder.is_empty() {
+            return;
+        }
+        let folder = Path::new(&self.folder);
+        let target = format!("origin/{base}");
+        let moved = Git::find().and_then(|git| {
+            let run = |args: &[&str]| git.run(folder, args).map_err(said);
+            run(&["fetch", "--quiet", "origin"])?;
+            run(&["rev-parse", "--verify", "--quiet", &target])?;
+            if !run(&["status", "--porcelain", "--untracked-files=no"])?.is_empty() {
+                return Ok(());
+            }
+            run(&["checkout", "--quiet", "--detach", &target]).map(drop)
+        });
+        if let Err(why) = moved {
+            log::action(&format!(
+                "tickets: {key}: folder not put on {target}: {why}"
+            ));
         }
     }
 }

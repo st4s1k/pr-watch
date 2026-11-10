@@ -206,7 +206,20 @@ fn a_word_with_nothing_staged_opens_no_pr() {
 
 /// A started ticket whose session said its steps up to test, with a change staged in its folder and the texts written.
 fn at_test(name: &str) -> (common::World, (std::path::PathBuf, std::path::PathBuf)) {
-    let (w, _jira, _remote) = setup_with_remote(&[ticket(KEY, "Add the void flag to orders")]);
+    let (w, _remote, texts) = at_test_on(name, "main");
+    (w, texts)
+}
+
+/// `at_test` with the plan naming `base`, and the remote.
+fn at_test_on(
+    name: &str,
+    base: &str,
+) -> (
+    common::World,
+    common::gitworld::Remote,
+    (std::path::PathBuf, std::path::PathBuf),
+) {
+    let (w, _jira, remote) = setup_with_remote(&[ticket(KEY, "Add the void flag to orders")]);
     let server = serve(&w, name);
     assert_eq!(
         post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
@@ -226,7 +239,7 @@ fn at_test(name: &str) -> (common::World, (std::path::PathBuf, std::path::PathBu
     std::fs::create_dir_all(&work).unwrap();
     std::fs::write(
         work.join("plan.md"),
-        "# API-10\n\nRepo: orders\nBase: main\n",
+        format!("# API-10\n\nRepo: orders\nBase: {base}\n"),
     )
     .unwrap();
     let folder = w.s.state().join("checkouts/tickets/orders-API-10");
@@ -235,7 +248,7 @@ fn at_test(name: &str) -> (common::World, (std::path::PathBuf, std::path::PathBu
     let (message, body) = (work.join("commit.md"), work.join("description.md"));
     std::fs::write(&message, "Add the void flag\n\nWhy: it was missing.\n").unwrap();
     std::fs::write(&body, "What: the void flag.\nWhy: API-10.\n").unwrap();
-    (w, (message, body))
+    (w, remote, (message, body))
 }
 
 #[test]
@@ -303,4 +316,121 @@ fn the_step_word_pr_is_refused_while_no_pr_is_open() {
         early.err
     );
     assert_eq!(kept(&w, KEY)["state"], "test");
+}
+
+fn folder_of(w: &common::World) -> std::path::PathBuf {
+    w.s.state().join("checkouts/tickets/orders-API-10")
+}
+
+/// A started ticket at Plan ready whose plan names `base`; `before` changes the folder, then Build it is clicked.
+/// The click's answer and the remote.
+fn built_on(
+    name: &str,
+    base: &str,
+    before: impl FnOnce(&std::path::Path),
+) -> (common::World, common::gitworld::Remote, Value) {
+    let (w, _jira, remote) = setup_with_remote(&[ticket(KEY, "Add the void flag to orders")]);
+    let server = serve(&w, name);
+    assert_eq!(
+        post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
+        true
+    );
+    for word in ["plan", "planned"] {
+        assert_eq!(say(&w, (ID, name), &["step", KEY, word]).code, 0);
+    }
+    let work = w.s.state().join("tickets").join(KEY);
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::write(
+        work.join("plan.md"),
+        format!("# API-10\n\nRepo: orders\nBase: {base}\n"),
+    )
+    .unwrap();
+    before(&folder_of(&w));
+    let version = common::ticketworld::stage(&w, KEY)["version"].clone();
+    let built = post(
+        &server,
+        "/api/tickets/build",
+        &json!({"key": KEY, "version": version}),
+    );
+    server.stop();
+    (w, remote, built)
+}
+
+fn head_of_folder(w: &common::World) -> String {
+    git(&w.s, &folder_of(w), &["rev-parse", "HEAD"])
+}
+
+#[test]
+fn build_it_puts_the_folder_on_the_plans_base() {
+    let branch = common::gitworld::BRANCH;
+    let (w, remote, built) = built_on("onbase", branch, |folder| {
+        std::fs::write(folder.join("mine.txt"), "untracked\n").unwrap();
+    });
+    assert_eq!(built["ok"], true, "{built}");
+    assert_eq!(head_of_folder(&w), remote.head_of(&w.s, branch));
+    assert_ne!(head_of_folder(&w), remote.head_of(&w.s, "main"));
+    let folder = folder_of(&w);
+    assert_eq!(
+        git(&w.s, &folder, &["rev-parse", "--abbrev-ref", "HEAD"]),
+        "HEAD"
+    );
+    assert!(folder.join("mine.txt").exists(), "untracked files stay");
+}
+
+#[test]
+fn build_it_with_base_main_leaves_the_folder_on_main() {
+    let (w, remote, built) = built_on("onmain", "main", |_| {});
+    assert_eq!(built["ok"], true, "{built}");
+    assert_eq!(head_of_folder(&w), remote.head_of(&w.s, "main"));
+}
+
+#[test]
+fn build_it_leaves_a_folder_with_a_tracked_change_alone() {
+    let (w, remote, built) = built_on("dirty", common::gitworld::BRANCH, |folder| {
+        std::fs::write(folder.join("a.txt"), "changed\n").unwrap();
+    });
+    assert_eq!(built["ok"], true, "{built}");
+    assert_eq!(head_of_folder(&w), remote.head_of(&w.s, "main"));
+    assert_eq!(
+        std::fs::read_to_string(folder_of(&w).join("a.txt")).unwrap(),
+        "changed\n"
+    );
+}
+
+#[test]
+fn the_staged_word_branches_from_a_base_other_than_main_and_opens_the_pr_against_it() {
+    let base = common::gitworld::BRANCH;
+    let (w, remote, (message, body)) = at_test_on("stacked", base);
+    assert_eq!(say(&w, (ID, "stacked"), &["step", KEY, "test"]).code, 0);
+    w.s.world(
+        &json!({"answers": [
+            answer(&["pr", "list"], &[], String::new()),
+            answer(&["pr", "create"], &[], format!("{URL}\n")),
+        ]})
+        .to_string(),
+    );
+    // the folder's head is main, the change is staged, the plan names the other base
+    assert_eq!(head_of_folder(&w), remote.head_of(&w.s, "main"));
+    let opened = say(
+        &w,
+        (ID, "stacked"),
+        &[
+            "pr-staged",
+            KEY,
+            "--title",
+            "Add the void flag",
+            "--message-file",
+            message.to_str().unwrap(),
+            "--body-file",
+            body.to_str().unwrap(),
+        ],
+    );
+    assert_eq!(opened.code, 0, "{}", opened.err);
+    assert_eq!(remote.commits_over(&w.s, base, KEY), 1);
+    assert_eq!(remote.file_of(&w.s, KEY, "b.txt"), "the thing");
+    assert_eq!(remote.file_of(&w.s, KEY, "void.txt"), "the void flag");
+    let made = creates(&w);
+    assert_eq!(made.len(), 1, "{made:?}");
+    let place = made[0].iter().position(|arg| arg == "--base").unwrap();
+    assert_eq!(made[0][place + 1], base);
 }

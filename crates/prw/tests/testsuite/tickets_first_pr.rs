@@ -162,6 +162,8 @@ fn a_word_with_nothing_staged_opens_no_pr() {
         post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
         true
     );
+    // the server's own checks must not touch the folder or the store while the test says its words
+    server.stop();
     let me = (ID, "bare");
     for word in ["plan", "planned"] {
         assert_eq!(say(&w, me, &["step", KEY, word]).code, 0);

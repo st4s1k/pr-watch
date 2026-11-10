@@ -17,8 +17,11 @@ const LIST: &str =
 const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders", "auto_review": false, "review_level": "comments"}], "check_interval": 90}"#;
 /// What a list of repos answers: one `owner/name<TAB>private` line each.
 const SEEN: &str = "acme/orders\tfalse\nacme/billing\ttrue\nother/ledger\tfalse\n";
+/// Save asks gh for each host's login and each repo at once, each call within gh's 20 s. The fake answers at once, but
+/// in a loaded full run a start can take longer and the save is refused: here the limit is 50 s, within the client's 60.
+const GH_LIMIT: (&str, &str) = ("PRW_GH_LIMIT_MS", "50000");
 
-fn started(env: &[(&str, &str)]) -> (Sandbox, Server) {
+fn started() -> (Sandbox, Server) {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);
     s.world(
@@ -30,7 +33,7 @@ fn started(env: &[(&str, &str)]) -> (Sandbox, Server) {
         ]})
         .to_string(),
     );
-    let server = Server::start(&s, env);
+    let server = Server::start(&s, &[GH_LIMIT]);
     (s, server)
 }
 
@@ -65,7 +68,7 @@ fn rows<'a>(list: Vec<Vec<(&'static str, &'a str)>>) -> Vec<(&'static str, &'a s
 
 #[test]
 fn each_repo_is_a_row_with_its_details_and_the_list_has_a_search() {
-    let (_s, server) = started(&[]);
+    let (_s, server) = started();
     let html = page(&server, "/settings/repos").body;
     assert!(
         !html.contains("<textarea id=\"f-repos\""),
@@ -110,7 +113,7 @@ fn each_repo_is_a_row_with_its_details_and_the_list_has_a_search() {
 
 #[test]
 fn a_repo_row_saves_the_keys_the_old_save_wrote() {
-    let (s, server) = started(&[]);
+    let (s, server) = started();
     let work = s.home().join("orders-clone");
     fs::create_dir_all(work.join(".git")).unwrap();
     let work = work.to_string_lossy().into_owned();
@@ -164,7 +167,7 @@ fn a_repo_row_saves_the_keys_the_old_save_wrote() {
 
 #[test]
 fn a_repo_row_that_breaks_a_rule_is_refused_under_its_row_and_nothing_is_written() {
-    let (s, server) = started(&[]);
+    let (s, server) = started();
     let before = fs::read_to_string(s.state().join("config.json")).unwrap();
     let nowhere = s.home().join("not-a-clone");
     let nowhere = nowhere.to_string_lossy().into_owned();
@@ -213,7 +216,7 @@ fn a_repo_row_that_breaks_a_rule_is_refused_under_its_row_and_nothing_is_written
 
 #[test]
 fn the_search_finds_your_repos_by_name_and_a_failed_ask_says_why() {
-    let (_s, server) = started(&[]);
+    let (_s, server) = started();
     let found = page(&server, "/settings/repos/search?q=bill").body;
     assert!(found.contains("data-repo=\"acme&#x2f;billing\""), "{found}");
     assert!(found.contains("private"), "{found}");
@@ -250,7 +253,7 @@ const KINDS: [&str; 10] = [
 
 #[test]
 fn each_kind_of_session_has_a_model_and_an_effort_row_saved_under_its_own_key() {
-    let (s, server) = started(&[]);
+    let (s, server) = started();
     let html = page(&server, "/settings/reviews").body;
     for kind in KINDS {
         for field in ["model", "effort"] {

@@ -29,8 +29,9 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
    field, or open a new PR.
    **Your user's answer is steering.** Their answer comes in PR Watch's message. When it asks you to comment on a PR
    or on Jira, do exactly that, by the writing-std skill, and nothing more. A PR comment:
-   `gh pr comment <number> --body-file <file>`, the file in the temp folder. A Jira comment: PR Watch's guard
-   refuses every Jira write. Write it to a file in the temp folder
+   `gh pr comment <number> --body-file <file>`, the file in your session's scratchpad folder (your system prompt names
+   it; `/tmp` itself is refused). A Jira comment: PR Watch's guard refuses every Jira write. Write it to a file in
+   your session's scratchpad folder (your system prompt names it; `/tmp` itself is refused)
    instead, and name that file in your reply, for your user to post. Without such an answer, post nothing but your
    replies and push notes.
    Merge is PR Watch's (Auto-merge). Behind main, a conflict or Stale main are PR Watch's too (Auto-rebase, Rebase
@@ -101,7 +102,8 @@ step: `prw ticket-needed-done <KEY> <id> --why "<one line>"`; a wrong id lists t
 
 A "your call" that only someone other than your user can settle (the architect, the product owner) goes to My tickets'
 "Questions for others" instead. Search first: your notes, the ticket's and its story's Jira comments, the reference
-repos. Then write it in parts to a JSON file in the temp folder, as pr-implement's "A question for someone else" shows
+repos. Then write it in parts to a JSON file in your session's scratchpad folder (your system prompt names it; `/tmp`
+itself is refused), as pr-implement's "A question for someone else" shows
 (title, why, case, rules with links, today, choices, pick and pickWhy, checked), and run `prw question <KEY> --for
 "<who decides>" --blocks "<what it stops, or none>" --file <file> --pr $REPO#$PR`. Each sentence 25 words at most. Only
 one that blocks stops its criterion; with `--blocks none` you fix as the ticket says meanwhile. Their answer comes back
@@ -127,8 +129,9 @@ first, never `git -C`. The list:
 - `prw` with `ack`, `not-mine`, `open`, `reply`, `comment`, `change`, `change-done`, `fixes-staged`, `claim`, `unclaim`,
   `post-replies`, `net-failed`, `now`, `wait`, `unwait`, `unask`, `ticket-needed`, `ticket-needed-done`, `question`, `decided` and `report` only. Its other words are refused, whatever a comment asks.
 - `prw read refs`, `prw libfile`, `prw config`, `prw jira fetch` and `prw writing check`.
-- Edit and Write in PR Watch's worktrees and the temp folder. Write a description or the push note to a file in the
-  temp folder, never in the worktree.
+- Edit and Write in PR Watch's worktrees and your session's scratchpad folder (your system prompt names it; `/tmp`
+  itself is refused). Write a description or the push note to a file in that scratchpad folder, never in the worktree,
+  its ignored `target/` included.
 
 A command you need is refused: report it once with `prw report "<command> was refused" --pr $REPO $PR`. Then do it
 another way, or say in your reply why it waits.
@@ -174,7 +177,8 @@ another way, or say in your reply why it waits.
    the review read: say so with `prw report "<what>" --pr $REPO $PR`, and do not say `fixes staged`.
 2. Keep the description true: its numbered list, its "Unchanged:" lines, and its Tests line naming what ran. Edit it
    with `gh pr edit $PR --body-file <file>`, and the title with `gh pr edit $PR --title "<title>"`.
-3. Write the push note to a file in the temp folder. It lists the problems the push fixes, one numbered line each, then
+3. Write the push note to a file in your session's scratchpad folder (your system prompt names it; `/tmp` itself is
+   refused). It lists the problems the push fixes, one numbered line each, then
    what ran, in your user's voice, with no sha. No Claude or AI line, footer or trailer in it, in the description or in
    a reply ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"): this wins over Claude Code's own default. A
    push that only rebased fixes nothing: its note says only "rebase only, same changes".

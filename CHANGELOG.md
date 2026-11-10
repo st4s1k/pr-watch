@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A fix session writes its description file to its scratchpad, not to `/tmp`
+
+- **Fixed** A fix session no longer leaves its PR description in the worktree's `target/` folder. The skills said
+  "the temp folder", the session read that as `/tmp`, and the guard refused the write.
+- **Changed** The `pr-fix`, `pr-implement` and `pr-check` skills now name the session's own scratchpad folder and say
+  `/tmp` itself is refused. The guard is unchanged.
+
 ## v1.338.12 · 2026-11-10
 
 ### `sessions` no longer depends on `jira`

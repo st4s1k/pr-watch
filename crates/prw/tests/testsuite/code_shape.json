@@ -16,7 +16,7 @@
   },
   "check": {
     "collection_aliases": 0,
-    "context_first": 12,
+    "context_first": 11,
     "tuple_args": 0
   },
   "core": {
@@ -96,7 +96,7 @@
   },
   "push": {
     "collection_aliases": 1,
-    "context_first": 52,
+    "context_first": 49,
     "tuple_args": 6
   },
   "reads": {
@@ -137,7 +137,7 @@
   "tickets": {
     "collection_aliases": 3,
     "context_first": 270,
-    "tuple_args": 45
+    "tuple_args": 44
   },
   "updates": {
     "collection_aliases": 0,

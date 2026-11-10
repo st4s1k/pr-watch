@@ -54,7 +54,7 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 | Claude | `Claude` (today in `pages`) | core | not counted | none queued |
 | the clock | `Clock` (today `prw_core::clock`) | core | `Instant::now`, `SystemTime::now` calls, see clippy | app-root |
 | session kind | `Kind` (today `core::session::frame`) | core | text matches, see `owners.json` | kind-in-core |
-| PR key | `PrKey` | core | text matches, see `owners.json` | pr-key |
+| PR key | `PrKey` | core | functions that take `repo, number` as a pair | pr-key |
 | PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`) | pr | not counted | pull-request-everywhere |
 | action | `Action` | core | text matches, see `owners.json` | action-enum |
 | root | `App` (today `serve`) | prw | none | app-root |

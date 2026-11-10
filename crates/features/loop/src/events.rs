@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use prw_check::Report;
+use prw_core::prkey::PrKey;
 use prw_core::settings;
 use prw_core::{clock, log, notify};
 use prw_pr::picture::Picture;
@@ -77,7 +78,7 @@ const KINDS: [Kind; 5] = [
 
 /// "orders#167" as "orders #167".
 fn named(key: &str) -> String {
-    key.replacen('#', " #", 1)
+    PrKey::shown_of(key)
 }
 
 /// A PR you are in: yours, one that asks for your review, or one you reviewed.

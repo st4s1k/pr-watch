@@ -3,18 +3,13 @@
 //! each kind only the newest stays shown; when the PR merges, all of them go. A note with no marker is never hidden
 //! (a fix note, a reply, anything a person wrote), except an old rebase note from before the marker, which is known by
 //! the exact start of its words.
-use prw_core::footer;
-use prw_core::github::Github;
-use prw_core::settings::Repo;
 use serde_json::Value;
+
+use super::GithubPr;
+use crate::footer;
 
 const KINDS: [&str; 3] = ["rebase", "progress", "lock"];
 const COMMENTS: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { comments(last: 100) { nodes { id createdAt body isMinimized author { login } } } } } }";
-
-/// Fold the comment or review with this node id away as outdated.
-pub fn minimize(repo: &Repo, node: &str) -> Result<(), String> {
-    Github::find()?.minimize(repo, node).landed().map(drop)
-}
 
 /// The kind of a note: the marker line it carries, or for a rebase note from before the marker, the start of its words.
 fn kind(body: &str) -> Option<&'static str> {
@@ -59,41 +54,13 @@ pub fn outdated(comments: &[Value], me: &str, merged: bool) -> Vec<String> {
         .collect()
 }
 
-/// The PR merged: fold away every note of PR Watch's kinds on it (one read of its comments).
-pub fn after_merge(repo: &Repo, number: u64) -> Result<(), String> {
-    let (owner, name) = repo.repo.split_once('/').unwrap_or_default();
-    let github = Github::find()?;
-    let out = github.read(
-        repo,
-        &[
-            "api",
-            "graphql",
-            "-f",
-            &format!("query={COMMENTS}"),
-            "-f",
-            &format!("owner={owner}"),
-            "-f",
-            &format!("name={name}"),
-            "-F",
-            &format!("number={number}"),
-        ],
-    )?;
-    let data: Value =
-        serde_json::from_str(&out).map_err(|why| format!("GitHub's comments: {why}"))?;
-    let nodes = data["data"]["repository"]["pullRequest"]["comments"]["nodes"].as_array();
-    for id in outdated(nodes.map_or(&[], Vec::as_slice), &repo.me, true) {
-        github.minimize(repo, &id).landed()?;
-    }
-    Ok(())
-}
-
 const REVIEWS: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviews(last: 100) { nodes { id databaseId state body isMinimized author { login } } } } } }";
 
 /// The node ids of our reviews that a new pass folds away (`reviews` is GitHub's `nodes`): ours (`me`), with the AI
 /// footer, dismissed or a change request, not the new lock (`lock`, its REST id) and not folded yet. The new lock is our
 /// newest review, so every older change request is one GitHub no longer counts. Approvals, finding reviews and a
 /// person's review stay.
-pub fn old_reviews(reviews: &[Value], me: &str, lock: &str) -> Vec<String> {
+fn old_reviews(reviews: &[Value], me: &str, lock: &str) -> Vec<String> {
     reviews
         .iter()
         .filter(|one| {
@@ -113,31 +80,39 @@ pub fn old_reviews(reviews: &[Value], me: &str, lock: &str) -> Vec<String> {
         .collect()
 }
 
-/// A pass started and its own lock (`lock`) is up: fold our earlier locks and change requests on the PR away. One read
-/// of its reviews; a fold GitHub refuses is an Err for the caller to log, and the pass goes on.
-pub fn fold_old_reviews(repo: &Repo, number: u64, lock: &str) -> Result<(), String> {
-    let (owner, name) = repo.repo.split_once('/').unwrap_or_default();
-    let github = Github::find()?;
-    let out = github.read(
-        repo,
-        &[
-            "api",
-            "graphql",
-            "-f",
-            &format!("query={REVIEWS}"),
-            "-f",
-            &format!("owner={owner}"),
-            "-f",
-            &format!("name={name}"),
-            "-F",
-            &format!("number={number}"),
-        ],
-    )?;
-    let data: Value =
-        serde_json::from_str(&out).map_err(|why| format!("GitHub's reviews: {why}"))?;
-    let nodes = data["data"]["repository"]["pullRequest"]["reviews"]["nodes"].as_array();
-    for id in old_reviews(nodes.map_or(&[], Vec::as_slice), &repo.me, lock) {
-        github.minimize(repo, &id).landed()?;
+impl GithubPr<'_> {
+    /// The PR merged: fold away every note of PR Watch's kinds on it (one read of its comments).
+    pub fn fold_notes_after_merge(&self) -> Result<(), String> {
+        let out = self.github.graphql(self.repo, COMMENTS, self.number)?;
+        let data: Value =
+            serde_json::from_str(&out).map_err(|why| format!("GitHub's comments: {why}"))?;
+        let nodes = data["data"]["repository"]["pullRequest"]["comments"]["nodes"].as_array();
+        self.fold(outdated(
+            nodes.map_or(&[], Vec::as_slice),
+            &self.repo.me,
+            true,
+        ))
     }
-    Ok(())
+
+    /// A pass started and its own lock (`lock`) is up: fold our earlier locks and change requests on the PR away. One
+    /// read of its reviews; a fold GitHub refuses is an Err for the caller to log, and the pass goes on.
+    pub fn fold_old_reviews(&self, lock: &str) -> Result<(), String> {
+        let out = self.github.graphql(self.repo, REVIEWS, self.number)?;
+        let data: Value =
+            serde_json::from_str(&out).map_err(|why| format!("GitHub's reviews: {why}"))?;
+        let nodes = data["data"]["repository"]["pullRequest"]["reviews"]["nodes"].as_array();
+        self.fold(old_reviews(
+            nodes.map_or(&[], Vec::as_slice),
+            &self.repo.me,
+            lock,
+        ))
+    }
+
+    /// Fold each of these nodes away as outdated, stopping at the first GitHub refuses.
+    fn fold(&self, ids: Vec<String>) -> Result<(), String> {
+        for id in ids {
+            self.github.minimize(self.repo, &id).landed()?;
+        }
+        Ok(())
+    }
 }

@@ -6,6 +6,7 @@
 use std::path::Path;
 
 use prw_core::keep;
+use prw_core::prkey::PrKey;
 use prw_core::session;
 use prw_core::store::Connection;
 use prw_pr::engine::Ctx;
@@ -95,7 +96,7 @@ pub fn wanted(
     rules: &Rules,
     (kind, picture): (&Kind, &Picture),
 ) -> Option<String> {
-    let (repo, _) = picture.key.split_once('#')?;
+    let repo = PrKey::repo_of(&picture.key)?;
     if picture.mine || picture.draft || picture.merged || picture.closed {
         return None;
     }

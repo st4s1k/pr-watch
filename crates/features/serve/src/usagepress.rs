@@ -3,6 +3,7 @@
 use axum::extract::State;
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use prw_core::prkey::PrKey;
 use prw_core::{clock, paths, settings, store};
 use prw_sessions::mine;
 use serde_json::{json, Value};
@@ -30,16 +31,16 @@ async fn usage(State(app): State<App>) -> Json<Value> {
 fn open_mine(shared: &Shared, request: &Value) -> (u16, Value) {
     let refuse = |code: u16, message: String| (code, json!({"ok": false, "message": message}));
     let key = request["key"].as_str().unwrap_or_default();
-    let (name, number) = key.split_once('#').unwrap_or((key, ""));
-    if name.is_empty() || number.is_empty() || !number.bytes().all(|byte| byte.is_ascii_digit()) {
+    let Some(pr) = key.parse::<PrKey>().ok().filter(|pr| !pr.repo().is_empty()) else {
         return refuse(400, "no PR named".into());
-    }
+    };
+    let name = pr.repo();
     let prompt = shared
         .reader()
         .ok()
         .and_then(|conn| prw_reviews::held_prompt(&conn, key));
     let Some(prompt) = prompt else {
-        return refuse(409, format!("{name} #{number}: no limit holds it now"));
+        return refuse(409, format!("{}: no limit holds it now", pr.shown()));
     };
     let Some(repo) = settings::watched(&shared.state_dir)
         .into_iter()
@@ -51,10 +52,10 @@ fn open_mine(shared: &Shared, request: &Value) -> (u16, Value) {
         Ok(folder) => folder,
         Err(why) => return refuse(409, why),
     };
-    match mine::open(&shared.state_dir, name, number, &folder, &prompt) {
+    match mine::open(&shared.state_dir, &pr, &folder, &prompt) {
         Ok(_) => (
             200,
-            json!({"ok": true, "message": format!("Your session on {name} #{number} is open")}),
+            json!({"ok": true, "message": format!("Your session on {} is open", pr.shown())}),
         ),
         Err(why) => refuse(409, why),
     }

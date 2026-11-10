@@ -29,6 +29,41 @@ impl PrKey {
     pub fn number(&self) -> u64 {
         self.number
     }
+
+    /// `<repo> #<number>`, as a line for a person names the PR.
+    pub fn shown(&self) -> String {
+        format!("{} #{}", self.repo, self.number)
+    }
+
+    /// A key's text as a line for a person names it, `<repo> #<number>`: the text as it is when it is no key.
+    pub fn shown_of(key: &str) -> String {
+        key.parse::<PrKey>()
+            .map_or_else(|_| key.to_string(), |pr| pr.shown())
+    }
+
+    /// The repo and number of a key's text, for a row that is shown whatever it holds: the whole text and 0 when it
+    /// is no key.
+    pub fn parts_of(key: &str) -> (&str, u64) {
+        key.split_once('#')
+            .and_then(|(repo, number)| Some((repo, number.parse().ok()?)))
+            .unwrap_or((key, 0))
+    }
+
+    /// The number of a key's text when it is a PR of `repo`.
+    pub fn number_in(key: &str, repo: &str) -> Option<u64> {
+        let pr: PrKey = key.parse().ok()?;
+        (pr.repo == repo).then_some(pr.number)
+    }
+
+    /// Whether two keys' texts name PRs of one repo; a text with no `#` is of no repo.
+    pub fn same_repo(one: &str, other: &str) -> bool {
+        PrKey::repo_of(one).is_some_and(|repo| PrKey::repo_of(other) == Some(repo))
+    }
+
+    /// The repo a key's text names, read without its number, to group rows by repo: none when the text has no `#`.
+    pub fn repo_of(key: &str) -> Option<&str> {
+        key.split_once('#').map(|(repo, _)| repo)
+    }
 }
 
 impl fmt::Display for PrKey {
@@ -74,6 +109,44 @@ mod tests {
         let pr: PrKey = "acme-orders#171".parse().unwrap();
         assert_eq!((pr.repo(), pr.number()), ("acme-orders", 171));
         assert_eq!(PrKey::new("acme-orders", 171), pr);
+    }
+
+    #[test]
+    fn the_repo_of_a_key_is_read_without_its_number() {
+        assert_eq!(PrKey::repo_of("acme-orders#171"), Some("acme-orders"));
+        assert_eq!(
+            PrKey::repo_of("acme/acme-orders#3"),
+            Some("acme/acme-orders")
+        );
+        assert_eq!(PrKey::repo_of("acme-orders#"), Some("acme-orders"));
+        assert_eq!(PrKey::repo_of("acme-orders"), None);
+    }
+
+    #[test]
+    fn a_key_text_that_is_no_key_still_reads_for_a_row() {
+        assert_eq!(PrKey::parts_of("acme-orders#171"), ("acme-orders", 171));
+        assert_eq!(PrKey::parts_of("acme-orders"), ("acme-orders", 0));
+        assert_eq!(PrKey::parts_of("acme-orders#x"), ("acme-orders#x", 0));
+    }
+
+    #[test]
+    fn keys_are_told_apart_by_repo() {
+        assert_eq!(
+            PrKey::number_in("acme-orders#171", "acme-orders"),
+            Some(171)
+        );
+        assert_eq!(PrKey::number_in("acme-orders#171", "orders"), None);
+        assert_eq!(PrKey::number_in("acme-orders", "acme-orders"), None);
+        assert!(PrKey::same_repo("acme-orders#171", "acme-orders#3"));
+        assert!(!PrKey::same_repo("acme-orders#171", "acme-web#171"));
+        assert!(!PrKey::same_repo("acme-orders", "acme-orders"));
+    }
+
+    #[test]
+    fn a_key_is_shown_with_a_space_before_its_number() {
+        assert_eq!(PrKey::new("acme-orders", 171).shown(), "acme-orders #171");
+        assert_eq!(PrKey::shown_of("acme-orders#171"), "acme-orders #171");
+        assert_eq!(PrKey::shown_of("SHOP-12"), "SHOP-12");
     }
 
     #[test]

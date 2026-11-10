@@ -7,6 +7,7 @@
 use std::path::Path;
 
 use prw_core::claimed;
+use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 
 use crate::listed::{self, Listed};
@@ -45,7 +46,7 @@ fn found(
     state_dir: &Path,
     (key, ticket, branch): (&str, &str, &str),
 ) -> Option<Listed> {
-    let repo = key.split_once('#').map_or(key, |(repo, _)| repo);
+    let repo = PrKey::repo_of(key).unwrap_or(key);
     let keys: Vec<String> = [
         Some(ticket.to_string()),
         claimed::story_of(conn, ticket),

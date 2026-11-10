@@ -1,9 +1,9 @@
 //! The words a review session runs, as `prw review <word> <repo> <pr>`: claim, start-pass, heartbeat, threads, resolve,
 //! hide, post, release, status and tidy. `end-pass` is in `endpass`. Each answers a line or more; a refusal is one line.
-use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::github::{Facts, Github, Inline, Thread};
+use prw_core::prkey::PrKey;
 use prw_core::settings::{self, Repo};
 use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::Ctx;
@@ -106,7 +106,9 @@ pub fn start_pass(
             return Err(refused(format!("{key}: the lock did not go up: {line}")));
         }
     };
-    if let Err(why) = prw_push::hide::fold_old_reviews(repo, number, &lock.id) {
+    if let Err(why) =
+        Github::find().and_then(|github| github.pr(repo, number).fold_old_reviews(&lock.id))
+    {
         prw_core::log::action(&format!("{key}: older reviews not folded: {why}"));
     }
     // the old app's status loop pushes the running body at once after the lock goes up: the same two edits

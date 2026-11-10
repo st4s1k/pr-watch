@@ -9,6 +9,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use prw_activity::sessionlog;
+use prw_core::prkey::PrKey;
 use prw_core::{clock, open, paths, settings, store};
 use prw_sessions::record::Record;
 use prw_usage::units;
@@ -23,20 +24,20 @@ pub fn routes() -> Router<App> {
 
 /// Where the session worked, in words: `orders #121`, else its ticket, else its id.
 fn place(session: &Record) -> String {
-    match session.pr.split_once('#') {
-        Some((repo, number)) => format!("{repo} #{number}"),
-        None if !session.key.is_empty() => session.key.clone(),
-        None => session.id.clone(),
+    match session.pr.parse::<PrKey>() {
+        Ok(pr) => pr.shown(),
+        Err(_) if !session.key.is_empty() => session.key.clone(),
+        Err(_) => session.id.clone(),
     }
 }
 
 /// The export's title and the facts under it: the PR (its address when its repo is watched), the ticket, the session,
 /// when it started and when it was exported.
 fn facts_of(state_dir: &Path, session: &Record, now: i64) -> (String, Vec<(&'static str, String)>) {
-    let url = session.pr.split_once('#').and_then(|(name, number)| {
+    let url = session.pr.parse::<PrKey>().ok().and_then(|pr| {
         let repos = settings::watched(state_dir);
-        let one = repos.iter().find(|one| one.name == name)?;
-        Some(one.pr_url(number.parse().ok()?))
+        let one = repos.iter().find(|one| one.name == pr.repo())?;
+        Some(one.pr_url(pr.number()))
     });
     let mut kind = session.kind.word().chars();
     let title = format!(

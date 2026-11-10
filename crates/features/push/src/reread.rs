@@ -63,7 +63,7 @@ fn line(github: &Github, repo: &Repo, id: &str) -> Result<Result<Said, &'static 
 fn conversation(
     github: &Github,
     repo: &Repo,
-    number: &str,
+    number: u64,
     thread: &Thread,
 ) -> Result<Result<Said, &'static str>, String> {
     let query = format!(
@@ -109,11 +109,10 @@ pub enum Refusal {
 pub fn refusal(
     github: &Github,
     repo: &Repo,
-    key: &str,
+    number: u64,
     reply: &Reply,
     thread: Option<&Thread>,
 ) -> Result<Option<Refusal>, String> {
-    let number = key.rsplit_once('#').map_or("0", |(_, number)| number);
     let now = match thread.filter(|thread| !thread.kind.is_empty()) {
         Some(thread) => conversation(github, repo, number, thread)?,
         None => line(github, repo, &reply.thread)?,

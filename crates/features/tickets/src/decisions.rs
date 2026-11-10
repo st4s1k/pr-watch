@@ -4,6 +4,7 @@
 //! PR's ticket; the architect's answer is a new decision that settles the old one (`others::answer`).
 use std::collections::HashSet;
 
+use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
@@ -79,7 +80,7 @@ pub fn lines(conn: &Connection, ticket: &str) -> Vec<String> {
 }
 
 /// The architect's question about one decision: what the architecture says now against what the thread agreed.
-fn parts(verdict: &Value, decision: &Value, (repo, pr): (&str, &str)) -> Value {
+fn parts(verdict: &Value, decision: &Value, pr: &PrKey) -> Value {
     let says = first(verdict["says"].as_str().unwrap_or(""), 20);
     let agreed = first(decision["text"].as_str().unwrap_or(""), 20);
     let link = verdict["link"]
@@ -92,7 +93,7 @@ fn parts(verdict: &Value, decision: &Value, (repo, pr): (&str, &str)) -> Value {
         "title": format!("Architecture now says {}, the thread agreed {}: which holds?",
             first(&says, SHORT), first(&agreed, SHORT)),
         "why": "The architecture changed after the decision, and the two disagree.",
-        "case": format!("PR #{pr} in {repo} follows the decision of {}.", &at[..at.len().min(10)]),
+        "case": format!("PR #{} in {} follows the decision of {}.", pr.number(), pr.repo(), &at[..at.len().min(10)]),
         "rules": [
             {"name": "The architecture now", "link": link, "says": format!("{says}.")},
             {"name": format!("Decision {}", decision["id"].as_str().unwrap_or("")),
@@ -113,7 +114,7 @@ pub fn ask_architect(
     pr: &str,
     (verdicts, now): (&[Value], i64),
 ) -> Result<Vec<String>, String> {
-    let (repo, number) = pr.split_once('#').unwrap_or((pr, ""));
+    let named = pr.parse::<PrKey>().map_err(|bad| bad.to_string())?;
     let kept = standing(conn, ticket);
     let (keys, _) = others::card(conn, &others::story_of(conn, ticket));
     let mut asked: HashSet<String> = keys
@@ -130,7 +131,7 @@ pub fn ask_architect(
         if !asked.insert(id.to_string()) {
             continue;
         }
-        let said = parts(verdict, decision, (repo, number));
+        let said = parts(verdict, decision, &named);
         found.push(words::add_question(
             conn,
             ticket,

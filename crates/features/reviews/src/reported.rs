@@ -10,6 +10,7 @@ use std::path::Path;
 
 use prw_core::keep;
 use prw_core::log;
+use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_errors::Report;
@@ -33,15 +34,15 @@ fn reviewed(conn: &Connection, session: &str) -> Option<Reviewed> {
     }
     let picture: Picture =
         serde_json::from_str(&keep::picture(conn, PR, &review.pr).ok()??).ok()?;
-    let (repo, number) = review.pr.split_once('#')?;
+    let pr: PrKey = review.pr.parse().ok()?;
     picture.mine.then(|| Reviewed {
         story: if picture.ticket.is_empty() {
-            repo.to_string()
+            pr.repo().to_string()
         } else {
             picture.ticket.clone()
         },
         ticket: picture.ticket,
-        number: number.to_string(),
+        number: pr.number().to_string(),
     })
 }
 

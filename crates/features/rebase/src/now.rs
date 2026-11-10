@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use prw_core::checkouts;
+use prw_core::prkey::PrKey;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
@@ -33,7 +34,7 @@ pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (bool, Value) 
     let ask = request["ask"] == true;
     let (mut found, mut refused, mut said) = (Vec::new(), Vec::new(), Vec::new());
     for key in &keys {
-        let nice = key.replacen('#', " #", 1);
+        let nice = PrKey::shown_of(key);
         match refusal(ctx, key) {
             Some(why) => refused.push(format!("{nice}: {why}")),
             None if ask => match facts(ctx, state_dir, key) {
@@ -135,9 +136,9 @@ fn facts(ctx: &Ctx, state_dir: &Path, key: &str) -> Result<Value, String> {
     let behind = git
         .run(&clone, &["rev-list", "--count", &range])
         .map_err(prw_core::git::said)?;
-    let (name, number) = key.split_once('#').unwrap_or((key, ""));
+    let (name, number) = PrKey::parts_of(key);
     Ok(json!({
-        "key": key, "repo": name, "number": number.parse::<u64>().unwrap_or(0),
+        "key": key, "repo": name, "number": number,
         "branch": picture.branch, "head": short(&picture.head), "base": picture.base,
         "main": short(&main), "behind": behind.parse::<u64>().unwrap_or(0),
         "approvals": approvals(&picture), "follow": follow(ctx, &picture),

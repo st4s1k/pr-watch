@@ -1,4 +1,5 @@
 //! One PR's GraphQL node as its picture: every fact the states act on, and the author's name for the week's memory.
+use prw_core::prkey::PrKey;
 use prw_pr::picture::{Checks, FailedCheck, Picture, Review, Say, StaleMain, Thread};
 use prw_pr::{conversation, news};
 use serde_json::Value;
@@ -59,7 +60,7 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
     }
     threads.extend(conversation::threads(node, me));
     let picture = Picture {
-        key: format!("{name}#{}", node["number"].as_u64().unwrap_or(0)),
+        key: PrKey::new(name, node["number"].as_u64().unwrap_or(0)).to_string(),
         author: author.into(),
         mine: is_me(author),
         size: size(node),

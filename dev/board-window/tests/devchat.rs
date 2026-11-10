@@ -33,11 +33,12 @@ impl World {
         file.to_string_lossy().into_owned()
     }
 
-    /// The program run with the hook on stdin, HOME this folder (no dev mode set)
+    /// The program run with the hook on stdin, HOME this folder (no dev mode set), the tools folder this World's `dev`
     fn run(&self, exe: &str, args: &[&str], hook: &Value) -> Output {
         let mut child = Command::new(exe)
             .args(args)
             .env("HOME", &self.0)
+            .env("PR_WATCH_TOOLS", self.0.join("dev"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -89,6 +90,10 @@ fn the_size_reminder_speaks_only_in_the_dev_chat() {
     assert_eq!(w.prw(&["run", "session-size-reminder"], &worker), "");
     let dev = json!({"session_id": "s2", "transcript_path": w.transcript(&["pr-watch-dev"], 6)});
     assert!(w.prw(&["run", "session-size-reminder"], &dev).contains("/handover"));
+    assert_eq!(w.prw(&["run", "session-size-reminder"], &dev), "", "already reminded");
+    let kept = fs::read_to_string(w.0.join("dev/state/.session-size-reminded.json")).expect("the World's own state file");
+    let kept: Value = serde_json::from_str(&kept).unwrap();
+    assert!(kept["s2"].as_f64().is_some_and(|mb| mb >= 6.0), "{kept}");
 }
 
 #[test]

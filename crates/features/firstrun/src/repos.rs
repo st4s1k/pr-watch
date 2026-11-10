@@ -5,15 +5,12 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use prw_core::clock;
-use prw_core::gh::{Failed, Gh};
+use prw_core::github::Github;
 use prw_settings::github;
 
 const DAYS: i64 = 90;
-const LIMIT: Duration = Duration::from_secs(60);
 /// How long a host's list of repos is kept: the search types often.
 const KEPT: Duration = Duration::from_secs(300);
-const LIST: &str =
-    "user/repos?per_page=100&sort=pushed&affiliation=owner,collaborator,organization_member";
 
 /// Where you worked: the repo with how many PRs you opened and reviewed.
 pub struct Worked {
@@ -37,18 +34,6 @@ impl Worked {
     }
 }
 
-#[allow(clippy::disallowed_methods)] // stray until github-owner
-fn call(host: &str, args: &[&str]) -> Result<String, String> {
-    let args: Vec<String> = args.iter().map(ToString::to_string).collect();
-    Gh::find()?
-        .call(host, &args, LIMIT)
-        .map(|reply| reply.out)
-        .map_err(|failed| match failed {
-            Failed::TimedOut => "gh did not answer in time".into(),
-            Failed::Said(text) => text.chars().take(160).collect(),
-        })
-}
-
 /// The repo and the day of each line of a search: `<repository_url>\t<date>`, from `since` on.
 fn lines(out: &str, since: &str) -> Vec<String> {
     out.lines()
@@ -63,24 +48,11 @@ fn lines(out: &str, since: &str) -> Vec<String> {
 /// The repos where you opened or reviewed a PR in the last 90 days before `now`, the most worked first.
 pub fn worked(host: &str, now: i64) -> Result<Vec<Worked>, String> {
     let since = clock::day(now - DAYS * 86_400);
+    let github = Github::find()?;
     let search = |query: String, date: &str| {
-        call(
-            host,
-            &[
-                "api",
-                "search/issues",
-                "--paginate",
-                "-X",
-                "GET",
-                "-f",
-                &format!("q={query}"),
-                "-f",
-                "per_page=100",
-                "--jq",
-                &format!(".items[] | [.repository_url, .{date}] | @tsv"),
-            ],
-        )
-        .map(|out| lines(&out, &since))
+        github
+            .searched(host, &query, date)
+            .map(|out| lines(&out, &since))
     };
     let opened = search(format!("is:pr author:@me created:>={since}"), "created_at")?;
     let reviewed = search(
@@ -114,16 +86,7 @@ pub struct Seen {
 
 /// Every repo you can see on `host`: your own, your orgs' and where you collaborate, archived ones left out.
 pub fn seen(host: &str) -> Result<Vec<Seen>, String> {
-    let out = call(
-        host,
-        &[
-            "api",
-            LIST,
-            "--paginate",
-            "--jq",
-            r#".[] | select(.archived | not) | [.full_name, (.private | tostring)] | @tsv"#,
-        ],
-    )?;
+    let out = Github::find()?.visible(host)?;
     Ok(out
         .lines()
         .filter_map(|line| {

@@ -57,7 +57,7 @@ pub fn clone_fetch_pr(
     git: &Git,
     state_dir: &Path,
     repo: &Repo,
-    number: &str,
+    number: u64,
 ) -> Result<PathBuf, String> {
     let spec = format!("+refs/pull/{number}/head:refs/remotes/pr/{number}");
     clone_fetch_specs(git, state_dir, repo, &[spec])

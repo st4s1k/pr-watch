@@ -2,6 +2,7 @@
 //! hide, post, release, status and tidy. `end-pass` is in `endpass`. Each answers a line or more; a refusal is one line.
 use std::path::Path;
 
+use prw_core::github::{Facts, Github, Inline, Thread};
 use prw_core::settings::{self, Repo};
 use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::Ctx;
@@ -9,7 +10,6 @@ use prw_push::key_of;
 use serde_json::Value;
 
 use crate::claim::{self, Claim};
-use crate::github::{self, Inline};
 use crate::{endpass, level, lock, lockleft, lockqa, pass, runs, standing};
 
 type Said = Result<String, Failure>;
@@ -26,14 +26,11 @@ fn held(ctx: &Ctx, key: &str, session: &str) -> Result<Claim, Failure> {
 }
 
 /// The PR as GitHub says it, if a pass may review it: open, not yours, not a Not-reviewed one unless asked.
-fn reviewable(
-    state_dir: &Path,
-    repo: &Repo,
-    number: u64,
-    full: bool,
-) -> Result<github::Facts, Failure> {
+fn reviewable(state_dir: &Path, repo: &Repo, number: u64, full: bool) -> Result<Facts, Failure> {
     let key = key_of(&repo.name, number);
-    let facts = github::facts(repo, number).map_err(refused)?;
+    let facts = Github::find()
+        .and_then(|github| github.pr(repo, number).facts())
+        .map_err(refused)?;
     if !facts.open {
         return Err(refused(format!("{key} is not open")));
     }
@@ -216,16 +213,22 @@ pub fn threads(repo: &Repo, number: u64) -> Said {
     Ok(out)
 }
 
-fn gh_threads(repo: &Repo, number: u64) -> Result<Vec<github::Thread>, Failure> {
-    github::threads(repo, number).map_err(refused)
+fn gh_threads(repo: &Repo, number: u64) -> Result<Vec<Thread>, Failure> {
+    Github::find()
+        .and_then(|github| github.pr(repo, number).threads())
+        .map_err(refused)
 }
 
 pub fn resolve(repo: &Repo, thread: &str) -> Said {
-    gh(github::resolve(repo, thread).map(|()| format!("{thread}: resolved\n")))
+    gh(Github::find()
+        .and_then(|github| github.resolve(repo, thread).landed())
+        .map(|_| format!("{thread}: resolved\n")))
 }
 
 pub fn hide(repo: &Repo, number: u64, review: &str) -> Said {
-    gh(github::hide(repo, number, review).map(|()| format!("review {review}: folded away\n")))
+    gh(Github::find()
+        .and_then(|github| github.pr(repo, number).hide_review(review))
+        .map(|()| format!("review {review}: folded away\n")))
 }
 
 /// The findings of the pass, one comments review: never a change request, never an approval.
@@ -247,8 +250,12 @@ pub fn post(ctx: &mut Ctx, repo: &Repo, number: u64, session: &str, file: &str) 
         })
         .collect();
     let body = review["body"].as_str().unwrap_or_default();
-    let id =
-        github::review(repo, number, "COMMENT", &claim.head, body, &inline).map_err(refused)?;
+    let id = Github::find()
+        .and_then(|github| {
+            let pr = github.pr(repo, number);
+            pr.review("COMMENT", &claim.head, body, &inline).landed()
+        })
+        .map_err(refused)?;
     // a finding written in the review body, with no inline comment, is one finding too
     let findings = if inline.is_empty() && !body.trim().is_empty() {
         1

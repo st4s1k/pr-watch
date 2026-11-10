@@ -1,12 +1,9 @@
 //! The State column of a status comment, filled by prw from GitHub and never typed by a session: each row of a table
 //! with a "Pull request" and a "State" column has its PR read again at every post or update of the comment, "Open",
 //! "Merged (`<merge sha>`)" or "Closed"; "Unknown" when GitHub does not answer.
-use std::time::Duration;
+use prw_core::github::{Github, PrState};
+use prw_core::settings::Repo;
 
-use prw_core::gh::Gh;
-use serde_json::Value;
-
-const LIMIT: Duration = Duration::from_secs(30);
 const OPEN: &str = "Open";
 const MERGED: &str = "Merged";
 const CLOSED: &str = "Closed";
@@ -17,8 +14,8 @@ fn merged(oid: &str) -> String {
     format!("{MERGED} (`{}`)", oid.chars().take(7).collect::<String>())
 }
 
-/// (host, owner/repo, number) of the PR a cell links: `https://<host>/<owner>/<repo>/pull/<number>`.
-fn pull_of(cell: &str) -> Option<(String, String, String)> {
+/// (repo, number) of the PR a cell links: `https://<host>/<owner>/<repo>/pull/<number>`.
+fn pull_of(cell: &str) -> Option<(Repo, u64)> {
     let at = cell.find("/pull/")?;
     let start = cell[..at].rfind("://")? + 3;
     let mut path = cell[start..at].split('/');
@@ -27,37 +24,20 @@ fn pull_of(cell: &str) -> Option<(String, String, String)> {
         .chars()
         .take_while(char::is_ascii_digit)
         .collect();
-    (!number.is_empty() && path.next().is_none())
-        .then(|| (host.into(), format!("{owner}/{repo}"), number))
+    let number = number.parse().ok()?;
+    path.next()
+        .is_none()
+        .then(|| (Repo::at(host, &format!("{owner}/{repo}")), number))
 }
 
-fn state_of(gh: &Gh, (host, repo, number): &(String, String, String)) -> String {
-    let args: Vec<String> = [
-        "pr",
-        "view",
-        number,
-        "--repo",
-        repo,
-        "--json",
-        "state,mergeCommit",
-    ]
-    .iter()
-    .map(|arg| arg.to_string())
-    .collect();
-    let Ok(reply) = gh.call(host, &args, LIMIT) else {
-        return UNKNOWN.into();
-    };
-    let Ok(pr) = serde_json::from_str::<Value>(&reply.out) else {
-        return UNKNOWN.into();
-    };
-    match pr["state"].as_str() {
-        Some("OPEN") => OPEN.into(),
-        Some("MERGED") => match pr["mergeCommit"]["oid"].as_str() {
-            Some(oid) => merged(oid),
-            None => MERGED.into(),
-        },
-        Some("CLOSED") => CLOSED.into(),
-        _ => UNKNOWN.into(),
+/// The State cell's words for a PR's state.
+fn words(state: &PrState) -> String {
+    match state {
+        PrState::Open => OPEN.into(),
+        PrState::Merged { sha } if sha.is_empty() => MERGED.into(),
+        PrState::Merged { sha } => merged(sha),
+        PrState::Closed => CLOSED.into(),
+        PrState::Unknown => UNKNOWN.into(),
     }
 }
 
@@ -76,10 +56,9 @@ fn column(header: &[String], name: &str) -> Option<usize> {
 }
 
 /// The comment's markdown with each table's State column read from GitHub.
-#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn fill(markdown: &str) -> String {
     let lines: Vec<&str> = markdown.split('\n').collect();
-    let mut gh = None;
+    let mut github = None;
     let mut out: Vec<String> = Vec::new();
     let (mut at, mut fenced) = (0, false);
     while at < lines.len() {
@@ -104,14 +83,11 @@ pub fn fill(markdown: &str) -> String {
                 .iter()
                 .all(|cell| !cell.is_empty() && cell.chars().all(|c| ":-".contains(c)));
             let pull = row.get(pulls).and_then(|cell| pull_of(cell));
-            if let (false, Some(pull)) = (rule, pull) {
-                if gh.is_none() {
-                    gh = Some(Gh::find());
-                }
+            if let (false, Some((repo, number))) = (rule, pull) {
                 row.resize(row.len().max(state + 1), String::new());
-                row[state] = match gh.as_ref() {
-                    Some(Ok(gh)) => state_of(gh, &pull),
-                    _ => UNKNOWN.into(),
+                row[state] = match github.get_or_insert_with(Github::find) {
+                    Ok(github) => words(&github.pr(&repo, number).state()),
+                    Err(_) => UNKNOWN.into(),
                 };
                 out.push(format!("| {} |", row.join(" | ")));
             } else {

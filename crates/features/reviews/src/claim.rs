@@ -1,12 +1,12 @@
 //! What a review pass keeps of a PR in `pr-watch.db`: who claimed it, the lock it put up, the head it marked reviewed,
 //! the head it offered for your approval, and the id of its triage note. One value each, replaced or deleted.
+use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::settings::Repo;
 use prw_core::store::Connection;
 use prw_core::wire::{refused, usage, Failure};
 use serde::{Deserialize, Serialize};
 
-use crate::github;
 
 const CLAIM: &str = "review-claim";
 const LOCK: &str = "review-lock";
@@ -195,9 +195,10 @@ pub struct Triage {
 impl Triage {
     /// This is the newest triage: the one before it goes, a note deleted and a review hidden.
     pub fn replace(&self, old: Option<Triage>, repo: &Repo, number: u64) -> Result<(), String> {
+        let github = Github::find()?;
         match old.filter(|old| old.id != self.id) {
-            Some(old) if old.review => github::hide(repo, number, &old.id),
-            Some(old) => github::delete_comment(repo, &old.id),
+            Some(old) if old.review => github.pr(repo, number).hide_review(&old.id),
+            Some(old) => github.delete_comment(repo, &old.id).landed().map(drop),
             None => Ok(()),
         }
     }

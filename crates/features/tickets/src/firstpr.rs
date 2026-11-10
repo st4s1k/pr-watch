@@ -5,18 +5,15 @@
 //! ticket in another repo (`prw pr-staged <KEY>@<repo>`, `parts.rs`) does the same in its own repo, with no step of its
 //! own and its base in `notes-<repo>.md`.
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
-use prw_core::gh::{Failed, Gh};
 use prw_core::git::{said, Git};
+use prw_core::github::{Github, Wrote};
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{log, paths, settings};
 
 use crate::ticket::Ticket;
 use crate::{prs, words, work};
-
-const LIMIT: Duration = Duration::from_secs(60);
 
 /// What the session wrote: the PR's title, the commit message's file and the description's file.
 pub struct Given<'a> {
@@ -131,72 +128,26 @@ fn commit(
 }
 
 /// `gh pr create` for the branch, ready for review: the PR's address.
-#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn create(
     watched: &settings::Repo,
-    (branch, base): (&str, &str),
+    branches: (&str, &str),
     title: &str,
     body: &Path,
 ) -> Result<String, String> {
-    let gh = Gh::find()?;
-    let args: Vec<String> = [
-        "pr",
-        "create",
-        "--repo",
-        &watched.repo,
-        "--base",
-        base,
-        "--head",
-        branch,
-        "--title",
-        title,
-        "--body-file",
-        &body.to_string_lossy(),
-    ]
-    .map(String::from)
-    .to_vec();
-    let reply = gh
-        .call(&watched.host, &args, LIMIT)
-        .map_err(|failed| match failed {
-            Failed::TimedOut => "GitHub did not answer: say the word again".to_string(),
-            Failed::Said(why) => why,
-        })?;
-    Ok(reply
-        .out
-        .lines()
-        .last()
-        .unwrap_or_default()
-        .trim()
-        .to_string())
+    let wrote = Github::find()?.create_pr(watched, branches.0, branches.1, title, body);
+    let again = matches!(wrote, Wrote::Unsure(_) | Wrote::Unreached(_));
+    wrote.landed().map_err(|why| {
+        if again {
+            format!("{why}: say the word again")
+        } else {
+            why
+        }
+    })
 }
 
 /// The address of the open PR on `branch` that GitHub has, when the check has not shown it yet.
-#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn listed(watched: &settings::Repo, branch: &str) -> Result<Option<String>, String> {
-    let gh = Gh::find()?;
-    let args: Vec<String> = [
-        "pr",
-        "list",
-        "--repo",
-        &watched.repo,
-        "--head",
-        branch,
-        "--state",
-        "open",
-        "--json",
-        "url",
-        "--jq",
-        ".[0].url // empty",
-    ]
-    .map(String::from)
-    .to_vec();
-    let reply = gh
-        .call(&watched.host, &args, LIMIT)
-        .map_err(|failed| match failed {
-            Failed::TimedOut => "GitHub did not answer: say the word again".to_string(),
-            Failed::Said(why) => why,
-        })?;
-    Ok(Some(reply.out.trim().to_string()).filter(|url| !url.is_empty()))
+    Github::find()?.open_pr_on(watched, branch)
 }
 
 /// The first PR of `key` (a ticket, or a part `<KEY>@<repo>`), opened: its address. Where the PR is open already it

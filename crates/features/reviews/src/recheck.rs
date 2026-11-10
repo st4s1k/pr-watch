@@ -5,9 +5,8 @@
 //!
 //! Why (the maintainer, 2026-10-10): after a fix the private review always found something else, because each push got
 //! a fresh full review that looked at what the last one did not.
+use prw_core::github::Github;
 use prw_core::settings::Repo;
-
-use crate::github;
 
 /// `git range-diff` pairs each commit with its old self, however much its patch changed.
 const PAIRED: &str = "--creation-factor=100";
@@ -29,7 +28,8 @@ pub fn lines(repo: &Repo, number: u64, base: &str, (since, head): (&str, &str)) 
         )];
     }
     let pass = format!("pass: a recheck since {}", short(since));
-    let ahead = github::compare(repo, since, head)
+    let ahead = Github::find()
+        .and_then(|github| github.pr(repo, number).compare(since, head))
         .is_ok_and(|status| status == "ahead" || status == "identical");
     let range = if ahead {
         format!(

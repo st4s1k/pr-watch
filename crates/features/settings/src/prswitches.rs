@@ -2,9 +2,8 @@
 //! words with its name, the PR's own value where there is one (Auto-fix, Auto-push) and the step behind it: "Auto-push on,
 //! but the Push step is off".
 use std::path::Path;
-use std::time::Duration;
 
-use prw_core::gh::{Failed, Gh};
+use prw_core::github::Github;
 use prw_core::{clock, keep, paths, settings, store};
 use serde_json::{json, Value};
 
@@ -18,29 +17,11 @@ fn gate(key: &str, default: bool, state_dir: &Path) -> bool {
 }
 
 /// Why the PR has no switches of yours (one line), or None: open and yours.
-#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn refusal(repo: &settings::Repo, number: u64) -> Option<String> {
     let what = format!("{} #{number}", repo.name);
-    let args: Vec<String> = [
-        "pr",
-        "view",
-        &number.to_string(),
-        "-R",
-        &repo.repo,
-        "--json",
-        "state,author",
-    ]
-    .map(String::from)
-    .to_vec();
-    let found = Gh::find().and_then(|gh| {
-        gh.call(&repo.host, &args, Duration::from_secs(30))
-            .map_err(|failed| match failed {
-                Failed::TimedOut => "gh did not answer in time".into(),
-                Failed::Said(text) => text,
-            })
-    });
-    let pr: Value = match found {
-        Ok(reply) => serde_json::from_str(&reply.out).unwrap_or_default(),
+    let found = Github::find().and_then(|github| github.pr(repo, number).view("state,author"));
+    let pr = match found {
+        Ok(pr) => pr,
         Err(why) => return Some(format!("{what} not read: {why}")),
     };
     let state = pr["state"].as_str().unwrap_or("");

@@ -4,6 +4,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use serde::Deserialize;
+
 use crate::paths;
 
 const KEEP_LOGS_DAYS: u32 = 7;
@@ -85,6 +87,17 @@ impl Repo {
                 )
             }
         })
+    }
+
+    /// A repo known only by its host and its `owner/repo` (a link in a comment): its name is that, no login of yours, no folder.
+    pub fn at(host: &str, repo: &str) -> Repo {
+        Repo {
+            repo: repo.into(),
+            name: repo.into(),
+            host: host.into(),
+            me: String::new(),
+            folder: String::new(),
+        }
     }
 
     /// The GitHub host: the repo's own, else github.com.
@@ -207,10 +220,18 @@ pub fn auto_merge(state_dir: &Path) -> bool {
 
 /// How Auto-merge merges (`auto_merge.method`): squash unless the config says merge or rebase.
 pub fn merge_method(state_dir: &Path) -> &'static str {
-    match config(state_dir)["auto_merge"]["method"].as_str() {
-        Some("merge") => "merge",
-        Some("rebase") => "rebase",
-        _ => "squash",
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "lowercase")]
+    enum Method {
+        Merge,
+        Rebase,
+        Squash,
+    }
+    match Method::deserialize(&config(state_dir)["auto_merge"]["method"]).unwrap_or(Method::Squash)
+    {
+        Method::Merge => "merge",
+        Method::Rebase => "rebase",
+        Method::Squash => "squash",
     }
 }
 

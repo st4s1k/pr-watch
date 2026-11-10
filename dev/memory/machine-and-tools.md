@@ -55,6 +55,7 @@ Suggest /clear when a session grows big, after saving the open topic to `dev/top
 - A brief to a worker tab starts with the line `worker: effort=<low|medium|high|xhigh|max>`. The tab then runs /clear and /effort and takes the rest as a fresh chat (worker-tabs, 55f5100b2, 2026-11-10). A tab needs /reload-plugins once to load it. /effort also saves that level as the default of new Fable 5.2 sessions, so send max rarely and send medium after it.
 - In "don't ask" mode a call outside the allow list of `.claude/settings.local.json` is refused with no prompt. The brief asks the worker to name each refused step. A refused step goes to the maintainer, never to the Agent tool of this chat (2026-11-10 17:18, I queued session-view-scroll through the queue-edit agent after temp-worker-2 was refused).
 - A worker tab never quizzes the maintainer. The guard refuses its quiz and sends it to this chat (20b1b15bc).
+- Clear a worker tab as soon as its report is read and checked, without being asked. Send it the worker line with "No task. Answer ready and wait for a brief." Why, the maintainer, 2026-11-10 19:16, after asking for it by hand, "you should do it as soon as the worker finishes the job".
 
 ## Queue by hand
 

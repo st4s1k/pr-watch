@@ -1,5 +1,6 @@
 //! A PR's state kept and owned, end to end: `prw` run as a program in the testkit's sandbox with the fake gh. One
-//! scenario in three worlds: the door (pictures, done, jobs, items), one check's read of GitHub, and its limits.
+//! scenario in four worlds: the door (pictures, done, jobs, items), one check's read of GitHub, a repo that hangs, and
+//! a big one.
 use std::time::Instant;
 
 use crate::common;
@@ -107,7 +108,8 @@ fn items(s: &Sandbox, pr: &str) -> Vec<(String, String)> {
 fn a_prs_state_is_kept_and_owned() {
     the_door();
     one_check_reads_github();
-    a_frozen_repo_and_a_big_one();
+    a_frozen_repo();
+    a_big_repo();
 }
 
 fn the_door() {
@@ -574,18 +576,54 @@ fn one_check_reads_github() {
     assert_eq!(state("orders#167"), "merged");
     read_only(&s);
 
-    // One repo that hangs stops at its limit and fails alone; the other repo is still read in the same check.
-    s.world(&world("170\n", json!({"sleep_ms": 12000})));
+    // One repo that cannot be read fails alone; the other repo is still read in the same check. It fails at once: no
+    // limit runs here, so the healthy repo races no clock (a 3 second limit on both cut it too in a loaded run).
+    s.world(&world(
+        "170\n",
+        json!({"code": 1, "stderr": "HTTP 502: Bad gateway"}),
+    ));
     let before = s.gh_calls().len();
+    let broken = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
+    assert_eq!(broken.code, 0, "{}", broken.err);
+    let broken = broken.json();
+    let failed = broken["failed"].as_array().unwrap();
+    assert_eq!(failed.len(), 1);
+    assert_eq!(failed[0]["repo"], "auth");
+    assert!(
+        failed[0]["why"]
+            .as_str()
+            .unwrap()
+            .contains("reading auth failed"),
+        "{broken}"
+    );
+    assert!(broken["prs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|p| p["key"] == "orders#170"));
+    assert!(s.gh_calls().len() > before);
+}
+
+/// A repo that hangs stops at its limit. It is the check's only repo: no healthy read has to beat the limit.
+fn a_frozen_repo() {
+    let s = Sandbox::new(PRW);
+    s.config(r#"{"me": "me", "repos": [{"repo": "acme/auth", "name": "auth"}]}"#);
+    let mut hang = answer(
+        &["api", "repos/acme/auth/pulls?state=open&per_page=100"],
+        &[],
+        "9\n".into(),
+    );
+    hang["sleep_ms"] = json!(120_000);
+    s.world(&json!({"answers": [hang]}).to_string());
     let began = Instant::now();
     let frozen = s.prw_with(
-        &[("PRW_NOW", T0), ("PRW_REPO_LIMIT_SECS", "3")],
+        &[("PRW_NOW", T0), ("PRW_REPO_LIMIT_SECS", "1")],
         "",
         &["check", "--once", "--json"],
     );
     assert_eq!(frozen.code, 0, "{}", frozen.err);
     assert!(
-        began.elapsed().as_secs() < 10,
+        began.elapsed().as_secs() < 60,
         "stopped at its limit, not at the hang's end"
     );
     let frozen = frozen.json();
@@ -599,15 +637,9 @@ fn one_check_reads_github() {
             .contains("reading auth took over"),
         "{frozen}"
     );
-    assert!(frozen["prs"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|p| p["key"] == "orders#170"));
-    assert!(s.gh_calls().len() > before);
 }
 
-fn a_frozen_repo_and_a_big_one() {
+fn a_big_repo() {
     let s = Sandbox::new(PRW);
     s.config(r#"{"me": "me", "repos": [{"repo": "acme/big", "name": "big"}]}"#);
     let all: Vec<(u32, Value)> = (1..=12)

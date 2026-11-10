@@ -15,7 +15,8 @@ export const words = (text: string) => text.split(/\s+/).filter(Boolean).join(' 
 export const titleOf = (text: string) =>
   new RegExp('^' + BOLD).exec(words(text).replace(/^(- |\d+\. )/, ''))?.[1] ?? ''
 
-export function noDots(text: string) {              // the full stops at its end off
+export function noDots(text: string) {              // the full stops at its end off, and backticks and ** (sessions drop them from commit subjects)
+  text = text.replace(/`|\*\*/g, '')
   let end = text.length
   while (end > 0 && text[end - 1] === '.') end--
   return text.slice(0, end)

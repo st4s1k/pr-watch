@@ -6,6 +6,7 @@ use std::path::Path;
 use prw_core::session::{env, start, Kind};
 use prw_core::{clock, paths, store};
 
+use crate::options::Job;
 use crate::record::{self, Claim, Record};
 
 /// Opens your session on `<repo>#<number>` in `folder` with `prompt`, or takes the one it had up again; returns its id.
@@ -25,19 +26,32 @@ pub fn open(
 }
 
 /// Opens your session on the ticket `key` (no PR yet) in `folder` with `prompt`, or takes the one it had up again;
-/// returns its id. A session of PR Watch's on the ticket, or yours, is a refusal.
+/// returns its id. A session of PR Watch's on the ticket, or yours, is a refusal. `repo` is the repo it works in.
 pub fn open_ticket(
     state_dir: &Path,
     key: &str,
+    repo: &str,
     folder: &Path,
     prompt: &str,
 ) -> Result<String, String> {
-    let wanted = Record {
-        id: format!("{}-{}", key.to_lowercase(), Kind::Mine),
+    launch_yours(state_dir, ticket_record(key, repo), key, (folder, prompt))
+}
+
+/// The record of your session on a ticket, named as every session is (`Job::name`): `API-4725-orders-mine`.
+fn ticket_record(key: &str, repo: &str) -> Record {
+    let job = Job {
+        kind: Kind::Mine,
+        repo,
+        pr: "",
+        ticket: key,
+        folder: None,
+        input: "",
+    };
+    Record {
+        id: job.name(),
         key: key.into(),
         ..Record::default()
-    };
-    launch_yours(state_dir, wanted, key, (folder, prompt))
+    }
 }
 
 /// Your session as `wanted` names it (its id, PR or key), started in `folder` with `prompt`; `ticket` labels the job.
@@ -94,4 +108,16 @@ fn launch_yours(
         }
     }
     Ok(id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn your_session_on_a_ticket_is_named_like_every_session() {
+        let record = ticket_record("API-4725", "orders");
+        assert_eq!(record.id, "API-4725-orders-mine");
+        assert_eq!(record.key, "API-4725");
+    }
 }

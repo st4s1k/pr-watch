@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Start in my session names its record like every session
+
+- **Fixed** Start in my session on a ticket now names the session `API-4725-orders-mine`, as other sessions are named. It was `api-4725-mine`, in lower case and without the repo.
+
 ## v1.337.4 · 2026-11-10
 
 ### The ticket board names a session PR Watch starts before its first turn

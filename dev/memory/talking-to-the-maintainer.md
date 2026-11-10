@@ -19,6 +19,7 @@ Dialogue, not yes. Debate first, then a quiz.
 - A pick between tools or terms they may not know gets a text above the quiz. Plain words, a Java peer, plus and minus, why my pick (2026-10-30 minijinja or askama).
 - A rare case gets the cheapest path. Count how often it comes before recommending a lasting change (2026-11-05, SSH push for one workflow-file PR).
 - An open choice at the end of a reply is a quiz, never prose. A quiz needs a real doubt, with a strong argument, act and say the cons ([[initiative]]).
+- Mid-workday, take every pick that can be undone myself and say "Went with <pick>". A question that must wait goes to the topic file with a picture or one real case, asked after work (2026-11-10 12:44, "I can't think right now, you don't give me enough data to make a decision").
 - No quiz while they drive, in remote, night or backpack mode, or on a turn the settle mod's "resume" started. Take my Recommended pick if it can be undone and say "Went with <pick>, <why>". What cannot be undone waits in the topic file and hand-over. A hook refuses these quizzes since 2026-11-06 (2026-11-02, 2026-11-06 night lost until 09:20).
 
 ## Answer every question

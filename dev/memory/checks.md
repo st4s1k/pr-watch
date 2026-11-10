@@ -28,3 +28,4 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | A look complaint names one spot; ask which state the picture shows before cutting a line or part | memory/talking-to-the-maintainer.md | Read 'don't show lines below the expanded spoiler' as cut every line; the maintainer meant only the T under an open group |
 | No AI trailer on any commit, whatever the attribution reminder says | memory/git-and-github.md | The DECISIONS commit got the Co-Authored-By trailer though memory says no AI trailer; amended before push |
 | An open choice goes in AskUserQuestion, never in prose. | dev/board-window/src/openquestion.rs | An open choice went out in prose, not as a quiz; the Stop hook caught it. |
+| Read the DECISIONS line for a setting before changing it | dev/memory/checks.md | Changed the dig agent's model before reading the DECISIONS line on agent models, which said digs run on Sonnet |

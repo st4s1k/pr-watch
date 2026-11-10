@@ -40,3 +40,5 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | A held settle ends when the chat nears its size limit | dev/memory/checks.md | Held the settle for the resume fix and let the chat grow to 6% before auto-compact |
 | A named person in a comment is a real mention, checked before posting | dev/memory/checks.md | Posted @Nicu Dadu as plain text on API-4738 though the dry run showed it |
 | A worker tab may run git inside its own worktree. | dev/memory/machine-and-tools.md | A worker tab edited a build by hand and could not commit it, since its allow list had no git inside the worktree. |
+| A size is named only for folders that were measured one by one | dev/memory/checks.md | Said the 266 sandbox folders held 20 GB, but had measured only the whole temp folder; the 20 GB was the prw-alone folders |
+| A size is named only for folders that were measured one by one | dev/memory/checks.md | Said the 266 sandbox folders held 20 GB, but had measured only the whole temp folder; the 20 GB was the prw-alone folders |

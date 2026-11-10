@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.333.0 · 2026-11-10
 
 ### The review lock opens what the review checked once it is done
 - **Changed** Once a review has ended with a checked list, its lock on GitHub opens "What the review checked" and closes

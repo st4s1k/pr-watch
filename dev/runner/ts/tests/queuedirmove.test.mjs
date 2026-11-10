@@ -43,3 +43,10 @@ test('replace with a text that has no Queued line keeps the item\'s queued time'
   ok(k.run('queuedir', ['replace', 'refactor', 'one', text]))
   assert.equal(json(k, 'refactor', 'one.json').queued, '2026-11-08 18:36')
 })
+
+test('replace with a text that gives a Queued line sets it', (t) => {
+  const k = clone(t)
+  const text = k.write('new.txt', '**One.** *(S · behaviour)*\nNew words.\nQueued: 2026-11-09 09:15.\n')
+  ok(k.run('queuedir', ['replace', 'refactor', 'one', text]))
+  assert.equal(json(k, 'refactor', 'one.json').queued, '2026-11-09 09:15')
+})

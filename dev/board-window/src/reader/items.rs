@@ -62,6 +62,7 @@ pub struct Item {
     pub parked: Option<Why>,
     pub cut: Option<Why>,
     pub done: Option<Done>,
+    pub vip: Option<bool>,
 }
 
 /// What a folder gave: its rows, and a line for each file that could not be read (shown in red, counted in the header)

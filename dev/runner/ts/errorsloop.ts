@@ -49,8 +49,8 @@ export const triagePrompt = (t: string, repo: string, found: string) => 'PR Watc
   `record says, its detail and link, and where in PR Watch to look).\n` +
   "  Then look whether its fix shipped already (the maintainer, 2026-10-12: \"not fixing the same thing over and " +
   `over again"): an item released before, by its title and cause, in CHANGELOG.md's release notes on origin/main ` +
-  `(git -C ${repo} show origin/main:CHANGELOG.md: each "### <title>" under its "## vX.Y.Z") or a shipped item's file in ` +
-  `${t}/queue/done/bugs/. Found, with its commit (the one that added its note: git -C ` +
+  `(git -C ${repo} show origin/main:CHANGELOG.md: each "### <title>" under its "## vX.Y.Z") or a shipped item's "done: <title>" commit on the queue branch ` +
+  `(git -C ${t}/queue log --grep '^done: <its title>'). Found, with its commit (the one that added its note: git -C ` +
   `${repo} log origin/main --format=%H -1 -S ` +
   `"### <its title>" -- CHANGELOG.md): run ` +
   `${t}/run-queue.sh errorwatch --back <id> ${t}/sessions/error-<id>.item <its vX.Y.Z> <its commit> "<its title>". ` +

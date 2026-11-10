@@ -64,8 +64,9 @@ export type SessionEnd = { result: string; answer: string; limited: boolean; fab
 // What a caller says of the session it starts: the item's size (S, M, L, XL; the settings' "by size"), a retry (Opus,
 // high: the one more session after a failed build or fix), the plan sessions this build follows and the failed builds
 // it takes over from (their answer files' names, kept in its .how for what the item cost), the runner's STOP file
-// (ends): its coming ends the wait while paused, the session not started again
-export type SessionOpts = { size?: string; retry?: boolean; plans?: string[]; before?: string[]; ends?: string; over?: () => boolean }
+// (ends): its coming ends the wait while paused, the session not started again; <settings>: its own, not the lane's (queue-add's
+// fold question); <over>: ends the wait too, at each look
+export type SessionOpts = { size?: string; retry?: boolean; settings?: Settings; plans?: string[]; before?: string[]; ends?: string; over?: () => boolean }
 
 // The settings of a retry: Opus, high (the maintainer, 2026-10-15: "choose apropriate efforts plz")
 export const RETRY: Settings = { model: 'opus', effort: 'high', flows: '' }
@@ -223,7 +224,7 @@ export const endLines = (end: SessionEnd) => [end.answer, end.result,
 // good
 export async function session(w: SessionWorld, task: string, label: string, opts: SessionOpts = {}): Promise<SessionEnd> {
   const stage = opts.retry ? 'retry' : stageOf(label)
-  const s = opts.retry ? RETRY : w.settings(stage, opts.size ?? '')
+  const s = opts.retry ? RETRY : opts.settings ?? w.settings(stage, opts.size ?? '')
   const ranOf = (m: string) => `${m || 'default'} · ${s.effort || 'default'} · workflows ${s.flows || 'off'}`
   const ran = ranOf(s.model)
   const cs = isGemini(s.model) ? { ...s, model: '' } : s   // the subscription has no Gemini: its own default model

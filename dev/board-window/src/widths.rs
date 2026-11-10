@@ -9,6 +9,7 @@ pub const NUMBER: f32 = 28.0; // a row's place
 const TITLE: f32 = 160.0; // the least the title column keeps
 const SIDES: f32 = 10.0; // the room a cell keeps on both sides of its words
 const PILL: f32 = 16.0; // a pill's own side margins
+const GAP: f32 = 6.0; // the space between two pills of a cell
 const SORT: f32 = 20.0; // a sorted name's arrow and its gap, and the name button's padding
 
 /// The width of `words` in `font`, with the window's fonts
@@ -24,6 +25,15 @@ fn widest(ctx: &Context, i: usize, rows: &[Row], font: FontId, extra: f32) -> f3
         .fold(0.0, f32::max)
 }
 
+/// The widest Size cell of column `i`: its pill, and on a VIP row the VIP pill after it
+fn widest_size(ctx: &Context, i: usize, rows: &[Row]) -> f32 {
+    let pill = |words: &str| if words.is_empty() { 0.0 } else { width(ctx, words, semibold(SMALL)) + PILL };
+    let vip = GAP + pill("VIP");
+    rows.iter()
+        .map(|r| pill(r.cells.get(i).map_or("", String::as_str)) + if r.vip { vip } else { 0.0 })
+        .fold(0.0, f32::max)
+}
+
 /// The width of column `i`: its widest cell or its name; the title's is not measured (it takes the rest)
 fn fit(ctx: &Context, c: &Col, i: usize, rows: &[Row]) -> f32 {
     let (font, extra) = match c.cell {
@@ -31,7 +41,7 @@ fn fit(ctx: &Context, c: &Col, i: usize, rows: &[Row]) -> f32 {
         Cell::Hash => (FontId::monospace(12.0), 0.0),
         _ => (regular(BODY), 0.0),
     };
-    let cells = widest(ctx, i, rows, font, extra);
+    let cells = if c.cell == Cell::Size { widest_size(ctx, i, rows) } else { widest(ctx, i, rows, font, extra) };
     let name = width(ctx, c.name, semibold(SMALL)) + SORT;
     cells.max(name) + SIDES
 }

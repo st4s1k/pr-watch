@@ -27,8 +27,9 @@ async function runClaude(f, dir, answer, label, args, bin = 'claude') {
   const live = spawn(process.execPath, ['--no-warnings', join(f.t, 'runner', 'ts', 'cli.mjs'), 'live', answer, label],
     { stdio: ['pipe', 'inherit', 1] })            // its errors on the tmux pane, as from bash
   const err = openSync(answer + '.err', 'a')
-  const { env, line } = bin === 'agy' ? { env: { ...process.env, WHO: f.who }, line: '' }
-    : withApiKey({ ...process.env, WHO: f.who }, settingsAt(f.t, [...(label in JOBS ? ['--job', label] : [f.lane]), '--source']))   // the API credit for a runner or job on it
+  const { env, line } = bin === 'agy' ? { env: { ...process.env, WHO: f.who, QUEUE_NO_FOLD: '1' }, line: '' }
+    : withApiKey({ ...process.env, WHO: f.who, QUEUE_NO_FOLD: '1' },   // a runner's session adds with no fold question
+       settingsAt(f.t, [...(label in JOBS ? ['--job', label] : [f.lane]), '--source']))   // the API credit for a runner or job on it
   if (line) appendFileSync(f.log, `${ymdhm(new Date())} ${f.tag}${line} (${label})\n`)
   const claude = spawn(bin, args, { cwd: dir, stdio: [bin === 'agy' ? 'ignore' : 'inherit', live.stdin, err], env })
   closeSync(err)

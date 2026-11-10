@@ -42,7 +42,8 @@ export function ctl(args) {
 
 // queue-add --force <name> <item>: its exit status, and what it said (both streams)
 export function queueAdd(name, item) {
-  const ran = spawnSync(process.execPath, ['--no-warnings', CLI, 'queue-add', '--force', name, item], { encoding: 'utf8' })
+  const ran = spawnSync(process.execPath, ['--no-warnings', CLI, 'queue-add', '--force', name, item],
+    { encoding: 'utf8', env: { ...process.env, QUEUE_NO_FOLD: '1' } })   // a runner's add asks no fold question
   return { code: ran.status ?? 1, said: ((ran.stdout ?? '') + (ran.stderr ?? '')).trim() }
 }
 

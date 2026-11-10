@@ -1,5 +1,6 @@
 // The lanes under the Queues title, each a card under its header (Features, Bugs, Tests, Tools, Refactor: its state as a
-// pill, its counts as facts): In flight (flight.rs), then its Queue, Done and Parked tables; an empty Done or Parked
+// pill, its counts as facts): In flight (flight.rs), then its Done, Queue, Parked and Later tables (the maintainer, 2026-11-08: "done section
+// should be above the queue section"); an empty Done or Parked
 // is not drawn. As the terminal board's LaneGroup.tsx, Lane.tsx, Done.tsx and Parked.tsx.
 use crate::cards::{part, section, Head};
 use crate::checklog;
@@ -63,8 +64,8 @@ fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool, unit: Option<f64>) {
                 testruns::test_runs(ui, b);
                 suite_log(ui, b);
             }
-            queuecard::queue(ui, b, l);
             done(ui, b, l);
+            queuecard::queue(ui, b, l);
             parked(ui, b, l);
             later(ui, b, l);
         },
@@ -86,9 +87,10 @@ pub fn text_line(md: &str) -> Vec<String> {
     }
 }
 
-const DONE: [Col; 4] = [
+const DONE: [Col; 5] = [
     col("When", Cell::Time),
     col("Title", Cell::Title),
+    col("Size", Cell::Size),
     col("Sonar", Cell::Pill),
     col("Commit", Cell::Hash),
 ];
@@ -103,9 +105,14 @@ fn done(ui: &mut Ui, b: &mut Board, l: &Lane) {
     let rows = all
         .iter()
         .map(|x| Row {
-            cells: vec![x.day.clone(), x.title.clone(), x.sonar.clone(), x.sha.clone()],
+            cells: vec![x.day.clone(), x.title.clone(), x.size.clone(), x.sonar.clone(), x.sha.clone()],
             title: x.title.clone(),
-            more: if x.md.is_empty() { vec![NO_TEXT.into()] } else { vec![] },
+            vip: x.vip,
+            more: [
+                if x.vip { vec!["Built first as VIP: past the usage gate.".to_string()] } else { vec![] },
+                if x.md.is_empty() { vec![NO_TEXT.into()] } else { vec![] },
+            ]
+            .concat(),
             md: x.md.clone(),
             link: None,
             ..Row::default()

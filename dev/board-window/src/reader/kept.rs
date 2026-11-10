@@ -20,6 +20,8 @@ pub struct Kept {
     pub(crate) asks: HashMap<String, String>,
     /// The first release tag that holds a commit, by the commit: a tag found never changes (landed.rs)
     pub(crate) tags: HashMap<String, String>,
+    /// A file of a queue commit (git show), by "<commit>:<path>": a commit never changes; None for one it does not have (done.rs)
+    pub(crate) shown: HashMap<String, Option<String>>,
 }
 
 impl Kept {

@@ -86,6 +86,7 @@ const FIELDS = {
   parked: maybe(isWhy, '{at, why}'),
   cut: maybe(isWhy, '{at, why}'),
   done: maybe(isDone, '{sha?, version?}, one at least'),
+  vip: maybe(isTrue, 'only true'),                    // built first as a VIP: Done shows its tag
 }
 type Fields = typeof FIELDS
 type Of<S> = S extends { is: Guard<infer T> } ? T : never

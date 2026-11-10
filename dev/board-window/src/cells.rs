@@ -118,6 +118,14 @@ pub fn show_cell(ui: &mut Ui, kind: Cell, words: &str, r: &Row, faded: bool) -> 
             pill(ui, words, pill_tone(words), false);
         }
         Cell::Pill => {}
+        Cell::Size => {
+            if !words.is_empty() {
+                pill(ui, words, pill_tone(words), false);
+            }
+            if r.vip {
+                pill(ui, "VIP", Tone::Vip, false);
+            }
+        }
         Cell::Quiet => {
             cut_here(ui, words, regular(BODY), fade(TEXT2, faded));
         }

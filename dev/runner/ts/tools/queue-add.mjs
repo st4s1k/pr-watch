@@ -13,6 +13,10 @@
 // words, Spec: ...); one the runner could not read is refused with why. The place is counted on the folder as the runner
 // will see it: the order is the one of every list (devboard/hooks/reader/order.ts; Pinned items, then the rule: by turns
 // over size, S S S M M L, from the list's saved turn; Placed last at the bottom). Prints the place and its neighbours.
+//
+// After the add is saved, one short Sonnet session reads the queued items of the lane that name the same files and answers
+// whether the new item folds with them (queueadd.ts propose): the fold command is printed for the maintainer's yes (queuedir fold).
+// The add comes first: with no answer, a Pause or no program the item stays queued alone. A runner's own add (QUEUE_BY) and a runner's session (QUEUE_NO_FOLD) ask nobody.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ymdhm } from '../../../devboard/hooks/reader/clock.ts'
@@ -21,7 +25,8 @@ import { keyed, laneBy } from '../../../devboard/hooks/reader/lanetable.ts'
 import { order, queued, rank } from '../../../devboard/hooks/reader/order.ts'
 import { place } from '../groomsort.ts'
 import { pyRepr } from '../pyform.ts'
-import { NOUN, placeLine, title, withRecord } from '../queueadd.ts'
+import { NOUN, placeLine, propose, title, withRecord } from '../queueadd.ts'
+import { proposeWorld } from '../queueaddworld.mjs'
 import * as queuedir from '../queuedir.mjs'
 import { noDots, titleOf } from '../queuedir.ts'
 import { cut, laneOf, TAG, unbulleted, unconfirmed, unreadable } from '../queuefile.ts'
@@ -76,7 +81,7 @@ function laneFlag(args) {
 // An item as a file in dev/queue/<lane>/: its Queued: line written, its place counted on the files as the runner will
 // read them (the saved turn), committed and pushed on the `queue` branch; the place printed. Exit status
 const stateOf = (lane) => laneBy('folder', lane)?.state ?? lane      // the lane's name in queue-turns.json and NOUN (lanetable.ts)
-function addFolder(lane, name, text, dry) {
+async function addFolder(lane, name, text, dry) {
   if (queued(text) === null) text += `\nQueued: ${ymdhm(new Date())}`
   if (!queuedir.ensure()) return fail('not queued: the queue folder dev/queue is not there (see queue.log)')
   const found = queuedir.items(lane)
@@ -95,6 +100,7 @@ function addFolder(lane, name, text, dry) {
   })
   if (isRefused(got)) return fail(`not queued: ${got.refused}`)
   console.log(`wrote ${join('dev', 'queue', lane, got + '.json')}`)
+  if (!process.env.QUEUE_BY && !process.env.QUEUE_NO_FOLD) await propose(proposeWorld(f, lane), lane, got, text)   // a runner's own add asks nobody; the item is queued alone whatever comes back
   return 0
 }
 
@@ -104,7 +110,7 @@ const fail = (line) => {
 }
 
 // The whole add, as the command line has it: its exit status
-export function queueAdd(argv) {
+export async function queueAdd(argv) {
   const flagged = laneFlag(argv)
   if (!flagged) return 2
   const [rest, lane] = flagged
@@ -133,7 +139,7 @@ export function queueAdd(argv) {
     return 0
   }
   if (rank(text) === null) return fail(`no *(size · kind)* tag in: ${cut(text, 80)}`)
-  return addFolder(to, name, text, dry)
+  return await addFolder(to, name, text, dry)
 }
 
 export const main = (args) => queueAdd(args)

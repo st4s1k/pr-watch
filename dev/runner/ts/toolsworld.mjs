@@ -131,7 +131,8 @@ export function toolsWorld(f) {
     takeOld: (name) => {                            // through queue-add; its why is its last line on stderr
       const dir = join(t, 'inbox', 'tools')
       const ran = spawnSync(process.execPath, ['--no-warnings', join(dirname(fileURLToPath(import.meta.url)), 'cli.mjs'),
-        'queue-add', name.replace(/\.item$/, ''), join(dir, name), '--lane', 'tools'], { encoding: 'utf8' })
+        'queue-add', name.replace(/\.item$/, ''), join(dir, name), '--lane', 'tools'],
+        { encoding: 'utf8', env: { ...process.env, QUEUE_NO_FOLD: '1' } })   // a runner's add asks no fold question
       const why = ran.status === 0 ? '' : firstLine((ran.stderr ?? '').trim().split('\n').pop() ?? '') || 'queue-add failed'
       mkdirSync(join(dir, 'done'), { recursive: true })
       renameSync(join(dir, name), join(dir, 'done', why ? name + '.failed' : name))

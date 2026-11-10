@@ -247,3 +247,31 @@ fn a_failed_git_read_shows_red_and_counts() {
     assert_eq!(common::read_row(&mut h), "5 read problems"); // Status's Read row
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_done_item_shows_its_size_and_its_vip_mark_and_one_with_neither_shows_blank() {
+    let r = Repo::new("size-vip");
+    let a7 = r.a[..7].to_string();
+    r.queue(&format!("done: Big ({a7})"), &[("done/tools/big.json", "{}")], 30);
+    r.queue(&format!("done: Plain ({a7})"), &[("done/tools/plain.json", "{}")], 20);
+    fs::create_dir_all(r.tools().join("queue/done/tools")).unwrap();
+    fs::write(r.tools().join("queue/done/tools/big.json"), "{\"size\": \"M\", \"vip\": true, \"content\": []}").unwrap();
+    fs::write(r.tools().join("queue/done/tools/plain.json"), "{\"content\": []}").unwrap();
+    let rows = r.rows("tools");
+    assert_eq!((rows[1].size.as_str(), rows[1].vip), ("M", true));
+    assert_eq!((rows[0].size.as_str(), rows[0].vip), ("", false));
+}
+
+#[test]
+fn a_shipped_item_gone_from_the_disk_is_read_from_its_done_commit() {
+    let r = Repo::new("shipped");
+    let a7 = r.a[..7].to_string();
+    let item = "{\"size\": \"L\", \"vip\": true, \"content\": [\"items/x.md\"]}";
+    r.queue(&format!("done: X ({a7})"), &[("done/tools/x.json", item), ("items/x.md", "Why: x.\n")], 30);
+    git(&r.dir, &ago(5), &["rm", "-q", "done/tools/x.json", "items/x.md"]);
+    git(&r.dir, &ago(5), &["commit", "-q", "-m", "shipped: X"]);
+    git(&r.dir, &ago(0), &["update-ref", "refs/remotes/origin/queue", "refs/heads/queue"]);
+    let rows = r.rows("tools");
+    assert_eq!(titles(&rows), ["X"], "the shipped commit is no row");
+    assert_eq!((rows[0].size.as_str(), rows[0].vip, rows[0].md.as_str()), ("L", true, "Why: x."));
+}

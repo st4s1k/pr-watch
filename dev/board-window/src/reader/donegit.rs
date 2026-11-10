@@ -4,9 +4,10 @@ use super::holds::iso;
 use std::path::Path;
 use std::process::Command;
 
-/// What a done or part commit on the queue branch says: its time, its title, the main commit it names and the first
-/// .json file it touched
+/// What a done or part commit on the queue branch says: the queue commit itself, its time, its title, the main commit it
+/// names and the first .json file it touched
 pub struct Commit {
+    pub queue: String,
     pub at: jiff::Timestamp,
     pub title: String,
     pub sha: String,
@@ -44,13 +45,14 @@ pub fn queue_commits(repo: &Path, id: &str) -> Result<Vec<Commit>, String> {
     let (done, open) = (format!(":(top)done/{id}"), format!(":(top){id}"));
     let log = git(
         repo,
-        &["log", "queue", "origin/queue", "--name-only", "--format=%x00%cI%x09%s", "--", &done, &open],
+        &["log", "queue", "origin/queue", "--name-only", "--format=%x00%H%x09%cI%x09%s", "--", &done, &open],
         "git log of the queue branch",
     )?;
     let mut out = vec![];
     for record in log.split('\0').skip(1) {
         let mut lines = record.lines();
-        let (time, said) = lines.next().unwrap_or("").split_once('\t').unwrap_or_default();
+        let mut head = lines.next().unwrap_or("").splitn(3, '\t');
+        let (queue, time, said) = (head.next().unwrap_or(""), head.next().unwrap_or(""), head.next().unwrap_or(""));
         let Some((title, sha)) = subject(said) else {
             continue;
         };
@@ -58,7 +60,7 @@ pub fn queue_commits(repo: &Path, id: &str) -> Result<Vec<Commit>, String> {
             .parse::<jiff::Timestamp>()
             .map_err(|_| format!("the time of {sha}'s commit does not read: \"{time}\""))?;
         let file = lines.find(|l| l.ends_with(".json")).unwrap_or("").to_string();
-        out.push(Commit { at, title: title.to_string(), sha: sha.to_string(), file });
+        out.push(Commit { queue: queue.to_string(), at, title: title.to_string(), sha: sha.to_string(), file });
     }
     Ok(out)
 }

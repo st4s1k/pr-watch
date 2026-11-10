@@ -42,7 +42,8 @@ pub fn head_cell(ui: &Ui) {
 pub enum Cell {
     Number, // a row's place, right-aligned and faint
     Title,  // the words that matter, the widest column
-    Pill,   // a short mark: a size, Sonar's word
+    Pill,   // a short mark: Sonar's word
+    Size,   // an item's size as a pill, then a VIP pill on a VIP row (the maintainer, 2026-11-08: a VIP tag everywhere)
     Quiet,  // what explains the row
     Time,   // when, faint
     Hash,   // a sha, in the system's monospace

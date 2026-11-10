@@ -204,6 +204,18 @@ the personal and company strings of `tests/strings.sh` put out of it (`runner/ts
 A need is `Needs: item <id> done`. `Needs: item <id>#<N> done` waits for part N of an item built in parts.
 `queue-add` refuses an N above the item's parts. A need on the whole item beside it wins.
 
+After the add is saved, queue-add asks one short Sonnet session a question. Does the new item fold with the queued
+items of its lane that name the same files? A building item is left out. It prints "queued alone", or the fold it proposes
+and the command for the maintainer's yes. That command is `run-queue.sh queuedir fold <lane> <size> "<title>" <id> <id>...`.
+It writes one new item with the parts' text files in order and the earliest queued time. The needs on a part move to the
+fold. A building part is refused. A Pause skips the question, and a runner's own add and its sessions' (QUEUE_BY, QUEUE_NO_FOLD) ask none. The item stays
+queued alone whatever comes back.
+
+When an item ships, `queuedir done` moves it to `done/<lane>/`. A second commit (`shipped:`) then takes its files off the
+disk. Git keeps them in the done commit, where the board's Done reads its size and VIP tag. The same commit frees what waited
+for the item: its id leaves the Needs of every queued, later and parked item. A later or parked item left with no need goes
+back in the queue.
+
 `run-queue.sh overlap <item>` lists the queued items that name the same files. The groom session runs it for each new
 item and folds it with one it names only when both change the same code for the same goal, or ask the same thing. A file both only name (run-queue.sh, README, DECISIONS, CHANGELOG, a mod.rs, lib.rs or main.rs list) is no reason. Items linked by Needs stay apart. `queue-add` asks for no `Speeds:` line; the comfort check ended on 2026-11-07 (DECISIONS: "the hold has ended, so queue-add asks for no \"Speeds:\" line and comfort no longer goes to `later/` by default").
 
@@ -313,6 +325,8 @@ A VIP waits for the items it needs. Each item it needs counts as VIP too, all th
 2026-11-03: "if an item has dependecies, and becomes vip, it's deps become vip, and their deps become vip and so on").
 The queue is read, and the lift is worked out then. It is never written as marks. Unmark the top item and its needs go
 back to their places (`runner/ts/vipneeds.ts`, `board-window/src/reader/vipneeds.rs`).
+The mark stays until the item ships. Then `queuedir done` drops it and writes `"vip": true` into the done file, so Done keeps a VIP tag
+(the maintainer, 2026-11-08: "a VIP tag everywhere").
 A need may be `<id>#<N>`: it is met once part N of that item is built, and the lift stops then (2026-11-09).
 
 ## The tests runner (2026-10-22)
@@ -349,7 +363,7 @@ lane's Pause and Stop after. `"refactor": {"builders": 1}` in `state/sessions.js
 
 A fold (an item with 2 or more part files) is built whole, as one commit. Its build runs `run-queue.sh part-built <N> <words>`
 after each part (the build prompt says so); that is one line in queue.log. In flight then says "part 3 of 7: <words>" while
-it builds and, after its check, "6 of 7 pass · part 4 fails: <test>" (a test no part file names: "fails outside the parts").
+it builds. The fold's `start:` line may be in yesterday's archived log, so `part-built` reads the kept days too. After its check it says "6 of 7 pass · part 4 fails: <test>" (a test no part file names: "fails outside the parts").
 
 ## The tools runner (2026-10-07)
 

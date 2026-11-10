@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A review looks for WORK.md with `find`
+
+- **Fixed** The pr-review skill now tells a review to look for `WORK.md` with
+  `find <tickets_dir>/<service> -name WORK.md`. Two lines still said "the Glob tool, never `ls` or `find`", and a
+  review session has no Glob tool.
+- **Fixed** The skill's closing checklist says the same: `find` or the Glob tool, never `ls`.
+
 ## v1.338.7 · 2026-11-10
 
 ### `updates` no longer depends on the check loop

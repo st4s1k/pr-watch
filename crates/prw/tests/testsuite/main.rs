@@ -96,6 +96,7 @@ mod open_shows_draft;
 mod owners;
 mod page_rules;
 mod pages;
+mod phone_switch;
 mod post_not_changed;
 mod pr_ask;
 mod pr_fix;

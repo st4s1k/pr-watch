@@ -7,7 +7,7 @@ use std::net::TcpStream;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use common::server::{request, Server};
+use common::server::{request, stops_listening, Server};
 use common::shape::reads;
 use common::PRW;
 use serde_json::{json, Value};
@@ -259,7 +259,7 @@ fn phone(s: &Sandbox) {
     );
     let off = server.api("POST", "/api/phone", &json!({"on": false}));
     assert_eq!(off.json()["phone"]["status"], "off");
-    assert!(TcpStream::connect(&to).is_err(), "the listener is stopped");
+    assert!(stops_listening(&to), "the listener is stopped");
     server.stop();
 }
 

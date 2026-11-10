@@ -201,6 +201,19 @@ pub fn request(
     }
 }
 
+/// Whether nothing listens at `to` any more, within 5 s: a listener told to stop is gone a moment after the answer
+/// that says so.
+pub fn stops_listening(to: &str) -> bool {
+    let ends = std::time::Instant::now() + Duration::from_secs(5);
+    while TcpStream::connect(to).is_ok() {
+        if std::time::Instant::now() >= ends {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    true
+}
+
 /// An answer that does not end: the head at once, then the body as it comes.
 pub struct Stream {
     pub head: String,

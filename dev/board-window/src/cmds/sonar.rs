@@ -2,7 +2,8 @@
 // cannot be, and the one line it prints says why (Docker not running, no SonarQube container, the start failed, not up in
 // 3 min). A stopped `sonarqube` container (a Docker restart does that) is started and waited for, the maintainer
 // 2026-10-27: "not the stopped container, it's easily startable"; then it prints "sonar: started its stopped container" on
-// stderr. SONAR_WAIT and SONAR_POLL (seconds) are for the tests. `sonar-rescan` is sonarscan.rs.
+// stderr, after it removes the leftover mcp/sonarqube containers (they ate the Docker VM memory and OOM-killed the server);
+// a server that never comes up after an OOM kill says "Docker memory". SONAR_WAIT and SONAR_POLL (seconds) are for the tests. `sonar-rescan` is sonarscan.rs.
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -13,6 +14,8 @@ pub trait Up {
     fn status_up(&self) -> bool; // the server's status page says UP
     fn running(&self) -> Option<bool>; // the sonarqube container runs; none when there is none
     fn start(&self) -> bool;
+    fn clear_mcp(&self); // removes the leftover mcp/sonarqube containers: they eat the Docker VM memory
+    fn killed(&self) -> bool; // the sonarqube container was killed for lack of memory
     fn sleep(&self, secs: u64);
 }
 
@@ -27,6 +30,7 @@ pub fn up(w: &dyn Up, wait: u64, poll: u64) -> Result<bool, String> {
     }
     let running = w.running().ok_or("no SonarQube container")?;
     if !running {
+        w.clear_mcp(); // before the start, so Elasticsearch has room
         if !w.start() {
             return Err("SonarQube container did not start".into());
         }
@@ -40,6 +44,9 @@ pub fn up(w: &dyn Up, wait: u64, poll: u64) -> Result<bool, String> {
         }
         w.sleep(poll); // running but not UP yet (just started, or still starting): wait
         waited += poll;
+    }
+    if w.killed() {
+        return Err("Docker memory: SonarQube was killed for lack of memory".into());
     }
     Err(format!("SonarQube not up after {} min", wait / 60))
 }
@@ -68,6 +75,15 @@ impl Up for Real {
     }
     fn start(&self) -> bool {
         Self::docker(&["start", "sonarqube"]).is_some()
+    }
+    fn clear_mcp(&self) {
+        let ids = Self::docker(&["ps", "-aq", "--filter", "ancestor=mcp/sonarqube"]).unwrap_or_default(); // never the sonarqube server
+        for id in ids.split_whitespace() {
+            Self::docker(&["rm", "-f", id]);
+        }
+    }
+    fn killed(&self) -> bool {
+        Self::docker(&["inspect", "-f", "{{.State.OOMKilled}}", "sonarqube"]).is_some_and(|s| s == "true")
     }
     fn sleep(&self, secs: u64) {
         std::thread::sleep(Duration::from_secs(secs));
@@ -106,6 +122,7 @@ mod tests {
     /// docker and the server as made up: the server comes up `after` waits once the container runs (None: never)
     struct Made {
         docker: bool,
+        oom: bool,
         container: Option<bool>,
         starts: bool,
         up_at_start: bool,
@@ -116,7 +133,7 @@ mod tests {
     }
 
     fn made() -> Made {
-        Made { docker: true, container: Some(false), starts: true, up_at_start: false, after: Some(0), started: Cell::new(false), waits: Cell::new(0), calls: RefCell::new(vec![]) }
+        Made { docker: true, oom: false, container: Some(false), starts: true, up_at_start: false, after: Some(0), started: Cell::new(false), waits: Cell::new(0), calls: RefCell::new(vec![]) }
     }
 
     impl Up for Made {
@@ -134,6 +151,12 @@ mod tests {
             self.started.set(self.starts);
             self.starts
         }
+        fn clear_mcp(&self) {
+            self.calls.borrow_mut().push("clear");
+        }
+        fn killed(&self) -> bool {
+            self.oom
+        }
         fn sleep(&self, _: u64) {
             self.waits.set(self.waits.get() + 1);
         }
@@ -143,8 +166,14 @@ mod tests {
     fn a_stopped_container_is_started_and_waited_for() {
         let w = Made { after: Some(1), ..made() };
         assert_eq!(up(&w, 2, 1), Ok(true));
-        assert_eq!(*w.calls.borrow(), ["start"]);
+        assert_eq!(*w.calls.borrow(), ["clear", "start"]); // the leftovers go first
         assert_eq!(w.waits.get(), 1);
+    }
+
+    #[test]
+    fn a_killed_container_that_never_comes_up_says_docker_memory() {
+        let w = Made { after: None, oom: true, ..made() };
+        assert_eq!(up(&w, 2, 1), Err("Docker memory: SonarQube was killed for lack of memory".into()));
     }
 
     #[test]

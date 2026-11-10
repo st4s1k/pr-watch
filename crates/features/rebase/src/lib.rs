@@ -14,7 +14,6 @@ pub mod act;
 mod attempt;
 mod carry;
 pub mod conflict;
-mod github;
 mod guards;
 mod linemap;
 mod note;

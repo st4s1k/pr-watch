@@ -12,6 +12,7 @@ pub mod fold;
 pub mod footer;
 pub mod gh;
 pub mod git;
+pub mod github;
 pub mod home;
 pub mod html;
 pub mod jira;

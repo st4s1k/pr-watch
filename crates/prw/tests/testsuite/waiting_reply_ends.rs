@@ -274,8 +274,9 @@ fn note_posts(s: &Sandbox) -> usize {
 fn note_pushed(s: &Sandbox, take_it: bool) -> String {
     s.config(CONFIG);
     let remote = remote(s);
-    let no = json!({"args": ["api", "-X", "POST"], "has": [NOTE_POST], "stdout": "", "stderr": "HTTP 502", "code": 1});
-    let yes = answer(&["api", "-X", "POST"], &[NOTE_POST], "{}".into());
+    let no =
+        json!({"args": ["api"], "has": [NOTE_POST], "stdout": "", "stderr": "HTTP 502", "code": 1});
+    let yes = answer(&["api"], &[NOTE_POST], "{}".into());
     s.world(&json!({"answers": [if take_it { yes } else { no }]}).to_string());
     send(s, vec![picture(&remote.head, json!({}))]);
     stage(s, "fix.txt", "the fix\n");
@@ -306,7 +307,7 @@ fn a_failed_note_post_keeps_the_note_and_the_next_check_posts_it_once() {
         1
     );
 
-    let yes = answer(&["api", "-X", "POST"], &[NOTE_POST], "{}".into());
+    let yes = answer(&["api"], &[NOTE_POST], "{}".into());
     let mut world = common::ghworld::before_a_push(&[167]);
     world.insert(0, yes);
     let mine = common::ghworld::mine(167, (&head, common::gitworld::BRANCH, "main"), "clean");

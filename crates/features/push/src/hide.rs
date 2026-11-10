@@ -3,44 +3,17 @@
 //! each kind only the newest stays shown; when the PR merges, all of them go. A note with no marker is never hidden
 //! (a fix note, a reply, anything a person wrote), except an old rebase note from before the marker, which is known by
 //! the exact start of its words.
-use std::time::Duration;
-
 use prw_core::footer;
-use prw_core::gh::{Failed, Gh};
+use prw_core::github::Github;
 use prw_core::settings::Repo;
 use serde_json::Value;
 
-const LIMIT: Duration = Duration::from_secs(60);
 const KINDS: [&str; 3] = ["rebase", "progress", "lock"];
-const MINIMIZE: &str = "mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { minimizedComment { isMinimized } } }";
 const COMMENTS: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { comments(last: 100) { nodes { id createdAt body isMinimized author { login } } } } } }";
 
 /// Fold the comment or review with this node id away as outdated.
 pub fn minimize(repo: &Repo, node: &str) -> Result<(), String> {
-    call(
-        repo,
-        &[
-            "api",
-            "graphql",
-            "-f",
-            &format!("query={MINIMIZE}"),
-            "-f",
-            &format!("id={node}"),
-        ],
-    )
-    .map(drop)
-}
-
-#[allow(clippy::disallowed_methods)] // stray until github-owner
-fn call(repo: &Repo, args: &[&str]) -> Result<String, String> {
-    let args: Vec<String> = args.iter().map(ToString::to_string).collect();
-    Gh::find()?
-        .call(&repo.host, &args, LIMIT)
-        .map(|reply| reply.out)
-        .map_err(|failed| match failed {
-            Failed::TimedOut => "gh did not answer in time".into(),
-            Failed::Said(why) => why,
-        })
+    Github::find()?.minimize(repo, node).landed().map(drop)
 }
 
 /// The kind of a note: the marker line it carries, or for a rebase note from before the marker, the start of its words.
@@ -89,7 +62,8 @@ pub fn outdated(comments: &[Value], me: &str, merged: bool) -> Vec<String> {
 /// The PR merged: fold away every note of PR Watch's kinds on it (one read of its comments).
 pub fn after_merge(repo: &Repo, number: u64) -> Result<(), String> {
     let (owner, name) = repo.repo.split_once('/').unwrap_or_default();
-    let out = call(
+    let github = Github::find()?;
+    let out = github.read(
         repo,
         &[
             "api",
@@ -108,7 +82,7 @@ pub fn after_merge(repo: &Repo, number: u64) -> Result<(), String> {
         serde_json::from_str(&out).map_err(|why| format!("GitHub's comments: {why}"))?;
     let nodes = data["data"]["repository"]["pullRequest"]["comments"]["nodes"].as_array();
     for id in outdated(nodes.map_or(&[], Vec::as_slice), &repo.me, true) {
-        minimize(repo, &id)?;
+        github.minimize(repo, &id).landed()?;
     }
     Ok(())
 }
@@ -143,7 +117,8 @@ pub fn old_reviews(reviews: &[Value], me: &str, lock: &str) -> Vec<String> {
 /// of its reviews; a fold GitHub refuses is an Err for the caller to log, and the pass goes on.
 pub fn fold_old_reviews(repo: &Repo, number: u64, lock: &str) -> Result<(), String> {
     let (owner, name) = repo.repo.split_once('/').unwrap_or_default();
-    let out = call(
+    let github = Github::find()?;
+    let out = github.read(
         repo,
         &[
             "api",
@@ -162,7 +137,7 @@ pub fn fold_old_reviews(repo: &Repo, number: u64, lock: &str) -> Result<(), Stri
         serde_json::from_str(&out).map_err(|why| format!("GitHub's reviews: {why}"))?;
     let nodes = data["data"]["repository"]["pullRequest"]["reviews"]["nodes"].as_array();
     for id in old_reviews(nodes.map_or(&[], Vec::as_slice), &repo.me, lock) {
-        minimize(repo, &id)?;
+        github.minimize(repo, &id).landed()?;
     }
     Ok(())
 }

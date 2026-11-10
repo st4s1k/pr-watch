@@ -13,6 +13,7 @@ use crate::icons::Icon;
 use crate::parts::{cut, grid, pill, quiet, row};
 use crate::read::{holds, runner_session, Lane};
 use crate::reader::flight::{By, Flight, InFlight};
+use crate::reader::partsrow::PartsRow;
 use crate::reader::queue::QueueRow;
 use crate::reader::sessions::RunnerSession;
 use crate::reader::shipping::StageState;
@@ -164,6 +165,9 @@ fn item(ui: &mut Ui, key: &str, f: &Flight, unit: Option<f64>, web: &str, sessio
             pill(ui, f.size.map_or("–", |s| s.word()), Tone::Plain, false);
             ui.label(RichText::new(f.kind.as_ref().map_or("", |k| k.word())).color(TEXT2));
         });
+        if let Some(p) = &f.parts {
+            row(ui, "Parts", |ui| parts_row(ui, p, web));
+        }
         row(ui, "Commit", |ui| {
             ui.add(Icon::Commit.image(16.0, TEXT3));
             match commit(web, f.pushed.as_deref().unwrap_or("")) {
@@ -222,12 +226,17 @@ fn item(ui: &mut Ui, key: &str, f: &Flight, unit: Option<f64>, web: &str, sessio
             if !value.trim().is_empty() {
                 ui.label(RichText::new(value.trim()).color(if s.stuck { AMBER } else { TEXT2 }));
             }
+            // a running Build says its session's last step, amber once it is quiet
+            let (detail, silent) = match &f.step {
+                Some(step) if s.name == StageName::Build && s.state == StageState::Running && !s.stuck => step.line(),
+                _ => (s.detail.clone(), false),
+            };
             let say = match s.state {
                 StageState::Failed => RED,
-                _ if s.stuck => AMBER,
+                _ if s.stuck || silent => AMBER,
                 _ => TEXT3,
             };
-            cut(ui, &s.detail, regular(SMALL), say);
+            cut(ui, &detail, regular(SMALL), say);
             });
             if let Some(words) = hover {
                 cell.response.on_hover_text(words);
@@ -235,6 +244,26 @@ fn item(ui: &mut Ui, key: &str, f: &Flight, unit: Option<f64>, web: &str, sessio
         }
     });
     pressed
+}
+
+/// The Parts row of an item built in parts: the part in hand, then its slice and its last push today, that push's commit a
+/// link as on the Commit row, and today's pushes
+fn parts_row(ui: &mut Ui, p: &PartsRow, web: &str) {
+    let (head, before, after) = p.words();
+    let said = |ui: &mut Ui, words: &str| {
+        if !words.is_empty() {
+            ui.label(RichText::new(words.trim_start()).color(TEXT3));
+        }
+    };
+    ui.label(RichText::new(head).font(semibold(BODY)).color(TEXT));
+    said(ui, &before);
+    if let Some((_, sha)) = &p.last_push {
+        match commit(web, sha) {
+            Some(url) => web_link(ui, sha, &url),
+            None => said(ui, sha),
+        }
+    }
+    said(ui, &after);
 }
 
 /// A stage's mark and its colour: done a green check, running a spinner (amber when stuck), waiting a grey dashed circle, failed

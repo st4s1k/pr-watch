@@ -33,7 +33,7 @@ pub struct Lanes {
 
 /// A runner session of a lane ("" is the feature runner's), with its newest step
 pub fn session(lane: &str, label: &str, pid: &str, minutes: u64, step: &str) -> RunnerSession {
-    RunnerSession { label: label.into(), pid: pid.into(), minutes, lane: lane.into(), cost: Ok(Cost::Units(0.59)), runs_on: Err("not read".into()), step: step.into() }
+    RunnerSession { label: label.into(), pid: pid.into(), minutes, lane: lane.into(), cost: Ok(Cost::Units(0.59)), runs_on: Err("not read".into()), step: step.into(), step_words: String::new(), step_at: None }
 }
 
 impl Lanes {

@@ -10,7 +10,9 @@ use super::hang::{self, Note};
 use super::holds::Holds;
 use super::items::{self, dots_off, Kind, Size};
 use super::lanes::stamp_at;
+use super::laststep::LastStep;
 use super::parts;
+use super::partsrow::PartsRow;
 use super::procs::Proc;
 use super::runner::{self, Runner};
 use super::sessions::{Cost, Sessions};
@@ -58,6 +60,12 @@ pub struct Flight {
     /// The logs of the check, each a step's word and its path under the tools folder: the Check opens them (checklog.rs)
     #[serde(default)]
     pub check_logs: Vec<(String, String)>,
+    /// The Tools lane's: the Parts row of an item built in parts (partsrow.rs)
+    #[serde(default)]
+    pub parts: Option<PartsRow>,
+    /// The Tools lane's: its build session's last step, the line under Build (laststep.rs)
+    #[serde(default)]
+    pub step: Option<LastStep>,
 }
 
 /// The logs a lane's check writes for the commit `commit` (7 letters), in the order its steps run
@@ -249,5 +257,7 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
         release_eta: hm(c.now + SignedDuration::from_secs_f64(((expected - b.minutes as f64).max(0.0) + u.push + u.release) * 60.0)),
         vip,
         check_logs: vec![],
+        parts: None,
+        step: None,
     })
 }

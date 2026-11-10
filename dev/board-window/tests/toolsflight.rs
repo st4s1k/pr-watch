@@ -6,6 +6,7 @@ mod common;
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::flight::{By, Flight, InFlight};
 use prw_dev::reader::items::{Kind, Size};
+use prw_dev::reader::laststep::LastStep;
 use prw_dev::reader::queue::{self, Prices};
 use prw_dev::reader::runner::Runner;
 use prw_dev::reader::sessions::Sessions;
@@ -26,8 +27,22 @@ fn world(name: &str, record: Value) -> Tools {
 
 /// The In flight of the Tools lane at 10:30
 fn flight_of(t: &Tools, sessions: &Sessions, built: &[Built]) -> Result<InFlight, String> {
+    flight_with(t, sessions, built, &[])
+}
+
+/// The same with the Tools lane's lines of queue.log
+fn flight_with(t: &Tools, sessions: &Sessions, built: &[Built], log: &[&str]) -> Result<InFlight, String> {
     let record = tools::record(&mut Kept::default(), &t.path().join("state"));
-    tools::read(&mut Kept::default(), t.path(), &record, sessions, built, at("2026-10-30 10:30"))
+    let lines: Vec<String> = log.iter().map(|l| l.to_string()).collect();
+    tools::read(&mut Kept::default(), t.path(), &record, sessions, built, &lines, at("2026-10-30 10:30"))
+}
+
+/// The Parts row of the item in flight as one line, with these lines of queue.log; none when it has no row
+fn parts_row(t: &Tools, log: &[&str]) -> Option<String> {
+    match flight_with(t, &Sessions::default(), &[], log) {
+        Ok(InFlight::Item(f)) => f.parts.map(|p| p.line()),
+        other => panic!("no item in flight: {other:?}"),
+    }
 }
 
 fn item_of(t: &Tools) -> Flight {
@@ -88,6 +103,69 @@ fn a_record_at_merge_shows_merge_held_with_no_counter_and_the_item_out_of_the_qu
     t.file("state/tools-flight.json", &json!({"item": "The tool.", "stage": "live", "since": "2026-10-30T10:00:00", "at": {"live": "2026-10-30T10:25:00"}}).to_string());
     assert_eq!(words(&item_of(&t).stages[3]), (Held, "–", "", "after the runners' restart"));
     assert_eq!(queue_of(&t).len(), 1);
+}
+
+#[test]
+fn times_of_the_slice_before_do_not_end_this_build() {
+    // a new slice of an item built in parts: its check, merge and live times are the slice before's, older than this build
+    let record = json!({"item": "The tool.", "stage": "build", "since": "2026-10-30T10:04:00",
+        "at": {"build": "2026-10-30T10:04:00", "check": "2026-10-30T09:40:00", "merge": "2026-10-30T09:48:00", "live": "2026-10-30T09:48:00"}});
+    let f = item_of(&world("slice", record));
+    assert_eq!(words(&f.stages[0]), (Running, "26", "min", "being built"), "its real minutes, never 0");
+    assert_eq!(f.since, "10:04", "the head's time is the one Build counts from");
+}
+
+#[test]
+fn an_item_built_in_parts_has_a_parts_row_with_its_pushes_of_today() {
+    let t = world("parts", json!({"item": "The tool.", "stage": "build", "since": "2026-10-30T10:04:00"}));
+    assert_eq!(parts_row(&t, &[]), None, "an item with no parts has no row");
+    t.file("queue/items/the-tool.md", "Built in 8 parts.\nPart 3 built 2026-10-29: the oak.\nPart 4, first slice built 2026-10-30: the elm.\n");
+    let log = [
+        "2026-10-29 23:10 start: The tool.",
+        "2026-10-29 23:50   pushed aaaaaaa to main",
+        "2026-10-30 08:00 start: Another tool.",
+        "2026-10-30 08:30   pushed bbbbbbb to main",
+        "2026-10-30 09:00 start: The tool.",
+        "2026-10-30 09:20   pushed ccccccc to main",
+        "2026-10-30 09:21   pushed the queue to origin",
+        "2026-10-30 09:30 start: The tool.",
+        "2026-10-30 09:48   pushed d4b4406 to main",
+    ];
+    assert_eq!(parts_row(&t, &log).as_deref(), Some("Part 4 of 8 · 2nd slice · last push 09:48 d4b4406 · 2 pushes today"));
+    assert_eq!(parts_row(&t, &log[..6]).as_deref(), Some("Part 4 of 8 · 2nd slice · last push 09:20 ccccccc · 1 push today"));
+    // no push of this item today: the row ends after the slice
+    assert_eq!(parts_row(&t, &log[..5]).as_deref(), Some("Part 4 of 8 · 2nd slice"));
+    // a part with no slice built yet leaves the slice out; an item that names no total leaves that out
+    t.file("queue/items/the-tool.md", "Built in 8 parts.\nPart 3 built 2026-10-29: the oak.\n");
+    assert_eq!(parts_row(&t, &[]).as_deref(), Some("Part 4 of 8"));
+    t.file("queue/items/the-tool.md", "Part 1 built 2026-10-29: the oak.\nPart 2, second slice built 2026-10-30: the elm.\n");
+    assert_eq!(parts_row(&t, &[]).as_deref(), Some("Part 2 · 3rd slice"));
+}
+
+#[test]
+fn build_says_its_sessions_last_step_and_how_long_ago_it_came() {
+    let t = world("step", json!({"item": "The tool.", "stage": "build", "since": "2026-10-30T10:04:00", "note": "building"}));
+    let step_of = |sessions: &Sessions| match flight_of(&t, sessions, &[]) {
+        Ok(InFlight::Item(f)) => f.step,
+        other => panic!("{other:?}"),
+    };
+    let mut running = Sessions { runner: vec![session("tools", "build", "401", 26, "10:29")], ..Sessions::default() };
+    assert_eq!(step_of(&running), None, "a session with no step yet: the note stays");
+    running.runner[0].step_words = "read items.rs".into();
+    running.runner[0].step_at = Some(at("2026-10-30 10:30").as_second() - 20);
+    assert_eq!(step_of(&running), Some(LastStep { words: "read items.rs".into(), age: 20 }));
+    running.runner[0].step_at = Some(at("2026-10-30 10:23").as_second());
+    assert_eq!(step_of(&running).map(|s| s.line()), Some(("quiet 7 min · read items.rs".to_string(), true)));
+    // paused: the quiet stops counting at the pause
+    t.file("state/holds.json", &json!({"paused": {"tools": "2026-10-30T10:25:00"}}).to_string());
+    assert_eq!(step_of(&running).map(|s| s.age), Some(120));
+    // another lane's session, or no build session: no step
+    running.runner[0].lane = "bugs".into();
+    assert_eq!(step_of(&running), None);
+    // past Build the card says the stage's own words
+    t.file("state/tools-flight.json", &json!({"item": "The tool.", "stage": "check", "since": "2026-10-30T10:20:00"}).to_string());
+    running.runner[0].lane = "tools".into();
+    assert_eq!(step_of(&running), None);
 }
 
 #[test]

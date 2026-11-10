@@ -16,7 +16,8 @@
 // names it. --failed: the check failed on WHAT ("tests", "type check") and a fix session is on it; the record keeps the
 // failure's time (failed.at) for the board, and only the call that names it (the next check call, or another stage, drops it).
 // Writes state/tools-flight.json (--to another file) whole: a temp file beside it, then a rename. Each stage keeps when it
-// began (at), so the board says how long each took.
+// began (at), so the board says how long each took. Build starts afresh at each slice of an item built in parts and again
+// when its build session begins: the times and the pauses of the slice before go, so Build never ends before it began.
 use super::files;
 use crate::reader::{items, Kept};
 use serde_json::{Map, Value};
@@ -24,6 +25,9 @@ use std::path::Path;
 
 pub const STAGES: [&str; 5] = ["build", "check", "merge", "live", "done"];
 pub const USAGE: &str = "tools-flight <stage> [--item TITLE] [--note WORDS] [--link URL] [--branch NAME] [--by hand|runner] [--if STAGE]";
+/// How the note of a build call starts when its build session begins (the runner's "building", "building again", after
+/// "planning"): Build counts from that call
+const SESSION: &str = "building";
 
 /// An item's title, size and kind
 pub type Found = (String, String, String);
@@ -91,7 +95,14 @@ pub fn moved(mut old: Map<String, Value>, args: &[String], find: &dyn Fn(&str) -
         return Moved::Refused("no item in flight: name it with --item".to_string());
     }
     let mut at = old.get("at").and_then(Value::as_object).cloned().unwrap_or_default();
-    if text(old.get("stage")) != stage {
+    let came = text(old.get("stage")) != stage;
+    // Build starts afresh when a slice begins (a move to build, or the item named again) and when its build session does
+    let afresh = stage == "build" && (came || !item.is_empty() || arg(args, "--note", "").starts_with(SESSION));
+    if afresh {
+        at.clear(); // the check, merge, live and done times left are the slice before's
+        old.remove("held"); // and so is the time a pause held it
+    }
+    if came || afresh {
         at.insert(stage.to_string(), when.into());
     } else if !at.contains_key(stage) {
         let since = old.get("since").filter(|s| truthy(Some(s))).cloned(); // the same stage again: a new note, the same start

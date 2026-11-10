@@ -69,6 +69,44 @@ fn each_stage_keeps_when_it_began_and_no_temp_file_stays() {
     assert_eq!(run(&tools, &file, &["nope"]), 1);
 }
 
+/// The record after a call at `when`, from the record `old`
+fn after(old: &Value, words: &[&str], when: &str) -> Value {
+    let args: Vec<String> = words.iter().map(|w| w.to_string()).collect();
+    let find = |start: &str| (start.to_string(), String::new(), String::new());
+    match toolsflight::moved(old.as_object().cloned().unwrap_or_default(), &args, &find, when) {
+        toolsflight::Moved::Record(r) => Value::Object(r),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_move_to_build_clears_the_times_and_the_pauses_of_the_slice_before() {
+    // an item built in parts comes back for its next slice: the record still holds the last slice's stages
+    let live = json!({"item": "The oak", "stage": "live", "since": "2026-10-30T09:48:00+02:00", "by": "runner", "held": {"build": 600, "check": 60},
+        "at": {"build": "2026-10-30T09:00:00+02:00", "check": "2026-10-30T09:40:00+02:00", "merge": "2026-10-30T09:48:00+02:00", "live": "2026-10-30T09:48:00+02:00", "done": "2026-10-29T20:00:00+02:00"}});
+    let r = after(&live, &["build", "--item", "The oak", "--branch", "tools/the-oak"], "2026-10-30T09:49:00+02:00");
+    assert_eq!(r["at"], json!({"build": "2026-10-30T09:49:00+02:00"}), "the check, merge, live and done times go");
+    assert_eq!((&r["since"], r.get("held")), (&json!("2026-10-30T09:49:00+02:00"), None));
+    // any other move keeps the times before it
+    let check = after(&r, &["check"], "2026-10-30T10:10:00+02:00");
+    assert_eq!(check["at"], json!({"build": "2026-10-30T09:49:00+02:00", "check": "2026-10-30T10:10:00+02:00"}));
+}
+
+#[test]
+fn build_counts_from_the_start_of_its_build_session() {
+    let (t49, t50, t54, t58) = ("2026-10-30T09:49:00+02:00", "2026-10-30T09:50:00+02:00", "2026-10-30T09:54:00+02:00", "2026-10-30T09:58:00+02:00");
+    let slice = after(&json!({}), &["build", "--item", "The oak"], t49);
+    let mut plan = after(&slice, &["build", "--note", "planning"], t50);
+    assert_eq!(plan["at"]["build"], t49, "while its plan session runs: the slice's start");
+    plan["held"] = json!({"build": 120}); // a pause held the plan session
+    let build = after(&plan, &["build", "--note", "building"], t54);
+    assert_eq!((&build["at"]["build"], &build["since"], build.get("held")), (&json!(t54), &json!(t54), None), "the build session began: Build counts from here");
+    let again = after(&build, &["build", "--note", "building again"], t58);
+    assert_eq!(again["at"]["build"], t58, "one more build session: its own start");
+    // the runner started again on the slice it was building: a new start, though the stage is the same
+    assert_eq!(after(&build, &["build", "--item", "The oak"], t58)["since"], t58);
+}
+
 #[test]
 fn by_is_kept_if_moves_only_from_the_named_stage_clear_ends_it() {
     let (tools, file) = world("by");

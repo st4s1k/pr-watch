@@ -65,7 +65,7 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   parts?(item: string): number                      // the item's part files (a fold: 2 or more; partbuilt.ts)
   claim?(item: string): boolean                     // the Refactor lane's two builders: false when the other builds or ships
                                                     // the item; true takes it (the next workAt leaves a refused one out)
-  // VIP (vip.ts): the lane's first mark while its item is in the queue and not being shipped; one item's mark gone
+  // VIP (vip.ts): the lane's first mark while its item is in the queue and not being shipped; one item's mark gone when its build ends with no READY (a shipped item's goes in queuedir done)
   vipItem?(): VipMark | null
   vipDone?(item: string): void
 }
@@ -97,7 +97,7 @@ const testNote = (lane: string, tests: string) => {
 const PART_NOTE = (part: string) => ' Its file in dev/queue/<lane>/ is read only. A part built: write the ' +
   'item\'s whole new text (title, tag, body, its "Built in <N> parts" and each "Part N built <date>: <what>" line, ' +
   `Pinned and Queued lines) to ${part}; the runner puts it in the item's file when your commit ships, and the item ` +
-  'stays queued. The last part writes no file: the item goes to dev/queue/done/ when it ships.'
+  'stays queued. The last part writes no file: the item leaves the queue when it ships.'
 
 // A fold's note: its parts are built in order as one commit, each one said by part-built (partbuilt.ts)
 export const foldNote = (parts: number) => parts < 2 ? '' :
@@ -202,7 +202,6 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       sha = moved
     }
     shipping = w.ship(sha, item, !!vipItem)
-    if (vipItem) w.vipDone?.(vipItem)               // its mark goes once it ships: a kept (held) build stays marked
     base = sha
     netWait = NET_WAIT
     return true

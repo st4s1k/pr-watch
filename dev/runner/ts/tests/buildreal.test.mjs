@@ -62,8 +62,10 @@ test('an item built from the queue folder on main, shipped beside; STOP ends the
   assert.ok(log.endsWith('stopped (STOP file)\n'), log)   // after the ship's lines
   assert.ok(!existsSync(h.state('.queue-base')))     // Stop's save of a base is gone
   assert.ok(!existsSync(h.env.STOP_FILE))
-  const done = read(join(h.t, 'queue', 'done', 'app', 'first-item.json'))
+  const q = join(h.t, 'queue')                      // its done file is in its done commit: the ship's next commit took it off the disk
+  const done = h.git(q, 'show', `${h.git(q, 'log', '-1', '--format=%H', '--grep=^done: First item')}:done/app/first-item.json`)
   assert.equal(JSON.parse(done).done.sha, built.slice(0, 7), done)
+  assert.ok(!existsSync(join(q, 'done', 'app', 'first-item.json')))
   assert.ok(!existsSync(join(h.t, 'queue', 'app', 'first-item.json')))
   assert.ok(existsSync(join(h.t, 'queue', 'app', 'second-item.json')))
 })

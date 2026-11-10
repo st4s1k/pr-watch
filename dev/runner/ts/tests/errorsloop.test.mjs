@@ -52,7 +52,7 @@ test('a batch is said, triaged by one session with the records under its task, a
 test("the triage's task names the runner's folders and asks for one last line", () => {
   const task = triagePrompt('/t', '/r', '[]')
   assert.match(task, /\/t\/queue\/bugs\/\*\.json, \/t\/queue\/parked\/bugs\/\*\.json and \/t\/queue\/items\/\*\.md/)
-  assert.match(task, /\/t\/queue\/done\/bugs\//)
+  assert.match(task, /log --grep .\^done: <its title>/)
   assert.match(task, /run \/t\/run-queue\.sh queue-add --force --lane bugs error-<id> \/t\/sessions\/error-<id>\.item/)
   assert.match(task, /Record each with \/t\/run-queue\.sh errorwatch --outcome <id> <kind> "<text>"/)
   assert.match(task, /End with exactly one last line: READY triage, or FAILED triage · <why>\.\n/)

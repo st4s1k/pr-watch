@@ -4,7 +4,7 @@
 // queue.log line; `unvip` takes it off. The lane's loop (buildloop.ts; toolsloop.ts for tools) builds the marked items
 // first, in the order marked, past the automatic waits only: the usage gate and the Bugs wait. Everything set by hand
 // still holds them: Pause, Pause here, Stop, and a red health check. A mark waits for its loop to run. An item that
-// ships, parks or leaves the queue drops off the list; a build cut off (usage limit, network) keeps its mark.
+// ships (its move to done drops the mark: queuedir done), parks or leaves the queue drops off the list; a build cut off (usage limit, network) keeps its mark.
 // Pure: the world comes in.
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
 import { idOf, LANE_IDS, RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'

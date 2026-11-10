@@ -116,6 +116,11 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
       w.pasts.push(!!past)
       w.titles.push(title)
       const answer = ships.shift() ?? 'shipped'
+      const marked = w.vips.some((m) => m.title === title)
+      if (answer === 'shipped' && marked) {              // queuedir done drops the shipped item's mark; a held ship keeps it
+        step('vip done')
+        w.vips = w.vips.filter((m) => m.title !== title)
+      }
       w.shipped = answer === 'shipped' ? sha : answer === 'parked' ? 'main-after-park' : w.shipped
       return Promise.resolve(answer)
     },

@@ -81,7 +81,7 @@ test('replace, replace-part and drop-part refuse an item its lane builds now; th
 
 test('replace and replace-part reach a done item and keep its done mark', (t) => {
   const k = fold(t)
-  ok(k.run('queuedir', ['done', 'tools', 'fold', 'abc1234']))
+  k.node("q.done('tools', 'fold', 'abc1234'); q.save('done: Fold title. (abc1234)')")   // done, its record still on the disk
   const text = k.write('new.item', '**Fold title.** *(M · behaviour)* Confirmed: the dev chat, 2026-11-08: fixed.\nWords.\n')
   ok(k.run('queuedir', ['replace', 'tools', 'fold', text]))
   const got = json(k, 'done', 'tools', 'fold.json')

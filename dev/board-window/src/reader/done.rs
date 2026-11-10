@@ -4,7 +4,7 @@
 // one path for all five lanes. An app lane's item shows once a release carried it live (found on main by its sha, else
 // its title). One push of one item is one row, however many commits name it. Only Mark all seen empties it: the lane's
 // file keeps the time. A read that fails is an Err with its reason, drawn in red (donegit.rs holds the git calls).
-use super::donegit::{live_on_main, queue_commits, sonar_words, Commit, Live};
+use super::donegit::{git, live_on_main, queue_commits, sonar_words, Commit, Live};
 use super::holds::{iso, PAUSE_ROWS, RUNNERS};
 use super::Kept;
 use crate::room::plain;
@@ -13,7 +13,8 @@ use serde_json::Value;
 use std::collections::HashSet;
 use std::path::Path;
 
-/// One finished item or part: its time ("10-24 15:30", this Mac's), title, commit, Sonar word and text ("" when none)
+/// One finished item or part: its time ("10-24 15:30", this Mac's), title, commit, Sonar word, text, size (S, M, L or XL) and
+/// whether it was built first as a VIP ("" and false when none)
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct DoneRow {
     pub day: String,
@@ -23,6 +24,10 @@ pub struct DoneRow {
     pub sonar: String,
     #[serde(default)]
     pub md: String,
+    #[serde(default)]
+    pub size: String,
+    #[serde(default)]
+    pub vip: bool,
 }
 
 /// A lane's Done rows, newest first, or why they could not be read
@@ -72,15 +77,31 @@ fn mark(kept: &mut Kept, state: &Path, moved: bool, id: &str, key: &str) -> Resu
     }
 }
 
-/// The text of the item a commit's .json file names: its first content file under queue/, "" when none is there
-fn text_of(kept: &mut Kept, tools: &Path, id: &str, file: &str) -> String {
+/// A file of the queue commit `at`, as git has it: kept, as a commit never changes (a shipped item's files are gone from the disk)
+fn shown_at(kept: &mut Kept, repo: &Path, at: &str, path: &str) -> Option<String> {
+    let key = format!("{at}:{path}");
+    if !kept.shown.contains_key(&key) {
+        let text = git(repo, &["show", &key], "git show").ok();
+        kept.shown.insert(key.clone(), text);
+    }
+    kept.shown[&key].clone()
+}
+
+/// The item a commit's .json file names, as (the text of its first content file, its size, whether it was a VIP), each ""
+/// or false when none is found: from queue/ on the disk, else from the commit itself
+fn item_of(kept: &mut Kept, repo: &Path, tools: &Path, id: &str, c: &Commit) -> (String, String, bool) {
     let queue = tools.join("queue");
-    let base = file.rsplit('/').next().unwrap_or(file);
-    let item = kept.json(&queue.join(file)).or_else(|| kept.json(&queue.join("done").join(id).join(base)));
-    let Some(md) = item.and_then(|j| j["content"][0].as_str().map(String::from)) else {
-        return String::new();
+    let base = c.file.rsplit('/').next().unwrap_or(&c.file);
+    let done = format!("done/{id}/{base}");
+    let json = kept.json(&queue.join(&c.file)).or_else(|| kept.json(&queue.join(&done))).or_else(|| {
+        [&c.file, &done].into_iter().find_map(|p| serde_json::from_str(&shown_at(kept, repo, &c.queue, p)?).ok())
+    });
+    let Some(json) = json else {
+        return Default::default();
     };
-    kept.read(&queue.join(md)).unwrap_or_default().trim().to_string()
+    let md = json["content"][0].as_str().and_then(|p| kept.read(&queue.join(p)).or_else(|| shown_at(kept, repo, &c.queue, p)));
+    let size = json["size"].as_str().unwrap_or("").to_string();
+    (md.unwrap_or_default().trim().to_string(), size, json["vip"] == true)
 }
 
 /// The item the tools runner has live and waits to restart for: In flight shows it, so Done leaves it out
@@ -103,7 +124,7 @@ fn shown(c: &Commit, live: Option<&[Live]>) -> Option<(jiff::Timestamp, String)>
 
 fn row(at: jiff::Timestamp, sha: String, c: &Commit) -> DoneRow {
     let day = at.to_zoned(jiff::tz::TimeZone::system()).strftime("%m-%d %H:%M").to_string();
-    DoneRow { day, title: plain(&c.title), sha, sonar: String::new(), md: String::new() }
+    DoneRow { day, title: plain(&c.title), sha, sonar: String::new(), md: String::new(), size: String::new(), vip: false }
 }
 
 /// Each lane's Done: the five lanes, keyed queue, bugs, testfix, tools, refactor
@@ -141,7 +162,13 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Read {
             // commit finds main's commit by the item's title, the same one the done mark names by its sha
             let mut pushed = HashSet::new();
             rows.retain(|(_, sha, c)| sha.is_empty() || pushed.insert((plain(&c.title), sha.clone())));
-            Ok(rows.into_iter().map(|(at, sha, c)| DoneRow { md: text_of(kept, tools, id, &c.file), ..row(at, sha, c) }).collect())
+            Ok(rows
+                .into_iter()
+                .map(|(at, sha, c)| {
+                    let (md, size, vip) = item_of(kept, &repo, tools, id, c);
+                    DoneRow { md, size, vip, ..row(at, sha, c) }
+                })
+                .collect())
         });
         out.push((*key, done));
     }

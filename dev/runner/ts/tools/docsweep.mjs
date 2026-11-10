@@ -137,7 +137,8 @@ function put(text, lane) {
   mkdirSync(SESSIONS, { recursive: true })
   const path = join(SESSIONS, name + '.item')
   writeFileSync(path, text)
-  const r = spawnSync(process.execPath, ['--no-warnings', CLI, 'queue-add', name, path, '--force', '--lane', lane], { encoding: 'utf8' })
+  const r = spawnSync(process.execPath, ['--no-warnings', CLI, 'queue-add', name, path, '--force', '--lane', lane],
+    { encoding: 'utf8', env: { ...process.env, QUEUE_NO_FOLD: '1' } })   // a runner's add asks no fold question
   if (r.status === 0) return ''
   return (r.stderr ?? '').trim().split('\n').filter(Boolean).at(-1) ?? `queue-add exit ${r.status}`
 }

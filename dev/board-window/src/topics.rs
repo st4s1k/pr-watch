@@ -151,6 +151,9 @@ fn start(tools: &Path) -> Option<()> {
     if source == "clear" && !dev_chat {
         return Some(()); // another tab's clear starts empty and waits for its message
     }
+    if source == "clear" {
+        crate::settle::grant(tools, hook["session_id"].as_str().unwrap_or("")); // `settle resume` takes it: one resume
+    }
     let handover_file = tools.join("state/settle-handover.md");
     let handover = if dev_chat { fs::read_to_string(&handover_file).unwrap_or_default() } else { String::new() };
     let mode = crate::away::away_mode(&crate::away::mode_file());

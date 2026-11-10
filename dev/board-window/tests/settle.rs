@@ -288,37 +288,81 @@ fn the_handover_names_the_waiting_topic_it_opens() {
     assert!(new.contains("The maintainer's message, answer it first:\nhello") && !new.contains("No new message"), "{new}");
 }
 
-/// `prw-dev settle resume <tools> <session id>`: what the mod's start hook asks, printing resume or nothing
-fn resume(tools: &Path, sid: &str) -> String {
-    resume_as(tools, sid, &["pr-watch-dev"])
+/// `prw-dev topics start <tools>` as the start hook runs it after a /clear in a session of that name (none: no name)
+fn cleared(repo: &Repo, sid: &str, name: Option<&str>) {
+    let mut hook = serde_json::json!({ "source": "clear", "session_id": sid });
+    if let Some(name) = name {
+        hook["session_title"] = name.into();
+    }
+    let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+        .args(["topics", "start"])
+        .arg(repo.tools())
+        .env("HOME", &repo.0) // no dev mode file of the real home
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(hook.to_string().as_bytes()).unwrap();
+    assert_eq!(child.wait().unwrap().code(), Some(0));
 }
 
-/// The same ask from a session of that name (none: it has no name)
-fn resume_as(tools: &Path, sid: &str, name: &[&str]) -> String {
-    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(["settle", "resume"]).arg(tools).arg(sid).args(name).output().unwrap();
+/// `prw-dev settle resume <tools> <session id> [more]`: what the mod's start hook asks, printing resume or nothing
+fn resume_with(tools: &Path, sid: &str, more: &[&str]) -> String {
+    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(["settle", "resume"]).arg(tools).arg(sid).args(more).output().unwrap();
     assert_eq!(out.status.code(), Some(0));
     String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+fn resume(tools: &Path, sid: &str) -> String {
+    resume_with(tools, sid, &[])
+}
+
+#[test]
+fn the_dev_chats_clear_gets_resume_once() {
+    let repo = Repo::new("resume");
+    cleared(&repo, "s1", Some("pr-watch-dev"));
+    assert_eq!(resume(&repo.tools(), "s1"), "resume\n"); // no name word: a mod of any age is answered
+    assert_eq!(resume(&repo.tools(), "s1"), ""); // the same clear's second handler
+    cleared(&repo, "s2", Some("pr-watch-dev")); // the next /clear, typed by the maintainer, has its own
+    assert_eq!(resume_with(&repo.tools(), "s2", &["a word of the old mod"]), "resume\n");
+    let log = fs::read_to_string(repo.tools().join("state/settle-resume.log")).unwrap();
+    let said: Vec<&str> = log.lines().map(|l| l.splitn(3, ' ').nth(2).unwrap()).collect(); // after the date and the time
+    assert_eq!(
+        said,
+        [
+            "s1 grant left by the start hook",
+            "s1 asked: resume",
+            "s1 asked: no resume, no grant waiting",
+            "s2 grant left by the start hook",
+            "s2 asked: resume",
+        ]
+    );
 }
 
 #[test]
 fn a_clear_in_a_session_of_another_name_or_none_gets_no_resume() {
     let repo = Repo::new("resume-worker");
-    assert_eq!(resume_as(&repo.tools(), "s1", &["temp-worker-1"]), "");
-    assert_eq!(resume_as(&repo.tools(), "s2", &[]), "");
-    assert_eq!(resume(&repo.tools(), "s1"), "resume\n"); // the dev chat's own ask is not used up by them
+    cleared(&repo, "s1", Some("temp-worker-1"));
+    cleared(&repo, "s2", None);
+    assert_eq!(resume_with(&repo.tools(), "s1", &["pr-watch-dev"]), ""); // the name word no longer decides
+    assert_eq!(resume(&repo.tools(), "s2"), "");
+    assert_eq!(resume(&repo.tools(), "s3"), ""); // no start hook ran at all
 }
 
 #[test]
-fn a_start_after_a_clear_resumes_once_however_often_it_is_asked() {
-    let repo = Repo::new("resume");
-    assert_eq!(resume(&repo.tools(), "s1"), "resume\n");
-    assert_eq!(resume(&repo.tools(), "s1"), ""); // the same clear's second handler
-    assert_eq!(resume(&repo.tools(), "s2"), "resume\n"); // the next /clear, typed by the maintainer, has its own
+fn an_ask_waits_for_a_grant_the_hook_leaves_a_moment_later() {
+    let repo = Repo::new("resume-late");
+    let tools = repo.tools();
+    let ask = std::thread::spawn(move || resume(&tools, "s1"));
+    std::thread::sleep(Duration::from_millis(400));
+    cleared(&repo, "s1", Some("pr-watch-dev"));
+    assert_eq!(ask.join().unwrap(), "resume\n");
 }
 
 #[test]
 fn handlers_asking_at_the_same_moment_get_one_resume() {
     let repo = Repo::new("resume-race");
+    cleared(&repo, "same", Some("pr-watch-dev"));
     let tools = repo.tools();
     let answers: Vec<String> = (0..8)
         .map(|_| {
@@ -330,16 +374,6 @@ fn handlers_asking_at_the_same_moment_get_one_resume() {
         .map(|t| t.join().unwrap())
         .collect();
     assert_eq!(answers.iter().filter(|a| a.as_str() == "resume\n").count(), 1, "{answers:?}");
-}
-
-#[test]
-fn an_old_start_is_forgotten() {
-    let repo = Repo::new("resume-old");
-    assert_eq!(resume(&repo.tools(), "s1"), "resume\n");
-    let mark = fs::File::open(repo.tools().join("state/.settle-resumed/s1")).unwrap();
-    mark.set_modified(std::time::SystemTime::now() - Duration::from_secs(3600)).unwrap();
-    assert_eq!(resume(&repo.tools(), "s2"), "resume\n");
-    assert!(!repo.tools().join("state/.settle-resumed/s1").exists());
 }
 
 /// dev/topics/<name>.md as /settle writes it

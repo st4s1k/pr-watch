@@ -12,7 +12,6 @@ use common::{ago, at, commit_at, commit_files, drawn_from, git, tag_head, texts_
 use jiff::tz::TimeZone;
 use serde_json::{json, Value};
 
-const DEVBOARD: &str = "dev/devboard/.claude-plugin/plugin.json";
 const TICKETBOARD: &str = "plugins/ticketboard/ticketboard/.claude-plugin/plugin.json";
 
 /// 2026-10-31 12:00, this Mac's time
@@ -58,40 +57,45 @@ fn a_release_lists_mains_subjects_since_the_tag_before() {
 }
 
 #[test]
-fn a_devboard_plugin_json_at_1_27_3_reads_dev_board_1_27_3() {
+fn only_the_ticket_boards_plugin_json_makes_a_board_row() {
     let t = Tools::new("boards");
     commit_files(&t, "First", &[("a.txt", "a")]);
-    let dev = commit_at(&t, &ago(3), "Devboard 1.27.3: the chart is faster. More story.", &[(DEVBOARD, r#"{"version": "1.27.3"}"#), ("dev/devboard/x.ts", "x")]);
+    commit_at(&t, &ago(3), "Devboard 1.27.3: the chart is faster. More story.", &[("dev/devboard/.claude-plugin/plugin.json", r#"{"version": "1.27.3"}"#), ("dev/devboard/x.ts", "x")]);
     let ticket = commit_at(&t, &ago(2), "Ticket board mod 0.37.4: links", &[(TICKETBOARD, r#"{"version": "0.37.4"}"#)]);
-    let plain = commit_at(&t, &ago(1), "A tools change", &[("dev/runner/a.sh", "x")]);
+    commit_at(&t, &ago(1), "A tools change", &[("dev/runner/a.sh", "x")]);
     push(&t);
     let got = read(&t, &[]);
     assert!(got.bad.is_empty(), "{:?}", got.bad);
     let seen: Vec<_> = got.rows.iter().map(|r| (r.made, r.tag.as_str(), r.titles[0].as_str(), r.sha.as_str())).collect();
-    assert_eq!(
-        seen,
-        [
-            (Made::Tools, "Tools", "A tools change", plain.as_str()),
-            (Made::Ticketboard, "Ticket board 0.37.4", "links", ticket.as_str()),
-            (Made::Devboard, "Dev board 1.27.3", "the chart is faster. More story.", dev.as_str()),
-        ],
-        "newest first; the board's own name cut off the subject, the rest as it is"
-    );
+    assert_eq!(seen, [(Made::Ticketboard, "Ticket board 0.37.4", "links", ticket.as_str())], "the board's own name cut off the subject");
     assert!(got.rows.iter().all(|r| r.at > 0 && !r.when.is_empty()));
 }
 
 #[test]
-fn a_push_of_only_dev_specs_is_no_release() {
+fn a_restart_on_new_code_is_one_devboard_row() {
+    let t = Tools::new("restart");
+    let first = commit_files(&t, "First", &[("dev/board-window/src/a.rs", "0")]);
+    t.file("state/.board-built", &first);
+    commit_at(&t, &ago(2), "Memory note", &[("dev/memory/x.md", "m")]);
+    let built = commit_at(&t, &ago(1), "Window and memory", &[("dev/memory/y.md", "m"), ("dev/board-window/src/y.rs", "y")]);
+    let mut b = Board::new(common::quiet());
+    b.keep_built(t.path(), Some(&built));
+    push(&t);
+    let got = read(&t, &[]);
+    let seen: Vec<_> = got.rows.iter().map(|r| (r.made, r.tag.as_str(), r.titles.clone(), r.sha.as_str())).collect();
+    assert_eq!(seen, [(Made::Devboard, "Devboard", vec!["Window and memory".to_string()], built.as_str())]);
+}
+
+#[test]
+fn a_push_of_only_memory_specs_or_tools_files_is_no_row() {
     let t = Tools::new("specs");
     commit_files(&t, "First", &[("a.txt", "a")]);
-    commit_at(&t, &ago(5), "A design for the chart", &[("dev/specs/chart.md", "design")]);
-    commit_at(&t, &ago(4), "WORK.md: a note", &[("dev/x.txt", "x")]);
-    commit_at(&t, &ago(3), "dev/memory: a note", &[("dev/y.txt", "y")]);
-    commit_at(&t, &ago(2), "Release v1.0.2", &[("dev/z.txt", "z")]);
-    commit_at(&t, &ago(1), "The design and a change", &[("dev/specs/chart.md", "design 2"), ("dev/w.txt", "w")]);
+    commit_at(&t, &ago(3), "A note", &[("dev/memory/x.md", "m")]);
+    commit_at(&t, &ago(2), "A design for the chart", &[("dev/specs/a.md", "design")]);
+    commit_at(&t, &ago(1), "A tools change", &[("dev/runner/a.sh", "x")]);
     push(&t);
-    let titles: Vec<_> = read(&t, &[]).rows.iter().map(|r| r.titles[0].clone()).collect();
-    assert_eq!(titles, ["The design and a change"], "only specs, notes, merges and Release commits are none");
+    let got = read(&t, &[]);
+    assert!(got.rows.is_empty() && got.bad.is_empty(), "{:?} {:?}", got.rows, got.bad);
 }
 
 #[test]
@@ -99,9 +103,9 @@ fn three_yesterday_and_one_today_read_1_today() {
     let t = Tools::new("today");
     commit_files(&t, "First", &[("a.txt", "a")]);
     for (i, hours) in [26, 27, 28].into_iter().enumerate() {
-        commit_at(&t, &ago(hours * 60), &format!("Yesterday {i}"), &[(&format!("dev/y{i}.txt"), "y")]);
+        commit_at(&t, &ago(hours * 60), &format!("Yesterday {i}"), &[(TICKETBOARD, &format!(r#"{{"version": "1.0.{i}"}}"#))]);
     }
-    commit_at(&t, &ago(0), "Today", &[("dev/t.txt", "t")]);
+    commit_at(&t, &ago(0), "Today", &[(TICKETBOARD, r#"{"version": "1.1.0"}"#)]);
     push(&t);
     let got = releases::read(&mut Kept::default(), t.path(), &[], &jiff::Zoned::now());
     assert_eq!((got.rows.len(), got.today), (4, 1), "the card says what is today's, not how many it lists");
@@ -114,7 +118,7 @@ fn a_second_read_runs_no_git_for_a_kept_tag() {
     commit_files(&t, "First", &[("a.txt", "a")]);
     tag_head(&t, "v1.0.0");
     commit_files(&t, "Fix the pipe", &[("b.txt", "b")]);
-    commit_at(&t, &ago(1), "Devboard 1.27.3: faster", &[(DEVBOARD, r#"{"version": "1.27.3"}"#)]);
+    commit_at(&t, &ago(1), "Ticketboard 1.27.3: faster", &[(TICKETBOARD, r#"{"version": "1.27.3"}"#)]);
     tag_head(&t, "v1.0.1");
     push(&t);
     let first = read(&t, &["10:00   released v1.0.1"]);
@@ -132,7 +136,7 @@ fn a_second_read_runs_no_git_for_a_kept_tag() {
     // the kept ones show, even to a window that starts again: no git log for a tag or a commit it has
     let again = read(&t, &["10:00   released v1.0.1"]);
     assert_eq!(again.rows.iter().find(|r| r.tag == "v1.0.1").unwrap().titles, ["Edited subject"]);
-    assert!(again.rows.iter().any(|r| r.tag == "Dev board 9.9.9"), "{:?}", again.rows.iter().map(|r| &r.tag).collect::<Vec<_>>());
+    assert!(again.rows.iter().any(|r| r.tag == "Ticket board 9.9.9"), "{:?}", again.rows.iter().map(|r| &r.tag).collect::<Vec<_>>());
 }
 
 #[test]
@@ -195,16 +199,16 @@ fn a_board_version_node_kept_as_nothing_is_read_again() {
     let t = Tools::new("emptyversion");
     t.file("state/.keep", "");
     commit_files(&t, "First", &[("a.txt", "a")]);
-    commit_at(&t, &ago(1), "Devboard 1.27.3: faster", &[(DEVBOARD, r#"{"version": "1.27.3"}"#)]);
+    commit_at(&t, &ago(1), "Ticketboard 1.27.3: faster", &[(TICKETBOARD, r#"{"version": "1.27.3"}"#)]);
     push(&t);
     let first = read(&t, &[]);
-    assert_eq!(first.rows[0].tag, "Dev board 1.27.3");
+    assert_eq!(first.rows[0].tag, "Ticket board 1.27.3");
     // node kept "" when it could not read a version: that is no version, and the commit is read again
     let file = t.path().join("state/.progress-boards.json");
     let kept: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
     let empty: serde_json::Map<String, Value> = kept.as_object().unwrap().keys().map(|k| (k.clone(), json!(""))).collect();
     std::fs::write(&file, Value::Object(empty).to_string()).unwrap();
-    assert_eq!(read(&t, &[]).rows[0].tag, "Dev board 1.27.3");
+    assert_eq!(read(&t, &[]).rows[0].tag, "Ticket board 1.27.3");
 }
 
 #[test]

@@ -966,7 +966,6 @@ fn each_link_opens_its_page() {
     let web = "https://github.example.com/You/pr-watch".to_string();
     let shipped = common::released_of(&r).rows;
     let sha = shipped[0].sha.clone();
-    common::released(&mut r, |x| x.rows[2].made = Made::PrWatch); // a release of PR Watch: its tag's page
     common::item(&mut r, "tools", |f| (f.pushed, f.commit) = (Some("abc1234".into()), "abc1234".into()));
     common::queue(&mut r, "tools", |q| q.rows[1].spec = "/x/specs/a b.md".into());
     let queued = first(&next(&r, "tools", 1));
@@ -978,8 +977,9 @@ fn each_link_opens_its_page() {
     tall(&mut h);
     open_link(&mut h, &first(&json!({"title": shipped[0].titles[0]})), "Its commit page");
     assert_eq!(opened_urls(&h), [format!("{web}/commit/{sha}")]);
-    open_link(&mut h, &first(&json!({"title": shipped[2].titles[0]})), "Its release page");
-    assert_eq!(opened_urls(&h), [format!("{web}/releases/tag/Dev%20board%201.81.3")]);
+    let app = shipped.iter().find(|x| x.made == Made::PrWatch).expect("a release of PR Watch");
+    open_link(&mut h, &first(&json!({"title": app.titles[0]})), "Its release page");
+    assert_eq!(opened_urls(&h), [format!("{web}/releases/tag/{}", app.tag)]);
     open_link(&mut h, &queued, "Its spec");
     assert_eq!(opened_urls(&h), ["file:///x/specs/a%20b.md"]);
     let error = common::errors_of(&r).unwrap().rows.remove(0);

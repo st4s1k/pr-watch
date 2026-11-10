@@ -8,8 +8,12 @@ use common::{click, drawn_from, fold, quiet, released, tests_job, World, H, WIDE
 use egui_kittest::kittest::Queryable;
 use serde_json::Value;
 
-fn release(tag: &str, at: i64, when: &str) -> Release {
-    Release { made: Made::Tools, tag: tag.into(), at, when: when.into(), titles: vec![], sha: String::new() }
+/// An app release made that many minutes ago (a release is noted for 15 min)
+fn release(tag: &str, minutes: i64, when: &str) -> Release {
+    // one start time for every call, so a later window makes the same keys
+    static START: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
+    let at = START.get_or_init(|| jiff::Timestamp::now().as_second()) - minutes * 60;
+    Release { made: Made::PrWatch, tag: tag.into(), at, when: when.into(), titles: vec![], sha: String::new() }
 }
 
 /// Nothing to tell but a failed tests job, a costly tools build and two releases (their `when` as said)
@@ -25,7 +29,7 @@ fn four(when: &str) -> Value {
         f.units = Some(9.0);
         f.usual = Some(3.0);
     });
-    released(&mut r, |x| x.rows = vec![release("v1.0.0", 2_000, when), release("v0.9.0", 1_500, when)]);
+    released(&mut r, |x| x.rows = vec![release("v1.0.0", 2, when), release("v0.9.0", 3, when)]);
     r
 }
 
@@ -77,11 +81,13 @@ fn a_dismissed_note_stays_hidden_after_a_restart() {
 #[test]
 fn the_file_keeps_the_newest_1000() {
     let w = World::new("seen-1000");
-    let mut keys: Vec<String> = vec!["release:v1.0.0:2000".into()];
+    let shipped = release("v1.0.0", 2, "today 05:47");
+    let key = format!("release:v1.0.0:{}", shipped.at);
+    let mut keys: Vec<String> = vec![key.clone()];
     keys.extend((1..1000).map(|i| format!("filler:{i}")));
     std::fs::write(w.path().join("state/.board-seen.json"), serde_json::json!(keys).to_string()).unwrap();
     let mut r = quiet();
-    released(&mut r, |x| x.rows = vec![release("v1.0.0", 2_000, "today 05:47")]);
+    released(&mut r, |x| x.rows = vec![shipped]);
     let mut b = Board::new(r);
     b.keep_seen(w.path());
     b.fail("Pause all failed: it broke", 1_000);
@@ -91,7 +97,7 @@ fn the_file_keeps_the_newest_1000() {
     click(&mut h, "Dismiss", 0);
     let kept: Vec<String> = serde_json::from_str(&std::fs::read_to_string(w.path().join("state/.board-seen.json")).unwrap()).unwrap();
     assert_eq!(kept.len(), 1000);
-    assert!(!kept.contains(&"release:v1.0.0:2000".to_string()));
+    assert!(!kept.contains(&key));
     h.state_mut().read = std::sync::Arc::new(h.state().read.as_ref().clone());
     common::settle(&mut h);
     h.get_by_label("Released v1.0.0 at today 05:47");

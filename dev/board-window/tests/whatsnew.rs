@@ -30,8 +30,11 @@ fn window(t: &Tools, built: &str) -> H {
     drawn_from(b, WIDE)
 }
 
+/// The commit the record's last line holds
 fn kept(t: &Tools) -> String {
-    fs::read_to_string(t.path().join("state/.board-built")).unwrap()
+    let text = fs::read_to_string(t.path().join("state/.board-built")).unwrap();
+    let last: serde_json::Value = serde_json::from_str(text.lines().last().unwrap()).unwrap();
+    last["sha"].as_str().unwrap().to_string()
 }
 
 #[test]

@@ -17,6 +17,10 @@ pub struct Topic {
     pub state: String,
 }
 
+/// The dev chat's session name (dev/memory/session-names.md). Only it gets /settle's hand-over and the "resume": a
+/// worker tab cleared on 2026-11-10 got both, read the hand-over and pushed as the dev chat
+pub const DEV_CHAT: &str = "pr-watch-dev";
+
 /// The notes files of the modes (dev/topics/away.md, overnight.md): they are not topics
 const MODE_NOTES: [&str; 2] = ["away", "overnight"];
 
@@ -144,12 +148,18 @@ fn start(tools: &Path) -> Option<()> {
     std::io::stdin().read_to_string(&mut input).ok()?;
     let hook: Value = serde_json::from_str(&input).ok()?;
     let source = hook["source"].as_str().unwrap_or("");
+    let dev_chat = hook["session_title"] == DEV_CHAT;
+    if source == "clear" && !dev_chat {
+        return Some(()); // another tab's clear starts empty and waits for its message
+    }
     let handover_file = tools.join("state/settle-handover.md");
-    let handover = fs::read_to_string(&handover_file).unwrap_or_default();
+    let handover = if dev_chat { fs::read_to_string(&handover_file).unwrap_or_default() } else { String::new() };
     let mode = crate::away::away_mode(&crate::away::mode_file());
     let text = context(source, mode.as_deref(), &handover, &open(tools));
     println!("{}", json!({ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": text } }));
-    let _ = fs::remove_file(&handover_file);
+    if dev_chat {
+        let _ = fs::remove_file(&handover_file);
+    }
     Some(())
 }
 

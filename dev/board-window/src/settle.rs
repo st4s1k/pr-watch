@@ -1,4 +1,4 @@
-// `prw-dev settle save|stop <tools>`: the save of /handover (skills/handover/SKILL.md), which /settle ends with. The maintainer
+// `prw-dev settle save|usage: prw-dev settle save|stop|resume <tools> [session id] [session name] <tools>`: the save of /handover (skills/handover/SKILL.md), which /settle ends with. The maintainer
 // (2026-11-01): "a single command that does handover+clear+resume", "we don't need to clear based on chat size, but
 // based on topic lifecycle, then persist the decisions before clear"; "Lessons become checks".
 //
@@ -8,9 +8,10 @@
 //                           topic it came from, when set); else the hand-over, the lessons' table, the done topic, the flag
 //     settle stop <tools>   run at each reply's end by the settle mod (dev/settle-mod): only when the flag is there, it
 //                           drops it and prints clear; the mod then runs /clear (no key is typed)
-//     settle resume <tools> <session id>
+//     settle resume <tools> <session id> <session name>
 //                           run at each start after a clear: prints resume once per session id, however many
-//                           handlers ask at once (create-new is atomic); the mod then sends "resume"
+//                           handlers ask at once (create-new is atomic), and only for the dev chat (its name,
+//                           topics::DEV_CHAT); the mod then sends "resume"
 use crate::topics;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -236,7 +237,8 @@ pub fn main(args: &[String]) -> i32 {
             0
         }
         (Some("resume"), Some(tools)) => {
-            if resume(tools, args.get(2).map_or("", String::as_str)) {
+            let dev_chat = args.get(3).is_some_and(|name| name == topics::DEV_CHAT);
+            if dev_chat && resume(tools, args.get(2).map_or("", String::as_str)) {
                 println!("resume");
             }
             0

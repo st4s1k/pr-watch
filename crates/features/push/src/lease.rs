@@ -4,6 +4,7 @@ use std::path::Path;
 
 use prw_core::git::{said, Git};
 use prw_core::keep;
+use prw_core::reach::reach;
 use prw_core::wire::Failure;
 use prw_pr::engine::{Ctx, PR};
 
@@ -24,35 +25,6 @@ pub enum Sent {
     Refused(String),
 }
 
-/// The words of a failure that is no refusal: this Mac cannot reach the host, the host is down or limits calls, or the
-/// login is gone. Such a push is tried again by the next check.
-fn network(text: &str) -> bool {
-    const WORDS: [&str; 20] = [
-        "could not resolve host",
-        "connection",
-        "connect to",
-        "timed out",
-        "timeout",
-        "took too long",
-        "network",
-        "unreachable",
-        "tls handshake",
-        "early eof",
-        "hung up",
-        "rpc failed",
-        "http 50",
-        "bad gateway",
-        "service unavailable",
-        "rate limit",
-        "http 429",
-        "could not read username",
-        "authentication failed",
-        "http 401",
-    ];
-    let low = text.to_lowercase();
-    !low.contains("[remote rejected]") && WORDS.iter().any(|word| low.contains(word))
-}
-
 /// Push the folder's HEAD to `branch` with a lease on `read`, and say how it ended. A push that failed with the remote
 /// still at `read` is a refusal, unless it failed on the network: that is an error, the next check tries again.
 pub fn send(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Sent, String> {
@@ -69,7 +41,7 @@ pub fn send(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Sent, 
                 return Ok(Sent::Lost);
             }
             let words = said(why);
-            if network(&words) {
+            if reach(&words).unanswered() {
                 Err(words)
             } else {
                 Ok(Sent::Refused(words))

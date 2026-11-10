@@ -7,6 +7,5 @@ pub mod act;
 mod ask;
 pub mod branch;
 pub mod checks;
-mod gh;
 pub mod merge;
 pub mod waits;

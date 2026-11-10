@@ -4,13 +4,15 @@
 use std::io::{IsTerminal, Read};
 use std::path::{Path, PathBuf};
 
+use prw_cards::Card;
 use prw_core::session::{attach, client, start};
 use prw_core::table::Registry;
 use prw_core::wire::{json, refused, usage, Args, Reply};
 use prw_core::{paths, store};
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
-use prw_sessions::{end, event, record, view, yours};
+use prw_sessions::yours::{self, OpenPr};
+use prw_sessions::{end, event, record, view};
 use serde_json::{json, Value};
 
 /// `prw host <id> [--job ..] [--ticket ..] [--pr ..] -- <command>`
@@ -168,7 +170,26 @@ pub fn session_start(state_dir: &Path, registry: &Registry, args: &Args) -> Repl
             done.path.display()
         ));
     }
-    Ok(yours::hook(state_dir, registry, &hook_input()))
+    Ok(yours::hook(state_dir, &hook_input(), |conn| {
+        let cards = prw_cards::all(conn, registry).ok()?;
+        Some(cards.into_iter().filter(Card::open).map(open_pr).collect())
+    }))
+}
+
+/// The card of an open PR as the hook of a Claude of yours reads it.
+fn open_pr(card: Card) -> OpenPr {
+    OpenPr {
+        findings: card.open_finding_ids(),
+        key: card.key,
+        repo: card.repo,
+        number: card.number,
+        title: card.pic.title,
+        word: card.word,
+        owner: card.owner,
+        branch: card.pic.branch,
+        head: card.pic.head,
+        mine: card.pic.mine,
+    }
 }
 
 /// What a hook gets on its standard input; nothing when it is a terminal.

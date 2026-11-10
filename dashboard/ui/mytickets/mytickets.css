@@ -68,6 +68,7 @@
   /* the fold's grid owns the left gap (ui/foldpiece/foldindent.css): the root fold takes the band's --pad once, bars and rows none */
   .band.tickets > .fp { padding-left: var(--pad); }
   .tgroup.fold { padding-left: 0; }
+  .fp.on + .fp > .tgroup.fold { border-top: 0; }   /* an open group's line ends clean: no line across under it, no T */
   .tgbody .tkrow:not(.open) { margin-left: calc(-1 * var(--wash-in)); padding-left: var(--wash-in); }   /* its wash reaches out, its words stay on the fold's edge */
   .tgbody .tkrow + .tkrow::before { left: var(--wash-in); }
   .tgbody .tkrow.open, .tgbody .tkcard { margin-left: -8px; }   /* an opened row and its card are one surface, its caret where it was */

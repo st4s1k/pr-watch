@@ -103,10 +103,18 @@ fn on_pr(
         ("settle", [finding, word, texts @ ..]) => {
             prw_reviews::settle::verdict(ctx, &pr.to_string(), id, (finding, word, texts))
         }
-        ("self-start", []) => prw_reviews::mine::start(ctx, state_dir, &pr.to_string(), id),
-        ("self-end", []) => {
-            prw_reviews::mine::end(ctx, state_dir, &pr.to_string(), (id, args.flag("--file")))
+        ("self-start", []) => {
+            prw_reviews::mine::start(ctx, state_dir, &pr.to_string(), id, |conn, ticket, repo| {
+                prw_tickets::review_start_lines(state_dir, conn, ticket, repo)
+            })
         }
+        ("self-end", []) => prw_reviews::mine::end(
+            ctx,
+            state_dir,
+            &pr.to_string(),
+            (id, args.flag("--file")),
+            prw_tickets::ask_architect,
+        ),
         ("conflict-start", []) => prw_reviews::conflictpass::start(ctx, state_dir, (repo, pr), id),
         ("conflict-end", []) => {
             prw_reviews::conflictpass::end(ctx, state_dir, (repo, pr), (id, args.has("--none")))

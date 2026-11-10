@@ -3,9 +3,8 @@
 //! not by opening it). It never fails: the word that said it still succeeds.
 use prw_core::chat::{Chat, TICKET};
 use prw_core::store::Connection;
+use prw_core::story::Story;
 use serde_json::{json, Value};
-
-use crate::others::story_of;
 
 /// A message of `kind` in the Ticket chat of `key`'s story, `who` saying it (the session, or the app for a line); the
 /// message names `key` (fields.key).
@@ -17,7 +16,7 @@ pub fn show(
     fields: Value,
     now: i64,
 ) {
-    let story = story_of(conn, key);
+    let story = Story::of(conn, key).key;
     let Ok(chat) = Chat::open_record(conn, TICKET, &json!({"key": story}), now) else {
         return;
     };

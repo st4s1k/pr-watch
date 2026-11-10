@@ -450,12 +450,16 @@ fn to_pr(
     assert_eq!(say(w, id, &["step", "API-5121", "plan"]).code, 0);
     assert_eq!(say(w, id, &["step", "API-5121", "planned"]).code, 0);
     let build = (BUILD, "gone");
-    let version = stage(w, "API-5121")["version"].clone();
-    post(
-        server,
-        "/api/tickets/build",
-        &json!({"key": "API-5121", "version": version}),
-    );
+    // the ticket's version can move while the stage settles: a refused build is asked again with the new one
+    assert!(wait(|| {
+        let version = stage(w, "API-5121")["version"].clone();
+        let asked = post(
+            server,
+            "/api/tickets/build",
+            &json!({"key": "API-5121", "version": version}),
+        );
+        asked["ok"] == true
+    }));
     assert!(wait(|| w.state_of(build.0) == "working"));
     assert_eq!(say(w, build, &["step", "API-5121", "test"]).code, 0);
     // `step pr` is said once the PR is open, as the session does after `pr-staged`

@@ -34,28 +34,28 @@ const CARDS: [&str; 36] = [
     "QUEUES",
     "FEATURES",
     "FEATURES IN FLIGHT",
-    "FEATURES QUEUE",
     "FEATURES DONE",
+    "FEATURES QUEUE",
     "FEATURES PARKED",
     "FEATURES LATER",
     "BUGS",
     "BUGS IN FLIGHT",
-    "BUGS QUEUE",
     "BUGS DONE",
+    "BUGS QUEUE",
     "BUGS PARKED",
     "BUGS LATER",
     "TESTS",
     "TESTS IN FLIGHT",
     "TESTS TEST RUNS",
-    "TESTS QUEUE",
     "TESTS DONE",
+    "TESTS QUEUE",
     "TESTS PARKED",
     "TESTS LATER",
     "TOOLS",
     "REFACTOR",
     "REFACTOR IN FLIGHT",
-    "REFACTOR QUEUE",
     "REFACTOR DONE",
+    "REFACTOR QUEUE",
     "REFACTOR PARKED",
     "REFACTOR LATER",
 ];
@@ -331,7 +331,7 @@ fn a_queue_sorts_by_a_column() {
     assert!(h.query_by_label_contains(&start(comes_up)).is_none());
     h.state_mut().selected = Some("FEATURES QUEUE".into()); // a click in an unselected table only selects it
     for _ in 0..2 {
-        h.get_all_by_label("Size").next().unwrap().click(); // the first table's: Features' queue
+        h.get_all_by_label("Size").nth(1).unwrap().click(); // the second table's: Features' queue (its Done sits above)
         settle(&mut h);
     }
     assert_eq!(
@@ -353,7 +353,8 @@ fn a_queue_goes_back_to_queue_order() {
     h.state_mut().selected = Some("FEATURES QUEUE".into()); // a click in an unselected table only selects it
     let click = |h: &mut _, label: &str| {
         let h: &mut egui_kittest::Harness<'_, Board> = h;
-        h.get_all_by_label(label).next().unwrap().click();
+        // Size is also Done's column, above the queue: the queue's is the second
+        h.get_all_by_label(label).nth(usize::from(label == "Size")).unwrap().click();
         settle(h);
     };
     click(&mut h, "Size");

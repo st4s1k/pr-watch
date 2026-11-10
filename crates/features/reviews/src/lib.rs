@@ -13,7 +13,6 @@ mod criteria;
 mod endpass;
 mod findings;
 pub mod firstlook;
-mod github;
 mod holds;
 mod hung;
 pub use prw_settings::level;

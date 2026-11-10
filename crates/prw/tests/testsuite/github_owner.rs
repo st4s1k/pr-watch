@@ -10,7 +10,7 @@ use testkit::Sandbox;
 
 use crate::common::PRW;
 
-fn repo() -> Repo {
+pub(crate) fn repo() -> Repo {
     Repo {
         repo: "acme/orders".into(),
         name: "orders".into(),
@@ -21,7 +21,7 @@ fn repo() -> Repo {
 }
 
 /// A sandbox whose environment is this process's: the fake gh first on PATH, its world and its log.
-fn sandbox(answers: serde_json::Value) -> Sandbox {
+pub(crate) fn sandbox(answers: serde_json::Value) -> Sandbox {
     let s = Sandbox::new(PRW);
     s.world(&json!({ "answers": answers }).to_string());
     for (name, value) in s.command(Path::new("gh")).get_envs() {
@@ -32,7 +32,7 @@ fn sandbox(answers: serde_json::Value) -> Sandbox {
     s
 }
 
-fn seen(s: &Sandbox) -> Vec<String> {
+pub(crate) fn seen(s: &Sandbox) -> Vec<String> {
     s.gh_calls()
         .into_iter()
         .map(|call| call.join(" "))

@@ -3,15 +3,12 @@
 //! the most of them is the pick; a tie, no repo or a search that fails everywhere is no pick. Only with two or more
 //! repos watched: a lone repo is the pick anyway.
 use std::collections::HashSet;
-use std::time::Duration;
 
-use prw_core::gh::Gh;
+use prw_core::github::Github;
 use prw_core::settings::Repo;
-use serde_json::Value;
 
 /// Names looked up at most: GitHub's search is rate limited.
 const NAMES_MAX: usize = 12;
-const LIMIT: Duration = Duration::from_secs(30);
 
 fn word_chars(text: &str) -> impl Iterator<Item = &str> {
     text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
@@ -77,38 +74,24 @@ fn most(counts: &[(String, usize)]) -> Option<String> {
 }
 
 /// True when the code of `repo` holds `name`; an error when the search failed.
-fn holds(gh: &Gh, repo: &Repo, name: &str) -> Result<bool, String> {
-    let args = [
-        "search".to_string(),
-        "code".into(),
-        name.into(),
-        "--repo".into(),
-        repo.repo.clone(),
-        "--json".into(),
-        "path".into(),
-        "--limit".into(),
-        "1".into(),
-    ];
-    let reply = gh
-        .call(&repo.host, &args, LIMIT)
-        .map_err(|_| format!("gh search code failed in {}", repo.name))?;
-    let found: Value = serde_json::from_str(&reply.out).unwrap_or(Value::Null);
-    Ok(found.as_array().is_some_and(|list| !list.is_empty()))
+fn holds(github: &Github, repo: &Repo, name: &str) -> Result<bool, String> {
+    github
+        .code_holds(repo, name)
+        .map_err(|_| format!("gh search code failed in {}", repo.name))
 }
 
 /// The watched repo whose code holds the most names of `text`, or none.
-#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn repo(watched: &[Repo], text: &str) -> Option<String> {
     let names = names_in(text);
     if watched.len() < 2 || names.is_empty() {
         return None;
     }
-    let gh = Gh::find().ok()?;
+    let github = Github::find().ok()?;
     let mut counts = Vec::new();
     for repo in watched {
         let found: Vec<bool> = names
             .iter()
-            .filter_map(|name| holds(&gh, repo, name).ok())
+            .filter_map(|name| holds(&github, repo, name).ok())
             .collect();
         // a repo whose every search failed is left out, as the old pick did
         if !found.is_empty() {

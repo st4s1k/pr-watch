@@ -2,12 +2,13 @@
 //! the last pass offered. A pass at Comments only offers none, a new head takes the offer away.
 use std::path::Path;
 
+use prw_core::github::Github;
 use prw_core::settings;
 use prw_pr::engine::Ctx;
 use prw_push::key_of;
 use serde_json::{json, Value};
 
-use crate::{claim, github};
+use crate::claim;
 
 pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (u16, Value) {
     let (name, head) = (
@@ -27,7 +28,11 @@ pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (u16, Value) {
     if let Some(refused) = refusal(ctx, &key, head) {
         return said(409, false, refused);
     }
-    if let Err(line) = github::review(&repo, number, "APPROVE", head, "", &[]) {
+    let approved = Github::find().and_then(|github| {
+        let pr = github.pr(&repo, number);
+        pr.review("APPROVE", head, "", &[]).landed()
+    });
+    if let Err(line) = approved {
         return said(
             502,
             false,

@@ -1,11 +1,10 @@
 //! What a chat reads of GitHub and of a repo's code: `read pr`, `read prs`, `read log`, `read code`. Each argument is
 //! checked as a name, a number or a path inside the repo before anything runs; a bad one exits 2.
 use std::path::Path;
-use std::time::Duration;
 
 use prw_core::checkouts;
-use prw_core::gh::Gh;
 use prw_core::git::{said, Git};
+use prw_core::github::Github;
 use prw_core::settings::{self, Repo};
 use prw_core::wire::{usage, Failure};
 use serde_json::Value;
@@ -14,7 +13,6 @@ use serde_json::Value;
 const DIFF_LINES: usize = 400;
 const COMMITS: &str = "30";
 const FOUND: usize = 200;
-const LIMIT: Duration = Duration::from_secs(60);
 
 pub fn repo(state_dir: &Path, name: &str) -> Result<Repo, Failure> {
     if !name
@@ -38,11 +36,12 @@ pub fn repo(state_dir: &Path, name: &str) -> Result<Repo, Failure> {
         })
 }
 
-fn number(text: &str) -> Result<&str, Failure> {
+fn number(text: &str) -> Result<u64, Failure> {
     if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
         return Err(usage(format!("{text:?} is not a PR number")));
     }
-    Ok(text)
+    text.parse()
+        .map_err(|_| usage(format!("{text:?} is not a PR number")))
 }
 
 /// A path inside the repo: relative, no `..`, plain characters.
@@ -60,18 +59,6 @@ fn inside(path: &str) -> Result<&str, Failure> {
     Ok(path)
 }
 
-fn gh_json(gh: &Gh, repo: &Repo, args: &[&str]) -> Result<String, Failure> {
-    let args: Vec<String> = args.iter().map(|one| (*one).to_string()).collect();
-    gh.call(repo.host_or_default(), &args, LIMIT)
-        .map(|reply| reply.out)
-        .map_err(|why| {
-            usage(match why {
-                prw_core::process::Failed::TimedOut => "GitHub did not answer in time".to_string(),
-                prw_core::process::Failed::Said(line) => line,
-            })
-        })
-}
-
 fn text(value: &Value, name: &str) -> String {
     value[name].as_str().unwrap_or("").to_string()
 }
@@ -86,19 +73,12 @@ fn login(value: &Value) -> String {
 
 /// `read pr <repo> <n>`: title, state, author, branch, description, changed files with their line counts, the first
 /// 400 lines of the diff (the cut names the word for the rest), each comment, review and thread, and the checks failing on it; open or merged.
-#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn pr(state_dir: &Path, name: &str, n: &str) -> Result<String, Failure> {
     let (repo, n) = (repo(state_dir, name)?, number(n)?);
-    let gh = Gh::find().map_err(usage)?;
-    let full = repo.repo.as_str();
+    let github = Github::find().map_err(usage)?;
+    let on = github.pr(&repo, n);
     let fields = "title,state,author,headRefName,baseRefName,body,files,comments,reviews,statusCheckRollup,url";
-    let view = gh_json(
-        &gh,
-        &repo,
-        &["pr", "view", n, "--repo", full, "--json", fields],
-    )?;
-    let pr: Value =
-        serde_json::from_str(&view).map_err(|_| usage("GitHub's answer is not JSON"))?;
+    let pr = on.view(fields).map_err(usage)?;
     let mut out = format!(
         "{} #{n} · {}\nstate: {} · author: {} · branch: {} → {}\n\n{}\n",
         name,
@@ -152,7 +132,7 @@ pub fn pr(state_dir: &Path, name: &str, n: &str) -> Result<String, Failure> {
                 .join("\n")
         }
     ));
-    if let Ok(diff) = gh_json(&gh, &repo, &["pr", "diff", n, "--repo", full]) {
+    if let Ok(diff) = on.diff() {
         out.push_str("\ndiff:\n");
         out.push_str(&page(&diff, 1, name, n));
     }
@@ -177,14 +157,8 @@ pub fn pr(state_dir: &Path, name: &str, n: &str) -> Result<String, Failure> {
             text(review, "body").trim()
         ));
     }
-    let threads = gh_json(
-        &gh,
-        &repo,
-        &["api", &format!("repos/{full}/pulls/{n}/comments")],
-    )
-    .unwrap_or_default();
     out.push_str("\nthreads:\n");
-    for line in serde_json::from_str::<Vec<Value>>(&threads).unwrap_or_default() {
+    for line in on.line_comments().unwrap_or_default() {
         out.push_str(&format!(
             "  {}:{} {}: {}\n",
             text(&line, "path"),
@@ -197,7 +171,7 @@ pub fn pr(state_dir: &Path, name: &str, n: &str) -> Result<String, Failure> {
 }
 
 /// Lines `from` (1-based) on of `diff`, up to a page; the cut says the word for the next page, the end says it is the end.
-fn page(diff: &str, from: usize, name: &str, n: &str) -> String {
+fn page(diff: &str, from: usize, name: &str, n: u64) -> String {
     let lines: Vec<&str> = diff.lines().collect();
     let mut out: String = lines
         .iter()
@@ -219,7 +193,6 @@ fn page(diff: &str, from: usize, name: &str, n: &str) -> String {
 }
 
 /// `read pr <repo> <n> diff <from>`: the diff from line `from` on, one page.
-#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn pr_diff(state_dir: &Path, name: &str, n: &str, from: &str) -> Result<String, Failure> {
     let (repo, n) = (repo(state_dir, name)?, number(n)?);
     let from: usize = from
@@ -227,8 +200,9 @@ pub fn pr_diff(state_dir: &Path, name: &str, n: &str, from: &str) -> Result<Stri
         .ok()
         .filter(|from| *from >= 1)
         .ok_or_else(|| usage(format!("{from:?} is not a line number")))?;
-    let gh = Gh::find().map_err(usage)?;
-    let diff = gh_json(&gh, &repo, &["pr", "diff", n, "--repo", &repo.repo])?;
+    let diff = Github::find()
+        .and_then(|github| github.pr(&repo, n).diff())
+        .map_err(usage)?;
     let lines = diff.lines().count();
     if from > lines {
         return Err(usage(format!("the diff has {lines} lines")));
@@ -272,33 +246,16 @@ pub fn pr_file(state_dir: &Path, name: &str, n: &str, path: &str) -> Result<Stri
 }
 
 /// `read prs [all|<repo>]`: the open PRs of a watched repo, or of all of them.
-#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn prs(state_dir: &Path, which: &str) -> Result<String, Failure> {
     let repos: Vec<Repo> = if which == "all" {
         settings::watched(state_dir)
     } else {
         vec![repo(state_dir, which)?]
     };
-    let gh = Gh::find().map_err(usage)?;
+    let github = Github::find().map_err(usage)?;
     let mut out = String::new();
     for one in repos {
-        let listed = gh_json(
-            &gh,
-            &one,
-            &[
-                "pr",
-                "list",
-                "--repo",
-                &one.repo,
-                "--state",
-                "open",
-                "--limit",
-                "100",
-                "--json",
-                "number,title,author,headRefName",
-            ],
-        )?;
-        for pr in serde_json::from_str::<Vec<Value>>(&listed).unwrap_or_default() {
+        for pr in github.open_prs(&one).map_err(usage)? {
             out.push_str(&format!(
                 "{} #{} · {} · {} · {}\n",
                 one.name,

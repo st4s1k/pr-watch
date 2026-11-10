@@ -2,85 +2,35 @@
 //! for a call that did not answer, and every write answers one closed `Wrote`. A crate that wants something on GitHub
 //! asks this type; no other crate runs `gh`. Its stand-in in tests is the testkit's fake `gh` on PATH.
 #![allow(clippy::disallowed_methods)] // core owns the outside world
-use std::fmt;
 use std::time::Duration;
 
 use serde_json::Value;
 
 use crate::footer;
-use crate::gh::{says_network, Failed, Gh};
-use crate::process::STOPPED;
+use crate::gh::{Failed, Gh};
 use crate::settings::Repo;
+
+mod account;
+mod branches;
+mod create;
+mod reviews;
+mod state;
+mod threads;
+mod view;
+mod wrote;
+
+pub use reviews::{Facts, Inline, Standing};
+pub use state::PrState;
+pub use threads::Thread;
+pub use wrote::{Why, Wrote};
+
+use wrote::{classify, said};
 
 /// The limit of every call to GitHub (`PRW_GH_LIMIT_MS` shortens it for tests).
 const LIMIT: Duration = Duration::from_secs(60);
 
 const REPLY: &str = "mutation($thread: ID!, $body: String!) { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $thread, body: $body}) { comment { url } } }";
 const MINIMIZE: &str = "mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { minimizedComment { isMinimized } } }";
-
-/// Why a write did not land, on one line.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Why(pub String);
-
-impl fmt::Display for Why {
-    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        out.write_str(&self.0)
-    }
-}
-
-/// How one write ended, parsed once from what `gh` said.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Wrote {
-    /// It took the write, and here is its id (empty when GitHub gives none).
-    Done(String),
-    /// The target was as wanted already: nothing was written.
-    Already,
-    /// It may have landed (the call was killed or lost its answer): read before any retry.
-    Unsure(Why),
-    /// It never left this Mac: the next check tries again.
-    Unreached(Why),
-    /// GitHub's answer is no: the owner decides.
-    Refused(Why),
-}
-
-impl Wrote {
-    /// `Done` and `Already` are done: the id (empty for `Already`). Every other end is its words.
-    pub fn landed(self) -> Result<String, String> {
-        match self {
-            Wrote::Done(id) => Ok(id),
-            Wrote::Already => Ok(String::new()),
-            Wrote::Unsure(why) | Wrote::Unreached(why) | Wrote::Refused(why) => Err(why.0),
-        }
-    }
-}
-
-/// What a failed call says in the words of one line.
-fn said(failed: &Failed) -> String {
-    match failed {
-        Failed::TimedOut => "gh did not answer in time".into(),
-        Failed::Said(why) => why.clone(),
-    }
-}
-
-/// The words of a call that may have reached GitHub before its answer was lost.
-const MAY_HAVE_LANDED: [&str; 3] = ["timed out", "i/o timeout", "connection reset"];
-
-/// What a failed write is: killed or answer lost (`Unsure`), never left this Mac (`Unreached`), or an answer (`Refused`).
-fn classify(failed: Failed) -> Wrote {
-    let why = Why(said(&failed));
-    let low = why.0.to_lowercase();
-    match failed {
-        Failed::TimedOut => Wrote::Unsure(why),
-        Failed::Said(_) if low.contains(STOPPED) => Wrote::Unsure(why),
-        Failed::Said(_) if MAY_HAVE_LANDED.iter().any(|words| low.contains(words)) => {
-            Wrote::Unsure(why)
-        }
-        Failed::Said(_) if low.contains("cannot run") || says_network(&low) => {
-            Wrote::Unreached(why)
-        }
-        Failed::Said(_) => Wrote::Refused(why),
-    }
-}
 
 pub struct Github {
     gh: Gh,
@@ -103,21 +53,51 @@ impl Github {
 
     /// `gh <args>` on the repo's host: its stdout, or why not.
     pub fn read(&self, repo: &Repo, args: &[&str]) -> Result<String, String> {
-        self.run(repo, args).map_err(|failed| said(&failed))
+        self.read_on(&repo.host, args)
     }
 
-    fn run(&self, repo: &Repo, args: &[&str]) -> Result<String, Failed> {
+    /// `gh <args>` on `host` (github.com when empty): its stdout, or why not.
+    pub fn read_on(&self, host: &str, args: &[&str]) -> Result<String, String> {
+        self.run(host, args, "").map_err(|failed| said(&failed))
+    }
+
+    fn run(&self, host: &str, args: &[&str], input: &str) -> Result<String, Failed> {
         let args: Vec<String> = args.iter().map(ToString::to_string).collect();
         self.gh
-            .call(&repo.host, &args, LIMIT)
+            .call_with_input(host, &args, LIMIT, input)
             .map(|reply| reply.out)
     }
 
     fn write(&self, repo: &Repo, args: &[&str]) -> Wrote {
-        match self.run(repo, args) {
+        self.write_with_input(repo, args, "")
+    }
+
+    /// A write whose body goes on stdin (`--input -`).
+    fn write_with_input(&self, repo: &Repo, args: &[&str], input: &str) -> Wrote {
+        match self.run(&repo.host, args, input) {
             Ok(out) => Wrote::Done(out.trim().to_string()),
             Err(failed) => classify(failed),
         }
+    }
+
+    /// A GraphQL query on the repo that takes `$owner`, `$name` and `$number` (the PR's): the answer as text.
+    fn graphql(&self, repo: &Repo, query: &str, number: u64) -> Result<String, String> {
+        let (owner, name) = repo.repo.split_once('/').unwrap_or_default();
+        self.read(
+            repo,
+            &[
+                "api",
+                "graphql",
+                "-f",
+                &format!("query={query}"),
+                "-f",
+                &format!("owner={owner}"),
+                "-f",
+                &format!("name={name}"),
+                "-F",
+                &format!("number={number}"),
+            ],
+        )
     }
 
     /// Fold the comment or review with this node id away as outdated.
@@ -181,6 +161,11 @@ pub struct GithubPr<'a> {
 }
 
 impl GithubPr<'_> {
+    /// A comment on the PR's conversation with the `footer` on it: what PR Watch says in its own name.
+    pub fn note(&self, body: &str) -> Wrote {
+        self.comment(&footer::add(body, footer::SHORT))
+    }
+
     /// One comment in the PR's conversation (`body` is posted as it is: the caller frames it, see `footer`).
     pub fn comment(&self, body: &str) -> Wrote {
         let path = format!("repos/{}/issues/{}/comments", self.repo.repo, self.number);
@@ -244,49 +229,5 @@ impl GithubPr<'_> {
                 )
             })
             .collect())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{classify, Failed, Wrote};
-    use crate::process::STOPPED;
-
-    fn said(words: &str) -> Wrote {
-        classify(Failed::Said(words.into()))
-    }
-
-    #[test]
-    fn a_killed_call_may_have_landed() {
-        assert!(matches!(classify(Failed::TimedOut), Wrote::Unsure(_)));
-        assert!(matches!(said(&format!("gh {STOPPED}")), Wrote::Unsure(_)));
-        assert!(matches!(said("read tcp: i/o timeout"), Wrote::Unsure(_)));
-    }
-
-    #[test]
-    fn a_call_that_never_left_this_mac_is_unreached() {
-        assert!(matches!(
-            said("gh cannot run: no such file"),
-            Wrote::Unreached(_)
-        ));
-        assert!(matches!(
-            said("dial tcp: no such host"),
-            Wrote::Unreached(_)
-        ));
-    }
-
-    #[test]
-    fn githubs_no_is_a_refusal() {
-        assert!(matches!(
-            said("HTTP 422: Validation Failed"),
-            Wrote::Refused(_)
-        ));
-    }
-
-    #[test]
-    fn only_done_and_already_are_landed() {
-        assert_eq!(Wrote::Done("7".into()).landed(), Ok("7".into()));
-        assert_eq!(Wrote::Already.landed(), Ok(String::new()));
-        assert_eq!(said("HTTP 422").landed(), Err("HTTP 422".into()));
     }
 }

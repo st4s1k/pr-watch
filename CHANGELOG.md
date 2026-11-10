@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The reviews, reads, Jira states, settings, first run and tickets ask GitHub through `Github`
+
+- **Changed** Nothing changes for you. Six parts of PR Watch now reach GitHub through the one `Github` type. They are
+  the review pass, `prw read`, a Jira status comment's State column, Save's checks, the first run and a ticket's first
+  PR.
+- **Changed** Every call to GitHub has one limit, 60 seconds, and one wording when it does not answer: "gh did not
+  answer in time". Save's checks, a PR's switches and a ticket's branch search had 20 or 30 seconds.
+- **Changed** A comment that is gone already (a 404 on a delete) and a review dismissed already count as done.
+
 ## v1.336.4 · 2026-11-10
 
 ### A pass that ends with a comment verdict leaves one review, not two posts

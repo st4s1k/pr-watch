@@ -57,7 +57,7 @@
   "jira": {
     "collection_aliases": 0,
     "context_first": 14,
-    "tuple_args": 1
+    "tuple_args": 0
   },
   "loop": {
     "collection_aliases": 0,
@@ -111,7 +111,7 @@
   },
   "reviews": {
     "collection_aliases": 2,
-    "context_first": 272,
+    "context_first": 258,
     "tuple_args": 29
   },
   "serve": {
@@ -136,7 +136,7 @@
   },
   "tickets": {
     "collection_aliases": 3,
-    "context_first": 271,
+    "context_first": 270,
     "tuple_args": 45
   },
   "updates": {

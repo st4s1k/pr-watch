@@ -185,7 +185,6 @@
     },
     "core": {
       "contains_as_str": 2,
-      "match_as_str": 1,
       "wildcard_own_enum": 4
     },
     "errors": {
@@ -203,9 +202,6 @@
     },
     "install": {
       "contains_as_str": 5
-    },
-    "jira": {
-      "match_as_str": 1
     },
     "merge": {
       "contains_as_str": 1
@@ -242,7 +238,7 @@
     },
     "tickets": {
       "contains_as_str": 14,
-      "match_as_str": 6
+      "match_as_str": 5
     },
     "updates": {
       "contains_as_str": 1

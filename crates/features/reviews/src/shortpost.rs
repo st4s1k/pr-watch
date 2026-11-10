@@ -2,12 +2,13 @@
 //! gh posts as you.
 use std::path::Path;
 
+use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::settings::Repo;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 
-use crate::{github, pass, short};
+use crate::{pass, short};
 
 /// The note of the comment a kind left on a PR (key: `<kind key>/<PR>`).
 const COMMENT: &str = "short-comment";
@@ -43,13 +44,17 @@ pub fn replace(
     let key = format!("{}#{number}", repo.name);
     let at = format!("{}/{key}", kind.key);
     let earlier = keep::note_get(ctx.conn, COMMENT, &at)?;
-    let id =
-        github::note(repo, number, body).map_err(|why| refused(format!("not posted: {why}")))?;
+    let github = Github::find().map_err(|why| refused(format!("not posted: {why}")))?;
+    let id = github
+        .pr(repo, number)
+        .note(body)
+        .landed()
+        .map_err(|why| refused(format!("not posted: {why}")))?;
     keep::note_put(ctx.conn, COMMENT, &at, &id)?;
     let mut said = format!("{key}: the {} posted as one PR comment ({id})", kind.noun);
     if let Some(old) = earlier {
-        match github::delete_comment(repo, &old) {
-            Ok(()) => said.push_str(", the earlier one deleted"),
+        match github.delete_comment(repo, &old).landed() {
+            Ok(_) => said.push_str(", the earlier one deleted"),
             Err(why) => prw_core::log::action(&format!(
                 "{key}: the earlier {} comment was not deleted: {why}",
                 kind.noun

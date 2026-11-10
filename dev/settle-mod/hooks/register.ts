@@ -3,6 +3,9 @@
 // `prw-dev settle stop` decides (it takes /settle's flag once and prints clear) and `settle resume` decides (it prints
 // resume once per chat start, however many handlers ask: dev/topics/double-resume.md); this mod only does what they say.
 // The one TypeScript file outside the board: DECISIONS "Rust for everything but UI" (2026-11-05 line) lets a mod be it.
+// A worker task (prw-dev worker, workertab.rs): a peer's message whose first line is `worker: effort=<level>` is taken
+// before Claude reads it; the tab runs /clear, then /effort, then gets the rest as a fresh chat's first message. A busy
+// tab does so after its turn, as /clear waits for it. /effort also saves the level as that model's default.
 import type { On } from 'claude-code'
 
 const WAIT_MS = 500 // /clear is refused inside the hook itself; a moment later it runs
@@ -10,6 +13,8 @@ const WAIT_MS = 500 // /clear is refused inside the hook itself; a moment later 
 export function register(on: On) {
   let tools = '' // the clone's dev/ folder; empty: not an interactive chat, the mod does nothing
   let newest = '' // the session id of the latest start after a clear: an older start's wait gives way to it
+  const waiting: string[] = [] // the worker tasks not yet sent, by the name prw-dev keeps each under
+  let clearing = false // a /clear for the first of them is on its way, or its task is being sent
 
   on('session.start', async ($, e, next) => {
     if (e.isInteractive) tools = `${await $.session.root()}/dev`
@@ -36,6 +41,23 @@ export function register(on: On) {
     }
   })
 
+  on('session.receive', async ($, e, next) => {
+    if (!tools || e.agentId || e.origin.kind !== 'peer') return next(e)
+    try {
+      const out = await $.process.run([`${tools}/board-window/target/release/prw-dev`, 'worker', 'take', tools], { stdin: e.text })
+      const name = out.stdout.trim()
+      if (!name) return next(e)
+      waiting.push(name)
+    } catch {
+      return next(e) // no program: read as any message
+    }
+    if (!clearing) {
+      clearing = true
+      $.clock.after(WAIT_MS, () => $.command.run({ command: 'clear' }).catch(() => { clearing = false }))
+    }
+    return { consumed: 'a worker task: the tab clears first' }
+  })
+
   on('turn.complete', async ($, e, next) => {
     if (!tools || e.agentId || e.isAborted) return next(e) // a subagent's turn or an Esc is no reply's end
     try {
@@ -43,6 +65,10 @@ export function register(on: On) {
       if (out.stdout.trim() === 'clear') $.clock.after(WAIT_MS, () => $.command.run({ command: 'clear' }).catch(() => {}))
     } catch {
       // no program, no clear
+    }
+    if (waiting.length && !clearing) { // the next task's turn: the one before it has just ended
+      clearing = true
+      $.clock.after(WAIT_MS, () => $.command.run({ command: 'clear' }).catch(() => { clearing = false }))
     }
     return next(e)
   })
@@ -53,6 +79,19 @@ export function register(on: On) {
       newest = id
       $.clock.after(WAIT_MS, async () => {
         if (newest !== id) return
+        const name = waiting.shift()
+        if (name) {
+          try {
+            const out = await $.process.run([`${tools}/board-window/target/release/prw-dev`, 'worker', 'next', tools, name])
+            const task = JSON.parse(out.stdout) as { effort: string; text: string }
+            await $.command.run({ command: 'effort', args: task.effort })
+            await $.prompt.submit({ text: task.text })
+          } catch {
+            // no program or no kept task: a cleared chat, nothing sent
+          }
+          clearing = false
+          return
+        }
         try {
           const out = await $.process.run([`${tools}/board-window/target/release/prw-dev`, 'settle', 'resume', tools, id])
           if (out.stdout.trim() === 'resume') await $.prompt.submit({ text: 'resume' })

@@ -3,26 +3,16 @@
 //! becomes a decision of the story, as an agreement you add yourself with its link does. The newest decision wins.
 use std::path::Path;
 
+use prw_core::clock;
 use prw_core::store::Connection;
-use prw_core::{clock, keep};
+use prw_core::story::{Decision, Story};
 use serde_json::{json, Value};
 
 use crate::{read, words, work};
 
-const DECISIONS: &str = "ticket-decisions";
 /// The longest answer or agreement, in characters: a pasted thread fits.
 pub(crate) const LONGEST: usize = 20000;
 const NO_LINK: &str = "Add the link to where it was decided: a decision is cited by its link";
-
-/// The story a ticket's decisions belong to: its parent's key, else its own.
-pub fn story_of(conn: &Connection, key: &str) -> String {
-    let data = read::kept(conn);
-    read::all(&data)
-        .into_iter()
-        .find(|row| row["key"] == key)
-        .and_then(|row| row["parent"]["key"].as_str().map(String::from))
-        .unwrap_or_else(|| key.to_string())
-}
 
 /// The card of a story: its own key and its subtasks', and the PRs of those tickets as `<repo>#<number>`.
 pub fn card(conn: &Connection, story: &str) -> (Vec<String>, Vec<String>) {
@@ -48,18 +38,9 @@ pub fn card(conn: &Connection, story: &str) -> (Vec<String>, Vec<String>) {
     (keys, prs)
 }
 
-/// The decisions of `story`, oldest first.
-pub fn decisions(conn: &Connection, story: &str) -> Vec<Value> {
-    keep::note_get(conn, DECISIONS, story)
-        .ok()
-        .flatten()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
-}
-
 /// The standing decisions of `story`, newest first: the side column's list.
 pub fn shown(conn: &Connection, story: &str) -> Vec<Value> {
-    let mut found = crate::decisions::standing_of(decisions(conn, story));
+    let mut found = Story::named(story).standing(conn);
     found.reverse();
     found
 }
@@ -107,26 +88,6 @@ fn checked(text: &str, link: &str) -> Result<(String, String), String> {
     Ok((text.into(), link.into()))
 }
 
-/// Keep a decision on `key`'s story. `question`: the `<KEY>/<id>` it answers; `settles`: the decision it replaces.
-fn add(
-    conn: &mut Connection,
-    key: &str,
-    (text, link): (&str, &str),
-    (question, settles): (Option<&str>, Option<&str>),
-    now: i64,
-) -> Result<(), String> {
-    let story = story_of(conn, key);
-    let mut all = decisions(conn, &story);
-    let id = format!("d{}", all.len() + 1);
-    let mut one = json!({"id": id, "text": text, "link": link, "at": clock::stamp(now), "question": question});
-    if let Some(old) = settles {
-        one["settles"] = json!(old);
-    }
-    all.push(one);
-    keep::note_put(conn, DECISIONS, &story, &Value::Array(all).to_string())
-        .map_err(|failure| failure.line)
-}
-
 /// Add a decision: an agreement you reached, with its link.
 pub fn decision(
     conn: &mut Connection,
@@ -135,7 +96,13 @@ pub fn decision(
     now: i64,
 ) -> Result<String, String> {
     let (text, link) = checked(text, link)?;
-    add(conn, key, (&text, &link), (None, None), now)?;
+    let said = Decision {
+        text: &text,
+        link: &link,
+        question: None,
+        settles: None,
+    };
+    Story::of(conn, key).decide(conn, &said, now)?;
     Ok(format!("{key}: decision kept"))
 }
 
@@ -167,12 +134,12 @@ pub fn answer(
         .map_err(|why| format!("No session of PR Watch's took your answer: {why}"))?;
     words::keep_questions(conn, key, &all)?;
     let from = format!("{key}/{id}");
-    add(
-        conn,
-        key,
-        (&text, &link),
-        (Some(&from), settles.as_deref()),
-        now,
-    )?;
+    let said = Decision {
+        text: &text,
+        link: &link,
+        question: Some(&from),
+        settles: settles.as_deref(),
+    };
+    Story::of(conn, key).decide(conn, &said, now)?;
     Ok(format!("Sent to {sent}"))
 }

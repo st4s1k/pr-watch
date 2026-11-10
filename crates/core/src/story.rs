@@ -1,0 +1,75 @@
+//! A story and its decisions. A subtask's story is its parent in the kept read of your tickets; a ticket with no
+//! parent is its own story. A decision is an agreement with the link to where it was decided. The newest one wins:
+//! a decision that a later one settles no longer stands.
+use std::collections::HashSet;
+
+use serde_json::{json, Value};
+
+use crate::store::Connection;
+use crate::{claimed, clock, keep};
+
+/// The note a story's decisions are kept as (key: the story).
+const DECISIONS: &str = "ticket-decisions";
+
+/// One story, by its key.
+pub struct Story {
+    pub key: String,
+}
+
+/// A decision to keep. `question`: the `<KEY>/<id>` it answers; `settles`: the decision it replaces.
+pub struct Decision<'a> {
+    pub text: &'a str,
+    pub link: &'a str,
+    pub question: Option<&'a str>,
+    pub settles: Option<&'a str>,
+}
+
+impl Story {
+    /// The story the decisions of `ticket` belong to: its parent, else the ticket itself.
+    pub fn of(conn: &Connection, ticket: &str) -> Self {
+        Story {
+            key: claimed::story_of(conn, ticket).unwrap_or_else(|| ticket.to_string()),
+        }
+    }
+
+    /// The story whose key is `key`.
+    pub fn named(key: &str) -> Self {
+        Story { key: key.into() }
+    }
+
+    /// Its decisions, oldest first.
+    pub fn decisions(&self, conn: &Connection) -> Vec<Value> {
+        keep::note_get(conn, DECISIONS, &self.key)
+            .ok()
+            .flatten()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    }
+
+    /// Its decisions that no later one settles, oldest first.
+    pub fn standing(&self, conn: &Connection) -> Vec<Value> {
+        let found = self.decisions(conn);
+        let settled: HashSet<String> = found
+            .iter()
+            .filter_map(|one| one["settles"].as_str().map(String::from))
+            .collect();
+        found
+            .into_iter()
+            .filter(|one| !one["id"].as_str().is_some_and(|id| settled.contains(id)))
+            .collect()
+    }
+
+    /// Keep one more decision, made at `now`.
+    pub fn decide(&self, conn: &mut Connection, said: &Decision, now: i64) -> Result<(), String> {
+        let mut all = self.decisions(conn);
+        let id = format!("d{}", all.len() + 1);
+        let mut one = json!({"id": id, "text": said.text, "link": said.link, "at": clock::stamp(now),
+            "question": said.question});
+        if let Some(old) = said.settles {
+            one["settles"] = json!(old);
+        }
+        all.push(one);
+        keep::note_put(conn, DECISIONS, &self.key, &Value::Array(all).to_string())
+            .map_err(|failure| failure.line)
+    }
+}

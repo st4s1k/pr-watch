@@ -3,6 +3,7 @@
 //! one line saying why and nothing is kept.
 use prw_core::door::{self, Call};
 use prw_core::store::Connection;
+use prw_core::story::Story;
 use prw_core::table::Registry;
 use prw_core::{clock, keep, settings};
 use prw_pr::engine::QUESTIONS;
@@ -320,7 +321,7 @@ pub fn ticket_needed(
     if !valid_key(key) || what.trim().is_empty() || why.trim().is_empty() {
         return Err(USAGE.into());
     }
-    let story = crate::others::story_of(conn, key);
+    let story = Story::of(conn, key).key;
     let (found, again) = asks::ask(conn, (key, &story), (what, why), session, now)
         .map_err(|wrong| format!("{wrong}\n{USAGE}"))?;
     let id = found["id"].as_str().unwrap_or("");
@@ -354,7 +355,7 @@ pub fn ticket_needed_done(
     if !valid_key(key) || id.is_empty() || why.trim().is_empty() {
         return Err(USAGE.into());
     }
-    let story = crate::others::story_of(conn, key);
+    let story = Story::of(conn, key).key;
     asks::withdraw(conn, (id, &story), (why, session), now)
         .map_err(|wrong| format!("{wrong}\n{}", asks::waiting(conn, &story)))?;
     mirror::show(

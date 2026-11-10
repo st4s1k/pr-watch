@@ -8,6 +8,7 @@ use prw_core::git::Git;
 use prw_core::keep;
 use prw_core::session::Kind;
 use prw_core::settings;
+use prw_core::store::Connection;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
 use prw_pr::done;
@@ -149,8 +150,15 @@ fn file_of(state_dir: &Path, session: &str) -> PathBuf {
     state_dir.join("jobs").join(session).join("findings.json")
 }
 
-/// `prw review self-start`: what the review needs, one fact a line, and the staged work it reads.
-pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Result<String, Failure> {
+/// `prw review self-start`: what the review needs, one fact a line, and the staged work it reads. `ticket_lines` gives
+/// the lines of a ticket for a PR in a repo: the review's parent hands it over, as the tickets own those words.
+pub fn start(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    key: &str,
+    session: &str,
+    ticket_lines: impl FnOnce(&Connection, &str, &str) -> Vec<String>,
+) -> Result<String, Failure> {
     review_job(ctx, key, session)?;
     runs::begin(ctx, key, session, runs::PRIVATE_FIRST)?;
     closes::pass_began(ctx, key)?;
@@ -197,8 +205,7 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Resul
             said.push_str(&format!("{line}\n"));
         }
     }
-    for line in prw_tickets::review_start_lines(state_dir, ctx.conn, &picture.ticket, pr_key.repo())
-    {
+    for line in ticket_lines(ctx.conn, &picture.ticket, pr_key.repo()) {
         said.push_str(&format!("{line}\n"));
     }
     if let Some(say) = changed {
@@ -259,12 +266,20 @@ struct Written {
     decisions: Vec<serde_json::Value>,
 }
 
-/// `prw review self-end`: the findings file read into items, the head marked read, the job done.
+/// `prw review self-end`: the findings file read into items, the head marked read, the job done. `ask_architect` asks
+/// the architect on a ticket about the verdicts of the review of a PR, and answers the ids asked: the review's parent
+/// hands it over, as the tickets own their questions.
 pub fn end(
     ctx: &mut Ctx,
     state_dir: &Path,
     key: &str,
     (session, file): (&str, Option<&str>),
+    ask_architect: impl FnOnce(
+        &mut Connection,
+        &str,
+        &str,
+        (&[serde_json::Value], i64),
+    ) -> Result<Vec<String>, String>,
 ) -> Result<String, Failure> {
     let job = review_job(ctx, key, session)?;
     let file = file.map_or_else(|| file_of(state_dir, session), PathBuf::from);
@@ -310,7 +325,7 @@ pub fn end(
         criteria::keep_table(ctx, key, table)?;
     }
     textpass::finish(ctx, key)?;
-    let asked = prw_tickets::ask_architect(ctx.conn, &ticket, key, (&written.decisions, ctx.now));
+    let asked = ask_architect(ctx.conn, &ticket, key, (&written.decisions, ctx.now));
     match asked {
         Ok(ids) if !ids.is_empty() => prw_core::log::action(&format!(
             "{key}: the review found the architecture against a decision of {ticket}: asked the architect ({})",

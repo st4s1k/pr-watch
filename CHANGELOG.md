@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### `reviews` no longer depends on `tickets`
+- **Changed** Nothing changes for you, only the code. A story's decisions moved down to `core`, as the type
+  `Story` in `prw_core::story`. My tickets and the private review both read them there.
+- **Changed** The private review gets its ticket's rules and its question for the architect from `prw`, its
+  parent. It no longer calls My tickets for them.
+- **Changed** The crate graph loses 1 edge, `prw-reviews -> prw-tickets`, and stays 10 deep. `owners.json`
+  holds the new count.
+
 ## v1.339.0 · 2026-11-11
 
 ### The QA note lists a case the tester cannot set up under Not visible to QA

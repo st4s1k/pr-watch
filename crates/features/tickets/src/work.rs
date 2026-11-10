@@ -9,6 +9,7 @@ use prw_core::jira::adf;
 use prw_core::session::client;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
+use prw_core::story::Story;
 use prw_core::table::Registry;
 use prw_core::{checkouts, keep, log, paths, settings};
 use prw_sessions::end;
@@ -20,8 +21,7 @@ use serde_json::{json, Value};
 use crate::event::StepEvent;
 use crate::ticket::Ticket;
 use crate::{
-    branches, button, claims, ended, finish, left, others, pick, pickcode, prs, read, startfiles,
-    who,
+    branches, button, claims, ended, finish, left, pick, pickcode, prs, read, startfiles, who,
 };
 
 const NOTE: &str = "ticket-work";
@@ -495,7 +495,7 @@ pub fn tell(
     text: &str,
 ) -> Result<String, String> {
     let session = last_session(conn, key)
-        .or_else(|| last_session(conn, &others::story_of(conn, key)))
+        .or_else(|| last_session(conn, &Story::of(conn, key).key))
         .ok_or_else(|| format!("{key} has no session"))?;
     let text = &prw_sessions::story::added(state_dir, &session, text);
     if Ticket::of(conn, &session.key)

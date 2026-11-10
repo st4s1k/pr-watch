@@ -109,7 +109,6 @@
     "prw-reviews -> prw-pr",
     "prw-reviews -> prw-sessions",
     "prw-reviews -> prw-settings",
-    "prw-reviews -> prw-tickets",
     "prw-reviews -> prw-usage",
     "prw-serve -> prw-activity",
     "prw-serve -> prw-cards",

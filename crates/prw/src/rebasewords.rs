@@ -2,6 +2,7 @@
 //! They parse the call and print the answer; what they do is in prw-rebase.
 use std::path::Path;
 
+use prw_core::prkey::PrKey;
 use prw_core::table::Registry;
 use prw_core::wire::{usage, Args, Failure, Reply};
 use prw_core::{clock, paths, settings, store};
@@ -32,11 +33,15 @@ pub fn run(
     let folder = args.flag("--folder");
     match (word, words) {
         ("conflicts-solved", [repo, pr]) => {
-            conflict::solved(&mut ctx, state_dir, (repo, number(pr)?), folder)
+            conflict::solved(&mut ctx, state_dir, &PrKey::new(*repo, number(pr)?), folder)
         }
-        ("conflicts-call", [repo, pr, why]) => {
-            conflict::call(&mut ctx, state_dir, (repo, number(pr)?), why, folder)
-        }
+        ("conflicts-call", [repo, pr, why]) => conflict::call(
+            &mut ctx,
+            state_dir,
+            &PrKey::new(*repo, number(pr)?),
+            why,
+            folder,
+        ),
         _ => Err(usage(format!(
             "that is not how prw {word} is written: see prw guard words conflict"
         ))),

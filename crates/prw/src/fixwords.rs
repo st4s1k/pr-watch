@@ -71,9 +71,9 @@ pub fn run(
     let [repo, pr, rest @ ..] = words else {
         return Err(usage(format!("usage: prw {word} <repo> <pr> ...")));
     };
-    let on = (*repo, number(pr)?);
+    let on = &PrKey::new(*repo, number(pr)?);
     let folder = args.flag("--folder");
-    let key = PrKey::new(*repo, on.1).to_string();
+    let key = on.to_string();
     match (word, rest) {
         ("open", []) => items::open(&ctx, &key),
         ("ack", ids) => items::ack(&mut ctx, &key, ids),
@@ -104,7 +104,7 @@ pub fn run(
         ("net-failed", [step, error]) => report::net_failed(&mut ctx, on, step, error),
         ("post-replies", []) => report::post_replies(&mut ctx, state_dir, on),
         ("waiting", []) => waiting(&ctx, &key),
-        ("threads", []) => session::threads(&watched(state_dir, repo)?, on.1),
+        ("threads", []) => session::threads(&watched(state_dir, repo)?, on),
         _ => Err(usage(format!(
             "that is not how prw {word} is written: see prw guard words fix"
         ))),

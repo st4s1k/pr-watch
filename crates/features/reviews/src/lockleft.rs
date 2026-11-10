@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use prw_core::log;
+use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_errors::Report;
 
@@ -11,7 +12,8 @@ fn source(key: &str) -> String {
 }
 
 /// The one more try failed: the lock still blocks the merge.
-pub fn still_on(state_dir: &Path, (repo, number, key): (&Repo, u64, &str), why: &str) {
+pub fn still_on(state_dir: &Path, (repo, pr): (&Repo, &PrKey), why: &str) {
+    let (key, number) = (&pr.to_string(), pr.number());
     let what = format!("{} PR {number}", repo.name);
     let mut error = Report::new(
         &source(key),

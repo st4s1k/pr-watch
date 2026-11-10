@@ -15,8 +15,8 @@ pub fn held(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
 }
 
 /// `prw claim`: this session (the one that runs the word, else a terminal) takes the PR.
-pub fn take(ctx: &mut Ctx, (repo, number): (&str, u64)) -> Result<String, Failure> {
-    let key = PrKey::new(repo, number).to_string();
+pub fn take(ctx: &mut Ctx, pr: &PrKey) -> Result<String, Failure> {
+    let key = pr.to_string();
     PullRequest::load(ctx, &key)?;
     let who = std::env::var("PR_WATCH_BACKGROUND").unwrap_or_else(|_| "a terminal".into());
     if let Some(other) = held(ctx.conn, &key)?.filter(|other| *other != who) {
@@ -27,8 +27,8 @@ pub fn take(ctx: &mut Ctx, (repo, number): (&str, u64)) -> Result<String, Failur
 }
 
 /// `prw unclaim`
-pub fn give_back(ctx: &mut Ctx, (repo, number): (&str, u64)) -> Result<String, Failure> {
-    let key = PrKey::new(repo, number).to_string();
+pub fn give_back(ctx: &mut Ctx, pr: &PrKey) -> Result<String, Failure> {
+    let key = pr.to_string();
     keep::note_del(ctx.conn, KIND, &key)?;
     Ok(format!("{key}: not claimed\n"))
 }

@@ -78,10 +78,10 @@ pub fn run(
     ctx: &mut Ctx,
     state_dir: &Path,
     repo: &Repo,
-    number: u64,
+    pr: &PrKey,
     ask: &Ask,
 ) -> Result<String, Failure> {
-    let key = PrKey::new(&repo.name, number).to_string();
+    let key = pr.to_string();
     let claim = claim::held(ctx.conn, &key, ctx.now)?
         .filter(|claim| claim.session == ask.session)
         .ok_or_else(|| refused(format!("session {} holds no claim on {key}", ask.session)))?;
@@ -114,7 +114,7 @@ pub fn run(
         line: String::new(),
     };
     put(ctx, &key, &end)?;
-    start(state_dir, &repo.name, number)?;
+    start(state_dir, pr)?;
     let ends = Instant::now() + answer_within();
     loop {
         let now = get(ctx, &key)?.unwrap_or_default();
@@ -138,12 +138,14 @@ pub fn run(
 
 /// `prw review finish <repo> <pr>` as a program of its own, so it outlives the session's call.
 #[allow(clippy::disallowed_methods)] // stray: no owner item yet
-fn start(state_dir: &Path, repo: &str, number: u64) -> Result<(), Failure> {
+fn start(state_dir: &Path, pr: &PrKey) -> Result<(), Failure> {
     let program =
         std::env::current_exe().map_err(|why| usage(format!("prw cannot find itself: {why}")))?;
     let mut command = Command::new(program);
     command
-        .args(["review", "finish", repo, &number.to_string(), "--state-dir"])
+        .args(["review", "finish", pr.repo()])
+        .arg(pr.number().to_string())
+        .arg("--state-dir")
         .arg(state_dir)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -159,12 +161,12 @@ fn start(state_dir: &Path, repo: &str, number: u64) -> Result<(), Failure> {
 }
 
 /// Do the posting of `key`'s pending end. The claim is released whatever happens.
-pub fn finish(ctx: &mut Ctx, state_dir: &Path, repo: &Repo, number: u64) -> Result<(), Failure> {
-    let key = PrKey::new(&repo.name, number).to_string();
+pub fn finish(ctx: &mut Ctx, state_dir: &Path, repo: &Repo, pr: &PrKey) -> Result<(), Failure> {
+    let key = pr.to_string();
     let Some(mut end) = get(ctx, &key)?.filter(|end| end.state == "pending") else {
         return Ok(());
     };
-    let outcome = post_all(ctx, state_dir, repo, number, &end);
+    let outcome = post_all(ctx, state_dir, repo, pr, &end);
     claim::release(ctx.conn, &key, &end.session)?;
     match outcome {
         Ok(()) => {
@@ -231,9 +233,8 @@ pub fn resume(ctx: &mut Ctx, state_dir: &Path) {
         let Ok(pr_key) = key.parse::<PrKey>() else {
             continue;
         };
-        let (name, number) = (pr_key.repo(), pr_key.number());
-        if let (true, Some(repo)) = (stuck, prw_core::settings::repo(state_dir, name)) {
-            let _ = finish(ctx, state_dir, &repo, number);
+        if let (true, Some(repo)) = (stuck, prw_core::settings::repo(state_dir, pr_key.repo())) {
+            let _ = finish(ctx, state_dir, &repo, &pr_key);
         }
     }
 }
@@ -242,16 +243,16 @@ fn post_all(
     ctx: &mut Ctx,
     state_dir: &Path,
     repo: &Repo,
-    number: u64,
+    pr: &PrKey,
     end: &End,
 ) -> Result<(), String> {
-    let key = PrKey::new(&repo.name, number).to_string();
-    let at = (repo, number, key.as_str());
+    let key = pr.to_string();
+    let at = (repo, pr);
     let held = claim::lock(ctx.conn, &key).map_err(|why| why.line)?;
     if let Some(held) = held.filter(|held| held.session == end.session) {
         lock::take_off(ctx.conn, at, &held, (ctx.now, state_dir), end.no_mark)?;
     }
-    let facts = Github::find()?.pr(repo, number).facts()?;
+    let facts = Github::find()?.pr(repo, pr.number()).facts()?;
     if facts.open {
         let level = level::of(state_dir, &repo.name, &end.author);
         let mut carried = false;
@@ -276,10 +277,11 @@ fn post_all(
 
 fn verdict(
     ctx: &mut Ctx,
-    (repo, number, key): (&Repo, u64, &str),
+    (repo, pr): (&Repo, &PrKey),
     level: &Level,
     end: &End,
 ) -> Result<bool, String> {
+    let key = &pr.to_string();
     let head = end.head.as_str();
     let (event, body) = match end.verdict.as_str() {
         // The comment review is the triage: its body is the triage text.
@@ -287,7 +289,7 @@ fn verdict(
             "COMMENT",
             framed(
                 head,
-                Thread::any_open(&Github::find()?.pr(repo, number).threads()?, &repo.me),
+                Thread::any_open(&Github::find()?.pr(repo, pr.number()).threads()?, &repo.me),
                 end.note.as_deref().unwrap_or(""),
             ),
         ),
@@ -301,17 +303,17 @@ fn verdict(
     };
     let old = claim::note(ctx.conn, key).map_err(|why| why.line)?;
     let github = Github::find()?;
-    let pr = github.pr(repo, number);
+    let on_github = github.pr(repo, pr.number());
     let wrote = match event {
-        "APPROVE" => pr.approve(head),
-        _ => pr.review(event, head, &body, &[]),
+        "APPROVE" => on_github.approve(head),
+        _ => on_github.review(event, head, &body, &[]),
     };
     let id = wrote.landed()?;
     let carried = end.verdict == "comment";
     if carried {
         let triage = claim::Triage { id, review: true };
         claim::put_note(ctx.conn, key, &triage).map_err(|why| why.line)?;
-        triage.replace(old, repo, number)?;
+        triage.replace(old, repo, pr)?;
     }
     let offer = (carried && !level.comments_only()).then_some(head);
     if offer.is_some() || event == "APPROVE" {
@@ -339,18 +341,19 @@ fn framed(head: &str, open: bool, text: &str) -> String {
 /// The triage note is the last thing on the PR; the one before it is deleted.
 fn triage_note(
     ctx: &mut Ctx,
-    (repo, number, key): (&Repo, u64, &str),
+    (repo, pr): (&Repo, &PrKey),
     head: &str,
     text: &str,
 ) -> Result<(), String> {
-    let pr_github = Github::find()?;
-    let pr = pr_github.pr(repo, number);
-    let open = Thread::any_open(&pr.threads()?, &repo.me);
+    let key = &pr.to_string();
+    let github = Github::find()?;
+    let on_github = github.pr(repo, pr.number());
+    let open = Thread::any_open(&on_github.threads()?, &repo.me);
     let old = claim::note(ctx.conn, key).map_err(|why| why.line)?;
-    let id = pr.note(&framed(head, open, text)).landed()?;
+    let id = on_github.note(&framed(head, open, text)).landed()?;
     let triage = claim::Triage { id, review: false };
     claim::put_note(ctx.conn, key, &triage).map_err(|why| why.line)?;
-    triage.replace(old, repo, number)
+    triage.replace(old, repo, pr)
 }
 
 /// The pass is over: its worker is free and it does not start again for this head.

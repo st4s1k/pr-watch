@@ -22,23 +22,19 @@ pub type Said = (bool, String);
 /// The card's own Auto-push switch (`auto_push`).
 const PUSH_SWITCH: &str = "auto_push";
 
-/// The press's PR: a watched repo's open PR of yours. (key, repo, number, how the toast names it)
-fn pr_of(
-    ctx: &Ctx,
-    state_dir: &Path,
-    request: &Value,
-) -> Result<(String, String, u64, String), String> {
+/// The press's PR: a watched repo's open PR of yours. (key, parsed key, how the toast names it)
+fn pr_of(ctx: &Ctx, state_dir: &Path, request: &Value) -> Result<(String, PrKey, String), String> {
     let name = request["repo"].as_str().unwrap_or_default();
     let number = request["pr"].as_u64().unwrap_or_default();
     if prw_core::settings::repo(state_dir, name).is_none() || number == 0 {
         return Err("which PR?".into());
     }
-    let key = PrKey::new(name, number).to_string();
-    let toast = format!("{name} #{number}");
+    let pr = PrKey::new(name, number);
+    let (key, toast) = (pr.to_string(), pr.shown());
     let open =
         PullRequest::is_open_at(ctx, &key) && ctx.picture(&key).is_ok_and(|picture| picture.mine);
     if open {
-        Ok((key, name.into(), number, toast))
+        Ok((key, pr, toast))
     } else {
         Err(format!("{toast} is not one of your open PRs"))
     }
@@ -56,7 +52,7 @@ fn ids_of(request: &Value) -> Vec<String> {
 
 /// Send to my session: the open work (or the ids named) goes to your session, with Auto-fix on or off.
 pub fn send(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
-    let (key, _, _, toast) = match pr_of(ctx, state_dir, request) {
+    let (key, _, toast) = match pr_of(ctx, state_dir, request) {
         Ok(found) => found,
         Err(why) => return (false, why),
     };
@@ -123,7 +119,7 @@ pub fn send(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
 
 /// The PR's own Auto-fix switch (`on`): off, nothing more goes by itself.
 pub fn switch(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
-    let (key, _, _, toast) = match pr_of(ctx, state_dir, request) {
+    let (key, _, toast) = match pr_of(ctx, state_dir, request) {
         Ok(found) => found,
         Err(why) => return (false, why),
     };
@@ -149,7 +145,7 @@ pub fn switch(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
 
 /// The PR's own Auto-push switch (`on`), beside its Auto-fix: it needs both that and the global Auto-push.
 pub fn push_switch(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
-    let (key, _, _, toast) = match pr_of(ctx, state_dir, request) {
+    let (key, _, toast) = match pr_of(ctx, state_dir, request) {
         Ok(found) => found,
         Err(why) => return (false, why),
     };
@@ -188,8 +184,7 @@ fn unsaved_press(
     let Ok(pr_key) = key.parse::<PrKey>() else {
         return (false, format!("{toast}: which PR?"));
     };
-    let (repo, number) = (pr_key.repo(), pr_key.number());
-    if let Err(why) = checkout::press(ctx, state_dir, (repo, number), how) {
+    if let Err(why) = checkout::press(ctx, state_dir, &pr_key, how) {
         return (false, format!("{toast}: {}", why.line));
     }
     let held = owner::held(ctx.conn, state_dir, (key, &picture.ticket, &picture.branch));
@@ -269,7 +264,7 @@ fn moved_on(
 
 /// The telling row: `start` the fix session now, `stop`/`again` telling the one told, `keep`/`throw` the unsaved changes.
 pub fn tell_row(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
-    let (key, _, _, toast) = match pr_of(ctx, state_dir, request) {
+    let (key, _, toast) = match pr_of(ctx, state_dir, request) {
         Ok(found) => found,
         Err(why) => return (false, why),
     };
@@ -335,21 +330,21 @@ fn said(result: Result<String, prw_core::wire::Failure>) -> Said {
 
 /// A teammate's comment Mark: a word of yours on it, here only.
 pub fn mark(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
-    let (_, repo, number, _) = match pr_of(ctx, state_dir, request) {
+    let (_, pr, _) = match pr_of(ctx, state_dir, request) {
         Ok(found) => found,
         Err(why) => return (false, why),
     };
     let id = request["id"].as_str().unwrap_or_default();
     let mark = request["mark"].as_str().unwrap_or_default();
-    said(comments::mark(ctx, (&repo, number), id, mark))
+    said(comments::mark(ctx, &pr, id, mark))
 }
 
 /// A teammate's comment Post: the draft of its reply goes up now, once.
 pub fn post(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
-    let (_, repo, number, _) = match pr_of(ctx, state_dir, request) {
+    let (_, pr, _) = match pr_of(ctx, state_dir, request) {
         Ok(found) => found,
         Err(why) => return (false, why),
     };
     let id = request["id"].as_str().unwrap_or_default();
-    said(comments::post(ctx, state_dir, (&repo, number), id))
+    said(comments::post(ctx, state_dir, &pr, id))
 }

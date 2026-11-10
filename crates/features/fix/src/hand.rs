@@ -23,10 +23,10 @@ const RIDES: &str = "rides";
 pub fn change(
     ctx: &mut Ctx,
     state_dir: &Path,
-    (repo, number): (&str, u64),
+    pr_key: &PrKey,
     (what, why, finding): (&str, Option<&str>, Option<&str>),
 ) -> Result<String, Failure> {
-    let key = PrKey::new(repo, number).to_string();
+    let key = pr_key.to_string();
     let pr = PullRequest::load(ctx, &key)?;
     if !pr.is_open() {
         return Err(refused(format!(
@@ -42,7 +42,8 @@ pub fn change(
             .collect();
         if !open.contains(&finding.to_string()) {
             return Err(refused(format!(
-                "{repo} #{number}: no open finding {finding}; its open findings: {}",
+                "{}: no open finding {finding}; its open findings: {}",
+                pr_key.shown(),
                 if open.is_empty() {
                     "none".into()
                 } else {
@@ -84,7 +85,7 @@ pub fn change(
         keep::note_put(ctx.conn, RIDES, &format!("{key}/{id}"), finding)?;
     }
     moves::replace_older(ctx, &key, &id)?;
-    lend(ctx, state_dir, (repo, number))?;
+    lend(ctx, state_dir, pr_key)?;
     let picture = ctx.picture(&key)?;
     if let Some(to) = pr.takes(&picture) {
         pr.advance(ctx, to, Who::App, "a change was handed")?;
@@ -102,8 +103,8 @@ pub fn change(
 
 /// What the open changes of the PR lend its sessions (`prw_core::lent`): a rebase or a cherry-pick they name, in the PR's
 /// worktree. A done or replaced change lends nothing.
-fn lend(ctx: &Ctx, state_dir: &Path, (repo, number): (&str, u64)) -> Result<(), Failure> {
-    let key = PrKey::new(repo, number).to_string();
+fn lend(ctx: &Ctx, state_dir: &Path, pr: &PrKey) -> Result<(), Failure> {
+    let key = pr.to_string();
     let mut commands: Vec<Vec<String>> = Vec::new();
     for row in items::list(ctx, &key)?
         .iter()
@@ -120,7 +121,7 @@ fn lend(ctx: &Ctx, state_dir: &Path, (repo, number): (&str, u64)) -> Result<(), 
     lent::set(
         state_dir,
         &key,
-        &checkouts::worktree(state_dir, repo, number),
+        &checkouts::worktree(state_dir, pr),
         &commands,
     )
     .map_err(|why| {
@@ -135,11 +136,11 @@ fn lend(ctx: &Ctx, state_dir: &Path, (repo, number): (&str, u64)) -> Result<(), 
 pub fn done(
     ctx: &mut Ctx,
     state_dir: &Path,
-    (repo, number): (&str, u64),
+    pr: &PrKey,
     (id, did): (&str, &str),
     (folder, no_code): (Option<&str>, bool),
 ) -> Result<String, Failure> {
-    let key = PrKey::new(repo, number).to_string();
+    let key = pr.to_string();
     let job = fix_job(ctx, &key)?;
     let is_change = items::list(ctx, &key)?
         .iter()
@@ -168,7 +169,7 @@ pub fn done(
         }
     }
     keep::note_put(ctx.conn, "said", &format!("{key}/{id}"), did)?;
-    lend(ctx, state_dir, (repo, number))?;
+    lend(ctx, state_dir, pr)?;
     let end = if no_code {
         "done"
     } else {

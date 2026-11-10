@@ -26,10 +26,10 @@ fn held(ctx: &Ctx, key: &str, session: &str) -> Result<Claim, Failure> {
 }
 
 /// The PR as GitHub says it, if a pass may review it: open, not yours, not a Not-reviewed one unless asked.
-fn reviewable(state_dir: &Path, repo: &Repo, number: u64, full: bool) -> Result<Facts, Failure> {
-    let key = PrKey::new(&repo.name, number).to_string();
+fn reviewable(state_dir: &Path, repo: &Repo, pr: &PrKey, full: bool) -> Result<Facts, Failure> {
+    let key = pr.to_string();
     let facts = Github::find()
-        .and_then(|github| github.pr(repo, number).facts())
+        .and_then(|github| github.pr(repo, pr.number()).facts())
         .map_err(refused)?;
     if !facts.open {
         return Err(refused(format!("{key} is not open")));
@@ -51,11 +51,11 @@ pub fn claim_pr(
     ctx: &mut Ctx,
     state_dir: &Path,
     repo: &Repo,
-    number: u64,
+    pr: &PrKey,
     (session, head, full): (&str, Option<&str>, bool),
 ) -> Said {
-    let key = PrKey::new(&repo.name, number).to_string();
-    let facts = reviewable(state_dir, repo, number, full)?;
+    let key = pr.to_string();
+    let facts = reviewable(state_dir, repo, pr, full)?;
     let head = head.unwrap_or(&facts.head);
     claim::take(
         ctx.conn,
@@ -72,11 +72,11 @@ pub fn start_pass(
     ctx: &mut Ctx,
     state_dir: &Path,
     repo: &Repo,
-    number: u64,
+    pr: &PrKey,
     (session, full): (&str, bool),
 ) -> Said {
-    let key = PrKey::new(&repo.name, number).to_string();
-    let facts = reviewable(state_dir, repo, number, full)?;
+    let key = pr.to_string();
+    let facts = reviewable(state_dir, repo, pr, full)?;
     // a pass for news takes the head its earlier pass reviewed
     let news = !pass::news(ctx, &key)?.is_empty();
     claim::take(
@@ -96,7 +96,7 @@ pub fn start_pass(
     lockqa::clear(ctx.conn, &key)?;
     let mut lock = match lock::put_up(
         ctx.conn,
-        (repo, number, &key),
+        (repo, pr),
         (session, &facts.head),
         (ctx.now, state_dir),
     ) {
@@ -107,17 +107,12 @@ pub fn start_pass(
         }
     };
     if let Err(why) =
-        Github::find().and_then(|github| github.pr(repo, number).fold_old_reviews(&lock.id))
+        Github::find().and_then(|github| github.pr(repo, pr.number()).fold_old_reviews(&lock.id))
     {
         prw_core::log::action(&format!("{key}: older reviews not folded: {why}"));
     }
     // the old app's status loop pushes the running body at once after the lock goes up: the same two edits
-    if let Err(why) = lock::refresh(
-        ctx.conn,
-        (repo, number, &key),
-        &mut lock,
-        (ctx.now, state_dir),
-    ) {
+    if let Err(why) = lock::refresh(ctx.conn, (repo, pr), &mut lock, (ctx.now, state_dir)) {
         prw_core::log::action(&format!("{key}: first status not pushed: {why}"));
     }
     let _ = runs::begin(ctx, &key, session, 1);
@@ -157,11 +152,11 @@ fn skip_of(word: &str) -> Result<(usize, String), Failure> {
 pub fn heartbeat(
     ctx: &mut Ctx,
     state_dir: &Path,
-    (repo, number): (&Repo, u64),
+    (repo, pr): (&Repo, &PrKey),
     beat: &Beat,
 ) -> Said {
     let session = beat.session;
-    let key = PrKey::new(&repo.name, number).to_string();
+    let key = pr.to_string();
     held(ctx, &key, session)?;
     let mut lock = claim::lock(ctx.conn, &key)?
         .filter(|lock| lock.session == session)
@@ -182,13 +177,7 @@ pub fn heartbeat(
     }
     lock.detail = beat.detail.map_or(lock.detail.clone(), str::to_string);
     lock.waiting = beat.waiting.unwrap_or_default().to_string();
-    lock::refresh(
-        ctx.conn,
-        (repo, number, &key),
-        &mut lock,
-        (ctx.now, state_dir),
-    )
-    .map_err(refused)?;
+    lock::refresh(ctx.conn, (repo, pr), &mut lock, (ctx.now, state_dir)).map_err(refused)?;
     let _ = runs::moved(ctx, &key, lock.step as usize);
     Ok(format!(
         "{key}: lock at step {} of 6\n",
@@ -196,9 +185,9 @@ pub fn heartbeat(
     ))
 }
 
-pub fn threads(repo: &Repo, number: u64) -> Said {
+pub fn threads(repo: &Repo, pr: &PrKey) -> Said {
     let mut out = String::new();
-    for thread in gh_threads(repo, number)? {
+    for thread in gh_threads(repo, pr)? {
         let state = thread
             .resolved_by
             .map_or("open".to_string(), |by| format!("resolved by {by}"));
@@ -215,9 +204,9 @@ pub fn threads(repo: &Repo, number: u64) -> Said {
     Ok(out)
 }
 
-fn gh_threads(repo: &Repo, number: u64) -> Result<Vec<Thread>, Failure> {
+fn gh_threads(repo: &Repo, pr: &PrKey) -> Result<Vec<Thread>, Failure> {
     Github::find()
-        .and_then(|github| github.pr(repo, number).threads())
+        .and_then(|github| github.pr(repo, pr.number()).threads())
         .map_err(refused)
 }
 
@@ -227,15 +216,15 @@ pub fn resolve(repo: &Repo, thread: &str) -> Said {
         .map(|_| format!("{thread}: resolved\n")))
 }
 
-pub fn hide(repo: &Repo, number: u64, review: &str) -> Said {
+pub fn hide(repo: &Repo, pr: &PrKey, review: &str) -> Said {
     gh(Github::find()
-        .and_then(|github| github.pr(repo, number).hide_review(review))
+        .and_then(|github| github.pr(repo, pr.number()).hide_review(review))
         .map(|()| format!("review {review}: folded away\n")))
 }
 
 /// The findings of the pass, one comments review: never a change request, never an approval.
-pub fn post(ctx: &mut Ctx, repo: &Repo, number: u64, session: &str, file: &str) -> Said {
-    let key = PrKey::new(&repo.name, number).to_string();
+pub fn post(ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str, file: &str) -> Said {
+    let key = pr.to_string();
     let claim = held(ctx, &key, session)?;
     let text = std::fs::read_to_string(file)
         .map_err(|why| usage(format!("{file} cannot be read: {why}")))?;
@@ -254,8 +243,10 @@ pub fn post(ctx: &mut Ctx, repo: &Repo, number: u64, session: &str, file: &str) 
     let body = review["body"].as_str().unwrap_or_default();
     let id = Github::find()
         .and_then(|github| {
-            let pr = github.pr(repo, number);
-            pr.review("COMMENT", &claim.head, body, &inline).landed()
+            let on_github = github.pr(repo, pr.number());
+            on_github
+                .review("COMMENT", &claim.head, body, &inline)
+                .landed()
         })
         .map_err(refused)?;
     // a finding written in the review body, with no inline comment, is one finding too
@@ -275,21 +266,15 @@ pub fn release(
     ctx: &mut Ctx,
     state_dir: &Path,
     repo: &Repo,
-    (number, session): (u64, &str),
+    (pr, session): (&PrKey, &str),
 ) -> Said {
-    let key = PrKey::new(&repo.name, number).to_string();
+    let key = pr.to_string();
     let held = claim::held(ctx.conn, &key, ctx.now)?.filter(|claim| claim.session == session);
     if held.is_some() && !endpass::pending(ctx, &key) {
         runs::stopped(ctx, &key, false);
     }
     let off = match claim::lock(ctx.conn, &key)?.filter(|lock| lock.session == session) {
-        Some(lock) => lock::take_off(
-            ctx.conn,
-            (repo, number, &key),
-            &lock,
-            (ctx.now, state_dir),
-            true,
-        ),
+        Some(lock) => lock::take_off(ctx.conn, (repo, pr), &lock, (ctx.now, state_dir), true),
         None => Ok(()),
     };
     claim::release(ctx.conn, &key, session)?;
@@ -323,10 +308,10 @@ pub fn status(ctx: &Ctx, key: &str) -> Result<String, Failure> {
 pub fn sweep(ctx: &mut Ctx, state_dir: &Path) -> usize {
     let mut off = 0;
     for (key, lock) in claim::locks(ctx.conn).unwrap_or_default() {
-        let Some((repo, number)) = key
+        let Some((repo, pr)) = key
             .parse::<PrKey>()
             .ok()
-            .and_then(|pr| Some((settings::repo(state_dir, pr.repo())?, pr.number())))
+            .and_then(|pr| Some((settings::repo(state_dir, pr.repo())?, pr)))
         else {
             continue;
         };
@@ -337,15 +322,10 @@ pub fn sweep(ctx: &mut Ctx, state_dir: &Path) -> usize {
         if live && !endpass::pending(ctx, &key) {
             let mut lock = lock;
             if ctx.now - lock.at >= lock::REFRESH {
-                let _ = lock::refresh(
-                    ctx.conn,
-                    (&repo, number, &key),
-                    &mut lock,
-                    (ctx.now, state_dir),
-                );
+                let _ = lock::refresh(ctx.conn, (&repo, &pr), &mut lock, (ctx.now, state_dir));
             }
         } else if !live {
-            let at = (&repo, number, key.as_str());
+            let at = (&repo, &pr);
             match lock::take_off(ctx.conn, at, &lock, (ctx.now, state_dir), true) {
                 Ok(()) => {
                     lockleft::off(state_dir, &key);

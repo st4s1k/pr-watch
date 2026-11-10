@@ -214,7 +214,7 @@ pub fn start(
 ) -> Result<String, String> {
     let pr_key = key.parse::<PrKey>().map_err(|bad| bad.to_string())?;
     let (repo, number) = (pr_key.repo(), pr_key.number());
-    let folder = prw_push::checkout::run(ctx, state_dir, repo, number).map_err(|why| why.line)?;
+    let folder = prw_push::checkout::run(ctx, state_dir, &pr_key).map_err(|why| why.line)?;
     let text = message::work(ctx, key, picture, open, Some(&folder.display().to_string()));
     let number = number.to_string();
     let job = Job {

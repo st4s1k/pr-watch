@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use prw_core::git::Git;
 use prw_core::github::Github;
+use prw_core::prkey::PrKey;
 use prw_core::process::{self, Failed};
 use prw_core::settings::Repo;
 
@@ -65,14 +66,14 @@ fn foreign(people: &[(String, String)], me: &str) -> Vec<String> {
 pub fn before(
     git: &Git,
     repo: &Repo,
-    number: u64,
+    pr: &PrKey,
     (folder, branch, head): (&Path, &str, &str),
 ) -> Result<Option<Skip>, String> {
     if let Some(text) = prw_push::local::problem(git, repo, (folder, branch, head)) {
         return Ok(Some(Skip::new("local", text)));
     }
     let github = Github::find()?;
-    let people = github.pr(repo, number).commits()?;
+    let people = github.pr(repo, pr.number()).commits()?;
     let others = foreign(&people, &repo.me);
     Ok((!others.is_empty()).then(|| {
         let names: Vec<&str> = others.iter().take(3).map(String::as_str).collect();

@@ -43,13 +43,13 @@ pub enum By {
     Press,
 }
 
-/// The repo, the git and the PR's number of `key`.
-pub fn tools(state_dir: &Path, key: &str) -> Result<(Repo, Git, u64), Failure> {
-    let pr_key: PrKey = key.parse()?;
-    let (name, number) = (pr_key.repo(), pr_key.number());
+/// The repo, the git and the parsed key of `key`.
+pub fn tools(state_dir: &Path, key: &str) -> Result<(Repo, Git, PrKey), Failure> {
+    let pr: PrKey = key.parse()?;
+    let name = pr.repo();
     let repo = settings::repo(state_dir, name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
-    Ok((repo, Git::find().map_err(usage)?, number))
+    Ok((repo, Git::find().map_err(usage)?, pr))
 }
 
 /// Run the rebase of `key`, which must be in Behind main with its job.
@@ -92,14 +92,14 @@ pub fn run_under(
     let Some(_turn) = turn::take(state_dir, by)? else {
         return Ok(Ran::Waits("another rebase runs".into()));
     };
-    let (repo, git, number) = tools(state_dir, key)?;
-    let folder = unsaved::ensure(ctx, state_dir, (&repo, number), &picture).map_err(refused)?;
+    let (repo, git, pr) = tools(state_dir, key)?;
+    let folder = unsaved::ensure(ctx, state_dir, (&repo, &pr), &picture).map_err(refused)?;
     let place = (
         folder.as_path(),
         picture.branch.as_str(),
         picture.head.as_str(),
     );
-    if let Some(skip) = guards::before(&git, &repo, number, place).map_err(refused)? {
+    if let Some(skip) = guards::before(&git, &repo, &pr, place).map_err(refused)? {
         return skipped(ctx, state_dir, &picture, &skip);
     }
     let under = match (under, &built_on) {

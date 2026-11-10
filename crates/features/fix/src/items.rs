@@ -236,13 +236,13 @@ impl Fix<'_> {
 /// the review has nothing to weigh there.
 pub fn reply(
     ctx: &mut Ctx,
-    (repo, number): (&str, u64),
+    pr: &PrKey,
     (id, text): (&str, &str),
     fix: Option<Fix>,
 ) -> Result<String, Failure> {
-    let key = PrKey::new(repo, number).to_string();
+    let key = pr.to_string();
     let Some(row) = item(ctx, &key, id)? else {
-        return prw_push::reply::write(ctx, repo, number, id, text);
+        return prw_push::reply::write(ctx, pr, id, text);
     };
     if row.kind == "check" && fix.is_none() {
         keep::note_put(ctx.conn, "said", &format!("{key}/{id}"), text)?;

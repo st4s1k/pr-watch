@@ -34,7 +34,7 @@ pub fn running(ctx: &Ctx, kind: &short::Kind, key: &str) -> Result<(), Failure> 
 pub fn replace(
     ctx: &mut Ctx,
     state_dir: &Path,
-    (repo, number): (&Repo, u64),
+    (repo, pr): (&Repo, &PrKey),
     (kind, body): (&short::Kind, &str),
 ) -> Result<String, Failure> {
     if !prw_errors::login::confirmed(state_dir, repo) {
@@ -42,12 +42,12 @@ pub fn replace(
             "not posted: gh does not post as you on this host".to_string(),
         ));
     }
-    let key = PrKey::new(&repo.name, number).to_string();
+    let key = pr.to_string();
     let at = format!("{}/{key}", kind.key);
     let earlier = keep::note_get(ctx.conn, COMMENT, &at)?;
     let github = Github::find().map_err(|why| refused(format!("not posted: {why}")))?;
     let id = github
-        .pr(repo, number)
+        .pr(repo, pr.number())
         .note(body)
         .landed()
         .map_err(|why| refused(format!("not posted: {why}")))?;

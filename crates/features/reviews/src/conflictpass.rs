@@ -74,10 +74,11 @@ fn or_none(text: String) -> String {
 pub fn start(
     ctx: &mut Ctx,
     state_dir: &Path,
-    (repo, number): (&Repo, u64),
+    (repo, pr): (&Repo, &PrKey),
     session: &str,
 ) -> Result<String, Failure> {
-    let key = PrKey::new(&repo.name, number).to_string();
+    let key = pr.to_string();
+    let number = pr.number();
     running(ctx, kind(), &key)?;
     let picture = ctx.picture(&key)?;
     let stop = format!(
@@ -164,26 +165,21 @@ pub fn start(
 pub fn end(
     ctx: &mut Ctx,
     state_dir: &Path,
-    (repo, number): (&Repo, u64),
+    (repo, pr): (&Repo, &PrKey),
     (session, none): (&str, bool),
 ) -> Result<String, Failure> {
-    let said = post(ctx, state_dir, (repo, number), (session, none))?;
-    shortpost::finish(
-        ctx,
-        state_dir,
-        &PrKey::new(&repo.name, number).to_string(),
-        session,
-    )?;
+    let said = post(ctx, state_dir, (repo, pr), (session, none))?;
+    shortpost::finish(ctx, state_dir, &pr.to_string(), session)?;
     Ok(said)
 }
 
 fn post(
     ctx: &mut Ctx,
     state_dir: &Path,
-    (repo, number): (&Repo, u64),
+    (repo, pr): (&Repo, &PrKey),
     (session, none): (&str, bool),
 ) -> Result<String, Failure> {
-    let key = PrKey::new(&repo.name, number).to_string();
+    let key = pr.to_string();
     running(ctx, kind(), &key)?;
     if none {
         return Ok("conflict pass ended; nothing posted\n".into());
@@ -216,7 +212,7 @@ fn post(
     let body = format!(
         "{MARKER}\n**Conflicts with main**: suggestions to resolve them; the author decides.\n\n{text}"
     );
-    let said = replace(ctx, state_dir, (repo, number), (kind(), &body))?;
+    let said = replace(ctx, state_dir, (repo, pr), (kind(), &body))?;
     keep::note_del(ctx.conn, FILES, &key)?;
     Ok(said)
 }

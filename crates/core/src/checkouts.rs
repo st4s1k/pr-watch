@@ -29,9 +29,9 @@ fn clone_dir(state_dir: &Path, repo: &Repo) -> PathBuf {
     paths::checkouts(state_dir).join(".repos").join(&repo.name)
 }
 
-/// The worktree of PR `number` of `repo`.
-pub fn worktree(state_dir: &Path, repo: &str, number: u64) -> PathBuf {
-    paths::checkouts(state_dir).join(format!("{repo}-{number}"))
+/// The PR's worktree, `<repo>-<number>`.
+pub fn worktree(state_dir: &Path, pr: &PrKey) -> PathBuf {
+    paths::checkouts(state_dir).join(format!("{}-{}", pr.repo(), pr.number()))
 }
 
 /// The repo's clone, made if it is not there, with `branches` fetched into `refs/remotes/origin/`.
@@ -123,12 +123,12 @@ pub fn ensure(
     git: &Git,
     state_dir: &Path,
     repo: &Repo,
-    number: u64,
+    pr: &PrKey,
     (branch, head): (&str, &str),
     live: bool,
 ) -> Result<PathBuf, String> {
     let clone = clone_fetch(git, state_dir, repo, &[branch])?;
-    let place = worktree(state_dir, &repo.name, number);
+    let place = worktree(state_dir, pr);
     let broken = |why| format!("{}: {}", repo.name, said(why));
     let target = target_of(git, &clone, branch, head);
     if place.join(".git").exists() {
@@ -165,8 +165,8 @@ pub fn ensure(
 
 /// The files of the PR's worktree that hold unsaved changes while it is not at `head`: what Keep or Throw away has to
 /// move. Empty when there is nothing to move.
-pub fn leftovers(git: &Git, state_dir: &Path, repo: &str, number: u64, head: &str) -> Vec<String> {
-    let place = worktree(state_dir, repo, number);
+pub fn leftovers(git: &Git, state_dir: &Path, pr: &PrKey, head: &str) -> Vec<String> {
+    let place = worktree(state_dir, pr);
     if !place.join(".git").exists()
         || git
             .run(&place, &["rev-parse", "HEAD"])
@@ -196,11 +196,11 @@ fn held(
     git: &Git,
     state_dir: &Path,
     repo: &Repo,
-    number: u64,
+    pr: &PrKey,
     (branch, head): (&str, &str),
 ) -> Result<(PathBuf, String), String> {
     let clone = clone_fetch(git, state_dir, repo, &[branch])?;
-    let place = worktree(state_dir, &repo.name, number);
+    let place = worktree(state_dir, pr);
     if !place.join(".git").exists() {
         return Err(format!("{}: there is no checkout to move", repo.name));
     }
@@ -213,10 +213,10 @@ pub fn keep(
     git: &Git,
     state_dir: &Path,
     repo: &Repo,
-    number: u64,
+    pr: &PrKey,
     picture: (&str, &str),
 ) -> Result<PathBuf, String> {
-    let (place, target) = held(git, state_dir, repo, number, picture)?;
+    let (place, target) = held(git, state_dir, repo, pr, picture)?;
     let broken = |why| format!("{}: {}", repo.name, said(why));
     let old = git.run(&place, &["rev-parse", "HEAD"]).map_err(broken)?;
     git.run(&place, &["stash", "push", "--quiet", "--include-untracked"])
@@ -242,8 +242,8 @@ pub fn keep(
 }
 
 /// The stash name of the PR's leftovers: the word `drop_leftovers` looks for, with its space so #16 never matches #167.
-fn leftovers_mark(repo: &str, number: u64) -> String {
-    format!("pr-watch: {} leftovers ", PrKey::new(repo, number))
+fn leftovers_mark(pr: &PrKey) -> String {
+    format!("pr-watch: {pr} leftovers ")
 }
 
 /// Set aside (the card's Throw away): the unsaved changes are saved in a git stash of the PR's copy until its PR is
@@ -252,16 +252,12 @@ pub fn throw_away(
     git: &Git,
     state_dir: &Path,
     repo: &Repo,
-    number: u64,
+    pr: &PrKey,
     picture: (&str, &str),
 ) -> Result<PathBuf, String> {
-    let (place, target) = held(git, state_dir, repo, number, picture)?;
+    let (place, target) = held(git, state_dir, repo, pr, picture)?;
     let broken = |why| format!("{}: {}", repo.name, said(why));
-    let name = format!(
-        "{}{}",
-        leftovers_mark(&repo.name, number),
-        clock::stamp(clock::now())
-    );
+    let name = format!("{}{}", leftovers_mark(pr), clock::stamp(clock::now()));
     git.run(
         &place,
         &[
@@ -299,15 +295,10 @@ pub fn all(state_dir: &Path) -> Vec<(String, u64, PathBuf)> {
         .collect()
 }
 
-/// Remove the worktree of PR `number` of `repo`, and the stashes Throw away made of its leftovers.
-pub fn remove(git: &Git, state_dir: &Path, repo: &Repo, number: u64) -> Result<(), String> {
-    drop_leftovers(git, &clone_dir(state_dir, repo), &repo.name, number)?;
-    drop_worktree(
-        git,
-        state_dir,
-        repo,
-        &worktree(state_dir, &repo.name, number),
-    )
+/// Remove the PR's worktree, and the stashes Throw away made of its leftovers.
+pub fn remove(git: &Git, state_dir: &Path, repo: &Repo, pr: &PrKey) -> Result<(), String> {
+    drop_leftovers(git, &clone_dir(state_dir, repo), pr)?;
+    drop_worktree(git, state_dir, repo, &worktree(state_dir, pr))
 }
 
 /// A ticket's own worktree, `checkouts/tickets/<repo>-<KEY>`: detached at the repo's default branch, made once and
@@ -353,12 +344,12 @@ pub fn remove_ticket(git: &Git, state_dir: &Path, repo: &Repo, key: &str) -> Res
 
 /// Drop the stashes of the PR's leftovers. The clone holds every worktree's stashes; the highest number goes first so
 /// the others keep theirs.
-fn drop_leftovers(git: &Git, clone: &Path, repo: &str, number: u64) -> Result<(), String> {
+fn drop_leftovers(git: &Git, clone: &Path, pr: &PrKey) -> Result<(), String> {
     if !clone.join(".git").exists() {
         return Ok(());
     }
-    let mark = leftovers_mark(repo, number);
-    let broken = |why| format!("{repo}: {}", said(why));
+    let mark = leftovers_mark(pr);
+    let broken = |why| format!("{}: {}", pr.repo(), said(why));
     let list = git
         .run(clone, &["stash", "list", "--format=%gd\t%gs"])
         .map_err(broken)?;

@@ -41,13 +41,8 @@ pub fn now(
 }
 
 /// `prw net-failed <step> <error>`: kept, and the session is told once when GitHub answers again.
-pub fn net_failed(
-    ctx: &mut Ctx,
-    (repo, number): (&str, u64),
-    step: &str,
-    error: &str,
-) -> Result<String, Failure> {
-    let key = PrKey::new(repo, number).to_string();
+pub fn net_failed(ctx: &mut Ctx, pr: &PrKey, step: &str, error: &str) -> Result<String, Failure> {
+    let key = pr.to_string();
     PullRequest::load(ctx, &key)?;
     if !STEPS.contains(&step) {
         return Err(refused(format!("{step} is no step: {}", STEPS.join(", "))));
@@ -59,13 +54,10 @@ pub fn net_failed(
 }
 
 /// `prw post-replies`: the replies that are due and not posted go up now.
-pub fn post_replies(
-    ctx: &mut Ctx,
-    state_dir: &Path,
-    (repo, number): (&str, u64),
-) -> Result<String, Failure> {
-    let key = PrKey::new(repo, number).to_string();
+pub fn post_replies(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey) -> Result<String, Failure> {
+    let key = pr.to_string();
     PullRequest::load(ctx, &key)?;
+    let repo = pr.repo();
     let watched = settings::repo(state_dir, repo)
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
     let before = waiting::tally(ctx.conn, &key)?;

@@ -57,15 +57,15 @@ fn move_off_merged(ctx: &mut Ctx, state_dir: &Path, pr: &PullRequest) -> Result<
     let key = pr.key();
     let picture = ctx.picture(key)?;
     let held = prw_sessions::record::of_pr(ctx.conn, key).map_err(prw_core::wire::usage)?;
-    let (repo, git, number) = rebase::tools(state_dir, key)?;
+    let (repo, git, pr_key) = rebase::tools(state_dir, key)?;
     if !picture.mine
         || held.is_some()
         || !result::due(ctx, &picture)
-        || git.rebasing(&checkouts::worktree(state_dir, &repo.name, number))
+        || git.rebasing(&checkouts::worktree(state_dir, &pr_key))
     {
         return Ok(false);
     }
-    let folder = unsaved::ensure(ctx, state_dir, (&repo, number), &picture).map_err(refused)?;
+    let folder = unsaved::ensure(ctx, state_dir, (&repo, &pr_key), &picture).map_err(refused)?;
     let Some(under) = retarget::stranded(ctx, state_dir, (&git, &folder), (&repo, &picture))?
     else {
         return Ok(false);

@@ -4,6 +4,7 @@
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use prw_core::prkey::PrKey;
 use prw_core::{clock, settings};
 use prw_pr::engine::Ctx;
 use serde_json::{json, Value};
@@ -43,7 +44,8 @@ pub fn solve(app: &App, request: &Value) -> Response {
     let repo = request["repo"].as_str().unwrap_or_default();
     let number = request["pr"].as_u64().unwrap_or_default();
     pressed(app, |ctx| {
-        let (ok, message) = prw_rebase::conflict::press(ctx, &app.shared.state_dir, repo, number);
+        let (ok, message) =
+            prw_rebase::conflict::press(ctx, &app.shared.state_dir, &PrKey::new(repo, number));
         (ok, json!({"ok": ok, "message": message}))
     })
 }

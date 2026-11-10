@@ -89,7 +89,8 @@ fn worktrees(ctx: &Ctx, state_dir: &Path) {
         .map(|session| session.folder)
         .collect();
     for (name, number, folder) in checkouts::all(state_dir) {
-        let key = PrKey::new(&name, number).to_string();
+        let pr_key = PrKey::new(&name, number);
+        let key = pr_key.to_string();
         let ended = PullRequest::read(ctx, &key)
             .ok()
             .flatten()
@@ -101,7 +102,7 @@ fn worktrees(ctx: &Ctx, state_dir: &Path) {
             continue;
         };
         if ended && !used {
-            match checkouts::remove(&git, state_dir, &repo, number) {
+            match checkouts::remove(&git, state_dir, &repo, &pr_key) {
                 Ok(()) => log::action(&format!("{key}: its worktree is removed")),
                 Err(why) => log::action(&format!("{key}: {why}")),
             }

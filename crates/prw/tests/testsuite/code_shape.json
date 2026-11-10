@@ -37,7 +37,7 @@
   "fix": {
     "collection_aliases": 0,
     "context_first": 64,
-    "tuple_args": 17
+    "tuple_args": 10
   },
   "guard": {
     "collection_aliases": 0,
@@ -72,7 +72,7 @@
   "merge": {
     "collection_aliases": 0,
     "context_first": 32,
-    "tuple_args": 4
+    "tuple_args": 2
   },
   "newticket": {
     "collection_aliases": 0,
@@ -96,8 +96,8 @@
   },
   "push": {
     "collection_aliases": 1,
-    "context_first": 49,
-    "tuple_args": 6
+    "context_first": 48,
+    "tuple_args": 5
   },
   "reads": {
     "collection_aliases": 0,
@@ -107,7 +107,7 @@
   "rebase": {
     "collection_aliases": 0,
     "context_first": 51,
-    "tuple_args": 17
+    "tuple_args": 15
   },
   "reviews": {
     "collection_aliases": 2,

@@ -33,12 +33,8 @@ fn job_of(ctx: &Ctx, key: &str) -> Result<String, Failure> {
 }
 
 fn place(state_dir: &Path, key: &str, folder: Option<&str>) -> Result<PathBuf, Failure> {
-    let pr_key: PrKey = key.parse()?;
-    let (name, number) = (pr_key.repo(), pr_key.number());
-    Ok(folder.map_or_else(
-        || checkouts::worktree(state_dir, name, number),
-        PathBuf::from,
-    ))
+    let pr: PrKey = key.parse()?;
+    Ok(folder.map_or_else(|| checkouts::worktree(state_dir, &pr), PathBuf::from))
 }
 
 /// The words the session starts from: where the rebase stopped and what to run.
@@ -62,10 +58,10 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, Strin
     {
         return Err(claim);
     }
-    let (repo, git, number) = tools(state_dir, key).map_err(|why| why.line)?;
-    let mut folder = checkouts::worktree(state_dir, &repo.name, number);
+    let (repo, git, pr) = tools(state_dir, key).map_err(|why| why.line)?;
+    let mut folder = checkouts::worktree(state_dir, &pr);
     if !git.rebasing(&folder) {
-        folder = unsaved::ensure(ctx, state_dir, (&repo, number), &picture)?;
+        folder = unsaved::ensure(ctx, state_dir, (&repo, &pr), &picture)?;
         checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base])?;
         let upstream = format!("refs/remotes/origin/{}", picture.base);
         start::keep_now(ctx, &git, &folder, key, (&picture.head, &upstream))
@@ -85,8 +81,8 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, Strin
         }
     }
     let files = attempt::unmerged(&git, &folder)?;
-    let number_text = number.to_string();
-    let text = brief(&PrKey::new(&repo.name, number), &picture.base, &files);
+    let number_text = pr.number().to_string();
+    let text = brief(&pr, &picture.base, &files);
     let job = Job {
         kind: Kind::Conflict,
         repo: &repo.name,
@@ -103,9 +99,8 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, Strin
 
 /// Solve on a conflict's row: a PR of yours in Conflicts with main gets its conflict session now, though the switch
 /// that starts it by itself is off. `(ok, message)` in the toast's words.
-pub fn press(ctx: &mut Ctx, state_dir: &Path, repo: &str, number: u64) -> (bool, String) {
-    let key = PrKey::new(repo, number).to_string();
-    let toast = format!("{repo} #{number}");
+pub fn press(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey) -> (bool, String) {
+    let (key, toast) = (pr.to_string(), pr.shown());
     if !ctx.picture(&key).is_ok_and(|picture| picture.mine) {
         return (false, format!("{toast} is not one of your open PRs"));
     }
@@ -120,10 +115,10 @@ pub fn press(ctx: &mut Ctx, state_dir: &Path, repo: &str, number: u64) -> (bool,
 pub fn solved(
     ctx: &mut Ctx,
     state_dir: &Path,
-    (repo, number): (&str, u64),
+    pr: &PrKey,
     folder: Option<&str>,
 ) -> Result<String, Failure> {
-    let key = PrKey::new(repo, number).to_string();
+    let key = pr.to_string();
     let job = job_of(ctx, &key)?;
     let folder = place(state_dir, &key, folder)?;
     let (repo, git, _) = tools(state_dir, &key)?;
@@ -178,11 +173,11 @@ pub fn solved(
 pub fn call(
     ctx: &mut Ctx,
     state_dir: &Path,
-    (repo, number): (&str, u64),
+    pr: &PrKey,
     why: &str,
     folder: Option<&str>,
 ) -> Result<String, Failure> {
-    let key = PrKey::new(repo, number).to_string();
+    let key = pr.to_string();
     let job = job_of(ctx, &key)?;
     let folder = place(state_dir, &key, folder)?;
     let (_, git, _) = tools(state_dir, &key)?;

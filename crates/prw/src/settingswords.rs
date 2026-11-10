@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use prw_core::notify;
+use prw_core::prkey::PrKey;
 use prw_core::wire::{refused, usage, Args, Reply};
 use prw_settings::{permissions, prswitches, refsread, set, switches, value};
 
@@ -48,7 +49,7 @@ pub fn pr_switches(state_dir: &Path, args: &Args, repo: &str, number: &str) -> R
     let number: u64 = number
         .parse()
         .map_err(|_| usage("switches <repo> <pr> [--json]"))?;
-    let shown = prswitches::read(state_dir, repo, number).map_err(refused)?;
+    let shown = prswitches::read(state_dir, &PrKey::new(repo, number)).map_err(refused)?;
     Ok(if args.json() {
         prw_core::wire::json(shown)
     } else {

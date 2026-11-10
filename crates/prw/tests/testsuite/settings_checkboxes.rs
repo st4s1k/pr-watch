@@ -1,8 +1,8 @@
 //! Settings' switches in a group as IntelliJ-style checkboxes, one column at every width (the maintainer, 2026-11-07:
 //! "what if we replace toggles with checkboxes and make vertical spacing between labels smaller, tighter, like in
 //! intellij"; quiz pick "1: checkboxes, one column"). The group's title has a 1 px line running right from it; under
-//! it the rows stand 29 px apart, inset 20 px: a checkbox, the label, the "?". A click on the label flips the
-//! checkbox, a click on the "?" does not. Its border is one thin neutral line, ticked or empty (the maintainer,
+//! it the rows are 29 px high, inset 20 px: a checkbox, the label, and the help line under the row. A click on the label
+//! flips the checkbox, a click on the help line does not. Its border is one thin neutral line, ticked or empty (the maintainer,
 //! 2026-11-07: "can checkbox border not be colored and thinner?"), the row under the pointer has a faint wash that covers
 //! only what clicks, and "Read my plan's usage" is a box row like the rest, its numbers under it. Each runs in headless Chrome against the real server (`common/browser.rs`).
 use crate::common;
@@ -26,19 +26,20 @@ fn started() -> (Sandbox, Server) {
 const SCRIPT: &str = r#"
   const head = [...document.querySelectorAll('.agroup')].find(h => h.textContent === 'Your PRs');
   const cells = [];
-  for (let e = head.nextElementSibling; e && e.classList.contains('swf'); e = e.nextElementSibling) cells.push(e);
+  for (let e = head.nextElementSibling; e && (e.classList.contains('swf') || e.classList.contains('fhelp')); e = e.nextElementSibling) if (e.classList.contains('swf')) cells.push(e);
   const box = cells.map(c => c.getBoundingClientRect());
   const input = c => c.querySelector('input[type=checkbox]');
   const out = {};
   out.main = Math.round(document.querySelector('.cfgmain').getBoundingClientRect().width);
   out.order = cells.map(c => c.dataset.name);
   out.checkboxes = cells.every(c => input(c) && !c.querySelector('.track, .switch'));
-  out.pitch = box.slice(1).map((b, i) => Math.round(b.top - box[i].top));
+  out.height = box.map(b => Math.round(b.height));
+  out.lines = cells.map(c => c.nextElementSibling.matches('.fhelp'));
   out.oneColumn = box.every(b => Math.abs(b.left - box[0].left) < 1);
   const sideLeft = head.getBoundingClientRect().left;
   out.inset = Math.round(input(cells[0]).getBoundingClientRect().left - sideLeft);
-  const at = cells.map(c => [input(c), c.querySelector('.name'), c.querySelector('.swhelp')].map(e => e.getBoundingClientRect()));
-  out.parts = at.every(([i, n, h]) => i.right <= n.left && n.right <= h.left && i.width >= 13);
+  const at = cells.map(c => [input(c), c.querySelector('.name')].map(e => e.getBoundingClientRect()));
+  out.parts = at.every(([i, n]) => i.right <= n.left && i.width >= 13);
   out.weight = getComputedStyle(cells[0].querySelector('.name')).fontWeight;
   const line = getComputedStyle(head, '::after'), title = head.getBoundingClientRect();
   out.line = [line.height, line.backgroundColor !== 'rgba(0, 0, 0, 0)', Math.round(parseFloat(line.width)) > 100,
@@ -61,7 +62,7 @@ const SCRIPT: &str = r#"
   cells[2].querySelector('.name').click();
   out.label = {flips: same.checked !== flipped, forAttr: cells[2].querySelector('label.name').htmlFor === same.id};
   const other = input(cells[3]), kept = other.checked;
-  const help = cells[3].querySelector('.swhelp'), r = help.getBoundingClientRect();
+  const help = cells[3].nextElementSibling, r = help.getBoundingClientRect();
   document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).click();
   out.help = other.checked === kept;
   out.every = [...document.querySelectorAll('.field.swf')].map(c => [c.dataset.name, c.firstElementChild.classList.contains('controls') && !!c.querySelector('input.cb')]);
@@ -85,13 +86,18 @@ fn check(width: u32) {
         "{got}"
     );
     assert_eq!(
-        got["pitch"],
-        json!([29, 29, 29, 29]),
-        "rows 29 px apart: {got}"
+        got["height"],
+        json!([29, 29, 29, 29, 29]),
+        "rows 29 px high: {got}"
+    );
+    assert_eq!(
+        got["lines"],
+        json!([true, true, true, true, true]),
+        "each row has its help line right under it, never inside it: {got}"
     );
     assert_eq!(got["oneColumn"], true, "one column at {width} px: {got}");
     assert_eq!(got["inset"], 20, "rows inset 20 px under the title: {got}");
-    assert_eq!(got["parts"], true, "checkbox, then label, then ?: {got}");
+    assert_eq!(got["parts"], true, "checkbox, then label: {got}");
     assert_eq!(got["weight"], "400", "the label is regular weight: {got}");
     assert_eq!(
         got["line"],
@@ -113,7 +119,10 @@ fn check(width: u32) {
         json!({"flips": true, "forAttr": true}),
         "a click on the label flips its checkbox: {got}"
     );
-    assert_eq!(got["help"], true, "a click on the ? leaves it: {got}");
+    assert_eq!(
+        got["help"], true,
+        "a click on the help line leaves the box as it was: {got}"
+    );
     assert_eq!(
         got["every"],
         json!([
@@ -188,17 +197,17 @@ const HOVER_RULES: &str = r#"
 "#;
 
 /// The row under the pointer has a faint wash (the text colour at 5 %, as My PRs' rows) and the hand. On a checkbox row
-/// the wash covers only the box, the label and the "?", not the empty width; on a repo row the whole row.
+/// the wash covers only the box and the label, not the help line under it or the empty width; on a repo row the whole row.
 #[test]
 fn the_row_under_the_pointer_gets_a_faint_wash_and_the_hand() {
     let (_s, server) = started();
     let script = format!(
         r#"{HOVER_RULES}
   const head = [...document.querySelectorAll('.agroup')].find(h => h.textContent === 'Your PRs');
-  const row = head.nextElementSibling, r = row.getBoundingClientRect(), box = row.querySelector('input.cb').getBoundingClientRect(), help = row.querySelector('.swhelp').getBoundingClientRect();
+  const row = head.nextElementSibling, r = row.getBoundingClientRect(), box = row.querySelector('input.cb').getBoundingClientRect();
   const group = document.querySelector('.cfgsec').getBoundingClientRect();
   const hand = el => getComputedStyle(el).cursor;
-  return {{rowWash: hover('.swf').some(wash), fits: r.width < group.width / 2 && r.left <= box.left && help.right <= r.right,
+  return {{rowWash: hover('.swf').some(wash), fits: r.width < group.width / 2 && r.left <= box.left,
     hand: [hand(row.querySelector('.name')), hand(row.querySelector('input.cb'))]}};"#
     );
     let Some(got) = browser::run_at(&server, "/settings/automation", 1240, &script) else {
@@ -210,7 +219,7 @@ fn the_row_under_the_pointer_gets_a_faint_wash_and_the_hand() {
     );
     assert_eq!(
         got["fits"], true,
-        "the wash covers the box, label and ? only: {got}"
+        "the wash covers the box and label only: {got}"
     );
     assert_eq!(
         got["hand"],
@@ -245,7 +254,7 @@ fn read_my_plans_usage_is_a_box_row_with_the_numbers_under_it() {
   return {box: [row.classList.contains('swf'), box.name, box.type, row.querySelector('input[type=hidden]').name, name.tagName],
     left: b.right <= n.left && Math.abs((b.top + b.bottom) / 2 - (n.top + n.bottom) / 2) < 3,
     under: numbers.top >= n.bottom && numbers.left >= b.left,
-    edge: edges.every(e => e === edges[0]), alone: row.querySelectorAll('.cb').length === 1, help: !!row.querySelector('.swhelp')};"#;
+    edge: edges.every(e => e === edges[0]), alone: row.querySelectorAll('.cb').length === 1, help: row.nextElementSibling.matches('.fhelp')};"#;
     let Some(got) = browser::run_at(&server, "/settings/usage", 1240, script) else {
         return;
     };
@@ -258,5 +267,5 @@ fn read_my_plans_usage_is_a_box_row_with_the_numbers_under_it() {
     assert_eq!(got["under"], true, "the numbers sit under it: {got}");
     assert_eq!(got["edge"], true, "one left edge for every box: {got}");
     assert_eq!(got["alone"], true, "{got}");
-    assert_eq!(got["help"], true, "its ? stays: {got}");
+    assert_eq!(got["help"], true, "its help line stays under it: {got}");
 }

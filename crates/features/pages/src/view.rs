@@ -3,10 +3,13 @@
 use serde_json::{json, Map, Value};
 
 use crate::claudedefault::Claude;
+use crate::custom::CustomIntervals;
+use crate::docspage::DocsPage;
 use crate::interval;
 use crate::repos;
 use crate::rules;
 use crate::rulesview;
+use crate::sections;
 use crate::table::{self, Kind, Lines, Part, Setting};
 use crate::themes;
 use crate::values::{canon, groups_of, shown, Doc};
@@ -25,6 +28,8 @@ pub struct Ask<'a> {
     pub tools: &'a Value,
     /// Claude Code's own model and effort: what the Default choices of a model row say.
     pub claude: &'a Claude,
+    /// The custom intervals saved before: each interval list offers them next to its presets.
+    pub custom: &'a CustomIntervals,
 }
 
 pub struct View {
@@ -219,7 +224,7 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
         "rows": if matches!(part.kind, Kind::Lines(Lines::Plain | Lines::Groups)) { (lines + 2).clamp(3, 12) } else { 1 },
     });
     if let Kind::Time(of) = part.kind {
-        shown_part["time"] = interval::view(of, &value);
+        shown_part["time"] = interval::view(of, &value, ask.custom.of(of));
     }
     if part.key == "ui.theme" {
         shown_part["theme"] = themes::view(&value);
@@ -292,6 +297,7 @@ fn item(
     setting: &Setting,
     head: &str,
     seen: Option<&rulesview::View>,
+    docs: Option<&DocsPage>,
 ) -> (Value, bool, bool) {
     let parts: Vec<(Value, bool)> = setting
         .parts
@@ -304,7 +310,7 @@ fn item(
         .any(|(view, _)| view["error"] != json!("") || view["repos"]["failed"] == json!(true));
     (
         json!({
-            "line": false, "grid": false, "id": table::slug(setting.name), "name": setting.name, "help": setting.help, "head": head,
+            "line": false, "grid": false, "id": table::slug(setting.name), "name": setting.name, "help": setting.help, "more": docs.map_or_else(String::new, |docs| docs.rest(setting.name)), "head": head,
             "models": parts.len() == 2 && parts[0].0["label"] == json!("Model") && parts[1].0["label"] == json!("Effort"),
             "wide": setting.parts.iter().any(|p| matches!(p.kind, Kind::Rules | Kind::Repos | Kind::Lines(Lines::Groups) | Kind::Tool("presets" | "effective" | "instructions" | "permission_rules" | "usage_numbers" | "statuses"))),
             "bare": setting.parts.iter().any(|p| matches!(p.kind, Kind::Tool("usage_numbers"))),
@@ -328,6 +334,7 @@ pub fn build(section: &str, ask: &Ask) -> View {
         );
         rulesview::build(ask.edited, &rows, ask.errors)
     });
+    let docs = sections::find(section).map(|found| &found.docs);
     for setting in shown_settings(section, ask.find, ask.connected) {
         let at = usize::from(setting.advanced);
         if setting.jira && !ask.connected {
@@ -348,7 +355,7 @@ pub fn build(section: &str, ask: &Ask) -> View {
         } else {
             ""
         };
-        let (mut view, edited, failed) = item(ask, setting, head, seen.as_ref());
+        let (mut view, edited, failed) = item(ask, setting, head, seen.as_ref(), docs);
         changed += usize::from(edited);
         let models = view["models"] == json!(true);
         view["first_model"] = json!(models && !models_before[at]);

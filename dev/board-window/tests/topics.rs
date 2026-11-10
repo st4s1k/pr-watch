@@ -64,11 +64,43 @@ fn three_topics_two_open() {
 fn clear_gives_handover_then_list() {
     let w = World::new("handover");
     fs::write(w.tools().join("state/settle-handover.md"), "# Settled: x\n").unwrap();
-    let text = w.start(r#"{"source":"clear","session_id":"s1"}"#);
+    let text = w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#);
     let (hand, topics) = (text.find("# Settled: x").unwrap(), text.find("Open topics:").unwrap());
     assert!(hand < topics, "{text}");
     assert!(text.contains("sends \"resume\""), "{text}");
     assert!(!w.tools().join("state/settle-handover.md").exists());
+}
+
+/// The hook run on `stdin` for a tab that is not the dev chat: every byte it printed
+fn raw(w: &World, stdin: &str) -> String {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+        .args(["topics", "start"])
+        .arg(w.tools())
+        .env("HOME", &w.0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
+    String::from_utf8_lossy(&child.wait_with_output().unwrap().stdout).to_string()
+}
+
+#[test]
+fn a_clear_in_a_tab_of_another_name_or_none_starts_empty_and_keeps_the_handover() {
+    let w = World::new("worker-clear");
+    fs::write(w.tools().join("state/settle-handover.md"), "# Settled: x\n").unwrap();
+    assert_eq!(raw(&w, r#"{"source":"clear","session_id":"s1","session_title":"temp-worker-1"}"#), "");
+    assert_eq!(raw(&w, r#"{"source":"clear","session_id":"s1"}"#), "");
+    assert!(w.tools().join("state/settle-handover.md").exists());
+}
+
+#[test]
+fn a_startup_in_a_tab_of_another_name_lists_the_topics_without_the_handover() {
+    let w = World::new("worker-startup");
+    fs::write(w.tools().join("state/settle-handover.md"), "# Settled: x\n").unwrap();
+    let text = w.start(r#"{"source":"startup","session_id":"s1","session_title":"temp-worker-1"}"#);
+    assert!(text.contains("- a: First thing. (open)") && !text.contains("# Settled: x"), "{text}");
+    assert!(w.tools().join("state/settle-handover.md").exists());
 }
 
 #[test]
@@ -83,7 +115,7 @@ fn clear_in_an_away_mode_names_the_mode_its_notes_file_and_no_quiz() {
     for (mode, notes) in [("night", "dev/topics/overnight.md"), ("remote", "dev/topics/away.md"), ("backpack", "dev/topics/away.md")] {
         let w = World::new(&format!("mode-{mode}"));
         w.set_mode(mode);
-        let text = w.start(r#"{"source":"clear","session_id":"s1"}"#);
+        let text = w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#);
         let line = text.lines().find(|l| l.contains("Dev mode")).unwrap_or_else(|| panic!("{mode}: {text}"));
         assert!(line.contains(&format!("Dev mode is {mode}")) && line.contains(notes) && line.contains("No quiz"), "{line}");
         assert!(text.find("sends \"resume\"").unwrap() < text.find("Dev mode").unwrap(), "{text}");
@@ -93,11 +125,11 @@ fn clear_in_an_away_mode_names_the_mode_its_notes_file_and_no_quiz() {
 #[test]
 fn clear_with_the_mode_off_or_unreadable_says_nothing_of_a_mode() {
     let w = World::new("mode-off");
-    assert!(!w.start(r#"{"source":"clear","session_id":"s1"}"#).contains("Dev mode"), "no file");
+    assert!(!w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#).contains("Dev mode"), "no file");
     w.set_mode("off");
-    assert!(!w.start(r#"{"source":"clear","session_id":"s1"}"#).contains("Dev mode"), "off");
+    assert!(!w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#).contains("Dev mode"), "off");
     fs::write(w.0.join(".pr-watch/dev-mode.json"), "not json").unwrap();
-    assert!(!w.start(r#"{"source":"clear","session_id":"s1"}"#).contains("Dev mode"), "not json");
+    assert!(!w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#).contains("Dev mode"), "not json");
 }
 
 #[test]

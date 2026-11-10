@@ -93,7 +93,7 @@ export function register(on: On) {
           return
         }
         try {
-          const out = await $.process.run([`${tools}/board-window/target/release/prw-dev`, 'settle', 'resume', tools, id])
+          const out = await $.process.run([`${tools}/board-window/target/release/prw-dev`, 'settle', 'resume', tools, id, e.session_title ?? ''])
           if (out.stdout.trim() === 'resume') await $.prompt.submit({ text: 'resume' })
         } catch {
           // no program, no resume

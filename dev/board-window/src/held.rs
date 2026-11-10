@@ -40,7 +40,12 @@ pub fn hold(hook: &Value, world: &World) -> Option<String> {
         }
         _ => return None,
     };
-    let mut lines = decisions_lines(&text, &world.decisions);
+    let seen = seen_file(hook, &world.held_dir);
+    let shown = std::fs::read_to_string(&seen).unwrap_or_default();
+    let mut lines = decisions_lines(&text, &world.decisions); // a line shown in this session is not shown again
+    lines.retain(|l| !shown.lines().any(|s| s == l));
+    lines.truncate(MOST_LINES);
+    let fresh = lines.clone();
     if hook["tool_name"] == "AskUserQuestion" {
         lines.extend(letters(input));
     }
@@ -56,6 +61,9 @@ pub fn hold(hook: &Value, world: &World) -> Option<String> {
     }
     if lines.is_empty() || already_held(hook, &world.held_dir) {
         return None;
+    }
+    if !fresh.is_empty() {
+        let _ = std::fs::create_dir_all(&world.held_dir).and_then(|_| std::fs::write(&seen, shown + &fresh.join("\n") + "\n"));
     }
     Some(format!("held once: check these, then send the same call again.\n{}", lines.join("\n")))
 }
@@ -96,7 +104,6 @@ fn decisions_lines(text: &str, decisions: &Path) -> Vec<String> {
             out.push(format!("DECISIONS.md:{}  {}", n + 1, t.chars().take(120).collect::<String>()));
         }
     }
-    out.truncate(MOST_LINES);
     out
 }
 
@@ -141,6 +148,12 @@ fn try_guard(guard: &str, call: &Value) -> Option<String> {
     child.stdin.take()?.write_all(call.to_string().as_bytes()).ok()?;
     let out = child.wait_with_output().ok()?;
     (out.status.code() == Some(2)).then(|| format!("session guard: {}", String::from_utf8_lossy(&out.stderr).trim()))
+}
+
+// The file of the DECISIONS lines already shown in this hook's session
+fn seen_file(hook: &Value, dir: &Path) -> PathBuf {
+    let id: String = hook["session_id"].as_str().unwrap_or("").chars().filter(|c| c.is_alphanumeric() || *c == '-').collect();
+    dir.join(format!("seen-{id}"))
 }
 
 // True when this exact call was held before; else it is marked held

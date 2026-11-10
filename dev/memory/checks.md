@@ -34,3 +34,4 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | A step refused in a worker tab goes to the maintainer, never to this chat's Agent tool | dev/memory/machine-and-tools.md | Queued an item through this chat's Agent tool after a worker tab was refused |
 | DECISIONS.md is edited with Edit only | dev/memory/machine-and-tools.md | Edited DECISIONS.md with perl -0pi |
 | A brief to a worker tab starts with the worker line that sets the effort, so the tab clears first | dev/memory/machine-and-tools.md | Sent three dig briefs without the line, 2026-11-10 17:58, and the tabs kept their old chats |
+| Before posting a comment that names a person, find that person in Jira or GitHub and write a real mention. Read the dry run. A plain "@Name" is not posted | dev/memory/checks.md | Posted "@Nicu Dadu" as plain text on API-4738, 2026-11-10 18:17, though the dry run showed it. The maintainer fixed it by hand |

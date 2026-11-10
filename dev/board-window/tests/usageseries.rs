@@ -161,3 +161,31 @@ fn pr_watch_with_no_replies_is_0_never_minus_0() {
     assert_eq!((p, p.is_sign_negative()), (0.0, false));
     assert!(!got["prwatch"].to_string().contains("-0"), "{}", got["prwatch"]);
 }
+
+#[test]
+fn a_week_past_100_draws_the_extra_line() {
+    let c = Case::new("past100");
+    let reset = now() + 7 * DAY / 2;
+    let full = now() - 6 * HOUR;
+    c.log("x", "s", &[(now() - 2 * DAY, 100000.0), (full - HOUR, 100000.0), (now() - 2 * HOUR, 24000.0)]); // 200000 before, 24000 (12 %) after
+    c.reading(100.0, reset, json!({"at": iso(full), "to": 100}));
+    let got = c.series();
+    near(last(&got["points"]).1, 100.0);
+    let (end, top) = (last(&got["extra"]), last(&got["extra"]).1 * 1.10);
+    assert!((end.1 - 112.0).abs() < 0.01, "extra ends at {}", end.1);
+    assert!((top - 123.2).abs() < 0.02);
+    near(end.0, 50.0);
+    near(got["extra"][0][1].as_f64().unwrap(), 100.0);
+    c.reading(100.0, reset, Value::Null); // no moment of 100 % known: no extra line
+    assert!(c.series().get("extra").is_none());
+}
+
+#[test]
+fn a_week_at_100_with_nothing_after_draws_no_extra_line() {
+    let c = Case::new("flat100");
+    let reset = now() + 7 * DAY / 2;
+    let full = now() - 6 * HOUR;
+    c.log("x", "s", &[(now() - 2 * DAY, 100000.0)]);
+    c.reading(100.0, reset, json!({"at": iso(full), "to": 100}));
+    assert!(c.series().get("extra").is_none());
+}

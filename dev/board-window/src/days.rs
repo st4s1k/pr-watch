@@ -10,7 +10,9 @@ use crate::curve::{cal_at, HOUR, WEEK_MS};
 use crate::daywho::{allowed_day, day_who};
 use crate::gate::At;
 use crate::keepsteps::{keep_steps, steps_in};
+use crate::limits::{limits, ring};
 use crate::paths::{cut_at, height_at, in_day, up_to};
+use crate::read::points;
 use crate::reader::series::WeekSeries;
 use crate::reader::usage::Usage;
 use crate::zigzag::{week_path, Zig};
@@ -76,6 +78,7 @@ struct Week<'a> {
     plan: Option<Plan>,
     room: &'a Value,
     keep: Option<Vec<crate::keepsteps::Step>>,
+    limits: Value, // the picked mode's limits (limits.rs)
     tz: &'a TimeZone,
 }
 
@@ -114,6 +117,13 @@ fn builds_in(w: &Week, from: f64, to: f64, today: bool) -> Value {
         .map(|piece| piece.iter().map(&down).collect())
         .collect();
     json!({ "line": line, "used": used.iter().map(&down).collect::<Vec<_>>(), "dot": down(&dot) })
+}
+
+/// The week's limit line `key` ("pause", "go_on") within the day, from `a`, lowered by the day's `base`; null when the
+/// mode has none or it is not in the day
+fn line_in(w: &Week, key: &str, a: f64, to: f64, base: f64) -> Value {
+    let cut = cut_at(&points(&w.limits[key]), a, to);
+    if cut.is_empty() { Value::Null } else { json!(cut.iter().map(lower(base)).collect::<Vec<_>>()) }
 }
 
 /// Where the calendar climbs to the day's base: null when it starts at or above it, "never" when that is past the day's end
@@ -162,10 +172,7 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
     let spend = here.map_or(0.0, |r| {
         r["running"].as_f64().unwrap_or(0.0) + r["cost"].as_f64().unwrap_or(0.0)
     });
-    let goes = here
-        .and_then(|r| r["at"].as_f64())
-        .map(|at| (at - w.start as f64) / WEEK_MS * 100.0);
-    let ring = goes.filter(|g| *g <= to).map(|g| [g, now[1] + spend]);
+    let ring = here.and_then(|r| ring(r, w.start, now[1])).filter(|g| g[0] <= to);
     let base = height_at(&w.pts, from);
     let down = lower(base);
     let used_down: Vec<At> = used.iter().map(&down).collect();
@@ -192,6 +199,7 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
         "calendar": [down(&[a, cal_at(s_from, a)]), down(&[to, cal_at(s_from, to)])],
         "calendar_up": calendar_up(s_from, a, to, base),
         "cross": cross, "zig": zig, "room": here.cloned().unwrap_or(Value::Null), "ring": ring, "keep": keep,
+        "pause": line_in(w, "pause", a, to, base), "go_on": line_in(w, "go_on", a, to, base),
         "builds": builds_in(w, from, to, today), "who": day_who(w.s, from, to),
         "allowed": [[from, 0.0], [to, allowed_day(base, from, to)]],
     }))
@@ -218,6 +226,7 @@ pub fn days(u: &Usage, room: &Value, tz: &TimeZone) -> Value {
         plan: budget_plan(u, room, tz),
         room,
         keep: keep_steps(u, tz),
+        limits: limits(u, room, tz),
         tz,
     };
     Value::Array(

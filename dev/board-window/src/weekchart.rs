@@ -14,10 +14,12 @@
 // horizontal usage line indicator at 100, but also don't let it expand the horizontal axis to infinity, let it cover
 // all visible range").
 use crate::area;
+use crate::limitmarks;
+use crate::limits;
 use crate::parts::record;
 use crate::read::{list, num, point, points};
 use crate::reader::usage::Usage;
-use crate::theme::{semibold, BUILDS, CONTROL_CORNER, LINE, PRWATCH, RAISED, RED, SMALL, TEXT2, TEXT3};
+use crate::theme::{semibold, AMBER, BUILDS, CONTROL_CORNER, GREEN, LINE, PRWATCH, RAISED, RED, SMALL, TEXT2, TEXT3, VIOLET};
 use crate::usage::{tone, Swatch};
 use crate::week::{date, days, when};
 use crate::Board;
@@ -40,7 +42,7 @@ const NEAR: f64 = 10.0;
 
 /// What each line is, for the legend over the chart
 pub fn legend(u: &Usage) -> Vec<Swatch> {
-    vec![
+    let mut all = vec![
         Swatch::line("Week used", tone(u).colour()),
         Swatch::line("Builds", BUILDS),
         Swatch::line("PR Watch", PRWATCH),
@@ -48,14 +50,25 @@ pub fn legend(u: &Usage) -> Vec<Swatch> {
         Swatch::dashed("Builds' line", BUILDS),
         Swatch::dashed("Builds stop", RED),
         Swatch::dashed("The week allows", TEXT2),
-    ]
+    ];
+    for (key, name, colour) in [("pause", "Pause", AMBER), ("go_on", "Go on", GREEN)] {
+        if !chart(u)["limits"][key].is_null() {
+            all.push(Swatch::dashed(name, colour));
+        }
+    }
+    if !series(u, "extra").is_empty() {
+        all.push(Swatch::line("Past 100 %", VIOLET));
+    }
+    all
 }
 
-/// One course of the week hour by hour: "points" (all use), "builds" or "prwatch"; none while the series is not read
-fn series(u: &Usage, key: &str) -> Vec<[f64; 2]> {
+/// One course of the week hour by hour: "points" (all use), "builds", "extra" (past 100 %) or "prwatch"; none while the
+/// series is not read
+pub(crate) fn series(u: &Usage, key: &str) -> Vec<[f64; 2]> {
     u.series().map_or(vec![], |s| match key {
         "points" => s.points.clone(),
         "builds" => s.builds.clone(),
+        "extra" => s.extra.clone(),
         _ => s.prwatch.clone(),
     })
 }
@@ -108,16 +121,11 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Usage) {
     let now = used.last().copied();
     let out = runs_out(u);
     let plan = &chart(u)["plan"];
-    // the week from now, to the reset or to where it runs out
-    let ahead = match points(&plan["path"]) {
-        path if path.len() > 1 => path,
-        _ => now
-            .map(|[x, y]| {
-                let end = out.unwrap_or(100.0);
-                vec![[x, y], [end, y * end / x.max(1e-6)]]
-            })
-            .unwrap_or_default(),
-    };
+    let ahead = points(&chart(u)["zig"]); // the week from now, to the reset or to where it runs out
+    let lit_line = limits::lit(ui.ctx()); // the line a gate row points at
+    let lit_line = lit_line.as_deref();
+    let tags = limitmarks::tags(u);
+    let tag_at: Vec<f64> = tags.iter().map(|t| t.y).collect();
     let lit = ui
         .ctx()
         .data(|d| d.get_temp::<f64>(lit_id()))
@@ -136,11 +144,9 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Usage) {
         .show_crosshair(false)
         .grid_color(LINE)
         .y_axis_min_width(AXIS)
-        .include_x(0.0)
-        .include_x(100.0)
-        .include_y(0.0)
-        .include_y(100.0)
-        .set_margin_fraction(vec2(0.0, 0.04))
+        .default_x_bounds(0.0, 100.0)
+        .default_y_bounds(0.0, limits::top(u))
+        .reset() // the top follows the week: 104 %, and past 100 % the highest point
         .x_grid_spacer(move |_| {
             marks
                 .iter()
@@ -167,6 +173,7 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Usage) {
         })
         .y_axis_formatter(|m, _| match held.get() {
             Some(y) if (y - m.value).abs() < NEAR => String::new(), // the pointer's number goes there
+            _ if tag_at.iter().any(|y| (y - m.value).abs() < NEAR) => String::new(), // so does a limit's tag
             _ => percent(m.value),
         })
         .show(ui, |p| {
@@ -186,7 +193,7 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Usage) {
             p.line(
                 line(staircase(u))
                     .color(RED.gamma_multiply(0.8))
-                    .width(1.0)
+                    .width(if lit_line == Some("steps") { 2.5 } else { 1.0 })
                     .style(LineStyle::Dashed { length: 4.0 }),
             );
             for piece in list(&plan["line"]) {
@@ -195,10 +202,11 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Usage) {
                 p.line(
                     line(piece)
                         .color(BUILDS)
-                        .width(1.5)
+                        .width(if lit_line == Some("builds") { 2.5 } else { 1.5 })
                         .style(LineStyle::Dashed { length: 6.0 }),
                 );
             }
+            limitmarks::week(p, u, lit_line);
             p.hline(
                 HLine::new("", 100.0)
                     .color(RED.gamma_multiply(0.8))
@@ -274,8 +282,9 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Usage) {
             let shapes = egui::Shape::dashed_line(&line, Stroke::new(1.0, week), dash, gap);
             ui.painter().with_clip_rect(frame).extend(shapes);
         }
-        on_axis(ui, rect, height, &percent(y), week);
+        on_axis(ui, rect, height, &percent(y), week, false);
     }
+    limitmarks::axis(ui, &shown.transform, tags);
     // the day under the pointer is lit in the next frame: the chart is drawn before the pointer is read
     let hovered = at.and_then(|at| day_at(u, at.x).map(|_| at.x));
     let was = ui
@@ -319,11 +328,12 @@ fn percent(v: f64) -> String {
 
 /// `words` on the percent axis at the screen height `y`, as a trading chart writes its cursor's price: in `colour`, on
 /// the surface a step up and with a hairline of its own, over the axis, where the numbers it would cover are left out
-fn on_axis(ui: &Ui, chart: Rect, y: f32, words: &str, colour: Color32) {
+pub(crate) fn on_axis(ui: &Ui, chart: Rect, y: f32, words: &str, colour: Color32, inside: bool) {
     let paint = ui.painter();
     let galley = paint.layout_no_wrap(words.to_string(), semibold(SMALL), colour);
     let size = galley.size() + vec2(8.0, 2.0);
-    let tag = Rect::from_min_size(pos2(chart.left() - size.x - 2.0, y - size.y / 2.0), size);
+    let left = if inside { chart.left() + 4.0 } else { chart.left() - size.x - 2.0 }; // inside: a long tag, over the plot's empty left
+    let tag = Rect::from_min_size(pos2(left, y - size.y / 2.0), size);
     paint.rect(
         tag,
         CornerRadius::same(CONTROL_CORNER),

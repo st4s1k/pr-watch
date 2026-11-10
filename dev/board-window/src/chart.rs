@@ -5,6 +5,7 @@
 use crate::budget::{budget_plan, Plan};
 use crate::days::days;
 use crate::keepsteps::keep_steps;
+use crate::limits::limits;
 use crate::read::usage;
 use crate::room::room_of;
 use crate::zigzag::week_path;
@@ -27,9 +28,11 @@ pub fn fill_in(read: &mut Value, tz: &TimeZone) {
     let plan = budget_plan(&u, &room, tz).map_or(json!({}), |p| plan_json(&p));
     let days = days(&u, &room, tz);
     // where the week runs out, from the path the Day view draws, so the card and the red mark agree in every mode
-    let out = week_path(&u, &room, tz).and_then(|z| z.out);
-    read["usage"]["chart"] =
-        json!({ "room": room, "steps": steps, "plan": plan, "days": days, "out": out });
+    let path = week_path(&u, &room, tz);
+    let out = path.as_ref().and_then(|z| z.out);
+    let zig = path.map_or(Value::Null, |z| json!(z.path)); // the week from now, the dotted line on the Usage chart
+    read["usage"]["chart"] = json!({ "room": room, "steps": steps, "plan": plan, "days": days, "out": out,
+        "zig": zig, "limits": limits(&u, &room, tz) });
 }
 
 fn plan_json(p: &Plan) -> Value {

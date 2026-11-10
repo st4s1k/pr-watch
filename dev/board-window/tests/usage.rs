@@ -224,8 +224,8 @@ fn the_week_chart_line_follows_the_pointer_to_the_edges_and_the_chart_does_not_g
         let later = axis_tag(&h, chart, y);
         assert_eq!(first, later, "{name}: the chart grew under the line ({first} then {later})");
         assert!(
-            if above { later > 100.0 } else { later < 0.0 },
-            "{name}: the tag reads {later} %, not past the edge"
+            if above { later > 100.0 } else { later <= 1.0 }, // the top is 104 %, the foot is 0 %: no margin under it
+            "{name}: the tag reads {later} %, not at the edge"
         );
         // the tag sits left of the chart: the picture takes in its width
         picture(&mut h, name, Some(chart.union(chart.translate(egui::vec2(-30.0, 0.0)))));

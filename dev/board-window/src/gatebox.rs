@@ -5,6 +5,7 @@
 use crate::curve::{pause_cal, shape_of};
 use crate::gate::{calendar_of, points_of, resume_of};
 use crate::gatewords::paused;
+use crate::limits::{light, line_of};
 use crate::parts::fill;
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
@@ -205,12 +206,14 @@ pub(crate) fn snap(n: f64, step: f64) -> f64 {
 pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
     let specs = specs(u.gate.mode, u, tz);
     if specs.is_empty() {
+        light(ui.ctx(), None);
         return;
     }
+    let mut pointed = None; // the line the row under the pointer sets: it is drawn thicker on the charts
     crate::parts::grid(ui, "gate rows", 2, |ui| {
         for s in specs {
-            ui.add(Label::new(RichText::new(s.label).color(TEXT2)).sense(Sense::hover())).on_hover_text(s.hover);
-            ui.horizontal(|ui| {
+            let label = ui.add(Label::new(RichText::new(s.label).color(TEXT2)).sense(Sense::hover())).on_hover_text(s.hover);
+            let row = ui.horizontal(|ui| {
                 fill(ui);
                 crate::gaterow::control(ui, b, &s);
                 ui.scope(|ui| {
@@ -226,9 +229,13 @@ pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
             })
             .response
             .on_hover_text(s.hover);
+            if label.hovered() || row.hovered() {
+                pointed = line_of(u.gate.mode, s.key);
+            }
             ui.end_row();
         }
     });
+    light(ui.ctx(), pointed);
 }
 
 pub fn day_name(n: f64) -> String {

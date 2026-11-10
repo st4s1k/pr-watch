@@ -18,6 +18,9 @@ pub struct WeekSeries {
     pub start: String,
     pub builds: Vec<[f64; 2]>,
     pub prwatch: Vec<[f64; 2]>,
+    /// Only in a week past 100 %: from that moment to now, 100 plus the use since as % of the use before it
+    #[serde(default)]
+    pub extra: Vec<[f64; 2]>,
 }
 
 /// A path of [x, y] points; none when it is no list (an older usage said PR Watch's use as one number)
@@ -48,6 +51,7 @@ pub fn parse(text: &str) -> Result<WeekSeries, String> {
         start: s["start"].as_str().unwrap_or("").to_string(),
         builds: path(&s["builds"]),
         prwatch: path(&s["prwatch"]),
+        extra: path(&s["extra"]),
     })
 }
 

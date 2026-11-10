@@ -74,5 +74,5 @@ doctor session, then starts again (2026-10-08, specs/watchdog.md); one stopped a
   what does not run; `restart` restarts only what runs and was not stopped. The dev board's Stop (`stop-all now|after`,
   specs/stop-start.md) ends the tools runner with everything else; a merge and its Done line finish first.
 - The tools runner's own groom session (runner/ts/groom.ts) runs after an add to work.md, over the tools' queue only, and may drop a tools item it proves shipped (`groom.py drop tools`); adds to the Queue or the Bugs never groom it.
-- Building a tools item by hand still works: say its stages with `runner/tools-flight.py … --by hand`.
+- Building a tools item by hand still works: say its stages with `run-queue.sh tools-flight … --by hand`.
 - The runner never pushes: the tools have no remote.

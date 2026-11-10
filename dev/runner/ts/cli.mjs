@@ -2,7 +2,7 @@
 //   node cli.mjs help               every command, part and tool with what it does (their `help`); <name> --help: one alone
 //   node cli.mjs <command> <args>   one of run-queue.sh's commands (commands.mjs): start, stop, the loops, the shipping
 //   node cli.mjs <part> <args>      one of the runner's parts alone (parts.mjs), by hand
-//   node cli.mjs <tool> <args>      one of the dev side's tools (tools/<tool>.mjs: groom, queue-add, usage, ...), its
+//   node cli.mjs <tool> <args>      one of the dev side's tools (tools/<tool>.mjs: groom, queue-add, unpark, ...), its
 //                                   own arguments; hooks, skills and sessions call it as run-queue.sh <tool> <args>
 // The runner's folders come from where this file is, $HOME and the lane (LANE; world.mjs). A wrong call says how and
 // exits 2; node failing says its error in one line, never a traceback, and exits 1 (failed, below).
@@ -10,13 +10,15 @@ import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { migrateLanes } from './lanestate.mjs'
+import { hand, RUST } from './rusttool.mjs'
 
 const [name = '', ...args] = process.argv.slice(2)
 mkdirSync(new URL('../../state/', import.meta.url), { recursive: true })   // the tools root's state/ (world.mjs's f.s)
 
 // The old mark files (.watchdog-seen-*, .shipped-*, ...) moved into the lane files, once; with it the plans of items
 // that shipped before their plans went are removed, and queue.log says so. Nothing to do once done: one readdir
-const moved = migrateLanes(join(process.env.PR_WATCH_TOOLS || fileURLToPath(new URL('../..', import.meta.url)), 'state'))
+const root = process.env.PR_WATCH_TOOLS || fileURLToPath(new URL('../..', import.meta.url))   // the tools root
+const moved = migrateLanes(join(root, 'state'))
 if (moved) {
   const { dropOldPlans } = await import('./queuedir.mjs')
   const { folders, sayer } = await import('./world.mjs')
@@ -72,8 +74,8 @@ const helpBlock = (prefix, name, { args, help }) =>
   [`${prefix} ${name} ${args}`.trimEnd(), ...help.split('\n').map((l) => `      ${l}`)].join('\n')
 const HELP = { args: '', help: 'every command, part and tool and what it does; <name> --help: that one alone.' }
 // The devboard's own commands are Rust's (board-window/src/cmds/): run-queue.sh forwards them, this names them
-const MOVED = { args: '', help: 'gate-set, lane-mark, endsession, set-setting, api-credit, antigravity, usage, overlap, groom-check, source, buildcost,\n' +
-  'limit-alert, egui-version, screenguard, session-size-reminder, changelog-merge, ratchet-merge and prw-dev run in Rust\n' +
+const MOVED = { args: '', help: 'gate-set, lane-mark, endsession, set-setting, api-credit, antigravity, usage, progress, health-check, tools-flight,\n' +
+  'overlap, groom-check, source, buildcost, limit-alert, egui-version, screenguard, session-size-reminder, changelog-merge, ratchet-merge and prw-dev run in Rust\n' +
   'and are not listed here: run-queue.sh forwards them to prw-dev run <command>, which says what each does.' }
 
 // Every block: the commands, the parts, the tools
@@ -97,7 +99,8 @@ const usage = async (commands, parts) => [
 
 try {
   const asked = args.length === 1 && args[0] === '--help'   // <name> --help: that one's block alone
-  if (isTool) {
+  if (RUST.has(name)) process.exitCode = hand(name, args, root)   // the Rust program's: its words go to prw-dev run <name>
+  else if (isTool) {
     if (asked) console.log(helpBlock('run-queue.sh', name, await usageOf(name)))
     else {
       const { main } = await import(toolFile.href)

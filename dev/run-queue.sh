@@ -12,8 +12,8 @@ T=$(cd "$(dirname "$0")" && pwd)    # the tools root: the runner in runner/ts/, 
 case "$1" in start|boot) run_node queuedir ensure >/dev/null 2>&1 || true ;; esac   # the queue folder is there before the runners read it
 # The devboard's own commands run in Rust (board-window/src/cmds/) as `prw-dev run <command>`. An old window's press comes here
 # too, and an old program has no `run`: so the program is built first (a no-op when nothing changed). PRW_DEV_RUN set: the
-# Rust program handed the command back, so it is not sent again.
-case "$1" in gate-set|lane-mark|endsession|set-setting|api-credit|antigravity|prw-dev|board-window|usage|overlap|groom-check|sonar-up|sonar-rescan|git-hooks|release-mirror|source|buildcost|limit-alert|egui-version|screenguard|session-size-reminder|changelog-merge|ratchet-merge)
+# Rust program handed the command back, so it is not sent again: refused with 75 (it has no such command).
+case "$1" in gate-set|lane-mark|endsession|set-setting|api-credit|antigravity|prw-dev|board-window|usage|progress|health-check|tools-flight|overlap|groom-check|sonar-up|sonar-rescan|git-hooks|release-mirror|source|buildcost|limit-alert|egui-version|screenguard|session-size-reminder|changelog-merge|ratchet-merge)
   if [ -z "${PRW_DEV_RUN:-}" ]; then
     mkdir -p "$T/state"
     P="$T/board-window/target/release/prw-dev"
@@ -27,6 +27,8 @@ case "$1" in gate-set|lane-mark|endsession|set-setting|api-credit|antigravity|pr
     # a program that lacks them says so and exits 1, never 2 (2 would refuse every Bash call of a runner session)
     [ "$HOOK$HAS" = 10 ] && { echo "prw-dev has no $1 yet: build it (dev/setup.sh board)" >&2; exit 1; }
     PR_WATCH_TOOLS="$T" exec "$P" run "$@"
+  else   # the program handed it back: it has no such command (node's rusttool.mjs builds it once and asks again)
+    echo "prw-dev has no $1 yet: build it (dev/setup.sh board)" >&2; exit 75
   fi ;;
 esac
 unset PRW_DEV_RUN                   # it marks one hand-back only: nothing below this line inherits it

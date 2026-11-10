@@ -1,17 +1,16 @@
-// /progress outside the board (run-queue.sh progress, for the progress skill): the Rust program prw-dev progress, built
-// first, runs with the tools folder and these arguments, and its exit status comes back; a typo says how and reads nothing; a
-// build that fails says its last error line and the program there is runs. The lines themselves: board-window/tests/progress.rs.
+// /progress outside the board (run-queue.sh progress, for the progress skill): node hands its words to the Rust program
+// (prw-dev run progress, runner/ts/rusttool.mjs); a typo says how and reads nothing; the runner's read of the board (boardread.mjs)
+// says why when the program is old or fails. The lines themselves: board-window/tests/progress.rs.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { boardRead, OLD, PROGRESS_MARK, programOf } from '../boardread.mjs'
-import { main } from '../tools/progress.mjs'
 import { caseWorld, program, withEnv } from './boardkit.mjs'
 
 const CLI = fileURLToPath(new URL('../cli.mjs', import.meta.url))
@@ -53,52 +52,14 @@ function folder(script) {
   }
   return t
 }
-const built = () => ({ status: 0, stderr: '' })
 
-test("the program gets 'progress', the tools folder and the arguments; its status is the tool's", () => {
-  const t = folder('exit 3')
-  try {
-    assert.equal(main(['--peek', '--all'], t, spawnSync, built), 3)
-    assert.equal(readFileSync(join(dirname(programOf(t)), 'asked'), 'utf8').trim(), `progress ${t} --peek --all`)
-  } finally {
-    rmSync(t, { recursive: true })
-  }
-})
-
-test('a build that fails says its last error line, and the program there is runs; with none, it ends with 1', () => {
-  const said = []
-  const was = console.error
-  console.error = (line) => said.push(line)
-  const broke = () => ({ status: 101, stderr: 'warning: x\nerror[E0425]: cannot find value `a`\n  --> src/a.rs:1:1\n' })
-  const t = folder('exit 0')
-  const none = folder(null)
-  try {
-    assert.equal(main([], t, spawnSync, broke), 0)
-    assert.deepEqual(said, ['error[E0425]: cannot find value `a`'])
-    said.length = 0
-    assert.equal(main([], none, spawnSync, broke), 1)
-    assert.deepEqual(said, ['error[E0425]: cannot find value `a`'])
-    assert.ok(!existsSync(programOf(none)))
-  } finally {
-    console.error = was
-    rmSync(t, { recursive: true })
-    rmSync(none, { recursive: true })
-  }
-})
-
-test('a program with no progress command is never run: run-queue.sh progress says so and ends with 1, a read says why', () => {
-  const said = []
-  const was = console.error
-  console.error = (line) => said.push(line)
+test('a program with no progress command is never run for a read: it says why', () => {
   const old = folder('exit 0')
   try {
     writeFileSync(programOf(old), '#!/bin/sh\necho "$@" > "$(dirname "$0")/asked"\n')   // an older build
-    assert.equal(main([], old, spawnSync, built), 1)
-    assert.deepEqual(said, [OLD])
     assert.deepEqual(boardRead(old), { why: OLD })
     assert.ok(!existsSync(join(dirname(programOf(old)), 'asked')), 'it was never run')
   } finally {
-    console.error = was
     rmSync(old, { recursive: true })
   }
 })

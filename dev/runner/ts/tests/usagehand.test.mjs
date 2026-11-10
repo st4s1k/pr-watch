@@ -1,35 +1,50 @@
-// run-queue.sh usage hands every form to the Rust program (prw-dev run usage), so the runners' gate ask changes nothing: a program
-// with the gate in it gets the words and its exit status is this one's; an older one is never run (it would hand the word back).
+// cli.mjs hands a Rust tool's words to the program (runner/ts/rusttool.mjs: prw-dev run <name>), so the runners' gate ask and the
+// hooks change nothing: the program gets the words and its exit status is this one's; a program that lacks the command (75) is
+// built once and asked again, except for `usage`, which never builds.
 //   node --test runner/ts/tests/usagehand.test.mjs
 import assert from 'node:assert/strict'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { main } from '../tools/usage.mjs'
+import { hand } from '../rusttool.mjs'
 import { tempDir } from './tempdir.mjs'
 
-function world(it, words) {
+function world(it, built = true) {
   const tools = tempDir(it, 'usagehand')
   mkdirSync(join(tools, 'board-window', 'target', 'release'), { recursive: true })
-  if (words !== null) writeFileSync(join(tools, 'board-window', 'target', 'release', 'prw-dev'), words)
+  if (built) writeFileSync(join(tools, 'board-window', 'target', 'release', 'prw-dev'), 'a program')
   return tools
 }
 
-test('the words go to prw-dev run usage with the tools folder, and its status comes back', (it) => {
-  const tools = world(it, '... --gate [POINTS] [--cost C] [--running R]')
-  const ran = []
-  const code = main(['--gate', '--cost', '1'], tools, (path, args, opts) => (ran.push([path, args, opts.env.PR_WATCH_TOOLS]), { status: 2 }))
-  assert.equal(code, 2)                                // a build waits
-  assert.deepEqual(ran, [[join(tools, 'board-window', 'target', 'release', 'prw-dev'), ['run', 'usage', '--gate', '--cost', '1'], tools]])
-})
+// A stand-in for spawnSync: the program answers <answers> in turn (cargo always 0); what it was run with is in <ran>
+function standIn(ran, answers) {
+  return (path, args, opts) => {
+    ran.push([path.split('/').at(-1), args, opts.env?.PR_WATCH_TOOLS])
+    return { status: path.endsWith('cargo') ? 0 : answers.shift() }
+  }
+}
 
-test('a program older than the gate in Rust is not run', (it) => {
-  const tools = world(it, 'an older program')
-  let ran = false
-  assert.equal(main(['--gate'], tools, () => (ran = true)), 1)
-  assert.equal(ran, false)
+test('the words go to prw-dev run <name> with the tools folder, and its status comes back', (it) => {
+  const tools = world(it)
+  const ran = []
+  assert.equal(hand('usage', ['--gate', '--cost', '1'], tools, standIn(ran, [2])), 2)   // a build waits
+  assert.deepEqual(ran, [['prw-dev', ['run', 'usage', '--gate', '--cost', '1'], tools]])
 })
 
 test('no program is 1', (it) => {
-  assert.equal(main(['--gate'], world(it, null), () => assert.fail('ran')), 1)
+  assert.equal(hand('usage', ['--gate'], world(it, false), () => assert.fail('ran')), 1)
+})
+
+test('a program that lacks the command (75) is built once and asked again; usage is never built', (it) => {
+  const tools = world(it)
+  const ran = []
+  assert.equal(hand('tools-flight', ['clear'], tools, standIn(ran, [75, 0]), tools), 0)
+  assert.deepEqual(ran.map(([program]) => program), ['prw-dev', 'cargo', 'prw-dev'])
+  assert.ok(readFileSync(join(tools, 'state', 'prw-dev.log'), 'utf8') === '')   // cargo's words go there (the stand-in said none)
+  const again = []
+  assert.equal(hand('health-check', [], tools, standIn(again, [75, 75]), tools), 1)   // still none after the build
+  assert.deepEqual(again.map(([program]) => program), ['prw-dev', 'cargo', 'prw-dev'])
+  const never = []
+  assert.equal(hand('usage', ['--gate'], tools, standIn(never, [75]), tools), 1)
+  assert.deepEqual(never.map(([program]) => program), ['prw-dev'])   // no build: the gate's ask holds a lock
 })

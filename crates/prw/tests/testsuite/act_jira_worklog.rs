@@ -148,3 +148,50 @@ fn a_worklog_with_another_start_or_other_words_is_posted() {
     assert_eq!(by_hand(&s, "2026-11-04T11:00:00Z").code, 0);
     assert_eq!(jira.writes().len(), 2, "a different start is a new worklog");
 }
+
+#[test]
+fn a_worklog_comment_names_a_person_with_a_mention() {
+    let jira = FakeJira::start(&[
+        ("GET /rest/api/3/issue/API-1/worklog", r#"{"worklogs": []}"#),
+        ("GET /rest/api/3/user/search?query=Zed", "[]"),
+        ("POST /rest/api/3/issue/API-1/worklog", r#"{"id": "900"}"#),
+        (
+            "GET /rest/api/3/user/search?query=AnnLee",
+            r#"[{"accountId":"a-1","displayName":"AnnLee","active":true}]"#,
+        ),
+    ]);
+    let s = Sandbox::new(PRW);
+    s.config(&json!({"jira_site": jira.url}).to_string());
+    s.jira_login();
+
+    let plain = s.prw(&["jira", "worklog", "API-1", "30m"]);
+    assert_eq!(plain.code, 0, "{}", plain.err);
+    let first: Value = serde_json::from_str(&jira.writes()[0].body).unwrap();
+    assert!(first.get("comment").is_none(), "no comment key: {first}");
+    assert!(
+        jira.seen()
+            .iter()
+            .all(|one| !one.path.contains("user/search")),
+        "no lookup without a name"
+    );
+
+    let wrong = s.prw(&["jira", "worklog", "API-1", "90m", "--comment", "with @Zed"]);
+    assert_eq!(wrong.code, 1, "{}", wrong.err);
+    assert_eq!(jira.writes().len(), 1, "a wrong name logs nothing");
+
+    let run = s.prw(&[
+        "jira",
+        "worklog",
+        "API-1",
+        "90m",
+        "--comment",
+        "with @AnnLee",
+    ]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    let body: Value = serde_json::from_str(&jira.writes()[1].body).unwrap();
+    assert_eq!(
+        body["comment"]["content"][0]["content"][1],
+        json!({"type": "mention", "attrs": {"id": "a-1", "text": "@AnnLee"}}),
+        "{body}"
+    );
+}

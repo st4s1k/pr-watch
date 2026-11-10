@@ -10,6 +10,7 @@ mod description;
 mod export;
 mod filing;
 mod login;
+mod mention;
 mod qa;
 mod render;
 mod states;

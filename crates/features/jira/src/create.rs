@@ -194,6 +194,7 @@ pub fn copy_fields(
 }
 
 /// The markdown body as an ADF document: soft-wrapped lines joined, `*italic*` made bold.
+/// A description keeps "@Name" as text: only comments get mentions (`mention.rs`).
 pub fn markdown_to_adf(text: &str) -> Value {
     adf::to_adf(&unwrap(text))
 }

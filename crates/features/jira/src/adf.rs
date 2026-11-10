@@ -1,5 +1,6 @@
 //! A small markdown as Atlassian document format: headings, paragraphs (lines inside one keep their breaks), bullets,
 //! numbered items, tables, fenced code, **bold**, `inline code`, links and bare URLs.
+//! An "@Name" stays text here; a comment's names become mentions after, in `mention.rs`.
 use serde_json::{json, Value};
 
 /// The byte length of the inline token that starts `s`: bold, code, a link or a bare URL.
@@ -255,6 +256,9 @@ pub fn plain(node: &Value) -> String {
         Value::Array(list) => list.iter().map(plain).collect(),
         Value::Object(_) if node["type"] == "text" => {
             node["text"].as_str().unwrap_or("").to_string()
+        }
+        Value::Object(_) if node["type"] == "mention" => {
+            node["attrs"]["text"].as_str().unwrap_or("").to_string()
         }
         Value::Object(_) => {
             let inside: String = plain(&node["content"]);

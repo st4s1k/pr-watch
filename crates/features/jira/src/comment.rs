@@ -10,6 +10,7 @@ use prw_core::wire::{usage, Args, Reply};
 use prw_core::{keep, paths, store};
 use serde_json::{json, Value};
 
+use crate::mention::Mentions;
 use crate::status::comments;
 use crate::{adf, failure, open, states};
 
@@ -22,7 +23,7 @@ fn pretty(value: &Value) -> String {
     )
 }
 
-/// Jira threads comments .find(|one| me["accountId"].is_string() && one["author"]["accountId"] == me["accountId"] && level deep: a reply goes under the thread's first comment.
+/// Jira threads comments one level deep: a reply goes under the thread's first comment.
 fn thread_root(jira: &Jira, key: &str, id: &str) -> Result<i64, prw_core::wire::Failure> {
     let target = jira
         .get(&format!("/rest/api/3/issue/{key}/comment/{id}"))
@@ -58,18 +59,19 @@ fn posted_already(
 
 pub fn run(state_dir: &Path, args: &Args, key: &str, file: &str) -> Reply {
     let text = fs::read_to_string(file).map_err(|why| usage(format!("{file}: {why}")))?;
-    let body = adf::to_adf(&states::fill(&text));
+    let mut body = adf::to_adf(&states::fill(&text));
     let (update, reply_to) = (args.flag("--update"), args.flag("--reply-to"));
-    if args.has("--dry-run") && reply_to.is_none() {
+    if args.has("--dry-run") && reply_to.is_none() && !Mentions::asked(&body) {
         return Ok(pretty(&body));
     }
     let jira = open(state_dir)?;
+    Mentions::of(&jira).fill(&mut body)?;
     let mut payload = json!({"body": body});
     if let Some(target) = reply_to {
         payload["parentId"] = json!(thread_root(&jira, key, target)?);
     }
     if args.has("--dry-run") {
-        return Ok(pretty(&payload));
+        return Ok(pretty(if reply_to.is_some() { &payload } else { &body }));
     }
     if update.is_none() {
         if let Some(id) = posted_already(&jira, key, &body)? {

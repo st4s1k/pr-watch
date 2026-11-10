@@ -38,7 +38,7 @@ export type Shipped = 'shipped' | 'parked' | 'retried' | 'held' | 'unpushed' | '
 
 // What a check found wrong: which check, what the fix session is told and asked to do, the park's words after it, and
 // the log
-export type Wrong = { check: 'parse' | 'cargo' | 'docs' | 'tests' | 'covered'; said: string; todo: string; still: string; log: string }
+export type Wrong = { check: 'parse' | 'cargo' | 'docs' | 'tests' | 'covered' | 'pagetest'; said: string; todo: string; still: string; log: string }
 
 // The parse check's, word for word as the bash said it
 export const notParsing = (sha: string, bad: string[], log: string): Wrong => ({ check: 'parse',
@@ -67,6 +67,13 @@ export const testsFailing = (sha: string, bad: string[], log: string): Wrong => 
   todo: `fix the code or the test there and amend the commit there; run \`TEST_JOBS=4 tests/run.sh ${bad.join(' ')}\` ` +
     'there and no other test (the tests job tests each release)',
   still: `its changed files' tests still fail after a fix session (${bad.slice(0, NAMED).join(' ')}; log ${log})`, log })
+
+// The coverage check's: a bug or tools commit that adds or changes a page test
+export const pageTested = (sha: string, missing: string[]): Wrong => ({ check: 'pagetest',
+  said: `Commit ${sha} adds or changes a page test (${missing.slice(0, NAMED).join(' ')}).`,
+  todo: 'a bug or tools commit has no page test (WORK.md\'s Tests): take the browser:: tests out of these files, and move ' +
+    `any plain test that must stay into a file without browser::; amend the commit there: ${missing.join(' ')}`,
+  still: `it still adds or changes a page test after a fix session (${missing.slice(0, NAMED).join(' ')})`, log: '' })
 
 // The coverage check's: a feature commit whose own tests leave code untested
 export const uncovered = (sha: string, missing: string[]): Wrong => ({ check: 'covered',
@@ -136,7 +143,7 @@ async function shipChecked(w: ShipWorld, sha: string, title: string, seen: strin
       : cargo.bad.length ? cargoFailing(sha, cargo.bad, cargo.log)
       : docs ? docsFailing(sha, docs)
       : tested.bad.length ? testsFailing(sha, tested.bad, tested.log)
-      : cover.missing.length ? uncovered(sha, cover.missing) : null
+      : cover.missing.length ? (w.lane ? pageTested(sha, cover.missing) : uncovered(sha, cover.missing)) : null
     if (!wrong) break
     const tried = fixed.get(wrong.check)
     if (tried) {

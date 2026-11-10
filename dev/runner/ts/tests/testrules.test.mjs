@@ -18,6 +18,8 @@ test("WORK.md has a Tests section with the lanes' rules", () => {
   const s = testsSection(readFileSync(at('../WORK.md'), 'utf8'))
   assert.match(s, /fully covered/)
   assert.match(s, /Write no page test/)
+  assert.match(s, /a page test only where a control is pressed/)
+  assert.doesNotMatch(s, /look line gets its component or page test/)
 })
 
 test('no code reads .test-later', () => {

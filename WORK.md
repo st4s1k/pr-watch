@@ -67,11 +67,12 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
 - Every build follows the tests skill (`skills-prw/tests/SKILL.md`) for the general rules; this section holds the
   project's (the maintainer, 2026-10-13: "TDD"). A test that cannot fail first says why in the commit.
 - A feature (lane app) ships fully covered (the maintainer, 2026-10-26: "no feature build goes untested (fully)"):
-  each behaviour and each "What you'll see" and "Expected" line gets a test; a look line gets its component or page
-  test too (the exception to the park on page tests). The runner refuses the commit (a fix session follows) when it
+  each behaviour and each "What you'll see" and "Expected" line gets a test: one test per behaviour, at the lowest
+  layer that shows it; no test for words, markup or CSS; a page test only where a control is pressed. The runner refuses the commit (a fix session follows) when it
   changes no test file, or when no changed test names a dashboard/ui component you changed by its file name.
 - A bug fix: a test that fails without the change, only for PR Watch's pushes, merges, replies and state; none for
   looks. Write no page test (a test that draws the dashboard or panel in a browser); do not fix one.
+  The runner refuses a bug or tools commit that adds or changes a page test (a test file using `browser::`).
 - Run the tests you wrote alone (`cargo nextest run -p prw -E 'test(name)'`; `dev/devboard/check.sh` for the dev
   board), never the whole suite: the runner's check runs it. The app has no Python tests any more
   (`crates/prw/tests/testsuite/python_gone.rs` keeps it so).

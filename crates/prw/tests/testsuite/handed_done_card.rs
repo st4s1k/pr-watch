@@ -17,7 +17,14 @@ fn a_finished_handed_change_opens_on_the_card_and_says_it_is_pushed() {
     let run = at(
         &w,
         B,
-        &["change-done", "orders", "167", "h1", "renamed it", "--no-code"],
+        &[
+            "change-done",
+            "orders",
+            "167",
+            "h1",
+            "renamed it",
+            "--no-code",
+        ],
     );
     assert_eq!(run.code, 0, "{}", run.err);
     let server = Server::start(&w.s, &[("PRW_NOW", B)]);
@@ -29,7 +36,9 @@ fn a_finished_handed_change_opens_on_the_card_and_says_it_is_pushed() {
     let Some(got) = common::browser::run(&server, "/", &script) else {
         return;
     };
-    let html = got.as_str().unwrap_or_else(|| panic!("the page threw: {got}"));
+    let html = got
+        .as_str()
+        .unwrap_or_else(|| panic!("the page threw: {got}"));
     assert!(
         html.contains("done: renamed it") && html.contains("pushed"),
         "{html}"

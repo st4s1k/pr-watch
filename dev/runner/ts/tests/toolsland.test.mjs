@@ -158,6 +158,15 @@ test('what the fix session is told: files left uncommitted, or nothing committed
   assert.equal(none.said.at(-1), `  parked "${ITEM}": the fix session says: fix · no idea`)
 })
 
+test('a page test in the commit goes to the fix session as the check failure', async () => {
+  const w = toolsKit()
+  w.pageTestFiles = ['crates/prw/tests/testsuite/x.rs']
+  w.sessions = [{ result: 'PARKED cannot' }]
+  await land(w, ITEM, BRANCH)
+  assert.match(w.tasks[0], /check failed there: a page test in a bug or tools commit: crates\/prw\/tests\/testsuite\/x\.rs/)
+  assert.deepEqual(w.checks, [])
+})
+
 test('a fix session that did not finish parks; one cut off: the check again in 30 min, or once the limit resets', async () => {
   const w = toolsKit()
   w.itemFile = '/t/queue/tools/first-item.item'

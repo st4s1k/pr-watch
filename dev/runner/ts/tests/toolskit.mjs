@@ -46,6 +46,7 @@ export function toolsKit() {
     takes: [],                                       // the clone taking main at each look ({ waits, moved }); none
                                                      // left: after a push it moved, the files in w.changed; else
                                                      // nothing came
+    pageTestFiles: [],                               // the page test files the worktree's commit adds or changes
     changed: ['devboard/x.ts'],                      // the tools' files the clone took
     since: ['runner/x.ts'],                          // the files changed in the worktree since its check passed; null:
                                                      // git failed
@@ -170,6 +171,7 @@ export function toolsKit() {
       return went
     },
     changedSince: () => w.since,
+    pageTests: () => w.pageTestFiles,
     takeMain: () => {
       const take = w.takes.shift() ?? { waits: '', moved: w.landed ? w.changed : [] }
       if (!take.waits) w.landed = false

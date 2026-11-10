@@ -1,12 +1,12 @@
 // A feature ships fully covered by its own tests (runner/ts/covered.ts, ship.ts) on a made-up world: the feature runner's
 // (lane '') commit that changes a dashboard/ui component needs a changed Rust test file (crates/*/tests/ or
-// dev/board-window/tests/) and a changed test that names the component; a bug commit is not checked; a failing commit
+// dev/board-window/tests/) and a changed test that names the component; a bug commit with a page test is refused; a failing commit
 // gets a fix session and ships once covered. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { coveredCheck } from '../covered.ts'
-import { fixPrompt, ship, uncovered } from '../ship.ts'
+import { coveredCheck, pageTests } from '../covered.ts'
+import { fixPrompt, pageTested, ship, uncovered } from '../ship.ts'
 import { shipKit } from './shipkit.mjs'
 
 const BUILT = 'built00aaa'
@@ -63,8 +63,22 @@ test('no component changed (a doc, a note, a test alone): nothing checked, nothi
   assert.deepEqual(w.said, [])
 })
 
-test('the bug, tests and tools runners are not checked', () => {
-  for (const lane of ['bugs', 'testfix', 'tools']) assert.deepEqual(coveredCheck(world(CODE, lane), BUILT).missing, [])
+const PAGE = 'crates/prw/tests/testsuite/x.rs'
+const BROWSER = { [PAGE]: 'browser::run(1)\n' }
+
+test('a bugs commit with a browser test is refused; testfix, refactor and tools are not checked', () => {
+  const w = world(BROWSER, 'bugs')
+  assert.deepEqual(coveredCheck(w, BUILT).missing, [`${PAGE} (a page test in a bug or tools commit)`])
+  assert.deepEqual(w.said, [`  built00 has a page test: ${PAGE}`])
+  for (const lane of ['testfix', 'refactor', 'tools']) assert.deepEqual(coveredCheck(world(BROWSER, lane), BUILT).missing, [])
+  assert.deepEqual(coveredCheck(world(CODE, 'bugs'), BUILT).missing, [])
+})
+
+test('a plain test, browser_group.rs and a removed browser test are no page test; an app commit is as before', () => {
+  const same = { 'crates/prw/tests/testsuite/browser_group.rs': 'browser:: is the marker\n', 'crates/prw/tests/y.rs': 'plain\n', [PAGE]: null }
+  assert.deepEqual(coveredCheck(world(same, 'bugs'), BUILT).missing, [])
+  assert.deepEqual(pageTests([PAGE, 'crates/prw/tests/y.rs'], (f) => (f === PAGE ? 'browser::x' : 'plain')), [PAGE])
+  assert.deepEqual(coveredCheck(world({ ...CODE, 'crates/prw/tests/testsuite/review_card_look.rs': 'reviewcard.js browser::x\n' }), BUILT).missing, [])
 })
 
 test('ship, feature lane: no test file goes to a fix session; its sha, covered, ships', async () => {
@@ -93,6 +107,16 @@ test('ship, bug lane: the same commit is not checked, no session, pushed', async
   assert.equal(await ship(w, BUILT), 'shipped')
   assert.deepEqual(w.tasks, [])
   assert.ok(w.steps.includes(`push ${BUILT}`))
+})
+
+test('ship, bug lane: a browser test goes to one fix session; after it the sha has none, and ships', async () => {
+  const w = world(BROWSER, 'bugs')
+  w.files[FIXED] = { [PAGE]: 'plain\n' }
+  w.sessions = [{ result: `READY ${FIXED} fix` }]
+  assert.equal(await ship(w, BUILT), 'shipped')
+  assert.equal(w.tasks[0], fixPrompt(pageTested(BUILT, [`${PAGE} (a page test in a bug or tools commit)`]),
+    '../pr-watch-work/fix', '../pr-watch-work/dev'))
+  assert.ok(w.steps.includes(`push ${FIXED}`))
 })
 
 test('a file the commit removed has nothing to cover; chat.js is not named by sidechat.js', () => {

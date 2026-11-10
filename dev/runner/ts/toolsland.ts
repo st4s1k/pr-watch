@@ -51,6 +51,7 @@ export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & ClashWorld & {
   checkoutBranch(branch: string): void              // the worktree on <branch>, made at its HEAD
   dirty(): string[]                                 // the worktree's files changed or new
   ahead(branch: string): number                     // its commits after main, 0 when it has none or is not there
+  pageTests(): string[]                             // the page test files its HEAD adds or changes from main
   onMain(): boolean                                 // main (as last fetched) is under the worktree's HEAD
   check(log: string): boolean                       // devboard/check.sh --no-update in the worktree's tools, its output
                                                     // in <log>
@@ -91,7 +92,7 @@ export type Verified = { ok: true } | { ok: false; why: string; clash: boolean }
 // The board's word for what failed, from the check's why ("devboard/check.sh failed (tests types)"): "tests, type check"
 const FAILED_WORDS: Record<string, string> = { types: 'type check' }
 export const failedWhat = (why: string) =>
-  (/\(([^)]*)\)\s*$/.exec(why)?.[1] ?? '').split(/\s+/).filter(Boolean).map((c) => FAILED_WORDS[c] ?? c).join(', ') || 'check'
+  (why.trimEnd().endsWith(')') ? why.trimEnd().slice(why.lastIndexOf('(') + 1, -1) : '').split(/\s+/).filter(Boolean).map((c) => FAILED_WORDS[c] ?? c).join(', ') || 'check'
 
 // The one fix session's task, word for word as the bash said it
 export const fixPrompt = (t: string, wt: string, item: string, branch: string, why: string, log: string) =>
@@ -127,6 +128,8 @@ export function verify(w: LandWorld, branch: string, log: string, passed = ''): 
     if (clash) return { ok: false, clash: true, why: `it clashes with main (${files}): rebase it by hand` }
     w.say(`  rebased on main: ${short(w.head(w.wt))}`)
   }
+  const pages = w.pageTests().slice(0, NAMED)
+  if (pages.length) return { ok: false, clash: false, why: `a page test in a bug or tools commit: ${pages.join(' ')}` }
   const since = passed ? w.changedSince(passed) : null
   if (since && notesOnly(since)) {
     w.say("  no new check: since it passed, main gained only words or pr-watch's own files")

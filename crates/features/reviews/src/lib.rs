@@ -107,7 +107,7 @@ const MOVES: [Move<Pass>; 10] = [
     (Pass::Ended, "again", Pass::Running, APP_OR_SESSION),
 ];
 
-pub use endpass::{finish, run as end_pass, Ask};
+pub use endpass::{finish, run as end_pass, waiting as pass_end_waiting, Ask};
 /// Your own PRs of the repo get a private review by themselves.
 pub fn private_review_on(state_dir: &std::path::Path, repo: &str) -> bool {
     rules::private_on(state_dir, &rules::read(state_dir), repo)

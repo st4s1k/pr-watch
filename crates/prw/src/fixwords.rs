@@ -1,5 +1,5 @@
 //! The words of the fix session: `prw open | ack | not-mine | reply | comment | change | change-done | claim | unclaim |
-//! now | net-failed | post-replies | threads | resolve`. They parse the call and print the answer, one line each; what
+//! now | net-failed | post-replies | waiting | threads | resolve`. They parse the call and print the answer, one line each; what
 //! they do is in prw-fix (`threads` and `resolve` are a review session's, in prw-reviews).
 use std::path::Path;
 
@@ -9,7 +9,8 @@ use prw_core::wire::{refused, usage, Args, Failure, Reply};
 use prw_core::{clock, paths, settings, store};
 use prw_fix::{claim, comments, hand, items, report};
 use prw_pr::engine::Ctx;
-use prw_push::number;
+use prw_pr::request::PullRequest;
+use prw_push::{number, waiting as push_waiting};
 use prw_reviews::session;
 
 /// True for the words this file answers.
@@ -26,6 +27,7 @@ pub fn answers(word: &str) -> bool {
         "now",
         "net-failed",
         "post-replies",
+        "waiting",
         "threads",
         "resolve",
     ]
@@ -100,11 +102,23 @@ pub fn run(
         ("unclaim", []) => claim::give_back(&mut ctx, on),
         ("net-failed", [step, error]) => report::net_failed(&mut ctx, on, step, error),
         ("post-replies", []) => report::post_replies(&mut ctx, state_dir, on),
+        ("waiting", []) => waiting(&ctx, &key),
         ("threads", []) => session::threads(&watched(state_dir, repo)?, on.1),
         _ => Err(usage(format!(
             "that is not how prw {word} is written: see prw guard words fix"
         ))),
     }
+}
+
+/// `prw waiting <repo> <pr>`: one line for each write the PR still has to post or push, from the owner of each; nothing is written.
+fn waiting(ctx: &Ctx, key: &str) -> Reply {
+    PullRequest::load(ctx, key)?;
+    let mut lines = push_waiting::lines(ctx.conn, key)?;
+    lines.extend(prw_reviews::pass_end_waiting(ctx, key));
+    if lines.is_empty() {
+        lines.push("nothing waits".into());
+    }
+    Ok(lines.join("\n") + "\n")
 }
 
 /// `prw resolve <repo> <thread id>`: the session resolves a thread it fixed. PR Watch never resolves one itself.

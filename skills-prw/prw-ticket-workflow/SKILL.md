@@ -812,6 +812,9 @@ times while PR Watch said "Flaky, not this PR: re-run the job".
   when the person presses Send to my session. Answer a finding with `prw reply <repo> <pr> <id> "<text>"`.
   Before saying a PR's review is clear, read its open items (`prw open <repo> <pr>`): a later pass may have
   filed a new finding after you replied "fixed".
+  Before saying a reply is stuck, or posting one with `gh`, read `prw waiting <repo> <pr>`: it says which replies are
+  written, due, posted (and when) or unsure, and what push or note is staged. Why: a reply posted at 15:08 was called
+  stuck at 15:20 and 15:48 because no word said "posted".
 - **With a PR's Auto-push on, PR Watch pushes the staged fixes.** The user turned that switch on so the settled fixes
   go up without them. Stage them and say so with `prw fixes-staged <repo> <pr> [--note <file>]`: PR Watch
   folds them into the PR's one commit, pushes with a lease and posts the push note and the replies. Never push them

@@ -29,6 +29,7 @@ build prw ticket-needed-done --why
 build prw unask
 build prw unwait
 build prw wait
+build prw waiting
 build prw writing check
 chat prw chat
 chat prw config
@@ -51,6 +52,7 @@ chat prw read refs
 chat prw read ticket
 chat prw sessions --last
 chat prw ticket-draft
+chat prw waiting
 chat prw writing check
 check prw check-call
 check prw check-staged
@@ -100,6 +102,7 @@ fix prw unask
 fix prw unclaim
 fix prw unwait
 fix prw wait
+fix prw waiting
 fix prw writing check
 plan prw ask
 plan prw chat
@@ -221,6 +224,7 @@ prompts-and-skills prw unclaim
 prompts-and-skills prw unclaim-ticket
 prompts-and-skills prw unwait
 prompts-and-skills prw wait
+prompts-and-skills prw waiting
 prompts-and-skills prw writing check
 review prw config
 review prw jira attachments
@@ -259,4 +263,5 @@ review prw review start-pass
 review prw review status
 review prw review threads
 review prw review tidy
+review prw waiting
 review prw writing check

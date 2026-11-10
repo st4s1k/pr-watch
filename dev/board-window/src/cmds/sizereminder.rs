@@ -38,6 +38,9 @@ fn remind(tools: &Path) -> Option<String> {
     let mut text = String::new();
     std::io::stdin().read_to_string(&mut text).ok()?;
     let hook: Value = serde_json::from_str(&text).ok()?;
+    if !crate::devchat::is(&hook) {
+        return None; // a worker tab is cleared by message, never asked to hand over
+    }
     let path = hook["transcript_path"].as_str().unwrap_or("");
     let session = hook["session_id"].as_str().unwrap_or("");
     let size_mb = if path.is_empty() { 0.0 } else { fs::metadata(path).map_or(0.0, |m| m.len() as f64 / 1e6) }; // no such transcript: 0

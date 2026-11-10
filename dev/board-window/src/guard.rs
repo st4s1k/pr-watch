@@ -22,6 +22,7 @@ pub const RULES: &[(&str, &str)] = &[
     ("session-message", "a message to a PR Watch session is held once: DECISIONS lines, and what the session's guard refuses (held.rs)"),
     ("quiz-png", "a quiz that names a .png the session never read is held once: read the picture and open it first (pngread.rs)"),
     ("quiz-png-open", "a quiz that names a picture is held once when no `open <png>` ran since the maintainer's last message, or a .png path in the turn's words is not absolute (pngopen.rs)"),
+    ("worker-quiz", "a quiz from a tab with a name other than pr-watch-dev: a worker tab reports to the dev chat, it never quizzes the maintainer (devchat.rs)"),
 ];
 
 /// The reason to refuse this tool call, or None to allow it
@@ -44,6 +45,9 @@ pub fn refusal_at(hook: &Value, now: DateTime) -> Option<String> {
             "queue-edit: never edit a file under dev/queue/. Change an item with `run-queue.sh queuedir replace <lane> <item> <file>` (whole text, first part), `replace-part <lane> <item> <part> <file>` (one part) or `drop-part <lane> <item> <part> <why>` (take a part out); a new item: `run-queue.sh queue-add`.".to_string()
         }),
         "Agent" => agent(input),
+        "AskUserQuestion" => crate::devchat::name(hook).filter(|name| name != crate::devchat::NAME).map(|name| {
+            format!("worker-quiz: this tab ({name}) never quizzes the maintainer. Report to pr-watch-dev with SendMessage and let it ask.")
+        }),
         _ => None,
     }
 }

@@ -11,7 +11,7 @@
 //     settle resume <tools> <session id> <session name>
 //                           run at each start after a clear: prints resume once per session id, however many
 //                           handlers ask at once (create-new is atomic), and only for the dev chat (its name,
-//                           topics::DEV_CHAT); the mod then sends "resume"
+//                           devchat::NAME); the mod then sends "resume"
 use crate::topics;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -237,7 +237,7 @@ pub fn main(args: &[String]) -> i32 {
             0
         }
         (Some("resume"), Some(tools)) => {
-            let dev_chat = args.get(3).is_some_and(|name| name == topics::DEV_CHAT);
+            let dev_chat = args.get(3).is_some_and(|name| name == crate::devchat::NAME);
             if dev_chat && resume(tools, args.get(2).map_or("", String::as_str)) {
                 println!("resume");
             }

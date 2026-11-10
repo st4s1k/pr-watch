@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.336.3 · 2026-11-10
 
 ### Fixed twelve code-scan findings
 - **Fixed** One small change you may notice. In Settings, a group's login row no longer takes keyboard focus, so `Delete` on it does nothing. Its × button still removes the login.

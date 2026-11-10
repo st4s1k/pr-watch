@@ -5,6 +5,7 @@
 //! unseen. Both answer (status, {ok, message, ...}); a Jira that refuses or fails leaves the draft as it is.
 use std::path::Path;
 
+use prw_core::chat::{Chat, NEW_TICKET};
 use prw_core::jira::{adf, Fail, Jira};
 use prw_core::session::client;
 use prw_core::store::Connection;
@@ -132,15 +133,17 @@ fn finish(
     (line, link): (&str, &str),
     now: i64,
 ) {
-    let _ = prw_chat::store::add(
+    let _ = Chat::add(
         conn,
         chat,
-        ("app", "status", line),
+        "app",
+        "status",
+        line,
         &json!({"link": link}),
         now,
     );
     draft::drop(conn, chat);
-    if let Some(record) = prw_chat::store::get(conn, chat) {
+    if let Some(record) = Chat::get(conn, chat) {
         let _ = prw_chat::session::close(state_dir, conn, &record, now);
     }
 }
@@ -362,18 +365,18 @@ pub fn update(
         Ok(None) => {
             let link = format!("{}/browse/{key}", jira.site());
             draft::drop(conn, chat);
-            let _ = prw_chat::store::add(
+            let _ = Chat::add(
                 conn,
                 chat,
-                ("app", "status", &format!("{key} updated · {link}")),
+                "app",
+                "status",
+                &format!("{key} updated · {link}"),
                 &json!({"link": link}),
                 now,
             );
             // the Ticket chat stays; the New ticket chat ends with its ticket
-            if prw_chat::store::get(conn, chat)
-                .is_some_and(|record| record.spec == prw_chat::spec::NEW_TICKET)
-            {
-                if let Some(record) = prw_chat::store::get(conn, chat) {
+            if Chat::get(conn, chat).is_some_and(|record| record.spec == NEW_TICKET) {
+                if let Some(record) = Chat::get(conn, chat) {
                     let _ = prw_chat::session::close(state_dir, conn, &record, now);
                 }
             }

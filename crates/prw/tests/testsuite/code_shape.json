@@ -11,8 +11,8 @@
   },
   "chat": {
     "collection_aliases": 0,
-    "context_first": 46,
-    "tuple_args": 6
+    "context_first": 34,
+    "tuple_args": 3
   },
   "check": {
     "collection_aliases": 0,

@@ -2,12 +2,12 @@
 //! [--source <label>=<link>]...`: what a chat's session shows in its thread. A kind that is not one of these is refused
 //! (exit 2). A written `\n` outside backticks is a line break. The chat's own session posts; another session posts
 //! `say` only while it holds an open ask from this chat, and that closes the ask.
+use prw_core::chat::{Chat, ENDED};
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
 use serde_json::{json, Map, Value};
 
 use crate::spec::BASE_TOOLS;
-use crate::store::{self, ENDED};
 use crate::{ask, session};
 
 const USAGE: &str = "usage: prw chat <id> say|ask|changed|working \"<text>\" [--file <path>] [--old <before> --new <after> --undo <token>] [--source <label>=<link>]...";
@@ -84,7 +84,7 @@ pub fn run(
         _ => return Err(usage(USAGE)),
     };
     let mut fields = fields_of(flags);
-    let chat = store::get(conn, id)
+    let chat = Chat::get(conn, id)
         .filter(|chat| chat.state != ENDED)
         .ok_or_else(|| usage(format!("chat {id} is not open")))?;
     // the chat's own session, or a told one answering while its ask is open
@@ -112,10 +112,12 @@ pub fn run(
         fields.insert("from".into(), json!(me));
         ask::reply(conn, &chat.id, me);
     }
-    let n = store::add(
+    let n = Chat::add(
         conn,
         &chat.id,
-        ("session", kind, &text),
+        "session",
+        kind,
+        &text,
         &Value::Object(fields),
         now,
     )

@@ -1,8 +1,7 @@
 //! The sessions of a chat's card: the Ticket chat's are its story's (its tickets and their PRs); the New ticket chat's
 //! is the one that said a ticket is needed.
 use prw_chat::card::Card;
-use prw_chat::spec::TICKET;
-use prw_chat::store::Chat;
+use prw_core::chat::{Chat, TICKET};
 use prw_core::store::Connection;
 
 pub fn of(conn: &Connection, chat: &Chat) -> Card {

@@ -27,7 +27,7 @@ dev/             the development tools (the queue runner, the devboard, specs); 
 ## Rules the code follows
 
 - **Three layers**: `core` touches the outside world; a feature reaches it only through core; `prw` only wires. The crate
-  graph is 11 deep, held by `owners.rs` (it never grows).
+  graph is 10 deep, held by `owners.rs` (it never grows).
 - **One owner per fact**: state lives in `pr-watch.db`, written in one transaction each; a worker or a page never
   keeps its own copy.
 - **State machines are tables**: a new state is a row, an enum case the compiler makes every `match` handle.

@@ -2,14 +2,13 @@
 //! card. Only the chat's own session runs them. Reading is free; telling goes through `ask`.
 use std::path::Path;
 
+use prw_core::chat::{Chat, ENDED, TICKET};
 use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
 
 use crate::ask;
 use crate::card::{self, Card};
-use crate::spec::TICKET;
-use crate::store::{self, ENDED};
 
 const USAGE: &str =
     "usage: prw sessions <chat> list | read <who> [--last <n>] | tell <who> \"<text>\"";
@@ -20,10 +19,10 @@ pub fn run(
     conn: &mut Connection,
     (id, rest, last): (&str, &[&str], Option<&str>),
     me: &str,
-    card: impl FnOnce(&Connection, &store::Chat) -> Card,
+    card: impl FnOnce(&Connection, &Chat) -> Card,
     now: i64,
 ) -> Result<String, Failure> {
-    let chat = store::get(conn, id)
+    let chat = Chat::get(conn, id)
         .filter(|chat| chat.state != ENDED)
         .ok_or_else(|| usage(format!("chat {id} is not open")))?;
     if me != chat.session {

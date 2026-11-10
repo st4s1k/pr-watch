@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A failing required check of another's PR gets its investigation pass again
+
+- **Fixed** A failing required check of someone else's PR now starts the failing-check pass (`prw review checks-start`)
+  when Look into failing checks is on. Before, the full review was lined up first, so the pass never got a turn.
+- **Changed** A short pass shows in the sessions list as `conflict` or `check`, no longer as `review`.
+
 ## v1.332.3 · 2026-11-10
 
 ### The tickets tests and the spot-checks moved into their parts

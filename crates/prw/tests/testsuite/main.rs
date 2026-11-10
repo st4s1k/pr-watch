@@ -66,6 +66,7 @@ mod guard;
 mod guard_gh_api;
 mod guard_own_output;
 mod handed_closed;
+mod handed_done_card;
 mod health_flow;
 mod health_red_rows;
 mod health_stream;

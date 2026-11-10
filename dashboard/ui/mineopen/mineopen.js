@@ -26,8 +26,7 @@ const mineGroups = (() => {
 
   const why = text => /^https?:\/\//.test(text) ? `<a href="${esc(text)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);
   const handed = (h, v) => `${handedWhatUi.html(h.what)}<div class="meta">handed by ${esc(h.by)}, ${esc(v.when(h.at))}${
-    h.why ? ` · ${why(h.why)}` : ""}${h.done ? ` · done ${esc(v.when(h.done.at))}: ${esc(h.done.did)}${
-    h.done.pushed ? ` · pushed ${esc(h.done.pushed.slice(0, 7))}` : ""}` : ""}</div>`;
+    h.why ? ` · ${why(h.why)}` : ""}${h.done ? ` · done: ${esc(h.done.did)}${h.done.pushed ? " · pushed" : ""}` : ""}</div>`;
 
   const asked = (pr, findingId) => mineItems.riders(pr, findingId).map(h =>   // a change handed for this finding
     `<div class="meta">Asked by ${esc(h.by)}, with this fix: ${esc(h.what)}</div>`).join("");
@@ -119,7 +118,7 @@ const mineGroups = (() => {
     thread: {tell: tell({number: 107, name: "API-14-api", told: {at: ago(5), status: "delivered"}}), owners: {}},
     handed: [{id: "h1", what: "Drop the lock's timer: the lock waits with no timeout", why: "https://chat.example/p1", by: "API-10-api",
       finding: "f2", at: ago(5), done: null}, {id: "h2", what: "Name the lock's key after the order", why: "", by: "API-10-api", at: ago(40),
-      done: {did: "renamed it", at: ago(30), pushed: "4a1b2c3d"}}]};
+      done: {did: "renamed it", pushed: true}}]};
   function open(pr) {                                   // the gallery's open findings, each opened to its handed change (the page's globals findingsUi.one reads are not here)
     return mineItems.open(pr).filter(i => i.kind === "finding").map(i => {
       opened.set(`${keyOf(pr)} ${i.id}`, true);

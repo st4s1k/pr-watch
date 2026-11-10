@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { git } from './queuekit.mjs'
+import { git, standIn } from './queuekit.mjs'
 import { tempDir } from './tempdir.mjs'
 
 export const STRINGS = 'git grep $mode -n -i -E "s[g]irlea|n[x]t-api|(^|[^0-9])5[0]1([^0-9]|$)" -- . && exit 1\n'
@@ -23,5 +23,6 @@ export function clone(it) {
   const work = join(tmp, 'work')
   mkdirSync(work)
   spawnSync('git', ['clone', '-q', repo, join(work, 'dev')])
+  standIn(tools)
   return { tmp, repo, tools, work }
 }

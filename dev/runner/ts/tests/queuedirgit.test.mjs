@@ -16,28 +16,6 @@ const last = (k) => git(k.origin, 'log', '-1', '--format=%s', 'queue')
 const showDone = (k, rel) => git(k.origin, 'show', `${git(k.origin, 'log', '-1', '--format=%H', '--grep=^done: ', 'queue')}:${rel}`)
 const atDone = (k, rel) => JSON.parse(showDone(k, rel))
 
-test('ensure makes an empty branch, pushes it and leaves main where it was', (t) => {
-  const k = queueClone(t)
-  const before = git(k.clone, 'rev-parse', 'main')
-  ok(k.run('queuedir', ['ensure']))
-  assert.equal(git(join(k.tools, 'queue'), 'rev-parse', '--abbrev-ref', 'HEAD'), 'queue')   // the worktree of branch queue
-  assert.equal(git(k.origin, 'rev-parse', '--verify', 'queue'), git(k.clone, 'rev-parse', 'queue'))
-  assert.equal(git(k.origin, 'ls-tree', '-r', '--name-only', 'queue'), '')   // nothing in it yet
-  assert.equal(git(k.clone, 'rev-parse', 'main'), before)
-  assert.equal(git(k.origin, 'rev-parse', 'main'), before)
-  assert.ok(!git(k.clone, 'status', '--porcelain', 'dev').includes('queue'))   // main ignores dev/queue
-  ok(k.run('queuedir', ['ensure']))                 // again: nothing to do
-})
-
-test("ensure takes origin's branch when it has one", (t) => {
-  const k = queueClone(t)
-  k.run('queuedir', ['ensure'])
-  k.add('first', item('First one.'))
-  const other = k.secondClone()
-  ok(k.run('queuedir', ['ensure'], other))
-  assert.deepEqual(k.folder('tools', other), ['first.json'])
-})
-
 test('two adds from two clones both land by a rebase, and main never moves', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
@@ -54,24 +32,10 @@ test('two adds from two clones both land by a rebase, and main never moves', (t)
 
 const json = (k, ...rel) => JSON.parse(k.read(k.tools, 'queue', ...rel))
 
-test('a finished item moves to done with its sha, in one commit', (t) => {
+test('replace commits on the branch with the words given', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
   k.add('one', item('One thing.'))
-  ok(k.run('queuedir', ['done', 'tools', 'One thing.', 'abc1234']))
-  assert.deepEqual(k.folder(), [])
-  assert.deepEqual(atDone(k, 'done/tools/one.json').done, { sha: 'abc1234' })
-  assert.deepEqual(git(k.origin, 'log', '-2', '--format=%s', 'queue').split('\n'), ['shipped: One thing.', 'done: One thing. (abc1234)'])   // two commits
-  assert.equal(git(k.origin, 'ls-tree', '-r', '--name-only', 'queue'), '', 'its files left the branch')
-})
-
-test('remove and replace commit on the branch with the words given', (t) => {
-  const k = queueClone(t)
-  k.run('queuedir', ['ensure'])
-  k.add('one', item('One thing.'))
-  k.add('two', item('Two things.'))
-  ok(k.run('queuedir', ['remove', 'tools', 'Two', 'parked']))
-  assert.equal(last(k), 'parked: Two things.')
   const fresh = k.write('new.item', item('One thing, new title.'))
   ok(k.run('queuedir', ['replace', 'tools', 'one.item', fresh]))
   assert.equal(last(k), 'part: One thing.')
@@ -89,87 +53,6 @@ test('replace with a sha saves "part: <title> (<sha>)", which Tools Done lists',
   assert.deepEqual(k.folder(), ['one.json'])
 })
 
-test('park moves a tools item to parked/tools with parked {at, why}; unpark puts it back without it', (t) => {
-  const k = queueClone(t)
-  k.run('queuedir', ['ensure'])
-  k.add('one', item('One thing.'))
-  ok(k.run('queuedir', ['park', 'tools', 'One thing.', 'parked by you']))
-  assert.deepEqual(k.folder(), [])
-  assert.deepEqual(k.folder('parked/tools'), ['one.json'])
-  assert.match(json(k, 'parked', 'tools', 'one.json').parked.at, /^\d{4}-\d\d-\d\d \d\d:\d\d$/)
-  assert.equal(json(k, 'parked', 'tools', 'one.json').parked.why, 'parked by you')
-  assert.equal(last(k), 'parked: One thing.')
-  ok(k.run('queuedir', ['unpark', 'tools', 'One thing.']))
-  assert.deepEqual(k.folder('parked/tools'), [])
-  assert.equal(json(k, 'tools', 'one.json').parked, undefined)
-  assert.equal(json(k, 'tools', 'one.json').title, 'One thing.')
-  assert.equal(last(k), 'unparked: One thing.')
-  const gone = k.run('queuedir', ['unpark', 'tools', 'Not there'])
-  assert.notEqual(gone.status, 0)
-})
-
-test('retry pins the item and marks it Retry alone, it stays queued; unpark drops the mark', (t) => {
-  const k = queueClone(t)
-  k.run('queuedir', ['ensure'])
-  k.add('one', item('One thing.'))
-  ok(k.run('queuedir', ['retry', 'tools', 'One thing.', 'no commit']))
-  assert.deepEqual(k.folder(), ['one.json'])
-  assert.equal(json(k, 'tools', 'one.json').pinned, true)
-  assert.equal(json(k, 'tools', 'one.json').retry, 'no commit')
-  assert.equal(last(k), 'retry alone: One thing.')
-  ok(k.run('queuedir', ['park', 'tools', 'One thing.', 'again']))
-  ok(k.run('queuedir', ['unpark', 'tools', 'One thing.']))
-  assert.equal(json(k, 'tools', 'one.json').retry, undefined)
-})
-
-test('pin pins a queued item first with one queue.log line', (t) => {
-  const k = queueClone(t)
-  k.run('queuedir', ['ensure'])
-  k.add('one', item('One thing.'))
-  ok(k.run('queuedir', ['pin', 'tools', 'One thing.', 'refactor: 20 queued, none can build']))
-  assert.equal(json(k, 'tools', 'one.json').pinned, true)
-  assert.equal(json(k, 'tools', 'one.json').retry, undefined)
-  assert.equal(last(k), 'pinned: One thing.')
-  assert.match(k.log(), /queued → queued \(pinned first: refactor: 20 queued, none can build\) by/)
-  appendFileSync(join(k.tools, 'state', 'queue.log'), '2026-11-10 09:00 [tools] start: One thing.\n')
-  const refused = k.run('queuedir', ['pin', 'tools', 'One thing.', 'again'])
-  assert.equal(refused.status, 1)
-  assert.match(refused.stderr, /building now/)
-})
-
-test('a dropped item is deleted (git keeps it), or goes to later/ with a Valuable line; a merged one leaves with one queue.log line', (t) => {
-  const k = queueClone(t)
-  k.run('queuedir', ['ensure'])
-  k.add('one', item('One thing.'))
-  ok(k.run('queuedir', ['drop', 'tools', 'One thing.', 'board polish']))
-  assert.deepEqual(k.folder(), [])
-  assert.ok(!existsSync(join(k.tools, 'queue', 'parked')))
-  assert.ok(!existsSync(join(k.tools, 'queue', 'items', 'one.md')))
-  assert.equal(last(k), 'cut: One thing.')
-  const line = k.log().split('\n').find((l) => l.includes('One thing.: queued → gone'))
-  assert.match(line, /tools: One thing\.: queued → gone \(board polish; restore from [0-9a-f]+\) by hand$/)
-  const sha = /restore from ([0-9a-f]+)/.exec(line)[1]
-  assert.equal(git(join(k.tools, 'queue'), 'show', `${sha}:tools/one.json`).includes('"title": "One thing."'), true)
-  assert.equal(git(join(k.tools, 'queue'), 'show', `${sha}:items/one.md`), 'Words of One thing..')
-  k.add('good', item('Good idea.', 'S', 'bug', 'Valuable: worth a look\n'))
-  ok(k.run('queuedir', ['drop', 'tools', 'Good idea.', 'not now']))
-  assert.deepEqual(k.folder('later/tools'), ['good.json'])
-  assert.equal(json(k, 'later', 'tools', 'good.json').cut, undefined)
-  assert.equal(json(k, 'later', 'tools', 'good.json').valuable, 'worth a look')
-  assert.match(k.log(), /tools: Good idea\.: queued → later \(not now\) by hand/)
-  k.add('two', item('Two things.'))
-  ok(k.run('queuedir', ['drop', 'tools', 'Two things.', 'folded into "X"']))   // a fold leaves outright
-  assert.ok(!existsSync(join(k.tools, 'queue', 'parked')))
-  assert.match(k.log(), /tools: Two things\.: queued → gone \(folded into "X"\) by hand/)
-  k.add('shipped', item('Shipped thing.'))
-  ok(k.run('queuedir', ['drop', 'tools', 'Shipped thing.', 'shipped in abc1234']))   // a shipped item leaves outright
-  assert.match(k.log(), /tools: Shipped thing\.: queued → gone \(shipped in abc1234\) by hand/)
-  k.add('three', item('Three things.'))
-  ok(k.run('queuedir', ['remove', 'tools', 'Three things.', 'parked']))
-  assert.ok(!existsSync(join(k.tools, 'queue', 'parked')))
-  assert.ok(!existsSync(join(k.tools, 'queue', 'archive')))
-})
-
 test('the same title and text are parked once; another text of the same name gets a number', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
@@ -177,15 +60,9 @@ test('the same title and text are parked once; another text of the same name get
     "q.keepParked('app', 'x', '**X.** b', 'cut: three')].join(' '))"), 'x x x-2')
   assert.equal(json(k, 'parked', 'app', 'x.json').cut.why, 'one')
   assert.equal(json(k, 'parked', 'app', 'x-2.json').cut.why, 'three')
-  assert.equal(k.node(`console.log(q.cutListed('3. **A bug.** *(S · bug)* Text.\\n    Its next line.\\n      Nested.', 'dropped'))`), 'a-bug')
-  assert.equal(json(k, 'parked', 'bugs', 'a-bug.json').cut.why, 'dropped')
-  assert.equal(k.read(k.tools, 'queue', 'items', 'a-bug.md'), 'Text.\nIts next line.\n  Nested.\n')   // the list's indent out, any width
-  assert.equal(k.node(`console.log(q.cutListed('- **Old.** *(S · bug)* Text.', 'merged into "New"'))`), 'null')   // leaves outright
-  assert.equal(k.node(`console.log(q.cutListed('1. **Fixed.** *(S · bug)* Text.', 'fixed'))`), 'null')
-  assert.ok(!existsSync(join(k.tools, 'queue', 'parked', 'bugs', 'old.json')))
-  assert.ok(!existsSync(join(k.tools, 'queue', 'parked', 'bugs', 'fixed.json')))
   // a park is never swallowed by an older cut copy: the copy took the id y-2
-  k.node("q.add('app', 'y', '**Y.** a'); q.keepParked('app', 'y', '**Y.** a', 'cut: old'); q.park('app', 'y', 'build failed')")
+  k.node("q.add('app', 'y', '**Y.** a'); q.keepParked('app', 'y', '**Y.** a', 'cut: old')")
+  ok(k.run('queuedir', ['park', 'app', 'y', 'build failed']))
   assert.equal(json(k, 'parked', 'app', 'y.json').parked.why, 'build failed')
   assert.equal(json(k, 'parked', 'app', 'y-2.json').cut.why, 'old')
 })
@@ -312,16 +189,12 @@ test('sync removes a committed .md no item names, so queue-add is not blocked', 
   assert.ok(git(k.origin, 'ls-tree', '-r', '--name-only', 'queue').includes('one'))
 })
 
-test('a name taken gets a number; an unknown item is said, and the lock is let go', (t) => {
+test('a name taken gets a number', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
   k.add('same', item('Same.'))
   k.add('same', item('Same, but another.'))
   assert.deepEqual(k.folder(), ['same-2.json', 'same.json'])
-  const ran = k.run('queuedir', ['done', 'tools', 'Not there', 'abc1234'])
-  assert.notEqual(ran.status, 0)
-  assert.ok(ran.stderr.includes("no tools item 'Not there'"), ran.stderr)
-  assert.ok(!readdirSync(join(k.tools, 'state')).some((n) => n.startsWith('queue-folder.lock')))   // never held 2 min
 })
 
 test('find prefers the whole title, so a fold drops the part and not the merged item', (t) => {
@@ -443,150 +316,6 @@ const pairClone = (t) => {
   return k
 }
 
-test('a pair done goes to done/tools/<id>.json with done.sha, the .md untouched', (t) => {
-  const k = pairClone(t)
-  pair(k, 'one', 'One thing.')
-  ok(k.run('queuedir', ['done', 'tools', 'One thing.', 'abc1234']))
-  assert.deepEqual(k.folder(), [])
-  assert.deepEqual(atDone(k, 'done/tools/one.json').done, { sha: 'abc1234' })
-  assert.equal(showDone(k, 'items/one.md'), 'Words of One thing.')   // the .md untouched in the done commit
-  assert.equal(last(k), 'shipped: One thing.')
-  assert.deepEqual(onBranch(k), [''], 'both files left the branch with the ship')
-  pair(k, 'two', 'Two things.')
-  ok(k.run('queuedir', ['done', 'tools', 'Two things.', 'v1.2.3']))      // a release: its version
-  assert.deepEqual(atDone(k, 'done/tools/two.json').done, { version: 'v1.2.3' })
-})
-
-test('a done with no sha is refused with one line, nothing moved', (t) => {
-  const k = pairClone(t)
-  pair(k, 'one', 'One thing.')
-  const before = git(k.origin, 'rev-parse', 'queue')
-  const ran = k.run('queuedir', ['done', 'tools', 'One thing.', 'none'])
-  assert.equal(ran.status, 1)
-  assert.equal(ran.stderr.trim().split('\n').length, 1, ran.stderr)
-  assert.ok(ran.stderr.includes('"none"'), ran.stderr)
-  assert.deepEqual(k.folder(), ['one.json'])
-  assert.ok(!existsSync(join(k.tools, 'queue', 'done')))
-  assert.equal(git(k.origin, 'rev-parse', 'queue'), before)
-})
-
-test('a pair parked has parked {at, why}; unpark puts it back without it and with a new queued time', (t) => {
-  const k = pairClone(t)
-  pair(k, 'one', 'One thing.', { queued: '2026-10-23 08:00' })
-  ok(k.run('queuedir', ['park', 'tools', 'One thing.', 'a question']))
-  assert.deepEqual(k.folder(), [])
-  const parked = json(k, 'parked', 'tools', 'one.json')
-  assert.match(parked.parked.at, /^\d{4}-\d\d-\d\d \d\d:\d\d$/)
-  assert.equal(parked.parked.why, 'a question')
-  assert.equal(last(k), 'parked: One thing.')
-  ok(k.run('queuedir', ['unpark', 'tools', 'One thing.']))
-  assert.equal(json(k, 'tools', 'one.json').parked, undefined)
-  assert.equal(json(k, 'tools', 'one.json').title, 'One thing.')
-  assert.ok(json(k, 'tools', 'one.json').queued > '2026-10-23 08:00', 'the age starts again')
-  assert.match(k.log(), /tools: One thing\.: parked → queued \(.+\) by hand/)
-  assert.deepEqual(onBranch(k), ['items/one.md', 'tools/one.json'])
-  assert.equal(last(k), 'unparked: One thing.')
-})
-
-test('a pair dropped is deleted with its .md and one restore line; with valuable it goes to later/ without cut', (t) => {
-  const k = pairClone(t)
-  pair(k, 'one', 'One thing.')
-  ok(k.run('queuedir', ['drop', 'tools', 'One thing.', 'board polish']))
-  assert.deepEqual(onBranch(k), [''])
-  const sha = /restore from ([0-9a-f]+)/.exec(k.log())[1]
-  assert.equal(git(join(k.tools, 'queue'), 'show', `${sha}:tools/one.json`).includes('"id": "one"'), true)
-  assert.equal(last(k), 'cut: One thing.')
-  pair(k, 'good', 'Good idea.', { valuable: 'worth a look' })
-  ok(k.run('queuedir', ['drop', 'tools', 'Good idea.', 'not now']))
-  assert.deepEqual(onBranch(k), ['items/good.md', 'later/tools/good.json'])
-  assert.equal(json(k, 'later', 'tools', 'good.json').cut, undefined)
-  pair(k, 'two', 'Two things.')
-  ok(k.run('queuedir', ['drop', 'tools', 'Two things.', 'folded into "X"']))
-  assert.deepEqual(onBranch(k), ['items/good.md', 'later/tools/good.json'])
-  const said = k.log().split('\n').filter((l) => l.includes('Two things.'))
-  assert.equal(said.length, 1)
-  assert.ok(said[0].endsWith('queue folder: tools: Two things.: queued → gone (folded into "X") by hand'), said[0])
-})
-
-test('a drop of an item not in git yet is refused and kept', (t) => {
-  const k = pairClone(t)
-  pair(k, 'one', 'One thing.', {}, false)           // written, not committed
-  const ran = k.run('queuedir', ['drop', 'tools', 'One thing.', 'board polish'])
-  assert.equal(ran.status, 1)
-  assert.match(ran.stderr, /tools\/one\.json: not in git yet, kept/)
-  assert.deepEqual(k.folder(), ['one.json'])
-  assert.ok(existsSync(join(k.tools, 'queue', 'items', 'one.md')))
-  assert.match(k.log(), / {3}not queued: queue move: tools\/one\.json: not in git yet, kept/)
-})
-
-test('later and queue-it move an item, each with one queue.log line naming from, to, why and who', (t) => {
-  const k = pairClone(t)
-  pair(k, 'one', 'One thing.', { queued: '2026-10-23 08:00' })
-  pair(k, 'two', 'Two things.')
-  ok(k.run('queuedir', ['later', 'tools', 'One thing.', 'a good idea'], undefined, { QUEUE_BY: 'the test' }))
-  assert.deepEqual(k.folder(), ['two.json'])
-  assert.equal(json(k, 'later', 'tools', 'one.json').valuable, 'a good idea')
-  assert.equal(last(k), 'later: One thing.')
-  assert.match(k.log(), /tools: One thing\.: queued → later \(a good idea\) by the test/)
-  ok(k.run('queuedir', ['park', 'tools', 'Two things.', 'a question']))
-  ok(k.run('queuedir', ['later', 'tools', 'Two things.', 'a thought']))
-  assert.deepEqual(k.folder('parked/tools'), [])
-  assert.equal(json(k, 'later', 'tools', 'two.json').parked, undefined)
-  assert.match(k.log(), /tools: Two things\.: parked → later \(a thought\) by hand/)
-  ok(k.run('queuedir', ['queue-it', 'tools', 'One thing.']))
-  assert.deepEqual(k.folder('later/tools'), ['two.json'])
-  const back = json(k, 'tools', 'one.json')
-  assert.ok(back.queued > '2026-10-23 08:00', 'a new queued time')
-  assert.equal(back.valuable, 'a good idea')
-  assert.equal(last(k), 'queued again: One thing.')
-  assert.match(k.log(), /tools: One thing\.: later → queued \(.+\) by hand/)
-  const gone = k.run('queuedir', ['later', 'tools', 'Not there', 'x'])
-  assert.equal(gone.status, 1)
-  assert.equal(k.run('queuedir', ['queue-it', 'tools', 'Not there']).status, 1)
-})
-
-test('remove finds a queued, a later and a parked item', (t) => {
-  const k = pairClone(t)
-  pair(k, 'one', 'One thing.')
-  pair(k, 'two', 'Two things.')
-  pair(k, 'three', 'Three things.')
-  ok(k.run('queuedir', ['later', 'tools', 'Two things.', 'idea']))
-  ok(k.run('queuedir', ['park', 'tools', 'Three things.', 'a question']))
-  for (const title of ['One thing.', 'Two things.', 'Three things.']) ok(k.run('queuedir', ['remove', 'tools', title, 'parked']))
-  assert.deepEqual(onBranch(k), [''])
-  assert.equal(k.log().split('\n').filter((l) => l.includes('→ gone')).length, 3, k.log())
-})
-
-test('a failed move rolls back: nothing half-moved, one Errors row', (t) => {
-  const k = pairClone(t)
-  pair(k, 'one', 'One thing.')
-  ok(k.run('queuedir', ['park', 'tools', 'One thing.', 'a question']))
-  const parked = join(k.tools, 'queue', 'parked', 'tools')
-  chmodSync(parked, 0o555)                          // the old file cannot be removed
-  try {
-    const ran = k.run('queuedir', ['later', 'tools', 'One thing.', 'idea'])
-    assert.equal(ran.status, 1)
-    assert.ok(existsSync(join(parked, 'one.json')))
-    assert.ok(!existsSync(join(k.tools, 'queue', 'later', 'tools', 'one.json')))
-    assert.equal(k.log().split('\n').filter((l) => l.includes('not queued: queue move:')).length, 1, k.log())
-  } finally {
-    chmodSync(parked, 0o755)
-  }
-})
-
-test('remove deletes a pair\'s JSON and .md', (t) => {
-  const k = pairClone(t)
-  pair(k, 'one', 'One thing.')
-  pair(k, 'two', 'Two things.')
-  ok(k.run('queuedir', ['remove', 'tools', 'Two things.', 'parked']))
-  assert.equal(last(k), 'parked: Two things.')
-  assert.deepEqual(onBranch(k), ['items/one.md', 'tools/one.json'])
-  ok(k.run('queuedir', ['park', 'tools', 'One thing.', 'why']))
-  const gone = k.node("q.forget('tools', 'one'); console.log(q.save('forgot'))")
-  assert.equal(gone, 'true')
-  assert.deepEqual(onBranch(k), [''])
-})
-
 test('replace on a pair rewrites its .md and fields from the new text', (t) => {
   const k = pairClone(t)
   pair(k, 'one', 'One thing.')
@@ -613,7 +342,7 @@ test('replace with words that have no bold title keeps the item\'s title, tag an
   assert.equal(k.read(k.tools, 'queue', 'items', 'one.md'), 'Only the new words.\nMore.\n')
 })
 
-test('replace on a pair keeps its group, steps and later .md; a move onto a record there is refused; a park with a broken why too', (t) => {
+test('replace on a pair keeps its group, steps and later .md', (t) => {
   const k = pairClone(t)
   const steps = [{ id: 's1', title: 'One', content: ['items/one-s1.md'], done: 'abc1234' }]
   pair(k, 'one', 'One thing.', { group: 'g', steps, content: ['items/one.md', 'items/one-s1.md'] })
@@ -621,17 +350,6 @@ test('replace on a pair keeps its group, steps and later .md; a move onto a reco
   ok(k.run('queuedir', ['replace', 'tools', 'one', fresh]))
   const got = json(k, 'tools', 'one.json')
   assert.deepEqual([got.group, got.steps, got.content], ['g', steps, ['items/one.md', 'items/one-s1.md']])
-  const before = git(k.origin, 'rev-parse', 'queue')
-  const line = k.run('queuedir', ['park', 'tools', 'One thing.', 'two\nlines'])
-  assert.equal(line.status, 1)
-  assert.deepEqual(k.folder(), ['one.json'])
-  k.node("q.done('tools', 'one', 'abc1234'); q.save('done: One thing. (abc1234)')")   // done, its record still on the disk
-  pair(k, 'one', 'One again.', {}, false)            // the same id queued again while its record is in done/
-  const again = k.run('queuedir', ['done', 'tools', 'One again.', 'def5678'])
-  assert.equal(again.status, 1)
-  assert.ok(again.stderr.includes('already there'), again.stderr)
-  assert.equal(json(k, 'done', 'tools', 'one.json').done.sha, 'abc1234')
-  assert.notEqual(git(k.origin, 'rev-parse', 'queue'), before)
 })
 
 test('add writes a pair; an id taken in any lane or state gets -2', (t) => {
@@ -641,7 +359,7 @@ test('add writes a pair; an id taken in any lane or state gets -2', (t) => {
   assert.deepEqual([got.title, got.size, got.kind, got.queued, got.content], ['X.', 'M', 'feature', '2026-10-27 12:00', ['items/x.md']])
   assert.equal(k.read(k.tools, 'queue', 'items', 'x.md'), 'Words.\n')
   assert.equal(k.node("console.log(q.add('bugs', 'x', '**X again.** *(S · bug)* More.'))"), 'x-2')   // taken in another lane
-  k.node("q.park('app', 'x', 'why')")
+  ok(k.run('queuedir', ['park', 'app', 'x', 'why']))
   assert.equal(k.node("console.log(q.add('app', 'x', '**X third.** *(S · bug)* More.'))"), 'x-3')   // taken by a parked one
   assert.equal(k.node("console.log(q.add('tools', 'z', '**Z.** *(S · bug)* Words.\\nPlaced: last'))"), 'z')
   assert.deepEqual(k.folder('later/tools'), ['z.json'])                                              // Placed last waits in later/
@@ -649,18 +367,6 @@ test('add writes a pair; an id taken in any lane or state gets -2', (t) => {
   assert.equal(json(k, 'tools', 'w.json').kind, 'weird')
   assert.ok(JSON.parse(k.node("console.log(JSON.stringify(q.add('tools', 'v', 'words, no bold title')))")).refused.includes('no bold title'))
   assert.ok(!existsSync(join(k.tools, 'queue', 'items', 'v.md')))                                   // refused: nothing written
-})
-
-test('a move of an old .item is refused with one line, nothing moved', (t) => {
-  const k = pairClone(t)
-  mkdirSync(join(k.tools, 'queue', 'tools'), { recursive: true })
-  writeFileSync(join(k.tools, 'queue', 'tools', 'old.item'), item('Old one.'))
-  for (const how of [['done', 'tools', 'Old one.', 'abc1234'], ['park', 'tools', 'Old one.', 'why'], ['drop', 'tools', 'Old one.', 'why']]) {
-    const ran = k.run('queuedir', how)
-    assert.equal(ran.status, 1, how[0])
-    assert.equal(ran.stderr.trim(), 'tools/old: not a pair yet (waits for the conversion)')
-  }
-  assert.deepEqual(k.folder(), ['old.item'])
 })
 
 test('a new id keeps clear of an old .item waiting for the conversion; a cut with a pin is parked once', (t) => {
@@ -672,34 +378,6 @@ test('a new id keeps clear of an old .item waiting for the conversion; a cut wit
   const text = '**Pinned one.** *(S · bug)* Words.\nPinned: after "Base item."'
   const again = `console.log([q.keepParked('tools', 'p', ${JSON.stringify(text)}, 'cut: x'), q.keepParked('tools', 'p', ${JSON.stringify(text)}, 'cut: x')].join(' '))`
   assert.equal(k.node(again), 'p p')
-})
-
-test('a whole name beats a start of a title in another folder; remove with any word deletes a later or parked item', (t) => {
-  const k = pairClone(t)
-  pair(k, 'long', 'Board polish two.')
-  pair(k, 'short', 'Board polish.')
-  ok(k.run('queuedir', ['park', 'tools', 'Board polish.', 'a question']))
-  ok(k.run('queuedir', ['later', 'tools', 'Board polish.', 'idea']))   // the parked one, not the queued "Board polish two."
-  assert.deepEqual(k.folder(), ['long.json'])
-  assert.deepEqual(k.folder('later/tools'), ['short.json'])
-  ok(k.run('queuedir', ['remove', 'tools', 'Board polish.', 'shipped in abc1234']))   // another word, a later item: deleted
-  assert.deepEqual(k.folder('later/tools'), [])
-  assert.deepEqual(k.folder(), ['long.json'])
-})
-
-test('a delete of an item changed since its commit is refused and kept; a queue-it one with valuable goes back to later on a cut', (t) => {
-  const k = pairClone(t)
-  pair(k, 'one', 'One thing.', { valuable: 'worth a look' })
-  writeFileSync(join(k.tools, 'queue', 'items', 'one.md'), 'Edited by hand.\n')
-  const ran = k.run('queuedir', ['remove', 'tools', 'One thing.', 'parked'])
-  assert.equal(ran.status, 1)
-  assert.match(ran.stderr, /tools\/one\.json: changed since the last commit, kept/)
-  assert.deepEqual(k.folder(), ['one.json'])
-  ok(k.run('queuedir', ['sync']))                   // the edit is committed
-  ok(k.run('queuedir', ['later', 'tools', 'One thing.', 'idea']))
-  ok(k.run('queuedir', ['queue-it', 'tools', 'One thing.']))
-  ok(k.run('queuedir', ['drop', 'tools', 'One thing.', 'not now']))
-  assert.deepEqual(k.folder('later/tools'), ['one.json'])
 })
 
 test("a shipped or parked item's plan file goes; dropOldPlans removes the plans of no queued item", (t) => {

@@ -7,6 +7,11 @@
 // history with main, ignored by main: dev/.gitignore), so adding an item moves main never: no release re-cuts or stops.
 // One file per item: a push that lost rebases and goes again, no clash. Which file goes first: queuedir.ts. By hand:
 // run-queue.sh queuedir (tools/queuedir.mjs).
+// The verbs that only move an item (ensure, done, drop, remove, park, unpark, retry, pin, later, move, queue-it) run in Rust
+// (board-window/src/cmds/queuedir.rs, `prw-dev run queuedir`; cli.mjs hands them over, rusttool.mjs). This file keeps the verbs that
+// make an item from text (sync, fold, replace, replace-part, drop-part, parkinbox) and what the tools read, until the second slice;
+// both write the one folder under the one lock state/queue-folder.lock.d. The functions drop, remove, later and queueIt stay for the
+// groom tool, which calls them inside its own lock and says its own commit (they go with the third slice, groom).
 //
 //   ensure                          the worktree there; made from origin's `queue`, else a new empty branch
 //   sync                            old .item files turned into pairs (one commit), files written by hand committed
@@ -41,19 +46,17 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, r
 import { basename, dirname, join } from 'node:path'
 import { inboxTitle } from '../../devboard/hooks/reader/asks.ts'
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
-import { cutWhy, exactNames, isReplaced, noDots, titleOf } from './queuedir.ts'
-import { laneOf } from './queuefile.ts'
+import { exactNames, isReplaced, noDots, titleOf } from './queuedir.ts'
 import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
-import { checkItem, fromText, isRefused, isVersion, LANES, textOf, toJson } from '../../devboard/hooks/reader/item.ts'
+import { checkItem, fromText, isRefused, LANES, textOf, toJson } from '../../devboard/hooks/reader/item.ts'
 import { startItem } from '../../devboard/hooks/reader/lanes.ts'
 import { builtOf, needOf, partFault } from '../../devboard/hooks/reader/needwait.ts'
 import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
-import { marks, VIP_LANES, vipDone } from './vip.ts'
-import { convertAll, deletePair, FOLDERS, filesIn, filesOf, moveItem, notQueuedTo, oldIds, onceTo, pairsIn, readAll, readItem, relOf, sayTo,
+import { convertAll, deletePair, FOLDERS, filesIn, moveItem, notQueuedTo, oldIds, onceTo, pairsIn, readAll, readItem, relOf, sayTo,
   writeAtomic, writeItem, writePair } from './item.mjs'
 import { PLAN_PREFIX, planOf } from './planworld.mjs'
-import { folders, readText } from './world.mjs'
+import { folders } from './world.mjs'
 
 const gitBin = () => process.env.QUEUE_GIT ?? '/usr/bin/git'     // a fixed path, not a search through PATH; the tests put a fake one
 
@@ -61,7 +64,6 @@ export const BRANCH = 'queue'
 export { LANES }                                    // the queue's folders (lanetable.ts)
 const INBOXES = RUNNERS.filter((r) => r.id !== 'tools').map((r) => ({ dir: r.id === 'app' ? '' : r.folder, lane: r.folder }))   // under inbox/; the tools runner has none
 const TRIES = 3                                     // a push that lost: pulled and pushed again this many times
-const DONE_WORD = { tools: 'Done' }                 // the line a finished item gets; the other lanes: "Shipped"
 
 const f = folders()
 export const ROOT = join(f.t, BRANCH)               // the worktree: dev/queue
@@ -297,16 +299,6 @@ export function dropOldPlans() {
   return old.length
 }
 
-// The item moved to done/<lane>/ with <mark>: its JSON with done {sha} or {version}; Refused when that is no sha
-export function done(lane, name, mark) {
-  const key = Object.keys(VIP_LANES).find((k) => VIP_LANES[k].folder === lane)   // the lane's VIP marks (state/vip-<lane>.json)
-  const files = { read: (n) => readText(join(f.s, n)), write: (n, t) => writeFileSync(join(f.s, n), t), remove: (n) => rmSync(join(f.s, n), { force: true }) }
-  const vip = key !== undefined && marks(files, key).some((m) => m.item === name)   // built first as a VIP: Done keeps its tag
-  const went = move(lane, name, 'queued', 'done', (i) => ({ ...i, done: isVersion(mark) ? { version: mark } : { sha: mark }, ...(vip ? { vip: true } : {}) }), `done ${mark}`)
-  if (vip && !isRefused(went)) vipDone(files, key, name)   // it ships: its mark goes with it
-  return went
-}
-
 const STATES = [['queued', ''], ['later', 'later'], ['parked', 'parked']]   // where an item waits: its state and its folder
 const waiting = () => LANES.flatMap((lane) => STATES.flatMap(([state, dir]) =>
   pairsIn(ROOT, join(ROOT, dir, lane)).map(({ item }) => ({ state, item }))))   // every item that is queued, later or parked
@@ -324,17 +316,6 @@ export function retarget(ids, to, why) {
     if (!isRefused(went)) back.push(item.title)
   }
   return back
-}
-
-// The done item <name> of <lane> leaves the disk (git keeps it in the done commit), except a text file another item lists;
-// the items that waited for it are freed. The titles of those that went back into the queue
-export function shipped(lane, name, title) {
-  const rel = relOf('done', lane, name)
-  const item = readItem(ROOT, rel)
-  if (isRefused(item)) return []
-  const listed = new Set(waiting().flatMap((w) => filesOf('', w.item)))
-  filesOf(rel, item).filter((p) => !listed.has(p)).forEach((p) => rmSync(join(ROOT, p), { force: true }))
-  return retarget([name], null, `waits for ${title} done`)
 }
 
 // The shas the queue branch names for <lane>'s item titled <title> (its "done: <title> (<sha>)" commits); none when it never
@@ -365,20 +346,6 @@ export function replace(lane, name, text, state = 'queued') {
   const wrote = isRefused(got) ? got : writePair(ROOT, state,
     { ...got.item, ...kept, group: old.group, steps: old.steps, content: old.content }, got.md)
   if (isRefused(wrote)) throw new Error(wrote.refused)
-}
-
-// The item <name> of <lane> (in <state>) moved to the lane <to>, every field kept: queued time, needs, confirmed, pins. Its .md
-// stays where it is (items/ holds no lane). The new path or Refused
-export function moveLane(lane, name, to, state = 'queued') {
-  const pair = pairAt(state, lane, name)
-  if (isRefused(pair)) return pair
-  if (!LANES.includes(to) || to === lane) return { refused: `${pair}: no other lane '${to}'` }
-  const at = relOf(state, to, name)
-  if (existsSync(join(ROOT, at))) return { refused: `${at}: already there` }
-  const title = titleIn(lane, name, state)
-  const went = moveItem(ROOT, pair, state, (i) => ({ ...i, lane: to }))
-  if (!isRefused(went)) say(`${lane}: ${title}: moved to the ${to} lane by ${process.env.QUEUE_BY || 'hand'}`)
-  return went
 }
 
 // The item's part file named <part> (its path under items/, or that file's name), else throws
@@ -448,32 +415,6 @@ export function keepParked(lane, name, text, why, at = new Date()) {
   return had ? had.item.id : writeParked(lane, name, text.trimEnd(), why, at)
 }
 
-// <text> of a cut item parked with "cut: <why>"; one that shipped, is done, passes on main, merged or was replaced
-// (isReplaced) leaves outright, one queue.log line. Its id in Parked; null when it left
-export function cut(lane, name, text, why) {
-  if (!isReplaced(why)) return keepParked(lane, name, text, cutWhy(why))
-  leftSaid(lane, titleOf(text), why)
-  return null
-}
-
-const leftSaid = (lane, title, why) => moved(lane, title, 'queued', 'gone', why)
-
-// An item of a WORK.md list ("3. **title** ...", its next lines indented: queuefile.ts find) cut as a file's text, the
-// number or dash and the list's indent (any width) out; its lane by its tag (bugs, else app) unless named. Its name in
-// Parked; null for no item, or one that left (cut)
-export function cutListed(block, why, lane = null) {
-  if (!block.trim()) return null
-  const [first, ...rest] = block.split('\n')
-  const indent = Math.min(...rest.filter((l) => l.trim()).map((l) => l.length - l.trimStart().length), 99)
-  const text = [first.replace(/^(?:\d+\.|-) /, ''), ...rest.map((l) => (l.trim() ? l.slice(indent) : ''))].join('\n')
-  return cut(lane ?? (laneOf(text) === 'bugs' ? 'bugs' : 'app'), slug(titleOf(text)), text, why)
-}
-
-// The lane's item kept in parked/<lane>/ with <why>, its JSON moved there
-export function park(lane, name, why, at = new Date()) {
-  return move(lane, name, 'queued', 'parked', (i) => ({ ...i, parked: { at: ymdhm(at), why } }), why)
-}
-
 // The inbox file (dev/inbox/, inbox/bugs/, inbox/tests/) whose title is <title> kept in parked/<lane>/ with <why>, the
 // file out of the inbox (the board's Park on a row the runner has not yet put in a queue). The title; null when no file;
 // Refused when the file makes no item (it stays)
@@ -490,16 +431,6 @@ export function parkInbox(title, why, at = new Date()) {
     return titleOf(text) || title
   }
   return null
-}
-
-// The item kept queued, pinned to the top and marked "Retry alone: <why>": the tests runner builds it alone next
-export function retry(lane, name, why) {
-  return move(lane, name, 'queued', 'queued', (i) => ({ ...i, pinned: true, retry: why }), `retry alone: ${why}`)
-}
-
-// The item kept queued and pinned to the top of its lane (the groom pins the head of a lane that cannot build)
-export function pin(lane, name, why) {
-  return move(lane, name, 'queued', 'queued', (i) => ({ ...i, pinned: true }), `pinned first: ${why}`)
 }
 
 const unmarked = ({ parked, cut: gone, retry: _r, ...i }) => i   // the item without its parked, cut and retry fields
@@ -540,11 +471,7 @@ export function drop(lane, name, why) {
   return isRefused(went) ? went : { to: item.valuable === undefined ? 'deleted' : 'later' }
 }
 
-// A parked pair deleted: the item went back through another door
-export function forget(lane, name) {
-  const pair = pairAt('parked', lane, name)
-  return isRefused(pair) ? pair : deletePair(ROOT, pair)
-}
+const leftSaid = (lane, title, why) => moved(lane, title, 'queued', 'gone', why)
 
 // The cuts' (and unparks') changes committed and pushed, when the worktree is there (else the next sync takes them)
 export const saveCuts = (message) => existsSync(join(ROOT, '.git')) && save(message)
@@ -734,16 +661,14 @@ export const USAGE = `queuedir: the queue as a folder of item files (dev/queue/<
   run-queue.sh queuedir queue-it <lane> <name>        a later item back in the lane, its queued time new
 <lane>: ${LANES.join(', ')}`
 
-// Where a verb looks for its item, in this order; the others: queued
-const WHERE = { unpark: ['parked'], move: ['queued', 'later', 'parked'], later: ['queued', 'parked'], 'queue-it': ['later'], remove: ['queued', 'later', 'parked'],
-  replace: ['queued', 'later', 'parked', 'done'], 'replace-part': ['queued', 'later', 'parked', 'done'], 'drop-part': ['queued', 'later', 'parked'] }
-const SHORT = ['unpark', 'queue-it']                // verbs with no word after the name
+// Where a verb looks for its item, in this order
+const WHERE = { replace: ['queued', 'later', 'parked', 'done'], 'replace-part': ['queued', 'later', 'parked', 'done'], 'drop-part': ['queued', 'later', 'parked'] }
 const TEXT = ['replace', 'replace-part', 'drop-part']   // the verbs that rewrite an item's text: refused on one that is building
 
 // One call, as run-queue.sh queuedir has it: true when it went; a wrong call or no such item says so and exits 1 (once
-// the lock is let go: a mkdir lock left behind would hold the next change 2 min)
+// the lock is let go: a mkdir lock left behind would hold the next change 2 min). The moves (ensure, done, drop, remove, park,
+// unpark, retry, pin, later, move, queue-it) are Rust's: cli.mjs hands them to prw-dev (board-window/src/cmds/queuedir.rs)
 export function run(args) {
-  if (args[0] === 'ensure' && args.length === 1) return ensure()
   if (!ensure()) return false
   if (args[0] === 'sync' && args.length === 1) return sync()
   const wrong = (said) => {
@@ -769,38 +694,16 @@ export function run(args) {
     })
     return typeof went === 'string' ? wrong(went) : went
   }
-  const wanted = SHORT.includes(args[0]) ? 3 : ['replace-part', 'drop-part'].includes(args[0]) || (args[0] === 'replace' && args.length === 5) ? 5 : 4   // replace may name its commit
-  if (args.length !== wanted || !LANES.includes(args[1]) ||
-    !['done', 'drop', 'remove', 'park', 'retry', 'pin', 'later', 'move', ...TEXT, ...SHORT].includes(args[0])) wrong(USAGE)
+  const wanted = ['replace-part', 'drop-part'].includes(args[0]) || (args[0] === 'replace' && args.length === 5) ? 5 : 4   // replace may name its commit
+  if (args.length !== wanted || !LANES.includes(args[1]) || !TEXT.includes(args[0])) wrong(USAGE)
   const [how, lane, start, last, sha] = args       // replace-part: last is the part, sha its text file; drop-part: sha is why
   const went = locked(() => {
-    const states = WHERE[how] ?? ['queued']
+    const states = WHERE[how]
     const seek = (exactOnly) => states.map((s) => [s, find(lane, start, s, exactOnly)]).find(([, n]) => n)
     const looked = seek(true) ?? seek(false)         // a whole name or title in any folder beats a start of one
     if (!looked) return `queuedir ${how}: no ${lane} item '${start}'`
     const [state, name] = looked
     const title = titleIn(lane, name, state)
-    const saved = (moved, message) => {             // a refused move: said for the board's Errors too, nothing committed
-      if (!isRefused(moved)) return save(message)
-      notQueued(`queue move: ${moved.refused}`)
-      return moved.refused
-    }
-    if (how === 'unpark') return saved(unpark(lane, name), `unparked: ${title}`)
-    if (how === 'done') {                           // two commits: the done file first, then gone from the disk, the waiting freed
-      const to = done(lane, name, last)
-      const first = saved(to, `done: ${title} (${last})`)
-      if (isRefused(to) || first !== true) return first   // a done commit that did not go: the files stay
-      const back = shipped(lane, name, title)
-      return save(`shipped: ${title}${back.length ? ` · ${back.length} back in the queue` : ''}`)
-    }
-    if (how === 'park') return saved(park(lane, name, last), `parked: ${title}`)
-    if (how === 'retry') return saved(retry(lane, name, last), `retry alone: ${title}`)
-    if (how === 'pin') return isBuilding(lane, title) ? `queuedir pin: '${title}' is building now` : saved(pin(lane, name, last), `pinned: ${title}`)
-    if (how === 'later') return saved(later(lane, name, last), `later: ${title}`)
-    if (how === 'move') return saved(moveLane(lane, name, last, state), `moved: ${title} (${lane} to ${last})`)
-    if (how === 'queue-it') return saved(queueIt(lane, name), `queued again: ${title}`)
-    if (how === 'drop') return saved(drop(lane, name, last), `cut: ${title}`)
-    if (how === 'remove') return saved(last === 'parked' || state !== 'queued' ? remove(lane, name) : drop(lane, name, last), `${last}: ${title}`)
     if (state === 'queued' && !process.env.QUEUE_BY && isBuilding(lane, title)) {   // the runner's own replace (it marks a part built) goes
       return `queuedir ${how}: '${title}' is building now (the last start: line of the ${lane} lane names it); change it after the build ends`
     }

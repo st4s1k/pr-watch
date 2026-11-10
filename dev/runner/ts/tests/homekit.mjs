@@ -131,9 +131,8 @@ export function home(it) {
     work: join(top, 'Workspace', 'pr-watch-work'),
     env: {},
   }
-  const skip = (src) => basename(src) !== '__pycache__' && src !== join(TOOLS, 'runner', 'ts', 'tests') &&
-    !(src.startsWith(join(TOOLS, 'usage') + '/') && src.endsWith('.json'))
-  for (const part of ['runner', 'usage', 'hooks', 'pictures', join('devboard', 'hooks')]) {   // the state files' description and
+  const skip = (src) => basename(src) !== '__pycache__' && src !== join(TOOLS, 'runner', 'ts', 'tests')
+  for (const part of ['runner', 'pictures', join('devboard', 'hooks')]) {   // the state files' description and
     cpSync(join(TOOLS, part), join(t, part), { recursive: true, filter: skip })    // the reader, shared with the board; what `help` loads
   }
   cpSync(join(TOOLS, 'run-queue.sh'), join(t, 'run-queue.sh'))
@@ -188,7 +187,7 @@ export function home(it) {
     return r
   }
   h.git = (dir, ...args) => {                        // git -C <dir> <args>, as the test's own HOME has it: its output
-    const r = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8', env: h.env })
+    const r = spawnSync('/usr/bin/git', ['-C', dir, ...args], { encoding: 'utf8', env: h.env })
     if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`)
     return r.stdout.trim()
   }

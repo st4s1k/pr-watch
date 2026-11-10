@@ -1,17 +1,23 @@
-// The devboard's own commands, in Rust (the item "The devboard's usage figures and its own eight commands run in Rust"):
-// what a press runs in the window's own process (run.rs's Shell tries `run` first), and what `prw-dev run <command>`
-// runs for run-queue.sh, which forwards these names here so hooks and runners change nothing. Each command is the twin of
-// the node tool it replaced and writes the same files under the same locks (runner/ts/records.mjs and the others the
-// runners still use). The tools' own new Rust commands live here too (overlap). Any other command is run-queue.sh's, which node runs.
+// The dev tools' commands, in Rust: what a press of the devboard runs in the window's own process (run.rs's Shell tries `run`
+// first), and what `prw-dev run <command>` runs for run-queue.sh, which forwards these names here so hooks and runners
+// change nothing. Each command is the twin of the node tool it replaced and writes the same files under the same locks
+// (runner/ts/records.mjs and the others the runners still use). The tools' own new Rust commands live here too (overlap).
+// Any other command is run-queue.sh's, which node runs.
+pub mod buildcost;
 pub mod devsetup;
+pub mod eguiversion;
 pub mod endsession;
 pub mod files;
 pub mod gateset;
 pub mod groomcheck;
 pub mod lanemark;
+pub mod limitalert;
+pub mod mergedrivers;
 pub mod overlap;
 pub mod restart;
+pub mod screenguard;
 pub mod setsetting;
+pub mod sizereminder;
 pub mod sonar;
 pub mod sonarscan;
 pub mod switches;
@@ -21,7 +27,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Each moved command: its name, its arguments and what it does (the words of `prw-dev run help`)
-const HELP: [(&str, &str, &str); 16] = [
+const HELP: &[(&str, &str, &str)] = &[
     ("gate-set", "<json>", "the usage gate's file written whole: its fields now, the json's fields over them, e.g. '{\"mode\":\"auto\"}'."),
     ("lane-mark", "<lane> <kind> <text>", "the devboard's Mark all seen: that lane's mark of that kind kept in state/lane-<lane>.json."),
     ("endsession", "<pid> <session id|runner> [<pid> <session id|runner> ...]", "the devboard's End and Clean up on its Sessions card: each pid ended only while it is still that session."),
@@ -36,6 +42,14 @@ const HELP: [(&str, &str, &str); 16] = [
     ("sonar-rescan", "[--quiet] [--project <key>] [--dir <path>] [--only <a,b>]", "scans origin/main (or a folder) into the local SonarQube and prints the open Reliability, Security and Maintainability counts and the gate; --quiet: the scan only; exit 3: Docker or the server is down, 1: the scan failed."),
     ("git-hooks", "", "the git hooks installed: dev-git-hook linked as commit-msg, pre-commit, pre-push and post-merge in state/git-hooks, and core.hooksPath set to that folder (dev/setup.sh githooks)."),
     ("setup", "[part]...", "this Mac ready to develop from this clone (dev/setup.sh forwards here): the parts work, state, agent, board, hooks, memory, githooks, rust, mirror, sonar, ci, macos, check, or only those named; changes only what is missing, says what it did; exit 0 ready, 1 something still needed, 2 a wrong call."),
+    ("source", "<runner|bugs|testfix|tools|refactor> <subscription|api|antigravity>", "what a runner's sessions run on, as the board's Settings radio sets it (the maintainer, 2026-10-25); \"runner\" is the feature runner."),
+    ("session-size-reminder", "", "the dev session's UserPromptSubmit hook: past 5 MB of transcript it asks Claude to save progress and run /handover, again after 5 MB more. Never blocks."),
+    ("buildcost", "[since]", "each runner build session's own time and cost since that answer-file stamp (like 20261007-0148): its stamp, model, how, minutes, main and subagent M units, agent logs, result."),
+    ("limit-alert", "", "one macOS notification when the week's Claude limit really blocks, then it ends (it looks every 5 min)."),
+    ("changelog-merge", "%O %A %B", "git's merge driver for pr-watch's CHANGELOG.md: main's file plus the item's new Unreleased sections on top; the result goes to %A."),
+    ("ratchet-merge", "%O %A %B", "git's merge driver for pr-watch's architecture ratchet file: both sides' counts add up; the result goes to %A."),
+    ("screenguard", "", "the runner sessions' PreToolUse hook on Bash and Monitor: its JSON on stdin; a command that could put a window or an app on the screen (open, osascript, docker run, naming a window class) is refused: the reason on stderr, exit 2."),
+    ("egui-version", "[--accept]", "says whether the egui skill's references are for the latest egui crates (crates.io): one line, current or STALE. Always exit 0. --accept stamps the references with the latest versions, after they were rewritten for them."),
     ("release-mirror", "", "copies each release of the company repo that the personal copy lacks: tags and branches first, then notes and files, oldest first (bin/release.sh runs it through git config prwatch.afterRelease)."),
     ("usage", "[--series | --figures | --gate [POINTS] [--cost C] [--running R] | --session SID.. | --since ISO | --calibrate W F WEEK_RESET WINDOW_RESET]", "no argument: the units used, the week in words, per day, the biggest sessions and the builds' share; --series: the week every 15 minutes as JSON, for the devboard's chart; --figures: the Usage card's numbers as JSON; --gate: before a build, exit 2 and the words why when it waits for room (R: what the builds running still spend, C: this build's cost, both in % of the week); --session: the units of those sessions alone; --since: all use since a moment; --calibrate: what /usage says now, W % of the week, F % of the 5 h window and when each resets."),
 ];
@@ -60,9 +74,21 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "overlap" => overlap::run(tools, rest),
         "groom-check" => groomcheck::run(tools, rest),
         "usage" => usage::run(tools, rest),
+        "source" => source(tools, rest, board),
         "git-hooks" => crate::githooks::install(tools),
         _ => return None,
     })
+}
+
+const SOURCE_USAGE: &str = "usage: run-queue.sh source <runner|bugs|testfix|tools|refactor> <subscription|api|antigravity>";
+
+/// `source <runner> <source>`: what a runner's sessions run on (set-setting's `source` part, its two words checked first)
+fn source(tools: &Path, rest: &[String], board: bool) -> Result<String, String> {
+    let (Some(runner), Some(value)) = (rest.first(), rest.get(1)) else { return Err(SOURCE_USAGE.to_string()) };
+    if !setsetting::RUNNERS.contains(&runner.as_str()) || !setsetting::SOURCES.contains(&value.as_str()) {
+        return Err(SOURCE_USAGE.to_string());
+    }
+    setsetting::run(tools, &[runner.clone(), "source".to_string(), value.clone()], board)
 }
 
 /// One command's block of the help: the call, then what it does
@@ -92,6 +118,9 @@ pub fn main(args: &[String]) -> i32 {
         eprintln!("prw-dev run: no command {name}");
         return 2;
     }
+    if name == "screenguard" {
+        return screenguard::main(); // a hook on every Bash call: it needs no tools folder
+    }
     let Some(tools) = tools_folder() else {
         eprintln!("prw-dev run: no tools folder (set PR_WATCH_TOOLS)");
         return 1;
@@ -100,6 +129,11 @@ pub fn main(args: &[String]) -> i32 {
         "sonar-up" | "sonar-rescan" => return sonar::main(&tools, args), // they exit 3 when the server cannot be up, which `run` cannot
         "setup" => return devsetup::main(&tools, &args[1..]), // it exits 1 when this Mac still needs something, and 2 on a wrong call
         "release-mirror" => return devsetup::mirror::main(&tools),
+        "session-size-reminder" => return sizereminder::main(&tools), // a hook: it never blocks, exit 0
+        "buildcost" => return buildcost::main(&tools, &args[1..]),
+        "limit-alert" => return limitalert::main(&tools),
+        "changelog-merge" | "ratchet-merge" => return mergedrivers::main(name, &args[1..]), // exit 1 is a conflict for git
+        "egui-version" => return eguiversion::main(&tools, &args[1..]), // always 0, so the skill always loads
         _ => {}
     }
     let board = std::env::var("PRW_BY").is_ok_and(|v| v == "board");

@@ -1,7 +1,7 @@
 // Nothing a runner session does shows on the maintainer's screen. The maintainer, 2026-10-07, when a build's Swift
 // probe opened a window over the terminal: "caught me off guard". Every session's prompt gets SCREEN_RULE after its
 // task (session.ts), and each command it runs (Bash, Monitor) goes through the screen guard first (run-queue.sh
-// screenguard, runner/ts/screenguard.ts: a PreToolUse hook, given to claude with --settings), which refuses the ones
+// screenguard, board-window/src/cmds/screenguard.rs: a PreToolUse hook, given to claude with --settings), which refuses the ones
 // that would show something.
 
 // The words every runner session gets: build, fix, rebase, triage, doctor, groom

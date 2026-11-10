@@ -13,12 +13,19 @@ case "$1" in start|boot) run_node queuedir ensure >/dev/null 2>&1 || true ;; esa
 # The devboard's own commands run in Rust (board-window/src/cmds/) as `prw-dev run <command>`. An old window's press comes here
 # too, and an old program has no `run`: so the program is built first (a no-op when nothing changed). PRW_DEV_RUN set: the
 # Rust program handed the command back, so it is not sent again.
-case "$1" in gate-set|lane-mark|endsession|set-setting|api-credit|antigravity|prw-dev|board-window|usage|overlap|groom-check|sonar-up|sonar-rescan|git-hooks|release-mirror)
+case "$1" in gate-set|lane-mark|endsession|set-setting|api-credit|antigravity|prw-dev|board-window|usage|overlap|groom-check|sonar-up|sonar-rescan|git-hooks|release-mirror|source|buildcost|limit-alert|egui-version|screenguard|session-size-reminder|changelog-merge|ratchet-merge)
   if [ -z "${PRW_DEV_RUN:-}" ]; then
     mkdir -p "$T/state"
     P="$T/board-window/target/release/prw-dev"
-    "$HOME/.cargo/bin/cargo" build -q --release --manifest-path "$T/board-window/Cargo.toml" >>"$T/state/prw-dev.log" 2>&1 ||
-      { echo "prw-dev did not build: see state/prw-dev.log" >&2; [ -x "$P" ] || exit 1; }   # the program there is still runs
+    HOOK=0; case "$1" in screenguard|session-size-reminder|changelog-merge|ratchet-merge) HOOK=1 ;; esac   # a hook or a merge driver: runs on every prompt, command or replay
+    HAS=0; grep -aq ratchet-merge "$P" 2>/dev/null && HAS=1                # the program knows them (a hook never builds one that does)
+    if [ "$HOOK$HAS" != 11 ]; then
+      "$HOME/.cargo/bin/cargo" build -q --release --manifest-path "$T/board-window/Cargo.toml" >>"$T/state/prw-dev.log" 2>&1 ||
+        { echo "prw-dev did not build: see state/prw-dev.log" >&2; [ -x "$P" ] || exit 1; }   # the program there is still runs
+      grep -aq ratchet-merge "$P" 2>/dev/null && HAS=1
+    fi
+    # a program that lacks them says so and exits 1, never 2 (2 would refuse every Bash call of a runner session)
+    [ "$HOOK$HAS" = 10 ] && { echo "prw-dev has no $1 yet: build it (dev/setup.sh board)" >&2; exit 1; }
     PR_WATCH_TOOLS="$T" exec "$P" run "$@"
   fi ;;
 esac

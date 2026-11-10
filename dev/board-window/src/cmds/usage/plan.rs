@@ -1,5 +1,5 @@
-// Anthropic's usage numbers as /usage shows them, with Claude Code's own login (twin of usage/usageworld.mjs fetchRaw
-// and the macOS path of crates/core/src/plan.rs; `kind()` is the plan's type, as crates/core/src/plan.rs reads it). The login is read with /usr/bin/security, not the keyring crate: on macOS
+// Anthropic's usage numbers as /usage shows them, with Claude Code's own login
+// (the macOS path of crates/core/src/plan.rs; `kind()` is the plan's type, as crates/core/src/plan.rs reads it). The login is read with /usr/bin/security, not the keyring crate: on macOS
 // each rebuilt program would make the Keychain ask, a window on the maintainer's screen. The address is the one Claude
 // Code itself uses, not a published API: it may change with a Claude Code update.
 use serde_json::Value;

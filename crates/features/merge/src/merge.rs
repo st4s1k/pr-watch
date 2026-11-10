@@ -10,10 +10,11 @@ use std::path::Path;
 use prw_core::github::{Github, Wrote};
 use prw_core::settings;
 use prw_core::wire::{refused, Failure};
-use prw_core::{door, keep, log};
+use prw_core::{keep, log};
 use prw_pr::done;
-use prw_pr::engine::{Ctx, PR};
+use prw_pr::engine::Ctx;
 use prw_pr::pictures::open_keys;
+use prw_pr::request::PullRequest;
 
 /// The note of why GitHub refused a PR's merge.
 pub const REFUSED: &str = "refused";
@@ -36,8 +37,9 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path, unread: &[String]) -> Result<(), Fai
     }
     let mut over: HashSet<String> = unread.iter().cloned().collect();
     for key in open_keys(ctx)? {
-        let Some(kept) = door::read(ctx.conn, PR, &key)?
-            .filter(|kept| kept.state == "merging" && kept.job.starts_with("merge-"))
+        let Some(kept) = PullRequest::read(ctx, &key)?
+            .filter(PullRequest::is_merging)
+            .map(PullRequest::into_kept)
         else {
             continue;
         };

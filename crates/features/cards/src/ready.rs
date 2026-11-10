@@ -7,6 +7,8 @@ use serde_json::{json, Value};
 
 use prw_core::checkouts;
 
+use prw_pr::pr::Pr;
+
 use crate::read::Card;
 
 fn plural(count: u32, one: &str) -> String {
@@ -144,7 +146,7 @@ fn missing(card: &Card) -> Vec<Value> {
             card.open_findings(),
         ));
     }
-    if !card.lock_live && pic.reviewed() && card.state == "staged" {
+    if !card.lock_live && pic.reviewed() && card.state == Pr::Staged {
         let (owner, act) = if card.auto_push {
             ("PR Watch", None)
         } else {
@@ -221,7 +223,7 @@ fn missing(card: &Card) -> Vec<Value> {
     .into_iter()
     .find(|(start, _)| card.why.starts_with(start));
     if let (true, Some((_, what)), true) = (
-        card.state == "your_call",
+        card.state == Pr::YourCall,
         blocked,
         card.why.contains(checkouts::UNSAVED),
     ) {
@@ -233,9 +235,7 @@ fn missing(card: &Card) -> Vec<Value> {
         );
         item["act"] = json!("Set aside or Keep, in the ⋯ menu");
         found.push(item);
-    } else if ["your_call", "merge_refused"].contains(&card.state.as_str())
-        || card.finding_for_you()
-    {
+    } else if card.state.needs_your_call() || card.finding_for_you() {
         found.push(call(card));
     }
     found
@@ -245,7 +245,7 @@ fn missing(card: &Card) -> Vec<Value> {
 /// ended and how many comments are still open, once; any other call says only that it is yours.
 fn call(card: &Card) -> Value {
     let comments = card.pic.teammate_comments;
-    if card.state != "your_call" || comments == 0 {
+    if card.state != Pr::YourCall || comments == 0 {
         return plain(7, "calls", "Waits for your call · you", "you");
     }
     let ended = match card.fix_starts {

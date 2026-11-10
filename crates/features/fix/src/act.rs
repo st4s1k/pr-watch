@@ -11,6 +11,8 @@ use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
 use prw_pr::pictures::open_keys;
+use prw_pr::pr::Pr;
+use prw_pr::request::PullRequest;
 use prw_sessions::end;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
@@ -29,16 +31,12 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) {
     }
 }
 
-fn fix_job(kept: &Kept) -> bool {
-    kept.state == "fixing" && kept.job.starts_with("fix-")
-}
-
 /// The PRs in Fixing, with their rows.
 fn in_fixing(ctx: &mut Ctx) -> Result<Vec<(String, Kept)>, Failure> {
     let mut found = Vec::new();
     for key in open_keys(ctx)? {
-        if let Some(kept) = door::read(ctx.conn, PR, &key)?.filter(fix_job) {
-            found.push((key, kept));
+        if let Some(pr) = PullRequest::read(ctx, &key)?.filter(PullRequest::is_fixing) {
+            found.push((key, pr.into_kept()));
         }
     }
     Ok(found)
@@ -153,7 +151,7 @@ fn start_or_ask(
         .and_then(|count| count.parse().ok())
         .unwrap_or(0);
     if started >= STARTS {
-        prw_pr::done::apply(ctx, key, "your_call", &kept.job)?;
+        prw_pr::done::apply(ctx, key, Pr::YourCall.id(), &kept.job)?;
         log::action(&format!(
             "{key}: {started} fix sessions ended with work waiting: your call"
         ));
@@ -182,7 +180,7 @@ fn failed_start(ctx: &mut Ctx, key: &str, job: &str, why: &str) -> Result<(), Fa
     }
     keep::note_del(ctx.conn, FAILED, job)?;
     let because = format!("{FIX_STOPPED} {FAILS} times: {why}");
-    prw_pr::done::apply_because(ctx, key, "your_call", job, Some(&because))?;
+    prw_pr::done::apply_because(ctx, key, Pr::YourCall.id(), job, Some(&because))?;
     log::action(&format!("{key}: {because}: your call"));
     Ok(())
 }
@@ -237,7 +235,7 @@ pub fn start(
 /// A comment that came after the PR merged goes to your session, once, marked as merged.
 fn merged(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     for kept in door::list(ctx.conn, ctx.reg, Some(PR))? {
-        if kept.state != "merged" {
+        if prw_pr::pr::parse(&kept.state) != Some(Pr::Merged) {
             continue;
         }
         let picture = ctx.picture(&kept.key)?;

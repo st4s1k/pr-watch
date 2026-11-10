@@ -1,12 +1,13 @@
 //! The kept PRs: each one's state with its owner, its latest picture and its items.
 use prw_core::checkouts::FIX_STARTED;
 use prw_core::table::Registry;
-use prw_core::wire::Failure;
+use prw_core::wire::{refused, Failure};
 use prw_core::{clock, door, keep};
 use prw_pr::engine::{PASS_ENDED, PASS_ENDED_AT, PASS_MARK, PRIVATE, QUESTIONS};
 use prw_pr::items::{CRITERIA, DETAIL};
 use prw_pr::moves::{CLOSED, WHAT};
 use prw_pr::picture::{Mark, Picture};
+use prw_pr::pr::{self, Pr};
 use std::path::Path;
 
 pub const PR: &str = "pr";
@@ -47,7 +48,7 @@ pub struct Card {
     pub key: String,
     pub repo: String,
     pub number: u64,
-    pub state: String,
+    pub state: Pr,
     pub word: String,
     /// The owner as the table says it: `you`, `app`, `github`, `fix session`, `nobody`.
     pub owner: String,
@@ -230,6 +231,12 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
         let pushed: serde_json::Value = keep::note_get(conn, "pushed", &kept.key)?
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
+        let state = pr::parse(&kept.state).ok_or_else(|| {
+            refused(format!(
+                "{} is in {}, no state of the PR table",
+                kept.key, kept.state
+            ))
+        })?;
         cards.push(Card {
             questions: blocking_questions(conn, &pic.ticket),
             said: crate::said::of(conn, &kept.key, &pic.threads, &pushed)?,
@@ -251,7 +258,7 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             since: clock::parse(&kept.since).unwrap_or(0),
             read_at: picture_at(conn, &kept.key),
             key: kept.key,
-            state: kept.state,
+            state,
             word: kept.word,
             owner: kept.owner,
             parked: kept.parked,
@@ -302,7 +309,7 @@ pub fn all_in(
         card.level = level.pass();
         card.level_why = level.why;
         let auto_fix = prw_core::settings::auto_fix(state_dir);
-        let stay = (card.key.as_str(), card.state.as_str(), card.since);
+        let stay = (card.key.as_str(), card.state.id(), card.since);
         if let Some(who) = prw_pr::autofix::waits_on(conn, auto_fix, stay) {
             card.owner = who;
         }

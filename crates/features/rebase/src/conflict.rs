@@ -8,6 +8,7 @@ use prw_core::wire::{refused, usage, Failure};
 use prw_core::{checkouts, keep, log};
 use prw_pr::done;
 use prw_pr::engine::Ctx;
+use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
@@ -19,13 +20,13 @@ use crate::unsaved;
 
 /// The job the conflict session runs on `key` (its id), or why none runs.
 fn job_of(ctx: &Ctx, key: &str) -> Result<String, Failure> {
-    let kept = PullRequest::load(ctx, key)?.into_kept();
-    if kept.state == "conflicts_with_main" && kept.job.starts_with("conflict-") {
-        Ok(kept.job)
+    let pr = PullRequest::load(ctx, key)?;
+    if pr.is_solving_conflict() {
+        Ok(pr.into_kept().job)
     } else {
         Err(refused(format!(
             "no conflict job runs on {key}: it is {}",
-            ctx.word(&kept.state)
+            ctx.word(&pr.kept().state)
         )))
     }
 }
@@ -189,6 +190,6 @@ pub fn call(
     keep::note_put(ctx.conn, "call", &key, why)?;
     start::clear(ctx, &key)?;
     log::action(&format!("{key}: conflict: your call: {why}"));
-    done::apply(ctx, &key, "your_call", &job)?;
+    done::apply(ctx, &key, Pr::YourCall.id(), &job)?;
     Ok(format!("{key}: your call: {why}\n"))
 }

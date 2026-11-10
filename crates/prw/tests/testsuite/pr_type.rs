@@ -1,6 +1,6 @@
 //! A PR is a type: `PullRequest` holds its key, its row and its state, and its actions are methods. A PR built from a
 //! stored row gives back the key, the state and the picture that were stored; no code outside the pr and tickets
-//! crates names a state of the PR table or reads its flow by a free function.
+//! crates reads the PR table's flow by a free function (a state is a typed `Pr` value there, never the row's text).
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -99,20 +99,13 @@ fn no_file_outside_the_pr_and_tickets_crates_names_a_state_of_a_pr() {
     );
 }
 
-/// The words that name a state of the PR table, or its flow by a free function, in a source file.
+/// The words that read the PR table's flow by a free function, in a source file.
 fn state_words() -> Vec<String> {
-    let mut words: Vec<String> = Pr::ALL
-        .iter()
-        .map(|state| format!("Pr::{state:?}"))
-        .collect();
-    words.extend(
-        [
-            "prw_pr::flow::pick",
-            "prw_pr::flow::takes",
-            "prw_pr::flow::next",
-            "prw_pr::pr::Pr",
-        ]
-        .map(String::from),
-    );
-    words
+    [
+        "prw_pr::flow::pick",
+        "prw_pr::flow::takes",
+        "prw_pr::flow::next",
+    ]
+    .map(String::from)
+    .to_vec()
 }

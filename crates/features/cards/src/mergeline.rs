@@ -2,6 +2,8 @@
 //! wait that holds it (`wait`: `{mark, after}`). Read from the kept state, picture and notes, never worked out again.
 use serde_json::{json, Value};
 
+use prw_pr::pr::Pr;
+
 use crate::read::Card;
 
 fn plural(count: u32, one: &str) -> String {
@@ -35,7 +37,7 @@ fn waits(card: &Card) -> Option<String> {
             format!("waits for {}", plural(card.unsettled(), "open finding")),
         ),
         (
-            card.state == "staged",
+            card.state == Pr::Staged,
             "waits for your push of the fixes".to_string(),
         ),
         (
@@ -67,7 +69,7 @@ pub fn line(card: &Card, auto: bool) -> Value {
     if !auto {
         return Value::Null;
     }
-    if card.state == "merged" {
+    if card.state == Pr::Merged {
         return json!({"kind": "merged", "text": "merged"});
     }
     if card.pic.main.is_empty() {
@@ -76,7 +78,7 @@ pub fn line(card: &Card, auto: bool) -> Value {
     if !card.pic.into_main() {
         return json!({"kind": "base", "text": format!("not merged: its base is {}", card.pic.base)});
     }
-    if card.state == "merge_refused" {
+    if card.state == Pr::MergeRefused {
         return json!({"kind": "refused", "text": format!("not merged: {}", card.refused)});
     }
     if let Some(held) = &card.held {

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Every crate asks `PullRequest` about a PR, not the row's text
+
+- **Changed** Nothing changes for you, only the code. A PR's state and its job are typed values now, so a new state
+  cannot be missed in a text match.
+- **Changed** The review pass states moved from `reviews` to `core`, so `pr` names them as an enum with no `_ =>`.
+  `PullRequest` answers `is_rebasing()`, `is_checking()` and the like, and a job's kind is parsed once from its id.
+
 ## v1.337.5 · 2026-11-10
 
 ### Start in my session names its record like every session

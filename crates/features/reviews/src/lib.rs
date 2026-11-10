@@ -53,38 +53,8 @@ mod ticketprint;
 mod time;
 mod view;
 
-use prw_core::session::Kind;
-use prw_core::states;
-use prw_core::table::{build, First, Move, Owner, Registry, StateDef, TableDef, Who};
-
-states!(Pass {
-    Queued,
-    Running,
-    Paused,
-    Ended,
-});
-
-fn def(state: Pass) -> StateDef {
-    let waits = |id, word, owner, limit| StateDef {
-        id,
-        word,
-        owner,
-        limit,
-        end: false,
-    };
-    match state {
-        Pass::Queued => waits("queued", "Queued", Owner::App, None),
-        Pass::Running => waits("running", "Running", Owner::Session(Kind::Review), Some(10)),
-        Pass::Paused => waits("paused", "Paused", Owner::App, Some(15)),
-        Pass::Ended => StateDef {
-            id: "ended",
-            word: "Ended",
-            owner: Owner::Nobody,
-            limit: None,
-            end: true,
-        },
-    }
-}
+use prw_core::pass::{def, Pass};
+use prw_core::table::{build, First, Move, Registry, TableDef, Who};
 
 const APP: &[Who] = &[Who::App];
 const SESSION: &[Who] = &[Who::Session];

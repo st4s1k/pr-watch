@@ -5,6 +5,7 @@ use prw_core::keep;
 use prw_core::wire::{usage, Failure};
 
 use crate::engine::{Ctx, PR};
+use crate::jobs::Job;
 use crate::pr::Pr;
 use crate::request::PullRequest;
 
@@ -42,7 +43,7 @@ pub fn ask(ctx: &mut Ctx, key: &str, job: &str, verb: &str, by: &str) -> Result<
         "take" => {}
         _ => return Err(usage("usage: prw state job <key> <job> take|give")),
     }
-    let rebase = job.starts_with("rebase-");
+    let rebase = Job::of_id(job) == Some(Job::Rebase);
     let pushing =
         matches!(state, Pr::Staged | Pr::Pushing) || keep::items_in(ctx.conn, key, "staged")? > 0;
     if rebase && pushing && !owns {

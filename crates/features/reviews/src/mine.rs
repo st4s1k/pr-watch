@@ -13,6 +13,7 @@ use prw_pr::done;
 use prw_pr::engine::{Ctx, PRIVATE};
 use prw_pr::flow;
 use prw_pr::items::{self, ItemRow, FIXED_AT, SUMMARY};
+use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::record;
 use serde::Deserialize;
@@ -53,7 +54,7 @@ fn review_mover(ctx: &Ctx, state: &str) -> Result<Who, Failure> {
     let table = ctx.table()?;
     [Who::You, Who::App]
         .into_iter()
-        .find(|who| flow::event(table, state, "in_review", *who).is_some())
+        .find(|who| flow::event(table, state, Pr::InReview.id(), *who).is_some())
         .ok_or_else(|| {
             refused(format!(
                 "it is {}: its review waits for that",

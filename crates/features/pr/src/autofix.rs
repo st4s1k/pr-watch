@@ -6,6 +6,7 @@ use prw_core::wire::Failure;
 use prw_core::{keep, store::Connection};
 
 use crate::engine::PR;
+use crate::pr::{self, Pr};
 
 /// The switch of each card (`auto_fix`).
 pub const SWITCH: &str = "auto_fix";
@@ -37,7 +38,7 @@ pub fn waits_on(
     global: bool,
     (key, state, since): (&str, &str, i64),
 ) -> Option<String> {
-    if state != "fixing" {
+    if pr::parse(state) != Some(Pr::Fixing) {
         return None;
     }
     if !on(conn, global, key).unwrap_or(true) {

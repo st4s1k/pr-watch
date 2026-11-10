@@ -31,7 +31,7 @@ plans the build."*, *"Nothing for you now: it builds the change, 1 of 3 criteria
 are in the side column. Who is on a
 ticket without a PR Watch session is your PR, your Claude session, your claim or your `WORK.md` in the tickets folder,
 a teammate's PR or a branch on origin with the key; a ticket with none says *"No session on it"*. Each active sprint
-has a heading, such as *"Sprint 42 · ends Wed 14 Oct · 9"*, with its Done tickets in a fold under it. Then *"Started,
+has a heading, such as *"Sprint 42 · ends Wed 14 Oct · 9"*, with its tickets in a fold per Jira status under it, in the board's column order; the folds up to Pending start open (Settings › Tickets › Open groups up to). Then *"Started,
 outside this sprint"*: the tickets outside an active sprint whose work began. Then, each in a closed fold: the next
 sprints, soonest first, the **Backlog**, your Done tickets by past sprint, newest first, and *"Done, no sprint"*. A
 ticket someone else has is grey and says whose it is. The key, *"API-7 ↗"*, opens the ticket in Jira. A click anywhere

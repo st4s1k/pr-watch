@@ -3087,6 +3087,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   groups up to Settings › Tickets "Open groups up to" (Pending) open, the rest folded; no heading greyed; an empty
   group or section is not drawn. The maintainer: "group items in sprint by ticket state, done is Closed", "only up to
   pending should be expanded", "also hide empty sections"; picked one picker over a switch per status.
+  Then (2026-11-09): the order is the board's own column order (`columns::rank`), not the fixed list above; a status on
+  no column goes after the last column holding a status of its category. The maintainer: "order from Jira".
 - **My tickets colours a status by Jira's kind of status on a subtask line, with a dot, and a priority by Jira's
   arrow.** The status category, not the name, so any team's names work: new grey, started blue (a name with "review"
   purple, one with "block" red), done green with its title muted. "⇈ Highest" red, "↑ High" amber, "= Medium" in the

@@ -14,7 +14,7 @@ pub enum Kind {
     /// An interval kept in seconds, drawn as "a preset, or a number and a unit" (`interval.rs`): the kind of presets.
     Time(&'static str),
     /// A Jira status of the project, or "—" for none: a pick whose choices the statuses read from Jira fill.
-    Status,
+    Status(&'static str),
     /// How the page looks (Theme, Reduce animations): applied and kept at once with the app, never sent with the form.
     Look,
     /// A time of day, 24 h text (`HH:MM`), never a native time field (DECISIONS "Working hours").
@@ -176,7 +176,7 @@ macro_rules! model_row {
 macro_rules! jira_moves {
     ($($when:literal $label:literal),*; $extra:expr) => {
         &[$(
-            part(concat!($label, " · status"), concat!("tickets.jira_moves.", $when, ".status"), Kind::Status),
+            part(concat!($label, " · status"), concat!("tickets.jira_moves.", $when, ".status"), Kind::Status("— (no move)")),
             part(concat!($label, " · how"), concat!("tickets.jira_moves.", $when, ".how"), Kind::Pick(HOW)),
         )* $extra]
     };
@@ -342,6 +342,7 @@ pub static SETTINGS: &[Setting] = &[
         help: "The status a ticket moves to at each step, and whether PR Watch moves it or asks you. With Fully automatic on, every move is made by itself.",
         parts: jira_moves!("start" "Start", "pr" "PR opened", "merge" "Merged", "story" "Story done"; part("", "tools.statuses", Kind::Tool("statuses"))),
     },
+    one!("Open groups up to", "tickets", false, "tickets.open_up_to", Kind::Status(""), "In each sprint on My tickets, the status groups up to this one open; the rest start folded."),
     one!("Testing statuses", "tickets", true, "tickets.testing_statuses", Kind::Text, "A ticket of yours in testing stays yours, whoever tests it. Name other statuses here, split by commas."),
     one!("Sessions at once", "tickets", true, "tickets.at_once", Kind::Number, "How many sessions on your tickets plan or build at the same time, 1 to 4."),
     counted!("Remind after", "tickets", true, "tickets.remind_hours", "(h)", "Hours. A state that waits for you reminds you once after this long. 1 to 168."),

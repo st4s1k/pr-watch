@@ -167,8 +167,12 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
         Kind::Action(_) => ("action", vec![]),
         Kind::Rules => ("rules", vec![]),
         Kind::Tool(_) => ("tool", vec![]),
-        Kind::Status => {
-            let mut all = vec![json!({"v": "—", "l": "— (no move)", "on": value == "—"})];
+        Kind::Status(none) => {
+            let mut all = if none.is_empty() {
+                vec![]
+            } else {
+                vec![json!({"v": "—", "l": none, "on": value == "—"})]
+            };
             if value != "—" {
                 all.push(json!({"v": value, "l": value, "on": true}));
             }
@@ -206,7 +210,7 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
     let on = value == "1";
     let mut shown_part = json!({
         "label": part.label, "key": part.key, "fid": part.key.replace('.', "_"), "kind": kind, "url": if let Kind::Action(url) = part.kind { url } else { "" },
-        "value": value, "on": on, "choices": choices, "unit": part.label.starts_with('('), "gate": "", "off": false, "statuses": false, "follows": "", "error": match part.kind {
+        "value": value, "on": on, "choices": choices, "unit": part.label.starts_with('('), "gate": "", "off": false, "statuses": "", "follows": "", "error": match part.kind {
             Kind::Rules | Kind::Tool(_) => "",
             Kind::Repos => ask.errors.get(part.key).and_then(Value::as_str).unwrap_or(""),
             _ => error_of(ask.errors, part.key).unwrap_or(""),
@@ -227,8 +231,8 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
             .collect();
         shown_part["groups"] = json!(each);
     }
-    if matches!(part.kind, Kind::Status) {
-        shown_part["statuses"] = json!(true);
+    if let Kind::Status(none) = part.kind {
+        shown_part["statuses"] = json!(none);
     }
     if part.key.starts_with("auto_review.models.") && part.key.ends_with(".effort") {
         shown_part["follows"] = json!(ask.claude.follows().to_string());

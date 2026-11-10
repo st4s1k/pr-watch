@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### My tickets groups a sprint by Jira status
+
+- **Changed** On My tickets, each active sprint's tickets sit in one fold per Jira status, such as "Pending · 2" or
+  "Closed · 10", in the board's column order. Folds up to Pending start open, the rest folded.
+- **Added** Settings › Tickets has "Open groups up to" (`tickets.open_up_to`, default `"Pending"`) to pick where the
+  open folds end. The statuses of the Jira moves lists now come in the board's order too.
+
+### My tickets groups a sprint by Jira status
+
+- **Changed** On My tickets, each active sprint's tickets sit in one fold per Jira status, such as "Pending · 2" or
+  "Closed · 10", in the board's column order. Folds up to Pending start open, the rest folded.
+- **Added** Settings › Tickets has "Open groups up to" (`tickets.open_up_to`, default `"Pending"`) to pick where the
+  open folds end. The statuses of the Jira moves lists now come in the board's order too.
+
 ## v1.335.0 · 2026-11-10
 
 ### The My PRs page drops "Answer it in its box" and names the Mark status box

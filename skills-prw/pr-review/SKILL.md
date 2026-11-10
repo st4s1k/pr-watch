@@ -723,8 +723,8 @@ in PR Watch's Settings, per repo and author, most specific wins). Keep to them:
   dashboard; findings stand: `--verdict request`.
 - **Comments only**: `start-pass` posts the lock as for a full review, with its progress, and `end-pass` takes it
   off: the PR is not merged while the review runs. Findings go up as COMMENT reviews as always, then the triage
-  note; never a REQUEST_CHANGES of your own, never APPROVE; end with `--verdict comment` ("Reviewed: 2 comments,
-  nothing blocking from me" or "Reviewed: nothing to add").
+  note; never a REQUEST_CHANGES of your own, never APPROVE; end with `--verdict comment`: its COMMENT review carries
+  the triage text, with no separate note.
 - **Not reviewed**: `start-pass` refuses unless it has `--full` (a Review now): then it runs as Comments only.
 `end-pass` refuses a verdict the level forbids (nothing done): run it again with `--verdict comment`.
 Why: the maintainer, after a pass approved a PR of another team's developer in a shared repo: "I can't approve

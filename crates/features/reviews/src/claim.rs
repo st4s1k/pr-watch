@@ -1,9 +1,12 @@
 //! What a review pass keeps of a PR in `pr-watch.db`: who claimed it, the lock it put up, the head it marked reviewed,
 //! the head it offered for your approval, and the id of its triage note. One value each, replaced or deleted.
 use prw_core::keep;
+use prw_core::settings::Repo;
 use prw_core::store::Connection;
 use prw_core::wire::{refused, usage, Failure};
 use serde::{Deserialize, Serialize};
+
+use crate::github;
 
 const CLAIM: &str = "review-claim";
 const LOCK: &str = "review-lock";
@@ -182,11 +185,47 @@ pub fn drop_approval(conn: &mut Connection, key: &str, head: Option<&str>) -> Re
     }
 }
 
-/// The id of the triage note on the PR.
-pub fn note(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
-    keep::note_get(conn, NOTE, key)
+/// What carries the triage on the PR: a comment on it, or a comment review.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Triage {
+    pub id: String,
+    pub review: bool,
 }
 
-pub fn put_note(conn: &mut Connection, key: &str, id: &str) -> Result<(), Failure> {
-    keep::note_put(conn, NOTE, key, id)
+impl Triage {
+    /// This is the newest triage: the one before it goes, a note deleted and a review hidden.
+    pub fn replace(&self, old: Option<Triage>, repo: &Repo, number: u64) -> Result<(), String> {
+        match old.filter(|old| old.id != self.id) {
+            Some(old) if old.review => github::hide(repo, number, &old.id),
+            Some(old) => github::delete_comment(repo, &old.id),
+            None => Ok(()),
+        }
+    }
+}
+
+const REVIEW_MARK: &str = "review:";
+
+/// The triage on the PR. A bare id is a comment; `review:<id>` is a review.
+pub fn note(conn: &Connection, key: &str) -> Result<Option<Triage>, Failure> {
+    Ok(
+        keep::note_get(conn, NOTE, key)?.map(|raw| match raw.strip_prefix(REVIEW_MARK) {
+            Some(id) => Triage {
+                id: id.to_string(),
+                review: true,
+            },
+            None => Triage {
+                id: raw,
+                review: false,
+            },
+        }),
+    )
+}
+
+pub fn put_note(conn: &mut Connection, key: &str, triage: &Triage) -> Result<(), Failure> {
+    let raw = if triage.review {
+        format!("{REVIEW_MARK}{}", triage.id)
+    } else {
+        triage.id.clone()
+    };
+    keep::note_put(conn, NOTE, key, &raw)
 }

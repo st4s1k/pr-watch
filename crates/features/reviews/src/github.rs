@@ -35,6 +35,19 @@ pub struct Thread {
     pub comments: Vec<(String, String)>,
 }
 
+impl Thread {
+    /// Whether a thread that `me` began is still open.
+    pub fn any_open(threads: &[Thread], me: &str) -> bool {
+        threads.iter().any(|thread| {
+            thread.resolved_by.is_none()
+                && thread
+                    .comments
+                    .first()
+                    .is_some_and(|(author, _)| author == me)
+        })
+    }
+}
+
 fn say(failed: Failed) -> String {
     match failed {
         Failed::TimedOut => "GitHub did not answer in time".into(),

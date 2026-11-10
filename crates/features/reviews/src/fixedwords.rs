@@ -6,7 +6,6 @@
 //! skills are not fixed text and are not checked.
 use prw_core::footer;
 
-use crate::endpass::{NOTHING_BLOCKING, READY};
 use crate::lock::OFF;
 use crate::lockbody::{self, Ended, Running};
 use crate::lockqa::{Plan, Question, Searched, Source};
@@ -95,7 +94,7 @@ fn running_lock(waiting: &str) -> String {
     lockbody::running(&pass, &plan(), &repos(), MOMENT)
 }
 
-/// The lock's texts and the verdicts, each built with sample values.
+/// The lock's texts, each built with sample values.
 fn the_lock_and_the_verdict() -> Vec<(&'static str, String, bool)> {
     let ticket_skipped = vec![(2, "no ticket".to_string())];
     let comments_skipped = vec![(5, "nothing posted".to_string())];
@@ -117,12 +116,6 @@ fn the_lock_and_the_verdict() -> Vec<(&'static str, String, bool)> {
             true,
         ),
         ("the dismissal", OFF.to_string(), false),
-        (
-            "the verdict, nothing blocking",
-            NOTHING_BLOCKING.to_string(),
-            false,
-        ),
-        ("the verdict, ready", READY.to_string(), false),
     ]
 }
 

@@ -17,14 +17,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::claim;
 use crate::closes;
+use crate::github::Thread;
 use crate::level::{self, Level};
 use crate::runs::{self, Ended, How};
 use crate::{github, lock, pass};
 
 const END: &str = "review-end";
-/// The verdict bodies of a comment-only review: nothing blocks, or nothing is outstanding and approval is ready.
-pub(crate) const NOTHING_BLOCKING: &str = "Reviewed: nothing blocking from me.";
-pub(crate) const READY: &str = "Reviewed: nothing outstanding, ready for approval.";
 const ANSWER: Duration = Duration::from_secs(25);
 /// A posting nobody finished (its program died) is taken up again by the next check after this long.
 const ABANDONED: i64 = 120;
@@ -255,15 +253,16 @@ fn post_all(
     let facts = github::facts(repo, number)?;
     if facts.open {
         let level = level::of(state_dir, &repo.name, &end.author);
+        let mut carried = false;
         if facts.head == end.head {
-            verdict(ctx, at, &level, end)?;
+            carried = verdict(ctx, at, &level, end)?;
         } else {
             log::action(&format!(
                 "{key}: the head moved to {}: no verdict for {}",
                 facts.head, end.head
             ));
         }
-        if let Some(text) = &end.note {
+        if let (false, Some(text)) = (carried, &end.note) {
             triage_note(ctx, at, &end.head, text)?;
         }
     }
@@ -279,22 +278,40 @@ fn verdict(
     (repo, number, key): (&Repo, u64, &str),
     level: &Level,
     end: &End,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let head = end.head.as_str();
     let (event, body) = match end.verdict.as_str() {
-        "comment" if level.comments_only() => ("COMMENT", NOTHING_BLOCKING),
-        "comment" => ("COMMENT", READY),
-        "approve" => ("APPROVE", ""),
+        // The comment review is the triage: its body is the triage text.
+        "comment" => (
+            "COMMENT",
+            framed(
+                head,
+                Thread::any_open(&github::threads(repo, number)?, &repo.me),
+                end.note.as_deref().unwrap_or(""),
+            ),
+        ),
+        "approve" => ("APPROVE", String::new()),
         // Findings that stand post nothing: the lock was the change request, and a dropped approval stays gone.
-        "request" => return claim::offer(ctx.conn, key, None).map_err(|why| why.line),
-        _ => return Ok(()),
+        "request" => {
+            claim::offer(ctx.conn, key, None).map_err(|why| why.line)?;
+            return Ok(false);
+        }
+        _ => return Ok(false),
     };
-    github::review(repo, number, event, head, body, &[])?;
-    let offer = (end.verdict == "comment" && !level.comments_only()).then_some(head);
+    let old = claim::note(ctx.conn, key).map_err(|why| why.line)?;
+    let id = github::review(repo, number, event, head, &body, &[])?;
+    let carried = end.verdict == "comment";
+    if carried {
+        let triage = claim::Triage { id, review: true };
+        claim::put_note(ctx.conn, key, &triage).map_err(|why| why.line)?;
+        triage.replace(old, repo, number)?;
+    }
+    let offer = (carried && !level.comments_only()).then_some(head);
     if offer.is_some() || event == "APPROVE" {
         claim::drop_approval(ctx.conn, key, None).map_err(|why| why.line)?;
     }
-    claim::offer(ctx.conn, key, offer).map_err(|why| why.line)
+    claim::offer(ctx.conn, key, offer).map_err(|why| why.line)?;
+    Ok(carried)
 }
 
 /// The note's first line is PR Watch's: the head, and "Nothing outstanding." when no thread of ours is open. The
@@ -319,20 +336,12 @@ fn triage_note(
     head: &str,
     text: &str,
 ) -> Result<(), String> {
-    let open = github::threads(repo, number)?.iter().any(|thread| {
-        thread.resolved_by.is_none()
-            && thread
-                .comments
-                .first()
-                .is_some_and(|(author, _)| *author == repo.me)
-    });
+    let open = Thread::any_open(&github::threads(repo, number)?, &repo.me);
     let old = claim::note(ctx.conn, key).map_err(|why| why.line)?;
     let id = github::note(repo, number, &framed(head, open, text))?;
-    claim::put_note(ctx.conn, key, &id).map_err(|why| why.line)?;
-    if let Some(old) = old.filter(|old| *old != id) {
-        github::delete_comment(repo, &old)?;
-    }
-    Ok(())
+    let triage = claim::Triage { id, review: false };
+    claim::put_note(ctx.conn, key, &triage).map_err(|why| why.line)?;
+    triage.replace(old, repo, number)
 }
 
 /// The pass is over: its worker is free and it does not start again for this head.

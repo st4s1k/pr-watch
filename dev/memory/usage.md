@@ -32,3 +32,5 @@ The $200 is the Ultra plan's monthly API credit (invoice 22 Oct, expires 2026-11
 3 free Fable resets, usable until 2027-03-08 (the maintainer, 2026-11-10). A reset gives back only the week's Fable share. Fable is for the hard work only (digs, reviews, max-effort topics); the runners stay as set.
 
 **How:** suggest pressing one only in a week near 100% where Fable used a big share. Never at 100% spent on other models.
+
+This chat (pr-watch-dev) runs on Fable 5.2 at medium effort since 2026-11-10 16:16. The maintainer switched it, counting on the 3 resets.

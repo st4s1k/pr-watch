@@ -123,6 +123,11 @@ fn budget_and_rate_figures_are_the_builds_own() {
     }
 }
 
+/// The day's start in the auto tests (the reset 3.5 days off, at 14:00 now): 12 h ago
+fn day_start() -> i64 {
+    now() - 12 * HOUR
+}
+
 /// Auto (daily) with the learned day 1.0, the reading `used` %, the reset 3.5 days off
 fn auto_week(c: &Case, reset: i64, used: f64) {
     c.runner("b1", now() - 3 * DAY, "build");
@@ -137,6 +142,7 @@ fn auto_week(c: &Case, reset: i64, used: f64) {
 fn auto_has_no_pause_words() {
     let c = Case::new("figures-auto");
     auto_week(&c, now() + 7 * DAY / 2, 50.0);
+    ok(&c, day_start()); // the first look starts the day's line: what ran before it ran free
     let got = ok(&c, now());
     assert_eq!((got["opens"].clone(), got["free"].clone()), (json!(""), json!(false)));
     near(&got["day"], 1.0);
@@ -154,7 +160,7 @@ fn auto_daily_keeps_its_pieces_and_writes_them_only_when_new() {
     c.write("usage", "usage-workday.json", json!({"date": today(), "day": 1.0}));
     c.reading(50.0, reset, Value::Null);
     c.write("state", "gate.json", json!({"mode": "auto-daily"}));
-    ok(&c, now());
+    ok(&c, day_start()); // the first look, at the day's start: a piece from there
     let kept = c.read("state", "gate-pieces.json");
     assert_eq!((kept["week_reset"].clone(), kept["start"].clone()), (json!(iso(reset)), json!(iso(reset - 7 * DAY))));
     let one = kept["pieces"].as_array().unwrap();

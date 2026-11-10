@@ -137,10 +137,11 @@ pub fn paused(lines: &[String]) -> Option<GatePause> {
     if !shut_line(last) {
         return None;
     }
-    let began = lines[..edge].iter().rposition(|l| PAUSE_EDGE.is_match(l)).map_or(0, |i| i + 1); // a note before it belongs to an earlier pause
-    let note = lines[began..edge].iter().rev().find(|l| GATE_NOTE.is_match(l));
-    let look = lines[..=edge].iter().rev().find(|l| l.contains("paused by the usage gate")).unwrap_or(last); // its own look time, else a VIP line's stamp
-    Some(GatePause { until: room_at(note.map_or("", String::as_str)), next_look: look_at(look) })
+    // The pause is the one its own line began ("paused by the usage gate"; a VIP line, said after "gate changed", goes on with it)
+    let own = lines[..=edge].iter().rposition(|l| l.contains("paused by the usage gate")).unwrap_or(edge);
+    let began = lines[..own].iter().rposition(|l| PAUSE_EDGE.is_match(l)).map_or(0, |i| i + 1); // a note before it belongs to an earlier pause
+    let note = lines[began..own].iter().rev().find(|l| GATE_NOTE.is_match(l));
+    Some(GatePause { until: room_at(note.map_or("", String::as_str)), next_look: look_at(&lines[own]) }) // its own look time, else a VIP line's stamp
 }
 
 /// Why a runner stopped, the item it was on, what its last session said and when

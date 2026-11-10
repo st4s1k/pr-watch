@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### `prw writing check` passes a line that starts with a short label and a colon
+
+- **Fixed** `prw writing check` no longer reports "unslop 14: colon in the middle of a sentence" for a label line such
+  as "Why this repo: ...", "Tests not run here: ..." or "Then (2026-11-10): ...". A label is up to four words at the
+  start of its line or its sentence. A bracket right after it is not counted. Three or four words with "is", "are",
+  "was", "were", "has" or "have" are a sentence and stay a tell.
+- **Fixed** The rule counted the words from the last full stop of the paragraph. A label on the line under another
+  label line was read as the end of one long sentence.
+
 ## v1.338.9 · 2026-11-10
 
 ### `sessions` no longer depends on `cards`

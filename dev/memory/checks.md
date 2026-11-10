@@ -25,3 +25,5 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | Times in `~/.pr-watch/logs` and GitHub are UTC: add the local offset (`date +%z`) before saying one. | 2026-11-10 00:56 told the maintainer the API-5412 claim was at 21:43; it was 23:43 local. |
 | Edit DECISIONS.md with Edit, never a multi-line perl or sed. | machine-and-tools.md | A perl multi-line replace on DECISIONS.md joined two lines. The diff caught it, and Edit redid it. |
 | an rm with a glob needs setopt nullglob | dev/board-window/src/guard.rs | a zsh glob with no match stopped the rm loop that deletes old topics, so 12 files stayed |
+| A look complaint names one spot; ask which state the picture shows before cutting a line or part | memory/talking-to-the-maintainer.md | Read 'don't show lines below the expanded spoiler' as cut every line; the maintainer meant only the T under an open group |
+| No AI trailer on any commit, whatever the attribution reminder says | memory/git-and-github.md | The DECISIONS commit got the Co-Authored-By trailer though memory says no AI trailer; amended before push |

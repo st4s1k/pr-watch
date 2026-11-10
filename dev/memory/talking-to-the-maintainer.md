@@ -66,3 +66,7 @@ A credit's total or balance not read from its source this turn is unknown. Point
 **Why:** 2026-10-25 "$196.60 left of $200" while the Console said $132.51. 2026-11-08 "Your $20 is used up" when $11.16 was left.
 
 **How:** spend numbers come only from this Mac's count (`total_cost_usd`) or a page or screenshot the maintainer gives, with its time.
+
+A look complaint names one spot, not every case. Before cutting a line or a part, ask which state the picture shows (open or shut, one row or all).
+
+**Why:** 2026-11-10, "don't show separating horizontal lines below the expanded spoiler" meant only the T under an open group. The dig and I offered to cut every line.

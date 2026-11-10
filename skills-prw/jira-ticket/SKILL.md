@@ -231,10 +231,10 @@ that answers 404. Say the deleted ids in the reply. **Why:** 2026-10-08, asked t
 Our own comment can be edited in place (`--update <id>`, or a PUT of its ADF), for example to add a
 mention or fix a word the user asks for. Leave as it is only a comment the reader has reacted to; a correction to
 that one goes as a short new reply to their comment, saying what changed. **Why:** 2026-10-08: "you can edit comments,
-it's not true what you said", after a session refused to edit its own reply to add a mention. `prw jira comment` has
-no mention syntax: find the account id (`GET /rest/api/3/user/search?query=<name>`), fetch the comment, put a
-`{"type":"mention","attrs":{"id":"<accountId>","text":"@<name>"}}` node where the name goes, and PUT the body back to
-`/rest/api/3/issue/<KEY>/comment/<id>`. Before answering, re-check every claim against the code and Jira as of now: assignees and statuses move
+it's not true what you said", after a session refused to edit its own reply to add a mention. To name a person,
+write "@" and the name exactly as Jira shows it ("@AnnLee", "@Dora Stone"). `prw jira comment`, `prw jira qa` and
+`prw jira worklog --comment` send it as a mention, so Jira notifies the person. A wrong name sends nothing and lists
+the nearest names. Check with `--dry-run`. An "@" that is not a person goes in inline code. Before answering, re-check every claim against the code and Jira as of now: assignees and statuses move
 within minutes. **Why:** 2026-10-06, QA answers on two stories: "should have been a reply to QA message, not a new
 message", then "[QA] reacted on some, don't change them ... if you have any changes add replies to her comment". Two
 claims had gone stale within minutes of posting (one ticket reassigned, one deployed).

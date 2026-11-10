@@ -118,3 +118,48 @@ fn the_qa_note_edits_the_status_comments_for_qa_part_once_and_nothing_else() {
         "the refused note never reached Jira"
     );
 }
+
+#[test]
+fn the_qa_note_names_a_person_with_a_mention_and_a_wrong_name_edits_nothing() {
+    let status = comment("77", &[heading("Status"), paragraph("built")]);
+    let jira = FakeJira::start(&[
+        (
+            "GET /rest/api/3/issue/API-2?fields=parent",
+            r#"{"fields": {"parent": {"key": "API-1"}}}"#,
+        ),
+        (LIST, &comments(&[status])),
+        ("PUT /rest/api/3/issue/API-1/comment/77", r#"{"id": "77"}"#),
+        (
+            "GET /rest/api/3/user/search?query=AnnLee",
+            r#"[{"accountId":"a-1","displayName":"AnnLee","active":true}]"#,
+        ),
+        (
+            "GET /rest/api/3/user/search?query=Ann",
+            r#"[{"accountId":"a-1","displayName":"AnnLee","active":true}]"#,
+        ),
+    ]);
+    let s = Sandbox::new(PRW);
+    s.config(&json!({"jira_site": jira.url}).to_string());
+    s.jira_login();
+    let file = s.home().join("qa.md");
+    let path = file.to_str().unwrap();
+
+    std::fs::write(&file, "1. Ask @Ann Lee.\n").unwrap();
+    let wrong = s.prw(&["jira", "qa", "API-2", path]);
+    assert_eq!(wrong.code, 1, "{}", wrong.err);
+    assert!(wrong.err.contains("AnnLee"), "{}", wrong.err);
+    assert!(jira.writes().is_empty(), "a wrong name edits nothing");
+
+    std::fs::write(&file, "1. Ask @AnnLee for the test user.\n").unwrap();
+    let done = s.prw(&["jira", "qa", "API-2", path]);
+    assert_eq!(done.code, 0, "{}", done.err);
+    let writes = jira.writes();
+    assert_eq!(writes.len(), 1, "one PUT");
+    let sent: Value = serde_json::from_str(&writes[0].body).unwrap();
+    let item = &sent["body"]["content"][3]["content"][0]["content"][0]["content"];
+    assert_eq!(
+        item[1],
+        json!({"type": "mention", "attrs": {"id": "a-1", "text": "@AnnLee"}}),
+        "{sent}"
+    );
+}

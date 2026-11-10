@@ -7,6 +7,7 @@ use prw_core::jira::{Fail, Jira};
 use prw_core::wire::{usage, Args, Failure, Reply};
 use serde_json::{json, Value};
 
+use crate::mention::Mentions;
 use crate::{adf::plain, create, failure, open, Wrote};
 
 const UNIT: [(char, i64); 3] = [('h', 3600), ('m', 60), ('s', 1)];
@@ -109,15 +110,24 @@ pub fn run(state_dir: &Path, args: &Args, key: &str, time: &str) -> Reply {
         })?,
         None => now - seconds,
     };
-    let request = body(seconds, began, args.flag("--comment").unwrap_or_default());
-    if args.has("--dry-run") {
-        return Ok(format!(
+    let mut request = body(seconds, began, args.flag("--comment").unwrap_or_default());
+    let dry = |request: &Value| {
+        format!(
             "POST /rest/api/3/issue/{key}/worklog\ntimeSpentSeconds: {seconds}\nstarted: {}\n{}\n",
             started(began),
-            serde_json::to_string_pretty(&request).unwrap_or_default()
-        ));
+            serde_json::to_string_pretty(request).unwrap_or_default()
+        )
+    };
+    if args.has("--dry-run") && !Mentions::asked(&request["comment"]) {
+        return Ok(dry(&request));
     }
     let jira = open(state_dir)?;
+    if let Some(doc) = request.get_mut("comment") {
+        Mentions::of(&jira).fill(doc)?;
+    }
+    if args.has("--dry-run") {
+        return Ok(dry(&request));
+    }
     Ok(match post(&jira, key, &request).map_err(failure)? {
         Wrote::Posted(id) => format!("200 {id} {seconds}s on {key}\n"),
         Wrote::AlreadyThere(id) => format!("Already there {id} {seconds}s on {key}\n"),

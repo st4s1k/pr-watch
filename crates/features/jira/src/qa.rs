@@ -10,6 +10,7 @@ use prw_core::{keep, paths, store};
 use serde_json::{json, Value};
 
 use crate::comment::OWN;
+use crate::mention::Mentions;
 use crate::status::status_comment;
 use crate::{adf, failure, open};
 
@@ -46,11 +47,10 @@ fn with_note(doc: &Value, note: Vec<Value>) -> Vec<Value> {
 
 pub fn run(state_dir: &Path, args: &Args, key: &str, file: &str) -> Reply {
     let text = fs::read_to_string(file).map_err(|why| usage(format!("{file}: {why}")))?;
-    let note = adf::to_adf(&text)["content"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default();
+    let mut note = adf::to_adf(&text);
     let jira = open(state_dir)?;
+    Mentions::of(&jira).fill(&mut note)?;
+    let note = note["content"].as_array().cloned().unwrap_or_default();
     let story = jira
         .get(&format!("/rest/api/3/issue/{key}?fields=parent"))
         .map_err(failure)?["fields"]["parent"]["key"]

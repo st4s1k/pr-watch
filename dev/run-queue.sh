@@ -31,9 +31,9 @@ case "$1" in gate-set|lane-mark|endsession|set-setting|api-credit|antigravity|pr
     echo "prw-dev has no $1 yet: build it (dev/setup.sh board)" >&2; exit 75
   fi ;;
 esac
-# `queuedir`, `queue-add`, `unpark`, `inbox-take` and `target-sweep` run in Rust too (`prw-dev run <name> ...`); a program that lacks one hands the call back
+# `queuedir`, `queue-add`, `unpark`, `inbox-take`, `target-sweep` and `test-sweep` run in Rust too (`prw-dev run <name> ...`); a program that lacks one hands the call back
 # here, and node would hand it to the program again for ever: refused with 75 (node's rusttool.mjs builds it once and asks again)
-case "$1" in queuedir|queue-add|unpark|inbox-take|target-sweep)
+case "$1" in queuedir|queue-add|unpark|inbox-take|target-sweep|test-sweep)
   if [ -n "${PRW_DEV_RUN:-}" ]; then
     echo "prw-dev has no $1 ${2:-} yet: build it (dev/setup.sh board)" >&2; exit 75
   fi ;;

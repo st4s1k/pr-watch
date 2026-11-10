@@ -8,7 +8,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { programOf } from './boardread.mjs'
 
-export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight', 'live', 'queuedir', 'queue-add', 'unpark', 'inbox-take', 'target-sweep'])
+export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight', 'live', 'queuedir', 'queue-add', 'unpark', 'inbox-take', 'target-sweep', 'test-sweep'])
 
 // Whether `prw-dev run <name> <args>` runs this call (queuedir: every verb of it)
 export const handed = (name) => RUST.has(name)

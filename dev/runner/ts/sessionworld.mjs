@@ -17,7 +17,7 @@ import { guardSettings } from './screen.ts'
 import { mcpWithout, session, settingsOf } from './session.ts'
 import { settingsAt } from './tools/settings.mjs'
 import { waitsWorld } from './waitsworld.mjs'
-import { BUILD_ENV, exited, fileStamp, fillPrompt, readText, sayer, tool } from './world.mjs'
+import { BUILD_ENV, exited, fileStamp, fillPrompt, readText, sayer, testSweep, tool } from './world.mjs'
 
 // claude <args> in <dir> (bin: agy, Antigravity's: no input, never the API key), its stream into cli.mjs live <answer>
 // <label> (board-window/src/cmds/livestream.rs; both children of this node, as the board's Watch finds them: live names the session), its
@@ -40,6 +40,7 @@ async function runClaude(f, dir, answer, label, args, bin = 'claude') {
   await Promise.all([exited(claude), exited(live)])
   rmSync(answer + '.pid', { force: true })
   endLeftovers(dir, `${f.lane || 'queue'} ${label} session`, sayer(f), f.t)   // what it started and left running
+  testSweep(f.log, dir)                             // and what its killed tests left in the temp folder
 }
 
 // The full sha of commit <sha> in <dirs>: itself when it is one; a folder's HEAD when only that starts with <sha>'s

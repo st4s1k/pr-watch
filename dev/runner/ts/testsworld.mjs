@@ -21,7 +21,7 @@ import { rustRoot } from './rustroot.mjs'
 import { loopWorld } from './waitsworld.mjs'
 import { sonarWorld } from './sonarworld.mjs'
 import { vendorWorld } from './vendorworld.mjs'
-import { bugWorld, firstLine, git, isDir, macSlept, noRunner, quietGit, readText, targetSweep } from './world.mjs'
+import { bugWorld, firstLine, git, isDir, macSlept, noRunner, quietGit, readText, targetSweep, testSweep } from './world.mjs'
 
 // One cargo nextest run of the checkout <f.test> into <log>, under the cargo lock (one full suite at a time on this Mac,
 // DECISIONS): <packages> (null: the workspace), or just the tests <names> (none: all); with no names, the doctests too.
@@ -50,6 +50,7 @@ async function runCargo(f, pkgs, packages, names, jobs, log, waits) {
     return { status: ran.status || doc.status, lines: doc.lines }
   } finally {
     if (whole) targetSweep(f.log, 'used', f.test)
+    testSweep(f.log, f.test)                          // what killed test processes left in the temp folder
     free()
   }
 }

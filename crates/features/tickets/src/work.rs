@@ -20,7 +20,8 @@ use serde_json::{json, Value};
 use crate::event::StepEvent;
 use crate::ticket::Ticket;
 use crate::{
-    branches, button, claims, ended, left, others, pick, pickcode, prs, read, startfiles, who,
+    branches, button, claims, ended, finish, left, others, pick, pickcode, prs, read, startfiles,
+    who,
 };
 
 const NOTE: &str = "ticket-work";
@@ -104,6 +105,9 @@ fn brief(row: &Value, work: &Work, state_dir: &Path, (at_plan, rules): (bool, &s
         text.push_str(&format!(
             "{key} is already at Planning: skip `prw step {key} read` (it is refused), start at the survey.\n"
         ));
+    }
+    if finish::finishes(state_dir) {
+        text.push_str("Finish in Jira: on.\n");
     }
     if !rules.is_empty() {
         text.push_str(rules);

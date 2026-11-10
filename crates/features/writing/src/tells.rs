@@ -296,10 +296,27 @@ fn curly(line: usize, block: &str, out: &mut Vec<Tell>) {
     }
 }
 
+/// Whether a lowered word is a verb that makes three or four words before a colon a sentence, not a label.
+fn is_sentence_verb(word: &str) -> bool {
+    matches!(word, "is" | "are" | "was" | "were" | "has" | "have")
+}
+
+/// Whether the words before a colon are a label: one or two words, or three or four with no verb of a sentence.
+/// A bracket that closes right before the colon, such as "(2026-11-10)", is not counted.
+fn is_label(before: &str) -> bool {
+    let before = before.trim_end();
+    let named = match before.rfind('(') {
+        Some(open) if before.ends_with(')') => &before[..open],
+        _ => before,
+    };
+    let words: Vec<String> = named.split_whitespace().map(first_word).collect();
+    words.len() <= 2 || (words.len() <= 4 && !words.iter().any(|w| is_sentence_verb(w)))
+}
+
 /// Rule 14: a colon in the middle of a sentence. Not before a list (it ends the line), an example (a quote or a name in
-/// backticks follows, or "for example" leads), a label of up to two words or a bold label.
+/// backticks follows, or "for example" leads), a bold label, or a label of up to four words that starts its line or
+/// its sentence, whichever is nearer (`is_label`).
 fn colons(line: usize, chars: &[char], out: &mut Vec<Tell>) {
-    let text: String = chars.iter().collect();
     for (at, c) in chars.iter().enumerate() {
         if *c != ':' || chars.get(at + 1) != Some(&' ') {
             continue;
@@ -311,20 +328,12 @@ fn colons(line: usize, chars: &[char], out: &mut Vec<Tell>) {
         let next = after.split_whitespace().next().unwrap_or("");
         let sentence_start = chars[..at]
             .iter()
-            .rposition(|c| ".!?".contains(*c))
+            .rposition(|c| ".!?\n".contains(*c))
             .map_or(0, |p| p + 1);
-        let before = text
-            .chars()
-            .skip(sentence_start)
-            .take(at - sentence_start)
-            .collect::<String>();
-        let words: Vec<&str> = before.split_whitespace().collect();
-        let lead = words.last().map(|w| {
-            w.trim_matches(|c: char| !c.is_alphanumeric())
-                .to_lowercase()
-        });
+        let before: String = chars[sentence_start..at].iter().collect();
+        let lead = before.split_whitespace().last().map(first_word);
         let example = lead.is_some_and(|l| EXAMPLE_LEAD.contains(&l.as_str()));
-        if next.is_empty() || is_stand_in(next) || example || words.len() <= 2 {
+        if next.is_empty() || is_stand_in(next) || example || is_label(&before) {
             continue;
         }
         out.push(Tell {

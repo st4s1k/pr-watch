@@ -1564,6 +1564,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   skills says the session does it at once. That rule holds only for sessions the maintainer runs by hand.
   Why: a build session planned `gh pr edit --base main` for after the merge. The guard refuses its rebase and
   push, so the PR would be left half done. The maintainer picked "PR Watch" at 18:53. Items: bugs
+  Then (2026-11-10) the session sets a base only for one the plan got wrong, while the PR below is open or the
+  base is a plain branch. After the PR below merged it never does.
   "session-never-retargets", app "session-github-words".
 - **A rebase's PR comment (Auto-rebase or Rebase now) says only what the PR's readers need.** What it was rebased on
   and why ("Rebased on main 1a2b3c4 after #72 merged"), the new head and the old one, in plain words whether the

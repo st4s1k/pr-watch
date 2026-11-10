@@ -548,7 +548,10 @@ skip a PR with unpushed commits or uncommitted changes in your checkout of that 
 run `prw claim-ticket <story key>` first: PR Watch then starts no rebase, conflict, fix or check session on any PR of
 that story or its subtasks (reviews go on). Hand it back with `prw unclaim-ticket <story key>`.
 So the two rules below apply only when Auto-rebase is off, or when PR Watch skipped the PR; outside the hours
-leave it for the morning unless the user asks. Merging is Auto-merge's. Why: PR Watch and a session once rebased the
+leave it for the morning unless the user asks. A session PR Watch started follows neither after a merge, even then:
+once the PR below its own merged it touches nothing (no `gh pr edit --base`, no rebase, no push). PR Watch sets the
+base to main, moves the PR onto main and tells the session the result in one line. The two rules stay for a session
+the user runs by hand. Merging is Auto-merge's. Why: PR Watch and a session once rebased the
 same branch at once, and the session's push lost the lease.
 
 **Rebase every dependent branch the moment its base moves, unasked** (when PR Watch does not, see above). When a branch that another open PR
@@ -561,7 +564,7 @@ hides all but the newest rebase note on the PR, whoever posted it): "Rebased on 
 a head moves: after every fetch, every message that names a new head, and every push of a lower branch
 (`gh pr view <upper> --json mergeStateStatus`: `DIRTY` or `BEHIND` means late).
 
-**When the parent PR merges, retarget the PR above it to `main` yourself (when PR Watch does not, see above): `gh pr edit <n> --base main`.** Some
+**When the parent PR merges, retarget the PR above it to `main` yourself (when PR Watch does not, see above; never in a session PR Watch started): `gh pr edit <n> --base main`.** Some
 GitHub hosts delete the merged branch but do not move the PR stacked on it (TEAM.md says whether yours does). That PR
 keeps the deleted base, shows its old head and `DIRTY` even after a push, and gets no CI. After the retarget, CI starts
 by itself (a PR into `main`). The push note says "merged", not "rebased".

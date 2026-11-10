@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A PR Watch session leaves its PR alone after the PR below it merges
+
+- **Fixed** A session PR Watch started no longer plans `gh pr edit --base main` after the PR below its own merges.
+  It does not rebase or push either.
+- **Fixed** PR Watch sets the base to main and moves the PR onto main, then tells the session the result in one
+  line. The `pr-implement` and `prw-ticket-workflow` skills and the session's `instructions.md` now say so.
+- **Changed** A session sets a base only for one the plan got wrong. The PR below must be open, or the base a
+  plain branch. A team rule to retarget at once still holds for a session you run by hand.
+
 ## v1.338.2 · 2026-11-10
 
 ### `PrKey` reads and builds every `repo#number`

@@ -38,6 +38,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   a repo's tool only beside one of another language, and no team's ticket key.
   Why: the maintainer, 2026-10-19, asked "is PR watch java-centric?" after a session's wait for a Maven run hung:
   "I want PR Watch to be agnostic of everything except the technologies it is using, like jira, git, github".
+  Then (2026-11-10): Confluence joins the list, read with the Jira login and client. Why: it shares one Atlassian
+  login with Jira, so it adds no second sign-in. One new token in Settings › Jira is fine if the saved one is refused.
+  The maintainer said yes at 02:37.
 - **The word stays "check"** for the watcher's look at GitHub: Check now, checking, last check, every 1m. The button
   says "Check now" in words, never an icon.
   Why: the maintainer rejected Refresh and asked for a debate; four agents (plain words, developer, Mac conventions,
@@ -2306,6 +2309,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-10): the review lock lists the repos it read under step 2, one line each, "<repo> at <commit>".
   The commit links to GitHub, from the folder's origin remote. Why: one flat line of names and commits was hard to
   read. And there was no way to open what the review read. The maintainer picked this at 00:55.
+  Then (2026-11-10): a reference may also be a docs folder with no git, or a Confluence page. A docs folder is read
+  live from disk, so your own edits count. A hash of its files stands for the commit. A Confluence page uses its
+  version number. Settings refuses a folder it cannot read when you save, not at the first fetch. Web pages wait for a
+  site with no repo. Why: someone else, or the maintainer on another project, may keep docs in another way. It is a
+  what-if for later users. The maintainer picked this at 02:37.
 - **The desktop app is a Swift app today and moves to a Tauri window on Windows, Linux and macOS.** First
   launch opens the setup. App installs update by swapping the app from the release, git checkouts by fast-forward;
   both follow tags.

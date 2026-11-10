@@ -1,17 +1,14 @@
 //! A thread read again from GitHub just before a reply goes to it: the check's read may be minutes old, and your
 //! session replies on GitHub by its own rules. Nothing is posted when the thread is gone or resolved, when a reply of
 //! yours is there already, or when a teammate commented after the session wrote the reply (it waits for a new word).
-use std::time::Duration;
-
 use prw_core::clock;
-use prw_core::gh::{Failed, Gh};
+use prw_core::github::Github;
 use prw_core::keep::Reply;
 use prw_core::settings::Repo;
 use prw_pr::conversation;
 use prw_pr::picture::Thread;
 use serde_json::Value;
 
-const LIMIT: Duration = Duration::from_secs(30);
 const LINE: &str = "query($thread: ID!) { node(id: $thread) { __typename ... on PullRequestReviewThread { isResolved \
     comments(last: 50) { nodes { createdAt author { login } } } } } }";
 const GONE: &str = "it is no longer on GitHub";
@@ -20,18 +17,17 @@ const THERE: &str = "a reply of yours is there already";
 /// What a thread has now: (who, when, yours) of each comment, oldest first.
 type Said = Vec<(String, i64, bool)>;
 
-fn ask(gh: &Gh, repo: &Repo, args: &[&str]) -> Result<Value, String> {
-    let args: Vec<String> = args.iter().map(ToString::to_string).collect();
-    match gh.call(&repo.host, &args, LIMIT) {
-        Ok(reply) => serde_json::from_str(&reply.out).map_err(|why| format!("no JSON: {why}")),
-        Err(Failed::Said(why)) if why.contains("Could not resolve to a node") => Ok(Value::Null),
-        Err(why) => Err(format!("{why:?}")),
+fn ask(github: &Github, repo: &Repo, args: &[&str]) -> Result<Value, String> {
+    match github.read(repo, args) {
+        Ok(out) => serde_json::from_str(&out).map_err(|why| format!("no JSON: {why}")),
+        Err(why) if why.contains("Could not resolve to a node") => Ok(Value::Null),
+        Err(why) => Err(why),
     }
 }
 
-fn line(gh: &Gh, repo: &Repo, id: &str) -> Result<Result<Said, &'static str>, String> {
+fn line(github: &Github, repo: &Repo, id: &str) -> Result<Result<Said, &'static str>, String> {
     let answer = ask(
-        gh,
+        github,
         repo,
         &[
             "api",
@@ -65,7 +61,7 @@ fn line(gh: &Gh, repo: &Repo, id: &str) -> Result<Result<Said, &'static str>, St
 /// The PR's conversation as the card reads it: the say `thread` and every say of a teammate; `Err` when it is gone,
 /// or a reply of yours names it already.
 fn conversation(
-    gh: &Gh,
+    github: &Github,
     repo: &Repo,
     number: &str,
     thread: &Thread,
@@ -77,7 +73,7 @@ fn conversation(
     );
     let (owner, name) = repo.repo.split_once('/').unwrap_or((&repo.repo, ""));
     let answer = ask(
-        gh,
+        github,
         repo,
         &[
             "api",
@@ -111,7 +107,7 @@ pub enum Refusal {
 
 /// Why nothing is to be posted on the reply's thread as GitHub has it now, or None. Err: GitHub was not read.
 pub fn refusal(
-    gh: &Gh,
+    github: &Github,
     repo: &Repo,
     key: &str,
     reply: &Reply,
@@ -119,8 +115,8 @@ pub fn refusal(
 ) -> Result<Option<Refusal>, String> {
     let number = key.rsplit_once('#').map_or("0", |(_, number)| number);
     let now = match thread.filter(|thread| !thread.kind.is_empty()) {
-        Some(thread) => conversation(gh, repo, number, thread)?,
-        None => line(gh, repo, &reply.thread)?,
+        Some(thread) => conversation(github, repo, number, thread)?,
+        None => line(github, repo, &reply.thread)?,
     };
     let said = match now {
         Ok(said) => said,

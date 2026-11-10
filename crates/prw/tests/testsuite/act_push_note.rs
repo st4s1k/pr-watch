@@ -14,11 +14,7 @@ const NOTE: &str = "1. Renamed the helper.\n2. Ran `OrdersTest`, green.\n";
 
 /// GitHub's world: PR 167 clean at `head`, and the comment's post accepted.
 fn github(s: &Sandbox, head: &str) {
-    let post = answer(
-        &["api", "-X", "POST"],
-        &["issues/167/comments"],
-        "{}".into(),
-    );
+    let post = answer(&["api"], &["issues/167/comments"], "{}".into());
     open_prs_with(s, &[mine(167, (head, BRANCH, "main"), "clean")], vec![post]);
 }
 

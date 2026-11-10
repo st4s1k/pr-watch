@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### One `Github` type posts, replies, folds and changes a base
+
+- **Changed** Nothing changes for you. A comment, a thread reply, a fold or a base change on GitHub now goes through one `Github` type
+  in `prw-core`. It replaces three copies of the call.
+- **Changed** A reply whose `gh` call was stopped with its check, timed out or lost its answer is marked unsure.
+  It is read again before it is posted a second time.
+
 ## v1.336.1 · 2026-11-10
 
 ### An open My tickets group draws no line under it

@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use prw_core::footer;
 use prw_core::gh::{Failed, Gh};
+use prw_core::github::Github;
 use prw_core::settings::Repo;
 use serde_json::{json, Value};
 
@@ -165,9 +166,8 @@ pub fn dismiss(repo: &Repo, number: u64, id: &str, message: &str) -> Result<(), 
 
 /// A comment on the PR itself; its id.
 pub fn note(repo: &Repo, number: u64, body: &str) -> Result<String, String> {
-    let path = format!("repos/{}/issues/{number}/comments", repo.repo);
-    let body = field("body", &footer::add(body, footer::SHORT));
-    call(repo, &["api", &path, "--jq", ".id", "-f", &body]).map(|out| out.trim().to_string())
+    let body = footer::add(body, footer::SHORT);
+    Github::find()?.pr(repo, number).comment(&body).landed()
 }
 
 pub fn delete_comment(repo: &Repo, id: &str) -> Result<(), String> {

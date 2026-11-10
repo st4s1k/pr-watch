@@ -2,7 +2,7 @@
 //! sweep with no failure; a lock GitHub still shows active is dismissed once. `prw` runs as a program with the fake gh.
 use crate::common;
 
-use common::ghworld::answer;
+use common::ghworld::{answer, no_threads};
 use common::PRW;
 use serde_json::{json, Value};
 use testkit::Sandbox;
@@ -37,6 +37,7 @@ fn world(s: &Sandbox, first: Vec<Value>, pr_state: &str) {
             &[],
             "7001\n".into(),
         ),
+        no_threads(),
     ]);
     s.world(&json!({"answers": answers}).to_string());
 }

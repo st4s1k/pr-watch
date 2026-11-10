@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A build session can write on its ticket's story again
+
+- **Fixed** A build session on a subtask can post the story's status comment and its QA note again. Before, both
+  were refused. It may now comment on its ticket, the ticket's story and the story's other subtasks.
+- **Fixed** The first prompt of a ticket's session says `Finish in Jira: on.` again while the switch is on. The
+  pr-implement skill reads that line before it posts the status comment.
+
 ## v1.338.14 · 2026-11-11
 
 ### A review session's `prw read` usage names only its own reads

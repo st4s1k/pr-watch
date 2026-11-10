@@ -335,6 +335,17 @@ pub fn retarget(conn: &mut Connection, id: &str, kind: &str, folder: &str) -> Re
     tx.commit().map_err(broken)
 }
 
+/// The record's kind (and job) changed and nothing else: a short pass runs as a review session and is named for its own job.
+pub fn relabel(conn: &mut Connection, id: &str, kind: &str) -> Result<(), String> {
+    let tx = store::write(conn).map_err(broken)?;
+    tx.execute(
+        "UPDATE sessions SET kind = ?2, job = ?2 WHERE id = ?1",
+        params![id, kind],
+    )
+    .map_err(broken)?;
+    tx.commit().map_err(broken)
+}
+
 /// Whether the session's one start again is spent: set when it is started again, cleared when it is resumed on your word.
 pub fn set_restarted(conn: &mut Connection, id: &str, spent: bool) -> Result<(), String> {
     let tx = store::write(conn).map_err(broken)?;

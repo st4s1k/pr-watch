@@ -22,6 +22,8 @@ pub struct Kind {
     pub key: &'static str,
     /// How the logs and the first words name it.
     pub noun: &'static str,
+    /// The kind its session shows in the sessions' list (a worker of the PR, like a fix of that kind).
+    pub session: &'static str,
     /// The switch of the PR's rules that turns it on.
     pub on: fn(&Level) -> bool,
     /// What makes it due for the PR now, as text: the same text while nothing changed, another when something did.
@@ -33,6 +35,7 @@ pub struct Kind {
 const CONFLICT: Kind = Kind {
     key: "conflict",
     noun: "conflict pass",
+    session: "conflict",
     on: |level| level.suggest_conflicts,
     due: |picture| picture.conflicts.then(|| picture.head.clone()),
     words: |repo, number| {
@@ -48,6 +51,7 @@ const CONFLICT: Kind = Kind {
 const CHECKS: Kind = Kind {
     key: "checks",
     noun: "failing-check pass",
+    session: "check",
     on: |level| level.investigate_checks,
     due: |picture| {
         let mut names: Vec<&str> = picture

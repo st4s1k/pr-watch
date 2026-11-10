@@ -252,6 +252,9 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
                 .and_then(|()| holds::clear(ctx.conn, key))
                 .and_then(|()| limit::count(ctx.conn, ctx.now));
             kept.map_err(|why| why.line)?;
+            if let Some((kind, _)) = short {
+                record::relabel(ctx.conn, &id, kind.session)?;
+            }
             Ok(Some(id))
         }
         Started::Has(id) => {

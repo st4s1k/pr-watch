@@ -30,7 +30,7 @@ import { fillPrompt, git, gitOk as ok, gitOut as out, gitWithin, isDir, logLines
   sayer, toolLogged } from './world.mjs'
 
 // The merge drivers a replay picks with: CHANGELOG.md and the test ratchet merge by themselves, docs pictures keep
-// main's (runner/changelog.attributes)
+// main's (runner/changelog.attributes); the drivers are Rust's (board-window/src/cmds/mergedrivers.rs)
 const drivers = (t) => ['-c', `core.attributesFile=${t}/runner/changelog.attributes`,
   '-c', `merge.changelog.driver=${t}/run-queue.sh changelog-merge %O %A %B`, '-c', 'merge.keepmain.driver=true',
   '-c', `merge.ratchet.driver=${t}/run-queue.sh ratchet-merge %O %A %B`]

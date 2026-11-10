@@ -8,9 +8,9 @@ use crate::reader::settings::{by_size, job, lane, model_ok, LaneSet, Source, BY_
 use serde_json::{json, Map, Value};
 use std::path::Path;
 
-const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "refactor"]; // a runner's name here, its row in LANES by place
+pub const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "refactor"]; // a runner's name here, its row in LANES by place
 const PARTS: [&str; 6] = ["plan.model", "plan.effort", "build.model", "build.effort", "workflows", "source"];
-const SOURCES: [&str; 3] = ["subscription", "api", "antigravity"];
+pub const SOURCES: [&str; 3] = ["subscription", "api", "antigravity"];
 const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
 const KEEP_DAYS: i64 = 7;
 const MAX_DAYS: i64 = 365;

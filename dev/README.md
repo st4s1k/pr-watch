@@ -76,7 +76,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   `prw-dev run setup` (`board-window/src/cmds/devsetup/`). `run-queue.sh release-mirror` (`prw-dev run release-mirror`) copies each
   release the personal copy lacks, and `bin/release.sh` runs it through `prwatch.afterRelease`. `defaults/`: the runner's state a new Mac starts from.
 - `runner/`: the runner in TypeScript, in `ts/` (below): `commands.mjs` and `parts.mjs` (the commands, with their
-  help), `tools/` (one file per tool, `run-queue.sh <tool>`), `ts.sh` (finds node), `prompt*.md` (the sessions'
+  help), `tools/` (one file per tool still in node, `run-queue.sh <tool>`), `ts.sh` (finds node), `prompt*.md` (the sessions'
   prompts), `charter.md` (who does what; every runner session's prompt opens with it), `tools-runner.sh`.
 - `devboard/`: the plugin folder, which holds no command now; `hooks/reader/`
   keeps what the runner imports from the old TypeScript reader, `hooks/statefiles.ts` the runner's state files as it writes
@@ -84,10 +84,10 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   Python left and its tests, the runner's tests, the window's tests, the strings.
 - `board-window/`: the dev board's window, a Rust crate (egui), never shipped; it reads the board itself (`src/reader/`) and is
   also `/progress`, `run-queue.sh progress` (`prw-dev progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`, and its app icon is `board-window/assets/devboard-app-icon.png`.
-- `usage/`: all of `run-queue.sh usage` (the plain run, `--series`, `--figures`, `--gate`, `--session`, `--since`, `--calibrate`) is Rust's (`board-window/src/cmds/usage/`); `usage/` keeps `buildcost.mjs` and `limit-alert.mjs`.
+- `run-queue.sh usage` (the plain run, `--series`, `--figures`, `--gate`, `--session`, `--since`, `--calibrate`) is Rust's (`board-window/src/cmds/usage/`); its cache is `usage/usage-cache.json` (not in git).
 - `state/git-hooks/`: the four git hooks, links to `board-window/target/release/dev-git-hook` (`src/githooks.rs`: commit-msg, pre-commit, pre-push, post-merge: runs the "Live after dev/setup.sh <parts>" parts of pulled commits, in the main checkout only, output in `state/live-after.log`), made by `dev/setup.sh githooks` (`prw-dev run git-hooks`), which sets core.hooksPath there for every worktree.
-- `hooks/`: the dev session's guard, `board-window/target/release/dev-guard` (`src/guard.rs`; list its rules with
-  `dev-guard --list`; `src/held.rs` holds a quiz or a message to a session once, with the DECISIONS lines, the pictures a quiz names that the session never read (`src/pngread.rs`) and the session guard's refusals); its hooks (`session-size-reminder` on each prompt, `prw-dev topics start` at a new chat and after /clear: the open topics); the settle
+- The dev session's hooks: the guard, `board-window/target/release/dev-guard` (`src/guard.rs`; list its rules with
+  `dev-guard --list`; `src/held.rs` holds a quiz or a message to a session once, with the DECISIONS lines, the pictures a quiz names that the session never read (`src/pngread.rs`) and the session guard's refusals); its hooks (`session-size-reminder`, Rust's `board-window/src/cmds/sizereminder.rs`, on each prompt, `prw-dev topics start` at a new chat and after /clear: the open topics); the settle
   mod (`settle-mod/`) runs `prw-dev settle stop` (`board-window/src/settle.rs`) at each reply's end and /clears when it prints clear; at each start after a clear it sends "resume" when `settle resume` prints it, once per start (`skills/handover/`, which /settle ends with; the size reminder asks for it from 5 MB of chat).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side). PR Watch's tracked files
   keep no real names; a picture that shows a real word is refused. Output goes to `shots/` and `mockups/` (not in git).
@@ -162,7 +162,7 @@ parks and the queue goes on. Shipping never waits for the full suite.
 - Ticket work comes first (2026-10-21, the maintainer: "ticket flow never waits on the dev pipeline"): while a ticket
   session waits for the Mac, no runner starts an item, a session, a check or a release.
 - Nothing on the maintainer's screen: every session's prompt says no window, no app, no `open`, no osascript, never
-  /tmp, and `run-queue.sh screenguard` refuses such a command.
+  /tmp, and `run-queue.sh screenguard` (Rust, `board-window/src/cmds/screenguard.rs`) refuses such a command.
 - Paused (2026-10-06, the maintainer: "if connection disappears assume it's paused", "resumed automatically if
   healthcheck is green", "operations that don't require claude let them finish"): no Claude session starts while the
   health check is red or Pause is on; a cut-off session goes on in the same session. Suites, parse checks and git
@@ -182,7 +182,7 @@ parks and the queue goes on. Shipping never waits for the full suite.
   stayed green and every runner stopped): a session that ends on the login's words is a wait, never a failure; a probe
   finds when it works.
 - Pushes wait for GitHub (VPN off, outage) instead of stopping; a release commit on main is replayed over
-  (`runner/ts/mergedrivers.ts`). Only a replay that cannot stops the runner.
+  (`board-window/src/cmds/mergedrivers.rs`). Only a replay that cannot stops the runner.
 - Settles by itself (2026-10-04, the maintainer: "I want to be sure that work is done, and problems are resolved ...
   when I clear the session and go to sleep"): shipping never runs the full suite; a failed check part reruns once alone,
   and a pass is a flake, named in `flaky.log`. Flaky tests (DECISIONS "A flaky test is a bug") become S · bug items.
@@ -269,7 +269,7 @@ this page, `specs/devboard.md`, `specs/model-effort-tree.md`, `runner/charter.md
 
 Each runner picks its source (the maintainer, 2026-10-25: "global and granular control over usage sources", "make sure
 it works like a radio button"): subscription, API credit or Antigravity, exactly one, on the board's SETTINGS card
-(`run-queue.sh source`). Two master switches gate the sources for every runner (the maintainer: "Global is a master
+(`run-queue.sh source`, Rust). Two master switches gate the sources for every runner (the maintainer: "Global is a master
 gate", "Separate switches"): `run-queue.sh api-credit` and `run-queue.sh antigravity` (below; both run in Rust as `prw-dev run <command>`, which `run-queue.sh` forwards to). A switch off means no runner uses that
 source; each keeps its pick and runs on the subscription meanwhile.
 
@@ -393,7 +393,7 @@ edits; while it cannot, the item stays Live and the board says why. Runner files
 
 The dev board is a window of its own, the Rust crate `board-window/` drawn with egui (DECISIONS "The dev board is a
 window of its own, drawn with egui, not a Claude Code plugin"; the maintainer, 2026-10-29: "can't wait to get rid of
-this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Ten of its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity`, the restart, `overlap`, `groom-check` and `usage`, every form) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
+this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Eighteen of its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity`, the restart, `overlap`, `groom-check`, `usage` with every form, and the tools' `source`, `buildcost`, `limit-alert`, `egui-version`, `screenguard`, `session-size-reminder`, `changelog-merge` and `ratchet-merge`) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
 its place, unless a popup is open. If that build fails, "Restart to update" shows beside Live: it builds again, opens the new window in the same place and closes the old one. Left of them the header shows the Mac's load ("Load 12.0 · 10 cores" and 10 cells that fill up to
 the runners' limit of 20), and left of that Status (a green check, or an amber or red mark and a count) that opens a popup with Stuck, Watchdog, Builds (which Mac builds) and Read.
 Its layout and looks: `mockups/board-window/`. How it reads, acts and is tested: `specs/devboard.md` ("The window").

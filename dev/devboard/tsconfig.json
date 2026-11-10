@@ -9,8 +9,6 @@
     "types",
     "tests",
     "../runner/ts",
-    "../usage",
-    "../hooks",
     "../pictures",
     "../settle-mod"
   ]

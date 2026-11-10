@@ -129,7 +129,8 @@ export function answerFrom(on: On, world: World, runs: string[][], now: () => nu
     if (url.pathname.endsWith('/myself')) return json({ accountId: 'me' })
     if (url.pathname.endsWith('/search/jql')) {
       const jql = url.searchParams.get('jql') || ''
-      const keys = (/\((.*?)\)/.exec(jql)?.[1] || '').split(',')
+      const open = jql.indexOf('('), close = jql.indexOf(')', open)
+      const keys = (open >= 0 && close > open ? jql.slice(open + 1, close) : '').split(',')
       const parent = /parent = (\S+)/.exec(jql)?.[1]
       if (parent) keys.push(...(f().f.jira?.children?.[parent] || []))        // the probe: the card's keys or the story's children
       return json({ issues: (await f().jiraIssues(keys)).map((i) => ({ key: i.key, fields: { summary: i.summary, issuetype: { name: i.type }, status: { name: i.status },

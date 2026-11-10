@@ -42,6 +42,7 @@ impl Templates {
             let mut env = Environment::new();
             env.set_undefined_behavior(UndefinedBehavior::Strict);
             env.add_function("tip", crate::tip::tip);
+            env.add_function("drawn", drawn);
             match &source {
                 Source::Folder(folder) => {
                     env.set_loader(path_loader(folder));
@@ -80,4 +81,9 @@ impl Templates {
             .and_then(|template| template.render(context))
             .map_err(said)
     }
+}
+
+/// `drawn(text)`: markup our own code drew (a QR code, a chart), shown as it is. Only for text no one else wrote.
+fn drawn(markup: String) -> minijinja::Value {
+    minijinja::Value::from_safe_string(markup)
 }

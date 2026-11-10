@@ -1,6 +1,6 @@
-// usage.ts's reading of Claude Code's session logs (twin of usage/logs.ts): every reply records its tokens, weighed in
+// usage's reading of Claude Code's session logs: every reply records its tokens, weighed in
 // units (reader/transcripts.rs units), each reply once (message id + request id). A cache of per-file replies
-// (usage/usage-cache.json, by "<size>:<whole mtime secs>") keeps reruns fast; the node run keeps the same file.
+// (usage/usage-cache.json, by "<size>:<whole mtime secs>") keeps reruns fast.
 use super::World;
 use crate::reader::transcripts::units;
 use serde_json::{json, Map, Value};
@@ -37,7 +37,7 @@ pub fn replies(text: &str) -> Vec<Reply> {
 }
 
 /// Every `.jsonl` under `dir`, none hidden, folder links followed
-fn logs_under(dir: &Path, found: &mut Vec<PathBuf>) {
+pub(crate) fn logs_under(dir: &Path, found: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(dir) else { return };
     for entry in entries.flatten() {
         let (path, name) = (entry.path(), entry.file_name().to_string_lossy().to_string());

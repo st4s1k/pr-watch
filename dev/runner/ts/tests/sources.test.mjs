@@ -93,30 +93,6 @@ test('rest says whether it began a wait; pressing on clears the wait and the mis
   assert.equal(existsSync(join(state, 'antigravity.on')), false)
 })
 
-test('run-queue.sh source: "runner" is the feature runner\'s lane; a wrong word writes nothing', async (it) => {
-  const t = root(it)
-  const run = async (tool, args) => {
-    const before = process.env.PR_WATCH_TOOLS
-    process.env.PR_WATCH_TOOLS = t
-    try {
-      return await import(`../tools/${tool}.mjs`).then((m) => m.main(args))
-    } finally {
-      if (before === undefined) delete process.env.PR_WATCH_TOOLS
-      else process.env.PR_WATCH_TOOLS = before
-    }
-  }
-  await run('source', ['runner', 'api'])
-  assert.equal(picks(t)[''].source, 'api')
-  await run('source', ['tools', 'antigravity'])
-  setAntigravity(join(t, 'state'), true)                // the switch is the devboard's now (Rust: cmds/switches.rs)
-  assert.ok(existsSync(join(t, 'state', 'antigravity.on')))
-  assert.equal(picks(t).tools.source, 'antigravity')
-  await run('source', ['tools', 'api'])
-  for (const bad of [['x', 'api'], ['bugs', 'x'], ['bugs'], []]) await assert.rejects(() => run('source', bad), /usage/)
-  await assert.rejects(() => run('source', ['runner', 'cloud']), /usage/)       // the cloud left the sources
-  assert.deepEqual(['', 'bugs', 'tools'].map((l) => picks(t)[l].source), ['api', 'api', 'api'])   // nothing else written
-})
-
 // setSetting in a node of its own (a second writer, as the board's presses and the runner are)
 const writer = (t, lane, part, value) => new Promise((ok, bad) => {
   const url = new URL('../settingwrite.mjs', import.meta.url).href

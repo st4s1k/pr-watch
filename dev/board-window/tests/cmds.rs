@@ -347,3 +347,18 @@ fn gate_set_says_what_changed_and_who() {
     cmds::run(&t, &words(&["gate-set", r#"{"keep":9}"#]), false).unwrap().unwrap();
     assert!(log(&t).trim_end().ends_with("keep 8 → 9, by Claude, from the command line"), "{}", log(&t));
 }
+
+#[test]
+fn source_picks_a_runners_source_runner_is_the_feature_runners_lane_a_wrong_word_writes_nothing() {
+    let t = tools("source");
+    let source = |lane: &str| json_of(&t.join("state/sessions.json"))[lane]["source"].clone();
+    press(&t, &["source", "runner", "api"]).unwrap();
+    assert_eq!(source("app"), "api"); // the feature runner is the lane "app"
+    press(&t, &["source", "tools", "antigravity"]).unwrap();
+    assert_eq!(source("tools"), "antigravity");
+    press(&t, &["source", "tools", "api"]).unwrap();
+    for bad in [vec!["source", "x", "api"], vec!["source", "bugs", "x"], vec!["source", "bugs"], vec!["source"], vec!["source", "runner", "cloud"]] {
+        assert!(press(&t, &bad).unwrap_err().starts_with("usage:"), "{bad:?}");
+    }
+    assert_eq!(["app", "bugs", "tools"].map(source), [json!("api"), Value::Null, json!("api")], "nothing else written");
+}

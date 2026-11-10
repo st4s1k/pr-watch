@@ -1,7 +1,7 @@
 #!/bin/bash
 # check.sh [--no-update] [tests] [types] [plugin] [readers] [runner] [window] [strings]: the dev board's checks in one, all seven unless
 # some are named: its tests and the settle mod's (claude plugin test), the type check (tsc -p devboard --noEmit: TypeScript 7, the native
-# compiler; the .ts parts in runner/ts/, usage/, hooks/ and pictures/ too), the plugin check of both (claude plugin validate),
+# compiler; the .ts parts in runner/ts/ and pictures/ too), the plugin check of both (claude plugin validate),
 # the Python left (readers: no .py under dev/ but the kept ones of specs/ts-kept.txt, DECISIONS "The dev side is
 # TypeScript", then their tests, Python's unittest, tests/test_*.py) and the runner's parts in TypeScript (runner: node --test,
 # runner/ts/tests/*.test.mjs; the plugin's tests cannot import from outside devboard/), the board's window (window: cargo nextest run

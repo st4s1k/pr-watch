@@ -8,7 +8,7 @@
 pub mod figures;
 pub mod gate;
 mod lines;
-mod logs;
+pub(crate) mod logs;
 mod look;
 mod pieces;
 pub mod plan;

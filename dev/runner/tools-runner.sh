@@ -10,8 +10,8 @@
 # main under the ship lock (its file moves to dev/queue/done/tools/); a change only under dev/ makes no release.
 # Then the clone takes main (a fast-forward, never over its own commits or edits; it waits till then). A failed check
 # gets one fix session; still failing, a clash with main, or a session that asks: its file moves to dev/queue/parked/tools/,
-# its branch kept. Runner files taken by the clone (run-queue.sh, runner/, board/, usage/,
-# hooks/, the board's reader and statefiles.ts): every runner restarts after its item; the board reloads by itself.
+# its branch kept. Runner files taken by the clone (run-queue.sh, runner/, board/,
+# the board's reader and statefiles.ts): every runner restarts after its item; the board reloads by itself.
 # Each stage in state/tools-flight.json (the board's Tools In flight), each step in queue.log ("[tools] "). It runs in
 # node: this file hands loop to runner/ts/cli.mjs with LANE=tools (runner/ts.sh's run_node): runner/ts/toolsloop.ts
 # (the loop, each item's build), toolsland.ts (the check, the landing, the park), toolsworld.mjs (git, the Python it

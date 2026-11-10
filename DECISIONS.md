@@ -6256,6 +6256,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   removed the line for the top level chevron, I noticed that the second level chevron isn't aligned to the left of the
   text content, it is slightly to the left, is that so in the real app?", then "Queue a bug to align My PRs' opened
   card body (and its folds) with the title column (32px)".
+  Then (2026-11-10) My tickets' groups (Open, Pending, Ready to Test, Closed) keep their line under the chevron and
+  the line between groups, but an open group has no line under it, so the two lines never meet in a T. Why: the
+  maintainer, "doesn't look ok when expanded the T shape, I don't need a separator under when I have expanded an item".
 - **A question leaves Questions for others once its session read the answer (2026-10-25).** One answered but not yet
   read stays; questions.json keeps it whole, so the ticket's chat still shows it. And New ticket on a phone stays the
   full-height sheet with its × as built. Why: the maintainer picked "Once the session read the answer" and "Yes" on

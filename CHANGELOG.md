@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.339.0 · 2026-11-11
 
 ### The QA note lists a case the tester cannot set up under Not visible to QA
 - **Changed** A QA note no longer gives the tester a step that needs a write they cannot make, such as rows

@@ -16,6 +16,10 @@ const HISTORY: &[&str] = &[
     "dev/board-window/src/cmds/targetsweep/mod.rs",
 ];
 
+/// Names kept on purpose, as "<file>: <old path>": the target sweep deletes the `rust/target` that worktrees older
+/// than the move still hold.
+const LEFTOVERS: &[&str] = &["dev/board-window/src/cmds/targetsweep/mod.rs: rust/target"];
+
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -66,6 +70,7 @@ fn no_file_outside_crates_names_the_old_rust_folder() {
             named.push(format!("{path}: {old}"));
         }
     }
+    named.retain(|name| !LEFTOVERS.contains(&name.as_str()));
     assert!(
         named.is_empty(),
         "{} names of the old rust/ folder (it is crates/ now), first: {:?}",

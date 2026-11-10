@@ -60,7 +60,18 @@ fn an_agent_without_a_model_is_refused() {
 }
 
 #[test]
-fn the_binary_exits_2_with_the_reason_and_lists_thirteen_rules() {
+fn an_agent_at_max_runs_only_on_fable() {
+    let agent = |i: Value| json!({"tool_name": "Agent", "tool_input": i});
+    let said = refusal(&agent(json!({"subagent_type": "dig", "model": "opus", "effort": "max"}))).unwrap();
+    assert!(said.contains("fable"), "{said}");
+    assert!(refusal(&agent(json!({"subagent_type": "mockup", "effort": "max"}))).is_some());
+    assert!(refusal(&agent(json!({"subagent_type": "dig", "model": "fable", "effort": "max"}))).is_none());
+    assert!(refusal(&agent(json!({"subagent_type": "dig", "model": "opus", "effort": "high"}))).is_none());
+    assert!(refusal(&agent(json!({"subagent_type": "fork", "effort": "max"}))).is_none());
+}
+
+#[test]
+fn the_binary_exits_2_with_the_reason_and_lists_fourteen_rules() {
     let exe = env!("CARGO_BIN_EXE_dev-guard");
     let mut child = Command::new(exe).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     child.stdin.take().unwrap().write_all(bash("git stash pop").to_string().as_bytes()).unwrap();
@@ -68,7 +79,7 @@ fn the_binary_exits_2_with_the_reason_and_lists_thirteen_rules() {
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("stash"));
     let list = Command::new(exe).arg("--list").output().unwrap();
-    assert_eq!(String::from_utf8_lossy(&list.stdout).lines().count(), 13);
+    assert_eq!(String::from_utf8_lossy(&list.stdout).lines().count(), 14);
     assert!(!String::from_utf8_lossy(&list.stdout).contains("build-load"));
 }
 

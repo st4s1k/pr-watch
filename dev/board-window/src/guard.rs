@@ -14,6 +14,7 @@ pub const RULES: &[(&str, &str)] = &[
     ("wide-glob", "a ** glob over the whole Workspace folder runs for minutes: grep the writer's code for the path"),
     ("queue-edit", "an edit to a file under dev/queue/ is lost: use run-queue.sh queuedir replace, replace-part or drop-part, or queue-add"),
     ("agent-model", "an agent with no model runs on Opus: name sonnet, or opus for a hard bug"),
+    ("agent-max", "an agent at effort max on Sonnet or Opus: name fable at high"),
     ("quiz-decisions", "a quiz whose words match DECISIONS.md lines is held once, with the lines (held.rs)"),
     ("quiz-away", "a quiz in mode night, remote or backpack, or on a turn the settle mod's resume started and the maintainer has typed nothing in, is refused (away.rs)"),
     ("note-time", "a note written into dev/topics/ or dev/memory/ with a time later than the clock: run date in a call of its own (notetime.rs)"),
@@ -81,6 +82,11 @@ fn glob(path: &str, pattern: &str) -> Option<String> {
 
 fn agent(input: &Value) -> Option<String> {
     let kind = input.get("subagent_type").and_then(Value::as_str);
+    let model = input.get("model").and_then(Value::as_str).unwrap_or_default();
+    let max = input.get("effort").and_then(Value::as_str) == Some("max");
+    if max && kind != Some("fork") && model != "fable" {
+        return Some("agent-max: no agent runs at max on Sonnet or Opus. Name model fable at effort high, or opus at xhigh while Fable is at its limit (DECISIONS \"The dev chat's agents run on Sonnet; max work runs on Fable at high\").".into());
+    }
     let no_model = input.get("model").and_then(Value::as_str).is_none_or(str::is_empty);
     (no_model && matches!(kind, None | Some("general-purpose") | Some("Plan"))).then(|| {
         "agent-model: name a model. sonnet for work, opus only for a design debate or a hard bug (dev/specs/model-effort-tree.md).".into()

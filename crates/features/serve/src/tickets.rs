@@ -138,9 +138,10 @@ async fn jiramove(app: State<App>, Json(request): Json<Value>) -> Response {
 }
 
 /// A click of the card: `act` on the registry and the kept state; the tab after it, or the one line that refused it
-/// ("This ticket changed: reload" is a 409).
+/// ("This ticket changed: reload" is a 409). Every refusal leaves a line in actions.log, under the act's `name`.
 async fn click(
     app: State<App>,
+    name: &'static str,
     request: Value,
     act: impl FnOnce(
             &Shared,
@@ -156,6 +157,10 @@ async fn click(
         let outcome = shared.with_db(|conn| act(shared, &registry, conn, &request));
         let mut said = json!({"ok": outcome.is_ok(), "answer": tab(shared, false)});
         let line = outcome.as_ref().map_or_else(Clone::clone, Clone::clone);
+        if outcome.is_err() {
+            let key = key_of(&request);
+            prw_core::log::action(&format!("tickets: {key} {name} refused: {line}"));
+        }
         if !line.is_empty() {
             said["message"] = json!(line);
         }
@@ -181,7 +186,7 @@ fn key_of(request: &Value) -> String {
 /// Start: {"key", "version", "full"}: the repo picked, a checkout of its own, the plan session; "full", when unlike the
 /// top Fully automatic switch, is the ticket's own choice.
 async fn start(app: State<App>, Json(request): Json<Value>) -> Response {
-    click(app, request, |shared, registry, conn, request| {
+    click(app, "start", request, |shared, registry, conn, request| {
         let key = key_of(request);
         prw_tickets::start(
             &shared.state_dir,
@@ -198,7 +203,7 @@ async fn start(app: State<App>, Json(request): Json<Value>) -> Response {
 
 /// Start in my session: {"key"}: your own session opens on the ticket, in your folder of its repo.
 async fn mine(app: State<App>, Json(request): Json<Value>) -> Response {
-    click(app, request, |shared, registry, conn, request| {
+    click(app, "mine", request, |shared, registry, conn, request| {
         prw_tickets::start_mine(
             &shared.state_dir,
             registry,
@@ -212,7 +217,7 @@ async fn mine(app: State<App>, Json(request): Json<Value>) -> Response {
 
 /// The card's Fully automatic switch: {"key", "on"}.
 async fn auto(app: State<App>, Json(request): Json<Value>) -> Response {
-    click(app, request, |_, _, conn, request| {
+    click(app, "auto", request, |_, _, conn, request| {
         prw_tickets::fully_automatic(conn, &key_of(request), request["on"] == true)
     })
     .await
@@ -220,7 +225,7 @@ async fn auto(app: State<App>, Json(request): Json<Value>) -> Response {
 
 /// A choice of the dialog open in the session's window: {"key", "id", "question", "choice"}.
 async fn choose(app: State<App>, Json(request): Json<Value>) -> Response {
-    click(app, request, |shared, _, conn, request| {
+    click(app, "choose", request, |shared, _, conn, request| {
         prw_tickets::choose_in_window(&shared.state_dir, conn, &key_of(request), request)
     })
     .await
@@ -228,7 +233,7 @@ async fn choose(app: State<App>, Json(request): Json<Value>) -> Response {
 
 /// Stop: {"key", "version"}: its sessions end; its branch, folder and plan stay.
 async fn stop(app: State<App>, Json(request): Json<Value>) -> Response {
-    click(app, request, |shared, registry, conn, request| {
+    click(app, "stop", request, |shared, registry, conn, request| {
         prw_tickets::stop(
             &shared.state_dir,
             registry,
@@ -243,7 +248,7 @@ async fn stop(app: State<App>, Json(request): Json<Value>) -> Response {
 
 /// Resume: {"key", "version"}: a stopped ticket's conversation goes on with its memory.
 async fn resume(app: State<App>, Json(request): Json<Value>) -> Response {
-    click(app, request, |shared, registry, conn, request| {
+    click(app, "resume", request, |shared, registry, conn, request| {
         prw_tickets::resume(
             &shared.state_dir,
             registry,
@@ -258,7 +263,7 @@ async fn resume(app: State<App>, Json(request): Json<Value>) -> Response {
 
 /// Send under a question: {"key", "text", "version"}.
 async fn answer(app: State<App>, Json(request): Json<Value>) -> Response {
-    click(app, request, |shared, registry, conn, request| {
+    click(app, "answer", request, |shared, registry, conn, request| {
         let text = request["text"].as_str().unwrap_or("");
         prw_tickets::send_answer(
             &shared.state_dir,
@@ -275,7 +280,7 @@ async fn answer(app: State<App>, Json(request): Json<Value>) -> Response {
 /// The card's Accept, Write your own and Accept all on a round of questions: {"key", "marks": [{"n", "accept" | "text" |
 /// "clear"}]}. The round goes to the session as one message with the last answer.
 async fn mark(app: State<App>, Json(request): Json<Value>) -> Response {
-    click(app, request, |shared, registry, conn, request| {
+    click(app, "mark", request, |shared, registry, conn, request| {
         let marks = request["marks"].as_array().map_or(&[][..], Vec::as_slice);
         prw_tickets::press_round(
             &shared.state_dir,
@@ -291,7 +296,7 @@ async fn mark(app: State<App>, Json(request): Json<Value>) -> Response {
 /// Build it: {"key", "version"}. One move by you, Plan ready to Building, with the version the page showed (a click
 /// that read another version is refused with "This ticket changed: reload"), then the plan's conversation builds.
 async fn build(app: State<App>, Json(request): Json<Value>) -> Response {
-    click(app, request, |shared, registry, conn, request| {
+    click(app, "build", request, |shared, registry, conn, request| {
         prw_tickets::build_it(
             &shared.state_dir,
             registry,
@@ -306,7 +311,7 @@ async fn build(app: State<App>, Json(request): Json<Value>) -> Response {
 
 /// Send under a question for others: {"key", "id", "text", "link"}.
 async fn question(app: State<App>, Json(request): Json<Value>) -> Response {
-    click(app, request, |shared, _, conn, request| {
+    click(app, "question", request, |shared, _, conn, request| {
         let text = |name: &str| request[name].as_str().unwrap_or("").to_string();
         prw_tickets::answer_question(
             &shared.state_dir,
@@ -321,7 +326,7 @@ async fn question(app: State<App>, Json(request): Json<Value>) -> Response {
 
 /// Add a decision: {"key", "text", "link"}.
 async fn decision(app: State<App>, Json(request): Json<Value>) -> Response {
-    click(app, request, |_, _, conn, request| {
+    click(app, "decision", request, |_, _, conn, request| {
         let text = |name: &str| request[name].as_str().unwrap_or("").to_string();
         prw_tickets::decision(
             conn,

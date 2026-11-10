@@ -67,7 +67,7 @@ const myTickets = (() => {
     if (pressing) return {ok: false, message: "Another press is on its way"};
     pressing = key; delete refused[key]; drawAgain();
     const got = await onAct(key, act, more).catch(failure => ({ok: false, message: failure.message || "no answer"}));
-    const why = got.ok ? "" : got.message || "refused";
+    const why = got.ok ? "" : got.message || (act === "start" ? "Start was refused" : "refused");
     if (why) refused[key] = {why, until: Date.now() + 60e3};
     pressing = ""; drawAgain();
     if (got.ok && then) then();

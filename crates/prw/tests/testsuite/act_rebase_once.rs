@@ -12,11 +12,7 @@ const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "
     "auto_rebase": {"on": true}}"#;
 
 fn post() -> serde_json::Value {
-    answer(
-        &["api", "-X", "POST"],
-        &["issues/167/comments"],
-        "{}".into(),
-    )
+    answer(&["api"], &["issues/167/comments"], "{}".into())
 }
 
 fn notes(s: &Sandbox) -> usize {

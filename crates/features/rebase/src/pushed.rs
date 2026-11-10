@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use prw_core::git::Git;
+use prw_core::github::Github;
 use prw_core::settings::{self, Repo};
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
@@ -10,7 +11,7 @@ use prw_pr::engine::{Ctx, REBASED_SAME};
 use prw_pr::picture::Picture;
 
 use crate::note::{self, Why};
-use crate::{carry, github, rangediff, result};
+use crate::{carry, rangediff, result};
 
 /// How a pushed rebase moved the PR, for its comment and its card.
 pub struct Told<'a> {
@@ -78,7 +79,8 @@ pub fn after(
     let check = settings::rebase_check(state_dir, &repo.name);
     let body = note::text(&words, &patches, &check);
     let (_, number) = prw_push::split(key)?;
-    if let Err(failed) = github::comment(repo, number, &body) {
+    let posted = Github::find().and_then(|github| github.pr(repo, number).comment(&body).landed());
+    if let Err(failed) = posted {
         log::action(&format!("{key}: no comment after the push: {failed}"));
     }
     Ok(())

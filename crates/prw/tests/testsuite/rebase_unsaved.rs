@@ -35,11 +35,7 @@ pub fn dirty_and_behind() -> (Sandbox, PathBuf) {
     open_prs_with(
         &s,
         &[mine(167, (&theirs, BRANCH, "main"), "behind")],
-        vec![answer(
-            &["api", "-X", "POST"],
-            &["issues/167/comments"],
-            "{}".into(),
-        )],
+        vec![answer(&["api"], &["issues/167/comments"], "{}".into())],
     );
     (s, folder)
 }

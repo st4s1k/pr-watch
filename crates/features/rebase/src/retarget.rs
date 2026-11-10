@@ -5,6 +5,7 @@
 use std::path::Path;
 
 use prw_core::git::Git;
+use prw_core::github::Github;
 use prw_core::log;
 use prw_core::settings::Repo;
 use prw_core::wire::{refused, Failure};
@@ -12,7 +13,7 @@ use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 
 use crate::guards::Skip;
-use crate::{github, result};
+use crate::result;
 
 /// The merged PR under a stranded one, and the branch the stranded one now has as its base.
 pub struct Under {
@@ -51,12 +52,16 @@ pub fn stranded(
     if picture.base.is_empty() || picture.base == default {
         return Ok(None);
     }
-    let found = github::merged_under(repo, &picture.base, &default).map_err(|why| {
+    let no_answer = |why: String| {
         refused(format!(
             "{}: no answer about {}: {why}",
             picture.key, picture.base
         ))
-    })?;
+    };
+    let github = Github::find().map_err(no_answer)?;
+    let found = github
+        .merged_under(repo, &picture.base, &default)
+        .map_err(no_answer)?;
     let Some((number, head)) = found else {
         return Ok(None);
     };
@@ -67,7 +72,7 @@ pub fn stranded(
             picture.key, picture.base
         )));
     }
-    if let Err(why) = github::set_base(repo, own, &default) {
+    if let Err(why) = github.pr(repo, own).set_base(&default).landed() {
         let text = format!(
             "#{number} merged, but its base stays {}: {why}",
             picture.base

@@ -21,8 +21,11 @@ pub fn is_halted() -> bool {
     HALTED.load(Ordering::SeqCst)
 }
 
+/// What a call says when it was stopped with its check (`<name> was stopped: ...`).
+pub const STOPPED: &str = "was stopped: its check ran past its limit";
+
 fn halted(name: &str) -> Failed {
-    Failed::Said(format!("{name} was stopped: its check ran past its limit"))
+    Failed::Said(format!("{name} {STOPPED}"))
 }
 
 /// One call's answer and how long it took.

@@ -65,11 +65,7 @@ fn behind_with_a_review(edit: Option<(usize, &str)>, top: Option<&str>) -> (Sand
     open_prs_with(
         &s,
         &[mine(167, (&remote.head, BRANCH, "main"), "behind")],
-        vec![answer(
-            &["api", "-X", "POST"],
-            &["issues/167/comments"],
-            "{}".into(),
-        )],
+        vec![answer(&["api"], &["issues/167/comments"], "{}".into())],
     );
     let run = s.prw(&["check", "--once"]);
     assert_eq!(run.code, 0, "{}", run.err);

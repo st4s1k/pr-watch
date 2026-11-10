@@ -7,7 +7,6 @@ use prw_core::store::Connection;
 use prw_core::wire::{refused, usage, Failure};
 use serde::{Deserialize, Serialize};
 
-
 const CLAIM: &str = "review-claim";
 const LOCK: &str = "review-lock";
 const DONE: &str = "review-done";

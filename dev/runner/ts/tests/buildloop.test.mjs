@@ -53,6 +53,8 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     macs: [],                                        // the ticket sessions that wait for the Mac at each look (mackit.mjs)
     macWaits: () => asked(w.macs),
     say: (line) => w.said.push(line),
+    sweeps: [],                                      // each target-sweep call: its verb, folder and the sessions run before it
+    sweep: (verb, folder) => w.sweeps.push(`${verb} ${folder} ${w.tasks.length}`),
     sleep: (s) => {
       w.slept += s
     },
@@ -268,6 +270,12 @@ test('an item that does not replay and cannot be parked: stopping', async () => 
   w.parks = false
   assert.equal(await buildLoop(w, ''), 'stopping')
   assert.equal(w.said.at(-1), 'stopping: b123456 does not rebase onto the fixed item before')
+})
+
+test("a built item and a parked one: each build's files stamped before its session and swept after it", async () => {
+  const w = world({ items: ['A.', 'B.', ''], sessions: [ready('a'), { result: 'WAITING B. · q' }] })
+  assert.equal(await buildLoop(w, ''), 'stopped')
+  assert.deepEqual(w.sweeps, [`stamp ${DEV} 0`, `used ${DEV} 1`, `stamp ${DEV} 1`, `used ${DEV} 2`])
 })
 
 test('WAITING: the item parked with its question, not a park toward two, the next item built', async () => {

@@ -378,6 +378,20 @@ folder (the maintainer, 2026-10-21: "queue as a folder, ok"): adding an item com
 moves. A change only under `dev/` makes no release. Then the clone takes main by a fast-forward, never over its own
 edits; while it cannot, the item stays Live and the board says why. Runner files the clone took: `run-queue.sh restart`.
 
+## Build files (2026-11-10)
+
+The disk filled twice in three days. About 40 cargo `target/` folders held 190 GB. The maintainer, 2026-11-10: "make
+sure things that tend to blow up in size are handled on the spot after usefulness is expired". `run-queue.sh
+target-sweep` (`board-window/src/cmds/targetsweep/`) deletes them:
+- `stamp` and `used` run around each runner build, each ship check and each whole tests job run. cargo-sweep (`dev/setup.sh
+  rust` installs it) deletes the build files that the build did not read, and the incremental files go too. Runner
+  builds also set `CARGO_INCREMENTAL=0`, as CI builds do.
+- `drop` runs when an agent stops. Its worktree loses its `target/` folders (a SubagentStop hook, `dev/setup.sh
+  hooks`). A hand build that keeps its worktree runs it itself. The tools runner removes its worktree whole.
+- `net` is the watchdog's, at most once an hour. It deletes the `target/` folders of a work folder or agent worktree that
+  nothing changed for 24 hours. Under 30 GB free disk it skips the wait. Each delete is one queue.log line with the GB.
+A folder that a process works in or names is kept. So is one where the check fails.
+
 ## Health, the dev board and the session
 
 - `run-queue.sh health` (the maintainer, 2026-10-28: "the dev board checks its own numbers"): the dev side answers "am

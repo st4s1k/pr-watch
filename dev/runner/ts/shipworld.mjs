@@ -27,7 +27,7 @@ import * as queuedir from './queuedir.mjs'
 import { titleOf } from './queuedir.ts'
 import { sleep } from './waitsworld.mjs'
 import { fillPrompt, git, gitOk as ok, gitOut as out, gitWithin, isDir, logLines, ownEnv, quietGit, runInto, runTests,
-  sayer, toolLogged } from './world.mjs'
+  sayer, targetSweep, toolLogged } from './world.mjs'
 
 // The merge drivers a replay picks with: CHANGELOG.md and the test ratchet merge by themselves, docs pictures keep
 // main's (runner/changelog.attributes); the drivers are Rust's (board-window/src/cmds/mergedrivers.rs)
@@ -126,17 +126,24 @@ export function shipWorld(f, end = '', queueLane = '') {
     // the docs check: test_docs in the fix folder (fixTree put the commit there)
     testDocs: (log) => runTests(log, f.fix, ['test_docs']).status === 0,
     // the cargo check: fmt, clippy and test in the fix folder's workspace (fixTree put the commit there)
-    cargo: (sha, log, locked) => runCargo(f.fix, log, undefined, (run) => {
-      locked(false)                                    // fmt and clippy are done; the tests wait for the lock
-      const free = takeCargoLock(f, `cargo tests of ${sha.slice(0, 7)}`, log)
-      locked(true)
+    cargo: (sha, log, locked) => {
+      targetSweep(f.log, 'stamp', f.fix)
       try {
-        return run()
+        return runCargo(f.fix, log, undefined, (run) => {
+          locked(false)                                // fmt and clippy are done; the tests wait for the lock
+          const free = takeCargoLock(f, `cargo tests of ${sha.slice(0, 7)}`, log)
+          locked(true)
+          try {
+            return run()
+          } finally {
+            endLeftovers(f.fix, 'cargo check', sayer(f), f.t)   // its test binaries and what they started
+            free()
+          }
+        }, (tests) => flakyTests(f, sha, tests))
       } finally {
-        endLeftovers(f.fix, 'cargo check', sayer(f), f.t)   // its test binaries and what they started
-        free()
+        targetSweep(f.log, 'used', f.fix)
       }
-    }, (tests) => flakyTests(f, sha, tests)),
+    },
     cargoLog: (sha) => join(f.t, 'sessions', `cargo-${sha.slice(0, 7)}.log`),
     itemTests,
     failLines: (log) => (existsSync(log) ? failureLines(logLines(log)) : []),

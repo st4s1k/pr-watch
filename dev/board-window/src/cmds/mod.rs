@@ -30,6 +30,7 @@ pub mod sizereminder;
 pub mod sonar;
 pub mod sonarscan;
 pub mod switches;
+pub mod targetsweep;
 pub mod toolsflight;
 pub mod unpark;
 pub mod usage;
@@ -68,6 +69,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("tools-flight", "<stage> [--item TITLE] [--note WORDS] [--link URL] [--branch NAME] [--by hand|runner] [--if STAGE] [--failed WHAT] [--to FILE]", "the tools item in flight, for the board: state/tools-flight.json written whole (a temp file, then a rename). Stage: build, check, merge, live, done or clear."),
     ("live", "<answer file> [<label>]", "a headless Claude session's stream, read from stdin, as one line per step on the screen, in state/live.log and in <answer file>.live; its final answer goes in <answer file>."),
     ("usage", "[--series | --figures | --gate [POINTS] [--cost C] [--running R] | --session SID.. | --since ISO | --calibrate W F WEEK_RESET WINDOW_RESET]", "no argument: the units used, the week in words, per day, the biggest sessions and the builds' share; --series: the week every 15 minutes as JSON, for the devboard's chart; --figures: the Usage card's numbers as JSON; --gate: before a build, exit 2 and the words why when it waits for room (R: what the builds running still spend, C: this build's cost, both in % of the week); --session: the units of those sessions alone; --since: all use since a moment; --calibrate: what /usage says now, W % of the week, F % of the 5 h window and when each resets."),
+    ("target-sweep", "stamp <folder> | used <folder> | drop <folder> | drop --hook | net", "cargo's build files deleted once their use is over: stamp before a runner's build and used after it (cargo-sweep deletes what the build did not read, and the incremental files); drop: an ended worktree's target/ folders, unless in use (--hook: the SubagentStop hook's agent worktree); net: the watchdog's, at most hourly, a work folder's or agent worktree's target/ idle 24 h, or any not in use under 30 GB free. Each delete says its GB in queue.log; always exit 0 but a cargo-sweep error."),
     ("queue-add", queueadd::ARGS, queueadd::HELP),
     ("unpark", unpark::ARGS, unpark::HELP),
     ("inbox-take", inboxtake::ARGS, inboxtake::HELP),
@@ -98,6 +100,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "git-hooks" => crate::githooks::install(tools),
         "side-by-side" => sidebyside::run(tools, rest),
         "queuedir" => queuedir::run(tools, rest),
+        "target-sweep" => targetsweep::run(tools, rest),
         _ => return None,
     })
 }

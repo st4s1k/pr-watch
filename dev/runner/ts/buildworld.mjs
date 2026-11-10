@@ -37,7 +37,7 @@ import { failingOf } from './testbatch.ts'
 import { agyOnAt } from './tools/settings.mjs'
 import { testsSection } from './testrules.ts'
 import { passWorld, vipWorld } from './waitsworld.mjs'
-import { exited, firstLine, git, gitOk, gitOut, isDir, logLines, ownEnv, quietGit, readText, sayer, tool, toolLogged }
+import { exited, firstLine, git, gitOk, gitOut, isDir, logLines, ownEnv, quietGit, readText, sayer, targetSweep, tool, toolLogged }
   from './world.mjs'
 
 const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url))
@@ -131,6 +131,7 @@ export function buildWorld(f, shipHow = undefined) {
     agyOn: () => agyOnAt(f.t, f.lane),             // the lane runs on Antigravity: no usage gate
     lane: f.lane,
     dev: f.dev,
+    sweep: (verb, folder) => targetSweep(f.log, verb, folder),
     list: lane.list,
     devTree: () => {
       if (!isDir(f.dev)) git(f.repo, 'worktree', 'add', '-q', '--detach', f.dev, 'origin/main')

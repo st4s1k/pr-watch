@@ -5,15 +5,14 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
 
 use prw_core::clock;
-use prw_core::gh::Gh;
+use prw_core::github::Github;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
 use crate::here::{self, Here};
-use crate::releases::{self, Release};
+use crate::releases::Release;
 use crate::saved;
 
 /// Why an app update stopped, and at which step: `download`, `check`, `copy` or `swap`.
@@ -51,33 +50,15 @@ pub fn sweep(state_dir: &Path) {
 }
 
 fn download(
-    gh: &Gh,
+    github: &Github,
     (host, repo): (&str, &str),
     tag: &str,
     name: &str,
     folder: &Path,
 ) -> Result<PathBuf, Refusal> {
-    let args: Vec<String> = [
-        "release",
-        "download",
-        tag,
-        "-R",
-        &format!("{host}/{repo}"),
-        "-p",
-        name,
-        "-D",
-    ]
-    .iter()
-    .map(|arg| arg.to_string())
-    .chain([folder.to_string_lossy().into_owned(), "--clobber".into()])
-    .collect();
-    gh.call(host, &args, Duration::from_secs(900))
-        .map_err(|failed| {
-            refuse(
-                "download",
-                format!("could not download {name}: {}", releases::said(failed)),
-            )
-        })?;
+    github
+        .download(host, repo, tag, name, folder)
+        .map_err(|why| refuse("download", format!("could not download {name}: {why}")))?;
     let file = folder.join(name);
     file.is_file()
         .then_some(file)
@@ -149,7 +130,6 @@ fn problem(app: &Path, fresh: &Path, release: &str, inside: &Path) -> Option<Str
 
 /// The new app of `release` in place of this one. Err: nothing was changed. Ok: the old app's folder, to remove once
 /// what comes after the swap is done.
-#[allow(clippy::disallowed_methods)] // stray until github-owner
 pub fn install(
     state_dir: &Path,
     here: &Here,
@@ -169,9 +149,9 @@ pub fn install(
     let _sweep = Sweep(vec![work.clone(), unpack.clone()]);
     fs::create_dir_all(&work)
         .map_err(|why| refuse("copy", format!("{} is not made: {why}", work.display())))?;
-    let gh = Gh::find().map_err(|why| refuse("download", why))?;
-    let archive = download(&gh, place, &release.version, &release.archive, &work)?;
-    let sha = download(&gh, place, &release.version, &release.sha, &work)?;
+    let github = Github::find().map_err(|why| refuse("download", why))?;
+    let archive = download(&github, place, &release.version, &release.archive, &work)?;
+    let sha = download(&github, place, &release.version, &release.sha, &work)?;
     let wanted = fs::read_to_string(sha)
         .unwrap_or_default()
         .split_whitespace()

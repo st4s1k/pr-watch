@@ -1,9 +1,8 @@
 //! `prw install --check`: every dependency, one line each, with the fix beside what is missing; nothing is changed.
 //! The first run's screen 1 shows the same list.
 use std::path::Path;
-use std::time::Duration;
 
-use prw_core::gh::Gh;
+use prw_core::github::Github;
 use prw_core::programs::{self, Fix};
 use prw_core::{paths, settings};
 
@@ -49,16 +48,8 @@ fn tool(key: &'static str, name: &str, why: &str, needed: bool) -> Item {
     }
 }
 
-#[allow(clippy::disallowed_methods)] // stray until github-owner
 fn signed_in(host: &str) -> Item {
-    let ok = Gh::find().ok().is_some_and(|gh| {
-        gh.call(
-            host,
-            &["auth".into(), "status".into()],
-            Duration::from_secs(20),
-        )
-        .is_ok()
-    });
+    let ok = Github::find().is_ok_and(|github| github.signed_in(host));
     if ok {
         Item {
             key: "login",

@@ -48,7 +48,7 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 
 | Concept | Owner | Crate | Strays today | Removed by |
 |---|---|---|---|---|
-| GitHub | `Github` (today `Gh`) | core | `Gh::find` calls, see clippy | github-owner |
+| GitHub | `Github` | core | none: `Gh::find` has one caller, `Github::find` | done |
 | git | `Git` | core | `Command::new` calls, see clippy | none queued |
 | Jira | `Jira` | core | none counted | none queued |
 | Claude | `Claude` (today in `pages`) | core | not counted | none queued |

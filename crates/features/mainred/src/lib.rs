@@ -10,7 +10,7 @@ mod turn;
 use std::thread;
 
 use prw_core::clock;
-use prw_core::gh::Gh;
+use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::log;
 use prw_core::settings::Repo;
@@ -54,7 +54,7 @@ fn keep_note(conn: &mut Connection, kind: &str, repo: &str, value: &Value) -> bo
 
 /// The check's turn: main's CI read for each of `repos` (in parallel), kept, and the notifications of the repos whose
 /// main went red or green again. What is settled is kept before they are returned: a turn is never told twice.
-pub fn check(gh: &Gh, conn: &mut Connection, repos: &[Repo], now: i64) -> Vec<Notice> {
+pub fn check(github: &Github, conn: &mut Connection, repos: &[Repo], now: i64) -> Vec<Notice> {
     let stamp = clock::stamp(now);
     let at = stamp.as_str();
     let before: Vec<Option<Value>> = repos.iter().map(|repo| ci(conn, &repo.name)).collect();
@@ -62,7 +62,9 @@ pub fn check(gh: &Gh, conn: &mut Connection, repos: &[Repo], now: i64) -> Vec<No
         let tasks: Vec<_> = repos
             .iter()
             .zip(&before)
-            .map(|(repo, before)| scope.spawn(move || read::read(gh, repo, before.as_ref(), at)))
+            .map(|(repo, before)| {
+                scope.spawn(move || read::read(github, repo, before.as_ref(), at))
+            })
             .collect();
         tasks
             .into_iter()

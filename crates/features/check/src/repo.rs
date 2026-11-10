@@ -2,7 +2,8 @@
 //! open any more (they may be merged or closed). It stops at its limit and fails alone.
 use std::time::{Duration, Instant};
 
-use prw_core::gh::{Failed, Gh};
+use prw_core::gh::Failed;
+use prw_core::github::Github;
 use prw_core::settings::Repo;
 use prw_core::{clock, log};
 use prw_pr::picture::Picture;
@@ -64,19 +65,24 @@ fn hide_old_notes(repo: &Repo, node: &Value, merged: bool) {
 /// Read `repo`; `known` are the numbers of its PRs prw keeps. Err: one line for the check's report. The timing comes
 /// either way.
 #[allow(clippy::disallowed_methods)] // stray until app-root
-pub fn read(gh: &Gh, repo: &Repo, known: &[u64], limit: Duration) -> (Timed, Result<Read, String>) {
+pub fn read(
+    github: &Github,
+    repo: &Repo,
+    known: &[u64],
+    limit: Duration,
+) -> (Timed, Result<Read, String>) {
     let began = Instant::now();
     let mut timed = Timed {
         start: clock::wall_ms(),
         ..Timed::default()
     };
-    let done = read_with(gh, repo, known, limit, began, &mut timed.calls);
+    let done = read_with(github, repo, known, limit, began, &mut timed.calls);
     timed.end = clock::wall_ms();
     (timed, done)
 }
 
 fn read_with(
-    gh: &Gh,
+    github: &Github,
     repo: &Repo,
     known: &[u64],
     limit: Duration,
@@ -86,7 +92,7 @@ fn read_with(
     let mut ask = |name: String, args: Vec<String>| -> Result<String, String> {
         let left = limit.saturating_sub(began.elapsed());
         let start = clock::wall_ms();
-        let answer = gh.call(&repo.host, &args, left);
+        let answer = github.read_within(&repo.host, &args, left);
         calls.push(Call {
             name,
             start,
@@ -94,7 +100,7 @@ fn read_with(
             tries: 1,
         });
         match answer {
-            Ok(reply) => Ok(reply.out),
+            Ok(out) => Ok(out),
             Err(Failed::TimedOut) => Err(format!(
                 "reading {} took over {}: stopped, tried again at the next check",
                 repo.name,

@@ -87,7 +87,8 @@ pub fn run_at(server: &Server, path: &str, width: u32, script: &str) -> Option<V
             "--use-mock-keychain",
             "--password-store=basic",
             "--no-first-run",
-            "--virtual-time-budget=4000",
+            // a script's waits (`until` polls up to 19.5 s) must fit in it, or the dump comes before the answer
+            "--virtual-time-budget=20000",
             "--dump-dom",
         ])
         .arg(format!("--user-data-dir={}", dir.join("profile").display()))

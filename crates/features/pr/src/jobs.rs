@@ -97,6 +97,11 @@ impl Job {
         Self::ALL.into_iter().find(|job| job.kind() == kind)
     }
 
+    /// The job an id names: its kind starts it.
+    pub fn of_id(id: &str) -> Option<Job> {
+        Self::parse(id.split('-').next().unwrap_or(id))
+    }
+
     /// The outcome this job ends with when it says `word`.
     pub fn outcome(self, word: &str) -> Option<Outcome> {
         self.outcomes()

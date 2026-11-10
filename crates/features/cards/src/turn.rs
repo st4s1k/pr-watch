@@ -6,6 +6,7 @@
 //! has ended on is "New PR by <name>", a push after the last pass "<name> pushed new commits", words after it
 //! "<names> replied". The old app kept a mark per PR for that; here the mark is the pass's end (`pass-ended`, `pass-mark`).
 use prw_pr::lockline::Lock;
+use prw_pr::pr::Pr;
 
 use crate::read::Card;
 
@@ -25,7 +26,7 @@ fn news(card: &Card) -> Option<String> {
         || pic.draft
         || card.level == "none"
         || lock(card).is_some()
-        || !matches!(card.state.as_str(), "waits_for_github" | "in_review")
+        || !card.state.takes_a_review()
     {
         return None;
     }
@@ -73,10 +74,10 @@ fn settled(card: &Card) -> Option<&'static str> {
 
 /// The turn the PR's state says: `skipped` (a rule leaves it out), `me`, `author` or `done`.
 pub fn base(card: &Card) -> &'static str {
-    match card.state.as_str() {
+    match card.state {
         _ if card.level == "none" => "skipped",
-        "in_review" => "me",
-        "draft" | "held" => "done",
+        Pr::InReview => "me",
+        Pr::Draft | Pr::Held => "done",
         _ if news(card).is_some() => "me",
         _ if settled(card).is_some() => "done",
         _ => "author",
@@ -86,7 +87,7 @@ pub fn base(card: &Card) -> &'static str {
 /// The turn the page draws the card under.
 pub fn of(card: &Card) -> &'static str {
     let base = base(card);
-    if base == "skipped" || matches!(card.state.as_str(), "draft" | "held") {
+    if base == "skipped" || card.state.is_set_aside() {
         base
     } else if card.review["background"]["phase"] == "reviewing" || lock(card).is_some() {
         "reviewing"
@@ -135,7 +136,7 @@ pub fn reason(card: &Card, turn: &str) -> String {
         "queued" | "me" if base(card) == "me" => {
             news(card).unwrap_or_else(|| format!("Needs your review · {who}"))
         }
-        "done" if matches!(card.state.as_str(), "draft" | "held") => card.word.clone(),
+        "done" if card.state.is_set_aside() => card.word.clone(),
         "done" => settled(card).map_or_else(|| card.word.clone(), str::to_string),
         _ => card.say(),
     }

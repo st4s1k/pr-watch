@@ -2,6 +2,7 @@
 //! owner to start, and the picture as it is now.
 use prw_core::door;
 use prw_core::keep;
+use prw_core::pass::Pass;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, TableDef};
 use prw_core::wire::{usage, Failure};
@@ -9,6 +10,7 @@ use serde_json::{json, Value};
 
 use crate::autofix;
 use crate::picture::{Mark, Picture};
+use crate::pr::{self, Pr};
 use crate::waits;
 
 pub const PR: &str = "pr";
@@ -25,7 +27,8 @@ pub const PASS: &str = "pass";
 /// Whether the key's review pass is coming: queued, running or paused.
 pub fn pass_active(conn: &Connection, key: &str) -> Result<bool, Failure> {
     Ok(door::read(conn, PASS, key)?
-        .is_some_and(|kept| matches!(kept.state.as_str(), "queued" | "running" | "paused")))
+        .and_then(|kept| Pass::parse(&kept.state))
+        .is_some_and(Pass::is_coming))
 }
 
 /// The head each review pass ended on (kept by the reviews).
@@ -219,7 +222,7 @@ impl Ctx<'_> {
             return Ok(false);
         };
         // a review coming is the wait of the pass, which has its own limits
-        if kept.state == "in_review" && pass_active(self.conn, key)? {
+        if pr::parse(&kept.state) == Some(Pr::InReview) && pass_active(self.conn, key)? {
             return Ok(false);
         }
         let state = self.table()?.state(&kept.state).copied();

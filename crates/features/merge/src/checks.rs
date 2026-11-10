@@ -7,9 +7,9 @@ use prw_core::github::Github;
 use prw_core::session::Kind;
 use prw_core::settings::{self, Repo};
 use prw_core::wire::{refused, Failure};
-use prw_core::{door, keep, log};
+use prw_core::{keep, log};
 use prw_pr::done;
-use prw_pr::engine::{main_key, Ctx, MAIN_RED, PR, RERUN};
+use prw_pr::engine::{main_key, Ctx, MAIN_RED, RERUN};
 use prw_pr::picture::Picture;
 use prw_pr::pictures::open_keys;
 use prw_pr::request::PullRequest;
@@ -174,8 +174,9 @@ fn brief(key: &str) -> String {
 /// The check session of each PR in Check failing: started once in the PR's worktree.
 pub fn sessions(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     for key in open_keys(ctx)? {
-        let Some(kept) = door::read(ctx.conn, PR, &key)?
-            .filter(|kept| kept.state == "check_failing" && kept.job.starts_with("check-"))
+        let Some(kept) = PullRequest::read(ctx, &key)?
+            .filter(PullRequest::is_checking)
+            .map(PullRequest::into_kept)
         else {
             continue;
         };
@@ -217,13 +218,14 @@ fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, picture: &Picture) -> Resul
 /// `prw check-call <repo> <pr> <why>`: not the session's to settle. The PR is your call.
 pub fn call(ctx: &mut Ctx, (repo, number): (&str, u64), why: &str) -> Result<String, Failure> {
     let key = prw_push::key_of(repo, number);
-    let kept = PullRequest::load(ctx, &key)?.into_kept();
-    if kept.state != "check_failing" || !kept.job.starts_with("check-") {
+    let pr = PullRequest::load(ctx, &key)?;
+    if !pr.is_checking() {
         return Err(refused(format!(
             "no check job runs on {key}: it is {}",
-            ctx.word(&kept.state)
+            ctx.word(&pr.kept().state)
         )));
     }
+    let kept = pr.into_kept();
     keep::note_put(ctx.conn, "call", &key, why)?;
     log::action(&format!("{key}: check: your call: {why}"));
     done::apply(ctx, &key, "told_you", &kept.job)?;

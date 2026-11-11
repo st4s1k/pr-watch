@@ -51,6 +51,8 @@ sprint as it is: the sprint is never moved.
 The side column of My tickets shows the ticket you opened, as Jira does: its key, title, status, priority, assignee,
 type, sprint, points, parent, description, then its comments, newest last. Clicking a row or a subtask shows it, and its row turns light blue (a row that is open keeps its look).
 Closing a row leaves the column as it is. Until you open one, it says *"Choose a ticket to see it here."*
+**Expand**, in the column's head (and in the row's ⋯ menu, for a window too narrow for the column), opens the whole ticket in a
+big dialog, as a session's screen does: the column and the chat stay behind it, and the **×**, Esc or a press on the dim area close it.
 When Jira has no way to the status a move asks, the owner line says so in amber (*"You: Jira has no way from Pending
 to Ready to Test."*); its hover lists what Jira offers.
 A row whose ticket has a step kept has **Stages** beside **My PRs** (on a phone, in the row's ⋯ menu), and the side column
@@ -85,7 +87,8 @@ shows the steps, the repo and why, and the criteria; each part has its name as a
 The side column ends with **Comments · N**, open: everyone's comments on the ticket you opened (a subtask's when you
 pick a subtask) as a thread, newest last, scrolling with the column: who wrote it, how long ago (the time is a link to the comment in Jira; hover for the day and time, and the
 edit's day), and the text as Jira shows it, with lists, tables, code and links. A comment past 8 lines has **Show all**.
-Each subtask says *"· 2 comments"* on its line. With none, it says *"No comments yet."*; when Jira cannot be read,
+A reply sits under its thread's first comment, indented with a thin line at the left, oldest reply first; a reply whose first
+comment was deleted shows as a comment of its own. Each subtask says *"· 2 comments"* on its line. With none, it says *"No comments yet."*; when Jira cannot be read,
 *"Can't read Jira comments: …"* and why. It reads Jira when you open a ticket and writes nothing there.
 A running ticket's card here has no session buttons: **Stop** and **Open terminal** (on the Mac) are on its My PRs card.
 Stop (it asks first, on either card) keeps the branch, the worktree and the plan for **Resume**. The card here keeps **Resume** or **Build it**, and

@@ -1,5 +1,6 @@
 // ---------- ticketside: My tickets' side column, the opened ticket like Jira (bin/tickets/view.py's "side") ----------
-// Picking a row or a subtask (ui/mytickets/, ui/ticketsubs/) shows that ticket here: its key ↗ with "Chat" (ui/sidechat/: the Ticket chat, for every ticket), "My PRs" (ui/tabjump/)
+// Picking a row or a subtask (ui/mytickets/, ui/ticketsubs/) shows that ticket here: its key ↗ with "Chat" (ui/sidechat/: the Ticket chat, for every ticket), "Expand" (the whole ticket in a big dialog, ui/viewdialog/: the same Ticket part
+// without its head, the key link in the dialog's own; the row's ⋯ menu has Expand too; ×, Escape or the dim area close it), "My PRs" (ui/tabjump/)
 // and "Stages" (ui/statemap/) at the right of that line, each only when it applies, then its title, the attributes
 // (status, priority, assignee, type, sprint, points, parent), its Decisions (the story's, newest first, each with its date,
 // first sentence and link; "Add a decision" under them opens its box here), its description, whole (the column scrolls
@@ -13,6 +14,7 @@ const ticketSide = (() => {
   let mapFor = "";                                      // the key whose Stages opens once the column shows it (pick)
   let stamp = "", read;                                 // the tab's read words (the comments read again when they change), and the gallery's comments read (the server's when undefined)
   const rows = new Map();                               // key => row, the subtasks included
+  let wide = "";                                        // the key the dialog shows ("" when it is closed)
 
   const pane = () => document.getElementById("ticketSide");
 
@@ -44,16 +46,16 @@ const ticketSide = (() => {
   const prsHref = r => r.now && /^#my-prs\//.test(r.now.href || "") ? r.now.href : r.onPrs;   // the PR's card when its row links to one, else the ticket's
   const jumps = r => {
     const href = prsHref(r), steps = r.map && stateMap.link(r.key);
-    return html`<div class="tsjumps"><button class="small tschat" onClick=${e => sideChat.toggle(r.key, e.currentTarget)}>Chat</button>${href && html`<a class="small tabjump" href=${href}>My PRs</a>`}${steps}</div>`;
+    return html`<div class="tsjumps"><button class="small tschat" onClick=${e => sideChat.toggle(r.key, e.currentTarget)}>Chat</button><button class="small tsexpand" onClick=${e => expand(r.key, e.currentTarget)}>Expand</button>${href && html`<a class="small tabjump" href=${href}>My PRs</a>`}${steps}</div>`;
   };
 
-  function Ticket({r, adding = false, readComments = read}) {
+  function Ticket({r, adding = false, readComments = read, wide = false}) {   // wide: in the dialog, whose head has the key
     const s = r.side || {}, parent = s.parent, got = jiraComments.useComments(r.key, stamp, readComments);   // the gallery's rows have none
     const attrs = [["Status", r.status && html`<i class=${"sdot " + r.tone}></i>${r.status}`],
       ["Priority", r.priority && html`<span class=${"tkprio " + r.ptone}>${r.priority}</span>`],
       ["Assignee", s.assignee], ["Type", s.type], ["Sprint", s.sprint], ["Points", s.points],
       ["Parent", parent && html`${link(parent.url, parent.key, "plink")} ${parent.title}`]].filter(([, value]) => value);
-    return html`<div class="tssurface"><div class="tshead">${link(r.url, r.key)}${jumps(r)}</div><h3 class="tstitle">${r.title}</h3>
+    return html`<div class="tssurface">${!wide && html`<div class="tshead">${link(r.url, r.key)}${jumps(r)}</div>`}<h3 class="tstitle">${r.title}</h3>
       <dl class="tsattrs">${attrs.map(([name, value]) => html`<div class=${name === "Parent" ? "wide" : ""} key=${name}><dt>${name}</dt><dd>${value}</dd></div>`)}</dl>
       ${Array.isArray(s.decisions) && decisions(r, adding)}
       ${s.doc && html`<${Description} key=${r.key} doc=${s.doc}/>`}
@@ -76,6 +78,29 @@ const ticketSide = (() => {
     if (map) map.click();
     el.classList.toggle("asking", !!(asking && login));
     sideChat.fitTo(el);
+    drawWide();
+  }
+
+  function expand(key, from) {                          // the whole ticket in the dialog (ui/viewdialog/), the column and the chat stay behind it
+    if (!rows.has(key)) return;
+    const veil = viewDialog.made("ticketView", () => {
+      const el = viewDialog.card('<span class="tvkey"></span>');
+      el.classList.add("tview");
+      return el;
+    });
+    viewDialog.open(veil, from, () => { wide = ""; render(null, veil.querySelector(".svscreen")); });
+    wide = key;
+    drawWide();
+  }
+
+  function drawWide() {                                 // the dialog's ticket, drawn again with each draw of the tab
+    if (!wide) return;
+    const r = rows.get(wide);
+    if (!r) { viewDialog.close(); return; }             // the ticket left the tab's read
+    const el = document.getElementById("ticketView").firstChild;
+    el.setAttribute("aria-label", `${r.key}: ${r.title}`);
+    render(link(r.url, r.key), el.querySelector(".tvkey"));
+    render(html`<${Ticket} key=${r.key} r=${r} wide=${true}/>`, el.querySelector(".svscreen"));
   }
 
   function place(host, {groups, login: signed, again: redraw, onDecide, stamp: words, readComments}) {   // each draw of the tab: the rows to find the chosen one in
@@ -91,6 +116,7 @@ const ticketSide = (() => {
   function hide() {                                     // leaving the tab: nothing is kept between visits
     const el = pane();
     chosen = ""; asking = false;
+    if (wide) viewDialog.close();                       // the ticket's dialog goes with the tab; a session's stays
     if (!el) return;
     el.hidden = true; render(null, el);
   }
@@ -122,5 +148,5 @@ const ticketSide = (() => {
       "Add a decision, opened": {r: row("API-212", "Payouts: pay back a voided bet", {side: side({decisions: decided})}), adding: true},
       "a subtask": {r: row("API-213", "Payouts: find the voided bets", {status: "Closed", tone: "done", side: side({type: "Sub-task", points: "3"})})},
       "nothing chosen": {},
-    }}), {place, hide, choose, pick, ask, chosenKey: () => chosen, asked: () => asking});
+    }}), {place, hide, choose, pick, ask, expand, chosenKey: () => chosen, asked: () => asking});
 })();

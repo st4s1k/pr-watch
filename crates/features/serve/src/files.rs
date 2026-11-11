@@ -107,6 +107,7 @@ pub const UI_JS: &[&str] = &[
     "ui/tourplace/tourplace.js",
     "ui/tourpick/tourpick.js",
     "ui/sessionlink/sessionlink.js",
+    "ui/viewdialog/viewdialog.js",
     "ui/sessionview/sessionview.js",
     "ui/sessions/sessions.js",
     "ui/health/health.js",

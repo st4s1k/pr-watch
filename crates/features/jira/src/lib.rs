@@ -26,7 +26,7 @@ use prw_core::wire::{refused, usage, Args, Failure, Reply};
 pub use comment::OWN;
 pub use create::{copy_fields, create_value, markdown_to_adf};
 pub use export::tickets_dir;
-pub use status::{comments, status_text};
+pub use status::{comments, parent_of, status_text};
 pub use transition::send as send_transition;
 
 const WORDS: &str = "prw jira login | fetch <KEY> [file] | root <KEY>... | sync <KEY> [service] | text <KEY>... | comment <KEY> <file> [--update <id>] [--reply-to <id>] [--dry-run] | qa <KEY> <file> [--dry-run] | create <body.md> --project <P> --type <T> --like <KEY> [--parent <KEY>] [--relates <K1,K2>] [--labels <A,B>] [--dry-run] | description <KEY> get|put <file> [--dry-run] | transition <KEY> [<id>] | worklog <KEY> <time> [--comment <text>] [--started <time>] [--dry-run] | changes [--mark] <KEY>... | attachments <KEY> <dir> | render <file.xml> [--comments] [--no-desc]";

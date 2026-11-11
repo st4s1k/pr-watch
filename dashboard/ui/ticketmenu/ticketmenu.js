@@ -19,8 +19,8 @@ const ticketMenu = (() => {
   }, true);
 
   // k: the row's key; items: [{label, act, narrow}] (narrow: only where the row hides that button, ui/mytickets/); onPick(act):
-  // an item pressed; extra: a class of the menu's
-  function TicketMenu({k, items, onPick, extra}) {
+  // an item pressed
+  function TicketMenu({k, items, onPick}) {
     const [, redraw] = useState(0), box = useRef(null), open = openKey === k;
     const set = on => { openKey = on ? k : ""; redraw(n => n + 1); };
     useLayoutEffect(() => () => { if (openKey === k) openKey = ""; }, []);   // gone with its row: never opens again by itself
@@ -38,7 +38,7 @@ const ticketMenu = (() => {
     // focus going to a parent of the menu (the Mac app's view focuses the row on a press, not the button) keeps it open; lower case
     // `onfocusout` so Preact listens for "focusout" in every engine (Chrome has no such property and would listen for "FocusOut")
     const away = e => { const to = e.relatedTarget; if (open && to && !box.current.contains(to) && !to.contains(box.current)) shut(false); };
-    return html`<span class=${"cbmore tkmenu" + (open ? " open" : "") + (extra ? " " + extra : "")} ref=${box} onfocusout=${away}>
+    return html`<span class=${"cbmore tkmenu" + (open ? " open" : "")} ref=${box} onfocusout=${away}>
       <button type="button" class="cbmorebtn" aria-haspopup="menu" aria-expanded=${open ? "true" : "false"}
         aria-label=${"More for " + k} title=${"More: " + items.map(item => item.label).join(", ")} onClick=${flip}
         onKeyDown=${keys}>⋯</button>

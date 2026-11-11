@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### `pages` no longer depends on `tickets`
+- **Changed** Nothing changes for you, only the code. Settings still lists, adds, edits and removes your
+  instructions, keeps the Start in my session pick and shows the Jira moves.
+- **Changed** `prw serve`, the parent, hands the pages those six functions of My tickets through `Tickets` in
+  `prw_pages`. The pages no longer call `prw-tickets`.
+- **Changed** The crate graph loses 1 edge, `prw-pages -> prw-tickets`, and stays 10 deep. `owners.json` holds the
+  new count.
+
 ## v1.340.0 · 2026-11-11
 
 ### Settings fields remember your intervals, check as you type and keep help under them

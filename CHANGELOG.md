@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.358.8 · 2026-11-11
 
 ### A refused `git grep` is info in Errors and its session hears what to use
 - **Fixed** A session's refused `git grep` is now an info record in Errors. Its hint says nothing is to add.

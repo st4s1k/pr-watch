@@ -134,7 +134,8 @@ impl Ci {
             required
         };
         for c in counted {
-            match c.bucket.as_str() {
+            let bucket = c.bucket.as_str();
+            match bucket {
                 "pass" | "skipping" => passed += 1,
                 "pending" => running += 1,
                 "fail" => {
@@ -158,7 +159,7 @@ impl Ci {
             run_id = run_id.filter(|id| *id != 0).or(r.id);
             if r.status != "completed" {
                 running += 1;
-            } else if ["success", "skipped", "neutral"].contains(&r.conclusion.as_str()) {
+            } else if matches!(r.conclusion.as_str(), "success" | "skipped" | "neutral") {
                 passed += 1;
             } else if r.conclusion != "cancelled" {
                 failed += 1;

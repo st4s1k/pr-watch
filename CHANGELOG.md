@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Settings, General: the theme picker is six wide tiles, three to a line
+- **Changed** In Settings, General, the Theme picker shows Plain, GitHub, Spring, Ocean Breeze, Cosmic and Steampunk as
+  wide tiles, three to a line. The swatch fills the tile to its top and sides, and the name sits under it at the left.
+- **Changed** The picked tile keeps its accent border. The header's theme menu does not change.
+
 ## v1.353.0 · 2026-11-11
 
 ### The whole ticket opens in a dialog, and comment replies show as threads

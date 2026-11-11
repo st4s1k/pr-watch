@@ -284,3 +284,59 @@ fn both_number_fields_hide_their_arrows_at_rest_and_show_them_on_hover_and_focus
     );
     assert_eq!(got["appearance"][0], got["appearance"][1], "{got}");
 }
+
+#[test]
+fn the_theme_tiles_are_wide_three_to_a_line_with_the_swatch_flush_to_the_top_and_sides() {
+    let (_s, server) = started();
+    let script = format!(
+        r#"{TOOLS}
+  const out = {{}};
+  for (const t of ["light", "steampunk"]) {{
+    document.documentElement.dataset.theme = t;
+    const tiles = [...document.querySelectorAll('.tt-tile')];
+    const tops = [...new Set(tiles.map(el => Math.round(el.getBoundingClientRect().top)))];
+    const tile = tiles[0], r = tile.getBoundingClientRect(), s = getComputedStyle(tile);
+    const sw = tile.querySelector('.tsw').getBoundingClientRect();
+    const words = el => {{ const g = document.createRange(); g.selectNodeContents(el); return g.getBoundingClientRect().left; }};
+    const nm = tile.querySelector('.tt-name'), n = nm.getBoundingClientRect(), ns = getComputedStyle(nm);
+    const bw = parseFloat(s.borderLeftWidth);
+    const on = document.querySelector('.tt-tile.on');
+    out[t] = {{ count: tiles.length, lines: tops.length,
+      wide: r.width > 100 && Math.abs(document.querySelector('.tt-tiles').getBoundingClientRect().right - tiles[2].getBoundingClientRect().right) < 1,
+      flush: [sw.top - r.top - bw, sw.left - r.left - bw, r.right - bw - sw.right].map(Math.abs).every(v => v < .6),
+      height: sw.height,
+      name: [ns.textAlign, parseFloat(ns.paddingLeft) > 0, parseFloat(ns.paddingBottom) > 0, words(nm) > sw.left + 1, Math.abs(n.top - sw.bottom) < 1],
+      picked: px(getComputedStyle(on).borderTopColor) === token('focus') }};
+  }}
+  return out;"#
+    );
+    let Some(got) = browser::run(&server, "/settings/general", &script) else {
+        return;
+    };
+    for theme in ["light", "steampunk"] {
+        let g = &got[theme];
+        assert_eq!(g["count"], 6, "six families in {theme}: {got}");
+        assert_eq!(
+            g["lines"], 2,
+            "three to a line, two lines in {theme}: {got}"
+        );
+        assert_eq!(
+            g["wide"], true,
+            "wide tiles reach the field's edge in {theme}: {got}"
+        );
+        assert_eq!(
+            g["flush"], true,
+            "the swatch meets the tile's top and sides in {theme}: {got}"
+        );
+        assert_eq!(g["height"], 40, "{got}");
+        assert_eq!(
+            g["name"],
+            json!(["left", true, true, true, true]),
+            "the name sits under it, padded, at the left in {theme}: {got}"
+        );
+        assert_eq!(
+            g["picked"], true,
+            "the picked tile has the accent border in {theme}: {got}"
+        );
+    }
+}

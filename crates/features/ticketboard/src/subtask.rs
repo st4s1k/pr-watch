@@ -644,7 +644,7 @@ impl Subtask {
             Tone::Red => "needs you",
             Tone::Blue => "running",
             Tone::Green => "approved",
-            _ => "waiting",
+            Tone::Amber | Tone::Dim => "waiting",
         };
         let s = |group: &str, tone: Tone, words: &str, brief: &str| {
             (

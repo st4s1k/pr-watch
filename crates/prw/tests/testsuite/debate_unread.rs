@@ -138,7 +138,7 @@ fn the_answer_of_your_session_wakes_the_review_and_the_fix_session_is_not_told_t
     assert!(lines.contains(F1) && lines.contains(ANSWER), "{lines}");
     assert!(lines.contains("prw review settle"), "{lines}");
 
-    // the verdict settles it; the pass ends with the finding agreed, and no second pass starts
+    // the verdict settles it; the pass leaves it out, so its fix is in the head: done, nothing to fix, no second pass
     ok(session(
         &w,
         &[
@@ -159,9 +159,11 @@ fn the_answer_of_your_session_wakes_the_review_and_the_fix_session_is_not_told_t
         &w,
         &["review", "self-end", "orders", "167", "--file", &file],
     ));
+    assert_eq!(item(&w, F1), "done");
+    assert_ne!(state(&w), "fixing", "nothing is left to fix");
     session_ends(&w);
     ok(prw(&w, T3, &["check", "--once"]));
-    assert_eq!(item(&w, F1), "agreed");
+    assert_ne!(state(&w), "fixing", "nothing is left to fix");
     assert!(
         w.sessions().iter().all(|one| one["id"] != REVIEW),
         "{:?}",

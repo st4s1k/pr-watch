@@ -201,3 +201,77 @@ fn one_of_each_holds_for_the_changed_one_only() {
     assert_eq!(held[0]["n"], 1, "{card:#}");
     assert_eq!(card["review"]["findings"].as_array().unwrap().len(), 2);
 }
+
+const F1: &str = "orders-167-f1";
+
+fn column_of(w: &common::World, column: &str, tbl: &str, key: &str) -> String {
+    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+    let sql = format!("SELECT {column} FROM states WHERE tbl = ?1 AND key LIKE ?2");
+    db.query_row(&sql, [tbl, key], |row| row.get(0)).unwrap()
+}
+
+fn state_of(w: &common::World, tbl: &str, key: &str) -> String {
+    column_of(w, "state", tbl, key)
+}
+
+/// A recheck whose session settles the debated finding f1 agreed, then ends naming `found`: its end line and world
+/// (the PR's own move is in `debate_unread`).
+fn recheck_that_agrees(found: Vec<serde_json::Value>) -> (String, common::World) {
+    let (w, remote) = private::world();
+    let (_, file) = private::begin(&w, private::T1);
+    let first = json!({"findings": [private::finding("Rename it", json!({}))]});
+    assert_eq!(private::finish(&w, &file, &remote.head, first).code, 0);
+    let job = column_of(&w, "owner_job", "pr", "orders#167");
+    let by = format!("session:{job}");
+    let debate = [
+        "state",
+        "item",
+        "orders#167",
+        F1,
+        "debate",
+        "--by",
+        &by,
+        "--job",
+        &job,
+    ];
+    let run = private::prw(&w, private::T2, &debate);
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+
+    *w.now.borrow_mut() = private::T3.into();
+    let (_, file) = private::begin(&w, private::T3);
+    let words = [
+        "review",
+        "settle",
+        "orders",
+        "167",
+        F1,
+        "agreed",
+        "the fix is in the head",
+    ];
+    let settled = private::session(&w, &words);
+    assert_eq!(settled.code, 0, "{}{}", settled.out, settled.err);
+    assert_eq!(state_of(&w, "item", &format!("%{F1}")), "agreed");
+    let end = private::finish(&w, &file, &remote.head, json!({"findings": found}));
+    assert_eq!(end.code, 0, "{}", end.err);
+    (end.out, w)
+}
+
+/// The review agrees the fix is in the head it reads and leaves the finding out: it is done, and nothing is to fix.
+#[test]
+fn a_finding_agreed_in_a_pass_that_leaves_it_out_is_done() {
+    let (out, w) = recheck_that_agrees(vec![]);
+    assert!(out.ends_with("0 open finding(s)\n"), "{out}");
+    assert_eq!(state_of(&w, "item", &format!("%{F1}")), "done");
+}
+
+/// The review agrees with the finding and names it again: the fix is still owed, and the end line says which and why.
+#[test]
+fn a_finding_agreed_in_a_pass_that_names_it_again_stays_open_and_is_named() {
+    let again = private::finding("Rename it", json!({"earlier": F1}));
+    let (out, w) = recheck_that_agrees(vec![again]);
+    assert!(
+        out.ends_with(&format!("1 open finding(s): {F1} (Agreed)\n")),
+        "{out}"
+    );
+    assert_eq!(state_of(&w, "item", &format!("%{F1}")), "agreed");
+}

@@ -340,10 +340,14 @@ pub fn end(
         keep::note_put(ctx.conn, SUMMARY, key, &written.summary)?;
     }
     let open = items::open_findings(ctx, key)?;
-    let word = if open > 0 { "findings" } else { "nothing" };
+    let word = if open.is_empty() {
+        "nothing"
+    } else {
+        "findings"
+    };
     done::apply(ctx, key, word, &job)?;
     let how = runs::How::Finished {
-        findings: open as usize,
+        findings: open.len(),
     };
     let _ = runs::end(
         ctx,
@@ -357,6 +361,20 @@ pub fn end(
     );
     crate::view::write(ctx, state_dir)?; // after the done: the cards read the pass as ended
     Ok(format!(
-        "{key}: reviewed at {head}, {open} open finding(s)\n"
+        "{key}: reviewed at {head}, {} open finding(s){}\n",
+        open.len(),
+        named(&open)
     ))
+}
+
+/// The findings still open, each with its state, as the end line names them: ": f1 (Agreed), f2 (Open)".
+fn named(open: &[items::ItemRow]) -> String {
+    let each: Vec<String> = open
+        .iter()
+        .map(|row| format!("{} ({})", row.item, row.word))
+        .collect();
+    match each.is_empty() {
+        true => String::new(),
+        false => format!(": {}", each.join(", ")),
+    }
 }

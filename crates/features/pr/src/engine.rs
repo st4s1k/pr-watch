@@ -171,7 +171,7 @@ impl Ctx<'_> {
         // a finding of the private review is an item: it holds the PR in Fixing like a thread of yours
         picture.findings = picture
             .findings
-            .max(crate::items::open_findings(self, key)?);
+            .max(crate::items::open_findings(self, key)?.len() as u32);
         let debating = crate::debate::debating(self, key)?;
         picture.debating = u32::try_from(debating.len()).unwrap_or(u32::MAX);
         picture.debate_unread = debating.iter().any(|(_, unread)| *unread);

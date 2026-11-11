@@ -51,6 +51,12 @@ impl Record {
             None => repo_of_ticket_folder(&self.folder, &self.key),
         }
     }
+
+    /// True for a session that hears its PR's findings, comments and failing checks. A conflict session and a
+    /// failing-check session have one job each and hear none of them.
+    pub fn hears(&self) -> bool {
+        !matches!(self.kind, Kind::Conflict | Kind::Check)
+    }
 }
 
 /// The repo a ticket's checkout (`checkouts/tickets/<repo>-<KEY>`) is of; empty for any other folder.

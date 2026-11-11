@@ -10,9 +10,13 @@ use prw_core::wire::Failure;
 /// The live session that holds the PR: the fix session PR Watch started, or any other that took it. It is the only one
 /// that hears the PR's findings, comments and failing checks. A review session only reads: it never hears fix work
 /// and never holds the PR for it; a ticket's plan or build session has no PR of its own and hears none of it (its
-/// guard refuses every fix).
+/// guard refuses every fix). A conflict session and a failing-check session have one job each and hear none of it
+/// either (`Record::hears`): they still work on the PR (`record::worker_of_pr`), so the fix session waits for their end.
 pub fn holder(conn: &Connection, key: &str) -> Option<Record> {
-    record::worker_of_pr(conn, key).ok().flatten()
+    record::worker_of_pr(conn, key)
+        .ok()
+        .flatten()
+        .filter(Record::hears)
 }
 
 /// The note of the session you stopped telling a PR's work (key: the PR).

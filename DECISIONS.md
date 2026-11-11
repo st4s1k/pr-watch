@@ -6856,6 +6856,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   refused there names who holds the PR. A rebase or a conflict start refused at two checks in a row is in Health
   (`refused`). Why: on orders #195 the fix session waited for the rebase and the rebase waited for the fix session,
   and nothing listed it. The maintainer, 17:12: "I'm away so you're gonna figure out how to fix this".
+  Then (2026-11-11 19:40): a conflict session and a failing-check session never hear the PR's findings, comments or
+  failing checks, and Send finds no session in them. While one lives no fix session starts. The fix session starts,
+  or takes its conversation up again, at the first check after it ended. Why: on orders #195 the conflict session
+  was told a finding about the PR description after it had solved the conflict. Its `prw pr-edit` was refused, and
+  it lived on and held the review off. The item's "Expected", queued 19:03.
 - **What a PR needs to merge is prw's, in `prw-merge` (prw, 2026-10-30).** Ask for reviewers: once per PR, when prw first
   sees it with nobody asked (GitHub asked no person and no person reviewed), one person who reviewed the repo's PRs
   merged in the last 30 days, in turn by login; every PR of yours, a subtask's too. After a push, whoever's last review

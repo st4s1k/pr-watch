@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.358.10 · 2026-11-11
 
 ### An item's, a question's and a pass's moves are sent one typed way, part 3
 - **Changed** Nothing changes for you. Items, questions, passes and sessions move as before, and the stored rows

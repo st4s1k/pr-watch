@@ -1,4 +1,4 @@
-// The daily docs sweep's queue item (mod.rs queues it; the session: runner/ts/docsweep.ts). One docs item for every page that drifted
+// The daily docs sweep's queue item (mod.rs queues it; the session: sweep.rs). One docs item for every page that drifted
 // ("Docs sweep: <pages>.", S, M over 4 pages), a bullet per page with its drifts and its pictures to re-shoot in it. A page with a drift
 // lists every picture it shows for re-shooting, each at its size now, with the README-pictures tooling, never by hand. A page under dev/
 // is the tools': swept only when DEV_PAGES names it (the maintainer, 2026-10-27: "A named list"), its item in the tools lane. A page a
@@ -37,8 +37,8 @@ const RESHOOT: &str = "docs/development/make-screenshots.sh (themes.png: make-th
 const NEW: &str = "Docs sweep: ";
 const MANY: usize = 4; // pages: more is an M
 
-/// The dev pages the sweep also checks (the maintainer, 2026-10-27); every other page under dev/ stays out. runner/ts/docsweep.ts
-/// holds the same list for the session's task: change both or neither
+/// The dev pages the sweep also checks (the maintainer, 2026-10-27); every other page under dev/ stays out. The session's task names
+/// them too (sweep.rs)
 pub const DEV_PAGES: [&str; 4] = ["dev/README.md", "dev/specs/devboard.md", "dev/specs/model-effort-tree.md", "dev/runner/charter.md"];
 
 /// A page the sweep queues a fix for: one outside dev/, or a dev page on the list

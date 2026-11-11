@@ -1,4 +1,4 @@
-// What queue-add and inbox-take say about an item's text before they write it (the twins of queuefile.ts and queueadd.ts):
+// What queue-add and inbox-take say about an item's text before they write it (the twins of queuefile.ts and of what queueadd.ts was):
 // a bullet before the title dropped, why a text cannot be an item, whether it needs the maintainer's yes, its Queued line,
 // the error record an error item names, and the line that says the place. Pure: no file is read. The words of each refusal
 // are the ones node said.

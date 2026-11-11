@@ -26,14 +26,13 @@ export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight'
   // the ship of a built commit: its checks, the push and the release (the fifth; board-window/src/ship/ship.rs)
   'ship',
   // one runner session and the settings tool (the sixth; board-window/src/session/)
-  'session', 'settings'])
+  'session', 'settings',
+  // the groom and the docs sweep whole, with their sessions, and queue-add's fold question (the seventh; cmds/groomrun.rs,
+  // cmds/docsweep/sweep.rs, cmds/queuepropose.rs)
+  'groom', 'docsweep', 'queue-propose'])
 
-// The verbs of `groom` and `docsweep` that run in Rust; the ones that start a session (groom sweep, groom <queues|tools>, docsweep run,
-// docsweep start) stay here until parts 5 and 6
-const VERBS = { groom: ['turn', 'begin', 'drop', 'move', 'words', 'summary'], docsweep: ['begin', 'drift', 'picture', 'queue'] }
-
-// Whether `prw-dev run <name> <args>` runs this call (queuedir: every verb of it; groom and docsweep: the verbs above)
-export const handed = (name, args = []) => RUST.has(name) || (Object.hasOwn(VERBS, name) && VERBS[name].includes(args[0]))
+// Whether `prw-dev run <name> ...` runs this command, every verb of it
+export const handed = (name) => RUST.has(name)
 const LACKS = 75                                    // run-queue.sh's word for "the program has no such command"
 
 // Builds the program once, its words appended to state/prw-dev.log. <run>: spawnSync's shape (a test's stand-in)

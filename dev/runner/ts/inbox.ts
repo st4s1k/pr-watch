@@ -1,6 +1,6 @@
 // The queue a build starts from (it was run-queue.sh's apply_inbox and next_item): the inbox's new items put into the
 // queue folder (dev/queue/<lane>/; the queue's own commits there are the folder's, queuedir.mjs), the titles of the
-// items added (the groom looks at those: groom.ts), and what its builds are counted by. Pure: the runner's world comes
+// items added (the groom looks at those: board-window/src/cmds/groomrun.rs), and what its builds are counted by. Pure: the runner's world comes
 // in as an InboxWorld and a SaveWorld (the loop's fetch and main), the real ones from cli.mjs (buildworld.mjs).
 
 export type InboxWorld = {

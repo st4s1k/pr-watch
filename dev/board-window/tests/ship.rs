@@ -1,7 +1,7 @@
 // A built commit shipped (src/ship/ship.rs, the twin of runner/ts/ship.ts, with its checks syntax.rs, cargo.rs and covered.rs
 // and the tests batch each.rs) on a made-up world: the checks, one fix session for each that fails, the park when it still
 // fails, the push, the release and the item's mark. The last four run the real world: cargo's steps on a stand-in for cargo, a
-// fix session handed to a stand-in for node, bash -n on a real file, and a whole ship on a made-up clone with a bare origin.
+// fix session handed to a stand-in for the built program, bash -n on a real file, and a whole ship on a made-up clone with a bare origin.
 // Ported from runner/ts/tests/ship.test.mjs, shipeach.test.mjs, shipmark.test.mjs, covered.test.mjs and cargo.test.mjs.
 #[path = "common/queueworld.rs"]
 mod queueworld;
@@ -401,42 +401,48 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
     assert_eq!(run_cargo(&dir, &log, &dir.join("no-cargo"), &mut |run| run(), &mut |_| {}), ["cargo missing"]);
 }
 
-/// A stand-in for node: it says it runs .ts files, keeps its words in $CALLS, and writes a session's end where the part is told
-const NODE: &str = r#"#!/bin/sh
-if [ "$1" = -p ]; then echo strip; exit 0; fi
+/// A stand-in for the built program: it keeps its words in $CALLS, and writes a session's end where `run session` is told
+const PRW_DEV: &str = r#"#!/bin/sh
 printf '%s\n' "$@" > "$CALLS"
-if [ -e "$6" ]; then echo "over at the start" >> "$CALLS.seen"; else echo "no over file" >> "$CALLS.seen"; fi
-echo "by=$QUEUE_BY" >> "$CALLS.seen"
-printf '%s' '{"result":"READY fixed00 fix","answer":"/s/a.jsonl","limited":false,"offline":false,"login":false,"credit":false,"limitWait":{"seconds":1800,"again":"again in 30 min"},"model":"sonnet","stopped":false}' > "$4"
+end="$5"
+over=""
+while [ $# -gt 0 ]; do [ "$1" = --over ] && over="$2"; shift; done
+if [ -e "$over" ]; then echo "over at the start" >> "$CALLS.seen"; else echo "no over file" >> "$CALLS.seen"; fi
+echo "by=$QUEUE_BY loop=$PRW_SESSION_LOOP tools=$PR_WATCH_TOOLS" >> "$CALLS.seen"
+printf '%s' '{"result":"READY fixed00 fix","answer":"/s/a.jsonl","limited":false,"offline":false,"login":false,"credit":false,"limitWait":{"seconds":1800,"again":"again in 30 min"},"model":"sonnet","stopped":false}' > "$end"
 "#;
 
 #[test]
-fn a_fix_session_goes_to_nodes_part_and_its_end_is_read() {
-    let queueworld::World { tmp, q, .. } = queueworld::world("ship-session");
-    let (bin, calls, tools) = (tmp.join("bin"), tmp.join("calls.txt"), q.tools.clone());
+fn a_fix_session_starts_prw_dev_and_its_end_is_read() {
+    let queueworld::World { tmp, q, clone, .. } = queueworld::world("ship-session");
+    let (bin, calls, tools) = (q.tools.join("board-window/target/release"), tmp.join("calls.txt"), q.tools.clone());
     fs::create_dir_all(&bin).unwrap();
-    program(&bin.join("node"), NODE);
-    std::env::set_var("PATH", format!("{}:/usr/bin:/bin", bin.display())); // this test's process only (nextest: one each)
+    program(&bin.join("prw-dev"), PRW_DEV);
+    std::env::set_var("PATH", "/usr/bin:/bin"); // this test's process only (nextest: one each); no node
+    std::env::set_var("HOME", &tmp); // no app settings of this Mac: PR Watch's state folder is the app's own
     std::env::set_var("CALLS", &calls);
     std::env::remove_var("QUEUE_BY");
     let mut w = Real::on(q, lane("bugs"));
     w.loud = false;
     w.answer = "/s/answer".into();
-    let end = w.fix_session("Fix it.\nNow.", true, SHA, "", None);
+    let end = w.fix_session("Fix it in {TOOLS}.\nNow.", true, SHA, "", None);
     assert_eq!(end, SessionEnd { limit_seconds: 1800, limit_again: "again in 30 min".into(), ..ended("READY fixed00 fix", "sonnet") });
     let words = fs::read_to_string(&calls).unwrap();
     let words: Vec<&str> = words.split('\n').collect();
-    assert_eq!(words[..3], ["--no-warnings", &format!("{}/runner/ts/cli.mjs", tools.display()), "fix-session"]);
-    assert!(words[3].ends_with("/end.json") && words[5].ends_with("/over") && !Path::new(words[3]).exists(), "{words:?}");
-    assert_eq!(words[4..], ["retry", words[5], "/s/answer", "Fix it.", "Now.", ""]);
-
-    assert_eq!(fs::read_to_string(tmp.join("calls.txt.seen")).unwrap(), "no over file\nby=\n");
+    assert_eq!(words[..4], ["run", "session", "fix", clone.to_str().unwrap()]);
+    assert!(words[4].ends_with("/end.json") && words[9].ends_with("/over") && !Path::new(words[4]).exists(), "{words:?}");
+    assert_eq!(words[5..], [&format!("Fix it in {}.", tools.display()), "Now.", "--retry", "--over", words[9], "--started", "/s/answer", ""]);
+    let env = format!("by= loop={} tools={}\n", std::process::id(), tools.display());
+    assert_eq!(fs::read_to_string(tmp.join("calls.txt.seen")).unwrap(), format!("no over file\n{env}"));
 
     // its item ended before the session starts (queued when the ship began, gone now): the over file is there at the start,
-    // and the runner's name in the queue's lines does not reach the session
+    // and the runner's name in the queue's lines does not reach the session. No answer file: no --started
     std::env::set_var("QUEUE_BY", "the runner");
+    w.answer = String::new();
     w.fix_session("Fix it.", false, SHA, "A gone item.", Some("Its words at the start."));
-    assert_eq!(fs::read_to_string(tmp.join("calls.txt.seen")).unwrap(), "no over file\nby=\nover at the start\nby=\n");
+    assert_eq!(fs::read_to_string(tmp.join("calls.txt.seen")).unwrap(), format!("no over file\n{env}over at the start\n{env}"));
+    let words = fs::read_to_string(&calls).unwrap();
+    assert_eq!(words.split('\n').collect::<Vec<_>>()[5..], ["Fix it.", "--over", words.split('\n').nth(7).unwrap(), ""]);
 
     let cut = session_end(&json!({"result": "", "model": "claude-opus-5-5", "limited": true, "stopped": true, "limitWait": {"seconds": 61.2, "again": "again at 14:05"}}));
     assert_eq!(cut, SessionEnd { limited: true, stopped: true, limit_seconds: 62, limit_again: "again at 14:05".into(), ..ended("", "claude-opus-5-5") });

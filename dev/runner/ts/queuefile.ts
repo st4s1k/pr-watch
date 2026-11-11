@@ -11,7 +11,7 @@ export type Block = string[]
 export const TAG = /\*\((S|M|L|XL) · ([a-z-]+)\)\*/
 // a bold title: its closing ** never follows a space, as in Markdown (2026-10-15: the title 'begins with "- **" is
 // queued' was cut at its own "- **", and the runner built it twice)
-export const BOLD = '\\*\\*(.*?\\S)\\*\\*'
+const BOLD = '\\*\\*(.*?\\S)\\*\\*'
 
 // Its first <n> characters, as Python's [:n] counts them (a character beyond the BMP is one)
 export const cut = (text: string, n: number) => [...text].slice(0, n).join('')

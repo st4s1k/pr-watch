@@ -14,7 +14,7 @@
 //   --pauses <name>      the runner whose own Pause holds it, when it is not the lane's ("": none)
 use super::agy::Pool;
 use super::world::{Flags, Real};
-use super::{session, settingsline, Opts, Settings};
+use super::{second_look, session, settingsline, End, Opts, Settings};
 use std::path::Path;
 
 /// The words after `session`, for the help and a wrong call
@@ -77,10 +77,10 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
         return 2;
     };
     let mut w = Real::at(tools, Path::new(folder), a.flags);
-    let mut looks = 0;
+    let mut second = second_look();
     let mut over = || {
-        looks += 1;
-        (!a.over.is_empty() && Path::new(&a.over).exists()) || (a.no_wait && looks > 1)
+        let late = second(); // counted at every look
+        (!a.over.is_empty() && Path::new(&a.over).exists()) || (a.no_wait && late)
     };
     let settings = (a.model.is_some() || a.effort.is_some()).then(|| Settings { model: a.model.unwrap_or_default(), effort: a.effort.unwrap_or_default(), flows: String::new() });
     let opts = Opts { size: a.size, retry: a.retry, settings, plans: a.plans, before: a.before, ends: a.ends, over: Some(&mut over) };
@@ -92,6 +92,15 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
             1
         }
     }
+}
+
+/// One session of `task` named `label` in `dir`, for a command that runs in this process (the groom, the docs sweep, queue-add's
+/// fold question): the task's folders this clone's, the lane, the lock and the name in a lock from the environment, as `main`
+/// takes them
+pub fn start(tools: &Path, dir: &Path, task: &str, label: &str, opts: Opts) -> End {
+    let mut w = Real::at(tools, dir, Flags::default());
+    let task = w.fill(task);
+    session(&mut w, &task, label, opts)
 }
 
 /// `settings [lane] [--stage plan|build] [--size S|M|L|XL] | --job <key> | [lane|--job <key>] --source`: one line

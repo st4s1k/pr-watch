@@ -1,7 +1,8 @@
 // The words a runner session is told, word for word as node said them (they were in runner/ts/session.ts, screen.ts and
 // keepworking.ts): the workflows note, what a cut-off session reads when it goes on, the screen rule and its guard, and the
-// paragraphs a build or fix on a model that stops early ends with.
+// paragraphs a build or fix on a model that stops early ends with, and a prompt's folders filled in.
 use super::Settings;
+use std::path::Path;
 
 /// The words a build prompt gets when the dev board turned workflows on for this lane
 pub const WORKFLOWS_NOTE: &str = "WORKFLOWS ON, overrides step 4's \"No Workflow tool\" for the review only (the \
@@ -82,4 +83,16 @@ pub fn model_note(s: &Settings) -> String {
         "xhigh" | "max" => STOP_AND_REPORT.to_string(),
         _ => String::new(),
     }
+}
+
+/// A prompt as its session reads it (twin of `fillPrompt` in runner/ts/world.mjs, which the loops keep: change both or neither):
+/// {TOOLS} the tools root, {STATE_DIR} PR Watch's state folder, and each ../pr-watch-work/ the work folders beside the clone, or
+/// their full path when they are somewhere else (PR_WATCH_WORK, setup's link)
+pub fn fill_prompt(text: &str, tools: &Path, state_dir: &Path, work: &Path, repo: &Path) -> String {
+    const BESIDE: &str = "../pr-watch-work/";
+    let filled = text.replace("{TOOLS}", &tools.display().to_string()).replace("{STATE_DIR}", &state_dir.display().to_string());
+    if repo.parent().is_some_and(|around| around.join("pr-watch-work") == work) {
+        return filled;
+    }
+    filled.replace(BESIDE, &format!("{}/", work.display()))
 }

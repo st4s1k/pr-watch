@@ -1,7 +1,7 @@
 // The feature, bug and tests runners' loop (it was run-queue.sh's loop): one queue item at a time, item N+1 built on item N
 // while N ships beside it (one build and one ship at a time). Each pass: STOP, the usage gate, the lock on origin
 // (control/originlock.rs: one Mac builds), the inbox on the base (inbox.ts), the groom
-// after an add (groom.ts), the first item of the runner's list, the waits (waits.ts), one build session in
+// after an add (board-window/src/cmds/groomrun.rs), the first item of the runner's list, the waits (waits.ts), one build session in
 // ../pr-watch; READY ships it beside the next build (Rust's ship, board-window/src/ship/ship.rs, in a process of its own).
 // It ends when the queue is empty, at STOP, when an item does not move twice (inbox.ts's stateOf the same), or
 // after two parked items in a row; the bug runner and the tests runner wait for an item instead of ending. A session
@@ -41,7 +41,7 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   list: string                                      // its list: Queue (Bugs; the tests runner's own file's Queue)
   onMain(sha: string): boolean                      // the commit is already on origin/main (its item shipped)
   devTree(): void                                   // the build folder there (a worktree of ../pr-watch)
-  groom(list: string, added: string[]): Promise<unknown>   // the groom after an add (groom.ts)
+  groom(list: string, added: string[]): Promise<unknown>   // the groom after an add (cmds/groomrun.rs)
   turn(item: string): void                          // groom turn: the list's turn moves on past the item started
   subject(sha: string): string
   subjects(from: string, to: string): string[]      // the commit subjects after <from> up to <to>, oldest first

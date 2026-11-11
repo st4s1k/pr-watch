@@ -1,17 +1,18 @@
 // The ship's own world, read and written for real (they were the ship's entries of runner/ts/shipworld.mjs and parsefile.mjs;
 // twin of `bugsQueued` in bugswait.mjs and of the cargo lock in cargoworld.mjs, which node keeps: change both or neither): a commit's files from git, bash -n on a temp file, the fix folder, cargo
 // there under the one cargo lock (~/.cargo/prw-test.lock), the item in the runner's own queue folder, the Bugs queue's size on
-// origin/queue. The fix session is started through node's part (`cli.mjs fix-session`; the session itself is session/), and a
-// flaky test's item is node's still (`cli.mjs flaky-tests`).
+// origin/queue. The fix session is a process of the built program (`prw-dev run session`, session/), and a flaky test's item is
+// node's still (`cli.mjs flaky-tests`).
 use super::cargo::{run_cargo, rust_root, Run};
 use super::syntax::Parsed;
-use super::world::{give_up, Real};
+use super::world::{give_up, Real, BY_RUNNER};
 use super::{leftovers, mark, short, Commit, SessionEnd, ShipWorld, World, MAIN};
 use crate::cmds::{files, targetsweep, testsweep};
 use crate::control::stopworld::keep_work;
 use crate::queue::text::slug_of;
 use crate::queue::BRANCH;
 use crate::reader::items::same_title;
+use crate::session::world::filled;
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -68,7 +69,7 @@ pub fn parse_file(path: &str, text: &str, limit: Duration) -> Parsed {
     Parsed { ok: ended.flatten().flatten().is_some_and(|status| status.success()), said: words, timed_out: ended == Some(None) }
 }
 
-/// A fix session's end as node's `fix-session` part wrote it
+/// A fix session's end as `prw-dev run session` wrote it
 pub fn session_end(json: &Value) -> SessionEnd {
     let text = |value: &Value| value.as_str().unwrap_or("").to_string();
     let flag = |key: &str| json[key].as_bool().unwrap_or(false);
@@ -217,22 +218,28 @@ impl ShipWorld for Real {
         listed.stdout.lines().filter(|name| name.ends_with(".item") || name.ends_with(".json")).count()
     }
 
-    /// node's part `cli.mjs fix-session <end file> <first|retry> <over file> <answer file|-> <prompt>` runs the session (the
-    /// session code is node's until its slice); what it says shows on the pane as it comes. The item is looked at before the
-    /// part starts and every 30 s after: once it ended, the over file ends the session's wait to start. A part that failed
-    /// ends this ship
+    /// The session runs in the built program (`prw-dev run session fix <clone> <end file> <prompt> ...`, session/cmd.rs), a process
+    /// of its own beside this ship; what it says shows on the pane as it comes. The item is looked at before it starts and every
+    /// 30 s after: once it ended, the over file ends the session's wait to start. A session's process that failed ends this ship
     fn fix_session(&mut self, prompt: &str, retry: bool, sha: &str, title: &str, seen: Option<&str>) -> SessionEnd {
         let dir = temp_dir("pr-watch-fix");
         let (end, over) = (dir.join("end.json"), dir.join("over"));
-        let path = |file: &Path| file.display().to_string();
-        let answer = if self.answer.is_empty() { "-" } else { self.answer.as_str() };
-        let mut part = self.node_part(&["fix-session", &path(&end), if retry { "retry" } else { "first" }, &path(&over), answer, prompt]);
+        let mut part = Command::new(self.q.tools.join("board-window/target/release/prw-dev"));
+        part.args(["run", "session", "fix"]).arg(&self.q.repo).arg(&end).arg(filled(self, prompt));
+        part.args(retry.then_some("--retry")).arg("--over").arg(&over);
+        if !self.answer.is_empty() {
+            part.args(["--started", &self.answer]);
+        }
+        part.env("PR_WATCH_TOOLS", &self.q.tools).env("PRW_SESSION_LOOP", std::process::id().to_string()); // it ends itself once this ship is gone
+        if std::env::var("QUEUE_BY").is_ok_and(|by| by == BY_RUNNER) {
+            part.env_remove("QUEUE_BY"); // a session is no runner: this ship's name in the queue's lines does not reach it
+        }
         let look = |w: &mut Real| {
             if !over.exists() && mark::item_ended(w, sha, title, seen).is_some() {
                 let _ = fs::write(&over, "");
             }
         };
-        look(self); // node asks before every start
+        look(self); // before the start
         let status = part.spawn().ok().and_then(|mut child| loop {
             match ended_within(&mut child, LOOK) {
                 Some(ended) => break ended,
@@ -243,7 +250,7 @@ impl ShipWorld for Real {
         let _ = fs::remove_dir_all(&dir);
         match json.filter(|_| status.is_some_and(|status| status.success())) {
             Some(json) => session_end(&json),
-            None => give_up(&format!("the fix session's part failed in node ({})", status.and_then(|s| s.code()).map_or("no exit status".to_string(), |code| code.to_string()))),
+            None => give_up(&format!("the fix session's part failed in prw-dev ({})", status.and_then(|s| s.code()).map_or("no exit status".to_string(), |code| code.to_string()))),
         }
     }
 }

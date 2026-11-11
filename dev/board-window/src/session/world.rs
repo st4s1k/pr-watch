@@ -11,9 +11,10 @@
 // never logged, never written. An Antigravity session gets no input and no key.
 use super::agy::{self, pool_name, quota_of, Pool, Quota};
 use super::ends::login_end;
-use super::{guard_settings, mcp_without, settings_of, settingsline, Settings, World};
+use super::{fill_prompt, guard_settings, mcp_without, settings_of, settingsline, Settings, World};
 use crate::cmds::{files, healthcheck, switches, testsweep, usage};
 use crate::control::{holds, id_of, start::STOPPED};
+use crate::devchat::NAME as DEV_CHAT;
 use crate::progress::lines::hm;
 use crate::reader::doctors::LANES;
 use crate::reader::lanes::REFACTOR2;
@@ -34,7 +35,6 @@ use std::time::Duration;
 
 const PROBE_LIMIT: Duration = Duration::from_secs(90); // what the login probe has to answer
 const BIN_DIRS: [&str; 4] = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]; // fixed folders, never the PATH
-const DEV_CHAT: &str = "pr-watch-dev";
 
 /// What the caller's flags say of this world: another queue.log tag than the lane's (the watchdog's), another runner whose
 /// Pause holds it (none: ""), and the file that gets each answer file's path
@@ -89,6 +89,41 @@ fn end_with_parent() {
     }
 }
 
+/// PR Watch's own state folder, as the installed app's settings name it (state_dir, its ~ the home; none named: the app's own).
+/// Twin of `appStateDir` in runner/ts/world.mjs
+pub fn app_state_dir(home: &Path) -> PathBuf {
+    let app = home.join("Library/Application Support/PR Watch");
+    let config: Option<Value> = fs::read_to_string(app.join("config.json")).ok().and_then(|text| serde_json::from_str(&text).ok());
+    match config.as_ref().and_then(|config| config["state_dir"].as_str()).filter(|named| !named.is_empty()) {
+        Some("~") => home.to_path_buf(),
+        Some(named) => named.strip_prefix("~/").map_or_else(|| PathBuf::from(named), |rest| home.join(rest)),
+        None => app.join("state"),
+    }
+}
+
+/// `text` with the folders of the ship's clone in it: a session's task, a ship's fix prompt
+pub fn filled(ship: &Ship, text: &str) -> String {
+    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+    fill_prompt(text, &ship.q.tools, &app_state_dir(&home), &ship.work, &ship.q.repo)
+}
+
+/// A message to the dev chat, through node (`cli.mjs tell`: the code that sends it is node's): why it was not reached, none when
+/// it was. The part prints that why and nothing else
+pub fn tell_dev(ship: &Ship, text: &str) -> Option<String> {
+    let ran = ship.node_part(&["tell", DEV_CHAT, text]).stdin(Stdio::null()).stderr(Stdio::null()).output();
+    match ran {
+        Err(why) => Some(format!("node did not run: {why}")),
+        Ok(out) => {
+            let said = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            match (said.is_empty(), out.status.success()) {
+                (false, _) => Some(said),
+                (true, true) => None,
+                (true, false) => Some(format!("the tell part failed in node (exit {})", out.status.code().map_or("none".to_string(), |code| code.to_string()))),
+            }
+        }
+    }
+}
+
 impl Real {
     /// The world of this tools folder for a session in `dir`: the lane from LANE, BUILDER and WHO, the lock from HELD
     pub fn at(tools: &Path, dir: &Path, flags: Flags) -> Real {
@@ -123,9 +158,14 @@ impl Real {
         when::ends(Timestamp::from_second(until).unwrap_or(now), now, &TimeZone::system(), "at ")
     }
 
-    /// A message to the dev chat, through node (`cli.mjs tell`): the session code that sends it is node's
+    /// A message to the dev chat; one not reached is left at that
     fn tell(&self, text: &str) {
-        let _ = self.ship.node_part(&["tell", DEV_CHAT, text]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+        let _ = tell_dev(&self.ship, text);
+    }
+
+    /// A task as its session reads it: this clone's tools, state and work folders in it (texts.rs's `fill_prompt`)
+    pub fn fill(&self, text: &str) -> String {
+        filled(&self.ship, text)
     }
 
     fn append(path: &str, text: &str) {

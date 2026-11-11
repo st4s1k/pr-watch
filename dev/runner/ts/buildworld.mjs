@@ -1,6 +1,6 @@
 // The build loop's world (runner/ts/buildloop.ts and inbox.ts), read and written for real: git in ../pr-watch and its
 // build folder; the queue folder (dev/queue/<lane>/, queuedir.mjs) with the tools inbox-take and groom; the usage
-// tool's gate; the daily groom (groomworld.mjs); a build session in ../pr-watch; the ship
+// tool's gate; the groom after an add (sessionworld.mjs's groomPart); a build session in ../pr-watch; the ship
 // beside the next build, in a node of its own; the replay and the park (shipworld.mjs); what the build folder has
 // uncommitted kept on a branch before each build (keepwork.mjs). Its folders and its
 // STOP file: world.mjs's folders(); what else the lane has of its own (its list and queue folder) from LANE.
@@ -16,8 +16,6 @@ import { order } from '../../devboard/hooks/reader/order.ts'
 import { takenBy } from './builders.ts'
 import { nextestFilter } from './cargo.ts'
 import { CARGO } from './cargoworld.mjs'
-import { groomOn } from './groom.ts'
-import { groomWorld } from './groomworld.mjs'
 import { partFile } from './names.ts'
 import { keepWork } from './keepwork.mjs'
 import { laneMark } from './lanestate.mjs'
@@ -31,7 +29,7 @@ import { doneIds, partTexts } from './item.mjs'
 import { added as addedFiles, titleOf } from './queuedir.ts'
 import { replay } from './rebase.ts'
 import { rustRoot } from './rustroot.mjs'
-import { sessionIn } from './sessionworld.mjs'
+import { groomPart, sessionIn } from './sessionworld.mjs'
 import { shipWorld } from './shipworld.mjs'
 import { failingOf } from './testbatch.ts'
 import { testsSection } from './testrules.ts'
@@ -136,7 +134,7 @@ export function buildWorld(f, shipHow = undefined) {
     devTree: () => {
       if (!isDir(f.dev)) git(f.repo, 'worktree', 'add', '-q', '--detach', f.dev, 'origin/main')
     },
-    groom: testfix ? async () => {} : (list, added) => groomOn(groomWorld(f, 'queues'), list, folderAdded.splice(0)),
+    groom: testfix ? async () => {} : (list) => groomPart(f, 'queues')(list, folderAdded.splice(0)),
     // the hand-dropped items, into the queue folder
     applyInbox: () => {
       toolLogged(f.log, 'inbox-take', fl)

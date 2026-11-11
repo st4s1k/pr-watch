@@ -15,8 +15,6 @@ import { takeCargoLock } from './cargoworld.mjs'
 import { runWithRerun } from './checkparts.mjs'
 import { pageTests } from './covered.ts'
 import { clashWorld } from './clashworld.mjs'
-import { groomOn } from './groom.ts'
-import { groomWorld } from './groomworld.mjs'
 import { tellSession } from './flowworld.mjs'
 import { hold } from './hold.ts'
 import { doneIds, filesIn, onceTo, partTexts } from './item.mjs'
@@ -26,7 +24,7 @@ import { partFile } from './names.ts'
 import { notesToMain } from './notesworld.mjs'
 import { planWorld } from './planworld.mjs'
 import { added, firstOf, titleOf, unreadable } from './queuedir.ts'
-import { sessionIn } from './sessionworld.mjs'
+import { groomPart, sessionIn } from './sessionworld.mjs'
 import { passWorld, vipWorld } from './waitsworld.mjs'
 import { bugWorld, firstLine, git, gitOk, gitOut, intoLog, isDir, ownEnv, quietGit, readText, runInto, tool, toolLogged }
   from './world.mjs'
@@ -122,7 +120,7 @@ export function toolsWorld(f) {
     },
     vipDone: (name) => vip.vipDone(stem(name)),
     unreadLine: () => unreadable(files()),
-    groom: (added) => groomOn(groomWorld(f, 'tools'), 'tools', added),
+    groom: (added) => groomPart(f, 'tools')('tools', added),
     oldInbox: () => {                               // the old tools inbox: files sessions still write there
       const dir = join(t, 'inbox', 'tools')
       return (isDir(dir) ? readdirSync(dir) : []).filter((n) => n.endsWith('.item')).sort()

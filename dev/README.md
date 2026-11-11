@@ -210,7 +210,8 @@ the personal and company strings of `tests/strings.sh` put out of it (`board-win
 A need is `Needs: item <id> done`. `Needs: item <id>#<N> done` waits for part N of an item built in parts.
 `queue-add` refuses an N above the item's parts. A need on the whole item beside it wins.
 
-After the add is saved, queue-add runs `run-queue.sh queue-propose`, which asks one short Sonnet session a question (the session runs in Rust, `prw-dev run session --no-wait`). Does the new item fold with the queued
+After the add is saved, queue-add asks one short Sonnet session a question. The question runs in Rust, in queue-add's own
+process (`prw-dev run queue-propose`, `board-window/src/cmds/queuepropose.rs`), and a Pause is not waited for. Does the new item fold with the queued
 items of its lane that name the same files? A building item is left out. It prints "queued alone", or the fold it proposes
 and the command for the maintainer's yes. That command is `run-queue.sh queuedir fold <lane> <size> "<title>" <id> <id>...`.
 It writes one new item with the parts' text files in order and the earliest queued time. The needs on a part move to the
@@ -250,7 +251,8 @@ each look (the checks at most hourly and when the queue changed, `runner/ts/groo
 at every look, and a failed one waits an hour unless the queue changed. It brings back `later` or `parked` items with met needs by the groom while a lane holds under 5 items, bugs first. It also starts a
 down runner whose lane holds an item unless you stopped, paused or switched it off. It also pins the head of a stuck lane's chain first in its own lane (`queuedir pin`, once: not when it is pinned, alone in its lane or building), with one `queue.log` line and one `pr-watch-dev` message. It tells `queue.log` and
 `pr-watch-dev` in one message. When the tick says a sweep is due, `run-queue.sh
-groom sweep` starts in a tmux session of its own. `prw-dev run groom-check sweep off` pauses the model sweeps and `sweep on` turns them back on. The pause is `sweeps_off` in `state/groom-check.json`, and the Run now press still runs one. One Opus session reads the list the Rust command built. A short one runs once
+groom sweep` starts in a tmux session of its own. The groom session runs in Rust (`board-window/src/cmds/groomrun.rs`): the sweep,
+and the groom after an add, which a runner's loop starts as `groom <queues|tools> <list> <title>...`. `prw-dev run groom-check sweep off` pauses the model sweeps and `sweep on` turns them back on. The pause is `sweeps_off` in `state/groom-check.json`, and the Run now press still runs one. One Opus session reads the list the Rust command built. A short one runs once
 a day (DECISIONS gained a title or a flag is new) and every live item once a week.
 Every sweep carries one line for each later or parked item and a count of queued items per lane. A line gives size, kind, age,
 each need and whether it is done, and why the item waits. The session moves items itself with `run-queue.sh groom`.
@@ -274,7 +276,8 @@ images docs etc") runs once a day. The watchdog starts one short session in `pr-
 that checks the pages the new releases touch. Its Run now button in the Jobs table runs `docsweep start`. It changes
 nothing itself, and each drift becomes one docs item. Only four dev pages are swept: this page, `specs/devboard.md`,
 `specs/model-effort-tree.md` and `runner/charter.md`. Their item goes to the tools lane. The list is `DEV_PAGES`, in
-`board-window/src/cmds/docsweep/item.rs` and in `runner/ts/docsweep.ts`: change both or neither.
+`board-window/src/cmds/docsweep/item.rs`. The sweep runs in Rust (`docsweep run`, `board-window/src/cmds/docsweep/sweep.rs`);
+node keeps only the watchdog's look that starts it (`runner/ts/docsweep.ts`).
 
 ## The API credit (2026-10-21)
 
@@ -334,7 +337,7 @@ waits only (the usage gate and Bugs). Your Pause, Pause here, Stop and a red hea
 `vip` and `unvip` are in `board-window/src/queue/vip.rs`, the loop's side in `runner/ts/vip.ts`.
 The shipping is in `board-window/src/ship/`: the ship of a built commit with its checks (`ship`), a park and a release
 by hand and the doctor's push (`park`, `release` and `push`). The loop's side is in `runner/ts/`. A check that fails
-starts node's `fix-session` part for the fix session. A push that clashes with main starts node's `replay` part for
+starts `prw-dev run session` for the fix session, a process of its own. A push that clashes with main starts node's `replay` part for
 the short session that settles it.
 
 A VIP waits for the items it needs. Each item it needs counts as VIP too, all the way down, in any lane (the maintainer,

@@ -44,7 +44,7 @@ pub(crate) fn cut(text: &str) -> String {
     }
 }
 
-/// `prw open`: the open items of the PR and the open comments of teammates, one line each.
+/// `prw open`: the open items of the PR and the comments of teammates that wait for an answer, one line each.
 pub fn open(ctx: &Ctx, key: &str) -> Result<String, Failure> {
     let kept = PullRequest::load(ctx, key)?.into_kept();
     let picture = ctx.picture(key)?;
@@ -58,7 +58,7 @@ pub fn open(ctx: &Ctx, key: &str) -> Result<String, Failure> {
             }
         }
     }
-    for thread in &picture.threads {
+    for thread in &message::unanswered(&picture.threads) {
         lines.push_str(&format!(
             "{} comment by {} at {} on {}:{}: {}\n",
             thread.id,

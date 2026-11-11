@@ -437,3 +437,127 @@ fn a_conflict_session_never_hears_a_pr_s_findings_and_the_fix_session_starts_onc
         "the fix session started once the conflict session ended"
     );
 }
+
+/// The state of item `id` of PR 167.
+fn item_state(w: &World, id: &str) -> String {
+    let list = w.s.prw(&["state", "list", "item", "--json"]).json();
+    list["states"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|kept| kept["key"] == format!("orders#167/{id}"))
+        .unwrap_or_else(|| panic!("no item {id}: {list}"))["state"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+#[test]
+fn an_agreed_finding_whose_fix_is_in_the_pushed_head_is_settled_fixed_with_nothing_staged() {
+    let (w, remote) = staged_world();
+    let job = kept(&w.s, "orders#167")["job"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    for event in ["found", "agree"] {
+        let by = if event == "found" { "app" } else { "session" };
+        let mut item = vec![
+            "state",
+            "item",
+            "orders#167",
+            "f1",
+            event,
+            "--by",
+            by,
+            "--job",
+            &job,
+        ];
+        if event == "found" {
+            item.extend(["--kind", "finding"]);
+        }
+        let run = w.s.prw(&item);
+        assert_eq!(run.code, 0, "{event}: {}", run.err);
+    }
+    // the finding is all that is left: GitHub has no finding and no comment that waits
+    let only = json!({"ticket": "ORD-5", "findings": 0, "threads": [], "teammate_comments": 0});
+    send(&w.s, vec![picture(&remote.head, only)]);
+    assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+    let folder = w.folder("fix");
+    let flags = [
+        "--repo",
+        "orders",
+        "--pr",
+        "167",
+        "--ticket",
+        "ORD-5",
+        "--folder",
+        folder.to_str().unwrap(),
+    ];
+    w.start("fix", "fix", &flags);
+    let checkout = w.s.prw(&["checkout", "orders", "167"]);
+    assert_eq!(checkout.code, 0, "{}", checkout.err);
+    let worktree = std::path::PathBuf::from(checkout.out.trim());
+    let fixed = |why: &str| {
+        w.s.prw(&[
+            "settled",
+            "orders",
+            "167",
+            "f1",
+            "fixed",
+            why,
+            "--folder",
+            worktree.to_str().unwrap(),
+        ])
+    };
+
+    // each refusal on the way names the word
+    let disputed =
+        w.s.prw(&["settled", "orders", "167", "f1", "no-change", "It is in."]);
+    assert_ne!(disputed.code, 0);
+    assert!(
+        disputed.err.contains("prw settled <id> fixed"),
+        "{}",
+        disputed.err
+    );
+    let nothing = w.s.prw(&["fixes-staged", "orders", "167"]);
+    assert_ne!(nothing.code, 0);
+    assert!(
+        nothing.err.contains("prw settled <id> fixed"),
+        "{}",
+        nothing.err
+    );
+    // a change that is not staged is no fix in the head
+    std::fs::write(worktree.join("b.txt"), "half a fix\n").unwrap();
+    let dirty = fixed("Half.");
+    assert_ne!(dirty.code, 0);
+    assert!(dirty.err.contains("nothing is staged"), "{}", dirty.err);
+    common::gitworld::git(&w.s, &worktree, &["checkout", "b.txt"]);
+
+    let said = fixed("Already in the pushed head.");
+    assert_eq!(said.code, 0, "{}", said.err);
+    assert_eq!(item_state(&w, "f1"), "fixed_locally");
+    let run = w.s.prw(&["fixes-staged", "orders", "167", "--json"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert_eq!(run.json()["outcome"], "no_push");
+    assert_eq!(item_state(&w, "f1"), "pushed", "the review reads it next");
+    assert_ne!(kept(&w.s, "orders#167")["state"], "fixing");
+    assert_eq!(remote.branch_head(&w.s), remote.head, "nothing was pushed");
+}
+
+#[test]
+fn prw_open_lists_only_the_comments_that_wait_for_an_answer() {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    let threads = json!([
+        {"id": "t-1", "by": "ann", "name": "Ann", "path": "b.txt", "line": 1, "body": "why?", "answered": true},
+        {"id": "t-2", "by": "bob", "name": "Bob", "path": "b.txt", "line": 2, "body": "and this?"},
+    ]);
+    send(
+        &w.s,
+        vec![picture(&remote.head, json!({"threads": threads}))],
+    );
+    let open = w.s.prw(&["open", "orders", "167"]);
+    assert_eq!(open.code, 0, "{}", open.err);
+    assert!(open.out.contains("t-2 comment by Bob"), "{}", open.out);
+    assert!(!open.out.contains("t-1"), "{}", open.out);
+}

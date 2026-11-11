@@ -1,7 +1,7 @@
 // The tools runner (it was runner/tools-runner.sh; tmux pr-watch-tools-runner, LANE=tools; the maintainer, 2026-10-07:
 // "I hoped it would be automated", then a third runner, "tool runner"): the tools' own queue (the item files of
 // dev/queue/tools/, queuedir.mjs) built by itself, one item at a time, beside the feature and bug runners. Each pass: the clone takes main when it can
-// (toolsland.ts's settleLive), STOP-tools, the usage gate, the lock on origin, the groom after an add (groom.ts: the
+// (toolsland.ts's settleLive), STOP-tools, the usage gate, the lock on origin, the groom after an add (board-window/src/cmds/groomrun.rs: the
 // files that came since the last look); then its first file by the queue rule: a fresh
 // worktree of the repo at main on branch tools/<slug> (../pr-watch-work/tools),
 // a plan session for an item of size M or larger, then one build session there (runner/prompt-tools.md, the lane's
@@ -20,7 +20,7 @@ export const AGAIN_WAIT = 1800                      // seconds before the same i
 export type ToolsWorld = LandWorld & PassWorld & Pick<PlanWorld, 'planFile'> & {
   agyOn(): boolean                                  // the lane runs on Antigravity (settings <lane> --source): the usage
                                                     // gate is not asked, its builds spend none of the Claude week
-  groom(added: string[]): Promise<unknown>          // the groom after an add to the tools' queue (groom.ts)
+  groom(added: string[]): Promise<unknown>          // the groom after an add to the tools' queue (cmds/groomrun.rs)
   turn(item: string): void                          // groom turn: the queue's turn moves on past the item started
   firstItem(): { name: string; title: string; text: string }   // the first file of the queue folder by the queue rule: its
                                                     // name, bold title and whole text (queuedir.ts); all '' when none

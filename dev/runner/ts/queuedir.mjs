@@ -23,9 +23,7 @@ import { exactNames, noDots, titleOf } from './queuedir.ts'
 import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
 import { fromText, isRefused, LANES } from '../../devboard/hooks/reader/item.ts'
-import { startItem } from '../../devboard/hooks/reader/lanes.ts'
 import { builtOf, needOf, partFault } from '../../devboard/hooks/reader/needwait.ts'
-import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
 import { filesIn, oldIds, onceTo, pairsIn, relOf, sayTo, writePair } from './item.mjs'
 import { PLAN_PREFIX, planOf } from './planworld.mjs'
 import { folders } from './world.mjs'
@@ -218,22 +216,6 @@ export function shippedShas(lane, title) {
   return log.flatMap((s) => {
     const m = /^done: (.+) \(([0-9a-f]+)\)$/.exec(s)
     return m && noDots(m[1]) === noDots(title) ? [m[2]] : []
-  })
-}
-
-// True when the lane's last "start: " line names the item titled <title> (its builder is on it now, or was when it ended with
-// the item still queued); a lane has one builder, the Refactor lane two
-export function isBuilding(lane, title) {
-  let lines
-  try {
-    lines = readFileSync(f.log, 'utf8').split('\n')
-  } catch {
-    return false
-  }
-  const tags = RUNNERS.filter((r) => r.folder === lane).flatMap((r) => (r.id === 'refactor' ? [r.tag, '[refactor 2] '] : [r.tag]))
-  return tags.some((tag) => {
-    const start = lines.findLast((l) => l.slice(17).startsWith(`${tag}start: `))
-    return start !== undefined && noDots(startItem(start)) === noDots(title)
   })
 }
 

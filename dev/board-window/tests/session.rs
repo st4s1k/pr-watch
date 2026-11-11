@@ -8,8 +8,9 @@ mod sessionkit;
 use jiff::Timestamp;
 use prw_dev::session::agy::{agy_args, agy_model, pools_of, quota_of, refusal_line, refusal_until, refused, tokens_line, Pool, Quota, AGY_GOES_ON};
 use prw_dev::session::ends::{background_stopped, credit_gone, fable_limited, limit_line, limit_wait, limited, login_end, no_reset, offline, reset_of, LimitWait};
+use prw_dev::session::world::app_state_dir;
 use prw_dev::session::{
-    claude_args, cut_off_prompt, guard_settings, mcp_without, model_note, result_of, retry, session, session_name, settings_of, stage_of, End, Opts, Settings, BACKGROUND_PROMPT,
+    claude_args, cut_off_prompt, fill_prompt, guard_settings, mcp_without, model_note, result_of, retry, session, session_name, settings_of, stage_of, End, Opts, Settings, BACKGROUND_PROMPT,
     NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOTE,
 };
 use serde_json::{json, Value};
@@ -559,4 +560,29 @@ fn a_refusal_names_its_wait() {
     let with_flash = format!("{out}Gemini Models\tWeekly Limit Remaining\t98%\t2026-11-11T00:00:00Z\nGemini Models\tFive Hour Limit Remaining\t99%\t2026-11-04T08:00:00Z\n");
     assert_eq!(quota_of(&read("2026-11-04T03:43:00Z", &with_flash), Pool::Flash, now).map(|q| q.percent), Some(98)); // Flash has its own family (2026-11-08)
     assert_eq!(quota_of(&read("2026-11-04T03:43:00Z", &with_flash), Pool::Gemini, now).map(|q| q.percent), Some(5));
+}
+
+#[test]
+fn the_prompt_gets_its_tools_state_and_work_folders() {
+    use std::path::Path;
+    let text = "Run {TOOLS}/run-queue.sh and {TOOLS}/x; read {STATE_DIR}/skills; build in ../pr-watch-work/dev, fix in ../pr-watch-work/fix.";
+    let (tools, repo, state) = (Path::new("/c/pr-watch/dev"), Path::new("/c/pr-watch"), Path::new("/h/.pr-watch"));
+    let beside = fill_prompt(text, tools, state, Path::new("/c/pr-watch-work"), repo);
+    assert_eq!(beside, "Run /c/pr-watch/dev/run-queue.sh and /c/pr-watch/dev/x; read /h/.pr-watch/skills; build in ../pr-watch-work/dev, fix in ../pr-watch-work/fix.");
+    // the work folders somewhere else (setup's link to pr-watch-work.noindex, PR_WATCH_WORK): their full path
+    let linked = fill_prompt(text, tools, state, Path::new("/c/pr-watch-work.noindex"), repo);
+    assert!(linked.ends_with("build in /c/pr-watch-work.noindex/dev, fix in /c/pr-watch-work.noindex/fix."), "{linked}");
+
+    // PR Watch's state folder: the one its settings name (~ is the home), else the app's own
+    let home = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("session-home-{}", std::process::id()));
+    let app = home.join("Library/Application Support/PR Watch");
+    std::fs::create_dir_all(&app).unwrap();
+    assert_eq!(app_state_dir(&home), app.join("state"));
+    std::fs::write(app.join("config.json"), r#"{"state_dir": "~/.pr-watch"}"#).unwrap();
+    assert_eq!(app_state_dir(&home), home.join(".pr-watch"));
+    std::fs::write(app.join("config.json"), r#"{"state_dir": "/elsewhere/~"}"#).unwrap();
+    assert_eq!(app_state_dir(&home), Path::new("/elsewhere/~"));
+    std::fs::write(app.join("config.json"), r#"{"state_dir": ""}"#).unwrap();
+    assert_eq!(app_state_dir(&home), app.join("state"));
+    let _ = std::fs::remove_dir_all(&home);
 }

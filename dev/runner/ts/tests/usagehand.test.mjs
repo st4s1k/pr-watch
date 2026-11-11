@@ -1,6 +1,6 @@
 // cli.mjs hands a Rust tool's words to the program (runner/ts/rusttool.mjs: prw-dev run <name>), so the runners' gate ask and the
 // hooks change nothing: the program gets the words and its exit status is this one's; a program that lacks the command (75) is
-// built once and asked again, except for `usage`, which never builds. groom and docsweep go over only for the verbs Rust runs.
+// built once and asked again, except for `usage`, which never builds. groom and docsweep go over whole, with the verbs that start a session.
 //   node --test runner/ts/tests/usagehand.test.mjs
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -49,12 +49,9 @@ test('a program that lacks the command (75) is built once and asked again; usage
   assert.deepEqual(never.map(([program]) => program), ['prw-dev'])   // no build: the gate's ask holds a lock
 })
 
-test('groom and docsweep are handed over for their list and record verbs, not for the ones that start a session', () => {
-  for (const [name, verb] of [['groom', 'turn'], ['groom', 'begin'], ['groom', 'drop'], ['groom', 'move'], ['groom', 'words'], ['groom', 'summary'],
-    ['docsweep', 'begin'], ['docsweep', 'drift'], ['docsweep', 'picture'], ['docsweep', 'queue']]) assert.ok(handed(name, [verb, 'x']), `${name} ${verb}`)
-  for (const [name, ...args] of [['groom', 'sweep'], ['groom', 'queues'], ['groom', 'tools'], ['groom', '--help'], ['groom'], ['docsweep', 'run', '--now'],
-    ['docsweep', 'start']]) assert.ok(!handed(name, args), `${name} ${args.join(' ')}`)
-  assert.ok(handed('queuedir', ['sync']) && handed('usage'))   // a whole command, whatever its words
+test('groom, docsweep and the fold question are handed over whole, with the verbs that start a session', () => {
+  for (const name of ['groom', 'docsweep', 'queue-propose', 'queuedir', 'usage']) assert.ok(handed(name), name)
+  assert.ok(!handed('watch') && !handed('errorwatch') && !handed('loop'))   // node's still
 })
 
 test('the runners\' switches, the starts and the stops are handed over', () => {

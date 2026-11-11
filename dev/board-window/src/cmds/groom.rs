@@ -1,5 +1,5 @@
 // `run-queue.sh groom <verb> ...`: the queues kept in order by themselves (the maintainer, 2026-10-07: "you can even groom the queue"). The
-// twin of what runner/ts/tools/groom.mjs and groomsort.ts did for these six verbs; the order itself is reader/order.rs.
+// twin of what runner/ts/tools/groom.mjs and groomsort.ts were; the order itself is reader/order.rs, the session groomrun.rs.
 //
 //   groom turn <folder> <queue|bugs> <title>   a runner started that item: its list's turn moves on past it (not for a pinned, an S docs
 //                                          or a 3-day item); the queue folder's items are the list, its name the turn's key
@@ -16,11 +16,16 @@
 //                                          tag, needs and Confirmed lines stay
 //   groom summary <queues|tools|all>       what that scope's session did, in one line for queue.log
 //
-// `groom sweep` and `groom <queues|tools>` start a session: node runs them until parts 5 and 6 (runner/ts/tools/groom.mjs).
+//   groom sweep                            the model sweep, when groom-check says one is due (the watchdog starts it)
+//   groom <queues|tools> [<Queue|Bugs|Refactor|tools> <title>...]
+//                                          the groom session for what is wanted, with the titles a runner just added to that list
+//                                          (nothing wanted: none)
+//
 // state/groom.json: {"at": ISO, "dropped": [{list, title, why, to}], "changed": [{list, title, why, to}]}; to of a drop: "later", "deleted"
 // or "left"; of a change: "queued", "later" or "reworded". state/queue-turns.json: {"app": 0, "bugs": 0, ...}: each list's next slot of
 // the six (S S S M M L).
 use super::files::{object, update_record, with_lock};
+use super::groomrun::{groom_on, real, sweep_on};
 use super::told::{failed, print, said, Told};
 use crate::queue::checks::py_repr;
 use crate::queue::pair::pairs_in;
@@ -31,10 +36,8 @@ use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::Path;
 
-/// The verbs this runs; node runs the others (the ones that start a session)
-pub const VERBS: [&str; 6] = ["turn", "begin", "drop", "move", "words", "summary"];
-pub const ARGS: &str = "turn <folder> <queue|bugs> <title> | begin <queues|tools|all> | drop <queue|bugs|refactor|tools> <title start> <why> | move <queue|bugs|refactor|tools> <title start> <queued|later> <why> | words <queue|bugs|refactor|tools> <title start> <file> | summary <queues|tools|all>";
-pub const HELP: &str = "the queues kept in order by themselves (the maintainer, 2026-10-07: \"you can even groom the queue\"). turn: a runner started that item, its list's turn moves on. begin: a groom session starts. drop: it drops an item it proved shipped or there twice. move: a later or parked item back to the queue, or a queued one to later. words: an item's text rewritten from a file. summary: what the session did, in one line for state/queue.log. (sweep and <queues|tools> start a session: run-queue.sh runs them.)";
+pub const ARGS: &str = "turn <folder> <queue|bugs> <title> | begin <queues|tools|all> | drop <queue|bugs|refactor|tools> <title start> <why> | move <queue|bugs|refactor|tools> <title start> <queued|later> <why> | words <queue|bugs|refactor|tools> <title start> <file> | summary <queues|tools|all> | sweep | <queues|tools> [<Queue|Bugs|Refactor|tools> <title>...]";
+pub const HELP: &str = "the queues kept in order by themselves (the maintainer, 2026-10-07: \"you can even groom the queue\"). turn: a runner started that item, its list's turn moves on. begin, <queues|tools>: a groom session starts, or runs (with the titles a runner just added to that list). sweep: the model sweep, when one is due. drop: it drops an item it proved shipped or there twice. move: a later or parked item back to the queue, or a queued one to later. words: an item's text rewritten from a file. summary: what the session did, in one line for state/queue.log.";
 
 /// The lists a groom session names, by their state names
 const LISTS: [&str; 4] = ["queue", "bugs", "refactor", "tools"];
@@ -247,11 +250,24 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
         ("move", 5, _) if list => moved(q, word(1), word(2), word(3), word(4)),
         ("words", 4, _) if list => reworded(q, word(1), word(2), word(3)),
         ("summary", 2, Some(lists)) => said(format!("{}\n", summary(&object(&record_of(q)), lists))),
-        _ => failed(2, format!("usage: run-queue.sh groom {ARGS} | sweep | <queues|tools>")),
+        _ => failed(2, format!("usage: run-queue.sh groom {ARGS}")),
     }
 }
 
-/// `prw-dev run groom <verb> ...`: what the call said; its exit status
+/// `prw-dev run groom <verb> ...`: what the call said; its exit status. `sweep` and `<queues|tools>` run a session in this process and
+/// say what they do as they go: exit 0
 pub fn main(tools: &Path, args: &[String]) -> i32 {
-    print(run_on(&Queue::at(tools), args))
+    match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        ["sweep"] => {
+            sweep_on(&mut real(tools, "all"));
+        }
+        [scope @ ("queues" | "tools")] => {
+            groom_on(&mut real(tools, scope), "", &[]);
+        }
+        [scope @ ("queues" | "tools"), list @ ("Queue" | "Bugs" | "Refactor" | "tools"), _, ..] => {
+            groom_on(&mut real(tools, scope), list, &args[2..]);
+        }
+        _ => return print(run_on(&Queue::at(tools), args)),
+    }
+    0
 }

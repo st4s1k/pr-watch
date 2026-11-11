@@ -17,7 +17,7 @@ mod texts;
 pub mod waits;
 pub mod world;
 
-pub use texts::{cut_off_prompt, guard_settings, model_note, BACKGROUND_PROMPT, NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOTE};
+pub use texts::{cut_off_prompt, fill_prompt, guard_settings, model_note, BACKGROUND_PROMPT, NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOTE};
 
 use crate::reader::settings::JOBS;
 use crate::ship::macwait::Hold;
@@ -57,6 +57,16 @@ pub struct Opts<'a> {
     pub before: Vec<String>,
     pub ends: String,
     pub over: Option<&'a mut dyn FnMut() -> bool>,
+}
+
+/// An `over` that ends a wait at its second look: a session that may not start at once is not waited for (queue-add's fold
+/// question)
+pub fn second_look() -> impl FnMut() -> bool {
+    let mut looks = 0;
+    move || {
+        looks += 1;
+        looks > 1
+    }
 }
 
 /// How a session ended, as its caller reads it (JSON, with node's names): its result line ("" when none), its answer file,

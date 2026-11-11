@@ -1,7 +1,7 @@
 // What the dev side's tools share for their own files, read and written for real: a JSON record read and saved in one
 // step (never half written), a record changed or an entry added to it under a lock (two at once both kept), and a new
-// file under a name not taken yet. The groom (tools/groom.mjs), the docs sweep and the queue folder use it; a short
-// name from a title is records.ts's slug.
+// file under a name not taken yet. The lane files, the builders' claims, the errors watch and the queue folder use it; a short
+// name from a title is records.ts's slug. Its Rust twin, for the groom's and the docs sweep's records: board-window/src/cmds/files.rs.
 import { closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 

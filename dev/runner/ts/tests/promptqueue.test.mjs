@@ -1,14 +1,13 @@
 // The prompts name the queue folders (dev/queue/<lane>/), never the old WORK.md lists or dev/tests-work.md
-// (the maintainer, 2026-10-26: the lists moved to one item file each).
+// (the maintainer, 2026-10-26: the lists moved to one item file each). The groom's and the docs sweep's prompts are Rust's:
+// board-window/tests/groomrun.rs.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/promptqueue.test.mjs
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { buildPrompt, planPrompt } from '../buildloop.ts'
-import { sweepPrompt } from '../docsweep.ts'
 import { triagePrompt } from '../errorsloop.ts'
-import { groomPrompt } from '../groom.ts'
 import { planPrompt as toolsPlanPrompt } from '../toolsloop.ts'
 
 const read = (name) => readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8')
@@ -22,9 +21,7 @@ test('no prompt names the old lists or "one place down"', () => {
     texts.push(planPrompt('P', 'b', '/w/pr-watch-work/dev', lane, '/t/p.md', '', 'X.'))
   }
   texts.push(toolsPlanPrompt('P', '/w', 'b', 'abc1234', '/t/p.md', '', 'X.'))
-  texts.push(groomPrompt('/t', '/r', 'queues', ['N.']), groomPrompt('/t', '/r', 'tools', ['N.']))
   texts.push(triagePrompt('/t', '/r', '[]'))
-  texts.push(sweepPrompt('/t', '/r', false, { from: 'v1.2.0', upto: 'v1.3.1' }))
   for (const text of texts) assert.doesNotMatch(text, OLD)
 })
 

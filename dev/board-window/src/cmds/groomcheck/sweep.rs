@@ -1,6 +1,6 @@
 // When the model sweeps the queues and what it is told (the queue-groom topic, 2026-11-06): a short list once a day, when
 // DECISIONS gained a title or the code check flagged something new; every live item once a week; a refill when a lane runs
-// short. This builds the list and the prompt; runner/ts/groom.ts starts the session. Pure: time and the facts come in.
+// short. This builds the list and the prompt; cmds/groomrun.rs starts the session. Pure: time and the facts come in.
 use super::checks::Flag;
 use super::world::{Entry, Fate, Place, World};
 use crate::reader::items::{dots_off, lanes};

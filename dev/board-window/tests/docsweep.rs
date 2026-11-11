@@ -3,11 +3,14 @@
 // their node: two notes written at once (update_record's lock keeps both).
 #[path = "common/queueworld.rs"]
 mod queueworld;
+use prw_dev::cmds::docsweep::sweep::{docs_day, start, sweep_prompt, Releases, SweepWorld, DAY, DOCS_SWEEP, WEEK};
 use prw_dev::cmds::{docsweep, queueadd, queuedir};
+use prw_dev::control::Tmux;
 use prw_dev::queue::pair::{md_of, pairs_in};
 use prw_dev::queue::text::text_of;
 use queueworld::*;
 use serde_json::{json, Value};
+use std::cell::RefCell;
 use std::fs;
 use std::path::Path;
 
@@ -282,4 +285,161 @@ fn a_refused_add_puts_the_old_sweep_item_back() {
     assert_eq!(fs::read(w.q.root.join("app/docs-sweep-old.json")).unwrap(), before);
     assert_eq!(fs::read_to_string(w.q.root.join("items/docs-sweep-old-2.md")).unwrap(), "A second part.\n");
     assert!(fs::read_to_string(w.q.root.join("items/docs-sweep-old.md")).unwrap().starts_with("- README.md\n"));
+}
+
+// The sweep session itself (src/cmds/docsweep/sweep.rs) on a made-up world: once a day, every page once a week, marked as begun before
+// its session, its two queue.log lines, no session when nothing was released. They were runner/ts/tests/docsweep.test.mjs.
+
+/// A made-up sweep world: the seconds since the last sweep and the last of every page (none: never), the releases begin finds, how the
+/// session ended; each step it took, in order
+struct Day {
+    ago: Option<u64>,
+    all_ago: Option<u64>,
+    from: &'static str,
+    result: &'static str,
+    steps: Vec<String>,
+    task: String,
+}
+
+fn day(ago: Option<u64>) -> Day {
+    Day { ago, all_ago: Some(2 * DAY), from: "v1.2.0", result: "READY docs", steps: vec![], task: String::new() }
+}
+
+impl SweepWorld for Day {
+    fn tools(&self) -> String {
+        "/t".into()
+    }
+    fn repo(&self) -> String {
+        "/r".into()
+    }
+    fn swept_ago(&mut self) -> Option<u64> {
+        self.ago
+    }
+    fn all_ago(&mut self) -> Option<u64> {
+        self.all_ago
+    }
+    fn swept(&mut self, all: bool) {
+        self.steps.push(if all { "swept all" } else { "swept" }.into());
+    }
+    fn begin(&mut self) -> Releases {
+        self.steps.push("begin".into());
+        Releases { from: self.from.into(), upto: "v1.3.1".into() }
+    }
+    fn queue(&mut self, finished: bool) -> String {
+        self.steps.push(if finished { "queue" } else { "queue unfinished" }.into());
+        "1 queued: README.md".into()
+    }
+    fn session(&mut self, task: &str, label: &str) -> String {
+        self.steps.push(format!("session {label}"));
+        self.task = task.into();
+        self.result.into()
+    }
+    fn say(&mut self, line: &str) {
+        self.steps.push(format!("say {line}"));
+    }
+}
+
+#[test]
+fn a_day_after_the_last_sweep_runs_one_session_then_queues() {
+    let mut w = day(Some(DAY + 60));
+    assert!(docs_day(&mut w, false));
+    assert_eq!(w.steps, ["swept", "begin", "say docs sweep: the pages the releases after v1.2.0 touched", "session docsweep", "queue", "say docs sweep: 1 queued: README.md"]);
+    let task = sweep_prompt("/t", "/r", false, &Releases { from: "v1.2.0".into(), upto: "v1.3.1".into() });
+    assert_eq!(w.task, task);
+    for words in [
+        "the releases after v1.2.0 up to v1.3.1, CHANGELOG.md's sections above \"## v1.2.0\"",
+        "git -C /r log --oneline v1.2.0..origin/main",
+        "README.md",
+        "docs/",
+        "tourchapters.js",
+        "How it works",
+        "plugins/ticketboard/README.md",
+        "dev/specs/devboard.md",
+        "dev/runner/charter.md",
+        "/t/run-queue.sh docsweep drift <page> \"<what it still says, a few words>\" \"<what is true now",
+        "/t/run-queue.sh docsweep picture <page> ",
+        "never edit a file, commit, push or queue",
+    ] {
+        assert!(task.contains(words), "{words}");
+    }
+    assert!(!task.contains("dev/devboard/README.md") && !task.contains("dev/specs/cardtop"), "only the named dev pages");
+    assert!(task.ends_with("End with exactly one last line: READY docs, or FAILED docs · <why>."));
+
+    for result in ["FAILED docs · no network", ""] {
+        let mut cut = day(None);
+        cut.result = result;
+        docs_day(&mut cut, false);
+        assert_eq!(cut.steps[cut.steps.len() - 2..], ["queue unfinished", "say docs sweep: 1 queued: README.md"], "{result}");
+    }
+}
+
+#[test]
+fn a_sweep_23_hours_ago_does_not_run_and_now_skips_the_check() {
+    let mut within = day(Some(23 * 3600));
+    assert!(!docs_day(&mut within, false));
+    assert!(within.steps.is_empty());
+    assert!(docs_day(&mut day(Some(25 * 3600)), false));
+    let mut now = day(Some(60));
+    assert!(docs_day(&mut now, true));
+    assert_eq!(now.steps[0], "swept");
+}
+
+#[test]
+fn nothing_released_runs_no_session() {
+    let mut w = day(None);
+    w.from = "v1.3.1";
+    assert!(docs_day(&mut w, false));
+    assert_eq!(w.steps, ["swept", "begin", "say docs sweep: nothing released since v1.3.1"]);
+}
+
+#[test]
+fn every_page_once_a_week_or_with_no_last_sweep() {
+    for all_ago in [None, Some(WEEK), Some(WEEK + 60)] {
+        let mut w = day(None);
+        w.all_ago = all_ago;
+        docs_day(&mut w, false);
+        assert_eq!(w.steps[..3], ["swept all", "begin", "say docs sweep: the weekly read of every page"], "{all_ago:?}");
+        assert!(w.task.contains("This is the weekly sweep: read every page below, whatever shipped."));
+    }
+    let mut daily = day(None);
+    daily.all_ago = Some(WEEK - 60);
+    docs_day(&mut daily, false);
+    assert_eq!(daily.steps[0], "swept");
+    assert!(!daily.task.contains("weekly"));
+
+    let mut first = day(None); // no last sweep to start from: every page, though the weekly one was recent
+    first.from = "";
+    docs_day(&mut first, false);
+    assert_eq!(first.steps[0], "swept");
+    assert!(first.task.contains("This is the weekly sweep"));
+}
+
+/// A made-up tmux: the sessions that run, each start it was asked for
+struct Panes {
+    runs: bool,
+    started: RefCell<Vec<(String, String)>>,
+}
+
+impl Tmux for Panes {
+    fn has(&self, name: &str) -> bool {
+        self.runs && name == DOCS_SWEEP
+    }
+    fn start(&self, name: &str, command: &str) {
+        self.started.borrow_mut().push((name.into(), command.into()));
+    }
+    fn kill(&self, _: &str) {}
+}
+
+#[test]
+fn start_runs_one_tmux_session_and_none_beside_it() {
+    let mut said: Vec<String> = vec![];
+    let idle = Panes { runs: false, started: RefCell::new(vec![]) };
+    assert_eq!(start(Path::new("/t"), &idle, &mut |line| said.push(line.into())), "started pr-watch-docs-sweep");
+    assert_eq!(*idle.started.borrow(), [("pr-watch-docs-sweep".to_string(), "/t/run-queue.sh docsweep run --now".to_string())]);
+    assert_eq!(said, ["watchdog: started pr-watch-docs-sweep"]);
+
+    let busy = Panes { runs: true, started: RefCell::new(vec![]) };
+    assert_eq!(start(Path::new("/t"), &busy, &mut |line| said.push(line.into())), "pr-watch-docs-sweep is already running");
+    assert!(busy.started.borrow().is_empty());
+    assert_eq!(said.len(), 1);
 }

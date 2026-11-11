@@ -1,7 +1,7 @@
 // run-queue.sh's rule for the hook-like commands (screenguard, session-size-reminder, changelog-merge, ratchet-merge): a
 // program that lacks them, with a build that fails, says so and exits 1, never 2 (2 from the screenguard hook refuses every
 // Bash call of every runner session); a program that has them runs them as they are. A name the program hands back is refused
-// with 75, never sent to node; of groom and docsweep only the verbs Rust runs. A made-up tools folder, a fake program and a fake cargo:
+// with 75, never sent to node; groom, docsweep and queue-propose whole, the verbs that start a session too. A made-up tools folder, a fake program and a fake cargo:
 // nothing real is built or started.
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -69,18 +69,15 @@ fn handed_back(tools: &Path, home: &Path, words: &[&str]) -> (Option<i32>, Strin
 }
 
 #[test]
-fn groom_and_docsweep_are_refused_only_for_the_verbs_rust_runs() {
+fn groom_docsweep_and_queue_propose_are_refused_whole() {
     let (tools, home) = world("verbs", "exit 2");
     fs::create_dir_all(tools.join("runner/ts")).unwrap();
-    fs::write(tools.join("runner/ts/cli.mjs"), "console.log('node ran ' + process.argv.slice(2).join(' '))\n").unwrap(); // node's side, made up
-    for words in [["groom", "turn"], ["groom", "begin"], ["groom", "drop"], ["groom", "move"], ["groom", "words"], ["groom", "summary"], ["docsweep", "begin"], ["docsweep", "drift"], ["docsweep", "picture"], ["docsweep", "queue"]] {
-        let (code, said) = handed_back(&tools, &home, &words);
+    fs::write(tools.join("runner/ts/cli.mjs"), "console.log('node ran ' + process.argv.slice(2).join(' '))\n").unwrap(); // node's side, made up: never reached
+    let verbs = [["groom", "turn"], ["groom", "begin"], ["groom", "drop"], ["groom", "move"], ["groom", "words"], ["groom", "summary"], ["docsweep", "begin"], ["docsweep", "drift"], ["docsweep", "picture"], ["docsweep", "queue"]];
+    let starts = [["groom", "sweep"], ["groom", "queues"], ["groom", "tools"], ["docsweep", "run"], ["docsweep", "start"], ["queue-propose", "app"]]; // the verbs that start a session run in Rust too
+    for words in verbs.iter().chain(&starts) {
+        let (code, said) = handed_back(&tools, &home, words);
         assert_eq!(code, Some(75), "{words:?}: {said}"); // an old program is built once and asked again, never a loop through node
-        assert!(said.contains(&format!("no {} {} yet", words[0], words[1])), "{words:?}: {said}");
-    }
-    for words in [["groom", "sweep"], ["groom", "queues"], ["groom", "tools"], ["docsweep", "run"], ["docsweep", "start"]] {
-        let (code, said) = handed_back(&tools, &home, &words); // the verbs that start a session are node's
-        assert!(code != Some(75) && !said.contains("yet: build it"), "{words:?}: {code:?} {said}");
-        assert!(said.contains(&format!("node ran {} {}", words[0], words[1])) || said.contains("no node that runs TypeScript"), "{words:?}: {said}");
+        assert!(said.contains(&format!("no {} {} yet", words[0], words[1])) && !said.contains("node ran"), "{words:?}: {said}");
     }
 }

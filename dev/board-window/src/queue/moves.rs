@@ -3,13 +3,11 @@
 // the old one out and says one line in queue.log (what, from, to, why, by whom). Committing and pushing is `Queue::save`.
 use super::pair::{delete_pair, files_of, move_item, pairs_in, read_item, rel_of, write_item};
 use super::text::{no_dots, slug_of, title_of_text};
-use super::{by, now, Queue};
-use crate::reader::holds::PAUSE_ROWS;
+use super::{by, now, vip, Queue};
 use crate::reader::items::{is_version, lanes, Done, Item, Why};
 use crate::reader::lanes::{start_item, text};
 use crate::reader::parts::need_of;
 use fancy_regex::Regex;
-use serde_json::Value;
 use std::collections::HashSet;
 use std::fs;
 use std::sync::LazyLock;
@@ -216,41 +214,13 @@ impl Queue {
     /// The item moved to done/<lane>/ with `mark`: its JSON with done {sha} or {version}; refused when that is no sha. A VIP's done
     /// file says so (its mark in state/vip-<lane>.json goes with it)
     pub fn done(&self, lane: &str, name: &str, mark: &str) -> Result<String, String> {
-        let vip = self.vip_marks(lane).iter().any(|m| m["item"] == name);
+        let vip = vip::marks(self, lane).iter().any(|m| m["item"] == name);
         let done = if is_version(mark) { Done { sha: None, version: Some(mark.to_string()) } } else { Done { sha: Some(mark.to_string()), version: None } };
         let went = self.mv(lane, name, "queued", "done", |i| Item { done: Some(done), vip: if vip { Some(true) } else { i.vip }, ..i }, &format!("done {mark}"))?;
         if vip {
-            self.vip_done(lane, name);
+            let _ = vip::done(self, lane, name); // the item is done either way: a mark left behind goes at the loop's next look
         }
         Ok(went)
-    }
-
-    /// The file of the lane's VIP marks: state/vip-<id>.json once the state files take the ids (.lane-ids), else the state name
-    fn vip_file(&self, lane: &str) -> Option<std::path::PathBuf> {
-        let (id, name) = PAUSE_ROWS.iter().take(crate::reader::holds::RUNNERS).find(|(id, _)| *id == lane)?;
-        let moved = fs::read_to_string(self.tools.join("state/.lane-ids")).is_ok_and(|t| !t.is_empty());
-        Some(self.tools.join("state").join(format!("vip-{}.json", if moved { id } else { name })))
-    }
-
-    /// The lane's VIP marks in mark order (each has an item and a title); none when the file is not there or not a list
-    fn vip_marks(&self, lane: &str) -> Vec<Value> {
-        let text = self.vip_file(lane).and_then(|f| fs::read_to_string(f).ok()).unwrap_or_default();
-        let marks: Vec<Value> = serde_json::from_str(&text).unwrap_or_default();
-        marks.into_iter().filter(|m| m["item"].is_string() && m["title"].is_string()).collect()
-    }
-
-    /// That one item's mark gone: it shipped. The file goes with its last mark
-    fn vip_done(&self, lane: &str, name: &str) {
-        let (Some(file), marks) = (self.vip_file(lane), self.vip_marks(lane)) else { return };
-        let left: Vec<&Value> = marks.iter().filter(|m| m["item"] != name).collect();
-        if left.len() == marks.len() {
-            return;
-        }
-        if left.is_empty() {
-            let _ = fs::remove_file(file);
-        } else {
-            let _ = fs::write(file, format!("{}\n", serde_json::to_string(&left).expect("marks write")));
-        }
     }
 
     /// Every item that is queued, later or parked, in every lane, with the state it waits in

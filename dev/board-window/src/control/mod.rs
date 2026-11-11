@@ -202,10 +202,7 @@ pub fn main(tools: &Path, args: &[String], board: bool) -> Told {
 
 /// The words of a press of the devboard: stdout when it ended well, else the words as the error
 pub fn press(tools: &Path, args: &[String], board: bool) -> Result<String, String> {
-    match main(tools, args, board) {
-        (0, out, _) => Ok(out.trim_end().to_string()),
-        (_, out, err) => Err(format!("{out}{err}").trim_end().to_string()),
-    }
+    told::press(main(tools, args, board))
 }
 
 /// A refusal: said on stdout as node's `print` said it, exit 2

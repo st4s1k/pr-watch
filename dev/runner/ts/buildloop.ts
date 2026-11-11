@@ -62,7 +62,7 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   setAside(base: string): void                      // what the build left stashed, the build folder back at <base>
   keepWork: KeepWorld['keepWork']                   // keep.ts's: what the build folder has uncommitted, on a branch
   itemSpec?(item: string): string
-  parts?(item: string): number                      // the item's part files (a fold: 2 or more; partbuilt.ts)
+  parts?(item: string): number                      // the item's part files (a fold: 2 or more)
   claim?(item: string): boolean                     // the Refactor lane's two builders: false when the other builds or ships
                                                     // the item; true takes it (the next workAt leaves a refused one out)
   // VIP (vip.ts): the lane's first mark while its item is in the queue and not being shipped; one item's mark gone when its build ends with no READY (a shipped item's goes in queuedir done)
@@ -100,7 +100,7 @@ const PART_NOTE = (part: string) => ' Its file in dev/queue/<lane>/ is read only
   `Pinned and Queued lines) to ${part}; the runner puts it in the item's file when your commit ships, and the item ` +
   'stays queued. The last part writes no file: the item leaves the queue when it ships.'
 
-// A fold's note: its parts are built in order as one commit, each one said by part-built (partbuilt.ts)
+// A fold's note: its parts are built in order as one commit, each one said by part-built (board-window/src/cmds/partbuilt.rs)
 export const foldNote = (parts: number) => parts < 2 ? '' :
   `\n\nYour item is a fold of ${parts} parts, its part files in the order its JSON lists them. Build them in that order, ` +
   'still as ONE commit. As you finish each part, run `{TOOLS}/run-queue.sh part-built <N> ' +

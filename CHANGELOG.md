@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Settings › Checking says when a critical error still notifies
+- **Fixed** Outside the hours no longer says "No notifications then". A critical error notifies at any hour,
+  and the line says so.
+- **Changed** Notifications says what Off leaves on. Working hours says that reviews, plans and builds wait
+  outside the hours.
+- **Changed** A check interval under 30 seconds is refused with "at least half a minute, or Manual".
+
 ## v1.360.2 · 2026-11-12
 
 ### A review reads the full name of another watched repo instead of guessing it

@@ -99,7 +99,7 @@ fn a_field_shows_what_is_saved_is_checked_as_you_type_and_save_shows_after_a_cha
     );
     assert!(reply
         .body
-        .contains(r#"<div class="fhelp">How often the watcher looks at your PRs."#));
+        .contains(r#"<div class="fhelp">How often PR Watch looks at GitHub for new PR events."#));
     assert!(reply.body.contains(r#"name="notifications.on""#));
     assert!(
         !reply.body.contains("id=\"save-checking\""),
@@ -145,7 +145,7 @@ fn a_field_shows_what_is_saved_is_checked_as_you_type_and_save_shows_after_a_cha
     );
     assert!(
         wrong.body.contains(
-            r#"id="e-check_interval" hx-swap-oob="true">at least 30 seconds, or Manual</div>"#
+            r#"id="e-check_interval" hx-swap-oob="true">at least half a minute, or Manual</div>"#
         ),
         "{}",
         wrong.body

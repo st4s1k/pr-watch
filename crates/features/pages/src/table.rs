@@ -219,15 +219,15 @@ pub static SETTINGS: &[Setting] = &[
         parts: &[part("Check", "github.access", Kind::Action("/settings/github/access"))],
     },
     // Checking
-    one!("Check PRs every", "checking", false, "check_interval", Kind::Time("check"), "How often the watcher looks at your PRs. Manual: only when you press Check now."),
-    switch!("Notifications", "checking", false, "notifications.on", "A notification for each new PR event and for an error."),
+    one!("Check PRs every", "checking", false, "check_interval", Kind::Time("check"), "How often PR Watch looks at GitHub for new PR events. Manual: only when you press Check now."),
+    switch!("Notifications", "checking", false, "notifications.on", "A notification for each new PR event and for an error. Off: only a critical error still notifies."),
     Setting {
         name: "Working hours",
         section: "checking",
         advanced: false,
         group: "",
         jira: false,
-        help: "On: checks slow down and reviews wait outside these hours. Local time, 24 h (HH:MM). A window across midnight works.",
+        help: "On: outside these hours checks slow down, reviews, plans and builds wait, and only a critical error notifies. Local time, 24 h (HH:MM).",
         parts: &[
             part("", "working_hours.on", Kind::Switch),
             gated(part("From", "working_hours.from", Kind::Clock), "working_hours.on"),
@@ -240,10 +240,10 @@ pub static SETTINGS: &[Setting] = &[
         advanced: true,
         group: "",
         jira: false,
-        help: "Time between checks outside the hours. No notifications then. Manual: none by itself.",
+        help: "Time between checks outside the hours. Only a critical error notifies then. Manual: none by itself.",
         parts: &[gated(part("", "after_hours_interval", Kind::Time("after")), "working_hours.on")],
     },
-    counted!("Still failing after", "checking", true, "errors.still_failing_minutes", "(min)", "Minutes. An error that goes on notifies again after this long. 0: only the first time."),
+    counted!("Still failing after", "checking", true, "errors.still_failing_minutes", "(min)", "An error that goes on notifies again after this long, until you acknowledge it. 0: only the first time."),
     // Automation
     grouped(switch!("Plan by itself", "automation", false, "tickets.auto_plan", "Your To Do tickets get a session that writes a plan."), "Your tickets", true),
     grouped(switch!("Build by itself", "automation", false, "tickets.auto_build", "A ready plan is built, with a test per criterion and a PR."), "", true),

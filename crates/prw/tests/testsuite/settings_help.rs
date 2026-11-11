@@ -111,7 +111,7 @@ fn every_field_shows_its_help_as_a_line_under_it_and_no_question_mark() {
     let checking = server.page("/settings/checking").body;
     let every = field_of(&checking, "Check PRs every");
     assert!(
-        every.contains("<div class=\"fhelp\">How often the watcher looks at your PRs. Manual: only when you press Check now. <button"),
+        every.contains("<div class=\"fhelp\">How often PR Watch looks at GitHub for new PR events. Manual: only when you press Check now. <button"),
         "{every}"
     );
     assert!(
@@ -120,6 +120,14 @@ fn every_field_shows_its_help_as_a_line_under_it_and_no_question_mark() {
             .nth(1)
             .is_some_and(|rest| rest.contains("checks never overlap")),
         "{every}"
+    );
+    let hours = field_of(&checking, "Working hours");
+    assert!(
+        hours
+            .split("class=\"fhelp-rest\"")
+            .nth(1)
+            .is_some_and(|rest| rest.contains("across midnight")),
+        "{hours}"
     );
     // the docs' markdown reads as HTML: a heading that ends in (…) names its field, and *italics* are not stars
     let reviews = server.page("/settings/reviews").body;

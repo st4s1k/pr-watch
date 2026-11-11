@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A review reads the full name of another watched repo instead of guessing it
+- **Fixed** A review that reads a second watched repo no longer guesses that repo's full name. One review
+  guessed it, searched GitHub and read a commit from the wrong repo.
+- **Fixed** `prw read log <repo>` and `prw read code <repo> <pattern>` now start with a line such as
+  `gh -R acme/orders`. On an Enterprise host the name starts with the host.
+- **Changed** The review's first words say where the name is. The refusal of a `gh` read such as
+  `gh search repos` names `prw read log <repo>` too.
+
 ## v1.360.1 · 2026-11-11
 
 ### A review of a PR that was just rebased is no longer told it conflicts with its base

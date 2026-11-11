@@ -36,7 +36,8 @@ pub fn queue_of(ctx: &Ctx, key: &str) -> &'static str {
 
 /// Said in every review's first words: its folder is no checkout, so the plain git and `gh` forms of the skill fail.
 pub const NOT_A_CHECKOUT: &str = "Your folder is not a git repo: `git show`, `git diff` and `gh pr view` without `-R <repo>` fail there. \
-Name the repo in each `gh` call (`-R {gh_repo}`), and read the change and the code with `prw read code`; a file at the PR's head: `prw read pr {repo} {number} file <path>`.";
+Name the repo in each `gh` call (`-R {gh_repo}`), and read the change and the code with `prw read code`; a file at the PR's head: `prw read pr {repo} {number} file <path>`. \
+Another watched repo's full name is the first line of `prw read log <repo>` (`gh -R <that name>`): never guess it or search for it.";
 
 /// The first words of another person's review: the head, and a new pass; `--full` when it was asked for by hand, so
 /// `start-pass` does not refuse a Not reviewed PR or a head reviewed before. A pass for news says so, so it is not

@@ -269,16 +269,19 @@ pub fn prs(state_dir: &Path, which: &str) -> Result<String, Failure> {
     Ok(out)
 }
 
-fn clone_of(state_dir: &Path, name: &str) -> Result<(Git, std::path::PathBuf), Failure> {
+/// The repo's clone with origin's main fetched, and the repo as settings list it: a log and a search start with its
+/// full name as `gh -R` takes it, so no session guesses it (a review of one repo guessed another's and read the wrong
+/// repo, 2026-11-11).
+fn clone_of(state_dir: &Path, name: &str) -> Result<(Git, std::path::PathBuf, Repo), Failure> {
     let repo = repo(state_dir, name)?;
     let git = Git::find().map_err(usage)?;
     let clone = checkouts::clone_fetch(&git, state_dir, &repo, &["main"]).map_err(usage)?;
-    Ok((git, clone))
+    Ok((git, clone, repo))
 }
 
-/// `read log <repo> [<path>]`: origin's main, the last 30 commits, fetched first.
+/// `read log <repo> [<path>]`: the repo's full name, then origin's main, the last 30 commits, fetched first.
 pub fn log(state_dir: &Path, name: &str, path: Option<&str>) -> Result<String, Failure> {
-    let (git, clone) = clone_of(state_dir, name)?;
+    let (git, clone, repo) = clone_of(state_dir, name)?;
     let mut args = vec![
         "log",
         "origin/main",
@@ -291,16 +294,16 @@ pub fn log(state_dir: &Path, name: &str, path: Option<&str>) -> Result<String, F
         args.extend(["--", inside(path)?]);
     }
     git.run(&clone, &args)
-        .map(|out| format!("{out}\n"))
+        .map(|out| format!("gh -R {}\n{out}\n", repo.gh_arg()))
         .map_err(|why| usage(said(why)))
 }
 
-/// `read code <repo> <pattern>`: a search in the repo's code at main.
+/// `read code <repo> <pattern>`: the repo's full name, then a search in its code at main.
 pub fn code(state_dir: &Path, name: &str, pattern: &str) -> Result<String, Failure> {
     if pattern.is_empty() || pattern.starts_with('-') {
         return Err(usage(format!("{pattern:?} is not a pattern")));
     }
-    let (git, clone) = clone_of(state_dir, name)?;
+    let (git, clone, repo) = clone_of(state_dir, name)?;
     let (_, out) = git
         .read(
             &clone,
@@ -317,17 +320,16 @@ pub fn code(state_dir: &Path, name: &str, pattern: &str) -> Result<String, Failu
     if lines.len() > FOUND {
         shown.push_str(&format!("[cut at {FOUND} of {} matches]\n", lines.len()));
     }
-    Ok(if shown.is_empty() {
-        "no match\n".into()
-    } else {
-        shown
-    })
+    if shown.is_empty() {
+        shown.push_str("no match\n");
+    }
+    Ok(format!("gh -R {}\n{shown}", repo.gh_arg()))
 }
 
 /// `read code <repo> show <path>`: one file there.
 pub fn show(state_dir: &Path, name: &str, path: &str) -> Result<String, Failure> {
     let path = inside(path)?;
-    let (git, clone) = clone_of(state_dir, name)?;
+    let (git, clone, _) = clone_of(state_dir, name)?;
     let (_, out) = git
         .read(&clone, &["show", &format!("origin/main:{path}")], &[])
         .map_err(|why| usage(said(why)))?;

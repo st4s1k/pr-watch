@@ -30,20 +30,12 @@ fn escape(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
-/// What `gh -R` takes: `host/owner/repo` on an Enterprise host, `owner/repo` on github.com.
-fn repo_arg(repo: &Repo) -> String {
-    match repo.host.as_str() {
-        "" | "github.com" => repo.repo.clone(),
-        host => format!("{host}/{}", repo.repo),
-    }
-}
-
 /// What `gh -R` takes for the watched repo named `name`; `name` itself when settings do not list it.
 pub fn gh_repo(state_dir: &Path, name: &str) -> String {
     prw_core::settings::watched(state_dir)
         .iter()
         .find(|repo| repo.name == name)
-        .map_or_else(|| name.to_string(), repo_arg)
+        .map_or_else(|| name.to_string(), Repo::gh_arg)
 }
 
 pub fn start(
@@ -85,7 +77,7 @@ pub fn start(
         if let Some(run) = row.run() {
             out.push_str(&format!(
                 "its logs: `gh run view {run} -R {} --log-failed`\n",
-                repo_arg(repo)
+                repo.gh_arg()
             ));
         }
         out.push('\n');
@@ -200,28 +192,4 @@ fn post(
     let said = replace(ctx, state_dir, (repo, pr), (kind(), &body))?;
     keep::note_del(ctx.conn, NAMES, &key)?;
     Ok(said)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn repo(host: &str) -> Repo {
-        Repo {
-            repo: "acme/orders".into(),
-            name: "orders".into(),
-            host: host.into(),
-            me: String::new(),
-            folder: String::new(),
-        }
-    }
-
-    #[test]
-    fn the_log_command_names_the_enterprise_host_but_not_github_com() {
-        assert_eq!(
-            repo_arg(&repo("ghe.acme.test")),
-            "ghe.acme.test/acme/orders"
-        );
-        assert_eq!(repo_arg(&repo("github.com")), "acme/orders");
-    }
 }

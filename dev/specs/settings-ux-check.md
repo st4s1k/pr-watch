@@ -1,0 +1,7 @@
+# Settings ux-check
+
+Each Settings page checked with the ux-check skill: what was fixed, what was answered, and what waits for the maintainer.
+
+| Page | Fixed | Answered | Open | Pictures |
+| --- | --- | --- | --- | --- |
+| General (2026-11-11) | 1. Under 700 px each field's name stands above its control, on every Settings page. 2. Reduce animations shows ticked when nothing is kept and macOS reduces motion. 3. A Theme or Reduce animations pick that was not kept says so in red under its row; the form's check no longer empties that line, and a checkbox row's red line sits under the whole row on every page. 4. The help lines say "the dashboard" or "every page", never "this page"; Keep logs for no longer starts with "Days." | The heading's "?" repeats the line under it: it stays because it holds More (the Settings fields build, 2026-11-08). The fold is "More options" because the sidebar has Advanced (2026-11-06). Theme applies at once, as GitHub and macOS do, and its help now says so. A greyed Undo last save says why only on hover, as DECISIONS has it. | Under 700 px an opened section still shows the sheet's header (Settings, ×, Search), though `settingsframe.css` hides it for a picked section: it is every page's frame, and a look choice. The heading's "?" is about 14 px wide, not measured. Not checked: a very long Title, a Save that fails. The macOS tick has no test: headless Chrome reports no Reduce motion. | `dev/mockups/settings-ux-check/general-before-1240.png`, `general-before-520.png`, `general-after-1240.png`, `general-after-520.png` |

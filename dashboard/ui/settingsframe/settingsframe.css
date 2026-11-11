@@ -87,10 +87,11 @@
   .agroup ~ .field.swf { margin-left: 10px; }
   .field.swf:hover, .repo-row:not(.stopped):not(:has(.rdetails[open])):hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
   .field.swf .name { cursor: pointer; }
-  .field.swf .control { min-height: 0; }
+  /* the box and the red line are the row's own pieces, so the line wraps under the whole row, not under the box */
+  .field.swf :is(.controls, .control) { display: contents; }
   .field.swf .top { align-items: center; }
   .field.swf .name { padding-top: 0; }
-  .field.swf .err { flex-basis: 100%; }
+  .field.swf .err { flex-basis: 100%; order: 1; }
   .plabel { color: var(--muted); font-size: var(--size-small); }
   .field input[type=search], .field textarea { width: 100%; padding: 6px 9px; border-radius: var(--radius-m); border: 1px solid var(--line);
     background: var(--bg); color: var(--text); font: inherit; }
@@ -203,7 +204,7 @@
     .cfgsec > h1 { font-size: var(--size-page); }
     .actions { margin: var(--space-m) -16px 0; padding: 10px var(--space-l); border-radius: 0; flex-wrap: nowrap; }
     .field { grid-template-columns: 1fr; }
-    .field .err { grid-column: 1; }
+    .field .err, .field:not(.urow) .fhelp { grid-column: 1; }
     .cfgsheet:not(.picked) .cfgmain, .cfgsheet:not(.picked) .cfgback { display: none; }
     .cfgsheet.picked .cfgside, .cfgsheet.picked .cfghead { display: none; }
     .cfgsheet.searching .cfgmain { display: block; }

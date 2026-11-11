@@ -42,7 +42,7 @@ pub const SECTIONS: [Section; 14] = [
     section!(
         "general",
         "General",
-        "Your name on this page, and how it looks.",
+        "Your dashboard's name, how PR Watch looks, and how long merged PRs and logs stay.",
         "general"
     ),
     section!(

@@ -319,6 +319,8 @@ async fn check(
         .iter()
         .flat_map(|list| context[*list].as_array().cloned().unwrap_or_default())
         .flat_map(|item| item["parts"].as_array().cloned().unwrap_or_default())
+        // a look's red line is the page's own (look.js, "Not kept"): an empty one from here would wipe it
+        .filter(|part| !matches!(part["kind"].as_str(), Some("theme" | "motion")))
         .flat_map(|part| {
             // a Repos row's own error sits under the row: `e-repo-<n>`
             let rows = part["repos"]["rows"]

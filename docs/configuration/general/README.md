@@ -19,7 +19,7 @@ Key `title`, default `PR watch`.
 How the dashboard, the menu-bar panel and the setup look. Pick a family's wide tile, three to a line: Plain, GitHub, Spring, Ocean
 Breeze, Cosmic or Steampunk. Then pick its **Mode**: Light, Dark or Auto, the ones it has. **Auto** shows the family's
 Light by day and its Dark by night, as macOS switches. The default is Plain · Auto. The menu-bar icon follows the menu
-bar, never the theme.
+bar, never the theme. A pick that PR Watch could not keep says so in red under the tiles.
 
 Kept by pr-watch, so the app, the menu-bar panel, a browser tab and the phone show the same theme, also after a
 restart. Not in `config.json`: in `<state_dir>/ui.json`. `?theme=<id>` in the address shows one on that page without

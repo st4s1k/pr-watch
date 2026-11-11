@@ -5,12 +5,22 @@
 (() => {
   const tiles = [...document.querySelectorAll(".tt-tile")];
   const token = () => document.querySelector("[data-token]")?.dataset.token ?? "";
-  const keep = (keys) => void fetch(`/api/ui?t=${token()}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(keys) }).catch(() => {});
+  const NOT_KEPT = "Not kept. PR Watch did not answer, so pick it again.";
+  // Keeps the look, and says in the field's red line (#e-ui_<field>) when PR Watch did not keep it: a reload would
+  // bring the old look back. A kept pick empties the line.
+  const keep = (keys, field) => {
+    const say = (text) => { const line = document.getElementById(`e-ui_${field}`); if (line) line.textContent = text; };
+    return fetch(`/api/ui?t=${token()}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(keys) })
+      .then((answer) => say(answer.ok ? "" : NOT_KEPT), () => say(NOT_KEPT));
+  };
+  const media = (query) => { try { return matchMedia(query).matches; } catch (e) { return false; } };
 
   const motion = document.querySelector('input[data-look="motion"]');
+  // nothing kept: the pages follow Reduce motion in macOS, and the box shows it
+  if (motion && "unset" in motion.dataset && media("(prefers-reduced-motion: reduce)")) motion.checked = true;
   if (motion) motion.addEventListener("change", () => {
     document.documentElement.dataset.motion = motion.checked ? "reduce" : "full";
-    void keep({ motion: motion.checked ? "reduce" : "full" });
+    void keep({ motion: motion.checked ? "reduce" : "full" }, "motion");
   });
 
   const box = document.querySelector(".tt-tiles");
@@ -20,7 +30,7 @@
   const familyOf = (id) => tiles.find((tile) => modeOf(tile, id));
   let current = box.dataset.current;
 
-  const dark = () => { try { return matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) { return false; } };
+  const dark = () => media("(prefers-color-scheme: dark)");
   const apply = (id) => {
     const tile = familyOf(id), all = modes(tile);
     document.documentElement.dataset.theme = modeOf(tile, id) === "auto" ? (dark() ? all.dark : all.light).id : id;
@@ -38,7 +48,7 @@
     });
     document.querySelector(".tt-note").textContent = Object.keys(all).length === 1 ? tile.dataset.only : mode === "auto" ? all.auto.how : "";
   };
-  const choose = (id) => { current = id; show(id); apply(id); void keep({ theme: id }); };
+  const choose = (id) => { current = id; show(id); apply(id); void keep({ theme: id }, "theme"); };
 
   box.addEventListener("change", (e) => {
     const tile = e.target.closest(".tt-tile");

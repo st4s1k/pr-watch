@@ -17,6 +17,7 @@ use crate::look::Pages;
 use crate::repos;
 use crate::rules;
 use crate::sections::{self, Section, SECTIONS};
+use crate::sure;
 use crate::table::{self, Kind};
 use crate::tools;
 use crate::undoview;
@@ -237,6 +238,7 @@ fn context(pages: &Pages, doc: Result<&Doc, &str>, page: &Page) -> Value {
         "first": first, "advanced": advanced, "open": forced || is_open(pages, section),
         "broken": doc.err(), "changed": changed, "undo": can_undo || doc.is_err(), "note": page.note,
         "strays": strays, "unanswered": unanswered(page.notes), "rules": fields::page().to_string(), "rule_rows": rule_rows, "grid": grid, "picked": true, "config_path": config_path(pages),
+        "sure": doc.map_or(Value::Null, |doc| sure::question(doc, &defaults, page.sent)),
     })
 }
 
@@ -391,6 +393,7 @@ fn remember_intervals(pages: &Pages, section: &Section, saved: &Value) {
 
 /// Save: the section's changed fields are put in config.json as it is, checked and saved whole by prw-settings. A
 /// refused save writes nothing and shows the form as sent, each error under its field and the fold open.
+/// A save that turns on a switch `sure.rs` asks about goes through only with the question's yes (`sure=1`).
 async fn save(
     State(pages): State<Pages>,
     Path(key): Path<String>,
@@ -403,6 +406,7 @@ async fn save(
         .iter()
         .find(|(name, _)| name == "find")
         .map_or(String::new(), |(_, text)| text.clone());
+    let agreed = one(&sent, "sure") == "1";
     let sent = own(section, sent);
     let Ok(doc) = read(&pages) else {
         return render(
@@ -418,6 +422,10 @@ async fn save(
             },
         );
     };
+    // Save was pressed before the check put the question on it: nothing is saved, and the form comes back asking
+    if !agreed && !sure::question(&doc, &defaults::page(), &sent).is_null() {
+        return failed(&pages, section, &sent, Map::new());
+    }
     let (next, config, look) = patched(&doc, section, &sent);
     let mut note = "Nothing changed.".to_string();
     let mut notes = Map::new();

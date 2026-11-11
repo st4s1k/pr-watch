@@ -38,7 +38,8 @@ Key `tickets.auto_full`, default `false`.
 At the check after PR Watch's session opens its PR, GitHub has asked its code owners. When it asked nobody and
 nobody reviewed the PR yet, PR Watch asks one person who reviewed the repo's PRs merged in the last 30 days. They take
 turns by login, so the next PR asks the next one. Never a bot, never you. One line in Activity says whom it asked. When
-GitHub refuses, the Errors panel says so and the next check asks again. Off: nobody is asked.
+GitHub refuses, the Errors panel says so and the next check asks again. When the repo has a reviewer group, or a
+default group is set, PR Watch asks every member of it instead. Off: nobody is asked.
 
 Key `tickets.ask_reviewers`, default `true`.
 
@@ -103,6 +104,7 @@ Key `ask_again.on`, default `true`.
 A PR of yours that falls behind main is rebased on main and pushed by itself, at each check, so its checks run on
 today's main. The cost: every push reruns CI, and where the repo dismisses approvals on push, it drops them. Skips
 show in red on its My PRs card. The same switch sits at the right of the My PRs title; it is one for every repo.
+Turning it on asks first, in Settings when you press Save.
 More in [My PRs](../../using/my-prs/README.md#auto-rebase).
 
 Key `auto_rebase.on`, default `false`.
@@ -120,7 +122,7 @@ Key `solve_conflicts.on`, default `true`.
 
 ### Auto-merge
 
-Each PR of yours into main is merged by itself at a check, once a person approved this commit, every check is green and nothing is open on its card (findings, comments, your calls). A PR into another branch is never merged. How it merges is **Merge my PRs with**, in [My PRs](../my-prs/README.md). Turning it on asks first, because a merge cannot be taken back. Turning it off does not ask. Off: nothing is merged by itself; you merge on GitHub. The same switch as **Merge** in My PRs' flow.
+Each PR of yours into main is merged by itself at a check, once a person approved this commit, every check is green and nothing is open on its card (findings, comments, your calls). A PR into another branch is never merged. How it merges is **Merge my PRs with**, in [My PRs](../my-prs/README.md). Turning it on asks first, because a merge cannot be taken back. In Settings the question comes when you press Save. Turning it off does not ask. Off: nothing is merged by itself; you merge on GitHub. The same switch as **Merge** in My PRs' flow.
 
 Key `auto_merge.on`, default `false`.
 

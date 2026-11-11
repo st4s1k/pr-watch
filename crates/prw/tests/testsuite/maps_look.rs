@@ -1,5 +1,5 @@
 //! The Stages pictures, end to end: `prw serve` with the fake gh draws a PR's and a ticket's step at the old
-//! hand-placed places, and a teammate's PR shows its review pass, lit by the page's own classes.
+//! hand-placed places, and a teammate's PR shows its ten states, lit by the page's own classes.
 use crate::common;
 
 use common::reviewsworld::{check, github, CONFIG, T1, T1_5};
@@ -35,7 +35,7 @@ fn states(map: &Value, list: &str) -> Vec<String> {
 }
 
 #[test]
-fn a_teammates_pr_shows_its_review_pass_never_the_prs_picture() {
+fn a_teammates_pr_shows_its_ten_states_never_the_prs_picture() {
     let w = ended_pass();
     let server = serve(&w, T1_5);
     let map = get(&server, "/api/map/review?repo=orders&number=201").json();
@@ -46,15 +46,31 @@ fn a_teammates_pr_shows_its_review_pass_never_the_prs_picture() {
     assert_eq!(map["repo"], "orders");
     assert_eq!(map["number"], 201);
     assert_eq!(map["author"], "ann");
-    assert_eq!(states(&map, "done"), ["Queued", "Running"]);
-    assert_eq!(map["now"]["state"], "Ended");
+    // the pass was cut short (idle), so the PR waits for you again: the band and the map's Now are the same one
+    assert_eq!(states(&map, "done"), ["Queued", "Reviewing now"]);
+    assert_eq!(map["now"]["state"], "Your turn");
     assert_eq!(map["now"]["part"], "review");
-    // a pass has no opening to be kept from: the page prints no "Kept from" line
+    // the map is read from the card and the kept pass: the page prints no "Kept from" line
     assert_eq!(map["partial"], false);
     let svg = picture["svg"].as_str().unwrap();
-    for state in ["Queued", "Running", "Paused", "Ended"] {
+    for state in [
+        "Draft",
+        "Queued",
+        "Your turn",
+        "Reviewing now",
+        "Ready for your approval",
+        "Author's turn",
+        "Approved",
+        "Reviewed, nothing open",
+        "Not reviewed",
+        "Merged",
+        "Closed",
+    ] {
         assert!(
-            svg.contains(&format!("data-state=\"review:{state}\"")),
+            svg.contains(&format!(
+                "data-state=\"review:{}\"",
+                state.replace('\'', "&#x27;")
+            )),
             "no box for {state}"
         );
     }

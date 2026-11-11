@@ -8,6 +8,8 @@ use super::layout::{Layout, Pt};
 /// A state, or None for "no state yet".
 pub type End = Option<&'static str>;
 type Pair = (End, &'static str);
+/// An arrow before it is placed: its ends, the moves it covers and its words.
+type Found = (End, &'static str, Vec<Pair>, String);
 
 pub struct Arrow {
     pub ends: Pair,
@@ -64,7 +66,7 @@ fn landed(layout: &Layout, from: End, to: &'static str) -> Pair {
 /// (from, to, the moves it covers, words): the moves that all the states of a group make to one state, or take from
 /// one (a group with `out`), are one arrow from or to the group; a move from no state into every member is the
 /// group's one start.
-fn between(table: &TableDef, layout: &Layout) -> Vec<(End, &'static str, Vec<Pair>, String)> {
+fn between(table: &TableDef, layout: &Layout) -> Vec<Found> {
     let all = moves(table);
     let said = |pair: &Pair| {
         all.iter()
@@ -93,17 +95,20 @@ fn between(table: &TableDef, layout: &Layout) -> Vec<(End, &'static str, Vec<Pai
                 ));
             }
             for (pairs, ends) in ways {
-                if pairs
-                    .iter()
-                    .all(|pair| said(pair).is_some() && !done.contains(pair))
-                {
-                    let words = said(&pairs[0]).unwrap_or_default();
+                let words = said(&pairs[0]).unwrap_or_default();
+                let chosen = ends
+                    .0
+                    .is_some_and(|from| layout.say(from, ends.1).is_some());
+                if pairs.iter().all(|pair| {
+                    !done.contains(pair) && said(pair).is_some_and(|one| chosen || one == words)
+                }) {
                     done.extend(pairs.iter().copied());
                     found.push((ends.0, ends.1, pairs, words));
                 }
             }
         }
     }
+    fold_groups(layout, &mut found);
     for (from, to, words) in all
         .iter()
         .filter(|(from, to, _)| !done.contains(&(*from, *to)))
@@ -115,6 +120,36 @@ fn between(table: &TableDef, layout: &Layout) -> Vec<(End, &'static str, Vec<Pai
         }
     }
     found
+}
+
+/// A group's arrows to every member of another group, all with the same words, are one arrow to that group.
+fn fold_groups(layout: &Layout, found: &mut Vec<Found>) {
+    for from in layout.groups {
+        for to in layout.groups.iter().filter(|to| to.name != from.name) {
+            let mut at: Vec<usize> = to
+                .members
+                .iter()
+                .filter_map(|member| {
+                    found
+                        .iter()
+                        .position(|(f, t, _, _)| *f == Some(from.name) && t == member)
+                })
+                .collect();
+            at.sort_unstable();
+            let words = at.first().map(|first| found[*first].3.clone());
+            if at.is_empty()
+                || at.len() != to.members.len()
+                || at.iter().any(|i| Some(&found[*i].3) != words.as_ref())
+            {
+                continue;
+            }
+            let covers: Vec<Pair> = at.iter().flat_map(|i| found[*i].2.clone()).collect();
+            found[at[0]] = (Some(from.name), to.name, covers, words.unwrap_or_default());
+            for i in at.iter().skip(1).rev() {
+                found.remove(*i);
+            }
+        }
+    }
 }
 
 /// Every arrow of a map.

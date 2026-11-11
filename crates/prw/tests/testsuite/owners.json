@@ -158,7 +158,7 @@
     "cards": {
       "contains_as_str": 5,
       "match_as_str": 1,
-      "wildcard_own_enum": 2
+      "wildcard_own_enum": 1
     },
     "chat": {
       "contains_as_str": 1,

@@ -138,6 +138,22 @@ pub fn card(state: &Value, number: u64) -> Value {
         .unwrap_or_else(|| panic!("no PR {number} in {state:#}"))
 }
 
+/// A teammate's PR's Stages map as `/api/map/review` answers it.
+pub fn map_of(server: &Server, repo: &str, number: u64) -> Value {
+    let reply = server.api(
+        "GET",
+        &format!("/api/map/review?repo={repo}&number={number}"),
+        &json!({}),
+    );
+    assert_eq!(reply.code, 200, "{}", reply.body);
+    reply.json()
+}
+
+/// The `now` of that map.
+pub fn map_now(server: &Server, repo: &str, number: u64) -> Value {
+    map_of(server, repo, number)["now"].clone()
+}
+
 /// GitHub's world: PR 205 of eve, reviewed by you at its head at 09:00, as `extra` changes it.
 pub fn reviewed_pr(w: &World, extra: Value) {
     let mut fields = json!({"additions": 8, "deletions": 0, "reviews": {"nodes": [

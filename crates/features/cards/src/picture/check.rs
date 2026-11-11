@@ -2,8 +2,6 @@
 //! needs, a text wider than its box, notes taller than it, a member outside its group, a route or side naming no arrow,
 //! a route that does not start and end at its boxes, an arrow on a slant, an arrow through a box, two arrows on one line, words over a box,
 //! an arrow or other words, a group arrow whose moves have different words, and a drawn move with no arrow.
-use prw_core::table::Owner;
-
 use super::arrows::{moves, Arrow};
 use super::draw::first_note;
 use super::geometry::{label_box, CHAR};
@@ -233,7 +231,7 @@ impl Map<'_> {
                 faults.push(Fault::NoPlace(state.id.to_string()));
                 continue;
             };
-            let owner = (state.owner != Owner::Nobody).then(|| state.owner.word());
+            let owner = one.owner_line(state);
             let mut lines = vec![(state.word.to_string(), TITLE)];
             lines.extend(owner.iter().map(|words| (words.clone(), CHAR)));
             lines.extend(one.notes.iter().map(|note| (note.to_string(), CHAR)));
@@ -255,8 +253,13 @@ impl Map<'_> {
             .into_iter()
             .filter(|(from, _, _)| from.is_none())
             .collect();
+        let starts_in = |state: &str| starts.iter().any(|(_, to, _)| *to == state);
         for (state, _) in layout.starts {
-            if !starts.iter().any(|(_, to, _)| to == state) {
+            // a group's start is the one move into every member
+            let group_starts = layout.groups.iter().any(|group| {
+                group.name == *state && group.members.iter().all(|one| starts_in(one))
+            });
+            if !starts_in(state) && !group_starts {
                 faults.push(Fault::StartWithNoMove(state.to_string()));
             }
         }

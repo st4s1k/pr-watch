@@ -2,16 +2,19 @@
 //! state, a route for an arrow that a straight line would draw across a box. Nothing is laid out by itself: `check`
 //! lists what a layout gets wrong, so it is corrected by hand and tested. A state added to a table needs its place here.
 
+use prw_core::table::{Owner, StateDef};
+
 pub type Pt = (f64, f64);
 /// x, y, width, height.
 pub type Rect = (f64, f64, f64, f64);
 
-/// A state's box: its place, and the extra lines under the owner. `end`: a state that ends something (a ring inside);
-/// `dashed`: a state nothing moves into.
+/// A state's box: its place, and the extra lines under the owner. `owner`: the owner's words where the table's own
+/// would not say it; `end`: a state that ends something (a ring inside); `dashed`: a state nothing moves into.
 #[derive(Clone, Copy)]
 pub struct Place {
     pub id: &'static str,
     pub rect: Rect,
+    pub owner: Option<&'static str>,
     pub notes: &'static [&'static str],
     pub end: bool,
     pub dashed: bool,
@@ -21,6 +24,7 @@ pub const fn place(id: &'static str, x: f64, y: f64, w: f64, h: f64) -> Place {
     Place {
         id,
         rect: (x, y, w, h),
+        owner: None,
         notes: &[],
         end: false,
         dashed: false,
@@ -28,6 +32,20 @@ pub const fn place(id: &'static str, x: f64, y: f64, w: f64, h: f64) -> Place {
 }
 
 impl Place {
+    /// The line under a box's title: the layout's own words, else the state's owner; none for a state nobody holds.
+    pub fn owner_line(&self, state: &StateDef) -> Option<String> {
+        self.owner
+            .map(str::to_string)
+            .or_else(|| (state.owner != Owner::Nobody).then(|| state.owner.word()))
+    }
+
+    pub const fn owner(self, words: &'static str) -> Place {
+        Place {
+            owner: Some(words),
+            ..self
+        }
+    }
+
     pub const fn notes(self, notes: &'static [&'static str]) -> Place {
         Place { notes, ..self }
     }

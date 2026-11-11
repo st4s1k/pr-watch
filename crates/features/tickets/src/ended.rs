@@ -16,12 +16,13 @@ use prw_sessions::record::{self, Record};
 use prw_sessions::{end, launch};
 use serde_json::{json, Value};
 
+use crate::step::Step;
 use crate::ticket::Ticket;
 use crate::work::last_session;
 use crate::{auto, prs, read, testing, words, work};
 
 /// The steps whose session has work to do: its end leaves the ticket with nobody on it.
-const WORKING: [&str; 4] = ["read", "plan", "build", "test"];
+const SESSION_STEPS: [Step; 4] = [Step::Read, Step::Plan, Step::Build, Step::Test];
 /// The note of the tickets whose record in Errors is open.
 const NOTE: &str = "session-ended";
 /// What the resumed session is told: its conversation has its first prompt already.
@@ -49,9 +50,7 @@ fn over(state_dir: &Path, conn: &Connection, key: &str) -> bool {
 /// the conversation up again (`work::tell`).
 pub fn of(state_dir: &Path, conn: &Connection, key: &str) -> Option<Record> {
     let ticket = Ticket::of(conn, key);
-    ticket
-        .step_word()
-        .filter(|step| WORKING.contains(&step.as_str()))?;
+    ticket.step().filter(|step| SESSION_STEPS.contains(step))?;
     if !ticket.sessions(conn).is_empty() || words::asked(conn, key).is_some() {
         return None;
     }

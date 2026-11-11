@@ -4,6 +4,7 @@
 use prw_core::chat::{Chat, TICKET};
 use prw_core::store::Connection;
 use prw_core::story::Story;
+use prw_core::table::Who;
 use serde_json::{json, Value};
 
 /// A message of `kind` in the Ticket chat of `key`'s story, `who` saying it (the session, or the app for a line); the
@@ -29,8 +30,8 @@ pub fn show(
 }
 
 /// The build started: the plan card loses its Build it. Started by itself, the card says so.
-pub fn built(conn: &mut Connection, key: &str, by: &str, now: i64) {
-    let text = if by == "app" {
+pub fn built(conn: &mut Connection, key: &str, who: Who, now: i64) {
+    let text = if who == Who::App {
         "PR Watch builds it by itself."
     } else {
         "Building it."

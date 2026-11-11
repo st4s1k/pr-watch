@@ -66,12 +66,12 @@ fn def(state: Session) -> StateDef {
     }
 }
 
-const SESSION: &[Who] = &[Who::Session];
-const ENDERS: &[Who] = &[Who::App, Who::Check, Who::You, Who::Session];
+const SESSION: &[Who] = &[Who::ANY_SESSION];
+const ENDERS: &[Who] = &[Who::App, Who::Check, Who::You, Who::ANY_SESSION];
 const STARTERS: &[Who] = &[Who::App, Who::You];
-const RUNNERS: &[Who] = &[Who::App, Who::Check, Who::Session];
-const YOU_OR_SESSION: &[Who] = &[Who::You, Who::Session];
-const APP_OR_SESSION: &[Who] = &[Who::App, Who::Session];
+const RUNNERS: &[Who] = &[Who::App, Who::Check, Who::ANY_SESSION];
+const YOU_OR_SESSION: &[Who] = &[Who::You, Who::ANY_SESSION];
+const APP_OR_SESSION: &[Who] = &[Who::App, Who::ANY_SESSION];
 
 const FIRST: [First<Session>; 1] = [("start", Session::Starting, STARTERS)];
 

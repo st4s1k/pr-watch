@@ -59,33 +59,55 @@ macro_rules! events {
     };
 }
 
-/// Who sends a move. `--by` names one: `you`, `app`, `check`, or `session:<id>`.
+/// Who sends a move: you, the app, the check, or a session by its id. `--by` names one: `you`, `app`, `check`, or
+/// `session:<id>`, and the stored rows keep that text (`Display`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Who {
+pub enum Who<'a> {
     You,
     App,
     Check,
-    Session,
+    Session(&'a str),
 }
 
-impl Who {
+impl<'a> Who<'a> {
+    /// In a link's list of who may send it: every session, whatever its id.
+    pub const ANY_SESSION: Who<'static> = Who::Session("");
+
+    /// The kind of sender, as `prw tables` says it.
     pub fn word(self) -> &'static str {
         match self {
             Who::You => "you",
             Who::App => "app",
             Who::Check => "check",
-            Who::Session => "session",
+            Who::Session(_) => "session",
         }
     }
 
-    /// The kind `by` names: its words up to a `:`.
-    pub fn of(by: &str) -> Option<Who> {
-        match by.split(':').next()? {
+    /// The sender `by` names: its kind up to a `:`, a session's id after it.
+    pub fn of(by: &'a str) -> Option<Who<'a>> {
+        let (kind, id) = by.split_once(':').unwrap_or((by, ""));
+        match kind {
             "you" => Some(Who::You),
             "app" => Some(Who::App),
             "check" => Some(Who::Check),
-            "session" => Some(Who::Session),
+            "session" => Some(Who::Session(id)),
             _ => None,
+        }
+    }
+
+    /// Whether `allowed`, a link's list, lets this sender send: a session does where a session may, whatever its id.
+    pub fn is_among(self, allowed: &[Who]) -> bool {
+        allowed
+            .iter()
+            .any(|may| matches!((self, *may), (Who::Session(_), Who::Session(_))) || self == *may)
+    }
+}
+
+impl std::fmt::Display for Who<'_> {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Who::Session(id) => write!(out, "session:{id}"),
+            Who::You | Who::App | Who::Check => out.write_str(self.word()),
         }
     }
 }
@@ -141,7 +163,7 @@ pub struct Row {
     pub from: Option<&'static str>,
     pub event: &'static str,
     pub to: &'static str,
-    pub by: &'static [Who],
+    pub by: &'static [Who<'static>],
     /// False: the Stages picture leaves this row out (the check's merged and closed, the app's picks).
     pub drawn: bool,
 }
@@ -177,9 +199,9 @@ pub struct TableDef {
 }
 
 /// The first rows: (event, the state it starts in, who may send it).
-pub type First<S> = (&'static str, S, &'static [Who]);
+pub type First<S> = (&'static str, S, &'static [Who<'static>]);
 /// The moves: (from, event, to, who may send it).
-pub type Move<S> = (S, &'static str, S, &'static [Who]);
+pub type Move<S> = (S, &'static str, S, &'static [Who<'static>]);
 
 /// A table from an enum's states: `all` lists them, `def` says each one (an exhaustive match).
 pub fn build<S: Copy>(
@@ -289,14 +311,14 @@ impl TableDef {
     pub fn row(&self, from: Option<&str>, event: &str, who: Who) -> Option<&Row> {
         self.rows
             .iter()
-            .find(|row| row.from == from && row.event == event && row.by.contains(&who))
+            .find(|row| row.from == from && row.event == event && who.is_among(row.by))
     }
 
     /// True when `event` by `who` already led to `state`: sent twice, it changes nothing.
     pub fn leads_to(&self, state: &str, event: &str, who: Who) -> bool {
         self.rows
             .iter()
-            .any(|row| row.to == state && row.event == event && row.by.contains(&who))
+            .any(|row| row.to == state && row.event == event && who.is_among(row.by))
     }
 
     /// The events a key in `from` may take next, one per row.
@@ -374,6 +396,27 @@ mod tests {
             ..STATE
         };
         assert!(!waits.overdue(0, i64::MAX / 2));
+    }
+
+    #[test]
+    fn a_sender_reads_back_from_the_text_the_rows_keep() {
+        let senders = [Who::You, Who::App, Who::Check, Who::Session("fix-7")];
+        let kept: Vec<String> = senders.iter().map(Who::to_string).collect();
+        assert_eq!(kept, ["you", "app", "check", "session:fix-7"]);
+        for (who, text) in senders.iter().zip(&kept) {
+            assert_eq!(Who::of(text), Some(*who));
+        }
+        assert_eq!(Who::of("session"), Some(Who::ANY_SESSION));
+        assert_eq!(Who::of("nobody"), None);
+    }
+
+    #[test]
+    fn a_session_is_among_the_senders_by_its_kind_whatever_its_id() {
+        let sessions = &[Who::App, Who::ANY_SESSION];
+        assert!(Who::Session("fix-7").is_among(sessions));
+        assert!(Who::App.is_among(sessions));
+        assert!(!Who::You.is_among(sessions));
+        assert!(!Who::Session("fix-7").is_among(&[Who::You, Who::Check]));
     }
 
     #[test]

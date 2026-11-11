@@ -2,10 +2,11 @@
 //! 10 minutes, the time your own session has to take it.
 use prw_core::door::{self, Kept};
 use prw_core::settings;
+use prw_core::state::State;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use prw_pr::engine::PR;
-use prw_pr::pr::{self, Pr};
+use prw_pr::pr::Pr;
 use std::path::Path;
 
 use crate::claim;
@@ -29,7 +30,7 @@ impl Wait {
     pub fn coming(conn: &Connection, key: &str) -> Option<Self> {
         let kept = door::read(conn, PR, key)
             .ok()?
-            .filter(|kept| pr::parse(&kept.state) == Some(Pr::Fixing))?;
+            .filter(|kept| Pr::parse(&kept.state) == Some(Pr::Fixing))?;
         if claim::held(conn, key).ok()?.is_some() {
             return None;
         }

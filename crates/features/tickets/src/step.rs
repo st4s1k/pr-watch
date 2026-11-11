@@ -61,21 +61,21 @@ fn def(state: Step) -> StateDef {
     }
 }
 
-const SESSION: &[Who] = &[Who::Session];
+const SESSION: &[Who] = &[Who::ANY_SESSION];
 const CHECK: &[Who] = &[Who::Check];
 /// Build it is yours, or the Build switch's (the app), or the session's own word.
-const BUILDERS: &[Who] = &[Who::You, Who::App, Who::Session];
-const CHECK_OR_SESSION: &[Who] = &[Who::Check, Who::Session];
+const BUILDERS: &[Who] = &[Who::You, Who::App, Who::ANY_SESSION];
+const CHECK_OR_SESSION: &[Who] = &[Who::Check, Who::ANY_SESSION];
 const YOU: &[Who] = &[Who::You];
 const CHECK_OR_YOU: &[Who] = &[Who::Check, Who::You];
 const STOPPERS: &[Who] = &[Who::App, Who::Check, Who::You];
 const RESUMERS: &[Who] = &[Who::App, Who::You];
-const BACK: &[Who] = &[Who::Check, Who::You, Who::Session];
+const BACK: &[Who] = &[Who::Check, Who::You, Who::ANY_SESSION];
 
-const APP_OR_SESSION: &[Who] = &[Who::App, Who::Session];
+const APP_OR_SESSION: &[Who] = &[Who::App, Who::ANY_SESSION];
 
 /// Start reads the ticket as you or the app; the plan session goes on from there.
-const STARTERS: &[Who] = &[Who::You, Who::App, Who::Session];
+const STARTERS: &[Who] = &[Who::You, Who::App, Who::ANY_SESSION];
 
 impl Step {
     /// The steps a ticket works through, which a reassignment or Stop can interrupt.
@@ -209,11 +209,6 @@ impl State for Step {
 const WORKING_FACTS: &[&str] = &["new", "indeterminate"];
 /// Jira's category for a ticket whose work is delivered or being delivered.
 const DELIVERED_FACTS: &[&str] = &["indeterminate", "done"];
-
-/// The step a db word names, if it names one.
-pub fn parse(id: &str) -> Option<Step> {
-    Step::ALL.iter().copied().find(|step| def(*step).id == id)
-}
 
 /// The steps that run a plan session.
 const PLANNING: [Step; 2] = [Step::Read, Step::Plan];

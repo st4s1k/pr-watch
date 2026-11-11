@@ -1,6 +1,7 @@
 //! A state machine as types. A state is an enum; its `links(self)` is an exhaustive match (no `_` arm), so a new
 //! state forces its moves and an end state is `&[]`. A move is `link(event, target, by)`. The door's table is built
-//! by walking the states and calling `links`: the door, `prw tables` and Health read only that data.
+//! by walking the states and calling `links`: the door, `prw tables` and Health read only that data. One key of a
+//! machine, and the one way to send it a move, is the door's `Machine` (`door/machine.rs`).
 use std::collections::BTreeSet;
 
 use crate::table::{Row, StateDef, TableDef, Who};
@@ -17,13 +18,13 @@ pub trait Event: Copy + PartialEq + std::fmt::Debug + 'static {
 pub struct Link<S: State> {
     pub event: S::Event,
     pub to: S,
-    pub by: &'static [Who],
+    pub by: &'static [Who<'static>],
     /// False: the Stages picture leaves this move out (the check's merged and closed, the app's picks).
     pub drawn: bool,
 }
 
 /// A move the Stages picture draws.
-pub const fn link<S: State>(event: S::Event, to: S, by: &'static [Who]) -> Link<S> {
+pub const fn link<S: State>(event: S::Event, to: S, by: &'static [Who<'static>]) -> Link<S> {
     Link {
         event,
         to,
@@ -66,6 +67,11 @@ pub trait State: Copy + PartialEq + std::fmt::Debug + 'static {
     /// its own `links` keeps its own.
     fn shared() -> Vec<(Self, Link<Self>)> {
         Vec::new()
+    }
+
+    /// The state a stored word names, if it names one: read once, where the row comes in.
+    fn parse(id: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|state| state.def().id == id)
     }
 }
 
@@ -143,9 +149,11 @@ fn row<S: State>(from: Option<S>, link: &Link<S>) -> Row {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::door::{self, Machine, Moved};
     use crate::session::Kind;
     use crate::states;
-    use crate::table::Owner;
+    use crate::store::{self, Connection};
+    use crate::table::{Owner, Registry};
 
     states!(Light { Off, On, Broken });
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -238,5 +246,76 @@ mod tests {
         );
         assert_eq!(table.check(), Ok(()));
         assert_eq!(sound::<Light>(), Ok(()));
+    }
+
+    #[test]
+    fn a_state_reads_back_from_the_word_its_row_keeps() {
+        for state in Light::ALL {
+            assert_eq!(Light::parse(state.def().id), Some(*state));
+        }
+        assert_eq!(Light::parse("On"), None, "the page's word is not the row's");
+        assert_eq!(Light::parse(""), None);
+    }
+
+    #[test]
+    fn a_machine_advances_through_the_door_as_the_typed_sender() {
+        let folder = std::env::temp_dir().join(format!("prw-machine-{}", std::process::id()));
+        let mut conn = store::open(&folder.join("pr-watch.db")).unwrap();
+        let mut reg = Registry::default();
+        reg.add(table_of::<Light>());
+        let read = |conn: &Connection| {
+            Machine::<Light>::of("hall", door::read(conn, "light", "hall").unwrap())
+        };
+
+        let fresh = read(&conn);
+        assert_eq!(
+            (fresh.key(), fresh.state(), fresh.version()),
+            ("hall", None, 0)
+        );
+        assert!(fresh.row().is_none());
+        let plugged = fresh
+            .advance(Flip::Plug, Who::App)
+            .send(&mut conn, &reg, 100);
+        assert!(
+            matches!(plugged, Ok(Moved::Moved { ref to, version: 1, .. }) if to == "off"),
+            "{plugged:?}"
+        );
+
+        let off = read(&conn);
+        assert_eq!((off.state(), off.version()), (Some(Light::Off), 1));
+        let refused = off
+            .advance(Flip::Press, Who::Session("fix-7"))
+            .send(&mut conn, &reg, 101);
+        assert!(refused.is_err(), "a session may not press: {refused:?}");
+        let stale = off
+            .advance(Flip::Press, Who::You)
+            .pinned(Some(7))
+            .send(&mut conn, &reg, 102);
+        assert!(stale.is_err(), "another version was read: {stale:?}");
+        let pressed = off
+            .advance(Flip::Press, Who::You)
+            .pinned(Some(off.version()))
+            .why("the switch")
+            .job(Some("lamp"))
+            .send(&mut conn, &reg, 103);
+        assert!(
+            matches!(pressed, Ok(Moved::Moved { ref to, version: 2, ref job, .. }) if to == "on" && job == "lamp-hall-2"),
+            "{pressed:?}"
+        );
+        let on = read(&conn).into_row().unwrap();
+        assert_eq!(
+            (on.state.as_str(), on.why.as_str(), on.since),
+            ("on", "the switch", 103)
+        );
+        let by: String = conn
+            .query_row(
+                "SELECT \"by\" FROM moves WHERE tbl = 'light' AND refused = 1 ORDER BY id LIMIT 1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(by, "session:fix-7", "the refused move keeps who sent it");
+        drop(conn);
+        drop(std::fs::remove_dir_all(folder));
     }
 }

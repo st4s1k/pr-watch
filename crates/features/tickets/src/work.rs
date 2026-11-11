@@ -10,7 +10,7 @@ use prw_core::session::client;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::story::Story;
-use prw_core::table::Registry;
+use prw_core::table::{Registry, Who};
 use prw_core::{checkouts, keep, log, paths, settings};
 use prw_sessions::end;
 use prw_sessions::launch::{self, Started};
@@ -284,15 +284,15 @@ pub fn start(
     version: &Value,
     now: i64,
 ) -> Result<String, String> {
-    start_by(state_dir, reg, conn, (key, "you"), version, now)
+    start_by(state_dir, reg, conn, (key, Who::You), version, now)
 }
 
-/// Start on `key` as `by`: you, or the app when Plan by itself starts it.
+/// Start on `key` as `who`: you, or the app when Plan by itself starts it.
 pub fn start_by(
     state_dir: &Path,
     reg: &Registry,
     conn: &mut Connection,
-    (key, by): (&str, &str),
+    (key, who): (&str, Who),
     version: &Value,
     now: i64,
 ) -> Result<String, String> {
@@ -300,8 +300,10 @@ pub fn start_by(
     let pinned = ticket.pinned(version)?;
     match ticket.step_word().as_deref() {
         None => {}
-        Some("stopped") if by == "you" => return resume(state_dir, reg, conn, key, version, now),
-        Some(_) if by == "you" && ended::of(state_dir, conn, key).is_some() => {
+        Some("stopped") if who == Who::You => {
+            return resume(state_dir, reg, conn, key, version, now)
+        }
+        Some(_) if who == Who::You && ended::of(state_dir, conn, key).is_some() => {
             return ended::resume(state_dir, conn, key)
         }
         Some(state) => return Err(format!("{key} is already {}", state.replace('_', " "))),
@@ -324,13 +326,13 @@ pub fn start_by(
     if row["mine"] != true {
         return Err(format!("{key} is not yours in Jira"));
     }
-    if by == "you" && row["category"] == read::PROGRESS {
+    if who == Who::You && row["category"] == read::PROGRESS {
         if let Some(line) = on_origin(state_dir, key)? {
             return Err(line);
         }
     }
     let work = prepare(state_dir, conn, row)?;
-    ticket.move_as((conn, reg), (StepEvent::Read, by), pinned, now)?;
+    ticket.move_as((conn, reg), (StepEvent::Read, who), pinned, now)?;
     keep_work(conn, key, &work)?;
     left::keep_sprint(conn, row);
     match launch_plan(state_dir, row, &work, false) {
@@ -386,7 +388,7 @@ pub fn stop(
 ) -> Result<String, String> {
     let ticket = Ticket::of(conn, key);
     let pinned = ticket.pinned(version)?;
-    ticket.move_as((conn, reg), (StepEvent::Stop, "you"), pinned, now)?;
+    ticket.move_as((conn, reg), (StepEvent::Stop, Who::You), pinned, now)?;
     let ended: Vec<String> = Ticket::of(conn, key)
         .sessions(conn)
         .iter()
@@ -425,12 +427,12 @@ pub fn resume(
     if let Some(line) = on_it(state_dir, conn, key)? {
         return Err(line);
     }
-    ticket.move_as((conn, reg), (StepEvent::Resume, "you"), pinned, now)?;
+    ticket.move_as((conn, reg), (StepEvent::Resume, Who::You), pinned, now)?;
     let said = format!("{key}: resumed, session {} goes on", session.id);
     match launch::resume_with(state_dir, &session.id, "Go on where you stopped.") {
         Ok(()) => Ok(said),
         Err(why) => {
-            let _ = ticket.move_as((conn, reg), (StepEvent::Stop, "you"), None, now);
+            let _ = ticket.move_as((conn, reg), (StepEvent::Stop, Who::You), None, now);
             Err(why)
         }
     }

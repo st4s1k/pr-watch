@@ -9,7 +9,7 @@ use std::path::Path;
 use prw_core::door::Moved;
 use prw_core::log;
 use prw_core::store::Connection;
-use prw_core::table::Registry;
+use prw_core::table::{Registry, Who};
 use serde_json::Value;
 
 use crate::event::StepEvent;
@@ -19,7 +19,7 @@ use crate::ticket::Ticket;
 use crate::{claims, order, read, work};
 
 pub const TABLE: &str = "step";
-const BY: &str = "check";
+const BY: Who = Who::Check;
 
 /// What a ticket's picture holds for its step.
 pub struct Facts<'a> {

@@ -7,9 +7,8 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use prw_core::door::Machine;
 use prw_core::store::Connection;
-use prw_core::table::Registry;
+use prw_core::table::{Registry, Who};
 use prw_core::{clock, log, settings};
 use serde_json::Value;
 
@@ -124,7 +123,7 @@ fn plan(
                 lines.extend(Ticket::of(conn, key).wait((conn, reg), now));
             }
         } else if room > 0 && (!started_by_hand || idle(state_dir, conn, key)) {
-            match work::start_by(state_dir, reg, conn, (key, "app"), &Value::Null, now) {
+            match work::start_by(state_dir, reg, conn, (key, Who::App), &Value::Null, now) {
                 Ok(said) => {
                     room -= 1;
                     lines.push(format!("{key}: Plan by itself: {said}"));
@@ -161,7 +160,7 @@ fn build(
             .advance(
                 (conn, reg),
                 (StepEvent::BuildIt, "Build by itself"),
-                "app",
+                Who::App,
                 now,
             )
             .and_then(|_| work::build_session(state_dir, conn, key));

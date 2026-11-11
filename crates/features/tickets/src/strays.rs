@@ -5,6 +5,7 @@ use std::path::Path;
 
 use prw_core::prkey::PrKey;
 use prw_core::session::client;
+use prw_core::state::State;
 use prw_core::store::Connection;
 use prw_core::{clock, door};
 use prw_sessions::record;
@@ -36,7 +37,7 @@ fn over(conn: &Connection, key: &str) -> bool {
     door::read(conn, "pr", key)
         .ok()
         .flatten()
-        .and_then(|kept| prw_pr::pr::parse(&kept.state))
+        .and_then(|kept| prw_pr::pr::Pr::parse(&kept.state))
         .is_some_and(prw_pr::pr::Pr::has_ended)
 }
 

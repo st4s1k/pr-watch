@@ -23,8 +23,8 @@ fn def(state: Question) -> StateDef {
     }
 }
 
-const SESSION: &[Who] = &[Who::Session];
-const YOU_OR_SESSION: &[Who] = &[Who::You, Who::Session];
+const SESSION: &[Who] = &[Who::ANY_SESSION];
+const YOU_OR_SESSION: &[Who] = &[Who::You, Who::ANY_SESSION];
 
 const FIRST: [First<Question>; 1] = [("ask", Question::Asked, SESSION)];
 

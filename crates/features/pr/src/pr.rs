@@ -125,8 +125,8 @@ const DRAWN_PICKS: [(Pr, Pr); 5] = [
 const CHECK: &[Who] = &[Who::Check];
 const APP: &[Who] = &[Who::App];
 const YOU: &[Who] = &[Who::You];
-const SESSION: &[Who] = &[Who::Session];
-const APP_OR_SESSION: &[Who] = &[Who::App, Who::Session];
+const SESSION: &[Who] = &[Who::ANY_SESSION];
+const APP_OR_SESSION: &[Who] = &[Who::App, Who::ANY_SESSION];
 const YOU_OR_APP: &[Who] = &[Who::You, Who::App];
 
 impl State for Pr {
@@ -360,11 +360,6 @@ impl Pr {
             | Pr::Closed => false,
         }
     }
-}
-
-/// The state a db word names, if it names one.
-pub fn parse(id: &str) -> Option<Pr> {
-    Pr::ALL.iter().copied().find(|state| def(*state).id == id)
 }
 
 /// What GitHub may say of a PR: it is open (and maybe in conflict or red), merged, or gone (closed).

@@ -5,7 +5,6 @@
 use std::collections::{HashMap, HashSet};
 
 use chrono::DateTime;
-use prw_core::door::Machine;
 use prw_core::store::Connection;
 use prw_core::{clock, jira, settings};
 use serde_json::{json, Value};

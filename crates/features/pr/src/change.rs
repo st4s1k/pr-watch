@@ -20,7 +20,7 @@ pub fn ask(ctx: &mut Ctx, key: &str, why: &str) -> Result<Answer, Failure> {
     let picture = pr.picture(ctx)?;
     let mut answer = Answer::new(key, pr.id());
     match pr.takes(&picture) {
-        Some(to) => answer = pr.advance(ctx, to, Who::App, "a change was asked")?,
+        Some(to) => answer = pr.enter(ctx, to, Who::App, "a change was asked")?,
         None if Job::of(pr.state()).is_some() => answer.why = "waits for the owner's done".into(),
         None => {}
     }

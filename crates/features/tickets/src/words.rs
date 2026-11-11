@@ -4,7 +4,7 @@
 use prw_core::door::{self, Call};
 use prw_core::store::Connection;
 use prw_core::story::Story;
-use prw_core::table::Registry;
+use prw_core::table::{Registry, Who};
 use prw_core::{clock, keep, settings};
 use prw_pr::engine::QUESTIONS;
 use serde_json::{json, Value};
@@ -26,11 +26,8 @@ const STEPS: [(&str, StepEvent, &str); 7] = [
 ];
 const ASKED: &str = "ticket-ask";
 
-fn by(session: &str) -> String {
-    format!(
-        "session:{}",
-        if session.is_empty() { "cli" } else { session }
-    )
+fn by(session: &str) -> Who<'_> {
+    Who::Session(if session.is_empty() { "cli" } else { session })
 }
 
 fn note(conn: &Connection, kind: &str, key: &str) -> Option<String> {
@@ -85,7 +82,7 @@ pub(crate) fn reached(
     }
     let why = format!("its session reports {word}");
     ticket
-        .advance((conn, reg), (*event, &why), &by(session), now)
+        .advance((conn, reg), (*event, &why), by(session), now)
         .map_err(|line| match at.as_deref() {
             Some(from) if !line.contains("is in ") => {
                 format!("{key} is in {from}: {word} is not a step from there ({line})")
@@ -164,7 +161,7 @@ pub fn ask(
             "{key} has a question open: take it back with `prw unask` first"
         ));
     }
-    question_move(reg, conn, (key, "ask", &by(session)), now)?;
+    question_move(reg, conn, (key, "ask", &by(session).to_string()), now)?;
     put(conn, ASKED, key, text.trim())?;
     crate::round::keep_round(conn, key, (text.trim(), questions))?;
     mirror::show(conn, key, ("ask", text.trim()), "session", json!({}), now);
@@ -187,7 +184,7 @@ pub fn unask(
     if asked(conn, key).is_none() {
         return Err(format!("{key} has no open question"));
     }
-    question_move(reg, conn, (key, "answer", &by(session)), now)?;
+    question_move(reg, conn, (key, "answer", &by(session).to_string()), now)?;
     mirror::show(
         conn,
         key,

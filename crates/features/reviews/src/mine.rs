@@ -52,7 +52,7 @@ pub fn can_review(ctx: &Ctx, key: &str) -> Result<(), Failure> {
 }
 
 /// Who moves the PR In review from `state`, or why nobody may.
-fn review_mover(ctx: &Ctx, state: &str) -> Result<Who, Failure> {
+fn review_mover(ctx: &Ctx, state: &str) -> Result<Who<'static>, Failure> {
     let table = ctx.table()?;
     [Who::You, Who::App]
         .into_iter()

@@ -88,7 +88,7 @@ pub fn change(
     lend(ctx, state_dir, pr_key)?;
     let picture = ctx.picture(&key)?;
     if let Some(to) = pr.takes(&picture) {
-        pr.advance(ctx, to, Who::App, "a change was handed")?;
+        pr.enter(ctx, to, Who::App, "a change was handed")?;
     }
     if let Some(session) = tell::holder(ctx.conn, &key) {
         let with = finding.map_or(String::new(), |finding| format!(" with {finding}"));

@@ -1,7 +1,7 @@
 // run-queue.sh live <answer file> [<label>]: a headless Claude or Antigravity session's stream, read from stdin, as one line
 // per step on the screen, in state/live.log and in <answer file>.live; its session id (conversation id) in <answer file>.sid,
 // the model, effort and key source of Claude's init event in .model, .effort and .apikeysource, Antigravity's tokens so far
-// in .tokens (the total at the end), and its final answer in <answer file>. runner/ts/sessionworld.mjs runs it beside claude
+// in .tokens (the total at the end), and its final answer in <answer file>. session/world.rs runs it beside claude
 // as `node cli.mjs live <answer> <label>`, the command line the board and the watchdog find a runner session by (reader/procs).
 //
 //   00:31 read   WORK.md

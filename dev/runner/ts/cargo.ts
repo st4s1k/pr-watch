@@ -28,14 +28,14 @@ export const REFACTOR_NOTE = ' You are the REFACTOR runner: your build folder is
 export function failedTests(log: string): string[] {
   const found = new Set<string>()
   for (const line of log.split('\n')) {
-    const m = /^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL) +\[[^\]]*\] +(?:\( *\d+\/\d+\) +)?(\S+ \S+)/.exec(line)
+    const m = /^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\[[^\]]*\] +(?:\( *\d+\/\d+\) +)?(\S+ \S+)/.exec(line)
     if (m) found.add(m[1]!)
   }
   return [...found]
 }
 
 // A Rust test's name is nextest's pair joined, "<binary id>::<test>" ("prw::testsuite::status_sessions::the_x")
-const FAIL_HEAD = /^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL) +\[/
+const FAIL_HEAD = /^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\[/
 
 // The nextest filter that picks <name>: its crate, and the test as a lib test, or without its first part when that is an
 // integration binary ("prw::testsuite"). No binary_id: nextest rejects the whole filter when none has that id

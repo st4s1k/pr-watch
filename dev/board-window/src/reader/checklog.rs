@@ -14,7 +14,7 @@ const SHOWN: usize = 6;
 
 /// A nextest line that names a failed test: "FAIL [ 0.2s] ( 1/2) prw tests::the_x"
 static FAIL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL) +\[[^\]]*\] +(?:\( *\d+/\d+\) +)?(\S+) (\S+)").expect("a fixed pattern")
+    Regex::new(r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\[[^\]]*\] +(?:\( *\d+/\d+\) +)?(\S+) (\S+)").expect("a fixed pattern")
 });
 
 /// One check log: its steps, the one shown, what failed, its last lines and how many earlier ones are not shown

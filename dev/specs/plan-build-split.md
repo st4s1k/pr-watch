@@ -88,9 +88,9 @@ parks, and items stopped. Report to the maintainer in %.
 
 - `runner/settings.py`: the per-lane shape `{plan, build, workflows}`, "by-size" in the efforts, an old one-model lane
   read as above; `--stage` and `--size`. Tests: `devboard/tests/test_settings.py`.
-- `runner/ts/session.ts`: `settings(stage, size)`, the stage by label, `opts.retry` (Opus, high), the stage first in
+- `board-window/src/session/mod.rs` (it was `runner/ts/session.ts`): `settings(stage, size)`, the stage by label, `opts.retry` (Opus, high), the stage first in
   the `.how`, the plan sessions and failed builds on its fourth and fifth lines, the model back in the end. Tests:
-  `runner/ts/tests/session.test.mjs`.
+  `board-window/tests/session.rs`.
 - `runner/ts/plan.ts` (new): `planAndBuild`, used by `buildloop.ts` and `toolsloop.ts`: the plan session (M and larger),
   the PLAN NOTE, "plan wrong" once, the retry on Opus. `runner/prompt-plan.md` (new), `ts/planworld.mjs` (the plan files
   in `state/plans/`). Tests: `plan.test.mjs`, `buildloop.test.mjs`, `toolsloop.test.mjs`.

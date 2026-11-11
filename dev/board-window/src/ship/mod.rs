@@ -2,7 +2,7 @@
 // fails, the push and the release of a built commit), `prw-dev run park` (park.rs), `prw-dev run release` (release.rs) and
 // `prw-dev run push` (push.rs, the doctor's push; an item's mark is mark.rs), all under the ship lock (hold.rs), a check and a
 // release held while a ticket session waits for the Mac (macwait.rs). The checks: syntax.rs, cargo.rs, covered.rs; a tests
-// batch: each.rs. Only the fix session itself is node's (`cli.mjs fix-session`), and the loops still call node's park.ts,
+// batch: each.rs. The fix session starts through node's part (`cli.mjs fix-session`, which starts `prw-dev run session`), and the loops still call node's park.ts,
 // hold.ts and macwait.ts: change both or neither. The world comes in as a `World` (a ship's as a `ShipWorld`); the real one is
 // world.rs and shipworld.rs.
 pub mod cargo;

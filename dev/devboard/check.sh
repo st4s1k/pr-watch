@@ -61,7 +61,7 @@ window_tests() {                    # nextest + doctests, as everywhere (DECISIO
   if "$cargo" nextest run --manifest-path "$m" >"$out" 2>&1; then cat "$out"
   else                              # the tests it named run once more, alone (the maintainer, 2026-11-05): one that passes then is a flake
     cat "$out"
-    tests=$(sed -nE 's/^ *(FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|ABORT|EXEC-FAIL) +\[[^]]*\] +(\( *[0-9]+\/[0-9]+\) +)?([^ ]+ [^ ]+).*$/\3/p' "$out" | sort -u)
+    tests=$(sed -nE 's/^ *(FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|ABORT|EXEC-FAIL|XFAIL) +\[[^]]*\] +(\( *[0-9]+\/[0-9]+\) +)?([^ ]+ [^ ]+).*$/\3/p' "$out" | sort -u)
     rm -f "$out"
     [ -n "$tests" ] || return 1
     filter=""

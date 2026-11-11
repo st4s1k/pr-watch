@@ -103,19 +103,24 @@ fn check(tools: &Path, file: &Path) -> Health {
     h
 }
 
+/// The health now: the record of state/health.json while it is younger than `cached` seconds, else the three checks
+pub fn look(tools: &Path, cached: Option<f64>) -> Health {
+    let file = tools.join("state/health.json");
+    let kept = cached.and_then(|seconds| {
+        let old = load(&file);
+        let now = jiff::Timestamp::now().as_millisecond();
+        fresh(&old, now, seconds, &jiff::tz::TimeZone::system()).then(|| serde_json::from_value::<Health>(Value::Object(old)).ok()).flatten()
+    });
+    kept.unwrap_or_else(|| check(tools, &file))
+}
+
 /// `health-check [--cached N]`: one line; exit 0 green, 1 red
 pub fn main(tools: &Path, args: &[String]) -> i32 {
-    let file = tools.join("state/health.json");
     let cached = match args {
-        [flag, n] if flag == "--cached" => {
-            let n = n.parse::<f64>().unwrap_or(f64::NAN);
-            let old = load(&file);
-            let now = jiff::Timestamp::now().as_millisecond();
-            fresh(&old, now, n, &jiff::tz::TimeZone::system()).then(|| serde_json::from_value::<Health>(Value::Object(old)).ok()).flatten()
-        }
+        [flag, n] if flag == "--cached" => Some(n.parse::<f64>().unwrap_or(f64::NAN)),
         _ => None,
     };
-    let h = cached.unwrap_or_else(|| check(tools, &file));
+    let h = look(tools, cached);
     println!("{}", health_line(&h));
     if h.green { 0 } else { 1 }
 }

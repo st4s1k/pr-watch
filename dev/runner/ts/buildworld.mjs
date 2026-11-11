@@ -34,7 +34,6 @@ import { rustRoot } from './rustroot.mjs'
 import { sessionIn } from './sessionworld.mjs'
 import { shipWorld } from './shipworld.mjs'
 import { failingOf } from './testbatch.ts'
-import { agyOnAt } from './tools/settings.mjs'
 import { testsSection } from './testrules.ts'
 import { passWorld, vipWorld } from './waitsworld.mjs'
 import { exited, firstLine, git, gitOk, gitOut, isDir, logLines, ownEnv, quietGit, readText, sayer, targetSweep, tool, toolLogged }
@@ -60,7 +59,8 @@ const firstError = (text) =>
 // session's answer file when its node died in it). Node failing before: said once, started again in 2 min; a wrong
 // call is not; its node gone (an nvm update): '', the runner stops and the watchdog's doctor settles the item. <how>:
 // node, the part and the wait, for the tests
-export async function shipBeside(say, sha, title, how = { node: process.execPath, cli: CLI, again: AGAIN }, past = false) {
+const HOW = { node: process.execPath, cli: CLI, again: AGAIN }   // how a ship beside runs, unless a test says
+export async function shipBeside(say, sha, title, how = HOW, past = false) {
   const dir = mkdtempSync(join(tmpdir(), 'ship.'))
   const [end, errs] = [join(dir, 'answer'), join(dir, 'err')]
   try {
@@ -128,7 +128,7 @@ export function buildWorld(f, shipHow = undefined) {
     ...bugsWorld(f),
     ...saveWorld(f),
     ...planWorld(f),
-    agyOn: () => agyOnAt(f.t, f.lane),             // the lane runs on Antigravity: no usage gate
+    agyOn: () => tool('settings', f.lane, '--source').out === 'antigravity',   // the lane runs on Antigravity (its pick, the switch on, no refusal wait ahead): no usage gate
     lane: f.lane,
     dev: f.dev,
     sweep: (verb, folder) => targetSweep(f.log, verb, folder),

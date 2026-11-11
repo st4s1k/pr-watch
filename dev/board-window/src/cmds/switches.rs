@@ -1,6 +1,7 @@
 // The two switches of the devboard's Settings: `api-credit on|off` (the flag state/api-key.on and the dollar count in
 // state/api-credit.json) and `antigravity on|off` (the flag state/antigravity.on and the end of a refusal wait). Twins of
-// setSwitch in runner/ts/apicredit.mjs and setAntigravity in antigravity.mjs, which the runners still use.
+// setSwitch in runner/ts/apicredit.mjs and setAntigravity in antigravity.mjs, as they were. `used_up`: a session found the credit gone
+// (session/world.rs).
 use super::files::{object, pretty, put_beside};
 use serde_json::{json, Map, Value};
 use std::fs;
@@ -48,7 +49,7 @@ fn old_credit(state: &Path) -> (f64, Vec<Value>, Map<String, Value>) {
 }
 
 /// A keyed session cost `usd` more at `now`: added while the switch is on (a cent kept: 0.1 + 0.2 shows as 0.3); a session
-/// more than 8 days older than `now` goes. Twin of `spend` in runner/ts/apicredit.mjs's last life
+/// more than 8 days older than `now` goes. It was `spend` in runner/ts/apicredit.mjs
 pub fn spend(state: &Path, usd: f64, now: jiff::Timestamp) {
     if !state.join("api-key.on").exists() {
         return;
@@ -63,6 +64,20 @@ pub fn spend(state: &Path, usd: f64, now: jiff::Timestamp) {
         credit["used_up_at"] = used.clone();
     }
     let _ = put_beside(&state.join("api-credit.json"), &(pretty(&credit) + "\n"));
+}
+
+/// The API credit ran out at `now`: the flag goes, so the next session runs on the subscription, and the record says when (the
+/// board's line). True for the one that took the flag off (it says so), false when it was off already (another runner did)
+pub fn used_up(state: &Path, now: jiff::Timestamp) -> bool {
+    let flag = state.join("api-key.on");
+    if !flag.exists() {
+        return false;
+    }
+    let _ = fs::remove_file(&flag);
+    let (spent, sessions, words) = old_credit(state);
+    let credit = json!({"since": words.get("since").cloned().unwrap_or(json!("")), "spent": spent, "sessions": sessions, "used_up_at": stamp(now)});
+    let _ = put_beside(&state.join("api-credit.json"), &(pretty(&credit) + "\n"));
+    true
 }
 
 /// The Antigravity master switch: on puts the flag and ends the waits (a press means try now), off takes the flag away

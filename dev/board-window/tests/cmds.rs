@@ -161,6 +161,22 @@ fn api_credit_on_drops_used_up_and_off_keeps_the_record() {
 }
 
 #[test]
+fn the_credit_used_up_takes_the_flag_off_once_and_says_when() {
+    let t = tools("usedup");
+    let state = t.join("state");
+    let now: jiff::Timestamp = "2026-10-24T17:00:00Z".parse().unwrap();
+    assert!(!cmds::switches::used_up(&state, now)); // the switch was off: another runner took it off, nothing is written
+    assert!(!state.join("api-credit.json").exists());
+    fs::write(state.join("api-credit.json"), r#"{"since":"2026-10-01T00:00:00.000Z","spent":2.5,"sessions":[{"at":"a","usd":1.5}]}"#).unwrap();
+    fs::write(state.join("api-key.on"), "x").unwrap();
+    assert!(cmds::switches::used_up(&state, now));
+    assert!(!state.join("api-key.on").exists());
+    let kept = json!({"since": "2026-10-01T00:00:00.000Z", "spent": 2.5, "sessions": [{"at": "a", "usd": 1.5}], "used_up_at": "2026-10-24T17:00:00.000Z"});
+    assert_eq!(json_of(&state.join("api-credit.json")), kept);
+    assert!(!cmds::switches::used_up(&state, now)); // said once
+}
+
+#[test]
 fn antigravity_on_ends_the_waits() {
     let t = tools("agy");
     let waits = ["antigravity-until", "antigravity-gemini-until", "antigravity-misses", "antigravity-gemini-misses"];

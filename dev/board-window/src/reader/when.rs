@@ -25,12 +25,17 @@ pub fn back(until: i64, now: Timestamp, zone: &TimeZone, at: &str) -> Option<Str
     if until <= now.as_second() {
         return None;
     }
-    let end = Timestamp::from_second(until).ok()?.to_zoned(zone.clone());
+    Some(ends(Timestamp::from_second(until).ok()?, now, zone, at))
+}
+
+/// The same words for the moment `end`, gone or not (a runner's log line names a wait's end either way)
+pub fn ends(end: Timestamp, now: Timestamp, zone: &TimeZone, at: &str) -> String {
+    let end = end.to_zoned(zone.clone());
     let time = end.strftime("%H:%M");
     if end.date() == now.to_zoned(zone.clone()).date() {
-        Some(format!("{at}{time}"))
+        format!("{at}{time}")
     } else {
-        Some(format!("{} {time}", end.strftime("%a %-d %b")))
+        format!("{} {time}", end.strftime("%a %-d %b"))
     }
 }
 

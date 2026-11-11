@@ -1,7 +1,7 @@
 // The runners' session settings (state/sessions.json), the switches (api-key.on, antigravity.on, antigravity-until), the API
 // credit's used-up time (state/api-credit.json) and the model rows, as one typed `Settings`. What is not right is an
 // error with its file and value, drawn red where it belongs and counted in the header: never a default. What is missing
-// is the runner's own default (runner/ts/settingsline.ts: plan Opus and build Sonnet, both by size; the API credit;
+// is the runner's own default (session/settingsline.rs, the runner's settings tool, reads the same file: plan Opus and build Sonnet, both by size; the API credit;
 // workflows off). Twins of devboard/hooks/reader/sessionsettings.ts and apicredit.ts (the read in Rust, part 3).
 use super::models::{self, ModelRow};
 use super::{record, Kept};

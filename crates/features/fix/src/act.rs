@@ -19,7 +19,7 @@ use prw_sessions::end;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
 use prw_sessions::owner;
-use prw_sessions::record::Record;
+use prw_sessions::record::{self, Record};
 
 use crate::message::{self, Open};
 use crate::{autofix, claim, holder, nudge, tell};
@@ -103,7 +103,8 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
                 log::action(&format!("{key}: {} was not reminded: {why}", session.id));
             }
         }
-        let taken = tell::holder(ctx.conn, &key).is_some();
+        // Any live session on the PR, a conflict or failing-check session too: no fix session starts beside it.
+        let taken = matches!(record::worker_of_pr(ctx.conn, &key), Ok(Some(_)));
         let wait = autofix::Wait::of(ctx.conn, &kept, &key)?;
         if !taken && wait.over(ctx.now) && claim::held(ctx.conn, &key)?.is_none() {
             let takes = silent && yours.as_ref().is_some_and(|one| !one.waiting);

@@ -17,6 +17,7 @@ const T1: &str = "2026-11-02T10:01:00Z";
 const T10: &str = "2026-11-02T10:10:00Z";
 const FIX: &str = "ORD-5-orders-167-fix";
 const REVIEW: &str = "ORD-5-orders-167-review";
+const CONFLICT: &str = "ORD-5-orders-167-conflict";
 
 fn log_of(w: &World, tag: &str) -> String {
     std::fs::read_to_string(w.log(tag)).unwrap_or_default()
@@ -294,12 +295,13 @@ fn tell_again_sends_the_open_work_to_the_session_once_more() {
 }
 
 fn end(w: &World) {
-    let id = w.session(FIX).expect("a fix session runs")["id"]
-        .as_str()
-        .unwrap()
-        .to_string();
-    assert_eq!(w.s.prw(&["send", &id, "quit"]).code, 0);
-    assert!(wait(|| w.session(FIX).is_none()), "the session ended");
+    end_of(w, FIX);
+}
+
+fn end_of(w: &World, id: &str) {
+    assert!(w.session(id).is_some(), "{id} runs");
+    assert_eq!(w.s.prw(&["send", id, "quit"]).code, 0);
+    assert!(wait(|| w.session(id).is_none()), "{id} ended");
 }
 
 #[test]
@@ -373,5 +375,65 @@ fn a_ticket_s_plan_or_build_session_never_hears_a_pr_s_findings() {
     assert!(
         !log_of(&w, "plan").contains("f1"),
         "still unheard by the plan session"
+    );
+}
+
+#[test]
+fn a_conflict_session_never_hears_a_pr_s_findings_and_the_fix_session_starts_once_it_ended() {
+    let w = World::new(FIXING);
+    common::auto_on(&w.s, "orders#167");
+    let remote = remote(&w.s);
+    github(&w, &remote, false);
+    at(&w, T0, &["check", "--once"]);
+    let job = kept(&w.s, "orders#167")["job"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let item = [
+        "state",
+        "item",
+        "orders#167",
+        "f1",
+        "found",
+        "--by",
+        "app",
+        "--job",
+        &job,
+        "--kind",
+        "finding",
+    ];
+    at(&w, T0, &item);
+    let folder = w.folder("conflict");
+    let flags = [
+        "--repo",
+        "orders",
+        "--pr",
+        "167",
+        "--ticket",
+        "ORD-5",
+        "--folder",
+        folder.to_str().unwrap(),
+    ];
+    assert_eq!(w.start("conflict", "conflict", &flags)["result"], "started");
+    assert!(w.session(CONFLICT).is_some(), "{:?}", w.sessions());
+
+    // past the 10 minutes too: the conflict session hears nothing, and no fix session starts beside it
+    at(&w, T10, &["check", "--once"]);
+    std::thread::sleep(Duration::from_secs(2));
+    let heard = log_of(&w, "conflict");
+    assert!(
+        !heard.contains("f1"),
+        "the conflict session was told the finding: {heard:?}"
+    );
+    assert!(
+        w.session(FIX).is_none(),
+        "no fix session beside the conflict session"
+    );
+
+    end_of(&w, CONFLICT);
+    at(&w, T10, &["check", "--once"]);
+    assert!(
+        wait(|| w.session(FIX).is_some()),
+        "the fix session started once the conflict session ended"
     );
 }

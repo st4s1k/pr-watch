@@ -9,7 +9,9 @@ use prw_core::settings::{self, Repo};
 use prw_core::{checkouts, log};
 use prw_pr::picture::Picture;
 
+use crate::rebase::By;
 use crate::retarget::default_branch;
+use crate::turn;
 use crate::unsaved::Worktree;
 
 type BaseFacts = (String, u32, String);
@@ -40,9 +42,11 @@ pub fn run(state_dir: &Path, pictures: &mut [Picture]) {
             Ok(None) => {}
             Err(why) => log::action(&format!("{}: no trial merge: {why}", picture.key)),
         }
-        // a rebase of this head stopped in the PR's folder is a clash with main, whatever a merge of the two tips says
+        // a rebase of this head stopped in the PR's folder is a clash with main, whatever a merge of the two tips says;
+        // one that still runs holds the turn and is no clash: the folder is read with the turn in hand
         let tree = Worktree { state_dir, pr: &pr };
-        if tree.stopped_at(&picture.head) {
+        let turn = turn::take(state_dir, By::Check).ok().flatten();
+        if turn.is_some() && tree.stopped_at(&picture.head) {
             picture.conflicts = true;
         }
     }

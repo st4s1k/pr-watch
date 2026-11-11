@@ -4,9 +4,10 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use prw_core::fable::Fable;
 use prw_core::prkey::PrKey;
 use prw_core::session::{client, env, start};
-use prw_core::{clock, paths, settings, store};
+use prw_core::{clock, log, paths, settings, store};
 use serde_json::{json, Value};
 
 use prw_core::session::Kind;
@@ -128,7 +129,17 @@ fn go(
     claude: &Path,
     resume: bool,
 ) -> Result<(), String> {
-    let options = options::of(job, state_dir, &session.id);
+    let mut options = options::of(job, state_dir, &session.id);
+    if let Some(effort) = Fable::fall_back(
+        conn,
+        clock::now(),
+        &options.model.name,
+        &options.model.effort,
+    ) {
+        log::action(&format!("{}: Fable limit, on Opus", session.id));
+        options.model.name = "opus".to_string();
+        options.model.effort = effort;
+    }
     if resume {
         // the host it replaces may still be going down
         end::wait_gone(state_dir, &session.host, Duration::from_secs(5));

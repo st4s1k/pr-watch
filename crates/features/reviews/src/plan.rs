@@ -1,9 +1,11 @@
 //! The Claude plan's limit, met by a pass. Claude Code answers "You've hit your session limit · resets 9pm" and nothing
 //! more until the plan's window resets: the pass cannot go on. The app reads that answer (the last thing in the session's
 //! log, else on its screen), stops the pass without a try, puts it back in its queue at its place and holds every start
-//! until the reset, 1 h when the answer names none. One plan per Mac: one hold for every queue.
+//! until the reset, 1 h when the answer names none. One plan per Mac: one hold for every queue. The Fable limit ("You've
+//! reached your Fable limit") is not the plan's: the pass stops the same, but only Fable is marked limited (`fable`).
 use std::path::Path;
 
+use prw_core::fable::{self, Fable};
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use prw_core::{clock, door, keep};
@@ -234,7 +236,12 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             continue;
         };
         let reset = reset_at(&said, written.unwrap_or(ctx.now));
-        hold(ctx, state_dir, &said, reset)?;
+        if fable::is_fable(&said) {
+            // Fable only: its starts run on Opus, the plan's own hold stays off
+            Fable::mark(ctx.conn, reset)?;
+        } else {
+            hold(ctx, state_dir, &said, reset)?;
+        }
         stop(ctx, state_dir, &key, reset)?;
     }
     Ok(())
@@ -338,6 +345,16 @@ mod tests {
             since + NO_TIME
         );
         assert_eq!(reset_at("resets Feb 30 at 8am", since), since + NO_TIME);
+    }
+
+    #[test]
+    fn the_fable_limit_line_is_an_answer_that_names_fable() {
+        let said = "You've reached your Fable limit";
+        assert!(says(said) && starts(said));
+        assert!(fable::is_fable(said));
+        assert!(!fable::is_fable(
+            "You've hit your session limit · resets 9pm (Europe/Chisinau)"
+        ));
     }
 
     #[test]

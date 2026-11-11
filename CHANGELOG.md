@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The Fable limit holds only Fable starts, and Fable counts twice
+
+- **Changed** After "You've reached your Fable limit", a session set to Fable starts at once on Opus. It runs one
+  effort up: Fable high becomes Opus xhigh. This lasts until Fable's reset. Its log line says "Fable limit, on Opus".
+  Every other start goes on; nothing waits for Fable.
+- **Fixed** PR Watch no longer reads the Fable limit line as the plan's limit and held every start for 1 h. The plan's
+  own limit lines still hold every start.
+- **Changed** The usage meter counts a Fable 5.2 reply twice an Opus one (`2.0` against `1.0`).
+- **Changed** Settings names the Fable model "Fable 5.2" (`claude-fable-5-2`).
+
 ## v1.343.1 · 2026-11-11
 
 ### The PR and step tables are built from each state's own moves, part 1

@@ -137,6 +137,12 @@ pub(crate) fn tag_of(state: &str) -> String {
     }
 }
 
+/// Whether state/STOPPED's text asks Stop now: its first line is "<time> now" (after the current items: "<time> after"). The Stop
+/// reads it (stop.rs), and so does the ship lock, which none takes while stopping now (ship/hold.rs)
+pub(crate) fn stops_now(text: &str) -> bool {
+    text.lines().next().and_then(|l| l.strip_suffix(" now")).is_some_and(|time| !time.contains(' '))
+}
+
 /// The lanes table's row by the name a switch takes (its state name, session or id): its id and its label ("the bug runner")
 pub(crate) fn lane_named(name: &str) -> Option<(&'static str, &'static str)> {
     let row = LANES.iter().find(|l| l.1 == name).or_else(|| LANES.iter().find(|l| l.2 == name)).or_else(|| LANES.iter().find(|l| l.0 == name));

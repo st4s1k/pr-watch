@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.358.2 · 2026-11-11
 
 ### A window open across an update shows the dashboard again by itself
 - **Fixed** After an update, a window behind other windows no longer says "The page could not start". A hidden

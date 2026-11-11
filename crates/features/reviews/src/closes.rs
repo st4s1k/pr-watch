@@ -140,7 +140,7 @@ pub fn check(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<(), Failure> 
     }
     if held(state_dir, &session, ended)
         || !ctx.picture(key)?.mine
-        || items::open_findings(ctx, key)? > 0
+        || !items::open_findings(ctx, key)?.is_empty()
     {
         return Ok(());
     }

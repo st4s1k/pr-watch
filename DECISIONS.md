@@ -5698,6 +5698,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   grid with 129 arrows and a light style. Every box was faint and the labels piled up (topic stages-style). The
   maintainer, 2026-11-03: "old way was really neat", "can we achievie it in rust? same style modern look", then
   "yes, record C and queue it" (rust item rust-maps-old-look).
+  Then (2026-11-11): Rust draws a teammate's ten states again, and Now is the card's band. The table is
+  `crates/features/cards/src/reviewed.rs` (Draft, Queued, Your turn, Reviewing now, Ready for your approval, Author's
+  turn, Approved, Reviewed nothing open, Not reviewed, Merged, Closed), its places `picture/review_layout.rs`, its Now
+  `turn::stage`, the same function as the page's bands. Nothing new is kept: Done is walked from the kept pass moves,
+  the rounds are `rounds.rs`'s, under Reviewing now. The review's six steps stay on the card's stepper, not on the map.
+  The frame "After a review" holds Ready, Author's turn, Approved and the box "Reviewed, nothing open"; both stay.
+  Why: the maintainer, 2026-11-11 00:45: "stages for other's reviews should be more detailed don't you think?", 00:47
+  "yes" to the three-line plan, 01:07 "an in review block like in my prs is enough", 01:43 "Yes, build it" to
+  `dev/mockups/review-map-ten/review-map-ten.png` and "Keep both" to the frame and the box.
 - **A story's Stages map keeps every box readable and highlights the boxes that hold a subtask (2026-10-30).** In the
   htmx move, a story's map shows every box readable, with nothing faint. The boxes that hold a subtask are highlighted,
   with their keys under them. The story map's legend drops "✓ done" and "faint: not on its way", which do not apply

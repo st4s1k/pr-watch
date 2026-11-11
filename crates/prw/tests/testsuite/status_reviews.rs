@@ -4,7 +4,7 @@
 //! approval (`turn` ready, which draws Approve). `prw` runs as a program with the fake gh and the fake claude.
 use crate::common;
 
-use common::reviewsworld::{check, github, CONFIG, T1, T2};
+use common::reviewsworld::{check, github, map_now, CONFIG, T1, T2};
 use common::server::Server;
 use common::shape::reads;
 use common::{tag_env, World};
@@ -67,6 +67,9 @@ fn the_queue_the_workers_your_order_and_a_pause_as_the_page_reads_them() {
     assert_eq!(running["background"]["phase"], "reviewing");
     assert_eq!(running["background"].get("paused"), None);
     assert_eq!(next["turn"], "queued", "{next}");
+    // the Stages map says the same as the bands
+    assert_eq!(map_now(&server, "orders", 201)["state"], "Reviewing now");
+    assert_eq!(map_now(&server, "orders", 202)["state"], "Queued");
     // a full review carries none of a short pass's marks
     for kind in ["checks", "conflict"] {
         assert_eq!(running["background"].get(kind), None, "{running}");
@@ -195,6 +198,10 @@ fn a_review_that_found_nothing_outstanding_offers_its_approval_as_turn_ready() {
     let state = status(&server);
     let offered = pr(&state, 201);
     assert_eq!(offered["turn"], "ready", "{offered}");
+    assert_eq!(
+        map_now(&server, "orders", 201)["state"],
+        "Ready for your approval"
+    );
     assert_eq!(
         offered["readyAt"],
         clock::stamp(clock::parse(T1).unwrap()),

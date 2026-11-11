@@ -1,4 +1,4 @@
-//! The rounds of a review map's Running row: one per pass that began (a first start or an again), with when it began,
+//! The rounds of a review map's Reviewing now row: one per pass that began (a first start or an again), with when it began,
 //! what kind it was and how it ended. A pause and a resume are the same round.
 use prw_core::door::MoveRow;
 use serde_json::{json, Value};

@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Stages on a teammate's PR shows its ten states again
+
+- **Changed** Stages on a teammate's PR draws ten states again, not only the review run's four. Now is the card's
+  band and says whose turn it is, for example "Author's turn since yesterday 20:27 · the author".
+- **Changed** The ten are Draft, Queued, Your turn, Reviewing now, Ready for your approval, Author's turn, Approved,
+  Not reviewed, Merged and Closed. The frame "After a review" holds the box "Reviewed, nothing open". The rounds list
+  under Reviewing now.
+
 ## v1.344.0 · 2026-11-11
 
 ### The Fable limit holds only Fable starts, and Fable counts twice

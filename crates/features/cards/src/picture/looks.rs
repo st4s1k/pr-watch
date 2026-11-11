@@ -3,7 +3,8 @@ use prw_core::table::{Registry, TableDef};
 
 use super::arrows::moves;
 use super::layout::{Layout, Pt, Route};
-use super::{Map, PASS, PR, STEP};
+use super::{Map, PR, REVIEW, STEP};
+use crate::reviewed;
 
 fn registry() -> Registry {
     let mut reg = Registry::default();
@@ -35,34 +36,19 @@ fn the_prs_layout_gets_nothing_wrong() {
 }
 
 #[test]
-fn the_review_passs_layout_gets_nothing_wrong_and_nothing_slants() {
-    assert_eq!(faults("pass", &PASS), Vec::<String>::new());
-    let table = kept("pass");
-    let svg = Map::from_config("review", "A review's states", &table, &PASS).svg();
-    // seven pairs of states and the start, each on its own line
-    assert_eq!(svg.matches("<path class=\"e\"").count(), 8);
-    assert!(svg.contains("data-state=\"review:Queued\""));
-    assert!(svg.contains("data-moves=\"Running&gt;Ended\""));
-    assert!(svg.contains("class=\"dot\""));
-}
-
-#[test]
-fn the_review_pass_with_its_routes_gone_has_arrows_through_boxes_and_words_on_words() {
-    let bare = Layout {
-        routes: &[],
-        boxes: PASS.boxes,
-        groups: PASS.groups,
-        starts: PASS.starts,
-        sides: PASS.sides,
-        lands: PASS.lands,
-        says: PASS.says,
-        view: PASS.view,
-    };
-    let found = faults("pass", &bare);
-    assert!(
-        found.iter().any(|f| f.contains("runs through")),
-        "{found:?}"
+fn the_reviewed_prs_layout_gets_nothing_wrong_and_nothing_slants() {
+    let table = reviewed::table();
+    let map = Map::from_config("review", "A reviewed PR's states", &table, &REVIEW);
+    let svg = map.svg();
+    let found: Vec<String> = map.faults().iter().map(ToString::to_string).collect();
+    assert_eq!(found, Vec::<String>::new());
+    assert_eq!(svg.matches("<path class=\"e\"").count(), 24);
+    assert_eq!(
+        svg.matches("data-from=\"After a review\" data-to=\"Waits for a review\"")
+            .count(),
+        1
     );
+    assert!(!svg.contains("data-from=\"reviewing_now\" data-to=\"Waits for a review\""));
 }
 
 #[test]

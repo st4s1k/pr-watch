@@ -3,7 +3,7 @@
 use crate::common;
 
 use common::ghworld::{answer, node, world_for};
-use common::reviewsworld::{pass_answers, prw, T1, T1_5};
+use common::reviewsworld::{map_of, pass_answers, prw, T1, T1_5};
 use common::World;
 use serde_json::{json, Value};
 
@@ -75,13 +75,18 @@ fn run_pass(w: &World, head: &str) {
     );
 }
 
-/// A check at `now`, then the card of 171 as the page reads it.
-fn read(w: &World, now: &str) -> Value {
+/// A check at `now`, then the card of 171 as the page reads it, and its Stages map.
+fn read_with_map(w: &World, now: &str) -> (Value, Value) {
     let run = prw(w, now, &["check", "--once"]);
     assert_eq!(run.code, 0, "{}", run.err);
     let server = serve(w, now);
     let state = status(&server);
-    card(&state, 171)
+    (card(&state, 171), map_of(&server, "acme-orders", 171))
+}
+
+/// A check at `now`, then the card of 171 as the page reads it.
+fn read(w: &World, now: &str) -> Value {
+    read_with_map(w, now).0
 }
 
 /// The world with a pass started and ended at h171, so the head counts as reviewed.
@@ -175,6 +180,80 @@ fn a_draft_stays_quiet() {
 }
 
 #[test]
+fn the_maps_now_is_draft() {
+    let w = World::new(CONFIG);
+    world(&w, "h171", json!({"isDraft": true}));
+    let (one, map) = read_with_map(&w, T1_5);
+    assert_eq!(one["turn"], "done", "{one}");
+    assert_eq!(map["now"]["state"], "Draft", "{map}");
+}
+
+#[test]
+fn the_maps_now_is_your_turn() {
+    let w = World::new(CONFIG);
+    w.s.config(&CONFIG.replace("\"on\": true", "\"on\": false"));
+    world(&w, "h171", json!({}));
+    let (one, map) = read_with_map(&w, T1_5);
+    assert_eq!(one["turn"], "me", "{one}");
+    assert_eq!(map["now"]["state"], "Your turn", "{map}");
+    assert_eq!(map["now"]["words"], "you", "{map}");
+}
+
+#[test]
+fn the_maps_now_is_approved() {
+    let w = World::new(CONFIG);
+    reviewed(&w, approved());
+    let (one, map) = read_with_map(&w, T1_5);
+    assert_eq!(one["reason"], "Approved", "{one}");
+    assert_eq!(map["now"]["state"], "Approved", "{map}");
+}
+
+#[test]
+fn the_maps_now_is_not_reviewed() {
+    let w = World::new(CONFIG);
+    w.s.config(&CONFIG.replace(
+        "\"repos\"",
+        "\"rules\": [{\"author\": \"dana\", \"review_level\": \"none\"}], \"repos\"",
+    ));
+    world(&w, "h171", json!({}));
+    let (one, map) = read_with_map(&w, T1_5);
+    assert_eq!(one["turn"], "skipped", "{one}");
+    assert_eq!(map["now"]["state"], "Not reviewed", "{map}");
+}
+
+#[test]
+fn the_maps_now_is_merged() {
+    let w = World::new(CONFIG);
+    world(&w, "h171", json!({}));
+    let run = prw(&w, T1, &["check", "--once"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    // 171 merges: it leaves the open list, and the next check reads it by its number
+    let prs = [(
+        171,
+        node(
+            171,
+            "dana",
+            "Fix a thing",
+            json!({"merged": true, "closed": true}),
+        ),
+    )];
+    w.s.world(
+        &json!({"answers": [
+            answer(&["api", "repos/acme/acme-orders/pulls?state=open&per_page=100"], &[], "\n".into()),
+            answer(&["api", "graphql"], &["name=acme-orders"], world_for(&prs).to_string()),
+        ]})
+        .to_string(),
+    );
+    let run = prw(&w, T1_5, &["check", "--once"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    let server = serve(&w, T1_5);
+    assert_eq!(
+        map_of(&server, "acme-orders", 171)["now"]["state"],
+        "Merged"
+    );
+}
+
+#[test]
 fn an_approved_pr_with_your_change_request_standing_is_not_quiet() {
     let w = World::new(CONFIG);
     let both = json!({"reviews": {"nodes": [
@@ -183,4 +262,24 @@ fn an_approved_pr_with_your_change_request_standing_is_not_quiet() {
     world(&w, "h171", both);
     let one = read(&w, T1_5);
     assert_eq!(one["turn"], "author", "{one}");
+}
+
+#[test]
+fn a_pr_with_an_ended_run_and_open_findings_says_authors_turn_not_ended() {
+    let w = World::new(CONFIG);
+    let both = json!({"reviews": {"nodes": [
+        review("erin", "APPROVED", "h171"), review("me", "CHANGES_REQUESTED", "h171")]}});
+    reviewed(&w, json!({}));
+    world(&w, "h171", both);
+    let (one, map) = read_with_map(&w, T1_5);
+    assert_eq!(one["turn"], "author", "{one}");
+    assert_eq!(map["now"]["state"], "Author's turn", "{map}");
+    assert_eq!(map["now"]["words"], "the author", "{map}");
+    let done: Vec<&str> = map["done"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["state"].as_str().unwrap())
+        .collect();
+    assert_eq!(done, ["Queued", "Reviewing now"], "{map}");
 }

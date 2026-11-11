@@ -1,4 +1,4 @@
-//! The review map's Running row lists its rounds: each pass, when it began, what kind it was and how it ended.
+//! The review map's Reviewing now row lists its rounds: each pass, when it began, what kind it was and how it ended.
 use crate::common;
 
 use common::ghworld::{answer, node, world_for};
@@ -31,7 +31,7 @@ fn review(w: &World, words: &[&str]) {
 }
 
 #[test]
-fn the_review_map_lists_the_rounds_of_its_running_row() {
+fn the_review_map_lists_the_rounds_of_its_reviewing_now_row() {
     let w = World::new(CONFIG);
     github(&w);
     assert_eq!(w.run(&[], "", &["check", "--once"]).code, 0);
@@ -63,10 +63,10 @@ fn the_review_map_lists_the_rounds_of_its_running_row() {
             .clone()
     };
     assert_eq!(row("Queued")["rounds"], json!([]), "{map}");
-    let rounds = row("Running")["rounds"].clone();
+    let rounds = row("Reviewing now")["rounds"].clone();
     assert_eq!(rounds.as_array().unwrap().len(), 1, "{map}");
     assert_eq!(rounds[0]["kind"], "review", "{rounds}");
     assert_eq!(rounds[0]["outcome"], "reviewed", "{rounds}");
-    assert_eq!(rounds[0]["at"], row("Running")["first"], "{rounds}");
+    assert_eq!(rounds[0]["at"], row("Reviewing now")["first"], "{rounds}");
     server.stop();
 }

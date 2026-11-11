@@ -24,10 +24,7 @@ pub fn routes() -> Router<App> {
             "/api/map",
             get(|app: State<App>, ask: Ask| map(app, ask, Which::Pr)),
         )
-        .route(
-            "/api/map/review",
-            get(|app: State<App>, ask: Ask| map(app, ask, Which::Review)),
-        )
+        .route("/api/map/review", get(reviewed))
         .route("/api/map/diagram", get(parted))
         .route(
             "/api/map/review/diagram",
@@ -117,6 +114,28 @@ async fn summary(State(app): State<App>) -> Response {
     answered(add_offer(&app, read).await)
 }
 
+/// A teammate's PR's map: its ten states, read from the card.
+async fn reviewed(State(app): State<App>, Query(ask): Ask) -> Response {
+    let shared = &app.shared;
+    let key = PrKey::new(
+        ask.get("repo").map_or("", String::as_str),
+        ask.get("number").and_then(|n| n.parse().ok()).unwrap_or(0),
+    )
+    .to_string();
+    let read = shared
+        .reader()
+        .map_err(|why| why.to_string())
+        .and_then(|conn| {
+            prw_cards::all_in(&conn, &shared.registry, &shared.state_dir)
+                .and_then(|cards| {
+                    let card = cards.iter().find(|card| card.key == key);
+                    card.map(|card| card.review_map(&conn, &cards)).transpose()
+                })
+                .map_err(|why| why.line)
+        });
+    answered_map(read)
+}
+
 async fn map(State(app): State<App>, Query(ask): Ask, which: Which) -> Response {
     let shared = &app.shared;
     let (key, which) = match ask.get("ticket") {
@@ -146,6 +165,11 @@ async fn map(State(app): State<App>, Query(ask): Ask, which: Which) -> Response 
                 && prw_tickets::stopped(&shared.state_dir, &conn, &key);
             prw_cards::map(&conn, &shared.registry, &key, &which, stopped).map_err(|why| why.line)
         });
+    answered_map(read)
+}
+
+/// A map's answer: the map, 404 for a PR nothing is kept for, or the failure.
+fn answered_map(read: Result<Option<Value>, String>) -> Response {
     match read {
         Ok(Some(found)) => Json(found).into_response(),
         Ok(None) => (

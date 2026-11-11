@@ -45,8 +45,8 @@
   @container (max-width: 620px) {                      /* narrow: Stages goes into the row's ⋯ menu */
     .band.tickets .tkact .tkstages { display: none; }
   }
-  @container (min-width: 621px) {                       /* wide: the ⋯ menu holds no Stages, and none for it alone */
-    .band.tickets .tkmenu.tknarrowonly, .band.tickets .tkmenu .tknarrow { display: none; }
+  @container (min-width: 621px) {                       /* wide: the ⋯ menu holds no Stages */
+    .band.tickets .tkmenu .tknarrow { display: none; }
   }
   .tkl2, .tklive, .tkjira { grid-column: 3 / -1; }
   .tkl2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; min-width: 0; }

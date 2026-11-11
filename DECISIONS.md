@@ -5781,6 +5781,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   for it. `dashboard_bytes` raised by the tour's stop. Why: the maintainer, 2026-10-13: "there may be discrepancies
   found, inconsistencies, or missed stuff, clarifications for implementation, those allow the flow to stop and need a
   place to easily view them and copy them for people who make the architectural or design decisions to decide".
+  Then (2026-11-11): Copy marks code names (a column, a table, a variable, a type) with backticks, so Slack shows
+  them as code. Copy for Jira stays as it is. Why: the maintainer typed "format code parts line var names with tilde
+  plz for slack" into the answer box, and at 11:09 picked "Yes, an item of its own" over the same for Jira too.
+  Queued app "Copy on a question for others marks code names for Slack" (queue baea83ea1).
 - **A story keeps its decisions, and the review reads them: the newest wins.** Each answer to a question for others,
   and each agreement added on My tickets with its link (Add a decision), is kept on the story
   (`bin/tickets/decisions.py`). The private review reads them as it reads the ticket; their print rides with the

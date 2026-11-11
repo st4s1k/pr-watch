@@ -69,6 +69,9 @@ pub fn moved(ctx: &mut Ctx, key: &str, head: &str, level: bool) -> Result<(), Fa
     let Ok(mut picture) = serde_json::from_str::<prw_pr::picture::Picture>(&facts) else {
         return Ok(());
     };
+    if picture.head != head {
+        prw_pr::replaced::Replaced::of(key).keep(ctx, &picture.head)?;
+    }
     picture.head = head.into();
     picture.behind_main &= !level;
     let at = keep::picture_at(ctx.conn, PR, key)?.unwrap_or(ctx.now);

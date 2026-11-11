@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A conflict PR Watch just solved and pushed is no longer rebased again from the old head
+
+- **Fixed** After a push PR Watch made, a check that read GitHub before the push no longer moves the PR. Such
+  a check sent a solved conflict back to Conflicts with main ten seconds after the push. The rebase then ran again
+  from the old commits, in the folder of the session that had just solved it.
+- **Fixed** The PR now waits for a picture with another head, for at most 5 minutes. The actions log says "its
+  picture was read before PR Watch's push: it waits for the next". This holds for a pushed fix and a pushed rebase
+  too.
+
 ## v1.358.17 · 2026-11-11
 
 ### A conflict session no longer hears the PR's findings

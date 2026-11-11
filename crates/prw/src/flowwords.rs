@@ -8,6 +8,7 @@ use prw_core::table::Registry;
 use prw_core::wire::{self, usage, Args, Reply};
 use prw_core::{clock, paths, settings, store};
 use prw_pr::engine::{Answer, Ctx};
+use prw_pr::items::PrItem;
 use prw_pr::picture::Picture;
 use prw_pr::{change, done, items, job, pictures};
 use serde_json::{json, Value};
@@ -64,7 +65,9 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
         ["item", pr, item, event] => {
             let by = args.flag("--by").ok_or_else(|| usage(ITEM))?;
             let job = args.flag("--job").unwrap_or("");
-            let moved = items::mov(&mut ctx, pr, item, event, by, job, args.flag("--kind"))?;
+            let moved = PrItem::of(pr, item)
+                .of_kind(args.flag("--kind"))
+                .say(&mut ctx, event, by, job)?;
             Ok(item_answer(args, pr, item, &moved))
         }
         ["items", pr] => {

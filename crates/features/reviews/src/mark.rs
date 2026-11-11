@@ -6,8 +6,10 @@ use std::path::Path;
 
 use prw_core::keep;
 use prw_core::settings;
+use prw_core::table::Who;
 use prw_pr::engine::Ctx;
-use prw_pr::items::{self, DETAIL};
+use prw_pr::item::ItemEvent;
+use prw_pr::items::{PrItem, DETAIL};
 use prw_pr::request::PullRequest;
 use serde_json::Value;
 
@@ -15,13 +17,13 @@ use crate::closes;
 use crate::press::{no, said, Said};
 
 /// The item move each mark makes.
-fn event_of(mark: &str) -> Option<&'static str> {
+fn event_of(mark: &str) -> Option<ItemEvent> {
     match mark {
-        "done" => Some("mark_done"),
-        "not relevant" => Some("not_relevant"),
-        "left as is" => Some("leave"),
-        "" => Some("reopen"),
-        "pick:review" | "pick:session" => Some("pick"),
+        "done" => Some(ItemEvent::MarkDone),
+        "not relevant" => Some(ItemEvent::NotRelevant),
+        "left as is" => Some(ItemEvent::Leave),
+        "" => Some(ItemEvent::Reopen),
+        "pick:review" | "pick:session" => Some(ItemEvent::Pick),
         _ => None,
     }
 }
@@ -49,7 +51,7 @@ pub fn finding(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     if keep::note_get(ctx.conn, DETAIL, &format!("{key}/{id}")).is_ok_and(|found| found.is_none()) {
         return no(format!("{toast}: no finding {id}"));
     }
-    if let Err(why) = items::mov(ctx, &key, id, event, "you", "", None) {
+    if let Err(why) = PrItem::of(&key, id).advance(ctx, event, Who::You, "") {
         return no(format!("{toast}: {}", why.line));
     }
     let why = request["why"].as_str().unwrap_or_default();

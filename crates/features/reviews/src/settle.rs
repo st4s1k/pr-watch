@@ -12,11 +12,13 @@
 //! is" end the finding (a fallback taken is never fixed). round: no agreement yet. A repeated position, or the third
 //! round of your session's answers (`prw_pr::debate`), sends the finding to you. A finding that went to you, or that
 //! you marked on the card, takes no verdict.
+use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{keep, log};
 use prw_pr::debate;
 use prw_pr::engine::Ctx;
-use prw_pr::items::{self, ItemRow, SAID};
+use prw_pr::item::ItemEvent;
+use prw_pr::items::{self, ItemRow, PrItem, SAID};
 use prw_pr::request::PullRequest;
 
 /// A position or a why, in characters.
@@ -122,27 +124,27 @@ pub fn verdict(
     }
     let row = waiting(ctx, key, id)?;
     let (by, job) = (
-        format!("session:{session}"),
+        Who::Session(session),
         PullRequest::load(ctx, key)?.into_kept().job,
     );
     let at = format!("{key}/{id}");
     debate::read(ctx.conn, (key, id))?;
-    let ends = |ctx: &mut Ctx, event: &str| {
-        items::mov(ctx, key, id, event, &by, &job, None)?;
+    let ends = |ctx: &mut Ctx, event: ItemEvent| {
+        PrItem::of(key, id).advance(ctx, event, by, &job)?;
         keep::note_put(ctx.conn, SAID, &at, &texts[0])
     };
     let said = match word {
         "agreed" => {
-            ends(ctx, "agree")?;
+            ends(ctx, ItemEvent::Agree)?;
             format!("agreed: {}", texts[0])
         }
         "not a problem" => {
-            ends(ctx, "not_relevant")?;
+            ends(ctx, ItemEvent::NotRelevant)?;
             crate::wrongs::Wrongs(ctx).ended(key, id, word);
             format!("not a problem: {}", texts[0])
         }
         "left as is" => {
-            ends(ctx, "leave")?;
+            ends(ctx, ItemEvent::Leave)?;
             crate::wrongs::Wrongs(ctx).ended(key, id, word);
             format!("left as is: {}", texts[0])
         }
@@ -150,11 +152,11 @@ pub fn verdict(
             let again = said_again(ctx, &at, &texts)? || word == "repeated";
             if again {
                 let why = "a position repeated";
-                debate::to_you(ctx, (key, id), why, (&by, &job))?;
+                debate::to_you(ctx, (key, id), why, (by, &job))?;
                 format!("your call ({why}): it is yours now, answer it no more")
             } else {
                 if row.state != "debating" {
-                    items::mov(ctx, key, id, "debate", &by, &job, None)?;
+                    PrItem::of(key, id).advance(ctx, ItemEvent::Debate, by, &job)?;
                 }
                 "debating".to_string()
             }

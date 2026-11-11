@@ -55,29 +55,9 @@ mod time;
 mod view;
 mod wrongs;
 
-use prw_core::pass::{def, Pass};
-use prw_core::table::{build, First, Move, Registry, TableDef, Who};
-
-const APP: &[Who] = &[Who::App];
-const SESSION: &[Who] = &[Who::ANY_SESSION];
-const APP_OR_SESSION: &[Who] = &[Who::App, Who::ANY_SESSION];
-const APP_OR_YOU: &[Who] = &[Who::App, Who::You];
-const YOU: &[Who] = &[Who::You];
-
-const FIRST: [First<Pass>; 1] = [("queue", Pass::Queued, APP)];
-
-const MOVES: [Move<Pass>; 10] = [
-    (Pass::Queued, "start", Pass::Running, APP),
-    (Pass::Queued, "drop", Pass::Ended, APP),
-    (Pass::Running, "done", Pass::Ended, SESSION),
-    (Pass::Running, "stop", Pass::Ended, YOU),
-    (Pass::Running, "hung", Pass::Ended, APP),
-    (Pass::Running, "pause", Pass::Paused, APP_OR_YOU),
-    (Pass::Paused, "resume", Pass::Running, APP_OR_YOU),
-    (Pass::Paused, "stop", Pass::Ended, YOU),
-    (Pass::Paused, "drop", Pass::Ended, APP),
-    (Pass::Ended, "again", Pass::Running, APP_OR_SESSION),
-];
+use prw_core::pass::Pass;
+use prw_core::state::table_of;
+use prw_core::table::{Registry, TableDef};
 
 pub use endpass::{finish, run as end_pass, waiting as pass_end_waiting, Ask};
 /// Your own PRs of the repo get a private review by themselves.
@@ -94,12 +74,13 @@ pub fn register(registry: &mut Registry) {
 }
 
 fn table() -> TableDef {
-    build("pass", Pass::ALL, def, &FIRST, &MOVES)
+    table_of::<Pass>()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use prw_core::pass::def;
 
     #[test]
     fn the_table_is_whole() {

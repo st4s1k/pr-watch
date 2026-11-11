@@ -7,12 +7,12 @@
 use std::fs;
 use std::path::Path;
 
-use prw_core::door::{self, Call};
 use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
-use prw_core::table::Registry;
+use prw_core::table::{Registry, Who};
 use prw_core::{keep, store};
-use prw_pr::items::{DETAIL, ITEM};
+use prw_pr::item::ItemEvent;
+use prw_pr::items::{PrItem, DETAIL};
 use prw_pr::waits::{self, Mark};
 use serde_json::Value;
 
@@ -25,7 +25,7 @@ const SHOWN: [&str; 8] = [
 struct Final {
     pr: String,
     id: String,
-    event: &'static str,
+    event: ItemEvent,
     detail: Option<Value>,
 }
 
@@ -50,11 +50,11 @@ fn text(value: &Value, key: &str) -> String {
 }
 
 /// The event that closes a finding with this mark of yours, in the item table's words.
-fn closing(mark: &str) -> Option<&'static str> {
+fn closing(mark: &str) -> Option<ItemEvent> {
     match mark {
-        "done" => Some("mark_done"),
-        "not relevant" | "not a problem" => Some("not_relevant"),
-        "left as is" => Some("leave"),
+        "done" => Some(ItemEvent::MarkDone),
+        "not relevant" | "not a problem" => Some(ItemEvent::NotRelevant),
+        "left as is" => Some(ItemEvent::Leave),
         _ => None,
     }
 }
@@ -215,25 +215,18 @@ fn close(
     one: &Final,
     now: i64,
 ) -> Result<(), prw_core::wire::Failure> {
-    let key = format!("{}/{}", one.pr, one.id);
-    if door::read(conn, ITEM, &key)?.is_some() {
+    let item = PrItem::of(&one.pr, &one.id).machine(conn)?;
+    if item.row().is_some() {
         return Ok(());
     }
     keep::put_item(conn, &one.pr, &one.id, "finding")?;
     if let Some(detail) = &one.detail {
-        keep::note_put(conn, DETAIL, &key, &detail.to_string())?;
+        keep::note_put(conn, DETAIL, item.key(), &detail.to_string())?;
     }
-    for (event, by) in [("found", "app"), (one.event, "you")] {
-        let call = Call {
-            tbl: ITEM,
-            key: &key,
-            event,
-            by,
-            version: None,
-            why: Some("carried over from the old app"),
-            job_kind: None,
-        };
-        call.send(conn, reg, now)?;
+    for (event, who) in [(ItemEvent::Found, Who::App), (one.event, Who::You)] {
+        item.advance(event, who)
+            .why("carried over from the old app")
+            .send(conn, reg, now)?;
     }
     Ok(())
 }

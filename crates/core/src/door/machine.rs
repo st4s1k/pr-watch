@@ -26,6 +26,11 @@ impl<S: State> Machine<S> {
         }
     }
 
+    /// The key with its row read from the machine's table.
+    pub fn read(conn: &Connection, key: &str) -> Result<Machine<S>, Failure> {
+        Ok(Machine::of(key, super::read(conn, S::TABLE, key)?))
+    }
+
     pub fn key(&self) -> &str {
         &self.key
     }

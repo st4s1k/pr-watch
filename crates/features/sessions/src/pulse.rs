@@ -430,6 +430,7 @@ impl<'a> Pulse<'a> {
 mod tests {
     use super::*;
     use crate::record::Change;
+    use crate::Session;
     use prw_core::store;
 
     const T0: i64 = 1_000_000;
@@ -472,7 +473,7 @@ mod tests {
         };
         record::claim(&mut w.conn, &wanted, false).unwrap();
         let tool = Change {
-            state: Some("working"),
+            state: Some(Session::Working),
             event: "tool",
             tool: Some("Bash"),
             ..Change::default()
@@ -563,7 +564,7 @@ mod tests {
     fn a_closed_idle_session_is_not_watched() {
         let mut w = world("closed");
         working(&mut w, "fix-1", Kind::Fix);
-        record::set_state(&mut w.conn, "fix-1", "ended").unwrap();
+        record::set_state(&mut w.conn, "fix-1", Session::Ended).unwrap();
         assert_eq!(look_at(&mut w, T0 + 60 * MINUTE), []);
     }
 
@@ -571,7 +572,7 @@ mod tests {
     fn a_judge_that_made_its_move_is_closed() {
         let mut w = world("judge");
         let judge = working(&mut w, "fix-1-watch", Kind::Watch);
-        record::set_state(&mut w.conn, "fix-1-watch", "idle").unwrap();
+        record::set_state(&mut w.conn, "fix-1-watch", Session::Idle).unwrap();
         let acts = look_at(&mut w, T0 + MINUTE);
         assert_eq!(acts.len(), 1, "{acts:?}");
         assert!(matches!(&acts[0], Act::CloseJudge(closed) if closed.id == judge.id));
@@ -585,7 +586,7 @@ mod tests {
         let acts = look_at(&mut w, T0 + 20 * MINUTE);
         assert_eq!(nudges(&acts), 0, "{acts:?}");
         let beat = Change {
-            state: Some("working"),
+            state: Some(Session::Working),
             event: "tool",
             tool: Some("Bash"),
             ..Change::default()

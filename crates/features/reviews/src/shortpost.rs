@@ -4,8 +4,10 @@ use std::path::Path;
 
 use prw_core::github::Github;
 use prw_core::keep;
+use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
+use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 
@@ -73,7 +75,7 @@ pub fn finish(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Resu
         return Ok(());
     }
     let head = crate::hung::ended_head(ctx, key)?;
-    pass::go(ctx, key, "done", &format!("session:{session}"))?;
+    pass::advance(ctx, key, PassEvent::Done, Who::Session(session))?;
     pass::ended_on(ctx, key, &head)?;
     crate::view::write(ctx, state_dir)
 }

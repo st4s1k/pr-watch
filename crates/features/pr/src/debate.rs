@@ -2,11 +2,13 @@
 //! review gives its verdict (`prw review settle`, in prw-reviews). The third round without agreement, or a position
 //! said again, goes to you (state "your call", its why on the card): nobody answers it until you pick.
 use prw_core::store::Connection;
+use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_core::{clock, keep};
 
 use crate::engine::Ctx;
-use crate::items::{self, SAID};
+use crate::item::ItemEvent;
+use crate::items::{self, PrItem, SAID};
 
 /// Rounds without agreement before the finding goes to you.
 pub const ROUNDS: u32 = 3;
@@ -31,9 +33,9 @@ pub fn to_you(
     ctx: &mut Ctx,
     (pr, item): (&str, &str),
     why: &str,
-    (by, job): (&str, &str),
+    (who, job): (Who, &str),
 ) -> Result<(), Failure> {
-    items::mov(ctx, pr, item, "your_call", by, job, None)?;
+    PrItem::of(pr, item).advance(ctx, ItemEvent::YourCall, who, job)?;
     keep::note_put(ctx.conn, SAID, &format!("{pr}/{item}"), why)
 }
 
@@ -43,11 +45,11 @@ pub fn answered(
     ctx: &mut Ctx,
     (pr, item): (&str, &str),
     from: &str,
-    (by, job): (&str, &str),
+    (who, job): (Who, &str),
 ) -> Result<Option<String>, Failure> {
     let at = format!("{pr}/{item}");
     if from != "debating" {
-        items::mov(ctx, pr, item, "debate", by, job, None)?;
+        PrItem::of(pr, item).advance(ctx, ItemEvent::Debate, who, job)?;
         keep::note_put(ctx.conn, ROUNDS_KEPT, &at, "0")?;
         keep::note_put(ctx.conn, UNREAD, &at, &clock::stamp(ctx.now))?;
         return Ok(None);
@@ -55,12 +57,12 @@ pub fn answered(
     let round = rounds(ctx, &at) + 1;
     keep::note_put(ctx.conn, ROUNDS_KEPT, &at, &round.to_string())?;
     if round < ROUNDS {
-        items::mov(ctx, pr, item, "round", by, job, None)?;
+        PrItem::of(pr, item).advance(ctx, ItemEvent::Round, who, job)?;
         keep::note_put(ctx.conn, UNREAD, &at, &clock::stamp(ctx.now))?;
         return Ok(None);
     }
     let why = format!("{round} rounds without agreement");
-    to_you(ctx, (pr, item), &why, (by, job))?;
+    to_you(ctx, (pr, item), &why, (who, job))?;
     Ok(Some(why))
 }
 

@@ -30,8 +30,10 @@ pub mod watchlog;
 pub mod worked;
 pub mod yours;
 
+use prw_core::events;
+use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
-use prw_core::table::{build, First, Move, Owner, Registry, StateDef, TableDef, Who};
+use prw_core::table::{Owner, Registry, StateDef, TableDef, Who};
 
 states!(Session {
     Starting,
@@ -40,6 +42,21 @@ states!(Session {
     Idle,
     Ended,
 });
+
+events!(
+    /// A session's messages: every word the `session` table holds as an event.
+    SessionEvent {
+        Start = "start",
+        Started = "started",
+        End = "end",
+        Stalled = "stalled",
+        NeedsApproval = "needs_approval",
+        StepEnded = "step_ended",
+        Approved = "approved",
+        Prompt = "prompt",
+        Resume = "resume",
+    }
+);
 
 fn def(state: Session) -> StateDef {
     let waits = |id, word, owner, limit| StateDef {
@@ -73,57 +90,92 @@ const RUNNERS: &[Who] = &[Who::App, Who::Check, Who::ANY_SESSION];
 const YOU_OR_SESSION: &[Who] = &[Who::You, Who::ANY_SESSION];
 const APP_OR_SESSION: &[Who] = &[Who::App, Who::ANY_SESSION];
 
-const FIRST: [First<Session>; 1] = [("start", Session::Starting, STARTERS)];
+impl State for Session {
+    type Event = SessionEvent;
+    const TABLE: &'static str = "session";
+    const ALL: &'static [Session] = Session::ALL;
 
-const MOVES: [Move<Session>; 11] = [
-    (Session::Starting, "started", Session::Working, RUNNERS),
-    (Session::Starting, "end", Session::Ended, ENDERS),
-    (
-        Session::Working,
-        "needs_approval",
-        Session::WaitsForApproval,
-        SESSION,
-    ),
-    (Session::Working, "step_ended", Session::Idle, SESSION),
-    (Session::Working, "end", Session::Ended, ENDERS),
-    (
-        Session::WaitsForApproval,
-        "approved",
-        Session::Working,
-        YOU_OR_SESSION,
-    ),
-    (Session::WaitsForApproval, "end", Session::Ended, ENDERS),
-    (Session::Idle, "prompt", Session::Working, APP_OR_SESSION),
-    (Session::Idle, "end", Session::Ended, ENDERS),
-    (Session::Ended, "resume", Session::Starting, STARTERS),
-    (Session::Starting, "stalled", Session::Ended, SESSION),
-];
+    fn def(self) -> StateDef {
+        def(self)
+    }
+
+    fn links(self) -> &'static [Link<Session>] {
+        match self {
+            Session::Starting => {
+                const {
+                    &[
+                        link(SessionEvent::Started, Session::Working, RUNNERS),
+                        link(SessionEvent::End, Session::Ended, ENDERS),
+                        link(SessionEvent::Stalled, Session::Ended, SESSION),
+                    ]
+                }
+            }
+            Session::Working => {
+                const {
+                    &[
+                        link(
+                            SessionEvent::NeedsApproval,
+                            Session::WaitsForApproval,
+                            SESSION,
+                        ),
+                        link(SessionEvent::StepEnded, Session::Idle, SESSION),
+                        link(SessionEvent::End, Session::Ended, ENDERS),
+                    ]
+                }
+            }
+            Session::WaitsForApproval => {
+                const {
+                    &[
+                        link(SessionEvent::Approved, Session::Working, YOU_OR_SESSION),
+                        link(SessionEvent::End, Session::Ended, ENDERS),
+                    ]
+                }
+            }
+            Session::Idle => {
+                const {
+                    &[
+                        link(SessionEvent::Prompt, Session::Working, APP_OR_SESSION),
+                        link(SessionEvent::End, Session::Ended, ENDERS),
+                    ]
+                }
+            }
+            // a session that ended is taken up again under its id
+            Session::Ended => const { &[link(SessionEvent::Resume, Session::Starting, STARTERS)] },
+        }
+    }
+
+    fn first() -> &'static [Link<Session>] {
+        const { &[link(SessionEvent::Start, Session::Starting, STARTERS)] }
+    }
+}
+
+impl Session {
+    /// The word the db keeps for a state.
+    pub fn id(self) -> &'static str {
+        def(self).id
+    }
+}
+
+/// What the table says of the state a stored word names; none for a word that names no state.
+fn known(state: &str) -> Option<StateDef> {
+    Session::parse(state).map(def)
+}
 
 /// True when a session in `state` since `since` has lasted past that state's time at `now` (Starting 10 minutes,
 /// Idle 30): it is closed. An unknown state is never overdue.
 pub fn overdue(state: &str, since: i64, now: i64) -> bool {
-    Session::ALL
-        .iter()
-        .map(|session| def(*session))
-        .any(|known| known.id == state && known.overdue(since, now))
+    known(state).is_some_and(|known| known.overdue(since, now))
 }
 
 /// The word a state shows: "Working", "Idle"; an unknown state is its own word.
 pub fn state_word(state: &str) -> String {
-    Session::ALL
-        .iter()
-        .map(|session| def(*session))
-        .find(|known| known.id == state)
-        .map_or_else(|| state.to_string(), |known| known.word.to_string())
+    known(state).map_or_else(|| state.to_string(), |known| known.word.to_string())
 }
 
 /// When a session in `state` since `since` is closed for lasting too long; none for a state that waits as long as it
 /// takes (or one nobody knows).
 pub fn closes_at(state: &str, since: i64) -> Option<i64> {
-    Session::ALL
-        .iter()
-        .map(|session| def(*session))
-        .find(|known| known.id == state)
+    known(state)
         .and_then(|known| known.limit)
         .map(|minutes| since + i64::from(minutes) * 60)
 }
@@ -133,12 +185,17 @@ pub fn register(registry: &mut Registry) {
 }
 
 fn table() -> TableDef {
-    build("session", Session::ALL, def, &FIRST, &MOVES)
+    table_of::<Session>()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_state_has_links_with_a_sender_and_every_event_has_a_link() {
+        assert_eq!(prw_core::state::sound::<Session>(), Ok(()));
+    }
 
     #[test]
     fn the_table_is_whole() {

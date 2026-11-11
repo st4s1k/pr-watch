@@ -2,9 +2,11 @@
 //! holds what the card shows (where, the point, the problem, the fix, how bad).
 use prw_core::keep;
 use prw_core::prkey::PrKey;
+use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
-use prw_pr::items::{self, mark_of, ItemRow, DETAIL};
+use prw_pr::item::ItemEvent;
+use prw_pr::items::{self, mark_of, ItemRow, PrItem, DETAIL};
 use prw_pr::request::PullRequest;
 use serde::{Deserialize, Serialize};
 
@@ -143,7 +145,7 @@ pub fn keep_all(
     if read == Read::Text {
         crate::textpass::check(found)?;
     }
-    let by = format!("session:{job}");
+    let by = Who::Session(job);
     let owner = PullRequest::load(ctx, key)?.into_kept().job;
     let rows: Vec<ItemRow> = items::list(ctx, key)?
         .into_iter()
@@ -161,7 +163,12 @@ pub fn keep_all(
             None => {
                 count += 1;
                 let id = format!("{}-f{count}", key.replace('#', "-"));
-                items::mov(ctx, key, &id, "found", &by, &owner, Some("finding"))?;
+                PrItem::of(key, &id).of_kind(Some("finding")).advance(
+                    ctx,
+                    ItemEvent::Found,
+                    by,
+                    &owner,
+                )?;
                 id
             }
         };
@@ -181,12 +188,12 @@ pub fn keep_all(
             continue;
         }
         let event = match row.state.as_str() {
-            "open" | "asked" | "debating" => "not_found",
-            "pushed" => "read",
-            "agreed" if row.since < began => "not_found",
+            "open" | "asked" | "debating" => ItemEvent::NotFound,
+            "pushed" => ItemEvent::Read,
+            "agreed" if row.since < began => ItemEvent::NotFound,
             _ => continue,
         };
-        items::mov(ctx, key, &row.item, event, &by, &owner, None)?;
+        PrItem::of(key, &row.item).advance(ctx, event, by, &owner)?;
     }
     Ok(())
 }

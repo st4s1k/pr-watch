@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::images::Images;
 use crate::record::{self, Change, Record};
-use crate::{did, end, launch, story, worked};
+use crate::{did, end, launch, story, worked, Session};
 
 /// The longest a live line is: what the session says it does, or its tool call's description.
 const LINE: usize = 160;
@@ -88,20 +88,20 @@ pub fn apply(state_dir: &Path, id: &str, word: &str, input: &str) -> Result<Stri
     );
     let change = match word {
         "approval" => Change {
-            state: Some("waits_for_approval"),
+            state: Some(Session::WaitsForApproval),
             ..base()
         },
         "idle" => Change {
-            state: Some("idle"),
+            state: Some(Session::Idle),
             ..base()
         },
         "tool" => Change {
-            state: Some("working"),
+            state: Some(Session::Working),
             tool: Some(&line),
             ..base()
         },
         "stop" => Change {
-            state: Some("idle"),
+            state: Some(Session::Idle),
             now: said.as_deref(),
             restarted: Some(false),
             ..base()
@@ -137,7 +137,7 @@ fn ended(
         worked::log(conn, state_dir, session, None);
         Images::of(state_dir).prune();
         let over = Change {
-            state: Some("ended"),
+            state: Some(Session::Ended),
             ..gone
         };
         return record::change(conn, &session.id, &over, at);
@@ -148,5 +148,5 @@ fn ended(
     };
     record::change(conn, &session.id, &again, at)?;
     launch::resume(state_dir, &session.id)
-        .inspect_err(|_| drop(record::set_state(conn, &session.id, "ended")))
+        .inspect_err(|_| drop(record::set_state(conn, &session.id, Session::Ended)))
 }

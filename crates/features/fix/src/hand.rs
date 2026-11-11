@@ -3,12 +3,12 @@
 use prw_core::prkey::PrKey;
 use std::path::Path;
 
-use prw_core::door::Call;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
 use prw_core::{checkouts, clock, keep, lent};
 use prw_pr::engine::Ctx;
-use prw_pr::items::{self, DETAIL, ITEM, OPEN_FINDING};
+use prw_pr::item::ItemEvent;
+use prw_pr::items::{self, PrItem, DETAIL, OPEN_FINDING};
 use prw_pr::moves::{self, WHAT};
 use prw_pr::request::PullRequest;
 use serde_json::json;
@@ -61,16 +61,11 @@ pub fn change(
             + 1
     );
     keep::put_item(ctx.conn, &key, &id, "change")?;
-    let call = Call {
-        tbl: ITEM,
-        key: &format!("{key}/{id}"),
-        event: "found",
-        by: Who::App.word(),
-        version: None,
-        why: Some(what),
-        job_kind: None,
-    };
-    call.send(ctx.conn, ctx.reg, ctx.now)?;
+    PrItem::of(&key, &id)
+        .machine(ctx.conn)?
+        .advance(ItemEvent::Found, Who::App)
+        .why(what)
+        .send(ctx.conn, ctx.reg, ctx.now)?;
     keep::note_put(ctx.conn, WHAT, &format!("{key}/{id}"), what)?;
     let by = std::env::var("PR_WATCH_BACKGROUND").unwrap_or_else(|_| "a terminal".into());
     let why = why.map(|why| why.split_whitespace().collect::<Vec<_>>().join(" "));

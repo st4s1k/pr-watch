@@ -6,11 +6,13 @@ use prw_core::prkey::PrKey;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
+use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{checkouts, keep};
 use prw_pr::done;
 use prw_pr::engine::{Answer, Ctx, STAGED_UNREAD};
-use prw_pr::items;
+use prw_pr::item::ItemEvent;
+use prw_pr::items::{self, PrItem};
 use prw_pr::request::PullRequest;
 
 use crate::{nopush, note, push};
@@ -125,12 +127,11 @@ fn wait_for_review(ctx: &mut Ctx, key: &str, review: bool) -> Result<(), Failure
 
 /// Each item the session fixed is staged with them.
 fn stage_items(ctx: &mut Ctx, key: &str, job: &str) -> Result<(), Failure> {
-    let by = format!("session:{job}");
     for row in items::list(ctx, key)?
         .iter()
         .filter(|row| row.state == "fixed_locally")
     {
-        items::mov(ctx, key, &row.item, "stage", &by, job, None)?;
+        PrItem::of(key, &row.item).advance(ctx, ItemEvent::Stage, Who::Session(job), job)?;
     }
     Ok(())
 }

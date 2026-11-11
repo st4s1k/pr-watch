@@ -12,6 +12,7 @@ use prw_sessions::end;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
 use prw_sessions::record::{self, Change, Record};
+use prw_sessions::Session;
 use serde_json::{json, Value};
 
 use crate::attach::{self, Offered};
@@ -158,7 +159,7 @@ pub fn send(
         );
     })?;
     let change = Change {
-        state: Some("working"),
+        state: Some(Session::Working),
         event: "prompt",
         ..Change::default()
     };

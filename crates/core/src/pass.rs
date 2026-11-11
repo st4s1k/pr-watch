@@ -1,8 +1,11 @@
-//! The states of a review pass: queued, running, paused, ended. They live here, in core, so the PR's crate can name
-//! them as a type (the reviews crate owns the table and the moves).
+//! A review pass as a machine: its states (queued, running, paused, ended), its messages and the moves out of each
+//! state. They live here, in core, so the PR's crate can name them as a type; the reviews crate registers the table
+//! and sends the moves.
+use crate::events;
 use crate::session::Kind;
+use crate::state::{link, Link, State};
 use crate::states;
-use crate::table::{Owner, StateDef};
+use crate::table::{Owner, StateDef, Who};
 
 states!(Pass {
     Queued,
@@ -11,12 +14,22 @@ states!(Pass {
     Ended,
 });
 
-impl Pass {
-    /// The state a db word names, if it names one.
-    pub fn parse(id: &str) -> Option<Pass> {
-        Pass::ALL.iter().copied().find(|state| def(*state).id == id)
+events!(
+    /// A pass's messages: every word the `pass` table holds as an event.
+    PassEvent {
+        Queue = "queue",
+        Start = "start",
+        Drop = "drop",
+        Done = "done",
+        Stop = "stop",
+        Hung = "hung",
+        Pause = "pause",
+        Resume = "resume",
+        Again = "again",
     }
+);
 
+impl Pass {
     /// Whether the pass is coming: queued, running or paused.
     pub fn is_coming(self) -> bool {
         match self {
@@ -45,5 +58,69 @@ pub fn def(state: Pass) -> StateDef {
             limit: None,
             end: true,
         },
+    }
+}
+
+const APP: &[Who] = &[Who::App];
+const SESSION: &[Who] = &[Who::ANY_SESSION];
+const APP_OR_SESSION: &[Who] = &[Who::App, Who::ANY_SESSION];
+const APP_OR_YOU: &[Who] = &[Who::App, Who::You];
+const YOU: &[Who] = &[Who::You];
+
+impl State for Pass {
+    type Event = PassEvent;
+    const TABLE: &'static str = "pass";
+    const ALL: &'static [Pass] = Pass::ALL;
+
+    fn def(self) -> StateDef {
+        def(self)
+    }
+
+    fn links(self) -> &'static [Link<Pass>] {
+        match self {
+            Pass::Queued => {
+                const {
+                    &[
+                        link(PassEvent::Start, Pass::Running, APP),
+                        link(PassEvent::Drop, Pass::Ended, APP),
+                    ]
+                }
+            }
+            Pass::Running => {
+                const {
+                    &[
+                        link(PassEvent::Done, Pass::Ended, SESSION),
+                        link(PassEvent::Stop, Pass::Ended, YOU),
+                        link(PassEvent::Hung, Pass::Ended, APP),
+                        link(PassEvent::Pause, Pass::Paused, APP_OR_YOU),
+                    ]
+                }
+            }
+            Pass::Paused => {
+                const {
+                    &[
+                        link(PassEvent::Resume, Pass::Running, APP_OR_YOU),
+                        link(PassEvent::Stop, Pass::Ended, YOU),
+                        link(PassEvent::Drop, Pass::Ended, APP),
+                    ]
+                }
+            }
+            // a pass that ended runs again for the same key
+            Pass::Ended => const { &[link(PassEvent::Again, Pass::Running, APP_OR_SESSION)] },
+        }
+    }
+
+    fn first() -> &'static [Link<Pass>] {
+        const { &[link(PassEvent::Queue, Pass::Queued, APP)] }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_state_has_links_with_a_sender_and_every_event_has_a_link() {
+        assert_eq!(crate::state::sound::<Pass>(), Ok(()));
     }
 }

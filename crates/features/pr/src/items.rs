@@ -1,14 +1,18 @@
 //! A PR's items as rows: a finding, a comment, a handed change, a failing check. Only the PR's owner moves an item
 //! (its job's id); a rebase moves the PR, never an item. An item belongs to one PR.
-use prw_core::door::{self, Call, Moved};
+use prw_core::door::{self, Call, Machine, Moved};
 use prw_core::keep;
+use prw_core::state::State;
+use prw_core::store::Connection;
+use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
 use serde::Serialize;
 
 use crate::engine::{Ctx, PR};
+use crate::item::{Item, ItemEvent};
 use crate::request::PullRequest;
 
-pub const ITEM: &str = "item";
+pub const ITEM: &str = <Item as State>::TABLE;
 /// The note of where an item's fix was made: a worktree or a diff file (key: `<pr>/<item>`).
 pub const FIXED_AT: &str = "fixat";
 /// The note of what the card shows of a finding: its place, point, problem and fix (key: `<pr>/<item>`).
@@ -35,51 +39,101 @@ fn key_of(pr: &str, item: &str) -> String {
     format!("{pr}/{item}")
 }
 
-/// One move of an item. `by` is `you`, `app` or `session:<id>`; the others need the PR's owner job in `job`.
-pub fn mov(
-    ctx: &mut Ctx,
-    pr: &str,
-    item: &str,
-    event: &str,
-    by: &str,
-    job: &str,
-    kind: Option<&str>,
-) -> Result<Moved, Failure> {
-    let kept = PullRequest::load(ctx, pr)?.into_kept();
-    if by != "you" && (job.is_empty() || kept.job != job) {
-        return Err(refused(format!(
-            "{} does not own {pr}: {} is run by {}",
-            if job.is_empty() { "no job" } else { job },
-            ctx.word(&kept.state),
-            if kept.job.is_empty() {
-                "nobody"
-            } else {
-                &kept.job
-            }
-        )));
+/// One item of a PR. Only the PR's owner moves it: you, or the job that runs the PR.
+pub struct PrItem<'a> {
+    pr: &'a str,
+    item: &'a str,
+    kind: Option<&'a str>,
+}
+
+impl<'a> PrItem<'a> {
+    pub fn of(pr: &'a str, item: &'a str) -> PrItem<'a> {
+        PrItem {
+            pr,
+            item,
+            kind: None,
+        }
     }
-    let owners = keep::item_owners(ctx.conn, item)?;
-    if let Some(other) = owners.iter().find(|owner| owner.as_str() != pr) {
-        return Err(refused(format!("{item} belongs to {other}, not {pr}")));
+
+    /// The kind a new item is found as: finding, comment, change or check.
+    pub fn of_kind(mut self, kind: Option<&'a str>) -> PrItem<'a> {
+        self.kind = kind;
+        self
     }
-    let key = key_of(pr, item);
-    if event == "found" {
-        let kind = kind
-            .ok_or_else(|| usage("a new item needs --kind (finding, comment, change or check)"))?;
-        keep::put_item(ctx.conn, pr, item, kind)?;
-    } else if door::read(ctx.conn, ITEM, &key)?.is_none() {
-        return Err(refused(format!("{pr} has no item {item}")));
+
+    /// One move of the item. Your own needs no job; the app's and a session's need the PR's owner job in `job`.
+    pub fn advance(
+        &self,
+        ctx: &mut Ctx,
+        event: ItemEvent,
+        who: Who,
+        job: &str,
+    ) -> Result<Moved, Failure> {
+        self.refuse_another_owner(ctx, who == Who::You, job)?;
+        self.ready(ctx, event == ItemEvent::Found)?
+            .advance(event, who)
+            .send(ctx.conn, ctx.reg, ctx.now)
     }
-    let call = Call {
-        tbl: ITEM,
-        key: &key,
-        event,
-        by,
-        version: None,
-        why: None,
-        job_kind: None,
-    };
-    call.send(ctx.conn, ctx.reg, ctx.now)
+
+    /// The move as a `prw` word says it, in text: an event or a sender the table does not know is the door's to refuse.
+    pub fn say(&self, ctx: &mut Ctx, event: &str, by: &str, job: &str) -> Result<Moved, Failure> {
+        self.refuse_another_owner(ctx, by == "you", job)?;
+        let machine = self.ready(ctx, event == "found")?;
+        let call = Call {
+            tbl: ITEM,
+            key: machine.key(),
+            event,
+            by,
+            version: None,
+            why: None,
+            job_kind: None,
+        };
+        call.send(ctx.conn, ctx.reg, ctx.now)
+    }
+
+    /// Refuses a move that is not yours when `job` does not run the PR, and an item that belongs to another PR.
+    fn refuse_another_owner(&self, ctx: &Ctx, yours: bool, job: &str) -> Result<(), Failure> {
+        let (pr, item) = (self.pr, self.item);
+        let kept = PullRequest::load(ctx, pr)?.into_kept();
+        if !yours && (job.is_empty() || kept.job != job) {
+            return Err(refused(format!(
+                "{} does not own {pr}: {} is run by {}",
+                if job.is_empty() { "no job" } else { job },
+                ctx.word(&kept.state),
+                if kept.job.is_empty() {
+                    "nobody"
+                } else {
+                    &kept.job
+                }
+            )));
+        }
+        let owners = keep::item_owners(ctx.conn, item)?;
+        if let Some(other) = owners.iter().find(|owner| owner.as_str() != pr) {
+            return Err(refused(format!("{item} belongs to {other}, not {pr}")));
+        }
+        Ok(())
+    }
+
+    /// The item as the door keeps it, with no look at who owns its PR: the app's own moves start here.
+    pub fn machine(&self, conn: &Connection) -> Result<Machine<Item>, Failure> {
+        Machine::read(conn, &key_of(self.pr, self.item))
+    }
+
+    /// The kept item a move may be sent to: `found`, a new one is kept as its kind first; else it must be there already.
+    fn ready(&self, ctx: &mut Ctx, found: bool) -> Result<Machine<Item>, Failure> {
+        let (pr, item) = (self.pr, self.item);
+        if found {
+            let kind = self.kind.ok_or_else(|| {
+                usage("a new item needs --kind (finding, comment, change or check)")
+            })?;
+            keep::put_item(ctx.conn, pr, item, kind)?;
+        }
+        let machine = self.machine(ctx.conn)?;
+        if !found && machine.row().is_none() {
+            return Err(refused(format!("{pr} has no item {item}")));
+        }
+        Ok(machine)
+    }
 }
 
 /// The states of a finding that still wait for a fix: the review's, the fix session's and yours. Debating is the
@@ -113,23 +167,15 @@ impl Ctx<'_> {
 
 /// The PR ended: its open items are done.
 pub fn close(ctx: &mut Ctx, pr: &str) -> Result<(), Failure> {
-    let table = ctx.reg.table(ITEM).ok_or_else(|| usage("no table item"))?;
+    // with no item table registered this refuses, as it did when the end of a state was read from the table
+    ctx.reg.table(ITEM).ok_or_else(|| usage("no table item"))?;
     for (item, _) in keep::items_of(ctx.conn, pr)? {
-        let key = key_of(pr, &item);
-        let open = door::read(ctx.conn, ITEM, &key)?
-            .and_then(|kept| table.state(&kept.state).map(|state| !state.end))
-            .unwrap_or(false);
-        if open {
-            let call = Call {
-                tbl: ITEM,
-                key: &key,
-                event: "pr_ended",
-                by: "app",
-                version: None,
-                why: Some(&format!("{PR} {pr} ended")),
-                job_kind: None,
-            };
-            call.send(ctx.conn, ctx.reg, ctx.now)?;
+        let machine = PrItem::of(pr, &item).machine(ctx.conn)?;
+        if machine.state().is_some_and(|state| !state.has_ended()) {
+            machine
+                .advance(ItemEvent::PrEnded, Who::App)
+                .why(&format!("{PR} {pr} ended"))
+                .send(ctx.conn, ctx.reg, ctx.now)?;
         }
     }
     Ok(())

@@ -1,12 +1,12 @@
 //! A handed change that moves the branch ("... onto <sha>") needs no answer once a newer change is handed or the PR's
 //! head is the commit it names. It is closed with the words the card shows: "replaced by h3", "done in <sha>".
-use prw_core::door::Call;
 use prw_core::keep;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
 
 use crate::engine::Ctx;
-use crate::items::{self, ItemRow, ITEM};
+use crate::item::ItemEvent;
+use crate::items::{self, ItemRow, PrItem};
 
 /// The note of what a handed change asks (key: `<pr>/<h-id>`).
 pub const WHAT: &str = "change";
@@ -42,18 +42,12 @@ fn open_moves(ctx: &Ctx, key: &str) -> Result<Vec<(ItemRow, String)>, Failure> {
 }
 
 fn close(ctx: &mut Ctx, key: &str, id: &str, words: &str) -> Result<(), Failure> {
-    let at = format!("{key}/{id}");
-    let call = Call {
-        tbl: ITEM,
-        key: &at,
-        event: "carried",
-        by: Who::App.word(),
-        version: None,
-        why: Some(words),
-        job_kind: None,
-    };
-    call.send(ctx.conn, ctx.reg, ctx.now)?;
-    keep::note_put(ctx.conn, CLOSED, &at, words)
+    PrItem::of(key, id)
+        .machine(ctx.conn)?
+        .advance(ItemEvent::Carried, Who::App)
+        .why(words)
+        .send(ctx.conn, ctx.reg, ctx.now)?;
+    keep::note_put(ctx.conn, CLOSED, &format!("{key}/{id}"), words)
 }
 
 /// A change `newer` was handed: the moves before it are replaced.

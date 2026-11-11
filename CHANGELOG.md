@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### An item's, a question's and a pass's moves are sent one typed way, part 3
+- **Changed** Nothing changes for you. Items, questions, passes and sessions move as before, and the stored rows
+  keep the same words.
+- **Changed** The `item`, `question`, `pass` and `session` tables are built from each state's `links`, with typed
+  events. A typo in an event word no longer compiles.
+- **Changed** An item moves by `PrItem::advance(event, who)` and a pass by `pass::advance`. `items::mov`,
+  `question_move` and `pass::go` are gone.
+- **Changed** A session's state is written as a typed `Session`. Its moves still do not go through the door,
+  because that would add stored rows.
+
 ## v1.358.9 · 2026-11-11
 
 ### A release cut while GitHub drops waits and is published once GitHub answers

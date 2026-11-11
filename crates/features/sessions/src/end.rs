@@ -9,6 +9,7 @@ use prw_core::{clock, log, settings};
 use crate::images::Images;
 use crate::record::{self, Record};
 use crate::worked;
+use crate::Session;
 
 /// A session is Starting from its claim until its host answers; this long before a silent host counts as gone.
 const START_GRACE: i64 = 30;
@@ -18,7 +19,7 @@ const CLOSING: Duration = Duration::from_secs(3);
 /// Closes the session: its record ends, its program is killed, its host ends. Claude's id stays, to resume it. The
 /// record ends first: the killed program's end word (`event::ended`) then meets a closed session and starts nothing.
 pub fn close(conn: &mut Connection, state_dir: &Path, session: &Record) -> Result<(), String> {
-    record::set_state(conn, &session.id, "ended")?;
+    record::set_state(conn, &session.id, Session::Ended)?;
     let _ = client::end(state_dir, &session.host);
     wait_gone(state_dir, &session.host, CLOSING);
     worked::log(conn, state_dir, session, None);
@@ -57,7 +58,7 @@ pub fn reap(conn: &mut Connection, state_dir: &Path) -> Result<(), String> {
         if !starting && info.is_err() {
             worked::log(conn, state_dir, &session, None);
             Images::of(state_dir).prune();
-            record::set_state(conn, &session.id, "ended")?;
+            record::set_state(conn, &session.id, Session::Ended)?;
             continue;
         }
         let attached = info.is_ok_and(|info| info["attached"] == true);

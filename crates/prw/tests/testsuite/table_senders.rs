@@ -5,27 +5,29 @@
 //!
 //! How a sender is found (a future sender is found by the same rule):
 //! - A sender file is a source file under `crates/` outside its tests that calls the door: `call.send(`,
-//!   `move_as(`, `.press(`, `question_move(`, `mov(` (an item's move), `.advance(` (a machine's `advance(event, who)`
-//!   or the ticket's) or `.enter(` (a PR into a state). A file that defines a table (`pub fn table()`) is
-//!   not one. A `PrEvent::Word` or `StepEvent::Word` stands in its text for the quoted word it keeps.
+//!   `move_as(`, `.press(`, `.advance(` (a machine's `advance(event, who)`, the ticket's or an item's) or `.enter(`
+//!   (a PR into a state). A file that defines a table (`pub fn table()`) is not one. A typed event (`PrEvent::Word`,
+//!   `StepEvent::Word`, `ItemEvent::Word`, `QuestionEvent::Word`) stands in its text for the quoted word it keeps.
 //! - A row has a sender when its event is a quoted word in a sender file (a `Call` with `event: "word"`, a step
 //!   word, a move by name), or, for the `pr` table, when the lookup of `PullRequest::enter` picks it: for each `who`
 //!   of the row that some `.enter(` file sends as (a `Who::You`, `Who::App`, `Who::Check` or `Who::Session(` in a file
 //!   that calls `.enter(`), `flow::event(from, to, who)` or else `PrEvent::entering(to)` is the row's event.
 //! - A sender names a word when it is the quoted event of a `Call { tbl, event: "word" }` or the first quoted word
 //!   of a ticket's `.advance((conn, reg), (`, `.move_as((conn, reg), (`, `.press((conn, reg), ` or its own
-//!   `self.machine.advance(` (spaces ignored), or a `question_move(` tuple, or the fourth argument of `mov(`; the
-//!   table is the `tbl` of the Call or the table of the function.
+//!   `self.machine.advance(` (spaces ignored), or a typed event among the arguments of an `.advance(`, up to its
+//!   first `)`; the table is the `tbl` of the Call, the table of the function or the table of the event's type.
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use prw_core::state::State;
+use prw_core::state::{Event, State};
 use prw_core::table::{Registry, TableDef, Who};
 use prw_pr::event::PrEvent;
 use prw_pr::flow;
+use prw_pr::item::ItemEvent;
 use prw_pr::pr::Pr;
 use prw_tickets::event::StepEvent;
+use prw_tickets::question::QuestionEvent;
 
 const TABLES: [&str; 4] = ["pr", "item", "step", "question"];
 
@@ -96,8 +98,29 @@ fn rust_files(dir: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
-/// The text of a source file before its tests, comment lines out, each `PrEvent::Word` and `StepEvent::Word` as the quoted word it keeps.
-fn code_of(path: &Path) -> String {
+/// The typed events of the four tables: (the name in the code, its table, the word it keeps), as
+/// (`ItemEvent::Carried`, `item`, `carried`).
+fn typed() -> Vec<(String, &'static str, &'static str)> {
+    fn of<E: Event>(table: &'static str, name: &str) -> Vec<(String, &'static str, &'static str)> {
+        E::ALL
+            .iter()
+            .map(|event| (format!("{name}::{event:?}"), table, event.word()))
+            .collect()
+    }
+    let mut events = [
+        of::<PrEvent>("pr", "PrEvent"),
+        of::<StepEvent>("step", "StepEvent"),
+        of::<ItemEvent>("item", "ItemEvent"),
+        of::<QuestionEvent>("question", "QuestionEvent"),
+    ]
+    .concat();
+    // the longer names first: `PrEvent::FixesStagedPush` before `PrEvent::FixesStaged`
+    events.sort_by_key(|(name, ..)| std::cmp::Reverse(name.len()));
+    events
+}
+
+/// The text of a source file before its tests, comment lines out.
+fn source_of(path: &Path) -> String {
     let text = fs::read_to_string(path).unwrap();
     let text = text.split("#[cfg(test)]").next().unwrap_or_default();
     let mut code = String::new();
@@ -108,18 +131,13 @@ fn code_of(path: &Path) -> String {
         code.push_str(line);
         code.push('\n');
     }
-    // the longer names first: `PrEvent::FixesStagedPush` before `PrEvent::FixesStaged`
-    let mut events: Vec<(String, &str)> = PrEvent::ALL
-        .iter()
-        .map(|event| (format!("PrEvent::{event:?}"), event.as_str()))
-        .chain(
-            StepEvent::ALL
-                .iter()
-                .map(|event| (format!("StepEvent::{event:?}"), event.as_str())),
-        )
-        .collect();
-    events.sort_by_key(|(name, _)| std::cmp::Reverse(name.len()));
-    for (name, word) in events {
+    code
+}
+
+/// The source of a file, each typed event as the quoted word it keeps.
+fn code_of(path: &Path) -> String {
+    let mut code = source_of(path);
+    for (name, _, word) in typed() {
         code = code.replace(&name, &format!("\"{word}\""));
     }
     code
@@ -136,17 +154,10 @@ fn senders() -> Vec<(String, String)> {
         .map(|path| (path.strip_prefix(root()).unwrap(), code_of(path)))
         .filter(|(_, code)| {
             !code.contains("pub fn table() -> TableDef")
-                && [
-                    "call.send(",
-                    ".press(",
-                    "move_as(",
-                    "question_move(",
-                    "mov(",
-                    ".advance(",
-                ]
-                .iter()
-                .chain(ENTERS.iter())
-                .any(|call| code.contains(call))
+                && ["call.send(", ".press(", "move_as(", ".advance("]
+                    .iter()
+                    .chain(ENTERS.iter())
+                    .any(|call| code.contains(call))
         })
         .map(|(path, code)| (path.display().to_string(), code))
         .collect()
@@ -164,8 +175,8 @@ fn named(files: &[(String, String)]) -> Vec<(&'static str, String, String)> {
         (".move_as((conn, reg), (", "step"),
         (".press((conn, reg), ", "step"),
         ("self.machine.advance(", "step"),
-        ("question_move(", "question"),
     ];
+    let typed = typed();
     let by_tbl = [
         ("PR", "pr"),
         ("ITEM", "item"),
@@ -185,13 +196,15 @@ fn named(files: &[(String, String)]) -> Vec<(&'static str, String, String)> {
                 }
             }
         }
-        for part in code.split("mov(").skip(1) {
-            let word = part
-                .split(',')
-                .nth(3)
-                .and_then(|arg| quoted(arg).first().copied());
-            if let Some(word) = word {
-                sites.push(("item", word.to_string(), file.clone()));
+        let source: String = source_of(&root().join(file))
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        for part in source.split(".advance(").skip(1) {
+            let args = part.split(')').next().unwrap_or_default();
+            let event = typed.iter().find(|(name, ..)| args.contains(name.as_str()));
+            if let Some((_, table, word)) = event {
+                sites.push((table, word.to_string(), file.clone()));
             }
         }
         for part in code.split("Call {").skip(1) {

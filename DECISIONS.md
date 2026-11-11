@@ -7295,6 +7295,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   devboard-commands-rust, after devboard-install. The JavaScript plugin named as the one exception in `:4613` is
   gone. Why: the usage call starts two node programs a minute, the only repeating node start (devboard-typescript-left).
   The maintainer, 2026-11-04 00:32: "I don't like board window name", then "but yes".
+  Then (2026-11-11 10:49). A Fable reset is a drop inside the week, and the week never starts again. The Usage chart
+  keeps its lines from the week's real start and draws the fall at the reset. The red line is the real climb from the
+  session logs. Calendar, the pill and the calibration always count the whole week, plus the points a reset gave
+  back. Tools item usage-reset-drop. Was: a week's % that fell to under half started the lines again from that moment (`note_refill`, carried
+  from the gate of 2026-10-07). Why: the reset of 2026-11-11 10:38 emptied the chart, set Calendar to 0.0 % and
+  spoiled the calibration (topic usage-chart-refill). The maintainer, 10:46: "this reset only resets fable's usage
+  there's no full reset". Then 10:48: "the climb should be the real usage".
 - **Messages to people outside the team carry only questions, with no recommended answer (2026-11-04).** In the skill
   writing-std, "Questions for others" splits by reader. To people outside the team who decide (the architect,
   Compliance), a message states the facts and the options and does not recommend. To the user, a session recommends as

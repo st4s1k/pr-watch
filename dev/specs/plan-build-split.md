@@ -32,7 +32,7 @@ the runner's: two sessions per item.
    plan session with that line added ("The build found your plan wrong: <why>. Correct the plan."), then one more
    build. A second "plan wrong" goes on as below.
 4. **One retry on Opus.** A build or fix that fails (feature and bug runner: FAILED or no result line, which stops the
-   runner today; tools runner: PARKED or no result line, which parks today; ship.ts's and toolsland.ts's fix that
+   runner today; tools runner: PARKED or no result line, which parks today; the ship's and toolsland.ts's fix that
    still fails, which parks today) gets one more session on Opus, high, fresh (tools: a fresh worktree). Only then does
    today's path run (stop, park). No retry when the lane's build model is already Opus.
 5. **Review on Opus.** Step 4 of `runner/prompt.md` and `runner/prompt-tools.md`: an M, L or XL item's ONE review
@@ -94,8 +94,8 @@ parks, and items stopped. Report to the maintainer in %.
 - `runner/ts/plan.ts` (new): `planAndBuild`, used by `buildloop.ts` and `toolsloop.ts`: the plan session (M and larger),
   the PLAN NOTE, "plan wrong" once, the retry on Opus. `runner/prompt-plan.md` (new), `ts/planworld.mjs` (the plan files
   in `state/plans/`). Tests: `plan.test.mjs`, `buildloop.test.mjs`, `toolsloop.test.mjs`.
-- `ship.ts` and `toolsland.ts`: a fix that does not finish, or leaves the check failing, gets one more on Opus. Tests:
-  `ship.test.mjs`, `toolsland.test.mjs`.
+- The ship (`board-window/src/ship/ship.rs`) and `toolsland.ts`: a fix that does not finish, or leaves the check failing, gets one more on Opus. Tests:
+  `board-window/tests/ship.rs`, `toolsland.test.mjs`.
 - `prompt.md` and `prompt-tools.md` step 4: the review subagent's call carries `model: "opus"` and `effort: "high"`.
 - The board: `settings.ts`, `reader/sessionsettings.ts`, `components/SessionSettings.tsx` (a block a runner, two lines),
   `components/Watch.tsx` (the stage first in the `.how`), `reader/sessionlane.ts` (a plan

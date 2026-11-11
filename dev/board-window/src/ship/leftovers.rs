@@ -1,0 +1,70 @@
+// The processes a session or a check left behind (twin of runner/ts/leftovers.ts and leftoversworld.mjs; the maintainer's item
+// doctor-session-leftovers, 2026-11-02: a cargo test ran 1 h 53 min after its build session ended). `leftover` picks them from
+// a list of processes; `end` reads the list (lsof, ps) and ends them for real. node keeps its copy for the sessions: change
+// both or neither.
+use std::collections::HashMap;
+use std::path::Path;
+use std::process::Command;
+
+pub struct Proc {
+    pub pid: i32,
+    pub ppid: i32,
+    pub command: String,
+    pub cwd: String,
+}
+
+/// The pids to end: no parent left (launchd is 1) and its folder or its program under `dir`; never `me`
+pub fn leftover(procs: &[Proc], dir: &str, me: i32) -> Vec<i32> {
+    let under = format!("{}/", dir.trim_end_matches('/'));
+    let inside = |p: &&Proc| p.pid > 1 && p.pid != me && p.ppid == 1 && (format!("{}/", p.cwd).starts_with(&under) || p.command.contains(&under));
+    procs.iter().filter(inside).map(|p| p.pid).collect()
+}
+
+/// The queue.log line for what was ended ("" when none)
+pub fn ended_line(count: usize, what: &str) -> String {
+    match count {
+        0 => String::new(),
+        1 => format!("  ended 1 leftover process of the {what}"),
+        n => format!("  ended {n} leftover processes of the {what}"),
+    }
+}
+
+fn out(program: &str, args: &[&str]) -> String {
+    Command::new(program).args(args).output().map(|out| String::from_utf8_lossy(&out.stdout).into_owned()).unwrap_or_default()
+}
+
+/// Every process: pid, parent, command, and its folder (lsof)
+fn processes() -> Vec<Proc> {
+    let mut cwd: HashMap<i32, String> = HashMap::new();
+    let mut pid = 0;
+    for line in out("/usr/sbin/lsof", &["-a", "-d", "cwd", "-Fpn"]).lines() {
+        match line.split_at_checked(1) {
+            Some(("p", rest)) => pid = rest.parse().unwrap_or(0),
+            Some(("n", rest)) => drop(cwd.insert(pid, rest.to_string())),
+            _ => {}
+        }
+    }
+    let row = |line: &str| {
+        let (pid, rest) = line.trim_start().split_once(' ')?;
+        let (ppid, command) = rest.trim_start().split_once(' ')?;
+        let pid: i32 = pid.parse().ok()?;
+        Some(Proc { pid, ppid: ppid.parse().ok()?, command: command.to_string(), cwd: cwd.get(&pid).cloned().unwrap_or_default() })
+    };
+    out("/bin/ps", &["-axo", "pid=,ppid=,command="]).lines().filter_map(row).collect()
+}
+
+/// Ends what is left of `what` in `dir` (SIGKILL: a cargo test ignores nothing worth keeping): the queue.log line to say, ""
+/// when none. Never the live tools folder `live`, where the runners themselves run
+pub fn end(dir: &Path, what: &str, live: &Path) -> String {
+    let lives = !live.as_os_str().is_empty() && (live.starts_with(dir) || dir.starts_with(live));
+    if dir.as_os_str().is_empty() || lives {
+        return String::new();
+    }
+    let real = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf()); // lsof says the real path (/private/var, not /var)
+    let pids = leftover(&processes(), &real.display().to_string(), std::process::id() as i32);
+    for pid in &pids {
+        // SAFETY: SIGKILL to a process with no parent left that runs in this check's own folder
+        unsafe { libc::kill(*pid, libc::SIGKILL) };
+    }
+    ended_line(pids.len(), what)
+}

@@ -1,4 +1,5 @@
-// The shipping's world, read and written for real (twin of the park, release and push parts of runner/ts/shipworld.mjs, with
+// The shipping's world, read and written for real (twin of the park part of runner/ts/shipworld.mjs, which the build loop
+// keeps; the release and push parts were there too; the ship's own checks and its fix session are shipworld.rs), with
 // macworld.mjs's `macWaits` and prw.ts's `readOf`): git in the clone, the ship lock state/.ship.lock, the queue folder,
 // bin/release.sh in the work folder `release`, a replay over main in the work folder `ship` (git's rebase with the merge drivers;
 // a clash goes to node's `replay` part, which starts the session), the item in flight (state/shipping-<folder>.json), PR Watch's
@@ -18,6 +19,7 @@ use crate::reader::testsjob::newest_release;
 use regex::Regex;
 use serde_json::Value;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{mpsc, LazyLock};
@@ -36,13 +38,42 @@ const TAKEN: [&str; 18] = [
 ];
 
 /// The real world of one tools folder: its queue (and the git it runs in the clone), the runner that ships and the work folders
-/// (a release is cut in `release` there). `loud`: each queue.log line is printed too; `said`: the lines said so far
+/// (a release is cut in `release` there). `loud`: each queue.log line is printed too; `said`: the lines said so far;
+/// `answer`: the file a ship's fix session writes its answer file's path to ("": none)
 pub struct Real {
     pub q: Queue,
     pub lane: Lane,
     pub work: PathBuf,
     pub loud: bool,
     pub said: Vec<String>,
+    pub answer: String,
+}
+
+/// A command's environment: the runner's own, without what the runner takes from it, and no incremental files, as CI builds do
+/// (twin of `ownEnv` in runner/ts/world.mjs)
+pub(super) fn own_env(command: &mut Command) {
+    for name in TAKEN {
+        command.env_remove(name);
+    }
+    command.env("CARGO_INCREMENTAL", "0");
+}
+
+/// Who moves an item in the queue's own line, for a ship and a doctor's push
+pub(super) const BY_RUNNER: &str = "the runner";
+
+/// The queue's line says the runner moved the item (as node's push did), so a part's new words go in while its item still reads
+/// as building. Set for this command's own queue moves, unless its caller named another
+pub(super) fn by_runner() {
+    if std::env::var_os("QUEUE_BY").is_none_or(|by| by.is_empty()) {
+        std::env::set_var("QUEUE_BY", BY_RUNNER);
+    }
+}
+
+/// This command cannot go on (a file it must write, a part of node that failed): said on its pane, exit 1 with no answer, so the
+/// loop starts the ship again, as it did when node's own ship failed
+pub(super) fn give_up(why: &str) -> ! {
+    eprintln!("{why}");
+    std::process::exit(1)
 }
 
 /// A queue.log line with the lane's tag, printed too when `loud`
@@ -93,7 +124,7 @@ impl Real {
         let named = std::env::var_os("PR_WATCH_WORK").filter(|v| !v.is_empty()).map(PathBuf::from);
         let work = named.unwrap_or_else(|| q.repo.parent().unwrap_or(&q.repo).join("pr-watch-work"));
         let work = fs::canonicalize(&work).unwrap_or(work);
-        Real { q, lane, work, loud: true, said: vec![] }
+        Real { q, lane, work, loud: true, said: vec![], answer: String::new() }
     }
 
     /// The world of this tools folder: the runner is LANE's (BUILDER its second builder, WHO another name in a lock); `folder`:
@@ -103,17 +134,17 @@ impl Real {
         Real::on(Queue::at(tools), Lane::of(&env("LANE"), &env("BUILDER"), &env("WHO"), folder))
     }
 
-    fn state(&self, name: &str) -> PathBuf {
+    pub(super) fn state(&self, name: &str) -> PathBuf {
         self.q.tools.join("state").join(name)
     }
 
     /// git in the clone
-    fn git(&self, args: &[&str]) -> Ran {
+    pub(super) fn git(&self, args: &[&str]) -> Ran {
         self.q.run(&self.q.repo, args, "")
     }
 
     /// What that git printed, trimmed
-    fn out(&self, args: &[&str]) -> String {
+    pub(super) fn out(&self, args: &[&str]) -> String {
         self.git(args).stdout.trim().to_string()
     }
 
@@ -125,6 +156,42 @@ impl Real {
             said.lines().filter(|l| !l.is_empty() && !SSH_NOISE.iter().any(|noise| l.contains(noise))).for_each(|l| println!("{l}"));
         }
         ran.ok()
+    }
+
+    /// Returns once the lock folder `lock` is held by this process (one that died lets go) for that step; a wait is said in
+    /// queue.log and, with `log`, in that log too
+    pub(super) fn take_lock(&self, lock: &Path, what: &str, next: &str, log: Option<&Path>) {
+        let _ = lock.parent().map(fs::create_dir_all);
+        let stopped = self.state(crate::control::start::STOPPED);
+        let (tools, tag, loud) = (&self.q.tools, &self.lane.tag, self.loud);
+        let w = LockWorld {
+            stopped: &|| fs::read_to_string(&stopped).unwrap_or_default(),
+            alive: &|pid| pid.parse::<i32>().is_ok_and(|p| p > 0 && files::alive(p)),
+            sleep: &|seconds| std::thread::sleep(Duration::from_secs(seconds)),
+            say: &|line| {
+                line_out(tools, tag, line, loud);
+                let file = log.and_then(|log| fs::OpenOptions::new().create(true).append(true).open(log).ok());
+                let _ = file.map(|mut file| writeln!(file, "{}", line.trim()));
+            },
+        };
+        hold(lock, &std::process::id().to_string(), &Step { who: &self.lane.who, what, next }, &w);
+    }
+
+    /// A queued item's whole text, as node reads it; none when its pair cannot be read
+    pub(super) fn words(&self, folder: &str, name: &str) -> Option<String> {
+        let item = read_item(&self.q.root, &rel_of("queued", folder, name)).ok()?;
+        Some(text_of(&item, &md_of(&self.q.root, &item)))
+    }
+
+    /// One of node's parts (`cli.mjs <words>`), in this tools folder. A session it starts is no runner: the `QUEUE_BY` this
+    /// command set for its own queue moves does not reach it
+    pub(super) fn node_part(&self, words: &[&str]) -> Command {
+        let mut part = Command::new(node::find().unwrap_or_else(|| "node".into()));
+        part.arg("--no-warnings").arg(self.q.tools.join("runner/ts/cli.mjs")).args(words).env("PR_WATCH_TOOLS", &self.q.tools);
+        if std::env::var("QUEUE_BY").is_ok_and(|by| by == BY_RUNNER) {
+            part.env_remove("QUEUE_BY");
+        }
+        part
     }
 
     fn release_log(&self, version: &str) -> PathBuf {
@@ -150,10 +217,8 @@ impl Real {
     /// a short Claude session (the session code is node's until its slice). Our ship lock is named as HELD, so its session does not
     /// wait for it. No time limit. The new sha, "" when it could not
     fn settle(&self, ship: &Path, sha: &str) -> String {
-        let node = node::find().unwrap_or_else(|| "node".into());
-        let mut part = Command::new(node);
-        part.arg("--no-warnings").arg(self.q.tools.join("runner/ts/cli.mjs")).arg("replay").arg(ship).args([sha, MAIN, ""]);
-        part.env("HELD", self.state(LOCK)).env("PR_WATCH_TOOLS", &self.q.tools).stdin(Stdio::null()).stderr(Stdio::inherit());
+        let mut part = self.node_part(&["replay", &ship.display().to_string(), sha, MAIN, ""]);
+        part.env("HELD", self.state(LOCK)).stdin(Stdio::null()).stderr(Stdio::inherit());
         let Ok(ran) = part.output() else { return String::new() };
         let said = String::from_utf8_lossy(&ran.stdout);
         if self.loud {
@@ -195,17 +260,7 @@ fn queuedir_on(q: &Queue, words: &[&str]) -> Result<String, String> {
 
 impl World for Real {
     fn hold(&mut self, what: &str, next: &str) {
-        let _ = fs::create_dir_all(self.state(""));
-        let stopped = self.state(crate::control::start::STOPPED);
-        let (tools, tag, loud) = (&self.q.tools, &self.lane.tag, self.loud);
-        let w = LockWorld {
-            stopped: &|| fs::read_to_string(&stopped).unwrap_or_default(),
-            alive: &|pid| pid.parse::<i32>().is_ok_and(|p| p > 0 && files::alive(p)),
-            sleep: &|seconds| std::thread::sleep(Duration::from_secs(seconds)),
-            say: &|line| line_out(tools, tag, line, loud),
-        };
-        // its holder: this process, so one that died lets go
-        hold(&self.state(LOCK), &std::process::id().to_string(), &Step { who: &self.lane.who, what, next }, &w);
+        self.take_lock(&self.state(LOCK), what, next, None); // its holder: this process, so one that died lets go
     }
 
     fn let_go(&mut self) {
@@ -300,10 +355,8 @@ impl World for Real {
         let Ok(errors) = file.try_clone() else { return false };
         let mut script = Command::new(rel.join("bin/release.sh"));
         script.arg(version).current_dir(&rel).stdin(Stdio::null()).stdout(file).stderr(errors);
-        for name in TAKEN {
-            script.env_remove(name);
-        }
-        script.env("CARGO_INCREMENTAL", "0").env("RELEASE_TESTS", format!("test \"$(git rev-parse HEAD)\" = {sha}"));
+        own_env(&mut script);
+        script.env("RELEASE_TESTS", format!("test \"$(git rev-parse HEAD)\" = {sha}"));
         script.status().is_ok_and(|s| s.success())
     }
 
@@ -369,9 +422,7 @@ impl World for Real {
             let _ = fs::remove_file(&part);
             return String::new();
         }
-        let item = read_item(&self.q.root, &rel_of("queued", folder, name));
-        let words = item.map(|item| text_of(&item, &md_of(&self.q.root, &item))).unwrap_or_default(); // its whole text, as node reads it
-        if more_parts(&words) {
+        if more_parts(&self.words(folder, name).unwrap_or_default()) {
             self.say(&format!("  '{title}' has parts left and its build wrote no part text: it stays queued")); // not the last part
             return String::new();
         }

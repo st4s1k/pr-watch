@@ -1,0 +1,492 @@
+// A built commit shipped (src/ship/ship.rs, the twin of runner/ts/ship.ts, with its checks syntax.rs, cargo.rs and covered.rs
+// and the tests batch each.rs) on a made-up world: the checks, one fix session for each that fails, the park when it still
+// fails, the push, the release and the item's mark. The last four run the real world: cargo's steps on a stand-in for cargo, a
+// fix session handed to a stand-in for node, bash -n on a real file, and a whole ship on a made-up clone with a bare origin.
+// Ported from runner/ts/tests/ship.test.mjs, shipeach.test.mjs, shipmark.test.mjs, covered.test.mjs and cargo.test.mjs.
+#[path = "common/queueworld.rs"]
+mod queueworld;
+#[path = "common/shipkit.rs"]
+mod shipkit;
+use prw_dev::ship::cargo::{nextest_filter, run_cargo};
+use prw_dev::ship::covered::covered_check;
+use prw_dev::ship::macwait::{MacWait, POLL};
+use prw_dev::ship::mark::Flight;
+use prw_dev::ship::ship::{main, ship, Shipped};
+use prw_dev::ship::shipworld::{parse_file, session_end};
+use prw_dev::ship::syntax::Parsed;
+use prw_dev::ship::world::Real;
+use prw_dev::ship::{Commit, Lane, SessionEnd, ShipWorld};
+use serde_json::json;
+use shipkit::{ended, kit, Kit};
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+use std::time::Duration;
+
+const SHA: &str = "abc1234def";
+const TITLE: &str = "First item.";
+const RUST_FILE: &str = "crates/prw/src/lib.rs";
+
+fn lane(name: &str) -> Lane {
+    Lane::of(name, "", "", "")
+}
+
+/// A kit whose commits changed these files (each with that text)
+fn changed(files: &[(&str, &str)]) -> Kit {
+    let mut w = kit();
+    w.changed = files.iter().map(|(path, _)| path.to_string()).collect();
+    w.files = files.iter().map(|(path, text)| (path.to_string(), text.to_string())).collect();
+    w
+}
+
+/// A kit whose commits changed a Rust file, each cargo run failing with those steps
+fn cargo_fails(runs: &[&[&str]]) -> Kit {
+    let mut w = changed(&[(RUST_FILE, "fn main() {}\n")]);
+    w.cargos = runs.iter().map(|bad| bad.iter().map(|s| s.to_string()).collect()).collect();
+    w
+}
+
+fn said(w: &Kit, line: &str) -> bool {
+    w.said.iter().any(|l| l == line)
+}
+
+#[test]
+fn a_clean_commit_is_pushed_released_and_marked_done() {
+    let mut w = changed(&[("run.sh", "echo hi\n")]);
+    assert_eq!(ship(&mut w, &lane(""), SHA, TITLE), Shipped::Shipped);
+    let steps = [
+        "flight app First item.", // the record, before the check
+        "parse run.sh",
+        "hold",
+        "fetch",
+        "push abc1234def",
+        "shipped abc1234def",
+        "flight app First item. pushed", // on main, said before the cut
+        "fetch",
+        "cut v1.3.0 at main0",
+        "let go",
+        "done app First item. abc1234def",
+        "flight app none",
+    ];
+    assert_eq!(w.steps, steps);
+    assert_eq!(w.said, ["  abc1234 parses (the tests job tests its release)", "  pushed abc1234 to main", "  released v1.3.0"]);
+    assert_eq!(w.written, [("/t/sessions/syntax-abc1234.log".to_string(), String::new())]);
+    assert!(w.flights.is_empty());
+}
+
+#[test]
+fn a_failing_cargo_check_gets_one_fix_session_and_the_fixed_sha_ships() {
+    let mut w = cargo_fails(&[&["test", "prw::jobs a_job_fails"]]);
+    w.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    assert_eq!(ship(&mut w, &lane("bugs"), SHA, TITLE), Shipped::Shipped);
+    assert_eq!(w.steps_of("cargo"), ["cargo abc1234def", "cargo fixed00"]);
+    let at = |step: &str| w.steps.iter().position(|s| s == step).unwrap_or_else(|| panic!("no step {step}: {:?}", w.steps));
+    assert!(at("fix tree abc1234def") < at("cargo abc1234def") && at("cargo abc1234def") < at("fix session on abc1234def"));
+    assert!(at("fix session on abc1234def") < at("push fixed00") && at("push fixed00") < at("done bugs First item. fixed00"));
+    assert!(said(&w, "  abc1234 fails cargo: test prw::jobs a_job_fails") && said(&w, "  fixed00 passes cargo"), "{:?}", w.said);
+    let [prompt] = w.prompts.as_slice() else { panic!("one fix session: {:?}", w.prompts) };
+    assert!(prompt.starts_with("Cargo fails on commit abc1234def (test prw::jobs a_job_fails; log: /t/sessions/cargo-abc1234.log). You are a fresh pr-watch session"), "{prompt}");
+    assert!(prompt.contains("The commit is checked out in ../pr-watch-work/bugfix: fix the code or the test there and amend the commit there;"), "{prompt}");
+    assert!(prompt.contains("Do not touch ../pr-watch-work/bugs: the next item is being built in it"), "{prompt}");
+    assert!(prompt.ends_with("End with exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>."), "{prompt}");
+}
+
+#[test]
+fn still_failing_after_the_fix_parks_with_the_checks_words() {
+    let mut w = cargo_fails(&[&["clippy"], &["clippy"], &["clippy"]]);
+    w.ends = vec![ended("READY fixed01 fix", "sonnet"), ended("READY fixed02 fix", "opus")];
+    assert_eq!(ship(&mut w, &lane(""), SHA, TITLE), Shipped::Parked);
+    assert_eq!(w.steps_of("fix session").len() + w.steps_of("retry session").len(), 2);
+    assert_eq!(w.steps_of("retry session"), ["retry session on fixed01"]); // one more, on Opus
+    assert_eq!(w.steps_of("park"), ["park First item. · its cargo check still fails after a fix session (clippy; log /t/sessions/cargo-fixed02.log) · fixed02"]);
+    assert!(w.steps_of("push").is_empty());
+    assert_eq!(w.steps.last().unwrap(), "flight app none");
+
+    let mut opus = cargo_fails(&[&["clippy"], &["clippy"]]);
+    opus.ends = vec![ended("READY fixed01 fix", "claude-opus-5-5")];
+    assert_eq!(ship(&mut opus, &lane(""), SHA, TITLE), Shipped::Parked);
+    assert_eq!(opus.prompts.len(), 1, "the first ran on Opus: no more session");
+    assert!(opus.steps_of("park")[0].ends_with("· fixed01"));
+}
+
+#[test]
+fn a_fix_session_with_no_ready_twice_parks() {
+    let mut w = cargo_fails(&[&["fmt"]]);
+    w.ends = vec![ended("", "sonnet"), ended("FAILED fix · could not", "opus")];
+    assert_eq!(ship(&mut w, &lane(""), SHA, TITLE), Shipped::Parked);
+    assert_eq!(w.steps_of("fix tree").len(), 3, "before cargo and before each session: {:?}", w.steps);
+    assert!(w.steps.contains(&"fix session on abc1234def".to_string()) && w.steps.contains(&"retry session on abc1234def".to_string()));
+    assert!(said(&w, "  the fix session did not finish: one more, on Opus, high"));
+    assert_eq!(w.steps_of("park"), ["park First item. · the fix session did not finish (FAILED fix · could not); log /t/sessions/cargo-abc1234.log · abc1234"]);
+    assert_eq!(w.steps_of("cargo").len(), 1, "no check after a session that did not finish");
+}
+
+#[test]
+fn a_usage_limit_waits_and_never_parks() {
+    let mut w = cargo_fails(&[&["fmt"], &["fmt"]]);
+    let limited = SessionEnd { limited: true, limit_seconds: 900, limit_again: "again at 14:05".into(), ..ended("", "sonnet") };
+    w.ends = vec![limited, ended("READY fixed00 fix", "sonnet")];
+    assert_eq!(ship(&mut w, &lane(""), SHA, TITLE), Shipped::Shipped);
+    assert_eq!(w.slept, [900]);
+    assert!(said(&w, "  the usage limit stopped the fix session: the check again at 14:05"));
+    assert_eq!(w.steps_of("fix session"), ["fix session on abc1234def", "fix session on abc1234def"]); // a fix session of its own again
+    assert!(w.steps_of("retry session").is_empty() && w.steps_of("park").is_empty());
+
+    let mut credit = cargo_fails(&[&["fmt"], &["fmt"]]);
+    credit.ends = vec![SessionEnd { credit: true, ..ended("", "sonnet") }, ended("READY fixed00 fix", "sonnet")];
+    assert_eq!(ship(&mut credit, &lane(""), SHA, TITLE), Shipped::Shipped);
+    assert_eq!(credit.slept, [1800]);
+    assert!(said(&credit, "  the fix session was cut off (the API credit): the check again in 30 min"));
+}
+
+#[test]
+fn a_login_cut_checks_again_with_no_wait_and_a_network_cut_parks() {
+    let mut login = cargo_fails(&[&["fmt"], &["fmt"]]);
+    login.ends = vec![SessionEnd { login: true, ..ended("", "sonnet") }, ended("READY fixed00 fix", "sonnet")];
+    assert_eq!(ship(&mut login, &lane(""), SHA, TITLE), Shipped::Shipped);
+    assert!(login.slept.is_empty(), "the login wait holds the next start: {:?}", login.slept);
+    assert!(said(&login, "  the fix session was cut off (the login): the check again once it works"));
+    assert!(login.steps_of("retry session").is_empty() && login.steps_of("park").is_empty());
+
+    let mut offline = cargo_fails(&[&["fmt"]]);
+    offline.ends = vec![SessionEnd { offline: true, ..ended("", "sonnet") }];
+    assert_eq!(ship(&mut offline, &lane(""), SHA, TITLE), Shipped::Parked);
+    assert_eq!(offline.prompts.len(), 1, "no Opus retry for a session the network cut");
+    assert!(offline.steps_of("park")[0].contains("the fix session did not finish (no result line)"), "{:?}", offline.steps);
+}
+
+#[test]
+fn a_park_that_finds_no_item_stops() {
+    let mut w = cargo_fails(&[&["fmt"]]);
+    w.ends = vec![ended("", "opus")];
+    w.matches = |_| false;
+    assert_eq!(ship(&mut w, &lane(""), SHA, TITLE), Shipped::Stopping);
+    assert_eq!(w.said.last().unwrap(), "  park: no queue item matches \"First item.\"");
+    assert_eq!(w.steps.last().unwrap(), "let go");
+}
+
+#[test]
+fn a_restart_with_no_title_takes_the_recorded_one_and_an_earlier_push_is_marked_first() {
+    let mut w = kit();
+    w.flights = vec![("app".into(), Flight { titles: vec!["Recorded item.".into()], sha: "older00".into(), subject: w.subject.clone(), pushed: false })];
+    assert_eq!(ship(&mut w, &lane(""), SHA, ""), Shipped::Shipped); // a rebased sha: the same subject
+    assert_eq!(w.steps_of("done"), ["done app Recorded item. abc1234def"]);
+
+    let mut left = kit();
+    left.flights = vec![("app".into(), Flight { titles: vec!["Left item.".into()], sha: "older00".into(), subject: "Another subject".into(), pushed: true })];
+    assert_eq!(ship(&mut left, &lane(""), SHA, TITLE), Shipped::Shipped);
+    assert_eq!(left.steps[0], "done app Left item. older00", "on main since an earlier ship: marked before anything else");
+    assert_eq!(left.steps_of("done").len(), 2);
+}
+
+#[test]
+fn a_ticket_session_that_waits_for_the_mac_holds_the_check() {
+    let waits = MacWait { pid: 4242, since: None, folder: "/w/abc-101".into(), key: Some("ABC-101".into()) };
+    let mut w = changed(&[("run.sh", "echo hi\n")]);
+    w.macs = vec![Ok(vec![waits.clone()]), Ok(vec![waits]), Ok(vec![])];
+    assert_eq!(ship(&mut w, &lane("testfix"), SHA, TITLE), Shipped::Shipped);
+    assert_eq!(w.slept, [POLL, POLL]);
+    assert_eq!(w.said[..3], ["  holds: ABC-101 waits for the Mac", "  goes on: no ticket waits", "  abc1234 parses (the tests job tests its release)"]);
+}
+
+#[test]
+fn an_item_parked_during_the_build_is_not_checked_or_pushed() {
+    let mut w = changed(&[("run.sh", "echo hi\n")]);
+    w.texts = vec![None];
+    w.parked_as = Some("first-item".into());
+    assert_eq!(ship(&mut w, &lane(""), SHA, TITLE), Shipped::Parked);
+    assert_eq!(w.steps, ["flight app First item.", "refs/parked/first-item abc1234def", "flight app none"]);
+    assert_eq!(w.said, ["  abc1234 not pushed: its item was parked during the build; its build is refs/parked/first-item"]);
+}
+
+#[test]
+fn an_item_changed_since_the_build_began_is_held() {
+    let mut w = kit();
+    w.texts = vec![Some("The words at the start.".into()), Some("New words.".into())];
+    assert_eq!(ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
+    assert_eq!(w.said.last().unwrap(), "  abc1234 not pushed: its item changed since the build began");
+    assert_eq!(w.steps, ["flight app First item."], "nothing pushed, the record stays");
+}
+
+#[test]
+fn an_item_done_with_this_commit_is_not_checked() {
+    let mut w = changed(&[("run.sh", "echo hi\n")]);
+    w.dones = vec![true];
+    assert_eq!(ship(&mut w, &lane(""), SHA, TITLE), Shipped::Shipped);
+    assert!(w.steps.is_empty(), "{:?}", w.steps);
+    assert_eq!(w.said, ["  abc1234 not checked: its item is done with this commit"]);
+}
+
+#[test]
+fn the_item_ended_while_a_fix_session_waited() {
+    let stopped = || vec![SessionEnd { stopped: true, ..ended("", "opus") }];
+    let mut shipped = cargo_fails(&[&["fmt"]]);
+    shipped.ends = stopped();
+    shipped.dones = vec![false, true]; // another ship put it on main meanwhile
+    assert_eq!(ship(&mut shipped, &lane(""), SHA, TITLE), Shipped::Shipped);
+    assert_eq!(shipped.said.last().unwrap(), "  abc1234 already shipped while it waited for a fix session");
+    assert!(shipped.steps_of("park").is_empty() && shipped.steps_of("push").is_empty());
+
+    let mut gone = cargo_fails(&[&["fmt"]]);
+    gone.ends = stopped();
+    gone.texts = vec![Some("The item's words.".into()), None]; // queued at the start, parked or dropped now
+    assert_eq!(ship(&mut gone, &lane(""), SHA, TITLE), Shipped::Held);
+    assert_eq!(gone.said.last().unwrap(), "  abc1234 not shipped: its item was parked or dropped while it waited for a fix session");
+    assert!(gone.steps_of("park").is_empty() && gone.steps_of("push").is_empty());
+}
+
+#[test]
+fn bugs_queued_hold_the_feature_runners_push() {
+    let mut w = kit();
+    w.bugs = 8;
+    assert_eq!(ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
+    assert_eq!(w.said.last().unwrap(), "  abc1234 not pushed: 8 bugs queued");
+    assert!(w.steps_of("push").is_empty() && w.steps_of("hold").is_empty());
+    for other in ["bugs", "testfix", "tools", "refactor"] {
+        let mut w = kit();
+        w.bugs = 8;
+        assert_eq!(ship(&mut w, &lane(other), SHA, TITLE), Shipped::Shipped, "{other}");
+        assert_eq!(w.steps_of("push"), ["push abc1234def"], "{other}");
+    }
+}
+
+#[test]
+fn a_push_that_cannot_land_is_unpushed() {
+    let mut w = kit();
+    w.ancestors = vec![false];
+    w.replays = vec![String::new()];
+    assert_eq!(ship(&mut w, &lane(""), SHA, TITLE), Shipped::Unpushed);
+    assert_eq!(w.steps.last().unwrap(), "let go");
+    assert!(w.steps_of("done").is_empty() && w.steps_of("push").is_empty());
+}
+
+#[test]
+fn a_parser_timed_out_twice_stops_with_no_fix_session() {
+    let mut w = changed(&[("run.sh", "echo hi\n")]);
+    w.parses = vec![Parsed { timed_out: true, ..Parsed::default() }, Parsed { timed_out: true, ..Parsed::default() }];
+    assert_eq!(ship(&mut w, &lane(""), SHA, TITLE), Shipped::Stopping);
+    assert_eq!(w.said, ["  the parse check timed out on run.sh: checking it once more", "  the parse check timed out on run.sh: stopping"]);
+    assert!(w.prompts.is_empty() && w.steps_of("push").is_empty() && w.steps_of("park").is_empty());
+
+    let mut once = changed(&[("run.sh", "echo hi\n"), ("bad.sh", "if then (\n")]);
+    once.parses = vec![Parsed { timed_out: true, ..Parsed::default() }, Parsed { ok: true, ..Parsed::default() }, Parsed { ok: false, said: "bad.sh: line 1: syntax error\n".into(), timed_out: false }];
+    once.ends = vec![ended("", "opus")];
+    assert_eq!(ship(&mut once, &lane(""), SHA, TITLE), Shipped::Parked); // the second try parsed; the file that does not parse gets a session
+    assert!(once.prompts[0].starts_with("Scripts of commit abc1234def do not parse (log: /t/sessions/syntax-abc1234.log)."), "{}", once.prompts[0]);
+    assert_eq!(once.written[0].1, "bad.sh: line 1: syntax error\n");
+}
+
+fn commit(sha: &str, subject: &str) -> Commit {
+    Commit { sha: sha.into(), subject: subject.into() }
+}
+
+#[test]
+fn a_tests_batch_marks_every_commits_item() {
+    let mut w = kit();
+    w.commits = vec![commit("aaa1111", "Fix test one."), commit("kkk0000", "WORK.md: queued a thing"), commit("bbb2222", "Fix test two.")];
+    assert_eq!(ship(&mut w, &lane("testfix"), SHA, "Fix test one."), Shipped::Shipped);
+    assert_eq!(w.steps_of("done"), ["done tests Fix test one. abc1234def", "done tests Fix test two. abc1234def"]);
+    assert!(w.steps_of("cut").is_empty(), "a test fix only pushes");
+
+    let mut feature = kit();
+    feature.commits = w.commits.clone();
+    assert_eq!(ship(&mut feature, &lane(""), SHA, TITLE), Shipped::Shipped);
+    assert_eq!(feature.steps_of("done"), ["done app First item. abc1234def"], "any other lane goes by its own title");
+}
+
+#[test]
+fn a_commit_no_item_names_parks_the_batch() {
+    let mut w = kit();
+    w.names = |subject| subject != "A stray commit";
+    w.commits = vec![commit("aaa1111", "Fix test one."), commit("ccc3333", "A stray commit"), commit("bbb2222", "Fix test two.")];
+    assert_eq!(ship(&mut w, &lane("testfix"), SHA, "Fix test one."), Shipped::Parked);
+    let why = "no item of the queue names the commit \"A stray commit\": its tests cannot be run";
+    assert_eq!(w.steps_of("park"), [format!("park Fix test one. · {why} · aaa1111"), format!("park A stray commit · {why} · ccc3333"), format!("park Fix test two. · {why} · bbb2222")]);
+    assert!(w.steps_of("push").is_empty() && w.steps_of("done").is_empty());
+    assert_eq!(w.steps.last().unwrap(), "flight tests none");
+}
+
+#[test]
+fn a_feature_that_changes_a_ui_file_needs_a_test_that_names_it() {
+    const UI: &str = "dashboard/ui/chat/chat.js";
+    const TEST: &str = "crates/prw/tests/testsuite/chat_look.rs";
+    let mut none = changed(&[(UI, "export {}\n")]);
+    assert_eq!(covered_check(&mut none, "", SHA), ["no test file changed or added"]);
+    assert_eq!(none.said, ["  abc1234 changes code and no test file"]);
+
+    let mut other = changed(&[(UI, "export {}\n"), (TEST, "// draws sidechat.js\n")]);
+    assert_eq!(covered_check(&mut other, "", SHA), ["dashboard/ui/chat/chat.js (no changed test names it)"]); // chat.js is not sidechat.js
+    let mut named = changed(&[(UI, "export {}\n"), (TEST, "// draws ui/chat/chat.js\n")]);
+    assert!(covered_check(&mut named, "", SHA).is_empty());
+    assert_eq!(named.said, ["  abc1234 is covered by its own tests"]);
+    for lane in ["bugs", "testfix", "tools", "refactor"] {
+        assert!(covered_check(&mut changed(&[(UI, "export {}\n")]), lane, SHA).is_empty(), "{lane}: only a feature is checked");
+    }
+
+    let mut w = changed(&[(UI, "export {}\n")]);
+    w.ends = vec![ended("", "opus")];
+    assert_eq!(ship(&mut w, &lane(""), SHA, TITLE), Shipped::Parked);
+    assert!(w.prompts[0].starts_with("Commit abc1234def is not fully covered by its own tests (no test file changed or added). You are"), "{}", w.prompts[0]);
+}
+
+#[test]
+fn a_bug_commit_is_refused_a_page_test() {
+    const PAGE: &str = "crates/prw/tests/testsuite/chat_page.rs";
+    // the marker is written in two halves, so that this file is not read as a page test itself
+    let page = [(PAGE, concat!("use browser", "::open;\n")), ("crates/prw/tests/testsuite/browser_group.rs", concat!("// browser", ":: marks a page test\n"))];
+    assert_eq!(covered_check(&mut changed(&page), "bugs", SHA), ["crates/prw/tests/testsuite/chat_page.rs (a page test in a bug or tools commit)"]);
+    assert!(covered_check(&mut changed(&page), "", SHA).is_empty(), "a feature may add one");
+    assert!(covered_check(&mut changed(&[(PAGE, "fn plain() {}\n")]), "bugs", SHA).is_empty());
+
+    let mut w = changed(&page);
+    w.ends = vec![ended("", "opus")];
+    assert_eq!(ship(&mut w, &lane("bugs"), SHA, TITLE), Shipped::Parked);
+    assert!(w.prompts[0].starts_with("Commit abc1234def adds or changes a page test (crates/prw/tests/testsuite/chat_page.rs (a page test in a bug or tools commit))."), "{}", w.prompts[0]);
+    assert_eq!(w.steps_of("cargo"), ["cargo abc1234def"], "cargo first: the file is under crates/");
+}
+
+/// A folder of this test in cargo's temp folder
+fn temp(name: &str) -> std::path::PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("ship-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::canonicalize(dir).unwrap()
+}
+
+fn program(path: &Path, text: &str) {
+    fs::write(path, text).unwrap();
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// A stand-in for cargo: it keeps its words in $CALLS; the whole nextest run fails one test, which passes alone
+const CARGO: &str = r#"#!/bin/sh
+echo "$*" >> "$CALLS"
+if [ "$*" = "nextest run --no-fail-fast" ]; then
+  echo "        FAIL [   0.9s] ( 3/9) prw::jobs a_job_fails"
+  exit 100
+fi
+echo ok
+"#;
+
+#[test]
+fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
+    let dir = temp("flake");
+    let (cargo, log, calls) = (dir.join("cargo"), dir.join("sessions/cargo-abc1234.log"), dir.join("calls.txt"));
+    program(&cargo, CARGO);
+    std::env::set_var("CALLS", &calls); // this test's process only (nextest: one each)
+    let (mut flakes, mut locked) = (vec![], 0);
+    let bad = run_cargo(
+        &dir,
+        &log,
+        &cargo,
+        &mut |run| {
+            locked += 1; // fmt and clippy ran before the lock
+            assert_eq!(fs::read_to_string(&calls).unwrap().lines().count(), 2);
+            run()
+        },
+        &mut |tests| flakes.extend_from_slice(tests),
+    );
+    assert_eq!(bad, Vec::<String>::new());
+    assert_eq!((flakes, locked), (vec!["prw::jobs a_job_fails".to_string()], 1));
+    let filter = "package(=prw) & (test(=jobs::a_job_fails) | test(=a_job_fails))";
+    assert_eq!(nextest_filter("prw::jobs::a_job_fails"), filter);
+    let words = ["fmt --check", "clippy --all-targets -- -D warnings", "nextest run --no-fail-fast", &format!("nextest run --no-fail-fast --test-threads 4 -E {filter}"), "test --doc"];
+    assert_eq!(fs::read_to_string(&calls).unwrap().lines().collect::<Vec<_>>(), words);
+    let said = fs::read_to_string(&log).unwrap();
+    let lines: Vec<&str> = said.lines().collect();
+    assert!(lines[0].starts_with("$ cargo fmt --check (") && lines[0].ends_with(')') && lines[0].len() == "$ cargo fmt --check (12:34:56)".len(), "{said}");
+    assert_eq!(lines.iter().filter(|l| l.starts_with("took ") && l.ends_with('s')).count(), 4, "{said}");
+    assert!(said.contains(&format!("rerunning 1 failed test(s) alone, 4 at a time (see {}.rerun)\n", log.display())), "{said}");
+
+    assert_eq!(run_cargo(&dir, &log, &dir.join("no-cargo"), &mut |run| run(), &mut |_| {}), ["cargo missing"]);
+}
+
+/// A stand-in for node: it says it runs .ts files, keeps its words in $CALLS, and writes a session's end where the part is told
+const NODE: &str = r#"#!/bin/sh
+if [ "$1" = -p ]; then echo strip; exit 0; fi
+printf '%s\n' "$@" > "$CALLS"
+if [ -e "$6" ]; then echo "over at the start" >> "$CALLS.seen"; else echo "no over file" >> "$CALLS.seen"; fi
+echo "by=$QUEUE_BY" >> "$CALLS.seen"
+printf '%s' '{"result":"READY fixed00 fix","answer":"/s/a.jsonl","limited":false,"offline":false,"login":false,"credit":false,"limitWait":{"seconds":1800,"again":"again in 30 min"},"model":"sonnet","stopped":false}' > "$4"
+"#;
+
+#[test]
+fn a_fix_session_goes_to_nodes_part_and_its_end_is_read() {
+    let queueworld::World { tmp, q, .. } = queueworld::world("ship-session");
+    let (bin, calls, tools) = (tmp.join("bin"), tmp.join("calls.txt"), q.tools.clone());
+    fs::create_dir_all(&bin).unwrap();
+    program(&bin.join("node"), NODE);
+    std::env::set_var("PATH", format!("{}:/usr/bin:/bin", bin.display())); // this test's process only (nextest: one each)
+    std::env::set_var("CALLS", &calls);
+    std::env::remove_var("QUEUE_BY");
+    let mut w = Real::on(q, lane("bugs"));
+    w.loud = false;
+    w.answer = "/s/answer".into();
+    let end = w.fix_session("Fix it.\nNow.", true, SHA, "", None);
+    assert_eq!(end, SessionEnd { limit_seconds: 1800, limit_again: "again in 30 min".into(), ..ended("READY fixed00 fix", "sonnet") });
+    let words = fs::read_to_string(&calls).unwrap();
+    let words: Vec<&str> = words.split('\n').collect();
+    assert_eq!(words[..3], ["--no-warnings", &format!("{}/runner/ts/cli.mjs", tools.display()), "fix-session"]);
+    assert!(words[3].ends_with("/end.json") && words[5].ends_with("/over") && !Path::new(words[3]).exists(), "{words:?}");
+    assert_eq!(words[4..], ["retry", words[5], "/s/answer", "Fix it.", "Now.", ""]);
+
+    assert_eq!(fs::read_to_string(tmp.join("calls.txt.seen")).unwrap(), "no over file\nby=\n");
+
+    // its item ended before the session starts (queued when the ship began, gone now): the over file is there at the start,
+    // and the runner's name in the queue's lines does not reach the session
+    std::env::set_var("QUEUE_BY", "the runner");
+    w.fix_session("Fix it.", false, SHA, "A gone item.", Some("Its words at the start."));
+    assert_eq!(fs::read_to_string(tmp.join("calls.txt.seen")).unwrap(), "no over file\nby=\nover at the start\nby=\n");
+
+    let cut = session_end(&json!({"result": "", "model": "claude-opus-5-5", "limited": true, "stopped": true, "limitWait": {"seconds": 61.2, "again": "again at 14:05"}}));
+    assert_eq!(cut, SessionEnd { limited: true, stopped: true, limit_seconds: 62, limit_again: "again at 14:05".into(), ..ended("", "claude-opus-5-5") });
+}
+
+#[test]
+fn a_script_is_parsed_from_a_file_and_named_by_its_path() {
+    let limit = Duration::from_secs(60);
+    assert_eq!(parse_file("run-queue.sh", "echo \"some words here\"\n", limit), Parsed { ok: true, said: String::new(), timed_out: false });
+    let bad = parse_file("runner/bad.sh", "if then (\n", limit);
+    assert!(!bad.ok && !bad.timed_out && bad.said.starts_with("runner/bad.sh: line 1: syntax error"), "{bad:?}");
+}
+
+#[test]
+fn a_clean_ship_lands_on_a_real_origin() {
+    let queueworld::World { tmp, origin, clone, q } = queueworld::ready("ship-real");
+    queueworld::put(&q, "queued", "tests", "fix-the-test", "Fix the test.", json!({}), true);
+    queueworld::git(&clone, &["checkout", "-q", "-b", "item"]);
+    fs::write(clone.join("item.sh"), "echo fixed\n").unwrap();
+    queueworld::git(&clone, &["add", "-A"]);
+    queueworld::git(&clone, &["commit", "-q", "-m", "Fix the test"]); // a session drops the title's full stop
+    let sha = queueworld::git(&clone, &["rev-parse", "HEAD"]);
+    queueworld::git(&clone, &["checkout", "-q", "main"]);
+    let (tools, answer) = (q.tools.clone(), tmp.join("answer"));
+    for name in ["PR_WATCH_REPO", "BUILDER", "WHO", "VIP", "QUEUE_GIT", "QUEUE_BY"] {
+        std::env::remove_var(name); // this test's process only (nextest: one each)
+    }
+    std::env::set_var("LANE", "testfix"); // a test fix only pushes: no release script here
+    std::env::set_var("PR_WATCH_WORK", tmp.join("work")); // never this Mac's work folders
+    std::env::set_var("HOME", tmp.join("home")); // nor its prw: no ticket session is asked for
+    std::env::set_var("PATH", "/usr/bin:/bin");
+    fs::create_dir_all(tmp.join("work")).unwrap();
+
+    assert_eq!(main(&tools, &[]), 2); // a wrong call: its sha missing, or a word too many
+    assert_eq!(main(&tools, &vec!["x".to_string(); 4]), 2);
+    assert!(!answer.exists());
+    assert_eq!(main(&tools, &[sha.clone(), answer.display().to_string(), "Fix the test.".to_string()]), 0);
+
+    assert_eq!(fs::read_to_string(&answer).unwrap(), "shipped\n");
+    assert_eq!(queueworld::git(&origin, &["rev-parse", "main"]), sha);
+    assert!(queueworld::files(&q, "tests").is_empty(), "the item left its queue");
+    let state = tools.join("state");
+    assert!(!state.join(".ship.lock").exists() && !state.join("shipping-tests.json").exists());
+    let log = queueworld::log(&q);
+    let build = &sha[..7];
+    assert!(log.contains(&format!("  {build} parses (the tests job tests its release)\n")), "{log}");
+    assert!(log.contains(&format!("  pushed {build} to main\n")), "{log}");
+    assert!(!log.contains("released") && !log.contains("nothing to release"), "{log}");
+
+    let mut w = Real::on(queueworld::queue_of(&clone), lane("testfix"));
+    assert!(w.item_done("Fix the test.", &sha), "done with this commit: a second ship checks nothing");
+    assert_eq!(w.item_text("Fix the test."), None);
+}

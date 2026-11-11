@@ -1,0 +1,248 @@
+// The ship's own world, read and written for real (they were the ship's entries of runner/ts/shipworld.mjs and parsefile.mjs;
+// twin of `bugsQueued` in bugswait.mjs and of the cargo lock in cargoworld.mjs, which node keeps: change both or neither): a commit's files from git, bash -n on a temp file, the fix folder, cargo
+// there under the one cargo lock (~/.cargo/prw-test.lock), the item in the runner's own queue folder, the Bugs queue's size on
+// origin/queue. The fix session and a flaky test's item are node's still (`cli.mjs fix-session`, `cli.mjs flaky-tests`).
+use super::cargo::{run_cargo, rust_root, Run};
+use super::syntax::Parsed;
+use super::world::{give_up, Real};
+use super::{leftovers, mark, short, Commit, SessionEnd, ShipWorld, World, MAIN};
+use crate::cmds::{files, targetsweep, testsweep};
+use crate::control::stopworld::keep_work;
+use crate::queue::text::slug_of;
+use crate::queue::BRANCH;
+use crate::reader::items::same_title;
+use serde_json::Value;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
+
+/// A parser still running after this many seconds is killed
+pub const PARSE_SECONDS: u64 = 60;
+const LOOK: Duration = Duration::from_secs(30); // between two looks at the item while a fix session runs
+
+/// A new folder of this process in the temp folder
+fn temp_dir(name: &str) -> PathBuf {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let dir = std::env::temp_dir().join(format!("{name}.{}.{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+    let _ = fs::create_dir_all(&dir);
+    dir
+}
+
+/// The child's end when it came within `limit`; none: it still runs
+fn ended_within(child: &mut Child, limit: Duration) -> Option<Option<ExitStatus>> {
+    let began = Instant::now();
+    while began.elapsed() < limit {
+        match child.try_wait() {
+            Ok(None) => std::thread::sleep(Duration::from_millis(10)),
+            ended => return Some(ended.ok().flatten()),
+        }
+    }
+    None
+}
+
+/// `text` of `path` parsed by bash -n (it was runner/ts/parsefile.mjs): its text written to a temp file the parser reads, what
+/// the parser says written to another (naming `path`, not the temp file), no pipe between the two, and the parser killed after
+/// `limit` (no syntax error: the check tries it once more). Found 2026-10-07: a ship hung for hours on a 677 KB file passed on
+/// stdin
+pub fn parse_file(path: &str, text: &str, limit: Duration) -> Parsed {
+    let dir = temp_dir("pr-watch-parse");
+    let (file, said) = (dir.join("script"), dir.join("said"));
+    if let Err(why) = fs::write(&file, text).and_then(|()| fs::write(&said, "")) {
+        give_up(&format!("{}: {why}", dir.display())); // nothing parsed: no syntax error to mend
+    }
+    let outs = fs::File::create(&said).and_then(|out| Ok((out.try_clone()?, out)));
+    let child = outs.and_then(|(out, err)| Command::new("bash").arg("-n").arg(&file).stdin(Stdio::null()).stdout(out).stderr(err).spawn());
+    let ended = child.ok().map(|mut child| {
+        let ended = ended_within(&mut child, limit);
+        if ended.is_none() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        ended
+    });
+    let words = fs::read_to_string(&said).unwrap_or_default().replace(&file.display().to_string(), path);
+    let _ = fs::remove_dir_all(&dir);
+    Parsed { ok: ended.flatten().flatten().is_some_and(|status| status.success()), said: words, timed_out: ended == Some(None) }
+}
+
+/// A fix session's end as node's `fix-session` part wrote it
+pub fn session_end(json: &Value) -> SessionEnd {
+    let text = |value: &Value| value.as_str().unwrap_or("").to_string();
+    let flag = |key: &str| json[key].as_bool().unwrap_or(false);
+    SessionEnd {
+        result: text(&json["result"]),
+        model: text(&json["model"]),
+        limited: flag("limited"),
+        offline: flag("offline"),
+        login: flag("login"),
+        credit: flag("credit"),
+        stopped: flag("stopped"),
+        limit_seconds: json["limitWait"]["seconds"].as_f64().map_or(0, |seconds| seconds.max(0.0).ceil() as u64),
+        limit_again: text(&json["limitWait"]["again"]),
+    }
+}
+
+impl Real {
+    fn fix(&self) -> PathBuf {
+        self.work.join(&self.lane.fix)
+    }
+
+    /// `dir` a clean worktree of the clone at `sha`; what was left changed there dropped (the runner's own folder)
+    fn tree_at(&self, dir: &Path, sha: &str) -> bool {
+        if dir.is_dir() {
+            return self.q.run(dir, &["checkout", "-q", "-f", "--detach", sha], "").ok() && self.q.run(dir, &["reset", "-q", "--hard", sha], "").ok();
+        }
+        self.git(&["worktree", "add", "-q", "--detach", &dir.display().to_string(), sha]).ok()
+    }
+
+    /// The tests that failed in the full run and passed alone ("binary name" pairs): flaky.log and an item, by node's part
+    fn flaky(&mut self, sha: &str, tests: &[String]) {
+        let words: Vec<&str> = ["flaky-tests", sha].into_iter().chain(tests.iter().map(String::as_str)).collect();
+        if !self.node_part(&words).stdin(Stdio::null()).status().is_ok_and(|status| status.success()) {
+            self.say(&format!("  the flaky tests of {} were not queued: {}", short(sha), tests.join(", ")));
+        }
+    }
+}
+
+impl ShipWorld for Real {
+    fn changed(&mut self, sha: &str) -> Vec<String> {
+        self.out(&["diff", "--name-only", &format!("{MAIN}...{sha}")]).lines().filter(|l| !l.is_empty()).map(String::from).collect()
+    }
+
+    fn file_at(&mut self, sha: &str, path: &str) -> Option<String> {
+        let shown = self.git(&["show", &format!("{sha}:{path}")]);
+        shown.ok().then_some(shown.stdout)
+    }
+
+    fn parse(&mut self, path: &str, text: &str) -> Parsed {
+        parse_file(path, text, Duration::from_secs(PARSE_SECONDS))
+    }
+
+    fn write(&mut self, path: &str, text: &str) {
+        let _ = Path::new(path).parent().map(fs::create_dir_all);
+        let _ = fs::write(path, text);
+    }
+
+    fn log_of(&mut self, kind: &str, sha: &str) -> String {
+        self.q.tools.join("sessions").join(format!("{kind}-{}.log", short(sha))).display().to_string()
+    }
+
+    /// Twin of `fixTree` in runner/ts/shipworld.mjs, which a replay and the `fix-tree` part keep: change both or neither
+    fn fix_tree(&mut self, sha: &str) -> bool {
+        let fix = self.fix();
+        // a doctor may be working here (2026-10-29): what is uncommitted goes on a stopped/ branch, not wiped
+        if let Some((branch, _)) = keep_work(&self.q, &fix, "fix", "Left in the fix folder") {
+            self.say(&format!("kept what the fix folder had uncommitted: branch {branch}"));
+        }
+        self.tree_at(&fix, sha) && self.q.run(&fix, &["clean", "-fdq"], "").ok() // no file a session left
+    }
+
+    /// fmt and clippy run before the lock; the tests wait for it. After them its test binaries and what they started are ended,
+    /// what the killed ones left in the temp folder goes, and the build files this run did not use
+    fn cargo(&mut self, sha: &str, log: &str) -> Vec<String> {
+        let (fix, tools, build) = (self.fix(), self.q.tools.clone(), short(sha));
+        let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo");
+        let lock = home.join("prw-test.lock"); // one full cargo test run at a time on this Mac
+        if let Err(why) = targetsweep::stamp(&fix) {
+            self.say(&format!("  target-sweep: {why}"));
+        }
+        let mut flakes: Vec<String> = vec![];
+        let mut around = |run: &mut Run| {
+            self.say(&format!("  {build} waits for the cargo lock"));
+            let what = format!("cargo tests of {build}");
+            self.take_lock(&lock, &what, &format!("runs {what}"), Some(Path::new(log)));
+            self.say(&format!("  {build} runs cargo tests"));
+            let bad = run();
+            let ended = leftovers::end(&fix, "cargo check", &tools);
+            if !ended.is_empty() {
+                self.say(&ended);
+            }
+            let _ = testsweep::run(&tools, &[fix.display().to_string()]);
+            let _ = fs::remove_dir_all(&lock);
+            bad
+        };
+        let bad = run_cargo(&rust_root(&fix), Path::new(log), &home.join("bin/cargo"), &mut around, &mut |tests| flakes.extend_from_slice(tests));
+        if !flakes.is_empty() {
+            self.flaky(sha, &flakes);
+        }
+        if let Err(why) = targetsweep::used(&tools, &fix) {
+            self.say(&format!("  target-sweep: {why}"));
+        }
+        bad
+    }
+
+    fn base_commits(&mut self, sha: &str) -> Vec<Commit> {
+        let log = self.out(&["log", "--reverse", "--format=%H %s", &format!("{MAIN}..{sha}")]);
+        let commit = |line: &str| line.split_once(' ').map(|(sha, subject)| Commit { sha: sha.to_string(), subject: subject.to_string() });
+        log.lines().filter_map(commit).collect()
+    }
+
+    fn names_item(&mut self, subject: &str) -> bool {
+        self.q.items_in("queued", &self.lane.folder).iter().any(|item| same_title(&item.title, subject))
+    }
+
+    fn item_text(&mut self, title: &str) -> Option<String> {
+        let names = self.q.exact(&self.lane.folder, title);
+        let [name] = names.as_slice() else { return None };
+        self.words(&self.lane.folder, name)
+    }
+
+    fn item_done(&mut self, title: &str, sha: &str) -> bool {
+        let shas = self.q.shipped_shas(&self.lane.folder, title);
+        if shas.is_empty() {
+            return false;
+        }
+        let cherry = self.out(&["cherry", MAIN, sha]);
+        shas.iter().any(|done| sha.starts_with(done.as_str())) || (!cherry.is_empty() && !cherry.contains('+'))
+    }
+
+    fn parked_slug(&mut self, title: &str) -> Option<String> {
+        self.q.find(&self.lane.folder, title, "parked", true).map(|_| slug_of(title))
+    }
+
+    /// The item files in bugs/ on origin/queue, fetched fresh; 0 for a VIP item's ship (VIP=1) and when the look failed
+    /// (offline, no queue folder here). Only the feature runner's ship asks (ship.rs)
+    fn bugs_queued(&mut self) -> usize {
+        if std::env::var("VIP").is_ok_and(|vip| vip == "1") {
+            return 0;
+        }
+        let _ = files::with_lock(&self.state("queue-folder.lock.d"), || self.q.git(&["fetch", "-q", "origin", BRANCH]));
+        let listed = self.q.git(&["ls-tree", "--name-only", &format!("origin/{BRANCH}"), "bugs/"]);
+        if !listed.ok() {
+            return 0;
+        }
+        listed.stdout.lines().filter(|name| name.ends_with(".item") || name.ends_with(".json")).count()
+    }
+
+    /// node's part `cli.mjs fix-session <end file> <first|retry> <over file> <answer file|-> <prompt>` runs the session (the
+    /// session code is node's until its slice); what it says shows on the pane as it comes. The item is looked at before the
+    /// part starts and every 30 s after: once it ended, the over file ends the session's wait to start. A part that failed
+    /// ends this ship
+    fn fix_session(&mut self, prompt: &str, retry: bool, sha: &str, title: &str, seen: Option<&str>) -> SessionEnd {
+        let dir = temp_dir("pr-watch-fix");
+        let (end, over) = (dir.join("end.json"), dir.join("over"));
+        let path = |file: &Path| file.display().to_string();
+        let answer = if self.answer.is_empty() { "-" } else { self.answer.as_str() };
+        let mut part = self.node_part(&["fix-session", &path(&end), if retry { "retry" } else { "first" }, &path(&over), answer, prompt]);
+        let look = |w: &mut Real| {
+            if !over.exists() && mark::item_ended(w, sha, title, seen).is_some() {
+                let _ = fs::write(&over, "");
+            }
+        };
+        look(self); // node asks before every start
+        let status = part.spawn().ok().and_then(|mut child| loop {
+            match ended_within(&mut child, LOOK) {
+                Some(ended) => break ended,
+                None => look(self),
+            }
+        });
+        let json = fs::read_to_string(&end).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
+        let _ = fs::remove_dir_all(&dir);
+        match json.filter(|_| status.is_some_and(|status| status.success())) {
+            Some(json) => session_end(&json),
+            None => give_up(&format!("the fix session's part failed in node ({})", status.and_then(|s| s.code()).map_or("no exit status".to_string(), |code| code.to_string()))),
+        }
+    }
+}

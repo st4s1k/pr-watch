@@ -22,7 +22,9 @@ export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight'
   // a park and a release by hand, under the ship lock (the second slice; board-window/src/ship/), and the doctor's push (the third)
   'park', 'release', 'push',
   // a build's changelog section and its checks (the fourth; board-window/src/cmds/shipdocs/)
-  'ship-docs'])
+  'ship-docs',
+  // the ship of a built commit: its checks, the push and the release (the fifth; board-window/src/ship/ship.rs)
+  'ship'])
 
 // The verbs of `groom` and `docsweep` that run in Rust; the ones that start a session (groom sweep, groom <queues|tools>, docsweep run,
 // docsweep start) stay here until parts 5 and 6

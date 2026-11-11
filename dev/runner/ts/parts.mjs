@@ -1,9 +1,10 @@
 // The runner's parts one by one, by node (node runner/ts/cli.mjs <part> <args>): for a hand run and the tests; the
 // runner itself runs them inside its commands (commands.mjs). Each: its arguments as its usage says them (<needed>,
 // [not needed]); help says what it does (run-queue.sh help prints it); run gives its exit status (none: 0).
-import { writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { queueFlakes } from './bugitems.ts'
+import { flakyTests } from './cargoworld.mjs'
 import { hold } from './hold.ts'
 import { lockWorld } from './lockworld.mjs'
 import { endLines, session } from './session.ts'
@@ -15,7 +16,7 @@ import { nap, ready } from './waits.ts'
 import { waitsWorld } from './waitsworld.mjs'
 import { lookOnce } from './watchdog.ts'
 import { watchWorld } from './watchworld.mjs'
-import { bugWorld, folders, logLines, testsState } from './world.mjs'
+import { bugWorld, fillPrompt, folders, logLines, testsState } from './world.mjs'
 
 const f = folders()
 
@@ -25,6 +26,7 @@ const wrong = (usage) => {
   return 2
 }
 
+const FIX_SESSION = 'fix-session <end file> <first|retry> <over file> <answer file|-> <prompt>'
 const STEPS = `tests-state <file> <${TESTS_JOB_STEPS.join('|')}> [tag] [detail]`
 
 export const PARTS = {
@@ -66,6 +68,20 @@ export const PARTS = {
       const moved = await replay(shipWorld(f), dir, sha, onto, from)
       console.log(moved || 'failed')
       return moved ? 0 : 1
+    } },
+  // the ship is Rust's (board-window/src/ship/ship.rs); the session code is node's until its slice
+  'fix-session': { args: '<end file> <first|retry> <over file> <answer file|-> <prompt>',
+    help: "one fix session of a ship in the clone (retry: on Opus, high); its end is written to the end file as JSON.\nThe over file, once there, ends its wait to start; a session that started writes its answer file's path to the answer file.",
+    run: async ([end, which, over, answer, prompt]) => {
+      if (which !== 'first' && which !== 'retry') return wrong(FIX_SESSION)
+      const ended = await session(sessionWorld(f, f.repo, answer === '-' ? '' : answer), fillPrompt(prompt, f), 'fix',
+        { retry: which === 'retry', over: () => existsSync(over) })
+      writeFileSync(end, JSON.stringify(ended))
+    } },
+  'flaky-tests': { args: '<sha> <test>...',
+    help: 'each test that failed in a ship\'s cargo check and passed alone ("<binary> <test>"): a line in state/flaky.log and an item for the tests runner.',
+    run: ([sha, ...tests]) => {
+      flakyTests(f, sha, tests)
     } },
   'fix-tree': { args: '<sha>',
     help: 'the fix folder clean at <sha>: exit 0, else 1.',

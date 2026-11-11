@@ -9,11 +9,10 @@
   .abox textarea { display: block; box-sizing: border-box; width: 100%; min-height: 90px; max-height: 263px;
     overflow-y: auto; resize: none; margin: 0; padding: 10px 12px; border: 0; background: transparent; outline: none;
     font: inherit; font-size: var(--size-body); line-height: 1.5; color: var(--text); white-space: pre-wrap; }
-  .abfoot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px;
+  .abfoot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px;
     border-top: 1px solid var(--line); }
   .abhint { color: color-mix(in srgb, var(--muted) 80%, var(--text)); font-size: var(--size-small); }
-  .abacts { display: flex; align-items: center; gap: 12px; margin-left: auto; }
-  .abfoot button { flex: none; }
+  .abacts { flex: none; display: flex; align-items: center; gap: 12px; margin-left: auto; }   /* never shrinks: the hint wraps instead */
   @media (hover: none) and (pointer: coarse) {          /* a phone: no ⌘Return to tell of, Send alone */
     .abhint { display: none; }
   }

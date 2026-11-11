@@ -35,14 +35,22 @@ A behaviour change also needs a test that is not vacuous. The `tests` skill (`..
 Keep the whole output of the run and read it from there. Do not run the same code state again to see more.
 
 ```bash
+./mvnw test [-Dtest=<Class>] -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+Run the command alone, in the background when it is long. Its task keeps the output in a file. That file is `<log>`
+in every grep below: write its real path there.
+
+```bash
+# With a shell of your own: keep the output in a log file, and that file is <log>
 LOG=${CLAUDE_JOB_DIR:-/tmp}/tmp/build-$(date +%H%M%S).log; mkdir -p "$(dirname "$LOG")"
 ./mvnw test [-Dtest=<Class>] -Dsurefire.failIfNoSpecifiedTests=false > "$LOG" 2>&1
 ```
 
+- **One plain command per call.** A session PR Watch started has no `>`, pipe, `&&`, `;` or `$`. Each command below
+  is one line, with its pattern in single quotes. Only a block marked "With a shell of your own" needs more.
 - **A log file with a name of its own.** A fixed name such as `/tmp/build.log` is clobbered by a parallel session.
   Delete your old logs when you are done. They grow to megabytes.
-- **Where you may not redirect.** A session that runs one plain command per call has no `>`. Run the command alone,
-  in the background if it is long. Its task keeps the output. Read that output for the same lines.
 - **A repo with no wrapper** (`./mvnw` missing) is run with plain `mvn`. An absent wrapper may write an empty log and
   exit 0, which reads as a pass. An empty log is no result.
 - **Never two test runs at once** on one machine. Test containers, ports and databases are shared, and the second run
@@ -56,9 +64,12 @@ LOG=${CLAUDE_JOB_DIR:-/tmp}/tmp/build-$(date +%H%M%S).log; mkdir -p "$(dirname "
 Confirm in the log:
 
 ```bash
-grep -E "BUILD SUCCESS|BUILD FAILURE" "$LOG" | tail -1
-grep -A 14 "Reactor Summary" "$LOG" | grep -E "SUCCESS|FAILURE"
+grep -E 'BUILD SUCCESS|BUILD FAILURE' <log>
+grep -A 14 'Reactor Summary' <log>
 ```
+
+The last line of the first grep is the build's verdict. In the second, read each module's `SUCCESS` or
+`FAILURE` line.
 
 When a build fails after every test passed, read the `[ERROR] Failed to execute goal ...` line before you name the
 cause. Style checks and image builds run after the tests and fail the build alone.
@@ -70,7 +81,8 @@ Trust the current log, or `clean` first.
 build, confirm:
 
 ```bash
-git rev-parse --abbrev-ref HEAD && git status --porcelain | head -3
+git rev-parse --abbrev-ref HEAD
+git status --porcelain
 ```
 
 A build on a conflicted or mid-rebase tree measures nothing.
@@ -93,18 +105,18 @@ build first.
 Maven and surefire:
 
 ```bash
-grep -E "^\[(INFO|ERROR)\] Tests run:.*Skipped:" "$LOG" | tail -3     # totals
-grep -E "\.java:\[" "$LOG" | head                                     # compile errors
-grep -E "Tests run:.*(Failures: [1-9]|Errors: [1-9])" "$LOG"          # real failures
+grep -E '^\[(INFO|ERROR)\] Tests run:.*Skipped:' <log>              # totals: read the last three lines
+grep -m 10 -E '\.java:\[' <log>                                     # compile errors, the first ten
+grep -E 'Tests run:.*(Failures: [1-9]|Errors: [1-9])' <log>         # real failures
 ```
 
 Per-module totals:
 
 ```bash
-grep -hoE "Tests run: [0-9]+, Failures: [0-9]+, Errors: [0-9]+, Skipped: [0-9]+" \
-  <module>/target/surefire-reports/*.txt \
-  | awk -F'[:,]' '{t+=$2;f+=$4;e+=$6} END {printf "Tests=%s Fail=%s Err=%s\n", t,f,e}'
+grep -hoE 'Tests run: [0-9]+, Failures: [0-9]+, Errors: [0-9]+, Skipped: [0-9]+' <module>/target/surefire-reports/*.txt
 ```
+
+Each line is one test class. Read the lines and add them up yourself.
 
 Filter the noise. JVM and Unsafe deprecation, Mockito self-attach, native library and SSH warnings are not failures.
 
@@ -119,6 +131,14 @@ Run `cargo nextest run`, and `cargo test --doc` for doctests, which nextest does
 then a name filter, never the whole workspace by reflex.
 
 ```bash
+cargo nextest run -p <crate> [-E 'test(<name part>)'] --no-fail-fast
+cargo test --doc -p <crate>
+```
+
+Each is one command, run alone, in the background when it is long. Its task's output file is `<log>` below.
+
+```bash
+# With a shell of your own: both runs into one log file, and that file is <log>
 LOG=${CLAUDE_JOB_DIR:-/tmp}/tmp/nextest-$(date +%H%M%S).log; mkdir -p "$(dirname "$LOG")"
 cargo nextest run -p <crate> [-E 'test(<name part>)'] --no-fail-fast > "$LOG" 2>&1
 cargo test --doc -p <crate> >> "$LOG" 2>&1
@@ -127,10 +147,10 @@ cargo test --doc -p <crate> >> "$LOG" 2>&1
 Use `--no-fail-fast`. Without it nextest stops at the first failure and says nothing about the rest.
 
 ```bash
-grep -E "^ +Summary " "$LOG"                        # "N tests run: N passed, M failed, K skipped"
-grep -E "^ +(FAIL|TIMEOUT|LEAK) " "$LOG" | sort -u  # each failed, stopped or leaky test, once
-grep -E "^error(\[E[0-9]+\])?:" "$LOG" | head       # compile errors
-grep -E "^test result: " "$LOG"                     # the doctest totals
+grep -E '^ +Summary ' <log>                      # "N tests run: N passed, M failed, K skipped"
+grep -E '^ +(FAIL|TIMEOUT|LEAK) ' <log>          # each failed, stopped or leaky test: nextest names it twice
+grep -m 10 -E '^error(\[E[0-9]+\])?:' <log>      # compile errors, the first ten
+grep -E '^test result: ' <log>                   # the doctest totals
 ```
 
 - **A timeout under load is not yet a failure.** A slow test is stopped at its limit when the machine is busy. Run

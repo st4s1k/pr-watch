@@ -7,8 +7,7 @@ Read before step 1 of SKILL.md.
 *Check that the PR may be reviewed at all before reading its diff.*
 
 ```bash
-gh pr view "$PR" --json number,state,mergedAt,isDraft,author,headRefOid \
-  --jq '"PR \(.number) \(.state) merged=\(.mergedAt) draft=\(.isDraft) author=\(.author.login) head=\(.headRefOid[0:8])"'
+gh pr view "$PR" --json number,state,mergedAt,isDraft,author,headRefOid --jq '"PR \(.number) \(.state) merged=\(.mergedAt) draft=\(.isDraft) author=\(.author.login) head=\(.headRefOid[0:8])"'
 ```
 
 **Author.** `$ME` (the reviewer) → stop. The reviewer reviews their own work; `gh` runs from their
@@ -46,10 +45,7 @@ same run **without stopping to ask** between them, and report once at the end. W
 was the wrong reading. Stop only when the ask names a single PR.
 
 ```bash
-gh pr list --state open --limit 500 --json number,title,author,additions,deletions,changedFiles,baseRefName \
- --jq '.[] | select(.author.login != "<me>")
-       | "\(.additions + .deletions)\t\(.changedFiles) files\tPR \(.number)\t\(.author.login)\t->\(.baseRefName)\t\(.title)"' \
- | sort -n
+gh pr list --state open --limit 500 --json number,title,author,additions,deletions,changedFiles,baseRefName --jq 'map(select(.author.login != "<me>")) | sort_by(.additions + .deletions) | .[] | "\(.additions + .deletions)\t\(.changedFiles) files\tPR \(.number)\t\(.author.login)\t->\(.baseRefName)\t\(.title)"'
 ```
 
 Smallest first is what gets the most PRs reviewed before usage runs out. Two overrides: **a stack's

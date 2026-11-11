@@ -29,6 +29,17 @@ fn git(folder: &Path, args: &[&str]) -> Output {
     out
 }
 
+/// An executable bash script at `path`.
+fn program(path: &Path, body: &str) {
+    fs::write(path, format!("#!/bin/bash\n{body}")).unwrap();
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// Everything a run printed, stdout then stderr.
+fn printed(out: &Output) -> String {
+    String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr)
+}
+
 fn said(out: &Output) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
@@ -57,6 +68,12 @@ impl World {
             work.join("bin/release.sh"),
         )
         .unwrap();
+        // the desktop app's build, as far as the cut looks: the four files the updater takes
+        program(
+            &work.join("bin/build-app.sh"),
+            "v=$2 out=$4\nfor f in PR-Watch-$v.dmg PR-Watch-$v.zip PR-Watch-$v.zip.sha256 prw-$v; do \
+             echo built > \"$out/$f\"; done\n",
+        );
         fs::write(work.join("CHANGELOG.md"), changes).unwrap();
         git(&work, &["checkout", "-q", "-B", "main"]);
         git(&work, &["add", "."]);
@@ -65,21 +82,40 @@ impl World {
         git(&work, &["push", "-q", "-u", "origin", "main", "v1.0.0"]);
         let stub = s.root().join("stub");
         fs::create_dir_all(&stub).unwrap();
-        let gh = stub.join("gh");
-        fs::write(
-            &gh,
-            format!(
-                "#!/bin/bash\necho \"$*\" >> \"{log}\"\n[ \"$1 $2\" = \"release create\" ] && for a in \"$@\"; do \
-                 [ \"$prev\" = --notes-file ] && cat \"$a\" >> \"{log}\"; prev=$a; done\nexit 0\n",
-                log = s.root().join("gh.log").display()
+        // gh fails its call `$GH_FAIL` ("release upload") the first `$GH_FAIL_TIMES` times, as when GitHub drops
+        program(
+            &stub.join("gh"),
+            &format!(
+                "echo \"$*\" >> \"{log}\"\n[ \"$1 $2\" = \"release create\" ] && for a in \"$@\"; do \
+                 [ \"$prev\" = --notes-file ] && cat \"$a\" >> \"{log}\"; prev=$a; done\n\
+                 [ \"$1 $2\" = \"${{GH_FAIL:-}}\" ] || exit 0\nn=$(cat \"{count}\" 2>/dev/null || echo 0)\n\
+                 [ \"$n\" -lt \"${{GH_FAIL_TIMES:-0}}\" ] || exit 0\necho $((n + 1)) > \"{count}\"\n\
+                 echo 'no such host' >&2\nexit 1\n",
+                log = s.root().join("gh.log").display(),
+                count = s.root().join("gh.failed").display()
             ),
-        )
-        .unwrap();
-        fs::set_permissions(&gh, fs::Permissions::from_mode(0o755)).unwrap();
+        );
+        // `prw report` is recorded, so a failing cut never writes to the real app's Errors
+        program(
+            &stub.join("prw"),
+            &format!(
+                "echo \"$*\" >> \"{}\"\n",
+                s.root().join("prw.log").display()
+            ),
+        );
+        for tool in ["swiftc", "cargo"] {
+            program(&stub.join(tool), "exit 0\n"); // the DMG cut only asks that they exist
+        }
         World { s, work, remote }
     }
 
     fn release(&self, args: &[&str]) -> Output {
+        self.release_with(args, &[])
+    }
+
+    /// A cut with the stub `gh` told what to fail (`GH_FAIL`, `GH_FAIL_TIMES`) and the probe replaced
+    /// (`RELEASE_REACH`); it never waits a real minute.
+    fn release_with(&self, args: &[&str], env: &[(&str, &str)]) -> Output {
         let path = format!(
             "{}:{}",
             self.s.root().join("stub").display(),
@@ -92,6 +128,9 @@ impl World {
             .env("PATH", path)
             .env("RELEASE_TESTS", "true")
             .env("PR_WATCH_LOCAL_REMOTES_ONLY", "1")
+            .env("PRW", self.s.root().join("stub/prw"))
+            .env("RELEASE_WAIT", "0")
+            .envs(env.iter().copied())
             .env("GIT_AUTHOR_NAME", "t")
             .env("GIT_AUTHOR_EMAIL", "t@example.com")
             .env("GIT_COMMITTER_NAME", "t")
@@ -104,6 +143,12 @@ impl World {
         fs::read_to_string(self.s.root().join("gh.log")).unwrap_or_default()
     }
 
+    /// How many of gh's calls started with `call`.
+    fn gh_calls(&self, call: &str) -> usize {
+        let log = self.gh_log();
+        log.lines().filter(|line| line.starts_with(call)).count()
+    }
+
     fn remote_tags(&self) -> String {
         said(&git(&self.remote, &["tag", "-l"]))
     }
@@ -113,8 +158,7 @@ impl World {
 fn a_release_turns_unreleased_into_the_version_and_is_pushed_tagged_and_published() {
     let w = World::new(CHANGES);
     let out = w.release(&["v1.1.0", "--no-dmg"]);
-    let log =
-        String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+    let log = printed(&out);
     assert!(out.status.success(), "{log}");
     assert_eq!(w.remote_tags(), "v1.0.0\nv1.1.0");
     // the pushed commit has the version's heading and still holds the change
@@ -134,6 +178,91 @@ fn a_release_turns_unreleased_into_the_version_and_is_pushed_tagged_and_publishe
     );
     assert!(
         calls.contains("### A new thing") && !calls.contains("## Unreleased"),
+        "{calls}"
+    );
+}
+
+#[test]
+fn an_upload_that_fails_while_github_is_not_reachable_is_tried_again_until_it_passes() {
+    let w = World::new(CHANGES);
+    let out = w.release_with(
+        &["v1.1.0"],
+        &[
+            ("GH_FAIL", "release upload"),
+            ("GH_FAIL_TIMES", "2"),
+            ("RELEASE_REACH", "false"),
+        ],
+    );
+    let log = printed(&out);
+    assert!(out.status.success(), "{log}");
+    let calls = w.gh_log();
+    let uploads: Vec<&str> = calls
+        .lines()
+        .filter(|line| line.starts_with("release upload"))
+        .collect();
+    assert_eq!(uploads.len(), 3, "{calls}");
+    assert!(
+        uploads.iter().all(|line| line.contains("--clobber")),
+        "{calls}"
+    );
+    assert_eq!(
+        w.gh_calls("release edit v1.1.0 --draft=false"),
+        1,
+        "{calls}"
+    );
+    // the log says it waits once, not once per try
+    let waits = log.matches("GitHub is not reachable: trying again every 1 min");
+    assert_eq!(waits.count(), 1, "{log}");
+}
+
+#[test]
+fn an_upload_that_fails_while_github_is_reachable_fails_the_cut_after_one_try() {
+    let w = World::new(CHANGES);
+    let out = w.release_with(
+        &["v1.1.0"],
+        &[
+            ("GH_FAIL", "release upload"),
+            ("GH_FAIL_TIMES", "9"),
+            ("RELEASE_REACH", "true"),
+        ],
+    );
+    let log = printed(&out);
+    assert!(!out.status.success(), "{log}");
+    assert!(
+        log.contains("the DMG was not attached, so v1.1.0 is still a draft"),
+        "{log}"
+    );
+    let calls = w.gh_log();
+    assert_eq!(w.gh_calls("release upload"), 1, "{calls}");
+    assert_eq!(w.gh_calls("release edit"), 0, "{calls}");
+    let reported = fs::read_to_string(w.s.root().join("prw.log")).unwrap_or_default();
+    assert!(
+        reported
+            .contains("report Release v1.1.0: the DMG was not attached, so it is still a draft"),
+        "{reported}"
+    );
+}
+
+#[test]
+fn a_create_whose_answer_was_lost_is_not_sent_again_and_the_upload_follows() {
+    let w = World::new(CHANGES);
+    let out = w.release_with(
+        &["v1.1.0"],
+        &[
+            ("GH_FAIL", "release create"),
+            ("GH_FAIL_TIMES", "1"),
+            ("RELEASE_REACH", "false"),
+        ],
+    );
+    let log = printed(&out);
+    assert!(out.status.success(), "{log}");
+    let calls = w.gh_log();
+    assert_eq!(w.gh_calls("release create"), 1, "{calls}");
+    assert_eq!(w.gh_calls("release view v1.1.0"), 1, "{calls}");
+    assert_eq!(w.gh_calls("release upload"), 1, "{calls}");
+    assert_eq!(
+        w.gh_calls("release edit v1.1.0 --draft=false"),
+        1,
         "{calls}"
     );
 }

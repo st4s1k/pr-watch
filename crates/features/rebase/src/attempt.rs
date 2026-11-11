@@ -24,16 +24,13 @@ pub fn unmerged(git: &Git, folder: &Path) -> Result<Vec<String>, String> {
 }
 
 /// Rebase the worktree's HEAD onto `upstream`; with `since`, only the commits after it (a PR built on another's old
-/// head). A stale stopped rebase is given up first.
+/// head).
 pub fn start(
     git: &Git,
     folder: &Path,
     upstream: &str,
     since: Option<&str>,
 ) -> Result<Attempt, String> {
-    if git.rebasing(folder) {
-        let _ = git.run(folder, &["rebase", "--abort"]);
-    }
     let mut args = vec![
         "-c",
         "rerere.enabled=true",

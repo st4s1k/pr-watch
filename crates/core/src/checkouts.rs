@@ -7,9 +7,11 @@ use std::path::{Path, PathBuf};
 use crate::clock;
 use crate::git::{said, Git};
 use crate::github::Github;
+use crate::keep;
 use crate::paths;
 use crate::prkey::PrKey;
 use crate::settings::Repo;
+use crate::store::Connection;
 
 /// An https remote that finds no login is asked once more with gh as the credential helper.
 fn with_gh_helper(args: &[&str]) -> Vec<String> {
@@ -120,6 +122,60 @@ pub fn leftovers_block(what: &str) -> String {
 }
 /// The note of how many fix sessions PR Watch started for one fix job (key: the fix job); the card in Your call says it.
 pub const FIX_STARTED: &str = "fixstarts";
+/// The note of a rebase or a conflict start that checks refused in a row (key: the PR); Health lists it from the second.
+pub const REFUSED: &str = "rebase-refused";
+
+/// What the `REFUSED` note keeps: how many checks in a row refused for `why`, and since when.
+pub struct Refused {
+    pub count: u32,
+    pub since: i64,
+    pub why: String,
+}
+
+impl Refused {
+    /// None for a note that is not one.
+    fn read(note: &str) -> Option<Refused> {
+        let mut parts = note.splitn(3, '\t');
+        Some(Refused {
+            count: parts.next()?.parse().ok()?,
+            since: parts.next()?.parse().ok()?,
+            why: parts.next()?.to_string(),
+        })
+    }
+
+    fn note(&self) -> String {
+        format!("{}\t{}\t{}", self.count, self.since, self.why)
+    }
+
+    /// One more check refused `key` for `why`, at `now`: the same reason as before adds one, another starts at 1.
+    pub fn count(conn: &mut Connection, key: &str, why: &str, now: i64) {
+        let before = keep::note_get(conn, REFUSED, key)
+            .ok()
+            .flatten()
+            .and_then(|note| Refused::read(&note))
+            .filter(|one| one.why == why);
+        let kept = Refused {
+            count: before.as_ref().map_or(1, |one| one.count + 1),
+            since: before.map_or(now, |one| one.since),
+            why: why.to_string(),
+        };
+        let _ = keep::note_put(conn, REFUSED, key, &kept.note());
+    }
+
+    /// Nothing refuses `key` now.
+    pub fn clear(conn: &mut Connection, key: &str) {
+        let _ = keep::note_del(conn, REFUSED, key);
+    }
+
+    /// Each PR a check refused, with what is kept of it: (key, the refusal), by key.
+    pub fn listed(conn: &Connection) -> Vec<(String, Refused)> {
+        keep::notes(conn, REFUSED)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|(key, note)| Some((key, Refused::read(&note)?)))
+            .collect()
+    }
+}
 
 /// The worktree of the PR at `head` on `branch`: the clone made and fetched first, the worktree added (or, when it
 /// is there and clean, moved to `head`). A worktree with changes that is not at `head` is left as it is: with a

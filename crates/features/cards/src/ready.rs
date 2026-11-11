@@ -205,7 +205,11 @@ fn missing(card: &Card) -> Vec<Value> {
         };
         found.push(match &card.claim {
             Some(claim) => plain(6, kind, &format!("{say} · you claimed {claim}"), "you"),
-            None => point(6, kind, &say, &owner, Some("Rebase now")),
+            None => {
+                // the press is refused in Conflicts with main: the conflict session owns the clash
+                let act = (card.state != Pr::ConflictsWithMain).then_some("Rebase now");
+                point(6, kind, &say, &owner, act)
+            }
         });
     }
     let blocked = [

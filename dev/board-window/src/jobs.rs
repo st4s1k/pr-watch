@@ -1,14 +1,16 @@
-// The Jobs table under Runners (DECISIONS "Background Claude jobs are jobs, not runners. One Jobs table shows them, and
+// The Jobs card under Runners (DECISIONS "Background Claude jobs are jobs, not runners. One Jobs table shows them, and
 // each has its own model, effort and source", 2026-11-07): one row each for Groom, Docs sweep, Doctors and Errors
 // triage, in the Runners table's look. Each row has Session, its state, last run, next run ("on trouble" for the doctors
-// and the triage), its share of the week, and Run now on Groom and Docs sweep; an unreadable clock is a reason in red in
-// place of Last and Next.
-use crate::cards::split;
-use crate::controls::{action, button_face, dot, quiet_why, Kind};
+// and the triage), Run now and its share of the week as a percent; an unreadable clock is a reason in red in place of
+// Last and Next. Run now is the flat Restart icon on every row, greyed with its reason where it cannot act: no bordered
+// button with words sits inside a table (the maintainer, 2026-11-07: "this button style has no place inside a table").
+// Under the table, the card's own Settings part (jobset.rs).
+use crate::cards::{part, section, Head};
+use crate::controls::{dot, quiet_tip, quiet_why};
 use crate::icons::Icon;
 use crate::read::{job_session, jobs as jobs_of, sessions as sessions_of, shares as shares_of, usage as usage_of};
-use crate::run::cmd;
-use crate::runners::{most_share, share, share_bar, Share};
+use crate::run::{cmd, Cmd};
+use crate::runners::{share, share_words, Share};
 use crate::sessionview::{self, Target};
 use crate::tables::{head_cell, inset, HEAD_HIGH};
 use crate::theme::{regular, Tone, BODY, CONTROL_HIGH, TEXT, TEXT2, TEXT3};
@@ -18,18 +20,41 @@ use crate::Board;
 use eframe::egui::{self, Align, Layout, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
 
-/// The Share column's bar is fixed, so Run now and the share always show
-const SHARE_BAR: f32 = 80.0;
+/// The Jobs card: its title row, its table, then its own Settings part
+pub fn card(ui: &mut Ui, b: &mut Board) {
+    section(
+        ui,
+        b,
+        false,
+        Head::new("JOBS", "Jobs"),
+        |_, _| {},
+        |ui, b| {
+            table(ui, b);
+            // named apart: the runners' Settings part has the same title, and a fold's name must tell them
+            part(ui, b, false, Head::new("JOBSET", "Settings").named("Jobs settings"), |_, _| {}, crate::jobset::settings);
+        },
+    );
+}
 
 fn col_width(ctx: &egui::Context, head: &str, cells: impl Iterator<Item = String>, extra: f32) -> f32 {
     let h = width(ctx, head, regular(BODY));
     cells.map(|c| width(ctx, &c, regular(BODY)) + extra).fold(h, f32::max) + 2.0
 }
 
-pub fn jobs(ui: &mut Ui, b: &mut Board) {
-    split(ui);
+/// What Run now does on a job's row: its command, or why it cannot act. Groom and the docs sweep start by hand (not while
+/// one runs); the doctors and the triage start on their own cause
+fn run_now(key: &str, running: bool) -> Result<Cmd, &'static str> {
+    match key {
+        "groom" | "docsweep" if running => Err(tip("Running", key)),
+        "groom" => Ok(cmd(&["groom-check", "start"])),
+        "docsweep" => Ok(cmd(&["docsweep", "start"])),
+        "doctor" => Err("Doctors start on trouble, never by hand."),
+        _ => Err("The errors triage starts on new errors, never by hand."),
+    }
+}
+
+fn table(ui: &mut Ui, b: &mut Board) {
     let (shares, unit) = (shares_of(&b.read), usage_of(&b.read).week_unit);
-    let most = most_share(&shares, unit);
     let rows: Vec<(crate::reader::jobrows::Job, Share)> = jobs_of(&b.read)
         .into_iter()
         .map(|j| {
@@ -38,10 +63,6 @@ pub fn jobs(ui: &mut Ui, b: &mut Board) {
         })
         .collect();
     let ctx = ui.ctx();
-    let label_w = rows
-        .iter()
-        .map(|(_, s)| width(ctx, &s.words, regular(BODY)))
-        .fold(0.0, f32::max);
     let job_w = col_width(ctx, "Job", rows.iter().map(|(j, _)| j.name.clone()), 12.0);
     let state_w = col_width(ctx, "State", rows.iter().map(|(j, _)| j.state.clone()), 0.0);
     let last_min = width(ctx, "Last run", regular(BODY)) + 2.0;
@@ -51,8 +72,7 @@ pub fn jobs(ui: &mut Ui, b: &mut Board) {
         rows.iter().filter(|(j, _)| j.why.is_none()).map(|(j, _)| j.next.clone()),
         0.0,
     );
-    let run_w = width(ctx, "Run now", regular(BODY)) + 26.0;
-    let share_w = label_w + 4.0 + SHARE_BAR + 2.0 * 3.0; // the words' slot, the bar and the gaps around them
+    let share_w = col_width(ctx, "Share of the week", rows.iter().map(|(_, s)| s.words.clone()), 4.0);
     let room = ui.available_width();
     egui::ScrollArea::horizontal()
         .id_salt("jobs scroll")
@@ -65,17 +85,20 @@ pub fn jobs(ui: &mut Ui, b: &mut Board) {
                     .vscroll(false)
                     .striped(true)
                     .cell_layout(Layout::left_to_right(Align::Center))
-                    .column(Column::exact(CONTROL_HIGH))
+                    .column(Column::exact(CONTROL_HIGH)) // Session
                     .column(Column::exact(job_w))
                     .column(Column::exact(state_w))
                     .column(Column::remainder().at_least(last_min).clip(true)) // takes the leftover room, its words cut
                     .column(Column::exact(next_w))
-                    .column(Column::exact(run_w))
+                    .column(Column::exact(CONTROL_HIGH)) // Run now
                     .column(Column::exact(share_w))
                     .header(HEAD_HIGH, |mut h| {
-                        for name in ["", "Job", "State", "Last run", "Next run", "", "Share of the week"] {
+                        for (i, name) in ["", "Job", "State", "Last run", "Next run", "", "Share of the week"].into_iter().enumerate() {
                             h.col(|ui| {
                                 head_cell(ui);
+                                if i == 1 {
+                                    ui.add_space(8.0 + ui.spacing().item_spacing.x); // the name starts after its dot
+                                }
                                 ui.add(egui::Label::new(RichText::new(name).color(TEXT3)).truncate());
                             });
                         }
@@ -130,25 +153,13 @@ pub fn jobs(ui: &mut Ui, b: &mut Board) {
                                     }
                                 });
                                 row.col(|ui| {
-                                    ui.push_id(&j.key, |ui| {
-                                        ui.spacing_mut().button_padding = egui::vec2(3.0, 2.0);
-                                        ui.spacing_mut().icon_spacing = 2.0;
-                                        let tool = match j.key.as_str() {
-                                            "groom" => Some("groom-check"),
-                                            "docsweep" => Some("docsweep"),
-                                            _ => None,
-                                        };
-                                        if let Some(tool) = tool {
-                                            if j.running {
-                                                ui.add_enabled(false, button_face(Icon::Play, "Running", Kind::Plain))
-                                                    .on_disabled_hover_text(tip("Running", &j.key));
-                                            } else {
-                                                action(ui, b, Icon::Play, "Run now", &j.key, Kind::Plain, cmd(&[tool, "start"]));
-                                            }
-                                        }
-                                    });
+                                    let (hover, why, calls) = match run_now(&j.key, j.running) {
+                                        Ok(calls) => (tip("Run now", &j.key), None, calls),
+                                        Err(why) => ("Run now", Some(why), vec![]),
+                                    };
+                                    quiet_tip(ui, b, Icon::Restart, "Run now", &j.key, hover, why, calls);
                                 });
-                                row.col(|ui| share_bar(ui, s.bar / most, &s, label_w));
+                                row.col(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| share_words(ui, &s)).inner);
                             });
                         }
                     })

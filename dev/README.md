@@ -257,11 +257,15 @@ each need and whether it is done, and why the item waits. The session moves item
 It merges items that ask the same. It asks nothing: a reason in the maintainer's word or a look change with no mockup stays where it is, and the newer of two decisions wins. The refill is the third sweep. A lane holds under 3 queued items while its later or parked
 holds one, and something changed since the last sweep. Then a sweep reads only the later and parked items and fills the lane to 5, bugs first.
 It runs at most 2 a day. A session that moved something tells `pr-watch-dev` once, in the words of its `queue.log` line. One that did nothing tells nobody.
-The Jobs table under Runners has one row each for Groom, Docs sweep, Doctors and Errors triage. Each row shows Session,
-State, Last run, Next run ("on trouble" for the doctors and the triage) and Share of the week. Groom and Docs sweep also
-have Run now. The Groom row shows when the code check last ran and when it runs next, with the sweep times in its hover.
-Its Run now button (2026-11-07) runs `groom-check start`, which starts `run-queue.sh groom sweep` with `PRW_GROOM_NOW=1`
-in `pr-watch-groom-sweep`. The button reads "Running" and is greyed while that session lives, so a second never starts.
+The Jobs card, under Runners, has one row each for Groom, Docs sweep, Doctors and Errors triage. A row shows Session, State,
+Last run, Next run and Run now. Next run reads "on trouble" for the doctors and the triage. Share of the week is a percent.
+Run now is an icon on every row. Where it cannot act it is greyed and its hover says why. The doctors and the triage start on
+their own cause. Groom and Docs sweep wait while their session runs. The Groom row shows when the code check last ran and
+when it runs next, with the sweep times in its hover. Groom's Run now (2026-11-07) runs `groom-check start`, which starts
+`run-queue.sh groom sweep` with `PRW_GROOM_NOW=1` in `pr-watch-groom-sweep`. While that session lives the icon is greyed
+and says "Running", so a second never starts. Under the table the card has its own Settings part, folded at first. It has
+Job, Model, Effort and Source, one line a job. The Runners card's Settings holds the five runners and By size. Every
+dropdown face of a column is one width, and By size stands under the runners' columns.
 
 The docs sweep (2026-10-13, the maintainer, "dont forget a docs sweep periodically to keep everything up to date,
 images docs etc") runs once a day. The watchdog starts one short session in `pr-watch-docs-sweep`, held under a Pause,

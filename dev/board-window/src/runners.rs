@@ -74,7 +74,6 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
         },
         |ui, b| {
             now(ui, b);
-            crate::jobs::jobs(ui, b);
             part(
                 ui,
                 b,
@@ -238,18 +237,22 @@ pub(crate) fn share_bar(ui: &mut Ui, of_most: f32, share: &Share, label_w: f32) 
     ui.allocate_ui_with_layout(
         egui::vec2(label_w, ui.spacing().interact_size.y),
         Layout::right_to_left(Align::Center),
-        |ui| {
-            ui.add_space(4.0);
-            let (colour, hover) = match &share.why {
-                Some(why) => (Tone::Bad.colour(), why.as_str()),
-                None => (TEXT2, ""),
-            };
-            let words = ui.label(RichText::new(&share.words).color(colour));
-            if !hover.is_empty() {
-                words.on_hover_text(hover);
-            }
-        },
+        |ui| share_words(ui, share),
     );
+}
+
+/// A share's words, red with the reason on hover when it is not known; the cell's right edge keeps a little air, which
+/// would cut the % sign. In a right-to-left layout
+pub(crate) fn share_words(ui: &mut Ui, share: &Share) {
+    ui.add_space(4.0);
+    let (colour, hover) = match &share.why {
+        Some(why) => (Tone::Bad.colour(), why.as_str()),
+        None => (TEXT2, ""),
+    };
+    let words = ui.label(RichText::new(&share.words).color(colour));
+    if !hover.is_empty() {
+        words.on_hover_text(hover);
+    }
 }
 
 /// What a runner's own sessions used of the week: its units over the week's unit (the Usage card's way); "reading" until every

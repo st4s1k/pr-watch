@@ -21,13 +21,6 @@ export function laneMark(s, key, kind) {
 // That mark of the lane replaced by <text>
 export const setLaneMark = (s, key, kind, text) => update(fileOf(s, key), {}, (marks) => { marks[kind] = text })
 
-// That kind of mark gone from every lane (the watchdog forgets what it saw while it was off)
-export function clearMarks(s, kind) {
-  for (const name of readdirSync(s).filter((n) => /^lane-\w+\.json$/.test(n))) {
-    if (kind in load(join(s, name), {})) update(join(s, name), {}, (marks) => { delete marks[kind] })
-  }
-}
-
 // Each old mark file in state/ put into its lane file (over what is there: only an older code writes the old file, so
 // it is the newer), then removed; the dead ones removed. How many were moved
 export function migrateLanes(s) {

@@ -6,7 +6,8 @@
 // `queuedir` (queuedir.rs) runs here whole: the moves, the verbs that make an item from text, and sync. `queue-add` (queueadd.rs),
 // `unpark` (unpark.rs) and `inbox-take` (inboxtake.rs) run here whole too; node keeps only the fold question (queue-propose).
 // `groom` (groom.rs) and `docsweep` (docsweep/) run here for their list and record verbs; the verbs that start a session go back to
-// run-queue.sh. Any other command is run-queue.sh's, which node runs.
+// run-queue.sh. The runners' switches (control/: pause, resume, pause-at, status, start-<runner>, stop-<runner>, start-tests,
+// stop-tests, stop-errors, unwatch) run here whole. Any other command is run-queue.sh's, which node runs.
 pub mod buildcost;
 pub mod devsetup;
 pub mod docsweep;
@@ -40,6 +41,7 @@ pub mod toolsflight;
 pub mod unpark;
 pub mod usage;
 
+use crate::control;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -76,6 +78,23 @@ const HELP: &[(&str, &str, &str)] = &[
     ("usage", "[--series | --figures | --gate [POINTS] [--cost C] [--running R] | --session SID.. | --since ISO | --calibrate W F WEEK_RESET WINDOW_RESET]", "no argument: the units used, the week in words, per day, the biggest sessions and the builds' share; --series: the week every 15 minutes as JSON, for the devboard's chart; --figures: the Usage card's numbers as JSON; --gate: before a build, exit 2 and the words why when it waits for room (R: what the builds running still spend, C: this build's cost, both in % of the week); --session: the units of those sessions alone; --since: all use since a moment; --calibrate: what /usage says now, W % of the week, F % of the 5 h window and when each resets."),
     ("target-sweep", "stamp <folder> | used <folder> | drop <folder> | drop --hook | net", "cargo's build files deleted once their use is over: stamp before a runner's build and used after it (cargo-sweep deletes what the build did not read, and the incremental files); drop: an ended worktree's target/ folders, unless in use (--hook: the SubagentStop hook's agent worktree); net: the watchdog's, at most hourly, a work folder's or agent worktree's target/ idle 24 h, or any not in use under 30 GB free. Each delete says its GB in queue.log; always exit 0 but a cargo-sweep error."),
     ("test-sweep", "<folder>", "what dead test processes left in the temp folder goes (prw-sandbox-<pid>-<n> and prw-alone-<pid> folders, and the session hosts they started): runs <folder>/target/debug/sweep-leftovers, the testkit's sweep, at the end of a session, a cargo check and a tests job run; says nothing when <folder> never built it."),
+    ("pause", "[queue|bugs|testfix|tools|refactor|tests]", "the Claude sessions stop now and go on at resume; suites and pushes go on.\nWith a runner: that runner only. tests: the suite running now ends, the newest release is tested at resume."),
+    ("resume", "[queue|bugs|testfix|tools|refactor|tests]", "pause undone: the sessions go on where they were. A runner paused on its own stays so until its own resume."),
+    ("pause-at", "<queue|bugs|testfix|tools|refactor> [<title>]", "that runner pauses before the item <title>; no title takes the mark away (the board's ‖)."),
+    ("status", "", "what runs, the tests job's state, who holds the lock on origin, and the log's last lines."),
+    ("start-queue", "", "the feature runner alone runs (the board's Start on its row); the others stay as they are."),
+    ("start-bugs", "", "the bug runner alone runs (the board's Start on its row); the others stay as they are."),
+    ("start-testfix", "", "the tests runner alone runs (the board's Start on its row); the others stay as they are."),
+    ("start-tools", "", "the tools runner alone runs (the board's Start on its row); the others stay as they are."),
+    ("start-refactor", "", "the Refactor runner alone runs (the board's Start on its row); the others stay as they are."),
+    ("start-tests", "", "the tests job runs, whatever turned it off (the board's Start on its card)."),
+    ("stop-bugs", "", "the bug runner stops after the item it runs now."),
+    ("stop-testfix", "", "the tests runner stops after the item it runs now."),
+    ("stop-tools", "", "the tools runner stops after the item it runs now."),
+    ("stop-refactor", "", "the Refactor runner stops after the item it runs now."),
+    ("stop-tests", "", "end the tests job (start starts it); the watchdog leaves it off."),
+    ("stop-errors", "", "end the errors loop (start starts it)."),
+    ("unwatch", "", "end the watchdog (start starts it), e.g. before working on a stopped runner by hand."),
     ("queue-add", queueadd::ARGS, queueadd::HELP),
     ("unpark", unpark::ARGS, unpark::HELP),
     ("inbox-take", inboxtake::ARGS, inboxtake::HELP),
@@ -110,6 +129,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "queuedir" => queuedir::run(tools, rest),
         "target-sweep" => targetsweep::run(tools, rest),
         "test-sweep" => testsweep::run(tools, rest),
+        n if control::NAMES.contains(&n) => control::press(tools, args, board),
         _ => return None,
     })
 }
@@ -160,7 +180,9 @@ pub fn main(args: &[String]) -> i32 {
         return 1;
     };
     let verb = |verbs: &[&str]| args.get(1).is_some_and(|v| verbs.contains(&v.as_str()));
+    let board = std::env::var("PRW_BY").is_ok_and(|v| v == "board");
     match name.as_str() {
+        n if control::NAMES.contains(&n) => return told::print(control::main(&tools, args, board)), // the runners' switches: 2 a wrong call
         "sonar-up" | "sonar-rescan" => return sonar::main(&tools, args), // they exit 3 when the server cannot be up, which `run` cannot
         "setup" => return devsetup::main(&tools, &args[1..]), // it exits 1 when this Mac still needs something, and 2 on a wrong call
         "release-mirror" => return devsetup::mirror::main(&tools),
@@ -181,7 +203,6 @@ pub fn main(args: &[String]) -> i32 {
         "docsweep" if verb(&docsweep::VERBS) => return docsweep::main(&tools, &args[1..]),
         _ => {}
     }
-    let board = std::env::var("PRW_BY").is_ok_and(|v| v == "board");
     match run(&tools, args, board) {
         Some(Ok(said)) => {
             if !said.is_empty() {

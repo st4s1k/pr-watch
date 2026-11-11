@@ -1,6 +1,6 @@
-// The lock on origin as the board and run-queue.sh status say it (runner/ts/originlock.ts writes
-// state/origin-lock.json): another Mac's host and since when, or that the network keeps this Mac from it; '' while
-// this Mac may build.
+// The lock on origin as the board says it (runner/ts/originlock.ts writes state/origin-lock.json): another Mac's host and
+// since when, or that the network keeps this Mac from it; '' while this Mac may build. run-queue.sh status says it in Rust
+// (board-window/src/control/status.rs).
 import { originLockFile, type OriginLockFile } from '../statefiles.ts'
 import { when } from './clock.ts'
 
@@ -26,7 +26,3 @@ export function lockWords(l: OriginLockFile | null, now: Date): string {
     : 'no network: the lock on origin cannot be taken, so no build starts'
   return l.mine ? '' : `another Mac runs the builds: ${l.host}${since(l, now)}`
 }
-
-// run-queue.sh status's line: the words above, or who holds it here
-export const lockStatus = (l: OriginLockFile | null, now: Date) => lockWords(l, now)
-  || (l?.mine ? `lock on origin: this Mac's (${l.host})${since(l, now)}` : 'lock on origin: none held')

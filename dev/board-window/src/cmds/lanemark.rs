@@ -10,7 +10,7 @@ const KINDS: [&str; 5] = ["seen", "tries", "shipped", "doneSeen", "pause-here"];
 pub const USAGE: &str = "usage: lane-mark <lane> <kind> <text>";
 
 /// The lane's file in state/: lane-<id>.json once the ids are taken (.lane-ids), else lane-<state name>.json
-fn file_name(state: &Path, lane: &str) -> String {
+pub(crate) fn file_name(state: &Path, lane: &str) -> String {
     let name = if lane.is_empty() || lane == "runner" { "queue" } else { lane }; // the features runner is queue
     let moved = state.join(".lane-ids").exists();
     let id = PAUSE_ROWS.iter().find(|(_, state)| *state == name).filter(|_| moved).map_or(name, |(id, _)| *id);

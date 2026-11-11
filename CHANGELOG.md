@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A told session asks back in the chat
+- **Added** A session the Ticket chat messaged can ask you a question with `prw chat <id> ask`. The question shows in the
+  thread, and your next message goes to that session.
+- **Changed** Its `prw chat <id> say` gives the result and closes its ask.
+- **Fixed** A refused word said "chat <id> is not this session's chat", which was false for a told session. It now says
+  "a told session may only ask or say while its ask is open".
+
 ## v1.350.0 · 2026-11-11
 
 ### A session asks PR Watch to edit its PR

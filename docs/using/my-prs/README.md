@@ -79,6 +79,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   message starts it again. There is no **End chat session** and no **Stop** here; **Stop** stays on the ticket's card.
 - When the session asks a question, type the answer in the chat. It goes to the session as **Send** on My tickets sends
   it, so an answer is sent once, wherever you typed it.
+- A session the chat messaged can ask you a question in the chat. Your next message goes to that session.
 - The session's plan shows as a card with **Build it**. A ticket it says is needed shows as a card with **Open a
   ticket…**, **Chat about it** and **Not needed**; the first two open My tickets, where the New ticket chat is. A
   button PR Watch refuses says why under the chat.

@@ -199,7 +199,9 @@ pub fn run(
             ))
         })?;
     if !me.is_empty() && me != chat.session {
-        return Err(usage(format!("chat {id} is not this session's chat")));
+        return Err(usage(format!(
+            "only chat {id}'s own session runs `prw ticket-draft`"
+        )));
     }
     let editing = draft::load(conn, id).is_some_and(|found| found["mode"] == "edit");
     if chat.spec == TICKET {

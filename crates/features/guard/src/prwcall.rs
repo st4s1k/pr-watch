@@ -14,6 +14,9 @@ pub fn check(program: &str, args: &[String], limits: &Limits) -> Result<(), Stri
     let Some(name) = args.first() else {
         return Err(format!("`prw` needs a word: {}", names(limits)));
     };
+    if name == "guard" {
+        return guard_words(args, limits);
+    }
     let Some(word) = limits.spec.words.iter().find(|word| word.name == name) else {
         return Err(format!(
             "prw {name} is not a word of a {} session. Your words: {}",
@@ -50,6 +53,20 @@ pub fn check(program: &str, args: &[String], limits: &Limits) -> Result<(), Stri
         return jira(args, limits);
     }
     Ok(())
+}
+
+/// `prw guard words <own kind> [--json]` prints the kind's table, as prw's help tells a session; the hook form
+/// `prw guard <limits>` stays refused.
+fn guard_words(args: &[String], limits: &Limits) -> Result<(), String> {
+    let rest: Vec<&str> = args[1..].iter().map(String::as_str).collect();
+    match rest.as_slice() {
+        ["words", kind] | ["words", kind, "--json"] | ["words", "--json", kind]
+            if *kind == limits.kind.word() =>
+        {
+            Ok(())
+        }
+        _ => Err(format!("prw guard takes words {}", limits.kind.word())),
+    }
 }
 
 /// `prw sessions <chat> list | read <who> | tell <who> "<text>"`: a chat talks to the sessions of its card, never starts or

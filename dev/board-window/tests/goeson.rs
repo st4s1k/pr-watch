@@ -95,3 +95,22 @@ fn a_held_row_with_an_after_note_shows_both_joined() {
     });
     assert!(shows(&drawn(r), "after other-lane-item · waits for the usage gate, goes on 17:30"));
 }
+
+#[test]
+fn a_queue_row_shows_its_name_and_after_jumps_to_the_row_it_names() {
+    let mut r = read();
+    let mut names = vec![];
+    queue(&mut r, "bugs", |q| {
+        names = q.rows.iter().filter(|x| !x.building).map(|x| x.id.clone()).collect();
+        if let Some(second) = q.rows.iter_mut().filter(|x| !x.building).nth(1) {
+            second.after = vec![names[0].clone()];
+        }
+    });
+    let mut h = drawn(r);
+    assert!(shows(&h, &names[0]), "the Name column does not show {}", names[0]);
+    let note = format!("after {}", names[0]);
+    h.state_mut().selected = Some("BUGS QUEUE".into());
+    h.get_all_by_label_contains(&note).next().expect("no after note").click();
+    settle(&mut h);
+    assert!(shows(&h, &names[0]), "the row the note names is not shown after the jump");
+}

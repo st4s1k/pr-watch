@@ -22,6 +22,11 @@ pub fn after_note(x: &QueueRow, next: &[&QueueRow]) -> String {
     furthest.map_or(String::new(), |need| format!("after {need}"))
 }
 
+/// The item the note's "after" names: the same one `after_note` says
+pub fn after_need(x: &QueueRow, next: &[&QueueRow]) -> String {
+    x.after.iter().max_by_key(|n| next.iter().position(|o| o.id == **n)).cloned().unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

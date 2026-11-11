@@ -122,6 +122,7 @@ fn building_row(ui: &mut Ui, key: &str, x: &QueueRow, vip: bool) {
             let room = tag + ran.as_ref().map_or(0.0, |w| width(ui.ctx(), w, regular(BODY)) + gap);
             let line = egui::Layout::left_to_right(egui::Align::Center);
             ui.allocate_ui_with_layout(egui::vec2((ui.available_width() - room).max(0.0), ui.available_height()), line, |ui| {
+                ui.label(RichText::new(&x.id).monospace().color(TEXT3)); // its name, as the queue rows show it
                 cut(ui, &x.title, regular(BODY), TEXT);
                 if vip {
                     pill(ui, "VIP", Tone::Vip, false);

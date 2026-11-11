@@ -38,7 +38,7 @@ fn widest_size(ctx: &Context, i: usize, rows: &[Row]) -> f32 {
 fn fit(ctx: &Context, c: &Col, i: usize, rows: &[Row]) -> f32 {
     let (font, extra) = match c.cell {
         Cell::Pill => (semibold(SMALL), PILL),
-        Cell::Hash => (FontId::monospace(12.0), 0.0),
+        Cell::Hash | Cell::Name => (FontId::monospace(12.0), 0.0),
         _ => (regular(BODY), 0.0),
     };
     let cells = if c.cell == Cell::Size { widest_size(ctx, i, rows) } else { widest(ctx, i, rows, font, extra) };

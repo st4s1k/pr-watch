@@ -60,7 +60,7 @@ pub fn data(pages: &Pages, section: &Section) -> Value {
 
 /// The pick of Start in my session: its choices, and why a pick was refused.
 fn mine(pages: &Pages, error: &str) -> Value {
-    let listed = prw_tickets::instructions(&pages.state_dir);
+    let listed = (pages.setup.tickets.instructions)(&pages.state_dir);
     let (skill, gone) = (
         listed["mine"]["skill"].as_str().unwrap_or(""),
         listed["mine"]["gone"].as_str().unwrap_or(""),
@@ -175,7 +175,8 @@ async fn use_preset(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Respo
 async fn pick_skill(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
     let asked = json!({"skill": one(&sent, "skill")});
     let dir = pages.state_dir.clone();
-    let kept = blocking(move || prw_tickets::choose_mine(&dir, &asked)).await;
+    let choose = pages.setup.tickets.choose_mine;
+    let kept = blocking(move || choose(&dir, &asked)).await;
     let error = match kept {
         Some(Err(why)) => why,
         None => "the pick did not finish".into(),

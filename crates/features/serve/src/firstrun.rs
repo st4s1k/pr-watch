@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use prw_pages::Setup;
+use prw_pages::{Setup, Tickets};
 use serde_json::json;
 
 use crate::app::App;
@@ -59,5 +59,13 @@ pub fn setup(app: &App) -> Setup {
             .join("default-presets.json"),
         support: install_dir(app).join("support.json"),
         docs: prw_updates::docs_base(),
+        tickets: Tickets {
+            instructions: prw_tickets::instructions,
+            add_instruction: prw_tickets::add_instruction,
+            edit_instruction: prw_tickets::edit_instruction,
+            remove_instruction: prw_tickets::remove_instruction,
+            choose_mine: prw_tickets::choose_mine,
+            jira_moves: prw_tickets::jira_moves,
+        },
     }
 }

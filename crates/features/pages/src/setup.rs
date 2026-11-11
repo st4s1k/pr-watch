@@ -20,6 +20,7 @@ use prw_firstrun::{before, team};
 use serde_json::{json, Value};
 
 use crate::look::Pages;
+use crate::tickets::Tickets;
 
 const SCRIPT: &str = concat!(
     include_str!("../static/pick.js"),
@@ -66,6 +67,7 @@ pub struct Setup {
     pub uninstall: Uninstall,
     pub phone_state: PhoneState,
     pub phone_switch: PhoneSwitch,
+    pub tickets: Tickets,
     /// `default-presets.json` of the install.
     pub presets: PathBuf,
     /// `support.json` of the install: the coffee line.

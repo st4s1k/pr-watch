@@ -92,7 +92,7 @@ pub fn data(pages: &Pages) -> Value {
             status(now.ticket_workflow, "Installed. Your own ticket-workflow skill holds the team rules (TEAM.md).", "Not installed."),
             &["prw-ticket-workflow".to_string()]),
         "ticket_board": board,
-        "instructions": yours::listed(&pages.state_dir),
+        "instructions": yours::listed(pages),
         "permission_rules": {"rules": permissions::rules()},
     })
 }

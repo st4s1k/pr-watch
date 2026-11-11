@@ -1,8 +1,7 @@
 //! Settings › Claude Code › Your instructions: your own files, skills and texts on top of PR Watch's own skill. Each
-//! change acts at once (never a change for Save); the list is `prw_tickets`'. An editor opens in the row's place, or at
+//! change acts at once (never a change for Save); the list is the tickets'. An editor opens in the row's place, or at
 //! the end for a new one, and a refused change says why under the list with the editor still open.
 use std::collections::HashMap;
-use std::path::Path;
 
 use axum::extract::{Query, State};
 use axum::response::Response;
@@ -12,6 +11,7 @@ use serde_json::{json, Value};
 
 use crate::look::Pages;
 use crate::settings::{blocking, one, Sent};
+use crate::tickets::Tickets;
 
 pub fn routes() -> Router<Pages> {
     Router::new()
@@ -61,13 +61,13 @@ fn row(item: &Value) -> Value {
 }
 
 /// The box as the section first shows it: the list, no editor.
-pub(crate) fn listed(state_dir: &Path) -> Value {
-    data(state_dir, None, "")
+pub(crate) fn listed(pages: &Pages) -> Value {
+    data(pages, None, "")
 }
 
 /// The box: the list, the editor when one is open, and the error under it.
-fn data(state_dir: &Path, editing: Option<Editing>, error: &str) -> Value {
-    let listed = prw_tickets::instructions(state_dir);
+fn data(pages: &Pages, editing: Option<Editing>, error: &str) -> Value {
+    let listed = (pages.setup.tickets.instructions)(&pages.state_dir);
     let repos: Vec<String> = listed["repos"]
         .as_array()
         .into_iter()
@@ -95,7 +95,7 @@ fn data(state_dir: &Path, editing: Option<Editing>, error: &str) -> Value {
 fn box_of(pages: &Pages, editing: Option<Editing>, error: &str) -> Response {
     pages.html(
         "tool_instructions.html",
-        json!({"data": data(&pages.state_dir, editing, error)}),
+        json!({"data": data(pages, editing, error)}),
     )
 }
 
@@ -105,7 +105,7 @@ async fn show(
     Query(query): Query<HashMap<String, String>>,
 ) -> Response {
     let editing = if let Some(id) = query.get("edit") {
-        let listed = prw_tickets::instructions(&pages.state_dir);
+        let listed = (pages.setup.tickets.instructions)(&pages.state_dir);
         listed["items"]
             .as_array()
             .into_iter()
@@ -148,12 +148,17 @@ async fn save(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
     };
     let asked = json!({"kind": editing.kind, "where": editing.place, "value": editing.value});
     let (dir, id) = (pages.state_dir.clone(), editing.id.parse::<i64>().ok());
+    let Tickets {
+        edit_instruction,
+        add_instruction,
+        ..
+    } = pages.setup.tickets;
     let done = blocking(move || match id {
-        Some(id) => prw_tickets::edit_instruction(
+        Some(id) => edit_instruction(
             &dir,
             &json!({"id": id, "where": asked["where"], "value": asked["value"]}),
         ),
-        None => prw_tickets::add_instruction(&dir, &asked),
+        None => add_instruction(&dir, &asked),
     })
     .await
     .unwrap_or_else(|| Err("It did not finish.".into()));
@@ -168,7 +173,8 @@ async fn remove(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response 
         pages.state_dir.clone(),
         one(&sent, "i_id").parse::<i64>().ok(),
     );
-    let done = blocking(move || prw_tickets::remove_instruction(&dir, &json!({"id": id})))
+    let remove = pages.setup.tickets.remove_instruction;
+    let done = blocking(move || remove(&dir, &json!({"id": id})))
         .await
         .unwrap_or_else(|| Err("It did not finish.".into()));
     box_of(&pages, None, done.err().as_deref().unwrap_or(""))

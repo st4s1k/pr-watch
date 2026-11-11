@@ -91,7 +91,6 @@
     "prw-pages -> prw-install",
     "prw-pages -> prw-sessions",
     "prw-pages -> prw-settings",
-    "prw-pages -> prw-tickets",
     "prw-pages -> prw-usage",
     "prw-pr -> prw-core",
     "prw-push -> prw-core",

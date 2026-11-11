@@ -38,6 +38,7 @@ pub mod programs;
 pub mod reach;
 pub mod session;
 pub mod settings;
+pub mod state;
 pub mod store;
 pub mod story;
 pub mod table;

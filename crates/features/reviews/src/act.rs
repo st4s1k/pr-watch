@@ -2,7 +2,9 @@
 //! a pass and drops the ones that do not, gives each free worker its next pass, and writes what the cards say.
 use std::path::Path;
 
+use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
+use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
@@ -76,12 +78,12 @@ fn settle(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
                 for held in claim::of_session(ctx.conn, &id)? {
                     claim::release(ctx.conn, &held, &id)?;
                 }
-                let (event, by) = if state == "running" {
-                    ("done", format!("session:{id}"))
+                let (event, who) = if state == "running" {
+                    (PassEvent::Done, Who::Session(&id))
                 } else {
-                    ("drop", "app".into())
+                    (PassEvent::Drop, Who::App)
                 };
-                pass::go(ctx, &key, event, &by)?;
+                pass::advance(ctx, &key, event, who)?;
                 holds::clear(ctx.conn, &key)?;
                 let head = match pass::head_read(ctx, &key)? {
                     Some(head) => head,
@@ -139,7 +141,7 @@ fn discover(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
                 None => asked || retry || by_itself(ctx, state_dir, &rules, &key),
             };
         if !wanted {
-            pass::go(ctx, &key, "drop", "app")?;
+            pass::advance(ctx, &key, PassEvent::Drop, Who::App)?;
             queue::del(ctx.conn, &key)?;
             holds::clear(ctx.conn, &key)?;
         } else if let Some(mut entry) = queue::get(ctx.conn, &key)? {

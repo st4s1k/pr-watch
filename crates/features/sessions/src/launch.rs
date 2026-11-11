@@ -15,6 +15,7 @@ use prw_core::session::Kind;
 use crate::end;
 use crate::options::{self, Job, Options};
 use crate::record::{self, Claim, Record};
+use crate::Session;
 
 /// What a start did.
 #[derive(Debug, PartialEq, Eq)]
@@ -146,14 +147,14 @@ fn go(
         // the host it replaces may still be going down
         end::wait_gone(state_dir, &session.host, Duration::from_secs(5));
         if client::info(state_dir, &session.host).is_ok() {
-            record::set_state(conn, &session.id, "ended")?;
+            record::set_state(conn, &session.id, Session::Ended)?;
             return Err(format!("session {} is still running", session.id));
         }
     }
     match run(state_dir, job, session, &options, claude, resume) {
-        Ok(()) => record::set_state(conn, &session.id, "working"),
+        Ok(()) => record::set_state(conn, &session.id, Session::Working),
         Err(why) => {
-            record::set_state(conn, &session.id, "ended")?;
+            record::set_state(conn, &session.id, Session::Ended)?;
             Err(why)
         }
     }

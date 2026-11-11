@@ -45,7 +45,7 @@ mod plan;
 mod points;
 mod prs;
 mod prstand;
-mod question;
+pub mod question;
 mod questioncopy;
 mod read;
 mod remind;

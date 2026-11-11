@@ -25,7 +25,7 @@ pub const STAGED_UNREAD: &str = "staged-unread";
 /// The note (key: `<pr>/<head>`) that a head is the earlier head `value` with its patches unchanged, after a rebase.
 pub const REBASED_SAME: &str = "rebased-same";
 /// The table of the review passes (the reviews crate owns it).
-pub const PASS: &str = "pass";
+pub const PASS: &str = <Pass as State>::TABLE;
 
 /// Whether the key's review pass is coming: queued, running or paused.
 pub fn pass_active(conn: &Connection, key: &str) -> Result<bool, Failure> {

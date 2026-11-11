@@ -6,12 +6,14 @@
 use prw_core::prkey::PrKey;
 use std::path::Path;
 
+use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
 use prw_core::{keep, settings};
 use prw_pr::closed::UNCHANGED;
 use prw_pr::done;
 use prw_pr::engine::Ctx;
-use prw_pr::items::{self, FIXED_AT};
+use prw_pr::item::ItemEvent;
+use prw_pr::items::{self, PrItem, FIXED_AT};
 
 use crate::fixes::Staged;
 use crate::post;
@@ -65,9 +67,8 @@ pub fn run(
             }
         }
     }
-    let by = format!("session:{job}");
     for id in &fixed {
-        items::mov(ctx, key, id, "applied", &by, job, None)?;
+        PrItem::of(key, id).advance(ctx, ItemEvent::Applied, Who::Session(job), job)?;
     }
     for reply in &written {
         keep::reply_due(ctx.conn, reply.id)?;

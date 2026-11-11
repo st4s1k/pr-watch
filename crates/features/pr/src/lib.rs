@@ -9,7 +9,7 @@ pub mod done;
 pub mod engine;
 pub mod event;
 pub mod flow;
-mod item;
+pub mod item;
 pub mod items;
 pub mod job;
 pub mod jobs;

@@ -8,7 +8,9 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use prw_core::github::{Github, Thread};
+use prw_core::pass::PassEvent;
 use prw_core::settings::Repo;
+use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{keep, log};
 use prw_pr::done;
@@ -371,7 +373,7 @@ fn triage_note(
 /// The pass is over: its worker is free and it does not start again for this head.
 pub(crate) fn settle(ctx: &mut Ctx, key: &str, session: &str, head: &str) -> Result<(), Failure> {
     if pass::state(ctx, key)?.as_deref() == Some("running") {
-        pass::go(ctx, key, "done", &format!("session:{session}"))?;
+        pass::advance(ctx, key, PassEvent::Done, Who::Session(session))?;
         pass::ended_on(ctx, key, head)?;
         closes::pass_ended(ctx, key)?;
         let word = if runs::posted(ctx.conn, key)? > 0 {

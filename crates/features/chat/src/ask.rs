@@ -8,6 +8,7 @@ use prw_core::chat::Chat;
 use prw_core::session::client;
 use prw_core::store::{self, Connection};
 use prw_sessions::record::{self, Change, Record};
+use prw_sessions::Session;
 use rusqlite::{params, OptionalExtension};
 use serde_json::json;
 
@@ -164,7 +165,7 @@ fn deliver(
         return Err(why);
     }
     let change = Change {
-        state: Some("working"),
+        state: Some(Session::Working),
         event: "prompt",
         ..Change::default()
     };

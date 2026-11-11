@@ -1,5 +1,6 @@
 //! A pass in the `pass` table: its moves through the door, the session that runs it, the head it ended on.
-use prw_core::door::{self, Call, Moved};
+use prw_core::door::{self, Machine, Moved};
+use prw_core::pass::{Pass, PassEvent};
 use prw_core::store::Connection;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
@@ -22,18 +23,13 @@ pub fn state(ctx: &Ctx, key: &str) -> Result<Option<String>, Failure> {
     Ok(door::read(ctx.conn, PASS, key)?.map(|kept| kept.state))
 }
 
-/// One move of the pass through the door.
-pub fn go(ctx: &mut Ctx, key: &str, event: &str, by: &str) -> Result<Moved, Failure> {
-    let call = Call {
-        tbl: PASS,
-        key,
-        event,
-        by,
-        version: None,
-        why: Some(event),
-        job_kind: (event == "start").then_some(Job::Review.kind()),
-    };
-    call.send(ctx.conn, ctx.reg, ctx.now)
+/// One move of the pass through the door: a start names the review job on its row.
+pub fn advance(ctx: &mut Ctx, key: &str, event: PassEvent, who: Who) -> Result<Moved, Failure> {
+    Machine::<Pass>::read(ctx.conn, key)?
+        .advance(event, who)
+        .why(event.as_str())
+        .job((event == PassEvent::Start).then_some(Job::Review.kind()))
+        .send(ctx.conn, ctx.reg, ctx.now)
 }
 
 /// A pass for a head again: what was kept of the one before goes, the pass is queued.
@@ -53,7 +49,7 @@ fn queue_pass(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
     for kind in [SESSION, BY_HAND, RESUME, NEWS, crate::short::NOTE] {
         keep::note_del(ctx.conn, kind, key)?;
     }
-    go(ctx, key, "queue", Who::App.word()).map(|_| ())
+    advance(ctx, key, PassEvent::Queue, Who::App).map(|_| ())
 }
 
 /// A teammate's PR that waits is In review once a pass of it is queued (your own PR is moved by Review now).

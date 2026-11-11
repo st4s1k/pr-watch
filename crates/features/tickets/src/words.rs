@@ -1,7 +1,6 @@
 //! What a ticket's own session says about it, as `prw step | ask | unask | question | decided | repo | ticket-needed`
 //! (skills-prw/prw-pr-implement). Each is a move of a table or a kept note; a step, a question or a repo that is not one gets
 //! one line saying why and nothing is kept.
-use prw_core::door::{self, Call};
 use prw_core::store::Connection;
 use prw_core::story::Story;
 use prw_core::table::{Registry, Who};
@@ -11,6 +10,7 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 use crate::event::StepEvent;
+use crate::question::{Question, QuestionEvent};
 use crate::ticket::Ticket;
 use crate::{asks, firstpr, mirror, prs, unsent, work};
 
@@ -115,32 +115,25 @@ pub(crate) fn reached(
     Ok(format!("{key}: step {word}"))
 }
 
-fn question_move(
+/// One move of the ticket's question through the door.
+fn advance_question(
     reg: &Registry,
     conn: &mut Connection,
-    (key, event, by): (&str, &str, &str),
+    key: &str,
+    (event, who): (QuestionEvent, Who),
     now: i64,
 ) -> Result<(), String> {
-    let call = Call {
-        tbl: "question",
-        key,
-        event,
-        by,
-        version: None,
-        why: Some("its session asks"),
-        job_kind: None,
-    };
-    call.send(conn, reg, now)
+    Question::of(conn, key)
+        .advance(event, who)
+        .why("its session asks")
+        .send(conn, reg, now)
         .map(|_| ())
         .map_err(|failure| failure.line)
 }
 
 /// The question a ticket's session has open, if one is.
 pub fn asked(conn: &Connection, key: &str) -> Option<String> {
-    let open = door::read(conn, "question", key)
-        .ok()
-        .flatten()
-        .is_some_and(|kept| kept.state == "asked");
+    let open = Question::of(conn, key).state() == Some(Question::Asked);
     open.then(|| note(conn, ASKED, key)).flatten()
 }
 
@@ -161,7 +154,7 @@ pub fn ask(
             "{key} has a question open: take it back with `prw unask` first"
         ));
     }
-    question_move(reg, conn, (key, "ask", &by(session).to_string()), now)?;
+    advance_question(reg, conn, key, (QuestionEvent::Ask, by(session)), now)?;
     put(conn, ASKED, key, text.trim())?;
     crate::round::keep_round(conn, key, (text.trim(), questions))?;
     mirror::show(conn, key, ("ask", text.trim()), "session", json!({}), now);
@@ -184,7 +177,7 @@ pub fn unask(
     if asked(conn, key).is_none() {
         return Err(format!("{key} has no open question"));
     }
-    question_move(reg, conn, (key, "answer", &by(session).to_string()), now)?;
+    advance_question(reg, conn, key, (QuestionEvent::Answer, by(session)), now)?;
     mirror::show(
         conn,
         key,
@@ -201,7 +194,7 @@ pub fn unask(
 
 /// Your answer arrived: the question is answered, as you.
 pub fn answered(reg: &Registry, conn: &mut Connection, key: &str, now: i64) -> Result<(), String> {
-    question_move(reg, conn, (key, "answer", "you"), now)?;
+    advance_question(reg, conn, key, (QuestionEvent::Answer, Who::You), now)?;
     unsent::clear(conn, key)
 }
 

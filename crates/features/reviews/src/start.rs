@@ -3,8 +3,10 @@
 use prw_core::prkey::PrKey;
 use std::path::Path;
 
+use prw_core::pass::PassEvent;
 use prw_core::session::client;
 use prw_core::session::Kind;
+use prw_core::table::Who;
 use prw_core::wire::{self, Failure};
 use prw_pr::engine::Ctx;
 use prw_sessions::launch::{self, Started};
@@ -197,7 +199,7 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
         && short.is_none()
         && !crate::act::by_itself(ctx, state_dir, &rules::read(state_dir), key)
     {
-        let dropped = pass::go(ctx, key, "drop", "app")
+        let dropped = pass::advance(ctx, key, PassEvent::Drop, Who::App)
             .and_then(|_| queue::del(ctx.conn, key))
             .and_then(|()| holds::clear(ctx.conn, key));
         dropped.map_err(|why| why.line)?;
@@ -249,7 +251,7 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
                     ));
                 }
             }
-            let kept = pass::go(ctx, key, "start", "app")
+            let kept = pass::advance(ctx, key, PassEvent::Start, Who::App)
                 .and_then(|_| pass::started(ctx, key, &id, by_hand))
                 .and_then(|()| queue::del(ctx.conn, key))
                 .and_then(|()| holds::clear(ctx.conn, key))
@@ -271,7 +273,7 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
 
 /// A paused pass goes on: its session hears "continue".
 pub fn resume(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<(), Failure> {
-    pass::go(ctx, key, "resume", "app")?;
+    pass::advance(ctx, key, PassEvent::Resume, Who::App)?;
     holds::clear(ctx.conn, key)?;
     pass::resume_next(ctx, key, None)?;
     tell(ctx, state_dir, key, "continue");

@@ -76,8 +76,8 @@ state with the board.
    2026-10-07: `ts ship <sha>`, `ts park <sha|-> <why> <title>`, `ts push <sha>` (the doctor's push and release),
    `ts replay <folder> <sha> <onto> <from>`, `ts fix-tree <sha>` (then `runner/ts/ship.ts`, `syntax.ts`, `push.ts`,
    `release.ts`, `rebase.ts`, `park.ts`, `shipmark.ts` and `docs.ts`; since 2026-11-11 the ship, the park, the push and the
-   release are Rust's, `board-window/src/ship/`, and node keeps `rebase.ts`, `park.ts` for the build loop and the
-   `fix-session` part; the item in flight is recorded in
+   release are Rust's, `board-window/src/ship/`, and node keeps `rebase.ts` and `park.ts` for the build loop (the
+   `fix-session` part is Rust's too: the ship starts `prw-dev run session` itself); the item in flight is recorded in
    state/shipping-<lane>.json; a doctor's push and a restart mark it done, a failed mark is tried again; git, the
    merge drivers, the parsers, park.py, bin/release.sh and the ship lock in `runner/ts/shipworld.mjs`). Each writes
    its one-line answer in a file named last, which run-queue.sh's `answer` reads into ANSWER (`ship`: shipped, parked
@@ -114,7 +114,7 @@ state with the board.
    (`dev/queue/<lane>/`, queuedir.mjs): a pass puts the inbox's items into it and makes no commit on main, so nothing
    of the queue goes to main before a build and a build cut by the usage limit loses nothing (until 2026-10-27 a queue
    change was pushed to main alone, `push.ts`'s `pushQueueChange`). ts hands each part its STOP file (STOP), so bash and node name it once. The groom runs in the loop
-   after an add (groom.ts; `ts groom <queues|tools>` runs what is wanted, by hand); a node failing there now stops the runner. devboard/hooks/reader/ and
+   after an add (Rust's since 2026-11-11, `board-window/src/cmds/groomrun.rs`: the loop starts `groom <queues|tools> <list> <title>...`, and with no list it runs what is wanted, by hand); a part failing there stops the runner. devboard/hooks/reader/ and
    statefiles.ts count as runner files for the tools runner's restart: a loop in node keeps the code it started with.
    (Stop's `save_queue` and its `ts save-queue` went with the lists.) The tools runner's land lock holds node's own
    pid. Gone, as nothing calls them any more: run-queue.sh's `first_item` and `replay`, common.sh's `ready`, `hold`,

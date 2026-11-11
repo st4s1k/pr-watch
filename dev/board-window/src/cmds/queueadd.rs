@@ -5,10 +5,11 @@
 // runner's queue; --lane refactor: the Refactor lane's (kind refactor, a Gain: line with a number; --force passes both). An item is
 // about 10 lines: what you'll see first, then the smallest build; an XL is split into parts, each its own item (the maintainer,
 // 2026-10-22).
-// After the add is saved, `run-queue.sh queue-propose` asks one short session whether the new item folds with queued items that name
-// the same files (node keeps it until part 6). The add comes first: with no answer the item stays queued alone. A runner's own add
-// (QUEUE_BY) and a runner's session (QUEUE_NO_FOLD) ask nobody.
+// After the add is saved, the fold question (queuepropose.rs) asks one short session whether the new item folds with queued items that
+// name the same files. The add comes first: with no answer the item stays queued alone. A runner's own add (QUEUE_BY) and a runner's
+// session (QUEUE_NO_FOLD) ask nobody.
 use super::files::with_lock;
+use super::queuepropose;
 use crate::queue::checks::{cut, has_gain, has_queued, place_line, py_repr, tag_of, title, trimmed, unbulleted, unconfirmed, unreadable, with_record};
 use crate::queue::scrub::{said as scrubbed, scrub, strings_pattern};
 use crate::queue::text::no_dots;
@@ -16,7 +17,6 @@ use crate::queue::{now, Queue};
 use crate::reader::items::lanes;
 use std::io::Write;
 use std::path::Path;
-use std::process::Command;
 
 pub const ARGS: &str = "<name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|refactor]";
 pub const HELP: &str = "a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs the size tag, gets a Queued line; an item with its title already there is refused. No --lane: a bug goes to bugs, the rest to app. Then the fold question: queue-propose asks a session whether it folds with queued items.";
@@ -141,8 +141,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     let by_runner = |name: &str| std::env::var_os(name).is_some_and(|v| !v.is_empty());
     if let Some((lane, id)) = &done.added {
         if !by_runner("QUEUE_BY") && !by_runner("QUEUE_NO_FOLD") {
-            // the fold question is a session: node asks it; the item is queued alone whatever comes back
-            let _ = Command::new("bash").arg(tools.join("run-queue.sh")).args(["queue-propose", lane, id]).env("PR_WATCH_TOOLS", tools).status();
+            queuepropose::main(tools, &[lane.clone(), id.clone()]); // the item is queued alone whatever comes back
         }
     }
     done.code

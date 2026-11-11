@@ -4,9 +4,8 @@
 // (runner/ts/records.mjs and the others the runners still use). The tools' own new Rust commands live here too (overlap).
 // `side-by-side` (the pictures, pictures/) is here too. `progress`, `health-check`, `tools-flight` and `live` are here too: node hands their words to this program (runner/ts/rusttool.mjs).
 // `queuedir` (queuedir.rs) runs here whole: the moves, the verbs that make an item from text, and sync. `queue-add` (queueadd.rs),
-// `unpark` (unpark.rs) and `inbox-take` (inboxtake.rs) run here whole too; node keeps only the fold question (queue-propose).
-// `groom` (groom.rs) and `docsweep` (docsweep/) run here for their list and record verbs; the verbs that start a session go back to
-// run-queue.sh. The runners' switches (control/: pause, resume, pause-at, status, start-<runner>, stop-<runner>, start-tests,
+// `unpark` (unpark.rs) and `inbox-take` (inboxtake.rs) run here whole too, with the fold question (`queue-propose`, queuepropose.rs).
+// `groom` (groom.rs, its session groomrun.rs) and `docsweep` (docsweep/) run here whole (part 6, the seventh slice). The runners' switches (control/: pause, resume, pause-at, status, start-<runner>, stop-<runner>, start-tests,
 // stop-tests, stop-errors, unwatch), the starts (start, boot, restart, restart-wait) and the Stop (stop, stop-all, stop-wait) run here whole, as do the health loop (health-loop), the lock on origin (origin-lock take) and `health` (control/health.rs).
 // `vip` and `unvip` (queue/vip.rs) and `part-built` (partbuilt.rs) run here whole too (part 6, the first slice), as do `park` and `release`
 // (ship/, the second slice) and `push`, the doctor's push (ship/push.rs, the third). `ship-docs` (shipdocs/, the fourth) runs here whole too, with its checks.
@@ -21,6 +20,7 @@ pub mod files;
 pub mod gateset;
 pub mod groom;
 pub mod groomcheck;
+pub mod groomrun;
 pub mod healthcheck;
 pub mod inboxtake;
 pub mod lanemark;
@@ -30,6 +30,7 @@ pub mod mergedrivers;
 pub mod overlap;
 pub mod partbuilt;
 pub mod queueadd;
+pub mod queuepropose;
 pub mod queuedir;
 pub mod restart;
 pub mod screenguard;
@@ -112,6 +113,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("health-loop", "", "the health loop: state/health.json every 30 s, the lock on origin renewed, the logs' daily step. start starts it."),
     ("origin-lock", "take", "the lock on origin taken or renewed before a build: nothing printed when this Mac holds it, else why no build starts."),
     ("queue-add", queueadd::ARGS, queueadd::HELP),
+    ("queue-propose", queuepropose::ARGS, queuepropose::HELP),
     ("unpark", unpark::ARGS, unpark::HELP),
     ("inbox-take", inboxtake::ARGS, inboxtake::HELP),
     ("groom", groom::ARGS, groom::HELP),
@@ -207,7 +209,6 @@ pub fn main(args: &[String]) -> i32 {
         eprintln!("prw-dev run: no tools folder (set PR_WATCH_TOOLS)");
         return 1;
     };
-    let verb = |verbs: &[&str]| args.get(1).is_some_and(|v| verbs.contains(&v.as_str()));
     let board = std::env::var("PRW_BY").is_ok_and(|v| v == "board");
     match name.as_str() {
         n if control::NAMES.contains(&n) => return told::print(control::main(&tools, args, board)), // the runners' switches: 2 a wrong call
@@ -238,8 +239,9 @@ pub fn main(args: &[String]) -> i32 {
         "ship-docs" => return shipdocs::main(&tools, &args[1..]), // 1 refused
         "session" => return crate::session::cmd::main(&tools, &args[1..]), // 2 a wrong call, 1 its end not written
         "settings" => return crate::session::cmd::settings_main(&tools, &args[1..]),
-        "groom" if verb(&groom::VERBS) => return groom::main(&tools, &args[1..]), // 1 refused or no such item; the verbs that start a session are node's
-        "docsweep" if verb(&docsweep::VERBS) => return docsweep::main(&tools, &args[1..]),
+        "queue-propose" => return queuepropose::main(&tools, &args[1..]), // always 0: the item is queued alone whatever comes back
+        "groom" => return groom::main(&tools, &args[1..]), // 1 refused or no such item, 2 a wrong call
+        "docsweep" => return docsweep::main(&tools, &args[1..]), // 1 a wrong call or a record not written
         _ => {}
     }
     match run(&tools, args, board) {

@@ -1,6 +1,6 @@
 // `run-queue.sh docsweep <verb> ...`: the daily docs sweep's record and its queue item (the maintainer, 2026-10-13: "dont forget a docs
-// sweep periodically to keep everything up to date, images docs etc"; the session itself: runner/ts/docsweep.ts; the item's text:
-// item.rs). The twin of what runner/ts/tools/docsweep.mjs did for these four verbs.
+// sweep periodically to keep everything up to date, images docs etc"; the item's text: item.rs; the session and its tmux start:
+// sweep.rs). The twin of what runner/ts/tools/docsweep.mjs was.
 //
 //   docsweep begin                              the sweep starts: state/docsweep.json afresh; prints {"from": the newest release the last
 //                                               finished sweep saw, "upto": the newest now} ("" none); after one that did not finish, its
@@ -17,30 +17,34 @@
 //                                               session did not end READY, so the next sweep starts from this one's "from". Prints what it
 //                                               did, in one line for queue.log
 //
-// `docsweep run` and `docsweep start` start a session: node runs them until parts 5 and 6 (runner/ts/tools/docsweep.mjs).
+//   docsweep run [--now]                        runs the sweep session in this process (sweep.rs): once a day, --now at once
+//   docsweep start                              starts it now in its own tmux session, none while it runs
+//
 // Pages and pictures are read as they are on PR Watch's origin/main. It changes no page itself. state/docsweep.json: {"at": ISO, "from",
 // "upto", "finished", "drifts": [{page, old, new, version}], "pictures": [{page, picture, version}], "queued": [page], "waiting": [page],
 // "failed": [{page, why}]}.
 pub mod item;
+pub mod sweep;
 
 use super::files::{object, update_record};
 use super::queueadd;
 use super::told::{failed, print, said, Told};
+use crate::control::RealTmux;
 use crate::pictures::pngdpi;
 use crate::queue::inbox::inbox_files;
 use crate::queue::pair::{files_of, md_of, pairs_in, rel_of};
 use crate::queue::text::{text_of, title_of_text};
 use crate::queue::{iso_now, Queue};
+use crate::ship::world::Real as Ship;
+use crate::ship::World as _;
 use item::{bullets, is_sweep, lane_of, picture_links, still_queued, summary, sweep_pages, swept, Drift, PageLines, Picture};
 use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The verbs this runs; node runs the others (the ones that start a session)
-pub const VERBS: [&str; 4] = ["begin", "drift", "picture", "queue"];
-pub const ARGS: &str = "begin | drift <page> <old> <new> <vX.Y.Z> | picture <page> <picture> <vX.Y.Z> | queue [--unfinished]";
-pub const HELP: &str = "the daily docs sweep's record (state/docsweep.json) and its queue item (the maintainer, 2026-10-13: \"dont forget a docs sweep periodically to keep everything up to date, images docs etc\"). begin: the sweep starts; prints the releases it reads. drift, picture: the session found a page or a picture that shows an old look. queue: after the session, one docs item through queue-add; --unfinished: the session did not end READY. (run and start begin a session: run-queue.sh runs them.)";
+pub const ARGS: &str = "begin | drift <page> <old> <new> <vX.Y.Z> | picture <page> <picture> <vX.Y.Z> | queue [--unfinished] | run [--now] | start";
+pub const HELP: &str = "the daily docs sweep's record (state/docsweep.json), its queue item and its tmux session (the maintainer, 2026-10-13: \"dont forget a docs sweep periodically to keep everything up to date, images docs etc\"). begin: the sweep starts; prints the releases it reads. drift, picture: the session found a page or a picture that shows an old look. queue: after the session, one docs item through queue-add; --unfinished: the session did not end READY. run [--now]: runs the sweep session in this process. start: starts it now in its own tmux session, none while it runs.";
 
 fn record_of(q: &Queue) -> PathBuf {
     q.tools.join("state/docsweep.json")
@@ -283,6 +287,12 @@ fn noted(q: &Queue, kind: &str, entry: Value, line: String) -> Told {
     wrote.map_or_else(|why| failed(1, format!("docsweep: {why}")), |()| said(format!("{line}\n")))
 }
 
+/// `run [--now]`: the sweep session in this process; it says what it does as it goes
+fn ran(q: &Queue, now: bool) -> Told {
+    sweep::run(q, now);
+    said(String::new())
+}
+
 /// The words after `docsweep` on the queue `q`: the exit status (0 done, 1 a wrong call or a record not written), stdout, stderr
 pub fn run_on(q: &Queue, args: &[String]) -> Told {
     let word = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
@@ -298,7 +308,13 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
         }
         ("queue", 1) => queue(q, true),
         ("queue", 2) if word(1) == "--unfinished" => queue(q, false),
-        _ => failed(1, format!("usage: run-queue.sh docsweep {ARGS} | run [--now] | start")),
+        ("run", 1) => ran(q, false),
+        ("run", 2) if word(1) == "--now" => ran(q, true),
+        ("start", 1) => {
+            let mut world = Ship::at(&q.tools, "");
+            said(format!("{}\n", sweep::start(&q.tools, &RealTmux, &mut |line| world.say(line))))
+        }
+        _ => failed(1, format!("usage: run-queue.sh docsweep {ARGS}")),
     }
 }
 

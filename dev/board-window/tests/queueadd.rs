@@ -3,6 +3,7 @@
 // fold-proposal tests), inboxtake and unpark. Dropped with their node: the flaky park, the comfort check, the archive sort.
 #[path = "common/queueworld.rs"]
 mod queueworld;
+use prw_dev::cmds::queuepropose::{propose, ProposeWorld};
 use prw_dev::cmds::{inboxtake, queueadd, unpark};
 use prw_dev::queue::checks::{place_line, with_record};
 use prw_dev::queue::scrub::{said, scrub, strings_pattern};
@@ -289,4 +290,75 @@ fn a_parked_pair_goes_back_through_queuedir() {
     assert!(json_of(&w.q, "app/parked-feature.json").get("cut").is_none());
     assert!(!w.q.tools.join("inbox").exists()); // not through the inbox
     assert_eq!(last(&w), "unparked: Parked feature.");
+}
+
+// queue-add's fold question (src/cmds/queuepropose.rs) on a made-up world: after an add, one session asks whether the new item folds
+// with the items that share its files. They were runner/ts/tests/queueadd.test.mjs.
+
+const NEW: &str = "**New thing.** *(S · behaviour)* Words.";
+const SAME: [&str; 2] = ["tools/other (Other thing.): dev/run-queue.sh", "tools/mid (Middle thing.): dev/run-queue.sh"];
+
+/// A made-up world of the fold question: the overlap's lines, the titles a lane builds, the session's answer; what was asked and printed
+#[derive(Default)]
+struct Asking {
+    lines: Vec<String>,
+    building: Vec<String>,
+    answer: String,
+    asked: Vec<String>,
+    printed: Vec<String>,
+}
+
+impl ProposeWorld for Asking {
+    fn overlap(&mut self, _: &str) -> Vec<String> {
+        self.lines.clone()
+    }
+    fn building(&mut self, title: &str) -> bool {
+        self.building.iter().any(|b| b == title)
+    }
+    fn session(&mut self, prompt: &str) -> String {
+        self.asked.push(prompt.into());
+        self.answer.clone()
+    }
+    fn print(&mut self, line: &str) {
+        self.printed.push(line.into());
+    }
+}
+
+fn asking(lines: &[&str], answer: &str, building: &[&str]) -> Asking {
+    let list = |words: &[&str]| words.iter().map(|w| w.to_string()).collect();
+    Asking { lines: list(lines), building: list(building), answer: answer.into(), ..Asking::default() }
+}
+
+#[test]
+fn a_fold_answer_prints_the_fold_command() {
+    let mut w = asking(&SAME, "I read them.\nFOLD M new other · Folded things.", &[]);
+    propose(&mut w, "tools", "new", NEW);
+    assert_eq!(w.asked.len(), 1);
+    assert!(w.asked[0].contains("other (Other thing.); mid (Middle thing.)"), "{}", w.asked[0]);
+    assert!(w.asked[0].contains("{TOOLS}/queue/tools/<id>.json and {TOOLS}/queue/items/<id>.md"), "the session's start fills the folder");
+    assert_eq!(w.printed, ["Fold proposed: Folded things. with New thing.; Other thing.. Ask the maintainer yes or no. On a yes, run: run-queue.sh queuedir fold tools M \"Folded things.\" new other"]);
+
+    let mut ticked = asking(&SAME, "`FOLD XL new other mid · All three.`\n", &[]);
+    propose(&mut ticked, "tools", "new", NEW);
+    assert!(ticked.printed[0].ends_with("run-queue.sh queuedir fold tools XL \"All three.\" new other mid"), "{:?}", ticked.printed);
+}
+
+#[test]
+fn alone_or_no_answer_prints_queued_alone() {
+    for answer in ["ALONE", "", "FOLD M new nowhere · X.", "FOLD M other mid · X."] {
+        let mut w = asking(&SAME, answer, &[]);
+        propose(&mut w, "tools", "new", NEW);
+        assert_eq!(w.printed, ["queued alone"], "{answer}");
+    }
+}
+
+#[test]
+fn no_overlap_or_a_building_item_runs_no_session() {
+    let cases: [(&[&str], &[&str]); 4] =
+        [(&[], &[]), (&["app/x (Other thing.): a.rs"], &[]), (&["tools/other (Other thing.): a.rs"], &["Other thing."]), (&["tools/other later (Other thing.): a.rs"], &[])];
+    for (lines, building) in cases {
+        let mut w = asking(lines, "ALONE", building);
+        propose(&mut w, "tools", "new", NEW);
+        assert!(w.asked.is_empty() && w.printed.is_empty(), "{lines:?}");
+    }
 }

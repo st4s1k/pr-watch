@@ -21,6 +21,12 @@ pub fn alive(pid: i32) -> bool {
     unsafe { libc::kill(pid, 0) == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM) }
 }
 
+/// Seconds since the file last changed; none: no such file
+pub fn age_of(path: &Path) -> Option<u64> {
+    let changed = fs::metadata(path).and_then(|m| m.modified()).ok()?;
+    Some(SystemTime::now().duration_since(changed).unwrap_or_default().as_secs())
+}
+
 /// The lock's maker has gone: its pid no longer runs, or with no pid written the folder is older than 2 min
 fn dead(lock: &Path) -> bool {
     let pid = fs::read_to_string(lock.join("pid")).ok().and_then(|t| t.trim().parse::<i32>().ok());

@@ -224,7 +224,7 @@
       "match_as_str": 2
     },
     "tickets": {
-      "contains_as_str": 12,
+      "contains_as_str": 11,
       "match_as_str": 5
     },
     "updates": {

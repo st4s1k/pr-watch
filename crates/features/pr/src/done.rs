@@ -65,7 +65,7 @@ pub fn apply_because(
         Who::App
     };
     let why = because.map_or_else(|| format!("{job} done: {word}"), str::to_string);
-    answer = pr.advance(ctx, to, who, &why)?;
+    answer = pr.enter(ctx, to, who, &why)?;
     keep::put_done(ctx.conn, key, job, word, true, ctx.now)?;
     take_waiting(ctx, key, &mut answer)?;
     Ok(answer)

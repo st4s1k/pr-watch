@@ -5,33 +5,32 @@
 //!
 //! How a sender is found (a future sender is found by the same rule):
 //! - A sender file is a source file under `crates/` outside its tests that calls the door: `call.send(`,
-//!   `move_as(`, `.press(`, `question_move(`, `mov(` (an item's move) or `.advance(`. A file that defines a table (`pub fn table()`) is
+//!   `move_as(`, `.press(`, `question_move(`, `mov(` (an item's move), `.advance(` (a machine's `advance(event, who)`
+//!   or the ticket's) or `.enter(` (a PR into a state). A file that defines a table (`pub fn table()`) is
 //!   not one. A `PrEvent::Word` or `StepEvent::Word` stands in its text for the quoted word it keeps.
 //! - A row has a sender when its event is a quoted word in a sender file (a `Call` with `event: "word"`, a step
-//!   word, a move by name), or, for the `pr` table, when the lookup of `Ctx::advance` picks it: for each `who` of
-//!   the row that some `.advance(` file sends as (a `Who::You`, `Who::App`, `Who::Check` or `Who::Session` in a file
-//!   that calls `.advance(`), `flow::event(from, to, who)` or else `PrEvent::entering(to)` is the row's event.
+//!   word, a move by name), or, for the `pr` table, when the lookup of `PullRequest::enter` picks it: for each `who`
+//!   of the row that some `.enter(` file sends as (a `Who::You`, `Who::App`, `Who::Check` or `Who::Session(` in a file
+//!   that calls `.enter(`), `flow::event(from, to, who)` or else `PrEvent::entering(to)` is the row's event.
 //! - A sender names a word when it is the quoted event of a `Call { tbl, event: "word" }` or the first quoted word
-//!   of a ticket's `.advance((conn, reg), (`, `.move_as((conn, reg), (`, `.press((conn, reg), ` or `self.call(` (spaces ignored), or a `question_move(` tuple, or the fourth argument of `mov(`; the table is the `tbl` of the Call
-//!   or the table of the function.
+//!   of a ticket's `.advance((conn, reg), (`, `.move_as((conn, reg), (`, `.press((conn, reg), ` or its own
+//!   `self.machine.advance(` (spaces ignored), or a `question_move(` tuple, or the fourth argument of `mov(`; the
+//!   table is the `tbl` of the Call or the table of the function.
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use prw_core::state::State;
 use prw_core::table::{Registry, TableDef, Who};
 use prw_pr::event::PrEvent;
-use prw_pr::{flow, pr};
+use prw_pr::flow;
+use prw_pr::pr::Pr;
 use prw_tickets::event::StepEvent;
 
 const TABLES: [&str; 4] = ["pr", "item", "step", "question"];
 
-/// The calls that move a PR through `PullRequest::advance`: it, and the methods that name where it goes.
-const ADVANCES: [&str; 4] = [
-    ".advance(",
-    ".fall_behind(",
-    ".fix_again(",
-    ".start_review(",
-];
+/// The calls that move a PR through `PullRequest::enter`: it, and the methods that name where it goes.
+const ENTERS: [&str; 4] = [".enter(", ".fall_behind(", ".fix_again(", ".start_review("];
 
 /// Rows kept with no sender, and senders kept with no row. Each is (table, word, reason). The build of 2026-11-08
 /// put here what the test found and did not fix (the maintainer: report them, one topic or item each). A word that
@@ -143,9 +142,10 @@ fn senders() -> Vec<(String, String)> {
                     "move_as(",
                     "question_move(",
                     "mov(",
+                    ".advance(",
                 ]
                 .iter()
-                .chain(ADVANCES.iter())
+                .chain(ENTERS.iter())
                 .any(|call| code.contains(call))
         })
         .map(|(path, code)| (path.display().to_string(), code))
@@ -163,7 +163,7 @@ fn named(files: &[(String, String)]) -> Vec<(&'static str, String, String)> {
         (".advance((conn, reg), (", "step"),
         (".move_as((conn, reg), (", "step"),
         (".press((conn, reg), ", "step"),
-        ("self.call(", "step"),
+        ("self.machine.advance(", "step"),
         ("question_move(", "question"),
     ];
     let by_tbl = [
@@ -217,27 +217,32 @@ fn named(files: &[(String, String)]) -> Vec<(&'static str, String, String)> {
     sites
 }
 
-/// The `who`s a file that calls `.advance(` names.
-fn advanced_as(files: &[(String, String)]) -> Vec<Who> {
-    [Who::You, Who::App, Who::Check, Who::Session]
-        .into_iter()
-        .filter(|who| {
-            let name = format!("Who::{who:?}");
-            files.iter().any(|(_, code)| {
-                ADVANCES.iter().any(|call| code.contains(call)) && code.contains(&name)
-            })
-        })
-        .collect()
+/// The `who`s a file that calls `.enter(` names.
+fn entered_as(files: &[(String, String)]) -> Vec<Who<'static>> {
+    [
+        (Who::You, "Who::You"),
+        (Who::App, "Who::App"),
+        (Who::Check, "Who::Check"),
+        (Who::ANY_SESSION, "Who::Session("),
+    ]
+    .into_iter()
+    .filter(|(_, name)| {
+        files
+            .iter()
+            .any(|(_, code)| ENTERS.iter().any(|call| code.contains(call)) && code.contains(name))
+    })
+    .map(|(who, _)| who)
+    .collect()
 }
 
-/// True when `Ctx::advance` picks the row's event for one of its `who`s.
+/// True when `PullRequest::enter` picks the row's event for one of its `who`s.
 fn picked_by_lookup(
     table: &TableDef,
     (from, event, to): (&str, &str, &str),
     by: &[Who],
     sent_as: &[Who],
 ) -> bool {
-    let Some(entering) = pr::parse(to).map(PrEvent::entering) else {
+    let Some(entering) = Pr::parse(to).map(PrEvent::entering) else {
         return false;
     };
     by.iter().filter(|who| sent_as.contains(who)).any(|&who| {
@@ -259,7 +264,7 @@ fn registry() -> Registry {
 fn found() -> BTreeSet<(String, String, String)> {
     let registry = registry();
     let files = senders();
-    let sent_as = advanced_as(&files);
+    let sent_as = entered_as(&files);
     let mut found = BTreeSet::new();
     for name in TABLES {
         let table = registry.table(name).unwrap();

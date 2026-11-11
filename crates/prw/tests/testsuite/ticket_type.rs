@@ -4,9 +4,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use prw_core::door::Machine;
 use prw_core::store;
 use prw_core::table::Registry;
+use prw_core::table::Who;
 use prw_tickets::event::StepEvent;
 use prw_tickets::ticket::{Ticket, STALE};
 use serde_json::{json, Value};
@@ -27,7 +27,12 @@ fn a_ticket_built_from_a_stored_row_gives_back_the_same_key_step_and_version() {
     assert_eq!((fresh.id(), fresh.version()), ("", 0));
     assert_eq!(fresh.step_word(), None);
 
-    let moved = fresh.advance((&mut conn, &reg), (StepEvent::Read, "started"), "you", 100);
+    let moved = fresh.advance(
+        (&mut conn, &reg),
+        (StepEvent::Read, "started"),
+        Who::You,
+        100,
+    );
     assert!(moved.is_ok(), "{moved:?}");
     let ticket = Ticket::of(&conn, "ABC-1");
     assert!(ticket.has_step());
@@ -53,7 +58,12 @@ fn a_click_pinned_to_another_version_is_refused_and_moves_nothing() {
     let mut reg = Registry::default();
     prw_tickets::register(&mut reg);
     Ticket::of(&conn, "ABC-1")
-        .advance((&mut conn, &reg), (StepEvent::Read, "started"), "you", 100)
+        .advance(
+            (&mut conn, &reg),
+            (StepEvent::Read, "started"),
+            Who::You,
+            100,
+        )
         .unwrap();
 
     let ticket = Ticket::of(&conn, "ABC-1");

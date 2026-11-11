@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use prw_core::store::Connection;
-use prw_core::table::Registry;
+use prw_core::table::{Registry, Who};
 use serde_json::{json, Value};
 
 use crate::order::{self, Needs, Steps, ENDED};
@@ -64,7 +64,7 @@ pub fn start(
     let Some(first) = open.first() else {
         return Err(format!("{key}: no subtask of yours is open"));
     };
-    let said = work::start_by(state_dir, reg, conn, (first, "you"), &Value::Null, now)?;
+    let said = work::start_by(state_dir, reg, conn, (first, Who::You), &Value::Null, now)?;
     autofix::start_choice(conn, state_dir, first, full)?;
     for later in open.iter().skip(1).filter(|one| !steps.contains_key(**one)) {
         Ticket::of(conn, later).wait((conn, reg), now);

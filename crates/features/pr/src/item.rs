@@ -63,11 +63,11 @@ fn def(state: Item) -> StateDef {
     }
 }
 
-const SESSION: &[Who] = &[Who::Session];
+const SESSION: &[Who] = &[Who::ANY_SESSION];
 const APP: &[Who] = &[Who::App];
 const YOU: &[Who] = &[Who::You];
-const SESSION_OR_YOU: &[Who] = &[Who::Session, Who::You];
-const SESSION_OR_APP: &[Who] = &[Who::Session, Who::App];
+const SESSION_OR_YOU: &[Who] = &[Who::ANY_SESSION, Who::You];
+const SESSION_OR_APP: &[Who] = &[Who::ANY_SESSION, Who::App];
 
 const FIRST: [First<Item>; 1] = [("found", Item::Open, SESSION_OR_APP)];
 

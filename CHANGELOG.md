@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A PR's and a ticket's moves are sent one typed way, part 2
+- **Changed** Nothing changes for you. A PR and a ticket move as before, and the stored rows keep the same words.
+- **Changed** `Machine<S>` in `core` holds a key's row and its state. `PullRequest` and `Ticket` wrap it, and
+  every move of theirs goes through `advance(event, who)`.
+- **Changed** `Who::Session(id)` replaces the text `"session:<id>"`. The 17 lines of the ticket's flow that passed
+  `"you"`, `"app"` or `"check"` now pass a typed sender.
+- **Changed** `Pr::parse` and `Step::parse` are one function in `core`, `State::parse`. The old `Machine` trait is
+  gone.
+
 ## v1.358.6 · 2026-11-11
 
 ### A fix session that still says `prw comment` hears "use prw settled"

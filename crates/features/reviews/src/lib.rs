@@ -59,8 +59,8 @@ use prw_core::pass::{def, Pass};
 use prw_core::table::{build, First, Move, Registry, TableDef, Who};
 
 const APP: &[Who] = &[Who::App];
-const SESSION: &[Who] = &[Who::Session];
-const APP_OR_SESSION: &[Who] = &[Who::App, Who::Session];
+const SESSION: &[Who] = &[Who::ANY_SESSION];
+const APP_OR_SESSION: &[Who] = &[Who::App, Who::ANY_SESSION];
 const APP_OR_YOU: &[Who] = &[Who::App, Who::You];
 const YOU: &[Who] = &[Who::You];
 

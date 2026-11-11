@@ -4,6 +4,7 @@ use prw_core::door;
 use prw_core::keep;
 use prw_core::pass::Pass;
 use prw_core::prkey::PrKey;
+use prw_core::state::State;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, TableDef};
 use prw_core::uncounted;
@@ -12,7 +13,7 @@ use serde_json::{json, Value};
 
 use crate::autofix;
 use crate::picture::{Mark, Picture};
-use crate::pr::{self, Pr};
+use crate::pr::Pr;
 use crate::waits;
 
 pub const PR: &str = "pr";
@@ -235,15 +236,16 @@ impl Ctx<'_> {
         let Some(kept) = door::read(self.conn, PR, key)? else {
             return Ok(false);
         };
+        let in_review = Pr::parse(&kept.state) == Some(Pr::InReview);
         // a review coming is the wait of the pass, which has its own limits
-        if pr::parse(&kept.state) == Some(Pr::InReview) && pass_active(self.conn, key)? {
+        if in_review && pass_active(self.conn, key)? {
             return Ok(false);
         }
         let state = self.table()?.state(&kept.state).copied();
         let state =
             state.map(|def| autofix::lived(self.conn, self.auto_fix, (PR, key, kept.since), def));
         // a PR In review with no pass is the owner's while its session beats (the session watch writes the beat)
-        let since = if pr::parse(&kept.state) == Some(Pr::InReview) {
+        let since = if in_review {
             kept.since.max(self.owner_beat(key))
         } else {
             kept.since

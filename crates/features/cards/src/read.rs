@@ -1,6 +1,7 @@
 //! The kept PRs: each one's state with its owner, its latest picture and its items.
 use prw_core::checkouts::FIX_STARTED;
 use prw_core::prkey::PrKey;
+use prw_core::state::State;
 use prw_core::table::Registry;
 use prw_core::wire::{refused, Failure};
 use prw_core::{claimed, clock, door, keep};
@@ -8,7 +9,7 @@ use prw_pr::engine::{PASS_ENDED, PASS_ENDED_AT, PASS_MARK, PRIVATE, QUESTIONS};
 use prw_pr::items::{CRITERIA, DETAIL};
 use prw_pr::moves::{CLOSED, WHAT};
 use prw_pr::picture::{Mark, Picture};
-use prw_pr::pr::{self, Pr};
+use prw_pr::pr::Pr;
 use std::path::Path;
 
 pub const PR: &str = "pr";
@@ -250,7 +251,7 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
         let pushed: serde_json::Value = keep::note_get(conn, "pushed", &kept.key)?
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
-        let state = pr::parse(&kept.state).ok_or_else(|| {
+        let state = Pr::parse(&kept.state).ok_or_else(|| {
             refused(format!(
                 "{} is in {}, no state of the PR table",
                 kept.key, kept.state

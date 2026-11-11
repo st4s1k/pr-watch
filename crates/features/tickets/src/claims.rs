@@ -7,7 +7,7 @@ use std::path::Path;
 
 use prw_core::door::Moved;
 use prw_core::store::Connection;
-use prw_core::table::Registry;
+use prw_core::table::{Registry, Who};
 use prw_core::{claimed, clock, keep};
 use serde_json::json;
 
@@ -15,7 +15,7 @@ use crate::event::StepEvent;
 use crate::ticket::Ticket;
 use crate::{prs, read, work};
 
-const BY: &str = "you";
+const BY: Who = Who::You;
 
 /// A Jira key: letters, a dash, digits.
 pub fn is_key(key: &str) -> bool {

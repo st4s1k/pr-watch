@@ -46,7 +46,7 @@ const cratesOfFailed = (names: string[]) => [...new Set(names.map((n) => n.split
 
 // A failed run that named no test (a build error, a doctest): its first error line
 const buildError = (lines: string[]) =>
-  `FAIL cargo: ${(lines.find((l) => /^error|FAILED/.test(l.trim())) ?? lines.findLast((l) => l.trim()) ?? 'failed').trim()}`
+  `FAIL cargo: ${(lines.find((l) => /^(?:error|FAILED)/.test(l.trim())) ?? lines.findLast((l) => l.trim()) ?? 'failed').trim()}`
 
 // suite <sha>: one run of <sha>, checked out already: the whole workspace, or with a changed plan the crates it names
 // (none: passed, nothing run); the failed tests rerun once, 4 at a time; each test that passes then is a flake (queueFlakes)

@@ -2285,7 +2285,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   review's record folder does (`selfreview.launch_flags()`), and a full review's (`tickets_dir`,
   `reviewtools.launch_flags()`); writing there still needs its rule on the list.
   A step kept off on purpose is no gap: a refused `git grep` (its `-O` runs a command), or a plain `cat` or `ls` (the
-  Read and Glob tools do the same), is info in Errors, its hint saying nothing is to add (`refusals.KEPT_OFF`,
+  Read and Glob tools do the same), is info in Errors, its hint saying nothing is to add (the guard crate's `keptoff`,
   2026-10-09).
   `grep`, `rg` and `find` in Bash are on every fixed list, never with an option that runs a command or writes a file
   (`find -exec`, `-delete`, `-fprint`, ugrep's `--filter`, rg's `--pre`: `bin/searchreads.py`); the Grep and Glob

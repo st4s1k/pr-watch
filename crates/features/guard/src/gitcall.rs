@@ -4,7 +4,7 @@ use std::path::Path;
 use prw_core::{home, lent};
 
 use crate::limits::Limits;
-use crate::Pass;
+use crate::{keptoff, Pass};
 
 const READS: [&str; 12] = [
     "diff",
@@ -47,6 +47,9 @@ pub fn check(args: &[String], cwd: &Path, limits: &Limits) -> Result<Pass, Strin
     }
     if is_lent(args, (folder, cwd), limits) {
         return Ok(Pass::Lent);
+    }
+    if let Some(line) = keptoff::git(sub) {
+        return Err(line.into());
     }
     if !READS.contains(&sub.as_str()) && !limits.spec.git_writes.contains(&sub.as_str()) {
         return Err(format!(

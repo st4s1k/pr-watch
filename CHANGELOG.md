@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A refused `git grep` is info in Errors and its session hears what to use
+- **Fixed** A session's refused `git grep` is now an info record in Errors. Its hint says nothing is to add.
+  Before, it was a warning that asked you to send it to whoever keeps your pr-watch.
+- **Fixed** The session now hears to search with the Grep tool, or `grep` or `rg`, and to read main with
+  `git show origin/main:<path>`. Before, its line said "PR Watch does git grep", which was false.
+- **Changed** A step a session's list really lacks stays a warning with the same hint as before.
+
 ## v1.358.7 · 2026-11-11
 
 ### A PR's and a ticket's moves are sent one typed way, part 2

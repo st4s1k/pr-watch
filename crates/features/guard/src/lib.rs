@@ -5,6 +5,7 @@ mod bash;
 mod builds;
 mod ghcall;
 mod gitcall;
+mod keptoff;
 mod kinds;
 mod limits;
 mod prwcall;

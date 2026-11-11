@@ -18,7 +18,8 @@ Key `github_host`, default `github.com`. Rule: a host name, e.g. github.com.
 
 The GitHub account `gh` is logged in as. Reviews post under this name, your own PRs go to My PRs instead of the
 review queue, and your earlier reviews are recognised. Save checks that `gh` is logged in as exactly this
-account, so a review never posts under another name.
+account, so a review never posts under another name. When GitHub does not answer, Save saves without this check
+and says "GitHub does not answer" in grey.
 
 Key `me`, default `""`. Rule: required.
 
@@ -26,6 +27,7 @@ Key `me`, default `""`. Rule: required.
 
 A button with its answer beside it. It reads every repo of the form and your login from GitHub, as Save does, and
 says "GitHub access is fine": you are signed in and every repo reads, or lists each problem. It uses the values as they stand
-in the form, saved or not, and saves nothing.
+in the form, saved or not, and saves nothing. When GitHub does not answer, it says "GitHub does not answer" for
+that host, never a login problem.
 
 No key: nothing is kept.

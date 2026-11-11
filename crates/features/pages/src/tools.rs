@@ -137,6 +137,7 @@ async fn use_preset(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Respo
         find: "",
         sent: &sent,
         errors: &none,
+        notes: &Map::new(),
         note: "",
     };
     let (_, config, look) = patched(&doc, section, &sent);
@@ -167,6 +168,8 @@ async fn use_preset(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Respo
             done["errors"].as_object().cloned().unwrap_or_default(),
         );
     }
+    let notes = done["notes"].as_object().cloned().unwrap_or_default();
+    page.notes = &notes;
     page.note = &note;
     render(&pages, "settings_main.html", &page)
 }

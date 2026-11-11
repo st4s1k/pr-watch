@@ -24,6 +24,7 @@ mod threads;
 mod view;
 mod wrote;
 
+pub use account::Unread;
 pub use edit::Edit;
 pub use hide::outdated;
 pub use reviews::{Facts, Inline, Standing};

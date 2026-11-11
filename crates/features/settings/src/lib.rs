@@ -34,4 +34,4 @@ pub mod switches;
 pub mod undo;
 pub mod value;
 
-pub use check::validate;
+pub use check::{asked, validate};

@@ -4,7 +4,7 @@ use std::path::Path;
 
 use serde_json::{json, Map, Value};
 
-use crate::check::validate;
+use crate::check::{asked, validate};
 use crate::file::{broken, read_raw};
 use crate::keep;
 use crate::save::save;
@@ -83,7 +83,8 @@ fn read_turned_on(saved: Option<&Value>, clean: &mut Value) {
     }
 }
 
-/// The answer of a save: `{"ok", "errors", "config", "applied"}`.
+/// The answer of a save: `{"ok", "errors", "notes", "config", "applied"}`. The notes are what GitHub was asked and did
+/// not answer: they refuse nothing.
 pub fn apply(
     state_dir: &Path,
     raw: &Value,
@@ -100,12 +101,13 @@ pub fn apply(
         Some(saved) => keep::omitted(saved, raw),
         None => raw.clone(),
     };
-    let (mut errors, mut clean) = validate(raw, true);
+    let (found, mut clean) = asked(raw);
+    let (mut errors, notes) = (found.errors, found.notes);
     if remote && errors.is_empty() {
         errors = phone_errors(state_dir, &clean);
     }
     if !errors.is_empty() || check_only {
-        return json!({"ok": errors.is_empty(), "errors": errors, "config": clean});
+        return json!({"ok": errors.is_empty(), "errors": errors, "notes": notes, "config": clean});
     }
     let phone_on = saved
         .as_ref()
@@ -129,5 +131,5 @@ pub fn apply(
             ""
         }
     );
-    json!({"ok": true, "errors": {}, "config": read_raw(state_dir).ok().flatten(), "applied": [applied]})
+    json!({"ok": true, "errors": {}, "notes": notes, "config": read_raw(state_dir).ok().flatten(), "applied": [applied]})
 }

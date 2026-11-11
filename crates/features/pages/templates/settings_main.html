@@ -11,6 +11,7 @@
   <form id="form-{{ section.key }}" hx-post="/settings/{{ section.key }}/check?t={{ token }}" hx-trigger="input changed, change, submit" hx-sync="this:replace" hx-disinherit="hx-sync" hx-swap="none">
     <input type="hidden" name="find" value="{{ find }}">
     <div class="problems" id="strays-{{ section.key }}"{% if not strays %} hidden{% endif %} role="alert">{% for stray in strays %}<div>{{ stray }}</div>{% endfor %}</div>
+    {% if unanswered %}<div class="unanswered" role="status">{% for line in unanswered %}<div>{{ line }}</div>{% endfor %}</div>{% endif %}
     {% if find and not first and not advanced %}<p class="empty">No setting here matches “{{ find }}”.</p>{% endif %}
     {% for item in first %}{% include "settings_item.html" %}{% endfor %}
     {% if advanced %}

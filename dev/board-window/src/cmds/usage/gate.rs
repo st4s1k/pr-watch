@@ -108,9 +108,9 @@ fn builds_words(w: &World, g: &Gate, rows: &[super::logs::Row], (used, reset): (
         ) + ".",
         (Track::Line(l), Mode::AutoDaily) => auto_why(w, &bg, own, used, l, keep, reset),
         (_, _) if bg.full => past,
-        (Track::Line(l), Mode::Rate) => format!(
-            "the builds used {} % today; their line is at {} % ({} % a day from {:.1} % at {}).",
-            tenth(own - l.y0), tenth(bg.line - l.y0), num(g.rate), l.y0, said(w, l.at0, "%H:%M")
+        (Track::Line(_), Mode::Rate) => format!(
+            "the builds used {} % of the week; their line is at {} % ({} % at the week's start, then {} % a day).",
+            tenth(own), tenth(bg.line), num(g.rate_start), num(g.rate)
         ),
         _ => format!("the builds used {} % of the week, their budget line is at {:.0} % ({} % at the reset).", num(r1(own)), bg.line, num(g.budget)),
     };

@@ -81,7 +81,7 @@ pub fn note(mode: Mode, u: &Usage, tz: &TimeZone) -> String {
         Mode::Share => format!("{} kept{}", pct(u.gate.keep), stop(kept(mode, u, tz))),
         Mode::Calendar => format!("{} ahead at most{}", pct(points_of(u)), paused(u, tz)),
         Mode::Budget => format!("{} of the week, spread evenly", pct(u.gate.budget)),
-        Mode::Rate => format!("{} a day, no catching up", pct(u.gate.rate)),
+        Mode::Rate => format!("starts at {}, then {} a day", pct(u.gate.rate_start), pct(u.gate.rate)),
         Mode::Auto => {
             let sh = shape_of(&u.gate);
             format!(
@@ -155,24 +155,18 @@ pub fn now_line(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<(String, Tone)> {
     line
 }
 
-/// Budget's and rate's: "Builds used 37 %; their share by now is 13 %," and how far over or under it; a rate's in the
-/// day's numbers
+/// Budget's and rate's: "Builds used 37 %; their share by now is 13 %," and how far over or under it; a rate's says "line"
 fn own_line_words(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<(String, Tone)> {
     let plain = |words: String| (words, Tone::Plain);
     let Some(own) = builds_of(u) else {
         return vec![plain("Builds' use: not read.".into())];
     };
     let allowed = allowed_of(u, tz);
-    let from = u.rate_from().filter(|_| mode == Mode::Rate);
-    let (today, own, allowed) = match from {
-        Some(from) => (true, (own - from).max(0.0), allowed.map(|a| a - from)),
-        None => (false, own, allowed),
-    };
-    let used = format!("Builds used {}{}", whole(own), if today { " today" } else { "" });
+    let used = format!("Builds used {}", whole(own));
     match allowed {
         None => vec![plain(format!("{used}."))],
         Some(allowed) => {
-            let line = if today { "their line now is" } else { "their share by now is" };
+            let line = if mode == Mode::Rate { "their line now is" } else { "their share by now is" };
             vec![plain(format!("{used}; {line} {},", whole(allowed))), side(own, allowed)]
         }
     }

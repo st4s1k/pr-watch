@@ -40,7 +40,7 @@ fn each_choice_shows_its_controls_with_the_reads_numbers() {
         ("share", &[1.5]),
         ("calendar", &[5.0, 3.0, 2.0, 1.0]),
         ("budget", &[40.0]),
-        ("rate", &[10.0]),
+        ("rate", &[0.0, 10.0]),
     ];
     for (mode, numbers) in want {
         let mut h = running(read_in(mode), &Recorder::new(), WIDE);
@@ -139,7 +139,7 @@ const NOTES: [&str; 8] = [
     "1.5 % kept: stop at 98.5 % now",
     "5 % ahead at most: pause at 81.9 %",
     "40 % of the week, spread evenly",
-    "10 % a day, no catching up",
+    "starts at 0 %, then 10 % a day",
 ];
 
 /// The menu's rows, each its name and its note
@@ -200,7 +200,7 @@ fn the_line_under_the_dropdown_follows_each_pick() {
         ("share", &["Builds stop at 98.5 % of the week."]),
         ("calendar", &["Pause at 81.9 %."]),
         ("budget", &["Builds used 36 %; their share by now is 31 %,", "5 % over it."]),
-        ("rate", &["Builds used 36 % today; their line now is 4 %,", "32 % over it."]),
+        ("rate", &["Builds used 36 %; their line now is 54 %,", "18 % under it."]),
     ];
     for (mode, want) in lines {
         let mut r = read_in(mode);

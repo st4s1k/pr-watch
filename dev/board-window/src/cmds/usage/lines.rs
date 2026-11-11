@@ -80,9 +80,9 @@ pub fn next_day(day: i64, reset: i64, tz: &TimeZone) -> i64 {
     day_start(day + 36 * HOUR, reset, tz)
 }
 
-/// A line from its start point at its slope, at `at`
+/// A line from its start point at its slope, at `at`, at most 100
 pub fn line_from(l: &Line, at: i64) -> f64 {
-    l.y0 + l.per_sec * secs(at - l.at0)
+    (l.y0 + l.per_sec * secs(at - l.at0)).min(100.0)
 }
 
 /// The budget's line: 0 at `start`, `budget` at `reset`
@@ -95,11 +95,10 @@ pub fn own_at(walk: &Walk, at: i64) -> f64 {
     walk.iter().take_while(|(moment, _)| *moment <= at).last().map_or(0.0, |p| p.1)
 }
 
-/// The rate's line for the day that holds `at`: from the builds' use at the day's start, `rate` % a day, ending where the
-/// next day starts
-pub fn rate_line(rate: f64, walk: &Walk, at: i64, reset: i64, tz: &TimeZone) -> Line {
-    let day = day_start(at, reset, tz);
-    Line { at0: day, y0: own_at(walk, day), per_sec: rate / DAY_SECS, end: Some(next_day(day, reset, tz)) }
+/// The rate's line: one line for the week, `rate_start` % at `start` and `rate` % a day on (the maintainer, 2026-11-10: b is
+/// the start of the week, a is in % a day); `line_from` caps it at 100
+pub fn rate_line(rate: f64, rate_start: f64, start: i64) -> Line {
+    Line { at0: start, y0: rate_start, per_sec: rate / DAY_SECS, end: None }
 }
 
 /// Auto (daily)'s line for the day that holds `at`: from the builds' use at the day's start, up by what the week has left
@@ -111,12 +110,15 @@ pub fn auto_line(g: &Gate, day: Option<f64>, walk: &Walk, week_walk: &Walk, at: 
     Line { at0: day0, y0: own_at(walk, day0), per_sec: if left > 0.0 { room / left } else { 0.0 }, end: Some(next_day(day0, reset, tz)) }
 }
 
-/// A function from a moment to the builds' line there: the budget's one line, auto's curve, or the rate's or auto
+/// A function from a moment to the builds' line there: the budget's or the rate's one line, auto's curve, or auto
 /// (daily)'s line of that moment's day (`week_walk` the week's course, `day` the learned work day, `end` your usual end of day)
 #[allow(clippy::too_many_arguments)]
 pub fn line_maker<'a>(mode: Mode, g: &'a Gate, walk: &'a Walk, start: i64, reset: i64, week_walk: &'a Walk, day: Option<f64>, end: f64, tz: &'a TimeZone) -> LineFor<'a> {
     match mode {
-        Mode::Rate => Box::new(move |at| Track::Line(rate_line(g.rate, walk, at, reset, tz))),
+        Mode::Rate => {
+            let line = rate_line(g.rate, g.rate_start, start);
+            Box::new(move |_| Track::Line(line))
+        },
         Mode::Auto => {
             let free = free_ms(&crate::curve::shape_of(g), reset, tz);
             let curve = Curve { at0: start, reset, per_sec: g.start / DAY_SECS, under: g.under, corner: g.corner, free };
@@ -207,7 +209,7 @@ pub fn gate(own: f64, used: f64, t: &Track, now: i64, opens: i64, need: f64, top
         back = reaches(t, own + need);
         if let (None, Track::Line(l)) = (back, t) {
             if let Some(end) = l.end.filter(|_| l.per_sec > 0.0) {
-                back = Some(end + ms_of(need / l.per_sec)); // a rate's day ends: the next line starts at their use
+                back = Some(end + ms_of(need / l.per_sec)); // a day ends: the next line starts at their use
             }
         }
     }
@@ -226,4 +228,23 @@ pub fn waited(walk: &Walk, line_for: &dyn Fn(i64) -> Track, opens: i64) -> Optio
         }
     }
     since
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_rate_is_one_line_for_the_week() {
+        let (start, reset) = (1_000_000, 1_000_000 + 7 * 86_400_000);
+        let l = rate_line(5.0, 2.0, start);
+        let at = |days: i64| line_from(&l, start + days * 86_400_000);
+        assert_eq!((at(0), at(1), at(2)), (2.0, 7.0, 12.0));
+        assert_eq!(line_from(&rate_line(60.0, 2.0, start), reset), 100.0); // capped
+        // room unused on day 1 is still there on day 2: a use of 3 % by day 1 leaves 4 % at day 1, and 9 % at day 2
+        let own = |days: i64, used: f64| at(days) - used;
+        assert_eq!((own(1, 3.0), own(2, 3.0)), (4.0, 9.0));
+        let t = Track::Line(l);
+        assert!(!gate(3.0, 3.0, &t, start + 2 * 86_400_000, reset, 0.0, 100.0).over); // under the line at day 2
+    }
 }

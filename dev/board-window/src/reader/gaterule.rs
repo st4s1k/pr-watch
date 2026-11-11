@@ -46,9 +46,9 @@ impl Mode {
         MODES.into_iter().find(|m| m.key() == key)
     }
 
-    /// Whether the builds' line is a day's line from their use at the day's start: the rate's and auto (daily)'s
+    /// Whether the builds' line is a day's line from their use at the day's start: auto (daily)'s
     pub fn day_line(self) -> bool {
-        matches!(self, Mode::Rate | Mode::AutoDaily)
+        matches!(self, Mode::AutoDaily)
     }
 
     /// Whether the builds have a line of their own: the budget's, the rate's, auto's or auto (daily)'s
@@ -69,6 +69,8 @@ pub struct Gate {
     pub keep: f64,
     pub keep_day: f64,
     pub rate: f64,
+    #[serde(default)] // an older file has none: 0
+    pub rate_start: f64,
     pub start: f64,
     pub under: f64,
     pub pause_start: f64,
@@ -90,6 +92,7 @@ impl Default for Gate {
             keep: 20.0,
             keep_day: 8.0,
             rate: 5.0,
+            rate_start: 0.0,
             start: 5.0,
             under: 5.0,
             pause_start: 2.0,
@@ -102,11 +105,12 @@ impl Default for Gate {
 }
 
 /// The keys gate-set writes, each with the range it keeps: (key, lowest, highest)
-const NUMBERS: [(&str, f64, f64); 11] = [
+const NUMBERS: [(&str, f64, f64); 12] = [
     ("keep_day", 0.0, 100.0),
     ("keep", 0.0, 100.0),
     ("budget", 0.0, 100.0),
     ("rate", 0.0, 100.0),
+    ("rate_start", 0.0, 100.0),
     ("start", 0.0, 100.0),
     ("under", 0.0, 100.0),
     ("pause_start", 0.0, 100.0),
@@ -177,6 +181,7 @@ impl Gate {
             "keep" => &mut self.keep,
             "budget" => &mut self.budget,
             "rate" => &mut self.rate,
+            "rate_start" => &mut self.rate_start,
             "start" => &mut self.start,
             "under" => &mut self.under,
             "pause_start" => &mut self.pause_start,
@@ -200,6 +205,7 @@ impl Gate {
             "keep" => json!(self.keep),
             "budget" => json!(self.budget),
             "rate" => json!(self.rate),
+            "rate_start" => json!(self.rate_start),
             "start" => json!(self.start),
             "under" => json!(self.under),
             "pause_start" => json!(self.pause_start),
@@ -214,8 +220,8 @@ impl Gate {
 }
 
 /// gate-set's keys, in the order the board lists them
-pub const KEYS: [&str; 13] =
-    ["mode", "keep_day", "keep", "points", "gap", "pause_start", "corner", "budget", "rate", "start", "under", "free_day", "free_hour"];
+pub const KEYS: [&str; 14] =
+    ["mode", "keep_day", "keep", "points", "gap", "pause_start", "corner", "budget", "rate_start", "rate", "start", "under", "free_day", "free_hour"];
 
 #[cfg(test)]
 mod tests {

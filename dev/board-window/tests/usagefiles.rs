@@ -87,7 +87,7 @@ fn the_usage_figures_give_their_numbers() {
     assert_eq!((u.builds(), u.rate_from(), u.allowed(), u.day_rate(), u.auto_day), (Some(5.0), Some(2.0), Some(4.0), Some(1.5), Some(7.5)));
     gate(&t, r#"{"mode": "rate"}"#);
     let u = read(&t);
-    assert_eq!((u.builds(), u.rate_from(), u.day_rate(), u.auto_day), (Some(5.0), Some(2.0), None, None), "a rate has no work day or daily rate");
+    assert_eq!((u.builds(), u.rate_from(), u.day_rate(), u.auto_day), (Some(3.0), None, None, None), "a rate is one line from the week's start: no day's start, work day or daily rate");
     gate(&t, r#"{"mode": "budget"}"#);
     let u = read(&t);
     assert_eq!((u.builds(), u.rate_from(), u.allowed()), (Some(3.0), None, None), "only a day's line adds the day's start");

@@ -148,6 +148,7 @@ export function toolsWorld(f) {
     turn: (item) => {
       runner('groom', 'turn', queue, 'queue', item)
     },
+    itemText: (item) => fileOf(item)?.text ?? '',
     itemPath: (item) => {                           // the item's file in the queue, '' when it is not there
       const file = fileOf(item)
       return file ? join(queue, file.name) : ''

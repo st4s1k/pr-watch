@@ -127,11 +127,11 @@ export function liveVip(w: Files, lane: string, names: string[], shipping: (titl
   return live.find((m) => !shipping(m.title)) ?? null
 }
 
-// More parts to build, by the item's text: its "Built in N parts" line and the "Part K built" lines, K below N.
+// More parts to build, by the item's text: its "Built in N parts" line, and the lines with "Part K" and "built" (also "Part 5, fifth slice built"), fewer than N.
 // No "Built in" line: no more parts (2026-11-03, quiz: the mark stays to the last part)
 export function moreParts(text: string): boolean {
   const total = Number(/Built in (\d+) parts/.exec(text)?.[1] ?? 0)
-  return total > (text.match(/^.*\bPart \d+ built\b/gm) ?? []).length
+  return total > (text.match(/^.*\bPart \d+\b.*\bbuilt\b/gm) ?? []).length
 }
 
 // That one item's mark gone: its build ended (an item with more parts keeps it; its text is given)

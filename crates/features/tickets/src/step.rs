@@ -2,9 +2,11 @@
 use prw_core::states;
 
 use crate::event::StepEvent;
+use crate::flow::TABLE;
 use crate::work;
 use prw_core::session::Kind;
-use prw_core::table::{build, Move, Owner, Rule, StateDef, TableDef, Who};
+use prw_core::state::{link, table_of, Link, State};
+use prw_core::table::{Owner, Rule, StateDef, TableDef, Who};
 
 states!(Step {
     Read,
@@ -75,87 +77,131 @@ const APP_OR_SESSION: &[Who] = &[Who::App, Who::Session];
 /// Start reads the ticket as you or the app; the plan session goes on from there.
 const STARTERS: &[Who] = &[Who::You, Who::App, Who::Session];
 
-const FIRST: [(StepEvent, Step, &[Who]); 3] = [
-    (StepEvent::Read, Step::Read, STARTERS),
-    (StepEvent::Plan, Step::Plan, SESSION),
-    (StepEvent::Wait, Step::Waits, APP_OR_SESSION),
-];
-
-/// The steps a ticket works through, which a reassignment or Stop can interrupt.
-const WORKING: [Step; 7] = [
-    Step::Read,
-    Step::Plan,
-    Step::Waits,
-    Step::PlanReady,
-    Step::Build,
-    Step::Test,
-    Step::Pr,
-];
-
-/// The steps whose Done the picture draws: a late or delivered one, and the step a PR is open in. The rest says nothing
-/// the Done box does not.
-const DONE_DRAWN: [Step; 3] = [Step::Pr, Step::Finishing, Step::Over];
-
-/// A move: (from, event, to, who may send it).
-type Row = (Step, StepEvent, Step, &'static [Who]);
-
-/// The moves, and apart from them those the picture leaves out.
-fn moves() -> (Vec<Row>, Vec<Row>) {
-    let mut rows: Vec<Row> = vec![
-        (Step::Read, StepEvent::Plan, Step::Plan, SESSION),
-        (Step::Plan, StepEvent::Written, Step::PlanReady, SESSION),
-        (Step::Waits, StepEvent::SiblingDone, Step::Plan, CHECK),
-        (Step::Waits, StepEvent::OnIt, Step::NotYours, CHECK),
-        (Step::PlanReady, StepEvent::Changes, Step::Plan, SESSION),
-        (Step::PlanReady, StepEvent::BuildIt, Step::Build, BUILDERS),
-        (Step::Build, StepEvent::Test, Step::Test, SESSION),
-        (Step::Test, StepEvent::Fix, Step::Build, SESSION),
-        (Step::Test, StepEvent::PrOpened, Step::Pr, SESSION),
-        (Step::Pr, StepEvent::ChangeAsked, Step::Build, SESSION),
-        (
-            Step::Pr,
-            StepEvent::Merged,
-            Step::Finishing,
-            CHECK_OR_SESSION,
-        ),
-        (Step::Pr, StepEvent::PrClosed, Step::Over, CHECK),
-        (Step::Finishing, StepEvent::Delivered, Step::Done, SESSION),
-        (Step::Finishing, StepEvent::Late, Step::Over, CHECK),
-        (Step::Over, StepEvent::FinishedLate, Step::Done, SESSION),
-        (Step::NotYours, StepEvent::BackOnIt, Step::Plan, BACK),
-        (Step::Stopped, StepEvent::Resume, Step::Read, RESUMERS),
+impl Step {
+    /// The steps a ticket works through, which a reassignment or Stop can interrupt.
+    pub const WORKING: [Step; 7] = [
+        Step::Read,
+        Step::Plan,
+        Step::Waits,
+        Step::PlanReady,
+        Step::Build,
+        Step::Test,
+        Step::Pr,
     ];
-    // Jira's Done wins from every step but Done itself; after the PR steps the check also waits for no PR open.
-    let mut quiet = Vec::new();
-    for from in Step::ALL.iter().filter(|from| **from != Step::Done) {
-        let row = (*from, StepEvent::AllMerged, Step::Done, CHECK);
-        if DONE_DRAWN.contains(from) {
-            rows.push(row);
-        } else {
-            quiet.push(row);
+
+    /// The steps from the PR step on, where the PRs decide. The picture draws their Done; the rest says nothing the
+    /// Done box does not.
+    pub const AFTER_PR: [Step; 3] = [Step::Pr, Step::Finishing, Step::Over];
+}
+
+impl State for Step {
+    type Event = StepEvent;
+    const TABLE: &'static str = TABLE;
+    const ALL: &'static [Step] = Step::ALL;
+
+    fn def(self) -> StateDef {
+        def(self)
+    }
+
+    fn links(self) -> &'static [Link<Step>] {
+        match self {
+            Step::Read => const { &[link(StepEvent::Plan, Step::Plan, SESSION)] },
+            Step::Plan => const { &[link(StepEvent::Written, Step::PlanReady, SESSION)] },
+            Step::Waits => {
+                const {
+                    &[
+                        link(StepEvent::SiblingDone, Step::Plan, CHECK),
+                        link(StepEvent::OnIt, Step::NotYours, CHECK),
+                    ]
+                }
+            }
+            Step::PlanReady => {
+                const {
+                    &[
+                        link(StepEvent::Changes, Step::Plan, SESSION),
+                        link(StepEvent::BuildIt, Step::Build, BUILDERS),
+                    ]
+                }
+            }
+            Step::Build => const { &[link(StepEvent::Test, Step::Test, SESSION)] },
+            Step::Test => {
+                const {
+                    &[
+                        link(StepEvent::Fix, Step::Build, SESSION),
+                        link(StepEvent::PrOpened, Step::Pr, SESSION),
+                    ]
+                }
+            }
+            Step::Pr => {
+                const {
+                    &[
+                        link(StepEvent::ChangeAsked, Step::Build, SESSION),
+                        link(StepEvent::Merged, Step::Finishing, CHECK_OR_SESSION),
+                        link(StepEvent::PrClosed, Step::Over, CHECK),
+                    ]
+                }
+            }
+            Step::Finishing => {
+                const {
+                    &[
+                        link(StepEvent::Delivered, Step::Done, SESSION),
+                        link(StepEvent::Late, Step::Over, CHECK),
+                    ]
+                }
+            }
+            Step::Done => &[],
+            Step::Over => const { &[link(StepEvent::FinishedLate, Step::Done, SESSION)] },
+            Step::NotYours => const { &[link(StepEvent::BackOnIt, Step::Plan, BACK)] },
+            Step::Stopped => const { &[link(StepEvent::Resume, Step::Read, RESUMERS)] },
         }
     }
-    for from in WORKING {
-        rows.push((from, StepEvent::Reassigned, Step::NotYours, CHECK_OR_YOU));
-        rows.push((from, StepEvent::Claimed, Step::NotYours, YOU));
+
+    fn first() -> &'static [Link<Step>] {
+        const {
+            &[
+                link(StepEvent::Read, Step::Read, STARTERS),
+                link(StepEvent::Plan, Step::Plan, SESSION),
+                link(StepEvent::Wait, Step::Waits, APP_OR_SESSION),
+            ]
+        }
     }
-    for from in [Step::Read, Step::Plan, Step::Build, Step::Test] {
-        rows.push((from, StepEvent::Stop, Step::Stopped, STOPPERS));
+
+    /// Jira's Done wins from every step but Done itself (after the PR steps the check also waits for no PR open); a
+    /// reassignment or a claim takes a working step; Stop takes a step that runs a session.
+    fn shared() -> Vec<(Step, Link<Step>)> {
+        let done = Step::ALL
+            .iter()
+            .filter(|from| **from != Step::Done)
+            .map(|&from| {
+                let done = link(StepEvent::AllMerged, Step::Done, CHECK);
+                (
+                    from,
+                    if Step::AFTER_PR.contains(&from) {
+                        done
+                    } else {
+                        done.quiet()
+                    },
+                )
+            });
+        let taken = Step::WORKING.into_iter().flat_map(|from| {
+            [
+                (
+                    from,
+                    link(StepEvent::Reassigned, Step::NotYours, CHECK_OR_YOU),
+                ),
+                (from, link(StepEvent::Claimed, Step::NotYours, YOU)),
+            ]
+        });
+        let stopped = [Step::Read, Step::Plan, Step::Build, Step::Test]
+            .map(|from| (from, link(StepEvent::Stop, Step::Stopped, STOPPERS)));
+        done.chain(taken).chain(stopped).collect()
     }
-    (rows, quiet)
 }
 
 /// Jira's category for a ticket while its step is working: not done yet.
 const WORKING_FACTS: &[&str] = &["new", "indeterminate"];
 /// Jira's category for a ticket whose work is delivered or being delivered.
 const DELIVERED_FACTS: &[&str] = &["indeterminate", "done"];
-
-/// The rows with the words the table keeps.
-fn worded(rows: &[Row]) -> Vec<Move<Step>> {
-    rows.iter()
-        .map(|&(from, event, to, by)| (from, event.as_str(), to, by))
-        .collect()
-}
 
 /// The step a db word names, if it names one.
 pub fn parse(id: &str) -> Option<Step> {
@@ -173,15 +219,22 @@ const NO_PLAN_WHILE_ON_IT: Rule = Rule {
 };
 
 pub fn table() -> TableDef {
-    let ids: Vec<&str> = WORKING.iter().map(|state| def(*state).id).collect();
-    let (told, quiet) = moves();
-    let first = FIRST.map(|(event, to, by)| (event.as_str(), to, by));
-    build("step", Step::ALL, def, &first, &worded(&told))
-        .quiet(def, &worded(&quiet))
+    let ids: Vec<&str> = Step::WORKING.iter().map(|state| def(*state).id).collect();
+    table_of::<Step>()
         .rule(&PLANNING.map(|step| def(step).id), NO_PLAN_WHILE_ON_IT)
         .true_while(&ids, WORKING_FACTS)
         .true_while(
             &[def(Step::Finishing).id, def(Step::Done).id],
             DELIVERED_FACTS,
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_state_has_links_with_a_sender_and_every_event_has_a_link() {
+        assert_eq!(prw_core::state::sound::<Step>(), Ok(()));
+    }
 }

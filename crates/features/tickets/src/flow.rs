@@ -20,18 +20,6 @@ use crate::{claims, order, read, work};
 
 pub const TABLE: &str = "step";
 const BY: &str = "check";
-/// The steps a reassignment can interrupt.
-const WORKING: [Step; 7] = [
-    Step::Read,
-    Step::Plan,
-    Step::Waits,
-    Step::PlanReady,
-    Step::Build,
-    Step::Test,
-    Step::Pr,
-];
-/// The steps after the last PR step, where the PRs decide.
-const AFTER_PR: [Step; 3] = [Step::Pr, Step::Finishing, Step::Over];
 
 /// What a ticket's picture holds for its step.
 pub struct Facts<'a> {
@@ -51,10 +39,10 @@ impl Facts<'_> {
     /// The move the picture asks of the step table in `step`: (event, why), or none.
     pub fn event(&self, step: Step) -> Option<(StepEvent, &str)> {
         let ended = !self.prs.is_empty() && self.prs.iter().all(|pr| !pr.open());
-        if self.done && step != Step::Done && !AFTER_PR.contains(&step) {
+        if self.done && step != Step::Done && !Step::AFTER_PR.contains(&step) {
             return Some((StepEvent::AllMerged, "Jira says Done"));
         }
-        if AFTER_PR.contains(&step) && ended {
+        if Step::AFTER_PR.contains(&step) && ended {
             if self.done {
                 return Some((StepEvent::AllMerged, "Jira says Done and no PR is open"));
             }
@@ -65,7 +53,7 @@ impl Facts<'_> {
                 _ => {}
             }
         }
-        if !self.mine && WORKING.contains(&step) {
+        if !self.mine && Step::WORKING.contains(&step) {
             return Some((StepEvent::Reassigned, "it is not yours in Jira any more"));
         }
         if step == Step::NotYours && self.mine && !self.claimed && self.on_it.is_none() {

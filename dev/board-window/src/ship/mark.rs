@@ -1,13 +1,12 @@
-// An item leaves the queue when it ships (twin of `markShipped` and `recordOf` in runner/ts/shipmark.ts; `mark_pushed_in` was its
-// `markPushedIn`; the maintainer, 2026-10-26, from a review of the queue folder): its title is recorded when its ship starts
+// An item leaves the queue when it ships (it was runner/ts/shipmark.ts; the maintainer, 2026-10-26, from a review of the queue folder): its title is recorded when its ship starts
 // (state/shipping-<folder>.json), so a doctor's push marks the right item, not one found by the commit subject. A mark that fails
-// is said in queue.log and kept in the record, so the next ship tries it again. The ship's own side of the record (noteShip,
-// notePushed, settleLeft) stays node's until the ship moves.
-use super::World;
+// is said in queue.log and kept in the record, so the next ship tries it again. The ship's own side: the record of a ship that
+// begins and lands, and whether its item changed or ended meanwhile.
+use super::ship::Shipped;
+use super::{short, ShipWorld, World};
 use serde::{Deserialize, Serialize};
 
-/// The item(s) in flight, the commit and its subject (a rebase keeps the subject), and whether it is on main. The fields are in
-/// node's order: both write the file
+/// The item(s) in flight, the commit and its subject (a rebase keeps the subject), and whether it is on main
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Flight {
     pub titles: Vec<String>,
@@ -38,6 +37,64 @@ pub fn mark_shipped(w: &mut dyn World, folder: &str, titles: &[String], sha: &st
     let Some(record) = record_of(w, folder, sha) else { return }; // another item's record stays as it is
     let kept = Flight { titles: left, sha: sha.to_string(), pushed: true, ..record };
     w.set_flight(folder, if kept.titles.is_empty() { None } else { Some(&kept) });
+}
+
+/// What an earlier ship left: items on main still queued
+pub fn settle_left(w: &mut dyn World, folder: &str) {
+    if let Some(record) = w.flight(folder).filter(|record| record.pushed) {
+        mark_shipped(w, folder, &record.titles, &record.sha);
+    }
+}
+
+/// The title a ship goes by: the one given, else the recorded one when it is for this commit; "" when neither
+pub fn title_for(w: &mut dyn World, folder: &str, sha: &str, given: &str) -> String {
+    if !given.is_empty() {
+        return given.to_string();
+    }
+    let record = record_of(w, folder, sha).filter(|record| !record.pushed);
+    record.and_then(|record| record.titles.into_iter().next()).unwrap_or_default()
+}
+
+/// A ship begins: its item is in flight
+pub fn note_ship(w: &mut dyn World, folder: &str, sha: &str, title: &str) {
+    let subject = w.subject(sha);
+    let named = if title.is_empty() { subject.clone() } else { title.to_string() };
+    w.set_flight(folder, Some(&Flight { titles: vec![named], sha: sha.to_string(), subject, pushed: false }));
+}
+
+/// `sha` landed on main (before the release, which takes minutes): its item is on main
+pub fn note_pushed(w: &mut dyn World, folder: &str, sha: &str) {
+    if let Some(record) = record_of(w, folder, sha) {
+        w.set_flight(folder, Some(&Flight { sha: sha.to_string(), pushed: true, ..record }));
+    }
+}
+
+/// The item's text as the ship began (none: no title, or no such item)
+pub fn item_seen(w: &mut dyn ShipWorld, title: &str) -> Option<String> {
+    if title.is_empty() { None } else { w.item_text(title) }
+}
+
+/// The item was parked, dropped or edited since `seen`: said, and the ship pushes nothing (the maintainer, 2026-10-26, on a
+/// paused ship: "Finish it before it ships")
+pub fn item_changed(w: &mut dyn ShipWorld, sha: &str, title: &str, seen: Option<&str>) -> bool {
+    if seen.is_none() || w.item_text(title).as_deref() == seen {
+        return false;
+    }
+    w.say(&format!("  {} not pushed: its item changed since the build began", short(sha)));
+    true
+}
+
+/// Its item ended while the ship waited for a fix session (a Pause held one wait 4.5 h on 2026-11-02, after a second ship had
+/// put the commit on main): shipped when the item is in done/ with this commit, held when it was queued at the start and is
+/// parked or gone now; none: it is still there
+pub fn item_ended(w: &mut dyn ShipWorld, sha: &str, title: &str, seen: Option<&str>) -> Option<Shipped> {
+    if title.is_empty() {
+        return None;
+    }
+    if w.item_done(title, sha) {
+        return Some(Shipped::Shipped);
+    }
+    (seen.is_some() && w.item_text(title).is_none()).then_some(Shipped::Held)
 }
 
 /// A doctor's push landed `sha`, for any lane: the queue folder whose record is for it, else the one that holds the commit's

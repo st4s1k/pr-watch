@@ -1,8 +1,8 @@
-// A made-up shipping world for the tests of runner/ts/ship.ts and the parts it calls (syntax, docs, release, rebase,
-// push, park): each step it took, in order, in w.steps; each queue.log line in w.said; what it answers from its fields,
-// which a test changes before the call. Everything goes well unless a test says otherwise.
+// A made-up shipping world for the tests of what node keeps of the shipping (park.ts, rebase.ts, release.ts's
+// appUnreleased): each step it took, in order, in w.steps; each queue.log line in w.said; what it answers from its fields,
+// which a test changes before the call. Everything goes well unless a test says otherwise. The ship's own kit is Rust's
+// (board-window/tests/common/shipkit.rs).
 import { NO_RESET } from '../limitwait.ts'
-import { asked } from './mackit.mjs'
 
 export const FIX = '/w/pr-watch-work/fix'
 export const DEV = '/w/pr-watch-work/dev'
@@ -13,38 +13,20 @@ export function shipKit() {
   const step = (s) => w.steps.push(s)
   const w = {
     fix: FIX, dev: DEV, ship: SHIP, park: PARK,
-    steps: [], said: [], slept: [], tasks: [], written: {},
+    steps: [], said: [], slept: [], tasks: [],
     holds: [],                                       // each step the ship lock was held for ({ what, next })
-    files: {},                                       // sha → { path: text }; a path with null: the item removed it
-    tests: {},
-    slow: {},                                        // path → how many of its parses time out
     moved: false,                                    // main moved since the item's base: no sha is on top of it
     rebases: [],                                     // git's rebase at each try, true when none left
     sessions: [],                                    // each session's end ({ result, limited, offline }), in order
     opts: [],                                        // each session's opts (a retry: { retry: true })
-    pushes: [],                                      // each push, true when none left
     changelog: '## Unreleased\n\n**Added**\n\n- A thing.\n\n## v1.2.3\n',
     tag: 'v1.2.3',
-    now: 1_800_000_000,                              // the clock, seconds since 1970
-    tagTime: 0,                                      // when the newest tag was cut (long ago unless a test says)
-    cuts: [],                                        // each cut's outcome, true when none left
     heads: [],                                       // origin/main at each look, main0 when none left
-    base: [],                                        // the item's base commits ({ sha, subject })
-    queues: {},                                      // sha → the queue folder's items as of that commit (shipeach.ts)
     item: { name: 'First item.', slug: 'first-item' },   // what the queue folder finds by a name it matches
     matches: () => true,                             // the queue folder has an item by that name
     parked: true,                                    // the queue folder took the park
     at: {},                                          // the sha checked out in each folder
     noTree: false,                                   // the fix folder cannot be checked out
-    macs: [],                                        // the ticket sessions that wait for the Mac at each look (mackit.mjs)
-    macWaits: () => asked(w.macs),
-    bugs: 0,                                         // the items in the Bugs queue now
-    bugsQueued: () => w.bugs,
-    flightRecord: null,                              // the in-flight record (shipmark.ts): { titles, sha, pushed }
-    flight: () => w.flightRecord,
-    setFlight: (record) => {
-      w.flightRecord = record
-    },
     say: (line) => w.said.push(line),
     sleep: (s) => w.slept.push(s),
     session: async (task, label, opts = {}) => {
@@ -83,72 +65,13 @@ export function shipKit() {
     },
     conflicts: () => ['CHANGELOG.md', 'app/x.py'],
     abort: (dir) => step(`abort ${dir}`),
-    changed: (sha) => Object.keys(w.files[sha] ?? {}),
-    fileAt: (sha, path) => w.files[sha]?.[path] ?? null,
-    parse: (parser, path, text) => {
-      step(`parse ${parser} ${path}`)
-      if (w.slow[path] > 0) {
-        w.slow[path]--
-        return { ok: false, said: '', timedOut: true }
-      }
-      return text.includes('BROKEN') ? { ok: false, said: `${path}: invalid syntax\n`, timedOut: false }
-        : { ok: true, said: '', timedOut: false }
-    },
-    syntaxLog: (sha) => `/t/sessions/syntax-${sha.slice(0, 7)}.log`,
-    testDocs: () => {                                // fails when a file at the fix folder's sha says TOO LONG
-      step(`test_docs at ${w.at[FIX]}`)
-      return !Object.values(w.files[w.at[FIX]] ?? {}).some((text) => text?.includes('TOO LONG'))
-    },
-    failingTests: [],                                // the tests an item's run finds failing (shipeach.ts)
-    itemTests: (tests, log) => {
-      step(`item tests ${tests.join(' ')} · ${log}`)
-      return tests.filter((t) => w.failingTests.includes(t))
-    },
-    failLines: (log) => (w.lines[log] ?? []),         // the failure lines per log, when a test sets them
-    lines: {},
-    itemsLog: (sha) => `/t/sessions/items-${sha.slice(0, 7)}.log`,
-    changedTests: (sha) => w.tests[sha] ? (w.noTree ? null : w.tests[sha]) : [],
-    testsLog: (sha) => `/t/sessions/tests-${sha.slice(0, 7)}.log`,
-    cargoFailing: [],                                // the cargo steps failing on a Rust commit (cargo.ts)
-    cargo: (sha, log) => {
-      step(`cargo ${sha} · ${log}`)
-      return w.cargoFailing
-    },
-    cargoLog: (sha) => `/t/sessions/cargo-${sha.slice(0, 7)}.log`,
-    docsLog: (sha) => `/t/sessions/docs-${sha.slice(0, 7)}.log`,
-    write: (path, text) => {
-      w.written[path] = text
-    },
-    lane: '',                                        // the feature runner's; bugs and testfix to try the others
-    shipTree: () => step('ship tree'),
-    push: (sha) => {
-      step(`push ${sha}`)
-      return w.pushes.shift() ?? true
-    },
     shipped: (sha) => step(`shipped ${sha}`),
     mainHead: () => w.heads.shift() ?? 'main0',
     newestTag: () => w.tag,
-    seconds: () => w.now,
-    tagAt: () => w.tagTime,
     changelogAt: () => w.changelog,
     shippedFiles: ['dashboard/x.js'],                // the files the app ships that changed since the newest tag
     shippedSince: () => w.shippedFiles,
-    kind: '',                                        // state/.release-kind: '', minor or patch
-    kindLeft: () => w.kind,
-    keepKind: (kind) => {
-      w.kind = kind
-    },
-    cut: (version, sha) => {
-      step(`cut ${version} at ${sha}`)
-      return w.cuts.shift() ?? true
-    },
-    keepFailed: (version) => {
-      step(`keep the log of ${version}`)
-      return `/t/sessions/release-${version}-failed-1146.log`
-    },
     subject: () => 'First item. What it does.',
-    baseCommits: () => w.base,
-    queueAt: (sha) => w.queues[sha] ?? [],
     queueParked: (names, why, build) => {            // the first name that matches; each one tried is a step
       if (!w.parked) return null
       for (const name of names) {

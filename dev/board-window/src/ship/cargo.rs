@@ -1,0 +1,184 @@
+// The cargo check before a push, after the parse check (it was `cargoCheck` in runner/ts/cargo.ts and `runCargo` in
+// cargoworld.mjs; twin of `RUST`, `failedTests` and `nextestFilter`, which cargo.ts keeps): a commit that changed a file under crates/ (or
+// rust/, before the rename), the root Cargo.toml or Cargo.lock ships only when cargo fmt, clippy, nextest and the doctests pass
+// on it, in the fix folder (the maintainer, 2026-10-29: "yes to all four"). A commit that changes nothing there runs nothing.
+// Each step is appended to the log; the first that fails stops the rest. Cargo by its path, never through PATH. node keeps
+// its three for the tests job: change both or neither.
+use super::world::{give_up, own_env};
+use super::{short, ShipWorld};
+use regex::Regex;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::LazyLock;
+use std::time::Instant;
+
+/// The step `cargo` names when the program is not there
+pub const CARGO_MISSING: &str = "cargo missing";
+const JOBS: &str = "4"; // the rerun's tests at once
+const FREE: [(&str, &[&str]); 2] = [("fmt", &["fmt", "--check"]), ("clippy", &["clippy", "--all-targets", "--", "-D", "warnings"])];
+/// The test steps, under the lock; nextest runs no doctests; --no-fail-fast: a failure never leaves tests unrun
+const LOCKED: [(&str, &[&str]); 2] = [("test", &["nextest", "run", "--no-fail-fast"]), ("doctest", &["test", "--doc"])];
+
+/// The files that start the check
+static RUST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(rust/|crates/|Cargo\.(toml|lock)$)").expect("a fixed pattern"));
+static FAILED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL) +\[[^\]]*\] +(?:\( *\d+/\d+\) +)?(\S+ \S+)").expect("a fixed pattern")
+});
+
+/// Whether that path starts the cargo check
+pub fn is_rust(path: &str) -> bool {
+    RUST.is_match(path)
+}
+
+/// The tests nextest names as failed, timed out or leaky in its output, each once ("FAIL [ 0.9s] ( 3/9) crate test_name")
+pub fn failed_tests(log: &str) -> Vec<String> {
+    let mut found: Vec<String> = vec![];
+    for name in log.lines().filter_map(|line| FAILED.captures(line)).map(|m| m[1].to_string()) {
+        if !found.contains(&name) {
+            found.push(name);
+        }
+    }
+    found
+}
+
+/// The nextest filter that picks `name` ("<binary id>::<test>"): its crate, and the test as a lib test, or without its first
+/// part when that is an integration binary ("prw::testsuite"). No binary_id: nextest rejects the whole filter when none has it
+pub fn nextest_filter(name: &str) -> String {
+    let mut parts = name.split("::");
+    let package = parts.next().unwrap_or("");
+    let rest: Vec<&str> = parts.collect();
+    let bin = if rest.len() > 1 { format!(" | test(={})", rest[1..].join("::")) } else { String::new() };
+    format!("package(={package}) & (test(={}){bin})", rest.join("::"))
+}
+
+/// The steps of cargo that fail on `sha` and their log; none when they pass or no Rust file changed; nothing when the fix
+/// folder could not be put at `sha` or cargo is not installed (no fix session can mend that: the ship stops, the watchdog's
+/// doctor looks)
+pub fn cargo_check(w: &mut dyn ShipWorld, sha: &str) -> Option<(Vec<String>, String)> {
+    if !w.changed(sha).iter().any(|path| is_rust(path)) {
+        return Some((vec![], String::new()));
+    }
+    let build = short(sha);
+    if !w.fix_tree(sha) {
+        w.say(&format!("  the fix folder could not be put at {build} for cargo: stopping"));
+        return None;
+    }
+    let log = w.log_of("cargo", sha);
+    w.say(&format!("  {build} runs cargo")); // the board names the step Check is on
+    let bad = w.cargo(sha, &log);
+    if bad.first().is_some_and(|step| step == CARGO_MISSING) {
+        w.say(&format!("  cargo is not installed for {build}: stopping"));
+        return None;
+    }
+    if bad.is_empty() {
+        w.say(&format!("  {build} passes cargo"));
+        return Some((vec![], String::new()));
+    }
+    w.say(&format!("  {build} fails cargo: {}", bad.join(" ")));
+    Some((bad, log))
+}
+
+/// Where a folder's Rust workspace is: the folder itself when its Cargo.toml has `[workspace]`, else rust/ (twin of
+/// runner/ts/rustroot.mjs)
+pub fn rust_root(folder: &Path) -> PathBuf {
+    let toml = fs::read_to_string(folder.join("Cargo.toml")).unwrap_or_default();
+    if toml.lines().any(|line| line.starts_with("[workspace]")) { folder.to_path_buf() } else { folder.join("rust") }
+}
+
+/// "took 3m 12s": how long a cargo step ran, so a slow check shows where its time went
+pub fn took(seconds: u64) -> String {
+    if seconds < 60 { format!("took {seconds}s") } else { format!("took {}m {}s", seconds / 60, seconds % 60) }
+}
+
+fn add(log: &Path, text: &str) {
+    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(log) {
+        let _ = file.write_all(text.as_bytes());
+    }
+}
+
+/// `cargo <args>` in `root`, what it says into `into` (added, or written afresh): 0 when it passed, and why it did not start
+fn run(cargo: &Path, args: &[&str], root: &Path, into: &Path, afresh: bool) -> (i32, String) {
+    let file = if afresh { fs::File::create(into) } else { OpenOptions::new().create(true).append(true).open(into) };
+    let Ok((out, err)) = file.and_then(|f| Ok((f.try_clone()?, f))) else { return (1, format!("{}: not written", into.display())) };
+    let mut step = Command::new(cargo);
+    step.args(args).current_dir(root).stdin(Stdio::null()).stdout(out).stderr(err);
+    own_env(&mut step);
+    match step.status() {
+        Ok(status) => (status.code().unwrap_or(1), String::new()),
+        Err(why) => (1, why.to_string()),
+    }
+}
+
+/// The tests that failed in nextest's run, run once more alone, 4 at a time (the maintainer, 2026-11-02: a loaded Mac failed 10
+/// tests that passed alone): the ones that fail again. `tests` are "binary name" pairs
+fn rerun_alone(root: &Path, tests: &[String], log: &Path, cargo: &Path) -> Vec<String> {
+    let filter: Vec<String> = tests.iter().map(|t| nextest_filter(&t.replacen(' ', "::", 1))).collect();
+    let again = PathBuf::from(format!("{}.rerun", log.display()));
+    add(log, &format!("rerunning {} failed test(s) alone, {JOBS} at a time (see {})\n", tests.len(), again.display()));
+    if run(cargo, &["nextest", "run", "--no-fail-fast", "--test-threads", JOBS, "-E", &filter.join(" | ")], root, &again, true).0 == 0 {
+        return vec![];
+    }
+    let still = failed_tests(&fs::read_to_string(&again).unwrap_or_default());
+    if still.is_empty() { tests.to_vec() } else { still } // it named none (it did not start): the first failures stand
+}
+
+/// One step into the log, with its clock time and how long it took: the step and the tests nextest named when it failed
+fn step(root: &Path, log: &Path, cargo: &Path, name: &str, args: &[&str]) -> Vec<String> {
+    add(log, &format!("$ cargo {} ({})\n", args.join(" "), jiff::Zoned::now().strftime("%H:%M:%S")));
+    let began = Instant::now();
+    let (status, why) = run(cargo, args, root, log, false);
+    add(log, &format!("{}\n", took((began.elapsed().as_millis() as f64 / 1000.0).round() as u64)));
+    if !why.is_empty() {
+        add(log, &format!("{}: {why}\n", cargo.display()));
+    }
+    if status == 0 {
+        return vec![];
+    }
+    std::iter::once(name.to_string()).chain(failed_tests(&fs::read_to_string(log).unwrap_or_default())).collect()
+}
+
+/// The first of `steps` that fails. Failed tests rerun alone once; those that pass then are flakes, and the step passes when
+/// none fails twice
+fn first_failing(root: &Path, log: &Path, cargo: &Path, steps: &[(&str, &[&str])], on_flakes: &mut dyn FnMut(&[String])) -> Vec<String> {
+    for (name, args) in steps {
+        let mut bad = step(root, log, cargo, name, args);
+        if bad.len() > 1 && bad[0] == "test" {
+            let still = rerun_alone(root, &bad[1..], log, cargo);
+            let flakes: Vec<String> = bad[1..].iter().filter(|t| !still.contains(t)).cloned().collect();
+            if !flakes.is_empty() {
+                on_flakes(&flakes);
+            }
+            bad = if still.is_empty() { vec![] } else { std::iter::once("test".to_string()).chain(still).collect() };
+        }
+        if !bad.is_empty() {
+            return bad;
+        }
+    }
+    vec![]
+}
+
+/// The test steps, run: what they found failing
+pub type Run<'a> = dyn FnMut() -> Vec<String> + 'a;
+/// What runs the test steps: it takes the cargo lock around them
+pub type Around<'a> = dyn FnMut(&mut Run) -> Vec<String> + 'a;
+
+/// The failing steps of cargo in the workspace `root`, one at most (the first), then the tests it named; [CARGO_MISSING] when
+/// cargo is not installed. fmt and clippy run first; `around` runs the test steps (it takes the cargo lock). `on_flakes` gets
+/// the tests that failed in the full run and passed alone
+pub fn run_cargo(root: &Path, log: &Path, cargo: &Path, around: &mut Around, on_flakes: &mut dyn FnMut(&[String])) -> Vec<String> {
+    let _ = log.parent().map(fs::create_dir_all);
+    if let Err(why) = fs::write(log, "") {
+        give_up(&format!("{}: {why}", log.display())); // no log, no check: a step that cannot write is no failing step
+    }
+    if !cargo.exists() {
+        add(log, &format!("{}: not found\n", cargo.display()));
+        return vec![CARGO_MISSING.to_string()];
+    }
+    let bad = first_failing(root, log, cargo, &FREE, on_flakes);
+    if !bad.is_empty() {
+        return bad;
+    }
+    around(&mut || first_failing(root, log, cargo, &LOCKED, on_flakes))
+}

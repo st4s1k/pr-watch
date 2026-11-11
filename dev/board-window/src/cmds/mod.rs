@@ -121,6 +121,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("park", "<sha|-> <why> [title] [app|bugs|tests|tools]", "an item out of the queue: its file moves to dev/queue/parked/<lane>/ with the why, its build is kept at refs/parked/<slug>,\nand the queue goes on. The lane is the queue folder of the board's row."),
     ("release", "", "main's head cut as the next release (the watchdog, once a doctor fixed a failed one)."),
     ("push", "<sha>", "the doctor's push: that commit pushed to main and released; the item in flight leaves its queue too."),
+    ("ship", "<sha> [answer file] [title]", "the runner's second half by hand: the checks, the push and the release of a built commit.\nExit 0 shipped, 2 parked, 1 held back or not pushed. The answer file gets the word."),
     ("ship-docs", shipdocs::ARGS, shipdocs::HELP),
     ("queuedir", "<ensure|sync|done|fold|drop|remove|replace|replace-part|drop-part|park|parkinbox|retry|pin|unpark|later|move|queue-it> ...", "the queue folder by hand and for the runner, one commit on branch queue pushed at once: ensure (the worktree there), sync (files written by hand committed, the branch pulled and pushed), done <lane> <name> <sha>, fold <lane> <size> <title> <id> <id>..., drop <lane> <name> <why>, remove <lane> <name> <word>, replace <lane> <name> <file> [sha], replace-part <lane> <name> <part> <file>, drop-part <lane> <name> <part> <why>, park|retry|pin|later <lane> <name> <why>, parkinbox <title> <why>, unpark|queue-it <lane> <name>, move <lane> <name> <to lane>. Exit 0 when the change is on origin, 1 when refused or not pushed; a wrong call says each form."),
 ];
@@ -230,6 +231,7 @@ pub fn main(args: &[String]) -> i32 {
         "park" => return crate::ship::park::main(&tools, &args[1..]), // 1 no item, 2 a wrong call
         "release" => return crate::ship::release::main(&tools, &args[1..]), // 0 whatever the cut did: queue.log says
         "push" => return crate::ship::push::main(&tools, &args[1..]), // 1 not pushed, 2 a wrong call
+        "ship" => return crate::ship::ship::main(&tools, &args[1..]), // 2 parked or a wrong call, 1 held back, not pushed or stopping
         "ship-docs" => return shipdocs::main(&tools, &args[1..]), // 1 refused
         "groom" if verb(&groom::VERBS) => return groom::main(&tools, &args[1..]), // 1 refused or no such item; the verbs that start a session are node's
         "docsweep" if verb(&docsweep::VERBS) => return docsweep::main(&tools, &args[1..]),

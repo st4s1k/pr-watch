@@ -5522,6 +5522,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   session gone the chat rewrites nothing. Why: the maintainer typed a format wish into "Their answer", then asked
   "there is no way to chat about the message?" and "need a way to do similar things in the app". "rest ok" to
   [question-chat-1] to [question-chat-3].
+  Then (2026-11-11 12:50): the button names the question by a quote above the chat box, as Ask does, and no `about`
+  argument is used. After a rewrite the row keeps its age and place, stays open, and shows one quiet line, "Asked
+  again today at 12:14." A question with an unread answer is not replaced. When the new words ask something else,
+  the chat says to send the message again. Why: an open chat never reads `about`, no screen shows the first
+  wording, and the old age alone would hide that the words changed. The maintainer, 12:47: "Idk, you decide think
+  well wiht one of our fable workers"; decided by the dev chat after a second read, [question-chat-9] to
+  [question-chat-11].
 - **A part of the app with a chat gives its session the app's tools for that part; the session changes values with
   them, never the screen's controls alone (2026-10-21).** New ticket's session builds its draft with
   `pr-watch-ctl.sh ticket-draft <chat> set | body | edit | needs | show` (`bin/newticket/`): any field of Jira's create

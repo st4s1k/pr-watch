@@ -60,8 +60,8 @@ test('a command that does not load is said in one line, a loop\'s as its stop; a
   assert.match(wrong.err, /run-queue\.sh ship <sha> \[answer file\]/)
   assert.equal((await h.runQueue(['nonsense'])).code, 2)
   write(join(h.t, 'runner', 'ts', 'commands.mjs'), "throw new Error('broken')\n")
-  assert.equal((await h.runQueue(['status'])).code, 1)
-  assert.ok(h.log().includes('  status failed in node: Error: broken\n'), h.log())
+  assert.equal((await h.runQueue(['restart'])).code, 1)
+  assert.ok(h.log().includes('  restart failed in node: Error: broken\n'), h.log())
   assert.equal((await h.runQueue(['loop'], { env: { LANE: 'bugs' } })).code, 1)   // the watchdog's doctor looks
   assert.ok(h.log().endsWith('[bugs] stopping: the loop failed in node (Error: broken)\n'), h.log())
 })

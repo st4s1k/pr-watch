@@ -253,7 +253,7 @@ fn stop(kept: &mut Kept, state: &Path) -> Option<Stop> {
 }
 
 /// What `run-queue.sh` writes to holds.json's "waiting" when you switch a lane or the watchdog off
-const OFF_WHY: &str = "switched off: start turns it on";
+pub(crate) const OFF_WHY: &str = "switched off: start turns it on";
 
 /// The old marks of a lane or the watchdog switched off: `.off-<tmux session>`, still read for one release
 const OFF_FILES: [(&str, &str); 9] = [

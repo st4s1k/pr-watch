@@ -1,0 +1,159 @@
+// Which tmux session runs which loop, each started once; the runners stopped after their items; a loop switched off (twins of
+// runner/ts/control.ts's runnerCommand, startRunner, startOne, startTests, stopAfter and turnOff). The tmux commands and the
+// runners' table have a node copy until part 7: change both or neither.
+use super::holds::{set_hold, set_text, set_wait, Kind, OFF_WHY, WATCHDOG_KEY};
+use super::{lines, tag_of, World};
+use crate::cmds::files::update_record;
+use crate::cmds::told::Told;
+use crate::reader::doctors::LANES;
+use serde_json::{json, Value};
+
+pub(crate) const QUEUE: &str = "pr-watch-queue";
+pub(crate) const REFACTOR: &str = "pr-watch-refactor";
+pub(crate) const REFACTOR2: &str = "pr-watch-refactor-2";
+pub(crate) const TOOLS: &str = "pr-watch-tools-runner";
+pub(crate) const TESTS: &str = "pr-watch-tests";
+const WATCHDOG: &str = "pr-watch-watchdog";
+/// state/.restart-<tmux session>: that runner restarts
+pub(crate) const MARK: &str = ".restart-";
+// No idle sleep while it works (the lid still sleeps); nice: the Mac's own apps come first. No utility QoS clamp (2026-10-06):
+// on this M1 Pro it held the tests mostly to the 2 efficiency cores, and the full suite took 44 min
+const NICE: &str = "nice -n 10 caffeinate -i";
+
+/// Each runner's tmux session and its lane id: the five runners and the Refactor lane's second builder
+pub(crate) fn runners() -> Vec<(&'static str, &'static str)> {
+    let mut all: Vec<_> = LANES.iter().take(5).map(|l| (l.4, l.0)).collect();
+    all.push((REFACTOR2, "refactor"));
+    all
+}
+
+/// A loop's key in the waits: its lane id, else the watchdog's
+pub(crate) fn key_of(tmux: &str) -> &'static str {
+    let row = runners().into_iter().find(|r| r.0 == tmux).map(|r| r.1);
+    row.or_else(|| LANES.iter().find(|l| l.4 == tmux).map(|l| l.0)).unwrap_or(WATCHDOG_KEY)
+}
+
+/// A runner's tmux command; `first`: a built commit the runner ships first (the watchdog's restart of a lane whose ship hung)
+pub(crate) fn runner_command(t: &str, name: &str, first: &str) -> String {
+    if name == TOOLS {
+        return format!("LANE=tools {NICE} {t}/runner/tools-runner.sh loop");
+    }
+    if name == REFACTOR2 {
+        return format!("LANE=refactor BUILDER=2 FIRST={first} {NICE} {t}/run-queue.sh loop"); // the Refactor lane's second builder
+    }
+    let lane = LANES.iter().take(5).find(|l| l.4 == name).filter(|l| l.0 != "app").map(|l| format!("LANE={} ", l.1)).unwrap_or_default();
+    format!("{lane}FIRST={first} {NICE} {t}/run-queue.sh loop")
+}
+
+/// The tests job's tmux command (its own start again too)
+pub(crate) fn tests_command(t: &str) -> String {
+    format!("{NICE} {t}/run-queue.sh tests")
+}
+
+/// The tests job started, once; a wait of its own (turned off by you) ends
+pub(crate) fn start_loop(w: &World, name: &str, command: &str) {
+    set_wait(&w.dir(), key_of(name), "");
+    if !w.tmux.has(name) {
+        w.tmux.start(name, command);
+    }
+}
+
+/// A runner started, its stop and its old wait gone first; false when it runs already
+pub(crate) fn start_runner(w: &World, name: &str, first: &str) -> bool {
+    if w.tmux.has(name) {
+        return false;
+    }
+    w.remove(&format!("{MARK}{name}")); // started by hand: its old restart mark would end it again
+    let id = key_of(name);
+    set_text(&w.dir(), Kind::Stopped, id, "");
+    set_wait(&w.dir(), id, "");
+    w.tmux.start(name, &runner_command(&w.tools.display().to_string(), name, first));
+    true
+}
+
+/// How many builders the Refactor lane has: 1 when state/sessions.json says {"refactor": {"builders": 1}}, else 2
+pub(crate) fn builders_of(sessions: &str) -> u32 {
+    let one = serde_json::from_str::<Value>(sessions).ok().and_then(|j| j.get("refactor")?.get("builders")?.as_i64()) == Some(1);
+    if one { 1 } else { 2 }
+}
+
+/// What each Start and Stop switch does: its runner's tmux session and the words it says
+const STARTS: [(&str, &str, &str); 5] = [
+    ("start-queue", QUEUE, "the runner runs"),
+    ("start-bugs", "pr-watch-bugs", "the bug runner runs"),
+    ("start-testfix", "pr-watch-testfix", "the tests runner runs"),
+    ("start-tools", TOOLS, "the tools runner runs"),
+    ("start-refactor", REFACTOR, "the Refactor runner runs"),
+];
+const STOPS: [(&str, &str, &str); 4] = [
+    ("stop-bugs", "pr-watch-bugs", "the bug runner stops after the item it runs now"),
+    ("stop-testfix", "pr-watch-testfix", "the tests runner stops after the item it runs now"),
+    ("stop-tools", TOOLS, "the tools runner stops after the item it runs now"),
+    ("stop-refactor", REFACTOR, "the Refactor runner stops after the item it runs now"),
+];
+const OFFS: [(&str, &str, &str); 3] = [("stop-tests", TESTS, "the tests job"), ("stop-errors", "pr-watch-errors", "the errors loop"), ("unwatch", WATCHDOG, "the watchdog")];
+
+/// The tag of a runner's lines in queue.log, by its tmux session
+fn tag_of_tmux(tmux: &str) -> String {
+    LANES.iter().find(|l| l.4 == tmux).map(|l| tag_of(l.1)).unwrap_or_default()
+}
+
+/// start-<runner> (the board's Start on a runner's row): that runner alone runs, its stop gone; the others stay as they are
+/// (start-refactor starts the Refactor lane's second builder too)
+pub(crate) fn start_one(w: &World, command: &str) -> Told {
+    let Some((_, name, said)) = STARTS.iter().find(|s| s.0 == command) else { return crate::cmds::told::failed(2, format!("usage: run-queue.sh {command}")) };
+    start_runner(w, name, "");
+    if *name == REFACTOR && builders_of(&w.read("sessions.json")) == 2 {
+        start_runner(w, REFACTOR2, "");
+    }
+    // a Start press says "started:", never "start:": the readers take every " start: " line for an item's build start
+    w.say(&format!("{}started: {said}, {}", tag_of_tmux(name), w.who()));
+    lines(&[format!("{said}: tmux attach -t {name}")])
+}
+
+/// start-tests (the board's Start on the Tests job card): the tests job runs, whatever turned it off
+pub(crate) fn start_tests(w: &World) -> Told {
+    start_loop(w, TESTS, &tests_command(&w.tools.display().to_string()));
+    w.say(&format!("tests: started: the tests job runs, {}", w.who()));
+    lines(&[format!("the tests job runs: tmux attach -t {TESTS}")])
+}
+
+/// stop-<runner>: that runner stops after the item it runs now; one a restart waits for loses its mark, so it stays stopped too
+pub(crate) fn stop_after(w: &World, command: &str) -> Told {
+    let Some((_, name, said)) = STOPS.iter().find(|s| s.0 == command) else { return crate::cmds::told::failed(2, format!("usage: run-queue.sh {command}")) };
+    set_hold(&w.dir(), Kind::Stopped, key_of(name), &json!({"at": w.stamp(), "why": ""}));
+    w.remove(&format!("{MARK}{name}"));
+    if *name == REFACTOR {
+        w.remove(&format!("{MARK}{REFACTOR2}"));
+    }
+    w.say(&format!("stop: {said}, {}", w.who()));
+    lines(&[said.to_string()])
+}
+
+/// Every lane's seen mark gone (state/lane-<lane>.json): what goes wrong while the watchdog is off is yours, and started again
+/// it looks only at what comes after
+fn forget_seen(w: &World) {
+    let Ok(dir) = std::fs::read_dir(w.dir()) else { return };
+    for file in dir.flatten().map(|e| e.path()) {
+        let name = file.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let lane = name.strip_prefix("lane-").and_then(|n| n.strip_suffix(".json"));
+        if lane.is_some_and(|l| !l.is_empty() && l.chars().all(|c| c.is_alphanumeric() || c == '_')) && crate::cmds::files::object(&file).contains_key("seen") {
+            let _ = update_record(&file, |marks| {
+                marks.remove("seen");
+            });
+        }
+    }
+}
+
+/// stop-tests, stop-errors, unwatch: that loop ends now (start starts it), marked off so the watchdog leaves it
+pub(crate) fn turn_off(w: &World, command: &str) -> Told {
+    let Some((_, name, what)) = OFFS.iter().find(|o| o.0 == command) else { return crate::cmds::told::failed(2, format!("usage: run-queue.sh {command}")) };
+    set_wait(&w.dir(), key_of(name), OFF_WHY);
+    w.tmux.kill(name);
+    if *name == WATCHDOG {
+        forget_seen(w);
+    }
+    w.say(&format!("stop: {what} is off, {}", w.who()));
+    lines(&[format!("{what} is off (start turns it on)")])
+}
+

@@ -258,14 +258,11 @@ pub fn start_with(tools: &Path, has: impl Fn(&str) -> bool, spawn: impl FnOnce(&
     Ok(format!("sweep started: tmux attach -t {SWEEP}"))
 }
 
-fn tmux(args: &[&str]) -> Result<bool, String> {
-    let status = std::process::Command::new("tmux").args(args).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
-    status.map(|s| s.success()).map_err(|e| format!("tmux: {e}"))
-}
-
 fn start(tools: &Path) -> Result<String, String> {
-    start_with(tools, |name| tmux(&["has-session", "-t", name]).unwrap_or(false), |name, command| {
-        tmux(&["new-session", "-d", "-s", name, command]).and_then(|ok| ok.then_some(()).ok_or_else(|| "tmux did not start the sweep".to_string()))
+    use crate::control::{RealTmux, Tmux};
+    start_with(tools, |name| RealTmux.has(name), |name, command| {
+        RealTmux.start(name, command);
+        RealTmux.has(name).then_some(()).ok_or_else(|| "tmux did not start the sweep".to_string())
     })
 }
 

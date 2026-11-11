@@ -56,3 +56,8 @@ test('groom and docsweep are handed over for their list and record verbs, not fo
     ['docsweep', 'start'], ['health', 'begin']]) assert.ok(!handed(name, args), `${name} ${args.join(' ')}`)
   assert.ok(handed('queuedir', ['sync']) && handed('usage'))   // a whole command, whatever its words
 })
+
+test('the runners\' switches are handed over; start, restart and the other whole-runner commands stay node\'s', () => {
+  assert.ok(handed('pause') && handed('start-bugs') && handed('unwatch') && handed('pause-at', ['bugs', 'a title']))
+  assert.ok(!handed('start') && !handed('restart') && !handed('stop-all'))
+})

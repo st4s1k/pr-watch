@@ -52,7 +52,8 @@ test('a lane name with odd characters still makes a valid container name', () =>
 })
 
 // The real command with a stand-in docker on PATH: it records containers in a folder, each with the pid of its `run`;
-// `rm` ends that `run`, as docker rm -f ends the container and with it the docker run client
+// `rm` ends that `run`, as docker rm -f ends the container and with it the docker run client. HOME is the test's own, so the
+// command takes its own cargo lock (~/.cargo/prw-test.lock), never the one a runner's cargo test holds on this Mac
 const CLI = new URL('../cli.mjs', import.meta.url).pathname
 function standIn(t, runBody) {
   const root = tempDir(t, 'lt')
@@ -70,7 +71,7 @@ esac
   return { root, live, bin, work: join(root, 'work') }
 }
 const runCli = (s, env = {}) => spawn('node', ['--no-warnings', CLI, 'linux-test', s.work],
-  { env: { ...process.env, PATH: `${s.bin}:${process.env.PATH}`, LANE: 'refactor', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+  { env: { ...process.env, PATH: `${s.bin}:${process.env.PATH}`, HOME: s.root, LANE: 'refactor', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
 const ended = (child) => new Promise((done) => { let out = ''; child.stdout.on('data', (c) => { out += c }); child.on('close', (code) => done({ code, out })) })
 
 test('the command ends green and the container is gone', async (t) => {
@@ -92,6 +93,7 @@ test('the command fails and the container is gone', async (t) => {
 test('the command stopped by a signal removes the container before it exits', async (t) => {
   const s = standIn(t, 'exec sleep 30')   // exec: the recorded pid is the sleep itself
   const child = runCli(s)
+  t.after(() => child.kill('SIGKILL'))   // a failed wait leaves no command running
   const done = ended(child)
   for (let i = 0; i < 100 && !existsSync(join(s.live, 'prw-linux-test-refactor')); i++) await new Promise((r) => setTimeout(r, 50))
   assert.ok(existsSync(join(s.live, 'prw-linux-test-refactor')), 'the container was started and named')

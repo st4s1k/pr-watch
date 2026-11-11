@@ -98,7 +98,7 @@ pub(crate) fn since_words(at: i64) -> String {
 }
 
 /// Each rule in the order the tab lists it: its id, its name and what to do when it is red.
-const RULES: [(&str, &str, &str); 13] = [
+const RULES: [(&str, &str, &str); 14] = [
     ("gh", "GitHub CLI", "Install gh from cli.github.com."),
     (
         "config",
@@ -151,6 +151,11 @@ const RULES: [(&str, &str, &str); 13] = [
         "truth",
         "State against the world",
         "Open the card whose state GitHub or Jira contradicts.",
+    ),
+    (
+        "refused",
+        "Refused rebases",
+        "Open the card: the reason names who holds the PR.",
     ),
 ];
 
@@ -249,6 +254,7 @@ pub fn check(state_dir: &Path, registry: &Registry, update_warning: UpdateWarnin
         local.extend(flow::late(state_dir, registry));
         local.extend(missed::missed(state_dir, registry));
         local.extend(truth::truth(state_dir, registry));
+        local.extend(Problem::refused(state_dir));
         (remote.join().unwrap_or_default(), local)
     });
     problems.extend(local);

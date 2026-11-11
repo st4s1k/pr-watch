@@ -2,9 +2,10 @@
 //! sessions of PRs in Conflicts with main. One line in the actions log for each thing it did.
 use std::path::Path;
 
+use prw_core::checkouts::{self, Refused};
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
-use prw_core::{checkouts, keep, log, settings};
+use prw_core::{keep, log, settings};
 use prw_pr::engine::Ctx;
 use prw_pr::pictures::open_keys;
 use prw_pr::request::PullRequest;
@@ -98,6 +99,8 @@ fn each(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
                 state_dir,
                 (&key, &picture.ticket, &picture.branch),
             ) {
+                // your hold is no refusal of PR Watch's: Health does not list it
+                Refused::clear(ctx.conn, &key);
                 log::action(&format!("{key}: left alone: {claim}"));
                 continue;
             }
@@ -113,9 +116,9 @@ fn each(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             continue;
         }
         if behind && working && on(ctx, settings::auto_rebase(state_dir), &key, REBASE_SWITCH)? {
-            if let Err(why) = rebase::run(ctx, state_dir, &key, By::Check) {
-                log::action(&why.line);
-            }
+            let ran = rebase::run(ctx, state_dir, &key, By::Check);
+            let line = ran.map(|_| None).map_err(|why| why.line);
+            (Did { key: &key, line }).said(ctx);
         } else if conflict
             && on(
                 ctx,
@@ -124,11 +127,38 @@ fn each(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
                 SOLVE_SWITCH,
             )?
         {
-            match crate::conflict::start(ctx, state_dir, &key) {
-                Ok(said) => log::action(&format!("{key}: {said}")),
-                Err(why) => log::action(&format!("{key}: no conflict session: {why}")),
-            }
+            let line = crate::conflict::start(ctx, state_dir, &key)
+                .map(|said| Some(format!("{key}: {said}")))
+                .map_err(|why| format!("{key}: no conflict session: {why}"));
+            (Did { key: &key, line }).said(ctx);
+        } else if !behind && !conflict {
+            Refused::clear(ctx.conn, &key);
         }
     }
     Ok(())
+}
+
+/// What the check did to one PR: its line when it went through (none when the rebase wrote its own), or the refusal
+/// with its reason.
+struct Did<'a> {
+    key: &'a str,
+    line: Result<Option<String>, String>,
+}
+
+impl Did<'_> {
+    /// Into the actions log. A refusal is counted for Health (`Refused`) until a check goes through.
+    fn said(self, ctx: &mut Ctx) {
+        match self.line {
+            Ok(line) => {
+                Refused::clear(ctx.conn, self.key);
+                if let Some(line) = line {
+                    log::action(&line);
+                }
+            }
+            Err(why) => {
+                Refused::count(ctx.conn, self.key, &why, ctx.now);
+                log::action(&why);
+            }
+        }
+    }
 }

@@ -681,6 +681,12 @@ cut, whole in its hover).
   should win, or the branch moved on GitHub, the card shows a call. Nothing is sent to a session working on something
   else, and your own PRs get no separate suggestion. With **Solve conflicts by itself** on (Settings → Automation, on by
   default) PR Watch presses it for you, once per main and PR head.
+- A PR whose folder holds a stopped rebase of its head stays in **Conflicts with main**, whatever main does next.
+  Its row has no **Rebase now**. A **Rebase now** refused there names the session that holds the PR. With none, it
+  says that no conflict session runs and that **Solve** starts one.
+- PR Watch's own fix session never blocks the conflict session. PR Watch closes it and the conflict session takes
+  the PR. Auto-fix takes its conversation up again later.
+- A rebase or a conflict session refused at two checks in a row is listed in **Health**, with the PR and the reason.
 
 - Its **Copy as prompt** copies the branch's state only: *"Branch behind main: main is at a718468; the branch's base
   is 3f2c1d0."*, and *"Conflicts with main in: ..."* when there are, with the suggested resolution when there is
@@ -701,7 +707,9 @@ ever rebases your own PRs. Turning it on asks first. Turning it off does not.
   Settings → Repos & rules) before it pushes, then pushes with `--force-with-lease`: a push made meanwhile is never
   overwritten.
 - A PR PR Watch's own session is fixing: its worktree moves to the new head, its changes kept, and the session is
-  told. A conflict stays for the session to solve.
+  told. That session never stops the rebase: a rebase stopped in the folder is given up and run again, unless the
+  session has a file of its own staged or unsaved there. A conflict is the conflict session's to solve. A session of
+  yours in the folder still stops the rebase.
 - Each push leaves one comment on the PR, with only what its readers need: what it was rebased on and why, the new
   head and the old one, whether the changes stayed the same (or the files whose patches changed: worth a second
   look), and the check, when one ran:

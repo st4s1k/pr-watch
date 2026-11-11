@@ -115,6 +115,7 @@ mod pushes;
 mod python_gone;
 mod read_pr_head;
 mod read_usage;
+mod rebase_own_session;
 mod rebase_unsaved;
 mod refs_docs_folder;
 mod release_cut;

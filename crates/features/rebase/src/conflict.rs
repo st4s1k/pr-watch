@@ -13,11 +13,12 @@ use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
+use prw_sessions::{owner, record};
 
 use crate::attempt::{self, Attempt};
 use crate::rebase::{self, tools, Ran};
 use crate::start;
-use crate::unsaved;
+use crate::unsaved::{self, Worktree};
 
 /// The job the conflict session runs on `key` (its id), or why none runs.
 fn job_of(ctx: &Ctx, key: &str) -> Result<String, Failure> {
@@ -53,9 +54,7 @@ fn brief(key: &PrKey, base: &str, files: &[String]) -> String {
 pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, String> {
     let job = job_of(ctx, key).map_err(|why| why.line)?;
     let picture = ctx.picture(key).map_err(|why| why.line)?;
-    if let Some(claim) =
-        prw_sessions::owner::held(ctx.conn, state_dir, (key, &picture.ticket, &picture.branch))
-    {
+    if let Some(claim) = owner::held(ctx.conn, state_dir, (key, &picture.ticket, &picture.branch)) {
         return Err(claim);
     }
     let (repo, git, pr) = tools(state_dir, key).map_err(|why| why.line)?;
@@ -92,9 +91,21 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, Strin
         input: &text,
         short: false,
     };
-    match launch::start(state_dir, &job)? {
+    let tree = Worktree { state_dir, pr: &pr };
+    let mut started = launch::start(state_dir, &job)?;
+    if let Started::Has(holder) = &started {
+        if tree.made_way(ctx, holder)? {
+            started = launch::start(state_dir, &job)?;
+        }
+    }
+    let of_conflict = |id: &str| {
+        let found = record::get(ctx.conn, id).ok().flatten();
+        found.is_some_and(|session| session.kind == Kind::Conflict)
+    };
+    match started {
         Started::Started(id) => Ok(format!("the conflict session {id} started")),
-        Started::Has(id) => Ok(format!("{id} holds it already")),
+        Started::Has(id) if of_conflict(&id) => Ok(format!("{id} holds it already")),
+        Started::Has(id) => Err(format!("{id} holds {key}")),
     }
 }
 

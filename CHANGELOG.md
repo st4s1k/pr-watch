@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### PR Watch's own fix session no longer blocks its rebase, and a stopped rebase stays in Conflicts with main
+- **Fixed** A PR behind main is rebased and pushed while PR Watch's own fix session sits in its folder. On a clash
+  the conflict session takes the PR and closes the fix session. Auto-fix takes its conversation up again later.
+- **Fixed** A PR whose folder holds a stopped rebase stays in Conflicts with main when main moves. Its row has no
+  "Rebase now". A refused press names the session that holds the PR, or says "no conflict session runs, Solve
+  starts one".
+- **Fixed** A rebase or a conflict session refused at two checks in a row is listed in Health. The line is under
+  "Refused rebases", with the PR and the reason. A session of yours in the folder still stops the rebase.
+
 ## v1.358.13 · 2026-11-11
 
 ### Settings can be saved while GitHub does not answer

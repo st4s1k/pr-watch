@@ -103,6 +103,17 @@ impl Git {
                 .is_ok_and(|path| dir.join(path).exists())
         })
     }
+
+    /// The head the rebase stopped in the worktree `dir` started from, none while no rebase is stopped there.
+    pub fn rebasing_from(&self, dir: &Path) -> Option<String> {
+        ["rebase-merge/orig-head", "rebase-apply/orig-head"]
+            .iter()
+            .find_map(|name| {
+                let path = self.run(dir, &["rev-parse", "--git-path", name]).ok()?;
+                let head = std::fs::read_to_string(dir.join(path)).ok()?;
+                Some(head.trim().to_string())
+            })
+    }
 }
 
 /// Git's last words, for a line.

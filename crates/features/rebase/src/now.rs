@@ -128,6 +128,11 @@ fn refusal(ctx: &Ctx, state_dir: &Path, key: &str) -> Option<String> {
             )
         })
     };
+    // in Conflicts with main the refusal names who is on the PR
+    let who_is_on = || {
+        let pr: PrKey = key.parse().ok()?;
+        Some((Worktree { state_dir, pr: &pr }).who_is_on(ctx))
+    };
     match state {
         Pr::BehindMain => leftovers(),
         Pr::Staged | Pr::Pushing => Some(staged.into()),
@@ -136,7 +141,10 @@ fn refusal(ctx: &Ctx, state_dir: &Path, key: &str) -> Option<String> {
         other if picture.behind_main => Some(format!(
             "its card is {}, so no rebase can start now: {}",
             ctx.word(other.id()),
-            what_to_press(other)
+            match other {
+                Pr::ConflictsWithMain => who_is_on()?,
+                other => what_to_press(other).into(),
+            }
         )),
         other => Some(format!("not behind main, it is {}", ctx.word(other.id()))),
     }
@@ -146,7 +154,6 @@ fn refusal(ctx: &Ctx, state_dir: &Path, key: &str) -> Option<String> {
 fn what_to_press(state: Pr) -> &'static str {
     match state {
         Pr::Fixing => "wait for its fix session to end, or stop it",
-        Pr::ConflictsWithMain => "its conflict session is on it",
         _ => "wait until it leaves that state",
     }
 }

@@ -146,6 +146,7 @@ prompts-and-skills prw claim-ticket
 prompts-and-skills prw comment
 prompts-and-skills prw comment --folder --reply
 prompts-and-skills prw config
+prompts-and-skills prw config me
 prompts-and-skills prw config repos
 prompts-and-skills prw config services
 prompts-and-skills prw conflicts-call
@@ -206,11 +207,15 @@ prompts-and-skills prw review conflict-end
 prompts-and-skills prw review conflict-end --none
 prompts-and-skills prw review conflict-start
 prompts-and-skills prw review end-pass --head --no-mark
+prompts-and-skills prw review heartbeat
+prompts-and-skills prw review hide
+prompts-and-skills prw review post
 prompts-and-skills prw review release
 prompts-and-skills prw review self-end
 prompts-and-skills prw review self-start
 prompts-and-skills prw review settle
 prompts-and-skills prw review start-pass
+prompts-and-skills prw review tidy
 prompts-and-skills prw sessions
 prompts-and-skills prw step
 prompts-and-skills prw switches

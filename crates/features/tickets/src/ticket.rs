@@ -76,6 +76,11 @@ impl Ticket {
             .is_some_and(|kept| !kept.state.is_empty())
     }
 
+    /// The step is parked: it waits for your call.
+    pub fn is_parked(&self) -> bool {
+        self.kept.as_ref().is_some_and(|kept| kept.parked)
+    }
+
     /// The word the db keeps for its step; empty with none.
     pub fn id(&self) -> &str {
         self.kept.as_ref().map_or("", |kept| kept.state.as_str())

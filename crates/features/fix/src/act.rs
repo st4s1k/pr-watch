@@ -224,6 +224,7 @@ pub fn start(
         ticket: &picture.ticket,
         folder: Some(folder),
         input: &text,
+        short: false,
     };
     match launch::start(state_dir, &job)? {
         Started::Started(id) => {

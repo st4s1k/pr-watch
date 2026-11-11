@@ -55,7 +55,7 @@ pub fn run(
             match member.record.kind {
                 Kind::Review => return Err(usage(format!("{} is a private review, which holds a lock on GitHub: it is never messaged", member.record.id))),
                 Kind::Fix => return Err(usage(format!("{} hears only about its own findings and comments, from PR Watch; ask the story's session, or hand the change through PR Watch", member.record.id))),
-                Kind::Plan | Kind::Build | Kind::Conflict | Kind::Check | Kind::Chat | Kind::Mine => {}
+                Kind::Plan | Kind::Build | Kind::Conflict | Kind::Check | Kind::Chat | Kind::Watch | Kind::Mine => {}
             }
             if member.record.state == "ended" {
                 return Err(usage(format!(

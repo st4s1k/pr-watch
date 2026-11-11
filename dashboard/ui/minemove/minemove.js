@@ -137,7 +137,8 @@ const mineMove = (() => {
     const facts = under ? tellingUi.facts(t, view, said.timed) : [], also = under && tellingUi.also(t), key = keyOf(pr);
     const now = one && html`<div class="mmnow"><p class="mmdoing"><${sessionLink.link} id=${one.who} name=${one.name} words=${one.doing || nowWaits(one)}/>${view.local && html` <button
       type="button" class="linkbtn mmact" title=${TERM.title} onClick=${onTerm}>${TERM.label}</button>`}</p>${
-      one.doing && one.waits && html`<p class="mmaside">${nowWaits(one)}</p>`}</div>`;
+      one.doing && one.waits && html`<p class="mmaside">${nowWaits(one)}</p>`}${
+      one.watch && html`<p class="mmaside">${one.watch}</p>`}</div>`;
     const text = said.words.some(Boolean) || act || said.aside;   // nothing to say: the checklist above has said it
     return html`${now}${text && html`<p class="mmsay">${said.yours && html`<b class="mmyours">Your move:</b> `}<span>${said.words.map(part)}</span>${act && html` <button
       type="button" class="linkbtn mmact" title=${act.title} onClick=${onTerm}>${

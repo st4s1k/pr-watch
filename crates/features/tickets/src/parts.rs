@@ -185,6 +185,7 @@ fn begin_one(
         ticket: &unit,
         folder: Some(folder.into()),
         input: &input,
+        short: false,
     };
     match launch::start(state_dir, &job) {
         Ok(launch::Started::Started(id)) => {

@@ -13,12 +13,14 @@ pub enum Kind {
     Plan,
     Build,
     Chat,
+    /// PR Watch's judge of one stuck session: it reads its watch log and asks for one move (`prw watch`).
+    Watch,
     /// A session of yours on a PR or a ticket: no job of PR Watch's, no guard.
     Mine,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 8] = [
+    pub const ALL: [Kind; 9] = [
         Kind::Review,
         Kind::Fix,
         Kind::Conflict,
@@ -26,6 +28,7 @@ impl Kind {
         Kind::Plan,
         Kind::Build,
         Kind::Chat,
+        Kind::Watch,
         Kind::Mine,
     ];
 
@@ -39,6 +42,7 @@ impl Kind {
             Kind::Plan => "plan",
             Kind::Build => "build",
             Kind::Chat => "chat",
+            Kind::Watch => "watch",
             Kind::Mine => "mine",
         }
     }

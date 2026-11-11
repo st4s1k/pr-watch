@@ -106,6 +106,7 @@ pub fn start_job(state_dir: &Path, args: &Args, kind: &str) -> Reply {
         ticket: flag("--ticket"),
         folder: args.flag("--folder").map(PathBuf::from),
         input: flag("--input"),
+        short: false,
     };
     let started = launch::start(state_dir, &job).map_err(usage)?;
     let (result, id, text) = match &started {

@@ -46,6 +46,7 @@ fn ticket_record(key: &str, repo: &str) -> Record {
         ticket: key,
         folder: None,
         input: "",
+        short: false,
     };
     Record {
         id: job.name(),

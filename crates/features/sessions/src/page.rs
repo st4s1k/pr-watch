@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 use crate::event::cut;
 use crate::listed::{self, Listed};
 use crate::record::{self, Record};
+use crate::watchlog::WatchLog;
 
 /// Rows on a page of the sheet.
 pub const PER_PAGE: usize = 50;
@@ -30,6 +31,7 @@ fn words(kind: Kind) -> (&'static str, &'static str) {
         Kind::Plan => ("plan session", "Planning"),
         Kind::Build => ("build session", "Implementing"),
         Kind::Chat => ("chat", "Chat"),
+        Kind::Watch => ("watch session", "Looking at"),
         Kind::Mine => ("your session", "Yours"),
     }
 }
@@ -171,7 +173,12 @@ pub fn sheet(state_dir: &Path, conn: &Connection, page: usize) -> Result<Value, 
         .iter()
         .map(|record| {
             let held = hosts.iter().any(|host| host["id"] == record.host);
-            of_record(record, held && record.state != "ended")
+            let live = held && record.state != "ended";
+            let mut row = of_record(record, live);
+            if live {
+                row["watchlog"] = json!(WatchLog::read(conn, &record.id).lines());
+            }
+            row
         })
         .collect();
     rows.extend(
@@ -271,10 +278,9 @@ pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), String> {
             continue;
         }
         if record.state != "ended" {
-            lines
-                .entry(record.pr.clone())
-                .or_default()
-                .push(line(&record));
+            let mut one = line(&record);
+            one["watch"] = json!(WatchLog::read(conn, &record.id).newest());
+            lines.entry(record.pr.clone()).or_default().push(one);
         } else if record.kind == Kind::Review {
             past.entry(record.pr.clone())
                 .or_insert_with(|| closed(&record));

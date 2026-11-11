@@ -9,6 +9,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use prw_core::session::client;
+use prw_sessions::pulse::Pulse;
 use prw_sessions::{end, page, view};
 use serde_json::{json, Value};
 use tokio::sync::watch;
@@ -75,7 +76,8 @@ pub async fn end_rogue(app: &App, request: &Value) -> Response {
     }
 }
 
-/// Looks the sessions over every `TICK` until Quit: a record whose host is gone ends, an idle one is closed.
+/// Looks the sessions over every `TICK` until Quit: a record whose host is gone ends, an idle one is closed, and the
+/// session watch takes its minute's turn.
 pub async fn tick(shared: std::sync::Arc<Shared>, mut stop: watch::Receiver<bool>) {
     loop {
         tokio::select! {
@@ -84,7 +86,11 @@ pub async fn tick(shared: std::sync::Arc<Shared>, mut stop: watch::Receiver<bool
         }
         let looking = shared.clone();
         let _ = tokio::task::spawn_blocking(move || {
-            looking.with_db(|db| end::reap(db, &looking.state_dir))
+            looking.with_db(|db| {
+                let reaped = end::reap(db, &looking.state_dir);
+                Pulse::new(db, &looking.state_dir).run();
+                reaped
+            })
         })
         .await;
     }

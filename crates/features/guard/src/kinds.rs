@@ -451,6 +451,22 @@ const CHAT: Spec = Spec {
     resumes: true,
 };
 
+/// The judge PR Watch wakes for one stuck session: it reads that session's watch log and calls one move. The app
+/// makes the move, so the judge gets no change of anything else.
+const WATCH: Spec = Spec {
+    words: &[word(
+        "watch",
+        &["log", "note", "tell", "close", "resume"],
+        "read the stuck session's watch log, then ask for one move: `log <session>`, or `note|tell|close|resume <session> [\"<text>\"]`",
+    )],
+    skills: &["prw-session-watch"],
+    git_writes: &[],
+    gh: &[],
+    builds: false,
+    web: &[],
+    resumes: false,
+};
+
 /// Your own session: no guard runs in it, so its table allows nothing.
 const YOURS: Spec = Spec {
     words: &[],
@@ -472,6 +488,7 @@ pub fn spec(kind: Kind) -> &'static Spec {
         Kind::Plan => &PLAN,
         Kind::Build => &BUILD,
         Kind::Chat => &CHAT,
+        Kind::Watch => &WATCH,
         Kind::Mine => &YOURS,
     }
 }

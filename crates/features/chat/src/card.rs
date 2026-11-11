@@ -44,12 +44,16 @@ fn role(record: &Record, stories: usize) -> String {
     match record.kind {
         Kind::Fix => format!("fix#{}", number_of(record)),
         Kind::Review => format!("review#{}", number_of(record)),
-        Kind::Plan | Kind::Build | Kind::Conflict | Kind::Check | Kind::Chat | Kind::Mine => {
-            match record.repo() {
-                repo if stories > 1 && !repo.is_empty() => format!("story@{repo}"),
-                _ => "story".to_string(),
-            }
-        }
+        Kind::Plan
+        | Kind::Build
+        | Kind::Conflict
+        | Kind::Check
+        | Kind::Chat
+        | Kind::Watch
+        | Kind::Mine => match record.repo() {
+            repo if stories > 1 && !repo.is_empty() => format!("story@{repo}"),
+            _ => "story".to_string(),
+        },
     }
 }
 

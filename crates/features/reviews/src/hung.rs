@@ -10,6 +10,7 @@ use prw_core::wire::{usage, Failure};
 use prw_pr::engine::Ctx;
 use prw_sessions::{end, record};
 
+use crate::goon::Goon;
 use crate::queue::{self, Entry};
 use crate::{act, claim, holds, pass, runs};
 
@@ -25,8 +26,9 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         };
         let idle = pass::session(ctx, &key)?
             .and_then(|id| record::get(ctx.conn, &id).ok().flatten())
-            .is_some_and(|session| session.state == "idle");
-        let late = ctx.now - kept.since - uncounted::since(kept.since, ctx.now) >= seconds;
+            .is_some_and(|session| session.state == "idle")
+            && !Goon::new(ctx, state_dir).holds(&key);
+        let late = uncounted::awake(kept.since, ctx.now) >= seconds;
         if idle || late {
             end_running(ctx, state_dir, &key, ("hung", "app"))?;
             let head = ended_head(ctx, &key)?;

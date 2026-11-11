@@ -169,11 +169,12 @@ pub fn db(state_dir: &Path) -> PathBuf {
 
 /// The skills only the sessions PR Watch starts load: not linked into `~/.claude/skills`, they reach those sessions
 /// through the plugin folder `session_skills`.
-pub const SESSION_ONLY: [&str; 4] = [
+pub const SESSION_ONLY: [&str; 5] = [
     "prw-pr-check",
     "prw-pr-conflict",
     "prw-pr-fix",
     "prw-pr-implement",
+    "prw-session-watch",
 ];
 
 /// The plugin folder of the session-only skills (`skills/<name>` links to the copies); a session gets it with

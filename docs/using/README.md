@@ -255,8 +255,9 @@ The PRs, Repos and Recent blur only when something is wrong, and a line over the
 - **The dashboard is restarting…**; after 30 s **The dashboard stopped** (in the app, **Open the log**).
 - **Updating to v1.2.3**: the app restarts by itself to finish.
 - **The page could not start: …**, with **Reload**: the page met an error before its first data, or had none 10 s
-  after it opened. The error is also in Errors. In the app, a page that has no data 15 s after it loads is loaded once
-  more; if that fails too, the window says what is wrong, with **Reload** and **Open Errors** (the records as text).
+  after it opened. The error is also in Errors. In the app, a page that has no data 15 s after it loads, while its
+  window shows, is loaded once more; if that fails too, the window says what is wrong, with **Reload** and **Open
+  Errors** (the records as text).
 
 It goes the moment fresh data comes. The header, the controls and the tabs stay usable meanwhile. When GitHub fails,
 the cards stay as they were, greyed, "as of 14:01", also after the dashboard restarts. Before the first check there

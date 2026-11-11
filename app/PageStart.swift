@@ -1,8 +1,9 @@
 // A dashboard page that never starts says so, in the window. The page tells the app when it has its first data
 // ("page-started", dashboard/startguard.js) or what stopped it ({pageFailed: …}). None 15 s after a load, while the
-// window shows, the app loads it once more from the server's current address (prw serve again: it reuses a dashboard
-// only when that one runs the code on disk); if that does not start either, the window says what is wrong, with
-// Reload and Open Errors (the records as text, in the window), and the app leaves one record in Errors.
+// window shows (not closed, minimised or covered: what the page calls shown), the app loads it once more from the
+// server's current address (prw serve again: it reuses a dashboard only when that one runs the code on disk); if that
+// does not start either, the window says what is wrong, with Reload and Open Errors (the records as text, in the
+// window), and the app leaves one record in Errors.
 import AppKit
 import WebKit
 
@@ -39,7 +40,8 @@ extension AppDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + PageWatch.wait) { [weak self] in
             guard let self = self, self.pageWatch.load == load, !self.pageWatch.started,
                   !self.quitting, !self.uninstalling, !self.uninstalled else { return }
-            if !self.window.isVisible { self.awaitStart(load); return }   // hidden: it counts once the window shows
+            // hidden or covered, as the page's own count (document.hidden, startguard.js): it counts once the window shows
+            if !self.window.occlusionState.contains(.visible) { self.awaitStart(load); return }
             if self.pageWatch.reloaded { self.showPageProblem() } else { self.reloadFromServer() }
         }
     }

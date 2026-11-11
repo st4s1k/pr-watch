@@ -20,7 +20,7 @@ use prw_core::here::Here;
 
 pub use apply::{apply, merge_installed};
 pub use auto::{auto, tick};
-pub use look::{check, look_now, status};
+pub use look::{check, look_now, status, Saved};
 pub use whatsnew::answer as whatsnew;
 
 /// True when this copy is the desktop app: after an update `prw serve` ends and starts again from the new app.

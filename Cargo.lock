@@ -1912,7 +1912,6 @@ dependencies = [
  "prw-loop",
  "prw-pr",
  "prw-sessions",
- "prw-updates",
  "rusqlite",
  "serde_json",
 ]

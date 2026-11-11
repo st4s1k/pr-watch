@@ -319,6 +319,21 @@ pub fn status(state_dir: &Path) -> Value {
     info
 }
 
+/// The state folder's saved look, as Health reads it.
+pub struct Saved<'a>(pub &'a Path);
+
+impl Saved<'_> {
+    /// What Health says of the last look: only a look that was made and failed is a warning; a copy that is neither the
+    /// app nor a checkout made none.
+    pub fn failure(&self) -> Option<String> {
+        let status = status(self.0);
+        status["error"]
+            .as_str()
+            .filter(|_| status["checkedAt"].is_string())
+            .map(|why| format!("the last look failed: {why}"))
+    }
+}
+
 /// Why a release that Check for updates found (auto-update on) cannot install at once, or None.
 fn not_now(state_dir: &Path, info: &Value) -> Option<String> {
     if lock::held(state_dir) {

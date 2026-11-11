@@ -26,7 +26,11 @@ fn line(id: &str, name: &str, fix: &'static str) -> Line {
 
 /// The lines for the state folder, given what the checks found. A login or repo line is left out when what it
 /// stands on failed (no gh, no login on its host): it would say "ok" for something nobody looked at.
-pub fn listed(state_dir: &Path, problems: &[Problem]) -> Vec<Line> {
+pub fn listed(
+    state_dir: &Path,
+    problems: &[Problem],
+    update_warning: crate::UpdateWarning,
+) -> Vec<Line> {
     let found = |id: &str| problems.iter().any(|p| p.id == id);
     let mut lines = vec![line("config", "Config", crate::fix_of("config"))];
     if !problems.iter().any(|p| p.rule() == "gh") {
@@ -65,12 +69,7 @@ pub fn listed(state_dir: &Path, problems: &[Problem]) -> Vec<Line> {
         ));
     }
     let mut updates = line("updates", "Updates", "Check for updates looks now.");
-    // Only a look that was made and failed is a warning; a copy that is neither the app nor a checkout made none.
-    let status = prw_updates::status(state_dir);
-    updates.warning = status["error"]
-        .as_str()
-        .filter(|_| status["checkedAt"].is_string())
-        .map(|why| format!("the last look failed: {why}"));
+    updates.warning = update_warning(state_dir);
     lines.push(updates);
     lines
 }

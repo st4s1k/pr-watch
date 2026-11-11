@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Claude sessions of PR Watch send no usage data
+
+- **Changed** Nothing changes on screen, and there is no setting for it. Every `claude` PR Watch starts now runs
+  with `DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING`, `DISABLE_FEEDBACK_COMMAND`, `DISABLE_BUG_COMMAND`,
+  `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY` and `DO_NOT_TRACK` set to `1`.
+- **Added** Five tests check this for the session host, a one-off turn, the messenger, the login check and the ticket
+  board install.
+
 ## v1.347.0 · 2026-11-11
 
 ### Session watch: reviews keep going, parks count awake time, stuck sessions are watched

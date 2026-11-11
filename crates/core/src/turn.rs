@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use crate::process::{self, Failed};
 use crate::programs;
+use crate::session::env;
 
 /// What a one-off turn may use: read, never write; the Skill tool so your instructions' skills load.
 pub const TOOLS: [&str; 4] = ["Read", "Glob", "Grep", "Skill"];
@@ -27,7 +28,7 @@ pub fn ask(turn: &Turn) -> Result<String, String> {
     let claude = programs::find("claude").ok_or("Claude Code was not found")?;
     let tools = TOOLS.join(",");
     let mut command = Command::new(claude);
-    command
+    env::quiet(&mut command)
         .args(["-p", turn.prompt, "--name", turn.name, "--tools", &tools])
         .arg("--allowedTools")
         .args(TOOLS)

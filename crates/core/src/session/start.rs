@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use super::client;
+use super::{client, env};
 
 /// What a session is for, as `prw sessions` shows it.
 #[derive(Default)]
@@ -41,6 +41,7 @@ pub fn run(
         return Err(format!("session {id} is running"));
     }
     let mut host = Command::new(host_exe(state_dir)?);
+    env::quiet(&mut host);
     host.arg(id)
         .args(["--state-dir"])
         .arg(state_dir)

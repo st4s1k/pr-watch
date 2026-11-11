@@ -239,3 +239,11 @@ fn after_the_take_the_fix_session_owns_it_and_the_70_minutes_count_from_the_take
     check(&w, T81);
     assert!(parked(&w));
 }
+
+#[test]
+fn the_messenger_starts_claude_with_telemetry_off() {
+    let (w, _, _) = held("idle");
+    check(&w, T0);
+    assert_eq!(sent(&w).len(), 1, "the messenger ran");
+    assert!(common::quiet_starts(&w.s) >= 1);
+}

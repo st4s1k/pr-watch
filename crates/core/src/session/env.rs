@@ -34,6 +34,22 @@ pub const MARKS: [&str; 14] = [
     "TMUX_PANE",
 ];
 
+/// What keeps Claude Code from sending usage data, error reports or survey answers. Every `claude` PR Watch starts gets
+/// these; no setting turns them off.
+pub const QUIET: [(&str, &str); 6] = [
+    ("DISABLE_TELEMETRY", "1"),
+    ("DISABLE_ERROR_REPORTING", "1"),
+    ("DISABLE_FEEDBACK_COMMAND", "1"),
+    ("DISABLE_BUG_COMMAND", "1"),
+    ("CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY", "1"),
+    ("DO_NOT_TRACK", "1"),
+];
+
+/// `command` with the `QUIET` variables set.
+pub fn quiet(command: &mut Command) -> &mut Command {
+    command.envs(QUIET)
+}
+
 /// A new Claude Code session id: a random UUID (version 4).
 pub fn new_claude_id() -> Result<String, String> {
     let mut bytes = [0u8; 16];

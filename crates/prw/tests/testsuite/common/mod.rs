@@ -215,3 +215,21 @@ pub fn tag_env<'a>(args: &'a std::path::Path, log: &'a std::path::Path) -> [(&'a
         ("FAKE_DOCKER_HOST", DOCKER),
     ]
 }
+
+/// The `claude` starts the fake logged in this sandbox's HOME: how many, and each with all six telemetry variables
+/// at "1" (a start missing one fails here).
+pub fn quiet_starts(s: &Sandbox) -> usize {
+    let text = std::fs::read_to_string(s.home().join("claude-starts.jsonl")).unwrap_or_default();
+    let starts: Vec<Value> = text
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("a start line"))
+        .collect();
+    for start in &starts {
+        let env = start["env"].as_object().expect("an env");
+        assert_eq!(env.len(), 6, "{start}");
+        for (name, value) in env {
+            assert_eq!(value, "1", "{name} in {start}");
+        }
+    }
+    starts.len()
+}

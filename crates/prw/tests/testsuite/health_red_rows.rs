@@ -115,3 +115,10 @@ fn a_server_started_from_a_deleted_folder_moves_to_its_own_folder_at_start() {
         "its folder: {said:?}"
     );
 }
+
+#[test]
+fn the_login_check_starts_claude_with_telemetry_off() {
+    let s = setup();
+    s.prw(&["health", "--json"]);
+    assert!(crate::common::quiet_starts(&s) >= 1, "the login check ran");
+}

@@ -54,7 +54,8 @@ pub fn send(state_dir: &Path, to: &Listed, text: &str) -> Result<(), String> {
         return Err(format!("{} takes no session messages", to.name));
     }
     let mut run = Command::new(env::claude()?);
-    run.current_dir(state_dir)
+    env::quiet(&mut run)
+        .current_dir(state_dir)
         .args(["-p", &prompt(to, text), "--name"])
         .arg(format!("PR Watch · to {}", to.name))
         .args([

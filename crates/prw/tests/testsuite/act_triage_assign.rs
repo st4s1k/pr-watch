@@ -219,3 +219,12 @@ fn an_answer_that_does_not_read_is_unsure_and_a_failed_write_is_in_errors_and_tr
     );
     assert_eq!(turns(&w).len(), 1);
 }
+
+#[test]
+fn the_sorting_turn_starts_claude_with_telemetry_off() {
+    let jira = jira(&[unassigned("API-11")], &routes());
+    let w = world(&jira);
+    check(&w, SAID);
+    assert!(!turns(&w).is_empty(), "a turn was asked");
+    assert!(common::quiet_starts(&w.s) >= 1);
+}

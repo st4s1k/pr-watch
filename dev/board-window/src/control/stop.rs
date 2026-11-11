@@ -13,7 +13,7 @@ use super::runners::{
     runners, BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, REFACTOR2, RESTART, STOP, TESTFIX, TESTS, TOOLS, WATCHDOG,
 };
 use super::start::STOPPED;
-use super::{lines, refused, World};
+use super::{lines, refused, stops_now, World};
 use crate::cmds::files;
 use crate::cmds::told::Told;
 use jiff::Zoned;
@@ -83,11 +83,6 @@ pub(crate) fn stop_all(w: &World, how: &str) -> Told {
     }
     let way = if how == "now" { "now" } else { "after the current items" };
     lines(&[format!("stopping {way} (state/STOPPED)")])
-}
-
-/// Whether the record asks Stop now: its first line is "<time> now" (after the current items: "<time> after")
-fn stops_now(text: &str) -> bool {
-    text.lines().next().and_then(|l| l.strip_suffix(" now")).is_some_and(|time| !time.contains(' '))
 }
 
 /// What Stop now lets finish: a push or release (the ship lock), a tools merge (its land lock)

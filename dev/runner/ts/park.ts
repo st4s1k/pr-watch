@@ -1,7 +1,8 @@
 // An item out of the queue (it was run-queue.sh's park): its file moves to dev/queue/parked/<lane>/ with the why, its
 // build is kept at refs/parked/<slug>, and the queue goes on. The last shipped sha is main's head, so the next item
 // moves onto it. Its move is made under the ship lock. Pure: the runner's world comes in as a ParkWorld, the real one in
-// shipworld.mjs.
+// shipworld.mjs. The ship and the loops call this one; `run-queue.sh park` runs Rust's copy (board-window/src/ship/park.rs):
+// change both or neither.
 import type { PushWorld } from './push.ts'
 import { short } from './names.ts'
 

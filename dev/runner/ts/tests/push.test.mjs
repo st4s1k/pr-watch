@@ -5,7 +5,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { pushAndRelease, pushOnly, pushWait, releaseAgain } from '../push.ts'
+import { pushAndRelease, pushOnly, pushWait } from '../push.ts'
 import { FIX, SHIP, shipKit } from './shipkit.mjs'
 
 test('main did not move: pushed, its sha the last shipped, then released, all under the ship lock', async () => {
@@ -60,13 +60,6 @@ test('a testfix push cuts nothing and says pushed only', async () => {
   assert.equal(w.kind, 'patch')
   assert.ok(!w.steps.some((s) => s.startsWith('cut')))
   assert.deepEqual(w.said, ['  pushed item to main'])
-})
-
-test('a release cut again holds the ship lock for that, in its words', () => {
-  const w = shipKit()
-  releaseAgain(w)
-  assert.deepEqual(w.steps, ['hold', 'fetch', 'cut v1.3.0 at main0', 'let go'])
-  assert.deepEqual(w.holds, [{ what: 'release again', next: 'releases main again' }])
 })
 
 test('main moved: replayed over it in ../pr-watch-work/ship, and that sha pushed', async () => {

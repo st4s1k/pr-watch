@@ -26,7 +26,7 @@ pub(crate) fn title_of_text(text: &str) -> String {
 }
 
 /// The part of a title a plan file's name has (names.ts's slugOf)
-pub(super) fn slug_of(title: &str) -> String {
+pub(crate) fn slug_of(title: &str) -> String {
     let lower = title.to_lowercase();
     let mut out = String::new();
     for c in lower.chars() {

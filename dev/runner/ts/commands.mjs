@@ -1,6 +1,6 @@
 // run-queue.sh's commands, by node (run-queue.sh and runner/tools-runner.sh hand their arguments to cli.mjs): the
 // switches node keeps (control.ts), the watchdog (watchdog.ts), the loops (the health loop is Rust's), and
-// the shipping by hand. Each: its arguments as its usage says them (<needed>, [not needed]); run gives its exit
+// the shipping by hand (`park` and `release` are Rust's: board-window/src/ship/). Each: its arguments as its usage says them (<needed>, [not needed]); run gives its exit
 // status (none: 0). What each does: its help.
 import { writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
@@ -13,8 +13,7 @@ import { errorsLoop } from './errorsloop.ts'
 import { errorsWorld } from './errorsworld.mjs'
 import * as queuedir from './queuedir.mjs'
 import { fixByHand } from './fix.ts'
-import { park } from './park.ts'
-import { pushAndRelease, releaseAgain } from './push.ts'
+import { pushAndRelease } from './push.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { ship } from './ship.ts'
 import { markPushedIn } from './shipmark.ts'
@@ -56,9 +55,6 @@ export const COMMANDS = {
       if (end) writeFileSync(end, how + '\n')
       return EXIT[how]
     } },
-  park: { args: '<sha|-> <why> [title] [app|bugs|tests|tools]',
-    help: "an item out of the queue: its file moves to dev/queue/parked/<lane>/ with the why, its build is kept at refs/parked/<slug>,\nand the queue goes on. The lane is the queue folder of the board's row.",
-    run: ([sha, why, title = '', lane = '']) => (park(shipWorld(f, '', lane), sha, why, title) ? 0 : 1) },
   push: { args: '<sha>',
     help: "the doctor's push: that commit pushed to main and released; the item in flight leaves its queue too.",
     run: async ([sha]) => {
@@ -67,8 +63,6 @@ export const COMMANDS = {
       markPushedIn([w, ...queuedir.LANES.map((folder) => shipWorld(f, '', folder))], sha)   // any lane's queue
       return 0
     } },
-  release: by("main's head cut as the next release (the watchdog, once a doctor fixed a failed one).",
-    () => releaseAgain(shipWorld(f))),
   fix: { args: '<sha> <failing log>',
     help: 'one fix session on a commit whose full suite failed, in the fix folder; READY ships the fixed commit, then the loop goes on.',
     run: ([sha, log]) => fixByHand({ fix: f.fix, fixTree: (s) => shipWorld(f).fixTree(s),

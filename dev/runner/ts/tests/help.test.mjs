@@ -49,7 +49,7 @@ test('help lists every command, part and tool', async () => {
 })
 
 test('<name> --help prints that one alone', () => {
-  for (const [name, other] of [['park', 'run-queue.sh push'], ['groom', 'run-queue.sh queue-add']]) {
+  for (const [name, other] of [['push', 'run-queue.sh ship'], ['groom', 'run-queue.sh queue-add']]) {
     const ran = cli(name, '--help')
     assert.equal(ran.status, 0, name)
     assert.ok(ran.stdout.startsWith(`run-queue.sh ${name}`), name)

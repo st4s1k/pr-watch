@@ -8,7 +8,8 @@
 // `groom` (groom.rs) and `docsweep` (docsweep/) run here for their list and record verbs; the verbs that start a session go back to
 // run-queue.sh. The runners' switches (control/: pause, resume, pause-at, status, start-<runner>, stop-<runner>, start-tests,
 // stop-tests, stop-errors, unwatch), the starts (start, boot, restart, restart-wait) and the Stop (stop, stop-all, stop-wait) run here whole, as do the health loop (health-loop), the lock on origin (origin-lock take) and `health` (control/health.rs).
-// `vip` and `unvip` (queue/vip.rs) and `part-built` (partbuilt.rs) run here whole too (part 6, the first slice). Any other command is run-queue.sh's, which node runs.
+// `vip` and `unvip` (queue/vip.rs) and `part-built` (partbuilt.rs) run here whole too (part 6, the first slice), as do `park` and `release`
+// (ship/, the second slice). Any other command is run-queue.sh's, which node runs.
 pub mod buildcost;
 pub mod devsetup;
 pub mod docsweep;
@@ -115,6 +116,8 @@ const HELP: &[(&str, &str, &str)] = &[
     ("vip", "<queue|bugs|testfix|tools|refactor> <item name or title start>", "mark an item VIP: it builds first in its lane, in the order marked, past the usage gate and the Bugs wait only.\nPause, Pause here and Stop still hold it."),
     ("unvip", "<queue|bugs|testfix|tools|refactor> <item name or title start>", "take the VIP mark off an item."),
     ("part-built", "<N> <words>", "a fold's build says it finished part N: one line in the lane's log, \"part N of M built: <words>\" (M: the fold's part files).\nExit 1 when the lane builds no fold or N is out of range."),
+    ("park", "<sha|-> <why> [title] [app|bugs|tests|tools]", "an item out of the queue: its file moves to dev/queue/parked/<lane>/ with the why, its build is kept at refs/parked/<slug>,\nand the queue goes on. The lane is the queue folder of the board's row."),
+    ("release", "", "main's head cut as the next release (the watchdog, once a doctor fixed a failed one)."),
     ("queuedir", "<ensure|sync|done|fold|drop|remove|replace|replace-part|drop-part|park|parkinbox|retry|pin|unpark|later|move|queue-it> ...", "the queue folder by hand and for the runner, one commit on branch queue pushed at once: ensure (the worktree there), sync (files written by hand committed, the branch pulled and pushed), done <lane> <name> <sha>, fold <lane> <size> <title> <id> <id>..., drop <lane> <name> <why>, remove <lane> <name> <word>, replace <lane> <name> <file> [sha], replace-part <lane> <name> <part> <file>, drop-part <lane> <name> <part> <why>, park|retry|pin|later <lane> <name> <why>, parkinbox <title> <why>, unpark|queue-it <lane> <name>, move <lane> <name> <to lane>. Exit 0 when the change is on origin, 1 when refused or not pushed; a wrong call says each form."),
 ];
 
@@ -145,6 +148,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "target-sweep" => targetsweep::run(tools, rest),
         "test-sweep" => testsweep::run(tools, rest),
         "vip" | "unvip" => told::press(crate::queue::vip::main(tools, args)),
+        "park" => crate::ship::park::press(tools, rest),
         n if control::NAMES.contains(&n) => control::press(tools, args, board),
         _ => return None,
     })
@@ -219,6 +223,8 @@ pub fn main(args: &[String]) -> i32 {
         "inbox-take" => return inboxtake::main(&tools, &args[1..]),
         "vip" | "unvip" => return told::print(crate::queue::vip::main(&tools, args)), // 2 a wrong call, no such item, or no mark to take off
         "part-built" => return partbuilt::main(&tools, &args[1..]), // 1 no fold or a wrong N
+        "park" => return crate::ship::park::main(&tools, &args[1..]), // 1 no item, 2 a wrong call
+        "release" => return crate::ship::release::main(&tools, &args[1..]), // 0 whatever the cut did: queue.log says
         "groom" if verb(&groom::VERBS) => return groom::main(&tools, &args[1..]), // 1 refused or no such item; the verbs that start a session are node's
         "docsweep" if verb(&docsweep::VERBS) => return docsweep::main(&tools, &args[1..]),
         _ => {}

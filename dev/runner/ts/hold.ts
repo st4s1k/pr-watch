@@ -4,7 +4,8 @@
 // queue.log what for, and nothing more until it has the lock unless another took it meanwhile (the maintainer,
 // 2026-10-12, on a runner that waited and said nothing: "would be nice to know why"). While stopping now none is
 // taken: a step under way finishes, then the stop ends everything (board-window/src/control/stop.rs). Pure: the lock's world comes in as a
-// LockWorld, the real one in lockworld.mjs.
+// LockWorld, the real one in lockworld.mjs. Rust has a copy for its park and release (board-window/src/ship/hold.rs): change
+// both or neither.
 import { stopsNow, type WaitsWorld } from './waits.ts'
 
 export const LOOK = 5                               // seconds between two tries

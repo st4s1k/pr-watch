@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A conflict session no longer hears the PR's findings
+
+- **Fixed** A conflict session and a failing-check session are no longer told the PR's findings, comments or
+  failing checks. They went to it since v1.358.14, when the conflict session became the PR's only session. It
+  could not fix them: `prw pr-edit` is not one of its words.
+- **Fixed** The fix session starts at the first check after the conflict session ended, and it hears the open work.
+  While the conflict session lives, no fix session starts beside it.
+- **Changed** Send on a PR with only a conflict session or a failing-check session says there is no session to tell.
+
 ## v1.358.16 · 2026-11-11
 
 ### A ticket nobody finishes leaves Finishing for Over, and Give back counts only an open PR

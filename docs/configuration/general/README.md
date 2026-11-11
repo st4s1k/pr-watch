@@ -16,7 +16,7 @@ Key `title`, default `PR watch`.
 
 ### Theme
 
-How the dashboard, the menu-bar panel and the setup look. Pick a family's tile: Plain, GitHub, Spring, Ocean
+How the dashboard, the menu-bar panel and the setup look. Pick a family's wide tile, three to a line: Plain, GitHub, Spring, Ocean
 Breeze, Cosmic or Steampunk. Then pick its **Mode**: Light, Dark or Auto, the ones it has. **Auto** shows the family's
 Light by day and its Dark by night, as macOS switches. The default is Plain · Auto. The menu-bar icon follows the menu
 bar, never the theme.

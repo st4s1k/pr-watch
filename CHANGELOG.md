@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A review session reads the step files of its own skill
+
+- **Fixed** A review session now reads the step files of `prw-pr-review` in `references/`. Before, the guard refused
+  every one, and each review ran from `SKILL.md` alone.
+- **Changed** Every session kind may read the folder of each skill its kind lists, in `~/.claude/skills/<name>` and in
+  the state folder's `skills/<name>`. A skill that gains step files later needs no new line.
+
 ## v1.357.0 · 2026-11-11
 
 ### A reference may be a folder with no git

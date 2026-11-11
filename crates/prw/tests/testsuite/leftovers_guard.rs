@@ -163,3 +163,63 @@ fn a_gh_api_read_with_a_pipe_in_its_quoted_filter_is_one_command_and_a_dollar_in
         dollar.err
     );
 }
+
+#[test]
+fn a_review_reads_the_step_files_of_a_skill_it_lists_through_the_link_and_the_copy_and_nothing_else_of_the_config(
+) {
+    let (s, folder) = world();
+    let skills = s.home().join(".claude/skills");
+    let copy = s.state().join("skills/prw-pr-review");
+    let app = s.root().join("app/prw-pr-review");
+    for dir in [&skills, &copy.join("references"), &app.join("references")] {
+        fs::create_dir_all(dir).unwrap();
+    }
+    for step in [
+        copy.join("references/pass.md"),
+        app.join("references/pass.md"),
+    ] {
+        fs::write(step, "steps").unwrap();
+    }
+    fs::write(skills.join("../settings.json"), "{}").unwrap();
+    std::os::unix::fs::symlink(&app, skills.join("prw-pr-review")).unwrap();
+    let read = [
+        format!("{}/prw-pr-review", skills.display()),
+        copy.display().to_string(),
+    ];
+    let guard = json!({"kind": "review", "folders": [folder], "read": read}).to_string();
+    let apart = tempfile_free(&s);
+    let run = |tool: &str, input: serde_json::Value| {
+        let call = json!({"tool_name": tool, "tool_input": input, "cwd": folder});
+        s.prw_with(
+            &[("TMPDIR", apart.as_str())],
+            &call.to_string(),
+            &["guard", &guard],
+        )
+    };
+    let linked = skills.join("prw-pr-review/references/pass.md");
+    let copied = copy.join("references/pass.md");
+    for path in [&linked, &copied] {
+        let path = path.display().to_string();
+        let read = run("Read", json!({"file_path": path}));
+        assert_eq!(read.code, 0, "{}", read.err);
+        let cat = run("Bash", json!({"command": format!("cat {path}")}));
+        assert_eq!(cat.code, 0, "{}", cat.err);
+    }
+    let settings = skills.join("../settings.json").display().to_string();
+    let other = skills.join("prw-tests/SKILL.md").display().to_string();
+    for outside in [&settings, &other] {
+        assert!(
+            refused(&run("Read", json!({"file_path": outside}))),
+            "{outside}"
+        );
+        assert!(
+            refused(&run("Bash", json!({"command": format!("cat {outside}")}))),
+            "{outside}"
+        );
+    }
+    let write = run(
+        "Write",
+        json!({"file_path": linked.display().to_string(), "content": "x"}),
+    );
+    assert!(refused(&write));
+}

@@ -21,6 +21,7 @@ mod screen;
 mod sections;
 mod settings;
 mod setup;
+mod sure;
 mod table;
 mod templates;
 mod themes;

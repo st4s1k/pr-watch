@@ -60,6 +60,8 @@
   buttons("[data-leave-save]").addEventListener("click", () => {
     const save = document.querySelector('main button[id^="save-"]');
     if (!save) return go();
+    // Save asks its own question first (Auto-merge turned on): that one takes over, and the page stays
+    if (save.hasAttribute("hx-confirm")) { leave.close(); save.click(); return; }
     // Save is the sheet's own, with its checks: on its answer, a section with nothing wrong goes on, else it stays
     document.addEventListener("htmx:afterSettle", () => {
       if (!document.querySelector("main .field.bad, main .problems:not([hidden])")) go();

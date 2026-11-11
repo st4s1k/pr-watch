@@ -53,6 +53,7 @@ mod textpass;
 mod ticketprint;
 mod time;
 mod view;
+mod wrongs;
 
 use prw_core::pass::{def, Pass};
 use prw_core::table::{build, First, Move, Registry, TableDef, Who};

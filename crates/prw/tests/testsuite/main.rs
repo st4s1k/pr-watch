@@ -111,6 +111,7 @@ mod pr_reopened;
 mod pr_state;
 mod pr_type;
 mod push_local;
+mod push_moved_mergeable;
 mod push_refused;
 mod pushes;
 mod python_gone;

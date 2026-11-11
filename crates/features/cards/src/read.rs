@@ -148,9 +148,10 @@ impl Card {
 
     /// The review's own findings with no mark (open, asked, debating, agreed, your call): the merge waits on each.
     pub fn unsettled(&self) -> u32 {
-        let own = self.items.iter().filter(|item| {
-            item.kind == "finding" && prw_pr::items::mark_of(&item.state).is_empty()
-        });
+        let own = self
+            .items
+            .iter()
+            .filter(|item| holds(item) && prw_pr::items::mark_of(&item.state).is_empty());
         self.pic.findings + u32::try_from(own.count()).unwrap_or(u32::MAX)
     }
 
@@ -160,7 +161,7 @@ impl Card {
         let for_you = self
             .items
             .iter()
-            .filter(|item| item.kind == "finding" && item.state == "your_call")
+            .filter(|item| holds(item) && item.state == "your_call")
             .count();
         self.unsettled() - u32::try_from(for_you).unwrap_or(0)
     }
@@ -184,6 +185,11 @@ impl Card {
 
 /// How many fix sessions PR Watch started for the PR's latest fix job (its id is `fix-<key>-<version>`; Your call runs
 /// no job, so the note is found by the key); None before it started one.
+/// A finding that holds the merge and the approval: any but one Already there (on a line the PR did not change).
+fn holds(item: &Item) -> bool {
+    item.kind == "finding" && item.detail["existing"] != true
+}
+
 fn fix_starts(conn: &prw_core::store::Connection, key: &str) -> Result<Option<u32>, Failure> {
     let under = format!("fix-{key}-");
     Ok(keep::notes_under(conn, FIX_STARTED, &under)?

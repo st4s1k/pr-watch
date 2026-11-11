@@ -15,15 +15,28 @@ pub struct Thread {
 }
 
 impl Thread {
+    /// What a comment on a line the PR did not change starts with.
+    pub const EXISTING: &str = "Already there: ";
+
+    /// The first comment of each open thread that `me` began.
+    fn open_of<'a>(threads: &'a [Thread], me: &'a str) -> impl Iterator<Item = &'a str> {
+        threads
+            .iter()
+            .filter(|thread| thread.resolved_by.is_none())
+            .filter_map(|thread| thread.comments.first())
+            .filter(move |(author, _)| author == me)
+            .map(|(_, body)| body.as_str())
+    }
+
     /// Whether a thread that `me` began is still open.
     pub fn any_open(threads: &[Thread], me: &str) -> bool {
-        threads.iter().any(|thread| {
-            thread.resolved_by.is_none()
-                && thread
-                    .comments
-                    .first()
-                    .is_some_and(|(author, _)| author == me)
-        })
+        Self::open_of(threads, me).next().is_some()
+    }
+
+    /// Whether `me` began open threads and every one of them says Already there.
+    pub fn only_existing(threads: &[Thread], me: &str) -> bool {
+        Self::any_open(threads, me)
+            && Self::open_of(threads, me).all(|body| body.starts_with(Self::EXISTING))
     }
 }
 

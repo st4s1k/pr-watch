@@ -33,6 +33,28 @@ const REPO_OFF_OVER_ON: &str = r#"{"me": "me", "review_level": "full", "auto_app
     "repos": [{"repo": "acme/orders", "name": "orders", "auto_approve": false}]}"#;
 
 fn world(s: &Sandbox) {
+    world_with(s, no_threads());
+}
+
+/// The PR's review threads as GitHub answers them, `bodies` each opened by `me`.
+fn threads_of_me(bodies: &[&str]) -> Value {
+    let nodes: Vec<Value> = bodies
+        .iter()
+        .enumerate()
+        .map(|(n, body)| {
+            json!({"id": format!("t{n}"), "isResolved": false, "isOutdated": false, "path": "src/a.rs",
+                "line": 4, "comments": {"nodes": [{"author": {"login": "me"}, "body": body}]}})
+        })
+        .collect();
+    answer(
+        &["api", "graphql"],
+        &["reviewThreads(first: 100)"],
+        json!({"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": nodes}}}}})
+            .to_string(),
+    )
+}
+
+fn world_with(s: &Sandbox, threads: Value) {
     s.world(
         &json!({"answers": [
             answer(&["api", "repos/acme/orders/pulls/301"], &[], "open\th301\tann\tmain\n".into()),
@@ -42,7 +64,7 @@ fn world(s: &Sandbox) {
             answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}".into()),
             answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}".into()),
             answer(&["api", "repos/acme/orders/issues/301/comments"], &[], "7001\n".into()),
-            no_threads(),
+            threads,
         ]})
         .to_string(),
     );
@@ -338,4 +360,62 @@ fn two_inline_comments_with_helm_braces_go_up_each_whole() {
     ] {
         assert!(post.contains(want), "{want} missing in {post}");
     }
+}
+
+fn request_under(bodies: &[&str]) -> (Run, Vec<String>) {
+    let s = Sandbox::new(PRW);
+    s.config(FULL_MANUAL);
+    world_with(&s, threads_of_me(bodies));
+    started(&s);
+    let done = end(&s, "request");
+    let all = posts(&s);
+    (done, all)
+}
+
+#[test]
+fn request_is_refused_when_every_open_finding_is_already_there() {
+    let (done, all) = request_under(&["Already there: Rename this."]);
+    assert_eq!(done.code, 1, "{}", done.out);
+    assert!(done.err.contains("Already there"), "{}", done.err);
+    assert_eq!(count(&all, "event=DISMISS"), 0, "{all:?}");
+}
+
+#[test]
+fn request_stands_for_a_finding_on_a_changed_line() {
+    let (done, _) = request_under(&["Rename this."]);
+    assert_eq!(done.code, 0, "{}", done.err);
+}
+
+#[test]
+fn request_stands_with_one_finding_of_each_kind() {
+    let (done, _) = request_under(&["Already there: Old.", "Rename this."]);
+    assert_eq!(done.code, 0, "{}", done.err);
+}
+
+#[test]
+fn post_writes_already_there_in_front_of_an_existing_comment() {
+    let s = Sandbox::new(PRW);
+    s.config(COMMENTS_ONLY);
+    world(&s);
+    started(&s);
+    let file = s.home().join("findings.json");
+    let review = json!({"body": "", "comments": [
+        {"path": "src/a.rs", "line": 4, "body": "Old bug.", "existing": true},
+        {"path": "src/b.rs", "line": 9, "body": "New bug."},
+    ]});
+    std::fs::write(&file, review.to_string()).unwrap();
+    let done = prw(
+        &s,
+        &["review", "post", "orders", "301", file.to_str().unwrap()],
+    );
+    assert_eq!(done.code, 0, "{}", done.err);
+    let post = posts(&s)
+        .into_iter()
+        .find(|call| call.contains("Old bug"))
+        .unwrap();
+    assert!(
+        post.contains("comments[0][body]=Already there: Old bug."),
+        "{post}"
+    );
+    assert!(post.contains("comments[1][body]=New bug."), "{post}");
 }

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A finding on code the PR did not change says Already there
+
+- **Changed** On your own PR, a finding on a line the PR did not change shows "Already there" on its card. It no
+  longer holds Ready to merge, and the other findings still do.
+- **Changed** On a teammate's PR, such a comment starts with "Already there: ". When every open finding of yours is
+  one, `end-pass --verdict request` is refused, so it no longer drops your approval.
+
 ## v1.345.0 · 2026-11-11
 
 ### Stages on a teammate's PR shows its ten states again

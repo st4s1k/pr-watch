@@ -139,6 +139,8 @@ Read `references/record.md` before this step.
       after it (`--no-mark`)
 - [ ] The verdict its `review level:` and `verdict:` lines allow: `comment` for Comments only, and instead of
       `approve` while Approve by itself is off; never `request` for asks on the title alone
+- [ ] A finding on a line the diff did not change gets `"existing": true`, in the findings file and in a comment of the
+      `prw review post` file. PR Watch then writes "Already there" in the comment; such a finding never gets `--verdict request`
 - [ ] No ask about the description, empty or not; a merge risk it leaves out raised as itself (§4)
 - [ ] The lock is up before the diff is read; `prw review heartbeat` at every step, progress only
 - [ ] Ticket read, or its absence stated

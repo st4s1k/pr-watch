@@ -237,7 +237,7 @@ pub fn post(ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str, file: &str) -
         .map(|one| Inline {
             path: one["path"].as_str().unwrap_or_default().into(),
             line: one["line"].as_u64().unwrap_or(0),
-            body: one["body"].as_str().unwrap_or_default().into(),
+            body: said_body(one),
         })
         .collect();
     let body = review["body"].as_str().unwrap_or_default();
@@ -259,6 +259,16 @@ pub fn post(ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str, file: &str) -
     Ok(format!(
         "{key}: {findings} comments posted in review {id}\n"
     ))
+}
+
+/// The text of an inline comment; one on a line the PR did not change starts with "Already there".
+fn said_body(one: &Value) -> String {
+    let body = one["body"].as_str().unwrap_or_default();
+    if one["existing"] == true {
+        format!("{}{body}", Thread::EXISTING)
+    } else {
+        body.into()
+    }
 }
 
 /// The pass ends early: its lock comes off, its claim is free, its worker too.

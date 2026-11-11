@@ -34,3 +34,9 @@ The $200 is the Ultra plan's monthly API credit (invoice 22 Oct, expires 2026-11
 **How:** suggest pressing one only in a week near 100% where Fable used a big share. Never at 100% spent on other models.
 
 This chat (pr-watch-dev) runs on Fable 5.2 at medium effort since 2026-11-10 16:16. The maintainer switched it, counting on the 3 resets.
+
+## The runners are on Fable (2026-11-11)
+
+Read 2026-11-11 01:46 from the maintainer's devboard picture: every runner and job (Features, Bugs, Tests, Tools, Refactor, Groom, Docs sweep, Doctors, Errors triage) plans and builds on Fable 5.2, source Subscription. Antigravity is out of quota until Fri 13 Nov 18:41. So the runners draw on the Fable bar day and night. "The runners stay as set" above no longer holds. Read the Settings table on the devboard before saying what the runners cost. `dev/state/sessions.json` showed source "antigravity" at the same time, so it is not the live source.
+
+The mistake: at 01:45 I told the maintainer the night uses little Fable, from sessions.json and this note, without the devboard's table.

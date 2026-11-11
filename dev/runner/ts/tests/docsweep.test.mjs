@@ -2,7 +2,7 @@
 // session (held by a Pause, independent of the Features runner), every page once a week, marked as begun before its
 // session, its record afresh, its two queue.log lines (even when the session did not finish), no session when nothing
 // was released since the last sweep; its task names the pages, the releases and the one last line. The item it queues:
-// docsitem.test.mjs.
+// board-window/tests/docsweep.rs.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'

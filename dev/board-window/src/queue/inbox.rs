@@ -14,7 +14,7 @@ use std::time::SystemTime;
 pub(super) const INBOXES: [(&str, &str); 4] = [("inbox", "app"), ("inbox/bugs", "bugs"), ("inbox/tests", "tests"), ("inbox/refactor", "refactor")];
 
 /// The old .item files of an inbox folder, by name: (file name, text)
-pub(super) fn inbox_files(dir: &Path) -> Vec<(String, String)> {
+pub(crate) fn inbox_files(dir: &Path) -> Vec<(String, String)> {
     let mut names: Vec<String> = fs::read_dir(dir).map(|e| e.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect()).unwrap_or_default();
     names.retain(|n| n.ends_with(".item") && !n.starts_with('.'));
     names.sort();

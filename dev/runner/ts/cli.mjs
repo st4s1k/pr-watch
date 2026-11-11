@@ -76,7 +76,8 @@ const HELP = { args: '', help: 'every command, part and tool and what it does; <
 // The devboard's own commands are Rust's (board-window/src/cmds/): run-queue.sh forwards them, this names them
 const MOVED = { args: '', help: 'gate-set, lane-mark, endsession, set-setting, api-credit, antigravity, usage, progress, health-check, tools-flight, live,\n' +
   'overlap, groom-check, source, buildcost, limit-alert, egui-version, screenguard, session-size-reminder, changelog-merge, ratchet-merge, side-by-side,\n' +
-  'queuedir (every verb of it), queue-add, unpark, inbox-take and prw-dev run in Rust\n' +
+  'queuedir (every verb of it), queue-add, unpark, inbox-take, groom (turn, begin, drop, move, words, summary),\n' +
+  'docsweep (begin, drift, picture, queue) and prw-dev run in Rust\n' +
   'and are not listed here: run-queue.sh forwards them to prw-dev run <command>, which says what each does.' }
 
 // Every block: the commands, the parts, the tools
@@ -100,7 +101,7 @@ const usage = async (commands, parts) => [
 
 try {
   const asked = args.length === 1 && args[0] === '--help'   // <name> --help: that one's block alone
-  if (handed(name)) process.exitCode = hand(name, args, root)   // the Rust program's: its words go to prw-dev run <name>
+  if (handed(name, args)) process.exitCode = hand(name, args, root)   // the Rust program's: its words go to prw-dev run <name>
   else if (isTool) {
     if (asked) console.log(helpBlock('run-queue.sh', name, await usageOf(name)))
     else {

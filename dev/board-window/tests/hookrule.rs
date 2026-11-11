@@ -1,7 +1,8 @@
 // run-queue.sh's rule for the hook-like commands (screenguard, session-size-reminder, changelog-merge, ratchet-merge): a
 // program that lacks them, with a build that fails, says so and exits 1, never 2 (2 from the screenguard hook refuses every
 // Bash call of every runner session); a program that has them runs them as they are. A name the program hands back is refused
-// with 75, never sent to node. A made-up tools folder, a fake program and a fake cargo: nothing real is built or started.
+// with 75, never sent to node; of groom and docsweep only the verbs Rust runs. A made-up tools folder, a fake program and a fake cargo:
+// nothing real is built or started.
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -58,5 +59,28 @@ fn a_name_handed_back_is_refused_with_75_and_never_sent_to_node() {
         let out = Command::new("/bin/bash").arg(tools.join("run-queue.sh")).arg(word).env("HOME", &home).env("PRW_DEV_RUN", "1").output().unwrap();
         assert_eq!(out.status.code(), Some(75), "{word}");
         assert!(String::from_utf8_lossy(&out.stderr).contains(&format!("no {word} yet")), "{word}: {}", String::from_utf8_lossy(&out.stderr));
+    }
+}
+
+/// run-queue.sh with the words, as the program hands a command back: its exit status and what it said
+fn handed_back(tools: &Path, home: &Path, words: &[&str]) -> (Option<i32>, String) {
+    let out = Command::new("/bin/bash").arg(tools.join("run-queue.sh")).args(words).env("HOME", home).env("PRW_DEV_RUN", "1").output().unwrap();
+    (out.status.code(), format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
+}
+
+#[test]
+fn groom_and_docsweep_are_refused_only_for_the_verbs_rust_runs() {
+    let (tools, home) = world("verbs", "exit 2");
+    fs::create_dir_all(tools.join("runner/ts")).unwrap();
+    fs::write(tools.join("runner/ts/cli.mjs"), "console.log('node ran ' + process.argv.slice(2).join(' '))\n").unwrap(); // node's side, made up
+    for words in [["groom", "turn"], ["groom", "begin"], ["groom", "drop"], ["groom", "move"], ["groom", "words"], ["groom", "summary"], ["docsweep", "begin"], ["docsweep", "drift"], ["docsweep", "picture"], ["docsweep", "queue"]] {
+        let (code, said) = handed_back(&tools, &home, &words);
+        assert_eq!(code, Some(75), "{words:?}: {said}"); // an old program is built once and asked again, never a loop through node
+        assert!(said.contains(&format!("no {} {} yet", words[0], words[1])), "{words:?}: {said}");
+    }
+    for words in [["groom", "sweep"], ["groom", "queues"], ["groom", "tools"], ["docsweep", "run"], ["docsweep", "start"]] {
+        let (code, said) = handed_back(&tools, &home, &words); // the verbs that start a session are node's
+        assert!(code != Some(75) && !said.contains("yet: build it"), "{words:?}: {code:?} {said}");
+        assert!(said.contains(&format!("node ran {} {}", words[0], words[1])) || said.contains("no node that runs TypeScript"), "{words:?}: {said}");
     }
 }

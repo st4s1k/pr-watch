@@ -1,6 +1,6 @@
 // The order a runner picks the items of a queue folder in (the maintainer, 2026-10-21: "I want a weighted round robin on
-// the queues, to avoid item starvation"). Twin of devboard/hooks/reader/order.ts, which the runner's queuedir.ts and the
-// groom also use, so the rule lives twice until the dev tools move: a change goes in both.
+// the queues, to avoid item starvation"). Twin of devboard/hooks/reader/order.ts, which the runner's queuedir.ts
+// also uses, so the rule lives twice until the dev tools move: a change goes in both. The groom's turn (cmds/groom.rs) reads this one.
 // An item Pinned goes first, in file order. An S item of kind docs goes next, the oldest first (the maintainer,
 // 2026-11-03: "small change, no tests, should be quick, those kind of items should be prioritized"). One queued over 3 days ago goes next, the oldest first (the maintainer,
 // 2026-10-22: "if it stays too long our priority algo saves it from starvation"). The rest take turns over size, S S S M M L
@@ -35,8 +35,9 @@ fn bucket(size: Size) -> usize {
     }
 }
 
-/// The indexes of `items` in the order the runner picks them; `turn` is the lane's slot of the six
-pub fn order(items: &[Item], turn: usize, now: Timestamp) -> Vec<usize> {
+/// The indexes of `items` in three runs: the pinned, the ones that jump (an S docs item, one over 3 days old), and the rest by the turns over
+/// size from slot `turn`
+fn laid(items: &[Item], turn: usize, now: Timestamp) -> [Vec<usize>; 3] {
     let first: Vec<usize> = (0..items.len()).filter(|i| items[*i].pinned == Some(true)).collect();
     let free: Vec<usize> = (0..items.len()).filter(|i| !first.contains(i)).collect();
     let overdue = |i: usize| queued(&items[i]).is_some_and(|at| at < now.as_second() - JUMP);
@@ -49,7 +50,7 @@ pub fn order(items: &[Item], turn: usize, now: Timestamp) -> Vec<usize> {
     }
     let key = |i: &usize| (items[*i].size == Size::XL, items[*i].title.starts_with("Move-out:"), items[*i].kind.clone(), queued(&items[*i]), *i);
     sizes.iter_mut().for_each(|l| l.sort_by_key(key));
-    let mut out = [first, jumped].concat();
+    let mut turned = vec![];
     for slot in turn % CYCLE.len().. {
         if sizes.iter().all(Vec::is_empty) {
             break;
@@ -58,9 +59,23 @@ pub fn order(items: &[Item], turn: usize, now: Timestamp) -> Vec<usize> {
         while sizes[size].is_empty() {
             size = (size + 1) % 3; // a size with no item passes its turn to the next: S, M, L, S
         }
-        out.push(sizes[size].remove(0));
+        turned.push(sizes[size].remove(0));
     }
-    out
+    [first, jumped, turned]
+}
+
+/// The indexes of `items` in the order the runner picks them; `turn` is the lane's slot of the six
+pub fn order(items: &[Item], turn: usize, now: Timestamp) -> Vec<usize> {
+    laid(items, turn, now).concat()
+}
+
+/// The lane's turn moved on past the item titled `title` (its end dots or not), which a runner started: each item the turns place before
+/// it took a slot too. None (no change) for a pinned item, one that jumps, or one not in the list
+pub fn turn_past(items: &[Item], turn: usize, title: &str, now: Timestamp) -> Option<usize> {
+    let want = title.trim_end_matches('.');
+    let [_, _, turned] = laid(items, turn, now);
+    let k = turned.iter().position(|i| items[*i].title.trim_end_matches('.') == want)?;
+    Some((turn + k + 1) % CYCLE.len())
 }
 
 /// The lane's slot of the six, from state/queue-turns.json: under its id, else under its state name, else 0

@@ -1,5 +1,5 @@
 // The one order of every list (reader/order.ts): the turns over size, the kinds, the 3-day jump, the pins (a title
-// with quotes in it too), Placed last. The groom's moves and a new item's place on it: runner/ts/tests/groomtool.test.mjs.
+// with quotes in it too), Placed last. The turn a started item moves on: board-window/tests/groom.rs.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { order, rank } from '../hooks/reader/order.ts'

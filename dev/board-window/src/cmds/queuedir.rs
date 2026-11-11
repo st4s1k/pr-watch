@@ -1,6 +1,6 @@
 // `run-queue.sh queuedir <verb> ...`, the queue folder by hand and for the runner (the twin of runner/ts/queuedir.mjs's `run`): the verbs that
 // move an item between the folder's folders, the verbs that make an item from text (replace, replace-part, drop-part, fold, parkinbox) and
-// sync. One commit on branch `queue`, pushed at once, one lock for the whole call (state/queue-folder.lock.d, the one node takes too).
+// sync. One commit on branch `queue`, pushed at once, one lock for the whole call (state/queue-folder.lock.d, the one every writer of the folder takes).
 // Exit 0 when the change is on origin; 1 with one line on stderr for a refusal or a wrong call; 1 with no line when the push failed
 // (queue.log says why).
 use super::files::with_lock;
@@ -173,9 +173,9 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
         "later" => saved(q, ok(q.later(lane, &name, last)), &format!("later: {title}")),
         "move" => saved(q, ok(q.move_lane(lane, &name, last, state)), &format!("moved: {title} ({lane} to {last})")),
         "queue-it" => saved(q, ok(q.queue_it(lane, &name)), &format!("queued again: {title}")),
-        "drop" => saved(q, q.drop(lane, &name, last), &format!("cut: {title}")),
+        "drop" => saved(q, q.drop(lane, &name, last).map(|_| ()), &format!("cut: {title}")),
         _ => {
-            let gone = if last == "parked" || state != "queued" { q.remove(lane, &name) } else { q.drop(lane, &name, last) };
+            let gone = if last == "parked" || state != "queued" { q.remove(lane, &name, "removed") } else { q.drop(lane, &name, last).map(|_| ()) };
             saved(q, gone, &format!("{last}: {title}"))
         }
     }

@@ -5,13 +5,16 @@
 // `side-by-side` (the pictures, pictures/) is here too. `progress`, `health-check`, `tools-flight` and `live` are here too: node hands their words to this program (runner/ts/rusttool.mjs).
 // `queuedir` (queuedir.rs) runs here whole: the moves, the verbs that make an item from text, and sync. `queue-add` (queueadd.rs),
 // `unpark` (unpark.rs) and `inbox-take` (inboxtake.rs) run here whole too; node keeps only the fold question (queue-propose).
-// Any other command is run-queue.sh's, which node runs.
+// `groom` (groom.rs) and `docsweep` (docsweep/) run here for their list and record verbs; the verbs that start a session go back to
+// run-queue.sh. Any other command is run-queue.sh's, which node runs.
 pub mod buildcost;
 pub mod devsetup;
+pub mod docsweep;
 pub mod eguiversion;
 pub mod endsession;
 pub mod files;
 pub mod gateset;
+pub mod groom;
 pub mod groomcheck;
 pub mod healthcheck;
 pub mod inboxtake;
@@ -32,6 +35,7 @@ pub mod sonarscan;
 pub mod switches;
 pub mod targetsweep;
 pub mod testsweep;
+pub mod told;
 pub mod toolsflight;
 pub mod unpark;
 pub mod usage;
@@ -75,6 +79,8 @@ const HELP: &[(&str, &str, &str)] = &[
     ("queue-add", queueadd::ARGS, queueadd::HELP),
     ("unpark", unpark::ARGS, unpark::HELP),
     ("inbox-take", inboxtake::ARGS, inboxtake::HELP),
+    ("groom", groom::ARGS, groom::HELP),
+    ("docsweep", docsweep::ARGS, docsweep::HELP),
     ("queuedir", "<ensure|sync|done|fold|drop|remove|replace|replace-part|drop-part|park|parkinbox|retry|pin|unpark|later|move|queue-it> ...", "the queue folder by hand and for the runner, one commit on branch queue pushed at once: ensure (the worktree there), sync (files written by hand committed, the branch pulled and pushed), done <lane> <name> <sha>, fold <lane> <size> <title> <id> <id>..., drop <lane> <name> <why>, remove <lane> <name> <word>, replace <lane> <name> <file> [sha], replace-part <lane> <name> <part> <file>, drop-part <lane> <name> <part> <why>, park|retry|pin|later <lane> <name> <why>, parkinbox <title> <why>, unpark|queue-it <lane> <name>, move <lane> <name> <to lane>. Exit 0 when the change is on origin, 1 when refused or not pushed; a wrong call says each form."),
 ];
 
@@ -153,6 +159,7 @@ pub fn main(args: &[String]) -> i32 {
         eprintln!("prw-dev run: no tools folder (set PR_WATCH_TOOLS)");
         return 1;
     };
+    let verb = |verbs: &[&str]| args.get(1).is_some_and(|v| verbs.contains(&v.as_str()));
     match name.as_str() {
         "sonar-up" | "sonar-rescan" => return sonar::main(&tools, args), // they exit 3 when the server cannot be up, which `run` cannot
         "setup" => return devsetup::main(&tools, &args[1..]), // it exits 1 when this Mac still needs something, and 2 on a wrong call
@@ -170,6 +177,8 @@ pub fn main(args: &[String]) -> i32 {
         "queue-add" => return queueadd::main(&tools, &args[1..]), // 1 refused, 2 a lane that is none
         "unpark" => return unpark::main(&tools, &args[1..]),
         "inbox-take" => return inboxtake::main(&tools, &args[1..]),
+        "groom" if verb(&groom::VERBS) => return groom::main(&tools, &args[1..]), // 1 refused or no such item; the verbs that start a session are node's
+        "docsweep" if verb(&docsweep::VERBS) => return docsweep::main(&tools, &args[1..]),
         _ => {}
     }
     let board = std::env::var("PRW_BY").is_ok_and(|v| v == "board");

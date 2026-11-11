@@ -1,8 +1,8 @@
 // The groom after an add (runner/ts/groom.ts) on a made-up world with its wants and lock in memory: one session per
 // add (two adds in one call, one session), none when nothing is wanted or the lock is held (the wants kept), one more
 // for an add made during the session, never two at once; its record afresh and its two queue.log lines even when the
-// session did not finish; the task of each scope names its own lists. The tool groom itself (its sort, turns, drops,
-// and record): groomtool.test.mjs.
+// session did not finish; the task of each scope names its own lists. The tool groom itself (its turns, drops and
+// record): board-window/tests/groom.rs.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'

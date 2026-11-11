@@ -76,7 +76,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   `prw-dev run setup` (`board-window/src/cmds/devsetup/`). `run-queue.sh release-mirror` (`prw-dev run release-mirror`) copies each
   release the personal copy lacks, and `bin/release.sh` runs it through `prwatch.afterRelease`. `defaults/`: the runner's state a new Mac starts from.
 - `runner/`: the runner in TypeScript, in `ts/` (below): `commands.mjs` and `parts.mjs` (the commands, with their
-  help), `tools/` (one file per tool still in node, `run-queue.sh <tool>`), `rusttool.mjs` (hands a Rust tool's words to `prw-dev run <name>`), `ts.sh` (finds node), `prompt*.md` (the sessions'
+  help), `tools/` (one file per tool still in node, `run-queue.sh <tool>`), `rusttool.mjs` (hands a Rust tool's words to `prw-dev run <name>`; `groom` and `docsweep` only for the verbs Rust runs), `ts.sh` (finds node), `prompt*.md` (the sessions'
   prompts), `charter.md` (who does what; every runner session's prompt opens with it), `tools-runner.sh`.
 - `devboard/`: the plugin folder, which holds no command now; `hooks/reader/`
   keeps what the runner imports from the old TypeScript reader, `hooks/statefiles.ts` the runner's state files as it writes
@@ -98,7 +98,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 - The queue is the folder `queue/<lane>/` (items `<id>.json` plus `queue/items/<id>.md`, written only by code:
   `queue-add`, `queuedir`), the worktree of the branch `queue`, ignored by main. `queuedir`, `queue-add`, `unpark` and `inbox-take` run whole in `prw-dev`
   (`board-window/src/queue/`: `moves.rs` the moves, `text.rs` and `edits.rs` the verbs that make an item from text, `add.rs` a new item and its place,
-  `checks.rs` and `scrub.rs` the checks of its text, `inbox.rs` the inbox, `sync.rs` the files written by hand); node still writes the folder for the groom, under the same lock. Parked, done and later items have
+  `checks.rs` and `scrub.rs` the checks of its text, `inbox.rs` the inbox, `sync.rs` the files written by hand); the groom's verbs (`board-window/src/cmds/groom.rs`) move items through the same code, under the same lock, and node only reads the folder. Parked, done and later items have
   their own folders there. A parked or later item goes back by itself when its reason is gone.
   The groom's tend moves one whose needs are done, and its sweep moves the rest (see "Grooming by itself").
   Every move is one `queue.log` line; a delete names the commit to restore from.
@@ -264,8 +264,9 @@ in `pr-watch-groom-sweep`. The button reads "Running" and is greyed while that s
 The docs sweep (2026-10-13, the maintainer, "dont forget a docs sweep periodically to keep everything up to date,
 images docs etc") runs once a day. The watchdog starts one short session in `pr-watch-docs-sweep`, held under a Pause,
 that checks the pages the new releases touch. Its Run now button in the Jobs table runs `docsweep start`. It changes
-nothing itself, and each drift becomes one docs item. Only four dev pages are swept (`DEV_PAGES` in `docsitem.ts`,
-this page, `specs/devboard.md`, `specs/model-effort-tree.md`, `runner/charter.md`), and their item goes to the tools lane.
+nothing itself, and each drift becomes one docs item. Only four dev pages are swept: this page, `specs/devboard.md`,
+`specs/model-effort-tree.md` and `runner/charter.md`. Their item goes to the tools lane. The list is `DEV_PAGES`, in
+`board-window/src/cmds/docsweep/item.rs` and in `runner/ts/docsweep.ts`: change both or neither.
 
 ## The API credit (2026-10-21)
 
@@ -414,7 +415,7 @@ are killed, when the pid in its name is dead. It stays when the check cannot tel
 
 The dev board is a window of its own, the Rust crate `board-window/` drawn with egui (DECISIONS "The dev board is a
 window of its own, drawn with egui, not a Claude Code plugin"; the maintainer, 2026-10-29: "can't wait to get rid of
-this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Twenty-four of its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity`, the restart, `overlap`, `groom-check`, `usage` with every form, `progress`, `health-check`, `tools-flight`, `live`, and the tools' `source`, `buildcost`, `limit-alert`, `egui-version`, `screenguard`, `session-size-reminder`, `changelog-merge` and `ratchet-merge`, `side-by-side`, and `queuedir` with every verb) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, node hands a Rust tool's words to `prw-dev` (`runner/ts/rusttool.mjs`), and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
+this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Twenty-six of its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity`, the restart, `overlap`, `groom-check`, `usage` with every form, `progress`, `health-check`, `tools-flight`, `live`, and the tools' `source`, `buildcost`, `limit-alert`, `egui-version`, `screenguard`, `session-size-reminder`, `changelog-merge` and `ratchet-merge`, `side-by-side`, `queuedir` with every verb, and `groom` and `docsweep` but for the verbs that start a session) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, node hands a Rust tool's words to `prw-dev` (`runner/ts/rusttool.mjs`), and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
 its place, unless a popup is open. If that build fails, "Restart to update" shows beside Live: it builds again, opens the new window in the same place and closes the old one. Left of them the header shows the Mac's load ("Load 12.0 · 10 cores" and 10 cells that fill up to
 the runners' limit of 20), and left of that Status (a green check, or an amber or red mark and a count) that opens a popup with Stuck, Watchdog, Builds (which Mac builds) and Read.
 Its layout and looks: `mockups/board-window/`. How it reads, acts and is tested: `specs/devboard.md` ("The window").

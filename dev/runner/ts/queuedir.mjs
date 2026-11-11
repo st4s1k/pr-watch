@@ -11,24 +11,22 @@
 // maintainer's call and the runners'; cli.mjs hands every call over, rusttool.mjs): ensure, sync, done, fold, drop, remove, replace,
 // replace-part, drop-part, park, parkinbox, retry, pin, unpark, later, move, queue-it; `run-queue.sh queuedir` says each form. Both
 // write the one folder under the one lock state/queue-folder.lock.d. queue-add, unpark and inbox-take run in Rust too (cmds/queueadd.rs,
-// unpark.rs, inboxtake.rs). This file keeps what node still uses until the next slice: the reads (the build loops, the groom), `add` (the
-// tests' way to put an item in), `unpark`, `replace` (the groom), and drop, remove, later and queueIt for the groom tool, which calls
-// them inside its own lock and says its own commit.
+// unpark.rs, inboxtake.rs), and so do the groom's moves (cmds/groom.rs). This file keeps what node still uses until part 6: the reads
+// (the build loops) and `add` (the tests' way to put an item in).
 //
 // A move changes the JSON's folder and field; the .md stays. An old .item file is not moved: it is refused. <name> is the item's id,
 // or its title (its start). Every change is one commit on `queue` pushed at once: 3 tries, each failure a line in queue.log.
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
-import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
-import { exactNames, isReplaced, noDots, titleOf } from './queuedir.ts'
+import { exactNames, noDots, titleOf } from './queuedir.ts'
 import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
-import { fromText, isRefused, LANES, textOf } from '../../devboard/hooks/reader/item.ts'
+import { fromText, isRefused, LANES } from '../../devboard/hooks/reader/item.ts'
 import { startItem } from '../../devboard/hooks/reader/lanes.ts'
 import { builtOf, needOf, partFault } from '../../devboard/hooks/reader/needwait.ts'
 import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
-import { deletePair, filesIn, moveItem, notQueuedTo, oldIds, onceTo, pairsIn, readItem, relOf, sayTo, writePair } from './item.mjs'
+import { filesIn, oldIds, onceTo, pairsIn, relOf, sayTo, writePair } from './item.mjs'
 import { PLAN_PREFIX, planOf } from './planworld.mjs'
 import { folders } from './world.mjs'
 
@@ -132,10 +130,6 @@ export function ensure() {
 export const folder = (lane) => join(ROOT, lane)
 
 const tellOnce = onceTo(f.log)                      // the faults said already: one queue.log line each per process
-export const notQueued = notQueuedTo(f.log)        // the same for the "not queued:" line the board's Errors shows
-
-// One queue.log line for a move: what, from, to, why, by whom (QUEUE_BY: the runner or the groom say so; else by hand)
-const moved = (lane, title, from, to, why) => say(`${lane}: ${title}: ${from} → ${to} (${why}) by ${process.env.QUEUE_BY || 'hand'}`)
 
 // [{ name, text, file }] of the items of folder <where>, by name: the pairs (<id>.json + items/<id>.md) as their old
 // text (item.mjs) and any old .item file; name has no extension, file is the real one
@@ -144,13 +138,6 @@ export const itemsIn = (where) => filesIn(ROOT, where, tellOnce)
 export const items = (lane) => itemsIn(folder(lane))
 
 const inState = (state, lane) => itemsIn(join(ROOT, state === 'queued' ? '' : state, lane))   // the items of a lane in a state
-
-// The path under ROOT of the pair <name> of <lane> in <state>, when its JSON is there; else Refused: an old .item file
-// waits for the conversion (sync)
-function pairAt(state, lane, name) {
-  const rel = relOf(state, lane, name)
-  return existsSync(join(ROOT, rel)) ? rel : { refused: `${rel.replace(/\.json$/, '')}: not a pair yet (waits for the conversion)` }
-}
 
 const titlesOf = (lane) => new Map(items(lane).map((i) => [noDots(titleOf(i.text)), i.name]))   // a title's id, for "Pinned: after"
 
@@ -213,47 +200,6 @@ export function add(lane, name, text) {
   return isRefused(wrote) ? wrote : id
 }
 
-// The first of <states> that has the item's JSON (else the first: pairAt says why not)
-const whereIs = (lane, name, states) => states.find((s) => existsSync(join(ROOT, relOf(s, lane, name)))) ?? states[0]
-
-// The pair at <rel> (in <from>) deleted when git has all its files as they are: the log line names the commit to restore them
-// from. Else Refused: kept (a file git never saw, or changed since, would not come back whole). The function that writes
-// them back, or Refused
-function deleteSaved(lane, rel, from, why) {
-  const item = readItem(ROOT, rel)
-  if (isRefused(item)) return item
-  const files = filesOf(rel, item)
-  if (files.some((p) => git(['cat-file', '-e', `HEAD:${p}`]).status)) return { refused: `${rel}: not in git yet, kept` }
-  if (git(['status', '--porcelain', '--', ...files]).stdout.trim()) return { refused: `${rel}: changed since the last commit, kept` }
-  const sha = git(['rev-parse', '--short', 'HEAD']).stdout.trim()
-  const undo = deletePair(ROOT, rel)
-  moved(lane, item.title, from, 'gone', `${why}; restore from ${sha}`)
-  return undo
-}
-
-// The pair deleted, from the queue, later/ or parked/ (the first it is in), the log line saying <why>; Refused when it cannot
-// (see deleteSaved)
-export function remove(lane, name, why = 'removed') {
-  const from = whereIs(lane, name, ['queued', 'later', 'parked'])
-  const pair = pairAt(from, lane, name)
-  return isRefused(pair) ? pair : deleteSaved(lane, pair, from, why)
-}
-
-// The item <name> of <lane> moved from state <from> to <to>, <change>(its fields) written, one queue.log line with <why>; the
-// new path or Refused
-function move(lane, name, from, to, change, why) {
-  const pair = pairAt(from, lane, name)
-  if (isRefused(pair)) return pair
-  let title = name
-  const went = moveItem(ROOT, pair, to, (i) => {
-    title = i.title
-    return change(i)
-  })
-  if (!isRefused(went)) moved(lane, title, from, to, why)
-  if (!isRefused(went) && (to === 'done' || to === 'parked')) rmSync(planOf(f.s, lane, title), { force: true })   // its plan has done its work
-  return went
-}
-
 // Every plan file in state/plans/ of no queued item removed (the plans of items that shipped before they went with them);
 // how many
 export function dropOldPlans() {
@@ -275,26 +221,6 @@ export function shippedShas(lane, title) {
   })
 }
 
-// The item's whole text replaced by <text>: its fields and .md made from the text again; throws the fault's line when the
-// text makes no item. What a text cannot hold stays: the group, the steps and the .md after the first. Words that open
-// without a bold title (a build wrote only the .md's words, 2026-10-30) keep the item's own head: title, tag, Queued ...
-// <state>: where the item stands (queued, later or parked); a later or parked one keeps the queued, valuable, parked and cut
-// fields the new text does not give (the groom rewrites a path, not a reason); a done one keeps its done mark. The first text
-// goes to the item's own first file, whatever its name (a fold's parts after it stay as they are)
-export function replace(lane, name, text, state = 'queued') {
-  const pair = pairAt(state, lane, name)
-  const old = isRefused(pair) ? pair : readItem(ROOT, pair)
-  const headed = isRefused(old) || /^\s*(?:- |\d+\. )?\*\*/.test(text) ? text : textOf(old, '') + text
-  const got = isRefused(old) ? old : fromText(name, lane, headed, titlesOf(lane))
-  const fault = isRefused(got) ? '' : partFaultOf(got.item.needs)
-  if (fault) throw new Error(`${name}: ${fault}`)
-  const kept = isRefused(got) ? {} : Object.fromEntries(     // a queued item keeps its queued time too when the new text has none
-    ['queued', 'valuable', 'parked', 'cut', 'done'].filter((k) => got.item[k] === undefined && old[k] !== undefined).map((k) => [k, old[k]]))
-  const wrote = isRefused(got) ? got : writePair(ROOT, state,
-    { ...got.item, ...kept, group: old.group, steps: old.steps, content: old.content }, got.md)
-  if (isRefused(wrote)) throw new Error(wrote.refused)
-}
-
 // True when the lane's last "start: " line names the item titled <title> (its builder is on it now, or was when it ended with
 // the item still queued); a lane has one builder, the Refactor lane two
 export function isBuilding(lane, title) {
@@ -310,46 +236,6 @@ export function isBuilding(lane, title) {
     return start !== undefined && noDots(startItem(start)) === noDots(title)
   })
 }
-
-const unmarked = ({ parked, cut: gone, retry: _r, ...i }) => i   // the item without its parked, cut and retry fields
-
-// The parked item back in <lane>/ without its parked and cut fields, its queued time new (the age starts again: the maintainer,
-// 2026-10-27: "yes to both, reset age on return"); its id, or Refused.
-export function unpark(lane, name, why = 'unparked') {
-  const back = move(lane, name, 'parked', 'queued', (i) => ({ ...unmarked(i), queued: ymdhm(new Date()) }), why)
-  return isRefused(back) ? back : name
-}
-
-// The item (queued or parked) kept in later/<lane>/ with "Valuable: <why>", its parked and cut fields off; the new path or
-// Refused
-export function later(lane, name, why) {
-  return move(lane, name, whereIs(lane, name, ['queued', 'parked']), 'later', (i) => ({ ...unmarked(i), valuable: why }), why)
-}
-
-// The later item back in <lane>/ with a new queued time (its Valuable line stays: a cut sends it back to later/); the new path
-// or Refused
-export function queueIt(lane, name) {
-  return move(lane, name, 'later', 'queued', (i) => ({ ...i, queued: ymdhm(new Date()) }), 'queued again')
-}
-
-// The lane's item cut with <why>: one with a Valuable line goes to later/, any other is deleted (git keeps it: deleteSaved),
-// one that shipped, is done, passes on main, merged or was replaced leaves outright. { to: 'later' | 'deleted' | 'left' }, or
-// Refused (kept)
-export function drop(lane, name, why) {
-  const pair = pairAt('queued', lane, name)
-  if (isRefused(pair)) return pair
-  const item = readItem(ROOT, pair)
-  if (isRefused(item)) return item
-  if (isReplaced(why)) {
-    leftSaid(lane, item.title, why)
-    deletePair(ROOT, pair)
-    return { to: 'left' }
-  }
-  const went = item.valuable === undefined ? deleteSaved(lane, pair, 'queued', why) : move(lane, name, 'queued', 'later', (i) => i, why)
-  return isRefused(went) ? went : { to: item.valuable === undefined ? 'deleted' : 'later' }
-}
-
-const leftSaid = (lane, title, why) => moved(lane, title, 'queued', 'gone', why)
 
 // The branch rebased on origin's and pushed: 3 tries. True when it went; false (said) when not
 function pullPush() {

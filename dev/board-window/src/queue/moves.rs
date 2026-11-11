@@ -191,26 +191,26 @@ impl Queue {
     }
 
     /// The pair deleted, from the queue, later/ or parked/ (the first it is in), the log line saying `why`
-    pub fn remove(&self, lane: &str, name: &str) -> Result<(), String> {
+    pub fn remove(&self, lane: &str, name: &str, why: &str) -> Result<(), String> {
         let from = self.where_is(lane, name, &["queued", "later", "parked"]);
         let pair = self.pair_at(from, lane, name)?;
-        self.delete_saved(lane, &pair, from, "removed")
+        self.delete_saved(lane, &pair, from, why)
     }
 
     /// The lane's item cut with `why`: one with a Valuable line goes to later/, any other is deleted (git keeps it), one that
-    /// shipped, is done, passes on main, merged or was replaced leaves outright
-    pub fn drop(&self, lane: &str, name: &str, why: &str) -> Result<(), String> {
+    /// shipped, is done, passes on main, merged or was replaced leaves outright. Where it went: "later", "deleted" or "left"
+    pub fn drop(&self, lane: &str, name: &str, why: &str) -> Result<&'static str, String> {
         let pair = self.pair_at("queued", lane, name)?;
         let item = read_item(&self.root, &pair)?;
         if is_replaced(why) {
             self.moved(lane, &item.title, "queued", "gone", why);
             delete_pair(&self.root, &pair);
-            return Ok(());
+            return Ok("left");
         }
         if item.valuable.is_none() {
-            return self.delete_saved(lane, &pair, "queued", why);
+            return self.delete_saved(lane, &pair, "queued", why).map(|_| "deleted");
         }
-        self.mv(lane, name, "queued", "later", |i| i, why).map(|_| ())
+        self.mv(lane, name, "queued", "later", |i| i, why).map(|_| "later")
     }
 
     /// The item moved to done/<lane>/ with `mark`: its JSON with done {sha} or {version}; refused when that is no sha. A VIP's done

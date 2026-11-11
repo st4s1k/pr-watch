@@ -450,7 +450,7 @@ fn every_kind_shows() {
     let mut bug = item("rust-bug", 1, &[]);
     bug.kind = Some(Kind::Bug);
     common::queue(&mut r, "refactor", |q| q.rows = vec![bug, item("rust-feat", 2, &[])]);
-    let h = board(r, 1500.0);
+    let h = board(r, 2200.0);
     let frame = card(&h, "REFACTOR QUEUE").frame; // the other lanes' queues have kinds of their own
     let kind = |word: &str| words(&h, word).into_iter().filter(|t| frame.contains_rect(t.rect)).count();
     assert_eq!(kind("bug"), 1);

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A ticket whose idle session PR Watch closed goes on asking you
+- **Fixed** A ticket with an open question no longer says "Its session ended" after PR Watch closes its idle
+  session. It files no "its session ended a second time" record. Your answer takes the conversation up again.
+- **Fixed** A session PR Watch closes itself no longer spends its one start. The record now ends before the
+  program is killed, so the program's end word starts nothing.
+
 ## v1.358.2 · 2026-11-11
 
 ### A window open across an update shows the dashboard again by itself

@@ -15,13 +15,15 @@ const START_GRACE: i64 = 30;
 /// How long a closed host may take to go.
 const CLOSING: Duration = Duration::from_secs(3);
 
-/// Closes the session: its program is killed, its host ends, its record ends. Claude's id stays, to resume it.
+/// Closes the session: its record ends, its program is killed, its host ends. Claude's id stays, to resume it. The
+/// record ends first: the killed program's end word (`event::ended`) then meets a closed session and starts nothing.
 pub fn close(conn: &mut Connection, state_dir: &Path, session: &Record) -> Result<(), String> {
+    record::set_state(conn, &session.id, "ended")?;
     let _ = client::end(state_dir, &session.host);
     wait_gone(state_dir, &session.host, CLOSING);
     worked::log(conn, state_dir, session, None);
     Images::of(state_dir).prune();
-    record::set_state(conn, &session.id, "ended")
+    Ok(())
 }
 
 /// Waits until no host answers under `id`, `limit` at most.

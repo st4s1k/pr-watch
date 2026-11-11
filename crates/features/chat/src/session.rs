@@ -92,7 +92,8 @@ fn cleaned(chat: &Chat, text: &str) -> (String, Vec<String>) {
 
 /// Your message: kept in the thread with its files and texts (`attach/<n>` of the chat's folder) and typed into the
 /// chat's session, which starts first when it has none. The replies of told sessions since your last message go along
-/// with it ("Since your last message: …"); each attachment goes by its name and where it is.
+/// with it ("Since your last message: …"); each attachment goes by its name and where it is. While a told session
+/// waits for your answer (it asked back), the message goes to that session instead, and the chat's own is not started.
 pub fn send(
     state_dir: &Path,
     conn: &mut Connection,
@@ -128,6 +129,13 @@ pub fn send(
             now,
         )?);
     }
+    let told = attach::told(&text, &kept);
+    // a told session waits for this answer: it goes to that session, and the chat's own gets nothing
+    let waiting = ask::Ask::waiting(conn, &chat.id);
+    if let Some(sent) = waiting.and_then(|one| one.answer(state_dir, conn, chat, &told, now)) {
+        sent?;
+        return Ok(Chat::messages(conn, &chat.id, first - 1));
+    }
     let record = match ensure(state_dir, conn, chat, now) {
         Ok(record) => record,
         Err(why) => {
@@ -135,7 +143,6 @@ pub fn send(
             return Err(why);
         }
     };
-    let told = attach::told(&text, &kept);
     let typed = if since.is_empty() {
         told
     } else {

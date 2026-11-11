@@ -4827,6 +4827,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   test lists every path PR Watch writes with its owner and lifetime, and fails on a path that has none. The health
   check names the state folder's size and says so when it passes a limit. This replaces "kept 4 weeks" for the
   Sessions sheet's history: the same N days.
+  Docker is one more place (2026-11-11): a session's service build leaves its old image without a name, so the
+  session's end (`prw-sessions`, `images::prune`) runs `docker image prune -f` against the session's `DOCKER_HOST`,
+  never `-a`, never `docker system prune`; Docker missing, down, failing or slow changes nothing and shows nothing.
+  The maintainer's own builds in the IDE stay theirs.
 
   Why: the maintainer, 2026-10-28, after the Mac froze (fseventsd at 70 GB on 32 GB, swap 68.5 of 69.6 GB, load 28 on
   10 cores): "worktrees should be removed when PR is merged", "this is sort of a 'memory leak' that will impact the

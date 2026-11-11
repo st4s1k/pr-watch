@@ -5,6 +5,7 @@ pub mod did;
 mod doing;
 pub mod end;
 pub mod event;
+pub mod images;
 pub mod launch;
 pub mod listed;
 pub mod messenger;

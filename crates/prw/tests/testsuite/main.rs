@@ -149,6 +149,7 @@ mod run_leftovers;
 mod serve;
 mod serve_once;
 mod server_ends;
+mod session_docker_images;
 mod session_events;
 mod session_now;
 mod session_page;

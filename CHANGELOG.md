@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A session's end removes the Docker images its build left without a name
+
+- **Fixed** Nothing changes on a screen. When a session PR Watch started ends, it runs `docker image prune -f`
+  against the session's `DOCKER_HOST`. A service build in a session tags its image. The image that had the tag
+  was left with no name, and 363 piled up, 17 GB.
+- **Changed** Only unnamed images that no container uses go. Docker that is missing, down, failing or slow changes
+  nothing. One line in the actions log names the count and the room freed.
+
 ## v1.341.1 · 2026-11-11
 
 ### `health` no longer depends on `updates`

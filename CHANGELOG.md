@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.350.0 · 2026-11-11
 
 ### A session asks PR Watch to edit its PR
 - **Changed** A build or fix session now says `prw pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base <branch>]`, and PR Watch makes the edit. No session runs `gh pr edit` any more; the guard refuses it for every kind.

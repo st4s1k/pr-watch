@@ -1,6 +1,6 @@
 // Runs the pictures' Swift tools (readwords.swift, blurboxes.swift): each is built once into ~/.cache/pr-watch-pictures/, named by
 // its source's crc32, and run from there (swift reading the script builds it again each run: 17 s, not 10). $SWIFT_TOOLS names a
-// folder with them as programs instead: the tests' fakes. Twin of pictures/swifttool.mjs, which names its builds by sha1.
+// folder with them as programs instead: the tests' fakes. It was pictures/swifttool.mjs, which named its builds by sha1.
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};

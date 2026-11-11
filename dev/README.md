@@ -415,7 +415,7 @@ are killed, when the pid in its name is dead. It stays when the check cannot tel
   Claude, from the command line".
 - `run-queue.sh ship-docs` takes only `--changelog` (the maintainer, 2026-10-27: the queue is a folder, WORK.md keeps
   no items). It refuses release notes with an untagged line or a sentence over 25 words, a build that adds
-  `cursor: pointer`, and a picture that shows a real word.
+  `cursor: pointer`, and a picture that shows a real word. It is Rust's now (`prw-dev run ship-docs`, `board-window/src/cmds/shipdocs/`; its tests are `board-window/tests/shipdocs.rs`).
 - `run-queue.sh side-by-side` (Rust, `board-window/src/cmds/sidebyside.rs`; the maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern"): the
   built part next to its accepted mockup in one picture. A look build no longer makes one (2026-10-23: the maintainer
   checks the look in the app).

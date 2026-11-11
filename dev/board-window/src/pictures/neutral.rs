@@ -9,8 +9,8 @@
 //   words;
 // - each login and name in PR Watch's authors.json (in the config's state_dir): a gallery one (dora-ivy, Dora Ivy); found
 //   2026-10-13: a teammate's login was only there.
-// A picture inside the page (a screenshot) is blurred: its words cannot be swapped. Port of pictures/neutral.ts and neutral.mjs
-// (which ship-docs still uses until its part moves): change both or neither.
+// A picture inside the page (a screenshot) is blurred: its words cannot be swapped. It was pictures/neutral.ts and
+// neutral.mjs.
 use fancy_regex::{Captures, Regex};
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};

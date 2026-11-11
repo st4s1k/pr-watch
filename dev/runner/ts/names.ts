@@ -5,7 +5,7 @@ export const short = (sha: string) => sha.slice(0, 7)
 
 // A branch name's part from an item's title: "the-runner-in-typescript-step-7-the-buil"
 export const slugOf = (title: string) =>
-  title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 40).replace(/-+$/, '')
+  title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-/, '').slice(0, 40).replace(/-$/, '')   // runs of - are one - by now
 
 // Where a build writes its item's whole new text (a part built): <state>/items/<lane>-<slug of title>.item
 export const partFile = (state: string, lane: string, title: string) => `${state}/items/${lane}-${slugOf(title)}.item`
@@ -24,13 +24,3 @@ export const nameOf = (dir: string) => dir.slice(dir.lastIndexOf('/') + 1)
 // A work folder as a session in the clone names it: ../pr-watch-work/<name> (the runner's fillPrompt puts the full
 // path when PR_WATCH_WORK names another place)
 export const shown = (dir: string) => '../pr-watch-work/' + nameOf(dir)
-
-// A folder without the slashes at its end
-export const trimSlashes = (folder: string) => {
-  let end = folder.length
-  while (end > 0 && folder[end - 1] === '/') end--
-  return folder.slice(0, end)
-}
-
-// A folder's last name, as Python's os.path.basename of its absolute path (the caller makes it absolute)
-export const lastName = (folder: string) => nameOf(trimSlashes(folder))

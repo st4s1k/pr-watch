@@ -2,9 +2,8 @@
 //! A release is an update only once its app archive (`*.zip`) and the archive's `.sha256` are attached. A release
 //! GitHub marks as a pre-release is a beta, which an update takes only with Beta updates on.
 use prw_core::github::Github;
+use prw_core::version;
 use serde_json::Value;
-
-use crate::version;
 
 pub struct Release {
     pub version: String,

@@ -14,6 +14,7 @@ pub use old_files::{on_listen, run as old_files};
 
 use std::path::Path;
 
+use prw_core::here::Here;
 use prw_core::table::Registry;
 use prw_core::{clock, log, memory};
 use prw_install::{hook, merge, release, rules};
@@ -115,7 +116,7 @@ pub fn run(state_dir: &Path, registry: &Registry, dry: bool) -> Result<Vec<Strin
         }
     }
     if let Some(conn) = conn.as_mut() {
-        first(conn, VERSION, &prw_updates::running_version(), now)?;
+        first(conn, VERSION, &Here::running_version(), now)?;
         first(conn, TIME, &clock::stamp(now), now)?;
     }
     lines

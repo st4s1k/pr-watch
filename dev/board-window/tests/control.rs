@@ -6,7 +6,8 @@ use jiff::tz::TimeZone;
 use jiff::Zoned;
 use prw_dev::cmds::told::Told;
 use prw_dev::control::holds::{set_hold, Kind};
-use prw_dev::control::stopworld::{free_origin, keep_work, ours};
+use prw_dev::control::originlock::{let_go, Origin};
+use prw_dev::control::stopworld::{keep_work, ours};
 use prw_dev::control::{run_on, Ends, Tmux, World};
 use prw_dev::queue::Queue;
 use serde_json::{json, Value};
@@ -764,11 +765,12 @@ fn free_origin_drops_this_macs_lock_and_leaves_another_macs() {
     };
     take("mac-a"); // the commit is not in the clone: it is fetched to be read
     assert!(!lock().is_empty());
-    free_origin(&queue, "mac-a");
+    let mac_a = Origin { q: queue, host: "mac-a".into(), now: 0 };
+    let_go(&mac_a);
     assert_eq!(lock(), "", "this Mac's lock is gone");
     assert!(!tools.join("state/origin-lock.json").exists());
     take("mac-b");
-    free_origin(&queue, "mac-a");
+    let_go(&mac_a);
     assert!(lock().contains("refs/runner/lock"), "another Mac's lock stays");
     assert!(!tools.join("state/origin-lock.json").exists(), "the state file goes both times");
     let _ = fs::remove_dir_all(&base);

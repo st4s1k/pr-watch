@@ -1,6 +1,6 @@
 // The feature, bug and tests runners' loop (it was run-queue.sh's loop): one queue item at a time, item N+1 built on item N
 // while N ships beside it (one build and one ship at a time). Each pass: STOP, the usage gate, the lock on origin
-// (originlock.ts: one Mac builds), the inbox on the base (inbox.ts), the groom
+// (control/originlock.rs: one Mac builds), the inbox on the base (inbox.ts), the groom
 // after an add (groom.ts), the first item of the runner's list, the waits (waits.ts), one build session in
 // ../pr-watch; READY ships it beside the next build (ship.ts, in a node of its own, as bash's ( ship ) &).
 // It ends when the queue is empty, at STOP, when an item does not move twice (inbox.ts's stateOf the same), or

@@ -43,7 +43,7 @@ export function testsJobFile(raw: unknown): TestsJobFile {
   return out
 }
 
-// origin-lock.json: the lock on origin that lets one Mac's runners build (runner/ts/originlock.ts); no file: this Mac
+// origin-lock.json: the lock on origin that lets one Mac's runners build (board-window/src/control/originlock.rs); no file: this Mac
 // holds none and waits for none
 export type OriginLockFile = {
   host: string                  // who holds it: this Mac (mine) or another; '' when it could not be read

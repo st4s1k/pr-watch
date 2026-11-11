@@ -128,8 +128,8 @@ state with the board.
    `tools-runner.sh loop` in ps); with no arguments run-queue.sh prints its help (exit 2). run-queue.sh's
    commands are `runner/ts/commands.mjs`: the switches (stop: `runner/ts/control.ts`, `controlworld.mjs`; tmux in `tmux.mjs`;
    pause, resume, pause-at, status, start-<runner>, stop-<runner>, stop-tests, stop-errors, unwatch, start, boot, restart, restart-wait, stop, stop-all and stop-wait
-   are Rust's now: `board-window/src/control/`; Stop is `stop.rs` and `stopworld.rs`, and it ends the Refactor lane's second builder too), the watchdog (`watchdog.ts`,
-   `watchworld.mjs`), the health loop, the loops (tests, errors, loop: the tools runner's with LANE=tools), the
+   are Rust's now, with `health-loop` and `origin-lock take`: `board-window/src/control/`; Stop is `stop.rs` and `stopworld.rs`, the health loop `healthloop.rs`, the lock on origin `originlock.rs` and the logs' daily step `logs.rs`, and it ends the Refactor lane's second builder too), the watchdog (`watchdog.ts`,
+   `watchworld.mjs`), the loops (tests, errors, loop: the tools runner's with LANE=tools), the
    shipping by hand (ship, park, push) and the fix session by hand (`fix.ts`). The parts alone stay for a hand run
    (`runner/ts/parts.mjs`: tests-state, queue-flakes, session, ready, nap, hold, groom, replay, fix-tree,
    watch-look; tools-watch until 2026-10-08, when the watchdog took every lane: specs/watchdog.md); `ship <sha> [answer file] [title]` is one command for both (the ship beside the next build

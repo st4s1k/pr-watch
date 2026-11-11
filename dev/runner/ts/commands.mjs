@@ -1,10 +1,9 @@
 // run-queue.sh's commands, by node (run-queue.sh and runner/tools-runner.sh hand their arguments to cli.mjs): the
-// switches node keeps (control.ts), the watchdog (watchdog.ts), the loops, and
+// switches node keeps (control.ts), the watchdog (watchdog.ts), the loops (the health loop is Rust's), and
 // the shipping by hand. Each: its arguments as its usage says them (<needed>, [not needed]); run gives its exit
 // status (none: 0). What each does: its help.
-import { spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename } from 'node:path'
 import { nextestFailures } from './cargo.ts'
 import { laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { queueBugs } from './bugitems.ts'
@@ -12,14 +11,11 @@ import { buildLoop } from './buildloop.ts'
 import { takeCargoLock } from './cargoworld.mjs'
 import { buildWorld } from './buildworld.mjs'
 import { partBuilt } from './partbuilt.ts'
-import { RUNNERS } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
 import { errorsLoop } from './errorsloop.ts'
 import { errorsWorld } from './errorsworld.mjs'
 import * as queuedir from './queuedir.mjs'
 import { fixByHand } from './fix.ts'
-import { keepLock } from './originlock.ts'
-import { originLockWorld } from './originlockworld.mjs'
 import { park } from './park.ts'
 import { pushAndRelease, releaseAgain } from './push.ts'
 import { sessionIn } from './sessionworld.mjs'
@@ -36,14 +32,11 @@ import { systemsDay } from './systemsday.ts'
 import { systemsDayWorld } from './systemsdayworld.mjs'
 import { testsJob } from './testsloop.ts'
 import { testsWorld } from './testsworld.mjs'
-import { tmuxWorld } from './tmux.mjs'
 import { toolsLoop } from './toolsloop.ts'
 import { toolsWorld } from './toolsworld.mjs'
-import { rotate } from './logrotate.ts'
-import { logRotateWorld, pastLines } from './logrotateworld.mjs'
+import { pastLines } from './logrotateworld.mjs'
 import { loopExit, untilStop } from './untilstop.ts'
 import { unvip, vip } from './vip.ts'
-import { sleep } from './waitsworld.mjs'
 import { watch } from './watchdog.ts'
 import { watchWorld } from './watchworld.mjs'
 import { bugWorld, folders, logLines, sayer } from './world.mjs'
@@ -57,25 +50,6 @@ const EXIT = { shipped: 0, parked: 2, retried: 2, held: 1, unpushed: 1, stopping
 const loop = () => loopExit(sayer(f), () => (f.lane === 'tools' ? toolsLoop(toolsWorld(f))
   : buildLoop(buildWorld(f), process.env.FIRST ?? '')))
 
-// The health loop (run-queue.sh health-loop): the health check every 30 s (the tool health-check writes
-// state/health.json): the runners and the dev board read it; and the lock on origin renewed while a runner runs, let
-// go once none does (originlock.ts's keepLock), and the logs' daily step (logrotate.ts; a failure is one queue.log
-// line, never the loop's end). The check runs as a node of its own, "cli.mjs health-check", which the board's Watch
-// finds (devboard/hooks/reader/lanehang.ts)
-function health() {
-  for (;;) {
-    spawnSync(process.execPath, ['--no-warnings', join(f.t, 'runner', 'ts', 'cli.mjs'), 'health-check'],
-      { stdio: ['ignore', 'ignore', 'inherit'] })
-    keepLock(originLockWorld(f), RUNNERS.some((r) => tmuxWorld.has(r.name)))
-    try {
-      rotate(logRotateWorld(f))
-    } catch (error) {
-      sayer(f)(`logs: the daily step failed: ${error.message}`)
-    }
-    sleep(30)
-  }
-}
-
 const by = (help, run) => ({ args: '', help, run })   // a command with no arguments
 
 export const COMMANDS = {
@@ -87,8 +61,6 @@ export const COMMANDS = {
     help: 'take the VIP mark off an item (runner/ts/vip.ts).',
     run: ([lane = '', ...start]) =>
       unvip({ ...control(), items: (folder) => queuedir.items(folder) }, lane, start.join(' ')) },
-  'health-loop': by("the health loop: state/health.json every 30 s, the lock on origin renewed, the logs' daily step. start starts it.",
-    health),
   // the answer file: the ship beside the next build (buildworld.mjs), so a session that started is not run again; the
   // title: its item's as its build started, so a park finds the item
   ship: { args: '<sha> [answer file] [title]',

@@ -41,7 +41,12 @@ fn drain(mut from: impl Read + Send + 'static) -> mpsc::Receiver<String> {
 impl Queue {
     /// `git -C <folder> <args>` with `input` on its stdin; killed (one queue.log line) after the timeout
     pub(crate) fn run(&self, folder: &Path, args: &[&str], input: &str) -> Ran {
-        let child = Command::new(&self.git_bin).arg("-C").arg(folder).args(args)
+        self.run_env(folder, args, input, &[])
+    }
+
+    /// The same with `env` set for that call (a commit's dates)
+    pub(crate) fn run_env(&self, folder: &Path, args: &[&str], input: &str, env: &[(&str, &str)]) -> Ran {
+        let child = Command::new(&self.git_bin).arg("-C").arg(folder).args(args).envs(env.iter().copied())
             .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
         let mut child = match child {
             Ok(c) => c,

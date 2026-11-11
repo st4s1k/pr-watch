@@ -7,7 +7,7 @@
 // `unpark` (unpark.rs) and `inbox-take` (inboxtake.rs) run here whole too; node keeps only the fold question (queue-propose).
 // `groom` (groom.rs) and `docsweep` (docsweep/) run here for their list and record verbs; the verbs that start a session go back to
 // run-queue.sh. The runners' switches (control/: pause, resume, pause-at, status, start-<runner>, stop-<runner>, start-tests,
-// stop-tests, stop-errors, unwatch), the starts (start, boot, restart, restart-wait) and the Stop (stop, stop-all, stop-wait) run here whole. Any other command is run-queue.sh's, which node runs.
+// stop-tests, stop-errors, unwatch), the starts (start, boot, restart, restart-wait) and the Stop (stop, stop-all, stop-wait) run here whole, as do the health loop (health-loop) and the lock on origin (origin-lock take). Any other command is run-queue.sh's, which node runs.
 pub mod buildcost;
 pub mod devsetup;
 pub mod docsweep;
@@ -102,6 +102,8 @@ const HELP: &[(&str, &str, &str)] = &[
     ("stop", "", "Stop after the current items: every loop finishes its item, then everything ends (the board's Stop after)."),
     ("stop-all", "<now|after>", "the board's Stop. now: no session or push starts, a push under way finishes, then every loop and runner session ends.\nafter: each loop ends after its item. start starts them all again."),
     ("stop-wait", "", "the end of stop-all, run in tmux pr-watch-stop: waits as Stop asked, then every loop ends."),
+    ("health-loop", "", "the health loop: state/health.json every 30 s, the lock on origin renewed, the logs' daily step. start starts it."),
+    ("origin-lock", "take", "the lock on origin taken or renewed before a build: nothing printed when this Mac holds it, else why no build starts."),
     ("queue-add", queueadd::ARGS, queueadd::HELP),
     ("unpark", unpark::ARGS, unpark::HELP),
     ("inbox-take", inboxtake::ARGS, inboxtake::HELP),
@@ -198,6 +200,8 @@ pub fn main(args: &[String]) -> i32 {
         "limit-alert" => return limitalert::main(&tools),
         "progress" => return crate::progress::main(&[&[tools.display().to_string()], &args[1..]].concat()), // the tools folder first, then its words
         "health-check" => return healthcheck::main(&tools, &args[1..]), // exit 1 is red
+        "health-loop" => return control::healthloop::main(&tools), // it never ends
+        "origin-lock" => return control::originlock::main(&tools, &args[1..]), // 2 a wrong call
         "tools-flight" => return toolsflight::main(&tools, &args[1..]),
         "live" => return livestream::main(&tools, &args[1..]), // the stream on stdin; exit 1 on a call with no answer file
         "changelog-merge" | "ratchet-merge" => return mergedrivers::main(name, &args[1..]), // exit 1 is a conflict for git

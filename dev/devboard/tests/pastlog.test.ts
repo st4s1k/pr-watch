@@ -1,5 +1,5 @@
 // A log's past days (reader/io.ts pastLogLines): the gzipped days in state/archive/ then today's file, so "shipped this
-// week" still counts a ship from 3 days ago after the daily move (runner/ts/logrotate.ts). A made-up world: gzip -dc is
+// week" still counts a ship from 3 days ago after the daily move (board-window/src/control/logs.rs). A made-up world: gzip -dc is
 // answered by `runs`.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'

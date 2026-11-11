@@ -15,7 +15,7 @@ fn since(lock: &LockFile, now: &jiff::Zoned) -> String {
 }
 
 /// Why no build starts, "" while this Mac may build (or holds nothing)
-fn lock_words(lock: Option<&LockFile>, now: &jiff::Zoned) -> String {
+pub(crate) fn lock_words(lock: Option<&LockFile>, now: &jiff::Zoned) -> String {
     match lock {
         None => String::new(),
         Some(l) if l.offline && l.mine => "no network: the lock on origin is not renewed, so no new build starts".into(),

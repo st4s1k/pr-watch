@@ -1,4 +1,4 @@
-// The build lock on origin, read by the window from state/origin-lock.json (the file runner/ts/originlock.ts writes): no file
+// The build lock on origin, read by the window from state/origin-lock.json (the file src/control/originlock.rs writes): no file
 // is none held, a lock not renewed for 30 min is free, offline is read before that age, and a file that is no JSON is red.
 mod common;
 use prw_dev::reader::originlock::{self, BuildLock};

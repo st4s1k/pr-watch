@@ -83,8 +83,8 @@ export async function logLines(io: Io, path: string) {
 // A log's gzipped past days kept by path while the file stays as it is (an archive day does not change)
 const pastDays = new Map<string, { size: number; mtimeMs: number; lines: string[] }>()
 
-// A log's lines of the past days in its archive folder (state/archive/<name>-<day>.log, .gz after a day: runner/ts/
-// logrotate.ts), oldest first, then the file's own, which holds today. The last 7 days (the archive may keep more)
+// A log's lines of the past days in its archive folder (state/archive/<name>-<day>.log, .gz after a day: board-window/
+// src/control/logs.rs), oldest first, then the file's own, which holds today. The last 7 days (the archive may keep more)
 export async function pastLogLines(io: Io, path: string) {
   const dir = path.slice(0, path.lastIndexOf('/')) + '/archive'
   const base = path.slice(path.lastIndexOf('/') + 1).replace(/\.log$/, '') + '-'

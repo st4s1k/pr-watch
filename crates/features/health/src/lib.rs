@@ -225,7 +225,10 @@ impl Health {
     }
 }
 
-pub fn check(state_dir: &Path, registry: &Registry) -> Health {
+/// What the Updates line warns of, told by the caller: the last look's failure, or None.
+pub type UpdateWarning = fn(&Path) -> Option<String>;
+
+pub fn check(state_dir: &Path, registry: &Registry, update_warning: UpdateWarning) -> Health {
     let at = clock::now();
     if let Some(broken) = local::config(state_dir) {
         return Health {
@@ -249,7 +252,7 @@ pub fn check(state_dir: &Path, registry: &Registry) -> Health {
         (remote.join().unwrap_or_default(), local)
     });
     problems.extend(local);
-    let listed = lines::listed(state_dir, &problems);
+    let listed = lines::listed(state_dir, &problems, update_warning);
     Health {
         problems,
         at,
@@ -261,13 +264,18 @@ static LAST: Mutex<Option<Value>> = Mutex::new(None);
 
 /// The page's answer: the last result at once (it carries its time in `at`); a new run only when `fresh` or when
 /// there is none yet.
-pub fn answer(state_dir: &Path, registry: &Registry, fresh: bool) -> Value {
+pub fn answer(
+    state_dir: &Path,
+    registry: &Registry,
+    update_warning: UpdateWarning,
+    fresh: bool,
+) -> Value {
     if !fresh {
         if let Some(last) = LAST.lock().ok().and_then(|last| last.clone()) {
             return last;
         }
     }
-    let found = check(state_dir, registry).json();
+    let found = check(state_dir, registry, update_warning).json();
     if let Ok(mut last) = LAST.lock() {
         *last = Some(found.clone());
     }

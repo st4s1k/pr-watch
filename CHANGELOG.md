@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### `health` no longer depends on `updates`
+- **Changed** Nothing changes for you, only the code. Health's Updates line still warns when the last look for updates failed.
+- **Changed** The caller of `prw_health::check` and `answer` now hands over the function that reads that failure, `prw_updates::last_failure`. Health no longer reads the update status itself.
+- **Changed** The crate graph loses its last of 8 edges, `prw-health -> prw-updates`, and stays 10 deep. `owners.json` holds the new count.
+
 ## v1.341.0 · 2026-11-11
 
 ### The skills install as prw-<name>, and each plain name is your own

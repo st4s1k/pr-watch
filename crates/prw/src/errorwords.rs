@@ -110,7 +110,7 @@ pub fn acknowledge(state_dir: &Path, args: &Args, ids: &[&str]) -> Reply {
 
 /// `prw health [--json]`: "PR Watch: green" (exit 0), or one line per problem (exit 1).
 pub fn health(state_dir: &Path, registry: &Registry, args: &Args) -> Reply {
-    let found = prw_health::check(state_dir, registry);
+    let found = prw_health::check(state_dir, registry, |dir| prw_updates::Saved(dir).failure());
     let answer = if args.json() {
         wire::json(found.json())
     } else {

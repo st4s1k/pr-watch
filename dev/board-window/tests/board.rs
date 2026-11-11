@@ -18,14 +18,16 @@ use common::{board, card, click, click_in, fold, hover, picture, running, settle
 use prw_dev::Recorder;
 use std::time::Duration;
 
-/// The cards in reading order, with the first folds (Settings, Notifications, Errors and Sessions folded to their
-/// header, the Tools lane too): Usage first, then Runners, Notifications and Errors; a lane's
+/// The cards in reading order, with the first folds (Settings, Jobs settings, Notifications, Errors and Sessions folded to
+/// their header, the Tools lane too): Usage first, then Runners, Jobs, Notifications and Errors; a lane's
 /// header comes before its parts, and an empty Done, Parked or Later is not drawn (the day case has rows in all of them)
-const CARDS: [&str; 36] = [
+const CARDS: [&str; 38] = [
     "USAGE",
     "WEEK CHART",
     "RUNNERS",
     "SETTINGS",
+    "JOBS",
+    "JOBSET",
     "NOTIFICATIONS",
     "ERRORS",
     "WAITING",
@@ -118,7 +120,7 @@ fn reading(h: &Harness<'static, Board>) -> Vec<Drawn> {
 const LANES: [&str; 5] = ["Features", "Bugs", "Tests", "Tools", "Refactor"];
 
 /// The cards folded at first (lib.rs's FOLDED), by their titles
-const FOLDED: [&str; 5] = ["Settings", "Notifications", "Errors", "Sessions", "Tools"];
+const FOLDED: [&str; 6] = ["Settings", "Jobs settings", "Notifications", "Errors", "Sessions", "Tools"];
 
 /// The text marks the terminal board drew for its controls and rules; the window draws egui's own instead
 const GLYPHS: [&str; 19] = [
@@ -585,8 +587,8 @@ fn settings_show_the_read_s_source() {
     };
     assert_eq!(
         sources(&h),
-        vec!["API credit"; 9], // five runners and four jobs
-        "API credit is not each runner's or job's source"
+        vec!["API credit"; 5], // the five runners; the jobs have a Settings part of their own
+        "API credit is not each runner's source"
     );
     h.get_by_label("source tools").click();
     settle(&mut h);
@@ -755,7 +757,7 @@ fn every_state_the_read_can_be_in_draws_without_a_panic() {
     })));
     for (name, read) in states {
         let mut h = common::running(read, &prw_dev::Recorder::new(), WIDE);
-        for title in ["Settings", "Notifications", "Errors", "Sessions", "Tools"] {
+        for title in ["Settings", "Jobs settings", "Notifications", "Errors", "Sessions", "Tools"] {
             if h.query_by_label(&format!("fold {title}")).is_some() {
                 fold(&mut h, title);
             }

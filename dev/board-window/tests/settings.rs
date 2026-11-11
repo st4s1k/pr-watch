@@ -113,7 +113,7 @@ fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
     assert!(triage.effort.as_ref().unwrap_err().contains("triage effort \"by-size\""));
     let rec = prw_dev::Recorder::new();
     let mut h = common::running(saved(), &rec, WIDE);
-    fold(&mut h, "Settings");
+    fold(&mut h, "Jobs settings"); // the jobs' pickers are in the Jobs card's own Settings part
     for job in ["groom", "docsweep", "doctor", "triage"] {
         h.get_by_label(&format!("{job} model"));
         h.get_by_label(&format!("{job} effort"));

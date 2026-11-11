@@ -169,6 +169,21 @@ pub fn quiet_why(
     why: Option<&str>,
     cmd: Cmd,
 ) -> bool {
+    quiet_tip(ui, b, icon, name, owner, name, why, cmd)
+}
+
+/// The same, its hover while it acts `tip` (its name by default): a Run now says what it starts
+#[allow(clippy::too_many_arguments)]
+pub fn quiet_tip(
+    ui: &mut Ui,
+    b: &mut Board,
+    icon: Icon,
+    name: &str,
+    owner: &str,
+    tip: &str,
+    why: Option<&str>,
+    cmd: Cmd,
+) -> bool {
     let enabled = why.is_none();
     let button = egui::Button::image(icon.image(ICON, TEXT2))
         .image_tint_follows_text_color(true)
@@ -182,7 +197,7 @@ pub fn quiet_why(
             ui.add_enabled(enabled, button)
         })
         .inner
-        .on_hover_text(name);
+        .on_hover_text(tip);
     if let Some(why) = why.filter(|w| !w.is_empty()) {
         res = res.on_disabled_hover_text(why);
     }
@@ -278,6 +293,11 @@ fn face<S: AsRef<str>>(
     hover: Option<&str>,
 ) -> Option<String> {
     let mut picked = None;
+    // a face keeps its natural width (its text and chevron) under `face_id`, as (words, width), and is drawn at the
+    // column's width (`sized`) only once that is known: a widened face never measures its own widening
+    let min = ui.ctx().data(|d| d.get_temp::<f32>(min_id())).unwrap_or(0.0);
+    let known = ui.ctx().data(|d| d.get_temp::<(String, f32)>(face_id(name))).is_some_and(|(w, _)| w == shown);
+    let width = if known { min } else { 0.0 };
     let before = ui.style().clone(); // flat for this face alone: whatever is drawn after it keeps the window's style
     flat(ui.style_mut());
     let res = egui::ComboBox::from_id_salt(name)
@@ -287,7 +307,7 @@ fn face<S: AsRef<str>>(
             icon.image(12.0, TEXT)
                 .paint_at(ui, Rect::from_center_size(rect.center(), vec2(12.0, 12.0)));
         })
-        .width(0.0)
+        .width(width)
         .wrap_mode(egui::TextWrapMode::Extend) // a face never parts its words ("Sonnet 5.5" broke in two)
         .show_ui(ui, |ui| {
             ui.set_min_width(120.0);
@@ -298,9 +318,12 @@ fn face<S: AsRef<str>>(
             }
         });
     ui.set_style(before);
-    // the face's width, kept for whoever must know how wide a row of dropdowns is (settings.rs)
-    let width = res.response.rect.width();
-    ui.ctx().data_mut(|d| d.insert_temp(face_id(name), width));
+    // measured again when its words are new: the next frame draws it at its column's width
+    if !known {
+        let natural = res.response.rect.width();
+        ui.ctx().data_mut(|d| d.insert_temp(face_id(name), (shown.to_string(), natural)));
+        ui.ctx().request_repaint();
+    }
     res.response.widget_info(|| {
         let mut info = WidgetInfo::labeled(Role::ComboBox, true, name);
         info.current_text_value = Some(shown.to_string());
@@ -335,9 +358,27 @@ fn face_id(name: &str) -> egui::Id {
     egui::Id::unique(("board-window-face", name))
 }
 
-/// How wide the dropdown `name` was drawn last, None before it was drawn
+/// How wide the dropdown `name` is by its words and chevron alone (not as widened), None before it was drawn
 pub fn face_width(ctx: &egui::Context, name: &str) -> Option<f32> {
-    ctx.data(|d| d.get_temp::<f32>(face_id(name)))
+    ctx.data(|d| d.get_temp::<(String, f32)>(face_id(name))).map(|(_, w)| w)
+}
+
+/// The widest natural face of the dropdowns `names`, None until every one has been drawn once
+pub fn widest_face(ctx: &egui::Context, names: impl IntoIterator<Item = String>) -> Option<f32> {
+    names.into_iter().try_fold(0.0f32, |most, name| Some(most.max(face_width(ctx, &name)?)))
+}
+
+fn min_id() -> egui::Id {
+    egui::Id::unique("board-window-face-min")
+}
+
+/// The dropdowns drawn in `add` are `wide` points wide at least (a column's one width): text at the left, the chevron at
+/// the right edge (egui's ComboBox `.width`)
+pub fn sized<R>(ui: &mut Ui, wide: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.ctx().data_mut(|d| d.insert_temp(min_id(), wide));
+    let r = add(ui);
+    ui.ctx().data_mut(|d| d.insert_temp(min_id(), 0.0f32));
+    r
 }
 
 /// A dropdown that keeps and records its pick, and runs its command (from the option picked); `read` on its face until

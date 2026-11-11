@@ -51,6 +51,7 @@ mod hold;
 mod icons;
 pub mod icon;
 mod jobs;
+mod jobset;
 mod keepsteps;
 mod lane;
 mod lanecmd;
@@ -180,8 +181,8 @@ struct Job {
 /// The board stops growing at this width: a wider window keeps it in the middle, the rest equal margins on both sides
 const WIDEST: f32 = 1100.0;
 
-/// Folded at first, as the terminal board's (devboard/hooks/folds.ts), and Settings (the item, 2026-10-29)
-const FOLDED: [&str; 5] = ["SETTINGS", "NOTIFICATIONS", "ERRORS", "SESSIONS", "TOOLS"];
+/// Folded at first, as the terminal board's (devboard/hooks/folds.ts), and the Settings parts (the item, 2026-10-29)
+const FOLDED: [&str; 6] = ["SETTINGS", "JOBSET", "NOTIFICATIONS", "ERRORS", "SESSIONS", "TOOLS"];
 
 impl Board {
     /// A board that runs nothing: its buttons only record their press

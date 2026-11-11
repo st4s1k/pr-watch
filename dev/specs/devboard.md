@@ -224,9 +224,12 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   Either way the row moves at once (`board-window/src/lanecmd.rs`); an entry whose title is queued again (an Unpark half applied) is
   left out of Parked. No park goes to WORK.md, work.md or main.
 - Later, in every lane: read the same way (`reader/later.rs`), newest first, a red line for a file that fails its checks.
-- The Jobs table under Runners (`jobs.rs`, `reader/jobrows.rs`) has one row each for Groom, Docs sweep, Doctors and
-  Errors triage. Each row has Session, State, Last run, Next run ("on trouble" for the doctors and the triage) and Share
-  of the week (`reader/shares.rs`). Groom and Docs sweep also have Run now (`groom-check start` and `docsweep start`).
+- The Jobs card under Runners (`jobs.rs`, `reader/jobrows.rs`) has one row each for Groom, Docs sweep, Doctors and
+  Errors triage. A row has Session, State, Last run, Next run, Run now and Share of the week as a percent
+  (`reader/shares.rs`). Next run reads "on trouble" for the doctors and the triage. Run now is the flat Restart icon on
+  every row (`groom-check start` and `docsweep start`). Where it cannot act it is greyed. Its hover says why: a
+  session runs, or the job starts on its own cause (the doctors, the triage). Under the table is the card's own
+  Settings part (`jobset.rs`, key `JOBSET`, folded at first). It has Job, Model, Effort and Source, one line a job.
   Doctors reads Idle, or Running while a doctor session runs, as the other jobs do; its hover starts with the count ("Refactor 1 of 3 in 12 h", or "None in 12 h") over a line for every lane (2026-11-08, the dev chat added it).
   An unreadable clock (`state/groom-check.json` or `state/docsweep.json`) shows its reason in red in place of Last run
   and Next run.
@@ -255,6 +258,6 @@ Claude models, one for Gemini and one for each model with a limit of its own (Ge
 week as "49 % left · 04:41" (a refill on another date: "23 % left · Fri 6 Nov 18:41"). `slow.rs` runs `agy -p "/usage"` every
 5 min from the home folder and keeps its output, or why it failed, in `state/.progress-quota.json`; `reader/quota.rs`
 parses it, and a line it cannot read, or an agy that failed, is a red line with its words (and counted in the header). A runner picked on Antigravity that cannot run (the switch off, or out of quota) shows
-Subscription, with no line under its row: its Source's hover says the pick and until when. By size sits under the table: a Plan row and a Build row, S M L XL across with the sizes centred, saved in sessions.json's
+Subscription, with no line under its row: its Source's hover says the pick and until when. By size sits under the table. It has a Plan row and a Build row, S M L XL across under the runners' columns. It is saved in sessions.json's
 `bySize` as `{plan:{…}, build:{…}}` (`set-setting by-size <plan|build> <size> <effort>`). An old flat bySize is read as the Plan row. A runner on
 Antigravity that runs spends none of the week, so its lane has no week line and leaves the gate's room (the filter is `on_agy` in `room.rs`).

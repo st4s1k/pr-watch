@@ -35,6 +35,7 @@ pub enum Level {
 pub struct Head<'a> {
     pub key: &'a str,
     pub title: &'a str,
+    pub name: Option<&'a str>, // what its fold chevron is called when the title is not enough (two parts titled Settings)
     pub pill: Option<(String, Tone, bool)>,
     pub pill_tip: String, // what the pill's hover says when its words are cut short; none: no hover of its own
     pub facts: Vec<Fact>,
@@ -48,6 +49,7 @@ impl<'a> Head<'a> {
         Head {
             key,
             title,
+            name: None,
             pill: None,
             pill_tip: String::new(),
             facts: vec![],
@@ -55,6 +57,11 @@ impl<'a> Head<'a> {
             tree: false,
             pinned: false,
         }
+    }
+
+    pub fn named(mut self, name: &'a str) -> Self {
+        self.name = Some(name);
+        self
     }
 
     pub fn icon(mut self, icon: Option<Icon>) -> Self {
@@ -134,7 +141,7 @@ pub(crate) fn header(
             .layout(Layout::left_to_right(Align::Center)),
     );
     inner.spacing_mut().item_spacing.x = 4.0;
-    flip |= chevron(&mut inner, openness, size, head.title);
+    flip |= chevron(&mut inner, openness, size, head.name.unwrap_or(head.title));
     let colour = if level == Level::Part { TEXT2 } else { TEXT };
     if let Some(icon) = head.icon {
         inner.add(icon.image(16.0, colour));

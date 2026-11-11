@@ -1,10 +1,11 @@
-// The Jobs table under Runners: one row each for Groom, Docs sweep, Doctors and Errors triage, with Session, State, Last
-// run, Next run ("on trouble" for the doctors and the triage), Share of the week, and Run now on Groom and Docs sweep; an
-// unreadable clock is a reason in red in place of Last and Next, never a time.
+// The Jobs card under Runners: one row each for Groom, Docs sweep, Doctors and Errors triage, with Session, State, Last
+// run, Next run ("on trouble" for the doctors and the triage), Run now (an icon on every row, greyed with its reason where
+// it cannot act) and Share of the week as a percent; an unreadable clock is a reason in red in place of Last and Next,
+// never a time. Its Settings part holds the jobs' model, effort and source; the runners' Settings has no job row.
 mod common;
-use common::{card, click, drawn_from, hover, running, saved, Tools, WIDE};
+use common::{card, click, drawn_from, running, saved, Tools, WIDE};
 use eframe::egui::accesskit::Role;
-use egui_kittest::kittest::{By, Queryable};
+use egui_kittest::kittest::{By, NodeT, Queryable};
 use prw_dev::reader::jobrows::Job;
 use prw_dev::reader::moment::local;
 use prw_dev::reader::{overlay_at, Kept, Moment};
@@ -43,12 +44,10 @@ fn there_is_a_row_for_each_of_the_four_jobs() {
         ]
     );
     let h = drawn_from(Board::new(board_with_jobs(rows)), WIDE);
-    let runners = card(&h, "RUNNERS").frame;
+    let jobs = card(&h, "JOBS").frame;
     for name in ["Groom", "Docs sweep", "Doctors", "Errors triage"] {
-        let in_runners = h
-            .query_all_by_label(name)
-            .any(|n| runners.contains(n.rect().center()));
-        assert!(in_runners, "no {name} row in Runners");
+        let in_jobs = h.query_all_by_label(name).any(|n| jobs.contains(n.rect().center()));
+        assert!(in_jobs, "no {name} row in Jobs");
     }
 }
 
@@ -88,16 +87,44 @@ fn the_doctors_tip_says_none_in_12_h_when_no_lane_used_one() {
 }
 
 #[test]
-fn only_the_groom_and_the_docs_sweep_have_run_now() {
+fn run_now_is_on_every_row_and_a_greyed_one_says_why() {
     let t = Tools::new("jobs-run-now");
     let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
     let rec = Recorder::new();
     let mut h = running(board_with_jobs(rows), &rec, WIDE);
     let buttons: Vec<_> = h.query_all(By::new().label("Run now").role(Role::Button)).collect();
-    assert_eq!(buttons.len(), 2, "only Groom and Docs sweep have Run now");
+    assert_eq!(buttons.len(), 4, "Run now is on every job's row");
+    for b in &buttons {
+        assert!((b.rect().width() - 22.0).abs() < 0.5, "Run now is an icon, 22 pt wide: {:?}", b.rect());
+    }
+    let off: Vec<bool> = buttons.iter().map(|b| b.accesskit_node().is_disabled()).collect();
+    assert_eq!(off, [false, false, true, true], "Groom and Docs sweep start by hand, the Doctors and the triage do not");
+    let doctors = buttons[2].rect();
+    h.hover_at(doctors.center());
+    common::settle(&mut h);
+    common::settle(&mut h);
+    h.get_by_label("Doctors start on trouble, never by hand.");
     click(&mut h, "Run now", 1);
     common::wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["docsweep start"]);
+}
+
+#[test]
+fn the_job_rows_left_the_runners_settings_card() {
+    let mut h = drawn_from(Board::new(saved()), WIDE);
+    common::fold(&mut h, "Settings");
+    common::fold(&mut h, "Jobs settings");
+    for _ in 0..3 {
+        common::settle(&mut h);
+    }
+    let (jobs, runners) = (card(&h, "JOBSET").frame, card(&h, "SETTINGS").frame);
+    for face in ["groom model", "docsweep effort", "source triage"] {
+        let at = h.get_by_label(face).rect().center();
+        assert!(jobs.contains(at), "{face} is not in the jobs' Settings part");
+        assert!(!runners.contains(at), "{face} is in the runners' Settings card");
+    }
+    let card = card(&h, "JOBS").frame;
+    common::picture(&mut h, "jobs-card", Some(card));
 }
 
 #[test]
@@ -127,9 +154,9 @@ fn on_a_narrow_window_run_now_and_the_share_stay_inside_the_table_and_a_long_las
     rows.iter_mut().find(|j| j.key == "groom").unwrap().last = long.into();
     let rec = Recorder::new();
     let h = running(board_with_jobs(rows), &rec, 700.0);
-    let runners = card(&h, "RUNNERS").frame;
+    let runners = card(&h, "JOBS").frame;
     let run = h.query_all(By::new().label("Run now").role(Role::Button)).next().unwrap().rect();
-    assert!(runners.contains(run.max), "Run now runs past the Runners card: {run:?} vs {runners:?}");
+    assert!(runners.contains(run.max), "Run now runs past the Jobs card: {run:?} vs {runners:?}");
     let heads: Vec<_> = h.query_all_by_label("Share of the week").map(|n| n.rect()).collect();
     let head = *heads.last().expect("no Share of the week head"); // the Jobs table's, below the Runners table's
     assert!(runners.contains(head.max), "Share of the week starts past the card: {head:?} vs {runners:?}");

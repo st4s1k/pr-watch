@@ -473,7 +473,8 @@ checkout; a clean worktree whose commit is on origin can go.
   say to go ahead. Never switch on silence: the other session may be editing files under you.
 
 **Handing the folder over with work still uncommitted.** Without these rules, work passed between sessions gets lost or
-lands on the wrong branch.
+lands on the wrong branch. The stash commands here need a shell of your own. A session PR Watch started has no
+`git stash`: it works in its own worktree.
 - **Park it in a named stash that keeps the index:** `git stash push -m "<KEY> <what>"`. Record its sha and the restore
   command in `WORK.md`. Tell the next holder which stash is yours, and that stashes are not popped, dropped or cleared.
   Not a commit with hooks off (§11), not a worktree (above).
@@ -748,9 +749,9 @@ times while PR Watch said "Flaky, not this PR: re-run the job".
   overrides any harness default that adds a trailer.
   Then:
   ```bash
+  # With a shell of your own (a session PR Watch started opens its PR with `prw pr-staged`)
   git push -u origin feature/<KEY>
-  gh pr create --base <parent branch or main> --head feature/<KEY> \
-      --title "[<KEY>] <Jira title>" --body-file -
+  gh pr create --base <parent branch or main> --head feature/<KEY> --title "[<KEY>] <Jira title>" --body-file <file>
   ```
   `--base` is the parent branch whenever this is stacked on an open PR, never `main`.
   **PR Watch asks the reviewers, not you.** Within about two minutes of the PR opening it asks the repo's reviewer
@@ -851,8 +852,8 @@ times while PR Watch said "Flaky, not this PR: re-run the job".
   "Tests:" is a list: each test by `Class.method` with the numbered items or AC it backs, then the CI run line last.
   A run alone tells the reader nothing about which test proves what.
   **When a PR the story depends on merges, fix every open PR of the story in the same step, not only the one in
-  hand.** Grep each body for its number and for "still open", "publishes when", "merge … first":
-  `for n in <PRs>; do gh pr view $n --json body --jq .body | grep -n -iE "#<merged>|still open|publishes when|first"; done`.
+  hand.** Read each open PR's body, one command per PR: `gh pr view <n> --json body --jq .body`. Look in each for the
+  merged PR's number and for "still open", "publishes when", "merge … first".
   The Jira status comment is part of the same sweep.
 - **The description is minimal, blunt and stupidly clear.** Follow `writing-std`: short words,
   short sentences, numbered items, each one led by its conclusion as a flat fact. It is read by

@@ -11,8 +11,9 @@ mod worktrees;
 use std::fs;
 use std::path::Path;
 
+use prw_core::here::Here;
 use prw_core::store::Connection;
-use prw_core::{clock, home, log, memory, paths};
+use prw_core::{clock, home, log, memory, paths, version};
 
 use self::names::{KINDS, SKILLS_PATH};
 use self::remove::Tally;
@@ -30,8 +31,7 @@ fn read(conn: &Connection, key: &str) -> Result<Option<String>, String> {
 fn due(conn: &Connection) -> bool {
     let switched = read(conn, VERSION).ok().flatten();
     let done = read(conn, DONE).ok().flatten();
-    switched.is_some_and(|was| prw_updates::newer(&prw_updates::running_version(), &was))
-        && done.is_none()
+    switched.is_some_and(|was| version::newer(&Here::running_version(), &was)) && done.is_none()
 }
 
 /// What `prw serve` does once it listens: the backups a week old go at every start; the rest of the clean-up, when
@@ -182,7 +182,7 @@ pub fn run(state_dir: &Path, dry: bool) -> Result<Vec<String>, String> {
         memory::set(
             &mut conn,
             DONE,
-            &format!("{} {}", prw_updates::running_version(), clock::stamp(now)),
+            &format!("{} {}", Here::running_version(), clock::stamp(now)),
             now,
         )
         .map_err(|why| why.line)?;

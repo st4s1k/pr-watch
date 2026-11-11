@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use prw_core::git::{self, Git};
+use crate::git::{self, Git};
 
 pub struct Here {
     /// The release folder: the app's `Contents/Resources/pr-watch`, or the checkout.
@@ -54,6 +54,17 @@ impl Here {
         fs::read_to_string(self.dir.join(name))
             .map(|text| text.trim().to_string())
             .unwrap_or_default()
+    }
+
+    /// The release this copy is: the app's `VERSION`, or the newest release tag of a checkout; "unknown" when neither.
+    /// `PRW_VERSION` fixes it for tests, as `PRW_NOW` fixes the time.
+    pub fn running_version() -> String {
+        if let Some(fixed) = std::env::var("PRW_VERSION").ok().filter(|v| !v.is_empty()) {
+            return fixed;
+        }
+        Here::find()
+            .map(|here| here.version(here.git().ok().as_ref()))
+            .unwrap_or_else(|_| "unknown".into())
     }
 
     /// The app's version (`VERSION`), or the newest release tag a checkout has reached.
@@ -157,7 +168,7 @@ mod tests {
     #[test]
     fn a_link_to_the_apps_prw_is_found_as_the_app() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../target")
+            .join("../../target")
             .join(format!("here-link-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let inside = root.join("PR Watch.app/Contents/Resources/pr-watch");

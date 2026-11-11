@@ -1,8 +1,7 @@
 //! The text of CHANGELOG.md as sections: a release (`## v1.2.0 · 2026-10-30`), the changes not released yet
 //! (`## Unreleased`) and one change (`## 2026-10-30 · abc1234 · title`), each with its lines and its `###` parts.
+use prw_core::version;
 use serde_json::{json, Value};
-
-use crate::version;
 
 /// A `###` part of a section: its title and lines.
 type Part = (String, Vec<String>);

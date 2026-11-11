@@ -139,7 +139,6 @@
     "prw-switch -> prw-core",
     "prw-switch -> prw-install",
     "prw-switch -> prw-pr",
-    "prw-switch -> prw-updates",
     "prw-tickets -> prw-core",
     "prw-tickets -> prw-errors",
     "prw-tickets -> prw-jira",

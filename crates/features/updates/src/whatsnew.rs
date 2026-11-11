@@ -5,8 +5,10 @@ use std::collections::HashMap;
 
 use serde_json::{json, Value};
 
-use crate::here::Here;
-use crate::{notes, version};
+use prw_core::here::Here;
+use prw_core::version;
+
+use crate::notes;
 
 /// Earlier releases: this many at a time.
 const PAGE: usize = 5;

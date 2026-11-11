@@ -24,6 +24,7 @@ mod words;
 
 use std::process::ExitCode;
 
+use prw_core::here::Here;
 use prw_core::table::Registry;
 use prw_core::wire::{finish, split_command, usage, Args, Reply};
 use prw_core::{daily, home, log};
@@ -65,7 +66,7 @@ fn run(raw: &[String]) -> Reply {
     let args = Args::parse(raw)?;
     let state_dir = home::state_dir(args.flag("--state-dir")).map_err(usage)?;
     log::init(&state_dir);
-    prw_errors::release_from(prw_updates::running_version);
+    prw_errors::release_from(Here::running_version);
     let words = args.words();
     if args.has("--help") {
         return help::answer(&words);

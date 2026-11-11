@@ -33,7 +33,19 @@ fn ready_points(card: &Value, point: u64) -> Vec<Value> {
 fn a_finding_the_fix_session_answered_is_a_missing_point_of_the_card() {
     let w = reviewed_with_finding();
     assert_eq!(
-        at(&w, B, &["reply", "orders", "167", "f1", "No change needed"]).code,
+        at(
+            &w,
+            B,
+            &[
+                "settled",
+                "orders",
+                "167",
+                "f1",
+                "no-change",
+                "No change needed"
+            ]
+        )
+        .code,
         0
     );
     assert_eq!(item_state(&w, "f1"), "debating");
@@ -53,7 +65,15 @@ fn an_open_finding_is_a_missing_point_and_a_finding_for_you_is_the_seventh() {
     assert_eq!(ready_points(&card, 1).len(), 1, "open: {card:#}");
     for round in 1..=4 {
         let said = format!("round {round}");
-        assert_eq!(at(&w, B, &["reply", "orders", "167", "f1", &said]).code, 0);
+        assert_eq!(
+            at(
+                &w,
+                B,
+                &["settled", "orders", "167", "f1", "no-change", &said]
+            )
+            .code,
+            0
+        );
     }
     assert_eq!(item_state(&w, "f1"), "your_call");
     let card = my_card(&w, B);

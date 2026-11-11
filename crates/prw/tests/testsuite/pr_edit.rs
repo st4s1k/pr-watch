@@ -217,12 +217,18 @@ fn a_pr_of_the_sessions_ticket_is_edited_but_one_of_a_longer_key_is_not() {
 fn a_build_sessions_edit_leaves_no_note_for_a_fix_sessions_description_reply() {
     let s = world("[]");
     assert_eq!(ask(&s, BUILD, &["--title", "ORD-5 New"]).code, 0);
-    let said = s.prw_with(
-        &[("PR_WATCH_BACKGROUND", FIX)],
-        "",
-        &["reply", "orders", "168", "x", "Edited.", "--description"],
+    let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+    let notes: i64 = db
+        .query_row(
+            "SELECT count(*) FROM serve WHERE name LIKE 'note:description_edited:%'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        notes, 0,
+        "the fix session's `settled no-code` finds nothing"
     );
-    assert!(said.err.contains("not edited yet"), "{}", said.err);
 }
 
 #[test]

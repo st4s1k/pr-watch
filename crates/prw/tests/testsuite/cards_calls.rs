@@ -96,11 +96,10 @@ fn all_agreed_is_the_top_line_once_every_finding_is_fixed_and_nothing_else_is_op
 fn a_teammates_comment_your_session_left_to_you_is_a_call_with_its_label() {
     let w = told();
     let said = [
-        "comment",
+        "your-call",
         "orders",
         "167",
         "t-1",
-        "your call",
         "it is a matter of taste",
     ];
     assert_eq!(at(&w, B, &said).code, 0);
@@ -154,4 +153,29 @@ fn an_open_comment_of_a_teammate_keeps_it_from_being_all_agreed() {
     finding_to(&w, "f1", "agree");
     finding_to(&w, "f1", "fixed");
     assert_eq!(my_card(&w, B)["settle"]["top"], "");
+}
+
+#[test]
+fn a_handed_change_left_as_is_says_left_as_is_and_not_done() {
+    let w = told();
+    assert_eq!(
+        at(&w, B, &["change", "orders", "167", "use the new name"]).code,
+        0
+    );
+    let left = at(
+        &w,
+        B,
+        &[
+            "settled",
+            "orders",
+            "167",
+            "h1",
+            "no-change",
+            "the name stays",
+        ],
+    );
+    assert_eq!(left.code, 0, "{}", left.err);
+    let handed = my_card(&w, B)["handed"][0].clone();
+    assert_eq!(handed["closed"], "left as is", "{handed}");
+    assert!(handed["done"].is_null(), "{handed}");
 }

@@ -17,14 +17,7 @@ fn a_finished_handed_change_opens_on_the_card_and_says_it_is_pushed() {
     let run = at(
         &w,
         B,
-        &[
-            "change-done",
-            "orders",
-            "167",
-            "h1",
-            "renamed it",
-            "--no-code",
-        ],
+        &["settled", "orders", "167", "h1", "no-code", "renamed it"],
     );
     assert_eq!(run.code, 0, "{}", run.err);
     let server = Server::start(&w.s, &[("PRW_NOW", B)]);

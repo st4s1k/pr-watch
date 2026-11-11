@@ -127,11 +127,12 @@ fn not_mine_hands_a_comment_back_by_its_id_with_no_public_reply() {
         &w,
         T10,
         &[
-            "not-mine",
+            "settled",
             "orders",
             "167",
-            "the ticket's session has it",
             "t-1",
+            "not-mine",
+            "the ticket's session has it",
         ],
     );
     assert_eq!(run.code, 0, "{}", run.err);
@@ -149,7 +150,11 @@ fn not_mine_hands_a_comment_back_by_its_id_with_no_public_reply() {
         .query_row("SELECT count(*) FROM replies", [], |row| row.get(0))
         .unwrap();
     assert_eq!(replies, 0, "nothing drafted for GitHub");
-    let none = prw(&w, T10, &["not-mine", "orders", "167", "why", "t-9"]);
+    let none = prw(
+        &w,
+        T10,
+        &["settled", "orders", "167", "t-9", "not-mine", "why"],
+    );
     assert_ne!(none.code, 0);
 }
 
@@ -205,19 +210,13 @@ fn a_comment_the_session_gave_a_word_is_not_told_again_with_the_next_item() {
     assert_eq!(on.code, 0, "{}", on.err);
     then_check(&w, T10);
     assert!(wait(|| w.session(FIX).is_some()), "the fix session runs");
-    for (id, word) in [("t-1", "not changed"), ("t-2", "your call")] {
-        let said = prw(
-            &w,
-            T10,
-            &[
-                "comment",
-                "orders",
-                "167",
-                id,
-                word,
-                "the ticket's session has it",
-            ],
-        );
+    let why = "the ticket's session has it";
+    let words: [&[&str]; 2] = [
+        &["settled", "orders", "167", "t-1", "no-change", why],
+        &["your-call", "orders", "167", "t-2", why],
+    ];
+    for words in words {
+        let said = prw(&w, T10, words);
         assert_eq!(said.code, 0, "{}", said.err);
     }
     let threads = json!({"nodes": [thread("t-1", "why?"), thread("t-2", "and this?"), thread("t-3", "new one?")]});

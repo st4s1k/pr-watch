@@ -420,8 +420,8 @@ fix session the change through PR Watch, never as its own message: `prw change <
   to change, who handed it, the link, and what the fix session did. It counts in **Open**. With no session to take it
   yet, it is under **Nobody yet**.
 - **The fix session** is told it at once, with Auto-fix on or off. It makes the change, runs the tests, stages it,
-  then says it is done in its worktree: `prw change-done <repo> <pr> <h-id> "<what it did>"
-  [--folder <path> | --diff <file>]`. The review reads that local work again, as it does a teammate's comment fixed.
+  then says it is done in its worktree: `prw settled <repo> <pr> <h-id> fixed "<what it did>"
+  [--folder <path> | --diff <file>]` (`no-code` when it stages nothing, `no-change` to leave it as it is). The review reads that local work again, as it does a teammate's comment fixed.
 - **Auto-push** waits for every handed change as for every finding: one not done holds the push (*"h1 waits for the
   fix session to say it is done"*). Once it is done and read, and the fix session said its fixes are staged, PR Watch pushes it, also with
   no finding fixed, and the push names it: *"h1: handed by ABC-10 · Implementing: Drop the lock's timer"*. The
@@ -492,7 +492,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   folder, is told to fix the PR in a worktree of its branch. Its checkout stays as it is. An answer or a
   claim on a PR merged or closed changes nothing, and the command says where the ticket's open items are.
 - **Every message gets an answer, or turns red.** A session answers with one command: `prw ack api 199`
-  (taking it: *"API-12 is on it · 3 min"*), `prw not-mine api 199 "<why>"` or a reply; only the
+  (taking it: *"API-12 is on it · 3 min"*), `prw settled api 199 f1 not-mine "<why>"` or another outcome; only the
   session told, or the ticket's own, may answer. An ack with no id takes only what is still open; a finding already
   settled keeps its answer. A teammate's comment told to it counts too, by its label (`c14701`), and its owner line
   shows under the comment; the 20 min stuck clock below covers findings and teammates' comments, not checks. No answer in 10 min: one reminder,
@@ -566,23 +566,23 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
 ## Your session and the review: a thread under each finding
 
 - **Your session answers with one command**, named in every message pr-watch sends it:
-  `prw reply api 199 f1 "fixed locally"` (several findings: `f1,f3`; every open one: `all`). pr-watch
+  `prw settled api 199 f1 fixed "fixed locally"` (the outcomes: `fixed`, `no-code`, `no-change`, `not-mine`; several findings: `f1,f3`; every open one: `all`). pr-watch
   keeps it in the finding's thread, under it, and types it into the review's window: the window of its pass while it
   is open for questions, else its session reopened with its memory, else a new session with the review's findings and
   the PR's diff. While a pass of the PR runs, it waits: that pass answers once it ends. The review answers with the same
   command, and pr-watch brings the answer to your session (also with the PR's Auto-fix off: your session asked).
   The answer comes back even when a newer pass has since recorded the finding as fixed.
 - **A teammate's comment your session fixed locally**: the review reads that work and answers by the comment's id
-  (`c14628`), *"ready to push"* included. Your session's own word on a comment goes with `prw comment`,
+  (`c14628`), *"ready to push"* included. Your session's own word on a comment goes with `prw settled` (or `prw your-call`),
   and a fix names its folder or diff as a reply does.
 - **The review never asks in its own window**, because nobody reads it: it runs the reply and its marks itself. If
   it asks anyway, the card shows the question at once (*"the review asks: …"*), and **Open terminal** answers it.
 - **A reply reads as written**: its lines, its lists, its code as code blocks. One longer than 6 lines shows its first
-  6 and **Show all**. A diff goes as a file, never in the text: `git diff --staged | prw reply api 199 f1
-  "fixed locally" --diff -` (or `--diff <file>`). The card shows it as one line, *"staged diff · 2 files, +6 −0 ·
+  6 and **Show all**. A diff goes as a file, never in the text: `prw settled api 199 f1 fixed
+  "fixed locally" --diff <file>`. The card shows it as one line, *"staged diff · 2 files, +6 −0 ·
   Show"*, that opens to it; the review gets it whole with the reply. A diff pasted in the text folds the same way.
-- **A failing check takes your session's word too.** `prw reply api 199 check:labeler "noted, no change:
-  not required"` keeps it under the check in its **Open** row, as a finding's thread. It goes to no review, since none
+- **A failing check takes your session's word too.** `prw settled api 199 check:labeler no-change
+  "not required"` keeps it under the check in its **Open** row, as a finding's thread. It goes to no review, since none
   answers a check, so it waits for nobody. The session's ack and the check's owner line stay as they are. A check
   that does not fail now is refused, and the command lists the ones that do.
 - **Waiting means a question.** A reply that asks something (a question, a request, *"fixed locally"*) waits for the

@@ -12,7 +12,19 @@ const REVIEW: &str = "ORD-5-orders-167-review";
 fn a_position_said_again_goes_to_you_and_your_session_answers_it_no_more() {
     let w = told();
     assert_eq!(
-        at(&w, B, &["reply", "orders", "167", "f1", "Is it needed?"]).code,
+        at(
+            &w,
+            B,
+            &[
+                "settled",
+                "orders",
+                "167",
+                "f1",
+                "no-change",
+                "Is it needed?"
+            ]
+        )
+        .code,
         0
     );
     let round = |review: &str, session: &str| {
@@ -34,7 +46,18 @@ fn a_position_said_again_goes_to_you_and_your_session_answers_it_no_more() {
         "your_call",
         "the review said it again"
     );
-    let answer = at(&w, B, &["reply", "orders", "167", "f1", "One more try"]);
+    let answer = at(
+        &w,
+        B,
+        &[
+            "settled",
+            "orders",
+            "167",
+            "f1",
+            "no-change",
+            "One more try",
+        ],
+    );
     assert_eq!(answer.code, 1, "{}", answer.out);
     assert!(answer.err.contains("went to you"), "{}", answer.err);
     let verdict = w.run(

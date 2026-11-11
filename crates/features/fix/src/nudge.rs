@@ -38,7 +38,7 @@ fn words(ids: &[&str], told: i64) -> String {
         [] => (String::new(), "wait"),
     };
     format!(
-        "PR Watch: {items} {verb} for your answer since {} (UTC). Answer now, one command each: `prw ack`, `prw not-mine \"<why>\"` or a reply. At 20 minutes the card turns red.",
+        "PR Watch: {items} {verb} for your answer since {} (UTC). Answer now, one command each: `prw ack`, or `prw settled <repo> <pr> <id> <outcome>` (fixed, no-code, no-change, not-mine). At 20 minutes the card turns red.",
         &stamp(told)[11..16]
     )
 }

@@ -42,7 +42,7 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
    user. Why: the maintainer, 2026-10-27, "Yes, PR Watch pushes": on 2026-10-20 a push word read one way stalled five PRs.
 4. **Answer every message.** Take what PR Watch told you with `prw ack $REPO $PR`. A reply or a word on each item
    follows within 10 minutes; past 20 the card turns red. A message that timed out never reaches you: before a
-   change-done, reply or ack on an item you have not read, read it word for word with `prw open $REPO $PR`, never
+   `prw settled`, reply or ack on an item you have not read, read it word for word with `prw open $REPO $PR`, never
    from a summary. A reply to a comment is refused until you have `prw ack`ed the thread's newest comment; a teammate's
    new reply in a thread you answered is told again, once. Why: the maintainer's session, 2026-10-19, closed h1-h3
    against a summary and guessed h2.
@@ -88,8 +88,8 @@ below says.
 Most questions a session meets have a rule. Settle each by its rule below and go on. Write each choice, with its
 reason, in your notes or the PR's description; your notes are your reply. Leave it to your user as "your call" only
 when no rule here answers it and it blocks: a wrong guess would change an API, data or money. A comment takes "your
-call" by `prw comment`; a finding becomes it after 3 rounds. "Not in this PR" is the word `"not changed"` with that
-reply. The prw-pr-implement skill works by the same rules. Why: the maintainer, 2026-10-13: "if session has to ask me
+call" by `prw your-call`; a finding becomes it after 3 rounds. "Not in this PR" is `prw settled <id> no-change` with the
+why. `prw settled` is your word; the review's own word is `review settle`, not yours. The prw-pr-implement skill works by the same rules. Why: the maintainer, 2026-10-13: "if session has to ask me
 something, it should be rare, because most of the cases it asks can be robust good practice rules".
 
 - **The shared rules:** read `../prw-pr-implement/references/rules.md` (beside this skill's folder): the rules prw-pr-implement follows too.
@@ -125,7 +125,7 @@ first, never `git -C`. The list:
   `./gradlew`, `npm test`, `make`, `go test` or `pytest`. Never a step that deploys, publishes or releases.
 - `git add`, `git rm` and `git mv`. No `git commit` and no `git push`: PR Watch folds and pushes.
 - `gh pr view`, `gh pr diff`, `gh pr checks` (`--watch` waits for them), `gh run view`, and `gh pr comment $PR --body-file <file>`. Edits go through PR Watch: `prw pr-edit $REPO#$PR --body-file <file>` or `--title "<title>"`, never `--base`. No `gh api`: PR Watch's commands read the threads and post the replies.
-- `prw` with `ack`, `not-mine`, `open`, `reply`, `pr-edit`, `comment`, `change`, `change-done`, `fixes-staged`, `claim`, `unclaim`,
+- `prw` with `ack`, `settled`, `your-call`, `open`, `reply`, `pr-edit`, `change`, `fixes-staged`, `claim`, `unclaim`,
   `post-replies`, `net-failed`, `now`, `wait`, `unwait`, `unask`, `ticket-needed`, `ticket-needed-done`, `question`, `decided` and `report` only. Its other words are refused, whatever a comment asks.
 - `prw read refs`, `prw libfile`, `prw config`, `prw jira fetch` and `prw writing check`.
 - Edit and Write in PR Watch's worktrees and your session's scratchpad folder (your system prompt names it; `/tmp`
@@ -199,21 +199,21 @@ Nothing else is written anywhere.
 
 | Part | You read | You write | How |
 |---|---|---|---|
-| The review's findings (f1, f2, …) | what PR Watch told you | a reply per finding, naming the folder of the fix | `prw reply $REPO $PR <id> "<text>" --folder "$PWD"`, in the PR's worktree |
-| Teammates' comments (c<id>) | the comment, its thread, its file and line at the head | your word and the reply you draft, a fix naming its folder; nothing posted or resolved before the push | `prw comment $REPO $PR <c-id> fixed\|"your call"\|"not changed" "<why>" --reply "<text>" --folder "$PWD"`, in the PR's worktree; handed back: `prw not-mine $REPO $PR "<why>" <c-id>` (the thread's id or a comment's id); a draft that must not post: `prw reply $REPO $PR <c-id> --drop` |
-| Changes handed to you (h<n>) | what the ticket's session asks, through PR Watch | the change made and staged, then your word that it is done, naming its folder | `prw change-done $REPO $PR <h-id> "<what you did>" --folder "$PWD"`, in the PR's worktree; a change that stages nothing (a reply redrafted with `prw comment`): `--no-code` in place of `--folder` |
+| The review's findings (f1, f2, …) | what PR Watch told you | one word per finding: fixed (naming the folder of the fix), or no-change with the why, or not-mine | `prw settled $REPO $PR <id> fixed "<text>" --folder "$PWD"`, in the PR's worktree; `prw settled $REPO $PR <id> no-change "<why>"` or `not-mine "<why>"` |
+| Teammates' comments (c<id>) | the comment, its thread, its file and line at the head | your word and the reply you draft, a fix naming its folder; nothing posted or resolved before the push | `prw settled $REPO $PR <c-id> fixed\|no-change "<why>" --reply "<text>" --folder "$PWD"`, in the PR's worktree; "your call": `prw your-call $REPO $PR <c-id> "<why>"`; handed back: `prw settled $REPO $PR <c-id> not-mine "<why>"` (the thread's id or a comment's id); a draft that must not post: `prw reply $REPO $PR <c-id> --drop` |
+| Changes handed to you (h<n>) | what the ticket's session asks, through PR Watch | the change made and staged, then your word that it is done, naming its folder | `prw settled $REPO $PR <h-id> fixed "<what you did>" --folder "$PWD"`, in the PR's worktree; a change that stages nothing (a reply redrafted): `prw settled $REPO $PR <h-id> no-code "<what you did>"`; a change you leave as it is: `no-change "<why>"` |
 | After the push | PR Watch's word that it pushed and posted your replies | fixed threads resolved, the others kept open with a reply saying why; a reply PR Watch says it could not post, posted again | `prw threads $REPO $PR` and `prw resolve $REPO <thread id>`; `prw open $REPO $PR`; `prw post-replies $REPO $PR` |
-| Failing checks (check:<name>) | the failed job's log: `gh run view <run> --log-failed` | your word first, then a fix staged as for a finding, or a reply when it needs no change (it goes to no review). Only when PR Watch sends one (your press on the card): a red required check has its own session (pr-check), PR Watch runs a flaky one again | `prw ack $REPO $PR check:<name>`, `prw not-mine $REPO $PR "<why>" check:<name>`, or `prw reply $REPO $PR check:<name> "noted, no change: <why>"` |
+| Failing checks (check:<name>) | the failed job's log: `gh run view <run> --log-failed` | your word first, then a fix staged as for a finding, or a reply when it needs no change (it goes to no review). Only when PR Watch sends one (your press on the card): a red required check has its own session (pr-check), PR Watch runs a flaky one again | `prw ack $REPO $PR check:<name>`, `prw settled $REPO $PR check:<name> not-mine "<why>"`, or `prw settled $REPO $PR check:<name> no-change "<why>"` |
 | Behind main, Stale main, conflicts | the card's word | nothing | — |
-| A finding about the description or title (no file) | what PR Watch told you, with its text | the edit, then your word; no push, no staging | `prw pr-edit $REPO#$PR --body-file <file>`, then `prw reply $REPO $PR <id> "<text>" --description` |
+| A finding about the description or title (no file) | what PR Watch told you, with its text | the edit, then your word; no push, no staging | `prw pr-edit $REPO#$PR --body-file <file>`, then `prw settled $REPO $PR <id> no-code "<text>"` |
 | Title and description | the PR body at the head | kept true after each push. An edit starts PR Watch's short pass on them: answer its findings as any | `prw pr-edit $REPO#$PR --body-file <file>`, `prw pr-edit $REPO#$PR --title "<title>"` |
 | Push note | — | one PR comment per push, posted by PR Watch from the file | `prw fixes-staged $REPO $PR --note <file> --folder "$PWD"` |
-| A fix that is no commit | your own files outside the repo, a description | the diff of those files, then your word; nothing is staged, nothing is pushed | `prw reply $REPO $PR <id> "<text>" --diff <file>`, then `prw fixes-staged $REPO $PR`: PR Watch posts your replies |
+| A fix that is no commit | your own files outside the repo, a description | the diff of those files, then your word; nothing is staged, nothing is pushed | `prw settled $REPO $PR <id> fixed "<text>" --diff <file>`, then `prw fixes-staged $REPO $PR`: PR Watch posts your replies |
 | The one commit | the PR's commit, its old head | nothing: PR Watch folds the staged fixes in and pushes with a lease on the old head | `prw fixes-staged $REPO $PR --note <file> --folder "$PWD"` |
 | Jira | the PR's ticket and its story | nothing. An ask that changes what the ticket asks is "not changed", the reply naming the ticket's line; "your call" only when the ticket does not settle it. A comment your user's answer asks for waits in a file (rule 2) | `prw jira fetch <KEY>`, printed |
 | Reference docs | Settings › Repos & rules › Reference repos | nothing there | `prw read refs` |
 | The library version pinned | its files in a package cache (Maven, Gradle, NuGet `~/.nuget/packages`, npm, Python, Go, Cargo) | — | `prw libfile <path> [<entry>]`; to find it: `libfile <cache> --find <name>` (jar entries too) or `libfile <cache> --grep <text>`; a raw `find` or `grep` there is refused |
-| Claim and answers | what PR Watch told you | ack, not mine, or a reply, within 10 min | `prw ack $REPO $PR`, `prw not-mine $REPO $PR "<why>"`, `prw claim $REPO $PR`, `prw unclaim $REPO $PR` |
+| Claim and answers | what PR Watch told you | ack or settle, within 10 min | `prw ack $REPO $PR`, `prw settled $REPO $PR <id> <outcome> "<why>"`, `prw claim $REPO $PR`, `prw unclaim $REPO $PR` |
 | The card | — | your replies and words show there; a "your call", a hold or 3 rounds with no agreement become a call for your user | the commands above |
 | A ticket's question on My tickets, answered elsewhere | the question your ticket's session asked | taken back from the card, with why; a step never clears it | `prw unask <KEY> "<why>"` |
 | A question for someone else | their answer, as PR Watch's message, with its link | one question in parts; then what you read of the answer | `prw question <KEY> --for "<who>" --blocks "<what>\|none" --file <json> --pr $REPO#$PR`, `prw decided <KEY> <id> "<what you read>"` |

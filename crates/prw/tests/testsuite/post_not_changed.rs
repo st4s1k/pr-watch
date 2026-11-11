@@ -51,11 +51,11 @@ fn written(config: &str) -> (World, Remote) {
         &w,
         T0,
         &[
-            "comment",
+            "settled",
             "orders",
             "167",
             "t-1",
-            "not changed",
+            "no-change",
             "outside the ticket",
             "--reply",
             "Not in this PR.",
@@ -104,7 +104,7 @@ fn a_reply_of_a_fix_not_pushed_yet_waits_for_its_push() {
         &w,
         T0,
         &[
-            "comment",
+            "settled",
             "orders",
             "167",
             "t-1",

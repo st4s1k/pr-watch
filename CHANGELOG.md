@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A fix session closes every item with `prw settled`
+
+- **Changed** Nothing changes on the screen except one word. The fix session closes each finding, change, check and comment with `prw settled <repo> <pr> <id> <outcome> "<why>"`. The outcomes are `fixed`, `no-code`, `no-change` and `not-mine`.
+- **Changed** `prw your-call <repo> <pr> <id> "<why>"` hands a teammate's comment to you. `change-done`, `not-mine` and `comment` answer one line that names the new word and do nothing. So does `prw reply` with `--folder`, `--diff` or `--description`, or on an item.
+- **Fixed** A change the session left as it is reads "left as is" on the card, not "done".
+
 ## v1.354.0 · 2026-11-11
 
 ### Settings, General: the theme picker is six wide tiles, three to a line

@@ -103,11 +103,11 @@ fn settle_in_fixing(w: &World) {
 /// Your session said "not changed" on the review text with a reply; `posted`: the reply went up (the stored row says so).
 fn not_changed(w: &World, posted: bool) {
     let said = w.s.prw(&[
-        "comment",
+        "settled",
         "orders",
         "167",
         REVIEW,
-        "not changed",
+        "no-change",
         "the empty case is in the head",
         "--reply",
         "The empty case is tested in the head.",

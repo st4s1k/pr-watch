@@ -1107,7 +1107,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   with a lease on the head reviewed and posts the note and the drafted replies. No session gets a push word, and the
   fixer's list has no `git commit` or `git push`. A lease refused (someone pushed meanwhile) overwrites nothing and
   sends the PR back to In review. Ids that are not this PR's, sent with a change, are one line on the card, never a
-  wait: with one handed change open (h1), the change counts as its `change-done`, so the push does not wait on h1
+  wait: with one handed change open (h1), the change counts as its `settled`, so the push does not wait on h1
   (Errors bba71dde22c4). One job holds a PR's branch at a time, in the order conflict, rebase, fixes, check, push (`bin/branchhold/`):
   for a free branch, an earlier job that asked in the last 10 min goes first; the job that holds
   it keeps it; and a hold lapses after 60 min.
@@ -1115,7 +1115,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   session PR Watch starts on code (Auto-fix's, its own fixer, Start on a ticket: bin/devhands.py) gets `--allowedTools`
   for `pr-watch-ctl.sh`, in each spelling a message gives it, so its answers never wait on your settings or on how a
   Claude Code version reads them. PR Watch's own fixer, in don't-ask mode (bin/fixtools.py), gets only the words pr-fix
-  answers with, each its own rule: `ack`, `not-mine`, `reply`, `comment`, `claim`, `unclaim`, `post-replies` and
+  answers with, each its own rule: `ack`, `settled`, `your-call`, `reply`, `claim`, `unclaim`, `post-replies` and
   `report`; any other word is refused, one line in Errors as today. Its guard (bin/guard/ctlcall.py) refuses the other
   words too: setup's "Add them for me" allows every word in your settings. PR Watch's messages to its own fixer name
   only those words: they leave out `wait` and `unwait`, which a session of yours is still offered (bin/devtell.py
@@ -1241,7 +1241,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   branch. While it holds, Set aside (was Throw away) and Keep clean the copy and move the PR on, but start no fix
   session. The next check starts it once the hold is gone. The card's start word still starts one. A fix session that
   already runs hears no new item or reminder while the hold stands; the ticket's session has the review round.
-  `prw not-mine` takes a comment's id too, kept as "not changed", with nothing posted. A public reply never names a
+  `prw settled <id> not-mine` takes a comment's id too, kept as "not changed", with nothing posted. A public reply never names a
   session. It says what changes or why not. Why: on 2026-11-06 two fix sessions started beside ORD-028-orders and did
   its work twice, and a reply on a PR said "ORD-028-orders takes this one".
   Then (2026-11-06, 13:55, from reply-not-seen). Your session that holds a PR is told what waits on it, as the old
@@ -1253,7 +1253,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
 - **A change the ticket's session hands a fix session goes through PR Watch; the fix session stages it and PR Watch
   pushes.** `pr-watch-ctl.sh change <repo> <pr> "<what>" [--why <link>]` (bin/handchange.py, bin/handed/) keeps it as
   h1, h2, … and tells the PR's fix session at once, with Auto-fix on or off. The card lists it as an open item of that
-  session (Nobody yet with none). The fix session stages it and runs `change-done <repo> <pr> <h-id> "<what it did>"
+  session (Nobody yet with none). The fix session stages it and runs `settled <repo> <pr> <h-id> fixed "<what it did>"
   [--folder <path>]`: the review reads that local work, as a teammate's comment fixed. Auto-push holds while one is not
   done, waits for the review's read, then gives the same word to push, also with no finding fixed. A word relayed by
   another session still never moves a fix session. The dashboard grows 1.9 KB for the card's item and its gallery state:
@@ -6654,7 +6654,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `tests/test_layers.py` fails any `messenger.send`, `messages.send`, `reviews.send` or `paneinput.type_into` outside
   the door and `bin/core/`. The maintainer: "queue it whole".
 - **A rebase done and not pushed shows as "solved, not pushed yet", the fix session's (2026-10-28).** When the fix
-  session runs `change-done` on a change that asked for a rebase, PR Watch keeps the sha of its folder's head
+  session runs `settled … fixed` on a change that asked for a rebase, PR Watch keeps the sha of its folder's head
   (`done.rebased`, `bin/handed/rebased.py`). While the PR's head on GitHub is still the one it was done on: the
   checklist's conflict row reads "Conflict solved, not pushed yet" with the fix session as owner (kind `rebased`, the
   state Staged or Pushing, never "Conflicts with main"), and the Push step reads "rebased <sha> · push waits for the
@@ -6749,10 +6749,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   minutes (`autofix::WAIT`), when the global `auto_fix.on` (on by default) and the card's own switch (`prw switch
   <repo#pr> auto_fix on|off`) are on and no session holds the PR; `prw claim` holds it back until the PR leaves Fixing.
   Your own session, the ticket's plan or build session, is told first, once per set of work, and the session that holds
-  the PR hears only about its own PR. The fix words print one line and refuse with one line: `open`, `ack`, `not-mine`,
-  `reply` (an item: with `--folder` it is fixed locally, without it a dispute; a teammate's thread: the draft posted
-  after the push), `comment` (fixed, your call or not changed, with `--reply` and, for fixed, the folder), `change` and
-  `change-done` (a change handed to the fix session is an item `h<n>`; it holds the merge), `claim`, `unclaim`, `now`,
+  the PR hears only about its own PR. The fix words print one line and refuse with one line: `open`, `ack`,
+  `settled` (an id and fixed, no-code, no-change or not-mine, with `--reply` and, for fixed, the folder), `your-call`,
+  `reply` (a teammate's thread: the draft posted after the push), and `change` (a change handed to the fix session is
+  an item `h<n>`, closed by `settled`; it holds the merge), `claim`, `unclaim`, `now`,
   `net-failed`, `post-replies` and `fixes-staged`. A word takes its own arguments after it; the guard checks a form
   only for the words that have forms. The card's Post posts a draft once, at once; a comment that comes after the PR
   merged reaches the ticket's session marked as merged, so it asks first.
@@ -7233,7 +7233,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   2026-11-02 each Rust ship compiled in 2.5 min, then waited about an hour while macOS checked 82 new test programs,
   and test runs timed out at launch; after the maintainer added Ghostty a new program started in 0.13 s (nextest docs,
   nexte.st/docs/installation/macos/). The maintainer, 2026-11-02: "yes".
-- **A finding about the description is closed by a `prw` word, and PR Watch makes the edit (2026-11-09).** The fix session writes the new description or title to a file and says a `prw reply <id> <text> --description` word that points at it. PR Watch edits the PR through its one `Github` type. No session runs `gh pr edit`. A review session never hears fix work and never holds the PR from the fix session. `--folder` marks need a staged change.
+- **A finding about the description is closed by a `prw` word, and PR Watch makes the edit (2026-11-09).** The fix session writes the new description or title to a file and says a `prw settled <id> no-code` word after it. PR Watch edits the PR through its one `Github` type. No session runs `gh pr edit`. A review session never hears fix work and never holds the PR from the fix session. `--folder` marks need a staged change.
   Was (2026-11-03): the fix session edits the PR description or title with `gh pr edit --body-file` / `--title` (never `--base`), then says `prw reply <id> <text> --description`; no push.
   Then (2026-11-09 15:41) the maintainer reopened it, because only PR Watch writes on GitHub (see "The code is one tree of types under `App`; each job has one owner"). The maintainer picked "Yes, only PR Watch writes (Recommended)". It deletes about 120 lines, which are the fix kind's `gh pr edit` exception and the `core/src/bodyedit.rs` marks. PR Watch then knows each edit itself, so it needs no mark to learn that a session made one. The build session's base and body steps in the `pr-implement` skill become `prw` words handled the same way. The card chat's own edits go through the same `Github` type. Queue item `session-github-words`.
   Then (2026-11-11) built as `prw pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base <branch>]`: the session says it first, then `prw reply <id> <text> --description`. The word is the session's own PR only, a fix session gets no `--base`, and `--base` is refused once the PR below merged (Auto-rebase sets the base then). The guard refuses `gh pr edit` for every kind.
@@ -7496,7 +7496,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   verdicts are agreed, not a problem and left as is. A finding whose fix only narrows the problem (`"closes": false`)
   is refused by `self-end`, as the old app did. Why: the parity check found findings that stayed Debating for ever.
   Then (2026-11-06, the dev chat added it from the old app, no new yes) your session's answer wakes the review. The old
-  app did this. `prw reply` on a finding sets a note that the answer is unread. The PR is then In review before Fixing.
+  app did this. `prw settled <id> no-change` on a finding sets a note that the answer is unread. The PR is then In review before Fixing.
   A private pass is queued, and it names each Debating finding with the answer and asks for `prw review settle`.
   The verdict takes the note away. So does the end of a pass that began after the answer. A pass that gives no verdict
   is then not started again for the same answer. The fix session is not told a Debating finding. A PR with one is never

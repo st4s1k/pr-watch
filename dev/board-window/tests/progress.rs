@@ -119,6 +119,8 @@ fn json_has_the_names_the_runner_reads() {
     let day = json("day");
     assert_eq!(day["bugs"]["runner"], serde_json::json!({"running": true, "stopped": null}));
     assert_eq!(day["bugs"]["queue"]["count"], 12);
+    assert_eq!((day["testfix"]["queue"]["count"].clone(), day["refactor"]["queue"]["count"].clone(), day["queue"]["count"].clone()), (3.into(), 2.into(), 10.into())); // the dev health check reads these
+    assert_eq!(day["tools"]["queue"]["count"], 4);
     assert_eq!(day["tools"]["runner"]["item"], "The groom runs once a day");
     assert_eq!(day["tools"]["flight"]["stage"], "build");
 }

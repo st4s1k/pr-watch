@@ -1,5 +1,4 @@
-// The dev board's read for the runner: the usage gate's ask before each build (gateask.mjs), the dev health check
-// (healthworld.mjs) and the runners' own error watch (tools/errorwatch.mjs) read what the Rust program prints, the last one
+// The dev board's read for the runner: the usage gate's ask before each build (gateask.mjs) and the runners' own error watch (tools/errorwatch.mjs) read what the Rust program prints, the last one
 // built (board-window/target/release/prw-dev; run-queue.sh progress and the window's Restart to update build
 // it): `prw-dev progress <tools> --json --peek`, --peek so the maintainer's look stays as it was. It says what it has:
 // { data } the board's data, or { why } in one line (the program is not built, it failed, it printed no JSON). No node reads the

@@ -119,7 +119,7 @@ pub fn team(xml: &str) -> String {
     text(field(after, "customfieldvalues"))
 }
 
-fn decode(raw: &str) -> String {
+pub fn decode(raw: &str) -> String {
     let mut out = String::new();
     let mut rest = raw;
     while let Some(at) = rest.find('&') {

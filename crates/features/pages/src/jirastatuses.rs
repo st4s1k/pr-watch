@@ -22,10 +22,10 @@ fn clock_of(stamp: &str) -> &str {
 }
 
 async fn part(pages: &Pages, fresh: bool) -> Response {
-    let dir = pages.state_dir.clone();
+    let (dir, moves) = (pages.state_dir.clone(), pages.setup.tickets.jira_moves);
     let read = blocking(move || {
         let mut conn = store::open(&paths::db(&dir))?;
-        Ok::<Value, String>(prw_tickets::jira_moves(&dir, &mut conn, fresh))
+        Ok::<Value, String>(moves(&dir, &mut conn, fresh))
     })
     .await
     .unwrap_or_else(|| Err("the read did not finish".into()));

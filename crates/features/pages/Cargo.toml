@@ -13,7 +13,6 @@ prw-firstrun.workspace = true
 prw-install.workspace = true
 prw-sessions.workspace = true
 prw-settings.workspace = true
-prw-tickets.workspace = true
 prw-usage.workspace = true
 axum.workspace = true
 minijinja.workspace = true

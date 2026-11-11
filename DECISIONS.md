@@ -5791,6 +5791,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   before. Why: the maintainer on the short Copy of a real question, "I can't send this to sam, it's too much text,
   too much to get into, a bit more concise would be nice and less robotic/AI", then "make it a lesson for the
   future", and "Yes, as proposed". Code can join the parts, and it cannot make them short or human.
+  Then (2026-11-11 11:28): the row shows one message in two lengths, Short and Long, picked by a switch on the box.
+  One Copy copies the formatted text that is shown. Long is the full parts as rich text. "Copy for Jira" and its wiki
+  form go, and the row names no Jira. This replaces "Copy for Jira keeps the full parts" above. Why: the maintainer on
+  the mockup, "short is not anoter alternative for jira, forget slack jira, just copy the formatted text, short/long
+  variants, there's no jira in this concept". Before that, 11:21: "I'd rather not see them at all honestly, I wanna
+  see the message formatted as it will be sent", so the row has no part labels (Why, Case, Rule 1).
 - **A story keeps its decisions, and the review reads them: the newest wins.** Each answer to a question for others,
   and each agreement added on My tickets with its link (Add a decision), is kept on the story
   (`bin/tickets/decisions.py`). The private review reads them as it reads the ticket; their print rides with the

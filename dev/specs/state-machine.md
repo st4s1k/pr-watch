@@ -130,6 +130,10 @@ The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket sess
   Keep does on the kept changes. After a blocked rebase the PR goes back to Behind main (Your call, `rebase_again`,
   you), and the next check rebases it. In any other state Set aside only cleans the copy. The stash is dropped when the
   PR's worktree is removed after the merge.
+- A rebase stopped in the PR's folder is never leftover files (2026-11-11). The PR's checkout gives it up before any
+  session starts there, unless a live session works in the folder. A PR in Your call because fix starts met one goes
+  back to Fixing at the next check, with no press (Your call, `fix_again`, app). Its fix job is new, so its count of
+  starts begins again. Real leftover files stay in Your call for Keep or Set aside.
 - Nothing waits forever: each state that waits for you (Plan ready, Stopped, Asks you, Not yours, Waits for GitHub,
   Your call, Held, Merge refused) reminds once after 4 hours (a setting), on the card and the phone.
 - Finishing waits for every PR of the ticket merged. A closed, unmerged PR: Over, the next subtask starts.

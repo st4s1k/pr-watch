@@ -11,6 +11,8 @@ use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
 
+use crate::stopped::Stopped;
+
 /// The live session that works in the PR's worktree, none while nobody does.
 pub fn session_in(ctx: &Ctx, place: &Path) -> Option<Record> {
     let place = place.to_string_lossy();
@@ -20,7 +22,8 @@ pub fn session_in(ctx: &Ctx, place: &Path) -> Option<Record> {
         .find(|session| session.folder == place)
 }
 
-/// The PR's worktree at the head of its picture: `checkouts::ensure`, told whether a session lives in it.
+/// The PR's worktree at the head of its picture: `checkouts::ensure`, told whether a session lives in it. A rebase
+/// stopped there is given up first (`Stopped::give_up`), for every start that asks: it is never leftover files.
 pub fn ensure(
     ctx: &Ctx,
     state_dir: &Path,
@@ -29,7 +32,9 @@ pub fn ensure(
     picture: &Picture,
 ) -> Result<PathBuf, String> {
     let git = Git::find()?;
-    let live = session_in(ctx, &checkouts::worktree(state_dir, pr)).is_some();
+    let place = checkouts::worktree(state_dir, pr);
+    Stopped(&place).give_up(ctx);
+    let live = session_in(ctx, &place).is_some();
     checkouts::ensure(
         &git,
         state_dir,

@@ -114,7 +114,7 @@ fn settings_are_read_checked_saved_undone_and_switched() {
     assert_eq!(bad["ok"], false);
     assert_eq!(
         bad["errors"]["check_interval"],
-        "at least 30 seconds, or Manual"
+        "at least half a minute, or Manual"
     );
     let missing = json!({"me": "me", "repos": [{"repo": "acme/missing", "name": "missing"}]});
     let refused = save(&server, &missing, false);

@@ -23,7 +23,7 @@ export function program() {
 }
 
 const git = (dir, when, ...args) => {
-  const ran = spawnSync('git', ['-C', dir, '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { encoding: 'utf8',
+  const ran = spawnSync('/usr/bin/git', ['-C', dir, '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { encoding: 'utf8',
     env: { ...process.env, GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when, GIT_AUTHOR_NAME: 't', GIT_COMMITTER_NAME: 't',
       GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_EMAIL: 't@t' } })
   if (ran.status !== 0) throw new Error(`git ${args.join(' ')}: ${ran.stderr}`)

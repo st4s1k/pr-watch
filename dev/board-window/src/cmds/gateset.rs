@@ -23,6 +23,10 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, String>
     let was = gate.clone();
     gate.extend(change);
     put_beside(&path, &Value::Object(gate.clone()).to_string())?;
+    if gate.get("mode") != was.get("mode") {
+        // A switch starts the day's line afresh: the next look makes the first piece (the maintainer, 2026-11-10: count from the switch)
+        let _ = std::fs::remove_file(tools.join("state/gate-pieces.json"));
+    }
     tell(tools, board, &was, &gate);
     Ok(String::new())
 }

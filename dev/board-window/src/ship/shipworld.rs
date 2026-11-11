@@ -25,7 +25,7 @@ pub const PARSE_SECONDS: u64 = 60;
 const LOOK: Duration = Duration::from_secs(30); // between two looks at the item while a fix session runs
 
 /// A new folder of this process in the temp folder
-fn temp_dir(name: &str) -> PathBuf {
+pub(crate) fn temp_dir(name: &str) -> PathBuf {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let dir = std::env::temp_dir().join(format!("{name}.{}.{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
     let _ = fs::create_dir_all(&dir);

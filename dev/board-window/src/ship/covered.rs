@@ -1,4 +1,4 @@
-// The coverage check before a push, after the cargo check (it was `coveredCheck` in runner/ts/covered.ts, which keeps `pageTests` for the tools runner: change both or neither): a
+// The coverage check before a push, after the cargo check (it was runner/ts/covered.ts; the tools runner's landing refuses a page test through `page_tests`): a
 // feature commit (the feature runner's) ships fully covered by its own tests (the maintainer, 2026-10-26: "no feature build
 // goes untested (fully)"). A commit that changes a dashboard/ui/ component must change or add a Rust test file
 // (crates/*/tests/ or dev/board-window/tests/), and each changed component must be named by a changed test. A bug commit is

@@ -32,7 +32,7 @@ test('while stopping now no session and no push starts; Start ends the stop and 
   const h = stopHome(it)
   write(h.state('STOPPED'), '2026-10-07T18:02:00 now\n')
   const waits = [h.spawn('/bin/bash', ['-c', 'T="$PWD"; . runner/ts.sh; run_node "$@"', 'part', 'ready']),
-    h.spawn('/bin/bash', ['./run-queue.sh', 'push', 'abc1234'])]   // the push in node (push.ts)
+    h.spawn('/bin/bash', ['./run-queue.sh', 'push', 'abc1234'])]   // the push (Rust: board-window/src/ship/push.rs)
   await soon(() => h.log().includes('Stop now pressed: no Claude session starts'), "the session's wait")
   await nap(500)
   assert.deepEqual(waits.map((p) => p.exitCode ?? p.signalCode), [null, null])   // both still wait

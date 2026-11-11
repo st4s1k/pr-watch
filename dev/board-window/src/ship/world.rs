@@ -25,7 +25,7 @@ use std::process::{Command, Stdio};
 use std::sync::{mpsc, LazyLock};
 use std::time::Duration;
 
-const LOCK: &str = ".ship.lock";
+pub(crate) const LOCK: &str = ".ship.lock";
 const KIND: &str = ".release-kind"; // the bump the pushes since the newest tag asked for
 const ASK_LIMIT: Duration = Duration::from_secs(10); // what the mac-waits command has to answer
 const ASKED: &str = "prw mac-waits --json";
@@ -51,7 +51,7 @@ pub struct Real {
 
 /// A command's environment: the runner's own, without what the runner takes from it, and no incremental files, as CI builds do
 /// (twin of `ownEnv` in runner/ts/world.mjs)
-pub(super) fn own_env(command: &mut Command) {
+pub(crate) fn own_env(command: &mut Command) {
     for name in TAKEN {
         command.env_remove(name);
     }
@@ -59,7 +59,7 @@ pub(super) fn own_env(command: &mut Command) {
 }
 
 /// Who moves an item in the queue's own line, for a ship and a doctor's push
-pub(super) const BY_RUNNER: &str = "the runner";
+pub(crate) const BY_RUNNER: &str = "the runner";
 
 /// The queue's line says the runner moved the item (as node's push did), so a part's new words go in while its item still reads
 /// as building. Set for this command's own queue moves, unless its caller named another
@@ -115,6 +115,16 @@ pub(crate) fn output_within(command: &mut Command, limit: Duration) -> std::io::
     }
 }
 
+/// That git in `dir`, what it says printed (when `loud`) without the SSH warnings (twin of `quietGit`): whether it went well
+pub(crate) fn quiet_git(q: &Queue, dir: &Path, args: &[&str], loud: bool) -> bool {
+    let ran = q.run(dir, args, "");
+    if loud {
+        let said = format!("{}{}", ran.stdout, ran.stderr);
+        said.lines().filter(|l| !l.is_empty() && !SSH_NOISE.iter().any(|noise| l.contains(noise))).for_each(|l| println!("{l}"));
+    }
+    ran.ok()
+}
+
 /// `prw mac-waits --json` run with 10 s to answer
 fn ask_prw(prw: &Path) -> Result<Value, String> {
     let did_not = |why: &dyn std::fmt::Display| format!("{ASKED} did not run ({why})");
@@ -143,7 +153,7 @@ impl Real {
         Real::on(Queue::at(tools), Lane::of(&env("LANE"), &env("BUILDER"), &env("WHO"), folder))
     }
 
-    pub(super) fn state(&self, name: &str) -> PathBuf {
+    pub(crate) fn state(&self, name: &str) -> PathBuf {
         self.q.tools.join("state").join(name)
     }
 
@@ -157,19 +167,14 @@ impl Real {
         self.git(args).stdout.trim().to_string()
     }
 
-    /// That git in the clone, what it says printed without the SSH warnings (twin of `quietGit`): whether it went well
+    /// That git in the clone, said as `quiet_git` says it
     fn quiet(&self, args: &[&str]) -> bool {
-        let ran = self.git(args);
-        if self.loud {
-            let said = format!("{}{}", ran.stdout, ran.stderr);
-            said.lines().filter(|l| !l.is_empty() && !SSH_NOISE.iter().any(|noise| l.contains(noise))).for_each(|l| println!("{l}"));
-        }
-        ran.ok()
+        quiet_git(&self.q, &self.q.repo, args, self.loud)
     }
 
     /// Returns once the lock folder `lock` is held by this process (one that died lets go) for that step; a wait is said in
     /// queue.log and, with `log`, in that log too
-    pub(super) fn take_lock(&self, lock: &Path, what: &str, next: &str, log: Option<&Path>) {
+    pub(crate) fn take_lock(&self, lock: &Path, what: &str, next: &str, log: Option<&Path>) {
         let _ = lock.parent().map(fs::create_dir_all);
         let stopped = self.state(crate::control::start::STOPPED);
         let (tools, tag, loud) = (&self.q.tools, &self.lane.tag, self.loud);
@@ -187,7 +192,7 @@ impl Real {
     }
 
     /// A queued item's whole text, as node reads it; none when its pair cannot be read
-    pub(super) fn words(&self, folder: &str, name: &str) -> Option<String> {
+    pub(crate) fn words(&self, folder: &str, name: &str) -> Option<String> {
         let item = read_item(&self.q.root, &rel_of("queued", folder, name)).ok()?;
         Some(text_of(&item, &md_of(&self.q.root, &item)))
     }

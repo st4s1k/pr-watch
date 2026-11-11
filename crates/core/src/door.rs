@@ -10,6 +10,10 @@ use crate::table::{Registry, TableDef, Who};
 use crate::wire::{refused, usage, Failure};
 use crate::{clock, log, store};
 
+mod machine;
+
+pub use machine::{Advance, Machine};
+
 /// One move asked for.
 pub struct Call<'a> {
     pub tbl: &'a str,
@@ -360,36 +364,6 @@ pub fn read(conn: &Connection, tbl: &str, key: &str) -> Result<Option<Kept>, Fai
     )
     .optional()
     .map_err(broken)
-}
-
-/// A key a state table keeps, as the PR and the ticket hold it: both read their row the same way and ask the door
-/// the same way, so the door's call is built here once.
-pub trait Machine {
-    /// The table the key's state lives in.
-    const TABLE: &'static str;
-
-    fn key(&self) -> &str;
-
-    /// The key's row, if it has one.
-    fn row(&self) -> Option<&Kept>;
-
-    /// The row's version; 0 with none.
-    fn version(&self) -> i64 {
-        self.row().map_or(0, |kept| kept.version)
-    }
-
-    /// The door's call for `event` on this key by `by`, with the optional parts left out.
-    fn call<'a>(&'a self, event: &'a str, by: &'a str) -> Call<'a> {
-        Call {
-            tbl: Self::TABLE,
-            key: self.key(),
-            event,
-            by,
-            version: None,
-            why: None,
-            job_kind: None,
-        }
-    }
 }
 
 /// Park a key that has a state, with one line on its row and in state-machine.log; nothing else changes.

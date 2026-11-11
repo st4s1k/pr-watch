@@ -7,7 +7,6 @@ use prw_core::{door, keep};
 
 use crate::engine::{Answer, Ctx, PR};
 use crate::event::PrEvent;
-use crate::jobs::Job;
 use crate::picture::Picture;
 use crate::pr::Pr;
 use crate::request::PullRequest;
@@ -108,7 +107,7 @@ fn settle(ctx: &mut Ctx, picture: &Picture) -> Result<Answer, Failure> {
     };
     if let Some((to, who)) = step {
         let why = format!("{} read in the picture", PrEvent::entering(to).as_str());
-        let moved = pr.advance(ctx, to, who, &why)?;
+        let moved = pr.enter(ctx, to, who, &why)?;
         answer.state = moved.state;
         answer.moved = answer.moved || moved.moved;
         answer.start = moved.start;
@@ -151,20 +150,5 @@ fn first_sight(ctx: &mut Ctx, picture: &Picture) -> Result<Option<Answer>, Failu
     } else {
         (PrEvent::SeenOpen, Pr::WaitsForGitHub)
     };
-    let call = prw_core::door::Call {
-        tbl: PR,
-        key: &picture.key,
-        event: first.as_str(),
-        by: Who::Check.word(),
-        version: Some(0),
-        why: Some(first.as_str()),
-        job_kind: Job::kind_in(to),
-    };
-    let moved = call.send(ctx.conn, ctx.reg, ctx.now)?;
-    let mut answer = Answer::new(&picture.key, to.id());
-    if let door::Moved::Moved { job, .. } = moved {
-        answer.moved = true;
-        answer.start = Job::kind_in(to).map(|kind| crate::engine::Start { kind, job });
-    }
-    Ok(Some(answer))
+    PullRequest::first_seen(ctx, &picture.key, first, to).map(Some)
 }

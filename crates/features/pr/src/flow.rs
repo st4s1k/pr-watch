@@ -213,7 +213,7 @@ pub fn event(table: &TableDef, from: &str, to: &str, who: Who) -> Option<PrEvent
     table
         .rows
         .iter()
-        .find(|row| row.from == Some(from) && row.to == to && row.by.contains(&who))
+        .find(|row| row.from == Some(from) && row.to == to && who.is_among(row.by))
         .and_then(|row| PrEvent::parse(row.event))
 }
 

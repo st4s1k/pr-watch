@@ -1,12 +1,13 @@
 //! Who owns a PR's Fixing: the fix session while the PR's Auto-fix is on, you while it is off (the fix session never
 //! starts then, so nothing but you can move the PR on), and your own session while it holds the ticket (the fix
 //! session leaves the PR to it until it stays silent for 10 minutes).
+use prw_core::state::State;
 use prw_core::table::{Owner, StateDef};
 use prw_core::wire::Failure;
 use prw_core::{keep, store::Connection};
 
 use crate::engine::PR;
-use crate::pr::{self, Pr};
+use crate::pr::Pr;
 
 /// The switch of each card (`auto_fix`).
 pub const SWITCH: &str = "auto_fix";
@@ -38,7 +39,7 @@ pub fn waits_on(
     global: bool,
     (key, state, since): (&str, &str, i64),
 ) -> Option<String> {
-    if pr::parse(state) != Some(Pr::Fixing) {
+    if Pr::parse(state) != Some(Pr::Fixing) {
         return None;
     }
     if !on(conn, global, key).unwrap_or(true) {

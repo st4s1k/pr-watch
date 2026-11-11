@@ -63,7 +63,6 @@
     "prw-health -> prw-loop",
     "prw-health -> prw-pr",
     "prw-health -> prw-sessions",
-    "prw-health -> prw-updates",
     "prw-host -> prw-core",
     "prw-install -> prw-core",
     "prw-install -> prw-settings",

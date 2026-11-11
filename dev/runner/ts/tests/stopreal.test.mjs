@@ -85,9 +85,10 @@ test('while stopping now no session and no push starts; Start ends the stop and 
   assert.ok(!h.there('.ship.lock'))
   assert.ok(!h.log().includes('stopping'))          // the watchdog's word for a runner's own stop
   for (const p of waits) process.kill(-p.pid, 'SIGKILL')
-  for (const name of ['STOP', 'STOP-bugs', 'STOP-tools', 'PAUSED', 'PAUSED-bugs']) write(h.state(name), '')
+  const stop = { at: '2026-10-07T18:02:00', why: '' }
+  write(h.state('holds.json'), JSON.stringify({ stopped: { app: stop, bugs: stop, tools: stop }, paused: { all: stop.at, bugs: stop.at } }))
   assert.match((await h.ok(h.runQueue(['start']))).out, /started/)
-  const holds = JSON.parse(read(h.state('holds.json')))   // the old files moved into holds.json (start does it)
+  const holds = JSON.parse(read(h.state('holds.json')))
   assert.deepEqual([Object.keys(holds.paused).sort(), holds.stopped ?? {}], [['all', 'bugs'], {}])   // the Pauses kept, every stop gone
   assert.deepEqual(readdirSync(h.state('')).filter((n) => /^(STOP|PAUSED)/.test(n)).sort(), [])
   assert.ok(h.killed().includes('pr-watch-stop'))   // its end, if it still ran, ends nothing more

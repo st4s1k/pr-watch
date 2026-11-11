@@ -13,9 +13,8 @@ const KEPT = ['keepLogsDays', 'bySize']
 const byId = (record) => Object.fromEntries(Object.entries(record).map(([k, v]) => [KEPT.includes(k) ? k : idOf(k), v]))
 
 // The file in the tools root <t> changed by <change>(json, lanes): json the file as it is ({} when none or no JSON),
-// lanes the lanes read from it; what it returns is written, each lane under its id once the ids are taken (<ids>: or
-// now), read by the id or the old name. The days the logs are kept (keepLogsDays) and By size (bySize) stay
-function edit(t, change, ids = false) {
+// lanes the lanes read from it; what it returns is written, each lane under its id once the ids are taken, read by the id or the old name. The days the logs are kept (keepLogsDays) and By size (bySize) stay
+function edit(t, change) {
   const file = join(t, 'state', 'sessions.json')
   withLock(file + '.lock', () => {
     let json
@@ -25,7 +24,7 @@ function edit(t, change, ids = false) {
       json = undefined                               // none, or no JSON: the defaults
     }
     let written = change(json, settingsFrom(json))
-    if (ids || existsSync(join(t, 'state', LANE_IDS))) written = byId(written)
+    if (existsSync(join(t, 'state', LANE_IDS))) written = byId(written)
     for (const key of KEPT) if (json?.[key] !== undefined) written[key] ??= json[key]
     writeFileSync(file + '.tmp', JSON.stringify(written, null, 1) + '\n')
     renameSync(file + '.tmp', file)
@@ -47,6 +46,3 @@ export const setBySize = (t, stage, size, effort) => edit(t, (json, all) => {
   const rows = bySizeFrom(json)
   return { ...all, bySize: { ...rows, [stage]: { ...rows[stage], [size]: effort } } }
 })
-
-// The file with every lane under its id, as the move to the ids does (laneids.mjs)
-export const rekey = (t) => edit(t, (json, all) => all, true)

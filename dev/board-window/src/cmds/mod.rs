@@ -7,7 +7,7 @@
 // `unpark` (unpark.rs) and `inbox-take` (inboxtake.rs) run here whole too; node keeps only the fold question (queue-propose).
 // `groom` (groom.rs) and `docsweep` (docsweep/) run here for their list and record verbs; the verbs that start a session go back to
 // run-queue.sh. The runners' switches (control/: pause, resume, pause-at, status, start-<runner>, stop-<runner>, start-tests,
-// stop-tests, stop-errors, unwatch) run here whole. Any other command is run-queue.sh's, which node runs.
+// stop-tests, stop-errors, unwatch) and the starts (start, boot, restart, restart-wait) run here whole. Any other command is run-queue.sh's, which node runs.
 pub mod buildcost;
 pub mod devsetup;
 pub mod docsweep;
@@ -95,6 +95,10 @@ const HELP: &[(&str, &str, &str)] = &[
     ("stop-tests", "", "end the tests job (start starts it); the watchdog leaves it off."),
     ("stop-errors", "", "end the errors loop (start starts it)."),
     ("unwatch", "", "end the watchdog (start starts it), e.g. before working on a stopped runner by hand."),
+    ("start", "[sha]", "every loop that does not run starts: the watchdog, the health, errors and tests loops, the five runners.\nWith a sha, the feature runner tests and ships that built commit first."),
+    ("boot", "", "at login (the LaunchAgent local.pr-watch-runner, dev/setup.sh): start, unless you stopped them (the board's Stop)."),
+    ("restart", "", "each runner that runs stops after its item and starts again (new runner files); one you stopped stays stopped."),
+    ("restart-wait", "", "the end of restart, run in tmux pr-watch-restart: waits for each runner to end, then starts it again."),
     ("queue-add", queueadd::ARGS, queueadd::HELP),
     ("unpark", unpark::ARGS, unpark::HELP),
     ("inbox-take", inboxtake::ARGS, inboxtake::HELP),

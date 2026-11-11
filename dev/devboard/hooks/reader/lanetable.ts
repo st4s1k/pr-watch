@@ -1,7 +1,7 @@
 // The lanes table: each runner, job and loop once, with every name it goes by (the maintainer, 2026-10-27, "queue the
 // lanes table"). Every lane list in runner/ and devboard/ reads it; none spells a lane name by itself (the test
 // runner/ts/tests/lanelists.test.mjs). Pure. On disk the state files take the id once moved (LANE_IDS,
-// runner/ts/laneids.mjs); in code the columns keep their names until part 3.
+// written by `start`); in code the columns keep their names until part 3.
 //   id       the lane's name here           kind     runner, job (the tests job), loop or queue (a queue folder only)
 //   label    as queue.log names it          board    its list's title on the board
 //   folder   its queue folder dev/queue/<f>  tmux     its tmux session

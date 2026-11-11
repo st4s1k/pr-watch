@@ -1,13 +1,15 @@
-// What node still keeps of the maintainer's switches: which tmux session runs which loop, each started once (start, boot,
-// the watchdog's restarts), the one writer of the holds (setHold) and the runners' table. The switches themselves (pause,
-// resume, pause-at, status, start-<runner>, stop-<runner>, start-tests, stop-tests, stop-errors, unwatch) run in Rust:
-// board-window/src/control/ (`prw-dev run <name>`, part 5 of the move to Rust). The tmux commands, setHold and RUNNERS have a
-// Rust twin until part 7 (board-window/src/control/runners.rs and holds.rs): change both or neither. Pure: the runner's
-// world comes in as a ControlWorld, the real one from commands.mjs (controlworld.mjs).
+// What node still keeps of the maintainer's switches: which tmux session runs which loop, each started once (the watchdog's
+// restarts), the one writer of the holds (setHold), the runners' table and askRestart (the tools runner's own restart). The
+// switches themselves (pause, resume, pause-at, status, start-<runner>, stop-<runner>, start-tests, stop-tests, stop-errors,
+// unwatch) and the starts (start, boot, restart, restart-wait) run in Rust: board-window/src/control/ (`prw-dev run <name>`,
+// part 5 of the move to Rust). The tmux commands, setHold, askRestart and RUNNERS have a Rust twin until part 7
+// (board-window/src/control/runners.rs, holds.rs and restart.rs): change both or neither. Pure: the runner's world comes in as a
+// ControlWorld, the real one from commands.mjs (controlworld.mjs).
 import { held, HOLDS, holdsRead, oldNames, WATCHDOG_KEY, type Kind, type Stop } from '../../devboard/hooks/reader/holds.ts'
 import { LANE_IDS, laneBy, type LaneId } from '../../devboard/hooks/reader/lanetable.ts'
 import { BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, TESTFIX, TESTS, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
-import { buildersOf, REFACTOR2 } from './builders.ts'
+import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
+import { REFACTOR2 } from './builders.ts'
 
 export type TmuxWorld = {
   has(name: string): boolean                        // that tmux session runs
@@ -38,7 +40,7 @@ export type ControlWorld = TmuxWorld & {
 export const WATCHDOG = 'pr-watch-watchdog'
 export { BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, TESTFIX, TESTS, TOOLS }   // the lanes' (devboard/hooks/reader/watchlanes.ts)
 export const RESTART = 'pr-watch-restart'
-export const MARK = '.restart-'                     // state/.restart-<tmux session>: that runner restarts (restart.ts)
+export const MARK = '.restart-'                     // state/.restart-<tmux session>: that runner restarts (restart.rs)
 export const STOP = 'pr-watch-stop'
 
 // Each runner's tmux session and its lane id
@@ -111,7 +113,6 @@ export const startLoop = (w: ControlWorld, name: string) => once(w, name, LOOPS[
 
 export const testsCommand = (t: string) => `${NICE} ${t}/run-queue.sh tests`   // its own start again too
 export const watchdogCommand = (t: string) => `${NICE} ${t}/run-queue.sh watch`   // awake while it watches
-export const startWatchdog = (w: ControlWorld) => once(w, WATCHDOG, watchdogCommand(w.t))
 
 // A runner started, its stop and its old wait gone first; false when it runs already
 export function startRunner(w: ControlWorld, name: string, first = ''): boolean {
@@ -124,22 +125,18 @@ export function startRunner(w: ControlWorld, name: string, first = ''): boolean 
   return true
 }
 
-// The Refactor lane's second builder started, unless state/sessions.json says one builder (builders.ts)
-const startSecondRefactor = (w: ControlWorld) => {
-  if (buildersOf(w.read('sessions.json'), 'refactor') === 2) startRunner(w, REFACTOR2)
-}
+export const RESTART_WHY = 'a restart on new code'   // the stop a restart puts on a runner (held() says: by a rule)
 
-// run-queue.sh start [sha]: every loop that does not run starts (the watchdog, the health loop, the errors loop, the
-// tests job, each runner); with a sha the feature runner tests and ships that built commit first
-export function startAll(w: ControlWorld, first: string) {
-  startWatchdog(w)
-  for (const name of [HEALTH, ERRORS, TESTS]) startLoop(w, name)
-  startRunner(w, BUGS)
-  startRunner(w, TESTFIX)
-  startRunner(w, TOOLS)
-  startRunner(w, REFACTOR)
-  startSecondRefactor(w)
-  if (!startRunner(w, QUEUE, first)) return w.print(`already running: tmux attach -t ${QUEUE}`)
-  if (!w.has(RESTART)) w.remove('.restarting')      // a restart that waits keeps its mark
-  w.print(`started: tmux attach -t ${QUEUE} (log: ${w.log})`)
+// Each of <names> gets its mark and a stop by a rule, and the wait that starts them again runs (restart-wait, in Rust:
+// board-window/src/control/restart.rs, which has a twin of this)
+export function askRestart(w: ControlWorld, names: string[]) {
+  for (const name of names) {
+    w.touch(MARK + name)
+    const id = RUNNERS.find((r) => r.name === name)?.id
+    if (id) setHold(w, 'stopped', id, { at: isoSeconds(w.now()), why: RESTART_WHY })
+  }
+  if (!names.length) return
+  w.touch('.restarting')
+  if (w.has(RESTART)) w.kill(RESTART)
+  w.start(RESTART, `LANE= ${w.t}/run-queue.sh restart-wait`)
 }

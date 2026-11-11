@@ -49,7 +49,7 @@ test('no node: said in queue.log with the lane\'s tag, nothing runs', { skip: sy
 test('no arguments prints the help and exits 2', async (it) => {
   const none = await home(it).runQueue([])
   assert.equal(none.code, 2)
-  assert.match(none.out, /^run-queue\.sh start /m)
+  assert.match(none.out, /^run-queue\.sh stop$/m)
   assert.match(none.out, /^ {6}\S/m)                 // each command's help, indented under it
 })
 
@@ -60,8 +60,8 @@ test('a command that does not load is said in one line, a loop\'s as its stop; a
   assert.match(wrong.err, /run-queue\.sh ship <sha> \[answer file\]/)
   assert.equal((await h.runQueue(['nonsense'])).code, 2)
   write(join(h.t, 'runner', 'ts', 'commands.mjs'), "throw new Error('broken')\n")
-  assert.equal((await h.runQueue(['restart'])).code, 1)
-  assert.ok(h.log().includes('  restart failed in node: Error: broken\n'), h.log())
+  assert.equal((await h.runQueue(['stop'])).code, 1)
+  assert.ok(h.log().includes('  stop failed in node: Error: broken\n'), h.log())
   assert.equal((await h.runQueue(['loop'], { env: { LANE: 'bugs' } })).code, 1)   // the watchdog's doctor looks
   assert.ok(h.log().endsWith('[bugs] stopping: the loop failed in node (Error: broken)\n'), h.log())
 })

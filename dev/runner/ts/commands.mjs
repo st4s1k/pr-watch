@@ -1,32 +1,27 @@
 // run-queue.sh's commands, by node (run-queue.sh and runner/tools-runner.sh hand their arguments to cli.mjs): the
-// switches (control.ts), Stop and Start (stop.ts), the restart (restart.ts), the watchdog (watchdog.ts), the loops, and
+// switches node keeps (control.ts), Stop (stop.ts), the watchdog (watchdog.ts), the loops, and
 // the shipping by hand. Each: its arguments as its usage says them (<needed>, [not needed]); run gives its exit
 // status (none: 0). What each does: its help.
 import { spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { nextestFailures } from './cargo.ts'
-import { LANE_IDS, LANE_ROWS, laneBy } from '../../devboard/hooks/reader/lanetable.ts'
+import { laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { queueBugs } from './bugitems.ts'
 import { buildLoop } from './buildloop.ts'
 import { takeCargoLock } from './cargoworld.mjs'
 import { buildWorld } from './buildworld.mjs'
 import { partBuilt } from './partbuilt.ts'
-import { RUNNERS, startAll, WATCHDOG } from './control.ts'
+import { RUNNERS } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
 import { errorsLoop } from './errorsloop.ts'
 import { errorsWorld } from './errorsworld.mjs'
-import { STOPPED } from '../../devboard/hooks/reader/holds.ts'
-import { moveHolds } from './holdmove.mjs'
-import { moveLaneIds } from './laneids.mjs'
-import { moveToRefactor } from './lanerefactor.mjs'
 import * as queuedir from './queuedir.mjs'
 import { fixByHand } from './fix.ts'
 import { keepLock } from './originlock.ts'
 import { originLockWorld } from './originlockworld.mjs'
 import { park } from './park.ts'
 import { pushAndRelease, releaseAgain } from './push.ts'
-import { restart, restartWait } from './restart.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { ship } from './ship.ts'
 import { markPushedIn } from './shipmark.ts'
@@ -35,7 +30,7 @@ import { sonarCheck } from './sonarcheck.ts'
 import { sonarCheckWorld } from './sonarcheckworld.mjs'
 import { containerName, linuxTest } from './linuxtest.ts'
 import { linuxWorld } from './linuxtestworld.mjs'
-import { startAgain, stopAll, stopWait } from './stop.ts'
+import { stopAll, stopWait } from './stop.ts'
 import { stopWorld } from './stopworld.mjs'
 import { finderPass } from './finder.ts'
 import { finderWorld } from './finderworld.mjs'
@@ -85,45 +80,7 @@ function health() {
 
 const by = (help, run) => ({ args: '', help, run })   // a command with no arguments
 
-// The state files given the lane ids (laneids.mjs) and the hold files put in holds.json (holdmove.mjs), once, while
-// nothing runs; with something running they keep their old names (the mark state/.lane-ids decides), and it is said so
-function takeLaneIds() {
-  const w = control()
-  if (!w.has('pr-watch-rust') && !w.has('pr-watch-rust-2')) {          // the Rust lane is the Refactor lane (lanerefactor.mjs): once, with its runner down
-    const named = moveToRefactor(f.t)
-    if (named) sayer(f)(`state: the Rust lane's names are the Refactor lane's, ${named} files and keys moved`)
-  }
-  if (!w.there(LANE_IDS)) {
-    if (LANE_ROWS.some((r) => w.has(r.tmux)) || w.has(WATCHDOG)) {
-      console.log('the state files keep their old names until everything has stopped')
-      return
-    }
-    const moved = moveLaneIds(f.t)
-    if (moved) {
-      queuedir.dropOldPlans()                          // the plans of no queued item
-      sayer(f)(`state: the lane ids taken, ${moved} files and keys moved`)
-    }
-  }
-  if (LANE_ROWS.some((r) => w.has(r.tmux)) || w.has(WATCHDOG)) return
-  const holds = moveHolds(f.t)
-  if (holds) sayer(f)(`state: ${holds} hold files moved to holds.json`)
-}
-
 export const COMMANDS = {
-  start: { args: '[sha]',
-    help: 'every loop that does not run starts: the watchdog, the health, errors and tests loops, the five runners.\n' +
-      'With a sha, the feature runner tests and ships that built commit first.',
-    run: ([first = '']) => {
-      if (control().there(STOPPED)) startAgain(stopWorld(f))   // the dev board's Start: the stop is over
-      takeLaneIds()
-      startAll(control(), first)
-    } },
-  boot: by("at login (the LaunchAgent local.pr-watch-runner, dev/setup.sh): start, unless you stopped them (the board's Stop).",
-    () => {
-      if (control().there(STOPPED)) return console.log('stopped by you: nothing started (Start starts it all)')
-      takeLaneIds()
-      startAll(control(), '')
-    }),
   stop: by('Stop after the current items: every loop finishes its item, then everything ends (the board\'s Stop after).',
     () => stopAll(stopWorld(f), 'after')),
   'stop-all': { args: '<now|after>',
@@ -131,10 +88,6 @@ export const COMMANDS = {
     run: ([how]) => stopAll(stopWorld(f), how) },
   'stop-wait': by('the end of stop-all, run in tmux pr-watch-stop: waits as Stop asked, then every loop ends.',
     () => stopWait(stopWorld(f))),
-  restart: by('each runner that runs stops after its item and starts again (new runner files); one you stopped stays stopped.',
-    () => restart(control())),
-  'restart-wait': by('the end of restart, run in tmux pr-watch-restart: waits for each runner to end, then starts it again.',
-    () => restartWait(control())),
   vip: { args: '<queue|bugs|testfix|tools|refactor> <item name or title start>',
     help: 'mark an item VIP: it builds first in its lane, in the order marked, past the usage gate and the Bugs wait only.\nPause, Pause here and Stop still hold it (runner/ts/vip.ts).',
     run: ([lane = '', ...start]) =>

@@ -1,11 +1,14 @@
-// The runners' switches, in Rust (part 5, first slice, of the dev tools' move): `prw-dev run <name>` for pause, resume, pause-at,
-// status, start-<runner>, start-tests, stop-<runner>, stop-tests, stop-errors and unwatch, the twins of runner/ts/control.ts's
+// The runners' switches, in Rust (part 5, first and second slice, of the dev tools' move): `prw-dev run <name>` for pause, resume,
+// pause-at, status, start-<runner>, start-tests, stop-<runner>, stop-tests, stop-errors, unwatch, and the starts: start, boot,
+// restart and restart-wait (start.rs, restart.rs). stop, stop-all and stop-wait are node's until the third slice. They are the twins of runner/ts/control.ts's
 // functions, with the same words, the same files and the same lock (state/holds.json, as node's `setHold`: holds.rs). A press of
 // the devboard runs them in the window's own process. The tmux commands of the runners (runners.rs), `setHold` and the runners'
 // table have two copies until part 7: change both or neither (node's twins are in runner/ts/control.ts).
 pub mod holds;
 pub mod pause;
+pub mod restart;
 pub mod runners;
+pub mod start;
 pub mod status;
 
 use crate::cmds::files;
@@ -16,9 +19,9 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// The names this module runs
-pub const NAMES: [&str; 17] = [
+pub const NAMES: [&str; 21] = [
     "pause", "resume", "pause-at", "status", "start-queue", "start-bugs", "start-testfix", "start-tools", "start-refactor", "start-tests",
-    "stop-bugs", "stop-testfix", "stop-tools", "stop-refactor", "stop-tests", "stop-errors", "unwatch",
+    "stop-bugs", "stop-testfix", "stop-tools", "stop-refactor", "stop-tests", "stop-errors", "unwatch", "start", "boot", "restart", "restart-wait",
 ];
 
 /// How many words each name takes after it: fewest and most (its usage's <needed> and [not needed] words)
@@ -26,6 +29,7 @@ fn words_of(name: &str) -> (&'static str, usize, usize) {
     match name {
         "pause" | "resume" => ("[queue|bugs|testfix|tools|refactor|tests]", 0, 1),
         "pause-at" => ("<queue|bugs|testfix|tools|refactor> [<title>]", 1, 2),
+        "start" => ("[sha]", 0, 1),
         _ => ("", 0, 0),
     }
 }
@@ -63,6 +67,8 @@ pub struct World<'a> {
     pub tools: &'a Path,
     pub tmux: &'a dyn Tmux,
     pub end: &'a dyn Fn(i32),
+    pub sleep: &'a dyn Fn(u64),            // seconds
+    pub running: &'a dyn Fn(&str) -> bool, // a process whose command line matches runs (pgrep -f)
     pub now: Zoned,
     pub board: bool,
 }
@@ -84,6 +90,18 @@ impl World<'_> {
     }
     pub(crate) fn remove(&self, name: &str) {
         let _ = std::fs::remove_file(self.state(name));
+    }
+    /// state/<name> made, or its time set to now (as bash's touch: a restart mark's age counts on the board)
+    pub(crate) fn touch(&self, name: &str) {
+        if let Ok(file) = std::fs::OpenOptions::new().create(true).append(true).open(self.state(name)) {
+            let _ = file.set_modified(std::time::SystemTime::now());
+        }
+    }
+    /// The files of state/ whose names start so, in name order
+    pub(crate) fn named(&self, start: &str) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(self.dir()).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| n.starts_with(start)).collect();
+        names.sort();
+        names
     }
     /// A queue.log line
     pub(crate) fn say(&self, line: &str) {
@@ -136,6 +154,10 @@ pub fn run_on(w: &World, args: &[String]) -> Told {
         "resume" => pause::resume(w, first),
         "pause-at" => pause::pause_at(w, first, rest.get(1).map(String::as_str).unwrap_or("")),
         "status" => status::status(w),
+        "start" => start::start(w, first),
+        "boot" => start::boot(w),
+        "restart" => restart::restart(w),
+        "restart-wait" => restart::restart_wait(w),
         "start-tests" => runners::start_tests(w),
         "stop-tests" | "stop-errors" | "unwatch" => runners::turn_off(w, name),
         n if n.starts_with("start-") => runners::start_one(w, n),
@@ -143,13 +165,23 @@ pub fn run_on(w: &World, args: &[String]) -> Told {
     }
 }
 
-/// The real world: real tmux, SIGTERM for ending a process, this Mac's clock
+/// Whether a process whose command line matches `pattern` runs (`pgrep -f`)
+fn pgrep(pattern: &str) -> bool {
+    Command::new("pgrep").args(["-f", pattern]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
+}
+
+/// The real world: real tmux, SIGTERM for ending a process, real sleep and pgrep, this Mac's clock
 pub fn main(tools: &Path, args: &[String], board: bool) -> Told {
+    let tools = &tools.components().collect::<std::path::PathBuf>(); // no trailing slash: the tmux commands name files under it
+    if matches!(args.first().map(String::as_str), Some("start" | "boot")) {
+        let _ = crate::cmds::queuedir::run(tools, &["ensure".into()]); // the queue folder is there before the runners read it
+    }
+    let sleep = |seconds: u64| std::thread::sleep(std::time::Duration::from_secs(seconds));
     let end = |pid: i32| {
         // SAFETY: SIGTERM to a pid a runner's session wrote, as bash's kill; one gone already is no trouble
         unsafe { libc::kill(pid, libc::SIGTERM) };
     };
-    run_on(&World { tools, tmux: &RealTmux, end: &end, now: Zoned::now(), board }, args)
+    run_on(&World { tools, tmux: &RealTmux, end: &end, sleep: &sleep, running: &pgrep, now: Zoned::now(), board }, args)
 }
 
 /// The words of a press of the devboard: stdout when it ended well, else the words as the error

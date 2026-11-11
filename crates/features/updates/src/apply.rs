@@ -7,13 +7,13 @@ use std::path::Path;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use prw_core::here::{self, Here};
 use prw_core::power::Power;
 use prw_core::{clock, log};
 use prw_errors::Report;
 use serde_json::{json, Value};
 
 use crate::appswap::{self, Refusal};
-use crate::here::{self, Here};
 use crate::releases::Release;
 use crate::{lock, look, saved, skilledits};
 
@@ -246,7 +246,7 @@ pub fn merge_installed(state_dir: &Path) -> Value {
         Ok(dir) => dir,
         Err(why) => return failed(format!("skills: not merged ({why})")),
     };
-    let step = merge_skills(state_dir, &release, &crate::running_version());
+    let step = merge_skills(state_dir, &release, &Here::running_version());
     log::action(&format!("update skills: {step}"));
     json!({"ok": !step.starts_with("skills: not"), "message": step, "steps": [step]})
 }

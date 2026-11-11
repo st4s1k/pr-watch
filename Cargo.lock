@@ -2140,7 +2140,6 @@ dependencies = [
  "prw-core",
  "prw-install",
  "prw-pr",
- "prw-updates",
  "serde_json",
 ]
 

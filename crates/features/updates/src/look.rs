@@ -4,13 +4,13 @@
 use std::path::Path;
 
 use prw_core::git::Git;
-use prw_core::{clock, settings};
+use prw_core::here::{self, Here};
+use prw_core::{clock, settings, version};
 use prw_errors::Report;
 use serde_json::{json, Value};
 
-use crate::here::{self, Here};
 use crate::releases::{self, Release};
-use crate::{lock, notes, saved, version};
+use crate::{lock, notes, saved};
 
 pub const NO_UPSTREAM: &str = "this copy does not say where its releases are";
 /// The saved keys a look keeps: each release is tried and told once, and a look while an update installs keeps its mark.

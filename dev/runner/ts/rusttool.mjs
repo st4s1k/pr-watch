@@ -19,8 +19,8 @@ export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight'
   'health',
   // VIP by hand and a fold's part said (the first slice of part 6)
   'vip', 'unvip', 'part-built',
-  // a park and a release by hand, under the ship lock (the second slice; board-window/src/ship/)
-  'park', 'release'])
+  // a park and a release by hand, under the ship lock (the second slice; board-window/src/ship/), and the doctor's push (the third)
+  'park', 'release', 'push'])
 
 // The verbs of `groom` and `docsweep` that run in Rust; the ones that start a session (groom sweep, groom <queues|tools>, docsweep run,
 // docsweep start) stay here until parts 5 and 6

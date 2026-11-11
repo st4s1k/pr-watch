@@ -1,21 +1,26 @@
-// The shipping's world, read and written for real (twin of the park and release parts of runner/ts/shipworld.mjs, with
+// The shipping's world, read and written for real (twin of the park, release and push parts of runner/ts/shipworld.mjs, with
 // macworld.mjs's `macWaits` and prw.ts's `readOf`): git in the clone, the ship lock state/.ship.lock, the queue folder,
-// bin/release.sh in the work folder `release`, PR Watch's own word for the sessions that wait (`prw mac-waits --json`, never
-// its files or code).
+// bin/release.sh in the work folder `release`, a replay over main in the work folder `ship` (git's rebase with the merge drivers;
+// a clash goes to node's `replay` part, which starts the session), the item in flight (state/shipping-<folder>.json), PR Watch's
+// own word for the sessions that wait (`prw mac-waits --json`, never its files or code).
 use super::hold::{hold, note_of, LockWorld, Step};
 use super::macwait::{waits_of, MacWait};
+use super::mark::Flight;
 use super::release::{keep_failed, ships};
-use super::{Lane, World};
+use super::{short, Lane, World, MAIN};
 use crate::cmds::{files, lanemark, queuedir};
+use crate::node;
 use crate::queue::git::Ran;
-use crate::queue::text::slug_of;
+use crate::queue::pair::{md_of, read_item, rel_of};
+use crate::queue::text::{slug_of, text_of};
 use crate::queue::{now, Queue};
 use crate::reader::testsjob::newest_release;
+use regex::Regex;
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::mpsc;
+use std::sync::{mpsc, LazyLock};
 use std::time::Duration;
 
 const LOCK: &str = ".ship.lock";
@@ -112,9 +117,80 @@ impl Real {
         self.git(args).stdout.trim().to_string()
     }
 
+    /// That git in the clone, what it says printed without the SSH warnings (twin of `quietGit`): whether it went well
+    fn quiet(&self, args: &[&str]) -> bool {
+        let ran = self.git(args);
+        if self.loud {
+            let said = format!("{}{}", ran.stdout, ran.stderr);
+            said.lines().filter(|l| !l.is_empty() && !SSH_NOISE.iter().any(|noise| l.contains(noise))).for_each(|l| println!("{l}"));
+        }
+        ran.ok()
+    }
+
     fn release_log(&self, version: &str) -> PathBuf {
         self.q.tools.join("sessions").join(format!("release-{version}.log"))
     }
+
+    fn flight_file(&self, folder: &str) -> PathBuf {
+        self.state(&format!("shipping-{folder}.json"))
+    }
+
+    /// The work folder `ship` there and clean: made at its first use, a rebase left there given up, its changes dropped
+    fn ship_tree(&self) -> PathBuf {
+        let ship = self.work.join("ship");
+        if !ship.is_dir() {
+            self.git(&["worktree", "add", "-q", "--detach", &ship.display().to_string(), MAIN]);
+        }
+        self.q.run(&ship, &["rebase", "--abort"], "");
+        self.q.run(&ship, &["reset", "-q", "--hard"], "");
+        ship
+    }
+
+    /// A replay git's rebase could not make, settled by node's part (`cli.mjs replay`): rebase-resolve.sh for docs pictures, else
+    /// a short Claude session (the session code is node's until its slice). Our ship lock is named as HELD, so its session does not
+    /// wait for it. No time limit. The new sha, "" when it could not
+    fn settle(&self, ship: &Path, sha: &str) -> String {
+        let node = node::find().unwrap_or_else(|| "node".into());
+        let mut part = Command::new(node);
+        part.arg("--no-warnings").arg(self.q.tools.join("runner/ts/cli.mjs")).arg("replay").arg(ship).args([sha, MAIN, ""]);
+        part.env("HELD", self.state(LOCK)).env("PR_WATCH_TOOLS", &self.q.tools).stdin(Stdio::null()).stderr(Stdio::inherit());
+        let Ok(ran) = part.output() else { return String::new() };
+        let said = String::from_utf8_lossy(&ran.stdout);
+        if self.loud {
+            print!("{said}"); // what node said, once it ended: its answer is the last line
+        }
+        let last = said.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("");
+        if ran.status.success() { last.to_string() } else { String::new() }
+    }
+}
+
+/// The merge drivers a replay picks with: CHANGELOG.md and the test ratchet merge by themselves, docs pictures keep main's
+/// (runner/changelog.attributes; the drivers are cmds/mergedrivers.rs). Twin of `drivers` in runner/ts/shipworld.mjs: change both
+/// or neither
+pub fn drivers(tools: &Path) -> Vec<String> {
+    let t = tools.display();
+    let pairs = [
+        format!("core.attributesFile={t}/runner/changelog.attributes"),
+        format!("merge.changelog.driver={t}/run-queue.sh changelog-merge %O %A %B"),
+        "merge.keepmain.driver=true".to_string(),
+        format!("merge.ratchet.driver={t}/run-queue.sh ratchet-merge %O %A %B"),
+    ];
+    pairs.into_iter().flat_map(|pair| ["-c".to_string(), pair]).collect()
+}
+
+/// More parts to build, by the item's text: its "Built in N parts" line, and the lines with "Part K" and "built" (also "Part 5,
+/// fifth slice built"), fewer than N. No "Built in" line: no more parts (twin of `moreParts` in runner/ts/vip.ts: change both or
+/// neither)
+pub fn more_parts(text: &str) -> bool {
+    static TOTAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"Built in ([0-9]+) parts").expect("a fixed pattern"));
+    static BUILT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^.*\bPart [0-9]+\b.*\bbuilt\b").expect("a fixed pattern"));
+    let total = TOTAL.captures(text).and_then(|found| found[1].parse::<usize>().ok()).unwrap_or(0);
+    total > BUILT.find_iter(text).count()
+}
+
+/// One queuedir verb on that queue: why it was refused or not pushed
+fn queuedir_on(q: &Queue, words: &[&str]) -> Result<String, String> {
+    queuedir::run_on(q, &words.iter().map(|word| word.to_string()).collect::<Vec<_>>())
 }
 
 impl World for Real {
@@ -137,15 +213,11 @@ impl World for Real {
     }
 
     fn fetch(&mut self) {
-        let ran = self.git(&["fetch", "-q", "origin"]);
-        if self.loud {
-            let said = format!("{}{}", ran.stdout, ran.stderr);
-            said.lines().filter(|l| !l.is_empty() && !SSH_NOISE.iter().any(|noise| l.contains(noise))).for_each(|l| println!("{l}"));
-        }
+        self.quiet(&["fetch", "-q", "origin"]);
     }
 
     fn main_head(&mut self) -> String {
-        self.out(&["rev-parse", "origin/main"])
+        self.out(&["rev-parse", MAIN])
     }
 
     fn say(&mut self, line: &str) {
@@ -243,5 +315,72 @@ impl World for Real {
         let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/bin/prw");
         let prw = if home.exists() { home } else { PathBuf::from("prw") }; // the runner's tmux may lack ~/.local/bin on its PATH
         waits_of(&ask_prw(&prw)?)
+    }
+
+    fn is_ancestor(&mut self, a: &str, b: &str) -> bool {
+        self.git(&["merge-base", "--is-ancestor", a, b]).ok()
+    }
+
+    /// Git's rebase with the merge drivers; when it stops, node's part
+    fn replay(&mut self, sha: &str) -> String {
+        let ship = self.ship_tree();
+        let with = drivers(&self.q.tools);
+        let rebase: Vec<&str> = with.iter().map(String::as_str).chain(["rebase", "-q", MAIN]).collect();
+        if self.q.run(&ship, &["checkout", "-q", "--detach", sha], "").ok() && self.q.run(&ship, &rebase, "").ok() {
+            return self.q.run(&ship, &["rev-parse", "HEAD"], "").stdout.trim().to_string();
+        }
+        self.q.run(&ship, &["rebase", "--abort"], "");
+        self.settle(&ship, sha)
+    }
+
+    fn push(&mut self, sha: &str) -> bool {
+        self.quiet(&["push", "-q", "origin", &format!("{sha}:main")])
+    }
+
+    fn flight(&mut self, folder: &str) -> Option<Flight> {
+        serde_json::from_str(&fs::read_to_string(self.flight_file(folder)).ok()?).ok()
+    }
+
+    fn set_flight(&mut self, folder: &str, record: Option<&Flight>) {
+        let file = self.flight_file(folder);
+        let _ = match record.and_then(|r| serde_json::to_string(r).ok()) {
+            Some(line) => fs::write(file, format!("{line}\n")),
+            None => fs::remove_file(file),
+        };
+    }
+
+    fn queued_as(&mut self, folder: &str, title: &str) -> bool {
+        self.q.exact(folder, title).len() == 1
+    }
+
+    /// Twin of `queueDone` in runner/ts/shipworld.mjs
+    fn queue_done(&mut self, folder: &str, title: &str, sha: &str) -> String {
+        let names = self.q.exact(folder, title);
+        let [name] = names.as_slice() else {
+            let why = if names.is_empty() { "no queued item has that title".to_string() } else { format!("{} queued items have that title", names.len()) };
+            self.say(&format!("  could not mark {title} done: {why}")); // a try again cannot help: said, settled
+            return String::new();
+        };
+        let part = self.state("items").join(format!("{folder}-{}.item", slug_of(title))); // the whole new text its build wrote
+        if part.exists() {
+            if let Err(refused) = queuedir_on(&self.q, &["replace", folder, name, &part.display().to_string()]) {
+                self.say(&format!("  {refused}"));
+            }
+            let _ = fs::remove_file(&part);
+            return String::new();
+        }
+        let item = read_item(&self.q.root, &rel_of("queued", folder, name));
+        let words = item.map(|item| text_of(&item, &md_of(&self.q.root, &item))).unwrap_or_default(); // its whole text, as node reads it
+        if more_parts(&words) {
+            self.say(&format!("  '{title}' has parts left and its build wrote no part text: it stays queued")); // not the last part
+            return String::new();
+        }
+        match queuedir_on(&self.q, &["done", folder, name, &short(sha)]) {
+            Ok(_) => String::new(),
+            Err(refused) => {
+                self.say(&format!("  {refused}"));
+                "the queue folder did not take it (see queue.log)".to_string()
+            }
+        }
     }
 }

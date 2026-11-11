@@ -1,11 +1,13 @@
-// The shipping by hand, in Rust (part 6, second slice, of the dev tools' move): `prw-dev run park` (park.rs) and `prw-dev run
-// release` (release.rs), both under the ship lock (hold.rs), a release held while a ticket session waits for the Mac
-// (macwait.rs). Each file is the twin of the node file it names, with the same words, files and exit codes. The ship and the
-// loops still call node's park.ts, release.ts, hold.ts and macwait.ts: change both or neither. The world comes in as a
-// `World`; the real one is world.rs.
+// The shipping by hand, in Rust (part 6, second and third slices, of the dev tools' move): `prw-dev run park` (park.rs),
+// `prw-dev run release` (release.rs) and `prw-dev run push` (push.rs, the doctor's push; its item's mark is mark.rs), all under
+// the ship lock (hold.rs), a release held while a ticket session waits for the Mac (macwait.rs). Each file is the twin of the
+// node file it names, with the same words, files and exit codes. The ship and the loops still call node's park.ts, release.ts,
+// push.ts, shipmark.ts, hold.ts and macwait.ts: change both or neither. The world comes in as a `World`; the real one is world.rs.
 pub mod hold;
 pub mod macwait;
+pub mod mark;
 pub mod park;
+pub mod push;
 pub mod release;
 pub mod world;
 
@@ -13,6 +15,7 @@ use crate::control::tag_of;
 use crate::reader::doctors::{LANES, RUNNERS};
 use crate::reader::lanes::REFACTOR2;
 use macwait::MacWait;
+use mark::Flight;
 
 /// The runner that ships: its lane as LANE names it ("" the feature runner), who it is in a lock ("the bug runner"), its
 /// queue.log tag, the lane whose file keeps the last sha it shipped, and its queue folder (twin of `OWN` and `folders()` in
@@ -56,8 +59,8 @@ impl Lane {
     }
 }
 
-/// What a park and a release need of the world: the ship lock, git in the clone, the queue folder, the release's files, the
-/// ticket sessions that wait for the Mac, and queue.log
+/// What a park, a release and a push need of the world: the ship lock, git in the clone, the queue folder, the release's files,
+/// the ticket sessions that wait for the Mac, and queue.log
 pub trait World {
     /// The ship lock held for that step: what it does, and what it does once it has the lock
     fn hold(&mut self, what: &str, next: &str);
@@ -93,6 +96,21 @@ pub trait World {
     fn keep_failed(&mut self, version: &str) -> String;
     /// The ticket sessions that wait for the Mac, or why the read failed
     fn mac_waits(&mut self) -> Result<Vec<MacWait>, String>;
+    /// Whether commit `a` is under `b` (origin/main under a sha: main did not move)
+    fn is_ancestor(&mut self, a: &str, b: &str) -> bool;
+    /// That sha's commits that are not on origin/main replayed over it in the work folder `ship`: the new sha, "" when it could not
+    fn replay(&mut self, sha: &str) -> String;
+    /// git push origin <sha>:main
+    fn push(&mut self, sha: &str) -> bool;
+    /// The item in flight of that queue folder (state/shipping-<folder>.json)
+    fn flight(&mut self, folder: &str) -> Option<Flight>;
+    /// That record kept; none takes the file away
+    fn set_flight(&mut self, folder: &str, record: Option<&Flight>);
+    /// Whether that queue folder has just one queued item with this whole title
+    fn queued_as(&mut self, folder: &str, title: &str) -> bool;
+    /// The item with this title out of that queue folder, done with that sha (a part built: its new words in). "" when marked or
+    /// nothing more to try (said); else why it failed and may work later
+    fn queue_done(&mut self, folder: &str, title: &str, sha: &str) -> String;
 }
 
 /// The ship lock, held: let go when dropped, so every way out lets go (a lock left behind would stop every push)
@@ -110,6 +128,9 @@ impl Drop for Held<'_> {
         self.0.let_go();
     }
 }
+
+/// The branch every push lands on, as the clone names it
+pub(crate) const MAIN: &str = "origin/main";
 
 /// A sha as the log names it: its first 7 characters
 pub fn short(sha: &str) -> String {

@@ -3,7 +3,7 @@
 // would be a bit more agressive, terminal, still graceful").
 //   stopAll now|after   writes state/STOPPED, then the end runs in tmux pr-watch-stop (the caller never waits)
 //   stopWait            the end: waits as Stop asked, then every loop ends, then what is left of the runners' sessions
-//   startAgain          Start, before run-queue.sh start starts everything: the stop is over
+//   (Start, the end of the stop before everything starts again, runs in Rust: board-window/src/control/start.rs)
 // Stop now: no Claude session and no push starts any more (waits.ts, hold.ts); a push or release under way (the ship
 // lock, with a session it needs) or a tools merge (its land lock) finishes; then every loop ends (the three runners,
 // the tests job and its suite, the errors loop, the health loop, the watchdog) and every runner session with it, not
@@ -22,7 +22,6 @@ import { stopsNow } from './waits.ts'
 
 export const LOOK = 5                               // seconds between two looks while the end waits
 export const GONE = 10                              // seconds the runners' sessions get to be gone
-export const ENDING = 60                            // seconds Start waits for an end that runs
 
 // The loops the end waits for and ends, as the board names them
 export const LOOPS: [string, string][] = [[QUEUE, 'the runner'], [BUGS, 'the bug runner'], [TESTFIX, 'the tests runner'],
@@ -121,20 +120,4 @@ export function endAll(w: StopWorld) {
   if (flight.includes('"by": "runner"') && /"stage": "(build|check)"/.test(flight)) w.clearFlight()   // the tools
   w.append(STOPPED, `ended ${isoSeconds(w.now())}`)   // runner builds it again at Start
   w.say('everything ended (stopped by you); Start (run-queue.sh start) starts it all again')
-}
-
-// Start: the stop ends. An end that runs finishes first (up to a minute); then STOPPED and the stops of the runners go; every
-// Pause stays (the header's and each runner's own: only Resume ends it, 2026-10-20: a bug runner paused at night would
-// have gone on after a Stop and Start); run-queue.sh start starts the rest, and each interrupted item is built again
-// from scratch
-export function startAgain(w: StopWorld) {
-  for (let n = 0; n < ENDING; n++) {
-    const stopped = w.read(STOPPED)
-    if (!/^ending$/m.test(stopped) || /^ended /m.test(stopped)) break
-    w.sleep(1)
-  }
-  w.kill(STOP)
-  w.remove(STOPPED)
-  for (const r of RUNNERS) setHold(w, 'stopped', r.id, '')
-  w.say('Start pressed: everything starts again')
 }

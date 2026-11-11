@@ -26,7 +26,7 @@ export type PassWorld = WaitsWorld & {
   setIdle(on: boolean): void
   pauseHere(item: string): boolean                  // pauseat.ts: <item> is the one marked "pause here": paused before it
   code(): string                                    // its code as one stamp: it changes when a file does (codestamp.mjs)
-  restartMe(): void                                   // asks for the restart: its mark, its STOP file, the wait that starts it (restart.ts)
+  restartMe(): void                                   // asks for the restart: its mark, its STOP file, the wait that starts it (askRestart in control.ts)
 }
 
 export const NEW_CODE = 'its code changed: it starts again on the new files'

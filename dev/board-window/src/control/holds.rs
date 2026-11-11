@@ -1,7 +1,7 @@
 // The holds, read from and written to state/holds.json (twins of devboard/hooks/reader/holds.ts's parseHolds, held, heldWords
 // and oldNames, and of setHold and setWait in runner/ts/control.ts). One writer, under one lock: node's `setHold` and this
 // one both take the lock `holds.json.lock.d` (cmds/files.rs update_record), so two at once keep both. Only holds.json is read
-// here: the hold files of before 2026-10-27 (PAUSED, STOP-*, .off-*) are moved into it by `start`, while nothing runs.
+// here, but the hold files of before 2026-10-27 (PAUSED, STOP-*, .off-*) are taken away with their hold, and `restart` still counts them.
 use crate::cmds::files::update_record;
 use crate::reader::doctors::LANES;
 use serde_json::{json, Map, Value};
@@ -136,16 +136,16 @@ pub fn set_hold(state: &Path, kind: Kind, key: &str, value: &Value) {
         Kind::Stopped => read(state).stopped.get(key).map(|s| json!({"at": s.at, "why": s.why})),
     };
     let away = value.is_null();
-    if (away && now.is_none()) || now.as_ref() == Some(value) {
-        return;
-    }
     let drop_old = || {
         for name in &old {
             let _ = std::fs::remove_file(state.join(name));
         }
     };
     if away {
-        drop_old();
+        drop_old(); // an old file that says it goes too, though holds.json does not
+    }
+    if (away && now.is_none()) || now.as_ref() == Some(value) {
+        return;
     }
     let _ = update_record(&state.join("holds.json"), |record| {
         let part = record.entry(kind.name()).or_insert_with(|| Value::Object(Map::new()));

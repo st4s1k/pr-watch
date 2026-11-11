@@ -1,4 +1,4 @@
-// The switches' world (runner/ts/control.ts and restart.ts), read and written for real: the runners' tmux sessions
+// The switches' world (runner/ts/control.ts), read and written for real: the runners' tmux sessions
 // (tmux.mjs), the files in state/, the pids the runners' sessions wrote in sessions/, queue.log, the clock.
 import { appendFileSync, existsSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

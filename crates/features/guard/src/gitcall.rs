@@ -48,7 +48,7 @@ pub fn check(args: &[String], cwd: &Path, limits: &Limits) -> Result<Pass, Strin
     if is_lent(args, (folder, cwd), limits) {
         return Ok(Pass::Lent);
     }
-    if let Some(line) = keptoff::git(sub) {
+    if let Some(line) = keptoff::line(&format!("git {sub}")) {
         return Err(line.into());
     }
     if !READS.contains(&sub.as_str()) && !limits.spec.git_writes.contains(&sub.as_str()) {

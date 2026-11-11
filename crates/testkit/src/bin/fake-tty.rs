@@ -3,6 +3,8 @@
 //! `FAKE_TTY_LOG` and answered `got: <line>`; `paint` draws one line of every color and style a screen has. With `FAKE_TTY_ARGS` set, it first appends one JSON line there with
 //! how it was started: its `args`, its folder as `cwd` and the `env` that matters to a session. Started as
 //! `claude -p <prompt> ...` (a one-off turn) it answers with the text of the file in `FAKE_CLAUDE_ANSWER` and ends.
+//! With `FAKE_TTY_END_WORD` set to prw's path, a hangup (its host closes it) makes it say its end word first, as
+//! claude's SessionEnd hook does: `prw event <its session> end`, then one line `said end` in `FAKE_TTY_LOG`.
 use std::io::{BufRead, Write};
 
 const ENV: [&str; 5] = [
@@ -106,6 +108,7 @@ fn main() {
         print!("{}", answer.unwrap_or_default());
         return;
     }
+    let hangup = end_word_on_hangup();
     println!("ready");
     for line in std::io::stdin().lock().lines().map_while(Result::ok) {
         match line.as_str() {
@@ -116,17 +119,60 @@ fn main() {
                 println!("size {cols}x{rows}");
             }
             _ => {
-                if let Some(log) = std::env::var_os("FAKE_TTY_LOG") {
-                    if let Ok(mut file) = std::fs::OpenOptions::new()
-                        .create(true)
-                        .append(true)
-                        .open(log)
-                    {
-                        let _ = writeln!(file, "{line}");
-                    }
-                }
+                log_line(&line);
                 println!("got: {line}");
             }
         }
     }
+    // its terminal is gone: the end word is said before it ends
+    if let Some(saying) = hangup {
+        let _ = saying.join();
+    }
+}
+
+/// Appends `line` to the file in `FAKE_TTY_LOG`, if one is set.
+fn log_line(line: &str) {
+    let Some(log) = std::env::var_os("FAKE_TTY_LOG") else {
+        return;
+    };
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log)
+    {
+        let _ = writeln!(file, "{line}");
+    }
+}
+
+/// With `FAKE_TTY_END_WORD` set: waits for the hangup in a thread of its own, says the end word, then ends.
+#[cfg(unix)]
+#[allow(clippy::disallowed_methods)] // the test kit runs the fakes and the real programs
+fn end_word_on_hangup() -> Option<std::thread::JoinHandle<()>> {
+    use tokio::signal::unix::{signal, SignalKind};
+    let prw = std::env::var_os("FAKE_TTY_END_WORD")?;
+    let session = std::env::var("PR_WATCH_BACKGROUND").ok()?;
+    Some(std::thread::spawn(move || {
+        let waits = tokio::runtime::Builder::new_current_thread()
+            .enable_io()
+            .build()
+            .expect("a runtime for the hangup");
+        waits.block_on(async {
+            signal(SignalKind::hangup())
+                .expect("the hangup signal")
+                .recv()
+                .await;
+        });
+        let _ = std::process::Command::new(prw)
+            .args(["event", &session, "end"])
+            // the hook gives its JSON on stdin; none here, and never the terminal
+            .stdin(std::process::Stdio::null())
+            .status();
+        log_line("said end");
+        std::process::exit(0);
+    }))
+}
+
+#[cfg(not(unix))]
+fn end_word_on_hangup() -> Option<std::thread::JoinHandle<()>> {
+    None
 }

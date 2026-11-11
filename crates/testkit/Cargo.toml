@@ -10,6 +10,9 @@ publish.workspace = true
 crossterm.workspace = true
 serde_json.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+tokio.workspace = true
+
 [[bin]]
 name = "fake-gh"
 path = "src/bin/fake-gh.rs"

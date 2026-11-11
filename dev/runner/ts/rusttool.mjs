@@ -24,7 +24,9 @@ export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight'
   // a build's changelog section and its checks (the fourth; board-window/src/cmds/shipdocs/)
   'ship-docs',
   // the ship of a built commit: its checks, the push and the release (the fifth; board-window/src/ship/ship.rs)
-  'ship'])
+  'ship',
+  // one runner session and the settings tool (the sixth; board-window/src/session/)
+  'session', 'settings'])
 
 // The verbs of `groom` and `docsweep` that run in Rust; the ones that start a session (groom sweep, groom <queues|tools>, docsweep run,
 // docsweep start) stay here until parts 5 and 6

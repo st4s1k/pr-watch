@@ -11,8 +11,7 @@ import { laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { hold } from './hold.ts'
 import { setLaneMark } from './lanestate.mjs'
 import { lockWorld } from './lockworld.mjs'
-import { session } from './session.ts'
-import { sessionWorld } from './sessionworld.mjs'
+import { runSession } from './sessionworld.mjs'
 import { keepWork } from './keepwork.mjs'
 import { slugOf } from './names.ts'
 import * as queuedir from './queuedir.mjs'
@@ -43,7 +42,7 @@ export function shipWorld(f) {
     park,
     say,
     sleep,
-    session: (task, label, opts) => session(sessionWorld({ ...f, held }, f.repo, ''), fillPrompt(task, f), label, opts),
+    session: (task, label, opts) => runSession({ ...f, held }, f.repo, fillPrompt(task, f), label, opts),
     hold: (step) => {                                // its holder: this node, so a node that died lets go
       hold(lockWorld(f), lock, String(process.pid), { who: f.who, ...step })
       held = lock

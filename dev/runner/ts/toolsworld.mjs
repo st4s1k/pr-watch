@@ -27,9 +27,8 @@ import { notesToMain } from './notesworld.mjs'
 import { planWorld } from './planworld.mjs'
 import { added, firstOf, titleOf, unreadable } from './queuedir.ts'
 import { sessionIn } from './sessionworld.mjs'
-import { agyOnAt } from './tools/settings.mjs'
 import { passWorld, vipWorld } from './waitsworld.mjs'
-import { bugWorld, firstLine, git, gitOk, gitOut, intoLog, isDir, ownEnv, quietGit, readText, runInto, toolLogged }
+import { bugWorld, firstLine, git, gitOk, gitOut, intoLog, isDir, ownEnv, quietGit, readText, runInto, tool, toolLogged }
   from './world.mjs'
 
 const TOOLS_TREE = 'tools'                         // the tools runner's item, a work folder (Stop keeps it: control/stop.rs)
@@ -99,7 +98,7 @@ export function toolsWorld(f) {
     ...pass,
     ...planWorld(f),
     ...liveWaitWorld(f, (line) => tellSession('pr-watch-dev', line, f.s)),   // why the clone waits, on the board and told
-    agyOn: () => agyOnAt(f.t, f.lane),             // the lane runs on Antigravity: no usage gate
+    agyOn: () => tool('settings', f.lane, '--source').out === 'antigravity',   // the lane runs on Antigravity (its pick, the switch on, no refusal wait ahead): no usage gate
     t,
     wt,
     flight: (args) => {

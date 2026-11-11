@@ -1,4 +1,4 @@
-// `prw-dev run screenguard`: a PreToolUse hook on Bash and Monitor in every runner session (runner/ts/screen.ts gives it to
+// `prw-dev run screenguard`: a PreToolUse hook on Bash and Monitor in every runner session (session/texts.rs gives it to
 // claude with --settings). It refuses a command that could put something on the maintainer's screen: one that names
 // NSWindow or NSApplication, or one that runs open (open -a, open on a file, a folder or a link), osascript or docker run.
 // Refused: exit 2 and the reason on stderr, which Claude reads. Anything else, or input it cannot read: exit 0, the

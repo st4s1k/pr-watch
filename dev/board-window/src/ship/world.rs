@@ -98,22 +98,31 @@ fn read_of(status: Option<i32>, stdout: &str, stderr: &str) -> Result<Value, Str
     Ok(json)
 }
 
-/// `prw mac-waits --json` run with 10 s to answer
-fn ask_prw(prw: &Path) -> Result<Value, String> {
-    let did_not = |why: &dyn std::fmt::Display| format!("{ASKED} did not run ({why})");
-    let child = Command::new(prw).args(["mac-waits", "--json"]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
-    let child = child.map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { "prw is not found".to_string() } else { did_not(&e) })?;
+/// What that command printed, with nothing to read, when it ended within `limit`: none when it did not (it is killed); an
+/// error when it did not start
+pub(crate) fn output_within(command: &mut Command, limit: Duration) -> std::io::Result<Option<std::process::Output>> {
+    let child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
     let pid = child.id();
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || drop(tx.send(child.wait_with_output())));
-    match rx.recv_timeout(ASK_LIMIT) {
-        Ok(Ok(out)) => read_of(out.status.code(), &String::from_utf8_lossy(&out.stdout), &String::from_utf8_lossy(&out.stderr)),
-        Ok(Err(e)) => Err(did_not(&e)),
+    match rx.recv_timeout(limit) {
+        Ok(out) => out.map(Some),
         Err(_) => {
             // SAFETY: SIGKILL to the child this function started and still waits for
             unsafe { libc::kill(pid as i32, libc::SIGKILL) };
-            Err(did_not(&"no answer in 10 s"))
+            Ok(None)
         }
+    }
+}
+
+/// `prw mac-waits --json` run with 10 s to answer
+fn ask_prw(prw: &Path) -> Result<Value, String> {
+    let did_not = |why: &dyn std::fmt::Display| format!("{ASKED} did not run ({why})");
+    match output_within(Command::new(prw).args(["mac-waits", "--json"]), ASK_LIMIT) {
+        Ok(Some(out)) => read_of(out.status.code(), &String::from_utf8_lossy(&out.stdout), &String::from_utf8_lossy(&out.stderr)),
+        Ok(None) => Err(did_not(&"no answer in 10 s")),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err("prw is not found".to_string()),
+        Err(e) => Err(did_not(&e)),
     }
 }
 
@@ -185,7 +194,7 @@ impl Real {
 
     /// One of node's parts (`cli.mjs <words>`), in this tools folder. A session it starts is no runner: the `QUEUE_BY` this
     /// command set for its own queue moves does not reach it
-    pub(super) fn node_part(&self, words: &[&str]) -> Command {
+    pub(crate) fn node_part(&self, words: &[&str]) -> Command {
         let mut part = Command::new(node::find().unwrap_or_else(|| "node".into()));
         part.arg("--no-warnings").arg(self.q.tools.join("runner/ts/cli.mjs")).args(words).env("PR_WATCH_TOOLS", &self.q.tools);
         if std::env::var("QUEUE_BY").is_ok_and(|by| by == BY_RUNNER) {

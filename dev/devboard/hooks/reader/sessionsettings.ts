@@ -1,5 +1,5 @@
 // The runners' session settings as the board set them (state/sessions.json; the runner's settings tool,
-// runner/ts/settingsline.ts, reads them here too as each session starts): each lane's plan and build line (model and effort), workflows and source, each part checked; what is not
+// board-window/src/session/settingsline.rs, reads the same file as each session starts): each lane's plan and build line (model and effort), workflows and source, each part checked; what is not
 // right is its stage's default. A lane from before the split (one model and effort for all) reads as a plan on Opus
 // and a build on its model (Sonnet for "default"), both by size.
 import type { SessionSetting, Settings, RunStage, Source, StageSetting } from '../model.ts'

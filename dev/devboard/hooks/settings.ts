@@ -2,10 +2,10 @@
 // runner, the tests runner, the tools runner) two lines, plan and build, each with its sessions' model (/model's five rows with their
 // version and line, models.ts) and effort (default, by size, low to max), and workflows (on or off, the build line's);
 // and its source, a radio (the subscription, the API credit or Antigravity,
-// runner/ts/agy.ts). Each but the subscription has a master switch at the card's foot: off, no runner uses that source (inEffect).
+// board-window/src/session/agy.rs). Each but the subscription has a master switch at the card's foot: off, no runner uses that source (inEffect).
 // A pick from the board's model or effort dropdown of either line, or a press on workflows or a source, shows at
 // once; settingsio.ts has run-queue.sh set-setting write each one to state/sessions.json SETTINGS_MS after the last of
-// a run of presses (runner/ts/settingwrite.mjs, the file's one writer); run-queue.sh settings reads it as each session
+// a run of presses (board-window/src/cmds/setsetting.rs, the file's one writer); run-queue.sh settings reads it as each session
 // starts. Pure, no $.
 import type { BoardData, SessionSetting, Settings, RunStage, Source, StageSetting } from './model.ts'
 import { RUNNERS, type RunnerEnv } from './reader/lanetable.ts'
@@ -51,7 +51,7 @@ export const inEffect = (pick: Source, api: boolean, agy = false): Source =>
   pick === 'subscription' || ({ api, antigravity: agy }[pick]) ? pick : 'subscription'
 
 // Antigravity can run at <now>: its master switch is on and no refusal wait is ahead (state/antigravity-until, seconds
-// since 1970); the runners' settings tool says the same (runner/ts/antigravity.mjs)
+// since 1970); the runners' settings tool says the same (board-window/src/session/agy.rs)
 export const agyRuns = (d: BoardData | null | undefined, now: Date) =>
   !!d?.antigravity_on && !((d.antigravity_until ?? 0) * 1000 > now.getTime())
 

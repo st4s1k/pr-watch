@@ -170,7 +170,7 @@ only the week's total: the runners used about 30 % of the week in their first 16
   use" dropdown (no pill row; above). A switch to it starts at the budget kept, 40 % at first; every other number
   stays. An older gate.json with a budget and no mode is this choice.
 - The builds' own use: the runners' sessions, by the ids the runners write in `sessions/*.txt.sid` (every session
-  `runner/ts/session.ts` starts: the three runners' builds, fixes and rebases, the doctors, the errors triage, the
+  `board-window/src/session/mod.rs` starts: the three runners' builds, fixes and rebases, the doctors, the errors triage, the
   groom), their agents' logs too; one rule in `usage/builds.py` and `hooks/reader/shares.ts`. Measured that day: the
   folders alone found 6 % (the queue and bug runners run in the clone, beside the maintainer's own sessions), the ids
   36 %. PR Watch's sessions: project folders with "pr-watch-checkouts". `usage.py --series` gives the builds' course

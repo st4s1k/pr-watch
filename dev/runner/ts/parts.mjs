@@ -1,14 +1,14 @@
 // The runner's parts one by one, by node (node runner/ts/cli.mjs <part> <args>): for a hand run and the tests; the
 // runner itself runs them inside its commands (commands.mjs). Each: its arguments as its usage says them (<needed>,
 // [not needed]); help says what it does (run-queue.sh help prints it); run gives its exit status (none: 0).
-import { existsSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { queueFlakes } from './bugitems.ts'
 import { flakyTests } from './cargoworld.mjs'
 import { hold } from './hold.ts'
 import { lockWorld } from './lockworld.mjs'
-import { endLines, session } from './session.ts'
-import { sessionWorld } from './sessionworld.mjs'
+import { tellSession } from './flowworld.mjs'
+import { runSession } from './sessionworld.mjs'
 import { isTestsJobStep, TESTS_JOB_STEPS } from './testsjob.ts'
 import { replay } from './rebase.ts'
 import { shipWorld } from './shipworld.mjs'
@@ -41,11 +41,6 @@ export const PARTS = {
     run: ([sha, log]) => {
       queueFlakes(bugWorld(f), sha, failedLines(logLines(log)))
     } },
-  session: { args: '<label> <folder> <end file> <prompt>',
-    help: 'one Claude session in that folder; its end is written to the end file.',
-    run: async ([label, folder, end, prompt]) => {
-      writeFileSync(end, endLines(await session(sessionWorld(f, folder, end), prompt, label)))
-    } },
   ready: { args: '[file]',
     help: 'returns once a Claude session may start (no pause, no stop, health green), or that file came.',
     run: ([file = '']) => {
@@ -69,13 +64,13 @@ export const PARTS = {
       console.log(moved || 'failed')
       return moved ? 0 : 1
     } },
-  // the ship is Rust's (board-window/src/ship/ship.rs); the session code is node's until its slice
+  // the ship is Rust's (board-window/src/ship/ship.rs), and so is the session it starts here (prw-dev run session)
   'fix-session': { args: '<end file> <first|retry> <over file> <answer file|-> <prompt>',
     help: "one fix session of a ship in the clone (retry: on Opus, high); its end is written to the end file as JSON.\nThe over file, once there, ends its wait to start; a session that started writes its answer file's path to the answer file.",
     run: async ([end, which, over, answer, prompt]) => {
       if (which !== 'first' && which !== 'retry') return wrong(FIX_SESSION)
-      const ended = await session(sessionWorld(f, f.repo, answer === '-' ? '' : answer), fillPrompt(prompt, f), 'fix',
-        { retry: which === 'retry', over: () => existsSync(over) })
+      const ended = await runSession(f, f.repo, fillPrompt(prompt, f), 'fix', { retry: which === 'retry', overFile: over },
+        answer === '-' ? '' : answer)
       writeFileSync(end, JSON.stringify(ended))
     } },
   'flaky-tests': { args: '<sha> <test>...',
@@ -86,6 +81,12 @@ export const PARTS = {
   'fix-tree': { args: '<sha>',
     help: 'the fix folder clean at <sha>: exit 0, else 1.',
     run: ([sha]) => (shipWorld(f).fixTree(sha) ? 0 : 1) },
+  // a Rust session's word to another session (board-window/src/session/world.rs): the sending is node's until its slice
+  tell: { args: '<name> <text>',
+    help: 'one message sent to the live Claude session of that name (the dev chat: pr-watch-dev).',
+    run: ([name, text]) => {
+      tellSession(name, text, f.s)
+    } },
   'watch-look': { args: '',
     help: 'the watchdog looks at every lane once (a doctor session when it finds trouble).',
     run: async () => {

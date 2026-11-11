@@ -106,3 +106,13 @@ fn the_last_step_that_has_a_log_is_shown() {
         ("scripts", &["parsed".to_string()][..])
     );
 }
+
+// nextest's word for a test whose program could not start is XFAIL (the tools check of 2026-11-11: "Malformed Mach-o file")
+#[test]
+fn a_test_that_could_not_start_is_a_failure_too() {
+    let text = "       XFAIL [   0.002s] (  77/1186) prw-dev::board an_opened_row\n  execfail ─\n    error spawning child process\n";
+    let dir = world("xfail", &[("cargo-abc1234.log", text.into())]);
+    let got = read(&dir, &logs(&[("cargo tests", "cargo-abc1234.log")]), None).expect("a log");
+    let names: Vec<&str> = got.failed.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(names, ["prw-dev::board::an_opened_row"]);
+}

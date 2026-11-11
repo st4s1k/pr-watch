@@ -1,7 +1,7 @@
-// The processes a session or a check left behind (twin of runner/ts/leftovers.ts and leftoversworld.mjs; the maintainer's item
+// The processes a session or a check left behind (it was runner/ts/leftovers.ts and leftoversworld.mjs; the maintainer's item
 // doctor-session-leftovers, 2026-11-02: a cargo test ran 1 h 53 min after its build session ended). `leftover` picks them from
-// a list of processes; `end` reads the list (lsof, ps) and ends them for real. node keeps its copy for the sessions: change
-// both or neither.
+// a list of processes; `end` reads the list (lsof, ps) and ends them for real. A session's end
+// calls it too (session/world.rs).
 use std::collections::HashMap;
 use std::path::Path;
 use std::process::Command;

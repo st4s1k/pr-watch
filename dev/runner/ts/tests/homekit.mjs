@@ -238,5 +238,5 @@ export function afterCharter(prompt) {
   return prompt.slice(charter.length)
 }
 
-// A session's task: its prompt without the screen rule every runner session gets after it (runner/ts/screen.ts)
+// A session's task: its prompt without the screen rule every runner session gets after it (board-window/src/session/texts.rs)
 export const task = (prompt) => prompt.split("\n\nNothing on the maintainer's screen ")[0]

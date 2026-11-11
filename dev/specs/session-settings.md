@@ -54,6 +54,10 @@ runner's line. Live at the runner's next restart (session() is in run-queue.sh);
 in <answer>.model), else Claude Code's own setting (ANTHROPIC_MODEL in settings.json's env or the environment, else
 its "model"), else "default (not known yet)".
 
+Then 2026-11-11: the settings tool runs in Rust. `run-queue.sh settings` is `prw-dev run settings`, in
+`board-window/src/session/settingsline.rs`. A session reads its line there as it starts (`board-window/src/session/world.rs`).
+Its tests are `board-window/tests/settingsline.rs`.
+
 ## The trial
 
 Workflows on for the feature runner's next L item; its minutes and units against the last L items' (Channels retire:

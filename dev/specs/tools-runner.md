@@ -37,7 +37,7 @@ node: `runner/ts/toolsloop.ts`, the check, merge and park in `runner/ts/toolslan
    needs them).
 3. One build session there (`runner/prompt-tools.md`, the lane's model, effort and workflows, a cut-off session
    resumed; like every runner session, nothing on the maintainer's screen: the rule after its prompt and the guard
-   on its commands, `runner/ts/screen.ts`): build, test, `devboard/check.sh --no-update` until it passes, one review, ONE commit whose message is
+   on its commands, `board-window/src/session/texts.rs`): build, test, `devboard/check.sh --no-update` until it passes, one review, ONE commit whose message is
    the title and a paragraph. It ends `READY <sha> <title>` or `PARKED <why>`.
 4. The runner's own check, never the session's word: the worktree clean, a commit there, rebased on main when main moved
    (a clash: parked; a clash in the board's "version" line alone: main's version bumped as the item bumped its own, the

@@ -78,6 +78,8 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 - `runner/`: the runner in TypeScript, in `ts/` (below): `commands.mjs` and `parts.mjs` (the commands, with their
   help), `tools/` (one file per tool still in node, `run-queue.sh <tool>`), `rusttool.mjs` (hands a Rust tool's words to `prw-dev run <name>`; `groom` and `docsweep` only for the verbs Rust runs), `ts.sh` (finds node), `prompt*.md` (the sessions'
   prompts), `charter.md` (who does what; every runner session's prompt opens with it), `tools-runner.sh`.
+  One runner session and the `settings` tool run in Rust (`prw-dev run session`, `prw-dev run settings`, `board-window/src/session/`).
+  The loops start a session through `ts/sessionworld.mjs` and read its end as JSON.
 - `devboard/`: the plugin folder, which holds no command now; `hooks/reader/`
   keeps what the runner imports from the old TypeScript reader, `hooks/statefiles.ts` the runner's state files as it writes
   them (`specs/devboard.md`); `devboard/check.sh` is the one check: the plugin's tests, the type check, the plugin check, the
@@ -208,7 +210,7 @@ the personal and company strings of `tests/strings.sh` put out of it (`board-win
 A need is `Needs: item <id> done`. `Needs: item <id>#<N> done` waits for part N of an item built in parts.
 `queue-add` refuses an N above the item's parts. A need on the whole item beside it wins.
 
-After the add is saved, queue-add runs `run-queue.sh queue-propose`, which asks one short Sonnet session a question (node keeps the session until part 6). Does the new item fold with the queued
+After the add is saved, queue-add runs `run-queue.sh queue-propose`, which asks one short Sonnet session a question (the session runs in Rust, `prw-dev run session --no-wait`). Does the new item fold with the queued
 items of its lane that name the same files? A building item is left out. It prints "queued alone", or the fold it proposes
 and the command for the maintainer's yes. That command is `run-queue.sh queuedir fold <lane> <size> "<title>" <id> <id>...`.
 It writes one new item with the parts' text files in order and the earliest queued time. The needs on a part move to the

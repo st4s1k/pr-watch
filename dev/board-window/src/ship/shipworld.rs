@@ -1,7 +1,8 @@
 // The ship's own world, read and written for real (they were the ship's entries of runner/ts/shipworld.mjs and parsefile.mjs;
 // twin of `bugsQueued` in bugswait.mjs and of the cargo lock in cargoworld.mjs, which node keeps: change both or neither): a commit's files from git, bash -n on a temp file, the fix folder, cargo
 // there under the one cargo lock (~/.cargo/prw-test.lock), the item in the runner's own queue folder, the Bugs queue's size on
-// origin/queue. The fix session and a flaky test's item are node's still (`cli.mjs fix-session`, `cli.mjs flaky-tests`).
+// origin/queue. The fix session is started through node's part (`cli.mjs fix-session`; the session itself is session/), and a
+// flaky test's item is node's still (`cli.mjs flaky-tests`).
 use super::cargo::{run_cargo, rust_root, Run};
 use super::syntax::Parsed;
 use super::world::{give_up, Real};

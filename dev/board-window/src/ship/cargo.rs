@@ -24,7 +24,7 @@ const LOCKED: [(&str, &[&str]); 2] = [("test", &["nextest", "run", "--no-fail-fa
 /// The files that start the check
 static RUST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(rust/|crates/|Cargo\.(toml|lock)$)").expect("a fixed pattern"));
 static FAILED: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL) +\[[^\]]*\] +(?:\( *\d+/\d+\) +)?(\S+ \S+)").expect("a fixed pattern")
+    Regex::new(r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\[[^\]]*\] +(?:\( *\d+/\d+\) +)?(\S+ \S+)").expect("a fixed pattern")
 });
 
 /// Whether that path starts the cargo check

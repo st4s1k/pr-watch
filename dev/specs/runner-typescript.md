@@ -149,3 +149,6 @@ state with the board.
    to 7 are gone with the bash that made them. The doctor's prompt now says run-queue.sh's commands run in node
    (runner/ts/); the rest of every prompt and every queue.log line is the bash ones, word for word. Gone:
    runner/common.sh, runner/stop.sh, ts.sh's `ts` (`find_node` and `run_node` stay).
+
+Then 2026-11-11: one runner session and the `settings` tool run in Rust (`prw-dev run session`, `prw-dev run settings`,
+`board-window/src/session/`). The loops stay in node. They start a session through `runner/ts/sessionworld.mjs` and read its end as JSON.

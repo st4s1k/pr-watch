@@ -1,6 +1,6 @@
-// `set-setting`: one runner setting changed in state/sessions.json (the devboard's presses run it), under the lock
-// settingwrite.mjs takes. Three forms: `<runner> <part> [value]`; `keep-logs-days <N>`: the days the dev logs' archive
-// is kept (7 to 365); `by-size <plan|build> <S|M|L|XL> <effort>`: the effort an item of that size takes. Twin of
+// `set-setting`: one runner setting changed in state/sessions.json (the devboard's presses run it), under the file's
+// lock. Three forms: `<runner> <part> [value]`; `keep-logs-days <N>`: the days the dev logs' archive
+// is kept (7 to 365); `by-size <plan|build> <S|M|L|XL> <effort>`: the effort an item of that size takes. It was
 // runner/ts/tools/set-setting.mjs and settingwrite.mjs. The lane changed is written whole under its id; every other
 // key stays as it is.
 use super::files::{object, pretty, put_beside, say, who, with_lock};

@@ -7,7 +7,7 @@
 mod queueworld;
 #[path = "common/shipkit.rs"]
 mod shipkit;
-use prw_dev::ship::cargo::{nextest_filter, run_cargo};
+use prw_dev::ship::cargo::{failed_tests, nextest_filter, run_cargo};
 use prw_dev::ship::covered::covered_check;
 use prw_dev::ship::macwait::{MacWait, POLL};
 use prw_dev::ship::mark::Flight;
@@ -489,4 +489,11 @@ fn a_clean_ship_lands_on_a_real_origin() {
     let mut w = Real::on(queueworld::queue_of(&clone), lane("testfix"));
     assert!(w.item_done("Fix the test.", &sha), "done with this commit: a second ship checks nothing");
     assert_eq!(w.item_text("Fix the test."), None);
+}
+
+// nextest's word for a test whose program could not start is XFAIL: it runs again alone like any failed test
+#[test]
+fn a_test_that_could_not_start_is_named_as_failed() {
+    let log = "       XFAIL [   0.002s] (  77/1186) prw-dev::board an_opened_row\n        PASS [   5.9s] (  78/1186) prw-dev::board a_chart\n";
+    assert_eq!(failed_tests(log), ["prw-dev::board an_opened_row"]);
 }

@@ -100,19 +100,22 @@ fn budget_and_rate_figures_are_the_builds_own() {
     near(&got["builds"], 24.0);
     assert_eq!(got["back"], json!(""));
     assert!(!held(&c).exists());
-    // the rate: 12.5 % at the day's start, 37.5 % now, the day started 12 h ago
+    // the rate: one line for the week, 0 % at its start and 5 % a day, 3.5 days on: 17.5 %; the builds are at 37.5 % now
     let c = Case::new("figures-rate");
     let reset = now() + 7 * DAY / 2;
     c.runner("b1", now() - 3 * DAY, "build");
     c.log("-Users-x-pr-watch", "b1", &[(now() - 2 * DAY, 10000.0), (now() - 3 * HOUR, 20000.0)]);
     c.log("-Users-x-pr-watch", "me", &[(now() - 3 * DAY / 2, 10000.0)]);
     c.reading(50.0, reset, Value::Null);
-    c.write("state", "gate.json", json!({"mode": "rate", "rate": 5})); // the line today: 2.5 %, from 12.5 %
+    c.write("state", "gate.json", json!({"mode": "rate", "rate": 5})); // the line: 17.5 %
     let got = ok(&c, now());
-    near(&got["builds"], 25.0);
-    near(&got["from"], 12.5);
-    near(&got["allowed"], 2.5);
+    near(&got["builds"], 37.5);
+    assert_eq!(got["from"], Value::Null);
+    near(&got["allowed"], 17.5);
     assert!(held(&c).exists());
+    c.write("state", "gate.json", json!({"mode": "rate", "rate": 5, "rate_start": 25})); // 25 % at the start: 42.5 %, they are under it
+    near(&ok(&c, now())["allowed"], 42.5);
+    assert!(!held(&c).exists());
     c.write("state", "gate.json", json!({"mode": "rate", "rate": 60})); // 30 % a day: they are under it
     ok(&c, now());
     assert!(!held(&c).exists());

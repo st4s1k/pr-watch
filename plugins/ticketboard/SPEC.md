@@ -47,6 +47,9 @@ mod only draws it. Read only: never writes to GitHub, Jira, the tickets folder o
 and Jira cache in the temp folder), except one `prw jira sync <story>` when the probe sees a ticket of the story or a
 subtask change; that writes the tickets folder.
 
+The reader is moving to `prw ticketboard`, in Rust, part by part (WORK.md, "Now"); part 1 is `prw ticketboard probe
+<folder>`, which answers `{service, key, branch, away}` as the board's session start does today.
+
 - The story: from the session's folder, the checked-out branch's ticket key (and other local branches' keys), its
   export `<KEY>.xml` under the tickets folder (`prw config tickets_dir`, else `$HOME/tickets`),
   the story folder and its `WORK.md`.

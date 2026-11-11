@@ -16,7 +16,7 @@ mod states;
 mod status;
 mod transition;
 mod worklog;
-mod xml;
+pub mod xml;
 
 use std::path::Path;
 
@@ -25,6 +25,7 @@ use prw_core::wire::{refused, usage, Args, Failure, Reply};
 
 pub use comment::OWN;
 pub use create::{copy_fields, create_value, markdown_to_adf};
+pub use export::tickets_dir;
 pub use status::{comments, status_text};
 pub use transition::send as send_transition;
 

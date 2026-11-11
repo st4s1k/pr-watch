@@ -33,6 +33,35 @@ after a pick, a planning step); "Starting" no longer ends on the last story's bo
 The dev board's press counter (pr-watch-tools 20d8e2e) is not mirrored: here only read() writes the board's data, so
 an old read never replaces a press's result; the pin guard and 0.37.2's read-again cover the rest.
 
+Plan 2026-11-11 (the item ticketboard-logic-to-prw). The logic moves from `ticketboard/hooks/` to `prw ticketboard`
+words in Rust. The pane and the hooks Claude Code must load stay JavaScript. The 57 files of `hooks/`, each marked:
+
+- Pane, 21, stay: `components/{Card,Pane}.tsx`, `ui/{HitLayer,Line,Segment}.tsx`, `ui/context.ts`, `hit.tsx`, `paint.ts`,
+  `lines.ts`, `fold.ts`, `scroll.ts`, `rows/{jira,next,prs,sessions,stack,stories,story,subtasks,text}.ts`, `model.ts`
+  (the types of prw's answer).
+- Hook, 14, stay: `register.tsx`, `facts.ts`, `state.ts`, `tool.ts`, `timing.ts`, `text.ts`, `jira.ts`, `checks.ts`,
+  `notices.ts`, `pause.ts`, `planning.ts`, `rename.ts`, `start.ts`, `talk.ts`.
+- Logic, 22, move: all 17 of `reader/`, and `jirasync.ts`, `checknews.ts`, `comments.ts`, `peers.ts`, `backoff.ts`.
+
+Six parts, one item each:
+
+1. The story's files: the crate `prw-ticketboard`, `prw ticketboard probe <folder>`, and the reading of `words`, `work`,
+   `checks`, `tickets` and `locate`. Built.
+2. Subtasks from git and GitHub: `reader/{real,ci,says,subtask,stack,acceptance}.ts`. Tests: `reader-work`,
+   `reader-story`, `single`.
+3. Jira: `reader/{jira,jirahttp,linked}.ts` and `jirasync.ts`, on `prw_core::jira::Jira`. Tests: `jira-probe`, the Jira
+   tests of `reader-around`.
+4. Sessions, stories, Slack and the whole board: `reader/{sessions,build}.ts`. `prw ticketboard board` equals
+   `tests/fixture/board.js`. Tests: `sessions`, `reader-around`, `reader-snapshot`.
+5. The switch: the hooks call `<HOME>/.local/bin/prw ticketboard ...`, `hooks/reader/` goes, `tests/engine.ts` answers
+   prw from the fixture. First `prw ticketboard --help` must exit 0 in the installed prw; if it does not, this part waits
+   for an app release that has `prw ticketboard`.
+6. The rules left in the hooks and rows: `checknews.ts`, `comments.ts`, `peers.ts` and `backoff.ts`. Also the
+   merged-PR rule of `notices.ts`, the name rule of `rename.ts` and the counts in `rows/`.
+
+Why Rust first. The plugin changes at the merge (the link `~/.claude/skills/ticketboard`), but the installed `prw`
+changes only at an app release. Part 1 changes no plugin code, and nothing calls `probe` until part 5.
+
 ## Open
 
 - At 60 columns (the pane's floor) the subtasks card overflows: it needs about 76. Width tests start at 80 until then.

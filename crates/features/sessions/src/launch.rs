@@ -303,7 +303,7 @@ fn environment(state_dir: &Path, prw: &Path, job: &Job, id: &str) -> Vec<(String
 /// The folders a session may only read: a plan or build session, the skills (`~/.claude/skills`, and the copies the
 /// session-only ones are links to); any other session, the folder of each skill its kind lists (the link and the
 /// copy), so a skill's step files in `references/` open with it; a fix session besides, the rules file of
-/// prw-pr-implement that its own skill sends it to and the team's `code-style-rules` and `verify-changes` skills.
+/// prw-pr-implement that its own skill sends it to and the team's `verify-changes` skill.
 fn read_folders(state_dir: &Path, kind: Kind, on_ticket: bool) -> Vec<String> {
     let copies = state_dir.join("skills");
     if on_ticket {
@@ -326,7 +326,6 @@ fn read_folders(state_dir: &Path, kind: Kind, on_ticket: bool) -> Vec<String> {
                 .display()
                 .to_string(),
         );
-        folders.push("~/.claude/skills/code-style-rules".into());
         folders.push("~/.claude/skills/verify-changes".into());
     }
     folders

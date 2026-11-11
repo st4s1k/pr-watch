@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A review session reads the code-style-rules skill
+- **Fixed** A review of a Java PR now reads your `code-style-rules` skill, its `tests/` rule files too. The guard
+  refused those reads as "outside your folders", so the Standards check ran without the team's test rules.
+- **Fixed** A chat session that creates a ticket now reads the team's ticket rules in your `ticket-workflow` skill.
+  Its own skill sends it there first, and the guard refused that read the same way.
+
 ## v1.358.3 · 2026-11-11
 
 ### A ticket whose idle session PR Watch closed goes on asking you

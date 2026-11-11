@@ -14,6 +14,7 @@ pub mod devchat;
 pub mod pictures;
 mod checklog;
 pub mod seen;
+pub mod session;
 pub mod cards;
 mod cells;
 pub mod chart;

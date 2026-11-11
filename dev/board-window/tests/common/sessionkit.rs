@@ -1,0 +1,244 @@
+// A made-up world for one runner session (src/session/): the runs of claude it has, the settings said, the Pause, the stop and
+// the health check at each look, and what the session did to it. Used by session.rs and sessionwaits.rs.
+#![allow(dead_code)] // each test file uses some of these
+
+use jiff::Timestamp;
+use prw_dev::session::agy::{Pool, Quota};
+use prw_dev::session::{settings_of, Settings, World};
+use prw_dev::ship::macwait::Hold;
+use std::collections::{HashMap, VecDeque};
+
+pub const ANSWER: &str = "/t/sessions/20261007-104100-build.txt";
+pub const MCP: &str = r#"{"mcpServers":{"idea":{}}}"#;
+pub const GUARD: &str = r#"{"hooks":"the screen guard"}"#;
+pub const NOW: &str = "2026-10-07T10:41:00.250Z";
+
+/// What one run of claude or agy leaves: its answer, its stderr, its session id, the model live saw, an agy run's tokens
+#[derive(Clone, Default)]
+pub struct Run {
+    pub answer: &'static str,
+    pub err: &'static str,
+    pub sid: &'static str,
+    pub model: &'static str,
+    pub tokens: u64,
+}
+
+pub fn answered(answer: &'static str) -> Run {
+    Run { answer, ..Run::default() }
+}
+
+pub fn failed(err: &'static str, sid: &'static str) -> Run {
+    Run { err, sid, ..Run::default() }
+}
+
+pub struct Call {
+    pub label: String,
+    pub args: Vec<String>,
+    pub bin: String,
+}
+
+/// A made-up world: `runs`, one a run of claude; the settings said; the Pause at each look; what each pool runs on
+pub struct Fake {
+    pub runs: VecDeque<Run>,
+    pub settings: &'static str,
+    pub lane: &'static str,
+    pub pauses: &'static str,
+    pub charter: &'static str,
+    pub looks: VecDeque<bool>, // the Pause at each look, then `paused`
+    pub paused: bool,
+    pub source: fn(Pool) -> &'static str,
+    pub quota: fn(Pool) -> Option<Quota>,
+    pub commit: fn(&str) -> String,
+    pub came: fn(&str, usize) -> bool, // the stop, and how many sleeps so far
+    pub misses: u32,
+    pub login: String,
+    pub files: HashMap<String, String>,
+    pub said: Vec<String>,
+    pub slept: Vec<u64>,
+    pub calls: Vec<Call>,
+    pub begun: Vec<String>,
+    pub asked: Vec<(String, String)>,
+    pub refusals: Vec<(String, i64, Pool)>,
+    pub skipped: Vec<(Pool, u8)>,
+    pub oks: u32,
+    pub stopped: &'static str, // state/STOPPED's text
+    pub red: VecDeque<Option<&'static str>>, // the health check at each look, then green
+    pub macs: VecDeque<bool>, // a ticket session waits for the Mac, at each look
+    pub waits: Vec<String>, // each wait given to the runner's holds
+}
+
+pub fn world(runs: &[Run]) -> Fake {
+    Fake {
+        runs: runs.iter().cloned().collect(),
+        settings: "opus max off",
+        lane: "",
+        pauses: "queue",
+        charter: "",
+        looks: VecDeque::new(),
+        paused: false,
+        source: |_| "subscription",
+        quota: |_| None,
+        commit: |sha| sha.to_string(),
+        came: |_, _| false,
+        misses: 0,
+        login: String::new(),
+        files: HashMap::new(),
+        said: vec![],
+        slept: vec![],
+        calls: vec![],
+        begun: vec![],
+        asked: vec![],
+        refusals: vec![],
+        skipped: vec![],
+        oks: 0,
+        stopped: "",
+        red: VecDeque::new(),
+        macs: VecDeque::new(),
+        waits: vec![],
+    }
+}
+
+/// Antigravity's Claude pool on (a build's Argon pool off); `both` has the two
+pub fn claude_pool(pool: Pool) -> &'static str {
+    if pool == Pool::Claude { "antigravity" } else { "subscription" }
+}
+
+pub fn both(_: Pool) -> &'static str {
+    "antigravity"
+}
+
+pub fn argon(pool: Pool) -> &'static str {
+    if pool == Pool::Gemini { "antigravity" } else { "subscription" }
+}
+
+pub fn flash(pool: Pool) -> &'static str {
+    if pool == Pool::Flash { "antigravity" } else { "subscription" }
+}
+
+impl World for Fake {
+    fn stopped(&mut self) -> String {
+        self.stopped.to_string()
+    }
+    fn paused(&mut self) -> bool {
+        self.looks.pop_front().unwrap_or(self.paused)
+    }
+    fn came(&mut self, stop: &str) -> bool {
+        (self.came)(stop, self.slept.len())
+    }
+    fn waiting(&mut self, why: &str) {
+        self.waits.push(why.to_string());
+    }
+    fn red(&mut self) -> Option<String> {
+        self.red.pop_front().flatten().map(String::from)
+    }
+    fn login_read(&mut self) -> String {
+        self.login.clone()
+    }
+    fn login_write(&mut self, text: &str) {
+        self.login = text.to_string();
+    }
+    fn login_clear(&mut self) {
+        self.login.clear();
+    }
+    fn seconds(&mut self) -> i64 {
+        1000
+    }
+    fn clock(&mut self) -> String {
+        "17:32".into()
+    }
+    fn probe(&mut self) -> bool {
+        false
+    }
+    fn mac_holds(&mut self, h: &mut Hold) -> bool {
+        let waits = self.macs.pop_front().unwrap_or(false);
+        h.said = if waits { "  holds: API-1 waits for the Mac since 13:17".to_string() } else { String::new() };
+        waits
+    }
+    fn say(&mut self, line: &str) {
+        self.said.push(line.to_string());
+    }
+    fn sleep(&mut self, seconds: u64) {
+        self.slept.push(seconds);
+    }
+    fn charter(&mut self) -> String {
+        self.charter.to_string()
+    }
+    fn lane(&mut self) -> String {
+        self.lane.to_string()
+    }
+    fn pauses(&mut self) -> String {
+        self.pauses.to_string()
+    }
+    fn held(&mut self) -> String {
+        String::new()
+    }
+    fn guard(&mut self) -> String {
+        GUARD.into()
+    }
+    fn mcp(&mut self) -> String {
+        MCP.into()
+    }
+    fn now(&mut self) -> Timestamp {
+        NOW.parse().unwrap()
+    }
+    fn settings(&mut self, stage: &str, size: &str) -> Settings {
+        self.asked.push((stage.to_string(), size.to_string()));
+        settings_of(self.settings)
+    }
+    fn answer_file(&mut self, label: &str) -> String {
+        ANSWER.replace("build", label)
+    }
+    fn started(&mut self, answer: &str) {
+        self.begun.push(answer.to_string());
+    }
+    fn write(&mut self, path: &str, text: &str) {
+        self.files.insert(path.to_string(), text.to_string());
+    }
+    fn read(&mut self, path: &str) -> String {
+        self.files.get(path).cloned().unwrap_or_default()
+    }
+    fn claude(&mut self, answer: &str, label: &str, args: &[String], bin: &str) {
+        self.calls.push(Call { label: label.to_string(), args: args.to_vec(), bin: bin.to_string() });
+        let run = self.runs.pop_front().unwrap_or_default();
+        self.write(answer, run.answer);
+        self.write(&format!("{answer}.err"), run.err);
+        self.write(&format!("{answer}.sid"), run.sid);
+        if !run.model.is_empty() {
+            self.write(&format!("{answer}.model"), &format!("{}\n", run.model)); // live: the model Claude Code started on
+        }
+        if run.tokens > 0 {
+            self.write(&format!("{answer}.tokens"), &format!("{}\n", run.tokens)); // live: an agy session's total tokens
+        }
+    }
+    fn source(&mut self, pool: Pool, _: &str) -> String {
+        (self.source)(pool).to_string()
+    }
+    fn agy_note(&mut self) -> String {
+        "AGY NOTE".into()
+    }
+    fn agy_refused(&mut self, words: &str, until: i64, pool: Pool, _: Option<u8>) {
+        self.refusals.push((words.to_string(), until, pool));
+    }
+    fn agy_quota(&mut self, pool: Pool) -> Option<Quota> {
+        (self.quota)(pool)
+    }
+    fn agy_skipped(&mut self, pool: Pool, q: &Quota) {
+        self.skipped.push((pool, q.percent));
+    }
+    fn agy_missed(&mut self, _: Pool) -> u32 {
+        self.misses += 1;
+        self.misses
+    }
+    fn agy_ok(&mut self, _: Pool) {
+        self.oks += 1;
+    }
+    fn credit_used_up(&mut self, _: &str) {
+        self.said.push("credit flag off".into());
+    }
+    fn commit_of(&mut self, sha: &str) -> String {
+        (self.commit)(sha)
+    }
+    fn usage(&mut self, sids: &[String]) -> String {
+        format!("$0.42 of [{}]", sids.join(","))
+    }
+}

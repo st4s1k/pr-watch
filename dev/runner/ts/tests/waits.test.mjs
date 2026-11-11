@@ -2,8 +2,8 @@
 // Stop now and a red health check each hold a session back, said once each and "resumed" after; a held lock goes on
 // while stopping now; a loop's STOP ends the wait; a nap 30 s at a time, ended early by its file; a lock taken, waited
 // for (what for said once), taken from a holder that is gone, and never while stopping now; who holds it and what for
-// kept in it; a runner's own Pause holds only that runner,
-// never a loop nor a session that holds the ship lock. The bash side: sessionreal.test.mjs, stopreal.test.mjs.
+// kept in it; a runner's own Pause holds only that runner, never a loop (a session that holds the ship lock: Rust's
+// board-window/tests/sessionreal.rs). The bash side: stopreal.test.mjs.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -12,7 +12,6 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { errorsWorld } from '../errorsworld.mjs'
 import { hold } from '../hold.ts'
-import { sessionWorld } from '../sessionworld.mjs'
 import { testsWorld } from '../testsworld.mjs'
 import { POLL } from '../macwait.ts'
 import { nap, ready, stopsNow } from '../waits.ts'
@@ -80,19 +79,6 @@ test("a runner's own Pause holds that runner only: its next item waits, the othe
   }
   assert.deepEqual(seen, [[false, true, false, false, false], [true, true, false, false, false], [true, true, true, true, true]])
 })
-
-test("a session that holds the ship lock finishes first: a runner's own Pause neither ends nor holds it, the top line's does",
-  (it) => {
-    const s = tempDir(it, 'lockpause')
-    writeFileSync(join(s, 'PAUSED-bugs'), '')
-    const bugs = { ...folders({ LANE: 'bugs', HOME: '/h' }), s }
-    const free = sessionWorld(bugs, s, '')
-    const locked = sessionWorld({ ...bugs, held: join(s, '.ship.lock') }, s, '')   // a rebase in its push
-    const seen = [free.pauses, free.paused(), locked.pauses, locked.paused()]
-    writeFileSync(join(s, 'PAUSED'), '')
-    seen.push(locked.paused())
-    assert.deepEqual(seen, ['bugs', true, '', false, true])   // '': its pid is no bug runner's to end
-  })
 
 test("a loop's STOP there already: no wait", () => {
   const w = world({ paused: true, came: true })

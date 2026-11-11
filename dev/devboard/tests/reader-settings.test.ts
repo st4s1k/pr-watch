@@ -1,5 +1,5 @@
 // The board's read of the runners' session settings and what a running session runs on (the runner's part:
-// runner/ts/tests/settings.test.mjs): state/sessions.json each part checked, the defaults otherwise; a runner session found by its pid
+// board-window/tests/settingsline.rs): state/sessions.json each part checked, the defaults otherwise; a runner session found by its pid
 // with its .how and its last steps. Made-up files and processes only.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'

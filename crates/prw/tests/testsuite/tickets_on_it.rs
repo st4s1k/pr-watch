@@ -7,7 +7,7 @@ use common::ghworld::{node, open_prs_with};
 use common::gitworld;
 use common::jiraworld::issue;
 use common::ticketworld::{
-    check, check_with, github, jira_of, kept, post, prompt, serve, setup, sub, ticket, world,
+    check, check_with, github, jira_of, kept, post, prompt, row, serve, setup, sub, ticket, world,
 };
 use common::{tag_env, World};
 use serde_json::{json, Value};
@@ -203,6 +203,43 @@ fn giving_back_a_ticket_with_your_own_pr_goes_to_pr_open_and_starts_no_plan() {
     assert_eq!(plans(&w, "giv"), before, "no plan session starts");
     let again = w.run(&[], "", &["unclaim-ticket", "API-5121"]);
     assert!(again.out.contains("nobody claimed it"), "{}", again.out);
+    server.stop();
+}
+
+#[test]
+fn a_claimed_ticket_whose_only_pr_merged_gets_no_give_back_and_stays_not_yours() {
+    let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+    let server = serve(&w, "gim");
+    assert_eq!(
+        post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+        true
+    );
+    let (args, log) = (w.log("gim-args"), w.log("gim"));
+    let [a, b, c] = tag_env(&args, &log);
+    let ctl = |word: &str| {
+        w.run(
+            &[("PR_WATCH_BY", "the board"), a, b, c],
+            "",
+            &[word, "API-5121"],
+        )
+    };
+    assert_eq!(ctl("claim-ticket").code, 0);
+    github(&w, &[(138, "API-5121", "merged")]);
+    check(&w, LATER);
+    assert_eq!(row(&w, "API-5121")["button"], Value::Null);
+    let refused = ctl("unclaim-ticket");
+    assert_ne!(refused.code, 0, "{}", refused.out);
+    assert!(
+        refused.err.contains("until Jira shows Done"),
+        "{}",
+        refused.err
+    );
+    assert_eq!(kept(&w, "API-5121")["state"], "not_yours");
+    assert!(moves_of(&w, "API-5121", "pr_opened").is_empty());
+    assert!(
+        ctl("claim-ticket").out.contains("claimed already"),
+        "the claim stays"
+    );
     server.stop();
 }
 

@@ -1,8 +1,9 @@
 //! Your claims on tickets: you are on a ticket, so PR Watch keeps off it. A claim is kept as a note (`ticket-claim`,
 //! {by, at}, plus `own`: the reason, when a session handed the ticket back as your own task with `prw own`); it moves the ticket (and, for a story, its subtasks) at work to Not yours, ends their sessions, makes the
 //! session's `step`, `ask` and `question` exit 3, and holds the check back from taking the ticket on again. Letting go
-//! brings the tickets back to plan, in the conversation they had, or, with a PR of yours on them, to PR open, where
-//! PR Watch looks after the PR again and starts no plan.
+//! brings the tickets back to plan, in the conversation they had, or, with an open PR of yours on them, to PR open, where
+//! PR Watch looks after the PR again and starts no plan. A ticket whose PRs all merged or closed is not given back: it
+//! stays Not yours until Jira shows Done.
 use std::path::Path;
 
 use prw_core::door::Moved;
@@ -12,8 +13,9 @@ use prw_core::{claimed, clock, keep};
 use serde_json::json;
 
 use crate::event::StepEvent;
+use crate::prs::{self, Pr};
 use crate::ticket::Ticket;
-use crate::{prs, read, work};
+use crate::{read, work};
 
 const BY: Who = Who::You;
 
@@ -139,8 +141,30 @@ fn keep_claim(
     ))
 }
 
+/// What a give-back finds of yours on a ticket.
+pub(crate) enum Yours<'a> {
+    /// An open PR: the ticket goes to PR open.
+    Open(&'a Pr),
+    /// PRs that all merged or closed: nothing to give back, the ticket stays Not yours until Jira shows Done.
+    Ended,
+    /// No PR in any state: the ticket is planned again.
+    Nothing,
+}
+
+impl<'a> Yours<'a> {
+    /// What a give-back of `key` finds in `prs`, the ticket's PRs.
+    pub(crate) fn of(conn: &Connection, key: &str, prs: &'a [Pr]) -> Self {
+        match prs::open(prs) {
+            Some(pr) => Self::Open(pr),
+            None if prs.is_empty() && !prs::delivered(conn, key) => Self::Nothing,
+            None => Self::Ended,
+        }
+    }
+}
+
 /// You give `key` back: its tickets at Not yours with no PR of yours are back in plan, their sessions going on; one with
-/// a PR of yours goes to PR open and starts no plan. A teammate's PR or a branch on origin refuses.
+/// an open PR of yours goes to PR open and starts no plan; one whose PRs all ended stays. A teammate's PR or a branch
+/// on origin refuses, and so does `key` itself with every PR ended.
 pub fn unclaim(
     state_dir: &Path,
     reg: &Registry,
@@ -162,6 +186,13 @@ pub fn unclaim(
             .get(one)
             .is_some_and(|ticket| ticket.id() == "not_yours")
     };
+    let all_prs = prs::by_ticket(conn);
+    let prs_of = |one: &str| all_prs.get(one).map_or(&[][..], Vec::as_slice);
+    if at_not_yours(key) && matches!(Yours::of(conn, key, prs_of(key)), Yours::Ended) {
+        return Err(format!(
+            "{key}: its PRs all merged or closed. It stays Not yours until Jira shows Done."
+        ));
+    }
     for one in reach(conn, key) {
         if at_not_yours(&one) {
             if let Some(line) = work::found(state_dir, conn, &one, false)? {
@@ -182,17 +213,18 @@ pub fn unclaim(
         ) else {
             continue;
         };
-        if let Some(pr) = prs::by_ticket(conn)
-            .get(&one)
-            .and_then(|list| prs::shown(list))
-        {
-            let why = format!("you gave {key} back");
-            if let Ok(Moved::Moved { .. }) =
-                ticket.advance((conn, reg), (StepEvent::PrOpened, &why), BY, now)
-            {
-                kept_prs.push(format!("#{}", pr.number));
+        match Yours::of(conn, &one, prs_of(&one)) {
+            Yours::Open(pr) => {
+                let why = format!("you gave {key} back");
+                if let Ok(Moved::Moved { .. }) =
+                    ticket.advance((conn, reg), (StepEvent::PrOpened, &why), BY, now)
+                {
+                    kept_prs.push(format!("#{}", pr.number));
+                }
+                continue;
             }
-            continue;
+            Yours::Ended => continue,
+            Yours::Nothing => {}
         }
         let why = format!("you let {key} go");
         if let Ok(Moved::Moved { .. }) =

@@ -123,7 +123,7 @@ fn with_finish_in_jira_off_the_merge_tells_no_session() {
 }
 
 #[test]
-fn a_session_that_did_not_say_done_in_two_hours_is_one_error_and_ends() {
+fn a_session_that_did_not_say_done_in_two_hours_is_one_error_ends_and_the_step_is_over() {
     let jira = jira_with(&[]);
     let w = world(&jira);
     let id = at_pr(&w);
@@ -164,7 +164,7 @@ fn a_session_that_did_not_say_done_in_two_hours_is_one_error_and_ends() {
         common::wait(|| w.state_of(&id) == "ended"),
         "the session ends"
     );
-    assert_eq!(kept(&w, "API-2")["state"], "finishing", "the step stays");
+    assert_eq!(kept(&w, "API-2")["state"], "over", "the step is over");
 
     check_with(&w, "2026-11-02T11:04:00Z", "late");
     assert_eq!(
@@ -176,7 +176,7 @@ fn a_session_that_did_not_say_done_in_two_hours_is_one_error_and_ends() {
 }
 
 #[test]
-fn a_ticket_with_no_plan_or_build_session_is_not_late() {
+fn a_ticket_at_finishing_with_no_plan_or_build_session_is_over_at_the_next_check_with_no_error() {
     let jira = jira_with(&[]);
     let w = world(&jira);
     github(&w, &[(167, "API-2", "open")]);
@@ -184,9 +184,9 @@ fn a_ticket_with_no_plan_or_build_session_is_not_late() {
     check(&w, "2026-11-02T09:01:00Z");
     github(&w, &[(167, "API-2", "merged")]);
     check_with(&w, "2026-11-02T09:02:00Z", "late");
-    assert_eq!(kept(&w, "API-2")["state"], "finishing");
+    assert_eq!(kept(&w, "API-2")["state"], "over", "nobody finishes it");
 
-    check_with(&w, "2026-11-02T11:03:00Z", "late");
+    check_with(&w, "2026-11-02T11:04:00Z", "late");
     let errors = w.run(&[], "", &["errors", "--json"]).json()["errors"].clone();
     let late: Vec<&Value> = errors
         .as_array()
@@ -195,7 +195,7 @@ fn a_ticket_with_no_plan_or_build_session_is_not_late() {
         .filter(|e| e["message"].as_str().unwrap().contains("did not finish"))
         .collect();
     assert!(late.is_empty(), "nobody was told: {late:?}");
-    assert_eq!(kept(&w, "API-2")["state"], "finishing", "the step stays");
+    assert_eq!(kept(&w, "API-2")["state"], "over");
 }
 
 fn comment(id: &str, who: &str, text: &str) -> Value {

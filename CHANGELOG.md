@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A ticket nobody finishes leaves Finishing for Over, and Give back counts only an open PR
+- **Fixed** A ticket at Finishing with no plan or build session goes to Over at the next check. It gets no record
+  in Errors. Before, nothing moved it until Jira showed Done.
+- **Fixed** A ticket whose session did not say `step <KEY> done` within 2 hours goes to Over in the same check. Its
+  one error and the end of its session stay as they were. With Finish in Jira off nothing changes.
+- **Fixed** A claimed ticket whose PRs all merged or closed shows no Give back, and `prw unclaim-ticket <KEY>`
+  refuses it. It stays Not yours until Jira shows Done. Before, Give back took a merged PR for an open one and moved
+  the ticket to PR open.
+
 ## v1.358.15 · 2026-11-11
 
 ### A ticket with no plan or build session no longer gets the error that its session did not finish the delivery

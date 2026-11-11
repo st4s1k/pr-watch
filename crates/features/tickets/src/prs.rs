@@ -65,9 +65,14 @@ pub fn by_ticket(conn: &Connection) -> HashMap<String, Vec<Pr>> {
     found
 }
 
+/// The first that is open.
+pub fn open(prs: &[Pr]) -> Option<&Pr> {
+    prs.iter().find(|pr| pr.open())
+}
+
 /// The one a row shows: the first that is open, else the first.
 pub fn shown(prs: &[Pr]) -> Option<&Pr> {
-    prs.iter().find(|pr| pr.open()).or(prs.first())
+    open(prs).or(prs.first())
 }
 
 /// An open PR of a teammate that names `key`: (the PR, its author). The first by repo and number.

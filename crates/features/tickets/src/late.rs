@@ -1,23 +1,26 @@
-//! A session that did not finish the delivery: a ticket at finishing is told once to finish (finish.rs) and the
-//! session has `LIMIT` to say `step <KEY> done`. After that, one record in Errors (once per stay at finishing, never
-//! at each check) and the ticket's session ends; the step stays finishing until Jira's Done or a `done` ends it. A stay
-//! older than `LIMIT` plus a day was before PR Watch looked, and is left alone; with Finish in Jira off, or with no plan
-//! or build session on the ticket, nobody was told (`Ticket::told`), so nothing is late. No timer: the step's stamp is
-//! the clock.
+//! A ticket at finishing that nobody finishes goes to Over (the step table's `late`, by the check). Its session is
+//! told once to finish (finish.rs) and has `LIMIT` to say `step <KEY> done`. After that, one record in Errors (once
+//! per stay at finishing; none for a stay older than `LIMIT` plus a day, which was before PR Watch looked), the
+//! ticket's session ends and the step is over. With no plan or build session on the ticket nobody was told
+//! (`Ticket::told`): the step is over at once, with no record. With Finish in Jira off the rule does nothing: Jira's
+//! own Done ends the step. No timer: the step's stamp is the clock.
 use std::path::Path;
 
+use prw_core::door::Moved;
 use prw_core::store::Connection;
-use prw_core::table::Registry;
+use prw_core::table::{Registry, Who};
 use prw_core::{clock, door, keep, log};
 use prw_errors::Report;
 use prw_sessions::end;
 
-use crate::finish::merged_number;
+use crate::event::StepEvent;
+use crate::finish::{finishes, merged_number};
 use crate::ticket::Ticket;
 
 const KIND: &str = "finish late";
 const LIMIT: i64 = 2 * 3600;
 const STALE: i64 = clock::DAY;
+const BY: Who = Who::Check;
 
 /// Whether the stay at finishing since `since` is late at `now` and not reported yet (`reported`: the `since` of the
 /// stay that was).
@@ -30,43 +33,66 @@ fn reported(conn: &Connection, key: &str) -> Option<i64> {
     keep::note_get(conn, KIND, key).ok().flatten()?.parse().ok()
 }
 
-/// The check's turn: each ticket whose session is late gets its one record in Errors and its session ends.
+impl Ticket {
+    /// The one record in Errors of the stay at finishing since `since`; the line for the log.
+    fn report_late(&self, state_dir: &Path, conn: &mut Connection, since: i64) -> String {
+        let key = self.key();
+        let number = merged_number(conn, key);
+        let what =
+            format!("{key}: its session did not finish the delivery after PR #{number} merged");
+        let mut error = Report::new(&format!("finish-late:{key}"), "error", &what);
+        error.detail = Some(format!(
+            "It did not say `step {key} done` within {} hours of the merge.",
+            LIMIT / 3600
+        ));
+        prw_errors::report(state_dir, &error);
+        let _ = keep::note_put(conn, KIND, key, &since.to_string());
+        log::action(&what);
+        what
+    }
+}
+
+/// The check's turn: each ticket at finishing that nobody finishes is over. One whose session is late gets its one
+/// record in Errors first, and its session ends.
 pub fn run(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) -> Vec<String> {
     let mut lines = Vec::new();
+    if !finishes(state_dir) {
+        return lines;
+    }
     for one in door::list(conn, reg, None).unwrap_or_default() {
         let Some(since) = clock::parse(&one.since)
             .filter(|_| one.tbl == "step" && one.state == "finishing" && !one.parked)
         else {
             continue;
         };
-        if !due(since, now, reported(conn, &one.key))
-            || !Ticket::of(conn, &one.key).told(conn, state_dir)
-        {
-            continue;
-        }
-        let number = merged_number(conn, &one.key);
-        let what = format!(
-            "{}: its session did not finish the delivery after PR #{number} merged",
-            one.key
-        );
-        let mut error = Report::new(&format!("finish-late:{}", one.key), "error", &what);
-        error.detail = Some(format!(
-            "It did not say `step {} done` within {} hours of the merge.",
-            one.key,
-            LIMIT / 3600
-        ));
-        prw_errors::report(state_dir, &error);
-        let _ = keep::note_put(conn, KIND, &one.key, &since.to_string());
-        for session in Ticket::of(conn, &one.key).sessions(conn) {
-            if let Err(why) = end::close(conn, state_dir, &session) {
-                lines.push(format!(
-                    "{}: session {} did not end: {why}",
-                    one.key, session.id
-                ));
+        let ticket = Ticket::of(conn, &one.key);
+        let why = if !ticket.told(conn, state_dir) {
+            "no session of PR Watch's is on it"
+        } else if now - since >= LIMIT {
+            if due(since, now, reported(conn, &one.key)) {
+                lines.push(ticket.report_late(state_dir, conn, since));
             }
+            for session in ticket.sessions(conn) {
+                if let Err(why) = end::close(conn, state_dir, &session) {
+                    lines.push(format!(
+                        "{}: session {} did not end: {why}",
+                        one.key, session.id
+                    ));
+                }
+            }
+            "its session did not finish the delivery"
+        } else {
+            continue;
+        };
+        match ticket.advance((conn, reg), (StepEvent::Late, why), BY, now) {
+            Ok(Moved::Moved { from, to, .. }) => {
+                let line = format!("{}: {from} → {to}: {why}", one.key);
+                log::action(&line);
+                lines.push(line);
+            }
+            Ok(Moved::Same { .. }) => {}
+            Err(line) => lines.push(format!("{}: not moved to over: {line}", one.key)),
         }
-        log::action(&what);
-        lines.push(what);
     }
     lines
 }

@@ -140,18 +140,15 @@ impl<'a> PrItem<'a> {
 /// review's (its answer to your session), so it holds the merge but not the fix session (`picture.debating`).
 pub const OPEN_FINDING: [&str; 5] = ["open", "asked", "agreed", "fixed_locally", "your_call"];
 
-/// How many findings of the PR (items of kind finding) still wait for a fix.
-pub fn open_findings(ctx: &Ctx, pr: &str) -> Result<u32, Failure> {
-    let mut open = 0u32;
-    for row in list(ctx, pr)? {
-        if row.kind == "finding"
+/// The findings of the PR (items of kind finding) that still wait for a fix.
+pub fn open_findings(ctx: &Ctx, pr: &str) -> Result<Vec<ItemRow>, Failure> {
+    let mut rows = list(ctx, pr)?;
+    rows.retain(|row| {
+        row.kind == "finding"
             && OPEN_FINDING.contains(&row.state.as_str())
             && !ctx.existing(pr, &row.item)
-        {
-            open += 1;
-        }
-    }
-    Ok(open)
+    });
+    Ok(rows)
 }
 
 impl Ctx<'_> {

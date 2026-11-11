@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A recheck that agrees a debated finding is fixed no longer ends with it open
+
+- **Fixed** A private review that agrees a debated finding is fixed, and leaves it out of its findings file, now
+  closes it. Before, `prw review self-end` still said "1 open finding(s)" and sent the PR back to Fixing.
+- **Changed** `prw review self-end` names each finding it still counts, with its state: "1 open finding(s):
+  orders-167-f1 (Agreed)".
+- **Changed** `prw review self-start` tells the review what to do with a finding it agrees on. It names the
+  finding again while the head still has it, and leaves it out once the fix is in the head.
+
 ## v1.358.18 · 2026-11-11
 
 ### A conflict PR Watch just solved and pushed is no longer rebased again from the old head

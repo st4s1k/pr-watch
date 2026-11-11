@@ -98,6 +98,9 @@ pub fn debating_lines(ctx: &Ctx, key: &str) -> Result<String, Failure> {
     text.push_str(&format!(
         "settle each with `prw review settle {repo} {number} <id> agreed|\"not a problem\"|\"left as is\"|round|repeated ...` (the words are in your skill)\n"
     ));
+    text.push_str(
+        "one you agree on: name it again in the findings file (`earlier`) while the head still has it; leave it out once its fix is in the head\n",
+    );
     Ok(text)
 }
 
@@ -179,18 +182,14 @@ pub fn keep_all(
     if read == Read::References {
         return Ok(());
     }
-    // What was agreed before this pass began and is not found now is fixed; one agreed during the pass waits for its fix.
-    let began = crate::runs::moves(ctx.conn, key)?
-        .first()
-        .map_or(i64::MAX, |(_, at)| *at);
+    // What the pass read and does not name is fixed, agreed or not: an agreed finding whose fix is still owed is named.
     for row in rows.iter().filter(|row| !named.contains(&row.item)) {
         if read == Read::Text && detail(ctx, key, &row.item)?.area.is_empty() {
             continue;
         }
         let event = match row.state.as_str() {
-            "open" | "asked" | "debating" => ItemEvent::NotFound,
+            "open" | "asked" | "debating" | "agreed" => ItemEvent::NotFound,
             "pushed" => ItemEvent::Read,
-            "agreed" if row.since < began => ItemEvent::NotFound,
             _ => continue,
         };
         PrItem::of(key, &row.item).advance(ctx, event, by, &owner)?;

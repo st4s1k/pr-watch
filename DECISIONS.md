@@ -7592,6 +7592,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   picked to merge. A card counts the review's unmarked findings, Debating included, as point 1 of the ready check. One
   sent to you is point 7. The card then reads Not ready and its fold draws the finding with its mark box.
   Why: orders#180's finding f3 sat in Debating for 39 minutes with no review, and its card said "Ready to merge".
+  Then (2026-11-11, a bug build, no new yes): a pass that agrees a finding and leaves it out of its findings file closes
+  it. The pass read the head and did not find it, so the fix is there. An agreed finding whose fix is still owed is named
+  again in the file (`earlier`) and stays open. `self-start` says so under its debating lines, and `self-end` names each
+  finding it still counts with its state. Why: orders#195's f5 was agreed as fixed in the head, and the PR went back to
+  Fixing for it (error e8efaf612ff9).
 - **A telling is claimed before it is sent (2026-11-06).** `tell::once` takes the note of what a session heard in one
   write, then sends, and gives the note back if the send fails. Two checks at the same moment used to tell the session
   twice whenever one ran slightly behind the other; the test `two_checks_at_the_same_moment_tell_the_session_once` only

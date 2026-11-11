@@ -1,7 +1,6 @@
 ---
-name: jira-ticket
-description: Read a Jira issue and its parent, save the XML exports under <tickets_dir>, keep a WORK.md there.
-when_to_use: 'A ticket key (ABC-123) or Jira link appears: "check the ticket", "read the ticket", "download the ticket / attachments", "start ABC-123", "does the PR match the ticket". Never answer that from the PR title alone.'
+name: prw-jira-ticket
+description: 'Read a Jira issue and its parent, save the XML exports under <tickets_dir>, keep a WORK.md there. Loaded by your own jira-ticket, or by PR Watch''s sessions directly.'
 allowed-tools: Bash(curl *) Bash(prw jira *) Bash(prw config *) Bash(mkdir *) Bash(ls *) Bash(grep *) Bash(chmod *) Read Write Edit
 metadata:
   skill-docs-version: "1"

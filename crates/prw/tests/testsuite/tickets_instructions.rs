@@ -25,7 +25,7 @@ fn you_add_edit_and_remove_instructions_and_pick_your_session_skill() {
     let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
     let state = w.s.state();
     skill(&w.s.home(), "my-style");
-    skill(&w.s.home(), "pr-implement");
+    skill(&w.s.home(), "prw-pr-implement");
     let rules = w.s.home().join("rules.md");
     std::fs::write(&rules, "Be kind\n").unwrap();
     let server = serve(&w, "instructions");
@@ -42,7 +42,7 @@ fn you_add_edit_and_remove_instructions_and_pick_your_session_skill() {
     assert_eq!(
         said["skills"],
         json!(["my-style"]),
-        "pr-implement is no pick"
+        "prw-pr-implement is no pick"
     );
     let kept = state.join("instructions/use-assertj-never-hamcrest.md");
     assert_eq!(
@@ -76,8 +76,8 @@ fn you_add_edit_and_remove_instructions_and_pick_your_session_skill() {
             "No file at /no/such/file",
         ),
         (
-            json!({"kind": "skill", "where": "", "value": "pr-implement"}),
-            "No installed skill named pr-implement",
+            json!({"kind": "skill", "where": "", "value": "prw-pr-implement"}),
+            "No installed skill named prw-pr-implement",
         ),
         (
             json!({"kind": "text", "where": "billing", "value": "x"}),

@@ -13,7 +13,8 @@ and a pane that shows the story's progress.
 - **Ticket-workflow skill**: Claude takes a Jira ticket from plan to merge in your own session. It installs
   PR Watch's `prw-ticket-workflow`, like the review skills: a copy you may edit, kept on updates. Your team's details
   (the Jira site and projects, your teams, repos and services, people and roles, the dev environment) go in your own
-  `ticket-workflow` skill, a folder `~/.claude/skills/ticket-workflow` with a `TEAM.md`. Without it the skill says
+  `ticket-workflow` skill, a folder `~/.claude/skills/ticket-workflow` with a `TEAM.md`. The switch writes a small one
+  for you when you have none; it loads `prw-ticket-workflow`. Without a `TEAM.md` the skill says
   which part is missing and asks. It needs Jira (the next row).
 - **Ticket board**: a Claude Code pane with your stories, their PRs and checks. **Start** runs
   ticket-workflow on one. It is a Claude Code plugin; off removes it. Its switch turns the skill's on too. If you

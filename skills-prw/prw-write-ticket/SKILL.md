@@ -1,8 +1,6 @@
 ---
-name: write-ticket
-description: Write or rewrite a Jira ticket body (story, subtask, bug) as one markdown file. Never on your own initiative.
-when_to_use: '"write the ticket", "give me the body", "open a ticket for it", "create the follow-up ticket", "write the subtask", "rewrite ABC-123", "QA version". Not for explaining (ticket-briefing), delivering (ticket-workflow), fetching (jira-ticket).'
-argument-hint: [ABC-123 or topic]
+name: prw-write-ticket
+description: 'Write or rewrite a Jira ticket body (story, subtask, bug) as one markdown file. Never on your own initiative. Loaded by your own write-ticket, or by PR Watch''s sessions directly.'
 metadata:
   skill-docs-version: "4"
 ---

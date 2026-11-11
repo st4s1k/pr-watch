@@ -99,7 +99,7 @@ pub fn of(job: &Job, state_dir: &std::path::Path, id: &str) -> Options {
             .skills
             .first()
             .copied()
-            .unwrap_or("writing-std"),
+            .unwrap_or("prw-writing-std"),
     );
     let mut prompt =
         format!("PR Watch started this session to {task} {subject}. Use the {skill} skill.\n");

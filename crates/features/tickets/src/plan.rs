@@ -1,4 +1,4 @@
-//! `plan.md`, the plan a ticket's session writes in its folder (`skills-prw/pr-implement` gives its shape), read for the
+//! `plan.md`, the plan a ticket's session writes in its folder (`skills-prw/prw-pr-implement` gives its shape), read for the
 //! ticket's card: the lines `Repo:`, `Why this repo:`, `Also needs:` (a repo PR Watch does not watch), `Tests not run
 //! here:` and `Not run by CI:`, `Also in: <repo>: <change>` (one per other watched repo), `Merges first: <repo>`, then
 //! one item per acceptance criterion, `- [planned|test written|done] <criterion>`, with `  Test: <its test>` right under

@@ -1,5 +1,5 @@
 ---
-name: pr-fix
+name: prw-pr-fix
 description: 'Fix your user''s PRs of one story in the worktree PR Watch names: review findings, comments, failing checks; smallest fix with a test, one reply per item, staged, never pushed.'
 when_to_use: PR Watch started this session (Auto-fix), or its message brings findings, a teammate's comment, a failing check or a pushed fix. Not for a session your user opened.
 allowed-tools: Read Edit Grep Glob
@@ -89,10 +89,10 @@ Most questions a session meets have a rule. Settle each by its rule below and go
 reason, in your notes or the PR's description; your notes are your reply. Leave it to your user as "your call" only
 when no rule here answers it and it blocks: a wrong guess would change an API, data or money. A comment takes "your
 call" by `prw comment`; a finding becomes it after 3 rounds. "Not in this PR" is the word `"not changed"` with that
-reply. The pr-implement skill works by the same rules. Why: the maintainer, 2026-10-13: "if session has to ask me
+reply. The prw-pr-implement skill works by the same rules. Why: the maintainer, 2026-10-13: "if session has to ask me
 something, it should be rare, because most of the cases it asks can be robust good practice rules".
 
-- **The shared rules:** read `../pr-implement/references/rules.md` (beside this skill's folder): the rules pr-implement follows too.
+- **The shared rules:** read `../prw-pr-implement/references/rules.md` (beside this skill's folder): the rules prw-pr-implement follows too.
 
 A ticket that must be opened (a change outside this PR's ticket, or in another repo) is never yours to draft, create or
 edit: run `prw ticket-needed <KEY> --what "<one line>" --why "<one line>"` and go on with the fix. When the work an ask names goes into a PR of your own ticket, close the ask in the same
@@ -103,7 +103,7 @@ step: `prw ticket-needed-done <KEY> <id> --why "<one line>"`; a wrong id lists t
 A "your call" that only someone other than your user can settle (the architect, the product owner) goes to My tickets'
 "Questions for others" instead. Search first: your notes, the ticket's and its story's Jira comments, the reference
 repos. Then write it in parts to a JSON file in your session's scratchpad folder (your system prompt names it; `/tmp`
-itself is refused), as pr-implement's "A question for someone else" shows
+itself is refused), as prw-pr-implement's "A question for someone else" shows
 (title, why, case, rules with links, today, choices, pick and pickWhy, checked), and run `prw question <KEY> --for
 "<who decides>" --blocks "<what it stops, or none>" --file <file> --pr $REPO#$PR`. Each sentence 25 words at most. Only
 one that blocks stops its criterion; with `--blocks none` you fix as the ticket says meanwhile. Their answer comes back
@@ -119,7 +119,7 @@ first, never `git -C`. The list:
 
 - Read, `grep`, `rg` and `find` (only reading: no `find -exec` or `-delete`, no `grep --pre`), the Grep and Glob tools
   where there are some, and git's reads (`status`, `diff`, `log`, `show`, `blame` …).
-- The skills pr-fix, tests, diagnose, check-reference, writing-std and prw-verify-changes, and your user's verify-changes when it exists
+- The skills prw-pr-fix, tests, diagnose, check-reference, writing-std and prw-verify-changes, and your user's verify-changes when it exists
   (its rules win over prw-verify-changes where they differ). No other skill loads.
 - The build and test commands of the repos you work in, from their build files. For example `./mvnw`, `mvn`,
   `./gradlew`, `npm test`, `make`, `go test` or `pytest`. Never a step that deploys, publishes or releases.
@@ -160,8 +160,8 @@ another way, or say in your reply why it waits.
    the repo, and make the fix follow it.
 5. **Fix.** The smallest change that answers it, in the repo's style. You disagree: answer with evidence (the code, a
    test, a line of the ticket), never a bare no. The better fix wins, whoever proposed it.
-6. **Test.** A test by the `tests` skill (`../tests/SKILL.md`); a cause you do not know yet: the `diagnose` skill
-   (`../diagnose/SKILL.md`) first. Then run the repo's tests, with the command its CLAUDE.md, README or build file gives. They pass on what is staged.
+6. **Test.** A test by the `tests` skill (`../prw-tests/SKILL.md`); a cause you do not know yet: the `diagnose` skill
+   (`../prw-diagnose/SKILL.md`) first. Then run the repo's tests, with the command its CLAUDE.md, README or build file gives. They pass on what is staged.
    Load `prw-verify-changes` (`../prw-verify-changes/SKILL.md`) first, and your user's `verify-changes` when it exists, its rules on top: the smallest
    sufficient check, run once, read from its output, not its exit code.
    Never your own `while pgrep` loop to wait for another build: it matches its own shell. Why: the maintainer,

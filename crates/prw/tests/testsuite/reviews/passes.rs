@@ -122,7 +122,11 @@ fn a_review_is_started_with_the_skill_and_the_gh_and_git_reads() {
     github(&w);
     check(&w, T1);
     let rules = allowed(&w);
-    for rule in ["Skill(pr-review)", "Bash(gh pr view:*)", "Bash(git diff:*)"] {
+    for rule in [
+        "Skill(prw-pr-review)",
+        "Bash(gh pr view:*)",
+        "Bash(git diff:*)",
+    ] {
         assert!(rules.contains(&rule.to_string()), "{rule}: {rules:?}");
     }
 }

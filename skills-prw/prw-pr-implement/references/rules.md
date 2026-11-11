@@ -1,4 +1,4 @@
-# What a rule settles: the rules pr-implement and pr-fix both follow
+# What a rule settles: the rules prw-pr-implement and prw-pr-fix both follow
 
 Settle each question by its rule below and go on. Write the choice, with its reason, in your notes or the PR's
 description.
@@ -6,7 +6,7 @@ description.
 - **The repo:** the one PR Watch picked by Start's order: the parent's PRs and branches, the title's leading
   `[Tag]`, the Jira component, then a file the title names. That pick is never asked again. Only a ticket that points
   to another repo, or a pick with no clue (Start took the first repo), is asked: the whole PR rides on it.
-- **The base:** origin/main, or the branch of an open PR the change needs, by pr-implement's Branch step; never
+- **The base:** origin/main, or the branch of an open PR the change needs, by prw-pr-implement's Branch step; never
   asked.
 - **An unclear criterion:** the reading the reference repos support, else the narrower one. The PR's description
   says which, and why.

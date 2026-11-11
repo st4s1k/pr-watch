@@ -22,9 +22,9 @@ pub const CARD: &str = "reviewcard";
 /// The passes that run, by queue (key: `all`).
 const RUNNING: &str = "reviewrunning";
 /// The line a session of yours runs for a pass a limit holds.
-const PROMPT: &str = "Use the pr-review skill on {repo} PR {number}";
+const PROMPT: &str = "Use the prw-pr-review skill on {repo} PR {number}";
 const PRIVATE_PROMPT: &str =
-    "Use the pr-review skill in private mode on my own PR {repo} PR {number}";
+    "Use the prw-pr-review skill in private mode on my own PR {repo} PR {number}";
 
 /// A queued entry as the page reads it: `place` only while nothing holds it (it counts in its own queue), `why` hours
 /// while the working hours do, `usageWait` while a limit of Settings › Usage does, `blockedBy` while a live session of

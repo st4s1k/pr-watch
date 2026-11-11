@@ -85,6 +85,7 @@ pub fn update(state_dir: &Path, release_dir: &Path) -> Result<Merged, String> {
     let mut done = Merged::default();
     let names = skills::names(release_dir);
     carry_renamed_bases(state_dir, &names);
+    skills::carry_prefixed(state_dir, release_dir, &names)?;
     for name in names {
         let (copy, base, new) = (
             state_dir.join("skills").join(&name),

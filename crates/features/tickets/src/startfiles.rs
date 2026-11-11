@@ -20,7 +20,12 @@ const EVERY: &str = "Every repo";
 /// A text's reach for the story's session alone.
 const STORY: &str = "story";
 /// Code, test and writing skills a skill may name: they load too.
-const POINTED_TO: [&str; 3] = ["writing-std", "code-style-rules", "verify-changes"];
+const POINTED_TO: [&str; 4] = [
+    "prw-writing-std",
+    "writing-std",
+    "code-style-rules",
+    "verify-changes",
+];
 
 const TOP: &str = "# Your user's instructions\n\n\
 They come on top of the {skill} skill and win over it, in this order: where two differ, the later one wins \

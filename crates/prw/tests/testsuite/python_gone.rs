@@ -65,7 +65,7 @@ fn there_is_one_skills_folder_skills_prw() {
         .collect();
     assert!(old.is_empty(), "skills/ is back: {:?}", first(&old));
     assert!(
-        root().join("skills-prw/pr-review/SKILL.md").is_file(),
+        root().join("skills-prw/prw-pr-review/SKILL.md").is_file(),
         "skills-prw/ holds the shipped skills"
     );
 }

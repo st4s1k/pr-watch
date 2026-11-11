@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.358.11 · 2026-11-11
 
 ### A refused `gh pr edit` and a grep refused for a `$` in double quotes are info in Errors
 - **Fixed** A refused `gh pr edit` of a background session is now an info record in Errors, no longer a warning.

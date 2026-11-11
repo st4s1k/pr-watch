@@ -241,7 +241,7 @@ fn to_review(card: &Card, host: &str, repo: &str) -> Value {
     let extra = json!({
         "turn": turn, "reason": turn::reason(card, turn), "waitingForReview": turn::base(card) == "me", "lock": null,
         "liveLock": card.lock_live || turn::lock(card).is_some(), "readyAt": ready_at, "level": card.level, "levelWhy": card.level_why,
-        "approvalDropped": dropped,
+        "approvalDropped": dropped, "quiet": card.quiet_by_hand(),
     });
     card_json
         .as_object_mut()

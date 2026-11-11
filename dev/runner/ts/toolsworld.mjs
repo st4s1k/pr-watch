@@ -27,12 +27,12 @@ import { notesToMain } from './notesworld.mjs'
 import { planWorld } from './planworld.mjs'
 import { added, firstOf, titleOf, unreadable } from './queuedir.ts'
 import { sessionIn } from './sessionworld.mjs'
-import { TOOLS_TREE } from './stop.ts'
 import { agyOnAt } from './tools/settings.mjs'
 import { passWorld, vipWorld } from './waitsworld.mjs'
 import { bugWorld, firstLine, git, gitOk, gitOut, intoLog, isDir, ownEnv, quietGit, readText, runInto, toolLogged }
   from './world.mjs'
 
+const TOOLS_TREE = 'tools'                         // the tools runner's item, a work folder (Stop keeps it: control/stop.rs)
 const MAIN = 'origin/main'                          // main as GitHub has it: the one place every Mac lands on
 const paths = (porcelain) => splitLines(porcelain).map((l) => l.slice(3)).filter(Boolean)   // git status --porcelain's
 

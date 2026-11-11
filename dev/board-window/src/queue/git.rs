@@ -40,7 +40,7 @@ fn drain(mut from: impl Read + Send + 'static) -> mpsc::Receiver<String> {
 
 impl Queue {
     /// `git -C <folder> <args>` with `input` on its stdin; killed (one queue.log line) after the timeout
-    fn run(&self, folder: &Path, args: &[&str], input: &str) -> Ran {
+    pub(crate) fn run(&self, folder: &Path, args: &[&str], input: &str) -> Ran {
         let child = Command::new(&self.git_bin).arg("-C").arg(folder).args(args)
             .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
         let mut child = match child {

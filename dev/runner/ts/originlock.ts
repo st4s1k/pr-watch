@@ -73,7 +73,8 @@ export function keepLock(w: OriginLockWorld, running: boolean) {
   if (s.mine && (s.offline || w.now() - s.renewed >= RENEW)) take(w)
 }
 
-// Stop, or no runner runs: this Mac's lock removed from origin (another Mac's is left), and the state file gone. Not
+// Stop (Rust: board-window/src/control/stopworld.rs's free_origin, until the fourth slice: change both or neither), or no
+// runner runs: this Mac's lock removed from origin (another Mac's is left), and the state file gone. Not
 // reached: it is free after 30 min all the same
 export function letGo(w: OriginLockWorld) {
   const lock = w.read()

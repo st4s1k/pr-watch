@@ -8,7 +8,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Form, Router};
 use prw_core::{clock, jira, memory, paths, store};
-use prw_settings::{apply, defaults, fields, file, undo, validate};
+use prw_settings::{apply, asked, defaults, fields, file, undo, validate};
 use serde_json::{json, Map, Value};
 
 use crate::claudedefault::Claude;
@@ -155,7 +155,23 @@ pub(crate) struct Page<'a> {
     pub find: &'a str,
     pub sent: &'a Sent,
     pub errors: &'a Map<String, Value>,
+    /// What GitHub was asked and did not answer, by field or host: drawn in grey, refusing nothing.
+    pub notes: &'a Map<String, Value>,
     pub note: &'a str,
+}
+
+/// One line of what GitHub said of a field or a host: "<key>: <text>".
+fn line(key: &str, text: &Value) -> String {
+    format!("{key}: {}", text.as_str().unwrap_or(""))
+}
+
+/// The lines of the grey band: each host that did not answer. A repo's own note is on its row.
+fn unanswered(notes: &Map<String, Value>) -> Vec<String> {
+    notes
+        .iter()
+        .filter(|(key, _)| !key.starts_with("repos."))
+        .map(|(key, text)| line(key, text))
+        .collect()
 }
 
 /// Where config.json is, with the home folder written as ~.
@@ -184,6 +200,7 @@ fn context(pages: &Pages, doc: Result<&Doc, &str>, page: &Page) -> Value {
             find: page.find,
             sent: page.sent,
             errors: page.errors,
+            notes: page.notes,
             edited: &edited.raw,
             tools: &listed,
             claude: &claude,
@@ -219,7 +236,7 @@ fn context(pages: &Pages, doc: Result<&Doc, &str>, page: &Page) -> Value {
         "sections": nav, "find": page.find, "find_q": encode(page.find),
         "first": first, "advanced": advanced, "open": forced || is_open(pages, section),
         "broken": doc.err(), "changed": changed, "undo": can_undo || doc.is_err(), "note": page.note,
-        "strays": strays, "rules": fields::page().to_string(), "rule_rows": rule_rows, "grid": grid, "picked": true, "config_path": config_path(pages),
+        "strays": strays, "unanswered": unanswered(page.notes), "rules": fields::page().to_string(), "rule_rows": rule_rows, "grid": grid, "picked": true, "config_path": config_path(pages),
     })
 }
 
@@ -253,6 +270,7 @@ async fn section(
         find,
         sent: &Sent::new(),
         errors: &none,
+        notes: &Map::new(),
         note: "",
     };
     let doc = read(&pages);
@@ -312,6 +330,7 @@ async fn check(
         find: "",
         sent: &sent,
         errors: &errors,
+        notes: &Map::new(),
         note: "",
     };
     let context = context(&pages, Ok(&doc), &page);
@@ -355,6 +374,7 @@ pub(crate) fn failed(
         find: "",
         sent,
         errors: &errors,
+        notes: &Map::new(),
         note: "",
     };
     render(pages, "settings_main.html", &page)
@@ -393,12 +413,14 @@ async fn save(
                 find: &find,
                 sent: &sent,
                 errors: &Map::new(),
+                notes: &Map::new(),
                 note: "",
             },
         );
     };
     let (next, config, look) = patched(&doc, section, &sent);
     let mut note = "Nothing changed.".to_string();
+    let mut notes = Map::new();
     if config {
         let (dir, raw) = (pages.state_dir.clone(), next.raw.clone());
         let done = blocking(move || apply::apply(&dir, &raw, false, false, Some("Settings"))).await;
@@ -413,6 +435,7 @@ async fn save(
             );
         }
         remember_intervals(&pages, section, &next.raw);
+        notes = done["notes"].as_object().cloned().unwrap_or_default();
         note = "Saved.".into();
     }
     if look {
@@ -431,6 +454,7 @@ async fn save(
         find: &find,
         sent: &Sent::new(),
         errors: &Map::new(),
+        notes: &notes,
         note: &note,
     };
     render(&pages, "settings_main.html", &page)
@@ -483,12 +507,14 @@ async fn back(
         find: "",
         sent: &Sent::new(),
         errors: &Map::new(),
+        notes: &Map::new(),
         note: &note,
     };
     render(&pages, "settings_main.html", &page)
 }
 
-/// Check GitHub access: asks GitHub who you are and whether each repo reads.
+/// Check GitHub access: asks GitHub who you are and whether each repo reads. A host that does not answer is said so,
+/// never as a login gone wrong.
 async fn access(State(pages): State<Pages>) -> Response {
     let Ok(doc) = read(&pages) else {
         return pages.html(
@@ -497,15 +523,15 @@ async fn access(State(pages): State<Pages>) -> Response {
         );
     };
     let raw = doc.raw;
-    let errors = blocking(move || validate(&raw, true).0)
-        .await
-        .unwrap_or_default();
-    let lines: Vec<String> = errors
+    let found = blocking(move || asked(&raw).0).await.unwrap_or_default();
+    let lines: Vec<String> = found
+        .errors
         .iter()
-        .map(|(key, text)| format!("{key}: {}", text.as_str().unwrap_or("")))
+        .map(|(key, text)| line(key, text))
         .collect();
+    let unanswered = unanswered(&found.notes);
     pages.html(
         "settings_access.html",
-        json!({"ok": lines.is_empty(), "lines": lines}),
+        json!({"ok": lines.is_empty() && unanswered.is_empty(), "lines": lines, "unanswered": unanswered}),
     )
 }

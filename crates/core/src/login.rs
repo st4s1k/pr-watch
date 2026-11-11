@@ -29,7 +29,9 @@ impl Wrong {
 /// Ok when gh posts as `repo.me` on the repo's host.
 pub fn confirm(repo: &Repo) -> Result<(), Wrong> {
     let github = Github::find().map_err(Wrong::Unknown)?;
-    let login = github.login(&repo.host).map_err(Wrong::Unknown)?;
+    let login = github
+        .login(&repo.host)
+        .map_err(|unread| Wrong::Unknown(unread.why))?;
     if !login.is_empty() && login.eq_ignore_ascii_case(&repo.me) {
         Ok(())
     } else if login.is_empty() {

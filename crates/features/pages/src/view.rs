@@ -22,6 +22,8 @@ pub struct Ask<'a> {
     /// The texts a form sent: they stay in the fields, so a refused save keeps what was typed.
     pub sent: &'a [(String, String)],
     pub errors: &'a Map<String, Value>,
+    /// What GitHub was asked and did not answer: a repo's row says its own (`repos.<n>`) in grey.
+    pub notes: &'a Map<String, Value>,
     /// config.json as the form would make it (the saved one with the sent texts put in): the groups the rules read.
     pub edited: &'a Value,
     /// What the tools list: `{presets: [...], mine: {...}}`.
@@ -265,7 +267,8 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
 }
 
 /// The Repos rows as the template draws them: each with its error (what a refused save or the check said of it, under
-/// `repos.<n>`), its details open when that error is about one of them, and the host a blank one has.
+/// `repos.<n>`), its grey note (a read GitHub did not answer), its details open when that error is about one of them,
+/// and the host a blank one has.
 fn repo_rows(ask: &Ask, value: &str) -> Value {
     let host = Some(ask.doc.get("github_host"))
         .and_then(Value::as_str)
@@ -284,8 +287,14 @@ fn repo_rows(ask: &Ask, value: &str) -> Value {
             let details = ["short name", "host", "local folder", "auto-rebase check"]
                 .iter()
                 .any(|word| error.starts_with(word));
+            let note = ask
+                .notes
+                .get(&format!("repos.{n}"))
+                .and_then(Value::as_str)
+                .unwrap_or("");
             json!({"n": n, "repo": row.repo, "on": row.review, "name": row.short(), "host": row.host,
-                "folder": row.folder, "rebase_check": row.rebase_check, "error": error, "open": details})
+                "folder": row.folder, "rebase_check": row.rebase_check, "error": error, "note": note,
+                "open": details})
         })
         .collect();
     let failed = rows.iter().any(|row| row["error"] != json!(""));

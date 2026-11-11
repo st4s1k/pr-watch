@@ -35,11 +35,12 @@ const LOST: [&str; 8] = [
 ];
 
 /// What a call says when the network is gone: its phrases, never a bare word that a URL or a status line may hold.
-const OFFLINE: [&str; 9] = [
+const OFFLINE: [&str; 10] = [
     "error connecting",
     "dial tcp",
     "no such host",
-    "could not resolve",
+    "could not resolve host",
+    "could not resolve proxy",
     "unable to connect",
     "failed to connect to",
     "connection refused",
@@ -107,6 +108,7 @@ mod tests {
         for words in [
             "dial tcp: no such host",
             "Could not resolve host: github.com",
+            "ssh: Could not resolve hostname github.com: nodename nor servname provided",
             "fatal: unable to access: Failed to connect to github.com",
             "tls handshake failure",
             "dial tcp: connection refused",
@@ -136,6 +138,7 @@ mod tests {
             "HTTP 422: Validation Failed",
             "Pull request is not mergeable",
             "HTTP 404: Not Found (https://api.github.com/repos/acme/network-service/pulls)",
+            "Could not resolve to a Repository with the name 'acme/ghost'. (HTTP 404)",
             " ! [remote rejected] HEAD -> x (connection to the hook lost)",
         ] {
             assert_eq!(reach(words), Reach::Answered, "{words}");

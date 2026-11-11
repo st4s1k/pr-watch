@@ -1,6 +1,8 @@
 //! What GitHub says of an account and its repos on one host: who `gh` posts as, whether it can read a repo, where you
 //! worked, and every repo you can see. The reasons are cut to one short line, for a settings screen.
+use super::wrote::said;
 use super::Github;
+use crate::reach::Reach;
 
 /// The longest reason these reads give.
 const REASON: usize = 160;
@@ -10,22 +12,36 @@ fn brief(why: String) -> String {
     why.chars().take(REASON).collect()
 }
 
+/// A failed account read: its short reason, and how far the call got.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unread {
+    pub why: String,
+    pub reach: Reach,
+}
+
 impl Github {
-    /// The account `gh` posts as on `host`.
-    pub fn login(&self, host: &str) -> Result<String, String> {
-        self.read_on(host, &["api", "user", "--jq", ".login"])
-            .map(|out| out.trim().to_string())
-            .map_err(brief)
+    /// `gh <args>` on `host`: its stdout, or the reason with how far the call got, read before the words are flattened
+    /// (a call killed at its limit got no answer).
+    fn asked(&self, host: &str, args: &[&str]) -> Result<String, Unread> {
+        self.run(host, args, "").map_err(|failed| Unread {
+            reach: failed.reach(),
+            why: brief(said(&failed)),
+        })
     }
 
-    /// None when `gh` can read `repo` (owner/repo) on `host`, else the reason.
-    pub fn unreadable(&self, host: &str, repo: &str) -> Option<String> {
-        self.read_on(
+    /// The account `gh` posts as on `host`.
+    pub fn login(&self, host: &str) -> Result<String, Unread> {
+        self.asked(host, &["api", "user", "--jq", ".login"])
+            .map(|out| out.trim().to_string())
+    }
+
+    /// None when `gh` can read `repo` (owner/repo) on `host`, else why not.
+    pub fn unreadable(&self, host: &str, repo: &str) -> Option<Unread> {
+        self.asked(
             host,
             &["api", &format!("repos/{repo}"), "--jq", "{n: .full_name}"],
         )
         .err()
-        .map(brief)
     }
 
     /// The PRs a search finds, one line each: `<repository_url>\t<date>`, `date` being the field to give (`created_at`

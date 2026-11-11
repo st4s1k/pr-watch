@@ -107,6 +107,31 @@ fn reference_problem(refs: &[String]) -> Option<String> {
 
 /// (errors, cleaned config) of a form as Settings sends it. `remote` false asks GitHub nothing: the shape only.
 pub fn validate(raw: &Value, remote: bool) -> (Errors, Value) {
+    if remote {
+        let (asked, clean) = asked(raw);
+        (asked.errors, clean)
+    } else {
+        shape(raw)
+    }
+}
+
+/// (what refuses and what is only noted, cleaned config) of a form: its shape, then GitHub's word on a form with no
+/// error of its own.
+pub fn asked(raw: &Value) -> (github::Asked, Value) {
+    let (errors, clean) = shape(raw);
+    let asked = if errors.is_empty() {
+        github::checks(&clean)
+    } else {
+        github::Asked {
+            errors,
+            notes: Map::new(),
+        }
+    };
+    (asked, clean)
+}
+
+/// (errors, cleaned config) of a form by its shape alone: GitHub is asked nothing.
+fn shape(raw: &Value) -> (Errors, Value) {
     let raw = moved(raw);
     let clean = raw
         .as_object()
@@ -223,10 +248,5 @@ pub fn validate(raw: &Value, remote: bool) -> (Errors, Value) {
             .insert("repos".into(), json!("add at least one repo"));
     }
     form.clean.insert("repos".into(), json!(repos));
-    let clean = Value::Object(form.clean);
-    let mut errors = form.errors;
-    if remote && errors.is_empty() {
-        errors.extend(github::checks(&clean));
-    }
-    (errors, clean)
+    (form.errors, Value::Object(form.clean))
 }

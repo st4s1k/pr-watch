@@ -472,3 +472,85 @@ fn save_refuses_a_folder_inside_a_repo_and_takes_a_plain_folder() {
     assert_eq!(one["error"], Value::Null, "{record}");
     server.stop();
 }
+
+/// What a repo's row says when its read got no answer.
+const UNCHECKED: &str = "not checked, GitHub does not answer";
+
+#[test]
+fn a_save_goes_through_while_github_does_not_answer() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    s.world(
+        &json!({"answers": [
+            {"args": [], "stderr": "error connecting to github.example.com", "code": 1},
+        ]})
+        .to_string(),
+    );
+    let server = Server::start(&s, &[]);
+
+    let done = save(&server, &orders(json!({"check_interval": 200})), false);
+    assert_eq!(done["ok"], true, "{done}");
+    assert_eq!(done["errors"], json!({}));
+    assert_eq!(done["notes"]["repos.0"], UNCHECKED);
+    assert_eq!(done["notes"]["github.com"], "GitHub does not answer");
+    assert_eq!(saved(&s)["check_interval"], 200);
+}
+
+#[test]
+fn a_save_is_refused_when_gh_is_not_logged_in() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    s.world(
+        &json!({"answers": [
+            {"args": ["api", "user"], "stderr": "gh: Bad credentials (HTTP 401)", "code": 1},
+            {"args": ["api", "repos/acme/orders"], "stdout": "{\"n\": \"acme/orders\"}"},
+        ]})
+        .to_string(),
+    );
+    let server = Server::start(&s, &[]);
+    let before = config_file(&s);
+
+    let refused = save(&server, &orders(json!({"check_interval": 200})), false);
+    assert_eq!(refused["ok"], false, "{refused}");
+    assert!(
+        refused["errors"]["me"]
+            .as_str()
+            .unwrap()
+            .starts_with("gh is not logged in to github.com"),
+        "{refused}"
+    );
+    assert_eq!(config_file(&s), before, "a refused save writes nothing");
+}
+
+#[test]
+fn a_repo_that_answers_no_refuses_while_another_gets_no_answer() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    s.world(
+        &json!({"answers": [
+            {"args": ["api", "user"], "stdout": "me\n"},
+            {"args": ["api", "repos/acme/orders"], "stderr": "error connecting to github.example.com", "code": 1},
+            {"args": ["api", "repos/acme/ghost"], "stderr": "gh: Not Found (HTTP 404)", "code": 1},
+        ]})
+        .to_string(),
+    );
+    let server = Server::start(&s, &[]);
+    let before = config_file(&s);
+
+    let both = json!({"me": "me", "repos": [
+        {"repo": "acme/orders", "name": "orders"},
+        {"repo": "acme/ghost", "name": "ghost"},
+    ]});
+    let refused = save(&server, &both, false);
+    assert_eq!(refused["ok"], false, "{refused}");
+    assert!(
+        refused["errors"]["repos.1"]
+            .as_str()
+            .unwrap()
+            .starts_with("not readable with gh"),
+        "{refused}"
+    );
+    assert!(refused["errors"].get("repos.0").is_none(), "{refused}");
+    assert_eq!(refused["notes"]["repos.0"], UNCHECKED);
+    assert_eq!(config_file(&s), before, "a refused save writes nothing");
+}

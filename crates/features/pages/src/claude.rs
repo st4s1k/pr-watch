@@ -118,6 +118,7 @@ async fn switch(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response 
         find: "",
         sent: &Sent::new(),
         errors: &Map::new(),
+        notes: &Map::new(),
         note: &note,
     };
     render(&pages, "settings_main.html", &page)

@@ -45,7 +45,8 @@ const sessionSheet = (() => {
       ${rows.map(row => html`<div class=${"srow " + tone(row)} key=${(row.tmux || row.pid) + (row.startedAt || "")}>
         <span class="sdot" aria-hidden="true"></span>
         <div class="smain"><div class="sname">${row.own ? name(row) : html`<${sessionLink.link} id=${row.id} name=${name(row)} ended=${row.state === "ended"}/>`}</div>
-          <div class="sfacts" title=${row.detail || ""}>${facts(row, when)}</div></div>
+          <div class="sfacts" title=${row.detail || ""}>${facts(row, when)}</div>
+          ${(row.watchlog || []).map(line => html`<div class="sfacts">${line}</div>`)}</div>
         ${actions(row, local, onEndIt)}
       </div>`)}
       ${pages > 1 && html`<${pager.Pager} page=${page} pages=${pages} label="Sessions pages" attr="data-ses-page" onPage=${onPage}/>`}`;

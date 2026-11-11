@@ -114,6 +114,7 @@ pub fn resume_with(state_dir: &Path, id: &str, input: &str) -> Result<(), String
             .filter(|folder| !folder.is_empty())
             .map(PathBuf::from),
         input,
+        short: false,
     };
     let claude = env::claude()?;
     record::restart(&mut conn, id, clock::now())?;
@@ -140,6 +141,7 @@ fn go(
         options.model.name = "opus".to_string();
         options.model.effort = effort;
     }
+    options.end_standing(job);
     if resume {
         // the host it replaces may still be going down
         end::wait_gone(state_dir, &session.host, Duration::from_secs(5));
@@ -212,8 +214,7 @@ fn run(
         "--settings".into(),
         settings_json(&prw, state_dir, options, job, id).to_string(),
     ]);
-    // the conversation already has its first prompt: a resumed session hears only what the job brings
-    let prompt = if resume { job.input } else { &options.prompt };
+    let prompt = first_words(resume, job, options);
     if !prompt.is_empty() {
         command.push(prompt.to_string());
     }
@@ -228,6 +229,15 @@ fn run(
         pr: &session.pr,
     };
     start::run(state_dir, id, &label, &setup, &command)
+}
+
+/// The conversation of a resumed session already has its first prompt: it hears only what the job brings.
+fn first_words<'a>(resume: bool, job: &'a Job, options: &'a Options) -> &'a str {
+    if resume {
+        job.input
+    } else {
+        &options.prompt
+    }
 }
 
 /// The plugin folder of the session-only skills, for a kind whose skills include one of them; none while the folder
@@ -397,5 +407,22 @@ mod tests {
             ["~/.claude/skills", "/s/skills"]
         );
         assert!(read_folders(state, Kind::Review, false).is_empty());
+    }
+
+    #[test]
+    fn a_resumed_window_hears_only_the_job_s_words() {
+        let job = Job {
+            kind: Kind::Review,
+            repo: "orders",
+            pr: "201",
+            ticket: "",
+            folder: None,
+            input: "the news",
+            short: false,
+        };
+        let mut options = options::of(&job, Path::new("/no/such/state"), "orders-201-review");
+        options.prompt = "first prompt".into();
+        assert_eq!(first_words(true, &job, &options), "the news");
+        assert_eq!(first_words(false, &job, &options), "first prompt");
     }
 }

@@ -6,6 +6,7 @@ use prw_core::pass::Pass;
 use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, TableDef};
+use prw_core::uncounted;
 use prw_core::wire::{usage, Failure};
 use serde_json::{json, Value};
 
@@ -31,6 +32,10 @@ pub fn pass_active(conn: &Connection, key: &str) -> Result<bool, Failure> {
         .and_then(|kept| Pass::parse(&kept.state))
         .is_some_and(Pass::is_coming))
 }
+
+/// The note of the latest beat of the session that works a PR (key: the PR): the session watch writes it each minute.
+/// The clock of a PR In review with no pass counts from it.
+pub const OWNER_BEAT: &str = "ownerbeat";
 
 /// The head each review pass ended on (kept by the reviews).
 pub const PASS_ENDED: &str = "pass-ended";
@@ -216,6 +221,15 @@ impl Ctx<'_> {
         Ok(false)
     }
 
+    /// When the session that works the PR last showed a sign of life; 0 when none did.
+    fn owner_beat(&self, key: &str) -> i64 {
+        keep::note_get(self.conn, OWNER_BEAT, key)
+            .ok()
+            .flatten()
+            .and_then(|text| text.parse().ok())
+            .unwrap_or(0)
+    }
+
     /// A key past its state's time limit parks with one line. Ok(true): it parked now.
     pub fn park_if_overdue(&mut self, key: &str) -> Result<bool, Failure> {
         let Some(kept) = door::read(self.conn, PR, key)? else {
@@ -228,13 +242,111 @@ impl Ctx<'_> {
         let state = self.table()?.state(&kept.state).copied();
         let state =
             state.map(|def| autofix::lived(self.conn, self.auto_fix, (PR, key, kept.since), def));
+        // a PR In review with no pass is the owner's while its session beats (the session watch writes the beat)
+        let since = if pr::parse(&kept.state) == Some(Pr::InReview) {
+            kept.since.max(self.owner_beat(key))
+        } else {
+            kept.since
+        };
+        // a limit counts awake time: the Mac asleep or PR Watch paused is not waiting
+        let from = self.now - uncounted::awake(since, self.now);
         match state {
-            Some(def) if !kept.parked && def.overdue(kept.since, self.now) => {
+            Some(def) if !kept.parked && def.overdue(from, self.now) => {
                 let minutes = def.limit.unwrap_or(0);
                 let line = format!("{} for over {minutes} minutes: parked", def.word);
                 door::park(self.conn, PR, key, &line)
             }
             Some(_) | None => Ok(false),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use prw_core::door::Call;
+    use prw_core::store;
+
+    use super::*;
+
+    const KEY: &str = "acme-orders#171";
+    const BEGAN: i64 = 1_000_000;
+    const MINUTE: i64 = 60;
+
+    /// The PR In review since `BEGAN` (its limit is 10 minutes), the awake clock at 25 minutes later, and `asleep`
+    /// minutes of them uncounted. Whether `park_if_overdue` parked it.
+    fn parked_with(asleep: i64, name: &str) -> bool {
+        parked_after(asleep, None, name)
+    }
+
+    /// The same, the owner's last beat noted `beat` minutes after `BEGAN` (none: no session beats).
+    fn parked_after(asleep: i64, beat: Option<i64>, name: &str) -> bool {
+        let path = std::env::temp_dir().join(format!("prw-engine-{}-{name}", std::process::id()));
+        let mut conn = store::open(&path.join("pr-watch.db")).unwrap();
+        let mut reg = Registry::default();
+        crate::register(&mut reg);
+        for (event, by) in [("seen_draft", "check"), ("new_head", "app")] {
+            let call = Call {
+                tbl: PR,
+                key: KEY,
+                event,
+                by,
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            };
+            call.send(&mut conn, &reg, BEGAN).unwrap();
+        }
+        if asleep > 0 {
+            uncounted::paused(true, BEGAN + MINUTE);
+            uncounted::paused(false, BEGAN + MINUTE + asleep * MINUTE);
+        }
+        if let Some(beat) = beat {
+            keep::note_put(
+                &mut conn,
+                OWNER_BEAT,
+                KEY,
+                &(BEGAN + beat * MINUTE).to_string(),
+            )
+            .unwrap();
+        }
+        let mut ctx = Ctx {
+            conn: &mut conn,
+            reg: &reg,
+            now: BEGAN + 25 * MINUTE,
+            auto_fix: false,
+            auto_push: false,
+            auto_merge: false,
+        };
+        let parked = ctx.park_if_overdue(KEY).unwrap();
+        drop(std::fs::remove_dir_all(path));
+        parked
+    }
+
+    #[test]
+    fn twenty_minutes_uncounted_does_not_park() {
+        assert!(!parked_with(20, "slept"));
+    }
+
+    #[test]
+    fn five_minutes_uncounted_parks() {
+        assert!(parked_with(5, "short"));
+    }
+
+    #[test]
+    fn in_review_with_a_beating_owner_never_parks() {
+        assert!(!parked_after(0, Some(24), "beats"), "a beat a minute ago");
+        assert!(
+            !parked_after(0, Some(16), "beats-ten"),
+            "a beat nine minutes ago"
+        );
+    }
+
+    #[test]
+    fn silent_10_awake_minutes_parks() {
+        assert!(
+            parked_after(0, Some(14), "silent"),
+            "the last beat 11 minutes ago"
+        );
+        assert!(parked_after(0, None, "no-owner"), "no beat at all");
     }
 }

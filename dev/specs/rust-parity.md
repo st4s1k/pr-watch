@@ -697,7 +697,7 @@ reviews | Rogue sessions counted, red row, End it | in Rust: sessions/src/page.r
 reviews | Rogue warning at each check in Errors panel | missing (part 2): only in health problems | health/local.rs
 reviews | Session's tool calls judged: every command needs a "why"; hook refuses without | in Rust: features/guard (whole crate), sessions/did.rs | guard/src/lib.rs doc
 reviews | Hook rewrites by the person's own tools (rtk prefix) also allowed/denied | missing | no rtk handling in guard
-reviews | Opus session that runs alone keeps going (standing paragraph, nudge twice) | missing | no keepgoing equivalent
+reviews | Opus session that runs alone keeps going (standing paragraph, nudge twice) | in Rust: features/sessions/src/keepgoing.rs (standing paragraph, shared nudge), reviews/src/goon.rs | keepgoing.rs doc
 reviews | Peak memory per running pass, queue average, "how many it needs" | missing | no memory sampling found
 reviews | Pass folder: your repo's or prw clone + worktree per pass; .claude kept out of git | in Rust: core/src/checkouts.rs (worktrees) | checkouts.rs
 reviews | Claude Code folder trust for prw's folders | in Rust: sessions/src/launch.rs, core/src/session/env.rs | launch.rs
@@ -908,7 +908,7 @@ tickets/ticketctl (step, ask, unask, question, decided, repo) | Session's own wo
 ticketdraftctl | ticket-needed, ticket-needed-done: a session asks for a ticket, chat drafts it | in Rust: T/asks.rs, features/newticket | key put under "Waiting on" in the status comment (neededtell.py): different (part 2)
 ticketchat, ticketchatmirror | Session's ask/plan/PR/ticket-needed shown in the ticket's chat | in Rust: T/mirror.rs, features/chat | mirror.rs
 ticketstart, devhands | Launch: login, git, tmux, own worktree | in Rust: features/sessions/src/launch.rs, T/work.rs | checkout via core/checkouts.rs
-ticketgoon | Idle Opus session with steps open gets one nudge naming them, two at most | missing | grep: none
+ticketgoon | Idle Opus session with steps open gets one nudge naming them, two at most | in Rust: features/tickets/src/goon.rs, sessions/src/keepgoing.rs | goon.rs doc
 ticketcheckouts | Ticket checkout removed when all PRs done, no session, nothing unsaved | in Rust: T/cleanup.rs | header
 (new in Rust) | A teammate's comment brings the ticket's session back | in Rust: T/back.rs | not in old tickets/ (old: teamcarry)
 

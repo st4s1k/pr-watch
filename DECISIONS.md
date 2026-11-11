@@ -4887,6 +4887,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   12 hours. A PR's clocks count from the owner's last beat. Why: in two weeks every stuck case left a sign code can
   read, and none needed a model to see it. A timer costs about 0.5 % of the week a weekday, a sign under 0.02 %. The
   maintainer picked "Only on a sign" (topic session-watch).
+  Then (2026-11-11): built as one change with two fixes. The silence limit is 15 awake minutes; the five signs are
+  silence, a refusal then a Stop with work open (and three refusals in a row), a question nobody answers, a loop (the same
+  call and result 4 times, the same error 3, two calls in turn 6) and a review still running 10 minutes after its pass.
+  The words are `prw watch log|note|tell|close|resume`, in a guard kind of their own, `watch`; a close sends the PR or
+  the ticket's step to Your call, a resume of a session already restarted does too. A keep-going message of the last 10
+  minutes counts as the one message; the watch sends a session two messages a start and a sign gets one look. A review on Opus is told to keep going like a ticket's session and is no longer ended
+  while a message may come (the idle notice sets `idle`, which the nudge now counts as a stop). A park counts awake time,
+  never sleep or pause.
 
 - **PR Watch's backend is rebuilt in Rust beside the old app and switched in one go; every part becomes a `prw`
   subcommand (2026-10-29; one piece at a time until that evening).** The maintainer's word reopens "PR Watch stays Python" (2026-10-13) and ends the `prw` trial

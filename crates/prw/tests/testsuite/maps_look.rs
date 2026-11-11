@@ -16,7 +16,12 @@ fn get(server: &common::server::Server, path: &str) -> common::server::Reply {
 
 /// A world where the pass of a teammate's PR (orders#201) began and ended.
 fn ended_pass() -> World {
-    let w = World::new(CONFIG);
+    // on Sonnet: an idle Opus review is told to go on first (reviews_goon.rs)
+    let sonnet = CONFIG.replace(
+        "\"auto_review\": {",
+        "\"auto_review\": {\"models\": {\"full\": {\"model\": \"sonnet\"}},",
+    );
+    let w = World::new(&sonnet);
     github(&w);
     check(&w, T1);
     let idle = w.s.prw(&["event", ID, "idle"]);

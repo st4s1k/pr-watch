@@ -7,6 +7,8 @@ use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::{paths, settings};
 
+use crate::keepgoing;
+
 /// What a job is about: the PR, the ticket, where it works and what it was told.
 pub struct Job<'a> {
     pub kind: Kind,
@@ -17,6 +19,9 @@ pub struct Job<'a> {
     pub folder: Option<PathBuf>,
     /// The job's own input, written in its prompt after the first line.
     pub input: &'a str,
+    /// A short pass (a conflict or failing-check look): it runs a moment and posts one comment, so it is never told to
+    /// keep going.
+    pub short: bool,
 }
 
 impl Job<'_> {
@@ -75,6 +80,7 @@ fn row_and_task(kind: Kind) -> (&'static str, &'static str) {
         Kind::Plan => ("planning", "read and plan"),
         Kind::Build => ("building", "build"),
         Kind::Chat => ("chat", "answer the maintainer about"),
+        Kind::Watch => ("watch", "look at the stuck session"),
         Kind::Mine => unreachable!("your own session is not a job PR Watch starts"),
     }
 }
@@ -89,7 +95,11 @@ fn skills_file(job: &Job, state_dir: &std::path::Path) -> Option<PathBuf> {
 
 pub fn of(job: &Job, state_dir: &std::path::Path, id: &str) -> Options {
     let (row, task) = row_and_task(job.kind);
-    let (name, effort) = settings::model_of(state_dir, row);
+    let (mut name, effort) = settings::model_of(state_dir, row);
+    // the judge of a stuck session is a cheap look (DECISIONS 2026-11-08): Sonnet, with no Settings row to change it
+    if job.kind == Kind::Watch && name.is_empty() {
+        name = "sonnet".into();
+    }
     let subject = [job.pr_key(), job.ticket.to_string(), job.repo.to_string()]
         .into_iter()
         .find(|subject| !subject.is_empty())
@@ -125,6 +135,18 @@ pub fn of(job: &Job, state_dir: &std::path::Path, id: &str) -> Options {
     }
 }
 
+impl Options {
+    /// A session that runs alone on Opus ends its first prompt with Anthropic's standing paragraph (`keepgoing`), after
+    /// a blank line.
+    pub fn end_standing(&mut self, job: &Job) {
+        if keepgoing::stands(job, &self.model.name) {
+            self.prompt.push('\n');
+            self.prompt.push_str(keepgoing::STANDING);
+            self.prompt.push('\n');
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -138,6 +160,7 @@ mod tests {
             ticket: "SHOP-12",
             folder: None,
             input: "",
+            short: false,
         };
         assert_eq!(job("").pr_key(), "");
         assert_eq!(job("171").pr_key(), "acme-orders#171");
@@ -151,6 +174,7 @@ mod tests {
             ticket,
             folder: None,
             input: "",
+            short: false,
         }
         .name()
     }
@@ -235,5 +259,59 @@ mod tests {
             name(Kind::Build, "API-4934@trading", "trading", ""),
             "API-4934-trading-build"
         );
+    }
+
+    fn options(prompt: &str, model: &str) -> Options {
+        Options {
+            prompt: prompt.into(),
+            system: None,
+            model: Model {
+                name: model.into(),
+                effort: String::new(),
+            },
+            words: Kind::Review,
+            folder: PathBuf::new(),
+        }
+    }
+
+    fn job(kind: Kind, short: bool) -> Job<'static> {
+        Job {
+            kind,
+            repo: "orders",
+            pr: "201",
+            ticket: "",
+            folder: None,
+            input: "",
+            short,
+        }
+    }
+
+    #[test]
+    fn the_standing_paragraph_ends_a_review_s_first_prompt_on_opus() {
+        for kind in [Kind::Review, Kind::Plan, Kind::Build] {
+            let mut ready = options(
+                "first line\n\nthe words\nA refused shell command.\n",
+                "opus",
+            );
+            ready.end_standing(&job(kind, false));
+            let expected = format!(
+                "first line\n\nthe words\nA refused shell command.\n\n{}\n",
+                keepgoing::STANDING
+            );
+            assert_eq!(ready.prompt, expected, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn none_on_sonnet_or_for_a_short_pass_or_a_fix() {
+        let mut sonnet = options("words\n", "sonnet");
+        sonnet.end_standing(&job(Kind::Review, false));
+        assert_eq!(sonnet.prompt, "words\n");
+        let mut short = options("words\n", "opus");
+        short.end_standing(&job(Kind::Review, true));
+        assert_eq!(short.prompt, "words\n");
+        let mut fix = options("words\n", "opus");
+        fix.end_standing(&job(Kind::Fix, false));
+        assert_eq!(fix.prompt, "words\n");
     }
 }

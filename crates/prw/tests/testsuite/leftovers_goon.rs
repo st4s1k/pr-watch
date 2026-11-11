@@ -70,6 +70,20 @@ fn an_idle_planning_session_is_told_what_is_open_twice_at_most() {
 }
 
 #[test]
+fn told_after_the_idle_notice_too() {
+    let (w, server) = started(false);
+    *w.now.borrow_mut() = at(0);
+    assert_eq!(w.event("goon", ID.0, "stop", "").code, 0);
+    *w.now.borrow_mut() = at(1);
+    assert_eq!(w.event("goon", ID.0, "idle", "").code, 0);
+    check_with(&w, &at(2), "goon");
+    assert_eq!(told(&w), 0, "idle for a minute: its turn may go on");
+    check_with(&w, &at(4), "goon");
+    assert!(wait(|| told(&w) == 1), "told two minutes after the notice");
+    server.stop();
+}
+
+#[test]
 fn none_while_its_question_waits_its_plan_is_written_or_it_runs_on_sonnet_or_waits_on_a_prompt() {
     let (w, server) = started(false);
     assert_eq!(say(&w, ID, &["ask", KEY, "Which flag?"]).code, 0);

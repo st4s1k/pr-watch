@@ -327,8 +327,8 @@ a ship just before its push is held (`runner/ts/bugswait.mjs`). The bug, tests a
 
 The maintainer, 2026-10-27: "let it be a beautiful color [VIP] and [VIP] items ignore pause lines", "you can mark more
 than one this way". It replaces Build now, which held one item per lane. A VIP item builds first and skips the automatic
-waits only (the usage gate and Bugs); your Pause, Pause here, Stop and a red health check still hold it
-(`runner/ts/vip.ts`).
+waits only (the usage gate and Bugs). Your Pause, Pause here, Stop and a red health check still hold it. The commands
+`vip` and `unvip` are in `board-window/src/queue/vip.rs`, the loop's side in `runner/ts/vip.ts`.
 
 A VIP waits for the items it needs. Each item it needs counts as VIP too, all the way down, in any lane (the maintainer,
 2026-11-03: "if an item has dependecies, and becomes vip, it's deps become vip, and their deps become vip and so on").

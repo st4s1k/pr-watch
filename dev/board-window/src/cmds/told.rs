@@ -18,3 +18,8 @@ pub fn print((code, out, err): Told) -> i32 {
     eprint!("{err}");
     code
 }
+
+/// The call's words for a press of the devboard: stdout when it ended well, else all it said as the error
+pub fn press((code, out, err): Told) -> Result<String, String> {
+    if code == 0 { Ok(out.trim_end().to_string()) } else { Err(format!("{out}{err}").trim_end().to_string()) }
+}

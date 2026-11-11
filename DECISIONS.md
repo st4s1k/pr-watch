@@ -4916,6 +4916,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   minutes counts as the one message; the watch sends a session two messages a start and a sign gets one look. A review on Opus is told to keep going like a ticket's session and is no longer ended
   while a message may come (the idle notice sets `idle`, which the nudge now counts as a stop). A park counts awake time,
   never sleep or pause.
+  Then (2026-11-11 21:35): the app cannot foresee every case, so it is built in two layers. The state tables are
+  proven complete by a test. In it every state has an owner, a time limit and a way out. Everything not foreseen falls to
+  one catch-all, which is this watch made wider, not a second orchestrator. A state past its limit is first read
+  again from the world (the folder, GitHub, the sessions) and corrected. If it still does not move, the model picks
+  one move from a short list the app makes. Else the card goes to Your call with the true reason. Why: on
+  2026-11-11 seven bugs kept orders #195 and #196 from moving. None was a missing state; each time the kept state
+  and the world disagreed, and nothing acted on it. The maintainer: "state machine always moves towards something,
+  if it doesn't, something is wrong and has to be fixed", then "Yes, widen the watch (Recommended)" on [doctor-1]
+  and [doctor-2]. Not built yet: a dig lists the states with no limit or no way out first (topic doctor).
 
 - **PR Watch's backend is rebuilt in Rust beside the old app and switched in one go; every part becomes a `prw`
   subcommand (2026-10-29; one piece at a time until that evening).** The maintainer's word reopens "PR Watch stays Python" (2026-10-13) and ends the `prw` trial

@@ -285,3 +285,22 @@ fn the_hook_of_a_session_you_open_tells_what_waits_and_the_findings_once_per_hea
         );
     }
 }
+
+#[test]
+fn a_session_host_starts_claude_with_telemetry_off() {
+    let w = World::new(CONFIG);
+    let folder = w.folder("orders-121");
+    let flags = [
+        "--repo",
+        "orders",
+        "--pr",
+        "121",
+        "--ticket",
+        "API-1",
+        "--folder",
+        folder.to_str().unwrap(),
+    ];
+    assert_eq!(w.start("a", "fix", &flags)["id"], ID);
+    let seen = wait(|| common::quiet_starts(&w.s) >= 1);
+    assert!(seen, "the host started claude");
+}

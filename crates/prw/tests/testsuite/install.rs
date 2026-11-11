@@ -113,7 +113,10 @@ fn snapshot(s: &Sandbox) -> BTreeMap<String, String> {
                 .unwrap()
                 .to_string_lossy()
                 .into_owned();
-            if name.starts_with("state/logs") || name.starts_with("state/pr-watch.db") {
+            if name.starts_with("state/logs")
+                || name.starts_with("state/pr-watch.db")
+                || name == "home/claude-starts.jsonl"
+            {
                 continue;
             }
             let kind = entry.file_type().unwrap();
@@ -591,4 +594,12 @@ fn a_small_skill_you_deleted_stays_gone() {
         "not back: {}",
         again.out
     );
+}
+
+#[test]
+fn the_ticket_board_install_starts_claude_with_telemetry_off() {
+    let w = World::new(&signed_in());
+    let done = w.prw(&["install", "--ticket-board", "--repo", "acme/api"]);
+    assert_eq!(done.code, 0, "{}{}", done.out, done.err);
+    assert!(common::quiet_starts(&w.s) >= 1);
 }

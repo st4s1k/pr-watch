@@ -1,5 +1,6 @@
-// What the two build loops do alike at each pass (buildloop.ts, toolsloop.ts): STOP ends them after their item, the
-// usage gate holds new builds, so does the lock on origin while another Mac holds it (control/originlock.rs), an empty list is said once and looked at again, an item that does not move stops them.
+// What the build loop does at each pass (buildloop.ts; the tools loop has its Rust twin, board-window/src/loops/pass.rs:
+// change both or neither): STOP ends it after its item, the
+// usage gate holds new builds, so does the lock on origin while another Mac holds it (control/originlock.rs), an empty list is said once and looked at again, an item that does not move stops it.
 // Pure: the runner's world comes in as a PassWorld (the real one: waitsworld.mjs's passWorld).
 import { hm, plusMinutes } from '../../devboard/hooks/reader/clock.ts'
 import { LOOK, nap, type WaitsWorld } from './waits.ts'

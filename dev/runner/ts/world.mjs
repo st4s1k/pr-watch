@@ -1,8 +1,8 @@
 // The runner's world as its parts in TypeScript see it, read and written for real: its folders, its files, its
 // queue.log line, git and queue-add. The tests job's own world: testsworld.mjs; the waits': waitsworld.mjs; a
 // Claude session's: sessionworld.mjs; the errors loop's: errorsworld.mjs; the shipping's: shipworld.mjs; the build
-// loop's: buildworld.mjs; the tools runner's: toolsworld.mjs. The groom's and the docs sweep's are Rust's
-// (board-window/src/cmds/groomrun.rs, docsweep/sweep.rs).
+// loop's: buildworld.mjs. The tools runner's, the groom's and the docs sweep's are Rust's
+// (board-window/src/loops/toolsworld.rs, cmds/groomrun.rs, docsweep/sweep.rs).
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync,
   renameSync, statSync, writeFileSync } from 'node:fs'
@@ -116,7 +116,7 @@ const runPython = (args, err) => {
 export const python = (...args) => runPython(args, 1)
 
 // run(<log's file descriptor>), the log open for adding: a command's errors in queue.log, as bash's 2>>"$LOG"
-export function intoLog(log, run) {
+function intoLog(log, run) {
   const fd = openSync(log, 'a')
   try {
     return run(fd)

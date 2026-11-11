@@ -1,8 +1,8 @@
 // VIP (the maintainer, 2026-10-27: "let it be a beautiful color [VIP] and [VIP] items ignore pause lines", "you can mark more
 // than one this way"): any number of queue items marked to build first. `vip <lane> <item name or title start>` adds the item to
 // state/vip-<lane>.json (a list in mark order: the item's file, title, who, when) and writes one queue.log line; `unvip` takes it
-// off. The loops' side stays in runner/ts/vip.ts: they build the marked items first and drop the mark of one that left the
-// queue. Both write the file with no lock.
+// off. The loops build the marked items first and drop the mark of one that left the queue: the tools loop with `live` and
+// `done` here (loops/toolsworld.rs), node's build loop with runner/ts/vip.ts until its slice. All write the file with no lock.
 use super::moves::Found;
 use super::text::no_dots;
 use super::Queue;
@@ -33,7 +33,7 @@ fn file(q: &Queue, id: &str) -> Option<PathBuf> {
 }
 
 /// The lane's VIP marks in mark order (each has an item and a title); none when the file is not there or not a list
-pub(super) fn marks(q: &Queue, id: &str) -> Vec<Value> {
+pub(crate) fn marks(q: &Queue, id: &str) -> Vec<Value> {
     let text = file(q, id).and_then(|f| fs::read_to_string(f).ok()).unwrap_or_default();
     let marks: Vec<Value> = serde_json::from_str(&text).unwrap_or_default();
     marks.into_iter().filter(|m| m["item"].is_string() && m["title"].is_string()).collect()
@@ -46,8 +46,28 @@ fn save(q: &Queue, id: &str, list: &[Value]) -> Result<(), String> {
     wrote.map_err(|e| format!("{}: {e}", file.display()))
 }
 
+/// The lane's marks as its loop sees them (twin of `liveVip` in runner/ts/vip.ts): those whose item left the queue (shipped,
+/// parked, removed; `names`: the queued ones) are dropped and the list written back. A queue that reads empty drops nothing
+/// (it may be mid-sync)
+pub(crate) fn live(q: &Queue, id: &str, names: &[String]) -> Vec<Value> {
+    let list = marks(q, id);
+    if names.is_empty() {
+        return list;
+    }
+    let live: Vec<Value> = list.iter().filter(|m| names.iter().any(|name| m["item"] == name.as_str())).cloned().collect();
+    if live.len() != list.len() {
+        let _ = save(q, id, &live); // not written: the next look drops them again
+    }
+    live
+}
+
+/// The lane's marks file as it reads now, "" when none: a new mark changes what the gate's wait looks at
+pub(crate) fn text(q: &Queue, id: &str) -> String {
+    file(q, id).and_then(|file| fs::read_to_string(file).ok()).unwrap_or_default()
+}
+
 /// That one item's mark gone (it shipped, or unvip took it off); an error when the file could not be written
-pub(super) fn done(q: &Queue, id: &str, name: &str) -> Result<(), String> {
+pub(crate) fn done(q: &Queue, id: &str, name: &str) -> Result<(), String> {
     let list = marks(q, id);
     let left: Vec<Value> = list.iter().filter(|m| m["item"] != name).cloned().collect();
     if left.len() == list.len() { Ok(()) } else { save(q, id, &left) }

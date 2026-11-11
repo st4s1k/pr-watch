@@ -14,7 +14,7 @@ use std::path::PathBuf;
 const RUNNER_PAUSES: [&str; 5] = ["queue", "bugs", "testfix", "tools", "refactor"];
 const PAUSE_LANES: [&str; 6] = ["queue", "bugs", "testfix", "tools", "refactor", "tests"];
 /// A runner waiting at its "pause here" line says so with these words (runner/ts/pauseat.ts)
-const REACHED: &str = "reached your Pause here";
+pub(crate) const REACHED: &str = "reached your Pause here";
 /// The top Pause and the tools runner's own: what holds the tools build
 const TOOLS_HOLDS: [&str; 2] = [ALL, "tools"];
 

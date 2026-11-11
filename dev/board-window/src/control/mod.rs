@@ -192,18 +192,29 @@ fn pgrep(pattern: &str) -> bool {
     Command::new("pgrep").args(["-f", pattern]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
 }
 
-/// The real world: real tmux, SIGTERM for ending a process, real sleep and pgrep, this Mac's clock
-pub fn main(tools: &Path, args: &[String], board: bool) -> Told {
+/// `run` on the real world of this tools folder: real tmux, SIGTERM for ending a process, real sleep and pgrep, this Mac's clock
+fn real<T>(tools: &Path, board: bool, run: impl FnOnce(&World) -> T) -> T {
     let tools = &tools.components().collect::<std::path::PathBuf>(); // no trailing slash: the tmux commands name files under it
-    if matches!(args.first().map(String::as_str), Some("start" | "boot")) {
-        let _ = crate::cmds::queuedir::run(tools, &["ensure".into()]); // the queue folder is there before the runners read it
-    }
     let sleep = |seconds: u64| std::thread::sleep(std::time::Duration::from_secs(seconds));
     let end = |pid: i32| {
         // SAFETY: SIGTERM to a pid a runner's session wrote, as bash's kill; one gone already is no trouble
         unsafe { libc::kill(pid, libc::SIGTERM) };
     };
-    run_on(&World { tools, tmux: &RealTmux, ends: &stopworld::RealEnds { tools }, end: &end, sleep: &sleep, running: &pgrep, now: Zoned::now(), board }, args)
+    run(&World { tools, tmux: &RealTmux, ends: &stopworld::RealEnds { tools }, end: &end, sleep: &sleep, running: &pgrep, now: Zoned::now(), board })
+}
+
+/// The switch `args[0]` on the real world
+pub fn main(tools: &Path, args: &[String], board: bool) -> Told {
+    if matches!(args.first().map(String::as_str), Some("start" | "boot")) {
+        let _ = crate::cmds::queuedir::run(tools, &["ensure".into()]); // the queue folder is there before the runners read it
+    }
+    real(tools, board, |w| run_on(w, args))
+}
+
+/// A loop asks for its own restart on new code (loops/toolsworld.rs): each of `names` (tmux sessions) gets its mark and its
+/// stop, and the wait that starts them again runs
+pub fn ask_restart(tools: &Path, names: &[&str]) {
+    real(tools, false, |w| restart::ask_restart(w, names));
 }
 
 /// The words of a press of the devboard: stdout when it ended well, else the words as the error

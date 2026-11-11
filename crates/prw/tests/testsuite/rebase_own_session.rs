@@ -283,3 +283,35 @@ fn a_hold_of_yours_takes_a_refused_rebase_off_health() {
     assert!(actions(&w).contains("left alone"), "{}", actions(&w));
     assert!(!listed(&w), "your hold is not PR Watch's refusal");
 }
+
+/// Whether the kept picture of orders#167 says it clashes with main.
+fn clash_in_the_picture(w: &World) -> bool {
+    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+    let facts: String = db
+        .query_row(
+            "SELECT facts FROM pictures WHERE tbl = 'pr' AND key = 'orders#167'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    serde_json::from_str::<Value>(&facts).unwrap()["conflicts"] == true
+}
+
+#[test]
+fn a_rebase_that_still_runs_in_the_folder_is_no_clash_to_a_check() {
+    let (w, remote) = clashing_and_behind(OFF);
+    stop_a_rebase(&w);
+    // main takes the PR's own words: a merge of the two tips is clean, only the folder's rebase says clash
+    remote.main_moves(&w.s, "b.txt", "the thing\n");
+
+    // a rebase holds its turn while it runs: a check that comes meanwhile reads no clash from its folder
+    let turn = std::fs::File::create(w.s.state().join("rebase.lock")).unwrap();
+    turn.lock().unwrap();
+    check(&w.s);
+    assert!(!clash_in_the_picture(&w), "{}", actions(&w));
+
+    // the turn is free and the rebase is still in the folder: it stopped
+    drop(turn);
+    check(&w.s);
+    assert!(clash_in_the_picture(&w), "{}", actions(&w));
+}

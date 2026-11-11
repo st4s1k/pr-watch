@@ -49,7 +49,7 @@ test('help lists every command, part and tool', async () => {
 })
 
 test('<name> --help prints that one alone', () => {
-  for (const [name, other] of [['fix', 'run-queue.sh ship'], ['groom', 'run-queue.sh queue-add']]) {
+  for (const [name, other] of [['watch', 'run-queue.sh systems-day'], ['groom', 'run-queue.sh queue-add']]) {
     const ran = cli(name, '--help')
     assert.equal(ran.status, 0, name)
     assert.ok(ran.stdout.startsWith(`run-queue.sh ${name}`), name)
@@ -67,7 +67,7 @@ test('<part> --help prints that one alone, as node runner/ts/cli.mjs <part>', ()
 test('an unknown name with --help falls to the usage', () => {
   const ran = cli('no-such-thing', '--help')
   assert.equal(ran.status, 2)
-  assert.match(ran.stderr, /^usage: run-queue\.sh ship/)
+  assert.match(ran.stderr, /^usage: run-queue\.sh watch/)
 })
 
 test('no usage text names a file that does not exist', async () => {

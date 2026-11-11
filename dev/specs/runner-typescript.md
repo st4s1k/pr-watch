@@ -74,9 +74,11 @@ state with the board.
    tests job at their next start (Stop and Start), not at `restart` (step 8's).
 6. **Shipping:** `syntax_check`, `push_only`, `release_cut`, `ship`, `park`, `fix_tree`, `rebase_fix`. Done
    2026-10-07: `ts ship <sha>`, `ts park <sha|-> <why> <title>`, `ts push <sha>` (the doctor's push and release),
-   `ts replay <folder> <sha> <onto> <from>`, `ts fix-tree <sha>` (`runner/ts/ship.ts`, `syntax.ts`, `push.ts`,
-   `release.ts`, `rebase.ts`, `park.ts`, since 2026-10-26 `shipmark.ts` (the item in flight is recorded in
-   state/shipping-<lane>.json; a doctor's push and a restart mark it done, a failed mark is tried again), and since 2026-10-09 `docs.ts`: test_docs when the docs changed; git, the
+   `ts replay <folder> <sha> <onto> <from>`, `ts fix-tree <sha>` (then `runner/ts/ship.ts`, `syntax.ts`, `push.ts`,
+   `release.ts`, `rebase.ts`, `park.ts`, `shipmark.ts` and `docs.ts`; since 2026-11-11 the ship, the park, the push and the
+   release are Rust's, `board-window/src/ship/`, and node keeps `rebase.ts`, `park.ts` for the build loop and the
+   `fix-session` part; the item in flight is recorded in
+   state/shipping-<lane>.json; a doctor's push and a restart mark it done, a failed mark is tried again; git, the
    merge drivers, the parsers, park.py, bin/release.sh and the ship lock in `runner/ts/shipworld.mjs`). Each writes
    its one-line answer in a file named last, which run-queue.sh's `answer` reads into ANSWER (`ship`: shipped, parked
    or stopping, still 0, 2 or 1 for the loop); node runs the fix and rebase sessions itself (session.ts's session,
@@ -130,7 +132,7 @@ state with the board.
    pause, resume, pause-at, status, start-<runner>, stop-<runner>, stop-tests, stop-errors, unwatch, start, boot, restart, restart-wait, stop, stop-all and stop-wait
    are Rust's now, with `health-loop` and `origin-lock take`: `board-window/src/control/`; `health` is `health.rs`; Stop is `stop.rs` and `stopworld.rs`, the health loop `healthloop.rs`, the lock on origin `originlock.rs` and the logs' daily step `logs.rs`, and it ends the Refactor lane's second builder too), the watchdog (`watchdog.ts`,
    `watchworld.mjs`), the loops (tests, errors, loop: the tools runner's with LANE=tools), the
-   shipping by hand (ship, park, push) and the fix session by hand (`fix.ts`). The parts alone stay for a hand run
+   shipping by hand (ship, park, push: Rust's since 2026-11-11; the fix session by hand is gone). The parts alone stay for a hand run
    (`runner/ts/parts.mjs`: tests-state, queue-flakes, session, ready, nap, hold, groom, replay, fix-tree,
    watch-look; tools-watch until 2026-10-08, when the watchdog took every lane: specs/watchdog.md); `ship <sha> [answer file] [title]` is one command for both (the ship beside the next build
    names its answer file, and its item's title as its build started: a park finds the item by it). The answer files

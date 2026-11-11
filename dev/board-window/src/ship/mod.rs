@@ -1,14 +1,24 @@
-// The shipping by hand, in Rust (part 6, second and third slices, of the dev tools' move): `prw-dev run park` (park.rs),
-// `prw-dev run release` (release.rs) and `prw-dev run push` (push.rs, the doctor's push; its item's mark is mark.rs), all under
-// the ship lock (hold.rs), a release held while a ticket session waits for the Mac (macwait.rs). Each file is the twin of the
-// node file it names, with the same words, files and exit codes. The ship and the loops still call node's park.ts, release.ts,
-// push.ts, shipmark.ts, hold.ts and macwait.ts: change both or neither. The world comes in as a `World`; the real one is world.rs.
+// The shipping, in Rust (part 6 of the dev tools' move): `prw-dev run ship` (ship.rs: the checks, a fix session for each that
+// fails, the push and the release of a built commit), `prw-dev run park` (park.rs), `prw-dev run release` (release.rs) and
+// `prw-dev run push` (push.rs, the doctor's push; an item's mark is mark.rs), all under the ship lock (hold.rs), a check and a
+// release held while a ticket session waits for the Mac (macwait.rs). The checks: syntax.rs, cargo.rs, covered.rs; a tests
+// batch: each.rs. Only the fix session itself is node's (`cli.mjs fix-session`), and the loops still call node's park.ts,
+// hold.ts and macwait.ts: change both or neither. The world comes in as a `World` (a ship's as a `ShipWorld`); the real one is
+// world.rs and shipworld.rs.
+pub mod cargo;
+pub mod covered;
+pub mod each;
 pub mod hold;
+pub mod leftovers;
 pub mod macwait;
 pub mod mark;
 pub mod park;
 pub mod push;
 pub mod release;
+#[allow(clippy::module_inception)] // the ship itself, among the shipping's files
+pub mod ship;
+pub mod shipworld;
+pub mod syntax;
 pub mod world;
 
 use crate::control::tag_of;
@@ -18,14 +28,17 @@ use macwait::MacWait;
 use mark::Flight;
 
 /// The runner that ships: its lane as LANE names it ("" the feature runner), who it is in a lock ("the bug runner"), its
-/// queue.log tag, the lane whose file keeps the last sha it shipped, and its queue folder (twin of `OWN` and `folders()` in
-/// runner/ts/world.mjs)
+/// queue.log tag, the lane whose file keeps the last sha it shipped, its queue folder, and the names of its build and fix
+/// folders among the work folders (twin of `OWN` and `folders()` in runner/ts/world.mjs)
+#[derive(Clone)]
 pub struct Lane {
     pub env: String,
     pub who: String,
     pub tag: String,
     pub marks: String,
     pub folder: String,
+    pub dev: String,
+    pub fix: String,
 }
 
 /// A runner's name in a lock by its lane (twin of `RUNNERS` in hold.ts); a lane that is no runner's is the feature runner
@@ -49,7 +62,16 @@ impl Lane {
             _ if second => "refactor2",
             own => own,
         };
+        let (dev, fix) = match state {
+            "queue" | "tools" => ("dev", "fix"), // the tools runner's ship by hand uses the feature runner's
+            "bugs" => ("bugs", "bugfix"),
+            "testfix" => ("testfix", "testfix-fix"),
+            _ if second => ("refactor-2", "refactor-2-fix"),
+            _ => ("refactor", "refactor-fix"),
+        };
         Lane {
+            dev: dev.to_string(),
+            fix: fix.to_string(),
             env: lane.to_string(),
             who: if who.is_empty() { runner(state).to_string() } else { who.to_string() },
             tag: if second { REFACTOR2.to_string() } else { tag_of(state) },
@@ -111,6 +133,63 @@ pub trait World {
     /// The item with this title out of that queue folder, done with that sha (a part built: its new words in). "" when marked or
     /// nothing more to try (said); else why it failed and may work later
     fn queue_done(&mut self, folder: &str, title: &str, sha: &str) -> String;
+}
+
+/// A commit of a build's branch that is not on main
+#[derive(Clone, Debug, PartialEq)]
+pub struct Commit {
+    pub sha: String,
+    pub subject: String,
+}
+
+/// How a fix session ended (twin of `SessionEnd` in runner/ts/session.ts, the fields a ship reads): its last line, the model it
+/// ran on, what cut it off (the usage limit, the network, the login, the API credit), whether its wait to start ended with the
+/// item, and the wait a usage limit asks for ("again at 14:05")
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SessionEnd {
+    pub result: String,
+    pub model: String,
+    pub limited: bool,
+    pub offline: bool,
+    pub login: bool,
+    pub credit: bool,
+    pub stopped: bool,
+    pub limit_seconds: u64,
+    pub limit_again: String,
+}
+
+/// What a ship needs of the world besides a push's: the commit's files read from git, the parser, the fix folder, cargo there,
+/// the item in the runner's own queue folder, the Bugs queue's size, and one fix session
+pub trait ShipWorld: World {
+    /// The files that sha changed since its fork from main
+    fn changed(&mut self, sha: &str) -> Vec<String>;
+    /// That file's text at that sha; none: the item removed it
+    fn file_at(&mut self, sha: &str, path: &str) -> Option<String>;
+    /// bash -n on that text, 60 s at most
+    fn parse(&mut self, path: &str, text: &str) -> syntax::Parsed;
+    fn write(&mut self, path: &str, text: &str);
+    /// sessions/<kind>-<sha>.log
+    fn log_of(&mut self, kind: &str, sha: &str) -> String;
+    /// The fix folder, clean, at that sha; false: it could not
+    fn fix_tree(&mut self, sha: &str) -> bool;
+    /// fmt, clippy, the tests and the doctests in the fix folder's Rust workspace, into that log: the failing step and the
+    /// tests it named. The wait for the cargo lock and the start of the tests are said in queue.log
+    fn cargo(&mut self, sha: &str, log: &str) -> Vec<String>;
+    /// origin/main..<sha>, oldest first
+    fn base_commits(&mut self, sha: &str) -> Vec<Commit>;
+    /// Whether a queued item has that subject as its title
+    fn names_item(&mut self, subject: &str) -> bool;
+    /// The queued item's text now; none when no queued item has that whole title (gone or parked)
+    fn item_text(&mut self, title: &str) -> Option<String>;
+    /// The item is in done/ with this commit (its sha, or its change is on main already)
+    fn item_done(&mut self, title: &str, sha: &str) -> bool;
+    /// The slug of the parked item whose whole title is that; none: not parked
+    fn parked_slug(&mut self, title: &str) -> Option<String>;
+    /// The items in the Bugs queue now
+    fn bugs_queued(&mut self) -> usize;
+    /// One fix session in the clone; `retry`: on Opus, high. Its wait to start ends when the item of `sha` and `title`, read as
+    /// `seen` when the ship began, ended meanwhile
+    fn fix_session(&mut self, prompt: &str, retry: bool, sha: &str, title: &str, seen: Option<&str>) -> SessionEnd;
 }
 
 /// The ship lock, held: let go when dropped, so every way out lets go (a lock left behind would stop every push)

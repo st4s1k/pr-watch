@@ -54,7 +54,7 @@ export function ready(w: WaitsWorld, file: string, held: string, waitOnly = fals
   let said = ''
   const h: Hold = { said: '' }
   for (;;) {
-    if (over?.()) {                                 // <over>: the item the wait is for has ended meanwhile (ship.ts)
+    if (over?.()) {                                 // <over>: the item the wait is for has ended meanwhile (a ship's fix session)
       w.waiting?.('')
       return false
     }

@@ -1,11 +1,12 @@
 // A made-up shipping world for the tests of src/ship/ (the twin of runner/ts/tests/shipkit.mjs): each step it took, in order, in
 // `steps`; each queue.log line in `said`; what it answers comes from its fields, which a test changes before the call. Everything
-// goes well unless a test says otherwise. Used by park.rs, release.rs, push.rs and shipmark.rs.
+// goes well unless a test says otherwise. Used by park.rs, release.rs, push.rs, shipmark.rs and ship.rs.
 #![allow(dead_code)] // each test file uses some of these
 
 use prw_dev::ship::macwait::MacWait;
 use prw_dev::ship::mark::Flight;
-use prw_dev::ship::World;
+use prw_dev::ship::syntax::Parsed;
+use prw_dev::ship::{Commit, SessionEnd, ShipWorld, World};
 
 pub struct Kit {
     pub steps: Vec<String>,
@@ -30,6 +31,30 @@ pub struct Kit {
     pub flights: Vec<(String, Flight)>,          // the in-flight record of a queue folder
     pub queued: Vec<(String, String)>,           // a queue folder and the one title queued there
     pub done_whys: Vec<String>,                  // why each mark failed, "" (marked) when none left
+    pub changed: Vec<String>,                    // the files every commit changed
+    pub files: Vec<(String, String)>,            // a changed file's text; any other is removed
+    pub parses: Vec<Parsed>,                     // each parse, ok when none left
+    pub written: Vec<(String, String)>,          // each file written: its path and text
+    pub fix_trees: Vec<bool>,                    // each fix folder checkout, true when none left
+    pub cargos: Vec<Vec<String>>,                // each cargo run's failing step and tests, none when none left
+    pub commits: Vec<Commit>,                    // the commits of every build's branch
+    pub names: fn(&str) -> bool,                 // a queued item has that subject as its title
+    pub texts: Vec<Option<String>>,              // the item's text at each look; the last stays
+    pub dones: Vec<bool>,                        // whether the item is done with the commit at each look; the last stays
+    pub parked_as: Option<String>,               // the slug of the item when it is parked
+    pub bugs: usize,                             // the Bugs queue's size
+    pub ends: Vec<SessionEnd>,                   // each fix session's end
+    pub prompts: Vec<String>,                    // each fix session's prompt
+}
+
+/// A fix session that ended with that last line on that model
+pub fn ended(result: &str, model: &str) -> SessionEnd {
+    SessionEnd { result: result.into(), model: model.into(), ..SessionEnd::default() }
+}
+
+/// The next of a list of looks: the last one stays
+fn look<T: Clone>(looks: &mut Vec<T>, none: T) -> T {
+    if looks.len() > 1 { looks.remove(0) } else { looks.first().cloned().unwrap_or(none) }
 }
 
 pub fn kit() -> Kit {
@@ -56,6 +81,20 @@ pub fn kit() -> Kit {
         flights: vec![],
         queued: vec![],
         done_whys: vec![],
+        changed: vec![],
+        files: vec![],
+        parses: vec![],
+        written: vec![],
+        fix_trees: vec![],
+        cargos: vec![],
+        commits: vec![],
+        names: |_| true,
+        texts: vec![Some("The item's words.".into())],
+        dones: vec![],
+        parked_as: None,
+        bugs: 0,
+        ends: vec![],
+        prompts: vec![],
     }
 }
 
@@ -156,7 +195,8 @@ impl World for Kit {
         self.flights.iter().find(|(f, _)| f == folder).map(|(_, record)| record.clone())
     }
     fn set_flight(&mut self, folder: &str, record: Option<&Flight>) {
-        self.step(format!("flight {folder} {}", record.map_or("none".to_string(), |r| r.titles.join(" · "))));
+        let pushed = if record.is_some_and(|r| r.pushed) { " pushed" } else { "" };
+        self.step(format!("flight {folder} {}{pushed}", record.map_or("none".to_string(), |r| r.titles.join(" · "))));
         self.flights.retain(|(f, _)| f != folder);
         self.flights.extend(record.map(|r| (folder.to_string(), r.clone())));
     }
@@ -166,5 +206,55 @@ impl World for Kit {
     fn queue_done(&mut self, folder: &str, title: &str, sha: &str) -> String {
         self.step(format!("done {folder} {title} {sha}"));
         if self.done_whys.is_empty() { String::new() } else { self.done_whys.remove(0) }
+    }
+}
+
+impl ShipWorld for Kit {
+    fn changed(&mut self, _sha: &str) -> Vec<String> {
+        self.changed.clone()
+    }
+    fn file_at(&mut self, _sha: &str, path: &str) -> Option<String> {
+        self.files.iter().find(|(file, _)| file == path).map(|(_, text)| text.clone())
+    }
+    fn parse(&mut self, path: &str, _text: &str) -> Parsed {
+        self.step(format!("parse {path}"));
+        if self.parses.is_empty() { Parsed { ok: true, ..Parsed::default() } } else { self.parses.remove(0) }
+    }
+    fn write(&mut self, path: &str, text: &str) {
+        self.written.push((path.into(), text.into()));
+    }
+    fn log_of(&mut self, kind: &str, sha: &str) -> String {
+        format!("/t/sessions/{kind}-{}.log", &sha[..sha.len().min(7)])
+    }
+    fn fix_tree(&mut self, sha: &str) -> bool {
+        self.step(format!("fix tree {sha}"));
+        if self.fix_trees.is_empty() { true } else { self.fix_trees.remove(0) }
+    }
+    fn cargo(&mut self, sha: &str, _log: &str) -> Vec<String> {
+        self.step(format!("cargo {sha}"));
+        if self.cargos.is_empty() { vec![] } else { self.cargos.remove(0) }
+    }
+    fn base_commits(&mut self, _sha: &str) -> Vec<Commit> {
+        self.commits.clone()
+    }
+    fn names_item(&mut self, subject: &str) -> bool {
+        (self.names)(subject)
+    }
+    fn item_text(&mut self, _title: &str) -> Option<String> {
+        look(&mut self.texts, None)
+    }
+    fn item_done(&mut self, _title: &str, _sha: &str) -> bool {
+        look(&mut self.dones, false)
+    }
+    fn parked_slug(&mut self, _title: &str) -> Option<String> {
+        self.parked_as.clone()
+    }
+    fn bugs_queued(&mut self) -> usize {
+        self.bugs
+    }
+    fn fix_session(&mut self, prompt: &str, retry: bool, sha: &str, _title: &str, _seen: Option<&str>) -> SessionEnd {
+        self.step(format!("{} session on {sha}", if retry { "retry" } else { "fix" }));
+        self.prompts.push(prompt.into());
+        if self.ends.is_empty() { ended("", "") } else { self.ends.remove(0) }
     }
 }

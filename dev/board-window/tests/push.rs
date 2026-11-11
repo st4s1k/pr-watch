@@ -18,7 +18,7 @@ use std::fs;
 fn pushed(lane: &str, change: impl FnOnce(&mut Kit)) -> Kit {
     let mut w = kit();
     change(&mut w);
-    assert_eq!(push_and_release(&mut w, lane, "item").as_deref(), Some("item"));
+    assert_eq!(push_and_release(&mut w, lane, "item", None).as_deref(), Some("item"));
     w
 }
 
@@ -63,7 +63,7 @@ fn a_replay_that_cannot_stops_nothing_pushed_lock_let_go() {
     let mut w = kit();
     w.ancestors = vec![false];
     w.replays = vec![String::new()];
-    assert_eq!(push_and_release(&mut w, "", "abcdef0123"), None);
+    assert_eq!(push_and_release(&mut w, "", "abcdef0123", None), None);
     assert_eq!(w.said.last().unwrap(), "  main moved under abcdef0: stopping (rebase by hand)");
     assert!(w.steps_of("push").is_empty() && w.steps_of("cut").is_empty() && w.steps_of("shipped").is_empty(), "{:?}", w.steps);
     assert_eq!(w.steps.last().unwrap(), "let go");

@@ -1,8 +1,7 @@
 // run-queue.sh's commands, by node (run-queue.sh and runner/tools-runner.sh hand their arguments to cli.mjs): the
-// switches node keeps (control.ts), the watchdog (watchdog.ts), the loops (the health loop is Rust's), and
-// the shipping by hand (`park`, `release` and `push` are Rust's: board-window/src/ship/). Each: its arguments as its usage says them (<needed>, [not needed]); run gives its exit
-// status (none: 0). What each does: its help.
-import { writeFileSync } from 'node:fs'
+// watchdog (watchdog.ts), the loops (the health loop is Rust's) and the jobs. The shipping (`ship`, `park`, `release` and
+// `push`) is Rust's: board-window/src/ship/. Each: its arguments as its usage says them (<needed>, [not needed]); run
+// gives its exit status (none: 0). What each does: its help.
 import { basename } from 'node:path'
 import { nextestFailures } from './cargo.ts'
 import { queueBugs } from './bugitems.ts'
@@ -11,10 +10,6 @@ import { takeCargoLock } from './cargoworld.mjs'
 import { buildWorld } from './buildworld.mjs'
 import { errorsLoop } from './errorsloop.ts'
 import { errorsWorld } from './errorsworld.mjs'
-import { fixByHand } from './fix.ts'
-import { sessionIn } from './sessionworld.mjs'
-import { ship } from './ship.ts'
-import { shipWorld } from './shipworld.mjs'
 import { sonarCheck } from './sonarcheck.ts'
 import { sonarCheckWorld } from './sonarcheckworld.mjs'
 import { containerName, linuxTest } from './linuxtest.ts'
@@ -33,7 +28,6 @@ import { watchWorld } from './watchworld.mjs'
 import { bugWorld, folders, logLines, sayer } from './world.mjs'
 
 const f = folders()
-const EXIT = { shipped: 0, parked: 2, retried: 2, held: 1, unpushed: 1, stopping: 1 }   // ship's answer as its exit status
 
 // The runner's loop (LANE): the feature, bug or tests runner's (FIRST: a built commit shipped first while the next item
 // builds on it), or the tools runner's; 0 when it stopped or its queue is done, 1 when stopping
@@ -43,19 +37,6 @@ const loop = () => loopExit(sayer(f), () => (f.lane === 'tools' ? toolsLoop(tool
 const by = (help, run) => ({ args: '', help, run })   // a command with no arguments
 
 export const COMMANDS = {
-  // the answer file: the ship beside the next build (buildworld.mjs), so a session that started is not run again; the
-  // title: its item's as its build started, so a park finds the item
-  ship: { args: '<sha> [answer file] [title]',
-    help: "the runner's second half by hand: the checks, the push and the release of a built commit.\nExit 0 shipped, 2 parked or tried again, 1 held back or not pushed. The answer file gets the word.",
-    run: async ([sha, end = '', title = '']) => {
-      const how = await ship(shipWorld(f, end), sha, title)
-      if (end) writeFileSync(end, how + '\n')
-      return EXIT[how]
-    } },
-  fix: { args: '<sha> <failing log>',
-    help: 'one fix session on a commit whose full suite failed, in the fix folder; READY ships the fixed commit, then the loop goes on.',
-    run: ([sha, log]) => fixByHand({ fix: f.fix, fixTree: (s) => shipWorld(f).fixTree(s),
-      session: sessionIn(f, f.repo), ship: (s) => ship(shipWorld(f), s), loop, say: sayer(f) }, sha, log) },
   watch: by("the watchdog: every lane's trouble gets a doctor session (specs/watchdog.md). start starts it.",
     () => watch(watchWorld(f))),
   'systems-day': by("the three systems' daily run on main's head, when it changed crates/ since the last one: a system that fails is a\nline in the log and a dev board notification (and a fix item in the Refactor lane when QUEUE_FIX_ITEMS in systemsday.ts is on),\none that is silent a line in the log. The watchdog starts it once a day, in tmux pr-watch-systems.",

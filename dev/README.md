@@ -321,7 +321,8 @@ the usage gate is not asked for such a runner, and it adds nothing to the others
 
 The maintainer, 2026-10-26: "bugs are more important than new features btw", then "no release and new feature untill
 bug queue is empty". Before each item the feature runner counts the bug items on origin/queue; any: no item starts and
-a ship just before its push is held (`runner/ts/bugswait.mjs`). The bug, tests and tools runners never look.
+a ship just before its push is held (the loop: `runner/ts/bugswait.mjs`; the ship: `bugs_queued` in
+`board-window/src/ship/shipworld.rs`). The bug, tests and tools runners never look.
 
 ## VIP (2026-10-27)
 
@@ -329,9 +330,10 @@ The maintainer, 2026-10-27: "let it be a beautiful color [VIP] and [VIP] items i
 than one this way". It replaces Build now, which held one item per lane. A VIP item builds first and skips the automatic
 waits only (the usage gate and Bugs). Your Pause, Pause here, Stop and a red health check still hold it. The commands
 `vip` and `unvip` are in `board-window/src/queue/vip.rs`, the loop's side in `runner/ts/vip.ts`.
-A park and a release by hand and the doctor's push (`park`, `release` and `push`) are in `board-window/src/ship/`,
-the loop's side in `runner/ts/`. A push that clashes with main starts node's `replay` part for the short session
-that settles it.
+The shipping is in `board-window/src/ship/`: the ship of a built commit with its checks (`ship`), a park and a release
+by hand and the doctor's push (`park`, `release` and `push`). The loop's side is in `runner/ts/`. A check that fails
+starts node's `fix-session` part for the fix session. A push that clashes with main starts node's `replay` part for
+the short session that settles it.
 
 A VIP waits for the items it needs. Each item it needs counts as VIP too, all the way down, in any lane (the maintainer,
 2026-11-03: "if an item has dependecies, and becomes vip, it's deps become vip, and their deps become vip and so on").
@@ -365,7 +367,7 @@ again from scratch. Kept: the queues, the inbox, the logs, the branches. Never t
 
 The maintainer, 2026-10-29: "yes to all four"; 2026-11-08: "rename the rust queue to Improvements how we planned" (DECISIONS "The Refactor lane makes the code better and changes no behaviour"). The fifth runner (tmux `pr-watch-refactor`) is the bug runner's loop on
 `dev/queue/refactor/`; each item makes the Rust code faster, simpler or closer to Rust's idiom and changes no behaviour, and names its gain as a number. The port's items went to the app and bugs lanes, which build Rust the same way (the cargo check, the rebase, the release). A commit that touches
-`crates/` ships only when cargo fmt, clippy and test pass on this Mac (`runner/ts/cargo.ts`); the three systems run once a day
+`crates/` ships only when cargo fmt, clippy and test pass on this Mac (`board-window/src/ship/cargo.rs`); the three systems run once a day
 on main's head, never before a ship (above). Its test steps, the devboard's window tests and `linux-test` take one lock on this Mac (`~/.cargo/prw-test.lock`): one full cargo test run at a time; a wait is said in queue.log and the check's log with who holds it and since when.
 
 Two builders (2026-11-04; the maintainer, 2026-11-03: "go with A"): `pr-watch-refactor` (folders `refactor`, `refactor-fix`) and

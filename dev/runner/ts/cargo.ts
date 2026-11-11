@@ -1,10 +1,6 @@
-// The cargo check before a push, after the parse check (syntax.ts): a commit that changed a file under crates/ (or rust/, before the rename), the root Cargo.toml or Cargo.lock ships only
-// when cargo fmt, clippy, nextest and the doctests pass on it, in the fix folder (the maintainer, 2026-10-29: "yes to all four": the
-// Rust lane ships only what cargo accepts). A commit that changes nothing there runs nothing. Pure: the runner's world
-// comes in as a CargoWorld, the real one in shipworld.mjs.
-import { short } from './names.ts'
-
-export const CARGO_MISSING = 'cargo missing'      // the step cargo.cargo names when the program is not there
+// What node keeps of cargo's words: the files that count as Rust, the build prompts' notes on cargo, and nextest's output
+// read (the failed tests, the filter that runs one alone). The cargo check before a push is Rust's
+// (board-window/src/ship/cargo.rs, which has a copy of RUST, failedTests and nextestFilter: change both or neither).
 export const RUST = /^(rust\/|crates\/|Cargo\.(toml|lock)$)/   // the files that start it: under crates/ (rust/ until the rename), the root Cargo.toml and Cargo.lock
 
 // What a build prompt says about cargo, for every lane that builds Rust (buildloop.ts: the feature, bug and Refactor runners)
@@ -36,38 +32,6 @@ export function failedTests(log: string): string[] {
     if (m) found.add(m[1]!)
   }
   return [...found]
-}
-
-export type CargoWorld = {
-  changed(sha: string): string[]                    // the files <sha> changed since its fork from main
-  fixTree(sha: string): boolean                     // the fix folder, clean, at <sha>; false: it could not
-  cargo(sha: string, log: string, locked: (held: boolean) => void): string[]   // fmt, clippy, test in the fix folder's Rust workspace, into <log>; the failing steps; locked(false) before it waits for the cargo lock, locked(true) once it holds it
-  cargoLog(sha: string): string                     // sessions/cargo-<sha>.log
-  say(line: string): void                           // a queue.log line
-}
-
-// The steps of cargo that fail on <sha> and their log; none when they pass or no Rust file changed; null when the fix
-// folder could not be put at <sha> (no step ran: the ship stops, the watchdog's doctor looks)
-export function cargoCheck(w: CargoWorld, sha: string): { bad: string[]; log: string } | null {
-  if (!w.changed(sha).some((path) => RUST.test(path))) return { bad: [], log: '' }
-  if (!w.fixTree(sha)) {
-    w.say(`  the fix folder could not be put at ${short(sha)} for cargo: stopping`)
-    return null
-  }
-  const log = w.cargoLog(sha)
-  w.say(`  ${short(sha)} runs cargo`)                      // the board names the step Check is on
-  const s = short(sha)
-  const bad = w.cargo(sha, log, (held) => w.say(held ? `  ${s} runs cargo tests` : `  ${s} waits for the cargo lock`))   // fmt and clippy run before the lock
-  if (bad[0] === CARGO_MISSING) {                   // no fix session can mend that: the ship stops, the watchdog's doctor looks
-    w.say(`  cargo is not installed for ${short(sha)}: stopping`)
-    return null
-  }
-  if (!bad.length) {
-    w.say(`  ${short(sha)} passes cargo`)
-    return { bad: [], log: '' }
-  }
-  w.say(`  ${short(sha)} fails cargo: ${bad.join(' ')}`)
-  return { bad, log }
 }
 
 // A Rust test's name is nextest's pair joined, "<binary id>::<test>" ("prw::testsuite::status_sessions::the_x")

@@ -40,14 +40,14 @@ fn tags(lane: &str) -> Vec<&'static str> {
 }
 
 /// An item of a folder: its file name without an extension, its title
-pub(super) struct Found {
-    pub(super) name: String,
-    pub(super) title: String,
+pub(crate) struct Found {
+    pub(crate) name: String,
+    pub(crate) title: String,
 }
 
 impl Queue {
     /// The items of `lane` in `state` by file name: the pairs and any old .item file
-    pub(super) fn items_in(&self, state: &str, lane: &str) -> Vec<Found> {
+    pub(crate) fn items_in(&self, state: &str, lane: &str) -> Vec<Found> {
         let dir = dir_of(state, lane);
         let mut found: Vec<(String, Found)> = pairs_in(&self.root, &dir).into_iter().map(|i| (format!("{}.json", i.id), Found { name: i.id, title: i.title })).collect();
         let names = fs::read_dir(self.root.join(&dir)).map(|e| e.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect()).unwrap_or_else(|_| vec![]);
@@ -260,6 +260,18 @@ impl Queue {
             }
         }
         back
+    }
+
+    /// The shas the queue branch names for the lane's item titled `title` (its "done: <title> (<sha>)" commits); none when it never
+    /// went to done/ (twin of `shippedShas` in runner/ts/queuedir.mjs)
+    pub fn shipped_shas(&self, lane: &str, title: &str) -> Vec<String> {
+        let log = self.git(&["log", "--format=%s", "--", lane, &format!("done/{lane}")]).stdout;
+        let done = |subject: &str| {
+            let (named, sha) = subject.strip_prefix("done: ")?.strip_suffix(')')?.rsplit_once(" (")?;
+            let hex = !sha.is_empty() && sha.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'));
+            (hex && !named.is_empty() && no_dots(named) == no_dots(title)).then(|| sha.to_string())
+        };
+        log.lines().filter_map(done).collect()
     }
 
     /// The done item `name` leaves the disk (git keeps it in the done commit), except a text file another item lists; the items that

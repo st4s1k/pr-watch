@@ -1,21 +1,20 @@
 // An item out of the queue (it was run-queue.sh's park): its file moves to dev/queue/parked/<lane>/ with the why, its
 // build is kept at refs/parked/<slug>, and the queue goes on. The last shipped sha is main's head, so the next item
 // moves onto it. Its move is made under the ship lock. Pure: the runner's world comes in as a ParkWorld, the real one in
-// shipworld.mjs. The ship and the loops call this one; `run-queue.sh park` runs Rust's copy (board-window/src/ship/park.rs):
-// change both or neither.
-import type { PushWorld } from './push.ts'
+// shipworld.mjs. The build loop calls this one; the ship and `run-queue.sh park` run Rust's copy
+// (board-window/src/ship/park.rs): change both or neither.
+import type { Doing } from './hold.ts'
 import { short } from './names.ts'
 
-// The commits of a tests batch's base that are no item's, by their subject's start (shipeach.ts leaves them out)
-export const KEPT = ['WORK.md: queued', 'WORK.md: groomed', 'tests-work.md: queued', 'tests-work.md: groomed',
-  'Skills: edits from other sessions']
-
-export type Commit = { sha: string; subject: string }
-
-export type ParkWorld = Pick<PushWorld, 'fetch' | 'head' | 'shipped' | 'hold' | 'letGo' | 'say'> & {
+export type ParkWorld = {
+  fetch(): void                                     // git fetch origin in ../pr-watch, its SSH noise left out
+  head(dir: string): string                         // the sha checked out in that folder
+  shipped(sha: string): void                        // the last sha this runner put on main (its lane's shipped mark)
+  hold(step: Doing): void                           // the ship lock held for that step (hold.ts)
+  letGo(): void
+  say(line: string): void                           // a queue.log line
   park: string                                      // the park folder
   subject(sha: string): string                      // its commit subject, '' when none
-  baseCommits(sha: string): Commit[]                // origin/main..<sha>, oldest first
   markParked(slug: string, sha: string): void       // refs/parked/<slug>
   mainHead?(): string
   queueRetry(title: string, why: string): boolean   // the queued item <title> names: back at the top, marked Retry alone

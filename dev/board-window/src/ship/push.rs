@@ -2,7 +2,7 @@
 // ship lock, so the runners and a doctor's push take turns. It is replayed over main first when main got a release or another
 // runner's item since its base (the work folder `ship`). No network, VPN off or GitHub down: the push waits for it (1, 2, 4, 8,
 // then every 10 min), replayed again over main each time main moved meanwhile. Then its item leaves its queue (mark.rs). The
-// runners' own ship still calls node's push.ts: change both or neither.
+// runners' own ship (ship.rs) pushes through here too.
 use super::world::Real;
 use super::{mark, release, short, Held, World, MAIN};
 use crate::reader::items::lanes;
@@ -93,11 +93,15 @@ pub fn push_only(w: &mut dyn World, sha: &str) -> Option<String> {
 }
 
 /// Under the ship lock: `sha` pushed, then main released (a Queue, Bugs or Refactor item; a test fix or a tools item only pushes
-/// and goes out with the next release). The sha that landed, none when the push could not land
-pub fn push_and_release(w: &mut dyn World, lane: &str, sha: &str) -> Option<String> {
+/// and goes out with the next release). `noted`: the queue folder whose record says the item is on main before the release
+/// starts (a ship's; a release takes minutes). The sha that landed, none when the push could not land
+pub fn push_and_release(w: &mut dyn World, lane: &str, sha: &str, noted: Option<&str>) -> Option<String> {
     let build = short(sha);
     let held = Held::take(w, &format!("push and release of {build}"), &format!("pushes {build} and releases"));
     let pushed = push_only(&mut *held.0, sha)?;
+    if let Some(folder) = noted {
+        mark::note_pushed(&mut *held.0, folder, &pushed);
+    }
     if releases(lane) {
         let kind = bigger(&held.0.kind_left(), lane_kind(lane)); // the lane's bump, kept until a cut lands
         held.0.keep_kind(&kind);
@@ -109,7 +113,7 @@ pub fn push_and_release(w: &mut dyn World, lane: &str, sha: &str) -> Option<Stri
 /// The doctor's push for that lane's runner: `sha` pushed and released, then its item out of its queue (the folder `own`, or any
 /// lane's that has it), marked with the sha that landed. False when the push did not land
 pub fn push_and_mark(w: &mut dyn World, lane: &str, own: &str, sha: &str) -> bool {
-    let Some(pushed) = push_and_release(w, lane, sha) else { return false };
+    let Some(pushed) = push_and_release(w, lane, sha, None) else { return false };
     let folders: Vec<&str> = lanes().map(|(folder, _)| folder).collect();
     mark::mark_pushed_in(w, own, &folders, &pushed);
     true
@@ -121,9 +125,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
         eprintln!("usage: run-queue.sh push <sha>");
         return 2;
     };
-    if std::env::var_os("QUEUE_BY").is_none_or(|by| by.is_empty()) {
-        std::env::set_var("QUEUE_BY", "the runner"); // as node's push: the queue's line says who, and a part's new words go in while its item still reads as building
-    }
+    super::world::by_runner();
     let mut w = Real::at(tools, "");
     let (lane, own) = (w.lane.env.clone(), w.lane.folder.clone());
     i32::from(!push_and_mark(&mut w, &lane, &own, sha))

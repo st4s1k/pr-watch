@@ -101,6 +101,11 @@ pub fn run(
         if let Some(why) = level::of(state_dir, &repo.name, &claim.author).refuses(ask.verdict) {
             return Err(refused(why));
         }
+        if ask.verdict == "request" && only_existing(pr, repo) {
+            return Err(refused(format!(
+                "{key}: every open finding of yours is Already there and holds no approval: end with --verdict comment, or approve while Approve by itself is on"
+            )));
+        }
     }
     let end = End {
         session: ask.session.into(),
@@ -134,6 +139,13 @@ pub fn run(
             _ => std::thread::sleep(Duration::from_millis(50)),
         }
     }
+}
+
+/// Whether every open finding of yours on the PR is Already there; a failed read says no.
+fn only_existing(pr: &PrKey, repo: &Repo) -> bool {
+    Github::find()
+        .and_then(|github| github.pr(repo, pr.number()).threads())
+        .is_ok_and(|threads| Thread::only_existing(&threads, &repo.me))
 }
 
 /// `prw review finish <repo> <pr>` as a program of its own, so it outlives the session's call.

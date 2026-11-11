@@ -1,6 +1,6 @@
 ---
 name: usage
-description: "Keeping Claude usage down: week only, in %, short sessions, the gate read live, the API credit for the runners until 2026-11-25, 2 Fable resets left until 2027-03-08"
+description: "Keeping Claude usage down: week only, in %, short sessions, the gate read live, the API credit for the runners until 2026-11-25, 2 Fable resets left until 2027-03-09"
 metadata:
   type: feedback
 ---
@@ -29,7 +29,7 @@ The $200 is the Ultra plan's monthly API credit (invoice 22 Oct, expires 2026-11
 
 ## Fable resets
 
-2 free Fable resets left of 3, usable until 2027-03-08 (the maintainer, 2026-11-10). The first was used 2026-11-11 near 10:36, when Fable reached 100 % ("reached 100% fable, used one reset"). A reset gives back only the week's Fable share. Fable is for the hard work only (digs, reviews, max-effort topics); the runners stay as set. Fable has its own bar on the usage page of claude.ai, capped at 50 % of the week. Read 2026-11-10 17:39 from the maintainer's picture: week 38 %, Fable 27 % of its cap.
+2 free Fable resets left, read on the usage page 2026-11-11 21:29 ("Limit resets, 2 available", "All expire Mar 9, 2027, 9:59 AM GMT+2"). The page says a reset "refills your Fable allowance and gives back what Fable used on your weekly limit. It doesn't reset your whole week." Fable may use up to 50 % of the week. Counted before as 3 on 2026-11-10. The first was used 2026-11-11 near 10:36, when Fable reached 100 % ("reached 100% fable, used one reset"). The maintainer pressed a second one the same day near 21:14, yet the page still showed 2 left after it, so my count was off by one or that press cost none ("I've reset fable limits again"), after an evening of bug builds and sessions on Fable for orders #195. The second reset refilled the whole week, not only the Fable share: read live at 21:27, "2 % of the week (resets Mon 16 07:00) ... since the refill of Wed 21:16" (the maintainer, 21:27: "it just reset the whole week, even though it was supposed to reset only fable usage"). The page then said "Fresh week. 2% of your weekly limit used", Fable 4 %, both resetting Monday 7:00. Why the whole week refilled is not known. Fable is for the hard work only (digs, reviews, max-effort topics); the runners stay as set. Fable has its own bar on the usage page of claude.ai, capped at 50 % of the week. Read 2026-11-10 17:39 from the maintainer's picture: week 38 %, Fable 27 % of its cap.
 
 **How:** suggest pressing one only in a week near 100% where Fable used a big share. Never at 100% spent on other models.
 

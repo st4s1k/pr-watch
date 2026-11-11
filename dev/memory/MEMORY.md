@@ -4,7 +4,7 @@
 - [Queuing](queuing.md) — mockup or three lines and a yes before queuing; check overlap and fold; DECISIONS the same day; queue-add forms; small jobs now
 - [Machine and tools](machine-and-tools.md) — delegate to worker tabs fable-worker-1 to 5 by SendMessage, never the Agent tool; clear a tab once its report is checked; Ghostty; Mac awake on charger; load limits; dev board edits go live; size reminder; zsh traps; unpark by hand
 - [Git and GitHub](git-and-github.md) — private st4s1k copy, Claude may push there; no AI trailer; delete only on the word; GH_HOST for job repos; company repo settings out of reach
-- [Usage](usage.md) — week only, in %; gate read live; short sessions; API credit runners until 2026-11-25; 2 Fable resets left till 2027-03-08
+- [Usage](usage.md) — week only, in %; gate read live; short sessions; API credit runners until 2026-11-25; 2 Fable resets left till 2027-03-09
 - [Auto mode refusals](auto-mode-refusals.md) — what auto mode refuses here: Jira writes, an agent's push to main, ref deletes on origin, prw serve, forced reset
 - [Session names](session-names.md) — this chat is always pr-watch-dev; ticket board names sessions <title number>-<repo>; the live-session rule
 - [Reuse tested designs](reuse-tested-designs.md) — name the time-tested tool, our own tool or crate before designing; build our own only when none fits

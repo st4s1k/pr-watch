@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { bugWorld, gitOut, sayer } from './world.mjs'
 import * as queuedir from './queuedir.mjs'
+import { CARGO } from './cargoworld.mjs'
 
 const CLIPPY_LIMIT = 600                            // seconds clippy has
 const QUEUE_LIMIT = 120                             // seconds queue-add has
@@ -14,7 +15,7 @@ const TOP = 3                                       // the worst of each kind th
 
 // The worst lints: clippy::pedantic's message codes counted, most first
 function lints(repo) {
-  const ran = spawnSync('cargo', ['clippy', '--workspace', '--message-format=json', '--', '-W', 'clippy::pedantic'],
+  const ran = spawnSync(CARGO, ['clippy', '--workspace', '--message-format=json', '--', '-W', 'clippy::pedantic'],
     { cwd: repo, encoding: 'utf8', timeout: CLIPPY_LIMIT * 1000, maxBuffer: 256 * 1024 * 1024 })
   const count = new Map()
   for (const line of splitLines(ran.stdout ?? '')) {

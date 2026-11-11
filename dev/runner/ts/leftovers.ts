@@ -4,7 +4,7 @@ export type Proc = { pid: number; ppid: number; command: string; cwd: string }
 
 // The pids to end: no parent left (launchd is 1) and its folder or its program under <dir>; never <self>
 export function leftover(procs: Proc[], dir: string, self: number): number[] {
-  const under = `${dir.replace(/\/+$/, '')}/`
+  const under = `${dir.replace(/\/$/, '')}/`
   return procs.filter((p) => p.pid > 1 && p.pid !== self && p.ppid === 1 &&
     (`${p.cwd}/`.startsWith(under) || p.command.includes(under))).map((p) => p.pid)
 }

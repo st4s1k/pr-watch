@@ -59,7 +59,7 @@ export function cratesOf(files: string[], pkgs: Pkg[] | null): string[] | null {
       if (!hit.has(p.name) && p.deps.some((d) => hit.has(d))) hit.add(p.name), grew = true
     }
   }
-  return [...hit].sort()
+  return [...hit].sort((a, b) => a.localeCompare(b))
 }
 
 // The run of <sha>: the night's when it is due or nothing was tested yet (no release to diff against), else the crates

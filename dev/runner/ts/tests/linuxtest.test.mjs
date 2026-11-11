@@ -71,7 +71,7 @@ esac
   return { root, live, bin, work: join(root, 'work') }
 }
 const runCli = (s, env = {}) => spawn('node', ['--no-warnings', CLI, 'linux-test', s.work],
-  { env: { ...process.env, PATH: `${s.bin}:${process.env.PATH}`, HOME: s.root, LANE: 'refactor', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+  { env: { ...process.env, PATH: `${s.bin}:${process.env.PATH}`, PRW_DOCKER: join(s.bin, 'docker'), HOME: s.root, LANE: 'refactor', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
 const ended = (child) => new Promise((done) => { let out = ''; child.stdout.on('data', (c) => { out += c }); child.on('close', (code) => done({ code, out })) })
 
 test('the command ends green and the container is gone', async (t) => {

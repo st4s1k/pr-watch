@@ -55,7 +55,7 @@ export function lookOf(l: Lane, s: Seen, treeOf: (o: Lane) => Set<string>, steps
 // rerun on main) beside its cli.mjs. A slow suite writes lines to them all along, though its lane writes none until the
 // end; between a ship's two runs the report is gone, the logs stay (2026-10-27: a doctor for a gap of seconds).
 export const REPORT = /\btee (\S*pr-watch-run\.\w+\.report)\b/
-const TESTS_JOB = /(\S+)\/runner\/ts\/cli\.mjs tests\b/      // the tests job: its suite writes sessions/suite-<sha7>.log
+const TESTS_JOB = /\/runner\/ts\/cli\.mjs tests\b/      // the tests job: its suite writes sessions/suite-<sha7>.log
 const SHIP = /\/runner\/ts\/cli\.mjs ship ([0-9a-f]{7,40})\b/
 export function lifeFiles(table: Proc[], tree: Set<string>): string[] {
   const files: string[] = []
@@ -63,7 +63,8 @@ export function lifeFiles(table: Proc[], tree: Set<string>): string[] {
     if (!tree.has(p.pid)) continue
     const report = REPORT.exec(p.command)?.[1]
     if (report) files.push(report)
-    const job = TESTS_JOB.exec(p.command)?.[1]
+    const at = TESTS_JOB.exec(p.command)?.index
+    const job = at === undefined ? undefined : p.command.slice(0, at).split(' ').pop()   // the path before it
     if (job) files.push(`${job}/sessions/suite-*.log`)   // any sha: one suite runs at a time
     const ship = SHIP.exec(p.command)
     const dev = ship && p.command.slice(0, ship.index).split(' ').pop()   // the path before it: the dev folder

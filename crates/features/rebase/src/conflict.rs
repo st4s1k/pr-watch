@@ -11,6 +11,7 @@ use prw_pr::done;
 use prw_pr::engine::Ctx;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_push::stopped::Stopped;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
 use prw_sessions::{owner, record};
@@ -79,7 +80,7 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, Strin
             };
         }
     }
-    let files = attempt::unmerged(&git, &folder)?;
+    let files = Stopped(&folder).unmerged(&git)?;
     let number_text = pr.number().to_string();
     let text = brief(&pr, &picture.base, &files);
     let job = Job {

@@ -58,6 +58,7 @@ mod fakes_build;
 mod first_run;
 mod fix_beside_ticket;
 mod fix_start_fails;
+mod fix_start_stopped_rebase;
 mod fix_threads;
 mod fixing_yours;
 mod github_owner;

@@ -191,7 +191,7 @@ impl State for Pr {
             Pr::YourCall => {
                 const {
                     &[
-                        link(PrEvent::FixAgain, Pr::Fixing, YOU),
+                        link(PrEvent::FixAgain, Pr::Fixing, YOU_OR_APP),
                         link(PrEvent::ReviewAgain, Pr::InReview, YOU),
                         link(PrEvent::RebaseAgain, Pr::BehindMain, YOU),
                     ]

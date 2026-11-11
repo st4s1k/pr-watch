@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A stopped rebase left in a PR's folder no longer fails a session's start as "Unsaved changes"
+
+- **Fixed** A PR whose folder holds a stopped rebase starts its fix, check or conflict session as usual. PR Watch
+  gives the rebase up first, unless a session works in the folder. `prw checkout` does the same.
+- **Fixed** A PR that sat in Your call with "The fix session did not start 3 times: Unsaved changes" for a stopped
+  rebase goes back to Fixing at the next check, with no press.
+- **Changed** Real leftover files are as before. The card still says "Unsaved changes" and waits for Keep or Set aside.
+
 ## v1.358.20 · 2026-11-11
 
 ### A fix session can close an agreed finding whose fix is already pushed

@@ -76,10 +76,11 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   `prw-dev run setup` (`board-window/src/cmds/devsetup/`). `run-queue.sh release-mirror` (`prw-dev run release-mirror`) copies each
   release the personal copy lacks, and `bin/release.sh` runs it through `prwatch.afterRelease`. `defaults/`: the runner's state a new Mac starts from.
 - `runner/`: the runner in TypeScript, in `ts/` (below): `commands.mjs` and `parts.mjs` (the commands, with their
-  help), `tools/` (one file per tool still in node, `run-queue.sh <tool>`), `rusttool.mjs` (hands a Rust tool's words to `prw-dev run <name>`; `groom` and `docsweep` only for the verbs Rust runs), `ts.sh` (finds node), `prompt*.md` (the sessions'
+  help), `tools/` (one file per tool still in node, `run-queue.sh <tool>`), `rusttool.mjs` (hands a Rust tool's words to `prw-dev run <name>`), `ts.sh` (finds node), `prompt*.md` (the sessions'
   prompts), `charter.md` (who does what; every runner session's prompt opens with it), `tools-runner.sh`.
   One runner session and the `settings` tool run in Rust (`prw-dev run session`, `prw-dev run settings`, `board-window/src/session/`).
   The loops start a session through `ts/sessionworld.mjs` and read its end as JSON.
+  The tools runner's landing runs in Rust too, as `prw-dev run tools-land <land|park|settle>`, in `board-window/src/toolsland/`. It does the runner's own check, one fix session, the push, the park and the clone's take of main. Node's tools loop starts it and waits for it.
 - `devboard/`: the plugin folder, which holds no command now; `hooks/reader/`
   keeps what the runner imports from the old TypeScript reader, `hooks/statefiles.ts` the runner's state files as it writes
   them (`specs/devboard.md`); `devboard/check.sh` is the one check: the plugin's tests, the type check, the plugin check, the

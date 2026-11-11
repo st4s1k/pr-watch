@@ -10,6 +10,7 @@
 // `vip` and `unvip` (queue/vip.rs) and `part-built` (partbuilt.rs) run here whole too (part 6, the first slice), as do `park` and `release`
 // (ship/, the second slice) and `push`, the doctor's push (ship/push.rs, the third). `ship-docs` (shipdocs/, the fourth) runs here whole too, with its checks.
 // `ship` (ship/ship.rs, the fifth) too. One runner session (`session`) and the settings tool (`settings`) run here (session/, the sixth): node's loops start `session` and read its end.
+// `tools-land` (toolsland/, the eighth) runs here whole: the tools runner's check, landing, park and the clone's take of main, which node's tools loop starts.
 // Any other command is run-queue.sh's, which node runs.
 pub mod buildcost;
 pub mod devsetup;
@@ -128,6 +129,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("ship-docs", shipdocs::ARGS, shipdocs::HELP),
     ("session", crate::session::cmd::ARGS, "one runner session in that folder (claude, or agy when the lane runs on Antigravity), until it answers or stops for good.\nIts end is written to the end file as JSON. Exit 0 written, 2 a wrong call, 1 the end could not be written."),
     ("settings", "[lane] [--stage plan|build] [--size S|M|L|XL] | --job <key> | [lane|--job <key>] --source", "a runner's or a job's session settings from state/sessions.json: \"<model> <effort> <workflows>\", or its source alone."),
+    ("tools-land", crate::toolsland::cmd::ARGS, "the tools runner's second half, for its loop: land (its own check, one fix session, the push to main, the item out of its queue, the clone taking main),\npark (the item to parked/tools/ with the why, its branch kept) and settle (the clone takes main once nothing is in the way). Exit 0 done, parked too; 2 a wrong call."),
     ("queuedir", "<ensure|sync|done|fold|drop|remove|replace|replace-part|drop-part|park|parkinbox|retry|pin|unpark|later|move|queue-it> ...", "the queue folder by hand and for the runner, one commit on branch queue pushed at once: ensure (the worktree there), sync (files written by hand committed, the branch pulled and pushed), done <lane> <name> <sha>, fold <lane> <size> <title> <id> <id>..., drop <lane> <name> <why>, remove <lane> <name> <word>, replace <lane> <name> <file> [sha], replace-part <lane> <name> <part> <file>, drop-part <lane> <name> <part> <why>, park|retry|pin|later <lane> <name> <why>, parkinbox <title> <why>, unpark|queue-it <lane> <name>, move <lane> <name> <to lane>. Exit 0 when the change is on origin, 1 when refused or not pushed; a wrong call says each form."),
 ];
 
@@ -239,6 +241,7 @@ pub fn main(args: &[String]) -> i32 {
         "ship-docs" => return shipdocs::main(&tools, &args[1..]), // 1 refused
         "session" => return crate::session::cmd::main(&tools, &args[1..]), // 2 a wrong call, 1 its end not written
         "settings" => return crate::session::cmd::settings_main(&tools, &args[1..]),
+        "tools-land" => return crate::toolsland::cmd::main(&tools, &args[1..]), // 0 landed or parked, 2 a wrong call
         "queue-propose" => return queuepropose::main(&tools, &args[1..]), // always 0: the item is queued alone whatever comes back
         "groom" => return groom::main(&tools, &args[1..]), // 1 refused or no such item, 2 a wrong call
         "docsweep" => return docsweep::main(&tools, &args[1..]), // 1 a wrong call or a record not written

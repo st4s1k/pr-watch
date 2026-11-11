@@ -50,7 +50,7 @@ test('a program that lacks the command (75) is built once and asked again; usage
 })
 
 test('groom, docsweep and the fold question are handed over whole, with the verbs that start a session', () => {
-  for (const name of ['groom', 'docsweep', 'queue-propose', 'queuedir', 'usage']) assert.ok(handed(name), name)
+  for (const name of ['groom', 'docsweep', 'queue-propose', 'queuedir', 'usage', 'tools-land']) assert.ok(handed(name), name)
   assert.ok(!handed('watch') && !handed('errorwatch') && !handed('loop'))   // node's still
 })
 

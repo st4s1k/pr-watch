@@ -1,7 +1,7 @@
-// A made-up tools runner for the tests of runner/ts/toolsloop.ts and toolsland.ts: each step it took, in order, in
-// w.steps; each queue.log line in w.said; each Tools In flight call in w.flights; the seconds it slept in w.slept. What
-// it answers comes from its fields, which a test changes before the call. Everything goes well unless a test says
-// otherwise.
+// A made-up tools runner for the tests of runner/ts/toolsloop.ts: each step it took, in order, in w.steps; each queue.log
+// line in w.said; each Tools In flight call in w.flights; the seconds it slept in w.slept. What it answers comes from its
+// fields, which a test changes before the call. Everything goes well unless a test says otherwise. The landing is Rust's
+// (board-window/tests/toolsland.rs): here it is one step.
 import { NO_RESET } from '../limitwait.ts'
 import { asked } from './mackit.mjs'
 
@@ -23,36 +23,14 @@ export function toolsKit() {
     unread: [],                                      // the file it cannot read at each look; none left: none
     news: [],                                        // the titles of the files added at each look; none left: none
     part: '',                                        // the new text a build left in its part file ('' none)
-    queueSaves: true,                                // the queue folder takes a change (queue.log says when it did not)
-    text: '',                                       // the item's text in the queue folder
-    itemFile: '',                                    // the item's file in the queue folder, '' when it is not there
     sessions: [],                                    // each session's end ({ result, limited, offline, stop })
-    checks: [],                                      // each check: true passed; none left: passed
-    passed: true,                                    // the last check's
     gates: [],                                       // the usage gate at each look; none left: open
     locks: [],                                       // the lock on origin at each look: why it waits; none left: held
     rooms: [],                                       // the gate's room time at each pause; none left: ''
     gateFiles: [],                                   // state/gate.json at each look; none left: '' (unchanged)
-    branch: '',                                      // the worktree's branch
     branches: [],                                    // the branches there are
     fresh: true,                                     // a new worktree was made
-    dirtyFiles: [], aheadCount: 1, onMainNow: true, clash: null,
-    stagesNow: ['', '', ''],                         // a file in conflict: before the item, on main, in the item
-    clashAfter: null,                                // the files in conflict once a clash was settled; settled: its text
-    settled: '',
-    mains: [],                                       // main under the worktree's HEAD at each look; none left:
-                                                     // onMainNow
-    pushes: [],                                      // each push: true it went; none left: it went
-    cloneRow: null, told: [], tellWorks: true,       // state/live-wait.json, what pr-watch-dev was told
-    takes: [],                                       // the clone taking main at each look ({ waits, moved }); none
-                                                     // left: after a push it moved, the files in w.changed; else
-                                                     // nothing came
-    pageTestFiles: [],                               // the page test files the worktree's commit adds or changes
-    changed: ['devboard/x.ts'],                      // the tools' files the clone took
-    since: ['runner/x.ts'],                          // the files changed in the worktree since its check passed; null:
-                                                     // git failed
-    restartMarks: false, stopping: false, idling: false,
-    restartSaid: '',                                 // run-queue.sh restart's line
+    stopping: false, idling: false,
     came: (file) => file === STOP && w.stopping,
     stopped: () => '',
     paused: () => false,
@@ -83,9 +61,8 @@ export function toolsKit() {
     prompt: () => 'PROMPT\n',
     planFile: (slug) => `/t/state/plans/tools-${slug}.md`,
     planPrompt: () => 'PLANPROMPT\n',
-    read: (path) => path.endsWith('.item') ? w.part : path.endsWith('.md') ? w.plan : (w.passed ? 'ok    tests\nALL BOARD CHECKS PASSED (fake)\n' : 'FAIL  tests\nFAILED: tests types\n'),
-    head: (dir) => (dir === WT ? (w.done ? 'done000000' : 'wthead0000') : 'main000000'),
-    fetch: () => {},
+    read: (path) => path.endsWith('.item') ? w.part : path.endsWith('.md') ? w.plan : '',
+    head: (dir) => (dir === WT ? 'wthead0000' : 'main000000'),
     idle: () => w.idling,
     codes: ['a'], restarts: 0,                       // the code stamp at each look (the last stays); restarts asked
     code: () => (w.codes.length > 1 ? w.codes.shift() : w.codes[0]),
@@ -117,88 +94,18 @@ export function toolsKit() {
       return w.old.splice(w.old.findIndex((x) => x.name === name), 1)[0].why ?? ''
     },
     turn: (item) => w.turned.push(item),
-    itemText: () => w.text,
-    itemPath: () => w.itemFile,
     partPath: () => '/t/state/items/tools-x.item',
     dropPart: () => {
       w.part = ''
     },
-    queueDone: (item, sha) => (step(`queue done ${item} ${sha}`), w.queueSaves),
-    queuePart: (item, file, sha) => (step(`queue part ${item} ${file} ${sha}`), w.queueSaves),
-    queueParked: (item, why) => (step(`queue parked ${item} · ${why}`), w.queueSaves),
     // the item's worktree and branch
     branchExists: (branch) => w.branches.includes(branch),
     freshTree: (branch) => (step(`fresh tree ${branch}`), w.fresh),
     dropTree: (branch) => step(`drop tree${branch ? ` ${branch}` : ''}`),
-    deleteBranch: (branch) => step(`delete ${branch}`),
-    cleanTree: () => step('clean tree'),
-    keepLeft: () => step('keep left'),
-    branchNow: () => w.branch,
-    checkoutBranch: (branch) => {
-      step(`checkout ${branch}`)
-      w.branch = branch
-    },
-    dirty: () => w.dirtyFiles,
-    ahead: () => w.aheadCount,
-    onMain: () => w.mains.shift() ?? w.onMainNow,
-    rebaseOnMain: () => {                            // rebased: main is under it now; a clash: stopped there
-      step('rebase')
-      if (!w.clash) w.onMainNow = true
-      return w.clash
-    },
-    stages: () => w.stagesNow,
-    merge: (base, main, item) => (main === base || main === item ? item : item === base ? main : null),   // a whole
-    settle: (path, text) => {                        // file's change, as git's when only one side made it
-      step(`settle ${path}`)
-      w.settled = text
-      if (!w.clashAfter) w.onMainNow = true
-      return w.clashAfter
-    },
-    giveUp: () => step('give up'),
-    check: () => {
-      step('check')
-      w.passed = w.checks.shift() ?? true
-      return w.passed
-    },
-    // the landing
-    hold: () => step('hold'),
-    letGo: () => step('let go'),
-    holdShip: () => step('hold ship'),
-    letGoShip: () => step('let go ship'),
-    push: () => {
-      const went = w.pushes.shift() ?? true
-      step(went ? 'push' : 'push failed')
-      w.landed = w.landed || went
-      return went
-    },
-    changedSince: () => w.since,
-    pageTests: () => w.pageTestFiles,
-    takeMain: () => {
-      const take = w.takes.shift() ?? { waits: '', moved: w.landed ? w.changed : [] }
-      if (!take.waits) w.landed = false
-      step(take.waits ? `take main waits: ${take.waits}` : 'take main')
-      return take
-    },
-    cloneWaits: (why, behind) => {
-      const told = w.cloneRow?.why === why && w.cloneRow.told
-      w.cloneRow = { why, behind, told }
-      return { since: '14:23', told }
-    },
-    cloneTold: () => {
-      w.cloneRow.told = true
-    },
-    cloneFree: () => {
-      w.cloneRow = null
-    },
-    tellDev: (line) => {
-      w.told.push(line)
-      return w.tellWorks
-    },
-    restart: () => {
-      step('restart')
-      return w.restartSaid
-    },
-    restarting: () => w.restartMarks,
+    // the landing, Rust's: one step each
+    land: async (item, branch) => step(`land ${item} ${branch}`),
+    parkItem: async (item, branch, why) => step(`park ${item} ${branch} · ${why}`),
+    settleLive: async () => step('settle live'),
     agyOn: () => w.agy,
   }
   return w

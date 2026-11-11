@@ -74,7 +74,7 @@ fn groom_docsweep_and_queue_propose_are_refused_whole() {
     fs::create_dir_all(tools.join("runner/ts")).unwrap();
     fs::write(tools.join("runner/ts/cli.mjs"), "console.log('node ran ' + process.argv.slice(2).join(' '))\n").unwrap(); // node's side, made up: never reached
     let verbs = [["groom", "turn"], ["groom", "begin"], ["groom", "drop"], ["groom", "move"], ["groom", "words"], ["groom", "summary"], ["docsweep", "begin"], ["docsweep", "drift"], ["docsweep", "picture"], ["docsweep", "queue"]];
-    let starts = [["groom", "sweep"], ["groom", "queues"], ["groom", "tools"], ["docsweep", "run"], ["docsweep", "start"], ["queue-propose", "app"]]; // the verbs that start a session run in Rust too
+    let starts = [["groom", "sweep"], ["groom", "queues"], ["groom", "tools"], ["docsweep", "run"], ["docsweep", "start"], ["queue-propose", "app"], ["tools-land", "settle"]]; // the verbs that start a session run in Rust too
     for words in verbs.iter().chain(&starts) {
         let (code, said) = handed_back(&tools, &home, words);
         assert_eq!(code, Some(75), "{words:?}: {said}"); // an old program is built once and asked again, never a loop through node

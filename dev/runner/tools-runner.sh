@@ -14,8 +14,8 @@
 # the board's reader and statefiles.ts): every runner restarts after its item; the board reloads by itself.
 # Each stage in state/tools-flight.json (the board's Tools In flight), each step in queue.log ("[tools] "). It runs in
 # node: this file hands loop to runner/ts/cli.mjs with LANE=tools (runner/ts.sh's run_node): runner/ts/toolsloop.ts
-# (the loop, each item's build), toolsland.ts (the check, the landing, the park), toolsworld.mjs (git, the Python it
-# calls, check.sh, the land lock).
+# (the loop, each item's build) and toolsworld.mjs (git, the queue's files, the session). The check, the landing and the
+# park are Rust's: `prw-dev run tools-land` (board-window/src/toolsland/), which the loop starts and waits for.
 set -u
 T=$(cd "$(dirname "$0")/.." && pwd)  # the tools root (the live folder): this file is in its runner/
 . "$T/runner/ts.sh"                 # run_node: the runner's command by node

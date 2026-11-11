@@ -1,10 +1,10 @@
 // The tools runner's loop (runner/ts/toolsloop.ts) on a made-up world: STOP-tools ends it at its top; an item built in a
-// fresh worktree of the repo at main on its own branch, then landed (toolsland.ts); a parked item's branch name never taken again; a
+// fresh worktree of the repo at main on its own branch, then handed to the landing (Rust: board-window/src/toolsland/); a parked item's branch name never taken again; a
 // session that asks or did not finish parks; one cut off is built afresh later, not a try; no worktree stops; an empty
 // queue waits; a Queue line it cannot read is said, never "empty"; the usage gate; an item that does not move, one
 // built in parts; the queue moved out of work.md once at the start (pushed alone), the groom told of the files added
-// since the last look; a STOP-tools while paused ends it before its item; a live item settled before STOP-tools ends it. The bash side:
-// toolsreal.test.mjs. Run by node's own test runner (devboard/check.sh runner):
+// since the last look; a STOP-tools while paused ends it before its item; a live item settled before STOP-tools ends it. The landing itself:
+// board-window/tests/toolsland.rs and toolslandreal.rs. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -24,8 +24,7 @@ test('STOP-tools ends the loop at its top, the file gone, a live item settled fi
   w.stopping = true
   assert.equal(await toolsLoop(w), 'stopped')
   assert.deepEqual(w.said, ['started: the queue folder, one item at a time', 'stopped (STOP-tools file)'])
-  assert.deepEqual(w.steps, ['take main', 'unstop'])                                   // the clone takes main first
-  assert.deepEqual(w.flights, ['done --if live --note the runners restarted on it'])   // stopped, it settles no more
+  assert.deepEqual(w.steps, ['settle live', 'unstop'])                                 // the clone takes main first
 })
 
 test('an item built in a fresh worktree on its branch by one session, then landed; then the next look', async () => {
@@ -33,16 +32,15 @@ test('an item built in a fresh worktree on its branch by one session, then lande
   w.items = [ITEM]
   w.sessions = [{ result: 'READY abc First item.' }]
   assert.equal(await toolsLoop(w), 'stopped')
-  assert.deepEqual(w.steps.slice(0, 3), ['take main', 'fresh tree tools/first-item', 'session build'])
-  assert.deepEqual(w.flights.slice(0, 2), ['done --if live --note the runners restarted on it',   // each pass
-    `build --item ${ITEM} --branch tools/first-item --by runner`])
+  assert.deepEqual(w.steps.slice(0, 3), ['settle live', 'fresh tree tools/first-item', 'session build'])
+  assert.equal(w.flights[0], `build --item ${ITEM} --branch tools/first-item --by runner`)
   assert.ok(w.said.includes(`start: ${ITEM}`))
   const note = itemNote(w.t, 'x.item', '/t/state/items/tools-x.item')
   assert.equal(w.tasks[0], buildPrompt('PROMPT\n', WT, 'tools/first-item', 'wthead0000', ITEM, note))
   assert.equal(w.tasks[0], `PROMPT\n\nRUNNER NOTE: your folder is ${WT}, on branch tools/first-item, made from main ` +
     `at wthead0. Your item: ${ITEM} Your item's text: /c/pr-watch/dev/queue/tools/x.item (read only); to change it (a ` +
     'part built, a new title) write its whole new text to /t/state/items/tools-x.item.')
-  assert.ok(w.steps.includes('push'))
+  assert.ok(w.steps.includes(`land ${ITEM} tools/first-item`))
 })
 
 test("the note names a pair's JSON and says where its words are", () => {
@@ -67,11 +65,10 @@ test('a session that asks parks its item with its words; one with no answer park
   for (const [result, why] of [['PARKED the look is not settled', 'the build session says: the look is not settled'],
     ['', 'the build session did not finish (no result line)']]) {
     const w = toolsKit()
-    w.itemFile = '/t/queue/tools/first-item.item'
     w.sessions = [{ result }]
     assert.equal(await buildItem(w, ITEM, SMALL), 'built')
-    assert.ok(w.steps.includes(`queue parked ${ITEM} · ${why}; its branch: tools/first-item`), why)
-    assert.ok(!w.steps.includes('check'))
+    assert.ok(w.steps.includes(`park ${ITEM} tools/first-item · ${why}`), why)
+    assert.ok(!w.steps.some((s) => s.startsWith('land ')))
   }
 })
 
@@ -84,7 +81,7 @@ test('cut off by the usage limit or the network: nothing kept, the same item onc
   assert.deepEqual(w.said.filter((l) => l.includes(': the same item again')), [
     "  the account's usage limit: the same item again at 20:51 (the limit resets 20:50)",
     '  the network or the API is down: the same item again in 30 min'])
-  assert.equal(w.steps.filter((s) => s === 'drop tree tools/first-item').length, 3)   // twice cut, once merged
+  assert.equal(w.steps.filter((s) => s === 'drop tree tools/first-item').length, 2)   // twice cut; the landing drops its own
   assert.deepEqual(w.flights.filter((f) => f === 'clear'), ['clear', 'clear'])
   assert.equal(w.slept, 1500 + AGAIN_WAIT + 3 * 30)
 })
@@ -95,7 +92,7 @@ test('cut off by the login: nothing kept, the same item at once (the login wait 
   w.sessions = [{ login: true }, { result: 'READY abc x' }]
   assert.equal(await toolsLoop(w), 'stopped')
   assert.deepEqual(w.said.filter((l) => l.includes(': the same item again')), ['  the login failed: the same item again once it works'])
-  assert.equal(w.steps.filter((s) => s === 'drop tree tools/first-item').length, 2)   // once cut, once merged
+  assert.equal(w.steps.filter((s) => s === 'drop tree tools/first-item').length, 1)   // once cut; the landing drops its own
   assert.equal(w.slept, 2 * 30)                       // only the pauses between two items
 })
 
@@ -112,7 +109,7 @@ test('another Mac holds the lock on origin: no queue change and no build while i
   const free = await run([])
   const w = await run([other, other])
   assert.deepEqual(w.said.slice(1, 3), [other, "the lock on origin is this Mac's: builds go on"])
-  const work = (k) => k.steps.filter((s) => s !== 'take main')   // the clone takes main at each pass's top
+  const work = (k) => k.steps.filter((s) => s !== 'settle live')   // the clone takes main at each pass's top
   assert.deepEqual(work(w), work(free))             // the waits did nothing else: no groom, no worktree, no session
   assert.equal(w.slept, free.slept + 2 * LOCK_WAIT)
 })
@@ -282,8 +279,7 @@ test('a build that parks on a cheaper model gets one more in a fresh worktree, o
   assert.equal(await buildItem(w, ITEM, SMALL), 'built')
   assert.deepEqual(w.opts.map((o) => o.retry ?? false), [false, true])
   assert.deepEqual(w.steps.filter((s) => /^(drop tree|fresh tree|session)/.test(s)), ['fresh tree tools/first-item',
-    'session build', 'drop tree tools/first-item', 'fresh tree tools/first-item', 'session build',
-    'drop tree tools/first-item'])                                // the last: after the landing
+    'session build', 'drop tree tools/first-item', 'fresh tree tools/first-item', 'session build'])
   const opus = toolsKit()
   opus.sessions = [{ result: 'PARKED the look is open' }]
   await buildItem(opus, ITEM, SMALL)
@@ -327,7 +323,7 @@ test('a ticket session waits for the Mac: no item starts and no check lands unti
   assert.equal(await toolsLoop(w), 'stopped')
   const at = (step) => w.steps.indexOf(step)
   assert.ok(at('sleep 10') < at('session build') && at('session build') < w.steps.lastIndexOf('sleep 10'))
-  assert.ok(w.steps.lastIndexOf('sleep 10') < at('check'))
+  assert.ok(w.steps.lastIndexOf('sleep 10') < at(`land ${ITEM} tools/first-item`))
   assert.equal(w.steps.filter((s) => s === 'sleep 10').length, 3)
   assert.deepEqual(w.said.filter((l) => /holds|goes on/.test(l)),
     ['  holds: ABC-101 waits for the Mac since 13:17', '  goes on: no ticket waits', '  holds: ABC-101 waits for the Mac since 13:17', '  goes on: no ticket waits'])

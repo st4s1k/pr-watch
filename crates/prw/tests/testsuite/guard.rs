@@ -735,3 +735,95 @@ fn a_session_checks_a_scripts_syntax_with_bash_n_in_its_folder() {
         assert!(refused(&run(command)), "{command}");
     }
 }
+
+/// The names on a kind's skills list, as its session calls them, without the plugin's prefix.
+fn listed_skills(s: &Sandbox, kind: &str) -> Vec<String> {
+    words(s, kind)["skills"]
+        .as_array()
+        .expect("the kind's skills")
+        .iter()
+        .filter_map(Value::as_str)
+        .map(|name| name.trim_start_matches("prw:").to_string())
+        .collect()
+}
+
+#[test]
+fn a_review_session_reads_the_code_style_rules_skill_its_own_skill_sends_it_to() {
+    let (s, folder) = world();
+    let skills = s.home().join(".claude/skills");
+    fs::create_dir_all(skills.join("code-style-rules/tests")).expect("the skill");
+    fs::create_dir_all(skills.join("prw-pr-conflict")).expect("a skill not on the review's list");
+    // the launch opens the folder of each skill the kind lists
+    let read: Vec<String> = listed_skills(&s, "review")
+        .iter()
+        .map(|skill| format!("~/.claude/skills/{skill}"))
+        .collect();
+    let limits = json!({"kind": "review", "folders": [folder], "read": read}).to_string();
+    let run = |tool: &str, file: &str| {
+        let path = format!("{}/{file}", skills.display());
+        let call = json!({"tool_name": tool, "tool_input": {"file_path": path}, "cwd": folder});
+        s.prw_with(
+            &[("TMPDIR", "/var/empty")],
+            &call.to_string(),
+            &["guard", &limits],
+        )
+    };
+    assert_eq!(run("Read", "code-style-rules/SKILL.md").code, 0);
+    assert_eq!(
+        run("Read", "code-style-rules/tests/common-rules.md").code,
+        0
+    );
+    assert!(refused(&run(
+        "Write",
+        "code-style-rules/tests/common-rules.md"
+    )));
+    assert!(refused(&run("Read", "prw-pr-conflict/SKILL.md")));
+}
+
+/// The markdown files of a shipped skill, its step files too.
+fn skill_texts(dir: &Path, into: &mut Vec<String>) {
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            skill_texts(&path, into);
+        } else if path.extension().is_some_and(|got| got == "md") {
+            into.push(fs::read_to_string(&path).expect("a skill's text"));
+        }
+    }
+}
+
+/// A skill a kind's own skill names for a step that kind never reaches: a plan session shares prw-pr-implement with
+/// the build session and stops before its Test step.
+const NEVER_REACHED: [(&str, &str); 2] =
+    [("plan", "prw-verify-changes"), ("plan", "verify-changes")];
+
+#[test]
+fn every_skill_a_shipped_skill_says_to_read_first_is_on_its_kinds_list() {
+    let s = Sandbox::new(PRW);
+    let shipped = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills-prw");
+    let lists: Vec<(&str, Vec<String>)> = KINDS
+        .iter()
+        .map(|kind| (*kind, listed_skills(&s, kind)))
+        .collect();
+    let known: Vec<&String> = lists.iter().flat_map(|(_, list)| list).collect();
+    for (kind, list) in &lists {
+        // a kind's own skill is the first on its list; the shared ones also speak to other kinds
+        let mut texts = Vec::new();
+        skill_texts(&shipped.join(&list[0]), &mut texts);
+        for line in texts.iter().flat_map(|text| text.lines()) {
+            if !line.contains(" first") {
+                continue;
+            }
+            for name in known
+                .iter()
+                .filter(|name| line.contains(&format!("`{name}`")))
+                .filter(|name| !NEVER_REACHED.contains(&(*kind, name.as_str())))
+            {
+                assert!(
+                    list.contains(name),
+                    "{kind}: its skill says to read `{name}` first, and its list lacks it: {line}"
+                );
+            }
+        }
+    }
+}

@@ -164,7 +164,13 @@ const REVIEW: Spec = Spec {
             "claim and lock the PR, post the findings, end the pass; on your own PR the private review; the short passes' two words",
         ),
     ],
-    skills: &["prw-pr-review", "prw-check-reference", "prw-jira-ticket", "prw-writing-std"],
+    skills: &[
+        "prw-pr-review",
+        "prw-check-reference",
+        "prw-jira-ticket",
+        "code-style-rules",
+        "prw-writing-std",
+    ],
     git_writes: &[],
     gh: &[
         "pr view",
@@ -447,6 +453,7 @@ const CHAT: Spec = Spec {
     skills: &[
         "prw-write-ticket",
         "ticket-briefing",
+        "ticket-workflow",
         "prw-check-reference",
         "prw-jira-ticket",
         "prw-writing-std",

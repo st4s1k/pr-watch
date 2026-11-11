@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.358.12 · 2026-11-11
 
 ### "Rebase now" runs a stopped rebase again, starts the conflict session, and refuses in red on leftover files
 - **Fixed** A "Rebase now" press on a PR whose folder holds a stopped rebase now runs the rebase again. The card

@@ -5785,6 +5785,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   them as code. Copy for Jira stays as it is. Why: the maintainer typed "format code parts line var names with tilde
   plz for slack" into the answer box, and at 11:09 picked "Yes, an item of its own" over the same for Jira too.
   Queued app "Copy on a question for others marks code names for Slack" (queue baea83ea1).
+  Then (2026-11-11 11:24): the session that asks also writes one short message for the decider. It has at most 70
+  words, it is in the user's voice, and it ends in one yes or no ask on the pick. Copy copies that message, and the
+  row shows it as it will be sent. Copy for Jira keeps the full parts. A question without the message copies as
+  before. Why: the maintainer on the short Copy of a real question, "I can't send this to sam, it's too much text,
+  too much to get into, a bit more concise would be nice and less robotic/AI", then "make it a lesson for the
+  future", and "Yes, as proposed". Code can join the parts, and it cannot make them short or human.
 - **A story keeps its decisions, and the review reads them: the newest wins.** Each answer to a question for others,
   and each agreement added on My tickets with its link (Add a decision), is kept on the story
   (`bin/tickets/decisions.py`). The private review reads them as it reads the ticket; their print rides with the

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The answer box's foot keeps its buttons inside the box
+- **Fixed** In an opened "Questions for others" row, "Send to the session" stays whole and inside the answer box.
+  It hung about 60 px out of the box, because the long help text squeezed it. The help text now wraps instead.
+- **Fixed** The help text under an answer box starts in line with the text above it. It sat 2 px to the left.
+
 ## v1.358.0 · 2026-11-11
 
 ### Settings › General reads right on a phone and says when a look was not kept

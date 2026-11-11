@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A session may run `prw guard words` for its own kind
+
+- **Fixed** A session that follows prw's own help to `prw guard words <kind>` is no longer refused. It may list the
+  words of its own kind, with or without `--json`.
+- **Fixed** The hook form `prw guard <limits>` and the words of another kind stay refused.
+
 ## v1.357.1 · 2026-11-11
 
 ### A review session reads the step files of its own skill

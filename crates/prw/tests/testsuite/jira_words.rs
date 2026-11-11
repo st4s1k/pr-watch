@@ -199,8 +199,10 @@ fn fetch_root_sync_text_and_render_read_the_ticket() {
 fn text_prints_the_description_and_comments() {
     let issue = json!({"key": "API-1", "fields": {"summary": "A story", "status": {"name": "To Do"},
         "description": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Plain words"}]}]},
-        "comment": {"total": 1, "comments": [{"id": "7", "author": {"displayName": "Ann"}, "created": "2026-10-27",
-            "body": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Hello"}]}]}}]}}})
+        "comment": {"total": 2, "comments": [{"id": "7", "author": {"displayName": "Ann"}, "created": "2026-10-27",
+            "body": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Hello"}]}]}},
+            {"id": "8", "parentId": "7", "author": {"displayName": "Bob"}, "created": "2026-10-28",
+            "body": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Hi back"}]}]}}]}}})
     .to_string();
     let jira = FakeJira::start(&[(
         "GET /rest/api/3/issue/API-1?fields=summary,description,comment,status",
@@ -213,9 +215,16 @@ fn text_prints_the_description_and_comments() {
         "{out}"
     );
     assert!(
-        out.contains("comments: 1") && out.contains("by Ann") && out.contains("Hello"),
+        out.contains("comments: 2") && out.contains("by Ann") && out.contains("Hello"),
         "{out}"
     );
+    let line = |id: &str| {
+        out.lines()
+            .find(|l| l.starts_with(&format!("--- comment {id} ")))
+            .unwrap_or("")
+    };
+    assert!(line("8").contains("reply to 7"), "{out}");
+    assert!(!line("7").contains("reply to"), "{out}");
 }
 
 #[test]

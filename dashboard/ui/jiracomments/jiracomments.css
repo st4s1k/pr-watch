@@ -4,6 +4,8 @@
 @layer components {
   .jcthread { display: flex; flex-direction: column; gap: 10px; }
   .jcthread > b { font-size: var(--size-small); font-weight: 650; color: var(--title); }
+  .jcreplies { display: flex; flex-direction: column; gap: 10px; margin-left: var(--space-s); padding-left: var(--space-m);
+    border-left: 1px solid var(--line); }
   .jcwait, .jcnone, .jcfail { margin: 0; padding: 4px 0; font-size: var(--size-small); }
   .jcwait, .jcnone { color: var(--muted); }
   .jcfail { color: var(--red); font-weight: 600; }

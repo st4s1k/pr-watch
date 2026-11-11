@@ -89,13 +89,15 @@ const myTickets = (() => {
   const choose = (key, onAct) => (d, n) => press(key, "choose", onAct, {id: d.id, question: d.n, choice: n})();
   const yours = r => ({dataset: {term: r.key, ticket: r.key, mine: "1", title: `${r.key}: your session on it`},
     textContent: "Open terminal"});                     // Open terminal's button, for your session on the ticket
-  // the ⋯ menu: the row's items on the Mac, and Stages (narrow: only where the row hides its button, ui/mytickets.css)
+  // the ⋯ menu: the row's items on the Mac, Expand (the whole ticket in a dialog, ui/ticketside/: for a window that hides the side
+  // column) and Stages (narrow: only where the row hides its button, ui/mytickets.css)
+  const EXPAND = {label: "Expand", act: "expand"};
   const STEPS = {label: "Stages", act: "steps", narrow: true};
   const menu = (r, t) => {
-    const items = [...(t.local ? r.menu || [] : []), ...(r.map ? [STEPS] : [])];
-    const only = items.length === 1 && r.map;
-    return items.length > 0 && html`<${ticketMenu.TicketMenu} k=${r.key} items=${items} extra=${only ? "tknarrowonly" : undefined}
-      onPick=${act => act === "steps" ? document.querySelector(`[data-map="${stateMap.ticketKey(r.key)}"]`).click()
+    const items = [...(t.local ? r.menu || [] : []), EXPAND, ...(r.map ? [STEPS] : [])];
+    return html`<${ticketMenu.TicketMenu} k=${r.key} items=${items}
+      onPick=${act => act === "expand" ? ticketSide.expand(r.key, document.querySelector(`.cbmorebtn[aria-label="More for ${r.key}"]`))
+        : act === "steps" ? document.querySelector(`[data-map="${stateMap.ticketKey(r.key)}"]`).click()
         : act === "term" ? t.onTerm(yours(r)) : press(r.key, act, t.onAct, undefined, () => t.onTerm(yours(r)))()}/>`;
   };
   // the row's right end, three columns that stay where they are (ui/mytickets.css): "My PRs" (a ticket whose session runs; the

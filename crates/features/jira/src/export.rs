@@ -238,11 +238,15 @@ pub fn text(state_dir: &Path, keys: &[&str]) -> Reply {
             .into_iter()
             .flatten()
         {
+            let reply = crate::parent_of(comment)
+                .map(|parent| format!(", reply to {parent}"))
+                .unwrap_or_default();
             out.push_str(&format!(
-                "--- comment {} by {} {}\n{}\n",
+                "--- comment {} by {} {}{}\n{}\n",
                 comment["id"].as_str().unwrap_or(""),
                 comment["author"]["displayName"].as_str().unwrap_or(""),
                 comment["created"].as_str().unwrap_or(""),
+                reply,
                 clip(adf::plain(&comment["body"]).trim(), 2000)
             ));
         }

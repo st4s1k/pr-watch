@@ -23,6 +23,15 @@ pub fn comments(jira: &Jira, key: &str) -> Result<Vec<Value>, Fail> {
     }
 }
 
+/// The id of the comment this one replies to (Jira's `parentId`, a string or a number); none for a first comment.
+pub fn parent_of(comment: &Value) -> Option<String> {
+    match &comment["parentId"] {
+        Value::String(id) if !id.is_empty() => Some(id.clone()),
+        Value::Number(id) => Some(id.to_string()),
+        _ => None,
+    }
+}
+
 /// The comment's plain text when it is a status comment, with no markup stars.
 pub fn status_text(comment: &Value) -> Option<String> {
     let text = plain(&comment["body"]).replace('*', "");

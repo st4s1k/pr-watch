@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The whole ticket opens in a dialog, and comment replies show as threads
+
+- **Added** **Expand**, in My tickets' side column head and in a row's ⋯ menu, opens the whole ticket in a big dialog.
+  The column and the chat stay behind it. The **×**, `Esc` or a press on the dim area close it.
+- **Changed** A Jira reply sits indented under its thread's first comment, in the side column and in the dialog.
+  A reply whose first comment was deleted shows as a comment of its own.
+- **Changed** `prw jira text` ends a reply's comment line with `reply to <id>`.
+
 ## v1.352.0 · 2026-11-11
 
 ### A teammate's PR can be moved to Quiet by hand

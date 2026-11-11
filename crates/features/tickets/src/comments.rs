@@ -33,7 +33,7 @@ fn valid(key: &str) -> bool {
 }
 
 /// (status, answer) of GET /api/tickets/comments?key=: {"ok": true, "rows"}, each {"key", "id", "who", "when", "body",
-/// "url"}; {"ok": false, "message"} when Jira cannot be read; 400 for no Jira key.
+/// "url"} (a reply also "parent", the id it replies to); {"ok": false, "message"} when Jira cannot be read; 400 for no Jira key.
 pub fn listed(state_dir: &std::path::Path, conn: &Connection, key: &str) -> (u16, Value) {
     if !valid(key) {
         return (
@@ -50,18 +50,12 @@ pub fn listed(state_dir: &std::path::Path, conn: &Connection, key: &str) -> (u16
             )
         }
     };
-    let mut rows: Vec<(String, Value)> = Vec::new();
+    let mut rows: Vec<Value> = Vec::new();
     for one in keys_of(&read::kept(conn), key) {
         match prw_jira::comments(&jira, &one) {
             Ok(found) => {
                 for comment in found {
-                    let created = comment["created"].as_str().unwrap_or("").to_string();
-                    let id = comment["id"].as_str().unwrap_or("");
-                    let row = json!({"key": one, "id": id,
-                        "who": comment["author"]["displayName"].as_str().unwrap_or("Someone"),
-                        "full": created, "ago": "", "body": comment["body"],
-                        "url": format!("{}/browse/{one}?focusedCommentId={id}", jira.site())});
-                    rows.push((created, row));
+                    rows.push(row(jira.site(), &one, &comment));
                 }
             }
             Err(fail) => {
@@ -72,9 +66,34 @@ pub fn listed(state_dir: &std::path::Path, conn: &Connection, key: &str) -> (u16
             }
         }
     }
-    rows.sort_by(|a, b| a.0.cmp(&b.0));
-    (
-        200,
-        json!({"ok": true, "rows": rows.into_iter().map(|(_, row)| row).collect::<Vec<_>>()}),
-    )
+    rows.sort_by(|a, b| a["full"].as_str().cmp(&b["full"].as_str()));
+    (200, json!({"ok": true, "rows": rows}))
+}
+
+/// One comment of `key` as a row; `parent` (the id it replies to) only on a reply.
+fn row(site: &str, key: &str, comment: &Value) -> Value {
+    let id = comment["id"].as_str().unwrap_or("");
+    let mut row = json!({"key": key, "id": id,
+        "who": comment["author"]["displayName"].as_str().unwrap_or("Someone"),
+        "full": comment["created"].as_str().unwrap_or(""), "ago": "", "body": comment["body"],
+        "url": format!("{site}/browse/{key}?focusedCommentId={id}")});
+    if let Some(parent) = prw_jira::parent_of(comment) {
+        row["parent"] = json!(parent);
+    }
+    row
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_reply_carries_its_parent_and_a_first_comment_none() {
+        let reply = row("https://j", "A-1", &json!({"id": "8", "parentId": "7"}));
+        assert_eq!(reply["parent"], "7");
+        let numeric = row("https://j", "A-1", &json!({"id": "8", "parentId": 7}));
+        assert_eq!(numeric["parent"], "7");
+        let first = row("https://j", "A-1", &json!({"id": "7"}));
+        assert!(first.get("parent").is_none());
+    }
 }

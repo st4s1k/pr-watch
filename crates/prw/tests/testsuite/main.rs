@@ -116,6 +116,7 @@ mod push_refused;
 mod pushes;
 mod python_gone;
 mod read_pr_head;
+mod read_repo_name;
 mod read_usage;
 mod rebase_own_session;
 mod rebase_unsaved;

@@ -57,6 +57,15 @@ pub fn watched(state_dir: &Path) -> Vec<Repo> {
 }
 
 impl Repo {
+    /// What `gh -R` takes: `host/owner/repo` on an Enterprise host, `owner/repo` on github.com.
+    pub fn gh_arg(&self) -> String {
+        if self.host.is_empty() || self.host == "github.com" {
+            self.repo.clone()
+        } else {
+            format!("{}/{}", self.host, self.repo)
+        }
+    }
+
     /// Your folder of it: the one set with the repo (`~` is your home), else `~/Workspace/<name>`; none when it is not
     /// there.
     pub fn your_folder(&self) -> Option<std::path::PathBuf> {
@@ -415,4 +424,21 @@ pub fn put(state_dir: &Path, path: &[&str], value: serde_json::Value) -> Result<
     fs::write(&temp, format!("{text}\n"))
         .and_then(|()| fs::rename(&temp, &file))
         .map_err(|why| format!("{} is not saved: {why}", file.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Repo;
+
+    #[test]
+    fn gh_takes_the_enterprise_host_before_the_name_but_not_github_com() {
+        assert_eq!(
+            Repo::at("ghe.acme.test", "acme/orders").gh_arg(),
+            "ghe.acme.test/acme/orders"
+        );
+        assert_eq!(
+            Repo::at("github.com", "acme/orders").gh_arg(),
+            "acme/orders"
+        );
+    }
 }

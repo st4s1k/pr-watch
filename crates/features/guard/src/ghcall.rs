@@ -81,6 +81,21 @@ fn api(args: &[String]) -> Result<(), String> {
     }
 }
 
+/// Where a watched repo's full name is read, said to the kinds that hold `prw read log`: a session that had to guess
+/// the name searched GitHub for it and read another repo (2026-11-11).
+fn full_name_hint(limits: &Limits) -> &'static str {
+    let reads_log = limits
+        .spec
+        .words
+        .iter()
+        .any(|word| word.name == "read" && word.forms.contains(&"log"));
+    if reads_log {
+        ". A watched repo's full name, for `-R` and `gh api`, is the first line of `prw read log <repo>`"
+    } else {
+        ""
+    }
+}
+
 pub fn check(args: &[String], limits: &Limits) -> Result<(), String> {
     let line = args
         .iter()
@@ -101,8 +116,9 @@ pub fn check(args: &[String], limits: &Limits) -> Result<(), String> {
         .any(|read| line == *read || (*read == "api" && line.starts_with("api")));
     if !allowed {
         return Err(format!(
-            "gh {line} is not one of your reads. You may run: gh {}",
-            limits.spec.gh.join(", gh ")
+            "gh {line} is not one of your reads. You may run: gh {}{}",
+            limits.spec.gh.join(", gh "),
+            full_name_hint(limits)
         ));
     }
     if opens_page(&line, args.get(2..).unwrap_or_default()) {

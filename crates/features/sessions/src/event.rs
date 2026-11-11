@@ -6,6 +6,7 @@ use std::path::Path;
 use prw_core::{clock, paths, store};
 use serde_json::Value;
 
+use crate::images::Images;
 use crate::record::{self, Change, Record};
 use crate::{did, end, launch, story, worked};
 
@@ -134,6 +135,7 @@ fn ended(
     };
     if record::done_since(conn, session)? || session.restarted {
         worked::log(conn, state_dir, session, None);
+        Images::of(state_dir).prune();
         let over = Change {
             state: Some("ended"),
             ..gone

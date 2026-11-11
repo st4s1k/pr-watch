@@ -2566,7 +2566,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   every other (`startguard.js`): an error before the page's first data, or none 10 s after it first shows, puts "The
   page could not start: …" with Reload over the grey cards and one record in Errors. The app's window loads a page
   with no first data after 15 s once more from server.py's address, then says what is wrong itself (Reload, Open
-  Errors). The server looks at its code on disk every 15 s and restarts when it changed (no page needed; phone access
+  Errors). Both counts run only while the page shows: a window that is closed, minimised or covered by other windows
+  does not show (2026-11-11). A page with no first data keeps reading every 2 s, hidden or not. The server looks at its code on disk every 15 s and restarts when it changed (no page needed; phone access
   does not stop it); a start reuses a running dashboard only when it runs the code on disk, else stops it and takes
   its port.
   Why: the maintainer, on a grey window with "…" in the chip: "wtf is happening", "there should be something

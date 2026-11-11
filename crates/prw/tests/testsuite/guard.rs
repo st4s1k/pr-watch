@@ -875,3 +875,37 @@ fn a_fix_sessions_old_word_passes_the_guard_so_prw_names_the_new_one() {
     );
     assert_eq!(refusal_records(&s), 2);
 }
+
+/// A step kept off on purpose is no gap in the list: info, nothing to add. A step the list lacks stays a warning.
+#[test]
+fn a_refused_git_grep_is_info_with_nothing_to_add_and_a_step_the_list_lacks_a_warning() {
+    let (s, folder) = world();
+    let conflict = limits("conflict", &folder, &[]);
+    let record_of = |step: &str| {
+        let listed = s.prw(&["errors", "--json"]).json();
+        let records = listed["errors"].as_array().expect("the records").clone();
+        let found = records.into_iter().find(|record| {
+            record["message"]
+                .as_str()
+                .is_some_and(|message| message.contains(step))
+        });
+        found.unwrap_or_else(|| panic!("no record of {step}"))
+    };
+
+    let grep = bash(&s, &conflict, &folder, r#"git grep -l -i "x" -- "*.java""#);
+    assert!(refused(&grep), "{}", grep.err);
+    assert!(grep.err.contains("Grep tool"), "{}", grep.err);
+    assert!(!grep.err.contains("PR Watch does git grep"), "{}", grep.err);
+    let kept_off = record_of("git grep");
+    assert_eq!(kept_off["severity"], "info", "{kept_off}");
+    let hint = kept_off["fixHint"].as_str().unwrap_or_default();
+    assert!(hint.contains("nothing is to add"), "{hint}");
+    assert!(hint.contains("Grep tool"), "{hint}");
+
+    let stash = bash(&s, &conflict, &folder, "git stash");
+    assert!(refused(&stash), "{}", stash.err);
+    let gap = record_of("git stash");
+    assert_eq!(gap["severity"], "warning", "{gap}");
+    let hint = gap["fixHint"].as_str().unwrap_or_default();
+    assert!(hint.contains("lacks it"), "{hint}");
+}

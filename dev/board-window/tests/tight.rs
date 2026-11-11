@@ -27,12 +27,12 @@ fn notifications_is_not_drawn_with_nothing_new_and_errors_moves_up() {
         "Notifications is drawn with nothing new"
     );
     assert!(h.query_by_label("fold Notifications").is_none());
-    let (runners, errors) = (card(&h, "RUNNERS").frame, card(&h, "ERRORS").frame);
+    let (runners, errors) = (card(&h, "JOBS").frame, card(&h, "ERRORS").frame); // the top ends with the Jobs card
     let callout = h.query_by_label("Builds wait for room").map_or(0.0, |c| c.rect().max.y);
     // the air over and under the line between them, 13 pt and a spacing: less than a card in between would take
     assert!(
         errors.min.y - runners.max.y.max(callout) < 20.0,
-        "Errors is not right under the top: {} under Runners",
+        "Errors is not right under the top: {} under Jobs",
         errors.min.y - runners.max.y.max(callout)
     );
     // with something new it is there, as wide as the cards under it

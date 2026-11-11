@@ -640,12 +640,6 @@ impl Subtask {
                 format!("PR #{}", l.number)
             }
         });
-        let group_of = |tone: Tone| match tone {
-            Tone::Red => "needs you",
-            Tone::Blue => "running",
-            Tone::Green => "approved",
-            Tone::Amber | Tone::Dim => "waiting",
-        };
         let s = |group: &str, tone: Tone, words: &str, brief: &str| {
             (
                 group.to_string(),
@@ -655,7 +649,7 @@ impl Subtask {
             )
         };
         let (group, tone, words, brief) = if let Some((word, tone, _)) = &main_status {
-            s(group_of(*tone), *tone, &format!("{word} · {prs}"), word)
+            s(tone.group(), *tone, &format!("{word} · {prs}"), word)
         } else if merged && !follows.is_empty() {
             s(
                 "waiting",

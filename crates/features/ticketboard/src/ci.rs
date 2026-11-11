@@ -109,6 +109,24 @@ impl CiState {
     }
 }
 
+/// What each of gh's check buckets counts as.
+const BUCKET_STATES: [(&str, CiState); 4] = [
+    ("pass", CiState::Passed),
+    ("skipping", CiState::Passed),
+    ("pending", CiState::Running),
+    ("fail", CiState::Failed),
+];
+
+/// The conclusions of a finished workflow run that count as passed.
+const PASSING_CONCLUSIONS: [&str; 3] = ["success", "skipped", "neutral"];
+
+fn bucket_state(bucket: &str) -> Option<CiState> {
+    BUCKET_STATES
+        .iter()
+        .find(|(b, _)| *b == bucket)
+        .map(|(_, s)| *s)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ci {
     pub state: CiState,
@@ -134,16 +152,15 @@ impl Ci {
             required
         };
         for c in counted {
-            let bucket = c.bucket.as_str();
-            match bucket {
-                "pass" | "skipping" => passed += 1,
-                "pending" => running += 1,
-                "fail" => {
-                    // 'cancel' is a check a newer push replaced, not a failure
+            // 'cancel' is a check a newer push replaced, not a failure: it has no state
+            match bucket_state(&c.bucket) {
+                Some(CiState::Passed) => passed += 1,
+                Some(CiState::Running) => running += 1,
+                Some(CiState::Failed) => {
                     failed += 1;
                     failed_names.push(c.name.clone());
                 }
-                _ => {}
+                None => {}
             }
         }
         let mut run_id: Option<u64> = None;
@@ -159,7 +176,7 @@ impl Ci {
             run_id = run_id.filter(|id| *id != 0).or(r.id);
             if r.status != "completed" {
                 running += 1;
-            } else if matches!(r.conclusion.as_str(), "success" | "skipped" | "neutral") {
+            } else if PASSING_CONCLUSIONS.contains(&&*r.conclusion) {
                 passed += 1;
             } else if r.conclusion != "cancelled" {
                 failed += 1;

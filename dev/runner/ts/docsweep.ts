@@ -3,18 +3,21 @@
 // (pr-watch-docs-sweep) that reads what shipped since the last sweep (CHANGELOG.md, the releases' items) and checks the
 // pages those touch; once a week every page. Each page that no longer matches the app becomes one S · docs item, its
 // pictures listed for re-shooting (run-queue.sh docsweep queue, after the session, through queue-add:
-// runner/ts/tools/docsweep.mjs); only the dev pages of DEV_PAGES are swept (the maintainer, 2026-10-27), their item in
+// board-window/src/cmds/docsweep/); only the dev pages of DEV_PAGES are swept (the maintainer, 2026-10-27), their item in
 // the tools lane; the session changes nothing itself. No release since the last sweep: no session. A session that did
 // not end READY: the next sweep starts from the same release again. state/.docswept (when the last one began),
 // state/.docswept-all (the last that read every page), state/docsweep.json (the dev board's Jobs table).
 // Pure: the world comes in as a SweepWorld or DocsLookWorld, the real one in docsweepworld.mjs and watchworld.mjs.
 import type { ControlWorld } from './control.ts'
-import { DEV_PAGES } from './docsitem.ts'
 import type { SessionEnd } from './session.ts'
 
 export const DAY = 24 * 3600                        // seconds between two sweeps
 export const WEEK = 7 * DAY                         // seconds between two sweeps of every page
 export const DOCS_SWEEP = 'pr-watch-docs-sweep'     // the tmux session of the docs sweep
+
+// The dev pages the sweep also checks (the maintainer, 2026-10-27); every other page under dev/ stays out.
+// board-window/src/cmds/docsweep/item.rs holds the same list for the queue item: change both or neither
+export const DEV_PAGES = ['dev/README.md', 'dev/specs/devboard.md', 'dev/specs/model-effort-tree.md', 'dev/runner/charter.md']
 
 export type Releases = { from: string; upto: string }   // the newest release at the last sweep and now ('' none)
 

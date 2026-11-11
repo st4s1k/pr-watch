@@ -14,7 +14,7 @@ pub(crate) fn no_dots(text: &str) -> String {
 }
 
 /// The bold title an old .item file starts with, its words on one line; "" when it never closes (item.ts's titleOf)
-pub(super) fn title_of_text(text: &str) -> String {
+pub(crate) fn title_of_text(text: &str) -> String {
     let one = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let one = one.strip_prefix("- ").map(str::to_string).or_else(|| {
         let digits = one.chars().take_while(char::is_ascii_digit).count();

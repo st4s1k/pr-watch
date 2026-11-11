@@ -2,8 +2,8 @@
 // (pair.rs), the worktree of branch `queue` and git on it (git.rs), the moves (moves.rs), the verbs that make an item from text
 // (text.rs reads the old text; edits.rs: replace, fold, parkinbox; add.rs: a new item and its place), the checks of a new item's text
 // (checks.rs, scrub.rs), the inbox (inbox.rs), and the sync of files written by hand (sync.rs). The folder is dev/queue, the
-// worktree of a branch of its own; every change is one commit there, pushed at once. Node still writes the same folder for the
-// groom, so both keep the one lock state/queue-folder.lock.d (cmds/queuedir.rs).
+// worktree of a branch of its own; every change is one commit there, pushed at once. Every writer (queuedir, queue-add, the
+// groom's verbs) takes the one lock state/queue-folder.lock.d; node only reads the folder now, and its tests still add to it.
 pub mod add;
 pub mod checks;
 pub mod edits;
@@ -75,4 +75,9 @@ pub fn by() -> String {
 /// This Mac's time as "YYYY-MM-DD HH:MM"
 pub fn now() -> String {
     jiff::Zoned::now().strftime("%Y-%m-%d %H:%M").to_string()
+}
+
+/// This Mac's time as "YYYY-MM-DDTHH:MM:SS", as the records of state/ hold a time
+pub fn iso_now() -> String {
+    jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string()
 }

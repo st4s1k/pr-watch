@@ -1,5 +1,5 @@
 //! Your session that holds a PR (`prw_sessions::owner::holder`) is told what waits on it, each item once by its own id,
-//! with the words to answer. An item told and not answered (`prw ack`, `prw not-mine` or a reply) in 10 minutes lets the
+//! with the words to answer. An item told and not answered (`prw ack` or `prw settled`) in 10 minutes lets the
 //! fix session take the PR, never while your session waits at a prompt: it cannot answer before you do.
 use std::path::Path;
 
@@ -20,7 +20,7 @@ const WAIT: i64 = 10 * 60;
 pub const TOLD: &str = "holdtold";
 /// When the PR was first seen held by a session of yours (key: the PR).
 pub const SINCE: &str = autofix::HELD_SINCE;
-const ANSWER: &str = " Answer within 10 minutes, one command each: `prw ack`, `prw not-mine \"<why>\"` or `prw reply`. \
+const ANSWER: &str = " Answer within 10 minutes, one command each: `prw ack`, or `prw settled <repo> <pr> <id> <outcome>` (fixed, no-code, no-change, not-mine). \
 No answer, and PR Watch's own session takes the PR.";
 
 fn at(conn: &Connection, kind: &str, key: &str) -> Option<i64> {

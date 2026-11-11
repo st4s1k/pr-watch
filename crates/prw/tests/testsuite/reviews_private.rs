@@ -310,7 +310,9 @@ fn reviews_part_three_the_private_review_of_your_own_pr() {
     one_line(&prw(
         &w,
         T3,
-        &["reply", "orders", "167", F1, "Renamed.", "--folder", folder],
+        &[
+            "settled", "orders", "167", F1, "fixed", "Renamed.", "--folder", folder,
+        ],
     ));
     let staged = prw(&w, T3, &["fixes-staged", "orders", "167", "--json"]);
     assert_eq!(staged.code, 0, "{}", staged.err);

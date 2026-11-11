@@ -83,8 +83,7 @@ fn each_new_comment_goes_to_the_session_that_holds_the_pr_once_with_the_words_to
         "why?".into(),
         "and this?".into(),
         "prw ack".into(),
-        "prw not-mine".into(),
-        "prw reply".into(),
+        "prw settled".into(),
     ] {
         assert!(first[0].contains(&want), "{want}: {}", first[0]);
     }
@@ -137,7 +136,14 @@ fn an_ack_and_a_not_mine_stop_the_clock() {
     let no = at(
         &w,
         T9,
-        &["not-mine", "orders", "167", "the board has it", "t-2"],
+        &[
+            "settled",
+            "orders",
+            "167",
+            "t-2",
+            "not-mine",
+            "the board has it",
+        ],
     );
     assert_eq!(no.code, 0, "{}", no.err);
     check(&w, T10);

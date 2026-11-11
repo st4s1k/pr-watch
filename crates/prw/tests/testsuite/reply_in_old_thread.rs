@@ -89,7 +89,7 @@ fn a_reply_in_an_answered_thread_is_shown_told_once_and_waits_for_a_read() {
     let word = prw(
         &w,
         T10,
-        &["comment", "orders", "167", "t-1", "not changed", "kept"],
+        &["settled", "orders", "167", "t-1", "no-change", "kept"],
     );
     assert_eq!(word.code, 0, "{}", word.err);
     let mine = say(102, "me", "Kept as it is.", "2026-11-02T10:00:00Z");
@@ -146,11 +146,12 @@ fn not_mine_takes_a_comment_id() {
             &w,
             T10,
             &[
-                "not-mine",
+                "settled",
                 "orders",
                 "167",
-                "the ticket's session has it",
                 id,
+                "not-mine",
+                "the ticket's session has it",
             ],
         );
         assert_eq!(run.code, 0, "{}", run.err);

@@ -184,6 +184,7 @@ mod settings_screens;
 mod settings_stylesheet;
 mod settings_tools;
 mod settings_undo_key;
+mod settled;
 mod short_passes;
 mod skills;
 mod status_header;

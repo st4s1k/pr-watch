@@ -117,10 +117,11 @@ fn staged_fixes_wait_for_the_private_review_to_read_them() {
     assert_eq!(w.s.prw(&["ack", "orders", "167", "f1"]).code, 0);
     let folder = stage(&w.s, "fix.txt", "the fix\n");
     let said = w.s.prw(&[
-        "reply",
+        "settled",
         "orders",
         "167",
         "f1",
+        "fixed",
         "Fixed: renamed.",
         "--folder",
         folder.to_str().unwrap(),
@@ -191,8 +192,14 @@ fn a_word_on_a_failing_check_is_kept_for_the_card_and_given_to_no_review() {
         "check",
     ];
     assert_eq!(w.s.prw(&item).code, 0);
-    let said =
-        w.s.prw(&["reply", "orders", "167", "k1", "flaky on CI, run it again"]);
+    let said = w.s.prw(&[
+        "settled",
+        "orders",
+        "167",
+        "k1",
+        "no-change",
+        "flaky on CI, run it again",
+    ]);
     assert_eq!(said.code, 0, "{}", said.err);
     let items = w.s.prw(&["state", "items", "orders#167", "--json"]).json();
     let row = items["items"]

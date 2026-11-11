@@ -1,4 +1,4 @@
-//! What your session said of each teammate's comment (`prw comment`): its word and why, the reply it drafted, when that
+//! What your session said of each teammate's comment (`prw settled`, `prw your-call`): its word and why, the reply it drafted, when that
 //! went up (or got no answer), and the push that carried the fix. The page draws "fixed, pushed abc1234 · replied".
 use prw_core::keep;
 use prw_core::store::Connection;

@@ -30,7 +30,7 @@ pub fn run(
 ) -> Result<Staged, Failure> {
     let nothing = || {
         refused(format!(
-            "nothing is staged in {}: `git add` the fixes first",
+            "nothing is staged in {}: `git add` the fixes first (a fix with no code: `prw settled <id> no-code`)",
             folder.display()
         ))
     };

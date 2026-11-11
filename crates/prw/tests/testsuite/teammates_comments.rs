@@ -117,11 +117,11 @@ fn an_approving_reviews_note_your_session_settled_with_not_changed_is_muted() {
     let server = Server::start(&w.s, &[]);
     assert_eq!(card(&server)["fromReviewers"]["count"], 1);
     let said = w.s.prw(&[
-        "comment",
+        "settled",
         "orders",
         "167",
         "R_9",
-        "not changed",
+        "no-change",
         "the name is fine",
     ]);
     assert_eq!(said.code, 0, "{}{}", said.out, said.err);

@@ -5,7 +5,8 @@
 // Unreleased section: that work ships with the next release. bin/release.sh cuts it in ../pr-watch-work/release. A cut that fails because main moved
 // under it (a push from outside the ship lock, 2026-10-09) is cut again at main's new head. A ticket session that
 // waits for the Mac holds the cut (macwait.ts). Pure: the runner's world comes in as a ReleaseWorld, the real one in
-// shipworld.mjs.
+// shipworld.mjs. The push and the watchdog call this one; `run-queue.sh release` runs Rust's copy
+// (board-window/src/ship/release.rs): change both or neither.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { holdWhile, type MacWaitWorld } from './macwait.ts'
 import { short } from './names.ts'

@@ -1,0 +1,207 @@
+// The release of main's head (src/ship/release.rs, the twin of runner/ts/release.ts) on a made-up world: minor with an **Added**
+// in the Unreleased section, else patch, nothing without that section on top; its queue.log line; cut again when main moved under
+// a cut that failed; a failed cut's log kept; the files a release gives users. The last test runs the real cut on a made-up clone
+// with a release script of its own. They were runner/ts/tests/release.test.mjs,
+// releasetime.test.mjs and the release test of push.test.mjs.
+#[path = "common/queueworld.rs"]
+mod queueworld;
+#[path = "common/shipkit.rs"]
+mod shipkit;
+use prw_dev::ship::macwait::{MacWait, POLL};
+use prw_dev::ship::release::{keep_failed, next_version, release_again, release_cut, ships, RECUTS};
+use prw_dev::ship::world::Real;
+use prw_dev::ship::Lane;
+use shipkit::{kit, log};
+use std::fs;
+use std::path::Path;
+
+const FAILED: &str = "  release v1.3.0 failed (see /t/sessions/release-v1.3.0-failed-1146.log)";
+
+#[test]
+fn next_version_is_the_minor_for_an_added_else_the_patch_and_the_kind_wins() {
+    assert_eq!(next_version("v1.2.3", &log("**Added**\n\n- New.\n"), ""), "v1.3.0");
+    assert_eq!(next_version("v1.2.3", &log("**Fixed**\n\n- A bug.\n"), ""), "v1.2.4"); // an older section's Added counts not
+    assert_eq!(next_version("v1.9.10", &log("**Fixed**\n"), ""), "v1.9.11");
+    assert_eq!(next_version("v1.2.3", &log("**Added**\n"), "patch"), "v1.2.4");
+    assert_eq!(next_version("v1.2.3", &log("**Fixed**\n"), "minor"), "v1.3.0");
+}
+
+#[test]
+fn next_version_is_nothing_with_no_unreleased_section_and_counts_from_zero_with_no_tag() {
+    assert_eq!(next_version("v1.2.3", "# Changelog\n\n## v1.2.3\n\n**Added**\n", ""), "");
+    assert_eq!(next_version("v1.2.3", "", ""), "");
+    assert_eq!(next_version("v1.2.3", "## v1.2.3\n", "minor"), "");
+    assert_eq!(next_version("", &log("**Added**\n"), ""), "v0.1.0");
+}
+
+#[test]
+fn a_cut_is_fetched_cut_and_said() {
+    let mut w = kit();
+    release_cut(&mut w);
+    assert_eq!(w.steps, ["fetch", "cut v1.3.0 at main0"]);
+    assert_eq!(w.said, ["  released v1.3.0"]);
+}
+
+#[test]
+fn a_failed_cut_with_main_in_place_is_not_cut_again_and_names_the_kept_log() {
+    let mut w = kit();
+    w.cuts = vec![false];
+    release_cut(&mut w);
+    assert_eq!(w.steps, ["fetch", "cut v1.3.0 at main0", "keep the log of v1.3.0", "fetch"]);
+    assert_eq!(w.said, [FAILED]);
+
+    let mut none = kit();
+    none.changelog = "## v1.2.3\n".into();
+    release_cut(&mut none);
+    assert_eq!(none.steps, ["fetch"]);
+    assert_eq!(none.said, ["  nothing to release: CHANGELOG.md has no Unreleased section (it ships with the next release)"]);
+}
+
+#[test]
+fn only_dev_and_tests_changed_so_nothing_is_cut_and_the_kind_is_dropped() {
+    let mut w = kit();
+    w.kind = "minor".into();
+    w.shipped_files = vec![];
+    release_cut(&mut w);
+    assert_eq!(w.steps, ["fetch"]);
+    assert_eq!(w.said, ["  nothing to release: no file the app ships changed"]);
+    assert_eq!(w.kind, "");
+}
+
+#[test]
+fn a_cut_that_works_clears_the_kind_and_a_failed_one_keeps_it() {
+    let mut w = kit();
+    w.kind = "patch".into();
+    release_cut(&mut w);
+    assert_eq!(w.said.last().map(String::as_str), Some("  released v1.2.4"));
+    assert_eq!(w.kind, "");
+
+    let mut failed = kit();
+    failed.kind = "minor".into();
+    failed.cuts = vec![false];
+    release_cut(&mut failed);
+    assert_eq!(failed.kind, "minor");
+}
+
+#[test]
+fn a_failed_cut_whose_tag_is_out_spends_the_kind() {
+    let mut w = kit();
+    w.kind = "minor".into();
+    w.cuts = vec![false];
+    w.tag_out = true;
+    release_cut(&mut w);
+    assert_eq!(w.kind, "");
+    assert_eq!(w.said, [FAILED]);
+}
+
+#[test]
+fn main_moved_once_so_the_cut_runs_again_at_the_new_head() {
+    let mut w = kit();
+    w.heads = vec!["main0".into(), "main1abcdef".into()];
+    w.cuts = vec![false];
+    w.changelog = log("**Added**\n");
+    w.changelogs = vec![("main0".into(), log("**Fixed**\n"))];
+    release_cut(&mut w);
+    assert_eq!(w.steps, ["fetch", "cut v1.2.4 at main0", "keep the log of v1.2.4", "fetch", "cut v1.3.0 at main1abcdef"]); // its version read there
+    assert_eq!(w.said, ["  main moved during the cut: cut again at main1ab", "  released v1.3.0"]);
+}
+
+#[test]
+fn main_moves_every_time_so_the_cut_runs_again_three_times_at_most() {
+    let mut w = kit();
+    w.heads = ["main0", "main1", "main2", "main3", "main4"].map(String::from).to_vec();
+    w.cuts = vec![false; 4];
+    release_cut(&mut w);
+    assert_eq!(w.steps_of("cut ").len(), RECUTS + 1);
+    let again = |sha: &str| format!("  main moved during the cut: cut again at {sha}");
+    assert_eq!(w.said, [again("main1"), again("main2"), again("main3"), FAILED.to_string()]);
+}
+
+#[test]
+fn a_ticket_session_waits_for_the_mac_so_no_cut_starts_and_the_hold_is_said_once() {
+    let since = jiff::civil::date(2026, 10, 21).at(13, 17, 0, 0).to_zoned(jiff::tz::TimeZone::system()).unwrap().timestamp().as_second();
+    let waits = MacWait { pid: 4242, since: Some(since as f64), folder: "/w/ABC-101".into(), key: Some("ABC-101".into()) };
+    let mut w = kit();
+    w.macs = vec![Ok(vec![waits.clone()]), Ok(vec![waits]), Ok(vec![])];
+    release_cut(&mut w);
+    assert_eq!(w.steps, ["fetch", "cut v1.3.0 at main0"]);
+    assert_eq!(w.slept, [POLL, POLL]);
+    assert_eq!(w.said, ["  holds: ABC-101 waits for the Mac since 13:17", "  goes on: no ticket waits", "  released v1.3.0"]);
+
+    // a read that fails counts as no wait, its reason said once
+    let mut failed = kit();
+    failed.macs = vec![Err("prw is not found".into())];
+    release_cut(&mut failed);
+    assert_eq!(failed.said, ["  mac-waits: prw is not found: the runners go on as before", "  released v1.3.0"]);
+}
+
+#[test]
+fn release_again_holds_the_lock_as_release_again_and_lets_go() {
+    let mut w = kit();
+    release_again(&mut w);
+    assert_eq!(w.steps, ["hold", "fetch", "cut v1.3.0 at main0", "let go"]);
+    assert_eq!(w.holds, [("release again".to_string(), "releases main again".to_string())]);
+}
+
+#[test]
+fn ships_is_false_for_tests_dev_and_plugins_and_true_for_crates_bin_and_skills() {
+    for path in ["tests/looks/a.png", "dev/b.ts", "plugins/x/y.md", "WORK.md", "DECISIONS.md", ".github/workflows/ci.yml", "unknown.txt"] {
+        assert!(!ships(path), "{path}");
+    }
+    for path in ["crates/prw/src/main.rs", "bin/release.sh", "skills-prw/pr-fix/SKILL.md", "README.md", "Cargo.toml", "dashboard/a.js"] {
+        assert!(ships(path), "{path}");
+    }
+    assert!(!ships("Cargo.toml.bak")); // a file's name is the whole path, a folder's ends in "/"
+}
+
+#[test]
+fn keep_failed_keeps_two_failed_logs_of_one_minute_under_two_names() {
+    let sessions = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("releaselog-{}", std::process::id())).join("sessions");
+    let _ = fs::remove_dir_all(&sessions);
+    fs::create_dir_all(&sessions).unwrap();
+    let log = sessions.join("release-v1.3.0.log");
+    let at = jiff::civil::date(2026, 10, 9).at(11, 46, 0, 0).to_zoned(jiff::tz::TimeZone::system()).unwrap().timestamp();
+    fs::write(&log, "main moved\n").unwrap();
+    let kept = keep_failed(&log, at);
+    assert_eq!(kept, sessions.join("release-v1.3.0-failed-1146.log"));
+    fs::write(&log, "released\n").unwrap(); // the next cut of the same version writes its log afresh
+    assert_eq!(fs::read_to_string(&kept).unwrap(), "main moved\n");
+    assert_eq!(keep_failed(&log, at), sessions.join("release-v1.3.0-failed-1146-2.log"));
+    assert_eq!(keep_failed(&log, at), log); // no log written: its own path
+}
+
+/// What bin/release.sh is in the made-up clone: it says its version, its branch and what it was run with; v9.9.9 fails
+const SCRIPT: &str = "#!/bin/sh\necho \"cut $1 on $(git rev-parse --abbrev-ref HEAD)\"\necho \"tests: $RELEASE_TESTS\"\necho \"incremental: $CARGO_INCREMENTAL lane: ${LANE-none} tools: ${PR_WATCH_TOOLS-none}\"\n[ \"$1\" != v9.9.9 ]\n";
+
+#[test]
+fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
+    use prw_dev::ship::World;
+    use std::os::unix::fs::PermissionsExt;
+    let queueworld::World { tmp, origin: _origin, clone, q } = queueworld::world("release-cut");
+    fs::create_dir_all(clone.join("bin")).unwrap();
+    fs::write(clone.join("bin/release.sh"), SCRIPT).unwrap();
+    fs::set_permissions(clone.join("bin/release.sh"), fs::Permissions::from_mode(0o755)).unwrap();
+    queueworld::git(&clone, &["add", "-A"]);
+    queueworld::git(&clone, &["commit", "-q", "-m", "the release script"]);
+    queueworld::git(&clone, &["push", "-q", "origin", "main"]);
+    let sha = queueworld::git(&clone, &["rev-parse", "HEAD"]);
+    let tools = q.tools.clone();
+    std::env::set_var("LANE", "bugs"); // what the runner takes from its environment is not the script's
+    std::env::set_var("PR_WATCH_TOOLS", &tools);
+    let mut w = Real::on(q, Lane::of("bugs", "", "", ""));
+    w.work = tmp.join("work"); // never this Mac's work folders
+    fs::create_dir_all(&w.work).unwrap();
+
+    w.hold("release again", "releases main again");
+    assert!(w.cut("v1.3.0", &sha));
+    assert_eq!(fs::read_to_string(tools.join("state/.ship.lock/for")).unwrap(), "the bug runner: release v1.3.0\n"); // its step now
+    w.let_go();
+    assert!(!tools.join("state/.ship.lock").exists());
+    let said = fs::read_to_string(tools.join("sessions/release-v1.3.0.log")).unwrap();
+    assert_eq!(said, format!("cut v1.3.0 on release-cut\ntests: test \"$(git rev-parse HEAD)\" = {sha}\nincremental: 0 lane: none tools: none\n"));
+    assert_eq!(queueworld::git(&w.work.join("release"), &["rev-parse", "HEAD"]), sha);
+
+    assert!(!w.cut("v9.9.9", &sha)); // the script failed
+    let kept = w.keep_failed("v9.9.9");
+    assert!(kept.contains("/sessions/release-v9.9.9-failed-") && Path::new(&kept).exists(), "{kept}");
+}

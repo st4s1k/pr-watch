@@ -3,6 +3,7 @@
 // no runner starts an item, a session, a check or a release, and the tests job's suite stops. Said in queue.log once
 // per wait: "holds: API-4817 waits for the Mac since 13:17", then "goes on: no ticket waits". A read that
 // fails counts as no wait, its reason said once. Pure: the runner's world comes in as a MacWaitWorld, the real one in macworld.mjs.
+// Rust has a copy for its release (board-window/src/ship/macwait.rs): change both or neither.
 import { hm } from '../../devboard/hooks/reader/clock.ts'
 
 export const POLL = 10                              // seconds between two looks while a ticket session waits

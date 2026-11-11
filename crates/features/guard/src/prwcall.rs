@@ -17,6 +17,9 @@ pub fn check(program: &str, args: &[String], limits: &Limits) -> Result<(), Stri
     if name == "guard" {
         return guard_words(args, limits);
     }
+    if limits.spec.is_retired(name) {
+        return Ok(());
+    }
     let Some(word) = limits.spec.words.iter().find(|word| word.name == name) else {
         return Err(format!(
             "prw {name} is not a word of a {} session. Your words: {}",

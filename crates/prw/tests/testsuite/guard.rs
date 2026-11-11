@@ -827,3 +827,51 @@ fn every_skill_a_shipped_skill_says_to_read_first_is_on_its_kinds_list() {
         }
     }
 }
+
+fn refusal_records(s: &Sandbox) -> usize {
+    let listed = s.prw(&["errors", "--json"]).json();
+    listed["errors"].as_array().map_or(0, Vec::len)
+}
+
+#[test]
+fn a_fix_sessions_old_word_passes_the_guard_so_prw_names_the_new_one() {
+    let (s, folder) = world();
+    let fix = limits("fix", &folder, &[]);
+    let review = limits("review", &folder, &[]);
+    const NEW: &str = "use prw settled <id> <outcome>: fixed, no-code, no-change or not-mine";
+
+    for (old, rest, says) in [
+        (
+            "comment",
+            r#"t1 fixed "Guard added" --reply "Fixed in the next push""#,
+            format!("{NEW}, or prw your-call <id> <why>"),
+        ),
+        ("change-done", r#"h1 "done""#, NEW.to_string()),
+        ("not-mine", r#"t1 "another PR's""#, NEW.to_string()),
+    ] {
+        let call = format!("prw {old} orders 195 {rest}");
+        let passed = bash(&s, &fix, &folder, &call);
+        assert_eq!(passed.code, 0, "{old}: {}", passed.err);
+        let answer = s.prw(&[old, "orders", "195", "t1", "fixed"]);
+        assert_ne!(answer.code, 0, "{old} does nothing");
+        assert_eq!(answer.err.trim(), format!("prw: {says}"), "{old}");
+    }
+    assert_eq!(refusal_records(&s), 0, "an old word leaves no record");
+
+    // a word that was never the kind's is refused as before, with the list and a record
+    let other = bash(&s, &review, &folder, "prw comment orders 195 t1 fixed");
+    assert!(refused(&other), "{}", other.err);
+    assert!(
+        other.err.contains("not a word of a review session"),
+        "{}",
+        other.err
+    );
+    let nonsense = bash(&s, &fix, &folder, "prw nonsense");
+    assert!(refused(&nonsense), "{}", nonsense.err);
+    assert!(
+        nonsense.err.contains("Your words: ack, settled"),
+        "{}",
+        nonsense.err
+    );
+    assert_eq!(refusal_records(&s), 2);
+}

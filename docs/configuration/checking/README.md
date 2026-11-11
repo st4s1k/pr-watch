@@ -10,13 +10,13 @@ interval and the working hours too.
 
 ### Check PRs every
 
-How often the watcher looks at your PRs: new events, whose turn it is. Shorter: you hear sooner. **Manual**: it
-checks only when you press **Check now** (none at login, at install or on Power on), for when you want it quiet
+How often PR Watch looks at GitHub for new PR events, and whose turn it is. Shorter: you hear sooner. **Manual**:
+it checks only when you press **Check now** (none at login, at install or on Power on), for when you want it quiet
 until you ask. The next check starts this long after the last one ended, so checks never overlap. A new value
 applies from the next check.
 
 Key `check_interval`, default `60` (1 min), in seconds; `0` is Manual. Pick a preset (Manual, 1 min to 1 h), one of the last three custom
-values you saved, or type a number in min or h. Rule: at least 30 seconds, or Manual.
+values you saved, or type a number in min or h. Rule: at least half a minute, or Manual.
 
 ### Notifications
 
@@ -33,8 +33,9 @@ Key `notifications.on`, default `true`.
 
 Turn it on when you do not need checks a minute apart at night. Inside the hours: checks with the time between checks above,
 notifications and automatic review. Outside: a slower check (below), no notifications but critical ones, and
-reviews wait for the morning. Off: always working. Whatever you press (Review now, Check now, Approve) runs at
-any hour.
+reviews wait for the morning. Plan by itself and Build by itself wait too. Off: always working. Whatever you press
+(Review now, Check now, Approve) runs at any hour. A window across midnight works (22:00 to 06:00); the same time
+twice means all day.
 
 Key `working_hours.on`, default `false`. A config with hours saved before this switch keeps them on.
 

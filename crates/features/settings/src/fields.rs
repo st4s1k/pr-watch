@@ -111,7 +111,12 @@ pub static FIELDS: [Field; 26] = [
         pattern::LABEL,
         "letters, digits, dots, dashes only",
     ),
-    number("check_interval", 30, true, "at least 30 seconds, or Manual"),
+    number(
+        "check_interval",
+        30,
+        true,
+        "at least half a minute, or Manual",
+    ),
     pat(
         "working_hours.from",
         pattern::HHMM,

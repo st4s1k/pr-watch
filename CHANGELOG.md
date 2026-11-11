@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Settings › General reads right on a phone and says when a look was not kept
+- **Fixed** On a phone, each field's name on every Settings page stands above its control. Under 700 px the name
+  had no room and sat on the control.
+- **Fixed** Reduce animations shows ticked when you set nothing and macOS has Reduce motion on. It showed unticked
+  while the pages already followed macOS.
+- **Fixed** A Theme or Reduce animations pick that PR Watch did not keep says so in red under it. It said nothing,
+  and a reload brought the old look back.
+- **Changed** General's help lines say "the dashboard" or "every page", never "this page". Theme's help says a pick
+  applies at once, with no Save.
+
 ## v1.357.2 · 2026-11-11
 
 ### A session may run `prw guard words` for its own kind

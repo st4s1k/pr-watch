@@ -222,6 +222,8 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
         },
         "placeholder": if matches!(part.kind, Kind::Text | Kind::Number | Kind::Clock) { placeholder } else { String::new() },
         "rows": if matches!(part.kind, Kind::Lines(Lines::Plain | Lines::Groups)) { (lines + 2).clamp(3, 12) } else { 1 },
+        // a look nothing is kept for: the page follows macOS until a pick
+        "unset": matches!(part.kind, Kind::Look) && ask.doc.get(part.key).is_null(),
     });
     if let Kind::Time(of) = part.kind {
         shown_part["time"] = interval::view(of, &value, ask.custom.of(of));

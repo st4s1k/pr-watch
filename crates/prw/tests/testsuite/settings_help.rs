@@ -176,7 +176,9 @@ fn without_a_known_place_the_tooltip_has_its_words_and_no_dead_more_link() {
     let (_s, server) = started(None);
     let html = server.page("/settings/general").body;
     assert!(
-        tips(&html).contains(&"Your name on this page, and how it looks."),
+        tips(&html).contains(
+            &"Your dashboard's name, how PR Watch looks, and how long merged PRs and logs stay."
+        ),
         "{html}"
     );
     assert!(!html.contains("<a class=\"more\""), "{html}");

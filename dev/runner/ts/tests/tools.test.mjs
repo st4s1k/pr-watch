@@ -27,7 +27,7 @@ test('each tool exports main', () => {
 test('a wrong name says the usage, the tools in it, and exits 2', () => {
   const ran = spawnSync(process.execPath, ['--no-warnings', join(TS, 'cli.mjs'), 'no-such-thing'], { encoding: 'utf8' })
   assert.equal(ran.status, 2)
-  assert.match(ran.stderr, /^usage: run-queue\.sh start/)
+  assert.match(ran.stderr, /^usage: run-queue\.sh stop/)
   assert.match(ran.stderr, /run-queue\.sh help: what each does\n$/)
 })
 

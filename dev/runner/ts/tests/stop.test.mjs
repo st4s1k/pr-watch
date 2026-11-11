@@ -1,8 +1,9 @@
-// Stop and Start (runner/ts/stop.ts) on a made-up world: Stop writes STOPPED and starts its end in its own tmux
+// Stop (runner/ts/stop.ts) on a made-up world: Stop writes STOPPED and starts its end in its own tmux
 // session; After the current items tells each runner to end after its item; a wrong way says how; Stop now waits for a
 // push or a tools merge under way, said once, then every loop ends and only the runners' sessions; After the current
 // items waits for each loop to end by itself; the queue a killed build took is pushed; a build's uncommitted work is
-// kept; the tools' In flight cleared; the lock on origin let go once every loop ended; Start lets an end that runs finish, then the stop and the STOP files go (every Pause stays).
+// kept; the tools' In flight cleared; the lock on origin let go once every loop ended.
+// Start (the end of the stop) runs in Rust: board-window/tests/control.rs.
 // The bash side: stopreal.test.mjs.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
@@ -10,7 +11,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { held } from '../../../devboard/hooks/reader/holds.ts'
 import { holdsOf } from '../control.ts'
-import { endAll, startAgain, stopAll, stopWait, underWay } from '../stop.ts'
+import { endAll, stopAll, stopWait, underWay } from '../stop.ts'
 import { controlWorld, marks } from './controlkit.mjs'
 
 const LOOPS = ['pr-watch-queue', 'pr-watch-bugs', 'pr-watch-testfix', 'pr-watch-tools-runner', 'pr-watch-refactor', 'pr-watch-tests', 'pr-watch-errors',
@@ -119,28 +120,11 @@ test('the end keeps each build folder work and clears the tools In flight', () =
   assert.equal(merged.cleared, 0)                   // merged: it waits for the restart, not built again
 })
 
-test('Start lets an end that runs finish first, then the stop and the STOP files go, every Pause stays', () => {
-  const w = stopWorld({ files: { STOPPED: '2026-10-07T18:02:00 now\nending\n', STOP: '', 'STOP-bugs': '', 'STOP-tools': '',
-    PAUSED: '', 'PAUSED-bugs': '', 'PAUSED-tools': '' } })
-  w.sleep = (s) => {
-    w.slept.push(s)
-    if (w.slept.length === 2) w.append('STOPPED', 'ended 2026-10-07T18:03:00')
-  }
-  startAgain(w)
-  assert.deepEqual(w.slept, [1, 1])
-  assert.deepEqual([marks(w), w.there('STOPPED')], [['PAUSED', 'PAUSED-bugs', 'PAUSED-tools'], false])
-  assert.deepEqual(w.killed, ['pr-watch-stop'])
-  assert.deepEqual(w.said, ['Start pressed: everything starts again'])
-})
-
-test('run-queue.sh stop is Stop after: one state, every runner stopped by you in the holds, Start clears them', () => {
+test('run-queue.sh stop is Stop after: one state, every runner stopped by you in the holds', () => {
   const w = stopWorld()
   stopAll(w, 'after')
   const { holds, stopped } = holdsOf(w)
   assert.deepEqual(Object.keys(holds.stopped).sort(), ['app', 'bugs', 'refactor', 'tests', 'tools'])
   assert.deepEqual(['app', 'bugs', 'tests', 'tools', 'refactor'].map((id) => held(holds, '', id)), Array(5).fill({ held: 'stopped', by: 'you', why: '' }))
   assert.deepEqual(held(holds, stopped, 'errors'), { held: 'stopped', by: 'you', why: '' })   // the loops end with it
-  w.append('STOPPED', 'ended 2026-10-07T18:03:00')
-  startAgain(w)
-  assert.deepEqual([holdsOf(w).holds.stopped, w.there('STOPPED')], [{}, false])
 })

@@ -13,7 +13,13 @@ pub(crate) const REFACTOR: &str = "pr-watch-refactor";
 pub(crate) const REFACTOR2: &str = "pr-watch-refactor-2";
 pub(crate) const TOOLS: &str = "pr-watch-tools-runner";
 pub(crate) const TESTS: &str = "pr-watch-tests";
-const WATCHDOG: &str = "pr-watch-watchdog";
+pub(crate) const BUGS: &str = "pr-watch-bugs";
+pub(crate) const TESTFIX: &str = "pr-watch-testfix";
+pub(crate) const HEALTH: &str = "pr-watch-health";
+pub(crate) const ERRORS: &str = "pr-watch-errors";
+pub(crate) const RESTART: &str = "pr-watch-restart";
+pub(crate) const STOP: &str = "pr-watch-stop";
+pub(crate) const WATCHDOG: &str = "pr-watch-watchdog";
 /// state/.restart-<tmux session>: that runner restarts
 pub(crate) const MARK: &str = ".restart-";
 // No idle sleep while it works (the lid still sleeps); nice: the Mac's own apps come first. No utility QoS clamp (2026-10-06):
@@ -50,6 +56,31 @@ pub(crate) fn tests_command(t: &str) -> String {
     format!("{NICE} {t}/run-queue.sh tests")
 }
 
+/// The watchdog's tmux command: awake while it watches
+fn watchdog_command(t: &str) -> String {
+    format!("{NICE} {t}/run-queue.sh watch")
+}
+
+/// The command of a loop beside the runners: the health check every 30 s (the runners and the dev board read health.json), PR
+/// Watch's new error records triaged, the full suite on each release
+fn loop_command(t: &str, name: &str) -> String {
+    match name {
+        HEALTH => format!("{t}/run-queue.sh health-loop"),
+        ERRORS => format!("nice -n 10 {t}/run-queue.sh errors"),
+        _ => tests_command(t),
+    }
+}
+
+/// That loop started, once (the health loop, the errors loop, the tests job)
+pub(crate) fn start_named(w: &World, name: &str) {
+    start_loop(w, name, &loop_command(&w.tools.display().to_string(), name));
+}
+
+/// The watchdog started, once
+pub(crate) fn start_watchdog(w: &World) {
+    start_loop(w, WATCHDOG, &watchdog_command(&w.tools.display().to_string()));
+}
+
 /// The tests job started, once; a wait of its own (turned off by you) ends
 pub(crate) fn start_loop(w: &World, name: &str, command: &str) {
     set_wait(&w.dir(), key_of(name), "");
@@ -80,18 +111,18 @@ pub(crate) fn builders_of(sessions: &str) -> u32 {
 /// What each Start and Stop switch does: its runner's tmux session and the words it says
 const STARTS: [(&str, &str, &str); 5] = [
     ("start-queue", QUEUE, "the runner runs"),
-    ("start-bugs", "pr-watch-bugs", "the bug runner runs"),
-    ("start-testfix", "pr-watch-testfix", "the tests runner runs"),
+    ("start-bugs", BUGS, "the bug runner runs"),
+    ("start-testfix", TESTFIX, "the tests runner runs"),
     ("start-tools", TOOLS, "the tools runner runs"),
     ("start-refactor", REFACTOR, "the Refactor runner runs"),
 ];
 const STOPS: [(&str, &str, &str); 4] = [
-    ("stop-bugs", "pr-watch-bugs", "the bug runner stops after the item it runs now"),
-    ("stop-testfix", "pr-watch-testfix", "the tests runner stops after the item it runs now"),
+    ("stop-bugs", BUGS, "the bug runner stops after the item it runs now"),
+    ("stop-testfix", TESTFIX, "the tests runner stops after the item it runs now"),
     ("stop-tools", TOOLS, "the tools runner stops after the item it runs now"),
     ("stop-refactor", REFACTOR, "the Refactor runner stops after the item it runs now"),
 ];
-const OFFS: [(&str, &str, &str); 3] = [("stop-tests", TESTS, "the tests job"), ("stop-errors", "pr-watch-errors", "the errors loop"), ("unwatch", WATCHDOG, "the watchdog")];
+const OFFS: [(&str, &str, &str); 3] = [("stop-tests", TESTS, "the tests job"), ("stop-errors", ERRORS, "the errors loop"), ("unwatch", WATCHDOG, "the watchdog")];
 
 /// The tag of a runner's lines in queue.log, by its tmux session
 fn tag_of_tmux(tmux: &str) -> String {
@@ -113,7 +144,7 @@ pub(crate) fn start_one(w: &World, command: &str) -> Told {
 
 /// start-tests (the board's Start on the Tests job card): the tests job runs, whatever turned it off
 pub(crate) fn start_tests(w: &World) -> Told {
-    start_loop(w, TESTS, &tests_command(&w.tools.display().to_string()));
+    start_named(w, TESTS);
     w.say(&format!("tests: started: the tests job runs, {}", w.who()));
     lines(&[format!("the tests job runs: tmux attach -t {TESTS}")])
 }

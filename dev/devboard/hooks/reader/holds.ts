@@ -3,7 +3,7 @@
 // runners, the watchdog and the board ask. Three words: paused (by you, stops now, goes on at Resume), stopped (by you,
 // after this item; by a rule: a restart on new code) and waiting (by a rule, with its reason: the usage gate, the
 // health check, bugs first, the Mac asleep, a loop switched off). The files of before (PAUSED, PAUSED-<lane>, STOP,
-// STOP-<lane>, .off-<tmux>) are still read, for one release (runner/ts/holdmove.mjs moves them). Pure.
+// STOP-<lane>, .off-<tmux>) are still read, for one release (nothing writes them now). Pure.
 import { LANE_IDS, LANE_ROWS, laneBy, type LaneId } from './lanetable.ts'
 
 export const HOLDS = 'holds.json'                   // in state/

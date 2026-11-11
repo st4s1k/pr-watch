@@ -1,6 +1,6 @@
 // The holds have one writer and one reader (devboard/hooks/reader/holds.ts, runner/ts/control.ts): no other runner or
 // board code names a hold file (PAUSED, STOP, STOPPED, PAUSE-AT, .off-); the old names live in holds.ts (to read),
-// control.ts (to take away) and holdmove.mjs (to move). Walks the .ts, .tsx and .mjs files under runner/ and
+// control.ts (to take away). Walks the .ts, .tsx and .mjs files under runner/ and
 // devboard/hooks/ (not tests/ and node_modules), comment lines left out. Run:
 //   node --no-warnings --test runner/ts/tests/holdfiles.test.mjs
 import assert from 'node:assert/strict'
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 const DEV = fileURLToPath(new URL('../../../', import.meta.url))
 const OLD = /['"`](?:PAUSED|STOP)(?:-[^'"`]*)?['"`]|PAUSED-\$|STOP-\$|PAUSE-AT|\.off-/
 const STOPPED = /['"`]STOPPED['"`]/
-const OWNERS = ['devboard/hooks/reader/holds.ts', 'runner/ts/control.ts', 'runner/ts/holdmove.mjs', 'runner/ts/laneids.mjs', 'runner/ts/lanerefactor.mjs']   // they may name the old files (laneids.mjs gives them the ids first)
+const OWNERS = ['devboard/hooks/reader/holds.ts', 'runner/ts/control.ts']   // they may name the old files
 const code = (line) => line.replace(/\s\/\/ .*$/, '')
 const comment = (line) => /^(\/\/|#|\*)/.test(line.trim())
 
@@ -37,7 +37,7 @@ const found = (rule, except) => {
   return lines
 }
 
-test('no code but holds.ts, control.ts, holdmove.mjs, laneids.mjs and lanerefactor.mjs names an old hold file', () => {
+test('no code but holds.ts and control.ts name an old hold file', () => {
   assert.deepEqual(found(OLD, OWNERS), [])
 })
 

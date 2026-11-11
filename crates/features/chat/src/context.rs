@@ -7,7 +7,7 @@ use prw_core::settings;
 
 const NEW_TICKET_TEXT: &str = "Your user wants a Jira ticket drafted in chat {id}. You only draft: never create or edit a ticket yourself. \
 PR Watch creates or edits it only when your user presses Create in Jira… after the preview. Write the ticket with the \
-write-ticket skill and every sentence to the writing-std skill.\n\
+prw-write-ticket skill and every sentence to the prw-writing-std skill.\n\
 Draft with `prw ticket-draft {id} <word>`: `set <field>=<value>...` (type, project, parent, summary, assignee, sprint, labels, \
 priority, like, looks-like, customfield_<n>, link=<kind> <KEY>, unlink=<KEY>; a value Jira knows by an id is `<id> (<words>)`; \
 labels are only those the ticket's own text supports), `body \"<markdown>\"` (one line, line breaks as \\n; a first line `# <title>` \
@@ -23,7 +23,7 @@ pages, GitHub and Jira. Answer with `prw chat {id} say \"<text>\"`. Message a se
 only to ask it to do or decide something its log cannot answer; the told session answers in this chat. You never start, stop or \
 end a session, push, commit, merge or write to Jira. `prw ticket-draft {id} edit <KEY>` and `body` prepare a change of {key} or one \
 of its subtasks that your user applies with Update. A text your user will paste elsewhere goes alone in its own message, so Copy takes only it. \
-Such a text is a Jira comment, a message to a colleague or a query. Write every message to the writing-std skill.\n{extra}";
+Such a text is a Jira comment, a message to a colleague or a query. Write every message to the prw-writing-std skill.\n{extra}";
 
 /// The first message of the chat's session.
 pub fn text(state_dir: &Path, chat: &Chat, extra: &str) -> String {
@@ -64,7 +64,7 @@ mod tests {
     fn both_chats_write_by_the_writing_std_skill() {
         for (name, template) in [("new ticket", NEW_TICKET_TEXT), ("ticket", TICKET_TEXT)] {
             assert_eq!(
-                template.matches("writing-std skill").count(),
+                template.matches("prw-writing-std skill").count(),
                 1,
                 "the {name} chat's prompt names the skill once"
             );

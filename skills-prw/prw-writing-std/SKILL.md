@@ -1,8 +1,6 @@
 ---
-name: writing-std
-description: 'The writing standard for every text people read: messages, Jira and PR comments, PR descriptions, tickets, docs, screen text.'
-when_to_use: '"write a jira comment", "write a message for the architect", "make it simple", "explain it out of context", "write the PR description", "the docs", "the screen text", "rewrite this plainly", `/writing-std <file>`.'
-argument-hint: [topic or file]
+name: prw-writing-std
+description: 'The writing standard for every text people read: messages, Jira and PR comments, PR descriptions, tickets, docs, screen text. Loaded by your own writing-std, or by PR Watch''s sessions directly.'
 metadata:
   skill-docs-version: "8"
 ---
@@ -139,11 +137,11 @@ A reviewer reads it in one minute. Use these five parts, in this order, each a h
    cannot be undone (a migration, a deleted field). A revert undoes a two-way door.
 5. **Verification.** The test that failed before the change and passes now, and how you ran it.
 
-Link logs, never paste them. `pr-implement` uses this body for every PR it opens.
+Link logs, never paste them. `prw-pr-implement` uses this body for every PR it opens.
 
 ## Questions for others
 
-For an architect, a business analyst or any person who must answer. Pattern from Pocock's grilling, as `pr-implement`'s
+For an architect, a business analyst or any person who must answer. Pattern from Pocock's grilling, as `prw-pr-implement`'s
 question round has it.
 
 - Put the most important question first.

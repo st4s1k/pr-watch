@@ -22,7 +22,7 @@ pub fn commands(word: &Word) -> Vec<String> {
         .collect()
 }
 
-/// The name a session calls a skill by: Claude Code names a session-only skill after its plugin (`prw:pr-fix`), and a
+/// The name a session calls a skill by: Claude Code names a session-only skill after its plugin (`prw:prw-pr-fix`), and a
 /// permission rule matches only that name. A skill of the user's own keeps its bare name.
 pub fn skill_name(skill: &str) -> String {
     if paths::SESSION_ONLY.contains(&skill) {
@@ -30,6 +30,18 @@ pub fn skill_name(skill: &str) -> String {
     } else {
         skill.to_string()
     }
+}
+
+/// The names a session may call a skill by: `skill_name`, and for a shipped `prw-` skill that is not session-only also
+/// the plain name, the user's own small skill that loads it.
+pub fn names(skill: &str) -> Vec<String> {
+    let mut names = vec![skill_name(skill)];
+    if let Some(plain) = skill.strip_prefix("prw-") {
+        if !paths::SESSION_ONLY.contains(&skill) {
+            names.push(plain.to_string());
+        }
+    }
+    names
 }
 
 /// The permission rules of a kind's launch.
@@ -57,7 +69,8 @@ pub fn permissions(kind: Kind) -> Vec<String> {
     rules.extend(
         spec.skills
             .iter()
-            .map(|skill| format!("Skill({})", skill_name(skill))),
+            .flat_map(|skill| names(skill))
+            .map(|name| format!("Skill({name})")),
     );
     rules.extend(
         spec.web
@@ -85,7 +98,7 @@ pub fn table(kind: Kind) -> Value {
     json!({
         "kind": kind.word(),
         "words": spec.words.iter().map(|w| json!({"name": w.name, "forms": w.forms, "says": w.says})).collect::<Vec<_>>(),
-        "skills": spec.skills.iter().map(|skill| skill_name(skill)).collect::<Vec<_>>(),
+        "skills": spec.skills.iter().flat_map(|skill| names(skill)).collect::<Vec<_>>(),
         "permissions": permissions(kind),
         "block": block(kind),
     })

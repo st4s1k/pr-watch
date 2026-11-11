@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 
 pub(crate) const KINDS: [&str; 3] = ["file", "skill", "text"];
 /// PR Watch's own skill: it always runs, never one of yours.
-pub(crate) const OWN: &str = "pr-implement";
+pub(crate) const OWN: &str = "prw-pr-implement";
 
 pub(crate) fn folder(state_dir: &Path) -> PathBuf {
     state_dir.join("instructions")

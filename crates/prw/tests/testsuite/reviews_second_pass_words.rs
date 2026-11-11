@@ -117,7 +117,7 @@ fn review_now_starts_a_new_session_with_the_whole_prompt_and_full() {
     check(&w, T1);
     assert_eq!(running(&w), ["orders-201-review"]);
     let first = prompt(&w.launches("rev", 1)[0]);
-    assert!(first.contains("Use the pr-review skill"), "{first}");
+    assert!(first.contains("Use the prw-pr-review skill"), "{first}");
     assert!(first.contains("at head h201"), "{first}");
     assert!(
         first.contains("`prw review start-pass orders 201`"),
@@ -144,7 +144,7 @@ fn review_now_starts_a_new_session_with_the_whole_prompt_and_full() {
     assert_eq!(common::flag(args, "--name"), "orders-201-review-2");
     assert_eq!(w.state_of("orders-201-review"), "ended");
     let heard = prompt(&second);
-    assert!(heard.contains("Use the pr-review skill"), "{heard}");
+    assert!(heard.contains("Use the prw-pr-review skill"), "{heard}");
     assert!(
         heard.contains("`prw review start-pass orders 201 --full`"),
         "{heard}"

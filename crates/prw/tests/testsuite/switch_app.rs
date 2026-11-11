@@ -163,7 +163,7 @@ fn the_app_the_script_builds_holds_no_script() {
     for needed in [
         "dashboard/index.html",
         "dashboard/ui/api.js",
-        "skills-prw/pr-review/SKILL.md",
+        "skills-prw/prw-pr-review/SKILL.md",
         "presets/default-presets.json",
         "support.json",
         "CHANGELOG.md",

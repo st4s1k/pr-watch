@@ -1,8 +1,9 @@
 //! The review skills as you use them: a writable copy of each in `<state>/skills/<name>`, linked from
 //! `~/.claude/skills/<name>`, so an edit by you or by any Claude session lands outside the app and stays. The
 //! release's files the copy came from wait in `<state>/skills-base/<name>`: the base an update merges against.
-//! A folder of your own is never replaced unless you say so; a write-ticket you already have stays yours and is used.
-//! The ticket skill is PR Watch's `prw-ticket-workflow`; a `ticket-workflow` of your own is never read, moved or linked.
+//! A folder of your own is never replaced unless you say so. Every skill ships as `prw-<name>`; the plain name is your
+//! own small skill, written once from the release's `THIN-SKILL.example.md` when you have none, and never read, moved,
+//! replaced or removed again (a `ticket-workflow` of your own included).
 //! Four skills (`paths::SESSION_ONLY`) are for the sessions PR Watch starts only: their copy is the same, but their link
 //! is in the plugin folder `<state>/session-skills/skills/<name>`, which those sessions get with `--plugin-dir`.
 use std::fs;
@@ -12,8 +13,22 @@ use prw_core::{claude, clock, paths};
 
 use crate::release;
 
-/// A folder of your own of one of these names stays yours and is used, even with `--force`.
-const KEPT: [&str; 1] = ["write-ticket"];
+/// The skills once shipped under their plain name, now shipped as `prw-<name>`.
+const PREFIXED: [&str; 11] = [
+    "check-reference",
+    "diagnose",
+    "jira-ticket",
+    "pr-check",
+    "pr-conflict",
+    "pr-fix",
+    "pr-implement",
+    "pr-review",
+    "tests",
+    "write-ticket",
+    "writing-std",
+];
+/// The small skill a release offers beside a skill: it loads the shipped one.
+const THIN: &str = "THIN-SKILL.example.md";
 /// Installed only when asked for: asking is the consent.
 pub const OPTIONAL: [&str; 1] = ["prw-ticket-workflow"];
 
@@ -139,12 +154,6 @@ fn move_aside(name: &str, at: &Path) -> Result<PathBuf, String> {
 
 fn install_one(state_dir: &Path, release: &Path, name: &str, ask: &Ask) -> Result<String, String> {
     let (at, now) = (link_path(state_dir, name)?, state(state_dir, name)?);
-    let yours = matches!(now, Link::Folder | Link::Elsewhere(_));
-    if yours && KEPT.contains(&name) {
-        return Ok(format!(
-            "skill {name}: yours, kept and used in place of PR Watch's"
-        ));
-    }
     if matches!(now, Link::Folder) && !ask.force {
         return Ok(format!(
             "skill {name}: {} is a real folder, left alone (use --force to replace it)",
@@ -178,15 +187,54 @@ fn install_one(state_dir: &Path, release: &Path, name: &str, ask: &Ask) -> Resul
         copy_tree(&source, &copy).map_err(fail)?;
         copy_tree(&source, &base_dir(state_dir, name)).map_err(fail)?;
     }
-    if fs::symlink_metadata(&at).is_err() {
-        fs::create_dir_all(at.parent().unwrap_or(&at))
-            .and_then(|()| link(&copy, &at))
-            .map_err(fail)?;
-    }
-    if paths::SESSION_ONLY.contains(&name) {
-        write_plugin(state_dir).map_err(fail)?;
-    }
+    Skill { state_dir, name }.link_copy()?;
+    write_small(release, name).map_err(fail)?;
     Ok(format!("{said}skill {name} installed"))
+}
+
+/// One skill of the state folder.
+struct Skill<'a> {
+    state_dir: &'a Path,
+    name: &'a str,
+}
+
+impl Skill<'_> {
+    /// Its copy linked where it is loaded from, when nothing is there yet; the plugin folder written for a
+    /// session-only skill.
+    fn link_copy(&self) -> Result<(), String> {
+        let name = self.name;
+        let (at, copy) = (
+            link_path(self.state_dir, name)?,
+            copy_dir(self.state_dir, name),
+        );
+        let fail = |why: std::io::Error| format!("skill {name}: not linked: {why}");
+        if fs::symlink_metadata(&at).is_err() {
+            fs::create_dir_all(at.parent().unwrap_or(&at))
+                .and_then(|()| link(&copy, &at))
+                .map_err(fail)?;
+        }
+        if paths::SESSION_ONLY.contains(&name) {
+            write_plugin(self.state_dir).map_err(fail)?;
+        }
+        Ok(())
+    }
+}
+
+/// The small skill of `prw-<plain>`: the release's example, a real folder `~/.claude/skills/<plain>`, written when
+/// nothing is at that name. Yours from then on: an install or an update never touches it again.
+fn write_small(release: &Path, name: &str) -> std::io::Result<()> {
+    let Some(plain) = name.strip_prefix("prw-") else {
+        return Ok(());
+    };
+    let example = release::skills_in(release).join(name).join(THIN);
+    let Some(at) = claude::skills_folder().map(|folder| folder.join(plain)) else {
+        return Ok(());
+    };
+    if !example.is_file() || fs::symlink_metadata(&at).is_ok() {
+        return Ok(());
+    }
+    fs::create_dir_all(&at)?;
+    fs::copy(example, at.join("SKILL.md")).map(|_| ())
 }
 
 /// The plugin folder's description, which Claude Code needs to load its `skills/`; written once.
@@ -203,7 +251,7 @@ fn write_plugin(state_dir: &Path) -> std::io::Result<()> {
 }
 
 /// Skills a release no longer ships: taken out of an install once (their text moved into another skill).
-const RETIRED: [(&str, &str); 1] = [("simple-message", "writing-std")];
+const RETIRED: [(&str, &str); 1] = [("simple-message", "prw-writing-std")];
 
 /// Skills a release renamed (old name, new name): an update carries the old name's merge base to the new name.
 pub const RENAMED: [(&str, &str); 1] = [("ticket-workflow", "prw-ticket-workflow")];
@@ -287,34 +335,61 @@ fn retire_one(
     Ok(Some(said))
 }
 
-/// The link an earlier install made in `~/.claude/skills` for a session-only skill, taken out once. A link to
-/// anything else, and a real folder, are yours; the copy and its edits stay.
-fn unlink_old(state_dir: &Path, name: &str, dry: bool) -> Result<Option<String>, String> {
-    let Some(at) = claude::skills_folder().map(|folder| folder.join(name)) else {
-        return Ok(None);
-    };
-    if fs::read_link(&at).ok() != Some(copy_dir(state_dir, name)) {
-        return Ok(None);
-    }
-    if dry {
-        return Ok(Some(format!(
-            "skill {name}: would be unlinked from ~/.claude/skills (PR Watch's sessions load it)"
-        )));
-    }
-    unlink(&at).map_err(|why| format!("skill {name}: the link is not removed: {why}"))?;
-    Ok(Some(format!(
-        "skill {name}: unlinked from ~/.claude/skills (PR Watch's sessions load it)"
-    )))
-}
-
-/// The summary lines of the retired skills taken out, and of the session-only links of an earlier install.
+/// The summary lines of the retired skills taken out.
 fn retire(state_dir: &Path, dry: bool) -> Result<Vec<String>, String> {
     let mut lines = Vec::new();
     for (name, into) in RETIRED {
         lines.extend(retire_one(state_dir, name, into, dry)?);
     }
-    for name in paths::SESSION_ONLY {
-        lines.extend(unlink_old(state_dir, name, dry)?);
+    Ok(lines)
+}
+
+/// The skills an earlier release shipped under a plain name, carried to their `prw-` name: the copy (with your edits)
+/// and its merge base are renamed, and a link PR Watch made at the plain name is taken out. When one was, or a real
+/// folder or a link of yours is there (it served the sessions so far), the new copy is linked, and the small skill
+/// is written at the plain name when nothing is there. Yours stays as it is. A skill you had switched off (nothing at
+/// the plain name) stays off. Done twice, the second changes nothing.
+pub fn carry_prefixed(
+    state_dir: &Path,
+    release: &Path,
+    shipped: &[String],
+) -> Result<Vec<String>, String> {
+    let has = |name: &str| shipped.iter().any(|one| one == name);
+    let mut lines = Vec::new();
+    for plain in PREFIXED {
+        let name = format!("prw-{plain}");
+        let (old, new) = (copy_dir(state_dir, plain), copy_dir(state_dir, &name));
+        if !has(&name) || has(plain) || !old.is_dir() || new.exists() {
+            continue;
+        }
+        let fail = |why: std::io::Error| format!("skill {plain}: not moved to {name}: {why}");
+        fs::rename(&old, &new).map_err(fail)?;
+        let (was, now) = (base_dir(state_dir, plain), base_dir(state_dir, &name));
+        if was.is_dir() && !now.exists() {
+            fs::rename(&was, &now).map_err(fail)?;
+        }
+        let earlier = claude::skills_folder()
+            .map(|folder| folder.join(plain))
+            .into_iter()
+            .chain([paths::session_skills(state_dir).join("skills").join(plain)]);
+        let mut unlinked = false;
+        for at in earlier {
+            if fs::read_link(&at).ok().as_deref() == Some(old.as_path()) {
+                unlink(&at).map_err(fail)?;
+                unlinked = true;
+            }
+        }
+        let yours = claude::skills_folder()
+            .is_some_and(|folder| fs::symlink_metadata(folder.join(plain)).is_ok());
+        if unlinked || yours {
+            Skill {
+                state_dir,
+                name: &name,
+            }
+            .link_copy()?;
+            write_small(release, &name).map_err(fail)?;
+        }
+        lines.push(format!("skill {plain}: moved to {name}"));
     }
     Ok(lines)
 }
@@ -322,9 +397,15 @@ fn retire(state_dir: &Path, dry: bool) -> Result<Vec<String>, String> {
 /// The skills asked for, one line each. An optional skill only when named in `extras`.
 pub fn install(state_dir: &Path, ask: &Ask) -> Result<Vec<String>, String> {
     let release = release::folder()?;
-    let mut lines = retire(state_dir, ask.dry)?;
+    let shipped = names(&release);
+    let mut lines = if ask.dry {
+        Vec::new()
+    } else {
+        carry_prefixed(state_dir, &release, &shipped)?
+    };
+    lines.extend(retire(state_dir, ask.dry)?);
     lines.extend(
-        names(&release)
+        shipped
             .iter()
             .filter(|name| {
                 let optional = OPTIONAL.contains(&name.as_str());
@@ -481,16 +562,16 @@ mod tests {
     fn an_install_removes_a_retired_skill_once_and_leaves_the_others() {
         let (home, state, _one) = home("retire");
         stale(&state, "simple-message", false);
-        stale(&state, "pr-review", false);
+        stale(&state, "prw-pr-review", false);
         let lines = retire(&state, false).unwrap();
         assert_eq!(
             lines,
-            ["skill simple-message: removed (moved into writing-std)"]
+            ["skill simple-message: removed (moved into prw-writing-std)"]
         );
         assert!(fs::symlink_metadata(link_path(&state, "simple-message").unwrap()).is_err());
         assert!(!state.join("skills/simple-message").exists());
         assert!(!state.join("skills-base/simple-message").exists());
-        assert!(installed(&state, "pr-review"), "the other skills stay");
+        assert!(installed(&state, "prw-pr-review"), "the other skills stay");
         assert!(
             retire(&state, false).unwrap().is_empty(),
             "once, not at every install"

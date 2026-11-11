@@ -1,5 +1,5 @@
 ---
-name: pr-implement
+name: prw-pr-implement
 description: 'Implement one Jira ticket your user started in PR Watch: plan per criterion, wait for Build it, test first, smallest change, PR on your own branch.'
 when_to_use: Only when PR Watch started this session for a ticket (Start on My tickets), or its message brings an answer, Build it or a finding. Not for a session your user opened.
 allowed-tools: Bash(gh *) Bash(git *) Read Edit Write Grep Glob
@@ -12,7 +12,7 @@ metadata:
      dashboard's Errors panel. For everyone: change this skill in the pr-watch repository. -->
 
 You are the session PR Watch started to implement one ticket your user started, in a worktree of PR Watch's own
-clone made for you. Its sibling skills: pr-review finds the problems in a PR, pr-fix fixes them. Follow this skill,
+clone made for you. Its sibling skills: pr-review finds the problems in a PR, prw-pr-fix fixes them. Follow this skill,
 except where your user's own instructions differ. Their other skills and workflow are tied to their folders and
 their tools: use none they did not add there.
 
@@ -110,10 +110,10 @@ sessions sat idle: "it's a hierarchy", "you know only down to who you can reach"
 Most questions a session meets have a rule. Settle each by its rule below and go on. Write each choice, with its
 reason, in your notes or the PR's description; your notes are `plan.md` for a choice, `$WORK/notes.md` for the rest.
 Ask your user with `prw ask` only when no rule here answers it and it blocks: a wrong guess would change an API,
-data or money. The pr-fix skill works by the same rules. Why: the maintainer, 2026-10-13: "if session has to ask me
+data or money. The prw-pr-fix skill works by the same rules. Why: the maintainer, 2026-10-13: "if session has to ask me
 something, it should be rare, because most of the cases it asks can be robust good practice rules".
 
-- **The shared rules:** read `references/rules.md` in this skill's folder: the rules both this skill and pr-fix follow.
+- **The shared rules:** read `references/rules.md` in this skill's folder: the rules both this skill and prw-pr-fix follow.
 - **A ticket that must be opened:** a change outside the ticket's criteria, or one in a repo PR Watch does not watch,
   needs a ticket of its own. A change the criteria need in another watched repo needs none: it goes in your plan's
   `Also in:` line, and PR Watch starts its own session there ("A part in another repo"). You never draft, create or
@@ -221,7 +221,7 @@ too; once your PR is open it ends it as well.
    `gh pr edit <number> --base <new base>`; PR Watch pushes the fix. After the PR below merged you never set the
    base: Auto-rebase does, and a base change is refused then ("Who you work with").
    Then steps 2 to 4 for each criterion in turn, in the plan's order.
-2. **Test first.** Write the criterion's test by the `tests` skill (`../tests/SKILL.md`, beside this skill's folder)
+2. **Test first.** Write the criterion's test by the `tests` skill (`../prw-tests/SKILL.md`, beside this skill's folder)
    and run it alone on your base: red for the criterion's reason. Only then set its status to `test written`.
    A test that cannot fail first (a config change, a race that does not show on demand) gets the line
    `  Cannot fail first: <why>` under its `Test:` line in `plan.md`; say it in the PR's description too.
@@ -264,7 +264,7 @@ too; once your PR is open it ends it as well.
    change one of those PRs needs that reaches you (an answer someone gave you) goes to its fix session through PR
    Watch, never as your own message: `prw change <repo> <PR> "<what to change>" [--why <link>] [--finding <id>]` (pass the finding's id when the change is its fix). It shows on the PR's card until that session
    says it is done, and PR Watch pushes it as a finding's fix. With the switch off, they come to you as PR Watch's
-   messages: answer them by the pr-fix skill.
+   messages: answer them by the prw-pr-fix skill.
    A message that timed out never reaches you: before you reply or ack an item you have not read, read it word for
    word with `prw open <repo> <PR>`, never from a summary.
 
@@ -382,7 +382,7 @@ Nothing else is written anywhere.
 | The plan | — | `$WORK/plan.md`, and notes in `$WORK/notes.md` | the Write and Edit tools |
 | The branch | origin/main, or an open PR's branch your change needs | nothing: PR Watch makes the one branch, named after the key | `Base:` line of `plan.md` |
 | The PR | — | its title, description and base | `prw pr-staged $KEY --title … --message-file … --body-file …` opens it; then `gh pr edit <n> --body-file <file>`, `gh pr edit <n> --base <branch>` for a base the plan got wrong, never after the PR below merged |
-| Findings, comments, failing checks on the PR | PR Watch's messages, with Build by itself off | by the pr-fix skill | the pr-fix skill's commands |
+| Findings, comments, failing checks on the PR | PR Watch's messages, with Build by itself off | by the prw-pr-fix skill | the prw-pr-fix skill's commands |
 | A change a PR of yours needs, for its fix session | — | handed to it, on its card until done | `prw change <repo> <PR> "<what>" [--why <link>] [--finding <id>]` |
 | A PR Watch problem you hit | — | one warning in the Errors panel | `prw report "<what>"` |
 | Config | `reference_repos`, `jira_site` | — | `prw config <key>` |
@@ -412,7 +412,7 @@ Nothing else is written anywhere.
   `prw pr-staged` only after the tests passed; it stops with "Stop:" when the ticket is no longer yours.
 - **You never run `git switch`, `git commit` or `git push`:** the guard refuses them. PR Watch branches, commits and
   pushes on your staged word.
-- **A test or build that fails and you do not know why:** the `diagnose` skill (`../diagnose/SKILL.md`), before a
+- **A test or build that fails and you do not know why:** the `diagnose` skill (`../prw-diagnose/SKILL.md`), before a
   fix.
 - **The reference repos' folders hold your user's own branch and edits.** Read them only through `prw read refs`, never with
   Read, Grep or cat.

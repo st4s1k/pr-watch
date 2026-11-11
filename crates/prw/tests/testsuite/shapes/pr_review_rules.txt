@@ -1,0 +1,94 @@
+# One row per rule of the pr-review skill: rule | DECISIONS heading (its start) or - | file | phrase the file holds.
+# A row whose file is "gone" says why in its phrase. The test is `every_pr_review_rule_has_a_place`.
+one PR, the smallest open one | - | SKILL.md | One PR, the smallest open one unless a stack says otherwise
+author is not the reviewer, PR is open, re-checked before posting | - | SKILL.md | Author is not the reviewer (`prw config me`)
+start-pass before the diff, end-pass at the end and on every early stop | A review pass does pr-watch's bookkeeping in two commands | SKILL.md | before reading the diff (claim and lock
+the verdict the review level allows, comment for Comments only | A review approves by itself only when | SKILL.md | The verdict its `review level:` and `verdict:` lines allow
+no ask about the description | - | SKILL.md | No ask about the description, empty or not
+the lock is up before the diff is read | - | SKILL.md | The lock is up before the diff is read
+ticket read, or its absence stated | - | SKILL.md | Ticket read, or its absence stated
+reference repos fetched at the start, read only through refs | Reviews read the reference repos at their latest main | SKILL.md | Reference repos fetched at the start
+findings posted as found, no Workflow | - | SKILL.md | Findings posted as they are found, not held for verification
+every finding survives a disprove pass and a prior-decision search | - | SKILL.md | Every finding survived a disprove pass and a prior-decision search
+one problem per comment, short, plain, with a fix snippet and an anchor | - | SKILL.md | One problem per comment, under ~100 words
+every claim links its source, pinned to a sha | - | SKILL.md | Every claim links its source inside the sentence that makes it
+the first sentence is the conclusion as a flat fact | - | SKILL.md | Blunt: the first sentence of every comment is the conclusion as a flat fact
+every comment asks for a change | - | SKILL.md | Every comment asks for a change
+no comment explains the PR back | - | SKILL.md | No comment explains the PR back to its author
+one triage note at the end of every pass | Every review pass ends with one triage note | SKILL.md | One triage note at the end of every pass
+nothing on the PR lists what was found correct or recaps the PR | - | SKILL.md | Nothing on the PR lists what was checked and found correct
+every answered thread decided by the table of step 7 | A review and your session settle each finding together | SKILL.md | Every answered thread decided by the table in §7
+every comment left still asks for something | - | SKILL.md | Every comment left on the PR still asks for something
+end-pass gives the lock its final body, dismisses it, posts the verdict and the note | - | SKILL.md | `end-pass` ends the pass
+one plain command per Bash call, files found with find | A review's commands say why | SKILL.md | One plain command per Bash call, the values written in
+WORK.md updated | - | SKILL.md | `WORK.md` updated
+Spec check in the checklist | Outside skills: we take nine changes | SKILL.md | Spec check. Each finding quotes the ticket line it fails
+Standards check in the checklist | Outside skills: we take nine changes | SKILL.md | Standards check. `code-style-rules` first
+blast radius in the checklist | Outside skills: we take nine changes | SKILL.md | Blast radius on a risky diff
+a comment about behaviour carries its proof or says not run | Outside skills: we take nine changes | SKILL.md | or says "not run"
+one command per Bash call, and why | - | SKILL.md | Why one per call: a background session runs in don't-ask mode
+every Bash description says why | A review's commands say why | SKILL.md | Every Bash description is
+a PR Watch problem is reported, never asked about | - | SKILL.md | A PR Watch problem you notice is reported, never asked about
+in private mode you answer to the story's session | A private review's report goes to its story's session only | SKILL.md | In private mode you answer to the story's session
+the review advises and never has the last word | The review advises; it does not rule | SKILL.md | The review advises; it never has the last word
+findings never block | The review advises; it does not rule | SKILL.md | **Findings never block.**
+a review after the merge is worth nothing | - | SKILL.md | a review after the merge is worth nothing
+the Reviewing step N of 6 lock, posted before the diff is read | - | SKILL.md | `Reviewing · step N of 6`
+the state re-checked before every post, stopping the post | - | SKILL.md | Re-check `gh pr view --json state` before every post
+no Workflow for a PR review | - | SKILL.md | No Workflow for a PR review
+private mode posts nothing to GitHub | Your own PRs get a private review on My PRs: nothing of it goes to GitHub | SKILL.md | Private mode: a review of your own PR, nothing on GitHub
+private mode steps, its end and its report | A private review's report goes to its story's session only | references/private.md | **End:** `prw review self-end <repo> <pr>`
+the skill is unfinished on purpose | - | SKILL.md | This skill is unfinished on purpose
+gate: the author is not the reviewer | - | references/pass.md | **Author.** `$ME` (the reviewer)
+gate: a merged or closed PR is not reviewed | - | references/pass.md | **State.** `MERGED` / `CLOSED`
+gate: another pass already running or done | - | references/pass.md | **Another pass already running or done.**
+every stop after the claim releases it | - | references/pass.md | **Every stop after the claim releases it.**
+smallest PR first | - | references/pass.md | Smallest first is what gets the most PRs reviewed
+a stack's base before its children | - | references/pass.md | **a stack's base before its children**
+one session per review pass | - | references/pass.md | **One session per review pass.**
+one plain command per Bash call, in a pass | - | references/pass.md | **One plain command per Bash call.**
+the pass ends at the head start-pass printed | - | references/pass.md | `--head` is always the head
+never infer an acceptance criterion from a PR title | - | references/read.md | Never infer an AC from a PR title
+read whole files at the PR head, three-dot diff | - | references/read.md | Read whole files at PR head, never just the diff
+reference repos at their latest main, only through prw read refs | Reviews read the reference repos at their latest main | references/read.md | **Read the reference repos at their latest main, and only through `prw read refs`.**
+a failed fetch is named and marks its findings as of the fetch | Reviews read the reference repos at their latest main | references/read.md | **A fetch that failed**
+what the pinned version really ships, through prw libfile | - | references/read.md | through `prw libfile`
+write the questions the change must answer | - | references/read.md | **Write the questions the change must answer
+Spec check: each finding quotes the ticket line | Outside skills: we take nine changes | references/read.md | ### Spec check
+what to raise: logic and flow, not small stuff | The first private review goes through the ticket criterion by criterion, critical first | references/find.md | **What to raise: logic and flow, not small stuff.**
+a small cleanup near the change is not raised | The boy-scout rule | references/find.md | **A small cleanup near the change is the boy-scout rule, not scope creep.**
+someone else's PR: its description is not reviewed | - | references/find.md | **Someone else's PR: its description is not reviewed.**
+an ask on the title holds nothing | - | references/find.md | **An ask on the title holds nothing.**
+a finding is posted only after a pass to disprove it | - | references/find.md | **disprove** it
+the repo's history is searched for a decision already taken | A story keeps its decisions, and the review reads them: the newest wins | references/find.md | Then search the repo's own history
+settle each question, never half-way | - | references/find.md | **Settle each question, never half-way.**
+Standards check: code-style-rules first, smells marked possible | Outside skills: we take nine changes | references/find.md | ### Standards check
+blast radius on a risky diff | Outside skills: we take nine changes | references/find.md | ### Blast radius
+write plain, factual, straightforward comments | - | references/post.md | Plain, factual, straightforward.
+the conclusion goes in the comment, the mechanism in WORK.md | - | references/post.md | **The conclusion goes in the comment; the mechanism goes in `WORK.md`.**
+every comment must ask for a change | - | references/post.md | **Every comment must ask for a change.**
+no last line about AI or resolving | Nothing posted on GitHub names the app | references/post.md | **No last line about AI or resolving.**
+every claim has a reference the author can open | - | references/post.md | **Back every claim with a reference the author can open
+an explanation earns its place only next to an ask | - | references/post.md | **An explanation earns its place only next to an ask.**
+a comment names every place of the same mistake in the PR | - | references/post.md | A comment names every place of the same mistake in the PR
+a comment about behaviour carries its command or test, or says not run | Outside skills: we take nine changes | references/post.md | or says "not run"
+a teammate's test: which edit of the two-edit test it passes or fails | Outside skills: we take nine changes | references/post.md | two-edit test
+stale main is the repo's check, not the review's | - | references/post.md | ### Checks on an old `main`
+never approve a PR whose base is not main | - | references/post.md | **Never approve a PR whose base is not `main`.**
+the verdict: claim the review, then always clear it | - | references/post.md | ### The verdict: claim the review, then always clear it
+the lock's body is a live status with visible progress | - | references/post.md | **Keep the body a live status with visible progress.**
+the review never waits for CI | The review never waits for CI | references/post.md | **The review never waits for CI.**
+say what the review checked | - | references/post.md | **Say what the review checked.**
+what a pass may post: its review level | A review approves by itself only when | references/post.md | **What a pass may post: its review level.**
+every pass ends with one triage note | Every review pass ends with one triage note | references/triage.md | **Every pass ends with one triage note**
+order: inline comments first, verdict, then the triage note | Every review pass ends with one triage note | references/triage.md | **Order is fixed: inline comments first, verdict, then the triage note last.**
+never open the triage note by describing the PR | - | references/triage.md | **Never open it by describing the PR.**
+the triage note lists what is open under the two heads | Outside skills: we take nine changes | references/triage.md | ### Two heads
+only comments that still ask for something stay open | - | references/next-round.md | **Only comments that still ask for something stay open on the PR.**
+correct a mistake, do not narrate the correction | - | references/next-round.md | **Correct it, do not narrate the correction.**
+every answered thread gets a decision, every round | A review and your session settle each finding together | references/next-round.md | **Every answered thread gets a decision, every round.**
+stale change requests are cleared | - | references/next-round.md | **Stale change requests are PR Watch's to clear.**
+the triage note is replaced, never edited | Every review pass ends with one triage note | references/next-round.md | **The triage note is replaced, never edited.**
+the record is read before each round | - | references/record.md | **Read it before each round**
+the record has Spec findings and Standards findings | Outside skills: we take nine changes | references/record.md | ## Spec findings
+the record's one Findings head | - | gone | split into Spec findings and Standards findings, so the two checks are never mixed

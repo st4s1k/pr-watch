@@ -15,13 +15,13 @@ fn skills() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills-prw")
 }
 
-/// Every file under `folder`, the writing standard's copied sources (`writing-std/references/`) left out.
+/// Every file under `folder`, the writing standard's copied sources (`prw-writing-std/references/`) left out.
 fn files(folder: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for entry in fs::read_dir(folder).expect("a skills folder").flatten() {
         let path = entry.path();
         if path.is_dir() {
-            if !path.ends_with("writing-std/references") {
+            if !path.ends_with("prw-writing-std/references") {
                 found.extend(files(&path));
             }
         } else {
@@ -165,11 +165,11 @@ fn the_skills_name_only_words_prw_has() {
 
     // each skill of one kind of session names only the words that kind may run
     for (skill, kinds) in [
-        ("pr-review", vec!["review"]),
-        ("pr-fix", vec!["fix"]),
-        ("pr-conflict", vec!["conflict"]),
-        ("pr-check", vec!["check"]),
-        ("pr-implement", vec!["plan", "build"]),
+        ("prw-pr-review", vec!["review"]),
+        ("prw-pr-fix", vec!["fix"]),
+        ("prw-pr-conflict", vec!["conflict"]),
+        ("prw-pr-check", vec!["check"]),
+        ("prw-pr-implement", vec!["plan", "build"]),
     ] {
         let tables: Vec<_> = kinds.iter().map(|kind| table(&s, kind)).collect();
         let (_, named) = by_skill.iter().find(|(one, _)| *one == skill).unwrap();
@@ -264,13 +264,16 @@ fn only_the_tests_skill_says_red_first() {
     ];
     for tree in trees() {
         for path in files(&tree) {
-            if path.extension().is_none_or(|ext| ext != "md") {
+            // the small skills' examples only load the shipped one
+            if path.extension().is_none_or(|ext| ext != "md")
+                || path.ends_with("THIN-SKILL.example.md")
+            {
                 continue;
             }
             let text = fs::read_to_string(&path).unwrap();
             let low = body(&text).to_lowercase();
             let held: Vec<_> = phrases.iter().filter(|p| low.contains(**p)).collect();
-            if path.starts_with(tree.join("tests")) {
+            if path.starts_with(tree.join("prw-tests")) {
                 assert!(
                     !held.is_empty(),
                     "{} holds no red-first text",
@@ -290,12 +293,12 @@ fn only_the_tests_skill_says_red_first() {
 #[test]
 fn pr_implement_and_pr_fix_read_one_rules_file() {
     for tree in trees() {
-        let rules = tree.join("pr-implement/references/rules.md");
+        let rules = tree.join("prw-pr-implement/references/rules.md");
         let shared = fs::read_to_string(&rules).expect("the shared rules file");
-        let fix = fs::read_to_string(tree.join("pr-fix/SKILL.md")).unwrap();
-        let implement = fs::read_to_string(tree.join("pr-implement/SKILL.md")).unwrap();
+        let fix = fs::read_to_string(tree.join("prw-pr-fix/SKILL.md")).unwrap();
+        let implement = fs::read_to_string(tree.join("prw-pr-implement/SKILL.md")).unwrap();
         assert!(
-            fix.contains("../pr-implement/references/rules.md"),
+            fix.contains("../prw-pr-implement/references/rules.md"),
             "{}",
             tree.display()
         );
@@ -316,7 +319,7 @@ fn pr_implement_and_pr_fix_read_one_rules_file() {
 #[test]
 fn the_shared_rules_file_holds_the_optional_comment_rule() {
     for tree in trees() {
-        let text = fs::read_to_string(tree.join("pr-implement/references/rules.md")).unwrap();
+        let text = fs::read_to_string(tree.join("prw-pr-implement/references/rules.md")).unwrap();
         let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
         let rule = flat
             .split("- **")
@@ -345,7 +348,7 @@ fn the_shared_rules_file_holds_the_optional_comment_rule() {
 #[test]
 fn the_fix_skill_keeps_a_public_reply_free_of_sessions_and_hands_a_comment_back_by_its_id() {
     for tree in trees() {
-        let text = fs::read_to_string(tree.join("pr-fix/SKILL.md")).unwrap();
+        let text = fs::read_to_string(tree.join("prw-pr-fix/SKILL.md")).unwrap();
         let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
         for phrase in [
             "A reply on GitHub is public: it never names a session",
@@ -377,7 +380,7 @@ fn no_skill_says_the_temp_folder_and_the_session_skills_name_the_scratchpad() {
                 }
             }
         }
-        for skill in ["pr-fix", "pr-implement", "pr-check"] {
+        for skill in ["prw-pr-fix", "prw-pr-implement", "prw-pr-check"] {
             let text = fs::read_to_string(tree.join(skill).join("SKILL.md")).unwrap();
             let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
             assert!(flat.contains(SCRATCHPAD), "{skill}: {SCRATCHPAD}");
@@ -433,7 +436,7 @@ fn prw_verify_changes_ships_the_general_checks_and_the_build_sessions_load_it() 
         assert!(!lower.contains(&name), "prw-verify-changes names {name}");
     }
 
-    for skill in ["pr-fix", "pr-implement", "pr-check"] {
+    for skill in ["prw-pr-fix", "prw-pr-implement", "prw-pr-check"] {
         let text = fs::read_to_string(skills().join(skill).join("SKILL.md")).unwrap();
         let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(
@@ -441,7 +444,7 @@ fn prw_verify_changes_ships_the_general_checks_and_the_build_sessions_load_it() 
             "{skill} does not point at prw-verify-changes and verify-changes"
         );
     }
-    let fix = fs::read_to_string(skills().join("pr-fix/SKILL.md")).unwrap();
+    let fix = fs::read_to_string(skills().join("prw-pr-fix/SKILL.md")).unwrap();
     let fix = fix.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(
         fix.contains(
@@ -467,7 +470,7 @@ fn prw_verify_changes_ships_the_general_checks_and_the_build_sessions_load_it() 
 #[test]
 fn new_skills_are_short_and_loadable() {
     for tree in trees() {
-        for name in ["tests", "diagnose"] {
+        for name in ["prw-tests", "prw-diagnose"] {
             let text = fs::read_to_string(tree.join(name).join("SKILL.md"))
                 .unwrap_or_else(|_| panic!("{name} in {}", tree.display()));
             assert!(text.contains(&format!("name: {name}\n")));
@@ -482,10 +485,10 @@ fn new_skills_are_short_and_loadable() {
     }
     let s = Sandbox::new(PRW);
     for (kind, names) in [
-        ("fix", vec!["tests", "diagnose"]),
-        ("check", vec!["tests", "diagnose"]),
-        ("build", vec!["tests", "diagnose"]),
-        ("plan", vec!["tests"]),
+        ("fix", vec!["prw-tests", "prw-diagnose"]),
+        ("check", vec!["prw-tests", "prw-diagnose"]),
+        ("build", vec!["prw-tests", "prw-diagnose"]),
+        ("plan", vec!["prw-tests"]),
     ] {
         let run = s.prw(&["guard", "words", kind, "--json"]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -560,4 +563,106 @@ fn writing_check_lists_the_long_sentence_and_grades_the_plain_text() {
 
     let run = s.prw(&["writing", "check"]);
     assert_eq!(run.code, 2);
+}
+
+fn pr_review() -> PathBuf {
+    skills().join("prw-pr-review")
+}
+
+/// A file's text with each run of white space as one space: a phrase the file wraps is still found.
+fn flat(path: &Path) -> String {
+    let text = fs::read_to_string(path).unwrap_or_else(|why| panic!("{}: {why}", path.display()));
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The review's core stays short: its steps are read from `references/` one at a time (item pr-review-two-checks).
+#[test]
+fn pr_review_core_is_short_and_names_files_that_exist() {
+    let core = fs::read_to_string(pr_review().join("SKILL.md")).unwrap();
+    assert!(
+        core.lines().count() <= 200,
+        "SKILL.md is {} lines",
+        core.lines().count()
+    );
+    let named: BTreeSet<String> = tokens(&core)
+        .into_iter()
+        .filter_map(|token| token.strip_prefix("references/"))
+        .map(String::from)
+        .collect();
+    assert!(named.len() >= 8, "the core names {named:?}");
+    for file in &named {
+        assert!(
+            pr_review().join("references").join(file).is_file(),
+            "SKILL.md names references/{file}, which is not there"
+        );
+    }
+    for entry in fs::read_dir(pr_review().join("references"))
+        .unwrap()
+        .flatten()
+    {
+        let file = entry.file_name().to_string_lossy().into_owned();
+        assert!(
+            named.contains(&file),
+            "references/{file} is named by no step"
+        );
+    }
+}
+
+/// Every rule of the review as it was before the rebuild has a row in `shapes/pr_review_rules.txt`: where it lives
+/// now (a phrase its file holds), or why it is gone. A row names the DECISIONS entry that governs it.
+#[test]
+fn every_pr_review_rule_has_a_place() {
+    let table = include_str!("shapes/pr_review_rules.txt");
+    let decisions =
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../DECISIONS.md"))
+            .unwrap();
+    let mut rows = 0;
+    for line in table
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+    {
+        let cells: Vec<&str> = line.splitn(4, " | ").collect();
+        let [rule, decision, file, phrase] = cells[..] else {
+            panic!("a row is `rule | decision | file | phrase`: {line}");
+        };
+        rows += 1;
+        if decision != "-" {
+            assert!(
+                decisions.contains(&format!("- **{decision}")),
+                "{rule}: no DECISIONS entry starts with {decision}"
+            );
+        }
+        if file == "gone" {
+            assert!(
+                phrase.split(' ').count() >= 4,
+                "{rule}: a gone rule says why"
+            );
+        } else {
+            assert!(
+                flat(&pr_review().join(file)).contains(phrase),
+                "{rule}: {file} lacks {phrase}"
+            );
+        }
+    }
+    assert!(rows >= 40, "{rows} rows");
+}
+
+#[test]
+fn pr_review_names_the_two_checks() {
+    let mut text = String::new();
+    for file in files(&pr_review()) {
+        if file.extension().is_some_and(|ext| ext == "md") {
+            text.push_str(&flat(&file));
+        }
+    }
+    for needed in [
+        "Spec check",
+        "Standards check",
+        "possible",
+        "Blast radius",
+        "not run",
+        "two-edit test",
+    ] {
+        assert!(text.contains(needed), "the review lacks {needed}");
+    }
 }

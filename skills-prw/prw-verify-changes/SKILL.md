@@ -28,7 +28,7 @@ for a reason that is not yours.
 | Persistence, messaging, wiring, config, yaml | The full build. Only the wide tests exercise those. |
 | Deleting a class or a method | A compile of everything with tests. The risk is an orphaned caller, not behaviour. |
 
-A behaviour change also needs a test that is not vacuous. The `tests` skill (`../tests/SKILL.md`) says how to prove it.
+A behaviour change also needs a test that is not vacuous. The `tests` skill (`../prw-tests/SKILL.md`) says how to prove it.
 
 ## 2. Run it once
 

@@ -34,7 +34,12 @@ impl World {
         s.config(config);
         s.install("fake-tty", "claude");
         let release = s.root().join("release");
-        for name in ["pr-review", "pr-fix", "write-ticket", "prw-ticket-workflow"] {
+        for name in [
+            "prw-pr-review",
+            "prw-pr-fix",
+            "prw-write-ticket",
+            "prw-ticket-workflow",
+        ] {
             let folder = release.join("skills").join(name);
             fs::create_dir_all(&folder).unwrap();
             let text = if name == "prw-ticket-workflow" {
@@ -312,41 +317,47 @@ fn each_claude_code_switch_does_its_install_flag_and_off_undoes_it() {
         html.contains("data:image/png;base64,"),
         "the board's picture"
     );
+    assert!(
+        html.contains(r#"<option value="prw-pr-review" selected>"#),
+        "How it works opens on the review skill"
+    );
 
-    // Review skills: --skills. A folder of your own stays as it is.
-    fs::create_dir_all(link("pr-review")).unwrap();
-    fs::write(link("pr-review").join("SKILL.md"), "mine\n").unwrap();
+    // Review skills: --skills. A folder of your own at a plain name is never touched.
+    fs::create_dir_all(link("write-ticket")).unwrap();
+    fs::write(link("write-ticket").join("SKILL.md"), "mine\n").unwrap();
     let html = w.switch("review_skills", true);
     assert!(on(&html, "review_skills"));
-    assert!(link("write-ticket").is_symlink(), "linked to its copy");
+    assert!(link("prw-write-ticket").is_symlink(), "linked to its copy");
     assert_eq!(
-        fs::read_to_string(link("pr-review").join("SKILL.md")).unwrap(),
+        fs::read_to_string(link("write-ticket").join("SKILL.md")).unwrap(),
         "mine\n"
-    );
-    assert!(
-        html.contains("left alone"),
-        "the line says a folder of yours stays: {html}"
     );
     assert!(
         !link("prw-ticket-workflow").exists(),
         "an optional skill waits for its own switch"
     );
-    assert!(w.s.state().join("skills/write-ticket/SKILL.md").is_file());
     assert!(w
         .s
         .state()
-        .join("skills-base/write-ticket/SKILL.md")
+        .join("skills/prw-write-ticket/SKILL.md")
+        .is_file());
+    assert!(w
+        .s
+        .state()
+        .join("skills-base/prw-write-ticket/SKILL.md")
         .is_file());
     let again = w.switch("review_skills", true);
     assert!(on(&again, "review_skills"));
     w.switch("review_skills", false);
-    assert!(!link("write-ticket").exists(), "off takes the link out");
+    assert!(!link("prw-write-ticket").exists(), "off takes the link out");
     assert!(
-        link("pr-review").is_dir() && !link("pr-review").is_symlink(),
+        link("write-ticket").is_dir() && !link("write-ticket").is_symlink(),
         "your folder is never touched"
     );
     assert!(
-        w.s.state().join("skills/write-ticket/SKILL.md").is_file(),
+        w.s.state()
+            .join("skills/prw-write-ticket/SKILL.md")
+            .is_file(),
         "the copy and its edits stay"
     );
 
@@ -570,7 +581,7 @@ fn how_it_works_reads_your_copy_else_the_release() {
     );
     let refused = w.post(
         "/settings/claude/reveal",
-        &[("name", "pr-fix"), ("file", "TEAM.md")],
+        &[("name", "prw-pr-fix"), ("file", "TEAM.md")],
     );
     assert!(
         refused.contains("class=\"err\""),

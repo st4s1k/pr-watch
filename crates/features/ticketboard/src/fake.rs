@@ -6,12 +6,14 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::facts::{Entry, Facts};
+use crate::facts::{text, Check, Entry, Facts, GhPr, PrSay, Review, Run};
 use crate::words::{basename, key_of};
 
 pub const ROOT: &str = "/fixture";
 pub const TICKETS: &str = "/fixture/tickets";
 pub const CWD: &str = "/work/acme-invoices";
+pub const STORY: &str = "/fixture/tickets/acme-invoices/ABC-100";
+pub const WORK: &str = "/fixture/tickets/acme-invoices/ABC-100/WORK.md";
 
 #[derive(Clone)]
 pub struct Fake {
@@ -81,6 +83,47 @@ impl Fake {
         self.with(Value::Null, serde_json::json!({ path: text }))
     }
 
+    /// One top-level fact as the fixture has it, for a test to change and put back with `with`.
+    pub fn fact(&self, key: &str) -> Value {
+        self.facts[key].clone()
+    }
+
+    /// A new ticket: on main, no branches, no PRs.
+    pub fn new_ticket() -> Fake {
+        Fake::new().with(
+            serde_json::json!({"head": "main", "local": ["main"], "refs": {"acme-invoices": ["main"]},
+                "prs": {}, "runs": {}}),
+            Value::Null,
+        )
+    }
+
+    /// The fixture with WORK.md's every `old` replaced by its `new`, each `old` there first.
+    pub fn edited(pairs: &[(&str, &str)]) -> Fake {
+        Fake::new().edit(WORK, |text| {
+            pairs.iter().fold(text.to_string(), |text, (old, new)| {
+                assert!(text.contains(old), "WORK.md has no {old:?}");
+                text.replace(old, new)
+            })
+        })
+    }
+
+    /// The PRs asked for in `repo`: its own, else the shared ones.
+    fn prs_in(&self, repo: &Path) -> Value {
+        let own = &self.facts["repo_prs"][basename(repo)];
+        match own.is_null() {
+            true => self.facts["prs"].clone(),
+            false => own.clone(),
+        }
+    }
+
+    fn runs_of(&self, list: &Value) -> Vec<Run> {
+        list.as_array()
+            .into_iter()
+            .flatten()
+            .map(Run::from_json)
+            .collect()
+    }
+
     fn names(&self, key: &str) -> Vec<String> {
         self.facts[key]
             .as_array()
@@ -89,6 +132,48 @@ impl Fake {
             .filter_map(Value::as_str)
             .map(String::from)
             .collect()
+    }
+}
+
+/// A review as the fixture's facts write it: the plugin's JSON names, a field left out is the default's.
+fn review_of(v: &Value) -> Review {
+    let list = |key: &str| v[key].as_array().cloned().unwrap_or_default();
+    let count = |key: &str| {
+        v[key]
+            .as_u64()
+            .map_or(0, |n| u32::try_from(n).unwrap_or(u32::MAX))
+    };
+    let checks = list("checks")
+        .iter()
+        .map(|c| Check {
+            name: text(c, "name"),
+            bucket: text(c, "bucket"),
+            required: c["required"].as_bool() == Some(true),
+            url: text(c, "url"),
+            note: text(c, "note"),
+        })
+        .collect();
+    let said = list("said")
+        .iter()
+        .map(|c| PrSay {
+            key: text(c, "key"),
+            id: text(c, "id"),
+            kind: text(c, "kind"),
+            by: text(c, "by"),
+            place: text(c, "where"),
+            text: text(c, "text"),
+            url: text(c, "url"),
+        })
+        .collect();
+    Review {
+        head: text(v, "head"),
+        checks,
+        decision: text(v, "decision"),
+        approvals: count("approvals"),
+        changes: count("changes"),
+        threads: count("threads"),
+        comments: count("comments"),
+        said,
     }
 }
 
@@ -106,6 +191,65 @@ impl Facts for Fake {
 
     fn local(&self, _repo: &Path) -> Vec<String> {
         self.names("local")
+    }
+
+    fn branches(&self, repo: &Path) -> Vec<String> {
+        self.facts["refs"][basename(repo)]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(String::from)
+            .collect()
+    }
+
+    fn default_branch(&self, repo: &Path) -> String {
+        self.facts["default_branch"][basename(repo)]
+            .as_str()
+            .unwrap_or("main")
+            .to_string()
+    }
+
+    fn test_present(&self, _repo: &Path, _at: &str, class: &str, method: &str) -> Option<bool> {
+        let wanted = format!("{class}#{method}");
+        Some(self.names("tests").contains(&wanted))
+    }
+
+    fn prs_for(&self, repo: &Path, branch: &str) -> Vec<GhPr> {
+        let follow_up = format!("{branch}-");
+        self.prs_in(repo)
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter(|(head, _)| *head == branch || head.starts_with(&follow_up))
+            .map(|(head, pr)| GhPr {
+                head: head.clone(),
+                ..GhPr::from_json(pr)
+            })
+            .collect()
+    }
+
+    fn pr_info(&self, _repo: &Path, pr: &GhPr) -> Review {
+        let number = pr.number.to_string();
+        let checks = &self.facts["checks"][&number];
+        let mut said = serde_json::json!({"checks": if checks.is_null() { serde_json::json!([]) } else { checks.clone() }});
+        for (key, value) in self.facts["reviews"][&number]
+            .as_object()
+            .into_iter()
+            .flatten()
+        {
+            said[key] = value.clone();
+        }
+        review_of(&said)
+    }
+
+    fn runs(&self, _repo: &Path, branch: &str) -> Vec<Run> {
+        self.runs_of(&self.facts["runs"][branch])
+    }
+
+    fn push_runs(&self, host_repo: &str, _branch: &str) -> Option<Vec<Run>> {
+        let none = self.facts.get("key_prs") == Some(&Value::Null);
+        (!none).then(|| self.runs_of(&self.facts["push_runs"][host_repo]))
     }
 
     fn siblings(&self, root: &Path) -> Vec<PathBuf> {
@@ -172,6 +316,14 @@ impl Facts for Fake {
             || self.list(path).is_some()
             || !self.facts["refs"][basename(path)].is_null()
             || !self.facts["git"][name.as_ref()].is_null()
+    }
+
+    fn mtime(&self, _path: &Path) -> Option<i64> {
+        Some(self.now_ms())
+    }
+
+    fn now_ms(&self) -> i64 {
+        self.facts["now_ms"].as_i64().unwrap_or(0)
     }
 }
 

@@ -48,11 +48,14 @@ Six parts, one item each:
 1. The story's files: the crate `prw-ticketboard`, `prw ticketboard probe <folder>`, and the reading of `words`, `work`,
    `checks`, `tickets` and `locate`. Built.
 2. Subtasks from git and GitHub: `reader/{real,ci,says,subtask,stack,acceptance}.ts`. Tests: `reader-work`,
-   `reader-story`, `single`.
-3. Jira: `reader/{jira,jirahttp,linked}.ts` and `jirasync.ts`, on `prw_core::jira::Jira`. Tests: `jira-probe`, the Jira
-   tests of `reader-around`.
-4. Sessions, stories, Slack and the whole board: `reader/{sessions,build}.ts`. `prw ticketboard board` equals
-   `tests/fixture/board.js`. Tests: `sessions`, `reader-around`, `reader-snapshot`.
+   `reader-story`, `single`. Built. Some work came early. The story half of `build.ts` is `board.rs`. Three pure
+   functions of `linked.ts` are in `linked.rs` (`host_repo`, `followed`, `pr_state`). Three tests of `comments.test.ts`
+   are in `says.rs` (the ones that call only `prInfo`).
+3. Jira: `reader/{jira,jirahttp}.ts`, `linkedPrs` of `linked.ts` and `jirasync.ts`, on `prw_core::jira::Jira`. Tests:
+   `jira-probe`, the Jira tests of `reader-around`.
+4. Sessions, stories, Slack and the whole board: `reader/sessions.ts` and the rest of `build.ts`. That is the clock, the
+   repo's name, sessions, stories, Jira, Slack, the buttons and the answers with no story. `prw ticketboard board`
+   equals `tests/fixture/board.js`. Tests: `sessions`, `reader-around`, `reader-snapshot`.
 5. The switch: the hooks call `<HOME>/.local/bin/prw ticketboard ...`, `hooks/reader/` goes, `tests/engine.ts` answers
    prw from the fixture. First `prw ticketboard --help` must exit 0 in the installed prw; if it does not, this part waits
    for an app release that has `prw ticketboard`.

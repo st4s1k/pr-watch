@@ -4,6 +4,7 @@
 //!   Check: AC 5 waits on 404 from https://registry.example/a, https://registry.example/b
 //! and the URLs may go on in the lines right under it that hold nothing else (a bullet, backticks, commas). Pure.
 
+#[derive(Clone, Debug, PartialEq)]
 pub struct UrlCheck {
     pub what: String,
     pub want: String,

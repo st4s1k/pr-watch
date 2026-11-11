@@ -11,7 +11,7 @@ use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 
 /// True while a live session works in the PR's worktree.
-fn session_in(ctx: &Ctx, place: &Path) -> bool {
+pub fn session_in(ctx: &Ctx, place: &Path) -> bool {
     let place = place.to_string_lossy();
     prw_sessions::record::live(ctx.conn)
         .unwrap_or_default()

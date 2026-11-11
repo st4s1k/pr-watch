@@ -26,7 +26,7 @@ pub fn run(
         .filter(|chat| chat.state != ENDED)
         .ok_or_else(|| usage(format!("chat {id} is not open")))?;
     if me != chat.session {
-        return Err(usage(format!("chat {id} is not this session's chat")));
+        return Err(usage(format!("only chat {id}'s own session runs `prw sessions`; a told session may only ask or say while its ask is open")));
     }
     let members = card::members(conn, &chat, &card(conn, &chat));
     let not_there = |who: &str| {
@@ -63,7 +63,7 @@ pub fn run(
                     member.record.id
                 )));
             }
-            ask::tell(state_dir, conn, &chat, member, &text.join(" "), now)
+            ask::tell(state_dir, conn, &chat, &member.record, &text.join(" "), now)
                 .map(|line| format!("{line}\n"))
                 .map_err(usage)
         }

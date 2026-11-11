@@ -1,6 +1,7 @@
 //! A chat's asks to the sessions of its card: `prw sessions <chat> tell`. One open ask per session per chat. A session
 //! at work gets it when its turn ends, an idle one now, one held by a prompt in its window nothing. The told session
-//! answers with `prw chat <id> say` while its ask is open, and that closes it. Every send is one marked line.
+//! asks back with `prw chat <id> ask` (your next answer goes to it) and gives the result with `say`, which closes the
+//! ask; both only while its ask is open. Every send is one marked line.
 use std::path::Path;
 
 use prw_core::chat::Chat;
@@ -10,7 +11,6 @@ use prw_sessions::record::{self, Change, Record};
 use rusqlite::{params, OptionalExtension};
 use serde_json::json;
 
-use crate::card::Member;
 use crate::time;
 
 pub struct Ask {
@@ -29,7 +29,7 @@ fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The ask this session holds open from this chat: queued, sent or late.
+/// The ask this session holds open from this chat: queued, sent, late or asked back.
 pub fn open_ask(conn: &Connection, chat: &str, session: &str) -> Option<Ask> {
     conn.query_row(
         "SELECT session, n, at, text, state FROM chat_asks WHERE chat = ?1 AND session = ?2 AND state != 'replied'
@@ -71,18 +71,58 @@ pub fn close_all(conn: &mut Connection, chat: &str) -> Result<(), String> {
     tx.commit().map_err(broken)
 }
 
-/// The reply of the told session: closes its open ask. False when it holds none from this chat.
-pub fn reply(conn: &mut Connection, chat: &str, session: &str) -> bool {
-    let Some(mut ask) = open_ask(conn, chat, session) else {
-        return false;
-    };
-    ask.state = "replied".into();
-    put(conn, chat, &ask).is_ok()
+impl Ask {
+    /// The newest ask of this chat whose session asked back and waits for your answer.
+    pub fn waiting(conn: &Connection, chat: &str) -> Option<Ask> {
+        let session: String = conn
+            .query_row(
+                "SELECT session FROM chat_asks WHERE chat = ?1 AND state = 'asked' ORDER BY at DESC, n DESC LIMIT 1",
+                [chat],
+                |row| row.get(0),
+            )
+            .optional()
+            .ok()
+            .flatten()?;
+        open_ask(conn, chat, &session)
+    }
+
+    /// The result of the told session: this ask closes. False when it could not be kept.
+    pub fn replied(mut self, conn: &mut Connection, chat: &str) -> bool {
+        self.state = "replied".into();
+        put(conn, chat, &self).is_ok()
+    }
+
+    /// The told session asks back: this ask stays open and waits for your answer. False when it could not be kept.
+    pub fn asked_back(mut self, conn: &mut Connection, chat: &str, now: i64) -> bool {
+        self.state = "asked".into();
+        self.at = now;
+        put(conn, chat, &self).is_ok()
+    }
+
+    /// Your answer goes to this ask's session, word for word. `None` when that session ended: the ask closes.
+    pub fn answer(
+        &self,
+        state_dir: &Path,
+        conn: &mut Connection,
+        chat: &Chat,
+        text: &str,
+        now: i64,
+    ) -> Option<Result<String, String>> {
+        let Some(record) = record::get(conn, &self.session)
+            .ok()
+            .flatten()
+            .filter(|one| one.state != "ended")
+        else {
+            let _ = close_one(conn, &chat.id, self);
+            return None;
+        };
+        Some(tell(state_dir, conn, chat, &record, text, now))
+    }
 }
 
 fn mark(chat: &str, ask: &Ask) -> String {
     format!(
-        "[chat {chat} · ask {}] {} (answer with: prw chat {chat} say \"<your answer>\" while this ask is open)",
+        "[chat {chat} · ask {}] {} (reply with: prw chat {chat} ask \"<question>\" for a question, or prw chat {chat} say \"<result>\" for the result, while this ask is open)",
         ask.n,
         one_line(&ask.text)
     )
@@ -137,11 +177,10 @@ pub fn tell(
     state_dir: &Path,
     conn: &mut Connection,
     chat: &Chat,
-    member: &Member,
+    session: &Record,
     text: &str,
     now: i64,
 ) -> Result<String, String> {
-    let session = &member.record;
     let name = &session.id;
     let mut ask = match open_ask(conn, &chat.id, name) {
         // before it went, a second tell joins the first; after, it is the same ask with the new words

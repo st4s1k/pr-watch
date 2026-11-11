@@ -1,7 +1,7 @@
 //! `prw chat <id> say|ask|changed|working "<text>" [--file <path>] [--old <before> --new <after> --undo <token>]
 //! [--source <label>=<link>]...`: what a chat's session shows in its thread. A kind that is not one of these is refused
 //! (exit 2). A written `\n` outside backticks is a line break. The chat's own session posts; another session posts
-//! `say` only while it holds an open ask from this chat, and that closes the ask.
+//! `ask` (its ask stays open) or `say` (it closes the ask) only while it holds an open ask from this chat.
 use prw_core::chat::{Chat, ENDED};
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
@@ -87,10 +87,13 @@ pub fn run(
     let chat = Chat::get(conn, id)
         .filter(|chat| chat.state != ENDED)
         .ok_or_else(|| usage(format!("chat {id} is not open")))?;
-    // the chat's own session, or a told one answering while its ask is open
+    // the chat's own session, or a told one asking back or answering while its ask is open
     let told = !me.is_empty() && me != chat.session;
-    if told && (*kind != "say" || ask::open_ask(conn, &chat.id, me).is_none()) {
-        return Err(usage(format!("chat {id} is not this session's chat")));
+    let open = told.then(|| ask::open_ask(conn, &chat.id, me)).flatten();
+    if told && (!["ask", "say"].contains(kind) || open.is_none()) {
+        return Err(usage(
+            "a told session may only ask or say while its ask is open",
+        ));
     }
     if !BASE_TOOLS.contains(kind) {
         return Err(usage(format!(
@@ -108,9 +111,13 @@ pub fn run(
         }
         fields.insert("file".into(), json!({"name": std::path::Path::new(&path).file_name().and_then(|n| n.to_str()), "path": path}));
     }
-    if told {
+    if let Some(open) = open {
         fields.insert("from".into(), json!(me));
-        ask::reply(conn, &chat.id, me);
+        if *kind == "ask" {
+            open.asked_back(conn, &chat.id, now);
+        } else {
+            open.replied(conn, &chat.id);
+        }
     }
     let n = Chat::add(
         conn,

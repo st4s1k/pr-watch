@@ -65,9 +65,11 @@ context.
    never sends it again blind.
 6. Gone or ended: a question only is answered from the history, and nothing is sent. A change asked goes through
    the door as rule 10 says. A fix session that ended is only read.
-7. Replies: the told session answers with `chat <id> say "<text>"`. PR Watch takes it only while that session holds an
-   open ask from this chat, and its `say` closes the ask. The reply shows in the thread under the session's name. The
-   chat's session does not repeat it: it gets the reply with your next message ("Since your last message: …").
+7. Replies: the told session replies with `chat <id> ask "<question>"` for a question and `chat <id> say "<result>"`
+   for the result. PR Watch takes either only while that session holds an open ask from this chat. An `ask` keeps the
+   ask open: your next answer goes to that session, as `tell` sends. A `say` closes the ask. Both show in the thread
+   under the session's name. The chat's session does not repeat them: it gets the replies with your next message
+   ("Since your last message: …"). Any other word is refused: "a told session may only ask or say while its ask is open".
 8. No reply 10 minutes after the send: one line, "API-1 · Implementing has not answered yet".
 9. The card's open question: while the story's session waits on a question, what you type is its answer. PR Watch
    sends it word for word, as My tickets' card does, with one mark whichever page you typed on (Q3). The session's
@@ -99,7 +101,7 @@ Code: it reads rules the way Claude Code does (`tests/permrules.py`).
 3. `pr-watch-ctl.sh` sends every word of every table to a script.
 4. A chat's guard words are never empty, because empty means every word.
 5. The guard holds no chat word that no table gives.
-6. The other side: the reply command a chat tells a session (`chat <id> say`) passes that session's list and guard.
+6. The other side: the reply command a chat tells a session (`chat <id> ask` and `say`) passes that session's list and guard.
    That covers the fix session's (`bin/fixtools.py`) and the ticket's session's (`bin/devhands.py`).
 7. Every skill the first message names is on the list.
 
@@ -123,7 +125,7 @@ A new chat spec is covered the day it joins `USES`.
    each, through the spec's `clean`. Only the chat's own session runs it. Tests in `bin/chat/tests/test_sessions.py`: another
    card's session is refused; an ended session's history reads.
 4. **`sessions tell`, the reply, and a change asked through the door.** *(M · behaviour)* Waits: state machine step 3.
-   Rules 3.2 to 3.8 and 3.10: one marked send, the reply with `chat <id> say` under the session's name, the event
+   Rules 3.2 to 3.8 and 3.10: one marked send, the reply with `chat <id> ask` or `say` under the session's name, the event
    "change asked" with sender "you via chat". A fix session hears only about its own findings and comments.
 5. **The Ticket chat gets its own session.** *(M · behaviour)* Waits: state machine step 3. Remove `Spec.borrow`,
    `Borrow` and `told()`. The Ticket spec launches like New ticket's: its own context, no pr-implement, the "Chat"

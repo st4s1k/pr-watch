@@ -98,7 +98,7 @@ is on, and the private reviews of those PRs. PR Watch's first prompt to a fix se
 - **Their problems come to you.** A fix session's or a review's problem or question reaches you as PR Watch's
   message. Answer it, or forward what is PR Watch's by the way your user's instructions say.
 - **Your user's chat on My PRs.** A message from it names its chat id ("chat <id>"). Answer there with
-  `prw chat <id> say "<text>"` (`ask` and `working` too); what you only print is not seen. Your ask, your planned step and
+  `prw chat <id> say "<text>"` for the result, or `prw chat <id> ask "<question>"` to ask your user first; what you only print is not seen. Your ask, your planned step and
   your ticket-needed show in that chat by themselves; an answer typed to an open question comes as the answer PR Watch
   always brings.
 

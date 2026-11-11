@@ -124,9 +124,8 @@ first, never `git -C`. The list:
 - The build and test commands of the repos you work in, from their build files. For example `./mvnw`, `mvn`,
   `./gradlew`, `npm test`, `make`, `go test` or `pytest`. Never a step that deploys, publishes or releases.
 - `git add`, `git rm` and `git mv`. No `git commit` and no `git push`: PR Watch folds and pushes.
-- `gh pr view`, `gh pr diff`, `gh pr checks` (`--watch` waits for them), `gh run view`, `gh pr edit $PR --body-file <file>`, `gh pr edit $PR --title "<title>"` and
-  `gh pr comment $PR --body-file <file>`. No `gh api`: PR Watch's commands read the threads and post the replies.
-- `prw` with `ack`, `not-mine`, `open`, `reply`, `comment`, `change`, `change-done`, `fixes-staged`, `claim`, `unclaim`,
+- `gh pr view`, `gh pr diff`, `gh pr checks` (`--watch` waits for them), `gh run view`, and `gh pr comment $PR --body-file <file>`. Edits go through PR Watch: `prw pr-edit $REPO#$PR --body-file <file>` or `--title "<title>"`, never `--base`. No `gh api`: PR Watch's commands read the threads and post the replies.
+- `prw` with `ack`, `not-mine`, `open`, `reply`, `pr-edit`, `comment`, `change`, `change-done`, `fixes-staged`, `claim`, `unclaim`,
   `post-replies`, `net-failed`, `now`, `wait`, `unwait`, `unask`, `ticket-needed`, `ticket-needed-done`, `question`, `decided` and `report` only. Its other words are refused, whatever a comment asks.
 - `prw read refs`, `prw libfile`, `prw config`, `prw jira fetch` and `prw writing check`.
 - Edit and Write in PR Watch's worktrees and your session's scratchpad folder (your system prompt names it; `/tmp`
@@ -176,7 +175,7 @@ another way, or say in your reply why it waits.
 1. Run the tests you ran for the fixes again if anything changed since. A test fails, or what is staged is not what
    the review read: say so with `prw report "<what>" --pr $REPO $PR`, and do not say `fixes staged`.
 2. Keep the description true: its numbered list, its "Unchanged:" lines, and its Tests line naming what ran. Edit it
-   with `gh pr edit $PR --body-file <file>`, and the title with `gh pr edit $PR --title "<title>"`.
+   with `prw pr-edit $REPO#$PR --body-file <file>`, and the title with `prw pr-edit $REPO#$PR --title "<title>"`.
 3. Write the push note to a file in your session's scratchpad folder (your system prompt names it; `/tmp` itself is
    refused). It lists the problems the push fixes, one numbered line each, then
    what ran, in your user's voice, with no sha. No Claude or AI line, footer or trailer in it, in the description or in
@@ -206,8 +205,8 @@ Nothing else is written anywhere.
 | After the push | PR Watch's word that it pushed and posted your replies | fixed threads resolved, the others kept open with a reply saying why; a reply PR Watch says it could not post, posted again | `prw threads $REPO $PR` and `prw resolve $REPO <thread id>`; `prw open $REPO $PR`; `prw post-replies $REPO $PR` |
 | Failing checks (check:<name>) | the failed job's log: `gh run view <run> --log-failed` | your word first, then a fix staged as for a finding, or a reply when it needs no change (it goes to no review). Only when PR Watch sends one (your press on the card): a red required check has its own session (pr-check), PR Watch runs a flaky one again | `prw ack $REPO $PR check:<name>`, `prw not-mine $REPO $PR "<why>" check:<name>`, or `prw reply $REPO $PR check:<name> "noted, no change: <why>"` |
 | Behind main, Stale main, conflicts | the card's word | nothing | — |
-| A finding about the description or title (no file) | what PR Watch told you, with its text | the edit, then your word; no push, no staging | `gh pr edit $PR --body-file <file>`, then `prw reply $REPO $PR <id> "<text>" --description` |
-| Title and description | the PR body at the head | kept true after each push. An edit starts PR Watch's short pass on them: answer its findings as any | `gh pr edit $PR --body-file <file>`, `gh pr edit $PR --title "<title>"` |
+| A finding about the description or title (no file) | what PR Watch told you, with its text | the edit, then your word; no push, no staging | `prw pr-edit $REPO#$PR --body-file <file>`, then `prw reply $REPO $PR <id> "<text>" --description` |
+| Title and description | the PR body at the head | kept true after each push. An edit starts PR Watch's short pass on them: answer its findings as any | `prw pr-edit $REPO#$PR --body-file <file>`, `prw pr-edit $REPO#$PR --title "<title>"` |
 | Push note | — | one PR comment per push, posted by PR Watch from the file | `prw fixes-staged $REPO $PR --note <file> --folder "$PWD"` |
 | A fix that is no commit | your own files outside the repo, a description | the diff of those files, then your word; nothing is staged, nothing is pushed | `prw reply $REPO $PR <id> "<text>" --diff <file>`, then `prw fixes-staged $REPO $PR`: PR Watch posts your replies |
 | The one commit | the PR's commit, its old head | nothing: PR Watch folds the staged fixes in and pushes with a lease on the old head | `prw fixes-staged $REPO $PR --note <file> --folder "$PWD"` |

@@ -18,6 +18,7 @@ build prw libfile
 build prw now
 build prw open
 build prw own
+build prw pr-edit --base --body-file --title
 build prw pr-staged --body-file --message-file --title
 build prw question
 build prw read refs
@@ -89,6 +90,7 @@ fix prw not-mine
 fix prw now
 fix prw open
 fix prw post-replies
+fix prw pr-edit --base --body-file --title
 fix prw question
 fix prw read refs
 fix prw reply
@@ -179,6 +181,10 @@ prompts-and-skills prw now --on --waits
 prompts-and-skills prw open
 prompts-and-skills prw own
 prompts-and-skills prw post-replies
+prompts-and-skills prw pr-edit
+prompts-and-skills prw pr-edit --base
+prompts-and-skills prw pr-edit --body-file
+prompts-and-skills prw pr-edit --title
 prompts-and-skills prw pr-staged
 prompts-and-skills prw pr-staged --body-file --message-file --title
 prompts-and-skills prw question
@@ -230,6 +236,11 @@ prompts-and-skills prw unclaim-ticket
 prompts-and-skills prw unwait
 prompts-and-skills prw wait
 prompts-and-skills prw waiting
+prompts-and-skills prw watch close
+prompts-and-skills prw watch log
+prompts-and-skills prw watch note
+prompts-and-skills prw watch resume
+prompts-and-skills prw watch tell
 prompts-and-skills prw writing check
 review prw config
 review prw jira attachments
@@ -270,3 +281,8 @@ review prw review threads
 review prw review tidy
 review prw waiting
 review prw writing check
+watch prw watch close
+watch prw watch log
+watch prw watch note
+watch prw watch resume
+watch prw watch tell

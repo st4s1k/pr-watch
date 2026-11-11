@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A session asks PR Watch to edit its PR
+- **Changed** A build or fix session now says `prw pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base <branch>]`, and PR Watch makes the edit. No session runs `gh pr edit` any more; the guard refuses it for every kind.
+- **Changed** A fix session gets no `--base`. `--base` is refused once the PR below merged, because Auto-rebase sets the base then.
+- **Fixed** A build session's `gh pr edit` was refused and left an Errors record. The word replaces it, and the Activity line names the session that asked.
+
 ## v1.349.0 · 2026-11-11
 
 ### A log of the findings we got wrong

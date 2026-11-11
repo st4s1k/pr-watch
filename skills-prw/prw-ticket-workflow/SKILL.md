@@ -549,7 +549,7 @@ run `prw claim-ticket <story key>` first: PR Watch then starts no rebase, confli
 that story or its subtasks (reviews go on). Hand it back with `prw unclaim-ticket <story key>`.
 So the two rules below apply only when Auto-rebase is off, or when PR Watch skipped the PR; outside the hours
 leave it for the morning unless the user asks. A session PR Watch started follows neither after a merge, even then:
-once the PR below its own merged it touches nothing (no `gh pr edit --base`, no rebase, no push). PR Watch sets the
+once the PR below its own merged it touches nothing (no `prw pr-edit --base`, no rebase, no push). PR Watch sets the
 base to main, moves the PR onto main and tells the session the result in one line. The two rules stay for a session
 the user runs by hand. Merging is Auto-merge's. Why: PR Watch and a session once rebased the
 same branch at once, and the session's push lost the lease.
@@ -865,7 +865,7 @@ times while PR Watch said "Flaky, not this PR: re-run the job".
   test result in one line.
 - **Commentary goes in the description, measurements go in one comment.** `gh` runs from the user's
   account, so commentary on a PR they authored reads as them leaving notes for themselves. What changed,
-  why, what they must decide and follow-ups all belong in the body (`gh pr edit <n> --body-file -`).
+  why, what they must decide and follow-ups all belong in the body (`prw pr-edit <repo#number> --body-file <file>`).
   Timings, CI job durations and per-class tables go in a single **"Measurements"** comment naming the
   commit they refer to — they are evidence for one commit, and keeping them out of the body stops the
   description churning on every re-measurement. Update that one comment rather than adding more.

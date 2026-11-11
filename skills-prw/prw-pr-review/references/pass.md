@@ -13,7 +13,7 @@ gh pr view "$PR" --json number,state,mergedAt,isDraft,author,headRefOid \
 
 **Author.** `$ME` (the reviewer) → stop. The reviewer reviews their own work; `gh` runs from their
 account, so anything posted there reads as them leaving notes for themselves. Their corrections go in the PR
-**description** (`gh pr edit <n> --body-file -`); measurements go in one "Measurements" comment
+**description**; measurements go in one "Measurements" comment
 naming the commit. Replying inside a thread someone else opened is fine.
 
 **State.** `MERGED` / `CLOSED` → stop. Findings that are real go into the ticket folder as a

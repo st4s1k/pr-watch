@@ -67,6 +67,19 @@ fn the_guard_keeps_a_session_inside_its_kind() {
     // gh: reads only
     assert_eq!(bash(&s, &fix, &folder, "gh pr view 12").code, 0);
     assert!(refused(&bash(&s, &fix, &folder, "gh pr merge 12")));
+    // no kind edits a PR: PR Watch does, on `prw pr-edit`
+    for kind in [
+        "review", "fix", "conflict", "check", "plan", "build", "chat", "watch",
+    ] {
+        let edit = bash(
+            &s,
+            &limits(kind, &folder, &[]),
+            &folder,
+            "gh pr edit 12 --title x",
+        );
+        assert!(refused(&edit), "{kind}");
+        assert!(edit.err.contains("prw pr-edit"), "{kind}: {}", edit.err);
+    }
     assert!(refused(&bash(
         &s,
         &fix,

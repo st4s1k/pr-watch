@@ -60,7 +60,7 @@ pub fn staged(folder: &str) -> Result<(), Failure> {
         .is_ok()
     {
         return Err(refused(format!(
-            "nothing is staged in {folder}: `git add` the fix first (a finding about the description: edit it with `gh pr edit`, then say --description; a change that stages nothing, like a redrafted reply: --no-code)"
+            "nothing is staged in {folder}: `git add` the fix first (a finding about the description: edit it with `prw pr-edit`, then say --description; a change that stages nothing, like a redrafted reply: --no-code)"
         )));
     }
     Ok(())

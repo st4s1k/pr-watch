@@ -14,6 +14,7 @@ mod account;
 mod branches;
 mod create;
 mod downloads;
+mod edit;
 mod first;
 mod hide;
 mod merge;
@@ -23,6 +24,7 @@ mod threads;
 mod view;
 mod wrote;
 
+pub use edit::Edit;
 pub use hide::outdated;
 pub use reviews::{Facts, Inline, Standing};
 pub use state::PrState;
@@ -215,15 +217,6 @@ impl GithubPr<'_> {
                 "-f",
                 &format!("body={body}"),
             ],
-        )
-    }
-
-    /// `gh pr edit <number> --base <base>`: the write that moves a stranded PR onto main.
-    pub fn set_base(&self, base: &str) -> Wrote {
-        let number = self.number.to_string();
-        self.github.write(
-            self.repo,
-            &["pr", "edit", &number, "-R", &self.repo.repo, "--base", base],
         )
     }
 

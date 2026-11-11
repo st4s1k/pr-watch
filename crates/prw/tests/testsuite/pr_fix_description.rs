@@ -1,6 +1,6 @@
 //! Findings about a PR's description, end to end: the finished review session is told nothing and does not hold the
-//! fix session back; the fix session is told the text of each finding, may edit the description with `gh pr edit`
-//! (never `--base`), and closes the findings by that edit. `prw` runs as a program with the fake gh and fake claude.
+//! fix session back; the fix session is told the text of each finding, asks PR Watch to edit the description
+//! with `prw pr-edit` (never `--base`; `gh pr edit` is refused), and closes the findings by that edit. `prw` runs as a program with the fake gh and fake claude.
 use crate::common;
 
 use common::ghworld::{answer, node, world_for};
@@ -26,6 +26,7 @@ fn github(w: &World, head: &str) {
     w.s.world(
         &json!({"answers": [
             answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
+            answer(&["pr", "edit"], &[], String::new()),
             answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", TITLE, fields))]).to_string()),
         ]})
         .to_string(),
@@ -168,7 +169,7 @@ fn findings_about_the_description_go_to_the_fix_session_which_edits_it() {
             &["reply", "orders", "167", id, "Edited.", "--description"],
         )
     };
-    assert!(refused(&say(F1)).contains("gh pr edit"));
+    assert!(refused(&say(F1)).contains("prw pr-edit"));
     let folder =
         w.s.state()
             .join("checkouts")
@@ -177,9 +178,9 @@ fn findings_about_the_description_go_to_the_fix_session_which_edits_it() {
             .to_string();
     assert_eq!(
         hook(&w, &folder, "gh pr edit 167 --body-file body.md").code,
-        0
+        2
     );
-    assert_eq!(hook(&w, &folder, "gh pr edit 167 --title ORD-5:x").code, 0);
+    assert_eq!(hook(&w, &folder, "gh pr edit 167 --title ORD-5:x").code, 2);
     for banned in [
         "gh pr edit 167 --base main",
         "gh pr edit 167 -B main",
@@ -189,7 +190,14 @@ fn findings_about_the_description_go_to_the_fix_session_which_edits_it() {
         assert_eq!(hook(&w, &folder, banned).code, 2, "{banned}");
     }
 
-    // the edit closes both findings, with no push
+    // PR Watch makes the edit the session asks for, and it closes both findings, with no push
+    std::fs::write(w.s.home().join("body.md"), "new\n").unwrap();
+    let body = w.s.home().join("body.md").display().to_string();
+    ok(&w.run(
+        &[("PR_WATCH_BACKGROUND", FIX)],
+        "",
+        &["pr-edit", "orders#167", "--body-file", &body],
+    ));
     ok(&say(&format!("{F1},{F2}")));
     assert_eq!(state_of(&w, F1), "done");
     assert_eq!(state_of(&w, F2), "done");

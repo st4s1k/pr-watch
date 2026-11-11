@@ -3,7 +3,7 @@
 //! `Refused`. In this process the sandbox's PATH puts the fake gh first (nextest runs each test in its own process).
 use std::path::Path;
 
-use prw_core::github::{Github, Wrote};
+use prw_core::github::{Edit, Github, Wrote};
 use prw_core::settings::Repo;
 use serde_json::json;
 use testkit::Sandbox;
@@ -73,6 +73,25 @@ fn a_base_change_is_one_pr_edit() {
         Wrote::Done(_)
     ));
     assert_eq!(seen(&s), ["pr edit 168 -R acme/orders --base main"]);
+}
+
+#[test]
+fn an_edit_is_one_pr_edit_with_only_the_flags_named() {
+    let s = sandbox(json!([{"args": ["pr", "edit"], "stdout": ""}]));
+    let github = Github::find().expect("the fake gh");
+    let edit = Edit {
+        title: Some("ORD-5 New"),
+        body_file: Some("body.md"),
+        ..Edit::default()
+    };
+    assert!(matches!(
+        github.pr(&repo(), 168).edit(&edit),
+        Wrote::Done(_)
+    ));
+    assert_eq!(
+        seen(&s),
+        ["pr edit 168 -R acme/orders --title ORD-5 New --body-file body.md"]
+    );
 }
 
 #[test]

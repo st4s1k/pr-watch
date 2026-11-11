@@ -7,7 +7,7 @@ use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::wire::{refused, Failure};
-use prw_core::{bodyedit, keep, settings};
+use prw_core::{keep, settings};
 use prw_pr::closed::UNCHANGED;
 use prw_pr::done;
 use prw_pr::engine::Ctx;
@@ -15,6 +15,7 @@ use prw_pr::items::{self, FIXED_AT};
 
 use crate::fixes::Staged;
 use crate::post;
+use crate::predit::Edited;
 
 /// The outcome the session hears: its fixes are settled and nothing was pushed.
 pub const NO_PUSH: &str = "no_push";
@@ -52,8 +53,8 @@ pub fn run(
         return Err(nothing());
     }
     let pr_key: PrKey = key.parse()?;
-    let (name, number) = (pr_key.repo(), pr_key.number());
-    if fixed.is_empty() && !bodyedit::edited(state_dir, name, number) {
+    let name = pr_key.repo();
+    if fixed.is_empty() && !Edited(key).is_kept(ctx.conn) {
         for reply in &written {
             if speaks_of_change(ctx, key, &reply.thread)? {
                 return Err(refused(format!(

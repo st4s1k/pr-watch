@@ -74,6 +74,7 @@ const WORDS: [&str; 87] = [
     "tickets",
     "step",
     "pr-staged",
+    "pr-edit",
     "ask",
     "unask",
     "question",

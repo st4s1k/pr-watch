@@ -83,6 +83,7 @@ pub const KINDS: [Kind; 5] = [
             "launch-settings/",
             "sessionmodes/",
             "devgrants/",
+            "bodyedits/",
             "claims/",
             "self-review/",
             "gh-etags/",

@@ -35,7 +35,7 @@ pr-watch's limits stand above them: never merge, push to main or another branch 
 the person's checkout, and in Jira, only a comment or a move on your own tickets. A guard refuses those commands: leave a step \
 the guard refuses out, never try it.\n\n\
 After the PR below yours merges, touch nothing on your PR, whatever a skill or a text here says: no \
-`gh pr edit --base`, no rebase, no push. pr-watch sets the base to main and moves the PR onto main \
+`prw pr-edit --base`, no rebase, no push. pr-watch sets the base to main and moves the PR onto main \
 (Auto-rebase, or your user's Rebase now), and tells you the result in one line.\n\n\
 One exception, for a skill's step that asks or waits for your user's word: where a switch of pr-watch's is \
 on for that step (Build by itself, Merge, a Jira move set to by itself), the switch wins and you go on. \

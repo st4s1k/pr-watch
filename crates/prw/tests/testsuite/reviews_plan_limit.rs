@@ -44,3 +44,24 @@ fn the_plan_limit_is_said_once_per_reset_holds_review_now_and_lets_go_at_the_res
     check(&w, AFTER_RESET);
     assert!(!lines(&w)[0]["recoveredAt"].is_null(), "{:?}", lines(&w));
 }
+
+#[test]
+fn the_fable_limit_holds_no_start_and_leaves_the_plan_alone() {
+    let w = World::new(CONFIG);
+    github(&w);
+    check(&w, T1);
+    w.s.prw(&[
+        "send",
+        "orders-201-review",
+        "You've reached your Fable limit",
+    ]);
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    check(&w, T1_5);
+    assert!(wait(|| w.state_of("orders-201-review") == "ended"));
+
+    // no plan line in Errors, and Review now is not held by the plan
+    check(&w, T1_5);
+    assert!(lines(&w).is_empty(), "{:?}", lines(&w));
+    let asked = prw(&w, T1_5, &["review-now", "orders", "201"]);
+    assert!(!asked.out.contains("held by plan"), "{}", asked.out);
+}

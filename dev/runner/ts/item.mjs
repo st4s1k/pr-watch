@@ -171,22 +171,6 @@ export function onceTo(log) {
   }
 }
 
-const REPEAT_MS = 12 * 3600000                      // the same "not queued:" line is not said again for this long
-
-// A function that appends "not queued: <line>" to <log> (the line the board's Errors reads, lanes.ts notApplied), once for
-// each line in 12 hours, whatever process says it (a sync runs in a new process each time)
-export function notQueuedTo(log) {
-  return (line) => {
-    const text = `  not queued: ${line}`
-    let lines = []
-    try {
-      lines = readFileSync(log, 'utf8').split('\n').slice(-300)
-    } catch {}                                      // no log yet
-    const said = lines.some((l) => l.slice(16).trim() === text.trim() && Date.now() - new Date(l.slice(0, 16).replace(' ', 'T')).getTime() < REPEAT_MS)
-    if (!said) appendFileSync(log, `${ymdhm(new Date())} ${text}\n`)
-  }
-}
-
 // The ids (file names without .item) of the old .item files in the queue folders, for a new id to keep clear of them
 export function oldIds(root) {
   const ids = new Set()

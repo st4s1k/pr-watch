@@ -9,6 +9,7 @@ use prw_core::footer;
 use crate::lock::OFF;
 use crate::lockbody::{self, Ended, Running};
 use crate::lockqa::{Plan, Question, Searched, Source};
+use prw_settings::refs::Kind;
 
 const MOMENT: i64 = 1_791_000_000;
 
@@ -60,14 +61,23 @@ fn repos() -> Vec<Source> {
     vec![
         Source {
             name: "architecture".into(),
+            kind: Kind::Git,
             sha: "a1b2c3d0000000".into(),
             error: None,
             web: Some("https://github.com/o/r".into()),
         },
         Source {
             name: "platform library".into(),
+            kind: Kind::Git,
             sha: String::new(),
             error: Some("no access to origin".into()),
+            web: None,
+        },
+        Source {
+            name: "team-notes".into(),
+            kind: Kind::Docs,
+            sha: "3fa91c2000000000".into(),
+            error: None,
             web: None,
         },
     ]

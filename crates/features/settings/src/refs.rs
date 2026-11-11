@@ -1,5 +1,5 @@
-//! The reference repos (`reference_repos`: local git folders, e.g. an architecture repo): which they are, what the last
-//! syncs recorded in `<state folder>/refs.json`, and their fetch. A fetch moves only origin/<default branch>, never the
+//! The reference repos (`reference_repos`: local folders, git or a docs folder with no git): which they are, what the
+//! last syncs recorded in `<state folder>/refs.json`, and their fetch. A fetch moves only origin/<default branch>, never the
 //! work tree, the index, HEAD, a local branch, another remote branch, a tag or FETCH_HEAD: the folders have your work.
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -7,9 +7,11 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Map, Value};
 
 use crate::file::{expand, read_raw};
+use crate::refdocs;
+use crate::refsync::git;
 
 pub use crate::refsread::{forget_reads, noted, reads_of, Reads};
-pub use crate::refsync::{changed, commit_read, fetch_now, line, sync};
+pub use crate::refsync::{changed, commit_read, fetch_now, label, line, sync};
 
 pub(crate) const STATE: &str = "refs.json";
 pub(crate) const FETCH: [&str; 6] = [
@@ -20,6 +22,60 @@ pub(crate) const FETCH: [&str; 6] = [
     "--refmap=",
     "--no-write-fetch-head",
 ];
+
+/// What a reference folder is, and so how it is read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// A git repo, read at its latest main.
+    Git,
+    /// A folder with no git, read live from disk; a hash of its files stands for its commit.
+    Docs,
+}
+
+impl Kind {
+    /// The kind of the folder at `path`, or why it cannot be read. The one check Settings and the sync share.
+    pub fn at(path: &str) -> Result<Kind, String> {
+        if !Path::new(path).is_dir() {
+            return Err("folder not found".into());
+        }
+        match git(path, &["rev-parse", "--show-prefix"]) {
+            Ok(inside) if inside.is_empty() => Ok(Kind::Git),
+            Ok(inside) => Err(format!(
+                "not the top of a git repository (it is {} inside one)",
+                inside.trim_end_matches('/')
+            )),
+            Err(_) if Path::new(path).join(".git").exists() => Err("not a git repository".into()),
+            Err(_) => fs::read_dir(path)
+                .map(|_| Kind::Docs)
+                .map_err(|_| "folder cannot be read".into()),
+        }
+    }
+
+    /// The kind a record says; a record from before the kinds is a git repo.
+    pub fn of(record: &Value) -> Kind {
+        if record["kind"] == Kind::Docs.word() {
+            Kind::Docs
+        } else {
+            Kind::Git
+        }
+    }
+
+    /// The word a record keeps for it.
+    pub fn word(self) -> &'static str {
+        match self {
+            Kind::Git => "git",
+            Kind::Docs => "docs",
+        }
+    }
+
+    /// What a read of `path` is noted at: the repo's `tip` commit for git, the file's own hash for docs.
+    pub fn read_at(self, folder: &str, tip: &str, path: &str) -> String {
+        match self {
+            Kind::Git => tip.to_string(),
+            Kind::Docs => refdocs::file_hash(folder, path),
+        }
+    }
+}
 
 /// One repo as the last sync left it.
 pub(crate) fn blank(path: &str, name: &str) -> Value {

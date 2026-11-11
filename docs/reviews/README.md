@@ -418,7 +418,7 @@ then the stepper across: six bars, one per step, each with its name under it, gr
 it waits for someone, grey to come or skipped. It is inline math, which GitHub Enterprise draws (it strips SVG; its
 math refuses some macros, such as `\phantom`, so the lock uses none of them). Last, a fold, **How this review
 works**, open while the review runs (and when nothing was checked), closed once a checked list is open above it, with the six steps as a numbered list: the step's name and what it does. A skipped step says why. Ticket
-adds two lines under its item: what it reads, and the reference repos at their commits (or why one was not fetched).
+adds two lines under its item: what it reads, and the reference repos at their commits (or why one was not fetched). A folder with no git says "docs" and the short hash of its files.
 
 - While it runs: "**Reviewing** · step 3 of 6 · reading the code, 9 of 19 files · 4 min", a skipped step adding
   "· Ticket skipped (no ticket)", what it waits for under it, then one closed fold, **What the review is checking** ·

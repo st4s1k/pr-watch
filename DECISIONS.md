@@ -112,6 +112,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   server's check follows with no pause and still owns the rows, the grid, the dot and the bar. The rules now live in
   `crates/features/settings/src/fields.rs` (`FIELDS`), not `bin/setup.py` (`RULES`). Why: the maintainer, 2026-11-08,
   "red text at once, checked in the page, no 300 ms pause".
+  Then (2026-11-11 16:49): a dropped connection to GitHub never refuses a save. The save goes through and each repo
+  row says in grey "not checked, GitHub does not answer". A real no from GitHub still refuses: a wrong login, or a
+  repo gh cannot read. The band never says "gh is not logged in" for a dropped connection. Why: the maintainer could
+  not save one change with no internet, "why should lack of internet prevent me to save the settings", then "ok" to
+  [settings-save-offline-1].
 - **One mistake marks one field or row, and its red goes the moment it is fixed.** Each row of a list (a repo, a
   rule, a group) is checked as you type like a field: its rule under it, only the control at fault red, never the
   whole list; Save names the row (`rules.1`, `groups.<name>`, `repos.0`). The section's red dot and the line at the
@@ -4642,6 +4647,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   the new target. Why: API-5380 only changes tests, and with Fully automatic on, My tickets asked "Move it to Ready to
   Test?" 1 to 2 minutes after its merge, before any QA note. The maintainer, 13:42: "why am I being asked this in full
   auto", then "Fully automatic moves too", "Re-read it" and "Closed" for API-5380 (topic auto-move-ask).
+  Then (2026-11-11 16:49): a fifth row, "A part by hand is left", Pending by itself for a new install. The plan
+  session writes `By hand: <what>` when a part of the ticket cannot be done in code. A merged ticket with that line
+  goes to Pending, not Closed, and becomes your own task. `prw own` on a ticket with no code moves it there too.
+  Pending is the Jira status, no new step in the app. "Close it" from the ticket's chat comes with the card chat's
+  steps; until then you close it in Jira. Why: API-5110 has a walk in staging no session can run, and its session
+  asked and waited over an hour. The maintainer, 14:23: "put it in pending after code is merged, and I'll resolve it
+  in chats, some tickets may not be code related", then "yes to both" on [pending-after-merge-1] and
+  [pending-after-merge-2].
 - **PR Watch logs the time worked on each subtask in Jira by itself (2026-11-04).** Every session on a subtask (plan,
   build, fix, check, conflict) logs its time on the subtask's key when it ends, never on the story's. The time is the
   session's span minus each stretch of over 15 minutes with no turn, so a night waiting for Build it or days waiting
@@ -6828,6 +6841,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   as `prw` does. The old app only noted it at the first look. This is the one place where the Rust way wins in the
   parity run. Why: the maintainer, asked which way, "that's the point of auto, auto push, auto fix, auto merge, fully
   auto, etc., isn't it?". The parked item rust-parity-git-conflict is removed with no change.
+  Then (2026-11-11 16:46): a "Rebase now" press that meets a clash starts the conflict session at once, with the
+  "Solve conflicts" switch on or off, and that session finishes the rebase. A rebase stopped in the PR's folder is
+  never read as leftover files. The press aborts it and runs it again. Real leftover files refuse the press in red,
+  with where to act. The check's own rebase keeps the switch. Why: on orders #195 a rebase stopped on two files at
+  13:04, the card said "Behind main" and "Leftover files", and each press went in a circle. The maintainer, 14:13:
+  "when I press rebase, if there are conflicts, a conflict session should start and rebase", then "orders - ok" on
+  [rebase-now-1] to [rebase-now-3].
 - **What a PR needs to merge is prw's, in `prw-merge` (prw, 2026-10-30).** Ask for reviewers: once per PR, when prw first
   sees it with nobody asked (GitHub asked no person and no person reviewed), one person who reviewed the repo's PRs
   merged in the last 30 days, in turn by login; every PR of yours, a subtask's too. After a push, whoever's last review

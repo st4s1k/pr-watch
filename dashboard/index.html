@@ -1381,9 +1381,9 @@ async function load() {
     if (read) { pageError(failure); return; }
     panelOpened = 0;                                   // an answer too: the page says it lost its server
     if (!serverDown) { serverDown = true; downSince = Date.now(); }
-    if (!downRetry) downRetry = setTimeout(() => {       // back up in 2 s, not 10
+    if (!downRetry) downRetry = setTimeout(() => {       // back up in 2 s, not 10; with no first data also while hidden
       downRetry = 0;
-      if (!busy && !dialogBusy && !runBusy && !asleep()) load();
+      if (!busy && !dialogBusy && !runBusy && (!state || !asleep())) load();
     }, 2000);
     if (state) render(); else { $("banner").className = "banner show"; $("banner").textContent = "Dashboard server stopped. Open the app again: this page reconnects by itself."; }
   }

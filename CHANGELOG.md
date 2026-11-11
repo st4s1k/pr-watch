@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A window open across an update shows the dashboard again by itself
+- **Fixed** After an update, a window behind other windows no longer says "The page could not start". A hidden
+  page whose first read failed never read again. It now reads every 2 s until its first data comes.
+- **Fixed** The app counts its 15 s only while the window shows, as the page does. A window covered by other
+  windows does not show.
+
 ## v1.358.1 · 2026-11-11
 
 ### The answer box's foot keeps its buttons inside the box

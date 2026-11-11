@@ -24,6 +24,7 @@ export function toolsKit() {
     news: [],                                        // the titles of the files added at each look; none left: none
     part: '',                                        // the new text a build left in its part file ('' none)
     queueSaves: true,                                // the queue folder takes a change (queue.log says when it did not)
+    text: '',                                       // the item's text in the queue folder
     itemFile: '',                                    // the item's file in the queue folder, '' when it is not there
     sessions: [],                                    // each session's end ({ result, limited, offline, stop })
     checks: [],                                      // each check: true passed; none left: passed
@@ -116,6 +117,7 @@ export function toolsKit() {
       return w.old.splice(w.old.findIndex((x) => x.name === name), 1)[0].why ?? ''
     },
     turn: (item) => w.turned.push(item),
+    itemText: () => w.text,
     itemPath: () => w.itemFile,
     partPath: () => '/t/state/items/tools-x.item',
     dropPart: () => {

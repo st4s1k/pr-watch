@@ -16,6 +16,7 @@
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { short } from './names.ts'
 import { pushWait } from './push.ts'
+import { moreParts } from './vip.ts'
 import type { SessionEnd, SessionOpts } from './session.ts'
 import { type ClashWorld, rebaseSettled } from './versionclash.ts'
 import type { WaitsWorld } from './waits.ts'
@@ -63,6 +64,7 @@ export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & ClashWorld & {
   itemPath(item: string): string                    // the item's file in the queue folder, '' when it is not there
   partPath(item: string): string                    // where a build writes its item's whole new text (a part built)
   dropPart(item: string): void                      // that file removed
+  itemText(item: string): string                   // the item's text in the queue folder, '' when it is not there
   queueDone(item: string, sha: string): boolean     // the item's file moved to done/ on the `queue` branch; false when
                                                     // it could not (said in queue.log)
   queuePart(item: string, file: string, sha: string): boolean    // the item's file replaced by <file>'s text: a part built, with its commit
@@ -174,6 +176,10 @@ export function landMain(w: LandWorld): string {
 export function queueAfter(w: LandWorld, item: string, sha: string) {
   const part = w.partPath(item)
   const replaced = !!w.read(part)
+  if (!replaced && moreParts(w.itemText(item))) {   // parts are left and the build wrote no text: not the last part
+    w.say(`  "${item}" has parts left and its build wrote no part text: it stays queued`)
+    return w.dropPart(item)
+  }
   const ok = replaced ? w.queuePart(item, part, sha) : w.queueDone(item, sha)
   w.dropPart(item)
   if (!ok) w.say(`  the queue folder did not take "${item}" (see queue.log): it stays queued`)

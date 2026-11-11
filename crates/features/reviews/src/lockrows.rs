@@ -3,6 +3,7 @@
 //! reads, and the reference repos with their commits. Plain Markdown, no math: GitHub's math refuses some macros.
 use crate::lock::STEPS;
 use crate::lockqa::{plain, Source};
+use prw_settings::refs::Kind;
 
 /// What each step does, by step.
 const HOW: [&str; 6] = [
@@ -22,15 +23,21 @@ const NO_REPOS: &str = "No reference repos set; reads sibling services for house
 /// without a GitHub address.
 fn source_words(repo: &Source) -> String {
     let (name, sha) = (plain(&repo.name), &repo.sha[..repo.sha.len().min(7)]);
-    let commit = match &repo.web {
-        Some(web) if !sha.is_empty() => format!("[{sha}]({web}/commit/{})", repo.sha),
-        _ => sha.to_string(),
+    let (join, read) = match repo.kind {
+        Kind::Git => (
+            "at ",
+            match &repo.web {
+                Some(web) if !sha.is_empty() => format!("[{sha}]({web}/commit/{})", repo.sha),
+                _ => sha.to_string(),
+            },
+        ),
+        Kind::Docs => ("", format!("{} {sha}", Kind::Docs.word())),
     };
     match &repo.error {
         Some(error) if sha.is_empty() => format!("{name} not fetched ({})", plain(error)),
-        Some(error) => format!("{name} not fetched ({}), reads {commit}", plain(error)),
+        Some(error) => format!("{name} not fetched ({}), reads {read}", plain(error)),
         None if sha.is_empty() => format!("{name} not fetched"),
-        None => format!("{name} at {commit}"),
+        None => format!("{name} {join}{read}"),
     }
 }
 
@@ -82,6 +89,7 @@ mod tests {
     fn source(name: &str, sha: &str, error: Option<&str>) -> Source {
         Source {
             name: name.into(),
+            kind: Kind::Git,
             sha: sha.into(),
             error: error.map(str::to_string),
             web: None,
@@ -154,6 +162,24 @@ mod tests {
         }
         states[1] = ("done", None);
         assert!(how(&states, &[], true).contains("No reference repos set"));
+    }
+
+    #[test]
+    fn a_docs_folder_says_docs_and_its_hash_with_no_link() {
+        let docs = Source {
+            kind: Kind::Docs,
+            web: Some("https://github.com/o/r".into()),
+            ..source("team-notes", "3fa91c2000000000", None)
+        };
+        let repos = [on_github(source("architecture", "a1b2c3d0000", None)), docs];
+        let mut states = all("next");
+        states[1] = ("done", None);
+        let said = how(&states, &repos, true);
+        assert!(
+            said.contains("\n   - architecture at [a1b2c3d](https://github.com/o/r/commit/a1b2c3d0000)\n   - team-notes docs 3fa91c2"),
+            "{said}"
+        );
+        assert!(!said.contains("3fa91c2]("), "no link: {said}");
     }
 
     #[test]

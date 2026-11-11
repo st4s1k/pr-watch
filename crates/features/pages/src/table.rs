@@ -360,7 +360,7 @@ pub static SETTINGS: &[Setting] = &[
         advanced: true,
         group: "",
         jira: false,
-        help: "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main; your files are never changed.",
+        help: "Local folders the review skills read for decisions and contracts, one per line. A git folder is read at its latest main and never changed. A folder with no git is read as it is on disk.",
         parts: &[
             part("", "reference_repos", Kind::Lines(Lines::Plain)),
             part("", "tools.refs", Kind::Tool("refs")),

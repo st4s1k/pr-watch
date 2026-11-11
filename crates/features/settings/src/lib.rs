@@ -21,6 +21,7 @@ mod presetcheck;
 pub mod presets;
 pub mod prswitches;
 pub mod read;
+mod refdocs;
 mod refreport;
 pub mod refs;
 pub mod refsread;

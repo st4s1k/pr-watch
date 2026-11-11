@@ -240,6 +240,7 @@ fn parts(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use prw_settings::refs::Kind;
 
     const MOMENT: i64 = 1_791_000_000; // 2026-10-03 04:00:00 UTC
 
@@ -362,6 +363,7 @@ mod tests {
     fn no_lock_body_holds_a_macro_github_refuses() {
         let repos = [Source {
             name: "architecture".into(),
+            kind: Kind::Git,
             sha: "a1b2c3d4e5f6".into(),
             error: None,
             web: None,

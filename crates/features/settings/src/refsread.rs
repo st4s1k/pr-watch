@@ -1,5 +1,5 @@
-//! `prw read refs sync|status|ls|show|grep|diff|permalink`: what a pass reads of the reference repos, each at the commit
-//! the last sync recorded, never from the folder's own files. A read notes on stderr when the repo was never fetched
+//! `prw read refs sync|status|ls|show|grep|diff|permalink`: what a pass reads of the reference repos, a git repo at the
+//! commit the last sync recorded, never from its own files, a folder with no git live from disk. A read notes on stderr when the repo was never fetched
 //! here, its last sync failed, or is over an hour old.
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -9,7 +9,8 @@ use prw_core::store::Connection;
 use prw_core::{clock, keep, paths, store};
 use serde_json::Value;
 
-use crate::refs::{commit_read, find, folders, line, status, sync};
+use crate::refdocs;
+use crate::refs::{commit_read, find, folders, label, line, status, sync, Kind};
 
 /// `{repo name: {path: the commit it was first read at}}` for one session.
 pub type Reads = BTreeMap<String, BTreeMap<String, String>>;
@@ -27,6 +28,9 @@ const VALUED: [&str; 8] = [
     "--context",
     "--max-count",
 ];
+
+/// grep pathspecs that leave out hidden files and folders of a docs folder.
+const HIDDEN: [&str; 2] = [":(exclude,glob)**/.*", ":(exclude,glob)**/.*/**"];
 
 /// What a word prints, and its exit code: 0, or 1 for "no match" and a refusal.
 pub type Said = Result<String, (u8, String)>;
@@ -46,6 +50,9 @@ fn read(path: &str, args: &[&str], also: &[i32]) -> Result<(i32, String), (u8, S
 fn reading(state_dir: &Path, key: &str) -> Result<(String, Value, String), (u8, String)> {
     let (path, name) = find(state_dir, key).map_err(fail)?;
     let (record, commit) = commit_read(state_dir, &path, &name).map_err(fail)?;
+    if Kind::of(&record) == Kind::Docs {
+        return Ok((path, record, commit));
+    }
     let (shown, now) = (&commit[..7.min(commit.len())], clock::now());
     let reading = format!(
         "reading {} at {shown}",
@@ -78,12 +85,7 @@ fn told(action: &str, records: &[Value], now: i64) -> String {
         .map(|record| {
             let who = record["name"].as_str().unwrap_or("");
             match (action, record["error"].is_null()) {
-                ("sync", true) => format!(
-                    "{who}: {} at {}\n",
-                    record["branch"].as_str().unwrap_or(""),
-                    &record["sha"].as_str().unwrap_or("")
-                        [..7.min(record["sha"].as_str().unwrap_or("").len())]
-                ),
+                ("sync", true) => format!("{who}: {}\n", label(record).unwrap_or_default()),
                 ("status", _) => format!(
                     "{who}: {}  ({})\n",
                     line(record, now),
@@ -108,7 +110,10 @@ pub fn run(state_dir: &Path, json: bool, rest: &[&str]) -> Said {
         ["show", key, target] => {
             let (path, record, commit) = reading(state_dir, key)?;
             let clean = target.trim_matches('/');
-            let (_, out) = read(&path, &["show", &format!("{commit}:{clean}")], &[])?;
+            let (out, commit) = match Kind::of(&record) {
+                Kind::Git => (read(&path, &["show", &format!("{commit}:{clean}")], &[])?.1, commit),
+                Kind::Docs => (refdocs::show(&path, clean).map_err(fail)?, refdocs::file_hash(&path, clean)),
+            };
             noted(
                 state_dir,
                 record["name"].as_str().unwrap_or(""),
@@ -119,14 +124,21 @@ pub fn run(state_dir: &Path, json: bool, rest: &[&str]) -> Said {
         }
         ["ls", key] | ["ls", key, _] => {
             let folder = rest.get(2).map_or("", |f| f.trim_matches('/'));
-            let (path, _, commit) = reading(state_dir, key)?;
+            let (path, record, commit) = reading(state_dir, key)?;
+            if Kind::of(&record) == Kind::Docs {
+                return refdocs::ls(&path, folder).map_err(fail);
+            }
             let tree = if folder.is_empty() { commit } else { format!("{commit}:{folder}") };
             let (_, out) = read(&path, &["ls-tree", "-z", &tree], &[])?;
             Ok(out.split('\0').filter(|entry| !entry.is_empty()).filter_map(|entry| entry.split_once('\t').map(|(info, name)| format!("{name}{}\n", if info.split(' ').nth(1) == Some("tree") { "/" } else { "" }))).collect())
         }
         ["diff", key, since, tail @ ..] if tail.is_empty() || tail[0] == "--" => {
-            let (path, _, commit) = reading(state_dir, key)?;
+            let (path, record, commit) = reading(state_dir, key)?;
             let paths: Vec<&str> = tail.iter().skip(1).copied().collect();
+            if Kind::of(&record) == Kind::Docs {
+                eprintln!("note: {} is a docs folder with no history: the files whole as they are now", record["name"].as_str().unwrap_or(""));
+                return Ok(paths.iter().map(|one| format!("== {one}\n{}", refdocs::show(&path, one).unwrap_or_else(|_| "(not there)\n".into()))).collect());
+            }
             if read(&path, &["cat-file", "-e", &format!("{since}^{{commit}}")], &[]).is_err() {
                 eprintln!("note: {} is not in the folder (main was rewritten): the files whole at {}", &since[..7.min(since.len())], &commit[..7]);
                 let mut out = String::new();
@@ -192,6 +204,7 @@ fn grep(state_dir: &Path, args: &[&str]) -> Said {
             }
             Err(why) => return Err(why),
         };
+        let kind = Kind::of(&record);
         let mut git: Vec<&str> = vec!["grep", "-n", "-I"];
         git.extend(
             options
@@ -199,21 +212,42 @@ fn grep(state_dir: &Path, args: &[&str]) -> Said {
                 .map(String::as_str)
                 .chain(patterns.iter().map(String::as_str)),
         );
-        git.extend([commit.as_str(), "--"]);
+        match kind {
+            Kind::Git => git.extend([commit.as_str(), "--"]),
+            Kind::Docs => git.extend(["--no-index", "--"]),
+        }
         git.extend(paths.iter().copied());
+        if kind == Kind::Docs {
+            git.extend(if paths.is_empty() {
+                vec!["."]
+            } else {
+                Vec::new()
+            });
+            git.extend(HIDDEN);
+        }
         let (code, found) = read(&path, &git, &[1])?;
         let who = record["name"].as_str().unwrap_or("");
+        let prefix = match kind {
+            Kind::Git => format!("{commit}:"),
+            Kind::Docs => String::new(),
+        };
         for row in found.lines() {
-            match row.strip_prefix(&format!("{commit}:")) {
+            match row.strip_prefix(prefix.as_str()) {
                 Some(rest) => out.push_str(&format!("{who}:{rest}\n")),
                 None => out.push_str(&format!("{row}\n")),
             }
         }
-        let named: Vec<String> = grepped(&found, &commit, &options)
-            .into_iter()
-            .filter(|one| read(&path, &["cat-file", "-e", &format!("{commit}:{one}")], &[]).is_ok())
-            .collect();
-        noted(state_dir, who, &commit, &named);
+        for one in grepped(&found, &prefix, &options) {
+            let at = match kind {
+                Kind::Git => read(&path, &["cat-file", "-e", &format!("{commit}:{one}")], &[])
+                    .map(|_| commit.clone())
+                    .unwrap_or_default(),
+                Kind::Docs => refdocs::file_hash(&path, &one),
+            };
+            if !at.is_empty() {
+                noted(state_dir, who, &at, &[one]);
+            }
+        }
         matched |= code == 0;
     }
     if matched {
@@ -271,7 +305,8 @@ fn match_path(rest: &str) -> Option<&str> {
     None
 }
 
-fn grepped(found: &str, commit: &str, options: &[String]) -> Vec<String> {
+/// The files a grep's rows name; `prefix` is what git puts before each row ("<commit>:"), "" with `--no-index`.
+fn grepped(found: &str, prefix: &str, options: &[String]) -> Vec<String> {
     let short = |flag: char| {
         options
             .iter()
@@ -282,10 +317,9 @@ fn grepped(found: &str, commit: &str, options: &[String]) -> Vec<String> {
         .any(|o| o == "--files-with-matches" || o == "--name-only")
         || short('l');
     let counts = options.iter().any(|o| o == "--count") || short('c');
-    let prefix = format!("{commit}:");
     let mut list: Vec<String> = found
         .lines()
-        .filter_map(|line| line.strip_prefix(&prefix))
+        .filter_map(|line| line.strip_prefix(prefix))
         .filter_map(|rest| {
             if names {
                 Some(rest.to_string())
@@ -327,6 +361,10 @@ pub(crate) fn github_web_url(remote: &str) -> Option<String> {
 
 fn permalink(state_dir: &Path, key: &str, target: &str, lines: Option<&str>) -> Said {
     let (path, record, commit) = reading(state_dir, key)?;
+    if Kind::of(&record) == Kind::Docs {
+        let who = record["name"].as_str().unwrap_or("");
+        return Ok(format!("{who}/{}\n", target.trim_matches('/')));
+    }
     let (_, remote) = read(&path, &["config", "--get", "remote.origin.url"], &[1])?;
     let who = record["name"].as_str().unwrap_or("");
     let base = web_url(&remote).ok_or_else(|| {

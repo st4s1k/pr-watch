@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A reference may be a folder with no git
+- **Added** A folder with no git can be a reference repo. It is read as it is on disk, so your own edits count, and shows "docs 3fa91c2", the short hash of its files. `prw read refs ls`, `show`, `grep` and `diff` work on it. A change to a file a review read marks that review out of date.
+- **Fixed** Settings no longer accepts a folder that the first fetch then calls "not a git repository". It refuses a folder inside a git repo, or one it cannot read, when you save.
+
+### A reference may be a folder with no git
+- **Added** A folder with no git can be a reference repo. It is read as it is on disk, so your own edits count, and shows "docs 3fa91c2", the short hash of its files. `prw read refs ls`, `show`, `grep` and `diff` work on it. A change to a file a review read marks that review out of date.
+- **Fixed** Settings no longer accepts a folder that the first fetch then calls "not a git repository". It refuses a folder inside a git repo, or one it cannot read, when you save.
+
 ## v1.356.0 · 2026-11-11
 
 ### Give back on a ticket you claimed

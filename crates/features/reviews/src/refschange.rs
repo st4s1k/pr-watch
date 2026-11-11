@@ -10,7 +10,7 @@ use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use prw_pr::engine::{Ctx, PRIVATE};
-use prw_settings::refs::{self, Reads};
+use prw_settings::refs::{self, Kind, Reads};
 use serde_json::{json, Value};
 
 /// The note of what a private review read of the reference repos: `{head, reads: {repo: {path: commit}}}`.
@@ -129,7 +129,13 @@ pub fn begin(
 
 /// At `self-end`: keeps the files this session read of the reference repos, moves the files of any checked repo to its
 /// new tip and clears the mark; returns whether this pass was a short pass on the reference-repo change alone.
-pub fn finish(ctx: &mut Ctx, key: &str, session: &str, head: &str) -> Result<bool, Failure> {
+pub fn finish(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    key: &str,
+    session: &str,
+    head: &str,
+) -> Result<bool, Failure> {
     let start = keep::note_get(ctx.conn, START, key)?
         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
         .unwrap_or_default();
@@ -143,10 +149,18 @@ pub fn finish(ctx: &mut Ctx, key: &str, session: &str, head: &str) -> Result<boo
         read.entry(name).or_default().extend(paths);
     }
     if !checked.is_empty() {
+        let records = refs::status(state_dir);
         for (name, tip) in &checked {
+            let record = records.iter().find(|record| record["name"] == json!(name));
             if let Some(paths) = read.get_mut(name) {
-                for at in paths.values_mut() {
-                    *at = tip.clone();
+                for (path, at) in paths.iter_mut() {
+                    *at = record.map_or_else(
+                        || tip.clone(),
+                        |record| {
+                            let folder = record["path"].as_str().unwrap_or_default();
+                            Kind::of(record).read_at(folder, tip, path)
+                        },
+                    );
                 }
             }
         }

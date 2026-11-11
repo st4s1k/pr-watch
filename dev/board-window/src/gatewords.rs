@@ -3,7 +3,7 @@
 // one. As the terminal board's BuildsMay.tsx noteOf and nowLines, less the go-on time (said once, in the callout). A number
 // the usage does not say is said as not read, never as 0.
 use crate::budget::allowed_of;
-use crate::clock::workday_names;
+use crate::clock::{iso, workday_names};
 use crate::curve::shape_of;
 use crate::gate::{builds_of, calendar_of, day_end_of, pace_ms, points_of, used_of};
 use crate::gatebox::{day_name, tenth};
@@ -150,7 +150,7 @@ pub fn now_line(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<(String, Tone)> {
             let over = u.held || allowed.zip(builds_of(u)).is_some_and(|(a, own)| own > a);
             line.extend(wait(over));
         }
-        Mode::AutoDaily => line.push(plain(daily(u))),
+        Mode::AutoDaily => line.push(plain(daily(u, tz))),
     }
     line
 }
@@ -172,11 +172,20 @@ fn own_line_words(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<(String, Tone)> {
     }
 }
 
+/// The room the line's last piece spreads to the reset, % of the week: its slope over the time from its start (the
+/// chart's line, from the same pieces); none with no piece or pace line read
+fn piece_room(u: &Usage, tz: &TimeZone) -> Option<f64> {
+    let piece = u.pieces.last()?;
+    let from = iso(&piece.at, tz)?;
+    let left_days = (pace_ms(u, tz)?.to - from) as f64 / 86_400_000.0;
+    Some((piece.per_day * left_days).max(0.0))
+}
+
 /// Auto (daily)'s sentence, the maintainer's own words
-fn daily(u: &Usage) -> String {
+fn daily(u: &Usage, tz: &TimeZone) -> String {
     let Some(day) = u.auto_day else { return "It has not learned your work day yet.".into() };
     let (Some(keep), Some(used)) = (u.keep, used_of(u)) else { return "The work days left and the week used are not read.".into() };
-    let room = (100.0 - used - keep).max(0.0);
+    let room = piece_room(u, tz).unwrap_or_else(|| (100.0 - used - keep).max(0.0)); // the line's own room, else what is left now
     format!(
         "You use about {day:.1}\u{a0}% a work day, and {keep:.0}\u{a0}% stays yours. Builds get {room:.0}\u{a0}% until {}, \
          evenly.",

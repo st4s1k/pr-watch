@@ -1,6 +1,8 @@
-//! Everything the reader learns from outside, as one trait: git, the files. Real answers from the machine
+//! Everything the reader learns from outside, as one trait: git, GitHub, the files. Real answers from the machine
 //! (real.rs); the tests answer from the plugin's fixture (fake.rs). Each part of the move adds what it calls.
 use std::path::{Path, PathBuf};
+
+use serde_json::Value;
 
 /// A name in a folder, and whether it is a folder.
 pub struct Entry {
@@ -8,17 +10,146 @@ pub struct Entry {
     pub dir: bool,
 }
 
-pub trait Facts {
+/// A field's text, "" when it is not there or no text.
+pub fn str_of<'a>(v: &'a Value, key: &str) -> &'a str {
+    v[key].as_str().unwrap_or_default()
+}
+
+pub fn text(v: &Value, key: &str) -> String {
+    str_of(v, key).to_string()
+}
+
+/// The entries of GraphQL's `{nodes: [...]}`.
+pub fn nodes(v: &Value) -> Vec<&Value> {
+    v["nodes"]
+        .as_array()
+        .map(|n| n.iter().collect())
+        .unwrap_or_default()
+}
+
+/// A PR as `gh pr list --json` gives it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GhPr {
+    pub number: u64,
+    pub state: String,
+    pub head: String,
+    pub base: String,
+    pub url: String,
+    pub title: String,
+    pub head_oid: String,
+    pub merged_at: String,
+}
+
+impl GhPr {
+    /// From gh's own field names: number, state, headRefName, baseRefName, url, title, headRefOid, mergedAt.
+    pub fn from_json(v: &Value) -> GhPr {
+        GhPr {
+            number: v["number"].as_u64().unwrap_or(0),
+            state: text(v, "state"),
+            head: text(v, "headRefName"),
+            base: text(v, "baseRefName"),
+            url: text(v, "url"),
+            title: text(v, "title"),
+            head_oid: text(v, "headRefOid"),
+            merged_at: text(v, "mergedAt"),
+        }
+    }
+}
+
+/// A check of a PR's last commit. `bucket` as `gh pr checks` names it: pass, skipping, pending, fail, cancel. `url` is
+/// the job's or the status's own page, `note` a status's description.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Check {
+    pub name: String,
+    pub bucket: String,
+    pub required: bool,
+    pub url: String,
+    pub note: String,
+}
+
+/// A comment of someone else on an open PR that waits for an answer. `key` is the comment's own id, told once; `id`
+/// what to answer by (a thread's id for a reply); `kind` thread, comment, review or changes; `place` the file and
+/// line, "" on a comment or a review.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PrSay {
+    pub key: String,
+    pub id: String,
+    pub kind: String,
+    pub by: String,
+    pub place: String,
+    pub text: String,
+    pub url: String,
+}
+
+/// A PR's checks, review decision, approvals, change requests, unresolved threads and the comments to answer. `said`
+/// is each comment of someone else that waits for an answer, `head` the commit the checks ran on. Its default is "no
+/// answer from GitHub".
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Review {
+    pub head: String,
+    pub checks: Vec<Check>,
+    pub decision: String,
+    pub approvals: u32,
+    pub changes: u32,
+    pub threads: u32,
+    pub comments: u32,
+    pub said: Vec<PrSay>,
+}
+
+/// A workflow run as `gh run list --json` gives it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Run {
+    pub id: Option<u64>,
+    pub status: String,
+    pub conclusion: String,
+    pub workflow: String,
+    pub head_sha: String,
+    pub event: String,
+    pub created_at: String,
+    pub url: String,
+}
+
+impl Run {
+    /// From gh's own field names: databaseId, status, conclusion, workflowName, headSha, event, createdAt, url.
+    pub fn from_json(v: &Value) -> Run {
+        Run {
+            id: v["databaseId"].as_u64(),
+            status: text(v, "status"),
+            conclusion: text(v, "conclusion"),
+            workflow: text(v, "workflowName"),
+            head_sha: text(v, "headSha"),
+            event: text(v, "event"),
+            created_at: text(v, "createdAt"),
+            url: text(v, "url"),
+        }
+    }
+}
+
+pub trait Facts: Sync {
     /// The git repo's top folder that holds `cwd`; none outside git.
     fn root(&self, cwd: &Path) -> Option<PathBuf>;
     /// The checked-out branch of the repo, "" when it cannot say.
     fn head(&self, repo: &Path) -> String;
     /// The local branches, newest commit first.
     fn local(&self, repo: &Path) -> Vec<String>;
+    /// The repo's branches, local and origin, newest commit first.
+    fn branches(&self, repo: &Path) -> Vec<String>;
+    /// The name of the repo's default branch ("main" when it cannot say).
+    fn default_branch(&self, repo: &Path) -> String;
+    /// Whether class `class` has a `method` at the commit `at`; none when it cannot say.
+    fn test_present(&self, repo: &Path, at: &str, class: &str, method: &str) -> Option<bool>;
     /// The folders beside this repo, by name.
     fn siblings(&self, root: &Path) -> Vec<PathBuf>;
     /// The repo's branches (local and origin) that carry one of `keys`, by name.
     fn key_branches(&self, repo: &Path, keys: &[String]) -> Vec<String>;
+    /// The PRs of a branch (and of a branch that starts with its name and a "-"), open, merged or closed.
+    fn prs_for(&self, repo: &Path, branch: &str) -> Vec<GhPr>;
+    /// A PR's checks, reviews and comments; the default review when GitHub does not answer.
+    fn pr_info(&self, repo: &Path, pr: &GhPr) -> Review;
+    /// The last workflow runs on a branch.
+    fn runs(&self, repo: &Path, branch: &str) -> Vec<Run>;
+    /// The runs of pushes to `branch` in `host/owner/name`, newest first; none when GitHub does not answer.
+    fn push_runs(&self, host_repo: &str, branch: &str) -> Option<Vec<Run>>;
     /// A file's text; none when it cannot be read.
     fn read(&self, path: &Path) -> Option<String>;
     /// A folder's entries; none when it is no folder.
@@ -26,4 +157,8 @@ pub trait Facts {
     /// Every file under `root`, by path; dot files and dot folders left out.
     fn files(&self, root: &Path) -> Vec<PathBuf>;
     fn exists(&self, path: &Path) -> bool;
+    /// When a file last changed, in milliseconds; none when it is not there.
+    fn mtime(&self, path: &Path) -> Option<i64>;
+    /// Milliseconds since 1970 now.
+    fn now_ms(&self) -> i64;
 }

@@ -10,6 +10,7 @@ publish.workspace = true
 prw-core.workspace = true
 prw-jira.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 
 [lib]
 doctest = false

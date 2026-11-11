@@ -19,12 +19,19 @@ fn resume() -> Value {
 
 /// A ticket started by hand (Plan is on, so the check may start sessions again), planning.
 fn planning() -> (common::World, common::server::Server, FakeJira) {
+    planning_with(&[])
+}
+
+/// `planning`, its server and the programs it starts with `more` in their environment.
+fn planning_with(more: &[(&str, &str)]) -> (common::World, common::server::Server, FakeJira) {
     let (w, jira) = setup_with(
         &[ticket(KEY, "Add the void flag to orders")],
         json!({"auto_plan": true}),
         None,
     );
-    let server = serve(&w, ID.1);
+    let (args, log) = (w.log(&format!("{}-args", ID.1)), w.log(ID.1));
+    let env = [&common::tag_env(&args, &log)[..], more].concat();
+    let server = common::server::Server::start(&w.s, &env);
     assert_eq!(
         post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
         true
@@ -111,6 +118,37 @@ fn a_session_whose_end_word_came_twice_is_yours_to_resume_at_once() {
     assert_eq!(w.state_of(ID.0), "ended");
     assert_eq!(row(&w, KEY)["now"]["text"], "Its session ended");
     assert_eq!(row(&w, KEY)["button"], resume());
+    server.stop();
+}
+
+/// PR Watch's own idle close is no end "without your Stop" (API-5110 on 2026-11-11): the closed program says its end
+/// word, as claude's hook does, and that spends no start; the ticket goes on asking you, with no record.
+#[cfg(unix)]
+#[test]
+fn a_session_closed_idle_with_its_question_open_goes_on_asking_you_with_no_start_and_no_record() {
+    // its server on the tests' clock too: the session began at 09:00, not today
+    let (w, server, _jira) = planning_with(&[
+        ("FAKE_TTY_END_WORD", common::PRW),
+        ("PRW_NOW", common::ticketworld::T0),
+    ]);
+    assert_eq!(say(&w, ID, &["ask", KEY, "Which flag?"]).code, 0);
+    assert_eq!(w.event(ID.1, ID.0, "stop", "").code, 0);
+    // 31 minutes idle: the check closes it, and its end word comes while it closes
+    check_with(&w, "2026-11-02T09:31:00Z", ID.1);
+    assert_eq!(w.state_of(ID.0), "ended", "closed: idle too long");
+    let said = std::fs::read_to_string(w.log(ID.1)).unwrap_or_default();
+    assert!(said.contains("said end"), "the end word came: {said}");
+    check_with(&w, "2026-11-02T09:36:00Z", ID.1);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+
+    assert_eq!(w.state_of(ID.0), "ended", "not started again");
+    let starts = std::fs::read_to_string(w.log(&format!("{}-args", ID.1))).unwrap();
+    assert_eq!(starts.lines().count(), 1, "one start, its first: {starts}");
+    assert_eq!(errors(&w).len(), 0, "{:?}", errors(&w));
+    let drawn = row(&w, KEY);
+    assert_eq!(drawn["stage"]["asks"], "Which flag?", "it still asks you");
+    assert_eq!(drawn["now"], Value::Null, "no \"Its session ended\"");
+    assert_ne!(drawn["button"], resume());
     server.stop();
 }
 

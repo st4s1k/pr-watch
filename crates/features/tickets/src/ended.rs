@@ -4,7 +4,8 @@
 //! PR merged have none: the work is delivered or left. With Plan by itself on the check starts it again once (`claude --resume`, the same conversation); the end
 //! word of the session's hook starts it again too, and either one spends the single start. After a second end the row
 //! says "Its session ended", goes amber with Resume, and one record in Errors names the ticket; Resume takes the
-//! conversation up again and gives it its one start again. The record clears once a session runs.
+//! conversation up again and gives it its one start again. The record clears once a session runs. A ticket whose
+//! question is open has no Ended: it asks you (side state Asks you, no Errors record), whoever ended its session.
 use std::path::Path;
 
 use prw_core::keep;
@@ -17,7 +18,7 @@ use serde_json::{json, Value};
 
 use crate::ticket::Ticket;
 use crate::work::last_session;
-use crate::{auto, prs, read, testing, work};
+use crate::{auto, prs, read, testing, words, work};
 
 /// The steps whose session has work to do: its end leaves the ticket with nobody on it.
 const WORKING: [&str; 4] = ["read", "plan", "build", "test"];
@@ -44,13 +45,14 @@ fn over(state_dir: &Path, conn: &Connection, key: &str) -> bool {
 }
 
 /// The session of `key` that ended and left it with nobody on it, none while one runs, the step moved on, its owner
-/// reported its done or the ticket is over (`over`).
+/// reported its done, the ticket is over (`over`) or its question is open: that ticket asks you, and your answer takes
+/// the conversation up again (`work::tell`).
 pub fn of(state_dir: &Path, conn: &Connection, key: &str) -> Option<Record> {
     let ticket = Ticket::of(conn, key);
     ticket
         .step_word()
         .filter(|step| WORKING.contains(&step.as_str()))?;
-    if !ticket.sessions(conn).is_empty() {
+    if !ticket.sessions(conn).is_empty() || words::asked(conn, key).is_some() {
         return None;
     }
     last_session(conn, key)

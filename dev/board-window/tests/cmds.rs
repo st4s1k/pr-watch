@@ -43,6 +43,19 @@ fn gate_set_writes_the_change_over_the_file() {
 }
 
 #[test]
+fn gate_set_drops_the_pieces_file_on_a_mode_change_only() {
+    let t = tools("gate-pieces");
+    let pieces = t.join("state/gate-pieces.json");
+    fs::write(t.join("state/gate.json"), r#"{"mode":"whole","keep":3}"#).unwrap();
+    fs::write(&pieces, "{}").unwrap();
+    press(&t, &["gate-set", r#"{"keep":8}"#]).unwrap();
+    press(&t, &["gate-set", r#"{"mode":"whole"}"#]).unwrap();
+    assert!(pieces.exists(), "no mode change keeps the pieces");
+    press(&t, &["gate-set", r#"{"mode":"auto-daily"}"#]).unwrap();
+    assert!(!pieces.exists(), "a mode change removes them");
+}
+
+#[test]
 fn gate_set_refuses_an_unknown_mode() {
     let t = tools("gate-bad");
     fs::write(t.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap();

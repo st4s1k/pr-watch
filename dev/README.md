@@ -80,7 +80,9 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   prompts), `charter.md` (who does what; every runner session's prompt opens with it), `tools-runner.sh`.
   One runner session and the `settings` tool run in Rust (`prw-dev run session`, `prw-dev run settings`, `board-window/src/session/`).
   The loops start a session through `ts/sessionworld.mjs` and read its end as JSON.
-  The tools runner's landing runs in Rust too, as `prw-dev run tools-land <land|park|settle>`, in `board-window/src/toolsland/`. It does the runner's own check, one fix session, the push, the park and the clone's take of main. Node's tools loop starts it and waits for it.
+  The tools runner runs in Rust whole, as `prw-dev run tools-loop`, in `board-window/src/loops/`. That is its loop, each item's worktree, and its plan and build sessions.
+  Its landing is `board-window/src/toolsland/`. It does the runner's own check, one fix session, the push, the park and the clone's take of main. The loop calls it in its own process, and `prw-dev run tools-land <land|park|settle>` runs it by hand.
+  The loop asks the usage gate through node's part `gate-ask` until the build loop moves to Rust too.
 - `devboard/`: the plugin folder, which holds no command now; `hooks/reader/`
   keeps what the runner imports from the old TypeScript reader, `hooks/statefiles.ts` the runner's state files as it writes
   them (`specs/devboard.md`); `devboard/check.sh` is the one check: the plugin's tests, the type check, the plugin check, the
@@ -395,6 +397,10 @@ development from any github host or machine, so pr-watch-tools has to become par
 folder (the maintainer, 2026-10-21: "queue as a folder, ok"): adding an item commits on `queue` only, so main never
 moves. A change only under `dev/` makes no release. Then the clone takes main by a fast-forward, never over its own
 edits; while it cannot, the item stays Live and the board says why. Runner files the clone took: `run-queue.sh restart`.
+
+The runner is Rust's since 2026-11-11. `runner/tools-runner.sh` hands `tools-loop` to `prw-dev run tools-loop` (`board-window/src/loops/`).
+The loop takes the next item in the order the devboard shows (`board-window/src/reader/order.rs`).
+Between two items it looks at its own program file. When a build changed the file, the loop asks for its restart.
 
 ## Build files (2026-11-10)
 

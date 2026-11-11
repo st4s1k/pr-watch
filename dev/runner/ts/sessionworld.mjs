@@ -25,7 +25,7 @@ const flagsOf = (opts) => [
 
 // What a session's process gets of <f>: the tools root, the lock its caller holds, its name in a lock, and this node's pid (it
 // ends itself once its loop is gone)
-export const sessionEnv = (f) => ({ ...process.env, PR_WATCH_TOOLS: f.t, HELD: f.held ?? '', WHO: f.who, PRW_SESSION_LOOP: String(process.pid) })
+const sessionEnv = (f) => ({ ...process.env, PR_WATCH_TOOLS: f.t, HELD: f.held ?? '', WHO: f.who, PRW_SESSION_LOOP: String(process.pid) })
 
 // One session of <task> named <label> in <dir>, until it answers or stops for good: how it ended (session.ts's SessionEnd).
 // Started with spawn, not spawnSync, because a ship runs beside a build. <f>'s tag, Pause, lock and name in a lock go with it

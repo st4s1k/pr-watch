@@ -1,5 +1,5 @@
-// `prw-dev run tools-land <land|park|settle>`: the tools runner's check, landing, park and the clone's take of main, for node's
-// tools loop (runner/ts/toolsworld.mjs starts it and reads its exit status).
+// `prw-dev run tools-land <land|park|settle>`: the tools runner's check, landing, park and the clone's take of main, by hand.
+// The tools loop calls the same three in its own process (loops/toolsworld.rs).
 use super::world::Real;
 use super::{land, park_item, settle_live};
 use std::path::Path;

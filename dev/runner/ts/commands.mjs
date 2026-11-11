@@ -20,8 +20,7 @@ import { systemsDay } from './systemsday.ts'
 import { systemsDayWorld } from './systemsdayworld.mjs'
 import { testsJob } from './testsloop.ts'
 import { testsWorld } from './testsworld.mjs'
-import { toolsLoop } from './toolsloop.ts'
-import { toolsWorld } from './toolsworld.mjs'
+import { hand } from './rusttool.mjs'
 import { loopExit, untilStop } from './untilstop.ts'
 import { watch } from './watchdog.ts'
 import { watchWorld } from './watchworld.mjs'
@@ -30,9 +29,10 @@ import { bugWorld, folders, logLines, sayer } from './world.mjs'
 const f = folders()
 
 // The runner's loop (LANE): the feature, bug or tests runner's (FIRST: a built commit shipped first while the next item
-// builds on it), or the tools runner's; 0 when it stopped or its queue is done, 1 when stopping
-const loop = () => loopExit(sayer(f), () => (f.lane === 'tools' ? toolsLoop(toolsWorld(f))
-  : buildLoop(buildWorld(f), process.env.FIRST ?? '')))
+// builds on it); 0 when it stopped or its queue is done, 1 when stopping. The tools runner's loop is Rust's (`prw-dev run
+// tools-loop`, board-window/src/loops/): its status
+const loop = () => (f.lane === 'tools' ? hand('tools-loop', [], f.t)
+  : loopExit(sayer(f), () => buildLoop(buildWorld(f), process.env.FIRST ?? '')))
 
 const by = (help, run) => ({ args: '', help, run })   // a command with no arguments
 

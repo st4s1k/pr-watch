@@ -4,7 +4,8 @@
 // and its text goes into the build's prompt. A build that finds the plan wrong ends with "plan wrong: <why>": one more
 // plan with those words, then one more build. A build or fix that fails gets one more session on Opus, high, in a
 // clean folder; none when it ran on Opus already. An S item has no plan session: its queue text names its files and
-// tests. Both build loops (buildloop.ts, toolsloop.ts) run an item through planAndBuild. Pure: the lane's own parts come
+// tests. The build loop (buildloop.ts) runs an item through planAndBuild; the tools loop has its Rust twin
+// (board-window/src/loops/plan.rs: change both or neither). Pure: the lane's own parts come
 // in as a Run.
 import { inboxItem } from '../../devboard/hooks/reader/items.ts'
 import type { SessionEnd, SessionOpts } from './session.ts'
@@ -36,14 +37,14 @@ export const planNote = (plan: string, end: string) => '\n\nPLAN NOTE (the maint
 // …" (the title may run onto more lines): '' when it has none
 export const sizeOf = (text: string) => inboxItem(text.replace(/^\d+\. /, ''))?.size ?? ''
 
-const PLAN_WRONG = /plan wrong:\s*(.*)$/i
+const PLAN_WRONG = /plan wrong:(.*)$/i                // its spaces go with the trim
 export const wrongPlan = (result: string) => PLAN_WRONG.exec(result)?.[1]?.trim() || ''
 
 // Whether the item gets a plan session: not an S item
 export const planned = (size: string) => size !== 'S'
 
 // A build's end that says it cannot check the item here (the engine it needs is not on the runner): its why, '' when not
-const CANNOT_CHECK = /cannot check here:\s*(.*)$/i
+const CANNOT_CHECK = /cannot check here:(.*)$/i
 export const cannotCheck = (result: string) => CANNOT_CHECK.exec(result)?.[1]?.trim() || ''
 
 const nameOf = (answer: string) => answer.slice(answer.lastIndexOf('/') + 1)

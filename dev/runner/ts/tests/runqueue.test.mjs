@@ -42,7 +42,7 @@ test('no node: said in queue.log with the lane\'s tag, nothing runs', { skip: sy
     assert.ok(!h.there('PAUSED'))
     const tools = await h.run('/bin/bash', ['runner/tools-runner.sh', 'loop'], { env: { PATH: barePath(h) } })
     assert.equal(tools.code, 1)
-    assert.ok(h.log().endsWith('[tools] no node that runs TypeScript (22.18 or newer): loop did not run\n'), h.log())
+    assert.ok(h.log().endsWith('[tools] no node that runs TypeScript (22.18 or newer): tools-loop did not run\n'), h.log())
     assert.ok(!existsSync(h.env.CALLS))
   })
 

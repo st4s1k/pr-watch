@@ -80,4 +80,7 @@ fn groom_docsweep_and_queue_propose_are_refused_whole() {
         assert_eq!(code, Some(75), "{words:?}: {said}"); // an old program is built once and asked again, never a loop through node
         assert!(said.contains(&format!("no {} {} yet", words[0], words[1])) && !said.contains("node ran"), "{words:?}: {said}");
     }
+    let (code, said) = handed_back(&tools, &home, &["tools-loop"]); // the tools runner's loop: no word after it
+    assert_eq!(code, Some(75), "{said}");
+    assert!(said.contains("no tools-loop yet") && !said.contains("node ran"), "{said}");
 }

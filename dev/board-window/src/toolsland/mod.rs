@@ -10,7 +10,7 @@
 // runner files changed: the runners restart. Still failing, a clash with main (one in the board's version line alone settles
 // itself: versionclash.rs) or a session that asks: its file moves to parked/tools/ (main never moves), its branch kept for a
 // look. Each stage goes to state/tools-flight.json, for the devboard's Tools In flight. The world comes in as a `LandWorld`;
-// the real one is world.rs. Node's tools loop (runner/ts/toolsloop.ts) calls it until its own slice.
+// the real one is world.rs. The tools loop (loops/tools.rs) calls `land`, `park_item` and `settle_live` in its own process.
 pub mod checkparts;
 pub mod cmd;
 pub mod livewait;
@@ -30,8 +30,8 @@ pub const CUT_WAIT: u64 = 1800; // seconds before the check again after the netw
 pub const NAMED: usize = 5; // the files a reason names, at most
 
 /// Landed: the runners restart after their items (bash and node keep the code they started with); the runner's TypeScript reads
-/// the runner's state files the board's way. Paths from the tools root. A change under board-window/ alone restarts none yet:
-/// that goes with the tools loop's slice
+/// the runner's state files the board's way. Paths from the tools root. A change under board-window/ alone restarts none here:
+/// the tools loop sees its own program change between two items (its code stamp, loops/toolsworld.rs)
 pub static RUNNER_FILES: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(run-queue\.sh|runner/|board/|usage/|hooks/|devboard/hooks/(reader/|statefiles\.ts$))").expect("a fixed pattern"));
 

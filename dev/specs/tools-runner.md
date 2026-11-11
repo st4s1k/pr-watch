@@ -23,9 +23,9 @@ Claude Code reloads it by itself when its files change, so board items need no /
 
 ## What happens by itself
 
-tmux `pr-watch-tools-runner` (`runner/tools-runner.sh loop`, started by `run-queue.sh start`; since 2026-10-07 run by
-node: `runner/ts/toolsloop.ts`; the check, the landing and the park are Rust's since 2026-11-11, `prw-dev run tools-land`,
-`board-window/src/toolsland/`), one item at a time:
+tmux `pr-watch-tools-runner` (`runner/tools-runner.sh loop`, started by `run-queue.sh start`; run by Rust since
+2026-11-11: `prw-dev run tools-loop`, `board-window/src/loops/`; the check, the landing and the park are
+`board-window/src/toolsland/`, in the same process), one item at a time:
 
 1. Waits as the others do: its stop, Pause (the top line's, or its own; both in `state/holds.json`), the health check, the
    usage gate. work.md put in the queue rule's order

@@ -61,6 +61,7 @@ pub const UI_JS: &[&str] = &[
     "ui/queuerow/queuerow.js",
     "ui/sessionline/sessionline.js",
     "ui/cardbar/cardbar.js",
+    "ui/quietmove/quietmove.js",
     "ui/approve/approve.js",
     "ui/cardsteps/cardsteps.js",
     "ui/didpanel/didpanel.js",

@@ -5724,7 +5724,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   bandaid"). Today `mapLit.place` (`dashboard/ui/statemap/maplit.js`) lights nothing on a story's map and fades every
   box without a subtask. Why: the maintainer, 2026-10-30: "we could highlight one stage but not fade out the others, so
   that the user can clearly read what the steps are", then quiz "In the htmx move (Recommended)".
-- **A teammate's PR is in one band by who moves it on: Queued is the app's, Your turn is yours.** Queued is its own
+- **A teammate's PR is in one band by who moves it on: Queued is the app's, Your turn is yours, and you can move one to Quiet by hand.** Queued is its own
   band: the PR has an entry in the review queue (Auto review took it, or a Review now waits for a worker), from any
   band. Your turn holds what only you move on (Review now, or Auto review back on). A Comments-only review that leaves
   nothing open, with no approval, goes to Quiet ("Reviewed · comments only · nothing open"), not Author's turn: the
@@ -5739,6 +5739,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   can need your answer, stays in one place whatever the queue's length, and the queue reads top-down (running, next,
   2nd). Why: in flow order (Queued first) Reviewing now slid 383 px down with 2 queued and 520 px with 6
   (`dev/mockups/review-bands/queued-place.png`). The maintainer, 2026-10-22: "ok" to B.
+   Then (2026-11-09) a teammate's PR in Your turn, Ready or Author's turn can be moved to Quiet by hand: a link "Move to
+   Quiet" beside Review now (`quiet-move` on `/api/action`) holds it (Held by you). It stays there until you bring it
+   back ("Back to Your turn" in the ⋯ menu of its Quiet row, drawn with no session: `quiet-back`, which releases it), or
+   it is merged or closed. A push or a comment does not bring it back, it gets no review and no reminder. Your own PR
+   gets neither control. Why: the maintainer, 2026-11-09: "wanna be able to move this to quiet"; asked whether a push
+   or comment brings it back: "No, only by hand".
 - **Two optional extras: ticket-workflow (one source, a local TEAM.md updates never touch) and the ticket board (code in
   plugins/ticketboard, a Claude Code plugin; PR Watch never depends on it) (2026-10-22).** Setup › Extras has two
   switches, off by default, between the review skills and "Show waiting PRs". The skill is `skills/ticket-workflow`, the

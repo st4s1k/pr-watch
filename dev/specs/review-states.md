@@ -20,6 +20,7 @@ table's `ended` plus the PR's mark; Stop, time limit and a dead session are its 
 | Ready for your approval | you: Approve | Ready for your approval | same | none |
 | Author's turn | the author: push, reply, resolve | Author's turn | same | none |
 | Approved | the author: merge | Quiet ("Approved") | same | none |
+| Quiet by hand | you: Back to Your turn (a push or comment does not) | not built | Quiet ("Held by you"), until moved back, merged or closed; no review, no reminder | none |
 | Not reviewed | you: a rule | Not reviewed | same | none |
 | Merged | end | Merged today (for `merged_keep`) | same | end |
 | Closed | end | gone from the page | same | end |

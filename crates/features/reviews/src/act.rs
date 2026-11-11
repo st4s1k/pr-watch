@@ -94,9 +94,16 @@ fn settle(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
-/// Whether the PR is still one to review: open and not a draft (yours too: its review is private).
+/// Whether the PR is still one to review: open, and not a draft or one you moved to Quiet by hand (yours too: its
+/// review is private, and yours is never moved by hand).
 pub fn reviewable(ctx: &Ctx, key: &str) -> bool {
-    PullRequest::is_open_at(ctx, key) && ctx.picture(key).is_ok_and(|p| !p.draft || p.mine)
+    let Ok(pr) = PullRequest::load(ctx, key) else {
+        return false;
+    };
+    pr.is_open()
+        && ctx
+            .picture(key)
+            .is_ok_and(|p| p.mine || (!p.draft && !pr.is_held()))
 }
 
 /// Whether Automatic review takes the PR by itself: your own PR follows Private review; another person's, the level

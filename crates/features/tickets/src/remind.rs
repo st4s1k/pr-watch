@@ -3,12 +3,13 @@
 //! (Settings › Tickets › Remind after, `tickets.remind_hours`, 4 by default, 1 to 168), this stay was not reminded
 //! yet, and the notice is allowed now (the Notifications switch, the working hours); the stay is then kept as reminded.
 //! A state left before the hours never reminds, a later stay is a new one, and a notice held back is tried at the next
-//! check. A stay long past its hour is let go, so a state kept for months does not speak. No timer: the stamps are the
+//! check. A teammate's PR you moved to Quiet by hand (Held) never reminds. A stay long past its hour is let go, so a state kept for months does not speak. No timer: the stamps are the
 //! clock.
 use prw_core::door;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{clock, keep, log, notify, settings};
+use prw_pr::picture::Picture;
 use serde_json::{json, Value};
 
 const KIND: &str = "reminded";
@@ -81,6 +82,11 @@ pub fn run(
     now: i64,
 ) -> Vec<String> {
     let after = hours(state_dir);
+    let title = settings::setting(state_dir, "title");
+    let title = title
+        .as_str()
+        .filter(|title| !title.is_empty())
+        .unwrap_or("PR Watch");
     let kept = door::list(conn, reg, None).unwrap_or_default();
     let mut lines = Vec::new();
     for one in kept {
@@ -94,7 +100,10 @@ pub fn run(
                     (&one.key, &one.state, clock::parse(&one.since).unwrap_or(0)),
                 )
                 .is_some());
-        let Some(since) = clock::parse(&one.since).filter(|_| waits && !one.parked) else {
+        let by_hand =
+            one.tbl == "pr" && one.state == "held" && !Picture::is_mine_at(conn, &one.key);
+        let Some(since) = clock::parse(&one.since).filter(|_| waits && !one.parked && !by_hand)
+        else {
             continue;
         };
         let stay = reminded(conn, &one.tbl, &one.key).map(|(stay, _)| stay);
@@ -104,11 +113,6 @@ pub fn run(
         if !allowed(state_dir, now) {
             continue;
         }
-        let title = settings::setting(state_dir, "title");
-        let title = title
-            .as_str()
-            .filter(|title| !title.is_empty())
-            .unwrap_or("PR Watch");
         let card = if one.tbl == "pr" {
             one.key.replacen('#', "/", 1)
         } else {

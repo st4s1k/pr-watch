@@ -123,6 +123,22 @@ const T0: &str = "2026-11-03T10:00:00Z";
 const T1: &str = "2026-11-03T10:01:00Z";
 const T2: &str = "2026-11-03T10:02:00Z";
 
+/// A teammate's PR you moved to Quiet gets no short pass, though it conflicts with main.
+#[test]
+fn a_pr_moved_to_quiet_gets_no_short_pass() {
+    let w = World::new(&config("", ""));
+    let mut remote = remote(&w.s);
+    github(&w, &remote.head, &json!({}), &[]);
+    check(&w, T0);
+    let hold =
+        w.s.prw(&["state", "move", "pr", "orders#167", "hold", "--by", "you"]);
+    assert_eq!(hold.code, 0, "{}", hold.err);
+    conflict(&w, &mut remote);
+    github(&w, &remote.head, &json!({"mergeable": "CONFLICTING"}), &[]);
+    check(&w, T1);
+    assert_eq!(pass(&w), None);
+}
+
 #[test]
 fn a_conflict_with_main_gets_one_short_pass_that_posts_one_comment_and_reads_no_head() {
     let w = World::new(&config("", ""));

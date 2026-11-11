@@ -75,6 +75,29 @@ fn failed(toast: &str, why: impl std::fmt::Display) -> Said {
     no(format!("{toast}: {why}"))
 }
 
+impl Said {
+    /// Move to Quiet and Back to Your turn: a teammate's PR held by hand, or released.
+    pub fn quiet(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
+        let (key, toast) = match named(state_dir, request) {
+            Ok(named) => named,
+            Err(said) => return said,
+        };
+        let back = request["action"] == "quiet-back";
+        let moved = PullRequest::load(ctx, &key).and_then(|pr| {
+            if back {
+                pr.back_from_quiet(ctx)
+            } else {
+                pr.move_to_quiet(ctx)
+            }
+        });
+        match moved {
+            Ok(_) if back => said(true, format!("{toast}: back from Quiet")),
+            Ok(_) => said(true, format!("{toast}: moved to Quiet")),
+            Err(why) => failed(&toast, why.line),
+        }
+    }
+}
+
 /// Review now and Go first: that PR queued for a full review, at the front, at any hour, within the size and daily
 /// limits; started at once when a worker is free, else the question of the queue.
 pub fn now(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {

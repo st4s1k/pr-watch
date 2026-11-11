@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A teammate's PR can be moved to Quiet by hand
+- **Added** On a teammate's PR in Your turn, Ready or Author's turn, a "Move to Quiet" link beside Review now sets it
+  aside. It stays in Quiet, "Held by you", until you bring it back, or it is merged or closed. A new push or comment
+  does not bring it back.
+- **Added** A PR in Quiet has a ⋯ menu with "Back to Your turn", also when it has no session. Your own PRs get neither
+  control.
+- **Changed** A teammate's PR you moved to Quiet no longer sends a "waits for you" notice. A Held PR of yours still
+  does.
+
 ## v1.351.0 · 2026-11-11
 
 ### A told session asks back in the chat

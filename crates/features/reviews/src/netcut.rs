@@ -4,6 +4,8 @@
 use std::path::Path;
 
 use prw_core::log;
+use prw_core::pass::PassEvent;
+use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 
@@ -59,7 +61,7 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         if !cut_off(&screen::lines(state_dir, &id)) {
             continue;
         }
-        pass::go(ctx, &key, "pause", "app")?;
+        pass::advance(ctx, &key, PassEvent::Pause, Who::App)?;
         pass::resume_next(ctx, &key, Some(""))?;
         let hold = Hold {
             reason: REASON.into(),

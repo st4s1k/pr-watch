@@ -6,7 +6,9 @@
 use std::path::Path;
 
 use prw_core::fable::{self, Fable};
+use prw_core::pass::PassEvent;
 use prw_core::store::Connection;
+use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_core::{clock, door, keep};
 use prw_errors::Report;
@@ -269,7 +271,7 @@ fn stop(ctx: &mut Ctx, state_dir: &Path, key: &str, reset: i64) -> Result<(), Fa
     let began = door::read(ctx.conn, pass::PASS, key)?.map_or(ctx.now, |kept| kept.since);
     let by_hand = pass::by_hand(ctx, key)?;
     let news = pass::news(ctx, key)?;
-    hung::end_running(ctx, state_dir, key, ("hung", "app"))?;
+    hung::end_running(ctx, state_dir, key, (PassEvent::Hung, Who::App))?;
     keep::note_put(ctx.conn, STOPPED, key, &reset.to_string())?;
     pass::queue(ctx, key)?;
     if !news.is_empty() {

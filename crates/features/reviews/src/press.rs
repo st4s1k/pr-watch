@@ -3,8 +3,10 @@
 //! passes run at once. Each answers `Said`: whether it did it, one line, and what the page also needs (the question).
 use std::path::Path;
 
+use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
+use prw_core::table::Who;
 use prw_core::{clock, settings};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
@@ -280,7 +282,7 @@ fn pause_it(
     key: &str,
     next: Option<&str>,
 ) -> Result<(), prw_core::wire::Failure> {
-    pass::go(ctx, key, "pause", "you")?;
+    pass::advance(ctx, key, PassEvent::Pause, Who::You)?;
     pass::resume_next(ctx, key, next)?;
     holds::put(
         ctx.conn,
@@ -351,8 +353,10 @@ pub fn stop(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     };
     let state = pass::state(ctx, &key).ok().flatten().unwrap_or_default();
     let ended = match state.as_str() {
-        "queued" => pass::go(ctx, &key, "drop", "app").map(|_| ()),
-        "running" | "paused" => hung::end_running(ctx, state_dir, &key, ("stop", "you")),
+        "queued" => pass::advance(ctx, &key, PassEvent::Drop, Who::App).map(|_| ()),
+        "running" | "paused" => {
+            hung::end_running(ctx, state_dir, &key, (PassEvent::Stop, Who::You))
+        }
         _ => return failed(&toast, "no review to stop"),
     };
     let head = ctx.picture(&key).map(|picture| picture.head).ok();

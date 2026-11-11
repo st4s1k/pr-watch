@@ -3,15 +3,17 @@
 use std::path::Path;
 
 use prw_core::prkey::PrKey;
+use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{clock, keep};
 use prw_pr::debate;
 use prw_pr::engine::Ctx;
-use prw_pr::items::{self, ItemRow, FIXED_AT, SAID};
+use prw_pr::item::ItemEvent;
+use prw_pr::items::{self, ItemRow, PrItem, FIXED_AT, SAID};
 use prw_pr::request::PullRequest;
 use prw_push::predit::Edited;
 
-use crate::items::{by, closable, cut, item, ANSWERABLE, SAID_AT};
+use crate::items::{closable, cut, item, ANSWERABLE, SAID_AT};
 use crate::{comments, finding, fix_job, hand, items as fixes, place, staged};
 
 /// How the fix session closes an item.
@@ -341,7 +343,7 @@ impl Of<'_, '_> {
                     row.word
                 )));
             }
-            items::mov(ctx, key, id, "leave", &by(&job), &job, None)?;
+            PrItem::of(key, id).advance(ctx, ItemEvent::Leave, Who::Session(&job), &job)?;
             self.said(ctx, id)?;
             self.lend_if_change(ctx, row)?;
             return Ok(format!("{id} left as is"));
@@ -357,7 +359,8 @@ impl Of<'_, '_> {
             }
             _ => return Err(refused(format!("{id} is {}: nothing to dispute", row.word))),
         }
-        if let Some(why) = debate::answered(ctx, (key, id), &row.state, (&by(&job), &job))? {
+        if let Some(why) = debate::answered(ctx, (key, id), &row.state, (Who::Session(&job), &job))?
+        {
             return Ok(format!("{id} goes to you ({why})"));
         }
         self.said(ctx, id)?;
@@ -372,14 +375,11 @@ impl Of<'_, '_> {
                 row.item, row.word
             )));
         }
-        items::mov(
+        PrItem::of(self.key, &row.item).advance(
             ctx,
-            self.key,
-            &row.item,
-            "not_relevant",
-            &by(&job),
+            ItemEvent::NotRelevant,
+            Who::Session(&job),
             &job,
-            None,
         )?;
         self.said(ctx, &row.item)?;
         self.lend_if_change(ctx, row)?;

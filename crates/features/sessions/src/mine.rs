@@ -9,6 +9,7 @@ use prw_core::{clock, paths, store};
 
 use crate::options::Job;
 use crate::record::{self, Claim, Record};
+use crate::Session;
 
 /// Opens your session on `<repo>#<number>` in `folder` with `prompt`, or takes the one it had up again; returns its id.
 pub fn open(state_dir: &Path, pr: &PrKey, folder: &Path, prompt: &str) -> Result<String, String> {
@@ -102,9 +103,9 @@ fn launch_yours(
         pr: &pr,
     };
     match start::run(state_dir, &id, &label, &setup, &command) {
-        Ok(()) => record::set_state(&mut conn, &id, "working")?,
+        Ok(()) => record::set_state(&mut conn, &id, Session::Working)?,
         Err(why) => {
-            record::set_state(&mut conn, &id, "ended")?;
+            record::set_state(&mut conn, &id, Session::Ended)?;
             return Err(why);
         }
     }

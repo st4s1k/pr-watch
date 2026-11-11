@@ -5,11 +5,13 @@ use std::path::Path;
 
 use prw_core::git::{said, Git};
 use prw_core::settings::{self, Repo};
+use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{keep, log};
 use prw_pr::done;
 use prw_pr::engine::{Answer, Ctx};
-use prw_pr::items;
+use prw_pr::item::ItemEvent;
+use prw_pr::items::{self, PrItem};
 
 use crate::lease::{self, Sent};
 use crate::{local, note, post, told};
@@ -167,8 +169,8 @@ fn fold_and_push(git: &Git, staged: &keep::Staged, branch: &str) -> Result<Outco
 /// that lands.
 fn end(ctx: &mut Ctx, repo: &Repo, key: &str, job: &str, outcome: &Outcome) -> Result<(), Failure> {
     let event = match outcome {
-        Outcome::Pushed => "push",
-        Outcome::LeaseLost => "unstage",
+        Outcome::Pushed => ItemEvent::Push,
+        Outcome::LeaseLost => ItemEvent::Unstage,
         // a refused push ends nothing: the staged rows and the replies stay
         Outcome::Refused(_) => return Ok(()),
     };
@@ -176,7 +178,7 @@ fn end(ctx: &mut Ctx, repo: &Repo, key: &str, job: &str, outcome: &Outcome) -> R
         .iter()
         .filter(|row| row.state == "staged")
     {
-        let moved = items::mov(ctx, key, &row.item, event, "app", job, None);
+        let moved = PrItem::of(key, &row.item).advance(ctx, event, Who::App, job);
         if let Err(why) = moved {
             log::action(&format!("{key}: item {} stays: {}", row.item, why.line));
         }

@@ -4,7 +4,9 @@ use std::path::Path;
 
 use prw_core::door;
 use prw_core::keep;
+use prw_core::pass::PassEvent;
 use prw_core::settings;
+use prw_core::table::Who;
 use prw_core::uncounted;
 use prw_core::wire::{usage, Failure};
 use prw_pr::engine::Ctx;
@@ -30,7 +32,7 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             && !Goon::new(ctx, state_dir).holds(&key);
         let late = uncounted::awake(kept.since, ctx.now) >= seconds;
         if idle || late {
-            end_running(ctx, state_dir, &key, ("hung", "app"))?;
+            end_running(ctx, state_dir, &key, (PassEvent::Hung, Who::App))?;
             let head = ended_head(ctx, &key)?;
             if late
                 && !idle
@@ -60,10 +62,10 @@ pub fn end_running(
     ctx: &mut Ctx,
     state_dir: &Path,
     key: &str,
-    (event, by): (&str, &str),
+    (event, who): (PassEvent, Who),
 ) -> Result<(), Failure> {
     end_session(ctx, state_dir, key)?;
-    pass::go(ctx, key, event, by)?;
+    pass::advance(ctx, key, event, who)?;
     let mine = ctx.picture(key).is_ok_and(|picture| picture.mine);
     runs::stopped(ctx, key, mine);
     Ok(())

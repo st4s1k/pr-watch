@@ -6,6 +6,8 @@ use prw_core::session::Kind;
 use prw_core::store::{self, Connection};
 use rusqlite::{params, OptionalExtension, Row};
 
+use crate::Session;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Record {
     pub id: String,
@@ -191,12 +193,12 @@ pub fn claim(conn: &mut Connection, wanted: &Record, resumes: bool) -> Result<Cl
     Ok(Claim::Placed(id))
 }
 
-/// Moves the record to `state` (a state of the session table).
-pub fn set_state(conn: &mut Connection, id: &str, state: &str) -> Result<(), String> {
+/// Moves the record to `state`.
+pub fn set_state(conn: &mut Connection, id: &str, state: Session) -> Result<(), String> {
     let tx = store::write(conn).map_err(broken)?;
     tx.execute(
         "UPDATE sessions SET state = ?2 WHERE id = ?1",
-        params![id, state],
+        params![id, state.id()],
     )
     .map_err(broken)?;
     tx.commit().map_err(broken)
@@ -285,7 +287,7 @@ pub fn all(conn: &Connection) -> Result<Vec<Record>, String> {
 /// What an event of a hook changes. A `None` leaves the field as it is.
 #[derive(Default)]
 pub struct Change<'a> {
-    pub state: Option<&'a str>,
+    pub state: Option<Session>,
     pub event: &'a str,
     pub now: Option<&'a str>,
     pub tool: Option<&'a str>,
@@ -301,7 +303,7 @@ pub fn change(conn: &mut Connection, id: &str, change: &Change, at: i64) -> Resu
              restarted = COALESCE(?7, restarted) WHERE id = ?1",
         params![
             id,
-            change.state,
+            change.state.map(Session::id),
             change.event,
             at,
             change.now,

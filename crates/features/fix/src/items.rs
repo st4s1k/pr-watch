@@ -3,9 +3,11 @@
 use prw_core::prkey::PrKey;
 
 use prw_core::keep;
+use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
-use prw_pr::items::{self, ItemRow};
+use prw_pr::item::ItemEvent;
+use prw_pr::items::{self, ItemRow, PrItem};
 use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
 use prw_pr::seen;
@@ -31,10 +33,6 @@ pub(crate) fn item(ctx: &Ctx, key: &str, id: &str) -> Result<Option<ItemRow>, Fa
     Ok(items::list(ctx, key)?
         .into_iter()
         .find(|row| row.item == id))
-}
-
-pub(crate) fn by(job: &str) -> String {
-    format!("session:{job}")
 }
 
 /// A drafted reply as one line, cut at 300 characters.
@@ -127,10 +125,10 @@ pub(crate) fn fixed(ctx: &mut Ctx, key: &str, id: &str, job: &str) -> Result<(),
         return Err(refused(format!("{id} is {}: nothing to fix", row.word)));
     }
     if closable(&row) {
-        items::mov(ctx, key, id, "agree", &by(job), job, None)?;
+        PrItem::of(key, id).advance(ctx, ItemEvent::Agree, Who::Session(job), job)?;
     }
     if row.state != "fixed_locally" {
-        items::mov(ctx, key, id, "fixed", &by(job), job, None)?;
+        PrItem::of(key, id).advance(ctx, ItemEvent::Fixed, Who::Session(job), job)?;
     }
     Ok(())
 }
@@ -142,9 +140,9 @@ pub(crate) fn edited(ctx: &mut Ctx, key: &str, id: &str, job: &str) -> Result<()
         return Err(refused(format!("{id} is {}: nothing to fix", row.word)));
     }
     if closable(&row) {
-        items::mov(ctx, key, id, "agree", &by(job), job, None)?;
+        PrItem::of(key, id).advance(ctx, ItemEvent::Agree, Who::Session(job), job)?;
     }
-    items::mov(ctx, key, id, "edited", &by(job), job, None)?;
+    PrItem::of(key, id).advance(ctx, ItemEvent::Edited, Who::Session(job), job)?;
     Ok(())
 }
 

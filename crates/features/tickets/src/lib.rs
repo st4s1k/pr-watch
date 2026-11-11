@@ -23,6 +23,7 @@ pub mod event;
 mod finish;
 mod firstpr;
 mod flow;
+pub use flow::TABLE as STEP_TABLE;
 mod forreview;
 mod goon;
 mod instructions;

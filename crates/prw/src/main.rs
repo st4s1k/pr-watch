@@ -20,6 +20,7 @@ mod state;
 mod tickets;
 mod ticketwords;
 mod updatewords;
+mod watchwords;
 mod words;
 
 use std::process::ExitCode;
@@ -186,6 +187,7 @@ fn run(raw: &[String]) -> Reply {
             ticketwords::run(&state_dir, &registry(), &args, word, rest)
         }
         ["jira", rest @ ..] => prw_jira::run(&state_dir, &args, rest),
+        ["watch", rest @ ..] => watchwords::run(&state_dir, rest),
         ["mac-waits"] => prw_guard::mac_waits(&state_dir, &args),
         _ => Err(usage(help::unknown(&words))),
     }

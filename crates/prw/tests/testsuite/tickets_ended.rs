@@ -271,3 +271,16 @@ fn a_tickets_own_map_runs_blue_only_while_a_session_is_on_it() {
     assert_eq!(map["now"]["state"], "Planning", "{map}");
     assert_eq!(map["now"]["running"], false, "the map is {map}");
 }
+
+#[test]
+fn a_session_the_watch_closed_is_not_started_again_by_the_check() {
+    let (w, server, _jira) = planning();
+    let closed = w.run(&[], "", &["watch", "close", ID.0, "it", "loops"]);
+    assert_eq!(closed.code, 0, "{}", closed.err);
+    assert_eq!(w.state_of(ID.0), "ended");
+    check_with(&w, AT, ID.1);
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    assert_eq!(w.state_of(ID.0), "ended", "the step is parked: your call");
+    assert_eq!(w.launches(ID.1, 1).len(), 1, "no second start");
+    server.stop();
+}

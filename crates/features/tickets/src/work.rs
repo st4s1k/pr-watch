@@ -211,6 +211,7 @@ fn launch_plan(
             .filter(|folder| !folder.is_empty())
             .map(Into::into),
         input: &input,
+        short: false,
     };
     launch::start(state_dir, &job).and_then(|got| started(got, key))
 }
@@ -477,6 +478,7 @@ pub fn build_session(state_dir: &Path, conn: &mut Connection, key: &str) -> Resu
             .filter(|folder| !folder.is_empty())
             .map(PathBuf::from),
         input,
+        short: false,
     };
     let (Started::Started(id) | Started::Has(id)) =
         launch::start_from(state_dir, &job, &session.claude)?;

@@ -60,6 +60,12 @@ pub fn since(from: i64, now: i64) -> i64 {
     covered(spans.done.iter().copied().chain(open), from, now)
 }
 
+/// The seconds between `from` and `now` that do count: awake and not paused. A limit that counts awake time ends a
+/// wait by this, not by the wall clock: a Mac that slept through a limit does not run out of time.
+pub fn awake(from: i64, now: i64) -> i64 {
+    now - from - since(from, now)
+}
+
 /// The seconds of `from..now` that `spans` cover, each second once.
 fn covered(spans: impl Iterator<Item = (i64, i64)>, from: i64, now: i64) -> i64 {
     let mut inside: Vec<(i64, i64)> = spans

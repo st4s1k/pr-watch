@@ -35,6 +35,13 @@ page, `prw`, a team preset saved or deleted.
 Its link counts the ones that run now (red with the rogue ones); so does the menu-bar panel's **Sessions** row.
 More than a page: ‹ 1 2 › under the rows, at the right.
 
+PR Watch watches every long session once a minute, for free. Under a live row, in grey, runs its watch log: a line every
+10 minutes, such as `00:40 · Working · silent 3 min · build · ok ×4 since 00:00`, 20 lines at most. A PR's card shows
+the newest line under the session's row. On a sign of trouble (no beat for 15 minutes, a refusal loop, the same call
+again and again) the session gets one message; 10 minutes later with no progress a fresh Sonnet session looks, at most 3
+times in 12 hours, and asks the app to leave it, tell it, start it again or send it to Your call.
+`prw watch log <session>` prints the log.
+
 One row per session. Its job reads review, fix session, conflict pass, check session, plan session, build session or chat.
 Each row says its PR and its job, then what it is now: **running**,
 **idle, open for questions until 18:27** (**idle, open until it answers your session** while it owes your session an

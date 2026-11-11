@@ -26,6 +26,11 @@ every move with no row is refused".
    "solved", "your call"). An app job ends the same way ("pushed", "lease lost", "rebased"). The table picks the next
    state for that outcome, and the app starts its owner. This repeats until an end state: Merged or Closed. No session
    starts another or hands it work.
+   The session watch (kind `watch`) follows it: code reads each long session's beats every minute; on a sign, one
+   message, then 10 awake minutes later a Sonnet session reads the watch log and asks (`prw watch note|tell|resume|close`).
+   The watch asks and the app moves: the app closes, restarts or parks, never the watching session, and no ticket session
+   gets authority over another. A PR In review with no pass counts its limit from its owner's last beat, in awake time
+   (DECISIONS "Code watches long sessions", 2026-11-08).
    When the picture holds several things to do, a fixed priority picks one, the highest: merged or closed; a conflict
    with main; staged fixes (push); behind main (rebase); a failing check (run again, then fix); findings and comments
    (fix); a head not reviewed (review); approved and green (merge). A running step is never interrupted; the rest wait

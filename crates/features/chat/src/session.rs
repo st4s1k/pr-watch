@@ -48,6 +48,7 @@ pub fn start(
         ticket: &chat.id,
         folder: Some(paths::chat_folder(state_dir, &chat.id)),
         input: &input,
+        short: false,
     };
     match launch::start(state_dir, &job) {
         Ok(Started::Started(id) | Started::Has(id)) => {

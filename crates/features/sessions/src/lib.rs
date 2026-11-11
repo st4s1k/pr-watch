@@ -6,6 +6,8 @@ mod doing;
 pub mod end;
 pub mod event;
 pub mod images;
+pub mod judge;
+pub mod keepgoing;
 pub mod launch;
 pub mod listed;
 pub mod messenger;
@@ -15,12 +17,16 @@ pub mod options;
 pub mod owner;
 pub mod page;
 pub mod pulled;
+pub mod pulse;
 pub mod record;
+pub mod signs;
 pub mod story;
+pub mod tail;
 pub mod tell;
 pub mod usage;
 pub mod view;
 pub mod watch;
+pub mod watchlog;
 pub mod worked;
 pub mod yours;
 
@@ -100,6 +106,15 @@ pub fn overdue(state: &str, since: i64, now: i64) -> bool {
         .iter()
         .map(|session| def(*session))
         .any(|known| known.id == state && known.overdue(since, now))
+}
+
+/// The word a state shows: "Working", "Idle"; an unknown state is its own word.
+pub fn state_word(state: &str) -> String {
+    Session::ALL
+        .iter()
+        .map(|session| def(*session))
+        .find(|known| known.id == state)
+        .map_or_else(|| state.to_string(), |known| known.word.to_string())
 }
 
 /// When a session in `state` since `since` is closed for lasting too long; none for a state that waits as long as it

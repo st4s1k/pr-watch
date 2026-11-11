@@ -98,7 +98,11 @@ pub fn follow(state_dir: &Path, conn: &mut Connection, data: &Value, now: i64) -
         };
         if session.restarted {
             lines.extend(second(state_dir, conn, key));
-        } else if auto::switch(state_dir, "auto_plan") && auto::working(state_dir, now) {
+        } else if auto::switch(state_dir, "auto_plan")
+            && auto::working(state_dir, now)
+            // a step parked for your call (the watch closed its stuck session) is not started again by itself
+            && !Ticket::of(conn, key).is_parked()
+        {
             lines.push(again(state_dir, conn, key, &session, now));
         }
     }

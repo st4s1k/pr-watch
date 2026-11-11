@@ -6,6 +6,24 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Session watch: reviews keep going, parks count awake time, stuck sessions are watched
+
+- **Added** A review that runs alone on Opus now ends its first prompt with Anthropic's standing paragraph on how
+  turns end. One idle for two minutes with its pass still open gets "Your task still has open items: <items>.
+  Continue with them. If one is blocked, say what is blocking it.". It gets this twice at most a pass. Sonnet and the
+  short passes are unchanged.
+- **Added** PR Watch watches each long session once a minute, for free. A grey line under its row on the card and in
+  Sessions shows its watch log, a line every 10 minutes. `prw watch log <session>` prints it.
+- **Added** On a sign of trouble the session gets one message. Ten minutes later, if nothing moved, a fresh Sonnet
+  session looks. It asks PR Watch to leave the session, tell it, start it again or send it to Your call. It looks three
+  times in 12 hours at most. A PR In review with no pass no longer parks while its session still beats.
+- **Fixed** A park now counts awake time only. A Mac that slept or a paused PR Watch no longer parks a PR or ends a
+  pass.
+- **Fixed** The idle notice after a Stop now counts as a stop for the keep-going message of a ticket's session. It
+  missed it before.
+
 ## v1.346.0 · 2026-11-11
 
 ### A finding on code the PR did not change says Already there

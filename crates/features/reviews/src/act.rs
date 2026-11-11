@@ -10,6 +10,7 @@ use prw_pr::pictures::open_keys;
 use prw_pr::request::PullRequest;
 use prw_sessions::{end, record};
 
+use crate::goon::Goon;
 use crate::queue::{self, Entry};
 use crate::rules::{self, Rules};
 use crate::{
@@ -62,6 +63,7 @@ pub fn queued(ctx: &Ctx) -> usize {
 fn settle(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     let _ = end::reap(ctx.conn, state_dir);
     plan::run(ctx, state_dir)?;
+    Goon::new(ctx, state_dir).run();
     hung::run(ctx, state_dir)?;
     for state in ["running", "paused"] {
         for key in pass::keys_in(ctx, state)? {

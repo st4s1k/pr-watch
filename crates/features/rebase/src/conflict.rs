@@ -90,6 +90,7 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, Strin
         ticket: &picture.ticket,
         folder: Some(folder),
         input: &text,
+        short: false,
     };
     match launch::start(state_dir, &job)? {
         Started::Started(id) => Ok(format!("the conflict session {id} started")),

@@ -2119,6 +2119,7 @@ dependencies = [
  "prw-pr",
  "prw-usage",
  "rusqlite",
+ "serde",
  "serde_json",
  "vt100",
 ]

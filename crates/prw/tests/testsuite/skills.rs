@@ -170,6 +170,7 @@ fn the_skills_name_only_words_prw_has() {
         ("prw-pr-conflict", vec!["conflict"]),
         ("prw-pr-check", vec!["check"]),
         ("prw-pr-implement", vec!["plan", "build"]),
+        ("prw-session-watch", vec!["watch"]),
     ] {
         let tables: Vec<_> = kinds.iter().map(|kind| table(&s, kind)).collect();
         let (_, named) = by_skill.iter().find(|(one, _)| *one == skill).unwrap();

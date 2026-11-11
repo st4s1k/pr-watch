@@ -13,8 +13,8 @@ use testkit::Sandbox;
 
 use crate::common::PRW;
 
-const KINDS: [&str; 7] = [
-    "review", "fix", "conflict", "check", "plan", "build", "chat",
+const KINDS: [&str; 8] = [
+    "review", "fix", "conflict", "check", "plan", "build", "chat", "watch",
 ];
 const FIXTURE: &str = "tests/testsuite/shapes/session_surface.txt";
 const SOURCES: &str = "prompts and skills";

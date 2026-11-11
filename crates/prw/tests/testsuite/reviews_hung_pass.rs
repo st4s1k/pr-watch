@@ -30,7 +30,12 @@ fn config() -> String {
 
 #[test]
 fn a_pass_whose_session_went_idle_ends_and_frees_its_worker() {
-    let w = World::new(&config());
+    // on Sonnet: an idle Opus review is told to go on first (reviews_goon.rs)
+    let sonnet = config().replace(
+        "\"auto_review\": {",
+        "\"auto_review\": {\"models\": {\"full\": {\"model\": \"sonnet\"}},",
+    );
+    let w = World::new(&sonnet);
     github(&w);
     check(&w, T1);
     assert_eq!(running(&w), [ID]);

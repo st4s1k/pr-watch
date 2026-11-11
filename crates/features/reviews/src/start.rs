@@ -223,6 +223,7 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
         ticket: if picture.mine { &picture.ticket } else { "" },
         folder: None,
         input: &words,
+        short: short.is_some(),
     };
     let go = || {
         if picture.mine {

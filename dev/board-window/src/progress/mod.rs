@@ -18,7 +18,7 @@ use crate::reader::{overlay_at, Kept, Moment};
 use crate::slow::{self, Calls};
 use serde_json::{json, Value};
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// What a typo is told
 pub const USAGE: &str = "usage: run-queue.sh progress [--since ISO|--all] [--peek] [--json] [--tests-job PATH] [--log PATH] [--gate PATH]";
@@ -73,7 +73,7 @@ pub fn main(args: &[String]) -> i32 {
     let tools = PathBuf::from(tools);
     let state = tools.join("state");
     // its own fetch and usage figures each time; the window's read keeps them on threads, and --json takes what they kept
-    let mut at = Moment::now(&tools);
+    let at = Moment::now(&tools);
     if !opts.json {
         let _ = std::fs::create_dir_all(&state); // the usage figures are kept there
         if let Err(why) = slow::ran(&Calls::of(&tools).fetch, &tools, slow::FETCH_LIMIT) {
@@ -82,17 +82,7 @@ pub fn main(args: &[String]) -> i32 {
         let figures = figures_text(&World::real(&tools), at.zoned.timestamp().as_millisecond());
         slow::keep(&tools, ".progress-usage", &figures); // the Err of a failed figure comes through the file
     }
-    at.log = opts.log.clone().unwrap_or(at.log);
-    at.gate = opts.gate.clone().unwrap_or(at.gate);
-    at.tests_job = opts.tests_job.clone().unwrap_or(at.tests_job);
-    at.latest = Some(crate::reader::testsjob::newest_release(&tools.join("..")));
-    let mut kept = Kept::default();
-    let mut read = json!({});
-    overlay_at(&mut kept, &tools, &at, &mut read);
-    let seen = std::fs::read_to_string(state.join(".progress-seen")).ok();
-    let look = extra::look(seen.as_deref(), opts.all, opts.since.as_deref(), opts.json, &at.zoned);
-    let log = crate::reader::log::past_lines(&mut kept, &at.log, &at.zoned.strftime("%Y-%m-%d").to_string());
-    let more = extra::read(&mut kept, &tools, &at, &log, &look, &read);
+    let Seen { at, read, more, look } = see(&tools, &opts, at);
     for why in &more.bad {
         eprintln!("released: {why}");
     }
@@ -103,6 +93,37 @@ pub fn main(args: &[String]) -> i32 {
         let _ = std::fs::write(state.join(".progress-seen"), at.zoned.strftime("%Y-%m-%dT%H:%M").to_string());
     }
     0
+}
+
+/// What one look at the board read
+struct Seen {
+    at: Moment,
+    read: Value,
+    more: extra::Extra,
+    look: extra::Look,
+}
+
+/// The board read once, from the files `opts` names or state/'s own
+fn see(tools: &Path, opts: &Options, mut at: Moment) -> Seen {
+    at.log = opts.log.clone().unwrap_or(at.log);
+    at.gate = opts.gate.clone().unwrap_or(at.gate);
+    at.tests_job = opts.tests_job.clone().unwrap_or(at.tests_job);
+    at.latest = Some(crate::reader::testsjob::newest_release(&tools.join("..")));
+    let mut kept = Kept::default();
+    let mut read = json!({});
+    overlay_at(&mut kept, tools, &at, &mut read);
+    let seen = std::fs::read_to_string(tools.join("state").join(".progress-seen")).ok();
+    let look = extra::look(seen.as_deref(), opts.all, opts.since.as_deref(), opts.json, &at.zoned);
+    let log = crate::reader::log::past_lines(&mut kept, &at.log, &at.zoned.strftime("%Y-%m-%d").to_string());
+    let more = extra::read(&mut kept, tools, &at, &log, &look, &read);
+    Seen { at, read, more, look }
+}
+
+/// What `--json --peek` prints, as a value: the board's data for the health check. Prints and writes nothing
+pub fn data(tools: &Path) -> Value {
+    let opts = Options { json: true, peek: true, ..Options::default() };
+    let Seen { read, more, .. } = see(tools, &opts, Moment::now(tools));
+    json::make(&read, &more)
 }
 
 /// The lines /progress prints

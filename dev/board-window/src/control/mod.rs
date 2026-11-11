@@ -5,6 +5,8 @@
 // the devboard runs them in the window's own process. The tmux commands of the runners (runners.rs), `setHold` and the runners'
 // table have two copies until part 7: change both or neither (node's twins are in runner/ts/control.ts). The fourth slice: the health
 // loop (healthloop.rs), the lock on origin (originlock.rs, `prw-dev run origin-lock take`) and the logs' daily step (logs.rs).
+// The fifth slice: `health` (health.rs), the dev side's "am I healthy?".
+pub mod health;
 pub mod healthloop;
 pub mod holds;
 pub mod logs;
@@ -26,9 +28,9 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// The names this module runs
-pub const NAMES: [&str; 24] = [
+pub const NAMES: [&str; 25] = [
     "pause", "resume", "pause-at", "status", "start-queue", "start-bugs", "start-testfix", "start-tools", "start-refactor", "start-tests",
-    "stop-bugs", "stop-testfix", "stop-tools", "stop-refactor", "stop-tests", "stop-errors", "unwatch", "start", "boot", "restart", "restart-wait", "stop", "stop-all", "stop-wait",
+    "stop-bugs", "stop-testfix", "stop-tools", "stop-refactor", "stop-tests", "stop-errors", "unwatch", "start", "boot", "restart", "restart-wait", "stop", "stop-all", "stop-wait", "health",
 ];
 
 /// How many words each name takes after it: fewest and most (its usage's <needed> and [not needed] words)
@@ -38,6 +40,7 @@ fn words_of(name: &str) -> (&'static str, usize, usize) {
         "pause-at" => ("<queue|bugs|testfix|tools|refactor> [<title>]", 1, 2),
         "start" => ("[sha]", 0, 1),
         "stop-all" => ("<now|after>", 1, 1),
+        "health" => ("[--json]", 0, 1),
         _ => ("", 0, 0),
     }
 }
@@ -170,6 +173,7 @@ pub fn run_on(w: &World, args: &[String]) -> Told {
         "stop" => stop::stop_all(w, "after"),
         "stop-all" => stop::stop_all(w, first),
         "stop-wait" => stop::stop_wait(w),
+        "health" => health::health(w, first),
         "start-tests" => runners::start_tests(w),
         "stop-tests" | "stop-errors" | "unwatch" => runners::turn_off(w, name),
         n if n.starts_with("start-") => runners::start_one(w, n),

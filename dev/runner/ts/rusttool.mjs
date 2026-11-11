@@ -14,7 +14,9 @@ export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight'
   // the starts (the second slice of part 5) and the stops (the third)
   'start', 'boot', 'restart', 'restart-wait', 'stop', 'stop-all', 'stop-wait',
   // the health loop, the lock on origin and the logs' daily step (the fourth slice)
-  'health-loop', 'origin-lock'])
+  'health-loop', 'origin-lock',
+  // health (the fifth slice)
+  'health'])
 
 // The verbs of `groom` and `docsweep` that run in Rust; the ones that start a session (groom sweep, groom <queues|tools>, docsweep run,
 // docsweep start) stay here until parts 5 and 6

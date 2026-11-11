@@ -53,12 +53,12 @@ test('groom and docsweep are handed over for their list and record verbs, not fo
   for (const [name, verb] of [['groom', 'turn'], ['groom', 'begin'], ['groom', 'drop'], ['groom', 'move'], ['groom', 'words'], ['groom', 'summary'],
     ['docsweep', 'begin'], ['docsweep', 'drift'], ['docsweep', 'picture'], ['docsweep', 'queue']]) assert.ok(handed(name, [verb, 'x']), `${name} ${verb}`)
   for (const [name, ...args] of [['groom', 'sweep'], ['groom', 'queues'], ['groom', 'tools'], ['groom', '--help'], ['groom'], ['docsweep', 'run', '--now'],
-    ['docsweep', 'start'], ['health', 'begin']]) assert.ok(!handed(name, args), `${name} ${args.join(' ')}`)
+    ['docsweep', 'start']]) assert.ok(!handed(name, args), `${name} ${args.join(' ')}`)
   assert.ok(handed('queuedir', ['sync']) && handed('usage'))   // a whole command, whatever its words
 })
 
 test('the runners\' switches, the starts and the stops are handed over', () => {
   assert.ok(handed('pause') && handed('start-bugs') && handed('unwatch') && handed('pause-at', ['bugs', 'a title']))
   assert.ok(handed('start') && handed('boot') && handed('restart') && handed('restart-wait'))
-  assert.ok(handed('stop') && handed('stop-all') && handed('stop-wait'))
+  assert.ok(handed('stop') && handed('stop-all') && handed('stop-wait') && handed('health'))
 })

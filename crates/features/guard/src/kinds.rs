@@ -30,6 +30,16 @@ pub struct Spec {
     /// A later job reopens the PR's ended session of this kind. A review pass does not: each pass is new work on a
     /// new head, so it needs the whole first prompt, which a resumed chat never hears again.
     pub resumes: bool,
+    /// Old words of the kind that `prw` itself answers with the one line naming the new word, and does nothing. They
+    /// pass the guard and are not in the list, so a session started before the change still hears that line.
+    pub retired: &'static [&'static str],
+}
+
+impl Spec {
+    /// Is this an old word of the kind, one that `prw` answers itself?
+    pub fn is_retired(&self, name: &str) -> bool {
+        self.retired.contains(&name)
+    }
 }
 
 /// The OpenAPI spec pages: a review quotes the rule it cites from them.
@@ -185,6 +195,7 @@ const REVIEW: Spec = Spec {
     builds: false,
     web: &SPEC_SITES,
     resumes: false,
+    retired: &[],
 };
 
 const FIX: Spec = Spec {
@@ -263,6 +274,7 @@ const FIX: Spec = Spec {
     builds: true,
     web: &[],
     resumes: true,
+    retired: &["comment", "change-done", "not-mine"],
 };
 
 const CONFLICT: Spec = Spec {
@@ -289,6 +301,7 @@ const CONFLICT: Spec = Spec {
     builds: true,
     web: &[],
     resumes: true,
+    retired: &[],
 };
 
 const CHECK: Spec = Spec {
@@ -321,6 +334,7 @@ const CHECK: Spec = Spec {
     builds: true,
     web: &[],
     resumes: true,
+    retired: &[],
 };
 
 const PLAN: Spec = Spec {
@@ -356,6 +370,7 @@ const PLAN: Spec = Spec {
     builds: false,
     web: &[],
     resumes: true,
+    retired: &[],
 };
 
 const BUILD: Spec = Spec {
@@ -424,6 +439,7 @@ const BUILD: Spec = Spec {
     builds: true,
     web: &[],
     resumes: true,
+    retired: &[],
 };
 
 const CHAT: Spec = Spec {
@@ -472,6 +488,7 @@ const CHAT: Spec = Spec {
     builds: false,
     web: &[],
     resumes: true,
+    retired: &[],
 };
 
 /// The judge PR Watch wakes for one stuck session: it reads that session's watch log and calls one move. The app
@@ -488,6 +505,7 @@ const WATCH: Spec = Spec {
     builds: false,
     web: &[],
     resumes: false,
+    retired: &[],
 };
 
 /// Your own session: no guard runs in it, so its table allows nothing.
@@ -499,6 +517,7 @@ const YOURS: Spec = Spec {
     builds: false,
     web: &[],
     resumes: true,
+    retired: &[],
 };
 
 /// What the kind may: every kind has a table, so a new kind does not compile until it has one.

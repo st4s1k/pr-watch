@@ -14,8 +14,6 @@ import { controlWorld } from './controlworld.mjs'
 import { askGate } from './gateask.mjs'
 import { loginWorld } from './loginworld.mjs'
 import { macWaits } from './macworld.mjs'
-import { take } from './originlock.ts'
-import { originLockWorld } from './originlockworld.mjs'
 import { pauseHere } from './pauseat.ts'
 import { laneMark } from './lanestate.mjs'
 import { doneIds, filesIn, partTexts } from './item.mjs'
@@ -117,7 +115,7 @@ export function loopWorld(f) {
 const SESSIONS = { '': QUEUE, bugs: BUGS, testfix: TESTFIX, tools: TOOLS, refactor: REFACTOR }   // by lane (world.mjs)
 
 // The PassWorld of runner/ts/pass.ts: the waits, the loop's STOP file (world.mjs's folders), the usage gate (room for
-// the next build: gateask.mjs), the lock on origin (originlockworld.mjs) and the loop's idle mark in state/ (<idle>: .bugs-idle, .tools-idle), its code's stamp and its restart
+// the next build: gateask.mjs), the lock on origin (the tool origin-lock) and the loop's idle mark in state/ (<idle>: .bugs-idle, .tools-idle), its code's stamp and its restart
 export function passWorld(f, idle) {
   const mark = join(f.s, idle)
   const waits = waitsWorld(f)
@@ -138,7 +136,10 @@ export function passWorld(f, idle) {
     },
     now: () => new Date(),
     gateFile: () => readText(join(f.s, 'gate.json')) + vipText(f),   // the board's Gate box writes it; a new VIP mark ends the wait too
-    lock: () => take(originLockWorld(f)),
+    lock: () => {                                   // the lock on origin (prw-dev run origin-lock take): '' when this Mac holds it, else why not
+      const ran = tool('origin-lock', 'take')
+      return ran.ok ? ran.out : 'the lock on origin could not be asked: prw-dev did not run'   // so no build starts
+    },
     idle: () => existsSync(mark),
     setIdle: (on) => (on ? writeFileSync(mark, '') : rmSync(mark, { force: true })),
     code: () => codeStamp(f.t),

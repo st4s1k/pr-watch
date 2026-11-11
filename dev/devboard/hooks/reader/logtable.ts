@@ -1,5 +1,5 @@
 // The logs table: every log and session file the dev side writes, once (the maintainer, 2026-10-29: "this covers all
-// existing log files and future ones to be added"). The daily step (runner/ts/logrotate.ts) and the readers of past
+// existing log files and future ones to be added"). The daily step (board-window/src/control/logs.rs, which has the state/ names of this table: change both or neither) and the readers of past
 // days (io.ts's pastLogLines, runner/ts/logrotateworld.mjs) read it; the test runner/ts/tests/logtable.test.mjs fails on a
 // state/ log a source writes that is not here. Pure.
 //   name    the file (a folder ends with /)    writer  who writes it     where   its folder under dev/

@@ -1,4 +1,4 @@
-// The lock on origin in words (reader/originlock.ts, which the runner reads too; its own side: runner/ts/tests/originlock.test.mjs):
+// The lock on origin in words (reader/originlock.ts; the lock's own side is Rust's: board-window/src/control/originlock.rs, tests/lockorigin.rs):
 // state/origin-lock.json's text read into words: another Mac's host and since when, or the network; none while this Mac holds
 // it or there is no file. The window reads the file itself (board-window/src/reader/originlock.rs). Made-up text only.
 import { expect } from 'claude-code/testing'

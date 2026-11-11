@@ -61,4 +61,5 @@ test('the runners\' switches, the starts and the stops are handed over', () => {
   assert.ok(handed('pause') && handed('start-bugs') && handed('unwatch') && handed('pause-at', ['bugs', 'a title']))
   assert.ok(handed('start') && handed('boot') && handed('restart') && handed('restart-wait'))
   assert.ok(handed('stop') && handed('stop-all') && handed('stop-wait') && handed('health'))
+  assert.ok(handed('vip') && handed('unvip') && handed('part-built'))
 })

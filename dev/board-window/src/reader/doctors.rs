@@ -41,7 +41,7 @@ pub(crate) const LANES: [(&str, &str, &str, &str, &str, &str); 8] = [
     ("errors", "errors", "errors", "the errors loop", "pr-watch-errors", "Errors loop"),
     ("health", "health", "health", "the health loop", "pr-watch-health", "Health loop"),
 ];
-const RUNNERS: usize = 5;
+pub(crate) const RUNNERS: usize = 5;
 
 /// The times in a tries mark's text: the numbers in it, in seconds since 1970
 fn tries_in(text: &str) -> Vec<i64> {

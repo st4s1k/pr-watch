@@ -14,6 +14,7 @@ pub mod pair;
 pub mod scrub;
 pub mod sync;
 pub mod text;
+pub mod vip;
 
 use crate::cmds::files;
 use crate::reader::lanes::stamp_at;

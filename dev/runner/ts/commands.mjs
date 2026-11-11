@@ -5,13 +5,10 @@
 import { writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { nextestFailures } from './cargo.ts'
-import { laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { queueBugs } from './bugitems.ts'
 import { buildLoop } from './buildloop.ts'
 import { takeCargoLock } from './cargoworld.mjs'
 import { buildWorld } from './buildworld.mjs'
-import { partBuilt } from './partbuilt.ts'
-import { controlWorld } from './controlworld.mjs'
 import { errorsLoop } from './errorsloop.ts'
 import { errorsWorld } from './errorsworld.mjs'
 import * as queuedir from './queuedir.mjs'
@@ -34,15 +31,12 @@ import { testsJob } from './testsloop.ts'
 import { testsWorld } from './testsworld.mjs'
 import { toolsLoop } from './toolsloop.ts'
 import { toolsWorld } from './toolsworld.mjs'
-import { pastLines } from './logrotateworld.mjs'
 import { loopExit, untilStop } from './untilstop.ts'
-import { unvip, vip } from './vip.ts'
 import { watch } from './watchdog.ts'
 import { watchWorld } from './watchworld.mjs'
 import { bugWorld, folders, logLines, sayer } from './world.mjs'
 
 const f = folders()
-const control = () => controlWorld(f)
 const EXIT = { shipped: 0, parked: 2, retried: 2, held: 1, unpushed: 1, stopping: 1 }   // ship's answer as its exit status
 
 // The runner's loop (LANE): the feature, bug or tests runner's (FIRST: a built commit shipped first while the next item
@@ -53,14 +47,6 @@ const loop = () => loopExit(sayer(f), () => (f.lane === 'tools' ? toolsLoop(tool
 const by = (help, run) => ({ args: '', help, run })   // a command with no arguments
 
 export const COMMANDS = {
-  vip: { args: '<queue|bugs|testfix|tools|refactor> <item name or title start>',
-    help: 'mark an item VIP: it builds first in its lane, in the order marked, past the usage gate and the Bugs wait only.\nPause, Pause here and Stop still hold it (runner/ts/vip.ts).',
-    run: ([lane = '', ...start]) =>
-      vip({ ...control(), items: (folder) => queuedir.items(folder) }, lane, start.join(' ')) },
-  unvip: { args: '<queue|bugs|testfix|tools|refactor> <item name or title start>',
-    help: 'take the VIP mark off an item (runner/ts/vip.ts).',
-    run: ([lane = '', ...start]) =>
-      unvip({ ...control(), items: (folder) => queuedir.items(folder) }, lane, start.join(' ')) },
   // the answer file: the ship beside the next build (buildworld.mjs), so a session that started is not run again; the
   // title: its item's as its build started, so a park finds the item
   ship: { args: '<sha> [answer file] [title]',
@@ -107,14 +93,6 @@ export const COMMANDS = {
     help: 'each failed test in the suite log is queued for the tests runner (an S · bug item), unless one is queued already.',
     run: ([tag, log]) => {
       queueBugs(bugWorld(f), tag, log, nextestFailures(logLines(log).join('\n')))
-    } },
-  'part-built': { args: '<N> <words>',
-    help: "a fold's build says it finished part N: one line in the lane's log, \"part N of M built: <words>\" (M: the fold's part files).\nExit 1 when the lane builds no fold or N is out of range.",
-    run: ([n, ...words]) => {
-      const folder = laneBy('env', f.lane)?.folder ?? 'app'   // the lane's queue folder (the tools lane too)
-      const own = (l) => (f.tag ? l.slice(17).startsWith(f.tag) : !l.slice(17).startsWith('['))   // this lane's own lines
-      return partBuilt({ lines: () => pastLines(f.log).filter(own),   // the kept days too: a fold can start yesterday
-        parts: (title) => queuedir.partsOf(folder, queuedir.find(folder, title)), say: sayer(f), warn: (l) => console.error(l) }, n, words.join(' '))
     } },
   'sonar-check': { args: '<worktree>',
     help: 'the SonarQube look of a build, on its worktree: one line per new issue, then a last line that starts with Sonar:.\nAlways exit 0.',

@@ -15,7 +15,7 @@ const BUGS: &str = "[bugs] ";
 const TOOLS: &str = "[tools] ";
 const TESTFIX: &str = "[testfix] ";
 const REFACTOR: &str = "[refactor] ";
-const REFACTOR2: &str = "[refactor 2] ";
+pub(crate) const REFACTOR2: &str = "[refactor 2] ";
 const ERRORS: &str = "errors: ";
 
 fn re(pattern: &str) -> Regex {

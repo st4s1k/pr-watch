@@ -227,6 +227,8 @@ impl Sandbox {
             .env("PRW_PLACES", self.root.join("nowhere"))
             .env("CLAUDE_CONFIG_DIR", self.home().join(".claude"))
             .env("PRW_SECURITY_COMMAND", "/usr/bin/false")
+            // git reads local folders only (a temp remote by `url.insteadOf`): no clone or fetch reaches a real host
+            .env("GIT_ALLOW_PROTOCOL", "file")
             .env_remove("PRW_PLAN_ADDRESS")
             .env_remove("PRW_NOW");
         for name in crate::QUIET_NAMES {

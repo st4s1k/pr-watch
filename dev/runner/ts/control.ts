@@ -1,7 +1,7 @@
 // What node still keeps of the maintainer's switches: which tmux session runs which loop, each started once (the watchdog's
 // restarts), the one writer of the holds (setHold), the runners' table and askRestart (the tools runner's own restart). The
 // switches themselves (pause, resume, pause-at, status, start-<runner>, stop-<runner>, start-tests, stop-tests, stop-errors,
-// unwatch) and the starts (start, boot, restart, restart-wait) run in Rust: board-window/src/control/ (`prw-dev run <name>`,
+// unwatch), the starts (start, boot, restart, restart-wait) and the Stop (stop, stop-all, stop-wait) run in Rust: board-window/src/control/ (`prw-dev run <name>`,
 // part 5 of the move to Rust). The tmux commands, setHold, askRestart and RUNNERS have a Rust twin until part 7
 // (board-window/src/control/runners.rs, holds.rs and restart.rs): change both or neither. Pure: the runner's world comes in as a
 // ControlWorld, the real one from commands.mjs (controlworld.mjs).
@@ -38,10 +38,9 @@ export type ControlWorld = TmuxWorld & {
 }
 
 export const WATCHDOG = 'pr-watch-watchdog'
-export { BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, TESTFIX, TESTS, TOOLS }   // the lanes' (devboard/hooks/reader/watchlanes.ts)
+export { HEALTH, TESTS }                            // the lanes' (devboard/hooks/reader/watchlanes.ts)
 export const RESTART = 'pr-watch-restart'
 export const MARK = '.restart-'                     // state/.restart-<tmux session>: that runner restarts (restart.rs)
-export const STOP = 'pr-watch-stop'
 
 // Each runner's tmux session and its lane id
 export const RUNNERS = [{ name: QUEUE, id: 'app' }, { name: BUGS, id: 'bugs' }, { name: TESTFIX, id: 'tests' },

@@ -1,6 +1,6 @@
 // The waits before a Claude session starts, and between two looks (they were runner/common.sh's ready and nap): not
 // while the maintainer paused the runners (the dev board's Pause), not while Stop now ends everything
-// (stop.ts; a step that holds a lock goes on: it finishes first), not while the health check is
+// (control/stop.rs; a step that holds a lock goes on: it finishes first), not while the health check is
 // red (run-queue.sh health-check; tmux pr-watch-health), not while a login failure waits for its probe (state/login-failed,
 // login.ts), not while a ticket session waits for the Mac (macwait.ts). Pure: the runner's world comes in as a
 // WaitsWorld, the real one in waitsworld.mjs.
@@ -31,7 +31,7 @@ export type WaitsWorld = {
 }
 
 // The dev board's Stop now was pressed: the record's first line is "<time> now" (After the current items: "<time>
-// after"); stop.ts reads it so too
+// after"); control/stop.rs reads it so too
 export const PAUSED_WHY = 'paused by you: no Claude session starts until Resume'
 export const STOP_WHY = 'Stop now pressed: no Claude session starts'
 export const stopsNow = (stopped: string) => /^[^ ]* now$/.test(stopped.split('\n')[0] ?? '')

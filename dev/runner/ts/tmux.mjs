@@ -1,5 +1,5 @@
 // The runners' tmux sessions, for real: whether one runs, one started with its command, one ended; and whether a
-// process runs whose command line matches (pgrep -f). Shared by the start and stop (controlworld.mjs, stopworld.mjs)
+// process runs whose command line matches (pgrep -f). Shared by the switches (controlworld.mjs)
 // and the watchdog (watchworld.mjs).
 import { spawnSync } from 'node:child_process'
 

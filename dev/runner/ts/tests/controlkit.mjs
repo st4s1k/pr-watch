@@ -1,4 +1,4 @@
-// A made-up world for the switches, the tools runner's restart, Stop and the watchdog (control.ts, stop.ts, watchdog.ts):
+// A made-up world for the switches, the tools runner's restart and the watchdog (control.ts, watchdog.ts):
 // state/'s files in a Map, the tmux sessions that run in a Set, what it started, killed, said and printed in lists.
 import { holdsRead } from '../../../devboard/hooks/reader/holds.ts'
 import { laneName } from '../../../devboard/hooks/reader/lanestate.ts'

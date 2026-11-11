@@ -22,7 +22,7 @@ this.
 
 ## What happens
 
-`run-queue.sh stop-all now|after` (runner/stop.sh; since step 8 of specs/runner-typescript.md runner/ts/stop.ts)
+`run-queue.sh stop-all now|after` (runner/stop.sh; since step 8 of specs/runner-typescript.md runner/ts/stop.ts; now Rust: board-window/src/control/stop.rs and stopworld.rs)
 writes `state/STOPPED` ("<time> now|after") and starts its end in tmux `pr-watch-stop`, so the board never waits. The end first ends a restart under way (`pr-watch-restart` and the
 `.restart-*` marks: it must start no runner again).
 
@@ -40,7 +40,7 @@ writes `state/STOPPED` ("<time> now|after") and starts its end in tmux `pr-watch
   Stop now.
 - Then: the inbox items a killed build had taken are in the queue folder already (put there before it began);
   what a build left uncommitted in `../pr-watch-work/dev`, `../pr-watch-work/bugs`, `../pr-watch-work/fix`,
-  `../pr-watch-work/bugfix` or the tools' worktree goes on a new branch `stopped/<folder>-<time>`, the folder left clean;
+  `../pr-watch-work/bugfix`, the Refactor lane's two (`refactor`, `refactor-2` and their fix folders; node's Stop never ended its second builder, the Rust one does) or the tools' worktree goes on a new branch `stopped/<folder>-<time>`, the folder left clean;
   the tests job says off; the tools' In flight of an item being built or checked goes; `state/STOPPED` gets "ended
   <time>".
 - **Start**: `run-queue.sh start`: an end that runs finishes first (up to a minute), STOPPED and the runners' stops go, every Pause stays (only Resume ends it),

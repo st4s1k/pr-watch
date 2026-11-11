@@ -1,5 +1,5 @@
 // run-queue.sh's commands, by node (run-queue.sh and runner/tools-runner.sh hand their arguments to cli.mjs): the
-// switches node keeps (control.ts), Stop (stop.ts), the watchdog (watchdog.ts), the loops, and
+// switches node keeps (control.ts), the watchdog (watchdog.ts), the loops, and
 // the shipping by hand. Each: its arguments as its usage says them (<needed>, [not needed]); run gives its exit
 // status (none: 0). What each does: its help.
 import { spawnSync } from 'node:child_process'
@@ -30,8 +30,6 @@ import { sonarCheck } from './sonarcheck.ts'
 import { sonarCheckWorld } from './sonarcheckworld.mjs'
 import { containerName, linuxTest } from './linuxtest.ts'
 import { linuxWorld } from './linuxtestworld.mjs'
-import { stopAll, stopWait } from './stop.ts'
-import { stopWorld } from './stopworld.mjs'
 import { finderPass } from './finder.ts'
 import { finderWorld } from './finderworld.mjs'
 import { systemsDay } from './systemsday.ts'
@@ -81,13 +79,6 @@ function health() {
 const by = (help, run) => ({ args: '', help, run })   // a command with no arguments
 
 export const COMMANDS = {
-  stop: by('Stop after the current items: every loop finishes its item, then everything ends (the board\'s Stop after).',
-    () => stopAll(stopWorld(f), 'after')),
-  'stop-all': { args: '<now|after>',
-    help: "the board's Stop. now: no session or push starts, a push under way finishes, then every loop and runner session ends.\nafter: each loop ends after its item. start starts them all again.",
-    run: ([how]) => stopAll(stopWorld(f), how) },
-  'stop-wait': by('the end of stop-all, run in tmux pr-watch-stop: waits as Stop asked, then every loop ends.',
-    () => stopWait(stopWorld(f))),
   vip: { args: '<queue|bugs|testfix|tools|refactor> <item name or title start>',
     help: 'mark an item VIP: it builds first in its lane, in the order marked, past the usage gate and the Bugs wait only.\nPause, Pause here and Stop still hold it (runner/ts/vip.ts).',
     run: ([lane = '', ...start]) =>

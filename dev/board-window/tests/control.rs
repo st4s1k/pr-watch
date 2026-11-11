@@ -6,7 +6,9 @@ use jiff::tz::TimeZone;
 use jiff::Zoned;
 use prw_dev::cmds::told::Told;
 use prw_dev::control::holds::{set_hold, Kind};
-use prw_dev::control::{run_on, Tmux, World};
+use prw_dev::control::stopworld::{free_origin, keep_work, ours};
+use prw_dev::control::{run_on, Ends, Tmux, World};
+use prw_dev::queue::Queue;
 use serde_json::{json, Value};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
@@ -40,6 +42,35 @@ struct Lab {
     running: Cell<bool>, // a process that `pgrep -f` looks for runs (the watchdog's doctor)
     looked: RefCell<Vec<String>>, // the patterns `pgrep -f` was asked for
     on_sleep: RefCell<Option<Box<dyn Fn(&Lab)>>>, // what happens in the world at each sleep
+    living: RefCell<BTreeSet<i32>>, // the pids that run (a push's, a runner's session)
+    sessions: RefCell<Vec<i32>>, // the runners' sessions the end takes
+    kept: RefCell<Vec<String>>, // the work folders kept: "<dir> <name> · <why>"
+    freed: RefCell<Vec<Vec<String>>>, // the tmux sessions left each time the lock on origin was let go
+}
+
+/// Stop's world beside the tmux: the processes, the sessions, the folders, the lock on origin (all made up)
+struct FakeEnds<'a>(&'a Lab);
+
+impl Ends for FakeEnds<'_> {
+    fn alive(&self, pid: i32) -> bool {
+        self.0.living.borrow().contains(&pid)
+    }
+    fn sessions(&self) -> Vec<i32> {
+        self.0.sessions.borrow().clone()
+    }
+    fn keep_work(&self, dir: &Path, name: &str, why: &str) -> Option<(String, bool)> {
+        self.0.kept.borrow_mut().push(format!("{} {name} · {why}", dir.display()));
+        (name == "dev").then(|| (format!("stopped/{name}-20261007-180300"), true))
+    }
+    fn free_origin(&self) {
+        self.0.freed.borrow_mut().push(self.0.tmux.alive.borrow().iter().cloned().collect());
+    }
+    fn work(&self, name: &str) -> PathBuf {
+        PathBuf::from("/home/code/pr-watch-work").join(name)
+    }
+    fn now(&self) -> Zoned {
+        at(18, 2)
+    }
 }
 
 fn at(h: i8, m: i8) -> Zoned {
@@ -53,7 +84,8 @@ impl Lab {
         fs::create_dir_all(t.join("state")).unwrap();
         fs::create_dir_all(t.join("sessions")).unwrap();
         let tmux = Fake { alive: RefCell::new(alive.iter().map(|s| s.to_string()).collect()), calls: RefCell::new(vec![]) };
-        Lab { t, tmux, ended: RefCell::new(vec![]), slept: RefCell::new(vec![]), running: Cell::new(false), looked: RefCell::new(vec![]), on_sleep: RefCell::new(None) }
+        Lab { t, tmux, ended: RefCell::new(vec![]), slept: RefCell::new(vec![]), running: Cell::new(false), looked: RefCell::new(vec![]), on_sleep: RefCell::new(None),
+            living: RefCell::new(BTreeSet::new()), sessions: RefCell::new(vec![]), kept: RefCell::new(vec![]), freed: RefCell::new(vec![]) }
     }
     fn state(&self, name: &str) -> PathBuf {
         self.t.join("state").join(name)
@@ -71,7 +103,10 @@ impl Lab {
         self.tmux.calls.borrow().clone()
     }
     fn run_at(&self, now: Zoned, board: bool, words: &[&str]) -> Told {
-        let end = |pid: i32| self.ended.borrow_mut().push(pid);
+        let end = |pid: i32| {
+            self.ended.borrow_mut().push(pid);
+            self.living.borrow_mut().remove(&pid);
+        };
         let sleep = |seconds: u64| {
             self.slept.borrow_mut().push(seconds);
             if let Some(change) = self.on_sleep.borrow().as_ref() {
@@ -82,7 +117,7 @@ impl Lab {
             self.looked.borrow_mut().push(pattern.to_string());
             self.running.get()
         };
-        let w = World { tools: &self.t, tmux: &self.tmux, end: &end, sleep: &sleep, running: &running, now, board };
+        let w = World { tools: &self.t, tmux: &self.tmux, ends: &FakeEnds(self), end: &end, sleep: &sleep, running: &running, now, board };
         run_on(&w, &words.iter().map(|s| s.to_string()).collect::<Vec<_>>())
     }
     fn remove(&self, name: &str) {
@@ -570,4 +605,216 @@ fn restart_wait_starts_each_runner_again_once_it_ended_then_the_watchdog() {
     });
     taken.run(&["restart-wait"]);
     assert!(!taken.started().contains(&"pr-watch-queue".to_string()), "{:?}", taken.calls());
+}
+
+const LOOPS: [&str; 9] = [
+    "pr-watch-queue", "pr-watch-bugs", "pr-watch-testfix", "pr-watch-tools-runner", "pr-watch-refactor", "pr-watch-refactor-2", "pr-watch-tests", "pr-watch-errors",
+    "pr-watch-watchdog",
+];
+
+fn kills(names: &[&str]) -> Vec<String> {
+    names.iter().map(|n| format!("kill {n}")).collect()
+}
+
+#[test]
+fn stop_all_now_writes_stopped_and_starts_its_end() {
+    let lab = Lab::new("stop-now", &[]);
+    let (code, out, _) = lab.run(&["stop-all", "now"]);
+    assert_eq!((code, out.as_str()), (0, "stopping now (state/STOPPED)\n"));
+    assert_eq!(fs::read_to_string(lab.state("STOPPED")).unwrap(), "2026-10-07T18:02:00 now\n");
+    assert_eq!(lab.calls(), vec![format!("start pr-watch-stop LANE= {}/run-queue.sh stop-wait", lab.t.display())]);
+    assert!(lab.log().contains("stop: Stop pressed (now): a push, a release or a tools merge under way finishes, then everything ends"), "{}", lab.log());
+    assert!(lab.holds()["stopped"].as_object().is_none_or(|o| o.is_empty()), "no runner is held: {}", lab.holds());
+}
+
+#[test]
+fn stop_is_stop_after_and_holds_every_runner() {
+    for words in [&["stop"][..], &["stop-all", "after"][..]] {
+        let lab = Lab::new("stop-after", &[]);
+        let (code, out, _) = lab.run(words);
+        assert_eq!((code, out.as_str()), (0, "stopping after the current items (state/STOPPED)\n"));
+        let mut held: Vec<String> = lab.holds()["stopped"].as_object().unwrap().keys().cloned().collect();
+        held.sort();
+        assert_eq!(held, ["app", "bugs", "refactor", "tests", "tools"]);
+        assert_eq!(lab.holds()["stopped"]["app"], json!({"at": "2026-10-07T18:02:00", "why": ""}));
+        assert!(lab.log().contains("stop: Stop pressed (after the current items)"), "{}", lab.log());
+    }
+    let lab = Lab::new("stop-soon", &[]);
+    assert_eq!(lab.run(&["stop-all", "soon"]), (2, "run-queue.sh stop-all now|after\n".to_string(), String::new()));
+    assert!(!lab.state("STOPPED").exists() && lab.calls().is_empty());
+    let ended = Lab::new("stop-ended", &[]);
+    ended.put("STOPPED", "2026-10-07T18:02:00 now\nending\nended 2026-10-07T18:03:00\n");
+    let (code, out, _) = ended.run(&["stop-all", "now"]);
+    assert_eq!((code, out.as_str()), (0, "stopped already: run-queue.sh start starts everything\n"));
+    assert!(ended.calls().is_empty());
+    let again = Lab::new("stop-runs", &["pr-watch-stop"]);
+    again.run(&["stop-all", "now"]);
+    assert!(again.calls().is_empty(), "its end runs already: {:?}", again.calls());
+}
+
+#[test]
+fn stop_wait_now_waits_for_the_push_then_ends_every_loop_and_only_the_sessions() {
+    let alive: Vec<&str> = LOOPS.iter().copied().chain(["pr-watch-health"]).collect();
+    let lab = Lab::new("wait-now", &alive);
+    lab.put("STOPPED", "2026-10-07T18:02:00 now\n");
+    fs::create_dir_all(lab.state(".ship.lock")).unwrap();
+    lab.put(".ship.lock/pid", "41\n");
+    lab.put(".restart-pr-watch-bugs", "");
+    lab.put(".restarting", "");
+    lab.living.borrow_mut().extend([41, 701]);
+    lab.sessions.borrow_mut().push(701);
+    lab.on_sleep(|lab| {
+        if lab.slept.borrow().len() == 2 {
+            lab.living.borrow_mut().remove(&41); // the push ends after two looks
+        }
+    });
+    let (code, _, _) = lab.run(&["stop-wait"]);
+    assert_eq!(code, 0);
+    let stopped = fs::read_to_string(lab.state("STOPPED")).unwrap();
+    let lines: Vec<&str> = stopped.lines().collect();
+    assert_eq!(lines[1..3], ["waits: a push or release under way", "ending"]);
+    assert_eq!(lines.last(), Some(&"ended 2026-10-07T18:02:00"));
+    let mut order = vec!["pr-watch-restart"];
+    order.extend(LOOPS);
+    order.push("pr-watch-health");
+    assert_eq!(lab.calls(), kills(&order));
+    assert!(!lab.state(".restart-pr-watch-bugs").exists() && !lab.state(".restarting").exists());
+    assert_eq!(*lab.ended.borrow(), vec![701]);
+    assert_eq!(*lab.slept.borrow(), vec![5, 5]);
+    let log = lab.log();
+    assert_eq!(log.matches("stop: waits: a push or release under way").count(), 1, "said once: {log}");
+    assert!(log.trim_end().ends_with("stop: everything ended (stopped by you); Start (run-queue.sh start) starts it all again"), "{log}");
+    let job: Value = serde_json::from_str(&fs::read_to_string(lab.state("tests-job.json")).unwrap()).unwrap();
+    assert_eq!(job, json!({"state": "off", "at": "2026-10-07T18:02:00"}));
+    assert_eq!(*lab.freed.borrow(), vec![Vec::<String>::new()], "let go once, after every loop ended");
+}
+
+#[test]
+fn stop_wait_after_names_each_loop_and_a_start_ends_it() {
+    let lab = Lab::new("wait-after", &["pr-watch-tests", "pr-watch-refactor-2"]);
+    lab.put("STOPPED", "2026-10-07T18:02:00 after\n");
+    lab.on_sleep(|lab| {
+        lab.tmux.kill("pr-watch-tests");
+        lab.tmux.kill("pr-watch-refactor-2");
+    });
+    lab.run(&["stop-wait"]);
+    let stopped = fs::read_to_string(lab.state("STOPPED")).unwrap();
+    assert_eq!(stopped.lines().nth(1), Some("waits: the Refactor runner's builder 2, the tests job, on their items"));
+    assert_eq!(*lab.slept.borrow(), vec![5]);
+    let started = Lab::new("wait-start", &["pr-watch-tests"]);
+    started.put("STOPPED", "2026-10-07T18:02:00 after\n");
+    started.on_sleep(|lab| lab.remove("state/STOPPED"));
+    started.run(&["stop-wait"]);
+    assert_eq!(started.calls(), kills(&["pr-watch-restart"]), "a Start meanwhile: nothing ended");
+}
+
+#[test]
+fn the_end_keeps_each_work_folder_and_clears_the_tools_flight() {
+    let lab = Lab::new("keeps", &[]);
+    lab.put("STOPPED", "2026-10-07T18:02:00 now\n");
+    lab.put("tools-flight.json", "{\n \"by\": \"runner\",\n \"stage\": \"check\"\n}\n");
+    lab.run(&["stop-wait"]);
+    let names = ["dev", "bugs", "testfix", "refactor", "refactor-2", "fix", "bugfix", "testfix-fix", "refactor-fix", "refactor-2-fix", "tools"];
+    let want: Vec<String> = names.iter().map(|n| format!("/home/code/pr-watch-work/{n} {n} · Stopped by you")).collect();
+    assert_eq!(*lab.kept.borrow(), want);
+    assert!(lab.log().contains("stop: kept what dev had uncommitted: branch stopped/dev-20261007-180300"), "{}", lab.log());
+    assert!(!lab.state("tools-flight.json").exists());
+    let merged = Lab::new("keeps-live", &[]);
+    merged.put("STOPPED", "x now\n");
+    merged.put("tools-flight.json", "{\"by\": \"runner\", \"stage\": \"live\"}");
+    merged.run(&["stop-wait"]);
+    assert!(merged.state("tools-flight.json").exists(), "merged: it waits for the restart, not built again");
+}
+
+#[test]
+fn only_a_runner_session_is_ended() {
+    for command in ["claude -p build", "agy -p build", "/x/claude -p y"] {
+        assert!(ours(command, 100, 100), "{command}");
+    }
+    for command in ["claude", "sleep 60", "sleep-not-a-session", "xclaude -p y"] {
+        assert!(!ours(command, 100, 100), "{command}");
+    }
+    assert!(!ours("claude -p review", 60, 3660), "a pid file an hour older than its process: the pid is someone else's");
+}
+
+fn git(repo: &Path, args: &[&str]) -> String {
+    let out = std::process::Command::new("git").arg("-C").arg(repo).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).output().unwrap();
+    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+#[test]
+fn free_origin_drops_this_macs_lock_and_leaves_another_macs() {
+    let base = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("control-origin-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    fs::create_dir_all(&base).unwrap();
+    git(&base, &["init", "-q", "--bare", "origin.git"]);
+    git(&base, &["clone", "-q", "origin.git", "repo"]);
+    git(&base, &["clone", "-q", "origin.git", "other"]);
+    let (repo, other) = (base.join("repo"), base.join("other"));
+    let tools = repo.join("dev");
+    fs::create_dir_all(tools.join("state")).unwrap();
+    let queue = Queue { tools: tools.clone(), repo: repo.clone(), root: tools.join("queue"), git_bin: PathBuf::from("/usr/bin/git"), timeout: std::time::Duration::from_secs(60) };
+    let lock = || git(&repo, &["ls-remote", "origin", "refs/runner/lock"]);
+    let take = |host: &str| {
+        let tree = git(&other, &["mktree"]); // the empty tree
+        let commit = git(&other, &["commit-tree", &tree, "-m", &format!("{host} 2026-10-07T18:00:00Z")]);
+        git(&other, &["push", "-q", "--force", "origin", &format!("{commit}:refs/runner/lock")]);
+        fs::write(tools.join("state/origin-lock.json"), "{}\n").unwrap();
+    };
+    take("mac-a"); // the commit is not in the clone: it is fetched to be read
+    assert!(!lock().is_empty());
+    free_origin(&queue, "mac-a");
+    assert_eq!(lock(), "", "this Mac's lock is gone");
+    assert!(!tools.join("state/origin-lock.json").exists());
+    take("mac-b");
+    free_origin(&queue, "mac-a");
+    assert!(lock().contains("refs/runner/lock"), "another Mac's lock stays");
+    assert!(!tools.join("state/origin-lock.json").exists(), "the state file goes both times");
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn stop_now_names_a_tools_merge_and_never_a_lock_whose_holder_is_gone() {
+    for (living, said) in [(vec![42], "waits: a tools merge under way"), (vec![41, 42], "waits: a push or release, a tools merge under way")] {
+        let lab = Lab::new("wait-locks", &[]);
+        lab.put("STOPPED", "2026-10-07T18:02:00 now\n");
+        for (lock, pid) in [(".ship.lock", "41"), (".tools-land.lock", "42")] {
+            fs::create_dir_all(lab.state(lock)).unwrap();
+            lab.put(&format!("{lock}/pid"), &format!("{pid}\n"));
+        }
+        lab.living.borrow_mut().extend(living);
+        lab.on_sleep(|lab| lab.living.borrow_mut().clear()); // both merges end at the first look
+        lab.run(&["stop-wait"]);
+        let stopped = fs::read_to_string(lab.state("STOPPED")).unwrap();
+        assert_eq!(stopped.lines().nth(1), Some(said), "{stopped}");
+    }
+}
+
+#[test]
+fn keep_work_puts_what_is_uncommitted_on_a_branch_and_leaves_the_folder_clean() {
+    let base = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("control-keep-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    fs::create_dir_all(&base).unwrap();
+    git(&base, &["init", "-q", "dev"]);
+    let dev = base.join("dev");
+    for (key, value) in [("user.name", "t"), ("user.email", "t@t")] {
+        git(&dev, &["config", key, value]);
+    }
+    fs::write(dev.join("a.txt"), "one\n").unwrap();
+    git(&dev, &["add", "-A"]);
+    git(&dev, &["commit", "-q", "-m", "first"]);
+    let queue = Queue { tools: base.clone(), repo: dev.clone(), root: base.join("queue"), git_bin: PathBuf::from("/usr/bin/git"), timeout: std::time::Duration::from_secs(60) };
+    assert_eq!(keep_work(&queue, &dev, "dev", "Stopped by you"), None, "nothing to keep");
+    assert_eq!(keep_work(&queue, &base.join("nothing"), "dev", "Stopped by you"), None, "no folder");
+    fs::write(dev.join("a.txt"), "two\n").unwrap(); // changed
+    fs::write(dev.join("b.txt"), "new\n").unwrap(); // and new
+    let (branch, ok) = keep_work(&queue, &dev, "dev", "Stopped by you").unwrap();
+    assert!(ok && branch.starts_with("stopped/dev-"), "{branch}");
+    assert_eq!(git(&dev, &["status", "--porcelain"]), "", "the folder is clean");
+    assert_eq!(git(&dev, &["rev-parse", "--abbrev-ref", "HEAD"]), "HEAD", "left on a detached head");
+    assert_eq!(git(&dev, &["show", &format!("{branch}:a.txt")]), "two");
+    assert_eq!(git(&dev, &["show", &format!("{branch}:b.txt")]), "new");
+    assert_eq!(git(&dev, &["log", "-1", "--format=%s", &branch]), "Stopped by you: what the session left uncommitted");
+    let _ = fs::remove_dir_all(&base);
 }

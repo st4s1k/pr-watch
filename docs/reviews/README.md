@@ -107,7 +107,8 @@ in its own host process, so it survives a dashboard restart and you can open it 
   of workers, passes side by side (`auto_review.at_once.prs` and `.mine`, 1 to 8, default 1; − and + on the Review
   queue's head, or Settings → Reviews). While a queue has a free worker, its smallest PR starts, in the working
   hours, at once: the queue takes its turn once at the end of each check and after a button press, never between checks. Every raise asks "Add another PR-review worker?" and says how many reviews would run at the same time; a lower one stops nothing that runs.
-- A review runs in `jobs/<id>` and reads code with `prw read code`, at origin/main of `checkouts/.repos/<repo>`. A repo
+- A review runs in `jobs/<id>` and reads code with `prw read code`, at origin/main of `checkouts/.repos/<repo>`.
+  `prw read code` and `prw read log` start with the repo's full name, as `gh -R` takes it. A repo
   with its own local folder takes one pass at a time there, as it is; its other PRs wait for it, other repos go on.
 - No PR waits forever behind smaller ones: one queued for 15 min or more (`max_wait`; Settings → Reviews, **Goes
   first after waiting**) goes first, oldest first. Its card says **next in the background · waited 18 min, goes

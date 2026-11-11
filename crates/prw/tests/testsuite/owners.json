@@ -209,7 +209,7 @@
     },
     "reviews": {
       "contains_as_str": 4,
-      "match_as_str": 5
+      "match_as_str": 4
     },
     "serve": {
       "contains_as_str": 4

@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: ada48d82-2319-4de7-ad8d-b9c73b26712c
-  modified: 2026-11-09T16:13:27.497Z
+  modified: 2026-11-11T10:04:42.537Z
 ---
 
 Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill or agent file) live there, not here. The other rules sit in their topic notes. This table holds only what memory alone enforces.
@@ -42,4 +42,5 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | A worker tab may run git inside its own worktree. | dev/memory/machine-and-tools.md | A worker tab edited a build by hand and could not commit it, since its allow list had no git inside the worktree. |
 | A size is named only for folders that were measured one by one | dev/memory/checks.md | Said the 266 sandbox folders held 20 GB, but had measured only the whole temp folder; the 20 GB was the prw-alone folders |
 | A size is named only for folders that were measured one by one | dev/memory/checks.md | Said the 266 sandbox folders held 20 GB, but had measured only the whole temp folder; the 20 GB was the prw-alone folders |
+| A yes to edit a test for a refactor names every test the change breaks: grep the tests for the old names and call shapes first. | dev/memory/checks.md | 2026-11-11 the yes for machine-shape part 2 ([refactor-wait-1]) named only table_senders.rs. ticket_type.rs and pr_type.rs import the old `Machine` trait, and ticket_type.rs passes "you" to `Ticket::advance`, so the build waited a second time. |
 | Grep the queue before a note says a fix is still to queue. | dev/memory/queuing.md | The topic note said the mock.py fix was still to offer, but it was queued the day before as tools mock-tools-retired. The queue grep before offering caught it. |

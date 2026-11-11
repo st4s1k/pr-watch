@@ -33,7 +33,7 @@ fn fix_session_in(w: &World, folder: &Path) -> String {
 }
 
 /// A session of yours, live in `folder`: a row of kind mine, as PR Watch keeps one.
-fn session_of_yours_in(w: &World, folder: &Path) {
+pub(crate) fn session_of_yours_in(w: &World, folder: &Path) {
     let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

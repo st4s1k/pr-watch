@@ -15,6 +15,7 @@ pub mod predit;
 mod push;
 pub mod reply;
 mod reread;
+pub mod stopped;
 mod told;
 pub mod waiting;
 

@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use prw_core::git::{said, Git};
+use prw_push::stopped::Stopped;
 
 /// The commits `--continue` may take one after another.
 const MOST: usize = 100;
@@ -13,14 +14,6 @@ pub enum Attempt {
     Clean,
     /// Stopped with these files in conflict.
     Stopped(Vec<String>),
-}
-
-/// The files in conflict now.
-pub fn unmerged(git: &Git, folder: &Path) -> Result<Vec<String>, String> {
-    let files = git
-        .run(folder, &["diff", "--name-only", "--diff-filter=U"])
-        .map_err(said)?;
-    Ok(files.lines().map(String::from).collect())
 }
 
 /// Rebase the worktree's HEAD onto `upstream`; with `since`, only the commits after it (a PR built on another's old
@@ -58,13 +51,13 @@ pub fn carry_on(git: &Git, folder: &Path) -> Result<Attempt, String> {
         if !git.rebasing(folder) {
             return Ok(Attempt::Clean);
         }
-        let files = unmerged(git, folder)?;
+        let files = Stopped(folder).unmerged(git)?;
         if !files.is_empty() {
             return Ok(Attempt::Stopped(files));
         }
         let more = git.run(folder, &["-c", "core.editor=true", "rebase", "--continue"]);
         if let Err(why) = more {
-            if git.rebasing(folder) && unmerged(git, folder)?.is_empty() {
+            if git.rebasing(folder) && Stopped(folder).unmerged(git)?.is_empty() {
                 return Err(said(why));
             }
         }

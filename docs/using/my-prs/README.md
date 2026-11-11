@@ -686,6 +686,9 @@ cut, whole in its hover).
 - A PR whose folder holds a stopped rebase of its head stays in **Conflicts with main**, whatever main does next.
   Its row has no **Rebase now**. A **Rebase now** refused there names the session that holds the PR. With none, it
   says that no conflict session runs and that **Solve** starts one.
+- A stopped rebase left in a PR's folder never stops a session from starting. PR Watch gives it up first, unless a
+  session works in the folder, and no card says "Unsaved changes" for it. A PR that sat in **Your call** for it goes
+  back to **Fixing** at the next check. Real leftover files still wait for **Keep** or **Set aside**.
 - PR Watch's own fix session never blocks the conflict session. PR Watch closes it and the conflict session takes
   the PR. Auto-fix takes its conversation up again later.
 - A rebase or a conflict session refused at two checks in a row is listed in **Health**, with the PR and the reason.

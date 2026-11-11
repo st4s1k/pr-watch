@@ -1,4 +1,4 @@
-//! What Auto-fix does after each check: tells the sessions about the work of a PR in Fixing, starts the fix session
+//! What Auto-fix does after each check: sends on a PR whose fix start only a stopped rebase blocked, tells the sessions about the work of a PR in Fixing, starts the fix session
 //! once the PR has waited its 10 minutes with nobody on it, tells a session about a comment that came after the merge,
 //! and tells it that GitHub answers again after a step failed on the network.
 use prw_core::prkey::PrKey;
@@ -22,10 +22,12 @@ use prw_sessions::owner;
 use prw_sessions::record::{self, Record};
 
 use crate::message::{self, Open};
-use crate::{autofix, claim, holder, nudge, tell};
+use crate::{autofix, claim, holder, nudge, tell, unblocked};
 
 pub fn run(ctx: &mut Ctx, state_dir: &Path) {
-    let done = fixing(ctx, state_dir)
+    let done = (unblocked::Blocked { state_dir })
+        .send_on(ctx)
+        .and_then(|()| fixing(ctx, state_dir))
         .and_then(|()| merged(ctx, state_dir))
         .and_then(|()| network(ctx, state_dir));
     if let Err(why) = done {

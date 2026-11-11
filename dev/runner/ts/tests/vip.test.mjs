@@ -113,6 +113,8 @@ test('a mark stays while the item has more parts, by its "Built in N parts" and 
   assert.equal(moreParts(three + part(1)), true)
   assert.equal(moreParts(three + part(1) + part(2)), true)
   assert.equal(moreParts(three + part(1) + part(2) + part(3)), false)
+  assert.equal(moreParts(three + "Part 1, first slice built.\nPart 2, second slice built.\n"), true)   // slice lines count
+  assert.equal(moreParts(three + "Part 1, a built.\nPart 2, b built.\nPart 3, c built.\n"), false)
   assert.equal(moreParts('**Plain.** *(S · feature)* Words.\n'), false)   // no "Built in" line: as before
   const w = world()
   vip(w, 'queue', 'first-item')

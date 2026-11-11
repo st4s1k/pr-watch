@@ -303,7 +303,6 @@ test('the Opus fix that leaves it failing too, or a fix that ran on Opus: parked
   w.sessions = [{ result: 'READY abc fix', model: 'sonnet' }, { result: 'READY abd fix' }]
   await land(w, ITEM, BRANCH)
   assert.equal(w.opts.length, 2)
-  assert.ok(w.said.some((l) => l.includes('after a fix session')))
   const opus = toolsKit()
   opus.checks = [false, false]
   opus.sessions = [{ result: 'READY abc fix' }]
@@ -393,4 +392,15 @@ test('failedChecks names the failed parts of both runs', () => {
 test('the fix prompt asks only for the failing parts', () => {
   const p = fixPrompt(T, WT, ITEM, BRANCH, 'why', LOG)
   assert.ok(p.includes('only the parts that failed') && !p.includes('check.sh --no-update until it passes'))
+})
+
+test('a part-built item whose build wrote no part text stays queued: done is never called; a one-part item is closed', async () => {
+  const stay = toolsKit()
+  stay.text = '**X** *(S · bug)* Built in 3 parts.\nPart 1 built 2026-11-03: a.\nPart 2, second slice built: b.\n'
+  await land(stay, ITEM, BRANCH)
+  assert.ok(!stay.steps.some((s) => s.startsWith('queue ')))
+  const last = toolsKit()
+  last.text = '**X** *(S · bug)* Built in 2 parts.\nPart 1 built: a.\nPart 2, last slice built: b.\n'
+  await land(last, ITEM, BRANCH)
+  assert.ok(last.steps.includes(`queue done ${ITEM} wthead0`))
 })

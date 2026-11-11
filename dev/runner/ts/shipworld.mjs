@@ -25,6 +25,7 @@ import { failingOf, inTestsFolder, unimported } from './testbatch.ts'
 import { partFile, slugOf } from './names.ts'
 import * as queuedir from './queuedir.mjs'
 import { titleOf } from './queuedir.ts'
+import { moreParts } from './vip.ts'
 import { sleep } from './waitsworld.mjs'
 import { fillPrompt, git, gitOk as ok, gitOut as out, gitWithin, isDir, logLines, ownEnv, quietGit, runInto, runTests,
   sayer, targetSweep, testSweep, toolLogged } from './world.mjs'
@@ -200,6 +201,10 @@ export function shipWorld(f, end = '', queueLane = '') {
         return ''
       }
       const part = partFile(f.s, fl, item)
+      if (!existsSync(part) && moreParts(queuedir.items(fl).find((i) => i.name === names[0])?.text ?? '')) {
+        say(`  '${item}' has parts left and its build wrote no part text: it stays queued`)   // not the last part
+        return ''
+      }
       if (existsSync(part)) {
         toolLogged(f.log, 'queuedir', 'replace', fl, names[0], part)
         rmSync(part, { force: true })

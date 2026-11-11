@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The PR and step tables are built from each state's own moves, part 1
+
+- **Changed** Nothing changes for you. The PR table and the ticket step table have the same states, moves and senders as before.
+- **Changed** Each state is an enum whose `links` lists its moves, with no `_` arm. A new state must say where it can go.
+- **Changed** `Step::WORKING` and `Step::AFTER_PR` are each declared once. Before, each was declared twice in the tickets crate.
+
 ## v1.343.0 · 2026-11-11
 
 ### The review lock lists the reference repos one per line, each commit a link

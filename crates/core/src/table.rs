@@ -48,6 +48,14 @@ macro_rules! events {
                 }
             }
         }
+
+        impl $crate::state::Event for $name {
+            const ALL: &'static [$name] = <$name>::ALL;
+
+            fn word(self) -> &'static str {
+                self.as_str()
+            }
+        }
     };
 }
 
@@ -207,25 +215,6 @@ pub fn build<S: Copy>(
 }
 
 impl TableDef {
-    /// More moves, which the Stages picture does not draw: they are too many or say nothing a box does not.
-    pub fn quiet<S: Copy>(mut self, def: fn(S) -> StateDef, moves: &[Move<S>]) -> TableDef {
-        self.rows
-            .extend(moves.iter().map(|&(from, event, to, by)| Row {
-                from: Some(def(from).id),
-                event,
-                to: def(to).id,
-                by,
-                drawn: false,
-            }));
-        self
-    }
-
-    /// The rows `hide` names are left out of the Stages picture.
-    pub fn undraw(mut self, hide: impl Fn(&Row) -> bool) -> TableDef {
-        self.rows.iter_mut().for_each(|row| row.drawn &= !hide(row));
-        self
-    }
-
     /// A key entering `state` expects `expect` next.
     pub fn expecting(mut self, state: &'static str, expect: Expect) -> TableDef {
         self.expects.push((state, expect));

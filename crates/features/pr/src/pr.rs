@@ -1,10 +1,12 @@
 //! A PR is in one state at a time, and that state owns it (dev/specs/state-machine.md). A check sends only Merged and
 //! Closed as moves, Closed's way out once GitHub shows the PR open again, and Draft's way out once GitHub says ready; every other fact it reads is for the owner.
+use crate::engine::PR;
 use crate::event::PrEvent;
 use crate::flow::PICKS;
 use prw_core::session::Kind;
+use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
-use prw_core::table::{build, Expect, Move, Owner, StateDef, TableDef, Who};
+use prw_core::table::{Expect, Owner, StateDef, TableDef, Who};
 
 states!(Pr {
     Draft,
@@ -127,139 +129,175 @@ const SESSION: &[Who] = &[Who::Session];
 const APP_OR_SESSION: &[Who] = &[Who::App, Who::Session];
 const YOU_OR_APP: &[Who] = &[Who::You, Who::App];
 
-/// A PR prw sees for the first time gets its first state from its facts, once.
-const FIRST: [(PrEvent, Pr, &[Who]); 3] = [
-    (PrEvent::SeenDraft, Pr::Draft, CHECK),
-    (PrEvent::SeenOpen, Pr::WaitsForGitHub, CHECK),
-    (PrEvent::SeenReviewed, Pr::WaitsForGitHub, CHECK),
-];
+impl State for Pr {
+    type Event = PrEvent;
+    const TABLE: &'static str = PR;
+    const ALL: &'static [Pr] = Pr::ALL;
 
-/// A move: (from, event, to, who may send it).
-type Row = (Pr, PrEvent, Pr, &'static [Who]);
-
-/// The moves, and apart from them those the picture leaves out.
-fn moves() -> (Vec<Row>, Vec<Row>) {
-    let mut rows: Vec<Row> = vec![
-        (Pr::Draft, PrEvent::MarkedReady, Pr::InReview, CHECK),
-        (
-            Pr::Draft,
-            PrEvent::MarkedReadyReviewed,
-            Pr::WaitsForGitHub,
-            CHECK,
-        ),
-        (Pr::InReview, PrEvent::Findings, Pr::Fixing, APP_OR_SESSION),
-        (Pr::InReview, PrEvent::FixesStaged, Pr::Pushing, SESSION),
-        (
-            Pr::InReview,
-            PrEvent::NothingOpen,
-            Pr::WaitsForGitHub,
-            APP_OR_SESSION,
-        ),
-        (Pr::Fixing, PrEvent::FixesStaged, Pr::Staged, SESSION),
-        (Pr::Fixing, PrEvent::FixesStagedPush, Pr::Pushing, SESSION),
-        (
-            Pr::Fixing,
-            PrEvent::NothingOpen,
-            Pr::WaitsForGitHub,
-            APP_OR_SESSION,
-        ),
-        (Pr::Fixing, PrEvent::YourCall, Pr::YourCall, APP_OR_SESSION),
-        (Pr::Staged, PrEvent::Push, Pr::Pushing, YOU_OR_APP),
-        (Pr::Staged, PrEvent::ReviewAgain, Pr::InReview, YOU),
-        (Pr::Pushing, PrEvent::NewerFix, Pr::Staged, APP),
-        (Pr::Pushing, PrEvent::Pushed, Pr::InReview, APP),
-        (Pr::Pushing, PrEvent::PushRefused, Pr::YourCall, APP),
-        (Pr::YourCall, PrEvent::FixAgain, Pr::Fixing, YOU),
-        (Pr::YourCall, PrEvent::ReviewAgain, Pr::InReview, YOU),
-        (Pr::YourCall, PrEvent::RebaseAgain, Pr::BehindMain, YOU),
-        (Pr::Held, PrEvent::Release, Pr::InReview, YOU),
-        (Pr::BehindMain, PrEvent::Rebased, Pr::InReview, APP),
-        (
-            Pr::BehindMain,
-            PrEvent::Conflicts,
-            Pr::ConflictsWithMain,
-            APP,
-        ),
-        (Pr::BehindMain, PrEvent::YourCall, Pr::YourCall, APP),
-        (Pr::BehindMain, PrEvent::Hold, Pr::Held, YOU),
-        (
-            Pr::ConflictsWithMain,
-            PrEvent::Solved,
-            Pr::InReview,
-            SESSION,
-        ),
-        (
-            Pr::ConflictsWithMain,
-            PrEvent::YourCall,
-            Pr::YourCall,
-            APP_OR_SESSION,
-        ),
-        (Pr::ConflictsWithMain, PrEvent::Hold, Pr::Held, YOU),
-        (
-            Pr::CheckFailing,
-            PrEvent::Fixed,
-            Pr::InReview,
-            APP_OR_SESSION,
-        ),
-        (
-            Pr::CheckFailing,
-            PrEvent::YourCall,
-            Pr::YourCall,
-            APP_OR_SESSION,
-        ),
-        (Pr::CheckFailing, PrEvent::Hold, Pr::Held, YOU),
-        (Pr::Reworking, PrEvent::FixesStaged, Pr::Pushing, SESSION),
-        (
-            Pr::Reworking,
-            PrEvent::YourCall,
-            Pr::YourCall,
-            APP_OR_SESSION,
-        ),
-        (Pr::Merging, PrEvent::Squashed, Pr::Merged, APP),
-        (Pr::Merging, PrEvent::Refused, Pr::MergeRefused, APP),
-        (Pr::MergeRefused, PrEvent::Retry, Pr::Merging, YOU_OR_APP),
-    ];
-    for state in OPEN {
-        rows.push((state, PrEvent::Hold, Pr::Held, YOU));
+    fn def(self) -> StateDef {
+        def(self)
     }
-    // The app picks the next state from the picture: from a state that runs a job (its done) or waits for GitHub,
-    // any state the priority can pick.
-    let mut quiet = Vec::new();
-    for from in WAITS_OR_RUNS {
-        for to in PICKS {
-            let event = PrEvent::entering(to);
-            if from != to && !rows.iter().any(|row| row.0 == from && row.1 == event) {
-                let row = (from, event, to, APP);
-                if DRAWN_PICKS.contains(&(from, to)) {
-                    rows.push(row);
-                } else {
-                    quiet.push(row);
+
+    fn links(self) -> &'static [Link<Pr>] {
+        match self {
+            Pr::Draft => {
+                const {
+                    &[
+                        link(PrEvent::MarkedReady, Pr::InReview, CHECK),
+                        link(PrEvent::MarkedReadyReviewed, Pr::WaitsForGitHub, CHECK),
+                        // a draft of yours is reviewed in private too: its review starts from Draft
+                        link(PrEvent::NewHead, Pr::InReview, APP).quiet(),
+                    ]
+                }
+            }
+            Pr::InReview => {
+                const {
+                    &[
+                        link(PrEvent::Findings, Pr::Fixing, APP_OR_SESSION),
+                        link(PrEvent::FixesStaged, Pr::Pushing, SESSION),
+                        link(PrEvent::NothingOpen, Pr::WaitsForGitHub, APP_OR_SESSION),
+                    ]
+                }
+            }
+            Pr::Fixing => {
+                const {
+                    &[
+                        link(PrEvent::FixesStaged, Pr::Staged, SESSION),
+                        link(PrEvent::FixesStagedPush, Pr::Pushing, SESSION),
+                        link(PrEvent::NothingOpen, Pr::WaitsForGitHub, APP_OR_SESSION),
+                        link(PrEvent::YourCall, Pr::YourCall, APP_OR_SESSION),
+                    ]
+                }
+            }
+            // its ways out are the app's picks, in `shared`
+            Pr::WaitsForGitHub => &[],
+            Pr::Pushing => {
+                const {
+                    &[
+                        link(PrEvent::NewerFix, Pr::Staged, APP),
+                        link(PrEvent::Pushed, Pr::InReview, APP),
+                        link(PrEvent::PushRefused, Pr::YourCall, APP),
+                    ]
+                }
+            }
+            Pr::Staged => {
+                const {
+                    &[
+                        link(PrEvent::Push, Pr::Pushing, YOU_OR_APP),
+                        link(PrEvent::ReviewAgain, Pr::InReview, YOU),
+                    ]
+                }
+            }
+            Pr::YourCall => {
+                const {
+                    &[
+                        link(PrEvent::FixAgain, Pr::Fixing, YOU),
+                        link(PrEvent::ReviewAgain, Pr::InReview, YOU),
+                        link(PrEvent::RebaseAgain, Pr::BehindMain, YOU),
+                    ]
+                }
+            }
+            Pr::Held => const { &[link(PrEvent::Release, Pr::InReview, YOU)] },
+            Pr::BehindMain => {
+                const {
+                    &[
+                        link(PrEvent::Rebased, Pr::InReview, APP),
+                        link(PrEvent::Conflicts, Pr::ConflictsWithMain, APP),
+                        link(PrEvent::YourCall, Pr::YourCall, APP),
+                        link(PrEvent::Hold, Pr::Held, YOU),
+                    ]
+                }
+            }
+            Pr::ConflictsWithMain => {
+                const {
+                    &[
+                        link(PrEvent::Solved, Pr::InReview, SESSION),
+                        link(PrEvent::YourCall, Pr::YourCall, APP_OR_SESSION),
+                        link(PrEvent::Hold, Pr::Held, YOU),
+                    ]
+                }
+            }
+            Pr::CheckFailing => {
+                const {
+                    &[
+                        link(PrEvent::Fixed, Pr::InReview, APP_OR_SESSION),
+                        link(PrEvent::YourCall, Pr::YourCall, APP_OR_SESSION),
+                        link(PrEvent::Hold, Pr::Held, YOU),
+                    ]
+                }
+            }
+            Pr::Reworking => {
+                const {
+                    &[
+                        link(PrEvent::FixesStaged, Pr::Pushing, SESSION),
+                        link(PrEvent::YourCall, Pr::YourCall, APP_OR_SESSION),
+                    ]
+                }
+            }
+            Pr::Merging => {
+                const {
+                    &[
+                        link(PrEvent::Squashed, Pr::Merged, APP),
+                        link(PrEvent::Refused, Pr::MergeRefused, APP),
+                    ]
+                }
+            }
+            Pr::MergeRefused => const { &[link(PrEvent::Retry, Pr::Merging, YOU_OR_APP)] },
+            Pr::Merged => &[],
+            // a PR closed and opened again by hand leaves Closed: Merged stays final, GitHub cannot reopen a merged PR
+            Pr::Closed => {
+                const {
+                    &[
+                        link(PrEvent::Reopened, Pr::InReview, CHECK).quiet(),
+                        link(PrEvent::ReopenedDraft, Pr::Draft, CHECK).quiet(),
+                    ]
                 }
             }
         }
     }
-    // a draft of yours is reviewed in private too: its review starts from Draft (the picture draws no way out of it)
-    quiet.push((
-        Pr::Draft,
-        PrEvent::entering(Pr::InReview),
-        Pr::InReview,
-        APP,
-    ));
-    for state in Pr::ALL.iter().filter(|state| !def(**state).end) {
-        quiet.push((*state, PrEvent::Merged, Pr::Merged, CHECK));
-        quiet.push((*state, PrEvent::Closed, Pr::Closed, CHECK));
-    }
-    // a PR closed and opened again by hand leaves Closed: Merged stays final, GitHub cannot reopen a merged PR
-    quiet.push((Pr::Closed, PrEvent::Reopened, Pr::InReview, CHECK));
-    quiet.push((Pr::Closed, PrEvent::ReopenedDraft, Pr::Draft, CHECK));
-    (rows, quiet)
-}
 
-/// The rows with the words the table keeps.
-fn worded(rows: &[Row]) -> Vec<Move<Pr>> {
-    rows.iter()
-        .map(|&(from, event, to, by)| (from, event.as_str(), to, by))
-        .collect()
+    /// A PR prw sees for the first time gets its first state from its facts, once.
+    fn first() -> &'static [Link<Pr>] {
+        const {
+            &[
+                link(PrEvent::SeenDraft, Pr::Draft, CHECK).quiet(),
+                link(PrEvent::SeenOpen, Pr::WaitsForGitHub, CHECK).quiet(),
+                link(PrEvent::SeenReviewed, Pr::WaitsForGitHub, CHECK).quiet(),
+            ]
+        }
+    }
+
+    /// The holds from every open state, the app's picks from the picture, and the check's merged and closed.
+    fn shared() -> Vec<(Pr, Link<Pr>)> {
+        let holds = OPEN.map(|from| (from, link(PrEvent::Hold, Pr::Held, YOU)));
+        // from a state that runs a job (its done) or waits for GitHub, any state the priority can pick
+        let picks = WAITS_OR_RUNS.into_iter().flat_map(|from| {
+            PICKS
+                .into_iter()
+                .filter(move |to| *to != from)
+                .map(move |to| {
+                    let pick = link(PrEvent::entering(to), to, APP);
+                    (
+                        from,
+                        if DRAWN_PICKS.contains(&(from, to)) {
+                            pick
+                        } else {
+                            pick.quiet()
+                        },
+                    )
+                })
+        });
+        let ends = Pr::ALL
+            .iter()
+            .filter(|state| !def(**state).end)
+            .flat_map(|&from| {
+                [
+                    (from, link(PrEvent::Merged, Pr::Merged, CHECK).quiet()),
+                    (from, link(PrEvent::Closed, Pr::Closed, CHECK).quiet()),
+                ]
+            });
+        holds.into_iter().chain(picks).chain(ends).collect()
+    }
 }
 
 impl Pr {
@@ -340,11 +378,7 @@ const THEN_FINISHING: Expect = Expect {
 };
 
 pub fn table() -> TableDef {
-    let (told, quiet) = moves();
-    let first = FIRST.map(|(event, to, by)| (event.as_str(), to, by));
-    let table = build("pr", Pr::ALL, def, &first, &worded(&told))
-        .quiet(def, &worded(&quiet))
-        .undraw(|row| row.from.is_none())
+    let table = table_of::<Pr>()
         .expecting(Pr::Merged.id(), THEN_FINISHING)
         .true_while(&[Pr::Merging.id()], &["open", "merged", "gone"])
         .true_while(&[Pr::Merged.id()], &["merged", "gone"])
@@ -355,4 +389,14 @@ pub fn table() -> TableDef {
         .filter(|state| table.truth_of(state).is_none())
         .collect();
     table.true_while(&rest, OPEN_FACTS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_state_has_links_with_a_sender_and_every_event_has_a_link() {
+        assert_eq!(prw_core::state::sound::<Pr>(), Ok(()));
+    }
 }

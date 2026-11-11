@@ -320,6 +320,11 @@ fn web_url(remote: &str) -> Option<String> {
     .then(|| format!("https://{host}/{repo}"))
 }
 
+/// https://github.com/<owner>/<repo> for a github.com remote URL, else None (another host, or no remote).
+pub(crate) fn github_web_url(remote: &str) -> Option<String> {
+    web_url(remote).filter(|url| url.starts_with("https://github.com/"))
+}
+
 fn permalink(state_dir: &Path, key: &str, target: &str, lines: Option<&str>) -> Said {
     let (path, record, commit) = reading(state_dir, key)?;
     let (_, remote) = read(&path, &["config", "--get", "remote.origin.url"], &[1])?;
@@ -368,4 +373,37 @@ fn permalink(state_dir: &Path, key: &str, target: &str, lines: Option<&str>) -> 
         ));
     }
     Ok(format!("{url}\n"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::github_web_url;
+
+    #[test]
+    fn a_github_remote_becomes_its_web_address() {
+        for remote in [
+            "git@github.com:o/r.git",
+            "https://github.com/o/r.git",
+            "https://github.com/o/r",
+            "https://user@github.com/o/r/\n",
+        ] {
+            assert_eq!(
+                github_web_url(remote).as_deref(),
+                Some("https://github.com/o/r"),
+                "{remote}"
+            );
+        }
+    }
+
+    #[test]
+    fn another_host_or_no_remote_has_no_address() {
+        for remote in [
+            "git@gitlab.com:o/r.git",
+            "https://git.example.com/o/r",
+            "",
+            "/tmp/o/r",
+        ] {
+            assert_eq!(github_web_url(remote), None, "{remote}");
+        }
+    }
 }

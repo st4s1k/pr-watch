@@ -23,7 +23,7 @@ pub(crate) const FETCH: [&str; 6] = [
 
 /// One repo as the last sync left it.
 pub(crate) fn blank(path: &str, name: &str) -> Value {
-    json!({"name": name, "path": path, "branch": null, "sha": null, "fetchedAt": null, "error": null, "failedAt": null})
+    json!({"name": name, "path": path, "branch": null, "sha": null, "web": null, "fetchedAt": null, "error": null, "failedAt": null})
 }
 
 /// (folder, its name), each configured folder once; the name is its last part, or as many parts as tell it from the

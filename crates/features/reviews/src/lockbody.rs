@@ -364,6 +364,7 @@ mod tests {
             name: "architecture".into(),
             sha: "a1b2c3d4e5f6".into(),
             error: None,
+            web: None,
         }];
         let skips = [(2, "no ticket".to_string())];
         let pass = |step, waiting, skips| Running {

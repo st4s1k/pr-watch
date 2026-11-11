@@ -46,6 +46,8 @@ pub struct Source {
     pub name: String,
     pub sha: String,
     pub error: Option<String>,
+    /// The repo's GitHub web address, when it has one.
+    pub web: Option<String>,
 }
 
 /// The reference repos the last sync recorded (no network).
@@ -59,6 +61,7 @@ pub fn sources(state_dir: &Path) -> Vec<Source> {
             name: text(record, "name"),
             sha: text(record, "sha"),
             error: record["error"].as_str().map(str::to_string),
+            web: record["web"].as_str().map(str::to_string),
         })
         .collect()
 }

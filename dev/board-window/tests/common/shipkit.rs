@@ -1,9 +1,10 @@
 // A made-up shipping world for the tests of src/ship/ (the twin of runner/ts/tests/shipkit.mjs): each step it took, in order, in
 // `steps`; each queue.log line in `said`; what it answers comes from its fields, which a test changes before the call. Everything
-// goes well unless a test says otherwise. Used by park.rs and release.rs.
+// goes well unless a test says otherwise. Used by park.rs, release.rs, push.rs and shipmark.rs.
 #![allow(dead_code)] // each test file uses some of these
 
 use prw_dev::ship::macwait::MacWait;
+use prw_dev::ship::mark::Flight;
 use prw_dev::ship::World;
 
 pub struct Kit {
@@ -22,6 +23,13 @@ pub struct Kit {
     pub shipped_files: Vec<String>,              // the files the app ships that changed since the newest tag
     pub kind: String,                            // state/.release-kind: "", minor or patch
     pub macs: Vec<Result<Vec<MacWait>, String>>, // the ticket sessions that wait at each look; the last stays
+    pub subject: String,                         // every commit's subject
+    pub ancestors: Vec<bool>,                    // whether main is under the sha at each look, true when none left
+    pub replays: Vec<String>,                    // each replay's new sha ("" it could not), the sha with a ' when none left
+    pub pushes: Vec<bool>,                       // each push, true when none left
+    pub flights: Vec<(String, Flight)>,          // the in-flight record of a queue folder
+    pub queued: Vec<(String, String)>,           // a queue folder and the one title queued there
+    pub done_whys: Vec<String>,                  // why each mark failed, "" (marked) when none left
 }
 
 pub fn kit() -> Kit {
@@ -41,6 +49,13 @@ pub fn kit() -> Kit {
         shipped_files: vec!["dashboard/x.js".into()],
         kind: String::new(),
         macs: vec![],
+        subject: "First item. What it does.".into(),
+        ancestors: vec![],
+        replays: vec![],
+        pushes: vec![],
+        flights: vec![],
+        queued: vec![],
+        done_whys: vec![],
     }
 }
 
@@ -80,7 +95,7 @@ impl World for Kit {
         self.slept.push(seconds);
     }
     fn subject(&mut self, _sha: &str) -> String {
-        "First item. What it does.".into()
+        self.subject.clone()
     }
     fn queue_parked(&mut self, names: &[String], why: &str, build: &str) -> Option<(String, String)> {
         for name in names {
@@ -125,5 +140,31 @@ impl World for Kit {
     }
     fn mac_waits(&mut self) -> Result<Vec<MacWait>, String> {
         if self.macs.len() > 1 { self.macs.remove(0) } else { self.macs.first().cloned().unwrap_or(Ok(vec![])) }
+    }
+    fn is_ancestor(&mut self, _a: &str, _b: &str) -> bool {
+        if self.ancestors.is_empty() { true } else { self.ancestors.remove(0) }
+    }
+    fn replay(&mut self, sha: &str) -> String {
+        self.step(format!("replay {sha}"));
+        if self.replays.is_empty() { format!("{sha}'") } else { self.replays.remove(0) }
+    }
+    fn push(&mut self, sha: &str) -> bool {
+        self.step(format!("push {sha}"));
+        if self.pushes.is_empty() { true } else { self.pushes.remove(0) }
+    }
+    fn flight(&mut self, folder: &str) -> Option<Flight> {
+        self.flights.iter().find(|(f, _)| f == folder).map(|(_, record)| record.clone())
+    }
+    fn set_flight(&mut self, folder: &str, record: Option<&Flight>) {
+        self.step(format!("flight {folder} {}", record.map_or("none".to_string(), |r| r.titles.join(" · "))));
+        self.flights.retain(|(f, _)| f != folder);
+        self.flights.extend(record.map(|r| (folder.to_string(), r.clone())));
+    }
+    fn queued_as(&mut self, folder: &str, title: &str) -> bool {
+        self.queued.iter().any(|(f, t)| f == folder && t == title)
+    }
+    fn queue_done(&mut self, folder: &str, title: &str, sha: &str) -> String {
+        self.step(format!("done {folder} {title} {sha}"));
+        if self.done_whys.is_empty() { String::new() } else { self.done_whys.remove(0) }
     }
 }

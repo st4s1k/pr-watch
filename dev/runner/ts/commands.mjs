@@ -1,6 +1,6 @@
 // run-queue.sh's commands, by node (run-queue.sh and runner/tools-runner.sh hand their arguments to cli.mjs): the
 // switches node keeps (control.ts), the watchdog (watchdog.ts), the loops (the health loop is Rust's), and
-// the shipping by hand (`park` and `release` are Rust's: board-window/src/ship/). Each: its arguments as its usage says them (<needed>, [not needed]); run gives its exit
+// the shipping by hand (`park`, `release` and `push` are Rust's: board-window/src/ship/). Each: its arguments as its usage says them (<needed>, [not needed]); run gives its exit
 // status (none: 0). What each does: its help.
 import { writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
@@ -11,12 +11,9 @@ import { takeCargoLock } from './cargoworld.mjs'
 import { buildWorld } from './buildworld.mjs'
 import { errorsLoop } from './errorsloop.ts'
 import { errorsWorld } from './errorsworld.mjs'
-import * as queuedir from './queuedir.mjs'
 import { fixByHand } from './fix.ts'
-import { pushAndRelease } from './push.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { ship } from './ship.ts'
-import { markPushedIn } from './shipmark.ts'
 import { shipWorld } from './shipworld.mjs'
 import { sonarCheck } from './sonarcheck.ts'
 import { sonarCheckWorld } from './sonarcheckworld.mjs'
@@ -54,14 +51,6 @@ export const COMMANDS = {
       const how = await ship(shipWorld(f, end), sha, title)
       if (end) writeFileSync(end, how + '\n')
       return EXIT[how]
-    } },
-  push: { args: '<sha>',
-    help: "the doctor's push: that commit pushed to main and released; the item in flight leaves its queue too.",
-    run: async ([sha]) => {
-      const w = shipWorld(f)
-      if (!(await pushAndRelease(w, sha))) return 1
-      markPushedIn([w, ...queuedir.LANES.map((folder) => shipWorld(f, '', folder))], sha)   // any lane's queue
-      return 0
     } },
   fix: { args: '<sha> <failing log>',
     help: 'one fix session on a commit whose full suite failed, in the fix folder; READY ships the fixed commit, then the loop goes on.',

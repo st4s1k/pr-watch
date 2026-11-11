@@ -71,6 +71,13 @@ impl Queue {
         tries.iter().find_map(|same| found.iter().find(|f| same(f)).map(|f| f.name.clone()))
     }
 
+    /// The names of the lane's queued items whose whole title is `title` (its full stop or not), never one that only starts so
+    /// (twin of `exactNames` in queuedir.ts)
+    pub fn exact(&self, lane: &str, title: &str) -> Vec<String> {
+        let want = no_dots(title);
+        self.items_in("queued", lane).into_iter().filter(|f| no_dots(&f.title) == want).map(|f| f.name).collect()
+    }
+
     /// The item's title, or its name when it has none
     pub fn title_in(&self, lane: &str, name: &str, state: &str) -> String {
         self.items_in(state, lane).into_iter().find(|f| f.name == name).map(|f| f.title).filter(|t| !t.is_empty()).unwrap_or_else(|| name.to_string())

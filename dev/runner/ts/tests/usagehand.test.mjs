@@ -62,5 +62,5 @@ test('the runners\' switches, the starts and the stops are handed over', () => {
   assert.ok(handed('start') && handed('boot') && handed('restart') && handed('restart-wait'))
   assert.ok(handed('stop') && handed('stop-all') && handed('stop-wait') && handed('health'))
   assert.ok(handed('vip') && handed('unvip') && handed('part-built'))
-  assert.ok(handed('park', ['-', 'a why', 'A title', 'bugs']) && handed('release'))   // the shipping by hand
+  assert.ok(handed('park', ['-', 'a why', 'A title', 'bugs']) && handed('release') && handed('push', ['abc']))   // the shipping by hand
 })

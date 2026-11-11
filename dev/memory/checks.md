@@ -42,3 +42,4 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | A worker tab may run git inside its own worktree. | dev/memory/machine-and-tools.md | A worker tab edited a build by hand and could not commit it, since its allow list had no git inside the worktree. |
 | A size is named only for folders that were measured one by one | dev/memory/checks.md | Said the 266 sandbox folders held 20 GB, but had measured only the whole temp folder; the 20 GB was the prw-alone folders |
 | A size is named only for folders that were measured one by one | dev/memory/checks.md | Said the 266 sandbox folders held 20 GB, but had measured only the whole temp folder; the 20 GB was the prw-alone folders |
+| Grep the queue before a note says a fix is still to queue. | dev/memory/queuing.md | The topic note said the mock.py fix was still to offer, but it was queued the day before as tools mock-tools-retired. The queue grep before offering caught it. |

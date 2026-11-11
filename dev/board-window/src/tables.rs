@@ -309,7 +309,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                                     return;
                                 }
                                 let line = Layout::left_to_right(Align::Center);
-                                let words = vec2(ui.available_width() - room, closed);
+                                let words = vec2((ui.available_width() - room).max(0.0), closed);
                                 cut |= ui
                                     .allocate_ui_with_layout(words, line, |ui| show_cell(ui, kind, cell, r, faded))
                                     .inner;

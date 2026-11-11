@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A ticket with no plan or build session no longer gets the error that its session did not finish the delivery
+- **Fixed** Errors no longer shows "its session did not finish the delivery" for a ticket that nobody was told to
+  finish. A ticket you gave back, with no plan or build session, reached Finishing when its PR merged and got that
+  error two hours later. The two-hour rule now counts only a ticket whose session was told.
+- **Changed** Such a ticket still stays in Finishing until Jira shows Done or `step <KEY> done` is said.
+
 ## v1.358.14 · 2026-11-11
 
 ### PR Watch's own fix session no longer blocks its rebase, and a stopped rebase stays in Conflicts with main

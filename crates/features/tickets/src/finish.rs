@@ -8,12 +8,21 @@ use prw_core::settings;
 use prw_core::store::Connection;
 
 use crate::prs;
+use crate::ticket::Ticket;
 use crate::work::{self, last_session};
 
 pub fn finishes(state_dir: &Path) -> bool {
     settings::setting(state_dir, "tickets")["finish_in_jira"]
         .as_bool()
         .unwrap_or(true)
+}
+
+impl Ticket {
+    /// Whether a session is told to finish this ticket: Finish in Jira is on and the ticket has a plan or build
+    /// session. `tell` and the late rule (late.rs) both ask here, so nobody is late who was never told.
+    pub fn told(&self, conn: &Connection, state_dir: &Path) -> bool {
+        finishes(state_dir) && last_session(conn, self.key()).is_some()
+    }
 }
 
 /// The number of the ticket's last merged PR, "" when none.
@@ -42,7 +51,7 @@ fn merged_word(key: &str, number: &str) -> String {
 /// that ended is taken up again with its memory. A ticket with no session of PR Watch's starts none here (Start
 /// does), and with Finish in Jira off none is told.
 pub fn tell(conn: &mut Connection, state_dir: &Path, key: &str) -> Option<String> {
-    if !finishes(state_dir) || last_session(conn, key).is_none() {
+    if !Ticket::of(conn, key).told(conn, state_dir) {
         return None;
     }
     let word = merged_word(key, &merged_number(conn, key));

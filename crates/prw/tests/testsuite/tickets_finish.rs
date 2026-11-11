@@ -175,6 +175,29 @@ fn a_session_that_did_not_say_done_in_two_hours_is_one_error_and_ends() {
     assert_eq!(heard(&w, "API-2's PR #167 merged"), 1, "no second word");
 }
 
+#[test]
+fn a_ticket_with_no_plan_or_build_session_is_not_late() {
+    let jira = jira_with(&[]);
+    let w = world(&jira);
+    github(&w, &[(167, "API-2", "open")]);
+    walk(&w, &["plan", "written", "build_it", "test", "pr_opened"]);
+    check(&w, "2026-11-02T09:01:00Z");
+    github(&w, &[(167, "API-2", "merged")]);
+    check_with(&w, "2026-11-02T09:02:00Z", "late");
+    assert_eq!(kept(&w, "API-2")["state"], "finishing");
+
+    check_with(&w, "2026-11-02T11:03:00Z", "late");
+    let errors = w.run(&[], "", &["errors", "--json"]).json()["errors"].clone();
+    let late: Vec<&Value> = errors
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["message"].as_str().unwrap().contains("did not finish"))
+        .collect();
+    assert!(late.is_empty(), "nobody was told: {late:?}");
+    assert_eq!(kept(&w, "API-2")["state"], "finishing", "the step stays");
+}
+
 fn comment(id: &str, who: &str, text: &str) -> Value {
     json!({"id": id, "created": "2026-11-02T09:05:00.000+0000", "author": {"displayName": who},
         "body": {"type": "doc", "version": 1, "content": [{"type": "paragraph",

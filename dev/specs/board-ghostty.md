@@ -125,7 +125,7 @@ had a row of controls per setting; the gate's switch, mode dropdown, resume row 
   a word or two: work days "for each work day left" (0 to 20), a fixed share "kept for your own work" (0 to 100), the
   calendar "ahead at most: pause at 89 %" (0 to 50) and a second box "lower to go on: at 84 %", the 84 green (the gap,
   up to the pause points), then two more, "2 × the calendar's pace at first" (the pause line's start, 0 to 10) and "corner: 0
-  sharp, 10 soft" (no unit, 0 to 10); budget "of the week, spread evenly", rate "a day, no catching up" (0 to 100); auto five (the maintainer,
+  sharp, 10 soft" (no unit, 0 to 10); budget "of the week, spread evenly", rate "Start at" and "A day" (0 to 100 each; one line for the week, room not used stays); auto five (the maintainer,
   2026-10-20): % "a day at first", % "under the calendar", the corner, "Fri" "builds free from this day" (the day's
   name, 1 to 7) and "17:00" "on, no limit" (the hour, 0 to 23; the maintainer, 2026-10-20: "why is everything is percentages"). The whole week has no box, nor has auto (daily). Under the dropdown's column in a card 60 or more inside (two columns before it, so a one-digit number sits
   right under it), else from column 2; the words wrap in what is left.
@@ -144,7 +144,7 @@ had a row of controls per setting; the gate's switch, mode dropdown, resume row 
 - The menu: auto first, then auto (daily), then the rest; each row its name and its effect now, the words the maintainer's ("keeps your
   7.6 % a work day, the rest evenly", "they never wait", "8 % a work day: stop at
   84 % now", "20 % kept: stop at 80 % now", "40 % ahead at most: pause at 89 %", "40 % of the week, spread evenly",
-  "5 % a day, no catching up"). A pick writes `"mode"`; every number stays, so a switch back finds them.
+  "starts at 0 %, then 5 % a day"). A pick writes `"mode"`; every number stays, so a switch back finds them.
 - The rate (the maintainer, 2026-10-19: "controlling the rate of change for the usage build line would be nice ... as a
   separate control in dropdown", then "yes, speed limit, fold it in"): a speed limit, not a budget in other units. The
   builds' line starts each day at their use at the day's start (the reset's hour) and climbs at the rate; a quiet day

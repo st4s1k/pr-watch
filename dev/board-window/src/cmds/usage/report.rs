@@ -34,7 +34,7 @@ fn builds_part(f: &Figures, g: &Gate) -> String {
     let Some(builds) = f.builds else { return String::new() };
     let (allowed, from) = (f.allowed.unwrap_or_default(), f.from.unwrap_or_default());
     match g.mode {
-        Mode::Rate => format!(", builds {builds:.1} % of their {allowed:.1} % today (from {from:.1} %)"),
+        Mode::Rate => format!(", builds {builds:.1} % of their {allowed:.1} % ({} % at the start, {} % a day)", g.rate_start, g.rate),
         Mode::AutoDaily => format!(
             ", builds {builds:.1} % of their {allowed:.1} % today (from {from:.1} %, {:.1} % a day), you about {:.1} % a work day",
             f.day_rate.unwrap_or_default(),
@@ -169,7 +169,7 @@ mod tests {
     fn builds_words_follow_the_mode() {
         let with = |mode: Mode, f: Figures| builds_part(&f, &Gate { mode, budget: 40.0, ..Gate::default() });
         let base = Figures { builds: Some(3.1), allowed: Some(4.0), from: Some(2.0), calendar: Some(5.0), week_resets: "Mon 02 07:00".into(), ..Figures::default() };
-        assert_eq!(with(Mode::Rate, base.clone()), ", builds 3.1 % of their 4.0 % today (from 2.0 %)");
+        assert_eq!(with(Mode::Rate, base.clone()), ", builds 3.1 % of their 4.0 % (0 % at the start, 5 % a day)");
         let daily = Figures { day_rate: Some(1.2), day: Some(7.6), ..base.clone() };
         assert_eq!(with(Mode::AutoDaily, daily), ", builds 3.1 % of their 4.0 % today (from 2.0 %, 1.2 % a day), you about 7.6 % a work day");
         assert_eq!(with(Mode::Auto, base.clone()), ", builds 3.1 % of their 4.0 % (1.0 % under the calendar)");

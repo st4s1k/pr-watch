@@ -177,17 +177,17 @@ fn budget_waits_over_its_line() {
 }
 
 #[test]
-fn rate_waits_over_the_days_line() {
+fn rate_waits_over_the_weeks_line() {
     let c = Case::new("gate-rate");
     let reset = now() + 7 * DAY / 2;
     c.runner("b1", now() - 3 * DAY, "build");
     c.log("-Users-x-pr-watch", "b1", &[(now() - 2 * DAY, 10000.0), (now() - 3 * HOUR, 20000.0)]);
     c.log("-Users-x-pr-watch", "me", &[(now() - 3 * DAY / 2, 10000.0)]);
-    c.reading(50.0, reset, Value::Null); // 12.5 % at the day's start, 37.5 % now
-    c.write("state", "gate.json", json!({"mode": "rate", "rate": 5})); // the line today: 2.5 %, from 12.5 %
+    c.reading(50.0, reset, Value::Null); // 37.5 % now, 3.5 days into the week
+    c.write("state", "gate.json", json!({"mode": "rate", "rate": 5})); // the line: 0 % at the week's start, 17.5 % now
     let (code, words) = c.gate(&[]);
     assert_eq!(code, 2);
-    has(&words, &format!("the builds used 25.0 % today; their line is at 2.5 % (5 % a day from 12.5 % at {}).", said(reset, "%H:%M")));
+    has(&words, &"the builds used 37.5 % of the week; their line is at 17.5 % (0 % at the week's start, then 5 % a day).");
     assert!(held(&c).exists());
     c.write("state", "gate.json", json!({"mode": "rate", "rate": 60})); // 30 % a day: they are under it
     assert_eq!(c.gate(&[]), (0, String::new()));

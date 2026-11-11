@@ -103,16 +103,22 @@ fn rows(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<Spec> {
                 "The builds' share of the week, spread evenly over its days.",
             )
         }],
-        Mode::Rate => vec![Spec {
-            note: "no catching up".into(),
-            ..spec(
+        Mode::Rate => vec![
+            spec(
+                "rate_start",
+                g.rate_start,
+                100.0,
+                "Start at",
+                "How much of the week the builds may use at the week's start.",
+            ),
+            spec(
                 "rate",
                 g.rate,
                 100.0,
                 "A day",
-                "How much of the week the builds may use each day; a day not used is not carried on.",
-            )
-        }],
+                "How much more of the week the builds may use each day; room not used is still there the next day.",
+            ),
+        ],
         Mode::Auto => vec![
             spec(
                 "start",

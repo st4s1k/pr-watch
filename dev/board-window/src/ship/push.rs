@@ -1,4 +1,4 @@
-// The doctor's push (twin of runner/ts/push.ts; `prw-dev run push <sha>`): a built commit pushed to main and released, under the
+// The doctor's push (it was runner/ts/push.ts; `prw-dev run push <sha>`): a built commit pushed to main and released, under the
 // ship lock, so the runners and a doctor's push take turns. It is replayed over main first when main got a release or another
 // runner's item since its base (the work folder `ship`). No network, VPN off or GitHub down: the push waits for it (1, 2, 4, 8,
 // then every 10 min), replayed again over main each time main moved meanwhile. Then its item leaves its queue (mark.rs). The

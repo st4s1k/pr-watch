@@ -1,23 +1,35 @@
 // The tools runner (it was runner/tools-runner.sh; tmux pr-watch-tools-runner, LANE=tools; the maintainer, 2026-10-07:
 // "I hoped it would be automated", then a third runner, "tool runner"): the tools' own queue (the item files of
 // dev/queue/tools/, queuedir.mjs) built by itself, one item at a time, beside the feature and bug runners. Each pass: the clone takes main when it can
-// (toolsland.ts's settleLive), STOP-tools, the usage gate, the lock on origin, the groom after an add (board-window/src/cmds/groomrun.rs: the
+// (`tools-land settle`), STOP-tools, the usage gate, the lock on origin, the groom after an add (board-window/src/cmds/groomrun.rs: the
 // files that came since the last look); then its first file by the queue rule: a fresh
 // worktree of the repo at main on branch tools/<slug> (../pr-watch-work/tools),
 // a plan session for an item of size M or larger, then one build session there (runner/prompt-tools.md, the lane's
-// settings; plan.ts), then toolsland.ts's check, landing or park.
+// settings; plan.ts), then the check, landing or park, which are Rust's (`prw-dev run tools-land`, board-window/src/toolsland/).
 // A VIP mark (vip.ts) goes first, past the usage gate (your Pause still holds it). An empty queue waits, never ends. Its queue.log lines start "[tools] ". Pure: the runner's world comes in as a
 // ToolsWorld, the real one in toolsworld.mjs.
 import { holdWhile } from './macwait.ts'
 import { freeName, short, slugOf } from './names.ts'
 import { BETWEEN, gateWait, idleWait, lockGate, newCode, stopped, tries, vipPastGate, type LoopEnd, type PassWorld } from './pass.ts'
 import { planAndBuild, planNote, sizeOf, type PlanWorld } from './plan.ts'
-import { land, parkItem, settleLive, type LandWorld } from './toolsland.ts'
+import type { SessionEnd, SessionOpts } from './session.ts'
 import { nap, ready } from './waits.ts'
 
 export const AGAIN_WAIT = 1800                      // seconds before the same item again after the network
 
-export type ToolsWorld = LandWorld & PassWorld & Pick<PlanWorld, 'planFile'> & {
+export type ToolsWorld = PassWorld & Pick<PlanWorld, 'planFile'> & {
+  t: string                                         // the tools root in the live folder: the clone's dev/
+  wt: string                                        // the item's worktree: ../pr-watch-work/tools
+  flight(args: string[]): void                      // run-queue.sh tools-flight <args>: the board's Tools In flight
+  session(task: string, label: string, opts?: SessionOpts): Promise<SessionEnd>   // one Claude session in the worktree
+  read(path: string): string                        // '' when none
+  head(dir: string): string                         // the sha checked out there
+  partPath(item: string): string                    // where a build writes its item's whole new text (a part built)
+  dropPart(item: string): void                      // that file removed
+  dropTree(branch: string): void                    // the worktree gone, and <branch> with it when named
+  land(item: string, branch: string): Promise<void>   // the built item checked, then landed or parked (tools-land land)
+  parkItem(item: string, branch: string, why: string): Promise<void>   // parked with <why>, its branch kept (tools-land park)
+  settleLive(): Promise<void>                       // the clone takes main once nothing is in the way (tools-land settle)
   agyOn(): boolean                                  // the lane runs on Antigravity (settings <lane> --source): the usage
                                                     // gate is not asked, its builds spend none of the Claude week
   groom(added: string[]): Promise<unknown>          // the groom after an add to the tools' queue (cmds/groomrun.rs)
@@ -121,8 +133,8 @@ export async function buildItem(w: ToolsWorld, item: string, text = '', name = '
   }
   if (end.result.startsWith('READY')) {
     holdWhile(w)                                    // a ticket session waits for the Mac: no check starts
-    await land(w, item, branch)
-  } else if (end.result) parkItem(w, item, branch, `the build session says: ${end.result.slice(end.result.indexOf(' ') + 1)}`)
+    await w.land(item, branch)
+  } else if (end.result) await w.parkItem(item, branch, `the build session says: ${end.result.slice(end.result.indexOf(' ') + 1)}`)
   else if (end.stopped) {                           // its STOP came while paused: nothing kept, built afresh
     w.dropTree(branch)
     w.flight(['clear'])
@@ -135,7 +147,7 @@ export async function buildItem(w: ToolsWorld, item: string, text = '', name = '
     w.flight(['clear'])
     nap(w, end.limited ? end.limitWait.seconds : end.login ? 0 : AGAIN_WAIT, w.stop)
     return 'again'
-  } else parkItem(w, item, branch, 'the build session did not finish (no result line)')
+  } else await w.parkItem(item, branch, 'the build session did not finish (no result line)')
   return 'built'
 }
 
@@ -147,7 +159,7 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
   const code = w.code()
   w.say("started: the queue folder, one item at a time")
   for (;;) {
-    settleLive(w)                                   // first: stopped, this runner settles it no more
+    await w.settleLive()                            // first: stopped, this runner settles it no more
     if (w.came(w.stop)) return stopped(w, 'stopped (STOP-tools file)')
     const vip = w.vipItem()                         // a VIP mark: past the usage gate (your Pause still holds it)
     vipPastGate(w, vip, w.agyOn())

@@ -1,8 +1,7 @@
-// The doctor's push (src/ship/push.rs, the twin of runner/ts/push.ts) on a made-up world: under the ship lock, replayed over a
+// The doctor's push (src/ship/push.rs, it was runner/ts/push.ts) on a made-up world: under the ship lock, replayed over a
 // main that moved, a push that fails waits for GitHub (1, 2, 4, 8, then every 10 min), said on its first try and every 6th, main
 // moving meanwhile replays it again, the lock let go on every way out. The last two run the real world on a made-up clone with
-// a bare origin: a push over a moved main, and a clash handed to a stand-in for node. Ported from runner/ts/tests/push.test.mjs,
-// which stays for push.ts.
+// a bare origin: a push over a moved main, and a clash handed to a stand-in for node. Ported from runner/ts/tests/push.test.mjs.
 #[path = "common/queueworld.rs"]
 mod queueworld;
 #[path = "common/shipkit.rs"]

@@ -29,7 +29,9 @@ export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight'
   'session', 'settings',
   // the groom and the docs sweep whole, with their sessions, and queue-add's fold question (the seventh; cmds/groomrun.rs,
   // cmds/docsweep/sweep.rs, cmds/queuepropose.rs)
-  'groom', 'docsweep', 'queue-propose'])
+  'groom', 'docsweep', 'queue-propose',
+  // the tools runner's landing: its check, the push, the park and the clone's take of main (the eighth; board-window/src/toolsland/)
+  'tools-land'])
 
 // Whether `prw-dev run <name> ...` runs this command, every verb of it
 export const handed = (name) => RUST.has(name)

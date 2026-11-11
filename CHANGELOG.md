@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A fix session can close an agreed finding whose fix is already pushed
+
+- **Fixed** A fix session no longer sits on an Agreed finding whose fix is in the pushed head. It says
+  `prw settled <repo> <pr> <id> fixed` with nothing staged, in a clean worktree at that head. `prw fixes-staged`
+  then pushes nothing, ends the job, and the review reads the head again.
+- **Fixed** The refusals of `prw settled` and `prw fixes-staged` on such a finding now name that word.
+- **Changed** The keep-going message to a fix session names what it owes, as "orders-167-f1 (Agreed)". A fix
+  session that stopped with nothing owed gets no message.
+- **Fixed** `prw open` lists only the comments that wait for an answer. A comment your reply ends is left out.
+
 ## v1.358.19 · 2026-11-11
 
 ### A recheck that agrees a debated finding is fixed no longer ends with it open

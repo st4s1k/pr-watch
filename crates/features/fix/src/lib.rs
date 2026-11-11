@@ -61,7 +61,8 @@ pub fn staged(folder: &str) -> Result<(), Failure> {
         .is_ok()
     {
         return Err(refused(format!(
-            "nothing is staged in {folder}: `git add` the fix first (a fix with no code: `prw settled <id> no-code`)"
+            "nothing is staged in {folder}: `git add` the fix first ({})",
+            prw_push::nopush::NO_STAGE
         )));
     }
     Ok(())

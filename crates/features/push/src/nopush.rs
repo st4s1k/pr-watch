@@ -3,15 +3,19 @@
 //! its job with nothing to push: the findings it fixed that way are done, and the replies it wrote go up now. With no
 //! finding fixed that way, only a reply that speaks of no change goes up: one that speaks of a change would point at
 //! a fix that is not on GitHub.
+//!
+//! A fix that is already in the pushed head (the review agreed, and the fix came with a rebase or your own push) has
+//! nothing to stage either: its finding goes to Pushed, and the review reads the head again, as after a push.
 use prw_core::prkey::PrKey;
 use std::path::Path;
 
+use prw_core::git::Git;
 use prw_core::table::Who;
-use prw_core::wire::{refused, Failure};
+use prw_core::wire::{refused, usage, Failure};
 use prw_core::{keep, settings};
 use prw_pr::closed::UNCHANGED;
 use prw_pr::done;
-use prw_pr::engine::Ctx;
+use prw_pr::engine::{Ctx, PASS_ENDED, PRIVATE};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{self, PrItem, FIXED_AT};
 
@@ -22,8 +26,30 @@ use crate::predit::Edited;
 /// The outcome the session hears: its fixes are settled and nothing was pushed.
 pub const NO_PUSH: &str = "no_push";
 
-/// The session's word with nothing staged in `folder`: refused unless its fixes are no commit. A finding fixed in a
-/// folder of the repo needs its `git add`; a job that is not a fix session's has no such fix.
+/// What a refusal says of a fix with nothing to stage: the word for each kind.
+pub const NO_STAGE: &str = "a fix with no code: `prw settled <id> no-code`; one already in the pushed head: `prw settled <id> fixed`";
+
+/// The pushed head of a PR (its key), as the place of a fix that needs no staging.
+pub struct PushedHead<'a>(pub &'a str);
+
+impl PushedHead<'_> {
+    /// The fix is already in the pushed head: `folder` is a worktree at that head, with no change of its own.
+    pub fn holds(&self, ctx: &Ctx, folder: &Path) -> Result<bool, Failure> {
+        let head = ctx.picture(self.0)?.head;
+        let git = Git::find().map_err(usage)?;
+        let clean = git
+            .run(folder, &["status", "--porcelain", "--untracked-files=no"])
+            .is_ok_and(|changes| changes.is_empty());
+        let at_head = git
+            .run(folder, &["rev-parse", "HEAD"])
+            .is_ok_and(|at| at == head);
+        Ok(folder.join(".git").exists() && clean && at_head)
+    }
+}
+
+/// The session's word with nothing staged in `folder`: refused unless its fixes are no commit, or are in the pushed
+/// head already. Any other finding fixed in a folder of the repo needs its `git add`; a job that is not a fix
+/// session's has no such fix.
 pub fn run(
     ctx: &mut Ctx,
     state_dir: &Path,
@@ -32,7 +58,7 @@ pub fn run(
 ) -> Result<Staged, Failure> {
     let nothing = || {
         refused(format!(
-            "nothing is staged in {}: `git add` the fixes first (a fix with no code: `prw settled <id> no-code`)",
+            "nothing is staged in {}: `git add` the fixes first ({NO_STAGE})",
             folder.display()
         ))
     };
@@ -44,9 +70,12 @@ pub fn run(
         .filter(|row| row.state == "fixed_locally")
         .map(|row| row.item)
         .collect();
+    let mut pushed: Vec<&String> = Vec::new();
     for id in &fixed {
-        let place = keep::note_get(ctx.conn, FIXED_AT, &format!("{key}/{id}"))?;
-        if !place.is_some_and(|place| outside_repo(&place)) {
+        let place = keep::note_get(ctx.conn, FIXED_AT, &format!("{key}/{id}"))?.unwrap_or_default();
+        if PushedHead(key).holds(ctx, Path::new(&place))? {
+            pushed.push(id);
+        } else if !outside_repo(&place) {
             return Err(nothing());
         }
     }
@@ -68,7 +97,18 @@ pub fn run(
         }
     }
     for id in &fixed {
-        PrItem::of(key, id).advance(ctx, ItemEvent::Applied, Who::Session(job), job)?;
+        let item = PrItem::of(key, id);
+        if pushed.contains(&id) {
+            item.advance(ctx, ItemEvent::Stage, Who::Session(job), job)?;
+            item.advance(ctx, ItemEvent::Push, Who::App, job)?;
+        } else {
+            item.advance(ctx, ItemEvent::Applied, Who::Session(job), job)?;
+        }
+    }
+    if !pushed.is_empty() {
+        // the review confirms a fix it has not read as one: the head is no longer reviewed
+        keep::note_del(ctx.conn, PRIVATE, key)?;
+        keep::note_del(ctx.conn, PASS_ENDED, key)?;
     }
     for reply in &written {
         keep::reply_due(ctx.conn, reply.id)?;

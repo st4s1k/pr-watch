@@ -77,7 +77,7 @@ impl Open {
 }
 
 /// The comments whose last word is not ours: one our own reply ends, or you closed here, is not work for a session.
-fn unanswered(threads: &[Thread]) -> Vec<Thread> {
+pub(crate) fn unanswered(threads: &[Thread]) -> Vec<Thread> {
     threads
         .iter()
         .filter(|thread| thread.open())

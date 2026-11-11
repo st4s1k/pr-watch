@@ -37,7 +37,7 @@ impl Open {
         self.items.is_empty() && self.threads.is_empty()
     }
 
-    /// The same work without the comments the session already gave a word (`prw comment`, or `prw not-mine` with the
+    /// The same work without the comments the session already gave a word (`prw settled` or `prw your-call`, with the
     /// comment's id), posted or not: the automatic telling and the reminder leave them out. The card's Send does not.
     pub fn unsaid(&self, ctx: &Ctx, key: &str) -> Open {
         Open {

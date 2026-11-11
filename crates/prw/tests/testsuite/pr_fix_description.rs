@@ -166,7 +166,7 @@ fn findings_about_the_description_go_to_the_fix_session_which_edits_it() {
             &w,
             "fix",
             T12,
-            &["reply", "orders", "167", id, "Edited.", "--description"],
+            &["settled", "orders", "167", id, "no-code", "Edited."],
         )
     };
     assert!(refused(&say(F1)).contains("prw pr-edit"));

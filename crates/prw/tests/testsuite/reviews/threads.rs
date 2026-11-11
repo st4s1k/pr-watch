@@ -20,9 +20,9 @@ fn the_review_has_no_word_to_answer_a_handed_change_and_the_fix_session_has() {
         s.prw_with(&[], &hook.to_string(), &["guard", &limits]).code
     };
     for command in [
-        "prw change-done orders 167 h1 done",
+        "prw settled orders 167 h1 fixed done",
         "prw ack orders 167 h1",
-        "prw comment orders 167 h1 fixed why",
+        "prw your-call orders 167 t-1 why",
     ] {
         assert_eq!(call("review", command), 2, "{command}");
         assert_eq!(call("fix", command), 0, "{command}");

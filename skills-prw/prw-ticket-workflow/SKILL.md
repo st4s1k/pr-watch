@@ -695,7 +695,7 @@ times while PR Watch said "Flaky, not this PR: re-run the job".
   Watch does not (§7), and PR Watch's flow below.
 - **Run `prw writing check <file>` on every Jira comment before posting it.**
 - **On a PR PR Watch covers, follow its flow without asking the user.** Build and stage each fix, answer the finding or
-  comment with `prw reply` / `prw comment`, then push the fixes, folded into the one commit with a lease, only
+  comment with `prw settled` (or `prw reply` for a teammate's thread), then push the fixes, folded into the one commit with a lease, only
   after PR Watch's "push the fixes" message. Auto-push on is the user's yes, so don't ask. Right after that push run
   `prw post-replies <repo> <pr>`, then resolve the fixed threads. A "not changed" reply waits for the
   user's Post on the card (it works from the phone too), or for the user telling you to post that reply, then with `gh`
@@ -815,7 +815,7 @@ times while PR Watch said "Flaky, not this PR: re-run the job".
   Why: a merged PR once left its local branch behind: "and about cleaning up branches that are merged?"
 - **Private review findings live on the My PRs page; the session hears them only when told.** After a push, PR
   Watch's private pass files its findings on the card. It sends them to the session on the PR's branch only with that PR's Auto-fix on, or
-  when the person presses Send to my session. Answer a finding with `prw reply <repo> <pr> <id> "<text>"`.
+  when the person presses Send to my session. Answer a finding with `prw settled <repo> <pr> <id> <outcome> "<why>"`.
   Before saying a PR's review is clear, read its open items (`prw open <repo> <pr>`): a later pass may have
   filed a new finding after you replied "fixed".
   Before saying a reply is stuck, or posting one with `gh`, read `prw waiting <repo> <pr>`: it says which replies are

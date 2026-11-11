@@ -1,6 +1,6 @@
 //! `prw pr-edit`: a session asks PR Watch to change its PR's title, description or base. No session writes on GitHub:
 //! PR Watch makes the edit through `Github`, says in the Activity which session asked, and keeps a note that the
-//! description was edited, which `prw reply <id> <text> --description` finds.
+//! description was edited, which `prw settled <id> no-code` finds.
 use std::path::Path;
 
 use prw_core::github::{Edit, Github};

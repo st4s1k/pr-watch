@@ -66,6 +66,7 @@ const VALUED: [&str; 52] = [
 const PLAIN: [&str; 32] = [
     "--none",
     "--drop",
+    // parsed only so the old `prw reply --description` and `--no-code` get their one-line refusal
     "--description",
     "--no-code",
     "--auto",

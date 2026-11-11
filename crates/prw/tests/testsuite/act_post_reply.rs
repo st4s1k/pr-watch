@@ -106,7 +106,7 @@ fn a_draft_posted_by_the_card_goes_up_once_as_a_comment_and_the_push_does_not_po
     send(&s, vec![picture(&remote.head, json!({}))]);
     let folder = stage(&s, "fix.txt", "the fix\n");
     let word = s.prw(&[
-        "comment",
+        "settled",
         "orders",
         "167",
         "t-1",

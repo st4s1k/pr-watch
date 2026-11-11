@@ -115,14 +115,21 @@ fn a_word_on_a_comment_shows_under_it_on_the_card() {
     let folder = stage(&w.s, "fix.txt", "the fix\n");
     let folder = folder.to_str().unwrap();
     let words: [&[&str]; 3] = [
-        &["t-1", "fixed", "renamed", "--folder", folder],
-        &["t-2", "your call", "which one?"],
-        &["t-3", "not changed", "outside the ticket"],
+        &[
+            "settled", "orders", "167", "t-1", "fixed", "renamed", "--folder", folder,
+        ],
+        &["your-call", "orders", "167", "t-2", "which one?"],
+        &[
+            "settled",
+            "orders",
+            "167",
+            "t-3",
+            "no-change",
+            "outside the ticket",
+        ],
     ];
-    for word in words {
-        let mut args = vec!["comment", "orders", "167"];
-        args.extend_from_slice(word);
-        let run = w.run(&[], "", &args);
+    for args in words {
+        let run = w.run(&[], "", args);
         assert_eq!(run.code, 0, "{args:?}: {}{}", run.out, run.err);
     }
     let server = Server::start(&w.s, &[]);

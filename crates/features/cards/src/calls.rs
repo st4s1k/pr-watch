@@ -37,11 +37,17 @@ pub fn handed(card: &Card) -> Vec<Value> {
         .filter(|item| item.kind == "change")
         .map(|item| {
             let pushed = ["pushed", "done"].contains(&item.state.as_str());
-            let done = (item.state != "open" && !item.said.is_empty())
+            let over = matches!(item.state.as_str(), "left_as_is" | "not_relevant");
+            let done = (item.state != "open" && !over && !item.said.is_empty())
                 .then(|| json!({"did": item.said, "pushed": pushed}));
+            let closed = match (item.closed.is_empty(), over) {
+                (false, _) => Some(item.closed.clone()),
+                (true, true) => Some(mark_of(&item.state).to_string()),
+                (true, false) => None,
+            };
             let said = |name: &str| item.detail[name].as_str().unwrap_or_default().to_string();
             json!({
-                "id": item.id, "closed": (!item.closed.is_empty()).then_some(&item.closed), "what": item.what, "why": said("why"), "by": said("by"),
+                "id": item.id, "closed": closed, "what": item.what, "why": said("why"), "by": said("by"),
                 "finding": said("finding"), "at": item.found, "done": done,
             })
         })

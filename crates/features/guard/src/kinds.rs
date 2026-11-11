@@ -185,21 +185,28 @@ const FIX: Spec = Spec {
     words: &[
         word("ack", &[""], "mark a finding as read"),
         word(
-            "not-mine",
+            "settled",
             &[""],
-            "say a finding or a comment is not for this PR",
+            "close an item: `<repo> <pr> <id> fixed|no-code|no-change|not-mine \"<why>\"` [--reply <text>] [--folder <path> | --diff <file>]",
+        ),
+        word(
+            "your-call",
+            &[""],
+            "hand a teammate's comment to your user: `<repo> <pr> <id> \"<why>\"`",
         ),
         OPEN,
         WAITING,
-        word("reply", &[""], "answer a finding or a teammate's comment"),
+        word(
+            "reply",
+            &[""],
+            "draft the reply to a teammate's comment, or take it back with --drop",
+        ),
         word(
             "pr-edit",
             &[""],
             "ask PR Watch to edit your PR: `<repo#number> --title <text>` or `--body-file <file>`, never `--base`",
         ),
-        word("comment", &[""], "give your word on a teammate's comment"),
         CHANGE,
-        word("change-done", &[""], "say a requested change is made"),
         word(
             "fixes-staged",
             &[""],

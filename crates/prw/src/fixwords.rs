@@ -1,5 +1,6 @@
-//! The words of the fix session: `prw open | ack | not-mine | reply | comment | change | change-done | claim | unclaim |
-//! now | net-failed | post-replies | waiting | threads | resolve`. They parse the call and print the answer, one line each; what
+//! The words of the fix session: `prw open | ack | settled | your-call | change | claim | unclaim | now | net-failed |
+//! post-replies | waiting | threads | resolve` (and the old `not-mine`, `comment` and `change-done`, which only say what
+//! replaced them). They parse the call and print the answer, one line each; what
 //! they do is in prw-fix (`threads` and `resolve` are a review session's, in prw-reviews).
 use prw_core::prkey::PrKey;
 use std::path::Path;
@@ -8,6 +9,7 @@ use prw_core::settings::Repo;
 use prw_core::table::Registry;
 use prw_core::wire::{refused, usage, Args, Failure, Reply};
 use prw_core::{clock, paths, settings, store};
+use prw_fix::settled::{Close, Outcome, Place};
 use prw_fix::{claim, comments, hand, items, report};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
@@ -19,6 +21,8 @@ pub fn answers(word: &str) -> bool {
     [
         "open",
         "ack",
+        "settled",
+        "your-call",
         "not-mine",
         "comment",
         "change",
@@ -65,6 +69,9 @@ pub fn run(
     if word == "now" {
         return now(&mut ctx, args, words);
     }
+    if let Some(gone) = gone(word) {
+        return Err(refused(gone));
+    }
     if word == "resolve" {
         return resolve(state_dir, words);
     }
@@ -72,32 +79,22 @@ pub fn run(
         return Err(usage(format!("usage: prw {word} <repo> <pr> ...")));
     };
     let on = &PrKey::new(*repo, number(pr)?);
-    let folder = args.flag("--folder");
     let key = on.to_string();
     match (word, rest) {
         ("open", []) => items::open(&ctx, &key),
         ("ack", ids) => items::ack(&mut ctx, &key, ids),
-        ("not-mine", [why, ids @ ..]) => items::not_mine(&mut ctx, &key, why, ids),
-        ("comment", [thread, say, why]) => comments::comment(
-            &mut ctx,
-            on,
-            thread,
-            say,
-            why,
-            (args.flag("--reply"), folder),
-        ),
+        ("settled", [ids, outcome]) => settled(&mut ctx, state_dir, on, ids, outcome, "", args),
+        ("settled", [ids, outcome, why]) => {
+            settled(&mut ctx, state_dir, on, ids, outcome, why, args)
+        }
+        ("your-call", [id, why]) => {
+            comments::your_call(&mut ctx, on, (id, why), args.flag("--reply"))
+        }
         ("change", [what]) => hand::change(
             &mut ctx,
             state_dir,
             on,
             (what, args.flag("--why"), args.flag("--finding")),
-        ),
-        ("change-done", [id, did]) => hand::done(
-            &mut ctx,
-            state_dir,
-            on,
-            (id, did),
-            (folder, args.has("--no-code")),
         ),
         ("claim", []) => claim::take(&mut ctx, on),
         ("unclaim", []) => claim::give_back(&mut ctx, on),
@@ -109,6 +106,43 @@ pub fn run(
             "that is not how prw {word} is written: see prw guard words fix"
         ))),
     }
+}
+
+/// The old words answer one line that names the new word, and do nothing.
+fn gone(word: &str) -> Option<String> {
+    match word {
+        "change-done" | "not-mine" => Some(items::GONE.to_string()),
+        "comment" => Some(format!("{}, or prw your-call <id> <why>", items::GONE)),
+        _ => None,
+    }
+}
+
+/// `prw settled <repo> <pr> <ids> <outcome> ["<why>"] [--reply <text>] [--folder <path> | --diff <file>]`.
+fn settled(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    pr: &PrKey,
+    ids: &str,
+    outcome: &str,
+    why: &str,
+    args: &Args,
+) -> Reply {
+    let place = match (args.flag("--folder"), args.flag("--diff")) {
+        (Some(_), Some(_)) => {
+            return Err(usage(
+                "say where the fix is with --folder or --diff, not both",
+            ))
+        }
+        (_, Some(file)) => Place::Diff(file),
+        (folder, None) => Place::Folder(folder),
+    };
+    let close = Close {
+        outcome: Outcome::parse(outcome)?,
+        why,
+        reply: args.flag("--reply"),
+        place,
+    };
+    close.settle(ctx, state_dir, pr, ids)
 }
 
 /// `prw waiting <repo> <pr>`: one line for each write the PR still has to post or push, from the owner of each; nothing is written.

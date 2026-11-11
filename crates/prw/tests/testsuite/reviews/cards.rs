@@ -71,7 +71,19 @@ fn the_private_review_object_names_its_head_its_fixed_and_its_ticket() {
 fn a_finding_that_went_to_you_is_a_call_and_its_debate_is_in_settle() {
     let w = told();
     assert_eq!(
-        at(&w, B, &["reply", "orders", "167", "f1", "Is it needed?"]).code,
+        at(
+            &w,
+            B,
+            &[
+                "settled",
+                "orders",
+                "167",
+                "f1",
+                "no-change",
+                "Is it needed?"
+            ]
+        )
+        .code,
         0
     );
     let debating = my_card(&w, B)["settle"].clone();
@@ -105,11 +117,11 @@ fn a_finding_that_went_to_you_is_a_call_and_its_debate_is_in_settle() {
 fn a_teammates_thread_keeps_what_your_session_said_of_it() {
     let w = told();
     let said = [
-        "comment",
+        "settled",
         "orders",
         "167",
         "t-1",
-        "not changed",
+        "no-change",
         "outside the ticket",
         "--reply",
         "Not in this PR.",

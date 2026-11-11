@@ -205,21 +205,28 @@ fn what_prw_does_to_a_pr_part_two() {
     one_line(&prw(
         &w,
         T20,
-        &["reply", "orders", "167", "f1", "Is it needed?"],
+        &[
+            "settled",
+            "orders",
+            "167",
+            "f1",
+            "no-change",
+            "Is it needed?",
+        ],
     ));
     assert_eq!(state_of(&w, "f1"), "debating");
     refused(&prw(
         &w,
         T20,
         &[
-            "reply", "orders", "167", "f1", "Fixed.", "--folder", "/nowhere",
+            "settled", "orders", "167", "f1", "fixed", "Fixed.", "--folder", "/nowhere",
         ],
     ));
     let nothing = prw(
         &w,
         T20,
         &[
-            "reply", "orders", "167", "f1", "Fixed.", "--folder", &folder,
+            "settled", "orders", "167", "f1", "fixed", "Fixed.", "--folder", &folder,
         ],
     );
     refused(&nothing);
@@ -230,10 +237,11 @@ fn what_prw_does_to_a_pr_part_two() {
         &w,
         T20,
         &[
-            "reply",
+            "settled",
             "orders",
             "167",
             "f1",
+            "fixed",
             "Fixed: renamed.",
             "--folder",
             &folder,
@@ -243,26 +251,33 @@ fn what_prw_does_to_a_pr_part_two() {
     one_line(&prw(
         &w,
         T20,
-        &["not-mine", "orders", "167", "another ticket's", "f2"],
+        &[
+            "settled",
+            "orders",
+            "167",
+            "f2",
+            "not-mine",
+            "another ticket's",
+        ],
     ));
     assert_eq!(state_of(&w, "f2"), "not_relevant");
     refused(&prw(
         &w,
         T20,
-        &["comment", "orders", "167", "t-1", "fixed", "renamed"],
+        &["settled", "orders", "167", "t-1", "fixed", "renamed"],
     ));
     refused(&prw(
         &w,
         T20,
         &[
-            "comment", "orders", "167", "t-1", "sorted", "x", "--folder", &folder,
+            "settled", "orders", "167", "t-1", "sorted", "x", "--folder", &folder,
         ],
     ));
     one_line(&prw(
         &w,
         T20,
         &[
-            "comment",
+            "settled",
             "orders",
             "167",
             "t-1",
@@ -278,11 +293,11 @@ fn what_prw_does_to_a_pr_part_two() {
         &w,
         T20,
         &[
-            "comment",
+            "settled",
             "orders",
             "167",
             "t-2",
-            "not changed",
+            "no-change",
             "outside the ticket",
             "--reply",
             "Not in this PR.",
@@ -351,10 +366,11 @@ fn what_prw_does_to_a_pr_part_two() {
         &w,
         T20,
         &[
-            "change-done",
+            "settled",
             "orders",
             "167",
             "h2",
+            "fixed",
             "renamed it too",
             "--folder",
             &folder,
@@ -370,26 +386,14 @@ fn what_prw_does_to_a_pr_part_two() {
         &w,
         T20,
         &[
-            "change-done",
-            "orders",
-            "167",
-            "h9",
-            "x",
-            "--folder",
-            &folder,
+            "settled", "orders", "167", "h9", "fixed", "x", "--folder", &folder,
         ],
     ));
     one_line(&prw(
         &w,
         T20,
         &[
-            "change-done",
-            "orders",
-            "167",
-            "h1",
-            "renamed",
-            "--folder",
-            &folder,
+            "settled", "orders", "167", "h1", "fixed", "renamed", "--folder", &folder,
         ],
     ));
     assert_eq!(state_of(&w, "h1"), "fixed_locally");
@@ -401,7 +405,7 @@ fn what_prw_does_to_a_pr_part_two() {
     refused(&prw(
         &w,
         T20,
-        &["change-done", "orders", "167", "h3", "redrafted"],
+        &["settled", "orders", "167", "h3", "fixed", "redrafted"],
     ));
     assert_eq!(
         state_of(&w, "h3"),
@@ -411,14 +415,7 @@ fn what_prw_does_to_a_pr_part_two() {
     one_line(&prw(
         &w,
         T20,
-        &[
-            "change-done",
-            "orders",
-            "167",
-            "h3",
-            "redrafted",
-            "--no-code",
-        ],
+        &["settled", "orders", "167", "h3", "no-code", "redrafted"],
     ));
     assert_eq!(
         state_of(&w, "h3"),
@@ -462,7 +459,7 @@ fn what_prw_does_to_a_pr_part_two() {
     for word in [
         "change orders 167 x",
         "change orders 167 x --finding f1",
-        "change-done orders 167 h1 x",
+        "settled orders 167 h1 fixed x",
         "claim orders 167",
         "now orders 167 x",
     ] {
@@ -817,14 +814,7 @@ fn a_change_closed_with_no_code_goes_agreed_then_done_never_fixed() {
     one_line(&prw(
         &w,
         T20,
-        &[
-            "change-done",
-            "orders",
-            "167",
-            "h1",
-            "redrafted",
-            "--no-code",
-        ],
+        &["settled", "orders", "167", "h1", "no-code", "redrafted"],
     ));
     assert_eq!(state_of(&w, "h1"), "done");
     assert_eq!(state_of(&w, "f1"), "done", "the rider is done with it");

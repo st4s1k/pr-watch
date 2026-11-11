@@ -1,5 +1,5 @@
 //! Fixing, owned by the fix session (kind fix, pr-fix): started for a PR's open findings and teammates' comments when
-//! Auto-fix is on, after its owner before it had 10 minutes. Here are its words (`prw reply`, `prw comment` ...), the
+//! Auto-fix is on, after its owner before it had 10 minutes. Here are its words (`prw settled`, `prw your-call` ...), the
 //! card's presses (Send, the Auto-fix switch, Tell, a comment's Mark and Post) and what the app does after each check.
 pub mod act;
 pub mod autofix;
@@ -13,6 +13,7 @@ mod message;
 mod nudge;
 pub mod press;
 pub mod report;
+pub mod settled;
 pub use prw_sessions::tell;
 pub mod thread;
 
@@ -60,7 +61,7 @@ pub fn staged(folder: &str) -> Result<(), Failure> {
         .is_ok()
     {
         return Err(refused(format!(
-            "nothing is staged in {folder}: `git add` the fix first (a finding about the description: edit it with `prw pr-edit`, then say --description; a change that stages nothing, like a redrafted reply: --no-code)"
+            "nothing is staged in {folder}: `git add` the fix first (a fix with no code: `prw settled <id> no-code`)"
         )));
     }
     Ok(())

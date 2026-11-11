@@ -79,10 +79,11 @@ fn world() -> (Sandbox, common::gitworld::Remote) {
     )
     .unwrap();
     let said = s.prw(&[
-        "reply",
+        "settled",
         "orders",
         "167",
         "f1",
+        "fixed",
         "Fixed: written down.",
         "--diff",
         diff.to_str().unwrap(),
@@ -153,10 +154,11 @@ fn a_fix_in_the_repo_with_nothing_staged_is_still_refused() {
     )
     .unwrap();
     let said = s.prw(&[
-        "reply",
+        "settled",
         "orders",
         "167",
         "f2",
+        "fixed",
         "Fixed.",
         "--diff",
         diff.to_str().unwrap(),
@@ -203,11 +205,11 @@ fn a_reply_that_speaks_of_a_change_with_nothing_staged_in_the_worktree_is_refuse
 fn a_not_changed_reply_with_nothing_staged_is_posted_and_pushes_nothing() {
     let (s, remote) = base();
     let said = s.prw(&[
-        "comment",
+        "settled",
         "orders",
         "167",
         "t-1",
-        "not changed",
+        "no-change",
         "the test needs it",
         "--reply",
         "Left as it is.",

@@ -106,7 +106,11 @@ fn file_of(out: &str) -> String {
 #[test]
 fn the_answer_of_your_session_wakes_the_review_and_the_fix_session_is_not_told_the_finding_again() {
     let (w, head) = found_one();
-    ok(prw(&w, T1, &["reply", "orders", "167", F1, ANSWER]));
+    ok(prw(
+        &w,
+        T1,
+        &["settled", "orders", "167", F1, "no-change", ANSWER],
+    ));
     assert_eq!(item(&w, F1), "debating");
     ok(prw(&w, T2, &["check", "--once"]));
     assert_eq!(
@@ -168,7 +172,11 @@ fn the_answer_of_your_session_wakes_the_review_and_the_fix_session_is_not_told_t
 #[test]
 fn a_pass_that_ends_without_a_verdict_is_not_started_again_and_the_finding_still_holds_the_merge() {
     let (w, head) = found_one();
-    ok(prw(&w, T1, &["reply", "orders", "167", F1, ANSWER]));
+    ok(prw(
+        &w,
+        T1,
+        &["settled", "orders", "167", F1, "no-change", ANSWER],
+    ));
     ok(prw(&w, T2, &["check", "--once"]));
     let start = ok(session(&w, &["review", "self-start", "orders", "167"]));
     let file = file_of(&start);

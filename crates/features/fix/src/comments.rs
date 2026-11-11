@@ -1,4 +1,4 @@
-//! A teammate's comment on your PR: the fix session's word on it (`prw comment`) with the reply it drafts, posted after
+//! A teammate's comment on your PR: the fix session's word on it (`prw settled`, `prw your-call`) with the reply it drafts, posted after
 //! the push; and the card's Mark (here only, nothing changes on GitHub) and Post (a draft, once, now).
 use prw_core::keep;
 use prw_core::prkey::PrKey;
@@ -10,10 +10,6 @@ use prw_pr::request::PullRequest;
 use prw_pr::seen;
 use prw_push::post::Sent;
 
-use crate::place;
-
-/// The words a session gives a comment.
-const WORDS: [&str; 3] = ["fixed", "your call", "not changed"];
 /// The longest mark the card keeps.
 const MARK: usize = 40;
 
@@ -26,44 +22,57 @@ fn open_thread(ctx: &Ctx, key: &str, thread: &str) -> Result<Thread, Failure> {
         .ok_or_else(|| refused(format!("{key} has no open comment {thread}")))
 }
 
-/// `prw comment <thread> fixed|"your call"|"not changed" <why> [--reply <text>] [--folder <path>]`.
-pub fn comment(
+/// The open comment a session's word names: its id, or the label the card gives it (`c1`).
+pub(crate) fn named_thread(ctx: &Ctx, key: &str, id: &str) -> Result<Option<Thread>, Failure> {
+    let picture = ctx.picture(key)?;
+    Ok(picture
+        .threads
+        .iter()
+        .find(|open| open.named(id) || picture.label(&open.id) == id)
+        .cloned())
+}
+
+/// The session's word on a comment: kept as `<word>: <why>` for the card, with the reply it drafts (posted after the
+/// push). Returns what became of the reply.
+pub(crate) fn say(
     ctx: &mut Ctx,
-    pr: &PrKey,
-    thread: &str,
-    word: &str,
-    why: &str,
-    (reply, folder): (Option<&str>, Option<&str>),
-) -> Result<String, Failure> {
-    let key = pr.to_string();
-    let open = open_thread(ctx, &key, thread)?;
-    if !WORDS.contains(&word) {
-        return Err(refused(format!(
-            "{word} is not a word for a comment: {}",
-            WORDS.join(", ")
-        )));
+    key: &str,
+    open: &Thread,
+    (word, why): (&str, &str),
+    reply: Option<&str>,
+) -> Result<&'static str, Failure> {
+    if reply.is_some() && !seen::read(ctx.conn, key, open) {
+        return Err(refused(seen::unread(open)));
     }
-    if word == "fixed" {
-        place(folder)?;
-    }
-    if reply.is_some() && !seen::read(ctx.conn, &key, &open) {
-        return Err(refused(seen::unread(&open)));
-    }
-    keep::note_put(
-        ctx.conn,
-        "said",
-        &format!("{key}/{thread}"),
-        &format!("{word}: {why}"),
-    )?;
-    seen::said_for(ctx.conn, &key, &open)?;
-    let posted = match reply {
+    let note = if why.is_empty() {
+        word.to_string()
+    } else {
+        format!("{word}: {why}")
+    };
+    keep::note_put(ctx.conn, "said", &format!("{key}/{}", open.id), &note)?;
+    seen::said_for(ctx.conn, key, open)?;
+    Ok(match reply {
         Some(text) => {
-            keep::put_reply(ctx.conn, &key, thread, text, ctx.now)?;
+            keep::put_reply(ctx.conn, key, &open.id, text, ctx.now)?;
             "its reply is posted after the push"
         }
         None => "no reply drafted",
-    };
-    Ok(format!("{key}: {thread} {word}, {posted}\n"))
+    })
+}
+
+/// `prw your-call <repo> <pr> <id> "<why>"`: a teammate's comment is for the maintainer to answer.
+pub fn your_call(
+    ctx: &mut Ctx,
+    pr: &PrKey,
+    (id, why): (&str, &str),
+    reply: Option<&str>,
+) -> Result<String, Failure> {
+    let key = pr.to_string();
+    PullRequest::load(ctx, &key)?;
+    let open = named_thread(ctx, &key, id)?
+        .ok_or_else(|| refused(format!("{key} has no open comment {id}")))?;
+    let posted = say(ctx, &key, &open, ("your call", why), reply)?;
+    Ok(format!("{key}: {id} your call, {posted}\n"))
 }
 
 /// The card's Mark: a word of yours on the comment, kept here only; empty takes it off.

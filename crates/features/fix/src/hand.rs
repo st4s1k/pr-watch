@@ -1,5 +1,5 @@
-//! A change the ticket's session hands the PR's fix session (`prw change`), and the fix session's word that it is made
-//! (`prw change-done`). The change is an item of the PR; the merge waits for it.
+//! A change the ticket's session hands the PR's fix session (`prw change`); the fix session closes it with `prw settled`.
+//! The change is an item of the PR; the merge waits for it.
 use prw_core::prkey::PrKey;
 use std::path::Path;
 
@@ -13,10 +13,10 @@ use prw_pr::moves::{self, WHAT};
 use prw_pr::request::PullRequest;
 use serde_json::json;
 
-use crate::{fix_job, items as fixes, place, tell};
+use crate::tell;
 
 /// The note of the finding a change is the fix of (key: `<pr>/<h-id>`).
-const RIDES: &str = "rides";
+pub(crate) const RIDES: &str = "rides";
 
 /// `prw change <what> [--why <link or a few words>] [--finding <id>]`: the next `h<n>` of the PR, open, told to the session that holds the PR.
 /// `--finding` names an open finding the change is the fix of; it is done when the change is.
@@ -94,7 +94,7 @@ pub fn change(
         let with = finding.map_or(String::new(), |finding| format!(" with {finding}"));
         let why = why.as_deref().filter(|why| !why.is_empty());
         let why = why.map_or(String::new(), |why| format!(" ({why})"));
-        let text = format!("PR Watch: {key}: a change is handed to you, {id}{with}{why}: {what}. Make it, stage it, then run prw change-done.");
+        let text = format!("PR Watch: {key}: a change is handed to you, {id}{with}{why}: {what}. Make it, then run `prw settled <repo> <pr> {id} fixed` (staged), or `no-code` when nothing is staged.");
         let _ = tell::send(state_dir, &session, &text);
     }
     let with = finding.map_or(String::new(), |finding| format!(" · with {finding}"));
@@ -103,7 +103,7 @@ pub fn change(
 
 /// What the open changes of the PR lend its sessions (`prw_core::lent`): a rebase or a cherry-pick they name, in the PR's
 /// worktree. A done or replaced change lends nothing.
-fn lend(ctx: &Ctx, state_dir: &Path, pr: &PrKey) -> Result<(), Failure> {
+pub(crate) fn lend(ctx: &Ctx, state_dir: &Path, pr: &PrKey) -> Result<(), Failure> {
     let key = pr.to_string();
     let mut commands: Vec<Vec<String>> = Vec::new();
     for row in items::list(ctx, &key)?
@@ -129,51 +129,4 @@ fn lend(ctx: &Ctx, state_dir: &Path, pr: &PrKey) -> Result<(), Failure> {
             "{key}: the lending of the commands could not be saved ({why})"
         ))
     })
-}
-
-/// `prw change-done <id> <what you did> [--folder <path> | --no-code]`: the change is made and staged in the worktree;
-/// `--no-code` is for a change that stages nothing (a reply redrafted with `prw comment`).
-pub fn done(
-    ctx: &mut Ctx,
-    state_dir: &Path,
-    pr: &PrKey,
-    (id, did): (&str, &str),
-    (folder, no_code): (Option<&str>, bool),
-) -> Result<String, Failure> {
-    let key = pr.to_string();
-    let job = fix_job(ctx, &key)?;
-    let is_change = items::list(ctx, &key)?
-        .iter()
-        .any(|row| row.item == id && row.kind == "change");
-    if !is_change {
-        return Err(refused(format!("{key} has no change {id}")));
-    }
-    if !no_code {
-        crate::staged(&place(folder)?)?;
-    }
-    // a change with no code is Agreed then Done (`edited`); one with code is fixed locally, and waits for the push
-    let close = |ctx: &mut Ctx, item: &str| {
-        if no_code {
-            fixes::edited(ctx, &key, item, &job)
-        } else {
-            fixes::fixed(ctx, &key, item, &job)
-        }
-    };
-    close(ctx, id)?;
-    if let Some(finding) = keep::note_get(ctx.conn, RIDES, &format!("{key}/{id}"))? {
-        let waits = items::list(ctx, &key)?
-            .iter()
-            .any(|row| row.item == finding && fixes::ANSWERABLE.contains(&row.state.as_str()));
-        if waits {
-            close(ctx, &finding)?;
-        }
-    }
-    keep::note_put(ctx.conn, "said", &format!("{key}/{id}"), did)?;
-    lend(ctx, state_dir, pr)?;
-    let end = if no_code {
-        "done"
-    } else {
-        "done, fixed locally"
-    };
-    Ok(format!("{key}: {id} {end}\n"))
 }

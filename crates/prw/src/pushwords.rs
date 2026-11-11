@@ -7,9 +7,8 @@ use prw_core::prkey::PrKey;
 use prw_core::table::Registry;
 use prw_core::wire::{self, refused, usage, Args, Reply};
 use prw_core::{clock, keep, paths, settings, store};
-use prw_fix::items::Fix;
 use prw_pr::engine::Ctx;
-use prw_push::predit::{Ask, Edited};
+use prw_push::predit::Ask;
 use prw_push::{checkout, fixes, note, number};
 use serde_json::json;
 
@@ -103,39 +102,19 @@ pub fn reply(
     (repo, pr, id): (&str, &str, &str),
     text: &str,
 ) -> Reply {
-    let fix = match (args.flag("--folder"), args.flag("--diff")) {
-        (None, None) if args.has("--description") => Some(Fix::Description),
-        (_, _) if args.has("--description") => return Err(usage(
-            "a finding about the description is made true by `prw pr-edit`: say --description alone",
-        )),
-        (Some(_), Some(_)) => {
-            return Err(usage(
-                "say where the fix is with --folder or --diff, not both",
-            ))
-        }
-        (Some(folder), None) => Some(Fix::Folder(folder)),
-        (None, Some(file)) => Some(Fix::Diff(file)),
-        (None, None) => None,
-    };
+    if ["--folder", "--diff", "--description"]
+        .iter()
+        .any(|flag| args.has(flag))
+    {
+        return Err(refused(prw_fix::items::GONE));
+    }
     let mut conn = open(state_dir)?;
     let mut ctx = ctx(state_dir, &mut conn, registry);
     let on = PrKey::new(repo, number(pr)?);
-    if fix.is_some_and(|fix| matches!(fix, Fix::Description))
-        && !Edited(&on.to_string()).is_kept(ctx.conn)
-    {
-        return Err(refused(
-            "the description is not edited yet: run `prw pr-edit <repo#number> --body-file <file>` (or `--title`), then say --description",
-        ));
-    }
     // the ids of one answer, comma between: each gets it
-    let said: Reply = id
-        .split(',')
-        .map(|id| prw_fix::items::reply(&mut ctx, &on, (id, text), fix))
-        .collect();
-    if said.is_ok() && matches!(fix, Some(Fix::Description)) {
-        Edited(&on.to_string()).used(ctx.conn);
-    }
-    said
+    id.split(',')
+        .map(|id| prw_fix::items::reply(&mut ctx, &on, (id, text)))
+        .collect()
 }
 
 /// `prw pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base <branch>]`: a session asks PR Watch to edit

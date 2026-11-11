@@ -354,7 +354,7 @@ fn the_fix_skill_keeps_a_public_reply_free_of_sessions_and_hands_a_comment_back_
         for phrase in [
             "A reply on GitHub is public: it never names a session",
             "\"Fixed in the next push\"",
-            "not-mine $REPO $PR \"<why>\" <c-id>",
+            "settled $REPO $PR <c-id> not-mine \"<why>\"",
         ] {
             assert!(flat.contains(phrase), "{}: {phrase}", tree.display());
         }

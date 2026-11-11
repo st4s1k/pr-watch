@@ -6,7 +6,7 @@ use prw_core::store::Connection;
 use crate::picture::{Picture, Thread};
 use crate::seen;
 
-/// The word your session gave the comment (`prw comment`): "not changed: <why>".
+/// The word your session gave the comment (`prw settled`): "not changed: <why>".
 pub const UNCHANGED: &str = "not changed";
 /// The card's Mark words that close a comment here.
 const CLOSING: [&str; 2] = ["done", "not relevant"];

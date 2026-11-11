@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The review lock lists the reference repos one per line, each commit a link
+- **Changed** Under step 2 of the review lock, each reference repo has its own line, with its short commit linking to that
+  commit on GitHub. A repo not on GitHub shows the plain commit.
+- **Changed** The reference repos' sync now records each repo's GitHub address in `refs.json`.
+
+### The review lock lists the reference repos one per line, each commit a link
+- **Changed** Under step 2 of the review lock, each reference repo has its own line, with its short commit linking to that
+  commit on GitHub. A repo not on GitHub shows the plain commit.
+- **Changed** The reference repos' sync now records each repo's GitHub address in `refs.json`.
+
 ## v1.342.0 · 2026-11-11
 
 ### A session's end removes the Docker images its build left without a name

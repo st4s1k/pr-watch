@@ -18,28 +18,35 @@ const TICKET: usize = 2;
 const READS: &str = "Reads decision records, contracts and library code the change touches, and sibling services for house style.";
 const NO_REPOS: &str = "No reference repos set; reads sibling services for house style.";
 
-/// "architecture a1b2c3d"; a failed fetch says so, and which commit it reads when it has one.
+/// "architecture at [a1b2c3d](link)"; a failed fetch says so, and which commit it reads when it has one. No link
+/// without a GitHub address.
 fn source_words(repo: &Source) -> String {
     let (name, sha) = (plain(&repo.name), &repo.sha[..repo.sha.len().min(7)]);
+    let commit = match &repo.web {
+        Some(web) if !sha.is_empty() => format!("[{sha}]({web}/commit/{})", repo.sha),
+        _ => sha.to_string(),
+    };
     match &repo.error {
         Some(error) if sha.is_empty() => format!("{name} not fetched ({})", plain(error)),
-        Some(error) => format!("{name} not fetched ({}), reads {sha}", plain(error)),
+        Some(error) => format!("{name} not fetched ({}), reads {commit}", plain(error)),
         None if sha.is_empty() => format!("{name} not fetched"),
-        None => format!("{name} {sha}"),
+        None => format!("{name} at {commit}"),
     }
 }
 
-fn ticket_lines(repos: &[Source]) -> [String; 2] {
-    let second = if repos.is_empty() {
-        NO_REPOS.to_string()
+fn ticket_lines(repos: &[Source]) -> Vec<String> {
+    let mut lines = vec![format!("   {READS}")];
+    if repos.is_empty() {
+        lines.push(format!("   {NO_REPOS}"));
     } else {
-        let named: Vec<String> = repos.iter().map(source_words).collect();
-        format!(
-            "Reference repos at their latest main · {}.",
-            named.join(" · ")
-        )
-    };
-    [format!("   {READS}"), format!("   {second}")]
+        lines.push("   Reference repos, at their latest main:".into());
+        lines.extend(
+            repos
+                .iter()
+                .map(|repo| format!("   - {}", source_words(repo))),
+        );
+    }
+    lines
 }
 
 /// The fold of the six steps as a numbered list, open when `open`. `states[i]` is step i+1's (state, why): done, now, waits, next or
@@ -77,6 +84,7 @@ mod tests {
             name: name.into(),
             sha: sha.into(),
             error: error.map(str::to_string),
+            web: None,
         }
     }
 
@@ -110,15 +118,17 @@ mod tests {
         assert!(how(&states, &[], true).contains("5. **Comments** · skipped."));
     }
 
+    fn on_github(mut repo: Source) -> Source {
+        repo.web = Some("https://github.com/o/r".into());
+        repo
+    }
+
     #[test]
     fn ticket_lines_show_only_when_ticket_ran() {
+        let full = |sha: &str| format!("{sha}{}", "0".repeat(40 - sha.len()));
         let repos = [
-            source("architecture", &format!("a1b2c3d{}", "0".repeat(33)), None),
-            source(
-                "platform library",
-                &format!("4e5f6a7{}", "0".repeat(33)),
-                None,
-            ),
+            on_github(source("architecture", &full("a1b2c3d"), None)),
+            source("platform library", &full("4e5f6a7"), None),
         ];
         let mut states = all("next");
         states[1] = ("done", None);
@@ -127,8 +137,9 @@ mod tests {
         assert_eq!(
             list.split("\n3. ").next().unwrap().split("\n2. ").nth(1).unwrap(),
             format!(
-                "**Ticket** · {}\n   {READS}\n   Reference repos at their latest main · architecture a1b2c3d · platform library 4e5f6a7.",
-                HOW[1]
+                "**Ticket** · {}\n   {READS}\n   Reference repos, at their latest main:\n   - architecture at [a1b2c3d](https://github.com/o/r/commit/{})\n   - platform library at 4e5f6a7",
+                HOW[1],
+                full("a1b2c3d")
             )
         );
         for state in ["next", "skipped"] {
@@ -141,19 +152,28 @@ mod tests {
             states[1] = (state, None);
             assert!(how(&states, &repos, true).contains("Reads decision records"));
         }
+        states[1] = ("done", None);
+        assert!(how(&states, &[], true).contains("No reference repos set"));
+    }
+
+    #[test]
+    fn a_failed_fetch_is_one_list_line_with_its_words() {
         let failed = [
-            source(
+            on_github(source(
                 "architecture",
-                &format!("a1b2c3d{}", "0".repeat(33)),
+                &"a1b2c3d".repeat(6)[..40],
                 Some("no access to origin"),
-            ),
+            )),
             source("platform library", "", Some("x")),
             source("tools", "", None),
         ];
+        let mut states = all("next");
         states[1] = ("done", None);
         let said = how(&states, &failed, true);
-        assert!(said.contains("architecture not fetched (no access to origin), reads a1b2c3d"));
-        assert!(said.contains("platform library not fetched (x) · tools not fetched."));
-        assert!(how(&states, &[], true).contains("No reference repos set"));
+        assert!(said.contains("\n   - architecture not fetched (no access to origin), reads [a1b2c3d](https://github.com/o/r/commit/a1b2c3d"), "{said}");
+        assert!(
+            said.contains("\n   - platform library not fetched (x)\n   - tools not fetched\n"),
+            "{said}"
+        );
     }
 }

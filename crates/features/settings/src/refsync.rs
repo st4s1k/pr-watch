@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 
 use crate::refreport::{close_removed, one_at_a_time, told};
 use crate::refs::{blank, folders, saved, status, FETCH, STATE};
+use crate::refsread::github_web_url;
 
 fn git(path: &str, args: &[&str]) -> Result<String, String> {
     Git::find()?.run(Path::new(path), args).map_err(said)
@@ -100,7 +101,7 @@ fn sync_one(path: &str, name: &str, before: &Value) -> Value {
     for (key, value) in before.as_object().into_iter().flatten() {
         record[key.as_str()] = value.clone();
     }
-    let fetched = (|| -> Result<(String, String), String> {
+    let fetched = (|| -> Result<(String, String, Option<String>), String> {
         let listed = git(
             path,
             &[
@@ -118,14 +119,18 @@ fn sync_one(path: &str, name: &str, before: &Value) -> Value {
         let spec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
         args.extend(["origin", &spec]);
         git(path, &args).map_err(|why| format!("fetch failed: {why}"))?;
-        Ok((tip(path, &branch)?, branch))
+        let web = git(path, &["config", "--get", "remote.origin.url"])
+            .ok()
+            .and_then(|remote| github_web_url(&remote));
+        Ok((tip(path, &branch)?, branch, web))
     })();
     match fetched {
-        Ok((sha, branch)) => {
+        Ok((sha, branch, web)) => {
             record.as_object_mut().into_iter().for_each(|map| {
                 map.extend([
                     ("branch".into(), json!(branch)),
                     ("sha".into(), json!(sha)),
+                    ("web".into(), json!(web)),
                     ("fetchedAt".into(), json!(now)),
                     ("error".into(), Value::Null),
                     ("failedAt".into(), Value::Null),

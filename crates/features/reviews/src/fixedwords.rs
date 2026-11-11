@@ -62,11 +62,13 @@ fn repos() -> Vec<Source> {
             name: "architecture".into(),
             sha: "a1b2c3d0000000".into(),
             error: None,
+            web: Some("https://github.com/o/r".into()),
         },
         Source {
             name: "platform library".into(),
             sha: String::new(),
             error: Some("no access to origin".into()),
+            web: None,
         },
     ]
 }

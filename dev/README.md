@@ -24,7 +24,7 @@ name; the maintainer, 2026-10-19: "yes") with `pr-watch-work` a link to it; both
 
 Two Macs that both run the runners (the maintainer, 2026-10-13: "Lock on origin"): only one builds at a time. Before
 each build a runner takes `refs/runner/lock` on origin, a commit pushed with a lease on the value it read, so of two
-pushes only one wins (`runner/ts/originlock.ts`). The health loop renews it while a runner runs; a lock not renewed for
+pushes only one wins (`board-window/src/control/originlock.rs`, which writes `state/origin-lock.json`). The health loop renews it while a runner runs; a lock not renewed for
 30 min is free. Held by another Mac: no build starts, and the devboard's Status popup says which Mac holds it (its Builds row).
 
 SonarQube, once per Mac (`dev/setup.sh sonar` does the link and prints what is left by hand; it runs no sudo and no
@@ -84,7 +84,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   Python left and its tests, the runner's tests, the window's tests, the strings.
 - `board-window/`: the dev board's window, a Rust crate (egui), never shipped; it reads the board itself (`src/reader/`) and is
   also `/progress`, `run-queue.sh progress` (`prw-dev progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`, and its app icon is `board-window/assets/devboard-app-icon.png`.
-- The runners' switches run in `prw-dev`, in `board-window/src/control/`, as `prw-dev run <name>`. They are `pause`, `resume`, `pause-at`, `status`, `start-<runner>`, `start-tests`, `stop-<runner>`, `stop-tests`, `stop-errors`, `unwatch`, `start`, `boot`, `restart`, `restart-wait`, `stop`, `stop-all` and `stop-wait`. A devboard press runs them in the window's own process. Only the health loop is still node's (`runner/ts/control.ts`). The tmux commands of the runners, `setHold`, `askRestart` and the runners' table have a copy in each. Change both or neither.
+- The runners' switches run in `prw-dev`, in `board-window/src/control/`, as `prw-dev run <name>`. They are `pause`, `resume`, `pause-at`, `status`, `start-<runner>`, `start-tests`, `stop-<runner>`, `stop-tests`, `stop-errors`, `unwatch`, `start`, `boot`, `restart`, `restart-wait`, `stop`, `stop-all` and `stop-wait`. A devboard press runs them in the window's own process. The health loop (`health-loop`, `control/healthloop.rs`) and the lock on origin (`origin-lock take`, `control/originlock.rs`) are Rust's too. The health loop's check is still node's `health-check` process, which the watchdog finds. The tmux commands of the runners, `setHold`, `askRestart` and the runners' table have a copy in each. Change both or neither.
 - `run-queue.sh usage` (the plain run, `--series`, `--figures`, `--gate`, `--session`, `--since`, `--calibrate`) is Rust's (`board-window/src/cmds/usage/`); its cache is `usage/usage-cache.json` (not in git).
 - `state/git-hooks/`: the four git hooks, links to `board-window/target/release/dev-git-hook` (`src/githooks.rs`: commit-msg, pre-commit, pre-push, post-merge: runs the "Live after dev/setup.sh <parts>" parts of pulled commits, in the main checkout only, output in `state/live-after.log`), made by `dev/setup.sh githooks` (`prw-dev run git-hooks`), which sets core.hooksPath there for every worktree.
 - The dev session's hooks: the guard, `board-window/target/release/dev-guard` (`src/guard.rs`; list its rules with
@@ -105,7 +105,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   Every move is one `queue.log` line; a delete names the commit to restore from.
 
 Logs (the maintainer, 2026-10-29: "yes, same rule for dev logs"): `state/*.log` hold only today. Once a day the health
-loop moves each log into `state/archive/` and gzips it a day later; archives past the keep days go (7 by default,
+loop (`board-window/src/control/logs.rs`) moves each log into `state/archive/` and gzips it a day later; archives past the keep days go (7 by default,
 `run-queue.sh set-setting keep-logs-days`, which runs in Rust as `prw-dev run set-setting`). The table of every log is `devboard/hooks/reader/logtable.ts`.
 
 Automate what repeats (the maintainer, 2026-10-02: "if your doing something multiple times, the same thing with

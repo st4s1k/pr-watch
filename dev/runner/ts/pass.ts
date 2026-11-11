@@ -1,5 +1,5 @@
 // What the two build loops do alike at each pass (buildloop.ts, toolsloop.ts): STOP ends them after their item, the
-// usage gate holds new builds, so does the lock on origin while another Mac holds it (originlock.ts), an empty list is said once and looked at again, an item that does not move stops them.
+// usage gate holds new builds, so does the lock on origin while another Mac holds it (control/originlock.rs), an empty list is said once and looked at again, an item that does not move stops them.
 // Pure: the runner's world comes in as a PassWorld (the real one: waitsworld.mjs's passWorld).
 import { hm, plusMinutes } from '../../devboard/hooks/reader/clock.ts'
 import { LOOK, nap, type WaitsWorld } from './waits.ts'
@@ -20,7 +20,7 @@ export type PassWorld = WaitsWorld & {
   room(): string                                    // the room time in the gate's last note ("11:31", "Thu 14:20"; '' none)
   now(): Date
   gateFile(): string                               // state/gate.json as it reads now ('' with none): a change ends the gate's wait
-  lock(): string                                    // the lock on origin taken (originlock.ts's take): '' when this
+  lock(): string                                    // the lock on origin taken (the tool origin-lock take): '' when this
                                                     // Mac holds it, else why no build starts
   idle(): boolean                                   // its idle mark (state/.bugs-idle, .tools-idle): the empty list said
   setIdle(on: boolean): void

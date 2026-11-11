@@ -1,4 +1,4 @@
-// The lock on origin as the board says it (runner/ts/originlock.ts writes state/origin-lock.json): another Mac's host and
+// The lock on origin as the board says it (board-window/src/control/originlock.rs writes state/origin-lock.json): another Mac's host and
 // since when, or that the network keeps this Mac from it; '' while this Mac may build. run-queue.sh status says it in Rust
 // (board-window/src/control/status.rs).
 import { originLockFile, type OriginLockFile } from '../statefiles.ts'

@@ -31,7 +31,7 @@ writes `state/STOPPED` ("<time> now|after") and starts its end in tmux `pr-watch
   its In flight (`.tools-land.lock`) finishes. Then
   every loop ends: the three runners, the tests job and its suite, the errors loop, the health loop, the watchdog; then
   every runner session still alive, not kept for a resume (a `sessions/*.pid` whose pid is a `claude -p` that
-  started before the file was written); then the lock on origin is let go (`runner/ts/originlock.ts`: another Mac may
+  started before the file was written); then the lock on origin is let go (`board-window/src/control/originlock.rs`: another Mac may
   build; README.md, "Continue on another Mac").
 - **After the current items** (`run-queue.sh stop` is the same): every runner is stopped in the holds (`state/holds.json`, by you) and ends after its item; the tests job
   and the errors loop end at their next pass (a suite or a triage that runs finishes first); the watchdog ends at its

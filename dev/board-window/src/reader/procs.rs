@@ -25,6 +25,14 @@ pub fn etime_secs(etime: &str) -> u64 {
     days.parse::<u64>().unwrap_or(0) * 86400 + parts[0] * 3600 + parts[1] * 60 + parts[2]
 }
 
+/// How long the process `pid` has run and its command (`ps -o etime=,command= -p`); none when no process runs by that pid
+pub fn run_of(pid: &str) -> Option<(u64, String)> {
+    let out = Command::new("/bin/ps").args(["-o", "etime=,command=", "-p", pid]).output().ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let (etime, command) = text.trim().split_once(char::is_whitespace)?;
+    Some((etime_secs(etime), command.trim_start().to_string()))
+}
+
 /// ps's lines as processes
 pub fn ps_lines(text: &str) -> Vec<Proc> {
     let mut found = Vec::new();

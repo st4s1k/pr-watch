@@ -7,7 +7,7 @@
 // `unpark` (unpark.rs) and `inbox-take` (inboxtake.rs) run here whole too; node keeps only the fold question (queue-propose).
 // `groom` (groom.rs) and `docsweep` (docsweep/) run here for their list and record verbs; the verbs that start a session go back to
 // run-queue.sh. The runners' switches (control/: pause, resume, pause-at, status, start-<runner>, stop-<runner>, start-tests,
-// stop-tests, stop-errors, unwatch) and the starts (start, boot, restart, restart-wait) run here whole. Any other command is run-queue.sh's, which node runs.
+// stop-tests, stop-errors, unwatch), the starts (start, boot, restart, restart-wait) and the Stop (stop, stop-all, stop-wait) run here whole. Any other command is run-queue.sh's, which node runs.
 pub mod buildcost;
 pub mod devsetup;
 pub mod docsweep;
@@ -99,6 +99,9 @@ const HELP: &[(&str, &str, &str)] = &[
     ("boot", "", "at login (the LaunchAgent local.pr-watch-runner, dev/setup.sh): start, unless you stopped them (the board's Stop)."),
     ("restart", "", "each runner that runs stops after its item and starts again (new runner files); one you stopped stays stopped."),
     ("restart-wait", "", "the end of restart, run in tmux pr-watch-restart: waits for each runner to end, then starts it again."),
+    ("stop", "", "Stop after the current items: every loop finishes its item, then everything ends (the board's Stop after)."),
+    ("stop-all", "<now|after>", "the board's Stop. now: no session or push starts, a push under way finishes, then every loop and runner session ends.\nafter: each loop ends after its item. start starts them all again."),
+    ("stop-wait", "", "the end of stop-all, run in tmux pr-watch-stop: waits as Stop asked, then every loop ends."),
     ("queue-add", queueadd::ARGS, queueadd::HELP),
     ("unpark", unpark::ARGS, unpark::HELP),
     ("inbox-take", inboxtake::ARGS, inboxtake::HELP),

@@ -127,8 +127,8 @@ state with the board.
    (`runner/ts.sh`'s `run_node`; bash stays node's parent, so the board still finds `run-queue.sh <command>` and
    `tools-runner.sh loop` in ps); with no arguments run-queue.sh prints its help (exit 2). run-queue.sh's
    commands are `runner/ts/commands.mjs`: the switches (stop: `runner/ts/control.ts`, `controlworld.mjs`; tmux in `tmux.mjs`;
-   pause, resume, pause-at, status, start-<runner>, stop-<runner>, stop-tests, stop-errors, unwatch, start, boot, restart and restart-wait
-   are Rust's now: `board-window/src/control/`), Stop (`stop.ts`, `stopworld.mjs`), the watchdog (`watchdog.ts`,
+   pause, resume, pause-at, status, start-<runner>, stop-<runner>, stop-tests, stop-errors, unwatch, start, boot, restart, restart-wait, stop, stop-all and stop-wait
+   are Rust's now: `board-window/src/control/`; Stop is `stop.rs` and `stopworld.rs`, and it ends the Refactor lane's second builder too), the watchdog (`watchdog.ts`,
    `watchworld.mjs`), the health loop, the loops (tests, errors, loop: the tools runner's with LANE=tools), the
    shipping by hand (ship, park, push) and the fix session by hand (`fix.ts`). The parts alone stay for a hand run
    (`runner/ts/parts.mjs`: tests-state, queue-flakes, session, ready, nap, hold, groom, replay, fix-tree,

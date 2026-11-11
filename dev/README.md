@@ -84,7 +84,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   Python left and its tests, the runner's tests, the window's tests, the strings.
 - `board-window/`: the dev board's window, a Rust crate (egui), never shipped; it reads the board itself (`src/reader/`) and is
   also `/progress`, `run-queue.sh progress` (`prw-dev progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`, and its app icon is `board-window/assets/devboard-app-icon.png`.
-- The runners' switches run in `prw-dev`, in `board-window/src/control/`, as `prw-dev run <name>`. They are `pause`, `resume`, `pause-at`, `status`, `start-<runner>`, `start-tests`, `stop-<runner>`, `stop-tests`, `stop-errors`, `unwatch`, `start`, `boot`, `restart` and `restart-wait`. A devboard press runs them in the window's own process. `stop`, `stop-all`, `stop-wait` and the health loop are still node's (`runner/ts/control.ts`, `stop.ts`). The tmux commands of the runners, `setHold`, `askRestart` and the runners' table have a copy in each. Change both or neither.
+- The runners' switches run in `prw-dev`, in `board-window/src/control/`, as `prw-dev run <name>`. They are `pause`, `resume`, `pause-at`, `status`, `start-<runner>`, `start-tests`, `stop-<runner>`, `stop-tests`, `stop-errors`, `unwatch`, `start`, `boot`, `restart`, `restart-wait`, `stop`, `stop-all` and `stop-wait`. A devboard press runs them in the window's own process. Only the health loop is still node's (`runner/ts/control.ts`). The tmux commands of the runners, `setHold`, `askRestart` and the runners' table have a copy in each. Change both or neither.
 - `run-queue.sh usage` (the plain run, `--series`, `--figures`, `--gate`, `--session`, `--since`, `--calibrate`) is Rust's (`board-window/src/cmds/usage/`); its cache is `usage/usage-cache.json` (not in git).
 - `state/git-hooks/`: the four git hooks, links to `board-window/target/release/dev-git-hook` (`src/githooks.rs`: commit-msg, pre-commit, pre-push, post-merge: runs the "Live after dev/setup.sh <parts>" parts of pulled commits, in the main checkout only, output in `state/live-after.log`), made by `dev/setup.sh githooks` (`prw-dev run git-hooks`), which sets core.hooksPath there for every worktree.
 - The dev session's hooks: the guard, `board-window/target/release/dev-guard` (`src/guard.rs`; list its rules with
@@ -350,9 +350,9 @@ each fix is its own commit, and a commit whose tests still fail goes back to be 
 ## Stop and Start (2026-10-07)
 
 The maintainer: "a [ Stop ] button, which would also be a graceful shutdown of all devboard operations and sessions,
-different from pause". The board's Stop (`run-queue.sh stop-all now|after`, `runner/ts/stop.ts`; `specs/stop-start.md`)
+different from pause". The board's Stop (`run-queue.sh stop-all now|after`, `board-window/src/control/stop.rs`; `specs/stop-start.md`)
 ends every loop and runner session (`run-queue.sh stop` is the same Stop, after the current items); Start (`run-queue.sh start`) starts everything again, and interrupted items build
-again from scratch. Kept: the queues, the inbox, the logs, the branches. Never touched: your own sessions. Stop now asks first, in a dialog that names the sessions it ends.
+again from scratch. Kept: the queues, the inbox, the logs, the branches. Never touched: your own sessions. Stop now asks first, in a dialog that names the sessions it ends. It ends the Refactor lane's second builder too, and keeps its two work folders.
 
 ## The Refactor runner (was the Rust runner until 2026-11-08)
 

@@ -4,9 +4,8 @@
 // than the record says (a crashed session leaves its record, and its pid may go to another program). "runner" in place
 // of the id is a runner's session, which keeps no record: ended while a claude runs by that pid. Twin of
 // runner/ts/tools/endsession.mjs and endsession.ts. One line each: ended N, gone N or failed N: <why>.
-use crate::reader::procs::etime_secs;
+use crate::reader::procs::run_of;
 use serde_json::Value;
-use std::process::Command;
 
 const SLACK: f64 = 60.0; // seconds: the process starts a little before it writes its record
 const RUNNER: &str = "runner"; // in place of a session id: the devboard's End on a runner's session
@@ -21,10 +20,8 @@ fn is_claude(command: &str) -> bool {
 
 /// For how many seconds the claude process `pid` has run; none when no claude runs by that pid
 fn claude_for(pid: &str) -> Option<u64> {
-    let out = Command::new("/bin/ps").args(["-o", "etime=,command=", "-p", pid]).output().ok()?;
-    let text = String::from_utf8_lossy(&out.stdout);
-    let (etime, command) = text.trim().split_once(' ').unwrap_or((text.trim(), ""));
-    is_claude(command).then(|| etime_secs(etime))
+    let (ran, command) = run_of(pid)?;
+    is_claude(&command).then_some(ran)
 }
 
 /// The session record of `pid`; an empty one when none or half written

@@ -15,9 +15,6 @@ const names = (dir) => {                            // the files in <dir>, in na
   }
 }
 
-// The pid files the runners' sessions wrote while they run: sessions/<answer>.pid
-export const pidFiles = (t) => names(join(t, 'sessions')).filter((n) => n.endsWith('.pid')).map((n) => join(t, 'sessions', n))
-
 // That process ended (SIGTERM, as bash's kill); one gone already is no trouble
 export const end = (pid) => {
   try {

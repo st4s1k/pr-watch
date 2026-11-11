@@ -3,7 +3,7 @@
 // it does (<lock>/for: "the bug runner: release v1.154.3"). A holder that is gone lets go. One that waits says once in
 // queue.log what for, and nothing more until it has the lock unless another took it meanwhile (the maintainer,
 // 2026-10-12, on a runner that waited and said nothing: "would be nice to know why"). While stopping now none is
-// taken: a step under way finishes, then the stop ends everything (stop.ts). Pure: the lock's world comes in as a
+// taken: a step under way finishes, then the stop ends everything (board-window/src/control/stop.rs). Pure: the lock's world comes in as a
 // LockWorld, the real one in lockworld.mjs.
 import { stopsNow, type WaitsWorld } from './waits.ts'
 

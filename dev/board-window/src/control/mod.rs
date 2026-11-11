@@ -1,6 +1,6 @@
-// The runners' switches, in Rust (part 5, first and second slice, of the dev tools' move): `prw-dev run <name>` for pause, resume,
-// pause-at, status, start-<runner>, start-tests, stop-<runner>, stop-tests, stop-errors, unwatch, and the starts: start, boot,
-// restart and restart-wait (start.rs, restart.rs). stop, stop-all and stop-wait are node's until the third slice. They are the twins of runner/ts/control.ts's
+// The runners' switches, in Rust (part 5, first to third slice, of the dev tools' move): `prw-dev run <name>` for pause, resume,
+// pause-at, status, start-<runner>, start-tests, stop-<runner>, stop-tests, stop-errors, unwatch, the starts: start, boot,
+// restart and restart-wait (start.rs, restart.rs), and the Stop: stop, stop-all and stop-wait (stop.rs). They are the twins of runner/ts/control.ts's
 // functions, with the same words, the same files and the same lock (state/holds.json, as node's `setHold`: holds.rs). A press of
 // the devboard runs them in the window's own process. The tmux commands of the runners (runners.rs), `setHold` and the runners'
 // table have two copies until part 7: change both or neither (node's twins are in runner/ts/control.ts).
@@ -10,18 +10,21 @@ pub mod restart;
 pub mod runners;
 pub mod start;
 pub mod status;
+mod stop;
+pub mod stopworld;
 
 use crate::cmds::files;
 use crate::cmds::told::{self, Told};
 use crate::reader::doctors::LANES;
+pub use stopworld::Ends;
 use jiff::Zoned;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// The names this module runs
-pub const NAMES: [&str; 21] = [
+pub const NAMES: [&str; 24] = [
     "pause", "resume", "pause-at", "status", "start-queue", "start-bugs", "start-testfix", "start-tools", "start-refactor", "start-tests",
-    "stop-bugs", "stop-testfix", "stop-tools", "stop-refactor", "stop-tests", "stop-errors", "unwatch", "start", "boot", "restart", "restart-wait",
+    "stop-bugs", "stop-testfix", "stop-tools", "stop-refactor", "stop-tests", "stop-errors", "unwatch", "start", "boot", "restart", "restart-wait", "stop", "stop-all", "stop-wait",
 ];
 
 /// How many words each name takes after it: fewest and most (its usage's <needed> and [not needed] words)
@@ -30,6 +33,7 @@ fn words_of(name: &str) -> (&'static str, usize, usize) {
         "pause" | "resume" => ("[queue|bugs|testfix|tools|refactor|tests]", 0, 1),
         "pause-at" => ("<queue|bugs|testfix|tools|refactor> [<title>]", 1, 2),
         "start" => ("[sha]", 0, 1),
+        "stop-all" => ("<now|after>", 1, 1),
         _ => ("", 0, 0),
     }
 }
@@ -66,6 +70,7 @@ impl Tmux for RealTmux {
 pub struct World<'a> {
     pub tools: &'a Path,
     pub tmux: &'a dyn Tmux,
+    pub ends: &'a dyn Ends, // the processes, the sessions, git and origin, for Stop
     pub end: &'a dyn Fn(i32),
     pub sleep: &'a dyn Fn(u64),            // seconds
     pub running: &'a dyn Fn(&str) -> bool, // a process whose command line matches runs (pgrep -f)
@@ -158,6 +163,9 @@ pub fn run_on(w: &World, args: &[String]) -> Told {
         "boot" => start::boot(w),
         "restart" => restart::restart(w),
         "restart-wait" => restart::restart_wait(w),
+        "stop" => stop::stop_all(w, "after"),
+        "stop-all" => stop::stop_all(w, first),
+        "stop-wait" => stop::stop_wait(w),
         "start-tests" => runners::start_tests(w),
         "stop-tests" | "stop-errors" | "unwatch" => runners::turn_off(w, name),
         n if n.starts_with("start-") => runners::start_one(w, n),
@@ -181,7 +189,7 @@ pub fn main(tools: &Path, args: &[String], board: bool) -> Told {
         // SAFETY: SIGTERM to a pid a runner's session wrote, as bash's kill; one gone already is no trouble
         unsafe { libc::kill(pid, libc::SIGTERM) };
     };
-    run_on(&World { tools, tmux: &RealTmux, end: &end, sleep: &sleep, running: &pgrep, now: Zoned::now(), board }, args)
+    run_on(&World { tools, tmux: &RealTmux, ends: &stopworld::RealEnds { tools }, end: &end, sleep: &sleep, running: &pgrep, now: Zoned::now(), board }, args)
 }
 
 /// The words of a press of the devboard: stdout when it ended well, else the words as the error

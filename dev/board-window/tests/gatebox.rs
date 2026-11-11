@@ -204,7 +204,10 @@ fn the_line_under_the_dropdown_follows_each_pick() {
     ];
     for (mode, want) in lines {
         let mut r = read_in(mode);
-        common::usage(&mut r, |u| (u.gate.budget, u.held) = (40.0, false)); // the budget the gate holds while it is the choice
+        common::usage(&mut r, |u| {
+            (u.gate.budget, u.held) = (40.0, false); // the budget the gate holds while it is the choice
+            u.pieces = vec![prw_dev::reader::usage::Piece { at: "2026-10-29T07:00:00".into(), y0: 6.6, per_day: 5.04 }]; // 4 days to the reset
+        });
         let h = running(r, &Recorder::new(), WIDE);
         for words in want {
             let near: Vec<_> = said(&h).into_iter().filter(|w| w.starts_with("Builds") || w.contains("under it") || w.contains("over it")).collect();
@@ -249,4 +252,15 @@ fn a_number_gate_json_holds_wrongly_is_red_at_its_control_and_a_mode_it_does_not
     let (row, under) = (words.iter().find(|x| x.words == points).unwrap(), words.iter().find(|x| x.words == mode).unwrap());
     assert!(under.rect.center().y < row.rect.center().y, "the mode's reason is above the rows");
     assert!(words.iter().any(|x| x.words.starts_with("Ahead at most")), "the row still has its label");
+}
+
+#[test]
+fn the_daily_sentence_says_the_room_of_the_lines_last_piece() {
+    let mut r = read_in("auto-daily");
+    common::usage(&mut r, |u| {
+        u.pieces = vec![prw_dev::reader::usage::Piece { at: "2026-10-29T07:00:00".into(), y0: 6.6, per_day: 5.04 }]; // 4 days to the reset
+    });
+    let h = running(r, &Recorder::new(), WIDE);
+    let near: Vec<_> = said(&h).into_iter().filter(|w| w.starts_with("You use")).collect();
+    assert!(says(&h, "You use about 8.0 % a work day, and 0 % stays yours. Builds get 20 % until Mon 07:00, evenly."), "said {near:?}");
 }

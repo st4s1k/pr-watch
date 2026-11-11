@@ -5797,6 +5797,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   the mockup, "short is not anoter alternative for jira, forget slack jira, just copy the formatted text, short/long
   variants, there's no jira in this concept". Before that, 11:21: "I'd rather not see them at all honestly, I wanna
   see the message formatted as it will be sent", so the row has no part labels (Why, Case, Rule 1).
+  Then (2026-11-11 11:43): the user can turn a blocking question into a note on its row. The session then goes on
+  with its pick. The decision is the user's own and needs no link. The message stays to copy as an FYI. A session
+  raises a note, not a blocking question, when the code already does what the ticket asks. An answered row's head
+  says "Answered", not "Blocks the build". Why: on API-5443 the two columns existed since V20260914, and the
+  maintainer had to pass their own decision as "their answer" with a Slack link: "if it's already there, should there
+  even be a question?", "need a way to do similar things in the app", "cause it currently blocks the build". Yes to
+  [question-chat-4], [question-chat-5] and [answer-box-look-10] at 11:43.
 - **A story keeps its decisions, and the review reads them: the newest wins.** Each answer to a question for others,
   and each agreement added on My tickets with its link (Add a decision), is kept on the story
   (`bin/tickets/decisions.py`). The private review reads them as it reads the ticket; their print rides with the

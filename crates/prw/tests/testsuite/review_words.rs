@@ -1,5 +1,5 @@
 //! Review words: what the review says on the debate of a finding and on a report, as `prw` runs with the fake gh and the
-//! fake claude. The gaps of the parity check are in `reviews/private` and `reviews/threads`; these are their edges.
+//! fake claude (ui/mineitems/mineitems.js and ui/mineopen/mineopen.js show a finding's Already there tag). The gaps of the parity check are in `reviews/private` and `reviews/threads`; these are their edges.
 use crate::common;
 use crate::common::fixworld::{at, item_state, told, B};
 use crate::common::privateworld as private;
@@ -126,4 +126,55 @@ fn a_recheck_writes_only_the_rows_its_change_touches_and_the_others_stay() {
         review["acs_from"], "Acceptance criteria",
         "a recheck never renames the heading"
     );
+}
+
+/// Ends a pass with the findings given and answers its end line and the card.
+fn pass_with(findings: Vec<serde_json::Value>) -> (String, serde_json::Value) {
+    let (w, remote) = private::world();
+    let (_, file) = private::begin(&w, private::T1);
+    let end = private::finish(&w, &file, &remote.head, json!({"findings": findings}));
+    assert_eq!(end.code, 0, "{}", end.err);
+    (end.out, private::card(&w, private::T1))
+}
+
+fn point_one(card: &serde_json::Value) -> Vec<serde_json::Value> {
+    card["ready"]["missing"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|one| one["point"] == 1)
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn a_finding_already_there_holds_no_ready_to_merge() {
+    let (out, card) = pass_with(vec![private::finding("Old", json!({"existing": true}))]);
+    assert!(out.contains("0 open finding(s)"), "{out}");
+    assert_eq!(card["review"]["findings"][0]["existing"], true, "{card:#}");
+    assert!(point_one(&card).is_empty(), "{card:#}");
+    assert!(
+        !card["merge"].to_string().contains("open finding"),
+        "{card:#}"
+    );
+}
+
+#[test]
+fn a_finding_on_a_changed_line_holds_ready_to_merge() {
+    let (out, card) = pass_with(vec![private::finding("New", json!({}))]);
+    assert!(out.contains("1 open finding(s)"), "{out}");
+    assert_eq!(point_one(&card).len(), 1, "{card:#}");
+}
+
+#[test]
+fn one_of_each_holds_for_the_changed_one_only() {
+    let (out, card) = pass_with(vec![
+        private::finding("Old", json!({"existing": true})),
+        private::finding("New", json!({"line": 2})),
+    ]);
+    assert!(out.contains("1 open finding(s)"), "{out}");
+    let held = point_one(&card);
+    assert_eq!(held.len(), 1, "{card:#}");
+    assert_eq!(held[0]["n"], 1, "{card:#}");
+    assert_eq!(card["review"]["findings"].as_array().unwrap().len(), 2);
 }

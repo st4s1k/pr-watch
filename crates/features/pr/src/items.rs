@@ -88,11 +88,27 @@ pub const OPEN_FINDING: [&str; 5] = ["open", "asked", "agreed", "fixed_locally",
 
 /// How many findings of the PR (items of kind finding) still wait for a fix.
 pub fn open_findings(ctx: &Ctx, pr: &str) -> Result<u32, Failure> {
-    let open = list(ctx, pr)?
-        .iter()
-        .filter(|row| row.kind == "finding" && OPEN_FINDING.contains(&row.state.as_str()))
-        .count();
-    Ok(u32::try_from(open).unwrap_or(u32::MAX))
+    let mut open = 0u32;
+    for row in list(ctx, pr)? {
+        if row.kind == "finding"
+            && OPEN_FINDING.contains(&row.state.as_str())
+            && !ctx.existing(pr, &row.item)
+        {
+            open += 1;
+        }
+    }
+    Ok(open)
+}
+
+impl Ctx<'_> {
+    /// Whether the finding is on a line the PR did not change (Already there): it holds nothing.
+    pub fn existing(&self, pr: &str, id: &str) -> bool {
+        keep::note_get(self.conn, DETAIL, &format!("{pr}/{id}"))
+            .ok()
+            .flatten()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .is_some_and(|detail| detail["existing"] == true)
+    }
 }
 
 /// The PR ended: its open items are done.

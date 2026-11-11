@@ -31,6 +31,9 @@ pub struct Found {
     pub severity: String,
     /// The criterion of the ticket it is about, when it is about one.
     pub ac: String,
+    /// The finding is on a line the PR did not change: shown as Already there, it holds no approval and no merge.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub existing: bool,
     /// The id of the earlier finding that is still there.
     #[serde(skip_serializing)]
     pub earlier: String,

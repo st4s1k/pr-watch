@@ -26,7 +26,7 @@ const mineItems = (() => {
 
   const finding = (pr, f) => ({kind: "finding", id: String(f.id), ref: String(f.id), mark: MARK[f.severity] || "minor",
     severity: f.severity || "", title: titleOf(f), fresh: !!pr.review.previousHead && f.since === "new",
-    where: f.where || at(f.file, f.line) || "the PR", call: !f.mark && findingsUi.isCall(pr, f), word: f.mark || "", item: f});
+    where: f.where || at(f.file, f.line) || "the PR", call: !f.mark && findingsUi.isCall(pr, f), word: f.mark || "", existing: !!f.existing, item: f});
   const NO_LINE = {conversation: "conversation", review: "a review"};   // a comment on no line: where it is
   const comment = t => {
     const words = t.words || firstLine((t.comments[0] || {}).text);   // the row shows "lena: words"; the title keeps the quotes for a screen reader

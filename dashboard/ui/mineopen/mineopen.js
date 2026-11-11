@@ -46,7 +46,7 @@ const mineGroups = (() => {
       + (i.link ? ` <a class="molink" href="${esc(i.link.url)}" target="_blank" rel="noopener">${esc(i.link.text)}</a>` : "");
     const state = i.word || (i.clock || {}).text || i.where;
     return `<div class="moitem${i.word ? " settled" : ""}" data-moitem="${esc(id)}"><div class="morow">${mark(i)}`
-      + `<span class="motext">${title}${i.fresh ? '<span class="monew">new</span>' : ""}</span>`
+      + `<span class="motext">${title}${i.fresh ? '<span class="monew">new</span>' : ""}${i.existing ? '<span class="monew">Already there</span>' : ""}</span>`
       + (right ?? `<span class="mostate${i.clock ? ` ${i.clock.tone}` : ""}">${ownerUi.ticking(esc(state), (i.clock || {}).since)}</span>`)
       + (body ? `<button type="button" class="moopen" aria-expanded="${open}" aria-label="${esc(`${i.ref} ${i.title}`)}">${caretUi.html(open)}</button>` : "<span></span>") + "</div>"   // nothing to open: an empty cell
       + `<div class="mobody"${open ? "" : " hidden"}>${body ? body(pr, i, v) : ""}</div></div>`;

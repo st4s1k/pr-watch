@@ -195,6 +195,8 @@ under the switches.
 - **Approve again**, on a card whose review left findings that stand and dropped your approval of that commit. An
   amber line says so: "Your approval of 2150000 was dropped by this review: its findings stand". It posts your
   approval at that commit, only when you press it. A new push takes it away, and so does an approval of yours there.
+- **Already there**, a tag on a finding of the review that sits on a line the PR did not change: it holds neither
+  Ready to merge nor your approval.
 - **Next ›**, on the first card of Ready for your approval (or of Your turn), and on a card a notification opened:
   takes you through the PRs that wait for you, one at a time. With one PR waiting there is no round: no Next and no
   "1 of 1". The order is Ready for your approval, then Your turn,

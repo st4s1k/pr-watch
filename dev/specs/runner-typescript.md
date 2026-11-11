@@ -126,8 +126,8 @@ state with the board.
    Done 2026-10-07: run-queue.sh and runner/tools-runner.sh hand their arguments to `runner/ts/cli.mjs`
    (`runner/ts.sh`'s `run_node`; bash stays node's parent, so the board still finds `run-queue.sh <command>` and
    `tools-runner.sh loop` in ps); with no arguments run-queue.sh prints its help (exit 2). run-queue.sh's
-   commands are `runner/ts/commands.mjs`: the switches (start, start-tools, stop, stop-bugs, stop-tools, pause and
-   resume [queue|bugs|tools], status, stop-tests, stop-errors, unwatch: `runner/ts/control.ts`, `controlworld.mjs`; tmux in `tmux.mjs`),
+   commands are `runner/ts/commands.mjs`: the switches (start, boot, stop: `runner/ts/control.ts`, `controlworld.mjs`; tmux in `tmux.mjs`;
+   pause, resume, pause-at, status, start-<runner>, stop-<runner>, stop-tests, stop-errors and unwatch are Rust's now: `board-window/src/control/`),
    the restart (`restart.ts`), Stop and Start (`stop.ts`, `stopworld.mjs`), the watchdog (`watchdog.ts`,
    `watchworld.mjs`), the health loop, the loops (tests, errors, loop: the tools runner's with LANE=tools), the
    shipping by hand (ship, park, push) and the fix session by hand (`fix.ts`). The parts alone stay for a hand run

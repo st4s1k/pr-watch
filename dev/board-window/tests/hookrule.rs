@@ -55,7 +55,7 @@ fn a_program_with_the_hooks_runs_them_without_a_build() {
 #[test]
 fn a_name_handed_back_is_refused_with_75_and_never_sent_to_node() {
     let (tools, home) = world("back", "exit 2");
-    for word in ["tools-flight", "live"] {
+    for word in ["tools-flight", "live", "pause", "start-bugs"] {
         let out = Command::new("/bin/bash").arg(tools.join("run-queue.sh")).arg(word).env("HOME", &home).env("PRW_DEV_RUN", "1").output().unwrap();
         assert_eq!(out.status.code(), Some(75), "{word}");
         assert!(String::from_utf8_lossy(&out.stderr).contains(&format!("no {word} yet")), "{word}: {}", String::from_utf8_lossy(&out.stderr));

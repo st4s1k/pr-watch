@@ -8,7 +8,9 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { programOf } from './boardread.mjs'
 
-export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight', 'live', 'queuedir', 'queue-add', 'unpark', 'inbox-take', 'target-sweep', 'test-sweep'])
+export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight', 'live', 'queuedir', 'queue-add', 'unpark', 'inbox-take', 'target-sweep', 'test-sweep',
+  // the runners' switches (board-window/src/control/)
+  'pause', 'resume', 'pause-at', 'status', 'start-queue', 'start-bugs', 'start-testfix', 'start-tools', 'start-refactor', 'start-tests', 'stop-bugs', 'stop-testfix', 'stop-tools', 'stop-refactor', 'stop-tests', 'stop-errors', 'unwatch'])
 
 // The verbs of `groom` and `docsweep` that run in Rust; the ones that start a session (groom sweep, groom <queues|tools>, docsweep run,
 // docsweep start) stay here until parts 5 and 6

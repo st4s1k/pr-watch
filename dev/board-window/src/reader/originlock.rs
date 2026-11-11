@@ -12,12 +12,17 @@ const FREE: f64 = 1800.0;
 /// The file as the runner writes it: who holds the lock and since when (UTC), whether it is this Mac's, whether the last take or
 /// renewal did not reach origin, and when it was renewed (seconds since 1970)
 #[derive(Deserialize)]
-struct LockFile {
-    host: String,
-    since: String,
-    mine: bool,
-    offline: bool,
+pub(crate) struct LockFile {
+    pub(crate) host: String,
+    pub(crate) since: String,
+    pub(crate) mine: bool,
+    pub(crate) offline: bool,
     renewed: f64,
+}
+
+/// The file's text as read: none when there is none, it is no JSON or it holds no lock (run-queue.sh status says it so)
+pub(crate) fn file(text: &str) -> Option<LockFile> {
+    serde_json::from_str::<Option<LockFile>>(text).ok().flatten()
 }
 
 /// Which Mac builds

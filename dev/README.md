@@ -84,6 +84,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   Python left and its tests, the runner's tests, the window's tests, the strings.
 - `board-window/`: the dev board's window, a Rust crate (egui), never shipped; it reads the board itself (`src/reader/`) and is
   also `/progress`, `run-queue.sh progress` (`prw-dev progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`, and its app icon is `board-window/assets/devboard-app-icon.png`.
+- The runners' switches run in `prw-dev`, in `board-window/src/control/`, as `prw-dev run <name>`. They are `pause`, `resume`, `pause-at`, `status`, `start-<runner>`, `start-tests`, `stop-<runner>`, `stop-tests`, `stop-errors` and `unwatch`. A devboard press runs them in the window's own process. `start`, `boot`, `stop`, `restart` and the health loop are still node's (`runner/ts/control.ts`, `stop.ts`, `restart.ts`). The tmux commands of the runners, `setHold` and the runners' table have a copy in each. Change both or neither.
 - `run-queue.sh usage` (the plain run, `--series`, `--figures`, `--gate`, `--session`, `--since`, `--calibrate`) is Rust's (`board-window/src/cmds/usage/`); its cache is `usage/usage-cache.json` (not in git).
 - `state/git-hooks/`: the four git hooks, links to `board-window/target/release/dev-git-hook` (`src/githooks.rs`: commit-msg, pre-commit, pre-push, post-merge: runs the "Live after dev/setup.sh <parts>" parts of pulled commits, in the main checkout only, output in `state/live-after.log`), made by `dev/setup.sh githooks` (`prw-dev run git-hooks`), which sets core.hooksPath there for every worktree.
 - The dev session's hooks: the guard, `board-window/target/release/dev-guard` (`src/guard.rs`; list its rules with
@@ -174,9 +175,10 @@ parks and the queue goes on. Shipping never waits for the full suite.
 - Held (2026-10-27, the maintainer: "one writer keeps it all, one reader answers held, by whom, why"): a runner is
   paused (by you, stops now, goes on at Resume), stopped (by you after its item, or by a rule: a restart on new code)
   or waiting (by a rule, with its words: the usage gate, the health check, Bugs first, the Mac asleep, the login, a loop
-  switched off). They live in `state/holds.json`, written by `runner/ts/control.ts` only; `held(lane)` in
+  switched off). They live in `state/holds.json`, written under one lock by `set_hold` in
+  `board-window/src/control/holds.rs` and its node twin `setHold` in `runner/ts/control.ts`; `held(lane)` in
   `devboard/hooks/reader/holds.ts` answers "held, by whom, why" for the runners, the watchdog and the board;
-  `run-queue.sh status` prints it per lane. "Pause here" is no hold: it is a line in the lane's queue (the lane's own
+  `run-queue.sh status` (Rust, `board-window/src/control/status.rs`) prints it per lane. "Pause here" is no hold: it is a line in the lane's queue (the lane's own
   mark, `lane-<id>.json`), and the runner that reaches it waits with the reason "reached your Pause here" until the
   line is taken away (the ×) or Resume. The files of before (PAUSED, STOP, .off-…) are read for one release and moved
   into holds.json at the next `start`.

@@ -12,7 +12,7 @@ import { buildLoop } from './buildloop.ts'
 import { takeCargoLock } from './cargoworld.mjs'
 import { buildWorld } from './buildworld.mjs'
 import { partBuilt } from './partbuilt.ts'
-import { pause, pauseAt, resume, RUNNERS, startAll, startOne, startTests, status, stopAfter, turnOff, WATCHDOG } from './control.ts'
+import { RUNNERS, startAll, WATCHDOG } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
 import { errorsLoop } from './errorsloop.ts'
 import { errorsWorld } from './errorsworld.mjs'
@@ -124,28 +124,8 @@ export const COMMANDS = {
       takeLaneIds()
       startAll(control(), '')
     }),
-  'start-queue': by("the feature runner alone runs (the board's Start on its row); the others stay as they are.",
-    () => startOne(control(), 'start-queue')),
-  'start-bugs': by("the bug runner alone runs (the board's Start on its row); the others stay as they are.",
-    () => startOne(control(), 'start-bugs')),
-  'start-testfix': by("the tests runner alone runs (the board's Start on its row); the others stay as they are.",
-    () => startOne(control(), 'start-testfix')),
-  'start-tools': by("the tools runner alone runs (the board's Start on its row); the others stay as they are.",
-    () => startOne(control(), 'start-tools')),
-  'start-refactor': by("the Refactor runner alone runs (the board's Start on its row); the others stay as they are.",
-    () => startOne(control(), 'start-refactor')),
-  'start-tests': by("the tests job runs, whatever turned it off (the board's Start on its card).",
-    () => startTests(control())),
   stop: by('Stop after the current items: every loop finishes its item, then everything ends (the board\'s Stop after).',
     () => stopAll(stopWorld(f), 'after')),
-  'stop-bugs': by('the bug runner stops after the item it runs now.',
-    () => stopAfter(control(), 'stop-bugs')),
-  'stop-testfix': by('the tests runner stops after the item it runs now.',
-    () => stopAfter(control(), 'stop-testfix')),
-  'stop-tools': by('the tools runner stops after the item it runs now.',
-    () => stopAfter(control(), 'stop-tools')),
-  'stop-refactor': by('the Refactor runner stops after the item it runs now.',
-    () => stopAfter(control(), 'stop-refactor')),
   'stop-all': { args: '<now|after>',
     help: "the board's Stop. now: no session or push starts, a push under way finishes, then every loop and runner session ends.\nafter: each loop ends after its item. start starts them all again.",
     run: ([how]) => stopAll(stopWorld(f), how) },
@@ -155,15 +135,6 @@ export const COMMANDS = {
     () => restart(control())),
   'restart-wait': by('the end of restart, run in tmux pr-watch-restart: waits for each runner to end, then starts it again.',
     () => restartWait(control())),
-  pause: { args: '[queue|bugs|testfix|tools|refactor|tests]',
-    help: 'the Claude sessions stop now and go on at resume; suites and pushes go on.\nWith a runner: that runner only. tests: the suite running now ends, the newest release is tested at resume.',
-    run: ([lane = '']) => pause(control(), lane) },   // no runner: all of them
-  resume: { args: '[queue|bugs|testfix|tools|refactor|tests]',
-    help: 'pause undone: the sessions go on where they were. A runner paused on its own stays so until its own resume.',
-    run: ([lane = '']) => resume(control(), lane) },
-  'pause-at': { args: '<queue|bugs|testfix|tools|refactor> [<title>]',
-    help: "that runner pauses before the item <title>; no title takes the mark away (the board's ‖).",
-    run: ([lane = '', ...title]) => pauseAt(control(), lane, title.join(' ')) },
   vip: { args: '<queue|bugs|testfix|tools|refactor> <item name or title start>',
     help: 'mark an item VIP: it builds first in its lane, in the order marked, past the usage gate and the Bugs wait only.\nPause, Pause here and Stop still hold it (runner/ts/vip.ts).',
     run: ([lane = '', ...start]) =>
@@ -174,8 +145,6 @@ export const COMMANDS = {
       unvip({ ...control(), items: (folder) => queuedir.items(folder) }, lane, start.join(' ')) },
   'health-loop': by("the health loop: state/health.json every 30 s, the lock on origin renewed, the logs' daily step. start starts it.",
     health),
-  status: by("what runs, the tests job's state, who holds the lock on origin, and the log's last lines.",
-    () => status(control())),
   // the answer file: the ship beside the next build (buildworld.mjs), so a session that started is not run again; the
   // title: its item's as its build started, so a park finds the item
   ship: { args: '<sha> [answer file] [title]',
@@ -213,17 +182,11 @@ export const COMMANDS = {
       const w = testsWorld(f)
       return untilStop(w, 'the tests job', 'tests: stopped by you', () => testsJob(w))
     }),
-  'stop-tests': by('end the tests job (start starts it); the watchdog leaves it off.',
-    () => turnOff(control(), 'stop-tests')),
   errors: by("the errors loop: PR Watch's new error records triaged by one short session per batch (state/errors.json). start starts it.",
     () => {
       const w = errorsWorld({ ...f, tag: 'errors: ' })
       return untilStop(w, 'the errors loop', 'stopped by you', () => errorsLoop(w))
     }),
-  'stop-errors': by('end the errors loop (start starts it).',
-    () => turnOff(control(), 'stop-errors')),
-  unwatch: by('end the watchdog (start starts it), e.g. before working on a stopped runner by hand.',
-    () => turnOff(control(), 'unwatch')),
   'queue-bugs': { args: '<tag> <suite log>',
     help: 'each failed test in the suite log is queued for the tests runner (an S · bug item), unless one is queued already.',
     run: ([tag, log]) => {

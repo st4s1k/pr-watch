@@ -31,18 +31,18 @@ case "$1" in gate-set|lane-mark|endsession|set-setting|api-credit|antigravity|pr
     echo "prw-dev has no $1 yet: build it (dev/setup.sh board)" >&2; exit 75
   fi ;;
 esac
-# `queuedir`, `queue-add`, `unpark`, `inbox-take`, `target-sweep` and `test-sweep` run in Rust too (`prw-dev run <name> ...`); a program that lacks one hands the call back
+# `queuedir`, `queue-add`, `unpark`, `inbox-take`, `target-sweep`, `test-sweep` and the runners' switches (pause, status, start-<runner>, ...) run in Rust too (`prw-dev run <name> ...`); a program that lacks one hands the call back
 # here, and node would hand it to the program again for ever: refused with 75 (node's rusttool.mjs builds it once and asks again)
-case "$1" in queuedir|queue-add|unpark|inbox-take|target-sweep|test-sweep)
+case "$1" in queuedir|queue-add|unpark|inbox-take|target-sweep|test-sweep|pause|resume|pause-at|status|start-queue|start-bugs|start-testfix|start-tools|start-refactor|start-tests|stop-bugs|stop-testfix|stop-tools|stop-refactor|stop-tests|stop-errors|unwatch)
   if [ -n "${PRW_DEV_RUN:-}" ]; then
-    echo "prw-dev has no $1 ${2:-} yet: build it (dev/setup.sh board)" >&2; exit 75
+    echo "prw-dev has no $1${2:+ $2} yet: build it (dev/setup.sh board)" >&2; exit 75
   fi ;;
 esac
 # `groom` and `docsweep` run in Rust for their list and record verbs; the verbs that start a session (groom sweep, groom <queues|tools>,
 # docsweep run, docsweep start) stay node's until parts 5 and 6, so only these ten are refused when handed back
 case "$1:${2:-}" in groom:turn|groom:begin|groom:drop|groom:move|groom:words|groom:summary|docsweep:begin|docsweep:drift|docsweep:picture|docsweep:queue)
   if [ -n "${PRW_DEV_RUN:-}" ]; then
-    echo "prw-dev has no $1 ${2:-} yet: build it (dev/setup.sh board)" >&2; exit 75
+    echo "prw-dev has no $1${2:+ $2} yet: build it (dev/setup.sh board)" >&2; exit 75
   fi ;;
 esac
 unset PRW_DEV_RUN                   # it marks one hand-back only: nothing below this line inherits it

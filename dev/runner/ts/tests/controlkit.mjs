@@ -4,8 +4,8 @@ import { holdsRead } from '../../../devboard/hooks/reader/holds.ts'
 import { laneName } from '../../../devboard/hooks/reader/lanestate.ts'
 import { laneBy } from '../../../devboard/hooks/reader/lanetable.ts'
 
-// <alive>: the tmux sessions that run; <files>: state/'s files and their text; pidsOf: the runners' sessions' pids,
-// laneOf: the runner each one's own Pause holds; <marks>: the lanes' marks, { runner: { seen: '…' } } (lanestate.ts).
+// <alive>: the tmux sessions that run; <files>: state/'s files and their text; <marks>: the lanes' marks, { runner: { seen: '…' } }
+// (lanestate.ts).
 export function controlWorld({ alive = [], files = {}, marks = {}, board = false, now = new Date(2026, 9, 7, 18, 2, 0) } = {}) {
   const w = {
     t: '/t',
@@ -13,7 +13,7 @@ export function controlWorld({ alive = [], files = {}, marks = {}, board = false
     tmux: new Set(alive),
     files: new Map(Object.entries(files)),
     lanes: new Map(Object.entries(marks).map(([key, kinds]) => [laneName(key), { ...kinds }])),
-    started: [], killed: [], said: [], printed: [], slept: [], ended: [], pidsOf: [], laneOf: {},
+    started: [], killed: [], said: [], printed: [], slept: [], ended: [],
     has: (name) => w.tmux.has(name),
     start: (name, command) => {
       w.started.push(`${name} ${command}`)
@@ -37,15 +37,11 @@ export function controlWorld({ alive = [], files = {}, marks = {}, board = false
       change(record)
       w.files.set(name, JSON.stringify(record))
     },
-    markHere: (lane, title) => w.setLaneMark(lane, 'pause-here', title),
     append: (name, line) => w.files.set(name, (w.files.get(name) ?? '') + line + '\n'),
     laneMark: (key, kind) => w.lanes.get(laneName(key))?.[kind] ?? '',
     setLaneMark: (key, kind, text) => w.lanes.set(laneName(key), { ...w.lanes.get(laneName(key)), [kind]: text }),
-    forgetSeen: () => w.lanes.forEach((kinds) => delete kinds.seen),
     named: (start) => [...w.files.keys()].filter((n) => n.startsWith(start)).sort((a, b) => Number(a > b) - Number(a < b)),
-    pids: (lane = '') => w.pidsOf.filter((pid) => !lane || w.laneOf[pid] === lane),   // laneOf: each pid's runner
     end: (pid) => w.ended.push(pid),
-    tail: (n) => ['line one', 'line two'].slice(-n),
     say: (line) => w.said.push(line),
     print: (line) => w.printed.push(line),
     now: () => now,

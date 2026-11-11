@@ -77,7 +77,8 @@ const HELP = { args: '', help: 'every command, part and tool and what it does; <
 const MOVED = { args: '', help: 'gate-set, lane-mark, endsession, set-setting, api-credit, antigravity, usage, progress, health-check, tools-flight, live,\n' +
   'overlap, groom-check, source, buildcost, limit-alert, egui-version, screenguard, session-size-reminder, changelog-merge, ratchet-merge, side-by-side,\n' +
   'queuedir (every verb of it), queue-add, unpark, inbox-take, groom (turn, begin, drop, move, words, summary),\n' +
-  'docsweep (begin, drift, picture, queue) and prw-dev run in Rust\n' +
+  'docsweep (begin, drift, picture, queue), the runners\' switches (pause, resume, pause-at, status, start-<runner>, start-tests,\n' +
+  'stop-<runner>, stop-tests, stop-errors, unwatch) and prw-dev run in Rust\n' +
   'and are not listed here: run-queue.sh forwards them to prw-dev run <command>, which says what each does.' }
 
 // Every block: the commands, the parts, the tools

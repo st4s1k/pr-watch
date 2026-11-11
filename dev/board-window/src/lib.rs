@@ -9,6 +9,7 @@ mod area;
 mod budget;
 pub mod bundle;
 pub mod cmds;
+pub mod control;
 pub mod devchat;
 pub mod pictures;
 mod checklog;

@@ -2,8 +2,6 @@
 // (tmux.mjs), the files in state/, the pids the runners' sessions wrote in sessions/, queue.log, the clock.
 import { appendFileSync, existsSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { splitLines } from '../../devboard/hooks/reader/io.ts'
-import { clearMarks, setLaneMark } from './lanestate.mjs'
 import { update } from './records.mjs'
 import { tmuxWorld } from './tmux.mjs'
 import { sleep } from './waitsworld.mjs'
@@ -19,9 +17,6 @@ const names = (dir) => {                            // the files in <dir>, in na
 
 // The pid files the runners' sessions wrote while they run: sessions/<answer>.pid
 export const pidFiles = (t) => names(join(t, 'sessions')).filter((n) => n.endsWith('.pid')).map((n) => join(t, 'sessions', n))
-
-// The runner whose own Pause holds that pid file's session: its <answer>.how's third line (session.ts)
-const pausedBy = (pidFile) => (splitLines(readText(pidFile.replace(/\.pid$/, '.how')))[2] ?? '').trim()
 
 // That process ended (SIGTERM, as bash's kill); one gone already is no trouble
 export const end = (pid) => {
@@ -46,14 +41,9 @@ export function controlWorld(f) {
     read: (name) => readText(at(name)),
     write: (name, text) => writeFileSync(at(name), text),
     update: (name, change) => update(at(name), {}, change),   // under a lock: two writers at once keep both
-    markHere: (lane, title) => setLaneMark(f.s, lane, 'pause-here', title),
     append: (name, line) => appendFileSync(at(name), line + '\n'),
     named: (start) => names(f.s).filter((n) => n.startsWith(start)),
-    forgetSeen: () => clearMarks(f.s, 'seen'),
-    pids: (lane = '') => pidFiles(f.t).filter((p) => !lane || pausedBy(p) === lane).map((p) => readText(p).trim())
-      .filter(Boolean),
     end,
-    tail: (n) => splitLines(readText(f.log)).slice(-n),
     say: sayer(f),
     print: (line) => console.log(line),
     now: () => new Date(),

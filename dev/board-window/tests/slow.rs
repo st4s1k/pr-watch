@@ -60,7 +60,7 @@ fn ten_second_stand_ins_hold_nothing() {
     fs::write(w.path().join("state/queue.log"), "2026-10-31 09:00 start: x\n").unwrap();
     live.rx.recv_timeout(Duration::from_secs(30)).expect("a second reading while the calls sleep").unwrap();
     // a press runs at once, while both calls still sleep: they have not ended when its answer is in
-    let said = Shell { tools: w.path().to_path_buf() }.run(&["pause".to_string()]).expect("the press");
+    let said = Shell { tools: w.path().to_path_buf() }.run(&["ping".to_string()]).expect("the press");
     assert!(said.contains("\"n\""), "{said}");
     assert!(!w.path().join("fetched").exists() && !w.path().join("used").exists(), "the press waited for a call");
     // no sleep is left behind for the check's left-behind test

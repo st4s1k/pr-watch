@@ -5453,6 +5453,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   that line until a line that ends the pause. Was: "gate changed: going on" ended the pause, so the mark went away at the
   groom and the VIP build while the gate was still shut. A lane's pill says "Grooming" (green, busy) while its runner
   runs a groom session. Why: the 12:03 screen, Tools lane "Idle" during the groom and no pause mark.
+  Then (2026-11-11 11:50): an idle lane's header names the item that really blocks. The read follows the needs down
+  the chain. A parked blocker that waits for the maintainer reads "Idle · waits for your answer on <item>", and the
+  row note reads "after <item> (parked)". Why: the refactor lane stood since 03:45 on parked machine-shape, and its
+  header named app-root. The maintainer had to ask "what does this wait for". "rest ok" to [refactor-wait-2] to
+  [refactor-wait-4].
 
 - **The board window's long text stays inside its card (2026-10-30).** (1) A session row on the Sessions card reads
   `>_` first, then the dot, the name, the state, the path (only the other Claude sessions have one), and End last, at
@@ -5511,6 +5516,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   the message", then "lgtm for now".
   Then (2026-10-27) a session a chat asked may post `say` in that chat while its ask is open; every chat's session
   runs on the new "Chat" model row ("A chat has its own session; it reads its card's sessions and messages them only through PR Watch", 2026-10-27).
+  Then (2026-11-11 11:50): an opened "Questions for others" row has a Chat button. It opens the ticket's chat with
+  the question named. The chat tells the session that asked, and that session asks again with
+  `prw question --replaces <id>`. The new question takes the old row's place and the old one stays kept. With the
+  session gone the chat rewrites nothing. Why: the maintainer typed a format wish into "Their answer", then asked
+  "there is no way to chat about the message?" and "need a way to do similar things in the app". "rest ok" to
+  [question-chat-1] to [question-chat-3].
 - **A part of the app with a chat gives its session the app's tools for that part; the session changes values with
   them, never the screen's controls alone (2026-10-21).** New ticket's session builds its draft with
   `pr-watch-ctl.sh ticket-draft <chat> set | body | edit | needs | show` (`bin/newticket/`): any field of Jira's create

@@ -15,6 +15,16 @@ fn is_word(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
 
+/// Whether `needle` stands in `text` with no word character just before it (`\bneedle`), and, when `whole`, none just
+/// after it either (`\bneedle\b`). Case counts: the caller lowercases.
+pub fn has_word(text: &str, needle: &str, whole: bool) -> bool {
+    text.match_indices(needle).any(|(at, _)| {
+        let before = text[..at].chars().next_back();
+        let after = text[at + needle.len()..].chars().next();
+        !before.is_some_and(is_word) && (!whole || !after.is_some_and(is_word))
+    })
+}
+
 /// The length of the ticket name that starts at `at` (ABC-12: 6), none when none starts there: an upper-case letter,
 /// at least `more` letters or digits, a dash, digits. Its end is not checked.
 fn ticket_len(chars: &[char], at: usize, more: usize) -> Option<usize> {

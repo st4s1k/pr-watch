@@ -14,7 +14,7 @@ pub struct Bullet {
     pub loose: bool,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct TodoBlock {
     pub heading: String,
     pub items: Vec<Bullet>,
@@ -51,6 +51,7 @@ pub struct Section {
     pub lines: Vec<String>,
 }
 
+#[derive(Default)]
 pub struct Work {
     pub key: String,
     pub code: String,

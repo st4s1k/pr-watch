@@ -2151,6 +2151,7 @@ dependencies = [
  "prw-core",
  "prw-jira",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

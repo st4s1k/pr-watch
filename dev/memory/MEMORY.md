@@ -21,3 +21,4 @@
 - [Job first](job-first.md) — the paid job comes first; job-session asks jump the line; no questions mid-workday; weekends quiet
 - [Plan by owner](plan-by-owner.md) — fix by who owns the action: correct, consistent, organic; no guard widening or relays
 - [Checks](checks.md) — the few rules only memory enforces; add a row when a mistake teaches one
+- [Machine always moves](machine-always-moves.md) — every state moves towards something; a stuck card is an app bug, name who moves next

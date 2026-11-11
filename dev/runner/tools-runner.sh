@@ -13,11 +13,11 @@
 # its branch kept. Runner files taken by the clone (run-queue.sh, runner/, board/,
 # the board's reader and statefiles.ts): every runner restarts after its item; the board reloads by itself.
 # Each stage in state/tools-flight.json (the board's Tools In flight), each step in queue.log ("[tools] "). It runs in
-# node: this file hands loop to runner/ts/cli.mjs with LANE=tools (runner/ts.sh's run_node): runner/ts/toolsloop.ts
-# (the loop, each item's build) and toolsworld.mjs (git, the queue's files, the session). The check, the landing and the
-# park are Rust's: `prw-dev run tools-land` (board-window/src/toolsland/), which the loop starts and waits for.
+# Rust: this file hands tools-loop to runner/ts/cli.mjs with LANE=tools (runner/ts.sh's run_node), which hands it to
+# `prw-dev run tools-loop` (board-window/src/loops/: the loop, each item's build, git, the queue's files, the session).
+# The check, the landing and the park run in the same process (board-window/src/toolsland/).
 set -u
 T=$(cd "$(dirname "$0")/.." && pwd)  # the tools root (the live folder): this file is in its runner/
 . "$T/runner/ts.sh"                 # run_node: the runner's command by node
 [ "${1:-}" = loop ] || { sed -n '2,20p' "$0"; exit 2; }
-LANE=tools run_node loop            # one item at a time until it is stopped; an empty queue waits, never stops
+LANE=tools run_node tools-loop      # one item at a time until it is stopped; an empty queue waits, never stops

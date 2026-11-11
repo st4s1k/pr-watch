@@ -88,7 +88,7 @@ pub struct Prices<'a> {
 
 /// Where an item is: in the queue, parked, later or done
 #[derive(Clone, Copy, PartialEq)]
-enum At {
+pub(crate) enum At {
     Queued,
     Parked,
     Later,
@@ -96,10 +96,10 @@ enum At {
 }
 
 /// Every item by id, in any lane and any state: its fields and where it is. A done one wins
-type Known = HashMap<String, (Item, At)>;
+pub(crate) type Known = HashMap<String, (Item, At)>;
 
 /// The items of the five lanes' folders (queued, parked, later, done), their fields only
-fn known(kept: &mut Kept, queue: &Path) -> Known {
+pub(crate) fn known(kept: &mut Kept, queue: &Path) -> Known {
     let mut all = Known::new();
     for (id, _) in &PAUSE_ROWS[..RUNNERS] {
         for (dir, at) in [("", At::Queued), ("parked/", At::Parked), ("later/", At::Later), ("done/", At::Done)] {
@@ -143,7 +143,7 @@ fn wait_words(needs: &[String], known: &Known, lane: &str, mut text_of: impl FnM
 }
 
 /// An item's text, the first of its files, when it is not done (a done item's needs are met whole)
-fn text_in(kept: &mut Kept, queue: &Path, known: &Known, id: &str) -> Option<String> {
+pub(crate) fn text_in(kept: &mut Kept, queue: &Path, known: &Known, id: &str) -> Option<String> {
     let (item, _) = known.get(id).filter(|(_, at)| *at != At::Done)?;
     kept.read(&queue.join(item.content.first()?))
 }

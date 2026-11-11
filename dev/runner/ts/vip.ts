@@ -1,8 +1,8 @@
 // VIP (the maintainer, 2026-10-27: "let it be a beautiful color [VIP] and [VIP] items ignore pause lines", "you can mark
 // more than one this way"): any number of queue items marked to build first. The two commands, `run-queue.sh vip <lane>
 // <item name or title start>` and `unvip`, are Rust's (board-window/src/queue/vip.rs): they keep state/vip-<lane>.json, a
-// list in mark order (the item's file, title, who, when). This is the loop's side. The lane's loop (buildloop.ts;
-// toolsloop.ts for tools) builds the marked items first, in the order marked, past the automatic waits only: the usage
+// list in mark order (the item's file, title, who, when). This is the loop's side. The lane's loop (buildloop.ts; the
+// tools runner's is Rust's, board-window/src/loops/) builds the marked items first, in the order marked, past the automatic waits only: the usage
 // gate and the Bugs wait. Everything set by hand still holds them: Pause, Pause here, Stop, and a red health check. A
 // mark waits for its loop to run. An item that ships (its move to done drops the mark: queuedir done), parks or leaves
 // the queue drops off the list; a build cut off (usage limit, network) keeps its mark.

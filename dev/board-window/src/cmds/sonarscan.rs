@@ -127,7 +127,7 @@ fn make_copy(repo: &Path, copy: &Path, flags: &Flags) -> Result<(), String> {
     unpack(archive, copy)
 }
 
-fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+pub(crate) fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for entry in std::fs::read_dir(from)? {
         let entry = entry?;

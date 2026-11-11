@@ -31,7 +31,9 @@ export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight'
   // cmds/docsweep/sweep.rs, cmds/queuepropose.rs)
   'groom', 'docsweep', 'queue-propose',
   // the tools runner's landing: its check, the push, the park and the clone's take of main (the eighth; board-window/src/toolsland/)
-  'tools-land'])
+  'tools-land',
+  // the tools runner's loop (the ninth; board-window/src/loops/)
+  'tools-loop'])
 
 // Whether `prw-dev run <name> ...` runs this command, every verb of it
 export const handed = (name) => RUST.has(name)

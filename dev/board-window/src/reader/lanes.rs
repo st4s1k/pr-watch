@@ -22,7 +22,7 @@ fn re(pattern: &str) -> Regex {
     Regex::new(pattern).expect("a fixed pattern")
 }
 
-static GATE_NOTE: LazyLock<Regex> = LazyLock::new(|| re(r"^Build (paused|waits for room):"));
+pub(crate) static GATE_NOTE: LazyLock<Regex> = LazyLock::new(|| re(r"^Build (paused|waits for room):"));
 static STOP: LazyLock<Regex> = LazyLock::new(|| re(r"stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on"));
 static STOP_WORDS: LazyLock<Regex> = LazyLock::new(|| re(r" stopping|no progress on|the queue is empty|stopped \(STOP"));
 static NO_RESULT: LazyLock<Regex> = LazyLock::new(|| re(r"session: no result line \(see (\S+)\)"));
@@ -126,7 +126,7 @@ pub struct GatePause {
 }
 
 /// The time a gate note names ("11:31", "Thu 14:20"), "" when it names none
-fn room_at(note: &str) -> String {
+pub(crate) fn room_at(note: &str) -> String {
     ROOM.captures(note).map_or(String::new(), |c| c[1].to_string())
 }
 

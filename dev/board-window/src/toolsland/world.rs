@@ -3,12 +3,13 @@
 // the item's worktree of it (../pr-watch-work/tools); main as GitHub has it (origin/main), pushed to under the ship lock; the
 // item's file in the queue folder (cmds/queuedir.rs); tools-flight; dev/devboard/check.sh; the land lock; a Claude session in
 // the worktree; the restart; why the clone waits (livewait.rs). Every git path it hands the pure parts is the tools' own, from
-// the tools root (git's --relative): files outside dev/ are pr-watch's, never the tools'. `drop_tree` and `part_path` have a
-// copy in node's toolsworld.mjs until the tools loop's slice: change both or neither.
+// the tools root (git's --relative): files outside dev/ are pr-watch's, never the tools'. The tools loop's world
+// (loops/toolsworld.rs) holds one of these for every landing, and makes each item's worktree with `fresh_tree`.
 use super::checkparts::run_with_rerun;
 use super::livewait;
 use super::notes::notes_to_main;
 use super::{LandWorld, Live};
+use crate::cmds::sonarscan::copy_tree;
 use crate::cmds::{queuedir, toolsflight};
 use crate::control;
 use crate::queue::git::Ran;
@@ -51,7 +52,7 @@ impl Real {
         Real { ship: Ship::at(tools, ""), cargo_lock: home.join(".cargo/prw-test.lock") }
     }
 
-    fn tree(&self) -> PathBuf {
+    pub(crate) fn tree(&self) -> PathBuf {
         self.ship.work.join(TREE)
     }
 
@@ -63,15 +64,15 @@ impl Real {
     }
 
     /// The tools in the worktree: its paths as here
-    fn in_tree(&self) -> PathBuf {
+    pub(crate) fn in_tree(&self) -> PathBuf {
         self.tree().join(self.own())
     }
 
-    fn git(&self, dir: &Path, args: &[&str]) -> Ran {
+    pub(crate) fn git(&self, dir: &Path, args: &[&str]) -> Ran {
         self.ship.q.run(dir, args, "")
     }
 
-    fn ok(&self, dir: &Path, args: &[&str]) -> bool {
+    pub(crate) fn ok(&self, dir: &Path, args: &[&str]) -> bool {
         self.git(dir, args).ok()
     }
 
@@ -80,7 +81,7 @@ impl Real {
     }
 
     /// What a command said went wrong, into queue.log as it said it
-    fn errors(&self, said: &str) {
+    pub(crate) fn errors(&self, said: &str) {
         if !said.is_empty() {
             let log = fs::OpenOptions::new().create(true).append(true).open(self.ship.state("queue.log"));
             let _ = log.map(|mut log| log.write_all(said.as_bytes()));
@@ -88,10 +89,31 @@ impl Real {
     }
 
     /// That git, its errors in queue.log
-    fn logged(&self, dir: &Path, args: &[&str]) -> bool {
+    pub(crate) fn logged(&self, dir: &Path, args: &[&str]) -> bool {
         let ran = self.git(dir, args);
         self.errors(&ran.stderr);
         ran.ok()
+    }
+
+    pub fn branch_exists(&self, branch: &str) -> bool {
+        self.ok(&self.ship.q.repo, &["rev-parse", "-q", "--verify", &format!("refs/heads/{branch}")])
+    }
+
+    /// A new worktree of the repo on the new `branch`, at main as GitHub has it now; false when git cannot make it (why: in
+    /// queue.log). The board's types are copied in from the live folder: git ignores them, tsc needs them
+    pub fn fresh_tree(&mut self, branch: &str) -> bool {
+        let (repo, tree) = (self.ship.q.repo.clone(), self.tree());
+        self.ship.fetch();
+        self.drop_tree("");
+        let _ = tree.parent().map(fs::create_dir_all);
+        if !self.logged(&repo, &["worktree", "add", "-q", "-b", branch, &tree.display().to_string(), MAIN]) {
+            return false;
+        }
+        let types = Path::new("devboard/.claude-plugin/types");
+        if copy_tree(&self.ship.q.tools.join(types), &self.in_tree().join(types)).is_err() {
+            self.say("  no devboard/.claude-plugin/types in the live folder: the type check fails until the board is loaded once");
+        }
+        true
     }
 
     /// The files in conflict, from the tools root; pr-watch's own files as ../<path>

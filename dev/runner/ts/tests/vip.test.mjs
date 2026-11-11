@@ -1,7 +1,7 @@
 // VIP, the loop's side (runner/ts/vip.ts): the lane's marks are state/vip-<lane>.json, a list in mark order. A mark whose
 // item left the queue goes away. A pending old build-now file becomes the first mark. A mark stays while its item has more
-// parts. The two commands, vip and unvip, are Rust's (board-window/tests/vip.rs). The loops: buildloop.test.mjs,
-// toolsloop.test.mjs.
+// parts. The two commands, vip and unvip, are Rust's (board-window/tests/vip.rs). The loops: buildloop.test.mjs, and
+// board-window/tests/toolsloop.rs for the tools runner's.
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'

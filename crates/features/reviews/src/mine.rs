@@ -294,7 +294,7 @@ pub fn end(
             written.head
         )));
     }
-    let refs_only = refschange::finish(ctx, key, session, &head)?;
+    let refs_only = refschange::finish(ctx, state_dir, key, session, &head)?;
     let text_only = textpass::only(ctx, key)?;
     let read = match (text_only, refs_only) {
         (true, _) => Read::Text,

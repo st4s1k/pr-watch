@@ -6,6 +6,7 @@ use crate::checkparts::{blocks, hours, repos, review};
 use crate::defaults::{self, given, truthy};
 use crate::fields::{broken, field, whole};
 use crate::file::{expand, moved};
+use crate::refs::Kind;
 use crate::{github, rows};
 
 /// `{field: what it says under it}`.
@@ -81,16 +82,15 @@ fn creatable(path: &str) -> bool {
 }
 
 fn reference_problem(refs: &[String]) -> Option<String> {
-    let missing: Vec<&String> = refs.iter().filter(|path| !expand(path).is_dir()).collect();
-    if !missing.is_empty() {
-        return Some(format!(
-            "not found: {}",
-            missing
-                .iter()
-                .map(|p| p.as_str())
-                .collect::<Vec<_>>()
-                .join(", ")
-        ));
+    let unreadable: Vec<String> = refs
+        .iter()
+        .filter_map(|path| {
+            let why = Kind::at(&expand(path).to_string_lossy()).err()?;
+            Some(format!("{path}: {why}"))
+        })
+        .collect();
+    if !unreadable.is_empty() {
+        return Some(unreadable.join("; "));
     }
     let real: Vec<_> = refs
         .iter()

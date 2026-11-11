@@ -116,6 +116,7 @@ mod python_gone;
 mod read_pr_head;
 mod read_usage;
 mod rebase_unsaved;
+mod refs_docs_folder;
 mod release_cut;
 mod reply_answered;
 mod reply_drop;

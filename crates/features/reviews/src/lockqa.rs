@@ -7,7 +7,7 @@ use std::path::Path;
 use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
-use prw_settings::refs;
+use prw_settings::refs::{self, Kind};
 use serde::{Deserialize, Serialize};
 
 const PLAN: &str = "review-plan";
@@ -44,6 +44,7 @@ pub struct Plan {
 /// One reference repo as the last sync recorded it.
 pub struct Source {
     pub name: String,
+    pub kind: Kind,
     pub sha: String,
     pub error: Option<String>,
     /// The repo's GitHub web address, when it has one.
@@ -59,6 +60,7 @@ pub fn sources(state_dir: &Path) -> Vec<Source> {
         .iter()
         .map(|record| Source {
             name: text(record, "name"),
+            kind: Kind::of(record),
             sha: text(record, "sha"),
             error: record["error"].as_str().map(str::to_string),
             web: record["web"].as_str().map(str::to_string),

@@ -7,11 +7,12 @@ use prw_core::clock;
 use prw_core::git::{said, Git};
 use serde_json::{json, Value};
 
+use crate::refdocs;
 use crate::refreport::{close_removed, one_at_a_time, told};
-use crate::refs::{blank, folders, saved, status, FETCH, STATE};
+use crate::refs::{blank, folders, saved, status, Kind, FETCH, STATE};
 use crate::refsread::github_web_url;
 
-fn git(path: &str, args: &[&str]) -> Result<String, String> {
+pub(crate) fn git(path: &str, args: &[&str]) -> Result<String, String> {
     Git::find()?.run(Path::new(path), args).map_err(said)
 }
 
@@ -32,22 +33,6 @@ fn origins_default(listed: &str) -> Result<String, String> {
             .map(|b| b.to_string())
     })
     .ok_or_else(|| "default branch unknown: origin has no HEAD, main or master".into())
-}
-
-fn readable(path: &str) -> Result<(), String> {
-    if !Path::new(path).is_dir() {
-        return Err("folder not found".into());
-    }
-    let inside = git(path, &["rev-parse", "--show-prefix"])
-        .map_err(|_| "not a git repository".to_string())?;
-    if inside.is_empty() {
-        Ok(())
-    } else {
-        Err(format!(
-            "not the top of a git repository (it is {} inside one)",
-            inside.trim_end_matches('/')
-        ))
-    }
 }
 
 /// The branch the last sync recorded, else origin/HEAD's branch, else main, else master: the first origin has here.
@@ -89,66 +74,82 @@ fn tip(path: &str, branch: &str) -> Result<String, String> {
     )
 }
 
+/// Origin's tip after a fetch of its default branch: (tip, branch, GitHub web address).
+fn fetched(path: &str) -> Result<(String, String, Option<String>), String> {
+    let listed = git(
+        path,
+        &[
+            "ls-remote",
+            "--symref",
+            "origin",
+            "HEAD",
+            "refs/heads/main",
+            "refs/heads/master",
+        ],
+    )
+    .map_err(|why| format!("fetch failed: {why}"))?;
+    let branch = origins_default(&listed)?;
+    let mut args = FETCH.to_vec();
+    let spec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
+    args.extend(["origin", &spec]);
+    git(path, &args).map_err(|why| format!("fetch failed: {why}"))?;
+    let web = git(path, &["config", "--get", "remote.origin.url"])
+        .ok()
+        .and_then(|remote| github_web_url(&remote));
+    Ok((tip(path, &branch)?, branch, web))
+}
+
+fn failed(record: &mut Value, why: &str, now: &str) {
+    record["error"] = json!(why.chars().take(200).collect::<String>());
+    record["failedAt"] = json!(now);
+}
+
+fn recorded(record: &mut Value, sha: &str, branch: Option<String>, web: Option<String>, now: &str) {
+    record.as_object_mut().into_iter().for_each(|map| {
+        map.extend([
+            ("branch".into(), json!(branch)),
+            ("sha".into(), json!(sha)),
+            ("web".into(), json!(web)),
+            ("fetchedAt".into(), json!(now)),
+            ("error".into(), Value::Null),
+            ("failedAt".into(), Value::Null),
+        ])
+    });
+}
+
 fn sync_one(path: &str, name: &str, before: &Value) -> Value {
     let now = clock::stamp(clock::now());
-    if let Err(why) = readable(path) {
-        let mut record = blank(path, name);
-        record["error"] = json!(why.chars().take(200).collect::<String>());
-        record["failedAt"] = json!(now);
-        return record;
-    }
     let mut record = blank(path, name);
+    let kind = match Kind::at(path) {
+        Ok(kind) => kind,
+        Err(why) => {
+            failed(&mut record, &why, &now);
+            return record;
+        }
+    };
     for (key, value) in before.as_object().into_iter().flatten() {
         record[key.as_str()] = value.clone();
     }
-    let fetched = (|| -> Result<(String, String, Option<String>), String> {
-        let listed = git(
-            path,
-            &[
-                "ls-remote",
-                "--symref",
-                "origin",
-                "HEAD",
-                "refs/heads/main",
-                "refs/heads/master",
-            ],
-        )
-        .map_err(|why| format!("fetch failed: {why}"))?;
-        let branch = origins_default(&listed)?;
-        let mut args = FETCH.to_vec();
-        let spec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
-        args.extend(["origin", &spec]);
-        git(path, &args).map_err(|why| format!("fetch failed: {why}"))?;
-        let web = git(path, &["config", "--get", "remote.origin.url"])
-            .ok()
-            .and_then(|remote| github_web_url(&remote));
-        Ok((tip(path, &branch)?, branch, web))
-    })();
-    match fetched {
-        Ok((sha, branch, web)) => {
-            record.as_object_mut().into_iter().for_each(|map| {
-                map.extend([
-                    ("branch".into(), json!(branch)),
-                    ("sha".into(), json!(sha)),
-                    ("web".into(), json!(web)),
-                    ("fetchedAt".into(), json!(now)),
-                    ("error".into(), Value::Null),
-                    ("failedAt".into(), Value::Null),
-                ])
-            });
-        }
-        Err(why) => {
-            record["error"] = json!(why.chars().take(200).collect::<String>());
-            record["failedAt"] = json!(now);
-            if record["sha"].is_null() {
-                if let Ok(branch) = default_branch(path, None) {
-                    if let Ok(sha) = tip(path, &branch) {
-                        record["branch"] = json!(branch);
-                        record["sha"] = json!(sha);
+    record["kind"] = json!(kind.word());
+    match kind {
+        Kind::Docs => match refdocs::hash(path) {
+            Ok(sha) => recorded(&mut record, &sha, None, None, &now),
+            Err(why) => failed(&mut record, &why, &now),
+        },
+        Kind::Git => match fetched(path) {
+            Ok((sha, branch, web)) => recorded(&mut record, &sha, Some(branch), web, &now),
+            Err(why) => {
+                failed(&mut record, &why, &now);
+                if record["sha"].is_null() {
+                    if let Ok(branch) = default_branch(path, None) {
+                        if let Ok(sha) = tip(path, &branch) {
+                            record["branch"] = json!(branch);
+                            record["sha"] = json!(sha);
+                        }
                     }
                 }
             }
-        }
+        },
     }
     record
 }
@@ -209,15 +210,19 @@ pub fn fetch_now(state_dir: &Path) -> Value {
     json!({"ok": failed.is_empty(), "message": message, "repos": records})
 }
 
+/// The words after a repo's name: "main at abc1234", or "docs 3fa91c2" for a folder with no git.
+pub fn label(record: &Value) -> Option<String> {
+    let sha = record["sha"].as_str()?;
+    let short = &sha[..7.min(sha.len())];
+    Some(match Kind::of(record) {
+        Kind::Git => format!("{} at {short}", record["branch"].as_str().unwrap_or("")),
+        Kind::Docs => format!("{} {short}", Kind::Docs.word()),
+    })
+}
+
 /// The Settings line of a record: "fetched 5 min ago · main at abc1234".
 pub fn line(record: &Value, now: i64) -> String {
-    let at = record["sha"].as_str().map(|sha| {
-        format!(
-            "{} at {}",
-            record["branch"].as_str().unwrap_or(""),
-            &sha[..7.min(sha.len())]
-        )
-    });
+    let at = label(record);
     if let Some(error) = record["error"].as_str() {
         return at.map_or_else(|| error.to_string(), |at| format!("{error} · reading {at}"));
     }
@@ -247,7 +252,11 @@ pub fn commit_read(state_dir: &Path, path: &str, name: &str) -> Result<(Value, S
         .into_iter()
         .find(|r| r["path"] == json!(path))
         .unwrap_or_else(|| blank(path, name));
-    readable(path).map_err(|why| format!("{name}: {why}"))?;
+    let kind = Kind::at(path).map_err(|why| format!("{name}: {why}"))?;
+    record["kind"] = json!(kind.word());
+    if kind == Kind::Docs {
+        return Ok((record, String::new()));
+    }
     if let Some(sha) = record["sha"]
         .as_str()
         .filter(|sha| git(path, &["cat-file", "-e", &format!("{sha}^{{commit}}")]).is_ok())
@@ -267,9 +276,16 @@ pub fn changed(state_dir: &Path, name: &str, since: &str, paths: &[String]) -> V
     let Ok((folder, _)) = crate::refs::find(state_dir, name) else {
         return Vec::new();
     };
-    let Some(commit) = saved(state_dir)
-        .get(&folder)
-        .and_then(|r| r["sha"].as_str())
+    let record = saved(state_dir).get(&folder).cloned().unwrap_or_default();
+    if Kind::of(&record) == Kind::Docs {
+        return paths
+            .iter()
+            .filter(|one| refdocs::file_hash(&folder, one) != since)
+            .cloned()
+            .collect();
+    }
+    let Some(commit) = record["sha"]
+        .as_str()
         .filter(|s| !s.is_empty())
         .map(String::from)
     else {

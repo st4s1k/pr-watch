@@ -38,6 +38,10 @@ library, one per line. They are read at their latest main, fetched just before e
 the folder: your files and branches there are never changed. Each one shows its last fetch ("fetched 5 min ago ·
 main at abc1234") with **Fetch now**. A failed fetch does not stop a review; it says "as of" the last good one.
 
+A folder with no git is read as it is on disk, so your own edits count, and shows "docs 3fa91c2": the short hash of
+its files (hidden files and folders left out). Settings refuses a folder inside a git repo, and one it cannot read,
+when you save.
+
 Key `reference_repos`, default `[]`.
 
 ### Team presets

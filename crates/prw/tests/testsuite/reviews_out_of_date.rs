@@ -286,8 +286,37 @@ fn a_private_review_goes_out_of_date_when_a_reference_file_it_read_changes() {
         .to_string(),
     );
 
+    goes_out_of_date(&w, &remote.head, "architecture", &|path, text| {
+        push_ref(&writer, path, text)
+    });
+}
+
+#[test]
+fn a_private_review_goes_out_of_date_when_a_docs_folder_file_it_read_changes() {
+    let w = World::new(&config("http://unused.test"));
+    let remote = remote(&w.s);
+    github(&w, &remote.head);
+    let notes = w.s.home().join("team-notes");
+    std::fs::create_dir_all(notes.join("docs")).unwrap();
+    std::fs::write(notes.join("docs/adr.md"), "Status: proposed\n").unwrap();
+    std::fs::write(notes.join("docs/other.md"), "Other\n").unwrap();
+    w.s.config(
+        &json!({"me": "me", "check_interval": 0,
+            "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "reference_repos": [notes.to_string_lossy()],
+            "auto_review": {"on": true, "mine": {"on": false}, "at_once": {"prs": 1, "mine": 1}}})
+        .to_string(),
+    );
+    goes_out_of_date(&w, &remote.head, "team-notes", &|path, text| {
+        std::fs::write(notes.join(path), text).unwrap()
+    });
+}
+
+/// The scenario both kinds of reference folder share: the review reads `docs/adr.md` of `name`, a change to another
+/// file marks nothing, `change` of `docs/adr.md` marks the review out of date and the short pass names only that file.
+fn goes_out_of_date(w: &World, remote_head: &str, name: &str, change: &dyn Fn(&str, &str)) {
     // the review syncs and reads docs/adr.md, and leaves one finding
-    check(&w, T0);
+    check(w, T0);
     let (args, log) = (w.log("ood-args"), w.log("ood"));
     let mut env = tag_env(&args, &log).to_vec();
     env.extend([("PRW_NOW", T1), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
@@ -303,11 +332,11 @@ fn a_private_review_goes_out_of_date_when_a_reference_file_it_read_changes() {
         true
     );
     server.stop();
-    let start = session(&w, &["review", "self-start", "orders", "167"]);
+    let start = session(w, &["review", "self-start", "orders", "167"]);
     assert_eq!(start.code, 0, "{}", start.err);
-    assert_eq!(session(&w, &["read", "refs", "sync"]).code, 0);
+    assert_eq!(session(w, &["read", "refs", "sync"]).code, 0);
     assert_eq!(
-        session(&w, &["read", "refs", "show", "architecture", "docs/adr.md"]).out,
+        session(w, &["read", "refs", "show", name, "docs/adr.md"]).out,
         "Status: proposed\n"
     );
     let file = start
@@ -318,55 +347,54 @@ fn a_private_review_goes_out_of_date_when_a_reference_file_it_read_changes() {
         .to_string();
     std::fs::write(
         &file,
-        json!({"head": remote.head, "summary": "Initial summary", "findings": []}).to_string(),
+        json!({"head": remote_head, "summary": "Initial summary", "findings": []}).to_string(),
     )
     .unwrap();
     assert_eq!(
-        session(
-            &w,
-            &["review", "self-end", "orders", "167", "--file", &file]
-        )
-        .code,
+        session(w, &["review", "self-end", "orders", "167", "--file", &file]).code,
         0
     );
     w.s.prw(&["send", REVIEW, "quit"]);
     assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
 
     // an unchanged repo or a change to another file marks nothing
-    check(&w, T2);
-    assert_eq!(card(&w, T2)["changedSince"], Value::Null);
-    push_ref(&writer, "docs/other.md", "Other changed\n");
-    check(&w, T2);
-    assert_eq!(card(&w, T2)["changedSince"], Value::Null);
-    assert_eq!(card(&w, T2)["current"], true);
-    assert_eq!(state(&w), "waits_for_github");
+    check(w, T2);
+    assert_eq!(card(w, T2)["changedSince"], Value::Null);
+    change("docs/other.md", "Other changed\n");
+    check(w, T2);
+    assert_eq!(card(w, T2)["changedSince"], Value::Null);
+    assert_eq!(card(w, T2)["current"], true);
+    assert_eq!(state(w), "waits_for_github");
 
     // a change to docs/adr.md marks the review out of date
-    push_ref(&writer, "docs/adr.md", "Status: accepted\n");
-    check(&w, T3);
-    let card_now = card(&w, T3);
+    change("docs/adr.md", "Status: accepted\n");
+    check(w, T3);
+    let card_now = card(w, T3);
     assert_eq!(
-        card_now["changedSince"], "architecture changed",
+        card_now["changedSince"],
+        format!("{name} changed").as_str(),
         "{card_now}"
     );
     assert_eq!(card_now["current"], false);
-    check(&w, T4);
+    check(w, T4);
     // Private review is off: nothing starts by itself, the PR waits for Review now
-    assert_eq!(state(&w), "waits_for_github");
+    assert_eq!(state(w), "waits_for_github");
     assert_eq!(
-        card(&w, T4)["changedSince"],
-        "architecture changed",
+        card(w, T4)["changedSince"],
+        format!("{name} changed").as_str(),
         "one mark, kept until the short pass"
     );
 
     // the short pass checks only the changed file and drops the mark
-    let again = review(&w, &remote.head, T5);
+    let again = review(w, remote_head, T5);
     assert!(
-        again.contains("pass: a short pass: only architecture changed since the last review"),
+        again.contains(&format!(
+            "pass: a short pass: only {name} changed since the last review"
+        )),
         "{again}"
     );
     assert!(
-        again.contains("prw read refs diff architecture ") && again.contains("-- docs/adr.md"),
+        again.contains(&format!("prw read refs diff {name} ")) && again.contains("-- docs/adr.md"),
         "{again}"
     );
     assert!(!again.contains("docs/other.md"), "{again}");
@@ -374,12 +402,12 @@ fn a_private_review_goes_out_of_date_when_a_reference_file_it_read_changes() {
         again.contains("earlier findings: 0 stay as they are"),
         "{again}"
     );
-    let after = card(&w, T5);
+    let after = card(w, T5);
     assert_eq!(after["changedSince"], Value::Null);
     assert_eq!(after["current"], true);
-    check(&w, T5);
+    check(w, T5);
     assert_eq!(
-        card(&w, T5)["changedSince"],
+        card(w, T5)["changedSince"],
         Value::Null,
         "the read file moved to the new commit"
     );

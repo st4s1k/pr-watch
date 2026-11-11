@@ -414,13 +414,16 @@ fn strays(section: &str, ask: &Ask) -> Vec<String> {
                 .iter()
                 .any(|key| *name == key || name.starts_with(&format!("{key}.")))
         })
-        .map(|(name, text)| {
-            let text = text.as_str().unwrap_or("");
-            if name == "_" {
-                text.to_string()
-            } else {
-                format!("{name}: {text}")
-            }
-        })
+        .map(|(name, text)| line(name, text, ask.edited))
         .collect()
+}
+
+/// One problem as the page says it: what the key names (`table::named`), then the words; the key `_` names nothing.
+pub(crate) fn line(key: &str, text: &Value, raw: &Value) -> String {
+    let text = text.as_str().unwrap_or("");
+    if key == "_" {
+        text.to_string()
+    } else {
+        format!("{}: {text}", table::named(key, raw))
+    }
 }

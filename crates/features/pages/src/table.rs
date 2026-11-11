@@ -2,6 +2,7 @@
 //! "The first run is one screen, two when something blocks, and Settings holds the rest"). The checks are
 //! prw-settings'; this table only says what the page draws.
 use prw_settings::fields::{LEVELS, METHODS, WHEN_BUSY};
+use serde_json::Value;
 
 pub type Choices = &'static [(&'static str, &'static str)];
 
@@ -207,14 +208,14 @@ pub static SETTINGS: &[Setting] = &[
     counted!("Keep logs for", "general", true, "keep_logs_days", "(days)", "Each log holds today; older days are kept packed this long. 1 to 90."),
     // GitHub
     one!("Host", "github", false, "github_host", Kind::Text, "github.com, or your Enterprise host."),
-    one!("Your login", "github", false, "me", Kind::Text, "The account gh is signed in as. A wrong one would post reviews under another name."),
+    one!("Your login", "github", false, "me", Kind::Text, "The account gh is logged in as. A wrong one would post reviews under another name."),
     Setting {
         name: "Check GitHub access",
         section: "github",
         advanced: false,
         group: "",
         jira: false,
-        help: "Asks GitHub who you are and whether every repo reads.",
+        help: "Asks GitHub who you are and whether each repo reads, with the values as typed. Saves nothing.",
         parts: &[part("Check", "github.access", Kind::Action("/settings/github/access"))],
     },
     // Checking
@@ -391,6 +392,29 @@ pub static SETTINGS: &[Setting] = &[
 
 pub fn of_section(section: &str) -> impl Iterator<Item = &'static Setting> + '_ {
     SETTINGS.iter().filter(move |s| s.section == section)
+}
+
+/// What the page calls the thing a check's key points at: a repo by its `owner/name` (`repos.<n>`, or "Repo <n+1>"
+/// while the row has none), any other key by its setting's name. A key no setting holds stays as it is.
+pub fn named(key: &str, raw: &Value) -> String {
+    let row = key
+        .strip_prefix("repos.")
+        .and_then(|rest| rest.split('.').next()?.parse::<usize>().ok());
+    if let Some(row) = row {
+        return match raw["repos"][row]["repo"].as_str() {
+            Some(repo) if !repo.is_empty() => repo.to_string(),
+            _ => format!("Repo {}", row + 1),
+        };
+    }
+    SETTINGS
+        .iter()
+        .find(|s| {
+            s.parts
+                .iter()
+                .any(|p| key == p.key || key.starts_with(&format!("{}.", p.key)))
+        })
+        .map_or(key, |s| s.name)
+        .to_string()
 }
 
 /// The id a setting is linked by (`/settings/reviews#goes-first-after-waiting`) and the tour stops at.

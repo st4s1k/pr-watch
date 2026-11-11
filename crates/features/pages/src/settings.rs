@@ -513,25 +513,29 @@ async fn back(
     render(&pages, "settings_main.html", &page)
 }
 
-/// Check GitHub access: asks GitHub who you are and whether each repo reads. A host that does not answer is said so,
-/// never as a login gone wrong.
-async fn access(State(pages): State<Pages>) -> Response {
-    let Ok(doc) = read(&pages) else {
+/// Check GitHub access: asks GitHub who you are and whether each repo reads, with the form's values. Saves nothing.
+/// A host that does not answer is said so, never as a login gone wrong.
+async fn access(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
+    let (Ok(doc), Some(section)) = (read(&pages), sections::find("github")) else {
         return pages.html(
             "settings_access.html",
             json!({"lines": ["config.json does not read."], "ok": false}),
         );
     };
-    let raw = doc.raw;
+    let (next, _, _) = patched(&doc, section, &own(section, sent));
+    let raw = next.raw.clone();
     let found = blocking(move || asked(&raw).0).await.unwrap_or_default();
     let lines: Vec<String> = found
         .errors
         .iter()
-        .map(|(key, text)| line(key, text))
+        .map(|(key, text)| view::line(key, text, &next.raw))
         .collect();
     let unanswered = unanswered(&found.notes);
     pages.html(
         "settings_access.html",
-        json!({"ok": lines.is_empty() && unanswered.is_empty(), "lines": lines, "unanswered": unanswered}),
+        json!({
+            "ok": lines.is_empty() && unanswered.is_empty(), "lines": lines, "unanswered": unanswered,
+            "me": next.raw["me"], "repos": next.raw["repos"].as_array().map_or(0, Vec::len),
+        }),
     )
 }

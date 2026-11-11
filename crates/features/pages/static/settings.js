@@ -211,6 +211,21 @@
     more.setAttribute("aria-expanded", String(!rest.hidden));
   });
 
+  // the Check button's answer: "Checking…" while GitHub is asked, why when PR Watch did not answer, and gone at an edit
+  // (the asking stops with it: an answer for the old values never lands beside the new ones)
+  const answer = (e) => (e.detail.target?.classList?.contains("result") ? e.detail.target : null);
+  document.addEventListener("htmx:beforeRequest", (e) => { if (answer(e)) answer(e).textContent = "Checking…"; });
+  ["htmx:sendError", "htmx:responseError"].forEach((failed) => document.addEventListener(failed, (e) => {
+    if (answer(e)) answer(e).textContent = "PR Watch did not answer. Press Check again.";
+  }));
+  ["input", "change"].forEach((edit) => document.addEventListener(edit, (e) => {
+    if (!e.target.closest?.("main form")) return;
+    document.querySelectorAll("main .result").forEach((said) => {
+      htmx.trigger(said.previousElementSibling, "htmx:abort");
+      said.replaceChildren();
+    });
+  }));
+
   // Search filters as you type: a pause in the typing sends it, and the cursor comes back to the end of the field
   const search = document.querySelector(".cfghead input[type=search]");
   if (search) {

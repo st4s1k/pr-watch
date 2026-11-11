@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Settings › GitHub: Check reads what you typed
+- **Fixed** Check GitHub access now checks Host and Your login as you typed them. It read the saved
+  values before, so a new login got the answer for the old one. It still saves nothing.
+- **Fixed** A press on Check says "Checking…" and locks the button until GitHub answers. An edit of the
+  form clears the old answer. When PR Watch does not answer, it says "PR Watch did not answer. Press Check again."
+- **Changed** A problem is named as the page names it, not by its key: `Your login: …` and `acme/gone: …`,
+  where it said `me: …` and `repos.1: …`. The red box at the top of every Settings page does the same.
+  The fine answer names the login and counts the repos: "GitHub access is fine. gh is logged in as me, and 2
+  repos read." The help says "logged in", as the red lines do.
+
 ## v1.358.21 · 2026-11-11
 
 ### A stopped rebase left in a PR's folder no longer fails a session's start as "Unsaved changes"

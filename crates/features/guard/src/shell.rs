@@ -2,7 +2,7 @@
 //! makes a second command, a redirect or an expansion is refused, so what is read is what runs.
 
 /// Inside double quotes Bash expands `$` and a backtick, so the text would not be what is read.
-const EXPANDS: &str =
+pub(crate) const EXPANDS: &str =
     "a $ or backtick inside double quotes is expanded by the shell: use single quotes";
 
 pub const PLAIN: &str =

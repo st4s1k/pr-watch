@@ -876,36 +876,89 @@ fn a_fix_sessions_old_word_passes_the_guard_so_prw_names_the_new_one() {
     assert_eq!(refusal_records(&s), 2);
 }
 
+/// The Errors record whose message names `step`.
+fn refusal_record(s: &Sandbox, step: &str) -> Value {
+    let listed = s.prw(&["errors", "--json"]).json();
+    let records = listed["errors"].as_array().expect("the records").clone();
+    let found = records.into_iter().find(|record| {
+        record["message"]
+            .as_str()
+            .is_some_and(|message| message.contains(step))
+    });
+    found.unwrap_or_else(|| panic!("no record of {step}"))
+}
+
+/// The record of a refused step with nothing to add to a list: info, and its hint says so.
+fn nothing_to_add(s: &Sandbox, step: &str) -> String {
+    let record = refusal_record(s, step);
+    assert_eq!(record["severity"], "info", "{record}");
+    let hint = record["fixHint"].as_str().unwrap_or_default().to_string();
+    assert!(hint.contains("nothing is to add"), "{hint}");
+    assert!(!hint.contains("lacks it"), "{hint}");
+    hint
+}
+
 /// A step kept off on purpose is no gap in the list: info, nothing to add. A step the list lacks stays a warning.
 #[test]
 fn a_refused_git_grep_is_info_with_nothing_to_add_and_a_step_the_list_lacks_a_warning() {
     let (s, folder) = world();
     let conflict = limits("conflict", &folder, &[]);
-    let record_of = |step: &str| {
-        let listed = s.prw(&["errors", "--json"]).json();
-        let records = listed["errors"].as_array().expect("the records").clone();
-        let found = records.into_iter().find(|record| {
-            record["message"]
-                .as_str()
-                .is_some_and(|message| message.contains(step))
-        });
-        found.unwrap_or_else(|| panic!("no record of {step}"))
-    };
 
     let grep = bash(&s, &conflict, &folder, r#"git grep -l -i "x" -- "*.java""#);
     assert!(refused(&grep), "{}", grep.err);
     assert!(grep.err.contains("Grep tool"), "{}", grep.err);
     assert!(!grep.err.contains("PR Watch does git grep"), "{}", grep.err);
-    let kept_off = record_of("git grep");
-    assert_eq!(kept_off["severity"], "info", "{kept_off}");
-    let hint = kept_off["fixHint"].as_str().unwrap_or_default();
-    assert!(hint.contains("nothing is to add"), "{hint}");
+    let hint = nothing_to_add(&s, "git grep");
     assert!(hint.contains("Grep tool"), "{hint}");
 
     let stash = bash(&s, &conflict, &folder, "git stash");
     assert!(refused(&stash), "{}", stash.err);
-    let gap = record_of("git stash");
+    let gap = refusal_record(&s, "git stash");
     assert_eq!(gap["severity"], "warning", "{gap}");
     let hint = gap["fixHint"].as_str().unwrap_or_default();
     assert!(hint.contains("lacks it"), "{hint}");
+}
+
+/// PR Watch edits a PR, so `gh pr edit` is kept off for every kind: its record asks for nothing.
+#[test]
+fn a_refused_gh_pr_edit_is_info_with_nothing_to_add() {
+    let (s, folder) = world();
+    let fix = limits("fix", &folder, &[]);
+
+    let edit = bash(&s, &fix, &folder, "gh pr edit 196 --body-file body.md");
+    assert!(refused(&edit), "{}", edit.err);
+    assert!(edit.err.contains("prw pr-edit"), "{}", edit.err);
+    let hint = nothing_to_add(&s, "gh pr edit");
+    assert!(hint.contains("prw pr-edit"), "{hint}");
+    assert_eq!(refusal_records(&s), 1);
+}
+
+/// The step is on the list and only its quotes were refused: info. In single quotes it runs and leaves no record.
+#[test]
+fn a_step_refused_for_a_dollar_in_double_quotes_is_info_with_nothing_to_add() {
+    let (s, folder) = world();
+    let fix = limits("fix", &folder, &[]);
+
+    let single = bash(&s, &fix, &folder, "grep -nE 'Skipped: [0-9]+$' build.log");
+    assert_eq!(single.code, 0, "{}", single.err);
+    assert_eq!(refusal_records(&s), 0, "an allowed step leaves no record");
+
+    let double = bash(
+        &s,
+        &fix,
+        &folder,
+        r#"grep -nE "Skipped: [0-9]+$" build.log"#,
+    );
+    assert!(refused(&double), "{}", double.err);
+    assert!(double.err.contains("use single quotes"), "{}", double.err);
+    let hint = nothing_to_add(&s, "grep -nE");
+    assert!(hint.contains("only its quotes were refused"), "{hint}");
+    assert!(hint.contains("use single quotes"), "{hint}");
+    assert_eq!(refusal_records(&s), 1);
+
+    // a pipe is still a step the list lacks
+    let pipe = bash(&s, &fix, &folder, "cat build.log | wc -l");
+    assert!(refused(&pipe), "{}", pipe.err);
+    let gap = refusal_record(&s, "cat build.log");
+    assert_eq!(gap["severity"], "warning", "{gap}");
 }

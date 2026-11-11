@@ -1,11 +1,12 @@
 //! A step the guard refused a session is one record in Errors, so a gap in what a kind of session may run is seen where
 //! the other failures are: one record per step, counted when it comes again, with no notification. A step the list
-//! lacks is a warning; a step kept off on purpose (`keptoff`) is info, with nothing to add.
+//! lacks is a warning; a step kept off on purpose (`keptoff`), or an allowed step refused only for its quotes, is info,
+//! with nothing to add.
 use prw_core::home;
 use prw_errors::Report;
 use serde_json::Value;
 
-use crate::keptoff;
+use crate::{keptoff, shell};
 
 const SOURCE: &str = "background sessions";
 /// The step as the record names it, at most this many characters.
@@ -15,6 +16,19 @@ const GAP_HINT: &str =
     "If it needs this step, the list of what this kind of session may run lacks it: Copy details \
     and send it to whoever keeps your pr-watch.";
 const KEPT_OFF_HINT: &str = "This step is kept off on purpose, so nothing is to add.";
+const QUOTES_HINT: &str =
+    "This step is allowed, only its quotes were refused, so nothing is to add.";
+
+/// Why a refusal with `line` shows no gap in a list; None when the list may lack the step.
+fn no_gap(line: &str) -> Option<&'static str> {
+    if keptoff::says(line) {
+        Some(KEPT_OFF_HINT)
+    } else if line == shell::EXPANDS {
+        Some(QUOTES_HINT)
+    } else {
+        None
+    }
+}
 
 /// The step of a tool call: a Bash command, else the tool's name.
 fn step(call: &Value) -> String {
@@ -33,13 +47,9 @@ pub(crate) fn told(kind: &str, call: &Value, line: &str) {
     let Ok(state_dir) = home::state_dir(None) else {
         return;
     };
-    let (severity, hint) = if keptoff::says(line) {
-        (
-            "info",
-            format!("{KEPT_OFF_HINT} The session heard: {line}."),
-        )
-    } else {
-        ("warning", GAP_HINT.to_string())
+    let (severity, hint) = match no_gap(line) {
+        Some(why) => ("info", format!("{why} The session heard: {line}.")),
+        None => ("warning", GAP_HINT.to_string()),
     };
     let mut error = Report::new(
         SOURCE,

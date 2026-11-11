@@ -219,13 +219,8 @@ fn missing(card: &Card) -> Vec<Value> {
         blocked,
         card.why.contains(checkouts::UNSAVED),
     ) {
-        let mut item = plain(
-            7,
-            "calls",
-            &format!("Leftover files block the {what}"),
-            "you",
-        );
-        item["act"] = json!("Set aside or Keep, in the ⋯ menu");
+        let mut item = plain(7, "calls", &checkouts::leftovers_block(what), "you");
+        item["act"] = json!(checkouts::LEFTOVERS_ACT);
         found.push(item);
     } else if card.state.needs_your_call() || card.finding_for_you() {
         found.push(call(card));

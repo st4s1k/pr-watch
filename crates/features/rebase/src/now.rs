@@ -1,6 +1,7 @@
 //! Rebase now, `POST /api/action {"action": "rebase-now", "prs": ["api#199", ...]}`: the rebase of the PRs you pressed
 //! it on, whatever the switches say. With `ask`, it only says what it would do, for the dialog that asks first. A PR it
-//! would not rebase is named with why.
+//! would not rebase is named with why. A rebase that stops on a clash starts the conflict session at once, whatever
+//! the Solve conflicts switch says.
 use std::path::Path;
 
 use prw_core::checkouts;
@@ -14,7 +15,9 @@ use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use serde_json::{json, Value};
 
+use crate::conflict;
 use crate::rebase::{self, tools, By, Ran};
+use crate::unsaved::Worktree;
 
 /// PRs in one press.
 const MOST: usize = 20;
@@ -35,24 +38,16 @@ pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (bool, Value) 
     let (mut found, mut refused, mut said) = (Vec::new(), Vec::new(), Vec::new());
     for key in &keys {
         let nice = PrKey::shown_of(key);
-        match refusal(ctx, key) {
+        match refusal(ctx, state_dir, key) {
             Some(why) => refused.push(format!("{nice}: {why}")),
             None if ask => match facts(ctx, state_dir, key) {
                 Ok(fact) => found.push(fact),
                 Err(why) => refused.push(format!("{nice}: {why}")),
             },
-            None => said.push(
-                match lift(ctx, key).and_then(|()| rebase::run(ctx, state_dir, key, By::Press)) {
-                    Ok(Ran::Done(_, "rebased")) => format!("Rebased {nice}"),
-                    Ok(Ran::Done(_, "conflict")) => format!("{nice} conflicts with main"),
-                    Ok(Ran::Done(..)) => {
-                        format!("{nice}: someone pushed meanwhile, nothing pushed")
-                    }
-                    Ok(Ran::Waits(why)) => format!("{nice} waits: {why}"),
-                    Ok(Ran::Skipped(why)) => format!("{nice}: not rebased: {why}"),
-                    Err(why) => format!("{nice}: {}", why.line),
-                },
-            ),
+            None => match (Pressed { key, nice: &nice }).rebased(ctx, state_dir) {
+                Ok(line) => said.push(line),
+                Err(line) => refused.push(line),
+            },
         }
     }
     let ok = if ask {
@@ -80,8 +75,39 @@ pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (bool, Value) 
     (ok, body)
 }
 
+/// One PR of a press: its key and how the toast names it.
+struct Pressed<'a> {
+    key: &'a str,
+    nice: &'a str,
+}
+
+impl Pressed<'_> {
+    /// One pressed PR rebased: what the toast says of it. A clash starts the conflict session, as Solve does; a start
+    /// that fails is the refusal, and the PR stays in Conflicts with main.
+    fn rebased(&self, ctx: &mut Ctx, state_dir: &Path) -> Result<String, String> {
+        let (key, nice) = (self.key, self.nice);
+        Ok(
+            match lift(ctx, key).and_then(|()| rebase::run(ctx, state_dir, key, By::Press)) {
+                Ok(Ran::Done(_, "rebased")) => format!("Rebased {nice}"),
+                Ok(Ran::Done(_, "conflict")) => match conflict::start(ctx, state_dir, key) {
+                    Ok(started) => format!("{nice}: {started}"),
+                    Err(why) => {
+                        return Err(format!(
+                        "{nice} conflicts with main, and its conflict session did not start: {why}"
+                    ))
+                    }
+                },
+                Ok(Ran::Done(..)) => format!("{nice}: someone pushed meanwhile, nothing pushed"),
+                Ok(Ran::Waits(why)) => format!("{nice} waits: {why}"),
+                Ok(Ran::Skipped(why)) => format!("{nice}: not rebased: {why}"),
+                Err(why) => format!("{nice}: {}", why.line),
+            },
+        )
+    }
+}
+
 /// Why Rebase now leaves this PR alone, or None.
-fn refusal(ctx: &Ctx, key: &str) -> Option<String> {
+fn refusal(ctx: &Ctx, state_dir: &Path, key: &str) -> Option<String> {
     let Ok(state) = PullRequest::load(ctx, key).map(|pr| pr.state()) else {
         return Some("not one of your open PRs".into());
     };
@@ -90,11 +116,23 @@ fn refusal(ctx: &Ctx, key: &str) -> Option<String> {
         return Some("not one of your open PRs".into());
     }
     let staged = "fixes are staged: the push comes first";
+    // real leftover files: refused here, before `lift`, so the PR never goes to Behind main and back
+    let leftovers = || {
+        let pr: PrKey = key.parse().ok()?;
+        let tree = Worktree { state_dir, pr: &pr };
+        tree.blocks(ctx, &picture.head).then(|| {
+            format!(
+                "{}: {}",
+                checkouts::leftovers_block("rebase"),
+                checkouts::LEFTOVERS_ACT
+            )
+        })
+    };
     match state {
-        Pr::BehindMain => None,
+        Pr::BehindMain => leftovers(),
         Pr::Staged | Pr::Pushing => Some(staged.into()),
         Pr::YourCall if picture.staged_fixes => Some(staged.into()),
-        Pr::YourCall if picture.behind_main => None,
+        Pr::YourCall if picture.behind_main => leftovers(),
         other if picture.behind_main => Some(format!(
             "its card is {}, so no rebase can start now: {}",
             ctx.word(other.id()),

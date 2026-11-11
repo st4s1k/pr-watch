@@ -129,3 +129,36 @@ fn throw_away_on_a_pr_in_another_state_only_cleans_the_copy() {
     assert_eq!(said["ok"], true, "{said}");
     assert_eq!(kept(&s, "orders#167")["state"], before);
 }
+
+#[test]
+fn rebase_now_on_real_leftover_files_refuses_at_its_question_and_its_press_and_moves_nothing() {
+    let (s, folder) = dirty_and_behind();
+    assert_eq!(s.prw(&["check", "--once"]).code, 0);
+    assert_eq!(kept(&s, "orders#167")["state"], "your_call");
+    let server = Server::start(&s, &[]);
+    for ask in [true, false] {
+        let body = json!({"action": "rebase-now", "prs": ["orders#167"], "ask": ask});
+        let got = server.api("POST", "/api/action", &body);
+        let said = got.json();
+        assert_eq!((got.code, &said["ok"]), (400, &json!(false)), "{said}");
+        assert_eq!(
+            said["message"],
+            "orders #167: Leftover files block the rebase: Set aside or Keep, in the ⋯ menu"
+        );
+    }
+    server.stop();
+    assert_eq!(kept(&s, "orders#167")["state"], "your_call");
+    let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+    let lifted: i64 = db
+        .query_row(
+            "SELECT count(*) FROM moves WHERE key = 'orders#167' AND event = 'rebase_again'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(lifted, 0, "the PR never went to Behind main and back");
+    assert_eq!(
+        std::fs::read_to_string(folder.join("b.txt")).unwrap(),
+        "my fix\n"
+    );
+}

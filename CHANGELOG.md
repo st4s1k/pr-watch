@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### "Rebase now" runs a stopped rebase again, starts the conflict session, and refuses in red on leftover files
+- **Fixed** A "Rebase now" press on a PR whose folder holds a stopped rebase now runs the rebase again. The card
+  no longer says "Leftover files" for it, and the PR no longer goes to Your call.
+- **Fixed** A press that meets a clash with main starts the conflict session at once, with "Solve conflicts" on or
+  off. The toast names the session. That session solves the files, and PR Watch finishes the rebase and pushes.
+- **Fixed** A press on a PR with real leftover files is refused in red, before any dialog. It says "Leftover files
+  block the rebase: Set aside or Keep, in the ⋯ menu". The PR does not move, and the toast shows no folder path.
+- **Changed** The automatic rebase keeps its rules. It starts the conflict session only with "Solve conflicts" on.
+
 ## v1.358.11 · 2026-11-11
 
 ### A refused `gh pr edit` and a grep refused for a `$` in double quotes are info in Errors

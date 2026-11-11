@@ -112,6 +112,12 @@ pub const UNSAVED: &str = "Unsaved changes left from an earlier session";
 /// Throw away reads them to know where the PR goes on.
 pub const FIX_STOPPED: &str = "The fix session did not start";
 pub const REBASE_STOPPED: &str = "Auto-rebase stopped";
+/// Where to act on a PR whose leftover files block its fix or its rebase.
+pub const LEFTOVERS_ACT: &str = "Set aside or Keep, in the ⋯ menu";
+/// What the card and a refused press say of a PR whose leftover files block `what` (the fix, the rebase).
+pub fn leftovers_block(what: &str) -> String {
+    format!("Leftover files block the {what}")
+}
 /// The note of how many fix sessions PR Watch started for one fix job (key: the fix job); the card in Your call says it.
 pub const FIX_STARTED: &str = "fixstarts";
 

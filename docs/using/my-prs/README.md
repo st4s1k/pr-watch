@@ -759,6 +759,11 @@ Follows  api #200 feature/x-part-2: built on it, moved onto the new head
 runs is passed over and named in the run's line; once that review is done, its own card has **Rebase now** (*"Move
 its own commits onto #199's rebased head"*), whose question says **Base** in place of **Main**.
 
+A press that meets a conflict with main starts the conflict session at once, with **Solve conflicts** on or off. That
+session solves the files, and PR Watch finishes the rebase and pushes. A rebase that stopped earlier in the PR's copy
+is given up and run again. A press on a PR with leftover files is refused in red, with no question: *"Leftover files
+block the rebase: Set aside or Keep, in the ⋯ menu"*.
+
 **Rebase all behind (3)**, next to the title (and in the panel's my PRs caption), shows while two or more of your PRs
 are behind main: one question lists them all, then they are rebased one after another. The card says **Rebasing…**
 while it runs, then what it did or why not; a line under the title sums the run up for an hour ("1 rebased, 1 not:

@@ -375,3 +375,74 @@ fn auto_rebase_leaves_a_pr_in_your_call_alone() {
     assert_eq!(state(&w.s), "your_call");
     assert_eq!(remote.branch_head(&w.s), remote.head);
 }
+
+const SOLVE_OFF: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
+    "solve_conflicts": {"on": false}}"#;
+
+/// orders#167 is in Behind main, and main has moved again since that check: it now clashes on b.txt. No session runs.
+fn clashing_and_behind(config: &str) -> (World, Remote) {
+    let w = World::new(config);
+    let remote = remote(&w.s);
+    remote.main_moves(&w.s, "c.txt", "from main\n");
+    open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
+    check(&w.s);
+    assert_eq!(state(&w.s), "behind_main");
+    remote.main_moves(&w.s, "b.txt", "main's version\n");
+    assert!(w.sessions().is_empty());
+    (w, remote)
+}
+
+#[test]
+fn a_rebase_stopped_in_the_folder_is_run_again_by_the_press_never_read_as_unsaved_changes() {
+    let (w, remote) = clashing_and_behind(OFF);
+    // an earlier rebase stopped in the PR's folder: b.txt in clash, and a file staged as a rebase stages its own
+    let run = w.s.prw(&["checkout", "orders", "167"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    let folder = checkout_dir(&w.s);
+    let main = "+refs/heads/main:refs/remotes/origin/main";
+    git(&w.s, &folder, &["fetch", "-q", "origin", main]);
+    let stopped = std::process::Command::new("git")
+        .args(["rebase", "-q", "refs/remotes/origin/main"])
+        .current_dir(&folder)
+        .env("HOME", w.s.home())
+        .output()
+        .unwrap();
+    assert!(!stopped.status.success(), "the rebase stops on b.txt");
+    std::fs::write(folder.join("staged.txt"), "staged by the rebase\n").unwrap();
+    git(&w.s, &folder, &["add", "staged.txt"]);
+    assert!(rebasing(&w.s));
+
+    let (code, done) = rebase_now(&w.s, false);
+    assert_eq!(code, 200, "{done}");
+    let message = done["message"].as_str().unwrap();
+    assert!(!message.contains("Unsaved changes"), "{message}");
+    let pr = kept(&w.s, "orders#167");
+    assert_eq!(pr["state"], "conflicts_with_main", "{pr}");
+    assert!(
+        !pr["why"].as_str().unwrap_or_default().contains("Unsaved"),
+        "{pr}"
+    );
+    assert!(rebasing(&w.s), "the new rebase stopped for the session");
+    assert!(
+        !folder.join("staged.txt").exists(),
+        "the old one was given up"
+    );
+    assert_eq!(remote.branch_head(&w.s), remote.head);
+}
+
+#[test]
+fn a_press_that_meets_a_clash_starts_the_conflict_session_though_solve_conflicts_is_off() {
+    let (w, remote) = clashing_and_behind(SOLVE_OFF);
+    let (code, done) = rebase_now(&w.s, false);
+    assert_eq!((code, &done["ok"]), (200, &json!(true)), "{done}");
+    assert_eq!(
+        done["message"],
+        format!("orders #167: the conflict session {CONFLICT_SESSION} started"),
+        "{done}"
+    );
+    assert_eq!(state(&w.s), "conflicts_with_main");
+    let session = w.session(CONFLICT_SESSION).expect("the conflict session");
+    assert_eq!(session["pr"], "orders#167");
+    assert!(rebasing(&w.s));
+    assert_eq!(remote.branch_head(&w.s), remote.head);
+}

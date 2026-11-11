@@ -9,14 +9,15 @@ use prw_core::wire::{refused, usage, Failure};
 use prw_core::{checkouts, settings};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
+use prw_sessions::record::Record;
 
-/// True while a live session works in the PR's worktree.
-pub fn session_in(ctx: &Ctx, place: &Path) -> bool {
+/// The live session that works in the PR's worktree, none while nobody does.
+pub fn session_in(ctx: &Ctx, place: &Path) -> Option<Record> {
     let place = place.to_string_lossy();
     prw_sessions::record::live(ctx.conn)
         .unwrap_or_default()
-        .iter()
-        .any(|session| session.folder == place)
+        .into_iter()
+        .find(|session| session.folder == place)
 }
 
 /// The PR's worktree at the head of its picture: `checkouts::ensure`, told whether a session lives in it.
@@ -28,7 +29,7 @@ pub fn ensure(
     picture: &Picture,
 ) -> Result<PathBuf, String> {
     let git = Git::find()?;
-    let live = session_in(ctx, &checkouts::worktree(state_dir, pr));
+    let live = session_in(ctx, &checkouts::worktree(state_dir, pr)).is_some();
     checkouts::ensure(
         &git,
         state_dir,
@@ -69,7 +70,7 @@ pub enum Press {
 /// its owner's: the press is refused.
 pub fn press(ctx: &Ctx, state_dir: &Path, pr: &PrKey, how: Press) -> Result<PathBuf, Failure> {
     let (watched, picture) = of(ctx, state_dir, pr)?;
-    if session_in(ctx, &checkouts::worktree(state_dir, pr)) {
+    if session_in(ctx, &checkouts::worktree(state_dir, pr)).is_some() {
         return Err(refused(format!(
             "a session works in {}: its owner is working there",
             pr.shown()

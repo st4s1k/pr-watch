@@ -10,6 +10,7 @@ use prw_core::{checkouts, log};
 use prw_pr::picture::Picture;
 
 use crate::retarget::default_branch;
+use crate::unsaved::Worktree;
 
 type BaseFacts = (String, u32, String);
 
@@ -20,12 +21,10 @@ pub fn run(state_dir: &Path, pictures: &mut [Picture]) {
         .iter_mut()
         .filter(|one| one.mine && !one.draft && !one.merged && !one.closed)
     {
-        let Some(repo) = picture
-            .key
-            .parse::<PrKey>()
-            .ok()
-            .and_then(|pr| settings::repo(state_dir, pr.repo()))
-        else {
+        let Ok(pr) = picture.key.parse::<PrKey>() else {
+            continue;
+        };
+        let Some(repo) = settings::repo(state_dir, pr.repo()) else {
             continue;
         };
         match look(&git, state_dir, &repo, picture) {
@@ -40,6 +39,11 @@ pub fn run(state_dir: &Path, pictures: &mut [Picture]) {
             }
             Ok(None) => {}
             Err(why) => log::action(&format!("{}: no trial merge: {why}", picture.key)),
+        }
+        // a rebase of this head stopped in the PR's folder is a clash with main, whatever a merge of the two tips says
+        let tree = Worktree { state_dir, pr: &pr };
+        if tree.stopped_at(&picture.head) {
+            picture.conflicts = true;
         }
     }
 }

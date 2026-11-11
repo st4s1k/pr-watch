@@ -6848,6 +6848,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   13:04, the card said "Behind main" and "Leftover files", and each press went in a circle. The maintainer, 14:13:
   "when I press rebase, if there are conflicts, a conflict session should start and rebase", then "orders - ok" on
   [rebase-now-1] to [rebase-now-3].
+  Then (2026-11-11 17:12): PR Watch's own fix session never stops its rebase or its conflict session. The rebase gives
+  its own stopped rebase up and runs again, unless the conflict session or a session of yours works in the folder, or
+  the fix session has a file of its own staged or unsaved there. Its work is never lost. On a clash the conflict
+  session closes the fix session, whose conversation Auto-fix takes up again. A rebase of the PR's head stopped in
+  its folder is Conflicts with main, whatever a merge of the two tips says, and its row has no "Rebase now". A press
+  refused there names who holds the PR. A rebase or a conflict start refused at two checks in a row is in Health
+  (`refused`). Why: on orders #195 the fix session waited for the rebase and the rebase waited for the fix session,
+  and nothing listed it. The maintainer, 17:12: "I'm away so you're gonna figure out how to fix this".
 - **What a PR needs to merge is prw's, in `prw-merge` (prw, 2026-10-30).** Ask for reviewers: once per PR, when prw first
   sees it with nobody asked (GitHub asked no person and no person reviewed), one person who reviewed the repo's PRs
   merged in the last 30 days, in turn by login; every PR of yours, a subtask's too. After a push, whoever's last review

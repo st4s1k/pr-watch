@@ -2,8 +2,12 @@
 use std::fs;
 use std::path::Path;
 
+use prw_core::checkouts::Refused;
+use prw_core::door::Machine;
+use prw_core::prkey::PrKey;
 use prw_core::{clock, paths, store};
 use prw_errors::Record;
+use prw_pr::pr::Pr;
 
 use crate::Problem;
 
@@ -125,6 +129,33 @@ pub fn waits(state_dir: &Path) -> Vec<Problem> {
             .since(one.line.at, &one.line.waits)
         })
         .collect()
+}
+
+impl Problem {
+    /// Each PR whose rebase or conflict session checks refused twice in a row or more, while it still waits for it:
+    /// the PR and the reason, which names who holds it.
+    pub fn refused(state_dir: &Path) -> Vec<Problem> {
+        let Ok(conn) = store::open(&paths::db(state_dir)) else {
+            return Vec::new();
+        };
+        let waits = |key: &str| {
+            let state = Machine::<Pr>::read(&conn, key)
+                .ok()
+                .and_then(|machine| machine.state());
+            matches!(state, Some(Pr::BehindMain | Pr::ConflictsWithMain))
+        };
+        Refused::listed(&conn)
+            .iter()
+            .filter(|(key, one)| one.count >= 2 && waits(key))
+            .map(|(key, one)| {
+                Problem::new(
+                    &format!("refused:{key}"),
+                    format!("{} is not rebased: {}", PrKey::shown_of(key), one.why),
+                )
+                .since(one.since, "")
+            })
+            .collect()
+    }
 }
 
 /// Each open error above info that was first seen over an hour ago and seen in the last 30 minutes. The health

@@ -10,27 +10,29 @@ use common::gitworld::{git, kept, picture, remote, send, stage, Remote, BRANCH, 
 use common::server::Server;
 use common::{World, PRW};
 use serde_json::{json, Value};
+use std::path::PathBuf;
 use testkit::Sandbox;
 
-const OFF: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
+pub(crate) const OFF: &str =
+    r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
 pub(crate) const ON: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_rebase": {"on": true}}"#;
 pub(crate) const CONFLICT_SESSION: &str = "ORD-5-orders-167-conflict";
 
-fn check(s: &Sandbox) {
+pub(crate) fn check(s: &Sandbox) {
     let run = s.prw(&["check", "--once"]);
     assert_eq!(run.code, 0, "{}", run.err);
 }
 
-fn state(s: &Sandbox) -> String {
+pub(crate) fn state(s: &Sandbox) -> String {
     kept(s, "orders#167")["state"].as_str().unwrap().to_string()
 }
 
-fn checkout_dir(s: &Sandbox) -> std::path::PathBuf {
+pub(crate) fn checkout_dir(s: &Sandbox) -> PathBuf {
     s.state().join("checkouts").join("orders-167")
 }
 
-fn rebasing(s: &Sandbox) -> bool {
+pub(crate) fn rebasing(s: &Sandbox) -> bool {
     let dir = git(
         s,
         &checkout_dir(s),
@@ -290,7 +292,7 @@ fn behind_in_your_call(config: &str) -> (World, Remote) {
     (w, remote)
 }
 
-fn rebase_now(s: &Sandbox, ask: bool) -> (u16, Value) {
+pub(crate) fn rebase_now(s: &Sandbox, ask: bool) -> (u16, Value) {
     let server = Server::start(s, &[]);
     let got = server.api(
         "POST",
@@ -376,11 +378,11 @@ fn auto_rebase_leaves_a_pr_in_your_call_alone() {
     assert_eq!(remote.branch_head(&w.s), remote.head);
 }
 
-const SOLVE_OFF: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
+pub(crate) const SOLVE_OFF: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
     "solve_conflicts": {"on": false}}"#;
 
 /// orders#167 is in Behind main, and main has moved again since that check: it now clashes on b.txt. No session runs.
-fn clashing_and_behind(config: &str) -> (World, Remote) {
+pub(crate) fn clashing_and_behind(config: &str) -> (World, Remote) {
     let w = World::new(config);
     let remote = remote(&w.s);
     remote.main_moves(&w.s, "c.txt", "from main\n");
@@ -392,10 +394,8 @@ fn clashing_and_behind(config: &str) -> (World, Remote) {
     (w, remote)
 }
 
-#[test]
-fn a_rebase_stopped_in_the_folder_is_run_again_by_the_press_never_read_as_unsaved_changes() {
-    let (w, remote) = clashing_and_behind(OFF);
-    // an earlier rebase stopped in the PR's folder: b.txt in clash, and a file staged as a rebase stages its own
+/// A rebase stopped by hand in the PR's folder: b.txt in clash, and a file staged as a rebase stages its own.
+pub(crate) fn stop_a_rebase(w: &World) -> PathBuf {
     let run = w.s.prw(&["checkout", "orders", "167"]);
     assert_eq!(run.code, 0, "{}", run.err);
     let folder = checkout_dir(&w.s);
@@ -411,6 +411,13 @@ fn a_rebase_stopped_in_the_folder_is_run_again_by_the_press_never_read_as_unsave
     std::fs::write(folder.join("staged.txt"), "staged by the rebase\n").unwrap();
     git(&w.s, &folder, &["add", "staged.txt"]);
     assert!(rebasing(&w.s));
+    folder
+}
+
+#[test]
+fn a_rebase_stopped_in_the_folder_is_run_again_by_the_press_never_read_as_unsaved_changes() {
+    let (w, remote) = clashing_and_behind(OFF);
+    let folder = stop_a_rebase(&w);
 
     let (code, done) = rebase_now(&w.s, false);
     assert_eq!(code, 200, "{done}");

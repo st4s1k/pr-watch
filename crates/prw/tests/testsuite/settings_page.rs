@@ -526,7 +526,8 @@ fn check_github_access_names_what_gh_cannot_read() {
         .contains("Check GitHub access"));
     let reply = post(&server, "/settings/github/access", &[]);
     assert_eq!(reply.code, 200, "{}", reply.body);
-    assert!(reply.body.contains("repos.1"), "{}", reply.body);
+    // the repo by its name (a slash is escaped), not by its key `repos.1`
+    assert!(reply.body.contains("acme&#x2f;gone: "), "{}", reply.body);
     server.stop();
 
     s.config(CONFIG);

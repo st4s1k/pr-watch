@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A refused `gh pr edit` and a grep refused for a `$` in double quotes are info in Errors
+- **Fixed** A refused `gh pr edit` of a background session is now an info record in Errors, no longer a warning.
+  Its hint says nothing is to add and names `prw pr-edit`.
+- **Fixed** A step refused only for a `$` or backtick in double quotes is an info record too. Its hint says the
+  step is allowed and only its quotes were refused.
+- **Changed** Neither hint asks you to send anything to whoever keeps your pr-watch. The session hears the same
+  line as before.
+- **Changed** A step the list really lacks stays a warning with the old hint. So does a pipe, `&&` or redirect.
+
 ## v1.358.10 · 2026-11-11
 
 ### An item's, a question's and a pass's moves are sent one typed way, part 3

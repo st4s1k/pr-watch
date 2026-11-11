@@ -1,4 +1,5 @@
 //! gh: only the reads the kind may do. A merge, a review, an edit, a comment or any change through the API is PR Watch's.
+use crate::keptoff;
 use crate::limits::Limits;
 
 /// The reads that open a page in your browser with `--web` (`-w`), each with the one other short switch that may come
@@ -90,8 +91,8 @@ pub fn check(args: &[String], limits: &Limits) -> Result<(), String> {
     if line.starts_with("pr merge") || line.starts_with("pr review") {
         return Err("PR Watch merges and reviews, you do not".into());
     }
-    if line.starts_with("pr edit") {
-        return Err("PR Watch edits a PR, you ask it: prw pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base <branch>]".into());
+    if let Some(kept) = keptoff::line(&format!("gh {line}")) {
+        return Err(kept.into());
     }
     let allowed = limits
         .spec

@@ -2287,6 +2287,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   A step kept off on purpose is no gap: a refused `git grep` (its `-O` runs a command), or a plain `cat` or `ls` (the
   Read and Glob tools do the same), is info in Errors, its hint saying nothing is to add (the guard crate's `keptoff`,
   2026-10-09).
+  Then (2026-11-11): a refused `gh pr edit` is info too, a second row of `keptoff`. A step refused only for a `$` or
+  backtick in double quotes is info as well: the step is allowed, so nothing is to add.
   `grep`, `rg` and `find` in Bash are on every fixed list, never with an option that runs a command or writes a file
   (`find -exec`, `-delete`, `-fprint`, ugrep's `--filter`, rg's `--pre`: `bin/searchreads.py`); the Grep and Glob
   tools stay on for a build that has them. Why: 2026-10-16, Claude Code 2.1.301 has no Grep or Glob tool, and a

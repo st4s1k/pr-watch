@@ -31,6 +31,9 @@ fn signed_out() -> String {
     .to_string()
 }
 
+/// The file a release keeps beside a skill: the small skill an install writes at the plain name.
+const THIN: &str = "THIN-SKILL.example.md";
+
 /// A sandbox with no config.json, a release folder, and a PATH that holds only the fakes and the system's.
 struct World {
     s: Sandbox,
@@ -44,11 +47,12 @@ impl World {
         s.world(world);
         let release = s.root().join("release");
         for (name, extra) in [
-            ("pr-fix", None),
-            ("tests", None),
-            ("diagnose", None),
+            ("prw-pr-fix", None),
+            ("prw-pr-review", Some(THIN)),
+            ("prw-tests", None),
+            ("prw-diagnose", None),
             ("prw-verify-changes", None),
-            ("write-ticket", None),
+            ("prw-write-ticket", Some(THIN)),
             ("prw-ticket-workflow", Some("TEAM.example.md")),
         ] {
             let folder = release.join("skills").join(name);
@@ -59,7 +63,13 @@ impl World {
             )
             .unwrap();
             if let Some(extra) = extra {
-                fs::write(folder.join(extra), "the team\n").unwrap();
+                let plain = name.trim_start_matches("prw-");
+                let text = if extra == THIN {
+                    format!("---\nname: {plain}\n---\nInvoke the `{name}` skill.\n")
+                } else {
+                    "the team\n".to_string()
+                };
+                fs::write(folder.join(extra), text).unwrap();
             }
         }
         let bin = s.bin().to_string_lossy().into_owned();
@@ -132,12 +142,21 @@ fn skill_link(w: &World, name: &str) -> std::path::PathBuf {
 }
 
 #[test]
-fn an_earlier_link_of_a_session_only_skill_is_removed_once_and_its_copy_stays() {
+fn an_earlier_link_of_a_session_only_skill_moves_to_its_prw_name_once_and_its_edit_goes_along() {
     let w = World::new(&signed_in());
     let first = w.prw(&["install", "--skills", "--repo", "acme/api"]);
     assert_eq!(first.code, 0, "{}{}", first.out, first.err);
-    // an install before the plugin folder: the link in ~/.claude/skills, the copy edited
-    let copy = w.s.state().join("skills/pr-fix");
+    // an install before the prw- names: the copy and its base under the plain name, the link in ~/.claude/skills
+    let (copy, now) = (
+        w.s.state().join("skills/pr-fix"),
+        w.s.state().join("skills/prw-pr-fix"),
+    );
+    fs::rename(&now, &copy).unwrap();
+    fs::rename(
+        w.s.state().join("skills-base/prw-pr-fix"),
+        w.s.state().join("skills-base/pr-fix"),
+    )
+    .unwrap();
     fs::write(copy.join("SKILL.md"), "edited by me\n").unwrap();
     fs::remove_dir_all(w.s.state().join("session-skills")).unwrap();
     std::os::unix::fs::symlink(&copy, skill_link(&w, "pr-fix")).unwrap();
@@ -149,23 +168,25 @@ fn an_earlier_link_of_a_session_only_skill_is_removed_once_and_its_copy_stays() 
     let again = w.prw(&["install", "--skills"]);
     assert_eq!(again.code, 0, "{}{}", again.out, again.err);
     assert!(
-        again.out.contains("pr-fix: unlinked from ~/.claude/skills"),
+        again.out.contains("pr-fix: moved to prw-pr-fix"),
         "{}",
         again.out
     );
     assert!(fs::symlink_metadata(skill_link(&w, "pr-fix")).is_err());
+    assert!(!copy.exists(), "the copy moved");
     assert_eq!(fs::read_link(skill_link(&w, "pr-check")).unwrap(), own);
     assert_eq!(
-        fs::read_to_string(copy.join("SKILL.md")).unwrap(),
+        fs::read_to_string(now.join("SKILL.md")).unwrap(),
         "edited by me\n",
-        "the edit stays in the copy"
+        "the edit goes along with the copy"
     );
+    assert!(w.s.state().join("skills-base/prw-pr-fix").is_dir());
     assert_eq!(
-        fs::read_link(w.s.state().join("session-skills/skills/pr-fix")).unwrap(),
-        copy
+        fs::read_link(w.s.state().join("session-skills/skills/prw-pr-fix")).unwrap(),
+        now
     );
     let third = w.prw(&["install", "--skills"]);
-    assert!(!third.out.contains("unlinked"), "once: {}", third.out);
+    assert!(!third.out.contains("moved"), "once: {}", third.out);
 }
 
 #[test]
@@ -196,13 +217,13 @@ fn install_writes_the_config_and_the_skills_once() {
     assert_eq!(config["repos"][0]["repo"], "acme/api");
     // a session-only skill is not in ~/.claude/skills: PR Watch's sessions get it from the plugin folder
     assert!(
-        fs::symlink_metadata(skill_link(&w, "pr-fix")).is_err(),
-        "pr-fix is not linked for your own sessions"
+        fs::symlink_metadata(skill_link(&w, "prw-pr-fix")).is_err(),
+        "prw-pr-fix is not linked for your own sessions"
     );
     let plugin = w.s.state().join("session-skills");
     assert_eq!(
-        fs::read_link(plugin.join("skills/pr-fix")).unwrap(),
-        w.s.state().join("skills").join("pr-fix")
+        fs::read_link(plugin.join("skills/prw-pr-fix")).unwrap(),
+        w.s.state().join("skills").join("prw-pr-fix")
     );
     assert!(
         fs::read_to_string(plugin.join(".claude-plugin/plugin.json"))
@@ -213,10 +234,10 @@ fn install_writes_the_config_and_the_skills_once() {
         .s
         .state()
         .join("skills-base")
-        .join("pr-fix")
+        .join("prw-pr-fix")
         .join("SKILL.md")
         .is_file());
-    for name in ["tests", "diagnose", "prw-verify-changes"] {
+    for name in ["prw-tests", "prw-diagnose", "prw-verify-changes"] {
         assert_eq!(
             fs::read_link(skill_link(&w, name)).unwrap(),
             w.s.state().join("skills").join(name)
@@ -234,10 +255,10 @@ fn install_writes_the_config_and_the_skills_once() {
         "mine\n",
         "a folder of your own stays yours"
     );
-    assert!(
-        first.out.contains("write-ticket: yours, kept"),
-        "{}",
-        first.out
+    assert_eq!(
+        fs::read_link(skill_link(&w, "prw-write-ticket")).unwrap(),
+        w.s.state().join("skills").join("prw-write-ticket"),
+        "PR Watch's own is linked beside it"
     );
     assert!(
         !skill_link(&w, "prw-ticket-workflow").exists(),
@@ -251,7 +272,11 @@ fn install_writes_the_config_and_the_skills_once() {
     let before = snapshot(&w.s);
     let second = w.prw(&["install", "--skills"]);
     assert_eq!(second.code, 0, "{}{}", second.out, second.err);
-    assert!(second.out.contains("pr-fix: up to date"), "{}", second.out);
+    assert!(
+        second.out.contains("prw-pr-fix: up to date"),
+        "{}",
+        second.out
+    );
     assert_eq!(snapshot(&w.s), before, "a second install changes nothing");
 
     // the extra, on its flag; the release's other files come with it
@@ -419,9 +444,9 @@ fn the_hook_comes_with_a_backup_and_goes_with_uninstall() {
     );
     assert!(settings["hooks"].get("UserPromptSubmit").is_none());
     assert!(w.s.state().join("config.json").is_file());
-    assert!(w.s.state().join("skills").join("pr-fix").is_dir());
+    assert!(w.s.state().join("skills").join("prw-pr-fix").is_dir());
     assert!(
-        fs::symlink_metadata(skill_link(&w, "tests")).is_err(),
+        fs::symlink_metadata(skill_link(&w, "prw-tests")).is_err(),
         "the link is gone"
     );
 
@@ -501,5 +526,69 @@ fn a_missing_tool_is_installed_by_the_systems_installer() {
         checked.out.contains("Claude Code") && checked.out.contains(wanted),
         "{}",
         checked.out
+    );
+}
+
+#[test]
+fn install_links_the_prw_names_and_writes_a_small_skill_per_plain_name() {
+    let w = World::new(&signed_in());
+    let first = w.prw(&["install", "--skills", "--repo", "acme/api"]);
+    assert_eq!(first.code, 0, "{}{}", first.out, first.err);
+    let shipped = skill_link(&w, "prw-pr-review");
+    assert_eq!(
+        fs::read_link(&shipped).unwrap(),
+        w.s.state().join("skills/prw-pr-review")
+    );
+    assert!(fs::read_to_string(shipped.join("SKILL.md"))
+        .unwrap()
+        .contains("of the release"));
+    let small = skill_link(&w, "pr-review");
+    assert!(
+        !fs::symlink_metadata(&small).unwrap().is_symlink(),
+        "a real folder of yours"
+    );
+    let text = fs::read_to_string(small.join("SKILL.md")).unwrap();
+    assert!(
+        text.contains("name: pr-review") && text.contains("`prw-pr-review`"),
+        "{text}"
+    );
+    assert!(
+        fs::symlink_metadata(skill_link(&w, "pr-fix")).is_err(),
+        "a session-only skill has no small skill"
+    );
+    assert_eq!(
+        fs::read_link(w.s.state().join("session-skills/skills/prw-pr-fix")).unwrap(),
+        w.s.state().join("skills/prw-pr-fix")
+    );
+}
+
+#[test]
+fn a_plain_folder_of_yours_is_never_touched() {
+    let w = World::new(&signed_in());
+    let own = skill_link(&w, "write-ticket");
+    fs::create_dir_all(&own).unwrap();
+    fs::write(own.join("SKILL.md"), "mine\n").unwrap();
+    let run = w.prw(&["install", "--skills", "--force", "--repo", "acme/api"]);
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    assert_eq!(fs::read_to_string(own.join("SKILL.md")).unwrap(), "mine\n");
+    assert!(
+        fs::symlink_metadata(&own).unwrap().is_dir(),
+        "still your folder, not a link"
+    );
+    assert!(skill_link(&w, "prw-write-ticket").is_symlink());
+}
+
+#[test]
+fn a_small_skill_you_deleted_stays_gone() {
+    let w = World::new(&signed_in());
+    let first = w.prw(&["install", "--skills", "--repo", "acme/api"]);
+    assert_eq!(first.code, 0, "{}{}", first.out, first.err);
+    fs::remove_dir_all(skill_link(&w, "pr-review")).unwrap();
+    let again = w.prw(&["install", "--skills"]);
+    assert_eq!(again.code, 0, "{}{}", again.out, again.err);
+    assert!(
+        fs::symlink_metadata(skill_link(&w, "pr-review")).is_err(),
+        "not back: {}",
+        again.out
     );
 }

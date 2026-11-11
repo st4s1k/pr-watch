@@ -2372,6 +2372,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: the maintainer's own write-ticket is the skill PR Watch's was made from (2026-10-17, "yes queue it").
   Then (2026-11-01): four skills stay out of this link: pr-check, pr-conflict, pr-fix and pr-implement load only in the
   sessions PR Watch starts. See "PR Watch's session-only skills load only in its sessions" (the end of this file).
+  Then (2026-11-11): the write-ticket rule above goes. Every plain name is yours now, write-ticket included: the shipped
+  skill is `prw-write-ticket`, and no install, update or `--force` touches a folder or link at a plain name. Was: "A
+  write-ticket you already have stays yours and is used".
 - **open-channel no longer ships with pr-watch; a copy installed before stays yours.** pr-watch carries each
   finding's thread itself (above), so the skill left `skills/`: an Install installs none, and no update merges, backs
   up or removes the copy an older version installed (`skillsync.RETIRED`); it goes when the maintainer deletes it.
@@ -5738,6 +5741,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-10-30): the switches are in Settings › Claude Code, not in the setup, which has no Extras step any more
   ("The first run is one screen, two when something blocks, and Settings holds the rest"). Was: "Setup › Extras has two
   switches, off by default, between the review skills and "Show waiting PRs"."
+  Then (2026-11-11): the Ticket-workflow switch writes the small `ticket-workflow` at `~/.claude/skills/ticket-workflow`
+  when you have none, from `THIN-SKILL.example.md`; a folder of yours there is never touched.
 - **A question for someone else is kept in parts, listed at the top of My tickets, and answered with a link.** A
   session asks with `pr-watch-ctl.sh question <KEY> --for <role> --blocks <what|none> --file <json>` (pr-fix adds
   `--pr <repo>#<PR>`): title, why, case, each rule with its link, today, the choices, its pick and why, what it
@@ -7131,6 +7136,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   new entry here (top of this file). Was: seven changes.
   Why: the maintainer, 2026-11-03: "yes, and keep 3", to queuing 8 into the shipped skills and keeping 9 for PR
   Watch's own building.
+  Then (2026-11-11): pick 2 is built: pr-review is a short core and eight step files, with a Spec check, a Standards
+  check and a blast radius (item prw-skill-rename, folded with pr-review-two-checks).
 - **PR Watch's session-only skills load only in its sessions (2026-11-01).** pr-check, pr-conflict, pr-fix and
   pr-implement are no longer linked into `~/.claude/skills`; their descriptions (3,564 characters) stop loading in the
   maintainer's own sessions. They load in the sessions PR Watch starts in tmux. The builder picks the mechanism after
@@ -7142,6 +7149,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   only the folder held.
   Why: the maintainer, quiz 2026-11-01 about 18:05, pick 1: "all 4"; the skills are only for sessions PR Watch starts,
   and every description in every request costs tokens and wrong skill picks.
+  Then (2026-11-11): the four are named `prw-pr-check`, `prw-pr-conflict`, `prw-pr-fix` and `prw-pr-implement`, so a
+  session invokes `prw:prw-pr-fix` and so on. An earlier link at the plain name moves with the copy.
 - **writing-std and unslop are one standard, every unslop rule kept whole (2026-11-01, 2026-11-03).** pstack's unslop
   (MIT) is merged into writing-std without repeating rules writing-std already has; its copyright notice is kept, as "writing-std keeps the standards behind its
   rules in `references/`, copied only where the licence allows" asks. Its mechanical rules (long dashes, a colon in the
@@ -7403,6 +7412,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   file names itself, so a link plus a small skill would give two skills of one name. Step two is prw-skill-rename in
   `later/rust`, after the port. Until then the hand-made prw-ticket-workflow gets no updates. Why: the maintainer:
   "all skills in pr watch should have prw-prefix, to avoid collision with skills used outside", then "yes, option 1".
+  Then (2026-11-11): built. The release folders are `skills-prw/prw-<name>` with `name: prw-<name>`. An install writes the
+  copy as `prw-<name>`. An update moves each earlier copy and its merge base to that name, edits kept, takes out the
+  link PR Watch made at the plain name, and links the new one (once; a second run changes nothing). The plain name is then
+  the user's own small skill: the release's `THIN-SKILL.example.md`, written once when nothing is at that name, never read,
+  replaced or removed after. A real folder or a link of the user's at the plain name stays. The four session-only
+  skills get no small skill. Skills name themselves and the session-only four by their `prw-` name, and any other
+  shipped skill by its plain name. The guard allows both names of a shipped skill.
 - **PR Watch's build-and-test rules are `prw-verify-changes`; your `verify-changes` keeps what is only yours (2026-11-06).**
   The maintainer's ask, 2026-11-06 14:18: "let pr-fix sessions load verify-changes too andn integrate it into prw-watch
   then as prw-verify-changes and customization remain in verify-changes". It is split like `prw-ticket-workflow`.

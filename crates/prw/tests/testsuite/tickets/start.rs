@@ -48,7 +48,7 @@ fn the_first_prompt_says_finish_in_jira_only_while_the_switch_is_on() {
 #[test]
 fn a_start_writes_your_instructions_and_skills_into_the_tickets_folder_and_loads_the_skills() {
     let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
-    skill(&w, "pr-implement");
+    skill(&w, "prw-pr-implement");
     skill(&w, "my-style");
     let rules = w.s.state().join("instructions");
     std::fs::create_dir_all(&rules).unwrap();
@@ -94,7 +94,9 @@ fn a_start_writes_your_instructions_and_skills_into_the_tickets_folder_and_loads
         shared.contains("Use AssertJ") && !shared.contains("Ask the story first"),
         "the private reviews read no text for the story's session alone: {shared}"
     );
-    assert!(skills.contains("## Skill: pr-implement") && skills.contains("Be pr-implement."));
+    assert!(
+        skills.contains("## Skill: prw-pr-implement") && skills.contains("Be prw-pr-implement.")
+    );
     assert!(skills.contains("## Skill: my-style") && skills.contains("Be my-style."));
     assert!(
         args.contains(&skills_path(&work)),

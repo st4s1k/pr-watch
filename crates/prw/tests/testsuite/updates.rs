@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use testkit::Sandbox;
 
-const SKILL: &str = "# pr-fix\nline one\nline two\nline three\nline four\nline five\n";
+const SKILL: &str = "# prw-pr-fix\nline one\nline two\nline three\nline four\nline five\n";
 const NOTES: &str = "shared line\n";
 const LOG: &str = "# Changelog\n\n## Unreleased\n\n### Not yet\n\n- **Added** later\n\n";
 
@@ -43,7 +43,7 @@ fn release_files(version: &str) -> Vec<(&'static str, String)> {
         ("CHANGELOG.md", changelog(version)),
         ("marker.txt", if new { "new" } else { "old" }.into()),
         (
-            "skills/pr-fix/SKILL.md",
+            "skills/prw-pr-fix/SKILL.md",
             if new {
                 SKILL.replace("line one", "line one of the release")
             } else {
@@ -51,7 +51,7 @@ fn release_files(version: &str) -> Vec<(&'static str, String)> {
             },
         ),
         (
-            "skills/pr-fix/NOTES.md",
+            "skills/prw-pr-fix/NOTES.md",
             if new {
                 "shared line of the release\n".into()
             } else {
@@ -265,21 +265,21 @@ fn update_skills_merges_the_installed_skills_again_and_names_a_skill_with_no_bas
     let s = &up.w.s;
     assert_eq!(up.prw(&["install", "--skills"]).code, 0);
     // A copy of yours, and a base lost (as when a release renamed its skill).
-    let copy = s.state().join("skills/pr-fix");
+    let copy = s.state().join("skills/prw-pr-fix");
     fs::write(copy.join("SKILL.md"), "mine\n").unwrap();
-    fs::remove_dir_all(s.state().join("skills-base/pr-fix")).unwrap();
+    fs::remove_dir_all(s.state().join("skills-base/prw-pr-fix")).unwrap();
     let done = up.prw(&["update", "skills", "--json"]);
     assert_eq!(done.code, 0, "{}", done.err);
     let said = done.json();
     assert_eq!(said["ok"], true, "{said}");
     let line = said["steps"].to_string();
     assert!(
-        line.contains("1 kept as yours (pr-fix has no base, not merged)"),
+        line.contains("1 kept as yours (prw-pr-fix has no base, not merged)"),
         "{line}"
     );
     assert_eq!(fs::read_to_string(copy.join("SKILL.md")).unwrap(), "mine\n");
     assert!(
-        up.actions().contains("pr-fix has no base"),
+        up.actions().contains("prw-pr-fix has no base"),
         "{}",
         up.actions()
     );
@@ -294,7 +294,7 @@ fn an_update_is_found_held_checked_swapped_and_its_skills_merged() {
 
     // Your copy of a skill, edited; the release changed other lines of one file and the same line of the other.
     assert_eq!(up.prw(&["install", "--skills"]).code, 0);
-    let copy = s.state().join("skills/pr-fix");
+    let copy = s.state().join("skills/prw-pr-fix");
     fs::write(
         copy.join("SKILL.md"),
         SKILL.replace("line five", "line five of mine"),
@@ -643,5 +643,175 @@ fn a_checkout_refuses_local_changes_and_is_fast_forwarded_to_the_newest_release(
         actions.matches("update v1.0.0 -> v1.1.0").count(),
         1,
         "{actions}"
+    );
+}
+
+/// What an old install left of a skill: the copy (one line yours), its base, and the link PR Watch made at the plain name.
+fn old_install(s: &Sandbox, plain: &str, link: &Path) {
+    let old = |name: &str| {
+        format!("---\nname: {name}\n---\nline one\nline two\nline three\nline four\nline five\nline six\nline seven\nline eight\n")
+    };
+    for (top, text) in [
+        (
+            "skills",
+            old(plain).replace("line eight", "line eight of mine"),
+        ),
+        ("skills-base", old(plain)),
+    ] {
+        let folder = s.state().join(top).join(plain);
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("SKILL.md"), text).unwrap();
+    }
+    fs::create_dir_all(link.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(s.state().join("skills").join(plain), link).unwrap();
+}
+
+/// The release that ships `prw-<plain>`: its first line changed, a small skill beside it for a skill that is not
+/// session-only.
+fn prw_release(up: &Setup, plain: &str, small: bool) {
+    let folder = Path::new(&up.release)
+        .join("skills")
+        .join(format!("prw-{plain}"));
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(
+        folder.join("SKILL.md"),
+        format!("---\nname: prw-{plain}\n---\nline one of the release\nline two\nline three\nline four\nline five\nline six\nline seven\nline eight\n"),
+    )
+    .unwrap();
+    if small {
+        fs::write(
+            folder.join("THIN-SKILL.example.md"),
+            format!("---\nname: {plain}\n---\nInvoke the `prw-{plain}` skill.\n"),
+        )
+        .unwrap();
+    }
+}
+
+#[test]
+fn an_update_moves_an_installed_skill_to_its_prw_name_with_your_edits() {
+    let up = Setup::new(CONFIG);
+    let s = &up.w.s;
+    let release_skills = Path::new(&up.release).join("skills");
+    fs::remove_dir_all(release_skills.join("prw-pr-fix")).unwrap();
+    let links = s.home().join(".claude/skills");
+    old_install(s, "pr-review", &links.join("pr-review"));
+    old_install(s, "pr-fix", &s.state().join("session-skills/skills/pr-fix"));
+    prw_release(&up, "pr-review", true);
+    prw_release(&up, "pr-fix", false);
+
+    let said = up.prw(&["update", "skills", "--json"]).json();
+    assert_eq!(said["ok"], true, "{said}");
+    let state = s.state();
+    let copy = fs::read_to_string(state.join("skills/prw-pr-review/SKILL.md")).unwrap();
+    assert!(
+        copy.contains("name: prw-pr-review") && copy.contains("line eight of mine"),
+        "the release's name and your edit: {copy}"
+    );
+    assert!(!state.join("skills/pr-review").exists());
+    assert!(!state.join("skills-base/pr-review").exists());
+    assert!(state.join("skills-base/prw-pr-review/SKILL.md").is_file());
+    assert_eq!(
+        fs::read_link(links.join("prw-pr-review")).unwrap(),
+        state.join("skills/prw-pr-review")
+    );
+    let small = links.join("pr-review");
+    assert!(!fs::symlink_metadata(&small).unwrap().is_symlink());
+    assert!(fs::read_to_string(small.join("SKILL.md"))
+        .unwrap()
+        .contains("`prw-pr-review`"));
+    let plugin = state.join("session-skills/skills");
+    assert!(fs::symlink_metadata(plugin.join("pr-fix")).is_err());
+    assert_eq!(
+        fs::read_link(plugin.join("prw-pr-fix")).unwrap(),
+        state.join("skills/prw-pr-fix")
+    );
+    assert!(
+        fs::symlink_metadata(links.join("pr-fix")).is_err(),
+        "a session-only skill has no small skill"
+    );
+
+    // Again: nothing moves, nothing merges, your small skill is as it was.
+    fs::write(small.join("SKILL.md"), "mine now\n").unwrap();
+    let again = up.prw(&["update", "skills", "--json"]).json();
+    assert!(
+        again["steps"]
+            .to_string()
+            .contains("0 merged, 0 installed, 0 removed, 0 kept"),
+        "{again}"
+    );
+    assert_eq!(
+        fs::read_to_string(small.join("SKILL.md")).unwrap(),
+        "mine now\n"
+    );
+    assert_eq!(
+        fs::read_to_string(state.join("skills/prw-pr-review/SKILL.md")).unwrap(),
+        copy
+    );
+}
+
+#[test]
+fn an_update_leaves_your_own_ticket_workflow_and_plain_folders_alone() {
+    let up = Setup::new(CONFIG);
+    let s = &up.w.s;
+    let links = s.home().join(".claude/skills");
+    for (name, text) in [("ticket-workflow", "my steps\n"), ("tests", "my tests\n")] {
+        fs::create_dir_all(links.join(name)).unwrap();
+        fs::write(links.join(name).join("SKILL.md"), text).unwrap();
+    }
+    prw_release(&up, "tests", true);
+    assert_eq!(
+        up.prw(&["install", "--skills", "--ticket-workflow"]).code,
+        0
+    );
+    let said = up.prw(&["update", "skills", "--json"]).json();
+    assert_eq!(said["ok"], true, "{said}");
+    for (name, text) in [("ticket-workflow", "my steps\n"), ("tests", "my tests\n")] {
+        let at = links.join(name);
+        assert!(!fs::symlink_metadata(&at).unwrap().is_symlink(), "{name}");
+        assert_eq!(
+            fs::read_to_string(at.join("SKILL.md")).unwrap(),
+            text,
+            "{name}"
+        );
+    }
+    assert!(
+        links.join("prw-tests").is_symlink(),
+        "PR Watch's own is linked beside it"
+    );
+}
+
+#[test]
+fn an_update_keeps_a_switched_off_skill_off_and_links_the_one_a_folder_of_yours_stood_in_for() {
+    let up = Setup::new(CONFIG);
+    let s = &up.w.s;
+    let release_skills = Path::new(&up.release).join("skills");
+    fs::remove_dir_all(release_skills.join("prw-pr-fix")).unwrap();
+    let links = s.home().join(".claude/skills");
+    // pr-review: switched off (copy and base, no link). tests: a real folder of yours where the link was.
+    old_install(s, "pr-review", &links.join("pr-review"));
+    fs::remove_file(links.join("pr-review")).unwrap();
+    old_install(s, "tests", &links.join("tests"));
+    fs::remove_file(links.join("tests")).unwrap();
+    fs::create_dir_all(links.join("tests")).unwrap();
+    fs::write(links.join("tests/SKILL.md"), "mine\n").unwrap();
+    prw_release(&up, "pr-review", true);
+    prw_release(&up, "tests", true);
+
+    let said = up.prw(&["update", "skills", "--json"]).json();
+    assert_eq!(said["ok"], true, "{said}");
+    let state = s.state();
+    assert!(state.join("skills/prw-pr-review/SKILL.md").is_file());
+    assert!(
+        fs::symlink_metadata(links.join("prw-pr-review")).is_err(),
+        "switched off stays off"
+    );
+    assert!(fs::symlink_metadata(links.join("pr-review")).is_err());
+    assert_eq!(
+        fs::read_link(links.join("prw-tests")).unwrap(),
+        state.join("skills/prw-tests")
+    );
+    assert_eq!(
+        fs::read_to_string(links.join("tests/SKILL.md")).unwrap(),
+        "mine\n"
     );
 }

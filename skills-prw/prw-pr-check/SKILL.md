@@ -1,5 +1,5 @@
 ---
-name: pr-check
+name: prw-pr-check
 description: 'Fix one required check of your user''s PR that stays red after PR Watch reran it: smallest fix with a test, staged, never committed or pushed.'
 when_to_use: Only when PR Watch started this session for a failing check. Not for a session your user opened.
 allowed-tools: Read Edit Grep Glob
@@ -20,7 +20,7 @@ other check, no other PR. Below, `$REPO` and `$PR` are the repo name and the PR 
 1. Read why it fails: `gh run view <run> --log-failed` (the run id is in the check's Details link in the prompt), and
    `gh pr checks $PR` for the rest. If the prompt has the failing-check pass's reading, start from it, but check it.
 2. A red required check is yours to fix, whoever broke it: the PR's code, main's, a flaky test. Find the cause by the
-   `diagnose` skill (`../diagnose/SKILL.md`) and make the smallest fix, with a test by the `tests` skill when the fix
+   `diagnose` skill (`../prw-diagnose/SKILL.md`) and make the smallest fix, with a test by the `tests` skill when the fix
    is code.
 3. Run the repo's tests for what you changed, by `prw-verify-changes` (`../prw-verify-changes/SKILL.md`) and your user's
    `verify-changes` when it exists, its rules on top. A failure that came from your fix: fix it.

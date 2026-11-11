@@ -64,7 +64,7 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
 
 ### Tests
 
-- Every build follows the tests skill (`skills-prw/tests/SKILL.md`) for the general rules; this section holds the
+- Every build follows the tests skill (`skills-prw/prw-tests/SKILL.md`) for the general rules; this section holds the
   project's (the maintainer, 2026-10-13: "TDD"). A test that cannot fail first says why in the commit.
 - A feature (lane app) ships fully covered (the maintainer, 2026-10-26: "no feature build goes untested (fully)"):
   each behaviour and each "What you'll see" and "Expected" line gets a test: one test per behaviour, at the lowest
@@ -123,5 +123,5 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
 ### Words
 
 - Everything people read is plain and short: the point first, sentences under 25 words, no file names in a message
-  to someone who has not seen the code. The full standard: `skills-prw/writing-std/SKILL.md`; check new text with `prw writing check`.
+  to someone who has not seen the code. The full standard: `skills-prw/prw-writing-std/SKILL.md`; check new text with `prw writing check`.
 - Talking to the maintainer: short lines, at most three per item (what is wrong, what it means, who must answer).

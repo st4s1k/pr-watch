@@ -454,7 +454,7 @@ impl Work {
 /// Build it, after the step moved to Building: the plan session's conversation goes on as the build session.
 pub fn build_session(state_dir: &Path, conn: &mut Connection, key: &str) -> Result<String, String> {
     let input =
-        "Build it: your user said yes to the plan. Go on with the build, as the prw:pr-implement skill says.";
+        "Build it: your user said yes to the plan. Go on with the build, as the prw:prw-pr-implement skill says.";
     let Some(session) = last_session(conn, key) else {
         return Ok(format!(
             "{key}: building; no session of PR Watch's is on it to go on"

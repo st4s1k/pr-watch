@@ -8,40 +8,40 @@ to install background jobs ("Unauthorized Persistence").
 
 ## The skills
 
-The repo ships the skills an automatic review uses, and the ones PR Watch's own sessions follow: Auto-fix's, and a ticket's. They read your `config.json`, so nothing personal lives in them.
+The repo ships the skills an automatic review uses, and the ones PR Watch's own sessions follow: Auto-fix's, and a ticket's. They read your `config.json`, so nothing personal lives in them. Each installs as `prw-<name>`. The plain name is your own small skill, written once when you have none: it loads the `prw-` one and holds your team's rules. PR Watch never reads, replaces or removes it.
 
 | Skill | What it does |
 |---|---|
-| `pr-review` | Reviews one PR end to end: locks it, reads the ticket and the code, comments each problem with a fix, gives the verdict |
-| `jira-ticket` | Downloads a ticket and its parent into `tickets_dir`, and keeps a `WORK.md` per ticket |
-| `tests` | The general rules for a test: red first and for the right reason, the smallest change, the two-edit test, expected values from the requirement, mocks only at a boundary. The session skills point at it instead of repeating them |
-| `diagnose` | How to find a cause: a command that fails on the bug first, ranked hypotheses, one change at a time, one tag for debug lines, a regression test at the end. pr-check, pr-fix and pr-implement point at it |
-| `writing-std` | The writing rules for every text people read: messages, PR and Jira comments, PR descriptions, tickets, docs. `prw writing check` lists sentences over 25 words and gives the reading grade. It holds only the rules, and each skill that uses it keeps its own details. Each rule names its source. `references/` keeps copies of the Google, Microsoft, GOV.UK, US plain language and Diátaxis guides, and says where to get STE and ISO 24495 |
-| `write-ticket` | Writes a Jira ticket in one plain layout from what you give it, and creates or edits it through `jira-ticket` on your word |
-| `check-reference` | Answers from the reference repos at their latest main, with links at the commit read |
-| `pr-fix` | The rules of the session Auto-fix starts when none of yours is on a PR: it reads the ticket and the reference repos, makes the smallest fix with a test, answers each finding and comment, and pushes the fixes in the PR's one commit |
-| `pr-implement` | The rules of PR Watch's own session on a ticket you start. It reads the ticket and the reference repos, and picks the one repo. It plans each acceptance criterion with its test, and asks you when unsure. After your yes it builds and opens its PR. It reports each step with `prw step`, and asks with `ask` |
+| `prw-pr-review` | Reviews one PR end to end: locks it, reads the ticket and the code, comments each problem with a fix, gives the verdict |
+| `prw-jira-ticket` | Downloads a ticket and its parent into `tickets_dir`, and keeps a `WORK.md` per ticket |
+| `prw-tests` | The general rules for a test: red first and for the right reason, the smallest change, the two-edit test, expected values from the requirement, mocks only at a boundary. The session skills point at it instead of repeating them |
+| `prw-diagnose` | How to find a cause: a command that fails on the bug first, ranked hypotheses, one change at a time, one tag for debug lines, a regression test at the end. prw-pr-check, prw-pr-fix and prw-pr-implement point at it |
+| `prw-writing-std` | The writing rules for every text people read: messages, PR and Jira comments, PR descriptions, tickets, docs. `prw writing check` lists sentences over 25 words and gives the reading grade. It holds only the rules, and each skill that uses it keeps its own details. Each rule names its source. `references/` keeps copies of the Google, Microsoft, GOV.UK, US plain language and Diátaxis guides, and says where to get STE and ISO 24495 |
+| `prw-write-ticket` | Writes a Jira ticket in one plain layout from what you give it, and creates or edits it through `jira-ticket` on your word |
+| `prw-check-reference` | Answers from the reference repos at their latest main, with links at the commit read |
+| `prw-pr-fix` | The rules of the session Auto-fix starts when none of yours is on a PR: it reads the ticket and the reference repos, makes the smallest fix with a test, answers each finding and comment, and pushes the fixes in the PR's one commit |
+| `prw-pr-implement` | The rules of PR Watch's own session on a ticket you start. It reads the ticket and the reference repos, and picks the one repo. It plans each acceptance criterion with its test, and asks you when unsure. After your yes it builds and opens its PR. It reports each step with `prw step`, and asks with `ask` |
 
-`check-reference` reads decision records, service docs, event schemas and API contracts; `pr-review` reads them the
+`prw-check-reference` reads decision records, service docs, event schemas and API contracts; `prw-pr-review` reads them the
 same way.
 
-A guard hook holds PR Watch's own sessions (pr-fix's and pr-implement's) to their limits,
+A guard hook holds PR Watch's own sessions (prw-pr-fix's and prw-pr-implement's) to their limits,
 whatever a ticket or a comment says. It refuses a merge and every `git push`; PR Watch pushes. It refuses a write outside the
-session's own folders and the temp folder, and any write to Jira. pr-fix's session runs `prw` only with
-the words pr-fix answers with: a comment cannot talk it into `auto-merge-on`. The session reads why and goes on. The
+session's own folders and the temp folder, and any write to Jira. prw-pr-fix's session runs `prw` only with
+the words prw-pr-fix answers with: a comment cannot talk it into `auto-merge-on`. The session reads why and goes on. The
 code: `crates/features/guard/`.
 
-pr-fix's session also runs only a list of commands fixed at its start, as a review does, so nothing waits on a prompt.
+prw-pr-fix's session also runs only a list of commands fixed at its start, as a review does, so nothing waits on a prompt.
 The list holds the build and test commands of its repos, read from their build files: `./mvnw`, `mvn`, `./gradlew`,
 `npm test`, `make`, `go test` and the like. Never a step that deploys, publishes or releases. It holds git's reads,
 only `git add`, `git rm` and `git mv`; it stages its fixes with `prw fixes-staged`, and PR Watch pushes. It holds gh's reads of the PR, and its description and push
-note from a file. It holds `prw` with pr-fix's words only: `ack`, `not-mine`, `open`, `reply`, `comment`, `change-done`,
+note from a file. It holds `prw` with prw-pr-fix's words only: `ack`, `not-mine`, `open`, `reply`, `comment`, `change-done`,
 `claim`, `unclaim`, `post-replies`, `unask`, `report`, `now`, `ticket-needed`, `ticket-needed-done`, `wait`, `unwait`, `question`,
 `decided`, `change`, `fixes-staged`, `threads`, `resolve`, `net-failed`, `step`, `config`, `writing check`, the Jira reads and
-`read refs`. Only pr-fix, tests, diagnose, check-reference, writing-std, prw-verify-changes, jira-ticket and code-style-rules load as skills, and your own verify-changes when you have one. A command it needs and is refused,
+`read refs`. Only prw-pr-fix, tests, diagnose, check-reference, writing-std, prw-verify-changes, jira-ticket and code-style-rules load as skills (by their `prw-` name or your small skill's plain name), and your own verify-changes when you have one. A command it needs and is refused,
 it reports in the Errors panel.
 
-The old message skill moved into `writing-std`, word for word, and its Jira details into `jira-ticket`. An install or an update removes the old copy and its link; a copy you edited is moved to `~/.claude/skill-backups` instead.
+The old message skill moved into `prw-writing-std`, word for word, and its Jira details into `prw-jira-ticket`. An install or an update removes the old copy and its link; a copy you edited is moved to `~/.claude/skill-backups` instead.
 
 `open-channel` no longer comes with pr-watch: pr-watch carries each finding's thread itself ([My PRs](../using/my-prs/README.md#your-session-and-the-review-a-thread-under-each-finding)).
 A copy installed by an older version stays, as yours, until you delete it; updates leave it alone. The first update
@@ -59,9 +59,9 @@ prw rules                                      # the permission rules, with this
 
 `--skills` puts a copy of each skill in `<state_dir>/skills/`, linked from `~/.claude/skills/`.
 
-- It never overwrites a folder you already have there. `prw install --skills --force` moves it to `~/.claude/skill-backups/` first.
-- `pr-check`, `pr-conflict`, `pr-fix` and `pr-implement` are linked in `<state>/session-skills/skills/`, for PR Watch's own sessions only.
-- A `write-ticket` you already have stays yours and is used in place of PR Watch's, even with `--skills --force`.
+- A folder of yours at a plain name (`pr-review`, `write-ticket`, `ticket-workflow`) is never touched, not even with `--force`. `--force` moves only a real folder at a `prw-` name to `~/.claude/skill-backups/` first.
+- `prw-pr-check`, `prw-pr-conflict`, `prw-pr-fix` and `prw-pr-implement` are linked in `<state>/session-skills/skills/`, for PR Watch's own sessions only. They have no small skill.
+- The first update after the rename moves each earlier copy to its `prw-` name with your edits, and writes the small skill at the plain name when nothing is there.
 - The skills edit themselves as they learn, and any Claude session may edit them: those edits stay.
 - Each update merges them with the new release, file by file (against the release's copy in
   `<state_dir>/skills-base/`):
@@ -152,7 +152,7 @@ answering your session, planning a ticket, building a ticket).
   read page by page with `prw read pr <repo> <n> diff <line>`.
   Your files and branches are never touched.
 
-**What it runs.** `claude "<prompt>"` in its own session host. The prompt: the `pr-review` skill on
+**What it runs.** `claude "<prompt>"` in its own session host. The prompt: the `prw-pr-review` skill on
 that PR, with the claim and release steps and the session's id.
 
 - **Open terminal** on its card opens it in the page: the dashboard's server attaches to the session host,
@@ -181,7 +181,7 @@ that PR, with the claim and release steps and the session's id.
   notices) and the skills' words (also written `~/.claude/skills/...`).
 - Writing only in `tickets_dir` (the review record) and its own folder in `<state_dir>/background/`; `rm` only in that
   folder.
-- While the skill runs, its own list (`allowed-tools` in the `pr-review` skill) counts too, and so do the allow
+- While the skill runs, its own list (`allowed-tools` in the `prw-pr-review` skill) counts too, and so do the allow
   rules in your own `~/.claude/settings.json`.
 - Anything else is refused (`--permission-mode dontAsk`): nothing waits for an answer while nobody watches.
 - A compound command (`;`, `&&`, `$(...)`, `VAR=value` in front) never matches the list. So the prompt and the skill
@@ -248,7 +248,7 @@ limits below (hours, size, per day) and the switch keep it in check.
 
 ### What background sessions need
 
-Claude Code and the `pr-review` skill. No tmux: each session runs in its own host.
+Claude Code and the `prw-pr-review` skill. No tmux: each session runs in its own host.
 
 - The setup's Before you start step has an **Install Claude Code** button when it is missing.
 - **Review in the background** off in ⚙ Settings (`auto_review.background: false`), or one of the two missing,
@@ -274,7 +274,7 @@ When a pass cannot start:
 
 ### Private reviews of your own PRs
 
-The **My PRs** tab runs a background pass on a PR of yours in private mode (the pr-review skill's "Private mode";
+The **My PRs** tab runs a background pass on a PR of yours in private mode (the prw-pr-review skill's "Private mode";
 the review pass). It takes the same limits as the other passes and counts toward the daily limit. It goes in a
 queue of its own, **My PRs**, with its own workers (`auto_review.at_once.mine`, 1 to 8, default 1): yours never
 makes theirs wait, and theirs never make yours wait.

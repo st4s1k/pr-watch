@@ -12,9 +12,21 @@ fn skills_dir() -> String {
     format!("{}/../../../skills-prw", env!("CARGO_MANIFEST_DIR"))
 }
 
+/// The review's text: its core and every file of its `references/`, one after the other.
 fn skill() -> String {
-    let path = format!("{}/pr-review/SKILL.md", skills_dir());
-    std::fs::read_to_string(path).expect("the skill is readable")
+    let folder = format!("{}/prw-pr-review", skills_dir());
+    let mut paths = vec![std::path::PathBuf::from(format!("{folder}/SKILL.md"))];
+    let mut references: Vec<_> = std::fs::read_dir(format!("{folder}/references"))
+        .expect("the references are readable")
+        .map(|entry| entry.expect("a file").path())
+        .collect();
+    references.sort();
+    paths.extend(references);
+    paths
+        .iter()
+        .map(|path| std::fs::read_to_string(path).expect("the skill is readable"))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// The text on one line with single spaces: a sentence the file wraps is still found.

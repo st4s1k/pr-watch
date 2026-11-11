@@ -191,17 +191,17 @@ fn every_read_form_a_kind_may_run_is_one_prw_read_answers() {
     }
 }
 
-/// Claude Code names a skill of the session-only plugin `prw:<name>`; a bare `Skill(pr-fix)` rule does not match it,
+/// Claude Code names a skill of the session-only plugin `prw:<name>`; a bare `Skill(prw-pr-fix)` rule does not match it,
 /// and a session in don't-ask mode is refused (2026-11-08). A skill of the user's own keeps its name.
 #[test]
 fn a_session_only_skill_is_allowed_by_its_plugin_name() {
     let (s, _) = world();
     for (kind, skill) in [
-        ("fix", "pr-fix"),
-        ("conflict", "pr-conflict"),
-        ("check", "pr-check"),
-        ("plan", "pr-implement"),
-        ("build", "pr-implement"),
+        ("fix", "prw-pr-fix"),
+        ("conflict", "prw-pr-conflict"),
+        ("check", "prw-pr-check"),
+        ("plan", "prw-pr-implement"),
+        ("build", "prw-pr-implement"),
     ] {
         let table = words(&s, kind);
         let rules = table["permissions"].to_string();
@@ -213,8 +213,28 @@ fn a_session_only_skill_is_allowed_by_its_plugin_name() {
             !rules.contains(&format!("Skill({skill})")),
             "{kind}: {rules}"
         );
-        assert!(rules.contains("Skill(writing-std)"), "{kind}: {rules}");
+        assert!(rules.contains("Skill(prw-writing-std)"), "{kind}: {rules}");
     }
+}
+
+/// A shipped skill is `prw-<name>`; the plain name is your own small skill that loads it, so a session may call both.
+/// The session-only ones have no small skill: only their plugin name is allowed.
+#[test]
+fn a_shipped_skill_is_allowed_by_its_prw_name_and_by_your_small_skill_of_the_plain_name() {
+    let (s, _) = world();
+    let review = words(&s, "review")["skills"].to_string();
+    for name in ["prw-pr-review", "pr-review"] {
+        assert!(review.contains(&format!("\"{name}\"")), "{review}");
+    }
+    let fix = words(&s, "fix");
+    let skills = fix["skills"].to_string();
+    assert!(skills.contains("\"prw:prw-pr-fix\""), "{skills}");
+    assert!(!skills.contains("\"pr-fix\"") && !skills.contains("\"prw-pr-fix\""));
+    let rules = fix["permissions"].to_string();
+    assert!(
+        rules.contains("Skill(tests)") && rules.contains("Skill(prw-tests)"),
+        "{rules}"
+    );
 }
 
 #[test]

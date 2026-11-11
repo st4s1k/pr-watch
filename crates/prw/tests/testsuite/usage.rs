@@ -157,7 +157,7 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         .clone();
     assert_eq!(
         waiting["queued"]["usageWait"],
-        json!({"limit": "week budget", "until": "2026-11-07T12:00:00Z", "prompt": "Use the pr-review skill on orders PR 202"}),
+        json!({"limit": "week budget", "until": "2026-11-07T12:00:00Z", "prompt": "Use the prw-pr-review skill on orders PR 202"}),
         "{waiting}"
     );
     assert_eq!(
@@ -242,7 +242,7 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     );
     let launched = w.launches("yours", 1).remove(0);
     let args = launched["args"].as_array().unwrap();
-    let line = "Use the pr-review skill on orders PR 202";
+    let line = "Use the prw-pr-review skill on orders PR 202";
     assert!(
         args.iter().any(|arg| arg.as_str() == Some(line)),
         "its first prompt is the held line: {args:?}"

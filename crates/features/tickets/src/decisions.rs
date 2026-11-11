@@ -17,7 +17,7 @@ const ARCHITECT: &str = "architect";
 const BLOCKS: &str = "The merge: the review says not ready.";
 /// Words of each side in the question's title: one sentence of 25 at most.
 const SHORT: usize = 8;
-const HEAD: &str = "the story's decisions: read each as you read the ticket, then give each its verdict in the findings file's \"decisions\": agree, doc lag or against (pr-review's \"Decisions\")";
+const HEAD: &str = "the story's decisions: read each as you read the ticket, then give each its verdict in the findings file's \"decisions\": agree, doc lag or against (prw-pr-review's \"Decisions\")";
 
 fn linked(link: &str) -> bool {
     (link.starts_with("http://") || link.starts_with("https://"))

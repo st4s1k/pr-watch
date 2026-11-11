@@ -121,7 +121,8 @@ fn writing_check_skips_code_quotes_and_names_and_leaves_plain_text_alone() {
 #[test]
 fn writing_std_passes_its_own_check() {
     let s = Sandbox::new(PRW);
-    let skill = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills-prw/writing-std/SKILL.md");
+    let skill =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills-prw/prw-writing-std/SKILL.md");
     let run = s.prw(&["writing", "check", &skill.to_string_lossy()]);
     assert_eq!(run.code, 0, "{}{}", run.out, run.err);
     assert!(!run.out.contains("unslop"), "{}", run.out);

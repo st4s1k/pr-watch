@@ -6,6 +6,30 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The skills install as prw-<name>, and each plain name is your own
+
+- **Changed** Every PR Watch skill now installs as `prw-<name>`, for example `prw-pr-review` and `prw-tests`. Your
+  skill folders keep their plain names, and nothing replaces them.
+- **Changed** An update moves each skill you already have to its `prw-` name, with your edits. It takes out the
+  old link PR Watch made, and writes a small skill at the plain name when you have none. That small skill loads the
+  `prw-` one and holds your team's rules. PR Watch never reads, replaces or removes it.
+- **Changed** A `write-ticket` of yours is no longer used in place of PR Watch's. It stays yours, and
+  `prw-write-ticket` installs beside it. The Ticket-workflow switch writes a small `ticket-workflow` when you have none.
+
+### The review reads less and checks twice
+
+- **Changed** The `prw-pr-review` skill is a short core with eight step files in `references/`, read one at a time.
+  Reviews load less text. The rules are the same.
+- **Added** The review runs two checks and never mixes them. The Spec check quotes the ticket line each finding fails.
+  The Standards check starts from `code-style-rules`, and marks each code smell "possible". The record and the triage
+  note list each under its own head.
+- **Added** On a risky diff the review looks for the blast radius. It names the one fact the change is safe because of,
+  looks where grep stops, and names the cheapest test to run before the merge.
+- **Added** A comment about behaviour carries the command or test that shows it, or says "not run". On a teammate's
+  test it says which edit of the two-edit test the test passes or fails. It names every place of the same mistake.
+
 ## v1.340.2 · 2026-11-11
 
 ### `switch` no longer depends on `updates`

@@ -1,6 +1,6 @@
 // The runners' own lines in queue.log (the read in Rust, part 5): whose each line is, the usage gate's pause, why a runner
 // stopped, and what it waits for at the ship lock. Twin of devboard/hooks/reader/lanes.ts, lockwait.ts and finished.ts,
-// which the runner and /progress still use (the rules live twice until parts 14 and 15). The tests job's own lines are
+// which the watchdog still uses (the rules live twice until part 7: change both or neither). The tests job's own lines are
 // found in jobs.rs.
 use super::jobs::job_lines;
 use super::Kept;
@@ -91,6 +91,20 @@ pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
         }
     }
     vec![("queue", items), ("bugs", bugs), ("testfix", tagged(log, TESTFIX)), ("tools", tagged(log, TOOLS)), ("refactor", tagged(log, REFACTOR)), ("refactor2", tagged(log, REFACTOR2))]
+}
+
+/// The lines each lane the watchdog watches has, keyed as `split` keys them, then the tests job's (tests) and the errors loop's
+/// (errors): the twin of laneLines in devboard/hooks/reader/watchlanes.ts. The feature runner's are not the watchdog's, the
+/// groom's or the sweep's. The health loop writes none
+pub fn watched(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
+    let mut all = split(log);
+    if let Some((_, items)) = all.iter_mut().find(|(key, _)| *key == "queue") {
+        items.retain(|l| !NOT_A_LANE.is_match(l));
+    }
+    let job = job_lines(log);
+    all.push(("tests", log.iter().enumerate().filter(|(i, _)| job.contains(i)).map(|(_, l)| l.clone()).collect()));
+    all.push(("errors", tagged(log, ERRORS)));
+    all
 }
 
 /// The lines of the runner whose queue.log lines start `tag`, the tag taken off; its gate notes kept as they are
@@ -227,7 +241,7 @@ pub fn lock_wait(lines: &[String]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::split;
+    use super::{split, watched};
 
     #[test]
     fn split_leaves_the_second_refactor_builders_lines_out_of_every_lane() {
@@ -237,5 +251,24 @@ mod tests {
         assert!(of("queue").is_empty(), "not in the feature runner's lines");
         assert_eq!(of("refactor"), ["2026-11-04 10:01 start: another"], "nor in the Refactor runner's");
         assert_eq!(of("refactor2"), ["2026-11-04 10:00 start: an item"], "its own lines are its lane's");
+    }
+
+    #[test]
+    fn watched_gives_each_lane_its_lines_the_feature_runner_without_the_watchdogs_and_the_jobs_and_errors_too() {
+        let log = [
+            "2026-11-04 10:00 start: a feature",
+            "2026-11-04 10:01 watchdog: looked",
+            "2026-11-04 10:02 groom: swept",
+            "2026-11-04 10:03 docs sweep: done",
+            "2026-11-04 10:04 [tools] start: a tool",
+            "2026-11-04 10:05 errors: triaged 2",
+        ]
+        .map(String::from);
+        let lanes = watched(&log);
+        let of = |key: &str| lanes.iter().find(|(k, _)| *k == key).unwrap().1.clone();
+        assert_eq!(of("queue"), ["2026-11-04 10:00 start: a feature"], "no watchdog, groom or sweep line");
+        assert_eq!(of("tools"), ["2026-11-04 10:04 start: a tool"]);
+        assert_eq!(of("errors"), ["2026-11-04 10:05 triaged 2"]);
+        assert!(of("tests").is_empty() && of("bugs").is_empty());
     }
 }

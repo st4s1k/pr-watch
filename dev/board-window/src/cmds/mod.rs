@@ -7,7 +7,7 @@
 // `unpark` (unpark.rs) and `inbox-take` (inboxtake.rs) run here whole too; node keeps only the fold question (queue-propose).
 // `groom` (groom.rs) and `docsweep` (docsweep/) run here for their list and record verbs; the verbs that start a session go back to
 // run-queue.sh. The runners' switches (control/: pause, resume, pause-at, status, start-<runner>, stop-<runner>, start-tests,
-// stop-tests, stop-errors, unwatch), the starts (start, boot, restart, restart-wait) and the Stop (stop, stop-all, stop-wait) run here whole, as do the health loop (health-loop) and the lock on origin (origin-lock take). Any other command is run-queue.sh's, which node runs.
+// stop-tests, stop-errors, unwatch), the starts (start, boot, restart, restart-wait) and the Stop (stop, stop-all, stop-wait) run here whole, as do the health loop (health-loop), the lock on origin (origin-lock take) and `health` (control/health.rs). Any other command is run-queue.sh's, which node runs.
 pub mod buildcost;
 pub mod devsetup;
 pub mod docsweep;
@@ -102,6 +102,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("stop", "", "Stop after the current items: every loop finishes its item, then everything ends (the board's Stop after)."),
     ("stop-all", "<now|after>", "the board's Stop. now: no session or push starts, a push under way finishes, then every loop and runner session ends.\nafter: each loop ends after its item. start starts them all again."),
     ("stop-wait", "", "the end of stop-all, run in tmux pr-watch-stop: waits as Stop asked, then every loop ends."),
+    ("health", "[--json]", "green (\"dev: green\", exit 0), or the dev side's problems, one line each (exit 1); --json: the same as {\"green\", \"problems\"}. Reads only."),
     ("health-loop", "", "the health loop: state/health.json every 30 s, the lock on origin renewed, the logs' daily step. start starts it."),
     ("origin-lock", "take", "the lock on origin taken or renewed before a build: nothing printed when this Mac holds it, else why no build starts."),
     ("queue-add", queueadd::ARGS, queueadd::HELP),

@@ -385,6 +385,7 @@ fn a_wrong_word_count_says_the_usage_and_exits_2() {
     assert_eq!(lab.run(&["pause-at"]).0, 2);
     assert_eq!(lab.run(&["status", "x"]).0, 2);
     assert_eq!(lab.run(&["pause", "nope"]).0, 2);
+    assert_eq!(lab.run(&["health", "x"]), (2, String::new(), "usage: run-queue.sh health [--json]\n".to_string()));
 }
 
 const NICE: &str = "nice -n 10 caffeinate -i";

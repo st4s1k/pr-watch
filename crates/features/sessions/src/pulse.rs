@@ -14,6 +14,7 @@ use prw_usage::units;
 
 use crate::judge::Judge;
 use crate::keepgoing::{self, Nudges};
+use crate::owed::Owed;
 use crate::record::{self, Record};
 use crate::signs::{self, Seen, Sign};
 use crate::watchlog::{Entry, WatchLog};
@@ -163,7 +164,8 @@ impl<'a> Pulse<'a> {
     }
 
     /// What is owed, as the message says it; none when the session owes nothing: its work was reported done, it says it
-    /// waits (`prw now --waits`), its ticket's question is asked, or its step waits for someone else.
+    /// waits (`prw now --waits`), its ticket's question is asked, its step waits for someone else, or its PR has no item
+    /// and no comment left for a fix session.
     fn open_items(&self, session: &Record) -> Option<String> {
         if !session.line.waits.is_empty() || record::done_since(self.conn, session).unwrap_or(false)
         {
@@ -188,7 +190,8 @@ impl<'a> Pulse<'a> {
                     .filter(|_| !asked)
                     .map(String::from)
             }
-            Kind::Fix | Kind::Conflict | Kind::Check => Some("the job PR Watch gave you".into()),
+            Kind::Fix => Owed::of(&session.pr).by_fix(self.conn),
+            Kind::Conflict | Kind::Check => Some("the job PR Watch gave you".into()),
             Kind::Chat | Kind::Watch | Kind::Mine => None,
         }
     }
@@ -432,6 +435,9 @@ mod tests {
     use crate::record::Change;
     use crate::Session;
     use prw_core::store;
+    use prw_core::table::Who;
+    use prw_pr::item::ItemEvent;
+    use prw_pr::items::PrItem;
 
     const T0: i64 = 1_000_000;
     const MINUTE: i64 = 60;
@@ -460,6 +466,9 @@ mod tests {
 
     /// The same on `pr` and the ticket `key`.
     fn on(w: &mut World, (id, kind): (&str, Kind), (pr, key): (&str, &str)) -> Record {
+        if kind == Kind::Fix {
+            finding(w, pr, "f1", &[ItemEvent::Found]);
+        }
         let wanted = Record {
             id: id.into(),
             kind,
@@ -480,6 +489,37 @@ mod tests {
         };
         record::change(&mut w.conn, id, &tool, T0).unwrap();
         record::get(&w.conn, id).unwrap().unwrap()
+    }
+
+    /// A finding of `pr`, moved by the app through `events`.
+    fn finding(w: &mut World, pr: &str, id: &str, events: &[ItemEvent]) {
+        let mut reg = prw_core::table::Registry::default();
+        prw_pr::register(&mut reg);
+        keep::put_item(&mut w.conn, pr, id, "finding").unwrap();
+        for event in events {
+            let item = PrItem::of(pr, id).machine(&w.conn).unwrap();
+            let moved = item.advance(*event, Who::App).send(&mut w.conn, &reg, T0);
+            moved.unwrap();
+        }
+    }
+
+    #[test]
+    fn a_fix_session_hears_the_ids_it_owes_and_owes_nothing_when_none_is_left() {
+        let mut w = world("owed");
+        working(&mut w, "fix-1", Kind::Fix);
+        let acts = look_at(&mut w, T0 + 16 * MINUTE);
+        assert!(
+            matches!(&acts[..], [.., Act::Nudge(_, _, items)] if items == "f1 (Open)"),
+            "{acts:?}"
+        );
+        // the push carried the finding's fix: nothing waits for the fix session, so a stop is no sign (`signs`), and
+        // the silence of one that still works names no item
+        finding(&mut w, "acme-orders#171", "f1", &[ItemEvent::Carried]);
+        let acts = look_at(&mut w, T0 + 16 * MINUTE);
+        assert!(
+            matches!(&acts[..], [.., Act::Nudge(_, Sign::Silent, items)] if items == "the work you were asked for"),
+            "{acts:?}"
+        );
     }
 
     fn look_at(w: &mut World, now: i64) -> Vec<Act> {

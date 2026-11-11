@@ -11,10 +11,15 @@ use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{self, ItemRow, PrItem, FIXED_AT, SAID};
 use prw_pr::request::PullRequest;
+use prw_push::nopush::PushedHead;
 use prw_push::predit::Edited;
 
 use crate::items::{closable, cut, item, ANSWERABLE, SAID_AT};
 use crate::{comments, finding, fix_job, hand, items as fixes, place, staged};
+
+/// What a refusal says to a session whose fix needs no staging: the review agreed, and the head has it already.
+const IN_HEAD: &str =
+    "its fix already in the pushed head: `prw settled <id> fixed` with nothing staged";
 
 /// How the fix session closes an item.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -68,6 +73,14 @@ impl Place<'_> {
             Place::Diff(file) => Err(refused(format!(
                 "say where the fix is: {file} is no diff file (--diff <file>)"
             ))),
+        }
+    }
+
+    /// The place is a worktree that has the fix of `key` in the pushed head already, with nothing to stage.
+    fn in_head(self, ctx: &Ctx, key: &str) -> Result<bool, Failure> {
+        match self {
+            Place::Folder(_) => PushedHead(key).holds(ctx, Path::new(&self.there()?)),
+            Place::Diff(_) => Ok(false),
         }
     }
 
@@ -276,7 +289,13 @@ impl Of<'_, '_> {
         riders: &mut Vec<String>,
     ) -> Result<String, Failure> {
         let job = fix_job(ctx, self.key)?;
-        let at = self.close.place.at()?;
+        let place = self.close.place;
+        // only a finding the review agreed on: an open one is fixed here, or the review's next pass finds it gone
+        let at = if row.state == "agreed" && place.in_head(ctx, self.key)? {
+            place.there()?
+        } else {
+            place.at()?
+        };
         self.with_rider(
             ctx,
             row,
@@ -301,7 +320,7 @@ impl Of<'_, '_> {
         if row.kind != "change" {
             if !finding::about_description(ctx, self.key, &row.item) {
                 return Err(refused(format!(
-                    "{} is about the code: stage the fix and say fixed, or say no-change with the why",
+                    "{} is about the code: stage the fix and say fixed, or say no-change with the why ({IN_HEAD})",
                     row.item
                 )));
             }
@@ -356,6 +375,11 @@ impl Of<'_, '_> {
                 return Err(refused(format!(
                     "{id} went to you ({why}): answer it no more, you pick on the card"
                 )));
+            }
+            "agreed" => {
+                return Err(refused(format!(
+                    "{id} is Agreed: nothing to dispute ({IN_HEAD})"
+                )))
             }
             _ => return Err(refused(format!("{id} is {}: nothing to dispute", row.word))),
         }

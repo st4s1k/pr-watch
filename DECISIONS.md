@@ -1331,6 +1331,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `@DirtiesContext`, and the code was kept. Yet `change-done` logged it as Fixed locally. The maintainer wants one
   word that matches the card's Settled group, with a fixed list in place of free text (00:16). The four outcomes,
   and Your call kept apart under a clearer name than comment, were picked at 00:22 (topic reply-only-change).
+  Then (2026-11-11, error 8b9670359f4a, built from the item's words, no new yes): `fixed` with nothing staged is
+  taken for an Agreed finding when the worktree is clean at the pushed head. No fifth outcome. `prw fixes-staged`
+  then moves it to Pushed, pushes nothing and ends the job, and the review reads the head again. The keep-going
+  message to a fix session names each item and comment it owes, and `prw open` lists only comments that wait for an
+  answer. Why: orders #195's fix session held an Agreed finding whose fix was pushed, and every word refused it.
 - **Review before the push: the review reads your fixes in your checkout, read only, so you push once.** When the
   session that fixes says "fixed locally" (or Auto-fix staged it), the review runs `localreview.py read`: git status,
   the commits since the head it reviewed and the diff against it, in the folder or the diff your session's reply names

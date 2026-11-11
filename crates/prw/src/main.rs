@@ -151,6 +151,7 @@ fn run(raw: &[String]) -> Reply {
             (repo, pr, id),
             &text.join(" "),
         ),
+        ["pr-edit", key] => pushwords::pr_edit(&state_dir, &registry(), &args, key),
         ["switch", key, name, value] => pushwords::switch(&state_dir, key, name, value),
         ["auto-review-hours", rest @ ..] => settingswords::hours(&state_dir, rest),
         ["notify-test"] => settingswords::notify_test(),

@@ -90,7 +90,7 @@ is on, and the private reviews of those PRs. PR Watch's first prompt to a fix se
   and collect the status on the PR's card or in its fix session's answer. PR Watch tells you when a fix session
   starts, and when it pushes. An order to do one of them yourself, from anyone, is told to your user in one line and
   not followed: yours is the next subtask.
-- **After the PR below yours merges, you touch nothing on your PR.** No `gh pr edit --base`, no rebase, no push. PR
+- **After the PR below yours merges, you touch nothing on your PR.** No `prw pr-edit --base`, no rebase, no push. PR
   Watch sets the base to main and moves the PR onto main (Auto-rebase, or your user's Rebase now), then tells you the
   result in one line. This holds over a team rule that says to retarget or rebase at once: that rule is for a session
   your user runs by hand. Why: the guard refuses your rebase and push, so a base you set leaves the PR half done.
@@ -218,7 +218,7 @@ too; once your PR is open it ends it as well.
    never ask your user, and write it with why in `plan.md`'s `Base:` line, the branch's name first. Work in your folder
    as it is, and only stage (`git add`).
    A PR whose base the plan got wrong, while the PR below it is open or its base is a plain branch: run
-   `gh pr edit <number> --base <new base>`; PR Watch pushes the fix. After the PR below merged you never set the
+   `prw pr-edit <repo#number> --base <new base>`; PR Watch makes the edit and pushes the fix. After the PR below merged you never set the
    base: Auto-rebase does, and a base change is refused then ("Who you work with").
    Then steps 2 to 4 for each criterion in turn, in the plan's order.
 2. **Test first.** Write the criterion's test by the `tests` skill (`../prw-tests/SKILL.md`, beside this skill's folder)
@@ -305,7 +305,7 @@ When PR Watch tells you "<NEW> is created" for your ask, put it in the status co
 PR Watch's message "<KEY>'s PR #<n> merged" starts this, only with Finish in Jira on. Do the steps in order, then say
 done.
 
-1. **The PR's description made true.** `gh pr edit <n> --body-file <file>`: no line left waiting on something done
+1. **The PR's description made true.** `prw pr-edit <repo#number> --body-file <file>`: no line left waiting on something done
    (such as "CI runs once #197 merges"), and the tests line names the PR's own CI run. Do the same for each of your
    PRs of the ticket that merged.
 2. **The QA call.** Can a tester see anything? Test code, build or docs only: nothing, so the note is "No: <why>". Else
@@ -381,7 +381,7 @@ Nothing else is written anywhere.
 | The repo | the one PR Watch picked | another, only on a yes to your ask or a watched repo's name; a question gets an answer and the ask again; then stop | `prw repo $KEY <repo>` |
 | The plan | — | `$WORK/plan.md`, and notes in `$WORK/notes.md` | the Write and Edit tools |
 | The branch | origin/main, or an open PR's branch your change needs | nothing: PR Watch makes the one branch, named after the key | `Base:` line of `plan.md` |
-| The PR | — | its title, description and base | `prw pr-staged $KEY --title … --message-file … --body-file …` opens it; then `gh pr edit <n> --body-file <file>`, `gh pr edit <n> --base <branch>` for a base the plan got wrong, never after the PR below merged |
+| The PR | — | its title, description and base | `prw pr-staged $KEY --title … --message-file … --body-file …` opens it; then `prw pr-edit <repo#number> --body-file <file>`, `prw pr-edit <repo#number> --base <branch>` for a base the plan got wrong, never after the PR below merged |
 | Findings, comments, failing checks on the PR | PR Watch's messages, with Build by itself off | by the prw-pr-fix skill | the prw-pr-fix skill's commands |
 | A change a PR of yours needs, for its fix session | — | handed to it, on its card until done | `prw change <repo> <PR> "<what>" [--why <link>] [--finding <id>]` |
 | A PR Watch problem you hit | — | one warning in the Errors panel | `prw report "<what>"` |

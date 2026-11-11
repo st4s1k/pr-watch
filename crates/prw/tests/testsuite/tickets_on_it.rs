@@ -3,6 +3,7 @@
 //! that says so, when none does), and Resume and an unclaim refuse with the line saying what was found.
 use crate::common;
 
+use common::ghworld::{node, open_prs_with};
 use common::gitworld;
 use common::jiraworld::issue;
 use common::ticketworld::{
@@ -141,7 +142,7 @@ fn resume_on_a_stopped_ticket_with_an_open_pr_refuses_and_starts_no_session() {
 }
 
 #[test]
-fn an_unclaim_with_an_open_pr_refuses_and_the_claim_stays() {
+fn an_unclaim_with_a_teammates_pr_refuses_and_the_claim_stays() {
     let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
     let server = serve(&w, "unc");
     assert_eq!(
@@ -159,17 +160,74 @@ fn an_unclaim_with_an_open_pr_refuses_and_the_claim_stays() {
     };
     assert_eq!(ctl("claim-ticket").code, 0);
     assert_eq!(kept(&w, "API-5121")["state"], "not_yours");
-    github(&w, &[(138, "API-5121", "open")]);
+    let by_ana = (40, node(40, "ana", "API-5121 Do the thing", json!({})));
+    open_prs_with(&w.s, &[by_ana], vec![]);
     check(&w, LATER);
     let refused = ctl("unclaim-ticket");
     assert_ne!(refused.code, 0, "{}", refused.out);
     let said = format!("{}{}", refused.out, refused.err);
-    assert!(said.contains("on it by hand: orders #138"), "{said}");
+    assert!(said.contains("PR #40 by ana"), "{said}");
     assert!(
         ctl("claim-ticket").out.contains("claimed already"),
         "the claim stays"
     );
     assert_eq!(kept(&w, "API-5121")["state"], "not_yours");
+    server.stop();
+}
+
+#[test]
+fn giving_back_a_ticket_with_your_own_pr_goes_to_pr_open_and_starts_no_plan() {
+    let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+    let server = serve(&w, "giv");
+    assert_eq!(
+        post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+        true
+    );
+    let (args, log) = (w.log("giv-args"), w.log("giv"));
+    let [a, b, c] = tag_env(&args, &log);
+    let claimed = w.run(
+        &[("PR_WATCH_BY", "the board"), a, b, c],
+        "",
+        &["claim-ticket", "API-5121"],
+    );
+    assert_eq!(claimed.code, 0);
+    github(&w, &[(138, "API-5121", "open")]);
+    check(&w, LATER);
+    let before = plans(&w, "giv");
+    let gave = post(&server, "/api/tickets/unclaim", &json!({"key": "API-5121"}));
+    assert_eq!(gave["ok"], true, "{gave}");
+    assert_eq!(kept(&w, "API-5121")["state"], "pr");
+    let moved = moves_of(&w, "API-5121", "pr_opened");
+    assert_eq!(moved.len(), 1, "{moved:?}");
+    assert_eq!(moved.last().unwrap()["by"], "you");
+    assert_eq!(plans(&w, "giv"), before, "no plan session starts");
+    let again = w.run(&[], "", &["unclaim-ticket", "API-5121"]);
+    assert!(again.out.contains("nobody claimed it"), "{}", again.out);
+    server.stop();
+}
+
+#[test]
+fn giving_back_a_ticket_with_no_pr_goes_to_plan() {
+    let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+    let server = serve(&w, "gnp");
+    assert_eq!(
+        post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+        true
+    );
+    let (args, log) = (w.log("gnp-args"), w.log("gnp"));
+    let [a, b, c] = tag_env(&args, &log);
+    let ctl = |word: &str| {
+        w.run(
+            &[("PR_WATCH_BY", "the board"), a, b, c],
+            "",
+            &[word, "API-5121"],
+        )
+    };
+    assert_eq!(ctl("claim-ticket").code, 0);
+    let gave = ctl("unclaim-ticket");
+    assert_eq!(gave.code, 0, "{}{}", gave.out, gave.err);
+    assert_eq!(kept(&w, "API-5121")["state"], "plan");
+    assert_eq!(moves_of(&w, "API-5121", "back_on_it").len(), 1);
     server.stop();
 }
 

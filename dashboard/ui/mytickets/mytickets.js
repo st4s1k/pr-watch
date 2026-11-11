@@ -115,7 +115,7 @@ const myTickets = (() => {
     const chosen = await startDialog.choose({key: r.key, title: r.title, full: t.startFull});
     return chosen ? press(r.key, "start", t.onAct, {full: chosen.full})() : {ok: true};
   };
-  const button = (r, t) => r.button && html`<button class=${"small tkbtn" + (r.button.primary ? " primary" : "")}
+  const button = (r, t) => r.button && html`<button class=${"small tkbtn" + (r.button.primary ? " primary" : "")} title=${r.button.title || undefined}
     disabled=${!!pressing} onClick=${pressed(r, t)}>${pressing === r.key ? "…" : r.button.label}</button>`;
   // a move asked of you (bin/tickets/move.py): Move (primary) and Not now at the row's right; its question is the owner line
   const asked = (r, onAct) => r.jira && r.jira.ask && html`<button class="small primary" disabled=${!!pressing}

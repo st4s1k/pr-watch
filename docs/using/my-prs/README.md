@@ -122,7 +122,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   is on top. A click on the row opens or folds it, and its **›** turns (with the keys: Tab to the row, then
   Enter); it stays so until the card's word changes.
 - Under the row's state words, *"ready"* (*"ready · waits for an approval"* while it has none) or the first thing
-  missing with who acts: *"2 findings · API-12"*, *"test failed · API-12"*, *"Conflicts with main · you"*. A thing a
+  missing with who acts: *"2 findings · API-12"*, *"test failed · API-12"*, *"Conflicts with main · you"*, *"Behind main · you claimed API-12"* (a ticket you claimed). A thing a
   session is on names that session, never you.
 - The row says whose move it is, as the opened card's fold does. A session stuck: red **4 findings · stuck 49
   min**, *"waits for API-12"* under it (*"waits for the review"* when the review is stuck). Your move: amber **Your

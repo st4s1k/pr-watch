@@ -480,3 +480,40 @@ fn prw_serve_gives_the_cards() {
     assert_eq!(after["merged"]["prs"], json!([]));
     server.stop();
 }
+
+#[test]
+fn a_claimed_tickets_pr_names_the_claim_on_its_behind_main_row() {
+    let s = Sandbox::new(PRW);
+    s.config(
+        r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
+        "auto_review": {"on": false}}"#,
+    );
+    let behind = json!({"mergeStateStatus": "BEHIND"});
+    let orders = json!({"data": {"repository": {
+        "pr194": node(194, "me", "ABC-123 Remove the seed", behind.clone()),
+        "pr170": node(170, "me", "Move it", behind),
+    }}});
+    s.world(&json!({"answers": [
+        answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "194\n170\n".into()),
+        answer(&["api", "graphql"], &["name=orders"], orders.to_string()),
+    ]}).to_string());
+    let claimed = s.prw(&["claim-ticket", "ABC-123"]);
+    assert_eq!(claimed.code, 0, "{}{}", claimed.out, claimed.err);
+    let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    let server = Server::start(&s, &[("PRW_NOW", T0)]);
+    let status = server.api("GET", "/api/status", &json!({})).json();
+    let behind_row = |key: &str| {
+        card(&status, key)["ready"]["missing"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["kind"] == "behind")
+            .cloned()
+            .unwrap_or_else(|| panic!("no behind row on {key}: {status:#}"))
+    };
+    let own = behind_row("orders#194");
+    assert_eq!(own["say"], "Behind main · you claimed ABC-123");
+    assert_eq!(own["owner"], "you");
+    assert_eq!(behind_row("orders#170")["say"], "Behind main · PR Watch");
+}

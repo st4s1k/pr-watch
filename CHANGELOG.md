@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Give back on a ticket you claimed
+- **Added** A My tickets row with your claim has a **Give back** button, except a claim made by `prw own`. With your own open PR on the ticket it moves to PR open and PR Watch looks after the PR again. With no PR it goes back to plan.
+- **Changed** Your own PR of a ticket no longer blocks `prw unclaim-ticket`. A teammate's PR or a branch on origin still refuses.
+- **Fixed** The Not ready row of a claimed ticket's PR said "Behind main · PR Watch". It now says "Behind main · you claimed ABC-123", and the same for a conflict.
+
 ## v1.355.0 · 2026-11-11
 
 ### A fix session closes every item with `prw settled`

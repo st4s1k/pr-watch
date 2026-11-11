@@ -39,23 +39,32 @@ pub fn story_label(conn: &Connection, key: &str) -> Option<String> {
         .filter(|label| !label.is_empty() && !label.contains(' '))
 }
 
+/// Your claims, read from the kept notes.
+pub struct Claims<'a>(pub &'a Connection);
+
+impl Claims<'_> {
+    /// The key whose claim holds `key` (its own, else its story's); none when nobody is on it or `key` is empty.
+    pub fn holder(&self, key: &str) -> Option<String> {
+        if key.is_empty() {
+            return None;
+        }
+        [Some(key.to_string()), story_of(self.0, key)]
+            .into_iter()
+            .flatten()
+            .find(|claimed| kept(self.0, claimed).is_some())
+    }
+}
+
 /// The claim that holds `key` (its own, or its story's), as a line saying whose it is; none when nobody is on it or
 /// `key` is empty. No time limit.
 pub fn held(conn: &Connection, key: &str) -> Option<String> {
-    if key.is_empty() {
-        return None;
-    }
-    [Some(key.to_string()), story_of(conn, key)]
-        .into_iter()
-        .flatten()
-        .find_map(|claimed| {
-            let claim = kept(conn, &claimed)?;
-            Some(format!(
-                "{claimed} is claimed by {} since {}: PR Watch's session stops here",
-                claim["by"].as_str().unwrap_or("a terminal"),
-                claim["at"].as_str().unwrap_or("")
-            ))
-        })
+    let claimed = Claims(conn).holder(key)?;
+    let claim = kept(conn, &claimed)?;
+    Some(format!(
+        "{claimed} is claimed by {} since {}: PR Watch's session stops here",
+        claim["by"].as_str().unwrap_or("a terminal"),
+        claim["at"].as_str().unwrap_or("")
+    ))
 }
 
 #[cfg(test)]

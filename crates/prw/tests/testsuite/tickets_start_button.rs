@@ -7,7 +7,7 @@ use crate::common;
 
 use common::ghworld::{answer, open_prs_with};
 use common::jiraworld::issue;
-use common::ticketworld::{github, kept, post, row, serve, setup, stage, sub, ticket};
+use common::ticketworld::{github, kept, post, row, say, serve, setup, stage, sub, ticket};
 use serde_json::{json, Value};
 
 fn progressing(key: &str) -> Value {
@@ -111,4 +111,38 @@ fn start_on_an_in_progress_ticket_with_a_branch_on_origin_that_names_it_is_refus
     assert_eq!(started["ok"], true, "{started}");
     assert_eq!(kept(&w, "API-8")["state"], "read");
     server.stop();
+}
+
+#[test]
+fn a_claimed_ticket_shows_give_back_and_an_own_task_or_a_free_row_does_not() {
+    let (w, _jira) = setup(&[
+        ticket("API-1", "Claimed orders"),
+        ticket("API-2", "Own task orders"),
+        ticket("API-3", "Free orders"),
+    ]);
+    let ctl = |args: &[&str]| w.run(&[("PR_WATCH_BY", "the board")], "", args);
+    assert_eq!(ctl(&["claim-ticket", "API-1"]).code, 0);
+    let server = serve(&w, "giveback");
+    let started = post(&server, "/api/tickets/start", &json!({"key": "API-2"}));
+    assert_eq!(started["ok"], true, "{started}");
+    let id = ("API-2-orders-plan", "giveback");
+    assert_eq!(say(&w, id, &["step", "API-2", "plan"]).code, 0);
+    let owned = say(&w, id, &["own", "API-2", "by hand"]);
+    assert_eq!(owned.code, 0, "{}{}", owned.out, owned.err);
+    server.stop();
+    common::ticketworld::check(&w, "2026-11-02T09:01:00Z");
+
+    let give = row(&w, "API-1")["button"].clone();
+    assert_eq!(give["label"], "Give back");
+    assert_eq!(give["act"], "unclaim");
+    assert!(give["title"].as_str().is_some_and(|t| !t.is_empty()));
+    assert_eq!(row(&w, "API-2")["button"], Value::Null, "an own task");
+    assert_eq!(row(&w, "API-3")["button"], start(), "a free row");
+
+    // the page shows the hover and sends the press
+    let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard/ui");
+    let list = std::fs::read_to_string(ui.join("mytickets/mytickets.js")).unwrap();
+    assert!(list.contains("r.button.title"));
+    let tab = std::fs::read_to_string(ui.join("tickettab/tickettab.js")).unwrap();
+    assert!(tab.contains("\"unclaim\""));
 }

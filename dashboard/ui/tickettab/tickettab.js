@@ -99,6 +99,7 @@ const ticketTab = (() => {
     const got = await api.post(`/api/tickets/${which}`, Object.assign({key, version}, more));
     if (got.answer) { answer = got.answer; actedAt = Date.now(); draw(); }
     groupsAt = 0;
+    if (got.ok && which === "unclaim" && got.message) toast(got.message);   // the give-back says what follows
     return got;
   }
   const press = (key, which, more) => send(key, which, more, ((answer || {}).versions || {})[key] || "0.0");

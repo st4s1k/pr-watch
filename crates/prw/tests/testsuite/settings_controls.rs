@@ -344,6 +344,10 @@ fn a_model_and_an_effort_name_what_runs() {
     let server = Server::start(&s, &[("ANTHROPIC_MODEL", "claude-sonnet-5-5")]);
     let html = server.page("/settings/reviews").body;
     assert!(html.contains("Default · Sonnet 5.5"), "{html}");
+    server.stop();
+    let server = Server::start(&s, &[("ANTHROPIC_MODEL", "fable")]);
+    let html = server.page("/settings/reviews").body;
+    assert!(html.contains("Default · Fable 5.2"), "{html}");
 }
 
 #[test]

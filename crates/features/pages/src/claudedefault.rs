@@ -9,7 +9,7 @@ use serde_json::Value;
 /// (the value a row keeps, its name, its id): the models a row can name, in Claude Code's /model order.
 const TABLE: &[(&str, &str, &str)] = &[
     ("opus", "Opus 5.5", "claude-opus-5-5"),
-    ("fable", "Fable 5.1", "claude-fable-5-1"),
+    ("fable", "Fable 5.2", "claude-fable-5-2"),
     ("sonnet", "Sonnet 5.5", "claude-sonnet-5-5"),
     ("haiku", "Haiku 5.5", "claude-haiku-5-5"),
 ];

@@ -3,7 +3,7 @@
 // waits for one), size and kind (every kind shows), and when opened what it waits for, what its build
 // is expected to cost and take, how long it has built, and its text. An item file the read could not use is a red line
 // under the rows and a "not read" fact in the head. As the terminal board's Lane.tsx.
-use crate::after::{after_note, by_needs};
+use crate::after::{after_need, after_note, by_needs};
 use crate::cards::{part, Head};
 use crate::icons::Icon;
 use crate::lane::{text_line, unread_lines};
@@ -18,8 +18,9 @@ use crate::theme::Tone;
 use crate::Board;
 use eframe::egui::Ui;
 
-const QUEUE: [Col; 4] = [
+const QUEUE: [Col; 5] = [
     col("#", Cell::Number),
+    col("Name", Cell::Name),
     col("Title", Cell::Title),
     col("Size", Cell::Pill),
     col("Kind", Cell::Quiet),
@@ -67,8 +68,10 @@ pub fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
             let gate = if builds { format!("waits for the usage gate, {wait}") } else { String::new() };
             let note = [after_note(x, &next), gate].iter().filter(|n| !n.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
             Row {
-                cells: vec![(i + 1).to_string(), x.title.clone(), x.size.map_or("", Size::word).into(), kind(x.kind.clone())],
+                cells: vec![(i + 1).to_string(), x.id.clone(), x.title.clone(), x.size.map_or("", Size::word).into(), kind(x.kind.clone())],
                 title: x.title.clone(),
+                name: x.id.clone(),
+                after: after_need(x, &next),
                 note,
                 building: x.building,
                 vip: x.vip,

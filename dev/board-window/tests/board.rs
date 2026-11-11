@@ -338,7 +338,7 @@ fn a_queue_sorts_by_a_column() {
     }
     assert_eq!(
         h.state().sorts.get("FEATURES QUEUE"),
-        Some(&(2, false)),
+        Some(&(3, false)),
         "the second click does not sort by size the other way"
     );
     assert!(

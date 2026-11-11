@@ -152,8 +152,9 @@ fn unread_done(ui: &mut Ui, b: &mut Board, key: &str, why: &str) {
     part(ui, b, false, head, |_, _| {}, |ui, _| unread_lines(ui, &[why.to_string()]));
 }
 
-const PARKED: [Col; 3] = [
+const PARKED: [Col; 4] = [
     col("When", Cell::Time),
+    col("Name", Cell::Name),
     col("Title", Cell::Title),
     col("Waits for", Cell::Quiet),
 ];
@@ -174,6 +175,12 @@ pub fn count_facts(rows: usize, bad: usize, tone: Tone) -> Vec<Fact> {
     facts
 }
 
+/// A parked item's id: its file's name without the extension
+fn item_name(file: &str) -> String {
+    let name = file.rsplit('/').next().unwrap_or_default();
+    name.strip_suffix(".json").or_else(|| name.strip_suffix(".md")).unwrap_or(name).to_string()
+}
+
 fn parked(ui: &mut Ui, b: &mut Board, l: &Lane) {
     let (all, bad) = (&l.parked.rows, &l.parked.bad);
     if all.is_empty() && bad.is_empty() {
@@ -183,8 +190,9 @@ fn parked(ui: &mut Ui, b: &mut Board, l: &Lane) {
     let rows = all
         .iter()
         .map(|x| Row {
-            cells: vec![x.day.clone(), x.title.clone(), x.why.clone()],
+            cells: vec![x.day.clone(), item_name(&x.file), x.title.clone(), x.why.clone()],
             title: x.title.clone(),
+            name: item_name(&x.file),
             more: [vec![x.why.clone()], text_line(&x.md)].concat(),
             md: x.md.clone(),
             link: None,

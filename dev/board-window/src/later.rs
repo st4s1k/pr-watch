@@ -10,8 +10,9 @@ use crate::theme::Tone;
 use crate::Board;
 use eframe::egui::Ui;
 
-const LATER: [Col; 3] = [
+const LATER: [Col; 4] = [
     col("Queued", Cell::Time),
+    col("Name", Cell::Name),
     col("Title", Cell::Title),
     col("Kept because", Cell::Quiet),
 ];
@@ -33,8 +34,9 @@ pub fn later(ui: &mut Ui, b: &mut Board, l: &Lane) {
     let rows = items
         .iter()
         .map(|x| Row {
-            cells: vec![x.day.clone(), x.title.clone(), x.valuable.clone()],
+            cells: vec![x.day.clone(), x.id.clone(), x.title.clone(), x.valuable.clone()],
             title: x.title.clone(),
+            name: x.id.clone(),
             more: [vec![x.valuable.clone()], text_line(&x.md)].concat(),
             md: x.md.clone(),
             link: None,

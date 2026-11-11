@@ -47,6 +47,7 @@ pub enum Cell {
     Quiet,  // what explains the row
     Time,   // when, faint
     Hash,   // a sha, in the system's monospace
+    Name,   // an item's id, grey in the monospace, cut with "…" and whole on hover
 }
 
 /// A column: its name and how its cells show
@@ -64,7 +65,9 @@ pub const fn col(name: &str, cell: Cell) -> Col<'_> {
 /// (lines, then the item's Markdown), and how it looks
 #[derive(Default)]
 pub struct Row {
+    pub name: String, // the item's id, the name chat and "after <item>" use; empty: no row to jump to
     pub note: String, // grey words after the title ("after <item>")
+    pub after: String, // the id the grey note names: a click on the note jumps to that row
     pub cells: Vec<String>,
     pub title: String,
     pub under: String,
@@ -118,12 +121,53 @@ fn open_id(key: &str, title: &str) -> Id {
     Id::unique(("board-window-open-row", key, title))
 }
 
-/// A column's width: the title's takes what is left, the rest fit their widest cell (widths.rs)
+/// A column's width: the title's takes what is left, the rest start at their widest cell (widths.rs); every one can be
+/// dragged at its header edge, and egui keeps the width over restarts (the maintainer, 2026-11-10: "make columns resizable")
 fn column(c: &Col, fitted: f32) -> Column {
     match c.cell {
-        Cell::Title => Column::remainder().clip(true),
-        _ => Column::exact(fitted).clip(true),
+        Cell::Title => Column::remainder().at_least(60.0).clip(true).resizable(true),
+        _ => Column::initial(fitted).at_least(30.0).clip(true).resizable(true),
     }
+}
+
+fn jump_id() -> Id {
+    Id::unique("board-window-jump")
+}
+
+fn lit_id() -> Id {
+    Id::unique("board-window-lit")
+}
+
+/// How long a row jumped to stays lit, in seconds
+const LIT_FOR: f64 = 1.5;
+
+/// A click on "after <item>": the table that has the row named scrolls to it and lights it a moment
+pub fn jump_to(ctx: &egui::Context, name: &str) {
+    ctx.data_mut(|d| d.insert_temp(jump_id(), name.to_string()));
+    ctx.request_repaint();
+}
+
+/// The jump waiting for this table: the place of the row it names in `rows`, which starts the light
+fn take_jump(ctx: &egui::Context, rows: &[Row]) -> Option<usize> {
+    let name = ctx.data(|d| d.get_temp::<String>(jump_id()))?;
+    let at = rows.iter().position(|r| !r.name.is_empty() && r.name == name)?;
+    let now = ctx.input(|i| i.time);
+    ctx.data_mut(|d| {
+        d.remove::<String>(jump_id());
+        d.insert_temp(lit_id(), (name, now));
+    });
+    Some(at)
+}
+
+/// How lit the row `name` is now, 0 to 1: it fades over `LIT_FOR` seconds
+fn lit(ctx: &egui::Context, name: &str) -> f32 {
+    let Some((lit, since)) = ctx.data(|d| d.get_temp::<(String, f64)>(lit_id())) else { return 0.0 };
+    let left = 1.0 - (ctx.input(|i| i.time) - since) / LIT_FOR;
+    if lit != name || left <= 0.0 {
+        return 0.0;
+    }
+    ctx.request_repaint();
+    left as f32
 }
 
 /// The room at the end of the last column for the row actions: each one's words, its icon and its padding
@@ -151,11 +195,16 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     }
     let n = shown(b, t.key, t.first).min(rows.len());
     let total = rows.len();
-    let from = b.pages.get(t.key).copied().unwrap_or(0).min(total - n);
+    let mut from = b.pages.get(t.key).copied().unwrap_or(0).min(total - n);
     // a click in an unselected table only selects it; the table's own controls work once it is (wheel.rs), but the Rows menu
     let armed = b.selected.as_deref() == Some(t.key);
     let sorted_now = b.sorts.contains_key(t.key);
     let all = sorted(b, t.key, rows);
+    let jump = take_jump(ui.ctx(), &all); // a click on "after <item>" in this table's rows
+    if let Some(at) = jump.filter(|at| !(from..from + n).contains(at)) {
+        from = at.min(total - n); // the row is on another page: show it
+        b.pages.insert(t.key.into(), from);
+    }
     // fade from the paused row on, unless the list is sorted: then its order is no queue
     let paused = |r: &Row| !sorted_now && r.pause != PauseMark::None;
     let mut faded = all.iter().take(from).any(paused);
@@ -281,6 +330,14 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                         });
                     }
                     let res = row.response();
+                    if jump == Some(from + i) {
+                        res.scroll_to_me(Some(Align::Center));
+                    }
+                    let glow = lit(&ctx, &r.name);
+                    if glow > 0.0 {
+                        let fill = crate::theme::ACCENT.gamma_multiply(0.25 * glow);
+                        ctx.layer_painter(res.layer_id).rect_filled(res.rect, 0.0, fill);
+                    }
                     menu(res.clone(), b, &t, r);
                     // the row and the strip under it, so no point of the body is outside every row
                     let pitch = res.rect.with_max_y(res.rect.max.y + gap);

@@ -5,12 +5,12 @@
 use crate::icons::Icon;
 use crate::parts::{cut, pill};
 use crate::rowmenu::{own_tip, STOPS};
-use crate::tables::{Cell, PauseMark, Row};
+use crate::tables::{jump_to, Cell, PauseMark, Row};
 use crate::widths::width;
 use crate::theme::{regular, Tone, AMBER, BODY, CONTROL_HIGH, SMALL, TEXT, TEXT2, TEXT3};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use eframe::egui::{
-    self, accesskit::Role, vec2, Align, Color32, FontId, Label, Layout, Rect, RichText, Ui, UiBuilder,
+    self, accesskit::Role, vec2, Align, Color32, CursorIcon, FontId, Label, Layout, Rect, RichText, Sense, Ui, UiBuilder,
     WidgetInfo,
 };
 
@@ -62,7 +62,12 @@ fn cut_here(ui: &mut Ui, words: &str, font: FontId, colour: Color32) -> bool {
 
 /// A row's grey note after its title (the maintainer, 2026-11-02: "after <item>" by the title)
 fn note(ui: &mut Ui, r: &Row, faded: bool) {
-    ui.label(RichText::new(&r.note).font(regular(SMALL)).color(fade(TEXT3, faded)));
+    let words = RichText::new(&r.note).font(regular(SMALL)).color(fade(TEXT3, faded));
+    if r.after.is_empty() {
+        ui.label(words);
+    } else if ui.add(Label::new(words).sense(Sense::click())).on_hover_cursor(CursorIcon::PointingHand).clicked() {
+        jump_to(ui.ctx(), &r.after); // "after <item>" is a link to the row it names (tables.rs scrolls to it)
+    }
 }
 
 /// The title cut to the room less the note's, then the note. Says whether the title was cut
@@ -131,6 +136,9 @@ pub fn show_cell(ui: &mut Ui, kind: Cell, words: &str, r: &Row, faded: bool) -> 
         }
         Cell::Time => {
             ui.add(Label::new(RichText::new(words).color(fade(TEXT3, faded))).truncate());
+        }
+        Cell::Name => {
+            cut_here(ui, words, FontId::monospace(12.0), fade(TEXT3, faded));
         }
         Cell::Hash => {
             ui.add(

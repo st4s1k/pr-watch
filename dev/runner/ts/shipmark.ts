@@ -1,7 +1,8 @@
 // An item leaves the queue when it ships (the maintainer, 2026-10-26, from a review of the queue folder): its title is
 // recorded when its ship starts (state/shipping-<lane>.json), so a doctor's push and a watchdog restart mark the right
 // item, not one found by the commit subject. A mark that fails is said in queue.log and tried again at the next ship.
-// Pure: the world keeps the record (shipworld.mjs).
+// Pure: the world keeps the record (shipworld.mjs). The doctor's push marks its item in Rust (board-window/src/ship/mark.rs,
+// which has a copy of markShipped and recordOf: change both or neither).
 
 // The item(s) in flight, the commit and its subject (a rebase keeps the subject), and whether it is on main
 export type Flight = { titles: string[]; sha: string; subject: string; pushed: boolean }
@@ -55,16 +56,6 @@ export const noteShip = (w: MarkWorld, sha: string, title: string) =>
 export function notePushed(w: MarkWorld, sha: string) {
   const record = recordOf(w, sha)
   if (record) w.setFlight?.({ ...record, sha, pushed: true })
-}
-
-// A doctor's push landed <sha>: the item in flight for it (else the commit's subject) leaves the queue
-export const markPushed = (w: MarkWorld, sha: string) => markShipped(w, recordOf(w, sha)?.titles ?? [w.subject(sha)], sha)
-
-// A doctor's push for any lane: the world (one per queue folder) whose record is for <sha>, else whose queue holds the
-// commit's subject, marks it; none: the first (the runner's own)
-export function markPushedIn(worlds: MarkWorld[], sha: string) {
-  const own = worlds.find((w) => recordOf(w, sha)) ?? worlds.find((w) => w.itemText?.(w.subject(sha)) != null) ?? worlds[0]!
-  markPushed(own, sha)
 }
 
 // The item's text as the ship began (null: not asked, or no such item)

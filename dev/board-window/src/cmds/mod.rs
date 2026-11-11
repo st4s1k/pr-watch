@@ -9,7 +9,7 @@
 // run-queue.sh. The runners' switches (control/: pause, resume, pause-at, status, start-<runner>, stop-<runner>, start-tests,
 // stop-tests, stop-errors, unwatch), the starts (start, boot, restart, restart-wait) and the Stop (stop, stop-all, stop-wait) run here whole, as do the health loop (health-loop), the lock on origin (origin-lock take) and `health` (control/health.rs).
 // `vip` and `unvip` (queue/vip.rs) and `part-built` (partbuilt.rs) run here whole too (part 6, the first slice), as do `park` and `release`
-// (ship/, the second slice). Any other command is run-queue.sh's, which node runs.
+// (ship/, the second slice) and `push`, the doctor's push (ship/push.rs, the third). Any other command is run-queue.sh's, which node runs.
 pub mod buildcost;
 pub mod devsetup;
 pub mod docsweep;
@@ -118,6 +118,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("part-built", "<N> <words>", "a fold's build says it finished part N: one line in the lane's log, \"part N of M built: <words>\" (M: the fold's part files).\nExit 1 when the lane builds no fold or N is out of range."),
     ("park", "<sha|-> <why> [title] [app|bugs|tests|tools]", "an item out of the queue: its file moves to dev/queue/parked/<lane>/ with the why, its build is kept at refs/parked/<slug>,\nand the queue goes on. The lane is the queue folder of the board's row."),
     ("release", "", "main's head cut as the next release (the watchdog, once a doctor fixed a failed one)."),
+    ("push", "<sha>", "the doctor's push: that commit pushed to main and released; the item in flight leaves its queue too."),
     ("queuedir", "<ensure|sync|done|fold|drop|remove|replace|replace-part|drop-part|park|parkinbox|retry|pin|unpark|later|move|queue-it> ...", "the queue folder by hand and for the runner, one commit on branch queue pushed at once: ensure (the worktree there), sync (files written by hand committed, the branch pulled and pushed), done <lane> <name> <sha>, fold <lane> <size> <title> <id> <id>..., drop <lane> <name> <why>, remove <lane> <name> <word>, replace <lane> <name> <file> [sha], replace-part <lane> <name> <part> <file>, drop-part <lane> <name> <part> <why>, park|retry|pin|later <lane> <name> <why>, parkinbox <title> <why>, unpark|queue-it <lane> <name>, move <lane> <name> <to lane>. Exit 0 when the change is on origin, 1 when refused or not pushed; a wrong call says each form."),
 ];
 
@@ -225,6 +226,7 @@ pub fn main(args: &[String]) -> i32 {
         "part-built" => return partbuilt::main(&tools, &args[1..]), // 1 no fold or a wrong N
         "park" => return crate::ship::park::main(&tools, &args[1..]), // 1 no item, 2 a wrong call
         "release" => return crate::ship::release::main(&tools, &args[1..]), // 0 whatever the cut did: queue.log says
+        "push" => return crate::ship::push::main(&tools, &args[1..]), // 1 not pushed, 2 a wrong call
         "groom" if verb(&groom::VERBS) => return groom::main(&tools, &args[1..]), // 1 refused or no such item; the verbs that start a session are node's
         "docsweep" if verb(&docsweep::VERBS) => return docsweep::main(&tools, &args[1..]),
         _ => {}

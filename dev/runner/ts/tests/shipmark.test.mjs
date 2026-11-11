@@ -1,9 +1,9 @@
 // An item leaves the queue when it ships (runner/ts/shipmark.ts): by the title its build recorded, also after a doctor's
-// push or a restart; a failed mark is said and tried again at the next ship. Run: node --test runner/ts/tests/shipmark.test.mjs
+// push or a restart; a failed mark is said and tried again at the next ship. The doctor's push itself: board-window/tests/shipmark.rs.
+// Run: node --test runner/ts/tests/shipmark.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { exactNames } from '../queuedir.ts'
-import { markPushed, markPushedIn } from '../shipmark.ts'
 import { ship } from '../ship.ts'
 import { shipKit } from './shipkit.mjs'
 
@@ -20,20 +20,6 @@ const world = () => {
   }
   return w
 }
-
-test("a doctor's push marks the item its build recorded, though the commit subject differs", async () => {
-  const w = world()
-  w.flightRecord = { titles: ['Second item.'], sha: BUILT, subject: SUBJECT, pushed: false }
-  markPushed(w, BUILT)
-  assert.deepEqual(w.done, [['Second item.', BUILT]])
-  assert.equal(w.flightRecord, null)
-})
-
-test('a push with no record marks the item by the commit subject', () => {
-  const w = world()
-  markPushed(w, BUILT)
-  assert.deepEqual(w.done, [['First item. What it does.', BUILT]])
-})
 
 test('a restart that ships a commit with no title takes the recorded one, not the subject', async () => {
   const w = world()
@@ -80,15 +66,6 @@ test('a restart with a rebased commit (another sha, the same subject) still take
   assert.deepEqual(w.done, [['Part item, part 2.', BUILT]])
 })
 
-test("a doctor's push of another commit leaves the item in flight alone", () => {
-  const w = world()
-  w.subject = () => 'Doctor fix.'
-  w.flightRecord = { titles: ['Next item.'], sha: BUILT, subject: SUBJECT, pushed: false }
-  markPushed(w, 'doctor00')
-  assert.deepEqual(w.done, [['Doctor fix.', 'doctor00']])
-  assert.equal(w.flightRecord.titles[0], 'Next item.')
-})
-
 test('the record says pushed as soon as the push lands, before the release', async () => {
   const w = world()
   w.cut = () => {
@@ -106,14 +83,4 @@ test('exactNames: the whole title only, its full stop or not; two files with it 
   assert.deepEqual(exactNames(files, 'Fix the gate'), ['a', 'c'])
   assert.deepEqual(exactNames(files, 'Fix the'), [])
   assert.deepEqual(exactNames(files, 'Fix the gate twice.'), ['b'])
-})
-
-test("a doctor's push marks a bug runner's item in the bugs queue, not the feature one", () => {
-  const app = world()
-  const bugs = world()
-  app.itemText = () => null                              // the feature queue has no such item
-  bugs.itemText = (title) => (title === SUBJECT ? 'text' : null)
-  markPushedIn([app, bugs], BUILT)
-  assert.deepEqual(app.done, [])
-  assert.deepEqual(bugs.done, [[SUBJECT, BUILT]])
 })

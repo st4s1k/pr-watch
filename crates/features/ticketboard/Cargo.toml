@@ -1,0 +1,15 @@
+[package]
+name = "prw-ticketboard"
+description = "The ticket board plugin's reading, as prw words: prw ticketboard probe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+prw-core.workspace = true
+prw-jira.workspace = true
+serde_json.workspace = true
+
+[lib]
+doctest = false

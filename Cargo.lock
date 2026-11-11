@@ -1771,6 +1771,7 @@ dependencies = [
  "prw-sessions",
  "prw-settings",
  "prw-switch",
+ "prw-ticketboard",
  "prw-tickets",
  "prw-updates",
  "prw-writing",
@@ -2140,6 +2141,15 @@ dependencies = [
  "prw-core",
  "prw-install",
  "prw-pr",
+ "serde_json",
+]
+
+[[package]]
+name = "prw-ticketboard"
+version = "0.1.0"
+dependencies = [
+ "prw-core",
+ "prw-jira",
  "serde_json",
 ]
 

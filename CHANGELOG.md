@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.356.0 · 2026-11-11
 
 ### Give back on a ticket you claimed
 - **Added** A My tickets row with your claim has a **Give back** button, except a claim made by `prw own`. With your own open PR on the ticket it moves to PR open and PR Watch looks after the PR again. With no PR it goes back to plan.

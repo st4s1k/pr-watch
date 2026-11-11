@@ -305,6 +305,15 @@ pub struct Picture {
 }
 
 impl Picture {
+    /// Whether the PR kept under `key` is yours: no picture counts as yours, as `Ctx::picture` does.
+    pub fn is_mine_at(conn: &prw_core::store::Connection, key: &str) -> bool {
+        prw_core::keep::picture(conn, crate::engine::PR, key)
+            .ok()
+            .flatten()
+            .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
+            .is_none_or(|picture| picture.mine)
+    }
+
     /// The card's own label of a teammate's thread: c1, c2, … in the order they are listed (what the page calls it).
     pub fn label(&self, thread_id: &str) -> String {
         let at = self

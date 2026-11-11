@@ -320,6 +320,46 @@ fn fixing_with_auto_fix_off_reminds_after_four_hours() {
     assert_eq!(told().len(), 1, "once");
 }
 
+/// A teammate's PR you moved to Quiet never reminds; a Held PR of yours still does.
+#[test]
+fn a_teammates_pr_moved_to_quiet_never_reminds_and_your_held_pr_does() {
+    let told_for = |author: Option<&str>| {
+        let jira = jira_of(&one_task(("In Progress", "indeterminate")));
+        let w = world(&jira);
+        let more = author.map_or(
+            json!({}),
+            |login| json!({"author": {"login": login, "name": "Dana"}}),
+        );
+        github_with(&w, &[(167, "API-2", "open")], &more);
+        let notes = w.s.home().join("notices.log");
+        let notes = notes.to_str().unwrap().to_string();
+        let run = |now: &str| {
+            *w.now.borrow_mut() = now.into();
+            let run = w.run(&[("PRW_NOTIFY_LOG", &notes)], "", &["check", "--once"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        };
+        run("2026-11-02T09:00:00Z");
+        let hold = w.run(
+            &[],
+            "",
+            &["state", "move", "pr", "orders#167", "hold", "--by", "you"],
+        );
+        assert_eq!(hold.code, 0, "{}", hold.err);
+        run("2026-11-02T12:59:00Z");
+        run("2026-11-02T13:01:00Z");
+        std::fs::read_to_string(&notes)
+            .unwrap_or_default()
+            .lines()
+            .map(String::from)
+            .collect::<Vec<_>>()
+    };
+    let theirs = told_for(Some("dana"));
+    assert!(theirs.is_empty(), "{theirs:?}");
+    let yours = told_for(None);
+    assert_eq!(yours.len(), 1, "{yours:?}");
+    assert!(yours[0].contains("orders#167 waits for you"), "{yours:?}");
+}
+
 /// A PR of yours in Fixing with Auto-fix on, held by your own session of its ticket, reminds after 4 hours; without the
 /// session it does not (the fix session owns the wait).
 #[test]

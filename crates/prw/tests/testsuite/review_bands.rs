@@ -283,3 +283,121 @@ fn a_pr_with_an_ended_run_and_open_findings_says_authors_turn_not_ended() {
         .collect();
     assert_eq!(done, ["Queued", "Reviewing now"], "{map}");
 }
+
+/// The page's press of Move to Quiet and Back to Your turn.
+fn press(server: &common::server::Server, word: &str) -> common::server::Reply {
+    server.api(
+        "POST",
+        "/api/action",
+        &json!({"action": word, "repo": "acme-orders", "pr": 171}),
+    )
+}
+
+/// The kept state of 171.
+fn state_of(w: &World) -> String {
+    let list = w.s.prw(&["state", "list", "pr", "--json"]).json();
+    list["states"]
+        .as_array()
+        .and_then(|all| all.iter().find(|one| one["key"] == "acme-orders#171"))
+        .map(|one| one["state"].as_str().unwrap_or_default().to_string())
+        .unwrap_or_default()
+}
+
+/// Dana's PR 171 with Auto review off, checked once: it waits on GitHub, in your turn.
+fn waiting() -> World {
+    let w = World::new(&CONFIG.replace("\"on\": true", "\"on\": false"));
+    world(&w, "h171", json!({}));
+    w
+}
+
+#[test]
+fn move_to_quiet_holds_a_teammates_pr() {
+    let w = waiting();
+    let one = read(&w, T1_5);
+    assert_eq!(one["quiet"], "move", "{one}");
+    let server = serve(&w, T1_5);
+    assert_eq!(press(&server, "quiet-move").code, 200);
+    assert_eq!(state_of(&w), "held");
+    let one = card(&status(&server), 171);
+    assert_eq!(one["turn"], "done", "{one}");
+    assert_eq!(one["reason"], "Held by you", "{one}");
+    assert_eq!(press(&server, "quiet-move").code, 200);
+    assert_eq!(state_of(&w), "held");
+}
+
+#[test]
+fn a_pr_moved_to_quiet_stays_after_a_push_and_a_comment() {
+    let w = waiting();
+    read(&w, T1_5);
+    let server = serve(&w, T1_5);
+    assert_eq!(press(&server, "quiet-move").code, 200);
+    server.stop();
+    world(&w, "h172", json!({}));
+    read(&w, T1_5);
+    world(
+        &w,
+        "h172",
+        json!({"comments": {"nodes": [{"id": "c1", "url": "https://github.com/acme/acme-orders/pull/171#c1",
+            "createdAt": "2026-11-02T10:03:00Z", "body": "One more thing.", "isMinimized": false,
+            "author": {"login": "erin", "__typename": "User", "name": "Erin"}}]}}),
+    );
+    let one = read(&w, T1_5);
+    assert_eq!(state_of(&w), "held");
+    assert_eq!(one["turn"], "done", "{one}");
+    let passes =
+        w.s.prw(&["state", "list", "pass", "--json"])
+            .json()
+            .to_string();
+    assert!(!passes.contains("acme-orders#171"), "{passes}");
+}
+
+#[test]
+fn back_to_your_turn_releases_it() {
+    let w = waiting();
+    read(&w, T1_5);
+    let server = serve(&w, T1_5);
+    let first = press(&server, "quiet-back");
+    assert_eq!(first.code, 200, "not held: nothing changes {}", first.body);
+    assert_eq!(state_of(&w), "waits_for_github");
+    assert_eq!(press(&server, "quiet-move").code, 200);
+    assert_eq!(press(&server, "quiet-back").code, 200);
+    assert_eq!(state_of(&w), "in_review");
+    let one = card(&status(&server), 171);
+    assert_eq!(one["turn"], "me", "{one}");
+    server.stop();
+    let one = read(&w, T1_5);
+    assert_eq!(state_of(&w), "waits_for_github");
+    assert_eq!(one["waitingForReview"], true, "{one}");
+}
+
+/// The page draws the link and the menu from the card's `quiet` field (dashboard/ui/quietmove/quietmove.js).
+#[test]
+fn the_card_offers_the_move_on_a_teammates_pr_only_and_the_way_back_with_no_session() {
+    let w = waiting();
+    read(&w, T1_5);
+    let server = serve(&w, T1_5);
+    assert_eq!(press(&server, "quiet-move").code, 200);
+    let one = card(&status(&server), 171);
+    assert_eq!(one["quiet"], "back", "{one}");
+    assert!(
+        one["background"].is_null() && one["past"].is_null(),
+        "{one}"
+    );
+    server.stop();
+
+    let mine = World::new(&CONFIG.replace("\"on\": true", "\"on\": false"));
+    world(
+        &mine,
+        "h171",
+        json!({"author": {"login": "me", "name": "Me"}}),
+    );
+    prw(&mine, T1, &["check", "--once"]);
+    let server = serve(&mine, T1_5);
+    let text = status(&server).to_string();
+    assert!(!text.contains("\"quiet\":\"move\""), "{text}");
+    let refused = press(&server, "quiet-move");
+    assert_eq!(refused.code, 400, "{}", refused.body);
+    assert!(refused.body.contains("your own PR"), "{}", refused.body);
+    assert_ne!(state_of(&mine), "held");
+    server.stop();
+}

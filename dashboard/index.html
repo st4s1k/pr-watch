@@ -878,7 +878,7 @@ function cardOf(pr) {
   const session = sessionLine.buttons(pr);              // the bar: Approve (or again), Review now, the session's; the rare ones in ⋯
   const running = pr.turn === "reviewing" || pr.turn === "skipped" && runsNow(pr), steps = running ? cardSteps.running(key, pr.lock, false) : "", rl = rv && !running ? reviewLine.html(pr, key) : {line: "", did: steps && cardSteps.didRunning(key)};   // an opened card's one review line; a running one's What it did
   const menu = cardBar.menu(key, session.more);          // ⋯ at the right of the title's line (ui/prrow/)
-  const bar = cardBar.html(key, nextRound.bar(pr, {main: approveButton.html(pr, locks) + approveButton.again(pr, locks) + reviewNowHtml(pr, asked, "Review now") + rl.did + session.main, more: []}));
+  const bar = cardBar.html(key, nextRound.bar(pr, {main: approveButton.html(pr, locks) + approveButton.again(pr, locks) + reviewNowHtml(pr, asked, "Review now") + quietMove.link(pr) + rl.did + session.main, more: []}));
   const facts = pills.length ? `<div class="pills">${pills.join("")}</div>` : "";   // plain words under the state's (ui/prrow/)
   const card = `<div class="card ${pr.turn}${rv ? " revcard" : ""}${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">`;
   if (running) return card + lockHtml(pr, facts, menu, bar, steps) + "</div>";
@@ -946,7 +946,7 @@ function quietText(until, unanswered, open) {         // "waits: 2 of your 3 com
 }
 function quietRow(pr) {                                 // approved or a draft: a row with a hollow mark and Stages
   return `<div class="row${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">`
-    + prRow.row(pr, {kind: "idle", words: `<span class="state${pr.draft ? " draft" : ""}">${esc(pr.reason)}</span>`, stages: stateMap.reviewLink(pr)})
+    + prRow.row(pr, {kind: "idle", words: `<span class="state${pr.draft ? " draft" : ""}">${esc(pr.reason)}</span>`, stages: stateMap.reviewLink(pr), menu: cardBar.menu(`${pr.repo}#${pr.number}`, [quietMove.back(pr)])})
     + "</div>";
 }
 const mergedProps = key => ({when, local: LOCAL_PAGE, key});   // ui/mergedlist/'s: "all" (others'), "mine" (yours)
@@ -1768,7 +1768,7 @@ async function setEvery(seconds, after) {              // a preset: rewrites and
 
 function bindButtons(root) {                            // a card's or a panel row's buttons, by their data-<name>
   const run = {bg: endSession, term: openTerminal, revnow: reviewNow, revmine: reviewMine, approve: approvePr, copy: copyPrompt, heldcopy: heldPass.copy, heldmine: heldPass.mine,
-    export: b => sessionSheet.exportSession(b.dataset.export, b.dataset.session), ...rebaseUi.buttons, ...ciUi.buttons, ...mergedUi.buttons, ...mergedList.buttons};
+    export: b => sessionSheet.exportSession(b.dataset.export, b.dataset.session), ...rebaseUi.buttons, ...quietMove.buttons, ...ciUi.buttons, ...mergedUi.buttons, ...mergedList.buttons};
   for (const name in run) root.querySelectorAll(`[data-${name}]`).forEach(b => b.onclick = () => run[name](b));
   cardSteps.bind(root, didPanel.open, didPanel.refresh); ciUi.bind(root);   // the folds of a card's steps and checks stay as you left them; What it did
 }

@@ -122,6 +122,10 @@ impl PullRequest {
         self.state == Pr::WaitsForGitHub
     }
 
+    pub fn is_held(&self) -> bool {
+        self.state == Pr::Held
+    }
+
     pub fn is_your_call(&self) -> bool {
         self.state == Pr::YourCall
     }
@@ -155,6 +159,31 @@ impl PullRequest {
             self.entered(ctx, to)?;
         }
         Ok(answer)
+    }
+
+    /// A teammate's PR moved to Quiet by hand: Held by you, until you bring it back, or it is merged or closed.
+    pub fn move_to_quiet(&self, ctx: &mut Ctx) -> Result<Answer, Failure> {
+        self.refuse_own(ctx)?;
+        if self.is_held() {
+            return Ok(Answer::new(&self.key, "held"));
+        }
+        self.advance(ctx, Pr::Held, Who::You, "moved to Quiet by hand")
+    }
+
+    /// A teammate's Held PR released: In review, so the news decide its band at the next check.
+    pub fn back_from_quiet(&self, ctx: &mut Ctx) -> Result<Answer, Failure> {
+        self.refuse_own(ctx)?;
+        if !self.is_held() {
+            return Ok(Answer::new(&self.key, self.state.id()));
+        }
+        self.advance(ctx, Pr::InReview, Who::You, "back from Quiet by hand")
+    }
+
+    fn refuse_own(&self, ctx: &Ctx) -> Result<(), Failure> {
+        if self.picture(ctx)?.mine {
+            return Err(refused("your own PR does not move to Quiet by hand"));
+        }
+        Ok(())
     }
 
     /// Review now, or a pass queued: the PR goes In review.

@@ -2,6 +2,7 @@
 //! (it waits for a worker), `ready` (a pass found nothing outstanding and left the approval to you), `me` (it waits for
 //! your review), `author`, `done` (a draft, held, or settled: approved on GitHub, or a Comments-only pass left nothing open) or `skipped`
 //! (a rule leaves the author out: Not reviewed). The state says the last four; the review's note the rest.
+//! A teammate's PR moves to Quiet by hand (Held by you) and stays there until you bring it back (`quiet_by_hand`).
 //! What waits for you reads as the old app read it (`waiting_for_review` of dashboard/server.py): a PR no pass of yours
 //! has ended on is "New PR by <name>", a push after the last pass "<name> pushed new commits", words after it
 //! "<names> replied". The old app kept a mark per PR for that; here the mark is the pass's end (`pass-ended`, `pass-mark`).
@@ -137,6 +138,7 @@ pub fn reason(card: &Card, turn: &str) -> String {
         "queued" | "me" if base(card) == "me" => {
             news(card).unwrap_or_else(|| format!("Needs your review · {who}"))
         }
+        "done" if card.state == Pr::Held => "Held by you".into(),
         "done" if card.state.is_set_aside() => card.word.clone(),
         "done" => settled(card).map_or_else(|| card.word.clone(), str::to_string),
         _ => card.say(),
@@ -144,6 +146,15 @@ pub fn reason(card: &Card, turn: &str) -> String {
 }
 
 impl Card {
+    /// The move by hand the card offers: `back` (a Held PR returns to Your turn) or `move` (a teammate's PR in Your
+    /// turn, Ready or Author's turn goes to Quiet); none otherwise.
+    pub fn quiet_by_hand(&self) -> Option<&'static str> {
+        if self.state == Pr::Held {
+            return Some("back");
+        }
+        matches!(of(self), "me" | "ready" | "author").then_some("move")
+    }
+
     /// The ten-state map's state of the card: its band, named as the map names it. Merged and Closed come first.
     pub fn stage(&self) -> Reviewed {
         if self.pic.merged {

@@ -1,5 +1,5 @@
 //! The review queue's presses on the page (`POST /api/action`): Review now, Stop, Close, Pause, Resume, the busy
-//! question's answer, your own order and how many passes run at once. They answer `{"ok", "message"}` and what else
+//! question's answer, your own order, how many passes run at once, and Move to Quiet and Back to Your turn. They answer `{"ok", "message"}` and what else
 //! the page reads (`busy`, `ask`); 400 when the press did not do it, but for the question a raise asks. Every answer carries the state in `status`, a refused one too.
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -17,6 +17,7 @@ type Press = fn(&mut Ctx, &std::path::Path, &Value) -> Said;
 pub fn answers(word: &str) -> Option<Press> {
     match word {
         "review-now" | "review-mine" => Some(press::now),
+        "quiet-move" | "quiet-back" => Some(Said::quiet),
         "mark-finding" => Some(prw_reviews::mark::finding),
         "review-stop" => Some(press::stop),
         "review-close" => Some(press::close),

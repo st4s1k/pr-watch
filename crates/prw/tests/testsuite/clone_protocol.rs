@@ -57,3 +57,19 @@ fn a_host_gh_knows_nothing_of_clones_over_https() {
     let (origin, _) = origin_after_checkout("github.com", None);
     assert_eq!(origin, "https://github.com/acme/orders.git");
 }
+
+/// No test's git reaches a real host: a clone no temp remote stands in for is refused by git itself, at once. A real
+/// clone hung while the network was down, and the check that asked for it never ended (2026-11-11).
+#[test]
+fn a_clone_with_no_temp_remote_never_leaves_this_computer() {
+    let s = Sandbox::new(PRW);
+    s.world(&json!({"answers": []}).to_string());
+    let folder = s.home().join("orders");
+    let run = s.gh(&["repo", "clone", "acme/orders", folder.to_str().unwrap()]);
+    assert_eq!(run.code, 1, "{}", run.err);
+    assert!(
+        run.err.contains("transport 'https' not allowed"),
+        "{}",
+        run.err
+    );
+}

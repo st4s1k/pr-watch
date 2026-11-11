@@ -1,8 +1,9 @@
 //! A session that did not finish the delivery: a ticket at finishing is told once to finish (finish.rs) and the
 //! session has `LIMIT` to say `step <KEY> done`. After that, one record in Errors (once per stay at finishing, never
 //! at each check) and the ticket's session ends; the step stays finishing until Jira's Done or a `done` ends it. A stay
-//! older than `LIMIT` plus a day was before PR Watch looked, and is left alone; with Finish in Jira off nobody was told,
-//! so nothing is late. No timer: the step's stamp is the clock.
+//! older than `LIMIT` plus a day was before PR Watch looked, and is left alone; with Finish in Jira off, or with no plan
+//! or build session on the ticket, nobody was told (`Ticket::told`), so nothing is late. No timer: the step's stamp is
+//! the clock.
 use std::path::Path;
 
 use prw_core::store::Connection;
@@ -11,7 +12,7 @@ use prw_core::{clock, door, keep, log};
 use prw_errors::Report;
 use prw_sessions::end;
 
-use crate::finish::{finishes, merged_number};
+use crate::finish::merged_number;
 use crate::ticket::Ticket;
 
 const KIND: &str = "finish late";
@@ -31,9 +32,6 @@ fn reported(conn: &Connection, key: &str) -> Option<i64> {
 
 /// The check's turn: each ticket whose session is late gets its one record in Errors and its session ends.
 pub fn run(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) -> Vec<String> {
-    if !finishes(state_dir) {
-        return Vec::new();
-    }
     let mut lines = Vec::new();
     for one in door::list(conn, reg, None).unwrap_or_default() {
         let Some(since) = clock::parse(&one.since)
@@ -41,7 +39,9 @@ pub fn run(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) ->
         else {
             continue;
         };
-        if !due(since, now, reported(conn, &one.key)) {
+        if !due(since, now, reported(conn, &one.key))
+            || !Ticket::of(conn, &one.key).told(conn, state_dir)
+        {
             continue;
         }
         let number = merged_number(conn, &one.key);

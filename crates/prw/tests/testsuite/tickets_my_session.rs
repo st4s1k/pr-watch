@@ -88,7 +88,11 @@ fn a_picked_skill_gives_a_row_start_in_my_session_and_the_press_opens_your_sessi
         menu("Open terminal", "term"),
         "its session runs"
     );
-    assert_eq!(row(&w, "API-1")["button"], Value::Null);
+    assert_eq!(
+        row(&w, "API-1")["button"],
+        json!({"act": "unclaim", "label": "Give back", "primary": false, "title": "PR Watch plans it again."}),
+        "the claim can be given back"
+    );
     // Open terminal on the row reaches that session
     let open = json!({"ticket": "API-1", "mine": true, "cols": 100, "rows": 30});
     let term = server.stream("/api/terminal/open", &open);

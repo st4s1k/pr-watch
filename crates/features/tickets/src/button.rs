@@ -1,17 +1,19 @@
 //! A row's one button: Start on a ticket of yours that nothing is on, Resume on one you stopped or whose session ended,
-//! none otherwise. Both press `start` (a stopped or ended ticket's Start is its Resume). A subtask under its story
+//! Give back on one you claimed (not an own task), none otherwise. Start and Resume press `start` (a stopped or ended
+//! ticket's Start is its Resume); Give back presses `unclaim`. A subtask under its story
 //! never has Start: the story row's Start starts it (`storystart`). Nothing is on a ticket when it has no PR in any state, no
 //! kept step, no session of PR Watch's, no teammate's PR and no branch on origin that names it (as the check last saw
 //! them; Start looks at the branches again when it is pressed).
 use std::path::Path;
 
+use prw_core::claimed;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_sessions::record;
 use serde_json::{json, Value};
 
 use crate::ticket::Ticket;
-use crate::{ended, read, who};
+use crate::{claims, ended, read, who};
 
 /// The row's button of this `label`: it presses `start`.
 pub(crate) fn labeled(label: &str) -> Value {
@@ -42,6 +44,16 @@ pub fn stopped(state_dir: &Path, conn: &Connection, key: &str) -> bool {
         || ended::of(state_dir, conn, key).is_some()
 }
 
+/// Give back: it presses `unclaim`; the hover says what follows.
+fn give_back(has_pr: bool) -> Value {
+    let hover = if has_pr {
+        "PR Watch rebases and watches its PR again. No plan starts."
+    } else {
+        "PR Watch plans it again."
+    };
+    json!({"label": "Give back", "act": "unclaim", "primary": false, "title": hover})
+}
+
 /// The row's button, `null` for none. `step` is its kept step's state, `has_pr` that a PR of yours names it in any
 /// state, `head` that it is a story with subtasks (`storystart` gives it Start), `nested` that it is a subtask whose story
 /// is on the tab (it has no Start of its own, only Resume).
@@ -52,11 +64,17 @@ pub fn of(
     step: Option<&str>,
     (has_pr, head, nested): (bool, bool, bool),
 ) -> Value {
-    if row["mine"] != true || head || read::done(row) {
+    if row["mine"] != true || read::done(row) {
+        return Value::Null;
+    }
+    let key = row["key"].as_str().unwrap_or("");
+    if claimed::kept(conn, key).is_some() && claims::own_task(conn, key).is_none() {
+        return give_back(has_pr);
+    }
+    if head {
         return Value::Null;
     }
     let startable = row["category"] == read::TODO || row["category"] == read::PROGRESS;
-    let key = row["key"].as_str().unwrap_or("");
     match step {
         Some(_) if stopped(state_dir, conn, key) => labeled("Resume"),
         None if startable && !nested && nobody(conn, key, has_pr) => labeled("Start"),

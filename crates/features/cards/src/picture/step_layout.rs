@@ -60,6 +60,16 @@ pub static STEP: Layout = Layout {
             ],
         },
         Route {
+            from: "not_yours",
+            to: "pr",
+            points: &[
+                (170.0, 276.0),
+                (170.0, 310.0),
+                (1130.0, 310.0),
+                (1130.0, 134.0),
+            ],
+        },
+        Route {
             from: "read",
             to: "stopped",
             points: &[

@@ -151,7 +151,14 @@ impl State for Step {
             }
             Step::Done => &[],
             Step::Over => const { &[link(StepEvent::FinishedLate, Step::Done, SESSION)] },
-            Step::NotYours => const { &[link(StepEvent::BackOnIt, Step::Plan, BACK)] },
+            Step::NotYours => {
+                const {
+                    &[
+                        link(StepEvent::BackOnIt, Step::Plan, BACK),
+                        link(StepEvent::PrOpened, Step::Pr, YOU),
+                    ]
+                }
+            }
             Step::Stopped => const { &[link(StepEvent::Resume, Step::Read, RESUMERS)] },
         }
     }

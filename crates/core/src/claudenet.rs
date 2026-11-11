@@ -10,6 +10,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use crate::process::{self, Failed};
+use crate::session::env;
 use crate::{clock, programs, settings};
 
 const LIMIT: Duration = Duration::from_secs(20);
@@ -44,7 +45,9 @@ fn ask(state_dir: &Path) -> Option<String> {
         return Some(MISSING.into());
     };
     let mut command = Command::new(claude);
-    command.args(["auth", "status"]).current_dir(state_dir);
+    env::quiet(&mut command)
+        .args(["auth", "status"])
+        .current_dir(state_dir);
     match process::run(command, "claude", LIMIT) {
         Ok(reply) if reply.out.replace(' ', "").contains("\"loggedIn\":false") => {
             Some(LOGGED_OUT.into())

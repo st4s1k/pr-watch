@@ -229,6 +229,9 @@ impl Sandbox {
             .env("PRW_SECURITY_COMMAND", "/usr/bin/false")
             .env_remove("PRW_PLAN_ADDRESS")
             .env_remove("PRW_NOW");
+        for name in crate::QUIET_NAMES {
+            command.env_remove(name);
+        }
         command
     }
 

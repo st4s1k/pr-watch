@@ -45,8 +45,29 @@ fn plugin(arguments: &[String]) {
     let _ = std::fs::write(&file, kept.to_string());
 }
 
+/// Every start, whatever it is for, is one JSON line in `$HOME/claude-starts.jsonl`: its first word and the telemetry
+/// variables it got (`null` when unset).
+fn log_start(arguments: &[String]) {
+    let Some(home) = std::env::var_os("HOME") else {
+        return;
+    };
+    let got: serde_json::Map<String, serde_json::Value> = testkit::QUIET_NAMES
+        .iter()
+        .map(|name| (name.to_string(), std::env::var(name).ok().into()))
+        .collect();
+    let line = serde_json::json!({"first": arguments.first(), "env": got});
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(std::path::Path::new(&home).join("claude-starts.jsonl"))
+    {
+        let _ = writeln!(file, "{line}");
+    }
+}
+
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
+    log_start(&arguments);
     if arguments.first().is_some_and(|word| word == "plugin") {
         return plugin(&arguments[1..]);
     }

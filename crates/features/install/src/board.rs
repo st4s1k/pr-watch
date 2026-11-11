@@ -6,6 +6,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use prw_core::process::{self, Failed};
+use prw_core::session::env;
 use prw_core::{claude, programs};
 use serde_json::Value;
 
@@ -47,7 +48,7 @@ pub fn state() -> Board {
 fn plugin(arguments: &[&str]) -> Result<(), String> {
     let claude = programs::find("claude").ok_or("Claude Code was not found")?;
     let mut command = Command::new(claude);
-    command.arg("plugin").args(arguments);
+    env::quiet(&mut command).arg("plugin").args(arguments);
     match process::run(command, "claude", LIMIT) {
         Ok(_) => Ok(()),
         Err(Failed::TimedOut) => Err("claude did not answer in time".into()),

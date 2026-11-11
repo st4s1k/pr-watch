@@ -12,6 +12,16 @@ pub enum Tone {
 }
 
 impl Tone {
+    /// The group a subtask of this tone sits in.
+    pub fn group(self) -> &'static str {
+        match self {
+            Tone::Red => "needs you",
+            Tone::Blue => "running",
+            Tone::Green => "approved",
+            Tone::Amber | Tone::Dim => "waiting",
+        }
+    }
+
     pub fn word(self) -> &'static str {
         match self {
             Tone::Green => "green",

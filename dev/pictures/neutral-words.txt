@@ -1,4 +1,4 @@
-# Real words a mockup may show, each with the neutral word side-by-side draws instead (pictures/neutral.mjs reads
+# Real words a mockup may show, each with the neutral word side-by-side draws instead (board-window/src/pictures/neutral.rs reads
 # this file, then neutral-words.local.txt beside it). One "real = neutral" a line; a word matches in any case and keeps
 # its own (Bruno, BRUNO). Ticket keys in capitals, the words in PR Watch's config (its repos, your login, the hosts)
 # and the logins and names in its authors.json are found by themselves.

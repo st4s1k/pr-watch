@@ -9,7 +9,7 @@ parked/
 # The queue's item files: the worktree of the branch `queue`, never in main (runner/ts/queuedir.mjs)
 /queue/
 
-# This Mac's real names, for the mockups' neutral words (pictures/neutral.mjs)
+# This Mac's real names, for the mockups' neutral words (board-window/src/pictures/neutral.rs)
 pictures/neutral-words.local.txt
 
 # Generated output (screenshots, mockups)

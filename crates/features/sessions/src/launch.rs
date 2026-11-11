@@ -301,25 +301,35 @@ fn environment(state_dir: &Path, prw: &Path, job: &Job, id: &str) -> Vec<(String
 }
 
 /// The folders a session may only read: a plan or build session, the skills (`~/.claude/skills`, and the copies the
-/// session-only ones are links to); a fix session, the rules file of prw-pr-implement that its own skill sends it to
-/// (`../prw-pr-implement/references/rules.md`), the team's `code-style-rules` skill and the verify skills.
+/// session-only ones are links to); any other session, the folder of each skill its kind lists (the link and the
+/// copy), so a skill's step files in `references/` open with it; a fix session besides, the rules file of
+/// prw-pr-implement that its own skill sends it to and the team's `code-style-rules` and `verify-changes` skills.
 fn read_folders(state_dir: &Path, kind: Kind, on_ticket: bool) -> Vec<String> {
     let copies = state_dir.join("skills");
     if on_ticket {
-        vec!["~/.claude/skills".into(), copies.display().to_string()]
-    } else if matches!(kind, Kind::Fix) {
-        vec![
+        return vec!["~/.claude/skills".into(), copies.display().to_string()];
+    }
+    let mut folders: Vec<String> = prw_guard::spec(kind)
+        .skills
+        .iter()
+        .flat_map(|skill| {
+            [
+                format!("~/.claude/skills/{skill}"),
+                copies.join(skill).display().to_string(),
+            ]
+        })
+        .collect();
+    if matches!(kind, Kind::Fix) {
+        folders.push(
             copies
                 .join("prw-pr-implement/references")
                 .display()
                 .to_string(),
-            "~/.claude/skills/code-style-rules".into(),
-            "~/.claude/skills/verify-changes".into(),
-            copies.join("prw-verify-changes").display().to_string(),
-        ]
-    } else {
-        Vec::new()
+        );
+        folders.push("~/.claude/skills/code-style-rules".into());
+        folders.push("~/.claude/skills/verify-changes".into());
     }
+    folders
 }
 
 /// The `--settings` of a launch: the guard before every tool call, the hooks that tell prw what the session does
@@ -391,22 +401,36 @@ mod tests {
     }
 
     #[test]
-    fn a_fix_session_reads_the_rules_file_of_pr_implement_and_a_review_reads_nothing_extra() {
+    fn every_kind_reads_the_folder_of_each_skill_it_lists_and_a_fix_session_a_few_more() {
         let state = Path::new("/s");
-        assert_eq!(
-            read_folders(state, Kind::Fix, false),
-            [
-                "/s/skills/prw-pr-implement/references",
-                "~/.claude/skills/code-style-rules",
-                "~/.claude/skills/verify-changes",
-                "/s/skills/prw-verify-changes"
-            ]
-        );
+        for kind in Kind::ALL {
+            let folders = read_folders(state, kind, false);
+            for skill in prw_guard::spec(kind).skills {
+                assert!(
+                    folders.contains(&format!("~/.claude/skills/{skill}")),
+                    "{kind:?} cannot read the link of {skill}"
+                );
+                assert!(
+                    folders.contains(&format!("/s/skills/{skill}")),
+                    "{kind:?} cannot read the copy of {skill}"
+                );
+            }
+        }
+        let fix = read_folders(state, Kind::Fix, false);
+        for extra in [
+            "/s/skills/prw-pr-implement/references",
+            "~/.claude/skills/code-style-rules",
+            "~/.claude/skills/verify-changes",
+        ] {
+            assert!(fix.contains(&extra.to_string()), "{extra}");
+        }
         assert_eq!(
             read_folders(state, Kind::Build, true),
             ["~/.claude/skills", "/s/skills"]
         );
-        assert!(read_folders(state, Kind::Review, false).is_empty());
+        assert!(!read_folders(state, Kind::Review, false)
+            .iter()
+            .any(|folder| folder == "~/.claude" || folder.ends_with("skills")));
     }
 
     #[test]

@@ -170,6 +170,7 @@ mod session_watch;
 mod sessions;
 mod sessions_end_and_flow;
 mod settings;
+mod settings_automation_ux;
 mod settings_check_in_page;
 mod settings_checkboxes;
 mod settings_claude;

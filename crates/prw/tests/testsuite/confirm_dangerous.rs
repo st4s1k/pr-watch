@@ -441,6 +441,176 @@ fn the_x_on_your_instructions_asks_what_goes_and_a_delete_of_a_preset_uses_the_p
     );
 }
 
+/// Settings sends nothing before Save, so its question comes at Save: the check as you type puts it on the Save button
+/// when the form turns Auto-merge or Auto-rebase on (`crates/features/pages/src/sure.rs`).
+#[test]
+fn saving_settings_with_auto_merge_or_auto_rebase_turned_on_asks_first() {
+    let (_s, server) = started();
+    let check = |sent: &[(&str, &str)]| server.form("/settings/automation/check", sent).body;
+    let merge = check(&[("auto_merge.on", "1")]);
+    assert!(
+        merge.contains(r#"hx-confirm="Merge your approved PRs by itself?""#),
+        "{merge}"
+    );
+    // Auto-fix is on by default: turning it off is a change, so Save is there
+    let off = check(&[("auto_merge.on", "0"), ("auto_fix.on", "0")]);
+    assert!(
+        off.contains(r#"id="save-automation""#) && !off.contains("hx-confirm"),
+        "nothing turned on asks nothing: {off}"
+    );
+    let rebase = check(&[("auto_rebase.on", "1")]);
+    assert!(
+        rebase.contains(r#"hx-confirm="Rebase your PRs by itself?""#),
+        "{rebase}"
+    );
+    let both = check(&[("auto_merge.on", "1"), ("auto_rebase.on", "1")]);
+    assert!(
+        both.contains(r#"hx-confirm="Rebase and merge your PRs by itself?""#),
+        "{both}"
+    );
+    // the dashboard's same switches ask with the same words
+    let dashboard =
+        fs::read_to_string(repo().join("dashboard/ui/mineswitches/mineswitches.js")).unwrap();
+    for (title, sub, body) in [
+        ("Merge your approved PRs by itself?", "Each later check merges a PR of yours that is approved and green. A merge cannot be undone. Off stops more.", &merge),
+        ("Rebase your PRs by itself?", "Each later check rebases a PR of yours that is behind and force-pushes it. CI reruns and approvals may drop. Off stops more.", &rebase),
+    ] {
+        for words in [title, sub] {
+            assert!(dashboard.contains(words), "mineswitches.js: {words}");
+            assert!(body.contains(words), "Settings: {words}");
+        }
+    }
+    {
+        let on = Sandbox::new(PRW);
+        on.config(r#"{"me": "me", "repos": [{"repo": "acme/api", "name": "api"}], "auto_merge": {"on": true}}"#);
+        let server = Server::start(&on, &[]);
+        let kept = server
+            .form(
+                "/settings/automation/check",
+                &[("auto_merge.on", "1"), ("auto_fix.on", "0")],
+            )
+            .body;
+        assert!(
+            kept.contains(r#"id="save-automation""#) && !kept.contains("hx-confirm"),
+            "a switch that was on already asks nothing: {kept}"
+        );
+    }
+    let script = format!(
+        r#"{SETTINGS}
+  const holder = document.createElement('div'); holder.innerHTML = {merge}; document.body.append(holder);
+  htmx.process(holder);
+  const save = holder.querySelector('#save-automation');
+  const out = {{}};
+  await press(save);
+  out.asked = said(); out.sentWhileAsking = sent.length;
+  await cancel();
+  out.afterCancel = [sent.length, !!dialog()];
+  await press(save); await yes();
+  out.afterYes = sent.slice();
+  return out;"#,
+        merge = serde_json::to_string(&merge).unwrap(),
+    );
+    let Some(got) = browser::run(&server, "/settings/automation", &script) else {
+        return;
+    };
+    let asked = &got["asked"];
+    assert_eq!(asked["id"], "ask-dialog", "{got}");
+    assert_eq!(
+        asked["title"], "Merge your approved PRs by itself?",
+        "{got}"
+    );
+    assert!(
+        asked["sub"].as_str().unwrap().contains("cannot be undone"),
+        "{got}"
+    );
+    assert_eq!(
+        asked["buttons"],
+        json!([["Cancel", false], ["Save", true]]),
+        "{got}"
+    );
+    assert_eq!(asked["focus"], "Cancel", "{got}");
+    assert_eq!(got["sentWhileAsking"], 0, "{got}");
+    assert_eq!(got["afterCancel"], json!([0, false]), "{got}");
+    let sent = got["afterYes"].as_array().unwrap();
+    assert_eq!(sent.len(), 1, "{got}");
+    assert!(
+        sent[0]
+            .as_str()
+            .unwrap()
+            .starts_with("POST /settings/automation/save"),
+        "{got}"
+    );
+}
+
+/// The Save press does not wait for the check as you type, so the button may hold no question yet: the server asks then.
+#[test]
+fn a_save_that_turns_auto_merge_on_with_no_answer_saves_nothing_and_asks() {
+    let (s, server) = started();
+    // what Save's check of the config asks GitHub
+    s.world(
+        &json!({"answers": [
+            {"args": ["api", "user"], "stdout": "me\n"},
+            {"args": ["api", "repos/acme/api"], "stdout": "{\"n\": \"acme/api\"}"},
+        ]})
+        .to_string(),
+    );
+    let config = || fs::read_to_string(s.state().join("config.json")).unwrap();
+    let saved = server.form("/settings/automation/save", &[("auto_merge.on", "1")]);
+    assert!(
+        saved
+            .body
+            .contains(r#"hx-confirm="Merge your approved PRs by itself?""#),
+        "{}",
+        saved.body
+    );
+    assert!(!config().contains("auto_merge"), "{}", config());
+    let agreed = server.form(
+        "/settings/automation/save",
+        &[("auto_merge.on", "1"), ("sure", "1")],
+    );
+    assert!(agreed.body.contains("Saved."), "{}", agreed.body);
+    let kept: serde_json::Value = serde_json::from_str(&config()).unwrap();
+    assert_eq!(kept["auto_merge"]["on"], true, "{kept}");
+}
+
+/// "Save changes?" on leaving: its Save presses the page's Save. When that asks its own question, the leave question
+/// closes and the page stays, whatever the answer (`crates/features/pages/static/dialogs.js`).
+#[test]
+fn save_in_the_leave_question_gives_way_to_the_question_of_save() {
+    let (_s, server) = started();
+    // the form's answer to Auto-merge ticked: its Save holds the question. No request leaves the page (`SETTINGS`).
+    let checked = server
+        .form("/settings/automation/check", &[("auto_merge.on", "1")])
+        .body;
+    let script = format!(
+        r#"{SETTINGS}
+  const holder = document.createElement('div'); holder.innerHTML = {checked}; document.querySelector('main').append(holder);
+  htmx.process(holder);
+  const leave = document.getElementById('leave-dialog'), ask = document.getElementById('ask-dialog');
+  const out = {{}};
+  document.querySelector('main input[type=checkbox][name="auto_merge.on"]').click();
+  document.querySelector('a[data-sec="general"]').click();
+  await until(() => leave.open);
+  out.leaveAsked = leave.open;
+  leave.querySelector('[data-leave-save]').click();
+  await until(() => ask.open);
+  out.question = [ask.open, ask.querySelector('.dtitle').textContent, leave.open];
+  out.saves = sent.filter(line => line.includes('/save')).length;
+  return out;"#,
+        checked = serde_json::to_string(&checked).unwrap(),
+    );
+    let Some(got) = browser::run(&server, "/settings/automation", &script) else {
+        return;
+    };
+    assert_eq!(got["leaveAsked"], true, "{got}");
+    assert_eq!(
+        got["question"],
+        json!([true, "Merge your approved PRs by itself?", false]),
+        "Save's question is open and the leave question is closed: {got}"
+    );
+    assert_eq!(got["saves"], 0, "nothing is saved before the answer: {got}");
+}
+
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }

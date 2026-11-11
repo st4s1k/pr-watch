@@ -153,7 +153,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let mut drawn = json!({
         "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
         "tone": tone(row), "points": points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
-        "button": button::of(kept.state_dir, kept.conn, row, stage_state.as_deref(), (!kept.prs.is_empty(), kept.head, kept.nested && row["subtask"] == true)), "card": card::of(kept.state_dir, kept.conn, (key, kept.family), kept.prs), "menu": mysession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, others::shown(kept.conn, row["parent"]["key"].as_str().unwrap_or(key))),
+        "button": button::of(kept.state_dir, kept.conn, row, stage_state.as_deref(), (kept.prs, kept.head, kept.nested && row["subtask"] == true)), "card": card::of(kept.state_dir, kept.conn, (key, kept.family), kept.prs), "menu": mysession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, others::shown(kept.conn, row["parent"]["key"].as_str().unwrap_or(key))),
     });
     if let Some(stage) = storywork::stage(
         kept.conn,

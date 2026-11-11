@@ -70,13 +70,8 @@ const KEPT: &[(&str, &str, &str)] = &[
     ),
     (
         "step",
-        "late",
-        "Finishing to Over by the check: nothing sends it, so a ticket never goes Over",
-    ),
-    (
-        "step",
         "finished_late",
-        "Over to Done by a session: needs `late` first, so it has no sender either",
+        "Over to Done by a session: nothing sends it",
     ),
 ];
 

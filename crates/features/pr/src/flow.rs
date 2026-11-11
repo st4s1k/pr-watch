@@ -107,6 +107,7 @@ impl Picture {
             // the facts say whether the new head is reviewed: it is when a rebase that changed no patch moved the
             // private review to it, or when the head did not move and was reviewed already
             Outcome::Rebased => {
+                p.conflicts = false;
                 p.behind_main = false;
                 p.reviewed_now = None;
             }
@@ -550,5 +551,22 @@ mod tests {
             ..reviewed
         };
         assert_eq!(Pr::InReview.takes(&ready), Some(Pr::Merging));
+    }
+
+    #[test]
+    fn a_rebase_that_went_through_ends_the_conflict_read_for_the_old_head() {
+        let stale = Picture {
+            behind_main: true,
+            conflicts: true,
+            ..mine()
+        };
+        assert_eq!(
+            Pr::BehindMain.next(Outcome::Rebased, &stale),
+            Some(Pr::WaitsForGitHub)
+        );
+        assert_eq!(
+            Pr::BehindMain.next(Outcome::RebaseConflict, &stale),
+            Some(Pr::ConflictsWithMain)
+        );
     }
 }

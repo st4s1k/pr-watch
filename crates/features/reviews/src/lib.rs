@@ -46,7 +46,7 @@ pub mod settle;
 mod short;
 mod shortlook;
 mod shortpost;
-mod standing;
+pub mod standing;
 mod start;
 mod startfault;
 mod textpass;

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A review of a PR that was just rebased is no longer told it conflicts with its base
+- **Fixed** After PR Watch rebases a PR and pushes it, `self-start` and `start-pass` print `mergeable: unknown`
+  until the next check reads GitHub. They printed `mergeable: conflicts with its base`, the conflict GitHub
+  reported for the head before the rebase.
+- **Fixed** The PR's card drops that old conflict at the same push. A push that is not a rebase changes nothing
+  here, and a rebase that stopped on a conflict still says so.
+
 ## v1.360.0 · 2026-11-11
 
 ### Settings › Automation asks before Auto-merge turns on

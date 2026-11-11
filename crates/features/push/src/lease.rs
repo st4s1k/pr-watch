@@ -61,7 +61,7 @@ pub fn push(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Leased
 
 /// The PR's head is what was just pushed: the kept picture says so until the next check reads GitHub. A rebase's push
 /// (`level`) also leaves the PR level with its base, so a review that ends before then does not send it back to
-/// Behind main.
+/// Behind main. The conflict and the merge state GitHub reported were the old head's: after it they are unknown.
 pub fn moved(ctx: &mut Ctx, key: &str, head: &str, level: bool) -> Result<(), Failure> {
     let Some(facts) = keep::picture(ctx.conn, PR, key)? else {
         return Ok(());
@@ -73,7 +73,11 @@ pub fn moved(ctx: &mut Ctx, key: &str, head: &str, level: bool) -> Result<(), Fa
         prw_pr::replaced::Replaced::of(key).keep(ctx, &picture.head)?;
     }
     picture.head = head.into();
-    picture.behind_main &= !level;
+    if level {
+        picture.behind_main = false;
+        picture.conflicts = false;
+        picture.merge_state.clear();
+    }
     let at = keep::picture_at(ctx.conn, PR, key)?.unwrap_or(ctx.now);
     let kept = serde_json::to_string(&picture).unwrap_or(facts);
     keep::put_picture(ctx.conn, PR, key, at, &kept)

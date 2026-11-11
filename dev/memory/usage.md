@@ -1,6 +1,6 @@
 ---
 name: usage
-description: "Keeping Claude usage down: week only, in %, short sessions, the gate read live, the API credit for the runners until 2026-11-25, 3 Fable resets until 2027-03-08"
+description: "Keeping Claude usage down: week only, in %, short sessions, the gate read live, the API credit for the runners until 2026-11-25, 2 Fable resets left until 2027-03-08"
 metadata:
   type: feedback
 ---
@@ -29,7 +29,7 @@ The $200 is the Ultra plan's monthly API credit (invoice 22 Oct, expires 2026-11
 
 ## Fable resets
 
-3 free Fable resets, usable until 2027-03-08 (the maintainer, 2026-11-10). A reset gives back only the week's Fable share. Fable is for the hard work only (digs, reviews, max-effort topics); the runners stay as set. Fable has its own bar on the usage page of claude.ai, capped at 50 % of the week. Read 2026-11-10 17:39 from the maintainer's picture: week 38 %, Fable 27 % of its cap.
+2 free Fable resets left of 3, usable until 2027-03-08 (the maintainer, 2026-11-10). The first was used 2026-11-11 near 10:36, when Fable reached 100 % ("reached 100% fable, used one reset"). A reset gives back only the week's Fable share. Fable is for the hard work only (digs, reviews, max-effort topics); the runners stay as set. Fable has its own bar on the usage page of claude.ai, capped at 50 % of the week. Read 2026-11-10 17:39 from the maintainer's picture: week 38 %, Fable 27 % of its cap.
 
 **How:** suggest pressing one only in a week near 100% where Fable used a big share. Never at 100% spent on other models.
 

@@ -43,6 +43,11 @@ pub const MERGED_NOTE: &str = "ticket-merged";
 pub fn apply(ctx: &mut Ctx, pictures: &[Picture]) -> Result<Vec<Answer>, Failure> {
     let mut answers = Vec::new();
     for picture in pictures {
+        if crate::replaced::Replaced::of(&picture.key).read_before_push(ctx, picture)? {
+            let state = door::read(ctx.conn, PR, &picture.key)?.map(|kept| kept.state);
+            answers.push(Answer::new(&picture.key, &state.unwrap_or_default()));
+            continue;
+        }
         let facts =
             serde_json::to_string(picture).map_err(|why| prw_core::wire::usage(why.to_string()))?;
         keep::put_picture(ctx.conn, PR, &picture.key, ctx.now, &facts)?;

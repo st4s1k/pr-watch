@@ -239,6 +239,67 @@ fn a_conflict_starts_the_conflict_session_and_its_words_finish_the_rebase() {
     refused(&late);
 }
 
+/// The kept `rebase-start` note of orders#167, none once its rebase is over.
+fn rebase_start(s: &Sandbox) -> Option<String> {
+    let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+    db.query_row(
+        "SELECT value FROM serve WHERE name = 'note:rebase-start:orders#167'",
+        [],
+        |row| row.get(0),
+    )
+    .ok()
+}
+
+/// orders#167's conflict solved by its session and pushed by PR Watch: the remote and the pushed head.
+fn solved_and_pushed(w: &World) -> (Remote, String) {
+    let remote = conflicting(w);
+    check(&w.s);
+    assert!(rebasing(&w.s));
+    let folder = checkout_dir(&w.s);
+    std::fs::write(folder.join("b.txt"), "both\n").unwrap();
+    git(&w.s, &folder, &["add", "b.txt"]);
+    let run = w.s.prw(&["conflicts-solved", "orders", "167"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    let pushed = remote.branch_head(&w.s);
+    assert_ne!(pushed, remote.head);
+    assert_eq!(rebase_start(&w.s), None);
+    (remote, pushed)
+}
+
+#[test]
+fn a_picture_read_before_prw_s_own_push_moves_nothing_and_starts_no_rebase() {
+    let w = World::new(ON);
+    let (remote, pushed) = solved_and_pushed(&w);
+
+    // a picture read before the push still has the head it replaced, reviewed and in conflict: it moves nothing,
+    // and the check that brings it starts no rebase
+    let old = picture(&remote.head, json!({"conflicts": true}));
+    send(&w.s, vec![old]);
+    assert_eq!(state(&w.s), "in_review");
+    check(&w.s);
+    assert_eq!(state(&w.s), "in_review");
+    assert!(!rebasing(&w.s), "no rebase from the old head");
+    assert_eq!(rebase_start(&w.s), None);
+    assert_eq!(remote.branch_head(&w.s), pushed);
+
+    // the pushed head in conflict is news
+    send(&w.s, vec![picture(&pushed, json!({"conflicts": true}))]);
+    assert_eq!(state(&w.s), "conflicts_with_main");
+}
+
+#[test]
+fn the_old_head_long_after_prw_s_push_is_news_again() {
+    let w = World::new(ON);
+    let (remote, _) = solved_and_pushed(&w);
+    // someone put the branch back: the PR does not wait for ever
+    let old = json!({"pictures": [picture(&remote.head, json!({"conflicts": true}))]});
+    let later = [("PRW_NOW", "2099-01-01")];
+    let run =
+        w.s.prw_with(&later, &old.to_string(), &["state", "pictures", "--json"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert_eq!(state(&w.s), "conflicts_with_main");
+}
+
 #[test]
 fn a_conflict_can_be_your_call() {
     let w = World::new(ON);

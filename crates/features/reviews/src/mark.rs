@@ -61,6 +61,7 @@ pub fn finding(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     if let Err(why) = kept {
         return no(format!("{toast}: {}", why.line));
     }
+    crate::wrongs::Wrongs(ctx).ended(&key, id, mark);
     let _ = closes::check(ctx, state_dir, &key);
     let word = if mark.is_empty() { "open again" } else { mark };
     said(true, format!("{toast}: {id} marked {word}"))

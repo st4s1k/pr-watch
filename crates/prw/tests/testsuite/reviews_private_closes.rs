@@ -357,3 +357,48 @@ fn a_later_pass_that_finds_nothing_closes_an_agreed_finding() {
         .unwrap();
     assert_eq!(state, "done");
 }
+
+fn wrong_lines(w: &World) -> Vec<String> {
+    std::fs::read_to_string(w.s.state().join("wrong-findings.log"))
+        .unwrap_or_default()
+        .lines()
+        .filter(|line| !line.contains("\"how\":\"seed\""))
+        .map(String::from)
+        .collect()
+}
+
+/// A finding the review drops as "not a problem" is a wrong one: one line with its text, the PR and the head. A finding
+/// that stands adds none, and a verdict refused a second time adds none.
+#[test]
+fn a_finding_that_ends_wrong_adds_one_line_and_one_that_stands_adds_none() {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    github(&w, &remote.head);
+    pass(
+        &w,
+        &remote.head,
+        0,
+        json!([finding("Rename it", ""), finding("Split it", "")]),
+    );
+    assert!(
+        wrong_lines(&w).is_empty(),
+        "a finding that stands adds none"
+    );
+
+    let settle = |id: &str, word: &str| {
+        w.run(
+            &[("PR_WATCH_BACKGROUND", REVIEW)],
+            "",
+            &["review", "settle", "orders", "167", id, word, "it is fine"],
+        )
+    };
+    assert_eq!(settle("orders-167-f1", "not a problem").code, 0);
+    assert_ne!(settle("orders-167-f1", "not a problem").code, 0);
+    let lines = wrong_lines(&w);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    let line: Value = serde_json::from_str(&lines[0]).unwrap();
+    assert_eq!(line["pr"], "orders#167");
+    assert_eq!(line["head"], remote.head);
+    assert!(line["finding"].as_str().unwrap().contains("Rename it"));
+    assert_eq!(line["how"], "not a problem");
+}

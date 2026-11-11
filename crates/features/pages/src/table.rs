@@ -184,14 +184,14 @@ macro_rules! jira_moves {
 
 pub static SETTINGS: &[Setting] = &[
     // General
-    one!("Title", "general", false, "title", Kind::Text, "The name on this page, in notifications and in the Desktop app."),
+    one!("Title", "general", false, "title", Kind::Text, "The name on the dashboard, in notifications and in the Desktop app."),
     Setting {
         name: "Theme",
         section: "general",
         advanced: false,
         group: "",
         jira: false,
-        help: "How this page looks. Kept on this Mac and on your phone.",
+        help: "How every page looks, on this Mac and on your phone. A pick applies at once, with no Save.",
         parts: &[part("", "ui.theme", Kind::Look)],
     },
     Setting {
@@ -200,11 +200,11 @@ pub static SETTINGS: &[Setting] = &[
         advanced: false,
         group: "",
         jira: false,
-        help: "Off by default. Turns the moving parts of the page still.",
+        help: "Stills what moves on every page. Not set, it follows Reduce motion in macOS.",
         parts: &[part("", "ui.motion", Kind::Look)],
     },
-    one!("Merged PRs stay for", "general", true, "merged_keep", Kind::Time("merged"), "A PR that merged stays on the page this long. Off: it goes at once."),
-    counted!("Keep logs for", "general", true, "keep_logs_days", "(days)", "Days. Each log holds today; older days are kept packed this long. 1 to 90."),
+    one!("Merged PRs stay for", "general", true, "merged_keep", Kind::Time("merged"), "A PR that merged stays on the dashboard this long. Off: it goes at once."),
+    counted!("Keep logs for", "general", true, "keep_logs_days", "(days)", "Each log holds today; older days are kept packed this long. 1 to 90."),
     // GitHub
     one!("Host", "github", false, "github_host", Kind::Text, "github.com, or your Enterprise host."),
     one!("Your login", "github", false, "me", Kind::Text, "The account gh is signed in as. A wrong one would post reviews under another name."),

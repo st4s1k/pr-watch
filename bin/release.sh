@@ -20,7 +20,9 @@
 # it. So a release always has its DMG, also where GitHub Actions has no macOS runner
 # (.github/workflows/release-dmg.yml replaces it with its own build, signed when it can). A build or a push that
 # fails takes the commit and the tag back here: nothing is released, run it again. A DMG that does not build, attach
-# or publish also goes to the dashboard's Errors panel (`prw report`), with what to do.
+# or publish also goes to the dashboard's Errors panel (`prw report`), with what to do. While GitHub is not reachable
+# (a `git ls-remote` of the remote fails; RELEASE_REACH is another probe), a create, an upload or a publish that fails
+# is tried again every minute (RELEASE_WAIT seconds), with no limit, as the runner's push.
 # PR_WATCH_LOCAL_REMOTES_ONLY=1 refuses a remote that is not a local folder (the test sandbox).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -200,7 +202,23 @@ say "pushed $VERSION to $upstream"
 create=(--title "$VERSION" --notes-file "$NOTES" --verify-tag)
 [ $DMG = 0 ] || create+=(--draft)                  # published once its DMG is attached
 [ $PRE = 0 ] || create+=(--prerelease)             # a beta: only installs with Beta updates on take it
-gh release create "$VERSION" "${create[@]}" || {
+reachable() {   # one probe: the remote answers
+  bash -c "${RELEASE_REACH:-git ls-remote --quiet \"\$0\" HEAD}" "$remote" > /dev/null 2>&1
+}
+through_outage() {   # a GitHub call: while it fails and GitHub is not reachable, it is tried again, with no limit
+  local told=0
+  until "$@"; do
+    ! reachable || return 1
+    [ $told = 1 ] || say "GitHub is not reachable: trying again every 1 min"
+    told=1; sleep "${RELEASE_WAIT:-60}"
+  done
+}
+asked=0
+create_release() {   # a later try that finds the release: the first call reached GitHub and only its answer was lost
+  [ $asked = 0 ] || ! gh release view "$VERSION" > /dev/null 2>&1 || return 0
+  asked=1; gh release create "$VERSION" "${create[@]}"
+}
+through_outage create_release || {
   attach="" beta=""                                # app installs see it only with its DMG
   [ $DMG = 0 ] || attach="
   gh release upload $VERSION $dmg $dmg.sha256 ${dmg%.dmg}.zip ${dmg%.dmg}.zip.sha256 $prw $prw.sha256"
@@ -211,7 +229,8 @@ its DMG"), and so do git checkouts that read the release list. Make it by hand w
   gh release create $VERSION --notes-file <its section of CHANGELOG.md>$beta$attach"
 }
 if [ $DMG = 1 ]; then
-  gh release upload "$VERSION" "$dmg" "$dmg.sha256" "${dmg%.dmg}.zip" "${dmg%.dmg}.zip.sha256" "$prw" "$prw.sha256" || {
+  through_outage gh release upload "$VERSION" --clobber \
+    "$dmg" "$dmg.sha256" "${dmg%.dmg}.zip" "${dmg%.dmg}.zip.sha256" "$prw" "$prw.sha256" || {   # --clobber: a failed try's files
     report "the DMG was not attached, so it is still a draft" "Attach it and publish it by hand, with the two commands \
 bin/release.sh printed."
     fail "the DMG was not attached, so $VERSION is still a draft; attach it and publish it by hand:
@@ -219,7 +238,7 @@ bin/release.sh printed."
   gh release edit $VERSION --draft=false"
   }
   say "attached $(basename "$dmg"), $(basename "${dmg%.dmg}.zip"), $(basename "$prw") and their .sha256"
-  gh release edit "$VERSION" --draft=false > /dev/null || {
+  through_outage gh release edit "$VERSION" --draft=false > /dev/null || {
     report "it is still a draft" "Publish it by hand: gh release edit $VERSION --draft=false"
     fail "$VERSION is still a draft; publish it by hand: gh release edit $VERSION --draft=false"
   }

@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A release cut while GitHub drops waits and is published once GitHub answers
+- **Fixed** Nothing changes for you in the app. A release cut during a GitHub outage is now published by itself
+  once GitHub answers. Before, it stayed a draft until someone finished it by hand.
+- **Fixed** `bin/release.sh` tries `gh release create`, `gh release upload` and `gh release edit --draft=false`
+  again every minute while a `git ls-remote` of the remote fails. The wait has no limit. Its log says "GitHub is
+  not reachable: trying again every 1 min" once per wait.
+- **Fixed** `gh release upload` now gets `--clobber`, so a file that a failed try attached is replaced. A later
+  try skips `gh release create` when `gh release view` finds the release.
+- **Changed** A call that fails while GitHub is reachable fails as before, with the same words. `--promote` is
+  still one call, never tried again.
+
 ## v1.358.8 · 2026-11-11
 
 ### A refused `git grep` is info in Errors and its session hears what to use

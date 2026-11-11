@@ -66,6 +66,8 @@ key in `config.json`, its default and its rule.
 - Save also checks GitHub: every repo must be readable with `gh`, and `gh` must be logged in as your login.
   **Check GitHub access**, on the [GitHub](github/README.md) tab, does the same without saving. It says what it
   read ("3 repos and your login read: all good") or the first problem.
+- Save still saves when GitHub does not answer, for example with no internet. Each repo row then says in grey
+  "not checked, GitHub does not answer". A wrong login or a repo `gh` cannot read still refuses the save.
 - **An empty field means its default.** A key missing from `config.json` shows its default, and a field you empty
   goes back to it (in grey). Only your login and the repos are required.
 - It keeps the previous version as `config.json.bak`: **Undo last save** lists only what it would change back, each

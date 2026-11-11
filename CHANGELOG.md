@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A log of the findings we got wrong
+- **Added** Nothing changes on screen. PR Watch adds one line to `wrong-findings.log`, next to `pr-watch.db`, each time
+  a finding ends wrong. It holds the finding, the PR and the head.
+- **Added** A finding ends wrong in three ways. Someone resolves its thread with no new head. You mark it not relevant
+  or left as is. The review drops it as not a problem. A new log starts with the "withdrawn by the author" notes of
+  your tickets folder.
+
 ## v1.348.0 · 2026-11-11
 
 ### Claude sessions of PR Watch send no usage data

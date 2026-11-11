@@ -68,6 +68,8 @@ pub struct Said {
 pub struct Resolved {
     pub id: String,
     pub by: String,
+    /// The thread's first comment: the finding that was resolved.
+    pub text: String,
 }
 
 /// What the last pass of the PR had read when it began: the head, the time, and which of your threads others had
@@ -465,10 +467,12 @@ mod tests {
             Resolved {
                 id: "a".into(),
                 by: "eve".into(),
+                ..Default::default()
             },
             Resolved {
                 id: "b".into(),
                 by: "bob".into(),
+                ..Default::default()
             },
         ];
         picture.marked = Mark {

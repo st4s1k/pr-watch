@@ -138,10 +138,12 @@ pub fn verdict(
         }
         "not a problem" => {
             ends(ctx, "not_relevant")?;
+            crate::wrongs::Wrongs(ctx).ended(key, id, word);
             format!("not a problem: {}", texts[0])
         }
         "left as is" => {
             ends(ctx, "leave")?;
+            crate::wrongs::Wrongs(ctx).ended(key, id, word);
             format!("left as is: {}", texts[0])
         }
         _ => {

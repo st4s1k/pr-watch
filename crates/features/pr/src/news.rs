@@ -62,6 +62,7 @@ pub fn resolved(pull: &Value, me: &str) -> Vec<Resolved> {
                 .filter(|by| !by.is_empty())
                 .unwrap_or("someone")
                 .into(),
+            text: text(&thread["comments"]["nodes"][0], "body").into(),
         })
         .filter(|one| !one.by.eq_ignore_ascii_case(me))
         .collect()

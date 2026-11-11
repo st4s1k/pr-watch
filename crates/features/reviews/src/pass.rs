@@ -80,6 +80,18 @@ pub fn started(ctx: &mut Ctx, key: &str, id: &str, by_hand: bool) -> Result<(), 
     let picture = ctx.picture(key)?;
     let head = picture.head;
     keep::note_put(ctx.conn, READ, key, &head)?;
+    let before = keep::note_get(ctx.conn, PASS_MARK, key)?
+        .and_then(|mark| serde_json::from_str::<Mark>(&mark).ok())
+        .unwrap_or_default();
+    for one in crate::wrongs::resolved_unchanged(&before, &head, &picture.resolved) {
+        crate::wrongs::Wrong {
+            pr: key,
+            head: &head,
+            finding: &one.text,
+            how: "resolved by the author",
+        }
+        .add(ctx.conn, ctx.now);
+    }
     // what comes after this moment is news for the next pass, also what lands while this one runs
     let mark = Mark {
         head: head.clone(),

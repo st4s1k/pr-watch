@@ -8,7 +8,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 28] = [
+pub const ENTRIES: [Entry; 29] = [
     Entry {
         path: "pr-watch.db",
         owner: "prw-core's store",
@@ -18,6 +18,11 @@ pub const ENTRIES: [Entry; 28] = [
         path: "pr-watch.db-wal, pr-watch.db-shm",
         owner: "prw-core's store: SQLite's write-ahead log and its shared memory",
         lifetime: "while a connection is open; SQLite removes them when the last one closes",
+    },
+    Entry {
+        path: "wrong-findings.log",
+        owner: "prw-reviews' wrongs: one JSON line for each finding that ended wrong, with its PR and head",
+        lifetime: "kept; never in git, it holds PR names",
     },
     Entry {
         path: "serve.lock",

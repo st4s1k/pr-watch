@@ -44,6 +44,7 @@ pub fn routes() -> Router<App> {
         .route("/api/tickets/start", post(start))
         .route("/api/tickets/mine", post(mine))
         .route("/api/tickets/stop", post(stop))
+        .route("/api/tickets/unclaim", post(unclaim))
         .route("/api/tickets/resume", post(resume))
         .route("/api/tickets/answer", post(answer))
         .route("/api/tickets/mark", post(mark))
@@ -244,6 +245,25 @@ async fn stop(app: State<App>, Json(request): Json<Value>) -> Response {
             clock::now(),
         )
     })
+    .await
+}
+
+/// Give back: {"key"}: your claim goes. With a PR of yours the ticket goes to PR open; with none it is planned again.
+async fn unclaim(app: State<App>, Json(request): Json<Value>) -> Response {
+    click(
+        app,
+        "unclaim",
+        request,
+        |shared, registry, conn, request| {
+            prw_tickets::unclaim(
+                &shared.state_dir,
+                registry,
+                conn,
+                &key_of(request),
+                clock::now(),
+            )
+        },
+    )
     .await
 }
 

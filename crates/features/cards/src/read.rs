@@ -3,7 +3,7 @@ use prw_core::checkouts::FIX_STARTED;
 use prw_core::prkey::PrKey;
 use prw_core::table::Registry;
 use prw_core::wire::{refused, Failure};
-use prw_core::{clock, door, keep};
+use prw_core::{claimed, clock, door, keep};
 use prw_pr::engine::{PASS_ENDED, PASS_ENDED_AT, PASS_MARK, PRIVATE, QUESTIONS};
 use prw_pr::items::{CRITERIA, DETAIL};
 use prw_pr::moves::{CLOSED, WHAT};
@@ -114,6 +114,8 @@ pub struct Card {
     pub level_why: String,
     /// How many fix sessions PR Watch started for the PR's fix job; none known before it started one.
     pub fix_starts: Option<u32>,
+    /// The key of the claim of yours that holds the PR's ticket (its own, or its story's); none without one.
+    pub claim: Option<String>,
 }
 
 impl Card {
@@ -255,6 +257,7 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             ))
         })?;
         cards.push(Card {
+            claim: claimed::Claims(conn).holder(&pic.ticket),
             questions: blocking_questions(conn, &pic.ticket),
             said: crate::said::of(conn, &kept.key, &pic.threads, &pushed)?,
             reviewed_at: keep::note_get(conn, PASS_ENDED_AT, &kept.key)?.unwrap_or_default(),

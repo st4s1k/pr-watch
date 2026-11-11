@@ -101,7 +101,7 @@ fn pass(
         };
         let free = step == Step::NotYours || (step == Step::Waits && facts.blocker.is_none());
         if free && facts.mine && !facts.claimed && !facts.done {
-            match work::found(state_dir, conn, key) {
+            match work::found(state_dir, conn, key, true) {
                 Ok(found) => facts.on_it = found,
                 Err(why) => {
                     lines.push(format!("{key}: stays where it is: {why}"));

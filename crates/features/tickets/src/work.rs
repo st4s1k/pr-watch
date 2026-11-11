@@ -244,12 +244,23 @@ pub fn on_it_by_pr(conn: &Connection, key: &str) -> Option<String> {
 /// The one check of "someone is already on it" (dev/specs/ticket-states.md, decision 3), minus the claims: a PR
 /// (`on_it_by_pr`), else a branch on origin that names it. A ticket PR Watch's own session worked on has its own
 /// branch, so with a session of PR Watch's on it only a PR counts. A line names what was found; none when nobody is
-/// on it; an error when a branch cannot be looked up.
-pub fn found(state_dir: &Path, conn: &Connection, key: &str) -> Result<Option<String>, String> {
-    if let Some(line) = on_it_by_pr(conn, key) {
-        return Ok(Some(line));
+/// on it; an error when a branch cannot be looked up. With `own_pr_counts` false (a give-back) a PR of yours is no
+/// one else on the ticket: only a teammate's PR, else a branch on origin with no PR of yours and no session, counts.
+pub fn found(
+    state_dir: &Path,
+    conn: &Connection,
+    key: &str,
+    own_pr_counts: bool,
+) -> Result<Option<String>, String> {
+    let by_pr = if own_pr_counts {
+        on_it_by_pr(conn, key)
+    } else {
+        who::teammate_pr(conn, key)
+    };
+    if by_pr.is_some() {
+        return Ok(by_pr);
     }
-    if !button::no_session(conn, key) {
+    if prs::by_ticket(conn).contains_key(key) || !button::no_session(conn, key) {
         return Ok(None);
     }
     on_origin(state_dir, key)
@@ -259,7 +270,7 @@ pub fn found(state_dir: &Path, conn: &Connection, key: &str) -> Result<Option<St
 pub fn on_it(state_dir: &Path, conn: &Connection, key: &str) -> Result<Option<String>, String> {
     match claims::held(conn, key) {
         Some(line) => Ok(Some(line)),
-        None => found(state_dir, conn, key),
+        None => found(state_dir, conn, key, true),
     }
 }
 

@@ -1,7 +1,8 @@
 //! Your claims on tickets: you are on a ticket, so PR Watch keeps off it. A claim is kept as a note (`ticket-claim`,
 //! {by, at}, plus `own`: the reason, when a session handed the ticket back as your own task with `prw own`); it moves the ticket (and, for a story, its subtasks) at work to Not yours, ends their sessions, makes the
 //! session's `step`, `ask` and `question` exit 3, and holds the check back from taking the ticket on again. Letting go
-//! brings the tickets back to plan, in the conversation they had.
+//! brings the tickets back to plan, in the conversation they had, or, with a PR of yours on them, to PR open, where
+//! PR Watch looks after the PR again and starts no plan.
 use std::path::Path;
 
 use prw_core::door::Moved;
@@ -12,7 +13,7 @@ use serde_json::json;
 
 use crate::event::StepEvent;
 use crate::ticket::Ticket;
-use crate::{read, work};
+use crate::{prs, read, work};
 
 const BY: &str = "you";
 
@@ -138,7 +139,8 @@ fn keep_claim(
     ))
 }
 
-/// You let `key` go: its tickets at Not yours are back in plan, their sessions going on.
+/// You give `key` back: its tickets at Not yours with no PR of yours are back in plan, their sessions going on; one with
+/// a PR of yours goes to PR open and starts no plan. A teammate's PR or a branch on origin refuses.
 pub fn unclaim(
     state_dir: &Path,
     reg: &Registry,
@@ -162,12 +164,13 @@ pub fn unclaim(
     };
     for one in reach(conn, key) {
         if at_not_yours(&one) {
-            if let Some(line) = work::found(state_dir, conn, &one)? {
+            if let Some(line) = work::found(state_dir, conn, &one, false)? {
                 return Err(line);
             }
         }
     }
     keep::note_del(conn, claimed::NOTE, key).map_err(|failure| failure.line)?;
+    let mut kept_prs = Vec::new();
     for one in reach(conn, key) {
         let row = rows
             .iter()
@@ -179,12 +182,30 @@ pub fn unclaim(
         ) else {
             continue;
         };
+        if let Some(pr) = prs::by_ticket(conn)
+            .get(&one)
+            .and_then(|list| prs::shown(list))
+        {
+            let why = format!("you gave {key} back");
+            if let Ok(Moved::Moved { .. }) =
+                ticket.advance((conn, reg), (StepEvent::PrOpened, &why), BY, now)
+            {
+                kept_prs.push(format!("#{}", pr.number));
+            }
+            continue;
+        }
         let why = format!("you let {key} go");
         if let Ok(Moved::Moved { .. }) =
             ticket.advance((conn, reg), (StepEvent::BackOnIt, &why), BY, now)
         {
             let _ = work::begin_plan(state_dir, conn, row);
         }
+    }
+    if !kept_prs.is_empty() {
+        return Ok(format!(
+            "{key}: given back. PR Watch looks after {}.",
+            kept_prs.join(", ")
+        ));
     }
     Ok(format!("{key}: let go. PR Watch may start on it again."))
 }

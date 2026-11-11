@@ -192,29 +192,21 @@ fn missing(card: &Card) -> Vec<Value> {
             pic.checks.pending,
         ));
     }
-    if pic.conflicts {
-        found.push(point(
-            6,
-            "conflict",
-            &format!(
-                "Conflicts with {}",
-                if pic.base.is_empty() {
-                    "main"
-                } else {
-                    &pic.base
-                }
-            ),
-            &owner,
-            Some("Rebase now"),
-        ));
-    } else if pic.behind_main {
-        found.push(point(
-            6,
-            "behind",
-            "Behind main",
-            &owner,
-            Some("Rebase now"),
-        ));
+    if pic.conflicts || pic.behind_main {
+        let (kind, say) = if pic.conflicts {
+            let base = if pic.base.is_empty() {
+                "main"
+            } else {
+                &pic.base
+            };
+            ("conflict", format!("Conflicts with {base}"))
+        } else {
+            ("behind", "Behind main".to_string())
+        };
+        found.push(match &card.claim {
+            Some(claim) => plain(6, kind, &format!("{say} · you claimed {claim}"), "you"),
+            None => point(6, kind, &say, &owner, Some("Rebase now")),
+        });
     }
     let blocked = [
         (checkouts::FIX_STOPPED, "fix"),

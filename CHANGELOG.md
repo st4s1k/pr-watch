@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.359.0 · 2026-11-11
 
 ### Settings › GitHub: Check reads what you typed
 - **Fixed** Check GitHub access now checks Host and Your login as you typed them. It read the saved

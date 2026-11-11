@@ -10,6 +10,8 @@ mod mergeline;
 mod picture;
 mod read;
 mod ready;
+mod review_map;
+mod reviewed;
 mod rounds;
 mod said;
 mod status;
@@ -19,5 +21,5 @@ mod turn;
 
 pub use diagram::{diagram, Part};
 pub use map::{map, Which};
-pub use read::{all, Card};
+pub use read::{all, all_in, Card};
 pub use status::{public, status, summary};

@@ -9,6 +9,7 @@ use prw_pr::lockline::Lock;
 use prw_pr::pr::Pr;
 
 use crate::read::Card;
+use crate::reviewed::Reviewed;
 
 /// The lock of a review pass standing on the PR: a change request of yours whose body is the pass's own line.
 pub fn lock(card: &Card) -> Option<&Lock> {
@@ -139,5 +140,28 @@ pub fn reason(card: &Card, turn: &str) -> String {
         "done" if card.state.is_set_aside() => card.word.clone(),
         "done" => settled(card).map_or_else(|| card.word.clone(), str::to_string),
         _ => card.say(),
+    }
+}
+
+impl Card {
+    /// The ten-state map's state of the card: its band, named as the map names it. Merged and Closed come first.
+    pub fn stage(&self) -> Reviewed {
+        if self.pic.merged {
+            return Reviewed::Merged;
+        }
+        if self.pic.closed {
+            return Reviewed::Closed;
+        }
+        match of(self) {
+            "reviewing" => Reviewed::ReviewingNow,
+            "queued" => Reviewed::Queued,
+            "ready" => Reviewed::Ready,
+            "me" => Reviewed::YourTurn,
+            "author" => Reviewed::AuthorsTurn,
+            "skipped" => Reviewed::NotReviewed,
+            _ if self.state == Pr::Draft => Reviewed::Draft,
+            _ if self.pic.approvals > 0 => Reviewed::Approved,
+            _ => Reviewed::Quiet,
+        }
     }
 }

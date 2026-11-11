@@ -82,7 +82,7 @@ fn draw_box(out: &mut String, part: &str, table: &TableDef, one: &Place) {
         return;
     };
     let (x, y, w, h) = one.rect;
-    let owner = (state.owner != Owner::Nobody).then(|| state.owner.word());
+    let owner = one.owner_line(state);
     let name = escape(state.word);
     let mut classes = format!("b {}", class(state.owner));
     if one.dashed {

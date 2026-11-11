@@ -1,21 +1,16 @@
 //! The Stages map's data, GET /api/map?repo=&number=: where a PR stands, what it went through and what is left, from
-//! the moves and states prw keeps. A review's (`/api/map/review`) is the same from its pass, with the PR's `review`
-//! key, `repo`, `number` and `author` for its head.
+//! the moves and states prw keeps. A teammate's PR (`/api/map/review`) is `Card::review_map`'s.
 use prw_core::door;
-use prw_core::prkey::PrKey;
 use prw_core::table::{Owner, Registry, TableDef};
 use prw_core::wire::Failure;
 use prw_core::{clock, store::Connection};
 use serde_json::{json, Value};
 
 use crate::read::{self, PR};
-use crate::rounds;
 
 pub enum Which {
     /// A PR of yours: its own states.
     Pr,
-    /// A teammate's PR you review: its review's pass.
-    Review,
     /// A ticket: its steps, Reading to Done, with the PRs it has.
     Ticket,
 }
@@ -55,6 +50,15 @@ fn way(table: &TableDef, from: &str) -> Vec<String> {
     Vec::new()
 }
 
+/// The PRs of `ticket` as the map lists them; none for no ticket.
+pub fn ticket_prs(cards: &[read::Card], ticket: &str) -> Vec<Value> {
+    cards
+        .iter()
+        .filter(|card| !ticket.is_empty() && card.pic.ticket == ticket)
+        .map(|card| json!({"pr": card.key, "state": card.word, "label": card.say()}))
+        .collect()
+}
+
 pub fn map(
     conn: &Connection,
     reg: &Registry,
@@ -64,7 +68,6 @@ pub fn map(
 ) -> Result<Option<Value>, Failure> {
     let (tbl, part) = match which {
         Which::Pr => (PR, "pr"),
-        Which::Review => ("pass", "review"),
         Which::Ticket => ("step", "step"),
     };
     let (Some(table), Some(kept)) = (reg.table(tbl), door::read(conn, tbl, key)?) else {
@@ -85,18 +88,11 @@ pub fn map(
         let into: Vec<_> = moves.iter().filter(|row| row.to == **id).collect();
         let (first, last) = (into.first(), into.last());
         let owner = table.state(id).map_or(Owner::Nobody, |state| state.owner);
-        let mut row = json!({
+        let row = json!({
             "table": part, "state": word(table, id), "label": word(table, id), "kind": kind(owner),
             "first": first.map(|row| row.at.clone()), "last": last.map(|row| row.at.clone()), "count": into.len(),
             "by": last.map(|row| row.by.clone()), "why": last.map(|row| row.why.clone()),
         });
-        if matches!(which, Which::Review) {
-            row["rounds"] = json!(if *id == "running" {
-                rounds::of(&moves)
-            } else {
-                Vec::new()
-            });
-        }
         done.push(row);
     }
     let taken: Vec<String> = moves
@@ -118,19 +114,15 @@ pub fn map(
         Which::Ticket => key.to_string(),
         _ => me.map(|card| card.pic.ticket.clone()).unwrap_or_default(),
     };
-    let prs: Vec<Value> = cards
-        .iter()
-        .filter(|card| !ticket.is_empty() && card.pic.ticket == ticket)
-        .map(|card| json!({"pr": card.key, "state": card.word, "label": card.say()}))
-        .collect();
+    let prs = ticket_prs(&cards, &ticket);
     let started = moves.first().map(|row| row.to.as_str());
-    // A ticket's or PR's history that starts after it began is partial; a pass has no opening to be kept from.
+    // A ticket's or PR's history that starts after it began is partial.
     let whole: &[&str] = match which {
         Which::Ticket => &["read", "plan"],
-        _ => &["draft", "in_review"],
+        Which::Pr => &["draft", "in_review"],
     };
-    let partial = !matches!(which, Which::Review) && started.is_some_and(|id| !whole.contains(&id));
-    let mut answer = json!({
+    let partial = started.is_some_and(|id| !whole.contains(&id));
+    Ok(Some(json!({
         "ok": true, "pr": key, "title": "", "ticket": (!ticket.is_empty()).then_some(ticket), "story": null, "prs": prs,
         "done": done, "taken": taken, "toGo": going,
         "now": {
@@ -141,13 +133,5 @@ pub fn map(
         },
         "keptFrom": moves.first().map(|row| row.at.clone()),
         "partial": partial,
-    });
-    if matches!(which, Which::Review) {
-        let (repo, number) = PrKey::parts_of(key);
-        answer["review"] = json!(key);
-        answer["repo"] = json!(repo);
-        answer["number"] = json!(number);
-        answer["author"] = json!(me.map_or("", |card| card.pic.author.as_str()));
-    }
-    Ok(Some(answer))
+    })))
 }

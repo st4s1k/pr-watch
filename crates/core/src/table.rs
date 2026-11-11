@@ -215,6 +215,19 @@ pub fn build<S: Copy>(
 }
 
 impl TableDef {
+    /// Moves the table keeps but the Stages picture leaves out: rows with `drawn` false.
+    pub fn quiet<S: Copy>(mut self, def: fn(S) -> StateDef, moves: &[Move<S>]) -> TableDef {
+        self.rows
+            .extend(moves.iter().map(|&(from, event, to, by)| Row {
+                from: Some(def(from).id),
+                event,
+                to: def(to).id,
+                by,
+                drawn: false,
+            }));
+        self
+    }
+
     /// A key entering `state` expects `expect` next.
     pub fn expecting(mut self, state: &'static str, expect: Expect) -> TableDef {
         self.expects.push((state, expect));

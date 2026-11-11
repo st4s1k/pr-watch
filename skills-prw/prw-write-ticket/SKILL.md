@@ -215,8 +215,7 @@ a ticket. No such part, or it is empty: ask your user and write the answer there
 Why: a ticket was created with a sibling's title form, without the tags the team's rules ask for, and had to be renamed.
 
 ```bash
-prw jira create <body.md> \
-  --project <KEY> --type Task --like <recent sibling> --parent <epic> --relates <KEY>,<KEY> [--dry-run]
+prw jira create <body.md> --project <KEY> --type Task --like <recent sibling> --parent <epic> --relates <KEY>,<KEY> [--dry-run]
 ```
 
 - **Parent**: the epic of the ticket the work came from (the one in `--relates`), when the user names none. A sibling

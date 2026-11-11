@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use common::guardworld::{bash, limits, world};
 use common::PRW;
 use testkit::Sandbox;
 
@@ -666,4 +667,142 @@ fn pr_review_names_the_two_checks() {
     ] {
         assert!(text.contains(needed), "the review lacks {needed}");
     }
+}
+
+/// The first line of a bash block that only a session with a shell of its own runs (a redirect, a variable): the
+/// guard's one plain command per call has neither, so the block is not asked.
+const OWN_SHELL: &str = "# With a shell of your own";
+
+/// What the guard's reading of a command (`shell::words`) says when it refuses one.
+const NOT_PLAIN: [&str; 4] = [
+    "one plain command per call",
+    "is expanded by the shell",
+    "a quote is not closed",
+    "the command is empty",
+];
+
+/// The names a skill tells a session to fill in before it runs a command (`$REPO`, `"$PWD"`), a longer one before
+/// the one it starts with.
+const FILLED_IN: [&str; 11] = [
+    "$PATH_IN_REPO",
+    "$TICKETS",
+    "$BRANCH",
+    "$JOB_ID",
+    "$RUN_ID",
+    "$REPO",
+    "$WORK",
+    "$KEY",
+    "$PWD",
+    "$PR",
+    "$ME",
+];
+
+/// A skill's line as a session runs it: each `<word>` and each name of `FILLED_IN` filled with a plain word, a `[…]`
+/// optional part and a trailing `# comment` dropped.
+fn as_run(line: &str) -> String {
+    let named = FILLED_IN
+        .iter()
+        .fold(line.to_string(), |text, name| text.replace(name, "x"));
+    let mut filled = String::new();
+    let mut rest = named.as_str();
+    while let Some(at) = rest.find('<') {
+        filled.push_str(&rest[..at]);
+        let inner = &rest[at + 1..];
+        match inner.find('>') {
+            Some(end)
+                if inner.starts_with(char::is_alphabetic)
+                    && !inner[..end].contains(['<', '&', ';'])
+                    // `<jar|folder>` is one of two words; a pipe has spaces round it
+                    && !(inner[..end].contains('|') && inner[..end].contains(' ')) =>
+            {
+                filled.push('x');
+                rest = &inner[end + 1..];
+            }
+            _ => {
+                filled.push('<');
+                rest = inner;
+            }
+        }
+    }
+    filled.push_str(rest);
+
+    let mut run = String::new();
+    let (mut quote, mut depth, mut gap) = (None, 0, true);
+    for c in filled.chars() {
+        match (quote, c) {
+            (Some(open), _) if c == open => quote = None,
+            (Some(_), _) => {}
+            (None, '\'' | '"') => quote = Some(c),
+            (None, '[') if gap || depth > 0 => depth += 1,
+            (None, ']') if depth > 0 => {
+                depth -= 1;
+                gap = false;
+                continue;
+            }
+            (None, '#') if gap && depth == 0 => break,
+            (None, _) => {}
+        }
+        if depth == 0 {
+            run.push(c);
+        }
+        gap = c.is_whitespace();
+    }
+    run.trim().to_string()
+}
+
+/// Seen 2026-11-11: a fix session copied a grep from `prw-verify-changes` and the guard refused it ("a $ or backtick
+/// inside double quotes is expanded by the shell"). The guard reads one plain command per call, so each line of a
+/// skill's bash block is one: no pipe, `&&`, `;`, redirect, `$` or line that goes on with `\`.
+#[test]
+fn a_session_can_run_every_command_its_skill_teaches() {
+    let (s, folder) = world();
+    // a review session runs no build, so no line waits for the computer as a build does
+    let review = limits("review", &folder, &[]);
+    let (mut asked, mut refused) = (0, Vec::new());
+    for path in files(&skills()) {
+        if path.extension().is_none_or(|ext| ext != "md") {
+            continue;
+        }
+        let text = fs::read_to_string(&path).unwrap();
+        // None outside a block; inside one, whether the session runs it
+        let mut block: Option<bool> = None;
+        let mut before = "";
+        for (at, line) in text.lines().enumerate() {
+            let line = line.trim();
+            let opens = before.starts_with("```bash");
+            before = line;
+            if line.starts_with("```") {
+                block = line.starts_with("```bash").then_some(true);
+                continue;
+            }
+            if opens && line.starts_with(OWN_SHELL) {
+                block = Some(false);
+            }
+            let command = as_run(line);
+            if block != Some(true) || command.is_empty() {
+                continue;
+            }
+            asked += 1;
+            let why = if command.ends_with('\\') {
+                "a command is one line".to_string()
+            } else {
+                bash(&s, &review, &folder, &command).err
+            };
+            if command.ends_with('\\') || NOT_PLAIN.iter().any(|one| why.contains(one)) {
+                refused.push(format!(
+                    "{}:{}: {line}\n    {}",
+                    path.display(),
+                    at + 1,
+                    why.trim()
+                ));
+            }
+        }
+    }
+    assert!(asked > 40, "only {asked} lines asked");
+    assert!(
+        refused.is_empty(),
+        "the guard refuses {} lines a skill teaches:\n{}",
+        refused.len(),
+        refused.join("\n")
+    );
 }

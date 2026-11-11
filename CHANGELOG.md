@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The session skills teach only commands the session guard passes
+- **Fixed** A session that copies a command from its skill now runs it. Before, the guard refused the greps
+  of `prw-verify-changes`, and the session lost a step each time.
+- **Changed** In `prw-verify-changes` each grep is one plain command, with its pattern in single quotes and the
+  output file written as `<log>`. The run comes first with no redirect. The redirect form stays in a block marked
+  "With a shell of your own".
+- **Changed** `prw-pr-fix` no longer says a pipe goes. `prw-pr-review`, `prw-ticket-workflow` and `prw-write-ticket`
+  name each command on one line, with no pipe, `&&` or loop.
+
 ## v1.358.4 · 2026-11-11
 
 ### A review session reads the code-style-rules skill

@@ -94,7 +94,8 @@ a finding is *right*, never whether it gets posted at all.
 - One skeptic at most, only for a claim you cannot settle by reading. Never three.
 - A run killed by the session limit is not resumed. What survived is what you have.
 - Re-check `gh pr view --json state` before every post and before every deep run. Make the check
-  **stop the post**, not just print: `[ "$(gh pr view $PR --json state -q .state)" = OPEN ] && gh api …`.
+  **stop the post**, not just print. Run `gh pr view $PR --json state -q .state` as its own call, and post only when
+  it prints `OPEN`.
   A loop that echoed the state and posted anyway put a triage note on a PR a minute after it
   merged.
 

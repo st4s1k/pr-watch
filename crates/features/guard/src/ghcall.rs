@@ -1,8 +1,5 @@
-//! gh: only the reads the kind may do. A merge, a review, a comment or any change through the API is PR Watch's.
+//! gh: only the reads the kind may do. A merge, a review, an edit, a comment or any change through the API is PR Watch's.
 use crate::limits::Limits;
-
-/// The flags `gh pr edit` may carry: the description from a file, and the title.
-const EDITS: [&str; 3] = ["--body-file", "-F", "--title"];
 
 /// The reads that open a page in your browser with `--web` (`-w`), each with the one other short switch that may come
 /// bundled before the `w` (`-cw`). Not `run list`: there `-w` is `--workflow`, a filter. A pass may show nothing on your
@@ -93,6 +90,9 @@ pub fn check(args: &[String], limits: &Limits) -> Result<(), String> {
     if line.starts_with("pr merge") || line.starts_with("pr review") {
         return Err("PR Watch merges and reviews, you do not".into());
     }
+    if line.starts_with("pr edit") {
+        return Err("PR Watch edits a PR, you ask it: prw pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base <branch>]".into());
+    }
     let allowed = limits
         .spec
         .gh
@@ -109,34 +109,9 @@ pub fn check(args: &[String], limits: &Limits) -> Result<(), String> {
             "gh {line} --web opens a page in your browser; read it here with gh {line} (add --json for fields)"
         ));
     }
-    if line == "pr edit" {
-        return edit(&args[2..], limits);
-    }
     if args.first().is_some_and(|first| first == "api") {
         return api(args);
     }
-    Ok(())
-}
-
-/// `gh pr edit <pr> --body-file <file> | --title <text>`: the description or the title, never the base or anything else.
-fn edit(rest: &[String], limits: &Limits) -> Result<(), String> {
-    let flags: Vec<&str> = rest
-        .iter()
-        .map(String::as_str)
-        .filter(|arg| arg.starts_with('-'))
-        .collect();
-    let others: Vec<&&str> = flags
-        .iter()
-        .filter(|flag| !EDITS.contains(&flag.split('=').next().unwrap_or_default()))
-        .collect();
-    if flags.is_empty() || !others.is_empty() {
-        return Err("gh pr edit may only change the description (--body-file <file>) or the title (--title <text>)".into());
-    }
-    limits.edited_body(
-        rest.iter()
-            .map(String::as_str)
-            .find(|arg| !arg.starts_with('-')),
-    );
     Ok(())
 }
 

@@ -627,7 +627,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   Watch resolves none, and the note and the replies are posted for it. A note from the session's file is kept with the
   staged fixes and posted once, after a push that lands. With Private review on, the review reads fixes of its own
   findings before the push (the card is *In review* meanwhile). A fix that is no commit (files outside the repo, or
-  only the description): nothing is staged, PR Watch posts the replies your session wrote and pushes nothing, and the
+  only the description, which PR Watch edits when your session says `prw pr-edit <repo#number> --body-file <file>`; no
+  session runs `gh pr edit`, the guard refuses it): nothing is staged, PR Watch posts the replies your session wrote and pushes nothing, and the
   findings fixed that way are done. With nothing staged, a reply that speaks of a change is refused until its change is
   staged in the PR's worktree; a branch that diverged from origin is refused with "rebase onto origin/<branch>". Off: the fixes stay staged for your push, into the PR's one commit.
 - **Push**, the flow's step after Fix (Auto-push; on by default, greyed while Fix is off; `auto_push.on`,

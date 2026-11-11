@@ -1,13 +1,15 @@
-//! The words of what prw does to a PR's branch: `prw checkout`, `prw fixes-staged`, `prw reply`, `prw switch`. They
+//! The words of what prw does to a PR's branch: `prw checkout`, `prw fixes-staged`, `prw reply`, `prw pr-edit`, `prw switch`. They
 //! parse the call and print the answer; what they do is in prw-push.
 use std::path::Path;
 
+use prw_core::github::Edit;
 use prw_core::prkey::PrKey;
 use prw_core::table::Registry;
 use prw_core::wire::{self, refused, usage, Args, Reply};
 use prw_core::{clock, keep, paths, settings, store};
 use prw_fix::items::Fix;
 use prw_pr::engine::Ctx;
+use prw_push::predit::{Ask, Edited};
 use prw_push::{checkout, fixes, note, number};
 use serde_json::json;
 
@@ -104,7 +106,7 @@ pub fn reply(
     let fix = match (args.flag("--folder"), args.flag("--diff")) {
         (None, None) if args.has("--description") => Some(Fix::Description),
         (_, _) if args.has("--description") => return Err(usage(
-            "a finding about the description is made true by `gh pr edit`: say --description alone",
+            "a finding about the description is made true by `prw pr-edit`: say --description alone",
         )),
         (Some(_), Some(_)) => {
             return Err(usage(
@@ -117,24 +119,49 @@ pub fn reply(
     };
     let mut conn = open(state_dir)?;
     let mut ctx = ctx(state_dir, &mut conn, registry);
-    let number = number(pr)?;
+    let on = PrKey::new(repo, number(pr)?);
     if fix.is_some_and(|fix| matches!(fix, Fix::Description))
-        && !prw_core::bodyedit::edited(state_dir, repo, number)
+        && !Edited(&on.to_string()).is_kept(ctx.conn)
     {
         return Err(refused(
-            "the description is not edited yet: run `gh pr edit <pr> --body-file <file>` (or `--title`), then say --description",
+            "the description is not edited yet: run `prw pr-edit <repo#number> --body-file <file>` (or `--title`), then say --description",
         ));
     }
-    let on = PrKey::new(repo, number);
     // the ids of one answer, comma between: each gets it
     let said: Reply = id
         .split(',')
         .map(|id| prw_fix::items::reply(&mut ctx, &on, (id, text), fix))
         .collect();
     if said.is_ok() && matches!(fix, Some(Fix::Description)) {
-        prw_core::bodyedit::clear(state_dir, repo, number);
+        Edited(&on.to_string()).used(ctx.conn);
     }
     said
+}
+
+/// `prw pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base <branch>]`: a session asks PR Watch to edit
+/// its PR.
+pub fn pr_edit(state_dir: &Path, registry: &Registry, args: &Args, key: &str) -> Reply {
+    let session = std::env::var("PR_WATCH_BACKGROUND")
+        .map_err(|_| refused("prw pr-edit is for a session PR Watch started"))?;
+    let pr: PrKey = key.parse()?;
+    for flag in ["--title", "--body-file", "--base"] {
+        if args.has(flag) && args.flag(flag).is_none() {
+            return Err(usage(format!("{flag} needs a value")));
+        }
+    }
+    let mut conn = open(state_dir)?;
+    let mut ctx = ctx(state_dir, &mut conn, registry);
+    Ask {
+        ctx: &mut ctx,
+        state_dir,
+        pr: &pr,
+        session: &session,
+    }
+    .run(&Edit {
+        title: args.flag("--title"),
+        body_file: args.flag("--body-file"),
+        base: args.flag("--base"),
+    })
 }
 
 /// `prw reply <repo> <pr> <id> --drop`: the reply drafted for a teammate's comment is taken back.

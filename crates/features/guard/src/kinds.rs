@@ -192,6 +192,11 @@ const FIX: Spec = Spec {
         OPEN,
         WAITING,
         word("reply", &[""], "answer a finding or a teammate's comment"),
+        word(
+            "pr-edit",
+            &[""],
+            "ask PR Watch to edit your PR: `<repo#number> --title <text>` or `--body-file <file>`, never `--base`",
+        ),
         word("comment", &[""], "give your word on a teammate's comment"),
         CHANGE,
         word("change-done", &[""], "say a requested change is made"),
@@ -234,7 +239,6 @@ const FIX: Spec = Spec {
     ],
     git_writes: &["add", "rm", "mv", "update-index"],
     gh: &[
-        "pr edit",
         "pr view",
         "pr diff",
         "pr checks",
@@ -361,6 +365,11 @@ const BUILD: Spec = Spec {
             "fixes-staged",
             &[""],
             "say your change is staged, for PR Watch to push",
+        ),
+        word(
+            "pr-edit",
+            &[""],
+            "ask PR Watch to edit your PR: `<repo#number> --title <text>`, `--body-file <file>` or `--base <branch>`",
         ),
         JIRA,
         NOW,

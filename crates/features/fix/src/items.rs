@@ -208,7 +208,7 @@ pub(crate) fn edited(ctx: &mut Ctx, key: &str, id: &str, job: &str) -> Result<()
 pub enum Fix<'a> {
     Folder(&'a str),
     Diff(&'a str),
-    /// A finding about the description or the title, made true by `gh pr edit` (the mark of the edit is checked first).
+    /// A finding about the description or the title, made true by `prw pr-edit` (the note of the edit is checked first).
     Description,
 }
 

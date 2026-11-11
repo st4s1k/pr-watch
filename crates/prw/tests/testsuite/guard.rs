@@ -17,6 +17,30 @@ fn words(s: &Sandbox, kind: &str) -> Value {
 }
 
 #[test]
+fn a_session_may_list_its_own_words_and_run_no_other_guard_call() {
+    let (s, folder) = world();
+    for kind in KINDS {
+        let own = limits(kind, &folder, &[]);
+        for call in [
+            format!("prw guard words {kind}"),
+            format!("prw guard words {kind} --json"),
+        ] {
+            let said = bash(&s, &own, &folder, &call);
+            assert_eq!(said.code, 0, "{kind}: {call}: {}", said.err);
+        }
+        for call in [
+            format!("prw guard {own}"),
+            "prw guard words nothing".to_string(),
+            "prw guard".to_string(),
+        ] {
+            assert!(refused(&bash(&s, &own, &folder, &call)), "{kind}: {call}");
+        }
+    }
+    let review = limits("review", &folder, &[]);
+    assert!(refused(&bash(&s, &review, &folder, "prw guard words fix")));
+}
+
+#[test]
 fn the_guard_keeps_a_session_inside_its_kind() {
     let (s, folder) = world();
     let fix = limits("fix", &folder, &[]);

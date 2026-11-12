@@ -27,7 +27,7 @@ const SECTIONS: [(&str, usize, usize); 14] = [
     ("reviews", 3, 18),
     ("usage", 4, 1),
     ("mine", 1, 0),
-    ("tickets", 1, 5),
+    ("tickets", 0, 5),
     ("repos", 5, 1),
     ("jira", 4, 0),
     ("updates", 1, 3),
@@ -84,8 +84,8 @@ fn settings_has_14_sections_with_their_advanced_folds_and_the_fold_is_remembered
         assert!(!reply.body.contains("localStorage"), "{key}");
     }
     assert_eq!(
-        shown, 41,
-        "42 names, less Jira moves, which is one line until Jira is connected"
+        shown, 40,
+        "42 names, less Jira moves and Open groups up to, which are one line until Jira is connected"
     );
     let tour = page(&server, "/settings/reviews").body;
     assert!(tour.contains(r#"id="advanced-reviews""#));

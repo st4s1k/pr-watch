@@ -455,3 +455,35 @@ fn jira_moves_list_the_projects_statuses_and_read_again_asks_jira() {
     assert!(again.body.contains("project"), "{}", again.body);
     server.stop();
 }
+
+#[test]
+fn a_read_again_that_fails_says_so_and_the_time_is_the_macs() {
+    let mut routes =
+        common::jiraworld::base(&[common::chatworld::story("API-5121", "Add the void flag")]);
+    // the first read (the check's) gets the list, each later one is refused
+    routes.push((
+        "GET /rest/api/3/project/api/statuses".into(),
+        "500 {}".into(),
+    ));
+    let jira = common::jiraworld::start(&routes);
+    let w = world_of(&jira, &[("acme/orders", "orders")]);
+    check(&w, T0);
+    let server = Server::start(&w.s, &[("PRW_NOW", T0), ("PRW_ZONE_OFFSET_MINUTES", "120")]);
+
+    let kept = server.page("/settings/tickets/statuses").body;
+    assert!(
+        kept.contains("at 11:00"),
+        "09:00 UTC is 11:00 on this Mac: {kept}"
+    );
+    assert!(!kept.contains("The read from Jira failed"), "{kept}");
+    let again = server.form("/settings/tickets/statuses/read", &[]).body;
+    assert!(
+        again.contains("The read from Jira failed: HTTP 500. The lists keep the last read."),
+        "the failed read is said: {again}"
+    );
+    assert!(
+        again.contains("Pending") && again.contains("at 11:00"),
+        "the last list and its time stay: {again}"
+    );
+    server.stop();
+}

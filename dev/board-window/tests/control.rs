@@ -184,11 +184,47 @@ fn a_runners_resume_under_the_top_pause_pauses_the_others_on_their_own() {
     lab.run(&["pause"]);
     let (code, out, _) = lab.run_at(at(18, 30), false, &["resume", "bugs"]);
     assert_eq!(code, 0);
-    assert!(out.contains("the top line's Pause is over, the other runners are paused on their own"), "{out}");
+    assert!(out.contains("the top line's Pause is over, the other runners and jobs are paused on their own"), "{out}");
     let paused = lab.holds()["paused"].clone();
     assert!(paused.get("all").is_none() && paused.get("bugs").is_none(), "{paused}");
-    for id in ["app", "tests", "tools", "refactor"] {
+    for id in ["app", "tests", "tools", "refactor", "groom", "docsweep", "doctor", "errors"] {
         assert_eq!(paused[id], "2026-10-07T18:30:00", "{id}");
+    }
+}
+
+#[test]
+fn a_jobs_pause_writes_its_hold_and_ends_no_session() {
+    let lab = Lab::new("job-pause", &[]);
+    lab.session("a", 111, "bugs");
+    let (code, out, _) = lab.run(&["pause", "groom"]);
+    assert_eq!((code, out.as_str()), (0, "Groom paused\n"));
+    assert_eq!(lab.holds()["paused"]["groom"], "2026-10-07T18:02:00");
+    assert!(lab.ended.borrow().is_empty() && lab.calls().is_empty(), "a running session finishes");
+    assert!(lab.log().contains("paused by Claude, from the command line, Groom starts no new session until Resume, one that runs finishes"), "{}", lab.log());
+    let (code, out, _) = lab.run(&["resume", "groom"]);
+    assert_eq!((code, out.as_str()), (0, "Groom resumed, its next start goes on\n"));
+    assert!(lab.holds()["paused"].get("groom").is_none());
+    let (_, out, _) = lab.run(&["pause", "errors"]);
+    assert_eq!(out, "Errors triage paused\n");
+    assert_eq!(lab.holds()["paused"]["errors"], "2026-10-07T18:02:00");
+    let (code, out, _) = lab.run(&["pause", "nothing"]);
+    assert_eq!(code, 2);
+    assert!(out.contains("groom, docsweep, doctor, errors"), "{out}");
+}
+
+#[test]
+fn a_jobs_resume_under_the_top_pause_pauses_every_other_runner_and_job() {
+    let lab = Lab::new("job-top", &[]);
+    lab.run(&["pause"]);
+    let (code, out, _) = lab.run_at(at(18, 30), false, &["resume", "docsweep"]);
+    assert_eq!(code, 0);
+    assert!(out.starts_with("Docs sweep resumed, its next start goes on"), "{out}");
+    let paused = lab.holds()["paused"].clone();
+    for id in ["app", "bugs", "tests", "tools", "refactor", "groom", "doctor", "errors"] {
+        assert_eq!(paused[id], "2026-10-07T18:30:00", "{id}");
+    }
+    for id in ["all", "docsweep", "suite"] {
+        assert!(paused.get(id).is_none(), "{id}: {paused}");
     }
 }
 
@@ -381,7 +417,7 @@ fn resume_adds_the_held_seconds_to_the_tools_flight() {
 fn a_wrong_word_count_says_the_usage_and_exits_2() {
     let lab = Lab::new("usage", &[]);
     let (code, _, err) = lab.run(&["pause", "bugs", "extra"]);
-    assert_eq!((code, err.as_str()), (2, "usage: prw-dev run pause [queue|bugs|testfix|tools|refactor|tests]\n"));
+    assert_eq!((code, err.as_str()), (2, "usage: prw-dev run pause [queue|bugs|testfix|tools|refactor|tests|groom|docsweep|doctor|errors]\n"));
     assert_eq!(lab.run(&["pause-at"]).0, 2);
     assert_eq!(lab.run(&["status", "x"]).0, 2);
     assert_eq!(lab.run(&["pause", "nope"]).0, 2);

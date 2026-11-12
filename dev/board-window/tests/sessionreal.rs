@@ -43,10 +43,11 @@ const SECURITY: &str = r#"#!/bin/sh
 echo "$KEYCHAIN"
 "#;
 
-/// A stand-in for agy: its model and whether it got a key kept in $OUT, then a real refusal's words (2026-10-30), exit 3
+/// A stand-in for agy: its model, its last word (the effort) and whether it got a key kept in $OUT, then a real refusal's
+/// words (2026-10-30), exit 3
 const AGY: &str = r#"#!/bin/sh
-for last; do :; done
-echo "$last key=${ANTHROPIC_API_KEY-none}" >> "$OUT/agy"
+for word; do [ "$last" = "--model" ] && model=$word; last=$word; done
+echo "$model $last key=${ANTHROPIC_API_KEY-none}" >> "$OUT/agy"
 printf '%s\n' "$2" > "$OUT/agy-prompt"
 echo 'AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 2h49m28s."}' >&2
 exit 3
@@ -223,7 +224,7 @@ fn a_refusal_on_antigravity_rests_each_pool_tells_the_dev_chat_and_goes_on_as_cl
     let ran = h.run_with(&["session", "build", &repo, &end.display().to_string(), "Do the task."], &[("KEYCHAIN", "sk-made-up")]);
     assert!(ran.status.success(), "{}{}", String::from_utf8_lossy(&ran.stderr), h.log());
     // the Claude models, then Argon, each with no key; then Claude Code takes the task at once, told a first session stopped
-    assert_eq!(h.out("agy"), "claude-opus-5-5-high key=none\ngemini-4-argon-high key=none\n");
+    assert_eq!(h.out("agy"), "claude-opus-5-5 high key=none\ngemini-4-argon high key=none\n");
     assert!(h.out("agy-prompt").starts_with("A first session stopped partway: look at the folder's state, then go on.\n\n# Who does what") && h.out("agy-prompt").ends_with("\n\nAGY NOTE\n\n"), "{}", h.out("agy-prompt"));
     assert!(h.out("args").starts_with("-p\nA first session stopped partway: look at the folder's state, then go on.\n\n# Who does what\n\nFixing is ours.\n\nDo the task.\n\n") && !h.out("args").contains("--resume"), "{}", h.out("args"));
     let ended: Value = serde_json::from_str(&fs::read_to_string(&end).unwrap()).unwrap();

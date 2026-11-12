@@ -223,11 +223,18 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   left out of Parked. No park goes to WORK.md, work.md or main.
 - Later, in every lane: read the same way (`reader/later.rs`), newest first, a red line for a file that fails its checks.
 - The Jobs card under Runners (`jobs.rs`, `reader/jobrows.rs`) has one row each for Groom, Docs sweep, Doctors and
-  Errors triage. A row has Session, State, Last run, Next run, Run now and Share of the week as a percent
-  (`reader/shares.rs`). Next run reads "on trouble" for the doctors and the triage. Run now is the flat Restart icon on
+  Errors triage. A row starts with Pause, or Resume while the job is paused (`pause|resume groom|docsweep|doctor|errors`).
+  Then it has Session, State, Last run, Next run, Run now and Share of the week as a percent
+  (`reader/shares.rs`). A paused job's State reads "Paused by you · <time>" in amber, and its Next run reads "on Resume".
+  The Pause ends no session. The next start waits.
+  Next run reads "on trouble" for the doctors and the triage. Run now is the flat Restart icon on
   every row (`groom-check start` and `docsweep start`). Where it cannot act it is greyed. Its hover says why: a
   session runs, or the job starts on its own cause (the doctors, the triage). Under the table is the card's own
   Settings part (`jobset.rs`, key `JOBSET`, folded at first). It has Job, Model, Effort and Source, one line a job.
+  With Source on Antigravity, Model lists the models agy offers by agy's names, and a pick stores agy's value whole.
+  Effort lists that model's efforts. A model with no efforts shows "none", greyed, and its hover says "This model takes
+  no effort." A stored effort the model lacks is red, as stored. The list is `state/agy-models.json` (`reader/agy.rs`).
+  When it cannot be read, the pickers show the fallback list and their hover says so.
   Doctors reads Idle, or Running while a doctor session runs, as the other jobs do; its hover starts with the count ("Refactor 1 of 3 in 12 h", or "None in 12 h") over a line for every lane (2026-11-08, the dev chat added it).
   An unreadable clock (`state/groom-check.json` or `state/docsweep.json`) shows its reason in red in place of Last run
   and Next run.

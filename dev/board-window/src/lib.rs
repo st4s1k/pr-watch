@@ -52,7 +52,7 @@ mod hold;
 mod icons;
 pub mod icon;
 mod jobs;
-mod jobset;
+pub mod jobset;
 mod keepsteps;
 mod lane;
 mod lanecmd;

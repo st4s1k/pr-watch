@@ -46,6 +46,7 @@ fn ten_second_stand_ins_hold_nothing() {
         series: sh("touch serieds"), // runs after the usage call
         quota: sh("true"),
         quota_dir: w.path().to_path_buf(),
+        catalog: |_| Err("no agy in a test".into()),
         newer: |_| false,
     };
     fs::write(w.path().join("ps.txt"), "    1     0 20-00:00:00 /sbin/launchd\n").unwrap(); // this Mac's processes are not what is timed
@@ -78,6 +79,7 @@ fn usage_figures_are_kept_whole_and_wake_the_read() {
         series: sh("echo '{\"s\":1}'"),
         quota: sh("true"),
         quota_dir: w.path().to_path_buf(),
+        catalog: |_| Err("no agy in a test".into()),
         newer: |_| false,
     };
     let live = live::start_with(w.path(), None, counting());
@@ -105,6 +107,7 @@ fn a_gate_change_runs_usage_again() {
         series: sh("true"),
         quota: sh("true"),
         quota_dir: w.path().to_path_buf(),
+        catalog: |_| Err("no agy in a test".into()),
         newer: |_| false,
     };
     let (wake, _woken) = std::sync::mpsc::channel();
@@ -124,6 +127,7 @@ fn the_quota_is_kept_with_its_output_or_why_it_failed() {
         series: sh("true"),
         quota: sh(quota),
         quota_dir: w.path().to_path_buf(),
+        catalog: |_| Err("no agy in a test".into()),
         newer: |_| false,
     };
     let kept = || fs::read_to_string(w.path().join("state/.progress-quota.json")).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
@@ -133,6 +137,36 @@ fn the_quota_is_kept_with_its_output_or_why_it_failed() {
     let (wake, _woken) = std::sync::mpsc::channel();
     let _failing = slow::start(w.path(), calls("echo 'not signed in' >&2; exit 1"), wake, Default::default());
     assert!(until(3, || kept().is_some_and(|k| k["ok"] == false && k["err"].as_str().unwrap().ends_with("exit 1: not signed in"))), "{:?}", kept());
+}
+
+#[test]
+fn a_stale_list_is_read_and_kept() {
+    use prw_dev::reader::agy::{self, AgyCatalog};
+    let w = World::new("slow-list");
+    // the other calls wait until the test lets them go, so the only wake is the list's
+    let wait = "while [ ! -e release ]; do sleep 0.1; done";
+    let calls = Calls {
+        fetch: sh(wait),
+        usage: sh(wait),
+        series: sh("true"),
+        quota: sh(wait),
+        quota_dir: w.path().to_path_buf(),
+        catalog: |_| Ok(AgyCatalog::fallback("")), // what a read of agy gave
+        newer: |_| false,
+    };
+    let state = w.path().join("state");
+    let kept = || fs::read_to_string(state.join("agy-models.json")).ok();
+    let now = || jiff::Timestamp::now().as_second();
+    assert!(agy::stale(&state, now()), "no list is kept yet");
+    let (wake, woken) = std::sync::mpsc::channel();
+    let _slow = slow::start(w.path(), calls, wake, Default::default());
+    assert!(until(5, || kept().is_some()), "the list was not kept");
+    let list = agy::cached(kept().as_deref());
+    assert_eq!((list.names().len(), list.why_fallback), (5, None), "a read that worked is agy's list");
+    assert!(!agy::stale(&state, now()));
+    assert!(woken.recv_timeout(Duration::from_secs(5)).is_ok(), "the read was not woken");
+    fs::write(w.path().join("release"), "").unwrap(); // no sleep is left behind
+    assert!(woken.recv_timeout(Duration::from_secs(10)).is_ok(), "the other calls did not end");
 }
 
 #[test]

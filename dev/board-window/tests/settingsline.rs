@@ -108,6 +108,13 @@ fn a_job_has_its_own_line() {
 }
 
 #[test]
+fn a_stored_gemini_value_reads_back_whole() {
+    let own = json!({"docsweep": {"model": "gemini-3.8-flash", "effort": "low", "source": "antigravity"}});
+    assert_eq!(line(&words(&["--job", "docsweep"]), Some(&own), ON), "gemini-3.8-flash low off");
+    assert_eq!(line(&words(&["--job", "docsweep", "--source"]), Some(&own), ON), "antigravity");
+}
+
+#[test]
 fn a_source_counts_only_while_its_switch_is_on() {
     let picks = json!({"tools": {"source": "antigravity"}, "bugs": {"source": "api"}, "testfix": {"source": "subscription"}});
     assert_eq!(["bugs", "tools", "testfix"].map(|lane| source(lane, &picks, ON)), ["api", "antigravity", "subscription"]);

@@ -5,7 +5,10 @@
 // answer, or why it failed, in state/.progress-quota.json, where the read takes them, and each run asks for a read. After
 // each fetch the clone's main is checked for newer program code (restart.rs: Restart to update).
 // A quota answer also ends the refusal wait of a pool it shows above 0 % left (stalewait.rs).
+// A fourth thread keeps Antigravity's models and efforts in state/agy-models.json (reader/agy.rs): it reads agy when the
+// kept list is stale, at most once a day while all is well.
 use notify::{RecursiveMode, Watcher};
+use crate::reader::agy::{self, AgyCatalog};
 use crate::restart;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -27,17 +30,21 @@ pub const USAGE_LIMIT: Duration = Duration::from_secs(60);
 pub const QUOTA_EVERY: Duration = Duration::from_secs(300);
 /// The quota call is stopped after this
 pub const QUOTA_LIMIT: Duration = Duration::from_secs(30);
+/// Whether Antigravity's list is stale is looked at this often
+pub const CATALOG_LOOK: Duration = Duration::from_secs(10);
 /// A burst of gate.json writes runs the usage call once, after it has been quiet this long
 const QUIET: Duration = Duration::from_millis(150);
 
-/// The calls, each a command and its arguments, the folder the quota call runs in (one of no repo), and the check for
-/// newer program code that follows each fetch
+/// The calls, each a command and its arguments, the folder the quota call and the list read run in (one of no repo), the
+/// read of Antigravity's list, and the check for newer program code that follows each fetch
 pub struct Calls {
     pub fetch: Vec<String>,
     pub usage: Vec<String>,
     pub series: Vec<String>,
     pub quota: Vec<String>,
     pub quota_dir: PathBuf,
+    /// Antigravity's models and efforts, read from agy in that folder (reader/agy.rs)
+    pub catalog: fn(&Path) -> Result<AgyCatalog, String>,
     pub newer: fn(&Path) -> bool,
 }
 
@@ -49,14 +56,14 @@ impl Calls {
         let prw_dev = crate::bundle::program_of(tools).display().to_string();
         let repo = tools.parent().unwrap_or(tools).display().to_string();
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-        let own = home.join(".local/bin/agy");
-        let agy = if own.exists() { own.display().to_string() } else { "agy".to_string() };
+        let agy = agy::agy_program();
         Calls {
             fetch: words(&["git", "-C", &repo, "fetch", "-q", "--tags"]),
             usage: words(&[&prw_dev, "run", "usage", "--figures"]),
             series: words(&[&prw_dev, "run", "usage", "--series"]),
             quota: words(&[&agy, "-p", "/usage"]),
             quota_dir: home,
+            catalog: agy::read_live,
             newer: restart::newer,
         }
     }
@@ -180,6 +187,17 @@ pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<AtomicBool
             return;
         }
         std::thread::sleep(QUOTA_EVERY);
+    });
+    let (list_wake, list_in, list_dir, catalog) = (wake.clone(), tools.clone(), calls.quota_dir.clone(), calls.catalog);
+    std::thread::spawn(move || loop {
+        // Antigravity's list: read when none is kept, the kept one is a day old, or a job's Source was set to Antigravity
+        if agy::stale(&list_in.join("state"), jiff::Timestamp::now().as_second()) {
+            agy::keep_read(&list_in, catalog(&list_dir), jiff::Timestamp::now().as_second());
+            if list_wake.send(()).is_err() {
+                return;
+            }
+        }
+        std::thread::sleep(CATALOG_LOOK);
     });
     std::thread::spawn(move || {
         let mut built = None; // the program commit the last quiet build was for (restart::rebuild)

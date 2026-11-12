@@ -69,6 +69,22 @@ fn a_paused_file_and_holds_json_pause_bugs_once() {
 }
 
 #[test]
+fn a_jobs_pause_reads_by_its_job_key() {
+    let t = Tools::new("holds-jobs");
+    t.file("state/holds.json", r#"{"paused": {"errors": "2026-10-30T05:30:00", "groom": "soon"}}"#);
+    let h = read_in(&t);
+    assert_eq!(h.jobs["triage"], Ok(at("10-30 05:30")), "the errors hold is the triage's row");
+    assert!(h.lanes.is_empty(), "a job is no runner: {:?}", h.lanes);
+    assert_eq!(h.job_paused("triage"), Some(&Ok(at("10-30 05:30"))));
+    assert_eq!(h.job_paused("doctor"), None);
+    assert!(h.unread().iter().any(|why| why.contains("\"soon\"")), "a job's time it cannot read is red: {:?}", h.unread());
+    t.file("state/holds.json", r#"{"paused": {"all": "2026-10-30T06:00:00", "groom": "2026-10-30T05:30:00"}}"#);
+    let h = read_in(&t);
+    assert_eq!(h.job_paused("doctor"), Some(&Ok(at("10-30 06:00"))), "the top Pause holds every job");
+    assert_eq!(h.job_paused("groom"), Some(&Ok(at("10-30 05:30"))), "its own time first");
+}
+
+#[test]
 fn the_stop_reads_its_first_waits_and_ended_lines() {
     let t = Tools::new("holds-stop");
     assert_eq!(read_in(&t).stop, None);

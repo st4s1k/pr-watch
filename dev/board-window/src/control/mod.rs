@@ -37,7 +37,7 @@ pub const NAMES: [&str; 25] = [
 /// How many words each name takes after it: fewest and most (its usage's <needed> and [not needed] words)
 fn words_of(name: &str) -> (&'static str, usize, usize) {
     match name {
-        "pause" | "resume" => ("[queue|bugs|testfix|tools|refactor|tests]", 0, 1),
+        "pause" | "resume" => ("[queue|bugs|testfix|tools|refactor|tests|groom|docsweep|doctor|errors]", 0, 1),
         "pause-at" => ("<queue|bugs|testfix|tools|refactor> [<title>]", 1, 2),
         "start" => ("[sha]", 0, 1),
         "stop-all" => ("<now|after>", 1, 1),

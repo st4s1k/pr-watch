@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: ada48d82-2319-4de7-ad8d-b9c73b26712c
-  modified: 2026-11-11T10:04:42.537Z
+  modified: 2026-11-12T09:50:52.197Z
 ---
 
 Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill or agent file) live there, not here. The other rules sit in their topic notes. This table holds only what memory alone enforces.
@@ -46,3 +46,4 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | Grep the queue before a note says a fix is still to queue. | dev/memory/queuing.md | The topic note said the mock.py fix was still to offer, but it was queued the day before as tools mock-tools-retired. The queue grep before offering caught it. |
 | Never run a queue command bare to see its help: `run-queue.sh pause` with no lane pauses every runner. Read its help from the code. | dev/memory/checks.md | 2026-11-11 15:24 a bare `pause`, run to read its usage, paused all runners and cut off a Refactor build session. Resumed within the minute. |
 | Before telling the maintainer what to press on a job PR or ticket, read its live state: the folder, the row as the app shows it. Code and a session's notes are not the state. | dev/memory/checks.md | 2026-11-11 twice. Recapped the API-5110 question from plan.md, and the row asked something else. Told "Set aside" on orders #195 from the code, and the folder held a stopped rebase. |
+| A plan's fact about what the status gives a card is read from `read_state` in `crates/features/serve/src/cards.rs`, never from `crates/features/cards/src/status.rs` alone: `read_state` then fills `thread`, `live` and `solve`. | dev/memory/checks.md | 2026-11-12 the plan for part 3 of the My PRs htmx move said `thread` is always `{owners: [], tell: null}` and dropped those branches. The build's review caught it, and the build ended FAILED, plan wrong. |

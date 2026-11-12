@@ -45,3 +45,7 @@ This chat (pr-watch-dev) runs on Fable 5.2 at medium effort since 2026-11-10 16:
 Read 2026-11-11 01:46 from the maintainer's devboard picture: every runner and job (Features, Bugs, Tests, Tools, Refactor, Groom, Docs sweep, Doctors, Errors triage) plans and builds on Fable 5.2, source Subscription. Antigravity is out of quota until Fri 13 Nov 18:41. So the runners draw on the Fable bar day and night. "The runners stay as set" above no longer holds. Read the Settings table on the devboard before saying what the runners cost. `dev/state/sessions.json` showed source "antigravity" at the same time, so it is not the live source.
 
 The mistake: at 01:45 I told the maintainer the night uses little Fable, from sessions.json and this note, without the devboard's table.
+
+## Non-Fable use with Fable set everywhere (2026-11-12)
+
+Two things still run on other models when the devboard's table says Fable everywhere. Each build of an M, L or XL item spawns one review subagent on Opus, high effort, by a rule of 2026-10-15 in `dev/runner/prompt.md:47` and `prompt-tools.md:49`. The devboard's table does not show it. `queue-add`'s overlap session runs on Sonnet, low (read 2026-11-12 11:31 from its own line). The maintainer saw the Opus review in a build's log at 11:33: "so this where non-fable usage comes from".

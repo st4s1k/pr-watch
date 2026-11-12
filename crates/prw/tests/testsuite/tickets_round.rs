@@ -213,3 +213,22 @@ fn a_refused_send_keeps_the_last_answer_unkept_so_the_next_press_sends_again() {
     assert!(!typed.contains("round of questions"), "{typed}");
     server.stop();
 }
+
+#[test]
+fn my_tickets_loads_the_part_that_draws_a_round() {
+    let (w, _jira) = setup(&[ticket("API-6001", "Add the void flag")]);
+    let server = serve(&w, "roundpart");
+    let later = server
+        .api("GET", "/api/later?name=mytickets", &json!({}))
+        .json();
+    for (kind, name) in [("js", "answerround.js"), ("css", "answerround.css")] {
+        assert!(
+            later[kind]
+                .as_str()
+                .unwrap()
+                .contains(&format!("/* ui/answerround/{name} */")),
+            "{name} is not among My tickets' parts"
+        );
+    }
+    server.stop();
+}

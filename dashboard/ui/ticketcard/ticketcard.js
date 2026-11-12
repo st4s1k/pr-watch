@@ -29,13 +29,12 @@ const ticketCard = (() => {
   // Question: each question (under its key when it is not the row's, or one of several), then the server's line of
   // your answer, or yours on its way ("sending…"), or the box (your words and why back in it when a send was
   // refused, the server's q.unsent after a reload); a new question gets a new box. Each draft the question names
-  // (q.drafts) folds under it with its text and Copy (ui/draftfold/)
+  // (q.drafts) folds under it with its text and Copy (ui/draftfold/); a round's fold under its own questions
   const said = text => html`<p class="tq tdim tsaid">${text}</p>`;
   // a round of questions (q.round: ui/answerround/): each with its recommended answer, Accept and Write your own
   const round = (q, busy, why, onMark) => html`<${answerRound.AnswerRound} q=${q} busy=${busy} why=${why(q)}
     onMark=${marks => onMark(q, marks)}/>`;
-  const single = (q, sent, busy, onAnswer) => html`<p class="tq">${q.text}</p>${(q.drafts || []).map(d =>
-    html`<${draftFold.DraftFold} key=${d.key + "/" + d.name} k=${d.key} name=${d.name}/>`)}${q.answer ? said(q.answer)
+  const single = (q, sent, busy, onAnswer) => html`<p class="tq">${q.text}</p>${draftFold.folds(q.drafts)}${q.answer ? said(q.answer)
     : sent && !sent.why ? said(`Your answer: ${sent.text} · sending…`)
     : html`<${answerBox.AnswerBox} key=${q.key + ":" + q.text} text=${sent ? sent.text : q.unsent || ""} why=${sent ? sent.why : ""}
       busy=${busy} onSend=${text => onAnswer(q, text)}/>`}`;
@@ -116,6 +115,11 @@ const ticketCard = (() => {
       answer: null, left: 2, acceptAll: true, round: [
         {n: 0, text: "Which market states count as void?", recommended: "Voided and Cancelled", why: "The parent API-100 lists both.", said: ""},
         {n: 1, text: "Keep the old column?", recommended: "", why: "", said: ""}]}]}),
+    roundDraft: card({tone: "you", steps: steps(1, "you"), criteria: criteria("", "", ""), questions: [{key: "API-191",
+      text: "Post jira-comment-API-100.md on API-100 as it is?", answer: null, left: 1, acceptAll: true,
+      drafts: [{key: "API-191", name: "jira-comment-API-100.md"}], round: [
+        {n: 0, text: "Post jira-comment-API-100.md on API-100 as it is?", recommended: "Yes", why: "It answers their question.",
+          said: "", drafts: [{key: "API-191", name: "jira-comment-API-100.md"}]}]}]}),
     ready: card({tone: "you", steps: steps(2, "you"), criteria: criteria("", "", "", "")}),
     answered: card({tone: "run", steps: steps(1, "run"),
       questions: [{key: "API-191", text: "Which market states count as void?",
@@ -143,6 +147,7 @@ const ticketCard = (() => {
     "asks you": {c: samples.asks, r: row},
     "plan ready": {c: samples.ready, r: Object.assign({}, row, {button: {label: "Build it", act: "build", primary: true}})},
     "a round of questions": {c: samples.round, r: row},
+    "a round that names a draft": {c: samples.roundDraft, r: row},
     "your answer sending": {c: samples.asks, r: row, busy: true, sent: {text: "Both, Voided and Cancelled"}},
     "your answer sent": {c: samples.answered, r: row},
     "your answer held": {c: samples.held, r: row},

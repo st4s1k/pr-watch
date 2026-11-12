@@ -219,7 +219,9 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
     let mut shown_part = json!({
         "label": part.label, "key": part.key, "fid": part.key.replace('.', "_"), "kind": kind, "url": if let Kind::Action(url) = part.kind { url } else { "" },
         "value": value, "on": on, "choices": choices, "unit": part.label.starts_with('('), "gate": "", "off": false, "start": "", "statuses": "", "follows": "", "error": match part.kind {
-            Kind::Rules | Kind::Tool(_) => "",
+            Kind::Rules => "",
+            // a tool says its own, but for the four Claude Code switches: a press that failed says why under the switch
+            Kind::Tool(tool) if template(tool) != "extra" => "",
             Kind::Repos => ask.errors.get(part.key).and_then(Value::as_str).unwrap_or(""),
             _ => error_of(ask.errors, part.key).unwrap_or(""),
         },

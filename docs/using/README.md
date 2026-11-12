@@ -209,8 +209,10 @@ recent reviewer of the repo, in turn ([Ask for reviewers](../configuration/autom
 The session lists a test CI does not run in the PR under "Not run by CI".
 
 Settings › [Tickets](../configuration/tickets/README.md) holds how many sessions work at
-once (1 to 4, default 1). Its **Your instructions** add your own rules on top of PR Watch's skill: a file on your Mac,
-an installed skill, or text, for every repo or one repo. Its **Start in my session** names your own skill: a ticket's
+once (1 to 4, default 1). **Your instructions**, in Settings ›
+[Claude Code](../configuration/claude-code/README.md#your-instructions), add your own rules on top of PR Watch's skill:
+a file on your Mac, an installed skill, or text, for every repo or one repo. Tickets' **Start in my session** names
+your own skill: a ticket's
 **⋯** then opens your own session on it with that skill, and PR Watch keeps off the ticket.
 
 ## Every part

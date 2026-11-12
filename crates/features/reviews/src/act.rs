@@ -14,11 +14,12 @@ use prw_pr::request::PullRequest;
 use prw_sessions::{end, record};
 
 use crate::goon::Goon;
+use crate::pass::ReviewPass;
 use crate::queue::{self, Entry};
 use crate::rules::{self, Rules};
 use crate::{
-    claim, closes, holds, hung, lacking, level, netcut, pass, plan, refschange, short, shortlook,
-    start, textpass, ticketprint, view,
+    claim, closes, holds, hung, lacking, level, netcut, plan, refschange, short, shortlook, start,
+    textpass, ticketprint, view,
 };
 
 /// The note of why a PR gets no pass by itself (its size).
@@ -61,7 +62,7 @@ pub fn offline(ctx: &mut Ctx, state_dir: &StateDir) {
 
 /// How many passes wait in line to start.
 pub fn queued(ctx: &Ctx) -> usize {
-    pass::keys_in(ctx, "queued").map_or(0, |keys| keys.len())
+    ReviewPass::keys_in(ctx, "queued").map_or(0, |keys| keys.len())
 }
 
 /// A pass whose session ended is over; it does not start again by itself for that head.
@@ -71,8 +72,9 @@ fn settle(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     Goon::new(ctx, state_dir).run();
     hung::run(ctx, state_dir)?;
     for state in ["running", "paused"] {
-        for key in pass::keys_in(ctx, state)? {
-            let id = pass::session(ctx, &key)?.unwrap_or_default();
+        for key in ReviewPass::keys_in(ctx, state)? {
+            let pass = ReviewPass::of(&key);
+            let id = pass.session(ctx)?.unwrap_or_default();
             let live = record::get(ctx.conn, &id)
                 .ok()
                 .flatten()
@@ -86,13 +88,13 @@ fn settle(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
                 } else {
                     (PassEvent::Drop, Who::App)
                 };
-                pass::advance(ctx, &key, event, who)?;
+                pass.advance(ctx, event, who)?;
                 holds::clear(ctx.conn, &key)?;
-                let head = match pass::head_read(ctx, &key)? {
+                let head = match pass.head_read(ctx)? {
                     Some(head) => head,
                     None => ctx.picture(&key)?.head,
                 };
-                pass::ended_on(ctx, &key, &head)?;
+                pass.ended_on(ctx, &head)?;
             }
         }
     }
@@ -132,7 +134,7 @@ pub(crate) fn by_itself(ctx: &Ctx, state_dir: &StateDir, rules: &Rules, key: &st
 fn discover(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     let rules = rules::read(state_dir);
     let open = open_keys(ctx)?;
-    for key in pass::keys_in(ctx, "queued")? {
+    for key in ReviewPass::keys_in(ctx, "queued")? {
         let asked = queue::get(ctx.conn, &key)?.is_some_and(|entry| entry.asked.is_some());
         let retry = queue::get(ctx.conn, &key)?.is_some_and(|entry| entry.retry);
         let wanted = reviewable(ctx, &key)
@@ -144,7 +146,7 @@ fn discover(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
                 None => asked || retry || by_itself(ctx, state_dir, &rules, &key),
             };
         if !wanted {
-            pass::advance(ctx, &key, PassEvent::Drop, Who::App)?;
+            ReviewPass::of(&key).advance(ctx, PassEvent::Drop, Who::App)?;
             queue::del(ctx.conn, &key)?;
             holds::clear(ctx.conn, &key)?;
         } else if let Some(mut entry) = queue::get(ctx.conn, &key)? {
@@ -201,7 +203,7 @@ fn queue_if_needed(
     key: &str,
 ) -> Result<(), Failure> {
     if matches!(
-        pass::state(ctx, key)?.as_deref(),
+        ReviewPass::of(key).state(ctx)?.as_deref(),
         Some("queued" | "running" | "paused")
     ) {
         return Ok(());
@@ -215,7 +217,7 @@ fn queue_if_needed(
     let news = picture.news();
     if !out_of_date
         && news.is_empty()
-        && pass::ended_head(ctx, key)?.as_deref() == Some(picture.head.as_str())
+        && ReviewPass::of(key).ended_head(ctx)?.as_deref() == Some(picture.head.as_str())
     {
         return Ok(());
     }
@@ -228,9 +230,10 @@ fn queue_if_needed(
         return keep::note_put(ctx.conn, NOT_STARTED, key, &why);
     }
     keep::note_del(ctx.conn, NOT_STARTED, key)?;
-    pass::queue(ctx, key)?;
+    let pass = ReviewPass::of(key);
+    pass.queue(ctx)?;
     if !news.is_empty() {
-        pass::news_put(ctx, key, &news)?;
+        pass.news_put(ctx, &news)?;
     }
     queue::put(ctx.conn, key, &Entry::seen(&picture, ctx.now))
 }

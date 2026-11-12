@@ -14,10 +14,11 @@ use prw_sessions::record;
 
 use crate::closes;
 use crate::holds::{self, Hold};
+use crate::pass::ReviewPass;
 use crate::queue::{self, Entry};
 use crate::rules::{self, Rules};
 use crate::startfault;
-use crate::{limit, pass, plan, time};
+use crate::{limit, plan, time};
 
 /// The queue the passes of other people's PRs are in.
 pub const PRS: &str = "prs";
@@ -116,7 +117,7 @@ pub fn holds_for(
 
 /// The passes that run now, in every queue.
 pub fn running(ctx: &Ctx) -> Result<Vec<String>, Failure> {
-    pass::keys_in(ctx, "running")
+    ReviewPass::keys_in(ctx, "running")
 }
 
 /// The passes that run now in one queue.
@@ -146,7 +147,7 @@ pub fn workers(ctx: &Ctx) -> Result<Vec<String>, Failure> {
 
 /// The sessions that work for a PR, as (the PR's key, the session's id).
 fn working_sessions(ctx: &Ctx) -> Result<Vec<(String, String)>, Failure> {
-    let paused = pass::keys_in(ctx, "paused")?;
+    let paused = ReviewPass::keys_in(ctx, "paused")?;
     let sessions = record::live(ctx.conn).map_err(wire::refused)?;
     Ok(sessions
         .into_iter()
@@ -199,7 +200,8 @@ pub fn begin(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<St
         && short.is_none()
         && !crate::act::by_itself(ctx, state_dir, &rules::read(state_dir), key)
     {
-        let dropped = pass::advance(ctx, key, PassEvent::Drop, Who::App)
+        let dropped = ReviewPass::of(key)
+            .advance(ctx, PassEvent::Drop, Who::App)
             .and_then(|_| queue::del(ctx.conn, key))
             .and_then(|()| holds::clear(ctx.conn, key));
         dropped.map_err(|why| why.line)?;
@@ -214,7 +216,7 @@ pub fn begin(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<St
     } else if picture.mine {
         crate::mine::first_words((repo, &gh_repo), &number)
     } else {
-        let news = pass::news(ctx, key).map_err(|why| why.line)?;
+        let news = ReviewPass::of(key).news(ctx).map_err(|why| why.line)?;
         first_words((repo, &gh_repo), &number, &picture.head, (by_hand, &news))
     };
     let job = Job {
@@ -251,8 +253,10 @@ pub fn begin(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<St
                     ));
                 }
             }
-            let kept = pass::advance(ctx, key, PassEvent::Start, Who::App)
-                .and_then(|_| pass::started(ctx, key, &id, by_hand))
+            let pass = ReviewPass::of(key);
+            let kept = pass
+                .advance(ctx, PassEvent::Start, Who::App)
+                .and_then(|_| pass.started(ctx, &id, by_hand))
                 .and_then(|()| queue::del(ctx.conn, key))
                 .and_then(|()| holds::clear(ctx.conn, key))
                 .and_then(|()| limit::count(ctx.conn, ctx.now));
@@ -273,16 +277,18 @@ pub fn begin(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<St
 
 /// A paused pass goes on: its session hears "continue".
 pub fn resume(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<(), Failure> {
-    pass::advance(ctx, key, PassEvent::Resume, Who::App)?;
+    let pass = ReviewPass::of(key);
+    pass.advance(ctx, PassEvent::Resume, Who::App)?;
     holds::clear(ctx.conn, key)?;
-    pass::resume_next(ctx, key, None)?;
+    pass.resume_next(ctx, None)?;
     tell(ctx, state_dir, key, "continue");
     Ok(())
 }
 
 /// Type `text` into the pass's session, if it has one.
 pub fn tell(ctx: &Ctx, state_dir: &StateDir, key: &str, text: &str) {
-    let session = pass::session(ctx, key)
+    let session = ReviewPass::of(key)
+        .session(ctx)
         .ok()
         .flatten()
         .and_then(|id| record::get(ctx.conn, &id).ok().flatten());
@@ -300,14 +306,14 @@ pub fn next(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     for queue in [PRS, MINE] {
         free.insert(queue, self::free(ctx, state_dir, queue)?);
     }
-    for key in pass::keys_in(ctx, "paused")? {
+    for key in ReviewPass::keys_in(ctx, "paused")? {
         let workers = free.entry(queue_of(ctx, &key)).or_default();
-        if *workers > 0 && pass::resumes_next(ctx, &key)? {
+        if *workers > 0 && ReviewPass::of(&key).resumes_next(ctx)? {
             resume(ctx, state_dir, &key)?;
             *free.entry(queue_of(ctx, &key)).or_default() -= 1;
         }
     }
-    let queued = pass::keys_in(ctx, "queued")?;
+    let queued = ReviewPass::keys_in(ctx, "queued")?;
     let entries: Vec<_> = queue::all(ctx.conn)?
         .into_iter()
         .filter(|(key, _)| queued.contains(key))

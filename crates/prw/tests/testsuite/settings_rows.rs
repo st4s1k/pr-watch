@@ -339,23 +339,25 @@ fn each_kind_of_session_has_a_model_and_an_effort_row_saved_under_its_own_key() 
     server.stop();
 }
 
-fn phone_env(s: &Sandbox, network: &str) -> Vec<(String, String)> {
+/// A Wi-Fi network this computer is on, as `PRW_NETWORK` names it.
+const WIFI: &str = r#"{"ip": "::1", "cidr": "::1/128", "kind": "Wi-Fi", "local_name": ""}"#;
+
+/// A server whose local network is `network` (the JSON `PRW_NETWORK` stands for), and that lets this computer in as a phone.
+fn phone_server(s: &Sandbox, network: &str) -> Server {
     let file = s.state().join("network.json");
     fs::write(&file, network).unwrap();
-    vec![
-        ("PRW_NETWORK".into(), file.to_string_lossy().into_owned()),
-        ("PRW_PHONE_CLIENTS".into(), "::1/128".into()),
-    ]
+    let file = file.to_string_lossy();
+    Server::start(
+        s,
+        &[("PRW_NETWORK", &file), ("PRW_PHONE_CLIENTS", "::1/128")],
+    )
 }
 
 #[test]
 fn phone_shows_its_address_copy_and_qr_when_on_and_what_blocks_it_when_not() {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);
-    let network = r#"{"ip": "::1", "cidr": "::1/128", "kind": "Wi-Fi", "local_name": ""}"#;
-    let env = phone_env(&s, network);
-    let env: Vec<(&str, &str)> = env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-    let server = Server::start(&s, &env);
+    let server = phone_server(&s, WIFI);
     let off = page(&server, "/settings/phone").body;
     assert!(
         off.contains("id=\"phone-box\"") && !off.contains("id=\"phone-url\""),
@@ -383,9 +385,7 @@ fn phone_shows_its_address_copy_and_qr_when_on_and_what_blocks_it_when_not() {
     server.stop();
 
     // no network: the switch says what blocks it and nothing changes
-    let env = phone_env(&s, r#"{"ip": ""}"#);
-    let env: Vec<(&str, &str)> = env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-    let server = Server::start(&s, &env);
+    let server = phone_server(&s, r#"{"ip": ""}"#);
     let blocked = post(&server, "/settings/phone/switch", &[("on", "1")]);
     assert!(
         blocked.body.contains("no Wi-Fi or network address"),
@@ -394,5 +394,36 @@ fn phone_shows_its_address_copy_and_qr_when_on_and_what_blocks_it_when_not() {
     );
     assert!(!blocked.body.contains("id=\"phone-url\""));
     assert_eq!(config(&s)["phone_access"], json!(false));
+    server.stop();
+}
+
+#[test]
+fn a_refused_phone_switch_keeps_its_reason_until_the_next_press() {
+    const ASKS_AGAIN: &str = "hx-trigger=\"every 5s\"";
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    // no network: the box with the reason stops asking for its state, which would draw it again without the reason
+    let server = phone_server(&s, r#"{"ip": ""}"#);
+    let refused = post(&server, "/settings/phone/switch", &[("on", "1")]);
+    assert!(
+        refused.body.contains("no Wi-Fi or network address"),
+        "{}",
+        refused.body
+    );
+    assert!(!refused.body.contains(ASKS_AGAIN), "{}", refused.body);
+    server.stop();
+
+    // on: it follows the listener, and has the red line a press with no answer writes into
+    let server = phone_server(&s, WIFI);
+    let on = post(&server, "/settings/phone/switch", &[("on", "1")]);
+    assert!(on.body.contains(ASKS_AGAIN), "{}", on.body);
+    assert!(
+        on.body.contains("class=\"err\" role=\"alert\""),
+        "{}",
+        on.body
+    );
+    // off: nothing to follow
+    let off = post(&server, "/settings/phone/switch", &[("on", "0")]);
+    assert!(!off.body.contains(ASKS_AGAIN), "{}", off.body);
     server.stop();
 }

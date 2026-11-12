@@ -9,10 +9,22 @@ Open it with ⚙, or the link `#settings/phone`.
 
 ### Open on your phone
 
-See your PRs and press their buttons from your phone, on the same Wi-Fi as this Mac. Once on, it shows the address
-and a QR code to scan. Nothing is opened to the internet: only devices on that network get in, and the address's
-token is still needed. It stops by itself on another network. Plain http on your Wi-Fi: fine at home, not on
-public Wi-Fi. The setup, updates, Undo last save, the review terminal and Delete branch (merged PRs) open only on the
-Mac. The dashboard stays up while this is on.
+See your PRs and press their buttons from your phone, on the same Wi-Fi as this Mac. It turns on and off at once,
+with no Save. Nothing is opened to the internet. It is plain http, so use it at home, not on public Wi-Fi.
 
-Key `phone_access`, default `false`. It turns on and off at once, without Save.
+Once on, it shows the address with **Copy** and a QR code to scan. Only devices on that network get in, and the
+address's token is still needed.
+
+One line says where it stands:
+
+- "Listening on" names the network your phone must be on.
+- "Paused" means this Mac is on another network. It listens again on the network where you turned it on. To use the
+  new network, switch it off and on.
+- With no network, or with the port used by another app, the line says so. PR Watch tries again by itself.
+
+A press that does not switch says why in red, and the reason stays until your next press.
+
+The setup, updates, Undo last save, the review terminal and Delete branch (merged PRs) open only on the Mac. The
+dashboard stays up while this is on.
+
+Key `phone_access`, default `false`.

@@ -13,10 +13,6 @@ const findingsUi = (() => {
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const critical = f => f.severity === "critical";
   const ordered = all => [...all.filter(critical), ...all.filter(f => !critical(f))];   // critical first, else as found
-  const word = open => {                                // the card's word for the open ones: "2 findings · 1 critical"
-    const n = open.filter(critical).length;
-    return `${open.length} finding${open.length === 1 ? "" : "s"}${n ? ` · ${n} critical` : ""}`;
-  };
   const settleOf = (pr, f) => ((pr.settle || {}).findings || {})[f.id];   // bin/settle/words.py line()
   const isCall = (pr, f) => (settleOf(pr, f) || {}).kind === "call";   // gone to you: its row starts open, under You
   const sessionBy = pr => (t => t.name && t.session ? sessionLink.text({id: t.session, name: t.name}) : esc(threadUi.sessionName(pr)))((pr.thread || {}).tell || {});   // the told session's link
@@ -33,7 +29,6 @@ const findingsUi = (() => {
       `${threadUi.sessionName(pr)}'s fix`]] : [], ["done", "Done"], ...f.mark && !SETTLES.includes(f.mark) ? [[f.mark,
       f.mark[0].toUpperCase() + f.mark.slice(1)]] : [], ["not relevant", "Not relevant"], ["left as is", "Left as is"]];
   };
-  const top = (pr, left) => (pr.settle || {}).top || (left.length ? word(left) : "all agreed · ready to push");   // the card's first line
   const settles = value => !!value && !value.startsWith("pick:");   // a mark; a pick of a fix keeps the finding open
   const fallbackText = f => f.fallback ? `\n\nFallback, which leaves open ${f.stays || ""}:\n${f.fallback.trimEnd()}` : "";   // Copy as prompt's
 
@@ -114,5 +109,5 @@ const findingsUi = (() => {
     });
   }
 
-  return {one: finding, settled, side, ordered, isCall, left, review, bind, word, top, settles, fallbackText};
+  return {one: finding, settled, side, ordered, isCall, left, review, bind, settles, fallbackText};
 })();

@@ -8,7 +8,7 @@
 // session is on it: "<name> holds it" while your own session holds the ticket, else the one "Start a fix session". A red required check also says PR Watch's re-run
 // (bin/checksession/checktell.py), then its check session is "on it". candidates() is also the session's name menu (ui/telling/), the one place to switch the
 // session; a switch there asks first, then sends the items owned (movable()) to the session picked. An item stuck turns the
-// card red, its word "2 findings · stuck 22 min" (over()).
+// card red, its word "2 findings · stuck 22 min" (prw says both: pr.mineState).
 // The maintainer (2026-10-08): "I see yellow and red, and I don't see anybody fixing it". A view gives the times and
 // the Mac: {when, seconds, span, local}, the page's own (when, secondsSince, span, LOCAL_PAGE) unless given; the
 // page's esc, act and openTerminal. view() is that view, for the card's other parts (ui/minemove/, ui/minestrip/).
@@ -83,14 +83,7 @@ const ownerUi = (() => {
   const check = (pr, c, view) => (c.rerun && c.rerun.by !== "you" ? rerun(c, view || PAGE()) : "") + html(pr, checkId(c), view);   // yours: on the check's line (ui/ci/)
   const STUCK = ["stuck", "review stuck"];
   const movable = pr => Object.entries((pr.thread || {}).owners || {}).filter(([, o]) => o.kind !== "review stuck" && !o.comment).map(([id]) => id);   // one session per PR: a switch sends the findings and checks it holds (a teammate's comment goes by its own words)
-  const stuckWord = (what, min) => `${what} · stuck ${min} min`;   // the row's word: "2 findings · stuck 22 min" (also ui/minemove/)
-  function over(pr, s, view) {                          // s: the card's state; an item stuck: red, "2 findings · stuck 22 min"
-    const late = Object.values((pr.thread || {}).owners || {}).filter(o => STUCK.includes(o.kind));
-    if (!late.length) return s;
-    const v = view || PAGE(), longest = Math.max(...late.map(o => minutes(v, o.since)));
-    const word = s.kind === "findings" ? stuckWord(s.word.split(" · ")[0], longest) : s.kind === "clean" ? `Stuck ${longest} min` : s.word;   // a calm card's "Nothing open" gives way
-    return Object.assign({}, s, {word, colour: "red", needs: true, rank: Math.min(s.rank, 1)});
-  }
+  const stuckWord = (what, min) => `${what} · stuck ${min} min`;   // the row's word: "2 findings · stuck 22 min" (ui/minemove/)
 
   function bind(root, prs) {                            // the moves, after the cards are drawn
     const prOf = key => prs.find(p => keyOf(p) === key);
@@ -121,5 +114,5 @@ const ownerUi = (() => {
     "nobody claimed it": {pr: card({f1: {kind: "waits", acts: "nobody", ids: ["f1", "f5"]}, f5: {kind: "waits"}}, {state: "none", session: null,
       name: null}), ids: ["f1", "f5"]},
     "the review is stuck": {pr: card({f2: {kind: "review stuck", since: ago(21), nudged: ago(11)}}), ids: ["f2"]},
-  }}), {html, check, checkId, isCheck, bind, begin, start, starts, yours, noSession, over, ticking, clock, tick, candidates, movable, stuckWord, started, minutes, STUCK, view: PAGE});
+  }}), {html, check, checkId, isCheck, bind, begin, start, starts, yours, noSession, ticking, clock, tick, candidates, movable, stuckWord, started, minutes, STUCK, view: PAGE});
 })();

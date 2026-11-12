@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The My PRs card moves to htmx, part 1: `prw` works out the card's state
+- **Changed** Nothing changes for you. Every My PRs card keeps its word, its colour, its place and its fold.
+- **Changed** `prw` now works out each card's state, and the page only reads it. `/api/status` carries it as
+  `myPrs[].mineState`.
+- **Changed** Seen from a phone in another time zone, a time in a card's word is now the Mac's time, as in Settings.
+- **Changed** The minutes in "Stuck 22 min" are now counted when the page reads the status, at least every 60 s.
+
 ## v1.371.0 · 2026-11-12
 
 ### The first-run setup shows its panel again and asks before you leave

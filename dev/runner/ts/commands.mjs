@@ -1,13 +1,12 @@
 // run-queue.sh's commands, by node (run-queue.sh and runner/tools-runner.sh hand their arguments to cli.mjs): the
-// watchdog (watchdog.ts), the loops (the health loop is Rust's) and the jobs. The shipping (`ship`, `park`, `release` and
+// watchdog (watchdog.ts), the errors loop and the jobs (the runners' loops and the health loop are Rust's: `prw-dev run loop`,
+// board-window/src/loops/). The shipping (`ship`, `park`, `release` and
 // `push`) is Rust's: board-window/src/ship/. Each: its arguments as its usage says them (<needed>, [not needed]); run
 // gives its exit status (none: 0). What each does: its help.
 import { basename } from 'node:path'
 import { nextestFailures } from './cargo.ts'
 import { queueBugs } from './bugitems.ts'
-import { buildLoop } from './buildloop.ts'
 import { takeCargoLock } from './cargoworld.mjs'
-import { buildWorld } from './buildworld.mjs'
 import { errorsLoop } from './errorsloop.ts'
 import { errorsWorld } from './errorsworld.mjs'
 import { sonarCheck } from './sonarcheck.ts'
@@ -20,19 +19,12 @@ import { systemsDay } from './systemsday.ts'
 import { systemsDayWorld } from './systemsdayworld.mjs'
 import { testsJob } from './testsloop.ts'
 import { testsWorld } from './testsworld.mjs'
-import { hand } from './rusttool.mjs'
-import { loopExit, untilStop } from './untilstop.ts'
+import { untilStop } from './untilstop.ts'
 import { watch } from './watchdog.ts'
 import { watchWorld } from './watchworld.mjs'
-import { bugWorld, folders, logLines, sayer } from './world.mjs'
+import { bugWorld, folders, logLines } from './world.mjs'
 
 const f = folders()
-
-// The runner's loop (LANE): the feature, bug or tests runner's (FIRST: a built commit shipped first while the next item
-// builds on it); 0 when it stopped or its queue is done, 1 when stopping. The tools runner's loop is Rust's (`prw-dev run
-// tools-loop`, board-window/src/loops/): its status
-const loop = () => (f.lane === 'tools' ? hand('tools-loop', [], f.t)
-  : loopExit(sayer(f), () => buildLoop(buildWorld(f), process.env.FIRST ?? '')))
 
 const by = (help, run) => ({ args: '', help, run })   // a command with no arguments
 
@@ -78,6 +70,4 @@ export const COMMANDS = {
         free()
       }
     } },
-  loop: by('the runner loop for LANE (feature, bug, tests, Refactor or tools), one queue item at a time; start runs it in tmux.',
-    loop),
 }

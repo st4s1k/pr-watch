@@ -1,5 +1,5 @@
-// keep.ts's keepWork, read and written for real: git in a build folder. Used before each build (buildworld.mjs). Stop has a
-// Rust twin until part 6 (board-window/src/control/stopworld.rs): change both or neither.
+// What a work folder has uncommitted kept on a branch, read and written for real: git in that folder. Node's fix folder uses
+// it (shipworld.mjs); the build loop and Stop use the Rust twin (board-window/src/control/stopworld.rs): change both or neither.
 import { fileStamp, git, gitOk, gitOut, isDir } from './world.mjs'
 
 // What <dir> has uncommitted goes on a new branch stopped/<name>-<time> made at its HEAD, its commit's message opening

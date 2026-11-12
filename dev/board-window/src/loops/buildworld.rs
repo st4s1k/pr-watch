@@ -1,0 +1,300 @@
+// The build loop's world (build.rs), read and written for real (it was runner/ts/buildworld.mjs): git in the clone and the
+// lane's build folder; the queue folder with the inbox's take, the groom and the park, all in this process; the ship beside
+// the next build (shipbeside.rs); the replay onto a fixed item (ship/world.rs). A pass's own world and the lane's queue are
+// lane.rs, its sessions starts.rs; what this builder holds (its build, its ship) is builders.rs.
+use super::batch::failing_of;
+use super::build::BuildWorld;
+use super::builders::Builder;
+use super::lane::{self, HasPass, Pass};
+use super::plan::Ask;
+use super::prompts::{name_of, tests_section};
+use super::shipbeside::{self, How};
+use super::starts;
+use super::tools::Pick;
+use crate::cmds::{files, groom, inboxtake, lanemark, queuedir, targetsweep};
+use crate::control::stopworld::keep_work;
+use crate::queue::git::Ran;
+use crate::queue::pair::{read_item, rel_of};
+use crate::queue::text::slug_of;
+use crate::reader::items::same_title;
+use crate::reader::Kept;
+use crate::session::End;
+use crate::ship::cargo::run_alone;
+use crate::ship::world::{as_runner, Real as Ship};
+use crate::ship::{park, ShipWorld, World as _, MAIN};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// The real world of the build loop: a pass's world, the shipping's (git, the queue, the lane), how a ship beside runs, and
+/// what this builder holds
+pub struct Real {
+    pass: Pass,
+    pub ship: Ship,
+    how: How,
+    builder: Builder,
+}
+
+impl HasPass for Real {
+    fn pass(&mut self) -> &mut Pass {
+        &mut self.pass
+    }
+}
+
+impl Real {
+    /// The world of this tools folder; LANE (and BUILDER) say the runner
+    pub fn at(tools: &Path) -> Real {
+        let ship = Ship::at(tools, "");
+        let how = How::node(&ship);
+        Real::on(ship, how)
+    }
+
+    /// The world of that shipping's world (its lane, its work folders), its ships run as `how` says
+    pub fn on(ship: Ship, how: How) -> Real {
+        let mut pass = Pass::at(&ship.q.tools);
+        (pass.waits.ship.lane, pass.waits.ship.work, pass.waits.ship.loud) = (ship.lane.clone(), ship.work.clone(), ship.loud);
+        let me = if ship.lane.marks == "refactor2" { "2" } else { "1" };
+        let claims = (ship.lane.env == "refactor").then(|| (ship.state("builders-refactor.json"), me)); // one builder: no claims
+        Real { pass, builder: Builder::new(claims), ship, how }
+    }
+
+    fn folder(&self) -> String {
+        self.ship.lane.folder.clone()
+    }
+
+    /// The lane's list, as the groom and the turn name it
+    fn list(&self) -> &'static str {
+        match self.ship.lane.env.as_str() {
+            "bugs" => "Bugs",
+            "refactor" => "Refactor",
+            _ => "Queue",
+        }
+    }
+
+    fn dev_dir(&self) -> PathBuf {
+        self.ship.work.join(&self.ship.lane.dev)
+    }
+
+    fn git(&self, dir: &Path, args: &[&str]) -> Ran {
+        self.ship.q.run(dir, args, "")
+    }
+
+    /// What that git printed in the clone, trimmed
+    fn out(&self, args: &[&str]) -> String {
+        self.git(&self.ship.q.repo, args).stdout.trim().to_string()
+    }
+
+    /// What a command of the queue refused, as a queue.log line
+    fn refused<T>(&mut self, went: Result<T, String>) {
+        if let Err(why) = went {
+            self.ship.say(&format!("  {why}"));
+        }
+    }
+}
+
+impl BuildWorld for Real {
+    fn agy_on(&mut self) -> bool {
+        starts::agy_on(&self.ship)
+    }
+
+    fn lane(&self) -> String {
+        self.ship.lane.env.clone()
+    }
+
+    fn dev(&self) -> String {
+        self.dev_dir().display().to_string()
+    }
+
+    fn on_main(&mut self, sha: &str) -> bool {
+        self.git(&self.ship.q.repo, &["merge-base", "--is-ancestor", sha, MAIN]).ok()
+    }
+
+    fn dev_tree(&mut self) {
+        if !self.dev_dir().is_dir() {
+            self.git(&self.ship.q.repo, &["worktree", "add", "-q", "--detach", &self.dev(), MAIN]);
+        }
+    }
+
+    fn fetch(&mut self) {
+        self.ship.fetch();
+    }
+
+    fn main_head(&mut self) -> String {
+        self.ship.main_head()
+    }
+
+    /// The hand-dropped items go into the queue folder first, by the runner
+    fn new_items(&mut self) -> Vec<String> {
+        let took = as_runner(|| inboxtake::take_on(&self.ship.q, &[self.folder()]));
+        if !took.err.trim().is_empty() {
+            files::say(&self.ship.q.tools, took.err.trim_end());
+        }
+        if took.code != 0 {
+            self.ship.say("  inbox not applied: inbox-take failed (its error above in queue.log)");
+        }
+        as_runner(|| lane::new_items(&self.ship))
+    }
+
+    /// The tests runner has no groom: its items are the tests job's
+    fn groom(&mut self, added: &[String]) {
+        let (scope, list) = ("queues".to_string(), self.list().to_string());
+        if self.ship.lane.env != "testfix" {
+            groom::main(&self.ship.q.tools, &if added.is_empty() { vec![scope] } else { [&[scope, list], added].concat() });
+        }
+    }
+
+    fn turn(&mut self, item: &str) {
+        let words = ["turn".to_string(), self.ship.q.root.join(self.folder()).display().to_string(), self.list().to_lowercase(), item.to_string()];
+        let (_, _, errors) = as_runner(|| groom::run_on(&self.ship.q, &words));
+        if !errors.trim().is_empty() {
+            files::say(&self.ship.q.tools, errors.trim_end());
+        }
+    }
+
+    fn subjects(&mut self, from: &str, to: &str) -> Vec<String> {
+        self.out(&["log", "--reverse", "--format=%s", &format!("{from}..{to}")]).lines().map(String::from).collect()
+    }
+
+    fn work_at(&mut self, sha: &str) -> Vec<Pick> {
+        let in_flight: Vec<String> = if sha == self.out(&["rev-parse", MAIN]) { vec![] } else { self.subjects(MAIN, sha) };
+        let shipping = self.builder.ship_title();
+        let mut kept = Kept::default();
+        let mut free = lane::buildable(&self.ship, &mut kept);
+        free.retain(|item| !in_flight.iter().any(|subject| same_title(&item.title, subject)) && !self.builder.taken(&shipping, &item.title));
+        lane::ordered(&self.ship, &mut kept, &free)
+    }
+
+    fn pull(&mut self) {
+        self.git(&self.ship.q.repo, &["pull", "-q", "--ff-only"]);
+    }
+
+    fn prompt(&mut self) -> String {
+        self.read(&self.ship.q.tools.join("runner/prompt.md").display().to_string())
+    }
+
+    fn plan_prompt(&mut self) -> String {
+        starts::plan_prompt(&self.ship)
+    }
+
+    fn test_rules(&mut self, base: &str) -> String {
+        tests_section(&self.git(&self.ship.q.repo, &["show", &format!("{base}:WORK.md")]).stdout)
+    }
+
+    fn ship(&mut self, sha: &str, title: &str, past: bool) {
+        let title = if title.is_empty() { self.ship.subject(sha) } else { title.to_string() }; // the first one has no title given: its subject
+        let ship = shipbeside::start(&self.ship, &self.how, sha, &title, past);
+        self.builder.ship(title, ship);
+    }
+
+    fn shipped(&mut self) -> String {
+        self.builder.shipped()
+    }
+
+    fn last_shipped(&mut self) -> String {
+        let state = self.ship.q.tools.join("state");
+        let marks = files::object(&state.join(lanemark::file_name(&state, &self.ship.lane.marks)));
+        marks.get("shipped").and_then(|sha| sha.as_str()).unwrap_or("").trim().to_string()
+    }
+
+    fn replay(&mut self, sha: &str, onto: &str, from: &str) -> String {
+        self.ship.replay_in(&self.dev_dir(), sha, onto, from, false)
+    }
+
+    fn park(&mut self, sha: &str, why: &str, title: &str) -> bool {
+        as_runner(|| park::park(&mut self.ship, sha, why, title))
+    }
+
+    fn retry_alone(&mut self, title: &str, why: &str) -> bool {
+        as_runner(|| park::retry_alone(&mut self.ship, title, why))
+    }
+
+    fn part_path(&mut self, item: &str) -> String {
+        let items = self.ship.state("items");
+        let _ = fs::create_dir_all(&items);
+        let part = items.join(format!("{}-{}.item", self.folder(), slug_of(item)));
+        let _ = fs::remove_file(&part); // an earlier build's file must not mark this one's ship
+        part.display().to_string()
+    }
+
+    fn set_aside(&mut self, base: &str) {
+        let dev = self.dev_dir();
+        self.git(&dev, &["stash", "-q", "-u"]);
+        self.git(&dev, &["checkout", "-q", "--detach", base]);
+    }
+
+    fn keep(&mut self) {
+        let dev = self.dev();
+        let name = name_of(&dev);
+        match keep_work(&self.ship.q, Path::new(&dev), name, "Left by an earlier build") {
+            Some((branch, true)) => self.ship.say(&format!("kept what {name} had uncommitted: branch {branch}")),
+            Some(_) => self.ship.say(&format!("could not keep what {name} had uncommitted (git -C {dev} status)")),
+            None => {}
+        }
+    }
+
+    fn parts(&mut self, item: &str) -> usize {
+        let (q, folder) = (&self.ship.q, self.folder());
+        let read = q.find(&folder, item, "queued", false).and_then(|name| read_item(&q.root, &rel_of("queued", &folder, &name)).ok());
+        read.map_or(0, |item| item.content.len())
+    }
+
+    fn claim(&mut self, item: &str) -> bool {
+        self.builder.claim(item)
+    }
+
+    fn vip_item(&mut self) -> Option<Pick> {
+        let shipping = self.builder.ship_title();
+        lane::vip_item(&self.ship, &|title| self.builder.taken(&shipping, title))
+    }
+
+    fn vip_done(&mut self, name: &str) {
+        lane::vip_done(&self.ship, name);
+    }
+
+    fn sweep(&mut self, verb: &str) {
+        let swept = targetsweep::run(&self.ship.q.tools, &[verb.to_string(), self.dev()]).map_err(|why| format!("target-sweep: {why}"));
+        self.refused(swept);
+    }
+
+    /// The item's tests alone (cargo nextest) in the build folder at `sha`; a folder with leftovers is not touched
+    fn recheck(&mut self, sha: &str, tests: &[String]) -> Option<Vec<String>> {
+        let dev = self.dev_dir();
+        if !self.git(&dev, &["status", "--porcelain"]).stdout.trim().is_empty() || !self.git(&dev, &["checkout", "-q", "--detach", sha]).ok() {
+            return None;
+        }
+        let log = self.ship.q.tools.join("sessions").join(format!("recheck-{}.log", crate::ship::short(sha)));
+        let _ = fs::create_dir_all(self.ship.q.tools.join("sessions"));
+        let passed = run_alone(&dev, &log, tests);
+        failing_of(tests, &fs::read_to_string(&log).unwrap_or_default(), passed)
+    }
+
+    fn drop_item(&mut self, title: &str, why: &str) {
+        let words = ["drop".to_string(), self.folder(), title.to_string(), why.to_string()];
+        let dropped = as_runner(|| queuedir::run_on(&self.ship.q, &words)); // the queue's own line says the runner did it
+        self.refused(dropped);
+    }
+
+    fn bugs_queued(&mut self) -> usize {
+        if self.ship.lane.env.is_empty() { ShipWorld::bugs_queued(&mut self.ship) } else { 0 }
+    }
+
+    fn mark_bugs(&mut self, n: usize) {
+        let mark = self.ship.state(".queue-bugs-wait");
+        let _ = if n > 0 { fs::write(mark, format!("{n}\n")) } else { fs::remove_file(mark) };
+    }
+
+    fn read(&mut self, path: &str) -> String {
+        fs::read_to_string(path).unwrap_or_default()
+    }
+
+    fn plan_file(&mut self, slug: &str) -> String {
+        starts::plan_file(&self.ship, slug)
+    }
+
+    fn session(&mut self, task: &str, label: &str, size: &str, ask: &Ask) -> End {
+        starts::session(&self.ship, &self.ship.q.repo, task, label, size, ask)
+    }
+
+    fn ready(&mut self) -> bool {
+        starts::ready(&mut self.pass)
+    }
+}

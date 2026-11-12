@@ -4,7 +4,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { loopExit, untilStop } from '../untilstop.ts'
+import { untilStop } from '../untilstop.ts'
 
 const loopWorld = (stopAt) => {
   const w = { said: [], naps: [], stopped: () => w.naps.length >= stopAt, paused: () => false,
@@ -32,15 +32,4 @@ test('a loop that ends by itself ends; a loop that fails, then runs well, ends w
     if (++runs === 1) throw new TypeError('x is not a function')
   })
   assert.deepEqual([runs, w.naps, w.said], [2, [120], ['  the errors loop failed in node: TypeError: x is not a function']])
-})
-
-test("a build loop's end as its exit status; node failing in it stops the runner, said", async () => {
-  const said = []
-  assert.equal(await loopExit((l) => said.push(l), async () => 'done'), 0)
-  assert.equal(await loopExit((l) => said.push(l), async () => 'stopped'), 0)
-  assert.equal(await loopExit((l) => said.push(l), async () => 'stopping'), 1)
-  assert.equal(await loopExit((l) => said.push(l), async () => {
-    throw new Error('git is gone\n    at somewhere')
-  }), 1)
-  assert.deepEqual(said, ['stopping: the loop failed in node (Error: git is gone)'])
 })

@@ -1,8 +1,8 @@
 // VIP (the maintainer, 2026-10-27: "let it be a beautiful color [VIP] and [VIP] items ignore pause lines", "you can mark more
 // than one this way"): any number of queue items marked to build first. `vip <lane> <item name or title start>` adds the item to
 // state/vip-<lane>.json (a list in mark order: the item's file, title, who, when) and writes one queue.log line; `unvip` takes it
-// off. The loops build the marked items first and drop the mark of one that left the queue: the tools loop with `live` and
-// `done` here (loops/toolsworld.rs), node's build loop with runner/ts/vip.ts until its slice. All write the file with no lock.
+// off. The loops build the marked items first and drop the mark of one that left the queue, with `live` and `done` here
+// (loops/lane.rs). All write the file with no lock.
 use super::moves::Found;
 use super::text::no_dots;
 use super::Queue;
@@ -46,7 +46,7 @@ fn save(q: &Queue, id: &str, list: &[Value]) -> Result<(), String> {
     wrote.map_err(|e| format!("{}: {e}", file.display()))
 }
 
-/// The lane's marks as its loop sees them (twin of `liveVip` in runner/ts/vip.ts): those whose item left the queue (shipped,
+/// The lane's marks as its loop sees them (it was `liveVip` in runner/ts/vip.ts): those whose item left the queue (shipped,
 /// parked, removed; `names`: the queued ones) are dropped and the list written back. A queue that reads empty drops nothing
 /// (it may be mid-sync)
 pub(crate) fn live(q: &Queue, id: &str, names: &[String]) -> Vec<Value> {

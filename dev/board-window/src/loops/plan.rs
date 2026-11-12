@@ -1,6 +1,5 @@
-// A plan session before the build, and one more build after a failed one (it was runner/ts/plan.ts; node keeps it for its build
-// loop until that slice: change both or neither. The maintainer, 2026-10-15: "those lower models can be good with a good plan,
-// and faster and cheaper"; specs/plan-build-split.md): for an item of size M or larger a plan session (runner/prompt-plan.md)
+// A plan session before the build, and one more build after a failed one (it was runner/ts/plan.ts. The maintainer, 2026-10-15:
+// "those lower models can be good with a good plan, and faster and cheaper"; specs/plan-build-split.md): for an item of size M or larger a plan session (runner/prompt-plan.md)
 // writes the plan to a file, the build session follows it and its text goes into the build's prompt. A build that finds the
 // plan wrong ends with "plan wrong: <why>": one more plan with those words, then one more build. A build that fails gets one
 // more session on Opus, high, in a clean folder; none when it ran on Opus already. An S item has no plan session: its queue

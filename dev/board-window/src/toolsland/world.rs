@@ -18,7 +18,7 @@ use crate::queue::text::slug_of;
 use crate::session::{cmd::start, world::tell_dev, End, Opts};
 use crate::ship::covered::page_tests;
 use crate::ship::shipworld::temp_dir;
-use crate::ship::world::{own_env, quiet_git, Real as Ship, BY_RUNNER, LOCK as SHIP_LOCK};
+use crate::ship::world::{as_runner, own_env, quiet_git, Real as Ship, LOCK as SHIP_LOCK};
 use crate::ship::{World as _, MAIN};
 use std::fs;
 use std::io::Write;
@@ -129,20 +129,13 @@ impl Real {
     }
 
     /// One queuedir verb on the item's file, by the runner (the queue's own line says so); false when it has no file or the
-    /// queue folder refused (said). QUEUE_BY is set for this call alone: a fix session must not get it
+    /// queue folder refused (said)
     fn in_queue(&mut self, item: &str, words: &dyn Fn(&str) -> Vec<String>) -> bool {
         let Some(name) = self.ship.q.exact("tools", item).into_iter().next() else {
             self.say(&format!("  no file for \"{item}\" in the queue folder"));
             return false;
         };
-        let ours = std::env::var_os("QUEUE_BY").is_none_or(|by| by.is_empty());
-        if ours {
-            std::env::set_var("QUEUE_BY", BY_RUNNER);
-        }
-        let went = queuedir::run_on(&self.ship.q, &words(&name));
-        if ours {
-            std::env::remove_var("QUEUE_BY");
-        }
+        let went = as_runner(|| queuedir::run_on(&self.ship.q, &words(&name)));
         match went {
             Ok(_) => true,
             Err(refused) => {

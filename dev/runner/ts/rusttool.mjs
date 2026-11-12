@@ -35,7 +35,9 @@ export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight'
   // the tools runner's loop (the ninth; board-window/src/loops/)
   'tools-loop',
   // a runner's ask at the usage gate (the tenth; board-window/src/loops/gate.rs)
-  'gate-ask'])
+  'gate-ask',
+  // every runner's loop, LANE names the runner (the eleventh; board-window/src/loops/build.rs and tools.rs)
+  'loop'])
 
 // Whether `prw-dev run <name> ...` runs this command, every verb of it
 export const handed = (name) => RUST.has(name)

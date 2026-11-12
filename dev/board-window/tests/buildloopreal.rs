@@ -1,0 +1,280 @@
+// The build loop's world on a real git and a real queue folder (src/loops/buildworld.rs, shipbeside.rs, and the retry alone of
+// src/ship/park.rs): a made-up clone with a bare origin in a temp folder. The next pick leaves out the item being shipped (by
+// the title the loop gave, not the commit's subject), an in-flight commit's item and one whose need is not done; a part's old
+// file is taken away; what the build folder has uncommitted goes on a branch; the ship beside on a stand-in for node; a retry
+// alone under the ship lock; the Refactor lane's two builders; `prw-dev run loop` for the bug runner on an empty queue. Ported
+// from runner/ts/tests/buildworld.test.mjs, shipbeside.test.mjs and bugswait.test.mjs. No test starts a session or tells this Mac's tmux anything.
+// The loop's steps on a made-up world: buildloop.rs.
+#[path = "common/queueworld.rs"]
+mod queueworld;
+use prw_dev::cmds::queuedir;
+use prw_dev::loops::build::BuildWorld;
+use prw_dev::loops::buildworld::Real;
+use prw_dev::loops::cmd::exit_of;
+use prw_dev::loops::pass::LoopEnd;
+use prw_dev::loops::shipbeside::{ship_beside, How};
+use prw_dev::ship::world::Real as Ship;
+use prw_dev::ship::Lane;
+use queueworld::{git, json_of, log, put, queue_of, ready, World};
+use serde_json::{json, Value};
+use std::cell::RefCell;
+use std::fs;
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+/// A stand-in for node's ship in `dir`: each call takes the next step of `plan` ("fail": an error before any answer, "wrong":
+/// exit 2, "args": its sha and title as the answer, "wait": "shipped" once the file `go` is there, else that answer)
+fn stand_in(dir: &Path, plan: &str) -> How {
+    let (calls, go) = (dir.join("ship-calls").display().to_string(), dir.join("go").display().to_string());
+    let body = format!(
+        "echo \"$1 $2\" >> '{calls}'\nstep=$(echo '{plan}' | cut -d, -f\"$(wc -l < '{calls}' | tr -d ' ')\")\ncase \"$step\" in\n  fail) echo 'Error: boom' >&2; exit 1 ;;\n  wrong) exit 2 ;;\n  args) echo \"$2 $4\" > \"$3\" ;;\n  wait) while [ ! -f '{go}' ]; do sleep 0.1; done; echo shipped > \"$3\" ;;\n  *) echo \"$step\" > \"$3\" ;;\nesac\n"
+    );
+    fs::create_dir_all(dir).unwrap();
+    fs::write(dir.join("ship.sh"), body).unwrap();
+    How { program: "/bin/sh".into(), words: vec![dir.join("ship.sh").display().to_string()], again: 0 }
+}
+
+/// The world of `lane`'s runner (`builder`: "2" the Refactor lane's second) on that clone, its ships a stand-in that waits
+fn real_of(w: &World, lane: &str, builder: &str) -> Real {
+    let mut ship = Ship::on(queue_of(&w.clone), Lane::of(lane, builder, "", ""));
+    ship.work = w.tmp.join("work");
+    ship.loud = false;
+    Real::on(ship, stand_in(&w.tmp, "wait"))
+}
+
+fn made(name: &str, lane: &str) -> (World, Real) {
+    let w = ready(name);
+    let real = real_of(&w, lane, "");
+    (w, real)
+}
+
+fn titles(real: &mut Real, sha: &str) -> Vec<String> {
+    let mut titles: Vec<String> = real.work_at(sha).into_iter().map(|pick| pick.title).collect();
+    titles.sort();
+    titles
+}
+
+fn commit(w: &World, subject: &str) -> String {
+    git(&w.clone, &["commit", "-q", "--allow-empty", "-m", subject]);
+    git(&w.clone, &["rev-parse", "HEAD"])
+}
+
+// buildworld.test.mjs:39 and :57
+#[test]
+fn the_item_being_shipped_is_hidden_from_the_next_pick() {
+    let (w, mut real) = made("shipping-hidden", "");
+    let long = "The title column (32 px), not 14 px.";
+    put(&w.q, "queued", "app", "long", long, json!({}), true);
+    put(&w.q, "queued", "app", "other", "Other one.", json!({}), true);
+    let main = git(&w.clone, &["rev-parse", "origin/main"]);
+    let sha = commit(&w, "The title column"); // a session shortens the title
+    assert_eq!(titles(&mut real, &sha), ["Other one.", long]);
+    real.ship(&sha, long, false);
+    assert_eq!(titles(&mut real, &sha), ["Other one."]); // by the title the loop gave to ship
+    fs::write(w.tmp.join("go"), "").unwrap();
+    assert_eq!(real.shipped(), "shipped");
+    assert_eq!(titles(&mut real, &sha), ["Other one.", long]); // a ship that ended hides nothing
+    fs::remove_file(w.tmp.join("go")).unwrap();
+
+    let first = commit(&w, "Other one."); // shipped first, no title given: its subject names it
+    assert_eq!(titles(&mut real, &first), [long], "an in-flight commit's item is left out");
+    real.ship(&first, "", false);
+    assert_eq!(titles(&mut real, &main), [long]);
+    fs::write(w.tmp.join("go"), "").unwrap();
+    assert_eq!(real.shipped(), "shipped");
+    let pick = real.work_at(&main).into_iter().find(|pick| pick.title == "Other one.").unwrap();
+    assert_eq!((pick.name.as_str(), pick.size.as_str()), ("other.json", "S"));
+    assert!(pick.text.starts_with("**Other one.** *(S · bug)*") && pick.text.contains("Words of Other one."), "{}", pick.text);
+}
+
+// :102
+#[test]
+fn an_item_whose_need_is_not_done_is_left_out() {
+    let (w, mut real) = made("unmet-need", "");
+    put(&w.q, "queued", "app", "later-one", "Later one.", json!({"needs": ["first-one"]}), true);
+    put(&w.q, "queued", "app", "first-one", "First one.", json!({"size": "M"}), true);
+    put(&w.q, "queued", "app", "plain", "Plain one.", json!({"size": "M"}), true);
+    let sha = commit(&w, "a commit");
+    assert_eq!(titles(&mut real, &sha), ["First one.", "Plain one."]);
+    queuedir::run_on(&w.q, &["done", "app", "first-one", "abc1234"].map(String::from)).unwrap();
+    assert_eq!(titles(&mut real, &sha), ["Later one.", "Plain one."]);
+}
+
+// :81, and buildreal.test.mjs's leftovers kept on a branch
+#[test]
+fn a_parts_old_file_is_taken_away_and_leftovers_go_on_a_branch() {
+    let (w, mut real) = made("part-path", "bugs");
+    let part = real.part_path("A part item.");
+    assert!(part.ends_with("/state/items/bugs-a-part-item.item"), "{part}");
+    fs::write(&part, "left by an earlier build\n").unwrap();
+    assert_eq!(real.part_path("A part item."), part);
+    assert!(!Path::new(&part).exists(), "an earlier build's file must not mark this one's ship");
+
+    real.dev_tree();
+    let dev = w.tmp.join("work/bugs");
+    assert_eq!(real.dev(), dev.display().to_string());
+    real.keep(); // nothing to keep: nothing said
+    fs::write(dev.join("part5.txt"), "left = 1\n").unwrap();
+    real.keep();
+    let branch = git(&dev, &["branch", "--list", "stopped/*", "--format=%(refname:short)"]);
+    assert!(branch.starts_with("stopped/bugs-"), "{branch}");
+    assert!(log(&w.q).contains(&format!("[bugs] kept what bugs had uncommitted: branch {branch}\n")), "{}", log(&w.q));
+    assert_eq!(log(&w.q).matches("kept what").count(), 1);
+    assert_eq!(git(&dev, &["status", "--porcelain"]), "");
+    assert_eq!(real.plan_file("first"), w.q.tools.join("state/plans/bugs-first.md").display().to_string());
+}
+
+// bugswait.test.mjs: the count is origin's, the mark file holds it, only the feature runner asks
+#[test]
+fn the_feature_runner_counts_the_bugs_on_origin_for_the_board() {
+    let (w, mut real) = made("bugs-count", "");
+    assert_eq!(real.bugs_queued(), 0);
+    put(&w.q, "queued", "bugs", "bug-a", "Bug A.", json!({}), true);
+    put(&w.q, "queued", "bugs", "bug-b", "Bug B.", json!({}), true);
+    put(&w.q, "queued", "app", "feat", "Feat.", json!({}), true); // an item of another lane does not count
+    assert_eq!(real.bugs_queued(), 2);
+    let mark = w.q.tools.join("state/.queue-bugs-wait");
+    real.mark_bugs(2);
+    assert_eq!(fs::read_to_string(&mark).unwrap(), "2\n");
+    real.mark_bugs(0);
+    assert!(!mark.exists());
+    assert_eq!(real_of(&w, "bugs", "").bugs_queued(), 0); // the bug runner never waits for its own queue
+}
+
+#[test]
+fn the_loops_own_queue_moves_are_the_runners() {
+    let (w, mut real) = made("runner-moves", "refactor");
+    put(&w.q, "queued", "refactor", "old-one", "Old one.", json!({}), true);
+    assert!(real.new_items().is_empty()); // the first look only notes the files there are
+    let inbox = w.q.tools.join("inbox/refactor");
+    fs::create_dir_all(&inbox).unwrap();
+    fs::write(inbox.join("01-new.item"), "**A rust one.** *(S · bug)* Words of a rust one.\n").unwrap(); // dropped by hand
+    assert_eq!(real.new_items(), ["A rust one."]);
+    assert!(w.q.root.join("refactor/a-rust-one.json").exists() && !inbox.join("01-new.item").exists());
+    assert!(!log(&w.q).contains("inbox not applied"), "{}", log(&w.q));
+
+    real.drop_item("Old one.", "passes on main abc1234: done, no session");
+    assert!(!w.q.root.join("refactor/old-one.json").exists());
+    let said = log(&w.q);
+    assert!(said.lines().any(|line| line.contains("Old one.") && line.contains("passes on main abc1234") && line.ends_with("by the runner")), "{said}");
+    real.drop_item("No such one.", "why"); // refused: said, the loop goes on
+    assert!(log(&w.q).contains("[refactor]   queuedir drop: no refactor item 'No such one.'\n"), "{}", log(&w.q));
+    assert!(std::env::var_os("QUEUE_BY").is_none());
+}
+
+// untilstop.test.mjs's loopExit: the loop's end as its exit status
+#[test]
+fn a_loop_that_fails_waits_for_its_ship_then_says_it_stops() {
+    let w = ready("loop-fails");
+    let waited = std::cell::Cell::new(false);
+    assert_eq!(exit_of(&w.q.tools, || panic!("no worktree\n  at somewhere"), || waited.set(true)), 1);
+    assert!(waited.get() && log(&w.q).ends_with("stopping: the loop failed in prw-dev (no worktree)\n"), "{}", log(&w.q));
+    assert_eq!(exit_of(&w.q.tools, || LoopEnd::Stopped, || panic!("no panic, no wait")), 0);
+    assert_eq!(exit_of(&w.q.tools, || LoopEnd::Stopping, || {}), 1); // said why by the loop itself
+}
+
+/// One ship beside on the stand-in: its answer and what it said
+fn shipped_as(name: &str, plan: &str, program: Option<&str>) -> (String, Vec<String>) {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("shipbeside-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let mut how = stand_in(&dir, plan);
+    if let Some(program) = program {
+        how.program = program.into();
+    }
+    let said = RefCell::new(vec![]);
+    let answer = ship_beside(&|line| said.borrow_mut().push(line.to_string()), "sha1", "First item.", &how, false);
+    let _ = fs::remove_dir_all(&dir);
+    (answer, said.into_inner())
+}
+
+// shipbeside.test.mjs, all three
+#[test]
+fn a_ship_beside_gives_its_answer() {
+    assert_eq!(shipped_as("answer", "parked", None), ("parked".to_string(), vec![]));
+    assert_eq!(shipped_as("args", "args", None), ("sha1 First item.".to_string(), vec![])); // ship <sha> <answer file> <title>
+}
+
+#[test]
+fn a_ship_that_fails_before_an_answer_is_said_once_and_started_again() {
+    let (answer, said) = shipped_as("fails", "fail,fail,shipped", None);
+    assert_eq!(answer, "shipped");
+    assert_eq!(said, ["  ship failed in node (1): Error: boom"]);
+}
+
+#[test]
+fn a_wrong_call_is_not_started_again_and_no_node_gives_no_answer() {
+    assert_eq!(shipped_as("wrong", "wrong,shipped", None), (String::new(), vec![]));
+    assert_eq!(shipped_as("nowhere", "shipped", Some("/nowhere/node")), (String::new(), vec!["  ship: no node at /nowhere/node any more".to_string()])); // the runner stops
+}
+
+#[test]
+fn a_retry_alone_puts_the_item_back_at_the_top_under_the_ship_lock() {
+    let (w, mut real) = made("retry-alone", "testfix");
+    put(&w.q, "queued", "tests", "a-test", "A test.", json!({}), true);
+    put(&w.q, "queued", "tests", "b-test", "B test.", json!({}), true);
+    assert!(real.retry_alone("B test.", "its batch build made no commit for it"));
+    assert_eq!(json_of(&w.q, "tests/b-test.json")["retry"], "its batch build made no commit for it");
+    assert_eq!(real.work_at(&git(&w.clone, &["rev-parse", "origin/main"]))[0].title, "B test.");
+    assert!(log(&w.q).contains("[testfix]   retry alone \"B test.\": its batch build made no commit for it (top of the queue, built alone next)\n"), "{}", log(&w.q));
+    assert!(git(&w.origin, &["log", "-1", "--format=%s %an", "queue"]).contains("retry alone: B test."), "the queue's own commit is on origin");
+    assert_eq!(real.last_shipped(), git(&w.clone, &["rev-parse", "origin/main"])); // the next item moves onto main's head
+    assert!(!real.retry_alone("No such test.", "why"));
+    assert!(log(&w.q).contains("[testfix]   retry: no queue item matches \"No such test.\"\n"), "{}", log(&w.q));
+    assert!(!w.q.tools.join("state/.ship.lock").exists(), "the ship lock is let go on every way out");
+    assert!(std::env::var_os("QUEUE_BY").is_none(), "the runner's name in the queue's lines is for its own moves alone");
+}
+
+#[test]
+fn the_refactor_lanes_two_builders_never_take_the_same_item() {
+    let (w, mut one) = made("two-builders", "refactor");
+    let mut two = real_of(&w, "refactor", "2");
+    put(&w.q, "queued", "refactor", "a-one", "A one.", json!({}), true);
+    put(&w.q, "queued", "refactor", "b-one", "B one.", json!({}), true);
+    let main = git(&w.clone, &["rev-parse", "origin/main"]);
+    let claims = || -> Value { serde_json::from_str(&fs::read_to_string(w.q.tools.join("state/builders-refactor.json")).unwrap()).unwrap() };
+    assert_eq!(claims(), json!({"1": [], "2": []})); // a start clears the builder's earlier claim
+    assert!(one.claim("A one.") && !two.claim("A one.") && two.claim("B one."));
+    assert_eq!(claims(), json!({"1": ["A one."], "2": ["B one."]}));
+    assert_eq!((titles(&mut one, &main), titles(&mut two, &main)), (vec!["A one.".to_string()], vec!["B one.".to_string()]));
+
+    let sha = commit(&w, "A one, built");
+    one.ship(&sha, "A one.", false); // its ship keeps the item while it builds the next
+    assert!(!two.claim("A one.") && !one.claim("B one."));
+    fs::write(w.tmp.join("go"), "").unwrap();
+    assert_eq!(one.shipped(), "shipped");
+    assert_eq!(claims()["1"], json!(["A one."])); // what it builds stays its own until its next claim
+    assert_eq!(two.dev(), w.tmp.join("work/refactor-2").display().to_string());
+}
+
+/// Waits until `seen` is true, a minute at most
+fn until(what: &str, seen: impl Fn() -> bool) {
+    let start = Instant::now();
+    while !seen() {
+        assert!(start.elapsed() < Duration::from_secs(60), "{what}");
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
+// buildreal.test.mjs: the bug runner waits for a bug, said once. Its stop ends the wait at the next look, 30 s at most
+#[test]
+fn the_bug_runners_loop_waits_for_a_bug_and_ends_on_its_stop() {
+    let w = ready("loop-bugs");
+    let state = w.q.tools.join("state");
+    fs::write(state.join("gate.json"), "{\"mode\":\"whole\",\"on\":false}").unwrap(); // builds never wait: no usage is read
+    let mut run = Command::new(env!("CARGO_BIN_EXE_prw-dev"));
+    run.args(["run", "loop"]).env("PR_WATCH_TOOLS", &w.q.tools).env("PR_WATCH_WORK", w.tmp.join("work")).env("HOME", w.tmp.join("home")).env("LANE", "bugs");
+    for name in ["PR_WATCH_REPO", "BUILDER", "FIRST", "HELD", "WHO", "QUEUE_BY", "PRW_SESSION_LOOP"] {
+        run.env_remove(name);
+    }
+    let mut child = run.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
+    until("the idle line", || log(&w.q).contains("[bugs] no bugs queued: waiting for one\n"));
+    assert!(state.join(".bugs-idle").exists() && w.tmp.join("work/bugs").is_dir());
+    fs::write(state.join("holds.json"), json!({"stopped": {"bugs": {"at": "2026-11-12 10:00", "why": ""}}}).to_string()).unwrap();
+    let ended = child.wait().unwrap();
+    let said = log(&w.q);
+    assert_eq!(ended.code(), Some(0), "{said}");
+    assert_eq!(said.matches("no bugs queued").count(), 1, "{said}");
+    assert!(said.ends_with("[bugs] stopped (STOP file)\n") && said.contains("[bugs] STOP file: the wait ends\n"), "{said}");
+    assert!(!fs::read_to_string(state.join("holds.json")).unwrap().contains("bugs"), "its stop is gone");
+}

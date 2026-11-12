@@ -1,137 +1,29 @@
-// The tools loop's world (tools.rs), read and written for real (it was runner/ts/toolsworld.mjs, with the pass's half of
-// waitsworld.mjs): the landing's world (toolsland/world.rs: git in the pr-watch repo, the item's worktree, the queue folder,
-// tools-flight, the check, the push) and a session's (session/world.rs: the holds, the health check, the login). On top of
-// them: the usage gate, asked in this process (gate.rs); the lock on origin; the queue's
-// first item by the queue rule (reader/order.rs, the rule the board shows) and the VIP marks; the groom, the old inbox, the
-// plan files. The landing, the groom, the old inbox's add and the flight run in this process. Its code stamp is this program's
-// file: a new build of it is new code.
-use super::gate;
-use super::pass::PassWorld;
+// The tools loop's world (tools.rs), read and written for real (it was runner/ts/toolsworld.mjs): the landing's world
+// (toolsland/world.rs: git in the pr-watch repo, the item's worktree, the queue folder, tools-flight, the check, the push) and a
+// pass's (lane.rs: the usage gate, the lock on origin, the waits, and the lane's queue by the queue rule with its VIP marks). On
+// top of them: the groom, the old inbox, the plan files. The landing, the groom, the old inbox's add and the flight run in this
+// process.
+use super::lane::{self, HasPass, Pass};
 use super::plan::Ask;
+use super::starts;
 use super::tools::{Pick, ToolsWorld};
-use crate::cmds::{groom, lanemark, queueadd, queuedir};
-use crate::control::holds::{self, Kind};
-use crate::control::originlock::{self, Origin};
-use crate::control::{self, runners};
+use crate::cmds::{groom, queueadd};
 use crate::queue::text::title_of_text;
-use crate::queue::{vip, Queue};
-use crate::reader::items::{self, Item};
-use crate::reader::lanes::{room_at, GATE_NOTE};
-use crate::reader::queue::{known, text_in, At};
-use crate::reader::{order, parts, vipneeds, Kept};
-use crate::session::agy::Pool;
-use crate::session::world::{Flags, Real as Waits};
-use crate::session::{cmd::start, settingsline, waits, End, Opts, World as _};
+use crate::queue::Queue;
+use crate::session::End;
 use crate::ship::macwait::{self, Hold};
-use crate::ship::world::{more_parts, Real as Ship};
+use crate::ship::world::Real as Ship;
 use crate::toolsland::world::Real as Land;
 use crate::toolsland::{self, LandWorld};
-use jiff::{Timestamp, Zoned};
-use serde_json::Value;
 use std::fs;
 use std::path::Path;
 
 const LANE: &str = "tools"; // the lane's id, its queue folder and its state name
-const IDLE: &str = ".tools-idle"; // the empty queue was said
-const SEEN: &str = "queue-seen-tools.json"; // the files the groom has looked at
 
-/// The real world of the tools loop: one landing's world for every landing, a session's for the waits, and queue.log's size
-/// before the gate's last ask (its note came after)
+/// The real world of the tools loop: one landing's world for every landing, and a pass's
 pub struct Real {
     land: Land,
-    waits: Waits,
-    asked: u64,
-}
-
-/// The queued tools items that wait for no need, in file order (reader/queue.rs holds back the same rows)
-fn buildable(ship: &Ship, kept: &mut Kept) -> Vec<Item> {
-    let queue = &ship.q.root;
-    let found: Vec<Item> = items::folder(kept, queue, LANE).rows.into_iter().map(|(item, ..)| item).collect();
-    let known = found.iter().any(|item| !item.needs.is_empty()).then(|| known(kept, queue)); // a lane with no needs reads nothing more
-    let Some(known) = known else { return found };
-    let done = |id: &str| known.get(id).is_some_and(|(_, at)| *at == At::Done);
-    found.into_iter().filter(|item| parts::unmet(&item.needs, done, |id| text_in(kept, queue, &known, id)).is_empty()).collect()
-}
-
-/// The item as the loop takes it: its file, its title, its whole text and its size
-fn pick_of(ship: &Ship, item: &Item) -> Pick {
-    Pick { name: format!("{}.json", item.id), title: item.title.clone(), text: ship.words(LANE, &item.id).unwrap_or_default(), size: item.size.word().to_string() }
-}
-
-/// The first item of the queue folder by the queue rule, at the lane's saved turn; none when no item can be built now
-pub fn first_item(ship: &Ship) -> Option<Pick> {
-    let mut kept = Kept::default();
-    let free = buildable(ship, &mut kept);
-    let turn = order::turn(&mut kept, &ship.q.tools.join("state"), LANE, LANE);
-    let first = *order::order(&free, turn, Timestamp::now()).first()?;
-    Some(pick_of(ship, &free[first]))
-}
-
-/// The first file of the queue folder that cannot be read as an item, in the read's own words; "" when each reads
-pub fn unread_line(ship: &Ship) -> String {
-    items::folder(&mut Kept::default(), &ship.q.root, LANE).bad.into_iter().next().unwrap_or_default()
-}
-
-/// The first VIP item this lane can build now: a mark of its own or an item a mark of any lane needs (reader/vipneeds.rs), with
-/// no need of its own left. The marks whose item left the queue are dropped first
-pub fn vip_item(ship: &Ship) -> Option<Pick> {
-    let q = &ship.q;
-    let queued: Vec<String> = q.items_in("queued", LANE).into_iter().map(|item| item.name).collect();
-    vip::live(q, LANE, &queued);
-    let mut kept = Kept::default();
-    let lifted = vipneeds::lifted(&mut kept, &q.tools);
-    if lifted.is_empty() {
-        return None;
-    }
-    let free = buildable(ship, &mut kept);
-    lifted.iter().find_map(|id| free.iter().find(|item| item.id == *id)).map(|item| pick_of(ship, item))
-}
-
-/// That item's build ended: its mark is gone, unless its text says more parts are to build
-pub fn vip_done(ship: &Ship, name: &str) {
-    let id = name.strip_suffix(".json").unwrap_or(name);
-    if !ship.words(LANE, id).is_some_and(|text| more_parts(&text)) {
-        let _ = vip::done(&ship.q, LANE, id); // not written: the mark of an item gone is dropped at the next look
-    }
-}
-
-/// The titles of the items added since the last look (hand-written ones committed first, the queue branch pulled and pushed);
-/// the first look only notes the files there are
-pub fn new_items(ship: &Ship) -> Vec<String> {
-    let q = &ship.q;
-    if let Err(why) = queuedir::run_on(q, &["sync".to_string()]) {
-        q.say(&why);
-    }
-    let all = q.items_in("queued", LANE);
-    let file = ship.state(SEEN);
-    let seen: Option<Vec<String>> = fs::read_to_string(&file).ok().and_then(|text| serde_json::from_str(&text).ok());
-    let names: Vec<&str> = all.iter().map(|item| item.name.as_str()).collect();
-    let _ = fs::write(&file, serde_json::to_string(&names).unwrap_or_default());
-    let Some(seen) = seen else { return vec![] };
-    let stem = |name: &str| name.strip_suffix(".item").or_else(|| name.strip_suffix(".json")).unwrap_or(name).to_string(); // a file turned into a pair is not new
-    let seen: Vec<String> = seen.iter().map(|name| stem(name)).collect();
-    all.into_iter().filter(|item| !seen.contains(&item.name)).map(|item| item.title).collect()
-}
-
-/// The room time in the gate's note that came after `asked` bytes of queue.log (`log`), as the board reads it; "" when it left
-/// none. A log moved at midnight starts over
-pub fn room_after(log: &[u8], asked: u64) -> String {
-    let from = usize::try_from(asked).ok().filter(|from| *from <= log.len()).unwrap_or(0);
-    let text = String::from_utf8_lossy(&log[from..]);
-    let note = text.lines().rev().find(|line| GATE_NOTE.is_match(line));
-    room_at(note.unwrap_or(""))
-}
-
-/// The lane's "pause here" title from its own marks file only (state/lane-tools.json, kind pause-here); "" when none
-pub fn pause_mark(state: &Path) -> String {
-    let marks: Option<Value> = fs::read_to_string(state.join(lanemark::file_name(state, LANE))).ok().and_then(|text| serde_json::from_str(&text).ok());
-    marks.as_ref().and_then(|marks| marks["pause-here"].as_str()).unwrap_or("").to_string()
-}
-
-/// A program's file as one stamp, its path, time and size: a new build of it is new code
-pub fn stamp_of(program: &Path) -> String {
-    let stamp = fs::metadata(program).ok().map(|file| (file.modified().ok(), file.len()));
-    format!("{}:{stamp:?}", program.display())
+    pass: Pass,
 }
 
 /// The *.item files left in the old tools inbox (`dir`: inbox/tools/), by name: each with its title
@@ -165,7 +57,7 @@ pub fn take_old(q: &Queue, dir: &Path, name: &str) -> String {
 impl Real {
     /// The world of this tools folder; LANE says the runner (cmd.rs sets tools)
     pub fn at(tools: &Path) -> Real {
-        Real { land: Land::at(tools), waits: Waits::at(tools, tools, Flags::default()), asked: 0 }
+        Real { land: Land::at(tools), pass: Pass::at(tools) }
     }
 
     fn ship(&self) -> &Ship {
@@ -176,84 +68,14 @@ impl Real {
         &self.land.ship.q.tools
     }
 
-    fn state(&self) -> std::path::PathBuf {
-        self.tools().join("state")
-    }
-
     fn inbox(&self) -> std::path::PathBuf {
         self.tools().join("inbox").join(LANE)
     }
 }
 
-impl PassWorld for Real {
-    fn say(&mut self, line: &str) {
-        self.waits.say(line);
-    }
-
-    fn sleep(&mut self, seconds: u64) {
-        self.waits.sleep(seconds);
-    }
-
-    fn came(&mut self) -> bool {
-        self.waits.came(LANE)
-    }
-
-    fn unstop(&mut self) {
-        holds::set_text(&self.state(), Kind::Stopped, LANE, "");
-    }
-
-    /// The gate's ask (gate.rs: the build's cost, the other runners' claims, then `usage --gate`), in this process
-    fn gate(&mut self) -> bool {
-        self.asked = fs::metadata(self.ship().state("queue.log")).map_or(0, |log| log.len());
-        let tools = self.tools().to_path_buf();
-        gate::ask_at(&tools, LANE, &mut |line| self.waits.say(line))
-    }
-
-    fn room(&mut self) -> String {
-        room_after(&fs::read(self.ship().state("queue.log")).unwrap_or_default(), self.asked)
-    }
-
-    fn now(&mut self) -> Zoned {
-        Zoned::now()
-    }
-
-    /// The board's Gate box writes gate.json; a new VIP mark ends the wait too
-    fn gate_file(&mut self) -> String {
-        fs::read_to_string(self.ship().state("gate.json")).unwrap_or_default() + &vip::text(&self.ship().q, LANE)
-    }
-
-    fn lock(&mut self) -> String {
-        originlock::take(&Origin::real(self.tools()))
-    }
-
-    fn idle(&mut self) -> bool {
-        self.ship().state(IDLE).exists()
-    }
-
-    fn set_idle(&mut self, on: bool) {
-        let mark = self.ship().state(IDLE);
-        let _ = if on { fs::write(mark, "") } else { fs::remove_file(mark) };
-    }
-
-    fn pause_mark(&mut self) -> String {
-        pause_mark(&self.state())
-    }
-
-    fn wait_now(&mut self) -> String {
-        holds::read(&self.state()).waiting.get(LANE).cloned().unwrap_or_default()
-    }
-
-    fn waiting(&mut self, why: &str) {
-        self.waits.waiting(why);
-    }
-
-    /// This program's own file
-    fn code(&mut self) -> String {
-        std::env::current_exe().map_or(String::new(), |program| stamp_of(&program))
-    }
-
-    fn restart_me(&mut self) {
-        control::ask_restart(self.tools(), &[runners::TOOLS]);
+impl HasPass for Real {
+    fn pass(&mut self) -> &mut Pass {
+        &mut self.pass
     }
 }
 
@@ -272,8 +94,7 @@ impl ToolsWorld for Real {
 
     /// In the worktree's tools: its paths as here
     fn session(&mut self, task: &str, label: &str, size: &str, ask: &Ask) -> End {
-        let opts = Opts { size: size.to_string(), retry: ask.retry, plans: ask.plans.clone(), before: ask.before.clone(), ends: LANE.to_string(), ..Opts::default() };
-        start(self.tools(), &self.land.in_tree(), task, label, opts)
+        starts::session(self.ship(), &self.land.in_tree(), task, label, size, ask)
     }
 
     fn read(&mut self, path: &str) -> String {
@@ -309,7 +130,7 @@ impl ToolsWorld for Real {
     }
 
     fn agy_on(&mut self) -> bool {
-        settingsline::at(self.tools(), &[LANE.to_string(), "--source".to_string()], Pool::Claude) == "antigravity"
+        starts::agy_on(self.ship())
     }
 
     fn groom(&mut self, added: &[String]) {
@@ -324,23 +145,23 @@ impl ToolsWorld for Real {
     }
 
     fn first_item(&mut self) -> Option<Pick> {
-        first_item(self.ship())
+        lane::first_item(self.ship())
     }
 
     fn vip_item(&mut self) -> Option<Pick> {
-        vip_item(self.ship())
+        lane::vip_item(self.ship(), &|_| false) // one builder, no ship beside: no item is passed over
     }
 
     fn vip_done(&mut self, name: &str) {
-        vip_done(self.ship(), name);
+        lane::vip_done(self.ship(), name);
     }
 
     fn unread_line(&mut self) -> String {
-        unread_line(self.ship())
+        lane::unread_line(self.ship())
     }
 
     fn new_items(&mut self) -> Vec<String> {
-        new_items(self.ship())
+        lane::new_items(self.ship())
     }
 
     fn old_inbox(&mut self) -> Vec<(String, String)> {
@@ -364,37 +185,18 @@ impl ToolsWorld for Real {
     }
 
     fn plan_prompt(&mut self) -> String {
-        fs::read_to_string(self.tools().join("runner/prompt-plan.md")).unwrap_or_default()
+        starts::plan_prompt(self.ship())
     }
 
-    /// A new one: an earlier plan of the item is not read as this one
     fn plan_file(&mut self, slug: &str) -> String {
-        let plans = self.ship().state("plans");
-        let _ = fs::create_dir_all(&plans);
-        let file = plans.join(format!("{LANE}-{slug}.md"));
-        let _ = fs::remove_file(&file);
-        file.display().to_string()
+        starts::plan_file(self.ship(), slug)
     }
 
     fn ready(&mut self) -> bool {
-        waits::ready(&mut self.waits, LANE, "", false, &mut || false)
+        starts::ready(&mut self.pass)
     }
 
     fn hold_while(&mut self) {
         macwait::hold_while(&mut self.land.ship, &mut Hold::default());
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::room_after;
-
-    #[test]
-    fn the_room_time_is_the_last_gate_note_after_the_ask() {
-        let before = "Build paused: 80% of the week used. Room about 09:00\n";
-        let log = format!("{before}2026-11-11 11:10 [tools] started\nBuild waits for room: Room about Thu 14:20\nBuild paused: the week is 91% used. Room about 11:31\n");
-        assert_eq!(room_after(log.as_bytes(), before.len() as u64), "11:31");
-        assert_eq!(room_after(before.as_bytes(), before.len() as u64), ""); // the ask left no note
-        assert_eq!(room_after(before.as_bytes(), 9000), "09:00"); // a log moved at midnight starts over
     }
 }

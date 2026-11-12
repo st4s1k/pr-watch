@@ -76,7 +76,8 @@ state with the board.
    2026-10-07: `ts ship <sha>`, `ts park <sha|-> <why> <title>`, `ts push <sha>` (the doctor's push and release),
    `ts replay <folder> <sha> <onto> <from>`, `ts fix-tree <sha>` (then `runner/ts/ship.ts`, `syntax.ts`, `push.ts`,
    `release.ts`, `rebase.ts`, `park.ts`, `shipmark.ts` and `docs.ts`; since 2026-11-11 the ship, the park, the push and the
-   release are Rust's, `board-window/src/ship/`, and node keeps `rebase.ts` and `park.ts` for the build loop (the
+   release are Rust's, `board-window/src/ship/`, and node keeps `rebase.ts` for the replay part (`park.ts` went on
+   2026-11-12, when the build loop moved; the
    `fix-session` part is Rust's too: the ship starts `prw-dev run session` itself); the item in flight is recorded in
    state/shipping-<lane>.json; a doctor's push and a restart mark it done, a failed mark is tried again; git, the
    merge drivers, the parsers, park.py, bin/release.sh and the ship lock in `runner/ts/shipworld.mjs`). Each writes
@@ -99,8 +100,8 @@ state with the board.
    stops the checkout (bash's fix session then worked on the wrong commit).
 7. **The build loops:** run-queue.sh's `loop`, `apply_inbox`, `next_item`, `save_queue`; runner/tools-runner.sh.
    Done 2026-10-07: `ts build-loop [sha] <end file>` runs the feature or the bug runner's loop (LANE) until it ends
-   (`runner/ts/buildloop.ts`; the inbox, the first item and the save in `runner/ts/inbox.ts`; git, inbox-apply.py,
-   groom.py, the gate, the build session, the replay and the park in `runner/ts/buildworld.mjs`), `ts tools-loop
+   (then `runner/ts/buildloop.ts`, `inbox.ts` and `buildworld.mjs`; since 2026-11-12 it is Rust's, `prw-dev run loop`,
+   `board-window/src/loops/build.rs` and `buildworld.rs`), `ts tools-loop
    <end file>` the tools runner's (`runner/ts/toolsloop.ts`; the check, the merge, the Done line and the park in
    `runner/ts/toolsland.ts`; git, tools-work.py, tools-flight.py, check.sh and the land lock in
    `runner/ts/toolsworld.mjs`); runner/tools-runner.sh is a few lines. Both are common.sh's `run_loop`: the end file

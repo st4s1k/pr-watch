@@ -79,10 +79,13 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   help), `tools/` (one file per tool still in node, `run-queue.sh <tool>`), `rusttool.mjs` (hands a Rust tool's words to `prw-dev run <name>`), `ts.sh` (finds node), `prompt*.md` (the sessions'
   prompts), `charter.md` (who does what; every runner session's prompt opens with it), `tools-runner.sh`.
   One runner session and the `settings` tool run in Rust (`prw-dev run session`, `prw-dev run settings`, `board-window/src/session/`).
-  The loops start a session through `ts/sessionworld.mjs` and read its end as JSON.
-  The tools runner runs in Rust whole, as `prw-dev run tools-loop`, in `board-window/src/loops/`. That is its loop, each item's worktree, and its plan and build sessions.
+  Node's jobs start a session through `ts/sessionworld.mjs` and read its end as JSON.
+  Every runner's loop runs in Rust, as `prw-dev run loop`, in `board-window/src/loops/` (since 2026-11-12). LANE names the runner.
+  The feature, bug, tests and Refactor runners share the build loop (`build.rs`, one pass in `buildpass.rs`, its real world in `buildworld.rs`).
+  It builds an item in the lane's build folder and ships it beside the next build (`shipbeside.rs` starts `node cli.mjs ship`, which hands the ship to `prw-dev run ship`).
+  The tools runner has its own loop (`tools.rs`). It builds each item in a fresh worktree, with its plan and build sessions.
   Its landing is `board-window/src/toolsland/`. It does the runner's own check, one fix session, the push, the park and the clone's take of main. The loop calls it in its own process, and `prw-dev run tools-land <land|park|settle>` runs it by hand.
-  The loop asks the usage gate in its own process. Node's build loops ask it as `prw-dev run gate-ask`, until they move to Rust too.
+  Each loop asks the usage gate in its own process (`prw-dev run gate-ask` asks it by hand).
 - `devboard/`: the plugin folder, which holds no command now; `hooks/reader/`
   keeps what the runner imports from the old TypeScript reader, `hooks/statefiles.ts` the runner's state files as it writes
   them (`specs/devboard.md`); `devboard/check.sh` is the one check: the plugin's tests, the type check, the plugin check, the
@@ -329,15 +332,15 @@ the usage gate is not asked for such a runner, and it adds nothing to the others
 
 The maintainer, 2026-10-26: "bugs are more important than new features btw", then "no release and new feature untill
 bug queue is empty". Before each item the feature runner counts the bug items on origin/queue; any: no item starts and
-a ship just before its push is held (the loop: `runner/ts/bugswait.mjs`; the ship: `bugs_queued` in
-`board-window/src/ship/shipworld.rs`). The bug, tests and tools runners never look.
+a ship just before its push is held (the loop: `BugsLook` in `board-window/src/loops/buildpass.rs`; the count, for the
+loop and the ship: `bugs_queued` in `board-window/src/ship/shipworld.rs`). The bug, tests and tools runners never look.
 
 ## VIP (2026-10-27)
 
 The maintainer, 2026-10-27: "let it be a beautiful color [VIP] and [VIP] items ignore pause lines", "you can mark more
 than one this way". It replaces Build now, which held one item per lane. A VIP item builds first and skips the automatic
 waits only (the usage gate and Bugs). Your Pause, Pause here, Stop and a red health check still hold it. The commands
-`vip` and `unvip` are in `board-window/src/queue/vip.rs`, the loop's side in `runner/ts/vip.ts`.
+`vip` and `unvip` are in `board-window/src/queue/vip.rs`, the loops' side in `board-window/src/loops/lane.rs`.
 The shipping is in `board-window/src/ship/`: the ship of a built commit with its checks (`ship`), a park and a release
 by hand and the doctor's push (`park`, `release` and `push`). The loop's side is in `runner/ts/`. A check that fails
 starts `prw-dev run session` for the fix session, a process of its own. A push that clashes with main starts node's `replay` part for
@@ -346,7 +349,7 @@ the short session that settles it.
 A VIP waits for the items it needs. Each item it needs counts as VIP too, all the way down, in any lane (the maintainer,
 2026-11-03: "if an item has dependecies, and becomes vip, it's deps become vip, and their deps become vip and so on").
 The queue is read, and the lift is worked out then. It is never written as marks. Unmark the top item and its needs go
-back to their places (`runner/ts/vipneeds.ts`, `board-window/src/reader/vipneeds.rs`).
+back to their places (`board-window/src/reader/vipneeds.rs`).
 The mark stays until the item ships. Then `queuedir done` drops it and writes `"vip": true` into the done file, so Done keeps a VIP tag
 (the maintainer, 2026-11-08: "a VIP tag everywhere").
 A need may be `<id>#<N>`: it is met once part N of that item is built, and the lift stops then (2026-11-09).
@@ -360,7 +363,7 @@ start each item at once, whatever this Mac's load (the maintainer, 2026-10-22: "
 tests queue").
 
 Recheck and batch (2026-10-24, the maintainer: "I wonder why do we get tests one by one, why can't we do multiple before
-release"; picked "Both"): before any session the runner runs the first items' tests on main (`runner/ts/testbatch.ts`);
+release"; picked "Both"): before any session the runner runs the first items' tests on main (`board-window/src/loops/batch.rs`);
 those that pass are dropped with no session. Then one session takes the first item and the S items after it, at most 5;
 each fix is its own commit, and a commit whose tests still fail goes back to be built alone.
 
@@ -398,7 +401,7 @@ folder (the maintainer, 2026-10-21: "queue as a folder, ok"): adding an item com
 moves. A change only under `dev/` makes no release. Then the clone takes main by a fast-forward, never over its own
 edits; while it cannot, the item stays Live and the board says why. Runner files the clone took: `run-queue.sh restart`.
 
-The runner is Rust's since 2026-11-11. `runner/tools-runner.sh` hands `tools-loop` to `prw-dev run tools-loop` (`board-window/src/loops/`).
+The runner is Rust's since 2026-11-11. `runner/tools-runner.sh` hands `loop` to `prw-dev run loop` with LANE `tools` (`board-window/src/loops/`).
 The loop takes the next item in the order the devboard shows (`board-window/src/reader/order.rs`).
 Between two items it looks at its own program file. When a build changed the file, the loop asks for its restart.
 

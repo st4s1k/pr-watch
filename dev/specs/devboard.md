@@ -209,7 +209,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   Status's Read row. A hand commit is in no lane.
 - Parked, in every lane (part 3; the mockup dev/mockups/board-lane-sections/mock.txt): "▾ PARKED  3", a row each,
   "10-24 09:12  <title>  <why>", newest first, Queue's dropdown, 4 at first; an empty Parked is not drawn (the heading
-  says "0 parked"). The features, bugs and tests parks are the files in `dev/queue/parked/<lane>/` (`runner/ts/park.ts`), the why as the runner
+  says "0 parked"). The features, bugs and tests parks are the files in `dev/queue/parked/<lane>/` (`board-window/src/ship/park.rs`), the why as the runner
   wrote it, "parked by you" for a Park. The tools'
   parks are files in `dev/queue/parked/tools/` too ("Parked: <time> · <why>" last; `run-queue.sh queuedir park`). Waiting on the side has no Parked row any more. The window reads Parked itself, typed, from
   the item files (`board-window/src/reader/parked.rs`, with `items.rs` for the file and its checks): a cut item says

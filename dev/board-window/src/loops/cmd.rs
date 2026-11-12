@@ -1,5 +1,8 @@
-// `prw-dev run tools-loop`: the tools runner's loop until its stop (it was `LANE=tools node cli.mjs loop`, with untilstop.ts's
-// loopExit; runner/tools-runner.sh starts it in tmux pr-watch-tools-runner).
+// `prw-dev run loop`: the loop of LANE's runner until its stop (it was `node cli.mjs loop`, with untilstop.ts's loopExit;
+// run-queue.sh and runner/tools-runner.sh start it in the runner's tmux session): the feature, bug, tests or Refactor runner's
+// build loop (build.rs; FIRST: a built commit shipped first), or the tools runner's (tools.rs, also `prw-dev run tools-loop`).
+use super::build::{build_loop, BuildWorld};
+use super::buildworld;
 use super::pass::LoopEnd;
 use super::tools::tools_loop;
 use super::toolsworld::Real;
@@ -15,18 +18,34 @@ pub(super) fn panic_line(panic: &(dyn Any + Send)) -> String {
     said.unwrap_or("it gave no words").lines().next().unwrap_or("").chars().take(200).collect()
 }
 
-/// Exit 0 when it stopped, 1 when stopping (said why). The program failing in it is stopping too, said, so a half-built item
-/// never builds twice: the watchdog's doctor looks. The runner is the tools runner, whatever started it
-pub fn main(tools: &Path) -> i32 {
-    std::env::set_var("LANE", "tools");
-    match catch_unwind(AssertUnwindSafe(|| tools_loop(&mut Real::at(tools)))) {
+/// A loop's exit status: 0 when it stopped, 1 when stopping (said why). The program failing in it is stopping too, said, so a
+/// half-built item never builds twice: the watchdog's doctor looks. `after`: run first after a panic
+pub fn exit_of(tools: &Path, run: impl FnOnce() -> LoopEnd, after: impl FnOnce()) -> i32 {
+    match catch_unwind(AssertUnwindSafe(run)) {
         Ok(LoopEnd::Stopping) => 1,
-        Ok(_) => 0,
+        Ok(LoopEnd::Stopped) => 0,
         Err(panic) => {
+            after();
             Ship::at(tools, "").say(&format!("stopping: the loop failed in prw-dev ({})", panic_line(panic.as_ref())));
             1
         }
     }
+}
+
+/// The tools runner's loop, whatever started it
+pub fn main(tools: &Path) -> i32 {
+    std::env::set_var("LANE", "tools");
+    exit_of(tools, || tools_loop(&mut Real::at(tools)), || {})
+}
+
+/// The loop of LANE's runner. A build loop that failed waits for the item being shipped before it says so
+pub fn loop_main(tools: &Path) -> i32 {
+    if std::env::var("LANE").is_ok_and(|lane| lane == "tools") {
+        return main(tools);
+    }
+    let first = std::env::var("FIRST").unwrap_or_default();
+    let world = std::cell::RefCell::new(buildworld::Real::at(tools));
+    exit_of(tools, || build_loop(&mut *world.borrow_mut(), &first), || drop(world.try_borrow_mut().map(|mut world| world.shipped())))
 }
 
 #[cfg(test)]

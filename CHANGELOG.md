@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Settings › Repos & rules says what Use and its locked lines do
+- **Fixed** In Settings › Repos & rules, a search that finds no repo now says so. It tells you to type
+  `owner/name` in full and press **Add**. Before, it showed nothing.
+- **Changed** The page's words say what the page does. Team presets says that **Use** saves at once and names
+  what else a preset may set. Groups describes its rows with **Edit**. A repo's locked line in Rules names "Repos, above".
+  Effective settings says it follows your edits before you save.
+
 ## v1.363.0 · 2026-11-12
 
 ### Settings › Usage shows the limits a Save will write

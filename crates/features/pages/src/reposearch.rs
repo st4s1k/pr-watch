@@ -46,11 +46,12 @@ async fn search(
         .filter(|host| !host.is_empty())
         .unwrap_or_else(|| "github.com".into());
     let words = query.get("q").map_or("", |q| q.trim()).to_string();
-    let context = match find(host, words).await {
-        Ok((found, total)) => {
-            json!({"found": found, "more": total.saturating_sub(SHOWN), "error": ""})
-        }
-        Err(said) => json!({"found": [], "more": 0, "error": said}),
+    let (found, more, error) = match find(host, words.clone()).await {
+        Ok((found, total)) => (found, total.saturating_sub(SHOWN), String::new()),
+        Err(said) => (Vec::new(), 0, said),
     };
-    pages.html("settings_repo_found.html", context)
+    pages.html(
+        "settings_repo_found.html",
+        json!({"found": found, "more": more, "error": error, "words": words}),
+    )
 }

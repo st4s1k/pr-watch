@@ -1,5 +1,5 @@
 // The dev tools' commands, in Rust: what a press of the devboard runs in the window's own process (run.rs's Shell tries `run`
-// first), and what `prw-dev run <command>` runs for run-queue.sh, which hands every command here. Each command
+// first), and what `prw-dev run <command>` runs from a shell, a hook or a tmux session. Each command
 // is the twin of the node tool it replaced and writes the same files under the same locks. The tools' own new Rust commands
 // live here too (overlap).
 // `side-by-side` (the pictures, pictures/) is here too, with `progress`, `health-check`, `tools-flight` and `live`.
@@ -19,7 +19,7 @@
 // `tests` (testsjob/, the third slice) is the tests job: each release tested beside the builds, then the bundled files' and SonarQube's looks.
 // `errors` (errors/, the fourth slice) is the errors loop, and `errorwatch` one call of the error watch: the triage session's, and the devboard's Clear in the window's own process.
 // `watch` (watchdog/, the fifth slice) is the watchdog: every lane's trouble gets a doctor session, and the daily jobs start by its clock.
-// `check` (check/, part 8, the third slice) is the dev side's check, which devboard/check.sh forwards to: the settle mod's tests, the types, the plugin, the Python left, the window and the strings.
+// `check` (check/, part 8, the third slice) is the dev side's check: the settle mod's tests, the types, the plugin, the Python left, the window and the strings.
 // Any other name is refused: no shell and no node behind this door.
 pub mod buildcost;
 pub mod check;
@@ -90,10 +90,10 @@ const HELP: &[(&str, &str, &str)] = &[
     ("watch", "", "the watchdog: every lane's trouble gets a doctor session (specs/watchdog.md). start starts it."),
     ("errors", "", "the errors loop: PR Watch's new error records triaged by one short session per batch (state/errors.json). start starts it."),
     ("errorwatch", "--take|--outcome|--back|--settle|--lines|--ack|--untake|--clear-shown ...", "the installed PR Watch's error records, for the errors loop and the board's Errors card. One call at a time, under a lock.\nA wrong call says each option."),
-    ("git-hooks", "", "the git hooks installed: dev-git-hook linked as commit-msg, pre-commit, pre-push and post-merge in state/git-hooks, and core.hooksPath set to that folder (dev/setup.sh githooks)."),
+    ("git-hooks", "", "the git hooks installed: dev-git-hook linked as commit-msg, pre-commit, pre-push and post-merge in state/git-hooks, and core.hooksPath set to that folder (prw-dev run setup githooks)."),
     ("live-after", "<sha> [part]...", "what the post-merge hook starts after a pull: the program built from main, then setup with the parts the pulled commits named (none: the build alone). Its output is in state/live-after.log."),
     ("side-by-side", "<built.png> <mockup.png> --out <picture.png>", "the built part next to its accepted mockup, in one picture (-h lists every option)."),
-    ("setup", "[part]...", "this Mac ready to develop from this clone (dev/setup.sh forwards here): the parts work, state, agent, board, hooks, memory, githooks, rust, mirror, sonar, ci, macos, check, or only those named; changes only what is missing, says what it did; exit 0 ready, 1 something still needed, 2 a wrong call."),
+    ("setup", "[part]...", "this Mac ready to develop from this clone: the parts work, state, agent, board, hooks, memory, githooks, rust, mirror, sonar, ci, macos, check, or only those named; changes only what is missing, says what it did; exit 0 ready, 1 something still needed, 2 a wrong call."),
     ("source", "<runner|bugs|testfix|tools|refactor> <subscription|api|antigravity>", "what a runner's sessions run on, as the board's Settings radio sets it (the maintainer, 2026-10-25); \"runner\" is the feature runner."),
     ("session-size-reminder", "", "the dev session's UserPromptSubmit hook: past 5 MB of transcript it asks Claude to save progress and run /handover, again after 5 MB more. Never blocks."),
     ("buildcost", "[since]", "each runner build session's own time and cost since that answer-file stamp (like 20261007-0148): its stamp, model, how, minutes, main and subagent M units, agent logs, result."),
@@ -128,7 +128,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("stop-errors", "", "end the errors loop (start starts it)."),
     ("unwatch", "", "end the watchdog (start starts it), e.g. before working on a stopped runner by hand."),
     ("start", "[sha]", "every loop that does not run starts: the watchdog, the health, errors and tests loops, the five runners.\nWith a sha, the feature runner tests and ships that built commit first."),
-    ("boot", "", "at login (the LaunchAgent local.pr-watch-runner, dev/setup.sh): start, unless you stopped them (the board's Stop)."),
+    ("boot", "", "at login (the LaunchAgent local.pr-watch-runner, prw-dev run setup): start, unless you stopped them (the board's Stop)."),
     ("restart", "", "each runner that runs stops after its item and starts again (new runner files); one you stopped stays stopped."),
     ("restart-wait", "", "the end of restart, run in tmux pr-watch-restart: waits for each runner to end, then starts it again."),
     ("stop", "", "Stop after the current items: every loop finishes its item, then everything ends (the board's Stop after)."),
@@ -161,7 +161,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("queuedir", "<ensure|sync|done|fold|drop|remove|replace|replace-part|drop-part|park|parkinbox|retry|pin|unpark|later|move|queue-it> ...", "the queue folder by hand and for the runner, one commit on branch queue pushed at once: ensure (the worktree there), sync (files written by hand committed, the branch pulled and pushed), done <lane> <name> <sha>, fold <lane> <size> <title> <id> <id>..., drop <lane> <name> <why>, remove <lane> <name> <word>, replace <lane> <name> <file> [sha], replace-part <lane> <name> <part> <file>, drop-part <lane> <name> <part> <why>, park|retry|pin|later <lane> <name> <why>, parkinbox <title> <why>, unpark|queue-it <lane> <name>, move <lane> <name> <to lane>. Exit 0 when the change is on origin, 1 when refused or not pushed; a wrong call says each form."),
 ];
 
-/// Runs a moved command with the words after run-queue.sh; none when the command is not one of the moved ones.
+/// Runs a moved command with the words after `prw-dev run`; none when the command is not one of the moved ones.
 /// `board`: the press came from the devboard (queue.log then says "by you, on the board")
 pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, String>> {
     let (name, rest) = args.split_first()?;
@@ -190,7 +190,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
     })
 }
 
-const SOURCE_USAGE: &str = "usage: run-queue.sh source <runner|bugs|testfix|tools|refactor> <subscription|api|antigravity>";
+const SOURCE_USAGE: &str = "usage: prw-dev run source <runner|bugs|testfix|tools|refactor> <subscription|api|antigravity>";
 
 /// `source <runner> <source>`: what a runner's sessions run on (set-setting's `source` part, its two words checked first)
 fn source(tools: &Path, rest: &[String], board: bool) -> Result<String, String> {

@@ -35,7 +35,7 @@ fn lock_line(lock: Option<&LockFile>, now: &jiff::Zoned) -> String {
     }
 }
 
-/// run-queue.sh status
+/// prw-dev run status
 pub(crate) fn status(w: &World) -> Told {
     let holds = read(&w.dir());
     let stopped = w.there("STOPPED");

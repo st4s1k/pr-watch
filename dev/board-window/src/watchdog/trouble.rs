@@ -71,7 +71,7 @@ pub fn release(w: &mut dyn WatchWorld, l: &Lane, k: &Look) -> bool {
         return true;
     }
     let task = format!(
-        "{}'s release {version} failed (\"{}\"). Find why and fix its cause; the watchdog cuts it again after you (run-queue.sh release), so do not cut it yourself",
+        "{}'s release {version} failed (\"{}\"). Find why and fix its cause; the watchdog cuts it again after you (prw-dev run release), so do not cut it yourself",
         l.name,
         said(&line).trim()
     );

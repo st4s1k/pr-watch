@@ -226,7 +226,7 @@ fn an_item_already_queued_is_not_taken_twice() {
     assert_eq!(take(&empty, "app"), (0, "nothing to take".to_string(), String::new()));
     assert_eq!(take(&empty, "tools").0, 1);
     assert_eq!(take(&empty, "").0, 1);
-    assert!(take(&empty, "tools").2.starts_with("usage: run-queue.sh inbox-take <app|bugs|tests>"));
+    assert!(take(&empty, "tools").2.starts_with("usage: prw-dev run inbox-take <app|bugs|tests>"));
 }
 
 #[test]
@@ -296,7 +296,7 @@ fn a_parked_pair_goes_back_through_queuedir() {
 // with the items that share its files. They were runner/ts/tests/queueadd.test.mjs.
 
 const NEW: &str = "**New thing.** *(S · behaviour)* Words.";
-const SAME: [&str; 2] = ["tools/other (Other thing.): dev/run-queue.sh", "tools/mid (Middle thing.): dev/run-queue.sh"];
+const SAME: [&str; 2] = ["tools/other (Other thing.): dev/README.md", "tools/mid (Middle thing.): dev/README.md"];
 
 /// A made-up world of the fold question: the overlap's lines, the titles a lane builds, the session's answer; what was asked and printed
 #[derive(Default)]
@@ -336,11 +336,11 @@ fn a_fold_answer_prints_the_fold_command() {
     assert_eq!(w.asked.len(), 1);
     assert!(w.asked[0].contains("other (Other thing.); mid (Middle thing.)"), "{}", w.asked[0]);
     assert!(w.asked[0].contains("{TOOLS}/queue/tools/<id>.json and {TOOLS}/queue/items/<id>.md"), "the session's start fills the folder");
-    assert_eq!(w.printed, ["Fold proposed: Folded things. with New thing.; Other thing.. Ask the maintainer yes or no. On a yes, run: run-queue.sh queuedir fold tools M \"Folded things.\" new other"]);
+    assert_eq!(w.printed, ["Fold proposed: Folded things. with New thing.; Other thing.. Ask the maintainer yes or no. On a yes, run: prw-dev run queuedir fold tools M \"Folded things.\" new other"]);
 
     let mut ticked = asking(&SAME, "`FOLD XL new other mid · All three.`\n", &[]);
     propose(&mut ticked, "tools", "new", NEW);
-    assert!(ticked.printed[0].ends_with("run-queue.sh queuedir fold tools XL \"All three.\" new other mid"), "{:?}", ticked.printed);
+    assert!(ticked.printed[0].ends_with("prw-dev run queuedir fold tools XL \"All three.\" new other mid"), "{:?}", ticked.printed);
 }
 
 #[test]

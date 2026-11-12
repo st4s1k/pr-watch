@@ -168,10 +168,10 @@ pub(crate) fn lines(said: &[String]) -> Told {
 
 /// The switch `args[0]` runs, with the words after it
 pub fn run_on(w: &World, args: &[String]) -> Told {
-    let Some((name, rest)) = args.split_first() else { return told::failed(2, "usage: run-queue.sh <name> <args>".into()) };
+    let Some((name, rest)) = args.split_first() else { return told::failed(2, "usage: prw-dev run <name> <args>".into()) };
     let (usage, fewest, most) = words_of(name);
     if rest.len() < fewest || rest.len() > most {
-        return told::failed(2, format!("usage: run-queue.sh {name} {usage}").trim_end().to_string());
+        return told::failed(2, format!("usage: prw-dev run {name} {usage}").trim_end().to_string());
     }
     let first = rest.first().map(String::as_str).unwrap_or("");
     match name.as_str() {

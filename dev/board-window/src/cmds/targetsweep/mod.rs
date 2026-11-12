@@ -13,8 +13,8 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const ARGS: &str = "usage: run-queue.sh target-sweep stamp <folder> | used <folder> | drop <folder> | drop --hook | net";
-pub const NO_SWEEP: &str = "cargo-sweep is not installed: dev/setup.sh rust";
+const ARGS: &str = "usage: prw-dev run target-sweep stamp <folder> | used <folder> | drop <folder> | drop --hook | net";
+pub const NO_SWEEP: &str = "cargo-sweep is not installed: prw-dev run setup rust";
 const STAMP: &str = "sweep.timestamp"; // cargo-sweep's own file name
 const HOUR: u64 = 3600;
 const IDLE: u64 = 24 * HOUR; // the net deletes a target/ untouched this long

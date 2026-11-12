@@ -232,7 +232,7 @@ fn a_plan_with_no_5_hour_window_has_none() {
 fn a_live_reading_calibrates_and_no_calibration_is_an_err() {
     let c = Case::new("figures-calibrate");
     let got = c.figures(now());
-    assert!(got["Err"].as_str().is_some_and(|e| e.starts_with("no calibration: run-queue.sh usage --calibrate")), "{got}");
+    assert!(got["Err"].as_str().is_some_and(|e| e.starts_with("no calibration: prw-dev run usage --calibrate")), "{got}");
     c.log("x", "s", &[(now() - DAY, 100000.0), (now() - HOUR, 50000.0)]);
     let reset = now() + 7 * DAY / 2;
     let answer = json!({"five_hour": {"utilization": 10.0, "resets_at": iso(now() + 2 * HOUR)}, "seven_day": {"utilization": 40.0, "resets_at": iso(reset)}});

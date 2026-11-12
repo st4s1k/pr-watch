@@ -4,6 +4,7 @@
 // repo's Cargo files use an older egui than the references describe. --accept stamps references/VERSIONS with the
 // latest versions, after the references were rewritten for them. Versions compare by minor (0.37), since egui breaks
 // its API per minor.
+use crate::bundle::PROGRAM;
 use regex::Regex;
 use std::collections::BTreeMap;
 use std::fs;
@@ -111,7 +112,7 @@ fn check(tools: &Path, accept: bool) -> Result<String, String> {
         } else {
             lines.push(format!("egui skill: STALE. Newer on crates.io: {}. Refresh now, then go on: for each, get its source with \
 `curl -sL https://static.crates.io/crates/<crate>/<crate>-<version>.crate | tar xz -C <a scratch folder>`, read its CHANGELOG.md and src/, \
-rewrite {}/references/ and the Versions line of SKILL.md, run dev/run-queue.sh egui-version --accept, and commit the skill.",
+rewrite {}/references/ and the Versions line of SKILL.md, run dev/{PROGRAM} run egui-version --accept, and commit the skill.",
                 stale.join("; "), skill.display()));
         }
     }

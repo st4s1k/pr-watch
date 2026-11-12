@@ -7,7 +7,7 @@ metadata:
 
 ## The personal GitHub copy
 
-github.com/st4s1k/pr-watch is a private copy with full history since 2026-10-15. origin has two push addresses, so every push lands in both. Actions run there for the rust workflow only (self-hosted runners from `dev/setup.sh ci`). Releases mirror there.
+github.com/st4s1k/pr-watch is a private copy with full history since 2026-10-15. origin has two push addresses, so every push lands in both. Actions run there for the rust workflow only (self-hosted runners from `prw-dev run setup ci`). Releases mirror there.
 
 **Why:** it becomes public later from a filtered export (WORK.md, Later, "Public copy"), never this history. Before that, rewrite with filter-repo, mailmap to the personal name, drop Co-Authored-By and "Generated with Claude Code" lines, name check over every commit. 2026-10-15 "no co-authored by claude".
 

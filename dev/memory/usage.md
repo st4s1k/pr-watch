@@ -13,12 +13,12 @@ metadata:
 Keep usage conservative. The pacing gate is a mode on the dev board with its state in `dev/state/gate.json` (`mode`, `keep`, `keep_day`). Read it for the current setting, never a number from memory (2026-10-09). Whether it holds a build comes from `prw-dev run usage --gate` ([[talking-to-the-maintainer]]). Leave it as the maintainer set it.
 
 - Say every number in %, never bare "points" (2026-10-05).
-- Report the week only. The plan has no 5-hour limit since 2026-11-01. `run-queue.sh progress` prints only the week.
+- Report the week only. The plan has no 5-hour limit since 2026-11-01. `prw-dev run progress` prints only the week.
 - The maintainer's reserve is a share of the week per work day left, set on the board ("kept for your own work"), not by a cron of mine.
 - Antigravity sessions never count in the Claude week (2026-10-30).
 - Quota left comes from the live quota read (the devboard tooltip), never a wait file in dev/state (2026-11-07, stale antigravity-gemini-until).
 - A new session every 2-3 queue items. Topic files carry the state. `autoContinueAtUsageLimit` is on.
-- Report a shipped build's cost with `run-queue.sh buildcost <stamp>`. The `get-usage` skill reads the account.
+- Report a shipped build's cost with `prw-dev run buildcost <stamp>`. The `get-usage` skill reads the account.
 
 **Why:** 2026-09-28 "more conservative on token usage", 50 % of a week came from workflow subagents, 83 % from sessions open 8+ hours. The maintainer pays the plan themselves.
 

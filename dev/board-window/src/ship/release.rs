@@ -106,7 +106,7 @@ pub fn keep_failed(log: &Path, now: jiff::Timestamp) -> PathBuf {
 /// 2 a wrong call
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     if !args.is_empty() {
-        eprintln!("usage: run-queue.sh release");
+        eprintln!("usage: prw-dev run release");
         return 2;
     }
     release_again(&mut Real::at(tools, ""));

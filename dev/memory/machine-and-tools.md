@@ -34,7 +34,7 @@ The create-mod template's check.sh ends with "ALL CHECKS PASSED", and the ticket
 
 ## Size reminder and clearing
 
-Suggest /clear when a session grows big, after saving the open topic to `dev/topics/<name>.md`. The hook `dev/run-queue.sh session-size-reminder` fires at 15 MB, then every 5 MB. Act on it in that reply ([[settle-reminder]]). After /clear the SessionStart hook lists open topics and the settle mod sends "resume". Session crons survive /clear.
+Suggest /clear when a session grows big, after saving the open topic to `dev/topics/<name>.md`. The hook `dev/board-window/target/release/prw-dev run session-size-reminder` fires at 15 MB, then every 5 MB. Act on it in that reply ([[settle-reminder]]). After /clear the SessionStart hook lists open topics and the settle mod sends "resume". Session crons survive /clear.
 
 ## Shell traps (zsh)
 
@@ -59,7 +59,7 @@ Suggest /clear when a session grows big, after saving the open topic to `dev/top
 
 ## Queue by hand
 
-Unpark with `./dev/run-queue.sh queuedir unpark <lane> <id>`, as the devboard does. Take a queue command's form from the devboard code (dev/board-window/src/lane.rs), not from a note (2026-11-05, 8 failed calls).
+Unpark with `./dev/board-window/target/release/prw-dev run queuedir unpark <lane> <id>`, as the devboard does. Take a queue command's form from the devboard code (dev/board-window/src/lane.rs), not from a note (2026-11-05, 8 failed calls).
 
 A tools item parked "clashes with main, rebase it by hand" is landed by hand, never unparked, since unpark rebuilds from nothing. Rebase in a worktree, run its tests, push to main, then `queuedir remove tools <id> "Shipped by hand as <sha>"` (2026-11-08 usage-stack).
 

@@ -41,7 +41,7 @@ fn a_fold_started_in_yesterdays_archive_says_part_3_of_3() {
     let other = run_on(&w.q, "bugs", "", &words(&["3", "x"]), "2026-11-06"); // another lane started nothing
     assert_eq!((other.0, other.2.as_str()), (1, "part-built: this lane started no item\n"));
     let short = run_on(&w.q, "tools", "", &words(&["3"]), "2026-11-06");
-    assert_eq!((short.0, short.2.as_str()), (2, "usage: run-queue.sh part-built <N> <words>\n"));
+    assert_eq!((short.0, short.2.as_str()), (2, "usage: prw-dev run part-built <N> <words>\n"));
     assert_eq!(log(&w.q).lines().count(), 1);
 }
 

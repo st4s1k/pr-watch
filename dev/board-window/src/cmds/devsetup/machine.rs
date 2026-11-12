@@ -16,8 +16,8 @@ pub fn rust(s: &mut Setup) {
     let from_env = std::env::var_os("CARGO").map(std::path::PathBuf::from);
     let cargo = from_env.or_else(|| on_path("cargo")).unwrap_or_else(|| home().join(".cargo/bin/cargo"));
     if !executable(&cargo) {
-        s.say("cargo: none"); // dev/setup.sh installs rustup before it hands over, so this part names it only
-        s.need("dev/setup.sh rust");
+        s.say("cargo: none"); // rustup comes first by hand: no program is built without cargo
+        s.need("install rustup (README.md, \"Continue on another Mac\"), then prw-dev run setup rust");
         return;
     }
     s.say("cargo: there");
@@ -56,7 +56,7 @@ pub fn sonar(s: &mut Setup) {
     let link = home().join(".local/bin/sonar");
     if !executable(&cli) {
         s.say("sonar CLI: not installed");
-        s.need("install the sonar CLI (README.md, SonarQube), then dev/setup.sh sonar");
+        s.need("install the sonar CLI (README.md, SonarQube), then prw-dev run setup sonar");
         return;
     }
     if !fs::read_link(&link).is_ok_and(|l| l == cli) {
@@ -76,7 +76,7 @@ pub fn sonar(s: &mut Setup) {
     }
     if on_path("docker").is_none() {
         s.say("Docker: not installed");
-        s.need("install Docker Desktop, then dev/setup.sh sonar");
+        s.need("install Docker Desktop, then prw-dev run setup sonar");
         return;
     }
     if Real.status_up() {

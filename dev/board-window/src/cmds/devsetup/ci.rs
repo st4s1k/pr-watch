@@ -71,7 +71,7 @@ pub fn ci(s: &mut Setup) {
             s.say(format!("macOS runner: installed as a service in {}", dir.display()));
         } else {
             s.say("macOS runner: failed");
-            s.need("dev/setup.sh ci");
+            s.need("prw-dev run setup ci");
         }
     } else {
         s.say("macOS runner: no registration token");
@@ -79,7 +79,7 @@ pub fn ci(s: &mut Setup) {
     }
     if on_path("docker").is_none() {
         s.say("Linux runner: Docker not installed");
-        s.need("install Docker Desktop, then dev/setup.sh ci");
+        s.need("install Docker Desktop, then prw-dev run setup ci");
     } else if quiet(Command::new("docker").args(["container", "inspect", "prw-linux-runner"])) {
         s.say("Linux runner: there (prw-linux-runner)");
     } else if let Some(token) = token() {
@@ -87,7 +87,7 @@ pub fn ci(s: &mut Setup) {
             s.say("Linux runner: started in Docker (prw-linux-runner)");
         } else {
             s.say("Linux runner: failed");
-            s.need("dev/setup.sh ci");
+            s.need("prw-dev run setup ci");
         }
     } else {
         s.say("Linux runner: no registration token");

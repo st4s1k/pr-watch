@@ -31,7 +31,7 @@ pub fn own_pauses(h: &Holds) -> Vec<String> {
 /// The board's Stop for /progress's Stop row: how, since when and what it waits for; once ended, that nothing runs
 pub fn stop_words(st: &Stop) -> Vec<String> {
     if !st.ended.is_empty() {
-        return vec![format!("by you at {}: nothing runs", st.ended), "press Start (or run-queue.sh start) to go on; interrupted items build again".into()];
+        return vec![format!("by you at {}: nothing runs", st.ended), "press Start (or prw-dev run start) to go on; interrupted items build again".into()];
     }
     let how = if st.how == How::Now { "now" } else { "after the current items" };
     vec![format!("{how}, pressed at {}{}", st.since, if st.waits.is_empty() { String::new() } else { format!(" · waits for {}", st.waits) })]

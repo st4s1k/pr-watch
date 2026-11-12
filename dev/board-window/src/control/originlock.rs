@@ -176,7 +176,7 @@ pub fn let_go(o: &Origin) {
     save(o, None);
 }
 
-const USAGE: &str = "usage: run-queue.sh origin-lock take";
+const USAGE: &str = "usage: prw-dev run origin-lock take";
 
 /// `prw-dev run origin-lock take`: the lock taken or renewed; why no build starts is printed ("" and nothing printed when this Mac
 /// may build). Exit 0 either way, 2 a wrong call

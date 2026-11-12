@@ -276,9 +276,9 @@ fn the_prompts_name_their_lists_and_never_ask() {
             "every part's facts and every maintainer line",
             "never change an item's words, except inside these folds",
             "Leave everything else as it is",
-            "/t/run-queue.sh overlap \"<title start>\"",
+            "/t/board-window/target/release/prw-dev run overlap \"<title start>\"",
             "fold two items only when both change the same code (the same function, command or screen part) for the same goal, or ask the same thing",
-            "A file both only name is no reason to fold: run-queue.sh, README, DECISIONS, CHANGELOG, or a mod.rs, lib.rs or main.rs list",
+            "A file both only name is no reason to fold: README, DECISIONS, CHANGELOG, or a mod.rs, lib.rs or main.rs list",
             "Items linked by Needs stay apart",
             "Order only with a need, a pin or \"Placed: last\"",
             "about 10 lines",
@@ -301,18 +301,18 @@ fn the_prompts_name_their_lists_and_never_ask() {
         "against DECISIONS.md (git -C /r show origin/main:DECISIONS.md",
         "git -C /r log -5 -p origin/main -- DECISIONS.md",
         "later/refactor/",
-        "/t/run-queue.sh groom move <queue|bugs|refactor> \"<title start>\" queued \"<why>\"",
-        "proven: /t/run-queue.sh groom drop <queue|bugs|refactor> ",
+        "/t/board-window/target/release/prw-dev run groom move <queue|bugs|refactor> \"<title start>\" queued \"<why>\"",
+        "proven: /t/board-window/target/release/prw-dev run groom drop <queue|bugs|refactor> ",
         "folded into",
-        "/t/run-queue.sh queue-add <name> <file> [--lane bugs for a Bugs item, --lane refactor for a Refactor item] --force",
+        "/t/board-window/target/release/prw-dev run queue-add <name> <file> [--lane bugs for a Bugs item, --lane refactor for a Refactor item] --force",
     ] {
         assert!(q.contains(words), "{words}");
     }
     let tools = groom_prompt("/t", "/r", "tools", &titles(&["A tool."]));
     for words in [
         "the item files in /t/queue/tools/",
-        "/t/run-queue.sh groom drop tools ",
-        "/t/run-queue.sh queue-add <name> <file> --lane tools --force, then for each part still queued /t/run-queue.sh groom drop tools ",
+        "/t/board-window/target/release/prw-dev run groom drop tools ",
+        "/t/board-window/target/release/prw-dev run queue-add <name> <file> --lane tools --force, then for each part still queued /t/board-window/target/release/prw-dev run groom drop tools ",
     ] {
         assert!(tools.contains(words), "{words}");
     }

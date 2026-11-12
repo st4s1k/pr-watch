@@ -6,7 +6,7 @@ use super::{short, Held, World};
 use crate::cmds::queuedir;
 use std::path::Path;
 
-const USAGE: &str = "usage: run-queue.sh park <sha|-> <why> [title] [app|bugs|tests|tools]";
+const USAGE: &str = "usage: prw-dev run park <sha|-> <why> [title] [app|bugs|tests|tools]";
 
 /// `sha` (or "-": no build) parked with `why`. Its item: the one `title` names (the title its build started with, as the
 /// "start:" line said it), else the one `sha`'s subject names (a build may rename its item). False when no queued item has

@@ -1,5 +1,5 @@
 // Applies a queue item's docs at push time, in a worktree (build sessions run it):
-//     run-queue.sh ship-docs <worktree> [--changelog FILE]
+//     prw-dev run ship-docs <worktree> [--changelog FILE]
 // --changelog  puts FILE's section under "## Unreleased" in CHANGELOG.md. It refuses, writing nothing, when the section or
 //              CHANGELOG.md's release sections have a line that is not a tagged bullet, or the section has a sentence over 25
 //              words (checks.rs). It refuses from the tests runner's or the tools runner's folder too: that work adds no
@@ -132,7 +132,7 @@ pub fn ship_docs(w: &mut dyn World, wt: &str, args: &[String]) -> Result<(), Str
 /// `ship-docs <worktree> [--changelog FILE]` in the tools folder `tools`: 0 when it went; 1 with what it refuses on stderr
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     let Some((wt, rest)) = args.split_first() else {
-        eprintln!("usage: run-queue.sh ship-docs {ARGS}");
+        eprintln!("usage: prw-dev run ship-docs {ARGS}");
         return 1;
     };
     match ship_docs(&mut world::Real::at(tools, wt), wt, rest) {

@@ -1,4 +1,4 @@
-// `run-queue.sh overlap <item id | title start>`: each other queued or later item, in any lane, that names a file the item names,
+// `prw-dev run overlap <item id | title start>`: each other queued or later item, in any lane, that names a file the item names,
 // with the shared files. A name is a word of the item's json or its content files that is a file git tracks in the repo
 // (the dev chat folds the overlapping items by hand at queue time; the runner builds each as it is).
 use crate::reader::donegit::git;
@@ -7,7 +7,7 @@ use std::collections::{BTreeSet, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const USAGE: &str = "usage: run-queue.sh overlap <item id | title start>";
+const USAGE: &str = "usage: prw-dev run overlap <item id | title start>";
 
 /// One queued or later item: its lane, id, title and the text that names its files
 struct Queued {

@@ -1,4 +1,4 @@
-// run-queue.sh side-by-side <built.png> <mockup.png> --out <picture.png>: the built part next to its accepted mockup, in one
+// prw-dev run side-by-side <built.png> <mockup.png> --out <picture.png>: the built part next to its accepted mockup, in one
 // picture (DESCRIPTION below says it all; it is its --help). Reads the pictures, shoots the page in headless Chrome
 // (pictures/chrome.rs), reads the picture's words (pictures/realwords.rs) and writes it. Twin of pictures/sidebyside.ts and
 // side-by-side.mjs. The exit: 0 done, 1 stopped with its words, 2 a wrong call (the usage and the error).
@@ -9,7 +9,7 @@ use crate::pictures::{chrome, swifttool};
 use base64::Engine;
 use std::path::{Component, Path, PathBuf};
 
-pub const DESCRIPTION: &str = r#"run-queue.sh side-by-side <built.png> <mockup.png> --out <picture.png>: the built part next to its accepted
+pub const DESCRIPTION: &str = r#"prw-dev run side-by-side <built.png> <mockup.png> --out <picture.png>: the built part next to its accepted
 mockup, in one picture, each at its real size with its name above it: "Built" on the left, "Mockup" on the right, each
 with its file and its width in CSS px.
 

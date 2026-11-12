@@ -58,11 +58,12 @@ pub fn cargo_run(tools: &Path) -> Command {
     part
 }
 
-/// The tools folder of a program at <tools>/board-window/target/release/prw-dev (a link is followed); none if not
+/// The tools folder of a program at <tools>/board-window/target/release/prw-dev (a link is followed); none when that folder
+/// holds no board-window/Cargo.toml, the mark of a tools folder
 pub fn tools_of(exe: &Path) -> Option<PathBuf> {
     let real = fs::canonicalize(exe).ok()?;
     let tools = real.ancestors().nth(4)?;
-    tools.join("run-queue.sh").is_file().then(|| tools.to_path_buf())
+    tools.join("board-window/Cargo.toml").is_file().then(|| tools.to_path_buf())
 }
 
 fn plist() -> String {

@@ -1,5 +1,5 @@
 // A fold (an item whose JSON names 2 or more part files) in flight: the part that builds, from the runner's "part N of M
-// built: <words>" lines (run-queue.sh part-built), and, after its check, the part that failed, from the failing tests the
+// built: <words>" lines (prw-dev run part-built), and, after its check, the part that failed, from the failing tests the
 // check names. Both give the row's words, or none: the row then stays as parts.rs makes it.
 use super::items::dots_off;
 use super::parts;

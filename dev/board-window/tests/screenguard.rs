@@ -31,9 +31,9 @@ fn a_docker_run_or_create_is_refused_linux_test_and_a_docker_word_in_text_go_thr
     for command in ["docker run --rm rust cargo test", "cd x && docker run -it myoung34/github-runner", "sudo docker create foo"] {
         let said = guarded(command);
         assert!(said.starts_with("Refused: a build session starts no container of its own"), "{command}: {said}");
-        assert!(said.contains("run-queue.sh linux-test"), "{command}");
+        assert!(said.contains("prw-dev run linux-test"), "{command}");
     }
-    for command in ["run-queue.sh linux-test ../x", "docker ps", "git commit -m \"no docker run here\"", "grep -n docker run.sh"] {
+    for command in ["prw-dev run linux-test ../x", "docker ps", "git commit -m \"no docker run here\"", "grep -n docker run.sh"] {
         assert_eq!(guarded(command), "", "{command}");
     }
 }

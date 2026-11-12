@@ -1,4 +1,4 @@
-// `prw-dev run watch`: the watchdog until Stop (it was `node cli.mjs watch`; run-queue.sh starts it in tmux pr-watch-watchdog).
+// `prw-dev run watch`: the watchdog until Stop (it was `node cli.mjs watch`; control/runners.rs starts it in tmux pr-watch-watchdog).
 // The program failing in a look is said once while it is the same, then the watchdog tries again in 2 min, unless Stop came
 // meanwhile (loops/cmd.rs's `until_stop`). Node's watchdog ended with exit 1.
 use super::world::Real;

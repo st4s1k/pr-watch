@@ -217,9 +217,11 @@ fn a_review_reads_the_step_files_of_a_skill_it_lists_through_the_link_and_the_co
             "{outside}"
         );
     }
-    let write = run(
-        "Write",
-        json!({"file_path": linked.display().to_string(), "content": "x"}),
-    );
-    assert!(refused(&write));
+    for target in [&copied, &skills.join("prw-tests/SKILL.md")] {
+        let write = run(
+            "Write",
+            json!({"file_path": target.display().to_string(), "content": "x"}),
+        );
+        assert!(refused(&write), "{}", target.display());
+    }
 }

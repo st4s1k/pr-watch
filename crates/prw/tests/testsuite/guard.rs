@@ -496,6 +496,35 @@ fn a_review_may_write_in_the_tickets_folder_and_no_other_kind_may() {
 }
 
 #[test]
+fn a_review_may_edit_its_own_skill_and_no_other_skill_or_kind() {
+    let (s, folder) = world();
+    let skills = s.home().join(".claude/skills");
+    fs::create_dir_all(skills.join("prw-pr-review/references")).expect("the review skill");
+    fs::create_dir_all(skills.join("prw-pr-fix")).expect("another skill");
+    let write = |kind: &str, path: &Path| {
+        let limits = json!({"kind": kind, "folders": [folder]}).to_string();
+        // TMPDIR elsewhere: the sandbox's home is in the temp folder, which every session may write in
+        let call = json!({"tool_name": "Edit", "tool_input": {"file_path": path}, "cwd": folder});
+        s.prw_with(
+            &[("TMPDIR", "/var/empty")],
+            &call.to_string(),
+            &["guard", &limits],
+        )
+    };
+    let read_md = skills.join("prw-pr-review/references/read.md");
+    assert_eq!(write("review", &read_md).code, 0);
+    assert_eq!(
+        write("review", &skills.join("prw-pr-review/SKILL.md")).code,
+        0
+    );
+    assert!(refused(&write(
+        "review",
+        &skills.join("prw-pr-fix/SKILL.md")
+    )));
+    assert!(refused(&write("fix", &read_md)));
+}
+
+#[test]
 fn a_session_reads_its_own_saved_tool_output_and_nothing_else_there() {
     let (s, folder) = world();
     let claude = s.home().join(".claude");

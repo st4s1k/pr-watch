@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A review session can edit its own skill
+
+- **Fixed** A review session can now edit `~/.claude/skills/prw-pr-review`, as the skill tells it to. The guard
+  refused every write there, so lessons were lost. No other skill opens, and other kinds of session stay shut out.
+
 ## v1.374.25 · 2026-11-12
 
 ### A fix session puts a file back as HEAD has it

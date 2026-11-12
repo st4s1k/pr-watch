@@ -6077,6 +6077,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   typed once (`hooks/model.ts`), no file over 300 lines.
   Then (2026-10-29): PR Watch moves to Rust ("PR Watch moves to Rust one piece at a time"), and the dev board's
   window is Rust (egui); the board's read and the runners stay TypeScript ("The dev board is a window of its own").
+  Then (2026-11-12): the dev side is Rust. Every command is `prw-dev run <name>`. Only the settle mod and the plugin
+  folder keep TypeScript.
 - **New PR Watch work goes into its plugin from the start; a build that touches a loose file moves it.** A feature is
   built in `bin/<feature>/` (its `api.py`, `README.md`, `tests/`) the day it is written, never as a new loose file in
   `bin/` or a new block in `bin/watch-prs.py`, `bin/prwatch.py` or `dashboard/server.py` to be moved out later. A build
@@ -6646,7 +6648,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   maintainer, on the built border look, "I don't like this style", "should be like this" (a screenshot of USAGE,
   WAITING ON THE SIDE, SESSIONS and RELEASED folded).
 - **A runner's red error goes to the dev board's Errors card, is sorted by the errors loop and queued as a tools bug item; Notifications keep only news (2026-10-26).**
-  "Runner stopped", "Bug runner stopped", "Bugs inbox:/Tests inbox: ... not applied" and "Stuck: ..." (`devboard/hooks/toasts.ts`)
+  "Runner stopped", "Bug runner stopped", "Bugs inbox:/Tests inbox: ... not applied" and "Stuck: ..."
   become Errors records with the source "Tests runner", "Bug runner" and so on, next to the installed app's records. The
   errors loop sorts each one as it does the app's (a bug item, known, network, other); a bug item goes to the tools lane.
   The Errors row shows what the sorting made of it ("queued: tools bug <title>"). Notifications show releases, test

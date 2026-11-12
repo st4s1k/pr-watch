@@ -84,8 +84,7 @@ pub fn merge(settings: &mut Value, tools: &str) {
         *allow = json!([]);
     }
     let allow = allow.as_array_mut().expect("an array");
-    // the program's rule beside the forwarder's: a build from before still names run-queue.sh
-    for rule in [format!("Edit({tools}/**)"), format!("Bash({tools}/run-queue.sh:*)"), format!("Bash({beside}/prw-dev:*)")] {
+    for rule in [format!("Edit({tools}/**)"), format!("Bash({beside}/prw-dev:*)")] {
         if !allow.contains(&json!(rule)) {
             allow.push(json!(rule));
         }

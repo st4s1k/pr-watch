@@ -150,7 +150,7 @@ fn the_suite_the_job_runs_shows_what_it_failed_so_far_and_its_rerun_what_it_runs
     );
     std::fs::create_dir_all(w.t.path().join("sessions")).unwrap();
     std::fs::write(w.t.path().join("sessions").join(format!("suite-{sha}.log")), log).unwrap();
-    let job = Proc { pid: "400".into(), ppid: "1".into(), secs: 600, command: "bash /x/run-queue.sh tests".into() };
+    let job = Proc { pid: "400".into(), ppid: "1".into(), secs: 600, command: "/x/board-window/target/release/prw-dev run tests".into() };
     let under = |s: &Suite| Proc { ppid: "400".into(), ..s.1.clone() };
     let full = Suite::start(&w.test, "/bin/bash tests/run.sh", 300);
     let started = ["2026-10-30 09:00 tests v1.2.3: the full suite, the night's run, beside the builds"];

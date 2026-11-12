@@ -1,4 +1,4 @@
-// dev-git-hook as post-merge (githooks.rs): a pull that brings commits saying "Live after dev/setup.sh <parts>" runs those
+// dev-git-hook as post-merge (githooks.rs): a pull that brings commits saying "Live after prw-dev run setup <parts>" runs those
 // parts by itself, once, in the main checkout only (2026-11-02 and 2026-11-07 the parts ran 54 and 24 minutes late), and
 // one that changes dev/board-window builds the program. The real hook runs inside real merges of a temp clone whose
 // prw-dev is a script that only writes down its arguments.
@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-/// da902b426's real message: the line sits in the middle of a paragraph
+/// da902b426's message with the mark of today (it said "Live after dev/setup.sh"): the line sits in the middle of a paragraph
 const DA902: &str = "The dev tools move to Rust: the runner, run-queue.sh, setup and the git hooks become Rust commands, with no TypeScript or shell left\n\n\
 Part 1 of 8. The three git hooks and the two SonarQube scripts are Rust now, with the same words, exit codes and files.\n\n\
-Live after dev/setup.sh board githooks. Until it runs, git finds no hook. A commit then keeps its attribution line, and a push to main is not held. DECISIONS.md and tests/strings.sh still name the old paths, and both are outside dev/.\n\n\
+Live after prw-dev run setup board githooks. Until it runs, git finds no hook. A commit then keeps its attribution line, and a push to main is not held. DECISIONS.md and tests/strings.sh still name the old paths, and both are outside dev/.\n\n\
 Sonar: skipped, scan failed on the plugin-types tsconfig\n";
 
 fn git(dir: &Path, args: &[&str]) -> String {
@@ -88,7 +88,7 @@ impl Clone {
 }
 
 #[test]
-fn da902b426s_real_message_runs_board_and_githooks() {
+fn a_mark_in_the_middle_of_a_paragraph_runs_board_and_githooks() {
     let c = Clone::new("real");
     c.pull(&[DA902], &c.repo);
     assert_eq!(c.ran(), [format!("run live-after {} board githooks", c.short())]);
@@ -99,7 +99,7 @@ fn da902b426s_real_message_runs_board_and_githooks() {
 #[test]
 fn two_commits_naming_one_part_run_it_once_in_order() {
     let c = Clone::new("twice");
-    c.pull(&["one\n\nLive after dev/setup.sh githooks", "two\n\nLive after dev/setup.sh board githooks"], &c.repo);
+    c.pull(&["one\n\nLive after prw-dev run setup githooks", "two\n\nLive after prw-dev run setup board githooks"], &c.repo);
     assert_eq!(c.ran(), [format!("run live-after {} githooks board", c.short())]);
 }
 
@@ -122,7 +122,7 @@ fn a_worktree_runs_nothing() {
     let c = Clone::new("worktree");
     let wt = c.repo.join(".git/other-work");
     git(&c.repo, &["worktree", "add", "-q", "--detach", wt.to_str().unwrap(), "main"]);
-    c.pull(&["x\n\nLive after dev/setup.sh board"], &wt);
+    c.pull(&["x\n\nLive after prw-dev run setup board"], &wt);
     assert!(c.never_ran());
 }
 
@@ -139,7 +139,7 @@ fn the_hook_says_the_parts_the_sha_and_the_log_in_one_line() {
     git(&c.repo, &["update-ref", "ORIG_HEAD", "HEAD"]);
     std::fs::write(c.repo.join("g"), "x").unwrap();
     git(&c.repo, &["add", "."]);
-    git(&c.repo, &["commit", "-q", "-m", "m\n\nLive after dev/setup.sh board"]);
+    git(&c.repo, &["commit", "-q", "-m", "m\n\nLive after prw-dev run setup board"]);
     let short = git(&c.repo, &["rev-parse", "--short", "HEAD"]);
     let out = Command::new(env!("CARGO_BIN_EXE_dev-git-hook")).arg0("post-merge").current_dir(&c.repo).output().unwrap();
     let said = String::from_utf8_lossy(&out.stdout);
@@ -157,7 +157,7 @@ fn the_hook_starts_the_program_for_its_own_tools_folder() {
     git(&c.repo, &["worktree", "add", "-q", "--detach", on.to_str().unwrap(), "topic"]);
     std::fs::write(on.join("f"), "x").unwrap();
     git(&on, &["add", "."]);
-    git(&on, &["commit", "-q", "-m", "x\n\nLive after dev/setup.sh board"]);
+    git(&on, &["commit", "-q", "-m", "x\n\nLive after prw-dev run setup board"]);
     git(&c.repo, &["branch", "-f", "topic", &git(&on, &["rev-parse", "HEAD"])]);
     git(&c.repo, &["worktree", "remove", "--force", on.to_str().unwrap()]);
     let merged = Command::new("git").arg("-C").arg(&c.repo).args(["merge", "--ff-only", "-q", "topic"]).env("PR_WATCH_TOOLS", "/another/dev").status().unwrap();

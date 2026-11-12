@@ -349,7 +349,7 @@ fn runner_files_restart() {
     assert!(none.says("  restart on the new files (stays stopped: pr-watch-bugs pr-watch-tools-runner)"));
     assert_eq!(none.flights.last().unwrap(), "done --note no runner to restart: each starts on the new files");
 
-    for (file, restarts) in [("runner/prompt.md", true), ("devboard/hooks/register.tsx", false), ("devboard/hooks/reader/queue.ts", false), ("board-window/src/x.rs", false)] {
+    for (file, restarts) in [("runner/prompt.md", true), ("run-queue.sh", false), ("devboard/hooks/register.tsx", false), ("devboard/hooks/reader/queue.ts", false), ("board-window/src/x.rs", false)] {
         let mut board = kit(); // the runner's own files restart the runners; the plugin folder, where the TypeScript reader was, and the program's code do not
         board.changed = names(&[file]);
         land(&mut board, ITEM, BRANCH);
@@ -357,7 +357,7 @@ fn runner_files_restart() {
     }
 
     let mut other = kit(); // tools files from another Mac come in at a pass: runner files among them restart the runners
-    other.takes = vec![Live { waits: String::new(), moved: names(&["runner/ts/x.ts"]), behind: 0 }];
+    other.takes = vec![Live { waits: String::new(), moved: names(&["runner/prompt.md"]), behind: 0 }];
     settle_live(&mut other);
     assert!(other.has("restart"));
     assert_eq!(other.flights.last().unwrap(), "done --if live --note no runner to restart: each starts on the new files");

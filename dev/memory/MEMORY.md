@@ -14,7 +14,7 @@
 - [Devboard look](dev-board-instrument-look.md) — dense like Blender or IntelliJ: 22 px rows, flat buttons, radius 3; judge layout by alignment and boxes; say "the devboard"
 - [Fast and cheap](fast-and-cheap.md) — not production code: take risks, cheapest path; no trial runs; no timers or holds for a start date
 - [Rust for everything but UI](rust-everything-but-ui.md) — no Python, no TS/JS outside UI, no shell; a new script is a Rust command
-- [Live after setup](live-after-setup.md) — "Live after dev/setup.sh <part>" runs by the post-merge hook; a commit runs here only once main has it; /reload-plugins
+- [Live after setup](live-after-setup.md) — "Live after prw-dev run setup <part>" runs by the post-merge hook; a commit runs here only once main has it; /reload-plugins
 - [No approvals, no connecting](delegation-no-approvals.md) — delegated work runs unattended; the maintainer does no sign-ins or token passing
 - [Settle reminder](settle-reminder.md) — clear by topic, not size; run /settle myself at once; waiting topics live in dev/topics/
 - [Notes in my words](notes-in-my-words.md) — reasons in my words with the date; quotes only in three places; times from date; new text passes prw writing check

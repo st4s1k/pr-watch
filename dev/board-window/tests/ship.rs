@@ -7,7 +7,7 @@
 mod queueworld;
 #[path = "common/shipkit.rs"]
 mod shipkit;
-use prw_dev::ship::cargo::{failed_tests, nextest_filter, run_cargo};
+use prw_dev::ship::cargo::{alone_of, failed_tests, nextest_failures, nextest_filter, run_cargo};
 use prw_dev::ship::covered::covered_check;
 use prw_dev::ship::macwait::{MacWait, POLL};
 use prw_dev::ship::mark::Flight;
@@ -502,4 +502,30 @@ fn a_clean_ship_lands_on_a_real_origin() {
 fn a_test_that_could_not_start_is_named_as_failed() {
     let log = "       XFAIL [   0.002s] (  77/1186) prw-dev::board an_opened_row\n        PASS [   5.9s] (  78/1186) prw-dev::board a_chart\n";
     assert_eq!(failed_tests(log), ["prw-dev::board an_opened_row"]);
+}
+
+// cargo.test.mjs: what the tests job says of a failed test, and how its bug item runs it alone
+#[test]
+fn each_failed_test_is_named_with_the_line_after_its_panic() {
+    let log = [
+        "        PASS [   0.082s] (170/316) prw::testsuite switch_app::ok",
+        "        FAIL [   5.850s] (172/316) prw::testsuite status_sessions::the_x",
+        "  stderr ───",
+        "",
+        "    thread 'status_sessions::the_x' (3) panicked at prw/tests/testsuite/status_sessions.rs:72:5:",
+        "    assertion `left == right` failed",
+        "        FAIL [   1.0s] (173/316) prw-core a::b",
+        "    nothing here",
+        "     TIMEOUT [  60.0s] (174/316) prw-core slow",
+        "     Summary [ 197.9s] 925 tests run: 922 passed, 10 skipped",
+        "        FAIL [   1.0s] (173/316) prw-core a::b",
+        "    thread 'a::b' panicked at core/src/a.rs:1:1:",
+        "    named again at the end, with its error",
+        "        FAIL [   5.850s] (172/316) prw::testsuite status_sessions::the_x",
+    ]
+    .join("\n");
+    let named = ["FAIL prw::testsuite::status_sessions::the_x: assertion `left == right` failed", "FAIL prw-core::a::b: named again at the end, with its error", "FAIL prw-core::slow: (no error line)"];
+    assert_eq!(nextest_failures(&log), named); // each once, in the order they came; an error found is never lost again
+    assert!(nextest_failures("     Summary [ 1s] 9 tests run: 9 passed\n        PASS [ 1s] ( 1/9) a b\n").is_empty());
+    assert_eq!(alone_of("prw-core::t"), "cargo nextest run -E 'package(=prw-core) & (test(=t))'");
 }

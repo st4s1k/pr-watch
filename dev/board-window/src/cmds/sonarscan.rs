@@ -4,7 +4,7 @@
 // died in the JS/TS part. Its token is a one-scan PROJECT_ANALYSIS_TOKEN, never printed, revoked on exit. Needs Docker
 // running (the server is in it), node 22.18+ and the sonar CLI logged in (~/.local/share/sonarqube-cli/bin/sonar).
 // The JavaScript/TypeScript part gets 4 GB; a failed scan prints its first ERROR line, then the last 5 (20 with no ERROR line).
-// --quiet: the scan only, nothing printed but an error (the tests job's, runner/ts/sonar.ts reads the issues itself);
+// --quiet: the scan only, nothing printed but an error (the tests job's: testsjob/lookworld.rs reads the issues itself);
 // exit 3: Docker or the server is down and sonar-up could not start it (skipped), 1: the scan failed.
 // A build's own check (cmds/sonarcheck.rs) adds: --project <key> (default pr-watch: the throwaway project),
 // --dir <path> (scan that folder, not origin/main: no fetch) and --only <a,b> (just those files of it, plus the
@@ -63,7 +63,7 @@ fn failure_lines(log: &str) -> Vec<String> {
 }
 
 /// The sonar CLI: what its answer says, or why the call failed
-pub(super) fn sonar_text(sonar: &Path, verb: &str, path: &str, data: Option<&str>) -> Result<String, String> {
+pub(crate) fn sonar_text(sonar: &Path, verb: &str, path: &str, data: Option<&str>) -> Result<String, String> {
     let mut cmd = Command::new(sonar);
     cmd.args(["api", verb, path]);
     if let Some(data) = data {
@@ -80,7 +80,7 @@ pub(super) fn sonar_text(sonar: &Path, verb: &str, path: &str, data: Option<&str
 }
 
 /// The sonar CLI: its answer's JSON, or why not
-pub(super) fn sonar_api(sonar: &Path, verb: &str, path: &str, data: Option<&str>) -> Result<serde_json::Value, String> {
+pub(crate) fn sonar_api(sonar: &Path, verb: &str, path: &str, data: Option<&str>) -> Result<serde_json::Value, String> {
     json_from(&sonar_text(sonar, verb, path, data)?).ok_or_else(|| format!("sonar api {verb} {path}: no JSON in its answer"))
 }
 

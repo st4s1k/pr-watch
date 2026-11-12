@@ -57,7 +57,7 @@ pub fn hold_line(waits: &[MacWait], prefix: &str) -> String {
 }
 
 /// The sessions that wait now: none when none does, or when the read failed (its reason said once)
-fn waiting(w: &mut dyn World, h: &mut Hold) -> Vec<MacWait> {
+pub fn waiting(w: &mut dyn World, h: &mut Hold) -> Vec<MacWait> {
     match w.mac_waits() {
         Ok(list) => {
             h.told.clear();

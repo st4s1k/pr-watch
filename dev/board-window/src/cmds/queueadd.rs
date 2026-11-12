@@ -147,14 +147,16 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     done.code
 }
 
-/// `text` queued as the item `name` in `lane` for a runner's job: its file in sessions/, then the add on it with --force (a fix
-/// with no choice in it; no fold question is asked). Whether it went in, and the add's first line with words
-pub fn add_forced(q: &Queue, name: &str, text: &str, lane: &str) -> (bool, String) {
+/// `text` queued as the item `name` in `lane` for a runner's job: its file in sessions/, then the add on it (no fold question is
+/// asked); `force`: with --force (a fix with no choice in it). Whether it went in, and the add's first line with words
+pub fn add_job(q: &Queue, name: &str, text: &str, lane: &str, force: bool) -> (bool, String) {
     let path = q.tools.join("sessions").join(format!("{name}.item"));
     if let Err(e) = std::fs::create_dir_all(q.tools.join("sessions")).and_then(|()| std::fs::write(&path, text)) {
         return (false, format!("{}: {e}", path.display()));
     }
-    let told = add_on(q, &[name, &path.display().to_string(), "--force", "--lane", lane].map(String::from));
+    let mut words = vec![name.to_string(), path.display().to_string(), "--lane".to_string(), lane.to_string()];
+    words.extend(force.then(|| "--force".to_string()));
+    let told = add_on(q, &words);
     let first = |words: &str| words.lines().map(str::trim).find(|l| !l.is_empty()).map(String::from);
     (told.code == 0, first(&told.out).or_else(|| first(&told.err)).unwrap_or_default())
 }

@@ -2,11 +2,11 @@
 // answer of the three systems is said (the board reads the "fails on" line, src/reader/systems.rs), the head is kept only after
 // the run, and the switch queues one Bugs item for each red system. Then the real world on a real git, in a made-up clone with a
 // bare origin: nothing of this Mac's is read or written, and no test pushes to the copy or runs gh. A job's item goes in through
-// queue-add with --force (src/cmds/queueadd.rs, add_forced), the finder's too. They were
+// queue-add with --force (src/cmds/queueadd.rs, add_job), the finder's too. They were
 // runner/ts/tests/systems.test.mjs, systemsday.test.mjs and systemsdayworld.test.mjs.
 #[path = "common/queueworld.rs"]
 mod queueworld;
-use prw_dev::cmds::queueadd::add_forced;
+use prw_dev::cmds::queueadd::add_job;
 use prw_dev::cmds::refactorfind::{find_item, Kind, Measure};
 use prw_dev::cmds::systemsday::{fix_item, systems_check, systems_day, DayWorld, Real, QUEUE_FIX_ITEMS};
 use prw_dev::reader::systems;
@@ -238,16 +238,16 @@ fn the_real_world_reads_head_seen_and_changed_on_a_real_git() {
 fn a_job_s_item_is_queued_with_force_in_its_lane_and_the_add_s_first_line_comes_back() {
     let w = ready("systemsday-add");
     let (name, _, text) = fix_item("windows", HEAD, LOG, "2026-10-30 04:12");
-    let (ok, said) = add_forced(&w.q, &name, &text, "bugs");
+    let (ok, said) = add_job(&w.q, &name, &text, "bugs", true);
     assert!(ok && said.starts_with("bugs place 1 of 1"), "{said}");
     assert_eq!(fs::read_to_string(w.q.tools.join("sessions/systems-windows-a1b2c3d.item")).unwrap(), text);
     assert_eq!(files(&w.q, "bugs"), ["systems-windows-a1b2c3d.json"]);
 
     let lint = Measure { kind: Kind::Lint, what: "clippy::too_many_lines".to_string(), number: 14 };
     let (name, _, text) = find_item(&lint, "2026-11-08 04:12").unwrap();
-    let (ok, said) = add_forced(&w.q, &name, &text, "refactor"); // kind behaviour, not refactor: the Refactor lane takes it only with --force
+    let (ok, said) = add_job(&w.q, &name, &text, "refactor", true); // kind behaviour, not refactor: the Refactor lane takes it only with --force
     assert!(ok && said.starts_with("refactor place 1 of 1"), "{said}");
     assert_eq!(files(&w.q, "refactor"), ["refactor-find-lint-clippy-too-many-lines.json"]);
-    let (ok, said) = add_forced(&w.q, &name, &text, "refactor"); // the same title again is refused, with the reason
+    let (ok, said) = add_job(&w.q, &name, &text, "refactor", true); // the same title again is refused, with the reason
     assert!(!ok && said.starts_with("not queued:"), "{said}");
 }

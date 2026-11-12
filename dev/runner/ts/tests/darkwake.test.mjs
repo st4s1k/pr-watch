@@ -1,14 +1,10 @@
 // The Mac's dark wake counted as sleep (runner/ts/darkwake.ts): pmset's line read, a look in dark wake adds its awake
-// time (at most 5 min), an awake look adds none, a new start of the Mac starts at none; the tests job's reading
-// (world.mjs macSlept) adds what the watchdog noted. Run by node's own test runner (devboard/check.sh runner):
+// time (at most 5 min), an awake look adds none, a new start of the Mac starts at none. The tests job's reading, which
+// adds what the watchdog noted, is Rust's (board-window/src/testsjob/yielding.rs). Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
-import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { test } from 'node:test'
 import { darkIn, darkNext, darkNow, darkOf, darkText } from '../darkwake.ts'
-import { clocksSlept, macSlept } from '../world.mjs'
-import { tempDir } from './tempdir.mjs'
 
 const AWAKE = 'Current System Capabilities are: CPU Graphics Audio Network\nCurrent Power State: 4\n'
 const DARK = 'Current System Capabilities are: CPU Disk Network\nCurrent Power State: 4\n'
@@ -43,15 +39,4 @@ test("the note's text, read back; a bad line is none", () => {
   assert.deepEqual(darkOf(darkText(d)), d)
   assert.equal(darkOf('x 1 2'), null)
   assert.equal(darkOf(''), null)
-})
-
-test("the tests job's sleep is the clocks' plus the dark wake the watchdog noted, of this start only", (it) => {
-  const state = tempDir(it, 'darkwake')
-  const clocks = clocksSlept()
-  assert.ok(clocks !== null)
-  assert.ok(Math.abs(macSlept(state) - clocks) <= 1)   // no note: the clocks alone
-  writeFileSync(join(state, '.mac-dark'), darkText({ at: 1, slept: 0, dark: 500 }))
-  assert.ok(Math.abs(macSlept(state) - clocks - 500) <= 1)
-  writeFileSync(join(state, '.mac-dark'), darkText({ at: 1, slept: clocks + 3600, dark: 500 }))   // an older start's
-  assert.ok(Math.abs(macSlept(state) - clocks) <= 1)
 })

@@ -1,14 +1,12 @@
 // The ticket sessions' wait for the Mac in the real world (runner/ts/macworld.mjs) on a temp folder: a made-up
-// prw (a list, usage text, nothing there), and a made-up program that ends by itself or runs on until a
-// wait stops it. Never the app, never the live test folder. Run by node's own test runner:
+// prw (a list, usage text, nothing there). The run a wait stops is Rust's (board-window/tests/testsjobreal.rs). Never the app.
+// Run by node's own test runner:
 //   node --no-warnings --test runner/ts/tests/macworld.test.mjs
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
-import { macWaits, runYielding } from '../macworld.mjs'
+import { macWaits } from '../macworld.mjs'
 import { WAITS } from './mackit.mjs'
 import { tempDir } from './tempdir.mjs'
 
@@ -31,54 +29,4 @@ test('the prw word: a list, an empty list; each failure has its reason', (it) =>
   assert.deepEqual(macWaits(join(dir, 'fails')), { failed: 'prw mac-waits --json failed (exit 2): bad word' })
   assert.deepEqual(macWaits(join(dir, 'newer')), { failed: 'prw mac-waits --json is version 2, the dev tools read 1' })
   assert.deepEqual(macWaits(join(dir, 'missing')), { failed: 'prw is not found' })
-})
-
-test('a run nobody waits for ends by itself: its status and lines, its arguments and environment; append keeps the log', async (it) => {
-  const dir = tempDir(it, 'macworld')
-  script(join(dir, 'run'), 'echo "jobs $TEST_JOBS: $*"\nexit 3')
-  const log = join(dir, 'sessions', 'suite.log')
-  const ran = await runYielding(log, dir, [join(dir, 'run'), 'test_a'], { TEST_JOBS: '4' }, () => [], { every: 0.05 })
-  assert.deepEqual([ran.status, ran.lines.filter(Boolean)], [3, ['jobs 4: test_a']])
-  const more = await runYielding(log, dir, [join(dir, 'run'), 'b'], { TEST_JOBS: '4' }, () => [], { every: 0.05, append: true })
-  assert.deepEqual(more.lines.filter(Boolean), ['jobs 4: test_a', 'jobs 4: b'])
-  const none = await runYielding(log, dir, [join(dir, 'missing')], {}, () => [], { every: 0.05 })
-  assert.deepEqual([none.status, none.lines.at(-1)], [127, `${join(dir, 'missing')}: did not start`])
-})
-
-test('a wait stops the run: its group gets TERM, the sessions that waited are the answer', async (it) => {
-  const dir = tempDir(it, 'macworld')
-  script(join(dir, 'run'), `echo started\nsleep 60 &\nwait`)
-  const log = join(dir, 'sessions', 'suite.log')
-  const started = () => readFileSync(log, 'utf8').includes('started')   // a wait comes once the run is under way
-  const ended = await runYielding(log, dir, [join(dir, 'run')], {}, () => (started() ? [WAITS] : []), { every: 0.05 })
-  assert.deepEqual(ended, { yielded: [WAITS] })
-  assert.equal(readFileSync(log, 'utf8').trim(), 'started')
-})
-
-const alive = (pid) => {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch {
-    return false
-  }
-}
-
-test('the job ends (its tmux session killed): the run, in its own group, ends with it', async (it) => {
-  const dir = tempDir(it, 'macworld')
-  script(join(dir, 'run'), `echo $$ > "${dir}/run.pid"\nsleep 60 &\nwait`)
-  const mod = fileURLToPath(new URL('../macworld.mjs', import.meta.url))
-  const job = join(dir, 'job.mjs')                  // a made-up tests job: one run, nobody waits
-  writeFileSync(job, `import { runYielding } from '${mod}'\nawait runYielding('${dir}/s.log', '${dir}', ['${dir}/run'], {}, () => [])\n`)
-  const child = spawn(process.execPath, ['--no-warnings', job], { stdio: 'ignore' })
-  const ended = new Promise((done) => child.once('close', done))
-  const until = Date.now() + 10000
-  while (!existsSync(join(dir, 'run.pid')) && Date.now() < until) await new Promise((r) => setTimeout(r, 50))
-  const run = Number(readFileSync(join(dir, 'run.pid'), 'utf8'))
-  assert.ok(alive(run))
-  child.kill('SIGHUP')
-  await ended
-  const gone = Date.now() + 20000                   // a loaded Mac is slow to deliver the signal
-  while (alive(run) && Date.now() < gone) await new Promise((r) => setTimeout(r, 50))
-  assert.equal(alive(run), false)
 })

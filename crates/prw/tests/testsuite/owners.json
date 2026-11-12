@@ -40,8 +40,6 @@
     "prw-check -> prw-core",
     "prw-check -> prw-mainred",
     "prw-check -> prw-pr",
-    "prw-check -> prw-reviews",
-    "prw-check -> prw-tickets",
     "prw-errors -> prw-core",
     "prw-firstrun -> prw-core",
     "prw-firstrun -> prw-install",

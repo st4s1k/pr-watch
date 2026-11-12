@@ -1,11 +1,10 @@
-//! One check: read GitHub in batches, one repo at a time in parallel, and send every PR's whole picture to its
-//! owner in one call. A repo that hangs stops at its limit and fails alone.
-mod acts;
+//! One check's read: GitHub in batches, one repo at a time in parallel. A repo that hangs stops at its limit and fails
+//! alone. The app runs the check: it folds the old rows, reads, writes the cards and tells what each switch did.
+pub mod acts;
 mod behind;
 mod faillog;
 mod merged;
-mod offline;
-mod oldrows;
+pub mod oldrows;
 mod query;
 mod read;
 mod repo;
@@ -13,5 +12,4 @@ mod run;
 mod settled;
 mod ticket;
 
-pub use offline::pause_cut_passes;
-pub use run::once;
+pub use run::Read;

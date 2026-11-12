@@ -44,14 +44,14 @@ pub fn routes() -> Router<Pages> {
 }
 
 /// What the tools of a section list: the presets, the skills and the one picked.
-pub fn data(pages: &Pages, section: &Section) -> Value {
+pub fn data(pages: &Pages, section: &Section, sent: &Sent) -> Value {
     match section.key {
         "repos" => {
             json!({"presets": presetedit::listed(pages), "refs": refsbox::data(&pages.state_dir, "")})
         }
         "usage" => json!({"usage_numbers": {"loaded": false}}),
         "tickets" => json!({"mine": mine(pages, ""), "statuses": {"loaded": false}}),
-        "jira" => jiralogin::data(),
+        "jira" => jiralogin::data(sent),
         "claude" => claude::data(pages),
         "phone" => json!({"phone": phone::data(pages)}),
         _ => json!({}),

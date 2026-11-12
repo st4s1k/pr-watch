@@ -96,7 +96,7 @@ pub const SECTIONS: [Section; 14] = [
     section!(
         "jira",
         "Jira",
-        "Where Claude reads your Jira tickets and keeps its notes on them.",
+        "Your Jira site and login. My tickets, the ticket switches and a review that reads a PR's ticket need them.",
         "jira"
     ),
     section!(

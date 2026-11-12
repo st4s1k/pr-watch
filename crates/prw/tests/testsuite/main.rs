@@ -184,6 +184,7 @@ mod settings_general_look;
 mod settings_general_ux;
 mod settings_github_ux;
 mod settings_help;
+mod settings_jira_ux;
 mod settings_keep;
 mod settings_look;
 mod settings_page;

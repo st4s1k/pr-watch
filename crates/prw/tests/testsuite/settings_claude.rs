@@ -207,7 +207,7 @@ fn jira_is_tested_saved_and_connects_the_rows_that_waited_for_it() {
     );
     assert!(
         said.contains(
-            "HTTP 401: use your work email. A personal address fails even with a good token."
+            "HTTP 401: Jira refused this email and token. Use your work email. A personal address fails even with a good token."
         ),
         "{said}"
     );

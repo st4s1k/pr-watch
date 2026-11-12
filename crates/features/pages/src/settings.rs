@@ -13,6 +13,7 @@ use serde_json::{json, Map, Value};
 
 use crate::claudedefault::Claude;
 use crate::custom::CustomIntervals;
+use crate::jiralogin;
 use crate::look::Pages;
 use crate::repos;
 use crate::rules;
@@ -191,7 +192,7 @@ fn context(pages: &Pages, doc: Result<&Doc, &str>, page: &Page) -> Value {
     let section = page.section;
     let shown = doc.map(|doc| {
         let (edited, _, _) = patched(doc, section, page.sent);
-        let listed = tools::data(pages, section);
+        let listed = tools::data(pages, section, page.sent);
         let claude = Claude::read();
         let custom = CustomIntervals::read(&pages.state_dir);
         let ask = Ask {
@@ -407,7 +408,10 @@ async fn save(
         .find(|(name, _)| name == "find")
         .map_or(String::new(), |(_, text)| text.clone());
     let agreed = one(&sent, "sure") == "1";
-    let sent = own(section, sent);
+    // Jira's Work email and API token are the token's own Save's: this one hands a typed pair back to the boxes
+    let typed = jiralogin::typed(&sent);
+    let mut sent = own(section, sent);
+    sent.extend(typed.iter().cloned());
     let Ok(doc) = read(&pages) else {
         return render(
             &pages,
@@ -457,10 +461,13 @@ async fn save(
         }
         note = "Saved.".into();
     }
+    if !typed.is_empty() {
+        note = format!("{note} {}", jiralogin::WAITS);
+    }
     let page = Page {
         section,
         find: &find,
-        sent: &Sent::new(),
+        sent: &typed,
         errors: &Map::new(),
         notes: &notes,
         note: &note,

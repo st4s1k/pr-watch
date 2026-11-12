@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Settings › Jira loses no typed login and says what Test found
+- **Fixed** In Settings › Jira, the page's **Save** keeps a typed Work email and API token in their boxes. It says
+  they are not saved yet, and to press **Save** beside the token. Before, it emptied both boxes and said "Saved."
+- **Fixed** **Test** names what to check. At `HTTP 401` it says Jira refused this email and token. At `HTTP 404`
+  it says no Jira answers at this Site. **Test** says "Testing…" and the token's **Save** says "Saving…", and each
+  locks until its answer. An edit stops both.
+- **Changed** The page's first line and Site say what needs Jira. These are My tickets, the ticket switches and a
+  review that reads a PR's ticket. Site's grey example starts with `https://`. API token says what **Test** does
+  with an empty box. Work email and API token have More now.
+
 ## v1.365.0 · 2026-11-12
 
 ### Settings › My PRs names Auto-merge and says when its method counts

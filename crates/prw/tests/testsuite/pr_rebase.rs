@@ -514,3 +514,40 @@ fn a_press_that_meets_a_clash_starts_the_conflict_session_though_solve_conflicts
     assert!(rebasing(&w.s));
     assert_eq!(remote.branch_head(&w.s), remote.head);
 }
+
+#[test]
+fn a_pr_built_on_a_fix_push_is_moved_onto_its_new_head_from_the_old_one() {
+    let s = Sandbox::new(PRW);
+    s.config(ON);
+    let remote = remote(&s);
+    let stack = remote.stacked(&s);
+    open_prs(
+        &s,
+        &[
+            mine(167, (&remote.head, BRANCH, "main"), "clean"),
+            mine(168, (&stack, STACK, BRANCH), "clean"),
+        ],
+    );
+    send(&s, vec![picture(&remote.head, json!({}))]);
+    assert_eq!(state(&s), "fixing");
+    // the fix rewrites a line the PR's own commit added: replaying the old commit would clash
+    stage(&s, "b.txt", "the fixed thing\n");
+    let run = s.prw(&["fixes-staged", "orders", "167"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    let pushed = remote.branch_head(&s);
+    assert_ne!(pushed, remote.head, "the fix push amended the head");
+
+    // the next check: 168 still holds the old head under it, GitHub calls it behind
+    open_prs(
+        &s,
+        &[
+            mine(167, (&pushed, BRANCH, "main"), "clean"),
+            mine(168, (&stack, STACK, BRANCH), "behind"),
+        ],
+    );
+    check(&s);
+    assert_eq!(remote.commits_over(&s, BRANCH, STACK), 1);
+    assert_eq!(remote.file_of(&s, STACK, "d.txt"), "the other thing");
+    assert_eq!(remote.file_of(&s, STACK, "b.txt"), "the fixed thing");
+    assert_eq!(kept(&s, "orders#168")["state"], "in_review");
+}

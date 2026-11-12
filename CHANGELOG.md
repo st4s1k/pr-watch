@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.374.23 · 2026-11-12
 
 ### Settings are read once into one typed value
 - **Changed** Nothing changes for you. The words, rows and exit codes stay the same. PR Watch reads `config.json` once into

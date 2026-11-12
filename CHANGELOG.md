@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Your session is refused a PR the fix session took
+
+- **Fixed** After PR Watch's fix session takes a PR, `prw ack`, `prw settled`, `prw reply` and `prw claim` from your
+  session on it print "<repo> #<pr> is taken: PR Watch's own session fixes it now" and write nothing. They read as
+  fine before, so your session went on fixing the same review.
+- **Fixed** A PR the fix session does not hold takes the words as before. `prw change` still hands the fix session a change.
+
 ## v1.374.26 · 2026-11-13
 
 ### A review session can edit its own skill

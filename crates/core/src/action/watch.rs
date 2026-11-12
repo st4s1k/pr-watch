@@ -1,6 +1,6 @@
 //! The words of the judge PR Watch wakes for a stuck session, `prw watch <word> <session> ...`, typed. Each is parsed
 //! once, by `Action::parse`. A call in a shape no word of the judge takes parses into the usage line (`Parsed`).
-use super::{Parsed, Rest};
+use super::Parsed;
 use crate::wire::usage;
 
 /// One word of the judge: the session it names and the move it asks for. A move in a wrong shape is said after
@@ -15,17 +15,17 @@ pub struct Watch<'a> {
 #[derive(Debug, PartialEq, Eq)]
 pub enum WatchMove<'a> {
     Log,
-    Note(Rest<'a>),
-    Tell(Rest<'a>),
+    Note(&'a [&'a str]),
+    Tell(&'a [&'a str]),
     Resume,
-    Close(Rest<'a>),
+    Close(&'a [&'a str]),
 }
 
 const USAGE: &str =
     "prw watch log <session>, prw watch note|tell|close <session> \"<text>\", prw watch resume <session>";
 
 /// The words after `watch`.
-pub(super) fn parse(rest: Rest<'_>) -> Parsed<Watch<'_>> {
+pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Parsed<Watch<'a>> {
     let [word, id, more @ ..] = rest else {
         return Err(usage(USAGE));
     };

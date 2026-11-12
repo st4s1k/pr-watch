@@ -1,6 +1,6 @@
 //! The words of `prw jira <word> ...`, typed. Each is parsed once, by `Action::parse`. A call in a shape no word
 //! of Jira takes parses into the line that says how they are written (`Parsed`).
-use super::{not_how, Parsed, Rest, Word};
+use super::{not_how, Parsed, Word};
 
 /// A word of `prw jira`.
 #[derive(Debug, PartialEq, Eq)]
@@ -10,12 +10,12 @@ pub enum JiraWord<'a> {
         key: &'a str,
         file: Option<&'a str>,
     },
-    Root(Rest<'a>),
+    Root(&'a [&'a str]),
     Sync {
         key: &'a str,
         service: Option<&'a str>,
     },
-    Text(Rest<'a>),
+    Text(&'a [&'a str]),
     Comment {
         key: &'a str,
         file: &'a str,
@@ -41,7 +41,7 @@ pub enum JiraWord<'a> {
         key: &'a str,
         time: &'a str,
     },
-    Changes(Rest<'a>),
+    Changes(&'a [&'a str]),
     Attachments {
         key: &'a str,
         dir: &'a str,
@@ -52,7 +52,7 @@ pub enum JiraWord<'a> {
 const WORDS: &str = "prw jira login | fetch <KEY> [file] | root <KEY>... | sync <KEY> [service] | text <KEY>... | comment <KEY> <file> [--update <id>] [--reply-to <id>] [--dry-run] | qa <KEY> <file> [--dry-run] | create <body.md> --project <P> --type <T> --like <KEY> [--parent <KEY>] [--relates <K1,K2>] [--labels <A,B>] [--dry-run] | description <KEY> get|put <file> [--dry-run] | transition <KEY> [<id>] | worklog <KEY> <time> [--comment <text>] [--started <time>] [--dry-run] | changes [--mark] <KEY>... | attachments <KEY> <dir> | render <file.xml> [--comments] [--no-desc]";
 
 /// The words after `jira`.
-pub(super) fn parse(rest: Rest<'_>) -> Parsed<JiraWord<'_>> {
+pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Parsed<JiraWord<'a>> {
     Ok(match rest {
         ["login"] => JiraWord::Login,
         ["fetch", key] => JiraWord::Fetch { key, file: None },

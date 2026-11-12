@@ -1,17 +1,15 @@
 //! What one use of the chat part gives, as data: its name, the kinds of message its session may show besides the four
 //! every chat has, the cards and buttons the page draws, what settles a card, and whether the chat ends with its
 //! session. The New ticket chat and the Ticket chat are the two uses.
+use prw_core::action::ChatTool;
 use prw_core::chat::{Chat, NEW_TICKET, TICKET};
 use serde_json::{json, Value};
-
-/// The kinds of message a chat's own session says with `prw chat <id> <kind>`.
-pub const BASE_TOOLS: [&str; 4] = ["say", "ask", "changed", "working"];
 
 pub struct Spec {
     pub name: &'static str,
     /// The page's slot above the box ("" for none).
     pub view: &'static str,
-    /// Kinds the app puts in the thread for this use, after BASE_TOOLS.
+    /// Kinds the app puts in the thread for this use, after the four of `ChatTool`.
     pub tools: &'static [&'static str],
     /// {kind: labels} of the cards the page draws, only while the card waits.
     pub buttons: &'static [(&'static str, &'static [&'static str])],
@@ -52,7 +50,8 @@ pub fn of(name: &str) -> Option<&'static Spec> {
 
 impl Spec {
     pub fn tools(&self) -> Vec<&'static str> {
-        BASE_TOOLS.iter().chain(self.tools).copied().collect()
+        let own = ChatTool::ALL.iter().map(|tool| tool.as_str());
+        own.chain(self.tools.iter().copied()).collect()
     }
 }
 

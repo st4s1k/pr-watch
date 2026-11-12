@@ -1,6 +1,6 @@
 //! The words of a review session, `prw review <word> ...`, typed. Each is parsed once, by `Action::parse`. A call in
 //! a shape no word of a pass takes parses into its own line (`Parsed`), and so does a word of the pass's plan.
-use super::{not_how, Parsed, Rest, Word};
+use super::{not_how, Parsed, Word};
 use crate::wire::{usage, Failure};
 
 /// A word of a review session.
@@ -42,7 +42,7 @@ pub enum PassMove<'a> {
     Settle {
         finding: &'a str,
         verdict: &'a str,
-        texts: Rest<'a>,
+        texts: &'a [&'a str],
     },
     SelfStart,
     SelfEnd,
@@ -85,7 +85,7 @@ impl PlanWord<'_> {
 const USAGE: &str = "prw review <claim|start-pass|heartbeat|ask|answer|searched|limit|threads|resolve|hide|post|end-pass|release|status|self-start|self-end|settle|conflict-start|conflict-end|checks-start|checks-end> <repo> <pr> ..., prw review tidy";
 
 /// The words after `review`.
-pub(super) fn parse(rest: Rest<'_>) -> Parsed<Pass<'_>> {
+pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Parsed<Pass<'a>> {
     match rest {
         ["tidy"] => Ok(Pass::Tidy),
         ["status", repo, pr] => Ok(Pass::Status { repo, pr }),
@@ -100,7 +100,7 @@ pub(super) fn parse(rest: Rest<'_>) -> Parsed<Pass<'_>> {
 }
 
 /// The word of a pass about its PR, with the words after `<repo> <pr>`.
-fn step<'a>(word: &'a str, more: Rest<'a>) -> Parsed<PassMove<'a>> {
+fn step<'a>(word: &'a str, more: &'a [&'a str]) -> Parsed<PassMove<'a>> {
     Ok(match (word, more) {
         ("claim", []) => PassMove::Claim,
         ("start-pass", []) => PassMove::StartPass,
@@ -135,7 +135,7 @@ fn not_how_said(word: &str, how: &str) -> Failure {
 }
 
 /// A word of the pass's plan, with the words after `<repo> <pr>`.
-fn plan<'a>(word: &'a str, more: Rest<'a>) -> Parsed<PlanWord<'a>> {
+fn plan<'a>(word: &'a str, more: &'a [&'a str]) -> Parsed<PlanWord<'a>> {
     Ok(match (word, more) {
         ("ask", [source, question]) => PlanWord::Ask { source, question },
         ("answer", [n, ok @ ("yes" | "no"), words, link @ ..]) if link.len() <= 1 => {
@@ -243,7 +243,7 @@ mod tests {
         }
     }
 
-    fn planned(rest: Rest<'_>) -> Parsed<PlanWord<'_>> {
+    fn planned<'a>(rest: &'a [&'a str]) -> Parsed<PlanWord<'a>> {
         match parse(rest) {
             Ok(Pass::OnPr {
                 step: Ok(PassMove::Plan(said)),

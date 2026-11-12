@@ -1,6 +1,6 @@
 //! The words of the door, `prw state move | list | moves | forget`, typed. Each is parsed once, by `Action::parse`.
 //! A call in a shape no word of the door takes parses into its usage line (`Parsed`).
-use super::{Parsed, Rest};
+use super::Parsed;
 use crate::wire::usage;
 
 /// A word of the door, for any table.
@@ -26,7 +26,7 @@ impl State<'_> {
 }
 
 /// The words after `state`, when the first is none of the flow's.
-pub(super) fn parse(rest: Rest<'_>) -> Parsed<State<'_>> {
+pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Parsed<State<'a>> {
     match rest {
         ["move", tbl, key, event] => Ok(State::Move { tbl, key, event }),
         ["move", ..] => Err(usage(State::MOVE)),

@@ -4,6 +4,7 @@
 //! values. The Ticket chat gets only `edit` of its own ticket and its subtasks, then `body` and `set summary=`.
 use std::path::Path;
 
+use prw_core::action::{DraftWord, Parsed, TicketDraft};
 use prw_core::chat::{Chat, ENDED, NEW_TICKET, TICKET};
 use prw_core::jira::{adf, Jira};
 use prw_core::store::Connection;
@@ -12,7 +13,6 @@ use serde_json::{json, Value};
 
 use crate::{draft, plan};
 
-const USAGE: &str = "usage: prw ticket-draft <chat> set <field>=<value>... | body \"<markdown, line breaks as \\n>\" | edit <KEY> | needs | like <KEY> | show";
 /// The most a body may be, in bytes.
 const MAX_BODY: usize = 1 << 20;
 
@@ -39,16 +39,11 @@ fn changed(conn: &mut Connection, chat: &str, parts: &[String], before: i64, now
     format!("kept changed #{n}\n")
 }
 
-/// The body the command gives: its one argument as the markdown, a written `\n` spelling a line break (Claude Code
+/// The body the command gives: its argument as the markdown, a written `\n` spelling a line break (Claude Code
 /// refuses a quoted newline followed by `#`), or, for a one-line argument that is a file, the file's text.
-fn body_of(rest: &[&str]) -> Result<String, Failure> {
-    let [text] = rest else {
-        return Err(usage(
-            "body takes the markdown in one quoted argument, or one file",
-        ));
-    };
+fn body_of(text: &str) -> Result<String, Failure> {
     let text = if text.contains('\n') {
-        (*text).to_string()
+        text.to_string()
     } else if std::fs::metadata(text)
         .is_ok_and(|meta| meta.is_file() && meta.len() <= MAX_BODY as u64)
     {
@@ -56,7 +51,7 @@ fn body_of(rest: &[&str]) -> Result<String, Failure> {
     } else if text.contains("\\n") {
         text.replace("\\n", "\n")
     } else {
-        (*text).to_string()
+        text.to_string()
     };
     Ok(text.chars().take(MAX_BODY).collect())
 }
@@ -181,16 +176,17 @@ fn own_tickets(conn: &Connection, chat: &Chat) -> Vec<String> {
     prw_tickets::card(conn, chat.args["key"].as_str().unwrap_or("")).0
 }
 
+/// `prw ticket-draft ...` as the session `me` runs it (empty: a terminal). A call that names no chat or no word is
+/// said first. The chat and its session are checked next, then a Ticket chat is asked about the word, and only then
+/// is a word in a wrong shape said.
 pub fn run(
     state_dir: &Path,
     conn: &mut Connection,
-    args: &[&str],
+    said: Parsed<TicketDraft>,
     me: &str,
     now: i64,
 ) -> Result<String, Failure> {
-    let [id, word, rest @ ..] = args else {
-        return Err(usage(USAGE));
-    };
+    let TicketDraft { chat: id, asks } = said?;
     let chat = Chat::get(conn, id)
         .filter(|chat| chat.state != ENDED && [NEW_TICKET, TICKET].contains(&chat.spec.as_str()))
         .ok_or_else(|| {
@@ -205,15 +201,15 @@ pub fn run(
     }
     let editing = draft::load(conn, id).is_some_and(|found| found["mode"] == "edit");
     if chat.spec == TICKET {
-        let wanted = match *word {
-            "edit" => rest
-                .first()
-                .is_some_and(|key| own_tickets(conn, &chat).iter().any(|own| own == key)),
-            "body" | "show" => editing,
-            "set" => {
-                editing && !rest.is_empty() && rest.iter().all(|pair| pair.starts_with("summary="))
+        let wanted = match &asks {
+            Ok(DraftWord::Edit { key, .. }) => {
+                own_tickets(conn, &chat).iter().any(|own| own == key)
             }
-            _ => false,
+            Ok(DraftWord::Body(_) | DraftWord::Show(_)) => editing,
+            Ok(DraftWord::Set(pairs)) => {
+                editing && pairs.iter().all(|pair| pair.starts_with("summary="))
+            }
+            Ok(DraftWord::Like(_) | DraftWord::Needs) | Err(_) => false,
         };
         if !wanted {
             return Err(usage(format!(
@@ -223,8 +219,8 @@ pub fn run(
             )));
         }
     }
-    match (*word, rest) {
-        ("set", pairs) if !pairs.is_empty() => {
+    match asks? {
+        DraftWord::Set(pairs) => {
             let pairs: Vec<(String, String)> = pairs
                 .iter()
                 .map(|pair| draft::parse(pair))
@@ -248,7 +244,7 @@ pub fn run(
                 now,
             ))
         }
-        ("like", [key]) => {
+        DraftWord::Like(key) => {
             let pair = draft::parse(&format!("like={key}")).map_err(usage)?;
             let (found, parts) =
                 draft::update(conn, id, |one| draft::set_fields(one, &[pair])).map_err(usage)?;
@@ -260,8 +256,8 @@ pub fn run(
                 now,
             ))
         }
-        ("body", text) => {
-            let (text, cut) = prw_chat::clean::clean(&body_of(text)?);
+        DraftWord::Body(text) => {
+            let (text, cut) = prw_chat::clean::clean(&body_of(text?)?);
             let (found, parts) =
                 draft::update(conn, id, |one| draft::set_body(one, &text)).map_err(usage)?;
             if !cut.is_empty() {
@@ -283,12 +279,20 @@ pub fn run(
                 now,
             ))
         }
-        ("edit", [key]) if draft::is_key(key) => edit(state_dir, conn, &chat, key, now),
-        ("needs", []) => {
+        DraftWord::Edit { key, shape } => {
+            shape?;
+            if !draft::is_key(key) {
+                return Err(usage(TicketDraft::USAGE));
+            }
+            edit(state_dir, conn, &chat, key, now)
+        }
+        DraftWord::Needs => {
             let (found, ()) = draft::update(conn, id, |_| ()).map_err(usage)?;
             needs(state_dir, &found)
         }
-        ("show", []) => Ok(show(state_dir, conn, &chat, now)),
-        _ => Err(usage(USAGE)),
+        DraftWord::Show(shape) => {
+            shape?;
+            Ok(show(state_dir, conn, &chat, now))
+        }
     }
 }

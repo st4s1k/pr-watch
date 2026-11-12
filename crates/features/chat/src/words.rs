@@ -2,15 +2,14 @@
 //! [--source <label>=<link>]...`: what a chat's session shows in its thread. A kind that is not one of these is refused
 //! (exit 2). A written `\n` outside backticks is a line break. The chat's own session posts; another session posts
 //! `ask` (its ask stays open) or `say` (it closes the ask) only while it holds an open ask from this chat.
+use prw_core::action::{ChatPost, ChatTool, Parsed};
 use prw_core::chat::{Chat, ENDED};
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
 use serde_json::{json, Map, Value};
 
-use crate::spec::BASE_TOOLS;
 use crate::{ask, session};
 
-const USAGE: &str = "usage: prw chat <id> say|ask|changed|working \"<text>\" [--file <path>] [--old <before> --new <after> --undo <token>] [--source <label>=<link>]...";
 /// The most a file kept with a message may be, in bytes.
 const MAX_FILE: u64 = 8 << 20;
 
@@ -71,18 +70,21 @@ pub struct Flags<'a> {
     pub sources: Vec<&'a str>,
 }
 
-/// `prw chat ...` as the session `me` runs it (empty: a terminal).
+/// `prw chat ...` as the session `me` runs it (empty: a terminal). A call in a wrong shape is said first; a kind that
+/// is no tool, after the chat and the session are checked.
 pub fn run(
     conn: &mut Connection,
-    (words, flags): (&[&str], &Flags),
+    said: Parsed<ChatPost>,
+    flags: &Flags,
     me: &str,
     now: i64,
 ) -> Result<String, Failure> {
-    let (id, kind, text) = match words {
-        [id, kind] => (id, kind, String::new()),
-        [id, kind, text] => (id, kind, breaks(text)),
-        _ => return Err(usage(USAGE)),
-    };
+    let ChatPost {
+        chat: id,
+        kind,
+        text,
+    } = said?;
+    let text = text.map(breaks).unwrap_or_default();
     let mut fields = fields_of(flags);
     let chat = Chat::get(conn, id)
         .filter(|chat| chat.state != ENDED)
@@ -90,17 +92,12 @@ pub fn run(
     // the chat's own session, or a told one asking back or answering while its ask is open
     let told = !me.is_empty() && me != chat.session;
     let open = told.then(|| ask::open_ask(conn, &chat.id, me)).flatten();
-    if told && (!["ask", "say"].contains(kind) || open.is_none()) {
+    if told && (!matches!(kind, Ok(ChatTool::Ask | ChatTool::Say)) || open.is_none()) {
         return Err(usage(
             "a told session may only ask or say while its ask is open",
         ));
     }
-    if !BASE_TOOLS.contains(kind) {
-        return Err(usage(format!(
-            "{kind} is not a tool of this chat; its tools: {}",
-            BASE_TOOLS.join(", ")
-        )));
-    }
+    let kind = kind?;
     if let Some(path) = fields
         .remove("file")
         .and_then(|path| path.as_str().map(String::from))
@@ -113,7 +110,7 @@ pub fn run(
     }
     if let Some(open) = open {
         fields.insert("from".into(), json!(me));
-        if *kind == "ask" {
+        if kind == ChatTool::Ask {
             open.asked_back(conn, &chat.id, now);
         } else {
             open.replied(conn, &chat.id);
@@ -123,12 +120,12 @@ pub fn run(
         conn,
         &chat.id,
         "session",
-        kind,
+        kind.as_str(),
         &text,
         &Value::Object(fields),
         now,
     )
     .map_err(usage)?;
     let _ = session::live(conn, &chat);
-    Ok(format!("kept {kind} #{n}\n"))
+    Ok(format!("kept {} #{n}\n", kind.as_str()))
 }

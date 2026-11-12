@@ -12,7 +12,7 @@
   "chat": {
     "collection_aliases": 0,
     "context_first": 33,
-    "tuple_args": 3
+    "tuple_args": 1
   },
   "check": {
     "collection_aliases": 0,

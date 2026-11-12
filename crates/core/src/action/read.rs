@@ -2,7 +2,7 @@
 //! Each is parsed once, by `Action::parse`. A `read refs` in a shape it does not take parses into its usage line
 //! (`Parsed`). A `read` in a wrong shape parses into none: its line names only the reads of the calling session's
 //! kind, so its owner writes it.
-use super::{Parsed, Rest};
+use super::Parsed;
 use crate::wire::usage;
 
 /// One read of a chat. A repo and a PR stay as they were said: the settings name the repo.
@@ -35,7 +35,7 @@ pub enum Read<'a> {
     Prs(Option<&'a str>),
     Ticket(&'a str),
     /// `board [open|<words>]`.
-    Board(Rest<'a>),
+    Board(&'a [&'a str]),
     Log {
         repo: &'a str,
         path: Option<&'a str>,
@@ -51,7 +51,7 @@ pub enum Read<'a> {
 }
 
 /// The words after `read`: none for a shape no read takes.
-pub(super) fn parse(rest: Rest<'_>) -> Option<Read<'_>> {
+pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Option<Read<'a>> {
     Some(match rest {
         ["list"] => Read::List,
         [address] if address.starts_with('/') => Read::Address(address),
@@ -88,12 +88,12 @@ pub enum Refs<'a> {
         path: &'a str,
     },
     /// `grep [<option>...] <pattern> [<repo>] [-- <path>...]`: the options are git's, so its owner reads them.
-    Grep(Rest<'a>),
+    Grep(&'a [&'a str]),
     /// `diff <repo> <from> [-- <path>...]`.
     Diff {
         repo: &'a str,
         from: &'a str,
-        paths: Rest<'a>,
+        paths: &'a [&'a str],
     },
     /// `permalink <repo> <path> [<line>|<from>-<to>]`.
     Permalink {
@@ -106,7 +106,7 @@ pub enum Refs<'a> {
 const REFS_USAGE: &str = "usage: prw read refs sync | status | ls <repo> [<dir>] | show <repo> <path> | grep [<option>...] <pattern> [<repo>] [-- <path>...] | diff <repo> <from> [-- <path>...] | permalink <repo> <path> [<line>|<from>-<to>]";
 
 /// The words after `read refs`.
-pub(super) fn refs(rest: Rest<'_>) -> Parsed<Refs<'_>> {
+pub(super) fn refs<'a>(rest: &'a [&'a str]) -> Parsed<Refs<'a>> {
     Ok(match rest {
         ["sync"] => Refs::Sync,
         ["status"] => Refs::Status,

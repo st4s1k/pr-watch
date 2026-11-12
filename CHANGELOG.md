@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Fixed `prw writing check` flagging the colons of a JSON file
+
+- **Fixed** A review file saved as `.json` no longer fails the check on its `"key": "value"` colons. The check now reads
+  each string value of a `.json` file as its own text and skips the keys.
+- **Fixed** A real tell inside a value is still flagged, on the line of the value in the file.
+
 ## v1.374.23 · 2026-11-12
 
 ### Settings are read once into one typed value

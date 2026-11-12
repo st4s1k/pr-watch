@@ -5,6 +5,7 @@
 //! sentence is over the limit and no tell is left, 1 while one is, 2 when a file cannot be read.
 mod blocks;
 mod grade;
+mod json;
 mod plain;
 mod sentences;
 mod tells;
@@ -18,6 +19,9 @@ const AIM: usize = 8;
 
 /// The lines printed for one file, and whether a sentence is over the limit or an AI tell is left.
 pub fn report(path: &str, text: &str) -> (Vec<String>, bool) {
+    let prose = json::prose(path, text);
+    let text = prose.as_ref().map_or(text, |p| p.text.as_str());
+    let at = |line: usize| prose.as_ref().map_or(line, |p| p.file_line(line));
     let found = sentences::sentences(text);
     let long: Vec<_> = found
         .iter()
@@ -28,7 +32,11 @@ pub fn report(path: &str, text: &str) -> (Vec<String>, bool) {
         .iter()
         .map(|(line, words)| {
             let start = words.iter().take(8).cloned().collect::<Vec<_>>().join(" ");
-            format!("{path}:{line}: {} words, starting {start} …", words.len())
+            format!(
+                "{path}:{}: {} words, starting {start} …",
+                at(*line),
+                words.len()
+            )
         })
         .collect();
     let count = match long.len() {
@@ -43,7 +51,7 @@ pub fn report(path: &str, text: &str) -> (Vec<String>, bool) {
     lines.extend(
         tells
             .iter()
-            .map(|t| format!("{path}:{}: unslop {}: {}", t.line, t.id, t.what)),
+            .map(|t| format!("{path}:{}: unslop {}: {}", at(t.line), t.id, t.what)),
     );
     let found = match tells.len() {
         0 => String::new(),

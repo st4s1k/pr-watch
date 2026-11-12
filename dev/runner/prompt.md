@@ -25,6 +25,7 @@ and never start anything with run_in_background.
    a mockup into {TOOLS}/mockups/, commit nothing for it, and end with
    `WAITING <item title> · <the question, naming the mockup>`: the runner parks the item in dev/queue/parked/<lane>/
    with that question and goes on.
+   An item that touches `dashboard/` or `crates/features/pages/templates/` reads `{TOOLS}/specs/design-system.md` first.
 3. Build it yourself, the smallest build (an item is about 10 lines; an XL is split into parts, each its own item (a fold, an item with several content files, is built whole in one session, XL too)).
    Tests: the TESTS part of the RUNNER NOTE below (WORK.md's Tests section) is the rule; with no such part,
    read WORK.md's Tests section.

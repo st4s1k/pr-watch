@@ -106,7 +106,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side). PR Watch's tracked files
   keep no real names; a picture that shows a real word is refused. Output goes to `shots/` and `mockups/` (not in git).
 - `memory/`: Claude's memory notes for this project; Claude Code's own folder for them is a link here (`prw-dev run setup memory`).
-- `specs/`: the written-up specs; `notes/`: audits and plans; `DECISIONS.md` and `WORK.md` are at the repo's top.
+- `specs/`: the written-up specs; `specs/design-system.md` is the app's look rules, read before any mockup or build of the page; `notes/`: audits and plans; `DECISIONS.md` and `WORK.md` are at the repo's top.
 - Not in git: `state/` (what the runners write as they run: `queue.log` says each step), `sessions/` (each session's
   answer and logs), `inbox/`.
 - The queue is the folder `queue/<lane>/` (items `<id>.json` plus `queue/items/<id>.md`, written only by code:

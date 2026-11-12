@@ -89,6 +89,7 @@ mod leftovers_locks;
 mod leftovers_pull;
 mod leftovers_story;
 mod lock_by_hand;
+mod lookpage;
 mod maps_done;
 mod maps_look;
 mod merged_list;

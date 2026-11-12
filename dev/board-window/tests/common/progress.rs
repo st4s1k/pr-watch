@@ -178,6 +178,14 @@ impl Case {
     pub fn lines(&self, args: &[&str]) -> String {
         String::from_utf8(self.run(args).stdout).unwrap()
     }
+
+    /// The board's typed read of the case, made in this process with its stand-ins
+    pub fn read(&self) -> Value {
+        let at = Moment::made_up(self.path(), &source(&self.name));
+        let mut read = json!({});
+        overlay_at(&mut Kept::default(), self.path(), &at, &mut read);
+        read
+    }
 }
 
 /// The board's saved read: the day case (tests/progress/day) read in this process, the chart's numbers made in the zone the
@@ -186,10 +194,7 @@ pub fn saved() -> Value {
     static SAVED: OnceLock<Value> = OnceLock::new();
     SAVED
         .get_or_init(|| {
-            let case = Case::new("day");
-            let at = Moment::made_up(case.path(), &source("day"));
-            let mut read = json!({});
-            overlay_at(&mut Kept::default(), case.path(), &at, &mut read);
+            let mut read = Case::new("day").read();
             prw_dev::chart::fill_in(&mut read, &jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone"));
             read
         })

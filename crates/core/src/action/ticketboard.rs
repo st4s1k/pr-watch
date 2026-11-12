@@ -1,5 +1,5 @@
 //! The words of the ticket board's reader, `prw ticketboard <word>`, typed. Each is parsed once, by `Action::parse`.
-use super::{not_how, Parsed, Rest, Word};
+use super::{not_how, Parsed, Word};
 
 /// A word of the ticket board's reader.
 #[derive(Debug, PartialEq, Eq)]
@@ -11,7 +11,7 @@ pub enum Ticketboard<'a> {
 const USAGE: &str = "prw ticketboard probe <folder>";
 
 /// The words after `ticketboard`.
-pub(super) fn parse(rest: Rest<'_>) -> Parsed<Ticketboard<'_>> {
+pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Parsed<Ticketboard<'a>> {
     match rest {
         ["probe", folder] => Ok(Ticketboard::Probe(folder)),
         _ => Err(not_how(Word::Ticketboard, USAGE)),

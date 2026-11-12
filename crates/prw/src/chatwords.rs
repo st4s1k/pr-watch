@@ -1,10 +1,10 @@
 //! The words of a chat's session: `prw chat`, `prw sessions <chat> ...`, `prw ticket-draft` and `prw read`. They print
-//! the answer; the work is in prw-chat, prw-newticket and prw-reads. A `read` is parsed in prw-core (`Read`); the
-//! other three still parse their own call. The session is the one named in `PR_WATCH_BACKGROUND`, which PR Watch
-//! sets in every session it starts.
+//! the answer; the work is in prw-chat, prw-newticket and prw-reads. Each is parsed in prw-core (`ChatPost`, `CardTalk`,
+//! `TicketDraft`, `Read`). The session is the one named in `PR_WATCH_BACKGROUND`, which PR Watch sets in every
+//! session it starts.
 use std::path::Path;
 
-use prw_core::action::{Read, Word};
+use prw_core::action::{CardTalk, ChatPost, Parsed, Read, TicketDraft, Word};
 use prw_core::wire::{refused, usage, Args, Failure, Reply};
 use prw_core::{clock, paths, store};
 use prw_reads::{github, jira};
@@ -18,7 +18,7 @@ fn conn(state_dir: &Path) -> Result<store::Connection, Failure> {
 }
 
 /// `prw chat <id> say|ask|changed|working "<text>" ...`
-pub fn chat(state_dir: &Path, args: &Args, rest: &[&str]) -> Reply {
+pub fn chat(state_dir: &Path, args: &Args, said: Parsed<ChatPost>) -> Reply {
     let flags = prw_chat::words::Flags {
         file: args.flag("--file"),
         old: args.flag("--old"),
@@ -28,18 +28,19 @@ pub fn chat(state_dir: &Path, args: &Args, rest: &[&str]) -> Reply {
     };
     prw_chat::words::run(
         &mut conn(state_dir)?,
-        (rest, &flags),
+        said,
+        &flags,
         &session(),
         clock::now(),
     )
 }
 
 /// `prw sessions <chat> list | read <who> [--last <n>] | tell <who> "<text>"`
-pub fn sessions(state_dir: &Path, args: &Args, id: &str, rest: &[&str]) -> Reply {
+pub fn sessions(state_dir: &Path, said: CardTalk) -> Reply {
     prw_chat::card_words::run(
         state_dir,
         &mut conn(state_dir)?,
-        (id, rest, args.flag("--last")),
+        said,
         &session(),
         prw_newticket::card::of,
         clock::now(),
@@ -47,11 +48,11 @@ pub fn sessions(state_dir: &Path, args: &Args, id: &str, rest: &[&str]) -> Reply
 }
 
 /// `prw ticket-draft <chat> set|body|edit|needs|like|show ...`
-pub fn ticket_draft(state_dir: &Path, rest: &[&str]) -> Reply {
+pub fn ticket_draft(state_dir: &Path, said: Parsed<TicketDraft>) -> Reply {
     prw_newticket::words::run(
         state_dir,
         &mut conn(state_dir)?,
-        rest,
+        said,
         &session(),
         clock::now(),
     )

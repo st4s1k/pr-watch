@@ -2,12 +2,16 @@
 //! its own checks first: the db opens, a ticket you are on stops `step`, a review word names a repo it does not
 //! watch, a PR that is none and a missing session, and the judge looks only at its own session. Only then comes the
 //! line of a wrong shape. A word of the review's plan is a review word, and says its line last too. The working
-//! hours, the reference repos and the ticket board have no check of their own, so they say it at once. `prw` runs
-//! as a program.
+//! hours, the reference repos and the ticket board have no check of their own, so they say it at once. A word of a
+//! chat's session checks that its chat is open and its own, and a Ticket chat is asked about a word of the draft, before
+//! the line of a wrong shape. `prw` runs as a program.
 use crate::common;
 
+use common::chatworld::{open, open_started, serve_at};
 use common::reviewsworld;
-use common::World;
+use common::ticketworld::{say, setup, ticket, T0};
+use common::{wait, World};
+use serde_json::json;
 use testkit::Sandbox;
 
 const CONFIG: &str =
@@ -198,4 +202,119 @@ fn the_hours_the_reference_repos_and_the_ticket_board_say_the_line_of_a_wrong_sh
     // a time that is none is refused by the settings, not a wrong shape
     let run = s.prw(&["auto-review-hours", "on", "19:00"]);
     assert_eq!(run.code, 1, "{}", run.err);
+}
+
+const DRAFT_USAGE: &str = "usage: prw ticket-draft <chat> set <field>=<value>...";
+
+#[test]
+fn a_chat_word_checks_that_its_chat_is_open_before_the_line_of_a_wrong_shape() {
+    let s = Sandbox::new(common::PRW);
+    s.config(CONFIG);
+    for (words, line) in [
+        // a call in a count of words its word does not take says its line at once
+        (
+            &["chat"][..],
+            "usage: prw chat <id> say|ask|changed|working",
+        ),
+        (
+            &["chat", "0a1b2c3d", "say", "one", "two"],
+            "usage: prw chat <id> say|ask|changed|working",
+        ),
+        (&["ticket-draft", "0a1b2c3d"], DRAFT_USAGE),
+        // a chat that is not open is said before a kind that is no tool and before a word in a wrong shape
+        (
+            &["chat", "0a1b2c3d", "plan", "the plan"],
+            "chat 0a1b2c3d is not open",
+        ),
+        (
+            &["sessions", "0a1b2c3d", "stop"],
+            "chat 0a1b2c3d is not open",
+        ),
+        (
+            &["ticket-draft", "0a1b2c3d", "create"],
+            "chat 0a1b2c3d is not an open New ticket or Ticket chat",
+        ),
+    ] {
+        let run = s.prw(words);
+        assert_eq!(run.code, 2, "{words:?}: {}", run.err);
+        assert!(run.err.contains(line), "{words:?}: {}", run.err);
+    }
+}
+
+#[test]
+fn an_open_chat_says_the_line_of_a_wrong_shape_after_its_own_checks() {
+    const ONLY: &str = "the Ticket chat may only edit its own ticket and its subtasks";
+    const BODY: &str = "body takes the markdown in one quoted argument, or one file";
+    let (w, _jira) = setup(&[ticket("API-5131", "Add the void flag to orders")]);
+    let server = serve_at(&w, "chatwords", T0);
+    let own = open_started(&server, "Ticket", json!({"key": "API-5131"}));
+    assert!(
+        wait(|| w.session(&format!("{own}-chat")).is_some()),
+        "the chat's session"
+    );
+    let new = open(&server, "New ticket", json!({"about": "retry"}));
+    let (own_session, new_session) = (format!("{own}-chat"), format!("{new}-chat"));
+    let (mine, drafts, other) = (
+        own_session.as_str(),
+        new_session.as_str(),
+        "API-5131-orders-plan",
+    );
+    let refused = |session: &str, words: &[&str], line: &str| {
+        let run = say(&w, (session, "chatwords"), words);
+        assert_eq!(run.code, 2, "{words:?}: {}", run.err);
+        assert!(run.err.contains(line), "{words:?}: {}", run.err);
+    };
+    for (session, words, line) in [
+        (
+            mine,
+            &["chat", &own, "plan", "the plan"][..],
+            "plan is not a tool of this chat; its tools: say, ask, changed, working",
+        ),
+        (
+            mine,
+            &["sessions", &own, "stop"],
+            "usage: prw sessions <chat> list",
+        ),
+        (
+            mine,
+            &["sessions", &own, "read", "story", "--last", "many"],
+            "usage: prw sessions <chat> list",
+        ),
+        // a Ticket chat is asked about the word first: a ticket that is not its own, nothing being edited, a word
+        // it never says
+        (mine, &["ticket-draft", &own, "edit", "API-9", "more"], ONLY),
+        (mine, &["ticket-draft", &own, "show", "more"], ONLY),
+        (mine, &["ticket-draft", &own, "body"], ONLY),
+        (mine, &["ticket-draft", &own, "needs", "more"], ONLY),
+        // its own ticket with more words after it is the line of the wrong shape
+        (
+            mine,
+            &["ticket-draft", &own, "edit", "API-5131", "more"],
+            DRAFT_USAGE,
+        ),
+        // a New ticket chat says the line of each wrong shape
+        (drafts, &["ticket-draft", &new, "show", "more"], DRAFT_USAGE),
+        (
+            drafts,
+            &["ticket-draft", &new, "edit", "api-5131"],
+            DRAFT_USAGE,
+        ),
+        (drafts, &["ticket-draft", &new, "set"], DRAFT_USAGE),
+        (drafts, &["ticket-draft", &new, "create"], DRAFT_USAGE),
+        (drafts, &["ticket-draft", &new, "body"], BODY),
+        // a session that is not the chat's own is refused before the line of a wrong shape
+        (
+            other,
+            &["sessions", &own, "stop"],
+            "own session runs `prw sessions`",
+        ),
+        (
+            other,
+            &["ticket-draft", &new, "create"],
+            "own session runs `prw ticket-draft`",
+        ),
+    ] {
+        refused(session, words, line);
+    }
+    server.stop();
 }

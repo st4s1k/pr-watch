@@ -1,6 +1,6 @@
 //! The words of a ticket's own session, typed. Each is parsed once, by `Action::parse`. A call in a shape its word
 //! does not take parses into the family's usage line (`Parsed`).
-use super::{Parsed, Rest};
+use super::Parsed;
 use crate::wire::{usage, Failure};
 
 /// A word of a ticket's own session.
@@ -21,13 +21,13 @@ pub enum Ticket<'a> {
     Ask(&'a str),
     Unask {
         key: &'a str,
-        why: Rest<'a>,
+        why: &'a [&'a str],
     },
     Question(&'a str),
     Decided {
         key: &'a str,
         id: &'a str,
-        read: Rest<'a>,
+        read: &'a [&'a str],
     },
     Repo {
         key: &'a str,
@@ -56,8 +56,8 @@ pub(super) fn said(shape: Option<Ticket<'_>>) -> Parsed<Ticket<'_>> {
 
 /// A word that names its ticket and takes `shape` after it: a ticket with another shape after it is `Wrong`.
 pub(super) fn on_ticket<'a>(
-    rest: Rest<'a>,
-    shape: impl FnOnce(&'a str, Rest<'a>) -> Option<Ticket<'a>>,
+    rest: &'a [&'a str],
+    shape: impl FnOnce(&'a str, &'a [&'a str]) -> Option<Ticket<'a>>,
 ) -> Option<Ticket<'a>> {
     let (key, rest) = rest.split_first()?;
     Some(shape(key, rest).unwrap_or_else(|| Ticket::Wrong {
@@ -67,7 +67,7 @@ pub(super) fn on_ticket<'a>(
 }
 
 /// `unask <KEY> <why>`.
-pub(super) fn unask(rest: Rest<'_>) -> Option<Ticket<'_>> {
+pub(super) fn unask<'a>(rest: &'a [&'a str]) -> Option<Ticket<'a>> {
     match rest {
         [key, why @ ..] if !why.is_empty() => Some(Ticket::Unask { key, why }),
         _ => None,
@@ -75,7 +75,7 @@ pub(super) fn unask(rest: Rest<'_>) -> Option<Ticket<'_>> {
 }
 
 /// `decided <KEY> <id> <what it read>`.
-pub(super) fn decided(rest: Rest<'_>) -> Option<Ticket<'_>> {
+pub(super) fn decided<'a>(rest: &'a [&'a str]) -> Option<Ticket<'a>> {
     match rest {
         [key, id, read @ ..] if !read.is_empty() => Some(Ticket::Decided { key, id, read }),
         _ => None,
@@ -83,7 +83,7 @@ pub(super) fn decided(rest: Rest<'_>) -> Option<Ticket<'_>> {
 }
 
 /// `ticket-needed-done [<KEY>] <id>`.
-pub(super) fn needed_done(rest: Rest<'_>) -> Option<Ticket<'_>> {
+pub(super) fn needed_done<'a>(rest: &'a [&'a str]) -> Option<Ticket<'a>> {
     match rest {
         [key, id] => Some(Ticket::NeededDone { key: Some(key), id }),
         [id] => Some(Ticket::NeededDone { key: None, id }),
@@ -97,7 +97,7 @@ mod tests {
     use crate::action::Action;
     use crate::wire::Args;
 
-    fn parsed(words: Rest<'_>) -> Action<'_> {
+    fn parsed<'a>(words: &'a [&'a str]) -> Action<'a> {
         Action::parse(words, &Args::parse(&[]).expect("no flags")).expect("a word of prw")
     }
 

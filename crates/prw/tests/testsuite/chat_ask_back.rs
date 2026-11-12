@@ -132,3 +132,17 @@ fn a_session_with_no_open_ask_is_still_refused() {
     );
     server.stop();
 }
+
+#[test]
+fn a_told_session_that_says_a_kind_that_is_no_tool_is_refused_with_the_real_rule() {
+    let (w, server, id) = told("notool", true);
+    let refused = say(&w, (STORY, "notool"), &["chat", &id, "plan", "x"]);
+    assert_eq!(refused.code, 2, "{}", refused.out);
+    assert!(
+        format!("{}{}", refused.out, refused.err).contains(RULE),
+        "{} {}",
+        refused.out,
+        refused.err
+    );
+    server.stop();
+}

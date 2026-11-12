@@ -357,3 +357,29 @@ fn a_story_session_closes_its_own_ask_for_a_ticket_and_another_story_cannot() {
     );
     server.stop();
 }
+
+#[test]
+fn a_ticket_chat_that_edits_its_ticket_hears_the_line_of_a_wrong_show_and_a_wrong_body() {
+    let (w, _jira) = setup_new();
+    let server = serve_at(&w, "nt", T0);
+    let id = open_started(&server, "Ticket", json!({"key": "API-5121"}));
+    let session = format!("{id}-chat");
+    let run = |words: &[&str]| say(&w, (&session, "nt"), words);
+
+    assert_eq!(run(&["ticket-draft", &id, "edit", "API-5121"]).code, 0);
+    for (words, line) in [
+        (
+            &["ticket-draft", &id, "show", "more"][..],
+            "usage: prw ticket-draft <chat> set <field>=<value>...",
+        ),
+        (
+            &["ticket-draft", &id, "body", "one", "two"],
+            "body takes the markdown in one quoted argument, or one file",
+        ),
+    ] {
+        let wrong = run(words);
+        assert_eq!(wrong.code, 2, "{words:?}: {}", wrong.err);
+        assert!(wrong.err.contains(line), "{words:?}: {}", wrong.err);
+    }
+    server.stop();
+}

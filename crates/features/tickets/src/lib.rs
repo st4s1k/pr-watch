@@ -37,6 +37,7 @@ mod moves;
 mod mysession;
 mod order;
 mod others;
+mod owndone;
 mod parts;
 mod path;
 mod pick;

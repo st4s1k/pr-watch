@@ -1,7 +1,7 @@
 //! A ticket's step, moved by the check. Each check sends every ticket its whole picture (its PRs' kept states, Jira's
 //! status, its subtasks), and the step table picks the move: the last PR merged is finishing, every PR closed is over,
-//! Jira Done with no PR open is done, a reassignment is Not yours, and a subtask that waited for a sibling goes to plan
-//! once the sibling is done or over. A ticket's session stays open while its PR is open; moving to finishing tells it
+//! Jira Done with no PR open is done, a reassignment is Not yours, an own task with an open PR of yours is given back
+//! (`owndone`), and a subtask that waited for a sibling goes to plan once the sibling is done or over. A ticket's session stays open while its PR is open; moving to finishing tells it
 //! to finish (a session that ended is taken up again with its memory), and `stay.rs` ends it once the merge is old
 //! enough. Nothing here writes to Jira or GitHub.
 use std::path::Path;
@@ -136,8 +136,8 @@ fn pass(
     lines
 }
 
-/// The check's turn: every ticket of the read is sent its picture, then the sessions of the merged tickets that
-/// stayed open long enough end.
+/// The check's turn: the own tasks with an open PR of yours end, every ticket of the read is sent its picture, then
+/// the sessions of the merged tickets that stayed open long enough end.
 pub fn follow(
     state_dir: &Path,
     reg: &Registry,
@@ -146,7 +146,14 @@ pub fn follow(
     now: i64,
 ) -> Vec<String> {
     let rows = read::all(data);
-    let mut lines = pass(conn, reg, state_dir, &rows, false, now);
+    let mut lines = crate::owndone::OwnDone {
+        state_dir,
+        reg,
+        rows: &rows,
+        now,
+    }
+    .run(conn);
+    lines.extend(pass(conn, reg, state_dir, &rows, false, now));
     lines.extend(pass(conn, reg, state_dir, &rows, true, now));
     lines.extend(crate::stay::run(conn, state_dir, &rows, now));
     lines.extend(crate::autofix::switches(conn, state_dir));

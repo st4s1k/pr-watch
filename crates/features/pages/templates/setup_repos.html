@@ -18,7 +18,7 @@
       hx-get="/setup/search?t={{ token }}" hx-trigger="input changed delay:250ms, search" hx-include="#first-run" hx-target="#found"></div>
     <div class="picker" id="found"></div>
     <div class="addrow"><label class="sr" for="add">Add a repo</label><input type="text" id="add" name="add" placeholder="owner/name (not in your list)" autocomplete="off">
-      <button type="button" hx-post="/setup/add?t={{ token }}" hx-include="#first-run" hx-target="#addresult">Add</button></div>
+      <button type="button" hx-post="/setup/add?t={{ token }}" hx-include="#first-run" hx-target="#addresult" hx-disabled-elt="this">Add</button></div>
     <div id="addresult" class="err"></div>
     <div class="opt{% if not claude %} dim{% endif %}">
       <label class="switch{% if not claude %} dim{% endif %}"><input type="checkbox" name="review"{% if review %} checked{% endif %}{% if not claude %} disabled{% endif %}><span class="track"></span><span class="sr">Automatic review</span></label>

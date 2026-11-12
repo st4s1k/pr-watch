@@ -85,6 +85,31 @@ struct Run {
 
 type Fields = Vec<(String, String)>;
 
+impl Run {
+    /// How often the team preset picked on screen 2 checks, in seconds; none without a preset or its interval.
+    fn preset_interval(&self, fields: &Fields) -> Option<u64> {
+        one(fields, "preset")
+            .and_then(|title| team::find(&self.pages.state_dir, &self.setup.presets, title))
+            .and_then(|preset| preset["check_interval"].as_u64())
+    }
+
+    /// Several parts in one answer: htmx swaps the first into its target and the others by their own ids.
+    fn joined(&self, names: &[&str], context: &Value) -> Response {
+        let parts: Result<Vec<String>, String> = names
+            .iter()
+            .map(|name| self.pages.render(name, context))
+            .collect();
+        match parts {
+            Ok(parts) => (
+                [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+                parts.concat(),
+            )
+                .into_response(),
+            Err(said) => (StatusCode::INTERNAL_SERVER_ERROR, said).into_response(),
+        }
+    }
+}
+
 fn one<'a>(fields: &'a Fields, name: &str) -> Option<&'a str> {
     fields
         .iter()
@@ -182,12 +207,13 @@ fn before_context(run: &Run, host: &str, problem: Option<(String, String)>) -> V
     })
 }
 
-fn every(seconds: u64) -> String {
+/// How the checks run, for the line under Start watching: "checks every 1 min", or by hand.
+fn checks(seconds: u64) -> String {
     match seconds {
-        0 => "hand (Manual)".into(),
-        n if n % 3600 == 0 => format!("{} h", n / 3600),
-        n if n % 60 == 0 => format!("{} min", n / 60),
-        n => format!("{n} s"),
+        0 => "checks by hand (Manual)".into(),
+        n if n % 3600 == 0 => format!("checks every {} h", n / 3600),
+        n if n % 60 == 0 => format!("checks every {} min", n / 60),
+        n => format!("checks every {n} s"),
     }
 }
 
@@ -199,7 +225,7 @@ fn summary_context(run: &Run, count: usize, interval: Option<u64>) -> Value {
         .unwrap_or(60);
     json!({
         "count": format!("{count} repo{}", if count == 1 { "" } else { "s" }),
-        "every": every(seconds), "notifications": settings::notifications_on(state_dir),
+        "checks": checks(seconds), "notifications": settings::notifications_on(state_dir),
     })
 }
 
@@ -482,31 +508,21 @@ async fn use_team(State(run): State<Run>, Form(form): Form<Fields>) -> Response 
     let Some(context) = found else {
         return (StatusCode::NOT_FOUND, "No such team.").into_response();
     };
-    let parts =
-        ["setup_picklist.html", "setup_note.html"].map(|name| run.pages.render(name, &context));
-    match parts {
-        [Ok(list), Ok(note)] => (
-            [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
-            format!("{list}{note}"),
-        )
-            .into_response(),
-        [Err(said), _] | [_, Err(said)] => {
-            (StatusCode::INTERNAL_SERVER_ERROR, said).into_response()
-        }
-    }
+    run.joined(&["setup_picklist.html", "setup_note.html"], &context)
 }
 
 /// The search: every repo you can see that has the words in its name, by owner. What was ticked from an earlier search
-/// stays, at the top.
+/// stays, at the top. Words that match no repo are said back (`missed`), with how to add the repo.
 async fn search(State(run): State<Run>, Query(query): Query<Fields>) -> Response {
     let host = host_of(&run, one(&query, "host"));
-    let words = one(&query, "q").unwrap_or_default().to_lowercase();
+    let typed = one(&query, "q").unwrap_or_default().trim().to_string();
+    let words = typed.to_lowercase();
     let (ticked, listed) = (all(&query, "repo"), all(&query, "shown"));
     let found = blocking(move || repos::seen_kept(&host)).await;
     let Some(found) = found else {
         return broken();
     };
-    let mut context = json!({"groups": [], "error": null});
+    let mut context = json!({"groups": [], "error": null, "missed": null});
     match found {
         Err(why) => context["error"] = json!(why),
         Ok(list) => {
@@ -526,6 +542,9 @@ async fn search(State(run): State<Run>, Query(query): Query<Fields>) -> Response
                     false,
                 ));
                 placed.push(&one.repo);
+            }
+            if placed.is_empty() && !typed.is_empty() {
+                context["missed"] = json!(typed);
             }
             let kept: Vec<Value> = ticked
                 .iter()
@@ -547,7 +566,8 @@ async fn search(State(run): State<Run>, Query(query): Query<Fields>) -> Response
     run.pages.html("setup_found.html", context)
 }
 
-/// Add: a repo by name, when gh can read it, ticked at the end of the list; else gh's reason.
+/// Add: a repo by name, when gh can read it, ticked at the end of the list and counted in the line under Start
+/// watching; else gh's reason. A repo the list already holds is refused before gh is asked.
 async fn add(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
     let host = host_of(&run, one(&form, "host"));
     let repo = one(&form, "add").unwrap_or_default().trim().to_string();
@@ -560,28 +580,40 @@ async fn add(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
     let named = repo
         .split_once('/')
         .is_some_and(|(owner, name)| fits(owner) && fits(name));
+    let listed = [all(&form, "shown"), all(&form, "repo")]
+        .concat()
+        .iter()
+        .any(|held| held.eq_ignore_ascii_case(&repo));
     let asked = repo.clone();
-    let why = if named {
+    let why = if !named {
+        Some("Name it as owner/name.".to_string())
+    } else if listed {
+        Some(format!("{repo} is already in the list above."))
+    } else {
         blocking(move || repos::unreadable(&host, &asked))
             .await
             .flatten()
-    } else {
-        Some("Name it as owner/name.".to_string())
     };
-    let context = match why {
-        Some(why) => json!({"error": why, "row": Value::Null}),
-        None => json!({"error": null, "row": row(&repo, true, false, "", true)}),
-    };
-    run.pages.html("setup_added.html", context)
+    if let Some(why) = why {
+        return run.pages.html(
+            "setup_added.html",
+            json!({"error": why, "row": Value::Null}),
+        );
+    }
+    let mut context = summary_context(
+        &run,
+        all(&form, "repo").len() + 1,
+        run.preset_interval(&form),
+    );
+    context["error"] = Value::Null;
+    context["row"] = row(&repo, true, false, "", true);
+    run.joined(&["setup_added.html", "setup_note.html"], &context)
 }
 
 async fn summary(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
-    let interval = one(&form, "preset")
-        .and_then(|title| team::find(&run.pages.state_dir, &run.setup.presets, title))
-        .and_then(|preset| preset["check_interval"].as_u64());
     run.pages.html(
         "setup_summary.html",
-        summary_context(&run, all(&form, "repo").len(), interval),
+        summary_context(&run, all(&form, "repo").len(), run.preset_interval(&form)),
     )
 }
 

@@ -120,7 +120,7 @@ pub const SECTIONS: [Section; 14] = [
     section!(
         "advanced",
         "Advanced",
-        "Nobody needs these day to day.",
+        "For a copy of PR Watch run from a git clone. Nobody needs it day to day.",
         "advanced"
     ),
 ];

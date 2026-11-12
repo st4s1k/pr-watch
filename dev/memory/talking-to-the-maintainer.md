@@ -75,3 +75,7 @@ A credit's total or balance not read from its source this turn is unknown. Point
 A look complaint names one spot, not every case. Before cutting a line or a part, ask which state the picture shows (open or shut, one row or all).
 
 **Why:** 2026-11-10, "don't show separating horizontal lines below the expanded spoiler" meant only the T under an open group. The dig and I offered to cut every line.
+
+Never label a line "Weaker:". Say "The downside of my pick:" and then the cost in one plain sentence with its case.
+
+**Why:** the maintainer, 2026-11-12 12:40, "I don't understand Weaker". The word is the ux-check skill's own label, and it means nothing outside that table.

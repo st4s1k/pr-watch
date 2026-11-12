@@ -40,14 +40,14 @@ login):
   origin/main (both are `board-window/src/cmds/sonar.rs` and `sonarscan.rs`) with the scanner on the Mac (`@sonar/scan` through npx): the Docker image is amd64 only and its emulated Node died in the
   JavaScript/TypeScript part. Exit 3 means Docker or the server is down.
 - The maintainer, 2026-10-24: "would be nice to ship releases without sonar issues", picked "Clean as you code": a
-  build runs `run-queue.sh sonar-check` before its commit; the tests job scans origin/main after each run, and the
+  build runs `run-queue.sh sonar-check` (`board-window/src/cmds/sonarcheck.rs`) before its commit; the tests job scans origin/main after each run, and the
   maintainer, 2026-10-24: "run sonar before every release". The first scan sets the baseline (`state/sonar-seen.json`);
   later, new reliability or security issues become one S · bug item per lane. Docker down is "skipped", never a failure.
 
 - Linux tests (the maintainer, 2026-10-31): `run-queue.sh linux-test <folder>` is the one way a session tests on Linux.
-  `runner/ts/linuxtest.ts` owns the container `prw-linux-test-<lane>` (image `prw-linux-test:1`, Rust inside, built once),
+  `board-window/src/cmds/linuxtest.rs` owns the container `prw-linux-test-<lane>` (image `prw-linux-test:1`, Rust inside, built once),
   runs `cargo nextest run` and `cargo test --doc` of the folder's Rust workspace with `--rm` and a 30 minute limit, and removes it on every way out, a stop
-  signal too. The screen guard refuses a session's own `docker run`.
+  signal too. Each docker call runs under a time limit (`limited.rs`). The screen guard refuses a session's own `docker run`.
 
 The Refactor lane's finder pass: once a day the watchdog starts `run-queue.sh refactor-find` (tmux `pr-watch-finder`, `runner/ts/finder.ts`). With
 no Refactor item queued, it queues up to 3 items from the worst measures (clippy pedantic lints, biggest files), each with its gain
@@ -379,7 +379,7 @@ again from scratch. Kept: the queues, the inbox, the logs, the branches. Never t
 The maintainer, 2026-10-29: "yes to all four"; 2026-11-08: "rename the rust queue to Improvements how we planned" (DECISIONS "The Refactor lane makes the code better and changes no behaviour"). The fifth runner (tmux `pr-watch-refactor`) is the bug runner's loop on
 `dev/queue/refactor/`; each item makes the Rust code faster, simpler or closer to Rust's idiom and changes no behaviour, and names its gain as a number. The port's items went to the app and bugs lanes, which build Rust the same way (the cargo check, the rebase, the release). A commit that touches
 `crates/` ships only when cargo fmt, clippy and test pass on this Mac (`board-window/src/ship/cargo.rs`); the three systems run once a day
-on main's head, never before a ship (above). Its test steps, the devboard's window tests and `linux-test` take one lock on this Mac (`~/.cargo/prw-test.lock`): one full cargo test run at a time; a wait is said in queue.log and the check's log with who holds it and since when.
+on main's head, never before a ship (above). Its test steps, the devboard's window tests and `linux-test` (`board-window/src/cmds/linuxtest.rs`) take one lock on this Mac (`~/.cargo/prw-test.lock`): one full cargo test run at a time; a wait is said in queue.log and the check's log with who holds it and since when.
 
 Two builders (2026-11-04; the maintainer, 2026-11-03: "go with A"): `pr-watch-refactor` (folders `refactor`, `refactor-fix`) and
 `pr-watch-refactor-2` (`refactor-2`, `refactor-2-fix`; queue.log lines `[refactor 2] `) build the next free item each. `state/builders-refactor.json`

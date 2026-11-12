@@ -3,7 +3,7 @@
 // `prw-dev run push` (push.rs, the doctor's push; an item's mark is mark.rs), all under the ship lock (hold.rs), a check and a
 // release held while a ticket session waits for the Mac (macwait.rs). The checks: syntax.rs, cargo.rs, covered.rs; a tests
 // batch: each.rs. The fix session is a process of its own (`prw-dev run session`, started by shipworld.rs). The build loop
-// (loops/) parks and retries through park.rs; node's replay part and its jobs still use hold.ts and macwait.ts: change both or
+// (loops/) parks and retries through park.rs; node's parts `ready` and `hold` still use hold.ts and macwait.ts: change both or
 // neither. The world comes in as a `World` (a ship's as a `ShipWorld`); the real one is world.rs and shipworld.rs.
 pub mod cargo;
 pub mod covered;
@@ -14,6 +14,8 @@ pub mod macwait;
 pub mod mark;
 pub mod park;
 pub mod push;
+pub mod rebase;
+pub mod rebaseworld;
 pub mod release;
 #[allow(clippy::module_inception)] // the ship itself, among the shipping's files
 pub mod ship;

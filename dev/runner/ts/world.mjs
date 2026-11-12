@@ -1,7 +1,7 @@
 // The runner's world as its parts in TypeScript see it, read and written for real: its folders, its files, its
-// queue.log line and git. The waits' world: waitsworld.mjs; a Claude session's: sessionworld.mjs; the shipping's:
-// shipworld.mjs. The runners' loops', the groom's, the docs sweep's, the tests job's and the errors loop's are Rust's
-// (board-window/src/loops/, cmds/groomrun.rs, docsweep/sweep.rs, testsjob/, errors/).
+// queue.log line and git. The waits' world: waitsworld.mjs. A Claude session's, the shipping's, the runners' loops', the groom's,
+// the docs sweep's, the tests job's and the errors loop's are Rust's (board-window/src/session/, ship/, loops/, cmds/groomrun.rs,
+// docsweep/sweep.rs, testsjob/, errors/).
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'

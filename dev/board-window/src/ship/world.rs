@@ -1,12 +1,14 @@
 // The shipping's world, read and written for real (it was the park, release and push parts of runner/ts/shipworld.mjs, with
 // macworld.mjs's `macWaits` and prw.ts's `readOf`; the ship's own checks and its fix session are shipworld.rs): git in the
 // clone, the ship lock state/.ship.lock, the queue folder, bin/release.sh in the work folder `release`, a replay over main in
-// the work folder `ship` or onto a fixed item in a build folder (git's rebase with the merge drivers; a clash goes to node's
-// `replay` part, which starts the session), the item in flight (state/shipping-<folder>.json), PR Watch's own word for the
-// sessions that wait (`prw mac-waits --json`, never its files or code).
+// the work folder `ship` or onto a fixed item in a build folder (rebase.rs, its world rebaseworld.rs; a clash's short session
+// runs in this process), the item in flight (state/shipping-<folder>.json), PR Watch's own word for the sessions that wait
+// (`prw mac-waits --json`, never its files or code).
 use super::hold::{hold, note_of, LockWorld, Step};
 use super::macwait::{waits_of, MacWait};
 use super::mark::Flight;
+use super::rebase;
+use super::rebaseworld::Clash;
 use super::release::{keep_failed, ships};
 use super::{short, Lane, World, MAIN};
 use crate::cmds::{files, lanemark, queuedir};
@@ -16,6 +18,9 @@ use crate::queue::pair::{md_of, read_item, rel_of};
 use crate::queue::text::{slug_of, text_of};
 use crate::queue::{now, Queue};
 use crate::reader::testsjob::newest_release;
+use crate::session::cmd::start_as;
+use crate::session::world::Flags;
+use crate::session::{End, Opts};
 use regex::Regex;
 use serde_json::Value;
 use std::fs;
@@ -60,6 +65,11 @@ pub(crate) fn own_env(command: &mut Command) {
 /// Who moves an item in the queue's own line, for a ship and a doctor's push
 pub(crate) const BY_RUNNER: &str = "the runner";
 
+/// This command's queue moves are said as the runner's (QUEUE_BY is `BY_RUNNER`)
+pub(super) fn runner_named() -> bool {
+    std::env::var("QUEUE_BY").is_ok_and(|by| by == BY_RUNNER)
+}
+
 /// The queue's line says the runner moved the item (as node's push did), so a part's new words go in while its item still reads
 /// as building. Set for this command's own queue moves, unless its caller named another
 pub(super) fn by_runner() {
@@ -78,6 +88,20 @@ pub(crate) fn as_runner<T>(f: impl FnOnce() -> T) -> T {
     let went = f();
     if ours {
         std::env::remove_var("QUEUE_BY");
+    }
+    went
+}
+
+/// `f` run as no runner: a session started in this process is none, so the QUEUE_BY this command set for its own queue moves
+/// does not reach it
+fn as_no_runner<T>(f: impl FnOnce() -> T) -> T {
+    let ours = runner_named();
+    if ours {
+        std::env::remove_var("QUEUE_BY");
+    }
+    let went = f();
+    if ours {
+        std::env::set_var("QUEUE_BY", BY_RUNNER);
     }
     went
 }
@@ -188,7 +212,7 @@ impl Real {
     }
 
     /// That git in the clone, said as `quiet_git` says it
-    fn quiet(&self, args: &[&str]) -> bool {
+    pub(super) fn quiet(&self, args: &[&str]) -> bool {
         quiet_git(&self.q, &self.q.repo, args, self.loud)
     }
 
@@ -222,7 +246,7 @@ impl Real {
     pub(crate) fn node_part(&self, words: &[&str]) -> Command {
         let mut part = Command::new(node::find().unwrap_or_else(|| "node".into()));
         part.arg("--no-warnings").arg(self.q.tools.join("runner/ts/cli.mjs")).args(words).env("PR_WATCH_TOOLS", &self.q.tools);
-        if std::env::var("QUEUE_BY").is_ok_and(|by| by == BY_RUNNER) {
+        if runner_named() {
             part.env_remove("QUEUE_BY");
         }
         part
@@ -247,42 +271,29 @@ impl Real {
         ship
     }
 
-    /// A replay git's rebase could not make, settled by node's part (`cli.mjs replay`): rebase-resolve.sh for docs pictures, else
-    /// a short Claude session (the session code is node's until its slice). `held`: our ship lock is named as HELD, so its session
-    /// does not wait for it. No time limit. The new sha, "" when it could not
-    fn settle(&self, dir: &Path, sha: &str, onto: &str, from: &str, held: bool) -> String {
-        let mut part = self.node_part(&["replay", &dir.display().to_string(), sha, onto, from]);
-        part.stdin(Stdio::null()).stderr(Stdio::inherit());
-        if held {
-            part.env("HELD", self.state(LOCK));
-        }
-        let Ok(ran) = part.output() else { return String::new() };
-        let said = String::from_utf8_lossy(&ran.stdout);
-        if self.loud {
-            print!("{said}"); // what node said, once it ended: its answer is the last line
-        }
-        let last = said.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("");
-        if ran.status.success() { last.to_string() } else { String::new() }
+    /// `sha`'s commits after `from` ("": those not on `onto`) replayed onto `onto` in `dir`, checked out there (rebase.rs's
+    /// `replay`): git's rebase with the merge drivers, the docs pictures settled; any other clash gets one short session in the
+    /// fix folder, which `session` runs (its task and label). The new sha, "" when it could not
+    pub fn replay_with(&mut self, dir: &Path, sha: &str, onto: &str, from: &str, session: &mut dyn FnMut(&str, &str) -> End) -> String {
+        rebase::replay(&mut Clash { w: self, session }, dir, sha, onto, from)
     }
 
-    /// `sha`'s commits after `from` ("": those not on `onto`) replayed onto `onto` in `dir`, checked out there: git's rebase
-    /// with the merge drivers; when it stops, node's part. `held`: this process holds the ship lock. The new sha, "" when it
-    /// could not
-    pub(crate) fn replay_in(&self, dir: &Path, sha: &str, onto: &str, from: &str, held: bool) -> String {
-        let with = drivers(&self.q.tools);
-        let moved: &[&str] = if from.is_empty() { &[onto] } else { &["--onto", onto, from] };
-        let rebase: Vec<&str> = with.iter().map(String::as_str).chain(["rebase", "-q"]).chain(moved.iter().copied()).collect();
-        if self.q.run(dir, &["checkout", "-q", "--detach", sha], "").ok() && self.q.run(dir, &rebase, "").ok() {
-            return self.q.run(dir, &["rev-parse", "HEAD"], "").stdout.trim().to_string();
-        }
-        self.q.run(dir, &["rebase", "--abort"], "");
-        self.settle(dir, sha, onto, from, held)
+    /// What a clash's session is told of its caller. `held`: this process holds the ship lock, so the session does not wait for
+    /// it and no runner's own Pause holds it
+    fn clash_flags(&self, held: bool) -> Flags {
+        Flags { held: held.then(|| self.state(LOCK).display().to_string()), ..Flags::default() }
+    }
+
+    /// The same with a real session in the clone, in this process. `held`: this process holds the ship lock. No time limit
+    pub(crate) fn replay_in(&mut self, dir: &Path, sha: &str, onto: &str, from: &str, held: bool) -> String {
+        let (tools, repo, flags) = (self.q.tools.clone(), self.q.repo.clone(), self.clash_flags(held));
+        let mut session = |task: &str, label: &str| as_no_runner(|| start_as(&tools, &repo, task, label, Opts::default(), flags.clone()));
+        self.replay_with(dir, sha, onto, from, &mut session)
     }
 }
 
 /// The merge drivers a replay picks with: CHANGELOG.md and the test ratchet merge by themselves, docs pictures keep main's
-/// (runner/changelog.attributes; the drivers are cmds/mergedrivers.rs). Twin of `drivers` in runner/ts/shipworld.mjs: change both
-/// or neither
+/// (runner/changelog.attributes; the drivers are cmds/mergedrivers.rs)
 pub fn drivers(tools: &Path) -> Vec<String> {
     let t = tools.display();
     let pairs = [
@@ -488,5 +499,26 @@ impl World for Real {
                 "the queue folder did not take it (see queue.log)".to_string()
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_session_in_this_process_is_no_runner_and_the_name_comes_back() {
+        std::env::set_var("QUEUE_BY", BY_RUNNER); // this test's process only (nextest: one each)
+        assert_eq!(as_no_runner(|| std::env::var("QUEUE_BY").ok()), None);
+        assert!(runner_named(), "the ship's own queue moves after the replay are the runner's again");
+        std::env::set_var("QUEUE_BY", "the groom"); // another's name is not ours to take off
+        assert_eq!(as_no_runner(|| std::env::var("QUEUE_BY").ok()).as_deref(), Some("the groom"));
+    }
+
+    #[test]
+    fn a_clash_under_the_ship_lock_names_that_lock_to_its_session() {
+        let w = Real::on(Queue::at(Path::new("/t/dev")), Lane::of("", "", "", "")); // a made-up folder: nothing is read there
+        assert_eq!(w.clash_flags(true).held.as_deref(), Some("/t/dev/state/.ship.lock"));
+        assert_eq!(w.clash_flags(false).held, None); // the build loop's replay: the lock its own caller holds, if any (HELD)
     }
 }

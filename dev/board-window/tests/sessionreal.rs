@@ -13,8 +13,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 /// A stand-in for claude: its words, its folder, the pid file that names it and its environment kept in $OUT, then Claude
-/// Code's stream with a result line, and one line on stderr
+/// Code's stream with a result line, and one line on stderr. As the messenger (a word to the dev chat) it keeps its task in
+/// $OUT/tell and says SENT
 const CLAUDE: &str = r#"#!/bin/sh
+case "$2" in "You are pr-watch's messenger"*) printf '%s\n' "$2" >> "$OUT/tell"; echo SENT; exit 0 ;; esac
 printf '%s\n' "$@" > "$OUT/args"
 pwd > "$OUT/cwd"
 for look in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
@@ -28,11 +30,9 @@ echo '{"type":"result","result":"READY - build","session_id":"s1"}'
 echo "a warning" >&2
 "#;
 
-/// A stand-in for node: it says it runs .ts files, keeps its words in $OUT, and hands `cli.mjs live` to the real program; a
-/// `cli.mjs tell` is kept in $OUT/tell
+/// A stand-in for node: it says it runs .ts files, keeps its words in $OUT, and hands `cli.mjs live` to the real program
 const NODE: &str = r#"#!/bin/sh
 if [ "$1" = -p ]; then echo strip; exit 0; fi
-if [ "$3" = tell ]; then echo "$4: $5" >> "$OUT/tell"; exit 0; fi
 printf '%s\n' "$@" > "$OUT/node"
 exec "$PRW_DEV" run live "$4" "$5"
 "#;
@@ -64,7 +64,8 @@ fn program(path: &Path, text: &str) {
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-/// A temp tools folder with its charter and a green health check, a folder for the session, and the stand-ins
+/// A temp tools folder with its charter and a green health check, a folder for the session, the stand-ins, and the dev chat's
+/// record in the home's Claude folder: a live session in the clone (this test's own pid)
 fn home(name: &str) -> Home {
     let top = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("sessionreal-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&top);
@@ -82,6 +83,9 @@ fn home(name: &str) -> Home {
     program(&h.top.join("bin/node"), NODE);
     program(&h.top.join("bin/security"), SECURITY);
     program(&h.top.join("bin/agy"), AGY);
+    let record = serde_json::json!({"pid": std::process::id(), "name": "a-topic", "cwd": h.repo, "messagingSocketPath": "/t/dev.sock", "updatedAt": 1});
+    fs::create_dir_all(h.top.join(".claude/sessions")).unwrap();
+    fs::write(h.top.join(".claude/sessions/1.json"), record.to_string()).unwrap();
     h
 }
 
@@ -97,7 +101,7 @@ impl Home {
         program.arg("run").args(words).env("PATH", format!("{}:/usr/bin:/bin", self.top.join("bin").display()));
         program.env("HOME", &self.top).env("PR_WATCH_TOOLS", &self.tools).env("PR_WATCH_REPO", &self.repo).env("PR_WATCH_WORK", self.top.join("work"));
         program.env("OUT", &self.out).env("TOOLS_DIR", &self.tools).env("PRW_DEV", env!("CARGO_BIN_EXE_prw-dev"));
-        for name in ["LANE", "BUILDER", "WHO", "HELD", "QUEUE_BY", "ANTHROPIC_API_KEY"] {
+        for name in ["LANE", "BUILDER", "WHO", "HELD", "QUEUE_BY", "ANTHROPIC_API_KEY", "CLAUDE_CONFIG_DIR"] {
             program.env_remove(name);
         }
         program.envs(more.iter().copied());
@@ -243,8 +247,11 @@ fn a_refusal_on_antigravity_rests_each_pool_tells_the_dev_chat_and_goes_on_as_cl
         assert!(log.contains(said), "{said}: {log}");
     }
     assert!(!log.contains("cut off"), "{log}");
-    let told: Vec<String> = h.out("tell").lines().map(String::from).collect();
-    assert!(told.len() == 2 && told[0].starts_with("pr-watch-dev: Antigravity's Claude models refused: back to it ") && told[1].starts_with("pr-watch-dev: Antigravity's Argon refused: back to it "), "{told:?}");
+    // each message went to the dev chat's own socket, between the messenger's two lines of dashes
+    let told = h.out("tell");
+    let sent: Vec<&str> = told.lines().filter(|line| line.contains(" refused: back to it ")).collect();
+    assert!(sent.len() == 2 && sent[0].starts_with("Antigravity's Claude models refused: back to it ") && sent[1].starts_with("Antigravity's Argon refused: back to it "), "{told}");
+    assert_eq!(told.matches("SendMessage to \"uds:/t/dev.sock\" (the Claude session pr-watch-dev)").count(), 2, "{told}");
     let source = fs::read_dir(h.tools.join("sessions")).unwrap().flatten().map(|file| file.path()).filter(|path| path.extension().is_some_and(|ext| ext == "source"));
     let mut sources: Vec<String> = source.map(|path| fs::read_to_string(path).unwrap()).collect();
     sources.sort();

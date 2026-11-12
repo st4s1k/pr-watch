@@ -122,8 +122,13 @@ fn keep_claim(
     let rows = read::kept(conn);
     let rows = read::all(&rows);
     let steps = Ticket::with_steps(conn, &rows);
-    for ticket in reached.iter().filter_map(|one| steps.get(one)) {
-        // a step that has no way to Not yours (done, over, stopped) stays as it is
+    // only a step the table gives a way to Not yours is sent the claim: Done, over or Stopped gets no move, so the
+    // door has nothing to refuse and park
+    let at_work = reached
+        .iter()
+        .filter_map(|one| steps.get(one))
+        .filter(|ticket| ticket.takes(reg, StepEvent::Claimed, BY));
+    for ticket in at_work {
         let why = match own {
             Some(why) => format!("{key} is your own task: {why}"),
             None => format!("you claimed {key}"),

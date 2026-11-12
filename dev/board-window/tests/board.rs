@@ -167,6 +167,11 @@ fn every_card_is_drawn_in_reading_order() {
             "no {lane} lane"
         );
     }
+    let queues = h.get_by_label("fold Queues").rect().min.x;
+    for lane in LANES {
+        let x = h.get_by_label(&format!("fold {lane}")).rect().min.x;
+        assert!((x - queues - 20.0).abs() < 0.5, "{lane} is not one step in under Queues: {x} vs {queues}");
+    }
     assert!(
         h.query_by_label("Builds wait for room").is_some(),
         "no callout for the gate's hold"

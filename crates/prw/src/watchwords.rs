@@ -1,8 +1,10 @@
 //! `prw watch log|note|tell|close|resume <session>`: the words of the judge PR Watch wakes for a stuck session. It reads
 //! the session's watch log (`log`), then asks for one move; the app makes it (prw-sessions' `judge`). A session that
-//! is closed here sends its PR or its ticket's step to Your call, where both crates are in reach.
+//! is closed here sends its PR or its ticket's step to Your call, where both crates are in reach. The call is parsed
+//! in prw-core (`Watch`).
 use std::path::Path;
 
+use prw_core::action::{Parsed, Watch, WatchMove};
 use prw_core::session::Kind;
 use prw_core::wire::{usage, Reply};
 use prw_core::{clock, door, paths, store};
@@ -10,9 +12,6 @@ use prw_pr::engine::PR;
 use prw_sessions::judge::{Judge, Resumed};
 use prw_sessions::record::Record;
 use prw_tickets::STEP_TABLE;
-
-const USAGE: &str =
-    "prw watch log <session>, prw watch note|tell|close <session> \"<text>\", prw watch resume <session>";
 
 /// The state folder and the connection of one `prw watch` word.
 struct Words<'a> {
@@ -58,22 +57,22 @@ impl Words<'_> {
         }
     }
 
-    fn run(&mut self, rest: &[&str]) -> Reply {
+    /// A call in a wrong shape says its line once the judge is checked against the session it names.
+    fn run(&mut self, said: Parsed<Watch>) -> Reply {
         let now = clock::now();
-        if let [_, id, ..] = rest {
-            self.judges(id)?;
-        }
-        match rest {
-            ["log", id] => self.judge().log_text(id).map_err(usage),
-            ["note", id, why @ ..] if !why.is_empty() => {
+        let Watch { id, asks } = said?;
+        self.judges(id)?;
+        match asks? {
+            WatchMove::Log => self.judge().log_text(id).map_err(usage),
+            WatchMove::Note(why) => {
                 self.judge().note(id, &why.join(" "), now).map_err(usage)?;
                 Ok(format!("{id}: left as it is\n"))
             }
-            ["tell", id, text @ ..] if !text.is_empty() => {
+            WatchMove::Tell(text) => {
                 self.judge().tell(id, &text.join(" "), now).map_err(usage)?;
                 Ok(format!("{id}: told\n"))
             }
-            ["resume", id] => match self.judge().resume(id, now).map_err(usage)? {
+            WatchMove::Resume => match self.judge().resume(id, now).map_err(usage)? {
                 Resumed::Again => Ok(format!("{id}: closed, started again\n")),
                 Resumed::YourCall => {
                     let session = prw_sessions::record::get(&self.conn, id)
@@ -84,18 +83,17 @@ impl Words<'_> {
                     Ok(format!("{id}: stuck again after a restart: Your call\n"))
                 }
             },
-            ["close", id, why @ ..] if !why.is_empty() => {
+            WatchMove::Close(why) => {
                 let why = why.join(" ");
                 let session = self.judge().close(id, &why, now).map_err(usage)?;
                 self.your_call(&session, &format!("{id} was closed by the watch: {why}"));
                 Ok(format!("{id}: closed, Your call\n"))
             }
-            _ => Err(usage(USAGE)),
         }
     }
 }
 
-pub fn run(state_dir: &Path, rest: &[&str]) -> Reply {
+pub fn run(state_dir: &Path, said: Parsed<Watch>) -> Reply {
     let conn = store::open(&paths::db(state_dir)).map_err(usage)?;
-    Words { state_dir, conn }.run(rest)
+    Words { state_dir, conn }.run(said)
 }

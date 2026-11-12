@@ -22,21 +22,13 @@ use crate::unsaved::Worktree;
 /// PRs in one press.
 const MOST: usize = 20;
 
-/// The answer to a press: (did it, the body).
-pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (bool, Value) {
-    let keys: Vec<String> = request["prs"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|key| key.as_str().map(String::from))
-        .take(MOST)
-        .collect();
+/// The answer to a press on the PRs of `keys`: (did it, the body). With `ask` it only says what it would do.
+pub fn press(ctx: &mut Ctx, state_dir: &Path, keys: &[&str], ask: bool) -> (bool, Value) {
     if keys.is_empty() {
         return (false, json!({"ok": false, "message": "which PR?"}));
     }
-    let ask = request["ask"] == true;
     let (mut found, mut refused, mut said) = (Vec::new(), Vec::new(), Vec::new());
-    for key in &keys {
+    for key in keys.iter().take(MOST) {
         let nice = PrKey::shown_of(key);
         match refusal(ctx, state_dir, key) {
             Some(why) => refused.push(format!("{nice}: {why}")),

@@ -1,6 +1,7 @@
 //! The card's presses on a PR of yours, as the page sends them: Send to my session, the Auto-fix and Auto-push switches
-//! and Tell.
+//! and Tell. Each takes its PR and its own fields typed (prw-core's `Button`).
 //! Each answers `(ok, message)` in the toast's words.
+use prw_core::action::{Tell, Told};
 use prw_core::prkey::PrKey;
 use std::path::Path;
 
@@ -12,7 +13,6 @@ use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_push::checkout::{self, Press};
 use prw_sessions::owner;
-use serde_json::Value;
 
 use crate::message::{self, Open};
 use crate::{act, autofix, comments, tell};
@@ -22,37 +22,24 @@ pub type Said = (bool, String);
 /// The card's own Auto-push switch (`auto_push`).
 const PUSH_SWITCH: &str = "auto_push";
 
-/// The press's PR: a watched repo's open PR of yours. (key, parsed key, how the toast names it)
-fn pr_of(ctx: &Ctx, state_dir: &Path, request: &Value) -> Result<(String, PrKey, String), String> {
-    let name = request["repo"].as_str().unwrap_or_default();
-    let number = request["pr"].as_u64().unwrap_or_default();
-    if prw_core::settings::repo(state_dir, name).is_none() || number == 0 {
+/// The press's PR: a watched repo's open PR of yours. (key, how the toast names it)
+fn pr_of(ctx: &Ctx, state_dir: &Path, pr: &PrKey) -> Result<(String, String), String> {
+    if settings::repo(state_dir, pr.repo()).is_none() || pr.number() == 0 {
         return Err("which PR?".into());
     }
-    let pr = PrKey::new(name, number);
     let (key, toast) = (pr.to_string(), pr.shown());
     let open =
         PullRequest::is_open_at(ctx, &key) && ctx.picture(&key).is_ok_and(|picture| picture.mine);
     if open {
-        Ok((key, pr, toast))
+        Ok((key, toast))
     } else {
         Err(format!("{toast} is not one of your open PRs"))
     }
 }
 
-fn ids_of(request: &Value) -> Vec<String> {
-    let one = request["id"].as_str().map(String::from);
-    let many = request["ids"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|id| id.as_str().map(String::from));
-    one.into_iter().chain(many).collect()
-}
-
-/// Send to my session: the open work (or the ids named) goes to your session, with Auto-fix on or off.
-pub fn send(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
-    let (key, _, toast) = match pr_of(ctx, state_dir, request) {
+/// Send to my session: the open work (or the `ids` named) goes to your session, with Auto-fix on or off.
+pub fn send(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, ids: &[&str]) -> Said {
+    let (key, toast) = match pr_of(ctx, state_dir, pr) {
         Ok(found) => found,
         Err(why) => return (false, why),
     };
@@ -62,11 +49,10 @@ pub fn send(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     let Ok(open) = Open::read(ctx, &key, &picture) else {
         return (false, format!("{toast}: its items are not readable"));
     };
-    let ids = ids_of(request);
     let open = if ids.is_empty() {
         open
     } else {
-        open.only(&ids, &picture)
+        open.only(ids, &picture)
     };
     if open.is_empty() {
         return (false, format!("{toast}: no open findings to send"));
@@ -118,15 +104,14 @@ pub fn send(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
 }
 
 /// The PR's own Auto-fix switch (`on`): off, nothing more goes by itself.
-pub fn switch(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
-    let (key, _, toast) = match pr_of(ctx, state_dir, request) {
+pub fn switch(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, on: bool) -> Said {
+    let (key, toast) = match pr_of(ctx, state_dir, pr) {
         Ok(found) => found,
         Err(why) => return (false, why),
     };
     if !settings::auto_fix(state_dir) {
         return (false, format!("{toast}: Auto-fix is off in Settings"));
     }
-    let on = request["on"].as_bool() == Some(true);
     if let Err(why) = keep::put_switch(ctx.conn, &key, prw_pr::autofix::SWITCH, on) {
         return (false, format!("{toast}: not kept: {}", why.line));
     }
@@ -144,8 +129,8 @@ pub fn switch(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
 }
 
 /// The PR's own Auto-push switch (`on`), beside its Auto-fix: it needs both that and the global Auto-push.
-pub fn push_switch(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
-    let (key, _, toast) = match pr_of(ctx, state_dir, request) {
+pub fn push_switch(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, on: bool) -> Said {
+    let (key, toast) = match pr_of(ctx, state_dir, pr) {
         Ok(found) => found,
         Err(why) => return (false, why),
     };
@@ -158,7 +143,6 @@ pub fn push_switch(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
             format!("{toast}: its Auto-fix is off: nothing is pushed by itself"),
         );
     }
-    let on = request["on"].as_bool() == Some(true);
     if let Err(why) = keep::put_switch(ctx.conn, &key, PUSH_SWITCH, on) {
         return (false, format!("{toast}: not kept: {}", why.line));
     }
@@ -262,62 +246,59 @@ fn moved_on(
     }
 }
 
-/// The telling row: `start` the fix session now, `stop`/`again` telling the one told, `keep`/`throw` the unsaved changes.
-pub fn tell_row(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
-    let (key, _, toast) = match pr_of(ctx, state_dir, request) {
+/// The telling row: start the fix session now, stop or go on telling the one told, keep or throw away the unsaved
+/// changes.
+pub fn tell_row(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, how: Tell) -> Said {
+    let (key, toast) = match pr_of(ctx, state_dir, pr) {
         Ok(found) => found,
         Err(why) => return (false, why),
     };
     let Ok(picture) = ctx.picture(&key) else {
         return (false, format!("{toast}: its picture is not readable"));
     };
-    let unsaved = match request["do"].as_str() {
-        Some("keep") => Some(Press::Keep),
-        Some("throw") => Some(Press::Throw),
-        _ => None,
+    let told = match how {
+        Tell::Keep => return unsaved_press(ctx, state_dir, (&key, &toast, &picture), Press::Keep),
+        Tell::Throw => {
+            return unsaved_press(ctx, state_dir, (&key, &toast, &picture), Press::Throw)
+        }
+        Tell::Session(told) => told,
     };
-    if let Some(how) = unsaved {
-        return unsaved_press(ctx, state_dir, (&key, &toast, &picture), how);
-    }
     let Ok(open) = Open::read(ctx, &key, &picture) else {
         return (false, format!("{toast}: its items are not readable"));
     };
-    match request["do"].as_str().unwrap_or_default() {
-        "start" if open.is_empty() => (false, format!("{toast}: nothing open for a fix session")),
-        "start" => match act::start(ctx, state_dir, &key, &picture, &open) {
-            Ok(said) => (true, format!("{toast}: {said}")),
-            Err(why) => (false, format!("{toast}: {why}")),
-        },
-        "stop" | "again" => {
-            let id = request["session"].as_str().unwrap_or_default();
-            if id.is_empty() {
-                return (false, format!("{toast}: which session?"));
-            }
-            let name = request["name"]
-                .as_str()
-                .filter(|name| !name.is_empty())
-                .unwrap_or(id);
-            let stop = request["do"] == "stop";
-            let done = if stop {
-                tell::stop(ctx.conn, &key, id)
-            } else {
-                tell::again(ctx.conn, &key, id)
-            };
-            match done {
-                Ok(()) if stop => (
-                    true,
-                    format!(
-                        "{toast}: stopped telling {name}: nothing more about this PR goes to it"
-                    ),
-                ),
-                Ok(()) => (
-                    true,
-                    format!("{toast}: telling {name} again: the open findings go first"),
-                ),
-                Err(why) => (false, format!("{toast}: not kept: {}", why.line)),
+    let (session, name, stop) = match told {
+        Err(why) => return (false, why.line),
+        Ok(Told::Start) if open.is_empty() => {
+            return (false, format!("{toast}: nothing open for a fix session"))
+        }
+        Ok(Told::Start) => {
+            return match act::start(ctx, state_dir, &key, &picture, &open) {
+                Ok(said) => (true, format!("{toast}: {said}")),
+                Err(why) => (false, format!("{toast}: {why}")),
             }
         }
-        other => (false, format!("{toast}: {other} is not a way to tell")),
+        Ok(Told::Stop { session, name }) => (session, name, true),
+        Ok(Told::Again { session, name }) => (session, name, false),
+    };
+    if session.is_empty() {
+        return (false, format!("{toast}: which session?"));
+    }
+    let name = if name.is_empty() { session } else { name };
+    let done = if stop {
+        tell::stop(ctx.conn, &key, session)
+    } else {
+        tell::again(ctx.conn, &key, session)
+    };
+    match done {
+        Ok(()) if stop => (
+            true,
+            format!("{toast}: stopped telling {name}: nothing more about this PR goes to it"),
+        ),
+        Ok(()) => (
+            true,
+            format!("{toast}: telling {name} again: the open findings go first"),
+        ),
+        Err(why) => (false, format!("{toast}: not kept: {}", why.line)),
     }
 }
 
@@ -329,22 +310,17 @@ fn said(result: Result<String, prw_core::wire::Failure>) -> Said {
 }
 
 /// A teammate's comment Mark: a word of yours on it, here only.
-pub fn mark(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
-    let (_, pr, _) = match pr_of(ctx, state_dir, request) {
-        Ok(found) => found,
-        Err(why) => return (false, why),
-    };
-    let id = request["id"].as_str().unwrap_or_default();
-    let mark = request["mark"].as_str().unwrap_or_default();
-    said(comments::mark(ctx, &pr, id, mark))
+pub fn mark(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, id: &str, mark: &str) -> Said {
+    if let Err(why) = pr_of(ctx, state_dir, pr) {
+        return (false, why);
+    }
+    said(comments::mark(ctx, pr, id, mark))
 }
 
 /// A teammate's comment Post: the draft of its reply goes up now, once.
-pub fn post(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
-    let (_, pr, _) = match pr_of(ctx, state_dir, request) {
-        Ok(found) => found,
-        Err(why) => return (false, why),
-    };
-    let id = request["id"].as_str().unwrap_or_default();
-    said(comments::post(ctx, state_dir, &pr, id))
+pub fn post(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, id: &str) -> Said {
+    if let Err(why) = pr_of(ctx, state_dir, pr) {
+        return (false, why);
+    }
+    said(comments::post(ctx, state_dir, pr, id))
 }

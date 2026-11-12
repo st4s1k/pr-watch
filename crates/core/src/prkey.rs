@@ -1,6 +1,7 @@
 //! A PR's key, `<repo>#<number>` (or `<owner>/<repo>#<number>`): the one parse and the one build of it.
 
 use crate::wire::{refused, Failure};
+use serde_json::Value;
 use std::fmt;
 use std::str::FromStr;
 
@@ -29,6 +30,15 @@ impl PrKey {
             .parse()
             .map(|number| PrKey::new(repo, number))
             .map_err(|_| refused(format!("{number} is not a PR number")))
+    }
+
+    /// The PR a press of the page names, `{"repo", "pr"}`. One left out is repo "" and number 0: its owner says it
+    /// is not yours.
+    pub fn pressed(request: &Value) -> PrKey {
+        PrKey::new(
+            request["repo"].as_str().unwrap_or_default(),
+            request["pr"].as_u64().unwrap_or_default(),
+        )
     }
 
     pub fn repo(&self) -> &str {
@@ -108,6 +118,7 @@ impl From<NotAKey> for Failure {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn a_key_parses_and_builds_back_the_same() {
@@ -118,6 +129,28 @@ mod tests {
         let pr: PrKey = "acme-orders#171".parse().unwrap();
         assert_eq!((pr.repo(), pr.number()), ("acme-orders", 171));
         assert_eq!(PrKey::new("acme-orders", 171), pr);
+    }
+
+    #[test]
+    fn a_press_names_its_pr_and_one_left_out_or_of_a_wrong_kind_is_no_pr() {
+        assert_eq!(
+            PrKey::pressed(&json!({"repo": "acme-orders", "pr": 171})),
+            PrKey::new("acme-orders", 171)
+        );
+        for request in [
+            json!({}),
+            json!({"repo": 5, "pr": "171"}),
+            json!({"pr": -1}),
+            json!({"pr": 171.0}),
+            json!([]),
+        ] {
+            assert_eq!(PrKey::pressed(&request), PrKey::new("", 0), "{request}");
+        }
+        // each field is read by itself
+        assert_eq!(
+            PrKey::pressed(&json!({"repo": "acme-orders", "pr": "171"})),
+            PrKey::new("acme-orders", 0)
+        );
     }
 
     #[test]

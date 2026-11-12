@@ -238,6 +238,31 @@ fn the_search_finds_your_repos_by_name_and_a_failed_ask_says_why() {
     server.stop();
 }
 
+#[test]
+fn a_search_that_finds_nothing_says_so_and_how_to_add_the_repo() {
+    let (_s, server) = started();
+    let nothing = page(&server, "/settings/repos/search?q=zzz").body;
+    assert!(nothing.contains("No repo of yours has"), "{nothing}");
+    assert!(nothing.contains("zzz"), "{nothing}");
+    assert!(!nothing.contains("data-repo"), "{nothing}");
+    // a search that finds one, and an empty box, say nothing of it
+    for asked in ["bill", ""] {
+        let said = page(&server, &format!("/settings/repos/search?q={asked}")).body;
+        assert!(!said.contains("No repo of yours"), "{asked:?}: {said}");
+    }
+    server.stop();
+
+    // gh cannot list: only the reason is shown, never "no repo"
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    s.world(&json!({"answers": [{"args": ["api", LIST], "code": 1, "stderr": "HTTP 401: Bad credentials"}]}).to_string());
+    let server = Server::start(&s, &[]);
+    let said = page(&server, "/settings/repos/search?q=zzz").body;
+    assert!(said.contains("Bad credentials"), "{said}");
+    assert!(!said.contains("No repo of yours"), "{said}");
+    server.stop();
+}
+
 const KINDS: [&str; 10] = [
     "full",
     "recheck",

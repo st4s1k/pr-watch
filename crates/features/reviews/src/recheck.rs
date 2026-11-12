@@ -1,7 +1,8 @@
 //! What a private pass is, in the lines `self-start` prints: the first review of the PR, a full review again (Review
 //! now at a head reviewed before), or a recheck since the head the last review read, with the range to read. A recheck
 //! reads that range and the code it calls and that calls it, checks each earlier finding, and raises a new one outside
-//! the range only for a real defect.
+//! the range only for a real defect. A recheck at the head reviewed before has no range: the story's decisions changed,
+//! the code did not.
 //!
 //! Why (the maintainer, 2026-10-10): after a fix the private review always found something else, because each push got
 //! a fresh full review that looked at what the last one did not.
@@ -17,11 +18,24 @@ fn short(sha: &str) -> &str {
 }
 
 /// The `pass:` line, and a recheck's `range:` line. `since`: the head the last private review read (none: the PR was
-/// never reviewed here); `head`: the head now; `base`: the PR's base branch.
-pub fn lines(repo: &Repo, pr: &PrKey, base: &str, (since, head): (&str, &str)) -> Vec<String> {
+/// never reviewed here); `head`: the head now; `base`: the PR's base branch; `decided`: the story's decisions changed
+/// since that review.
+pub fn lines(
+    repo: &Repo,
+    pr: &PrKey,
+    base: &str,
+    (since, head): (&str, &str),
+    decided: bool,
+) -> Vec<String> {
     let number = pr.number();
     if since.is_empty() {
         return vec!["pass: a full review: the first private review of this PR".into()];
+    }
+    if since == head && decided {
+        return vec![format!(
+            "pass: a recheck at {}, the head reviewed before: the code is the same, the story's decisions changed: check each criterion and each earlier finding against them; a new finding only where the code goes against a decision, or for a real defect",
+            short(since)
+        )];
     }
     if since == head {
         return vec![format!(

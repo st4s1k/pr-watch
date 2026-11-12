@@ -206,7 +206,7 @@ pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) 
         Err(fail) => return failed_read(state_dir, conn, &fail, now, began),
     };
     let testing = testing::names(state_dir, conn, &jira);
-    let data = match read::fetch(&jira, now, &testing) {
+    let data = match read::fetch(&jira, &read::kept(conn), now, &testing) {
         Ok(data) => data,
         Err(fail) => return failed_read(state_dir, conn, &fail, now, began),
     };
@@ -253,7 +253,7 @@ pub fn opened(state_dir: &Path, conn: &mut Connection, now: i64) {
     let began = Instant::now();
     if let Ok(jira) = Jira::open(state_dir) {
         let testing = testing::names(state_dir, conn, &jira);
-        match read::fetch(&jira, now, &testing) {
+        match read::fetch(&jira, &read::kept(conn), now, &testing) {
             Ok(data) => read::keep_read(conn, &data),
             Err(fail) => {
                 failed_read(state_dir, conn, &fail, now, began);

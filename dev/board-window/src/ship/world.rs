@@ -289,9 +289,10 @@ pub fn drivers(tools: &Path) -> Vec<String> {
 }
 
 /// The parts still to build, by the item's text: its "Built in N parts" line, less the lines with "Part K" and "built" (also
-/// "Part 5, fifth slice built"). No "Built in" line: none
+/// "Part 5, fifth slice built"). No "Built in" line: none. One in quote marks is talk about parts, not the item's own line: the
+/// item about this rule quoted one and never left the queue, 2026-11-12
 fn parts_left(text: &str) -> usize {
-    static TOTAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"Built in ([0-9]+) parts").expect("a fixed pattern"));
+    static TOTAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?m)(?:^|[^"“])Built in ([0-9]+) parts"#).expect("a fixed pattern"));
     static BUILT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^.*\bPart [0-9]+\b.*\bbuilt\b").expect("a fixed pattern"));
     let total = TOTAL.captures(text).and_then(|found| found[1].parse::<usize>().ok()).unwrap_or(0);
     total.saturating_sub(BUILT.find_iter(text).count())

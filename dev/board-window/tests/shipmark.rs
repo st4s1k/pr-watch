@@ -76,6 +76,8 @@ fn parts_left_are_counted_from_the_items_words() {
     assert!(!not_last_part("Built in 3 parts.\nPart 1 built.\nPart 2 built.\n")); // one left: a build with no part text was the last
     assert!(not_last_part("Built in 3 parts.\nPart 1 built.\n"));
     assert!(!not_last_part("Words only.\n"));
+    assert!(!more_parts("Tests: an item \"Built in 3 parts\" with two lines is done.\n")); // a quoted one is talk about parts, not the item's own line
+    assert!(not_last_part("He asked for \"Built in 9 parts\". Built in 3 parts.\nPart 1 built.\n")); // the item's own line still counts
 }
 
 #[test]

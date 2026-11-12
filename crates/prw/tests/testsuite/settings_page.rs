@@ -342,6 +342,19 @@ fn a_search_for_auto_merge_or_squash_finds_the_merge_method() {
 }
 
 #[test]
+fn a_search_for_clone_finds_update_from_branch() {
+    let (_s, server) = started();
+    let found = page(&server, "/settings/advanced?find=clone");
+    assert_eq!(
+        fields(&found.body),
+        ["Update from branch"],
+        "{}",
+        found.body
+    );
+    server.stop();
+}
+
+#[test]
 fn jira_waits_behind_one_line_until_it_is_connected() {
     let s = Sandbox::new(PRW);
     s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "jira_site": "https://acme.example"}"#);

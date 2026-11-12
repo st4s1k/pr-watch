@@ -69,6 +69,7 @@ pub fn lane_head(l: &Lane, r: &serde_json::Value) -> Head<'static> {
         ])
         .icon(Some(icon(l.key)))
         .tree(true)
+        .nested()
 }
 
 /// The step the lane is on, from its flight's first running or held stage: "Building · since 04:04", "Checking · cargo",

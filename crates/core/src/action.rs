@@ -20,7 +20,9 @@ mod update;
 mod watch;
 mod word;
 
-pub use button::{Button, ButtonWord, FixButton, LoopButton, ReviewButton, SettingsButton};
+pub use button::{
+    Button, ButtonWord, FixButton, LoopButton, ReviewButton, SettingsButton, Tell, Told,
+};
 pub use chat::{CardTalk, ChatPost, ChatTool, DraftWord, TalkWord, TicketDraft};
 pub use flow::Flow;
 pub use hours::Hours;
@@ -64,7 +66,7 @@ pub enum Action<'a> {
     Serve,
     Quit,
     /// `status`, `run`, `shutdown`, `power-on` or `reopen`: a button of the page's header, said as a word.
-    Press(Word),
+    Press(LoopButton),
     Cards,
     Host(&'a str),
     Attach(&'a str),
@@ -183,9 +185,11 @@ impl<'a> Action<'a> {
             Word::Daily => bare(rest, Action::Daily),
             Word::Serve => bare(rest, Action::Serve),
             Word::Quit => bare(rest, Action::Quit),
-            Word::Status | Word::Run | Word::Shutdown | Word::PowerOn | Word::Reopen => {
-                bare(rest, Action::Press(word))
-            }
+            Word::Status => bare(rest, Action::Press(LoopButton::Status)),
+            Word::Run => bare(rest, Action::Press(LoopButton::Run)),
+            Word::Shutdown => bare(rest, Action::Press(LoopButton::Shutdown)),
+            Word::PowerOn => bare(rest, Action::Press(LoopButton::PowerOn)),
+            Word::Reopen => bare(rest, Action::Press(LoopButton::Reopen)),
             Word::Cards => bare(rest, Action::Cards),
             // `main` answers it before the flags are read: a library file's own flags are not prw's
             Word::Libfile => None,
@@ -610,7 +614,10 @@ mod tests {
             parsed(&["logs", "open", "prw"]),
             Some(Action::LogsOpen("prw"))
         );
-        assert_eq!(parsed(&["power-on"]), Some(Action::Press(Word::PowerOn)));
+        assert_eq!(
+            parsed(&["power-on"]),
+            Some(Action::Press(LoopButton::PowerOn))
+        );
         assert_eq!(
             parsed(&["check-staged", "orders", "7"]),
             Some(Action::FixesStaged(Ok(PrKey::new("orders", 7))))

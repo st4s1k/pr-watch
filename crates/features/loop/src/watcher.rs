@@ -203,8 +203,9 @@ impl Watcher {
     }
 
     /// A button of the header; prw-serve adds the whole state to the answer.
-    pub fn act(&self, button: LoopButton) -> Value {
+    pub async fn act(&self, button: LoopButton) -> Value {
         match button {
+            LoopButton::Run => self.check_now().await,
             LoopButton::Shutdown => {
                 self.off.store(true, Ordering::SeqCst);
                 self.asked.store(false, Ordering::SeqCst);

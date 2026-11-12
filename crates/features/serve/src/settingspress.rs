@@ -183,10 +183,9 @@ pub fn routes() -> Router<App> {
         .merge(changes)
 }
 
-/// The press as prw-settings takes it, with who pressed in the request's `by` for the settings' history: the phone, the
-/// panel or the dashboard, and the word.
+/// The press as prw-settings takes it, with who pressed for the settings' history: the phone, the panel or the
+/// dashboard, and the word.
 fn signed<'a>(app: &'a App, request: &Value) -> actions::Press<'a> {
-    let mut request = request.clone();
     let place = if app.lan {
         "phone"
     } else if request["panel"] == json!(true) {
@@ -194,15 +193,15 @@ fn signed<'a>(app: &'a App, request: &Value) -> actions::Press<'a> {
     } else {
         "dashboard"
     };
-    let by = format!(
-        "{place}: {}",
-        request["action"].as_str().unwrap_or_default()
-    );
-    request["by"] = json!(by);
     actions::Press {
         state_dir: &app.shared.state_dir,
-        request,
+        by: format!("{place}: {}", word(request)),
     }
+}
+
+/// The word of the request's `action`.
+fn word(request: &Value) -> &str {
+    request["action"].as_str().unwrap_or_default()
 }
 
 /// What a press of Settings answers, with the whole state: 400 when it did not do it.
@@ -213,13 +212,14 @@ async fn said(app: &App, ok: bool, message: String) -> Response {
 }
 
 /// A button of Settings that is no switch (`POST /api/action`).
-pub async fn button(app: &App, button: SettingsButton, request: &Value) -> Response {
+pub async fn button(app: &App, button: SettingsButton<'_>, request: &Value) -> Response {
     let (ok, message) = signed(app, request).button(button);
     said(app, ok, message).await
 }
 
 /// A switch of `POST /api/action`, by the word of the request: None when the word names no switch.
 pub async fn switch(app: &App, request: &Value) -> Option<Response> {
-    let (ok, message) = signed(app, request).switch()?;
+    let repo = request["repo"].as_str().unwrap_or_default();
+    let (ok, message) = signed(app, request).switch(word(request), repo)?;
     Some(said(app, ok, message).await)
 }

@@ -1,9 +1,10 @@
 //! What the page's buttons say to POST /api/action about Settings: a check interval, the working hours, What's new and
-//! a repo's Automatic review switch, and the switches by their ids. Each answers `(ok, message)`.
+//! a repo's Automatic review switch, and the switches by their ids. A button comes typed, with its own fields
+//! (prw-core's `SettingsButton`). Each answers `(ok, message)`.
 use std::path::Path;
 
 use prw_core::action::SettingsButton;
-use serde_json::{json, Value};
+use serde_json::json;
 
 use crate::fields::{broken, field, whole};
 use crate::file::read_raw;
@@ -27,16 +28,13 @@ fn need_config(state_dir: &Path) -> Result<(), String> {
 }
 
 /// A header preset or the panel's duration: `check_interval`, or with `after` the after-hours one.
-fn interval(state_dir: &Path, request: &Value) -> Result<String, String> {
-    let key = if request["after"] == json!(true) {
+fn interval(state_dir: &Path, after: bool, seconds: Option<i64>) -> Result<String, String> {
+    let key = if after {
         "after_hours_interval"
     } else {
         "check_interval"
     };
     let rule = field(key).ok_or("which interval?")?;
-    let seconds = request["seconds"]
-        .as_i64()
-        .filter(|_| request["seconds"].is_i64());
     let Some(seconds) = seconds.filter(|n| broken(rule, &json!(n)).is_none()) else {
         return Err(rule.rule.into());
     };
@@ -65,22 +63,9 @@ fn interval(state_dir: &Path, request: &Value) -> Result<String, String> {
     Ok(said)
 }
 
-/// The working hours' picker and switch: `from`, `to` (a time left out keeps the saved one) and `on` (left out keeps it).
-fn hours(state_dir: &Path, request: &Value, who: &str) -> Result<String, String> {
-    need_config(state_dir)?;
-    let time = |end: &str| request[end].as_str().unwrap_or_default();
-    switches::put_hours(
-        state_dir,
-        (time("from"), time("to")),
-        request["on"].as_bool(),
-        who,
-    )
-    .map_err(|why| format!("Not saved: {why}"))
-}
-
 /// What's new's "Don't show this after updates" and Settings' switch: `update_show_whats_new`.
-fn whats_new(state_dir: &Path, request: &Value) -> Result<String, String> {
-    let on = request["on"].as_bool().ok_or("on: true or false")?;
+fn whats_new(state_dir: &Path, on: Option<bool>) -> Result<String, String> {
+    let on = on.ok_or("on: true or false")?;
     need_config(state_dir)?;
     set::key(
         state_dir,
@@ -96,27 +81,35 @@ fn whats_new(state_dir: &Path, request: &Value) -> Result<String, String> {
     .into())
 }
 
-/// One press of Settings on the page (POST /api/action): the state folder and the request.
+/// One press of Settings on the page (POST /api/action): the state folder, and who pressed, for the settings'
+/// history.
 pub struct Press<'a> {
     pub state_dir: &'a Path,
-    pub request: Value,
+    pub by: String,
 }
 
 impl Press<'_> {
     /// A button that is no switch.
     pub fn button(&self, button: SettingsButton) -> (bool, String) {
         said(match button {
-            SettingsButton::Interval => interval(self.state_dir, &self.request),
-            SettingsButton::Hours => hours(self.state_dir, &self.request, &self.by()),
-            SettingsButton::WhatsNew => whats_new(self.state_dir, &self.request),
+            SettingsButton::Interval { after, seconds } => interval(self.state_dir, after, seconds),
+            SettingsButton::Hours { from, to, on } => self.hours(from, to, on),
+            SettingsButton::WhatsNew { on } => whats_new(self.state_dir, on),
         })
     }
 
-    /// A switch by its word, `<id>-on`, `<id>-off` or `repo-<id>-on|off`: None when the word names no switch.
-    pub fn switch(&self) -> Option<(bool, String)> {
-        let word = self.word();
+    /// The working hours' picker and switch: a time left out (empty) keeps the saved one, and so does `on` left out.
+    fn hours(&self, from: &str, to: &str, on: Option<bool>) -> Result<String, String> {
+        need_config(self.state_dir)?;
+        switches::put_hours(self.state_dir, (from, to), on, &self.by)
+            .map_err(|why| format!("Not saved: {why}"))
+    }
+
+    /// A switch by its word, `<id>-on`, `<id>-off` or `repo-<id>-on|off` on `repo`: None when the word names no
+    /// switch.
+    pub fn switch(&self, word: &str, repo: &str) -> Option<(bool, String)> {
         let (rest, repo) = match word.strip_prefix("repo-") {
-            Some(rest) => (rest, Some(self.request["repo"].as_str().unwrap_or(""))),
+            Some(rest) => (rest, Some(repo)),
             None => (word, None),
         };
         let (switch, on) = switches::of_word(rest)?;
@@ -125,20 +118,8 @@ impl Press<'_> {
             switch,
             on,
             repo,
-            &self.by(),
+            &self.by,
         )))
-    }
-
-    /// The word of the request's `action`.
-    fn word(&self) -> &str {
-        self.request["action"].as_str().unwrap_or_default()
-    }
-
-    /// Who pressed, for the settings' history: the request's `by`, else the word.
-    fn by(&self) -> String {
-        self.request["by"]
-            .as_str()
-            .map_or_else(|| set::by(self.word()), String::from)
     }
 }
 

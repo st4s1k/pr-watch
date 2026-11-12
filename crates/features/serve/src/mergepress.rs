@@ -9,6 +9,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
+use prw_core::prkey::PrKey;
 use prw_core::{clock, settings};
 use prw_merge::{branch, checks, waits};
 use prw_pr::engine::Ctx;
@@ -53,29 +54,27 @@ pub fn routes() -> Router<App> {
             path,
             post(
                 move |State(app): State<App>, Json(request): Json<Value>| async move {
-                    run(&app, press, &request)
+                    run(&app, |ctx, dir| press(ctx, dir, &request))
                 },
             ),
         )
     })
 }
 
-/// Re-run on a failing check's row (`POST /api/action check-rerun`): 400 when it did not run it again.
-pub fn rerun(app: &App, request: &Value) -> Response {
-    run(
-        app,
-        |ctx, dir, request| {
-            let (ok, message) = checks::press(ctx, dir, request);
-            (
-                if ok { 200 } else { 400 },
-                json!({"ok": ok, "message": message}),
-            )
-        },
-        request,
-    )
+/// Re-run on the row of the failing `check` of `pr` (`POST /api/action check-rerun`): 400 when it did not run it
+/// again.
+pub fn rerun(app: &App, pr: &PrKey, check: &str) -> Response {
+    run(app, |ctx, dir| {
+        let (ok, message) = checks::press(ctx, dir, pr, check);
+        (
+            if ok { 200 } else { 400 },
+            json!({"ok": ok, "message": message}),
+        )
+    })
 }
 
-fn run(app: &App, press: Press, request: &Value) -> Response {
+/// Run one press with the state's context.
+fn run(app: &App, press: impl FnOnce(&mut Ctx, &Path) -> (u16, Value)) -> Response {
     let shared = &app.shared;
     let (code, body) = shared.with_db(|conn| {
         let mut ctx = Ctx {
@@ -86,7 +85,7 @@ fn run(app: &App, press: Press, request: &Value) -> Response {
             auto_fix: settings::auto_fix(&shared.state_dir),
             auto_merge: settings::auto_merge(&shared.state_dir),
         };
-        press(&mut ctx, &shared.state_dir, request)
+        press(&mut ctx, &shared.state_dir)
     });
     (
         StatusCode::from_u16(code).unwrap_or(StatusCode::OK),

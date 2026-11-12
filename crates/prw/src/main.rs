@@ -113,7 +113,7 @@ fn act(state_dir: &Path, args: &Args, command: &[String], action: Action) -> Rep
         Action::Daily => daily::run(state_dir, &registry()),
         Action::Serve => serve(state_dir, args),
         Action::Quit => prw_serve::quit(state_dir),
-        Action::Press(word) => prw_serve::press(state_dir, word.as_str(), args.json()),
+        Action::Press(button) => prw_serve::press(state_dir, button, args.json()),
         Action::Cards => cards::run(state_dir, &registry(), args),
         Action::Host(id) => sessions::host(state_dir, args, id, command),
         Action::Attach(id) => sessions::attach(state_dir, id),

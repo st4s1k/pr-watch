@@ -1,6 +1,6 @@
 //! `POST /api/action {"action": ...}`: the one address of the page's buttons. The request is parsed once into a
-//! `Button` (prw-core), and `press` does it by one call on the file that owns it. A word no item has built yet answers
-//! 404 with one line. `GET /api/check-steps` is the header's status panel.
+//! `Button` (prw-core) with its PR and its own fields, and `press` does it by one call on the file that owns it. A word
+//! no item has built yet answers 404 with one line. `GET /api/check-steps` is the header's status panel.
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -44,8 +44,7 @@ async fn action(State(app): State<App>, Json(request): Json<Value>) -> Response 
 async fn press(app: &App, button: Button<'_>, request: &Value) -> Response {
     let watcher = &app.shared.watcher;
     match button {
-        Button::Run => loop_answer(app, watcher.check_now().await).await,
-        Button::Loop(button) => loop_answer(app, watcher.act(button)).await,
+        Button::Loop(button) => loop_answer(app, watcher.act(button).await).await,
         Button::Quit => {
             let _ = app.shared.quit.send(true);
             Json(json!({"ok": true})).into_response()
@@ -53,14 +52,14 @@ async fn press(app: &App, button: Button<'_>, request: &Value) -> Response {
         Button::RevealLog(name) => logacts::reveal_log(app, name),
         Button::RevealLogs => logacts::reveal_logs(app),
         Button::SupportBundle => logacts::support_bundle(app),
-        Button::RebaseNow => rebasepress::run(app, request),
+        Button::RebaseNow { keys, ask } => rebasepress::run(app, &keys, ask),
         Button::ConflictSolve(pr) => rebasepress::solve(app, &pr),
-        Button::CheckRerun => mergepress::rerun(app, request),
+        Button::CheckRerun { pr, check } => mergepress::rerun(app, &pr, check),
         Button::TakeWatcher => retired("the check loop runs in this prw: nothing to move"),
         Button::PauseNoteSeen => retired("no pause from before to see"),
         Button::EndRogue(id) => sessions::end_rogue(app, id).await,
-        Button::Fix(button) => fixpress::button(app, button, request),
-        Button::Review(button) => reviewpress::button(app, button, request).await,
+        Button::Fix(button) => fixpress::button(app, button),
+        Button::Review(button) => reviewpress::button(app, button).await,
         Button::Settings(button) => settingspress::button(app, button, request).await,
     }
 }

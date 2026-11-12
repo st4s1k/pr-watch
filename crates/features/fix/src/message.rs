@@ -68,10 +68,11 @@ impl Open {
     }
 
     /// The same work, narrowed to the ids asked: a comment goes by its thread's id or by the card's label (`c1`).
-    pub fn only(mut self, ids: &[String], picture: &Picture) -> Open {
-        self.items.retain(|(id, _)| ids.contains(id));
+    pub fn only(mut self, ids: &[impl AsRef<str>], picture: &Picture) -> Open {
+        let named = |id: &str| ids.iter().any(|named| named.as_ref() == id);
+        self.items.retain(|(id, _)| named(id));
         self.threads
-            .retain(|thread| ids.contains(&thread.id) || ids.contains(&picture.label(&thread.id)));
+            .retain(|thread| named(&thread.id) || named(&picture.label(&thread.id)));
         self
     }
 }

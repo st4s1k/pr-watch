@@ -5,6 +5,7 @@ use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use prw_core::action::LoopButton;
 use prw_core::power::Power;
 use prw_core::wire::{self, refused, usage, Reply};
 use prw_core::{keep, paths, store};
@@ -107,23 +108,28 @@ pub fn run(state_dir: &Path) -> Reply {
     )))
 }
 
-/// `prw status|run|shutdown|power-on|reopen [--json]`: the same word as the page's button. With no prw serve running,
+/// `prw status|run|shutdown|power-on|reopen [--json]`: the same button as the page's. With no prw serve running,
 /// Shut down and Power on are kept for its next start; the others need it.
-pub fn press(state_dir: &Path, word: &str, json: bool) -> Reply {
+pub fn press(state_dir: &Path, button: LoopButton, json: bool) -> Reply {
+    let word = button.word().as_str();
+    let power = |on: bool| if on { "on" } else { "shut down" };
     let answer: Value = match running(state_dir)? {
         Some(serve) => {
             let body = post(&serve, "/api/action", &json!({"action": word}).to_string())?;
             serde_json::from_str(&body).map_err(|_| usage(format!("prw serve answered: {body}")))?
         }
-        None => match word {
-            "shutdown" | "power-on" => {
-                Power::of(state_dir).set(word == "power-on")?;
+        None => match button {
+            LoopButton::Shutdown | LoopButton::PowerOn => {
+                let on = button == LoopButton::PowerOn;
+                Power::of(state_dir).set(on)?;
                 json!({"ok": true, "message": format!("{word} is kept; prw serve is not running"),
-                    "status": {"watcher": {"power": if word == "shutdown" { "shut down" } else { "on" }}}})
+                    "status": {"watcher": {"power": power(on)}}})
             }
-            "reopen" => json!({"ok": true, "message": "prw serve is not running",
-                "status": {"watcher": {"power": if Power::of(state_dir).is_off() { "shut down" } else { "on" }}}}),
-            _ => return Err(refused("prw serve is not running")),
+            LoopButton::Reopen => json!({"ok": true, "message": "prw serve is not running",
+                "status": {"watcher": {"power": power(!Power::of(state_dir).is_off())}}}),
+            LoopButton::Run | LoopButton::Status => {
+                return Err(refused("prw serve is not running"))
+            }
         },
     };
     let message = answer["message"].as_str().unwrap_or_default().to_string();
@@ -133,7 +139,7 @@ pub fn press(state_dir: &Path, word: &str, json: bool) -> Reply {
     } else {
         format!("{message}\n")
     };
-    if ok || word == "status" {
+    if ok || button == LoopButton::Status {
         Ok(reply)
     } else {
         Err(refused(message))

@@ -8,7 +8,7 @@ use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::{Form, Router};
+use axum::{Form as Posted, Router};
 use prw_core::open;
 use prw_install::board::Board;
 use prw_install::extras::{self, Extra};
@@ -16,10 +16,10 @@ use prw_install::{howto, skills};
 use prw_settings::permissions;
 use serde_json::{json, Map, Value};
 
+use crate::form::Form;
 use crate::look::Pages;
 use crate::sections;
-use crate::settings::{blocking, one, render, Page, Sent};
-use crate::yours;
+use crate::settings::{blocking, Page};
 
 pub fn routes() -> Router<Pages> {
     Router::new()
@@ -61,48 +61,12 @@ fn base64(bytes: &[u8]) -> String {
         .collect()
 }
 
-/// The board's picture as a data address: the pages' policy allows no other image.
-fn picture(pages: &Pages) -> String {
-    fs::read(pages.look_dir.join("img").join("ticketboard-preview.png"))
-        .map(|bytes| format!("data:image/png;base64,{}", base64(&bytes)))
-        .unwrap_or_default()
-}
-
-/// What the tools of the section show: each switch as it stands, and the rules Permission rules adds.
-pub fn data(pages: &Pages) -> Value {
-    let now = extras::state(&pages.state_dir);
-    let mut board = extra(
-        "ticket_board",
-        now.ticket_board != Board::Off,
-        match now.ticket_board {
-            Board::Linked => "Linked from your copy: this switch leaves it alone.",
-            Board::On => "Installed as a Claude Code plugin.",
-            Board::Off => "Not installed.",
-        },
-        &[howto::BOARD.to_string()],
-    );
-    board["locked"] = json!(now.ticket_board == Board::Linked);
-    board["picture"] = json!(picture(pages));
-    json!({
-        "review_skills": extra("review_skills", now.review_skills,
-            status(now.review_skills, "Installed as your copy: your edits stay.", "Not installed."), &skills::review_names()),
-        "waiting_prs": extra("waiting_prs", now.waiting_prs,
-            status(now.waiting_prs, "Claude lists your waiting PRs when it starts.", "Off."), &[]),
-        "ticket_workflow": extra("ticket_workflow", now.ticket_workflow,
-            status(now.ticket_workflow, "Installed. Your own ticket-workflow skill holds the team rules (TEAM.md).", "Not installed."),
-            &["prw-ticket-workflow".to_string()]),
-        "ticket_board": board,
-        "instructions": yours::listed(pages),
-        "permission_rules": {"rules": permissions::rules()},
-    })
-}
-
 /// One switch pressed: it does its `prw install` flag, or undoes it, and the section is drawn again with what happened.
-async fn switch(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
-    let Some(extra) = Extra::parse(one(&sent, "which")) else {
+async fn switch(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Response {
+    let Some(extra) = Extra::parse(sent.one("which")) else {
         return (StatusCode::BAD_REQUEST, "Which switch?").into_response();
     };
-    let (on, dir) = (one(&sent, "on") == "1", pages.state_dir.clone());
+    let (on, dir) = (sent.one("on") == "1", pages.state_dir.clone());
     let done = blocking(move || extras::set(&dir, extra, on))
         .await
         .unwrap_or_else(|| Err("It did not finish.".into()));
@@ -111,7 +75,7 @@ async fn switch(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response 
         Ok(lines) => (lines.join(" · "), Map::new()),
         Err(why) => (
             String::new(),
-            Map::from_iter([(format!("tools.{}", one(&sent, "which")), json!(why))]),
+            Map::from_iter([(format!("tools.{}", sent.one("which")), json!(why))]),
         ),
     };
     let Some(section) = sections::find("claude") else {
@@ -120,12 +84,12 @@ async fn switch(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response 
     let page = Page {
         section,
         find: "",
-        sent: &Sent::new(),
+        sent: &Form::default(),
         errors: &errors,
         notes: &Map::new(),
         note: &note,
     };
-    render(&pages, "settings_main.html", &page)
+    pages.settings_page("settings_main.html", &page)
 }
 
 fn plural(n: usize, word: &str) -> String {
@@ -175,11 +139,11 @@ async fn how(State(pages): State<Pages>, Query(query): Query<HashMap<String, Str
 }
 
 /// "Open SKILL.md": the file shown where it lives.
-async fn reveal(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
+async fn reveal(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Response {
     let (dir, name, file) = (
         pages.state_dir.clone(),
-        one(&sent, "name").to_string(),
-        one(&sent, "file").to_string(),
+        sent.one("name").to_string(),
+        sent.one("file").to_string(),
     );
     let shown = file.clone();
     let done =
@@ -211,4 +175,42 @@ async fn rules(State(pages): State<Pages>) -> Response {
         "result.html",
         json!({"ok": done["ok"] == json!(true), "said": said}),
     )
+}
+
+impl Pages {
+    /// The board's picture as a data address: the self' policy allows no other image.
+    fn ticket_board_picture(&self) -> String {
+        fs::read(self.look_dir.join("img").join("ticketboard-preview.png"))
+            .map(|bytes| format!("data:image/png;base64,{}", base64(&bytes)))
+            .unwrap_or_default()
+    }
+
+    /// What the tools of the section show: each switch as it stands, and the rules Permission rules adds.
+    pub fn claude_data(&self) -> Value {
+        let now = extras::state(&self.state_dir);
+        let mut board = extra(
+            "ticket_board",
+            now.ticket_board != Board::Off,
+            match now.ticket_board {
+                Board::Linked => "Linked from your copy: this switch leaves it alone.",
+                Board::On => "Installed as a Claude Code plugin.",
+                Board::Off => "Not installed.",
+            },
+            &[howto::BOARD.to_string()],
+        );
+        board["locked"] = json!(now.ticket_board == Board::Linked);
+        board["picture"] = json!(self.ticket_board_picture());
+        json!({
+            "review_skills": extra("review_skills", now.review_skills,
+                status(now.review_skills, "Installed as your copy: your edits stay.", "Not installed."), &skills::review_names()),
+            "waiting_prs": extra("waiting_prs", now.waiting_prs,
+                status(now.waiting_prs, "Claude lists your waiting PRs when it starts.", "Off."), &[]),
+            "ticket_workflow": extra("ticket_workflow", now.ticket_workflow,
+                status(now.ticket_workflow, "Installed. Your own ticket-workflow skill holds the team rules (TEAM.md).", "Not installed."),
+                &["prw-ticket-workflow".to_string()]),
+            "ticket_board": board,
+            "instructions": self.instructions_listed(),
+            "permission_rules": {"rules": permissions::rules()},
+        })
+    }
 }

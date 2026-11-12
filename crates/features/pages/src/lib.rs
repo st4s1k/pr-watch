@@ -6,6 +6,7 @@ mod claude;
 mod claudedefault;
 mod custom;
 mod docspage;
+mod form;
 mod interval;
 mod jiralogin;
 mod jirastatuses;

@@ -11,7 +11,7 @@ use axum::extract::{Query, State};
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::{Form, Router};
+use axum::{Form as Posted, Router};
 use prw_core::{clock, paths, programs, settings};
 use prw_firstrun::login::DeviceLogin;
 use prw_firstrun::repos::{self, Seen};
@@ -20,6 +20,7 @@ use prw_firstrun::{before, team};
 use serde_json::{json, Value};
 
 use crate::cards::Cards;
+use crate::form::Form;
 use crate::look::Pages;
 use crate::tickets::Tickets;
 
@@ -89,12 +90,11 @@ struct Run {
     login: Arc<Mutex<Option<DeviceLogin>>>,
 }
 
-type Fields = Vec<(String, String)>;
-
 impl Run {
     /// How often the team preset picked on screen 2 checks, in seconds; none without a preset or its interval.
-    fn preset_interval(&self, fields: &Fields) -> Option<u64> {
-        one(fields, "preset")
+    fn preset_interval(&self, fields: &Form) -> Option<u64> {
+        fields
+            .first("preset")
             .and_then(|title| team::find(&self.pages.state_dir, &self.setup.presets, title))
             .and_then(|preset| preset["check_interval"].as_u64())
     }
@@ -114,23 +114,150 @@ impl Run {
             Err(said) => (StatusCode::INTERNAL_SERVER_ERROR, said).into_response(),
         }
     }
-}
 
-fn one<'a>(fields: &'a Fields, name: &str) -> Option<&'a str> {
-    fields
-        .iter()
-        .find(|(key, value)| key == name && !value.is_empty())
-        .map(|(_, value)| value.as_str())
-}
+    /// A host as typed: letters, digits, dots, dashes and a port; else github.com.
+    fn host_of(&self, given: Option<&str>) -> String {
+        let fits = |host: &str| {
+            !host.is_empty()
+                && host.len() <= 100
+                && host
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b".-:".contains(&b))
+        };
+        if let Some(host) = given.filter(|host| fits(host)) {
+            return host.to_string();
+        }
+        settings::setting(&self.pages.state_dir, "github_host")
+            .as_str()
+            .filter(|host| fits(host))
+            .unwrap_or("github.com")
+            .to_string()
+    }
 
-fn all(fields: &Fields, name: &str) -> Vec<String> {
-    let mut found: Vec<String> = Vec::new();
-    for (key, value) in fields {
-        if key == name && !value.is_empty() && !found.contains(value) {
-            found.push(value.clone());
+    fn title(&self) -> String {
+        settings::setting(&self.pages.state_dir, "title")
+            .as_str()
+            .filter(|title| !title.is_empty())
+            .unwrap_or("PR Watch")
+            .to_string()
+    }
+
+    /// Screen 1's data: what blocks, and the sign-in under way on this host.
+    fn before_context(&self, host: &str, problem: Option<(String, String)>) -> Value {
+        let data = before::read(&self.pages.state_dir, host);
+        let login = lock(&self.login)
+            .as_ref()
+            .filter(|login| login.host() == host)
+            .map(DeviceLogin::state);
+        json!({
+            "before": data, "login": login,
+            "problem": problem.map(|(key, text)| json!({"key": key, "text": text})),
+        })
+    }
+
+    /// The line under Start watching: "3 repos · checks every 1 min · notifications on · …".
+    fn summary_context(&self, count: usize, interval: Option<u64>) -> Value {
+        let state_dir = &self.pages.state_dir;
+        let seconds = interval
+            .or_else(|| settings::setting(state_dir, "check_interval").as_u64())
+            .unwrap_or(60);
+        json!({
+            "count": format!("{count} repo{}", if count == 1 { "" } else { "s" }),
+            "checks": checks(seconds), "notifications": settings::notifications_on(state_dir),
+        })
+    }
+
+    /// Screen 2's data. A self again starts from the saved repos and the saved switch; a first self from where you worked.
+    fn repos_context(&self, host: &str, chosen: Choice) -> Value {
+        let state_dir = &self.pages.state_dir;
+        let found = look(host);
+        let saved = start::saved(state_dir);
+        let claude = programs::find("claude").is_some();
+        let worked: &[repos::Worked] = found.worked.as_deref().unwrap_or_default();
+        let seen: &[Seen] = found.seen.as_ref().map_or(&[], |list| list.as_slice());
+        let ticked = chosen.ticked.clone().unwrap_or_else(|| match &saved {
+            Some(saved) => saved.repos.clone(),
+            None => worked.iter().map(|work| work.repo.clone()).collect(),
+        });
+        let private = |repo: &str| seen.iter().any(|one| one.repo == repo && one.private);
+        let mut names: Vec<(String, String)> = worked
+            .iter()
+            .map(|work| (work.repo.clone(), work.why()))
+            .collect();
+        for repo in &ticked {
+            if !names.iter().any(|(name, _)| name == repo) {
+                names.push((repo.clone(), String::new()));
+            }
+        }
+        let rows: Vec<Value> = names
+            .iter()
+            .map(|(repo, why)| row(repo, ticked.contains(repo), private(repo), why, true))
+            .collect();
+        let empty_note = match &found.worked {
+            Err(why) => format!("Your PRs could not be read ({why}). Search your repos."),
+            Ok(_) => "No PR of yours in the last 90 days, so nothing is ticked. Search your repos."
+                .into(),
+        };
+        let review = claude
+            && chosen
+                .review
+                .or_else(|| saved.as_ref().and_then(|saved| saved.review))
+                .unwrap_or(true);
+        let interval = chosen
+            .preset
+            .as_deref()
+            .and_then(|title| team::find(state_dir, &self.setup.presets, title))
+            .and_then(|preset| preset["check_interval"].as_u64());
+        let mut context = self.summary_context(ticked.len(), interval);
+        context["host"] = json!(host);
+        context["login"] = json!(found.login.clone().unwrap_or_default());
+        context["change"] = json!(false);
+        context["refused"] = Value::Null;
+        context["rows"] = json!(rows);
+        context["empty_note"] = json!(empty_note);
+        context["total"] = json!(seen.len());
+        context["presets"] = json!(team::titles(state_dir, &self.setup.presets));
+        context["preset"] = json!(chosen.preset.unwrap_or_default());
+        context["claude"] = json!(claude);
+        context["review"] = json!(review);
+        context["problem"] = json!(chosen.problem);
+        context
+    }
+
+    /// The screen a visit opens: screen 1 when something blocks, else screen 2.
+    fn screen(&self, host: &str, chosen: Choice) -> (&'static str, Value) {
+        let first = self.before_context(host, None);
+        if first["before"]["blocked"] == json!(true) {
+            ("setup_before.html", first)
+        } else {
+            ("setup_repos.html", self.repos_context(host, chosen))
         }
     }
-    found
+
+    fn support(&self) -> Value {
+        std::fs::read_to_string(&self.setup.support)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or(Value::Null)
+    }
+    /// A screen that says what stopped, with Back.
+    fn failed(
+        &self,
+        title: &str,
+        done: &[String],
+        problems: &[String],
+        form: &Form,
+        host: &str,
+    ) -> Response {
+        self.pages.html(
+            "setup_failed.html",
+            json!({
+                "title": title, "done": done, "problems": problems, "host": host,
+                "repos": form.all("repo"), "review": form.first("review").is_some(),
+                "preset": form.first("preset").unwrap_or_default(),
+            }),
+        )
+    }
 }
 
 fn lock<T>(held: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -173,46 +300,6 @@ pub fn routes<S: Clone + Send + Sync + 'static>(pages: Pages, setup: Setup) -> R
         .with_state(run)
 }
 
-/// A host as typed: letters, digits, dots, dashes and a port; else github.com.
-fn host_of(run: &Run, given: Option<&str>) -> String {
-    let fits = |host: &str| {
-        !host.is_empty()
-            && host.len() <= 100
-            && host
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b".-:".contains(&b))
-    };
-    if let Some(host) = given.filter(|host| fits(host)) {
-        return host.to_string();
-    }
-    settings::setting(&run.pages.state_dir, "github_host")
-        .as_str()
-        .filter(|host| fits(host))
-        .unwrap_or("github.com")
-        .to_string()
-}
-
-fn title(run: &Run) -> String {
-    settings::setting(&run.pages.state_dir, "title")
-        .as_str()
-        .filter(|title| !title.is_empty())
-        .unwrap_or("PR Watch")
-        .to_string()
-}
-
-/// Screen 1's data: what blocks, and the sign-in under way on this host.
-fn before_context(run: &Run, host: &str, problem: Option<(String, String)>) -> Value {
-    let data = before::read(&run.pages.state_dir, host);
-    let login = lock(&run.login)
-        .as_ref()
-        .filter(|login| login.host() == host)
-        .map(DeviceLogin::state);
-    json!({
-        "before": data, "login": login,
-        "problem": problem.map(|(key, text)| json!({"key": key, "text": text})),
-    })
-}
-
 /// How the checks run, for the line under Start watching: "checks every 1 min", or by hand.
 fn checks(seconds: u64) -> String {
     match seconds {
@@ -221,18 +308,6 @@ fn checks(seconds: u64) -> String {
         n if n % 60 == 0 => format!("checks every {} min", n / 60),
         n => format!("checks every {n} s"),
     }
-}
-
-/// The line under Start watching: "3 repos · checks every 1 min · notifications on · …".
-fn summary_context(run: &Run, count: usize, interval: Option<u64>) -> Value {
-    let state_dir = &run.pages.state_dir;
-    let seconds = interval
-        .or_else(|| settings::setting(state_dir, "check_interval").as_u64())
-        .unwrap_or(60);
-    json!({
-        "count": format!("{count} repo{}", if count == 1 { "" } else { "s" }),
-        "checks": checks(seconds), "notifications": settings::notifications_on(state_dir),
-    })
 }
 
 /// What the page is told about screen 2's choices: the ticks, the switch and a team preset used.
@@ -244,11 +319,11 @@ struct Choice {
     problem: Option<String>,
 }
 
-fn choice(fields: &Fields) -> Choice {
+fn choice(fields: &Form) -> Choice {
     Choice {
-        ticked: Some(all(fields, "repo")),
-        review: Some(one(fields, "review").is_some()),
-        preset: one(fields, "preset").map(String::from),
+        ticked: Some(fields.all("repo")),
+        review: Some(fields.first("review").is_some()),
+        preset: fields.first("preset").map(String::from),
         problem: None,
     }
 }
@@ -273,76 +348,8 @@ fn look(host: &str) -> Looked {
     })
 }
 
-/// Screen 2's data. A run again starts from the saved repos and the saved switch; a first run from where you worked.
-fn repos_context(run: &Run, host: &str, chosen: Choice) -> Value {
-    let state_dir = &run.pages.state_dir;
-    let found = look(host);
-    let saved = start::saved(state_dir);
-    let claude = programs::find("claude").is_some();
-    let worked: &[repos::Worked] = found.worked.as_deref().unwrap_or_default();
-    let seen: &[Seen] = found.seen.as_ref().map_or(&[], |list| list.as_slice());
-    let ticked = chosen.ticked.clone().unwrap_or_else(|| match &saved {
-        Some(saved) => saved.repos.clone(),
-        None => worked.iter().map(|work| work.repo.clone()).collect(),
-    });
-    let private = |repo: &str| seen.iter().any(|one| one.repo == repo && one.private);
-    let mut names: Vec<(String, String)> = worked
-        .iter()
-        .map(|work| (work.repo.clone(), work.why()))
-        .collect();
-    for repo in &ticked {
-        if !names.iter().any(|(name, _)| name == repo) {
-            names.push((repo.clone(), String::new()));
-        }
-    }
-    let rows: Vec<Value> = names
-        .iter()
-        .map(|(repo, why)| row(repo, ticked.contains(repo), private(repo), why, true))
-        .collect();
-    let empty_note = match &found.worked {
-        Err(why) => format!("Your PRs could not be read ({why}). Search your repos."),
-        Ok(_) => {
-            "No PR of yours in the last 90 days, so nothing is ticked. Search your repos.".into()
-        }
-    };
-    let review = claude
-        && chosen
-            .review
-            .or_else(|| saved.as_ref().and_then(|saved| saved.review))
-            .unwrap_or(true);
-    let interval = chosen
-        .preset
-        .as_deref()
-        .and_then(|title| team::find(state_dir, &run.setup.presets, title))
-        .and_then(|preset| preset["check_interval"].as_u64());
-    let mut context = summary_context(run, ticked.len(), interval);
-    context["host"] = json!(host);
-    context["login"] = json!(found.login.clone().unwrap_or_default());
-    context["change"] = json!(false);
-    context["refused"] = Value::Null;
-    context["rows"] = json!(rows);
-    context["empty_note"] = json!(empty_note);
-    context["total"] = json!(seen.len());
-    context["presets"] = json!(team::titles(state_dir, &run.setup.presets));
-    context["preset"] = json!(chosen.preset.unwrap_or_default());
-    context["claude"] = json!(claude);
-    context["review"] = json!(review);
-    context["problem"] = json!(chosen.problem);
-    context
-}
-
 fn row(repo: &str, ticked: bool, private: bool, why: &str, shown: bool) -> Value {
     json!({"repo": repo, "ticked": ticked, "private": private, "why": why, "shown": shown})
-}
-
-/// The screen a visit opens: screen 1 when something blocks, else screen 2.
-fn screen(run: &Run, host: &str, chosen: Choice) -> (&'static str, Value) {
-    let first = before_context(run, host, None);
-    if first["before"]["blocked"] == json!(true) {
-        ("setup_before.html", first)
-    } else {
-        ("setup_repos.html", repos_context(run, host, chosen))
-    }
 }
 
 /// A screen or a part of one, built where gh may be asked, then rendered.
@@ -358,15 +365,15 @@ async fn shown(
     }
 }
 
-async fn index(State(run): State<Run>, Query(query): Query<Fields>) -> Response {
-    let host = host_of(&run, one(&query, "host"));
+async fn index(State(run): State<Run>, Query(query): Query<Form>) -> Response {
+    let host = run.host_of(query.first("host"));
     let again = run.clone();
-    let Some((name, mut page)) = blocking(move || screen(&again, &host, Choice::default())).await
+    let Some((name, mut page)) = blocking(move || again.screen(&host, Choice::default())).await
     else {
         return broken();
     };
     page["screen"] = json!(name);
-    page["title"] = json!(title(&run));
+    page["title"] = json!(run.title());
     page["rerun"] = json!(paths::config(&run.pages.state_dir).is_file());
     run.pages.html("setup.html", page)
 }
@@ -383,18 +390,18 @@ async fn script() -> Response {
 /// any more (the row is green and Continue goes on).
 async fn before_screen(run: Run, host: String, problem: Option<(String, String)>) -> Response {
     shown(run, "setup_before.html", move |run| {
-        before_context(run, &host, problem)
+        run.before_context(&host, problem)
     })
     .await
 }
 
-async fn before_part(State(run): State<Run>, Query(query): Query<Fields>) -> Response {
-    let host = host_of(&run, one(&query, "host"));
+async fn before_part(State(run): State<Run>, Query(query): Query<Form>) -> Response {
+    let host = run.host_of(query.first("host"));
     before_screen(run, host, None).await
 }
 
-async fn sign_in(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
-    let host = host_of(&run, one(&form, "host"));
+async fn sign_in(State(run): State<Run>, Posted(form): Posted<Form>) -> Response {
+    let host = run.host_of(form.first("host"));
     let problem = match DeviceLogin::start(&host) {
         Ok(login) => {
             *lock(&run.login) = Some(login);
@@ -406,9 +413,9 @@ async fn sign_in(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
 }
 
 /// A fix: the system's installer for a missing tool. From screen 2 (the Claude Code button) the ticks stay.
-async fn fix(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
-    let host = host_of(&run, one(&form, "host"));
-    let tool = one(&form, "tool").unwrap_or_default().to_string();
+async fn fix(State(run): State<Run>, Posted(form): Posted<Form>) -> Response {
+    let host = run.host_of(form.first("host"));
+    let tool = form.first("tool").unwrap_or_default().to_string();
     if !["git", "gh", "claude", "docker"].contains(&tool.as_str()) {
         return (StatusCode::BAD_REQUEST, "No such tool.").into_response();
     }
@@ -416,36 +423,36 @@ async fn fix(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
     let problem = blocking(move || prw_install::fix(&asked).err())
         .await
         .flatten();
-    if one(&form, "screen") == Some("repos") {
+    if form.first("screen") == Some("repos") {
         let mut chosen = choice(&form);
         chosen.problem = problem;
         return shown(run, "setup_repos.html", move |run| {
-            repos_context(run, &host, chosen)
+            run.repos_context(&host, chosen)
         })
         .await;
     }
     before_screen(run, host, problem.map(|text| (tool, text))).await
 }
 
-async fn repos_part(State(run): State<Run>, Query(query): Query<Fields>) -> Response {
-    let host = host_of(&run, one(&query, "host"));
+async fn repos_part(State(run): State<Run>, Query(query): Query<Form>) -> Response {
+    let host = run.host_of(query.first("host"));
     shown(run, "setup_repos.html", move |run| {
-        repos_context(run, &host, Choice::default())
+        run.repos_context(&host, Choice::default())
     })
     .await
 }
 
 /// Back from a failed start: screen 2 with the ticks, the switch and the team as they were.
-async fn back(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
-    let host = host_of(&run, one(&form, "host"));
+async fn back(State(run): State<Run>, Posted(form): Posted<Form>) -> Response {
+    let host = run.host_of(form.first("host"));
     shown(run, "setup_repos.html", move |run| {
-        repos_context(run, &host, choice(&form))
+        run.repos_context(&host, choice(&form))
     })
     .await
 }
 
-async fn change(State(run): State<Run>, Query(query): Query<Fields>) -> Response {
-    let host = host_of(&run, one(&query, "host"));
+async fn change(State(run): State<Run>, Query(query): Query<Form>) -> Response {
+    let host = run.host_of(query.first("host"));
     shown(run, "setup_signed.html", move |_| {
         signed_context(&host, None)
     })
@@ -458,9 +465,9 @@ fn signed_context(host: &str, refused: Option<String>) -> Value {
 }
 
 /// Change's Use: another host, or a login; a login other than gh's is refused.
-async fn signed(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
-    let host = host_of(&run, one(&form, "host"));
-    let wanted = one(&form, "login").map(String::from);
+async fn signed(State(run): State<Run>, Posted(form): Posted<Form>) -> Response {
+    let host = run.host_of(form.first("host"));
+    let wanted = form.first("login").map(String::from);
     let again = host.clone();
     let gh_login = blocking(move || repos::login(&again)).await;
     if let Some(Ok(login)) = &gh_login {
@@ -475,7 +482,7 @@ async fn signed(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
         }
     }
     let again = run.clone();
-    let found = blocking(move || screen(&again, &host, Choice::default())).await;
+    let found = blocking(move || again.screen(&host, Choice::default())).await;
     let Some((name, context)) = found else {
         return broken();
     };
@@ -487,15 +494,15 @@ async fn signed(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
 }
 
 /// Use it: the team's repos ticked beside yours, and the line under Start watching with its interval.
-async fn use_team(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
-    let host = host_of(&run, one(&form, "host"));
-    let Some(title) = one(&form, "team").map(String::from) else {
+async fn use_team(State(run): State<Run>, Posted(form): Posted<Form>) -> Response {
+    let host = run.host_of(form.first("host"));
+    let Some(title) = form.first("team").map(String::from) else {
         return (StatusCode::BAD_REQUEST, "Which team?").into_response();
     };
     let again = run.clone();
     let found = blocking(move || {
         let preset = team::find(&again.pages.state_dir, &again.setup.presets, &title)?;
-        let mut ticked = all(&form, "repo");
+        let mut ticked = form.all("repo");
         for repo in team::repos(&preset) {
             if !ticked.contains(&repo) {
                 ticked.push(repo);
@@ -503,11 +510,11 @@ async fn use_team(State(run): State<Run>, Form(form): Form<Fields>) -> Response 
         }
         let chosen = Choice {
             ticked: Some(ticked),
-            review: Some(one(&form, "review").is_some()),
+            review: Some(form.first("review").is_some()),
             preset: Some(title),
             problem: None,
         };
-        Some(repos_context(&again, &host, chosen))
+        Some(again.repos_context(&host, chosen))
     })
     .await
     .flatten();
@@ -519,11 +526,11 @@ async fn use_team(State(run): State<Run>, Form(form): Form<Fields>) -> Response 
 
 /// The search: every repo you can see that has the words in its name, by owner. What was ticked from an earlier search
 /// stays, at the top. Words that match no repo are said back (`missed`), with how to add the repo.
-async fn search(State(run): State<Run>, Query(query): Query<Fields>) -> Response {
-    let host = host_of(&run, one(&query, "host"));
-    let typed = one(&query, "q").unwrap_or_default().trim().to_string();
+async fn search(State(run): State<Run>, Query(query): Query<Form>) -> Response {
+    let host = run.host_of(query.first("host"));
+    let typed = query.first("q").unwrap_or_default().trim().to_string();
     let words = typed.to_lowercase();
-    let (ticked, listed) = (all(&query, "repo"), all(&query, "shown"));
+    let (ticked, listed) = (query.all("repo"), query.all("shown"));
     let found = blocking(move || repos::seen_kept(&host)).await;
     let Some(found) = found else {
         return broken();
@@ -574,9 +581,9 @@ async fn search(State(run): State<Run>, Query(query): Query<Fields>) -> Response
 
 /// Add: a repo by name, when gh can read it, ticked at the end of the list and counted in the line under Start
 /// watching; else gh's reason. A repo the list already holds is refused before gh is asked.
-async fn add(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
-    let host = host_of(&run, one(&form, "host"));
-    let repo = one(&form, "add").unwrap_or_default().trim().to_string();
+async fn add(State(run): State<Run>, Posted(form): Posted<Form>) -> Response {
+    let host = run.host_of(form.first("host"));
+    let repo = form.first("add").unwrap_or_default().trim().to_string();
     let fits = |part: &str| {
         !part.is_empty()
             && part
@@ -586,7 +593,7 @@ async fn add(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
     let named = repo
         .split_once('/')
         .is_some_and(|(owner, name)| fits(owner) && fits(name));
-    let listed = [all(&form, "shown"), all(&form, "repo")]
+    let listed = [form.all("shown"), form.all("repo")]
         .concat()
         .iter()
         .any(|held| held.eq_ignore_ascii_case(&repo));
@@ -606,56 +613,25 @@ async fn add(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
             json!({"error": why, "row": Value::Null}),
         );
     }
-    let mut context = summary_context(
-        &run,
-        all(&form, "repo").len() + 1,
-        run.preset_interval(&form),
-    );
+    let mut context = run.summary_context(form.all("repo").len() + 1, run.preset_interval(&form));
     context["error"] = Value::Null;
     context["row"] = row(&repo, true, false, "", true);
     run.joined(&["setup_added.html", "setup_note.html"], &context)
 }
 
-async fn summary(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
+async fn summary(State(run): State<Run>, Posted(form): Posted<Form>) -> Response {
     run.pages.html(
         "setup_summary.html",
-        summary_context(&run, all(&form, "repo").len(), run.preset_interval(&form)),
+        run.summary_context(form.all("repo").len(), run.preset_interval(&form)),
     )
-}
-
-/// A screen that says what stopped, with Back.
-fn failed(
-    run: &Run,
-    title: &str,
-    done: &[String],
-    problems: &[String],
-    form: &Fields,
-    host: &str,
-) -> Response {
-    run.pages.html(
-        "setup_failed.html",
-        json!({
-            "title": title, "done": done, "problems": problems, "host": host,
-            "repos": all(form, "repo"), "review": one(form, "review").is_some(),
-            "preset": one(form, "preset").unwrap_or_default(),
-        }),
-    )
-}
-
-fn support(run: &Run) -> Value {
-    std::fs::read_to_string(&run.setup.support)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or(Value::Null)
 }
 
 /// Start watching: config.json, the review skills when Automatic review is on, the first check, and the end.
-async fn start_watching(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
-    let host = host_of(&run, one(&form, "host"));
-    let repos = all(&form, "repo");
+async fn start_watching(State(run): State<Run>, Posted(form): Posted<Form>) -> Response {
+    let host = run.host_of(form.first("host"));
+    let repos = form.all("repo");
     if repos.is_empty() {
-        return failed(
-            &run,
+        return run.failed(
             "Nothing was saved",
             &[],
             &["Tick at least one repo.".into()],
@@ -663,12 +639,12 @@ async fn start_watching(State(run): State<Run>, Form(form): Form<Fields>) -> Res
             &host,
         );
     }
-    let review = one(&form, "review").is_some();
+    let review = form.first("review").is_some();
     let again = run.clone();
     let (asked_host, asked_repos, title) = (
         host.clone(),
         repos.clone(),
-        one(&form, "preset").map(String::from),
+        form.first("preset").map(String::from),
     );
     let saved = blocking(move || {
         let preset = title
@@ -685,7 +661,7 @@ async fn start_watching(State(run): State<Run>, Form(form): Form<Fields>) -> Res
     let mut done = match saved {
         Some(Ok(lines)) => lines,
         Some(Err(problems)) => {
-            return failed(&run, "Nothing was saved", &[], &problems, &form, &host)
+            return run.failed("Nothing was saved", &[], &problems, &form, &host)
         }
         None => return broken(),
     };
@@ -695,8 +671,7 @@ async fn start_watching(State(run): State<Run>, Form(form): Form<Fields>) -> Res
         match blocking(move || start::install_skills(&dir)).await {
             Some(Ok(line)) => done.push(line),
             Some(Err(why)) => {
-                return failed(
-                    &run,
+                return run.failed(
                     "Saved, but the skills were not installed",
                     &done,
                     &[why],
@@ -714,8 +689,7 @@ async fn start_watching(State(run): State<Run>, Form(form): Form<Fields>) -> Res
     ) {
         Ok(line) => done.push(line),
         Err(why) => {
-            return failed(
-                &run,
+            return run.failed(
                 "Saved, but the first check failed",
                 &done,
                 &[why],
@@ -730,6 +704,6 @@ async fn start_watching(State(run): State<Run>, Form(form): Form<Fields>) -> Res
         .collect();
     run.pages.html(
         "setup_end.html",
-        json!({"repos": repos.len(), "done": done, "later": later, "support": support(&run)}),
+        json!({"repos": repos.len(), "done": done, "later": later, "support": run.support()}),
     )
 }

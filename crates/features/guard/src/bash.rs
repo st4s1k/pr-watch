@@ -5,6 +5,7 @@ use std::path::Path;
 use crate::builds;
 use crate::ghcall;
 use crate::gitcall;
+use crate::keptoff;
 use crate::limits::Limits;
 use crate::prwcall;
 use crate::reads;
@@ -40,6 +41,9 @@ pub fn check(
     }
     if program.contains('/') && !builds::own_script(program) {
         return Err(format!("name the program, not a path ({program})"));
+    }
+    if let Some(line) = keptoff::line(name) {
+        return Err(line.into());
     }
     match name {
         "git" => gitcall::check(args, cwd, limits),

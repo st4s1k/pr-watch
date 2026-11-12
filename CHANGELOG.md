@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Settings › Reviews says what its limits and switches do
+- **Changed** Auto review up to (lines) and Auto reviews per day say what happens at the limit. No review starts by
+  itself, and Review now is refused. The day's count takes every review that starts, private ones too.
+- **Changed** Review in the background says that with it off only Review now starts a review.
+- **Changed** Three help lines no longer start with "Minutes." beside "(min)". What a review may do explains Not
+  reviewed. The page's first line says Automation turns reviews on and off.
+
 ### The words of `prw` are written once in the code, part 1
 - **Changed** Nothing changes for you: `prw` takes the same words and gives the same answers and exit codes.
   Inside, each word is now written once. The command, `prw <word> --help` and the sessions' word tables all

@@ -7,7 +7,7 @@ mod queueworld;
 #[path = "common/shipkit.rs"]
 mod shipkit;
 use prw_dev::ship::mark::{mark_pushed_in, Flight};
-use prw_dev::ship::world::{more_parts, Real};
+use prw_dev::ship::world::{more_parts, not_last_part, Real};
 use prw_dev::ship::{Lane, World};
 use serde_json::json;
 use shipkit::{kit, Kit};
@@ -73,6 +73,9 @@ fn parts_left_are_counted_from_the_items_words() {
     assert!(!more_parts("Built in 2 parts.\nPart 1 built.\nPart 2, second slice built.\n"));
     assert!(!more_parts("Part 1 built.\n")); // no "Built in" line: the mark stays to the last part
     assert!(more_parts("Built in 2 parts.\nParts are built one by one.\n")); // no part named: none built
+    assert!(!not_last_part("Built in 3 parts.\nPart 1 built.\nPart 2 built.\n")); // one left: a build with no part text was the last
+    assert!(not_last_part("Built in 3 parts.\nPart 1 built.\n"));
+    assert!(!not_last_part("Words only.\n"));
 }
 
 #[test]
@@ -98,4 +101,7 @@ fn the_real_mark_of_a_part_puts_its_new_words_in_and_the_item_stays_queued() {
     assert_eq!(w.queue_done("tools", "No such item.", "abcdef0123"), "");
     assert_eq!(w.said.last().unwrap(), "  could not mark No such item. done: no queued item has that title");
     assert!(!w.queued_as("tools", "Big") && w.queued_as("tools", "Big item"), "the whole title only, its full stop or not");
+
+    assert_eq!(w.queue_done("tools", "Big item", "abcdef0123"), ""); // one part left and no new text: the last part, done
+    assert!(queueworld::files(&w.q, "tools").is_empty(), "the last part closes its item");
 }

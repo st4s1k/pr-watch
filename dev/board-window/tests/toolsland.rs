@@ -627,12 +627,18 @@ fn queue_done_or_part() {
     assert!(!part.steps.iter().any(|s| s.starts_with("queue done")));
     assert_eq!(part.part, "", "the part file is gone once used");
 
-    let mut stay = kit(); // parts left and no part text: it stays queued, done is never called
-    stay.text = "**X** *(S · bug)* Built in 3 parts.\nPart 1 built 2026-11-03: a.\nPart 2, second slice built: b.\n".into();
+    let mut stay = kit(); // two parts left and no part text: it stays queued, done is never called
+    stay.text = "**X** *(S · bug)* Built in 3 parts.\nPart 1 built 2026-11-03: a.\n".into();
     land(&mut stay, ITEM, BRANCH);
     assert!(!stay.steps.iter().any(|s| s.starts_with("queue ")));
     assert!(stay.says(&format!("  \"{ITEM}\" has parts left and its build wrote no part text: it stays queued")));
     assert!(stay.has("take main"));
+
+    let mut closes = kit(); // one part left and no part text: this build was the last part, the item is done
+    closes.text = "**X** *(S · bug)* Built in 3 parts.\nPart 1 built 2026-11-03: a.\nPart 2, second slice built: b.\n".into();
+    land(&mut closes, ITEM, BRANCH);
+    assert!(closes.has(&format!("queue done {ITEM} wthead0")));
+    assert!(!closes.said.iter().any(|line| line.contains("stays queued")));
 
     let mut last = kit(); // every part built: closed
     last.text = "**X** *(S · bug)* Built in 2 parts.\nPart 1 built: a.\nPart 2, last slice built: b.\n".into();

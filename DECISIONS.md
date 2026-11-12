@@ -6168,6 +6168,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   The maintainer: "a week after? how long do you think I'm planning into the future? please don't make such big
   plans". Before proposing a process, a check or a guard, ask whether a pet project needs it.
   Then (2026-10-27): see Tests.
+  Then (2026-11-12 14:34, slices-in-ui): an item has one level of cut, the part. A part too big for one build is
+  cut into more parts, and the item's "Built in N parts" is written again. No slice. The devboard's Parts row then
+  always has a total, and a fold-out under it lists each part as done, in hand or to come, on the app lane's card
+  too. Why: the plan session cut parts into slices by itself from 2026-11-10 on, and no file held their total. On
+  "The dev tools move to Rust" the row said "4th slice" while the plan said 5 were the total, then 6. The
+  maintainer, 13:07: "unclear how many slices in total", and 14:34: "yes to all slices-in-ui".
 - **Page tests are parked until the app is in maintenance, but a feature's own tests and the tests queue's fixes of old
   ones go on (see Tests).** They come back when the maintainer is mostly satisfied with the app, the queues are small
   and the changes small. Tests never draw the dashboard or the panel in a browser to check its elements, words or looks

@@ -223,10 +223,7 @@ pub fn keep_read(conn: &mut Connection, read: &Value) {
 
 /// Every row of the read, yours then the family's.
 pub fn all(read: &Value) -> Vec<&Value> {
-    ["rows", "family"]
-        .iter()
-        .flat_map(|name| read[name].as_array().into_iter().flatten())
-        .collect()
+    prw_core::claimed::rows(read).collect()
 }
 
 pub fn done(row: &Value) -> bool {

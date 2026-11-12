@@ -358,9 +358,8 @@ pub fn begin_plan(state_dir: &Path, conn: &mut Connection, row: &Value) -> Resul
         return Err(line);
     }
     if let Some(session) = last_session(conn, key) {
-        launch::resume_with(
+        session.go_on(
             state_dir,
-            &session.id,
             "Go on with the plan: the ticket is yours to work on again.",
         )?;
         return Ok(format!("{key}: session {} goes on", session.id));
@@ -429,7 +428,7 @@ pub fn resume(
     }
     ticket.move_as((conn, reg), (StepEvent::Resume, Who::You), pinned, now)?;
     let said = format!("{key}: resumed, session {} goes on", session.id);
-    match launch::resume_with(state_dir, &session.id, "Go on where you stopped.") {
+    match session.go_on(state_dir, "Go on where you stopped.") {
         Ok(()) => Ok(said),
         Err(why) => {
             let _ = ticket.move_as((conn, reg), (StepEvent::Stop, Who::You), None, now);
@@ -520,7 +519,7 @@ pub fn tell(
     {
         client::send(state_dir, &session.host, text)?;
     } else {
-        launch::resume_with(state_dir, &session.id, text)?;
+        session.go_on(state_dir, text)?;
     }
     Ok(session.id)
 }

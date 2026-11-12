@@ -2,8 +2,9 @@
 //! session hears, which says what to use instead.
 
 /// One row per step, by its first words. `git grep`: its `-O` option runs a command. `gh pr edit`: PR Watch makes
-/// the edit, so the PR's description has one writer.
-const STEPS: [(&str, &str); 2] = [
+/// the edit, so the PR's description has one writer. `git fetch`: PR Watch fetches, at a session's start and before a
+/// ticket's session goes on, so a checkout has one writer of its refs.
+const STEPS: [(&str, &str); 3] = [
     (
         "git grep",
         "git grep stays off, because its -O option runs a command. Search with the Grep tool, or `grep` or `rg` on \
@@ -13,6 +14,11 @@ const STEPS: [(&str, &str); 2] = [
         "gh pr edit",
         "PR Watch edits a PR, you ask it: prw pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base \
          <branch>]",
+    ),
+    (
+        "git fetch",
+        "PR Watch fetched origin before your session started or went on, you do not. Read main with `git show \
+         origin/main:<path>` or `git log origin/main`",
     ),
 ];
 

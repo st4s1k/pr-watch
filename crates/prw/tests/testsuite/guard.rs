@@ -1008,3 +1008,40 @@ fn a_step_refused_for_a_dollar_in_double_quotes_is_info_with_nothing_to_add() {
     let gap = refusal_record(&s, "cat build.log");
     assert_eq!(gap["severity"], "warning", "{gap}");
 }
+
+/// PR Watch fetches origin, so `git fetch` is kept off for every kind: the session hears what to read, and its
+/// record asks for nothing.
+#[test]
+fn a_refused_git_fetch_is_info_and_names_the_read_of_origin_main() {
+    let (s, folder) = world();
+    for kind in ["plan", "build", "fix"] {
+        let fetch = bash(
+            &s,
+            &limits(kind, &folder, &[]),
+            &folder,
+            "git fetch origin main",
+        );
+        assert!(refused(&fetch), "{kind}: {}", fetch.err);
+        assert!(
+            fetch.err.contains("PR Watch fetched origin"),
+            "{kind}: {}",
+            fetch.err
+        );
+        assert!(
+            fetch.err.contains("git show origin/main:<path>"),
+            "{kind}: {}",
+            fetch.err
+        );
+        assert!(
+            fetch.err.contains("git log origin/main"),
+            "{kind}: {}",
+            fetch.err
+        );
+        let hint = nothing_to_add(
+            &s,
+            &format!("A {kind} session: a step was refused: git fetch"),
+        );
+        assert!(hint.contains("kept off on purpose"), "{hint}");
+    }
+    assert_eq!(refusal_records(&s), 3, "one record per kind");
+}

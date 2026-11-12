@@ -1,6 +1,6 @@
 //! Settings on the page: `/api/config` (as saved, and a save), Undo and its rollback, `/api/rules/check`, the team
 //! presets, the reference repos and "Add them for me". The page's buttons of Settings that go through `/api/action` are
-//! `settings_action`. What each does is in prw-settings; a save from the phone may not change a risky key.
+//! `button` and `switch`. What each does is in prw-settings; a save from the phone may not change a risky key.
 use std::path::{Path, PathBuf};
 
 use axum::extract::State;
@@ -8,6 +8,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use prw_core::action::SettingsButton;
 use prw_settings::{
     actions, apply, permissions, presetapply, presets, read, refs, rulecheck, undo,
 };
@@ -182,22 +183,43 @@ pub fn routes() -> Router<App> {
         .merge(changes)
 }
 
-/// The words of POST /api/action that change Settings: None when `word` is not one of them.
-pub async fn settings_action(app: &App, word: &str, request: &Value) -> Option<Response> {
+/// The press as prw-settings takes it, with who pressed in the request's `by` for the settings' history: the phone, the
+/// panel or the dashboard, and the word.
+fn signed<'a>(app: &'a App, request: &Value) -> actions::Press<'a> {
     let mut request = request.clone();
+    let place = if app.lan {
+        "phone"
+    } else if request["panel"] == json!(true) {
+        "panel"
+    } else {
+        "dashboard"
+    };
     let by = format!(
-        "{}: {word}",
-        if app.lan {
-            "phone"
-        } else if request["panel"] == json!(true) {
-            "panel"
-        } else {
-            "dashboard"
-        }
+        "{place}: {}",
+        request["action"].as_str().unwrap_or_default()
     );
     request["by"] = json!(by);
-    let (ok, message) = actions::run(&app.shared.state_dir, word, &request)?;
+    actions::Press {
+        state_dir: &app.shared.state_dir,
+        request,
+    }
+}
+
+/// What a press of Settings answers, with the whole state: 400 when it did not do it.
+async fn said(app: &App, ok: bool, message: String) -> Response {
     let mut answer = json!({"ok": ok, "message": message});
     crate::cards::put_state(app, &mut answer).await;
-    Some(reply(if ok { 200 } else { 400 }, answer))
+    reply(if ok { 200 } else { 400 }, answer)
+}
+
+/// A button of Settings that is no switch (`POST /api/action`).
+pub async fn button(app: &App, button: SettingsButton, request: &Value) -> Response {
+    let (ok, message) = signed(app, request).button(button);
+    said(app, ok, message).await
+}
+
+/// A switch of `POST /api/action`, by the word of the request: None when the word names no switch.
+pub async fn switch(app: &App, request: &Value) -> Option<Response> {
+    let (ok, message) = signed(app, request).switch()?;
+    Some(said(app, ok, message).await)
 }

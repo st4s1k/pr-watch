@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use prw_core::action::LoopButton;
 use prw_core::power::Power;
 use prw_core::table::Registry;
 use prw_core::{clock, daily, keep, log, paths, settings, store, uncounted};
@@ -201,20 +202,20 @@ impl Watcher {
         self.answer(ok, &said)
     }
 
-    /// `status`, `shutdown`, `power-on` or `reopen`; prw-serve adds the whole state to the answer.
-    pub fn act(&self, word: &str) -> Value {
-        match word {
-            "shutdown" => {
+    /// A button of the header; prw-serve adds the whole state to the answer.
+    pub fn act(&self, button: LoopButton) -> Value {
+        match button {
+            LoopButton::Shutdown => {
                 self.off.store(true, Ordering::SeqCst);
                 self.asked.store(false, Ordering::SeqCst);
                 self.kept(Power::of(&self.state_dir).set(false), "shut down")
             }
-            "power-on" => self.power_on(),
-            "reopen" if self.off.load(Ordering::SeqCst) => {
+            LoopButton::PowerOn => self.power_on(),
+            LoopButton::Reopen if self.off.load(Ordering::SeqCst) => {
                 self.answer(true, "stays shut down: Power on starts it")
             }
-            "reopen" => self.power_on(),
-            _ => self.answer(true, "status"),
+            LoopButton::Reopen => self.power_on(),
+            LoopButton::Status => self.answer(true, "status"),
         }
     }
 

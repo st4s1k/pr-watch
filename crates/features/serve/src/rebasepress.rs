@@ -40,12 +40,9 @@ pub fn run(app: &App, request: &Value) -> Response {
 }
 
 /// Solve on a conflict's row.
-pub fn solve(app: &App, request: &Value) -> Response {
-    let repo = request["repo"].as_str().unwrap_or_default();
-    let number = request["pr"].as_u64().unwrap_or_default();
+pub fn solve(app: &App, pr: &PrKey) -> Response {
     pressed(app, |ctx| {
-        let (ok, message) =
-            prw_rebase::conflict::press(ctx, &app.shared.state_dir, &PrKey::new(repo, number));
+        let (ok, message) = prw_rebase::conflict::press(ctx, &app.shared.state_dir, pr);
         (ok, json!({"ok": ok, "message": message}))
     })
 }

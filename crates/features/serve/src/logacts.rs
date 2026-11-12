@@ -4,7 +4,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use prw_core::{clock, open, paths};
-use serde_json::{json, Value};
+use serde_json::json;
 
 use crate::app::App;
 
@@ -25,14 +25,13 @@ fn shown(result: Result<(), String>, ok: String) -> Response {
 }
 
 /// `reveal-log {"name": "events"}`: that log's file, shown where it lives.
-pub fn reveal_log(app: &App, request: &Value) -> Response {
+pub fn reveal_log(app: &App, name: &str) -> Response {
     if app.lan {
         return said(
             false,
             "The logs are on the computer: open them there".into(),
         );
     }
-    let name = request["name"].as_str().unwrap_or_default();
     let Some(file) = prw_activity::logs::file_of(&app.shared.state_dir, name) else {
         return said(false, "which log? events or errors".into());
     };

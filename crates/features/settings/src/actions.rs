@@ -2,6 +2,7 @@
 //! a repo's Automatic review switch, and the switches by their ids. Each answers `(ok, message)`.
 use std::path::Path;
 
+use prw_core::action::SettingsButton;
 use serde_json::{json, Value};
 
 use crate::fields::{broken, field, whole};
@@ -57,15 +58,11 @@ fn interval(state_dir: &Path, request: &Value) -> Result<String, String> {
         )
     };
     let saved = read_raw(state_dir)?.unwrap_or_default();
-    if saved.get(key).and_then(whole_of) == Some(seconds) {
+    if saved.get(key).and_then(whole) == Some(seconds) {
         return Ok(said);
     }
     set::key(state_dir, &[key], json!(seconds), &set::by("interval"))?;
     Ok(said)
-}
-
-fn whole_of(value: &Value) -> Option<i64> {
-    whole(value)
 }
 
 /// The working hours' picker and switch: `from`, `to` (a time left out keeps the saved one) and `on` (left out keeps it).
@@ -99,28 +96,55 @@ fn whats_new(state_dir: &Path, request: &Value) -> Result<String, String> {
     .into())
 }
 
-/// The words of POST /api/action this file answers: None when `word` is not one of them.
-pub fn run(state_dir: &Path, word: &str, request: &Value) -> Option<(bool, String)> {
-    let by = request["by"]
-        .as_str()
-        .map_or_else(|| set::by(word), String::from);
-    let said = match word {
-        "interval" => interval(state_dir, request),
-        "hours" => hours(state_dir, request, &by),
-        "whats-new" => whats_new(state_dir, request),
-        _ => {
-            let (id, on, repo) = if let Some(rest) = word.strip_prefix("repo-") {
-                let (switch, on) = switches::of_word(rest)?;
-                (switch, on, Some(request["repo"].as_str().unwrap_or("")))
-            } else {
-                let (switch, on) = switches::of_word(word)?;
-                (switch, on, None)
-            };
-            switches::flip(state_dir, id, on, repo, &by)
-        }
-    };
-    Some(match said {
+/// One press of Settings on the page (POST /api/action): the state folder and the request.
+pub struct Press<'a> {
+    pub state_dir: &'a Path,
+    pub request: Value,
+}
+
+impl Press<'_> {
+    /// A button that is no switch.
+    pub fn button(&self, button: SettingsButton) -> (bool, String) {
+        said(match button {
+            SettingsButton::Interval => interval(self.state_dir, &self.request),
+            SettingsButton::Hours => hours(self.state_dir, &self.request, &self.by()),
+            SettingsButton::WhatsNew => whats_new(self.state_dir, &self.request),
+        })
+    }
+
+    /// A switch by its word, `<id>-on`, `<id>-off` or `repo-<id>-on|off`: None when the word names no switch.
+    pub fn switch(&self) -> Option<(bool, String)> {
+        let word = self.word();
+        let (rest, repo) = match word.strip_prefix("repo-") {
+            Some(rest) => (rest, Some(self.request["repo"].as_str().unwrap_or(""))),
+            None => (word, None),
+        };
+        let (switch, on) = switches::of_word(rest)?;
+        Some(said(switches::flip(
+            self.state_dir,
+            switch,
+            on,
+            repo,
+            &self.by(),
+        )))
+    }
+
+    /// The word of the request's `action`.
+    fn word(&self) -> &str {
+        self.request["action"].as_str().unwrap_or_default()
+    }
+
+    /// Who pressed, for the settings' history: the request's `by`, else the word.
+    fn by(&self) -> String {
+        self.request["by"]
+            .as_str()
+            .map_or_else(|| set::by(self.word()), String::from)
+    }
+}
+
+fn said(result: Result<String, String>) -> (bool, String) {
+    match result {
         Ok(message) => (true, message),
         Err(message) => (false, message),
-    })
+    }
 }

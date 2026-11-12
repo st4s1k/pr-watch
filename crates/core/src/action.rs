@@ -1,9 +1,11 @@
 //! What PR Watch can be asked to do. A call of `prw` is parsed once, here: its first word is a `Word`, and the word
-//! with its arguments is an `Action`. `prw` does each action in one `match`.
+//! with its arguments is an `Action`. `prw` does each action in one `match`. A press of a button of the page is
+//! parsed once into a `Button` (`button`), and prw-serve does each button in one `match`.
 //! The words about one PR carry their PR and their own fields (`pr`), and so do the words of a ticket's session, of
 //! a review session and its plan, of the judge, of the updates, of Jira, of the door, of a PR's flow, of the reads,
 //! of the ticket board's reader, of the working hours and of a chat's session (`chat`). A list of ids, paths or
 //! text words is a plain slice.
+mod button;
 mod chat;
 mod flow;
 mod hours;
@@ -18,6 +20,7 @@ mod update;
 mod watch;
 mod word;
 
+pub use button::{Button, ButtonWord, FixButton, LoopButton, ReviewButton, SettingsButton};
 pub use chat::{CardTalk, ChatPost, ChatTool, DraftWord, TalkWord, TicketDraft};
 pub use flow::Flow;
 pub use hours::Hours;

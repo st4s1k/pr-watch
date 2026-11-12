@@ -60,3 +60,4 @@ A job of a few lines is done at once by a `build` agent and pushed, not queued. 
 - The writing check joins a title with the next line. Leave a blank line after the title and after Needs (2026-11-12, fable-worker-3).
 - queue-add drops a line "Needs: <id>" without a word. The form is "Needs: item <id> done", one per line. Check the item's JSON for its needs after the add (2026-11-12, fable-worker-1).
 - `queuedir replace` with no bold title keeps the item's head. With a title, repeat every Needs and Confirmed line (2026-11-12).
+- queue-add wants `Follows: DECISIONS <commit or quoted entry title>` in a behaviour or feature item, a commit that touched DECISIONS.md or a bold title in it. It refuses with "name the DECISIONS line this item carries out; a new rule gets its DECISIONS line first"; `--force` passes it (2026-11-09).

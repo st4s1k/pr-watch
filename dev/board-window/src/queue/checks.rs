@@ -83,6 +83,32 @@ pub fn unconfirmed(text: &str) -> bool {
     !text.contains("Confirmed:")
 }
 
+/// The "Follows: DECISIONS <commit or title>" of an item: what follows DECISIONS, None with no such line. A bug, a refactor or a
+/// move-out is a fix with no choice in it and needs none (the maintainer, 2026-11-09: "Yes, queue the check")
+pub fn follows_of(text: &str) -> Option<String> {
+    static FOLLOWS: LazyLock<Regex> = LazyLock::new(|| re(r"(?m)^\s*Follows:\s*DECISIONS\s+(\S[^\n]*)"));
+    let caps = FOLLOWS.captures(text)?;
+    let got = caps[1].trim().trim_matches(|c| matches!(c, '"' | '\'' | '`' | '.')).trim();
+    (!got.is_empty()).then(|| got.to_string())
+}
+
+/// Whether the item needs a Follows line: not a bug, a refactor or a move-out
+pub fn needs_follows(text: &str) -> bool {
+    let Some((_, kind)) = tag_of(text) else { return false };
+    kind != "bug" && kind != "refactor" && !unbulleted(text).trim_start().starts_with("**Move-out:")
+}
+
+/// A commit name: 7 to 40 hex digits
+pub fn is_sha(word: &str) -> bool {
+    (7..=40).contains(&word.len()) && word.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// Whether a line of DECISIONS.md starts with `title` in bold
+pub fn decisions_has_title(decisions: &str, title: &str) -> bool {
+    let bold = format!("**{title}");
+    decisions.lines().any(|l| l.trim_start().trim_start_matches("- ").starts_with(&bold))
+}
+
 /// An item the errors triage queues (error-<id>) names its error record, so a commit or a removal that names it ends the record's
 /// Errors line whatever the title becomes
 pub fn with_record(name: &str, text: &str) -> String {

@@ -74,6 +74,12 @@ impl Queue {
         Ran { status, stdout: out.recv_timeout(wait).unwrap_or_default(), stderr: err.recv_timeout(wait).unwrap_or_default() }
     }
 
+    /// Whether the commit `rev` touched DECISIONS.md (a name git does not know says no)
+    pub fn touched_decisions(&self, rev: &str) -> bool {
+        let ran = self.git_repo(&["log", "-1", "--format=%H", rev, "--", "DECISIONS.md"]);
+        ran.ok() && !ran.stdout.trim().is_empty()
+    }
+
     /// git in the queue worktree; refused when the folder is no worktree
     pub fn git(&self, args: &[&str]) -> Ran {
         if !self.root.join(".git").exists() {

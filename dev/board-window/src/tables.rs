@@ -78,6 +78,7 @@ pub struct Row {
     pub vip: bool,
     pub lifter: Option<Lifter>, // VIP only because this marked item needs it
     pub pause: PauseMark,
+    pub release: bool,  // the first row the next release leaves out: the teal tag mark before its title
     pub goes_on: String, // with PauseMark::Builds: when the builds go on ("07:26"); the mark's hover says it
 }
 
@@ -199,7 +200,10 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     // a click in an unselected table only selects it; the table's own controls work once it is (wheel.rs), but the Rows menu
     let armed = b.selected.as_deref() == Some(t.key);
     let sorted_now = b.sorts.contains_key(t.key);
-    let all = sorted(b, t.key, rows);
+    let mut all = sorted(b, t.key, rows);
+    if sorted_now {
+        all.iter_mut().for_each(|r| r.release = false); // a sorted list shows no mark, as no pause mark's fade
+    }
     let jump = take_jump(ui.ctx(), &all); // a click on "after <item>" in this table's rows
     if let Some(at) = jump.filter(|at| !(from..from + n).contains(at)) {
         from = at.min(total - n); // the row is on another page: show it

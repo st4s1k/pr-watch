@@ -84,6 +84,10 @@ pub struct Holds {
     #[serde(default)]
     pub stops: BTreeMap<String, String>,
     pub stop: Option<Stop>,
+    /// The ids of the bugs queued at the last release (`freeze` in the bug runner's lane file): the next release waits for them;
+    /// none: no list yet
+    #[serde(default)]
+    pub freeze: Option<Vec<String>>,
     /// What it could not read in holds.json (not JSON, or a paused value that is no text)
     #[serde(default)]
     pub bad: Vec<String>,
@@ -276,6 +280,12 @@ fn stop(kept: &mut Kept, state: &Path) -> Option<Stop> {
     })
 }
 
+/// The bugs a release waits for: the `freeze` list in the bug runner's lane file
+fn freeze(kept: &mut Kept, state: &Path) -> Option<Vec<String>> {
+    let json = kept.json(&state.join(crate::cmds::lanemark::file_name(state, "bugs")))?;
+    json.get("freeze")?.as_array().map(|ids| ids.iter().filter_map(|id| id.as_str().map(String::from)).collect())
+}
+
 /// What `prw-dev run` writes to holds.json's "waiting" when you switch a lane or the watchdog off
 pub(crate) const OFF_WHY: &str = "switched off: start turns it on";
 
@@ -320,5 +330,5 @@ pub fn read_at(kept: &mut Kept, state: &Path, now: &jiff::Zoned) -> Holds {
         .filter_map(|(id, name)| Some(((*name).to_string(), since(held.get(*id)?, now))))
         .collect();
     let jobs = JOB_PAUSES.iter().filter_map(|(id, key)| Some(((*key).to_string(), since(held.get(*id)?, now)))).collect();
-    Holds { pause: pause(kept, state, &held, now), lanes, jobs, here: here(kept, state, moved), stops: stops(kept, state), stop: stop(kept, state), bad, off: off(kept, state) }
+    Holds { pause: pause(kept, state, &held, now), lanes, jobs, here: here(kept, state, moved), stops: stops(kept, state), stop: stop(kept, state), freeze: freeze(kept, state), bad, off: off(kept, state) }
 }

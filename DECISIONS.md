@@ -3392,6 +3392,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   row's owner line does: "You: …" or "Nothing for you now: …", `card.SAY`), has Flow, not "Its PRs", and keeps Open in
   Jira until the Jira part goes (My tickets: one click opens one card). Then (2026-10-23) no Open in Jira. Why: the maintainer, 2026-10-22: "it's confusing
   that my tickets title opens a panel and list of subtasks".
+  Then (2026-11-12) an answer of yours that is a question gets its reply, and the session's question opens again
+  unchanged. The session runs `prw ask <KEY> --again "<reply>"`. It works only right after an answer, on the question
+  that answer closed. The question opens through its own table, with no new state. The reply shows above the question
+  on the card and as a line in the ticket's thread, up to 2000 characters. A round asked again keeps the answers you
+  gave. The move question uses the same flag. The skill's rule "the answer goes in the new ask" goes (queued item
+  ask-again). Why: on 2026-11-12 a job session's user answered its ask four times with a question about another
+  ticket. Each reply cost a new ask of 500 characters that repeated the old question. The maintainer, 2026-11-12
+  11:21: "your picks on earlier questions".
 - **Your answer is steering: PR Watch's own session posts the comment it asks for, and nothing more.** It is
   pr-implement's rule 6 and pr-fix's rule 2. A comment on a PR that your answer asks for, the session posts: exactly
   that, by writing-std. It notes each one under `## Posted` in `plan.md`. A Jira comment waits in a file for you to

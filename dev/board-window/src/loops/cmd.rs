@@ -10,7 +10,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 
 /// A panic in one line, as queue.log says it: its first line, 200 characters at most
-fn panic_line(panic: &(dyn Any + Send)) -> String {
+pub(super) fn panic_line(panic: &(dyn Any + Send)) -> String {
     let said = panic.downcast_ref::<String>().map(String::as_str).or_else(|| panic.downcast_ref::<&str>().copied());
     said.unwrap_or("it gave no words").lines().next().unwrap_or("").chars().take(200).collect()
 }

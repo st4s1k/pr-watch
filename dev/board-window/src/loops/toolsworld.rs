@@ -1,10 +1,11 @@
 // The tools loop's world (tools.rs), read and written for real (it was runner/ts/toolsworld.mjs, with the pass's half of
 // waitsworld.mjs): the landing's world (toolsland/world.rs: git in the pr-watch repo, the item's worktree, the queue folder,
 // tools-flight, the check, the push) and a session's (session/world.rs: the holds, the health check, the login). On top of
-// them: the usage gate, asked through node's part `gate-ask` until the build loop's slice; the lock on origin; the queue's
+// them: the usage gate, asked in this process (gate.rs); the lock on origin; the queue's
 // first item by the queue rule (reader/order.rs, the rule the board shows) and the VIP marks; the groom, the old inbox, the
 // plan files. The landing, the groom, the old inbox's add and the flight run in this process. Its code stamp is this program's
 // file: a new build of it is new code.
+use super::gate;
 use super::pass::PassWorld;
 use super::plan::Ask;
 use super::tools::{Pick, ToolsWorld};
@@ -29,7 +30,6 @@ use jiff::{Timestamp, Zoned};
 use serde_json::Value;
 use std::fs;
 use std::path::Path;
-use std::process::Stdio;
 
 const LANE: &str = "tools"; // the lane's id, its queue folder and its state name
 const IDLE: &str = ".tools-idle"; // the empty queue was said
@@ -122,15 +122,6 @@ pub fn room_after(log: &[u8], asked: u64) -> String {
     room_at(note.unwrap_or(""))
 }
 
-/// The gate's answer from how node's part `gate-ask` ended: exit 0 is room, 1 waits; any other end is why it could not be asked
-pub fn gate_answer(code: Option<i32>) -> Result<bool, String> {
-    match code {
-        Some(0) => Ok(true),
-        Some(1) => Ok(false),
-        other => Err(format!("the usage gate could not be asked (exit {}): no build starts", other.map_or("none".to_string(), |code| code.to_string()))),
-    }
-}
-
 /// The lane's "pause here" title from its own marks file only (state/lane-tools.json, kind pause-here); "" when none
 pub fn pause_mark(state: &Path) -> String {
     let marks: Option<Value> = fs::read_to_string(state.join(lanemark::file_name(state, LANE))).ok().and_then(|text| serde_json::from_str(&text).ok());
@@ -211,15 +202,11 @@ impl PassWorld for Real {
         holds::set_text(&self.state(), Kind::Stopped, LANE, "");
     }
 
-    /// Node's part `gate-ask` (gateask.mjs: the build's cost, the other runners' claims, then `usage --gate`). An ask that
-    /// failed: no build starts, said
+    /// The gate's ask (gate.rs: the build's cost, the other runners' claims, then `usage --gate`), in this process
     fn gate(&mut self) -> bool {
         self.asked = fs::metadata(self.ship().state("queue.log")).map_or(0, |log| log.len());
-        let ended = self.ship().node_part(&["gate-ask"]).stdin(Stdio::null()).status();
-        gate_answer(ended.ok().and_then(|status| status.code())).unwrap_or_else(|why| {
-            self.say(&why);
-            false
-        })
+        let tools = self.tools().to_path_buf();
+        gate::ask_at(&tools, LANE, &mut |line| self.waits.say(line))
     }
 
     fn room(&mut self) -> String {

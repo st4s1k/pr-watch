@@ -11,7 +11,6 @@ import { BUGS, QUEUE, REFACTOR, TESTFIX, TOOLS } from '../../devboard/hooks/read
 import { codeStamp } from './codestamp.mjs'
 import { askRestart, setHold, setWait } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
-import { askGate } from './gateask.mjs'
 import { loginWorld } from './loginworld.mjs'
 import { macWaits } from './macworld.mjs'
 import { pauseHere } from './pauseat.ts'
@@ -115,7 +114,7 @@ export function loopWorld(f) {
 const SESSIONS = { '': QUEUE, bugs: BUGS, testfix: TESTFIX, tools: TOOLS, refactor: REFACTOR }   // by lane (world.mjs)
 
 // The PassWorld of runner/ts/pass.ts: the waits, the loop's STOP file (world.mjs's folders), the usage gate (room for
-// the next build: gateask.mjs), the lock on origin (the tool origin-lock) and the loop's idle mark in state/ (<idle>: .bugs-idle, .tools-idle), its code's stamp and its restart
+// the next build: board-window/src/loops/gate.rs), the lock on origin (the tool origin-lock) and the loop's idle mark in state/ (<idle>: .bugs-idle, .tools-idle), its code's stamp and its restart
 export function passWorld(f, idle) {
   const mark = join(f.s, idle)
   const waits = waitsWorld(f)
@@ -124,10 +123,10 @@ export function passWorld(f, idle) {
     ...waits,
     stop: f.stop,
     unstop: () => setHold(controlWorld(f), 'stopped', f.stop, ''),
-    gate: () => askGate(f, waits, (figures) => {      // the usage tool's errors in queue.log
+    gate: () => {                                   // prw-dev run gate-ask: exit 0 is room; a wait's words are in queue.log
       asked = statSync(f.log, { throwIfNoEntry: false })?.size ?? 0
-      return toolLogged(f.log, 'usage', '--gate', ...figures).ok
-    }),
+      return toolLogged(f.log, 'gate-ask').ok
+    },
     room: () => {                                   // the room time in the note that ask left, as the board reads it
       const log = readFileSync(f.log)
       const text = log.subarray(asked > log.length ? 0 : asked).toString()     // a log moved at midnight starts over

@@ -325,11 +325,11 @@ pub fn all_in(
     state_dir: &StateDir,
 ) -> Result<Vec<Card>, Failure> {
     let mut cards = all(conn, reg)?;
+    let auto_fix = state_dir.settings().auto_fix();
     for card in &mut cards {
         let level = prw_settings::level::of(state_dir, &card.repo, &card.pic.author);
         card.level = level.pass();
         card.level_why = level.why;
-        let auto_fix = state_dir.auto_fix();
         let stay = (card.key.as_str(), card.state.id(), card.since);
         if let Some(who) = prw_pr::autofix::waits_on(conn, auto_fix, stay) {
             card.owner = who;

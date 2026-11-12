@@ -77,7 +77,7 @@ pub fn root(state_dir: &StateDir, keys: &[&str]) -> Reply {
 }
 
 pub fn tickets_dir(state_dir: &StateDir) -> Result<PathBuf, Failure> {
-    let dir = state_dir.setting("tickets_dir");
+    let dir = state_dir.settings().setting("tickets_dir");
     let dir = dir.as_str().unwrap_or("").trim();
     if dir.is_empty() {
         return Err(usage(
@@ -143,12 +143,13 @@ pub fn sync(state_dir: &StateDir, key: &str, service: Option<&str>) -> Reply {
     }
     let service = service_of(service, &root, key)?;
     let root_xml = get(&root)?;
-    let listed: Vec<String> = state_dir
+    let settings = state_dir.settings();
+    let listed: Vec<String> = settings
         .watched()
         .iter()
         .map(|repo| repo.repo.rsplit('/').next().unwrap_or("").to_string())
         .collect();
-    let our_team = state_dir.setting("jira_team");
+    let our_team = settings.setting("jira_team");
     let our_team = our_team.as_str().unwrap_or("");
     let team = xml::team(&root_xml);
     let ours = filing::is_ours(&listed, &service, &team, our_team);

@@ -199,7 +199,7 @@ pub fn start(
         } else {
             &picture.private_head
         };
-        if let Some(watched) = state_dir.repo(pr_key.repo()) {
+        if let Some(watched) = state_dir.settings().repo(pr_key.repo()) {
             for line in recheck::lines(
                 &watched,
                 &pr_key,

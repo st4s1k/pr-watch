@@ -17,6 +17,7 @@ const NOT_LOADED: &str = "No such process";
 
 fn label(state_dir: &StateDir) -> String {
     state_dir
+        .settings()
         .setting("label")
         .as_str()
         .filter(|label| !label.is_empty())

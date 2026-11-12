@@ -53,6 +53,7 @@ fn size(folder: &Path, skip: &[&str]) -> u64 {
 
 pub fn folder(state_dir: &StateDir) -> Option<Problem> {
     let limit = state_dir
+        .settings()
         .setting("state_limit_mb")
         .as_u64()
         .unwrap_or(LIMIT_MB);

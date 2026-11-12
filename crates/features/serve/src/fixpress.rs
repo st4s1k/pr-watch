@@ -7,7 +7,6 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use prw_core::action::FixButton;
-use prw_core::clock;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_fix::press::{self, Said};
@@ -59,14 +58,7 @@ pub fn button(app: &App, button: FixButton) -> Response {
 fn run(app: &App, press: impl FnOnce(&mut Ctx, &StateDir) -> Said) -> Response {
     let shared = &app.shared;
     let (ok, message) = shared.with_db(|conn| {
-        let mut ctx = Ctx {
-            conn,
-            reg: &shared.registry,
-            now: clock::now(),
-            auto_push: shared.state_dir.auto_push(),
-            auto_fix: shared.state_dir.auto_fix(),
-            auto_merge: shared.state_dir.auto_merge(),
-        };
+        let mut ctx = Ctx::new(conn, &shared.registry, &shared.state_dir.settings());
         press(&mut ctx, &shared.state_dir)
     });
     let code = if ok {

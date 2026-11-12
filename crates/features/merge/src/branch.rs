@@ -53,7 +53,7 @@ fn delete_one(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Answer {
     let picture = ctx.picture(key).unwrap_or_default();
     let branch = picture.branch;
     let name = PrKey::repo_of(key).unwrap_or(key);
-    let Some(repo) = state_dir.repo(name) else {
+    let Some(repo) = state_dir.settings().repo(name) else {
         return said(404, false, format!("{key}: its repo is no longer watched"));
     };
     if keep::note_get(ctx.conn, BRANCH_DELETED, key)

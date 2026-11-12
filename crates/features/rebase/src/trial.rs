@@ -23,6 +23,7 @@ type BaseFacts = (String, u32, String);
 pub(crate) fn run(round: &mut Round) {
     let Ok(git) = Git::find() else { return };
     let state_dir = round.state_dir;
+    let settings = state_dir.settings();
     for picture in pictures::found(round.found)
         .iter_mut()
         .filter(|one| one.mine && !one.draft && !one.merged && !one.closed)
@@ -30,7 +31,7 @@ pub(crate) fn run(round: &mut Round) {
         let Ok(pr) = picture.key.parse::<PrKey>() else {
             continue;
         };
-        let Some(repo) = state_dir.repo(pr.repo()) else {
+        let Some(repo) = settings.repo(pr.repo()) else {
             continue;
         };
         match look(&git, state_dir, &repo, picture) {

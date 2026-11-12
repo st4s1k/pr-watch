@@ -2,6 +2,8 @@
 //! owner to start, and the picture as it is now.
 
 use prw_core::check::Round;
+use prw_core::clock;
+use prw_core::config::Settings;
 use prw_core::door;
 use prw_core::keep;
 use prw_core::pass::Pass;
@@ -145,6 +147,18 @@ impl Answer {
 }
 
 impl<'a> Ctx<'a> {
+    /// The context of one call: now, and the three global switches of `settings`, the call's one read of them.
+    pub fn new(conn: &'a mut Connection, reg: &'a Registry, settings: &Settings) -> Ctx<'a> {
+        Ctx {
+            conn,
+            reg,
+            now: clock::now(),
+            auto_fix: settings.auto_fix(),
+            auto_push: settings.auto_push(),
+            auto_merge: settings.auto_merge(),
+        }
+    }
+
     /// The context of a step of the check.
     pub fn of(round: &'a mut Round) -> Ctx<'a> {
         Ctx {

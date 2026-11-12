@@ -40,7 +40,7 @@ fn facts_of(
     now: i64,
 ) -> (String, Vec<(&'static str, String)>) {
     let url = session.pr.parse::<PrKey>().ok().and_then(|pr| {
-        let repos = state_dir.watched();
+        let repos = state_dir.settings().watched();
         let one = repos.iter().find(|one| one.name == pr.repo())?;
         Some(one.pr_url(pr.number()))
     });

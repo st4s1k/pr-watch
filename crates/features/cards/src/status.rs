@@ -268,7 +268,8 @@ pub fn status(
     now: i64,
 ) -> Result<Value, Failure> {
     let cards = read::all_in(conn, reg, state_dir)?;
-    let watched = state_dir.watched();
+    let settings = state_dir.settings();
+    let (watched, auto_merge) = (settings.watched(), settings.auto_merge());
     let setup = config(state_dir);
     let mut repos = Vec::new();
     let mut tried: Option<i64> = None;
@@ -289,7 +290,7 @@ pub fn status(
                     &repo.repo,
                     (
                         steps,
-                        state_dir.auto_merge(),
+                        auto_merge,
                         starts_by_itself(&setup, &repo.repo, card),
                     ),
                 ),
@@ -311,7 +312,7 @@ pub fn status(
         }));
     }
     mine_cards.sort_by(|(a, _), (b, _)| b.cmp(a));
-    let merged_prs = merged::list(&cards, (now, state_dir.merged_keep()), |card| {
+    let merged_prs = merged::list(&cards, (now, settings.merged_keep()), |card| {
         let repo = watched.iter().find(|repo| repo.name == card.repo);
         let (host, name) = repo.map_or(("github.com", card.repo.as_str()), |repo| {
             (host_of(&repo.host), repo.repo.as_str())
@@ -397,7 +398,8 @@ pub fn public(
     conn: &prw_core::store::Connection,
     reg: &Registry,
 ) -> Result<Value, Failure> {
-    let watched = state_dir.watched();
+    let settings = state_dir.settings();
+    let (watched, auto_merge) = (settings.watched(), settings.auto_merge());
     let setup = config(state_dir);
     let cards = read::all_in(conn, reg, state_dir)?
         .iter()
@@ -412,7 +414,7 @@ pub fn public(
                     name,
                     (
                         steps::of(conn, reg, &card.pic.ticket)?,
-                        state_dir.auto_merge(),
+                        auto_merge,
                         starts_by_itself(&setup, name, card),
                     ),
                 )

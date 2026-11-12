@@ -184,7 +184,7 @@ impl Watcher {
                 return None;
             }
             state_dir.run_daily(&registry).ok()?;
-            prw_errors::forget_old(&state_dir, state_dir.keep_logs_days());
+            prw_errors::forget_old(&state_dir, state_dir.settings().keep_logs_days());
             keep::serve_put(&mut conn, DAILY, &today).ok()
         })
         .await;

@@ -49,7 +49,7 @@ impl Folds {
                 }
             }
         }
-        let up_to = state_dir.setting("tickets")["open_up_to"]
+        let up_to = state_dir.settings().setting("tickets")["open_up_to"]
             .as_str()
             .map(str::trim)
             .filter(|one| !one.is_empty())

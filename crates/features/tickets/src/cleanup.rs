@@ -65,6 +65,7 @@ fn remove(state_dir: &StateDir, key: &str, work: &Work) -> Result<bool, String> 
         return Ok(false);
     }
     let watched = state_dir
+        .settings()
         .repo(&work.repo)
         .ok_or_else(|| format!("{} is not one of your repos", work.repo))?;
     checkouts::remove_ticket(&git, state_dir, &watched, key)?;

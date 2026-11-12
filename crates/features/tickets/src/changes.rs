@@ -21,6 +21,7 @@ fn text_of(asked: &Value, name: &str) -> String {
 
 fn repos(state_dir: &StateDir) -> Vec<String> {
     state_dir
+        .settings()
         .watched()
         .into_iter()
         .map(|repo| repo.name)

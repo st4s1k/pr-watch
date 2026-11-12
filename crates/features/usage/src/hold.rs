@@ -175,7 +175,7 @@ fn decide(
     if !reading::on(state_dir) {
         return Ok(None);
     }
-    let limits = limits::settings(&state_dir.setting("usage"));
+    let limits = limits::settings(&state_dir.settings().setting("usage"));
     let Some([week, window]) = periods(conn, state_dir, now, kind, passes)? else {
         return Ok(None);
     };
@@ -243,7 +243,7 @@ fn tell(conn: &mut Connection, state_dir: &StateDir, held: &Held, now: i64) -> R
         return Ok(());
     }
     store::put(conn, TOLD, "day", &json!(day))?;
-    if state_dir.notifications_on() {
+    if state_dir.settings().notifications_on() {
         notify::send("PR Watch", &words::waits_told(held, now), "");
     }
     Ok(())

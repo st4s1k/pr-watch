@@ -49,7 +49,7 @@ impl Wait {
 
 /// Auto-fix on for `key`: the global switch and the card's own, which is off until its owner flips it.
 pub fn on(conn: &Connection, state_dir: &StateDir, key: &str) -> Result<bool, Failure> {
-    prw_pr::autofix::on(conn, state_dir.auto_fix(), key)
+    prw_pr::autofix::on(conn, state_dir.settings().auto_fix(), key)
 }
 
 #[cfg(test)]

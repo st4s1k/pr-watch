@@ -44,6 +44,7 @@ fn open_mine(shared: &Shared, request: &Value) -> (u16, Value) {
     };
     let Some(repo) = shared
         .state_dir
+        .settings()
         .watched()
         .into_iter()
         .find(|repo| repo.name == name)

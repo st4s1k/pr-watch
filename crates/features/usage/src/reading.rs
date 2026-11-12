@@ -68,7 +68,7 @@ pub enum Current {
 
 /// True once the person turned the read on.
 pub fn on(state_dir: &StateDir) -> bool {
-    state_dir.setting("usage")["read"] == json!(true)
+    state_dir.settings().setting("usage")["read"] == json!(true)
 }
 
 /// The ISO time of the plan's answer as seconds.

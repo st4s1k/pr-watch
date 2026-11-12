@@ -71,7 +71,8 @@ pub fn late(state_dir: &StateDir, registry: &Registry) -> Vec<Problem> {
         .filter(|one| !one.refused)
         .map(|one| ((one.tbl.as_str(), one.key.as_str()), one))
         .collect();
-    let manual = state_dir.setting("check_interval").as_u64() == Some(0);
+    let settings = state_dir.settings();
+    let manual = settings.setting("check_interval").as_u64() == Some(0);
     let mut found: Vec<Problem> = last
         .values()
         .filter_map(|one| {
@@ -84,12 +85,8 @@ pub fn late(state_dir: &StateDir, registry: &Registry) -> Vec<Problem> {
                 return None;
             }
             let at = clock::parse(&one.at)?;
-            let state = prw_pr::autofix::lived(
-                &conn,
-                state_dir.auto_fix(),
-                (&one.tbl, &one.key, at),
-                state,
-            );
+            let state =
+                prw_pr::autofix::lived(&conn, settings.auto_fix(), (&one.tbl, &one.key, at), state);
             let limit = state.limit?;
             let minutes = (now - at) / 60;
             (minutes > i64::from(limit)).then(|| {

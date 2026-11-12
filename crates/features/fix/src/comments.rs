@@ -102,6 +102,7 @@ pub fn post(
     PullRequest::load(ctx, &key)?;
     let repo = pr.repo();
     let watched = state_dir
+        .settings()
         .repo(repo)
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
     let draft = keep::draft_reply(ctx.conn, &key, thread)?

@@ -129,6 +129,7 @@ impl Run {
         }
         self.pages
             .state_dir
+            .settings()
             .setting("github_host")
             .as_str()
             .filter(|host| fits(host))
@@ -139,6 +140,7 @@ impl Run {
     fn title(&self) -> String {
         self.pages
             .state_dir
+            .settings()
             .setting("title")
             .as_str()
             .filter(|title| !title.is_empty())
@@ -161,13 +163,13 @@ impl Run {
 
     /// The line under Start watching: "3 repos · checks every 1 min · notifications on · …".
     fn summary_context(&self, count: usize, interval: Option<u64>) -> Value {
-        let state_dir = &self.pages.state_dir;
+        let settings = self.pages.state_dir.settings();
         let seconds = interval
-            .or_else(|| state_dir.setting("check_interval").as_u64())
+            .or_else(|| settings.setting("check_interval").as_u64())
             .unwrap_or(60);
         json!({
             "count": format!("{count} repo{}", if count == 1 { "" } else { "s" }),
-            "checks": checks(seconds), "notifications": state_dir.notifications_on(),
+            "checks": checks(seconds), "notifications": settings.notifications_on(),
         })
     }
 

@@ -131,8 +131,9 @@ pub fn auto(state_dir: &StateDir) -> Value {
         json!({"autoTried": release, "notified": release, "autoWait": null,
             "autoResult": {"ok": done, "message": text, "at": clock::stamp(clock::now())}}),
     );
-    if !time::after_hours(state_dir.working_hours(), clock::now()) {
-        let title = state_dir.setting("title");
+    let settings = state_dir.settings();
+    if !time::after_hours(settings.working_hours(), clock::now()) {
+        let title = settings.setting("title");
         notify::send(
             title
                 .as_str()

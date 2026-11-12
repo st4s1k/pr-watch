@@ -60,6 +60,7 @@ pub fn held(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<Str
         return Ok(None);
     };
     let repo = state_dir
+        .settings()
         .repo(name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
     let branch = ctx.picture(key)?.branch;
@@ -86,6 +87,7 @@ pub fn run(
     let pr_key: PrKey = key.parse()?;
     let name = pr_key.repo();
     let repo = state_dir
+        .settings()
         .repo(name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
     let outcome = match keep::staged(ctx.conn, key)? {

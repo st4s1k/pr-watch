@@ -469,6 +469,7 @@ fn rank(line: &Value) -> usize {
 
 fn site_of(state_dir: &StateDir) -> String {
     state_dir
+        .settings()
         .setting("jira_site")
         .as_str()
         .unwrap_or("")
@@ -513,7 +514,7 @@ pub fn answer(state_dir: &StateDir, conn: &Connection) -> Value {
     if data["site"].as_str() != Some(site.as_str()) {
         data = json!({});
     }
-    let flow = state_dir.setting("tickets");
+    let flow = state_dir.settings().setting("tickets");
     let flow = json!({"plan": flow["auto_plan"] == true, "build": flow["auto_build"] == true, "full": flow["auto_full"] == true});
     let base = json!({"flow": flow, "startFull": flow["full"], "versions": {}, "questions": []});
     if !signed {

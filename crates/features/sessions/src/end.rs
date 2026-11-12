@@ -48,7 +48,7 @@ impl Record {
         }
         self.state == "idle"
             && !attached
-            && now > since + state_dir.stay_open_minutes() * 60
+            && now > since + state_dir.settings().stay_open_minutes() * 60
             && !matches!(Pass::kept(conn, &self.pr), Ok(Some(Pass::Paused)))
     }
 }

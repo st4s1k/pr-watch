@@ -13,7 +13,8 @@ crates/
   features/<x>/  one crate per feature, prw-<x>: its tables, words, routes and check steps; it uses only the
                  crates its Cargo.toml names, so a circle does not build
   host/          "PR Watch Session": the session host (a terminal per Claude session), from prw-core's session module
-  prw/           the top, a binary only: it wires the words and the server; its tests (tests/testsuite) are one program
+  prw/           the top, a binary only: `App` (src/app.rs) owns the tables and does each word, the check and the
+                 server; its tests (tests/testsuite) are one program
   testkit/       the tests' kit: the sandbox and the fakes (gh, claude, tmux, launchctl, Jira); depends on no prw crate
 dashboard/       the page: Preact components in ui/<part>/, tokens, fonts; prw serve serves them as they are
 app/             the macOS app shell (Swift): the window and the menu bar; it starts prw
@@ -57,7 +58,7 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 | PR key | `PrKey` | core | 6 functions that take `repo, number` as a pair and use only the number with a repo: `checkouts::clone_fetch_pr`, `reread` (2), `oldguard::tidy`, `ask::request`, `changes::pr` | none queued |
 | PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`) | pr | not counted | pull-request-everywhere |
 | action | `Action`, with its words in `Word`; the page's `Button`, with its words in `ButtonWord` | core | a finding's mark and the busy question's answer stay text in their `Button` | none queued |
-| root | `App` (today `serve`) | prw | none | app-root |
+| root | `App` | prw | `prw_check::once` still names 11 feature crates, and the loop of `prw serve` calls it itself | app-root |
 
 Two tests hold the counts and only let them fall: `code_shape.rs` (loose functions, collection aliases, tuple arguments, per
 crate) and `owners.rs` (crate edges and depth, `.as_str()` matches, `_ =>` arms on our own enums). Clippy bans `Gh::find`,

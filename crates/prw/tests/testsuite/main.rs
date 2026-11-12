@@ -30,6 +30,7 @@ mod act_review_post;
 mod act_rules_write;
 mod act_switch;
 mod act_triage_assign;
+mod app_root;
 mod browser_group;
 mod cards_calls;
 mod cards_ci_dot;

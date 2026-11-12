@@ -14,3 +14,11 @@ pub mod spec;
 pub mod time;
 pub mod view;
 pub mod words;
+
+use prw_core::check::Place;
+use prw_core::table::Registry;
+
+/// The chats are swept after each check.
+pub fn register(registry: &mut Registry) {
+    registry.add_step(Place::After, session::sweep);
+}

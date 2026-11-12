@@ -11,12 +11,12 @@
   },
   "chat": {
     "collection_aliases": 0,
-    "context_first": 33,
+    "context_first": 32,
     "tuple_args": 1
   },
   "check": {
     "collection_aliases": 0,
-    "context_first": 11,
+    "context_first": 10,
     "tuple_args": 0
   },
   "core": {
@@ -26,7 +26,7 @@
   },
   "errors": {
     "collection_aliases": 0,
-    "context_first": 16,
+    "context_first": 15,
     "tuple_args": 0
   },
   "firstrun": {
@@ -36,7 +36,7 @@
   },
   "fix": {
     "collection_aliases": 0,
-    "context_first": 64,
+    "context_first": 63,
     "tuple_args": 10
   },
   "guard": {
@@ -71,7 +71,7 @@
   },
   "merge": {
     "collection_aliases": 0,
-    "context_first": 32,
+    "context_first": 31,
     "tuple_args": 2
   },
   "newticket": {
@@ -96,7 +96,7 @@
   },
   "push": {
     "collection_aliases": 1,
-    "context_first": 48,
+    "context_first": 47,
     "tuple_args": 5
   },
   "reads": {
@@ -106,12 +106,12 @@
   },
   "rebase": {
     "collection_aliases": 0,
-    "context_first": 50,
+    "context_first": 49,
     "tuple_args": 15
   },
   "reviews": {
     "collection_aliases": 2,
-    "context_first": 257,
+    "context_first": 256,
     "tuple_args": 29
   },
   "serve": {
@@ -121,7 +121,7 @@
   },
   "sessions": {
     "collection_aliases": 0,
-    "context_first": 77,
+    "context_first": 76,
     "tuple_args": 11
   },
   "settings": {
@@ -136,7 +136,7 @@
   },
   "tickets": {
     "collection_aliases": 3,
-    "context_first": 263,
+    "context_first": 262,
     "tuple_args": 43
   },
   "updates": {

@@ -1,5 +1,8 @@
 //! What every word of the PR's flow shares: the call's context, the answer, a move through the door that names the
 //! owner to start, and the picture as it is now.
+use std::path::Path;
+
+use prw_core::check::Round;
 use prw_core::door;
 use prw_core::keep;
 use prw_core::pass::Pass;
@@ -133,6 +136,38 @@ impl Answer {
             format!(" · {}", self.why)
         };
         format!("{}: {}{how}{start}{why}\n", self.key, self.state)
+    }
+}
+
+impl<'a> Ctx<'a> {
+    /// The context of a step of the check.
+    pub fn of(round: &'a mut Round) -> Ctx<'a> {
+        Ctx {
+            conn: round.conn,
+            reg: round.registry,
+            now: round.now,
+            auto_fix: round.auto_fix,
+            auto_push: round.auto_push,
+            auto_merge: round.auto_merge,
+        }
+    }
+
+    /// The check as its steps see it. `failed`: the repos it could not read, with why.
+    pub fn round<'b>(
+        &'b mut self,
+        state_dir: &'b Path,
+        failed: &'b [(String, String)],
+    ) -> Round<'b> {
+        Round {
+            state_dir,
+            conn: self.conn,
+            registry: self.reg,
+            now: self.now,
+            auto_fix: self.auto_fix,
+            auto_push: self.auto_push,
+            auto_merge: self.auto_merge,
+            failed,
+        }
     }
 }
 

@@ -2,6 +2,7 @@
 //! a pass and drops the ones that do not, gives each free worker its next pass, and writes what the cards say.
 use std::path::Path;
 
+use prw_core::check::Round;
 use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
 use prw_core::table::Who;
@@ -23,8 +24,10 @@ use crate::{
 /// The note of why a PR gets no pass by itself (its size).
 pub const NOT_STARTED: &str = "notstarted";
 
-/// `offline`: this check could not reach GitHub, so a pass its network drop cut off is paused.
-pub fn run(ctx: &mut Ctx, state_dir: &Path, offline: bool) {
+/// A check that could not reach GitHub pauses the passes its network drop cut off.
+pub(crate) fn run(round: &mut Round) {
+    let (state_dir, offline) = (round.state_dir, round.offline());
+    let ctx = &mut Ctx::of(round);
     lacking::run(state_dir);
     crate::session::sweep(ctx, state_dir);
     let done = closes::run(ctx, state_dir)

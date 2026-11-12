@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use prw_core::chat::{Chat, ENDED, NEW_TICKET};
+use prw_core::check::Round;
 use prw_core::paths;
 use prw_core::session::client;
 use prw_core::session::Kind;
@@ -207,7 +208,8 @@ pub fn end(
 
 /// After each check: a chat whose session is gone, or that sat idle for 30 minutes, ends; a told session gets what
 /// waited for its turn, and one that did not answer in 10 minutes is said so.
-pub fn sweep(state_dir: &Path, conn: &mut Connection, now: i64) {
+pub(crate) fn sweep(round: &mut Round) {
+    let (state_dir, conn, now) = (round.state_dir, &mut *round.conn, round.now);
     for chat in Chat::all(conn) {
         if chat.state != "started" {
             continue;

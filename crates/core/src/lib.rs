@@ -3,6 +3,7 @@
 //! It also holds the types that two features share, such as `Chat` and `Story`, so no feature calls a sibling for them.
 pub mod action;
 pub mod chat;
+pub mod check;
 pub mod checkouts;
 pub mod claimed;
 pub mod claude;

@@ -1826,17 +1826,12 @@ dependencies = [
 name = "prw-check"
 version = "0.1.0"
 dependencies = [
- "prw-chat",
  "prw-core",
- "prw-errors",
- "prw-fix",
  "prw-mainred",
  "prw-merge",
  "prw-pr",
- "prw-push",
  "prw-rebase",
  "prw-reviews",
- "prw-sessions",
  "prw-tickets",
  "serde_json",
 ]

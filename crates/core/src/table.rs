@@ -3,6 +3,7 @@
 //! them with `build`; the door, `prw tables` and the checks read only the data.
 use rusqlite::Connection;
 
+use crate::check::{Place, Step};
 use crate::session::Kind;
 
 /// An enum of states with `ALL`, its list, made from the same names: the list cannot miss a state.
@@ -362,15 +363,29 @@ impl TableDef {
     }
 }
 
-/// The tables of every feature, filled by each feature's `register`.
+/// The tables of every feature and the steps of the check, filled by each feature's `register`.
 #[derive(Default)]
 pub struct Registry {
     tables: Vec<TableDef>,
+    steps: Vec<(Place, Step)>,
 }
 
 impl Registry {
     pub fn add(&mut self, table: TableDef) {
         self.tables.push(table);
+    }
+
+    /// A step the check runs at `place`.
+    pub fn add_step(&mut self, place: Place, step: Step) {
+        self.steps.push((place, step));
+    }
+
+    /// The steps of `place`, in the order their crates registered.
+    pub fn steps(&self, place: Place) -> impl Iterator<Item = Step> + '_ {
+        self.steps
+            .iter()
+            .filter(move |(at, _)| *at == place)
+            .map(|(_, step)| *step)
     }
 
     pub fn table(&self, name: &str) -> Option<&TableDef> {

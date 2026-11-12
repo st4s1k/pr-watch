@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The check runs the steps each feature hands in
+- **Changed** Nothing changes for you. Each feature now hands its steps of the check to the `Registry`, and
+  the check runs them in the same order as before.
+- **Changed** Ten steps are handed in. They are the story line, the five switches, the chat sweep, the old
+  state folders, the rogue sessions and the usage series. `prw-check` names 6 feature crates, down from 11.
+
 ## v1.374.7 · 2026-11-12
 
 ### One root type, `App`, does each `prw` call

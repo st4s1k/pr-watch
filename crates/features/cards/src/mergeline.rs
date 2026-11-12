@@ -4,6 +4,7 @@ use prw_core::prkey::PrKey;
 use serde_json::{json, Value};
 
 use prw_pr::pr::Pr;
+use prw_pr::waits::{Held, Mark};
 
 use crate::read::Card;
 
@@ -94,11 +95,24 @@ pub fn line(card: &Card, auto: bool) -> Value {
     }
 }
 
+impl Card {
+    /// A mark as the card reads it: `pr` is the PR it was set on (it holds that PR and the ones on it), null for a
+    /// mark on the whole story; `ticket` is the story's key, or the card's ticket under a mark on a PR.
+    fn mark(&self, held: &Held, mark: &Mark) -> Value {
+        let on_pr = held.place.parse::<PrKey>().is_ok();
+        json!({
+            "who": mark.who, "what": mark.what, "link": mark.link, "by": mark.by, "at": mark.at,
+            "ticket": if on_pr { &self.pic.ticket } else { &held.place },
+            "pr": on_pr.then_some(&held.place),
+        })
+    }
+}
+
 /// `{mark, after}`: who the story waits for, or the PR it merges after.
 pub fn wait(card: &Card) -> Value {
     match &card.held {
         Some(held) => json!({
-            "mark": held.mark.as_ref().map(|mark| json!({"who": mark.who, "what": mark.what, "link": mark.link})),
+            "mark": held.mark.as_ref().map(|kept| card.mark(held, kept)),
             "after": held.after.as_ref().map(|pr| json!({"pr": PrKey::shown_of(pr)})),
         }),
         None => json!({"mark": null, "after": null}),

@@ -75,6 +75,59 @@ fn a_draft_a_wait_mark_and_the_pr_it_is_built_on_are_the_fourth_point_with_who_m
     assert!(missing(&status, 404).is_empty());
 }
 
+fn mark_of(s: &Sandbox, number: u64) -> Value {
+    let server = Server::start(s, &[("PRW_NOW", T0)]);
+    let status = server.api("GET", "/api/status", &json!({})).json();
+    let card = status["myPrs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|card| card["number"] == number)
+        .unwrap_or_else(|| panic!("no card {number} in {status:#}"));
+    card["wait"]["mark"].clone()
+}
+
+#[test]
+fn a_wait_mark_says_who_set_it_when_and_what_it_holds() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    open_prs(
+        &s,
+        &[(
+            403,
+            node(
+                403,
+                "me",
+                "API-12 Marked",
+                json!({"headRefName": "feature/API-12-marked"}),
+            ),
+        )],
+    );
+    let now = [("PRW_NOW", T0), ("PR_WATCH_BACKGROUND", "s-7")];
+    let run = s.prw_with(&now, "", &["check", "--once", "--json"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    let on_pr = s.prw_with(&now, "", &["wait", "orders", "403", "Lena", "the answer"]);
+    assert_eq!(on_pr.code, 0, "{}{}", on_pr.out, on_pr.err);
+    assert_eq!(
+        mark_of(&s, 403),
+        json!({"who": "Lena", "what": "the answer", "link": "", "by": "session s-7", "at": T0,
+            "ticket": "API-12", "pr": "orders#403"})
+    );
+    let unmarked = s.prw_with(&now, "", &["unwait", "orders", "403"]);
+    assert_eq!(unmarked.code, 0, "{}{}", unmarked.out, unmarked.err);
+    let on_story = s.prw_with(
+        &[("PRW_NOW", T0)],
+        "",
+        &["wait", "orders", "403", "Lena", "the answer", "--story"],
+    );
+    assert_eq!(on_story.code, 0, "{}{}", on_story.out, on_story.err);
+    assert_eq!(
+        mark_of(&s, 403),
+        json!({"who": "Lena", "what": "the answer", "link": "", "by": "you", "at": T0,
+            "ticket": "API-12", "pr": null})
+    );
+}
+
 #[test]
 fn a_your_call_from_leftover_files_names_the_menu_for_set_aside_and_keep() {
     use crate::fix_start_fails::{check, dirty};

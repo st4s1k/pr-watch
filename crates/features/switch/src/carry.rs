@@ -75,6 +75,8 @@ fn marks(state_dir: &Path, plan: &mut Plan) {
                 who,
                 what: text(mark, "what"),
                 link: text(mark, "link"),
+                by: text(mark, "by"),
+                at: text(mark, "at"),
             };
             plan.waits
                 .push((at.unwrap_or_else(|| ticket.clone()), mark));

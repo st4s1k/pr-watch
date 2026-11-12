@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.366.1 · 2026-11-12
 
 ### The words of `prw` are written once in the code, part 4
 - **Changed** Nothing changes for you: `prw` takes the same words and gives the same answers and exit codes.

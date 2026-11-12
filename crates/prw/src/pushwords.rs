@@ -1,18 +1,16 @@
 //! The words of what prw does to a PR's branch: `prw checkout`, `prw fixes-staged`, `prw reply`, `prw pr-edit`, `prw switch`. The
 //! PR is parsed in prw-core; here they print the answer; what they do is in prw-push. A number that is none is said
 //! where each word read it before: after the db opens, and for `pr-edit` after the session is known.
-use std::path::Path;
-
 use prw_core::action::Parsed;
 use prw_core::github::Edit;
+use prw_core::keep;
 use prw_core::prkey::PrKey;
-use prw_core::table::Registry;
 use prw_core::wire::{self, refused, usage, Args, Reply};
-use prw_core::{clock, keep, paths, settings, store};
-use prw_pr::engine::Ctx;
 use prw_push::predit::Ask;
 use prw_push::{checkout, fixes, note};
 use serde_json::json;
+
+use crate::app::App;
 
 /// The switches a card keeps.
 const SWITCHES: [&str; 5] = [
@@ -23,50 +21,28 @@ const SWITCHES: [&str; 5] = [
     "solve_conflicts",
 ];
 
-fn open(state_dir: &Path) -> Result<store::Connection, wire::Failure> {
-    store::open(&paths::db(state_dir)).map_err(usage)
-}
-
-fn ctx<'a>(state_dir: &Path, conn: &'a mut store::Connection, registry: &'a Registry) -> Ctx<'a> {
-    Ctx {
-        conn,
-        reg: registry,
-        now: clock::now(),
-        auto_push: settings::auto_push(state_dir),
-        auto_fix: settings::auto_fix(state_dir),
-        auto_merge: settings::auto_merge(state_dir),
-    }
-}
-
-pub fn checkout(state_dir: &Path, registry: &Registry, pr: Parsed<PrKey>) -> Reply {
-    let mut conn = open(state_dir)?;
-    let ctx = ctx(state_dir, &mut conn, registry);
+pub fn checkout(app: &App, pr: Parsed<PrKey>) -> Reply {
+    let mut conn = app.open()?;
+    let ctx = app.ctx(&mut conn);
+    let state_dir = app.state_dir();
     let folder = checkout::run(&ctx, state_dir, &pr?)?;
     Ok(format!("{}\n", folder.display()))
 }
 
 /// `prw checkout-keep` and `prw checkout-throw`: the unsaved changes of a PR's checkout that no session works in.
-pub fn checkout_press(
-    state_dir: &Path,
-    registry: &Registry,
-    pr: Parsed<PrKey>,
-    how: checkout::Press,
-) -> Reply {
-    let mut conn = open(state_dir)?;
-    let ctx = ctx(state_dir, &mut conn, registry);
+pub fn checkout_press(app: &App, pr: Parsed<PrKey>, how: checkout::Press) -> Reply {
+    let mut conn = app.open()?;
+    let ctx = app.ctx(&mut conn);
+    let state_dir = app.state_dir();
     let folder = checkout::press(&ctx, state_dir, &pr?, how)?;
     Ok(format!("{}\n", folder.display()))
 }
 
-pub fn fixes_staged(
-    state_dir: &Path,
-    registry: &Registry,
-    args: &Args,
-    pr: Parsed<PrKey>,
-) -> Reply {
+pub fn fixes_staged(app: &App, args: &Args, pr: Parsed<PrKey>) -> Reply {
     let note = args.flag("--note").map(note::read).transpose()?;
-    let mut conn = open(state_dir)?;
-    let mut ctx = ctx(state_dir, &mut conn, registry);
+    let mut conn = app.open()?;
+    let mut ctx = app.ctx(&mut conn);
+    let state_dir = app.state_dir();
     let pr = pr?;
     let staged = fixes::run(
         &mut ctx,
@@ -97,21 +73,15 @@ pub fn fixes_staged(
     })
 }
 
-pub fn reply(
-    state_dir: &Path,
-    registry: &Registry,
-    args: &Args,
-    (pr, id): (Parsed<PrKey>, &str),
-    text: &str,
-) -> Reply {
+pub fn reply(app: &App, args: &Args, (pr, id): (Parsed<PrKey>, &str), text: &str) -> Reply {
     if ["--folder", "--diff", "--description"]
         .iter()
         .any(|flag| args.has(flag))
     {
         return Err(refused(prw_fix::items::GONE));
     }
-    let mut conn = open(state_dir)?;
-    let mut ctx = ctx(state_dir, &mut conn, registry);
+    let mut conn = app.open()?;
+    let mut ctx = app.ctx(&mut conn);
     let on = pr?;
     // the ids of one answer, comma between: each gets it
     id.split(',')
@@ -121,7 +91,7 @@ pub fn reply(
 
 /// `prw pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base <branch>]`: a session asks PR Watch to edit
 /// its PR: one PR Watch started, or from a plain shell the session of yours that holds the PR.
-pub fn pr_edit(state_dir: &Path, registry: &Registry, args: &Args, pr: Parsed<PrKey>) -> Reply {
+pub fn pr_edit(app: &App, args: &Args, pr: Parsed<PrKey>) -> Reply {
     let session = std::env::var("PR_WATCH_BACKGROUND").ok();
     let pr = pr?;
     for flag in ["--title", "--body-file", "--base"] {
@@ -129,8 +99,9 @@ pub fn pr_edit(state_dir: &Path, registry: &Registry, args: &Args, pr: Parsed<Pr
             return Err(usage(format!("{flag} needs a value")));
         }
     }
-    let mut conn = open(state_dir)?;
-    let mut ctx = ctx(state_dir, &mut conn, registry);
+    let mut conn = app.open()?;
+    let mut ctx = app.ctx(&mut conn);
+    let state_dir = app.state_dir();
     Ask {
         ctx: &mut ctx,
         state_dir,
@@ -145,23 +116,18 @@ pub fn pr_edit(state_dir: &Path, registry: &Registry, args: &Args, pr: Parsed<Pr
 }
 
 /// `prw reply <repo> <pr> <id> --drop`: the reply drafted for a teammate's comment is taken back.
-pub fn reply_drop(
-    state_dir: &Path,
-    registry: &Registry,
-    (pr, id): (Parsed<PrKey>, &str),
-    text: &[&str],
-) -> Reply {
+pub fn reply_drop(app: &App, (pr, id): (Parsed<PrKey>, &str), text: &[&str]) -> Reply {
     if !text.is_empty() {
         return Err(usage(
             "say --drop alone: it takes back the draft, it writes none",
         ));
     }
-    let mut conn = open(state_dir)?;
-    let mut ctx = ctx(state_dir, &mut conn, registry);
+    let mut conn = app.open()?;
+    let mut ctx = app.ctx(&mut conn);
     prw_push::reply::discard(&mut ctx, &pr?, id)
 }
 
-pub fn switch(state_dir: &Path, key: &str, name: &str, value: &str) -> Reply {
+pub fn switch(app: &App, key: &str, name: &str, value: &str) -> Reply {
     if !SWITCHES.contains(&name) {
         return Err(refused(format!(
             "{name} is not a switch: {}",
@@ -177,6 +143,6 @@ pub fn switch(state_dir: &Path, key: &str, name: &str, value: &str) -> Reply {
             )),
         };
     key.parse::<PrKey>()?;
-    keep::put_switch(&mut open(state_dir)?, key, name, on)?;
+    keep::put_switch(&mut app.open()?, key, name, on)?;
     Ok(format!("{key}: {name} {value}\n"))
 }

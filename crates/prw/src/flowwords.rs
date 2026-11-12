@@ -1,32 +1,24 @@
 //! The words of a PR's flow: `prw state pictures | done | job | change | item | items`. The call is parsed in
 //! prw-core (`Flow`); here they print the answer; what they do is in prw-pr.
 use std::io::Read;
-use std::path::Path;
 
 use prw_core::action::{Flow, Parsed};
 use prw_core::door::Moved;
-use prw_core::table::Registry;
 use prw_core::wire::{self, usage, Args, Reply};
-use prw_core::{clock, paths, settings, store};
-use prw_pr::engine::{Answer, Ctx};
+use prw_pr::engine::Answer;
 use prw_pr::items::PrItem;
 use prw_pr::picture::Picture;
 use prw_pr::{change, done, items, job, pictures};
 use serde_json::{json, Value};
 
+use crate::app::App;
+
 const ITEM: &str = "usage: prw state item <pr> <item> <event> --by <you|app|session:id> [--job <id>] [--kind <kind>]";
 
 /// Do one word of a PR's flow. A call in a wrong shape says its line once the db is open.
-pub fn run(state_dir: &Path, registry: &Registry, args: &Args, said: Parsed<Flow>) -> Reply {
-    let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        reg: registry,
-        now: clock::now(),
-        auto_push: settings::auto_push(state_dir),
-        auto_fix: settings::auto_fix(state_dir),
-        auto_merge: settings::auto_merge(state_dir),
-    };
+pub fn run(app: &App, args: &Args, said: Parsed<Flow>) -> Reply {
+    let mut conn = app.open()?;
+    let mut ctx = app.ctx(&mut conn);
     match said? {
         Flow::Pictures => {
             let found = pictures::apply(&mut ctx, &read_pictures()?)?;

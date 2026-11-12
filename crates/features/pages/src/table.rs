@@ -351,10 +351,10 @@ pub static SETTINGS: &[Setting] = &[
     one!("Tickets folder", "tickets", true, "tickets_dir", Kind::Text, "Where Claude keeps its notes on each ticket and its review records."),
     // Repos & rules
     one!("Repos", "repos", false, "repos", Kind::Repos, "The repos whose PRs you watch: Auto review for each, and under its details a short name, a host, a local folder and the Auto-rebase check. Search yours to add one."),
-    one!("Team presets", "repos", false, "tools.presets", Kind::Tool("presets"), "A team's repos with their switches, in one go. Using one adds its repos and sets their switches; it never removes a repo."),
+    one!("Team presets", "repos", false, "tools.presets", Kind::Tool("presets"), "A team's repos with their switches, and its hours, check interval, Jira team, groups and rules when it has them. Use saves at once and never removes a repo. Undo last save puts it back."),
     one!("Rules", "repos", false, "rules", Kind::Rules, "Each rule answers one question: how are these PRs reviewed? Higher wins, everywhere. The settings in Automation and Reviews are the defaults, the lowest line of their kind."),
-    one!("Effective settings", "repos", false, "tools.effective", Kind::Tool("effective"), "The result of the rules above, for every repo and author. Hover a cell to see the rule that decided it."),
-    one!("Groups", "repos", false, "groups", Kind::Lines(Lines::Groups), "A name and its logins, one group per line: team: alice, bob."),
+    one!("Effective settings", "repos", false, "tools.effective", Kind::Tool("effective"), "The result of the rules above, for every repo and author. Hover or focus a cell to see the rule that decided it. It follows your edits before you save."),
+    one!("Groups", "repos", false, "groups", Kind::Lines(Lines::Groups), "A name for a list of GitHub logins. A rule takes it as its author, and Ask for reviewers asks its logins. Edit opens the list, where you type a login and press Enter."),
     Setting {
         name: "Reference repos",
         section: "repos",

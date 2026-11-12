@@ -10,7 +10,7 @@ Open it with ⚙, or the link `#settings/repos`.
 ### Repos
 
 The repos whose PRs you review. Add one by searching yours or typing `owner/name`; Save checks that `gh` can read
-it. Each row has:
+it. A search that finds nothing says so. Type `owner/name` in full and press **Add**. Each row has:
 
 - **Auto review**: Claude reviews its PRs by itself. Off: that repo only notifies, also with automatic review on,
   but for the authors a more specific rule gives a review level (see [Rules](#rules): the switch is a built-in rule).
@@ -49,7 +49,7 @@ Key `reference_repos`, default `[]`.
 A team's repos with their switches, and optionally its hours, check interval, Jira team, groups and rules: a quick
 start for someone new on a team. It comes right after Repos. **Team presets** lists each preset with **Use**, **Edit**
 (your own), **Duplicate**, **Hide** or **Delete**, plus **New preset**, **New from your config** and **Restore
-built-ins**.
+built-ins**. **Use** saves at once. **Undo last save** puts it back.
 
 See [How team presets work](#how-team-presets-work) below.
 
@@ -92,7 +92,8 @@ Each repo's Auto review is the last line of Each repo: on, "In platform, PRs get
 PRs are reviewed only when you ask". The Automatic review switch (in Automation) and What a review may do (in Reviews) are one line, the very
 last of Everyone: by default "PRs get Comments only · …"; picking Only when you ask there turns the switch off.
 Picking Full review there lets reviews approve every PR no rule above answers.
-Changing one here flips its switch, and the other way round: it is one setting. Every rule you write wins over them:
+A locked line only shows what its switches give. Change a repo's line at its Auto review, and the last line in
+Automation and Reviews. Every rule you write wins over them:
 with platform's Auto review off, "In platform, PRs by anyone get Full review" still reviews its PRs by themselves;
 with it on, "In platform, PRs by anyone are Not reviewed" stops them. A locked line that never decides says so in
 amber: "the rule above wins for every platform PR". While Automatic review is off, the repos' switches are greyed

@@ -85,7 +85,7 @@ pub const SECTIONS: [Section; 14] = [
     section!(
         "repos",
         "Repos & rules",
-        "The repos you watch, the ones reviews read for decisions and contracts, and your groups.",
+        "The repos you watch, the rules for how their PRs are reviewed, your groups, and the repos reviews read for decisions and contracts.",
         "repos-and-rules"
     ),
     section!(

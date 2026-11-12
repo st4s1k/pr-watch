@@ -1,16 +1,15 @@
 // A check run whose failed parts get one more run, alone (it was runner/ts/checkparts.mjs; the maintainer, 2026-11-03 22:40:
 // "Rerun once", "Only name them"): a part that passes then is a flake, named in flaky.log; the item is neither fixed nor parked
 // for it.
+use crate::cmds::check::PARTS;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-const PARTS: [&str; 7] = ["tests", "types", "plugin", "readers", "runner", "window", "strings"];
-
 /// The check on those parts, written to that log (true: added to it, else written afresh): its exit status
 pub type Run<'a> = &'a mut dyn FnMut(&[String], &Path, bool) -> i32;
 
-/// The parts "FAILED: tests runner" names in `text`; none when it names none, or one that is not a part (left behind)
+/// The parts "FAILED: tests strings" names in `text`; none when it names none, or one that is not a part (left behind)
 pub fn failed_parts(text: &str) -> Vec<String> {
     let line = text.split('\n').rfind(|line| line.starts_with("FAILED:")).unwrap_or("");
     let names: Vec<&str> = line.trim_start_matches("FAILED:").split_whitespace().collect();

@@ -174,7 +174,7 @@ mod tests {
 
     #[test]
     fn the_shared_need_cases() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../runner/ts/tests/fixtures/needs-on-parts.json");
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/needs-on-parts.json");
         let all: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         for c in all["unmet"].as_array().unwrap() {
             let (done, texts) = (strings(&c["done"]), texts(&c["texts"]));

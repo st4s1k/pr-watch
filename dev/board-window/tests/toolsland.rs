@@ -736,17 +736,17 @@ impl Runs {
 
 #[test]
 fn rerun_passes_alone_is_flaky() {
-    let mut once = Runs::of("once", &[0], "tests runner");
-    assert!(once.go(&["tests", "runner"]));
-    assert_eq!(once.runs, ["tests runner"]);
+    let mut once = Runs::of("once", &[0], "tests strings");
+    assert!(once.go(&["tests", "strings"]));
+    assert_eq!(once.runs, ["tests strings"]);
     assert!(once.flakes.is_empty());
 
-    let mut w = Runs::of("flaky", &[1, 0], "tests runner"); // fails, then passes alone: the check passes and the parts are named
-    assert!(w.go(&["tests", "types", "runner"]));
-    assert_eq!(w.runs, ["tests types runner", "tests runner"]);
-    assert_eq!(w.flakes, ["tests runner"]);
+    let mut w = Runs::of("flaky", &[1, 0], "tests strings"); // fails, then passes alone: the check passes and the parts are named
+    assert!(w.go(&["tests", "types", "strings"]));
+    assert_eq!(w.runs, ["tests types strings", "tests strings"]);
+    assert_eq!(w.flakes, ["tests strings"]);
     let log = fs::read_to_string(&w.log).unwrap();
-    assert_eq!(log, format!("FAILED: tests runner\nrerunning tests runner alone (see {}.rerun)\n", w.log.display()));
+    assert_eq!(log, format!("FAILED: tests strings\nrerunning tests strings alone (see {}.rerun)\n", w.log.display()));
     assert_eq!(fs::read_to_string(format!("{}.rerun", w.log.display())).unwrap(), "ALL BOARD CHECKS PASSED\n");
 
     let mut window = Runs::of("window", &[1, 0], "nothing it names"); // one part alone is rerun whatever the log names
@@ -756,13 +756,13 @@ fn rerun_passes_alone_is_flaky() {
 
 #[test]
 fn rerun_fails_twice_fails() {
-    let mut w = Runs::of("twice", &[1, 1], "tests runner");
-    assert!(!w.go(&["tests", "runner"]));
+    let mut w = Runs::of("twice", &[1, 1], "tests strings");
+    assert!(!w.go(&["tests", "strings"]));
     assert!(w.flakes.is_empty());
-    assert!(fs::read_to_string(&w.log).unwrap().contains("FAILED: tests runner"), "the first log keeps it");
+    assert!(fs::read_to_string(&w.log).unwrap().contains("FAILED: tests strings"), "the first log keeps it");
 
     let mut left = Runs::of("left", &[1], "tests-left-behind"); // a failure that names no part is not rerun
-    assert!(!left.go(&["tests", "runner"]));
+    assert!(!left.go(&["tests", "strings"]));
     assert_eq!(left.runs.len(), 1);
     assert!(failed_parts("FAILED: tests-left-behind").is_empty());
     assert_eq!(failed_parts("FAILED: tests\nok\nFAILED: types window\n"), ["types", "window"]);

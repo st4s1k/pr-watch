@@ -1,4 +1,4 @@
-// The node that runs .ts files (22.18 or newer), the twin of runner/ts.sh's find_node: the first on PATH, else Homebrew's,
+// The node that runs .ts files (22.18 or newer): the first on PATH, else Homebrew's,
 // else nvm's newest. Used by the SonarQube scan (cmds/sonarscan.rs) and setup (cmds/devsetup/). `on_path` finds any program.
 use std::path::{Path, PathBuf};
 use std::process::Command;

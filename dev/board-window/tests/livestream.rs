@@ -34,7 +34,7 @@ fn read(d: &Path, name: &str) -> String {
 }
 
 fn fixture(name: &str) -> Vec<String> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../runner/ts/tests/fixtures").join(name);
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures").join(name);
     fs::read_to_string(path).unwrap().split('\n').map(str::to_string).collect()
 }
 

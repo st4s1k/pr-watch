@@ -27,6 +27,13 @@ pub fn age_of(path: &Path) -> Option<u64> {
     Some(SystemTime::now().duration_since(changed).unwrap_or_default().as_secs())
 }
 
+/// The names in a folder, sorted (none for a file, or a folder that is not there)
+pub fn names(dir: &Path) -> Vec<String> {
+    let mut all: Vec<String> = fs::read_dir(dir).map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect()).unwrap_or_default();
+    all.sort();
+    all
+}
+
 /// The lock's maker has gone: its pid no longer runs, or with no pid written the folder is older than 2 min
 fn dead(lock: &Path) -> bool {
     let pid = fs::read_to_string(lock.join("pid")).ok().and_then(|t| t.trim().parse::<i32>().ok());

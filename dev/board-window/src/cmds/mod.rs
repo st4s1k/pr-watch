@@ -19,8 +19,10 @@
 // `tests` (testsjob/, the third slice) is the tests job: each release tested beside the builds, then the bundled files' and SonarQube's looks.
 // `errors` (errors/, the fourth slice) is the errors loop, and `errorwatch` one call of the error watch: the triage session's, and the devboard's Clear in the window's own process.
 // `watch` (watchdog/, the fifth slice) is the watchdog: every lane's trouble gets a doctor session, and the daily jobs start by its clock.
+// `check` (check/, part 8, the third slice) is the dev side's check, which devboard/check.sh forwards to: the board's tests, the types, the plugin, the Python left, the window and the strings.
 // Any other name is refused: no shell and no node behind this door.
 pub mod buildcost;
+pub mod check;
 pub mod devsetup;
 pub mod docsweep;
 pub mod eguiversion;
@@ -148,6 +150,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("push", "<sha>", "the doctor's push: that commit pushed to main and released; the item in flight leaves its queue too."),
     ("ship", "<sha> [answer file] [title]", "the runner's second half by hand: the checks, the push and the release of a built commit.\nExit 0 shipped, 2 parked, 1 held back or not pushed. The answer file gets the word."),
     ("ship-docs", shipdocs::ARGS, shipdocs::HELP),
+    ("check", check::ARGS, check::HELP),
     ("session", crate::session::cmd::ARGS, "one runner session in that folder (claude, or agy when the lane runs on Antigravity), until it answers or stops for good.\nIts end is written to the end file as JSON. Exit 0 written, 2 a wrong call, 1 the end could not be written."),
     ("settings", "[lane] [--stage plan|build] [--size S|M|L|XL] | --job <key> | [lane|--job <key>] --source", "a runner's or a job's session settings from state/sessions.json: \"<model> <effort> <workflows>\", or its source alone."),
     ("loop", "", "the runner loop for LANE (feature, bug, tests, Refactor or tools), one queue item at a time; start runs it in tmux.\nFIRST: a built commit shipped first while the next item builds on it. Exit 0 stopped, 1 stopping (said why in queue.log: the watchdog looks)."),
@@ -271,6 +274,7 @@ pub fn main(args: &[String]) -> i32 {
         "queue-propose" => return queuepropose::main(&tools, &args[1..]), // always 0: the item is queued alone whatever comes back
         "groom" => return groom::main(&tools, &args[1..]), // 1 refused or no such item, 2 a wrong call
         "docsweep" => return docsweep::main(&tools, &args[1..]), // 1 a wrong call or a record not written
+        "check" => return check::main(&tools, &args[1..]), // 0 every part passed, 1 one failed or left something behind, 2 a wrong call, 130 stopped
         _ => {}
     }
     match run(&tools, args, board) {

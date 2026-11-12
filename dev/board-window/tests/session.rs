@@ -506,7 +506,7 @@ fn the_limit_names_its_reset() {
 fn a_refusal_names_its_wait() {
     let now = at("2026-10-30T18:00:00Z");
     let after = |seconds: i64| now.as_second() + seconds;
-    let real = include_str!("../../runner/ts/tests/fixtures/agy-refused-stderr.txt"); // a real refusal's words (2026-10-30)
+    let real = include_str!("../fixtures/agy-refused-stderr.txt"); // a real refusal's words (2026-10-30)
     let table = [
         ("Individual quota reached. Resets in 2h49m28s.", after(2 * 3600 + 49 * 60 + 28)),
         ("quota reached, retry in 2h 30m", after(2 * 3600 + 30 * 60)),

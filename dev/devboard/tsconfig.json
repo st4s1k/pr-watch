@@ -8,7 +8,6 @@
     "hooks",
     "types",
     "tests",
-    "../runner/ts",
     "../pictures",
     "../settle-mod"
   ]

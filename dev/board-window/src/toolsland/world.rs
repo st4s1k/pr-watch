@@ -28,7 +28,7 @@ use std::process::{Command, Stdio};
 const TREE: &str = "tools"; // the tools runner's item, a work folder (Stop keeps it: control/stop.rs)
 const NOTES_TREE: &str = "tools-notes"; // where the clone's own notes are committed
 const LAND_LOCK: &str = ".tools-land.lock"; // held from the push to the clone taking it: Stop now lets it finish
-const FIRST_RUN: [&str; 6] = ["tests", "types", "plugin", "readers", "runner", "strings"]; // all but the window
+const FIRST_RUN: [&str; 5] = ["tests", "types", "plugin", "readers", "strings"]; // all but the window
 
 /// The real world of a landing: the shipping's (its queue, git, the ship lock, the work folders) and the one cargo lock
 pub struct Real {

@@ -1,7 +1,8 @@
 // The processes a session or a check left behind (it was runner/ts/leftovers.ts and leftoversworld.mjs; the maintainer's item
 // doctor-session-leftovers, 2026-11-02: a cargo test ran 1 h 53 min after its build session ended). `leftover` picks them from
 // a list of processes; `end` reads the list (lsof, ps) and ends them for real. A session's end
-// calls it too (session/world.rs).
+// calls it too (session/world.rs). `inside` is every process in a folder, with a parent or not: the dev side's check asks it
+// what a test part left in its temp folder (cmds/check/).
 use std::collections::HashMap;
 use std::path::Path;
 use std::process::Command;
@@ -13,11 +14,15 @@ pub struct Proc {
     pub cwd: String,
 }
 
-/// The pids to end: no parent left (launchd is 1) and its folder or its program under `dir`; never `me`
-pub fn leftover(procs: &[Proc], dir: &str, me: i32) -> Vec<i32> {
+/// The processes in `dir`: their folder under it, or their command naming `dir/`, whatever their parent; never `me`
+pub fn inside<'a>(procs: &'a [Proc], dir: &str, me: i32) -> Vec<&'a Proc> {
     let under = format!("{}/", dir.trim_end_matches('/'));
-    let inside = |p: &&Proc| p.pid > 1 && p.pid != me && p.ppid == 1 && (format!("{}/", p.cwd).starts_with(&under) || p.command.contains(&under));
-    procs.iter().filter(inside).map(|p| p.pid).collect()
+    procs.iter().filter(|p| p.pid > 1 && p.pid != me && (format!("{}/", p.cwd).starts_with(&under) || p.command.contains(&under))).collect()
+}
+
+/// The pids to end: those inside `dir` with no parent left (launchd is 1)
+pub fn leftover(procs: &[Proc], dir: &str, me: i32) -> Vec<i32> {
+    inside(procs, dir, me).into_iter().filter(|p| p.ppid == 1).map(|p| p.pid).collect()
 }
 
 /// The queue.log line for what was ended ("" when none)
@@ -34,7 +39,7 @@ fn out(program: &str, args: &[&str]) -> String {
 }
 
 /// Every process: pid, parent, command, and its folder (lsof)
-fn processes() -> Vec<Proc> {
+pub fn processes() -> Vec<Proc> {
     let mut cwd: HashMap<i32, String> = HashMap::new();
     let mut pid = 0;
     for line in out("/usr/sbin/lsof", &["-a", "-d", "cwd", "-Fpn"]).lines() {
@@ -50,7 +55,7 @@ fn processes() -> Vec<Proc> {
         let pid: i32 = pid.parse().ok()?;
         Some(Proc { pid, ppid: ppid.parse().ok()?, command: command.to_string(), cwd: cwd.get(&pid).cloned().unwrap_or_default() })
     };
-    out("/bin/ps", &["-axo", "pid=,ppid=,command="]).lines().filter_map(row).collect()
+    out("/bin/ps", &["-axww", "-o", "pid=,ppid=,command="]).lines().filter_map(row).collect() // ww: whole commands in a terminal too
 }
 
 /// Ends what is left of `what` in `dir` (SIGKILL: a cargo test ignores nothing worth keeping): the queue.log line to say, ""

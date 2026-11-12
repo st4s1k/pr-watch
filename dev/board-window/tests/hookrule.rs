@@ -3,6 +3,8 @@
 // replay, so they never build a program that is there; with no program and a build that fails they exit 1, never 2 (2 from
 // the screenguard hook refuses every Bash call of every runner session). A made-up tools folder, a fake program and a fake
 // cargo: nothing real is built or started.
+// The last rule is git's: run-queue.sh and every tracked file that starts with #! is executable there, so a session's shell
+// runs it by its path.
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -78,4 +80,22 @@ fn a_failed_build_still_runs_the_program_that_is_there_and_exits_1_with_none() {
     let (code, printed, said) = run(&tools, &home, "loop"); // a commit that does not compile stops no runner
     assert_eq!((code, printed.as_str()), (Some(7), "ran run loop"), "{said}");
     assert!(said.contains("did not build"), "{said}");
+}
+
+// On 2026-10-08 a bug build ran a script by its path, as its prompt said, and got "permission denied": the file was 100644
+// in git since its first commit. It was runner/ts/tests/bypath.test.mjs
+#[test]
+fn run_queue_sh_and_every_tracked_script_is_executable_in_git() {
+    let dev = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let mut git = Command::new("git");
+    for (key, _) in std::env::vars().filter(|(key, _)| key.starts_with("GIT_")) {
+        git.env_remove(key); // a check run from a git hook has git's own index
+    }
+    let listing = git.arg("-C").arg(dev).args(["ls-files", "-s", "."]).output().unwrap();
+    let listing = String::from_utf8_lossy(&listing.stdout).into_owned();
+    let modes: Vec<(&str, &str)> = listing.lines().filter_map(|line| Some((line.split_once('\t')?.1, line.split_once(' ')?.0))).collect();
+    assert!(modes.contains(&("run-queue.sh", "100755")), "run-queue.sh is not executable in git");
+    let script = |path: &str| fs::read(dev.join(path)).is_ok_and(|text| text.starts_with(b"#!"));
+    let plain: Vec<&str> = modes.iter().filter(|(path, mode)| *mode != "100755" && script(path)).map(|(path, _)| *path).collect();
+    assert!(plain.is_empty(), "these start with #! but are not 100755 in git (git update-index --chmod=+x them): {plain:?}");
 }

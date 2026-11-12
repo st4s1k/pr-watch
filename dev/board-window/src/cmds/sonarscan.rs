@@ -6,7 +6,7 @@
 // The JavaScript/TypeScript part gets 4 GB; a failed scan prints its first ERROR line, then the last 5 (20 with no ERROR line).
 // --quiet: the scan only, nothing printed but an error (the tests job's, runner/ts/sonar.ts reads the issues itself);
 // exit 3: Docker or the server is down and sonar-up could not start it (skipped), 1: the scan failed.
-// A build's own check (runner/ts/sonarcheck.ts) adds: --project <key> (default pr-watch: the throwaway project),
+// A build's own check (cmds/sonarcheck.rs) adds: --project <key> (default pr-watch: the throwaway project),
 // --dir <path> (scan that folder, not origin/main: no fetch) and --only <a,b> (just those files of it, plus the
 // properties file). A killed scan stops at once and revokes its token at once.
 use crate::node;
@@ -47,7 +47,7 @@ fn flags(args: &[String]) -> Flags {
 }
 
 /// The JSON of a CLI answer, read from its first `{` (the CLI may print a line before it)
-fn json_from(text: &str) -> Option<serde_json::Value> {
+pub(super) fn json_from(text: &str) -> Option<serde_json::Value> {
     let from = text.find('{')?;
     serde_json::Deserializer::from_str(&text[from..]).into_iter::<serde_json::Value>().next()?.ok()
 }
@@ -62,8 +62,8 @@ fn failure_lines(log: &str) -> Vec<String> {
     }
 }
 
-/// The sonar CLI: its answer's JSON, or why not
-fn sonar_api(sonar: &Path, verb: &str, path: &str, data: Option<&str>) -> Result<serde_json::Value, String> {
+/// The sonar CLI: what its answer says, or why the call failed
+pub(super) fn sonar_text(sonar: &Path, verb: &str, path: &str, data: Option<&str>) -> Result<String, String> {
     let mut cmd = Command::new(sonar);
     cmd.args(["api", verb, path]);
     if let Some(data) = data {
@@ -76,7 +76,12 @@ fn sonar_api(sonar: &Path, verb: &str, path: &str, data: Option<&str>) -> Result
         let why = err.lines().chain(text.lines()).find(|l| !l.trim().is_empty()).unwrap_or("");
         return Err(format!("sonar api {verb} {path} failed: {why}"));
     }
-    json_from(&text).ok_or_else(|| format!("sonar api {verb} {path}: no JSON in its answer"))
+    Ok(text.to_string())
+}
+
+/// The sonar CLI: its answer's JSON, or why not
+pub(super) fn sonar_api(sonar: &Path, verb: &str, path: &str, data: Option<&str>) -> Result<serde_json::Value, String> {
+    json_from(&sonar_text(sonar, verb, path, data)?).ok_or_else(|| format!("sonar api {verb} {path}: no JSON in its answer"))
 }
 
 /// Everything the scan leaves behind, removed on every way out: the scan's process group, the token, the copy and its log

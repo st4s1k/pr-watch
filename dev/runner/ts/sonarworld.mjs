@@ -10,13 +10,13 @@ import { join } from 'node:path'
 import { issuesOf, scanError } from './sonar.ts'
 import { firstLine, git, gitOut, readJson, sonarState } from './world.mjs'
 
-export const SONAR = join(homedir(), '.local/share/sonarqube-cli/bin/sonar')
-export const PAGE = 500                              // the issues API's largest page
-export const MOST_PAGES = 20                         // 10 000 issues: the API's limit
+const SONAR = join(homedir(), '.local/share/sonarqube-cli/bin/sonar')
+const PAGE = 500                              // the issues API's largest page
+const MOST_PAGES = 20                         // 10 000 issues: the API's limit
 const STARTED = 'sonar: started its stopped container'   // what run-queue.sh sonar-up says on stderr
 const SCAN_MINUTES = 30                              // a scan that takes longer is stuck (Docker hung): scan failed
 
-export const totalOf = (text) => {                   // the "total" of a page of the API
+const totalOf = (text) => {                   // the "total" of a page of the API
   const total = JSON.parse(text.slice(text.indexOf('{'))).total
   if (typeof total !== 'number') throw new Error('sonar api: no total in its answer')
   return total
@@ -27,7 +27,7 @@ const refuseIfFailed = (ran) => {                   // a CLI call that failed: i
 }
 
 // The API's answer for <project>, a page of JSON (after the CLI's banner)
-export const askIssues = (project, query) => {
+const askIssues = (project, query) => {
   const ran = spawnSync(SONAR, ['api', 'get', `/api/issues/search?componentKeys=${project}&${query}`], { encoding: 'utf8' })
   refuseIfFailed(ran)
   return ran.stdout ?? ''

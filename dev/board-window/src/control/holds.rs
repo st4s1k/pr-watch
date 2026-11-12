@@ -1,6 +1,6 @@
-// The holds, read from and written to state/holds.json (twins of devboard/hooks/reader/holds.ts's parseHolds, held, heldWords
-// and oldNames, and of setHold and setWait in runner/ts/control.ts). One writer, under one lock: node's `setHold` and this
-// one both take the lock `holds.json.lock.d` (cmds/files.rs update_record), so two at once keep both. Only holds.json is read
+// The holds, read from and written to state/holds.json (it was devboard/hooks/reader/holds.ts's parseHolds, held, heldWords
+// and oldNames, and setHold and setWait in runner/ts/control.ts). One writer, under one lock:
+// `holds.json.lock.d` (cmds/files.rs update_record), so two at once keep both. Only holds.json is read
 // here, but the hold files of before 2026-10-27 (PAUSED, STOP-*, .off-*) are taken away with their hold, and `restart` still counts them.
 use crate::cmds::files::update_record;
 use crate::reader::doctors::LANES;

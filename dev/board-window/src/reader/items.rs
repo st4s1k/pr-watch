@@ -1,4 +1,4 @@
-// A queue item as the item files give it (the twin of devboard/hooks/reader/item.ts, which checks the same fields): one
+// A queue item as the item files give it (it was devboard/hooks/reader/item.ts, which checked the same fields): one
 // <id>.json per item in dev/queue/<folder>/ or parked|later|done/<folder>/, with the .md its `content` names. Typed:
 // serde checks the shapes (a size, a kind, no unknown key), `check` the rest. A file that fails says why in one line.
 // The Queue (queue.rs) reads its lanes with the same Item (part 6 of the read in Rust).
@@ -211,7 +211,7 @@ fn done_fault(d: &Done) -> Option<String> {
 pub fn check(text: &str, rel: &str, folder: &str) -> Result<Item, String> {
     let json: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("{rel}: {e}"))?;
     if let Some((key, _)) = json.as_object().and_then(|o| o.iter().find(|(_, v)| v.is_null())) {
-        return Err(format!("{rel}: {key} is null, leave it out")); // item.ts takes a missing field, never a null one
+        return Err(format!("{rel}: {key} is null, leave it out")); // item.ts took a missing field, never a null one
     }
     let item: Item = serde_json::from_value(json).map_err(|e| format!("{rel}: {e}"))?;
     let file = rel.rsplit('/').next().unwrap_or(rel);
@@ -271,7 +271,7 @@ pub(crate) fn unread<T>(card: &str, lanes: &[(&'static str, Listed<T>)]) -> Vec<
     lanes.iter().flat_map(line).collect()
 }
 
-/// A title as the queue lists it: its closing full stops off (devboard/hooks/reader/text.ts plain)
+/// A title as the queue lists it: its closing full stops off (it was devboard/hooks/reader/text.ts plain)
 pub(crate) fn dots_off(title: &str) -> String {
     title.trim_end_matches('.').to_string()
 }

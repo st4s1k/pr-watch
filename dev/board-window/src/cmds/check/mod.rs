@@ -1,5 +1,5 @@
-// The dev side's check (it was devboard/check.sh and leftovers.sh): the board's tests and the settle mod's (tests: claude
-// plugin test), the type check (types: tsc -p devboard --noEmit, TypeScript 7), the plugin check of both (plugin: claude
+// The dev side's check (it was devboard/check.sh and leftovers.sh): the settle mod's tests (tests: claude plugin test; the
+// plugin folder devboard/ has none, and claude fails a folder with none), the type check (types: tsc -p devboard --noEmit, TypeScript 7), the plugin check of both (plugin: claude
 // plugin validate), the Python left (readers: no .py under dev/ but the kept ones of specs/ts-kept.txt, then their unittest
 // tests), the board's window (window.rs) and the strings check (strings: tests/strings.sh). All six unless some are named,
 // in the order named. Before them, once a day and only when online, tsc is updated to TypeScript's latest release
@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 
 pub const ARGS: &str = "[--no-update] [tests] [types] [plugin] [readers] [window] [strings]";
-pub const HELP: &str = "the dev side's checks, all six unless some are named: the board's and the settle mod's tests, the type check, the plugin check, the Python left, the window's cargo tests and the strings check.\nA test part that leaves a process or a folder in its temp folder fails the run. --no-update: no look at npm for a newer tsc. Exit 0 every part passed, 1 not, 2 a wrong call.";
+pub const HELP: &str = "the dev side's checks, all six unless some are named: the settle mod's tests, the type check, the plugin check, the Python left, the window's cargo tests and the strings check.\nA test part that leaves a process or a folder in its temp folder fails the run. --no-update: no look at npm for a newer tsc. Exit 0 every part passed, 1 not, 2 a wrong call.";
 
 pub const PARTS: [&str; 6] = ["tests", "types", "plugin", "readers", "window", "strings"]; // the landing reads a failed run's parts by them (toolsland/checkparts.rs)
 const OWN_TEMP: [&str; 3] = ["tests", "readers", "window"]; // the test parts: each gets a temp folder of its own
@@ -195,17 +195,14 @@ fn readers(tools: &Path, tmp: Option<&Path>) -> (bool, String) {
 /// One part, run: whether it passed, and all it said
 fn part(name: &str, tools: &Path, tmp: Option<&Path>) -> (bool, String) {
     let (board, settle) = (tools.join("devboard"), tools.join("settle-mod"));
-    let claude = |verb: &str| {
-        let plugin = |folder: &Path| {
-            let mut cmd = Command::new("claude");
-            cmd.args(["plugin", verb]).arg(folder);
-            cmd
-        };
-        vec![plugin(&board), plugin(&settle)]
+    let claude = |verb: &str, folder: &Path| {
+        let mut cmd = Command::new("claude");
+        cmd.args(["plugin", verb]).arg(folder);
+        cmd
     };
     match name {
-        "tests" => each(claude("test"), tmp),
-        "plugin" => each(claude("validate"), tmp),
+        "tests" => command(&mut claude("test", &settle), tmp), // the plugin folder has no test, and claude fails a folder with none
+        "plugin" => each(vec![claude("validate", &board), claude("validate", &settle)], tmp),
         "types" => {
             own_types(&board);
             let mut tsc = Command::new("tsc");

@@ -6,8 +6,7 @@
 // that says done, is no item in flight; a record that is no JSON, or says a stage, size, kind or builder the window does not
 // know, is an error shown red, not an empty lane. A stage ends at the next one's start only when that is not before its own
 // (a time left by the slice before ends nothing). An item built in parts has a Parts row (partsrow.rs), and Build says its
-// session's last step (laststep.rs). Twin of tools.ts in devboard/hooks/reader/, which /progress and the runner's gate still
-// use until parts 14 and 15.
+// session's last step (laststep.rs). It was tools.ts in devboard/hooks/reader/.
 use super::buildcosts::{self, Built};
 use super::flight::{hm, By, Flight, InFlight};
 use super::hang::hours_minutes;

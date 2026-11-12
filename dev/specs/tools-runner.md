@@ -52,8 +52,7 @@ tmux `pr-watch-tools-runner` (`run-queue.sh loop` with LANE `tools`, started by 
    spec commit landed on main). A first check, a check after a fix, and any other file: checked again.
 6. work.md: the item under Done with its commit and the commit's paragraph, one commit on main (never over an edit
    in progress there: it waits). The worktree and the branch go.
-7. Runner files merged (run-queue.sh, runner/, board/, and devboard/hooks/reader/ and
-   devboard/hooks/statefiles.ts, which the runner's TypeScript reads with): `run-queue.sh restart`; each runner that runs
+7. Runner files merged (run-queue.sh and runner/): `run-queue.sh restart`; each runner that runs
    (the feature runner, the bug runner, this one) stops after its item and starts again on the new files (marks
    `.restart-<tmux session>`; restart-wait in its own tmux session, so the tools runner never waits on itself). One
    whose stop (in the holds) was there before the restart (`stop`, `stop-bugs`, `stop-tools`; this runner the same) gets no mark:

@@ -1,6 +1,6 @@
 // The runners' own lines in queue.log (the read in Rust, part 5): whose each line is, the usage gate's pause, why a runner
-// stopped, and what it waits for at the ship lock. Twin of devboard/hooks/reader/lanes.ts, lockwait.ts and finished.ts,
-// which only their tests read now (they go with part 8). The tests job's own lines are found in jobs.rs.
+// stopped, and what it waits for at the ship lock. It was devboard/hooks/reader/lanes.ts, lockwait.ts and finished.ts.
+// The tests job's own lines are found in jobs.rs.
 use super::jobs::job_lines;
 use super::Kept;
 use jiff::tz::TimeZone;
@@ -93,7 +93,7 @@ pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
 }
 
 /// The lines each lane the watchdog watches has, keyed as `split` keys them, then the tests job's (tests) and the errors loop's
-/// (errors): the twin of laneLines in devboard/hooks/reader/watchlanes.ts. The feature runner's are not the watchdog's, the
+/// (errors): it was laneLines in devboard/hooks/reader/watchlanes.ts. The feature runner's are not the watchdog's, the
 /// groom's or the sweep's. The health loop writes none
 pub fn watched(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
     let mut all = split(log);

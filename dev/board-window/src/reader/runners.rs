@@ -1,5 +1,5 @@
 // What a runner's block takes from the process table (part 3 of the item): a release being cut, a test rerun, a planned
-// restart. Twin of devboard/hooks/reader/building.ts's releasing, rerunning and planned.
+// restart. It was devboard/hooks/reader/building.ts's releasing, rerunning and planned.
 use super::procs::Proc;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;

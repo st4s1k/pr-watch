@@ -1,6 +1,6 @@
 // What each runner used of the week so far, by its own sessions (the maintainer, 2026-10-10: "I want token consumption
-// percentages on all 3 runners"; the read in Rust, part 12; the twin of devboard/hooks/reader/shares.ts and sessionlane.ts,
-// which parts 14 and 15 retire). Each runner session of the week (sessions/<time>-<label>.txt, its id in .sid), its
+// percentages on all 3 runners"; the read in Rust, part 12; it was devboard/hooks/reader/shares.ts and sessionlane.ts).
+// Each runner session of the week (sessions/<time>-<label>.txt, its id in .sid), its
 // transcript and its agents' logs (transcripts.rs), the replies from the week's start on, summed by runner and "others", in M
 // units: `prw-dev run buildcost`'s way, never queue.log's "M units since" (that counts every session on the Mac at once). A session
 // is kept by its id (one that goes on in the same session counts once) in state/.board-shares.json, its logs' places while it

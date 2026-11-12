@@ -85,10 +85,9 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   The tools runner has its own loop (`tools.rs`). It builds each item in a fresh worktree, with its plan and build sessions.
   Its landing is `board-window/src/toolsland/`. It does the runner's own check, one fix session, the push, the park and the clone's take of main. The loop calls it in its own process, and `prw-dev run tools-land <land|park|settle>` runs it by hand.
   Each loop asks the usage gate in its own process (`prw-dev run gate-ask` asks it by hand).
-- `devboard/`: the plugin folder, which holds no command now; `hooks/reader/`
-  keeps the old TypeScript reader, which no node test reads now, `hooks/statefiles.ts` the runner's state files as it writes
-  them (`specs/devboard.md`). The one check is `prw-dev run check` (`board-window/src/cmds/check/`), and `devboard/check.sh` forwards to it.
-  Its six parts are the plugin's tests, the type check, the plugin check, the Python left and its tests, the window's tests and the strings.
+- `devboard/`: the plugin folder. It holds an empty hooks module and the dev tools' version line (`.claude-plugin/plugin.json`), and no command.
+  The one check is `prw-dev run check` (`board-window/src/cmds/check/`), and `devboard/check.sh` forwards to it.
+  It has six parts. They are the settle mod's tests, the type check, the plugin check, the Python left and its tests, the window's tests and the strings.
 - `board-window/`: the dev board's window, a Rust crate (egui), never shipped; it reads the board itself (`src/reader/`) and is
   also `/progress`, `run-queue.sh progress` (`prw-dev progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`, and its app icon is `board-window/assets/devboard-app-icon.png`.
 - The runners' switches run in `prw-dev`, in `board-window/src/control/`, as `prw-dev run <name>`. They are `pause`, `resume`, `pause-at`, `status`, `start-<runner>`, `start-tests`, `stop-<runner>`, `stop-tests`, `stop-errors`, `unwatch`, `start`, `boot`, `restart`, `restart-wait`, `stop`, `stop-all`, `stop-wait` and `health`. A devboard press runs them in the window's own process. The health loop (`health-loop`, `control/healthloop.rs`) and the lock on origin (`origin-lock take`, `control/originlock.rs`) are Rust's too. The health loop's check is a `prw-dev run health-check` process of its own, which the watchdog finds. The tmux commands of the runners and the runners' table are Rust's alone (`control/runners.rs`).
@@ -102,7 +101,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 - `memory/`: Claude's memory notes for this project; Claude Code's own folder for them is a link here (`setup.sh`).
 - `specs/`: the written-up specs; `notes/`: audits and plans; `DECISIONS.md` and `WORK.md` are at the repo's top.
 - Not in git: `state/` (what the runners write as they run: `queue.log` says each step), `sessions/` (each session's
-  answer and logs), `inbox/`. Which file is whose: `devboard/hooks/statefiles.ts`.
+  answer and logs), `inbox/`.
 - The queue is the folder `queue/<lane>/` (items `<id>.json` plus `queue/items/<id>.md`, written only by code:
   `queue-add`, `queuedir`), the worktree of the branch `queue`, ignored by main. `queuedir`, `queue-add`, `unpark` and `inbox-take` run whole in `prw-dev`
   (`board-window/src/queue/`: `moves.rs` the moves, `text.rs` and `edits.rs` the verbs that make an item from text, `add.rs` a new item and its place,
@@ -113,7 +112,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 
 Logs (the maintainer, 2026-10-29: "yes, same rule for dev logs"): `state/*.log` hold only today. Once a day the health
 loop (`board-window/src/control/logs.rs`) moves each log into `state/archive/` and gzips it a day later; archives past the keep days go (7 by default,
-`run-queue.sh set-setting keep-logs-days`, which runs in Rust as `prw-dev run set-setting`). The table of every log is `devboard/hooks/reader/logtable.ts`.
+`run-queue.sh set-setting keep-logs-days`, which runs in Rust as `prw-dev run set-setting`). The table of the logs is `STATE_LOGS` in `board-window/src/control/logs.rs`.
 
 Automate what repeats (the maintainer, 2026-10-02: "if your doing something multiple times, the same thing with
 configurable variables, then it can be code instead of ai, saving the tokens"): a step done by hand twice becomes a
@@ -141,7 +140,7 @@ up to the calendar, their own budget, their own rate. Each keeps its own numbers
 - Work days (the maintainer, 2026-10-15: "keep an eye on the usage, I want at least 20% left for my work"; measured
   that day: their job work takes 37-46 % of a full week, 7.6 % a work day on average). The work day is learned from the
   last 28 days; the usual end of day too (the maintainer, 2026-10-27: "drop at my usual end of day").
-- The curve numbers are in `board-window/src/curve.rs` and the board's `hooks/curve.ts`.
+- The curve numbers are in `board-window/src/curve.rs`.
 
 ## The queue runner
 
@@ -185,8 +184,7 @@ parks and the queue goes on. Shipping never waits for the full suite.
   paused (by you, stops now, goes on at Resume), stopped (by you after its item, or by a rule: a restart on new code)
   or waiting (by a rule, with its words: the usage gate, the health check, Bugs first, the Mac asleep, the login, a loop
   switched off). They live in `state/holds.json`, written under one lock by `set_hold` in
-  `board-window/src/control/holds.rs`; `held(lane)` in
-  `devboard/hooks/reader/holds.ts` answers "held, by whom, why" for the runners, the watchdog and the board;
+  `board-window/src/control/holds.rs`; `held` in the same file answers "held, by whom, why" for the runners, the watchdog and the board;
   `run-queue.sh status` (Rust, `board-window/src/control/status.rs`) prints it per lane. "Pause here" is no hold: it is a line in the lane's queue (the lane's own
   mark, `lane-<id>.json`), and the runner that reaches it waits with the reason "reached your Pause here" until the
   line is taken away (the ×) or Resume. The files of before (PAUSED, STOP, .off-…) are read for one release and moved
@@ -241,7 +239,7 @@ A code step moves what it can prove. A model session decides the rest. It asks n
 "groom should not ask questions, ever"): the newer of two decisions wins, a Needs loop is broken by the DECISIONS order, and what no
 decision settles stays as it is. It runs on an add. Tend runs at every watchdog look, and the code check at most once an hour or when the queue changes.
 A model sweep is a refill, a daily or a weekly one. No sweep starts while a Pause or a red health check holds the sessions
-(the devboard's Run now press still starts one). The parts, in the order they came (2026-10-07, the maintainer: "you can even groom the queue"): `devboard/hooks/reader/order.ts` is the
+(the devboard's Run now press still starts one). The parts, in the order they came (2026-10-07, the maintainer: "you can even groom the queue"): `board-window/src/reader/order.rs` is the
 one order of a list (pinned first, then S docs items, oldest first, then items over 3 days old, then the turns S S S M M L). Each time a pass adds an item (2026-10-19: "groom the queues every time a new item is added, build and bugs go
 together, tools are another thing, groom it only when a tool item is added to the queue") one short groom session
 starts. On an add it also drops what it proves shipped or duplicated. It carries out three

@@ -1,5 +1,5 @@
 // What queue.log says of builds, pushes and releases (part 3 of the item): what they usually take, in minutes, and the
-// item built and not pushed yet. Twin of the log-only functions in devboard/hooks/reader/shipping.ts.
+// item built and not pushed yet. It was the log-only functions in devboard/hooks/reader/shipping.ts.
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 

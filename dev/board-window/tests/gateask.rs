@@ -222,7 +222,7 @@ fn no_week_unit_gives_no_figures() {
 /// `prw-dev run gate-ask` for the runner LANE names, on a tools folder whose builds may use the whole week: its exit status
 fn asks(tools: &Path, lane: &str) -> Option<i32> {
     let mut run = std::process::Command::new(env!("CARGO_BIN_EXE_prw-dev"));
-    run.args(["run", "gate-ask"]).env("PR_WATCH_TOOLS", tools).env("LANE", lane).env_remove("BUILDER").env_remove("PRW_DEV_RUN");
+    run.args(["run", "gate-ask"]).env("PR_WATCH_TOOLS", tools).env("LANE", lane).env_remove("BUILDER");
     run.status().unwrap().code()
 }
 

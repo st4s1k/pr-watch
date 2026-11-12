@@ -1,9 +1,8 @@
 {
   "name": "devboard",
-  "version": "3.4.5",
-  "description": "The dev board's TypeScript reader and its tests",
+  "version": "3.4.6",
+  "description": "Adds nothing: it holds the dev tools' version",
   "author": {
     "name": "pr-watch maintainer"
-  },
-  "types": "./types/index.d.ts"
+  }
 }

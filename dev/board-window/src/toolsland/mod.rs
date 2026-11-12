@@ -29,11 +29,10 @@ use versionclash::rebase_settled;
 pub const CUT_WAIT: u64 = 1800; // seconds before the check again after the network cut a fix session
 pub const NAMED: usize = 5; // the files a reason names, at most
 
-/// Landed: the runners restart after their items (bash and node keep the code they started with); the runner's TypeScript reads
-/// the runner's state files the board's way. Paths from the tools root. A change under board-window/ alone restarts none here:
-/// the tools loop sees its own program change between two items (its code stamp, loops/toolsworld.rs)
+/// Landed: the runners restart after their items (bash keeps the run-queue.sh it started with). Paths from the
+/// tools root. A change under board-window/ alone restarts none here: the tools loop sees its own program change between two items (its code stamp, loops/toolsworld.rs)
 pub static RUNNER_FILES: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(run-queue\.sh|runner/|board/|usage/|hooks/|devboard/hooks/(reader/|statefiles\.ts$))").expect("a fixed pattern"));
+    LazyLock::new(|| Regex::new(r"^(run-queue\.sh|runner/)").expect("a fixed pattern"));
 
 /// Words only, never code: main gaining only these after a passed check lands with no new check (the pr-watch-dev session,
 /// 2026-10-08: one item checked five times in 14 min, each time a queue or spec commit landed on main). The world names only

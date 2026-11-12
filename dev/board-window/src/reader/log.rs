@@ -1,5 +1,5 @@
 // A log's lines with its past days: queue.log and the days in state/archive/ (queue-<day>.log, .gz after a day), oldest
-// first, then the file's own, which holds today. Twin of io.ts's pastLogLines; the last 7 days (the archive may keep more).
+// first, then the file's own, which holds today. It was io.ts's pastLogLines; the last 7 days (the archive may keep more).
 use super::Kept;
 use jiff::civil::Date;
 use std::fs::File;

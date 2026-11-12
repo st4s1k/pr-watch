@@ -155,7 +155,6 @@ fn every_part_runs_unless_some_are_named() {
     assert_eq!(
         calls,
         [
-            &format!("claude plugin test {board}"),
             &format!("claude plugin test {root}/settle-mod"),
             &format!("tsc -p {board} --noEmit"),
             &format!("claude plugin validate {board}"),
@@ -240,7 +239,7 @@ fn a_process_left_fails_the_run_and_is_stopped() {
         unsafe { libc::kill(*pid, libc::SIGKILL) }; // a failed run leaves none either
     }
     assert_eq!(r.code, Some(1), "{}", r.out);
-    assert_eq!(left.len(), 4, "two per claude call");
+    assert_eq!(left.len(), 2, "two for the one claude call");
     assert!(r.out.contains("FAIL  tests left behind\n"), "{}", r.out);
     assert!(r.out.contains("      a process, stopped now: sleep 60\n"), "it works in the folder: {}", r.out);
     let named = regex::Regex::new(r#"\n {6}a process, stopped now: bash -c read -t 60 _ <> "\$0" \S+/devboard-check\.\d+/tests/loop\n"#).unwrap();

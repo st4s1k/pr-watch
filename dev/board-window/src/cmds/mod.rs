@@ -19,7 +19,7 @@
 // `tests` (testsjob/, the third slice) is the tests job: each release tested beside the builds, then the bundled files' and SonarQube's looks.
 // `errors` (errors/, the fourth slice) is the errors loop, and `errorwatch` one call of the error watch: the triage session's, and the devboard's Clear in the window's own process.
 // `watch` (watchdog/, the fifth slice) is the watchdog: every lane's trouble gets a doctor session, and the daily jobs start by its clock.
-// `check` (check/, part 8, the third slice) is the dev side's check, which devboard/check.sh forwards to: the board's tests, the types, the plugin, the Python left, the window and the strings.
+// `check` (check/, part 8, the third slice) is the dev side's check, which devboard/check.sh forwards to: the settle mod's tests, the types, the plugin, the Python left, the window and the strings.
 // Any other name is refused: no shell and no node behind this door.
 pub mod buildcost;
 pub mod check;

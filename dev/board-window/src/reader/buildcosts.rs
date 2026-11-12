@@ -1,6 +1,6 @@
 // What each build that finished cost on its own and how long it took, with its item's size and kind, and from them what a
-// queued item is expected to cost and take (the read in Rust, part 6). Twin of devboard/hooks/reader/buildcosts.ts and
-// expected.ts, which the runner's gate and /progress still use until parts 14 and 15. The builds are the answers in
+// queued item is expected to cost and take (the read in Rust, part 6). It was devboard/hooks/reader/buildcosts.ts and
+// expected.ts. The builds are the answers in
 // sessions/ named <time>-build.txt: one is read once, when its result says READY (its log and its agents', its plan and failed
 // sessions' too), and kept in state/.board-build-costs.json with the newest 60; a few new ones are read in a pass. A file
 // of its own.

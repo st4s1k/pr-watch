@@ -18,7 +18,7 @@
 // queue.rs makes every lane's Queue rows in the order the runner picks them (order.rs), with what each is expected to
 // cost and take (buildcosts.rs): part 6, the Tools lane's too (part 8).
 // done.rs reads every lane's Done from the queue branch's done and part commits (donegit.rs: its git calls), typed.
-// items.rs reads an item file, typed and checked as devboard/hooks/reader/item.ts checks it; parked.rs and later.rs make
+// items.rs reads an item file, typed and checked as devboard/hooks/reader/item.ts checked it; parked.rs and later.rs make
 // every lane's Parked and Later rows from them; waiting.rs the Waiting card's inbox, groom, docs sweep and "Needs your
 // answer"; when.rs says a time.
 // flight.rs makes the In flight of the Features, Bugs, Tests and Refactor lanes (hang.rs: when a stage is stuck; stages.rs, buildspan.rs

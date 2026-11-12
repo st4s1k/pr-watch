@@ -1,6 +1,6 @@
 // The watchdog as one typed value (the read in Rust, part 3): whether it runs (its command in the process table; red when
 // ps could not say, never "Off"), the doctors it used in 12 h, the lanes that used all of them, and what it said last,
-// from queue.log. Twin of watchdog() in devboard/hooks/reader/progress.ts.
+// from queue.log. It was watchdog() in devboard/hooks/reader/progress.ts.
 use super::doctors::{self, Full};
 use super::procs::Proc;
 use super::{hm_of, Kept};

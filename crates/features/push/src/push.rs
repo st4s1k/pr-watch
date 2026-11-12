@@ -17,6 +17,9 @@ use prw_pr::items::{self, PrItem};
 use crate::lease::{self, Sent};
 use crate::{local, note, post, told};
 
+/// The note that keeps the head a push replaced (key: the PR): a PR built on it is moved `--onto` the new head from it.
+pub const REBASED_FROM: &str = "rebased-from";
+
 /// How a push ended.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Outcome {
@@ -112,6 +115,7 @@ pub fn run(
             if let Some(head) = &pushed {
                 lease::moved(ctx, key, head, false)?;
                 record(ctx, key, head, &ids)?;
+                keep::note_put(ctx.conn, REBASED_FROM, key, &staged.head)?;
                 if local::follow(&git, &repo, &branch, (&staged.head, head)) {
                     log::action(&format!(
                         "{key}: your local branch {branch} moved to the pushed head"

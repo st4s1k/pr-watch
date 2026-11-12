@@ -25,7 +25,7 @@ use crate::start;
 use crate::{result, retarget, turn, unsaved};
 
 /// The note that keeps the head a rebased PR had before the rebase, for the PRs built on it.
-const FROM: &str = "rebased-from";
+const FROM: &str = prw_push::push::REBASED_FROM;
 
 /// What a rebase came to.
 pub enum Ran {

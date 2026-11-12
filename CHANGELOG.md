@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A fix push moves the PRs built on it
+
+- **Fixed** A PR of yours built on another now follows the other's fix push. Before, a fix push left the PR on the old head and it went to Conflicts with main. The push now keeps the head it replaced as `rebased-from`, so the next check moves the PR `--onto` the new head.
+
 ## v1.374.30 · 2026-11-13
 
 ### The ticket's work is code of its own types

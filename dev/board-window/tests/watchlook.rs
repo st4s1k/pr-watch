@@ -125,7 +125,7 @@ fn a_failed_release_gets_a_doctor_and_is_cut_again_in_its_own_lane_and_its_own_t
         w.log = vec![ago(2, "  pushed abc1234 to main"), ago(1, "  release v1.80.0 failed (see /t/sessions/release-v1.80.0.log)"), ago(1, "[bugs]   release v1.80.1 failed (see x)")]
     });
     assert_eq!(w.tasks, ["doctor", "doctor"]);
-    assert_eq!(w.started, ["pr-watch-release-again LANE= /t/board-window/target/release/prw-dev run release"], "the second waits for the first");
+    assert_eq!(w.started, ["pr-watch-release-again LANE= /t/board-window/target/release/prw-dev run release again"], "the second waits for the first");
     assert!(w.prompts[0].contains("the runner's release v1.80.0 failed"));
     assert_eq!(
         without(&w.said, "is on it"),
@@ -134,7 +134,7 @@ fn a_failed_release_gets_a_doctor_and_is_cut_again_in_its_own_lane_and_its_own_t
     let mut bugs = Made { results: [doc("READY - doctor · ok")].into(), log: vec![ago(1, "[bugs]   release v1.80.1 failed (see x)")], ..world() };
     bugs.alive(&["pr-watch-tests", "pr-watch-bugs"]);
     look_once(&mut bugs);
-    assert_eq!(bugs.started, ["pr-watch-release-again LANE=bugs /t/board-window/target/release/prw-dev run release"]);
+    assert_eq!(bugs.started, ["pr-watch-release-again LANE=bugs /t/board-window/target/release/prw-dev run release again"]);
 }
 
 #[test]

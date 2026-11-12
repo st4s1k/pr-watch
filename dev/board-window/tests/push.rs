@@ -9,6 +9,7 @@ mod queueworld;
 mod shipkit;
 use prw_dev::session::ends::no_reset;
 use prw_dev::session::End;
+use prw_dev::ship::release::release_cut;
 use prw_dev::ship::push::{push_and_mark, push_and_release, push_only, push_wait};
 use prw_dev::ship::world::Real;
 use prw_dev::ship::Lane;
@@ -20,7 +21,7 @@ use std::fs;
 fn pushed(lane: &str, change: impl FnOnce(&mut Kit)) -> Kit {
     let mut w = kit();
     change(&mut w);
-    assert_eq!(push_and_release(&mut w, lane, "item", None).as_deref(), Some("item"));
+    assert_eq!(push_and_release(&mut w, lane, "item", None, release_cut).as_deref(), Some("item"));
     w
 }
 
@@ -65,7 +66,7 @@ fn a_replay_that_cannot_stops_nothing_pushed_lock_let_go() {
     let mut w = kit();
     w.ancestors = vec![false];
     w.replays = vec![String::new()];
-    assert_eq!(push_and_release(&mut w, "", "abcdef0123", None), None);
+    assert_eq!(push_and_release(&mut w, "", "abcdef0123", None, release_cut), None);
     assert_eq!(w.said.last().unwrap(), "  main moved under abcdef0: stopping (rebase by hand)");
     assert!(w.steps_of("push").is_empty() && w.steps_of("cut").is_empty() && w.steps_of("shipped").is_empty(), "{:?}", w.steps);
     assert_eq!(w.steps.last().unwrap(), "let go");

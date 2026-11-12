@@ -15,6 +15,7 @@ use super::each::ship_each;
 use super::macwait::{hold_while, Hold};
 use super::park::park;
 use super::push::push_and_release;
+use super::release;
 use super::syntax::syntax_check;
 use super::world::Real;
 use super::{mark, short, Lane, SessionEnd, ShipWorld};
@@ -276,7 +277,7 @@ fn ship_checked(w: &mut dyn ShipWorld, lane: &Lane, sha: &str, title: &str, seen
             w.say(&format!("  {} not pushed: {bugs} bugs queued", short(&each.sha)));
             return Shipped::Held;
         }
-        let Some(landed) = push_and_release(w, &lane.env, &each.sha, Some(&lane.folder)) else { return Shipped::Unpushed };
+        let Some(landed) = push_and_release(w, &lane.env, &each.sha, Some(&lane.folder), release::release_cut) else { return Shipped::Unpushed };
         let own = if title.is_empty() { w.subject(&landed) } else { title.to_string() };
         let titles: Vec<String> = each.shipped.unwrap_or_else(|| vec![own]).into_iter().filter(|t| !t.is_empty()).collect();
         mark::mark_shipped(w, &lane.folder, &titles, &landed);

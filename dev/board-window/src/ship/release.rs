@@ -4,7 +4,9 @@
 // in CHANGELOG.md's Unreleased section, else patch. Nothing when no file the app ships changed since the newest tag, or when
 // there is no Unreleased section: that work ships with the next release. A cut that fails because main moved under it is cut
 // again at main's new head. A ticket session that waits for the Mac holds the cut (macwait.rs). No suite runs first: the tests
-// job tests each release (the maintainer, 2026-10-23: "tests go along but don't decide the release").
+// job tests each release (the maintainer, 2026-10-23: "tests go along but don't decide the release"). A cut waits until the bugs
+// queued at the last release are done (freeze.rs), but for a doctor's cut again: that version was decided.
+use super::freeze;
 use super::macwait::{hold_while, Hold};
 use super::world::Real;
 use super::{short, Held, World};
@@ -44,8 +46,19 @@ pub fn next_version(last: &str, changelog: &str, kind: &str) -> String {
     if added { format!("v{major}.{}.0", minor + 1) } else { format!("v{major}.{minor}.{}", patch + 1) }
 }
 
-/// main's head released as the next version; said in queue.log either way (a release that fails stops nothing)
+/// main's head released as the next version, once the bugs queued at the last release are done; said in queue.log either way (a
+/// release that fails stops nothing)
 pub fn release_cut(w: &mut dyn World) {
+    cut_main(w, true);
+}
+
+/// main's head released as the version already decided (a doctor's cut again): no wait for the bugs
+pub fn release_decided(w: &mut dyn World) {
+    cut_main(w, false);
+}
+
+/// `waits`: the cut holds while a bug of the last release's list is left
+fn cut_main(w: &mut dyn World, waits: bool) {
     hold_while(w, &mut Hold::default()); // a ticket session waits for the Mac: no cut starts
     w.fetch();
     let mut head = w.main_head();
@@ -58,8 +71,14 @@ pub fn release_cut(w: &mut dyn World) {
         if next.is_empty() {
             return w.say("  nothing to release: CHANGELOG.md has no Unreleased section (it ships with the next release)");
         }
+        if waits && again == 0 {
+            if let Some(why) = freeze::hold(w) {
+                return w.say(&why); // the kind stays kept
+            }
+        }
         if w.cut(&next, &head) {
             w.keep_kind("");
+            freeze::reset(w);
             return w.say(&format!("  released {next}"));
         }
         let log = w.keep_failed(&next);
@@ -68,6 +87,7 @@ pub fn release_cut(w: &mut dyn World) {
         let out = w.newest_tag() == next; // its tag is out: what failed came after it, and the bump was spent
         if out {
             w.keep_kind("");
+            freeze::reset(w);
         }
         // its own fault, its own push or main keeps moving: the doctor
         if moved == head || out || again == RECUTS {
@@ -81,6 +101,12 @@ pub fn release_cut(w: &mut dyn World) {
 /// Under the ship lock: main's head released, once more (a release that failed, its cause fixed by the watchdog's doctor)
 pub fn release_again(w: &mut dyn World) {
     let held = Held::take(w, "release again", "releases main again");
+    release_decided(&mut *held.0);
+}
+
+/// Under the ship lock: main's head cut as the next release (the watchdog's hourly cut), after the bugs of the last release
+pub fn release_left(w: &mut dyn World) {
+    let held = Held::take(w, "release cut", "cuts main's head as the next release");
     release_cut(&mut *held.0);
 }
 
@@ -102,13 +128,17 @@ pub fn keep_failed(log: &Path, now: jiff::Timestamp) -> PathBuf {
     kept
 }
 
-/// `prw-dev run release`: main's head cut as the next release, under the ship lock. Exit 0 whatever the cut did (queue.log says);
-/// 2 a wrong call
+/// `prw-dev run release [again]`: main's head cut as the next release, under the ship lock; it waits for the bugs queued at the last
+/// release. `again`: a doctor's cut again, which does not wait. Exit 0 whatever the cut did (queue.log says); 2 a wrong call
 pub fn main(tools: &Path, args: &[String]) -> i32 {
-    if !args.is_empty() {
-        eprintln!("usage: prw-dev run release");
-        return 2;
+    let mut w = Real::at(tools, "");
+    match args {
+        [] => release_left(&mut w),
+        [again] if again == "again" => release_again(&mut w),
+        _ => {
+            eprintln!("usage: prw-dev run release [again]");
+            return 2;
+        }
     }
-    release_again(&mut Real::at(tools, ""));
     0
 }

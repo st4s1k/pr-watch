@@ -15,7 +15,7 @@ session stuck is `look.rs`, by the rule the board reads too (`board-window/src/r
 - **A stop** of a runner that is not the maintainer's (`stopped (STOP …)`): one
   doctor session, then the runner starts again (the feature and the bug runner: the commit the doctor names first).
 - **A release that failed** (`  release vX failed`): one doctor session fixes its cause, then the watchdog cuts it again
-  (`prw-dev run release` in its lane, under the ship lock, in tmux `pr-watch-release-again`: the watchdog never waits
+  (`prw-dev run release again` in its lane, under the ship lock, in tmux `pr-watch-release-again`: the watchdog never waits
   for the lock), never left for the next ship.
 - **Stuck**: a stage or session past three times its usual time, at least 10 min, with no new line from its lane
   (`board-window/src/reader/hang.rs`, the board's rule too). A Claude session (a build, a fix, a rebase, a triage) is

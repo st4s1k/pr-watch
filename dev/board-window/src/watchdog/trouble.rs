@@ -71,7 +71,7 @@ pub fn release(w: &mut dyn WatchWorld, l: &Lane, k: &Look) -> bool {
         return true;
     }
     let task = format!(
-        "{}'s release {version} failed (\"{}\"). Find why and fix its cause; the watchdog cuts it again after you (prw-dev run release), so do not cut it yourself",
+        "{}'s release {version} failed (\"{}\"). Find why and fix its cause; the watchdog cuts it again after you (prw-dev run release again), so do not cut it yourself",
         l.name,
         said(&line).trim()
     );
@@ -86,7 +86,7 @@ pub fn release(w: &mut dyn WatchWorld, l: &Lane, k: &Look) -> bool {
     let busy = w.has(CUT);
     if !busy {
         // the doctor's own commit is pushed first (push releases it), never cut without it
-        let step = if sha.is_empty() { "release".to_string() } else { format!("push {sha}") };
+        let step = if sha.is_empty() { "release again".to_string() } else { format!("push {sha}") };
         w.start(CUT, &format!("LANE={} {} {step}", env_of(l), run_line(Path::new(&w.tools()))));
     }
     let then = match (busy, sha.is_empty()) {

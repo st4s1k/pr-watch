@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.372.0 · 2026-11-12
 
 ### The My PRs card moves to htmx, part 1: `prw` works out the card's state
 - **Changed** Nothing changes for you. Every My PRs card keeps its word, its colour, its place and its fold.

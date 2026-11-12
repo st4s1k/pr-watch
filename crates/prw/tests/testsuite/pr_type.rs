@@ -4,6 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use prw_core::statedir::StateDir;
 use prw_core::store;
 use prw_core::table::Registry;
 use prw_pr::engine::Ctx;
@@ -36,8 +37,10 @@ fn a_pr_built_from_a_stored_row_gives_back_the_same_key_state_and_picture() {
     let mut conn = store::open(&s.state().join("pr-watch.db")).unwrap();
     let mut reg = Registry::default();
     prw_pr::register(&mut reg);
+    let state_dir = StateDir::new(s.state());
     let ctx = Ctx {
         conn: &mut conn,
+        state_dir: &state_dir,
         reg: &reg,
         now: 0,
         auto_fix: true,

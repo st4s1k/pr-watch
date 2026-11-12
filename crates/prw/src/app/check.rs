@@ -20,14 +20,14 @@ impl Check for App {
         let mut conn = self.open()?;
         let settings = self.state_dir.settings();
         let repos = settings.watched();
-        let mut ctx = Ctx::new(&mut conn, &self.registry, &settings);
+        let mut ctx = Ctx::new(&mut conn, &self.registry, &self.state_dir, &settings);
         let mut read = self.read(&mut ctx, &repos)?;
         progress(Progress::Read { repos: &read.timed });
         let (names, answers) = self.cards(&mut ctx, &repos, &mut read)?;
         progress(Progress::Cards {
             cards: read.found.len(),
         });
-        let mut round = ctx.round(&self.state_dir, &repos, &read.failed, &mut read.found);
+        let mut round = ctx.round(&repos, &read.failed, &mut read.found);
         let lines = acted(&mut round, &answers);
         progress(Progress::Act { lines });
         let jira = prw_tickets::check(round.state_dir, round.registry, round.conn, round.now);
@@ -76,7 +76,7 @@ impl App {
         repos: &[Repo],
         read: &mut Repos,
     ) -> Result<(usize, Vec<Answer>), Failure> {
-        read.finish(ctx, &self.state_dir, repos);
+        read.finish(ctx, repos);
         let names = keep::put_names(ctx.conn, &read.names, ctx.now)?;
         let answers = pictures::apply(ctx, &read.found)?;
         let read_well = |repo: &Repo| !read.failed.iter().any(|(name, _)| *name == repo.name);

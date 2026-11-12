@@ -180,7 +180,7 @@ impl Repos {
 
     /// The rest of the read, which makes the pictures ready for the cards. A note settled as not changed is muted, and
     /// a closed PR's notes are settled. Then the steps that still change a picture run, around the read of main's CI.
-    pub fn finish(&mut self, ctx: &mut Ctx, state_dir: &StateDir, repos: &[settings::Repo]) {
+    pub fn finish(&mut self, ctx: &mut Ctx, repos: &[settings::Repo]) {
         self.before = self
             .found
             .iter()
@@ -193,14 +193,14 @@ impl Repos {
         self.found
             .iter_mut()
             .for_each(|picture| crate::closed::settle(ctx.conn, picture));
-        ctx.round(state_dir, repos, &self.failed, &mut self.found)
+        ctx.round(repos, &self.failed, &mut self.found)
             .run(Place::Read);
         self.main = self
             .github
             .as_ref()
             .map(|github| crate::mainred::check(github, ctx.conn, repos, ctx.now))
             .unwrap_or_default();
-        ctx.round(state_dir, repos, &self.failed, &mut self.found)
+        ctx.round(repos, &self.failed, &mut self.found)
             .run(Place::Base);
     }
 

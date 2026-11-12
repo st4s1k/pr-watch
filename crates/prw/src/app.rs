@@ -65,7 +65,12 @@ impl App {
 
     /// What a feature takes of a call: the database, the tables, the clock and the three global switches.
     pub fn ctx<'a>(&'a self, conn: &'a mut Connection) -> Ctx<'a> {
-        Ctx::new(conn, &self.registry, &self.state_dir.settings())
+        Ctx::new(
+            conn,
+            &self.registry,
+            &self.state_dir,
+            &self.state_dir.settings(),
+        )
     }
 
     /// The repo the app watches that `name` names.

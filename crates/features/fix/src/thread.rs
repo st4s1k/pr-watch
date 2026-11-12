@@ -25,10 +25,12 @@ use crate::tell::{self, TOLD, TOLD_AT};
 /// Seconds a session has to answer what it was told before the card calls it stuck.
 const ANSWER: i64 = 20 * 60;
 
-/// One open thing of the card: its id, the key the page reads it by (a finding's id; a comment's label, `c1`) and
-/// whether it is a teammate's comment.
+/// One open thing of the card: its id, the mark a session hears and reads it by (`Thread::mark` for a comment, else
+/// the id), the key the page reads it by (a finding's id; a comment's label, `c1`) and whether it is a teammate's
+/// comment.
 struct Open {
     id: String,
+    mark: String,
     key: String,
     comment: bool,
 }
@@ -42,9 +44,16 @@ fn open_work(card: &Value) -> Vec<Open> {
         .flatten();
     let work = |list: Vec<&Value>, comment: bool| {
         list.into_iter()
-            .filter_map(|one| Some((one["id"].as_str()?, one["label"].as_str())))
-            .map(|(id, label)| Open {
+            .filter_map(|one| {
+                Some((
+                    one["id"].as_str()?,
+                    one["label"].as_str(),
+                    one["heard"].as_str(),
+                ))
+            })
+            .map(|(id, label, heard)| Open {
                 id: id.into(),
+                mark: heard.unwrap_or(id).into(),
                 key: label.unwrap_or(id).into(),
                 comment,
             })
@@ -101,9 +110,9 @@ fn owner(
     if let Some(who) = beside {
         let mut owner =
             json!({"kind": "holds", "who": who, "since": holder::since(conn, key).map(stamp)});
-        if let Some(at) = holder::told(conn, key, &one.id) {
+        if let Some(at) = holder::told(conn, key, &one.mark) {
             owner["told"] = json!(stamp(at));
-            owner["answered"] = json!(holder::answered(conn, key, &one.id));
+            owner["answered"] = json!(holder::answered(conn, key, &one.mark));
         }
         if one.comment {
             owner["comment"] = json!(true);
@@ -222,7 +231,7 @@ fn thread(
         ticket,
     }
     .silent(
-        &work.iter().map(|one| one.id.clone()).collect::<Vec<_>>(),
+        &work.iter().map(|one| one.mark.clone()).collect::<Vec<_>>(),
         now,
     );
     let beside = Some(())

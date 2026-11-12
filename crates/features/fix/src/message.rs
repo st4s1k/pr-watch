@@ -60,19 +60,26 @@ impl Open {
     }
 
     /// The ids of the work as a session hears them: a comment by its mark, so a newer reply is work again.
-    pub fn heard(&self) -> String {
+    pub fn marks(&self) -> Vec<String> {
         let mut ids: Vec<String> = self.items.iter().map(|(id, _)| id.clone()).collect();
         ids.extend(self.threads.iter().map(Thread::mark));
+        ids
+    }
+
+    /// The marks, sorted and joined: what a session was told.
+    pub fn heard(&self) -> String {
+        let mut ids = self.marks();
         ids.sort_unstable();
         ids.join(",")
     }
 
-    /// The same work, narrowed to the ids asked: a comment goes by its thread's id or by the card's label (`c1`).
+    /// The same work, narrowed to the ids asked: a comment goes by its thread's id, its mark or the card's label (`c1`).
     pub fn only(mut self, ids: &[impl AsRef<str>], picture: &Picture) -> Open {
         let named = |id: &str| ids.iter().any(|named| named.as_ref() == id);
         self.items.retain(|(id, _)| named(id));
-        self.threads
-            .retain(|thread| named(&thread.id) || named(&picture.label(&thread.id)));
+        self.threads.retain(|thread| {
+            named(&thread.id) || named(&thread.mark()) || named(&picture.label(&thread.id))
+        });
         self
     }
 }

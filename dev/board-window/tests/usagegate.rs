@@ -44,6 +44,23 @@ fn calendar_waits_over_the_line_and_says_when() {
 }
 
 #[test]
+fn a_fall_never_moves_the_calendar_so_builds_go_on_under_it() {
+    let c = Case::new("gate-fall");
+    let reset = now() + 7 * DAY / 2; // the calendar at 50 %
+    c.write("state", "gate.json", json!({"points": 0}));
+    c.log("x", "s", &[(now() - 2 * DAY, 100000.0)]);
+    // a fall an hour ago, in a file that still has the old form's moment too
+    c.write("state", "usage-refill.json", json!({"at": iso(now() - HOUR), "week_reset": iso(reset), "falls": [{"at": iso(now() - HOUR), "before": 80.0, "after": 32.0}]}));
+    c.reading(32.0, reset, Value::Null);
+    assert_eq!(c.gate(&[]), (0, String::new()), "32 % is under the calendar's 50 %");
+    assert!(!held(&c).exists(), "the wait at 80 % ended with the fall");
+    c.reading(55.0, reset, Value::Null);
+    let (code, words) = c.gate(&[]);
+    assert_eq!(code, 2);
+    has(&words, "the calendar is at 50.0 % (5.0 % ahead)");
+}
+
+#[test]
 fn the_fit_check_counts_the_builds_running() {
     let c = Case::new("gate-fit");
     let (reset, start) = (now() + 7 * DAY / 2, now() - 7 * DAY / 2);

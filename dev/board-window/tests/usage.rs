@@ -387,7 +387,6 @@ fn even_week(r: &mut serde_json::Value, mode: prw_dev::reader::gaterule::Mode) {
             s.points = to.iter().map(|x| [*x, x * 82.9 / 74.7]).collect();
             s.builds = to.iter().map(|x| [*x, 0.0]).collect();
             s.prwatch = to.iter().map(|x| [*x, 0.0]).collect();
-            s.from = 0.0;
         }
     });
     let tz = jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone");
@@ -444,7 +443,6 @@ fn paused_week(r: &mut serde_json::Value, mode: prw_dev::reader::gaterule::Mode,
             s.points = to.iter().map(|x| [*x, x * used / gone]).collect();
             s.builds = to.iter().map(|x| [*x, x.min(40.0) * 0.1]).collect();
             s.prwatch = to.iter().map(|x| [*x, 0.0]).collect();
-            s.from = 0.0;
         }
     });
     let tz = jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone");

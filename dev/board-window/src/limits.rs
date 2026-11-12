@@ -44,7 +44,7 @@ pub fn limits(u: &Usage, room: &Value, tz: &TimeZone) -> Value {
     let Some(s) = u.series() else { return json!({}) };
     let mode = u.gate.mode;
     let calendar = mode == Mode::Calendar && points_of(u) > 0.0;
-    let line = |drop: f64| calendar.then(|| curve(u, s.from, s.opens, drop));
+    let line = |drop: f64| calendar.then(|| curve(u, 0.0, s.opens, drop));
     let go_on = line(points_of(u) - resume_of(u)).filter(|_| resume_of(u) < points_of(u));
     let start = iso(&s.start, tz);
     let quiet = matches!(mode, Mode::Calendar | Mode::Budget | Mode::Rate).then_some(s.opens);

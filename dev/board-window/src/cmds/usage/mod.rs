@@ -2,9 +2,11 @@
 // run's lines in words (report.rs, with sessions.rs for its biggest sessions), `--series` (the week every 15 minutes as JSON,
 // for the devboard's chart), `--figures` (the Usage card and /progress), `--gate` (a build waits or not, gate.rs), `--session`,
 // `--since` and `--calibrate`. They write their files with a temp file and a rename (usage/usage-*.json, state/usage-refill.json,
-// gate-held.json, gate-pieces.json), so two runs at once take turns. Its parts: plan.rs (Anthropic's numbers), logs.rs (the session logs),
-// week.rs (the week's figure), series.rs (the points), figures.rs (the figures) with look.rs (the gate's look), lines.rs (the
-// builds' own line), pieces.rs (auto (daily)'s pieces) and workday.rs (your learned work day).
+// gate-held.json, gate-pieces.json), so two runs at once take turns. Its parts: plan.rs (Anthropic's numbers), logs.rs (the
+// session logs), week.rs (the week's figure), falls.rs (a reset's fall inside the week), series.rs (the points), figures.rs
+// (the figures) with look.rs (the gate's look), lines.rs (the builds' own line), pieces.rs (auto (daily)'s pieces) and
+// workday.rs (your learned work day).
+mod falls;
 pub mod figures;
 pub mod gate;
 mod lines;
@@ -127,9 +129,10 @@ fn calibrate(w: &World, rest: &[String], now: i64) -> Result<String, String> {
         return Err("--calibrate: 0 % cannot calibrate".into());
     }
     let rows = logs::load_all(w, now - 8 * DAY);
-    let week_units = logs::sum(&rows, |r| r.at >= week::line_start(w, week_reset, now)); // after a refill: since it
+    let week_units = logs::sum(&rows, |r| r.at >= week_reset - WEEK);
+    let back = falls::Falls::read(w, week_reset).back(); // the points this week's falls gave back were used too
     let window_units = logs::sum(&rows, |r| r.at >= window_reset - 5 * HOUR);
-    let (week_per, window_per) = (week_units / week, window_units / window);
+    let (week_per, window_per) = (week_units / (week + back), window_units / window);
     w.put(&w.usage("usage-calibration.json"), &json!({"at": week::iso(now), "week_reset": week::iso(week_reset), "window_reset": week::iso(window_reset), "week_per_pct": week_per, "window_per_pct": window_per}));
     Ok(format!("calibrated: 1 % of the week = {:.2} M units, 1 % of a 5 h window = {:.2} M units", week_per / 1e6, window_per / 1e6))
 }

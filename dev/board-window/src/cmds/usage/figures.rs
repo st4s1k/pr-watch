@@ -5,7 +5,8 @@
 // kept whole in state/.progress-usage by slow.rs. A number it cannot make is never 0: no calibration is an Err with its reason.
 use super::look::{looked, r1, said};
 use super::logs::{load_all, sum, Row};
-use super::week::{iso, line_start, reading, Reading, Source};
+use super::falls::Falls;
+use super::week::{iso, reading, Reading, Source};
 use super::{World, DAY, HOUR, WEEK};
 use crate::reader::gaterule::Gate;
 use serde::{Deserialize, Serialize};
@@ -44,9 +45,6 @@ pub struct Figures {
     /// "Tue 10:00": the last reading, when the week comes from it; "" for none
     #[serde(default)]
     pub read_at: String,
-    /// "Wed 10:00": the refill the pace line starts from; "" for none
-    #[serde(default)]
-    pub refill: String,
     /// % of the week a day that is left to spend until the reset
     #[serde(default)]
     pub left_a_day: Option<f64>,
@@ -83,15 +81,16 @@ fn shown(kind: &str) -> String {
     chars.next().map_or(String::new(), |c| c.to_uppercase().chain(chars).collect())
 }
 
-/// Keep the estimate honest for when the live numbers fail: the week's units per %, and the window's when the plan has a
+/// Keep the estimate honest for when the live numbers fail: the week's units per % (its units over its % plus the points
+/// its falls gave back), and the window's when the plan has a
 /// window of 1 % or more; the old file's window keys stay while the plan may have one, and go when it has none
 fn keep_calibration(w: &World, r: &Reading, rows: &[Row], now: i64) {
     let file = w.usage("usage-calibration.json");
     let mut cal = w.json(&file).and_then(|c| c.as_object().cloned()).unwrap_or_default();
-    let week_units = sum(rows, |row| row.at >= line_start(w, r.week_reset, now));
+    let week_units = sum(rows, |row| row.at >= r.week_reset - WEEK);
     cal.insert("at".into(), json!(iso(now)));
     cal.insert("week_reset".into(), json!(iso(r.week_reset)));
-    cal.insert("week_per_pct".into(), json!(week_units / r.week));
+    cal.insert("week_per_pct".into(), json!(week_units / (r.week + Falls::read(w, r.week_reset).back())));
     if let (Some(window), Some(window_reset)) = (r.window.filter(|v| *v >= 1.0), r.window_reset) {
         cal.insert("window_reset".into(), json!(iso(window_reset)));
         cal.insert("window_per_pct".into(), json!(sum(rows, |row| row.at >= window_reset - 5 * HOUR) / window));
@@ -122,7 +121,6 @@ pub(super) fn figures_of(w: &World, now: i64, rows: &[Row]) -> Result<(Figures, 
         keep_calibration(w, &r, rows, now);
     }
     let time = |at: Option<i64>| at.map_or(String::new(), |at| said(w, at, "%a %H:%M"));
-    let refill = line_start(w, r.week_reset, now);
     let figures = Figures {
         window: r.window.map(whole),
         window_resets: match (r.window, r.window_reset) {
@@ -145,7 +143,6 @@ pub(super) fn figures_of(w: &World, now: i64, rows: &[Row]) -> Result<(Figures, 
         day: pace.day,
         day_rate: pace.day_rate,
         read_at: r.read_at.map_or(String::new(), |at| said(w, at, "%a %H:%M")),
-        refill: if refill > r.week_reset - WEEK { said(w, refill, "%a %H:%M") } else { String::new() },
         no_limit: pace.no_limit,
         plan: r.plan.as_deref().map_or(String::new(), shown),
         no_window: r.no_window,

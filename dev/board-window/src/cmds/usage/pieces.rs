@@ -2,7 +2,7 @@
 // present not the past as well"). Each recalculation, the day's start (the reset's hour) or the learned work day changing
 // mid-day, starts a new piece from where the line stands then; the line before it never moves. The pieces of the week are
 // kept in state/gate-pieces.json for the gate's next look and the devboard's charts:
-//   {"week_reset": ISO, "start": ISO, "pieces": [{"at": ISO, "y0": % of the week, "per_sec": % a second, "day": the work day, %}]}
+//   {"week_reset": ISO, "pieces": [{"at": ISO, "y0": % of the week, "per_sec": % a second, "day": the work day, %}]}
 use super::lines::{auto_line, day_start, line_from, next_day, own_at, secs, Line, LineFor, Track, Walk};
 use super::week::iso;
 use super::{World, HOUR};
@@ -55,12 +55,11 @@ fn iso_in(ms: i64, zone: Option<i32>, tz: &TimeZone) -> String {
 }
 
 /// This week's pieces from the file's content (none: no file), none when it has none, is not readable or is of another week
-/// or another start of its line (a refill: the builds' use starts again from it, so the pieces before it are not this line's)
-pub fn load(w: &World, file: Option<&Value>, reset: i64, start: i64) -> Vec<Piece> {
+pub fn load(w: &World, file: Option<&Value>, reset: i64) -> Vec<Piece> {
     let Some(file) = file else { return vec![] };
     let at = |v: &Value| v.as_str().filter(|t| zoned(t)).and_then(|t| w.moment(t));
-    let (Some(week), Some(from), Some(list)) = (at(&file["week_reset"]), at(&file["start"]), file["pieces"].as_array()) else { return vec![] };
-    if (week - reset).abs() >= SAME_RESET || (from - start).abs() >= SAME_RESET {
+    let (Some(week), Some(list)) = (at(&file["week_reset"]), file["pieces"].as_array()) else { return vec![] };
+    if (week - reset).abs() >= SAME_RESET {
         return vec![];
     }
     let mut pieces = vec![];
@@ -88,7 +87,7 @@ pub fn same(a: &[Piece], b: &[Piece]) -> bool {
 }
 
 /// The file's content for the pieces
-pub fn text(reset: i64, start: i64, pieces: &[Piece], tz: &TimeZone) -> Value {
+pub fn text(reset: i64, pieces: &[Piece], tz: &TimeZone) -> Value {
     let list: Vec<Value> = pieces
         .iter()
         .map(|p| {
@@ -100,7 +99,7 @@ pub fn text(reset: i64, start: i64, pieces: &[Piece], tz: &TimeZone) -> Value {
             Value::Object(raw)
         })
         .collect();
-    json!({"week_reset": iso(reset), "start": iso(start), "pieces": list})
+    json!({"week_reset": iso(reset), "pieces": list})
 }
 
 /// The piece for the day that starts at `at`: from the builds' own use, the slope the day's line gives

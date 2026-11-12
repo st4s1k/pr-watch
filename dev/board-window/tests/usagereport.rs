@@ -73,15 +73,30 @@ fn the_last_reading_says_when_it_was_read() {
 }
 
 #[test]
-fn a_refill_is_said_and_the_calibration_counts_from_it() {
-    let c = Case::new("report-refill");
+fn two_falls_add_up_in_the_calibration_and_the_calendar_stays() {
+    let c = Case::new("report-falls");
+    let reset = now() + 7 * DAY / 2;
+    c.log("x", "s", &[(now() - DAY, 100000.0), (now() - HOUR, 10000.0)]);
+    let fall = |ago: i64, before: f64, after: f64| json!({"at": iso(now() - ago), "before": before, "after": after});
+    c.write("state", "usage-refill.json", json!({"week_reset": iso(reset), "falls": [fall(2 * DAY, 30.0, 10.0), fall(12 * HOUR, 25.0, 5.0)]}));
+    c.reading(10.0, reset, Value::Null);
+    let line = c.report(none)[1].clone();
+    assert!(!line.contains("since the refill of"), "{line}");
+    assert!(line.contains("calendar 50.0 %"), "the share of the week since its start: {line}");
+    assert_eq!(c.read("usage", "usage-calibration.json")["week_per_pct"].as_f64(), Some(2200.0)); // 110000 units over 10 % and the 40 given back
+}
+
+#[test]
+fn an_old_form_refill_file_never_starts_the_week_again() {
+    let c = Case::new("report-old-refill");
     let reset = now() + 7 * DAY / 2;
     c.log("x", "s", &[(now() - DAY, 100000.0), (now() - HOUR, 10000.0)]);
     c.write("state", "usage-refill.json", json!({"at": iso(now() - 12 * HOUR), "week_reset": iso(reset)}));
     c.reading(10.0, reset, Value::Null);
     let line = c.report(none)[1].clone();
-    assert!(line.contains(" since the refill of Wed 02:00"), "{line}");
-    assert_eq!(c.read("usage", "usage-calibration.json")["week_per_pct"].as_f64(), Some(1000.0)); // 10 % since the refill
+    assert!(!line.contains("since the refill of"), "{line}");
+    assert!(line.contains("calendar 50.0 %"), "{line}");
+    assert_eq!(c.read("usage", "usage-calibration.json")["week_per_pct"].as_f64(), Some(11000.0)); // the week's 110000 units over its 10 %
 }
 
 #[test]

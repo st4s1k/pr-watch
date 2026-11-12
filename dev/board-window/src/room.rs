@@ -3,7 +3,7 @@
 // counts them; whether that build fits under the pause line now, and when its room comes when it does not. Only with the
 // resume line off (the maintainer, 2026-10-14: "only show next build fits if resume is off"). In the modes with a line
 // of their own always, against that line (budget: true). A lane on Antigravity spends none of the
-// week. As the terminal board's dayroom.ts roomOf (gone with it) and devboard/hooks/gateroom.ts, which the runners' gate uses.
+// week. As the terminal board's dayroom.ts roomOf (gone with it) and loops/gate.rs, which the runners' gate uses.
 use crate::budget::{allowed_at, reaches_at};
 use crate::gate::{builds_of, calendar_of, own_mode, resume_on, used_of};
 use crate::pause::{pause_at, pause_mark, room_at};
@@ -27,9 +27,12 @@ fn on_agy(read: &Value, lane: &str) -> bool {
 }
 
 /// What a build in flight still spends, M units: its cost less what it spent; past its cost a quarter of it more
+pub(crate) fn still(cost: f64, spent: f64) -> f64 {
+    (cost - spent).max(cost / 4.0)
+}
+
 fn still_spends(i: &QueueRow) -> f64 {
-    let cost = i.cost.unwrap_or(0.0);
-    (cost - i.spent.unwrap_or(0.0)).max(cost / 4.0)
+    still(i.cost.unwrap_or(0.0), i.spent.unwrap_or(0.0))
 }
 
 /// What the builds in flight in the five lanes still spend, M units

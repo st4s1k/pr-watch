@@ -1,7 +1,7 @@
 // The dev tools that run in Rust (board-window/src/cmds/, as `prw-dev run <name>`): node hands their words to the program last
 // built, so hooks, skills and the runners that call them through cli.mjs change nothing. Its exit status is the program's.
 // A program that lacks the command (older than the move) exits 75: it is built once and asked again, except `usage`, which
-// never builds (the gate's ask holds a lock, and a hook has 2 minutes). Run by cli.mjs.
+// never builds (a hook has 2 minutes). Run by cli.mjs.
 import { spawnSync } from 'node:child_process'
 import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -33,7 +33,9 @@ export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight'
   // the tools runner's landing: its check, the push, the park and the clone's take of main (the eighth; board-window/src/toolsland/)
   'tools-land',
   // the tools runner's loop (the ninth; board-window/src/loops/)
-  'tools-loop'])
+  'tools-loop',
+  // a runner's ask at the usage gate (the tenth; board-window/src/loops/gate.rs)
+  'gate-ask'])
 
 // Whether `prw-dev run <name> ...` runs this command, every verb of it
 export const handed = (name) => RUST.has(name)

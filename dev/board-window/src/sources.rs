@@ -1,6 +1,6 @@
 // The runners' sources (specs/session-settings.md): the Source dropdown's list, what a pick really runs on, the card's
 // foot with the master switches of the API credit and Antigravity, and the hover on the Source of a runner
-// whose Antigravity cannot run. Twins of devboard/hooks/settings.ts (inEffect, agyRuns, onAgy).
+// whose Antigravity cannot run. Twin of devboard/hooks/settings.ts (inEffect); the runners' gate has its own read of the same rule (loops/gate.rs).
 use crate::cards::split;
 use crate::controls::{flip, pick, web_link};
 use crate::parts::{fill, grid};

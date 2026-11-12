@@ -11,7 +11,7 @@ import { isTestsJobStep, TESTS_JOB_STEPS } from './testsjob.ts'
 import { replay } from './rebase.ts'
 import { shipWorld } from './shipworld.mjs'
 import { nap, ready } from './waits.ts'
-import { passWorld, waitsWorld } from './waitsworld.mjs'
+import { waitsWorld } from './waitsworld.mjs'
 import { lookOnce } from './watchdog.ts'
 import { watchWorld } from './watchworld.mjs'
 import { bugWorld, folders, logLines, testsState } from './world.mjs'
@@ -76,11 +76,6 @@ export const PARTS = {
       const told = tellSession(name, text, f.s)
       if (told.status !== 'sent') console.log(told.why)   // the Rust side reads it (session/world.rs's tell_dev); exit 0 all the same
     } },
-  // the Rust tools loop's ask at the usage gate (board-window/src/loops/toolsworld.rs): the asking is node's until the build
-  // loop's slice
-  'gate-ask': { args: '',
-    help: 'the tools runner asks the usage gate before its next build (gateask.mjs): exit 0 there is room, 1 it waits (state/queue.log says why).',
-    run: () => (passWorld(f, '.tools-idle').gate() ? 0 : 1) },
   'watch-look': { args: '',
     help: 'the watchdog looks at every lane once (a doctor session when it finds trouble).',
     run: async () => {

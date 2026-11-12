@@ -7,7 +7,7 @@
 mod queueworld;
 use prw_dev::loops::tools::{free_branch, Pick};
 use prw_dev::cmds::lanemark;
-use prw_dev::loops::toolsworld::{first_item, gate_answer, new_items, old_inbox, pause_mark, stamp_of, take_old, unread_line, vip_done, vip_item};
+use prw_dev::loops::toolsworld::{first_item, new_items, old_inbox, pause_mark, stamp_of, take_old, unread_line, vip_done, vip_item};
 use prw_dev::ship::world::Real as Ship;
 use prw_dev::ship::Lane;
 use prw_dev::toolsland::world::Real;
@@ -162,7 +162,7 @@ fn an_old_inbox_file_is_queued_or_kept_as_failed() {
 }
 
 #[test]
-fn the_stamp_changes_with_the_program_and_the_gate_answers_by_its_exit() {
+fn the_stamp_changes_with_the_program() {
     let (w, _) = made("stamp");
     let program = w.tmp.join("prw-dev");
     fs::write(&program, "one").unwrap();
@@ -170,9 +170,4 @@ fn the_stamp_changes_with_the_program_and_the_gate_answers_by_its_exit() {
     assert_eq!(stamp_of(&program), first); // the same file: no restart after every item
     fs::write(&program, "a new build").unwrap();
     assert_ne!(stamp_of(&program), first);
-
-    assert_eq!(gate_answer(Some(0)), Ok(true));
-    assert_eq!(gate_answer(Some(1)), Ok(false));
-    assert_eq!(gate_answer(Some(75)), Err("the usage gate could not be asked (exit 75): no build starts".to_string()));
-    assert_eq!(gate_answer(None), Err("the usage gate could not be asked (exit none): no build starts".to_string()));
 }

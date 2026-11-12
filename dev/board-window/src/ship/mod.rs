@@ -51,11 +51,16 @@ pub(crate) fn is_runner(who: &str) -> bool {
     LANES.iter().take(RUNNERS).any(|l| l.3 == who)
 }
 
+/// A runner's state name by its lane as LANE names it: its own, and "queue" for the feature runner
+pub(crate) fn state_of(lane: &str) -> &str {
+    if matches!(lane, "bugs" | "testfix" | "tools" | "refactor") { lane } else { "queue" }
+}
+
 impl Lane {
     /// `lane`: LANE; `builder`: BUILDER ("2" is the Refactor lane's second builder); `who`: WHO, another name in a lock (a
     /// doctor's push says so); `folder`: the queue folder a park looks in, "" for the lane's own
     pub fn of(lane: &str, builder: &str, who: &str, folder: &str) -> Lane {
-        let state = if matches!(lane, "bugs" | "testfix" | "tools" | "refactor") { lane } else { "queue" };
+        let state = state_of(lane);
         let second = lane == "refactor" && builder == "2";
         let marks = match state {
             "queue" | "tools" => "", // the tools runner shares the feature runner's mark

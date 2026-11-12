@@ -3,7 +3,7 @@
 // the runner's TypeScript shares, run-queue.sh) in ~/Workspace/pr-watch-tools, or a pr-watch clone's dev/ with its bare
 // origin (clone()); fakes first on PATH: claude (a test's own node script, fakeClaude), tmux that starts nothing (the
 // sessions it calls alive listed in ~/alive), pgrep that sees only the test's own processes; the usage gate a fake
-// that is open unless GATE_RC, and presses GATE_STOP when set (the devboard program is the real one but for `usage`). Each command runs in a process group of its own, ended
+// that is open unless GATE_RC, and presses GATE_STOP when set (the devboard program is the real one but for `gate-ask` and `usage`). Each command runs in a process group of its own, ended
 // with the test (a loop it started goes no further), and the HOME is deleted then. Never the live folder, its state/
 // or sessions/, never a real tmux or claude. It was devboard/tests/test_toolsrunner.py's Home.
 import assert from 'node:assert/strict'
@@ -30,14 +30,14 @@ exit 0
 const PGREP = `#!/bin/bash
 /usr/bin/pgrep -fl "$@" | grep -F "$HOME" | grep -qvF "/bin/pgrep"
 `
-// The devboard program of the test's HOME: the usage gate a fake, open unless $GATE_RC, $GATE_STOP pressed at each gate (a loop's
-// nap ends at once), a cost when asked; every other command is the real program's (tools-flight and health-check run in Rust)
+// The devboard program of the test's HOME: the usage gate's ask (gate-ask) a fake, open unless $GATE_RC, $GATE_STOP pressed at each
+// ask (a loop's nap ends at once), a cost when usage is asked; every other command is the real program's (tools-flight and health-check run in Rust)
 const programOf = (real) => `#!/bin/sh
+if [ "\$1 \$2" = 'run gate-ask' ]; then
+  [ -n "\${GATE_STOP:-}" ] && : >> "\$GATE_STOP"
+  exit "\${GATE_RC:-0}"
+fi
 if [ "\$1 \$2" = 'run usage' ]; then
-  if [ "\$3" = --gate ]; then
-    [ -n "\${GATE_STOP:-}" ] && : >> "\$GATE_STOP"
-    exit "\${GATE_RC:-0}"
-  fi
   for last; do :; done
   echo "0.10 M units since \$last (1 replies)"
   exit 0

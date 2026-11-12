@@ -82,7 +82,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   The loops start a session through `ts/sessionworld.mjs` and read its end as JSON.
   The tools runner runs in Rust whole, as `prw-dev run tools-loop`, in `board-window/src/loops/`. That is its loop, each item's worktree, and its plan and build sessions.
   Its landing is `board-window/src/toolsland/`. It does the runner's own check, one fix session, the push, the park and the clone's take of main. The loop calls it in its own process, and `prw-dev run tools-land <land|park|settle>` runs it by hand.
-  The loop asks the usage gate through node's part `gate-ask` until the build loop moves to Rust too.
+  The loop asks the usage gate in its own process. Node's build loops ask it as `prw-dev run gate-ask`, until they move to Rust too.
 - `devboard/`: the plugin folder, which holds no command now; `hooks/reader/`
   keeps what the runner imports from the old TypeScript reader, `hooks/statefiles.ts` the runner's state files as it writes
   them (`specs/devboard.md`); `devboard/check.sh` is the one check: the plugin's tests, the type check, the plugin check, the
@@ -127,7 +127,7 @@ Rules: a build starts only when there is room for it under the pace line plus th
 last 12 h before the weekly reset. The maintainer, 2026-10-07: "a pacing mechanism, so that we could stretch the use of
 claude for the whole week", and 2026-10-13: "yes" to room for the next build, counting the running ones: with the week
 alone, all three runners started the moment use dropped to the line and their builds pushed it back over. The runners
-and the board read the same figures (`runner/ts/gateask.mjs`, `devboard/hooks/gateroom.ts`), so the pause line and the
+and the board read the same figures (`board-window/src/loops/gate.rs`), so the pause line and the
 runners never differ. Report each build's cost when it ships; a new Claude session every 2–3 queue items (long sessions
 cost more per reply).
 

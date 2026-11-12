@@ -6,10 +6,7 @@ use std::path::Path;
 
 use prw_core::action::{Fix, Parsed, Word};
 use prw_core::prkey::PrKey;
-use prw_core::settings::Repo;
-use prw_core::table::Registry;
-use prw_core::wire::{refused, usage, Args, Failure, Reply};
-use prw_core::{clock, paths, settings, store};
+use prw_core::wire::{refused, usage, Args, Reply};
 use prw_fix::settled::{Close, Outcome, Place};
 use prw_fix::{claim, comments, hand, items, report};
 use prw_pr::engine::Ctx;
@@ -17,27 +14,13 @@ use prw_pr::request::PullRequest;
 use prw_push::waiting as push_waiting;
 use prw_reviews::session;
 
-/// The repo prw watches that `name` names.
-pub fn watched(state_dir: &Path, name: &str) -> Result<Repo, Failure> {
-    settings::repo_called(state_dir, name)
-        .ok_or_else(|| refused(format!("{name} is not a repo prw watches")))
-}
-
-fn open(state_dir: &Path) -> Result<store::Connection, Failure> {
-    store::open(&paths::db(state_dir)).map_err(usage)
-}
+use crate::app::App;
 
 /// Do one word of the fix session. A call in a wrong shape says its line once the db is open, as it always did.
-pub fn run(state_dir: &Path, registry: &Registry, args: &Args, said: Parsed<Fix>) -> Reply {
-    let mut conn = open(state_dir)?;
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        reg: registry,
-        now: clock::now(),
-        auto_push: settings::auto_push(state_dir),
-        auto_fix: settings::auto_fix(state_dir),
-        auto_merge: settings::auto_merge(state_dir),
-    };
+pub fn run(app: &App, args: &Args, said: Parsed<Fix>) -> Reply {
+    let mut conn = app.open()?;
+    let mut ctx = app.ctx(&mut conn);
+    let state_dir = app.state_dir();
     match said? {
         Fix::Open(pr) => items::open(&ctx, &pr.to_string()),
         Fix::Ack { pr, ids } => items::ack(&mut ctx, &pr.to_string(), ids),
@@ -61,8 +44,8 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, said: Parsed<Fix>
         Fix::NetFailed { pr, step, error } => report::net_failed(&mut ctx, &pr, step, error),
         Fix::PostReplies(pr) => report::post_replies(&mut ctx, state_dir, &pr),
         Fix::Waiting(pr) => waiting(&ctx, &pr.to_string()),
-        Fix::Threads(pr) => session::threads(&watched(state_dir, pr.repo())?, &pr),
-        Fix::Resolve { repo, thread } => session::resolve(&watched(state_dir, repo)?, thread),
+        Fix::Threads(pr) => session::threads(&app.watched(pr.repo())?, &pr),
+        Fix::Resolve { repo, thread } => session::resolve(&app.watched(repo)?, thread),
         Fix::Now(doing) => now(&mut ctx, args, doing),
         Fix::Gone(word) => Err(refused(gone(word))),
     }

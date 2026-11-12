@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### One root type, part 8: the words that build a Ctx ask the app for it
+
+- **Changed** Nothing changes for you. Seven words built their own `Ctx`, each with its own database path and three
+  settings reads. The code that does it is now `App::ctx` and `App::open`, in one place. The words of the merge, the
+  conflict, the fix, the review queue, the review pass, the PR flow and the push take the `App`.
+
 ## v1.374.17 · 2026-11-12
 
 ### One root type, part 7: the app owns its settings and its database

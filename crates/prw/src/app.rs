@@ -8,13 +8,16 @@ mod check;
 mod serve;
 mod settings;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use prw_core::action::Action;
-use prw_core::store::Store;
+use prw_core::clock;
+use prw_core::settings::Repo;
+use prw_core::store::{Connection, Store};
 use prw_core::table::Registry;
-use prw_core::wire::{usage, Args, Reply};
+use prw_core::wire::{refused, usage, Args, Failure, Reply};
+use prw_pr::engine::Ctx;
 
 use crate::{help, settingswords};
 use settings::Settings;
@@ -48,6 +51,35 @@ impl App {
             state_dir,
             registry: Arc::new(registry),
         }
+    }
+
+    /// The folder the app keeps its state in.
+    pub fn state_dir(&self) -> &Path {
+        &self.state_dir
+    }
+
+    /// The app's database, opened.
+    pub fn open(&self) -> Result<Connection, Failure> {
+        self.store.open().map_err(usage)
+    }
+
+    /// What a feature takes of a call: the database, the tables, the clock and the three global switches.
+    pub fn ctx<'a>(&'a self, conn: &'a mut Connection) -> Ctx<'a> {
+        Ctx {
+            conn,
+            reg: &self.registry,
+            now: clock::now(),
+            auto_push: self.settings.auto_push(),
+            auto_fix: self.settings.auto_fix(),
+            auto_merge: self.settings.auto_merge(),
+        }
+    }
+
+    /// The repo the app watches that `name` names.
+    pub fn watched(&self, name: &str) -> Result<Repo, Failure> {
+        self.settings
+            .repo_called(name)
+            .ok_or_else(|| refused(format!("{name} is not a repo prw watches")))
     }
 
     /// One call of `prw`: its words are parsed once into an `Action`, and `act` does it.
@@ -112,6 +144,30 @@ mod tests {
         let app = App::new(folder.clone());
         app.store.open().unwrap();
         assert!(folder.join("pr-watch.db").is_file());
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn the_app_refuses_a_repo_it_does_not_watch_by_name() {
+        let app = App::new(PathBuf::from("/no/such/state/folder"));
+        let refused = app.watched("orders").unwrap_err();
+        assert!(refused.line.contains("orders is not a repo prw watches"));
+    }
+
+    #[test]
+    fn the_app_finds_a_watched_repo_by_name_and_gives_each_call_the_switches_of_its_config() {
+        let folder = std::env::temp_dir().join(format!("prw-app-ctx-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(
+            folder.join("config.json"),
+            r#"{"repos":[{"repo":"acme/orders"}],"auto_merge":{"on":true},"auto_push":{"on":false}}"#,
+        )
+        .unwrap();
+        let app = App::new(folder.clone());
+        assert_eq!(app.watched("orders").unwrap().repo, "acme/orders");
+        let mut conn = app.open().unwrap();
+        let ctx = app.ctx(&mut conn);
+        assert!(ctx.auto_merge && !ctx.auto_push);
         std::fs::remove_dir_all(&folder).unwrap();
     }
 }

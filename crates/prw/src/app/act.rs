@@ -20,7 +20,7 @@ impl App {
             Action::Paths => Ok(words::paths(state_dir, args)),
             Action::Tables => Ok(words::tables(state_dir, registry, args)),
             Action::State(said) => state::run(state_dir, registry, args, said),
-            Action::Flow(said) => flowwords::run(state_dir, registry, args, said),
+            Action::Flow(said) => flowwords::run(&self, args, said),
             Action::Check => self.check_once(args),
             Action::LogsRotate => words::rotate(state_dir),
             Action::LogsOpen(name) => follow::open_log(state_dir, name),
@@ -53,27 +53,21 @@ impl App {
             Action::SessionStart => sessions::session_start(state_dir, registry, args),
             Action::GuardWords(kind) => prw_guard::kind_words(args, kind),
             Action::MacWaits => prw_guard::mac_waits(state_dir, args),
-            Action::Checkout(pr) => pushwords::checkout(state_dir, registry, pr),
-            Action::CheckoutKeep(pr) => {
-                pushwords::checkout_press(state_dir, registry, pr, Press::Keep)
-            }
-            Action::CheckoutThrow(pr) => {
-                pushwords::checkout_press(state_dir, registry, pr, Press::Throw)
-            }
-            Action::FixesStaged(pr) => pushwords::fixes_staged(state_dir, registry, args, pr),
+            Action::Checkout(pr) => pushwords::checkout(&self, pr),
+            Action::CheckoutKeep(pr) => pushwords::checkout_press(&self, pr, Press::Keep),
+            Action::CheckoutThrow(pr) => pushwords::checkout_press(&self, pr, Press::Throw),
+            Action::FixesStaged(pr) => pushwords::fixes_staged(&self, args, pr),
             Action::Reply { pr, id, text } => {
-                pushwords::reply(state_dir, registry, args, (pr, id), &text.join(" "))
+                pushwords::reply(&self, args, (pr, id), &text.join(" "))
             }
-            Action::ReplyDrop { pr, id, text } => {
-                pushwords::reply_drop(state_dir, registry, (pr, id), text)
-            }
-            Action::PrEdit(pr) => pushwords::pr_edit(state_dir, registry, args, pr),
-            Action::Switch { key, name, value } => pushwords::switch(state_dir, key, name, value),
-            Action::Conflict(said) => rebasewords::run(state_dir, registry, args, said),
-            Action::Fix(said) => fixwords::run(state_dir, registry, args, said),
-            Action::ReviewQueue(said) => reviewwords::run(state_dir, registry, said),
-            Action::Review(said) => passwords::run(state_dir, registry, args, said),
-            Action::Merge(said) => mergewords::run(state_dir, registry, args, said),
+            Action::ReplyDrop { pr, id, text } => pushwords::reply_drop(&self, (pr, id), text),
+            Action::PrEdit(pr) => pushwords::pr_edit(&self, args, pr),
+            Action::Switch { key, name, value } => pushwords::switch(&self, key, name, value),
+            Action::Conflict(said) => rebasewords::run(&self, args, said),
+            Action::Fix(said) => fixwords::run(&self, args, said),
+            Action::ReviewQueue(said) => reviewwords::run(&self, said),
+            Action::Review(said) => passwords::run(&self, args, said),
+            Action::Merge(said) => mergewords::run(&self, args, said),
             Action::Jira(said) => prw_jira::run(state_dir, args, said),
             Action::Ticketboard(said) => prw_ticketboard::run(state_dir, said),
             Action::Tickets => tickets::run(state_dir, args),

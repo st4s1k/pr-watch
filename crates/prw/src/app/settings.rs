@@ -20,6 +20,11 @@ impl Settings {
         settings::watched(&self.state_dir)
     }
 
+    /// The watched repo called `name`.
+    pub fn repo_called(&self, name: &str) -> Option<Repo> {
+        settings::repo_called(&self.state_dir, name)
+    }
+
     pub fn auto_push(&self) -> bool {
         settings::auto_push(&self.state_dir)
     }

@@ -4656,6 +4656,18 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   and runs `prw jira qa <KEY> <file>`: one edit of the story's status comment, under its For QA heading, every other
   part kept; none when the story has no status comment. The two hours are PR Watch's too (`late.rs`): one error per stay
   at finishing, then the session ends.
+  Then (2026-11-12 14:45, story-after-merge): a story has one QA note, and only the session whose merge is the story's
+  last writes it. PR Watch's message to that session carries every merged subtask of the story, with its key, title
+  and PR, so the note covers them all. `prw jira qa` refuses a note while another subtask of the story is not merged
+  or done, and says who writes it and when. A note from before stays until then. A session of an earlier merge edits
+  only its row. A story whose sessions all said done, with main's run green and For QA still empty, never moves by
+  itself: its row asks, in Fully automatic too, with two answers, write the note or "it needs none", which moves it.
+  One block per subtask under For QA was dropped.
+  Why: on API-5082 the last subtask's note, for a change with tests only, replaced the whole For QA part, and the line
+  about an earlier subtask's two new columns was gone. The same story had moved to Ready to Test with no note at all.
+  The maintainer, 2026-11-12 14:38, to one block per subtask: "No, one note"; and on a story with no note: "why does
+  the story have no QA note?"; 14:45, to the two picks (ask on the row, and only the last session writes): "yes to
+  your picks".
   Why: the maintainer, 2026-10-13, after a test-code-only PR merged and its ticket sat In Progress: "is there anything
   for qa? shouldn't the automatic flow decide that?", "ticket workflow handles this type of stuff, shouldn't app's
   sibling skill do the same", then "yes" to the session doing it under the guard; and "consistency and congruency is

@@ -6,7 +6,7 @@ use prw_core::table::{Owner, StateDef};
 use prw_core::wire::Failure;
 use prw_core::{keep, store::Connection};
 
-use crate::engine::PR;
+use crate::engine::{Ctx, PR};
 use crate::pr::Pr;
 
 /// The switch of each card (`auto_fix`).
@@ -29,6 +29,13 @@ pub const TAKEN: &str = "holdtaken";
 fn noted(conn: &Connection, kind: &str, key: &str, since: i64) -> Option<i64> {
     let at: i64 = keep::note_get(conn, kind, key).ok()??.parse().ok()?;
     (at >= since).then_some(at)
+}
+
+impl Ctx<'_> {
+    /// Whether the fix session took the PR `key` in the stay that began at `since`.
+    pub fn fix_took(&self, key: &str, since: i64) -> bool {
+        noted(self.conn, TAKEN, key, since).is_some()
+    }
 }
 
 /// Who the open work of the PR `key` waits on, in the Fixing stay that began at `since`: `you` while its Auto-fix is

@@ -3216,6 +3216,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   The memory folder: on 2026-10-16 a ticket's session was refused writes to its memory folder, where Claude Code's own
   prompt tells every session to keep its memory, so it kept its lessons in notes.md. The maintainer, asked to allow
   PR Watch's sessions their memory folder or keep it refused: "allow folder".
+  Then (2026-11-12 12:25) a chat's session is no longer one of these sessions. It is your own Claude session ("A chat
+  has its own session", its Then of the same time). The guard stays on the plan, build, fix, review, conflict, check
+  and watch sessions. For a chat the same program only asks. It answers "ask" for three hard actions and refuses
+  nothing.
 
 - **Nobody else on the ticket: PR Watch starts only on a ticket nobody is on, and your claim stops its session.**
   Someone is on a ticket when your PR or a teammate's open PR names its key, or a Claude session of yours is on it.
@@ -3415,6 +3419,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   ask-again). Why: on 2026-11-12 a job session's user answered its ask four times with a question about another
   ticket. Each reply cost a new ask of 500 characters that repeated the old question. The maintainer, 2026-11-12
   11:21: "your picks on earlier questions".
+  Then (2026-11-12 12:25) the same answer part also sits on the question's bubble in the Ticket chat. An answer given
+  in one place shows in both. The chat's bottom box no longer answers a question ("A chat has its own session", its
+  Then of the same time).
 - **Your answer is steering: PR Watch's own session posts the comment it asks for, and nothing more.** It is
   pr-implement's rule 6 and pr-fix's rule 2. A comment on a PR that your answer asks for, the session posts: exactly
   that, by writing-std. It notes each one under `## Posted` in `plan.md`. A Jira comment waits in a file for you to
@@ -3677,6 +3684,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   dialog, in its own item. A test holds the rule. Every `danger` button in `dashboard/ui` is bound to an ask. The reason
   is the maintainer's words on 2026-11-06 at 10:13, "all dangerous actions should have a confirmation dialog". The seven
   were picked in the dev chat at 10:27, from the table in `dev/topics/confirm-dangerous.md`.
+  Then (2026-11-12 12:25) a chat asks in a bubble, a fourth form of the question. It asks before a merge, a forced
+  push that names no lease and a change on another card. The bubble has the acting button and Cancel, 32 px apart. The
+  acting button is green, as the mockup draws it, and not red. Then (12:46) a move you tell a chat to make is not
+  asked again, but for those three. Your typed order is the yes. The page's buttons keep their own questions, such as
+  Rebase now and Stop. Why: the maintainer, 11:45: "a guard only if it prompts a decision in chat with buttonsn and
+  stuff, never block the user from something, it's bad".
 
 ## How we build
 
@@ -5645,6 +5658,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   clipboard image should be able to be pasted and preview as an attachment before sending"; of the three breaks: "all
   of it"; of the large view: "opened preview should be a fullscreen popup"; of the answer boxes:
   "chat-attachments-4 - yes".
+  Then (2026-11-12 12:25) a chat's session is no longer held to a list. It may run any command and any tool that your
+  own settings allow. The app's tools for a chat stay, as advice in its context. The thread still draws only the kinds
+  it knows, which are `say`, `ask`, `changed`, `working` and the spec's own. A chat's session starts with your first
+  message, not on open. The New ticket chat still starts with its opening press, which asks for a draft. Two older
+  Thens read on as they are. A message sent while a question is open keeps its texts and files, since the box no
+  longer answers a question. By itself a chat rewrites no question for others, and that is now advice. Was: "it may
+  run no other word of the command", and a session started on open. Why: the maintainer, 2026-11-12 11:24: "it is not
+  guarded or filtered in any way, just like we do here" ("A chat has its own session", its Then of the same time).
 - **A part of the app with a chat gives its session the app's tools for that part; the session changes values with
   them, never the screen's controls alone (2026-10-21).** New ticket's session builds its draft with
   `pr-watch-ctl.sh ticket-draft <chat> set | body | edit | needs | show` (`bin/newticket/`): any field of Jira's create
@@ -6245,7 +6266,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-03) below it, at the window's bottom, the page's own end padding (28 px), not 16 px, and the height
   follows the scroll. Why: 16 px under it grew the page 12 px on every scroll. So its height was frozen at the top,
   and an empty band showed once scrolled (dev/topics/images/341.png). The maintainer, 23:36: "yes to both, build it now".
-- **The chat is bubbles, Telegram style (2026-10-23, bubbles 2026-10-24).** No avatar column, no name line: yours at
+- **The chat is bubbles, Telegram style; a work session's bubble has its name (2026-10-23, bubbles 2026-10-24, name 2026-11-12).** No avatar column, no name line: yours at
   the right, the session's at the left, at most 80 % wide, 6 px corners, line height 1.4, the text's size kept. The
   time sits inside the bubble at its bottom right, on the last line when it fits; nothing under a bubble. 4 px
   between one sender's messages, 14 px between senders. Copy · Quote show on hover at the bubble's top right and in
@@ -6253,6 +6274,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   selection); a long press on a phone. Why: the maintainer, "there's too much empty space in chat, can it be more
   compact style?", "yes" (panel 2); "I'd like left-right alignment", "also time can be inside the message like in
   telegram, bottom right corner", "B4" (dev/mockups/chat-compact/panel5-spacing.png).
+  Then (2026-11-12 12:25) a bubble that a work session wrote has that session's name as its first line. Such bubbles
+  are a question, a plan, a PR, a ticket needed and a told session's reply. The name is amber while its question
+  waits, and muted otherwise. Your own bubbles and those of the chat's own session have no name. A question's bubble
+  also holds its answer row and the fold of each draft it names. "Waits for you" stays on it until the question has
+  its answer. Was: no name line on any bubble. Why: one thread shows several sessions, and the head names only the
+  chat's own. On 2026-11-12 an order typed for the chat went to a plan session. The maintainer, 12:25: "your picks",
+  on the mockup (`dev/mockups/chat-unguarded/sheet.png`, panels 1 and 5 to 7).
 - **Every close mark is one SVG X: 14 px, 2 px stroke, round caps, in a 28 px button (2026-10-23).** A shared piece
   like the fold caret; no text × closes anything. Why: the maintainer, "those x symbols are always so small, can't
   you use a nice thick big X svg?", "3 close mark B 14px" (panel 3).
@@ -6555,8 +6583,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   path of the repo, a diff read in a checkout, a comment's or a handed change's fix keep waiting for their push.
   PR Watch writes nothing to GitHub. Why: the maintainer's dev chat, 2026-10-26 ("is this frozen or what"): trading
   #201 sat in Pushing · "Fixes not pushed" for 80 minutes over a description-only fix.
-- **Every chat can read everything the app knows, with PR Watch's own read words, never Grep or Glob or free Bash
-  (2026-10-26; every read in every chat, 2026-10-29).** This Claude Code has
+- **Every chat can read everything the app knows, with PR Watch's own read words. Its own tools are free too
+  (2026-10-26; every read in every chat, 2026-10-29; free tools 2026-11-12).** This Claude Code has
   no Grep or Glob tool, so the New ticket chat (the only chat with its own session that `bin/chatstart.py` launches, besides future ones)
   got the words of `bin/chatreads/` in its spec's `ctl_words`: `code <repo> <pattern>` and `code <repo> show <path>` (git at origin's
   main of a watched repo, fetched first, never the work tree), `board open` and `board "<words>"` (the team's open tickets,
@@ -6581,8 +6609,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   failing on it too), `ticket <KEY>`, `board [open|<words>]`, `prs [all|<repo>]`, `log <repo> [<path>]`, `code <repo>
   <pattern>` and `code <repo> show <path>`, with `refs`; each argument is checked as a name, a number or a path inside the
   repo, and a bad one exits 2. The bare-word bug cannot come back: a kind's table is the guard and the first prompt.
+  Then (2026-11-12 12:25) a chat's session may also read with its own tools, as your settings allow. PR Watch's read
+  words stay as the way to read what the app knows. Was: never Grep or Glob or free Bash. Why: a chat's session is
+  your own Claude session now ("A chat has its own session", its Then of the same time).
 
-- **A chat has its own session; it reads its card's sessions and messages them only through PR Watch; a told session may ask back (2026-10-27, ask back 2026-11-09).**
+- **A chat has its own session; it reads its card's sessions and messages them only through PR Watch; a told session may ask back. The session is your own Claude with no guard, and it steers its card's flow (2026-10-27, ask back 2026-11-09, no guard 2026-11-12).**
   Every chat starts a session of its own; the Ticket chat no longer borrows the ticket's. A chat talks only to PR
   Watch's own sessions of its card. It reads the history of each, live or ended, read-only (`sessions <id> read`). It
   messages the story's sessions while they run (`sessions <id> tell`); a running fix session hears only about its own
@@ -6640,6 +6671,43 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   sends it. Its `say` gives the result and closes the ask. A refused word states the real rule, and the chat words
   its asks for that reply. Was: the told session replies only with `chat <id> say`. Why: at 18:05 the maintainer said "yes
   yes yes" to the true refusal words, a question back, and an ask kept open for it (topic chat-wrong-session).
+  Then (2026-11-12 12:25) a chat's session is your own Claude session, with its card's context and no guard. It starts
+  as Start in my session does, with your settings and permissions. It has no guard hook, no permission mode and no
+  word list. On top of your settings the launch allows only PR Watch's own command. Its first prompt is the card's
+  context, and the `prw` words in it are advice. Its name follows the one name rule, with its stage last. A Ticket
+  chat is `<ticket>-<repo>-ticket-chat` and a PR chat is `<ticket>-<repo>-<number>-pr-chat`. The New ticket chat
+  stays `<id>-chat`, and Ask PR Watch is `app-chat`. Opening a chat starts nothing, and your first message starts its
+  session. "End chat session" shows only while that session runs.
+  The bottom box speaks only to the chat's session, and its placeholder names it. It never answers a work session's
+  question. Such a question is a bubble with its asker's name and its own answer row, the same part as the card's.
+  The recommended answer is a button, and a field takes another answer. An amber line over the box shows while an
+  open question is out of view. A told session that asked back is answered on its bubble too.
+  Three hard actions are never refused and never silent. They are a merge, a forced push that names no lease, and a
+  change on another card. A hook answers "ask", a second hook writes a bubble with buttons in the chat, and your press
+  lets the session go on. Every other prompt of the chat's session shows the same way. Work sessions (plan, build,
+  fix, review, conflict, check, watch) keep their guard.
+  Was: a chat's session ran under the guard on a fixed word list. What you typed was the answer to an open question.
+  A chat never started or stopped a session, pushed, wrote Jira or changed another session's work. A card chat was
+  refused a merge without approval, a force push over the lease and an act on another card (14:04). Those three now
+  ask first. A card chat was refused an edit of a review lock comment while its pass ran (16:35). It now asks first
+  and says the pass will overwrite the edit within a minute.
+  Why: on 2026-11-12 a Ticket chat could not open a draft for its user, and his order went to a plan session as its
+  answer. The maintainer, 11:24: "I don't like when a chat can't do what I tell it to do, and it should be
+  generalized, when I open a chat for a PR or ticket, it only adds relevant context, but it is not guarded or filtered
+  in any way, just like we do here". At 11:43: "I thought we would have a dedicated chat session", then "regular
+  claude session ...-pr-chat" and "regular claude session ...-ticket-chat". At 11:45: "a guard only if it prompts a
+  decision in chat with buttonsn and stuff, never block the user from something, it's bad". At 12:25: "your picks", on
+  the mockup (`dev/mockups/chat-unguarded/sheet.png`) and on the first message starting the session. Topic:
+  `dev/topics/chat-unguarded.md`. Items chat-own-session, chat-answer-row and chat-hard-asks.
+  Then (2026-11-12 12:46) a chat steers its card's flow as you. It does what the card's buttons do. It starts, tells,
+  stops and resumes a session, flips Auto-fix and Auto-push, starts a review, and moves the PR or the ticket to another
+  stage. Each is a `prw` word it runs as you. A stage move goes through the door, so the state machine stays the one
+  writer. Every move a card's button makes gets such a word, and a test holds that. Only the three hard actions ask
+  first. A switch it flipped has Undo in the thread, and each act is an Activity line, "you via chat". A stop from
+  the chat holds the work at its stage, and nothing starts again by itself. Stop and Resume themselves are settled in
+  the topic session-no-end. Was: a rebase, a push, or a session start or stop was a step you pressed first (14:04).
+  Why: the maintainer, 12:46: "also, I want to be able to manipulate the flow from chat to make course corrections if
+  needed". Item card-chat-steps.
 - **A runner resumed under the top Pause ends the top pause; the others stay paused on their own (2026-10-27).** The
   top Pause holds every runner. Resume on one runner removes it and pauses each other runner on its own button; the top
   Pause then pauses only the runners still going. Why: the maintainer, "it's not a global pause anymore, and if I press

@@ -54,3 +54,5 @@ A decision that changes a rule or passes the bar at DECISIONS.md's top goes in D
 When told to work through the queue, keep going item after item without asking and report the sensible choices after. The runners do it, one fresh session per item (WORK.md "Rules for building").
 
 A job of a few lines is done at once by a `build` agent and pushed, not queued. It needs nothing and no building item touches its files (2026-11-05).
+- The writing check joins a title with the next line. Leave a blank line after the title and after Needs (2026-11-12, fable-worker-3).
+- `queuedir replace` with no bold title keeps the item's head. With a title, repeat every Needs and Confirmed line (2026-11-12).

@@ -1,4 +1,4 @@
-// What the gate does this week, as the chart's numbers need it: the twin of devboard/hooks/gate.ts (keepLine, ownLine and what
+// What the gate does this week, as the chart's numbers need it: it was devboard/hooks/gate.ts (keepLine, ownLine and what
 // they use, the resume line and the calendar), on the typed Usage (reader/usage.rs). The gate is "on" wherever the builds have
 // a line of their own, so there is no gateOf here.
 use crate::clock::{self, iso};

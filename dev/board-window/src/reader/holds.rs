@@ -1,4 +1,4 @@
-// The pause, each runner's pause and "pause here" and the Stop, from the hold files in state/ (twins of
+// The pause, each runner's pause and "pause here" and the Stop, from the hold files in state/ (it was
 // devboard/hooks/reader/holds.ts, usage.ts's held, lanePauses and pauseAts, and stop.ts), as one typed `Holds`. The files
 // of before the move to the ids are read too. A time it cannot read is an error, drawn red: never a default (the read in
 // Rust, part 3).
@@ -216,7 +216,7 @@ fn here(kept: &mut Kept, state: &Path, moved: bool) -> BTreeMap<String, String> 
 }
 
 /// Each runner stopped after its item (by state name): holds.json's "stopped" (by lane id, its why) and the old STOP and
-/// STOP-<state> files (no why), as holds.ts's held() reads them
+/// STOP-<state> files (no why), as holds.ts's held() read them
 fn stops(kept: &mut Kept, state: &Path) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     let json = kept.json(&state.join("holds.json"));

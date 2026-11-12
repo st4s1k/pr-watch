@@ -3,8 +3,8 @@
 // or, under another title, whose message names the item's error record ("Error 1247a2c96ec2": the maintainer,
 // 2026-10-19, "are these always here?"): fixed in the first release tag that holds it, or fixed and not released yet.
 // An item still queued but gone from every item folder, by title and by record, was dropped. One git log and one read of
-// the item files a read, one tag lookup per fix found. The twin of devboard/hooks/reader/landed.ts (the follow rule in
-// errors.rs lives twice until the dev tools move: a change goes in both).
+// the item files a read, one tag lookup per fix found. It was devboard/hooks/reader/landed.ts (the follow rule is in
+// errors.rs).
 use super::donegit::git;
 use super::errors::{key, Status};
 use super::items::{self, dots_off};

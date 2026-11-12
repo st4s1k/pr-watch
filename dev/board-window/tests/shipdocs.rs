@@ -349,7 +349,7 @@ fn the_tool_writes_the_section_only_or_refuses_with_exit_1() {
     let run = |args: &[&str]| {
         let mut tool = Command::new(env!("CARGO_BIN_EXE_prw-dev"));
         tool.args(["run", "ship-docs"]).args(args).env("PATH", format!("{}:/usr/bin:/bin", bin.display())); // the child's PATH only
-        let out = tool.env("PR_WATCH_TOOLS", "/t").env_remove("PRW_DEV_RUN").output().unwrap();
+        let out = tool.env("PR_WATCH_TOOLS", "/t").output().unwrap();
         (out.status.code(), String::from_utf8_lossy(&out.stderr).into_owned())
     };
     let (folder, file) = (wt.to_str().unwrap(), |name: &str| wt.join(name).to_str().unwrap().to_string());

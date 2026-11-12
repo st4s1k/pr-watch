@@ -1,4 +1,4 @@
-// Times as the chart's model reads them (devboard/hooks/reader/clock.ts iso, gatemode.ts dayStart and workdaysLeft):
+// Times as the chart's model reads them (it was devboard/hooks/reader/clock.ts iso, gatemode.ts dayStart and workdaysLeft):
 // ms since 1970, and the days of this Mac's time zone. A local time in the hour the clock skips or repeats is
 // the earlier one of a repeat and the later one of a skip, as JavaScript's Date takes it (clock.ts local()'s "later if
 // already past" is not ported).

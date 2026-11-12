@@ -3,7 +3,7 @@
 // its lane wrote no line for that long either, nor its Claude session a step in its <answer>.live; the Mac's sleep is no run
 // time (the watchdog notes it in state/.mac-sleep at each look). What each stage usually takes comes from the lane's lines in
 // queue.log. The devboard and the watchdog (watchdog/look.rs) read this one rule. It was devboard/hooks/reader/hang.ts,
-// stuckstage.ts and sleep.ts, which only their tests read now: they go with part 8 of the dev tools' move.
+// stuckstage.ts and sleep.ts.
 use super::buildcosts::round;
 use super::lanes::{stamp_at, text};
 use super::ship::{build_minutes, median, medians, pushed_sha};

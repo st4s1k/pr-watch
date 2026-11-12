@@ -1,5 +1,5 @@
-// What a Claude session cost so far, in M units, from its own logs (the read in Rust, part 4; twin of devboard/hooks/reader/
-// cost.ts and transcript.ts, which parts 14 and 15 retire). Claude Code's record of a live session (<claude>/sessions/
+// What a Claude session cost so far, in M units, from its own logs (the read in Rust, part 4; it was devboard/hooks/reader/
+// cost.ts and transcript.ts). Claude Code's record of a live session (<claude>/sessions/
 // <pid>.json) names its session id and folder; its replies are in <claude>/projects/<folder>/<id>.jsonl and its agents'
 // in <id>/**/*.jsonl. Each reply counts once, weighed: input 1, cache write 1.25 (5 min) or 2 (1 h), cache read 0.1,
 // output 5; Fable 2.0; Sonnet is 0.6 of Opus and Haiku 0.2. A log is read on from where the last read stopped, a part at a time,

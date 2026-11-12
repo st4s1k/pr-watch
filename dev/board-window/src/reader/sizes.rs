@@ -1,5 +1,5 @@
 // An item's size and kind (the item files' `size` and `kind`), in the order a queue takes them: a size S, M, L or XL, a kind
-// bug, parity, behaviour, feature, docs or polish. Twin of the lists in devboard/hooks/reader/item.ts and order.ts.
+// bug, parity, behaviour, feature, docs or polish. It was the lists in devboard/hooks/reader/item.ts and order.ts.
 use serde::{Deserialize, Serialize};
 
 /// An item's size; an XL takes an L's turn, after the L's

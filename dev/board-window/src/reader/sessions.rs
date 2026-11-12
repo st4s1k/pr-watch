@@ -1,7 +1,7 @@
 // The Sessions card as typed values (the read in Rust, part 4): the runners' sessions, each with what it cost so far, where
 // it runs and on which model; yours and the other Claude sessions on this Mac, and what Clean up ends (claudes.rs); a
 // record that does not parse or a ps that cannot run is a red line, a cost or a source it cannot read is an error drawn
-// red and counted in the header, never a 0 or nothing. Twin of devboard/hooks/reader/sessions.ts, which parts 14 and 15 retire.
+// red and counted in the header, never a 0 or nothing. It was devboard/hooks/reader/sessions.ts.
 use super::claudes;
 use super::laststep;
 use super::models::{self, ModelRow};

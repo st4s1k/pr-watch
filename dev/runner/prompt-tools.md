@@ -35,13 +35,12 @@ Write README, specs and follow-up items by the `writing-std` skill (`skills-prw/
    - Rust only (DECISIONS "Rust for everything but UI"). A pure function decides, and the world beside it reads
      and writes. A command is `prw-dev run <name>` in board-window/src/cmds/ (run-queue.sh <name>). No new .py under dev/: the check's
      readers part fails on any not in specs/ts-kept.txt.
-   - A test where a break stops a runner or loses work (the queue, the gate, the ship); none for the board's or the runner's looks: devboard/tests/*.test.ts for the board
-     (tests/kit.tsx, tests/fixtures.ts), board-window/tests/*.rs for the runner and the tools (made-up worlds, temp
-     folders). Tests never read or write the live state/ or sessions/, and never start a real tmux session or runner.
+   - A test where a break stops a runner or loses work (the queue, the gate, the ship). None for the board's or the runner's looks. They are board-window/tests/*.rs
+     (made-up worlds, temp folders), and settle-mod/tests/*.test.ts for the settle mod. Tests never read or write the live state/ or sessions/, and never start a real tmux session or runner.
    - The dev board: every line fits from 60 to 140 columns (the fits tests); a change to it bumps the version in
      devboard/.claude-plugin/plugin.json (minor for a new part, patch for a fix).
    - README.md and specs/ follow what you changed.
-3. Run `devboard/check.sh --no-update tests types plugin readers strings` (the board's tests, the type check, the
+3. Run `devboard/check.sh --no-update tests types plugin readers strings` (the settle mod's tests, the type check, the
    plugin check, the Python left and its tests, the strings) in the foreground, and fix what fails,
    until it passes. When board-window/ changed, also `$HOME/.cargo/bin/cargo nextest run --manifest-path board-window/Cargo.toml
    <each test you wrote, by name>` (a doctest: `cargo test --doc <name>`); never the whole window suite (the runner's check runs it under one lock).

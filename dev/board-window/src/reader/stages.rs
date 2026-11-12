@@ -1,7 +1,7 @@
 // The stages an item goes through and the words each says (the read in Rust, parts 7 and 8): one type for every lane's In flight,
 // its state one of waits, running, done, failed or held. The runners' lanes have Build, Check, Push and Release; the Tools lane
-// Build, Check, Merge and Live. A state the window has no word for is an error, shown red: never a guess. Twin of the stage
-// words in devboard/hooks/reader/flight.ts and stages.ts, which /progress still uses until parts 14 and 15.
+// Build, Check, Merge and Live. A state the window has no word for is an error, shown red: never a guess. It was the stage
+// words in devboard/hooks/reader/flight.ts and stages.ts.
 use super::hang::{hours_minutes, usually};
 use super::shipping::{Ship, StageState};
 use regex::Regex;

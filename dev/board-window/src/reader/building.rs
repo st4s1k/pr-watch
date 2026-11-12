@@ -1,6 +1,6 @@
 // What a runner builds (the read in Rust, part 5): its build or plan session, the item its last "start:" line names, how
-// long the session has run and how long since that line, and what the session cost so far. Twin of building() in
-// devboard/hooks/reader/building.ts, which /progress still uses; the session comes from sessions.rs (part 4), which
+// long the session has run and how long since that line, and what the session cost so far. It was building() in
+// devboard/hooks/reader/building.ts; the session comes from sessions.rs (part 4), which
 // already tells each runner's sessions apart by their tmux tree.
 use super::lanes::{stamp_at, start_item};
 use super::procs::Proc;

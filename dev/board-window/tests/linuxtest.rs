@@ -119,7 +119,6 @@ impl StandIn {
             .env("HOME", &self.root)
             .env("LANE", "refactor")
             .env("PR_WATCH_TOOLS", self.root.join("tools"))
-            .env_remove("PRW_DEV_RUN")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

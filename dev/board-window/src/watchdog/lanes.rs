@@ -1,6 +1,6 @@
 // The lanes the watchdog watches (the maintainer, 2026-10-08, on a rule limited to unsticking runners: "too narrow of a
 // rule"): the five runners, the tests job, the errors loop and the health loop, then the Refactor lane's second builder. Each
-// has its tmux session and its own lines in queue.log. It was devboard/hooks/reader/watchlanes.ts, which node keeps for one name.
+// has its tmux session and its own lines in queue.log. It was devboard/hooks/reader/watchlanes.ts.
 use crate::control::runners::REFACTOR2;
 use crate::reader::doctors::{LANES as ROWS, RUNNERS};
 use crate::reader::lanes::watched;

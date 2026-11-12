@@ -3,7 +3,7 @@
   200     1     05:10:00 bash /w/dev/run-queue.sh loop
   300     1     05:10:00 bash /w/dev/run-queue.sh loop
   400     1     04:00:00 bash /w/dev/run-queue.sh loop
-  401   400        15:14 bash /w/dev/runner/ts/session.sh build
+  401   400        15:14 /w/dev/board-window/target/release/prw-dev run loop
   402   401        15:14 /w/dev/board-window/target/release/prw-dev run live /w/dev/sessions/2026-10-31-1554-build.txt build
   403   401        15:14 claude -p You are a fresh pr-watch build session
   500     1     05:10:00 bash /w/dev/run-queue.sh loop

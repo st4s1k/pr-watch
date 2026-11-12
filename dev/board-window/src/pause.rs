@@ -1,4 +1,4 @@
-// When builds pause and go on, by the pause curve: the twin of devboard/hooks/gatepause.ts, only the part the room uses
+// When builds pause and go on, by the pause curve: it was devboard/hooks/gatepause.ts, only the part the room uses
 // (the maintainer, 2026-10-20: "for the pause line the same ... starting slow and then gradually becoming parallel").
 // x in % of the week's time, y in % of the week used.
 use crate::curve::{first_x, pause_cal, pause_y, shape_of, WEEK_MS};

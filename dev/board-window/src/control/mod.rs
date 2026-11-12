@@ -2,8 +2,8 @@
 // pause-at, status, start-<runner>, start-tests, stop-<runner>, stop-tests, stop-errors, unwatch, the starts: start, boot,
 // restart and restart-wait (start.rs, restart.rs), and the Stop: stop, stop-all and stop-wait (stop.rs). They are the twins of runner/ts/control.ts's
 // functions, with the same words, the same files and the same lock (state/holds.json, as node's `setHold`: holds.rs). A press of
-// the devboard runs them in the window's own process. `setHold` has a node copy still, for a runner's wait by a rule
-// (runner/ts/control.ts): change both or neither. The tmux commands of the runners and the runners' table (runners.rs) are here
+// the devboard runs them in the window's own process.
+// The tmux commands of the runners and the runners' table (runners.rs) are here
 // alone: node's copies went with its watchdog. The fourth slice: the health
 // loop (healthloop.rs), the lock on origin (originlock.rs, `prw-dev run origin-lock take`) and the logs' daily step (logs.rs).
 // The fifth slice: `health` (health.rs), the dev side's "am I healthy?".

@@ -1,4 +1,4 @@
-// A time said as pr-watch says it (devboard/hooks/reader/clock.ts when): 14:41, yesterday 14:41, Sat 14:41, 26 Sept 14:41.
+// A time said as pr-watch says it (it was devboard/hooks/reader/clock.ts when): 14:41, yesterday 14:41, Sat 14:41, 26 Sept 14:41.
 // One helper for every card that says a time: `said` for a time gone, `back` for a wait still ahead.
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};

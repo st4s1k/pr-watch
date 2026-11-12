@@ -1,6 +1,6 @@
 // The stage of an item in flight that is stuck, and what the card says of it (the read in Rust, part 7): the rule is hang.rs's;
 // here are the signs of life of the lane (its sessions' newest steps), the stage the ship or the build is in, and the words
-// the watchdog's state gives. Twin of devboard/hooks/reader/stuckstage.ts, which /progress still uses.
+// the watchdog's state gives. It was devboard/hooks/reader/stuckstage.ts.
 use super::flight::Ctx;
 use super::hang::{self, Step};
 use super::lanes::stamp_at;

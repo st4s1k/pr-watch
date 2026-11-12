@@ -1,7 +1,7 @@
 // What a runner ships (the read in Rust, part 5): the item handed to its check, from the runner's own lines in queue.log, and
 // for each of its check, push and release whether it waits, runs, is done or failed; its version and the commit pushed.
-// Git gives the title, the tag that holds the pushed commit, and whether a build changed only WORK.md. Twin of shipping()
-// in devboard/hooks/reader/shipping.ts, which /progress and the runner's gate still use.
+// Git gives the title, the tag that holds the pushed commit, and whether a build changed only WORK.md. It was shipping()
+// in devboard/hooks/reader/shipping.ts.
 use super::donegit::git;
 use super::lanes::stamp_at;
 use super::runners::Releasing;

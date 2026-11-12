@@ -24,7 +24,7 @@ pub const TEXT: Color32 = Color32::from_rgb(0xe7, 0xe9, 0xee);
 pub const TEXT2: Color32 = Color32::from_rgb(0xa3, 0xa9, 0xb6);
 pub const TEXT3: Color32 = Color32::from_rgb(0x92, 0x99, 0xa9);
 
-// State, the terminal board's hues (devboard/hooks/palette.ts) set to one lightness
+// State, the terminal board's hues (it was devboard/hooks/palette.ts) set to one lightness
 pub const ACCENT: Color32 = Color32::from_rgb(0x93, 0xa5, 0xff); // what you can act on, and what runs
 pub const GREEN: Color32 = Color32::from_rgb(0x5e, 0xc9, 0x86);
 pub const AMBER: Color32 = Color32::from_rgb(0xf0, 0xb4, 0x4c);

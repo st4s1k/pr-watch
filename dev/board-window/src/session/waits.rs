@@ -3,8 +3,8 @@
 // finishes first), not while the health check is red, not while a login failure waits for its probe (state/login-failed),
 // not while a ticket session waits for the Mac (ship/macwait.rs). The login wait (the maintainer, 2026-10-22: "yes"; the
 // account lost Claude Code access for 26 min and the runners stopped for good): a session that ends on a login failure
-// writes state/login-failed; one small probe, at most every 5 min, finds when the login works again. node keeps its copies
-// for the loops (waits.ts, login.ts): change both or neither. Pure: the world comes in as a `World`.
+// writes state/login-failed; one small probe, at most every 5 min, finds when the login works again.
+// Pure: the world comes in as a `World`.
 use super::World;
 use crate::control::stops_now;
 use crate::ship::macwait::{Hold, POLL};

@@ -1,5 +1,5 @@
-// Each model alias's version and line for Settings' model lists (opus, fable, sonnet, haiku), known, not guessed. Twin
-// of versions() in devboard/hooks/reader/defaultmodel.ts (which this part retires):
+// Each model alias's version and line for Settings' model lists (opus, fable, sonnet, haiku), known, not guessed. It was
+// versions() in devboard/hooks/reader/defaultmodel.ts:
 //   1. the newest session that ran on that alias: its <answer>.model, in words, without " 1M"
 //   2. before any: Claude Code's own cache of /model's rows, additionalModelOptionsCache in .claude.json under the
 //      config folder or the home ("Fable 5.1 · Most capable ..." in its description: the version, then the line)

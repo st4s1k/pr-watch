@@ -1,5 +1,5 @@
 // The watchdog's doctors, from the lanes' files (part 3 of the item): the most any lane used in 12 h, and each lane that
-// used all 3. Twin of doctors() in devboard/hooks/reader/doctors.ts. Whether a full lane is down: down() (part 13), the cheap
+// used all 3. It was doctors() in devboard/hooks/reader/doctors.ts. Whether a full lane is down: down() (part 13), the cheap
 // form of node's down(): what the window has read already of the runner (it stopped for a fault, ended with no word, or a stage
 // is stuck), a loop's empty tmux session.
 use super::flight::InFlight;

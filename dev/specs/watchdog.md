@@ -18,7 +18,7 @@ session stuck is `look.rs`, by the rule the board reads too (`board-window/src/r
   (`run-queue.sh release` in its lane, under the ship lock, in tmux `pr-watch-release-again`: the watchdog never waits
   for the lock), never left for the next ship.
 - **Stuck**: a stage or session past three times its usual time, at least 10 min, with no new line from its lane
-  (`devboard/hooks/reader/hang.ts`, the board's rule too). A Claude session (a build, a fix, a rebase, a triage) is
+  (`board-window/src/reader/hang.rs`, the board's rule too). A Claude session (a build, a fix, a rebase, a triage) is
   stuck only when its steps stop too: the newest step in its `<answer>.live` (live.py's) is a sign of life, as a line
   is. A build that reviews its diff writes no line for 20 min, but a step every minute (three false alarms on
   2026-10-08, each a doctor spent). A suite's sign of life is its report file (the tee of tests/run.sh, found by the
@@ -29,7 +29,7 @@ session stuck is `look.rs`, by the rule the board reads too (`board-window/src/r
   answering, waiting" once in queue.log and sends no doctor until some session moves (2026-10-19: all sat silent
   11:19–11:40 and a doctor spent one of three tries). On 2026-10-08 the lid was shut 04:34–10:56 and the watchdog called the tests job's
   suite stuck at "52 min (usually 15 min)", most of it asleep, twice. At each look the watchdog notes how long the Mac
-  has slept since it started (`state/.mac-sleep`, a line a look, the last 24 h; `devboard/hooks/reader/sleep.ts`);
+  has slept since it started (`state/.mac-sleep`, a line a look, the last 24 h; `board-window/src/watchdog/sleep.rs`);
   between two notes the sleep is spread evenly; a reading up to 1 min lower than the last is the clock's drift, and a
   failed reading keeps the notes as they were. Dark wake counts as sleep too: on 2026-10-14 the lid was closed at
   03:49 and from 04:21 to 07:00 the Mac stayed awake with no screen, about 5 times slower; both clocks counted it as

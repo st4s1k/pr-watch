@@ -1,7 +1,7 @@
     1     0 20-00:00:00 /sbin/launchd
   100     1     05:10:00 bash /w/dev/run-queue.sh loop
   200     1     05:10:00 bash /w/dev/run-queue.sh loop
-  201   200        09:20 bash /w/dev/runner/ts/session.sh build
+  201   200        09:20 /w/dev/board-window/target/release/prw-dev run loop
   202   201        09:20 /w/dev/board-window/target/release/prw-dev run live /w/dev/sessions/20261031-141100-build.txt build
   203   201        09:20 claude -p You are a fresh pr-watch build session
   300     1     05:10:00 bash /w/dev/run-queue.sh loop

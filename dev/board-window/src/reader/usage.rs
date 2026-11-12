@@ -1,5 +1,5 @@
-// The Usage card's numbers, typed (the read in Rust, part 12; the twin of devboard/hooks/reader/usage.ts, which /progress
-// still prints): the usage figures (the 5-hour window, the week, the pace, the builds' own use; cmds/usage/figures.rs, kept
+// The Usage card's numbers, typed (the read in Rust, part 12; it was devboard/hooks/reader/usage.ts):
+// the usage figures (the 5-hour window, the week, the pace, the builds' own use; cmds/usage/figures.rs, kept
 // whole by slow.rs as JSON in state/.progress-usage), the gate's rule (gate.json; gaterule.rs), a wait that holds (gate-held.json), the M units in 1 % of the
 // week and of the window (usage/usage-calibration.json), the pace line from there (the week's start and end; a refill moves
 // its start), your learned work day (usage/usage-workday.json), auto (daily)'s pieces (gate-pieces.json) and the week hour

@@ -1,5 +1,5 @@
 // The Log card's lines (the read in Rust, part 4): the last 30 stamped lines of queue.log (and the archive days before it),
-// newest first, each "<when> <the text, cut at character 240>". Twin of `data.log` in devboard/hooks/reader/progress.ts.
+// newest first, each "<when> <the text, cut at character 240>". It was `data.log` in devboard/hooks/reader/progress.ts.
 // A queue.log that is not there is an error, drawn red, never an empty log.
 use super::when;
 use jiff::civil::DateTime;

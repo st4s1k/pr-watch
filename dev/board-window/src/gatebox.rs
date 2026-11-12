@@ -1,7 +1,7 @@
 // "Builds may use"'s grid: for the picked choice each number it holds is one row, its label on the left, its control
 // on the right (gaterow.rs), a hover text on the row (the maintainer, 2026-10-30: "usage modes are not configurable I
 // think, there are no inputs which were previously in the claude mod version"). A change, whatever the control,
-// runs one `gate-set` with that one key. The old board's boxes: devboard/hooks/gatebox.tsx, BuildsMay.tsx boxesOf.
+// runs one `gate-set` with that one key. The old board's boxes were devboard/hooks/gatebox.tsx and BuildsMay.tsx boxesOf.
 use crate::curve::{pause_cal, shape_of};
 use crate::gate::{calendar_of, points_of, resume_of};
 use crate::gatewords::paused;

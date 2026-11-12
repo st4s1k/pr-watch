@@ -57,7 +57,7 @@ fn part_key(item: &str) -> &str {
     }
 }
 
-/// A few of what the terminal board's toasts say (devboard/hooks/toasts.ts), from the read
+/// A few of what the terminal board's toasts say (it was devboard/hooks/toasts.ts), from the read
 fn notes(b: &Board) -> Vec<Note> {
     let r = &b.read;
     // the devboard's own update first: what changed since the last window (whatsnew.rs)

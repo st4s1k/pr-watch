@@ -6,9 +6,6 @@
   },
   "include": [
     "hooks",
-    "types",
-    "tests",
-    "../pictures",
     "../settle-mod"
   ]
 }

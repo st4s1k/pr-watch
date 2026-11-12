@@ -1,5 +1,5 @@
 // The four git hooks, in Rust: one program, dev-git-hook (src/bin/dev-git-hook.rs), linked as commit-msg, pre-commit, pre-push and
-// post-merge in state/git-hooks/ by `prw-dev run git-hooks` (dev/setup.sh githooks); core.hooksPath names that folder, so
+// post-merge in state/git-hooks/ by `prw-dev run git-hooks` (prw-dev run setup githooks); core.hooksPath names that folder, so
 // every worktree of the clone runs the main clone's program. Git skips a hook that is not there without a word, so
 // `install` refuses while the program is not built.
 use crate::bundle::part;
@@ -264,7 +264,7 @@ pub fn install(tools: &Path) -> Result<String, String> {
     }
     let program = tools.join(PROGRAM);
     if !program.is_file() {
-        return Err("dev-git-hook not built: run dev/setup.sh board first".into());
+        return Err("dev-git-hook not built: prw-dev run setup board first".into());
     }
     let folder = tools.join("state/git-hooks");
     std::fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;

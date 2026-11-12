@@ -451,7 +451,7 @@ fn a_fix_session_starts_prw_dev_and_its_end_is_read() {
 #[test]
 fn a_script_is_parsed_from_a_file_and_named_by_its_path() {
     let limit = Duration::from_secs(60);
-    assert_eq!(parse_file("run-queue.sh", "echo \"some words here\"\n", limit), Parsed { ok: true, said: String::new(), timed_out: false });
+    assert_eq!(parse_file("runner/ok.sh", "echo \"some words here\"\n", limit), Parsed { ok: true, said: String::new(), timed_out: false });
     let bad = parse_file("runner/bad.sh", "if then (\n", limit);
     assert!(!bad.ok && !bad.timed_out && bad.said.starts_with("runner/bad.sh: line 1: syntax error"), "{bad:?}");
 }

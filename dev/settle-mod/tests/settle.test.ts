@@ -170,7 +170,7 @@ test('/topics with no built program says so in its text', async ($, on) => {
   seen.noProgram = true
   await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
   expect(await $.command.run({ command: 'topics', args: '' } as never)).toEqual({
-    text: 'topics: prw-dev is not built (run dev/setup.sh board)',
+    text: 'topics: prw-dev is not built (run cargo build --release --manifest-path dev/board-window/Cargo.toml)',
   })
 })
 

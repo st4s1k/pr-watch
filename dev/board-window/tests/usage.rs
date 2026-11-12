@@ -271,7 +271,7 @@ fn words_in_usage(h: &Harness<'static, Board>) -> Vec<common::Text> {
 #[test]
 fn a_failed_usage_call_shows_red_not_0() {
     // no usage line: the old card drew "0 %", "0.0 %" and "Resets " as if they were real
-    let why = "no usage line yet: run-queue.sh usage has not answered";
+    let why = "no usage line yet: prw-dev run usage has not answered";
     let mut r = saved();
     common::usage(&mut r, |u| u.line = Err(why.into()));
     let h = drawn_from(Board::new(r), WIDE);

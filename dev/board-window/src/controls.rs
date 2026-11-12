@@ -3,7 +3,7 @@
 // switch for on and off, a number field (egui's DragValue with arrows inside: gaterow.rs), a dropdown for one of
 // several, flat like text with a chevron until the pointer is on it (never a row of choices, except the gate's day:
 // gaterow.rs; DECISIONS, "No pill rows"), a link.
-// Every card draws its controls with these; one that changes something gives its run-queue.sh command (run.rs), which
+// Every card draws its controls with these; one that changes something gives its `prw-dev run` command (run.rs), which
 // runs on a press (Board::press); a command of no words is a press that only changes what the board shows.
 use crate::icons::Icon;
 use crate::run::Cmd;

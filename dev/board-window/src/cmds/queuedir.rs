@@ -1,4 +1,4 @@
-// `run-queue.sh queuedir <verb> ...`, the queue folder by hand and for the runner (the twin of runner/ts/queuedir.mjs's `run`): the verbs that
+// `prw-dev run queuedir <verb> ...`, the queue folder by hand and for the runner (the twin of runner/ts/queuedir.mjs's `run`): the verbs that
 // move an item between the folder's folders, the verbs that make an item from text (replace, replace-part, drop-part, fold, parkinbox) and
 // sync. One commit on branch `queue`, pushed at once, one lock for the whole call (state/queue-folder.lock.d, the one every writer of the folder takes).
 // Exit 0 when the change is on origin; 1 with one line on stderr for a refusal or a wrong call; 1 with no line when the push failed
@@ -12,29 +12,29 @@ pub const VERBS: [&str; 17] = ["ensure", "sync", "done", "fold", "drop", "remove
 
 /// The wrong-call text, as queuedir.mjs said it
 pub const USAGE: &str = "queuedir: the queue as a folder of item files (dev/queue/<lane>/<id>.json and dev/queue/items/<id>.md)
-  run-queue.sh queuedir ensure                        the worktree there
-  run-queue.sh queuedir sync                          files written by hand committed, branch pulled and pushed
-  run-queue.sh queuedir done <lane> <name> <sha>      the item to done/<lane>/ with its sha
+  prw-dev run queuedir ensure                        the worktree there
+  prw-dev run queuedir sync                          files written by hand committed, branch pulled and pushed
+  prw-dev run queuedir done <lane> <name> <sha>      the item to done/<lane>/ with its sha
                                                       then it leaves the disk (git keeps it) and frees the items that waited for it
-  run-queue.sh queuedir fold <lane> <size> <title> <id> <id>...  queued items folded into one: their texts in order, the earliest time,
+  prw-dev run queuedir fold <lane> <size> <title> <id> <id>...  queued items folded into one: their texts in order, the earliest time,
                                                       the needs on a part now on the fold (refused on one being built)
-  run-queue.sh queuedir drop <lane> <name> <why>      the item to later/<lane>/ when it has a Valuable line, else deleted
+  prw-dev run queuedir drop <lane> <name> <why>      the item to later/<lane>/ when it has a Valuable line, else deleted
                                                       (git keeps it); one that shipped, is done, passes on main, merged or
                                                       was replaced leaves outright
-  run-queue.sh queuedir remove <lane> <name> <word>   parked: the item deleted (queued, later or parked); another
+  prw-dev run queuedir remove <lane> <name> <word>   parked: the item deleted (queued, later or parked); another
                                                       word cuts a queued one as drop does; <word> starts the commit's line
-  run-queue.sh queuedir replace <lane> <name> <file> [sha]  the item's whole text replaced by <file>'s (a part built; queued, later, parked or done)
-  run-queue.sh queuedir replace-part <lane> <name> <part> <file>  one part's text replaced by <file>'s (queued, later, parked or done)
-  run-queue.sh queuedir drop-part <lane> <name> <part> <why>  one part out of a fold, its file removed; the last part is refused
+  prw-dev run queuedir replace <lane> <name> <file> [sha]  the item's whole text replaced by <file>'s (a part built; queued, later, parked or done)
+  prw-dev run queuedir replace-part <lane> <name> <part> <file>  one part's text replaced by <file>'s (queued, later, parked or done)
+  prw-dev run queuedir drop-part <lane> <name> <part> <why>  one part out of a fold, its file removed; the last part is refused
                                                       (replace, replace-part and drop-part are refused on an item being built)
-  run-queue.sh queuedir park <lane> <name> <why>      the item to parked/<lane>/ with its time and why
-  run-queue.sh queuedir parkinbox <title> <why>       an inbox file (dev/inbox/, bugs/, tests/) to a parked item with its time and why
-  run-queue.sh queuedir retry <lane> <name> <why>      the item stays queued, pinned first, marked 'Retry alone: <why>'
-  run-queue.sh queuedir pin <lane> <name> <why>        the queued item first in its lane, pinned (refused while it builds)
-  run-queue.sh queuedir unpark <lane> <name>          a parked item back in the lane, parked and cut off, its queued time new
-  run-queue.sh queuedir later <lane> <name> <why>     the item (queued or parked) to later/<lane>/ with 'Valuable: <why>'
-  run-queue.sh queuedir move <lane> <name> <to lane>  the item to another lane, queued time, needs, confirmed and pins kept
-  run-queue.sh queuedir queue-it <lane> <name>        a later item back in the lane, its queued time new
+  prw-dev run queuedir park <lane> <name> <why>      the item to parked/<lane>/ with its time and why
+  prw-dev run queuedir parkinbox <title> <why>       an inbox file (dev/inbox/, bugs/, tests/) to a parked item with its time and why
+  prw-dev run queuedir retry <lane> <name> <why>      the item stays queued, pinned first, marked 'Retry alone: <why>'
+  prw-dev run queuedir pin <lane> <name> <why>        the queued item first in its lane, pinned (refused while it builds)
+  prw-dev run queuedir unpark <lane> <name>          a parked item back in the lane, parked and cut off, its queued time new
+  prw-dev run queuedir later <lane> <name> <why>     the item (queued or parked) to later/<lane>/ with 'Valuable: <why>'
+  prw-dev run queuedir move <lane> <name> <to lane>  the item to another lane, queued time, needs, confirmed and pins kept
+  prw-dev run queuedir queue-it <lane> <name>        a later item back in the lane, its queued time new
 <lane>: app, bugs, tests, tools, refactor";
 
 /// How a call ended

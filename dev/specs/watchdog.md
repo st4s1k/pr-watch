@@ -114,7 +114,7 @@ A signal closes when its key moves on. `state/flow.json` is `{at, failed, signal
 exit code, no JSON, another version, no list) is one queue.log line, "watchdog: flow: <reason>", said again only when
 the reason changes; the signals stay as they were and are not told again. The Mac's sleep never counts as time in a state (`reader/sleep.ts`, as the stuck rule). A table field of the wrong kind is left out, never a stop of the watchdog (a look that throws is one queue.log line, "watchdog: cut or flow look failed (<why>)").
 
-One message to `pr-watch-dev` (by its name, as `devboard/hooks/sessionname.ts` keeps it) per look with something new, one
+One message to `pr-watch-dev` (by its name) per look with something new, one
 line a new signal, once: said stays set. A session that is not there, or a send that fails, leaves them unsaid for the
 next look and writes "watchdog: flow: pr-watch-dev not reached (<why>)" to queue.log. A message held for an approval
 counts as said. The dev session triages (README.md, the flow watch).
@@ -141,7 +141,7 @@ worktree's `target/` idle 24 h. Under 30 GB free it deletes any that is not in u
 ## Live at once
 
 The watchdog has no item to finish. Its code is the program's own file: at a new build of `prw-dev` it says so and
-starts again in its own tmux pane (`tmux respawn-pane`). A changed `.ts` file no longer restarts it. `run-queue.sh restart` restarts it at once, never after the
+starts again in its own tmux pane (`tmux respawn-pane`). A changed `.ts` file no longer restarts it. `prw-dev run restart` restarts it at once, never after the
 lanes (one may be stuck), unless its doctor works or `unwatch` turned it off. A look that fails in the program is said once
 in queue.log, and the watchdog tries again in 2 min.
 

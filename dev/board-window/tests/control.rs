@@ -381,11 +381,11 @@ fn resume_adds_the_held_seconds_to_the_tools_flight() {
 fn a_wrong_word_count_says_the_usage_and_exits_2() {
     let lab = Lab::new("usage", &[]);
     let (code, _, err) = lab.run(&["pause", "bugs", "extra"]);
-    assert_eq!((code, err.as_str()), (2, "usage: run-queue.sh pause [queue|bugs|testfix|tools|refactor|tests]\n"));
+    assert_eq!((code, err.as_str()), (2, "usage: prw-dev run pause [queue|bugs|testfix|tools|refactor|tests]\n"));
     assert_eq!(lab.run(&["pause-at"]).0, 2);
     assert_eq!(lab.run(&["status", "x"]).0, 2);
     assert_eq!(lab.run(&["pause", "nope"]).0, 2);
-    assert_eq!(lab.run(&["health", "x"]), (2, String::new(), "usage: run-queue.sh health [--json]\n".to_string()));
+    assert_eq!(lab.run(&["health", "x"]), (2, String::new(), "usage: prw-dev run health [--json]\n".to_string()));
 }
 
 const NICE: &str = "nice -n 10 caffeinate -i";
@@ -513,7 +513,7 @@ fn restart_marks_each_runner_that_runs_and_waits_in_its_own_session() {
     assert_eq!(again.started().last().map(String::as_str), Some("pr-watch-restart"), "an earlier wait runs the earlier files: it starts again");
     let none = Lab::new("restart-none", &[]);
     let (_, out, _) = none.run(&["restart"]);
-    assert_eq!(out, "no runner runs: run-queue.sh start starts them\n");
+    assert_eq!(out, "no runner runs: prw-dev run start starts them\n");
     assert_eq!(none.started(), vec!["pr-watch-tests"], "the tests job is started again whenever it is gone");
 }
 
@@ -642,12 +642,12 @@ fn stop_is_stop_after_and_holds_every_runner() {
         assert!(lab.log().contains("stop: Stop pressed (after the current items)"), "{}", lab.log());
     }
     let lab = Lab::new("stop-soon", &[]);
-    assert_eq!(lab.run(&["stop-all", "soon"]), (2, "run-queue.sh stop-all now|after\n".to_string(), String::new()));
+    assert_eq!(lab.run(&["stop-all", "soon"]), (2, "prw-dev run stop-all now|after\n".to_string(), String::new()));
     assert!(!lab.state("STOPPED").exists() && lab.calls().is_empty());
     let ended = Lab::new("stop-ended", &[]);
     ended.put("STOPPED", "2026-10-07T18:02:00 now\nending\nended 2026-10-07T18:03:00\n");
     let (code, out, _) = ended.run(&["stop-all", "now"]);
-    assert_eq!((code, out.as_str()), (0, "stopped already: run-queue.sh start starts everything\n"));
+    assert_eq!((code, out.as_str()), (0, "stopped already: prw-dev run start starts everything\n"));
     assert!(ended.calls().is_empty());
     let again = Lab::new("stop-runs", &["pr-watch-stop"]);
     again.run(&["stop-all", "now"]);
@@ -685,7 +685,7 @@ fn stop_wait_now_waits_for_the_push_then_ends_every_loop_and_only_the_sessions()
     assert_eq!(*lab.slept.borrow(), vec![5, 5]);
     let log = lab.log();
     assert_eq!(log.matches("stop: waits: a push or release under way").count(), 1, "said once: {log}");
-    assert!(log.trim_end().ends_with("stop: everything ended (stopped by you); Start (run-queue.sh start) starts it all again"), "{log}");
+    assert!(log.trim_end().ends_with("stop: everything ended (stopped by you); Start (prw-dev run start) starts it all again"), "{log}");
     let job: Value = serde_json::from_str(&fs::read_to_string(lab.state("tests-job.json")).unwrap()).unwrap();
     assert_eq!(job, json!({"state": "off", "at": "2026-10-07T18:02:00"}));
     assert_eq!(*lab.freed.borrow(), vec![Vec::<String>::new()], "let go once, after every loop ended");

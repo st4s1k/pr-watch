@@ -27,7 +27,7 @@ fn noindex(s: &Setup) -> bool {
             return false;
         }
         if !s.t.join("state/STOPPED").exists() && s.t.join("state/queue.log").exists() {
-            s.say("pr-watch-work: moves at the next setup.sh with the runners stopped");
+            s.say("pr-watch-work: moves at the next prw-dev run setup with the runners stopped");
             return false;
         }
         if fs::rename(&s.work, &real).is_err() {
@@ -101,7 +101,7 @@ pub fn state(s: &mut Setup) {
     if !s.ran_before && !stopped.exists() {
         let now = jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string(); // this Mac's runner never ran
         let _ = fs::write(&stopped, format!("{now} after\nended {now}\n"));
-        s.say("STOPPED: this Mac's runner waits for Start on the dev board (run-queue.sh start)");
+        s.say("STOPPED: this Mac's runner waits for Start on the dev board (prw-dev run start)");
     }
 }
 

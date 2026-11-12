@@ -3,14 +3,14 @@ name: progress
 description: Report how the pr-watch queue runner is doing, in a few plain lines, what was released, what is being shipped and built, how the tests job does, what waits in the inbox, whether the runner runs, and usage against the calendar, and say why when it stopped. Use when the maintainer asks "how's the progress?", "what's the status", "is the runner running", "what shipped", or types /progress, even if they don't name the runner.
 when_to_use: 'how is the progress, progress, status of the queue, what shipped, what was released, is the runner running, is it stuck, why did it stop'
 disable-model-invocation: true
-allowed-tools: Bash(dev/run-queue.sh progress) Bash(dev/run-queue.sh progress *) Bash(tail -n 12 dev/state/queue.log)
+allowed-tools: Bash(dev/board-window/target/release/prw-dev run progress) Bash(dev/board-window/target/release/prw-dev run progress *) Bash(tail -n 12 dev/state/queue.log)
 metadata:
   skill-docs-version: "6"
 ---
 
 Write the report by the `writing-std` skill, then run `prw writing check` on the new text and fix what it flags.
 
-1. Run `dev/run-queue.sh progress`. It prints the releases since the
+1. Run `dev/board-window/target/release/prw-dev run progress`. It prints the releases since the
    last call (with time), what is being shipped (its parse check, push and release), the tests job (the release it tests, its expected
    end, passed or failed and the bug items it queued), what is being built (minutes in, its latest
    note), the inbox, whether the runner runs, and usage ("94% of the week, 12 points ahead of the calendar"). It

@@ -1,4 +1,4 @@
-// `prw-dev run setup <part>` (src/cmds/devsetup/), the Rust twin of dev/setup.sh's parts: a temp clone and a temp HOME,
+// `prw-dev run setup <part>` (src/cmds/devsetup/): a temp clone and a temp HOME,
 // never the real ~/.claude. They were runner/ts/tests/setup.test.mjs. The parts that act on this Mac (work, agent, githooks,
 // rust, mirror, sonar, ci, check) are not run here.
 use serde_json::{json, Value};

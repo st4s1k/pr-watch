@@ -1,7 +1,7 @@
 // The board's window: the dev board's cards, top to bottom, drawn with egui's own widgets from the read of
 // the window's own reader (reader/; live.rs keeps it up to date; slow.rs runs git fetch and the usage call
 // beside it; the tests draw the day case, tests/progress/day, read in their own process), with the
-// chart's numbers: the window makes all of usage.chart itself (chart.rs). Every button runs a run-queue.sh command
+// chart's numbers: the window makes all of usage.chart itself (chart.rs). Every button runs a `prw-dev run` command
 // (run.rs) and never edits a file.
 mod after;
 mod app;
@@ -272,7 +272,7 @@ impl Board {
         self.live = Some(live);
     }
 
-    /// A press: its words are kept, and `cmd` (a run-queue.sh command, none for a press that only changes the view)
+    /// A press: its words are kept, and `cmd` (a `prw-dev run` command, none for a press that only changes the view)
     /// runs on a thread of its own
     pub fn press(&mut self, words: impl Into<String>, cmd: Cmd) {
         let words = words.into();

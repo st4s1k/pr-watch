@@ -217,7 +217,7 @@ fn log_opens_the_lines_under_the_card_and_runs_no_command() {
         settle(&mut h);
     }
     settle(&mut h);
-    assert!(rec.calls().is_empty(), "no call to run-queue.sh: {:?}", rec.calls());
+    assert!(rec.calls().is_empty(), "no command ran: {:?}", rec.calls());
     h.get_by_label("test_app.Built.test_x");
     assert_eq!(h.get_all_by_label("AssertionError: 1 != 2").count(), 2, "under its failure, and again in the whole log");
     h.get_by_label("check.docs");

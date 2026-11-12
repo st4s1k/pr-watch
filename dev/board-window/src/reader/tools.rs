@@ -1,5 +1,5 @@
 // The Tools lane's item in flight (the read in Rust, part 8). Whoever builds a tools item writes state/tools-flight.json at each
-// stage with `run-queue.sh tools-flight`: its item, size, kind, stage (build, check, merge, live or done), since when, a note,
+// stage with `prw-dev run tools-flight`: its item, size, kind, stage (build, check, merge, live or done), since when, a note,
 // who builds it (the runner or you by hand), when each stage began (at{}), how long a pause held each (held{}, seconds) and a
 // failed check (failed{what, at}). Four stages: Build and Check run, with their minutes; Merge (onto main, pushed) and Live (the
 // clone took it, the runners restarted) are held, with no counter. Done before the stage it is in, waiting after. No record, or one

@@ -59,7 +59,7 @@ pub fn run_on(q: &Queue, lane: &str, builder: &str, args: &[String], today: &str
 }
 
 fn usage() -> Told {
-    told::failed(2, "usage: run-queue.sh part-built <N> <words>".into())
+    told::failed(2, "usage: prw-dev run part-built <N> <words>".into())
 }
 
 /// The command for the runner this build session belongs to (LANE and BUILDER in its environment)

@@ -1,6 +1,6 @@
 // The slow calls (slow.rs) never hold the read or a button: stand-in calls in a temp folder sleep or print, and the window's
 // read goes on and a press (run.rs) runs at once. The usage call's figures and the series are kept in state/ for the read, each run wakes the read, and a
-// change of gate.json runs the usage call again. No real git, no real run-queue.sh and no window.
+// change of gate.json runs the usage call again. No real git, no real command and no window.
 mod common;
 use prw_dev::live::{self, Reading};
 use prw_dev::reader::Kept;

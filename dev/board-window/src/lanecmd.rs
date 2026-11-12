@@ -1,4 +1,4 @@
-// What the lanes' buttons run (the maintainer, 2026-10-29: every button runs a run-queue.sh command): a queue row's
+// What the lanes' buttons run (the maintainer, 2026-10-29: every button runs a `prw-dev run` command): a queue row's
 // Park, VIP and Pause here (its right-click menu), a parked row's Unpark, a Done card's Mark all seen, and the tests
 // job's Start job, Pause job, Resume job and Log (in the Test runs part, testruns.rs), with the suite log opened under
 // it (read by the window itself, no command).

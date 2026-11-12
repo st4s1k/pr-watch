@@ -71,7 +71,7 @@ fn a_wrong_call_is_2_and_touches_nothing() {
     assert_eq!(prw_dev::ship::park::main(&tools, &words(1)), 2); // 2 to 4 words
     assert_eq!(prw_dev::ship::park::main(&tools, &words(5)), 2);
     assert_eq!(prw_dev::ship::release::main(&tools, &words(1)), 2); // release takes none
-    assert!(prw_dev::ship::park::press(&tools, &words(0)).unwrap_err().starts_with("usage: run-queue.sh park "));
+    assert!(prw_dev::ship::park::press(&tools, &words(0)).unwrap_err().starts_with("usage: prw-dev run park "));
     assert!(!tools.exists());
 }
 

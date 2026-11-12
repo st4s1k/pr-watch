@@ -2,7 +2,7 @@
 // it auto handled by the main job ... orchestrator"), and what became of each, for the devboard's Errors card (store.rs,
 // state/errors.json). Twin of runner/ts/errorwatch.ts, which is gone.
 //
-//   run-queue.sh errorwatch --take        the records to triage now, as JSON, marked told and kept, each with the PR Watch
+//   prw-dev run errorwatch --take        the records to triage now, as JSON, marked told and kept, each with the PR Watch
 //                                         version it happened on (its "version" field, else null); [] when none yet
 //   ... --outcome ID KIND TEXT            the triage's word on one: KIND bug, already, network, known or other; for bug and
 //                                         already TEXT is the item's exact bold title
@@ -30,7 +30,7 @@ use crate::reader::holds::iso;
 use jiff::Zoned;
 use serde_json::{json, Map, Value};
 
-pub const USAGE: &str = "errorwatch: the installed PR Watch's new error records, for the runner's errors loop to triage (run-queue.sh errorwatch --take|--outcome|--back|--settle|--lines|--ack|--untake|--clear-shown ...)";
+pub const USAGE: &str = "errorwatch: the installed PR Watch's new error records, for the runner's errors loop to triage (prw-dev run errorwatch --take|--outcome|--back|--settle|--lines|--ack|--untake|--clear-shown ...)";
 pub const EVERY: f64 = 600.0; // s: at most one batch per 10 min
 const SEVERE: [&str; 3] = ["warning", "error", "critical"];
 const SHOWN: [&str; 10] = ["id", "severity", "source", "message", "detail", "fixHint", "link", "firstSeen", "failingSince", "count"];

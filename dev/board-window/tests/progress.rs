@@ -77,7 +77,7 @@ fn a_typo_says_how_and_reads_nothing() {
     let out = case.run(&["--peak", "stray"]);
     assert_eq!(out.status.code(), Some(2));
     let said = String::from_utf8_lossy(&out.stderr);
-    assert!(said.starts_with("usage: run-queue.sh progress [--since ISO|--all] [--peek] [--json]"), "{said}");
+    assert!(said.starts_with("usage: prw-dev run progress [--since ISO|--all] [--peek] [--json]"), "{said}");
     assert!(out.stdout.is_empty(), "nothing is printed");
     assert!(!case.path().join("state/.progress-seen").exists(), "no look is kept");
     let kept = |c: &Case| fs::read_to_string(c.path().join("state/.progress-usage")).ok();

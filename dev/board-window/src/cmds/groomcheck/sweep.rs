@@ -3,6 +3,7 @@
 // short. This builds the list and the prompt; cmds/groomrun.rs starts the session. Pure: time and the facts come in.
 use super::checks::Flag;
 use super::world::{Entry, Fate, Place, World};
+use crate::bundle::PROGRAM;
 use crate::reader::items::{dots_off, lanes};
 use crate::reader::order;
 use std::collections::HashSet;
@@ -136,7 +137,7 @@ fn lane_counts(w: &World) -> String {
 /// The sweep's task for the session: the list, what to check, what it may do itself, how to answer
 pub fn prompt(tools: &Path, w: &World, now: i64, kind: Sweep, list: &[&Entry], new_titles: &[&String], flags: &[Flag]) -> String {
     let (t, r) = (tools.display(), w.repo.display());
-    let g = format!("{t}/run-queue.sh groom");
+    let g = format!("{t}/{PROGRAM} run groom");
     let mut p = format!(
         "A sweep of the pr-watch queues, {} ones, started by the watchdog; you are that session, nobody is watching. ",
         kind.word()
@@ -172,7 +173,7 @@ pub fn prompt(tools: &Path, w: &World, now: i64, kind: Sweep, list: &[&Entry], n
          (a) {g} move <list> \"<title start>\" queued \"<why>\": a later or parked item whose reason is gone (an item done, an empty lane, a decision hold that ended). \
          (b) {g} move <list> \"<title start>\" later \"<why>\": a queued item that disagrees with a decision and is still valuable. \
          (c) A lane under 3 items: fill it to 5 from later, bugs first, then the runner's order. \
-         (d) Merge two items only when both change the same code (the same function, command or screen part) for the same goal, or ask the same thing. A file both only name is no reason to merge: run-queue.sh, README, DECISIONS, CHANGELOG, or a mod.rs, lib.rs or main.rs list. Items linked by Needs stay apart. A merged item with a new title: queue-add it ({t}/run-queue.sh queue-add <name> <file> --lane <bugs|refactor|tools>, none for queue, --force). \
+         (d) Merge two items only when both change the same code (the same function, command or screen part) for the same goal, or ask the same thing. A file both only name is no reason to merge: README, DECISIONS, CHANGELOG, or a mod.rs, lib.rs or main.rs list. Items linked by Needs stay apart. A merged item with a new title: queue-add it ({t}/{PROGRAM} run queue-add <name> <file> --lane <bugs|refactor|tools>, none for queue, --force). \
          One that keeps a part's title: write it into that part with {g} words, as in (e). Then {g} drop <list> each other part \"folded into <the merged title>\". The merged item keeps every part's facts, its Confirmed, Spec, Pinned and Placed lines, and the oldest Queued line. \
          (e) A path the code check flags as deleted: {g} words <list> \"<title start>\" <file>; the file holds the item's words as its file has them, with no bold title line (title, tag, needs and Confirmed stay); \
          the path becomes the file that does that job now, or goes; the meaning stays. \

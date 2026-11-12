@@ -5,7 +5,7 @@ use crate::cmds::files::say;
 use std::path::Path;
 use std::process::Command;
 
-const ARGS: &str = "usage: run-queue.sh test-sweep <folder>";
+const ARGS: &str = "usage: prw-dev run test-sweep <folder>";
 
 const NONE: &str = "swept 0 leftover folders";
 

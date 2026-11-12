@@ -132,7 +132,7 @@ fn tag_of_tmux(tmux: &str) -> String {
 /// start-<runner> (the board's Start on a runner's row): that runner alone runs, its stop gone; the others stay as they are
 /// (start-refactor starts the Refactor lane's second builder too)
 pub(crate) fn start_one(w: &World, command: &str) -> Told {
-    let Some((_, name, said)) = STARTS.iter().find(|s| s.0 == command) else { return crate::cmds::told::failed(2, format!("usage: run-queue.sh {command}")) };
+    let Some((_, name, said)) = STARTS.iter().find(|s| s.0 == command) else { return crate::cmds::told::failed(2, format!("usage: prw-dev run {command}")) };
     start_runner(w, name, "");
     if *name == REFACTOR && builders_of(&w.read("sessions.json")) == 2 {
         start_runner(w, REFACTOR2, "");
@@ -151,7 +151,7 @@ pub(crate) fn start_tests(w: &World) -> Told {
 
 /// stop-<runner>: that runner stops after the item it runs now; one a restart waits for loses its mark, so it stays stopped too
 pub(crate) fn stop_after(w: &World, command: &str) -> Told {
-    let Some((_, name, said)) = STOPS.iter().find(|s| s.0 == command) else { return crate::cmds::told::failed(2, format!("usage: run-queue.sh {command}")) };
+    let Some((_, name, said)) = STOPS.iter().find(|s| s.0 == command) else { return crate::cmds::told::failed(2, format!("usage: prw-dev run {command}")) };
     set_hold(&w.dir(), Kind::Stopped, key_of(name), &json!({"at": w.stamp(), "why": ""}));
     w.remove(&format!("{MARK}{name}"));
     if *name == REFACTOR {
@@ -178,7 +178,7 @@ fn forget_seen(w: &World) {
 
 /// stop-tests, stop-errors, unwatch: that loop ends now (start starts it), marked off so the watchdog leaves it
 pub(crate) fn turn_off(w: &World, command: &str) -> Told {
-    let Some((_, name, what)) = OFFS.iter().find(|o| o.0 == command) else { return crate::cmds::told::failed(2, format!("usage: run-queue.sh {command}")) };
+    let Some((_, name, what)) = OFFS.iter().find(|o| o.0 == command) else { return crate::cmds::told::failed(2, format!("usage: prw-dev run {command}")) };
     set_wait(&w.dir(), key_of(name), OFF_WHY);
     w.tmux.kill(name);
     if *name == WATCHDOG {

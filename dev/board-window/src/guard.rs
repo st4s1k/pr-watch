@@ -12,7 +12,7 @@ pub const RULES: &[(&str, &str)] = &[
     ("pkill-self", "pkill/pgrep -f with a pattern that matches its own command line: it kills the calling shell"),
     ("airport", "networksetup -getairportnetwork says Wi-Fi is off on working Wi-Fi: use the curl check"),
     ("wide-glob", "a ** glob over the whole Workspace folder runs for minutes: grep the writer's code for the path"),
-    ("queue-edit", "an edit to a file under dev/queue/ is lost: use run-queue.sh queuedir replace, replace-part or drop-part, or queue-add"),
+    ("queue-edit", "an edit to a file under dev/queue/ is lost: use prw-dev run queuedir replace, replace-part or drop-part, or queue-add"),
     ("agent-model", "an agent with no model runs on Opus: name sonnet, or opus for a hard bug"),
     ("agent-max", "an agent at effort max on Sonnet or Opus: name fable at high"),
     ("rm-glob", "an rm with a glob and no nullglob: in zsh a glob with no match stops the whole command, and the rest is not removed"),
@@ -42,7 +42,7 @@ pub fn refusal_at(hook: &Value, now: DateTime) -> Option<String> {
         "Bash" => bash(text("command")?),
         "Glob" => glob(text("path")?, text("pattern").unwrap_or("")),
         "Edit" | "Write" => text("file_path").filter(|p| p.contains("/dev/queue/")).map(|_| {
-            "queue-edit: never edit a file under dev/queue/. Change an item with `run-queue.sh queuedir replace <lane> <item> <file>` (whole text, first part), `replace-part <lane> <item> <part> <file>` (one part) or `drop-part <lane> <item> <part> <why>` (take a part out); a new item: `run-queue.sh queue-add`.".to_string()
+            "queue-edit: never edit a file under dev/queue/. Change an item with `prw-dev run queuedir replace <lane> <item> <file>` (whole text, first part), `replace-part <lane> <item> <part> <file>` (one part) or `drop-part <lane> <item> <part> <why>` (take a part out); a new item: `prw-dev run queue-add`.".to_string()
         }),
         "Agent" => agent(input),
         "AskUserQuestion" => crate::devchat::name(hook).filter(|name| name != crate::devchat::NAME).map(|name| {

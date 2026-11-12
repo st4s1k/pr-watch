@@ -217,7 +217,7 @@ fn runner_sessions(kept: &mut Kept, dirs: &Dirs, table: &[Proc], panes: &[(Strin
         .collect()
 }
 
-/// The answer file of each running runner session by its pid: run-queue.sh keeps the pid in <answer>.pid while it runs;
+/// The answer file of each running runner session by its pid: the runner keeps the pid in <answer>.pid while it runs;
 /// when a pid was used twice (a crashed run's file is left), the newer answer's wins
 fn answers(folder: &Path) -> HashMap<String, PathBuf> {
     let mut names: Vec<String> = fs::read_dir(folder).into_iter().flatten().flatten().filter_map(|e| e.file_name().into_string().ok()).collect();

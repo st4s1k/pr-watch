@@ -113,8 +113,8 @@ fn the_triages_task_names_the_runners_folders_and_asks_for_one_last_line() {
     let task = triage_prompt("/t", "/r", "[]");
     assert!(task.contains("/t/queue/bugs/*.json, /t/queue/parked/bugs/*.json and /t/queue/items/*.md"));
     assert!(task.contains("log --grep '^done: <its title>'"));
-    assert!(task.contains("run /t/run-queue.sh queue-add --force --lane bugs error-<id> /t/sessions/error-<id>.item"));
-    assert!(task.contains("Record each with /t/run-queue.sh errorwatch --outcome <id> <kind> \"<text>\""));
+    assert!(task.contains("run /t/board-window/target/release/prw-dev run queue-add --force --lane bugs error-<id> /t/sessions/error-<id>.item"));
+    assert!(task.contains("Record each with /t/board-window/target/release/prw-dev run errorwatch --outcome <id> <kind> \"<text>\""));
     assert!(task.contains("End with exactly one last line: READY triage, or FAILED triage · <why>.\n"));
     assert!(!task.contains("*.item, ") && !task.contains("pr-watch-ctl"));
 }
@@ -124,7 +124,7 @@ fn the_triages_task_looks_for_a_fix_that_shipped_already_and_queues_one_that_cam
     let task = triage_prompt("/t", "/r", "[]");
     assert!(task.contains("git -C /r show origin/main:CHANGELOG.md: each \"### <title>\" under its \"## vX.Y.Z\""));
     assert!(task.contains("its commit (the one that added its note: git -C /r log origin/main --format=%H -1 -S \"### <its title>\" -- CHANGELOG.md)"));
-    assert!(task.contains("run /t/run-queue.sh errorwatch --back <id> /t/sessions/error-<id>.item <its vX.Y.Z> <its commit> \"<its title>\""));
+    assert!(task.contains("run /t/board-window/target/release/prw-dev run errorwatch --back <id> /t/sessions/error-<id>.item <its vX.Y.Z> <its commit> \"<its title>\""));
     assert!(task.contains("when it says \"not back\" (the record is from before the fix), nothing is queued: record kind already or known"));
 }
 
@@ -133,7 +133,7 @@ fn the_triages_task_sends_a_tools_lane_record_to_queue_add_lane_tools() {
     let task = triage_prompt("/t", "/r", "[]");
     assert!(task.contains("\"lane\": \"tools\""));
     assert!(task.contains("/t/queue/tools/*.json, /t/queue/parked/tools/*.json, /t/queue/items/*.md"));
-    assert!(task.contains("run /t/run-queue.sh queue-add --force --lane tools error-<id> /t/sessions/error-<id>.item"));
+    assert!(task.contains("run /t/board-window/target/release/prw-dev run queue-add --force --lane tools error-<id> /t/sessions/error-<id>.item"));
 }
 
 #[test]

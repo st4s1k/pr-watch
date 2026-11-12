@@ -1,4 +1,4 @@
-// `prw-dev run errors`: the errors loop until Stop (it was `node cli.mjs errors`, with untilstop.ts; run-queue.sh starts it in
+// `prw-dev run errors`: the errors loop until Stop (it was `node cli.mjs errors`, with untilstop.ts; control/runners.rs starts it in
 // tmux pr-watch-errors). The program failing in it is said once while it is the same, then the loop tries again in 2 min,
 // unless Stop came meanwhile (loops/cmd.rs's `until_stop`). And `prw-dev run errorwatch <verb> ...`: one call of the error watch (watch.rs), for the triage
 // session and the devboard's Errors card.

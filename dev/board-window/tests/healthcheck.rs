@@ -1,4 +1,4 @@
-// The health check's verdict (run-queue.sh health-check, cmds/healthcheck.rs): green only when all three answer, red since the
+// The health check's verdict (prw-dev run health-check, cmds/healthcheck.rs): green only when all three answer, red since the
 // first check that found it red (kept while it stays red), the cached record used while it is young enough, its one line, and
 // the GitHub host read from the clone's origin. Made-up records only: no call goes to the network.
 use jiff::civil::date;

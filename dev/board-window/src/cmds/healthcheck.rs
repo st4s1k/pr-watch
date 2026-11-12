@@ -1,4 +1,4 @@
-// `prw-dev run health-check [--cached N]` (run-queue.sh health-check): can the runners work? Green when all three answer: GitHub
+// `prw-dev run health-check [--cached N]`: can the runners work? Green when all three answer: GitHub
 // (gh logged in on pr-watch's host), Claude's servers, and Claude Code's login. The runners start no Claude session while it is
 // red, and go on by themselves once it is green again (the maintainer, 2026-10-06: "if connection disappears assume it's
 // paused", "when connection reappears resume", "resumed automatically if healthcheck is green").
@@ -7,7 +7,7 @@
 //   health-check --cached N use health.json when it is younger than N s, else check now
 //
 // state/health.json: {"green", "at", "failing": [what did not answer], "red_since": when it went red (null while green)}.
-// The health loop (run-queue.sh health-loop, src/control/healthloop.rs) runs it every 30 s as a process of its own, which the watchdog finds.
+// The health loop (prw-dev run health-loop, src/control/healthloop.rs) runs it every 30 s as a process of its own, which the watchdog finds.
 use crate::slow;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};

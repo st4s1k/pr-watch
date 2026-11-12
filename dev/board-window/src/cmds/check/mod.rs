@@ -1,4 +1,4 @@
-// The dev side's check (it was devboard/check.sh and leftovers.sh): the settle mod's tests (tests: claude plugin test; the
+// The dev side's check (it was two shell scripts): the settle mod's tests (tests: claude plugin test; the
 // plugin folder devboard/ has none, and claude fails a folder with none), the type check (types: tsc -p devboard --noEmit, TypeScript 7), the plugin check of both (plugin: claude
 // plugin validate), the Python left (readers: no .py under dev/ but the kept ones of specs/ts-kept.txt, then their unittest
 // tests), the board's window (window.rs) and the strings check (strings: tests/strings.sh). All six unless some are named,
@@ -235,7 +235,7 @@ fn left_behind(part: &str, tmp: &Path) -> bool {
 /// stopped by a signal
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     let Some((update, parts)) = picked(args) else {
-        eprintln!("usage: run-queue.sh check {ARGS}");
+        eprintln!("usage: prw-dev run check {ARGS}");
         return 2;
     };
     if update {

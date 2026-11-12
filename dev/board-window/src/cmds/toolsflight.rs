@@ -1,5 +1,5 @@
 // `prw-dev run tools-flight <stage> [--item TITLE] [--note WORDS] [--link URL] [--branch NAME] [--by hand|runner] [--if STAGE]
-// [--failed WHAT] [--to FILE]` (run-queue.sh tools-flight): what a tools build is doing now, for the dev board's Dev tools fold
+// [--failed WHAT] [--to FILE]`: what a tools build is doing now, for the dev board's Dev tools fold
 // (its In flight). Whoever builds a tools item (the tools runner or someone by hand) runs it as each
 // stage begins:
 //

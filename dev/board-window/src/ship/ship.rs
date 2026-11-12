@@ -24,7 +24,7 @@ use std::path::Path;
 const NAMED: usize = 3; // the files a park names, at most
 /// Seconds before the check again after the API credit cut a fix session
 pub const CUT_WAIT: u64 = 1800;
-const USAGE: &str = "usage: run-queue.sh ship <sha> [answer file] [title]";
+const USAGE: &str = "usage: prw-dev run ship <sha> [answer file] [title]";
 
 /// How a ship ended: on main and released, parked (the queue goes on), held (Bugs are queued, or its item changed: the branch
 /// is kept, the item is neither shipped nor parked), or the runner stops: unpushed (main moved and the item does not replay

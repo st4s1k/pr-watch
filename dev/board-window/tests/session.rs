@@ -565,10 +565,10 @@ fn a_refusal_names_its_wait() {
 #[test]
 fn the_prompt_gets_its_tools_state_and_work_folders() {
     use std::path::Path;
-    let text = "Run {TOOLS}/run-queue.sh and {TOOLS}/x; read {STATE_DIR}/skills; build in ../pr-watch-work/dev, fix in ../pr-watch-work/fix.";
+    let text = "Run {TOOLS}/board-window/target/release/prw-dev run and {TOOLS}/x; read {STATE_DIR}/skills; build in ../pr-watch-work/dev, fix in ../pr-watch-work/fix.";
     let (tools, repo, state) = (Path::new("/c/pr-watch/dev"), Path::new("/c/pr-watch"), Path::new("/h/.pr-watch"));
     let beside = fill_prompt(text, tools, state, Path::new("/c/pr-watch-work"), repo);
-    assert_eq!(beside, "Run /c/pr-watch/dev/run-queue.sh and /c/pr-watch/dev/x; read /h/.pr-watch/skills; build in ../pr-watch-work/dev, fix in ../pr-watch-work/fix.");
+    assert_eq!(beside, "Run /c/pr-watch/dev/board-window/target/release/prw-dev run and /c/pr-watch/dev/x; read /h/.pr-watch/skills; build in ../pr-watch-work/dev, fix in ../pr-watch-work/fix.");
     // the work folders somewhere else (setup's link to pr-watch-work.noindex, PR_WATCH_WORK): their full path
     let linked = fill_prompt(text, tools, state, Path::new("/c/pr-watch-work.noindex"), repo);
     assert!(linked.ends_with("build in /c/pr-watch-work.noindex/dev, fix in /c/pr-watch-work.noindex/fix."), "{linked}");

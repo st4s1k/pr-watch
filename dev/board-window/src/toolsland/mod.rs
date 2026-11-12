@@ -1,7 +1,7 @@
 // A tools item from built to landed or parked (it was runner/ts/toolsland.ts; `prw-dev run tools-land`, cmd.rs). The tools are
 // the pr-watch repo's dev/ (the maintainer, 2026-10-13: "I want to be able to continue development from any github host or
 // machine, so pr-watch-tools has to become part of the repo"): an item builds in its own worktree of the repo,
-// ../pr-watch-work/tools, on a branch from main as GitHub has it (origin/main). The runner's own check (devboard/check.sh, never
+// ../pr-watch-work/tools, on a branch from main as GitHub has it (origin/main). The runner's own check (`prw-dev run check`, never
 // the session's word) on a clean worktree, rebased on a main that moved (no new check after a passed one when main gained only
 // words or pr-watch's own files); one fix session when it fails; then under the land lock (Stop now lets it finish) the item's
 // commit pushed to main under the ship lock the other runners push with. A change only under dev/ makes no release. Its file
@@ -155,7 +155,7 @@ fn failed(why: String) -> Result<(), Failed> {
     Err(Failed { why, clash: false })
 }
 
-/// The board's word for what failed, from the check's why ("devboard/check.sh failed (tests types)"): "tests, type check"
+/// The board's word for what failed, from the check's why ("the check failed (tests types)"): "tests, type check"
 pub fn failed_what(why: &str) -> String {
     let all = why.trim_end();
     let named = if all.ends_with(')') { &all[why.rfind('(').map_or(0, |at| at + 1)..all.len() - 1] } else { "" };
@@ -169,7 +169,7 @@ pub fn fix_prompt(t: &str, wt: &str, item: &str, branch: &str, why: &str, log: &
         "You are the tools runner's fix session; nobody is watching. The item \"{item}\" of the \
          pr-watch dev tools' queue was built and committed in {wt} (branch {branch}), and the runner's own check failed \
          there: {why} (its output: {log}). In {wt} only: find why, fix it the way the build would have (the house rules \
-         of {t}/runner/prompt-tools.md apply), run again only the parts that failed (`devboard/check.sh --no-update <those parts>`, foreground); for window, only the failing tests: `$HOME/.cargo/bin/cargo nextest run --manifest-path board-window/Cargo.toml <test name>`, never the whole window suite: the runner's check runs it again after you; and \
+         of {t}/runner/prompt-tools.md apply), run again only the parts that failed (`$HOME/.cargo/bin/cargo run -q --release --manifest-path board-window/Cargo.toml --bin prw-dev -- run check --no-update <those parts>`, foreground); for window, only the failing tests: `$HOME/.cargo/bin/cargo nextest run --manifest-path board-window/Cargo.toml <test name>`, never the whole window suite: the runner's check runs it again after you; and \
          commit everything (amend, or one more commit; keep the first commit's message). \
          Leave the worktree clean. Never touch {t} itself (the live folder: the running runners and the \
          dev board read it), its state/ or sessions/; never start, stop or signal a runner or a tmux session; never push, \
@@ -236,7 +236,7 @@ pub fn verify(w: &mut dyn LandWorld, branch: &str, log: &str, passed: &str) -> R
     }
     let parts = format!("({})", failed_checks(&w.read(log)));
     w.say(&format!("  check failed: {parts}"));
-    failed(format!("devboard/check.sh failed {parts}"))
+    failed(format!("the check failed {parts}"))
 }
 
 /// The worktree's HEAD pushed to main under the ship lock: true; false when main moved meanwhile (its HEAD is no fast-forward

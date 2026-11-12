@@ -64,10 +64,10 @@ fn stamp_of(at: &Zoned) -> String {
 /// stop-all now|after; pressed again before the end, the latest way counts
 pub(crate) fn stop_all(w: &World, how: &str) -> Told {
     if how != "now" && how != "after" {
-        return refused("run-queue.sh stop-all now|after".into());
+        return refused("prw-dev run stop-all now|after".into());
     }
     if w.read(STOPPED).lines().any(|l| l.starts_with("ended ")) {
-        return lines(&["stopped already: run-queue.sh start starts everything".to_string()]);
+        return lines(&["stopped already: prw-dev run start starts everything".to_string()]);
     }
     let _ = std::fs::create_dir_all(w.dir());
     let _ = std::fs::write(w.state(STOPPED), format!("{} {how}\n", w.stamp()));
@@ -179,5 +179,5 @@ fn end_all(w: &World) {
         w.remove("tools-flight.json"); // the tools' In flight: nothing builds now
     }
     append(w, STOPPED, &format!("ended {}", stamp_of(&w.ends.now()))); // the wait can take minutes: the time now
-    say(w, "everything ended (stopped by you); Start (run-queue.sh start) starts it all again");
+    say(w, "everything ended (stopped by you); Start (prw-dev run start) starts it all again");
 }

@@ -1,4 +1,4 @@
-// `prw-dev run setup [part]...` (dev/setup.sh forwards here): this Mac ready to develop pr-watch from this clone (the
+// `prw-dev run setup [part]...`: this Mac ready to develop pr-watch from this clone (the
 // maintainer, 2026-10-13: "what if I clone the main repo, how do I continue work"). After `git clone`; again at any
 // time: it changes only what is missing or points elsewhere, and says what it did. Each part is a file here; the lines it
 // prints, their order and the exit codes (0 ready, 1 something still needed, 2 a wrong call) are the shell script's.
@@ -20,7 +20,7 @@ use std::process::{Command, Stdio};
 const PARTS: [(&str, &str); 13] = [
     ("work", "the work folders, together in pr-watch-work.noindex beside the clone (Spotlight skips a name ending in .noindex), pr-watch-work a link to it (PR_WATCH_WORK names another place), each a worktree of this clone at origin/main; and dev/queue, the worktree of the branch queue"),
     ("state", "dev/state/ given the defaults in dev/defaults/ (gate.json, sessions.json) where it has none; a Mac whose runner never ran also gets STOPPED, its runner waits for Start on the dev board"),
-    ("agent", "the LaunchAgent local.pr-watch-runner: at login run-queue.sh boot, which starts the runners unless you stopped them; this shell's PATH, so it finds node, tmux, gh and claude"),
+    ("agent", "the LaunchAgent local.pr-watch-runner: at login prw-dev run boot, which starts the runners unless you stopped them; this shell's PATH, so it finds node, tmux, gh and claude"),
     ("board", "the dev board: node 22.18 or newer, TypeScript's tsc, one link for each skill folder of dev/skills/, and the board's window built (board-window/, cargo)"),
     ("hooks", "the dev session's hooks in the clone's .claude/settings.local.json: the usage gate, the guard, the topic check, the session size reminder, the open topics, the settle mod, the open-choice check, and the runner's commands allowed"),
     ("memory", "Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory"),
@@ -87,7 +87,7 @@ pub fn home() -> PathBuf {
 }
 
 fn usage() {
-    println!("setup.sh [part]...  this Mac ready to develop pr-watch from this clone: every part below, or only those named");
+    println!("prw-dev run setup [part]...  this Mac ready to develop pr-watch from this clone: every part below, or only those named");
     for (name, words) in PARTS {
         println!("{name:<8} {words}");
     }
@@ -101,7 +101,7 @@ pub fn main(tools: &Path, parts: &[String]) -> i32 {
     };
     let repo = t.parent().map(Path::to_path_buf).unwrap_or_default();
     if !repo.join(".git").is_dir() {
-        println!("setup.sh: {} is not a clone's own folder (its .git is no folder): run it in the clone, not a worktree", repo.display());
+        println!("setup: {} is not a clone's own folder (its .git is no folder): run it in the clone, not a worktree", repo.display());
         return 2;
     }
     if parts.iter().any(|p| !PARTS.iter().any(|(name, _)| name == p)) {

@@ -1,4 +1,4 @@
-// `run-queue.sh queue-propose <lane> <id>`: the fold question for the item queue-add just wrote (queueadd.rs calls `main` in its own
+// `prw-dev run queue-propose <lane> <id>`: the fold question for the item queue-add just wrote (queueadd.rs calls `main` in its own
 // process, with the screen shared). One short Sonnet session reads the queued items of the lane that name the same files and answers
 // whether the new item folds with them: the fold command is printed for the maintainer's yes (queuedir fold). The add came first: with
 // no answer, a Pause or an overlap that cannot be read the item stays queued alone. Exit 0 always, also for an item that is not there.
@@ -22,7 +22,7 @@ pub const HELP: &str = "the fold question for an item queue-add just wrote: a sh
 
 /// What the fold question needs of the world
 pub trait ProposeWorld {
-    /// The lines of `run-queue.sh overlap <id>`: "<lane>/<id> (<title>): <files>"; none when it gave no answer
+    /// The lines of `prw-dev run overlap <id>`: "<lane>/<id> (<title>): <files>"; none when it gave no answer
     fn overlap(&mut self, id: &str) -> Vec<String>;
     /// The lane builds that item now
     fn building(&mut self, title: &str) -> bool;
@@ -74,7 +74,7 @@ pub fn propose(w: &mut dyn ProposeWorld, lane: &str, id: &str, text: &str) {
     let titles: Option<Vec<String>> = ids.iter().map(title_of).collect();
     match titles.filter(|_| ids.len() >= 2 && ids.contains(&id)) {
         Some(titles) => w.print(&format!(
-            "Fold proposed: {} with {}. Ask the maintainer yes or no. On a yes, run: run-queue.sh queuedir fold {lane} {} \"{}\" {}",
+            "Fold proposed: {} with {}. Ask the maintainer yes or no. On a yes, run: prw-dev run queuedir fold {lane} {} \"{}\" {}",
             &fold[3],
             titles.join("; "),
             &fold[1],

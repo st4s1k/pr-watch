@@ -93,7 +93,7 @@ pub fn board(s: &mut Setup) {
     let manifest = s.t.join("board-window/Cargo.toml");
     if !executable(&cargo) {
         s.say("window: no cargo yet");
-        s.need("dev/setup.sh rust, then dev/setup.sh board");
+        s.need("prw-dev run setup rust, then prw-dev run setup board");
     } else if quiet(Command::new(&cargo).args(["build", "--release", "--manifest-path"]).arg(&manifest)) {
         s.say("window: prw-dev built");
     } else {
@@ -108,7 +108,7 @@ pub fn githooks(s: &mut Setup) {
         Ok(said) => s.say(said),
         Err(said) => {
             s.say(said);
-            s.need("dev/setup.sh board, then dev/setup.sh githooks");
+            s.need("prw-dev run setup board, then prw-dev run setup githooks");
         }
     }
 }

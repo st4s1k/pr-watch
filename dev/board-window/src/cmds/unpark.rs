@@ -1,4 +1,4 @@
-// `run-queue.sh unpark <app|bugs|tests|tools|refactor> <title> [item file]` (it replaced node's unpark.mjs): a parked item back in
+// `prw-dev run unpark <app|bugs|tests|tools|refactor> <title> [item file]` (it replaced node's unpark.mjs): a parked item back in
 // its queue, as the board's Unpark does it. A pair (<id>.json) of dev/queue/parked/ moves back to its lane through queuedir (unpark),
 // whatever the lane. Another item file: its text goes back through queue-add (its place by the queue rule). Exit 1 with why when it
 // cannot.
@@ -19,7 +19,7 @@ fn fail(line: &str) -> i32 {
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     let (lane, title) = (args.first().map_or("", String::as_str), args.get(1).map_or("", String::as_str));
     if !(2..=3).contains(&args.len()) || !lanes().any(|(l, _)| l == lane) {
-        return fail(&format!("usage: run-queue.sh unpark {ARGS}"));
+        return fail(&format!("usage: prw-dev run unpark {ARGS}"));
     }
     let back = |name: &str| i32::from(queuedir::main(tools, &["unpark".to_string(), lane.to_string(), name.to_string()]) != 0);
     let file = args.get(2).map(String::as_str);

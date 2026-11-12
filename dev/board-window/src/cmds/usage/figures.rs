@@ -1,6 +1,6 @@
 // The usage figures for the devboard's Usage card and /progress (the item "The devboard's usage figures and its own eight
 // commands run in Rust", parts 4 and 5): the 5-hour window when the plan has one, the week, the pace, the gate's times and the builds' own use, as numbers.
-// They are what the second line of `run-queue.sh usage` said in words; here they are made from the week's reading (week.rs)
+// They are what the second line of `prw-dev run usage` said in words; here they are made from the week's reading (week.rs)
 // and the gate's look (look.rs), never read back from words. Printed by `prw-dev run usage --figures` as JSON of a Result,
 // kept whole in state/.progress-usage by slow.rs. A number it cannot make is never 0: no calibration is an Err with its reason.
 use super::look::{looked, r1, said};
@@ -112,10 +112,10 @@ pub fn figures(w: &World, now: i64) -> Result<Figures, String> {
 pub(super) fn figures_of(w: &World, now: i64, rows: &[Row]) -> Result<(Figures, f64, i64), String> {
     let g = Gate::read(w.json(&w.state("gate.json")).as_ref());
     let Some(r) = reading(w, now, rows) else {
-        return Err("no calibration: run-queue.sh usage --calibrate <week %> <5h %> <week reset ISO> <5h reset ISO>, from /usage".into());
+        return Err("no calibration: prw-dev run usage --calibrate <week %> <5h %> <week reset ISO> <5h reset ISO>, from /usage".into());
     };
     if !r.used.is_finite() || !r.week.is_finite() {
-        return Err("the calibration has 0 units in 1 % of the week: run-queue.sh usage --calibrate again".into());
+        return Err("the calibration has 0 units in 1 % of the week: prw-dev run usage --calibrate again".into());
     }
     let pace = looked(w, &g, rows, r.used, r.week_reset, now);
     if r.source == Source::Live && r.week >= 1.0 {

@@ -1,4 +1,4 @@
-// `run-queue.sh groom <verb> ...`: the queues kept in order by themselves (the maintainer, 2026-10-07: "you can even groom the queue"). The
+// `prw-dev run groom <verb> ...`: the queues kept in order by themselves (the maintainer, 2026-10-07: "you can even groom the queue"). The
 // twin of what runner/ts/tools/groom.mjs and groomsort.ts were; the order itself is reader/order.rs, the session groomrun.rs.
 //
 //   groom turn <folder> <queue|bugs> <title>   a runner started that item: its list's turn moves on past it (not for a pinned, an S docs
@@ -250,7 +250,7 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
         ("move", 5, _) if list => moved(q, word(1), word(2), word(3), word(4)),
         ("words", 4, _) if list => reworded(q, word(1), word(2), word(3)),
         ("summary", 2, Some(lists)) => said(format!("{}\n", summary(&object(&record_of(q)), lists))),
-        _ => failed(2, format!("usage: run-queue.sh groom {ARGS}")),
+        _ => failed(2, format!("usage: prw-dev run groom {ARGS}")),
     }
 }
 

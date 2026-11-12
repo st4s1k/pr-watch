@@ -96,7 +96,7 @@ pub(crate) fn restart(w: &World) -> Told {
     loop_again(w, HEALTH);
     let found: Vec<_> = runners().into_iter().filter(|r| w.tmux.has(r.0)).collect();
     if found.is_empty() {
-        return lines(&["no runner runs: run-queue.sh start starts them".to_string()]);
+        return lines(&["no runner runs: prw-dev run start starts them".to_string()]);
     }
     let stopped = |id: &str| held(&read(&w.dir()), w.there(STOPPED), id).held == "stopped" || old_names(Kind::Stopped, id, true).iter().any(|n| w.there(n)); // an old STOP file still counts
     let stays = |r: &(&str, &str)| stopped(r.1) && !w.there(&format!("{MARK}{}", r.0));

@@ -11,6 +11,7 @@
 // They were runner/ts/handcheck.ts, namecheck.ts and writingcheck.ts.
 use super::diff::Added;
 use super::Ran;
+use crate::bundle::PROGRAM;
 use crate::pictures::realwords::{said, Shown};
 use crate::reader::log::split_lines;
 use regex::Regex;
@@ -22,7 +23,7 @@ const HAND_RULES: &str = "ship-docs: this build sets the hand cursor (`cursor: p
 has the arrow (DECISIONS.md), and tests/test_native.py fails on the hand after the release. A link has the hand
 without it. Take these lines out, a mockup's `cursor: pointer` too, then run ship-docs again:
   ";
-const AGAIN: &str = "Draw it again with {TOOLS}/run-queue.sh side-by-side: --blur-built blurs the built half's words, and a word in
+const AGAIN: &str = "Draw it again with {TOOLS}/{PROGRAM} run side-by-side: --blur-built blurs the built half's words, and a word in
 the mockup half goes in {TOOLS}/pictures/neutral-words.local.txt (\"real = neutral\"), so it is swapped. Then run ship-docs
 again.";
 const CHECK: &str = "prw writing check";
@@ -63,7 +64,7 @@ pub fn name_refusal(pictures: &[String], shows: &mut dyn FnMut(&str) -> Result<V
         }
     }
     if shown_any {
-        told.push(AGAIN.replace("{TOOLS}", tools));
+        told.push(AGAIN.replace("{PROGRAM}", PROGRAM).replace("{TOOLS}", tools));
     }
     (!told.is_empty()).then(|| told.join("\n\n"))
 }

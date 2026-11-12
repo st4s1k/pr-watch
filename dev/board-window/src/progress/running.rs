@@ -89,7 +89,7 @@ struct Lane<'a> {
 /// inbox"); then its own lines. `by_you`: the board's Stop stopped everything
 fn lane(l: Lane, by_you: bool) -> Vec<String> {
     let mut state = match l.state {
-        "off" => "not running (start it with run-queue.sh start)".to_string(),
+        "off" => "not running (start it with prw-dev run start)".to_string(),
         "waiting" => "waiting for an item".to_string(),
         "stopping" => "stops after this item".to_string(),
         "restarting" => "restarts after this item".to_string(),
@@ -194,7 +194,7 @@ fn build(r: &Value, ex: &Extra, by_you: bool) -> Vec<String> {
     more.extend(not_applied(ex, ""));
     more.extend(ex.watchdog_since.iter().map(|l| format!("watchdog: {l}")));
     match &dog.running {
-        Ok(false) if !by_you => more.push("watchdog: not running (start it with run-queue.sh start)".into()),
+        Ok(false) if !by_you => more.push("watchdog: not running (start it with prw-dev run start)".into()),
         Err(why) => more.push(format!("unknown watchdog: {why}")),
         _ => {}
     }

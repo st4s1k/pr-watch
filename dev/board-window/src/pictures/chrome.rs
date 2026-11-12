@@ -19,7 +19,7 @@ fn program() -> PathBuf {
 
 /// CHROME set to the headless shell when it is there to run, for every command and all it starts: the branded Chrome,
 /// started and killed many times an hour, left a half-copied GoogleUpdater that macOS refused ("Not Opened" popups,
-/// 2026-10-07). run-queue.sh did this before each command
+/// 2026-10-07). The shell runner did this before each command
 pub fn export() {
     use std::os::unix::fs::PermissionsExt;
     let shell = own();

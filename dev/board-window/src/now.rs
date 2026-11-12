@@ -43,7 +43,7 @@ pub fn gate(read: &mut Value, change: impl FnOnce(&mut Gate)) {
     }
 }
 
-/// Changes `read` as the run-queue.sh call `args` will; the read before when something changed
+/// Changes `read` as the `prw-dev run` call `args` will; the read before when something changed
 pub fn apply(read: &mut Value, args: &[String]) -> Option<Value> {
     let before = read.clone();
     let word = |i: usize| args.get(i).map(String::as_str).unwrap_or("");

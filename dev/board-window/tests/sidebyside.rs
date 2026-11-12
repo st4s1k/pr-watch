@@ -1,4 +1,4 @@
-// run-queue.sh side-by-side in Rust (cmds/sidebyside.rs): the finished picture is refused while its built half shows a real
+// prw-dev run side-by-side in Rust (cmds/sidebyside.rs): the finished picture is refused while its built half shows a real
 // word, naming it, and nothing is written; --blur-built blurs it; a failed shot keeps the earlier picture and leaves no file.
 // And the names guard's pattern and swap, which Rust's regex engine reads, not node's. Chrome and the Swift tools are made up
 // here: nothing is shot or read for real.

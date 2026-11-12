@@ -32,7 +32,7 @@ How to build, commit, push and release: WORK.md's Rules for building.
 
 ## When you may take an item
 
-- Only while `./dev/run-queue.sh status` says every runner is stopped and `dev/state/.ship.lock` does not exist. Check
+- Only while `./dev/board-window/target/release/prw-dev run status` says every runner is stopped and `dev/state/.ship.lock` does not exist. Check
   before each item and before each push. If one starts, finish or drop your commit and stop.
 - Or an item the maintainer names to you.
 - One item at a time, the first by the queue's order unless named. Queues: files in `dev/queue/{app,bugs,tests,tools}/`

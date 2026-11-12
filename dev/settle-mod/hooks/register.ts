@@ -38,7 +38,7 @@ export function register(on: On) {
       const out = await $.process.run([`${tools}/board-window/target/release/prw-dev`, 'topics', 'list', tools, ...(String(e.args ?? '').trim() === 'open' ? ['open'] : [])])
       return { text: out.stdout.trim() }
     } catch {
-      return { text: 'topics: prw-dev is not built (run dev/setup.sh board)' }
+      return { text: 'topics: prw-dev is not built (run cargo build --release --manifest-path dev/board-window/Cargo.toml)' }
     }
   })
 

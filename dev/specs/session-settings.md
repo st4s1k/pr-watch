@@ -34,7 +34,7 @@ running session runs on.
 - On Antigravity the grooms and the docs sweep run on Gemini 3.8 Flash at their effort, everything else on the Claude
   model of the settings (the maintainer, 2026-10-31: "Grooms and docs on Gemini Flash"). Each has its own refusal wait
   (state/antigravity-until, state/antigravity-gemini-until).
-- The board writes state/sessions.json, press by press, through `run-queue.sh set-setting` (one writer, under a lock) ({"": {model, effort, workflows}, "bugs": {...}, "tools": {...}}); the runner
+- The board writes state/sessions.json, press by press, through `prw-dev run set-setting` (one writer, under a lock) ({"": {model, effort, workflows}, "bugs": {...}, "tools": {...}}); the runner
   reads it before each session it starts (build, fix, rebase, doctor, triage by its lane; the tools runner its builds
   and fixes, `settings.py tools`) and passes --model and --effort (none for default); a session already running keeps
   its settings.
@@ -48,13 +48,13 @@ running session runs on.
 Each part is a button that moves it to its next value (a dropdown's drawn width in the terminal cannot be measured to
 fit the line, the board's rule); the lines sit right under the board's top. `runner/settings.py` reads the file for
 `session()`; a bad or missing value is the default. The errors loop's triage and the watchdog's doctors take the
-runner's line. Live at the runner's next restart (session() is in run-queue.sh); the board at /reload-plugins.
+runner's line. Live at the runner's next restart (session() is in the runner); the board at /reload-plugins.
 "default" says which model it is (the maintainer: "devboard default should mention which default"): "default (Opus
 5.5)", from the model the lane's latest session on the default ran on (live.py keeps it from Claude Code's init event
 in <answer>.model), else Claude Code's own setting (ANTHROPIC_MODEL in settings.json's env or the environment, else
 its "model"), else "default (not known yet)".
 
-Then 2026-11-11: the settings tool runs in Rust. `run-queue.sh settings` is `prw-dev run settings`, in
+Then 2026-11-11: the settings tool runs in Rust: `prw-dev run settings`, in
 `board-window/src/session/settingsline.rs`. A session reads its line there as it starts (`board-window/src/session/world.rs`).
 Its tests are `board-window/tests/settingsline.rs`.
 

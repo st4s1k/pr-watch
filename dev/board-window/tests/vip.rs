@@ -107,8 +107,8 @@ fn no_item_two_hits_or_a_wrong_lane_write_nothing() {
     let off = unvip(&w.q, &["queue", "First"]);
     assert_eq!((off.0, off.1.as_str()), (2, "\"First item.\" is not VIP\n"));
     let short = vip(&w.q, &["queue"]);
-    assert_eq!((short.0, short.2.as_str()), (2, "usage: run-queue.sh vip <queue|bugs|testfix|tools|refactor> <item name or title start>\n"));
-    assert_eq!(unvip(&w.q, &[]).2, "usage: run-queue.sh unvip <queue|bugs|testfix|tools|refactor> <item name or title start>\n");
+    assert_eq!((short.0, short.2.as_str()), (2, "usage: prw-dev run vip <queue|bugs|testfix|tools|refactor> <item name or title start>\n"));
+    assert_eq!(unvip(&w.q, &[]).2, "usage: prw-dev run unvip <queue|bugs|testfix|tools|refactor> <item name or title start>\n");
     assert!(!w.q.tools.join("state/vip-queue.json").exists());
     assert_eq!(log(&w.q), "");
     fs::create_dir(w.q.tools.join("state/vip-queue.json")).unwrap(); // the marks cannot be written: nothing is said to be marked

@@ -1,4 +1,4 @@
-// The tools item in flight's writer (run-queue.sh tools-flight, cmds/toolsflight.rs): an item named by its start takes its title,
+// The tools item in flight's writer (prw-dev run tools-flight, cmds/toolsflight.rs): an item named by its start takes its title,
 // size and kind from the queue folder's files, each stage keeps when it began, who builds it is kept, a link and a failed check
 // only by the call that names them. The window's reading of it: tests/toolsflight.rs. Made-up item files in a temp folder.
 use prw_dev::cmds::toolsflight;

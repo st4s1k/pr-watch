@@ -1,6 +1,6 @@
 // The groom session (the maintainer, 2026-10-07: "you can even groom the queue"; then, 2026-10-19, once a day was too slow: groom each
 // time an item is added). After a pass applies items, one short session looks at the lists: it drops what it proves shipped or
-// duplicated and decides the rest itself (run-queue.sh groom drop, move and words; state/groom.json). Two scopes: the queues (PR
+// duplicated and decides the rest itself (prw-dev run groom drop, move and words; state/groom.json). Two scopes: the queues (PR
 // Watch's Queue, Bugs and Refactor lane; their runners share one) and the tools' queue (the tools runner's own). A groom's drops start
 // no groom: only an add does. What was added waits in a wants file until a session takes it; a lock keeps one session per scope, and
 // the one that holds it runs what was added meanwhile. The twin of what runner/ts/groom.ts and groomworld.mjs were: `groom_on`,
@@ -11,6 +11,7 @@
 use super::files::{age_of, alive};
 use super::told::{printed, survived};
 use super::{groom, groomcheck};
+use crate::bundle::PROGRAM;
 use crate::devchat::NAME as DEV;
 use crate::queue::Queue;
 use crate::session::cmd::start;
@@ -100,8 +101,8 @@ pub fn fold_rules(t: &str, repo: &str, scope: &str) -> String {
     let drop = if tools { "tools" } else { "<queue|bugs|refactor>" };
     let inbox = if tools { "." } else { " (a part still pending in the inbox: delete its file instead)." };
     let how = format!(
-        "To fold: put the merged item in a file and run {t}/run-queue.sh queue-add <name> <file> {lane} --force, then for each part still queued \
-{t}/run-queue.sh groom drop {drop} \"<part title start>\" \"folded into <the merged title>\"{inbox}"
+        "To fold: put the merged item in a file and run {t}/{PROGRAM} run queue-add <name> <file> {lane} --force, then for each part still queued \
+{t}/{PROGRAM} run groom drop {drop} \"<part title start>\" \"folded into <the merged title>\"{inbox}"
     );
     format!(
         "Then carry out these rules yourself. \
@@ -111,7 +112,7 @@ parts, or a new wave; L and XL stay alone. \
 (c) a pin that puts a refactor ahead of an unpinned fix, bug or visible item is moved: pin the chain's head \
 right after the last such item (Pinned: right after \"<title>\"). \
 (d) an item's kind follows the Kinds line in {repo}/WORK.md's Rules for building; a wrong kind you fix yourself \
-({t}/run-queue.sh groom words: the item's text with the right kind). \
+({t}/{PROGRAM} run groom words: the item's text with the right kind). \
 {how} The merged item keeps every part's facts and every maintainer line (Confirmed, Spec, Pinned, Placed) and \
 the oldest \
 part's Queued: line. \
@@ -128,7 +129,7 @@ pub fn groom_prompt(t: &str, repo: &str, scope: &str, added: &[String]) -> Strin
     let list = if scope == "tools" { "tools" } else { "<queue|bugs|refactor>" };
     let moves = format!(
         "A later or parked item whose reason is gone (an item done, an empty lane, a decision hold that ended) goes \
-back: {t}/run-queue.sh groom move {list} \"<title start>\" queued \"<why>\"; a queued item that disagrees with a decision \
+back: {t}/{PROGRAM} run groom move {list} \"<title start>\" queued \"<why>\"; a queued item that disagrees with a decision \
 and is still valuable goes to later: ... later \"<why>\". Order only with a need, a pin or \"Placed: last\". "
     );
     let keep = format!(
@@ -137,9 +138,9 @@ and for a kind or a rule above, never touch code, commit or push."
     );
     let folds = fold_rules(t, repo, scope);
     let overlap = format!(
-        "For each new item run {t}/run-queue.sh overlap \"<title start>\". It names the items that mention the same files: \
+        "For each new item run {t}/{PROGRAM} run overlap \"<title start>\". It names the items that mention the same files: \
 fold two items only when both change the same code (the same function, command or screen part) for the same goal, or ask the same thing. \
-A file both only name is no reason to fold: run-queue.sh, README, DECISIONS, CHANGELOG, or a mod.rs, lib.rs or main.rs list. \
+A file both only name is no reason to fold: README, DECISIONS, CHANGELOG, or a mod.rs, lib.rs or main.rs list. \
 Items linked by Needs stay apart. "
     );
     if scope == "tools" {
@@ -151,7 +152,7 @@ Check every item against {t}/README.md and {t}/specs/, \
 and each new item against every other item. Shipped (what it asks is on main already: its code and tests, \
 git -C {t} log and the files in {t}) or duplicated (another item asks the same; keep the one with the \
 maintainer's words or the fuller spec), and proven: \
-{t}/run-queue.sh groom drop tools \"<title start>\" \"<the proof in a few words: the commit or the other item>\". \
+{t}/{PROGRAM} run groom drop tools \"<title start>\" \"<the proof in a few words: the commit or the other item>\". \
 {folds} {keep} {END}"
         );
     }
@@ -167,7 +168,7 @@ origin/main:DECISIONS.md, its lines starting \"- **\") and the newest decisions 
 origin/main -- DECISIONS.md), and each new item against every other item. Shipped (what it asks is on main \
 already: its code and tests, CHANGELOG.md, a release; git -C {repo} log --oneline -300, grep the code) \
 or duplicated (another item asks the same; keep the one with the maintainer's words or the fuller spec), and \
-proven: {t}/run-queue.sh groom drop <queue|bugs|refactor> \"<title start>\" \"<the proof in a few words: the commit, \
+proven: {t}/{PROGRAM} run groom drop <queue|bugs|refactor> \"<title start>\" \"<the proof in a few words: the commit, \
 the release or the other item>\". {folds} {keep} {END}"
     )
 }

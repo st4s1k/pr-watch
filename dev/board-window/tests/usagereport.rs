@@ -57,7 +57,7 @@ fn no_calibration_says_how_to_calibrate() {
     let c = Case::new("report-none");
     c.log("x", "s", &[(now() - HOUR, 1e6)]);
     let lines = c.report(none);
-    assert!(lines[1].starts_with("  (no calibration: run-queue.sh usage --calibrate "), "{}", lines[1]);
+    assert!(lines[1].starts_with("  (no calibration: prw-dev run usage --calibrate "), "{}", lines[1]);
     assert!(!lines.iter().any(|l| l.starts_with("builds ")), "no builds line without a week");
 }
 

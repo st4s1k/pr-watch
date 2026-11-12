@@ -1,4 +1,4 @@
-// A mockup page with neutral names, for the pictures that go into PR Watch's tracked files (run-queue.sh side-by-side). PR
+// A mockup page with neutral names, for the pictures that go into PR Watch's tracked files (prw-dev run side-by-side). PR
 // Watch's rule: no personal or company strings in tracked files; mockups show real ticket keys, repos and teammates' names
 // (found 2026-10-13: parts 1 to 4 of "My PRs' opened card ..." put them in tests/looks/). Swapped in the page's text and in a
 // field's shown value, never in its tags, styles or scripts:

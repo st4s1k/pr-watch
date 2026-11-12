@@ -111,9 +111,9 @@ fn usage_figures_that_are_not_there_or_say_nothing_are_red_not_0() {
     let mut made = json!({});
     overlay(&mut Kept::default(), t.path(), &mut made);
     assert!(made["unread"].as_array().unwrap().iter().any(|l| l.as_str().unwrap().starts_with("Usage: state/.progress-usage")), "{:?}", made["unread"]);
-    t.file("state/.progress-usage", r#"{"Err":"no calibration: run-queue.sh usage --calibrate <week %> ..."}"#);
+    t.file("state/.progress-usage", r#"{"Err":"no calibration: prw-dev run usage --calibrate <week %> ..."}"#);
     let u = read(&t);
-    assert_eq!(u.line.as_ref().unwrap_err(), "no calibration: run-queue.sh usage --calibrate <week %> ...", "the reason comes through the file");
+    assert_eq!(u.line.as_ref().unwrap_err(), "no calibration: prw-dev run usage --calibrate <week %> ...", "the reason comes through the file");
 }
 
 #[test]

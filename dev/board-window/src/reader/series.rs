@@ -1,4 +1,4 @@
-// The week hour by hour (the read in Rust, part 12): state/.progress-series, the answer of `run-queue.sh usage --series` that
+// The week hour by hour (the read in Rust, part 12): state/.progress-series, the answer of `prw-dev run usage --series` that
 // slow.rs keeps whole. Its points (x in % of the week's time, y in % of the week used), where the pace line starts and where
 // the week's last 12 h open, the seven day names, the week's start, and the builds' and PR Watch's own courses. Checked as
 // devboard/hooks/reader/usage.ts seriesOf() checked it; one that fails the check is an error with its reason, never an empty week.

@@ -263,7 +263,7 @@ fn paths_are_tidied_and_nothing_drifted_says_so() {
     assert_eq!(sweep(&w, &["queue"]), format!("2 queued: {CARDS_PAGE}, README.md"));
     assert_eq!(only(&w, "app").matches("Re-shoot docs/using/dashboard.png").count(), 1);
     let (code, _, err) = docsweep::run_on(&w.q, &["drift".to_string(), "README.md".to_string()]);
-    assert!(code == 1 && err.starts_with("usage: run-queue.sh docsweep begin | drift "), "{code} {err}");
+    assert!(code == 1 && err.starts_with("usage: prw-dev run docsweep begin | drift "), "{code} {err}");
 }
 
 #[test]
@@ -356,8 +356,8 @@ fn a_day_after_the_last_sweep_runs_one_session_then_queues() {
         "plugins/ticketboard/README.md",
         "dev/specs/devboard.md",
         "dev/runner/charter.md",
-        "/t/run-queue.sh docsweep drift <page> \"<what it still says, a few words>\" \"<what is true now",
-        "/t/run-queue.sh docsweep picture <page> ",
+        "/t/board-window/target/release/prw-dev run docsweep drift <page> \"<what it still says, a few words>\" \"<what is true now",
+        "/t/board-window/target/release/prw-dev run docsweep picture <page> ",
         "never edit a file, commit, push or queue",
     ] {
         assert!(task.contains(words), "{words}");

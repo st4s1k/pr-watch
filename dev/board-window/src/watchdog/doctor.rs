@@ -6,6 +6,7 @@
 // did>". Pure: the world comes in. Twin of runner/ts/doctor.ts, which is gone.
 use super::lanes::Lane;
 use super::WatchWorld;
+use crate::bundle::PROGRAM;
 use crate::reader::doctors::{recent_tries, tries_in, MOST};
 use crate::session::ends::{no_reset, LIMIT_WAIT};
 
@@ -51,19 +52,19 @@ pub fn doctor_prompt(t: &str, log: &str, said: &str, tail: &[String]) -> String 
         "Trouble in pr-watch's development flow: {said}. The log ({log}), its last 40 lines:\n{}\n\nYou are a fresh pr-watch \
          session started by the runners' watchdog. Nobody is watching: the maintainer wants the flow to go on by itself \
          (\"I want to be out of the loop if possible\"; charter.md above). Read \
-         {t}/README.md, {t}/run-queue.sh (its commands run in Rust: {t}/board-window/src/) and WORK.md's Rules for building, \
+         {t}/README.md, the commands' code ({t}/board-window/src/) and WORK.md's Rules for building, \
          then find why and settle it the way the maintainer would. You may: end a hung process (kill <pid>); rebase a \
          built commit onto main in ../pr-watch-work/fix (keep both sides' intent; where both changed the same words for the \
          same reason keep main's; CHANGELOG.md: the item's '### ' section under '## Unreleased'); run tests only in \
          ../pr-watch-work/fix (TEST_JOBS=4, foreground; ../pr-watch-work/test belongs to the tests job, which tests each \
          release by itself); fix the item's code or a test in ../pr-watch-work/fix and amend; ship a commit whose scripts \
-         parse with '{t}/run-queue.sh push <sha>' (the tests job tests its release); take an item out of the queue with \
-         '{t}/run-queue.sh park <sha or -> <why> [title]' when it cannot be settled tonight. A test that fails in the \
+         parse with '{t}/{PROGRAM} run push <sha>' (the tests job tests its release); take an item out of the queue with \
+         '{t}/{PROGRAM} run park <sha or -> <why> [title]' when it cannot be settled tonight. A test that fails in the \
          suite but passes 3 of 3 alone is a flake: it does not block, name it. Fix the cause where it lies, so it fixes \
          itself next time: a fault in PR Watch's scripts as an S · bug item for the bug runner (its text in \
          {t}/sessions/doctor-<name>.item: its bold title, then *(S · bug)*, then what went wrong; then run \
-         {t}/run-queue.sh queue-add --force doctor-<name> {t}/sessions/doctor-<name>.item); a fault in the tools (the \
-         runners, the watchdog, the dev board) as a tools item the same way, with --lane tools ({t}/run-queue.sh queue-add \
+         {t}/{PROGRAM} run queue-add --force doctor-<name> {t}/sessions/doctor-<name>.item); a fault in the tools (the \
+         runners, the watchdog, the dev board) as a tools item the same way, with --lane tools ({t}/{PROGRAM} run queue-add \
          --force --lane tools doctor-<name> {t}/sessions/doctor-<name>.item: its bold title first, then *(S · bug)*, then \
          what went wrong; it lands in the tools' queue folder at its place by the rule; never edit WORK.md yourself). Never edit the \
          tools' scripts yourself, never push to main any other way, never force-push, never touch the installed app, \

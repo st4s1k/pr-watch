@@ -20,7 +20,7 @@ pub(crate) struct LockFile {
     pub(crate) offline: bool,
 }
 
-/// The file's text as read: none when there is none, it is no JSON or it holds no lock (run-queue.sh status says it so)
+/// The file's text as read: none when there is none, it is no JSON or it holds no lock (prw-dev run status says it so)
 pub(crate) fn file(text: &str) -> Option<LockFile> {
     serde_json::from_str::<Option<LockFile>>(text).ok().flatten()
 }

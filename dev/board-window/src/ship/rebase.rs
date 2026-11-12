@@ -1,4 +1,4 @@
-// An item moved onto a main that moved (it was runner/ts/rebase.ts, and before that run-queue.sh's rebase_fix and the two
+// An item moved onto a main that moved (it was runner/ts/rebase.ts, and before that the shell runner's rebase_fix and the two
 // replays that called it: the push's over a release or the other runner's item, the loop's onto the item before after a fix):
 // git's rebase, with the merge drivers (CHANGELOG.md, WORK.md, the test ratchet) and the docs pictures settled; any other clash
 // gets one short session in the fix folder. A session the network or the API dropped: the same rebase again later, never a stop

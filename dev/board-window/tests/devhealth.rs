@@ -1,4 +1,4 @@
-// run-queue.sh health (src/control/health.rs) on made-up facts: a fine world is green; each rule gives its line for one mismatch and
+// prw-dev run health (src/control/health.rs) on made-up facts: a fine world is green; each rule gives its line for one mismatch and
 // nothing when the facts agree; not green exits 1 and the JSON and the text agree. No live state, no tmux.
 use jiff::civil::date;
 use jiff::tz::TimeZone;

@@ -33,9 +33,10 @@ fn pressed(app: &App, press: impl FnOnce(&mut Ctx) -> (bool, Value)) -> Response
     (code, Json(body)).into_response()
 }
 
-pub fn run(app: &App, request: &Value) -> Response {
+/// Rebase now on the PRs of `keys`; with `ask`, only what it would do.
+pub fn run(app: &App, keys: &[&str], ask: bool) -> Response {
     pressed(app, |ctx| {
-        prw_rebase::now::press(ctx, &app.shared.state_dir, request)
+        prw_rebase::now::press(ctx, &app.shared.state_dir, keys, ask)
     })
 }
 

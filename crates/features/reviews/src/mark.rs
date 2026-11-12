@@ -5,16 +5,14 @@ use prw_core::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::keep;
-use prw_core::settings;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{PrItem, DETAIL};
 use prw_pr::request::PullRequest;
-use serde_json::Value;
 
 use crate::closes;
-use crate::press::{no, said, Said};
+use crate::press::{named, no, said, Said};
 
 /// The item move each mark makes.
 fn event_of(mark: &str) -> Option<ItemEvent> {
@@ -28,18 +26,19 @@ fn event_of(mark: &str) -> Option<ItemEvent> {
     }
 }
 
-pub fn finding(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
-    let name = request["repo"].as_str().unwrap_or_default();
-    let number = request["pr"].as_u64().unwrap_or_default();
-    let id = request["id"].as_str().unwrap_or_default();
-    let mark = request["mark"].as_str().unwrap_or_default();
-    if settings::repo(state_dir, name).is_none() || number == 0 {
-        return no("which PR?");
-    }
-    let (key, toast) = (
-        PrKey::new(name, number).to_string(),
-        format!("{name} #{number}"),
-    );
+/// Your mark on finding `id` of `pr`, a PR of yours, and `why` you say so. An empty mark opens the finding again.
+pub fn finding(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    pr: &PrKey,
+    id: &str,
+    mark: &str,
+    why: &str,
+) -> Said {
+    let (key, toast) = match named(state_dir, pr) {
+        Ok(named) => named,
+        Err(said) => return said,
+    };
     let yours =
         PullRequest::is_open_at(ctx, &key) && ctx.picture(&key).is_ok_and(|picture| picture.mine);
     if !yours {
@@ -54,7 +53,6 @@ pub fn finding(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     if let Err(why) = PrItem::of(&key, id).advance(ctx, event, Who::You, "") {
         return no(format!("{toast}: {}", why.line));
     }
-    let why = request["why"].as_str().unwrap_or_default();
     let kept = match (mark.strip_prefix("pick:"), why) {
         (Some(side), _) => keep::note_put(ctx.conn, "picked", &format!("{key}/{id}"), side),
         (None, "") => Ok(()),

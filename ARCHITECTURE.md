@@ -56,7 +56,7 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 | session kind | `Kind` (today `core::session::frame`) | core | text matches, see `owners.json` | kind-in-core |
 | PR key | `PrKey` | core | 6 functions that take `repo, number` as a pair and use only the number with a repo: `checkouts::clone_fetch_pr`, `reread` (2), `oldguard::tidy`, `ask::request`, `changes::pr` | none queued |
 | PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`) | pr | not counted | pull-request-everywhere |
-| action | `Action`, with its words in `Word`; the page's `Button`, with its words in `ButtonWord` | core | a press's owner reads its fields from the request as text; `serve/src/quit.rs` matches the header's five words | action-enum, part 6 of 7 built |
+| action | `Action`, with its words in `Word`; the page's `Button`, with its words in `ButtonWord` | core | a finding's mark and the busy question's answer stay text in their `Button` | none queued |
 | root | `App` (today `serve`) | prw | none | app-root |
 
 Two tests hold the counts and only let them fall: `code_shape.rs` (loose functions, collection aliases, tuple arguments, per

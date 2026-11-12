@@ -17,7 +17,6 @@ use prw_pr::request::PullRequest;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
 use prw_sessions::owner;
-use serde_json::Value;
 
 const FAILED_ON_MAIN: &str =
     "[.check_runs[] | select(.conclusion == \"failure\" or .conclusion == \"timed_out\")] | length";
@@ -111,18 +110,10 @@ pub fn rerun(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
-/// Re-run on a failing check's row (`repo`, `pr`, `check`): `gh run rerun <run> --failed` for the check's Actions run,
-/// on a PR of yours. `(ok, message)` in the toast's words.
-pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (bool, String) {
-    let (name, number) = (
-        request["repo"].as_str().unwrap_or_default(),
-        request["pr"].as_u64().unwrap_or_default(),
-    );
-    let key = PrKey::new(name, number).to_string();
-    let (toast, check) = (
-        format!("{name} #{number}"),
-        request["check"].as_str().unwrap_or_default(),
-    );
+/// Re-run on the row of the failing `check` of `pr`: `gh run rerun <run> --failed` for the check's Actions run, on a
+/// PR of yours. `(ok, message)` in the toast's words.
+pub fn press(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, check: &str) -> (bool, String) {
+    let (key, toast) = (pr.to_string(), pr.shown());
     let picture = match ctx.picture(&key) {
         Ok(picture) if picture.mine && red(&picture) => picture,
         _ => {

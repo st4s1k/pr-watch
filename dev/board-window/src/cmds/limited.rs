@@ -1,5 +1,6 @@
-// A command run under a time limit, for the checks a build runs (sonarcheck.rs, linuxtest.rs): what it says goes to one
-// temp file, it is looked at every 200 ms, and at the limit or at the caller's stop it is ended the caller's way.
+// A command run under a time limit, for the checks a build runs (sonarcheck.rs, linuxtest.rs) and the finder pass's clippy
+// (refactorfind.rs): what it says goes to one temp file, it is looked at every 200 ms, and at the limit or at the caller's
+// stop it is ended the caller's way.
 use std::fs::{self, File};
 use std::os::unix::process::ExitStatusExt;
 use std::process::{Child, Command};

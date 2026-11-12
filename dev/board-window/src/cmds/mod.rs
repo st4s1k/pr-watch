@@ -15,6 +15,7 @@
 // `gate-ask` (loops/gate.rs, the tenth) is a runner's ask at the usage gate: every loop calls it in its own process.
 // `loop` (loops/, the eleventh) is the loop of LANE's runner: the feature, bug, tests and Refactor runners' build loop, or the tools runner's.
 // `sonar-check` (sonarcheck.rs) and `linux-test` (linuxtest.rs), the two checks a build session runs, run here whole (part 7, the first slice).
+// `systems-day` (systemsday.rs, its run on the copy: systemsrun.rs) and `refactor-find` (refactorfind.rs), the two daily jobs the watchdog starts, run here whole (the second slice).
 // Any other command is run-queue.sh's, which node runs.
 pub mod buildcost;
 pub mod devsetup;
@@ -39,6 +40,7 @@ pub mod partbuilt;
 pub mod queueadd;
 pub mod queuepropose;
 pub mod queuedir;
+pub mod refactorfind;
 pub mod restart;
 pub mod screenguard;
 pub mod setsetting;
@@ -49,6 +51,8 @@ pub mod sonar;
 pub mod sonarcheck;
 pub mod sonarscan;
 pub mod switches;
+pub mod systemsday;
+pub mod systemsrun;
 pub mod targetsweep;
 pub mod testsweep;
 pub mod told;
@@ -76,6 +80,8 @@ const HELP: &[(&str, &str, &str)] = &[
     ("sonar-rescan", "[--quiet] [--project <key>] [--dir <path>] [--only <a,b>]", "scans origin/main (or a folder) into the local SonarQube and prints the open Reliability, Security and Maintainability counts and the gate; --quiet: the scan only; exit 3: Docker or the server is down, 1: the scan failed."),
     ("sonar-check", "<worktree>", "the SonarQube look of a build, on its worktree: one line per new issue, then a last line that starts with Sonar:.\nAlways exit 0."),
     ("linux-test", "<worktree>", "cargo test of the folder's Rust workspace on Linux in one named Docker container (prw-linux-test-<lane>), always removed: at the end, on a failure, past its limit, or when this command is stopped.\nLast line: Linux: green, fails, timed out or skipped. Exit 0 green, 1 not."),
+    ("systems-day", "", "the three systems' daily run on main's head, when it changed crates/ since the last one: a system that fails is a\nline in the log and a devboard notification (and a fix item in the Bugs lane when QUEUE_FIX_ITEMS in cmds/systemsday.rs is on),\none that is silent a line in the log. The watchdog starts it once a day, in tmux pr-watch-systems."),
+    ("refactor-find", "", "the Refactor lane's finder pass: with no Refactor item queued, the worst measures (clippy pedantic lints, biggest files) become up to 3 items, each with its gain as a number.\nThe watchdog starts it once a day, in tmux pr-watch-finder."),
     ("git-hooks", "", "the git hooks installed: dev-git-hook linked as commit-msg, pre-commit, pre-push and post-merge in state/git-hooks, and core.hooksPath set to that folder (dev/setup.sh githooks)."),
     ("side-by-side", "<built.png> <mockup.png> --out <picture.png>", "the built part next to its accepted mockup, in one picture (-h lists every option)."),
     ("setup", "[part]...", "this Mac ready to develop from this clone (dev/setup.sh forwards here): the parts work, state, agent, board, hooks, memory, githooks, rust, mirror, sonar, ci, macos, check, or only those named; changes only what is missing, says what it did; exit 0 ready, 1 something still needed, 2 a wrong call."),
@@ -229,6 +235,8 @@ pub fn main(args: &[String]) -> i32 {
         "sonar-up" | "sonar-rescan" => return sonar::main(&tools, args), // they exit 3 when the server cannot be up, which `run` cannot
         "sonar-check" => return sonarcheck::main(&tools, &args[1..]), // 0 whatever it found (a check that cannot run says skipped), 2 a wrong call
         "linux-test" => return linuxtest::main(&tools, &args[1..]), // 0 green, 1 not
+        "systems-day" => return systemsday::main(&tools), // always 0: queue.log says what it found
+        "refactor-find" => return refactorfind::main(&tools), // always 0 too
         "setup" => return devsetup::main(&tools, &args[1..]), // it exits 1 when this Mac still needs something, and 2 on a wrong call
         "release-mirror" => return devsetup::mirror::main(&tools),
         "session-size-reminder" => return sizereminder::main(&tools), // a hook: it never blocks, exit 0

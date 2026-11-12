@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### One empty answer from Jira no longer costs your reviewed PRs two full reviews
+- **Fixed** A reviewed PR of yours keeps its review when Jira answers one check with no tickets. Before, every such
+  PR with a story's decisions got two full reviews of the same head.
+- **Fixed** An answer from Jira with no tickets, after a read that had some, is a failed read. My tickets keeps the
+  list and says "Jira did not answer". An answer cut off, or with no list of issues, fails the same way.
+- **Fixed** A review marks a change of decisions only against the same story. A subtask whose story is not in the
+  read marks nothing.
+- **Fixed** A new decision at a head already reviewed starts a recheck, not "the first private review". The pass
+  keeps the criteria table and the earlier findings.
+
 ## v1.367.2 · 2026-11-12
 
 ### The page's buttons are written once in the code

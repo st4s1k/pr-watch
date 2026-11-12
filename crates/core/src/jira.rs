@@ -172,7 +172,16 @@ impl Jira {
             line: format!("no answer from {}: {}", self.site, short(&why.to_string())),
         })?;
         let code = sent.status().as_u16();
-        let body = sent.bytes().map(|bytes| bytes.to_vec()).unwrap_or_default();
+        // an answer cut off before its end is no answer: an empty body would read as "nothing found"
+        let body = sent.bytes().map_err(|why| Fail::Failed {
+            status: Some(code),
+            line: format!(
+                "the answer from {} was cut off: {}",
+                self.site,
+                short(&why.to_string())
+            ),
+        })?;
+        let body = body.to_vec();
         if (200..300).contains(&code) {
             return Ok(body);
         }

@@ -5860,6 +5860,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   at point 5, and a question for the architect on My tickets, settled by its answer. `dashboard_bytes` raised by
   the heads-up line. Why: the maintainer, 2026-10-19: "merge Decisions into item 10", then "yes, queue it with that
   rule".
+  Then (2026-11-12, a bug): the decisions' print names its story, and a check compares only prints of the same story;
+  a ticket whose story the kept read no longer names marks nothing. A change of the decisions alone keeps the head
+  reviewed: its pass is "a recheck at 5d58aba, the head reviewed before", with the criteria table and the earlier
+  findings, never a first review. A read of Jira with no tickets, after one that had some, is a failed read and keeps
+  the tickets. Why: one empty answer from Jira made each subtask its own story, so two reviewed PRs each got two full
+  reviews of the same head.
 - **The dev side is TypeScript, except the dev board's window (Rust, egui); PR Watch moves to Rust. New dev work is
   TypeScript from the start.** Everything under `dev/` (the runner, the dev board, its readers and tools) is TypeScript;
   PR Watch itself (`bin/`, `dashboard/`, `skills/`) stays Python and plain JS (ships with nothing to install). A queued

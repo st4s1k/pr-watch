@@ -15,7 +15,8 @@ pub struct Seen {
 
 /// A fake Jira: an HTTP server on a free local port answering each `METHOD /path` with its canned body (404 for any
 /// other), and keeping every request with its body. A route listed again is the next answer for it (the last one
-/// repeats), so a status can change after a move. A body of "" answers 204; one that starts with a status code and a
+/// repeats), so a status can change after a move. A route that ends ` ~words` answers only the requests whose body
+/// holds those words (one search among several). A body of "" answers 204; one that starts with a status code and a
 /// space (`401 {...}`) answers with that status. Stopped when dropped.
 pub struct FakeJira {
     pub url: String,
@@ -115,22 +116,33 @@ fn with_status(body: &str) -> (String, &str) {
     }
 }
 
-fn answer(mut stream: TcpStream, routes: &[(String, String)], seen: &Mutex<Vec<Seen>>) {
-    let Some(request) = read_request(&mut stream) else {
-        return;
-    };
+/// The route that answers `request`: one that names words of its body (`METHOD /path ~words`), else its path with
+/// its query, else its bare path.
+fn route_of(routes: &[(String, String)], request: &Seen) -> String {
     let exact = format!("{} {}", request.method, request.path);
     let bare = format!(
         "{} {}",
         request.method,
         request.path.split('?').next().unwrap_or_default()
     );
-    let mut log = seen.lock().expect("seen");
-    let key = if routes.iter().any(|(route, _)| *route == exact) {
-        exact
-    } else {
-        bare
+    let by_body = routes.iter().map(|(route, _)| route).find(|route| {
+        route
+            .split_once(" ~")
+            .is_some_and(|(to, words)| to == bare && request.body.contains(words))
+    });
+    match by_body {
+        Some(route) => route.clone(),
+        None if routes.iter().any(|(route, _)| *route == exact) => exact,
+        None => bare,
+    }
+}
+
+fn answer(mut stream: TcpStream, routes: &[(String, String)], seen: &Mutex<Vec<Seen>>) {
+    let Some(request) = read_request(&mut stream) else {
+        return;
     };
+    let key = route_of(routes, &request);
+    let mut log = seen.lock().expect("seen");
     let listed: Vec<&String> = routes
         .iter()
         .filter(|(route, _)| *route == key)
@@ -138,14 +150,7 @@ fn answer(mut stream: TcpStream, routes: &[(String, String)], seen: &Mutex<Vec<S
         .collect();
     let earlier = log
         .iter()
-        .filter(|one| {
-            format!("{} {}", one.method, one.path) == key
-                || format!(
-                    "{} {}",
-                    one.method,
-                    one.path.split('?').next().unwrap_or_default()
-                ) == key
-        })
+        .filter(|one| route_of(routes, one) == key)
         .count();
     let (status, body) = match listed.get(earlier.min(listed.len().saturating_sub(1))) {
         Some(body) if body.is_empty() => ("204 No Content".to_string(), ""),

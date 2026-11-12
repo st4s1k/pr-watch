@@ -47,7 +47,8 @@ fn ids(jira: &Jira) -> Ids {
     }
 }
 
-/// Every issue of `jql`, page by page, cut at PAGES pages.
+/// Every issue of `jql`, page by page, cut at PAGES pages. A page with no list of issues is a failed read, never "no
+/// issues".
 fn issues(jira: &Jira, jql: &str, ids: &Ids) -> Result<Vec<Value>, Fail> {
     let mut fields: Vec<String> = BASE.iter().map(|name| name.to_string()).collect();
     fields.extend(ids.sprint.clone());
@@ -59,7 +60,11 @@ fn issues(jira: &Jira, jql: &str, ids: &Ids) -> Result<Vec<Value>, Fail> {
             body["nextPageToken"] = json!(token);
         }
         let page = jira.search(&body)?;
-        found.extend(page["issues"].as_array().cloned().unwrap_or_default());
+        let listed = page["issues"].as_array().ok_or_else(|| Fail::Failed {
+            status: None,
+            line: "Jira's search answered with no list of issues".into(),
+        })?;
+        found.extend(listed.iter().cloned());
         token = page["nextPageToken"].as_str().map(String::from);
         if page["isLast"].as_bool().unwrap_or(false) || token.is_none() {
             break;
@@ -156,7 +161,9 @@ fn row(site: &str, issue: &Value, ids: &Ids, me: &str) -> Value {
 
 /// Jira's answer as the kept read: your rows, and the family: the subtasks of your open tickets, whoever's.
 /// `testing`: the statuses of testing (`testing::names`): a ticket of yours in one stays yours whoever has it now.
-pub fn fetch(jira: &Jira, now: i64, testing: &[String]) -> Result<Value, Fail> {
+/// `kept`: the kept read: an answer with no ticket after one that has some is a failed read, so one empty answer
+/// never replaces your tickets (2026-11-12: a check read 0 tickets between two that read 139, with no failure).
+pub fn fetch(jira: &Jira, kept: &Value, now: i64, testing: &[String]) -> Result<Value, Fail> {
     let me = jira.get("/rest/api/3/myself")?;
     let me_id = me["accountId"].as_str().unwrap_or("");
     let ids = ids(jira);
@@ -187,6 +194,13 @@ pub fn fetch(jira: &Jira, now: i64, testing: &[String]) -> Result<Value, Fail> {
                 family.push(one);
             }
         }
+    }
+    let had = kept["rows"].as_array().map_or(0, Vec::len);
+    if had > 0 && mine.is_empty() {
+        return Err(Fail::Failed {
+            status: None,
+            line: format!("Jira answered with no tickets, after a read of {had}"),
+        });
     }
     Ok(
         json!({"site": site, "at": clock::stamp(now), "me": me["displayName"].as_str().unwrap_or(""),

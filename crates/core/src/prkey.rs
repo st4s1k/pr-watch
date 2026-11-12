@@ -22,6 +22,15 @@ impl PrKey {
         }
     }
 
+    /// The PR two arguments of a word name, `<repo> <number>`, the number with or without its `#`.
+    pub fn said(repo: &str, number: &str) -> Result<PrKey, Failure> {
+        number
+            .trim_start_matches('#')
+            .parse()
+            .map(|number| PrKey::new(repo, number))
+            .map_err(|_| refused(format!("{number} is not a PR number")))
+    }
+
     pub fn repo(&self) -> &str {
         &self.repo
     }

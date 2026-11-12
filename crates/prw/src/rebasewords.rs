@@ -1,27 +1,20 @@
 //! The words of the conflict session: `prw conflicts-solved <repo> <pr>` and `prw conflicts-call <repo> <pr> <why>`.
-//! They parse the call and print the answer; what they do is in prw-rebase.
+//! The call is parsed in prw-core (`Conflict`); here they print the answer; what they do is in prw-rebase.
 use std::path::Path;
 
-use prw_core::action::Word;
-use prw_core::prkey::PrKey;
+use prw_core::action::{Conflict, Parsed};
 use prw_core::table::Registry;
 use prw_core::wire::{usage, Args, Failure, Reply};
 use prw_core::{clock, paths, settings, store};
 use prw_pr::engine::Ctx;
-use prw_push::number;
 use prw_rebase::conflict;
 
 fn open(state_dir: &Path) -> Result<store::Connection, Failure> {
     store::open(&paths::db(state_dir)).map_err(usage)
 }
 
-pub fn run(
-    state_dir: &Path,
-    registry: &Registry,
-    args: &Args,
-    word: Word,
-    words: &[&str],
-) -> Reply {
+/// Do one word of the conflict session. A call in a wrong shape says its line once the db is open.
+pub fn run(state_dir: &Path, registry: &Registry, args: &Args, said: Parsed<Conflict>) -> Reply {
     let mut conn = open(state_dir)?;
     let mut ctx = Ctx {
         conn: &mut conn,
@@ -32,19 +25,8 @@ pub fn run(
         auto_merge: settings::auto_merge(state_dir),
     };
     let folder = args.flag("--folder");
-    match (word, words) {
-        (Word::ConflictsSolved, [repo, pr]) => {
-            conflict::solved(&mut ctx, state_dir, &PrKey::new(*repo, number(pr)?), folder)
-        }
-        (Word::ConflictsCall, [repo, pr, why]) => conflict::call(
-            &mut ctx,
-            state_dir,
-            &PrKey::new(*repo, number(pr)?),
-            why,
-            folder,
-        ),
-        _ => Err(usage(format!(
-            "that is not how prw {word} is written: see prw guard words conflict"
-        ))),
+    match said? {
+        Conflict::Solved(pr) => conflict::solved(&mut ctx, state_dir, &pr, folder),
+        Conflict::Call { pr, why } => conflict::call(&mut ctx, state_dir, &pr, why, folder),
     }
 }

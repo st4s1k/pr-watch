@@ -1,13 +1,14 @@
 //! The words of the review queue: `prw review-now <repo> <pr>`, `prw review-stop <repo> <pr>` and `prw queue-order
-//! [<repo>#<pr> ... | --auto]`. They say what the page's presses say, in one line; what they do is in prw-reviews.
+//! [<repo>#<pr> ... | --auto]`. The call is parsed in prw-core (`ReviewQueue`). They say what the page's presses say,
+//! in one line; what they do is in prw-reviews.
 use std::path::Path;
 
-use prw_core::action::Word;
+use prw_core::action::{Parsed, ReviewQueue};
+use prw_core::prkey::PrKey;
 use prw_core::table::Registry;
-use prw_core::wire::{refused, usage, Args, Reply};
+use prw_core::wire::{refused, usage, Reply};
 use prw_core::{clock, paths, settings, store};
 use prw_pr::engine::Ctx;
-use prw_push::number;
 use prw_reviews::press::{self, Said};
 use serde_json::{json, Value};
 
@@ -19,7 +20,13 @@ fn line(said: Said) -> Reply {
     }
 }
 
-pub fn run(state_dir: &Path, registry: &Registry, word: Word, args: &Args, rest: &[&str]) -> Reply {
+/// The PR as a press of the page names it.
+fn on(pr: &PrKey) -> Value {
+    json!({"repo": pr.repo(), "pr": pr.number()})
+}
+
+/// Do one word of the review queue. A call in a wrong shape says its line once the db is open.
+pub fn run(state_dir: &Path, registry: &Registry, said: Parsed<ReviewQueue>) -> Reply {
     let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
     let mut ctx = Ctx {
         conn: &mut conn,
@@ -29,24 +36,16 @@ pub fn run(state_dir: &Path, registry: &Registry, word: Word, args: &Args, rest:
         auto_fix: settings::auto_fix(state_dir),
         auto_merge: settings::auto_merge(state_dir),
     };
-    let on = |pr: &str, repo: &str| -> Result<Value, _> {
-        Ok::<_, prw_core::wire::Failure>(json!({"repo": repo, "pr": number(pr)?}))
-    };
-    match (word, rest) {
-        (Word::ReviewNow | Word::ReviewMine, [repo, pr]) => {
-            line(press::now(&mut ctx, state_dir, &on(pr, repo)?))
-        }
-        (Word::ReviewStop, [repo, pr]) => line(press::stop(&mut ctx, state_dir, &on(pr, repo)?)),
-        (Word::QueueOrder, []) if args.has("--auto") => {
-            line(press::order(&mut ctx, state_dir, &json!({"reset": true})))
-        }
-        (Word::QueueOrder, []) => Ok(press::listed(&ctx, state_dir)
+    match said? {
+        ReviewQueue::Now(pr) => line(press::now(&mut ctx, state_dir, &on(&pr))),
+        ReviewQueue::Stop(pr) => line(press::stop(&mut ctx, state_dir, &on(&pr))),
+        ReviewQueue::Reset => line(press::order(&mut ctx, state_dir, &json!({"reset": true}))),
+        ReviewQueue::Listed => Ok(press::listed(&ctx, state_dir)
             .iter()
             .map(|key| format!("{key}\n"))
             .collect()),
-        (Word::QueueOrder, keys) => line(press::order(&mut ctx, state_dir, &json!({"order": keys}))),
-        _ => Err(usage(format!(
-            "that is not how prw {word} is written: prw review-now|review-mine <repo> <pr>, prw mine-review-on|mine-review-off, prw review-stop <repo> <pr>, prw queue-order [<repo>#<pr> ... | --auto]"
-        ))),
+        ReviewQueue::Order(keys) => {
+            line(press::order(&mut ctx, state_dir, &json!({"order": keys})))
+        }
     }
 }

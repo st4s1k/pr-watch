@@ -100,7 +100,7 @@ const PLAIN: [&str; 32] = [
 ];
 
 /// A call that ends without an answer: the exit code and the one line for stderr.
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Failure {
     pub code: u8,
     pub line: String,

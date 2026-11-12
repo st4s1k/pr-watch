@@ -1,7 +1,9 @@
-//! The words of what prw does to a PR's branch: `prw checkout`, `prw fixes-staged`, `prw reply`, `prw pr-edit`, `prw switch`. They
-//! parse the call and print the answer; what they do is in prw-push.
+//! The words of what prw does to a PR's branch: `prw checkout`, `prw fixes-staged`, `prw reply`, `prw pr-edit`, `prw switch`. The
+//! PR is parsed in prw-core; here they print the answer; what they do is in prw-push. A number that is none is said
+//! where each word read it before: after the db opens, and for `pr-edit` after the session is known.
 use std::path::Path;
 
+use prw_core::action::Parsed;
 use prw_core::github::Edit;
 use prw_core::prkey::PrKey;
 use prw_core::table::Registry;
@@ -9,7 +11,7 @@ use prw_core::wire::{self, refused, usage, Args, Reply};
 use prw_core::{clock, keep, paths, settings, store};
 use prw_pr::engine::Ctx;
 use prw_push::predit::Ask;
-use prw_push::{checkout, fixes, note, number};
+use prw_push::{checkout, fixes, note};
 use serde_json::json;
 
 /// The switches a card keeps.
@@ -36,10 +38,10 @@ fn ctx<'a>(state_dir: &Path, conn: &'a mut store::Connection, registry: &'a Regi
     }
 }
 
-pub fn checkout(state_dir: &Path, registry: &Registry, repo: &str, pr: &str) -> Reply {
+pub fn checkout(state_dir: &Path, registry: &Registry, pr: Parsed<PrKey>) -> Reply {
     let mut conn = open(state_dir)?;
     let ctx = ctx(state_dir, &mut conn, registry);
-    let folder = checkout::run(&ctx, state_dir, &PrKey::new(repo, number(pr)?))?;
+    let folder = checkout::run(&ctx, state_dir, &pr?)?;
     Ok(format!("{}\n", folder.display()))
 }
 
@@ -47,12 +49,12 @@ pub fn checkout(state_dir: &Path, registry: &Registry, repo: &str, pr: &str) -> 
 pub fn checkout_press(
     state_dir: &Path,
     registry: &Registry,
-    (repo, pr): (&str, &str),
+    pr: Parsed<PrKey>,
     how: checkout::Press,
 ) -> Reply {
     let mut conn = open(state_dir)?;
     let ctx = ctx(state_dir, &mut conn, registry);
-    let folder = checkout::press(&ctx, state_dir, &PrKey::new(repo, number(pr)?), how)?;
+    let folder = checkout::press(&ctx, state_dir, &pr?, how)?;
     Ok(format!("{}\n", folder.display()))
 }
 
@@ -60,18 +62,18 @@ pub fn fixes_staged(
     state_dir: &Path,
     registry: &Registry,
     args: &Args,
-    repo: &str,
-    pr: &str,
+    pr: Parsed<PrKey>,
 ) -> Reply {
     let note = args.flag("--note").map(note::read).transpose()?;
     let mut conn = open(state_dir)?;
     let mut ctx = ctx(state_dir, &mut conn, registry);
+    let pr = pr?;
     let staged = fixes::run(
         &mut ctx,
         state_dir,
-        &PrKey::new(repo, number(pr)?),
+        &pr,
         (args.flag("--folder"), note.as_deref()),
-        prw_reviews::private_review_on(state_dir, repo),
+        prw_reviews::private_review_on(state_dir, pr.repo()),
     )?;
     Ok(if args.json() {
         let mut body = staged.answer.json();
@@ -99,7 +101,7 @@ pub fn reply(
     state_dir: &Path,
     registry: &Registry,
     args: &Args,
-    (repo, pr, id): (&str, &str, &str),
+    (pr, id): (Parsed<PrKey>, &str),
     text: &str,
 ) -> Reply {
     if ["--folder", "--diff", "--description"]
@@ -110,7 +112,7 @@ pub fn reply(
     }
     let mut conn = open(state_dir)?;
     let mut ctx = ctx(state_dir, &mut conn, registry);
-    let on = PrKey::new(repo, number(pr)?);
+    let on = pr?;
     // the ids of one answer, comma between: each gets it
     id.split(',')
         .map(|id| prw_fix::items::reply(&mut ctx, &on, (id, text)))
@@ -119,10 +121,10 @@ pub fn reply(
 
 /// `prw pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base <branch>]`: a session asks PR Watch to edit
 /// its PR.
-pub fn pr_edit(state_dir: &Path, registry: &Registry, args: &Args, key: &str) -> Reply {
+pub fn pr_edit(state_dir: &Path, registry: &Registry, args: &Args, pr: Parsed<PrKey>) -> Reply {
     let session = std::env::var("PR_WATCH_BACKGROUND")
         .map_err(|_| refused("prw pr-edit is for a session PR Watch started"))?;
-    let pr: PrKey = key.parse()?;
+    let pr = pr?;
     for flag in ["--title", "--body-file", "--base"] {
         if args.has(flag) && args.flag(flag).is_none() {
             return Err(usage(format!("{flag} needs a value")));
@@ -147,7 +149,7 @@ pub fn pr_edit(state_dir: &Path, registry: &Registry, args: &Args, key: &str) ->
 pub fn reply_drop(
     state_dir: &Path,
     registry: &Registry,
-    (repo, pr, id): (&str, &str, &str),
+    (pr, id): (Parsed<PrKey>, &str),
     text: &[&str],
 ) -> Reply {
     if !text.is_empty() {
@@ -157,7 +159,7 @@ pub fn reply_drop(
     }
     let mut conn = open(state_dir)?;
     let mut ctx = ctx(state_dir, &mut conn, registry);
-    prw_push::reply::discard(&mut ctx, &PrKey::new(repo, number(pr)?), id)
+    prw_push::reply::discard(&mut ctx, &pr?, id)
 }
 
 pub fn switch(state_dir: &Path, key: &str, name: &str, value: &str) -> Reply {

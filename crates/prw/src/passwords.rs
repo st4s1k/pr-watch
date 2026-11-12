@@ -9,7 +9,6 @@ use prw_core::table::Registry;
 use prw_core::wire::{usage, Args, Reply};
 use prw_core::{clock, paths, store};
 use prw_pr::engine::Ctx;
-use prw_push::number;
 use prw_reviews::{
     session::{self, Beat},
     Ask,
@@ -40,14 +39,13 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
     let repo_of = |name: &str| watched(state_dir, name);
     match rest {
         ["tidy"] => Ok(session::tidy(&mut ctx, state_dir)),
-        ["status", repo, pr] => session::status(
-            &ctx,
-            &PrKey::new(&repo_of(repo)?.name, number(pr)?).to_string(),
-        ),
+        ["status", repo, pr] => {
+            session::status(&ctx, &PrKey::said(&repo_of(repo)?.name, pr)?.to_string())
+        }
         ["resolve", repo, thread] => session::resolve(&repo_of(repo)?, thread),
         [word, repo, pr, more @ ..] => {
             let repo: Repo = repo_of(repo)?;
-            let pr = PrKey::new(&repo.name, number(pr)?);
+            let pr = PrKey::said(&repo.name, pr)?;
             on_pr(
                 &mut ctx,
                 state_dir,

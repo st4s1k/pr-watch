@@ -1,12 +1,16 @@
 //! What PR Watch can be asked to do. A call of `prw` is parsed once, here: its first word is a `Word`, and the word
 //! with its arguments is an `Action`. `prw` does each action in one `match`.
-//! A word whose file still reads its own arguments carries them as they came (`Rest`).
+//! The words about one PR carry their PR and their own fields (`pr`). A word whose file still reads its own
+//! arguments carries them as they came (`Rest`).
+mod pr;
 mod word;
 
+pub use pr::{Conflict, Fix, Merge, Parsed, ReviewQueue};
 pub use word::Word;
 
 use crate::chat::Chat;
-use crate::wire::Args;
+use crate::prkey::PrKey;
+use crate::wire::{Args, Failure};
 
 /// The words after the ones an action has read.
 pub type Rest<'a> = &'a [&'a str];
@@ -69,50 +73,33 @@ pub enum Action<'a> {
     SessionStart,
     GuardWords(&'a str),
     MacWaits,
-    Checkout {
-        repo: &'a str,
-        pr: &'a str,
-    },
-    CheckoutKeep {
-        repo: &'a str,
-        pr: &'a str,
-    },
-    CheckoutThrow {
-        repo: &'a str,
-        pr: &'a str,
-    },
+    Checkout(Parsed<PrKey>),
+    CheckoutKeep(Parsed<PrKey>),
+    CheckoutThrow(Parsed<PrKey>),
     /// `fixes-staged`, or `check-staged` as the check session says it.
-    FixesStaged {
-        repo: &'a str,
-        pr: &'a str,
-    },
+    FixesStaged(Parsed<PrKey>),
     Reply {
-        repo: &'a str,
-        pr: &'a str,
+        pr: Parsed<PrKey>,
         id: &'a str,
         text: Rest<'a>,
     },
     ReplyDrop {
-        repo: &'a str,
-        pr: &'a str,
+        pr: Parsed<PrKey>,
         id: &'a str,
         text: Rest<'a>,
     },
-    PrEdit(&'a str),
+    PrEdit(Parsed<PrKey>),
+    /// A card's switch. Its key stays text: the row is kept under the key as it was typed.
     Switch {
         key: &'a str,
         name: &'a str,
         value: &'a str,
     },
-    /// A word of the conflict session.
-    Conflict(Word, Rest<'a>),
-    /// A word of the fix session.
-    Fix(Word, Rest<'a>),
-    /// A word of the review queue.
-    ReviewQueue(Word, Rest<'a>),
+    Conflict(Parsed<Conflict<'a>>),
+    Fix(Parsed<Fix<'a>>),
+    ReviewQueue(Parsed<ReviewQueue<'a>>),
     Review(Rest<'a>),
-    /// A word of what a PR needs to merge.
-    Merge(Word, Rest<'a>),
+    Merge(Parsed<Merge<'a>>),
     Jira(Rest<'a>),
     Ticketboard(Rest<'a>),
     Tickets,
@@ -138,7 +125,8 @@ pub enum Action<'a> {
 
 impl<'a> Action<'a> {
     /// The action `words` and the flags of `args` say. None for a first word that is not one of prw's, or for
-    /// arguments no action of that word takes: the caller reports it once.
+    /// arguments no action of that word takes: the caller reports it once. A word about one PR in a wrong shape
+    /// is an action all the same, and it carries the line of that shape (`Parsed`).
     pub fn parse(words: Rest<'a>, args: &Args) -> Option<Action<'a>> {
         let (first, rest) = words.split_first()?;
         let word = Word::parse(first)?;
@@ -200,40 +188,77 @@ impl<'a> Action<'a> {
                 _ => None,
             },
             Word::MacWaits => bare(rest, Action::MacWaits),
-            Word::Checkout => two(rest).map(|(repo, pr)| Action::Checkout { repo, pr }),
-            Word::CheckoutKeep => two(rest).map(|(repo, pr)| Action::CheckoutKeep { repo, pr }),
-            Word::CheckoutThrow => two(rest).map(|(repo, pr)| Action::CheckoutThrow { repo, pr }),
+            Word::Checkout => two(rest).map(|(repo, pr)| Action::Checkout(PrKey::said(repo, pr))),
+            Word::CheckoutKeep => {
+                two(rest).map(|(repo, pr)| Action::CheckoutKeep(PrKey::said(repo, pr)))
+            }
+            Word::CheckoutThrow => {
+                two(rest).map(|(repo, pr)| Action::CheckoutThrow(PrKey::said(repo, pr)))
+            }
             Word::FixesStaged | Word::CheckStaged => {
-                two(rest).map(|(repo, pr)| Action::FixesStaged { repo, pr })
+                two(rest).map(|(repo, pr)| Action::FixesStaged(PrKey::said(repo, pr)))
             }
             Word::Reply => reply(rest, args),
-            Word::PrEdit => one(rest).map(Action::PrEdit),
+            Word::PrEdit => one(rest).map(|key| Action::PrEdit(key.parse().map_err(Failure::from))),
             Word::Switch => match rest {
                 [key, name, value] => Some(Action::Switch { key, name, value }),
                 _ => None,
             },
-            Word::ConflictsSolved | Word::ConflictsCall => Some(Action::Conflict(word, rest)),
-            Word::Open
-            | Word::Ack
-            | Word::Settled
-            | Word::YourCall
-            | Word::Change
-            | Word::Claim
-            | Word::Unclaim
-            | Word::Now
-            | Word::NetFailed
-            | Word::PostReplies
-            | Word::Waiting
-            | Word::Threads
-            | Word::Resolve
-            | Word::NotMine
-            | Word::Comment
-            | Word::ChangeDone => Some(Action::Fix(word, rest)),
-            Word::ReviewNow | Word::ReviewMine | Word::ReviewStop | Word::QueueOrder => {
-                Some(Action::ReviewQueue(word, rest))
+            Word::ConflictsSolved => {
+                conflict(word, rest, |pr, rest| bare(rest, pr.map(Conflict::Solved)))
             }
+            Word::ConflictsCall => conflict(word, rest, |pr, rest| {
+                one(rest).map(|why| pr.map(|pr| Conflict::Call { pr, why }))
+            }),
+            Word::Open => fix(word, rest, |pr, rest| bare(rest, Fix::Open(pr))),
+            Word::Ack => fix(word, rest, |pr, ids| Some(Fix::Ack { pr, ids })),
+            Word::Settled => fix(word, rest, |pr, rest| match rest {
+                [ids, outcome] => Some(Fix::Settled {
+                    pr,
+                    ids,
+                    outcome,
+                    why: "",
+                }),
+                [ids, outcome, why] => Some(Fix::Settled {
+                    pr,
+                    ids,
+                    outcome,
+                    why,
+                }),
+                _ => None,
+            }),
+            Word::YourCall => fix(word, rest, |pr, rest| {
+                two(rest).map(|(id, why)| Fix::YourCall { pr, id, why })
+            }),
+            Word::Change => fix(word, rest, |pr, rest| {
+                one(rest).map(|what| Fix::Change { pr, what })
+            }),
+            Word::Claim => fix(word, rest, |pr, rest| bare(rest, Fix::Claim(pr))),
+            Word::Unclaim => fix(word, rest, |pr, rest| bare(rest, Fix::Unclaim(pr))),
+            Word::Now => Some(Action::Fix(Ok(Fix::Now(pr::doing(rest, args))))),
+            Word::NetFailed => fix(word, rest, |pr, rest| {
+                two(rest).map(|(step, error)| Fix::NetFailed { pr, step, error })
+            }),
+            Word::PostReplies => fix(word, rest, |pr, rest| bare(rest, Fix::PostReplies(pr))),
+            Word::Waiting => fix(word, rest, |pr, rest| bare(rest, Fix::Waiting(pr))),
+            Word::Threads => fix(word, rest, |pr, rest| bare(rest, Fix::Threads(pr))),
+            Word::Resolve => Some(Action::Fix(pr::resolve(rest))),
+            Word::NotMine | Word::Comment | Word::ChangeDone => {
+                Some(Action::Fix(Ok(Fix::Gone(word))))
+            }
+            Word::ReviewNow | Word::ReviewMine => {
+                queue(word, rest, |pr, rest| bare(rest, pr.map(ReviewQueue::Now)))
+            }
+            Word::ReviewStop => queue(word, rest, |pr, rest| bare(rest, pr.map(ReviewQueue::Stop))),
+            Word::QueueOrder => Some(Action::ReviewQueue(Ok(pr::order(rest, args)))),
             Word::Review => Some(Action::Review(rest)),
-            Word::Wait | Word::Unwait | Word::CheckCall => Some(Action::Merge(word, rest)),
+            Word::Wait => merge(word, rest, |pr, said| {
+                Some(pr.map(|pr| Merge::Wait { pr, said }))
+            }),
+            Word::Unwait => merge(word, rest, |pr, rest| bare(rest, pr.map(Merge::Unwait))),
+            Word::CheckCall => merge(word, rest, |pr, rest| {
+                one(rest).map(|why| pr.map(|pr| Merge::CheckCall { pr, why }))
+            }),
             Word::Jira => Some(Action::Jira(rest)),
             Word::Ticketboard => Some(Action::Ticketboard(rest)),
             Word::Tickets => bare(rest, Action::Tickets),
@@ -269,9 +294,9 @@ impl<'a> Action<'a> {
     }
 }
 
-/// `action` for a word that takes no argument.
-fn bare<'a>(rest: Rest<'a>, action: Action<'a>) -> Option<Action<'a>> {
-    rest.is_empty().then_some(action)
+/// `parsed` for a word that takes no argument, or no more of them.
+fn bare<T>(rest: Rest<'_>, parsed: T) -> Option<T> {
+    rest.is_empty().then_some(parsed)
 }
 
 /// The one argument of a word that takes one.
@@ -305,12 +330,64 @@ fn sessions<'a>(rest: Rest<'a>) -> Option<Action<'a>> {
 /// `reply <repo> <pr> <id> <text>`, or with `--drop` the reply taken back.
 fn reply<'a>(rest: Rest<'a>, args: &Args) -> Option<Action<'a>> {
     match rest {
-        [repo, pr, id, text @ ..] if args.has("--drop") => {
-            Some(Action::ReplyDrop { repo, pr, id, text })
-        }
-        [repo, pr, id, text @ ..] if !text.is_empty() => Some(Action::Reply { repo, pr, id, text }),
+        [repo, pr, id, text @ ..] if args.has("--drop") => Some(Action::ReplyDrop {
+            pr: PrKey::said(repo, pr),
+            id,
+            text,
+        }),
+        [repo, pr, id, text @ ..] if !text.is_empty() => Some(Action::Reply {
+            pr: PrKey::said(repo, pr),
+            id,
+            text,
+        }),
         _ => None,
     }
+}
+
+/// A word of the fix session about one PR: `shape` reads the words after `<repo> <pr>`.
+fn fix<'a>(
+    word: Word,
+    rest: Rest<'a>,
+    shape: impl FnOnce(PrKey, Rest<'a>) -> Option<Fix<'a>>,
+) -> Option<Action<'a>> {
+    Some(Action::Fix(pr::fix(word, rest, shape)))
+}
+
+/// A word of the conflict session.
+fn conflict<'a>(
+    word: Word,
+    rest: Rest<'a>,
+    shape: impl FnOnce(Parsed<PrKey>, Rest<'a>) -> Option<Parsed<Conflict<'a>>>,
+) -> Option<Action<'a>> {
+    Some(Action::Conflict(pr::on_pr(
+        word,
+        pr::CONFLICT_WORDS,
+        rest,
+        shape,
+    )))
+}
+
+/// A word of what a PR needs to merge.
+fn merge<'a>(
+    word: Word,
+    rest: Rest<'a>,
+    shape: impl FnOnce(Parsed<PrKey>, Rest<'a>) -> Option<Parsed<Merge<'a>>>,
+) -> Option<Action<'a>> {
+    Some(Action::Merge(pr::on_pr(word, pr::FIX_WORDS, rest, shape)))
+}
+
+/// A word of the review queue about one PR.
+fn queue<'a>(
+    word: Word,
+    rest: Rest<'a>,
+    shape: impl FnOnce(Parsed<PrKey>, Rest<'a>) -> Option<Parsed<ReviewQueue<'a>>>,
+) -> Option<Action<'a>> {
+    Some(Action::ReviewQueue(pr::on_pr(
+        word,
+        pr::QUEUE_WORDS,
+        rest,
+        shape,
+    )))
 }
 
 #[cfg(test)]
@@ -365,26 +442,11 @@ mod tests {
             | Word::CheckoutThrow
             | Word::FixesStaged
             | Word::CheckStaged
-            | Word::Switches => (&["orders", "7"], &[]),
-            Word::Reply => (&["orders", "7", "12", "done"], &[]),
-            Word::Switch => (&["orders#7", "auto-fix", "on"], &[]),
-            // these words read their own arguments: any pass
-            Word::State
-            | Word::ErrorsAck
-            | Word::Chat
-            | Word::TicketDraft
-            | Word::Read
             | Word::ConflictsSolved
-            | Word::ConflictsCall
             | Word::Open
             | Word::Ack
-            | Word::Settled
-            | Word::YourCall
-            | Word::Change
             | Word::Claim
             | Word::Unclaim
-            | Word::Now
-            | Word::NetFailed
             | Word::PostReplies
             | Word::Waiting
             | Word::Threads
@@ -395,11 +457,25 @@ mod tests {
             | Word::ReviewNow
             | Word::ReviewMine
             | Word::ReviewStop
-            | Word::QueueOrder
-            | Word::Review
             | Word::Wait
             | Word::Unwait
-            | Word::CheckCall
+            | Word::Switches => (&["orders", "7"], &[]),
+            Word::ConflictsCall | Word::Change | Word::Now | Word::CheckCall => {
+                (&["orders", "7", "the words"], &[])
+            }
+            Word::Settled | Word::YourCall | Word::NetFailed => {
+                (&["orders", "7", "12", "the words"], &[])
+            }
+            Word::QueueOrder => (&["orders#7", "orders#8"], &[]),
+            Word::Reply => (&["orders", "7", "12", "done"], &[]),
+            Word::Switch => (&["orders#7", "auto-fix", "on"], &[]),
+            // these words read their own arguments: any pass
+            Word::State
+            | Word::ErrorsAck
+            | Word::Chat
+            | Word::TicketDraft
+            | Word::Read
+            | Word::Review
             | Word::Jira
             | Word::Ticketboard
             | Word::Step
@@ -420,6 +496,25 @@ mod tests {
         }
     }
 
+    /// The line of a call in a shape its word does not take, for the actions that carry one.
+    fn wrong<'a>(action: &'a Action) -> Option<&'a Failure> {
+        match action {
+            Action::Checkout(pr)
+            | Action::CheckoutKeep(pr)
+            | Action::CheckoutThrow(pr)
+            | Action::FixesStaged(pr)
+            | Action::PrEdit(pr)
+            | Action::Reply { pr, .. }
+            | Action::ReplyDrop { pr, .. } => pr.as_ref().err(),
+            Action::Conflict(said) => said.as_ref().err(),
+            Action::Fix(Ok(Fix::Now(doing))) => doing.as_ref().err(),
+            Action::Fix(said) => said.as_ref().err(),
+            Action::ReviewQueue(said) => said.as_ref().err(),
+            Action::Merge(said) => said.as_ref().err(),
+            _ => None,
+        }
+    }
+
     #[test]
     fn every_word_parses_into_an_action_and_no_two_share_a_text() {
         for word in Word::ALL {
@@ -431,6 +526,8 @@ mod tests {
             let action = Action::parse(&words, &Args::parse(&flags).expect("the flags"));
             // `main` answers `libfile` before the flags are read
             assert_eq!(action.is_some(), *word != Word::Libfile, "prw {word}");
+            let line = action.as_ref().and_then(wrong);
+            assert_eq!(line, None, "prw {word} {rest:?}");
         }
     }
 
@@ -445,10 +542,7 @@ mod tests {
         assert_eq!(parsed(&["power-on"]), Some(Action::Press(Word::PowerOn)));
         assert_eq!(
             parsed(&["check-staged", "orders", "7"]),
-            Some(Action::FixesStaged {
-                repo: "orders",
-                pr: "7"
-            })
+            Some(Action::FixesStaged(Ok(PrKey::new("orders", 7))))
         );
         assert_eq!(
             parsed(&["sessions", "0a1b2c3d", "list"]),
@@ -459,8 +553,9 @@ mod tests {
         );
         assert_eq!(
             parsed(&["not-mine", "orders", "7"]),
-            Some(Action::Fix(Word::NotMine, &["orders", "7"]))
+            Some(Action::Fix(Ok(Fix::Gone(Word::NotMine))))
         );
+
         assert_eq!(parsed(&["auto-fix-on"]), None);
         assert_eq!(parsed(&[]), None);
     }

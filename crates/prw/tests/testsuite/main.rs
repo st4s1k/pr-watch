@@ -101,6 +101,7 @@ mod pages;
 mod phone_switch;
 mod post_not_changed;
 mod pr_ask;
+mod pr_checks_first;
 mod pr_edit;
 mod pr_fix;
 mod pr_fix_description;

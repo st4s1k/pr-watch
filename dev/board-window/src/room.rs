@@ -3,17 +3,21 @@
 // counts them; whether that build fits under the pause line now, and when its room comes when it does not. Only with the
 // resume line off (the maintainer, 2026-10-14: "only show next build fits if resume is off"). In the modes with a line
 // of their own always, against that line (budget: true). A lane on Antigravity spends none of the
-// week. As the terminal board's dayroom.ts roomOf (gone with it) and loops/gate.rs, which the runners' gate uses.
+// week. `running` is the one rule for what the builds in flight still spend: the runners' gate (loops/gate.rs) calls it too.
 use crate::budget::{allowed_at, reaches_at};
 use crate::gate::{builds_of, calendar_of, own_mode, resume_on, used_of};
 use crate::pause::{pause_at, pause_mark, room_at};
-use crate::read::{holds, lanes, settings};
+use crate::read::{holds, lanes, queue, settings};
 use crate::reader::gaterule::Mode;
 use crate::reader::queue::QueueRow;
 use crate::reader::usage::Usage;
 use crate::{rowstate, sources};
 use jiff::tz::TimeZone;
+use jiff::Timestamp;
 use serde_json::{json, Value};
+
+const RUNNERS: [&str; 5] = ["queue", "bugs", "testfix", "tools", "refactor"]; // the five runners, by their keys in the read
+const CLAIM_MINUTES: i64 = 60; // a claim counts this long at most
 
 /// A title without its extra spaces and one closing full stop, as the board matches "pause here" to an item
 pub(crate) fn plain(t: &str) -> String {
@@ -27,7 +31,7 @@ fn on_agy(read: &Value, lane: &str) -> bool {
 }
 
 /// What a build in flight still spends, M units: its cost less what it spent; past its cost a quarter of it more
-pub(crate) fn still(cost: f64, spent: f64) -> f64 {
+fn still(cost: f64, spent: f64) -> f64 {
     (cost - spent).max(cost / 4.0)
 }
 
@@ -35,14 +39,23 @@ fn still_spends(i: &QueueRow) -> f64 {
     still(i.cost.unwrap_or(0.0), i.spent.unwrap_or(0.0))
 }
 
-/// What the builds in flight in the five lanes still spend, M units
-fn in_flight(read: &Value) -> f64 {
-    lanes(read)
-        .into_iter()
-        .filter(|l| !on_agy(read, l.key))
-        .flat_map(|l| l.queue.rows)
-        .filter(|i| i.building)
-        .map(|i| still_spends(&i))
+/// A claim a runner's build does not show yet, M units: under an hour old, its item still listed and not building
+fn waiting(claim: &Value, rows: &[QueueRow], now: Timestamp) -> f64 {
+    let fresh = claim["at"].as_str().and_then(|at| at.parse::<Timestamp>().ok()).is_some_and(|at| now.duration_since(at).as_mins() < CLAIM_MINUTES);
+    let listed = claim["title"].as_str().is_some_and(|title| rows.iter().any(|i| i.title == title && !i.building));
+    if fresh && listed { claim["cost"].as_f64().unwrap_or(0.0) } else { 0.0 }
+}
+
+/// What the builds in flight still spend, M units: each runner's rows being built, and its claim on room (`claims`, by
+/// runner: state/.gate-claims.json) until that item builds. The runner `asks` names is left out (its own build is not in its
+/// way), and one on Antigravity, which spends none of the week
+pub(crate) fn running(read: &Value, asks: Option<&str>, claims: &Value, now: Timestamp) -> f64 {
+    let others = RUNNERS.iter().filter(|key| Some(**key) != asks && !on_agy(read, key));
+    others
+        .map(|key| {
+            let rows = queue(read, key).rows;
+            rows.iter().filter(|i| i.building).map(still_spends).sum::<f64>() + waiting(&claims[*key], &rows, now)
+        })
         .sum()
 }
 
@@ -82,7 +95,9 @@ pub fn room_of(read: &Value, u: &Usage, tz: &TimeZone) -> Value {
     let Some(next) = next_build(read) else {
         return Value::Null;
     };
-    let (running, cost) = (in_flight(read) / unit, next.cost.unwrap_or(0.0) / unit);
+    // no claims here: a claimed item is the next build this view shows, and would count twice
+    let flying = running(read, None, &Value::Null, Timestamp::now());
+    let (running, cost) = (flying / unit, next.cost.unwrap_or(0.0) / unit);
     let Some(used) = u.series().and_then(|s| s.points.last()).map(|p| p[1]).or_else(|| used_of(u)) else {
         return Value::Null; // what the week used is not known
     };
@@ -153,12 +168,14 @@ mod tests {
 
     #[test]
     fn a_lane_on_antigravity_spends_none_and_takes_no_turn() {
+        let flying = |read: &Value, asks: Option<&str>| running(read, asks, &Value::Null, Timestamp::now());
         let on = world(true, true);
-        assert_eq!(in_flight(&on), 20.0, "only the bug runner's x: 30 less 10");
+        assert_eq!(flying(&on, None), 20.0, "only the bug runner's x: 30 less 10");
         assert!(next_build(&on).is_none(), "the bug runner has no waiting item, the features runner takes no turn");
         let off = world(true, false);
-        assert_eq!(in_flight(&off), 40.0, "the switch off: the subscription, a counts");
+        assert_eq!(flying(&off, None), 40.0, "the switch off: the subscription, a counts");
+        assert_eq!(flying(&off, Some("bugs")), 20.0, "the runner that asks: its own build x is left out");
         assert_eq!(next_build(&off).unwrap().title, "b");
-        assert_eq!(in_flight(&world(false, true)), 40.0, "picked another source: a counts");
+        assert_eq!(flying(&world(false, true), None), 40.0, "picked another source: a counts");
     }
 }

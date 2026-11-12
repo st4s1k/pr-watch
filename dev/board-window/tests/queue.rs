@@ -30,7 +30,7 @@ fn hours_ago(hours: i64) -> String {
 }
 
 fn no_prices() -> Prices<'static> {
-    Prices { built: &[], usual: &[], unit: None, tools_ran: None }
+    Prices { built: &[], usual: &[], unit: None, tools_ran: None, tools_spent: None }
 }
 
 /// A lane's Queue rows from the folder, with these runners' builds
@@ -215,7 +215,7 @@ fn three_s_bug_builds_give_their_middle_cost() {
     let rows = lane(&t, "bugs", &[], &no_prices());
     assert_eq!(rows.rows[0].takes(), "No build to go by yet.");
     // and with builds: cost, the share of the window to a tenth and the minutes
-    let prices = Prices { built: &all, usual: &[("bugs", Some(9.0))], unit: Some(20.0), tools_ran: None };
+    let prices = Prices { built: &all, usual: &[("bugs", Some(9.0))], unit: Some(20.0), tools_ran: None, tools_spent: None };
     let rows = lane(&t, "bugs", &[], &prices);
     let r = &rows.rows[0];
     assert_eq!((r.cost, r.window_pct, r.minutes), (Some(2.0), Some(0.1), Some(20.0)));
@@ -226,7 +226,7 @@ fn three_s_bug_builds_give_their_middle_cost() {
     assert_eq!(QueueRow { window_pct: Some(0.9), ..QueueRow::default() }.takes().replace('\u{a0}', " "), "Its build takes about 0.9 % of the 5-hour window.");
     // a build of no timing falls back to the runner's usual build
     let untimed = [built(1.0, "S", "bug", None)];
-    let rows = lane(&t, "bugs", &[], &Prices { built: &untimed, usual: &[("bugs", Some(9.0))], unit: None, tools_ran: None });
+    let rows = lane(&t, "bugs", &[], &Prices { built: &untimed, usual: &[("bugs", Some(9.0))], unit: None, tools_ran: None, tools_spent: None });
     assert_eq!((rows.rows[0].minutes, rows.rows[0].window_pct), (Some(9.0), None));
 }
 
@@ -237,7 +237,7 @@ fn the_building_item_has_spent_and_ran() {
     t.item("bugs", "b", json!({"kind": "bug"}));
     let all = [built(2.0, "S", "bug", Some(20.0))];
     let runners = [("bugs", Ok(builds("Title of b", 12, 0.75)))];
-    let rows = lane(&t, "bugs", &runners, &Prices { built: &all, usual: &[], unit: Some(10.0), tools_ran: None });
+    let rows = lane(&t, "bugs", &runners, &Prices { built: &all, usual: &[], unit: Some(10.0), tools_ran: None, tools_spent: None });
     let (first, second) = (&rows.rows[0], &rows.rows[1]);
     assert_eq!((first.id.as_str(), first.building, first.spent, first.ran), ("b", true, Some(0.75), Some(12)));
     assert_eq!((second.building, second.spent, second.ran), (false, None, None));
@@ -263,12 +263,17 @@ fn the_tools_rows_are_read_from_dev_queue_tools_and_priced_like_the_others() {
     // priced here as the other lanes are: the builds' middle, the share of the 5-hour window, and how long the tools build
     // session has run, which only the row being built has
     let all = [built(2.0, "S", "behaviour", Some(20.0))];
-    let prices = Prices { built: &all, usual: &[], unit: Some(10.0), tools_ran: Some(7) };
+    let prices = Prices { built: &all, usual: &[], unit: Some(10.0), tools_ran: Some(7), tools_spent: Some(0.5) };
     let read = |record: &_| queue::read(&mut Kept::default(), t.path(), &[], record, &prices, now()).into_iter().find(|(k, _)| *k == "tools").unwrap().1;
     let priced = read(&record);
     let first = &priced.rows[0];
     assert_eq!((first.title.as_str(), first.building, first.cost, first.window_pct, first.minutes), ("In flight", true, Some(2.0), Some(0.2), Some(20.0)));
     assert_eq!((first.ran, priced.rows[1].title.as_str(), priced.rows[1].ran), (Some(7), "Marked", None));
+    // what it spent so far is its build session's; in its check, with no session, all of its cost
+    assert_eq!((first.spent, priced.rows[1].spent), (Some(0.5), None));
+    let checked = Prices { built: &all, usual: &[], unit: Some(10.0), tools_ran: None, tools_spent: None };
+    let rows = queue::read(&mut Kept::default(), t.path(), &[], &record, &checked, now()).into_iter().find(|(k, _)| *k == "tools").unwrap().1.rows;
+    assert_eq!((rows[0].spent, rows[1].spent), (Some(2.0), None), "in its check: all of its cost");
     // once it waits to merge it is no queue item any more; a record that cannot be read leaves the folder as it is
     t.file("state/tools-flight.json", r#"{"item": "In flight.", "stage": "merge", "since": "2026-10-30T11:50:00"}"#);
     assert_eq!(read(&tools::record(&mut Kept::default(), &t.path().join("state"))).rows.len(), 1);

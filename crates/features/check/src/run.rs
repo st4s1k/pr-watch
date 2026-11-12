@@ -206,12 +206,14 @@ pub fn once(
     found
         .iter_mut()
         .for_each(|picture| prw_pr::closed::settle(ctx.conn, picture));
-    prw_rebase::trial::run(state_dir, &mut found);
+    ctx.round(state_dir, &repos, &failed, &mut found)
+        .run(Place::Read);
     let main = github
         .as_ref()
         .map(|github| prw_mainred::check(github, ctx.conn, &repos, now))
         .unwrap_or_default();
-    prw_merge::checks::main(&mut ctx, state_dir, &found);
+    ctx.round(state_dir, &repos, &failed, &mut found)
+        .run(Place::Base);
     let kept_names = keep::put_names(ctx.conn, &names, now)?;
     let answers = pictures::apply(&mut ctx, &found)?;
     let looked: Vec<(String, bool)> = repos
@@ -225,12 +227,9 @@ pub fn once(
         .collect();
     prw_reviews::firstlook::mark(&mut ctx, state_dir, &looked, &seen, &found)?;
     progress(Progress::Cards { cards: found.len() });
-    let read_well: Vec<&Repo> = repos
-        .iter()
-        .filter(|repo| !failed.iter().any(|(name, _)| *name == repo.name))
-        .collect();
-    prw_reviews::oldguard::sweep(state_dir, &read_well, &found);
-    let mut lines = act(&mut ctx, state_dir, &failed);
+    let mut round = ctx.round(state_dir, &repos, &failed, &mut found);
+    round.run(Place::Cards);
+    let mut lines = act(&mut round);
     lines.extend(
         answers
             .iter()
@@ -243,8 +242,8 @@ pub fn once(
             }),
     );
     progress(Progress::Act { lines });
-    let jira = prw_tickets::check(state_dir, ctx.reg, ctx.conn, now);
-    ctx.round(state_dir, &failed).run(Place::After);
+    let jira = prw_tickets::check(state_dir, round.registry, round.conn, now);
+    round.run(Place::After);
     let calls: Vec<&Call> = timed.iter().flat_map(|one| &one.calls).collect();
     let report = Report {
         repos: repos.len(),
@@ -280,16 +279,14 @@ pub fn once(
 
 /// The story line first, so a message told in this check carries the PRs' state as it is now. Then the switches act,
 /// each on its own so its log is its own. What they did comes back as lines, shown as rebase, reviews, merge, push.
-/// `failed`: the repos this check could not read, with why.
-fn act(ctx: &mut Ctx, state_dir: &Path, failed: &[(String, String)]) -> Vec<acts::Said> {
-    let mut round = ctx.round(state_dir, failed);
+fn act(round: &mut Round) -> Vec<acts::Said> {
     round.run(Place::Before);
-    let push = said(&mut round, Place::Push);
-    let rebase = said(&mut round, Place::Rebase);
+    let push = said(round, Place::Push);
+    let rebase = said(round, Place::Rebase);
     round.run(Place::Fix);
-    let reviews = said(&mut round, Place::Reviews);
-    let merge = said(&mut round, Place::Merge);
-    let queued = prw_reviews::act::queued(ctx);
+    let reviews = said(round, Place::Reviews);
+    let merge = said(round, Place::Merge);
+    let queued = prw_reviews::act::queued(&Ctx::of(round));
     acts::lines(&[rebase, reviews, merge, push], queued)
 }
 

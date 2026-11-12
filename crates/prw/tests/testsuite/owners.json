@@ -1,5 +1,5 @@
 {
-  "depth": 10,
+  "depth": 9,
   "edges": [
     "prw -> prw-cards",
     "prw -> prw-chat",
@@ -39,9 +39,7 @@
     "prw-chat -> prw-usage",
     "prw-check -> prw-core",
     "prw-check -> prw-mainred",
-    "prw-check -> prw-merge",
     "prw-check -> prw-pr",
-    "prw-check -> prw-rebase",
     "prw-check -> prw-reviews",
     "prw-check -> prw-tickets",
     "prw-errors -> prw-core",

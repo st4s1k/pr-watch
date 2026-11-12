@@ -7,14 +7,11 @@ use prw_core::github::{Github, Wrote};
 use prw_core::prkey::PrKey;
 use prw_core::settings;
 use prw_core::{keep, log};
-use prw_pr::engine::Ctx;
+use prw_pr::engine::{Ctx, BRANCH_DELETED, MERGED_GONE};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use serde_json::{json, Value};
 
-/// The notes of a merged PR: taken off the page, and its branch deleted.
-pub const GONE: &str = "merged-gone";
-pub const DELETED: &str = "branch-deleted";
 /// What GitHub answered when it refused to delete the branch (until it is deleted).
 pub const REFUSED: &str = "branch-refused";
 
@@ -40,7 +37,7 @@ fn remove_one(ctx: &mut Ctx, key: &str) -> Answer {
     if let Err(answer) = merged(ctx, key) {
         return answer;
     }
-    match keep::note_put(ctx.conn, GONE, key, "1") {
+    match keep::note_put(ctx.conn, MERGED_GONE, key, "1") {
         Ok(()) => said(
             200,
             true,
@@ -60,7 +57,7 @@ fn delete_one(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Answer {
     let Some(repo) = settings::repo(state_dir, name) else {
         return said(404, false, format!("{key}: its repo is no longer watched"));
     };
-    if keep::note_get(ctx.conn, DELETED, key)
+    if keep::note_get(ctx.conn, BRANCH_DELETED, key)
         .ok()
         .flatten()
         .is_some()
@@ -109,7 +106,7 @@ fn delete_one(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Answer {
         }
     };
     let _ = keep::note_del(ctx.conn, REFUSED, key);
-    if let Err(why) = keep::note_put(ctx.conn, DELETED, key, "1") {
+    if let Err(why) = keep::note_put(ctx.conn, BRANCH_DELETED, key, "1") {
         return said(500, false, why.line);
     }
     log::action(&format!(

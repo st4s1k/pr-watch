@@ -7,6 +7,7 @@ use prw_core::door;
 use prw_core::keep;
 use prw_core::pass::Pass;
 use prw_core::prkey::PrKey;
+use prw_core::settings::Repo;
 use prw_core::state::State;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, TableDef};
@@ -61,6 +62,10 @@ pub const QUESTIONS: &str = "ticket-questions";
 pub const RERUN: &str = "rerun";
 /// The note that the base branch's own checks are red (key: `<repo>:<base>`).
 pub const MAIN_RED: &str = "mainred";
+/// The notes of a merged PR (the merge writes them, the check and the cards read them): taken off the page, and its
+/// branch deleted.
+pub const MERGED_GONE: &str = "merged-gone";
+pub const BRANCH_DELETED: &str = "branch-deleted";
 
 /// The key of a PR's base branch in the notes: `<repo>:<base>`.
 pub fn main_key(pr_key: &str, base: &str) -> String {
@@ -152,11 +157,14 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    /// The check as its steps see it. `failed`: the repos it could not read, with why.
+    /// The check as its steps see it: the `repos` it watched, the ones it could not read (`failed`, with why) and the
+    /// pictures it read, which `pictures::found` hands back to a step.
     pub fn round<'b>(
         &'b mut self,
         state_dir: &'b Path,
+        repos: &'b [Repo],
         failed: &'b [(String, String)],
+        found: &'b mut Vec<Picture>,
     ) -> Round<'b> {
         Round {
             state_dir,
@@ -166,7 +174,9 @@ impl<'a> Ctx<'a> {
             auto_fix: self.auto_fix,
             auto_push: self.auto_push,
             auto_merge: self.auto_merge,
+            repos,
             failed,
+            found,
         }
     }
 }

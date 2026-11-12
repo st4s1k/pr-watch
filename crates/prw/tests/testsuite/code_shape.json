@@ -16,7 +16,7 @@
   },
   "check": {
     "collection_aliases": 0,
-    "context_first": 10,
+    "context_first": 9,
     "tuple_args": 0
   },
   "core": {
@@ -106,12 +106,12 @@
   },
   "rebase": {
     "collection_aliases": 0,
-    "context_first": 49,
+    "context_first": 48,
     "tuple_args": 15
   },
   "reviews": {
     "collection_aliases": 2,
-    "context_first": 256,
+    "context_first": 255,
     "tuple_args": 29
   },
   "serve": {

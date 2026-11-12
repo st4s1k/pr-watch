@@ -29,7 +29,7 @@ mod lockrows;
 pub mod mark;
 pub mod mine;
 mod netcut;
-pub mod oldguard;
+mod oldguard;
 mod pass;
 mod passsteps;
 mod plan;
@@ -72,6 +72,7 @@ pub use view::{background, held_prompt};
 
 pub fn register(registry: &mut Registry) {
     registry.add(table());
+    registry.add_step(Place::Cards, oldguard::sweep);
     registry.add_step(Place::Reviews, act::run);
 }
 

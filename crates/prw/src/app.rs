@@ -78,4 +78,12 @@ mod tests {
         }
         assert_eq!(steps(Place::After), 4);
     }
+
+    #[test]
+    fn the_app_registers_one_step_for_each_place_that_works_on_the_pictures() {
+        let app = App::new(PathBuf::new());
+        for place in [Place::Read, Place::Base, Place::Cards] {
+            assert_eq!(app.registry.steps(place).count(), 1, "{place:?}");
+        }
+    }
 }

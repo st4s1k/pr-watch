@@ -25,7 +25,7 @@ pub mod result;
 mod retarget;
 mod start;
 mod told;
-pub mod trial;
+mod trial;
 mod turn;
 mod unsaved;
 
@@ -41,8 +41,10 @@ use prw_pr::pictures::open_keys;
 pub const REBASE_SWITCH: &str = "auto_rebase";
 pub const SOLVE_SWITCH: &str = "solve_conflicts";
 
-/// Auto-rebase acts at each check, in its turn among the switches.
+/// Each check trial-merges the PRs it read before their cards are written, and Auto-rebase acts in its turn among the
+/// switches.
 pub fn register(registry: &mut Registry) {
+    registry.add_step(Place::Read, trial::run);
     registry.add_step(Place::Rebase, act::run);
 }
 

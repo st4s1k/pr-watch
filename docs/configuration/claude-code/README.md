@@ -1,11 +1,21 @@
 # Settings → Claude Code
 
-What a Claude session you open yourself gets from pr-watch. Background reviews need none of this. Back to
-[Configuration](../README.md) or the [README](../../../README.md).
+The skills Claude works with, what a session you open yourself gets, and your instructions for PR Watch's sessions on
+your tickets. PR Watch's own sessions need only Review skills. Back to [Configuration](../README.md) or the
+[README](../../../README.md).
 
 Open it with ⚙, or the link `#settings/claude`.
 
 ![Settings, Claude Code](settings-claude-code.png)
+
+### Review skills
+
+The skills Claude reviews, fixes and rebases with, such as `prw-pr-review`. **How it works** shows each one's steps.
+On puts them in `~/.claude/skills` as your copy. Your edits stay, and an update merges them with the release's. Off
+takes them out of `~/.claude/skills` and keeps your copy with its edits.
+
+PR Watch's own sessions load them too, so keep this on while it reviews, fixes or builds for you
+([Reviews](../reviews/README.md)). In a terminal: `prw install --skills`.
 
 ### Show waiting PRs when you start Claude
 
@@ -18,10 +28,62 @@ the repo by its GitHub address and the PR by the branch. More in [Reviews](../..
 
 Key `session_list`, default `false`.
 
+### Ticket-workflow skill
+
+Claude takes a Jira ticket from plan to merge in your own session. On installs PR Watch's `prw-ticket-workflow` as
+your copy. Your own `ticket-workflow` skill holds the team rules (`TEAM.md`); PR Watch writes a small one when you
+have none, then never changes it. Off removes `prw-ticket-workflow` and the Ticket board too. More in
+[The ticket-workflow skill and the ticket board](../../using/ticket-workflow-and-ticket-board/README.md).
+
+### Ticket board
+
+A Claude Code pane with your stories, their PRs and checks. It is a Claude Code plugin. On installs it and turns
+**Ticket-workflow skill** on too. Off removes only the board. A board linked from your own copy shows on and grey:
+the switch leaves it alone. More in
+[The ticket-workflow skill and the ticket board](../../using/ticket-workflow-and-ticket-board/README.md).
+
+### Your instructions
+
+In the **Advanced** fold. Your own rules on top of PR Watch's own skill, `prw-pr-implement`, which always runs when
+PR Watch's session plans and builds one of your tickets. A plain list: where it applies (**Every repo**, or one
+repo), its kind, what it is, **Edit** and **×**. Each change counts at once, so there is no **Save**. **×** asks
+first. It cannot be undone, and a text instruction's file is deleted.
+
+- **Add a file**: a path on your Mac, from `/` or `~/`, such as `~/Notes/coding-rules.md`. It is read again at each
+  start, so an edit counts from the next one.
+- **Add a skill**: one installed in `~/.claude/skills`, such as `ticket-workflow`. The session uses it only as
+  checks, such as code and test style, scope and one commit. Its own steps, folders and other sessions do not apply.
+  Where it says otherwise, `prw-pr-implement`'s step holds: the plan and its stop, the questions to you, the branch, the
+  push, the PR and Jira. So a skill that says "never push" still gets you a PR.
+- **Add text**: rules you write here. Each text is kept as a file of its own in `<state folder>/instructions/`, never
+  in `config.json`. A text says who reads it: every session that reads your instructions, or only the story's session
+  (the private reviews and fix sessions then leave it out).
+
+The order: every repo's come first, then the repo's own, each in the list's order. Where two differ, the later one
+wins, so a repo's own rules win. All three win over `prw-pr-implement` where they differ: the branch's name, the
+commits, the PR's title and description, the scope, the order of the work and what to check. A skill you add is in
+the session's context from its first message, with the code and test skills it points to; no session has to
+remember to call it. One exception: where a skill says to ask or wait for your word and a switch of PR Watch's is
+on for that step (Build by itself, Merge, a Jira move set to by itself), the switch wins. With the switch off, the
+session asks on the ticket's row. At each start PR Watch writes your instructions to `instructions.md` in the
+ticket's folder, and the session reads that file first.
+
+A repo you no longer watch shows grey: its instructions apply to no start until you watch it again. A file or
+skill that is gone shows red on the list. It also stops the start: the ticket's row says *"Could not start:
+your rules file is gone: ~/Notes/coding-rules.md"*, with **Start** to try again.
+
+Only PR Watch's limits stand above them. Whatever they say, a guard refuses a merge, a push to main or to another
+branch, a write in your own checkout and a write to Jira; a step it refuses is left out.
+
+On the phone the list only shows: change it on the Mac itself. Kept in `<state folder>/instructions/list.json`.
+Each change is a line in `settings.log`, shown in Activity.
+
 ### Permission rules
 
-Only for Claude in auto mode (it acts without asking you): these rules let it install pr-watch or change its
-switches for you. The dashboard and the reviews do not need them. **Add them for me** puts them in
-`permissions.allow` in `~/.claude/settings.json`, after a backup of it in pr-watch's state folder; The rule line is shown to select.
+In the **Advanced** fold. Only for Claude in auto mode (it acts without asking you). The rule names PR Watch's `prw`
+by its full path. A command that starts with that path runs without a question, so Claude can install PR Watch or
+change its switches for you. The dashboard and the reviews do not need it.
+**Add them for me** puts the rule in `permissions.allow` in `~/.claude/settings.json`, after a backup of the file in
+PR Watch's state folder. The rule's line is shown, so you can select and copy it. A second press adds nothing.
 
 Not in `config.json`: they go to Claude Code's own settings.

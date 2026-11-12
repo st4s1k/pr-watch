@@ -6,6 +6,23 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Settings › Claude Code: a switch turns off while another is on, and a failed switch says why
+- **Fixed** In Settings › Claude Code a switch could not be turned off while another switch was on. The page sent
+  the other switch's tick with the press. Each switch now sends only its own state.
+- **Fixed** A switch that fails says why in red under it. Before, the reason sat beside Undo last save, cut off.
+- **Fixed** Show waiting PRs when you start Claude changes the hook first. A `~/.claude/settings.json` it refuses no
+  longer leaves `session_list` on in `config.json`.
+- **Fixed** A press from the phone on a switch or on Your instructions says "This works only on the computer
+  itself." Before, it showed nothing, and the box stayed flipped.
+- **Changed** The help lines say what on and off do. Review skills says PR Watch's own sessions load the skills too.
+  It no longer says "On while Automatic review is on", because nothing holds it on.
+- **Changed** Add them for me says "Adding…" while it works and Open SKILL.md says "Opening…". Both said
+  "Checking…".
+- **Changed** The docs page of Settings › Claude Code has a section for each field, so each field has More. Your
+  instructions moved there from the Tickets page.
+
 ## v1.367.4 · 2026-11-12
 
 ### A press of a button carries its own fields in the code

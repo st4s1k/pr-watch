@@ -154,6 +154,39 @@ fn settings_jira_and_claude_code_do_what_their_install_flags_do() {
     the_phone_may_look_but_not_change();
 }
 
+#[test]
+fn a_switch_that_fails_says_why_under_it_and_keeps_nothing() {
+    let w = World::new("{}");
+    fs::create_dir_all(w.claude("")).unwrap();
+    fs::write(w.claude("settings.json"), r#"{"hooks": 3}"#).unwrap();
+    let why = "not shaped as Claude Code's settings";
+
+    // A switch sends only its own state. htmx adds the page's form to its press: a box with a name would send
+    // another switch's "on" with it, and no switch could be turned off while another is on.
+    let html = w.page("/settings/claude");
+    assert!(!html.contains(r#"name="on""#), "{html}");
+    let sends = r#"hx-vals='{"which": "waiting_prs", "on": "1"}'"#;
+    assert!(row_of(&html, "waiting_prs").contains(sends), "{html}");
+
+    let html = w.switch("waiting_prs", true);
+    assert!(!on(&html, "waiting_prs"), "the switch stays off");
+    let row = row_of(&html, "waiting_prs");
+    let said = row
+        .split(r#"<div class="err" id="e-tools_waiting_prs">"#)
+        .nth(1)
+        .unwrap_or_else(|| panic!("no red line in the row: {row}"));
+    let said = said.split("</div>").next().unwrap();
+    assert!(said.contains(why), "{said}");
+    assert_eq!(html.matches(why).count(), 1, "said once: {html}");
+    assert!(!html.contains(r#"class="note""#), "{html}");
+    let kept: Value = serde_json::from_str(&w.config()).unwrap();
+    assert_ne!(kept["session_list"], json!(true), "{kept}");
+    assert_eq!(w.settings(), json!({"hooks": 3}), "Claude's file as it was");
+    // The form's check as you type knows nothing of a switch: its answer leaves the red line alone.
+    let check = w.post("/settings/claude/check", &[]);
+    assert!(!check.contains("e-tools_waiting_prs"), "{check}");
+}
+
 fn jira_is_tested_saved_and_connects_the_rows_that_waited_for_it() {
     let jira = FakeJira::start(&[(
         "GET /rest/api/3/myself",

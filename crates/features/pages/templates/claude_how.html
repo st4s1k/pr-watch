@@ -7,7 +7,7 @@
   {% endfor %}{% endif %}
   {% if edited %}<p class="meta">Your copy differs from the release's.</p>{% endif %}
   <div class="howfoot">
-    <button type="button" class="linkbtn" hx-post="/settings/claude/reveal?t={{ token }}" hx-vals='{"name": "{{ name }}", "file": "SKILL.md"}' hx-target="next .result" hx-swap="innerHTML">Open {{ "README.md" if name == "ticketboard" else "SKILL.md" }}</button>
+    <button type="button" class="linkbtn" hx-post="/settings/claude/reveal?t={{ token }}" hx-vals='{"name": "{{ name }}", "file": "SKILL.md"}' hx-target="next .result" hx-swap="innerHTML" data-busy="Opening…">Open {{ "README.md" if name == "ticketboard" else "SKILL.md" }}</button>
     <span class="result" aria-live="polite"></span>
   </div>
 </div>

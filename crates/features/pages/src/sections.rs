@@ -108,7 +108,7 @@ pub const SECTIONS: [Section; 14] = [
     section!(
         "claude",
         "Claude Code",
-        "How Claude works for you: your instructions, and what a session you open yourself gets.",
+        "The skills Claude works with, what a session you open yourself gets, and your instructions for PR Watch's sessions on your tickets.",
         "claude-code"
     ),
     section!(

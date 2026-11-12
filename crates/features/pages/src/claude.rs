@@ -106,9 +106,13 @@ async fn switch(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response 
     let done = blocking(move || extras::set(&dir, extra, on))
         .await
         .unwrap_or_else(|| Err("It did not finish.".into()));
-    let note = match done {
-        Ok(lines) => lines.join(" · "),
-        Err(why) => why,
+    // what was done goes beside Undo last save; why it was not, in red under the switch itself
+    let (note, errors) = match done {
+        Ok(lines) => (lines.join(" · "), Map::new()),
+        Err(why) => (
+            String::new(),
+            Map::from_iter([(format!("tools.{}", one(&sent, "which")), json!(why))]),
+        ),
     };
     let Some(section) = sections::find("claude") else {
         return StatusCode::NOT_FOUND.into_response();
@@ -117,7 +121,7 @@ async fn switch(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response 
         section,
         find: "",
         sent: &Sent::new(),
-        errors: &Map::new(),
+        errors: &errors,
         notes: &Map::new(),
         note: &note,
     };

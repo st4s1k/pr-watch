@@ -211,18 +211,25 @@
     more.setAttribute("aria-expanded", String(!rest.hidden));
   });
 
-  // the answer of Check, and of Jira's Test and Save: the button's busy word ("Checking…", "Testing…", "Saving…") while
-  // it asks, why when PR Watch did not answer or refused the press from a phone (the guard's words, `guard.rs`), and gone
-  // at an edit (the asking stops with it: an answer for the old values never lands beside the new ones)
+  // the answer of a press that asks (Check, Jira's Test and Save, Add them for me, Open SKILL.md): the button's busy word
+  // ("Checking…", "Testing…", "Saving…") while it asks, why when PR Watch did not answer or refused the press from a phone
+  // (the guard's words, `guard.rs`), and gone at an edit (the asking stops with it: an answer for the old values never
+  // lands beside the new ones)
   const answer = (e) => (e.detail.target?.classList?.contains("result") ? e.detail.target : null);
+  // a Claude Code switch and a button of Your instructions have no answer of their own: why goes in their red line
+  const redLine = (pressed) => (pressed.matches?.("input[type=checkbox], button")
+    ? pressed.closest(".extra, #instructions-box")?.querySelector(":scope > .err") : null);
   document.addEventListener("htmx:beforeRequest", (e) => {
     if (answer(e)) answer(e).textContent = e.detail.elt.dataset.busy || "Checking…";
   });
   ["htmx:sendError", "htmx:responseError"].forEach((failed) => document.addEventListener(failed, (e) => {
-    if (!answer(e)) return;
-    answer(e).textContent = e.detail.xhr?.responseText?.includes("only on the computer itself")
+    const pressed = e.detail.elt, why = answer(e) || redLine(pressed);
+    if (!why) return;
+    const isSwitch = pressed.type === "checkbox";
+    if (isSwitch) pressed.checked = !pressed.checked;   // nothing changed: the box goes back
+    why.textContent = e.detail.xhr?.responseText?.includes("only on the computer itself")
       ? "This works only on the computer itself."
-      : `PR Watch did not answer. Press ${e.detail.elt.textContent.trim()} again.`;
+      : isSwitch ? "PR Watch did not answer. Try again." : `PR Watch did not answer. Press ${pressed.textContent.trim()} again.`;
   }));
   // the buttons that ask into an answer: by its id (Jira's Test and Save share one), else the button before it
   const askers = (said) => (said.id ? [...document.querySelectorAll(`[hx-target="#${said.id}"]`)] : [said.previousElementSibling]);

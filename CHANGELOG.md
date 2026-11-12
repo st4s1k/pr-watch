@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.374.12 · 2026-11-12
 
 ### A session of yours on a claimed ticket is told the PR's findings
 - **Fixed** A running session of yours on a claimed ticket now gets the PR's open findings and comments, each once.

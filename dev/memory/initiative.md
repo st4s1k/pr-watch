@@ -15,7 +15,7 @@ Be the right hand for order (2026-10-27, consistency and single responsibility, 
 
 ## What repeats becomes code
 
-A step done twice is a script first. A fix that routes, relays or checks is code, a session is for judging or writing (2026-10-02, 10-16 "AI only where strictly necessary"). "How's the progress?" runs `dev/run-queue.sh progress`.
+A step done twice is a script first. A fix that routes, relays or checks is code, a session is for judging or writing (2026-10-02, 10-16 "AI only where strictly necessary"). "How's the progress?" runs `dev/board-window/target/release/prw-dev run progress`.
 
 ## Fix own breakage first
 

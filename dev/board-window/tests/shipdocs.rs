@@ -234,7 +234,7 @@ fn a_picture_that_shows_a_real_word_or_cannot_be_read_is_refused() {
     w.shows.insert("tests/looks/a.png".into(), Ok(shown));
     let want = "ship-docs: tests/looks/a.png still shows real words, and PR Watch's tracked files keep none:\n  \
         XYZ-4672, in the built half\n  Lindqvist, in the mockup half\n\n\
-        Draw it again with /t/run-queue.sh side-by-side: --blur-built blurs the built half's words, and a word in\n\
+        Draw it again with /t/board-window/target/release/prw-dev run side-by-side: --blur-built blurs the built half's words, and a word in\n\
         the mockup half goes in /t/pictures/neutral-words.local.txt (\"real = neutral\"), so it is swapped. Then run ship-docs\nagain.";
     assert_eq!(w.ship(None).unwrap_err(), want);
     assert!(w.written.is_empty());
@@ -374,5 +374,5 @@ fn the_tool_writes_the_section_only_or_refuses_with_exit_1() {
     assert_eq!(fs::read_to_string(wt.join("CHANGELOG.md")).unwrap(), want);
 
     let (status, err) = run(&[]);
-    assert_eq!((status, err.as_str()), (Some(1), "usage: run-queue.sh ship-docs <worktree> [--changelog FILE]\n"));
+    assert_eq!((status, err.as_str()), (Some(1), "usage: prw-dev run ship-docs <worktree> [--changelog FILE]\n"));
 }

@@ -164,7 +164,7 @@ impl LinuxWorld for Real {
 /// the cargo lock (~/.cargo/prw-test.lock) while it runs
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     let [folder] = args else {
-        eprintln!("usage: run-queue.sh linux-test <worktree>");
+        eprintln!("usage: prw-dev run linux-test <worktree>");
         return 2;
     };
     let lane = std::env::var("LANE").unwrap_or_default();

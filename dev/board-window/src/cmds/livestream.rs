@@ -1,4 +1,4 @@
-// run-queue.sh live <answer file> [<label>]: a headless Claude or Antigravity session's stream, read from stdin, as one line
+// prw-dev run live <answer file> [<label>]: a headless Claude or Antigravity session's stream, read from stdin, as one line
 // per step on the screen, in state/live.log and in <answer file>.live; its session id (conversation id) in <answer file>.sid,
 // the model, effort and key source of Claude's init event in .model, .effort and .apikeysource, Antigravity's tokens so far
 // in .tokens (the total at the end), and its final answer in <answer file>. session/world.rs runs it beside claude
@@ -299,7 +299,7 @@ pub fn follow(lines: impl Iterator<Item = String>, answer_file: &Path, label: &s
             continue;
         }
         if let Some(id) = event.get("session_id").and_then(Value::as_str).filter(|i| !i.is_empty() && *i != sid) {
-            sid = id.to_string(); // <answer file>.sid: run-queue.sh resumes a session the network or a pause cut off
+            sid = id.to_string(); // <answer file>.sid: the runner resumes a session the network or a pause cut off
             let _ = fs::write(beside(answer_file, ".sid"), format!("{sid}\n"));
         }
         let kind = (event.get("type").and_then(Value::as_str), event.get("subtype").and_then(Value::as_str));
@@ -327,7 +327,7 @@ pub fn follow(lines: impl Iterator<Item = String>, answer_file: &Path, label: &s
     say("end", &last_line(&answer));
 }
 
-const USAGE: &str = "live: usage: run-queue.sh live <answer file> [<label>]";
+const USAGE: &str = "live: usage: prw-dev run live <answer file> [<label>]";
 
 /// `prw-dev run live <answer file> [<label>]`: the stream on stdin followed to its end; exit 0, 1 on a wrong call
 pub fn main(tools: &Path, args: &[String]) -> i32 {

@@ -1,5 +1,5 @@
 // `prw-dev run loop`: the loop of LANE's runner until its stop (it was `node cli.mjs loop`, with untilstop.ts's loopExit;
-// run-queue.sh starts it in the runner's tmux session): the feature, bug, tests or Refactor runner's
+// control/runners.rs starts it in the runner's tmux session): the feature, bug, tests or Refactor runner's
 // build loop (build.rs; FIRST: a built commit shipped first), or the tools runner's (tools.rs, also `prw-dev run tools-loop`).
 // And `until_stop`, the one loop until Stop of the tests job, the errors loop and the watchdog.
 use super::build::{build_loop, BuildWorld};

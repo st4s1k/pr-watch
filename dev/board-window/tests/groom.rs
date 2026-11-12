@@ -203,7 +203,7 @@ fn a_wrong_call_exits_2() {
     let w = ready("groom-wrong");
     for args in [vec!["begin"], vec!["begin", "nope"], vec!["drop", "testfix", "x", "y"], vec!["turn", "/tmp/x", "nope", "x"], vec!["summary"]] {
         let (code, out, err) = run(&w, &args);
-        assert!(code == 2 && out.is_empty() && err.starts_with("usage: run-queue.sh groom turn "), "{args:?}: {code} {err}");
+        assert!(code == 2 && out.is_empty() && err.starts_with("usage: prw-dev run groom turn "), "{args:?}: {code} {err}");
     }
     assert!(!w.q.tools.join("state/groom.json").exists());
 }

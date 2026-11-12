@@ -1,4 +1,4 @@
-// `run-queue.sh docsweep <verb> ...`: the daily docs sweep's record and its queue item (the maintainer, 2026-10-13: "dont forget a docs
+// `prw-dev run docsweep <verb> ...`: the daily docs sweep's record and its queue item (the maintainer, 2026-10-13: "dont forget a docs
 // sweep periodically to keep everything up to date, images docs etc"; the item's text: item.rs; the session and its tmux start:
 // sweep.rs). The twin of what runner/ts/tools/docsweep.mjs was.
 //
@@ -314,7 +314,7 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
             let mut world = Ship::at(&q.tools, "");
             said(format!("{}\n", sweep::start(&q.tools, &RealTmux, &mut |line| world.say(line))))
         }
-        _ => failed(1, format!("usage: run-queue.sh docsweep {ARGS}")),
+        _ => failed(1, format!("usage: prw-dev run docsweep {ARGS}")),
     }
 }
 

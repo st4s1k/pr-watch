@@ -17,7 +17,7 @@ const WT: &str = "/c/pr-watch-work/tools";
 const ITEM: &str = "First item.";
 const BRANCH: &str = "tools/first-item";
 const LOG: &str = "/c/pr-watch/dev/sessions/tools-check-first-item.log";
-const WHY: &str = "devboard/check.sh failed (tests types)";
+const WHY: &str = "the check failed (tests types)";
 
 /// The made-up world: what it answers comes from its fields, which a test changes before the call. Everything goes well unless
 /// a test says otherwise
@@ -703,7 +703,7 @@ fn version_settles_at_most_50() {
     assert_eq!(w.steps.last().unwrap(), "give up");
 }
 
-/// A made-up check in a temp folder: each run's exit status comes from `results`, and it prints what check.sh prints
+/// A made-up check in a temp folder: each run's exit status comes from `results`, and it prints what the check prints
 struct Runs {
     log: PathBuf,
     results: Vec<i32>,

@@ -1,4 +1,4 @@
-// `run-queue.sh queue-add <name> <item file> [--dry-run] [--force] [--lane ...]` (it replaced node's queue-add.mjs): puts a new
+// `prw-dev run queue-add <name> <item file> [--dry-run] [--force] [--lane ...]` (it replaced node's queue-add.mjs): puts a new
 // queue item in its queue folder at the place the queue rule gives it, a pair dev/queue/<lane>/<id>.json + dev/queue/items/<id>.md,
 // committed and pushed on the `queue` branch (main never moves). It needs the size tag, gets a Queued line, and an item with its title
 // already there is refused. With no --lane the item's own kind says: a bug goes to bugs, the rest to app; --lane tests: the tests
@@ -66,7 +66,7 @@ pub fn add_on(q: &Queue, args: &[String]) -> Said {
     }
     let (dry, force) = (args.iter().any(|a| a == "--dry-run"), args.iter().any(|a| a == "--force"));
     rest.retain(|a| *a != "--dry-run" && *a != "--force");
-    let [name, file] = rest[..] else { return told.fail(1, &format!("usage: run-queue.sh queue-add {ARGS}")) };
+    let [name, file] = rest[..] else { return told.fail(1, &format!("usage: prw-dev run queue-add {ARGS}")) };
     let raw = match std::fs::read_to_string(file) {
         Ok(raw) => raw,
         Err(e) => return told.fail(1, &format!("queue-add: {file}: {e}")),

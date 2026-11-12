@@ -63,7 +63,7 @@ pictures/shoot.py, or write the check down as a note for the maintainer.");
     }
     if DOCKER.is_match(&commands(command)).unwrap_or(false) {
         return "Refused: a build session starts no container of its own (the maintainer, 2026-10-31: an unnamed one ran on and \
-was found). Test on Linux only through `run-queue.sh linux-test <your build folder>`: it names the container and \
+was found). Test on Linux only through `prw-dev run linux-test <your build folder>`: it names the container and \
 always removes it.".to_string();
     }
     String::new()

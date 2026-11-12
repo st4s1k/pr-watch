@@ -1,4 +1,4 @@
-// `run-queue.sh inbox-take <app|bugs|tests|refactor>` (it replaced node's inbox-take.mjs): the lane's inbox into dev/queue/<lane>/
+// `prw-dev run inbox-take <app|bugs|tests|refactor>` (it replaced node's inbox-take.mjs): the lane's inbox into dev/queue/<lane>/
 // (the maintainer, 2026-10-21: "queue as a folder, ok"). Each .item file becomes one pair <slug>.json + items/<slug>.md, its words
 // unchanged; one with no Queued line gets one from its file's time. The inbox files used go to <inbox>/done/. The counts go in queue.log;
 // a count that does not match removes the files made and exits 1: nothing taken. An item whose title is in the folder already is not
@@ -18,7 +18,7 @@ pub fn take_on(q: &Queue, args: &[String]) -> Said {
     let mut told = Said::default();
     let lane = args.first().map_or("", String::as_str);
     if args.len() != 1 || !has_inbox(lane) {
-        told.err = format!("usage: run-queue.sh inbox-take {ARGS}\n");
+        told.err = format!("usage: prw-dev run inbox-take {ARGS}\n");
         told.code = 1;
         return told;
     }

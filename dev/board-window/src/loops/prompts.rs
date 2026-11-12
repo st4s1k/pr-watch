@@ -3,8 +3,10 @@
 // for that lane, the test rule, the item. Word for word as node said them. The test rule is written once: WORK.md's
 // "### Tests" section, read from the base commit (the maintainer, 2026-10-27: "no, drop the old switch, queue it").
 
+use crate::bundle::PROGRAM;
+
 /// What a build prompt says about cargo, for every lane that builds Rust: the feature, bug and Refactor runners
-pub const CARGO_NOTE: &str = " Use cargo by its path, `$HOME/.cargo/bin/cargo`, never through PATH. Before READY, at the build folder root: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo nextest run <each test you wrote, by name>` must pass, never the whole suite (the runner's check runs it, one at a time on this Mac); the runner checks the same before it ships. Windows and Linux run once a day on main's head (board-window/src/cmds/systemsday.rs), never before a ship; if you must test on Linux, only through `run-queue.sh linux-test <your build folder>` (one named container, always removed), never your own `docker run`. Your push is released at once (the maintainer, 2026-11-06): when it changes what the app ships, put its lines under `## Unreleased` in CHANGELOG.md; no version bump of your own.";
+pub const CARGO_NOTE: &str = " Use cargo by its path, `$HOME/.cargo/bin/cargo`, never through PATH. Before READY, at the build folder root: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo nextest run <each test you wrote, by name>` must pass, never the whole suite (the runner's check runs it, one at a time on this Mac); the runner checks the same before it ships. Windows and Linux run once a day on main's head (board-window/src/cmds/systemsday.rs), never before a ship; if you must test on Linux, only through `prw-dev run linux-test <your build folder>` (one named container, always removed), never your own `docker run`. Your push is released at once (the maintainer, 2026-11-06): when it changes what the app ships, put its lines under `## Unreleased` in CHANGELOG.md; no version bump of your own.";
 
 /// The Refactor runner's note, before the cargo words: an item that makes the code better and keeps what the app does
 /// (DECISIONS "The Refactor lane makes the code better and changes no behaviour", 2026-11-08)
@@ -12,7 +14,7 @@ const REFACTOR_OWN: &str = " You are the REFACTOR runner: your build folder is .
 
 const BUG_NOTE: &str = " You are the BUG runner: your build folder is ../pr-watch-work/bugs wherever the steps say ../pr-watch-work/dev (never touch ../pr-watch-work/dev: the feature runner builds there), and your item is the first of the Bugs queue (dev/queue/bugs/), not the app queue (dev/queue/app/).";
 
-pub const TESTS_RUNNER_NOTE: &str = " You are the TESTS runner: your build folder is ../pr-watch-work/testfix wherever the steps say ../pr-watch-work/dev (never touch ../pr-watch-work/dev or /bugs: other runners build there), and your item is the first of the tests queue (dev/queue/tests/), not the app queue: the runner moves it to dev/queue/done/tests/ when it ships, so use no `--changelog` in `run-queue.sh ship-docs`, and write no CHANGELOG section: a test fix goes out with the next bugs or features release. A test of the app is yours to fix; dev/ is otherwise not.";
+pub const TESTS_RUNNER_NOTE: &str = " You are the TESTS runner: your build folder is ../pr-watch-work/testfix wherever the steps say ../pr-watch-work/dev (never touch ../pr-watch-work/dev or /bugs: other runners build there), and your item is the first of the tests queue (dev/queue/tests/), not the app queue: the runner moves it to dev/queue/done/tests/ when it ships, so use no `--changelog` in `prw-dev run ship-docs`, and write no CHANGELOG section: a test fix goes out with the next bugs or features release. A test of the app is yours to fix; dev/ is otherwise not.";
 
 /// What the tests runner does in place of WORK.md's Tests section: its item is one failing test, so it runs that test and its
 /// crate and never more (the maintainer, 2026-10-21: "it runs only the failing test's file to confirm a fix, never the full
@@ -87,7 +89,7 @@ pub fn fold_note(parts: usize) -> String {
     if parts < 2 {
         return String::new();
     }
-    format!("\n\nYour item is a fold of {parts} parts, its part files in the order its JSON lists them. Build them in that order, still as ONE commit. As you finish each part, run `{{TOOLS}}/run-queue.sh part-built <N> <what it did, a few words>`.")
+    format!("\n\nYour item is a fold of {parts} parts, its part files in the order its JSON lists them. Build them in that order, still as ONE commit. As you finish each part, run `{{TOOLS}}/{PROGRAM} run part-built <N> <what it did, a few words>`.")
 }
 
 /// What a prompt is made for: the base commit, the build folder and the lane (LANE)
@@ -178,7 +180,7 @@ mod tests {
     fn the_tests_runner_runs_one_file_never_the_suite() {
         let p = build_prompt("PROMPT\n", &On { base: "base1", dev: "/w/pr-watch-work/testfix", lane: "testfix" }, "RULES", "x.a.A.test_b fails on v1.", "");
         assert!(p.contains("`git -C ../pr-watch-work/testfix checkout -B <branch> base1`. You are the TESTS runner: "), "{p}");
-        assert!(p.contains("first of the tests queue (dev/queue/tests/)") && p.contains("no `--changelog` in `run-queue.sh ship-docs`"));
+        assert!(p.contains("first of the tests queue (dev/queue/tests/)") && p.contains("no `--changelog` in `prw-dev run ship-docs`"));
         assert!(p.contains("its `cargo nextest run -E '...'` from the item") && p.contains("`cargo nextest run -p <crate>`"));
         assert!(p.contains("Never the whole workspace and never another crate") && p.ends_with("\n\nYour item: x.a.A.test_b fails on v1."));
         let plan = plan_prompt("P", &On { base: "b", dev: "/w/pr-watch-work/testfix", lane: "testfix" }, "/t/p.md", "", "X.");
@@ -187,7 +189,7 @@ mod tests {
 
     #[test]
     fn a_fold_is_told_to_say_each_part() {
-        assert!(fold_note(3).contains("run-queue.sh part-built <N>") && fold_note(3).contains("fold of 3 parts"));
+        assert!(fold_note(3).contains("`{TOOLS}/board-window/target/release/prw-dev run part-built <N>") && fold_note(3).contains("fold of 3 parts"));
         assert_eq!(fold_note(1), "");
     }
 

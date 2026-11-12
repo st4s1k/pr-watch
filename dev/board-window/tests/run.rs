@@ -1,5 +1,5 @@
-// Every button runs a run-queue.sh command (the item, 2026-10-29): each card's controls pressed by egui_kittest give
-// their command to a recorder in place of the shell. One test per card. The words after run-queue.sh are what the
+// Every button runs a `prw-dev run` command (the item, 2026-10-29): each card's controls pressed by egui_kittest give
+// their command to a recorder in place of the shell. One test per card. The words after `prw-dev run` are what the
 // recorder keeps, joined by a space.
 mod common;
 use common::{next, saved};
@@ -417,7 +417,7 @@ fn the_gates_picker_sets_its_mode() {
 
 #[test]
 fn the_tests_job_logs_pauses_resumes_and_starts() {
-    // Log: the window reads the suite log of the tag's commit itself, on a thread of its own: no call to run-queue.sh
+    // Log: the window reads the suite log of the tag's commit itself, on a thread of its own: no command runs
     let t = common::Tools::new("joblog");
     let sha = common::commit_files(&t, "First", &[("a.txt", "x")]);
     common::tag_head(&t, "v1.106.2");

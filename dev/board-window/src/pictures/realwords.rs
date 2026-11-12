@@ -2,7 +2,7 @@
 // finds a team's ticket key (XYZ-4672; the gallery's API- and ABC- keys aside) and each real word neutral.rs swaps: the word
 // lists', PR Watch's config's, and the logins and names in its authors.json. PR Watch's tracked files keep no real names, and a
 // picture's words count: found 2026-10-13, redrawn tests/looks/ pictures kept a teammate's login in a mockup half, and real data
-// in 11 built halves. run-queue.sh side-by-side refuses a picture that shows one, or blurs the built half's (--blur-built);
+// in 11 built halves. prw-dev run side-by-side refuses a picture that shows one, or blurs the built half's (--blur-built);
 // ship-docs checks a build's tests/looks/ pictures (cmds/shipdocs/checks.rs). Pure: the Swift tools are run
 // by the caller's Swift (swifttool.rs). It was pictures/realwords.ts.
 use super::neutral::{named, Pair, KEPT};

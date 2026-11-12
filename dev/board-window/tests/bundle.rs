@@ -14,7 +14,7 @@ impl Drop for Root {
 
 fn make_tools(dir: &Path) -> PathBuf {
     fs::create_dir_all(dir.join("board-window/target/release")).unwrap();
-    fs::write(dir.join("run-queue.sh"), "").unwrap();
+    fs::write(dir.join("board-window/Cargo.toml"), "").unwrap(); // the mark of a tools folder
     fs::write(dir.join("board-window/target/release/prw-dev"), "x").unwrap();
     dir.to_path_buf()
 }
@@ -151,7 +151,7 @@ fn tools_of_finds_the_clone_from_the_link() {
     let app = make(&tools, &apps).unwrap();
     let found = tools_of(&app.join("Contents/MacOS/prw-dev")).unwrap();
     assert_eq!(found, fs::canonicalize(&tools).unwrap());
-    fs::remove_file(tools.join("run-queue.sh")).unwrap();
+    fs::remove_file(tools.join("board-window/Cargo.toml")).unwrap();
     assert!(tools_of(&app.join("Contents/MacOS/prw-dev")).is_none());
     assert!(tools_of(Path::new("/nonexistent/x")).is_none());
 }

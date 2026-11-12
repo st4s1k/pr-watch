@@ -245,7 +245,7 @@ impl CheckWorld for Real {
 /// `sonar-check <worktree>`: exit 0 whatever the check found, 2 on a wrong call
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     let [folder] = args else {
-        eprintln!("usage: run-queue.sh sonar-check <worktree>");
+        eprintln!("usage: prw-dev run sonar-check <worktree>");
         return 2;
     };
     match Real::at(tools, Path::new(folder)) {

@@ -1,6 +1,6 @@
 # PR Watch dev tools
 
-Every command and what it does: `run-queue.sh help` (one command alone: `run-queue.sh <name> --help`). This page keeps
+Every command and what it does: `prw-dev run help` (one command alone: `prw-dev run <name> --help`). This page keeps
 the why; the how is in the code and in `specs/`.
 
 Tools for building pr-watch, in the repo's `dev/` folder, used from a Claude session opened in the pr-watch clone. Not
@@ -8,26 +8,28 @@ part of the product: the app never ships them. The maintainer, 2026-10-13: "I wa
 from any github host or machine, so pr-watch-tools has to become part of the repo". Every folder they use comes from
 where the clone is (`work_of` in `board-window/src/reader/sessions.rs`): the tools root is the clone's `dev/`, and each work folder is
 `work(<name>)`, together in `../pr-watch-work/` beside the clone (the maintainer: "yes group them"), unless
-`PR_WATCH_WORK` names another place. `setup.sh` keeps them really in `pr-watch-work.noindex` (Spotlight skips that
+`PR_WATCH_WORK` names another place. `prw-dev run setup` keeps them really in `pr-watch-work.noindex` (Spotlight skips that
 name; the maintainer, 2026-10-19: "yes") with `pr-watch-work` a link to it; both paths name the same folders.
 
 ## Continue on another Mac
 
 1. `git clone <origin> pr-watch && cd pr-watch`
 2. PR Watch itself: the DMG of the latest release (its **Update** keeps it current).
-3. `dev/setup.sh`: the work folders, the runner's state from `dev/defaults/`, its LaunchAgent, the dev board, the dev
+3. On a Mac with no Rust, rustup first: `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path`.
+   Then `~/.cargo/bin/cargo run --release --manifest-path dev/board-window/Cargo.toml --bin prw-dev -- run setup`
+   (the first build takes a few minutes; later it is `prw-dev run setup`): the work folders, the runner's state from `dev/defaults/`, its LaunchAgent, the dev board, the dev
    session's hooks and Claude's memory notes (`dev/memory/`), then gh's and Claude Code's logins; it names the one
    command for each thing still missing. Run it again at any time: it changes only what is missing. If it says macOS
    checks each new program, add your terminal under System Settings › Privacy & Security › Developer Tools.
 4. Optional: type `/devboard`, or run `dev/board-window/target/release/prw-dev app` and open `dev/state/Devboard.dmg`. It puts the PR Watch (Devboard) app in `/Applications`.
-   `dev/setup.sh` never does this. A new Mac's runner waits, stopped, until you press Start on the dev board (`run-queue.sh start`).
+   `prw-dev run setup` never does this. A new Mac's runner waits, stopped, until you press Start on the dev board (`prw-dev run start`).
 
 Two Macs that both run the runners (the maintainer, 2026-10-13: "Lock on origin"): only one builds at a time. Before
 each build a runner takes `refs/runner/lock` on origin, a commit pushed with a lease on the value it read, so of two
 pushes only one wins (`board-window/src/control/originlock.rs`, which writes `state/origin-lock.json`). The health loop renews it while a runner runs; a lock not renewed for
 30 min is free. Held by another Mac: no build starts, and the devboard's Status popup says which Mac holds it (its Builds row).
 
-SonarQube, once per Mac (`dev/setup.sh sonar` does the link and prints what is left by hand; it runs no sudo and no
+SonarQube, once per Mac (`prw-dev run setup sonar` does the link and prints what is left by hand; it runs no sudo and no
 login):
 - The server: SonarQube Community in Docker, http://localhost:9000, project `pr-watch` (`sonar-project.properties`):
   `docker run -d --name sonarqube --restart unless-stopped -p 9000:9000 sonarqube:community`.
@@ -36,15 +38,15 @@ login):
 - Its login is under http://host.docker.internal:9000, never localhost: the MCP server runs in Docker, where localhost
   is its own container. That name needs `127.0.0.1 host.docker.internal` in /etc/hosts (a sudo step you run), then
   `sonar auth login --server http://host.docker.internal:9000` and `sonar integrate claude --non-interactive`.
-- `run-queue.sh sonar-up` runs first in every scan and starts a stopped container; `run-queue.sh sonar-rescan` scans
+- `prw-dev run sonar-up` runs first in every scan and starts a stopped container; `prw-dev run sonar-rescan` scans
   origin/main (both are `board-window/src/cmds/sonar.rs` and `sonarscan.rs`) with the scanner on the Mac (`@sonar/scan` through npx): the Docker image is amd64 only and its emulated Node died in the
   JavaScript/TypeScript part. Exit 3 means Docker or the server is down.
 - The maintainer, 2026-10-24: "would be nice to ship releases without sonar issues", picked "Clean as you code": a
-  build runs `run-queue.sh sonar-check` (`board-window/src/cmds/sonarcheck.rs`) before its commit; the tests job scans origin/main after each run
+  build runs `prw-dev run sonar-check` (`board-window/src/cmds/sonarcheck.rs`) before its commit; the tests job scans origin/main after each run
   (`board-window/src/testsjob/sonarlook.rs`), and the maintainer, 2026-10-24: "run sonar before every release". The first scan sets the baseline (`state/sonar-seen.json`);
   later, new reliability or security issues become one S · bug item per lane. Docker down is "skipped", never a failure.
 
-- Linux tests (the maintainer, 2026-10-31): `run-queue.sh linux-test <folder>` is the one way a session tests on Linux.
+- Linux tests (the maintainer, 2026-10-31): `prw-dev run linux-test <folder>` is the one way a session tests on Linux.
   `board-window/src/cmds/linuxtest.rs` owns the container `prw-linux-test-<lane>` (image `prw-linux-test:1`, Rust inside, built once),
   runs `cargo nextest run` and `cargo test --doc` of the folder's Rust workspace with `--rm` and a 30 minute limit, and removes it on every way out, a stop
   signal too. Each docker call runs under a time limit (`limited.rs`). The screen guard refuses a session's own `docker run`.
@@ -59,7 +61,7 @@ and the split"): a Refactor item ships on this Mac's cargo, never on the other s
 last daily run, it goes to the branch `ci/<sha7>` and waits for `.github/workflows/rust.yml` on Windows, Linux and macOS
 (`board-window/src/cmds/systemsrun.rs`). A system that fails is one line in queue.log and one notification on the dev board, once per sha;
 one that does not answer is a line and nothing more. No fix item is queued for it yet (the maintainer, 2026-10-29: "I wanna
-see as much progress as possible on mac first"): `QUEUE_FIX_ITEMS` in `cmds/systemsday.rs` turns it on. `dev/setup.sh ci` sets
+see as much progress as possible on mac first"): `QUEUE_FIX_ITEMS` in `cmds/systemsday.rs` turns it on. `prw-dev run setup ci` sets
 up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, once:
 1. Install Git for Windows and rustup (the minimal profile, with `rustfmt` and `clippy`).
 2. On the copy: Settings › Actions › Runners › New runner › Windows; download the zip and unpack it.
@@ -70,12 +72,12 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 
 ## Layout
 
-- `run-queue.sh`: the entry the prompts and skills still call. It builds `prw-dev` first and hands it every command, as `prw-dev run <words>`. No node starts.
-  No Rust code starts it. Every tmux session, hook, merge driver and child process names the program, `board-window/target/release/prw-dev run <words>`.
+- `run-queue.sh`: a forwarder nothing calls, it goes with the next slice. Every tmux session, hook, merge driver and child process names the program, `board-window/target/release/prw-dev run <words>`.
   The LaunchAgent `local.pr-watch-runner` runs `prw-dev run boot` at login, with no bash above it.
-  A tmux line does not build first, so the post-merge hook keeps the program at main.
-- `setup.sh`: a Mac ready to develop from this clone. It builds `prw-dev`, rustup first on a Mac with no Rust, and hands its parts to
-  `prw-dev run setup` (`board-window/src/cmds/devsetup/`). No Rust code starts it. `run-queue.sh release-mirror` (`prw-dev run release-mirror`) copies each
+  Nothing builds the program before a command now. The post-merge hook builds it on a pull.
+  After a hand edit it is `cargo build --release --manifest-path dev/board-window/Cargo.toml`.
+- `setup.sh`: a forwarder nothing calls, it goes with the next slice. `prw-dev run setup` (`board-window/src/cmds/devsetup/`) makes a Mac ready to develop from this clone.
+  `prw-dev run release-mirror` copies each
   release the personal copy lacks, and `bin/release.sh` runs it through `prwatch.afterRelease`. `defaults/`: the runner's state a new Mac starts from.
 - `runner/`: `prompt*.md` (the sessions' prompts) and `charter.md` (who does what; every runner session's prompt opens with it).
   The runner's TypeScript is gone since 2026-11-12, and node's tests with it. `ts/` keeps only `cli.mjs`.
@@ -88,13 +90,13 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   Its landing is `board-window/src/toolsland/`. It does the runner's own check, one fix session, the push, the park and the clone's take of main. The loop calls it in its own process, and `prw-dev run tools-land <land|park|settle>` runs it by hand.
   Each loop asks the usage gate in its own process (`prw-dev run gate-ask` asks it by hand).
 - `devboard/`: the plugin folder. It holds an empty hooks module and the dev tools' version line (`.claude-plugin/plugin.json`), and no command.
-  The one check is `prw-dev run check` (`board-window/src/cmds/check/`), and `devboard/check.sh` forwards to it. The tools landing runs the check through cargo, with no script.
+  The one check is `prw-dev run check` (`board-window/src/cmds/check/`). `devboard/check.sh` is a forwarder nothing calls, it goes with the next slice. The tools landing runs the check through cargo, with no script.
   It has six parts. They are the settle mod's tests, the type check, the plugin check, the Python left and its tests, the window's tests and the strings.
 - `board-window/`: the dev board's window, a Rust crate (egui), never shipped; it reads the board itself (`src/reader/`) and is
-  also `/progress`, `run-queue.sh progress` (`prw-dev progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`, and its app icon is `board-window/assets/devboard-app-icon.png`.
+  also `/progress`, `prw-dev run progress` (`prw-dev progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`, and its app icon is `board-window/assets/devboard-app-icon.png`.
 - The runners' switches run in `prw-dev`, in `board-window/src/control/`, as `prw-dev run <name>`. They are `pause`, `resume`, `pause-at`, `status`, `start-<runner>`, `start-tests`, `stop-<runner>`, `stop-tests`, `stop-errors`, `unwatch`, `start`, `boot`, `restart`, `restart-wait`, `stop`, `stop-all`, `stop-wait` and `health`. A devboard press runs them in the window's own process. The health loop (`health-loop`, `control/healthloop.rs`) and the lock on origin (`origin-lock take`, `control/originlock.rs`) are Rust's too. The health loop's check is a `prw-dev run health-check` process of its own, which the watchdog finds. The tmux commands of the runners and the runners' table are Rust's alone (`control/runners.rs`).
-- `run-queue.sh usage` (the plain run, `--series`, `--figures`, `--gate`, `--session`, `--since`, `--calibrate`) is Rust's (`board-window/src/cmds/usage/`); its cache is `usage/usage-cache.json` (not in git).
-- `state/git-hooks/`: the four git hooks, links to `board-window/target/release/dev-git-hook` (`src/githooks.rs`: commit-msg, pre-commit, pre-push, post-merge), made by `dev/setup.sh githooks` (`prw-dev run git-hooks`), which sets core.hooksPath there for every worktree.
+- `prw-dev run usage` (the plain run, `--series`, `--figures`, `--gate`, `--session`, `--since`, `--calibrate`) is Rust's (`board-window/src/cmds/usage/`); its cache is `usage/usage-cache.json` (not in git).
+- `state/git-hooks/`: the four git hooks, links to `board-window/target/release/dev-git-hook` (`src/githooks.rs`: commit-msg, pre-commit, pre-push, post-merge), made by `prw-dev run setup githooks` (`prw-dev run git-hooks`), which sets core.hooksPath there for every worktree.
   After a pull in the main checkout, post-merge starts `prw-dev run live-after <sha> <parts>`. The parts are the "Live after dev/setup.sh <parts>" lines of the pulled commits.
   That command builds `prw-dev` from main, then runs `prw-dev run setup <parts>`. Its output is in `state/live-after.log`.
   A pull that names no part but changed `dev/board-window` builds the program alone.
@@ -103,7 +105,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   mod (`settle-mod/`) runs `prw-dev settle stop` (`board-window/src/settle.rs`) at each reply's end and /clears when it prints clear; at each start after a clear it sends "resume" when `settle resume` prints it. That is once per clear and only in the session named pr-watch-dev. Its start hook (`topics start`) leaves a grant, `state/.settle-grant/<session id>`. `settle resume` waits up to 2 s to take it. Another tab's clear gets no grant and starts empty, with no hand-over. Each grant and each ask is one line in `state/settle-resume.log` (`skills/handover/`, which /settle ends with; the size reminder asks for it from 5 MB of chat). The same mod clears a worker tab and sets its effort by message: a message whose first line is `worker: effort=<low|medium|high|xhigh|max>` makes the tab run /clear, then /effort, then take the rest as a fresh chat (`prw-dev worker take|next`, `board-window/src/workertab.rs`); a busy tab does so after its turn, and /effort also saves the level as that model's default for new sessions. These hooks sit in the clone's settings, so they run in every tab opened here: the topic check (`prw-dev topics check`), the size reminder, the open-choice check and the hand-over ask `board-window/src/devchat.rs` first and act only in the session named pr-watch-dev; the guard refuses a quiz from a tab of another name (`worker-quiz`).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side). PR Watch's tracked files
   keep no real names; a picture that shows a real word is refused. Output goes to `shots/` and `mockups/` (not in git).
-- `memory/`: Claude's memory notes for this project; Claude Code's own folder for them is a link here (`setup.sh`).
+- `memory/`: Claude's memory notes for this project; Claude Code's own folder for them is a link here (`prw-dev run setup memory`).
 - `specs/`: the written-up specs; `notes/`: audits and plans; `DECISIONS.md` and `WORK.md` are at the repo's top.
 - Not in git: `state/` (what the runners write as they run: `queue.log` says each step), `sessions/` (each session's
   answer and logs), `inbox/`.
@@ -117,7 +119,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 
 Logs (the maintainer, 2026-10-29: "yes, same rule for dev logs"): `state/*.log` hold only today. Once a day the health
 loop (`board-window/src/control/logs.rs`) moves each log into `state/archive/` and gzips it a day later; archives past the keep days go (7 by default,
-`run-queue.sh set-setting keep-logs-days`, which runs in Rust as `prw-dev run set-setting`). The table of the logs is `STATE_LOGS` in `board-window/src/control/logs.rs`.
+`prw-dev run set-setting keep-logs-days`). The table of the logs is `STATE_LOGS` in `board-window/src/control/logs.rs`.
 
 Automate what repeats (the maintainer, 2026-10-02: "if your doing something multiple times, the same thing with
 configurable variables, then it can be code instead of ai, saving the tokens"): a step done by hand twice becomes a
@@ -149,7 +151,7 @@ up to the calendar, their own budget, their own rate. Each keeps its own numbers
 
 ## The queue runner
 
-`run-queue.sh start` works through `dev/queue/<lane>/` in tmux, one item at a time: the usage gate, then a fresh
+`prw-dev run start` works through `dev/queue/<lane>/` in tmux, one item at a time: the usage gate, then a fresh
 headless session builds and commits the first item and ends with `READY <sha>`. What an earlier build left uncommitted
 goes on a branch `stopped/dev-<time>` (found 2026-10-09: an earlier build's leftovers stop the next one). The
 runner (no tokens) then checks the item, pushes and releases; each failed check gets one fix session, then the item
@@ -157,7 +159,7 @@ parks and the queue goes on. Shipping never waits for the full suite.
 - Tests go along but do not decide the release (the maintainer, 2026-10-23: "tests go along but don't decide the
   release"). A feature build is checked to be fully covered by its own tests (2026-10-26: "no feature build goes
   untested (fully)"). A bugs push bumps the patch, a features push the minor (2026-10-26: "Lane rule + cut check").
-- The tests job (`run-queue.sh tests`, which is `prw-dev run tests` in `board-window/src/testsjob/`; tmux
+- The tests job (`prw-dev run tests`, in `board-window/src/testsjob/`; tmux
   `pr-watch-tests`; the maintainer, 2026-10-06: "tests can be a separate parallel job on the
   release tag or something, and you can add bugfixes to the queue later") tests each new release; each release runs
   the crates its change touched and the crates that depend on them, the night's run the whole workspace, by `cargo
@@ -178,7 +180,7 @@ parks and the queue goes on. Shipping never waits for the full suite.
 - Ticket work comes first (2026-10-21, the maintainer: "ticket flow never waits on the dev pipeline"): while a ticket
   session waits for the Mac, no runner starts an item, a session, a check or a release.
 - Nothing on the maintainer's screen: every session's prompt says no window, no app, no `open`, no osascript, never
-  /tmp, and `run-queue.sh screenguard` (Rust, `board-window/src/cmds/screenguard.rs`) refuses such a command.
+  /tmp, and `prw-dev run screenguard` (Rust, `board-window/src/cmds/screenguard.rs`) refuses such a command.
 - Paused (2026-10-06, the maintainer: "if connection disappears assume it's paused", "resumed automatically if
   healthcheck is green", "operations that don't require claude let them finish"): no Claude session starts while the
   health check is red or Pause is on; a cut-off session goes on in the same session. Suites, parse checks and git
@@ -190,7 +192,7 @@ parks and the queue goes on. Shipping never waits for the full suite.
   or waiting (by a rule, with its words: the usage gate, the health check, Bugs first, the Mac asleep, the login, a loop
   switched off). They live in `state/holds.json`, written under one lock by `set_hold` in
   `board-window/src/control/holds.rs`; `held` in the same file answers "held, by whom, why" for the runners, the watchdog and the board;
-  `run-queue.sh status` (Rust, `board-window/src/control/status.rs`) prints it per lane. "Pause here" is no hold: it is a line in the lane's queue (the lane's own
+  `prw-dev run status` (Rust, `board-window/src/control/status.rs`) prints it per lane. "Pause here" is no hold: it is a line in the lane's queue (the lane's own
   mark, `lane-<id>.json`), and the runner that reaches it waits with the reason "reached your Pause here" until the
   line is taken away (the ×) or Resume. The files of before (PAUSED, STOP, .off-…) are read for one release and moved
   into holds.json at the next `start`.
@@ -214,7 +216,7 @@ parks and the queue goes on. Shipping never waits for the full suite.
 
 ## Adding to the queue (2026-10-01)
 
-`run-queue.sh queue-add` puts an item in its queue at the place the queue rule gives it; a file in `inbox/` is taken
+`prw-dev run queue-add` puts an item in its queue at the place the queue rule gives it; a file in `inbox/` is taken
 in by `inbox-take` at the next pass (no stop needed). Found 2026-10-07: an item failed while the removal beside it went
 through and the queue lost an item, so a count that differs removes what was written and nothing moves. A new item has
 the personal and company strings of `tests/strings.sh` put out of it (`board-window/src/queue/scrub.rs`). `--lane refactor` refuses an item with no `Gain:` line holding a number (`--force` passes it).
@@ -225,7 +227,7 @@ A need is `Needs: item <id> done`. `Needs: item <id>#<N> done` waits for part N 
 After the add is saved, queue-add asks one short Sonnet session a question. The question runs in Rust, in queue-add's own
 process (`prw-dev run queue-propose`, `board-window/src/cmds/queuepropose.rs`), and a Pause is not waited for. Does the new item fold with the queued
 items of its lane that name the same files? A building item is left out. It prints "queued alone", or the fold it proposes
-and the command for the maintainer's yes. That command is `run-queue.sh queuedir fold <lane> <size> "<title>" <id> <id>...`.
+and the command for the maintainer's yes. That command is `prw-dev run queuedir fold <lane> <size> "<title>" <id> <id>...`.
 It writes one new item with the parts' text files in order and the earliest queued time. The needs on a part move to the
 fold. A building part is refused. A Pause skips the question, and a runner's own add and its sessions' (QUEUE_BY, QUEUE_NO_FOLD) ask none. The item stays
 queued alone whatever comes back.
@@ -235,8 +237,8 @@ disk. Git keeps them in the done commit, where the board's Done reads its size a
 for the item: its id leaves the Needs of every queued, later and parked item. A later or parked item left with no need goes
 back in the queue.
 
-`run-queue.sh overlap <item>` lists the queued items that name the same files. The groom session runs it for each new
-item and folds it with one it names only when both change the same code for the same goal, or ask the same thing. A file both only name (run-queue.sh, README, DECISIONS, CHANGELOG, a mod.rs, lib.rs or main.rs list) is no reason. Items linked by Needs stay apart. `queue-add` asks for no `Speeds:` line; the comfort check ended on 2026-11-07 (DECISIONS: "the hold has ended, so queue-add asks for no \"Speeds:\" line and comfort no longer goes to `later/` by default").
+`prw-dev run overlap <item>` lists the queued items that name the same files. The groom session runs it for each new
+item and folds it with one it names only when both change the same code for the same goal, or ask the same thing. A file both only name (README, DECISIONS, CHANGELOG, a mod.rs, lib.rs or main.rs list) is no reason. Items linked by Needs stay apart. `queue-add` asks for no `Speeds:` line; the comfort check ended on 2026-11-07 (DECISIONS: "the hold has ended, so queue-add asks for no \"Speeds:\" line and comfort no longer goes to `later/` by default").
 
 Grooming by itself. The groom oversees every queue (the maintainer, 2026-11-07 01:45: "the groom is an overseer of the whole
 devboard and it grooms the queues, making sure they make sense and are correctly organized, like an orchestrator").
@@ -262,12 +264,12 @@ twin by title or files, a later item with no Valuable line, a lane whose queued 
 each look (the checks at most hourly and when the queue changed, `groom_look` in `board-window/src/watchdog/daily.rs`). `groom-check tend` runs first
 at every look, and a failed one waits an hour unless the queue changed. It brings back `later` or `parked` items with met needs by the groom while a lane holds under 5 items, bugs first. It also starts a
 down runner whose lane holds an item unless you stopped, paused or switched it off. It also pins the head of a stuck lane's chain first in its own lane (`queuedir pin`, once: not when it is pinned, alone in its lane or building), with one `queue.log` line and one `pr-watch-dev` message. It tells `queue.log` and
-`pr-watch-dev` in one message. When the tick says a sweep is due, `run-queue.sh
+`pr-watch-dev` in one message. When the tick says a sweep is due, `prw-dev run
 groom sweep` starts in a tmux session of its own. The groom session runs in Rust (`board-window/src/cmds/groomrun.rs`): the sweep,
 and the groom after an add, which a runner's loop starts as `groom <queues|tools> <list> <title>...`. `prw-dev run groom-check sweep off` pauses the model sweeps and `sweep on` turns them back on. The pause is `sweeps_off` in `state/groom-check.json`, and the Run now press still runs one. One Opus session reads the list the Rust command built. A short one runs once
 a day (DECISIONS gained a title or a flag is new) and every live item once a week.
 Every sweep carries one line for each later or parked item and a count of queued items per lane. A line gives size, kind, age,
-each need and whether it is done, and why the item waits. The session moves items itself with `run-queue.sh groom`.
+each need and whether it is done, and why the item waits. The session moves items itself with `prw-dev run groom`.
 `move <list> "<title start>" queued|later "<why>"` sends a later or parked item back to the queue, or a queued one to later.
 `words <list> "<title start>" <file>` rewrites an item's text, for a deleted path. `drop` now takes later and parked items too.
 It merges items that ask the same. It asks nothing: a reason in the maintainer's word or a look change with no mockup stays where it is, and the newer of two decisions wins. The refill is the third sweep. A lane holds under 3 queued items while its later or parked
@@ -278,7 +280,7 @@ Last run, Next run and Run now. Next run reads "on trouble" for the doctors and 
 Run now is an icon on every row. Where it cannot act it is greyed and its hover says why. The doctors and the triage start on
 their own cause. Groom and Docs sweep wait while their session runs. The Groom row shows when the code check last ran and
 when it runs next, with the sweep times in its hover. Groom's Run now (2026-11-07) runs `groom-check start`, which starts
-`run-queue.sh groom sweep` with `PRW_GROOM_NOW=1` in `pr-watch-groom-sweep`. While that session lives the icon is greyed
+`prw-dev run groom sweep` with `PRW_GROOM_NOW=1` in `pr-watch-groom-sweep`. While that session lives the icon is greyed
 and says "Running", so a second never starts. Under the table the card has its own Settings part, folded at first. It has
 Job, Model, Effort and Source, one line a job. The Runners card's Settings holds the five runners and By size. Every
 dropdown face of a column is one width, and By size stands under the runners' columns.
@@ -295,8 +297,8 @@ The watchdog's look that starts it is `docs_look` in `board-window/src/watchdog/
 
 Each runner picks its source (the maintainer, 2026-10-25: "global and granular control over usage sources", "make sure
 it works like a radio button"): subscription, API credit or Antigravity, exactly one, on the board's SETTINGS card
-(`run-queue.sh source`, Rust). Two master switches gate the sources for every runner (the maintainer: "Global is a master
-gate", "Separate switches"): `run-queue.sh api-credit` and `run-queue.sh antigravity` (below; both run in Rust as `prw-dev run <command>`, which `run-queue.sh` forwards to). A switch off means no runner uses that
+(`prw-dev run source`, Rust). Two master switches gate the sources for every runner (the maintainer: "Global is a master
+gate", "Separate switches"): `prw-dev run api-credit` and `prw-dev run antigravity` (below; both run in Rust). A switch off means no runner uses that
 source; each keeps its pick and runs on the subscription meanwhile.
 
 When the credit runs out (the maintainer, 2026-10-22: "yes, queue the fallback"), the first refused session takes the
@@ -313,8 +315,8 @@ antigravity usage doesn't block work, if exhausted, switch"): its sessions start
 approvals and no input, on the Google AI Pro plan. Builds and fixes try agy Claude first, then Gemini 4 Argon, then the subscription; each pool has its own wait file. None of it counts in the Claude week:
 the usage gate is not asked for such a runner, and it adds nothing to the others' `--running`.
 
-- Two master switches (Rust, `prw-dev run <command>`): `run-queue.sh api-credit` and `antigravity on|off` (state/antigravity.on). On also
-  takes state/antigravity-until away: pressing it means try now. `run-queue.sh source <runner> antigravity` picks it.
+- Two master switches (Rust): `prw-dev run api-credit` and `antigravity on|off` (state/antigravity.on). On also
+  takes state/antigravity-until away: pressing it means try now. `prw-dev run source <runner> antigravity` picks it.
 - A refusal (an `AGY_ERROR:` line in stderr, or a sign-in line) rests Antigravity for every runner until the time it
   names ("Resets in 2h49m28s", "in 2h 30m", "after 3h58m", a clock time), else 5 hours; queue.log says "Antigravity
   refused: <its words> · back at HH:MM" (back Fri 6 Nov HH:MM on another day) and the dev chat is told once. The same task goes on at once as a Claude session
@@ -377,8 +379,8 @@ each fix is its own commit, and a commit whose tests still fail goes back to be 
 ## Stop and Start (2026-10-07)
 
 The maintainer: "a [ Stop ] button, which would also be a graceful shutdown of all devboard operations and sessions,
-different from pause". The board's Stop (`run-queue.sh stop-all now|after`, `board-window/src/control/stop.rs`; `specs/stop-start.md`)
-ends every loop and runner session (`run-queue.sh stop` is the same Stop, after the current items); Start (`run-queue.sh start`) starts everything again, and interrupted items build
+different from pause". The board's Stop (`prw-dev run stop-all now|after`, `board-window/src/control/stop.rs`; `specs/stop-start.md`)
+ends every loop and runner session (`prw-dev run stop` is the same Stop, after the current items); Start (`prw-dev run start`) starts everything again, and interrupted items build
 again from scratch. Kept: the queues, the inbox, the logs, the branches. Never touched: your own sessions. Stop now asks first, in a dialog that names the sessions it ends. It ends the Refactor lane's second builder too, and keeps its two work folders.
 
 ## The Refactor runner (was the Rust runner until 2026-11-08)
@@ -393,7 +395,7 @@ Two builders (2026-11-04; the maintainer, 2026-11-03: "go with A"): `pr-watch-re
 holds the titles each one builds or ships. The other never takes them, nor another part of the same item. Both obey the Refactor
 lane's Pause and Stop after. `"refactor": {"builders": 1}` in `state/sessions.json` turns the second off. Tests and pushes stay one at a time. The Refactor card shows builder 2 as a second In flight. The watchdog and the restart watch `pr-watch-refactor-2`. The move of the old names (state files, the `rust` key in holds.json, queue-turns.json and sessions.json) is done; `start` only writes the mark `.lane-refactor` when it is missing.
 
-A fold (an item with 2 or more part files) is built whole, as one commit. Its build runs `run-queue.sh part-built <N> <words>`
+A fold (an item with 2 or more part files) is built whole, as one commit. Its build runs `prw-dev run part-built <N> <words>`
 after each part (the build prompt says so); that is one line in queue.log. In flight then says "part 3 of 7: <words>" while
 it builds. The fold's `start:` line may be in yesterday's archived log, so `part-built` reads the kept days too. After its check it says "6 of 7 pass · part 4 fails: <test>" (a test no part file names: "fails outside the parts").
 
@@ -406,7 +408,7 @@ item on main under the ship lock. The tools are the pr-watch repo's `dev/` (2026
 development from any github host or machine, so pr-watch-tools has to become part of the repo"), and their queue is a
 folder (the maintainer, 2026-10-21: "queue as a folder, ok"): adding an item commits on `queue` only, so main never
 moves. A change only under `dev/` makes no release. Then the clone takes main by a fast-forward, never over its own
-edits; while it cannot, the item stays Live and the board says why. Runner files the clone took: `run-queue.sh restart`.
+edits; while it cannot, the item stays Live and the board says why. Runner files the clone took: `prw-dev run restart`.
 
 The runner is Rust's since 2026-11-11. Its tmux session runs `prw-dev run loop` with LANE `tools`, as every runner's does (`board-window/src/loops/`).
 The loop takes the next item in the order the devboard shows (`board-window/src/reader/order.rs`).
@@ -415,32 +417,32 @@ Between two items it looks at its own program file. When a build changed the fil
 ## Build files (2026-11-10)
 
 The disk filled twice in three days. About 40 cargo `target/` folders held 190 GB. The maintainer, 2026-11-10: "make
-sure things that tend to blow up in size are handled on the spot after usefulness is expired". `run-queue.sh
+sure things that tend to blow up in size are handled on the spot after usefulness is expired". `prw-dev run
 target-sweep` (`board-window/src/cmds/targetsweep/`) deletes them:
-- `stamp` and `used` run around each runner build, each ship check and each whole tests job run. cargo-sweep (`dev/setup.sh
+- `stamp` and `used` run around each runner build, each ship check and each whole tests job run. cargo-sweep (`prw-dev run setup
   rust` installs it) deletes the build files that the build did not read, and the incremental files go too. Runner
   builds also set `CARGO_INCREMENTAL=0`, as CI builds do.
-- `drop` runs when an agent stops. Its worktree loses its `target/` folders (a SubagentStop hook, `dev/setup.sh
+- `drop` runs when an agent stops. Its worktree loses its `target/` folders (a SubagentStop hook, `prw-dev run setup
   hooks`). A hand build that keeps its worktree runs it itself. The tools runner removes its worktree whole.
 - `net` is the watchdog's, at most once an hour. It deletes the `target/` folders of a work folder or agent worktree that
   nothing changed for 24 hours. Under 30 GB free disk it skips the wait. Each delete is one queue.log line with the GB.
 A folder that a process works in or names is kept. So is one where the check fails.
 
 Test leftovers: a killed test process leaves its `prw-sandbox-<pid>-<n>` folder in the temp folder, and its sessions.
-Each nextest run sweeps them at its start (`.config/nextest.toml`, the testkit's `sweep-leftovers`). `run-queue.sh
+Each nextest run sweeps them at its start (`.config/nextest.toml`, the testkit's `sweep-leftovers`). `prw-dev run
 test-sweep <folder>` sweeps when a session, a cargo check or a tests job run ends. A folder goes, after its session hosts
 are killed, when the pid in its name is dead. It stays when the check cannot tell.
 
 ## Health, the dev board and the session
 
-- `run-queue.sh health` (the maintainer, 2026-10-28: "the dev board checks its own numbers"): the dev side answers "am
+- `prw-dev run health` (the maintainer, 2026-10-28: "the dev board checks its own numbers"): the dev side answers "am
   I healthy?" itself, six rules (the sixth: log cleanup ran today or yesterday), each a function and a test. It is Rust's now (`prw-dev run health`, `board-window/src/control/health.rs`; its tests are `board-window/tests/devhealth.rs`). No AI, reads only.
 - `queue.log` says who pressed: every Pause, Resume, Start, Stop and setting change (the usage gate too: `setting: usage gate: mode share → auto-daily, keep 10 → 10, by you, on the board`) ends "by you, on the board" or "by
   Claude, from the command line".
-- `run-queue.sh ship-docs` takes only `--changelog` (the maintainer, 2026-10-27: the queue is a folder, WORK.md keeps
+- `prw-dev run ship-docs` takes only `--changelog` (the maintainer, 2026-10-27: the queue is a folder, WORK.md keeps
   no items). It refuses release notes with an untagged line or a sentence over 25 words, a build that adds
   `cursor: pointer`, and a picture that shows a real word. It is Rust's now (`prw-dev run ship-docs`, `board-window/src/cmds/shipdocs/`; its tests are `board-window/tests/shipdocs.rs`).
-- `run-queue.sh side-by-side` (Rust, `board-window/src/cmds/sidebyside.rs`; the maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern"): the
+- `prw-dev run side-by-side` (Rust, `board-window/src/cmds/sidebyside.rs`; the maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern"): the
   built part next to its accepted mockup in one picture. A look build no longer makes one (2026-10-23: the maintainer
   checks the look in the app).
 
@@ -448,7 +450,7 @@ are killed, when the pid in its name is dead. It stays when the check cannot tel
 
 The dev board is a window of its own, the Rust crate `board-window/` drawn with egui (DECISIONS "The dev board is a
 window of its own, drawn with egui, not a Claude Code plugin"; the maintainer, 2026-10-29: "can't wait to get rid of
-this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Twenty-six of its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity`, the restart, `overlap`, `groom-check`, `usage` with every form, `progress`, `health-check`, `tools-flight`, `live`, and the tools' `source`, `buildcost`, `limit-alert`, `egui-version`, `screenguard`, `session-size-reminder`, `changelog-merge` and `ratchet-merge`, `side-by-side`, `queuedir` with every verb, and `groom` and `docsweep` but for the verbs that start a session) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` hands every command there, and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
+this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `prw-dev run prw-dev`. Twenty-six of its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity`, the restart, `overlap`, `groom-check`, `usage` with every form, `progress`, `health-check`, `tools-flight`, `live`, and the tools' `source`, `buildcost`, `limit-alert`, `egui-version`, `screenguard`, `session-size-reminder`, `changelog-merge` and `ratchet-merge`, `side-by-side`, `queuedir` with every verb, and `groom` and `docsweep` but for the verbs that start a session) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`), and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
 its place, unless a popup is open. If that build fails, "Restart to update" shows beside Live: it builds again, opens the new window in the same place and closes the old one. Left of them the header shows the Mac's load ("Load 12.0 · 10 cores" and 10 cells that fill up to
 the runners' limit of 20), and left of that Status (a green check, or an amber or red mark and a count) that opens a popup with Stuck, Watchdog, Builds (which Mac builds) and Read.
 Its layout and looks: `mockups/board-window/`. How it reads, acts and is tested: `specs/devboard.md` ("The window").

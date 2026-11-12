@@ -122,7 +122,7 @@ pub fn push_and_mark(w: &mut dyn World, lane: &str, own: &str, sha: &str) -> boo
 /// `prw-dev run push <sha>`: 0 pushed, 1 not pushed, 2 a wrong call
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     let [sha] = args else {
-        eprintln!("usage: run-queue.sh push <sha>");
+        eprintln!("usage: prw-dev run push <sha>");
         return 2;
     };
     super::world::by_runner();

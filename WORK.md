@@ -18,10 +18,10 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
    `main`; a push of the app, bugs or Refactor lane cuts a release at once, and the app offers it.
 5. **Tools**, in `dev/` (the maintainer, 2026-10-13: "I want to be able to continue development from any github host
    or machine, so pr-watch-tools has to become part of the repo"), each one in `dev/README.md`: the queue runner
-   (`dev/run-queue.sh`), the dev board, the build workflow for one queue item (build, one reviewer (Opus), fix),
-   `run-queue.sh ship-docs` (an item's docs at push time), `pictures/shoot.py` (screenshots), `usage/usage.ts` (Claude
+   (`prw-dev run`, built from `dev/board-window/`), the dev board, the build workflow for one queue item (build, one reviewer (Opus), fix),
+   `prw-dev run ship-docs` (an item's docs at push time), `pictures/shoot.py` (screenshots), `usage/usage.ts` (Claude
    usage in % of the 5-hour window and of the week), `specs/` (the written-up specs of queued items) and Claude's memory notes (`dev/memory/`).
-   On another Mac: clone, `dev/setup.sh`. The app never ships `dev/`.
+   On another Mac: clone, then `prw-dev run setup` (its first build: `dev/README.md`, "Continue on another Mac"). The app never ships `dev/`.
 6. **Usage:** the runners wait while the week is ahead of the pace line by more than the gate's points
    (`dev/state/gate.json`, set in the dev board's Gate box). Each shipped build says what it cost. Start a new session
    every 2 or 3 queue items (a long session rereads a big context at every reply); before ending one,
@@ -73,7 +73,7 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
 - A bug fix: a test that fails without the change, only for PR Watch's pushes, merges, replies and state; none for
   looks. Write no page test (a test that draws the dashboard or panel in a browser); do not fix one.
   The runner refuses a bug or tools commit that adds or changes a page test (a test file using `browser::`).
-- Run the tests you wrote alone (`cargo nextest run -p prw -E 'test(name)'`; `dev/devboard/check.sh` for the dev
+- Run the tests you wrote alone (`cargo nextest run -p prw -E 'test(name)'`; `$HOME/.cargo/bin/cargo run -q --release --manifest-path dev/board-window/Cargo.toml --bin prw-dev -- run check` for the dev
   board), never the whole suite: the runner's check runs it. The app has no Python tests any more
   (`crates/prw/tests/testsuite/python_gone.rs` keeps it so).
 - Rust tests run with `cargo nextest run` and `cargo test --doc` (doctests), for builders, agents and the devboard alike.
@@ -95,11 +95,11 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
   item's title, shortened if long. Look at the last runner commit of the same queue (`git log`) and copy its shape,
   with a version bump where the dev board has one.
 - A Then that changes a rule in DECISIONS.md rewrites that rule's heading in the same commit (DECISIONS.md, top).
-- Nobody writes an item into WORK.md. A runner build hands its CHANGELOG lines to `run-queue.sh ship-docs --changelog`;
+- Nobody writes an item into WORK.md. A runner build hands its CHANGELOG lines to `prw-dev run ship-docs --changelog`;
   a build by hand writes them under `## Unreleased`. App feature or bug: CHANGELOG lines, as `git show 363cae195`
   does; test fix or dev tools (`dev/`): none.
 - Mark the item done in the same commit, or a runner builds it again: its file moves to `dev/queue/done/<lane>/`
-  (`./dev/run-queue.sh queuedir done <lane> <name> <sha7>`); no Done line anywhere. `dev/queue/` is the worktree of
+  (`./dev/board-window/target/release/prw-dev run queuedir done <lane> <name> <sha7>`); no Done line anywhere. `dev/queue/` is the worktree of
   the `queue` branch: every lane's item file changes are committed and pushed there.
 - Commit messages plain; no Co-Authored-By or other AI attribution lines. The pre-commit check refuses personal or
   company names in shipped files (`tests/strings.sh`): write "the maintainer", never a name. No personal or company
@@ -113,7 +113,7 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
   by itself; every cut skips when no shipped file changed since the last tag. Without that section nothing is released: the cut says
   "nothing to release" and the commit waits for the next item that has one.
 - A push of the app, bugs or Refactor lane cuts a release at once. A tools or tests push waits, and the watchdog cuts what is left
-  1 hour after the newest tag. To release by hand, run `./dev/run-queue.sh release`. It is the
+  1 hour after the newest tag. To release by hand, run `./dev/board-window/target/release/prw-dev run release`. It is the
   runners' own cut: it picks the version (a feature is minor, a bug fix patch), cuts it in the clean copy
   `../pr-watch-work/release` under the ship lock, and cuts again if main moved meanwhile.
 - Never run `bin/release.sh` by hand: from this checkout it skips the ship lock and the version rule, and without

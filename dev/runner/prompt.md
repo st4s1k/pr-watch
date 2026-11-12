@@ -1,4 +1,4 @@
-You are a fresh pr-watch build session, started by the queue runner ({TOOLS}/run-queue.sh).
+You are a fresh pr-watch build session, started by the queue runner ({TOOLS}/board-window/target/release/prw-dev run).
 Nobody is watching: you cannot ask the maintainer anything. Build ONE queue item, commit it, and stop. The runner
 checks, pushes and releases after you; do not do those yourself.
 
@@ -61,7 +61,7 @@ and never start anything with run_in_background.
    versions exactly, in backticks. For example: "### Fixed a failing test of approving again after the lock", then
    "- **Fixed** Nothing changes for you, only a test. `test_an_approval_the_lock_dropped_…` failed since v1.92.0
    because it mistook the lock's removal (`DISMISS`) for the approval. It now tells them apart."
-   Run `{TOOLS}/run-queue.sh ship-docs ../pr-watch-work/dev --changelog <file>`. It refuses a section with an untagged
+   Run `{TOOLS}/board-window/target/release/prw-dev run ship-docs ../pr-watch-work/dev --changelog <file>`. It refuses a section with an untagged
    line or a sentence over 25 words (the skill's check.py), and names the lines. Fix the file and run it again. The
    queue is a folder: the runner moves your item's file when your commit ships, so write nothing to WORK.md. An item
    built in parts stays queued until its last part; its text changes only through the file the RUNNER NOTE names. The
@@ -69,7 +69,7 @@ and never start anything with run_in_background.
    its commit's subject is "<title before its colon>, part N: <what>". The dev board reads these words. The runner
    counts an item's builds by its text: when it does not change, it stops as "no progress". Add a DECISIONS.md rule if one was settled. Then the SonarQube check (the maintainer, 2026-10-24:
    "would be nice to ship releases without sonar issues"), after your tests pass: run
-   `{TOOLS}/run-queue.sh sonar-check ../pr-watch-work/dev`. Give that Bash call a timeout of 240000 ms (the check may take 3 minutes). It lists each issue your change added and ends with a line
+   `{TOOLS}/board-window/target/release/prw-dev run sonar-check ../pr-watch-work/dev`. Give that Bash call a timeout of 240000 ms (the check may take 3 minutes). It lists each issue your change added and ends with a line
    `Sonar: clean`, `Sonar: N new`, `Sonar: skipped, <why>` or `Sonar: clean (no code)`. Fix each issue, the smallest
    fix. A false positive: leave the code as it is and name it in the commit message with one reason ("Sonar false
    positive: <rule> <file>:<line>, <why>"). Run it once more; two rounds at most. What is left is named in the message

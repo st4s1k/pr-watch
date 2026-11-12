@@ -74,7 +74,7 @@ fn rerun_names(command: &str) -> Option<Vec<&str>> {
     (!names.is_empty() && names.iter().all(word)).then_some(names)
 }
 
-/// That runner is in a planned restart (run-queue.sh restart: its mark .restart-<tmux session>, younger than 3 h)
+/// That runner is in a planned restart (prw-dev run restart: its mark .restart-<tmux session>, younger than 3 h)
 pub fn planned(state: &Path, session: &str, now: SystemTime) -> bool {
     let Ok(mark) =
         std::fs::metadata(state.join(format!(".restart-{session}"))).and_then(|m| m.modified())

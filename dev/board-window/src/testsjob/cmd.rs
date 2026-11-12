@@ -1,4 +1,4 @@
-// `prw-dev run tests`: the tests job until Stop (it was `node cli.mjs tests`, with untilstop.ts; run-queue.sh starts it in tmux
+// `prw-dev run tests`: the tests job until Stop (it was `node cli.mjs tests`, with untilstop.ts; control/runners.rs starts it in tmux
 // pr-watch-tests). The program failing in it is said once while it is the same, then the job tries again in 2 min, unless Stop
 // came meanwhile (loops/cmd.rs's `until_stop`).
 use super::world::Real;

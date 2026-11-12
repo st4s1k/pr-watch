@@ -95,7 +95,7 @@ fn app(ws: &Path, gone: bool) {
 #[test]
 fn a_dependency_three_builds_used_stays_and_a_dropped_one_goes() {
     let home = PathBuf::from(std::env::var("HOME").unwrap());
-    assert!(home.join(".cargo/bin/cargo-sweep").exists(), "cargo-sweep is not installed: dev/setup.sh rust");
+    assert!(home.join(".cargo/bin/cargo-sweep").exists(), "cargo-sweep is not installed: prw-dev run setup rust");
     let dir = temp("real");
     let tools = dir.join("clone/dev");
     let ws = dir.join("ws");

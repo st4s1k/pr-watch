@@ -1,5 +1,5 @@
-// prw-dev <tools folder>: the dev board's window (`run-queue.sh prw-dev` starts it). It reads the board itself, from
-// the files (live.rs and reader/; git fetch and the usage call run beside it, slow.rs), runs every button as a run-queue.sh
+// prw-dev <tools folder>: the dev board's window (`prw-dev run prw-dev` starts it). It reads the board itself, from
+// the files (live.rs and reader/; git fetch and the usage call run beside it, slow.rs), runs every button as a `prw-dev run`
 // command, or in Rust itself for the ones moved (run.rs, cmds/), and keeps its pid in state/prw-dev.pid while it runs. `prw-dev progress
 // <tools> [flags]` is /progress, no window (progress/); `prw-dev run <command>` is one of the devboard's own commands, no window (cmds/); `prw-dev app` and `prw-dev open` install or open the app (bundle.rs); `prw-dev settle ...` is /settle's save and the clear flag its mod reads (settle.rs). The lock in state/prw-dev.lock (once.rs), not the pid file, keeps it to one window: a second
 // start opens nothing and brings this one to the front. The optional second argument is the place "x,y,w,h" (or the word "restart") an old window
@@ -33,7 +33,7 @@ fn main() -> eframe::Result {
     if args.first().is_some_and(|a| a == "worker") {
         std::process::exit(prw_dev::workertab::main(&args[1..]));
     }
-    // `prw-dev run <command> ...`: the devboard's own commands (cmds/), no window; run-queue.sh forwards them here
+    // `prw-dev run <command> ...`: the devboard's own commands (cmds/), no window
     if args.first().is_some_and(|a| a == "run") {
         std::process::exit(prw_dev::cmds::main(&args[1..]));
     }

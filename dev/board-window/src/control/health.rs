@@ -305,10 +305,10 @@ fn facts(w: &World) -> Facts {
     }
 }
 
-/// run-queue.sh health [--json]
+/// prw-dev run health [--json]
 pub(crate) fn health(w: &World, first: &str) -> Told {
     if !first.is_empty() && first != "--json" {
-        return told::failed(2, "usage: run-queue.sh health [--json]".into());
+        return told::failed(2, "usage: prw-dev run health [--json]".into());
     }
     let (text, code) = answer(&facts(w), first == "--json");
     (code, format!("{text}\n"), String::new())

@@ -1,6 +1,6 @@
 #!/bin/bash
 # strings.sh [--staged]: no personal or company strings in tracked files. Run by tests/run.sh, by the tools' check
-# (dev/devboard/check.sh) and by the pre-commit hook (dev/git-hooks/pre-commit, with --staged: the files as staged).
+# (prw-dev run check) and by the pre-commit hook (dev/git-hooks/pre-commit, with --staged: the files as staged).
 # Prints file:line:text for each hit and exits 1; exits 0 when none.
 # Each word is written with one letter in brackets: the pattern matches the word, but this file does not
 # contain it, so the check covers this file too. Exempt on purpose, and only these: support.json (the

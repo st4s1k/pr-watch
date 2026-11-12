@@ -23,7 +23,7 @@ Claude Code reloads it by itself when its files change, so board items need no /
 
 ## What happens by itself
 
-tmux `pr-watch-tools-runner` (`prw-dev run loop` with LANE `tools`, the program itself, started by `run-queue.sh start`; run by Rust since
+tmux `pr-watch-tools-runner` (`prw-dev run loop` with LANE `tools`, the program itself, started by `prw-dev run start`; run by Rust since
 2026-11-11: `prw-dev run loop`, `board-window/src/loops/`; the check, the landing and the park are
 `board-window/src/toolsland/`, in the same process), one item at a time:
 
@@ -38,7 +38,7 @@ tmux `pr-watch-tools-runner` (`prw-dev run loop` with LANE `tools`, the program 
    needs them).
 3. One build session there (`runner/prompt-tools.md`, the lane's model, effort and workflows, a cut-off session
    resumed; like every runner session, nothing on the maintainer's screen: the rule after its prompt and the guard
-   on its commands, `board-window/src/session/texts.rs`): build, test, `devboard/check.sh --no-update` until it passes, one review, ONE commit whose message is
+   on its commands, `board-window/src/session/texts.rs`): build, test, `prw-dev run check --no-update` until it passes, one review, ONE commit whose message is
    the title and a paragraph. It ends `READY <sha> <title>` or `PARKED <why>`.
 4. The runner's own check, never the session's word: the worktree clean, a commit there, rebased on main when main moved
    (a clash: parked; a clash in the board's "version" line alone: main's version bumped as the item bumped its own, the
@@ -52,7 +52,7 @@ tmux `pr-watch-tools-runner` (`prw-dev run loop` with LANE `tools`, the program 
    spec commit landed on main). A first check, a check after a fix, and any other file: checked again.
 6. work.md: the item under Done with its commit and the commit's paragraph, one commit on main (never over an edit
    in progress there: it waits). The worktree and the branch go.
-7. Runner files merged (run-queue.sh and runner/): `run-queue.sh restart`; each runner that runs
+7. Runner files merged (`RUNNER_FILES`, board-window/src/toolsland/mod.rs): `prw-dev run restart`; each runner that runs
    (the feature runner, the bug runner, this one) stops after its item and starts again on the new files (marks
    `.restart-<tmux session>`; restart-wait in its own tmux session, so the tools runner never waits on itself). One
    whose stop (in the holds) was there before the restart (`stop`, `stop-bugs`, `stop-tools`; this runner the same) gets no mark:
@@ -70,9 +70,9 @@ doctor session, then starts again (2026-10-08, specs/watchdog.md); one stopped a
 
 ## What stays
 
-- `run-queue.sh stop` stops the three runners after their items; `stop-tools` the tools runner alone; `start` starts
+- `prw-dev run stop` stops the three runners after their items; `stop-tools` the tools runner alone; `start` starts
   what does not run; `restart` restarts only what runs and was not stopped. The dev board's Stop (`stop-all now|after`,
   specs/stop-start.md) ends the tools runner with everything else; a merge and its Done line finish first.
 - The tools runner's own groom session (board-window/src/cmds/groomrun.rs) runs after an add to work.md, over the tools' queue only, and may drop a tools item it proves shipped (`groom.py drop tools`); adds to the Queue or the Bugs never groom it.
-- Building a tools item by hand still works: say its stages with `run-queue.sh tools-flight … --by hand`.
+- Building a tools item by hand still works: say its stages with `prw-dev run tools-flight … --by hand`.
 - The runner never pushes: the tools have no remote.

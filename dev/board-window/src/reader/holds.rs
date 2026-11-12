@@ -71,7 +71,7 @@ pub struct Holds {
     #[serde(default)]
     pub bad: Vec<String>,
     /// The lanes (by id: app, bugs, tests, tools, refactor, suite, errors, health) and the watchdog (`watchdog`) you switched off
-    /// (`run-queue.sh stop-tests`, `stop-errors`, `unwatch`): the watchdog leaves them be
+    /// (`prw-dev run stop-tests`, `stop-errors`, `unwatch`): the watchdog leaves them be
     #[serde(default)]
     pub off: Vec<String>,
 }
@@ -252,7 +252,7 @@ fn stop(kept: &mut Kept, state: &Path) -> Option<Stop> {
     })
 }
 
-/// What `run-queue.sh` writes to holds.json's "waiting" when you switch a lane or the watchdog off
+/// What `prw-dev run` writes to holds.json's "waiting" when you switch a lane or the watchdog off
 pub(crate) const OFF_WHY: &str = "switched off: start turns it on";
 
 /// The old marks of a lane or the watchdog switched off: `.off-<tmux session>`, still read for one release

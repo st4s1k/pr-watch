@@ -103,7 +103,7 @@ fn find_item(q: &Queue, name: &str, args: &[String]) -> Result<(Lane, Found), To
 }
 
 fn usage(name: &str) -> Told {
-    told::failed(2, format!("usage: run-queue.sh {name} <queue|bugs|testfix|tools|refactor> <item name or title start>"))
+    told::failed(2, format!("usage: prw-dev run {name} <queue|bugs|testfix|tools|refactor> <item name or title start>"))
 }
 
 /// `vip <lane> <item name or title start>`, `at` the time of the mark ("2026-10-27T14:05:09"): 0 marked (or already); 2 a wrong

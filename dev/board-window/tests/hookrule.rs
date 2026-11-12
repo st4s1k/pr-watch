@@ -99,3 +99,20 @@ fn run_queue_sh_and_every_tracked_script_is_executable_in_git() {
     let plain: Vec<&str> = modes.iter().filter(|(path, mode)| *mode != "100755" && script(path)).map(|(path, _)| *path).collect();
     assert!(plain.is_empty(), "these start with #! but are not 100755 in git (git update-index --chmod=+x them): {plain:?}");
 }
+
+/// The text files of one kind under dev/: `runner/*.md`, `agents/*.md`, or `skills/<name>/SKILL.md`
+fn pages(dev: &Path, folder: &str) -> Vec<PathBuf> {
+    let inside = fs::read_dir(dev.join(folder)).unwrap().filter_map(|entry| Some(entry.ok()?.path()));
+    inside.map(|path| if path.is_dir() { path.join("SKILL.md") } else { path }).filter(|path| path.extension().is_some_and(|ext| ext == "md") && path.is_file()).collect()
+}
+
+// A session told to run a file that is gone loses its step: every prompt, skill and agent names `prw-dev run`
+#[test]
+fn no_prompt_names_a_forwarder() {
+    let dev = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let all: Vec<PathBuf> = ["runner", "skills", "agents"].iter().flat_map(|folder| pages(dev, folder)).collect();
+    assert!(all.len() > 4, "the prompts, skills and agents were not found: {all:?}");
+    let old = ["run-queue.sh", "dev/setup.sh", "devboard/check.sh"];
+    let named: Vec<String> = all.iter().filter(|page| old.iter().any(|name| fs::read_to_string(page).unwrap().contains(name))).map(|page| page.display().to_string()).collect();
+    assert!(named.is_empty(), "these still name a forwarder: {named:?}");
+}

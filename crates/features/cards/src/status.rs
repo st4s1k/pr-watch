@@ -11,7 +11,7 @@ use prw_settings::actions::interval_text;
 use serde_json::{json, Value};
 
 use crate::read::{self, Card};
-use crate::{calls, github, merged, mergeline, ready, steps, team, turn};
+use crate::{github, merged, steps};
 
 fn config(state_dir: &Path) -> Value {
     std::fs::read_to_string(paths::config(state_dir))
@@ -46,81 +46,6 @@ fn behind_main(pic: &Picture) -> Value {
     })
 }
 
-/// What the last rebase did to the PR, while it is about the PR's head: a push that made this head, or a skip of it.
-fn rebase(card: &Card) -> Value {
-    let last = &card.rebase;
-    let about = match last["state"].as_str() {
-        Some("rebased") => last["newHead"] == card.pic.head,
-        Some("skipped") => last["head"] == card.pic.head,
-        _ => false,
-    };
-    if !about {
-        return Value::Null;
-    }
-    let mut shown = last.clone();
-    if let Some(fields) = shown.as_object_mut() {
-        fields.retain(|name, _| !["head", "main", "newHead"].contains(&name.as_str()));
-    }
-    shown
-}
-
-/// A card's facts as the cards read them, and the owner's words.
-fn facts(card: &Card, host: &str, repo: &str) -> Value {
-    let pic = &card.pic;
-    let url = format!("https://{host}/{repo}/pull/{}", card.number);
-    // the page reads green, red, running and none (ui/minesay), not GitHub's words; none is no dot
-    let ci = match (pic.checks.total, pic.checks.failing, pic.checks.pending) {
-        (0, 0, 0) => "none",
-        (_, 0, 0) => "green",
-        (_, 0, _) => "running",
-        _ => "red",
-    };
-    json!({
-        "repo": card.repo, "number": card.number, "title": pic.title, "url": url, "branch": pic.branch,
-        "head": pic.head, "lines": pic.size, "draft": pic.draft, "author": pic.author, "authorName": card.author_name,
-        "ticket": (!pic.ticket.is_empty()).then_some(&pic.ticket),
-        "ci": {"state": ci, "failing": failing(pic), "pending": pic.checks.pending},
-        "behindMain": behind_main(pic), "rebase": rebase(card),
-        "mergeState": pic.merge_state, "missingChecks": pic.missing_checks,
-        "reviewDecision": if pic.approvals > 0 { "APPROVED" } else if pic.waits.iter().any(|w| w == "changes requested") { "CHANGES_REQUESTED" } else { "" },
-        "state": card.state.id(), "stateWord": card.word, "owner": card.owner_name(), "stateName": card.say(),
-        "createdAt": (!pic.created_at.is_empty()).then_some(&pic.created_at),
-        "since": clock::stamp(card.since), "activeAt": clock::stamp(card.since), "parked": card.parked, "why": card.why,
-        "stale": false, "queued": card.review["queued"], "background": card.review["background"], "notStarted": card.review["notStarted"],
-        "claim": null, "past": null, "live": [], "changesUrl": (!pic.changes_url.is_empty()).then_some(&pic.changes_url),
-        "staleMain": pic.stale_main,
-    })
-}
-
-/// The card's Auto-push switch, and its Push step's line: the push made at this head (its sha and the items it fixed),
-/// else why nothing is pushed, when the fixes wait for your push.
-fn fix_push(card: &Card) -> Value {
-    let mut push = json!({"on": card.auto_push});
-    let hold = if card.state == Pr::Staged {
-        Some("Fixes staged, waiting for you: Auto-push is off".to_string())
-    } else if card.state == Pr::Pushing && !card.push_hold.is_empty() {
-        Some(format!("Fixes staged, the push waits: {}", card.push_hold))
-    } else {
-        None
-    };
-    if let Some(says) = hold {
-        push["holding"] = json!(true);
-        push["says"] = json!(says);
-        push["line"] = json!({"text": says, "needs": true});
-    } else if !card.push_lost.is_empty() && card.push_lost == card.pic.head {
-        push["line"] = json!({"text": "not pushed: pushed meanwhile", "needs": false});
-    } else if let Some(sha) = card.pushed["sha"]
-        .as_str()
-        .filter(|sha| *sha == card.pic.head)
-    {
-        push["line"] = json!({
-            "text": format!("pushed {}", sha.chars().take(7).collect::<String>()), "needs": false, "sha": sha,
-            "ids": card.pushed["ids"], "others": [],
-        });
-    }
-    push
-}
-
 /// One finding as the card lists it: what the private review wrote, and your mark in the box's words.
 fn finding(item: &read::Item) -> Value {
     let said = |name: &str| item.detail[name].clone();
@@ -129,54 +54,6 @@ fn finding(item: &read::Item) -> Value {
         "problem": said("problem"), "fix": said("fix"), "severity": said("severity"), "ac": said("ac"), "existing": said("existing"),
         "state": item.state, "mark": prw_pr::items::mark_of(&item.state), "why": item.said,
     })
-}
-
-/// The private review moved to the head a rebase pushed because no patch changed: the head it was on, the base and
-/// its head. Null for any other head.
-fn carried(card: &Card) -> Value {
-    let last = &card.rebase;
-    let here =
-        last["state"] == "rebased" && last["carried"] == true && last["newHead"] == card.pic.head;
-    if !here {
-        return Value::Null;
-    }
-    let short = |name: &str| {
-        last[name]
-            .as_str()
-            .map(|sha| sha.chars().take(7).collect::<String>())
-    };
-    json!({"from": short("head"), "base": last["base"], "main": short("main")})
-}
-
-/// The private review as the card reads it: its findings, the head it read and when it ended, the findings fixed,
-/// and the ticket the PR is for. A head the review did not read is null.
-fn review(card: &Card, findings: &[Value]) -> Value {
-    let pic = &card.pic;
-    let head = [&pic.private_head, &pic.ended_head]
-        .into_iter()
-        .find(|head| !head.is_empty());
-    let fixed: Vec<Value> = card
-        .items
-        .iter()
-        .filter(|item| item.kind == "finding")
-        .filter(|item| ["done", "fixed locally"].contains(&prw_pr::items::mark_of(&item.state)))
-        .map(|item| {
-            let said = |name: &str| item.detail[name].clone();
-            json!({"id": item.id, "file": said("file"), "line": said("line"), "problem": said("problem")})
-        })
-        .collect();
-    let mut shown = json!({
-        "findings": findings, "text": "", "head": head, "fixed": fixed, "carried": carried(card),
-        "reviewedAt": (!card.reviewed_at.is_empty()).then_some(&card.reviewed_at),
-        "ticket": (!pic.ticket.is_empty()).then_some(&pic.ticket),
-    });
-    // the ticket's criteria, as the review wrote them: the page draws the rows, the heading and the ticket they are in
-    for name in ["acs", "acs_from", "acs_key", "acs_numbered", "noCriteria"] {
-        if !card.criteria[name].is_null() {
-            shown[name] = card.criteria[name].clone();
-        }
-    }
-    shown
 }
 
 /// Whether the check that read the card queues its private review at its end: no review of this head (a draft or a
@@ -194,60 +71,186 @@ fn starts_by_itself(setup: &Value, repo: &str, card: &Card) -> bool {
             .all(|part| card.review[*part].is_null())
 }
 
-/// A PR of yours: its steps, ready lines, findings, threads, teammates' comments and what it waits for. `by_itself`:
-/// the check that read it starts its review.
-fn mine(
-    card: &Card,
-    host: &str,
-    repo: &str,
-    (steps, auto, by_itself): (Vec<Value>, bool, bool),
-) -> Value {
-    let mut card_json = facts(card, host, repo);
-    let findings: Vec<Value> = card
+impl Card {
+    /// What the last rebase did to the PR, while it is about the PR's head: a push that made this head, or a skip of it.
+    fn rebase_part(&self) -> Value {
+        let last = &self.rebase;
+        let about = match last["state"].as_str() {
+            Some("rebased") => last["newHead"] == self.pic.head,
+            Some("skipped") => last["head"] == self.pic.head,
+            _ => false,
+        };
+        if !about {
+            return Value::Null;
+        }
+        let mut shown = last.clone();
+        if let Some(fields) = shown.as_object_mut() {
+            fields.retain(|name, _| !["head", "main", "newHead"].contains(&name.as_str()));
+        }
+        shown
+    }
+
+    /// A card's facts as the cards read them, and the owner's words.
+    fn facts(&self, host: &str, repo: &str) -> Value {
+        let pic = &self.pic;
+        let url = format!("https://{host}/{repo}/pull/{}", self.number);
+        // the page reads green, red, running and none (ui/minesay), not GitHub's words; none is no dot
+        let ci = match (pic.checks.total, pic.checks.failing, pic.checks.pending) {
+            (0, 0, 0) => "none",
+            (_, 0, 0) => "green",
+            (_, 0, _) => "running",
+            _ => "red",
+        };
+        json!({
+            "repo": self.repo, "number": self.number, "title": pic.title, "url": url, "branch": pic.branch,
+            "head": pic.head, "lines": pic.size, "draft": pic.draft, "author": pic.author, "authorName": self.author_name,
+            "ticket": (!pic.ticket.is_empty()).then_some(&pic.ticket),
+            "ci": {"state": ci, "failing": failing(pic), "pending": pic.checks.pending},
+            "behindMain": behind_main(pic), "rebase": self.rebase_part(),
+            "mergeState": pic.merge_state, "missingChecks": pic.missing_checks,
+            "reviewDecision": if pic.approvals > 0 { "APPROVED" } else if pic.waits.iter().any(|w| w == "changes requested") { "CHANGES_REQUESTED" } else { "" },
+            "state": self.state.id(), "stateWord": self.word, "owner": self.owner_name(), "stateName": self.say(),
+            "createdAt": (!pic.created_at.is_empty()).then_some(&pic.created_at),
+            "since": clock::stamp(self.since), "activeAt": clock::stamp(self.since), "parked": self.parked, "why": self.why,
+            "stale": false, "queued": self.review["queued"], "background": self.review["background"], "notStarted": self.review["notStarted"],
+            "claim": null, "past": null, "live": [], "changesUrl": (!pic.changes_url.is_empty()).then_some(&pic.changes_url),
+            "staleMain": pic.stale_main,
+        })
+    }
+
+    /// The card's Auto-push switch, and its Push step's line: the push made at this head (its sha and the items it fixed),
+    /// else why nothing is pushed, when the fixes wait for your push.
+    fn fix_push(&self) -> Value {
+        let mut push = json!({"on": self.auto_push});
+        let hold = if self.state == Pr::Staged {
+            Some("Fixes staged, waiting for you: Auto-push is off".to_string())
+        } else if self.state == Pr::Pushing && !self.push_hold.is_empty() {
+            Some(format!("Fixes staged, the push waits: {}", self.push_hold))
+        } else {
+            None
+        };
+        if let Some(says) = hold {
+            push["holding"] = json!(true);
+            push["says"] = json!(says);
+            push["line"] = json!({"text": says, "needs": true});
+        } else if !self.push_lost.is_empty() && self.push_lost == self.pic.head {
+            push["line"] = json!({"text": "not pushed: pushed meanwhile", "needs": false});
+        } else if let Some(sha) = self.pushed["sha"]
+            .as_str()
+            .filter(|sha| *sha == self.pic.head)
+        {
+            push["line"] = json!({
+                "text": format!("pushed {}", sha.chars().take(7).collect::<String>()), "needs": false, "sha": sha,
+                "ids": self.pushed["ids"], "others": [],
+            });
+        }
+        push
+    }
+
+    /// The private review moved to the head a rebase pushed because no patch changed: the head it was on, the base and
+    /// its head. Null for any other head.
+    fn carried(&self) -> Value {
+        let last = &self.rebase;
+        let here = last["state"] == "rebased"
+            && last["carried"] == true
+            && last["newHead"] == self.pic.head;
+        if !here {
+            return Value::Null;
+        }
+        let short = |name: &str| {
+            last[name]
+                .as_str()
+                .map(|sha| sha.chars().take(7).collect::<String>())
+        };
+        json!({"from": short("head"), "base": last["base"], "main": short("main")})
+    }
+
+    /// The private review as the card reads it: its findings, the head it read and when it ended, the findings fixed,
+    /// and the ticket the PR is for. A head the review did not read is null.
+    fn review_part(&self, findings: &[Value]) -> Value {
+        let pic = &self.pic;
+        let head = [&pic.private_head, &pic.ended_head]
+            .into_iter()
+            .find(|head| !head.is_empty());
+        let fixed: Vec<Value> = self
         .items
         .iter()
         .filter(|item| item.kind == "finding")
-        .map(finding)
+        .filter(|item| ["done", "fixed locally"].contains(&prw_pr::items::mark_of(&item.state)))
+        .map(|item| {
+            let said = |name: &str| item.detail[name].clone();
+            json!({"id": item.id, "file": said("file"), "line": said("line"), "problem": said("problem")})
+        })
         .collect();
-    let extra = json!({
-        "commits": (card.pic.commits > 0).then_some(card.pic.commits),
-        "review": review(card, &findings), "current": card.pic.reviewed(), "edited": false,
-        "changedSince": (!card.changed_since.is_empty()).then_some(&card.changed_since), "startsByItself": by_itself, "ready": ready::ready(card),
-        "thread": {"owners": [], "tell": null}, "calls": calls::calls(card), "handed": calls::handed(card), "unpushed": null,
-        "merge": mergeline::line(card, auto), "autoFix": json!({"on": card.auto_fix}), "fixPush": fix_push(card),
-        "settle": calls::settle(card), "solve": null, "wait": mergeline::wait(card),
-        "fromReviewers": team::from_reviewers(card), "steps": steps,
-        "myOpenThreads": card.pic.findings, "mine": true,
-    });
-    card_json
-        .as_object_mut()
-        .into_iter()
-        .for_each(|map| map.extend(extra.as_object().cloned().unwrap_or_default()));
-    card_json
-}
+        let mut shown = json!({
+            "findings": findings, "text": "", "head": head, "fixed": fixed, "carried": self.carried(),
+            "reviewedAt": (!self.reviewed_at.is_empty()).then_some(&self.reviewed_at),
+            "ticket": (!pic.ticket.is_empty()).then_some(&pic.ticket),
+        });
+        // the ticket's criteria, as the review wrote them: the page draws the rows, the heading and the ticket they are in
+        for name in ["acs", "acs_from", "acs_key", "acs_numbered", "noCriteria"] {
+            if !self.criteria[name].is_null() {
+                shown[name] = self.criteria[name].clone();
+            }
+        }
+        shown
+    }
 
-/// A PR of someone else, in the review bands (Your turn, Reviewing now and the rest).
-fn to_review(card: &Card, host: &str, repo: &str) -> Value {
-    let mut card_json = facts(card, host, repo);
-    let turn = turn::of(card);
-    let dropped = card.dropped.as_ref().filter(|head| {
-        **head == card.pic.head && !card.pic.approved_by_me() && !card.pic.asks_changes_by_me()
-    });
-    let ready_at = card
-        .offered
-        .as_deref()
-        .filter(|head| *head == card.pic.head && !card.offered_at.is_empty())
-        .map(|_| &card.offered_at);
-    let extra = json!({
-        "turn": turn, "reason": turn::reason(card, turn), "waitingForReview": turn::base(card) == "me", "lock": null,
-        "liveLock": card.lock_live || turn::lock(card).is_some(), "readyAt": ready_at, "level": card.level, "levelWhy": card.level_why,
-        "approvalDropped": dropped, "quiet": card.quiet_by_hand(),
-    });
-    card_json
-        .as_object_mut()
-        .into_iter()
-        .for_each(|map| map.extend(extra.as_object().cloned().unwrap_or_default()));
-    card_json
+    /// A PR of yours: its steps, ready lines, findings, threads, teammates' comments and what it waits for. `by_itself`:
+    /// the check that read it starts its review.
+    fn mine(
+        &self,
+        host: &str,
+        repo: &str,
+        (steps, auto, by_itself): (Vec<Value>, bool, bool),
+    ) -> Value {
+        let mut card_json = self.facts(host, repo);
+        let findings: Vec<Value> = self
+            .items
+            .iter()
+            .filter(|item| item.kind == "finding")
+            .map(finding)
+            .collect();
+        let extra = json!({
+            "commits": (self.pic.commits > 0).then_some(self.pic.commits),
+            "review": self.review_part(&findings), "current": self.pic.reviewed(), "edited": false,
+            "changedSince": (!self.changed_since.is_empty()).then_some(&self.changed_since), "startsByItself": by_itself, "ready": self.ready(),
+            "thread": {"owners": [], "tell": null}, "calls": self.calls(), "handed": self.handed(), "unpushed": null,
+            "merge": self.line(auto), "autoFix": json!({"on": self.auto_fix}), "fixPush": self.fix_push(),
+            "settle": self.settle(), "solve": null, "wait": self.wait(),
+            "fromReviewers": self.from_reviewers(), "steps": steps,
+            "myOpenThreads": self.pic.findings, "mine": true,
+        });
+        card_json
+            .as_object_mut()
+            .into_iter()
+            .for_each(|map| map.extend(extra.as_object().cloned().unwrap_or_default()));
+        card_json
+    }
+
+    /// A PR of someone else, in the review bands (Your turn, Reviewing now and the rest).
+    fn to_review(&self, host: &str, repo: &str) -> Value {
+        let mut card_json = self.facts(host, repo);
+        let turn = self.turn();
+        let dropped = self.dropped.as_ref().filter(|head| {
+            **head == self.pic.head && !self.pic.approved_by_me() && !self.pic.asks_changes_by_me()
+        });
+        let ready_at = self
+            .offered
+            .as_deref()
+            .filter(|head| *head == self.pic.head && !self.offered_at.is_empty())
+            .map(|_| &self.offered_at);
+        let extra = json!({
+            "turn": turn, "reason": self.reason(turn), "waitingForReview": self.base() == "me", "lock": null,
+            "liveLock": self.lock_live || self.lock().is_some(), "readyAt": ready_at, "level": self.level, "levelWhy": self.level_why,
+            "approvalDropped": dropped, "quiet": self.quiet_by_hand(),
+        });
+        card_json
+            .as_object_mut()
+            .into_iter()
+            .for_each(|map| map.extend(extra.as_object().cloned().unwrap_or_default()));
+        card_json
+    }
 }
 
 fn host_of(host: &str) -> &str {
@@ -281,8 +284,7 @@ pub fn status(
             let steps = steps::of(conn, reg, &card.pic.ticket)?;
             mine_cards.push((
                 (card.pic.updated_at.clone(), card.since),
-                mine(
-                    card,
+                card.mine(
                     host,
                     &repo.repo,
                     (
@@ -296,7 +298,7 @@ pub fn status(
         let prs: Vec<Value> = own
             .iter()
             .filter(|card| !card.pic.mine)
-            .map(|card| to_review(card, host, &repo.repo))
+            .map(|card| card.to_review(host, &repo.repo))
             .collect();
         let failing = github::failing(conn, &repo.name);
         tried = tried.max(failing.as_ref().map(|one| one.tried));
@@ -376,7 +378,7 @@ pub fn summary(
     let open = cards.iter().filter(|card| card.open());
     let your_turn = open
         .clone()
-        .filter(|card| !card.pic.mine && turn::base(card) == "me")
+        .filter(|card| !card.pic.mine && card.base() == "me")
         .count();
     let needs = open
         .filter(|card| card.pic.mine && card.state.needs_your_call())
@@ -405,8 +407,7 @@ pub fn public(
                 (host_of(&repo.host), repo.repo.as_str())
             });
             let mut one = if card.pic.mine {
-                mine(
-                    card,
+                card.mine(
                     host,
                     name,
                     (
@@ -416,7 +417,7 @@ pub fn public(
                     ),
                 )
             } else {
-                to_review(card, host, name)
+                card.to_review(host, name)
             };
             one["key"] = json!(card.key);
             Ok(one)

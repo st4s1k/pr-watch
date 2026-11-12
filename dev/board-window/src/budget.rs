@@ -124,7 +124,7 @@ fn line_pieces(own: &OwnLine, u: &Usage, tz: &TimeZone) -> Vec<Vec<At>> {
     if own.curve.is_some() {
         let free = own.free();
         if free.is_some_and(|f| f <= own.x0) {
-            return vec![vec![[own.x0, 100.0], [100.0, 100.0]]]; // free before the line starts (a refill)
+            return vec![vec![[own.x0, 100.0], [100.0, 100.0]]]; // free before the line starts
         }
         let end = free.unwrap_or(f64::INFINITY).min(100.0);
         let mut path: Vec<At> = vec![];
@@ -190,9 +190,8 @@ pub fn budget_plan(u: &Usage, room: &Value, tz: &TimeZone) -> Option<Plan> {
     }; // the autos hold to the reset
     let builds = &s.builds;
     let own = builds.last().map(|b| b[1]).or_else(|| builds_of(u))?;
-    let from = s.from;
-    let others = if xn > from {
-        (total - own).max(0.0) / (xn - from)
+    let others = if xn > 0.0 {
+        (total - own).max(0.0) / xn
     } else {
         0.0
     }; // % used per % of time

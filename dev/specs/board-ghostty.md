@@ -176,7 +176,7 @@ only the week's total: the runners used about 30 % of the week in their first 16
   36 %. PR Watch's sessions: project folders with "pr-watch-checkouts". `usage.py --series` gives the builds' course
   ("builds", at the same x as "points") and PR Watch's use ("prwatch"); the plain run says "builds 36.6 % of their 40
   %" in its pace words.
-- The gate (`usage/budget.py`): the budget line runs from 0 where the pace line starts (the week's start or a refill)
+- The gate (`usage/budget.py`): the budget line runs from 0 where the pace line starts (the week's start)
   to the budget at the reset. A build waits while the builds' own use, what the running builds still spend and its
   cost (--running, --cost) are over the line now, or the week's total plus those would pass 100 %. The week's last
   12 h hold nothing. The maintainer's own sessions and PR Watch's never wait. Whether builds wait is worked out again
@@ -294,7 +294,7 @@ estimate visually when my usage runs out and the segments would be more granular
 The terminal check (ghostty, others), the bar glyphs per terminal, the half-cell end, the series from a fixed cache,
 the chart's pixels at a few points (the calendar line's ends, the dot), one row and no Image outside Ghostty, the
 picture drawn again only when the numbers change. The day (`tests/dayview.test.ts`): its window across the reset hour,
-the height's range, the crossing time from fixed points (past the pause line's end too, after a refill, and 37.4 %
+the height's range, the crossing time from fixed points (past the pause line's end too, and 37.4 %
 against 37.0 %), the line's wordings, the hours row, a line cut to the height, the pick kept. Not checked here: that
 the dropdown's open list shows over the chart in Ghostty (a real window); the maintainer sees it at the first pick.
 The gate's rows (`tests/gaterows.test.ts`, `tests/gatebox.test.ts`, `tests/weekmarks.test.ts`): the controls at the

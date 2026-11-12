@@ -29,11 +29,11 @@ fn zigzag(u: &Usage) -> Option<Zig> {
     let rate = climb_rate(&s.points)?;
     let first = *s.points.last()?;
     let k = rate / HOUR; // % used per % of time
-    let (sh, from) = (shape_of(&u.gate), s.from);
+    let sh = shape_of(&u.gate);
     let opens = s.opens;
     let (pause, resume) = (points_of(u), resume_of(u));
-    let pause_l = |x: f64| pause_y(&sh, from, x, 0.0); // the pause line, and the resume line under it
-    let resume_l = |x: f64| pause_y(&sh, from, x, pause - resume);
+    let pause_l = |x: f64| pause_y(&sh, 0.0, x, 0.0); // the pause line, and the resume line under it
+    let resume_l = |x: f64| pause_y(&sh, 0.0, x, pause - resume);
     let on = u.gate.mode == Mode::Calendar;
     let holds = |x: f64| on && x < opens; // the gate holds before the week's last 12 h
     let reaches = |line: &dyn Fn(f64) -> f64, y: f64, at: f64| {

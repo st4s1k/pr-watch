@@ -1,5 +1,5 @@
 // The builds' curve on the week chart: it was devboard/hooks/curve.ts, only the part the chart's numbers use.
-// x in % of the week's time, y in % of the week used; `from` is where the pace line starts (0, or a refill).
+// x in % of the week's time, y in % of the week used; `from` is where the pace line starts (0: the week's start).
 use crate::clock;
 use crate::reader::gaterule::Gate;
 use jiff::tz::TimeZone;

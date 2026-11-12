@@ -138,6 +138,13 @@ builds in flight still spend, `running` in `board-window/src/room.rs`. The runne
 and the board's Day view both call it on the same read, so the pause line and the runners never differ. Report each
 build's cost when it ships; a new Claude session every 2 to 3 queue items (long sessions cost more per reply).
 
+A reset inside the week is a fall, and the week never starts again (the maintainer, 2026-11-11: "this reset only resets
+fable's usage there's no full reset"). The week's % went down by more than a point with the same reset time. The lines fall
+straight down there. Calendar, the pill and the calibration still count from the week's start. The falls are kept in
+`state/usage-refill.json` (`board-window/src/cmds/usage/falls.rs`):
+`{"week_reset": ISO, "falls": [{"at": ISO, "before": 80.0, "after": 32.0, "estimate": true}]}`. `estimate` marks a
+level worked out from the logs, and the chart's tip says it with "≈".
+
 Builds may use (the maintainer, 2026-10-15: "maybe a dropdown with usage modes ... put them together somehow
 beautifully", then "yes" to `mockups/usage-onemode`; `specs/board-ghostty.md`): `"mode"` in `state/gate.json`, set on
 the Usage card. Only builds wait; the maintainer's own sessions and PR Watch's never. The choices: auto (a curve that

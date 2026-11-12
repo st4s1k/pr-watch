@@ -1,9 +1,9 @@
-//! What the first run's pages need from the server: the first check (the check loop checks once and the steps it kept
-//! are read), the built-in presets and the coffee line, both beside the page's folder.
+//! What the htmx pages need from the server: the first check (the check loop checks once and the steps it kept are
+//! read), the status the cards are drawn from, the built-in presets and the coffee line, both beside the page's folder.
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use prw_pages::{Setup, Tickets};
+use prw_pages::{Cards, Setup, Tickets};
 use serde_json::json;
 
 use crate::app::App;
@@ -19,8 +19,9 @@ fn install_dir(app: &App) -> PathBuf {
 pub fn setup(app: &App) -> Setup {
     let (watcher, state_dir) = (app.shared.watcher.clone(), app.shared.state_dir.clone());
     let (shared, on_phone) = (app.shared.clone(), app.shared.clone());
-    let state = app.shared.clone();
+    let (state, cards) = (app.shared.clone(), app.shared.clone());
     Setup {
+        status: Arc::new(move || crate::cards::read_state(&cards)),
         phone_state: Arc::new(move || state.phone.answer(&state)),
         phone_switch: Arc::new(move |on| {
             let shared = on_phone.clone();
@@ -66,6 +67,10 @@ pub fn setup(app: &App) -> Setup {
             remove_instruction: prw_tickets::remove_instruction,
             choose_mine: prw_tickets::choose_mine,
             jira_moves: prw_tickets::jira_moves,
+        },
+        cards: Cards {
+            band: prw_cards::mineband::band,
+            fold: prw_cards::mineband::fold,
         },
     }
 }

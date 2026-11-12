@@ -83,5 +83,5 @@ const prRow = (() => {
     return box;
   }
 
-  return {mark, why, html, row, line, bare, opened, button, selecting};
+  return {mark, why, html, row, line, bare, opened, button, selecting, tip};
 })();

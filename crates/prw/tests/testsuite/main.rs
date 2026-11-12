@@ -91,6 +91,7 @@ mod lock_by_hand;
 mod maps_done;
 mod maps_look;
 mod merged_list;
+mod my_prs_band;
 mod mytickets_status_folds;
 mod newticket;
 mod nothing_real;

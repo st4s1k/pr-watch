@@ -9,8 +9,8 @@
 // settled() is the Review's last fold: "Settled · 12" (every row), closed, opening to a heading per kind and a row
 // each. A row opens under itself (a click, or Enter on its caret) to the item in full (BODIES: ui/findings/ with the
 // change handed for it, ui/teamcomments/, a handed change, ui/ci/, ui/rebase/; a settled finding: SETTLED_BODIES),
-// kept as you left it; one that waits for your call starts open. Its name mineGroups: the page's mineOpen() says
-// whether a card is open. bind() the rows and folds. The page's esc, ICON and mineState; a view gives
+// kept as you left it; one that waits for your call starts open. Whether the card itself is open is prw's to say
+// (ui/mineband/). bind() the rows and folds. The page's esc, ICON and mineState; a view gives
 // {when, seconds, span, local}, the page's own unless given (ownerUi.view()).
 const mineGroups = (() => {
   const keyOf = pr => `${pr.repo}#${pr.number}`;

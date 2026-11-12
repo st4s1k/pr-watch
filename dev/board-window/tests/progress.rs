@@ -128,7 +128,7 @@ fn json_has_the_names_the_runner_reads() {
 #[test]
 fn the_room_case_gives_each_runner_its_figures() {
     let want: serde_json::Value = serde_json::from_str(&fs::read_to_string(common::source("room").join("room.json")).unwrap()).unwrap();
-    let d = json("room");
+    let d = Case::new("room").read(); // the typed read the gate takes, made in this process
     for lane in ["queue", "bugs", "testfix", "tools", "refactor"] {
         let (figures, claim) = prw_dev::loops::gate::gate_room(&d, lane, &serde_json::json!({}), jiff::Timestamp::now());
         assert_eq!(serde_json::json!(figures), want[lane]["args"], "{lane}"); // the figures node's gate gave on it, kept as a file

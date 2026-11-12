@@ -60,7 +60,7 @@ fn words(s: &Stage) -> (prw_dev::reader::shipping::StageState, &str, &str, &str)
 fn queue_of(t: &Tools) -> Vec<(String, bool)> {
     let runners: Vec<(&'static str, Result<Runner, String>)> = vec![];
     let record = tools::record(&mut Kept::default(), &t.path().join("state"));
-    let prices = Prices { built: &[], usual: &[], unit: None, tools_ran: None };
+    let prices = Prices { built: &[], usual: &[], unit: None, tools_ran: None, tools_spent: None };
     let all = queue::read(&mut Kept::default(), t.path(), &runners, &record, &prices, at("2026-10-30 10:30").into());
     let tools = all.into_iter().find(|(k, _)| *k == "tools").unwrap().1;
     tools.rows.into_iter().map(|r| (r.title, r.building)).collect()

@@ -129,10 +129,10 @@ that runs `.ts` (22.18 or newer): said in queue.log, nothing runs. The only Pyth
 Rules: a build starts only when there is room for it under the pace line plus the gate's points; it never waits in the
 last 12 h before the weekly reset. The maintainer, 2026-10-07: "a pacing mechanism, so that we could stretch the use of
 claude for the whole week", and 2026-10-13: "yes" to room for the next build, counting the running ones: with the week
-alone, all three runners started the moment use dropped to the line and their builds pushed it back over. The runners
-and the board read the same figures (`board-window/src/loops/gate.rs`), so the pause line and the
-runners never differ. Report each build's cost when it ships; a new Claude session every 2–3 queue items (long sessions
-cost more per reply).
+alone, all three runners started the moment use dropped to the line and their builds pushed it back over. One rule counts what the
+builds in flight still spend, `running` in `board-window/src/room.rs`. The runners' gate (`board-window/src/loops/gate.rs`)
+and the board's Day view both call it on the same read, so the pause line and the runners never differ. Report each
+build's cost when it ships; a new Claude session every 2 to 3 queue items (long sessions cost more per reply).
 
 Builds may use (the maintainer, 2026-10-15: "maybe a dropdown with usage modes ... put them together somehow
 beautifully", then "yes" to `mockups/usage-onemode`; `specs/board-ghostty.md`): `"mode"` in `state/gate.json`, set on

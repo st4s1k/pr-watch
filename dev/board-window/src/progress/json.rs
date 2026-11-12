@@ -1,14 +1,13 @@
-// What `prw-dev progress <tools> --json` prints: the names the runner reads (runner/ts/boardread.mjs, for the usage gate's
-// ask before each build, the dev health check and the error watch), made from the same typed read the window draws. The
+// What `prw-dev progress <tools> --json` prints: the names the runners' error watch reads (runner/ts/boardread.mjs) and the dev
+// health check takes in its own process (`data`), made from the same typed read the window draws. The usage gate takes that
+// typed read itself. The
 // feature runner's block is at the top, as it was in the TypeScript reader's data: runner, building, queue; the bug, tests and
 // Refactor runners' under bugs, testfix and refactor; the tools runner's under tools. A value that could not be read is null here, and
 // the runner's reader looks at what it has.
 use super::extra::Extra;
 use crate::read;
 use crate::reader::lanes::Stopped;
-use crate::reader::queue::QueueRow;
 use crate::reader::runner::{Runner, State};
-use crate::reader::stages::StageName;
 use crate::reader::sessions::Cost;
 use crate::reader::settings::Source;
 use serde_json::{json, Map, Value};
@@ -25,11 +24,10 @@ fn stopped(s: &Option<Stopped>) -> Value {
     s.as_ref().map_or(Value::Null, |s| json!({"time": s.time, "item": s.item, "why": s.why, "said": s.said}))
 }
 
-/// A lane's list: its items' title, whether it builds, what it is expected to cost and what it spent so far (`spent`: what the
-/// row being built spent, when the row's own is not the answer)
-fn queue(r: &Value, key: &str, spent: impl Fn(&QueueRow) -> Option<f64>) -> Value {
+/// A lane's list: its items' title, whether it builds, what it is expected to cost and what the one being built spent so far
+fn queue(r: &Value, key: &str) -> Value {
     let rows = read::queue(r, key).rows;
-    let next: Vec<Value> = rows.iter().map(|i| json!({"title": i.title, "building": i.building, "cost": i.cost, "spent": spent(i)})).collect();
+    let next: Vec<Value> = rows.iter().map(|i| json!({"title": i.title, "building": i.building, "cost": i.cost, "spent": i.spent})).collect();
     json!({"next": next, "count": rows.len()})
 }
 
@@ -39,7 +37,7 @@ fn block(r: &Value, key: &str) -> Value {
         Ok(Runner { running, stopped: s, building, .. }) => json!({
             "runner": {"running": running, "stopped": stopped(&s)},
             "building": building.map(|b| json!({"item": b.item, "cost": units(&b.cost)})),
-            "queue": queue(r, key, |i| i.spent),
+            "queue": queue(r, key),
         }),
         Err(_) => Value::Null,
     }
@@ -48,18 +46,13 @@ fn block(r: &Value, key: &str) -> Value {
 /// The tools runner's block: its queue, its runner (running, state, the item it builds) and its item in flight (its stage)
 fn tools(r: &Value, more: &Extra) -> Value {
     let record = more.tools_record.as_ref().ok().and_then(Option::as_ref);
-    // what its item spent: its build session's cost so far; in its check, with no session, all of its cost
-    let session = read::sessions(r).runner.into_iter().find(|s| s.lane == "tools" && s.label == "build");
-    let in_check = session.is_none() && record.is_some_and(|f| f.stage == StageName::Check);
-    let own = session.map_or(0.0, |s| if let Ok(Cost::Units(u)) = s.cost { u } else { 0.0 });
-    let spent = |i: &QueueRow| if !i.building { None } else if in_check { i.cost } else { i.cost.map(|_| own) };
     let runner = read::runner(r, "tools").ok().map(|run| {
         let state = format!("{:?}", run.state).to_lowercase();
         let item = if run.state == State::Building { record.map_or(String::new(), |f| f.item.clone()) } else { String::new() };
         json!({"running": run.running, "state": state, "item": item, "stopped": stopped(&run.stopped)})
     });
     json!({
-        "queue": queue(r, "tools", spent),
+        "queue": queue(r, "tools"),
         "runner": runner,
         "flight": record.map(|f| json!({"item": f.item, "stage": f.stage.word().to_lowercase(), "note": f.note})),
     })

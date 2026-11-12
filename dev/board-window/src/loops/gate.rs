@@ -1,6 +1,6 @@
 // A runner's ask at the usage gate before its next build, `prw-dev run gate-ask` (it was runner/ts/gateask.mjs and
 // devboard/hooks/gateroom.ts): `usage --gate` with that build's cost and what the other runners' builds still spend, from the
-// dev board's own read (progress::data), so the runners and the board never differ. The room (the maintainer, 2026-10-13: "how
+// dev board's own typed read (progress::read) by the board's own rule (room::running), so the runners and the board never differ. The room (the maintainer, 2026-10-13: "how
 // about hysteresis, in devboard and pr watch?", then "yes" to room for the next build rather than a fixed band): a build starts
 // only when the week used, what the builds running still spend and its own cost fit under the pause line. The runners ask one at
 // a time (state/.gate-ask), and one the gate lets go leaves a claim (state/.gate-claims.json) that the others count until its
@@ -21,10 +21,8 @@ use std::time::Duration;
 
 const STALE: Duration = Duration::from_secs(180); // an ask's lock older than this: its runner died mid-ask
 const LOOK: u64 = 1; // seconds between two looks at a lock another runner holds
-const CLAIM_MINUTES: i64 = 60; // a claim counts this long at most
 const LOCK: &str = ".gate-ask";
 const CLAIMS: &str = ".gate-claims.json";
-const QUEUES: [&str; 5] = ["queue", "bugs", "testfix", "tools", "refactor"]; // the five runners, by their state names
 
 /// A runner's claim on room: the item its gate let go, its cost (M units) and when (ISO). Between the gate and its build session
 /// the runner grooms, fetches and waits for its ship, minutes in which no build of it shows: the claim counts for the other
@@ -46,46 +44,18 @@ pub trait GateWorld {
     fn now(&mut self) -> Timestamp;
 }
 
-/// A runner's queued items in the board's read; the feature runner's are at the top
-fn items<'a>(board: &'a Value, lane: &str) -> &'a [Value] {
-    let queue = if lane == "queue" { &board["queue"] } else { &board[lane]["queue"] };
-    crate::read::list(&queue["next"])
-}
-
-/// An Antigravity build spends nothing of the Claude week: the runner picked it, its switch is on and no refusal wait is ahead
-fn on_agy(board: &Value, lane: &str, now: Timestamp) -> bool {
-    let env = if lane == "queue" { "" } else { lane };
-    let ahead = board["antigravity_until"].as_f64().unwrap_or(0.0) * 1000.0 > now.as_millisecond() as f64;
-    board["settings"][env]["source"] == "antigravity" && board["antigravity_on"] == true && !ahead
-}
-
-/// What a build in flight still spends, M units
-fn still(item: &Value) -> f64 {
-    crate::room::still(item["cost"].as_f64().unwrap_or(0.0), item["spent"].as_f64().unwrap_or(0.0))
-}
-
-/// A claim another runner's build does not show yet, M units: under an hour old, its item still listed and not building
-fn waiting(claim: &Value, items: &[Value], now: Timestamp) -> f64 {
-    let fresh = claim["at"].as_str().and_then(|at| at.parse::<Timestamp>().ok()).is_some_and(|at| now.duration_since(at).as_mins() < CLAIM_MINUTES);
-    let listed = items.iter().any(|i| i["title"] == claim["title"] && i["building"] != true);
-    if fresh && claim["title"].is_string() && listed { claim["cost"].as_f64().unwrap_or(0.0) } else { 0.0 }
-}
-
 /// What a runner hands `usage --gate` before its next build, in % of the week: that build's cost (its item's figure in the
-/// board's read; one part of an item built in parts) and what the builds running in the other runners still spend, their
-/// claims too (a runner on Antigravity adds none); and the claim it leaves when the gate lets it go. No figures when the week's
-/// unit is not known: the gate looks at the week alone
-pub fn gate_room(board: &Value, lane: &str, claims: &Value, now: Timestamp) -> (Vec<String>, Option<Claim>) {
-    let Some(unit) = board["usage"]["week_unit"].as_f64().filter(|unit| *unit != 0.0) else { return (vec![], None) };
-    let others = QUEUES.iter().filter(|other| **other != lane && !on_agy(board, other, now));
-    let running: f64 = others.map(|other| {
-        let listed = items(board, other);
-        listed.iter().filter(|i| i["building"] == true).map(still).sum::<f64>() + waiting(&claims[*other], listed, now)
-    }).sum();
+/// board's typed read `read`; one part of an item built in parts) and what the builds running in the other runners still spend,
+/// their claims too (room::running; a runner on Antigravity adds none); and the claim it leaves when the gate lets it go. No
+/// figures when the week's unit is not known: the gate looks at the week alone
+pub fn gate_room(read: &Value, lane: &str, claims: &Value, now: Timestamp) -> (Vec<String>, Option<Claim>) {
+    let Some(unit) = crate::read::usage(read).week_unit.filter(|unit| *unit != 0.0) else { return (vec![], None) };
+    let running = crate::room::running(read, Some(lane), claims, now);
     let pct = |units: f64| format!("{}", (units / unit * 1000.0).round() / 1000.0 + 0.0); // + 0.0: no builds at all sum to -0, said "0"
-    let next = items(board, lane).iter().find(|i| i["building"] != true);
-    let cost = next.and_then(|i| i["cost"].as_f64()).unwrap_or(0.0);
-    let claim = next.map(|i| Claim { title: i["title"].as_str().unwrap_or("").to_string(), cost, at: now.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string() });
+    let rows = crate::read::queue(read, lane).rows;
+    let next = rows.iter().find(|i| !i.building);
+    let cost = next.and_then(|i| i.cost).unwrap_or(0.0);
+    let claim = next.map(|i| Claim { title: i.title.clone(), cost, at: now.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string() });
     (["--cost".to_string(), pct(cost), "--running".to_string(), pct(running)].to_vec(), claim)
 }
 
@@ -176,7 +146,7 @@ impl GateWorld for Real<'_> {
 
     /// Read in this process: a read that fails in the program is the why
     fn board(&mut self) -> Result<Value, String> {
-        catch_unwind(AssertUnwindSafe(|| crate::progress::data(self.tools))).map_err(|panic| panic_line(panic.as_ref()))
+        catch_unwind(AssertUnwindSafe(|| crate::progress::read(self.tools))).map_err(|panic| panic_line(panic.as_ref()))
     }
 
     /// `usage --gate <figures>`, in this process. A usage tool that fails in the program: no build starts, said

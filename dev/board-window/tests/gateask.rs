@@ -1,9 +1,10 @@
 // A runner's ask at the usage gate (src/loops/gate.rs), on a temp state/ and a made-up world: the figures from the board's
-// read, the claim one the gate lets go leaves for the others, one ask at a time, a read that fails said, no read with the
+// typed read, the claim one the gate lets go leaves for the others, one ask at a time, a read that fails said, no read with the
 // whole week. Then the room's own cases on `gate_room`. Ported from runner/ts/tests/gateask.test.mjs and
 // devboard/tests/gateroom.test.ts. No test reads the live state/ or asks the real usage tool.
 use jiff::Timestamp;
 use prw_dev::loops::gate::{ask, gate_room, GateWorld};
+use prw_dev::reader::settings::{Settings, Source};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -75,9 +76,7 @@ fn item(title: &str, cost: f64, spent: Option<f64>) -> Value {
 /// the week is 10 M units
 fn board() -> Value {
     json!({
-        "queue": {"next": [item("a", 2.0, Some(0.5))]},
-        "bugs": {"queue": {"next": [item("x", 3.0, None)]}},
-        "tools": {"queue": {"next": [item("t", 2.0, None)]}},
+        "queues": {"queue": {"rows": [item("a", 2.0, Some(0.5))]}, "bugs": {"rows": [item("x", 3.0, None)]}, "tools": {"rows": [item("t", 2.0, None)]}},
         "usage": {"week_unit": 10.0},
     })
 }
@@ -163,9 +162,7 @@ fn the_whole_week_asks_nothing() {
 /// The feature runner builds a (0.5 of its 1 spent), then b; the bug runner has x next, the tools runner t
 fn three() -> Value {
     json!({
-        "queue": {"next": [item("a", 1.0, Some(0.5)), item("b", 6.0, None)]},
-        "bugs": {"queue": {"next": [item("x", 1.0, None)]}},
-        "tools": {"queue": {"next": [item("t", 3.0, None)]}},
+        "queues": {"queue": {"rows": [item("a", 1.0, Some(0.5)), item("b", 6.0, None)]}, "bugs": {"rows": [item("x", 1.0, None)]}, "tools": {"rows": [item("t", 3.0, None)]}},
         "usage": {"week_unit": 10.0},
     })
 }
@@ -177,24 +174,24 @@ fn args(board: &Value, lane: &str, claims: Value) -> Vec<String> {
 #[test]
 fn antigravity_adds_nothing_while_it_runs() {
     let mut d = three();
-    d["bugs"]["queue"]["next"] = json!([item("x", 1.0, Some(0.0))]); // the bug runner builds x
-    let mut on = d.clone();
-    on["antigravity_on"] = json!(true);
-    on["settings"] = json!({"bugs": {"source": "antigravity"}});
+    d["queues"]["bugs"]["rows"] = json!([item("x", 1.0, Some(0.0))]); // the bug runner builds x
+    // the bug runner picked Antigravity (`features`: the feature runner too), its switch and when its refusal wait ends
+    let with = |switch: bool, until: Option<i64>, features: bool| {
+        let mut set = Settings { antigravity_on: switch, antigravity_until: Ok(until), ..Settings::default() };
+        for key in ["bugs", ""].iter().take(if features { 2 } else { 1 }) {
+            set.lanes.get_mut(*key).unwrap().source = Ok(Source::Antigravity);
+        }
+        let mut read = d.clone();
+        read["settings"] = json!(set);
+        read
+    };
     assert_eq!(args(&d, "tools", json!({})), figures("0.3", "0.15")); // a: 0.05, x: 0.1
-    assert_eq!(args(&on, "tools", json!({})), figures("0.3", "0.05")); // x is Antigravity's: only a
-    let mut off = on.clone();
-    off["antigravity_on"] = json!(false);
-    assert_eq!(args(&off, "tools", json!({})), figures("0.3", "0.15"), "the switch is off");
-    let rest = now().as_second();
-    let mut ahead = on.clone();
-    ahead["antigravity_until"] = json!(rest + 600);
-    assert_eq!(args(&ahead, "tools", json!({})), figures("0.3", "0.15"), "a wait ahead");
-    let mut passed = on.clone();
-    passed["antigravity_until"] = json!(rest - 600);
-    assert_eq!(args(&passed, "tools", json!({})), figures("0.3", "0.05"), "it passed");
-    passed["settings"] = json!({"": {"source": "antigravity"}, "bugs": {"source": "antigravity"}}); // the feature runner too
-    assert_eq!(args(&passed, "tools", json!({})), figures("0.3", "0"), "no build spends the week: 0, never -0");
+    assert_eq!(args(&with(true, None, false), "tools", json!({})), figures("0.3", "0.05")); // x is Antigravity's: only a
+    assert_eq!(args(&with(false, None, false), "tools", json!({})), figures("0.3", "0.15"), "the switch is off");
+    let rest = Timestamp::now().as_second(); // the wait is read on the real clock (sources::on_agy)
+    assert_eq!(args(&with(true, Some(rest + 600), false), "tools", json!({})), figures("0.3", "0.15"), "a wait ahead");
+    assert_eq!(args(&with(true, Some(rest - 600), false), "tools", json!({})), figures("0.3", "0.05"), "it passed");
+    assert_eq!(args(&with(true, Some(rest - 600), true), "tools", json!({})), figures("0.3", "0"), "no build spends the week: 0, never -0");
 }
 
 #[test]
@@ -206,6 +203,10 @@ fn a_claim_counts_until_its_item_builds_or_an_hour() {
     assert_eq!(args(&d, "tools", json!({"bugs": claim("x", 61)})), figures("0.3", "0.05")); // too old
     assert_eq!(args(&d, "tools", json!({"queue": claim("a", 5)})), figures("0.3", "0.05")); // a builds: counted once
     assert_eq!(args(&d, "bugs", json!({"bugs": claim("x", 5)})), figures("0.1", "0.05")); // its own: not counted
+    let mut unread = d.clone();
+    unread["runners"] = json!({"bugs": Err::<(), _>("ps failed")}); // a runner that could not be read: its queue still counts
+    assert_eq!(args(&unread, "tools", json!({"bugs": claim("x", 5)})), figures("0.3", "0.15"), "its claim");
+    assert_eq!(args(&unread, "bugs", json!({})), figures("0.1", "0.05"), "its own next build's cost");
 }
 
 #[test]

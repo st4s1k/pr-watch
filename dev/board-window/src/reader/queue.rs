@@ -2,9 +2,9 @@
 // lane's folder in the order its runner picks them (order.rs), the one being built first and marked, the VIP marks right after
 // it, what each waits for, its spec when the file is there, and what each is expected to cost and take (buildcosts.rs). A
 // file that fails its checks is a red line under the rows, counted in the header; an item with no estimate says so, never
-// "about 0 min". Twin of devboard/hooks/reader/queue.ts, which /progress and the runner's gate still use. The Tools lane's
-// rows are read the same way (part 8): the item in flight first and marked while it is built or checked, out of the queue once
-// it waits to merge or go live (tools.rs reads its record).
+// "about 0 min". The Tools lane's rows are read the same way (part 8): the item in flight first and marked while it is built
+// or checked, with what its build session spent so far, out of the queue once it waits to merge or go live (tools.rs reads
+// its record).
 use super::buildcosts::{price, Built};
 use super::holds::{PAUSE_ROWS, RUNNERS};
 use super::items::{self, dots_off, same_title, Item, Kind, Listed, Size};
@@ -78,12 +78,14 @@ impl QueueRow {
 }
 
 /// What the prices of the rows come from: the builds that finished, each runner's usual build (minutes, by lane key), the
-/// 5-hour window's unit (M units in 1 %) and how long the tools runner's build session has run (none while none runs)
+/// 5-hour window's unit (M units in 1 %), how long the tools runner's build session has run (none while none runs) and what
+/// that session cost so far, M units (none when it is not known)
 pub struct Prices<'a> {
     pub built: &'a [Built],
     pub usual: &'a [(&'static str, Option<f64>)],
     pub unit: Option<f64>,
     pub tools_ran: Option<u64>,
+    pub tools_spent: Option<f64>,
 }
 
 /// Where an item is: in the queue, parked, later or done
@@ -255,7 +257,12 @@ pub fn read(kept: &mut Kept, tools: &Path, runners: &[(&'static str, Result<Runn
             };
             let mut listed = lane(kept, tools, &mut known_of, (id, name), (building, out), &vip, now);
             price(&mut listed.rows, prices.built, usual, prices.unit, None);
-            listed.rows.iter_mut().filter(|r| r.building).for_each(|r| r.ran = prices.tools_ran);
+            // what its item spent: its build session's cost so far; in its check, with no session, all of its cost
+            let in_check = prices.tools_ran.is_none() && matches!(record, Ok(Some(r)) if r.stage == StageName::Check);
+            for r in listed.rows.iter_mut().filter(|r| r.building) {
+                r.ran = prices.tools_ran;
+                r.spent = if in_check { r.cost } else { r.cost.map(|_| prices.tools_spent.unwrap_or(0.0)) };
+            }
             listed
         } else {
             let runner = runners.iter().find(|(key, _)| key == name).and_then(|(_, r)| r.as_ref().ok());

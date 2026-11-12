@@ -191,8 +191,9 @@ pub fn overlay_at(kept: &mut Kept, tools: &Path, at: &Moment, read: &mut Value) 
         None => read.remove("quota"),
     };
     let unit = used.window_unit;
-    let tools_ran = people.runner.iter().find(|s| s.lane == "tools" && s.label == "build").map(|s| s.minutes);
-    let prices = queue::Prices { built: &built, usual: &usual, unit, tools_ran };
+    let tools_build = people.runner.iter().find(|s| s.lane == "tools" && s.label == "build");
+    let tools_spent = tools_build.and_then(|s| if let Ok(sessions::Cost::Units(u)) = s.cost { Some(u) } else { None });
+    let prices = queue::Prices { built: &built, usual: &usual, unit, tools_ran: tools_build.map(|s| s.minutes), tools_spent };
     let queues = queue::read(kept, tools, &runners, &record, &prices, now);
     let queued: Vec<(&str, usize)> = queues.iter().map(|(key, l)| (*key, l.rows.len())).collect();
     let own = apart.iter().find(|(key, _)| *key == "queue").map_or(&[][..], |(_, l)| l.as_slice());

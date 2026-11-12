@@ -130,7 +130,7 @@ fn example(key: &str) -> &'static str {
         "jira_site" => "https://your-company.atlassian.net",
         "jira_team" => "Platform",
         "auto_review.max_lines" | "auto_review.max_per_day" => "no limit",
-        "tickets.testing_statuses" => "In QA, Ready for test",
+        "tickets.testing_statuses" => "Verify, UAT",
         "update_branch" => "main",
         _ => "",
     }

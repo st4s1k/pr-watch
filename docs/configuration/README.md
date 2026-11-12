@@ -20,8 +20,8 @@ key in `config.json`, its default and its rule.
 - [Reviews](reviews/README.md): what a review may do, its limits, the model and effort per kind of review.
 - [Usage](usage/README.md): your plan's numbers, PR Watch's share of them by kind, and the switch that reads them.
 - [My PRs](my-prs/README.md): how Auto-merge merges your PRs.
-- [Tickets](tickets/README.md): your own instructions on top of PR Watch's skill, the testing statuses, how many
-  sessions work at once, and the skill your own session starts with.
+- [Tickets](tickets/README.md): the Jira moves, the testing statuses, how many sessions work at once, and the skill
+  your own session starts with.
 - [Repos & rules](repos-and-rules/README.md): the repos you watch, reference repos, rules per repo or author, groups,
   team presets.
 - [Jira](jira/README.md): the Jira site, your login and your team.

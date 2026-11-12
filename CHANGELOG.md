@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Card functions became methods of Card
+
+- **Changed** Nothing changes for you, only the code. The 31 functions that took a `Card` first in the cards crate are
+  now methods of `Card`. The code-shape count of `cards` drops from 45 to 14.
+
 ## v1.374.19 · 2026-11-12
 
 ### The words that read the database ask `App` for it

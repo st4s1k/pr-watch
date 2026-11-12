@@ -38,27 +38,29 @@ fn open_on(cards: &[Card]) -> HashMap<(&str, &str), Vec<u64>> {
     found
 }
 
-/// One merged PR: its title, branch and link, who merged it and what its branch allows.
-fn one(card: &Card, place: &Place, used: &[u64]) -> Value {
-    let pic = &card.pic;
-    let state = if pic.fork {
-        "fork"
-    } else if card.branch_deleted || !pic.branch_there {
-        "deleted"
-    } else if used.is_empty() {
-        "there"
-    } else {
-        "used"
-    };
-    json!({
-        "repo": card.repo, "number": card.number, "title": pic.title, "url": place.url, "branch": pic.branch,
-        "author": pic.author, "authorName": card.author_name, "mergedAt": prw_core::clock::stamp(card.since),
-        "mergedBy": (!pic.merged_by.is_empty()).then_some(&pic.merged_by),
-        "byYou": !pic.merged_by.is_empty() && pic.merged_by.eq_ignore_ascii_case(&place.me),
-        "fork": pic.fork, "branchThere": pic.branch_there,
-        "newCommits": [], "moreCommits": false, "branchState": state, "usedBy": used,
-        "refused": (state != "deleted" && !card.branch_refused.is_empty()).then_some(&card.branch_refused),
-    })
+impl Card {
+    /// One merged PR: its title, branch and link, who merged it and what its branch allows.
+    fn row(&self, place: &Place, used: &[u64]) -> Value {
+        let pic = &self.pic;
+        let state = if pic.fork {
+            "fork"
+        } else if self.branch_deleted || !pic.branch_there {
+            "deleted"
+        } else if used.is_empty() {
+            "there"
+        } else {
+            "used"
+        };
+        json!({
+            "repo": self.repo, "number": self.number, "title": pic.title, "url": place.url, "branch": pic.branch,
+            "author": pic.author, "authorName": self.author_name, "mergedAt": prw_core::clock::stamp(self.since),
+            "mergedBy": (!pic.merged_by.is_empty()).then_some(&pic.merged_by),
+            "byYou": !pic.merged_by.is_empty() && pic.merged_by.eq_ignore_ascii_case(&place.me),
+            "fork": pic.fork, "branchThere": pic.branch_there,
+            "newCommits": [], "moreCommits": false, "branchState": state, "usedBy": used,
+            "refused": (state != "deleted" && !self.branch_refused.is_empty()).then_some(&self.branch_refused),
+        })
+    }
 }
 
 /// {prs: others', mine: yours}, newest first, of those merged within `keep` seconds of `now` (0: none); `place`
@@ -77,7 +79,7 @@ pub fn list(cards: &[Card], (now, keep): (i64, i64), place: impl Fn(&Card) -> Pl
         list.iter()
             .map(|card| {
                 let on = used.get(&(card.repo.as_str(), card.pic.branch.as_str()));
-                one(card, &place(card), on.map_or(&[][..], Vec::as_slice))
+                card.row(&place(card), on.map_or(&[][..], Vec::as_slice))
             })
             .collect()
     };

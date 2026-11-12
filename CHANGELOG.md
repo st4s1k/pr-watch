@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.374.3 · 2026-11-12
 
 ### A session can ask `prw` for a word's help
 - **Fixed** A session's `prw jira qa --help` and `prw jira comment --help` now pass the guard. Before, the guard

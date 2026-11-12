@@ -1,7 +1,7 @@
 //! The words about one PR, typed: the fix session's, the conflict session's, what a PR needs to merge and the
 //! review queue. Each is parsed once, by `Action::parse`. A call in a shape its word does not take parses into
 //! the word's own line and exit code (`Parsed`).
-use super::{not_how, Rest, Word};
+use super::{not_how, Word};
 use crate::prkey::PrKey;
 use crate::wire::{usage, Args, Failure};
 
@@ -16,7 +16,7 @@ pub enum Fix<'a> {
     Open(PrKey),
     Ack {
         pr: PrKey,
-        ids: Rest<'a>,
+        ids: &'a [&'a str],
     },
     Settled {
         pr: PrKey,
@@ -64,7 +64,7 @@ pub enum Conflict<'a> {
 /// A word of what a PR needs to merge.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Merge<'a> {
-    Wait { pr: PrKey, said: Rest<'a> },
+    Wait { pr: PrKey, said: &'a [&'a str] },
     Unwait(PrKey),
     CheckCall { pr: PrKey, why: &'a str },
 }
@@ -80,7 +80,7 @@ pub enum ReviewQueue<'a> {
     /// `queue-order`: the order as it is.
     Listed,
     /// `queue-order <repo>#<pr> ...`: these first, in this order.
-    Order(Rest<'a>),
+    Order(&'a [&'a str]),
 }
 
 /// Where the words of the fix session are listed; a merge word says the same.
@@ -93,8 +93,8 @@ pub(super) const QUEUE_WORDS: &str = "prw review-now|review-mine <repo> <pr>, pr
 /// A word of the fix session about one PR. Its number is read first, then `shape` reads the words after it.
 pub(super) fn fix<'a>(
     word: Word,
-    rest: Rest<'a>,
-    shape: impl FnOnce(PrKey, Rest<'a>) -> Option<Fix<'a>>,
+    rest: &'a [&'a str],
+    shape: impl FnOnce(PrKey, &'a [&'a str]) -> Option<Fix<'a>>,
 ) -> Parsed<Fix<'a>> {
     let [repo, number, rest @ ..] = rest else {
         return Err(usage(format!("usage: prw {word} <repo> <pr> ...")));
@@ -104,7 +104,7 @@ pub(super) fn fix<'a>(
 }
 
 /// `resolve <repo> <thread id>`: the one word of the fix session that names a thread, not a PR.
-pub(super) fn resolve(rest: Rest<'_>) -> Parsed<Fix<'_>> {
+pub(super) fn resolve<'a>(rest: &'a [&'a str]) -> Parsed<Fix<'a>> {
     match rest {
         [repo, thread] => Ok(Fix::Resolve { repo, thread }),
         _ => Err(usage("usage: prw resolve <repo> <thread id>")),
@@ -116,8 +116,8 @@ pub(super) fn resolve(rest: Rest<'_>) -> Parsed<Fix<'_>> {
 pub(super) fn on_pr<'a, T>(
     word: Word,
     how: &str,
-    rest: Rest<'a>,
-    shape: impl FnOnce(Parsed<PrKey>, Rest<'a>) -> Option<Parsed<T>>,
+    rest: &'a [&'a str],
+    shape: impl FnOnce(Parsed<PrKey>, &'a [&'a str]) -> Option<Parsed<T>>,
 ) -> Parsed<T> {
     let shaped = match rest {
         [repo, number, rest @ ..] => shape(PrKey::said(repo, number), rest),
@@ -127,7 +127,7 @@ pub(super) fn on_pr<'a, T>(
 }
 
 /// `queue-order`: the order as it is, the keys in a new order, or with `--auto` the order PR Watch picks.
-pub(super) fn order<'a>(keys: Rest<'a>, args: &Args) -> ReviewQueue<'a> {
+pub(super) fn order<'a>(keys: &'a [&'a str], args: &Args) -> ReviewQueue<'a> {
     match keys {
         [] if args.has("--auto") => ReviewQueue::Reset,
         [] => ReviewQueue::Listed,
@@ -136,7 +136,7 @@ pub(super) fn order<'a>(keys: Rest<'a>, args: &Args) -> ReviewQueue<'a> {
 }
 
 /// `now <repo> <pr> <text>` or `now <KEY> <text>`: the line a session says it is doing, empty with `--clear`.
-pub(super) fn doing<'a>(rest: Rest<'a>, args: &Args) -> Parsed<&'a str> {
+pub(super) fn doing<'a>(rest: &'a [&'a str], args: &Args) -> Parsed<&'a str> {
     let clear = args.has("--clear");
     let text = match rest {
         _ if clear => "",
@@ -158,7 +158,7 @@ mod tests {
     use crate::action::Action;
     use crate::wire::refused;
 
-    fn parsed<'a>(words: Rest<'a>, flags: &[&str]) -> Action<'a> {
+    fn parsed<'a>(words: &'a [&'a str], flags: &[&str]) -> Action<'a> {
         let flags: Vec<String> = flags.iter().map(|flag| flag.to_string()).collect();
         Action::parse(words, &Args::parse(&flags).expect("the flags")).expect("a word of prw")
     }

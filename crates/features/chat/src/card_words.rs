@@ -2,6 +2,7 @@
 //! card. Only the chat's own session runs them. Reading is free; telling goes through `ask`.
 use std::path::Path;
 
+use prw_core::action::{CardTalk, TalkWord};
 use prw_core::chat::{Chat, ENDED, TICKET};
 use prw_core::session::Kind;
 use prw_core::store::Connection;
@@ -10,14 +11,12 @@ use prw_core::wire::{usage, Failure};
 use crate::ask;
 use crate::card::{self, Card};
 
-const USAGE: &str =
-    "usage: prw sessions <chat> list | read <who> [--last <n>] | tell <who> \"<text>\"";
-
-/// `rest` is what follows `sessions <chat>`. `me`: the session that runs it. `card` is made by the use.
+/// The talk is what follows `sessions`. `me`: the session that runs it. `card` is made by the use. A call in a wrong
+/// shape is said after the chat is checked against the session.
 pub fn run(
     state_dir: &Path,
     conn: &mut Connection,
-    (id, rest, last): (&str, &[&str], Option<&str>),
+    CardTalk { chat: id, asks }: CardTalk,
     me: &str,
     card: impl FnOnce(&Connection, &Chat) -> Card,
     now: i64,
@@ -36,16 +35,13 @@ pub fn run(
             names.join(", ")
         ))
     };
-    match rest {
-        ["list"] => Ok(card::list(&members)),
-        ["read", who] => {
-            let last = last
-                .map(|n| n.parse().map_err(|_| usage(USAGE)))
-                .transpose()?;
+    match asks? {
+        TalkWord::List => Ok(card::list(&members)),
+        TalkWord::Read { who, last } => {
             let member = card::find(&members, who).ok_or_else(|| not_there(who))?;
             Ok(card::read(member, last))
         }
-        ["tell", who, text @ ..] if !text.is_empty() => {
+        TalkWord::Tell { who, text } => {
             let member = card::find(&members, who).ok_or_else(|| not_there(who))?;
             if chat.spec != TICKET {
                 return Err(usage(
@@ -67,6 +63,5 @@ pub fn run(
                 .map(|line| format!("{line}\n"))
                 .map_err(usage)
         }
-        _ => Err(usage(USAGE)),
     }
 }

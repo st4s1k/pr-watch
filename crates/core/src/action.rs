@@ -2,8 +2,9 @@
 //! with its arguments is an `Action`. `prw` does each action in one `match`.
 //! The words about one PR carry their PR and their own fields (`pr`), and so do the words of a ticket's session, of
 //! a review session and its plan, of the judge, of the updates, of Jira, of the door, of a PR's flow, of the reads,
-//! of the ticket board's reader and of the working hours. A word whose owner still reads its own arguments carries
-//! them as they came (`Rest`).
+//! of the ticket board's reader, of the working hours and of a chat's session (`chat`). A list of ids, paths or
+//! text words is a plain slice.
+mod chat;
 mod flow;
 mod hours;
 mod jira;
@@ -17,6 +18,7 @@ mod update;
 mod watch;
 mod word;
 
+pub use chat::{CardTalk, ChatPost, ChatTool, DraftWord, TalkWord, TicketDraft};
 pub use flow::Flow;
 pub use hours::Hours;
 pub use jira::JiraWord;
@@ -33,9 +35,6 @@ pub use word::Word;
 use crate::chat::Chat;
 use crate::prkey::PrKey;
 use crate::wire::{usage, Args, Failure};
-
-/// The words after the ones an action has read.
-pub type Rest<'a> = &'a [&'a str];
 
 /// One call of `prw`, parsed.
 #[derive(Debug, PartialEq, Eq)]
@@ -56,7 +55,7 @@ pub enum Action<'a> {
         number: Option<&'a str>,
     },
     Errors,
-    ErrorsAck(Rest<'a>),
+    ErrorsAck(&'a [&'a str]),
     Health,
     Daily,
     Serve,
@@ -68,26 +67,22 @@ pub enum Action<'a> {
     Attach(&'a str),
     Send {
         id: &'a str,
-        text: Rest<'a>,
+        text: &'a [&'a str],
     },
     Screen(&'a str),
     Sessions,
-    /// `sessions <chat> ...`: a chat talks to the sessions of its card.
-    ChatSessions {
-        chat: &'a str,
-        rest: Rest<'a>,
-    },
+    ChatSessions(CardTalk<'a>),
     SessionsStart(&'a str),
     SessionsRestart {
         id: &'a str,
-        text: Rest<'a>,
+        text: &'a [&'a str],
     },
     SessionsTell {
         pr: &'a str,
-        text: Rest<'a>,
+        text: &'a [&'a str],
     },
-    Chat(Rest<'a>),
-    TicketDraft(Rest<'a>),
+    Chat(Parsed<ChatPost<'a>>),
+    TicketDraft(Parsed<TicketDraft<'a>>),
     ReadRefs(Parsed<Refs<'a>>),
     /// `read ...`: none for a shape no read takes. Its owner writes that line, for the calling session's kind.
     Read(Option<Read<'a>>),
@@ -106,12 +101,12 @@ pub enum Action<'a> {
     Reply {
         pr: Parsed<PrKey>,
         id: &'a str,
-        text: Rest<'a>,
+        text: &'a [&'a str],
     },
     ReplyDrop {
         pr: Parsed<PrKey>,
         id: &'a str,
-        text: Rest<'a>,
+        text: &'a [&'a str],
     },
     PrEdit(Parsed<PrKey>),
     /// A card's switch. Its key stays text: the row is kept under the key as it was typed.
@@ -144,14 +139,14 @@ pub enum Action<'a> {
     Setup,
     Watch(Parsed<Watch<'a>>),
     Update(Parsed<Update>),
-    WritingCheck(Rest<'a>),
+    WritingCheck(&'a [&'a str]),
 }
 
 impl<'a> Action<'a> {
     /// The action `words` and the flags of `args` say. None for a first word that is not one of prw's, or for
     /// arguments no action of that word takes: the caller reports it once. A word about one PR in a wrong shape
     /// is an action all the same, and it carries the line of that shape (`Parsed`).
-    pub fn parse(words: Rest<'a>, args: &Args) -> Option<Action<'a>> {
+    pub fn parse(words: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
         let (first, rest) = words.split_first()?;
         let word = Word::parse(first)?;
         match word {
@@ -198,9 +193,9 @@ impl<'a> Action<'a> {
                 _ => None,
             },
             Word::Screen => one(rest).map(Action::Screen),
-            Word::Sessions => sessions(rest),
-            Word::Chat => Some(Action::Chat(rest)),
-            Word::TicketDraft => Some(Action::TicketDraft(rest)),
+            Word::Sessions => sessions(rest, args),
+            Word::Chat => Some(Action::Chat(chat::post(rest))),
+            Word::TicketDraft => Some(Action::TicketDraft(chat::draft(rest))),
             Word::Read => Some(match rest {
                 ["refs", rest @ ..] => Action::ReadRefs(read::refs(rest)),
                 _ => Action::Read(read::parse(rest)),
@@ -324,12 +319,12 @@ impl<'a> Action<'a> {
 }
 
 /// `parsed` for a word that takes no argument, or no more of them.
-fn bare<T>(rest: Rest<'_>, parsed: T) -> Option<T> {
+fn bare<T>(rest: &[&str], parsed: T) -> Option<T> {
     rest.is_empty().then_some(parsed)
 }
 
 /// The one argument of a word that takes one.
-fn one<'a>(rest: Rest<'a>) -> Option<&'a str> {
+fn one<'a>(rest: &'a [&'a str]) -> Option<&'a str> {
     match rest {
         [only] => Some(only),
         _ => None,
@@ -337,7 +332,7 @@ fn one<'a>(rest: Rest<'a>) -> Option<&'a str> {
 }
 
 /// The two arguments of a word that takes two.
-fn two<'a>(rest: Rest<'a>) -> Option<(&'a str, &'a str)> {
+fn two<'a>(rest: &'a [&'a str]) -> Option<(&'a str, &'a str)> {
     match rest {
         [first, second] => Some((first, second)),
         _ => None,
@@ -350,10 +345,12 @@ fn not_how(word: Word, how: &str) -> Failure {
 }
 
 /// `sessions`: the list, a chat's words, or PR Watch's own `start`, `restart` and `tell`.
-fn sessions<'a>(rest: Rest<'a>) -> Option<Action<'a>> {
+fn sessions<'a>(rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
     match rest {
         [] => Some(Action::Sessions),
-        [chat, rest @ ..] if Chat::is_id(chat) => Some(Action::ChatSessions { chat, rest }),
+        [id, rest @ ..] if Chat::is_id(id) => {
+            Some(Action::ChatSessions(chat::talk(id, rest, args)))
+        }
         ["start", kind] => Some(Action::SessionsStart(kind)),
         ["restart", id, text @ ..] => Some(Action::SessionsRestart { id, text }),
         ["tell", pr, text @ ..] if !text.is_empty() => Some(Action::SessionsTell { pr, text }),
@@ -362,7 +359,7 @@ fn sessions<'a>(rest: Rest<'a>) -> Option<Action<'a>> {
 }
 
 /// `reply <repo> <pr> <id> <text>`, or with `--drop` the reply taken back.
-fn reply<'a>(rest: Rest<'a>, args: &Args) -> Option<Action<'a>> {
+fn reply<'a>(rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
     match rest {
         [repo, pr, id, text @ ..] if args.has("--drop") => Some(Action::ReplyDrop {
             pr: PrKey::said(repo, pr),
@@ -381,8 +378,8 @@ fn reply<'a>(rest: Rest<'a>, args: &Args) -> Option<Action<'a>> {
 /// A word of the fix session about one PR: `shape` reads the words after `<repo> <pr>`.
 fn fix<'a>(
     word: Word,
-    rest: Rest<'a>,
-    shape: impl FnOnce(PrKey, Rest<'a>) -> Option<Fix<'a>>,
+    rest: &'a [&'a str],
+    shape: impl FnOnce(PrKey, &'a [&'a str]) -> Option<Fix<'a>>,
 ) -> Option<Action<'a>> {
     Some(Action::Fix(pr::fix(word, rest, shape)))
 }
@@ -390,8 +387,8 @@ fn fix<'a>(
 /// A word of the conflict session.
 fn conflict<'a>(
     word: Word,
-    rest: Rest<'a>,
-    shape: impl FnOnce(Parsed<PrKey>, Rest<'a>) -> Option<Parsed<Conflict<'a>>>,
+    rest: &'a [&'a str],
+    shape: impl FnOnce(Parsed<PrKey>, &'a [&'a str]) -> Option<Parsed<Conflict<'a>>>,
 ) -> Option<Action<'a>> {
     Some(Action::Conflict(pr::on_pr(
         word,
@@ -404,8 +401,8 @@ fn conflict<'a>(
 /// A word of what a PR needs to merge.
 fn merge<'a>(
     word: Word,
-    rest: Rest<'a>,
-    shape: impl FnOnce(Parsed<PrKey>, Rest<'a>) -> Option<Parsed<Merge<'a>>>,
+    rest: &'a [&'a str],
+    shape: impl FnOnce(Parsed<PrKey>, &'a [&'a str]) -> Option<Parsed<Merge<'a>>>,
 ) -> Option<Action<'a>> {
     Some(Action::Merge(pr::on_pr(word, pr::FIX_WORDS, rest, shape)))
 }
@@ -413,8 +410,8 @@ fn merge<'a>(
 /// A word of the review queue about one PR.
 fn queue<'a>(
     word: Word,
-    rest: Rest<'a>,
-    shape: impl FnOnce(Parsed<PrKey>, Rest<'a>) -> Option<Parsed<ReviewQueue<'a>>>,
+    rest: &'a [&'a str],
+    shape: impl FnOnce(Parsed<PrKey>, &'a [&'a str]) -> Option<Parsed<ReviewQueue<'a>>>,
 ) -> Option<Action<'a>> {
     Some(Action::ReviewQueue(pr::on_pr(
         word,
@@ -431,8 +428,8 @@ fn ticket<'a>(shape: Option<Ticket<'a>>) -> Option<Action<'a>> {
 
 /// A word of a ticket's own session whose ticket is checked before its shape: `shape` reads the words after `<KEY>`.
 fn on_ticket<'a>(
-    rest: Rest<'a>,
-    shape: impl FnOnce(&'a str, Rest<'a>) -> Option<Ticket<'a>>,
+    rest: &'a [&'a str],
+    shape: impl FnOnce(&'a str, &'a [&'a str]) -> Option<Ticket<'a>>,
 ) -> Option<Action<'a>> {
     ticket(ticket::on_ticket(rest, shape))
 }
@@ -441,12 +438,12 @@ fn on_ticket<'a>(
 mod tests {
     use super::*;
 
-    fn parsed(words: Rest<'_>) -> Option<Action<'_>> {
+    fn parsed<'a>(words: &'a [&'a str]) -> Option<Action<'a>> {
         Action::parse(words, &Args::parse(&[]).expect("no flags"))
     }
 
     /// The arguments and the flag of one call of `word` that an action takes, as its usage line writes them.
-    fn call(word: Word) -> (Rest<'static>, &'static [&'static str]) {
+    fn call(word: Word) -> (&'static [&'static str], &'static [&'static str]) {
         match word {
             Word::Version
             | Word::Db
@@ -533,8 +530,10 @@ mod tests {
             Word::Read => (&["refs", "status"], &[]),
             Word::Ticketboard => (&["probe", "."], &[]),
             Word::AutoReviewHours => (&["08:00", "19:00"], &[]),
-            // these words read their own arguments: any pass
-            Word::ErrorsAck | Word::Chat | Word::TicketDraft => (&["orders", "7"], &[]),
+            Word::Chat => (&["0a1b2c3d", "say", "the words"], &[]),
+            Word::TicketDraft => (&["0a1b2c3d", "show"], &[]),
+            // a list of ids: any pass
+            Word::ErrorsAck => (&["orders", "7"], &[]),
         }
     }
 
@@ -570,6 +569,16 @@ mod tests {
             Action::ReadRefs(said) => said.as_ref().err(),
             Action::Ticketboard(said) => said.as_ref().err(),
             Action::AutoReviewHours(said) => said.as_ref().err(),
+            Action::Chat(Ok(ChatPost { kind, .. })) => kind.as_ref().err(),
+            Action::Chat(said) => said.as_ref().err(),
+            Action::ChatSessions(CardTalk { asks, .. }) => asks.as_ref().err(),
+            Action::TicketDraft(Ok(TicketDraft { asks, .. })) => match asks {
+                Ok(DraftWord::Body(text)) => text.as_ref().err(),
+                Ok(DraftWord::Edit { shape, .. } | DraftWord::Show(shape)) => shape.as_ref().err(),
+                Ok(DraftWord::Set(_) | DraftWord::Like(_) | DraftWord::Needs) => None,
+                Err(how) => Some(how),
+            },
+            Action::TicketDraft(said) => said.as_ref().err(),
             _ => None,
         }
     }
@@ -605,10 +614,10 @@ mod tests {
         );
         assert_eq!(
             parsed(&["sessions", "0a1b2c3d", "list"]),
-            Some(Action::ChatSessions {
+            Some(Action::ChatSessions(CardTalk {
                 chat: "0a1b2c3d",
-                rest: &["list"]
-            })
+                asks: Ok(TalkWord::List)
+            }))
         );
         assert_eq!(
             parsed(&["not-mine", "orders", "7"]),

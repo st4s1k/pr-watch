@@ -213,10 +213,14 @@ fn thread(
     let work = open_work(card);
     let leftovers = leftovers(state_dir, live, &key, card);
     // your session holds the ticket: the card names it, and the round is its, until it stays silent and the fix session
-    // takes the PR
-    let silent = holder::silent(
+    // takes the PR (never under a claim)
+    let ticket = card["ticket"].as_str().unwrap_or_default();
+    let silent = holder::Held {
         conn,
-        &key,
+        key: &key,
+        ticket,
+    }
+    .silent(
         &work.iter().map(|one| one.id.clone()).collect::<Vec<_>>(),
         now,
     );
@@ -228,7 +232,6 @@ fn thread(
                     .is_none_or(|told| told.session.kind == Kind::Fix)
         })
         .and_then(|()| {
-            let ticket = card["ticket"].as_str().unwrap_or_default();
             let branch = card["branch"].as_str().unwrap_or_default();
             owner::session(conn, state_dir, (&key, ticket, branch))
         });

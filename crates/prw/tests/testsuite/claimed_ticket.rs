@@ -24,7 +24,7 @@ fn ctl(s: &Sandbox, word: &str) {
     assert_eq!(run.code, 0, "{}", run.err);
 }
 
-fn actions(s: &Sandbox) -> String {
+pub(crate) fn actions(s: &Sandbox) -> String {
     std::fs::read_to_string(s.state().join("logs").join("actions.log")).unwrap_or_default()
 }
 
@@ -219,7 +219,7 @@ fn a_session_of_yours_on_the_prs_branch_holds_the_rebase() {
 }
 
 /// The kept read of your tickets: ORD-5 is a subtask of a story titled "UPL-018: ...", as the ticket board reads it.
-fn story_read(w: &World) {
+pub(crate) fn story_read(w: &World) {
     w.s.prw(&["state", "list", "pr", "--json"]); // opens the db, with its tables
     let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
     let read = json!({"rows": [{"key": "ORD-5", "parent": {"key": "ORD-1", "title": "UPL-018: Upload"}}], "family": []});

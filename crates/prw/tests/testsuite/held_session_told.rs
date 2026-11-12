@@ -3,6 +3,7 @@
 //! takes the PR, never while your session waits at a prompt. The card says who holds it, since when, and when it was told.
 use crate::common;
 
+use crate::claimed_ticket::{actions, story_read};
 use crate::pr_fix::{github, prw, CONFIG, FIX, T0, T10, T9};
 use common::gitworld::{remote, Remote};
 use common::server::Server;
@@ -172,6 +173,7 @@ fn the_card_says_who_holds_the_pr_since_when_and_when_it_was_told() {
     }
 }
 
+const T11: &str = "2026-11-02T10:11:00Z";
 const T80: &str = "2026-11-02T11:20:00Z";
 const T79: &str = "2026-11-02T11:19:00Z";
 const T81: &str = "2026-11-02T11:21:00Z";
@@ -252,4 +254,81 @@ fn the_messenger_starts_claude_with_telemetry_off() {
     check(&w, T0);
     assert_eq!(sent(&w).len(), 1, "the messenger ran");
     assert!(common::quiet_starts(&w.s) >= 1);
+}
+
+const BOARD: &str = "UPL-018-orders";
+
+/// PR 167 in Fixing with Auto-fix on, ORD-5 claimed as an own task by its plan session, and the session the ticket
+/// board named for its story ("UPL-018: Upload") running.
+fn claimed() -> World {
+    let (w, _, file) = held("idle");
+    story_read(&w);
+    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+    let claim = json!({"at": "2026-11-01T21:44:07Z", "by": "ORD-5-orders-plan", "own": "a walk by hand, no code"});
+    db.execute(
+        "INSERT OR REPLACE INTO serve (name, value) VALUES ('note:ticket-claim:ORD-5', ?1)",
+        [claim.to_string()],
+    )
+    .unwrap();
+    let mut one: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    one["name"] = json!(BOARD);
+    std::fs::write(&file, one.to_string()).unwrap();
+    w
+}
+
+#[test]
+fn under_a_claim_your_session_is_told_once_with_no_takeover_and_the_fix_session_never_starts() {
+    let w = claimed();
+    check(&w, T0);
+    check(&w, T0);
+    let told = sent(&w);
+    assert_eq!(told.len(), 1, "told once, not twice: {told:?}");
+    for want in ["why?", "and this?", "prw ack", "prw settled"] {
+        assert!(told[0].contains(want), "{want}: {}", told[0]);
+    }
+    for never in ["10 minutes", "takes the PR"] {
+        assert!(!told[0].contains(never), "{never}: {}", told[0]);
+    }
+    check(&w, T11);
+    assert!(w.sessions().is_empty(), "{:?}", w.sessions());
+    let log = actions(&w.s);
+    assert!(
+        log.contains("orders#167: left alone: ORD-5 is claimed by ORD-5-orders-plan"),
+        "{log}"
+    );
+    assert_eq!(sent(&w).len(), 1, "nothing more was sent");
+    assert_eq!(name_of(&card(&w, T11)), format!("Fixing · {BOARD}"));
+    let ack = at(&w, T11, &["ack", "orders", "167", "t-1"]);
+    assert_eq!(ack.code, 0, "{}", ack.err);
+    let settled = at(
+        &w,
+        T11,
+        &[
+            "settled",
+            "orders",
+            "167",
+            "t-2",
+            "not-mine",
+            "the board has it",
+        ],
+    );
+    assert_eq!(settled.code, 0, "{}", settled.err);
+}
+
+#[test]
+fn with_no_claim_the_session_the_board_named_is_told_of_the_takeover() {
+    let (w, _, file) = held("idle");
+    story_read(&w);
+    let mut one: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    one["name"] = json!(BOARD);
+    std::fs::write(&file, one.to_string()).unwrap();
+    check(&w, T0);
+    check(&w, T0);
+    let told = sent(&w);
+    assert_eq!(told.len(), 1, "told once, not twice: {told:?}");
+    for want in ["why?", "and this?", "10 minutes", "takes the PR"] {
+        assert!(told[0].contains(want), "{want}: {}", told[0]);
+    }
+    check(&w, T11);
+    assert!(w.session(FIX).is_some(), "{:?}", w.sessions());
 }

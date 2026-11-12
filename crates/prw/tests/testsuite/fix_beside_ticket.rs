@@ -3,7 +3,7 @@
 //! still starts one), a fix session that runs hears no new item, and `prw not-mine` hands a comment back by its id.
 use crate::common;
 
-use crate::claimed_ticket::{clone_on, yours};
+use crate::claimed_ticket::{clone_on, story_read, yours};
 use crate::fix_start_fails::{check, dirty, FIXING};
 use crate::pr_fix::{github, prw, CONFIG, FIX, T0, T10};
 use common::gitworld::{git, kept, remote};
@@ -156,19 +156,6 @@ fn not_mine_hands_a_comment_back_by_its_id_with_no_public_reply() {
         &["settled", "orders", "167", "t-9", "not-mine", "why"],
     );
     assert_ne!(none.code, 0);
-}
-
-/// The kept read of your tickets: ORD-5 is a subtask of the story "UPL-018: ...", whose number names the session the
-/// ticket board opens for it ("UPL-018-orders").
-fn story_read(w: &World) {
-    w.s.prw(&["state", "list", "pr", "--json"]); // opens the db, with its tables
-    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-    let read = json!({"rows": [{"key": "ORD-5", "parent": {"key": "ORD-1", "title": "UPL-018: Upload"}}], "family": []});
-    db.execute(
-        "INSERT OR REPLACE INTO serve (name, value) VALUES ('tickets-read', ?1)",
-        [read.to_string()],
-    )
-    .unwrap();
 }
 
 #[test]

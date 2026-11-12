@@ -78,9 +78,15 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         if let Some(one) = &yours {
             holder::tell(ctx, state_dir, &key, (&picture, &unsaid), one);
         }
-        // your session told and silent for 10 minutes: its round is the fix session's now, unless it waits at a prompt
-        let silent =
-            yours.is_some() && holder::silent(ctx.conn, &key, &holder::open_ids(&unsaid), ctx.now);
+        // your session told and silent for 10 minutes: its round is the fix session's now, unless it waits at a prompt or a
+        // claim holds the ticket
+        let silent = yours.is_some()
+            && holder::Held {
+                conn: ctx.conn,
+                key: &key,
+                ticket: &picture.ticket,
+            }
+            .silent(&holder::open_ids(&unsaid), ctx.now);
         // a fix session of PR Watch hears nothing new once your session holds the ticket: it has the review round
         let beside = |session: &Record| held.is_some() && !silent && session.kind == Kind::Fix;
         if let Some(session) = tell::holder(ctx.conn, &key).filter(|session| !beside(session)) {

@@ -1,7 +1,6 @@
 // Stop's world, for real (the twin of runner/ts/stopworld.mjs): the processes alive, the runners' Claude sessions (ps), git in the
 // build folders and the lock on origin (originlock.rs). Git runs through the queue's own runner (a 60 s limit, PR_WATCH_REPO).
-// `keep_work` is the build loop's too, before each build (loops/buildworld.rs). Node keeps a copy for its fix folder
-// (keepwork.mjs): change both or neither.
+// `keep_work` is the build loop's too, before each build (loops/buildworld.rs), and the fix folder's (ship/shipworld.rs).
 use super::originlock::{let_go, Origin};
 use crate::cmds::files;
 use crate::queue::Queue;

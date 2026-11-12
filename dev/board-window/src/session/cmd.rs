@@ -1,5 +1,5 @@
 // `prw-dev run session <label> <folder> <end file> <prompt> [flags]`: one runner session in that folder, its end written to
-// the end file as JSON (node's loops start it and read that file: runner/ts/sessionworld.mjs's runSession). And `prw-dev run
+// the end file as JSON (a ship starts it for its fix session and reads that file: ship/shipworld.rs). And `prw-dev run
 // settings`, the settings tool (settingsline.rs). The flags of a session:
 //   --size S|M|L|XL      the item's size, for the settings' "by size"
 //   --retry              on Opus, high: the one more session after a failed build or fix

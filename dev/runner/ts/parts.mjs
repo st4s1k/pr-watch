@@ -1,11 +1,7 @@
-// The runner's parts one by one, by node (node runner/ts/cli.mjs <part> <args>): for a hand run, the tests and the Rust
-// side's word to another session (tell). Each: its arguments as its usage says them (<needed>,
-// [not needed]); help says what it does (run-queue.sh help prints it); run gives its exit status (none: 0).
+// The runner's parts one by one, by node (node runner/ts/cli.mjs <part> <args>): for a hand run and the tests. Each: its
+// arguments as its usage says them (<needed>, [not needed]); help says what it does (run-queue.sh help prints it); run gives its exit status (none: 0).
 import { hold } from './hold.ts'
 import { lockWorld } from './lockworld.mjs'
-import { tellSession } from './flowworld.mjs'
-import { replay } from './rebase.ts'
-import { shipWorld } from './shipworld.mjs'
 import { nap, ready } from './waits.ts'
 import { waitsWorld } from './waitsworld.mjs'
 import { folders } from './world.mjs'
@@ -34,22 +30,5 @@ export const PARTS = {
     help: 'returns once that lock is held for that pid.',
     run: ([lock, pid, what = 'step by hand']) => {
       hold(lockWorld(f), lock, pid, { who: f.who, what, next: `takes its ${what}` })
-    } },
-  replay: { args: '<folder> <sha> <onto> <from>',
-    help: '<from>..<sha> replayed onto <onto>, checked out in that folder: prints the new sha, or failed (exit 1).',
-    run: async ([dir, sha, onto, from]) => {
-      const moved = await replay(shipWorld(f), dir, sha, onto, from)
-      console.log(moved || 'failed')
-      return moved ? 0 : 1
-    } },
-  'fix-tree': { args: '<sha>',
-    help: 'the fix folder clean at <sha>: exit 0, else 1.',
-    run: ([sha]) => (shipWorld(f).fixTree(sha) ? 0 : 1) },
-  // a Rust session's word to another session (board-window/src/session/world.rs): the sending is node's until its slice
-  tell: { args: '<name> <text>',
-    help: 'one message sent to the live Claude session of that name (the dev chat: pr-watch-dev); not sent: why, in one printed line.',
-    run: ([name, text]) => {
-      const told = tellSession(name, text, f.s)
-      if (told.status !== 'sent') console.log(told.why)   // the Rust side reads it (session/world.rs's tell_dev); exit 0 all the same
     } },
 }

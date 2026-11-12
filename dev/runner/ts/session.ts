@@ -1,6 +1,6 @@
-// One headless Claude session as node's loops see it: the session itself runs in Rust (`prw-dev run session`,
-// board-window/src/session/; sessionworld.mjs's runSession starts it and reads its end). Here: what a caller says of the
-// session it starts, how it ended, and the words of a login that is gone, which the loops' own login wait still reads
+// One headless Claude session as node sees it: the session itself runs in Rust (`prw-dev run session`,
+// board-window/src/session/), and node starts none. Here: what a caller said of the session it started and how it ended (no
+// reader is left: they go with this folder), and the words of a login that is gone, which the part `ready`'s login wait still reads
 // (login.ts, loginworld.mjs; twin of `login_end` in board-window/src/session/ends.rs: change both or neither).
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import type { LimitWait } from './limitwait.ts'

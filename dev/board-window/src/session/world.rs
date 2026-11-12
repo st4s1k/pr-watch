@@ -11,7 +11,7 @@
 // never logged, never written. An Antigravity session gets no input and no key.
 use super::agy::{self, pool_name, quota_of, Pool, Quota};
 use super::ends::login_end;
-use super::{fill_prompt, guard_settings, mcp_without, settings_of, settingsline, Settings, World};
+use super::{fill_prompt, guard_settings, mcp_without, settings_of, settingsline, tell, Settings, World};
 use crate::cmds::{files, healthcheck, switches, testsweep, usage};
 use crate::control::{holds, id_of, start::STOPPED};
 use crate::devchat::NAME as DEV_CHAT;
@@ -37,14 +37,15 @@ const PROBE_LIMIT: Duration = Duration::from_secs(90); // what the login probe h
 const BIN_DIRS: [&str; 4] = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]; // fixed folders, never the PATH
 
 /// What the caller's flags say of this world: another queue.log tag than the lane's (the watchdog's), another runner whose
-/// Pause holds it (none: ""), the file that gets each answer file's path, and another name in a lock (the watchdog's doctor: a
-/// lock its push holds says "a doctor")
-#[derive(Default)]
+/// Pause holds it (none: ""), the file that gets each answer file's path, another name in a lock (the watchdog's doctor: a
+/// lock its push holds says "a doctor"), and the lock a caller in this process holds (a replay under the ship lock; none: HELD's)
+#[derive(Default, Clone)]
 pub struct Flags {
     pub tag: Option<String>,
     pub pauses: Option<String>,
     pub started: String,
     pub who: Option<String>,
+    pub held: Option<String>,
 }
 
 /// The real world of one session in `dir`. One that holds a lock (a rebase in a push holds the ship lock) finishes first: its
@@ -82,7 +83,8 @@ fn from_keychain() -> String {
 }
 
 /// The loop that started this session is gone, or this process has no parent left: it ends too, and starts no claude.
-/// PRW_SESSION_LOOP is the loop's pid: node's hand-over stands between the loop and this process, and stays when the loop ends
+/// PRW_SESSION_LOOP is the loop's pid: node's hand-over stands between the loop and this process, and stays when the loop ends.
+/// A session a command runs in its own process (a replay's clash in a ship) ends that command with it
 fn end_with_parent() {
     let the_loop = std::env::var("PRW_SESSION_LOOP").ok().and_then(|pid| pid.parse::<i32>().ok()).filter(|pid| *pid > 1);
     // SAFETY: getppid reads this process's parent id and cannot fail
@@ -109,25 +111,14 @@ pub fn filled(ship: &Ship, text: &str) -> String {
     fill_prompt(text, &ship.q.tools, &app_state_dir(&home), &ship.work, &ship.q.repo)
 }
 
-/// A message to the dev chat, through node (`cli.mjs tell`: the code that sends it is node's): why it was not reached, none when
-/// it was. The part prints that why and nothing else
+/// A message to the dev chat (tell.rs), the run in the tools' state folder: why it was not sent, none when it was
 pub fn tell_dev(ship: &Ship, text: &str) -> Option<String> {
-    let ran = ship.node_part(&["tell", DEV_CHAT, text]).stdin(Stdio::null()).stderr(Stdio::null()).output();
-    match ran {
-        Err(why) => Some(format!("node did not run: {why}")),
-        Ok(out) => {
-            let said = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            match (said.is_empty(), out.status.success()) {
-                (false, _) => Some(said),
-                (true, true) => None,
-                (true, false) => Some(format!("the tell part failed in node (exit {})", out.status.code().map_or("none".to_string(), |code| code.to_string()))),
-            }
-        }
-    }
+    tell::tell(DEV_CHAT, text, &ship.q.tools.join("state"), &files::claude_dir().join("sessions"), &ship.q.repo)
 }
 
 impl Real {
-    /// The world of this tools folder for a session in `dir`: the lane from LANE, BUILDER and WHO, the lock from HELD
+    /// The world of this tools folder for a session in `dir`: the lane from LANE, BUILDER and WHO, the lock its caller holds from
+    /// the flags, else from HELD
     pub fn at(tools: &Path, dir: &Path, flags: Flags) -> Real {
         let mut ship = Ship::at(tools, "");
         let tmux = tmux_named(&ship.lane);
@@ -137,7 +128,7 @@ impl Real {
         if let Some(who) = flags.who {
             ship.lane.who = who;
         }
-        let held = std::env::var("HELD").unwrap_or_default();
+        let held = flags.held.unwrap_or_else(|| std::env::var("HELD").unwrap_or_default());
         let own = if matches!(ship.lane.env.as_str(), "bugs" | "testfix" | "tools" | "refactor") { ship.lane.env.clone() } else { "queue".to_string() };
         let pauses = if held.is_empty() { flags.pauses.unwrap_or(own) } else { String::new() };
         Real { ship, dir: dir.to_path_buf(), pauses, held, started: flags.started, tmux }
@@ -449,5 +440,18 @@ impl World for Real {
         }
         let asked: Vec<String> = ["--session".to_string()].into_iter().chain(sids.iter().cloned()).collect();
         usage::run(self.tools(), &asked).map(|said| said.trim_end_matches('\n').to_string()).unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_held_lock_given_by_the_caller_takes_no_runner_pause() {
+        let tools = Path::new("/t/dev"); // a made-up folder: nothing is read there
+        let lock = "/t/state/.ship.lock";
+        let w = Real::at(tools, tools, Flags { held: Some(lock.to_string()), ..Flags::default() });
+        assert_eq!((w.held.as_str(), w.pauses.as_str()), (lock, "")); // it finishes first: its runner's own Pause does not hold it
     }
 }

@@ -1,11 +1,14 @@
 // The doctor's push (src/ship/push.rs, it was runner/ts/push.ts) on a made-up world: under the ship lock, replayed over a
 // main that moved, a push that fails waits for GitHub (1, 2, 4, 8, then every 10 min), said on its first try and every 6th, main
-// moving meanwhile replays it again, the lock let go on every way out. The last two run the real world on a made-up clone with
-// a bare origin: a push over a moved main, and a clash handed to a stand-in for node. Ported from runner/ts/tests/push.test.mjs.
+// moving meanwhile replays it again, the lock let go on every way out. The last three run the real world on a made-up clone with
+// a bare origin: a push over a moved main, a clash settled by a made-up session in the fix folder, and a clash of docs pictures
+// settled with no session. Ported from runner/ts/tests/push.test.mjs.
 #[path = "common/queueworld.rs"]
 mod queueworld;
 #[path = "common/shipkit.rs"]
 mod shipkit;
+use prw_dev::session::ends::no_reset;
+use prw_dev::session::End;
 use prw_dev::ship::push::{push_and_mark, push_and_release, push_only, push_wait};
 use prw_dev::ship::world::Real;
 use prw_dev::ship::Lane;
@@ -144,51 +147,89 @@ fn a_real_push_over_a_moved_main() {
     assert!(!log.contains("released") && !log.contains("nothing to release"), "a test fix only pushes: {log}");
 }
 
-/// A stand-in for node: it says it runs .ts files, keeps its words and what it got of the lock and the tools folder in $CALLS,
-/// and answers as node's `replay` part does (exit 1 and "failed" when $NODE_FAILS is set)
-const NODE: &str = r#"#!/bin/sh
-if [ "$1" = -p ]; then echo strip; exit 0; fi
-printf '%s\n' "$*" "HELD=$HELD" "PR_WATCH_TOOLS=$PR_WATCH_TOOLS" > "$CALLS"
-if [ -n "$NODE_FAILS" ]; then echo failed; exit 1; fi
-echo "  abc1234 clashes with main (a.txt): a short session settles it"
-echo settled00
-echo
-"#;
+fn end(result: &str) -> End {
+    End { result: result.into(), answer: String::new(), limited: false, fable_limit: false, offline: false, login: false, credit: false, limit_wait: no_reset(), model: "opus".into(), stopped: false }
+}
 
-#[test]
-fn a_clash_goes_to_nodes_replay_part_with_the_lock_named_and_its_last_line_is_the_answer() {
-    use prw_dev::ship::World;
-    use std::os::unix::fs::PermissionsExt;
-    let queueworld::World { tmp, origin: _origin, clone, q } = queueworld::world("push-clash");
-    let commit = |text: &str, subject: &str| {
-        fs::write(clone.join("a.txt"), text).unwrap();
+/// A real world whose item and main both changed the same files: each file's text at the fork, in the item (none: deleted
+/// there) and on main, main pushed. The world with its work folders in the temp folder and `ship` made there, the item's sha
+/// and the fork's
+fn clashing(name: &str, files: &[(&str, &str, Option<&str>, &str)]) -> (Real, String, String) {
+    let queueworld::World { tmp, origin: _origin, clone, q } = queueworld::world(name);
+    let commit = |texts: Vec<(&str, Option<&str>)>, subject: &str| {
+        for (file, text) in texts {
+            let path = clone.join(file);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            match text {
+                Some(text) => fs::write(path, text).unwrap(),
+                None => fs::remove_file(path).unwrap(),
+            }
+        }
         queueworld::git(&clone, &["add", "-A"]);
         queueworld::git(&clone, &["commit", "-q", "-m", subject]);
         queueworld::git(&clone, &["rev-parse", "HEAD"])
     };
+    let fork = commit(files.iter().map(|f| (f.0, Some(f.1))).collect(), "The fork");
     queueworld::git(&clone, &["checkout", "-q", "-b", "item"]);
-    let sha = commit("the item's\n", "The item");
+    let sha = commit(files.iter().map(|f| (f.0, f.2)).collect(), "The item");
     queueworld::git(&clone, &["checkout", "-q", "main"]);
-    commit("main's\n", "Main changed the same file");
+    commit(files.iter().map(|f| (f.0, Some(f.3))).collect(), "Main changed the same files");
     queueworld::git(&clone, &["push", "-q", "origin", "main"]);
-    let (bin, calls, tools) = (tmp.join("bin"), tmp.join("calls.txt"), q.tools.clone());
-    fs::create_dir_all(&bin).unwrap();
-    fs::write(bin.join("node"), NODE).unwrap();
-    fs::set_permissions(bin.join("node"), fs::Permissions::from_mode(0o755)).unwrap();
-    std::env::set_var("PATH", format!("{}:/usr/bin:/bin", bin.display())); // this test's process only (nextest: one each)
-    std::env::set_var("CALLS", &calls);
     let mut w = Real::on(q, Lane::of("", "", "", ""));
     w.work = tmp.join("work"); // never this Mac's work folders
     fs::create_dir_all(&w.work).unwrap();
+    queueworld::git(&clone, &["worktree", "add", "-q", "--detach", &w.work.join("ship").display().to_string(), "origin/main"]);
+    (w, sha, fork)
+}
+
+#[test]
+fn a_clash_is_settled_in_the_fix_folder_and_checked_out() {
+    let (mut w, sha, fork) = clashing("push-clash", &[("a.txt", "the fork's\n", Some("the item's\n"), "main's\n")]);
+    let (ship, fix, clone) = (w.work.join("ship"), w.work.join("fix"), w.q.repo.clone());
+    let mut tasks = vec![];
+    let mut settles = |task: &str, label: &str| {
+        tasks.push(format!("{label}: {task}"));
+        fs::write(fix.join("a.txt"), "both\n").unwrap();
+        queueworld::git(&fix, &["add", "a.txt"]);
+        queueworld::git(&fix, &["-c", "core.editor=true", "rebase", "--continue"]);
+        end(&format!("READY {} rebase", queueworld::git(&fix, &["rev-parse", "HEAD"])))
+    };
+    let moved = w.replay_with(&ship, &sha, "origin/main", "", &mut settles);
+    assert_eq!((moved.len(), &moved), (40, &queueworld::git(&ship, &["rev-parse", "HEAD"]))); // checked out in the folder
+    queueworld::git(&clone, &["merge-base", "--is-ancestor", "origin/main", &moved]); // on top of main
+    assert_eq!(fs::read_to_string(ship.join("a.txt")).unwrap(), "both\n");
+    let log = queueworld::log(&w.q);
+    assert!(log.contains(&format!("  {} clashes with main (a.txt): a short session settles it\n", &sha[..7])), "{log}");
+    let task = format!("rebase: A rebase stopped with conflicts in ../pr-watch-work/fix: the queue item {sha} (commits {fork}..{sha}) is being moved onto origin/main ");
+    assert!(tasks.len() == 1 && tasks[0].starts_with(&task), "{tasks:?}"); // one session, from where the item forks
+
+    // a session that could not: nothing moved, the rebase given up in the fix folder; what a doctor left there is kept first
+    fs::write(fix.join("left.txt"), "a doctor's\n").unwrap();
+    let mut fails = |_: &str, _: &str| end("FAILED rebase · x");
+    assert_eq!(w.replay_with(&ship, &sha, "origin/main", "", &mut fails), "");
+    let stopped = queueworld::git(&fix, &["rev-parse", "--git-path", "rebase-merge"]);
+    assert!(!fix.join(&stopped).exists(), "no rebase is left there: {stopped}");
+    let kept = queueworld::git(&clone, &["branch", "--list", "stopped/fix-*", "--format=%(refname:short)"]);
+    assert_eq!(queueworld::git(&clone, &["show", &format!("{kept}:left.txt")]), "a doctor's", "{kept}");
+    assert!(queueworld::log(&w.q).contains(&format!("kept what the fix folder had uncommitted: branch {kept}\n")));
+}
+
+#[test]
+fn a_picture_clash_goes_with_no_session() {
+    let files = [("docs/p.png", "the fork's p\n", Some("the item's p\n"), "main's p\n"), ("docs/q.png", "the fork's q\n", None, "main's q\n"), ("b.txt", "the fork's\n", Some("the item's\n"), "the fork's\n")];
+    let (mut w, sha, _fork) = clashing("push-pictures", &files);
     let ship = w.work.join("ship");
-
-    assert_eq!(w.replay(&sha), "settled00"); // the last line that is not empty
-    let words = format!("--no-warnings {}/runner/ts/cli.mjs replay {} {sha} origin/main ", tools.display(), ship.display()); // from: none
-    let got = format!("{words}\nHELD={}/state/.ship.lock\nPR_WATCH_TOOLS={}\n", tools.display(), tools.display());
-    assert_eq!(fs::read_to_string(&calls).unwrap(), got);
-    let stopped = queueworld::git(&ship, &["rev-parse", "--git-path", "rebase-merge"]);
-    assert!(!ship.join(&stopped).exists() && !std::path::Path::new(&stopped).exists(), "git's own rebase was given up first: {stopped}");
-
-    std::env::set_var("NODE_FAILS", "1");
-    assert_eq!(w.replay(&sha), ""); // node could not: nothing is pushed
+    let mut sessions = 0;
+    let mut never = |_: &str, _: &str| {
+        sessions += 1;
+        end("")
+    };
+    let moved = w.replay_with(&ship, &sha, "origin/main", "", &mut never);
+    assert_eq!((moved.len(), &moved), (40, &queueworld::git(&ship, &["rev-parse", "HEAD"])));
+    assert_eq!(sessions, 0);
+    queueworld::git(&w.q.repo, &["merge-base", "--is-ancestor", "origin/main", &moved]);
+    assert_eq!(fs::read_to_string(ship.join("docs/p.png")).unwrap(), "main's p\n"); // both changed it: main's
+    assert!(!ship.join("docs/q.png").exists(), "the item deleted it: deleted");
+    assert_eq!(fs::read_to_string(ship.join("b.txt")).unwrap(), "the item's\n"); // the rest of the item came along
+    assert!(!queueworld::log(&w.q).contains("clashes"), "{}", queueworld::log(&w.q));
 }

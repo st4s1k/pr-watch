@@ -85,7 +85,7 @@ pub fn model_note(s: &Settings) -> String {
     }
 }
 
-/// A prompt as its session reads it (twin of `fillPrompt` in runner/ts/world.mjs, which the loops keep: change both or neither):
+/// A prompt as its session reads it:
 /// {TOOLS} the tools root, {STATE_DIR} PR Watch's state folder, and each ../pr-watch-work/ the work folders beside the clone, or
 /// their full path when they are somewhere else (PR_WATCH_WORK, setup's link)
 pub fn fill_prompt(text: &str, tools: &Path, state_dir: &Path, work: &Path, repo: &Path) -> String {

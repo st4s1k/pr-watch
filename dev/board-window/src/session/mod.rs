@@ -13,6 +13,7 @@ pub mod agy;
 pub mod cmd;
 pub mod ends;
 pub mod settingsline;
+pub mod tell;
 mod texts;
 pub mod waits;
 pub mod world;

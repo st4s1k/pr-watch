@@ -5,7 +5,7 @@
 // (testsjob/bugs.rs), queued in this process.
 use super::cargo::{run_cargo, rust_root, Run};
 use super::syntax::Parsed;
-use super::world::{give_up, Real, BY_RUNNER};
+use super::world::{give_up, runner_named, Real};
 use super::{leftovers, mark, short, Commit, SessionEnd, ShipWorld, World, MAIN};
 use crate::cmds::{files, targetsweep, testsweep};
 use crate::control::stopworld::keep_work;
@@ -89,7 +89,7 @@ pub fn session_end(json: &Value) -> SessionEnd {
 }
 
 impl Real {
-    fn fix(&self) -> PathBuf {
+    pub(super) fn fix(&self) -> PathBuf {
         self.work.join(&self.lane.fix)
     }
 
@@ -131,7 +131,7 @@ impl ShipWorld for Real {
         self.q.tools.join("sessions").join(format!("{kind}-{}.log", short(sha))).display().to_string()
     }
 
-    /// Twin of `fixTree` in runner/ts/shipworld.mjs, which a replay and the `fix-tree` part keep: change both or neither
+    /// A replay's clash is settled here too (rebaseworld.rs)
     fn fix_tree(&mut self, sha: &str) -> bool {
         let fix = self.fix();
         // a doctor may be working here (2026-10-29): what is uncommitted goes on a stopped/ branch, not wiped
@@ -231,7 +231,7 @@ impl ShipWorld for Real {
             part.args(["--started", &self.answer]);
         }
         part.env("PR_WATCH_TOOLS", &self.q.tools).env("PRW_SESSION_LOOP", std::process::id().to_string()); // it ends itself once this ship is gone
-        if std::env::var("QUEUE_BY").is_ok_and(|by| by == BY_RUNNER) {
+        if runner_named() {
             part.env_remove("QUEUE_BY"); // a session is no runner: this ship's name in the queue's lines does not reach it
         }
         let look = |w: &mut Real| {

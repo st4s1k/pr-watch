@@ -131,8 +131,8 @@ pub fn uncovered(sha: &str, missing: &[String]) -> Wrong {
     }
 }
 
-/// The fix session's task; `fix` and `dev`: the folders as the session names them (../pr-watch-work/<name>; node's part puts
-/// the real work folder there)
+/// The fix session's task; `fix` and `dev`: the folders as the session names them (../pr-watch-work/<name>; the session's
+/// start puts the real work folder there)
 pub fn fix_prompt(wrong: &Wrong, fix: &str, dev: &str) -> String {
     format!(
         "{} You are a fresh pr-watch session started by the queue runner; nobody is watching. Read WORK.md's Rules for building. \
@@ -144,7 +144,7 @@ pub fn fix_prompt(wrong: &Wrong, fix: &str, dev: &str) -> String {
 }
 
 /// A work folder as a session names it
-fn shown(name: &str) -> String {
+pub(super) fn shown(name: &str) -> String {
     format!("../pr-watch-work/{name}")
 }
 

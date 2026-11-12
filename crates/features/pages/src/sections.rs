@@ -75,7 +75,12 @@ pub const SECTIONS: [Section; 14] = [
         "How much of your Claude plan PR Watch uses. Your own sessions are never held.",
         "usage"
     ),
-    section!("mine", "My PRs", "How Merge merges your PRs.", "my-prs"),
+    section!(
+        "mine",
+        "My PRs",
+        "How Auto-merge merges your PRs. The switches for your PRs are in Automation.",
+        "my-prs"
+    ),
     section!(
         "tickets",
         "Tickets",

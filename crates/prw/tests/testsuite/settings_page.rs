@@ -325,6 +325,23 @@ fn search_keeps_the_matching_fields_and_opens_the_fold_they_sit_in() {
 }
 
 #[test]
+fn a_search_for_auto_merge_or_squash_finds_the_merge_method() {
+    let (_s, server) = started();
+    for word in ["auto-merge", "squash"] {
+        let found = page(&server, &format!("/settings/mine?find={word}"));
+        assert_eq!(
+            fields(&found.body),
+            ["Merge my PRs with"],
+            "{word}: {}",
+            found.body
+        );
+    }
+    let none = page(&server, "/settings/mine?find=zzzz");
+    assert!(fields(&none.body).is_empty(), "{}", none.body);
+    server.stop();
+}
+
+#[test]
 fn jira_waits_behind_one_line_until_it_is_connected() {
     let s = Sandbox::new(PRW);
     s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "jira_site": "https://acme.example"}"#);

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Settings › Usage shows the limits a Save will write
+- **Fixed** Ticking Read my plan's usage with no limit set now fills the lists at once with Week 20 % and both
+  stops at 90 %. Before, the lists said "No limit" and "Off", and Save wrote those limits anyway.
+- **Changed** Resume and its gap says what Resume does, and that the gap is in % of your week. It has More now.
+  PR Watch may use says its share is the budget the chart names. The head says "over the budget line" where it
+  said "ahead".
+
 ## v1.362.1 · 2026-11-12
 
 ### The words of `prw` are written once in the code, part 2

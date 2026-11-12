@@ -155,7 +155,7 @@ impl State for Step {
                 const {
                     &[
                         link(StepEvent::BackOnIt, Step::Plan, BACK),
-                        link(StepEvent::PrOpened, Step::Pr, YOU),
+                        link(StepEvent::PrOpened, Step::Pr, CHECK_OR_YOU),
                     ]
                 }
             }

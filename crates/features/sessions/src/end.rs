@@ -2,6 +2,7 @@
 use std::path::Path;
 use std::time::Duration;
 
+use prw_core::pass::Pass;
 use prw_core::session::{client, Kind};
 use prw_core::store::Connection;
 use prw_core::{clock, log, settings};
@@ -36,16 +37,20 @@ pub fn wait_gone(state_dir: &Path, id: &str, limit: Duration) {
     }
 }
 
-/// True when `session` has lasted past its time at `now`. A review session stays open `stay_open_minutes` after its
-/// pass instead of the Idle table's time, and not while its terminal is open (`attached`).
-fn lasted(session: &Record, attached: bool, state_dir: &Path, now: i64) -> bool {
-    let since = session.event_at.max(session.began);
-    if session.kind != Kind::Review {
-        return crate::overdue(&session.state, since, now);
+impl Record {
+    /// True when the session has lasted past its time at `now`. A review session stays open `stay_open_minutes` after
+    /// its pass instead of the Idle table's time, and not while its terminal is open (`attached`) or its pass is
+    /// paused: that one waits for Resume, however long.
+    fn lasted(&self, conn: &Connection, attached: bool, state_dir: &Path, now: i64) -> bool {
+        let since = self.event_at.max(self.began);
+        if self.kind != Kind::Review {
+            return crate::overdue(&self.state, since, now);
+        }
+        self.state == "idle"
+            && !attached
+            && now > since + settings::stay_open_minutes(state_dir) * 60
+            && !matches!(Pass::kept(conn, &self.pr), Ok(Some(Pass::Paused)))
     }
-    session.state == "idle"
-        && !attached
-        && now > since + settings::stay_open_minutes(state_dir) * 60
 }
 
 /// Ends the records whose host is gone, and closes the sessions that have lasted past their state's time (Starting
@@ -65,7 +70,7 @@ pub fn reap(conn: &mut Connection, state_dir: &Path) -> Result<(), String> {
         let overdue = if session.state == "starting" {
             crate::overdue(&session.state, session.began, now)
         } else {
-            lasted(&session, attached, state_dir, now)
+            session.lasted(conn, attached, state_dir, now)
         };
         if overdue {
             log::action(&format!("{}: closed: idle too long", session.id));

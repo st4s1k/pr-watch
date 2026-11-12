@@ -143,6 +143,7 @@ mod reviews_lock_note;
 mod reviews_one_row;
 mod reviews_out_of_date;
 mod reviews_pass_moves_pr;
+mod reviews_paused_stays;
 mod reviews_plan_limit;
 mod reviews_private;
 mod reviews_private_closes;

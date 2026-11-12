@@ -1,11 +1,14 @@
 //! A review pass as a machine: its states (queued, running, paused, ended), its messages and the moves out of each
 //! state. They live here, in core, so the PR's crate can name them as a type; the reviews crate registers the table
 //! and sends the moves.
+use crate::door;
 use crate::events;
 use crate::session::Kind;
 use crate::state::{link, Link, State};
 use crate::states;
+use crate::store::Connection;
 use crate::table::{Owner, StateDef, Who};
+use crate::wire::Failure;
 
 states!(Pass {
     Queued,
@@ -30,6 +33,11 @@ events!(
 );
 
 impl Pass {
+    /// The key's review pass as kept, if it has one.
+    pub fn kept(conn: &Connection, key: &str) -> Result<Option<Pass>, Failure> {
+        Ok(door::read(conn, Pass::TABLE, key)?.and_then(|kept| Pass::parse(&kept.state)))
+    }
+
     /// Whether the pass is coming: queued, running or paused.
     pub fn is_coming(self) -> bool {
         match self {

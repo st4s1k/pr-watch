@@ -554,3 +554,32 @@ fn a_repo_that_answers_no_refuses_while_another_gets_no_answer() {
     assert_eq!(refused["notes"]["repos.0"], UNCHECKED);
     assert_eq!(config_file(&s), before, "a refused save writes nothing");
 }
+
+#[test]
+fn the_working_hours_are_switched_off_and_on_by_their_word_and_keep_their_times() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    assert_eq!(s.prw(&["auto-review-hours", "08:30", "17:00"]).code, 0);
+    let off = s.prw(&["auto-review-hours", "off"]);
+    assert_eq!(
+        (off.code, off.out.as_str()),
+        (0, "Working hours off: it works at any hour\n"),
+        "{}",
+        off.err
+    );
+    assert_eq!(
+        saved(&s)["working_hours"],
+        json!({"on": false, "from": "08:30", "to": "17:00"})
+    );
+    let on = s.prw(&["auto-review-hours", "on"]);
+    assert_eq!(
+        (on.code, on.out.as_str()),
+        (0, "Working hours: 08:30–17:00\n"),
+        "{}",
+        on.err
+    );
+    assert_eq!(
+        saved(&s)["working_hours"],
+        json!({"on": true, "from": "08:30", "to": "17:00"})
+    );
+}

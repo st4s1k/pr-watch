@@ -2,6 +2,7 @@
 //! is on unless turned off there (the key is not written when on).
 use std::path::Path;
 
+use prw_core::action::Hours;
 use serde_json::{json, Value};
 
 use crate::file::{hours_of, hours_on, read_raw};
@@ -140,11 +141,11 @@ pub fn flip(
 }
 
 /// `auto-review-hours <from> <to>` or `on` or `off`: the working hours, local time, 24 h.
-pub fn hours(state_dir: &Path, args: &[&str], who: &str) -> Result<String, String> {
-    match args {
-        ["on"] | ["off"] => put_hours(state_dir, ("", ""), Some(args[0] == "on"), who),
-        [from, to] => put_hours(state_dir, (from, to), Some(true), who),
-        _ => Err("usage: auto-review-hours <from> <to> | on | off   (local time, 24 h, e.g. 08:00 19:00)".into()),
+pub fn hours(state_dir: &Path, said: Hours, who: &str) -> Result<String, String> {
+    match said {
+        Hours::On => put_hours(state_dir, ("", ""), Some(true), who),
+        Hours::Off => put_hours(state_dir, ("", ""), Some(false), who),
+        Hours::Window { from, to } => put_hours(state_dir, (from, to), Some(true), who),
     }
 }
 

@@ -10,7 +10,8 @@ use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 
 use crate::holds::{self, Hold};
-use crate::{pass, screen};
+use crate::pass::ReviewPass;
+use crate::screen;
 
 /// The hold's reason: the card says the pass waits for the network.
 const REASON: &str = "network";
@@ -54,15 +55,16 @@ fn cut_off(lines: &[String]) -> bool {
 
 /// Pauses each Running pass the drop cut off.
 pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-    for key in pass::keys_in(ctx, "running")? {
-        let Some(id) = pass::session(ctx, &key)? else {
+    for key in ReviewPass::keys_in(ctx, "running")? {
+        let pass = ReviewPass::of(&key);
+        let Some(id) = pass.session(ctx)? else {
             continue;
         };
         if !cut_off(&screen::lines(state_dir, &id)) {
             continue;
         }
-        pass::advance(ctx, &key, PassEvent::Pause, Who::App)?;
-        pass::resume_next(ctx, &key, Some(""))?;
+        pass.advance(ctx, PassEvent::Pause, Who::App)?;
+        pass.resume_next(ctx, Some(""))?;
         let hold = Hold {
             reason: REASON.into(),
             since: ctx.now,

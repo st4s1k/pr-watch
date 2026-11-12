@@ -128,7 +128,7 @@ pub fn mark_done(
     keep::note_put(ctx.conn, DONE, &format!("{}/{key}", kind.key), due)
 }
 
-/// The note for `pass::queue_short`.
+/// The note for `ReviewPass::queue_short`.
 pub fn note(kind: &Kind, due: &str) -> String {
     format!("{}\t{due}", kind.key)
 }

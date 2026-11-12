@@ -8,16 +8,17 @@ use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::pictures::open_keys;
 
+use crate::pass::ReviewPass;
 use crate::queue::{self, Entry};
 use crate::rules;
-use crate::{act, pass, short};
+use crate::{act, short};
 
 pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     let rules = rules::read(state_dir);
     for key in open_keys(ctx)? {
         if !act::reviewable(ctx, &key)
             || matches!(
-                pass::state(ctx, &key)?.as_deref(),
+                ReviewPass::of(&key).state(ctx)?.as_deref(),
                 Some("queued" | "running" | "paused")
             )
         {
@@ -31,7 +32,7 @@ pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
             if short::done(ctx.conn, kind, &key, &due) {
                 continue;
             }
-            pass::queue_short(ctx, &key, &short::note(kind, &due))?;
+            ReviewPass::of(&key).queue_short(ctx, &short::note(kind, &due))?;
             queue::put(
                 ctx.conn,
                 &key,

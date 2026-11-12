@@ -114,7 +114,7 @@ fn head_of(git: &Git, folder: &Path) -> Result<Option<String>, Failure> {
 }
 
 /// The review's own findings among the staged fixes wait for the review to read them; the end of a pass takes the wait
-/// away (reviews' `pass::ended_on`).
+/// away (reviews' `ReviewPass::ended_on`).
 fn wait_for_review(ctx: &mut Ctx, key: &str, review: bool) -> Result<(), Failure> {
     let finding_staged = items::list(ctx, key)?
         .iter()

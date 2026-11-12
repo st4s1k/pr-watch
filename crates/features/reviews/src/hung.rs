@@ -12,6 +12,7 @@ use prw_pr::engine::Ctx;
 use prw_sessions::{end, record};
 
 use crate::goon::Goon;
+use crate::pass::ReviewPass;
 use crate::queue::{self, Entry};
 use crate::{act, claim, holds, pass, runs};
 
@@ -21,11 +22,12 @@ const LIMIT_STOP: &str = "pass-limit";
 /// Ends each Running pass whose session is idle or whose time is up.
 pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     let seconds = state_dir.settings().session_minutes() * 60;
-    for key in pass::keys_in(ctx, "running")? {
+    for key in ReviewPass::keys_in(ctx, "running")? {
         let Some(kept) = door::read(ctx.conn, pass::PASS, &key)? else {
             continue;
         };
-        let idle = pass::session(ctx, &key)?
+        let idle = ReviewPass::of(&key)
+            .session(ctx)?
             .and_then(|id| record::get(ctx.conn, &id).ok().flatten())
             .is_some_and(|session| session.state == "idle")
             && !Goon::new(ctx, state_dir).holds(&key);
@@ -40,7 +42,7 @@ pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
             {
                 continue;
             }
-            pass::ended_on(ctx, &key, &head)?;
+            ReviewPass::of(&key).ended_on(ctx, &head)?;
             queue::del(ctx.conn, &key)?;
             holds::clear(ctx.conn, &key)?;
         }
@@ -49,7 +51,7 @@ pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
 }
 
 pub(crate) fn ended_head(ctx: &Ctx, key: &str) -> Result<String, Failure> {
-    Ok(match pass::head_read(ctx, key)? {
+    Ok(match ReviewPass::of(key).head_read(ctx)? {
         Some(head) => head,
         None => ctx.picture(key)?.head,
     })
@@ -64,7 +66,7 @@ pub fn end_running(
     (event, who): (PassEvent, Who),
 ) -> Result<(), Failure> {
     end_session(ctx, state_dir, key)?;
-    pass::advance(ctx, key, event, who)?;
+    ReviewPass::of(key).advance(ctx, event, who)?;
     let mine = ctx.picture(key).is_ok_and(|picture| picture.mine);
     runs::stopped(ctx, key, mine);
     Ok(())
@@ -78,7 +80,7 @@ fn try_again(ctx: &mut Ctx, key: &str, head: &str) -> Result<bool, Failure> {
         return Ok(false);
     }
     keep::note_put(ctx.conn, LIMIT_STOP, key, head)?;
-    pass::queue(ctx, key)?;
+    ReviewPass::of(key).queue(ctx)?;
     let lines = ctx.picture(key).map_or(0, |picture| picture.size);
     let entry = Entry {
         at: ctx.now,
@@ -91,7 +93,8 @@ fn try_again(ctx: &mut Ctx, key: &str, head: &str) -> Result<bool, Failure> {
 }
 
 fn end_session(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<(), Failure> {
-    let session = pass::session(ctx, key)?
+    let session = ReviewPass::of(key)
+        .session(ctx)?
         .and_then(|id| record::get(ctx.conn, &id).ok().flatten())
         .filter(|session| session.state != "ended");
     if let Some(session) = session {

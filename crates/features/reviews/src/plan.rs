@@ -18,6 +18,7 @@ use prw_sessions::record;
 use prw_usage::units;
 use serde_json::Value;
 
+use crate::pass::ReviewPass;
 use crate::queue::{self, Entry};
 use crate::{holds, hung, pass, screen};
 
@@ -218,7 +219,8 @@ fn met(
     state_dir: &StateDir,
     key: &str,
 ) -> Result<Option<(String, Option<i64>)>, Failure> {
-    let Some(session) = pass::session(ctx, key)?
+    let Some(session) = ReviewPass::of(key)
+        .session(ctx)?
         .and_then(|id| record::get(ctx.conn, &id).ok().flatten())
         .filter(|session| session.state != "ended")
     else {
@@ -238,7 +240,7 @@ pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         keep::note_del(ctx.conn, HOLD, "all")?;
         prw_errors::recovered(state_dir, SOURCE);
     }
-    for key in pass::keys_in(ctx, "running")? {
+    for key in ReviewPass::keys_in(ctx, "running")? {
         let Some((said, written)) = met(ctx, state_dir, &key)? else {
             continue;
         };
@@ -274,13 +276,14 @@ fn hold(ctx: &mut Ctx, state_dir: &StateDir, said: &str, reset: i64) -> Result<(
 /// time and size give.
 fn stop(ctx: &mut Ctx, state_dir: &StateDir, key: &str, reset: i64) -> Result<(), Failure> {
     let began = door::read(ctx.conn, pass::PASS, key)?.map_or(ctx.now, |kept| kept.since);
-    let by_hand = pass::by_hand(ctx, key)?;
-    let news = pass::news(ctx, key)?;
+    let review = ReviewPass::of(key);
+    let by_hand = review.by_hand(ctx)?;
+    let news = review.news(ctx)?;
     hung::end_running(ctx, state_dir, key, (PassEvent::Hung, Who::App))?;
     keep::note_put(ctx.conn, STOPPED, key, &reset.to_string())?;
-    pass::queue(ctx, key)?;
+    review.queue(ctx)?;
     if !news.is_empty() {
-        pass::news_put(ctx, key, &news)?;
+        review.news_put(ctx, &news)?;
     }
     let entry = Entry {
         at: began,

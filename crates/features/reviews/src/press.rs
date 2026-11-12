@@ -15,6 +15,7 @@ use prw_pr::request::PullRequest;
 use prw_sessions::{end, record};
 use serde_json::{json, Value};
 
+use crate::pass::ReviewPass;
 use crate::queue::{self, Entry};
 use crate::rules::{self, QUEUES};
 use crate::{busy, holds, hung, limit, pass, start, view};
@@ -104,7 +105,7 @@ pub fn now(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
     };
     let (key, toast) = (&on.key, &on.toast);
     let rules = rules::read(state_dir);
-    match pass::state(ctx, key) {
+    match ReviewPass::of(key).state(ctx) {
         Ok(Some(state)) if state == "running" => return failed(toast, "its review runs now"),
         Ok(Some(state)) if state == "paused" => {
             return failed(toast, "its review is paused: Resume it")
@@ -142,12 +143,12 @@ pub fn now(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
 /// Queue `key` as asked for, in press order, out of your own order.
 fn ask_for(ctx: &mut Ctx, key: &str, lines: u32) -> Result<(), prw_core::wire::Failure> {
     let mut entry = match (
-        pass::state(ctx, key)?.as_deref(),
+        ReviewPass::of(key).state(ctx)?.as_deref(),
         queue::get(ctx.conn, key)?,
     ) {
         (Some("queued"), Some(entry)) => entry,
         _ => {
-            pass::queue(ctx, key)?;
+            ReviewPass::of(key).queue(ctx)?;
             Entry {
                 at: ctx.now,
                 lines,
@@ -163,7 +164,13 @@ fn ask_for(ctx: &mut Ctx, key: &str, lines: u32) -> Result<(), prw_core::wire::F
 /// What a pass that was asked for is doing after the queue's turn: running, held, or waiting for a worker (the
 /// question of the queue, or what the settings answer).
 fn front(ctx: &mut Ctx, state_dir: &StateDir, key: &str, toast: &str) -> Said {
-    let at = |ctx: &Ctx| pass::state(ctx, key).ok().flatten().unwrap_or_default();
+    let at = |ctx: &Ctx| {
+        ReviewPass::of(key)
+            .state(ctx)
+            .ok()
+            .flatten()
+            .unwrap_or_default()
+    };
     let done = |ctx: &mut Ctx| {
         let _ = view::write(ctx, state_dir);
     };
@@ -247,7 +254,7 @@ fn busy_answer(
     }
     start::next(ctx, state_dir).map_err(|why| why.line)?;
     Ok(
-        if pass::state(ctx, key).ok().flatten().as_deref() == Some("running") {
+        if ReviewPass::of(key).state(ctx).ok().flatten().as_deref() == Some("running") {
             "review started".into()
         } else {
             "waits at the front".into()
@@ -265,7 +272,11 @@ pub(crate) fn last_by_itself(ctx: &Ctx, queue: &str) -> Option<String> {
                 .ok()
                 .flatten()
                 .map_or(0, |kept| kept.since);
-            (since, pass::by_hand(ctx, &key).unwrap_or(false), key)
+            (
+                since,
+                ReviewPass::of(&key).by_hand(ctx).unwrap_or(false),
+                key,
+            )
         })
         .collect();
     running.sort();
@@ -282,8 +293,9 @@ fn pause_it(
     key: &str,
     next: Option<&str>,
 ) -> Result<(), prw_core::wire::Failure> {
-    pass::advance(ctx, key, PassEvent::Pause, Who::You)?;
-    pass::resume_next(ctx, key, next)?;
+    let pass = ReviewPass::of(key);
+    pass.advance(ctx, PassEvent::Pause, Who::You)?;
+    pass.resume_next(ctx, next)?;
     holds::put(
         ctx.conn,
         key,
@@ -304,7 +316,7 @@ pub fn pause(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
         Ok(on) => on,
         Err(said) => return said,
     };
-    if pass::state(ctx, &on.key).ok().flatten().as_deref() != Some("running") {
+    if ReviewPass::of(&on.key).state(ctx).ok().flatten().as_deref() != Some("running") {
         return failed(&on.toast, "no review runs to pause");
     }
     if let Err(why) = pause_it(ctx, state_dir, &on.key, None) {
@@ -323,7 +335,7 @@ pub fn resume(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
         Ok(on) => on,
         Err(said) => return said,
     };
-    if pass::state(ctx, &on.key).ok().flatten().as_deref() != Some("paused") {
+    if ReviewPass::of(&on.key).state(ctx).ok().flatten().as_deref() != Some("paused") {
         return failed(&on.toast, "no review is paused");
     }
     let queue = start::queue_of(ctx, &on.key);
@@ -331,7 +343,7 @@ pub fn resume(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
     let done = if free {
         start::resume(ctx, state_dir, &on.key)
     } else {
-        pass::resume_next(ctx, &on.key, Some(""))
+        ReviewPass::of(&on.key).resume_next(ctx, Some(""))
     };
     let _ = view::write(ctx, state_dir);
     match done {
@@ -351,9 +363,15 @@ pub fn stop(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
         Ok(named) => named,
         Err(said) => return said,
     };
-    let state = pass::state(ctx, &key).ok().flatten().unwrap_or_default();
+    let state = ReviewPass::of(&key)
+        .state(ctx)
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     let ended = match state.as_str() {
-        "queued" => pass::advance(ctx, &key, PassEvent::Drop, Who::App).map(|_| ()),
+        "queued" => ReviewPass::of(&key)
+            .advance(ctx, PassEvent::Drop, Who::App)
+            .map(|_| ()),
         "running" | "paused" => {
             hung::end_running(ctx, state_dir, &key, (PassEvent::Stop, Who::You))
         }
@@ -362,7 +380,7 @@ pub fn stop(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
     let head = ctx.picture(&key).map(|picture| picture.head).ok();
     let cleaned = ended
         .and_then(|()| match head {
-            Some(head) => pass::ended_on(ctx, &key, &head),
+            Some(head) => ReviewPass::of(&key).ended_on(ctx, &head),
             None => Ok(()),
         })
         .and_then(|()| queue::del(ctx.conn, &key))
@@ -382,7 +400,7 @@ pub fn close(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
         Err(said) => return said,
     };
     if matches!(
-        pass::state(ctx, &key).ok().flatten().as_deref(),
+        ReviewPass::of(&key).state(ctx).ok().flatten().as_deref(),
         Some("running" | "paused")
     ) {
         return failed(&toast, "its review has not ended: Stop ends it");
@@ -429,7 +447,7 @@ pub fn order(
     reset: bool,
     moved: Option<&str>,
 ) -> Said {
-    let queued = pass::keys_in(ctx, "queued").unwrap_or_default();
+    let queued = ReviewPass::keys_in(ctx, "queued").unwrap_or_default();
     let wanted: Vec<&str> = keys
         .iter()
         .copied()
@@ -469,7 +487,7 @@ pub fn order(
 
 /// The queued keys in the order they start in, one per line (for `prw queue-order`).
 pub fn listed(ctx: &Ctx, state_dir: &StateDir) -> Vec<String> {
-    let queued = pass::keys_in(ctx, "queued").unwrap_or_default();
+    let queued = ReviewPass::keys_in(ctx, "queued").unwrap_or_default();
     let entries = queue::all(ctx.conn)
         .unwrap_or_default()
         .into_iter()

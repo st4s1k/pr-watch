@@ -96,7 +96,7 @@ fn settled(
 fn waiting(ctx: &Ctx, key: &str) -> Reply {
     PullRequest::load(ctx, key)?;
     let mut lines = push_waiting::lines(ctx.conn, key)?;
-    lines.extend(prw_reviews::pass_end_waiting(ctx, key));
+    lines.extend(prw_reviews::ReviewPass::of(key).end_waiting(ctx));
     if lines.is_empty() {
         lines.push("nothing waits".into());
     }

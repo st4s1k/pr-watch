@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The review pass is one type with methods
+
+- **Changed** Nothing changes for you, only the code. The review pass's 26 loose functions are now methods of one
+  `ReviewPass`. The code guard's count for the reviews crate drops from 255 to 229.
+
 ## v1.374.27 · 2026-11-13
 
 ### Your session is refused a PR the fix session took

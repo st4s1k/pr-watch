@@ -11,7 +11,8 @@ use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 
-use crate::{pass, short};
+use crate::pass::ReviewPass;
+use crate::short;
 
 /// The note of the comment a kind left on a PR (key: `<kind key>/<PR>`).
 const COMMENT: &str = "short-comment";
@@ -76,11 +77,12 @@ pub fn finish(
     key: &str,
     session: &str,
 ) -> Result<(), Failure> {
-    if pass::state(ctx, key)?.as_deref() != Some("running") {
+    let pass = ReviewPass::of(key);
+    if pass.state(ctx)?.as_deref() != Some("running") {
         return Ok(());
     }
     let head = crate::hung::ended_head(ctx, key)?;
-    pass::advance(ctx, key, PassEvent::Done, Who::Session(session))?;
-    pass::ended_on(ctx, key, &head)?;
+    pass.advance(ctx, PassEvent::Done, Who::Session(session))?;
+    pass.ended_on(ctx, &head)?;
     crate::view::write(ctx, state_dir)
 }

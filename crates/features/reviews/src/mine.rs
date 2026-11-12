@@ -21,10 +21,9 @@ use prw_sessions::record;
 use serde::Deserialize;
 
 use crate::findings::Read;
+use crate::pass::ReviewPass;
 use crate::standing;
-use crate::{
-    closes, criteria, endpass, findings, recheck, refschange, runs, textpass, ticketprint,
-};
+use crate::{closes, criteria, findings, recheck, refschange, runs, textpass, ticketprint};
 
 /// What a recheck is told when the ticket changed since the last review.
 const CHANGED_LINE: &str = "ticket: changed since the last review ({say}): read it and its parent again first; write \"acs\" again from the new text";
@@ -350,7 +349,7 @@ pub fn end(
         Err(why) => prw_core::log::action(&format!("{key}: no question for the architect: {why}")),
     }
     keep::note_put(ctx.conn, PRIVATE, key, &head)?;
-    endpass::settle(ctx, key, session, &head)?;
+    ReviewPass::of(key).settle(ctx, session, &head)?;
     if read == Read::Code || keep::note_get(ctx.conn, SUMMARY, key)?.is_none() {
         keep::note_put(ctx.conn, SUMMARY, key, &written.summary)?;
     }

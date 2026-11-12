@@ -9,8 +9,9 @@ use prw_pr::engine::Ctx;
 use prw_sessions::keepgoing::{self, Nudges};
 use prw_sessions::record::{self, Record};
 
+use crate::pass::ReviewPass;
 use crate::passsteps::PRIVATE;
-use crate::{endpass, pass, runs, short};
+use crate::{runs, short};
 
 /// The note of the messages (key: the PR): `<when the session began>:<count>:<when the last was sent>`.
 const NOTE: &str = "reviewgoon";
@@ -41,7 +42,7 @@ impl<'a, 'c> Goon<'a, 'c> {
     fn items(&self, key: &str, session: &Record) -> String {
         let ctx = &*self.ctx;
         if short::of(ctx.conn, key).is_some()
-            || endpass::waiting(ctx, key).is_some()
+            || ReviewPass::of(key).end_waiting(ctx).is_some()
             || !session.line.waits.is_empty()
             || session.event == "approval"
         {
@@ -66,7 +67,7 @@ impl<'a, 'c> Goon<'a, 'c> {
     /// The running pass's live session, when it runs on Opus.
     fn on_opus(&self, key: &str) -> Option<Record> {
         let ctx = &*self.ctx;
-        let id = pass::session(ctx, key).ok().flatten()?;
+        let id = ReviewPass::of(key).session(ctx).ok().flatten()?;
         let session = record::get(ctx.conn, &id)
             .ok()
             .flatten()
@@ -86,7 +87,7 @@ impl<'a, 'c> Goon<'a, 'c> {
 
     /// The check's turn: one message to each running pass whose session is due.
     pub fn run(&mut self) {
-        for key in pass::keys_in(self.ctx, "running").unwrap_or_default() {
+        for key in ReviewPass::keys_in(self.ctx, "running").unwrap_or_default() {
             let Some(session) = self.on_opus(&key) else {
                 continue;
             };

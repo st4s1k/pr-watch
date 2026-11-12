@@ -9,6 +9,7 @@ use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use serde_json::{json, Value};
 
+use crate::pass::ReviewPass;
 use crate::{pass, press, rules, start};
 
 /// The question for `key`, which waits at the front of a queue with no free worker.
@@ -51,7 +52,7 @@ fn pause_answer(ctx: &Ctx, queue: &str) -> Value {
         .map_or(0, |kept| kept.since);
     let at = clock::local_minutes(since);
     let at = format!("{:02}:{:02}", at / 60, at % 60);
-    let who = if pass::by_hand(ctx, &victim).unwrap_or(false) {
+    let who = if ReviewPass::of(&victim).by_hand(ctx).unwrap_or(false) {
         format!("{short}, the one you asked for first, started at {at}")
     } else {
         format!("{short} started by itself at {at}")

@@ -21,8 +21,9 @@ use serde::{Deserialize, Serialize};
 use crate::claim;
 use crate::closes;
 use crate::level::{self, Level};
+use crate::lock;
+use crate::pass::ReviewPass;
 use crate::runs::{self, Ended, How};
-use crate::{lock, pass};
 
 const END: &str = "review-end";
 const ANSWER: Duration = Duration::from_secs(25);
@@ -52,19 +53,6 @@ pub struct Ask<'a> {
     pub verdict: &'a str,
     pub note: Option<String>,
     pub no_mark: bool,
-}
-
-fn get(ctx: &Ctx, key: &str) -> Result<Option<End>, Failure> {
-    keep::note_get(ctx.conn, END, key)?
-        .map(|text| {
-            serde_json::from_str(&text).map_err(|why| usage(format!("{END} of {key}: {why}")))
-        })
-        .transpose()
-}
-
-fn put(ctx: &mut Ctx, key: &str, end: &End) -> Result<(), Failure> {
-    let text = serde_json::to_string(end).map_err(|why| usage(format!("{END}: {why}")))?;
-    keep::note_put(ctx.conn, END, key, &text)
 }
 
 fn answer_within() -> Duration {
@@ -120,11 +108,12 @@ pub fn run(
         state: "pending".into(),
         line: String::new(),
     };
-    put(ctx, &key, &end)?;
+    let pass = ReviewPass::of(&key);
+    pass.put_end(ctx, &end)?;
     start(state_dir, pr)?;
     let ends = Instant::now() + answer_within();
     loop {
-        let now = get(ctx, &key)?.unwrap_or_default();
+        let now = pass.end(ctx)?.unwrap_or_default();
         match now.state.as_str() {
             "ok" => {
                 return Ok(format!(
@@ -177,14 +166,15 @@ fn start(state_dir: &StateDir, pr: &PrKey) -> Result<(), Failure> {
 /// Do the posting of `key`'s pending end. The claim is released whatever happens.
 pub fn finish(ctx: &mut Ctx, state_dir: &StateDir, repo: &Repo, pr: &PrKey) -> Result<(), Failure> {
     let key = pr.to_string();
-    let Some(mut end) = get(ctx, &key)?.filter(|end| end.state == "pending") else {
+    let pass = ReviewPass::of(&key);
+    let Some(mut end) = pass.end(ctx)?.filter(|end| end.state == "pending") else {
         return Ok(());
     };
     let outcome = post_all(ctx, state_dir, repo, pr, &end);
     claim::release(ctx.conn, &key, &end.session)?;
     match outcome {
         Ok(()) => {
-            keep_run(ctx, &key, &end);
+            pass.keep_run(ctx, &end);
             end.state = "ok".into();
         }
         Err(line) => {
@@ -193,47 +183,8 @@ pub fn finish(ctx: &mut Ctx, state_dir: &StateDir, repo: &Repo, pr: &PrKey) -> R
             end.line = line;
         }
     }
-    put(ctx, &key, &end)?;
+    pass.put_end(ctx, &end)?;
     crate::view::write(ctx, state_dir)
-}
-
-/// The run the pass was: finished with the comments it posted, or stopped when it was ended early.
-fn keep_run(ctx: &mut Ctx, key: &str, end: &End) {
-    let findings = runs::posted(ctx.conn, key).unwrap_or_default();
-    let how = if end.no_mark {
-        How::Stopped
-    } else {
-        How::Finished { findings }
-    };
-    let _ = runs::end(
-        ctx,
-        key,
-        &Ended {
-            session: &end.session,
-            head: &end.head,
-            private: false,
-            how,
-        },
-    );
-}
-
-/// A posting for `key` is on its way.
-pub fn pending(ctx: &Ctx, key: &str) -> bool {
-    get(ctx, key)
-        .ok()
-        .flatten()
-        .is_some_and(|end| end.state == "pending")
-}
-
-/// What the pass end of `key` still has to do, in a line: a posting on its way, or one that failed and waits for the
-/// session to end the pass again.
-pub fn waiting(ctx: &Ctx, key: &str) -> Option<String> {
-    let end = get(ctx, key).ok().flatten()?;
-    match end.state.as_str() {
-        "pending" => Some("pass end: posting, not finished".into()),
-        "failed" => Some(format!("pass end: failed, {}", end.line)),
-        _ => None,
-    }
 }
 
 /// Pending posts nobody is doing any more, done by the check.
@@ -285,7 +236,9 @@ fn post_all(
     }
     if !end.no_mark {
         claim::mark(ctx.conn, &key, &end.head).map_err(|why| why.line)?;
-        settle(ctx, &key, &end.session, &end.head).map_err(|why| why.line)?;
+        ReviewPass::of(&key)
+            .settle(ctx, &end.session, &end.head)
+            .map_err(|why| why.line)?;
     }
     Ok(())
 }
@@ -371,33 +324,89 @@ fn triage_note(
     triage.replace(old, repo, pr)
 }
 
-/// The pass is over: its worker is free and it does not start again for this head.
-pub(crate) fn settle(ctx: &mut Ctx, key: &str, session: &str, head: &str) -> Result<(), Failure> {
-    if pass::state(ctx, key)?.as_deref() == Some("running") {
-        pass::advance(ctx, key, PassEvent::Done, Who::Session(session))?;
-        pass::ended_on(ctx, key, head)?;
-        closes::pass_ended(ctx, key)?;
-        let word = if runs::posted(ctx.conn, key)? > 0 {
-            "findings"
-        } else {
-            "nothing"
-        };
-        review_over(ctx, key, word)?;
+/// The pass's end, as the session asked for it and as posting it went.
+impl ReviewPass<'_> {
+    fn end(&self, ctx: &Ctx) -> Result<Option<End>, Failure> {
+        let key = self.key();
+        keep::note_get(ctx.conn, END, key)?
+            .map(|text| {
+                serde_json::from_str(&text).map_err(|why| usage(format!("{END} of {key}: {why}")))
+            })
+            .transpose()
     }
-    Ok(())
-}
 
-/// The PR's In review job ends with the pass: the PR goes where its picture says. A private review of yours ends its
-/// job with `self-end`.
-fn review_over(ctx: &mut Ctx, key: &str, word: &str) -> Result<(), Failure> {
-    let Ok(pr) = PullRequest::load(ctx, key) else {
-        return Ok(());
-    };
-    let kept = pr.kept();
-    if pr.is_in_review() && kept.job.starts_with("review-") && !ctx.picture(key)?.mine {
-        done::apply(ctx, key, word, &kept.job)?;
+    fn put_end(&self, ctx: &mut Ctx, end: &End) -> Result<(), Failure> {
+        let text = serde_json::to_string(end).map_err(|why| usage(format!("{END}: {why}")))?;
+        keep::note_put(ctx.conn, END, self.key(), &text)
     }
-    Ok(())
+
+    /// The run the pass was: finished with the comments it posted, or stopped when it was ended early.
+    fn keep_run(&self, ctx: &mut Ctx, end: &End) {
+        let findings = runs::posted(ctx.conn, self.key()).unwrap_or_default();
+        let how = if end.no_mark {
+            How::Stopped
+        } else {
+            How::Finished { findings }
+        };
+        let _ = runs::end(
+            ctx,
+            self.key(),
+            &Ended {
+                session: &end.session,
+                head: &end.head,
+                private: false,
+                how,
+            },
+        );
+    }
+
+    /// A posting for the PR is on its way.
+    pub fn end_pending(&self, ctx: &Ctx) -> bool {
+        self.end(ctx)
+            .ok()
+            .flatten()
+            .is_some_and(|end| end.state == "pending")
+    }
+
+    /// What the pass end still has to do, in a line: a posting on its way, or one that failed and waits for the
+    /// session to end the pass again.
+    pub fn end_waiting(&self, ctx: &Ctx) -> Option<String> {
+        let end = self.end(ctx).ok().flatten()?;
+        match end.state.as_str() {
+            "pending" => Some("pass end: posting, not finished".into()),
+            "failed" => Some(format!("pass end: failed, {}", end.line)),
+            _ => None,
+        }
+    }
+
+    /// The pass is over: its worker is free and it does not start again for this head.
+    pub(crate) fn settle(&self, ctx: &mut Ctx, session: &str, head: &str) -> Result<(), Failure> {
+        if self.state(ctx)?.as_deref() == Some("running") {
+            self.advance(ctx, PassEvent::Done, Who::Session(session))?;
+            self.ended_on(ctx, head)?;
+            closes::pass_ended(ctx, self.key())?;
+            let word = if runs::posted(ctx.conn, self.key())? > 0 {
+                "findings"
+            } else {
+                "nothing"
+            };
+            self.review_over(ctx, word)?;
+        }
+        Ok(())
+    }
+
+    /// The PR's In review job ends with the pass: the PR goes where its picture says. A private review of yours ends
+    /// its job with `self-end`.
+    fn review_over(&self, ctx: &mut Ctx, word: &str) -> Result<(), Failure> {
+        let Ok(pr) = PullRequest::load(ctx, self.key()) else {
+            return Ok(());
+        };
+        let kept = pr.kept();
+        if pr.is_in_review() && kept.job.starts_with("review-") && !ctx.picture(self.key())?.mine {
+            done::apply(ctx, self.key(), word, &kept.job)?;
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]

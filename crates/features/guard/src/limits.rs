@@ -30,6 +30,9 @@ struct Raw {
     prw: String,
 }
 
+/// The skill a review session may edit: it records its lessons there (the skill says so; the update keeps the edits).
+const REVIEW_SKILL: &str = "~/.claude/skills/prw-pr-review";
+
 pub struct Limits {
     pub kind: Kind,
     pub spec: &'static Spec,
@@ -47,6 +50,7 @@ impl Limits {
             .map_err(|why| format!("its limits cannot be read ({why})"))?;
         let kind = kinds::parse(&raw.kind)
             .ok_or_else(|| format!("{} is no kind of session ({})", raw.kind, kinds::names()))?;
+        let skill = REVIEW_SKILL.to_string();
         let folders: Vec<PathBuf> = raw
             .folders
             .iter()
@@ -57,6 +61,7 @@ impl Limits {
                 Some(&raw.tickets_dir)
                     .filter(|dir| !dir.is_empty() && matches!(kind, Kind::Review)),
             )
+            .chain(matches!(kind, Kind::Review).then_some(&skill))
             .map(|folder| resolve(&expand(folder), Path::new("/")))
             .collect();
         let readable = folders

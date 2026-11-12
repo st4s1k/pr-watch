@@ -383,6 +383,38 @@ pub fn park(conn: &mut Connection, tbl: &str, key: &str, line: &str) -> Result<b
     Ok(changed > 0)
 }
 
+/// The moves of one `event` that the door refused on `tbl`.
+pub struct Refused<'a> {
+    pub tbl: &'a str,
+    pub event: &'a str,
+}
+
+impl Refused<'_> {
+    /// The repair of the rows these refusals parked, when no state after it can clear the park: each row still
+    /// parked with that refusal's line loses the park and takes back the why of its last move that was not refused.
+    /// Returns how many rows changed; run again, none.
+    pub fn unpark(&self, conn: &mut Connection) -> Result<usize, Failure> {
+        let (tbl, event) = (self.tbl, self.event);
+        let tx = store::write(conn).map_err(broken)?;
+        let changed = tx
+            .execute(
+                "UPDATE states SET parked = 0, parked_at = 0, why = COALESCE(
+                     (SELECT why FROM moves WHERE tbl = states.tbl AND key = states.key AND refused = 0
+                      ORDER BY id DESC LIMIT 1), '')
+                 WHERE tbl = ?1 AND parked = 1 AND why =
+                     (SELECT why FROM moves WHERE tbl = states.tbl AND key = states.key AND refused = 1
+                      AND event = ?2 ORDER BY id DESC LIMIT 1)",
+                params![tbl, event],
+            )
+            .map_err(broken)?;
+        tx.commit().map_err(broken)?;
+        if changed > 0 {
+            tracing::info!(target: log::STATE_MACHINE, "{tbl}: {changed} unparked: a refused {event} parked them");
+        }
+        Ok(changed)
+    }
+}
+
 /// The moves made at or after `since` (seconds), oldest first.
 pub fn moves(conn: &Connection, since: i64) -> Result<Vec<MoveRow>, Failure> {
     let mut query = conn
@@ -539,6 +571,89 @@ mod tests {
         assert_eq!(
             kept.held_since(&conn, "pr", "r#1", "behind_main").unwrap(),
             477
+        );
+    }
+
+    /// A step row and its moves as the db keeps them: (event, from, to, why, refused) per move, then the row's park
+    /// and why.
+    fn step_row(moves: &[(&str, &str, &str, &str, bool)], parked: bool, why: &str) -> Connection {
+        let conn = Connection::open_in_memory().expect("memory db");
+        conn.execute_batch(
+            "CREATE TABLE states (tbl TEXT, key TEXT, state TEXT, version INTEGER, why TEXT, parked INTEGER,
+             parked_at INTEGER, PRIMARY KEY (tbl, key));
+             CREATE TABLE moves (id INTEGER PRIMARY KEY, tbl TEXT, key TEXT, event TEXT, frm TEXT, \"to\" TEXT,
+             why TEXT, refused INTEGER)",
+        )
+        .expect("tables");
+        for (event, from, to, why, refused) in moves {
+            conn.execute(
+                "INSERT INTO moves (tbl, key, event, frm, \"to\", why, refused) VALUES ('step', 'SHOP-12', ?1, ?2, ?3, ?4, ?5)",
+                params![event, from, to, why, refused],
+            )
+            .expect("move");
+        }
+        conn.execute(
+            "INSERT INTO states VALUES ('step', 'SHOP-12', 'done', 8, ?1, ?2, ?3)",
+            params![why, parked, if parked { 500 } else { 0 }],
+        )
+        .expect("state");
+        conn
+    }
+
+    fn park_and_why(conn: &Connection) -> (bool, String) {
+        conn.query_row(
+            "SELECT parked + parked_at, why FROM states WHERE key = 'SHOP-12'",
+            [],
+            |row| Ok((row.get::<_, i64>(0)? != 0, row.get(1)?)),
+        )
+        .expect("row")
+    }
+
+    const REFUSAL: &str = "SHOP-12 is Done: claimed by you is not a next step from there";
+    const DELIVERED: (&str, &str, &str, &str, bool) = (
+        "delivered",
+        "finishing",
+        "done",
+        "its session reports done",
+        false,
+    );
+
+    const CLAIMED: Refused = Refused {
+        tbl: "step",
+        event: "claimed",
+    };
+
+    #[test]
+    fn a_row_parked_by_a_refused_claim_loses_the_park_and_takes_back_its_last_why() {
+        let mut conn = step_row(
+            &[DELIVERED, ("claimed", "done", "", REFUSAL, true)],
+            true,
+            REFUSAL,
+        );
+        assert_eq!(CLAIMED.unpark(&mut conn).unwrap(), 1);
+        assert_eq!(
+            park_and_why(&conn),
+            (false, "its session reports done".into())
+        );
+        // run again, it changes nothing
+        assert_eq!(CLAIMED.unpark(&mut conn).unwrap(), 0);
+        assert_eq!(
+            park_and_why(&conn),
+            (false, "its session reports done".into())
+        );
+    }
+
+    #[test]
+    fn a_row_parked_for_another_reason_stays_parked() {
+        let mut conn = step_row(
+            &[DELIVERED, ("claimed", "done", "", REFUSAL, true)],
+            true,
+            "its session ended twice",
+        );
+        assert_eq!(CLAIMED.unpark(&mut conn).unwrap(), 0);
+        assert_eq!(
+            park_and_why(&conn),
+            (true, "its session ended twice".into())
         );
     }
 }

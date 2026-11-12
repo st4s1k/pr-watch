@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A claim no longer parks a ticket that is already Done
+
+- **Fixed** A Done ticket stays Done and plain when you claim its story. It gets no parked mark and no refusal
+  line on its card.
+- **Fixed** A claim sent "claimed" to every ticket it reached. A ticket in Done, over or Stopped has no way to
+  Not yours, so its step was parked. Nothing ever cleared that park.
+- **Fixed** A ticket parked this way before loses the park at the next check. Its card shows its last reason
+  again.
+
 ## v1.374.8 · 2026-11-12
 
 ### The check runs the steps each feature hands in

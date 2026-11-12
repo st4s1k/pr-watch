@@ -45,6 +45,7 @@ mod chat_refusal_red;
 mod chats;
 mod check_loop;
 mod checkout_dirty;
+mod claim_leaves_done;
 mod claimed_ticket;
 mod clone_protocol;
 mod code_shape;

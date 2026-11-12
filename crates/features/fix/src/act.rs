@@ -4,6 +4,7 @@
 use prw_core::prkey::PrKey;
 use std::path::Path;
 
+use prw_core::check::Round;
 use prw_core::checkouts::{FIX_STARTED as STARTED, FIX_STOPPED};
 use prw_core::door::{self, Kept};
 use prw_core::session::Kind;
@@ -24,7 +25,9 @@ use prw_sessions::record::{self, Record};
 use crate::message::{self, Open};
 use crate::{autofix, claim, holder, nudge, tell, unblocked};
 
-pub fn run(ctx: &mut Ctx, state_dir: &Path) {
+pub(crate) fn run(round: &mut Round) {
+    let state_dir = round.state_dir;
+    let ctx = &mut Ctx::of(round);
     let done = (unblocked::Blocked { state_dir })
         .send_on(ctx)
         .and_then(|()| fixing(ctx, state_dir))

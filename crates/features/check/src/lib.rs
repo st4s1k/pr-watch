@@ -10,7 +10,6 @@ mod progress;
 mod query;
 mod read;
 mod repo;
-mod rogue;
 mod run;
 mod settled;
 mod ticket;

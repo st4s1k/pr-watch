@@ -3,9 +3,17 @@
 //! check, pr-check) with `prw check-staged` and `prw check-call`; main's own red checks blame no PR. Waits: a mark holds
 //! the merge (`prw wait`, `prw unwait`). Merging, owned by the app, with Auto-merge on: approved, green, nothing open
 //! on its card, no wait, no change asked. Merged: its branch goes when the page asks.
-pub mod act;
+mod act;
 mod ask;
 pub mod branch;
 pub mod checks;
 pub mod merge;
 pub mod waits;
+
+use prw_core::check::Place;
+use prw_core::table::Registry;
+
+/// The way to the merge is walked at each check, in its turn among the switches.
+pub fn register(registry: &mut Registry) {
+    registry.add_step(Place::Merge, act::run);
+}

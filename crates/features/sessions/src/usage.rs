@@ -2,6 +2,7 @@
 //! and the one check every kind of session passes before it starts (your own chat never waits).
 use std::path::Path;
 
+use prw_core::check::Round;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
@@ -28,9 +29,10 @@ pub fn passes(conn: &Connection) -> Result<Vec<Pass>, Failure> {
 
 /// The check's hook: keeps the next point of PR Watch's use of the week for the Usage chart. A failure is logged, never
 /// a failed check.
-pub fn keep_series(conn: &mut Connection, state_dir: &Path, now: i64) {
-    let kept =
-        passes(conn).and_then(|passes| prw_usage::series::keep(conn, state_dir, now, &passes));
+pub(crate) fn keep_series(round: &mut Round) {
+    let kept = passes(round.conn).and_then(|passes| {
+        prw_usage::series::keep(round.conn, round.state_dir, round.now, &passes)
+    });
     if let Err(why) = kept {
         prw_core::log::action(&format!("usage chart: {}", why.line));
     }

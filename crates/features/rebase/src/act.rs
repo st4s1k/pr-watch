@@ -2,6 +2,7 @@
 //! sessions of PRs in Conflicts with main. One line in the actions log for each thing it did.
 use std::path::Path;
 
+use prw_core::check::Round;
 use prw_core::checkouts::{self, Refused};
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
@@ -16,7 +17,9 @@ use crate::unsaved;
 use crate::{rebase, result, retarget};
 use crate::{REBASE_SWITCH, SOLVE_SWITCH};
 
-pub fn run(ctx: &mut Ctx, state_dir: &Path) {
+pub(crate) fn run(round: &mut Round) {
+    let state_dir = round.state_dir;
+    let ctx = &mut Ctx::of(round);
     // a fix session that has ended is known as ended before its PR is looked at
     let _ = prw_sessions::end::reap(ctx.conn, state_dir);
     if let Err(why) = each(ctx, state_dir) {

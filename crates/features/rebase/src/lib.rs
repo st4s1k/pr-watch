@@ -10,7 +10,7 @@
 //! last is kept for the card (`result`); a skip is tried again only once the PR's head or its base's moves. A push is
 //! followed by one comment (`note`), the private review carried over when no patch changed (`carry`, `rangediff`,
 //! `linemap`) and one line to the ticket's session (`told`).
-pub mod act;
+mod act;
 mod attempt;
 mod carry;
 pub mod conflict;
@@ -29,7 +29,9 @@ pub mod trial;
 mod turn;
 mod unsaved;
 
+use prw_core::check::Place;
 use prw_core::prkey::PrKey;
+use prw_core::table::Registry;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
@@ -38,6 +40,11 @@ use prw_pr::pictures::open_keys;
 /// The switch of each card (`auto_rebase`) and the one for the conflict session (`solve_conflicts`).
 pub const REBASE_SWITCH: &str = "auto_rebase";
 pub const SOLVE_SWITCH: &str = "solve_conflicts";
+
+/// Auto-rebase acts at each check, in its turn among the switches.
+pub fn register(registry: &mut Registry) {
+    registry.add_step(Place::Rebase, act::run);
+}
 
 /// The open PR of the same repo whose branch is `picture`'s base: the one it is built on.
 pub fn base_of(ctx: &Ctx, picture: &Picture) -> Result<Option<(String, Picture)>, Failure> {

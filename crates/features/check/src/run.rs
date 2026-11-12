@@ -1,13 +1,14 @@
 //! `prw check --once`: the repos of config.json, read in parallel, their pictures sent to `prw state pictures`'
 //! engine in one call, one summary line in actions.log.
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 use std::thread;
 use std::time::Duration;
 
+use prw_core::check::{Place, Round};
 use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::process;
-use prw_core::reach::says_network;
 use prw_core::settings::{self, Repo};
 use prw_core::store::Connection;
 use prw_core::table::Registry;
@@ -102,7 +103,7 @@ fn numbers_of(keys: &[String], repo: &Repo) -> Vec<u64> {
 }
 
 pub fn once(
-    state_dir: &std::path::Path,
+    state_dir: &Path,
     registry: &Registry,
     conn: &mut Connection,
     now: i64,
@@ -227,8 +228,6 @@ pub fn once(
         .filter(|repo| !failed.iter().any(|(name, _)| *name == repo.name))
         .collect();
     prw_reviews::oldguard::sweep(state_dir, &read_well, &found);
-    // the story's PRs' state first: a message told in this check carries it as it is now
-    prw_tickets::storyline::write(state_dir, ctx.conn);
     let mut lines = act(&mut ctx, state_dir, &failed);
     lines.extend(
         answers
@@ -243,10 +242,7 @@ pub fn once(
     );
     progress(Progress::Act { lines });
     let jira = prw_tickets::check(state_dir, ctx.reg, ctx.conn, now);
-    prw_chat::session::sweep(state_dir, ctx.conn, now);
-    prw_errors::oldstate::look(state_dir, ctx.conn, now);
-    crate::rogue::check(ctx.conn, state_dir);
-    prw_sessions::usage::keep_series(ctx.conn, state_dir, now);
+    ctx.round(state_dir, &failed).run(Place::After);
     let calls: Vec<&Call> = timed.iter().flat_map(|one| &one.calls).collect();
     let report = Report {
         repos: repos.len(),
@@ -280,16 +276,22 @@ pub fn once(
     Ok(report)
 }
 
-/// The switches act, each on its own so its log is its own: (rebase, reviews, merge, push), and what they did as lines.
+/// The story line first, so a message told in this check carries the PRs' state as it is now. Then the switches act,
+/// each on its own so its log is its own. What they did comes back as lines, shown as rebase, reviews, merge, push.
 /// `failed`: the repos this check could not read, with why.
-fn act(ctx: &mut Ctx, state_dir: &std::path::Path, failed: &[(String, String)]) -> Vec<acts::Said> {
-    let unread: Vec<String> = failed.iter().map(|(repo, _)| repo.clone()).collect();
-    let (_, push) = log::captured(|| prw_push::act::run(ctx, state_dir));
-    let (_, rebase) = log::captured(|| prw_rebase::act::run(ctx, state_dir));
-    prw_fix::act::run(ctx, state_dir);
-    let offline = failed.iter().any(|(_, why)| says_network(why));
-    let (_, reviews) = log::captured(|| prw_reviews::act::run(ctx, state_dir, offline));
-    let (_, merge) = log::captured(|| prw_merge::act::run(ctx, state_dir, &unread));
+fn act(ctx: &mut Ctx, state_dir: &Path, failed: &[(String, String)]) -> Vec<acts::Said> {
+    let mut round = ctx.round(state_dir, failed);
+    round.run(Place::Before);
+    let push = said(&mut round, Place::Push);
+    let rebase = said(&mut round, Place::Rebase);
+    round.run(Place::Fix);
+    let reviews = said(&mut round, Place::Reviews);
+    let merge = said(&mut round, Place::Merge);
     let queued = prw_reviews::act::queued(ctx);
     acts::lines(&[rebase, reviews, merge, push], queued)
+}
+
+/// The lines the steps of `place` wrote in the actions log.
+fn said(round: &mut Round, place: Place) -> Vec<String> {
+    log::captured(|| round.run(place)).1
 }

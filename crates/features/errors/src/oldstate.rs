@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use prw_core::store::Connection;
+use prw_core::check::Round;
 use prw_core::{home, keep, process, settings};
 
 use crate::{recovered, report, Report};
@@ -136,7 +136,8 @@ fn name(state_dir: &Path, folder: &Path) {
 
 /// The check's turn: the old folders are named in Errors, at most every 15 minutes; once none is left the records
 /// work again.
-pub fn look(state_dir: &Path, conn: &mut Connection, now: i64) {
+pub(crate) fn look(round: &mut Round) {
+    let (state_dir, conn, now) = (round.state_dir, &mut *round.conn, round.now);
     let last = keep::note_get(conn, "oldstate", "at")
         .ok()
         .flatten()

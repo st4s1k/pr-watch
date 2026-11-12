@@ -3,8 +3,8 @@ use prw_core::github::Github;
 use prw_core::settings::Repo;
 use serde_json::Value;
 
-use crate::ci;
-use crate::BRANCH;
+use super::ci;
+use super::BRANCH;
 
 /// A failure on one line, as long as the Errors panel keeps.
 fn said(why: &str) -> String {

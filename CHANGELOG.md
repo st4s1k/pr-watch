@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The check's read lives in the PR crate
+
+- **Changed** Nothing changes for you. The read of GitHub and main's CI read moved into `prw-pr`, and the crates
+  `prw-check` and `prw-mainred` are gone.
+
 ## v1.374.15 · 2026-11-12
 
 ### A session of yours can edit its PR's description with `prw pr-edit`

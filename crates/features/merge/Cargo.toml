@@ -8,7 +8,6 @@ publish.workspace = true
 
 [dependencies]
 prw-core.workspace = true
-prw-mainred.workspace = true
 prw-errors.workspace = true
 prw-pr.workspace = true
 prw-push.workspace = true

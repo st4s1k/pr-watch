@@ -14,11 +14,6 @@
     "context_first": 32,
     "tuple_args": 1
   },
-  "check": {
-    "collection_aliases": 0,
-    "context_first": 7,
-    "tuple_args": 0
-  },
   "core": {
     "collection_aliases": 0,
     "context_first": 159,
@@ -64,11 +59,6 @@
     "context_first": 16,
     "tuple_args": 1
   },
-  "mainred": {
-    "collection_aliases": 0,
-    "context_first": 8,
-    "tuple_args": 0
-  },
   "merge": {
     "collection_aliases": 0,
     "context_first": 31,
@@ -86,7 +76,7 @@
   },
   "pr": {
     "collection_aliases": 0,
-    "context_first": 46,
+    "context_first": 51,
     "tuple_args": 6
   },
   "prw": {

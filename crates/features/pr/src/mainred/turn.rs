@@ -6,8 +6,8 @@ use prw_core::settings::Repo;
 use prw_core::when::{span, when};
 use serde_json::{json, Value};
 
-use crate::ci::secs;
-use crate::BRANCH;
+use super::ci::secs;
+use super::BRANCH;
 
 /// Main's CI as settled now, red or green, from the cards' `mainCi`; `was`: as settled at the last check.
 fn settled(ci: &Value, was: Option<&str>) -> Option<String> {

@@ -55,7 +55,7 @@ Some of these are built today. The reminder is built: Settings › Tickets › R
 | PR | Merging | app · Auto-merge | 10 min |
 | PR | Merged | ticket goes to Finishing | none |
 
-With the PR's Auto-fix off, its Fixing waits on you: the card says "Fixing · you", there is no limit, and it reminds after 4 hours like every wait on you. The same holds while your own session holds the ticket: the card says "Fixing · <your session>", with no limit and no alarm, until the fix session takes the PR after 10 minutes of silence; its 70 minutes count from the take.
+With the PR's Auto-fix off, its Fixing waits on you: the card says "Fixing · you", there is no limit, and it reminds after 4 hours like every wait on you. The same holds while your own session holds the ticket: the card says "Fixing · <your session>", with no limit and no alarm, until the fix session takes the PR after 10 minutes of silence; its 70 minutes count from the take. Under a claim on the ticket your running session is told the open items too, and the fix session never takes the PR.
 
 ## Sessions
 

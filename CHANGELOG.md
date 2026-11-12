@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A session of yours on a claimed ticket is told the PR's findings
+- **Fixed** A running session of yours on a claimed ticket now gets the PR's open findings and comments, each once.
+  Before, a claim hid them from it, and the card named a session that was never told.
+- **Fixed** Under a claim the fix session never takes the PR, also after 10 silent minutes. The message then leaves
+  out the 10 minutes and the takeover, and keeps `prw ack` and `prw settled`.
+- **Changed** The card of such a PR says "Fixing · <your session>", with no limit and no alarm, as with no claim.
+
 ## v1.374.11 · 2026-11-12
 
 ### The check loop gets its check from the app

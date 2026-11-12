@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.367.3 · 2026-11-12
 
 ### One empty answer from Jira no longer costs your reviewed PRs two full reviews
 - **Fixed** A reviewed PR of yours keeps its review when Jira answers one check with no tickets. Before, every such

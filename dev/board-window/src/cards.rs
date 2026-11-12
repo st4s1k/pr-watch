@@ -183,8 +183,16 @@ pub(crate) fn header(
     (open, openness, rect)
 }
 
-/// A hairline across the board, out to the window's edge on both sides: it separates two sections
+/// A hairline across the board, out to the window's edge on both sides: it separates two sections. Inside a tree it
+/// starts at the tree's guide line, out to the right edge
 pub fn line(ui: &mut Ui) {
+    if let Some(x) = crate::tree::guide(ui) {
+        let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
+        let right = rect.right() + f32::from(SIDE);
+        let stroke = ui.visuals().widgets.noninteractive.bg_stroke;
+        ui.painter().hline(x..=right, rect.center().y, stroke);
+        return;
+    }
     ui.add(
         egui::Separator::default()
             .spacing(1.0)

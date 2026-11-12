@@ -126,6 +126,18 @@ fn json_has_the_names_the_runner_reads() {
 }
 
 #[test]
+fn the_room_case_gives_each_runner_its_figures() {
+    let want: serde_json::Value = serde_json::from_str(&fs::read_to_string(common::source("room").join("room.json")).unwrap()).unwrap();
+    let d = json("room");
+    for lane in ["queue", "bugs", "testfix", "tools", "refactor"] {
+        let (figures, claim) = prw_dev::loops::gate::gate_room(&d, lane, &serde_json::json!({}), jiff::Timestamp::now());
+        assert_eq!(serde_json::json!(figures), want[lane]["args"], "{lane}"); // the figures node's gate gave on it, kept as a file
+        let claim = claim.map_or(serde_json::Value::Null, |c| serde_json::json!({"title": c.title, "cost": c.cost}));
+        assert_eq!(claim, want[lane]["claim"], "{lane}");
+    }
+}
+
+#[test]
 fn json_has_what_is_not_applied_and_what_is_stuck() {
     let d = json("parked");
     assert_eq!(d["not_applied"][0], serde_json::json!({"time": "2026-10-31 09:15", "lane": "", "text": "inbox not applied: 2026-10-31-bad.item has no bold title"}));

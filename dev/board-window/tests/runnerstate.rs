@@ -311,3 +311,27 @@ fn the_second_refactor_builder_builds_on_its_own() {
     assert_eq!((queue.state, queue.running), (State::Waiting, true), "its loop is not the feature runner's");
     assert_eq!(of(&all, "refactor").state, State::Off, "nor the first Refactor builder's");
 }
+
+#[test]
+fn a_loop_the_program_started_runs() {
+    let t = Tools::new("program-loop");
+    let pids = ["200", "300", "400", "500", "600", "700"];
+    let table: String = pids.iter().map(|pid| format!("  {pid}     1    10:00 /x/board-window/target/release/prw-dev run loop\n")).collect();
+    let mut case = Case::new(&table); // no bash above a loop: tmux starts the program itself
+    for (tmux, pid) in [("pr-watch-testfix", "500"), ("pr-watch-refactor", "600"), ("pr-watch-refactor-2", "700")] {
+        case.panes.push((tmux.into(), pid.into()));
+    }
+    let all = case.read(&t, &["2026-10-30 09:00 start: x"]);
+    for key in ["queue", "bugs", "testfix", "tools", "refactor", "refactor2"] {
+        assert!(of(&all, key).running, "{key}");
+    }
+}
+
+#[test]
+fn a_tests_program_is_no_feature_runner_and_a_push_by_hand_is_one() {
+    let t = Tools::new("program-queue");
+    let all = Case::new("  200     1    10:00 /w/board-window/target/debug/prw-dev run loop\n").read(&t, &["2026-10-30 09:00 start: x"]);
+    assert!(!of(&all, "queue").running, "a test's own loop");
+    let all = Case::new("  200     1    10:00 /x/board-window/target/release/prw-dev run push abc1234\n").read(&t, &["2026-10-30 09:00 start: x"]);
+    assert!(of(&all, "queue").running, "a push by hand counts, as bash's did");
+}

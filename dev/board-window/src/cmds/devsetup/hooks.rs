@@ -65,9 +65,9 @@ pub fn merge(settings: &mut Value, tools: &str) {
     let root = settings.as_object_mut().expect("an object");
     let beside = format!("{tools}/board-window/target/release");
     let hooks = object(root, "hooks");
-    put(hooks, "PreToolUse", Some("Workflow"), &["usage/usage.py --gate", "run-queue.sh usage --gate"], &format!("{tools}/run-queue.sh usage --gate"), 120);
+    put(hooks, "PreToolUse", Some("Workflow"), &["usage/usage.py --gate", "run-queue.sh usage --gate", "prw-dev run usage --gate"], &format!("{beside}/prw-dev run usage --gate"), 120);
     put(hooks, "PreToolUse", Some("Bash|Glob|Edit|Write|Agent|AskUserQuestion|SendMessage"), &["dev-guard"], &format!("{beside}/dev-guard"), 10);
-    put(hooks, "UserPromptSubmit", None, &["hooks/session-size-reminder.py", "run-queue.sh session-size-reminder"], &format!("{tools}/run-queue.sh session-size-reminder"), 10);
+    put(hooks, "UserPromptSubmit", None, &["hooks/session-size-reminder.py", "run-queue.sh session-size-reminder", "prw-dev run session-size-reminder"], &format!("{beside}/prw-dev run session-size-reminder"), 10);
     put(hooks, "UserPromptSubmit", None, &["Topic check:", "prw-dev topics check"], &format!("{beside}/prw-dev topics check {tools}"), 5); // in the dev chat only (devchat.rs)
     drop(hooks, "UserPromptSubmit", &["Topic check ("]); // the echo with the time, added by hand: the command says it now
     drop(hooks, "UserPromptSubmit", &["board-window topics prompt", "prw-dev topics prompt"]); // a prompt never renames the chat (2026-11-06)
@@ -84,7 +84,8 @@ pub fn merge(settings: &mut Value, tools: &str) {
         *allow = json!([]);
     }
     let allow = allow.as_array_mut().expect("an array");
-    for rule in [format!("Edit({tools}/**)"), format!("Bash({tools}/run-queue.sh:*)")] {
+    // the program's rule beside the forwarder's: prompts and skills still name run-queue.sh
+    for rule in [format!("Edit({tools}/**)"), format!("Bash({tools}/run-queue.sh:*)"), format!("Bash({beside}/prw-dev:*)")] {
         if !allow.contains(&json!(rule)) {
             allow.push(json!(rule));
         }

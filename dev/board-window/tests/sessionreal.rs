@@ -141,7 +141,7 @@ fn a_session_writes_its_end_its_pid_and_its_files() {
     let args = h.out("args");
     assert!(args.starts_with("-p\n# Who does what\n\nFixing is ours.\n\nDo the task.\n\nNothing on the maintainer's screen "), "{args}");
     assert!(args.contains("\n--name\npr-watch-build\n--model\nsonnet\n--permission-mode\nauto\n--effort\nmedium\n") && args.contains("\n--strict-mcp-config\n--mcp-config\n{\"mcpServers\":{}}\n"), "{args}");
-    assert!(args.contains(&format!("'{}/run-queue.sh' screenguard", h.tools.display())), "{args}");
+    assert!(args.contains(&format!("'{}/board-window/target/release/prw-dev' run screenguard", h.tools.display())), "{args}");
     assert_eq!(h.out("cwd").trim(), repo);
     assert_eq!((h.out("pid"), h.out("own").is_empty()), (h.out("own"), false)); // Pause and Stop end it by that pid
     assert_eq!(h.out("own-words"), format!("run\nlive\n{answer}\nbuild\n"));

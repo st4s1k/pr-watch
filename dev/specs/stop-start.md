@@ -23,7 +23,7 @@ this.
 ## What happens
 
 `run-queue.sh stop-all now|after` (runner/stop.sh; since step 8 of specs/runner-typescript.md runner/ts/stop.ts; now Rust: board-window/src/control/stop.rs and stopworld.rs)
-writes `state/STOPPED` ("<time> now|after") and starts its end in tmux `pr-watch-stop`, so the board never waits. The end first ends a restart under way (`pr-watch-restart` and the
+writes `state/STOPPED` ("<time> now|after") and starts its end in tmux `pr-watch-stop` (`prw-dev run stop-wait`), so the board never waits. The end first ends a restart under way (`pr-watch-restart` and the
 `.restart-*` marks: it must start no runner again).
 
 - **Stop now**: no Claude session starts any more (`ready`, runner/ts/waits.ts) and no push either (`hold`,

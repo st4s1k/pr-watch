@@ -248,7 +248,7 @@ fn the_program_is_the_apps_when_its_link_points_at_the_own_build() {
 #[test]
 fn a_press_runs_a_moved_command_with_no_shell() {
     let t = tools("shell");
-    let shell = Shell { tools: t.clone() }; // no run-queue.sh here: only Rust can answer
+    let shell = Shell { tools: t.clone() }; // no program at its place here: only this process can answer
     shell.run(&words(&["gate-set", r#"{"mode":"auto"}"#])).unwrap();
     assert_eq!(json_of(&t.join("state/gate.json")), json!({"mode": "auto"}));
 }

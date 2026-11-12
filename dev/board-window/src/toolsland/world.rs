@@ -1,14 +1,15 @@
 // The tools landing's world, read and written for real (it was the landing's half of runner/ts/toolsworld.mjs, with
 // clashworld.mjs): git in the pr-watch repo, whose dev/ the tools are (the live folder: the clone the runners run from), and in
 // the item's worktree of it (../pr-watch-work/tools); main as GitHub has it (origin/main), pushed to under the ship lock; the
-// item's file in the queue folder (cmds/queuedir.rs); tools-flight; dev/devboard/check.sh; the land lock; a Claude session in
-// the worktree; the restart; why the clone waits (livewait.rs). Every git path it hands the pure parts is the tools' own, from
+// item's file in the queue folder (cmds/queuedir.rs); tools-flight; the tree's own `prw-dev run check`; the land lock; a Claude
+// session in the worktree; the restart; why the clone waits (livewait.rs). Every git path it hands the pure parts is the tools' own, from
 // the tools root (git's --relative): files outside dev/ are pr-watch's, never the tools'. The tools loop's world
 // (loops/toolsworld.rs) holds one of these for every landing, and makes each item's worktree with `fresh_tree`.
 use super::checkparts::run_with_rerun;
 use super::livewait;
 use super::notes::notes_to_main;
 use super::{LandWorld, Live};
+use crate::bundle::cargo_run;
 use crate::cmds::sonarscan::copy_tree;
 use crate::cmds::{queuedir, toolsflight};
 use crate::control;
@@ -34,6 +35,7 @@ const FIRST_RUN: [&str; 5] = ["tests", "types", "plugin", "readers", "strings"];
 pub struct Real {
     pub ship: Ship,
     pub cargo_lock: PathBuf,
+    pub check: fn(&Path) -> Command, // the check's command for a tools folder, its words still to add
 }
 
 /// git status --porcelain's paths
@@ -49,7 +51,7 @@ impl Real {
     /// The world of this tools folder; LANE says the runner (cmd.rs sets tools)
     pub fn at(tools: &Path) -> Real {
         let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
-        Real { ship: Ship::at(tools, ""), cargo_lock: home.join(".cargo/prw-test.lock") }
+        Real { ship: Ship::at(tools, ""), cargo_lock: home.join(".cargo/prw-test.lock"), check: cargo_run }
     }
 
     pub(crate) fn tree(&self) -> PathBuf {
@@ -225,14 +227,15 @@ impl LandWorld for Real {
 
     /// Two runs, one log: all but the window; then the window's cargo tests, under the cargo lock
     fn check(&mut self, log: &str) -> bool {
-        let (log, dir) = (Path::new(log), self.in_tree());
+        let (log, dir, make) = (Path::new(log), self.in_tree(), self.check);
         let mut run = |parts: &[String], to: &Path, append: bool| {
             let _ = to.parent().map(fs::create_dir_all);
             let out = if append { fs::OpenOptions::new().create(true).append(true).open(to) } else { fs::File::create(to) };
             let Ok((out, err)) = out.and_then(|out| Ok((out.try_clone()?, out))) else { return -1 };
-            let mut check = Command::new(dir.join("devboard/check.sh"));
-            check.arg("--no-update").args(parts).current_dir(&dir).stdin(Stdio::null()).stdout(out).stderr(err);
+            let mut check = make(&dir); // the tree's own check, built first: a build that fails says so in the log
+            check.args(["check", "--no-update"]).args(parts).current_dir(&dir).stdin(Stdio::null()).stdout(out).stderr(err);
             own_env(&mut check);
+            check.env("PR_WATCH_TOOLS", &dir); // the tree's program checks the tree, wherever cargo puts its target folder
             check.status().ok().and_then(|status| status.code()).unwrap_or(-1)
         };
         let mut flakes: Vec<String> = vec![];

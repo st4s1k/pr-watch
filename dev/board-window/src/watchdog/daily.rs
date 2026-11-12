@@ -8,10 +8,12 @@ use super::trouble::CUT;
 use super::WatchWorld;
 pub use crate::cmds::docsweep::sweep::{DAY, DOCS_SWEEP};
 pub use crate::cmds::groomcheck::SWEEP;
+use crate::bundle::run_line;
 use crate::devchat::NAME as DEV;
 use crate::ship::release::next_version;
 use crate::ship::World as Ship;
 use regex::Regex;
+use std::path::Path;
 
 const CUT_TRIED: &str = ".watchdog-cut"; // when it last started a cut: not again within the hour
 pub const GAP: i64 = 3600; // seconds: the watchdog cuts what is left once the newest tag is this old
@@ -37,14 +39,14 @@ fn tried(w: &mut dyn WatchWorld, name: &str) -> i64 {
     w.read(name).trim().parse().unwrap_or(0)
 }
 
-/// The cut of what pushes left unreleased, when it is due: `run-queue.sh release` in its own session
+/// The cut of what pushes left unreleased, when it is due: `prw-dev run release` in its own session
 pub fn cut_left(w: &mut dyn WatchWorld) {
     let now = w.seconds();
     if w.has(CUT) || !cut_due(now, w.tag_at(), w.unreleased()) || now - tried(w, CUT_TRIED) < GAP {
         return; // a cut that released nothing is not tried every minute
     }
     w.write(CUT_TRIED, &format!("{now}\n"));
-    w.start(CUT, &format!("LANE= {}/run-queue.sh release", w.tools()));
+    w.start(CUT, &format!("LANE= {} release", run_line(Path::new(&w.tools()))));
     w.say("watchdog: unreleased commits on main: release cut");
 }
 
@@ -55,7 +57,7 @@ fn daily(w: &mut dyn WatchWorld, session: &str, file: &str, command: &str) {
         return;
     }
     w.write(file, &format!("{now}\n"));
-    w.start(session, &format!("LANE=refactor {}/run-queue.sh {command}", w.tools()));
+    w.start(session, &format!("LANE=refactor {} {command}", run_line(Path::new(&w.tools()))));
 }
 
 /// The three systems' daily run, with the Refactor lane's tag in queue.log. The copy's run takes up to an hour when a machine is off
@@ -70,7 +72,7 @@ pub fn finder_due(w: &mut dyn WatchWorld) {
 
 /// The look at the queue groom: the code check's tick (it looks at most hourly and when the queue changed, moves freed items
 /// back and starts a down runner whose lane holds an item). Any move or start is told to the dev chat once. When it says a
-/// model sweep is due, `run-queue.sh groom sweep` starts, unless one runs or the sessions are held
+/// model sweep is due, `prw-dev run groom sweep` starts, unless one runs or the sessions are held
 pub fn groom_look(w: &mut dyn WatchWorld) {
     let said = w.groom_tick();
     let moved = Regex::new(r"^groom (moved|started|could not): ").expect("a fixed pattern");
@@ -80,7 +82,7 @@ pub fn groom_look(w: &mut dyn WatchWorld) {
     }
     let due = said.lines().find_map(|line| line.strip_prefix("sweep due: ").filter(|kind| matches!(*kind, "daily" | "weekly" | "refill")));
     let Some(kind) = due.filter(|_| !w.has(SWEEP) && !w.held()) else { return };
-    w.start(SWEEP, &format!("{}/run-queue.sh groom sweep", w.tools()));
+    w.start(SWEEP, &format!("{} groom sweep", run_line(Path::new(&w.tools()))));
     w.say(&format!("watchdog: groom: a {kind} sweep is due, started"));
 }
 
@@ -89,7 +91,7 @@ pub fn docs_look(w: &mut dyn WatchWorld) -> bool {
     if w.has(DOCS_SWEEP) || w.held() || w.swept_ago().unwrap_or(DAY) < DAY {
         return false;
     }
-    w.start(DOCS_SWEEP, &format!("{}/run-queue.sh docsweep run", w.tools()));
+    w.start(DOCS_SWEEP, &format!("{} docsweep run", run_line(Path::new(&w.tools()))));
     w.say(&format!("watchdog: started {DOCS_SWEEP}"));
     true
 }

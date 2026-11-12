@@ -435,7 +435,7 @@ fn start_runs_one_tmux_session_and_none_beside_it() {
     let mut said: Vec<String> = vec![];
     let idle = Panes { runs: false, started: RefCell::new(vec![]) };
     assert_eq!(start(Path::new("/t"), &idle, &mut |line| said.push(line.into())), "started pr-watch-docs-sweep");
-    assert_eq!(*idle.started.borrow(), [("pr-watch-docs-sweep".to_string(), "/t/run-queue.sh docsweep run --now".to_string())]);
+    assert_eq!(*idle.started.borrow(), [("pr-watch-docs-sweep".to_string(), "/t/board-window/target/release/prw-dev run docsweep run --now".to_string())]);
     assert_eq!(said, ["watchdog: started pr-watch-docs-sweep"]);
 
     let busy = Panes { runs: true, started: RefCell::new(vec![]) };

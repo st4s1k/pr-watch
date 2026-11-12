@@ -1,12 +1,12 @@
 // What a press runs, on a thread of its own so the window never waits: one of the commands moved into Rust (cmds/) runs
-// in this process; any other is `bash <tools>/run-queue.sh <args>` (PRW_BY=board, so queue.log says a press from the
+// in this process; any other is the program's own part, `prw-dev run <args>` (PRW_BY=board, so queue.log says a press from the
 // board). A press that fails comes back as a line in Notifications. Tests use the Recorder in place of the shell.
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// What a press runs: run-queue.sh calls one after the other (each the words after run-queue.sh), stopped at the first
+/// What a press runs: commands one after the other (each the words after `prw-dev run`), stopped at the first
 /// that fails; none: the press only changes the view. A call of the one word ELSE parts them: the calls after it run only
 /// when the ones before it failed
 pub type Cmd = Vec<Vec<String>>;
@@ -48,12 +48,12 @@ pub fn now_iso() -> String {
         .unwrap_or_default()
 }
 
-/// Runs one run-queue.sh command: what it printed, or why it failed
+/// Runs one command (the words after `prw-dev run`): what it printed, or why it failed
 pub trait Runner: Send + Sync {
     fn run(&self, args: &[String]) -> Result<String, String>;
 }
 
-/// The real one: a moved command in Rust, else run-queue.sh in the tools folder
+/// The real one: a moved command in this process, else the program's own part in the tools folder
 pub struct Shell {
     pub tools: PathBuf,
 }
@@ -63,8 +63,7 @@ impl Runner for Shell {
         if let Some(answer) = crate::cmds::run(&self.tools, args, true) {
             return answer;
         }
-        let out = Command::new("bash")
-            .arg(self.tools.join("run-queue.sh"))
+        let out = crate::bundle::part(&self.tools)
             .args(args)
             .current_dir(&self.tools)
             .env("PRW_BY", "board")

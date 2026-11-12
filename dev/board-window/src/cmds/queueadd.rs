@@ -2,7 +2,8 @@
 // queue item in its queue folder at the place the queue rule gives it, a pair dev/queue/<lane>/<id>.json + dev/queue/items/<id>.md,
 // committed and pushed on the `queue` branch (main never moves). It needs the size tag, gets a Queued line, and an item with its title
 // already there is refused. With no --lane the item's own kind says: a bug goes to bugs, the rest to app; --lane tests: the tests
-// runner's queue; --lane refactor: the Refactor lane's (kind refactor, a Gain: line with a number; --force passes both). An item is
+// runner's queue; --lane refactor: the Refactor lane's (kind refactor, a Gain: line with a number; --force passes both). A behaviour or feature item names the DECISIONS line it carries out:
+// `Follows: DECISIONS <commit or quoted entry title>`; --force passes it. An item is
 // about 10 lines: what you'll see first, then the smallest build; an XL is split into parts, each its own item (the maintainer,
 // 2026-10-22).
 // After the add is saved, the fold question (queuepropose.rs) asks one short session whether the new item folds with queued items that
@@ -10,7 +11,7 @@
 // session (QUEUE_NO_FOLD) ask nobody.
 use super::files::with_lock;
 use super::queuepropose;
-use crate::queue::checks::{cut, has_gain, has_queued, place_line, py_repr, tag_of, title, trimmed, unbulleted, unconfirmed, unreadable, with_record};
+use crate::queue::checks::{cut, decisions_has_title, follows_of, is_sha, needs_follows, has_gain, has_queued, place_line, py_repr, tag_of, title, trimmed, unbulleted, unconfirmed, unreadable, with_record};
 use crate::queue::scrub::{said as scrubbed, scrub, strings_pattern};
 use crate::queue::text::no_dots;
 use crate::queue::{now, Queue};
@@ -19,7 +20,7 @@ use std::io::Write;
 use std::path::Path;
 
 pub const ARGS: &str = "<name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|refactor]";
-pub const HELP: &str = "a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs the size tag, gets a Queued line; an item with its title already there is refused. No --lane: a bug goes to bugs, the rest to app. Then the fold question: queue-propose asks a session whether it folds with queued items.";
+pub const HELP: &str = "a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs the size tag, gets a Queued line; an item with its title already there is refused. An item that is no bug or refactor needs a line `Follows: DECISIONS <commit or quoted entry title>` that DECISIONS.md holds (--force passes it). No --lane: a bug goes to bugs, the rest to app. Then the fold question: queue-propose asks a session whether it folds with queued items.";
 
 /// What a call said and how it ended; `added`: the lane and id of the pair written
 #[derive(Default)]
@@ -86,6 +87,13 @@ pub fn add_on(q: &Queue, args: &[String]) -> Said {
     }
     if !force && unconfirmed(&text) {
         return told.fail(1, "not queued: a visible or behavioural item needs the maintainer's yes first: show a mockup or three lines of what they will see, then add a line Confirmed: \"<their words>\" (memory: queuing; --force for a fix with no choice in it)");
+    }
+    let follows = follows_of(&text);
+    if !force && needs_follows(&text) {
+        let decisions = std::fs::read_to_string(q.repo.join("DECISIONS.md")).unwrap_or_default();
+        if !follows.as_ref().is_some_and(|f| match f.split_whitespace().next() { Some(sha) if is_sha(sha) => q.touched_decisions(sha), _ => decisions_has_title(&decisions, f) }) {
+            return told.fail(1, "not queued: name the DECISIONS line this item carries out; a new rule gets its DECISIONS line first. Add a line Follows: DECISIONS <commit or quoted entry title> (--force for a fix with no choice in it)");
+        }
     }
     let lane = lane_of(flag, &text);
     if lane == "refactor" && !force {

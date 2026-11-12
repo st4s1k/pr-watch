@@ -203,7 +203,7 @@ pub fn look_once(w: &mut dyn WatchWorld) -> bool {
         let k = look_at(w, &l, &now);
         let running = w.has(l.tmux);
         if !running && l.runner && w.running(HAND) {
-            continue; // a push, a ship, a fix or a park by hand: after it
+            continue; // a push, a fix or a park by hand: after it
         }
         let was_up = up.iter().any(|name| name == l.tmux);
         up.retain(|name| name != l.tmux || running);

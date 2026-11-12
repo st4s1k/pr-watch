@@ -61,7 +61,7 @@ fn hooks_replace_ours_in_place_keep_yours_and_change_nothing_again() {
             "Stop": [{"hooks": [{"type": "command", "command": format!("SETTLE_SENT=/x {old}/board-window/target/release/prw-dev settle stop {old}"), "timeout": 10}]}],
             "SessionStart": [{"matcher": "clear", "hooks": [{"type": "command", "command": format!("{old}/run-queue.sh resume-after-clear"), "timeout": 10}]}],
         },
-        "permissions": {"allow": [format!("Bash({t}/run-queue.sh:*)")]},
+        "permissions": {"allow": ["Bash(git status:*)"]},
     });
     write(&file, &serde_json::to_string_pretty(&before).unwrap());
     let ran = setup(&top, &repo, "hooks", &[]);
@@ -78,7 +78,7 @@ fn hooks_replace_ours_in_place_keep_yours_and_change_nothing_again() {
     assert_eq!(settings["hooks"]["SubagentStop"], json!([{"hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/prw-dev run target-sweep drop --hook"), "timeout": 60}]}])); // an agent worktree's target/ goes
     assert_eq!(settings["enabledPlugins"], json!({"settle-mod@pr-watch-tools": true}));
     assert_eq!(settings["extraKnownMarketplaces"]["pr-watch-tools"], json!({"source": {"source": "directory", "path": t}}));
-    assert_eq!(settings["permissions"]["allow"], json!([format!("Bash({t}/run-queue.sh:*)"), format!("Edit({t}/**)"), format!("Bash({t}/board-window/target/release/prw-dev:*)")])); // both rules: sessions still name the forwarder
+    assert_eq!(settings["permissions"]["allow"], json!(["Bash(git status:*)".to_string(), format!("Edit({t}/**)"), format!("Bash({t}/board-window/target/release/prw-dev:*)")])); // yours kept, then the two rules: the tools' files and the program
     let bytes = read(&file);
     let again = setup(&top, &repo, "hooks", &[]);
     assert_eq!(again.status.code(), Some(0), "{}", said(&again));

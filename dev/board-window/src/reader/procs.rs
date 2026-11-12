@@ -121,10 +121,12 @@ pub fn under(table: &[Proc], roots: Vec<String>) -> HashSet<String> {
     found
 }
 
-/// Whether a process's command is the part `name` of the runner: the program's own line, or the old forwarder's, which a
-/// pane started before the move still shows
+/// Whether a process's command is the part `name` of the runner: the program's own line, `<path>/prw-dev run <name>`. A line
+/// that only holds those words is none: the tmux server's first command, caffeinate's, a session's prompt
 pub fn runs(command: &str, name: &str) -> bool {
-    command.contains(&format!("prw-dev run {name}")) || command.contains(&format!("run-queue.sh {name}"))
+    let mut words = command.split(' ');
+    let program = words.next().unwrap_or_default();
+    (program == "prw-dev" || program.ends_with("/prw-dev")) && words.next() == Some("run") && words.next() == Some(name)
 }
 
 /// Whether `pid` runs under the tests job (`prw-dev run tests`), not under an item's own check

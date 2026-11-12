@@ -16,7 +16,7 @@ use std::path::PathBuf;
 pub type Flights = Vec<(&'static str, Result<InFlight, String>)>;
 
 /// The feature runner's loop (pane 200) and the bug runner's (pane 300)
-pub const LOOPS: &str = "  200     1    10:00 /bin/bash /x/run-queue.sh loop\n  300     1    10:00 /bin/bash /x/run-queue.sh loop\n";
+pub const LOOPS: &str = "  200     1    10:00 /x/board-window/target/release/prw-dev run loop\n  300     1    10:00 /x/board-window/target/release/prw-dev run loop\n";
 
 pub struct Lanes {
     pub t: Tools,

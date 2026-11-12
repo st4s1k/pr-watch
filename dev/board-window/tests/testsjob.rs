@@ -15,7 +15,7 @@ use serde_json::json;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-const JOB: &str = "  400     1    10:00 /bin/bash /x/run-queue.sh tests\n";
+const JOB: &str = "  400     1    10:00 /x/board-window/target/release/prw-dev run tests\n";
 
 /// The job from the file `state` (none: no file), the log lines (the times are minutes of 2026-10-30) and these processes
 fn job(t: &Tools, state: Option<&str>, log: &[&str], ps: &str) -> Result<TestsJob, String> {

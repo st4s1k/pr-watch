@@ -29,7 +29,7 @@
 // down), originlock.rs the build lock, and the overlay the time of the header (part 13). Later parts take the rest until the
 // window starts no node (done, part 15). moment.rs is the moment a read is made at: the clock, the process table, the tmux
 // panes and the paths of the files a check of a state names; a test reads a saved state folder at a made-up time with it.
-// progress/ prints the same read as /progress's lines and, with --json, the names the runner's gate reads.
+// progress/ prints the same read as /progress's lines and, with --json, the names the health check and the error watch read.
 pub mod building;
 pub mod buildcosts;
 pub mod buildspan;

@@ -17,7 +17,7 @@ use common::{Lanes, Tools, LOOPS};
 use jiff::Timestamp;
 use serde_json::json;
 
-const ONLY_QUEUE: &str = "  200     1    10:00 /bin/bash /x/run-queue.sh loop\n";
+const ONLY_QUEUE: &str = "  200     1    10:00 /x/board-window/target/release/prw-dev run loop\n";
 
 fn dog(running: bool, full: Vec<Full>) -> Watchdog {
     Watchdog { running: Ok(running), doctors: 0, full, each: vec![], last: String::new() }

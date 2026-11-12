@@ -163,7 +163,7 @@ fn an_item_built_in_parts_reads_its_part_and_its_total() {
 /// A VIP mark on the item in flight (found by its id, not its title) makes its flight VIP: under its part title, and for builder 2
 #[test]
 fn an_item_marked_vip_is_vip_in_flight_under_its_part_title_and_as_builder_2s() {
-    let mut w = Lanes::new("vip", &format!("{LOOPS}  201   200     9:00 claude -p go\n  600     1    10:00 /bin/bash /x/run-queue.sh loop\n  601   600     9:00 claude -p go\n"));
+    let mut w = Lanes::new("vip", &format!("{LOOPS}  201   200     9:00 claude -p go\n  600     1    10:00 /x/board-window/target/release/prw-dev run loop\n  601   600     9:00 claude -p go\n"));
     w.panes.push(("pr-watch-refactor-2".into(), "600".into()));
     let title = "One look across the app: each section one surface.";
     w.t.item("app", "one-look", json!({"title": title, "size": "L"}));
@@ -216,7 +216,7 @@ fn what_a_build_cost_comes_from_its_own_session_or_the_finished_build_of_its_lan
 
 #[test]
 fn a_tests_lane_push_goes_out_with_the_next_release() {
-    let mut w = Lanes::new("later", &format!("{LOOPS}  350     1    10:00 /bin/bash /x/run-queue.sh loop\n"));
+    let mut w = Lanes::new("later", &format!("{LOOPS}  350     1    10:00 /x/board-window/target/release/prw-dev run loop\n"));
     commit_files(&w.t, "First", &[("a.txt", "x"), ("CHANGELOG.md", CHANGELOG)]);
     tag_head(&w.t, "v1.2.3");
     let sha = commit_files(&w.t, "Fix a test. More", &[("b.txt", "y")]);
@@ -271,7 +271,7 @@ fn a_runner_that_could_not_be_read_has_no_in_flight_of_its_own() {
 
 #[test]
 fn a_pushed_item_waiting_for_its_release_gives_the_flight_to_the_next_item_the_lane_builds() {
-    let mut w = Lanes::new("next", &format!("{LOOPS}  350     1    10:00 /bin/bash /x/run-queue.sh loop\n  351   350  0:20 claude -p go\n"));
+    let mut w = Lanes::new("next", &format!("{LOOPS}  350     1    10:00 /x/board-window/target/release/prw-dev run loop\n  351   350  0:20 claude -p go\n"));
     commit_files(&w.t, "First", &[("a.txt", "x"), ("CHANGELOG.md", CHANGELOG)]);
     tag_head(&w.t, "v1.2.3");
     let sha = commit_files(&w.t, "Fix a test. More", &[("b.txt", "y")]);

@@ -142,10 +142,10 @@ pub fn pre_push(stdin: &str) -> i32 {
     0
 }
 
-/// The parts a pulled commit asks to run: the words after "Live after dev/setup.sh" at a line's start, up to the first word
+/// The parts a pulled commit asks to run: the words after "Live after prw-dev run setup" at a line's start, up to the first word
 /// that is no part name or ends a sentence ("board githooks. Until it runs..." gives board and githooks)
 fn live_after_parts(message: &str) -> Vec<String> {
-    const MARK: &str = "Live after dev/setup.sh ";
+    const MARK: &str = "Live after prw-dev run setup ";
     let mut parts: Vec<String> = Vec::new();
     for rest in message.lines().filter_map(|l| l.strip_prefix(MARK)) {
         for word in rest.split_whitespace() {
@@ -170,7 +170,7 @@ fn git_out(args: &[&str]) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-/// post-merge: the "Live after dev/setup.sh <parts>" lines of the commits ORIG_HEAD..HEAD start `prw-dev run live-after <sha>
+/// post-merge: the "Live after prw-dev run setup <parts>" lines of the commits ORIG_HEAD..HEAD start `prw-dev run live-after <sha>
 /// <parts>` of the main checkout, detached (the merge does not wait), its output appended to dev/state/live-after.log. A pull
 /// that names no part but changed dev/board-window starts it too, with no part: the program is built, so a tmux line or a
 /// hook that names it runs main's code. core.hooksPath is shared by every worktree, so a worktree (its git dir is not the
@@ -311,10 +311,10 @@ mod tests {
 
     #[test]
     fn the_parts_come_from_the_live_after_lines_in_order_without_repeats() {
-        let real = "Part 1.\n\nLive after dev/setup.sh board githooks. Until it runs, git finds no hook.\n";
+        let real = "Part 1.\n\nLive after prw-dev run setup board githooks. Until it runs, git finds no hook.\n";
         assert_eq!(live_after_parts(real), ["board", "githooks"]);
-        assert_eq!(live_after_parts("x\nLive after dev/setup.sh githooks board\nLive after dev/setup.sh board memory"), ["githooks", "board", "memory"]);
-        assert_eq!(live_after_parts("Live after dev/setup.sh hooks, then more"), ["hooks"]);
-        assert!(live_after_parts("Live after nothing\nlive after dev/setup.sh board\n  see Live after dev/setup.sh x").is_empty());
+        assert_eq!(live_after_parts("x\nLive after prw-dev run setup githooks board\nLive after prw-dev run setup board memory"), ["githooks", "board", "memory"]);
+        assert_eq!(live_after_parts("Live after prw-dev run setup hooks, then more"), ["hooks"]);
+        assert!(live_after_parts("Live after nothing\nlive after prw-dev run setup board\n  see Live after prw-dev run setup x").is_empty());
     }
 }

@@ -14,7 +14,7 @@ use jiff::Timestamp;
 use serde_json::json;
 
 /// The feature runner's loop (pane 200) and the bug runner's (pane 300)
-const BOTH: &str = "  200     1    10:00 /bin/bash /x/run-queue.sh loop\n  300     1    10:00 /bin/bash /x/run-queue.sh loop\n";
+const BOTH: &str = "  200     1    10:00 /x/board-window/target/release/prw-dev run loop\n  300     1    10:00 /x/board-window/target/release/prw-dev run loop\n";
 
 fn session(lane: &str, label: &str, pid: &str, minutes: u64) -> RunnerSession {
     RunnerSession { label: label.into(), pid: pid.into(), minutes, lane: lane.into(), cost: Ok(Cost::Units(0.59)), runs_on: Err("not read".into()), step: String::new(), step_words: String::new(), step_at: None }
@@ -169,7 +169,7 @@ fn a_stop_file_reads_stopping() {
     let t = Tools::new("stopfile");
     t.file("state/holds.json", &json!({"stopped": {"bugs": {"at": "2026-10-30 09:00", "why": ""}}}).to_string());
     t.file("state/STOP-refactor", "");
-    let mut case = Case::new(&format!("{BOTH}  500     1    10:00 /bin/bash /x/run-queue.sh loop\n"));
+    let mut case = Case::new(&format!("{BOTH}  500     1    10:00 /x/board-window/target/release/prw-dev run loop\n"));
     case.panes.push(("pr-watch-refactor".into(), "500".into()));
     case.held = holds::read(&mut Kept::default(), &t.path().join("state"));
     assert_eq!(case.held.stops.keys().collect::<Vec<_>>(), ["bugs", "refactor"], "holds.json by id, the old STOP-<state> file too");
@@ -182,7 +182,7 @@ fn a_stop_file_reads_stopping() {
 fn a_planned_restart_reads_restarting() {
     let t = Tools::new("restart");
     t.file("state/.restart-pr-watch-bugs", "");
-    let mut case = Case::new("  200     1    10:00 /bin/bash /x/run-queue.sh loop\n");
+    let mut case = Case::new("  200     1    10:00 /x/board-window/target/release/prw-dev run loop\n");
     case.now = Timestamp::now(); // the mark is a file just written: younger than 3 h
     let all = case.read(&t, &["2026-10-30 09:00 [bugs] start: x"]);
     let bugs = of(&all, "bugs");
@@ -264,7 +264,7 @@ fn a_shipping_commit_git_cannot_find_makes_that_runner_red() {
 #[test]
 fn the_tools_runner_builds_by_its_record_and_waits_idle() {
     let t = Tools::new("tools");
-    let case = Case::new("  400     1    10:00 /bin/bash /x/run-queue.sh loop\n");
+    let case = Case::new("  400     1    10:00 /x/board-window/target/release/prw-dev run loop\n");
     let log = ["2026-10-30 09:00 [tools] started: the tools runner"];
     let state = |record: serde_json::Value| {
         t.file("state/tools-flight.json", &record.to_string());
@@ -290,9 +290,9 @@ fn the_tools_runner_builds_by_its_record_and_waits_idle() {
 fn a_loop_in_another_runners_pane_is_not_the_tools_runners() {
     let t = Tools::new("tools-pane");
     let log = ["2026-10-30 09:00 [tools] started: the tools runner"];
-    let bugs = Case::new("  300     1    10:00 /bin/bash /x/run-queue.sh loop\n"); // the bug runner's loop alone
+    let bugs = Case::new("  300     1    10:00 /x/board-window/target/release/prw-dev run loop\n"); // the bug runner's loop alone
     assert!(!of(&bugs.read(&t, &log), "tools").running, "a loop under the bugs pane is the bug runner's");
-    let tools = Case::new("  400     1    10:00 /bin/bash /x/run-queue.sh loop\n"); // the tools runner's loop alone
+    let tools = Case::new("  400     1    10:00 /x/board-window/target/release/prw-dev run loop\n"); // the tools runner's loop alone
     let all = tools.read(&t, &log);
     assert!(of(&all, "tools").running);
     assert!(!of(&all, "queue").running, "the tools runner's loop is not the feature runner's");
@@ -301,7 +301,7 @@ fn a_loop_in_another_runners_pane_is_not_the_tools_runners() {
 #[test]
 fn the_second_refactor_builder_builds_on_its_own() {
     let t = Tools::new("refactor2");
-    let mut case = Case::new(&format!("{BOTH}  600     1    10:00 /bin/bash /x/run-queue.sh loop\n  601   600     9:00 claude -p go\n"));
+    let mut case = Case::new(&format!("{BOTH}  600     1    10:00 /x/board-window/target/release/prw-dev run loop\n  601   600     9:00 claude -p go\n"));
     case.panes.push(("pr-watch-refactor-2".into(), "600".into()));
     case.people.runner = vec![session("refactor2", "build", "601", 9)];
     let all = case.read(&t, &["2026-10-30 10:00 [refactor 2] start: Second item"]);

@@ -41,6 +41,7 @@ pub struct Head<'a> {
     pub facts: Vec<Fact>,
     pub icon: Option<Icon>, // a mark before the title (a lane's)
     pub tree: bool,         // the body sits one step in, a guide line down its left (a lane's)
+    pub nested: bool,       // the section sits inside a tree: its line over it stays in the tree's content cell (a lane's)
     pub pinned: bool,       // this row is the copy kept at the top of the window, not the header itself
 }
 
@@ -55,6 +56,7 @@ impl<'a> Head<'a> {
             facts: vec![],
             icon: None,
             tree: false,
+            nested: false,
             pinned: false,
         }
     }
@@ -71,6 +73,11 @@ impl<'a> Head<'a> {
 
     pub fn tree(mut self, on: bool) -> Self {
         self.tree = on;
+        self
+    }
+
+    pub fn nested(mut self) -> Self {
+        self.nested = true;
         self
     }
 
@@ -183,21 +190,15 @@ pub(crate) fn header(
     (open, openness, rect)
 }
 
-/// A hairline across the board, out to the window's edge on both sides: it separates two sections. Inside a tree it
-/// starts at the tree's guide line, out to the right edge
+/// A hairline across the board, out to the window's edge on both sides: it separates two sections
 pub fn line(ui: &mut Ui) {
-    if let Some(x) = crate::tree::guide(ui) {
-        let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
-        let right = rect.right() + f32::from(SIDE);
-        let stroke = ui.visuals().widgets.noninteractive.bg_stroke;
-        ui.painter().hline(x..=right, rect.center().y, stroke);
-        return;
-    }
-    ui.add(
-        egui::Separator::default()
-            .spacing(1.0)
-            .grow(f32::from(SIDE)),
-    );
+    ui.add(egui::Separator::default().spacing(1.0).grow(f32::from(SIDE)));
+}
+
+/// A hairline across its own cell only, for a section inside a tree: it never crosses into the tree's guide column
+/// (the maintainer, 2026-11-13)
+fn cell_line(ui: &mut Ui) {
+    ui.add(egui::Separator::default().spacing(1.0));
 }
 
 /// A hairline between two parts of a card or two blocks of a body, with a little air about it
@@ -216,7 +217,11 @@ pub fn section(
     body: impl FnOnce(&mut Ui, &mut Board),
 ) {
     if !first {
-        line(ui);
+        if head.nested {
+            cell_line(ui);
+        } else {
+            line(ui);
+        }
     }
     let mut content = Rect::NOTHING;
     let card = ui.scope(|ui| {

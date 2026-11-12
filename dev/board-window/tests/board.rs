@@ -14,7 +14,7 @@ use egui_kittest::Harness;
 
 mod common;
 use common::{next, saved};
-use common::{board, card, click, click_in, fold, hover, picture, running, settle, tall, wait_for, WIDE};
+use common::{board, card, click, click_in, painted, fold, hover, picture, running, settle, tall, wait_for, WIDE};
 use prw_dev::Recorder;
 use std::time::Duration;
 
@@ -140,6 +140,40 @@ fn all_open(mode: &str) -> Harness<'static, Board> {
     }
     tall(&mut h);
     h
+}
+
+/// No section line touches or crosses a tree's guide line (the maintainer, 2026-11-13: nested content, its lines
+/// included, stays in the content cell): at the Queues level and at a lane's, each line inside starts right of the guide,
+/// and the line above a nested lane starts at the lane's chevron
+#[test]
+fn no_line_inside_a_tree_touches_its_guide_line() {
+    let h = board(WIDE);
+    let (_, lines) = painted(&h);
+    for title in ["Queues", "Tests"] {
+        let gx = h.get_by_label(&format!("fold {title}")).rect().min.x + 8.0;
+        let guide = lines
+            .iter()
+            .find(|(p, w)| *w == 1.0 && p[0].x == p[1].x && (p[0].x - gx).abs() < 0.5 && p[0].y < p[1].y)
+            .unwrap_or_else(|| panic!("no guide line under {title}"))
+            .0;
+        let inside: Vec<_> = lines
+            .iter()
+            .filter(|(p, _)| p[0].y == p[1].y && p[0].y > guide[0].y && p[0].y < guide[1].y)
+            .collect();
+        assert!(!inside.is_empty(), "no line inside {title}");
+        for (p, _) in inside {
+            let left = p[0].x.min(p[1].x);
+            assert!(left > gx + 0.5, "a line at y {} starts at {left}, on {title}'s guide line at {gx}", p[0].y);
+        }
+    }
+    let tests = card(&h, "TESTS").frame;
+    let chevron = h.get_by_label("fold Tests").rect().min.x;
+    let above = lines
+        .iter()
+        .find(|(p, _)| p[0].y == p[1].y && p[0].y < tests.min.y && p[0].y > tests.min.y - 4.0)
+        .expect("no line above Tests")
+        .0;
+    assert!(above[0].x.min(above[1].x) >= chevron - 0.5, "the line above Tests starts left of its chevron at {chevron}");
 }
 
 #[test]

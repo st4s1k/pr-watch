@@ -1,10 +1,11 @@
 //! A question for others as its decider reads it: the short form to paste anywhere (`text`) and the whole one for Jira
 //! (`jira`, its plain text Jira's wiki markup), each as rich text (`html`) and `plain`. Each follows the parts' order,
 //! each choice on its own line and "Something else" last. The page's Copy and Copy for Jira put them on the clipboard.
+//! Only the short form marks its code names (`codenames`), so Slack shows them as code.
 use prw_core::html::escape as esc;
 use serde_json::{json, Value};
 
-use crate::words;
+use crate::{codenames, words};
 
 const ELSE: &str = "Something else";
 const NOTHING: &str = "Nothing: built as the ticket says.";
@@ -61,8 +62,8 @@ impl<'a> Parts<'a> {
         format!("{}, {}", self.get("pick"), self.get("pickWhy"))
     }
 
-    /// The rules as list items, each a link to where it was read.
-    fn items(&self) -> String {
+    /// The rules as list items, each a link to where it was read, what it says written by `says`.
+    fn items(&self, says: fn(&str) -> String) -> String {
         self.rules
             .iter()
             .map(|rule| {
@@ -70,7 +71,7 @@ impl<'a> Parts<'a> {
                     "<li><a href=\"{}\">{}</a>: {}</li>",
                     esc(rule.link),
                     esc(rule.name),
-                    esc(rule.says)
+                    says(rule.says)
                 )
             })
             .collect()
@@ -78,34 +79,35 @@ impl<'a> Parts<'a> {
 }
 
 fn short(parts: &Parts) -> Value {
+    let (mark, rich) = (codenames::plain, codenames::html);
     let rules = parts
         .rules
         .iter()
-        .map(|rule| format!("- {} ({}): {}", rule.name, rule.link, rule.says));
+        .map(|rule| format!("- {} ({}): {}", rule.name, rule.link, mark(rule.says)));
     let mut plain = vec![
-        format!("{}: {}", parts.key, parts.get("title")),
-        parts.get("why").into(),
-        parts.get("case").into(),
+        format!("{}: {}", parts.key, mark(parts.get("title"))),
+        mark(parts.get("why")),
+        mark(parts.get("case")),
     ];
     plain.extend(rules);
-    plain.push(format!("Today: {}", parts.get("today")));
+    plain.push(format!("Today: {}", mark(parts.get("today"))));
     plain.extend(["".into(), "Which one?".into()]);
-    plain.extend(parts.choices.iter().cloned());
-    plain.extend(["".into(), format!("My pick is {}", parts.pick())]);
+    plain.extend(parts.choices.iter().map(|choice| mark(choice)));
+    plain.extend(["".into(), format!("My pick is {}", mark(&parts.pick()))]);
     let choices: String = parts
         .choices
         .iter()
-        .map(|choice| format!("{}<br>", esc(choice)))
+        .map(|choice| format!("{}<br>", rich(choice)))
         .collect();
     let html = format!(
         "<b>{}: {}</b><br>{}<br>{}<br><ul>{}</ul>Today: {}<br><br>Which one?<br>{choices}<br>My pick is {}",
         esc(parts.key),
-        esc(parts.get("title")),
-        esc(parts.get("why")),
-        esc(parts.get("case")),
-        parts.items(),
-        esc(parts.get("today")),
-        esc(&parts.pick()),
+        rich(parts.get("title")),
+        rich(parts.get("why")),
+        rich(parts.get("case")),
+        parts.items(rich),
+        rich(parts.get("today")),
+        rich(&parts.pick()),
     );
     json!({"plain": plain.join("\n"), "html": html})
 }
@@ -166,7 +168,7 @@ fn whole(question: &Value, parts: &Parts, site: &str) -> Value {
                         .iter()
                         .map(|rule| format!("* [{}|{}]: {}", rule.name, rule.link, rule.says)),
                 );
-                html.push_str(&format!("<ul>{}</ul>", parts.items()));
+                html.push_str(&format!("<ul>{}</ul>", parts.items(esc)));
             }
         }
     }

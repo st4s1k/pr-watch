@@ -129,7 +129,8 @@ line stays until you press **hide**. A session that puts the work in a PR of its
 that contradicts another, a gap only the architect can close. Each row shows the ticket, **Blocks the build** in amber
 or **Built as the ticket says** in grey, the question, who decides and its age. Open it to see its parts: the case,
 each rule with its link, what the code does today, the choices one per line, the session's pick and what it blocks.
-**Copy** gives the short form, **Copy for Jira** all of it, with bold and links. Paste their answer in the box, as it
+**Copy** gives the short form, its code names marked as code for Slack. **Copy for Jira** gives all of it, with bold
+and links. Paste their answer in the box, as it
 is, with the **Link to where it was decided**: Send refuses an answer with no link, as a decision is cited by its link.
 Until the session has read it, the question stays with *"Decided: sent; the session reads it"* and **Answer again**; once the
 session has said what it read, the question leaves the list (the ticket's chat and history keep it). Only a question that

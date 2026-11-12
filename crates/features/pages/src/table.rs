@@ -285,7 +285,7 @@ pub static SETTINGS: &[Setting] = &[
     model_row!("planning", "Planning a ticket"),
     model_row!("building", "Building a ticket"),
     // Usage
-    switch!("Read my plan's usage", "usage", false, "usage.read", "With your Claude Code login on this Mac, the numbers /usage shows. Read only; nothing is sent anywhere else."),
+    switch!("Read my plan's usage", "usage", false, "usage.read", "With your Claude Code login on this Mac, the numbers /usage shows. Read only; nothing is sent anywhere else. Turning it on with no limit set picks Week 20 % and both stops at 90 %."),
     Setting {
         name: "Your plan's usage",
         section: "usage",
@@ -301,7 +301,7 @@ pub static SETTINGS: &[Setting] = &[
         advanced: false,
         group: "",
         jira: false,
-        help: "PR Watch's own share of your plan. The week's share is spread over the week.",
+        help: "PR Watch's own share of your plan, its budget. The week's is spread over the week, so it starts small and is whole about a day before the reset.",
         parts: &[
             gated(part("5-hour window", "usage.window", Kind::Pick(SHARES)), "usage.read"),
             gated(part("Week", "usage.week", Kind::Pick(SHARES)), "usage.read"),
@@ -325,7 +325,7 @@ pub static SETTINGS: &[Setting] = &[
         advanced: true,
         group: "",
         jira: false,
-        help: "Resume what a stop held back by itself, after this gap.",
+        help: "On: passes stop at the week's budget line and go on once PR Watch's use is the gap under it. The gap is in % of your week.",
         parts: &[
             part("Resume", "usage.resume", Kind::Switch),
             gated(part("Gap", "usage.gap", Kind::Number), "usage.resume"),

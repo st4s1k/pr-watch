@@ -193,6 +193,7 @@ mod settings_screens;
 mod settings_stylesheet;
 mod settings_tools;
 mod settings_undo_key;
+mod settings_usage_ux;
 mod settled;
 mod short_passes;
 mod skills;

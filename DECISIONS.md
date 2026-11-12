@@ -3628,6 +3628,23 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-10-22): a My PRs card has no sentence any more: the title, the step bar, then one "Not ready · N left before
   merge" fold of what is not green, each with who acts (specs/card-redesign.md). A My tickets card: the row's owner line
   first, one click one card, part names as headings, one rounded surface (specs/ticket-redesign.md).
+- **The app's look has one page of rules, read before any mockup or build; a button's look follows its weight
+  (2026-11-12).** The page is `dev/specs/design-system.md`. It is an index of the look entries here, one line a rule,
+  and the mockup agent, ux-check and the runner's prompts read it first. A test holds each rule that code can check.
+  It adds four rules. One: an action sits at the end of the thing it acts on. For a PR that is the opened card's bar,
+  and a folded PR row carries none. A press that undoes another takes its slot, so Resume sits where Stop sat. Two: a
+  card that waits for you opens by itself, and a fold you press stays folded. Three: a button's look follows its
+  weight, on every screen. A view has one main action as a filled box. The lesser ones are plain blue words, danger
+  is red, and a dialog's foot uses boxes with the main one at the right. Four: for a case with no rule, GitHub Primer
+  decides for PR rows and cards, Jira for a ticket's status colours, the Mac's guidelines for the window, the keys
+  and a dialog. The page rules the app. The devboard keeps its own sizes and colours and follows only the behaviour
+  rules. A parts catalogue comes second, on the `/gallery` page, with every part in each of its states.
+  Why: the place of Resume on a stopped PR was argued three ways in one hour, because about 25 look entries sat apart
+  and none said where an action goes or when it is a word or a box. The maintainer, 2026-11-12 13:15: "jacobs law, we
+  need to agree on a design system". One complete system written before any more UI was weighed and dropped for two
+  steps; the maintainer, 14:14: "ok". The split by screen, words on PR cards and boxes on My tickets, was dropped for
+  the rule by weight; the maintainer, 14:31: "your pick". Primer's code was not taken: it needs React and a build.
+  Built by the items `look-guards-rust`, `design-system-page` and the catalogue's item.
 - **Sizes, colours and spacing come only from shared tokens.** In the dashboard and the dev board: CSS variables per
   theme and one type scale: `--size-title` 14, `--size-body` 13, `--size-small` 12.5, and the named sizes tiny, heading,
   sheet, page, big, hero and dot. A component never sets its own font size or grey. Mockups and queued items name the
@@ -6128,6 +6145,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   controls, reminds me of a dialog with buttons [OK] [CANCEL]", "I like b.png B2", "first column consumes a lot of space,
   what if we put it on the same row as the buttons but left most?", then "C, key on the buttons row"
   (dev/mockups/mytickets-start-button/c.png). Finding a ticket by its key is slower: no column of keys to scan.
+  Then (2026-11-12 14:31, design-system): the look of a button follows its weight on every screen. Start stays the
+  green box. The lesser buttons of a My tickets row, Stages and My PRs, become plain blue words, after their picture.
+  Their place and order stay. The rule is "The app's look has one page of rules".
 - **PR Watch is a pet project: keep the process light.** Three rules (2026-10-22). (1) Builds land on main one
   by one, and each Queue or Bugs item is released right after its push. Tests never decide a release: no suite runs
   before a cut; the tests job tests each release beside the builds and queues what fails as test bugs. A tests-runner

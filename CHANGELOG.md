@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Settings › Tickets says when the read from Jira failed
+- **Fixed** In Settings › Tickets, a **Read again** that fails says so in red, and the lists keep the last read.
+  Before, the page showed the old list and its old time as if the read worked. The button locks while it asks.
+- **Fixed** The time of the statuses' read is your Mac's. Before, it was UTC.
+- **Fixed** **Open groups up to** shows once Jira is connected. Before, with no Jira it was a list with one choice.
+- **Changed** The help of **Testing statuses**, **Remind after**, **Start in my session** and **Open groups up to**
+  says what each field does. With no Jira project known yet, the page says why the lists are empty. The page's first
+  line says the ticket switches are in Automation.
+
 ## v1.366.1 · 2026-11-12
 
 ### The words of `prw` are written once in the code, part 4

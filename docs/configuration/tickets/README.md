@@ -1,9 +1,10 @@
 # Settings → Tickets
 
-Your own rules for PR Watch's session on a ticket, the Jira status each point of its work moves the ticket to, the testing statuses, how many sessions work at once, and the
-skill your own session starts with. Back to [Configuration](../README.md) or the [README](../../../README.md).
-Its switches (**Plan**, **Build**, Ask for reviewers, Finish in Jira) are in
-[Automation](../automation/README.md), and **Plan** and **Build** also in the flow at the top of the **My tickets** tab
+The Jira moves, testing statuses and how many sessions work at once. The ticket switches are in Automation.
+Also here: **Open groups up to**, **Remind after**, the skill of **Start in my session** and the tickets folder.
+Back to [Configuration](../README.md) or the [README](../../../README.md).
+They are **Plan**, **Build**, Fully automatic, Ask for reviewers and Finish in Jira ([Automation](../automation/README.md)).
+**Plan** and **Build** are also in the flow at the top of the **My tickets** tab
 ([The dashboard → My tickets](../../using/README.md)).
 
 While **Build** (`tickets.auto_build`) is on, each PR of a story PR Watch builds gets a fix session of its own, named
@@ -67,12 +68,16 @@ your rules file is gone: ~/Notes/coding-rules.md"*, with **Start** to try again.
 Only PR Watch's limits stand above them. Whatever they say, a guard refuses a merge, a push to main or to another
 branch, a write in your own checkout and a write to Jira; a step it refuses is left out.
 
+On the phone the list only shows: change it on the Mac itself. Kept in `<state folder>/instructions/list.json`.
+Each change is a line in `settings.log`, shown in Activity.
+
 ### Jira moves
 
 Four points of a ticket's work, each with the Jira status PR Watch moves the ticket to and **How**. The rows: **Start**
 (the subtask, and its story while it is in To Do), **PR opened**, **Merged**, and **Story done** (the last subtask
 merged, also the PR of a ticket with no story). The statuses are your project's own, read from Jira once a
-day; **Read again** under the rows reads them now. **— (no move)** moves nothing. **How** is **By itself** (PR Watch
+day; **Read again** under the rows reads them now. When that read fails, the page says so in red and the lists
+keep the last read. The time is your Mac's. **— (no move)** moves nothing. **How** is **By itself** (PR Watch
 moves it at the next check) or **Ask me** (the ticket's row on **My tickets** asks first: **Move** or **Not now**).
 The defaults, for a new install only: In Progress, Pending and Closed by itself, Ready to Test asked. A team with no
 Pending picks its own.
@@ -94,14 +99,11 @@ for a subtask with no time. A fix session splits its time over the tickets of th
 
 Key `tickets.jira_moves`, each point `{"status", "how"}` (`start`, `pr`, `merge`, `story`; how `auto` or `ask`).
 
-On the phone the list only shows: change it on the Mac itself. Kept in `<state folder>/instructions/list.json`.
-Each change is a line in `settings.log`, shown in Activity.
-
 ### Open groups up to
 
 `tickets.open_up_to`, default `"Pending"`. In each active sprint on My tickets, the tickets sit in a fold per Jira
 status, in the board's column order. The folds up to this status start open, the rest folded. A fold you press stays so
-until the page reloads.
+until the page reloads. Shown once Jira is connected.
 
 ### Testing statuses
 

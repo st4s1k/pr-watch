@@ -673,3 +673,34 @@ fn generals_name_field_is_shown_first_and_instructions_are_in_claude_code() {
     );
     server.stop();
 }
+
+#[test]
+fn open_groups_up_to_waits_for_jira_and_a_save_without_it_keeps_the_saved_status() {
+    let s = Sandbox::new(PRW);
+    s.config(
+        r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "jira_site": "https://acme.example",
+        "tickets": {"open_up_to": "Ready to Test"}}"#,
+    );
+    world(&s);
+    let server = Server::start(&s, &[]);
+    let tickets = page(&server, "/settings/tickets").body;
+    assert!(
+        !tickets.contains(r#"name="tickets.open_up_to""#),
+        "not drawn until Jira is connected: {tickets}"
+    );
+    let saved = post(
+        &server,
+        "/settings/tickets/save",
+        &[
+            ("tickets.testing_statuses", ""),
+            ("tickets.at_once", "2"),
+            ("tickets.remind_hours", "4"),
+            ("tickets_dir", "~/tickets"),
+        ],
+    );
+    assert_eq!(saved.code, 200, "{}", saved.body);
+    let kept = config(&s);
+    assert_eq!(kept["tickets"]["at_once"], 2, "{kept}");
+    assert_eq!(kept["tickets"]["open_up_to"], "Ready to Test", "{kept}");
+    server.stop();
+}

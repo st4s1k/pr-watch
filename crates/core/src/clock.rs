@@ -48,6 +48,12 @@ pub fn local_minutes(secs: i64) -> u32 {
     u32::try_from(local / 60).unwrap_or(0) % (24 * 60)
 }
 
+/// The local time of day at `secs`, as `09:05`.
+pub fn local_time(secs: i64) -> String {
+    let minutes = local_minutes(secs);
+    format!("{:02}:{:02}", minutes / 60, minutes % 60)
+}
+
 /// The real time that `secs` of the clock's time take: `PRW_TIME_SCALE=120` makes a minute half a second, so a test
 /// of intervals needs no long sleep.
 pub fn real(secs: f64) -> Duration {
@@ -163,6 +169,7 @@ mod tests {
         let noon = parse("2026-11-02T12:30:00Z").unwrap();
         std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "-90");
         assert_eq!(local_minutes(noon), 11 * 60);
+        assert_eq!(local_time(noon), "11:00");
         std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "720");
         assert_eq!(local_minutes(noon), 30);
         std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");

@@ -84,7 +84,7 @@ pub const SECTIONS: [Section; 14] = [
     section!(
         "tickets",
         "Tickets",
-        "The Jira moves, testing statuses and how many sessions work at once.",
+        "The Jira moves, testing statuses and how many sessions work at once. The ticket switches are in Automation.",
         "tickets"
     ),
     section!(

@@ -1,10 +1,10 @@
 //! Settings › Tickets › Jira moves: the statuses of the project, read from Jira and kept. The part loads when the
-//! section opens; Read again asks Jira now.
+//! section opens; Read again asks Jira now. The read's time is the Mac's, and a read that failed is said.
 use axum::extract::State;
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::Router;
-use prw_core::{paths, store};
+use prw_core::{clock, paths, store};
 use serde_json::{json, Value};
 
 use crate::look::Pages;
@@ -16,9 +16,18 @@ pub fn routes() -> Router<Pages> {
         .route("/settings/tickets/statuses/read", post(again))
 }
 
-/// The time of day in a stamp like `2026-11-02T09:00:00Z`; the stamp itself when it has no time.
-fn clock_of(stamp: &str) -> &str {
-    stamp.get(11..16).unwrap_or(stamp)
+/// The Mac's time of day of a stamp like `2026-11-02T09:00:00Z`; the stamp itself when it does not parse.
+fn clock_of(stamp: &str) -> String {
+    clock::parse(stamp).map_or_else(|| stamp.to_string(), clock::local_time)
+}
+
+/// The red line of a read that failed, "" when Jira gave the statuses. `kept`: an earlier read's list is still shown.
+fn refused(why: &str, kept: bool) -> String {
+    match (why.is_empty(), kept) {
+        (true, _) => String::new(),
+        (false, true) => format!("The read from Jira failed: {why}. The lists keep the last read."),
+        (false, false) => format!("The read from Jira failed: {why}."),
+    }
 }
 
 async fn part(pages: &Pages, fresh: bool) -> Response {
@@ -30,8 +39,11 @@ async fn part(pages: &Pages, fresh: bool) -> Response {
     .await
     .unwrap_or_else(|| Err("the read did not finish".into()));
     let data = match read {
-        Ok(found) => json!({"loaded": true, "names": found["names"], "projects": found["projects"],
-            "at": found["at"].as_str().map(clock_of).unwrap_or_default(), "error": ""}),
+        Ok(found) => {
+            let at = found["at"].as_str().map(clock_of).unwrap_or_default();
+            let error = refused(found["failed"].as_str().unwrap_or(""), !at.is_empty());
+            json!({"loaded": true, "names": found["names"], "projects": found["projects"], "at": at, "error": error})
+        }
         Err(why) => json!({"loaded": true, "names": [], "projects": [], "at": "", "error": why}),
     };
     pages.html("tool_statuses.html", json!({"data": data}))

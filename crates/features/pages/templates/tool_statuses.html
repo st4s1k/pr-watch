@@ -2,8 +2,9 @@
 <div id="jira-statuses" class="statuses" data-names="{{ data.names|join('\n') }}">
   {% if data.error %}<div class="err">{{ data.error }}</div>{% endif %}
   {% if data.at %}<span class="meta">Statuses read from Jira, project {{ data.projects|join(", ") }}, at {{ data.at }}.</span>
+  {% elif not data.projects and not data.error %}<span class="meta">PR Watch knows no Jira project yet. The lists fill once My tickets shows a ticket of yours.</span>
   {% else %}<span class="meta">Statuses not read from Jira yet.</span>{% endif %}
-  <button type="button" class="linkbtn" hx-post="/settings/tickets/statuses/read?t={{ token }}" hx-target="#jira-statuses" hx-swap="outerHTML">Read again</button>
+  <button type="button" class="linkbtn" hx-post="/settings/tickets/statuses/read?t={{ token }}" hx-target="#jira-statuses" hx-swap="outerHTML" hx-disabled-elt="this">Read again</button>
 </div>
 {% else %}
 <div id="jira-statuses" class="statuses" hx-get="/settings/tickets/statuses?t={{ token }}" hx-trigger="load" hx-swap="outerHTML"><span class="meta">Reading…</span></div>

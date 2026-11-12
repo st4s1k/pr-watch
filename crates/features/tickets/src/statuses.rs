@@ -113,7 +113,8 @@ pub(crate) fn categories(conn: &Connection) -> serde_json::Map<String, Value> {
     kept(conn)["cats"].as_object().cloned().unwrap_or_default()
 }
 
-/// The part's answer: {"names", "projects", "at", "rows": {point: {"status": a name or "—", "how"}}}.
+/// The part's answer: {"names", "projects", "at", "failed", "rows": {point: {"status": a name or "—", "how"}}}. "failed" is
+/// why this read of Jira failed, or ""; the names are then the last read's, or none for a new site or project.
 pub fn shown(state_dir: &std::path::Path, conn: &mut Connection, fresh: bool) -> Value {
     let found = statuses(state_dir, conn, fresh, clock::now());
     let rows: serde_json::Map<String, Value> = moves::rows(state_dir)
@@ -130,7 +131,8 @@ pub fn shown(state_dir: &std::path::Path, conn: &mut Connection, fresh: bool) ->
         .filter(|at| *at > 0)
         .map_or(String::new(), clock::stamp);
     let names: Vec<String> = serde_json::from_value(found["names"].clone()).unwrap_or_default();
-    json!({"names": columns::in_order(conn, names), "projects": found["projects"], "at": at, "rows": rows})
+    json!({"names": columns::in_order(conn, names), "projects": found["projects"], "at": at,
+        "failed": found["failed"].as_str().unwrap_or(""), "rows": rows})
 }
 
 #[cfg(test)]

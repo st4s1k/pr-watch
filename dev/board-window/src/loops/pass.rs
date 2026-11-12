@@ -67,27 +67,31 @@ pub fn stopped(w: &mut dyn PassWorld, words: &str) -> LoopEnd {
     LoopEnd::Stopped
 }
 
+/// When the wait a gate note names ("11:31", "Thu 14:20") ends: its minute and one more; none when it names no time or an odd one
+pub fn room_end(room: &str, now: &Zoned) -> Option<Zoned> {
+    static ROOM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:(\w+) )?(\d\d):(\d\d)$").expect("a fixed pattern"));
+    const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    let found = ROOM.captures(room)?;
+    let number = |i: usize| found[i].parse::<i8>().unwrap_or(-1);
+    let days = match found.get(1) {
+        Some(day) => {
+            let day = DAYS.iter().position(|name| *name == day.as_str())?;
+            (day as i64 - i64::from(now.weekday().to_sunday_zero_offset()) + 7) % 7
+        }
+        None => 0,
+    };
+    let date = now.date();
+    let at = DateTime::new(date.year(), date.month(), date.day(), number(2), number(3), 0, 0);
+    at.and_then(|at| at.checked_add(Span::new().days(days).minutes(1))).and_then(|at| at.to_zoned(now.time_zone().clone())).ok()
+}
+
 /// The wait before the gate is asked again: until a minute after the room time its note gave (the board's reader/lanes.rs reads
 /// the same notes), never over 30 min, never under one look; no time, or one over 30 min away: 30 min. The maintainer,
 /// 2026-10-20: "room about 11:31" shown at 11:51 while paused: the gate said 11:31, the runner slept to 12:01. The second: when
 /// the wait ends, said as "about 11:32"; "" for the 30 min
 pub fn gate_sleep(room: &str, now: &Zoned) -> (u64, String) {
-    static ROOM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:(\w+) )?(\d\d):(\d\d)$").expect("a fixed pattern"));
-    const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     let half = (GATE_WAIT, String::new());
-    let Some(found) = ROOM.captures(room) else { return half };
-    let number = |i: usize| found[i].parse::<i8>().unwrap_or(-1);
-    let days = match found.get(1) {
-        Some(day) => match DAYS.iter().position(|name| *name == day.as_str()) {
-            Some(day) => (day as i64 - i64::from(now.weekday().to_sunday_zero_offset()) + 7) % 7,
-            None => return half,
-        },
-        None => 0,
-    };
-    let date = now.date();
-    let at = DateTime::new(date.year(), date.month(), date.day(), number(2), number(3), 0, 0);
-    let end = at.and_then(|at| at.checked_add(Span::new().days(days).minutes(1))).and_then(|at| at.to_zoned(now.time_zone().clone()));
-    let Ok(end) = end else { return half };
+    let Some(end) = room_end(room, now) else { return half };
     let seconds = end.timestamp().as_second() - now.timestamp().as_second();
     if seconds > GATE_WAIT as i64 {
         return half;

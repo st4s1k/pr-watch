@@ -362,6 +362,13 @@ bug queue is empty". Before each item the feature runner counts the bug items on
 a ship just before its push is held (the loop: `BugsLook` in `board-window/src/loops/buildpass.rs`; the count, for the
 loop and the ship: `bugs_queued` in `board-window/src/ship/shipworld.rs`). The bug, tests and tools runners never look.
 
+It waits only for the bugs queued at the last release (the maintainer, 2026-11-09 19:41: yes to a list kept at each release):
+their ids are the `freeze` list in `state/lane-bugs.json` (`ship/freeze.rs`), reset at each release to the bugs queued then.
+A cut waits for the same bugs, one `queue.log` line says "release waits for N bugs queued at the last release". Two 3-hour
+rules let it out (2026-11-09 19:45 and 20:01): the usage gate holds the builds for over 3 hours, or holds them while the last
+release is 3 hours old. A doctor's `prw-dev run release again` and its push never wait: that version was decided. The Bugs
+queue draws a teal tag before the first row not in the next release.
+
 ## VIP (2026-10-27)
 
 The maintainer, 2026-10-27: "let it be a beautiful color [VIP] and [VIP] items ignore pause lines", "you can mark more

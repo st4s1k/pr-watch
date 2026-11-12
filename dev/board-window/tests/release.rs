@@ -205,3 +205,83 @@ fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
     let kept = w.keep_failed("v9.9.9");
     assert!(kept.contains("/sessions/release-v9.9.9-failed-") && Path::new(&kept).exists(), "{kept}");
 }
+
+fn ids(list: &[&str]) -> Option<Vec<String>> {
+    Some(list.iter().map(|id| id.to_string()).collect())
+}
+
+#[test]
+fn a_cut_waits_for_the_bugs_listed_at_the_last_release() {
+    let mut w = kit();
+    (w.freeze, w.bugs_now) = (ids(&["a", "b"]), ids(&["a", "c"]));
+    release_cut(&mut w);
+    assert_eq!(w.steps, ["fetch"]);
+    assert_eq!(w.said, ["  release waits for 1 bug queued at the last release"]);
+    w.kind = "patch".into();
+    release_cut(&mut w);
+    assert_eq!(w.kind, "patch", "the kind stays kept while it waits");
+}
+
+#[test]
+fn a_cut_with_its_listed_bugs_done_goes_out_and_lists_the_bugs_queued_now() {
+    let mut w = kit();
+    (w.freeze, w.bugs_now) = (ids(&["a"]), ids(&["c"]));
+    release_cut(&mut w);
+    assert_eq!(w.said, ["  released v1.3.0"]);
+    assert_eq!(w.freeze, ids(&["c"]));
+}
+
+#[test]
+fn no_list_yet_takes_the_bugs_queued_now_and_holds_nothing() {
+    let mut w = kit();
+    (w.freeze, w.bugs_now) = (None, ids(&["a"]));
+    release_cut(&mut w);
+    assert_eq!(w.said, ["  released v1.3.0"]);
+    assert_eq!(w.freeze, ids(&["a"]));
+}
+
+#[test]
+fn release_again_goes_past_the_list() {
+    let mut w = kit();
+    (w.freeze, w.bugs_now) = (ids(&["a"]), ids(&["a", "d"]));
+    release_again(&mut w);
+    assert_eq!(w.said, ["  released v1.3.0"]);
+    assert_eq!(w.freeze, ids(&["a", "d"]));
+}
+
+#[test]
+fn a_gate_wait_over_3_hours_releases_at_once() {
+    const H3: i64 = 3 * 3600;
+    let waiting = || {
+        let mut w = kit();
+        (w.freeze, w.bugs_now) = (ids(&["a"]), ids(&["a"]));
+        w
+    };
+    let mut long = waiting();
+    long.gate = Some(H3 + 60);
+    release_cut(&mut long);
+    assert_eq!(long.said, ["  release goes out: the usage gate holds the builds for over 3 hours", "  released v1.3.0"]);
+
+    let mut short = waiting();
+    (short.gate, short.seconds, short.tag_at) = (Some(600), 10 * H3, 10 * H3 - 2 * 3600);
+    release_cut(&mut short);
+    assert_eq!(short.said, ["  release waits for 1 bug queued at the last release"]);
+
+    let mut old = waiting();
+    (old.gate, old.seconds, old.tag_at) = (Some(600), 10 * H3, 10 * H3 - H3);
+    release_cut(&mut old);
+    assert_eq!(old.said, ["  release goes out: the usage gate holds the builds and the last release is 3 hours old", "  released v1.3.0"]);
+}
+
+#[test]
+fn the_gate_wait_is_read_from_the_bug_runners_lines() {
+    use jiff::civil::date;
+    use jiff::tz::TimeZone;
+    use prw_dev::ship::freeze::gate_wait_in;
+    let now = date(2026, 11, 13).at(11, 0, 0, 0).to_zoned(TimeZone::system()).unwrap();
+    let lines = |note: &str, tag: &str| format!("{note}\n2026-11-13 09:50 {tag}paused by the usage gate; looking again about 10:20\n");
+    let room = "Build paused: 80 % of the window used. Room about 14:00";
+    assert_eq!(gate_wait_in(&lines(room, "[bugs] "), &now), Some(3 * 3600 + 60));
+    assert_eq!(gate_wait_in(&lines(room, ""), &now), None, "the feature runner's lines are not the bug runner's");
+    assert_eq!(gate_wait_in(&lines("Build paused: 80 % of the window used", "[bugs] "), &now), Some(0));
+}

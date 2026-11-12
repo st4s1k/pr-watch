@@ -10,7 +10,7 @@ use crate::lane::{text_line, unread_lines};
 use crate::lanecmd::{pause_at, queue_command};
 use crate::links::{file, named};
 use crate::parts::{fact, Fact};
-use crate::read::{gate_wait, goes_on, Lane};
+use crate::read::{gate_wait, goes_on, holds, Lane};
 use crate::reader::items::{Kind, Size};
 use crate::reader::queue::QueueRow;
 use crate::tables::{col, table, Cell, Col, PauseMark, Row, Table};
@@ -59,6 +59,8 @@ pub fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
     }
     let (on, yours) = (goes_on(l), pause_at(l, &b.read, &next));
     let wait = gate_wait(l).unwrap_or_default();
+    // the next release leaves out the first row that was not queued at the last one (the Bugs queue's `freeze` list)
+    let left_out = holds(&b.read).freeze.filter(|_| l.key == "bugs").and_then(|listed| next.iter().position(|x| !listed.contains(&x.id)));
     let first = next.iter().position(|x| !x.vip); // the row that waits at the gate: VIP rows build past it
     let rows = next
         .iter()
@@ -88,6 +90,7 @@ pub fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
                 } else {
                     PauseMark::None
                 },
+                release: left_out == Some(i),
             }
         })
         .collect();

@@ -129,11 +129,14 @@ fn a_parts_old_file_is_taken_away_and_leftovers_go_on_a_branch() {
 #[test]
 fn the_feature_runner_counts_the_bugs_on_origin_for_the_board() {
     let (w, mut real) = made("bugs-count", "");
-    assert_eq!(real.bugs_queued(), 0);
     put(&w.q, "queued", "bugs", "bug-a", "Bug A.", json!({}), true);
     put(&w.q, "queued", "bugs", "bug-b", "Bug B.", json!({}), true);
     put(&w.q, "queued", "app", "feat", "Feat.", json!({}), true); // an item of another lane does not count
     assert_eq!(real.bugs_queued(), 2);
+    let list = fs::read_to_string(w.q.tools.join("state/lane-bugs.json")).unwrap();
+    assert!(list.contains("bug-a") && list.contains("bug-b"), "the first count keeps the list: {list}");
+    put(&w.q, "queued", "bugs", "bug-c", "Bug C.", json!({}), true);
+    assert_eq!(real.bugs_queued(), 2, "a bug queued after the list does not count");
     let mark = w.q.tools.join("state/.queue-bugs-wait");
     real.mark_bugs(2);
     assert_eq!(fs::read_to_string(&mark).unwrap(), "2\n");

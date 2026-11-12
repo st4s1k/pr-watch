@@ -176,8 +176,7 @@ impl WatchWorld for Real {
     }
 
     fn tag_at(&mut self) -> i64 {
-        let tag = self.ship.newest_tag();
-        if tag.is_empty() { 0 } else { self.ship.git(&["log", "-1", "--format=%ct", &tag]).stdout.trim().parse().unwrap_or(0) }
+        self.ship.tag_at()
     }
 
     fn tagged(&mut self, version: &str) -> bool {

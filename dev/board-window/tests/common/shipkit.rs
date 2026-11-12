@@ -45,6 +45,11 @@ pub struct Kit {
     pub bugs: usize,                             // the Bugs queue's size
     pub ends: Vec<SessionEnd>,                   // each fix session's end
     pub prompts: Vec<String>,                    // each fix session's prompt
+    pub bugs_now: Option<Vec<String>>,           // the ids of the bugs queued now; none: the look failed
+    pub freeze: Option<Vec<String>>,             // the ids queued at the last release; none: no list yet
+    pub gate: Option<i64>,                       // seconds the usage gate holds the bug runner's builds still
+    pub seconds: i64,                            // now
+    pub tag_at: i64,                             // when the newest release was cut
 }
 
 /// A fix session that ended with that last line on that model
@@ -95,6 +100,11 @@ pub fn kit() -> Kit {
         bugs: 0,
         ends: vec![],
         prompts: vec![],
+        bugs_now: Some(vec![]),
+        freeze: Some(vec![]),
+        gate: None,
+        seconds: 0,
+        tag_at: 0,
     }
 }
 
@@ -206,6 +216,24 @@ impl World for Kit {
     fn queue_done(&mut self, folder: &str, title: &str, sha: &str) -> String {
         self.step(format!("done {folder} {title} {sha}"));
         if self.done_whys.is_empty() { String::new() } else { self.done_whys.remove(0) }
+    }
+    fn bugs_now(&mut self) -> Option<Vec<String>> {
+        self.bugs_now.clone()
+    }
+    fn freeze(&mut self) -> Option<Vec<String>> {
+        self.freeze.clone()
+    }
+    fn keep_freeze(&mut self, ids: &[String]) {
+        self.freeze = Some(ids.to_vec()); // no step: the old tests' step lists stay
+    }
+    fn gate_wait(&mut self) -> Option<i64> {
+        self.gate
+    }
+    fn tag_at(&mut self) -> i64 {
+        self.tag_at
+    }
+    fn seconds(&mut self) -> i64 {
+        self.seconds
     }
 }
 

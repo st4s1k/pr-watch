@@ -93,9 +93,10 @@ pub fn push_only(w: &mut dyn World, sha: &str) -> Option<String> {
 }
 
 /// Under the ship lock: `sha` pushed, then main released (a Queue, Bugs or Refactor item; a test fix or a tools item only pushes
-/// and goes out with the next release). `noted`: the queue folder whose record says the item is on main before the release
+/// and goes out with the next release). `cut`: release_cut, which waits for the bugs of the last release, or release_decided, a
+/// doctor's, which does not. `noted`: the queue folder whose record says the item is on main before the release
 /// starts (a ship's; a release takes minutes). The sha that landed, none when the push could not land
-pub fn push_and_release(w: &mut dyn World, lane: &str, sha: &str, noted: Option<&str>) -> Option<String> {
+pub fn push_and_release(w: &mut dyn World, lane: &str, sha: &str, noted: Option<&str>, cut: fn(&mut dyn World)) -> Option<String> {
     let build = short(sha);
     let held = Held::take(w, &format!("push and release of {build}"), &format!("pushes {build} and releases"));
     let pushed = push_only(&mut *held.0, sha)?;
@@ -105,7 +106,7 @@ pub fn push_and_release(w: &mut dyn World, lane: &str, sha: &str, noted: Option<
     if releases(lane) {
         let kind = bigger(&held.0.kind_left(), lane_kind(lane)); // the lane's bump, kept until a cut lands
         held.0.keep_kind(&kind);
-        release::release_cut(&mut *held.0);
+        cut(&mut *held.0);
     }
     Some(pushed)
 }
@@ -113,7 +114,7 @@ pub fn push_and_release(w: &mut dyn World, lane: &str, sha: &str, noted: Option<
 /// The doctor's push for that lane's runner: `sha` pushed and released, then its item out of its queue (the folder `own`, or any
 /// lane's that has it), marked with the sha that landed. False when the push did not land
 pub fn push_and_mark(w: &mut dyn World, lane: &str, own: &str, sha: &str) -> bool {
-    let Some(pushed) = push_and_release(w, lane, sha, None) else { return false };
+    let Some(pushed) = push_and_release(w, lane, sha, None, release::release_decided) else { return false };
     let folders: Vec<&str> = lanes().map(|(folder, _)| folder).collect();
     mark::mark_pushed_in(w, own, &folders, &pushed);
     true

@@ -7,7 +7,7 @@ use crate::parts::{cut, pill};
 use crate::rowmenu::{own_tip, STOPS};
 use crate::tables::{jump_to, Cell, PauseMark, Row};
 use crate::widths::width;
-use crate::theme::{regular, Tone, AMBER, BODY, CONTROL_HIGH, SMALL, TEXT, TEXT2, TEXT3};
+use crate::theme::{regular, Tone, AMBER, BODY, CONTROL_HIGH, PRWATCH, SMALL, TEXT, TEXT2, TEXT3};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use eframe::egui::{
     self, accesskit::Role, vec2, Align, Color32, CursorIcon, FontId, Label, Layout, Rect, RichText, Sense, Ui, UiBuilder,
@@ -38,7 +38,7 @@ fn fade(colour: Color32, faded: bool) -> Color32 {
     }
 }
 
-/// The pause mark before a title
+/// The pause mark before a title, then the release mark (the teal tag) on the first row the next release leaves out
 fn marks(ui: &mut Ui, r: &Row) {
     if r.pause != PauseMark::None {
         let hover = match r.pause {
@@ -47,6 +47,12 @@ fn marks(ui: &mut Ui, r: &Row) {
         };
         let mark = ui.add(Icon::Pause.image(14.0, AMBER)).on_hover_text(&hover);
         mark.widget_info(|| WidgetInfo::labeled(Role::Image, true, &hover));
+        own_tip(&mark);
+    }
+    if r.release {
+        let hover = "Not in the next release";
+        let mark = ui.add(Icon::Release.image(14.0, PRWATCH)).on_hover_text(hover);
+        mark.widget_info(|| WidgetInfo::labeled(Role::Image, true, hover));
         own_tip(&mark);
     }
 }

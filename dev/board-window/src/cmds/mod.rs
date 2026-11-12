@@ -147,7 +147,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("unvip", "<queue|bugs|testfix|tools|refactor> <item name or title start>", "take the VIP mark off an item."),
     ("part-built", "<N> <words>", "a fold's build says it finished part N: one line in the lane's log, \"part N of M built: <words>\" (M: the fold's part files).\nExit 1 when the lane builds no fold or N is out of range."),
     ("park", "<sha|-> <why> [title] [app|bugs|tests|tools]", "an item out of the queue: its file moves to dev/queue/parked/<lane>/ with the why, its build is kept at refs/parked/<slug>,\nand the queue goes on. The lane is the queue folder of the board's row."),
-    ("release", "", "main's head cut as the next release (the watchdog, once a doctor fixed a failed one)."),
+    ("release", "[again]", "main's head cut as the next release; it waits for the bugs queued at the last release.\nagain: a doctor's cut again, which does not wait."),
     ("push", "<sha>", "the doctor's push: that commit pushed to main and released; the item in flight leaves its queue too."),
     ("ship", "<sha> [answer file] [title]", "the runner's second half by hand: the checks, the push and the release of a built commit.\nExit 0 shipped, 2 parked, 1 held back or not pushed. The answer file gets the word."),
     ("ship-docs", shipdocs::ARGS, shipdocs::HELP),

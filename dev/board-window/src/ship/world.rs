@@ -9,6 +9,7 @@ use super::macwait::{waits_of, MacWait};
 use super::mark::Flight;
 use super::rebase;
 use super::rebaseworld::Clash;
+use super::freeze;
 use super::release::{keep_failed, ships};
 use super::{short, Lane, World, MAIN};
 use crate::bundle::{part, run_line};
@@ -16,11 +17,12 @@ use crate::cmds::{files, lanemark, queuedir};
 use crate::queue::git::Ran;
 use crate::queue::pair::{md_of, read_item, rel_of};
 use crate::queue::text::{slug_of, text_of};
-use crate::queue::{now, Queue};
+use crate::queue::{now, Queue, BRANCH};
 use crate::reader::testsjob::newest_release;
 use crate::session::cmd::start_as;
 use crate::session::world::Flags;
 use crate::session::{End, Opts};
+use jiff::{Timestamp, Zoned};
 use regex::Regex;
 use serde_json::Value;
 use std::fs;
@@ -256,6 +258,12 @@ impl Real {
         self.q.tools.join("sessions").join(format!("release-{version}.log"))
     }
 
+    /// The bug runner's lane file, where the list of bugs a release waits for is kept
+    fn freeze_file(&self) -> PathBuf {
+        let state = self.q.tools.join("state");
+        state.join(lanemark::file_name(&state, "bugs"))
+    }
+
     fn flight_file(&self, folder: &str) -> PathBuf {
         self.state(&format!("shipping-{folder}.json"))
     }
@@ -469,6 +477,45 @@ impl World for Real {
 
     fn queued_as(&mut self, folder: &str, title: &str) -> bool {
         self.q.exact(folder, title).len() == 1
+    }
+
+    /// The item files in bugs/ on origin/queue, fetched fresh, less those of a push that is on main and not yet marked
+    fn bugs_now(&mut self) -> Option<Vec<String>> {
+        let _ = files::with_lock(&self.state("queue-folder.lock.d"), || self.q.git(&["fetch", "-q", "origin", BRANCH]));
+        let listed = self.q.git(&["ls-tree", "--name-only", &format!("origin/{BRANCH}"), "bugs/"]);
+        if !listed.ok() {
+            return None;
+        }
+        let pushed: Vec<String> = self.flight("bugs").filter(|f| f.pushed).map_or(vec![], |f| f.titles.iter().flat_map(|t| self.q.exact("bugs", t)).collect());
+        let stems = listed.stdout.lines().filter(|name| name.ends_with(".item") || name.ends_with(".json")).filter_map(|name| {
+            let file = name.rsplit('/').next()?;
+            Some(file.rsplit_once('.')?.0.to_string())
+        });
+        Some(stems.filter(|id| !pushed.contains(id)).collect())
+    }
+
+    fn freeze(&mut self) -> Option<Vec<String>> {
+        let record: Value = serde_json::from_str(&fs::read_to_string(self.freeze_file()).ok()?).ok()?;
+        record.get("freeze")?.as_array().map(|ids| ids.iter().filter_map(|id| id.as_str().map(String::from)).collect())
+    }
+
+    fn keep_freeze(&mut self, ids: &[String]) {
+        let _ = files::update_record(&self.freeze_file(), |record| {
+            record.insert("freeze".into(), ids.into());
+        });
+    }
+
+    fn gate_wait(&mut self) -> Option<i64> {
+        freeze::gate_wait_in(&fs::read_to_string(self.state("queue.log")).unwrap_or_default(), &Zoned::now())
+    }
+
+    fn tag_at(&mut self) -> i64 {
+        let tag = self.newest_tag();
+        if tag.is_empty() { 0 } else { self.git(&["log", "-1", "--format=%ct", &tag]).stdout.trim().parse().unwrap_or(0) }
+    }
+
+    fn seconds(&mut self) -> i64 {
+        Timestamp::now().as_second()
     }
 
     /// The shipped item leaves the queue with its commit, or takes its part text and stays; no part text and two or more

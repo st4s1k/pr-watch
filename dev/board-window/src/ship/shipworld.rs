@@ -6,11 +6,10 @@
 use super::cargo::{run_cargo, rust_root, Run};
 use super::syntax::Parsed;
 use super::world::{give_up, Real};
-use super::{leftovers, mark, short, Commit, SessionEnd, ShipWorld, World, MAIN};
-use crate::cmds::{files, targetsweep, testsweep};
+use super::{freeze, leftovers, mark, short, Commit, SessionEnd, ShipWorld, World, MAIN};
+use crate::cmds::{targetsweep, testsweep};
 use crate::control::stopworld::keep_work;
 use crate::queue::text::slug_of;
-use crate::queue::BRANCH;
 use crate::reader::items::same_title;
 use crate::session::world::filled;
 use crate::testsjob::bugs::queue_flakes;
@@ -204,18 +203,13 @@ impl ShipWorld for Real {
         self.q.find(&self.lane.folder, title, "parked", true).map(|_| slug_of(title))
     }
 
-    /// The item files in bugs/ on origin/queue, fetched fresh; 0 for a VIP item's ship (VIP=1) and when the look failed
-    /// (offline, no queue folder here). Only the feature runner's ship asks (ship.rs)
+    /// The bugs queued at the last release that are still queued (freeze.rs); 0 for a VIP item's ship (VIP=1) and when the look
+    /// failed (offline, no queue folder here). Only the feature runner's ship asks (ship.rs)
     fn bugs_queued(&mut self) -> usize {
         if std::env::var("VIP").is_ok_and(|vip| vip == "1") {
             return 0;
         }
-        let _ = files::with_lock(&self.state("queue-folder.lock.d"), || self.q.git(&["fetch", "-q", "origin", BRANCH]));
-        let listed = self.q.git(&["ls-tree", "--name-only", &format!("origin/{BRANCH}"), "bugs/"]);
-        if !listed.ok() {
-            return 0;
-        }
-        listed.stdout.lines().filter(|name| name.ends_with(".item") || name.ends_with(".json")).count()
+        freeze::left(self).map_or(0, |left| left.len())
     }
 
     /// The session runs in the built program (`prw-dev run session fix <clone> <end file> <prompt> ...`, session/cmd.rs), a process

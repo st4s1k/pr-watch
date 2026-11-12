@@ -58,7 +58,7 @@ mod statuses;
 mod statusfolds;
 mod stay;
 mod step;
-pub mod storyline;
+mod storyline;
 mod storymap;
 mod storystart;
 mod storywork;
@@ -76,6 +76,7 @@ mod work;
 use std::path::Path;
 use std::time::Instant;
 
+use prw_core::check::Place;
 use prw_core::jira::{Fail, Jira};
 use prw_core::store::Connection;
 use prw_core::table::Registry;
@@ -142,6 +143,7 @@ pub fn build_it(
 pub fn register(registry: &mut Registry) {
     registry.add(step::table());
     registry.add(question::table());
+    registry.add_step(Place::Before, storyline::write);
 }
 
 /// The check's Jira read, its last step: how it went, for the check's steps.

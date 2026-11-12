@@ -55,6 +55,7 @@ mod time;
 mod view;
 mod wrongs;
 
+use prw_core::check::Place;
 use prw_core::pass::Pass;
 use prw_core::state::table_of;
 use prw_core::table::{Registry, TableDef};
@@ -71,6 +72,7 @@ pub use view::{background, held_prompt};
 
 pub fn register(registry: &mut Registry) {
     registry.add(table());
+    registry.add_step(Place::Reviews, act::run);
 }
 
 fn table() -> TableDef {

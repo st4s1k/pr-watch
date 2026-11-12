@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use prw_core::check::Round;
 use prw_core::keep;
 use prw_core::paths;
 use prw_core::store::Connection;
@@ -64,7 +65,8 @@ fn picture_of(conn: &Connection, pr: &Pr) -> Option<Picture> {
 
 /// The file of each ticket whose session runs and that has an open PR of yours; a PR the last file listed that is not
 /// open now reads "merged".
-pub fn write(state_dir: &Path, conn: &Connection) {
+pub(crate) fn write(round: &mut Round) {
+    let (state_dir, conn) = (round.state_dir, &*round.conn);
     let all = prs::by_ticket(conn);
     let mut running: Vec<String> = prw_sessions::record::live(conn)
         .unwrap_or_default()

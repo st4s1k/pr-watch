@@ -1,7 +1,7 @@
 //! Fixing, owned by the fix session (kind fix, pr-fix): started for a PR's open findings and teammates' comments when
 //! Auto-fix is on, after its owner before it had 10 minutes. Here are its words (`prw settled`, `prw your-call` ...), the
 //! card's presses (Send, the Auto-fix switch, Tell, a comment's Mark and Post) and what the app does after each check.
-pub mod act;
+mod act;
 pub mod autofix;
 pub mod claim;
 pub mod comments;
@@ -20,10 +20,17 @@ mod unblocked;
 
 use std::path::Path;
 
+use prw_core::check::Place;
 use prw_core::git::Git;
+use prw_core::table::Registry;
 use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
+
+/// Auto-fix acts at each check, in its turn among the switches.
+pub fn register(registry: &mut Registry) {
+    registry.add_step(Place::Fix, act::run);
+}
 
 /// The job the fix session runs on `key` (its id), or why none runs.
 pub fn fix_job(ctx: &Ctx, key: &str) -> Result<String, Failure> {

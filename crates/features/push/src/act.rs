@@ -3,6 +3,7 @@
 use prw_core::prkey::PrKey;
 use std::path::Path;
 
+use prw_core::check::Round;
 use prw_core::git::Git;
 use prw_core::{checkouts, keep, log, settings};
 use prw_pr::engine::{Ctx, PUSH_NOTE_DUE};
@@ -13,7 +14,9 @@ use prw_sessions::record;
 
 use crate::{note, post, push, reply};
 
-pub fn run(ctx: &mut Ctx, state_dir: &Path) {
+pub(crate) fn run(round: &mut Round) {
+    let state_dir = round.state_dir;
+    let ctx = &mut Ctx::of(round);
     if let Err(why) = unsent::sweep(ctx)
         .and_then(|()| pushes(ctx, state_dir))
         .and_then(|()| notes(ctx, state_dir))

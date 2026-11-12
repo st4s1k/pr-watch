@@ -21,6 +21,7 @@ pub mod page;
 pub mod pulled;
 pub mod pulse;
 pub mod record;
+mod rogue;
 pub mod signs;
 pub mod story;
 pub mod tail;
@@ -32,6 +33,7 @@ pub mod watchlog;
 pub mod worked;
 pub mod yours;
 
+use prw_core::check::Place;
 use prw_core::events;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
@@ -184,6 +186,8 @@ pub fn closes_at(state: &str, since: i64) -> Option<i64> {
 
 pub fn register(registry: &mut Registry) {
     registry.add(table());
+    registry.add_step(Place::After, rogue::check);
+    registry.add_step(Place::After, usage::keep_series);
 }
 
 fn table() -> TableDef {

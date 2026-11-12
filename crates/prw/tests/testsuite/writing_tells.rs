@@ -137,3 +137,28 @@ fn a_line_that_starts_with_a_label_of_up_to_four_words_and_a_colon_is_no_tell() 
     let (_, out) = run(&s, "plan.md", LABEL_LINES);
     assert!(!out.contains("unslop 14"), "{out}");
 }
+
+/// A review file in JSON: the keys' colons are syntax, not labels.
+const REVIEW_JSON: &str = "{\n  \"verdict\": \"approve\",\n  \"body\": \"The cache is plain and small.\",\n  \"note\": \"Nothing else to add.\"\n}\n";
+
+#[test]
+fn a_json_file_is_checked_by_its_string_values_so_its_key_colons_are_no_tell() {
+    let s = Sandbox::new(PRW);
+    let (md, out) = run(
+        &s,
+        "review.md",
+        "# Title\n\nThe cache is plain and small.\n",
+    );
+    assert_eq!(md, 0, "{out}");
+    let (code, out) = run(&s, "review.json", REVIEW_JSON);
+    assert_eq!(code, 0, "{out}");
+}
+
+#[test]
+fn a_json_value_with_a_mid_sentence_colon_is_flagged_on_its_own_line() {
+    let s = Sandbox::new(PRW);
+    let text = "{\n  \"verdict\": \"approve\",\n  \"body\": \"The build is slow for one reason: the cache is cold.\"\n}\n";
+    let (code, out) = run(&s, "review.json", text);
+    assert_eq!(code, 1, "{out}");
+    assert!(out.contains("review.json:3: unslop 14: "), "{out}");
+}

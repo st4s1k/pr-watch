@@ -1,8 +1,8 @@
 // The Errors card, made from files and git (the read in Rust, part 10): each PR Watch error record the runner's triage took
-// (state/errors.json, written by runner/ts/errorstore.ts), what it decided and where that stands now, and the counts. A file
+// (state/errors.json, written by src/errors/store.rs), what it decided and where that stands now, and the counts. A file
 // it cannot read, a kind it does not know and a git or log read that fails are a reason in red, never a calm card.
-// The follow rule lives twice until the dev tools move: devboard/hooks/reader/errors.ts follow() and status() are the
-// runner's too (errorstore.ts); a change goes in both. landed.rs is landed.ts (main's own commits and the dropped).
+// The follow rule lives twice until part 8 of the dev tools' move: devboard/hooks/reader/errors.ts has follow() and status()
+// too; a change goes in both. landed.rs is landed.ts (main's own commits and the dropped).
 use super::holds::iso;
 use super::items::dots_off;
 use super::lanes::{stamp_at, text as after_stamp};

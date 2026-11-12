@@ -2,15 +2,14 @@
 // Stop now and a red health check each hold a session back, said once each and "resumed" after; a held lock goes on
 // while stopping now; a loop's STOP ends the wait; a nap 30 s at a time, ended early by its file; a lock taken, waited
 // for (what for said once), taken from a holder that is gone, and never while stopping now; who holds it and what for
-// kept in it; a runner's own Pause holds only that runner, never a loop (a session that holds the ship lock: Rust's
-// board-window/tests/sessionreal.rs). The bash side: stopreal.test.mjs.
+// kept in it; a runner's own Pause holds only that runner (the errors loop's and its triage's Pause: Rust's
+// board-window/tests/errorsloop.rs; a session that holds the ship lock: board-window/tests/sessionreal.rs). The bash side: stopreal.test.mjs.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { errorsWorld } from '../errorsworld.mjs'
 import { hold } from '../hold.ts'
 import { POLL } from '../macwait.ts'
 import { nap, ready, stopsNow } from '../waits.ts'
@@ -65,17 +64,16 @@ test("Stop now is read from STOPPED's first line only", () => {
   assert.equal(stopsNow(''), false)
 })
 
-test("a runner's own Pause holds that runner only: its next item waits, the other runners' and the errors loop's do not", (it) => {
+test("a runner's own Pause holds that runner only: its next item waits, the other runners' do not", (it) => {
   const s = tempDir(it, 'ownpause')
   const at = (LANE) => ({ ...folders({ LANE, HOME: '/h' }), s })   // the real worlds, on state/ in a temp folder
   const runners = () => [waitsWorld(at('')).paused(), waitsWorld(at('bugs')).paused(), waitsWorld(at('tools')).paused()]
-  const loops = () => [errorsWorld(at('')).paused()]   // the errors loop (the tests job's Pause: board-window/tests/testsjobreal.rs)
   const seen = []
   for (const name of ['PAUSED-bugs', 'PAUSED-queue', 'PAUSED']) {
     writeFileSync(join(s, name), '')
-    seen.push([...runners(), ...loops()])
+    seen.push(runners())
   }
-  assert.deepEqual(seen, [[false, true, false, false], [true, true, false, false], [true, true, true, true]])
+  assert.deepEqual(seen, [[false, true, false], [true, true, false], [true, true, true]])
 })
 
 test("a loop's STOP there already: no wait", () => {

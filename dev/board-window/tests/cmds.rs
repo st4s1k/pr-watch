@@ -391,3 +391,41 @@ fn source_picks_a_runners_source_runner_is_the_feature_runners_lane_a_wrong_word
     }
     assert_eq!(["app", "bugs", "tools"].map(source), [json!("api"), Value::Null, json!("api")], "nothing else written");
 }
+
+// The error watch (errors/cmd.rs): a wrong call says each option and exits 1, as node's tool did; nothing is written
+#[test]
+fn a_wrong_errorwatch_call_exits_1_and_says_its_usage() {
+    let t = tools("errorwatch-wrong");
+    for words in [&["run", "errorwatch"][..], &["run", "errorwatch", "--list"], &["run", "errorwatch", "--outcome", "a"]] {
+        let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(words).env("PR_WATCH_TOOLS", &t).env("HOME", &t).output().unwrap();
+        assert_eq!(out.status.code(), Some(1), "{words:?}");
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert!(said.starts_with("errorwatch: the installed PR Watch's new error records") && said.contains("--take|--outcome|--back|--settle|--lines|--ack|--untake|--clear-shown"), "{said}");
+        assert!(out.stdout.is_empty());
+    }
+    assert!(!t.join("state/errors.json").exists());
+}
+
+// The devboard's Clear on its Errors card: the store's decided entries of those records go, in the window's own process
+#[test]
+fn a_clear_press_takes_the_decided_entries_out_with_no_node() {
+    let t = tools("errorwatch-clear");
+    fs::create_dir_all(t.join("state")).unwrap();
+    fs::write(t.join("state/errors.json"), json!([{"id": "a", "outcome": {"kind": "network"}}, {"id": "b", "outcome": null}, {"id": "c", "outcome": {"kind": "bug"}}]).to_string()).unwrap();
+    assert_eq!(press(&t, &["errorwatch", "--clear-shown", "a", "b"]), Ok("1".to_string()));
+    let left: Vec<Value> = json_of(&t.join("state/errors.json")).as_array().unwrap().iter().map(|e| e["id"].clone()).collect();
+    assert_eq!(left, ["b", "c"]);
+    assert!(!t.join("state/.errors-told.json.lock.d").exists()); // the lock is let go
+    assert!(press(&t, &["errorwatch", "--nope"]).is_err());
+}
+
+// A caller that fails under the lock lets it go: a loop that catches the failure and tries again would wait on its own lock for ever
+#[test]
+fn the_lock_is_let_go_when_its_holder_fails() {
+    let t = tools("lock-panic");
+    let lock = t.join("state/x.lock.d");
+    let failed = std::panic::catch_unwind(|| cmds::files::with_lock(&lock, || panic!("the read failed")));
+    assert!(failed.is_err());
+    assert!(!lock.exists(), "the lock stayed");
+    assert_eq!(cmds::files::with_lock(&lock, || 7).unwrap(), 7);
+}

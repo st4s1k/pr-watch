@@ -12,7 +12,7 @@ import { PARTS } from '../parts.mjs'
 
 const TS = join(dirname(fileURLToPath(import.meta.url)), '..')
 const DEV = join(TS, '..', '..')
-const toolNames = readdirSync(join(TS, 'tools')).filter((n) => n.endsWith('.mjs')).map((n) => n.slice(0, -4)).sort()
+const toolNames = (existsSync(join(TS, 'tools')) ? readdirSync(join(TS, 'tools')) : []).filter((n) => n.endsWith('.mjs')).map((n) => n.slice(0, -4)).sort()
 
 // Every usage text, with the line its block starts with in `help`
 const usages = async () => {
@@ -49,7 +49,7 @@ test('help lists every command, part and tool', async () => {
 })
 
 test('<name> --help prints that one alone', () => {
-  for (const [name, other] of [['watch', 'run-queue.sh errors'], ['errorwatch', 'run-queue.sh watch']]) {
+  for (const [name, other] of [['watch', 'run-queue.sh help']]) {
     const ran = cli(name, '--help')
     assert.equal(ran.status, 0, name)
     assert.ok(ran.stdout.startsWith(`run-queue.sh ${name}`), name)

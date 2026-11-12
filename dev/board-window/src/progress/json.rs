@@ -1,5 +1,5 @@
-// What `prw-dev progress <tools> --json` prints: the names the runners' error watch reads (runner/ts/boardread.mjs) and the dev
-// health check takes in its own process (`data`), made from the same typed read the window draws. The usage gate takes that
+// What `prw-dev progress <tools> --json` prints: the names the runners' error watch (src/errors/runner.rs) and the dev
+// health check take in their own process (`data`), made from the same typed read the window draws. The usage gate takes that
 // typed read itself. The
 // feature runner's block is at the top, as it was in the TypeScript reader's data: runner, building, queue; the bug, tests and
 // Refactor runners' under bugs, testfix and refactor; the tools runner's under tools. A value that could not be read is null here, and

@@ -164,7 +164,8 @@ parks and the queue goes on. Shipping never waits for the full suite.
 - The errors loop (tmux `pr-watch-errors`; the maintainer, 2026-10-06: "why isn't it auto handled by the main job ...
   orchestrator"): PR Watch's new error records, and the runners' own red errors, get a short triage session that queues
   a defect or says why not. An error whose fix shipped already is "back" (2026-10-12: "not fixing the same thing over
-  and over again").
+  and over again"). The loop is `prw-dev run errors`, and one call of the error watch is `prw-dev run errorwatch`. Both are
+  in `board-window/src/errors/`.
 - Session settings (`specs/session-settings.md`). Each session reads its lane's or job's settings (`groom`, `docsweep`,
   `doctor`, `triage`) from `state/sessions.json` as it starts (`set-setting <job> <model|effort|source> <value>`).
   No session may set a wakeup or a timer, because `claude -p` stays up until a wakeup fires.

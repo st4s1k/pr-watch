@@ -38,6 +38,15 @@ fn dead(lock: &Path) -> bool {
     }
 }
 
+/// The lock folder, removed when dropped: a caller that fails under the lock lets it go too
+struct Held<'a>(&'a Path);
+
+impl Drop for Held<'_> {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(self.0);
+    }
+}
+
 /// `f` run while this process alone holds the lock folder `lock` (made with mkdir, its pid in it, as records.mjs's
 /// withLock does, so a node writer and this one keep out of each other); a lock whose maker has gone is taken over
 pub fn with_lock<T>(lock: &Path, f: impl FnOnce() -> T) -> Result<T, String> {
@@ -59,9 +68,8 @@ pub fn with_lock<T>(lock: &Path, f: impl FnOnce() -> T) -> Result<T, String> {
             Err(e) => return Err(e.to_string()),
         }
     }
-    let out = f();
-    let _ = fs::remove_dir_all(lock);
-    Ok(out)
+    let _held = Held(lock);
+    Ok(f())
 }
 
 /// `value` as JSON text with an indent of one space, as node's JSON.stringify(value, null, 1)

@@ -9,14 +9,6 @@ import { loginWhy, type LoginWorld } from './login.ts'
 import { holds, POLL, type Hold, type MacRead } from './macwait.ts'
 
 export const LOOK = 30                              // seconds between two looks while a session may not start
-export const NAP = 120                              // seconds between two looks of a loop that runs until Stop
-
-// What a loop that runs until Stop needs (the tests job, the errors loop)
-export type LoopWorld = {
-  stopped(): boolean                                // the dev board's Stop, now or after the items
-  paused(): boolean                                 // the dev board's Pause (the top one or its own)
-  nap(seconds: number): void                        // sleeps; Stop ends it early
-}
 
 export type WaitsWorld = {
   stopped(): string                                 // the Stop's record (state/STOPPED), '' when none

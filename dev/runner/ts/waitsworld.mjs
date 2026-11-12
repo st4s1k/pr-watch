@@ -65,7 +65,7 @@ export function waitsWorld(f) {
   }
 }
 
-// The LoopWorld of runner/ts/waits.ts: the Stop as bash's [ -f ], Pause, a nap that Stop ends early
+// What the watchdog's loop needs: the Stop as bash's [ -f ], Pause, a nap that Stop ends early
 export function loopWorld(f) {
   const waits = waitsWorld(f)
   return { stopped: () => waits.came(STOPPED), paused: waits.paused, nap: (seconds) => nap(waits, seconds, STOPPED) }

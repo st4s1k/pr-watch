@@ -9,7 +9,7 @@ fn re(pattern: &str) -> Regex {
     Regex::new(pattern).expect("a fixed pattern")
 }
 
-static TAG: LazyLock<Regex> = LazyLock::new(|| re(r"\*\((S|M|L|XL) · ([a-z-]+)\)\*"));
+pub(crate) static TAG: LazyLock<Regex> = LazyLock::new(|| re(r"\*\((S|M|L|XL) · ([a-z-]+)\)\*"));
 static QUEUED: LazyLock<Regex> = LazyLock::new(|| re(r"(?m)^\s*Queued:\s*([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2})"));
 static BOLD_FIRST: LazyLock<Regex> = LazyLock::new(|| re(r"^\*\*(.*?\S)\*\*"));
 static BOLD_BLOCK: LazyLock<Regex> = LazyLock::new(|| re(r"^(?:[0-9]+\.|-) \*\*(.*?\S)\*\*"));
@@ -52,7 +52,7 @@ pub fn title(text: &str) -> String {
 }
 
 /// The bold title of an item the runner reads, one that runs onto its next lines too; "" when it never closes
-fn readable(text: &str) -> String {
+pub(crate) fn readable(text: &str) -> String {
     let un = unbulleted(trimmed(text));
     let mut lines = un.trim_end_matches('\n').split('\n');
     let first = format!("0. {}", lines.next().unwrap_or(""));

@@ -64,15 +64,10 @@ async fn switch(State(pages): State<Pages>, Form(asked): Form<Switch>) -> Respon
         })
         .await;
     }
-    let phone = if answer["phone"].is_object() {
-        answer["phone"].clone()
-    } else {
-        (pages.setup.phone_state)()
-    };
     let message = if code == 200 {
         ""
     } else {
         answer["message"].as_str().unwrap_or("Not switched.")
     };
-    shown(&pages, phone, message)
+    shown(&pages, answer["phone"].clone(), message)
 }

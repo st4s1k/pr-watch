@@ -216,9 +216,10 @@
   // (the guard's words, `guard.rs`), and gone at an edit (the asking stops with it: an answer for the old values never
   // lands beside the new ones)
   const answer = (e) => (e.detail.target?.classList?.contains("result") ? e.detail.target : null);
-  // a Claude Code switch and a button of Your instructions have no answer of their own: why goes in their red line
+  // a Claude Code switch, a button of Your instructions and Phone's switch have no answer of their own: why goes in
+  // their red line
   const redLine = (pressed) => (pressed.matches?.("input[type=checkbox], button")
-    ? pressed.closest(".extra, #instructions-box")?.querySelector(":scope > .err") : null);
+    ? pressed.closest(".extra, #instructions-box, #phone-box")?.querySelector(":scope > .err") : null);
   document.addEventListener("htmx:beforeRequest", (e) => {
     if (answer(e)) answer(e).textContent = e.detail.elt.dataset.busy || "Checking…";
   });

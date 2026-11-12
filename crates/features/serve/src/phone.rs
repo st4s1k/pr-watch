@@ -280,9 +280,9 @@ impl Phone {
                 address = url(&inner.network, inner.port, &shared.token);
                 say(format!("Listening on {label}."), "info");
             }
-            "no-network" => say("This computer has no Wi-Fi or network address right now: listening again once it has one.".into(), "warn"),
-            "other-network" => say("Paused: this computer is on another network. Listening again when you are back on the network where you turned it on (or switch off and on to use this one).".into(), "warn"),
-            "port-taken" => say(format!("Port {} on {} is used by another app: close it; PR Watch tries again every few seconds.", inner.port, inner.network.ip), "bad"),
+            "no-network" => say("This Mac has no Wi-Fi or network address right now. It listens again once it has one.".into(), "warn"),
+            "other-network" => say("Paused, because this Mac is on another network. It listens again on the network where you turned it on. To use this network, switch it off and on.".into(), "warn"),
+            "port-taken" => say(format!("Another app uses port {} on {}. Close that app. PR Watch tries again every few seconds.", inner.port, inner.network.ip), "bad"),
             _ => {}
         }
         let qr = if address.is_empty() {
@@ -310,7 +310,7 @@ impl Phone {
         if on && network.is_none() {
             let phone = self.answer(shared);
             let message =
-                "this computer has no Wi-Fi or network address right now: connect, then switch on";
+                "This Mac has no Wi-Fi or network address right now. Connect, then switch it on.";
             return (
                 400,
                 json!({"ok": false, "message": message, "phone": phone}),
@@ -326,7 +326,7 @@ impl Phone {
         if let Err(why) = kept {
             return (
                 400,
-                json!({"ok": false, "message": format!("not switched: {}", why.line)}),
+                json!({"ok": false, "message": format!("Not switched: {}", why.line)}),
             );
         }
         let said = match &network {

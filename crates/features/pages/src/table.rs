@@ -385,7 +385,7 @@ pub static SETTINGS: &[Setting] = &[
     one!("Your instructions", "claude", true, "tools.instructions", Kind::Tool("instructions"), "Your own files, skills and texts for the session PR Watch starts on a ticket of yours, on top of its own skill. A repo's own win over Every repo's. Each change counts at once, with no Save."),
     one!("Permission rules", "claude", true, "tools.permission_rules", Kind::Tool("permission_rules"), "Lets Claude Code run PR Watch's prw without asking you, so a coding agent in auto mode can change PR Watch's switches. Add them for me puts the rule in permissions.allow of ~/.claude/settings.json after a backup."),
     // Phone
-    one!("Open on your phone", "phone", false, "tools.phone", Kind::Tool("phone"), "See your PRs and press the buttons from your phone, on the same Wi-Fi as this Mac. Nothing is opened to the internet."),
+    one!("Open on your phone", "phone", false, "tools.phone", Kind::Tool("phone"), "See your PRs and press their buttons from your phone, on the same Wi-Fi as this Mac. It turns on and off at once, with no Save. Nothing is opened to the internet. It is plain http, so use it at home, not on public Wi-Fi."),
     // Advanced
     one!("Update from branch", "advanced", false, "update_branch", Kind::Text, "Change it only to install releases from another branch, e.g. main or origin/main. Empty: the branch this copy tracks."),
 ];

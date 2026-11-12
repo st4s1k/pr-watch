@@ -44,16 +44,6 @@ const teamUi = (() => {
     return `<div class="tdraft">${head}<div class="tdtext">${esc(w.reply)}</div></div>`;
   }
 
-  function over(pr, s) {                                // s: the card's state by its review; with its teammates' say
-    const asks = (pr.fromReviewers || {}).changesRequested || [], left = open(pr);
-    if (s.kind === "reviewing" || s.kind === "queued" || !asks.length && !left.length) return s;
-    const amber = {kind: "findings", colour: "amber", rank: 0, needs: true};
-    if (asks.length) return Object.assign({}, s, amber, {word: `Changes requested by ${esc(asks.join(", "))}`});
-    const mine = s.kind === "findings" && pr.current ? ((pr.review || {}).findings || []).filter(f => !f.mark) : [];
-    return Object.assign({}, s, amber, {word: s.kind !== "findings" || s.word === findingsUi.word(mine)
-      ? findingsUi.word([...mine, ...left]) : `${s.word} · ${left.length} from reviewers`});   // a debate's word stays
-  }
-
   // a thread's comments as a finding's replies (threadUi): its first is the item's full text, then the newest 3
   const shownOf = t => ({threads: {[t.id]: t.comments.map(c => ({who: c.by, at: c.at, parts: [{kind: "text", text: c.text}]}))}});
   function state(pr, t) {                               // "outdated", "answered, waits for <login>", your session's word
@@ -130,5 +120,5 @@ const teamUi = (() => {
       comments: [thread().comments[0], said(2, "me", "The retry wraps this call already, so it stays.", "15", true)],
       said: {state: "not changed", why: "the retry already wraps it",
         reply: "The retry wraps this call already, so it stays.", at: at("15", "10"), posted: at("15", "20"), waits: true}})]},
-  }}), {threads, open, wordOf, over, one, prompted, bind});
+  }}), {threads, open, wordOf, one, prompted, bind});
 })();

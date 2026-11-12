@@ -8,8 +8,8 @@
 // row's line under its state's words, "ready" or the first missing point; "" where the state's own line stays (a review
 // that runs or waits in line has its queue's); a required check that runs says it as ui/cirunning/ does. yours(): a
 // missing point is yours (or the PR has no readiness yet): when none is, a session or someone else owns them all and it
-// is never "Your move" (ui/minemove/'s row()). calm(): a clean card whose Review, Comments or Criteria has a gap says
-// "Not ready" in amber, never "Nothing open". The page's esc; when is a prop.
+// is never "Your move" (ui/minemove/'s row()). A clean card whose Review, Comments or Criteria has a gap says
+// "Not ready" in amber, never "Nothing open": prw says so (pr.mineState). The page's esc; when is a prop.
 const mineReady = (() => {
   const OWN_LINE = ["reviewing", "unreviewed"];        // their states say it themselves: the queue, the run (ui/minerow/)
   const first = pr => ((pr.ready || {}).missing || [])[0] || null;
@@ -37,10 +37,5 @@ const mineReady = (() => {
   const yours = pr => !first(pr) || pr.ready.missing.some(m => m.owner === "you");   // one point is yours, or nothing is missing
   const owned = pr => yours(pr) ? null : first(pr);    // all the points are a session's or someone else's: the first, else null
 
-  function calm(pr, s) {                               // a clean card with a gap in Review, Comments or Criteria is not "Nothing open"
-    const gap = s.kind === "clean" && ((pr.ready || {}).missing || []).some(m => m.point >= 1 && m.point <= 3);
-    return gap ? Object.assign({}, s, {word: "Not ready", colour: "amber", needs: yours(pr), rank: 0}) : s;
-  }
-
-  return {row, yours, owned, points, calm, ownLine};
+  return {row, yours, owned, points, ownLine};
 })();

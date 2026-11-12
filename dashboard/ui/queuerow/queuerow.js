@@ -11,7 +11,7 @@ const queueRow = (() => {
   const short = b => Object.keys(SHORT_PASSES).some(k => b[k]);   // a short pass: never paused
   const pausedWhy = b => b.pausing ? "pausing once its start or end step ends"
     : `paused at ${when(b.paused)} · goes on ${b.resume ? "first" : "next"}, in its own session`;
-  const cardWord = b => b.pausing ? "Pausing after its step" : `Paused · goes on ${b.resume ? "first" : "next"}`;
+  const cardWord = b => b.pausing ? "Pausing after its step" : `Paused · goes on ${b.resume ? "first" : "next"}`;   // prw says the same on a My PRs card, keep both alike: crates/features/cards/src/minestate.rs
   const planWait = q => q && q.planUntil ? `waits: your plan's limit · goes on about ${when(q.planUntil)}` : "";
   const usageWait = q => q && q.usageWait ? `Waits: ${q.usageWait.limit} · ${when(q.usageWait.until)}` : "";   // a Usage tab limit
   const holdWait = q => planWait(q) || usageWait(q);   // either holds every start of it: the card says which and when
@@ -68,7 +68,5 @@ const queueRow = (() => {
   const panelMark = (b, step) => b.paused ? {html: PAUSE + "paused", colour: "amber"}   // the panel's row, at its right
     : {html: ICON.spinner + esc(b.pausing ? "pausing" : step), colour: "blue"};
   const cardGo = pr => (pr.background || {}).paused ? resume(pr, "linkbtn revnow", "Go first") : "";   // a paused card's
-  const mineState = (b, n) => ({kind: "reviewing", word: `${PAUSE}${cardWord(b)}`, colour: "amber", rank: 2, needs: false,
-    when: `${n} · ${pausedWhy(b)}`});              // a My PRs card of a paused private review
-  return {held, acts, row, panelMark, cardGo, cardWord, mineState, planWait: holdWait, limited};
+  return {PAUSE, held, acts, row, panelMark, cardGo, cardWord, planWait: holdWait, limited};
 })();

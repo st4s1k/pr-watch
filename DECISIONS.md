@@ -5262,6 +5262,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-07): the card moves start after the session screen, the My PRs card first, since five waiting look
   items belong to it. The fifteen later items marked for their card's htmx move come back with their card. Why: quiz
   pick, 2026-11-07 02:11, "Yes, My PRs first (Recommended)".
+  Then (2026-11-12): the My PRs card moves in six parts, its state first. `prw` works out each card's state
+  (`myPrs[].mineState` in `/api/status`), and the page only reads it. Then come the band and the closed row by htmx,
+  the opened card's parts, and last the ticket groups, the merged list and the tour's sample. Why: about 25 page parts
+  draw the card and seven chained page functions work out its state, more than one build can move.
 
 - **Sessions run in `prw host` and open in your own terminal with `prw attach`; tmux goes; the page only watches
   (2026-10-29).** Each Claude session PR Watch starts runs in a small `prw host <id>` process that holds its hidden

@@ -3,7 +3,7 @@
 // waiting on something to be clarified, but the UI shows green and ready for approvals", then "queue the mark"; and
 // (2026-10-16) "yes on the narrower wait": a mark holds the PR it was set on and the PRs stacked on it (m.pr), or
 // the whole story (no m.pr); the card has a mark only when it holds that PR.
-// On each held PR: over() makes the row's state amber "Waits for Lena", its
+// On each held PR prw makes the row's state amber "Waits for Lena" (pr.mineState; link() is its line's link), its
 // line what for (its first line, cut at 60 characters; the whole text is in the row's hover and in part()) and the link's name ("which markets count as void? · Slack"), the opened card's first sentence
 // "Waits for Lena: …" and the panel's word "waits for Lena"; what needs you still opens the card. part() is the
 // card's Waits part, the mark's line with Clear (the phone too); item() the ⋯ menu's "Waits for someone…", whose
@@ -19,21 +19,6 @@ const waitMark = (() => {
   const link = m => m.link ? ` · ${anchor(m)}` : "";
   // who set it and when; nothing for a mark kept without them: an older one says less, never an empty gap
   const setBy = (m, lead, at) => m.by ? `${lead}set by ${m.by}${m.at ? at + when(m.at) : ""}` : "";
-
-  const SHORT = 60;                                     // the row's line: the first line of what, this long at most
-  const brief = what => { const one = what.split("\n")[0]; return one.length > SHORT || one !== what ? one.slice(0, SHORT).trimEnd() + "…" : one; };
-
-  // A mark on you (m.yours: bin/waits/) is "Your go", what you do said once: folded under the row, opened its sentence
-  const WORDS = {
-    theirs: m => ({word: `Waits for ${esc(m.who)}`, panel: `waits for ${m.who}`, say: `Waits for ${m.who}: ${m.what}`}),
-    yours: m => ({word: "Your go", panel: "your go", say: `Yours: ${m.what}`, shut: true}),
-  };
-  function over(pr, s) {                                // s: the state under it; the mark's words and amber over it
-    const m = markOf(pr);
-    return m ? Object.assign({}, s, {kind: "waiting", colour: "amber", mark: "", line: esc(brief(m.what)) + link(m),
-      title: `${m.what}\n${holds(m)} ${m.pr ? "wait" : "waits"} for ${m.yours ? "you" : m.who}${setBy(m, ", ", " at ")}. Merge holds them until it is cleared.`},
-      WORDS[m.yours ? "yours" : "theirs"](m)) : s;
-  }
 
   const afterOf = pr => ((pr.wait || {}).after || null);
   const afterLine = pr => (a => a && a.closed ? `<div class="wmline">${esc(a.pr)} closed unmerged`
@@ -83,5 +68,5 @@ const waitMark = (() => {
     root.querySelectorAll("[data-waitset]").forEach(button => button.onclick = () => (pr => pr && item(pr, true) && form(pr))(find(button.dataset.waitset)));
   }
 
-  return {over, part, item, bind};
+  return {link, part, item, bind};
 })();

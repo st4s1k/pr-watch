@@ -4,19 +4,13 @@
 // words say which, "Waits for test" (two or more: "Waits for 2 checks"), with a blue mark: something moves, nobody
 // acts. Under them since when, then "then Merge merges it" when that is all Merge waits for (its line's kind
 // "checks", bin/automerge/rules.py), else "approved" when approved. Opened, the Not ready fold (ui/readyfold/) names
-// it and since when. One GitHub does not require changes nothing. Mockup: mockups/ci-running. The page's esc and needsYouUi; when is a prop.
+// it and since when. One GitHub does not require changes nothing. Mockup: mockups/ci-running. The page's esc; when is a prop.
 const ciRunning = (() => {
   const runs = pr => ((pr.ci || {}).runningChecks || []).filter(c => c.required);   // the oldest first
   const names = pr => runs(pr).map(c => c.name);
   const listed = list => list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
   const merges = pr => (pr.merge || {}).kind === "checks";   // Merge on, and these checks are all it waits for
 
-  function over(pr, s) {                                // s: the card's state, last; a calm one waits for its checks, blue
-    const list = names(pr), failed = ((pr.ci || {}).failing || []).length;
-    if (!list.length || s.kind !== "clean" || s.needs || failed || needsYouUi.count(pr)) return s;
-    return Object.assign({}, s, {kind: "checks", colour: "blue", mark: "chk",
-      word: esc(list.length === 1 ? `Waits for ${list[0]}` : `Waits for ${list.length} checks`)});
-  }
   function waits(pr, when) {                            // plain text: the row's line under its words
     const list = names(pr), since = list.length && runs(pr)[0].since;
     if (!list.length) return "";
@@ -41,5 +35,5 @@ const ciRunning = (() => {
     "Merge off, approved": of(null, check("test")),
     "two checks": of({kind: "checks", text: "waits for test, polaris (running since 17:24)"}, check("test"), check("polaris")),
     "a long name": of(null, check("integration-tests-against-the-staging-database-with-seed-data")),
-  }}), {over, runs, waits, sentence});
+  }}), {runs, waits, sentence});
 })();

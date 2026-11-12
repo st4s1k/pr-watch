@@ -62,12 +62,6 @@ const ciUi = (() => {
       if (c && !rerunning(c)) act("check-rerun", b, {repo: pr.repo, pr: pr.number, check: c.name});
     },
   };
-  function over(pr, s) {                                // s: the card's state by its review; with its checks' colour
-    const red = failing(pr).find(c => c.required);
-    if (red) return Object.assign({}, s, {colour: "red", needs: true, rank: Math.min(s.rank, 1),
-      panel: s.needs || s.kind === "reviewing" ? "" : `${red.name} failed`});
-    return s;                                           // only others fail: they do not block the merge, the card keeps its word (the optional fold lists them)
-  }
 
   function draw(el, {pr, when}) {                       // a word's folds measured once the gallery shows it
     el.innerHTML = `<div class="card">${lines(pr, when)}</div>`; queueMicrotask(() => foldUi.bind(el));
@@ -93,5 +87,5 @@ const ciUi = (() => {
     "your re-run of it, running": of(check("test", true, {rerun: {at: "2026-10-06T19:50:00Z", ok: true, why: "", by: "you"}})),
     "your session's word on one": said(of(check("labeler", false)), "labeler",
       "noted, no change: not required, it only labels the size"),
-  }}), {failing, one, name, over, first, prompt, bind, buttons});
+  }}), {failing, one, name, first, prompt, bind, buttons});
 })();

@@ -14,7 +14,8 @@ const tourMenuBarChapter = (() => {
     reviewing: () => Object.assign(tourPr(), {turn: "reviewing", lock: {step: 3, of: 6}, background: {phase: "reviewing", begun: true}}),
     queued: () => ({pr: Object.assign(tourPr(), {stub: true}), n: 1}),
     mine: () => (pr => ({pr, s: mineState(pr)}))(Object.assign(tourPr(), {current: true, ci: {state: "green"}, review: {head: "abc1234",
-      reviewedAt: ago(3600), fixed: [], findings: [{id: "f1", file: "src/payments/retry.py", line: 48, problem: "The retry never stops."}]}})),
+      reviewedAt: ago(3600), fixed: [], findings: [{id: "f1", file: "src/payments/retry.py", line: 48, problem: "The retry never stops."}]},
+      mineState: {kind: "findings", word: "1 finding", colour: "amber", rank: 0, needs: true, when: `#123 \u00b7 ${when(ago(3600))}`}})),   // as prw says it (pr.mineState)
   };
   // a tile's stop: the tile and its list lit; an empty list: an example list under the tiles (shown: not shut down),
   // its tag after the repo

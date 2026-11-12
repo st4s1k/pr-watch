@@ -4933,6 +4933,19 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   and the world disagreed, and nothing acted on it. The maintainer: "state machine always moves towards something,
   if it doesn't, something is wrong and has to be fixed", then "Yes, widen the watch (Recommended)" on [doctor-1]
   and [doctor-2]. Not built yet: a dig lists the states with no limit or no way out first (topic doctor).
+  Then (2026-11-12): a session leaves the state it owns in two ways only. It reports a result, and the table picks
+  the next state with no model. Or it goes idle with no result. That is a result too, and the watch's Sonnet session
+  picks the next move. So idle with no result is a sixth sign. "Your task still has open items" goes after 2 idle
+  minutes, to a session of any kind on any model. The watch looks 10 awake minutes later if nothing moved. An idle
+  session with no result is no longer closed at 30 minutes with nobody looking. A session never sits idle waiting
+  for the app. It reports and ends its turn. Why: on 2026-11-11 at 17:16 the fix session of orders #195 sat idle
+  and said it waits for PR Watch. The app waited for the folder that session held. The maintainer, 03:42: "a
+  state machine starts a state/session like review, fix or conflict, the session always notifies the state machine
+  step about any results, if it is idle for some time, that's a result as well, it then gets analyzed by a session
+  of some sort and the next appropriate step/state stars working", and "if the state machine session sent a
+  notification about it's result, then the next appropriate step/stage starts automatically, without analyzing the
+  result of the previous one". At 11:21, "your picks on earlier questions" on [doctor-6] and [doctor-7], the times.
+  Not built yet: it is part of the queued app item `watch-key` (topic doctor).
 
 - **PR Watch's backend is rebuilt in Rust beside the old app and switched in one go; every part becomes a `prw`
   subcommand (2026-10-29; one piece at a time until that evening).** The maintainer's word reopens "PR Watch stays Python" (2026-10-13) and ends the `prw` trial

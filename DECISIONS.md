@@ -1076,6 +1076,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   three comments of a teammate sat from 11:57 to 12:07 with nobody on them. The 10 minutes were for a session that
   did not run. A reason on the card would have read as a duty on the maintainer. The maintainer: "ok your pic".
   Built by the item `fix-starts-at-once`.
+  Then (2026-11-12 17:19, claimed-session-told): a claim on the ticket no longer hides the PR's work from a running
+  session of yours. PR Watch tells that session each open item once. The fix session still never starts on a claimed
+  ticket, and the message then says nothing of a takeover. Why: on orders #206 the card named ORD-034-orders as the
+  owner of two findings for 7 minutes, and nobody had told it. API-5109 carried an own-task claim of 2026-11-09, and
+  the code tells your session only when no claim holds the ticket. The dev chat decided, the maintainer remote.
+  Built by the item `claimed-session-told`.
   Then (2026-11-12 13:03, session-no-end): a fix session you stop is not started again. The words "or by End it on
   Sessions" of the Then of 2026-10-27 go. A session that ends by itself still starts again once. The rule is "A
   session you stop holds its work at its stage".
@@ -7780,6 +7786,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   yours goes back to Plan at the next check while Jira says the ticket is yours. API-5108's build could not make a
   script executable, and the maintainer's verify skill asks for `pgrep -fl`. The maintainer, 13:29: "Your own task
   row", "Plan and build", "Allow both" (topic own-task-word).
+  Then (2026-11-12 17:21, claimed-session-told): an own task ends by itself when a PR of yours opens on its ticket.
+  The app gives the ticket back at the next check, as `prw unclaim-ticket` does, and the PR runs as any PR of yours.
+  A plain claim stays until you let it go. Why: API-5109 was an own task with "no code", then its story's session
+  wrote code and opened orders #206. The old claim stopped the fix session on the review's two findings. The
+  maintainer, 17:19: "shouldn't there be a software condition/trigger, if problems found start fix session or
+  something?". The dev chat decided, the maintainer remote. Built by the item `own-task-ends-at-pr`.
 - **A kind is any one word (2026-11-04).** The maintainer, 2026-11-04 01:18: "kind should allow Other/Custom enum with a
   string value, so that parity isn't hardcoded, especially after rust migration is done". Then "yes" (01:19) to these
   rules. Any one word of lowercase letters and hyphens is a kind. The six known ones (bug, parity, behaviour, feature,

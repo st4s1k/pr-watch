@@ -21,7 +21,7 @@ pub mod world;
 use crate::session::End;
 use crate::ship::push::push_wait;
 use crate::ship::short;
-use crate::ship::world::more_parts;
+use crate::ship::world::not_last_part;
 use regex::Regex;
 use std::sync::LazyLock;
 use versionclash::rebase_settled;
@@ -273,11 +273,12 @@ pub fn land_main(w: &mut dyn LandWorld) -> String {
 }
 
 /// The pushed item leaves the queue folder: its file to done/ with its commit, or (a part built: the build wrote the new text
-/// to its part file) replaced by that text. A save that fails is said, never a stop: the item is picked again
+/// to its part file) replaced by that text. No part file and two or more parts left: it stays queued. A save that fails is
+/// said, never a stop: the item is picked again
 pub fn queue_after(w: &mut dyn LandWorld, item: &str, sha: &str) {
     let part = w.part_path(item);
     let replaced = !w.read(&part).is_empty();
-    if !replaced && more_parts(&w.item_text(item)) {
+    if !replaced && not_last_part(&w.item_text(item)) {
         w.say(&format!("  \"{item}\" has parts left and its build wrote no part text: it stays queued")); // not the last part
         return w.drop_part(item);
     }

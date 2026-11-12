@@ -1,7 +1,7 @@
 // The queue's item files, read and written for real (devboard/hooks/reader/item.ts says what an item is): the JSON of an
 // item in its state's folder under dev/queue (<lane>/<id>.json, parked|later|done/<lane>/<id>.json), its prose in
 // items/<id>.md. The runners read the pairs, and the old .item files of the inboxes (filesIn); every new item is a pair.
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { checkItem, isRefused, LANES, textOf, toJson } from '../../devboard/hooks/reader/item.ts'
@@ -120,37 +120,6 @@ export function writePair(root, state, item, md) {
   if (bad) return bad
   writeAtomic(join(root, item.content[0]), md)
   return writeItem(root, state, item)
-}
-
-// The item at <fromRel> moved to the folder of <toState>, <change>(a copy of it) written: the new JSON first, the old one
-// out after (never lost; when it cannot go, the new one goes and nothing moved). The .md stays. The new path or Refused (also
-// when another item is there already: never written over)
-export function moveItem(root, fromRel, toState, change = (i) => i) {
-  const item = readItem(root, fromRel)
-  if (isRefused(item)) return item
-  const there = relOf(toState, item.lane, item.id)
-  if (there !== fromRel && existsSync(join(root, there))) return { refused: `${there}: already there` }
-  const to = writeItem(root, toState, change({ ...item }))
-  if (isRefused(to) || to === fromRel) return to
-  try {
-    unlinkSync(join(root, fromRel))
-  } catch (e) {
-    rmSync(join(root, to), { force: true })         // the old one stays: nothing half-moved
-    return { refused: `${fromRel}: not moved: ${String(e.message).split('\n')[0]}` }
-  }
-  return to
-}
-
-// The files of the pair at <rel>: its JSON and every .md it names (its steps' too)
-export const filesOf = (rel, item) => [rel, ...item.content, ...item.steps.flatMap((s) => s.content ?? [])]
-
-// The JSON at <rel> and every .md it names (its steps' too) deleted; the function that writes them back
-export function deletePair(root, rel) {
-  const item = readItem(root, rel)
-  const had = (isRefused(item) ? [rel] : filesOf(rel, item)).filter((p) => existsSync(join(root, p)))
-    .map((p) => [p, readFileSync(join(root, p))])
-  for (const [p] of had) unlinkSync(join(root, p))
-  return () => had.forEach(([p, data]) => writeAtomic(join(root, p), data))
 }
 
 // A function that appends a line to <log> as the queue folder's, queue.log style

@@ -13,7 +13,6 @@ export const LOOK = 5                               // seconds between two tries
 // Who holds the lock and what for ("the bug runner", "release v1.154.3"), and what the one that waits does once it has
 // it ("pushes the park of abc1234")
 export type Step = { who: string; what: string; next: string }
-export type Doing = Omit<Step, 'who'>               // the step without its holder: the world knows who it is
 
 // Each runner by its lane ('' the feature runner): who it is in a lock (world.mjs's folders(); WHO names another)
 export const RUNNERS: Record<string, string> = { '': 'the runner', bugs: 'the bug runner', testfix: 'the tests runner',

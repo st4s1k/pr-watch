@@ -131,6 +131,18 @@ fn done_moves_the_pair_in_one_commit() {
 }
 
 #[test]
+fn an_item_shipped_twice_names_both_shas() {
+    let w = ready("shipped-twice");
+    for sha in ["aaa1111", "bbb2222"] {
+        add(&w.q, "docs-sweep", "Docs sweep.");
+        assert_eq!(call(&w.q, &["done", "tools", "docs-sweep", sha]), Ok(String::new()));
+    }
+    let mut shas = w.q.shipped_shas("tools", "Docs sweep."); // what the ship's mark reads
+    shas.sort();
+    assert_eq!(shas, ["aaa1111", "bbb2222"]);
+}
+
+#[test]
 fn done_with_no_sha_is_refused() {
     let w = ready("done-no-sha");
     add(&w.q, "one", "One thing.");
@@ -512,6 +524,37 @@ fn a_why_that_says_replaced_is_told_as_node_told_it() {
         "built as fold-indent", "in abc1234", "folded into \"X\"", "merged into \"Y\""] {
         assert!(is_replaced(why), "{why}");
     }
+}
+
+/// The whys of the 2026-10-24 list under the sections that start with `section`: the indented line under each item
+fn whys(section: &str) -> Vec<String> {
+    let note = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../notes/cut-items-2026-10-24.md")).unwrap();
+    let mut now = "";
+    let mut out = vec![];
+    for line in note.lines() {
+        if let Some(head) = line.strip_prefix("### ") {
+            now = head;
+        } else if now.starts_with(section) && line.strip_prefix("  ").is_some_and(|rest| rest.starts_with(|c: char| !c.is_whitespace())) {
+            out.push(line.trim().to_string());
+        }
+    }
+    out
+}
+
+#[test]
+fn the_2026_10_24_list_sorts_as_counted() {
+    let (cut, replaced) = (whys("Cut"), whys("Replaced"));
+    assert_eq!((cut.len(), replaced.len()), (54, 74));
+    assert_eq!(cut.iter().filter(|w| is_replaced(w)).collect::<Vec<_>>(), Vec::<&String>::new()); // a cut one may go to later/
+    assert_eq!(replaced.iter().filter(|w| !is_replaced(w)).collect::<Vec<_>>(), Vec::<&String>::new());
+}
+
+#[test]
+fn a_title_with_backticks_is_found_by_the_subject_without_them() {
+    let w = ready("exact-subject");
+    add(&w.q, "four", "Four dead tests go: the 122 s wait and `door_entry`.");
+    assert_eq!(w.q.exact("tools", "Four dead tests go: the 122 s wait and door_entry"), ["four"]); // what a park finds its item by
+    assert!(w.q.exact("tools", "Four dead tests go").is_empty()); // never by a start
 }
 
 // ---- the verbs that make an item from text, and sync

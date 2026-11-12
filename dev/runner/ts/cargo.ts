@@ -27,10 +27,6 @@ export function nextestFilter(name: string): string {
 // The command that runs <name> alone
 export const aloneOf = (name: string) => `cargo nextest run -E '${nextestFilter(name)}'`
 
-// The names in a text's nextest filters (aloneOf, the inverse of nextestFilter), each once, in order
-export const namesOf = (text: string): string[] =>
-  [...new Set([...text.matchAll(/package\(=([^)\s]+)\) & \(test\(=([^)\s]+)\)/g)].map((m) => `${m[1]}::${m[2]}`))]
-
 // One line per failed test, "FAIL <name>: <error>": the error is the first line after the next "panicked at" before the
 // next FAIL line; "(no error line)" when there is none
 export function nextestFailures(log: string): string[] {

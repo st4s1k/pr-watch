@@ -6,25 +6,18 @@ import { NO_RESET } from '../limitwait.ts'
 
 export const FIX = '/w/pr-watch-work/fix'
 export const DEV = '/w/pr-watch-work/dev'
-export const SHIP = '/w/pr-watch-work/ship'
-export const PARK = '/w/pr-watch-work/park'
 
 export function shipKit() {
   const step = (s) => w.steps.push(s)
   const w = {
-    fix: FIX, dev: DEV, ship: SHIP, park: PARK,
+    fix: FIX,
     steps: [], said: [], slept: [], tasks: [],
-    holds: [],                                       // each step the ship lock was held for ({ what, next })
     moved: false,                                    // main moved since the item's base: no sha is on top of it
     rebases: [],                                     // git's rebase at each try, true when none left
     sessions: [],                                    // each session's end ({ result, limited, offline }), in order
     opts: [],                                        // each session's opts (a retry: { retry: true })
     changelog: '## Unreleased\n\n**Added**\n\n- A thing.\n\n## v1.2.3\n',
     tag: 'v1.2.3',
-    heads: [],                                       // origin/main at each look, main0 when none left
-    item: { name: 'First item.', slug: 'first-item' },   // what the queue folder finds by a name it matches
-    matches: () => true,                             // the queue folder has an item by that name
-    parked: true,                                    // the queue folder took the park
     at: {},                                          // the sha checked out in each folder
     noTree: false,                                   // the fix folder cannot be checked out
     say: (line) => w.said.push(line),
@@ -36,11 +29,6 @@ export function shipKit() {
       return { result: '', answer: '/t/sessions/a.txt', limited: false, offline: false, login: false, credit: false, limitWait: NO_RESET,
         model: 'opus', ...w.sessions.shift() }       // opus: no retry unless a test says another model
     },
-    hold: (doing) => {
-      step('hold')
-      w.holds.push(doing)
-    },
-    letGo: () => step('let go'),
     fetch: () => step('fetch'),
     isAncestor: (a, b) => !w.moved || b.endsWith("'") || b === 'settled',   // a rebased sha ends in '
     mergeBase: () => 'fork',
@@ -65,27 +53,10 @@ export function shipKit() {
     },
     conflicts: () => ['CHANGELOG.md', 'app/x.py'],
     abort: (dir) => step(`abort ${dir}`),
-    shipped: (sha) => step(`shipped ${sha}`),
-    mainHead: () => w.heads.shift() ?? 'main0',
     newestTag: () => w.tag,
     changelogAt: () => w.changelog,
     shippedFiles: ['dashboard/x.js'],                // the files the app ships that changed since the newest tag
     shippedSince: () => w.shippedFiles,
-    subject: () => 'First item. What it does.',
-    queueParked: (names, why, build) => {            // the first name that matches; each one tried is a step
-      if (!w.parked) return null
-      for (const name of names) {
-        step(`park.py ${name} · ${why} · ${build}`)
-        if (w.matches(name)) return w.item
-      }
-      return null
-    },
-    queueRetry: (title, why) => {                    // the item goes back to the top, marked; a step
-      if (!w.parked) return false
-      step(`retry.py ${title} · ${why}`)
-      return w.matches(title)
-    },
-    markParked: (slug, sha) => step(`refs/parked/${slug} ${sha}`),
   }
   return w
 }

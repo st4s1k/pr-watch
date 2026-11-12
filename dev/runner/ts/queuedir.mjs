@@ -5,26 +5,21 @@
 // other is deleted; one that shipped, is done, passed on main, merged or replaced leaves outright. Every move is one
 // queue.log line (what, from, to, why, by whom): git on `queue` keeps the text. The folder is the worktree of a branch of its own, `queue` (no shared
 // history with main, ignored by main: dev/.gitignore), so adding an item moves main never: no release re-cuts or stops.
-// One file per item: a push that lost rebases and goes again, no clash. Which file goes first: queuedir.ts. By hand:
-// run-queue.sh queuedir (tools/queuedir.mjs).
-// The queue folder's verbs run in Rust (board-window/src/cmds/queuedir.rs, `prw-dev run queuedir <verb>`, written for the
-// maintainer's call and the runners'; cli.mjs hands every call over, rusttool.mjs): ensure, sync, done, fold, drop, remove, replace,
-// replace-part, drop-part, park, parkinbox, retry, pin, unpark, later, move, queue-it; `run-queue.sh queuedir` says each form. Both
-// write the one folder under the one lock state/queue-folder.lock.d. queue-add, unpark and inbox-take run in Rust too (cmds/queueadd.rs,
-// unpark.rs, inboxtake.rs), and so do the groom's moves (cmds/groom.rs). This file keeps what node still uses until part 6: the reads
-// (the build loops) and `add` (the tests' way to put an item in).
+// One file per item: a push that lost rebases and goes again, no clash.
+// The queue folder is Rust's (board-window/src/queue/, `prw-dev run queuedir <verb>`; `run-queue.sh queuedir` says each form):
+// its verbs, the pick of the first item (reader/order.rs) and every move. This file keeps what node still uses: `items`
+// (finderworld.mjs), `dropOldPlans` (cli.mjs), and `add` and `save` (the tests' kit, to put an item in). Both sides write the
+// one folder under the one lock state/queue-folder.lock.d.
 //
-// A move changes the JSON's folder and field; the .md stays. An old .item file is not moved: it is refused. <name> is the item's id,
-// or its title (its start). Every change is one commit on `queue` pushed at once: 3 tries, each failure a line in queue.log.
+// Every change is one commit on `queue` pushed at once: 3 tries, each failure a line in queue.log.
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
-import { exactNames, noDots, titleOf } from './queuedir.ts'
 import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
-import { fromText, isRefused, LANES } from '../../devboard/hooks/reader/item.ts'
+import { fromText, isRefused, LANES, noDots, titleOf } from '../../devboard/hooks/reader/item.ts'
 import { builtOf, needOf, partFault } from '../../devboard/hooks/reader/needwait.ts'
-import { filesIn, oldIds, onceTo, pairsIn, relOf, sayTo, writePair } from './item.mjs'
+import { filesIn, oldIds, onceTo, pairsIn, sayTo, writePair } from './item.mjs'
 import { PLAN_PREFIX, planOf } from './planworld.mjs'
 import { folders } from './world.mjs'
 
@@ -135,26 +130,7 @@ export const itemsIn = (where) => filesIn(ROOT, where, tellOnce)
 
 export const items = (lane) => itemsIn(folder(lane))
 
-const inState = (state, lane) => itemsIn(join(ROOT, state === 'queued' ? '' : state, lane))   // the items of a lane in a state
-
 const titlesOf = (lane) => new Map(items(lane).map((i) => [noDots(titleOf(i.text)), i.name]))   // a title's id, for "Pinned: after"
-
-// The name of the lane's item (queued, or in <state>: parked or later) whose file name is <start> (with .item or not), else
-// whose whole title is it (its full stop or not), else (unless <exactOnly>) whose title starts so; null
-export function find(lane, start, state = 'queued', exactOnly = false) {
-  start = start.replace(/\.(item|json)$/, '')
-  const found = inState(state, lane)
-  const want = noDots(start)
-  for (const same of [(n) => n === start, (n, t) => noDots(titleOf(t)) === want,
-    ...(exactOnly ? [] : [(n, t) => noDots(titleOf(t)).startsWith(want)])]) {   // the file's name, the whole title, a start
-    const hit = found.find((i) => same(i.name, i.text))
-    if (hit) return hit.name
-  }
-  return null
-}
-
-// The names of the lane's items whose whole title is <title>
-export const exact = (lane, title) => exactNames(items(lane), title)
 
 // A new id for the item <name>: <name>, or <name>-2, -3 … while an .md of that name is taken, or an old .item file waits for
 // the conversion under it (ids are unique in every lane and state)
@@ -209,16 +185,6 @@ export function dropOldPlans() {
   return old.length
 }
 
-// The shas the queue branch names for <lane>'s item titled <title> (its "done: <title> (<sha>)" commits); none when it never
-// went to done/ (a title is the same with its final full stop or without)
-export function shippedShas(lane, title) {
-  const log = git(['log', '--format=%s', '--', lane, `done/${lane}`]).stdout.split('\n')
-  return log.flatMap((s) => {
-    const m = /^done: (.+) \(([0-9a-f]+)\)$/.exec(s)
-    return m && noDots(m[1]) === noDots(title) ? [m[2]] : []
-  })
-}
-
 // The branch rebased on origin's and pushed: 3 tries. True when it went; false (said) when not
 function pullPush() {
   for (let i = 0; i < TRIES; i++) {
@@ -247,18 +213,3 @@ export const save = (message) => locked(() => {
   }
   return pullPush()
 })
-
-// The items/ files the JSON at <rel> names (its content), or [] when it cannot be read
-function namedBy(rel) {
-  try {
-    const content = JSON.parse(readFileSync(join(ROOT, rel), 'utf8')).content
-    return Array.isArray(content) ? content.filter((p) => typeof p === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-// How many part files the item <name> of <lane> has (a fold: 2 or more); 0 for no such item
-export const partsOf = (lane, name) => (name ? namedBy(relOf('queued', lane, name)).length : 0)
-
-export const titleIn = (lane, name, state = 'queued') => titleOf(inState(state, lane).find((i) => i.name === name)?.text ?? '') || name

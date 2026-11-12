@@ -12,7 +12,7 @@ pub mod nopush;
 pub mod note;
 pub mod post;
 pub mod predit;
-mod push;
+pub mod push;
 pub mod reply;
 mod reread;
 pub mod stopped;

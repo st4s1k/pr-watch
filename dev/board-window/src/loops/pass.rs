@@ -1,8 +1,7 @@
-// What the build loops do alike at each pass (it was runner/ts/pass.ts, with pauseat.ts; node keeps both for its build loop
-// until that slice: change both or neither): its stop ends a loop after its item, the usage gate holds new builds, so does the
-// lock on origin while another Mac holds it (control/originlock.rs), an empty list is said once and looked at again, an item
-// that does not move stops it, and "pause here" holds it before the item marked. Pure: the runner's world comes in as a
-// `PassWorld` (the tools runner's real one: toolsworld.rs).
+// What the build loops do alike at each pass (it was runner/ts/pass.ts, with pauseat.ts): its stop ends a loop after its item,
+// the usage gate holds new builds, so does the lock on origin while another Mac holds it (control/originlock.rs), an empty list
+// is said once and looked at again, an item that does not move stops it, and "pause here" holds it before the item marked.
+// Pure: the runner's world comes in as a `PassWorld` (the real one, for every runner: lane.rs).
 use crate::control::pause::REACHED;
 use crate::room::plain;
 use crate::session::waits::LOOK;
@@ -20,11 +19,10 @@ pub const LOCK_WAIT: u64 = 300; // before the lock on origin is tried again
 pub const NEW_CODE: &str = "its code changed: it starts again on the new files";
 pub const STOP_WAIT: &str = "STOP file: the wait ends";
 
-/// How a loop ended: its stop (the maintainer's), its queue done, or stopping (said why; the watchdog looks)
+/// How a loop ended: its stop (the maintainer's), or stopping (said why; the watchdog looks). An empty queue waits, never ends
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LoopEnd {
     Stopped,
-    Done,
     Stopping,
 }
 
@@ -139,21 +137,21 @@ pub fn vip_past_gate(w: &mut dyn PassWorld, vip: Option<&str>, agy: bool) {
 
 /// Sleeps `seconds`, 30 s at a time (a shorter nap, as long as it is); its stop ends it early
 pub fn nap(w: &mut dyn PassWorld, seconds: u64) {
-    nap_until(w, seconds, &mut || false);
+    nap_until(w, seconds, &mut |_| false);
 }
 
 /// The nap's looks: each as long as a look, or as the whole nap when that is shorter; its stop or `stir` ends it
-fn nap_until(w: &mut dyn PassWorld, seconds: u64, stir: &mut dyn FnMut() -> bool) {
+fn nap_until<W: PassWorld + ?Sized>(w: &mut W, seconds: u64, stir: &mut dyn FnMut(&mut W) -> bool) {
     let mut looks = seconds.div_ceil(LOOK);
-    while looks > 0 && !w.came() && !stir() {
+    while looks > 0 && !w.came() && !stir(w) {
         w.sleep(LOOK.min(seconds));
         looks -= 1;
     }
 }
 
 /// A wait of `seconds` that its stop ends within LOOK seconds, saying so (the lock's and the empty list's wait); `stir` ends
-/// it too (a VIP mark)
-pub fn nap_stop(w: &mut dyn PassWorld, seconds: u64, stir: &mut dyn FnMut() -> bool) {
+/// it too, asked of the world at each look (a VIP mark)
+pub fn nap_stop<W: PassWorld + ?Sized>(w: &mut W, seconds: u64, stir: &mut dyn FnMut(&mut W) -> bool) {
     nap_until(w, seconds, stir);
     if w.came() {
         w.say(STOP_WAIT);
@@ -182,7 +180,7 @@ impl LockGate {
 
     /// 5 min, its stop ends it early
     pub fn wait(&self, w: &mut dyn PassWorld) {
-        nap_stop(w, LOCK_WAIT, &mut || false);
+        nap_stop(w, LOCK_WAIT, &mut |_| false);
     }
 }
 
@@ -203,7 +201,7 @@ pub fn idle_wait(w: &mut dyn PassWorld, words: &str, code: &str) -> bool {
         w.say(words);
     }
     w.set_idle(true);
-    nap_stop(w, IDLE_WAIT, &mut || false);
+    nap_stop(w, IDLE_WAIT, &mut |_| false);
     new_code(w, code)
 }
 

@@ -1,26 +1,12 @@
-// What node keeps of cargo's words (runner/ts/cargo.ts): the notes of a build prompt, the files that count as Rust, and
-// nextest's output read. The cargo check before a push is Rust's (board-window/tests/ship.rs).
+// What node keeps of cargo's words (runner/ts/cargo.ts): the files that count as Rust, and nextest's output read. The cargo
+// check before a push is Rust's (board-window/tests/ship.rs); the build prompts' notes are board-window/src/loops/prompts.rs.
 //   node --no-warnings --test runner/ts/tests/cargo.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { aloneOf, failedTests, namesOf, nextestFailures, nextestFilter, ranOf, RUST, CARGO_NOTE, REFACTOR_NOTE } from '../cargo.ts'
+import { aloneOf, failedTests, namesOf, nextestFailures, nextestFilter, ranOf, RUST } from '../cargo.ts'
 
 test('failedTests: nothing named when no test failed', () => {
   assert.deepEqual(failedTests('     Summary [ 1s] 9 tests run: 9 passed\n        PASS [ 1s] ( 1/9) a b\n'), [])
-})
-
-test('the builder note asks only for tests by name', () => {
-  assert.ok(!CARGO_NOTE.includes('`cargo test` must pass') && CARGO_NOTE.includes('by name'))
-})
-
-test('the cargo note says a push is released at once, with CHANGELOG lines under Unreleased, and every Rust lane has it', () => {
-  assert.ok(!CARGO_NOTE.includes('not released') && !CARGO_NOTE.includes('only the item named'))
-  assert.ok(CARGO_NOTE.includes('released at once') && CARGO_NOTE.includes('## Unreleased') && CARGO_NOTE.includes('linux-test'))
-  assert.ok(REFACTOR_NOTE.endsWith(CARGO_NOTE))
-})
-
-test('the Refactor note asks for a number and no change of behaviour', () => {
-  assert.ok(REFACTOR_NOTE.includes('names its gain as a number') && REFACTOR_NOTE.includes('changes no behaviour'))
 })
 
 test('a change under crates/ or at the root Cargo files starts the check', () => {

@@ -52,7 +52,7 @@ async function failed(error) {
   if (isTool) console.error(`${name}: ${line}`)
   else {
     const { folders, sayer } = await import('./world.mjs')
-    sayer(folders())(name === 'loop' ? `stopping: the loop failed in node (${line})` : `  ${name} failed in node: ${line}`)
+    sayer(folders())(`  ${name} failed in node: ${line}`)
   }
   process.exit(1)
 }
@@ -78,7 +78,7 @@ const MOVED = { args: '', help: 'gate-set, lane-mark, endsession, set-setting, a
   'overlap, groom-check, source, buildcost, limit-alert, egui-version, screenguard, session-size-reminder, changelog-merge, ratchet-merge, side-by-side,\n' +
   'queuedir (every verb of it), queue-add, queue-propose, unpark, inbox-take, groom, docsweep,\n' +
   'the runners\' switches (pause, resume, pause-at, status, start-<runner>, start-tests,\n' +
-  'stop-<runner>, stop-tests, stop-errors, unwatch), the starts (start, boot, restart, restart-wait), the stops (stop, stop-all, stop-wait), health-loop, origin-lock, health, vip, unvip, part-built, park, release, push, ship, ship-docs, session, settings, tools-land, tools-loop, gate-ask and prw-dev run in Rust\n' +
+  'stop-<runner>, stop-tests, stop-errors, unwatch), the starts (start, boot, restart, restart-wait), the stops (stop, stop-all, stop-wait), health-loop, origin-lock, health, vip, unvip, part-built, park, release, push, ship, ship-docs, session, settings, tools-land, tools-loop, gate-ask, loop and prw-dev run in Rust\n' +
   'and are not listed here: run-queue.sh forwards them to prw-dev run <command>, which says what each does.' }
 
 // Every block: the commands, the parts, the tools

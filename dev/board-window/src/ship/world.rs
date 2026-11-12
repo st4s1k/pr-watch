@@ -1,9 +1,9 @@
-// The shipping's world, read and written for real (twin of the park part of runner/ts/shipworld.mjs, which the build loop
-// keeps; the release and push parts were there too; the ship's own checks and its fix session are shipworld.rs), with
-// macworld.mjs's `macWaits` and prw.ts's `readOf`): git in the clone, the ship lock state/.ship.lock, the queue folder,
-// bin/release.sh in the work folder `release`, a replay over main in the work folder `ship` (git's rebase with the merge drivers;
-// a clash goes to node's `replay` part, which starts the session), the item in flight (state/shipping-<folder>.json), PR Watch's
-// own word for the sessions that wait (`prw mac-waits --json`, never its files or code).
+// The shipping's world, read and written for real (it was the park, release and push parts of runner/ts/shipworld.mjs, with
+// macworld.mjs's `macWaits` and prw.ts's `readOf`; the ship's own checks and its fix session are shipworld.rs): git in the
+// clone, the ship lock state/.ship.lock, the queue folder, bin/release.sh in the work folder `release`, a replay over main in
+// the work folder `ship` or onto a fixed item in a build folder (git's rebase with the merge drivers; a clash goes to node's
+// `replay` part, which starts the session), the item in flight (state/shipping-<folder>.json), PR Watch's own word for the
+// sessions that wait (`prw mac-waits --json`, never its files or code).
 use super::hold::{hold, note_of, LockWorld, Step};
 use super::macwait::{waits_of, MacWait};
 use super::mark::Flight;
@@ -67,6 +67,20 @@ pub(super) fn by_runner() {
     if std::env::var_os("QUEUE_BY").is_none_or(|by| by.is_empty()) {
         std::env::set_var("QUEUE_BY", BY_RUNNER);
     }
+}
+
+/// `f` run as the runner: the queue's own line says the runner moved the item. QUEUE_BY is set for this call alone, unless its
+/// caller named another: a session started later must not get it
+pub(crate) fn as_runner<T>(f: impl FnOnce() -> T) -> T {
+    let ours = std::env::var_os("QUEUE_BY").is_none_or(|by| by.is_empty());
+    if ours {
+        std::env::set_var("QUEUE_BY", BY_RUNNER);
+    }
+    let went = f();
+    if ours {
+        std::env::remove_var("QUEUE_BY");
+    }
+    went
 }
 
 /// This command cannot go on (a file it must write, a part of node that failed): said on its pane, exit 1 with no answer, so the
@@ -228,11 +242,14 @@ impl Real {
     }
 
     /// A replay git's rebase could not make, settled by node's part (`cli.mjs replay`): rebase-resolve.sh for docs pictures, else
-    /// a short Claude session (the session code is node's until its slice). Our ship lock is named as HELD, so its session does not
-    /// wait for it. No time limit. The new sha, "" when it could not
-    fn settle(&self, ship: &Path, sha: &str) -> String {
-        let mut part = self.node_part(&["replay", &ship.display().to_string(), sha, MAIN, ""]);
-        part.env("HELD", self.state(LOCK)).stdin(Stdio::null()).stderr(Stdio::inherit());
+    /// a short Claude session (the session code is node's until its slice). `held`: our ship lock is named as HELD, so its session
+    /// does not wait for it. No time limit. The new sha, "" when it could not
+    fn settle(&self, dir: &Path, sha: &str, onto: &str, from: &str, held: bool) -> String {
+        let mut part = self.node_part(&["replay", &dir.display().to_string(), sha, onto, from]);
+        part.stdin(Stdio::null()).stderr(Stdio::inherit());
+        if held {
+            part.env("HELD", self.state(LOCK));
+        }
         let Ok(ran) = part.output() else { return String::new() };
         let said = String::from_utf8_lossy(&ran.stdout);
         if self.loud {
@@ -240,6 +257,20 @@ impl Real {
         }
         let last = said.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("");
         if ran.status.success() { last.to_string() } else { String::new() }
+    }
+
+    /// `sha`'s commits after `from` ("": those not on `onto`) replayed onto `onto` in `dir`, checked out there: git's rebase
+    /// with the merge drivers; when it stops, node's part. `held`: this process holds the ship lock. The new sha, "" when it
+    /// could not
+    pub(crate) fn replay_in(&self, dir: &Path, sha: &str, onto: &str, from: &str, held: bool) -> String {
+        let with = drivers(&self.q.tools);
+        let moved: &[&str] = if from.is_empty() { &[onto] } else { &["--onto", onto, from] };
+        let rebase: Vec<&str> = with.iter().map(String::as_str).chain(["rebase", "-q"]).chain(moved.iter().copied()).collect();
+        if self.q.run(dir, &["checkout", "-q", "--detach", sha], "").ok() && self.q.run(dir, &rebase, "").ok() {
+            return self.q.run(dir, &["rev-parse", "HEAD"], "").stdout.trim().to_string();
+        }
+        self.q.run(dir, &["rebase", "--abort"], "");
+        self.settle(dir, sha, onto, from, held)
     }
 }
 
@@ -258,8 +289,7 @@ pub fn drivers(tools: &Path) -> Vec<String> {
 }
 
 /// More parts to build, by the item's text: its "Built in N parts" line, and the lines with "Part K" and "built" (also "Part 5,
-/// fifth slice built"), fewer than N. No "Built in" line: no more parts (twin of `moreParts` in runner/ts/vip.ts: change both or
-/// neither)
+/// fifth slice built"), fewer than N. No "Built in" line: no more parts
 pub fn more_parts(text: &str) -> bool {
     static TOTAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"Built in ([0-9]+) parts").expect("a fixed pattern"));
     static BUILT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^.*\bPart [0-9]+\b.*\bbuilt\b").expect("a fixed pattern"));
@@ -388,16 +418,10 @@ impl World for Real {
         self.git(&["merge-base", "--is-ancestor", a, b]).ok()
     }
 
-    /// Git's rebase with the merge drivers; when it stops, node's part
+    /// Over main in the work folder `ship`, under the ship lock
     fn replay(&mut self, sha: &str) -> String {
         let ship = self.ship_tree();
-        let with = drivers(&self.q.tools);
-        let rebase: Vec<&str> = with.iter().map(String::as_str).chain(["rebase", "-q", MAIN]).collect();
-        if self.q.run(&ship, &["checkout", "-q", "--detach", sha], "").ok() && self.q.run(&ship, &rebase, "").ok() {
-            return self.q.run(&ship, &["rev-parse", "HEAD"], "").stdout.trim().to_string();
-        }
-        self.q.run(&ship, &["rebase", "--abort"], "");
-        self.settle(&ship, sha)
+        self.replay_in(&ship, sha, MAIN, "", true)
     }
 
     fn push(&mut self, sha: &str) -> bool {

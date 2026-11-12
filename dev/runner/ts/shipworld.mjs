@@ -1,6 +1,6 @@
 // What is left of the shipping's world in node (the ship itself is Rust's: board-window/src/ship/, its world world.rs and
-// shipworld.rs there), read and written for real: what the build loop's park and retry (park.ts), a replay with its short
-// session (rebase.ts) and the fix folder (the `fix-tree` part) read. git in ../pr-watch and its worktrees (the fix folder, the
+// shipworld.rs there), read and written for real: what a replay with its short session (rebase.ts) and the fix folder (the
+// `fix-tree` part) read; its park words have no caller left (the build loop parks in Rust: board-window/src/ship/park.rs). git in ../pr-watch and its worktrees (the fix folder, the
 // park folder) with the merge drivers, rebase-resolve.sh, the ship lock, a Claude session in ../pr-watch. Its folders:
 // world.mjs's folders().
 import { spawnSync } from 'node:child_process'
@@ -25,7 +25,7 @@ const drivers = (t) => ['-c', `core.attributesFile=${t}/runner/changelog.attribu
   '-c', `merge.changelog.driver=${t}/run-queue.sh changelog-merge %O %A %B`, '-c', 'merge.keepmain.driver=true',
   '-c', `merge.ratchet.driver=${t}/run-queue.sh ratchet-merge %O %A %B`]
 
-// The world of park.ts's park and retryAlone and of rebase.ts's replay, for the runner of <f>
+// The world of rebase.ts's replay, for the runner of <f>
 export function shipWorld(f) {
   const fl = laneBy('env', f.lane)?.folder || 'app'
   const park = f.work('park' + (f.lane ? `-${f.lane}` : ''))

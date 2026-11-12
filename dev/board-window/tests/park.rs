@@ -1,4 +1,4 @@
-// An item parked (src/ship/park.rs, the twin of runner/ts/park.ts) on a made-up world: the queue folder's park on the item its
+// An item parked (src/ship/park.rs, it was runner/ts/park.ts) on a made-up world: the queue folder's park on the item its
 // title names, else its build's subject; refs/parked for a build; the last shipped sha is main's head; an item neither name
 // finds is said and nothing is marked. The last test runs the real world on a made-up clone with a bare origin. They were
 // runner/ts/tests/park.test.mjs.

@@ -87,6 +87,23 @@ pub fn rust_root(folder: &Path) -> PathBuf {
     if toml.lines().any(|line| line.starts_with("[workspace]")) { folder.to_path_buf() } else { folder.join("rust") }
 }
 
+/// Those tests alone (cargo nextest, every one run though one fails) in the Rust workspace of `folder`, what it says into
+/// `log`: whether they passed. Cargo that did not start is said in the log
+pub fn run_alone(folder: &Path, log: &Path, tests: &[String]) -> bool {
+    let cargo = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo/bin/cargo");
+    let Ok(out) = fs::File::create(log) else { return false };
+    let Ok(errors) = out.try_clone() else { return false };
+    let filter = tests.iter().map(|test| nextest_filter(test)).collect::<Vec<_>>().join(" | ");
+    let mut run = Command::new(&cargo);
+    run.args(["nextest", "run", "--no-fail-fast", "-E", &filter]).current_dir(rust_root(folder)).stdin(Stdio::null()).stdout(out).stderr(errors);
+    own_env(&mut run);
+    let ran = run.status();
+    if let Err(why) = &ran {
+        add(log, &format!("{}: {why}\n", cargo.display()));
+    }
+    ran.is_ok_and(|status| status.success())
+}
+
 /// "took 3m 12s": how long a cargo step ran, so a slow check shows where its time went
 pub fn took(seconds: u64) -> String {
     if seconds < 60 { format!("took {seconds}s") } else { format!("took {}m {}s", seconds / 60, seconds % 60) }

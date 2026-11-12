@@ -1,4 +1,4 @@
-// The tools loop's world on a real git and a real queue folder (src/loops/toolsworld.rs, and the worktree's making in
+// The tools loop's world on a real git and a real queue folder (src/loops/toolsworld.rs and lane.rs, and the worktree's making in
 // src/toolsland/world.rs): a made-up clone with a bare origin in a temp folder, the item's worktree beside it. A fresh worktree
 // is at main as origin has it, on its own branch; the first item follows the queue rule; the items added since the last look;
 // the VIP marks; the lane's "pause here"; the old inbox; the program's stamp. Ported from the queue's half of runner/ts/tests/toolsreal.test.mjs. No test starts a session, asks the usage
@@ -7,7 +7,8 @@
 mod queueworld;
 use prw_dev::loops::tools::{free_branch, Pick};
 use prw_dev::cmds::lanemark;
-use prw_dev::loops::toolsworld::{first_item, new_items, old_inbox, pause_mark, stamp_of, take_old, unread_line, vip_done, vip_item};
+use prw_dev::loops::lane::{first_item, new_items, pause_mark, stamp_of, unread_line, vip_done};
+use prw_dev::loops::toolsworld::{old_inbox, take_old};
 use prw_dev::ship::world::Real as Ship;
 use prw_dev::ship::Lane;
 use prw_dev::toolsland::world::Real;
@@ -26,6 +27,11 @@ fn made(name: &str) -> (World, Real) {
     ship.loud = false;
     let real = Real { ship, cargo_lock: w.tmp.join("cargo.lock") };
     (w, real)
+}
+
+/// The first VIP item, none passed over
+fn vip_item(ship: &Ship) -> Option<Pick> {
+    prw_dev::loops::lane::vip_item(ship, &|_| false)
 }
 
 fn queued(w: &World, id: &str, title: &str, extra: Value) {
@@ -128,14 +134,14 @@ fn a_vip_mark_whose_item_left_is_dropped() {
 
 #[test]
 fn pause_here_is_the_lanes_own_mark() {
-    let (w, _) = made("pause-mark");
-    let state = w.q.tools.join("state");
-    assert_eq!(pause_mark(&state), "");
+    let (w, real) = made("pause-mark");
+    let pause_mark = || pause_mark(&real.ship);
+    assert_eq!(pause_mark(), "");
     lanemark::run(&w.q.tools, &["tools".to_string(), "pause-here".to_string(), "First item.".to_string()]).unwrap(); // the devboard's ‖
     lanemark::run(&w.q.tools, &["bugs".to_string(), "pause-here".to_string(), "A bug.".to_string()]).unwrap();
-    assert_eq!(pause_mark(&state).trim(), "First item.");
+    assert_eq!(pause_mark().trim(), "First item.");
     lanemark::run(&w.q.tools, &["tools".to_string(), "pause-here".to_string(), String::new()]).unwrap(); // the line taken away
-    assert_eq!(pause_mark(&state).trim(), "");
+    assert_eq!(pause_mark().trim(), "");
 }
 
 #[test]

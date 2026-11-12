@@ -10,6 +10,7 @@ pub use crate::cmds::docsweep::sweep::{DAY, DOCS_SWEEP};
 pub use crate::cmds::groomcheck::SWEEP;
 use crate::bundle::run_line;
 use crate::devchat::NAME as DEV;
+use crate::reader::holds::pause_id;
 use crate::ship::release::next_version;
 use crate::ship::World as Ship;
 use regex::Regex;
@@ -70,10 +71,19 @@ pub fn finder_due(w: &mut dyn WatchWorld) {
     daily(w, FINDER, FINDER_TRIED, "refactor-find");
 }
 
+/// Whether you paused that job (by its job key: groom, docsweep, doctor) with its own Pause
+pub(super) fn paused(w: &mut dyn WatchWorld, job_key: &str) -> bool {
+    w.holds().paused.contains_key(pause_id(job_key))
+}
+
 /// The look at the queue groom: the code check's tick (it looks at most hourly and when the queue changed, moves freed items
 /// back and starts a down runner whose lane holds an item). Any move or start is told to the dev chat once. When it says a
-/// model sweep is due, `prw-dev run groom sweep` starts, unless one runs or the sessions are held
+/// model sweep is due, `prw-dev run groom sweep` starts, unless one runs or the sessions are held. Groom paused by you: no
+/// tick and no sweep
 pub fn groom_look(w: &mut dyn WatchWorld) {
+    if paused(w, "groom") {
+        return;
+    }
     let said = w.groom_tick();
     let moved = Regex::new(r"^groom (moved|started|could not): ").expect("a fixed pattern");
     let moves: Vec<&str> = said.lines().filter(|line| moved.is_match(line)).collect();
@@ -86,9 +96,10 @@ pub fn groom_look(w: &mut dyn WatchWorld) {
     w.say(&format!("watchdog: groom: a {kind} sweep is due, started"));
 }
 
-/// The look at the docs sweep: started when a day went by since the last one began and nothing holds it
+/// The look at the docs sweep: started when a day went by since the last one began and nothing holds it (the sessions held, or
+/// its own Pause)
 pub fn docs_look(w: &mut dyn WatchWorld) -> bool {
-    if w.has(DOCS_SWEEP) || w.held() || w.swept_ago().unwrap_or(DAY) < DAY {
+    if w.has(DOCS_SWEEP) || w.held() || paused(w, "docsweep") || w.swept_ago().unwrap_or(DAY) < DAY {
         return false;
     }
     w.start(DOCS_SWEEP, &format!("{} docsweep run", run_line(Path::new(&w.tools()))));

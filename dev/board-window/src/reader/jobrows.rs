@@ -3,6 +3,7 @@
 // doctors and the triage), its hover, and why its clock could not be read.
 use super::doctors::{LANES, MOST};
 use super::groomclock::{self, JobClock};
+use super::holds::{At, Holds};
 use super::sessions::RunnerSession;
 use super::settings::JOBS;
 use super::watchdog::Watchdog;
@@ -26,6 +27,9 @@ pub struct Job {
     pub tip: String,
     #[serde(default)]
     pub why: Option<String>,
+    /// Paused by you: its own Pause or the top one. Its next start waits for Resume
+    #[serde(default)]
+    pub paused: bool,
 }
 
 /// The Doctors row's hover: the count line ("Refactor 1 of 3 in 12 h", "None in 12 h") over a line for every lane. The
@@ -80,6 +84,7 @@ fn from_clock(key: &str, name: &str, c: JobClock, session_runs: bool) -> Job {
         next: c.next,
         tip: c.tip,
         why: c.why,
+        paused: false,
     }
 }
 
@@ -97,6 +102,7 @@ pub fn defaults() -> Vec<Job> {
                 next: "on trouble".into(),
                 tip: doc_tip.clone(),
                 why: None,
+                paused: false,
             },
             "triage" => Job {
                 key: key.into(),
@@ -107,6 +113,7 @@ pub fn defaults() -> Vec<Job> {
                 next: "on trouble".into(),
                 tip: String::new(),
                 why: None,
+                paused: false,
             },
             _ => Job {
                 key: key.into(),
@@ -117,12 +124,23 @@ pub fn defaults() -> Vec<Job> {
                 next: "at the next look".into(),
                 tip: String::new(),
                 why: None,
+                paused: false,
             },
         })
         .collect()
 }
 
-/// The four jobs in `JOBS` order
+/// A job paused by you since `at`: its State says so and its next run waits for Resume. A time that could not be read is
+/// left out here (the header's "not read" names it). Whether a session runs now stays as read: it finishes
+fn held_job(job: Job, at: &At) -> Job {
+    let state = match at {
+        Ok(hm) => format!("Paused by you · {hm}"),
+        Err(_) => "Paused by you".into(),
+    };
+    Job { paused: true, state, next: "on Resume".into(), ..job }
+}
+
+/// The four jobs in `JOBS` order; `held`: the pauses
 pub fn read(
     kept: &mut Kept,
     tools: &Path,
@@ -130,25 +148,15 @@ pub fn read(
     panes: &[(String, String)],
     dog: &Watchdog,
     sessions: &[RunnerSession],
+    held: &Holds,
 ) -> Vec<Job> {
     JOBS.iter()
         .map(|&(key, name, _)| {
             let session_runs = sessions.iter().any(|s| s.label == key);
-            match key {
+            let tip = if key == "doctor" { doctors_tip(&dog.each) } else { String::new() };
+            let job = match key {
                 "groom" => from_clock(key, name, groomclock::read(kept, tools, now, panes), session_runs),
                 "docsweep" => from_clock(key, name, docsclock::read(kept, tools, now, panes), session_runs),
-                "doctor" => {
-                    Job {
-                        key: key.into(),
-                        name: name.into(),
-                        state: if session_runs { "Running".into() } else { "Idle".into() },
-                        running: session_runs,
-                        last: last_session(tools, key, now),
-                        next: "on trouble".into(),
-                        tip: doctors_tip(&dog.each),
-                        why: None,
-                    }
-                }
                 _ => Job {
                     key: key.into(),
                     name: name.into(),
@@ -156,9 +164,14 @@ pub fn read(
                     running: session_runs,
                     last: last_session(tools, key, now),
                     next: "on trouble".into(),
-                    tip: String::new(),
+                    tip,
                     why: None,
+                    paused: false,
                 },
+            };
+            match held.job_paused(key) {
+                Some(at) => held_job(job, at),
+                None => job,
             }
         })
         .collect()

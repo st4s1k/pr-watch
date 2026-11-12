@@ -262,6 +262,36 @@ fn the_usage_limit_stopping_the_doctor_is_no_try_and_the_same_stop_comes_again_o
 }
 
 #[test]
+fn a_paused_doctor_starts_no_session_counts_no_try_and_comes_after_resume() {
+    let mut w = Made { results: [doc("READY - doctor · settled it")].into(), stop_at: 3, ..world() };
+    w.holds.paused.insert("doctor".into(), "2026-11-12T10:00:00".into());
+    watching(&mut w, |w| w.log = vec![ago(1, "stopping: x")]);
+    assert!(w.tasks.is_empty(), "no doctor session while Doctors is paused");
+    assert_eq!(w.mark("runner", "tries"), "", "no try counted");
+    assert!(w.said.is_empty(), "{:?}", w.said);
+    w.holds.paused.clear();
+    pass(&mut w);
+    assert_eq!(w.tasks, ["doctor"], "the same stop gets its doctor after Resume");
+    assert_eq!(w.mark("runner", "tries"), format!("{NOW}\n"));
+}
+
+#[test]
+fn a_paused_doctor_holds_no_other_lane() {
+    // Doctors paused, the runner stopped with a word, and the tools runner gone with no word: the tools runner still starts again
+    let mut w = Made { log: vec![ago(3, "[tools] start: First item."), ago(2, "[tools]   build session: READY x"), ago(1, "stopping: x")], ..world() };
+    w.holds.paused.insert("doctor".into(), "2026-11-12T10:00:00".into());
+    w.alive(&["pr-watch-tests"]);
+    w.set(".watchdog-up", "pr-watch-queue\npr-watch-tools-runner\npr-watch-tests\n");
+    assert!(look_once(&mut w), "the look goes on past the runner that waits for its doctor");
+    assert!(w.tasks.is_empty(), "no doctor while paused");
+    assert_eq!(names(&w.started), ["pr-watch-tools-runner"]);
+    w.holds.paused.clear();
+    w.results = [doc("READY - doctor · settled it")].into();
+    look_once(&mut w);
+    assert_eq!(w.tasks, ["doctor"], "the runner's stop gets its doctor after Resume");
+}
+
+#[test]
 fn the_login_failing_stops_the_doctor_with_no_try_and_the_same_stop_comes_again() {
     let mut w = Made { results: [Doc { login: true, ..doc("") }, doc("FAILED doctor · cannot")].into(), stop_at: 4, ..world() };
     watching(&mut w, |w| w.log = vec![ago(1, "stopping: x")]);

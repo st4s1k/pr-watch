@@ -6963,6 +6963,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-10 02:25). The groom gets a freer prompt first, then runs on Fable 5.2. A dig settles which queue
   moves it may make itself. Why: in 3 weeks it made 28 moves against 388 by hand, as its prompt forbids most moves.
   A better model is wasted while it may not act. The maintainer picked this order at 02:24.
+  Then (2026-11-12). The Pause on every job is built. Its hold ids in `state/holds.json` are `groom`, `docsweep`,
+  `doctor` and `errors` (the errors triage). `prw-dev run pause <id>` and `resume <id>` write them. Under the top Pause,
+  a Resume of one runner or job ends the top Pause. Every other runner and job is then paused on its own. The tests
+  job (`suite`) stays out of that rule, as before. The triage session's `flags()` keeps `pauses` empty. With `errors`
+  named there, its Pause would end a triage that runs, and a job's running session must finish. While Doctors is paused,
+  a runner that stopped with a word stays down until Resume.
+  Was: only the top Pause held the jobs.
+  Why: the maintainer on 2026-11-07, "I want to be able to pause any job I want". Tools item jobs-card.
 - **A queue item is a JSON file in its state's folder that points to its markdown content (2026-10-27).** Content:
   `dev/queue/items/<id>.md`, prose, never moves, never parsed. State: `dev/queue/<lane>|parked|later|done/.../<id>.json`
   with fixed, checked keys (title, size, kind, lane, content, queued, pinned, confirmed, waits, valuable, parked, cut,

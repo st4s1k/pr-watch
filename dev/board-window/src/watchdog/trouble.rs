@@ -76,8 +76,11 @@ pub fn release(w: &mut dyn WatchWorld, l: &Lane, k: &Look) -> bool {
         said(&line).trim()
     );
     let cure = doctor(w, l, &what, &task);
-    if cure == Cure::Again {
+    if matches!(cure, Cure::Again | Cure::Held) {
         mark(w, l, k.lines, n);
+    }
+    if cure == Cure::Held {
+        return false; // Doctors is paused: the look goes on to the next lane
     }
     let Cure::Done { words, sha } = cure else { return true };
     let busy = w.has(CUT);
@@ -109,8 +112,11 @@ pub fn down(w: &mut dyn WatchWorld, l: &Lane, k: &Look, was_up: bool) -> bool {
             return true;
         }
         let cure = doctor(w, l, &what, &format!("{} stopped; its last word: \"{word}\"", l.name));
-        if cure == Cure::Again {
+        if matches!(cure, Cure::Again | Cure::Held) {
             mark(w, l, k.lines, n);
+        }
+        if cure == Cure::Held {
+            return false; // Doctors is paused: the look goes on to the next lane
         }
         let Cure::Done { words, sha } = cure else { return true };
         start_lane(w, l, &sha);
@@ -190,8 +196,11 @@ pub fn stuck(w: &mut dyn WatchWorld, l: &Lane, k: &Look) -> bool {
         stage = s.stage
     );
     let cure = doctor(w, l, &what, &task);
-    if cure == Cure::Again {
+    if matches!(cure, Cure::Again | Cure::Held) {
         forget(w, &key);
+    }
+    if cure == Cure::Held {
+        return false; // Doctors is paused: the look goes on to the next lane
     }
     let Cure::Done { words, sha } = cure else { return true };
     let now = see_now(w);

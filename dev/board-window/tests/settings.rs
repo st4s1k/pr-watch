@@ -127,6 +127,27 @@ fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
 }
 
 #[test]
+fn a_source_set_to_antigravity_marks_the_list_stale() {
+    use prw_dev::cmds::setsetting;
+    use prw_dev::reader::agy::{self, AgyCatalog};
+    let t = Tools::new("set-agy-stale");
+    let state = t.path().join("state");
+    let now = 1_800_000_000;
+    t.file("state/sessions.json", "{}");
+    agy::keep_read(t.path(), Ok(AgyCatalog::fallback("")), now);
+    let set = |part: &str, value: &str| setsetting::run(t.path(), &["docsweep", part, value].map(String::from), true).unwrap();
+    set("source", "subscription");
+    set("model", "sonnet");
+    assert!(!agy::stale(&state, now + 60), "no other change reads agy again");
+    set("source", "antigravity");
+    assert!(agy::stale(&state, now + 60), "its pickers now list agy's models: read again");
+    assert_eq!(read_in(&t).jobs["docsweep"].source, Ok(Source::Antigravity));
+    assert_eq!(read_in(&t).agy.names().len(), 5, "the kept list stays until the new read");
+    set("model", "gemini-3.8-flash");
+    assert_eq!(read_in(&t).jobs["docsweep"].model, Ok("gemini-3.8-flash".into()), "agy's value is stored whole");
+}
+
+#[test]
 fn an_old_flat_by_size_is_the_plan_row() {
     let t = Tools::new("set-flat");
     put(&t, json!({"bySize": {"XL": "low"}}));

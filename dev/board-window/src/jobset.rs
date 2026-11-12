@@ -1,10 +1,13 @@
 // The Jobs card's Settings part (DECISIONS "Background Claude jobs are jobs, not runners", 2026-11-07; the maintainer,
 // 2026-11-07: "I think we need a jobs section ... with a separate settings section"): one line for each of the four jobs,
 // Groom, Docs sweep, Doctors and Errors triage, with its model, effort and source. Faces are one width a column, as the
-// runners' Settings (settings.rs); a value the reader does not know is red as stored, the reason on hover.
-use crate::controls::{pick, sized, widest_face};
+// runners' Settings (settings.rs); a value the reader does not know is red as stored, the reason on hover. A job whose
+// Source is Antigravity picks from agy's own models and that model's efforts (the maintainer, 2026-11-08: "when antigravity
+// is chosen, show in models all antigravity models, and in effort all antigravity efforts"): `model_face` and
+// `effort_face` decide what a picker shows, and `job_pick` draws it.
+use crate::controls::{dropdown, pick, sized, widest_face};
 use crate::read::settings as settings_of;
-use crate::reader::settings::{job, JobSet, Settings, JOBS, JOB_EFFORTS};
+use crate::reader::settings::{job, JobSet, Settings, Source, JOBS, JOB_EFFORTS};
 use crate::run::cmd;
 use crate::settings::{effort, head_name, model, model_key, models, red_pick, row_name, text_width};
 use crate::sources::source_pick;
@@ -78,20 +81,86 @@ fn job_of<'a>(s: &'a Settings, key: &str) -> std::borrow::Cow<'a, JobSet> {
         .map_or_else(|| std::borrow::Cow::Owned(job(&serde_json::Map::new(), key)), std::borrow::Cow::Borrowed)
 }
 
+/// What a picker shows: a value and its list, a stored value that is not right (red as stored, why on hover, the list
+/// to pick from), or nothing to pick (the word "none", greyed)
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Face {
+    Pick { shown: String, options: Vec<String> },
+    Red { why: String, options: Vec<String> },
+    None,
+}
+
+/// What the Effort of a model with no efforts says on hover
+pub const NO_EFFORT: &str = "This model takes no effort.";
+
+fn on_agy(j: &JobSet) -> bool {
+    j.source == Ok(Source::Antigravity)
+}
+
+/// A job's Model: Claude Code's names; on Antigravity the names agy gives, each once (a stored value agy does not list
+/// shows as it would on Claude)
+pub fn model_face(s: &Settings, key: &str) -> Face {
+    let j = job_of(s, key);
+    let options = if on_agy(&j) { s.agy.names() } else { models(s) };
+    match &j.model {
+        Err(why) => Face::Red { why: why.clone(), options },
+        Ok(value) => {
+            let named = s.agy.name_of(value).filter(|_| on_agy(&j));
+            Face::Pick { shown: named.map_or_else(|| model(s, value), String::from), options }
+        }
+    }
+}
+
+/// The value a pick of the Model's `label` stores: agy's value, whole, on Antigravity; else Claude Code's alias
+pub fn model_value(s: &Settings, key: &str, label: &str) -> String {
+    match s.agy.value_of(label).filter(|_| on_agy(&job_of(s, key))) {
+        Some(value) => value.to_string(),
+        None => model_key(s, label),
+    }
+}
+
+/// A job's Effort: Claude Code's efforts; on Antigravity the efforts agy gives for the job's model: none of them is no
+/// picker, and a stored effort the model lacks is red as stored, never swapped. A model agy does not list keeps Claude's
+pub fn effort_face(s: &Settings, key: &str) -> Face {
+    let j = job_of(s, key);
+    let model = j.model.as_deref().ok().filter(|_| on_agy(&j));
+    let Some(efforts) = model.and_then(|m| s.agy.efforts_of(m)) else {
+        let options = JOB_EFFORTS.map(String::from).to_vec();
+        return match &j.effort {
+            Ok(e) => Face::Pick { shown: effort(e), options },
+            Err(why) => Face::Red { why: why.clone(), options },
+        };
+    };
+    match &j.effort {
+        _ if efforts.is_empty() => Face::None,
+        Err(why) => Face::Red { why: why.clone(), options: efforts.to_vec() },
+        Ok(e) if !efforts.contains(e) => {
+            let name = model.and_then(|m| s.agy.name_of(m)).unwrap_or_default();
+            Face::Red { why: format!("{name} has no effort \"{e}\""), options: efforts.to_vec() }
+        }
+        Ok(e) => Face::Pick { shown: e.clone(), options: efforts.to_vec() },
+    }
+}
+
+/// What both pickers of a job on Antigravity say on hover while the list is the one in code, not agy's
+pub fn fallback_hover(s: &Settings, key: &str) -> Option<String> {
+    let why = s.agy.why_fallback.as_ref().filter(|_| on_agy(&job_of(s, key)))?;
+    Some(format!("Antigravity's list could not be read ({why}). This is the fallback list."))
+}
+
 /// A dropdown of a background job's model or effort (no By size)
 fn job_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, what: &str) {
-    let j = job_of(s, key);
     let id = format!("{key} {what}");
-    let run = |value: &str| cmd(&["set-setting", key, what, value]);
-    if what == "model" {
-        match &j.model {
-            Ok(alias) => pick(ui, b, &id, &model(s, alias), &models(s), &[], None, |label| run(&model_key(s, label))),
-            Err(why) => red_pick(ui, b, &id, why, &models(s), |label| run(&model_key(s, label))),
-        }
-    } else {
-        match &j.effort {
-            Ok(e) => pick(ui, b, &id, &effort(e), &JOB_EFFORTS, &[], None, run),
-            Err(why) => red_pick(ui, b, &id, why, &JOB_EFFORTS, run),
+    let is_model = what == "model";
+    let run = |label: &str| cmd(&["set-setting", key, what, &if is_model { model_value(s, key, label) } else { label.to_string() }]);
+    let fallback = fallback_hover(s, key);
+    match if is_model { model_face(s, key) } else { effort_face(s, key) } {
+        Face::Pick { shown, options } => pick(ui, b, &id, &shown, &options, &[], fallback.as_deref(), run),
+        Face::Red { why, options } => red_pick(ui, b, &id, &why, &options, run), // its own reason on hover
+        Face::None => {
+            // the same face, greyed, so the column keeps its one width; nothing to pick, so no command
+            let face = ui.add_enabled_ui(false, |ui| dropdown(ui, &id, "none", &[] as &[&str], &[]));
+            face.response.on_disabled_hover_text(NO_EFFORT);
         }
     }
 }

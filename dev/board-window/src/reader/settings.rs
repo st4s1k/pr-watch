@@ -3,6 +3,7 @@
 // error with its file and value, drawn red where it belongs and counted in the header: never a default. What is missing
 // is the runner's own default (session/settingsline.rs, the runner's settings tool, reads the same file: plan Opus and build Sonnet, both by size; the API credit;
 // workflows off). It was devboard/hooks/reader/sessionsettings.ts and apicredit.ts (the read in Rust, part 3).
+use super::agy::{self, AgyCatalog};
 use super::models::{self, ModelRow};
 use super::{record, Kept};
 use serde::{Deserialize, Serialize};
@@ -121,6 +122,9 @@ pub struct Settings {
     /// When the API credit ran out ("HH:MM" here); None for never
     pub used_up: Result<Option<String>, String>,
     pub models: Vec<ModelRow>,
+    /// Antigravity's models and efforts, as last read from agy (state/agy-models.json), else the fallback list
+    #[serde(default)]
+    pub agy: AgyCatalog,
 }
 
 impl Default for Settings {
@@ -135,6 +139,7 @@ impl Default for Settings {
             antigravity_until: Ok(None),
             used_up: Ok(None),
             models: vec![],
+            agy: AgyCatalog::default(),
         }
     }
 }
@@ -311,6 +316,7 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
         antigravity_until: until(kept, state),
         used_up: used_up(kept, state),
         models: models::versions(kept, sessions, home),
+        agy: agy::cached(kept.read(&state.join(agy::FILE)).as_deref()),
     }
 }
 

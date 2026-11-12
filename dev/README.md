@@ -202,6 +202,10 @@ parks and the queue goes on. Shipping never waits for the full suite.
   mark, `lane-<id>.json`), and the runner that reaches it waits with the reason "reached your Pause here" until the
   line is taken away (the ×) or Resume. The files of before (PAUSED, STOP, .off-…) are read for one release and moved
   into holds.json at the next `start`.
+  Each job has a Pause of its own too (2026-11-12): `prw-dev run pause <id>` and `resume <id>` with the hold ids `groom`,
+  `docsweep`, `doctor` and `errors` (the errors triage). A job's Pause ends no session. Its next start waits, and a
+  running session finishes. The top Pause holds every job. Under the top Pause, a Resume of one runner or job ends
+  the top Pause. Every other runner and job is then paused on its own. The tests job (`suite`) keeps its one Pause and stays out of that rule.
 - Login failed (2026-10-22, the maintainer: "yes"; the account lost Claude Code access for 26 min, the health check
   stayed green and every runner stopped): a session that ends on the login's words is a wait, never a failure; a probe
   finds when it works.
@@ -281,19 +285,22 @@ each need and whether it is done, and why the item waits. The session moves item
 It merges items that ask the same. It asks nothing: a reason in the maintainer's word or a look change with no mockup stays where it is, and the newer of two decisions wins. The refill is the third sweep. A lane holds under 3 queued items while its later or parked
 holds one, and something changed since the last sweep. Then a sweep reads only the later and parked items and fills the lane to 5, bugs first.
 It runs at most 2 a day. A session that moved something tells `pr-watch-dev` once, in the words of its `queue.log` line. One that did nothing tells nobody.
-The Jobs card, under Runners, has one row each for Groom, Docs sweep, Doctors and Errors triage. A row shows Session, State,
-Last run, Next run and Run now. Next run reads "on trouble" for the doctors and the triage. Share of the week is a percent.
+The Jobs card, under Runners, has one row each for Groom, Docs sweep, Doctors and Errors triage. A row starts with Pause
+(Resume while the job is paused), then shows Session, State, Last run, Next run and Run now. A paused job's State reads
+"Paused by you · <time>" in amber and its Next run reads "on Resume". Run now still starts a paused Groom or Docs sweep by hand. Next run reads "on trouble" for the doctors and the triage. Share of the week is a percent.
 Run now is an icon on every row. Where it cannot act it is greyed and its hover says why. The doctors and the triage start on
 their own cause. Groom and Docs sweep wait while their session runs. The Groom row shows when the code check last ran and
 when it runs next, with the sweep times in its hover. Groom's Run now (2026-11-07) runs `groom-check start`, which starts
 `prw-dev run groom sweep` with `PRW_GROOM_NOW=1` in `pr-watch-groom-sweep`. While that session lives the icon is greyed
 and says "Running", so a second never starts. Under the table the card has its own Settings part, folded at first. It has
-Job, Model, Effort and Source, one line a job. The Runners card's Settings holds the five runners and By size. Every
+Job, Model, Effort and Source, one line a job. A job whose Source is Antigravity picks its Model from the models agy
+offers, by agy's names, and its Effort from that model's efforts. A model with no efforts shows "none", greyed. A stored
+effort the model lacks shows red, as stored. The Runners card's Settings holds the five runners and By size. Every
 dropdown face of a column is one width, and By size stands under the runners' columns.
 
 The docs sweep (2026-10-13, the maintainer, "dont forget a docs sweep periodically to keep everything up to date,
-images docs etc") runs once a day. The watchdog starts one short session in `pr-watch-docs-sweep`, held under a Pause,
-that checks the pages the new releases touch. Its Run now button in the Jobs table runs `docsweep start`. It changes
+images docs etc") runs once a day. The watchdog starts one short session in `pr-watch-docs-sweep`
+that checks the pages the new releases touch. The top Pause holds it, and so does its own (`pause docsweep`). Its Run now button in the Jobs table runs `docsweep start`. It changes
 nothing itself, and each drift becomes one docs item. Only four dev pages are swept: this page, `specs/devboard.md`,
 `specs/model-effort-tree.md` and `runner/charter.md`. Their item goes to the tools lane. The list is `DEV_PAGES`, in
 `board-window/src/cmds/docsweep/item.rs`. The sweep runs in Rust (`docsweep run`, `board-window/src/cmds/docsweep/sweep.rs`).
@@ -337,6 +344,13 @@ the usage gate is not asked for such a runner, and it adds nothing to the others
   (runner/prompt-agy.md says it). A hook is a later item.
 - Its steps show in In flight and Watch (board-window/src/cmds/livestream.rs reads agy's `init`, `step_update` and `result` events), the
   session line says "Antigravity 8.6k tokens", the Session window says it keeps no transcript.
+- The model and the effort go to agy apart: `--model gemini-3.8-flash --effort low` (2026-11-12; it was one id,
+  `gemini-3.8-flash-low`). A model that takes no effort (GPT-OSS 120B) gets no `--effort`.
+- agy's models and each model's efforts are kept in `state/agy-models.json` (`board-window/src/reader/agy.rs`). The
+  devboard reads them from `agy acp`, agy's JSON server, and sends no prompt, so the read costs no quota. It reads again
+  when the file is a day old, or when a job's Source is set to Antigravity. A read that fails keeps the old list and is
+  tried again after 5 min. With no list at all, the pickers show the one list in code, and their hover says it is the
+  fallback list. The list is read only while the devboard is open.
 - `agy -p "/config"` (2026-10-30): `useG1Credits` false, so a refusal stays a refusal and no Google credit is spent.
   `artifactReviewPolicy` is `asks-for-review`: no run has waited on it, but watch the first real build. Nothing in agy's
   settings was changed.

@@ -1,13 +1,16 @@
 // The Jobs card under Runners (DECISIONS "Background Claude jobs are jobs, not runners. One Jobs table shows them, and
 // each has its own model, effort and source", 2026-11-07): one row each for Groom, Docs sweep, Doctors and Errors
-// triage, in the Runners table's look. Each row has Session, its state, last run, next run ("on trouble" for the doctors
-// and the triage), Run now and its share of the week as a percent; an unreadable clock is a reason in red in place of
+// triage, in the Runners table's look. Each row starts with its Pause (Resume while paused: "I want to be able to pause
+// any job I want", "put the pause before the session button", the maintainer, 2026-11-07), then has Session, its state,
+// last run, next run ("on trouble" for the doctors and the triage, "on Resume" while paused), Run now and its share of
+// the week as a percent; an unreadable clock is a reason in red in place of
 // Last and Next. Run now is the flat Restart icon on every row, greyed with its reason where it cannot act: no bordered
 // button with words sits inside a table (the maintainer, 2026-11-07: "this button style has no place inside a table").
 // Under the table, the card's own Settings part (jobset.rs).
 use crate::cards::{part, section, Head};
-use crate::controls::{dot, quiet_tip, quiet_why};
+use crate::controls::{dot, quiet, quiet_tip, quiet_why};
 use crate::icons::Icon;
+use crate::reader::holds::pause_id;
 use crate::read::{job_session, jobs as jobs_of, sessions as sessions_of, shares as shares_of, usage as usage_of};
 use crate::run::{cmd, Cmd};
 use crate::runners::{share, share_words, Share};
@@ -85,6 +88,7 @@ fn table(ui: &mut Ui, b: &mut Board) {
                     .vscroll(false)
                     .striped(true)
                     .cell_layout(Layout::left_to_right(Align::Center))
+                    .column(Column::exact(CONTROL_HIGH)) // Pause or Resume
                     .column(Column::exact(CONTROL_HIGH)) // Session
                     .column(Column::exact(job_w))
                     .column(Column::exact(state_w))
@@ -93,10 +97,10 @@ fn table(ui: &mut Ui, b: &mut Board) {
                     .column(Column::exact(CONTROL_HIGH)) // Run now
                     .column(Column::exact(share_w))
                     .header(HEAD_HIGH, |mut h| {
-                        for (i, name) in ["", "Job", "State", "Last run", "Next run", "", "Share of the week"].into_iter().enumerate() {
+                        for name in ["", "", "Job", "State", "Last run", "Next run", "", "Share of the week"] {
                             h.col(|ui| {
                                 head_cell(ui);
-                                if i == 1 {
+                                if name == "Job" {
                                     ui.add_space(8.0 + ui.spacing().item_spacing.x); // the name starts after its dot
                                 }
                                 ui.add(egui::Label::new(RichText::new(name).color(TEXT3)).truncate());
@@ -105,8 +109,16 @@ fn table(ui: &mut Ui, b: &mut Board) {
                     })
                     .body(|mut body| {
                         for (j, s) in rows {
-                            let tone = if j.running { Tone::Good } else { Tone::Plain };
+                            let tone = match (j.paused, j.running) {
+                                (true, _) => Tone::Warn,
+                                (false, true) => Tone::Good,
+                                (false, false) => Tone::Plain,
+                            };
                             body.row(CONTROL_HIGH, |mut row| {
+                                row.col(|ui| {
+                                    let (icon, name, verb) = if j.paused { (Icon::Play, "Resume job", "resume") } else { (Icon::Pause, "Pause job", "pause") };
+                                    quiet(ui, b, icon, name, &j.key, true, cmd(&[verb, pause_id(&j.key)]));
+                                });
                                 row.col(|ui| {
                                     let session = job_session(&b.read, &j.key);
                                     let why = if let Some(s) = &session {

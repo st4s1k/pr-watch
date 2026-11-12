@@ -16,6 +16,7 @@ use crate::cmds::{files, healthcheck, switches, testsweep, usage};
 use crate::control::{holds, id_of, start::STOPPED};
 use crate::devchat::NAME as DEV_CHAT;
 use crate::progress::lines::hm;
+use crate::reader::agy::AgyCatalog;
 use crate::reader::doctors::LANES;
 use crate::reader::lanes::REFACTOR2;
 use crate::reader::runner::tmux_of;
@@ -387,6 +388,10 @@ impl World for Real {
 
     fn agy_note(&mut self) -> String {
         fs::read_to_string(self.tools().join("runner/prompt-agy.md")).unwrap_or_default()
+    }
+
+    fn agy_catalog(&mut self) -> AgyCatalog {
+        crate::reader::agy::cached(fs::read_to_string(self.state().join(crate::reader::agy::FILE)).ok().as_deref())
     }
 
     /// Its pool rests until then, every runner; said once to the dev chat, by the one that began it

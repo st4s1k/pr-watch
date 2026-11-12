@@ -11,11 +11,13 @@ use crate::cmds::livestream::py_json;
 use crate::cmds::{files, healthcheck, queueadd};
 use crate::control::holds::{self, ALL};
 use crate::loops::cmd as loops;
+use crate::reader::holds::pause_id;
 use crate::session::world::{tell_dev, Flags};
 use crate::session::{cmd as session, Opts};
 use crate::ship::world::{line_out, output_within, Real as Ship};
 use jiff::Zoned;
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 use std::fs;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
@@ -34,9 +36,16 @@ pub struct Real {
     pub errs: Vec<String>,
 }
 
-/// The triage session's flags: its lines tagged as the loop's, and no runner's own Pause holds it (the loop is no runner)
+/// The triage session's flags: its lines tagged as the loop's, and no runner's own Pause holds it (the loop is no runner).
+/// `pauses` stays empty though the triage has its own Pause (`errors`): with it named here, that Pause would end a triage
+/// that runs, and a job's running session finishes
 pub fn flags() -> Flags {
     Flags { tag: Some(TAG.to_string()), pauses: Some(String::new()), ..Flags::default() }
+}
+
+/// Whether you hold the triage's next start: the top Pause, or its own (`errors`)
+pub fn held_by_you(paused: &BTreeMap<String, String>) -> bool {
+    paused.contains_key(ALL) || paused.contains_key(pause_id("triage"))
 }
 
 fn json_in(path: &Path) -> Option<Value> {
@@ -163,9 +172,9 @@ impl ErrorsWorld for Real {
         loops::stopped(&self.ship.q.tools)
     }
 
-    /// The top Pause only: the loop is no runner, so no runner's own Pause holds it
+    /// The top Pause or the triage's own: the loop is no runner, so no runner's own Pause holds it
     fn paused(&mut self) -> bool {
-        holds::read(&self.ship.q.tools.join("state")).paused.contains_key(ALL)
+        held_by_you(&holds::read(&self.ship.q.tools.join("state")).paused)
     }
 
     fn nap(&mut self, seconds: u64) {
@@ -223,5 +232,20 @@ impl Real {
         for line in std::mem::take(&mut self.errs) {
             self.log(&line);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::held_by_you;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn the_triage_is_held_by_the_top_pause_or_its_own() {
+        let paused = |ids: &[&str]| ids.iter().map(|id| (id.to_string(), "2026-11-12T10:00:00".to_string())).collect::<BTreeMap<_, _>>();
+        assert!(held_by_you(&paused(&["all"])));
+        assert!(held_by_you(&paused(&["errors"])));
+        assert!(!held_by_you(&paused(&["bugs", "groom", "suite"])), "another runner's or job's Pause does not hold the triage");
+        assert!(!held_by_you(&paused(&[])));
     }
 }

@@ -26,7 +26,8 @@ key in `config.json`, its default and its rule.
   team presets.
 - [Jira](jira/README.md): the Jira site, your login and your team.
 - [Updates](updates/README.md): automatic updates, What's new, how often it looks.
-- [Claude Code](claude-code/README.md): the waiting PRs in your own sessions, permission rules.
+- [Claude Code](claude-code/README.md): the review skills, the waiting PRs in your own sessions, the ticket-workflow
+  skill and the ticket board, your instructions, permission rules.
 - [Phone](phone/README.md): open the dashboard on your phone, on the same Wi-Fi.
 - [Advanced](advanced/README.md): the update branch.
 

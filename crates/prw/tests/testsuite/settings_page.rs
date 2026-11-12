@@ -644,7 +644,7 @@ fn generals_name_field_is_shown_first_and_instructions_are_in_claude_code() {
     assert!(fields(&claude.body).contains(&"Your instructions".to_string()));
     assert!(claude.body.contains(r#"id="your-instructions""#));
     assert!(claude.body.contains(
-        "How Claude works for you: your instructions, and what a session you open yourself gets"
+        "The skills Claude works with, what a session you open yourself gets, and your instructions for PR Watch's sessions on your tickets"
     ));
     let tickets = page(&server, "/settings/tickets");
     assert!(!fields(&tickets.body).contains(&"Your instructions".to_string()));

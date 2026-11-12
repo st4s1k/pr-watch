@@ -15,7 +15,7 @@ use testkit::Run;
 pub(crate) const T0: &str = "2026-11-02T10:00:00Z";
 pub(crate) const T9: &str = "2026-11-02T10:09:00Z";
 pub(crate) const T10: &str = "2026-11-02T10:10:00Z";
-const T20: &str = "2026-11-02T10:20:00Z";
+pub(crate) const T20: &str = "2026-11-02T10:20:00Z";
 pub(crate) const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
 /// Private review is off: the push of this world's fixes does not wait for a review to read them.

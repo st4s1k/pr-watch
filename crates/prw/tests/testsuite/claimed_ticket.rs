@@ -10,7 +10,7 @@ use serde_json::json;
 use std::path::{Path, PathBuf};
 use testkit::Sandbox;
 
-use crate::pr_fix::{github, prw, FIX, T0, T10};
+use crate::pr_fix::{github, prw, FIX, T0, T10, T20};
 use crate::pr_merge::{red, CONFIG as MERGE};
 use crate::pr_rebase::{conflicting, CONFLICT_SESSION, ON};
 
@@ -108,9 +108,10 @@ fn a_claimed_ticket_gets_no_fix_session_until_it_is_let_go() {
     ctl(&w.s, "claim-ticket");
     prw(&w, T10, &["check", "--once"]);
     assert!(w.sessions().is_empty(), "{:?}", w.sessions());
-    assert!(actions(&w.s).contains("left alone: ORD-5 is claimed"));
-    ctl(&w.s, "unclaim-ticket");
-    prw(&w, T10, &["check", "--once"]);
+    assert_eq!(kept(&w.s, "orders#167")["state"], "your_call");
+    assert_eq!(prw(&w, T10, &["unclaim-ticket", "ORD-5"]).code, 0);
+    assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+    prw(&w, T20, &["check", "--once"]);
     assert!(w.session(FIX).is_some(), "it starts again");
 }
 
@@ -341,4 +342,39 @@ fn a_session_of_yours_on_the_ticket_holds_the_fix_session_until_it_ends() {
     std::fs::remove_file(session).unwrap();
     prw(&w, T10, &["check", "--once"]);
     assert!(w.session(FIX).is_some(), "it starts again");
+}
+
+#[test]
+fn a_claim_moves_a_card_out_of_fixing_when_its_fix_session_is_gone() {
+    let w = World::new(crate::pr_fix::CONFIG);
+    common::auto_on(&w.s, "orders#167");
+    let remote = remote(&w.s);
+    github(&w, &remote, json!({}));
+    assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
+    let job = kept(&w.s, "orders#167")["job"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let item = [
+        "state",
+        "item",
+        "orders#167",
+        "f1",
+        "found",
+        "--by",
+        "app",
+        "--job",
+        &job,
+        "--kind",
+        "finding",
+    ];
+    assert_eq!(prw(&w, T0, &item).code, 0);
+    assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+    ctl(&w.s, "claim-ticket");
+    let card = kept(&w.s, "orders#167");
+    assert_eq!(card["state"], "your_call", "{card}");
+    assert!(
+        card["why"].as_str().unwrap().contains("you claimed ORD-5"),
+        "{card}"
+    );
 }

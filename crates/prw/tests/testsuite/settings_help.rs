@@ -135,6 +135,16 @@ fn every_field_shows_its_help_as_a_line_under_it_and_no_question_mark() {
         field_of(&reviews, "Auto review up to (lines)").contains("class=\"linkbtn more\""),
         "{reviews}"
     );
+    // a switch says what Off does, on its line and behind More
+    let background = field_of(&reviews, "Review in the background");
+    assert!(
+        background.contains("Off: only Review now starts one.")
+            && background
+                .split("class=\"fhelp-rest\"")
+                .nth(1)
+                .is_some_and(|rest| rest.contains("Review now still starts one")),
+        "{background}"
+    );
     let automation = server.page("/settings/automation").body;
     let reply = field_of(&automation, "Post every reply");
     assert!(

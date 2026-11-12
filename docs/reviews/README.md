@@ -100,13 +100,13 @@ Where a reviewed PR stands, what it went through and what comes next: **Stages**
 
 ## Background review sessions
 
-With automatic review on, the watcher starts the review itself: one Claude Code session per PR that needs a pass,
+With automatic review on, PR Watch starts the review itself: one Claude Code session per PR that needs a pass,
 in its own host process, so it survives a dashboard restart and you can open it (**Open terminal**, or `prw attach <id>`).
 
 - Two queues, **PR reviews** (other people's PRs) and **My PRs** (your private reviews), each with its own number
   of workers, passes side by side (`auto_review.at_once.prs` and `.mine`, 1 to 8, default 1; − and + on the Review
   queue's head, or Settings → Reviews). While a queue has a free worker, its smallest PR starts, in the working
-  hours, at once: the queue takes its turn once at the end of each check and after a button press, never between checks. Every raise asks "Add another PR-review worker?" and says how many reviews would run at the same time; a lower one stops nothing that runs.
+  hours, at once: the queue takes its turn once at the end of each check and after a button press, never between checks. A raise on the queue's head asks "Add another PR-review worker?" and says how many reviews would run at the same time; a lower one stops nothing that runs.
 - A review runs in `jobs/<id>` and reads code with `prw read code`, at origin/main of `checkouts/.repos/<repo>`.
   `prw read code` and `prw read log` start with the repo's full name, as `gh -R` takes it. A repo
   with its own local folder takes one pass at a time there, as it is; its other PRs wait for it, other repos go on.
@@ -453,8 +453,8 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
 | **Auto review** switch on the Repos heading | Off: every event only notifies you. Zero usage |
 | **Auto review** switch per repo | The same, for one repo |
 | Working hours, in the picker's **1m between checks** menu | Outside them, no review starts; it waits for the morning |
-| Auto review up to *N* lines (`auto_review.max_lines`) | Bigger PRs only notify you |
-| Auto reviews per day (`auto_review.max_per_day`) | After *N* in a day, events only notify you until tomorrow |
+| Auto review up to *N* lines (`auto_review.max_lines`) | Bigger PRs get no review, and Review now refuses them |
+| Auto reviews per day (`auto_review.max_per_day`) | After *N* starts in a day, the rest wait until midnight and Review now is refused |
 
 - **The switch off**: no session starts or is woken. A background pass already running finishes; **Stop** on its card
   ends it. The session hook tells a session not to follow events at all.

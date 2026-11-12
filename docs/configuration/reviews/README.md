@@ -23,14 +23,15 @@ Only when you ask (`ask`) is the Automatic review switch (in [Automation](../aut
 
 ### Auto review up to (lines)
 
-Keeps big PRs for you to look at first: a bigger one only notifies. Empty: no limit.
+Keeps big PRs for you to read first. A bigger one gets no review by itself. Review now refuses it and says why, such
+as "1200 lines is over the limit of 800 lines". Empty: no limit.
 
 Key `auto_review.max_lines`, default `null` (no limit). Rule: a whole number of 1 or more, or empty for no limit.
 
 ### Auto reviews per day
 
-Keeps automatic review inside your usage plan: after this many in a day, events only notify until tomorrow. Review
-now counts too. Empty: no limit. When Auto review comes back on, or the daily limit lifts, the PRs waiting in Your
+Keeps reviews inside your usage plan. Every pass that starts counts. That is a teammate's review, a private review, a conflict pass, a failing-check pass
+and Review now. At the limit the queued ones wait until midnight, and Review now is refused. Empty: no limit. When Auto review comes back on, or the daily limit lifts, the PRs waiting in Your
 turn are queued at once.
 
 Key `auto_review.max_per_day`, default `null` (no limit). Rule: a whole number of 1 or more, or empty for no limit.
@@ -57,9 +58,10 @@ Key `auto_review.max_wait`, default `900` (15 min), in seconds; `0` is Off. Rule
 
 More workers, more reviews done in the same time: this many of each queue run side by side, 1 to 8. **PR reviews**
 are other people's PRs, **My PRs** the private reviews of yours; each queue has its own, so neither waits for the
-other. Each worker uses usage at the same time; a worker is one PR's whole review flow, not one session. Every raise
-asks first ("Add another PR-review worker?") and says how many reviews would run at the same time. A change applies
-at the next start: a review that runs is never stopped. Also with − and + on the Review queue's head.
+other. Each worker uses usage at the same time; a worker is one PR's whole review flow, not one session. A change applies
+at the next start: a review that runs is never stopped. Also with − and + on the Review queue's head. There every
+raise asks first ("Add another PR-review worker?") and says how many reviews would run at the same time. Save in
+Settings raises without asking.
 
 Each pass works in a worktree of its own of pr-watch's copy (`<state_dir>/checkouts/.passes/<repo>-<PR>`), removed
 when its window closes. A repo with its own local folder takes one pass at a time there: pr-watch adds nothing to
@@ -82,9 +84,9 @@ Key `auto_review.when_busy`, default `ask`. Rule: Ask each time, Pause, Add anot
 
 ### Review in the background
 
-The watcher starts the Claude Code session itself, one per worker, as set above, in the repo's local folder (click the
+PR Watch starts the Claude Code session itself, one per worker, in the repo's local folder (click the
 repo's row, its chevron, in Repos & rules) or in a copy it keeps. Sessions run in prw's own host, no tmux. The dashboard
-has a terminal for it. Needs Claude Code and the review skills. Off: a session you open yourself follows the events.
+has a terminal for it. Needs Claude Code and the review skills. Off: no review starts by itself. Review now still starts one.
 
 Key `auto_review.background`, default `true`.
 

@@ -3648,7 +3648,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
 - **Sizes, colours and spacing come only from shared tokens.** In the dashboard and the dev board: CSS variables per
   theme and one type scale: `--size-title` 14, `--size-body` 13, `--size-small` 12.5, and the named sizes tiny, heading,
   sheet, page, big, hero and dot. A component never sets its own font size or grey. Mockups and queued items name the
-  tokens they use or add. `tests/test_architecture.py` refuses a raw font size or a raw text colour anywhere on the page
+  tokens they use or add. `crates/prw/tests/testsuite/page_rules.rs` refuses a raw font size or a raw text colour anywhere on the page
   (not `dashboard/vendor/`).
   Why: the maintainer, 2026-10-22, after the ticket card's font sizes differed from the rest of the app and its grey
   text was low contrast: "I like shared tokens and variables in design, easy to manage consistent changes".
@@ -4175,7 +4175,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   colour value. Native nesting waits until the app's lowest macOS has it (13.0 has not, before Safari 16.5): flat
   selectors until then.
   `ui/button/button.css` sits in base, served right after the tokens and before the pages' own CSS, so their button
-  rules keep winning, until the button allow-list (`raw_buttons` in `tests/architecture.json`) is empty.
+  rules keep winning, until the button allow-list (the `buttons` rows of `KEPT` in `page_rules.rs`) is empty.
   Why: the maintainer asked "how about using css, scss, sass"; today's CSS does layers and custom properties
   without a build.
 - **SOLID, in this app's terms; the maintainer leaves keeping it to the builder.** S: one job per module or

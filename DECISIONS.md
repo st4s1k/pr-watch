@@ -4376,6 +4376,17 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   at high, L and XL on Fable 5.2 at high. The queue log counts what each review finds. Why: the prompt line ran in 8
   of 99 such builds since 2026-10-28, as Sonnet skipped it "to save cost". It found 3 real problems in 8 runs. The
   maintainer picked all of it at 02:24, for quality, not saving.
+  Then (2026-11-12 12:25). The Review row by size of 2026-11-10 stays. M reviews on Opus at high, L and XL on Fable
+  5.2 at high. Two things join it. The In flight card's "Runs on" row names the review's model and effort, and an S
+  item names none. The fixed `model: "opus"` and `effort: "high"` lines leave the runner's three prompts. The floor is
+  the rule of 2026-10-15 only. A review never runs on Sonnet or Haiku. There is no floor "never below the build's
+  model". Why: the fixed line put an Opus review under every Fable build, and the devboard did not show it. A Review
+  cell per runner was picked first and queued at 11:38. Its picture (dev/mockups/runner-review-model/sheet.png) showed
+  three faults. All five runners build on Fable, and on a Fable build the cell's model list had one live row. The cell
+  did not fit the narrow view, where it needed 653 pt and the card has 576. One cell per runner cannot split by size, so M
+  could not get a cheaper review than L and XL. The row by size fits the narrow view and keeps that split. The
+  maintainer said "ok" at 11:35 to the cell, then "your picks" at 12:25 to the row, after the mockup. Tools item
+  review-step builds it. The queued runner-review-model went, with its cell.
 - **The Mac stays cool: one full suite at a time, `TEST_JOBS=4`, four runners, `nice -n 10`, ticket sessions first
   (2026-09-26; numbers read 2026-10-27; Rust 2026-11-02).** At most one full `tests/run.sh` at a time, which is the tests job (a
   release is tested on its changed files, the full suite runs nightly). Four runners build side by side: app, bugs,

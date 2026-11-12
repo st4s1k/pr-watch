@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: 556d42d8-fe40-49d0-970e-d9748a1ca0a8
-  modified: 2026-11-12T08:03:21.873Z
+  modified: 2026-11-12T08:30:16.285Z
 ---
 
 ## Usage
@@ -34,7 +34,7 @@ The $200 is the Ultra plan's monthly API credit (invoice 22 Oct, expires 2026-11
 
 2 free Fable resets left, read on the usage page 2026-11-11 21:29 ("Limit resets, 2 available", "All expire Mar 9, 2027, 9:59 AM GMT+2"). The page says a reset "refills your Fable allowance and gives back what Fable used on your weekly limit. It doesn't reset your whole week." Fable may use up to 50 % of the week. Counted before as 3 on 2026-11-10. The first was used 2026-11-11 near 10:36, when Fable reached 100 % ("reached 100% fable, used one reset"). The maintainer pressed a second one the same day near 21:14, yet the page still showed 2 left after it, so my count was off by one or that press cost none ("I've reset fable limits again"), after an evening of bug builds and sessions on Fable for orders #195. The second reset refilled the whole week, not only the Fable share: read live at 21:27, "2 % of the week (resets Mon 16 07:00) ... since the refill of Wed 21:16" (the maintainer, 21:27: "it just reset the whole week, even though it was supposed to reset only fable usage"). The page then said "Fresh week. 2% of your weekly limit used", Fable 4 %, both resetting Monday 7:00. Why the whole week refilled is not known. Fable is for the hard work only (digs, reviews, max-effort topics); the runners stay as set. Fable has its own bar on the usage page of claude.ai, capped at 50 % of the week. Read 2026-11-10 17:39 from the maintainer's picture: week 38 %, Fable 27 % of its cap.
 
-A reset was pressed 2026-11-12 near 10:02 with Fable at 92 % ("I've reset fable at 92% fable usage"). The maintainer's picture at 10:02 showed All models 4 % used (resets Mon 06:59), Fable only 0 % (resets Mon 07:00), and one "Fable reset" card, "Expires Mar 9", "Not available right now. Try again in a minute." The picture shows no count. By the 2 read on 2026-11-11 21:29, 1 should be left, not read. The week at 4 % suggests the whole week refilled again (my reading; the week before the press was not read).
+A reset was pressed 2026-11-12 near 10:02 with Fable at 92 % ("I've reset fable at 92% fable usage"). The maintainer's picture at 10:02 showed All models 4 % used (resets Mon 06:59), Fable only 0 % (resets Mon 07:00), and one "Fable reset" card, "Expires Mar 9", "Not available right now. Try again in a minute." The picture shows no count. By the 2 read on 2026-11-11 21:29, 1 should be left, not read. It was not a whole-week reset (the maintainer, 2026-11-12 10:29: "I don't think it was a total reset, cause I've set fable everywhere, and when I reset weekly usage wasn't at 0% it was few precent"). The reset gave back what Fable used on the week, and nearly all of the week was Fable, so the week fell to the 4 % the other models used. The 2026-11-11 21:16 reset was different: the week then held 10 to 20 % or more of Opus use, and it still fell to 2 % (the maintainer, 2026-11-12 10:30: "yesterday I had mixed usage I'm sure, there where at least 10+ maybe 20+ percent opus"). So that one did refill the whole week, cause unknown, and today's did not.
 
 **How:** suggest pressing one only in a week near 100% where Fable used a big share. Never at 100% spent on other models.
 

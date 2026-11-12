@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.367.0 · 2026-11-12
 
 ### Settings › Tickets says when the read from Jira failed
 - **Fixed** In Settings › Tickets, a **Read again** that fails says so in red, and the lists keep the last read.

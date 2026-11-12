@@ -36,7 +36,7 @@ Each question gets its own first line, answered before any build news (2026-10-1
 ## Names and pictures
 
 - Name an item by a short title, never a file number (2026-10-19). Name a decision by its bold title in quotes, never a DECISIONS line number (2026-11-03).
-- Never a plain path in a reply. Every file I name is a link that can be clicked (`[name](file:///Users/...)`), or I `open` it myself, a picture always (2026-11-10 16:38, "never give me plain string paths, always clickable please, or open them, cause I ain't gonna go searching the folders for the file").
+- Never a plain path in a reply. Every file I name is a link that can be clicked (`[name](file:///Users/...)`), or I `open` it myself, a picture always (2026-11-10 16:38, "never give me plain string paths, always clickable please, or open them, cause I ain't gonna go searching the folders for the file"). A picture the maintainer asks for also goes out with SendUserFile, set to render. `open` shows it only on the Mac's own screen, and they may follow from another device (2026-11-12 17:56, "not open", after I opened a mockup with `open` alone).
 - A picture comes with its absolute path (starting /Users/), one per line. Read the PNG, `open` it, compare, then pick and quiz. Never relay an agent's pick unread (2026-10-26, 10-31, 11-07, 11-08).
 - Before an agent's brief names a screen, read its top bar and the code that draws its parts. Never use an older note (2026-11-03 Errors dig, 2026-11-07 Session part gone since 10-13).
 - A ux-check runs on a build's final picture, and I look at it before showing it (2026-11-06).

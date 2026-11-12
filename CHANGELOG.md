@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.368.0 · 2026-11-12
 
 ### Settings › Claude Code: a switch turns off while another is on, and a failed switch says why
 - **Fixed** In Settings › Claude Code a switch could not be turned off while another switch was on. The page sent

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.370.1 · 2026-11-12
 
 ### A wait mark says who set it and when, never "undefined"
 - **Fixed** A held PR's hover and its Waits line say what the mark holds, who set it and when. They said

@@ -4434,6 +4434,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   could not get a cheaper review than L and XL. The row by size fits the narrow view and keeps that split. The
   maintainer said "ok" at 11:35 to the cell, then "your picks" at 12:25 to the row, after the mockup. Tools item
   review-step builds it. The queued runner-review-model went, with its cell.
+  Then (2026-11-12, the dev chat, the maintainer remote): in auto (daily) an overrun is spread over the rest of the
+  week. A look that finds the builds over their line starts the line again at their use. Its slope is the room left
+  over the time to the reset. Was: the gate held every build until the old line caught up, 14 hours on 2026-11-10.
+  Why: a switch of mode, a VIP build and a build over its estimate all leave the same debt. One rule in the pieces
+  covers the three with no new number. The gap between two builds stays one build's cost at the slope, about 2.4 h
+  for 0.4 %. A smoother pace would borrow from the later days, which auto (daily) exists to prevent. Tools item
+  overrun-spread. The maintainer may undo it with a word.
 - **The Mac stays cool: one full suite at a time, `TEST_JOBS=4`, four runners, `nice -n 10`, ticket sessions first
   (2026-09-26; numbers read 2026-10-27; Rust 2026-11-02).** At most one full `tests/run.sh` at a time, which is the tests job (a
   release is tested on its changed files, the full suite runs nightly). Four runners build side by side: app, bugs,
@@ -5370,6 +5377,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   rust-sessions built (prw host and attach on a terminal). Nothing of it starts before the switch. The maintainer,
   2026-10-30: "would be nice to have pr watch support multiple ai coding providers subscription and api", then
   "agreed" to after the Rust done right and before Windows.
+  Then (2026-11-12, the dev chat, the maintainer remote): Claude stays on its own `claude` binary when ACP comes.
+  Only the other providers go through ACP. Was: Claude through claude-agent-acp. Why: Anthropic's page, read
+  2026-11-10, allows a subscription only in the unmodified Claude Code binary, and tells Agent SDK users to use an API
+  key. The adapter wraps the SDK. This changes back once Anthropic allows the SDK path for a subscription in writing.
+  The cost is two session layers side by side until then. Nothing of it starts before the switch, so the maintainer
+  may undo it with a word.
   Why: the maintainer, 2026-10-30: "let's not rush here with too many goals at once, I want a good rust backend, we
   still need to make sure it's best possible code, most performant and optimized, and leak free", "it was meant for
   later and to be done right", "the rust done right is later as well as windows, but before windows".
@@ -7256,6 +7269,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   click opens a popup with the rows and local refill times. Google has no web page to link to. Why: the maintainer,
   "there's no usage info on antigravity? or link", "kinda verbose, maybe a button to show in a popup?", quiz "A Quota
   link" (tools item antigravity-quota-popup). That night `/usage` said 23 % of the Claude week left, refilling Fri 6 Nov.
+  Then (2026-11-12, the dev chat, the maintainer remote): the quota is read on need. That is when the popup opens,
+  before a session picks Antigravity, and after a refusal. Was: every 5 minutes. Why: up to 288 runs a day with nobody
+  there is the one use of ours that fits the words "unattended polling loop". Replies on Google's forum name that as
+  not allowed on a personal plan. They are not confirmed as staff, and Google's own pages were not read. The sessions
+  stay as they are, 50 in 7 days and 2 at once at most. Tools item quota-on-need.
 - **The devboard's Settings card as drawn (2026-10-31).** Every dropdown is flat (no fill or border at rest, a faint
   fill on hover), the runner names are semibold, the Workflows switch sits centred in its column, and By size gets a
   heading of its own under the runners table and a small table, S, M, L and XL across, whose efforts the runners use
@@ -7719,6 +7737,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   5.2 at high. Was: no plan at any size, a leftover of the Rust move (`noPlan` in buildloop.ts). Why: a refactor's
   tests pass by rule, so a wrong shape fails no test and shows nowhere. The plan is the one place to catch it. The
   maintainer said yes at 02:24.
+  Then (2026-11-12, the dev chat, the maintainer remote): the finder pass is the lane's scheduled code scan, and no
+  second job reads the queue. It runs when the lane holds under 3 items. It reads more measures: long functions, slow
+  tests, the shape guard's counts and unused dependencies. At most once a week a Fable 5.2 session at high reads the
+  three worst crates and writes at most three items. A read of all the code stays a dig by hand. Was: only on an empty
+  lane, lints and file sizes, no model. Why: the groom already owns the queue, so a new job would be a second writer of
+  the same items. Counts cannot see a wrong owner or bug-prone code, so a model reads the short list. The lane is one
+  chain of 13 items today, so the pass does not run and costs nothing. Not taken: `cargo-llvm-cov`, `cargo-mutants`,
+  `cargo-udeps` and criterion, since each needs a full or repeated build on this Mac. Tools item finder-grows. The
+  maintainer may undo it with a word.
 - **The code is types with methods; a free function is for a handler, `register`, `main`, word dispatch or a pure
   helper (2026-11-09).** A function whose first argument is a state folder, a connection, a `Ctx`, a repo or a card is
   a method of a type. A list or a map with functions of its own is a newtype, with `Deref` and never `DerefMut` on a

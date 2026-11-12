@@ -34,6 +34,7 @@ mod browser_group;
 mod cards_calls;
 mod cards_ci_dot;
 mod cards_comment_words;
+mod cards_mine_state;
 mod cards_pills;
 mod cards_ready;
 mod cards_recency;

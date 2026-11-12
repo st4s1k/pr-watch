@@ -11,7 +11,7 @@ use prw_pr::pr::Pr;
 
 use crate::read::Card;
 
-fn plural(count: u32, one: &str) -> String {
+pub(crate) fn plural(count: u32, one: &str) -> String {
     format!("{count} {one}{}", if count == 1 { "" } else { "s" })
 }
 

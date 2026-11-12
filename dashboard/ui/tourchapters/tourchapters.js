@@ -62,6 +62,7 @@ const TOUR = (() => {
     Verdict: "a private review: no verdict on GitHub"};
   const privateStep = ([name, what], i) => PRIVATE[name] ? {name, what, state: "skipped", why: PRIVATE[name]} : {name, what, state: "done", actions: i + 2};
   const minePr = () => Object.assign(tourPr(), {current: true, autoFix: {on: false},
+    mineState: {kind: "findings", word: "2 findings \u00b7 1 critical", colour: "amber", rank: 0, needs: true, when: `#123 \u00b7 ${when(ago(3600))}`},   // as prw says it (pr.mineState)
     live: [{text: "Fixing #123 \u00b7 working \u00b7 1 run going \u00b7 4 min", title: "It set no line; this is what PR Watch reads", fix: true,
       busy: true, now: "running tests", nowSince: ago(120)}], ci: {state: "running", running: 1,
     passed: 8, failing: [{name: "lint", required: false}], runningChecks: [{name: "test", required: true, url: "#", since: ago(900)}]},   // its check that runs (ui/cirunning/) and one not required that failed (the optional fold)

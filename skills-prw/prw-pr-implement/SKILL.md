@@ -185,7 +185,7 @@ easily view them and copy them for people who make the architectural or design d
    README, linters), its branch names and PR titles (`git log origin/main`, `gh pr list --state merged`). Find what
    already exists, so nothing is built twice.
    Search the checkout with `grep` or `rg`; `git grep` is refused. Read origin/main with `git show origin/main:<path>`
-   and `git ls-tree`.
+   and `git ls-tree`. PR Watch fetches origin before your session starts or goes on; `git fetch` is refused.
 5. **Plan.** `prw step $KEY plan`. Write `$WORK/plan.md` in the shape below: one item per acceptance criterion,
    with the test that proves it, named before its change. An unclear criterion is read as "What a rule settles"
    says; one that still has no test is a question, never a guess. Its first line is `Goal:` and one sentence in your

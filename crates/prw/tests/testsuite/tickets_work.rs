@@ -7,8 +7,8 @@ use crate::common;
 use common::gitworld;
 use common::jiraworld::issue;
 use common::ticketworld::{
-    check, github, jira_of, kept, post, prompt, say, serve, setup, setup_with, stage, sub, ticket,
-    world,
+    check, github, jira_of, kept, post, prompt, say, serve, setup, setup_with, setup_with_remote,
+    stage, sub, ticket, world,
 };
 use common::{flag, tag_env, wait};
 use serde_json::{json, Value};
@@ -557,5 +557,40 @@ fn start_picks_the_repo_whose_code_holds_the_names_the_ticket_uses_and_no_repo_w
     assert_eq!(two["ok"], true, "{two}");
     let second = prompt(&w, "code", 1);
     assert!(second.contains("No repo is picked yet"), "{second}");
+    server.stop();
+}
+
+/// A session cannot fetch (the guard refuses it), so Resume fetches origin in the ticket's folder first: a session
+/// taken up days later reads today's main.
+#[test]
+fn resume_fetches_origin_in_the_tickets_folder_before_its_session_goes_on() {
+    let (w, _jira, remote) =
+        setup_with_remote(&[ticket("API-5121", "Add the void flag to orders")]);
+    let server = serve(&w, "fresh");
+    let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+    assert_eq!(started["ok"], true, "{started}");
+    let plan = "API-5121-orders-plan";
+    let folder = std::path::PathBuf::from(w.session(plan).unwrap()["folder"].as_str().unwrap());
+    let version = stage(&w, "API-5121")["version"].clone();
+    let stopped = post(
+        &server,
+        "/api/tickets/stop",
+        &json!({"key": "API-5121", "version": version}),
+    );
+    assert_eq!(stopped["ok"], true, "{stopped}");
+    assert!(wait(|| w.state_of(plan) == "ended"));
+
+    let moved = remote.main_moves(&w.s, "later.txt", "main moved while it was stopped\n");
+    let version = stage(&w, "API-5121")["version"].clone();
+    let resumed = post(
+        &server,
+        "/api/tickets/resume",
+        &json!({"key": "API-5121", "version": version}),
+    );
+    assert_eq!(resumed["ok"], true, "{resumed}");
+    assert_eq!(
+        gitworld::git(&w.s, &folder, &["rev-parse", "origin/main"]),
+        moved
+    );
     server.stop();
 }

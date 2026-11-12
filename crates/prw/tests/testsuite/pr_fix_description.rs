@@ -3,6 +3,7 @@
 //! with `prw pr-edit` (never `--base`; `gh pr edit` is refused), and closes the findings by that edit. `prw` runs as a program with the fake gh and fake claude.
 use crate::common;
 
+use crate::claimed_ticket::{story_read, yours};
 use common::ghworld::{answer, node, world_for};
 use common::gitworld::{kept, remote, BRANCH, TITLE};
 use common::server::Server;
@@ -77,15 +78,8 @@ fn hook(w: &World, folder: &str, command: &str) -> Run {
     w.s.prw_with(&[], &call.to_string(), &["guard", &limits])
 }
 
-#[test]
-fn findings_about_the_description_go_to_the_fix_session_which_edits_it() {
-    let w = World::new(CONFIG);
-    common::auto_on(&w.s, "orders#167");
-    let remote = remote(&w.s);
-    github(&w, &remote.head);
-    ok(&prw(&w, "rev", T0, &["check", "--once"]));
-
-    // a private review ends with two findings about the description; its session stays open and idle
+/// A private review of PR 167 at `head` ends with `found`: the PR is in Fixing, the review session open and idle.
+fn reviewed(w: &World, head: &str, found: &Value) {
     *w.now.borrow_mut() = T2.into();
     let server = Server::start(&w.s, &[("PRW_NOW", T2), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
     let press = server.api(
@@ -103,21 +97,33 @@ fn findings_about_the_description_go_to_the_fix_session_which_edits_it() {
         .lines()
         .find_map(|l| l.strip_prefix("findings file: "))
         .expect("a findings file");
-    let found = json!([
-        {"where": "description", "title": "Say what changes", "problem": "The description names no change.",
-         "fix": "Add one line of what changes for the user.", "severity": "minor"},
-        {"where": "title", "title": "Name the ticket", "problem": "The title has no ticket key.",
-         "fix": "Start the title with ORD-5.", "severity": "minor"},
-    ]);
     std::fs::write(
         file,
-        json!({"head": remote.head, "summary": "two", "findings": found, "fixed": []}).to_string(),
+        json!({"head": head, "summary": "two", "findings": found, "fixed": []}).to_string(),
     )
     .unwrap();
     ok(&session(&[
         "review", "self-end", "orders", "167", "--file", file,
     ]));
     assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+}
+
+#[test]
+fn findings_about_the_description_go_to_the_fix_session_which_edits_it() {
+    let w = World::new(CONFIG);
+    common::auto_on(&w.s, "orders#167");
+    let remote = remote(&w.s);
+    github(&w, &remote.head);
+    ok(&prw(&w, "rev", T0, &["check", "--once"]));
+
+    // a private review ends with two findings about the description; its session stays open and idle
+    let found = json!([
+        {"where": "description", "title": "Say what changes", "problem": "The description names no change.",
+         "fix": "Add one line of what changes for the user.", "severity": "minor"},
+        {"where": "title", "title": "Name the ticket", "problem": "The title has no ticket key.",
+         "fix": "Start the title with ORD-5.", "severity": "minor"},
+    ]);
+    reviewed(&w, &remote.head, &found);
 
     // 9 minutes in Fixing: nothing starts; the review session is told nothing, ever
     ok(&prw(&w, "rev", T11, &["check", "--once"]));
@@ -207,5 +213,81 @@ fn findings_about_the_description_go_to_the_fix_session_which_edits_it() {
             .filter(|c| c.join(" ").contains("push"))
             .count();
     assert_eq!(pushes, 0);
-    let _: Value = json!(null);
+}
+
+const BOARD: &str = "UPL-018-orders";
+
+/// PR 167 in Fixing with one finding about its description, and ORD-5 read as a subtask of the story "UPL-018".
+fn one_description_finding() -> World {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    github(&w, &remote.head);
+    ok(&prw(&w, "rev", T0, &["check", "--once"]));
+    let found = json!([
+        {"where": "description", "title": "Tests section is out of date", "problem": "It names a test that is gone.",
+         "fix": "Name the tests of this PR.", "severity": "minor"},
+    ]);
+    reviewed(&w, &remote.head, &found);
+    story_read(&w);
+    w
+}
+
+/// `prw pr-edit orders#167 <flags>` from a shell with no `PR_WATCH_BACKGROUND`, as a session of yours says it.
+fn your_edit(w: &World, flags: &[&str]) -> Run {
+    let mut words = vec!["pr-edit", "orders#167"];
+    words.extend_from_slice(flags);
+    prw(w, "yours", T2, &words)
+}
+
+fn body_file(w: &World) -> String {
+    let file = w.s.home().join("body.md");
+    std::fs::write(&file, "new\n").unwrap();
+    file.display().to_string()
+}
+
+fn edits(w: &World) -> Vec<String> {
+    w.s.gh_calls()
+        .iter()
+        .map(|call| call.join(" "))
+        .filter(|call| call.starts_with("pr edit"))
+        .collect()
+}
+
+#[test]
+fn a_session_of_yours_that_holds_the_pr_edits_the_description_and_closes_the_finding() {
+    let w = one_description_finding();
+    yours(&w, BOARD, &w.folder("elsewhere"));
+    let body = body_file(&w);
+    ok(&your_edit(&w, &["--body-file", &body]));
+    assert_eq!(
+        edits(&w),
+        [format!("pr edit 167 -R acme/orders --body-file {body}")]
+    );
+    let said = prw(
+        &w,
+        "yours",
+        T2,
+        &["settled", "orders", "167", F1, "no-code"],
+    );
+    ok(&said);
+    assert_eq!(said.out.trim(), format!("orders#167: {F1} done"));
+    assert_eq!(state_of(&w, F1), "done");
+}
+
+#[test]
+fn with_no_session_of_yours_on_the_pr_the_edit_is_refused_by_the_pr_s_name() {
+    let w = one_description_finding();
+    let body = body_file(&w);
+    let said = refused(&your_edit(&w, &["--body-file", &body]));
+    assert_eq!(said, "prw: orders#167: no session of yours holds it");
+    assert!(edits(&w).is_empty());
+}
+
+#[test]
+fn a_session_of_yours_is_refused_the_base() {
+    let w = one_description_finding();
+    yours(&w, BOARD, &w.folder("elsewhere"));
+    let said = refused(&your_edit(&w, &["--base", "main"]));
+    assert_eq!(said, "prw: only PR Watch's build session sets the base");
+    assert!(edits(&w).is_empty());
 }

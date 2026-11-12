@@ -5,7 +5,9 @@ use crate::common;
 use common::chatworld::serve_at;
 use common::jiraworld::issue;
 use common::server::Server;
-use common::ticketworld::{check, github, jira_of, kept, post, say, setup, sub, ticket, world, T0};
+use common::ticketworld::{
+    check, check_with, github, jira_of, kept, post, say, setup, setup_with, sub, ticket, world, T0,
+};
 use common::World;
 use serde_json::{json, Value};
 use testkit::FakeJira;
@@ -77,6 +79,56 @@ fn a_waiting_subtask_that_another_needs_goes_before_the_one_that_needs_it() {
         ("waits", "plan"),
         "API-3 is blocked by API-4, which takes the turn first: API-3 {first}, API-4 {second}"
     );
+}
+
+fn depends_on(mut one: Value, on: &str) -> Value {
+    one["fields"]["issuelinks"] = json!([{"type": {"inward": "is depended on by", "outward": "depends on"},
+        "outwardIssue": {"key": on, "fields": {"status": {"statusCategory": {"key": "indeterminate"}}}}}]);
+    one
+}
+
+/// A subtask of the story whose title names the repo, so Plan by itself can start it.
+fn part(key: &str) -> Value {
+    let mut one = sub(key, ("To Do", "new"), "API-1");
+    one["fields"]["summary"] = json!(format!("Part {key} of orders"));
+    one
+}
+
+/// Plan by itself on, API-3 linked to its sibling API-4 by `link`: the states of API-3 and API-4 after the first
+/// check, then API-3's once API-4's PR is open.
+fn planned_with(link: fn(Value, &str) -> Value) -> ((String, String), String) {
+    let mine = [story(), link(part("API-3"), "API-4"), part("API-4")];
+    let (w, _jira) = setup_with(&mine, json!({"auto_plan": true, "at_once": 1}), None);
+    check_with(&w, "2026-11-02T09:01:00Z", "auto");
+    let first = (state_of(&w, "API-3"), state_of(&w, "API-4"));
+    github(&w, &[(167, "API-4", "open")]);
+    for event in ["plan", "written", "build_it", "test", "pr_opened"] {
+        step(&w, "API-4", event);
+    }
+    check_with(&w, "2026-11-02T09:02:00Z", "auto");
+    (first, state_of(&w, "API-3"))
+}
+
+#[test]
+fn plan_by_itself_holds_a_subtask_a_sibling_blocks_until_the_siblings_pr_is_open() {
+    let ((blocked, sibling), then) = planned_with(blocked_by);
+    assert_eq!(
+        (blocked.as_str(), sibling.as_str()),
+        ("waits", "read"),
+        "API-4 starts and API-3, blocked by it, waits"
+    );
+    assert_eq!(then, "plan", "API-4's PR is open: API-3 starts");
+}
+
+#[test]
+fn a_depends_on_link_orders_two_subtasks_as_is_blocked_by_does() {
+    let ((needing, sibling), then) = planned_with(depends_on);
+    assert_eq!(
+        (needing.as_str(), sibling.as_str()),
+        ("waits", "read"),
+        "API-4 starts and API-3, which depends on it, waits"
+    );
+    assert_eq!(then, "plan", "API-4's PR is open: API-3 starts");
 }
 
 /// A ticket started, its plan session asking a question for the architect, in the old parts.

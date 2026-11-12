@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.374.15 · 2026-11-12
 
 ### A session of yours can edit its PR's description with `prw pr-edit`
 - **Fixed** A session of yours that holds a PR of yours can now run `prw pr-edit <repo#number>` with `--title` or

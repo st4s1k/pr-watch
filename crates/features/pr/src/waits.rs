@@ -22,6 +22,10 @@ pub struct Mark {
     pub who: String,
     pub what: String,
     pub link: String,
+    /// Who set it: `you`, or the session that ran `prw wait`.
+    pub by: String,
+    /// When it was set, as `2026-10-31T09:30:00Z`.
+    pub at: String,
 }
 
 /// Why a PR's merge is held: the words of its card, and the mark when it is one.
@@ -29,6 +33,8 @@ pub struct Mark {
 pub struct Held {
     pub text: String,
     pub mark: Option<Mark>,
+    /// The key the mark is kept under: the PR it was set on, or the story's key. Empty with no mark.
+    pub place: String,
     /// The PR it merges after, when that is why.
     pub after: Option<String>,
 }
@@ -122,8 +128,9 @@ fn picture_of(conn: &Connection, key: &str) -> Option<Picture> {
         .and_then(|facts| serde_json::from_str(&facts).ok())
 }
 
-/// The mark that holds `picture`: its own, its ticket's, its story's, or one on a PR of yours it is built on.
-fn marked(conn: &Connection, picture: &Picture) -> Result<Option<Mark>, Failure> {
+/// The mark that holds `picture` and the key it is kept under: its own, its ticket's, its story's, or one on a PR of
+/// yours it is built on.
+fn marked(conn: &Connection, picture: &Picture) -> Result<Option<(String, Mark)>, Failure> {
     let mut at = picture.clone();
     let mut keys = vec![picture.key.clone()];
     if !picture.ticket.is_empty() {
@@ -133,7 +140,7 @@ fn marked(conn: &Connection, picture: &Picture) -> Result<Option<Mark>, Failure>
     for _ in 0..DEPTH {
         for key in &keys {
             if let Some(mark) = get(conn, key)? {
-                return Ok(Some(mark));
+                return Ok(Some((key.clone(), mark)));
             }
         }
         let base = keep::picture_keys(conn, PR)?
@@ -154,10 +161,11 @@ fn marked(conn: &Connection, picture: &Picture) -> Result<Option<Mark>, Failure>
 
 /// Why `picture`'s merge is held by a wait, or None.
 pub fn held(conn: &Connection, picture: &Picture) -> Result<Option<Held>, Failure> {
-    if let Some(mark) = marked(conn, picture)? {
+    if let Some((place, mark)) = marked(conn, picture)? {
         return Ok(Some(Held {
             text: words(conn, &mark, picture),
             mark: Some(mark),
+            place,
             after: None,
         }));
     }
@@ -173,6 +181,7 @@ pub fn held(conn: &Connection, picture: &Picture) -> Result<Option<Held>, Failur
     Ok(Some(Held {
         text,
         mark: None,
+        place: String::new(),
         after: Some(other),
     }))
 }

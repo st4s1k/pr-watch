@@ -17,6 +17,8 @@ const waitMark = (() => {
   const holds = m => m.pr ? `${m.pr.replace("#", " #")} and the PRs on it` : m.ticket;   // what the mark holds
   const anchor = m => `<a href="${esc(m.link)}" target="_blank" rel="noopener" title="${esc(m.link)}">${esc(m.linkName || "link")} ↗</a>`;
   const link = m => m.link ? ` · ${anchor(m)}` : "";
+  // who set it and when; nothing for a mark kept without them: an older one says less, never an empty gap
+  const setBy = (m, lead, at) => m.by ? `${lead}set by ${m.by}${m.at ? at + when(m.at) : ""}` : "";
 
   const SHORT = 60;                                     // the row's line: the first line of what, this long at most
   const brief = what => { const one = what.split("\n")[0]; return one.length > SHORT || one !== what ? one.slice(0, SHORT).trimEnd() + "…" : one; };
@@ -29,7 +31,7 @@ const waitMark = (() => {
   function over(pr, s) {                                // s: the state under it; the mark's words and amber over it
     const m = markOf(pr);
     return m ? Object.assign({}, s, {kind: "waiting", colour: "amber", mark: "", line: esc(brief(m.what)) + link(m),
-      title: `${m.what}\n${holds(m)} ${m.pr ? "wait" : "waits"} for ${m.yours ? "you" : m.who}, set by ${m.by} at ${when(m.at)}. Merge holds them until it is cleared.`},
+      title: `${m.what}\n${holds(m)} ${m.pr ? "wait" : "waits"} for ${m.yours ? "you" : m.who}${setBy(m, ", ", " at ")}. Merge holds them until it is cleared.`},
       WORDS[m.yours ? "yours" : "theirs"](m)) : s;
   }
 
@@ -38,7 +40,7 @@ const waitMark = (() => {
     + ` · <button class="linkbtn" data-afterclear="${esc(keyOf(pr))}" title="It waits for no other PR: Merge may merge it">Clear</button></div>` : "")(afterOf(pr));
   const said = m => m.yours ? (m.link ? `${anchor(m)} · ` : "") : `<b>${esc(m.who)}</b>: ${esc(m.what)}${link(m)} · `;
   const part = pr => afterLine(pr) + (m => m ? `<div class="wmline">${said(m)}`
-    + `<span class="wmby">${esc(holds(m))} · set by ${esc(m.by)}, ${esc(when(m.at))}</span>`
+    + `<span class="wmby">${esc(holds(m) + setBy(m, " · ", ", "))}</span>`
     + ` · <button class="linkbtn" data-waitclear="${esc(keyOf(pr))}" title="Its PRs wait for nobody: Merge may merge them again">Clear</button></div>` : "")(markOf(pr));
 
   const item = (pr, local) => local && pr.wait && pr.wait.ticket ? `<button class="linkbtn" data-waitset="${esc(keyOf(pr))}"`

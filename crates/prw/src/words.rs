@@ -1,10 +1,12 @@
 //! The small words: version, db, paths, tables, logs rotate, daily.
 use std::path::Path;
 
-use prw_core::table::{Registry, TableDef};
+use prw_core::table::TableDef;
 use prw_core::wire::{self, usage, Args, Reply};
 use prw_core::{clock, log, paths, settings, store};
 use serde_json::{json, Value};
+
+use crate::app::App;
 
 pub fn version(args: &Args) -> String {
     let (prw, schema) = (env!("CARGO_PKG_VERSION"), store::SCHEMA);
@@ -15,9 +17,9 @@ pub fn version(args: &Args) -> String {
     }
 }
 
-pub fn db(state_dir: &Path, args: &Args) -> Reply {
-    let file = paths::db(state_dir);
-    let conn = store::open(&file).map_err(usage)?;
+pub fn db(app: &App, args: &Args) -> Reply {
+    let file = paths::db(app.state_dir());
+    let conn = app.open()?;
     let info = store::info(&conn, &file).map_err(usage)?;
     Ok(if args.json() {
         wire::json(json!({
@@ -47,8 +49,9 @@ pub fn paths(state_dir: &Path, args: &Args) -> String {
     format!("{}\n{}\n", config.display(), state_dir.display())
 }
 
-pub fn tables(state_dir: &Path, registry: &Registry, args: &Args) -> String {
-    let moves = paths::log(state_dir, log::STATE_MACHINE);
+pub fn tables(app: &App, args: &Args) -> String {
+    let moves = paths::log(app.state_dir(), log::STATE_MACHINE);
+    let registry = app.registry();
     if args.json() {
         let tables: Vec<Value> = registry.tables().iter().map(table_json).collect();
         return wire::json(json!({"log": moves, "tables": tables}));

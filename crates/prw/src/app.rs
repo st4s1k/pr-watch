@@ -63,6 +63,11 @@ impl App {
         self.store.open().map_err(usage)
     }
 
+    /// The tables and the steps the features registered.
+    pub fn registry(&self) -> &Registry {
+        &self.registry
+    }
+
     /// What a feature takes of a call: the database, the tables, the clock and the three global switches.
     pub fn ctx<'a>(&'a self, conn: &'a mut Connection) -> Ctx<'a> {
         Ctx {

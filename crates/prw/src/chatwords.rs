@@ -5,20 +5,18 @@
 use std::path::Path;
 
 use prw_core::action::{CardTalk, ChatPost, Parsed, Read, TicketDraft, Word};
-use prw_core::wire::{refused, usage, Args, Failure, Reply};
-use prw_core::{clock, paths, store};
+use prw_core::clock;
+use prw_core::wire::{refused, usage, Args, Reply};
 use prw_reads::{github, jira};
+
+use crate::app::App;
 
 fn session() -> String {
     std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default()
 }
 
-fn conn(state_dir: &Path) -> Result<store::Connection, Failure> {
-    store::open(&paths::db(state_dir)).map_err(usage)
-}
-
 /// `prw chat <id> say|ask|changed|working "<text>" ...`
-pub fn chat(state_dir: &Path, args: &Args, said: Parsed<ChatPost>) -> Reply {
+pub fn chat(app: &App, args: &Args, said: Parsed<ChatPost>) -> Reply {
     let flags = prw_chat::words::Flags {
         file: args.flag("--file"),
         old: args.flag("--old"),
@@ -26,20 +24,14 @@ pub fn chat(state_dir: &Path, args: &Args, said: Parsed<ChatPost>) -> Reply {
         undo: args.flag("--undo"),
         sources: args.all("--source"),
     };
-    prw_chat::words::run(
-        &mut conn(state_dir)?,
-        said,
-        &flags,
-        &session(),
-        clock::now(),
-    )
+    prw_chat::words::run(&mut app.open()?, said, &flags, &session(), clock::now())
 }
 
 /// `prw sessions <chat> list | read <who> [--last <n>] | tell <who> "<text>"`
-pub fn sessions(state_dir: &Path, said: CardTalk) -> Reply {
+pub fn sessions(app: &App, said: CardTalk) -> Reply {
     prw_chat::card_words::run(
-        state_dir,
-        &mut conn(state_dir)?,
+        app.state_dir(),
+        &mut app.open()?,
         said,
         &session(),
         prw_newticket::card::of,
@@ -48,10 +40,10 @@ pub fn sessions(state_dir: &Path, said: CardTalk) -> Reply {
 }
 
 /// `prw ticket-draft <chat> set|body|edit|needs|like|show ...`
-pub fn ticket_draft(state_dir: &Path, said: Parsed<TicketDraft>) -> Reply {
+pub fn ticket_draft(app: &App, said: Parsed<TicketDraft>) -> Reply {
     prw_newticket::words::run(
-        state_dir,
-        &mut conn(state_dir)?,
+        app.state_dir(),
+        &mut app.open()?,
         said,
         &session(),
         clock::now(),
@@ -111,9 +103,11 @@ fn address(state_dir: &Path, at: &str) -> Reply {
 
 /// `prw read <one of READS>`; `read refs` is the settings'. A shape no read takes gets the usage of the calling
 /// session's kind.
-pub fn read(state_dir: &Path, said: Option<Read>) -> Reply {
+pub fn read(app: &App, said: Option<Read>) -> Reply {
+    let state_dir = app.state_dir();
     let Some(said) = said else {
-        let kind = conn(state_dir)
+        let kind = app
+            .open()
             .ok()
             .and_then(|conn| prw_sessions::record::get(&conn, &session()).ok().flatten())
             .map(|record| record.kind);

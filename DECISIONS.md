@@ -3686,6 +3686,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   (groupcard, ticketgroups, ticketcard, minestrip, cardbar, prrow, minerow, minecard) except a small named allow-list,
   picked "One size per text role". Why: any --size-* token passed the old test, so one role used different tokens on
   different cards.
+  Then (2026-11-12): where a thing sits and what a button looks like is on the page of rules,
+  `dev/specs/design-system.md` ("The app's look has one page of rules"). The tokens stay the source of every value.
 - **Every row of a list is shown, never "and N more".** A fold or a scroll holds the length, in mockups, specs, the
   dashboard and the GitHub lock comment. A cut only where a hard limit forces it (GitHub's comment size), and the list
   says so.

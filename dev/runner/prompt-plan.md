@@ -8,7 +8,8 @@ Write the plan by the `writing-std` skill (`skills-prw/writing-std/SKILL.md`).
 
 1. Read WORK.md's "Rules for building", then your item (the RUNNER NOTE names it and its folder), its spec if it has
    one, and the DECISIONS.md entries it touches (`grep -n '^- \*\*' DECISIONS.md`, then read those in full). Then read
-   only the code the item names. No long exploration.
+   only the code the item names. A plan that touches `dashboard/` or `crates/features/pages/templates/` reads
+   `dev/specs/design-system.md` first. No long exploration.
    Finding a place (the maintainer, 2026-10-24: "Plan: Opus + Haiku (Search)", "Find a place only"): to find where
    something is in this repo, beyond a named file or a plain string, spawn a search agent (Agent tool, model "haiku",
    subagent_type Explore) and ask for file:line places. Open the places that matter yourself; its "found nothing"

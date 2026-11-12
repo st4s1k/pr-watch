@@ -4,15 +4,24 @@
 //! The look guards (DECISIONS, "Sizes, colours and spacing come only from shared tokens"): sizes, colours, corners,
 //! tints, spacing, row states, buttons, folds and layers each have one home, read by `rawlooks.rs`. What older code
 //! still writes raw is counted per file in `KEPT`, and a count only goes down.
+//! The look page (DECISIONS, "The app's look has one page of rules"): `dev/specs/design-system.md` indexes the look
+//! entries, its first readers name it, and the rules code can check are held on the bars in `VIEWS`, the closed My PRs
+//! row and the dialogs' feet, read by `lookpage.rs`.
 use crate::common::server::Server;
 use crate::common::PRW;
+use crate::lookpage;
 use crate::rawlooks;
 use std::fs;
 use std::path::{Path, PathBuf};
 use testkit::Sandbox;
 
+/// The repo's top folder.
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
 fn dashboard() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard")
+    root().join("dashboard")
 }
 
 /// (path under dashboard/, text) of each file under `folder` with the extension, the vendored libraries left out.
@@ -152,7 +161,7 @@ fn page_files() -> Vec<(String, String)> {
         .filter(|(name, _)| name != "ui/tokens.css")
         .map(|(name, text)| (format!("dashboard/{name}"), text))
         .collect();
-    let templates = dashboard().join("..").join(TEMPLATES);
+    let templates = root().join(TEMPLATES);
     for entry in fs::read_dir(templates).expect("the templates").flatten() {
         let path = entry.path();
         if path.extension().is_some_and(|e| e == "css") {
@@ -615,3 +624,366 @@ const KEPT: &[(&str, &str, usize)] = &[
     ("buttons", "dashboard/ui/thememenu/thememenu.css", 1),
     ("buttons", "dashboard/ui/wordpick/wordpick.css", 2),
 ];
+
+/// A repo file's text, by its path from the repo's top.
+fn repo_text(path: &str) -> String {
+    fs::read_to_string(root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
+/// The look page.
+const LOOK_PAGE: &str = "dev/specs/design-system.md";
+
+/// The DECISIONS entries the look page must index, by title: the item's 32 and the page's own entry.
+const INDEX: [&str; 33] = [
+    "Sizes, colours and spacing come only from shared tokens",
+    "Corners come in three sizes, 8 / 6 / 4 px, or round",
+    "The page's fonts are shipped and served without the token",
+    "Themes come in families",
+    "Settings and the dialogs are look A's surface",
+    "The other panels and the menus are look A too",
+    "No pill rows",
+    "PR Watch feels like a Mac app",
+    "The dashboard is built from components",
+    "CSS: plain modern CSS, no Sass",
+    "A component gallery",
+    "Every close mark is one SVG X",
+    "A tooltip sits at the end of the page",
+    "Cards are calm",
+    "A PR card's controls are in one bar",
+    "Others' PRs are two-line rows like GitHub's",
+    "Each PR band folds at its heading",
+    "Every row of a list is shown",
+    "A folded row lights up a little under the mouse",
+    "One caret for every fold",
+    "A fold's content starts after its chevron",
+    "A band has no line under its chevron",
+    "My PRs: a colour and a word per state",
+    "A My PRs card says Not ready",
+    "A step whose session works breathes",
+    "My tickets colours a status by Jira's kind of status",
+    "Every destructive button looks like Power",
+    "Every dangerous action asks first",
+    "My tickets starts the work, My PRs runs it",
+    "My tickets: one click opens one card",
+    "My PRs and My tickets jump to each other with a button",
+    "The maintainer checks the look; builds take no screenshots",
+    "The app's look has one page of rules",
+];
+
+/// A button of a bar: its file under `dashboard/`, a text only that button holds, and, where its class comes in as
+/// an argument, the call that passes it.
+type Button = (&'static str, &'static str, Option<&'static str>);
+
+/// A view whose bar is checked: its name, the bar's call as (file under `dashboard/`, exact text), its buttons.
+type View = (
+    &'static str,
+    (&'static str, &'static str),
+    &'static [&'static [Button]],
+);
+
+/// A review session's Stop and a paused one's Go first: both PR bars draw them.
+const SESSION_BUTTONS: &[Button] = &[
+    (
+        "ui/sessionline/sessionline.js",
+        "data-bg-act=\"review-stop\"",
+        None,
+    ),
+    (
+        "ui/queuerow/queuerow.js",
+        "data-bg-act=\"review-resume\"",
+        Some("resume(pr, \""),
+    ),
+];
+
+/// The chat button of a card's bar.
+const CHAT_BUTTON: Button = ("ui/groupcard/groupcard.js", "data-chatkey=", None);
+
+/// The views whose bars follow the look by weight. A bar whose parts change fails its call's text: list its buttons
+/// here again. Only the buttons of the bar's `main` are read, not the switches, the menu's rows or Next's box.
+const VIEWS: &[View] = &[
+    (
+        "My PRs card",
+        (
+            "ui/minecard/minecard.js",
+            "main: chat + mineButton(pr, s, true) + session.main + stateMap.prLink(pr)",
+        ),
+        &[
+            &[
+                CHAT_BUTTON,
+                ("index.html", "data-revmine=", None),
+                ("ui/statemap/statemap.js", "data-map=\"${esc(map)}\"", None),
+            ],
+            SESSION_BUTTONS,
+        ],
+    ),
+    (
+        "A teammate's card",
+        (
+            "index.html",
+            "main: approveButton.html(pr, locks) + approveButton.again(pr, locks) + reviewNowHtml(pr, asked, \"Review now\") + quietMove.link(pr) + rl.did + session.main",
+        ),
+        &[
+            &[
+                ("ui/approve/approve.js", "data-approve=", None),
+                ("index.html", "data-revnow=", None),
+                ("ui/quietmove/quietmove.js", "data-toquiet=", None),
+                ("ui/quietmove/quietmove.js", "data-fromquiet=", None),
+                ("ui/cardsteps/cardsteps.js", "data-csdid=", None),
+                ("ui/nextround/nextround.js", "data-roundskip=", None),
+            ],
+            SESSION_BUTTONS,
+        ],
+    ),
+    (
+        "A ticket's group card",
+        (
+            "ui/groupcard/groupcard.js",
+            "main: chat(key, true) + (local && c.term ? terminal(key, \"linkbtn\") : \"\") + (c.stop ? stop(key, \"linkbtn danger stop\") : \"\")",
+        ),
+        &[&[
+            CHAT_BUTTON,
+            ("ui/groupcard/groupcard.js", "data-term=", Some("terminal(key, \"")),
+            ("ui/groupcard/groupcard.js", "data-tgstop=", Some("stop(key, \"")),
+        ]],
+    ),
+];
+
+/// The views that wait for their own item, as (view, item id): not checked, so their boxes of today do not fail.
+/// The item takes its row away and adds the view to `VIEWS`.
+const WAITING: [(&str, &str); 1] = [("My tickets", "mytickets-row-words")];
+
+/// A view's buttons with their file's text.
+fn buttons_of(view: &View) -> Vec<(String, &'static str, Option<&'static str>)> {
+    view.2
+        .iter()
+        .flat_map(|group| group.iter())
+        .map(|(file, needle, class_from)| {
+            (
+                repo_text(&format!("dashboard/{file}")),
+                *needle,
+                *class_from,
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_look_page_indexes_the_decisions_entries() {
+    let page = repo_text(LOOK_PAGE);
+    let decisions = repo_text("DECISIONS.md");
+    let titles = lookpage::titles(&page);
+    for title in &titles {
+        let entries = lookpage::headings(&decisions, title);
+        assert_eq!(entries, 1, "\"{title}\" on {LOOK_PAGE} is the title of {entries} DECISIONS entries: write the entry's title of today");
+    }
+    for title in INDEX {
+        assert!(
+            titles.iter().any(|t| t == title),
+            "{LOOK_PAGE} lost \"{title}\""
+        );
+    }
+}
+
+#[test]
+fn the_first_readers_name_the_look_page() {
+    let page = LOOK_PAGE.trim_start_matches("dev/"); // the runner's prompt writes it from the tools' folder
+    for reader in [
+        "dev/agents/mockup.md",
+        "dev/skills/ux-check/SKILL.md",
+        "dev/runner/prompt.md",
+        "dev/runner/prompt-plan.md",
+    ] {
+        assert!(
+            lookpage::names_the_page(&repo_text(reader), page),
+            "{reader} no longer reads {LOOK_PAGE} first"
+        );
+    }
+}
+
+#[test]
+fn a_closed_my_prs_row_holds_no_action() {
+    let faults = lookpage::row_faults(&repo_text(&format!("{TEMPLATES}/my_prs.html")));
+    assert!(
+        faults.is_empty(),
+        "a folded PR row carries no action, its click opens the card:\n{}",
+        faults.join("\n")
+    );
+}
+
+#[test]
+fn a_bar_never_draws_stop_and_resume_together() {
+    for view in VIEWS {
+        let labels: Vec<String> = buttons_of(view)
+            .iter()
+            .flat_map(|(text, needle, call)| lookpage::label(text, needle, *call))
+            .collect();
+        assert!(
+            !lookpage::stop_beside_resume(&labels),
+            "{}: Stop and Resume are both in its bar's source: show they share one slot on the drawn bar (item session-stop-resume)",
+            view.0
+        );
+    }
+}
+
+#[test]
+fn a_bars_buttons_follow_their_weight() {
+    for view in VIEWS {
+        let (name, (file, call), _) = view;
+        assert!(
+            WAITING.iter().all(|(waiting, _)| waiting != name),
+            "{name} is checked and waits at once"
+        );
+        assert!(
+            repo_text(&format!("dashboard/{file}")).contains(call),
+            "{name}: the bar's parts changed: list its buttons in VIEWS"
+        );
+        let classes: Vec<String> = buttons_of(view)
+            .iter()
+            .flat_map(|(text, needle, class_from)| lookpage::classes(text, needle, *class_from))
+            .collect();
+        let faults = lookpage::bar_faults(name, &classes);
+        assert!(
+            faults.is_empty(),
+            "a button's look follows its weight:\n{}",
+            faults.join("\n")
+        );
+    }
+}
+
+#[test]
+fn a_dialogs_main_button_is_last_and_a_box() {
+    let index = repo_text("dashboard/index.html");
+    let mut faults = lookpage::foot_faults("dashboard/index.html", &index);
+    faults.extend(lookpage::foot_faults(
+        "dashboard/common.js",
+        &repo_text("dashboard/common.js"),
+    ));
+    for (name, text) in ui("js") {
+        faults.extend(lookpage::foot_faults(&format!("dashboard/{name}"), &text));
+    }
+    assert!(
+        faults.is_empty(),
+        "a dialog's main button is the last, at the right:\n{}",
+        faults.join("\n")
+    );
+    let ask = index
+        .split_once("function ask(")
+        .and_then(|(_, rest)| rest.split_once("function finish("))
+        .expect("the page's ask()")
+        .0;
+    assert!(
+        !ask.contains("linkbtn"),
+        "ask() draws a dialog's buttons as boxes, never as blue words"
+    );
+}
+
+#[test]
+fn a_planted_break_of_each_look_rule_is_named() {
+    let decisions = "- **Cards are calm.** Each thing once.\n- **(Retired) No pill rows.** Gone.\n";
+    assert_eq!(lookpage::headings(decisions, "Cards are calm"), 1);
+    assert_eq!(
+        lookpage::headings(decisions, "Cards are loud"),
+        0,
+        "a made-up title"
+    );
+    assert_eq!(
+        lookpage::headings(decisions, "No pill rows"),
+        0,
+        "a retired entry"
+    );
+    assert_eq!(
+        lookpage::titles("- \"Cards are calm\": each thing once.\n"),
+        ["Cards are calm"]
+    );
+
+    assert!(lookpage::names_the_page(
+        "Read `dev/specs/design-system.md` first.",
+        "specs/design-system.md"
+    ));
+    assert!(
+        !lookpage::names_the_page("Run the ux-check skill first.", "specs/design-system.md"),
+        "a prompt without the line"
+    );
+
+    let row = |extra: &str| {
+        format!("<div class=\"top\"><button class=\"caret\"></button><a class=\"pnum\" href=\"u\">#1</a>{extra}\n<div class=\"ptime\"></div></div>\n<button class=\"small\">below the row</button>")
+    };
+    assert!(lookpage::row_faults(&row("")).is_empty());
+    assert_eq!(
+        lookpage::row_faults(&row("<button class=\"small\">Go</button>")),
+        ["a button on the closed row: <button class=\"small\">"]
+    );
+    assert_eq!(
+        lookpage::row_faults(&row("<a href=\"x\">")),
+        ["a link on the closed row: <a href=\"x\">"]
+    );
+
+    let classes = |list: &[&str]| list.iter().map(|c| c.to_string()).collect::<Vec<_>>();
+    assert!(lookpage::bar_faults(
+        "v",
+        &classes(&["linkbtn", "primary", "stages small", "linkbtn danger stop"])
+    )
+    .is_empty());
+    assert_eq!(
+        lookpage::bar_faults("v", &classes(&["linkbtn", "primary", "primary"])),
+        ["v: a second filled box"]
+    );
+    assert_eq!(
+        lookpage::bar_faults("v", &classes(&["small"])),
+        ["v: a plain box (class \"small\")"]
+    );
+    assert_eq!(
+        lookpage::bar_faults("v", &lookpage::classes("no button here", "data-x=", None)),
+        ["v: its source moved: point the row at its new file"]
+    );
+    let passed =
+        "const go = cls => `<button class=\"${cls}\" data-x=\"1\">Go</button>`; go(\"linkbtn go\")";
+    assert_eq!(
+        lookpage::classes(passed, "data-x=", Some("go(\"")),
+        ["linkbtn go"]
+    );
+    assert_eq!(
+        lookpage::classes(
+            "<button class=\"mi${d ? \" danger\" : \"\"} x\" data-x>",
+            "data-x",
+            None
+        ),
+        ["mi x"]
+    );
+
+    assert_eq!(
+        lookpage::foot_faults(
+            "a.js",
+            "ask({\n  buttons: [{label: \"Go\", primary: true}, {label: \"Cancel\"}]})"
+        ),
+        ["a.js:2: a dialog's main button is not the last"]
+    );
+    assert!(lookpage::foot_faults(
+        "a.js",
+        "buttons: [{label: \"Cancel\"}, {label: \"Go\", primary: true}]"
+    )
+    .is_empty());
+    assert_eq!(
+        lookpage::foot_faults(
+            "a.js",
+            "const buttons = [{label: \"Stop\", danger: true}, {label: \"Cancel\"}];"
+        )
+        .len(),
+        1
+    );
+
+    let labels = |source: &str| lookpage::label(source, "data-s", Some("go(pr, \""));
+    assert!(lookpage::stop_beside_resume(&labels(
+        "<button data-s=\"1\">Stop</button><button data-s=\"2\">Resume</button>"
+    )));
+    assert!(!lookpage::stop_beside_resume(&labels(
+        "<button data-s=\"1\">Stop</button>"
+    )));
+    let passed = "const go = (pr, cls, label) => `<button class=\"${cls}\" data-s>${label}</button>`;\n<button data-s=\"1\">Stop</button> go(pr, \"linkbtn\", \"Resume\") go(pr, cls, \"Pause\")";
+    assert_eq!(
+        labels(passed),
+        ["Resume", "Stop"],
+        "a label passed as an argument is read at its call"
+    );
+    assert!(lookpage::stop_beside_resume(&labels(passed)));
+}

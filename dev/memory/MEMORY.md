@@ -22,3 +22,4 @@
 - [Plan by owner](plan-by-owner.md) — fix by who owns the action: correct, consistent, organic; no guard widening or relays
 - [Checks](checks.md) — the few rules only memory enforces; add a row when a mistake teaches one
 - [Machine always moves](machine-always-moves.md) — every state moves towards something; a stuck card is an app bug, name who moves next
+- [Never block the user](never-block-the-user.md) — a guard on what the maintainer asked for only asks in the chat with buttons, never refuses

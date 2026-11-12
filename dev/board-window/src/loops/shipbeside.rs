@@ -1,8 +1,8 @@
-// The ship beside the next build (it was runner/ts/buildworld.mjs's shipBeside): `node cli.mjs ship <sha> <answer file> <title>`
-// in a process of its own, on a thread of the loop; node hands the ship to `prw-dev run ship`. Node's command line is kept: the board and the watchdog
-// find a ship by `cli.mjs ship <sha>` in ps (reader/procs.rs). Its one-line answer once it gave one (shipped, parked, held,
-// stopping). The part failing before an answer: said once, started again in 2 min; a wrong call is not started again; no
-// node any more (an nvm update): "", the runner stops and the watchdog's doctor settles the item.
+// The ship beside the next build (it was runner/ts/buildworld.mjs's shipBeside): `prw-dev run ship <sha> <answer file> <title>`
+// in a process of its own, on a thread of the loop. The board and the watchdog find a ship by `prw-dev run ship <sha>` in ps
+// (reader/procs.rs). Its one-line answer once it gave one (shipped, parked, held, stopping). The part failing before an
+// answer: said once, started again in 2 min; a wrong call is not started again; no program any more: "", the runner stops
+// and the watchdog's doctor settles the item.
 use crate::cmds::files;
 use crate::ship::shipworld::temp_dir;
 use crate::ship::world::Real as Ship;
@@ -14,8 +14,8 @@ use std::time::Duration;
 
 const AGAIN: u64 = 120; // seconds before a ship whose part failed is started again
 
-/// How a ship beside runs: the program, its first words (node's own flags, then cli.mjs) and the wait before a failed one is
-/// started again. A test names a stand-in
+/// How a ship beside runs: the program, its first words (`run`) and the wait before a failed one is started again. A test
+/// names a stand-in
 #[derive(Clone)]
 pub struct How {
     pub program: PathBuf,
@@ -24,9 +24,9 @@ pub struct How {
 }
 
 impl How {
-    /// Node and its cli.mjs, as every part of node starts
-    pub fn node(ship: &Ship) -> How {
-        let part = ship.node_part(&[]);
+    /// This program and its `run`, as every part of its own starts
+    pub fn own(ship: &Ship) -> How {
+        let part = ship.own_part(&[]);
         How { program: part.get_program().into(), words: part.get_args().map(|word| word.to_string_lossy().to_string()).collect(), again: AGAIN }
     }
 }
@@ -60,8 +60,8 @@ pub fn ship_beside(say: &dyn Fn(&str), sha: &str, title: &str, how: &How, past: 
             break answer;
         }
         let trouble = match code {
-            None | Some(127) => format!("ship: no node at {} any more", how.program.display()),
-            Some(code) => format!("ship failed in node ({code}): {}", first_error(&fs::read_to_string(&errs).unwrap_or_default())),
+            None | Some(127) => format!("ship: no program at {} any more", how.program.display()),
+            Some(code) => format!("ship failed ({code}): {}", first_error(&fs::read_to_string(&errs).unwrap_or_default())),
         };
         if trouble != said {
             say(&format!("  {trouble}"));

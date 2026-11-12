@@ -7,7 +7,7 @@
 //   health-check --cached N use health.json when it is younger than N s, else check now
 //
 // state/health.json: {"green", "at", "failing": [what did not answer], "red_since": when it went red (null while green)}.
-// The health loop (run-queue.sh health-loop, src/control/healthloop.rs) runs it every 30 s through node's cli.mjs, a process the board's Watch finds.
+// The health loop (run-queue.sh health-loop, src/control/healthloop.rs) runs it every 30 s as a process of its own, which the watchdog finds.
 use crate::slow;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};

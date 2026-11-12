@@ -6,7 +6,7 @@ the why; the how is in the code and in `specs/`.
 Tools for building pr-watch, in the repo's `dev/` folder, used from a Claude session opened in the pr-watch clone. Not
 part of the product: the app never ships them. The maintainer, 2026-10-13: "I want to be able to continue development
 from any github host or machine, so pr-watch-tools has to become part of the repo". Every folder they use comes from
-where the clone is (`runner/ts/world.mjs`'s `folders`): the tools root is the clone's `dev/`, and each work folder is
+where the clone is (`work_of` in `board-window/src/reader/sessions.rs`): the tools root is the clone's `dev/`, and each work folder is
 `work(<name>)`, together in `../pr-watch-work/` beside the clone (the maintainer: "yes group them"), unless
 `PR_WATCH_WORK` names another place. `setup.sh` keeps them really in `pr-watch-work.noindex` (Spotlight skips that
 name; the maintainer, 2026-10-19: "yes") with `pr-watch-work` a link to it; both paths name the same folders.
@@ -70,28 +70,28 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 
 ## Layout
 
-- `run-queue.sh`: the one entry the hooks and skills call; it hands its arguments to `runner/ts/cli.mjs`.
+- `run-queue.sh`: the one entry the hooks and skills call. It builds `prw-dev` first and hands it every command, as `prw-dev run <words>`. No node starts.
   `run-queue.sh boot` is what the LaunchAgent `local.pr-watch-runner` runs at login.
 - `setup.sh`: a Mac ready to develop from this clone. It builds `prw-dev`, rustup first on a Mac with no Rust, and hands its parts to
   `prw-dev run setup` (`board-window/src/cmds/devsetup/`). `run-queue.sh release-mirror` (`prw-dev run release-mirror`) copies each
   release the personal copy lacks, and `bin/release.sh` runs it through `prwatch.afterRelease`. `defaults/`: the runner's state a new Mac starts from.
-- `runner/`: what is left of the runner in TypeScript, in `ts/` (below): `parts.mjs` (the parts a hand runs, with their
-  help), `tools/` (one file per tool still in node, `run-queue.sh <tool>`), `rusttool.mjs` (hands a Rust tool's words to `prw-dev run <name>`), `ts.sh` (finds node), `prompt*.md` (the sessions'
-  prompts), `charter.md` (who does what; every runner session's prompt opens with it), `tools-runner.sh`.
+- `runner/`: `prompt*.md` (the sessions' prompts) and `charter.md` (who does what; every runner session's prompt opens with it).
+  The runner's TypeScript is gone since 2026-11-12. `ts/tests/` keeps the node tests of `check.sh`, the old reader and the repo's rules, and `ts.sh` finds node for them.
+  `ts/cli.mjs` is a few lines for a loop started before that day. It hands `ship`, `live` and `health-check` to `prw-dev run`.
   One runner session and the `settings` tool run in Rust (`prw-dev run session`, `prw-dev run settings`, `board-window/src/session/`).
   Every runner's loop runs in Rust, as `prw-dev run loop`, in `board-window/src/loops/` (since 2026-11-12). LANE names the runner.
   The feature, bug, tests and Refactor runners share the build loop (`build.rs`, one pass in `buildpass.rs`, its real world in `buildworld.rs`).
-  It builds an item in the lane's build folder and ships it beside the next build (`shipbeside.rs` starts `node cli.mjs ship`, which hands the ship to `prw-dev run ship`).
+  It builds an item in the lane's build folder and ships it beside the next build (`shipbeside.rs` starts `prw-dev run ship` in a process of its own).
   The tools runner has its own loop (`tools.rs`). It builds each item in a fresh worktree, with its plan and build sessions.
   Its landing is `board-window/src/toolsland/`. It does the runner's own check, one fix session, the push, the park and the clone's take of main. The loop calls it in its own process, and `prw-dev run tools-land <land|park|settle>` runs it by hand.
   Each loop asks the usage gate in its own process (`prw-dev run gate-ask` asks it by hand).
 - `devboard/`: the plugin folder, which holds no command now; `hooks/reader/`
-  keeps what the runner imports from the old TypeScript reader, `hooks/statefiles.ts` the runner's state files as it writes
+  keeps the old TypeScript reader, which the node tests still read, `hooks/statefiles.ts` the runner's state files as it writes
   them (`specs/devboard.md`); `devboard/check.sh` is the one check: the plugin's tests, the type check, the plugin check, the
   Python left and its tests, the runner's tests, the window's tests, the strings.
 - `board-window/`: the dev board's window, a Rust crate (egui), never shipped; it reads the board itself (`src/reader/`) and is
   also `/progress`, `run-queue.sh progress` (`prw-dev progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`, and its app icon is `board-window/assets/devboard-app-icon.png`.
-- The runners' switches run in `prw-dev`, in `board-window/src/control/`, as `prw-dev run <name>`. They are `pause`, `resume`, `pause-at`, `status`, `start-<runner>`, `start-tests`, `stop-<runner>`, `stop-tests`, `stop-errors`, `unwatch`, `start`, `boot`, `restart`, `restart-wait`, `stop`, `stop-all`, `stop-wait` and `health`. A devboard press runs them in the window's own process. The health loop (`health-loop`, `control/healthloop.rs`) and the lock on origin (`origin-lock take`, `control/originlock.rs`) are Rust's too. The health loop's check is still node's `health-check` process, which the watchdog finds. `setHold` has a copy in each, so change both or neither. The tmux commands of the runners and the runners' table are Rust's alone (`control/runners.rs`).
+- The runners' switches run in `prw-dev`, in `board-window/src/control/`, as `prw-dev run <name>`. They are `pause`, `resume`, `pause-at`, `status`, `start-<runner>`, `start-tests`, `stop-<runner>`, `stop-tests`, `stop-errors`, `unwatch`, `start`, `boot`, `restart`, `restart-wait`, `stop`, `stop-all`, `stop-wait` and `health`. A devboard press runs them in the window's own process. The health loop (`health-loop`, `control/healthloop.rs`) and the lock on origin (`origin-lock take`, `control/originlock.rs`) are Rust's too. The health loop's check is a `prw-dev run health-check` process of its own, which the watchdog finds. The tmux commands of the runners and the runners' table are Rust's alone (`control/runners.rs`).
 - `run-queue.sh usage` (the plain run, `--series`, `--figures`, `--gate`, `--session`, `--since`, `--calibrate`) is Rust's (`board-window/src/cmds/usage/`); its cache is `usage/usage-cache.json` (not in git).
 - `state/git-hooks/`: the four git hooks, links to `board-window/target/release/dev-git-hook` (`src/githooks.rs`: commit-msg, pre-commit, pre-push, post-merge: runs the "Live after dev/setup.sh <parts>" parts of pulled commits, in the main checkout only, output in `state/live-after.log`), made by `dev/setup.sh githooks` (`prw-dev run git-hooks`), which sets core.hooksPath there for every worktree.
 - The dev session's hooks: the guard, `board-window/target/release/dev-guard` (`src/guard.rs`; list its rules with
@@ -102,11 +102,11 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 - `memory/`: Claude's memory notes for this project; Claude Code's own folder for them is a link here (`setup.sh`).
 - `specs/`: the written-up specs; `notes/`: audits and plans; `DECISIONS.md` and `WORK.md` are at the repo's top.
 - Not in git: `state/` (what the runners write as they run: `queue.log` says each step), `sessions/` (each session's
-  answer and logs), `inbox/`. Which file is whose: `runner/ts/world.mjs` and `devboard/hooks/statefiles.ts`.
+  answer and logs), `inbox/`. Which file is whose: `devboard/hooks/statefiles.ts`.
 - The queue is the folder `queue/<lane>/` (items `<id>.json` plus `queue/items/<id>.md`, written only by code:
   `queue-add`, `queuedir`), the worktree of the branch `queue`, ignored by main. `queuedir`, `queue-add`, `unpark` and `inbox-take` run whole in `prw-dev`
   (`board-window/src/queue/`: `moves.rs` the moves, `text.rs` and `edits.rs` the verbs that make an item from text, `add.rs` a new item and its place,
-  `checks.rs` and `scrub.rs` the checks of its text, `inbox.rs` the inbox, `sync.rs` the files written by hand); the groom's verbs (`board-window/src/cmds/groom.rs`) move items through the same code, under the same lock, and node only reads the folder. Parked, done and later items have
+  `checks.rs` and `scrub.rs` the checks of its text, `inbox.rs` the inbox, `sync.rs` the files written by hand); the groom's verbs (`board-window/src/cmds/groom.rs`) move items through the same code, under the same lock. Parked, done and later items have
   their own folders there. A parked or later item goes back by itself when its reason is gone.
   The groom's tend moves one whose needs are done, and its sweep moves the rest (see "Grooming by itself").
   Every move is one `queue.log` line; a delete names the commit to restore from.
@@ -119,9 +119,9 @@ Automate what repeats (the maintainer, 2026-10-02: "if your doing something mult
 configurable variables, then it can be code instead of ai, saving the tokens"): a step done by hand twice becomes a
 script here (or a pr-watch command, when it runs inside a review pass).
 
-The dev side is TypeScript (DECISIONS "The dev side is TypeScript"): a pure `.ts` that decides given a world, the
-`.mjs` beside it that reads and writes for real; run by node (`specs/runner-typescript.md`, done 2026-10-07). No node
-that runs `.ts` (22.18 or newer): said in queue.log, nothing runs. The only Python left is `specs/ts-kept.txt`.
+The dev side is Rust (DECISIONS "Rust for everything but UI"). A pure function decides given a world, and the
+world beside it reads and writes for real. Every command is `prw-dev run <name>` (`board-window/src/cmds/`).
+The runner starts no node. The only Python left is `specs/ts-kept.txt`.
 
 ## Usage
 
@@ -185,7 +185,7 @@ parks and the queue goes on. Shipping never waits for the full suite.
   paused (by you, stops now, goes on at Resume), stopped (by you after its item, or by a rule: a restart on new code)
   or waiting (by a rule, with its words: the usage gate, the health check, Bugs first, the Mac asleep, the login, a loop
   switched off). They live in `state/holds.json`, written under one lock by `set_hold` in
-  `board-window/src/control/holds.rs` and its node twin `setHold` in `runner/ts/control.ts`; `held(lane)` in
+  `board-window/src/control/holds.rs`; `held(lane)` in
   `devboard/hooks/reader/holds.ts` answers "held, by whom, why" for the runners, the watchdog and the board;
   `run-queue.sh status` (Rust, `board-window/src/control/status.rs`) prints it per lane. "Pause here" is no hold: it is a line in the lane's queue (the lane's own
   mark, `lane-<id>.json`), and the runner that reaches it waits with the reason "reached your Pause here" until the
@@ -397,7 +397,7 @@ it builds. The fold's `start:` line may be in yesterday's archived log, so `part
 ## The tools runner (2026-10-07)
 
 The maintainer: "I hoped it would be automated", then a third runner, "tool runner" (tmux `pr-watch-tools-runner`,
-`runner/tools-runner.sh`; `specs/tools-runner.md`). It builds `dev/queue/tools/` one item at a time, in a fresh worktree
+`run-queue.sh loop` with LANE `tools`; `specs/tools-runner.md`). It builds `dev/queue/tools/` one item at a time, in a fresh worktree
 of the repo on a branch `tools/<slug>`, with the dev side's own check (`devboard/check.sh --no-update`), and lands the
 item on main under the ship lock. The tools are the pr-watch repo's `dev/` (2026-10-13: "I want to be able to continue
 development from any github host or machine, so pr-watch-tools has to become part of the repo"), and their queue is a
@@ -405,7 +405,7 @@ folder (the maintainer, 2026-10-21: "queue as a folder, ok"): adding an item com
 moves. A change only under `dev/` makes no release. Then the clone takes main by a fast-forward, never over its own
 edits; while it cannot, the item stays Live and the board says why. Runner files the clone took: `run-queue.sh restart`.
 
-The runner is Rust's since 2026-11-11. `runner/tools-runner.sh` hands `loop` to `prw-dev run loop` with LANE `tools` (`board-window/src/loops/`).
+The runner is Rust's since 2026-11-11. Its tmux session runs `run-queue.sh loop` with LANE `tools`, as every runner's does (`board-window/src/loops/`).
 The loop takes the next item in the order the devboard shows (`board-window/src/reader/order.rs`).
 Between two items it looks at its own program file. When a build changed the file, the loop asks for its restart.
 
@@ -445,7 +445,7 @@ are killed, when the pid in its name is dead. It stays when the check cannot tel
 
 The dev board is a window of its own, the Rust crate `board-window/` drawn with egui (DECISIONS "The dev board is a
 window of its own, drawn with egui, not a Claude Code plugin"; the maintainer, 2026-10-29: "can't wait to get rid of
-this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Twenty-six of its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity`, the restart, `overlap`, `groom-check`, `usage` with every form, `progress`, `health-check`, `tools-flight`, `live`, and the tools' `source`, `buildcost`, `limit-alert`, `egui-version`, `screenguard`, `session-size-reminder`, `changelog-merge` and `ratchet-merge`, `side-by-side`, `queuedir` with every verb, and `groom` and `docsweep` but for the verbs that start a session) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, node hands a Rust tool's words to `prw-dev` (`runner/ts/rusttool.mjs`), and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
+this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Twenty-six of its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity`, the restart, `overlap`, `groom-check`, `usage` with every form, `progress`, `health-check`, `tools-flight`, `live`, and the tools' `source`, `buildcost`, `limit-alert`, `egui-version`, `screenguard`, `session-size-reminder`, `changelog-merge` and `ratchet-merge`, `side-by-side`, `queuedir` with every verb, and `groom` and `docsweep` but for the verbs that start a session) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` hands every command there, and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
 its place, unless a popup is open. If that build fails, "Restart to update" shows beside Live: it builds again, opens the new window in the same place and closes the old one. Left of them the header shows the Mac's load ("Load 12.0 · 10 cores" and 10 cells that fill up to
 the runners' limit of 20), and left of that Status (a green check, or an amber or red mark and a count) that opens a popup with Stuck, Watchdog, Builds (which Mac builds) and Read.
 Its layout and looks: `mockups/board-window/`. How it reads, acts and is tested: `specs/devboard.md` ("The window").

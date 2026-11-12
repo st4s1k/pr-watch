@@ -111,7 +111,7 @@ fn seen(w: &World, table: &str, now: Timestamp) -> Sessions {
 /// One runner session of the process table: live (102) and its claude (103) under one shell (101)
 fn runner_table(answer: &str, command: &str) -> String {
     format!(
-        "  101     1    10:00 bash\n  102   101    10:00 node --no-warnings /t/runner/ts/cli.mjs live {answer} build\n  103   101    10:00 {command}\n"
+        "  101     1    10:00 bash\n  102   101    10:00 /t/board-window/target/release/prw-dev run live {answer} build\n  103   101    10:00 {command}\n"
     )
 }
 

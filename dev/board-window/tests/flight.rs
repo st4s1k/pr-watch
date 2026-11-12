@@ -35,7 +35,7 @@ fn an_item_handed_to_its_check_shows_its_four_stages_and_the_step_it_is_on() {
     let mut w = Lanes::new("check", LOOPS);
     let sha = the_item(&w, CHANGELOG);
     let s7 = &sha[..7];
-    w.table = ps_lines(&format!("{LOOPS}  210   200     2:00 node /x/cli.mjs ship {sha}\n"));
+    w.table = ps_lines(&format!("{LOOPS}  210   200     2:00 /x/board-window/target/release/prw-dev run ship {sha}\n"));
     let log = ["09:40 start: The item.", &format!("10:10   build session: READY {s7} The item."), &format!("10:28   {s7} parses"), &format!("10:29   {s7} runs cargo")];
     let f = item_of(&w.flights(&log), "queue");
     assert_eq!((f.item.as_str(), f.commit.as_str(), f.size, f.kind.clone()), ("The item", s7, Some(Size::M), Some(Kind::Bug)));
@@ -328,7 +328,7 @@ fn a_check_waiting_for_the_cargo_lock_says_so() {
     let mut w = Lanes::new("lock", LOOPS);
     let sha = the_item(&w, CHANGELOG);
     let s7 = &sha[..7];
-    w.table = ps_lines(&format!("{LOOPS}  210   200     2:00 node /x/cli.mjs ship {sha}\n"));
+    w.table = ps_lines(&format!("{LOOPS}  210   200     2:00 /x/board-window/target/release/prw-dev run ship {sha}\n"));
     let head = ["09:40 start: The item.".to_string(), format!("10:10   build session: READY {s7} The item."), format!("10:28   {s7} parses"), format!("10:29   {s7} runs cargo")];
     let mut log: Vec<String> = head.to_vec();
     log.push("10:30  waits for the Refactor runner's cargo tests of 7966db8 (since 10:30), then runs cargo tests of ".to_string() + s7);

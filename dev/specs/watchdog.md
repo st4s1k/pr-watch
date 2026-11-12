@@ -39,8 +39,8 @@ session stuck is `look.rs`, by the rule the board reads too (`board-window/src/r
   does not count, and the suite runs again. The stuck line, the doctor's prompt and the board give the time awake.
   The board reads the same notes, so it knows the sleep up to the watchdog's last look. The usual times come from the last ships and builds in
   queue.log: a ship's Check (its build's READY to "parses"), a fix session, Push, Release, a build, the tests job's
-  suite, a triage; a health check (`cli.mjs health-check`, which runs `prw-dev run health-check`) running past 10 min. A ship's stage comes from its process
-  (`node cli.mjs ship <sha>`) and the lines since it started. No hang: a push that waits for GitHub, a fix session cut by the
+  suite, a triage; a health check (`prw-dev run health-check`) running past 10 min. A ship's stage comes from its process
+  (`prw-dev run ship <sha>`) and the lines since it started. No hang: a push that waits for GitHub, a fix session cut by the
   usage limit, a push or release while the other runner holds the ship lock (its turn comes; a holder that is no
   runner's, a cut or a push by hand, may be stuck itself: its doctor is told who holds it), a Claude session (a build, a
   fix, a rebase, a triage) while the sessions are held (a Pause, the health check red), the tests job after "tests vX:
@@ -147,7 +147,7 @@ in queue.log, and the watchdog tries again in 2 min.
 
 ## The In flight cards
 
-- The board reads the ship that runs (`node cli.mjs ship <sha>`, its sha and how long) as it reads a release: a ship
+- The board reads the ship that runs (`prw-dev run ship <sha>`, its sha and how long) as it reads a release: a ship
   with no line yet shows its own Check running since it started ("scripts being parsed · since 22:08"), never the last
   ship's.
 - A stuck stage is amber: "◷ Check  stuck 3 h 52 min  (usually under 1 min) · the watchdog is on it" ("the watchdog is

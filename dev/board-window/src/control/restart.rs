@@ -7,6 +7,7 @@ use super::runners::{
 };
 use super::start::STOPPED;
 use super::{lines, World};
+use crate::bundle::program_of;
 use crate::cmds::told::Told;
 use serde_json::json;
 
@@ -20,13 +21,18 @@ fn turned_off(w: &World, key: &str) -> bool {
     read(&w.dir()).waiting.get(key).is_some_and(|why| why == OFF_WHY) || old_names(Kind::Waiting, key, true).iter().any(|n| w.there(n))
 }
 
+/// The pattern of a doctor session's live in ps: the watchdog's doctor works now
+pub(crate) fn doctor_pattern(tools: &std::path::Path) -> String {
+    format!("{} run live [^ ]*-doctor.txt doctor", program_of(tools).display())
+}
+
 /// The watchdog on the new files at once, unless its doctor works now (it starts again by itself once it sees its code changed)
 /// or you turned it off (unwatch)
 fn watchdog_again(w: &World) {
     if turned_off(w, WATCHDOG_KEY) {
         return;
     }
-    if !(w.running)(&format!("{}/runner/ts/cli.mjs live [^ ]*-doctor.txt doctor", w.tools.display())) {
+    if !(w.running)(&doctor_pattern(w.tools)) {
         w.tmux.kill(WATCHDOG);
     }
     start_watchdog(w);

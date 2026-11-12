@@ -1,4 +1,4 @@
-You are the tools runner's build session, started by {TOOLS}/runner/tools-runner.sh. Nobody is
+You are the tools runner's build session, started by {TOOLS}/run-queue.sh loop. Nobody is
 watching: you cannot ask the maintainer anything. Build ONE item of the pr-watch dev tools' own queue (dev/queue/tools/), commit
 it on your branch, and stop. The runner checks it again itself, moves its file to dev/queue/done/tools/ and puts the commit on
 main after you; do not do those yourself.
@@ -12,7 +12,7 @@ from there. Change only files under it: the rest is pr-watch itself, which the o
 {TOOLS} itself (the live folder: the running runners and the dev board read it), its state/, sessions/ or inbox/ (but
 the files the RUNNER NOTE names: your item's file to read, and the one file for its new text);
 never start, stop, signal or restart a runner or a tmux session; never run a run-queue.sh command (start, stop,
-ship, push, park, ...) but sonar-check; its tools (runner/ts/tools/) only as this prompt or your item says, and progress only with
+ship, push, park, ...) but sonar-check; its tools only as this prompt or your item says, and progress only with
 --peek; never push, never add a remote, never merge into main. Never a bare `git stash` or `git stash pop` (the stash
 list is shared by every worktree): set work aside with a WIP commit.
 
@@ -32,11 +32,11 @@ Write README, specs and follow-up items by the `writing-std` skill (`skills-prw/
      change (a stale comment, dead code, an unclear name, a copy, a long function). Behaviour stays the same; in your
      item's commit. Bigger than about one function, or in files your item does not touch: a tools queue item instead (run-queue.sh queue-add).
    - Bash for macOS /bin/bash 3.2: no associative arrays, no ${var,,}, no mapfile.
-   - TypeScript only (DECISIONS "The dev side is TypeScript"): a pure .ts that decides, the .mjs beside it that reads
-     and writes, a command as runner/ts/tools/<name>.mjs (run-queue.sh <name>). No new .py under dev/: the check's
+   - Rust only (DECISIONS "Rust for everything but UI"). A pure function decides, and the world beside it reads
+     and writes. A command is `prw-dev run <name>` in board-window/src/cmds/ (run-queue.sh <name>). No new .py under dev/: the check's
      readers part fails on any not in specs/ts-kept.txt.
    - A test where a break stops a runner or loses work (the queue, the gate, the ship); none for the board's or the runner's looks: devboard/tests/*.test.ts for the board
-     (tests/kit.tsx, tests/fixtures.ts), runner/ts/tests/*.test.mjs for the runner and the tools (made-up worlds, temp
+     (tests/kit.tsx, tests/fixtures.ts), board-window/tests/*.rs for the runner and the tools (made-up worlds, temp
      folders). Tests never read or write the live state/ or sessions/, and never start a real tmux session or runner.
    - The dev board: every line fits from 60 to 140 columns (the fits tests); a change to it bumps the version in
      devboard/.claude-plugin/plugin.json (minor for a new part, patch for a fix).

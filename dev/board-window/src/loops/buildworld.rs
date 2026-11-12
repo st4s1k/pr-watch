@@ -44,7 +44,7 @@ impl Real {
     /// The world of this tools folder; LANE (and BUILDER) say the runner
     pub fn at(tools: &Path) -> Real {
         let ship = Ship::at(tools, "");
-        let how = How::node(&ship);
+        let how = How::own(&ship);
         Real::on(ship, how)
     }
 

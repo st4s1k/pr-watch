@@ -199,13 +199,13 @@ fn a_ship_beside_gives_its_answer() {
 fn a_ship_that_fails_before_an_answer_is_said_once_and_started_again() {
     let (answer, said) = shipped_as("fails", "fail,fail,shipped", None);
     assert_eq!(answer, "shipped");
-    assert_eq!(said, ["  ship failed in node (1): Error: boom"]);
+    assert_eq!(said, ["  ship failed (1): Error: boom"]);
 }
 
 #[test]
-fn a_wrong_call_is_not_started_again_and_no_node_gives_no_answer() {
+fn a_wrong_call_is_not_started_again_and_no_program_gives_no_answer() {
     assert_eq!(shipped_as("wrong", "wrong,shipped", None), (String::new(), vec![]));
-    assert_eq!(shipped_as("nowhere", "shipped", Some("/nowhere/node")), (String::new(), vec!["  ship: no node at /nowhere/node any more".to_string()])); // the runner stops
+    assert_eq!(shipped_as("nowhere", "shipped", Some("/nowhere/prw-dev")), (String::new(), vec!["  ship: no program at /nowhere/prw-dev any more".to_string()])); // the runner stops
 }
 
 #[test]

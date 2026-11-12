@@ -3,6 +3,7 @@
 // failed. Pure: what is seen comes in as a Look. It was devboard/hooks/reader/lanehang.ts, which only its tests read now, and
 // runner/ts/trouble.ts, which is gone; tests/watchstuck.rs.
 use super::lanes::{lanes, lines_of, Lane};
+use crate::bundle::PROGRAM;
 use crate::reader::hang::{self, Note, Step};
 use crate::reader::jobs::{suite_minutes, walk};
 use crate::reader::lanes::{stamp_at, text};
@@ -20,9 +21,9 @@ static STOP: LazyLock<Regex> = LazyLock::new(|| re(r"stopping|stopped \(STOP|the
 static MAINTAINERS: LazyLock<Regex> = LazyLock::new(|| re(r"stopped \(STOP|the queue is empty")); // the maintainer's stop, or the end: no trouble
 static RELEASE: LazyLock<Regex> = LazyLock::new(|| re(r"^  release (v\S+) failed"));
 static REPORT: LazyLock<Regex> = LazyLock::new(|| re(r"\btee (\S*pr-watch-run\.\w+\.report)\b"));
-static TESTS_JOB: LazyLock<Regex> = LazyLock::new(|| re(r"/runner/ts/cli\.mjs tests\b")); // the tests job: its suite writes sessions/suite-<sha7>.log
-static SHIP: LazyLock<Regex> = LazyLock::new(|| re(r"/runner/ts/cli\.mjs ship ([0-9a-f]{7,40})\b"));
-static HEALTH_CHECK: LazyLock<Regex> = LazyLock::new(|| re(r"cli\.mjs health-check\b"));
+static TESTS_JOB: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"/{PROGRAM} run tests\b"))); // the tests job: its suite writes sessions/suite-<sha7>.log
+static SHIP: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"/{PROGRAM} run ship ([0-9a-f]{{7,40}})\b")));
+static HEALTH_CHECK: LazyLock<Regex> = LazyLock::new(|| re(r"prw-dev run health-check\b"));
 static NEW_ERRORS: LazyLock<Regex> = LazyLock::new(|| re(r"^\d+ new: "));
 static START: LazyLock<Regex> = LazyLock::new(|| re(r"^start: "));
 static STEP: LazyLock<Regex> = LazyLock::new(|| re(r"^\d\d:\d\d "));
@@ -111,7 +112,7 @@ pub fn look_of<'a>(l: &Lane, s: &'a Seen, steps_of: &mut dyn FnMut(&str) -> Stri
 }
 
 /// The files a running suite or ship's Tests writes to: the tests job's sessions/suite-<sha7>.log (a star for the sha), the report
-/// file tests/run.sh tees a suite into, and the ship's tests logs and cargo log beside its cli.mjs. A slow suite writes lines to
+/// file tests/run.sh tees a suite into, and the ship's tests logs and cargo log in its tools folder. A slow suite writes lines to
 /// them all along, though its lane writes none until the end (2026-10-27: a doctor for a gap of seconds)
 pub fn life_files(table: &[Proc], tree: &HashSet<String>) -> Vec<String> {
     let before = |command: &str, at: usize| command[..at].rsplit(' ').next().unwrap_or("").to_string(); // the path before it
@@ -215,12 +216,17 @@ fn shipping(lane: &Lane, k: &Look) -> Option<Stuck> {
     Some(Stuck { stage, since: r.since, usual: r.usual, id: format!("{pid} {sha}{later}"), sha, step: r.session.and_then(|s| step_of(k, s)) })
 }
 
+/// Whether that command line is the health loop's check (`prw-dev run health-check`)
+pub fn is_health_check(command: &str) -> bool {
+    HEALTH_CHECK.is_match(command)
+}
+
 /// What runs in the lane now, each since when, with its usual minutes: a ship's stage and a build side by side
 pub fn running(lane: &Lane, k: &Look) -> Vec<Stuck> {
     match lane.key {
         "health" => {
-            // cli.mjs health-check, every 30 s: its process, never the file (others write it too)
-            let check = k.table.iter().find(|p| k.tree.contains(&p.pid) && HEALTH_CHECK.is_match(&p.command));
+            // prw-dev run health-check, every 30 s: its process, never the file (others write it too)
+            let check = k.table.iter().find(|p| k.tree.contains(&p.pid) && is_health_check(&p.command));
             check.map(|c| Stuck { stage: "health check", usual: 0.5, sha: String::new(), id: c.pid.clone(), since: hang::since(k.now, c.secs), step: None }).into_iter().collect()
         }
         "tests" => {

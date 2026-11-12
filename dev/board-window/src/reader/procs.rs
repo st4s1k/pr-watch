@@ -143,9 +143,9 @@ pub fn under_job(pid: &str, table: &[Proc]) -> bool {
     false
 }
 
-/// The two words after `cli.mjs live` at the end of a command: the answer file and the label
+/// The two words after `prw-dev run live` at the end of a command: the answer file and the label
 fn live_of(command: &str) -> Option<(&str, &str)> {
-    let (_, tail) = command.rsplit_once("cli.mjs live ")?;
+    let (_, tail) = command.rsplit_once("prw-dev run live ")?;
     let mut w = tail.split(' ');
     match (w.next(), w.next(), w.next()) {
         (Some(a), Some(l), None) if !a.is_empty() && !l.is_empty() => Some((a, l)),
@@ -170,10 +170,10 @@ pub fn sessions_in(table: &[Proc], pids: &HashSet<String>) -> Vec<(String, Strin
     mine.filter_map(|p| live_of(&p.command)).map(|(answer, label)| (answer.to_string(), label.to_string())).collect()
 }
 
-/// A ship that runs (node cli.mjs ship <sha>) among `pids`: its commit, how long it runs, its pid
+/// A ship that runs (prw-dev run ship <sha>) among `pids`: its commit, how long it runs, its pid
 pub fn ship_run(table: &[Proc], pids: &HashSet<String>) -> Option<(String, u64, String)> {
     for p in table.iter().filter(|p| pids.contains(&p.pid)) {
-        let Some((_, tail)) = p.command.split_once("cli.mjs ship ") else {
+        let Some((_, tail)) = p.command.split_once("prw-dev run ship ") else {
             continue;
         };
         let sha: String = tail.chars().take_while(char::is_ascii_hexdigit).collect();

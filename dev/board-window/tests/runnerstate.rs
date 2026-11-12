@@ -264,7 +264,7 @@ fn a_shipping_commit_git_cannot_find_makes_that_runner_red() {
 #[test]
 fn the_tools_runner_builds_by_its_record_and_waits_idle() {
     let t = Tools::new("tools");
-    let case = Case::new("  400     1    10:00 /bin/bash /x/tools-runner.sh loop\n");
+    let case = Case::new("  400     1    10:00 /bin/bash /x/run-queue.sh loop\n");
     let log = ["2026-10-30 09:00 [tools] started: the tools runner"];
     let state = |record: serde_json::Value| {
         t.file("state/tools-flight.json", &record.to_string());
@@ -284,6 +284,18 @@ fn the_tools_runner_builds_by_its_record_and_waits_idle() {
     let tools = of(&all, "tools");
     assert_eq!(tools.state, State::Stopped);
     assert!(tools.stopped.unwrap().why.starts_with("it ended with no word of its own"));
+}
+
+#[test]
+fn a_loop_in_another_runners_pane_is_not_the_tools_runners() {
+    let t = Tools::new("tools-pane");
+    let log = ["2026-10-30 09:00 [tools] started: the tools runner"];
+    let bugs = Case::new("  300     1    10:00 /bin/bash /x/run-queue.sh loop\n"); // the bug runner's loop alone
+    assert!(!of(&bugs.read(&t, &log), "tools").running, "a loop under the bugs pane is the bug runner's");
+    let tools = Case::new("  400     1    10:00 /bin/bash /x/run-queue.sh loop\n"); // the tools runner's loop alone
+    let all = tools.read(&t, &log);
+    assert!(of(&all, "tools").running);
+    assert!(!of(&all, "queue").running, "the tools runner's loop is not the feature runner's");
 }
 
 #[test]

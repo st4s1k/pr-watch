@@ -97,7 +97,7 @@ pub(crate) fn title(subject: &str) -> String {
     subject.trim().split(". ").next().unwrap_or("").trim_end_matches('.').to_string()
 }
 
-/// A ship that runs (node cli.mjs ship <sha>): its commit, for how long, its pid
+/// A ship that runs (prw-dev run ship <sha>): its commit, for how long, its pid
 pub type ShipRun = (String, u64, String);
 
 /// A ship that runs and wrote no line yet: its check runs since it started

@@ -23,8 +23,8 @@ Claude Code reloads it by itself when its files change, so board items need no /
 
 ## What happens by itself
 
-tmux `pr-watch-tools-runner` (`runner/tools-runner.sh loop`, started by `run-queue.sh start`; run by Rust since
-2026-11-11: `prw-dev run tools-loop`, `board-window/src/loops/`; the check, the landing and the park are
+tmux `pr-watch-tools-runner` (`run-queue.sh loop` with LANE `tools`, started by `run-queue.sh start`; run by Rust since
+2026-11-11: `prw-dev run loop`, `board-window/src/loops/`; the check, the landing and the park are
 `board-window/src/toolsland/`, in the same process), one item at a time:
 
 1. Waits as the others do: its stop, Pause (the top line's, or its own; both in `state/holds.json`), the health check, the
@@ -66,7 +66,7 @@ Parked: the item moves under work.md's "Waiting for the maintainer" (made after 
 main; what the session left uncommitted is committed on its branch, which stays for a look; the queue goes on.
 
 The watchdog: a tools runner gone with no word of its own (a crash) is started again, at most 3 times in 12 h; one
-that stopped with a reason ("stopping: …", "no progress on … twice", "stopping: the loop failed in node") gets a
+that stopped with a reason ("stopping: …", "no progress on … twice", "stopping: the loop failed in prw-dev") gets a
 doctor session, then starts again (2026-10-08, specs/watchdog.md); one stopped after its item is left as it is.
 
 ## What stays

@@ -78,7 +78,7 @@ fn with(mut lines: Vec<String>, more: &[String]) -> Vec<String> {
 }
 
 fn ship(minutes: u64) -> Vec<Proc> {
-    vec![proc("101", "100", 600, "node cli.mjs loop"), proc("102", "101", minutes, "node cli.mjs ship 3cf1224abc /x/a")]
+    vec![proc("101", "100", 600, "/t/board-window/target/release/prw-dev run loop"), proc("102", "101", minutes, "/t/board-window/target/release/prw-dev run ship 3cf1224abc /x/a")]
 }
 
 #[test]
@@ -173,8 +173,8 @@ fn the_bug_runners_ship_is_its_own_lanes_its_tag_taken_off() {
 #[test]
 fn a_build_past_three_times_its_usual_time_is_stuck_beside_a_ship_that_waits_for_github_too_and_not_while_held() {
     let build = vec![
-        proc("101", "100", 200, "node cli.mjs loop"),
-        proc("102", "101", 120, "node --no-warnings /t/runner/ts/cli.mjs live /t/s/1-build.txt build"),
+        proc("101", "100", 200, "/t/board-window/target/release/prw-dev run loop"),
+        proc("102", "101", 120, "/t/board-window/target/release/prw-dev run live /t/s/1-build.txt build"),
         proc("103", "101", 120, "claude -p # Who does what"),
     ];
     let lines = vec![ago(400, "start: A."), ago(390, "  build session: READY abc1234 A."), ago(120, "start: B.")];
@@ -183,7 +183,7 @@ fn a_build_past_three_times_its_usual_time_is_stuck_beside_a_ship_that_waits_for
     assert_eq!(stage("runner", &Look { held: true, ..look(&c, "runner") }), None);
     assert_eq!(stage("runner", &look(&case(&lines, build[..1].to_vec()), "runner")), None, "no build session runs");
     let waits = vec![lines[0].clone(), lines[1].clone(), ago(119, "  abc1234 parses"), ago(118, "  push failed (GitHub not reachable?): x"), lines[2].clone()];
-    let both = with_procs(build, proc("104", "101", 120, "node cli.mjs ship abc1234def /x/a"));
+    let both = with_procs(build, proc("104", "101", 120, "/t/board-window/target/release/prw-dev run ship abc1234def /x/a"));
     assert_eq!(stage("runner", &look(&case(&waits, both), "runner")), Some("Build"));
 }
 
@@ -208,7 +208,7 @@ fn the_tests_job_the_errors_triage_and_the_health_check_stuck() {
     let triage = vec![ago(60, "errors: 2 new: a, b")];
     assert_eq!(stage("errors", &look(&case(&triage, vec![]), "errors")), Some("triage"));
     assert_eq!(stage("errors", &look(&case(&with(triage, &[ago(50, "errors:   triage session: READY")]), vec![]), "errors")), None);
-    let health = |minutes: u64| vec![proc("101", "100", 600, "node cli.mjs health-loop"), proc("102", "101", minutes, "/opt/homebrew/bin/node --no-warnings /t/runner/ts/cli.mjs health-check")];
+    let health = |minutes: u64| vec![proc("101", "100", 600, "/t/board-window/target/release/prw-dev run health-loop"), proc("102", "101", minutes, "/t/board-window/target/release/prw-dev run health-check")];
     assert_eq!(stage("health", &look(&case(&[], health(11)), "health")), Some("health check"));
     assert_eq!(stage("health", &look(&case(&[], health(1)), "health")), None);
     assert_eq!(stage("health", &look(&case(&[], health(11)[..1].to_vec()), "health")), None, "between two checks");
@@ -216,7 +216,7 @@ fn the_tests_job_the_errors_triage_and_the_health_check_stuck() {
 
 #[test]
 fn a_suite_past_its_usual_time_whose_suite_log_grew_a_minute_ago_is_not_stuck_and_one_whose_log_stopped_is() {
-    let procs = vec![proc("101", "100", 3600, "node --no-warnings /t/dev/runner/ts/cli.mjs tests")];
+    let procs = vec![proc("101", "100", 3600, "/t/dev/board-window/target/release/prw-dev run tests")];
     assert_eq!(life_files(&procs, &HashSet::from(["101".to_string()])), ["/t/dev/sessions/suite-*.log"]);
     let c = case(&suite(15, 60), procs);
     assert_eq!(stage("tests", &Look { report: Some(mins_ago(1)), ..look(&c, "tests") }), None);
@@ -270,8 +270,8 @@ fn a_suite_60_min_old_whose_report_file_grew_1_min_ago_is_not_stuck_and_one_whos
 #[test]
 fn a_build_18_min_old_with_a_step_1_min_ago_is_not_stuck_and_its_last_step_18_min_old_it_is() {
     let build = vec![
-        proc("101", "100", 200, "node cli.mjs loop"),
-        proc("102", "101", 18, "node --no-warnings /t/runner/ts/cli.mjs live /t/s/2-build.txt build"),
+        proc("101", "100", 200, "/t/board-window/target/release/prw-dev run loop"),
+        proc("102", "101", 18, "/t/board-window/target/release/prw-dev run live /t/s/2-build.txt build"),
         proc("103", "101", 18, "claude -p # Who does what"),
     ];
     let c = case(&[ago(400, "start: A."), ago(394, "  build session: READY abc1234 A."), ago(18, "start: B.")], build);
@@ -297,7 +297,7 @@ fn a_fix_a_rebase_or_a_triage_sessions_steps_keep_it_from_stuck_and_another_sess
 #[test]
 fn a_ships_tests_60_min_old_its_report_gone_is_not_stuck_while_its_tests_log_was_written_to_a_minute_ago() {
     let log = [ago(70, "start: A."), ago(61, "  build session: READY abc1234def A."), ago(59, "  abc1234 runs its changed files' tests")];
-    let table = vec![proc("101", "100", 3600, "node /t/dev/runner/ts/cli.mjs ship abc1234def")];
+    let table = vec![proc("101", "100", 3600, "/t/dev/board-window/target/release/prw-dev run ship abc1234def")];
     assert_eq!(life_files(&table, &HashSet::from(["101".to_string()])), ["/t/dev/sessions/tests-abc1234.log", "/t/dev/sessions/tests-abc1234-main.log", "/t/dev/sessions/cargo-abc1234.log"]);
     let s = seen(&log, table, "pr-watch-queue");
     assert_eq!(written(&s, "runner", "/t/dev/sessions/tests-abc1234-main.log", 1), None);
@@ -314,7 +314,7 @@ fn a_ships_push_42_min_old_whose_tree_gained_a_process_1_min_ago_or_whose_cargo_
         ago(48, "  abc1234 parses"),
         ago(42, "  abc1234 passes its changed files' tests"),
     ];
-    let table = vec![proc("101", "100", 2500, "node /t/dev/runner/ts/cli.mjs ship abc1234def"), proc("102", "101", 60, "cargo nextest run")];
+    let table = vec![proc("101", "100", 2500, "/t/dev/board-window/target/release/prw-dev run ship abc1234def"), proc("102", "101", 60, "cargo nextest run")];
     let first_seen = |second: i64| HashMap::from([("101".to_string(), NOW - 3000), ("102".to_string(), second)]);
     let new = Seen { first_seen: first_seen(NOW - 60), ..seen(&log, table.clone(), "pr-watch-queue") };
     assert_eq!(written(&new, "runner", "none", 1), None, "a new process");

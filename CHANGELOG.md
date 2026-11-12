@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### One root type, part 7: the app owns its settings and its database
+
+- **Changed** Nothing changes for you. `App` now owns `Settings` and `Store`.
+  A check asks them for the repos, the three global switches and the database, instead of building each path itself.
+
 ## v1.374.16 · 2026-11-12
 
 ### The check's read lives in the PR crate

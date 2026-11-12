@@ -3,10 +3,10 @@
 //! back a value: the tickets for the Jira step, the reviews for the first look and the passes in line.
 use prw_core::check::{Place, Round};
 use prw_core::prkey::PrKey;
-use prw_core::settings::{self, Repo};
-use prw_core::store::{self, Connection};
+use prw_core::settings::Repo;
+use prw_core::store::Connection;
 use prw_core::wire::{self, usage, Args, Failure, Reply};
-use prw_core::{clock, keep, log, paths};
+use prw_core::{clock, keep, log};
 use prw_pr::check::{Check, Progress, Report, Said};
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::pictures;
@@ -18,8 +18,8 @@ use super::{acts, App};
 impl Check for App {
     /// One check, now, on the app's own database.
     fn check(&self, progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
-        let mut conn = store::open(&paths::db(&self.state_dir)).map_err(usage)?;
-        let repos = settings::watched(&self.state_dir);
+        let mut conn = self.store.open().map_err(usage)?;
+        let repos = self.settings.watched();
         let mut ctx = self.ctx(&mut conn, clock::now());
         let mut read = self.read(&mut ctx, &repos)?;
         progress(Progress::Read { repos: &read.timed });
@@ -39,7 +39,7 @@ impl Check for App {
 
     /// The review passes the drop cut off are paused. A database that does not open is left for the next check.
     fn offline(&self) {
-        if let Ok(mut conn) = store::open(&paths::db(&self.state_dir)) {
+        if let Ok(mut conn) = self.store.open() {
             let mut ctx = self.ctx(&mut conn, clock::now());
             prw_reviews::act::offline(&mut ctx, &self.state_dir);
         }
@@ -66,9 +66,9 @@ impl App {
             conn,
             reg: &self.registry,
             now,
-            auto_push: settings::auto_push(&self.state_dir),
-            auto_fix: settings::auto_fix(&self.state_dir),
-            auto_merge: settings::auto_merge(&self.state_dir),
+            auto_push: self.settings.auto_push(),
+            auto_fix: self.settings.auto_fix(),
+            auto_merge: self.settings.auto_merge(),
         }
     }
 

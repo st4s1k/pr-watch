@@ -1,11 +1,13 @@
 //! `pr-watch.db`: only prw opens it. WAL, a busy timeout of 5 s, the schema's version in SQLite's own
 //! `PRAGMA user_version`, one numbered step per change. Every write is one `BEGIN IMMEDIATE` transaction.
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub use rusqlite::Connection;
 use rusqlite::TransactionBehavior;
+
+use crate::paths;
 
 /// The steps of the schema: step N takes the db from version N-1 to N.
 const STEPS: [&str; 12] = ["
@@ -90,6 +92,24 @@ pub struct Info {
     pub journal_mode: String,
     pub schema: u32,
     pub size: u64,
+}
+
+/// The database of one state folder. The app owns it and opens it for each job.
+pub struct Store {
+    path: PathBuf,
+}
+
+impl Store {
+    pub fn of(state_dir: &Path) -> Store {
+        Store {
+            path: paths::db(state_dir),
+        }
+    }
+
+    /// A connection to it, opened as `open` does.
+    pub fn open(&self) -> Result<Connection, String> {
+        open(&self.path)
+    }
 }
 
 /// The db at `path` (its folder made), in WAL and migrated to the latest step.

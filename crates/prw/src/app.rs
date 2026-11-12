@@ -6,18 +6,23 @@ mod act;
 mod acts;
 mod check;
 mod serve;
+mod settings;
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use prw_core::action::Action;
+use prw_core::store::Store;
 use prw_core::table::Registry;
 use prw_core::wire::{usage, Args, Reply};
 
 use crate::{help, settingswords};
+use settings::Settings;
 
 pub struct App {
     state_dir: PathBuf,
+    settings: Settings,
+    store: Store,
     /// Shared with the page's server once `serve` runs.
     registry: Arc<Registry>,
 }
@@ -38,6 +43,8 @@ impl App {
         prw_reviews::register(&mut registry);
         prw_merge::register(&mut registry);
         App {
+            settings: Settings::of(&state_dir),
+            store: Store::of(&state_dir),
             state_dir,
             registry: Arc::new(registry),
         }
@@ -89,5 +96,22 @@ mod tests {
         for place in [Place::Read, Place::Base, Place::Cards] {
             assert_eq!(app.registry.steps(place).count(), 1, "{place:?}");
         }
+    }
+
+    #[test]
+    fn the_app_reads_a_state_folder_with_nothing_in_it_as_no_repos_push_and_fix_on_merge_off() {
+        let app = App::new(PathBuf::from("/no/such/state/folder"));
+        assert!(app.settings.watched().is_empty());
+        assert!(app.settings.auto_push() && app.settings.auto_fix());
+        assert!(!app.settings.auto_merge());
+    }
+
+    #[test]
+    fn the_app_opens_its_database_in_its_state_folder_and_makes_the_folder() {
+        let folder = std::env::temp_dir().join(format!("prw-app-store-{}", std::process::id()));
+        let app = App::new(folder.clone());
+        app.store.open().unwrap();
+        assert!(folder.join("pr-watch.db").is_file());
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 }

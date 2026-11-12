@@ -25,7 +25,7 @@ https://lawsofux.com/chunking/
 
 **Cognitive load.** Intrinsic load is the task itself; extraneous load is what the design adds and what does not help.
 Check: which elements on this screen do not help the task at hand? PR Watch: repeated status lines on a card
-(calm-cards: each thing once). https://lawsofux.com/cognitive-load/
+("Cards are calm": each thing once). https://lawsofux.com/cognitive-load/
 
 **Selective attention.** People filter out what is not tied to their goal; weak cues cause change blindness.
 Check: when something changes (a card moves band, a check fails), does the user notice? PR Watch: a card moving
@@ -108,7 +108,7 @@ thing. Check: does every label use the word the user would search for? PR Watch:
 https://www.nngroup.com/articles/ten-usability-heuristics/
 
 **Tesler's law.** Some complexity cannot be removed, only moved; the system should take it.
-Check: is PR Watch handing the user a puzzle it could solve? PR Watch: Jira status paths (calm-cards).
+Check: is PR Watch handing the user a puzzle it could solve? PR Watch: Jira status paths ("Cards are calm").
 https://lawsofux.com/teslers-law/
 
 **Occam's razor.** Remove elements until nothing more can go without losing function. Check: what can be cut?

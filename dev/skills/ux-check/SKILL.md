@@ -55,13 +55,14 @@ Write the table and the verdict by the `writing-std` skill, then run `prw writin
 ## The verdict table
 
 ```
-| Task (how often) | Trigger: where it is noticed | Path: clicks · px · leaves screen · remember | Law | Verdict |
-|---|---|---|---|---|
-| Answer a finding (most reviews) | AC 9's entry, opened Review | Ask › · 1 click · <px measured> · nothing · nothing | Recognition over recall | Best. Weaker: no sign at rest |
+| Task (how often) | Trigger: where it is noticed | Path: clicks · px · leaves screen · remember | Law | Rule | Verdict |
+|---|---|---|---|---|---|
+| Answer a finding (most reviews) | AC 9's entry, opened Review | Ask › · 1 click · <px measured> · nothing · nothing | Recognition over recall | An action sits at the end of the thing it acts on | Best. Weaker: no sign at rest |
 ```
 
 One row per task and option. The Verdict cell says best, fine or weaker, then "Weaker:" and the cost in one phrase.
 Under the table, one line: what would change the verdict (a task becoming more frequent, a narrower width).
+The Rule cell names the rule of `dev/specs/design-system.md` the choice follows.
 
 ## Defend a choice honestly
 
@@ -91,9 +92,8 @@ more. Off a PNG, give the cards' boxes: `- 'box:x,y,w,h;x,y,w,h<>box:…'`. `--s
 ## Fits with the house rules
 
 The check runs first. Then the rules in `DECISIONS.md` and `dev/memory/` still hold:
-- calm-cards: each thing once, one click opens one thing;
-- card-structure: the state sentence first, blue › folds;
-- no-pills, design-tokens, look-direction (look A);
+- the look rules are `dev/specs/design-system.md`, read before step 1. A case it has no rule for takes its area's
+  outside system, and the table says so;
 - queuing (memory): a mockup before a build; the table and the mockup go in the reply, the item is queued after a yes;
 - tour-follows-features: a moved control moves its tour stop.
 

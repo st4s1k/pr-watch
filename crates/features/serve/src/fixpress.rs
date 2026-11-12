@@ -1,10 +1,13 @@
 //! The fix session's presses on the page: a card's Send, Auto-fix and Auto-push switches and Tell (`POST /api/action`), and a
 //! teammate's comment Mark and Post. They answer `{"ok", "message"}`; 409 when the press did not do it.
+use std::path::Path;
+
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
+use prw_core::action::FixButton;
 use prw_core::{clock, settings};
 use prw_fix::press::{self, Said};
 use prw_pr::engine::Ctx;
@@ -32,22 +35,21 @@ pub fn routes() -> Router<App> {
         )
 }
 
-/// The words of `POST /api/action` this file answers.
-pub fn answers(word: &str) -> Option<fn(&mut Ctx, &std::path::Path, &Value) -> Said> {
-    match word {
-        "thread-send" => Some(press::send),
-        "thread-autofix" => Some(press::switch),
-        "thread-autopush" => Some(press::push_switch),
-        "thread-tell" => Some(press::tell_row),
-        _ => None,
-    }
+/// A press of the fix crate, with the state's context and the request.
+type Press = fn(&mut Ctx, &Path, &Value) -> Said;
+
+/// A button of the fix session's card (`POST /api/action`): its owner's press, run.
+pub fn button(app: &App, button: FixButton, request: &Value) -> Response {
+    let press: Press = match button {
+        FixButton::Send => press::send,
+        FixButton::AutoFix => press::switch,
+        FixButton::AutoPush => press::push_switch,
+        FixButton::Tell => press::tell_row,
+    };
+    run(app, press, request)
 }
 
-pub fn run(
-    app: &App,
-    press: fn(&mut Ctx, &std::path::Path, &Value) -> Said,
-    request: &Value,
-) -> Response {
+fn run(app: &App, press: Press, request: &Value) -> Response {
     let shared = &app.shared;
     let (ok, message) = shared.with_db(|conn| {
         let mut ctx = Ctx {

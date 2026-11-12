@@ -78,13 +78,12 @@ fn failed(toast: &str, why: impl std::fmt::Display) -> Said {
 }
 
 impl Said {
-    /// Move to Quiet and Back to Your turn: a teammate's PR held by hand, or released.
-    pub fn quiet(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
+    /// Move to Quiet, or `back` to Your turn: a teammate's PR held by hand, or released.
+    pub fn quiet(ctx: &mut Ctx, state_dir: &Path, request: &Value, back: bool) -> Said {
         let (key, toast) = match named(state_dir, request) {
             Ok(named) => named,
             Err(said) => return said,
         };
-        let back = request["action"] == "quiet-back";
         let moved = PullRequest::load(ctx, &key).and_then(|pr| {
             if back {
                 pr.back_from_quiet(ctx)

@@ -349,8 +349,8 @@ fn runner_files_restart() {
     assert!(none.says("  restart on the new files (stays stopped: pr-watch-bugs pr-watch-tools-runner)"));
     assert_eq!(none.flights.last().unwrap(), "done --note no runner to restart: each starts on the new files");
 
-    for (file, restarts) in [("devboard/hooks/reader/queue.ts", true), ("devboard/hooks/statefiles.ts", true), ("devboard/hooks/dayview.ts", false), ("board-window/src/x.rs", false)] {
-        let mut board = kit(); // the runner's own TypeScript in the board restarts the runners; the rest of the board does not
+    for (file, restarts) in [("runner/prompt.md", true), ("devboard/hooks/register.tsx", false), ("devboard/hooks/reader/queue.ts", false), ("board-window/src/x.rs", false)] {
+        let mut board = kit(); // the runner's own files restart the runners; the plugin folder, where the TypeScript reader was, and the program's code do not
         board.changed = names(&[file]);
         land(&mut board, ITEM, BRANCH);
         assert_eq!(board.has("restart"), restarts, "{file}");

@@ -4,8 +4,8 @@
 // 24 h); the devboard reads the same file (reader/hang.rs). Its dark wake counts as sleep (2026-10-14: the lid closed at 03:49;
 // from 04:21 to 07:00 the Mac stayed in dark wake, no screen, slow, and both clocks counted it as awake): a look that finds no
 // Graphics in `pmset -g systemstate` adds its awake time to state/.mac-dark, at most 5 min. And when each process was first
-// seen (state/.watchdog-pids): a new one is a sign of life. It was devboard/hooks/reader/sleep.ts, which only its tests read
-// now, and runner/ts/darkwake.ts, which is gone.
+// seen (state/.watchdog-pids): a new one is a sign of life. It was devboard/hooks/reader/sleep.ts
+// and runner/ts/darkwake.ts.
 use super::WatchWorld;
 use crate::reader::hang::{notes, Note};
 use std::collections::{BTreeMap, HashMap};

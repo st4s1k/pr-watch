@@ -39,7 +39,7 @@ fn lane_json(set: &LaneSet) -> Value {
     })
 }
 
-/// The lane `part` set to `value`, by the rules of changed() in devboard/hooks/settings.ts
+/// The lane `part` set to `value`, by the rules that were changed() in devboard/hooks/settings.ts
 fn changed(lane: &mut Value, part: &str, value: Option<&str>) {
     match part {
         "workflows" => {

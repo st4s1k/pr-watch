@@ -12,9 +12,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
 
-/// The logs in state/ that move each day: the `where: 'state'` names of devboard/hooks/reader/logtable.ts (change both or neither)
+/// The logs in state/ that move each day: the one table of them (it was devboard/hooks/reader/logtable.ts)
 const STATE_LOGS: [&str; 7] = ["queue.log", "live.log", "flaky.log", "prw-dev.log", "boot.log", "live-after.log", "settle-resume.log"];
-const KEEP_DAYS: i64 = 7; // the least, and the default (logtable.ts has the same: change both or neither)
+const KEEP_DAYS: i64 = 7; // the least, and the default
 const MAX_DAYS: i64 = 365;
 const SID_DAYS: i64 = 28; // the sessions' .txt.sid files: the work day reads back this far
 

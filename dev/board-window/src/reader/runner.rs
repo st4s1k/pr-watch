@@ -1,7 +1,7 @@
 // Each runner's state (the read in Rust, part 5): one enum for all six runners (restarting, stopped, off, stopping,
 // paused, building, shipping, running, waiting), made the same way for each from its process, its own lines in queue.log,
-// the hold files and what it builds and ships. Twin of laneRunner() in devboard/hooks/reader/building.ts, the feature
-// runner's block in progress.ts and runner() in tools.ts, which /progress and the runner's gate still use. A runner whose
+// the hold files and what it builds and ships. It was laneRunner() in devboard/hooks/reader/building.ts, the feature
+// runner's block in progress.ts and runner() in tools.ts. A runner whose
 // state cannot be read is an Err with its reason, shown in red and counted in the header, never "Not running".
 use super::building::{self, Building};
 use super::holds::{Holds, PAUSE_ROWS};

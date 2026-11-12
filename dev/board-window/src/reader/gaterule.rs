@@ -1,5 +1,5 @@
-// The usage gate's rule: state/gate.json as the window reads it (the read in Rust, part 12; the twin of
-// devboard/hooks/reader/gatemode.ts, which the runner imports). The gate's choices, "Builds may use …" (the maintainer,
+// The usage gate's rule: state/gate.json as the window reads it (the read in Rust, part 12; it was
+// devboard/hooks/reader/gatemode.ts). The gate's choices, "Builds may use …" (the maintainer,
 // 2026-10-15: "maybe a dropdown with usage modes ... put them together somehow beautifully", then "yes" to mockups/
 // usage-onemode): gate.json's "mode", and the numbers each choice keeps, each its default where the file says none. A
 // number that is no number keeps its default and says so in `bad` (red at its control); a mode it does not know says so

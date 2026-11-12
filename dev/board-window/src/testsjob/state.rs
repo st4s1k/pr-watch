@@ -1,5 +1,5 @@
 // The tests job's state file, state/tests-job.json, as the job moves on: what the devboard's Tests job card shows
-// (src/reader/testsjob.rs reads it). Twin of runner/ts/testsjob.ts and of `testsJobFile` in devboard/hooks/statefiles.ts.
+// (src/reader/testsjob.rs reads it). It was runner/ts/testsjob.ts and `testsJobFile` in devboard/hooks/statefiles.ts.
 use crate::cmds::files::{pretty, put_beside};
 use crate::reader::holds::iso;
 use jiff::Zoned;

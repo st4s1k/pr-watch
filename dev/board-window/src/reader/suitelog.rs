@@ -2,9 +2,8 @@
 // runs `progress --suite`). What failed first: each failed test (its class and name, the last frame of its traceback and the
 // first lines of its error) and each check of tests/run.sh that failed, from the rerun when it ran tests and failed too, else
 // from the full run. Then the whole log: the full run's, then the rerun's, its last 4000 lines (the cut ones counted). The log is
-// sessions/suite-<sha7>.log of the release's commit (`git rev-list -n1 <tag>`) and its .rerun. Twin of suitelog.ts and the
-// failures and checks of failedtests.ts in devboard/hooks/reader/, which the runner still imports (the failures parser lives
-// twice, and a change goes in both). A log that is gone says so, with its path.
+// sessions/suite-<sha7>.log of the release's commit (`git rev-list -n1 <tag>`) and its .rerun. It was suitelog.ts and the
+// failures and checks of failedtests.ts in devboard/hooks/reader/. A log that is gone says so, with its path.
 use super::donegit::git;
 use super::sessions::work_of;
 use regex::Regex;

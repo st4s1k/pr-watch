@@ -1,7 +1,7 @@
 // What runs in a lane now and whether it is stuck (reader/hang.rs's rule: past three times its usual time, at least 10 min, no
 // new line from the lane, no new step from the session, the Mac's sleep not counted), how a runner ended, and a release that
-// failed. Pure: what is seen comes in as a Look. It was devboard/hooks/reader/lanehang.ts, which only its tests read now, and
-// runner/ts/trouble.ts, which is gone; tests/watchstuck.rs.
+// failed. Pure: what is seen comes in as a Look. It was devboard/hooks/reader/lanehang.ts and
+// runner/ts/trouble.ts; tests/watchstuck.rs.
 use super::lanes::{lanes, lines_of, Lane};
 use crate::bundle::PROGRAM;
 use crate::reader::hang::{self, Note, Step};

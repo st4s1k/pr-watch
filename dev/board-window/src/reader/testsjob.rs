@@ -3,9 +3,7 @@
 // off when its process does not run), the release it ran last, the result (passed or failed), the failed tests (name, the
 // first line of the error, queued as a bug item or already queued) and the SonarQube note. From state/tests-job.json, its lines in
 // queue.log (jobs.rs) and the process table. A tests-job.json that is no JSON, or says a state the window has no word for, is an
-// error shown red; a field missing is the job's own default, not red. Twin of block() in devboard/hooks/reader/testsjob.ts,
-// which /progress and the runner's watchdog still use (parts 14 and 15 take the rest: its minutes, ends, rerunning, kind, flaky
-// tests and the next release): the job's log patterns and rules live twice, and a change goes in both.
+// error shown red; a field missing is the job's own default, not red. It was block() in devboard/hooks/reader/testsjob.ts.
 use super::flight::hm;
 use super::holds::iso;
 use super::jobs::{newer, suite_minutes, tests_run, walk, Ran, Run};

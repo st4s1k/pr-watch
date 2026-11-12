@@ -1,8 +1,7 @@
 // The tests job's own lines in queue.log, and its runs (the read in Rust, parts 5 and 9). One walk makes both: which lines of the
 // log are the job's, so the runners' lines read apart, and each run of the job with its release, its state, the failing tests it
-// queued as bug items or found already queued, and the first line of each test's error. Twin of parse() in
-// devboard/hooks/reader/testsjob.ts, which /progress and the runner's watchdog still use (the job's log patterns live twice, and a
-// change goes in both). A run's start, its end, its suite line and the failing tests that follow, a rerun and its flaky tests are
+// queued as bug items or found already queued, and the first line of each test's error. It was parse() in
+// devboard/hooks/reader/testsjob.ts. A run's start, its end, its suite line and the failing tests that follow, a rerun and its flaky tests are
 // the job's; the builds' own lines interleave with them.
 use super::lanes::{stamp_at, stamped, text};
 use jiff::Timestamp;

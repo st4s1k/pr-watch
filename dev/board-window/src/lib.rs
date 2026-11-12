@@ -188,7 +188,7 @@ struct Job {
 /// The board stops growing at this width: a wider window keeps it in the middle, the rest equal margins on both sides
 const WIDEST: f32 = 1100.0;
 
-/// Folded at first, as the terminal board's (devboard/hooks/folds.ts), and the Settings parts (the item, 2026-10-29)
+/// Folded at first, as the terminal board's (it was devboard/hooks/folds.ts), and the Settings parts (the item, 2026-10-29)
 const FOLDED: [&str; 6] = ["SETTINGS", "JOBSET", "NOTIFICATIONS", "ERRORS", "SESSIONS", "TOOLS"];
 
 impl Board {

@@ -2,7 +2,7 @@
 // own lane's lines. Its own READY names its commit; else it is the last READY before its check whose commit has the same
 // subject (the runner moves the commit onto main before the check; a fix session's commit keeps the build's subject). None
 // (an item shipped by hand, its session cut off): no times, never an older build's (the maintainer's card, 2026-10-15:
-// "Build 216 min · 03:19 – 06:55", the times of a build from the night before). Twin of devboard/hooks/reader/buildspan.ts.
+// "Build 216 min · 03:19 – 06:55", the times of a build from the night before). It was devboard/hooks/reader/buildspan.ts.
 use super::donegit::git;
 use super::lanes::{stamp_at, start_item};
 use jiff::Timestamp;

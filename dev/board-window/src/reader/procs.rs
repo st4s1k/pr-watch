@@ -1,5 +1,5 @@
 // The processes (part 3 of the item): ps's lines as a table, the processes under a runner's tmux session, the ones under
-// the tests job, each runner session's label and a ship that runs. Twin of devboard/hooks/reader/procs.ts.
+// the tests job, each runner session's label and a ship that runs. It was devboard/hooks/reader/procs.ts.
 use std::collections::{HashMap, HashSet};
 use std::process::Command;
 
@@ -188,7 +188,7 @@ pub fn ship_run(table: &[Proc], pids: &HashSet<String>) -> Option<(String, u64, 
 
 /// The suites an item runs itself: `tests/run.sh` processes that are not under the tests job and work in `dir` (the test
 /// checkout; a build session's own runs in the work folder are not it). One `lsof` for all of them, only when some run; a
-/// process that has gone by then is left out. Twin of suites() in devboard/hooks/reader/building.ts
+/// process that has gone by then is left out. It was suites() in devboard/hooks/reader/building.ts
 pub fn suites_in(table: &[Proc], dir: &std::path::Path) -> Result<Vec<Proc>, String> {
     suites_where(table, dir, false)
 }

@@ -7,11 +7,13 @@ use std::path::Path;
 use prw_core::action::{Parsed, Watch, WatchMove};
 use prw_core::session::Kind;
 use prw_core::wire::{usage, Reply};
-use prw_core::{clock, door, paths, store};
+use prw_core::{clock, door, store};
 use prw_pr::engine::PR;
 use prw_sessions::judge::{Judge, Resumed};
 use prw_sessions::record::Record;
 use prw_tickets::STEP_TABLE;
+
+use crate::app::App;
 
 /// The state folder and the connection of one `prw watch` word.
 struct Words<'a> {
@@ -93,7 +95,11 @@ impl Words<'_> {
     }
 }
 
-pub fn run(state_dir: &Path, said: Parsed<Watch>) -> Reply {
-    let conn = store::open(&paths::db(state_dir)).map_err(usage)?;
-    Words { state_dir, conn }.run(said)
+pub fn run(app: &App, said: Parsed<Watch>) -> Reply {
+    let conn = app.open()?;
+    Words {
+        state_dir: app.state_dir(),
+        conn,
+    }
+    .run(said)
 }

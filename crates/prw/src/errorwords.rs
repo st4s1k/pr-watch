@@ -1,18 +1,17 @@
 //! `prw report`, `prw errors`, `prw errors-ack` and `prw health`: Errors and Health from the command line. What they do
 //! is in prw-errors and prw-health.
-use std::path::Path;
-
+use prw_core::clock;
 use prw_core::prkey::PrKey;
-use prw_core::table::Registry;
 use prw_core::wire::{self, refused, usage, Args, Reply};
-use prw_core::{clock, paths, store};
 use prw_errors::{json as record_json, Record, Report};
 use serde_json::json;
+
+use crate::app::App;
 
 const REPORT: &str = "usage: prw report \"<what went wrong>\" [--pr <repo> <number> | --pr <repo>#<number>] [--detail <text>] [--json]";
 
 /// `prw report "<what>" [--pr <repo> <pr>] [--detail <text>]`: from any session or the app; the caller is "reported by".
-pub fn report(state_dir: &Path, args: &Args, text: &str, number: Option<&str>) -> Reply {
+pub fn report(app: &App, args: &Args, text: &str, number: Option<&str>) -> Reply {
     let mut error = Report::new("report", "error", text);
     error.detail = args.flag("--detail").map(String::from);
     error.reporter = prw_errors::caller();
@@ -28,11 +27,11 @@ pub fn report(state_dir: &Path, args: &Args, text: &str, number: Option<&str>) -
     } else if number.is_some() {
         return Err(usage(REPORT));
     }
-    let (record, new) = prw_errors::report(state_dir, &error)
+    let (record, new) = prw_errors::report(app.state_dir(), &error)
         .ok_or_else(|| usage("the error could not be kept in pr-watch.db"))?;
     // a private review's report also reaches its story's session
-    if let (Some(session), Ok(conn)) = (prw_errors::session(), store::open(&paths::db(state_dir))) {
-        prw_reviews::reported::told(state_dir, &conn, &session, (&record.id, text));
+    if let (Some(session), Ok(conn)) = (prw_errors::session(), app.open()) {
+        prw_reviews::reported::told(app.state_dir(), &conn, &session, (&record.id, text));
     }
     Ok(if args.json() {
         let mut one = record_json::record(&record);
@@ -67,8 +66,8 @@ fn line(record: &Record) -> String {
 const ERRORS_SHAPE: u32 = 2;
 
 /// `prw errors [--all] [--json]`: the open ones, or all of them.
-pub fn errors(state_dir: &Path, args: &Args) -> Reply {
-    let conn = store::open(&paths::db(state_dir)).map_err(usage)?;
+pub fn errors(app: &App, args: &Args) -> Reply {
+    let conn = app.open()?;
     let all = prw_errors::list(&conn, true).map_err(usage)?;
     let (open, worst) = prw_errors::summary(&all);
     let shown: Vec<&Record> = all
@@ -89,11 +88,11 @@ pub fn errors(state_dir: &Path, args: &Args) -> Reply {
 }
 
 /// `prw errors-ack <id>... | --all`: acknowledged, so it leaves the open ones.
-pub fn acknowledge(state_dir: &Path, args: &Args, ids: &[&str]) -> Reply {
+pub fn acknowledge(app: &App, args: &Args, ids: &[&str]) -> Reply {
     if ids.is_empty() && !args.has("--all") {
         return Err(usage("usage: prw errors-ack <id>... | --all"));
     }
-    let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
+    let mut conn = app.open()?;
     let ids: Vec<String> = ids.iter().map(|id| id.to_string()).collect();
     let wanted = if args.has("--all") {
         None
@@ -109,8 +108,10 @@ pub fn acknowledge(state_dir: &Path, args: &Args, ids: &[&str]) -> Reply {
 }
 
 /// `prw health [--json]`: "PR Watch: green" (exit 0), or one line per problem (exit 1).
-pub fn health(state_dir: &Path, registry: &Registry, args: &Args) -> Reply {
-    let found = prw_health::check(state_dir, registry, |dir| prw_updates::Saved(dir).failure());
+pub fn health(app: &App, args: &Args) -> Reply {
+    let found = prw_health::check(app.state_dir(), app.registry(), |dir| {
+        prw_updates::Saved(dir).failure()
+    });
     let answer = if args.json() {
         wire::json(found.json())
     } else {

@@ -3,11 +3,12 @@
 use std::path::Path;
 
 use prw_core::open;
-use prw_core::table::Registry;
 use prw_core::wire::{self, refused, usage, Args, Reply};
 use prw_install::uninstall::{self, Ask};
 use prw_install::{check, Install};
 use serde_json::json;
+
+use crate::app::App;
 
 fn bullets(lines: &[String]) -> String {
     lines
@@ -65,9 +66,9 @@ pub fn install(state_dir: &Path, args: &Args) -> Reply {
 }
 
 /// `prw install --switch [--dry-run]`: prw takes over from the old app, once (what it does is in prw-switch).
-pub fn switch(state_dir: &Path, registry: &Registry, args: &Args) -> Reply {
+pub fn switch(app: &App, args: &Args) -> Reply {
     let dry = args.has("--dry-run");
-    let mut lines = prw_switch::run(state_dir, registry, dry).map_err(refused)?;
+    let mut lines = prw_switch::run(app.state_dir(), app.registry(), dry).map_err(refused)?;
     lines.push(if dry {
         "Dry run: nothing was changed.".into()
     } else {

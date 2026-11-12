@@ -1,17 +1,17 @@
 //! `prw state move | list | moves | forget`: the door, for any table. The call is parsed in prw-core (`State`).
-use std::path::Path;
-
 use prw_core::action::{Parsed, State};
+use prw_core::clock;
 use prw_core::door::{self, Call, Moved};
-use prw_core::table::Registry;
 use prw_core::wire::{self, usage, Args, Reply};
-use prw_core::{clock, paths, store};
 
 use serde_json::json;
 
+use crate::app::App;
+
 /// Do one word of the door. A call in a wrong shape says its line once the db is open.
-pub fn run(state_dir: &Path, registry: &Registry, args: &Args, said: Parsed<State>) -> Reply {
-    let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
+pub fn run(app: &App, args: &Args, said: Parsed<State>) -> Reply {
+    let mut conn = app.open()?;
+    let registry = app.registry();
     match said? {
         State::Move { tbl, key, event } => {
             let by = args.flag("--by").ok_or_else(|| usage(State::MOVE))?;

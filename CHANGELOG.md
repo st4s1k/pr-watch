@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The words that read the database ask `App` for it
+
+- **Changed** Nothing changes for you. The words that open the database or read the tables (`prw state`, `prw cards`, `prw errors`,
+  `prw sessions`, `prw chat`, `prw ticket` and others) now get them and the state folder from `App`.
+  13 copies of `store::open(&paths::db(state_dir))` in `crates/prw/src` are gone.
+
 ## v1.374.18 · 2026-11-12
 
 ### One root type, part 8: the words that build a Ctx ask the app for it

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A subtask blocked by a sibling is planned and waits for it, and a "depends on" link counts
+
+- **Fixed** With Plan by itself on, a subtask that a sibling subtask blocks now waits for that sibling's PR. It
+  starts once that PR is open. Before, it got no step until Jira closed the sibling.
+- **Fixed** A "depends on" link orders two subtasks as "is blocked by" does. Before, the read of Jira kept only
+  "is blocked by". A link to a ticket outside the story still keeps Plan by itself away.
+
 ## v1.374.5 · 2026-11-12
 
 ### A paused review keeps its session past the idle time

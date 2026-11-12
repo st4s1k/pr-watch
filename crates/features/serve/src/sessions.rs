@@ -11,7 +11,7 @@ use axum::{Json, Router};
 use prw_core::session::client;
 use prw_sessions::pulse::Pulse;
 use prw_sessions::{end, page, view};
-use serde_json::{json, Value};
+use serde_json::json;
 use tokio::sync::watch;
 
 use crate::app::{App, Shared};
@@ -43,13 +43,9 @@ async fn list(State(app): State<App>, Query(ask): Query<HashMap<String, String>>
     }
 }
 
-/// `POST /api/action {"action": "end-rogue", "tmux"}` (the page's End it names the row's window; `id` is the same):
-/// ends a host no live record knows. A host with a live record is never called rogue.
-pub async fn end_rogue(app: &App, request: &Value) -> Response {
-    let id = request["tmux"]
-        .as_str()
-        .or(request["id"].as_str())
-        .unwrap_or_default();
+/// `POST /api/action {"action": "end-rogue", "tmux"}`: ends the host in the window `id`, one no live record knows.
+/// A host with a live record is never called rogue.
+pub async fn end_rogue(app: &App, id: &str) -> Response {
     let sheet = app
         .shared
         .reader()

@@ -4,6 +4,7 @@
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use prw_core::action::ReviewButton;
 use prw_core::{clock, settings};
 use prw_pr::engine::Ctx;
 use prw_reviews::press::{self, Said};
@@ -13,24 +14,25 @@ use crate::app::App;
 
 type Press = fn(&mut Ctx, &std::path::Path, &Value) -> Said;
 
-/// The words of `POST /api/action` this file answers.
-pub fn answers(word: &str) -> Option<Press> {
-    match word {
-        "review-now" | "review-mine" => Some(press::now),
-        "quiet-move" | "quiet-back" => Some(Said::quiet),
-        "mark-finding" => Some(prw_reviews::mark::finding),
-        "review-stop" => Some(press::stop),
-        "review-close" => Some(press::close),
-        "review-pause" => Some(press::pause),
-        "review-resume" => Some(press::resume),
-        "review-busy" => Some(press::busy),
-        "queue-order" => Some(press::order),
-        "at-once" => Some(press::at_once),
-        _ => None,
-    }
+/// A button of the review queue (`POST /api/action`): its owner's press, run.
+pub async fn button(app: &App, button: ReviewButton, request: &Value) -> Response {
+    let press: Press = match button {
+        ReviewButton::Now => press::now,
+        ReviewButton::QuietMove => |ctx, dir, request| Said::quiet(ctx, dir, request, false),
+        ReviewButton::QuietBack => |ctx, dir, request| Said::quiet(ctx, dir, request, true),
+        ReviewButton::MarkFinding => prw_reviews::mark::finding,
+        ReviewButton::Stop => press::stop,
+        ReviewButton::Close => press::close,
+        ReviewButton::Pause => press::pause,
+        ReviewButton::Resume => press::resume,
+        ReviewButton::Busy => press::busy,
+        ReviewButton::Order => press::order,
+        ReviewButton::AtOnce => press::at_once,
+    };
+    run(app, press, request).await
 }
 
-pub async fn run(app: &App, press: Press, request: &Value) -> Response {
+async fn run(app: &App, press: Press, request: &Value) -> Response {
     let shared = &app.shared;
     let said = shared.with_db(|conn| {
         let mut ctx = Ctx {

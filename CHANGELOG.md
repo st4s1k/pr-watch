@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The page's buttons are written once in the code
+- **Changed** Nothing changes for you. Every button of the page does what it did and gives the same answer.
+  Inside, the 34 words of the buttons are now listed in one place, and a press is read once.
+
 ## v1.367.1 · 2026-11-12
 
 ### The words of `prw` are written once in the code, part 5

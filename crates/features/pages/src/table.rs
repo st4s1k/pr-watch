@@ -387,7 +387,7 @@ pub static SETTINGS: &[Setting] = &[
     // Phone
     one!("Open on your phone", "phone", false, "tools.phone", Kind::Tool("phone"), "See your PRs and press their buttons from your phone, on the same Wi-Fi as this Mac. It turns on and off at once, with no Save. Nothing is opened to the internet. It is plain http, so use it at home, not on public Wi-Fi."),
     // Advanced
-    one!("Update from branch", "advanced", false, "update_branch", Kind::Text, "Change it only to install releases from another branch, e.g. main or origin/main. Empty: the branch this copy tracks."),
+    one!("Update from branch", "advanced", false, "update_branch", Kind::Text, "Only for a copy of PR Watch run from a git clone. It installs the releases on this branch, e.g. main or origin/main. Empty means the branch the clone tracks. The installed app ignores this field."),
 ];
 
 pub fn of_section(section: &str) -> impl Iterator<Item = &'static Setting> + '_ {

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.373.0 · 2026-11-12
 
 ### Copy on a question for others marks code names for Slack
 - **Changed** Copy on a question for others now puts backticks round column, table and variable names and sized

@@ -49,17 +49,17 @@ login):
   runs `cargo nextest run` and `cargo test --doc` of the folder's Rust workspace with `--rm` and a 30 minute limit, and removes it on every way out, a stop
   signal too. Each docker call runs under a time limit (`limited.rs`). The screen guard refuses a session's own `docker run`.
 
-The Refactor lane's finder pass: once a day the watchdog starts `run-queue.sh refactor-find` (tmux `pr-watch-finder`, `runner/ts/finder.ts`). With
+The Refactor lane's finder pass: once a day the watchdog starts `run-queue.sh refactor-find` (tmux `pr-watch-finder`, `board-window/src/cmds/refactorfind.rs`). With
 no Refactor item queued, it queues up to 3 items from the worst measures (clippy pedantic lints, biggest files), each with its gain
 as a number; no number, no item (specs/watchdog.md).
 
 The Refactor lane's CI, on the private github.com copy (the maintainer, 2026-10-29: "all your picks", then "yes to all five
 and the split"): a Refactor item ships on this Mac's cargo, never on the other systems. Once a day the watchdog starts
-`run-queue.sh systems-day` (tmux `pr-watch-systems`, `runner/ts/systemsday.ts`): when main's head changed `crates/` since the
+`run-queue.sh systems-day` (tmux `pr-watch-systems`, `board-window/src/cmds/systemsday.rs`): when main's head changed `crates/` since the
 last daily run, it goes to the branch `ci/<sha7>` and waits for `.github/workflows/rust.yml` on Windows, Linux and macOS
-(`runner/ts/systems.ts`). A system that fails is one line in queue.log and one notification on the dev board, once per sha;
+(`board-window/src/cmds/systemsrun.rs`). A system that fails is one line in queue.log and one notification on the dev board, once per sha;
 one that does not answer is a line and nothing more. No fix item is queued for it yet (the maintainer, 2026-10-29: "I wanna
-see as much progress as possible on mac first"): `QUEUE_FIX_ITEMS` in `systemsday.ts` turns it on. `dev/setup.sh ci` sets
+see as much progress as possible on mac first"): `QUEUE_FIX_ITEMS` in `cmds/systemsday.rs` turns it on. `dev/setup.sh ci` sets
 up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, once:
 1. Install Git for Windows and rustup (the minimal profile, with `rustfmt` and `clippy`).
 2. On the copy: Settings › Actions › Runners › New runner › Windows; download the zip and unpack it.

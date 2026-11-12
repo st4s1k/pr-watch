@@ -8,7 +8,7 @@
 // starts again by itself on new files (its code changed), so a change to it is live at once. After the dev board's
 // Stop nothing starts again; a runner or the tests job paused by you gets no doctor until Resume.
 // It also reads PR Watch's moves through prw every 10 min and tells pr-watch-dev what flowed wrong (flowlook.ts),
-// and starts the three systems' daily run once a day (systemsday.ts).
+// and starts the three systems' daily run once a day (board-window/src/cmds/systemsday.rs).
 // Pure: the runner's world comes in as a WatchWorld, the real one from commands.mjs (watchworld.mjs).
 import { hm } from '../../devboard/hooks/reader/clock.ts'
 import { awake, hoursMinutes, usually } from '../../devboard/hooks/reader/hang.ts'
@@ -40,9 +40,9 @@ const LOGIN_FAILED = 'login-failed'                 // state/login-failed: a ses
 const UP = '.watchdog-up'                           // the lanes' tmux sessions it saw running at its last look
 export const CUT = 'pr-watch-release-again'          // the tmux session that cuts a release again: the watchdog never
 // waits for the ship lock
-export const SYSTEMS = 'pr-watch-systems'            // the tmux session of the three systems' daily run (systemsday.ts)
+export const SYSTEMS = 'pr-watch-systems'            // the tmux session of the three systems' daily run (cmds/systemsday.rs)
 const SYSTEMS_TRIED = '.watchdog-systems'           // when it last started that run: once a day
-export const FINDER = 'pr-watch-finder'            // the tmux session of the Refactor lane's finder pass (finder.ts)
+export const FINDER = 'pr-watch-finder'            // the tmux session of the Refactor lane's finder pass (cmds/refactorfind.rs)
 const FINDER_TRIED = '.watchdog-finder'            // when it last started that pass: once a day
 const DAY = 24 * 3600                               // seconds between two starts of it
 
@@ -125,7 +125,7 @@ function cutLeft(w: WatchWorld) {
   w.say('watchdog: unreleased commits on main: release cut')
 }
 
-// The three systems' daily run (systemsday.ts), when a day went by since it was started: run-queue.sh systems-day in a
+// The three systems' daily run (cmds/systemsday.rs), when a day went by since it was started: run-queue.sh systems-day in a
 // session of its own, with the Refactor lane's tag in queue.log. The copy's run takes up to an hour when a machine is off,
 // and the watchdog never waits for it, as for a cut
 function systemsDue(w: WatchWorld) {
@@ -135,7 +135,7 @@ function systemsDue(w: WatchWorld) {
   w.start(SYSTEMS, `LANE=refactor ${w.t}/run-queue.sh systems-day`)
 }
 
-// The Refactor lane's finder pass (finder.ts), once a day: run-queue.sh refactor-find in a session of its own; it does nothing
+// The Refactor lane's finder pass (cmds/refactorfind.rs), once a day: run-queue.sh refactor-find in a session of its own; it does nothing
 // while the Refactor queue has an item
 function finderDue(w: WatchWorld) {
   const now = w.seconds()
@@ -336,8 +336,8 @@ export async function watch(w: WatchWorld): Promise<number> {
       w.say(`watchdog: cut or flow look failed (${e instanceof Error ? e.message : e})`)   // never the watchdog's end
     }
     try {
-      systemsDue(w)                                 // the three systems' daily run, in a session of its own (systemsday.ts)
-      finderDue(w)                                  // the Refactor lane's finder pass, once a day (finder.ts)
+      systemsDue(w)                                 // the three systems' daily run, in a session of its own (cmds/systemsday.rs)
+      finderDue(w)                                  // the Refactor lane's finder pass, once a day (cmds/refactorfind.rs)
     } catch (e) {
       w.say(`watchdog: systems look failed (${e instanceof Error ? e.message : e})`)
     }

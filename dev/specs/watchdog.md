@@ -124,12 +124,12 @@ counts as said. The dev session triages (README.md, the flow watch).
 The watchdog starts `run-queue.sh systems-day` once a day (`runner/ts/watchdog.ts`; `state/.watchdog-systems` keeps when)
 in tmux `pr-watch-systems`, with the Refactor lane's tag in queue.log, and never waits for it: the run on the github.com copy
 takes up to an hour when a machine is off (the maintainer, 2026-10-29: "yes to all five and the split": a Refactor item ships
-on this Mac's cargo, the other systems run once a day on main's head). `runner/ts/systemsday.ts` fetches origin/main and
-runs `systemsCheck` on its head when it changed a file under `crates/` since the last daily run (`state/.systems-day` keeps
+on this Mac's cargo, the other systems run once a day on main's head). `board-window/src/cmds/systemsday.rs` fetches origin/main and
+runs `systems_check` on its head when it changed a file under `crates/` since the last daily run (`state/.systems-day` keeps
 that head; none yet: every file of `crates/`). A system that fails is one line, "systems <sha7>: fails on windows", which the
 dev board turns into one amber notification for each system and sha; one that does not answer is "systems <sha7>: no answer
 from linux (log …)" and nothing more. A fix item in the Bugs lane (S · bug, titled "windows fails on <sha7>.", queue-add
-`--force`) is queued for each red system only when `QUEUE_FIX_ITEMS` in `systemsday.ts` is on; it is off (the maintainer:
+`--force`) is queued for each red system only when `QUEUE_FIX_ITEMS` in `cmds/systemsday.rs` is on; it is off (the maintainer:
 "I wanna see as much progress as possible on mac first"). A run that dies keeps no head, so the next day runs it again; a
 second run on the same sha asks and queues nothing. A look that throws is one line, "watchdog: systems look failed (<why>)".
 
@@ -158,7 +158,7 @@ lanes (one may be stuck), unless its doctor works or `unwatch` turned it off.
 ## The Refactor lane's finder pass
 
 The watchdog starts `run-queue.sh refactor-find` once a day (`state/.watchdog-finder` keeps when) in tmux `pr-watch-finder`
-(the maintainer, 2026-11-08 00:32, "go!" to the rename item that names it). `runner/ts/finder.ts` does nothing while the
-Refactor queue has an item. With none, it reads the measures (`runner/ts/finderworld.mjs`: clippy pedantic lints counted by
+(the maintainer, 2026-11-08 00:32, "go!" to the rename item that names it). `board-window/src/cmds/refactorfind.rs` does nothing while the
+Refactor queue has an item. With none, it reads the measures (clippy pedantic lints counted by
 name, the biggest `.rs` files under `crates/`) and queues up to three S items, worst first, each naming its gain as a number
 (lints cleared, lines cut). A measure with no number queues no item. An item changes no behaviour: the tests pass unchanged.

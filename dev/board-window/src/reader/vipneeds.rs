@@ -1,5 +1,5 @@
 // A VIP waits for what it needs, and what it needs counts as VIP too, all the way down, in any lane (the maintainer,
-// 2026-11-03). Worked out here when the queue is read, never written as marks. Twin of runner/ts/vipneeds.ts.
+// 2026-11-03). Worked out here when the queue is read, never written as marks. It was runner/ts/vipneeds.ts.
 use super::holds::{PAUSE_ROWS, RUNNERS};
 use super::items::{self, dots_off};
 use super::parts::{need_of, parts_of};

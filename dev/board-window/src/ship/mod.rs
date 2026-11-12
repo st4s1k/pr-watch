@@ -2,9 +2,9 @@
 // fails, the push and the release of a built commit), `prw-dev run park` (park.rs), `prw-dev run release` (release.rs) and
 // `prw-dev run push` (push.rs, the doctor's push; an item's mark is mark.rs), all under the ship lock (hold.rs), a check and a
 // release held while a ticket session waits for the Mac (macwait.rs). The checks: syntax.rs, cargo.rs, covered.rs; a tests
-// batch: each.rs. The fix session is a process of its own (`prw-dev run session`, started by shipworld.rs), and the loops still call node's park.ts,
-// hold.ts and macwait.ts: change both or neither. The world comes in as a `World` (a ship's as a `ShipWorld`); the real one is
-// world.rs and shipworld.rs.
+// batch: each.rs. The fix session is a process of its own (`prw-dev run session`, started by shipworld.rs). The build loop
+// (loops/) parks and retries through park.rs; node's replay part and its jobs still use hold.ts and macwait.ts: change both or
+// neither. The world comes in as a `World` (a ship's as a `ShipWorld`); the real one is world.rs and shipworld.rs.
 pub mod cargo;
 pub mod covered;
 pub mod each;
@@ -198,16 +198,16 @@ pub trait ShipWorld: World {
 }
 
 /// The ship lock, held: let go when dropped, so every way out lets go (a lock left behind would stop every push)
-pub(crate) struct Held<'a>(pub &'a mut dyn World);
+pub(crate) struct Held<'a, W: World + ?Sized = dyn World>(pub &'a mut W);
 
-impl<'a> Held<'a> {
-    pub(crate) fn take(w: &'a mut dyn World, what: &str, next: &str) -> Held<'a> {
+impl<'a, W: World + ?Sized> Held<'a, W> {
+    pub(crate) fn take(w: &'a mut W, what: &str, next: &str) -> Held<'a, W> {
         w.hold(what, next);
         Held(w)
     }
 }
 
-impl Drop for Held<'_> {
+impl<W: World + ?Sized> Drop for Held<'_, W> {
     fn drop(&mut self) {
         self.0.let_go();
     }

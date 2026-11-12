@@ -83,6 +83,9 @@ fn groom_docsweep_and_queue_propose_are_refused_whole() {
     let (code, said) = handed_back(&tools, &home, &["tools-loop"]); // the tools runner's loop: no word after it
     assert_eq!(code, Some(75), "{said}");
     assert!(said.contains("no tools-loop yet") && !said.contains("node ran"), "{said}");
+    let (code, said) = handed_back(&tools, &home, &["loop"]); // every runner's loop: an old program never sends it back to node
+    assert_eq!(code, Some(75), "{said}");
+    assert!(said.contains("no loop yet") && !said.contains("node ran"), "{said}");
     let (code, said) = handed_back(&tools, &home, &["gate-ask"]); // the usage gate's ask: no word after it either
     assert_eq!(code, Some(75), "{said}");
     assert!(said.contains("no gate-ask yet") && !said.contains("node ran"), "{said}");

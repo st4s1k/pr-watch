@@ -215,7 +215,7 @@ pub fn main(tools: &Path) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::log_wait;
-    use crate::loops::toolsworld::room_after;
+    use crate::loops::lane::room_after;
     use std::fs;
 
     #[test]

@@ -1,28 +1,7 @@
-// What node keeps of cargo's words: the files that count as Rust, the build prompts' notes on cargo, and nextest's output
-// read (the failed tests, the filter that runs one alone). The cargo check before a push is Rust's
-// (board-window/src/ship/cargo.rs, which has a copy of RUST, failedTests and nextestFilter: change both or neither).
+// What node keeps of cargo's words: the files that count as Rust, and nextest's output read (the failed tests, the filter
+// that runs one alone). The cargo check before a push is Rust's (board-window/src/ship/cargo.rs, which has a copy of RUST,
+// failedTests and nextestFilter: change both or neither); the build prompts' notes on cargo are board-window/src/loops/prompts.rs.
 export const RUST = /^(rust\/|crates\/|Cargo\.(toml|lock)$)/   // the files that start it: under crates/ (rust/ until the rename), the root Cargo.toml and Cargo.lock
-
-// What a build prompt says about cargo, for every lane that builds Rust (buildloop.ts: the feature, bug and Refactor runners)
-export const CARGO_NOTE = ' Use cargo by its path, `$HOME/.cargo/bin/cargo`, never through PATH. Before READY, at the build folder ' +
-  'root: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo nextest run <each test you wrote, by ' +
-  'name>` must pass, never the whole suite (the runner\'s check runs it, one at a time on this Mac); the runner checks the ' +
-  "same before it ships. Windows and Linux run once a day on main's head (runner/ts/systemsday.ts), never before a ship; " +
-  'if you must test on Linux, only through `run-queue.sh linux-test <your build folder>` (one named container, always ' +
-  'removed), never your own `docker run`. Your push is released at once (the maintainer, 2026-11-06): when it changes ' +
-  'what the app ships, put its lines under `## Unreleased` in CHANGELOG.md; no version bump of your own.'
-
-// The Refactor runner's note, added to its build prompt (buildloop.ts): an item that makes the code better and keeps what
-// the app does (DECISIONS "The Refactor lane makes the code better and changes no behaviour", 2026-11-08)
-export const REFACTOR_NOTE = ' You are the REFACTOR runner: your build folder is ../pr-watch-work/refactor wherever the steps say ' +
-  'dev/ or ../pr-watch-work/dev, and your fix folder is ../pr-watch-work/refactor-fix. Your item makes the code faster, ' +
-  'simpler or closer to Rust\'s own idiom and changes no behaviour: its tests pass unchanged, and you change no test to make ' +
-  'it so (add one only where the item asks). It names its gain as a number (ms saved, lines deleted, lints cleared): say ' +
-  'the number in the commit. If the work needs a behaviour change, or the item has no number, end with FAILED and say so.' +
-  ' If the item asks for a crate cycle, build nothing and end with FAILED <title> · crate cycle <a> -> <b>.' +
-  ' Your review asks: does the type live in the crate that owns the job; does the diff add a crate edge; does it add text ' +
-  'for a closed set; does it use its siblings\' name and shape; does it read top-down.' +
-  CARGO_NOTE
 
 // The tests nextest names as failed, timed out or leaky in its output, each once ("FAIL [ 0.9s] ( 3/9) crate test_name")
 export function failedTests(log: string): string[] {

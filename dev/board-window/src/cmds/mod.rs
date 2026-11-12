@@ -12,7 +12,8 @@
 // `ship` (ship/ship.rs, the fifth) too. One runner session (`session`) and the settings tool (`settings`) run here (session/, the sixth): node's loops start `session` and read its end.
 // `tools-land` (toolsland/, the eighth) runs here whole: the tools runner's check, landing, park and the clone's take of main.
 // `tools-loop` (loops/, the ninth) is the tools runner's loop itself, which calls that landing in its own process.
-// `gate-ask` (loops/gate.rs, the tenth) is a runner's ask at the usage gate: node's build loops start it, the tools loop calls it.
+// `gate-ask` (loops/gate.rs, the tenth) is a runner's ask at the usage gate: every loop calls it in its own process.
+// `loop` (loops/, the eleventh) is the loop of LANE's runner: the feature, bug, tests and Refactor runners' build loop, or the tools runner's.
 // Any other command is run-queue.sh's, which node runs.
 pub mod buildcost;
 pub mod devsetup;
@@ -131,6 +132,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("ship-docs", shipdocs::ARGS, shipdocs::HELP),
     ("session", crate::session::cmd::ARGS, "one runner session in that folder (claude, or agy when the lane runs on Antigravity), until it answers or stops for good.\nIts end is written to the end file as JSON. Exit 0 written, 2 a wrong call, 1 the end could not be written."),
     ("settings", "[lane] [--stage plan|build] [--size S|M|L|XL] | --job <key> | [lane|--job <key>] --source", "a runner's or a job's session settings from state/sessions.json: \"<model> <effort> <workflows>\", or its source alone."),
+    ("loop", "", "the runner loop for LANE (feature, bug, tests, Refactor or tools), one queue item at a time; start runs it in tmux.\nFIRST: a built commit shipped first while the next item builds on it. Exit 0 stopped, 1 stopping (said why in queue.log: the watchdog looks)."),
     ("tools-loop", "", "the tools runner's loop (tmux pr-watch-tools-runner): the tools' own queue built one item at a time, each in a fresh worktree, then checked and landed or parked.\nIt ends on its stop (stop-tools). Exit 0 stopped, 1 stopping (said why in queue.log: the watchdog looks)."),
     ("gate-ask", "", "a runner's ask at the usage gate before its next build (LANE names the runner): the build's cost and what the other runners' builds still spend, then `usage --gate`.\nOne ask at a time (state/.gate-ask); one let go leaves its claim (state/.gate-claims.json). Exit 0 there is room, 1 it waits (state/queue.log says why)."),
     ("tools-land", crate::toolsland::cmd::ARGS, "the tools runner's second half by hand: land (its own check, one fix session, the push to main, the item out of its queue, the clone taking main),\npark (the item to parked/tools/ with the why, its branch kept) and settle (the clone takes main once nothing is in the way). Exit 0 done, parked too; 2 a wrong call."),
@@ -245,7 +247,8 @@ pub fn main(args: &[String]) -> i32 {
         "ship-docs" => return shipdocs::main(&tools, &args[1..]), // 1 refused
         "session" => return crate::session::cmd::main(&tools, &args[1..]), // 2 a wrong call, 1 its end not written
         "settings" => return crate::session::cmd::settings_main(&tools, &args[1..]),
-        "tools-loop" => return crate::loops::cmd::main(&tools), // 0 stopped, 1 stopping
+        "loop" => return crate::loops::cmd::loop_main(&tools), // 0 stopped, 1 stopping
+        "tools-loop" => return crate::loops::cmd::main(&tools),
         "gate-ask" => return crate::loops::gate::main(&tools), // 0 there is room, 1 it waits
         "tools-land" => return crate::toolsland::cmd::main(&tools, &args[1..]), // 0 landed or parked, 2 a wrong call
         "queue-propose" => return queuepropose::main(&tools, &args[1..]), // always 0: the item is queued alone whatever comes back

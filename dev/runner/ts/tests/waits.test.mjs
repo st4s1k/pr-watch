@@ -15,7 +15,7 @@ import { hold } from '../hold.ts'
 import { testsWorld } from '../testsworld.mjs'
 import { POLL } from '../macwait.ts'
 import { nap, ready, stopsNow } from '../waits.ts'
-import { passWorld } from '../waitsworld.mjs'
+import { waitsWorld } from '../waitsworld.mjs'
 import { folders } from '../world.mjs'
 import { WAITS } from './mackit.mjs'
 import { tempDir } from './tempdir.mjs'
@@ -69,8 +69,7 @@ test("Stop now is read from STOPPED's first line only", () => {
 test("a runner's own Pause holds that runner only: its next item waits, the other runners' and the loops' do not", (it) => {
   const s = tempDir(it, 'ownpause')
   const at = (LANE) => ({ ...folders({ LANE, HOME: '/h' }), s })   // the real worlds, on state/ in a temp folder
-  const runners = () => [passWorld(at(''), '').paused(), passWorld(at('bugs'), '.bugs-idle').paused(),
-    passWorld(at('tools'), '.tools-idle').paused()]
+  const runners = () => [waitsWorld(at('')).paused(), waitsWorld(at('bugs')).paused(), waitsWorld(at('tools')).paused()]
   const loops = () => [errorsWorld(at('')).paused(), testsWorld(at('')).paused()]   // the errors loop, the tests job
   const seen = []
   for (const name of ['PAUSED-bugs', 'PAUSED-queue', 'PAUSED']) {
@@ -242,7 +241,7 @@ test('a waiter names since when the holder has the lock', () => {
 test("a Stop on top of a runner's Pause keeps its wait waiting (the 2026-11-03 restart read it as Resume)", (it) => {
   const s = tempDir(it, 'stoppause')
   writeFileSync(join(s, 'PAUSED-bugs'), '')
-  const bugs = passWorld({ ...folders({ LANE: 'bugs', HOME: '/h' }), s }, '.bugs-idle')
+  const bugs = waitsWorld({ ...folders({ LANE: 'bugs', HOME: '/h' }), s })
   writeFileSync(join(s, 'STOPPED'), '2026-11-03T04:20:00 after\n')
   assert.equal(bugs.paused(), true)
 })

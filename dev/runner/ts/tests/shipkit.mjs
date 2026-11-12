@@ -1,4 +1,4 @@
-// A made-up shipping world for the tests of what node keeps of the shipping (park.ts, rebase.ts, release.ts's
+// A made-up shipping world for the tests of what node keeps of the shipping (rebase.ts, release.ts's
 // appUnreleased): each step it took, in order, in w.steps; each queue.log line in w.said; what it answers from its fields,
 // which a test changes before the call. Everything goes well unless a test says otherwise. The ship's own kit is Rust's
 // (board-window/tests/common/shipkit.rs).

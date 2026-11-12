@@ -53,7 +53,7 @@ test('no arguments prints the help and exits 2', async (it) => {
   assert.match(none.out, /^ {6}\S/m)                 // each command's help, indented under it
 })
 
-test('a command that does not load is said in one line, a loop\'s as its stop; a wrong call says how', async (it) => {
+test('a command that does not load is said in one line; a wrong call says how', async (it) => {
   const h = home(it)
   const wrong = await h.runQueue(['ship'])            // its sha missing
   assert.equal(wrong.code, 2, wrong.out + wrong.err + h.log())
@@ -62,6 +62,4 @@ test('a command that does not load is said in one line, a loop\'s as its stop; a
   write(join(h.t, 'runner', 'ts', 'commands.mjs'), "throw new Error('broken')\n")
   assert.equal((await h.runQueue(['queue-bugs', 'v1.2.3', 'x.log'])).code, 1)
   assert.ok(h.log().includes('  queue-bugs failed in node: Error: broken\n'), h.log())
-  assert.equal((await h.runQueue(['loop'], { env: { LANE: 'bugs' } })).code, 1)   // the watchdog's doctor looks
-  assert.ok(h.log().endsWith('[bugs] stopping: the loop failed in node (Error: broken)\n'), h.log())
 })

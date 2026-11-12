@@ -1,5 +1,5 @@
-// run-queue.sh help: each command, part and tool says what it does in its own code (commands.mjs, parts.mjs, the
-// tool's USAGE), and `help` and `<name> --help` print it. Run by node's own test runner (devboard/check.sh runner):
+// run-queue.sh help: each part and tool says what it does in its own code (parts.mjs, the tool's USAGE), and `help` and
+// `<name> --help` print it. The commands' help is the Rust program's (prw-dev run help). Run by node's own test runner (devboard/check.sh runner):
 //   node --no-warnings --test runner/ts/tests/help.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -7,7 +7,6 @@ import { existsSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { COMMANDS } from '../commands.mjs'
 import { PARTS } from '../parts.mjs'
 
 const TS = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -17,7 +16,6 @@ const toolNames = (existsSync(join(TS, 'tools')) ? readdirSync(join(TS, 'tools')
 // Every usage text, with the line its block starts with in `help`
 const usages = async () => {
   const all = [
-    ...Object.entries(COMMANDS).map(([n, c]) => ({ n, ...c, start: `run-queue.sh ${n}` })),
     ...Object.entries(PARTS).map(([n, c]) => ({ n, ...c, start: `node runner/ts/cli.mjs ${n}` })),
   ]
   for (const n of toolNames) {
@@ -29,8 +27,7 @@ const usages = async () => {
 
 const cli = (...args) => spawnSync(process.execPath, ['--no-warnings', join(TS, 'cli.mjs'), ...args], { encoding: 'utf8' })
 
-test('every command, part and tool has a usage text', async () => {
-  for (const c of Object.values(COMMANDS)) assert.match(c.help, /\S/)
+test('every part and tool has a usage text', async () => {
   for (const p of Object.values(PARTS)) assert.match(p.help, /\S/)
   for (const n of toolNames) {
     const { USAGE } = await import(`../tools/${n}.mjs`)
@@ -39,22 +36,12 @@ test('every command, part and tool has a usage text', async () => {
   }
 })
 
-test('help lists every command, part and tool', async () => {
+test('help lists every part and tool', async () => {
   const ran = cli('help')
   assert.equal(ran.status, 0)
   const lines = ran.stdout.split('\n')
   for (const u of await usages()) {
     assert.ok(lines.some((l) => l === u.start || l.startsWith(u.start + ' ')), `no line for ${u.n}`)
-  }
-})
-
-test('<name> --help prints that one alone', () => {
-  for (const [name, other] of [['watch', 'run-queue.sh help']]) {
-    const ran = cli(name, '--help')
-    assert.equal(ran.status, 0, name)
-    assert.ok(ran.stdout.startsWith(`run-queue.sh ${name}`), name)
-    assert.ok(!ran.stdout.includes(other), name)
-    assert.equal(ran.stdout.split('\n').filter((l) => l.startsWith('run-queue.sh ')).length, 1, name)
   }
 })
 
@@ -67,7 +54,7 @@ test('<part> --help prints that one alone, as node runner/ts/cli.mjs <part>', ()
 test('an unknown name with --help falls to the usage', () => {
   const ran = cli('no-such-thing', '--help')
   assert.equal(ran.status, 2)
-  assert.match(ran.stderr, /^usage: run-queue\.sh watch/)
+  assert.match(ran.stderr, /^usage: node runner\/ts\/cli\.mjs ready \[file\]/)
 })
 
 test('no usage text names a file that does not exist', async () => {

@@ -1,9 +1,9 @@
-// When a stage is stuck, and the facts the rule reads (the read in Rust, part 7). The maintainer, 2026-10-08: "yes" to a step far
+// When a stage is stuck, and the facts the rule reads. The maintainer, 2026-10-08: "yes" to a step far
 // past its usual time showing as stuck. A stage is stuck when it runs past three times its usual time, at least 10 min, and
 // its lane wrote no line for that long either, nor its Claude session a step in its <answer>.live; the Mac's sleep is no run
 // time (the watchdog notes it in state/.mac-sleep at each look). What each stage usually takes comes from the lane's lines in
-// queue.log. Twin of devboard/hooks/reader/hang.ts, stuckstage.ts and sleep.ts, which the runner's watchdog and /progress still
-// use until the dev tools move: the rule lives twice, and a change goes in both.
+// queue.log. The devboard and the watchdog (watchdog/look.rs) read this one rule. It was devboard/hooks/reader/hang.ts,
+// stuckstage.ts and sleep.ts, which only their tests read now: they go with part 8 of the dev tools' move.
 use super::buildcosts::round;
 use super::lanes::{stamp_at, text};
 use super::ship::{build_minutes, median, medians, pushed_sha};
@@ -27,6 +27,7 @@ fn re(pattern: &str) -> Regex {
 
 static NOT_A_LANE: LazyLock<Regex> = LazyLock::new(|| re(r"^.{17}(watchdog|groom|docs sweep): "));
 static CHECK_FAILED: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} (?:does not parse|fails test_docs|fails cargo|fails on \w|fails its changed files' tests)"));
+static ONE_MORE: LazyLock<Regex> = LazyLock::new(|| re(r"  the fix session did not finish: one more"));
 static CLASHES: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} clashes with main"));
 static TESTS_RUN: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} runs its changed files' tests"));
 static SYSTEMS: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} runs on the three systems"));
@@ -150,7 +151,7 @@ fn middle(xs: &[f64], none: f64) -> f64 {
 
 /// The usual minutes of one kind of session (build, fix, triage) in a lane's lines: its start ("since ...Z" in its line) to
 /// its end line; `none` when it never ran
-fn session_minutes(lines: &[String], label: &str, none: f64) -> f64 {
+pub(crate) fn session_minutes(lines: &[String], label: &str, none: f64) -> f64 {
     let said = re(&format!(r"  {label} session: .* since (\d{{4}}-\d\d-\d\dT[\d:]+Z)"));
     let took: Vec<f64> = lines
         .iter()
@@ -259,6 +260,8 @@ pub struct Running {
     pub session: Option<&'static str>,
     /// Its newest line says it waits in line for another runner's cargo or devboard window tests
     pub queued: bool,
+    /// It began with the ship itself: its time is ps's, a second off at each look
+    pub first: bool,
 }
 
 /// The stage a ship that runs since `start` is in, from its lane's lines since then: its check (a fix session after a check
@@ -266,12 +269,12 @@ pub struct Running {
 /// release; none while it waits on purpose (GitHub not reachable, the usage limit)
 pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Running> {
     let from = start.as_millisecond().div_euclid(60_000) * 60_000; // the log's times are whole minutes
-    let mut r = Some(Running { step: Step::Check, since: start, usual: u.check, session: None, queued: false });
+    let mut r = Some(Running { step: Step::Check, since: start, usual: u.check, session: None, queued: false, first: true });
     for l in lines {
         let Some(at) = stamp_at(l).filter(|t| t.as_millisecond() >= from) else { continue };
-        let now = |step, usual, session| Some(Running { step, since: at, usual, session, queued: false });
-        if CHECK_FAILED.is_match(l) {
-            r = now(Step::Check, u.fix, Some("fix"));
+        let now = |step, usual, session| Some(Running { step, since: at, usual, session, queued: false, first: false });
+        if CHECK_FAILED.is_match(l) || ONE_MORE.is_match(l) {
+            r = now(Step::Check, u.fix, Some("fix")); // a check that failed, or the next fix session
         } else if l.contains("  fix session: ") {
             r = now(Step::Check, u.check, None);
         } else if CLASHES.is_match(l) {

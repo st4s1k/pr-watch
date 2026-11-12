@@ -18,6 +18,7 @@
 // `systems-day` (systemsday.rs, its run on the copy: systemsrun.rs) and `refactor-find` (refactorfind.rs), the two daily jobs the watchdog starts, run here whole (the second slice).
 // `tests` (testsjob/, the third slice) is the tests job: each release tested beside the builds, then the bundled files' and SonarQube's looks.
 // `errors` (errors/, the fourth slice) is the errors loop, and `errorwatch` one call of the error watch: the triage session's, and the devboard's Clear in the window's own process.
+// `watch` (watchdog/, the fifth slice) is the watchdog: every lane's trouble gets a doctor session, and the daily jobs start by its clock.
 // Any other command is run-queue.sh's, which node runs.
 pub mod buildcost;
 pub mod devsetup;
@@ -85,6 +86,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("systems-day", "", "the three systems' daily run on main's head, when it changed crates/ since the last one: a system that fails is a\nline in the log and a devboard notification (and a fix item in the Bugs lane when QUEUE_FIX_ITEMS in cmds/systemsday.rs is on),\none that is silent a line in the log. The watchdog starts it once a day, in tmux pr-watch-systems."),
     ("refactor-find", "", "the Refactor lane's finder pass: with no Refactor item queued, the worst measures (clippy pedantic lints, biggest files) become up to 3 items, each with its gain as a number.\nThe watchdog starts it once a day, in tmux pr-watch-finder."),
     ("tests", "", "the tests job: each new release tested beside the builds, one at a time; what still fails in the rerun is queued for the tests runner.\nIts state is in state/tests-job.json. start starts it."),
+    ("watch", "", "the watchdog: every lane's trouble gets a doctor session (specs/watchdog.md). start starts it."),
     ("errors", "", "the errors loop: PR Watch's new error records triaged by one short session per batch (state/errors.json). start starts it."),
     ("errorwatch", "--take|--outcome|--back|--settle|--lines|--ack|--untake|--clear-shown ...", "the installed PR Watch's error records, for the errors loop and the board's Errors card. One call at a time, under a lock.\nA wrong call says each option."),
     ("git-hooks", "", "the git hooks installed: dev-git-hook linked as commit-msg, pre-commit, pre-push and post-merge in state/git-hooks, and core.hooksPath set to that folder (dev/setup.sh githooks)."),
@@ -244,6 +246,7 @@ pub fn main(args: &[String]) -> i32 {
         "systems-day" => return systemsday::main(&tools), // always 0: queue.log says what it found
         "refactor-find" => return refactorfind::main(&tools), // always 0 too
         "tests" => return crate::testsjob::cmd::main(&tools), // 0 at Stop: it runs until then
+        "watch" => return crate::watchdog::cmd::main(&tools), // 0 at Stop too, or when its pane starts it again on new code
         "errors" => return crate::errors::cmd::loop_main(&tools), // 0 at Stop too
         "errorwatch" => return crate::errors::cmd::main(&tools, &args[1..]), // 1 a call that failed or a wrong one
         "setup" => return devsetup::main(&tools, &args[1..]), // it exits 1 when this Mac still needs something, and 2 on a wrong call

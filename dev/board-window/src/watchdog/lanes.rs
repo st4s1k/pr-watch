@@ -1,0 +1,56 @@
+// The lanes the watchdog watches (the maintainer, 2026-10-08, on a rule limited to unsticking runners: "too narrow of a
+// rule"): the five runners, the tests job, the errors loop and the health loop, then the Refactor lane's second builder. Each
+// has its tmux session and its own lines in queue.log. It was devboard/hooks/reader/watchlanes.ts, which node keeps for one name.
+use crate::control::runners::REFACTOR2;
+use crate::reader::doctors::{LANES as ROWS, RUNNERS};
+use crate::reader::lanes::watched;
+
+/// One watched lane. `key`: its marks' file (state/lane-<key>.json); `name`: as queue.log names it ("the bug runner"); `runner`:
+/// it stops with a word of its own, else it is a loop; `pause`: the state name its own Pause goes by (a runner, the tests job)
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lane {
+    pub key: &'static str,
+    pub name: &'static str,
+    pub tmux: &'static str,
+    pub runner: bool,
+    pub pause: Option<&'static str>,
+}
+
+/// bash running run-queue.sh push, ship, fix or park (a pattern for pgrep -f): a step by hand, which a runner's stop waits for. A
+/// Claude session whose prompt names such a step is none (2026-10-09: a doctor's prompt held the watchdog back while it ran)
+pub const HAND: &str = r"^[^ ]*bash [^ ]*run-queue\.sh (push|ship|fix|park)( |$)";
+
+/// Every watched lane, in the order a look takes them
+pub fn lanes() -> Vec<Lane> {
+    let row = |(i, r): (usize, &(&'static str, &'static str, &'static str, &'static str, &'static str, &'static str))| Lane {
+        key: r.2,
+        name: r.3,
+        tmux: r.4,
+        runner: i < RUNNERS,
+        pause: (i <= RUNNERS).then_some(r.1), // the runners, and the tests job after them
+    };
+    let mut all: Vec<Lane> = ROWS.iter().enumerate().map(row).collect();
+    all.push(Lane { key: "refactor2", name: "the second Refactor runner", tmux: REFACTOR2, runner: true, pause: Some("refactor") });
+    all
+}
+
+/// The lane by its key
+pub fn lane(key: &str) -> Option<Lane> {
+    lanes().into_iter().find(|l| l.key == key)
+}
+
+/// A lane the watchdog leaves to you: a runner paused by either Pause (`top`: the header's), the tests job by its own only
+/// (under the top one its suite still runs to its end)
+pub fn left_to_you(l: &Lane, top: bool, own: bool) -> bool {
+    l.pause.is_some() && ((l.runner && top) || own)
+}
+
+/// Each lane's own lines (its tag taken off), by its key; the health loop writes none
+pub fn lane_lines(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
+    watched(log).into_iter().map(|(key, lines)| (if key == "queue" { "runner" } else { key }, lines)).collect()
+}
+
+/// That lane's lines among `own` (`lane_lines`'s)
+pub fn lines_of<'a>(own: &'a [(&'static str, Vec<String>)], key: &str) -> &'a [String] {
+    own.iter().find(|(k, _)| *k == key).map_or(&[], |(_, lines)| lines.as_slice())
+}

@@ -1,7 +1,6 @@
 // The runners' own lines in queue.log (the read in Rust, part 5): whose each line is, the usage gate's pause, why a runner
 // stopped, and what it waits for at the ship lock. Twin of devboard/hooks/reader/lanes.ts, lockwait.ts and finished.ts,
-// which the watchdog still uses (the rules live twice until part 7: change both or neither). The tests job's own lines are
-// found in jobs.rs.
+// which only their tests read now (they go with part 8). The tests job's own lines are found in jobs.rs.
 use super::jobs::job_lines;
 use super::Kept;
 use jiff::tz::TimeZone;

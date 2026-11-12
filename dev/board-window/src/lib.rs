@@ -87,6 +87,7 @@ pub mod settings;
 pub mod settle;
 pub mod ship;
 pub mod testsjob;
+pub mod watchdog;
 pub mod errors;
 pub mod loops;
 pub mod toolsland;

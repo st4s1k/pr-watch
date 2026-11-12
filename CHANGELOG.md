@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.364.0 · 2026-11-12
 
 ### Settings › Repos & rules says what Use and its locked lines do
 - **Fixed** In Settings › Repos & rules, a search that finds no repo now says so. It tells you to type

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A fix session puts a file back as HEAD has it
+
+- **Fixed** A fix, conflict, check or build session can now undo its own edit of a file. `git checkout HEAD -- <path>`
+  and `git restore <path>` run when each path is in the session's folder. Any other `git checkout` is still refused.
+- **Changed** A refused `cp` is now an info record, not a warning. Its line says to save a copy with the Read and Write
+  tools in the scratchpad.
+
 ## v1.374.24 · 2026-11-12
 
 ### Fixed `prw writing check` flagging the colons of a JSON file

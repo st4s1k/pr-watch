@@ -3,8 +3,9 @@
 
 /// One row per step, by its first words. `git grep`: its `-O` option runs a command. `gh pr edit`: PR Watch makes
 /// the edit, so the PR's description has one writer. `git fetch`: PR Watch fetches, at a session's start and before a
-/// ticket's session goes on, so a checkout has one writer of its refs.
-const STEPS: [(&str, &str); 3] = [
+/// ticket's session goes on, so a checkout has one writer of its refs. `cp`: a copy is saved with the Read and Write
+/// tools, so a file is copied by no shell step.
+const STEPS: [(&str, &str); 4] = [
     (
         "git grep",
         "git grep stays off, because its -O option runs a command. Search with the Grep tool, or `grep` or `rg` on \
@@ -19,6 +20,10 @@ const STEPS: [(&str, &str); 3] = [
         "git fetch",
         "PR Watch fetched origin before your session started or went on, you do not. Read main with `git show \
          origin/main:<path>` or `git log origin/main`",
+    ),
+    (
+        "cp",
+        "cp stays off. Save a copy with the Read and Write tools, in your session's scratchpad",
     ),
 ];
 

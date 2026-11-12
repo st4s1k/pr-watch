@@ -22,6 +22,8 @@ const READS: [&str; 12] = [
     "merge-tree",
 ];
 const CHMOD_ONLY: &str = "git update-index runs only as --chmod=+x <path> in your folder";
+const RESTORE_ONLY: &str =
+    "git checkout runs only as `git checkout HEAD -- <path>` and git restore only as `git restore <path>`, each path in your folder";
 /// Options that run a command or write a file, refused after any allowed start.
 const DENIED: [&str; 6] = [
     "--output",
@@ -66,6 +68,9 @@ pub fn check(args: &[String], cwd: &Path, limits: &Limits) -> Result<Pass, Strin
     if sub == "update-index" {
         chmod_x(&args[1..], (folder, cwd), limits)?;
     }
+    if sub == "checkout" || sub == "restore" {
+        put_back(args, folder, cwd, limits)?;
+    }
     if let Some(option) = args
         .iter()
         .find(|arg| DENIED.iter().any(|denied| arg.contains(denied)))
@@ -82,19 +87,44 @@ pub fn check(args: &[String], cwd: &Path, limits: &Limits) -> Result<Pass, Strin
 
 /// `update-index` only as `--chmod=+x <path>…`, each path inside the session's own folder.
 fn chmod_x(rest: &[String], (folder, cwd): (&Path, &Path), limits: &Limits) -> Result<(), String> {
-    let paths = match rest {
-        [flag, paths @ ..] if flag == "--chmod=+x" && !paths.is_empty() => paths,
-        _ => return Err(CHMOD_ONLY.into()),
-    };
-    let inside = |path: &String| {
+    match rest {
+        [flag, paths @ ..] if flag == "--chmod=+x" => {
+            inside(paths, folder, cwd, limits, CHMOD_ONLY)
+        }
+        _ => Err(CHMOD_ONLY.into()),
+    }
+}
+
+/// Put a file back as HEAD has it: `checkout HEAD -- <path>…` or `restore <path>…`, nothing else.
+fn put_back(args: &[String], folder: &Path, cwd: &Path, limits: &Limits) -> Result<(), String> {
+    match args {
+        [sub, head, dashes, paths @ ..]
+            if sub == "checkout" && head == "HEAD" && dashes == "--" =>
+        {
+            inside(paths, folder, cwd, limits, RESTORE_ONLY)
+        }
+        [sub, paths @ ..] if sub == "restore" => inside(paths, folder, cwd, limits, RESTORE_ONLY),
+        _ => Err(RESTORE_ONLY.into()),
+    }
+}
+
+/// At least one path, each inside the session's own folder; `refused` is the line otherwise.
+fn inside(
+    paths: &[String],
+    folder: &Path,
+    cwd: &Path,
+    limits: &Limits,
+    refused: &str,
+) -> Result<(), String> {
+    let within = |path: &String| {
         !path.starts_with('-')
             && !path.split(['/', '\\']).any(|part| part == "..")
             && limits.may_write(&cwd.join(folder).join(path).to_string_lossy(), cwd)
     };
-    if paths.iter().all(inside) {
+    if !paths.is_empty() && paths.iter().all(within) {
         Ok(())
     } else {
-        Err(CHMOD_ONLY.into())
+        Err(refused.into())
     }
 }
 

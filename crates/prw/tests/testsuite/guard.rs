@@ -1045,3 +1045,56 @@ fn a_refused_git_fetch_is_info_and_names_the_read_of_origin_main() {
     }
     assert_eq!(refusal_records(&s), 3, "one record per kind");
 }
+
+/// A fix session puts a file back as HEAD has it, in its own folder; any other checkout stays refused.
+#[test]
+fn a_fix_session_puts_a_file_back_as_head_has_it_in_its_folder_and_nothing_else() {
+    let (s, folder) = world();
+    let fix = limits("fix", &folder, &[]);
+    let run = |command: &str| bash(&s, &fix, &folder, command);
+    assert_eq!(run("git checkout HEAD -- a.sh").code, 0);
+    assert_eq!(
+        run(&format!("git -C {folder} checkout HEAD -- a.sh b.sh")).code,
+        0
+    );
+    assert_eq!(run("git restore a.sh").code, 0);
+    for command in [
+        "git checkout main",
+        "git checkout -b other",
+        "git checkout HEAD",
+        "git checkout HEAD --",
+        "git checkout origin/main -- a.sh",
+        "git checkout HEAD -- ../x.sh",
+        "git checkout HEAD -- /etc/hosts",
+        "git -C /etc checkout HEAD -- a.sh",
+        "git restore",
+        "git restore --source=main a.sh",
+        "git restore --staged a.sh",
+        "git restore ../x.sh",
+    ] {
+        assert!(refused(&run(command)), "{command}");
+    }
+    let review = limits("review", &folder, &[]);
+    assert!(refused(&bash(
+        &s,
+        &review,
+        &folder,
+        "git checkout HEAD -- a.sh"
+    )));
+}
+
+/// A refused `cp` is kept off on purpose: info, with the line that names the Read and Write tools.
+#[test]
+fn a_refused_cp_is_info_and_names_the_scratchpad() {
+    let (s, folder) = world();
+    let cp = bash(
+        &s,
+        &limits("fix", &folder, &[]),
+        &folder,
+        "cp a.sh /tmp/x/a.sh",
+    );
+    assert!(refused(&cp), "{}", cp.err);
+    assert!(cp.err.contains("Read and Write tools"), "{}", cp.err);
+    let hint = nothing_to_add(&s, "A fix session: a step was refused: cp");
+    assert!(hint.contains("kept off on purpose"), "{hint}");
+}

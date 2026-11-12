@@ -28,7 +28,7 @@ pub fn all(ui: &mut Ui, b: &mut Board) {
     let r = b.read.clone();
     let unit = usage(&r).week_unit; // the week's unit once for the five lanes
     // one fold for the whole group, open at first and kept like the others; each lane keeps its own inside it
-    section(ui, b, false, Head::new("QUEUES", "Queues"), |_, _| {}, |ui, b| {
+    section(ui, b, false, Head::new("QUEUES", "Queues").tree(true), |_, _| {}, |ui, b| {
         for (i, l) in lanes(&r).iter().enumerate() {
             if i > 0 {
                 ui.add_space(LANE_GAP);

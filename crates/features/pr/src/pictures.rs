@@ -1,6 +1,8 @@
 //! `prw state pictures`: every PR's whole picture in one call. Each is kept as the latest; a check sends only Merged
 //! and Closed as moves, a draft's leaving Draft once it is ready, and the first state of a PR it sees for the first
 //! time; the rest is what the state takes now.
+use std::any::Any;
+
 use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_core::{door, keep};
@@ -75,6 +77,13 @@ pub fn open_keys(ctx: &Ctx) -> Result<Vec<String>, Failure> {
         .filter(|kept| table.state(&kept.state).is_some_and(|state| !state.end))
         .map(|kept| kept.key)
         .collect())
+}
+
+/// The pictures a check read, out of the slot its `Round` carries them in (`Ctx::round` puts them there). A slot that
+/// holds no pictures gives none.
+pub fn found(slot: &mut dyn Any) -> &mut [Picture] {
+    slot.downcast_mut::<Vec<Picture>>()
+        .map_or(&mut [], Vec::as_mut_slice)
 }
 
 fn settle(ctx: &mut Ctx, picture: &Picture) -> Result<Answer, Failure> {
@@ -156,4 +165,17 @@ fn first_sight(ctx: &mut Ctx, picture: &Picture) -> Result<Option<Answer>, Failu
         (PrEvent::SeenOpen, Pr::WaitsForGitHub)
     };
     PullRequest::first_seen(ctx, &picture.key, first, to).map(Some)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_slot_gives_the_pictures_it_holds_to_change_and_any_other_thing_gives_none() {
+        let mut read = vec![Picture::default()];
+        found(&mut read)[0].behind_main = true;
+        assert!(read[0].behind_main);
+        assert!(found(&mut ()).is_empty());
+    }
 }

@@ -7,13 +7,14 @@
 use std::collections::HashSet;
 use std::path::Path;
 
+use prw_core::check::Round;
 use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::{log, paths};
 use prw_errors::Report;
 use prw_pr::lockline;
-use prw_pr::picture::Picture;
+use prw_pr::pictures;
 use serde_json::Value;
 
 const GONE: &str = "the Stale-main guard left pr-watch";
@@ -214,13 +215,15 @@ fn tidy(repo: &Repo, number: u64) -> Result<bool, String> {
     Ok(waits)
 }
 
-/// The first check over `repos` (those read well): each repo not swept yet, every open PR of a teammate on which a
-/// review of yours stands is tidied; a repo is swept for good once none failed or waited.
-pub fn sweep(state_dir: &Path, repos: &[&Repo], found: &[Picture]) {
+/// Once the cards are written, over the repos the check read well: each repo not swept yet, every open PR of a
+/// teammate on which a review of yours stands is tidied; a repo is swept for good once none failed or waited.
+pub(crate) fn sweep(round: &mut Round) {
+    let (state_dir, repos) = (round.state_dir, round.read_well());
+    let found = pictures::found(round.found);
     let mut swept = done(state_dir);
     let before = swept.len();
-    let todo: Vec<&&Repo> = repos
-        .iter()
+    let todo: Vec<&Repo> = repos
+        .into_iter()
         .filter(|repo| !swept.contains(&repo.name))
         .collect();
     for repo in todo {

@@ -3,6 +3,7 @@
 //! worktree. Its words: `prw check-staged` (the fixes pushed like any fix) and `prw check-call` (your call).
 use std::path::Path;
 
+use prw_core::check::Round;
 use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
@@ -12,7 +13,7 @@ use prw_core::{keep, log};
 use prw_pr::done;
 use prw_pr::engine::{main_key, Ctx, MAIN_RED, RERUN};
 use prw_pr::picture::Picture;
-use prw_pr::pictures::open_keys;
+use prw_pr::pictures::{self, open_keys};
 use prw_pr::request::PullRequest;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
@@ -35,12 +36,16 @@ fn red(picture: &Picture) -> bool {
         && picture.checks.failing > 0
 }
 
-/// Before the check settles: for each base branch a PR of yours with a red required check is built on, whether the
-/// branch's own checks are red. Main's come from the check's own read of it (prw-mainred), any other base is read
-/// once; no answer leaves what was known.
-pub fn main(ctx: &mut Ctx, state_dir: &Path, pictures: &[Picture]) {
+/// Before the check settles the PRs it read: for each base branch a PR of yours with a red required check is built on,
+/// whether the branch's own checks are red. Main's come from the check's own read of it (prw-mainred), any other base
+/// is read once; no answer leaves what was known.
+pub(crate) fn main(round: &mut Round) {
+    let (state_dir, conn) = (round.state_dir, &mut *round.conn);
     let mut seen: Vec<String> = Vec::new();
-    for picture in pictures.iter().filter(|picture| red(picture)) {
+    for picture in pictures::found(round.found)
+        .iter()
+        .filter(|picture| red(picture))
+    {
         let name = main_key(&picture.key, &picture.base);
         let Some(repo) = repo_of(state_dir, &picture.key) else {
             continue;
@@ -50,14 +55,14 @@ pub fn main(ctx: &mut Ctx, state_dir: &Path, pictures: &[Picture]) {
         }
         seen.push(name.clone());
         let blocked = if picture.base == prw_mainred::BRANCH {
-            prw_mainred::red(ctx.conn, &repo.name)
+            prw_mainred::red(conn, &repo.name)
         } else {
             base_red(&repo, &picture.base, &name)
         };
         let kept = match blocked {
             None => continue,
-            Some(true) => keep::note_put(ctx.conn, MAIN_RED, &name, "1"),
-            Some(false) => keep::note_del(ctx.conn, MAIN_RED, &name),
+            Some(true) => keep::note_put(conn, MAIN_RED, &name, "1"),
+            Some(false) => keep::note_del(conn, MAIN_RED, &name),
         };
         if let Err(why) = kept {
             log::action(&why.line);

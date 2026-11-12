@@ -1,7 +1,7 @@
 // One session's world, read and written for real (it was runner/ts/sessionworld.mjs, with the waits of waitsworld.mjs, the
 // login probe of loginworld.mjs and the key of apikey.mjs): the lane's settings (settingsline.rs), the answer files in
-// sessions/, claude itself with its stream through `live` (cmds/livestream.rs, started as `node cli.mjs live <answer> <label>`
-// by this process, so the board's Watch still finds claude and live under one parent), what it cost (cmds/usage), the holds
+// sessions/, claude itself with its stream through `live` (cmds/livestream.rs, started as `prw-dev run live <answer> <label>`
+// by this process, so the board's Watch finds claude and live under one parent), what it cost (cmds/usage), the holds
 // (state/holds.json), the health check, state/login-failed, Antigravity's files, git in the session's folder. The queue.log
 // line, the lane's names and the work folders are the shipping's world's (ship/world.rs).
 //
@@ -347,7 +347,7 @@ impl World for Real {
     fn claude(&mut self, answer: &str, label: &str, args: &[String], bin: &str) {
         end_with_parent();
         let (err, pid) = (format!("{answer}.err"), format!("{answer}.pid"));
-        let mut live = self.ship.node_part(&["live", answer, label]);
+        let mut live = self.ship.own_part(&["live", answer, label]);
         live.stdin(Stdio::piped()).stderr(std::io::stdout()); // its errors on the tmux pane, as from bash
         let mut live = match live.spawn() {
             Ok(live) => live,

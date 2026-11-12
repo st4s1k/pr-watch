@@ -1,7 +1,8 @@
 // One runner session run for real (`prw-dev run session`, src/session/world.rs and cmd.rs) in a temp tools folder, with
-// stand-ins for claude and node first on PATH: its end file as JSON, claude's pid in its answer's .pid while it runs, its
-// stream through `node cli.mjs live` under the same parent (the stand-in hands it to the real `prw-dev run live`), its prompt
-// after the charter with the screen rule, its environment, its files and its line in queue.log. A wrong call says its usage;
+// stand-ins for claude first on PATH and for the program in the tools folder: its end file as JSON, claude's pid in its
+// answer's .pid while it runs, its stream through `prw-dev run live` under the same parent (the stand-in hands it to the
+// real program), its prompt after the charter with the screen rule,
+// its environment, its files and its line in queue.log. A wrong call says its usage;
 // a session whose loop is gone starts nothing; one on the API credit gets its key (a stand-in for the keychain) and says so;
 // Antigravity refusing rests each pool, tells the dev chat and goes on as Claude. Never the live folder, a real claude, a real
 // agy or the keychain. What a session left running in its folder is ended. Ported from runner/ts/tests/sessionreal.test.mjs,
@@ -30,11 +31,10 @@ echo '{"type":"result","result":"READY - build","session_id":"s1"}'
 echo "a warning" >&2
 "#;
 
-/// A stand-in for node: it says it runs .ts files, keeps its words in $OUT, and hands `cli.mjs live` to the real program
-const NODE: &str = r#"#!/bin/sh
-if [ "$1" = -p ]; then echo strip; exit 0; fi
-printf '%s\n' "$@" > "$OUT/node"
-exec "$PRW_DEV" run live "$4" "$5"
+/// A stand-in for the tools folder's own program: it keeps its words in $OUT and hands them to the real program
+const OWN: &str = r#"#!/bin/sh
+printf '%s\n' "$@" > "$OUT/own-words"
+exec "$PRW_DEV" "$@"
 "#;
 
 /// A stand-in for the keychain: $KEYCHAIN is the key it gives, none when empty
@@ -80,7 +80,8 @@ fn home(name: &str) -> Home {
     let now = jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string();
     fs::write(h.tools.join("state/health.json"), format!(r#"{{"green":true,"at":"{now}","failing":[],"red_since":null}}"#)).unwrap();
     program(&h.top.join("bin/claude"), CLAUDE);
-    program(&h.top.join("bin/node"), NODE);
+    fs::create_dir_all(h.tools.join("board-window/target/release")).unwrap();
+    program(&h.tools.join("board-window/target/release/prw-dev"), OWN);
     program(&h.top.join("bin/security"), SECURITY);
     program(&h.top.join("bin/agy"), AGY);
     let record = serde_json::json!({"pid": std::process::id(), "name": "a-topic", "cwd": h.repo, "messagingSocketPath": "/t/dev.sock", "updatedAt": 1});
@@ -143,7 +144,7 @@ fn a_session_writes_its_end_its_pid_and_its_files() {
     assert!(args.contains(&format!("'{}/run-queue.sh' screenguard", h.tools.display())), "{args}");
     assert_eq!(h.out("cwd").trim(), repo);
     assert_eq!((h.out("pid"), h.out("own").is_empty()), (h.out("own"), false)); // Pause and Stop end it by that pid
-    assert_eq!(h.out("node"), format!("--no-warnings\n{}/runner/ts/cli.mjs\nlive\n{answer}\nbuild\n", h.tools.display()));
+    assert_eq!(h.out("own-words"), format!("run\nlive\n{answer}\nbuild\n"));
     assert_eq!(h.out("env"), "who=the runner fold=1 incremental=0 tools=none held=none key=none\n"); // a loop's own: no tools folder, no lock, no key
 
     // its files: the answer and its session id by live, how and where it ran, its stderr; the pid file gone after

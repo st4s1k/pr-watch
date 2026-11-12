@@ -41,9 +41,6 @@ pub(crate) fn key_of(tmux: &str) -> &'static str {
 
 /// A runner's tmux command; `first`: a built commit the runner ships first (the watchdog's restart of a lane whose ship hung)
 pub(crate) fn runner_command(t: &str, name: &str, first: &str) -> String {
-    if name == TOOLS {
-        return format!("LANE=tools {NICE} {t}/runner/tools-runner.sh loop");
-    }
     if name == REFACTOR2 {
         return format!("LANE=refactor BUILDER=2 FIRST={first} {NICE} {t}/run-queue.sh loop"); // the Refactor lane's second builder
     }

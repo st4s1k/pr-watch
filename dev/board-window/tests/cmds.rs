@@ -254,10 +254,9 @@ fn a_press_runs_a_moved_command_with_no_shell() {
 }
 
 #[test]
-fn the_door_refuses_a_handed_back_command() {
+fn an_unknown_name_is_refused_with_no_shell() {
     let out = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
         .args(["run", "nope"])
-        .env("PRW_DEV_RUN", "1")
         .env("PR_WATCH_TOOLS", tools("door"))
         .output()
         .unwrap();

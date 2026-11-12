@@ -1,8 +1,8 @@
 // The dev tools' commands, in Rust: what a press of the devboard runs in the window's own process (run.rs's Shell tries `run`
-// first), and what `prw-dev run <command>` runs for run-queue.sh, which forwards these names here so hooks and runners
-// change nothing. Each command is the twin of the node tool it replaced and writes the same files under the same locks
-// (runner/ts/records.mjs and the others the runners still use). The tools' own new Rust commands live here too (overlap).
-// `side-by-side` (the pictures, pictures/) is here too. `progress`, `health-check`, `tools-flight` and `live` are here too: node hands their words to this program (runner/ts/rusttool.mjs).
+// first), and what `prw-dev run <command>` runs for run-queue.sh, which hands every command here. Each command
+// is the twin of the node tool it replaced and writes the same files under the same locks. The tools' own new Rust commands
+// live here too (overlap).
+// `side-by-side` (the pictures, pictures/) is here too, with `progress`, `health-check`, `tools-flight` and `live`.
 // `queuedir` (queuedir.rs) runs here whole: the moves, the verbs that make an item from text, and sync. `queue-add` (queueadd.rs),
 // `unpark` (unpark.rs) and `inbox-take` (inboxtake.rs) run here whole too, with the fold question (`queue-propose`, queuepropose.rs).
 // `groom` (groom.rs, its session groomrun.rs) and `docsweep` (docsweep/) run here whole (part 6, the seventh slice). The runners' switches (control/: pause, resume, pause-at, status, start-<runner>, stop-<runner>, start-tests,
@@ -19,7 +19,7 @@
 // `tests` (testsjob/, the third slice) is the tests job: each release tested beside the builds, then the bundled files' and SonarQube's looks.
 // `errors` (errors/, the fourth slice) is the errors loop, and `errorwatch` one call of the error watch: the triage session's, and the devboard's Clear in the window's own process.
 // `watch` (watchdog/, the fifth slice) is the watchdog: every lane's trouble gets a doctor session, and the daily jobs start by its clock.
-// Any other command is run-queue.sh's, which node runs.
+// Any other name is refused: no shell and no node behind this door.
 pub mod buildcost;
 pub mod devsetup;
 pub mod docsweep;
@@ -65,7 +65,6 @@ pub mod usage;
 
 use crate::control;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// Each moved command: its name, its arguments and what it does (the words of `prw-dev run help`)
 const HELP: &[(&str, &str, &str)] = &[
@@ -158,11 +157,6 @@ const HELP: &[(&str, &str, &str)] = &[
     ("queuedir", "<ensure|sync|done|fold|drop|remove|replace|replace-part|drop-part|park|parkinbox|retry|pin|unpark|later|move|queue-it> ...", "the queue folder by hand and for the runner, one commit on branch queue pushed at once: ensure (the worktree there), sync (files written by hand committed, the branch pulled and pushed), done <lane> <name> <sha>, fold <lane> <size> <title> <id> <id>..., drop <lane> <name> <why>, remove <lane> <name> <word>, replace <lane> <name> <file> [sha], replace-part <lane> <name> <part> <file>, drop-part <lane> <name> <part> <why>, park|retry|pin|later <lane> <name> <why>, parkinbox <title> <why>, unpark|queue-it <lane> <name>, move <lane> <name> <to lane>. Exit 0 when the change is on origin, 1 when refused or not pushed; a wrong call says each form."),
 ];
 
-/// Whether `name` is a moved command
-pub fn moved(name: &str) -> bool {
-    HELP.iter().any(|(n, _, _)| *n == name)
-}
-
 /// Runs a moved command with the words after run-queue.sh; none when the command is not one of the moved ones.
 /// `board`: the press came from the devboard (queue.log then says "by you, on the board")
 pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, String>> {
@@ -213,8 +207,8 @@ fn tools_folder() -> Option<PathBuf> {
     std::env::var_os("PR_WATCH_TOOLS").map(PathBuf::from).or_else(|| std::env::current_exe().ok().and_then(|e| crate::bundle::tools_of(&e)))
 }
 
-/// `prw-dev run <command> <args>`: a moved command runs here; any other is run-queue.sh's (PRW_DEV_RUN set, so a command
-/// handed back is refused, not looped). The exit status: 0 done, 2 a wrong call, 1 failed
+/// `prw-dev run <command> <args>`: every command runs here; a name that is none is refused, with no shell started. The exit
+/// status: 0 done, 2 a wrong call, 1 failed
 pub fn main(args: &[String]) -> i32 {
     let Some(name) = args.first() else {
         println!("{}", HELP.iter().map(block).collect::<Vec<_>>().join("\n"));
@@ -224,11 +218,6 @@ pub fn main(args: &[String]) -> i32 {
         let shown: Vec<String> = HELP.iter().filter(|(n, _, _)| name == "help" || n == name).map(block).collect();
         println!("{}", shown.join("\n"));
         return 0;
-    }
-    let handed_back = std::env::var_os("PRW_DEV_RUN").is_some_and(|v| !v.is_empty());
-    if !moved(name) && handed_back {
-        eprintln!("prw-dev run: no command {name}");
-        return 2;
     }
     if name == "screenguard" {
         return screenguard::main(); // a hook on every Bash call: it needs no tools folder
@@ -296,8 +285,8 @@ pub fn main(args: &[String]) -> i32 {
             if why.starts_with("usage:") || why.starts_with(usage::gate::WAITS) { 2 } else { 1 } // a build that waits is 2 too
         }
         None => {
-            let code = Command::new("bash").arg(tools.join("run-queue.sh")).args(args).env("PRW_DEV_RUN", "1").status();
-            code.map_or(1, |s| s.code().unwrap_or(1))
+            eprintln!("prw-dev run: no command {name}");
+            2
         }
     }
 }

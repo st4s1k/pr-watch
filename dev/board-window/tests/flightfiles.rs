@@ -83,7 +83,7 @@ fn an_item_checked_by_its_own_full_suite_or_a_rerun_shows_that_in_its_check() {
     // a rerun of the failed tests alone, while the item's ship checks
     let item = the_item(&w, CHANGELOG);
     let rerun = Suite::start(&w.test, "/bin/bash tests/run.sh test_a.B.c test_a.B.d", 125);
-    w.table = ps_lines(&format!("{LOOPS}  210   200     0:10 node /x/cli.mjs ship {item}\n"));
+    w.table = ps_lines(&format!("{LOOPS}  210   200     0:10 /x/board-window/target/release/prw-dev run ship {item}\n"));
     w.table.push(rerun.1.clone());
     let parsed = format!("10:29   {} parses", &item[..7]);
     let f = item_of(&w.flights(&[parsed.as_str()]), "queue");
@@ -101,7 +101,7 @@ fn quiet_build(w: &Lanes, live: Option<&str>) -> (prw_dev::reader::sessions::Ses
         w.t.file(&format!("sessions/{name}.live"), lines);
     }
     let table = ps_lines(&format!(
-        "{LOOPS}  101   200  5:30:00 bash\n  102   101  5:30:00 node --no-warnings /t/runner/ts/cli.mjs live {} build\n  103   101  5:30:00 claude -p go\n",
+        "{LOOPS}  101   200  5:30:00 bash\n  102   101  5:30:00 /t/board-window/target/release/prw-dev run live {} build\n  103   101  5:30:00 claude -p go\n",
         answer.display()
     ));
     let models = [ModelRow { alias: "sonnet".into(), version: "Sonnet 5.5".into(), line: String::new() }];

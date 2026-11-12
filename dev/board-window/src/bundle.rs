@@ -25,6 +25,14 @@ const TYPES: &[(IconType, u32)] = &[
     (IconType::RGBA32_512x512_2x, 1024),
 ];
 
+/// Where the built program is, from the tools folder: every part it starts of its own, and every reader that finds one in ps
+pub const PROGRAM: &str = "board-window/target/release/prw-dev";
+
+/// The built program of that tools folder
+pub fn program_of(tools: &Path) -> PathBuf {
+    tools.join(PROGRAM)
+}
+
 /// The tools folder of a program at <tools>/board-window/target/release/prw-dev (a link is followed); none if not
 pub fn tools_of(exe: &Path) -> Option<PathBuf> {
     let real = fs::canonicalize(exe).ok()?;
@@ -92,8 +100,7 @@ pub fn make(tools: &Path, apps: &Path) -> Result<PathBuf, String> {
     }
     fs::write(app.join("Contents/Info.plist"), plist()).map_err(|e| e.to_string())?;
     fs::write(res.join("devboard.icns"), icns()?).map_err(|e| e.to_string())?;
-    let program = tools.join("board-window/target/release/prw-dev");
-    std::os::unix::fs::symlink(program, macos.join("prw-dev")).map_err(|e| e.to_string())?;
+    std::os::unix::fs::symlink(program_of(tools), macos.join("prw-dev")).map_err(|e| e.to_string())?;
     Ok(app)
 }
 

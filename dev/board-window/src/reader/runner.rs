@@ -66,7 +66,7 @@ const ROWS: [Row; 6] = [
     Row { key: "queue", tmux: "pr-watch-queue", alive: r"^[^ ]*bash [^ ]*run-queue\.sh (loop|push|ship|fix)( |$)", idle: None, empty: "" },
     Row { key: "bugs", tmux: "pr-watch-bugs", alive: r"run-queue\.sh loop", idle: Some(".bugs-idle"), empty: "no bugs queued" },
     Row { key: "testfix", tmux: "pr-watch-testfix", alive: r"run-queue\.sh loop", idle: Some(".testfix-idle"), empty: "no tests queued" },
-    Row { key: "tools", tmux: "pr-watch-tools-runner", alive: r"tools-runner\.sh loop", idle: Some(".tools-idle"), empty: "" },
+    Row { key: "tools", tmux: "pr-watch-tools-runner", alive: r"run-queue\.sh loop", idle: Some(".tools-idle"), empty: "" },
     Row { key: "refactor", tmux: "pr-watch-refactor", alive: r"run-queue\.sh loop", idle: Some(".refactor-idle"), empty: "no Refactor items queued" },
     Row { key: "refactor2", tmux: "pr-watch-refactor-2", alive: r"run-queue\.sh loop", idle: None, empty: "no Refactor items queued" },
 ];
@@ -92,13 +92,12 @@ struct World<'a> {
     now: Timestamp,
 }
 
-/// Whether the runner's loop runs. A tools runner's loop is anywhere; a lane's runner's under its own tmux tree; the
-/// feature runner's under none of the bug, tests or Refactor runners' (a push or ship by hand counts)
+/// Whether the runner's loop runs: a lane's runner's under its own tmux tree; the feature runner's under none of the bug,
+/// tests, tools or Refactor runners' (a push or ship by hand counts)
 fn alive(w: &World, i: usize) -> bool {
     let found = Regex::new(ROWS[i].alive).expect("a fixed pattern");
     let mine = |pid: &str| match i {
-        0 => ![1, 2, 4, 5].iter().any(|t| w.trees[*t].contains(pid)),
-        3 => true,
+        0 => ![1, 2, 3, 4, 5].iter().any(|t| w.trees[*t].contains(pid)),
         _ => w.trees[i].contains(pid),
     };
     w.table.iter().any(|p| found.is_match(&p.command) && mine(&p.pid))

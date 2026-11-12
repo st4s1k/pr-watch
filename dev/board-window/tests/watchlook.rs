@@ -146,15 +146,15 @@ fn a_release_doctors_commit_is_pushed_before_any_new_cut() {
     assert!(w.said.contains(&"watchdog: the runner release v1.80.0 failed: picture fixed; the doctor's 69faa91 pushed, cut again".to_string()));
 }
 
-/// The bug runner shipping 3cf1224 since 4 h, its parse check silent: its ship's node under its tmux pane
+/// The bug runner shipping 3cf1224 since 4 h, its parse check silent: its ship's process under its tmux pane
 fn hung() -> Made {
     let mut w = world();
     w.alive(&["pr-watch-tests", "pr-watch-bugs"]);
     w.pane("pr-watch-bugs", "100");
     w.procs = vec![
         proc("100", "1", 600, "bash /t/run-queue.sh loop"),
-        proc("101", "100", 600, "node /t/runner/ts/cli.mjs loop"),
-        proc("102", "101", 240, "node --no-warnings /t/runner/ts/cli.mjs ship 3cf1224abcdef /x/answer Fix x"),
+        proc("101", "100", 600, "/t/board-window/target/release/prw-dev run loop"),
+        proc("102", "101", 240, "/t/board-window/target/release/prw-dev run ship 3cf1224abcdef /x/answer Fix x"),
     ];
     w.log = vec![
         ago(600, "[bugs] start: Old bug."),
@@ -183,7 +183,7 @@ fn a_check_at_4_h_is_stuck_and_one_doctor_ends_its_hung_process() {
     assert!(look_once(&mut w));
     assert_eq!(w.tasks, ["doctor"]);
     assert!(w.prompts[0].contains("the bug runner's Check is stuck: it runs 4 h awake (usually under 1 min)"));
-    assert!(w.prompts[0].contains("102 · 240 min · node --no-warnings /t/runner/ts/cli.mjs ship 3cf1224abcdef"));
+    assert!(w.prompts[0].contains("102 · 240 min · /t/board-window/target/release/prw-dev run ship 3cf1224abcdef"));
     assert_eq!(
         w.said,
         [
@@ -238,7 +238,7 @@ fn a_fourth_hang_in_12_h_is_left_for_the_maintainer_said_once() {
 #[test]
 fn a_release_within_its_usual_time_is_not_stuck() {
     let mut w = hung();
-    w.procs[2] = proc("102", "101", 5, "node /t/runner/ts/cli.mjs ship 3cf1224abcdef");
+    w.procs[2] = proc("102", "101", 5, "/t/board-window/target/release/prw-dev run ship 3cf1224abcdef");
     w.log.extend([ago(4, "[bugs]   3cf1224 parses"), ago(2, "[bugs]   pushed 3cf1224 to main")]);
     assert!(!look_once(&mut w));
     assert!(w.tasks.is_empty() && w.said.is_empty());
@@ -301,8 +301,8 @@ fn a_ship_waiting_for_the_other_runners_turn_at_the_ship_lock_is_not_stuck_and_o
     let pushing = || {
         let mut w = hung();
         w.pane("pr-watch-queue", "700");
-        w.procs[2] = proc("102", "101", 60, "node /t/runner/ts/cli.mjs ship 3cf1224abcdef");
-        w.procs.extend([proc("700", "1", 600, "bash /t/run-queue.sh loop"), proc("777", "700", 60, "node /t/runner/ts/cli.mjs ship abc7777")]);
+        w.procs[2] = proc("102", "101", 60, "/t/board-window/target/release/prw-dev run ship 3cf1224abcdef");
+        w.procs.extend([proc("700", "1", 600, "bash /t/run-queue.sh loop"), proc("777", "700", 60, "/t/board-window/target/release/prw-dev run ship abc7777")]);
         w.log.extend([ago(59, "[bugs]   3cf1224 parses"), ago(1, "  abc7777 parses")]); // the feature runner pushes
         w
     };
@@ -335,7 +335,7 @@ fn a_ship_waiting_in_line_for_the_other_runners_cargo_tests_is_not_stuck() {
 fn the_same_commit_hanging_again_in_a_new_ship_gets_a_doctor_again() {
     let mut w = Made { results: [doc("READY - doctor · ended it").then(gone), doc("READY - doctor · ended it again")].into(), ..hung() };
     look_once(&mut w);
-    w.procs.push(proc("103", "101", 240, "node --no-warnings /t/runner/ts/cli.mjs ship 3cf1224abcdef /x/answer Fix x"));
+    w.procs.push(proc("103", "101", 240, "/t/board-window/target/release/prw-dev run ship 3cf1224abcdef /x/answer Fix x"));
     let pids = w.file(".watchdog-pids") + "103 0\n"; // a process seen long ago: a new one in a Check is life now
     w.set(".watchdog-pids", &pids);
     look_once(&mut w);
@@ -438,8 +438,8 @@ fn building(minutes: i64) -> Made {
     w.pane("pr-watch-queue", "100");
     w.procs = vec![
         proc("100", "1", 600, "bash /t/run-queue.sh loop"),
-        proc("101", "100", 600, "node /t/runner/ts/cli.mjs loop"),
-        proc("102", "101", minutes as u64, "node --no-warnings /t/runner/ts/cli.mjs live /t/sessions/1-build.txt build"),
+        proc("101", "100", 600, "/t/board-window/target/release/prw-dev run loop"),
+        proc("102", "101", minutes as u64, "/t/board-window/target/release/prw-dev run live /t/sessions/1-build.txt build"),
         proc("103", "101", minutes as u64, "claude -p # Who does what"),
     ];
     w.log = vec![ago(400, "start: A."), ago(394, "  build session: READY abc1234 A."), ago(minutes, "start: B.")];

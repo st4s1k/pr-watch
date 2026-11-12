@@ -5,7 +5,7 @@
 // (testsjob/bugs.rs), queued in this process.
 use super::cargo::{run_cargo, rust_root, Run};
 use super::syntax::Parsed;
-use super::world::{give_up, runner_named, Real};
+use super::world::{give_up, Real};
 use super::{leftovers, mark, short, Commit, SessionEnd, ShipWorld, World, MAIN};
 use crate::cmds::{files, targetsweep, testsweep};
 use crate::control::stopworld::keep_work;
@@ -224,16 +224,13 @@ impl ShipWorld for Real {
     fn fix_session(&mut self, prompt: &str, retry: bool, sha: &str, title: &str, seen: Option<&str>) -> SessionEnd {
         let dir = temp_dir("pr-watch-fix");
         let (end, over) = (dir.join("end.json"), dir.join("over"));
-        let mut part = Command::new(self.q.tools.join("board-window/target/release/prw-dev"));
-        part.args(["run", "session", "fix"]).arg(&self.q.repo).arg(&end).arg(filled(self, prompt));
+        let mut part = self.own_part(&["session", "fix"]);
+        part.arg(&self.q.repo).arg(&end).arg(filled(self, prompt));
         part.args(retry.then_some("--retry")).arg("--over").arg(&over);
         if !self.answer.is_empty() {
             part.args(["--started", &self.answer]);
         }
-        part.env("PR_WATCH_TOOLS", &self.q.tools).env("PRW_SESSION_LOOP", std::process::id().to_string()); // it ends itself once this ship is gone
-        if runner_named() {
-            part.env_remove("QUEUE_BY"); // a session is no runner: this ship's name in the queue's lines does not reach it
-        }
+        part.env("PRW_SESSION_LOOP", std::process::id().to_string()); // it ends itself once this ship is gone
         let look = |w: &mut Real| {
             if !over.exists() && mark::item_ended(w, sha, title, seen).is_some() {
                 let _ = fs::write(&over, "");

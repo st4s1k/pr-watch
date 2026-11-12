@@ -11,8 +11,8 @@ use super::rebase;
 use super::rebaseworld::Clash;
 use super::release::{keep_failed, ships};
 use super::{short, Lane, World, MAIN};
+use crate::bundle::program_of;
 use crate::cmds::{files, lanemark, queuedir};
-use crate::node;
 use crate::queue::git::Ran;
 use crate::queue::pair::{md_of, read_item, rel_of};
 use crate::queue::text::{slug_of, text_of};
@@ -241,11 +241,11 @@ impl Real {
         Some(text_of(&item, &md_of(&self.q.root, &item)))
     }
 
-    /// One of node's parts (`cli.mjs <words>`), in this tools folder. A session it starts is no runner: the `QUEUE_BY` this
-    /// command set for its own queue moves does not reach it
-    pub(crate) fn node_part(&self, words: &[&str]) -> Command {
-        let mut part = Command::new(node::find().unwrap_or_else(|| "node".into()));
-        part.arg("--no-warnings").arg(self.q.tools.join("runner/ts/cli.mjs")).args(words).env("PR_WATCH_TOOLS", &self.q.tools);
+    /// One part of this program (`prw-dev run <words>`), a process of its own in this tools folder. A session it starts is no
+    /// runner: the `QUEUE_BY` this command set for its own queue moves does not reach it
+    pub(crate) fn own_part(&self, words: &[&str]) -> Command {
+        let mut part = Command::new(program_of(&self.q.tools));
+        part.arg("run").args(words).env("PR_WATCH_TOOLS", &self.q.tools);
         if runner_named() {
             part.env_remove("QUEUE_BY");
         }
@@ -513,6 +513,27 @@ mod tests {
         assert!(runner_named(), "the ship's own queue moves after the replay are the runner's again");
         std::env::set_var("QUEUE_BY", "the groom"); // another's name is not ours to take off
         assert_eq!(as_no_runner(|| std::env::var("QUEUE_BY").ok()).as_deref(), Some("the groom"));
+    }
+
+    /// A part's command line, as ps shows it
+    fn line_of(part: &Command) -> String {
+        let words: Vec<String> = part.get_args().map(|word| word.to_string_lossy().to_string()).collect();
+        format!("{} {}", part.get_program().to_string_lossy(), words.join(" "))
+    }
+
+    #[test]
+    fn the_readers_find_the_parts_this_program_starts_of_its_own() {
+        use crate::reader::procs::{sessions_in, ship_run, Proc};
+        let w = Real::on(Queue::at(Path::new("/t/dev")), Lane::of("", "", "", "")); // a made-up folder: nothing is read there
+        let proc = |pid: &str, words: &[&str]| Proc { pid: pid.into(), ppid: "1".into(), secs: 60, command: line_of(&w.own_part(words)) };
+        let table = vec![proc("7", &["ship", "abc1234def", "/x/answer", "A title"]), proc("8", &["live", "/t/dev/sessions/1-doctor.txt", "doctor"])];
+        let pids = table.iter().map(|p| p.pid.clone()).collect();
+        assert_eq!(ship_run(&table, &pids), Some(("abc1234def".to_string(), 60, "7".to_string())), "the board's ship");
+        assert_eq!(sessions_in(&table, &pids), [("/t/dev/sessions/1-doctor.txt".to_string(), "doctor".to_string())], "the session's live");
+        let life = crate::watchdog::look::life_files(&table, &pids); // the watchdog's ship, in this tools folder
+        assert!(life.contains(&"/t/dev/sessions/tests-abc1234.log".to_string()), "{life:?}");
+        let doctor = Regex::new(&crate::control::restart::doctor_pattern(Path::new("/t/dev"))).unwrap(); // the restart's look for a doctor
+        assert!(doctor.is_match(&table[1].command), "{}", table[1].command);
     }
 
     #[test]

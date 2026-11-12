@@ -2,7 +2,7 @@
 // per step on the screen, in state/live.log and in <answer file>.live; its session id (conversation id) in <answer file>.sid,
 // the model, effort and key source of Claude's init event in .model, .effort and .apikeysource, Antigravity's tokens so far
 // in .tokens (the total at the end), and its final answer in <answer file>. session/world.rs runs it beside claude
-// as `node cli.mjs live <answer> <label>`, the command line the board and the watchdog find a runner session by (reader/procs).
+// as `prw-dev run live <answer> <label>`, the command line the board and the watchdog find a runner session by (reader/procs).
 //
 //   00:31 read   WORK.md
 //   00:32 run    TEST_JOBS=4 tests/run.sh test_sessions

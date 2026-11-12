@@ -242,7 +242,7 @@ fn start_one_starts_that_runner_alone_with_its_stop_gone() {
     lab.run(&["start-bugs"]);
     assert_eq!(lab.calls().len(), 1, "a runner that runs is not started twice");
     lab.run(&["start-tools"]);
-    assert_eq!(lab.calls()[1], format!("start pr-watch-tools-runner LANE=tools nice -n 10 caffeinate -i {t}/runner/tools-runner.sh loop"));
+    assert_eq!(lab.calls()[1], format!("start pr-watch-tools-runner LANE=tools FIRST= nice -n 10 caffeinate -i {t}/run-queue.sh loop"));
     let log = lab.log();
     assert!(log.contains("[bugs] started: the bug runner runs, by Claude, from the command line"), "{log}");
     assert!(!log.contains(" start: "), "{log}");
@@ -409,7 +409,7 @@ fn start_starts_each_loop_that_does_not_run_in_order() {
         format!("start pr-watch-tests {NICE} {t}/run-queue.sh tests"),
         format!("start pr-watch-bugs LANE=bugs FIRST= {NICE} {t}/run-queue.sh loop"),
         format!("start pr-watch-testfix LANE=testfix FIRST= {NICE} {t}/run-queue.sh loop"),
-        format!("start pr-watch-tools-runner LANE=tools {NICE} {t}/runner/tools-runner.sh loop"),
+        format!("start pr-watch-tools-runner LANE=tools FIRST= {NICE} {t}/run-queue.sh loop"),
         format!("start pr-watch-refactor LANE=refactor FIRST= {NICE} {t}/run-queue.sh loop"),
         format!("start pr-watch-refactor-2 LANE=refactor BUILDER=2 FIRST= {NICE} {t}/run-queue.sh loop"),
         format!("start pr-watch-queue FIRST=abc1234 {NICE} {t}/run-queue.sh loop"),
@@ -559,7 +559,7 @@ fn restart_starts_the_loops_again_never_one_gone_or_turned_off() {
     doctor.running.set(true); // its doctor works now: it starts again by itself once it sees its code changed
     doctor.run(&["restart"]);
     assert!(!doctor.calls().contains(&"kill pr-watch-watchdog".to_string()), "{:?}", doctor.calls());
-    assert_eq!(*doctor.looked.borrow(), vec![format!("{}/runner/ts/cli.mjs live [^ ]*-doctor.txt doctor", doctor.t.display())]);
+    assert_eq!(*doctor.looked.borrow(), vec![format!("{}/board-window/target/release/prw-dev run live [^ ]*-doctor.txt doctor", doctor.t.display())]);
     let old = Lab::new("loops-old-off", &["pr-watch-bugs", "pr-watch-watchdog"]);
     old.put(".off-pr-watch-watchdog", ""); // the old files that said a loop is off still count
     old.put(".off-pr-watch-tests", "");

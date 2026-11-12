@@ -1,6 +1,6 @@
-// The one order of every list (the maintainer, 2026-10-07: "you can even groom the queue"): the groom's sort
-// (runner/ts/tools/groom.mjs), the place queue-add gives a new item, the runner's pick from a queue folder
-// (runner/ts/queuedir.ts) and the board's list all use it.
+// The one order of every list (the maintainer, 2026-10-07: "you can even groom the queue"): the board's list uses this
+// file (queuefolder.ts). The groom's sort, the place queue-add gives a new item and the runner's pick use its Rust twin
+// (board-window/src/reader/order.rs): a change goes in both.
 // The order of a list's items: an item Pinned first at the top, in the order they came; one Pinned (right) after
 // "<title>" right after that item (where it is, when that item is not in the list); another Pinned item, and one with
 // no *(size · kind)* tag, where it is; one Placed last (or Pinned last) at the bottom, after every other item, in the

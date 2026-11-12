@@ -35,7 +35,7 @@ export type Lane = {
 
 // The runners that pause on their own (the maintainer, 2026-10-09: "I wish I could choose which runners to leave going
 // overnight"): the feature runner, the bug runner, the tests runner, the tools runner, the Refactor runner; state/PAUSED pauses them all. Each pauses before
-// an item too (pause here: pauseat.ts)
+// an item too (pause here: `pause_here` in board-window/src/loops/pass.rs)
 export const RUNNER_PAUSES = RUNNERS.map((r) => r.state)
 // And the tests job (the maintainer, 2026-10-15: "I want to be able to pause the test job, full suite on each release,
 // I assume it may load the mac"): its suite ends at its Pause; state/PAUSED only holds its next one

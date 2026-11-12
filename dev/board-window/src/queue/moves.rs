@@ -13,7 +13,7 @@ use std::fs;
 use std::sync::LazyLock;
 
 /// A why that says the item shipped, is done, passes on main, lives on in another one or was brought back: the item leaves
-/// outright, git on `queue` keeps its text (queuedir.ts's REPLACED)
+/// outright, git on `queue` keeps its text (it was queuedir.ts's REPLACED)
 static REPLACED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)queued in the same commit|merged in the|merged into|folded into|move-out items dropped|re-planned|^unparked\b|passes on main|passes in|done, no session|^done\b|^fixed\b|\bbuilt (?:as|in [0-9a-f])\b|^built\b|(?<!drops a |\(|never |not )\bshipped\b|^in [0-9a-f]{7,40}\b")
         .expect("a fixed pattern")
@@ -72,7 +72,7 @@ impl Queue {
     }
 
     /// The names of the lane's queued items whose whole title is `title` (its full stop or not), never one that only starts so
-    /// (twin of `exactNames` in queuedir.ts)
+    /// (it was `exactNames` in queuedir.ts)
     pub fn exact(&self, lane: &str, title: &str) -> Vec<String> {
         let want = no_dots(title);
         self.items_in("queued", lane).into_iter().filter(|f| no_dots(&f.title) == want).map(|f| f.name).collect()
@@ -263,7 +263,7 @@ impl Queue {
     }
 
     /// The shas the queue branch names for the lane's item titled `title` (its "done: <title> (<sha>)" commits); none when it never
-    /// went to done/ (twin of `shippedShas` in runner/ts/queuedir.mjs)
+    /// went to done/ (it was `shippedShas` in runner/ts/queuedir.mjs)
     pub fn shipped_shas(&self, lane: &str, title: &str) -> Vec<String> {
         let log = self.git(&["log", "--format=%s", "--", lane, &format!("done/{lane}")]).stdout;
         let done = |subject: &str| {

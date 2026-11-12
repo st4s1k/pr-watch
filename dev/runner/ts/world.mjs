@@ -106,15 +106,6 @@ export const macSlept = (state) => {
 export const darkWake = () =>
   darkIn(spawnSync('/usr/bin/pmset', ['-g', 'systemstate'], { encoding: 'utf8' }).stdout ?? '')
 
-const runPython = (args, err) => {
-  const ran = spawnSync('/usr/bin/python3', args, { encoding: 'utf8', stdio: ['inherit', 'pipe', err] })
-  return { ok: ran.status === 0, out: chop(ran.stdout ?? '', '\n') }
-}
-
-// A Python part of the runner run: its exit status and what it printed; its errors go to the tmux pane, as from bash
-// (node's own stderr is ts's to read)
-export const python = (...args) => runPython(args, 1)
-
 // run(<log's file descriptor>), the log open for adding: a command's errors in queue.log, as bash's 2>>"$LOG"
 function intoLog(log, run) {
   const fd = openSync(log, 'a')
@@ -125,9 +116,6 @@ function intoLog(log, run) {
   }
 }
 
-// The same Python run, its errors in queue.log
-export const pythonLogged = (log, ...args) => intoLog(log, (fd) => runPython(args, fd))
-
 const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url))
 const runTool = (name, args, err) => {
   const ran = spawnSync(process.execPath, ['--no-warnings', CLI, name, ...args],
@@ -137,7 +125,8 @@ const runTool = (name, args, err) => {
 }
 
 // One of the dev side's tools run (runner/ts/tools/<name>.mjs, as run-queue.sh <name> runs it), in a node of its own:
-// its exit status and what it printed; its errors go to the tmux pane, as python()'s
+// its exit status and what it printed; its errors go to the tmux pane, as from bash
+// (node's own stderr is ts's to read)
 export const tool = (name, ...args) => runTool(name, args, 1)
 
 // The same tool run, its errors in queue.log
@@ -148,47 +137,12 @@ export const targetSweep = (log, verb, folder) => toolLogged(log, 'target-sweep'
 // test-sweep at a run's end in a build folder: what its dead test processes left in the temp folder goes
 export const testSweep = (log, folder) => toolLogged(log, 'test-sweep', folder)
 
-// <cmd> <args>, both what it prints and its errors into <log>, written afresh: what spawnSync said (its error: it did
-// not start)
-export function runInto(log, cmd, args, how, flag = 'w') {
-  mkdirSync(dirname(log), { recursive: true })
-  const fd = openSync(log, flag)
-  try {
-    return spawnSync(cmd, args, { ...how, stdio: ['ignore', fd, fd] })
-  } finally {
-    closeSync(fd)
-  }
-}
-
-// The old Python app's tests went with it ("The Python goes", 2026-11-06): a run of them is a pass with no test, in the
-// words the readers know
-export function noPythonTests(log) {
-  writeFileSync(log, 'tests/run.sh is gone with the old Python app: no Python test runs.\nRan 0 tests in 0.0s\n\nOK\nALL CHECKS PASSED (Ran 0 tests in 0.0s OK)\n')
-  return { status: 0 }
-}
-
-// PR Watch's tests/run.sh <tests> in <folder>, what it prints into <log> (written afresh), with <extra> in its
-// environment: what spawnSync said; one that did not start says why in the log
-export function runTests(log, folder, tests, extra = {}) {
-  if (!existsSync(join(folder, 'tests', 'run.sh'))) return noPythonTests(log)
-  const ran = runInto(log, 'tests/run.sh', tests, { cwd: folder, env: ownEnv(extra) })
-  if (ran.error) appendFileSync(log, `tests/run.sh: ${ran.error.message}\n`)
-  return ran
-}
-
 const SSH_NOISE = /post-quantum|store now|upgraded/   // the SSH warnings git passes on
 
 const GIT = { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }
 
 // git -C <folder> <args>: what it printed, kept (a file's whole text too)
 export const git = (folder, ...args) => spawnSync('git', ['-C', folder, ...args], GIT)
-
-// The same git, killed after <seconds>: an error saying so (the parse check's reads: a check that never stalls)
-export const gitWithin = (seconds, folder, ...args) => {
-  const ran = spawnSync('git', ['-C', folder, ...args], { ...GIT, timeout: seconds * 1000, killSignal: 'SIGKILL' })
-  if (ran.error?.code === 'ETIMEDOUT') throw new Error(`git ${args.join(' ')} timed out after ${seconds} s`)
-  return ran
-}
 
 // The same git, what it says on the tmux pane without the SSH warnings (it was common.sh's quiet_git); true when it
 // went well

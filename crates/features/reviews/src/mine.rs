@@ -28,6 +28,7 @@ use crate::{
 
 /// What a recheck is told when the ticket changed since the last review.
 const CHANGED_LINE: &str = "ticket: changed since the last review ({say}): read it and its parent again first; write \"acs\" again from the new text";
+const DECIDED_LINE: &str = "decisions: changed since the last review ({say}): the ticket's text is the same; read the decisions above first";
 
 /// The first words of a private review's prompt, after the skill's.
 pub fn first_words((repo, gh_repo): (&str, &str), number: &str) -> String {
@@ -164,6 +165,7 @@ pub fn start(
     closes::pass_began(ctx, key)?;
     let picture = ctx.picture(key)?;
     let changed = ticketprint::marked(ctx.conn, key);
+    let decided_at = ticketprint::Decided::at(ctx.conn, key);
     let refs_marked = refschange::marked(ctx.conn, key).is_some();
     let text_edited = textpass::marked(ctx.conn, key).is_some();
     let refs_due = refschange::begin(
@@ -191,17 +193,25 @@ pub fn start(
     );
     let pr_key: PrKey = key.parse()?;
     if !short {
+        // a mark took the reviewed head away; a change of the decisions alone kept it, and keeps the criteria
+        let since = if picture.private_head.is_empty() {
+            decided_at.as_deref().unwrap_or_default()
+        } else {
+            &picture.private_head
+        };
         if let Some(watched) = settings::repo(state_dir, pr_key.repo()) {
             for line in recheck::lines(
                 &watched,
                 &pr_key,
                 &picture.base,
-                (&picture.private_head, &picture.head),
+                (since, &picture.head),
+                decided_at.is_some(),
             ) {
                 said.push_str(&format!("{line}\n"));
             }
         }
-        for line in criteria::start_lines(ctx, key, &picture.ticket, changed.is_some()) {
+        let again = changed.is_some() && decided_at.is_none();
+        for line in criteria::start_lines(ctx, key, &picture.ticket, again) {
             said.push_str(&format!("{line}\n"));
         }
     }
@@ -209,7 +219,12 @@ pub fn start(
         said.push_str(&format!("{line}\n"));
     }
     if let Some(say) = changed {
-        said.push_str(&format!("{CHANGED_LINE}\n").replace("{say}", &say));
+        let line = if decided_at.is_some() {
+            DECIDED_LINE
+        } else {
+            CHANGED_LINE
+        };
+        said.push_str(&format!("{line}\n").replace("{say}", &say));
     }
     if let Some((true, ref line)) = refs_due {
         said.push_str(&format!("{line}\n"));

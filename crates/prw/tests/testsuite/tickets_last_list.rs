@@ -1,12 +1,12 @@
 //! My tickets shows the last list at once, end to end over the server: a kept read answers with its time (and
 //! "checking" while a check runs), the next read updates it in place, no kept read says so, and a failed read keeps the
-//! list and says it failed with its time.
+//! list and says it failed with its time. A search answered with no list of issues is a failed read too.
 use crate::common;
 
 use common::ghworld::open_prs;
 use common::jiraworld::{base, page, start, SEARCH};
 use common::server::Server;
-use common::ticketworld::{post, ticket, world};
+use common::ticketworld::{check, post, ticket, world};
 use common::World;
 use prw_core::clock;
 use serde_json::{json, Value};
@@ -159,4 +159,16 @@ fn a_failed_check_keeps_the_list_and_says_it_failed_with_its_time() {
         "{got}"
     );
     server.stop();
+}
+
+#[test]
+fn a_search_answered_with_no_list_of_issues_is_a_failed_read_not_an_empty_one() {
+    let mut routes = base(&[]);
+    routes.retain(|(route, _)| route != SEARCH);
+    routes.push((SEARCH.into(), String::new()));
+    let jira = start(&routes);
+    let w = world(&jira);
+    open_prs(&w.s, &[]);
+    let said = check(&w, FIRST);
+    assert!(said.to_string().contains("no list of issues"), "{said}");
 }

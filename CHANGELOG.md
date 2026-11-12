@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Settings › My PRs names Auto-merge and says when its method counts
+- **Changed** Settings › My PRs says "Auto-merge", the switch's name in Settings, where it said "Merge". The help
+  of **Merge my PRs with** says what each method does, and that the repo must allow it on GitHub. It also says the
+  method does nothing while Auto-merge is off. The page's first line says the switches for your PRs are in Automation.
+- **Fixed** A search in Settings for "auto-merge" or "squash" now finds **Merge my PRs with**. Before, it found
+  nothing.
+
 ## v1.364.1 · 2026-11-12
 
 ### The words of `prw` are written once in the code, part 3

@@ -332,7 +332,7 @@ pub static SETTINGS: &[Setting] = &[
         ],
     },
     // My PRs
-    one!("Merge my PRs with", "mine", false, "auto_merge.method", Kind::Pick(METHODS), "How Merge puts a PR of yours into main once it is approved and green."),
+    one!("Merge my PRs with", "mine", false, "auto_merge.method", Kind::Pick(METHODS), "How Auto-merge merges a PR of yours into main. Squash makes one commit of the PR. Merge commit and Rebase keep its commits. The repo must allow the method on GitHub. While Auto-merge is off, this does nothing."),
     // Tickets
     Setting {
         name: "Jira moves",

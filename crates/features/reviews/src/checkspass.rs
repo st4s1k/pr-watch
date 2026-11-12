@@ -33,6 +33,7 @@ fn escape(text: &str) -> String {
 /// What `gh -R` takes for the watched repo named `name`; `name` itself when settings do not list it.
 pub fn gh_repo(state_dir: &StateDir, name: &str) -> String {
     state_dir
+        .settings()
         .watched()
         .iter()
         .find(|repo| repo.name == name)

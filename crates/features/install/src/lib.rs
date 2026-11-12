@@ -97,7 +97,7 @@ pub fn run(state_dir: &StateDir, ask: &Install) -> Result<Vec<String>, String> {
         };
         lines.push(step.unwrap_or_else(|why| why));
     }
-    let on = ask.session_list || state_dir.setting("session_list") == json!(true);
+    let on = ask.session_list || state_dir.settings().setting("session_list") == json!(true);
     match hook::change(state_dir, !on, ask.dry) {
         Ok(done) => {
             lines.push(format!("waiting-PRs hook: {}", done.status));

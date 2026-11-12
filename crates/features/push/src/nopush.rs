@@ -115,6 +115,7 @@ pub fn run(
         keep::reply_due(ctx.conn, reply.id)?;
     }
     let repo = state_dir
+        .settings()
         .repo(name)
         .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
     post::due(ctx, &repo, key);

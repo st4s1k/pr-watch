@@ -35,7 +35,9 @@ static WAITING: AtomicBool = AtomicBool::new(false);
 impl StateDir {
     /// Background reviews are wanted while Automatic review is on (on until the config says off).
     pub fn claude_wanted(&self) -> bool {
-        self.setting("auto_review")["on"].as_bool().unwrap_or(true)
+        self.settings().setting("auto_review")["on"]
+            .as_bool()
+            .unwrap_or(true)
     }
 
     /// Asks in the state folder: the process's own folder may be gone (a server started in the bundle an update replaced).

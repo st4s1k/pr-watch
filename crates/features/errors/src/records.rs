@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 use prw_core::power::Power;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
-use prw_core::{clock, notify, settings};
+use prw_core::{clock, notify};
 use rusqlite::{params, Row};
 
 use crate::rules::{self, Facts, SEVERITIES};
@@ -311,16 +311,13 @@ fn save(tx: &rusqlite::Transaction, record: &Record) -> rusqlite::Result<()> {
 /// One notification for a record's announcement. Outside the working hours, or with the Notifications switch off, only
 /// a critical one is sent.
 fn announce(state_dir: &StateDir, record: &Record) {
-    let working = state_dir.notifications_on()
-        && settings::within(
-            state_dir.working_hours(),
-            clock::local_minutes(clock::now()),
-        );
+    let settings = state_dir.settings();
+    let working = settings.notifications_on() && settings.working_at(clock::now());
     if !working && record.severity != "critical" {
         return;
     }
     let (message, _) = record.notice_words();
-    let title = state_dir.setting("title");
+    let title = settings.setting("title");
     let title = title
         .as_str()
         .filter(|title| !title.is_empty())

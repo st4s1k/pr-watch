@@ -97,6 +97,7 @@ pub(crate) fn gone(state_dir: &StateDir, item: &Value) -> String {
 /// the watched repos, the installed skills and the skill of Start in my session.
 pub fn listed(state_dir: &StateDir) -> Value {
     let repos: Vec<String> = state_dir
+        .settings()
         .watched()
         .into_iter()
         .map(|repo| repo.name)

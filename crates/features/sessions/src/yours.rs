@@ -61,7 +61,7 @@ pub(crate) fn git(folder: &str, args: &[&str]) -> String {
 /// The watched repo whose clone `folder` is in: its origin names the repo.
 pub(crate) fn repo_of(state_dir: &StateDir, folder: &str) -> Option<settings::Repo> {
     let here = address(&git(folder, &["remote", "get-url", "origin"]))?;
-    state_dir.watched().into_iter().find(|repo| {
+    state_dir.settings().watched().into_iter().find(|repo| {
         let host = if repo.host.is_empty() {
             "github.com"
         } else {
@@ -97,7 +97,7 @@ fn findings(
     folder: &str,
     session: &str,
 ) -> String {
-    if state_dir.setting("auto_fix")["on"].as_bool() == Some(false) {
+    if state_dir.settings().setting("auto_fix")["on"].as_bool() == Some(false) {
         return String::new();
     }
     let branch = git(folder, &["symbolic-ref", "--short", "-q", "HEAD"]);
@@ -138,7 +138,7 @@ pub fn hook(
         String::from,
     );
     let session = hook["session_id"].as_str().unwrap_or("none");
-    let on = state_dir.setting("session_list");
+    let on = state_dir.settings().setting("session_list");
     if std::env::var_os("PR_WATCH_BACKGROUND").is_some() || on.as_bool() != Some(true) {
         return String::new();
     }

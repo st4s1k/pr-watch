@@ -89,7 +89,8 @@ pub fn answer(
     if ask.name == "errors" {
         return errors(state_dir, conn, ask);
     }
-    let repos = state_dir.watched();
+    let settings = state_dir.settings();
+    let repos = settings.watched();
     let path = state_dir.log(log::EVENTS);
     let bytes = fs::read(&path).unwrap_or_default();
     let size = bytes.len() as i64;
@@ -124,7 +125,7 @@ pub fn answer(
     if after.is_none() {
         if found.len() <= ask.limit {
             let past: Vec<String> =
-                lines::archived(state_dir, log::EVENTS, state_dir.keep_logs_days(), now);
+                lines::archived(state_dir, log::EVENTS, settings.keep_logs_days(), now);
             let count = past.len() as i64;
             let archived = past
                 .into_iter()

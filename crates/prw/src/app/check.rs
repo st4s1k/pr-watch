@@ -18,8 +18,9 @@ impl Check for App {
     /// One check, now, on the app's own database.
     fn check(&self, progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
         let mut conn = self.open()?;
-        let repos = self.settings.watched();
-        let mut ctx = self.ctx(&mut conn);
+        let settings = self.state_dir.settings();
+        let repos = settings.watched();
+        let mut ctx = Ctx::new(&mut conn, &self.registry, &settings);
         let mut read = self.read(&mut ctx, &repos)?;
         progress(Progress::Read { repos: &read.timed });
         let (names, answers) = self.cards(&mut ctx, &repos, &mut read)?;

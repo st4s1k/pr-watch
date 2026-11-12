@@ -86,7 +86,8 @@ fn each(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     let mut keys = open_keys(ctx)?;
     keys.sort();
     // Auto-rebase runs only inside the working hours; Rebase now and the conflict session do not wait for them.
-    let working = state_dir.working_at(ctx.now);
+    let settings = state_dir.settings();
+    let working = settings.working_at(ctx.now);
     for key in keys {
         let Some(mut pr) = PullRequest::read(ctx, &key)? else {
             continue;
@@ -110,7 +111,7 @@ fn each(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         }
         if conflict
             && working
-            && on(ctx, state_dir.auto_rebase(), &key, REBASE_SWITCH)?
+            && on(ctx, settings.auto_rebase(), &key, REBASE_SWITCH)?
             && move_off_merged(ctx, state_dir, &pr).unwrap_or_else(|why| {
                 log::action(&why.line);
                 false
@@ -118,11 +119,11 @@ fn each(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         {
             continue;
         }
-        if behind && working && on(ctx, state_dir.auto_rebase(), &key, REBASE_SWITCH)? {
+        if behind && working && on(ctx, settings.auto_rebase(), &key, REBASE_SWITCH)? {
             let ran = rebase::run(ctx, state_dir, &key, By::Check);
             let line = ran.map(|_| None).map_err(|why| why.line);
             (Did { key: &key, line }).said(ctx);
-        } else if conflict && on(ctx, state_dir.solve_conflicts(), &key, SOLVE_SWITCH)? {
+        } else if conflict && on(ctx, settings.solve_conflicts(), &key, SOLVE_SWITCH)? {
             let line = crate::conflict::start(ctx, state_dir, &key)
                 .map(|said| Some(format!("{key}: {said}")))
                 .map_err(|why| format!("{key}: no conflict session: {why}"));

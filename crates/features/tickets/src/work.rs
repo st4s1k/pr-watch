@@ -65,9 +65,11 @@ fn parent_repos(state_dir: &StateDir, conn: &Connection, parent: &str) -> Vec<St
 
 /// True when the PR changed a file that is not documentation; gh failing says no.
 fn changes_code(state_dir: &StateDir, repo: &str, number: &str) -> bool {
-    let (Some(watched), Ok(github), Ok(number)) =
-        (state_dir.repo(repo), Github::find(), number.parse::<u64>())
-    else {
+    let (Some(watched), Ok(github), Ok(number)) = (
+        state_dir.settings().repo(repo),
+        Github::find(),
+        number.parse::<u64>(),
+    ) else {
         return false;
     };
     github.pr(&watched, number).files().is_ok_and(|files| {
@@ -120,6 +122,7 @@ pub fn checkout(state_dir: &StateDir, repo: &str, key: &str) -> Result<Option<St
         return Ok(None);
     }
     let watched = state_dir
+        .settings()
         .repo(repo)
         .ok_or_else(|| format!("{repo} is not one of your repos"))?;
     let git = Git::find()?;
@@ -160,7 +163,7 @@ fn texts(list: &Value) -> Vec<&str> {
 /// The watched repo `row` belongs to, "" for none: the words of the ticket, its story and its parent's PRs name it, then
 /// the code its words name, then a lone watched repo.
 pub fn pick_repo(state_dir: &StateDir, conn: &Connection, row: &Value) -> String {
-    let watched = state_dir.watched();
+    let watched = state_dir.settings().watched();
     let names: Vec<&str> = watched.iter().map(|repo| repo.name.as_str()).collect();
     let text = adf::plain(&row["descriptionDoc"]);
     let title = row["title"].as_str().unwrap_or("");

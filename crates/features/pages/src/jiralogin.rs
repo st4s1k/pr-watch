@@ -110,6 +110,7 @@ async fn test(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respons
     let site = if typed.is_empty() {
         pages
             .state_dir
+            .settings()
             .setting("jira_site")
             .as_str()
             .unwrap_or("")

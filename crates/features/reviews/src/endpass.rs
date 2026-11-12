@@ -241,13 +241,14 @@ pub fn resume(ctx: &mut Ctx, state_dir: &StateDir) {
     let Ok(ends) = keep::notes(ctx.conn, END) else {
         return;
     };
+    let settings = state_dir.settings();
     for (key, text) in ends {
         let stuck = serde_json::from_str::<End>(&text)
             .is_ok_and(|end| end.state == "pending" && end.at + ABANDONED < ctx.now);
         let Ok(pr_key) = key.parse::<PrKey>() else {
             continue;
         };
-        if let (true, Some(repo)) = (stuck, state_dir.repo(pr_key.repo())) {
+        if let (true, Some(repo)) = (stuck, settings.repo(pr_key.repo())) {
             let _ = finish(ctx, state_dir, &repo, &pr_key);
         }
     }

@@ -137,6 +137,7 @@ impl Ask<'_, '_> {
         let key = pr.to_string();
         let asker = self.asker(&key)?;
         let repo = state_dir
+            .settings()
             .repo(pr.repo())
             .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
         if let Some(base) = edit.base {

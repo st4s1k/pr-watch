@@ -317,11 +317,12 @@ pub fn status(ctx: &Ctx, key: &str) -> Result<String, Failure> {
 /// Then the postings nobody finished are done. How many locks came off.
 pub fn sweep(ctx: &mut Ctx, state_dir: &StateDir) -> usize {
     let mut off = 0;
+    let settings = state_dir.settings();
     for (key, lock) in claim::locks(ctx.conn).unwrap_or_default() {
         let Some((repo, pr)) = key
             .parse::<PrKey>()
             .ok()
-            .and_then(|pr| Some((state_dir.repo(pr.repo())?, pr)))
+            .and_then(|pr| Some((settings.repo(pr.repo())?, pr)))
         else {
             continue;
         };

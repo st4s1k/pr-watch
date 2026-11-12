@@ -14,7 +14,7 @@ const DAY: i64 = 86_400;
 
 /// The names Settings › Tickets' Testing statuses gives, as typed: "Verify, UAT" is ["Verify", "UAT"].
 pub fn given(state_dir: &StateDir) -> Vec<String> {
-    state_dir.setting("tickets")["testing_statuses"]
+    state_dir.settings().setting("tickets")["testing_statuses"]
         .as_str()
         .unwrap_or("")
         .split(',')

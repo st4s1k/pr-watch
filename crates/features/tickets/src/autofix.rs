@@ -18,7 +18,7 @@ const NAMES: [&str; 2] = ["auto_fix", "auto_push"];
 
 /// The top Fully automatic switch.
 pub(crate) fn top(state_dir: &StateDir) -> bool {
-    state_dir.setting("tickets")["auto_full"] == true
+    state_dir.settings().setting("tickets")["auto_full"] == true
 }
 
 /// The ticket's own choice, None while it follows the top switch.

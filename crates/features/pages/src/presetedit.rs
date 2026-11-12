@@ -175,6 +175,7 @@ impl Pages {
 
     fn preset_host(&self) -> String {
         self.state_dir
+            .settings()
             .setting("github_host")
             .as_str()
             .filter(|host| !host.is_empty())
@@ -193,11 +194,11 @@ impl Pages {
 
     /// Your config as a preset: the repos you watch with their switches, your hours, check interval and Jira team.
     fn config_presets(&self) -> Value {
-        let dir = &self.state_dir;
+        let settings = self.state_dir.settings();
         let host = self.preset_host();
-        let on = dir.setting("working_hours")["on"] == json!(true);
-        let hours = dir.setting("working_hours");
-        let repos: Vec<Value> = dir.setting("repos")
+        let hours = settings.setting("working_hours");
+        let on = hours["on"] == json!(true);
+        let repos: Vec<Value> = settings.setting("repos")
             .as_array()
             .into_iter()
             .flatten()
@@ -207,9 +208,9 @@ impl Pages {
                     "host": if own.eq_ignore_ascii_case(&host) { "" } else { own }})
             })
             .collect();
-        let mut preset = json!({"title": "", "host": host, "jira_team": dir.setting("jira_team"),
-            "check_interval": dir.setting("check_interval"), "repos": repos,
-            "groups": dir.setting("groups"), "rules": dir.setting("rules")});
+        let mut preset = json!({"title": "", "host": host, "jira_team": settings.setting("jira_team"),
+            "check_interval": settings.setting("check_interval"), "repos": repos,
+            "groups": settings.setting("groups"), "rules": settings.setting("rules")});
         if on {
             preset["hours"] = json!({"from": hours["from"], "to": hours["to"]});
         }

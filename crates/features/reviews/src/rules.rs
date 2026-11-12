@@ -26,7 +26,8 @@ fn number(setting: &serde_json::Value, key: &str) -> Option<u64> {
 }
 
 pub fn read(state_dir: &StateDir) -> Rules {
-    let review = state_dir.setting("auto_review");
+    let settings = state_dir.settings();
+    let review = settings.setting("auto_review");
     Rules {
         on: review["on"].as_bool().unwrap_or(true),
         background: review["background"].as_bool().unwrap_or(true),
@@ -38,7 +39,7 @@ pub fn read(state_dir: &StateDir) -> Rules {
             .unwrap_or(QUIET_MINUTES)
             .max(0)
             * 60,
-        hours: state_dir.working_hours(),
+        hours: settings.working_hours(),
     }
 }
 
@@ -53,7 +54,7 @@ impl Rules {
 
 /// Automatic review takes the PRs of `repo` by itself: the global switch and the repo's own (on until it is turned off).
 pub fn auto_on(state_dir: &StateDir, rules: &Rules, repo: &str) -> bool {
-    let entry = state_dir.setting("repos");
+    let entry = state_dir.settings().setting("repos");
     let own = entry
         .as_array()
         .into_iter()
@@ -70,7 +71,7 @@ pub fn auto_on(state_dir: &StateDir, rules: &Rules, repo: &str) -> bool {
 
 /// Private review: your own PRs get a review by themselves (`auto_review.mine.on`, on until it is turned off).
 pub fn mine_on(state_dir: &StateDir) -> bool {
-    state_dir.setting("auto_review")["mine"]["on"]
+    state_dir.settings().setting("auto_review")["mine"]["on"]
         .as_bool()
         .unwrap_or(true)
 }
@@ -83,7 +84,7 @@ pub fn private_on(state_dir: &StateDir, rules: &Rules, repo: &str) -> bool {
 
 /// How many passes of `queue` run at once (1 to 8, 1 unless the settings say more).
 pub fn at_once(state_dir: &StateDir, queue: &str) -> usize {
-    let found = state_dir.setting("auto_review")["at_once"][queue].as_u64();
+    let found = state_dir.settings().setting("auto_review")["at_once"][queue].as_u64();
     usize::try_from(
         found
             .filter(|n| (1..=AT_ONCE_MOST).contains(n))
@@ -94,7 +95,7 @@ pub fn at_once(state_dir: &StateDir, queue: &str) -> usize {
 
 /// What a PR sent to the front of a full queue does: `ask`, `pause`, `add` or `wait`.
 pub fn when_busy(state_dir: &StateDir) -> String {
-    match state_dir.setting("auto_review")["when_busy"].as_str() {
+    match state_dir.settings().setting("auto_review")["when_busy"].as_str() {
         Some(how @ ("pause" | "add" | "wait")) => how.into(),
         _ => "ask".into(),
     }

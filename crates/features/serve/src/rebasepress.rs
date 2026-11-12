@@ -4,7 +4,6 @@
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use prw_core::clock;
 use prw_core::prkey::PrKey;
 use prw_pr::engine::Ctx;
 use serde_json::{json, Value};
@@ -15,14 +14,7 @@ use crate::app::App;
 fn pressed(app: &App, press: impl FnOnce(&mut Ctx) -> (bool, Value)) -> Response {
     let shared = &app.shared;
     let (ok, body) = shared.with_db(|conn| {
-        let mut ctx = Ctx {
-            conn,
-            reg: &shared.registry,
-            now: clock::now(),
-            auto_push: shared.state_dir.auto_push(),
-            auto_fix: shared.state_dir.auto_fix(),
-            auto_merge: shared.state_dir.auto_merge(),
-        };
+        let mut ctx = Ctx::new(conn, &shared.registry, &shared.state_dir.settings());
         press(&mut ctx)
     });
     let code = if ok {

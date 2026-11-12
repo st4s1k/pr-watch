@@ -8,6 +8,7 @@ use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 
 use prw_core::clock;
+use prw_core::config::Settings;
 use prw_core::github::{Github, Wrote};
 use prw_core::settings::Repo;
 use prw_core::wire::Failure;
@@ -28,10 +29,11 @@ const SEARCH: &str = "query($q: String!) { search(query: $q, type: ISSUE, first:
 const GIVEN: [&str; 4] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED"];
 
 pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+    let settings = state_dir.settings();
     let (first_on, again_on) = (
-        state_dir.ask_reviewers(),
+        settings.ask_reviewers(),
         // asking a person again is a request to them: only inside the working hours
-        state_dir.ask_again() && state_dir.working_at(ctx.now),
+        settings.ask_again() && settings.working_at(ctx.now),
     );
     let mut keys = open_keys(ctx)?;
     keys.sort();
@@ -40,7 +42,7 @@ pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let Some(repo) = key
             .parse::<PrKey>()
             .ok()
-            .and_then(|pr| state_dir.repo(pr.repo()))
+            .and_then(|pr| settings.repo(pr.repo()))
         else {
             continue;
         };
@@ -48,7 +50,7 @@ pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
             continue;
         }
         if first_on {
-            first(ctx, state_dir, &repo, &picture)?;
+            first(ctx, state_dir, &settings, &repo, &picture)?;
         }
         if again_on {
             again(ctx, &repo, &picture)?;
@@ -132,6 +134,7 @@ fn number(key: &str) -> u64 {
 fn first(
     ctx: &mut Ctx,
     state_dir: &StateDir,
+    settings: &Settings,
     repo: &Repo,
     picture: &Picture,
 ) -> Result<(), Failure> {
@@ -154,7 +157,7 @@ fn first(
     if !picture.requested.is_empty() || reviewed {
         return keep::note_put(ctx.conn, ASKED, key, "seen");
     }
-    if let Some((group, logins)) = state_dir.reviewer_group(&repo.name) {
+    if let Some((group, logins)) = settings.reviewer_group(&repo.name) {
         return ask_group(ctx, state_dir, repo, key, (&group, logins));
     }
     let since = clock::stamp(ctx.now - DAYS * clock::DAY);

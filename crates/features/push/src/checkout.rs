@@ -55,6 +55,7 @@ pub fn run(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<PathBuf, Failu
 fn of(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(Repo, Picture), Failure> {
     let (key, repo) = (pr.to_string(), pr.repo());
     let watched = state_dir
+        .settings()
         .repo(repo)
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
     let picture = ctx.picture(&key)?;

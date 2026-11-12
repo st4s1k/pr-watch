@@ -6,7 +6,6 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use prw_core::action::ReviewButton;
-use prw_core::clock;
 use prw_core::statedir::StateDir;
 use prw_pr::engine::Ctx;
 use prw_reviews::press::{self, Said};
@@ -38,14 +37,7 @@ pub async fn button(app: &App, button: ReviewButton<'_>) -> Response {
 fn pressed(app: &App, press: impl FnOnce(&mut Ctx, &StateDir) -> Said) -> Said {
     let shared = &app.shared;
     shared.with_db(|conn| {
-        let mut ctx = Ctx {
-            conn,
-            reg: &shared.registry,
-            now: clock::now(),
-            auto_push: shared.state_dir.auto_push(),
-            auto_fix: shared.state_dir.auto_fix(),
-            auto_merge: shared.state_dir.auto_merge(),
-        };
+        let mut ctx = Ctx::new(conn, &shared.registry, &shared.state_dir.settings());
         press(&mut ctx, &shared.state_dir)
     })
 }

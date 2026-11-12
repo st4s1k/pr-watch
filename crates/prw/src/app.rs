@@ -6,12 +6,10 @@ mod act;
 mod acts;
 mod check;
 mod serve;
-mod settings;
 
 use std::sync::Arc;
 
 use prw_core::action::Action;
-use prw_core::clock;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::store::{Connection, Store};
@@ -20,11 +18,9 @@ use prw_core::wire::{refused, usage, Args, Failure, Reply};
 use prw_pr::engine::Ctx;
 
 use crate::{help, settingswords};
-use settings::Settings;
 
 pub struct App {
     state_dir: StateDir,
-    settings: Settings,
     store: Store,
     /// Shared with the page's server once `serve` runs.
     registry: Arc<Registry>,
@@ -46,7 +42,6 @@ impl App {
         prw_reviews::register(&mut registry);
         prw_merge::register(&mut registry);
         App {
-            settings: Settings::of(&state_dir),
             store: Store::of(&state_dir),
             state_dir,
             registry: Arc::new(registry),
@@ -70,19 +65,13 @@ impl App {
 
     /// What a feature takes of a call: the database, the tables, the clock and the three global switches.
     pub fn ctx<'a>(&'a self, conn: &'a mut Connection) -> Ctx<'a> {
-        Ctx {
-            conn,
-            reg: &self.registry,
-            now: clock::now(),
-            auto_push: self.settings.auto_push(),
-            auto_fix: self.settings.auto_fix(),
-            auto_merge: self.settings.auto_merge(),
-        }
+        Ctx::new(conn, &self.registry, &self.state_dir.settings())
     }
 
     /// The repo the app watches that `name` names.
     pub fn watched(&self, name: &str) -> Result<Repo, Failure> {
-        self.settings
+        self.state_dir
+            .settings()
             .repo_called(name)
             .ok_or_else(|| refused(format!("{name} is not a repo prw watches")))
     }
@@ -138,9 +127,9 @@ mod tests {
     #[test]
     fn the_app_reads_a_state_folder_with_nothing_in_it_as_no_repos_push_and_fix_on_merge_off() {
         let app = App::new(StateDir::new("/no/such/state/folder"));
-        assert!(app.settings.watched().is_empty());
-        assert!(app.settings.auto_push() && app.settings.auto_fix());
-        assert!(!app.settings.auto_merge());
+        assert!(app.state_dir.settings().watched().is_empty());
+        assert!(app.state_dir.settings().auto_push() && app.state_dir.settings().auto_fix());
+        assert!(!app.state_dir.settings().auto_merge());
     }
 
     #[test]

@@ -117,7 +117,7 @@ pub fn answer(
     passes: &[Pass],
 ) -> Result<Value, Failure> {
     let passes = Passes::of(passes);
-    let limits = limits::settings(&state_dir.setting("usage"));
+    let limits = limits::settings(&state_dir.settings().setting("usage"));
     let mut base = json!({"ok": true, "read": true, "lines": [], "kinds": [], "failed": null, "spend": words::SPEND,
         "limits": view(&limits, None), "head": "", "waits": "", "chart": null});
     let week_rows = passes.by_kind(now - Span::Week.length());

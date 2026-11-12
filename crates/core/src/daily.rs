@@ -9,7 +9,7 @@ use crate::{clock, door, log, store};
 
 impl StateDir {
     pub fn run_daily(&self, registry: &Registry) -> Reply {
-        let (now, keep) = (clock::now(), self.keep_logs_days());
+        let (now, keep) = (clock::now(), self.settings().keep_logs_days());
         let mut conn = store::open(&self.db()).map_err(usage)?;
         let forgotten = door::prune(&mut conn, registry, now, keep)?;
         let rotated = self

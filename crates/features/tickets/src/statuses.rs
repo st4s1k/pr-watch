@@ -38,6 +38,7 @@ fn kept(conn: &Connection) -> Value {
 /// {"names", "ids": {status id: name}, "cats": {name: category key}, "projects", "at"}: as kept; read again when `fresh`, a day old, or another site's or projects'.
 fn statuses(state_dir: &StateDir, conn: &mut Connection, fresh: bool, now: i64) -> Value {
     let site = state_dir
+        .settings()
         .setting("jira_site")
         .as_str()
         .unwrap_or("")

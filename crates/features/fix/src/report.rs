@@ -59,6 +59,7 @@ pub fn post_replies(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<S
     PullRequest::load(ctx, &key)?;
     let repo = pr.repo();
     let watched = state_dir
+        .settings()
         .repo(repo)
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
     let before = waiting::tally(ctx.conn, &key)?;

@@ -99,7 +99,7 @@ fn append(file: &Path, lines: &[String]) {
 /// The new log's first lines: each "withdrawn by the author" note of the tickets folder, with its PR when it names one.
 fn seed(file: &Path) {
     let state = StateDir::from(file.parent().unwrap_or(Path::new("")));
-    let tickets = state.setting("tickets_dir");
+    let tickets = state.settings().setting("tickets_dir");
     let tickets = prw_settings::file::expand(tickets.as_str().unwrap_or(""));
     let mut lines = Vec::new();
     for notes in work_files(&tickets, SEED_DEPTH) {

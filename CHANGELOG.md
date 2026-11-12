@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.362.0 · 2026-11-12
 
 ### Settings › Reviews says what its limits and switches do
 - **Changed** Auto review up to (lines) and Auto reviews per day say what happens at the limit. No review starts by

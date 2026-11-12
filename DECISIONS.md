@@ -5588,6 +5588,16 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   wording, and the old age alone would hide that the words changed. The maintainer, 12:47: "Idk, you decide think
   well wiht one of our fable workers"; decided by the dev chat after a second read, [question-chat-9] to
   [question-chat-11].
+  Then (2026-11-12): the one chat part also owns attachments, and the answer boxes share them. Pasted text becomes a
+  row when it has a line break or is over 200 characters (was: over 500, a number that lived only in code). A pasted
+  clipboard picture and a dropped file become rows, as a picked file does. A picture shows as a thumbnail, in the box
+  and in the sent message; a click opens it as a full-screen popup over the page. A message sent while a session's
+  question is open keeps its texts and files. The answer boxes (the card's answer, "Questions for others", the answer
+  round) take a picture and a file by the same shared code, never a second copy. Why: the maintainer, 2026-11-12:
+  "chat attachments in PR Watch app don't work correctly, by default pasted text should be an attachment, also a
+  clipboard image should be able to be pasted and preview as an attachment before sending"; of the three breaks: "all
+  of it"; of the large view: "opened preview should be a fullscreen popup"; of the answer boxes:
+  "chat-attachments-4 - yes".
 - **A part of the app with a chat gives its session the app's tools for that part; the session changes values with
   them, never the screen's controls alone (2026-10-21).** New ticket's session builds its draft with
   `pr-watch-ctl.sh ticket-draft <chat> set | body | edit | needs | show` (`bin/newticket/`): any field of Jira's create

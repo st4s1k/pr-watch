@@ -2,7 +2,7 @@
 - [Dev chat role](dev-chat-role.md) — this chat analyzes, agents work (Sonnet); sessions keep their jobs; the chain review/fix > story > dev; agent kebab names; ticket tools built apart
 - [Initiative](initiative.md) — suggest unasked; order is the goal; automate repeats; fix own breakage; decide what my findings settle; save a correction at once
 - [Queuing](queuing.md) — mockup or three lines and a yes before queuing; check overlap and fold; DECISIONS the same day; queue-add forms; small jobs now
-- [Machine and tools](machine-and-tools.md) — delegate to worker tabs fable-worker-1 to 5 by SendMessage, never the Agent tool, until the last Fable reset ends the tabs; clear a tab once its report is checked; Ghostty; Mac awake on charger; load limits; dev board edits go live; size reminder; zsh traps; unpark by hand
+- [Machine and tools](machine-and-tools.md) — delegate with the Agent tool, model my pick (Fable too), worker tabs gone; Ghostty; Mac awake on charger; load limits; dev board edits go live; size reminder; zsh traps; unpark by hand
 - [Git and GitHub](git-and-github.md) — private st4s1k copy, Claude may push there; no AI trailer; delete only on the word; GH_HOST for job repos; company repo settings out of reach
 - [Usage](usage.md) — week only, in %; gate read live; short sessions; API credit runners until 2026-11-25; the last Fable reset was pressed 2026-11-12 17:59, none left, not everything on Fable
 - [Auto mode refusals](auto-mode-refusals.md) — what auto mode refuses here: Jira writes, an agent's push to main, ref deletes on origin, prw serve, forced reset

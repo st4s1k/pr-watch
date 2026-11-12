@@ -1,0 +1,111 @@
+//! The My PRs band as HTML: its heading, its note and each card's row, drawn from the status by the cards'
+//! `mineband`, which the server hands over (`Setup.cards`).
+//! A press on a row keeps whether its card is open in the page's small memory (`fold.mine.<repo>#<number>`), so a
+//! restart and the phone show the cards as you left them, until a card's word changes. The page still draws the
+//! parts under a row (dashboard/ui/mineband/) until they move here.
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Form, Router};
+use prw_core::store::Connection;
+use prw_core::{clock, memory, paths, store};
+use serde_json::{json, Value};
+
+use crate::look::Pages;
+
+pub fn routes() -> Router<Pages> {
+    Router::new()
+        .route("/my-prs", get(band))
+        .route("/my-prs/fold", post(fold))
+}
+
+fn fold_key(card: &str) -> String {
+    format!("fold.mine.{card}")
+}
+
+/// A press on a card's row as the form sends it: the card's key and the state the press gives it, `open=1` or
+/// `open=0`.
+#[derive(serde::Deserialize)]
+struct Fold {
+    key: String,
+    open: String,
+}
+
+/// A press that reads right.
+struct Press {
+    card: String,
+    open: bool,
+}
+
+/// What a read of the band can end in besides the band.
+enum Refused {
+    /// The status has no card of that key.
+    NoSuchCard,
+    Failed(String),
+}
+
+impl From<String> for Refused {
+    fn from(said: String) -> Refused {
+        Refused::Failed(said)
+    }
+}
+
+impl Pages {
+    /// The band of the status `answer`, each card open as its kept fold says. A fold kept for a word the card no
+    /// longer has is forgotten, so it does not come back with the word: its row is emptied (no row is ever deleted).
+    fn band_of(&self, answer: &Value, db: &mut Connection) -> Result<Value, String> {
+        let read = |card: &str| memory::get(db, &fold_key(card)).ok().flatten();
+        let kept = |card: &str| read(card).and_then(|text| serde_json::from_str(&text).ok());
+        let band = (self.setup.cards.band)(answer, &kept, clock::now());
+        for card in band["stale"].as_array().into_iter().flatten() {
+            let key = fold_key(card.as_str().unwrap_or_default());
+            memory::set(db, &key, "", clock::now()).map_err(|why| why.line)?;
+        }
+        Ok(band)
+    }
+
+    /// The band as it is now. With `press`, that fold is kept first. It reads the db: off the async thread.
+    fn my_prs(&self, press: Option<Press>) -> Result<Value, Refused> {
+        let answer = (self.setup.status)()?;
+        let mut db = store::open(&paths::db(&self.state_dir))?;
+        if let Some(Press { card, open }) = press {
+            let keep = (self.setup.cards.fold)(&answer, &card, open).ok_or(Refused::NoSuchCard)?;
+            memory::set(&mut db, &fold_key(&card), &keep.to_string(), clock::now())
+                .map_err(|why| why.line)?;
+        }
+        Ok(self.band_of(&answer, &mut db)?)
+    }
+
+    /// The band's HTML, or why there is none.
+    async fn answer_band(self, press: Option<Press>) -> Response {
+        let pages = self.clone();
+        let read = tokio::task::spawn_blocking(move || pages.my_prs(press)).await;
+        match read {
+            Ok(Ok(band)) => self.html("my_prs.html", json!({"band": band})),
+            Ok(Err(Refused::NoSuchCard)) => {
+                (StatusCode::NOT_FOUND, "No such card.").into_response()
+            }
+            Ok(Err(Refused::Failed(said))) => {
+                (StatusCode::INTERNAL_SERVER_ERROR, said).into_response()
+            }
+            Err(why) => (StatusCode::INTERNAL_SERVER_ERROR, why.to_string()).into_response(),
+        }
+    }
+}
+
+/// `GET /my-prs`: the band.
+async fn band(State(pages): State<Pages>) -> Response {
+    pages.answer_band(None).await
+}
+
+/// `POST /my-prs/fold`: keeps the fold and answers the band with it. A second press of the same kind changes nothing.
+async fn fold(State(pages): State<Pages>, Form(asked): Form<Fold>) -> Response {
+    let open = match asked.open.as_str() {
+        "1" => true,
+        "0" => false,
+        _ => return (StatusCode::BAD_REQUEST, "open is 1 or 0.").into_response(),
+    };
+    let card = asked.key;
+    pages.answer_band(Some(Press { card, open })).await
+}

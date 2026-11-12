@@ -1,0 +1,175 @@
+//! Where a queued PR of yours waits, in its card's words: "2nd · 2 workers, both busy", "starts next", "starts at
+//! 09:00", "waits until you stop pushing · starts 16:07". The page says the same of the other queue, with "Queued · "
+//! before it (`queueLineText` in dashboard/index.html): keep both alike.
+use prw_core::clock;
+use serde_json::Value;
+
+use crate::mineentry::{list, said, text, truthy};
+
+/// What a session that holds the review back is doing, as the card says it; a state not here is said as it is.
+const BLOCKED: [(&str, &str); 4] = [
+    ("working", "working"),
+    ("waits_for_approval", "waits for approval"),
+    ("waits_for_answer", "waits for your answer"),
+    ("open_in_terminal", "open in a terminal"),
+];
+
+/// One entry's place in the My PRs queue, in the status it came with.
+pub(crate) struct Queue<'a> {
+    queued: &'a Value,
+    answer: &'a Value,
+    now: i64,
+}
+
+impl<'a> Queue<'a> {
+    /// The place of an entry that waits in line; none for one whose review runs or that is not queued.
+    pub(crate) fn of(pr: &'a Value, answer: &'a Value, now: i64) -> Option<Queue<'a>> {
+        let waits = truthy(&pr["queued"]) && pr["background"]["phase"] != "reviewing";
+        waits.then_some(Queue {
+            queued: &pr["queued"],
+            answer,
+            now,
+        })
+    }
+
+    /// Where it waits and what for. A limit holds every start, so it is said before a wait for your pushes.
+    pub(crate) fn words(&self) -> String {
+        let queued = self.queued;
+        if self.pushing() && !self.limited() {
+            return match self.by_hours() {
+                true => self.at_hours(),
+                false => self.quiet(),
+            };
+        }
+        let place = queued["place"].as_i64().unwrap_or(0);
+        let said = if self.limited() {
+            self.limit()
+        } else if queued["why"] == "hours" {
+            self.at_hours()
+        } else if truthy(&queued["folderBusy"]) {
+            let ahead = text(&queued["folderBusy"]).replacen('#', " #", 1);
+            format!("after {ahead} (one at a time in its own folder)")
+        } else if truthy(&queued["blockedBy"]) {
+            self.blocked()
+        } else if place > self.free().max(1) {
+            format!("{}{}", ordinal(place), self.workers_note())
+        } else {
+            "starts next".to_string()
+        };
+        match truthy(&queued["front"]) {
+            true => format!("{said} · you sent it to the front"),
+            false => said,
+        }
+    }
+
+    /// It waits until you stop pushing, and the end of that wait is a time of day: the page's clock keeps it right.
+    pub(crate) fn ticks(&self) -> Option<&'a str> {
+        let until = text(&self.queued["quietUntil"]);
+        (self.pushing() && !self.by_hours()).then_some(until)
+    }
+
+    /// Your pushes hold it back until a quiet moment.
+    fn pushing(&self) -> bool {
+        truthy(&self.queued["pushes"]) && truthy(&self.queued["quietUntil"])
+    }
+
+    /// Claude's plan limit or a Usage limit holds it.
+    fn limited(&self) -> bool {
+        truthy(&self.queued["planUntil"]) || truthy(&self.queued["usageWait"])
+    }
+
+    /// The review hours hold it: its own reason, or the watcher is outside them.
+    fn by_hours(&self) -> bool {
+        self.queued["why"] == "hours" || truthy(&self.answer["watcher"]["afterHours"])
+    }
+
+    fn at_hours(&self) -> String {
+        let from = match text(&self.answer["autoReview"]["hours"]["from"]) {
+            "" => "the start of the hours",
+            from => from,
+        };
+        format!("starts at {from}")
+    }
+
+    /// Which limit holds it and until when.
+    fn limit(&self) -> String {
+        let (plan, usage) = (&self.queued["planUntil"], &self.queued["usageWait"]);
+        if truthy(plan) {
+            let about = said(plan, self.now);
+            return format!("waits: your plan's limit · goes on about {about}");
+        }
+        let until = said(&usage["until"], self.now);
+        format!("Waits: {} · {until}", text(&usage["limit"]))
+    }
+
+    /// The wait for a quiet moment: over, or until when. In Manual a Check now starts it.
+    fn quiet(&self) -> String {
+        let until = &self.queued["quietUntil"];
+        let end = until.as_str().and_then(clock::parse);
+        let over = end.is_some_and(|end| end <= self.now);
+        let manual = self.answer["watcher"]["interval"].as_f64() == Some(0.0);
+        let at = said(until, self.now);
+        match (over, manual) {
+            (true, _) => "starts next".to_string(),
+            (false, true) => {
+                format!("waits until you stop pushing · starts at a Check now from {at}")
+            }
+            (false, false) => format!("waits until you stop pushing · starts {at}"),
+        }
+    }
+
+    /// A session of the PR that the review cannot close.
+    fn blocked(&self) -> String {
+        let by = &self.queued["blockedBy"];
+        let state = text(&by["state"]);
+        let doing = BLOCKED
+            .iter()
+            .find(|(name, _)| *name == state)
+            .map_or(state, |(_, doing)| doing);
+        let heard = said(&by["at"], self.now);
+        format!(
+            "Review waits for {} to close ({doing}, last heard {heard})",
+            text(&by["session"])
+        )
+    }
+
+    /// The My PRs queue's workers: how many it has, and how many a pass takes now.
+    fn workers(&self) -> (i64, i64) {
+        let background = &self.answer["background"];
+        let most = background["atOnce"]["mine"].as_i64().filter(|n| *n != 0);
+        let busy = list(&background["runs"]["mine"]).len() as i64;
+        (most.unwrap_or(1), busy)
+    }
+
+    /// The workers no pass takes.
+    fn free(&self) -> i64 {
+        let (most, busy) = self.workers();
+        most - busy
+    }
+
+    /// " · 2 workers, both busy": said only of a queue with several workers and one of them busy.
+    fn workers_note(&self) -> String {
+        let (most, busy) = self.workers();
+        if most < 2 || busy == 0 {
+            return String::new();
+        }
+        let taken = match (busy >= most, most) {
+            (true, 2) => "both busy".to_string(),
+            (true, _) => "all busy".to_string(),
+            (false, _) => format!("{busy} busy"),
+        };
+        format!(" · {most} workers, {taken}")
+    }
+}
+
+/// "1st", "2nd", "3rd", "11th": a place in line.
+fn ordinal(place: i64) -> String {
+    let end = match (place % 100, place % 10) {
+        (11..=13, _) => "th",
+        (_, 1) => "st",
+        (_, 2) => "nd",
+        (_, 3) => "rd",
+        _ => "th",
+    };
+    format!("{place}{end}")
+}

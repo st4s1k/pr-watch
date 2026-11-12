@@ -1,10 +1,12 @@
 //! A My PRs card's state: one colour and one word per card, on its edge and first line, with what needs you first.
-//! Worked out here from the card's entry in `myPrs`, and only read by the page (`mineState` in dashboard/index.html).
-//! `review` says where the private review stands; the six layers over it are in `minelayers`, and `mineentry` reads
-//! the entry.
+//! Worked out here from the card's entry in `myPrs`, and only read: by the page (`mineState` in dashboard/index.html)
+//! and by the band's rows (`minerow`).
+//! `review` says where the private review stands; the six layers over it are in `minelayers`, `minequeue` says where
+//! a queued one waits, and `mineentry` reads the entry.
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, said, text, truthy, Entry};
+use crate::minequeue::Queue;
 
 /// What the card is about: the page picks its sentence and its fold by it.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -99,7 +101,8 @@ pub struct MineState {
 
 impl MineState {
     /// The state of one entry of `myPrs` at `now`: its review's, then each layer over it, the last one on top.
-    pub fn of(pr: &Value, now: i64) -> MineState {
+    /// `answer` is the status the entry is in: where a queued one waits is read from its queue's workers and hours.
+    pub fn of(pr: &Value, answer: &Value, now: i64) -> MineState {
         let pr = Entry(pr);
         Self::review(&pr, now)
             .calm(&pr)
@@ -108,6 +111,15 @@ impl MineState {
             .stuck(&pr, now)
             .running(&pr)
             .waiting(&pr, now)
+            .in_line(Queue::of(&pr, answer, now))
+    }
+
+    /// A PR in line says where it waits after its number, whatever state is on top: "#12 · 2nd".
+    fn in_line(mut self, queue: Option<Queue>) -> Self {
+        if let Some(queue) = queue {
+            self.when = format!("{} · {}", self.when, queue.words());
+        }
+        self
     }
 
     /// The state as the page reads it. `mark` names the row's own mark: only running checks have one.
@@ -147,7 +159,6 @@ impl MineState {
             return Self::reviewing(pr, &number, now);
         }
         if truthy(&pr["queued"]) {
-            // the page adds the queue's words to `when` until the queue's words move here
             return MineState {
                 needs: pr.urgent(),
                 when: number,
@@ -192,7 +203,7 @@ impl MineState {
     }
 
     /// A review that runs, blue, or one paused, amber: a paused one needs nobody. The paused words are the queue
-    /// row's too (`cardWord` and `pausedWhy` in dashboard/ui/queuerow/queuerow.js) until the queue's words move here.
+    /// row's too (`cardWord` and `pausedWhy` in dashboard/ui/queuerow/queuerow.js): keep both alike.
     fn reviewing(pr: &Entry, number: &str, now: i64) -> MineState {
         let background = &pr["background"];
         let goes = if truthy(&background["resume"]) {
@@ -257,7 +268,16 @@ impl MineState {
 
 /// Puts `mineState` on every card of yours in the status: the key `state` is the state machine's id.
 pub fn on_cards(answer: &mut Value, now: i64) {
-    for card in answer["myPrs"].as_array_mut().into_iter().flatten() {
-        card["mineState"] = MineState::of(card, now).json();
+    let states: Vec<Value> = list(&answer["myPrs"])
+        .iter()
+        .map(|card| MineState::of(card, answer, now).json())
+        .collect();
+    for (card, state) in answer["myPrs"]
+        .as_array_mut()
+        .into_iter()
+        .flatten()
+        .zip(states)
+    {
+        card["mineState"] = state;
     }
 }

@@ -1,5 +1,7 @@
-//! The setup screens and Settings as HTML and CSS with htmx: minijinja templates (read from their folder while
-//! developing, packed in a release), the live reload of the open page and the page's small memory.
+//! The setup screens, Settings and the cards that moved (a session's screen, the My PRs band) as HTML and CSS with
+//! htmx: minijinja templates (read from their folder while developing, packed in a release), the live reload of the
+//! open page and the page's small memory.
+mod cards;
 mod claude;
 mod claudedefault;
 mod custom;
@@ -8,6 +10,7 @@ mod interval;
 mod jiralogin;
 mod jirastatuses;
 mod look;
+mod mine;
 mod phone;
 mod presetedit;
 mod presetform;
@@ -35,7 +38,8 @@ mod values;
 mod view;
 mod yours;
 
+pub use cards::Cards;
 pub use routes::{router, LIVE_STREAM};
-pub use setup::{FirstCheck, PhoneState, PhoneSwitch, Setup, Uninstall};
+pub use setup::{FirstCheck, PhoneState, PhoneSwitch, Setup, Status, Uninstall};
 pub use templates::{Source, Templates};
 pub use tickets::Tickets;

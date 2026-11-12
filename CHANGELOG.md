@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The My PRs card moves to htmx, part 2: `prw` draws the band and each card's row
+- **Changed** A My PRs card you opened or folded stays so after a restart, and on your phone too. It stays until
+  the card's word changes.
+- **Changed** `prw` now draws the My PRs heading, its counts and each card's closed row. The page asks for them
+  with `GET /my-prs` and adds the opened card's parts.
+- **Changed** A press on a card's row goes to `prw` with `POST /my-prs/fold`, which keeps it in `pr-watch.db`.
+  The page no longer keeps a fold in the browser.
+- **Changed** `prw` also works out where a queued card waits, such as "2nd" or "starts at 09:00".
+
 ## v1.373.0 · 2026-11-12
 
 ### Copy on a question for others marks code names for Slack

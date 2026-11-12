@@ -17,7 +17,7 @@
 //                                               session did not end READY, so the next sweep starts from this one's "from". Prints what it
 //                                               did, in one line for queue.log
 //
-//   docsweep run [--now]                        runs the sweep session in this process (sweep.rs): once a day, --now at once
+//   docsweep run                                runs the sweep session in this process (sweep.rs); the watchdog starts it at its When time
 //   docsweep start                              starts it now in its own tmux session, none while it runs
 //
 // Pages and pictures are read as they are on PR Watch's origin/main. It changes no page itself. state/docsweep.json: {"at": ISO, "from",
@@ -43,8 +43,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const ARGS: &str = "begin | drift <page> <old> <new> <vX.Y.Z> | picture <page> <picture> <vX.Y.Z> | queue [--unfinished] | run [--now] | start";
-pub const HELP: &str = "the daily docs sweep's record (state/docsweep.json), its queue item and its tmux session (the maintainer, 2026-10-13: \"dont forget a docs sweep periodically to keep everything up to date, images docs etc\"). begin: the sweep starts; prints the releases it reads. drift, picture: the session found a page or a picture that shows an old look. queue: after the session, one docs item through queue-add; --unfinished: the session did not end READY. run [--now]: runs the sweep session in this process. start: starts it now in its own tmux session, none while it runs.";
+pub const ARGS: &str = "begin | drift <page> <old> <new> <vX.Y.Z> | picture <page> <picture> <vX.Y.Z> | queue [--unfinished] | run | start";
+pub const HELP: &str = "the daily docs sweep's record (state/docsweep.json), its queue item and its tmux session (the maintainer, 2026-10-13: \"dont forget a docs sweep periodically to keep everything up to date, images docs etc\"). begin: the sweep starts; prints the releases it reads. drift, picture: the session found a page or a picture that shows an old look. queue: after the session, one docs item through queue-add; --unfinished: the session did not end READY. run: runs the sweep session in this process. start: starts it now in its own tmux session, none while it runs.";
 
 fn record_of(q: &Queue) -> PathBuf {
     q.tools.join("state/docsweep.json")
@@ -287,9 +287,9 @@ fn noted(q: &Queue, kind: &str, entry: Value, line: String) -> Told {
     wrote.map_or_else(|why| failed(1, format!("docsweep: {why}")), |()| said(format!("{line}\n")))
 }
 
-/// `run [--now]`: the sweep session in this process; it says what it does as it goes
-fn ran(q: &Queue, now: bool) -> Told {
-    sweep::run(q, now);
+/// `run`: the sweep session in this process; it says what it does as it goes
+fn ran(q: &Queue) -> Told {
+    sweep::run(q);
     said(String::new())
 }
 
@@ -308,8 +308,7 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
         }
         ("queue", 1) => queue(q, true),
         ("queue", 2) if word(1) == "--unfinished" => queue(q, false),
-        ("run", 1) => ran(q, false),
-        ("run", 2) if word(1) == "--now" => ran(q, true),
+        ("run", 1) => ran(q),
         ("start", 1) => {
             let mut world = Ship::at(&q.tools, "");
             said(format!("{}\n", sweep::start(&q.tools, &RealTmux, &mut |line| world.say(line))))

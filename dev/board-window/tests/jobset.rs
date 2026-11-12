@@ -157,3 +157,28 @@ fn the_jobs_card_draws_a_paused_job_and_the_antigravity_pickers() {
     let frame = card(&h, "JOBS").frame;
     common::picture(&mut h, "jobs-card-antigravity", Some(frame));
 }
+
+/// The Jobs card with its Settings part open, over made-up job rows, and its picture when BOARD_PICTURES names a folder
+fn jobs_card(when: Value) -> Harness<'static, Board> {
+    let rec = Recorder::new();
+    let t = Tools::new("jobset-when");
+    t.file("state/sessions.json", &when.to_string());
+    let set = settings::read(&mut Kept::default(), &t.path().join("state"), &t.path().join("sessions"), &t.path().join("home"));
+    drawn(&set, &rec)
+}
+
+#[test]
+fn the_jobs_settings_have_a_when_field_for_the_two_timed_jobs_and_a_table_of_timers() {
+    let mut h = jobs_card(json!({"groom": {"when": "0 6 * * *"}, "tests": {"when": ""}}));
+    let frame = common::card(&h, "JOBS").frame;
+    let inputs: Vec<_> = h.query_all(egui_kittest::kittest::By::new().role(eframe::egui::accesskit::Role::TextInput)).filter(|n| frame.contains(n.rect().center())).collect();
+    assert_eq!(inputs.len(), 5, "Groom and Docs sweep, then the three timers: a field each");
+    for name in ["Timer", "When"] {
+        assert!(h.query_all_by_label(name).any(|n| frame.contains(n.rect().center())), "no {name} head");
+    }
+    for name in ["Release cut", "Tests night run", "Windows and Linux check"] {
+        assert!(h.query_all_by_label(name).count() >= 2, "{name}: a row in the table and one in the timers' table");
+    }
+    assert_eq!(h.query_all_by_label("on trouble").count(), 2, "the doctors and the triage have no time"); // their When cell
+    common::picture(&mut h, "jobs-card", Some(frame));
+}

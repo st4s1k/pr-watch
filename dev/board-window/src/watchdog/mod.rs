@@ -260,13 +260,13 @@ pub fn watch(w: &mut dyn WatchWorld) {
             flowlook::flow_look(w); // PR Watch's flow, at most once per 10 min
         });
         guarded(w, "systems look", |w| {
-            daily::systems_due(w); // the three systems' daily run, in a session of its own
+            daily::systems_due(w); // the three systems' run at its When time, in a session of its own
             daily::finder_due(w); // the Refactor lane's finder pass, once a day
         });
         guarded(w, "groom look", daily::groom_look); // the queue groom's code check, and its model sweep when due
         guarded(w, "docs look", |w| {
             daily::docs_look(w);
-        }); // the daily docs sweep, in its own tmux session
+        }); // the docs sweep at its When time, in its own tmux session
         guarded(w, "target net", |w| w.target_net()); // the build files' net, at most hourly while the disk has room
     }
 }

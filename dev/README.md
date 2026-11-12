@@ -56,8 +56,8 @@ no Refactor item queued, it queues up to 3 items from the worst measures (clippy
 as a number; no number, no item (specs/watchdog.md).
 
 The Refactor lane's CI, on the private github.com copy (the maintainer, 2026-10-29: "all your picks", then "yes to all five
-and the split"): a Refactor item ships on this Mac's cargo, never on the other systems. Once a day the watchdog starts
-`prw-dev run systems-day` (tmux `pr-watch-systems`, `board-window/src/cmds/systemsday.rs`): when main's head changed `crates/` since the
+and the split"): a Refactor item ships on this Mac's cargo, never on the other systems. At its When time (18:40 till set)
+the watchdog starts `prw-dev run systems-day` (tmux `pr-watch-systems`, `board-window/src/cmds/systemsday.rs`): when main's head changed `crates/` since the
 last daily run, it goes to the branch `ci/<sha7>` and waits for `.github/workflows/rust.yml` on Windows, Linux and macOS
 (`board-window/src/cmds/systemsrun.rs`). A system that fails is one line in queue.log and one notification on the dev board, once per sha;
 one that does not answer is a line and nothing more. No fix item is queued for it yet (the maintainer, 2026-10-29: "I wanna
@@ -276,7 +276,7 @@ at every look, and a failed one waits an hour unless the queue changed. It bring
 down runner whose lane holds an item unless you stopped, paused or switched it off. It also pins the head of a stuck lane's chain first in its own lane (`queuedir pin`, once: not when it is pinned, alone in its lane or building), with one `queue.log` line and one `pr-watch-dev` message. It tells `queue.log` and
 `pr-watch-dev` in one message. When the tick says a sweep is due, `prw-dev run
 groom sweep` starts in a tmux session of its own. The groom session runs in Rust (`board-window/src/cmds/groomrun.rs`): the sweep,
-and the groom after an add, which a runner's loop starts as `groom <queues|tools> <list> <title>...`. `prw-dev run groom-check sweep off` pauses the model sweeps and `sweep on` turns them back on. The pause is `sweeps_off` in `state/groom-check.json`, and the Run now press still runs one. One Opus session reads the list the Rust command built. A short one runs once
+and the groom after an add, which a runner's loop starts as `groom <queues|tools> <list> <title>...`. `prw-dev run groom-check sweep off` writes an empty When line for the groom (Off) and `sweep on` writes its default time back; the Run now press still runs one. One Opus session reads the list the Rust command built. A short one runs once
 a day (DECISIONS gained a title or a flag is new) and every live item once a week.
 Every sweep carries one line for each later or parked item and a count of queued items per lane. A line gives size, kind, age,
 each need and whether it is done, and why the item waits. The session moves items itself with `prw-dev run groom`.
@@ -285,21 +285,20 @@ each need and whether it is done, and why the item waits. The session moves item
 It merges items that ask the same. It asks nothing: a reason in the maintainer's word or a look change with no mockup stays where it is, and the newer of two decisions wins. The refill is the third sweep. A lane holds under 3 queued items while its later or parked
 holds one, and something changed since the last sweep. Then a sweep reads only the later and parked items and fills the lane to 5, bugs first.
 It runs at most 2 a day. A session that moved something tells `pr-watch-dev` once, in the words of its `queue.log` line. One that did nothing tells nobody.
-The Jobs card, under Runners, has one row each for Groom, Docs sweep, Doctors and Errors triage. A row starts with Pause
+The Jobs card, under Runners, has seven rows: Groom, Docs sweep, Doctors, Errors triage, Release cut, Tests night run and the Windows and Linux check. A row starts with Pause
 (Resume while the job is paused), then shows Session, State, Last run, Next run and Run now. A paused job's State reads
-"Paused by you · <time>" in amber and its Next run reads "on Resume". Run now still starts a paused Groom or Docs sweep by hand. Next run reads "on trouble" for the doctors and the triage. Share of the week is a percent.
+"Paused by you · <time>" in amber and its Next run reads "on Resume". Run now still starts a paused Groom or Docs sweep by hand. Next run is the next time of the job's When line (`reader/jobclock.rs`), the line in words, then the job's own rule as text; "Off" for an empty line, "at the next look" when a time passed since the last start; the doctors and the triage show their rule alone. Share of the week is a percent.
 Run now is an icon on every row. Where it cannot act it is greyed and its hover says why. The doctors and the triage start on
-their own cause. Groom and Docs sweep wait while their session runs. The Groom row shows when the code check last ran and
-when it runs next, with the sweep times in its hover. Groom's Run now (2026-11-07) runs `groom-check start`, which starts
+their own cause; the release cut, the night run and the systems check start at their time (their Run now is greyed, with the reason). Groom and Docs sweep wait while their session runs. The Groom row shows when its last sweep began and when the next is due; the code check and the last weekly sweep are in its hover. Groom's Run now (2026-11-07) runs `groom-check start`, which starts
 `prw-dev run groom sweep` with `PRW_GROOM_NOW=1` in `pr-watch-groom-sweep`. While that session lives the icon is greyed
 and says "Running", so a second never starts. Under the table the card has its own Settings part, folded at first. It has
-Job, Model, Effort and Source, one line a job. A job whose Source is Antigravity picks its Model from the models agy
+Job, Model, Effort, Source and When, one line a job. When is the cron line of Groom and the Docs sweep (croner's words beside it; a wrong line has a red frame and is not written; empty is Off; the doctors and the triage say "on trouble"). A second table, Timer and When, sets the release cut, the night run and the systems check (`set-setting <job> when "<line>"`). A job whose Source is Antigravity picks its Model from the models agy
 offers, by agy's names, and its Effort from that model's efforts. A model with no efforts shows "none", greyed. A stored
 effort the model lacks shows red, as stored. The Runners card's Settings holds the five runners and By size. Every
 dropdown face of a column is one width, and By size stands under the runners' columns.
 
 The docs sweep (2026-10-13, the maintainer, "dont forget a docs sweep periodically to keep everything up to date,
-images docs etc") runs once a day. The watchdog starts one short session in `pr-watch-docs-sweep`
+images docs etc") runs at its When time (13:30 till set). The watchdog starts one short session in `pr-watch-docs-sweep`
 that checks the pages the new releases touch. The top Pause holds it, and so does its own (`pause docsweep`). Its Run now button in the Jobs table runs `docsweep start`. It changes
 nothing itself, and each drift becomes one docs item. Only four dev pages are swept: this page, `specs/devboard.md`,
 `specs/model-effort-tree.md` and `runner/charter.md`. Their item goes to the tools lane. The list is `DEV_PAGES`, in

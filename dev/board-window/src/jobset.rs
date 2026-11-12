@@ -1,20 +1,25 @@
 // The Jobs card's Settings part (DECISIONS "Background Claude jobs are jobs, not runners", 2026-11-07; the maintainer,
-// 2026-11-07: "I think we need a jobs section ... with a separate settings section"): one line for each of the four jobs,
-// Groom, Docs sweep, Doctors and Errors triage, with its model, effort and source. Faces are one width a column, as the
+// 2026-11-07: "I think we need a jobs section ... with a separate settings section"): one line for each of the four Claude jobs,
+// Groom, Docs sweep, Doctors and Errors triage, with its model, effort, source and When (the cron line of Groom and the Docs
+// sweep, croner's words beside it; "on trouble" for the doctors and the triage, which have no time). Under it a table of its
+// own, Timer and When, for the release cut, the tests' night run and the Windows and Linux check, which have no model, effort or
+// source. A When line that croner refuses has a red frame and its words on hover, and is not written; Enter or leaving the field
+// writes a line that is right and changed (`set-setting <job> when <line>`, an empty line is Off). Faces are one width a column, as the
 // runners' Settings (settings.rs); a value the reader does not know is red as stored, the reason on hover. A job whose
 // Source is Antigravity picks from agy's own models and that model's efforts (the maintainer, 2026-11-08: "when antigravity
 // is chosen, show in models all antigravity models, and in effort all antigravity efforts"): `model_face` and
 // `effort_face` decide what a picker shows, and `job_pick` draws it.
 use crate::controls::{dropdown, pick, sized, widest_face};
 use crate::read::settings as settings_of;
-use crate::reader::settings::{job, JobSet, Settings, Source, JOBS, JOB_EFFORTS};
+use crate::reader::jobclock;
+use crate::reader::settings::{job, JobSet, Settings, Source, JOBS, JOB_EFFORTS, TIMERS};
 use crate::run::cmd;
 use crate::settings::{effort, head_name, model, model_key, models, red_pick, row_name, text_width};
 use crate::sources::source_pick;
 use crate::tables::{inset, HEAD_HIGH};
-use crate::theme::{regular, semibold, BODY, CONTROL_HIGH};
+use crate::theme::{regular, semibold, BODY, CONTROL_HIGH, RED, TEXT3};
 use crate::Board;
-use eframe::egui::{self, Align, Layout, Ui};
+use eframe::egui::{self, Align, Layout, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
 
 /// The faces' widths of Model, Effort and Source, by what was drawn once, None until every face has been (their natural
@@ -29,9 +34,57 @@ fn face_widths(ui: &Ui) -> Option<[f32; 3]> {
     ])
 }
 
-/// The Job column: as wide as its widest name
+/// The first column of both tables (Job and Timer): as wide as the widest name of either list
 fn name_width(ui: &Ui) -> f32 {
-    JOBS.iter().fold(text_width(ui, "Job", regular(BODY)), |most, (_, n, _)| most.max(text_width(ui, n, semibold(BODY))))
+    let names = JOBS.iter().map(|(_, n, _)| *n).chain(TIMERS.iter().map(|(_, n)| *n));
+    names.fold(text_width(ui, "Timer", regular(BODY)), |most, n| most.max(text_width(ui, n, semibold(BODY))))
+}
+
+/// A When line's field: wide enough for "15 12 * * *" and a few more
+const WHEN_WIDE: f32 = 120.0;
+
+/// A job's When cell: the cron line as a field (the draft kept in egui's own memory while it has the focus), croner's words
+/// beside it. A draft croner refuses has a red frame and its words on hover; Enter or leaving the field writes a line that is
+/// right and changed. A stored line that croner refuses shows empty and red, with why on hover
+fn when_cell(ui: &mut Ui, b: &mut Board, set: &Settings, key: &str) {
+    let id = format!("when {key}");
+    let (stored, bad_stored) = match set.when.get(key) {
+        Some(Err(why)) => (String::new(), Some(why.clone())),
+        Some(Ok(line)) => (line.clone(), None),
+        None => (jobclock::default_line(key).to_string(), None),
+    };
+    let stored = b.picks.get(&id).cloned().unwrap_or(stored); // what was just written, till the read has it
+    let draft = egui::Id::unique(("board-window-when", key));
+    let editing = ui.memory(|m| m.has_focus(draft));
+    let mut text = if editing { ui.data(|d| d.get_temp::<String>(draft)).unwrap_or_else(|| stored.clone()) } else { stored.clone() };
+    let parsed = jobclock::parse(&text);
+    let refused = parsed.as_ref().err().cloned().or(bad_stored.filter(|_| !editing && b.picks.get(&id).is_none()));
+    let mut stroke = ui.visuals().widgets.inactive.bg_stroke;
+    if refused.is_some() {
+        stroke = egui::Stroke::new(1.0, RED);
+    }
+    let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(4, 1)).corner_radius(3).stroke(stroke);
+    let field = egui::TextEdit::singleline(&mut text).id(draft).frame(frame).desired_width(WHEN_WIDE).hint_text("Off");
+    let res: egui::Response = (*field.show(ui).response).clone();
+    if let Some(why) = &refused {
+        res.clone().on_hover_text(why);
+    }
+    if res.has_focus() {
+        ui.data_mut(|d| d.insert_temp(draft, text.clone()));
+    }
+    if res.lost_focus() {
+        ui.data_mut(|d| d.remove_temp::<String>(draft));
+        let line = text.trim();
+        if parsed.is_ok() && line != stored {
+            b.press(&format!("{id}: {line}"), cmd(&["set-setting", key, "when", line]));
+            b.picks.insert(id, line.to_string());
+        }
+    }
+    match &parsed {
+        Ok(Some(cron)) => ui.add(egui::Label::new(RichText::new(cron.describe()).color(TEXT3)).truncate()),
+        Ok(None) => ui.label(RichText::new("Off").color(TEXT3)),
+        Err(_) => ui.label(""),
+    };
 }
 
 /// The jobs' settings: Job, Model, Effort and Source, a line a job
@@ -52,9 +105,10 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                 .column(Column::exact(name))
                 .column(Column::exact(known.map_or(60.0, |f| f[0])))
                 .column(Column::exact(known.map_or(60.0, |f| f[1])))
+                .column(Column::exact(known.map_or(60.0, |f| f[2])))
                 .column(Column::remainder().clip(true))
                 .header(HEAD_HIGH, |mut h| {
-                    for (i, n) in ["Job", "Model", "Effort", "Source"].into_iter().enumerate() {
+                    for (i, n) in ["Job", "Model", "Effort", "Source", "When"].into_iter().enumerate() {
                         h.col(|ui| head_name(ui, n, i > 0));
                     }
                 })
@@ -67,11 +121,43 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                             row.col(|ui| sized(ui, faces[0], |ui| job_pick(ui, b, &set, key, "model")));
                             row.col(|ui| sized(ui, faces[1], |ui| job_pick(ui, b, &set, key, "effort")));
                             row.col(|ui| sized(ui, faces[2], |ui| source_pick(ui, b, &set, key)));
+                            row.col(|ui| match key {
+                                "groom" | "docsweep" => when_cell(ui, b, &set, key),
+                                _ => drop(ui.label(RichText::new("on trouble").color(TEXT3))), // no time: they start on their cause
+                            });
                         });
                     }
                 });
+            timers(ui, b, &set, name);
         })
     });
+}
+
+/// The timers' table under the jobs': Timer and When, the Timer column as wide as the Job column above
+fn timers(ui: &mut Ui, b: &mut Board, set: &Settings, name: f32) {
+    ui.add_space(6.0);
+    TableBuilder::new(ui)
+        .id_salt("jobs timers")
+        .vscroll(false)
+        .striped(true)
+        .cell_layout(Layout::left_to_right(Align::Center))
+        .column(Column::exact(name))
+        .column(Column::remainder().clip(true))
+        .header(HEAD_HIGH, |mut h| {
+            for (i, n) in ["Timer", "When"].into_iter().enumerate() {
+                h.col(|ui| head_name(ui, n, i > 0));
+            }
+        })
+        .body(|mut body| {
+            for (key, name_of) in TIMERS {
+                body.row(CONTROL_HIGH, |mut row| {
+                    row.col(|ui| {
+                        ui.label(row_name(name_of));
+                    });
+                    row.col(|ui| when_cell(ui, b, set, key));
+                });
+            }
+        });
 }
 
 /// A background job's settings; its fallback when the read has none for its key

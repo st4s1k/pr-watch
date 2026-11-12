@@ -1,8 +1,8 @@
 // The Jobs card under Runners (DECISIONS "Background Claude jobs are jobs, not runners. One Jobs table shows them, and
-// each has its own model, effort and source", 2026-11-07): one row each for Groom, Docs sweep, Doctors and Errors
-// triage, in the Runners table's look. Each row starts with its Pause (Resume while paused: "I want to be able to pause
+// each has its own model, effort and source", 2026-11-07): one row each for Groom, Docs sweep, Doctors, Errors
+// triage, the release cut, the tests' night run and the Windows and Linux check, in the Runners table's look. Each row starts with its Pause (Resume while paused: "I want to be able to pause
 // any job I want", "put the pause before the session button", the maintainer, 2026-11-07), then has Session, its state,
-// last run, next run ("on trouble" for the doctors and the triage, "on Resume" while paused), Run now and its share of
+// last run, next run (its time and rule: jobclock.rs; "on Resume" while paused), Run now and its share of
 // the week as a percent; an unreadable clock is a reason in red in place of
 // Last and Next. Run now is the flat Restart icon on every row, greyed with its reason where it cannot act: no bordered
 // button with words sits inside a table (the maintainer, 2026-11-07: "this button style has no place inside a table").
@@ -11,7 +11,7 @@ use crate::cards::{part, section, Head};
 use crate::controls::{dot, quiet, quiet_tip, quiet_why};
 use crate::icons::Icon;
 use crate::reader::holds::pause_id;
-use crate::read::{job_session, jobs as jobs_of, sessions as sessions_of, shares as shares_of, usage as usage_of};
+use crate::read::{job_session, jobs as jobs_of, sessions as sessions_of, shares as shares_of, tests_job, usage as usage_of};
 use crate::run::{cmd, Cmd};
 use crate::runners::{share, share_words, Share};
 use crate::sessionview::{self, Target};
@@ -45,15 +45,46 @@ fn col_width(ctx: &egui::Context, head: &str, cells: impl Iterator<Item = String
 }
 
 /// What Run now does on a job's row: its command, or why it cannot act. Groom and the docs sweep start by hand (not while
-/// one runs); the doctors and the triage start on their own cause
+/// one runs); the others start on their own cause or at their time
 fn run_now(key: &str, running: bool) -> Result<Cmd, &'static str> {
     match key {
         "groom" | "docsweep" if running => Err(tip("Running", key)),
         "groom" => Ok(cmd(&["groom-check", "start"])),
         "docsweep" => Ok(cmd(&["docsweep", "start"])),
         "doctor" => Err("Doctors start on trouble, never by hand."),
+        "release" => Err("The cut starts by itself when main has unreleased changes."),
+        "tests" => Err("The night run starts at its time; each new release is tested by itself."),
+        "systems" => Err("The check starts at its time when crates/ changed."),
         _ => Err("The errors triage starts on new errors, never by hand."),
     }
+}
+
+/// What a job's Session does: its tmux session's steps opened, the tests job's suite log read (it has no session to show), or why
+/// it cannot act. The release cut and the systems check run no session of their own
+fn session_cell(ui: &mut Ui, b: &mut Board, key: &str) {
+    let tag = tests_job(&b.read).map(|t| t.tag).unwrap_or_default();
+    let live = job_session(&b.read, key);
+    let why = match key {
+        "tests" => tag.is_empty().then(|| "No run yet.".to_string()),
+        "release" | "systems" => Some("This job runs no session of its own.".to_string()),
+        _ => match &live {
+            Some(s) => crate::sessionview::no_steps(s),
+            None => sessions_of(&b.read).ps.or_else(|| Some("No session runs now.".into())),
+        },
+    };
+    if quiet_why(ui, b, Icon::Session, "Session", key, why.as_deref(), vec![]) {
+        match (key, live) {
+            ("tests", _) => b.read_suite(&tag),
+            (_, Some(live)) => b.open_session("jobs", Target::of_runner(&live)),
+            _ => {}
+        }
+    }
+}
+
+/// The most the Next run column takes: what the card has left after the other columns, never over 40% of it nor under 90 points
+fn next_room(room: f32, others: [f32; 4]) -> f32 {
+    let taken = others.iter().sum::<f32>() + 3.0 * CONTROL_HIGH + 40.0; // Pause, Session and Run now; the gaps and the inset
+    (room - taken).clamp(90.0, room * 0.4)
 }
 
 fn table(ui: &mut Ui, b: &mut Board) {
@@ -69,14 +100,15 @@ fn table(ui: &mut Ui, b: &mut Board) {
     let job_w = col_width(ctx, "Job", rows.iter().map(|(j, _)| j.name.clone()), 12.0);
     let state_w = col_width(ctx, "State", rows.iter().map(|(j, _)| j.state.clone()), 0.0);
     let last_min = width(ctx, "Last run", regular(BODY)) + 2.0;
+    let share_w = col_width(ctx, "Share of the week", rows.iter().map(|(_, s)| s.words.clone()), 4.0);
+    let room = ui.available_width();
     let next_w = col_width(
         ctx,
         "Next run",
         rows.iter().filter(|(j, _)| j.why.is_none()).map(|(j, _)| j.next.clone()),
         0.0,
-    );
-    let share_w = col_width(ctx, "Share of the week", rows.iter().map(|(_, s)| s.words.clone()), 4.0);
-    let room = ui.available_width();
+    )
+    .min(next_room(room, [job_w, state_w, last_min, share_w])); // a time, its line in words and its rule are long: cut, the whole on hover
     egui::ScrollArea::horizontal()
         .id_salt("jobs scroll")
         .show(ui, |ui| {
@@ -117,21 +149,10 @@ fn table(ui: &mut Ui, b: &mut Board) {
                             body.row(CONTROL_HIGH, |mut row| {
                                 row.col(|ui| {
                                     let (icon, name, verb) = if j.paused { (Icon::Play, "Resume job", "resume") } else { (Icon::Pause, "Pause job", "pause") };
-                                    quiet(ui, b, icon, name, &j.key, true, cmd(&[verb, pause_id(&j.key)]));
+                                    let lane = if j.key == "tests" { "tests" } else { pause_id(&j.key) }; // the tests job's Pause is its lane's
+                                    quiet(ui, b, icon, name, &j.key, true, cmd(&[verb, lane]));
                                 });
-                                row.col(|ui| {
-                                    let session = job_session(&b.read, &j.key);
-                                    let why = if let Some(s) = &session {
-                                        crate::sessionview::no_steps(s)
-                                    } else {
-                                        sessions_of(&b.read).ps.or_else(|| Some("No session runs now.".into()))
-                                    };
-                                    if quiet_why(ui, b, Icon::Session, "Session", &j.key, why.as_deref(), vec![]) {
-                                        if let Some(live) = session {
-                                            b.open_session("jobs", Target::of_runner(&live));
-                                        }
-                                    }
-                                });
+                                row.col(|ui| session_cell(ui, b, &j.key));
                                 row.col(|ui| {
                                     dot(ui, tone.colour(), true);
                                     ui.label(RichText::new(&j.name).color(TEXT));
@@ -158,10 +179,8 @@ fn table(ui: &mut Ui, b: &mut Board) {
                                 });
                                 row.col(|ui| {
                                     if j.why.is_none() {
-                                        let res = ui.label(RichText::new(&j.next).color(TEXT2));
-                                        if !j.tip.is_empty() {
-                                            res.on_hover_text(&j.tip);
-                                        }
+                                        let res = ui.add(egui::Label::new(RichText::new(&j.next).color(TEXT2)).truncate().show_tooltip_when_elided(false));
+                                        res.on_hover_text(if j.tip.is_empty() { j.next.clone() } else { format!("{}\n{}", j.next, j.tip) });
                                     }
                                 });
                                 row.col(|ui| {

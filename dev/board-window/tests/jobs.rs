@@ -1,5 +1,6 @@
-// The Jobs card under Runners: one row each for Groom, Docs sweep, Doctors and Errors triage, with Session, State, Last
-// run, Next run ("on trouble" for the doctors and the triage), Run now (an icon on every row, greyed with its reason where
+// The Jobs card under Runners: one row each for Groom, Docs sweep, Doctors, Errors triage, the release cut, the tests' night run
+// and the Windows and Linux check, with Session, State, Last run, Next run (its time and rule; "on trouble" for the doctors and the
+// triage), Run now (an icon on every row, greyed with its reason where
 // it cannot act) and Share of the week as a percent; an unreadable clock is a reason in red in place of Last and Next,
 // never a time. Its Settings part holds the jobs' model, effort and source; the runners' Settings has no job row.
 mod common;
@@ -30,7 +31,7 @@ fn board_with_jobs(jobs: Vec<Job>) -> Value {
 }
 
 #[test]
-fn there_is_a_row_for_each_of_the_four_jobs() {
+fn there_is_a_row_for_each_of_the_seven_jobs() {
     let t = Tools::new("jobs-four");
     let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
     let names: Vec<(&str, &str)> = rows.iter().map(|j| (j.key.as_str(), j.name.as_str())).collect();
@@ -41,11 +42,14 @@ fn there_is_a_row_for_each_of_the_four_jobs() {
             ("docsweep", "Docs sweep"),
             ("doctor", "Doctors"),
             ("triage", "Errors triage"),
+            ("release", "Release cut"),
+            ("tests", "Tests night run"),
+            ("systems", "Windows and Linux check"),
         ]
     );
     let h = drawn_from(Board::new(board_with_jobs(rows)), WIDE);
     let jobs = card(&h, "JOBS").frame;
-    for name in ["Groom", "Docs sweep", "Doctors", "Errors triage"] {
+    for name in ["Groom", "Docs sweep", "Doctors", "Errors triage", "Release cut", "Tests night run", "Windows and Linux check"] {
         let in_jobs = h.query_all_by_label(name).any(|n| jobs.contains(n.rect().center()));
         assert!(in_jobs, "no {name} row in Jobs");
     }
@@ -63,14 +67,15 @@ fn the_doctors_and_the_triage_run_next_on_trouble() {
     let tri = rows.iter().find(|j| j.key == "triage").unwrap();
     assert_eq!(doc.state, "Idle", "the doctors' State reads Idle or Running, as every other job's");
     assert_eq!(doc.last, "13:05");
-    assert_eq!(doc.next, "on trouble");
+    assert_eq!(doc.next, "on trouble · at most 3 per lane in 12 h");
     assert!(doc.tip.starts_with("Refactor 1 of 3 in 12 h\n"), "the count line is not first: {}", doc.tip);
     assert!(doc.tip.contains("Features: 0 of 3 in 12 h") && doc.tip.contains("Refactor: 1 of 3 in 12 h"), "{}", doc.tip);
     assert_eq!(tri.last, "12:15");
-    assert_eq!(tri.next, "on trouble");
+    assert_eq!(tri.next, "on new errors · one batch per 10 min");
     let mut h = drawn_from(Board::new(board_with_jobs(rows)), WIDE);
-    assert_eq!(h.query_all_by_label("on trouble").count(), 2);
-    let next = h.query_all_by_label("on trouble").next().unwrap().rect(); // the Doctors row's, above the triage's
+    assert_eq!(h.query_all_by_label_contains("on trouble").count(), 1);
+    assert_eq!(h.query_all_by_label_contains("on new errors").count(), 1);
+    let next = h.query_all_by_label_contains("on trouble").next().unwrap().rect(); // the Doctors row's
     h.hover_at(next.center());
     common::settle(&mut h);
     common::settle(&mut h);
@@ -93,12 +98,12 @@ fn run_now_is_on_every_row_and_a_greyed_one_says_why() {
     let rec = Recorder::new();
     let mut h = running(board_with_jobs(rows), &rec, WIDE);
     let buttons: Vec<_> = h.query_all(By::new().label("Run now").role(Role::Button)).collect();
-    assert_eq!(buttons.len(), 4, "Run now is on every job's row");
+    assert_eq!(buttons.len(), 7, "Run now is on every job's row");
     for b in &buttons {
         assert!((b.rect().width() - 22.0).abs() < 0.5, "Run now is an icon, 22 pt wide: {:?}", b.rect());
     }
     let off: Vec<bool> = buttons.iter().map(|b| b.accesskit_node().is_disabled()).collect();
-    assert_eq!(off, [false, false, true, true], "Groom and Docs sweep start by hand, the Doctors and the triage do not");
+    assert_eq!(off, [false, false, true, true, true, true, true], "Groom and Docs sweep start by hand, the others do not");
     let doctors = buttons[2].rect();
     h.hover_at(doctors.center());
     common::settle(&mut h);
@@ -134,7 +139,7 @@ fn a_paused_job_says_so_and_waits_for_resume() {
         h.query_all(By::new().label(name).role(Role::Button)).map(|n| n.rect()).filter(|r| jobs.contains(r.center())).collect()
     };
     let (pauses, resumes) = (in_jobs(&h, "Pause job"), in_jobs(&h, "Resume job"));
-    assert_eq!((pauses.len(), resumes.len()), (2, 2), "each row starts with Pause or Resume");
+    assert_eq!((pauses.len(), resumes.len()), (5, 2), "each row starts with Pause or Resume");
     let session = h.query_all(By::new().label("Session").role(Role::Button)).find(|n| jobs.contains(n.rect().center())).unwrap().rect();
     assert!(pauses[0].max.x <= session.min.x, "the Pause is before Session: {:?} vs {session:?}", pauses[0]);
     for (name, at, n) in [("Pause job", pauses[0], 1), ("Resume job", resumes[1], 2)] {
@@ -198,4 +203,57 @@ fn on_a_narrow_window_run_now_and_the_share_stay_inside_the_table_and_a_long_las
     assert!(runners.contains(head.max), "Share of the week starts past the card: {head:?} vs {runners:?}");
     let last = h.query_all_by_label_contains("10:05 sweep").next().expect("no Last run text");
     assert!(runners.contains(last.rect().max), "the Last run text runs past the card: {:?}", last.rect());
+}
+
+fn row<'a>(rows: &'a [Job], key: &str) -> &'a Job {
+    rows.iter().find(|j| j.key == key).unwrap()
+}
+
+#[test]
+fn seven_rows_with_their_words() {
+    let t = Tools::new("jobs-seven");
+    let now = local("2026-11-06T14:00:00").unwrap().timestamp().as_second();
+    t.file("state/sessions.json", &json!({"docsweep": {"when": ""}, "groom": {"when": "15 12 * * *"}}).to_string());
+    t.file("state/.watchdog-cut", &format!("{}\n", now - 7200));
+    t.file("state/.night-ran", "2026-11-06T02:10:00\n");
+    t.file("state/.watchdog-systems", &format!("{}\n", now - 3600));
+    let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![("pr-watch-release-again".into(), "1".into())]);
+    assert_eq!(rows.len(), 7);
+    assert_eq!(row(&rows, "docsweep").next, "Off", "an empty line is Off");
+    assert!(row(&rows, "groom").next.ends_with(" · if DECISIONS changed, or a week since the full sweep"), "{}", row(&rows, "groom").next);
+    assert_eq!(row(&rows, "doctor").next, "on trouble · at most 3 per lane in 12 h");
+    assert_eq!(row(&rows, "triage").next, "on new errors · one batch per 10 min");
+    let cut = row(&rows, "release");
+    assert_eq!((cut.last.as_str(), cut.state.as_str()), ("12:00", "Running"), "its last start, running while its session runs");
+    assert_eq!(cut.next, "at the next look · when main has unreleased changes and the newest tag is 1 h old", "the hourly line passed");
+    let night = row(&rows, "tests");
+    assert_eq!(night.last, "02:10");
+    assert!(night.next.starts_with("Sat 7 Nov 02:00 · ") && night.next.ends_with(" · and after each release"), "{}", night.next);
+    let systems = row(&rows, "systems");
+    assert_eq!((systems.last.as_str(), systems.state.as_str()), ("13:00", "Idle"));
+    assert!(systems.next.starts_with("18:40 · ") && systems.next.ends_with(" · when crates/ changed"), "{}", systems.next);
+}
+
+#[test]
+fn a_changed_line_shows_at_once() {
+    let t = Tools::new("jobs-line-changed");
+    let now = local("2026-11-06T14:00:00").unwrap().timestamp().as_second();
+    t.file("state/.watchdog-systems", &format!("{}\n", now - 3600));
+    let before = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
+    assert!(row(&before, "systems").next.starts_with("18:40 · "), "{}", row(&before, "systems").next);
+    t.file("state/sessions.json", &json!({"systems": {"when": "50 19 * * *"}}).to_string());
+    let after = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
+    assert!(row(&after, "systems").next.starts_with("19:50 · "), "{}", row(&after, "systems").next);
+    t.file("state/sessions.json", &json!({"systems": {"when": ""}}).to_string());
+    assert_eq!(row(&jobs_of(&t, "2026-11-06T14:00:00", vec![]), "systems").next, "Off");
+}
+
+#[test]
+fn a_paused_timer_and_the_tests_job_show_paused() {
+    let t = Tools::new("jobs-timers-paused");
+    t.file("state/holds.json", r#"{"paused": {"release": "2026-11-06T13:20:00", "suite": "2026-11-06T13:25:00"}}"#);
+    let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
+    assert_eq!((row(&rows, "release").state.as_str(), row(&rows, "release").next.as_str()), ("Paused by you · 13:20", "on Resume"));
+    assert_eq!(row(&rows, "tests").state, "Paused by you · 13:25", "the tests job's own Pause, not a hold of a job key");
+    assert!(!row(&rows, "systems").paused);
 }

@@ -1,15 +1,12 @@
 // What the tests job runs on a release (the maintainer, 2026-10-13: "yes" to "test only what changed on each release with the
-// full suite nightly"). The night's run: the whole workspace, once a night, from 02:00 (the first look after it: on a new
+// full suite nightly"). The night's run: the whole workspace, at its When time (jobclock.rs; 02:00 till set; the first look after it: on a new
 // release, or on the newest one when none came). Else the crates the files changed since the last release tested belong to, and
 // the crates that depend on them, by `cargo nextest run -p`. Twin of runner/ts/testpick.ts and of the read in pickworld.mjs,
 // which are gone.
 use super::TestsWorld;
-use jiff::{Timestamp, Zoned};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::Path;
-
-pub const NIGHT_HOUR: i8 = 2; // the night's run is due from 02:00
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
@@ -53,18 +50,6 @@ pub fn packages_of(metadata: &str, root: &Path) -> Option<Vec<Pkg>> {
         Some(Pkg { name: p["name"].as_str()?.to_string(), dir: folder.strip_prefix(root).unwrap_or(folder).display().to_string(), lib, deps })
     };
     json["packages"].as_array()?.iter().map(package).collect()
-}
-
-/// The last 02:00 at or before `now`
-pub fn last_night(now: &Zoned) -> Zoned {
-    let at = |day: jiff::civil::Date| day.at(NIGHT_HOUR, 0, 0, 0).to_zoned(now.time_zone().clone()).unwrap_or_else(|_| now.clone());
-    let today = at(now.date());
-    if today > *now { now.date().yesterday().map_or(today, at) } else { today }
-}
-
-/// The night's run is due: none ran since the last 02:00 (none ever: due)
-pub fn night_due(now: &Zoned, ran: Option<Timestamp>) -> bool {
-    ran.is_none_or(|ran| ran < last_night(now).timestamp())
 }
 
 /// Paths outside crates/ that the prw crate's tests read (grepped 2026-11-07), each with the tests that read it

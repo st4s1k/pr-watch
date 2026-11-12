@@ -5,13 +5,12 @@ use super::checks::Flag;
 use super::world::{Entry, Fate, Place, World};
 use crate::bundle::PROGRAM;
 use crate::reader::items::{dots_off, lanes};
+use crate::reader::jobclock::{DAY, WEEK};
 use crate::reader::order;
 use std::collections::HashSet;
 use std::fmt::Write;
 use std::path::Path;
 
-pub const DAY: i64 = 86_400;
-pub const WEEK: i64 = 7 * DAY;
 const SHORT: usize = 15; // the most items a daily sweep reads
 const LOW: usize = 3; // a lane with fewer queued items than this may be refilled
 const REFILLS: usize = 2; // the most refill sweeps in a day
@@ -74,13 +73,14 @@ pub fn short_key(w: &World) -> Option<String> {
     (!parts.is_empty()).then(|| hash(&format!("{}|{done}", parts.join(";"))))
 }
 
-/// The sweep that is due at `now`: a weekly one when none ran for a week (or ever); else a daily one when a day went by
-/// and DECISIONS gained a title or a flag is new since the last; else a refill when a lane is short in a way the last
-/// sweep did not see (`short`, from `short_key`), at most twice in a day
-pub fn due(now: i64, seen: &Seen, gained: usize, fresh: usize, short: Option<&str>) -> Option<Sweep> {
-    if seen.full == 0 || now - seen.full >= WEEK {
+/// The sweep that is due at `now`: a weekly one when none ran for a week (or ever); else a daily one when DECISIONS gained a
+/// title or a flag is new since the last. Both only at the groom's When time (`at_time`, from jobclock.rs: a time of its cron
+/// line passed since the last sweep, and the line is not Off). Else a refill when a lane is short in a way the last sweep did
+/// not see (`short`, from `short_key`), at most twice in a day: a refill needs no time
+pub fn due(now: i64, seen: &Seen, gained: usize, fresh: usize, short: Option<&str>, at_time: bool) -> Option<Sweep> {
+    if at_time && (seen.full == 0 || now - seen.full >= WEEK) {
         Some(Sweep::Weekly)
-    } else if now - seen.daily >= DAY && gained + fresh > 0 {
+    } else if at_time && gained + fresh > 0 {
         Some(Sweep::Daily)
     } else if short.is_some_and(|k| k != seen.refill_key) && seen.refills.iter().filter(|&&at| now - at < DAY).count() < REFILLS {
         Some(Sweep::Refill)

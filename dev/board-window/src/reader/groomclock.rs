@@ -1,17 +1,15 @@
-// A job's clock: when the groom's code check last ran, when it runs next, and the model sweeps' times for the hover; and
-// whether a sweep's tmux session runs now. state/groom-check.json holds `at` (the last code check), `daily` and `full` (the
-// last daily and weekly sweep), seconds since 1970. The rules are the watchdog's (cmds/groomcheck: `tick` looks at least
-// hourly and at once when the queue changed; a daily sweep needs a day, a weekly one a week). Pure: the file's JSON, the
-// clock and the panes come in.
+// The Groom job's clock: when its last model sweep began (state/groom-check.json `daily`, the last daily or weekly sweep, and `full`,
+// the last weekly), when the next one is due (its When line in state/sessions.json: jobclock.rs; the groom's own rule, DECISIONS
+// changed or a week since the full sweep, follows it as text), the code check's time for the hover, and whether a sweep's tmux
+// session runs now. The code check looks at least hourly and at once when the queue changed (cmds/groomcheck). Pure: the file's
+// JSON, the line, the clock and the panes come in.
+use super::jobclock::{self, event, seen, stamp};
 use super::{moment::local, Kept};
 use crate::cmds::groomcheck::SWEEP;
-use jiff::{tz::TimeZone, Timestamp, Zoned};
+use jiff::Zoned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::Path;
-
-const HOUR: i64 = 3600;
-pub(crate) const DAY: i64 = 24 * HOUR;
 
 /// A job's clock words (last run, next run and hover), whether a sweep session runs now, and why it could not be read
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
@@ -24,46 +22,22 @@ pub struct JobClock {
     pub why: Option<String>,
 }
 
-/// A time ahead of `now` in words: "03:32" today, else "Mon 9 Nov 08:00"
-pub(crate) fn ahead(at: i64, now: &Zoned) -> String {
-    let t = Timestamp::from_second(at).unwrap_or_default().to_zoned(TimeZone::system());
-    let hm = t.strftime("%H:%M");
-    if t.date() == now.date() { hm.to_string() } else { format!("{} {hm}", t.strftime("%a %-d %b")) }
-}
-
-/// "from <when>", or "now" once the time is past
-pub(crate) fn from(at: i64, now: &Zoned) -> String {
-    if at <= now.timestamp().as_second() { "now".into() } else { format!("from {}", ahead(at, now)) }
-}
-
-pub(crate) fn seen(at: i64, now: &Zoned) -> String {
-    super::when::said(Timestamp::from_second(at).unwrap_or_default(), now)
-}
-
-/// The row's last run ("02:32", "not yet"), next run ("≤03:32", "at the next look") and its hover, from the state file's JSON
-pub fn words(state: &Value, now: &Zoned) -> (String, String, String) {
+/// The row's last run ("02:32": the last sweep began, "not yet"), next run ("at the next look", "Fri 13 Nov 12:15 · At ... · if DECISIONS changed ...", or "Off") and
+/// its hover, from the state file's JSON and the groom's When `line`
+pub fn words(state: &Value, line: &str, now: &Zoned) -> (String, String, String) {
     let secs = |k: &str| state[k].as_i64().filter(|s| *s > 0);
-    let (last, next) = match secs("at") {
-        None => ("not yet".to_string(), "at the next look".to_string()),
-        Some(at) if at + HOUR > now.timestamp().as_second() => (seen(at, now), format!("≤{}", ahead(at + HOUR, now))),
-        Some(at) => (seen(at, now), "at the next look".to_string()),
+    let last = secs("daily").map_or("not yet".to_string(), |d| seen(d, now));
+    let next = match jobclock::next_words(line, secs("daily").and_then(stamp), now).as_str() {
+        "Off" => "Off".to_string(),
+        when => format!("{when} · {}", event("groom")),
     };
-    let mut tip = vec![];
-    if state["sweeps_off"] == true {
-        tip.push("Model sweeps are off (groom-check sweep on turns them on).".to_string());
+    let mut tip = vec!["Code check: every hour, and at once when the queue changes.".to_string()];
+    if let Some(at) = secs("at") {
+        tip.push(format!("Last code check: {}.", seen(at, now)));
     }
-    tip.push("Code check: every hour, and at once when the queue changes.".to_string());
-    tip.push(match secs("daily") {
-        None => "Last daily sweep: none yet.".into(),
-        Some(d) => format!("Last daily sweep: {}.", seen(d, now)),
-    });
-    tip.push(match secs("daily") {
-        None => "Next daily: now, if DECISIONS gained a title or a flag is new.".into(),
-        Some(d) => format!("Next daily: {}, if DECISIONS gained a title or a flag is new.", from(d + DAY, now)),
-    });
     tip.push(match secs("full") {
-        None => "Weekly sweep: none yet, due at the next look.".into(),
-        Some(f) => format!("Last weekly sweep: {}. Next weekly: {}.", seen(f, now), from(f + 7 * DAY, now)),
+        None => "Last weekly sweep: none yet.".into(),
+        Some(f) => format!("Last weekly sweep: {}.", seen(f, now)),
     });
     (last, next, tip.join("\n"))
 }
@@ -119,7 +93,8 @@ pub fn read(kept: &mut Kept, tools: &Path, now: &Zoned, panes: &[(String, String
             };
         }
     };
-    let (mut last, next, tip) = words(&state, now);
+    let line = jobclock::line_in(&kept.read(&tools.join("state/sessions.json")).unwrap_or_default(), "groom");
+    let (mut last, next, tip) = words(&state, &line, now);
     let log = kept.read(&tools.join("state/queue.log")).unwrap_or_default();
     last = sweep(&log, now).unwrap_or(last);
     JobClock { last, next, tip, running, why: None }

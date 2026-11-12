@@ -6,7 +6,7 @@
 // on"), and with QUEUE_FIX_ITEMS on also one fix item in the Bugs lane, titled with the system and the sha. A system that does
 // not answer (a machine that is off, GitHub silent, a job cut off) is a line and nothing more: no code can mend that. Its lines
 // start with "systems <sha7>:", no ship's stage to the watchdog. The head is kept after the run, so a second run on the same sha
-// asks nothing and queues nothing, and a run that died is run again by the next day's. The watchdog starts it once a day in a
+// asks nothing and queues nothing, and a run that died is run again by the next day's. The watchdog starts it at its When time (18:40 till set) in a
 // session of its own: the copy's run takes up to an hour when a machine is off, and no runner waits for it. The twin of
 // runner/ts/systems.ts, systemsday.ts and systemsdayworld.mjs; tests/systemsday.rs.
 use super::{queueadd, systemsrun};

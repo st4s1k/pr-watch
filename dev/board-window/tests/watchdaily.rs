@@ -6,9 +6,15 @@
 mod shipkit;
 #[path = "common/watchkit.rs"]
 mod watchkit;
-use prw_dev::watchdog::daily::{app_unreleased, cut_due, docs_look, groom_look, DAY, DOCS_SWEEP, SWEEP};
+use prw_dev::reader::jobclock;
+use prw_dev::watchdog::daily::{app_unreleased, cut_due, cut_left, docs_look, groom_look, systems_due, DOCS_SWEEP, SWEEP, SYSTEMS};
+use prw_dev::watchdog::trouble::CUT;
 use shipkit::kit;
 use watchkit::*;
+
+const DAY: u64 = jobclock::DAY as u64;
+const NEW_YEAR: &str = r#"{"docsweep": {"when": "0 0 1 1 *"}, "release": {"when": "0 0 1 1 *"}, "systems": {"when": "0 0 1 1 *"}}"#; // a time that is never near NOW (15 Jan)
+const EVERY_MINUTE: &str = r#"{"docsweep": {"when": "* * * * *"}, "release": {"when": "* * * * *"}, "systems": {"when": "* * * * *"}}"#;
 
 fn groom(said: &str) -> Made {
     Made { groom: said.into(), ..world() }
@@ -85,6 +91,7 @@ fn a_pause_holds_the_docs_sweep_and_a_session_that_died_a_minute_ago_is_not_run_
     let mut held = Made { held: true, swept: None, ..world() };
     assert!(!docs_look(&mut held));
     let mut died = Made { swept: Some(60), ..world() };
+    died.set("sessions.json", NEW_YEAR); // its time is New Year, not the minute it died
     assert!(!docs_look(&mut died));
     assert!(held.started.is_empty() && died.started.is_empty());
 }
@@ -140,4 +147,78 @@ fn main_has_a_release_to_cut_when_an_app_file_changed_and_the_changelog_has_an_u
     assert!(!app_unreleased(&mut w, "main0"), "no section");
     w.changelog = unreleased.into();
     assert!(app_unreleased(&mut w, "main0"));
+}
+
+#[test]
+fn the_docs_sweep_waits_for_its_time() {
+    let mut w = Made { swept: Some(60), ..world() };
+    w.set("sessions.json", NEW_YEAR);
+    assert!(!docs_look(&mut w), "a sweep a minute ago, the next time is New Year");
+    w.set("sessions.json", EVERY_MINUTE);
+    assert!(docs_look(&mut w), "a time of the line passed since it began");
+    let mut off = Made { swept: None, ..world() };
+    off.set("sessions.json", r#"{"docsweep": {"when": ""}}"#);
+    assert!(!docs_look(&mut off), "an empty line is Off, even for a sweep that never ran");
+    assert!(off.started.is_empty());
+}
+
+/// A world with a release to cut, the newest tag 2 h old, and the cut last tried 3 days ago
+fn to_cut() -> Made {
+    let mut w = Made { tag_at: NOW - 7200, unreleased: true, ..world() };
+    w.set(".watchdog-cut", &format!("{}\n", NOW - 3 * DAY as i64));
+    w
+}
+
+#[test]
+fn a_paused_release_cut_waits_for_resume() {
+    let mut w = paused("release", to_cut());
+    cut_left(&mut w);
+    assert!(w.started.is_empty() && w.said.is_empty());
+    w.holds.paused.clear();
+    cut_left(&mut w);
+    assert_eq!(w.started.len(), 1, "after Resume the cut starts");
+    assert!(w.started[0].starts_with(CUT), "{:?}", w.started);
+}
+
+#[test]
+fn a_release_cut_waits_for_its_line_and_an_off_line_cuts_nothing() {
+    let mut w = to_cut();
+    w.set(".watchdog-cut", &format!("{}\n", NOW - 5)); // tried 5 s ago
+    w.set("sessions.json", NEW_YEAR); // its time is New Year, not 5 s after the last try
+    cut_left(&mut w);
+    assert!(w.started.is_empty());
+    let mut off = to_cut();
+    off.set("sessions.json", r#"{"release": {"when": ""}}"#);
+    cut_left(&mut off);
+    assert!(off.started.is_empty(), "Off");
+}
+
+#[test]
+fn a_paused_systems_check_waits_for_resume() {
+    let mut w = paused("systems", world());
+    w.set(".watchdog-systems", &format!("{}\n", NOW - 3 * DAY as i64));
+    systems_due(&mut w);
+    assert!(w.started.is_empty());
+    w.holds.paused.clear();
+    systems_due(&mut w);
+    assert_eq!(w.started.len(), 1);
+    assert!(w.started[0].starts_with(SYSTEMS) && w.started[0].ends_with("systems-day"), "{:?}", w.started);
+}
+
+#[test]
+fn the_systems_check_runs_at_its_time() {
+    let mut w = world(); // it started just now: the next 18:40 is after NOW
+    w.set("sessions.json", NEW_YEAR);
+    systems_due(&mut w);
+    assert!(w.started.is_empty(), "not its time");
+    let mut due = world();
+    due.set(".watchdog-systems", &format!("{}\n", NOW - 3 * DAY as i64));
+    systems_due(&mut due);
+    assert_eq!(due.started.len(), 1, "three days passed: the default 18:40 came by");
+    assert_eq!(due.file(".watchdog-systems"), format!("{NOW}\n"), "the start is kept");
+    let mut off = world();
+    off.set(".watchdog-systems", "0\n");
+    off.set("sessions.json", r#"{"systems": {"when": ""}}"#);
+    systems_due(&mut off);
+    assert!(off.started.is_empty(), "Off");
 }

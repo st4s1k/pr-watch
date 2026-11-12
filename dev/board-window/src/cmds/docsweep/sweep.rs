@@ -1,5 +1,5 @@
-// The daily docs sweep's session (the maintainer, 2026-10-13: "dont forget a docs sweep periodically to keep everything up to date,
-// images docs etc"): once a day the watchdog starts one short session in its own tmux session (pr-watch-docs-sweep) that reads what
+// The docs sweep's session (the maintainer, 2026-10-13: "dont forget a docs sweep periodically to keep everything up to date,
+// images docs etc"): at its When time the watchdog starts one short session in its own tmux session (pr-watch-docs-sweep) that reads what
 // shipped since the last sweep (CHANGELOG.md, the releases' items) and checks the pages those touch; once a week every page. Each page
 // that no longer matches the app becomes one S · docs item (mod.rs's queue, after the session); only the dev pages of DEV_PAGES are
 // swept (the maintainer, 2026-10-27), their item in the tools lane; the session changes nothing itself. No release since the last
@@ -13,6 +13,7 @@ use crate::cmds::files::age_of;
 use crate::cmds::told::printed;
 use crate::control::Tmux;
 use crate::queue::Queue;
+use crate::reader::jobclock;
 use crate::session::cmd::start as session;
 use crate::session::world::{Flags, Real as Session};
 use crate::session::{Opts, World as _};
@@ -20,8 +21,7 @@ use serde_json::Value;
 use std::fs;
 use std::path::Path;
 
-pub const DAY: u64 = 24 * 3600; // seconds between two sweeps
-pub const WEEK: u64 = 7 * DAY; // seconds between two sweeps of every page
+const WEEK: u64 = jobclock::WEEK as u64; // seconds between two sweeps of every page
 pub const DOCS_SWEEP: &str = "pr-watch-docs-sweep"; // the tmux session of the docs sweep
 
 /// The newest release at the last sweep and now ("" none)
@@ -91,13 +91,10 @@ or FAILED docs · <why>."
     )
 }
 
-/// Once a day (or at once with `now`): the docs sweep. True when it ran
-pub fn docs_day(w: &mut dyn SweepWorld, now: bool) -> bool {
-    if !now && w.swept_ago().is_some_and(|ago| ago < DAY) {
-        return false;
-    }
+/// The docs sweep, started at its When time by the watchdog (watchdog/daily.rs), or by Run now. True when it ran
+pub fn docs_day(w: &mut dyn SweepWorld) -> bool {
     let weekly = w.all_ago().is_none_or(|ago| ago >= WEEK);
-    w.swept(weekly); // first: a session that dies is not run again for a day
+    w.swept(weekly); // first: a session that dies is not run again before its next When time
     let r = w.begin();
     let all = weekly || r.from.is_empty(); // no last sweep to start from: every page
     if !all && r.from == r.upto {
@@ -182,9 +179,9 @@ impl SweepWorld for Real {
     }
 }
 
-/// `docsweep run [--now]`: the sweep in this process
-pub fn run(q: &Queue, now: bool) {
-    docs_day(&mut real(q), now);
+/// `docsweep run`: the sweep in this process
+pub fn run(q: &Queue) {
+    docs_day(&mut real(q));
 }
 
 /// `docsweep start`: the sweep now in its own tmux session, none while it runs. What the call prints; `say`: a queue.log line
@@ -192,7 +189,7 @@ pub fn start(tools: &Path, tmux: &dyn Tmux, say: &mut dyn FnMut(&str)) -> String
     if tmux.has(DOCS_SWEEP) {
         return format!("{DOCS_SWEEP} is already running");
     }
-    tmux.start(DOCS_SWEEP, &format!("{} docsweep run --now", run_line(tools)));
+    tmux.start(DOCS_SWEEP, &format!("{} docsweep run", run_line(tools)));
     say(&format!("watchdog: started {DOCS_SWEEP}"));
     format!("started {DOCS_SWEEP}")
 }

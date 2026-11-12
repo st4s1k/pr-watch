@@ -1,10 +1,11 @@
-// The Groom job's clock: when the code check last ran and when it runs next, the daily and weekly sweeps in the hover, and
-// the Run now button that starts the model sweep now (greyed "Running" while its tmux session lives).
+// The Groom job's clock: when its last model sweep began and when the next is due (its When line, then the groom's own rule as text),
+// the code check and the weekly sweep in the hover, and the Run now button that starts the model sweep now (greyed "Running"
+// while its tmux session lives).
 mod common;
 use common::{click, running, saved, Tools, WIDE};
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
-use prw_dev::reader::groomclock::{self, JobClock};
+use prw_dev::reader::groomclock;
 use prw_dev::reader::jobrows::Job;
 use prw_dev::reader::moment::local;
 use prw_dev::reader::{overlay_at, Kept, Moment};
@@ -19,35 +20,45 @@ fn state(at: &str, daily: &str, full: &str) -> Value {
     json!({"at": secs(at), "daily": secs(daily), "full": secs(full)})
 }
 
+const LINE: &str = "15 12 * * *";
+
 #[test]
-fn it_says_when_the_check_ran_and_that_it_runs_again_within_the_hour() {
+fn it_says_when_the_last_sweep_began_and_when_the_next_is_due() {
     let s = state("2026-11-06T02:32:00", "2026-11-06T02:32:00", "2026-11-02T08:00:00");
-    let (last, next, _) = groomclock::words(&s, &local("2026-11-06T02:50:00").unwrap());
-    assert_eq!((last.as_str(), next.as_str()), ("02:32", "≤03:32"));
+    let (last, next, _) = groomclock::words(&s, LINE, &local("2026-11-06T02:50:00").unwrap());
+    assert_eq!(last, "02:32");
+    assert!(next.starts_with("12:15 · "), "{next}");
+    assert!(next.ends_with(" · if DECISIONS changed, or a week since the full sweep"), "{next}");
 }
 
 #[test]
-fn a_check_older_than_an_hour_runs_at_the_watchdogs_next_look() {
+fn a_time_missed_runs_at_the_watchdogs_next_look() {
     let s = state("2026-11-06T02:32:00", "2026-11-06T02:32:00", "2026-11-02T08:00:00");
-    let (last, next, _) = groomclock::words(&s, &local("2026-11-06T14:00:00").unwrap());
-    assert_eq!((last.as_str(), next.as_str()), ("02:32", "at the next look"));
+    let (last, next, _) = groomclock::words(&s, LINE, &local("2026-11-06T14:00:00").unwrap());
+    assert_eq!((last.as_str(), next.as_str()), ("02:32", "at the next look · if DECISIONS changed, or a week since the full sweep"));
 }
 
 #[test]
-fn no_check_yet_says_so() {
-    let (last, next, tip) = groomclock::words(&json!({}), &local("2026-11-06T14:00:00").unwrap());
-    assert_eq!((last.as_str(), next.as_str()), ("not yet", "at the next look"));
-    assert!(tip.contains("Weekly sweep: none yet"), "{tip}");
+fn no_sweep_yet_says_so() {
+    let (last, next, tip) = groomclock::words(&json!({}), LINE, &local("2026-11-06T14:00:00").unwrap());
+    assert_eq!((last.as_str(), next.starts_with("at the next look")), ("not yet", true));
+    assert!(tip.contains("Last weekly sweep: none yet"), "{tip}");
 }
 
 #[test]
-fn the_hover_has_the_last_daily_sweep_and_when_the_next_daily_and_weekly_are_due() {
+fn an_empty_line_says_off_and_no_rule() {
+    let (_, next, _) = groomclock::words(&json!({}), "", &local("2026-11-06T14:00:00").unwrap());
+    assert_eq!(next, "Off");
+}
+
+#[test]
+fn the_hover_has_the_code_check_and_the_last_weekly_sweep_and_no_rule() {
     let s = state("2026-11-06T02:32:00", "2026-11-05T21:05:00", "2026-11-02T08:00:00");
-    let (_, _, tip) = groomclock::words(&s, &local("2026-11-06T14:00:00").unwrap());
+    let (_, _, tip) = groomclock::words(&s, LINE, &local("2026-11-06T14:00:00").unwrap());
     assert!(tip.contains("Code check: every hour, and at once when the queue changes."), "{tip}");
-    assert!(tip.contains("Last daily sweep: yesterday 21:05."), "{tip}");
-    assert!(tip.contains("Next daily: from 21:05, if DECISIONS gained a title or a flag is new."), "{tip}");
-    assert!(tip.contains("Next weekly: from Mon 9 Nov 08:00."), "{tip}");
+    assert!(tip.contains("Last code check: 02:32."), "{tip}");
+    assert!(tip.contains("Last weekly sweep: Mon 08:00."), "{tip}");
+    assert!(!tip.contains("Next daily") && !tip.contains("Next weekly"), "the Next run says it: {tip}");
 }
 
 #[test]
@@ -66,7 +77,8 @@ fn a_sweep_session_in_tmux_makes_it_running() {
     assert!(on.running);
     assert!(!on.last.is_empty(), "{}", on.last);
     let clock = groomclock::read(&mut Kept::default(), t.path(), &local("2026-11-06T02:50:00").unwrap(), &[("pr-watch-groom-sweep".into(), "7".into())]);
-    assert_eq!(clock, JobClock { last: "02:32".into(), next: "≤03:32".into(), tip: clock.tip.clone(), running: true, why: None });
+    assert_eq!((clock.last.as_str(), clock.running, clock.why.clone()), ("02:32", true, None));
+    assert!(clock.next.starts_with("12:15 · "), "{}", clock.next);
 }
 
 fn with_clock(running: bool) -> Value {
@@ -103,7 +115,7 @@ fn groom_run_now<'a>(h: &'a egui_kittest::Harness<'static, prw_dev::Board>) -> e
 fn while_a_sweep_runs_the_button_is_greyed_says_running_and_starts_nothing() {
     let rec = Recorder::new();
     let mut h = running(with_clock(true), &rec, WIDE);
-    assert_eq!(h.query_all_by_label("Run now").count(), 4, "Run now stays on every row");
+    assert_eq!(h.query_all_by_label("Run now").count(), 7, "Run now stays on every row");
     assert!(groom_run_now(&h).accesskit_node().is_disabled());
     let at = groom_run_now(&h).rect().center();
     h.hover_at(at);
@@ -121,15 +133,6 @@ fn a_press_greys_the_button_at_once_so_it_cannot_start_a_second() {
     let mut h = running(with_clock(false), &rec, WIDE);
     click(&mut h, "Run now", 0);
     assert!(groom_run_now(&h).accesskit_node().is_disabled());
-}
-
-#[test]
-fn a_paused_model_sweep_says_so_in_the_hover() {
-    let s = json!({"at": secs("2026-11-06T02:32:00"), "sweeps_off": true});
-    let (_, _, tip) = groomclock::words(&s, &local("2026-11-06T02:50:00").unwrap());
-    assert!(tip.starts_with("Model sweeps are off"), "{tip}");
-    let (_, _, tip) = groomclock::words(&json!({}), &local("2026-11-06T02:50:00").unwrap());
-    assert!(!tip.contains("are off"), "{tip}");
 }
 
 fn log_with(sweep: &str) -> String {
@@ -151,7 +154,7 @@ fn moved_adds_later_queued_deleted_cut() {
 }
 
 #[test]
-fn no_sweep_line_keeps_the_code_check_time() {
+fn no_sweep_line_keeps_the_last_sweep_time() {
     assert_eq!(groomclock::sweep("2026-11-08 12:32 [tools] groom: 2 added to the tools' queue", &local("2026-11-08T13:00:00").unwrap()), None);
     let t = Tools::new("clock-nosweep");
     t.file("state/groom-check.json", &state("2026-11-08T02:32:00", "2026-11-08T02:32:00", "2026-11-02T08:00:00").to_string());

@@ -16,7 +16,7 @@
   },
   "check": {
     "collection_aliases": 0,
-    "context_first": 9,
+    "context_first": 7,
     "tuple_args": 0
   },
   "core": {

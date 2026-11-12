@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The app runs the check itself
+- **Changed** Nothing changes for you. `App::check` now runs the check, cut into the read, the cards and
+  the act. `prw_check::once` is gone.
+- **Changed** `prw-check` holds only the read, as the type `Read`. It no longer names `prw-reviews` and
+  `prw-tickets`.
+
 ## v1.374.12 · 2026-11-12
 
 ### A session of yours on a claimed ticket is told the PR's findings

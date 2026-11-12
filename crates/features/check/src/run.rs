@@ -1,25 +1,24 @@
-//! `prw check --once`: the repos of config.json, read in parallel, their pictures sent to `prw state pictures`'
-//! engine in one call, one summary line in actions.log.
-use std::collections::HashSet;
+//! The read of one check: the repos of config.json, read in parallel, and their pictures made ready for the cards.
+//! The app runs the check and tells the read when.
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::thread;
 use std::time::Duration;
 
-use prw_core::check::{Place, Round};
+use prw_core::check::Place;
 use prw_core::github::Github;
+use prw_core::notify::Notice;
 use prw_core::prkey::PrKey;
 use prw_core::process;
 use prw_core::settings::{self, Repo};
-use prw_core::store::Connection;
-use prw_core::table::Registry;
 use prw_core::wire::{usage, Failure};
 use prw_core::{keep, log};
-use prw_pr::check::{Call, Progress, RepoRead, Report, Said};
-use prw_pr::engine::{Ctx, PR};
+use prw_pr::check::{Call, JiraStep, RepoRead, Report};
+use prw_pr::engine::{Answer, Ctx, PR};
 use prw_pr::picture::Picture;
 use prw_pr::pictures;
 
-use crate::{acts, faillog, merged, oldrows, repo, settled};
+use crate::{faillog, merged, repo, settled};
 
 const LIMIT_SECS: u64 = 240;
 
@@ -38,43 +37,25 @@ fn numbers_of(keys: &[String], repo: &Repo) -> Vec<u64> {
         .collect()
 }
 
-pub fn once(
-    state_dir: &Path,
-    registry: &Registry,
-    conn: &mut Connection,
-    now: i64,
-    progress: &mut dyn FnMut(Progress),
-) -> Result<Report, Failure> {
-    let repos = settings::watched(state_dir);
-    let mut ctx = Ctx {
-        conn,
-        reg: registry,
-        now,
-        auto_push: settings::auto_push(state_dir),
-        auto_fix: settings::auto_fix(state_dir),
-        auto_merge: settings::auto_merge(state_dir),
+/// Every repo's read, each with its time. `known` are the numbers of each repo's PRs prw keeps, and the merged PRs of
+/// `again` are read once more. The repos are read at the same time, and a read that panics fails alone.
+fn read_all(
+    github: Option<&Github>,
+    repos: &[Repo],
+    known: &[Vec<u64>],
+    again: &[String],
+) -> Vec<(repo::Timed, Result<repo::Read, String>)> {
+    let Some(github) = github else {
+        return Vec::new();
     };
-    oldrows::fold_all(&mut ctx, &repos)?;
-    // beside the old-rows fold: the park a refused claim left on a ticket's step
-    prw_tickets::ticket::Ticket::unpark_claimed(ctx.conn)?;
-    let github = if repos.is_empty() {
-        None
-    } else {
-        Some(Github::find().map_err(usage)?)
-    };
-    let open = pictures::open_keys(&ctx)?;
-    let numbers: Vec<Vec<u64>> = repos.iter().map(|repo| numbers_of(&open, repo)).collect();
-    let again = merged::to_read_again(&ctx, settings::merged_keep(state_dir), now)?;
     let limit = limit();
-    let reads: Vec<(repo::Timed, Result<repo::Read, String>)> = thread::scope(|scope| {
+    thread::scope(|scope| {
         let tasks: Vec<_> = repos
             .iter()
-            .zip(&numbers)
-            .filter_map(|(repo, known)| {
-                let wanted = [known.clone(), numbers_of(&again, repo)].concat();
-                github
-                    .as_ref()
-                    .map(|github| scope.spawn(move || repo::read(github, repo, &wanted, limit)))
+            .zip(known)
+            .map(|(repo, known)| {
+                let wanted = [known.clone(), numbers_of(again, repo)].concat();
+                scope.spawn(move || repo::read(github, repo, &wanted, limit))
             })
             .collect();
         tasks
@@ -84,14 +65,71 @@ pub fn once(
                     .unwrap_or_else(|_| (repo::Timed::default(), Err("a read panicked".into())))
             })
             .collect()
-    });
-    // stopped at its limit while it read: it writes and starts nothing more
-    if process::is_halted() {
-        return Err(usage("the check was stopped at its limit"));
+    })
+}
+
+/// What one check read on GitHub.
+#[derive(Default)]
+pub struct Read {
+    /// Every picture read.
+    pub found: Vec<Picture>,
+    /// The picture of each of those PRs kept before this check.
+    before: HashMap<String, Picture>,
+    /// Each repo's read: its time and gh calls.
+    pub timed: Vec<RepoRead>,
+    /// The repos that could not be read, with why.
+    pub failed: Vec<(String, String)>,
+    /// The repos prw had read before this check.
+    pub seen: HashSet<String>,
+    /// The people the PRs name: each login with its name.
+    pub names: Vec<(String, String)>,
+    /// The PRs prw keeps of a repo that failed, with why.
+    unread: Vec<(String, u64, String)>,
+    /// Each repo whose main went red or green again.
+    main: Vec<Notice>,
+    /// None when no repo is watched.
+    github: Option<Github>,
+}
+
+impl Read {
+    /// Reads `repos` on GitHub, one at a time in parallel. A repo that hangs stops at its limit and fails alone.
+    pub fn of(ctx: &mut Ctx, state_dir: &Path, repos: &[Repo]) -> Result<Read, Failure> {
+        let github = if repos.is_empty() {
+            None
+        } else {
+            Some(Github::find().map_err(usage)?)
+        };
+        let open = pictures::open_keys(ctx)?;
+        let known: Vec<Vec<u64>> = repos.iter().map(|repo| numbers_of(&open, repo)).collect();
+        let again = merged::to_read_again(ctx, settings::merged_keep(state_dir), ctx.now)?;
+        let reads = read_all(github.as_ref(), repos, &known, &again);
+        // stopped at its limit while it read: it writes and starts nothing more
+        if process::is_halted() {
+            return Err(usage("the check was stopped at its limit"));
+        }
+        let mut read = Read {
+            github,
+            ..Read::default()
+        };
+        for ((repo, known), (took, one)) in repos.iter().zip(&known).zip(reads) {
+            if !known.is_empty() {
+                read.seen.insert(repo.name.clone());
+            }
+            read.add(ctx, repo, known, took, one);
+        }
+        Ok(read)
     }
-    let (mut found, mut names, mut failed) = (Vec::<Picture>::new(), Vec::new(), Vec::new());
-    let (mut timed, mut unread) = (Vec::<RepoRead>::new(), Vec::new());
-    for ((repo, known), (took, read)) in repos.iter().zip(&numbers).zip(reads) {
+
+    /// Adds one repo's read: its pictures and names, or why it failed. The actions log gets a line when a repo starts
+    /// to fail, goes on failing or works again.
+    fn add(
+        &mut self,
+        ctx: &mut Ctx,
+        repo: &Repo,
+        known: &[u64],
+        took: repo::Timed,
+        read: Result<repo::Read, String>,
+    ) {
         let mut one = RepoRead {
             name: repo.name.clone(),
             start: took.start,
@@ -101,132 +139,95 @@ pub fn once(
             calls: took.calls,
         };
         match read {
-            Ok(read) => {
-                one.prs = read.pictures.len();
-                found.extend(read.pictures);
-                names.extend(read.names);
+            Ok(got) => {
+                one.prs = got.pictures.len();
+                self.found.extend(got.pictures);
+                self.names.extend(got.names);
                 if let Some(line) = faillog::worked(ctx.conn, &repo.name) {
                     log::action(&line);
                 }
             }
             Err(why) => {
-                if let Some(line) = faillog::failed(ctx.conn, &repo.name, &why, now) {
+                if let Some(line) = faillog::failed(ctx.conn, &repo.name, &why, ctx.now) {
                     log::action(&line);
                 }
-                unread.extend(
+                self.unread.extend(
                     known
                         .iter()
                         .map(|number| (repo.name.clone(), *number, why.clone())),
                 );
                 one.error = Some(why.clone());
-                failed.push((repo.name.clone(), why));
+                self.failed.push((repo.name.clone(), why));
             }
         }
-        timed.push(one);
+        self.timed.push(one);
     }
-    let seen: HashSet<String> = repos
-        .iter()
-        .zip(&numbers)
-        .filter(|(_, known)| !known.is_empty())
-        .map(|(repo, _)| repo.name.clone())
-        .collect();
-    progress(Progress::Read { repos: &timed });
-    let before = found
-        .iter()
-        .filter_map(|picture| {
-            let facts = keep::picture(ctx.conn, PR, &picture.key).ok()??;
-            Some((picture.key.clone(), serde_json::from_str(&facts).ok()?))
-        })
-        .collect();
-    settled::mute(ctx.conn, &mut found);
-    found
-        .iter_mut()
-        .for_each(|picture| prw_pr::closed::settle(ctx.conn, picture));
-    ctx.round(state_dir, &repos, &failed, &mut found)
-        .run(Place::Read);
-    let main = github
-        .as_ref()
-        .map(|github| prw_mainred::check(github, ctx.conn, &repos, now))
-        .unwrap_or_default();
-    ctx.round(state_dir, &repos, &failed, &mut found)
-        .run(Place::Base);
-    let kept_names = keep::put_names(ctx.conn, &names, now)?;
-    let answers = pictures::apply(&mut ctx, &found)?;
-    let looked: Vec<(String, bool)> = repos
-        .iter()
-        .map(|repo| {
-            (
-                repo.name.clone(),
-                !failed.iter().any(|(name, _)| *name == repo.name),
-            )
-        })
-        .collect();
-    prw_reviews::firstlook::mark(&mut ctx, state_dir, &looked, &seen, &found)?;
-    progress(Progress::Cards { cards: found.len() });
-    let mut round = ctx.round(state_dir, &repos, &failed, &mut found);
-    round.run(Place::Cards);
-    let mut lines = act(&mut round);
-    lines.extend(
-        answers
+
+    /// The rest of the read, which makes the pictures ready for the cards. A note settled as not changed is muted, and
+    /// a closed PR's notes are settled. Then the steps that still change a picture run, around the read of main's CI.
+    pub fn finish(&mut self, ctx: &mut Ctx, state_dir: &Path, repos: &[Repo]) {
+        self.before = self
+            .found
             .iter()
-            .filter(|answer| answer.moved || answer.parked || answer.start.is_some())
-            .map(|answer| {
-                (
-                    format!("{}: {}", PrKey::shown_of(&answer.key), answer.state),
-                    answer.parked,
-                )
-            }),
-    );
-    progress(Progress::Act { lines });
-    let jira = prw_tickets::check(state_dir, round.registry, round.conn, now);
-    round.run(Place::After);
-    let calls: Vec<&Call> = timed.iter().flat_map(|one| &one.calls).collect();
-    let report = Report {
-        repos: repos.len(),
-        calls: calls.len(),
-        secs: calls
+            .filter_map(|picture| {
+                let facts = keep::picture(ctx.conn, PR, &picture.key).ok()??;
+                Some((picture.key.clone(), serde_json::from_str(&facts).ok()?))
+            })
+            .collect();
+        settled::mute(ctx.conn, &mut self.found);
+        self.found
+            .iter_mut()
+            .for_each(|picture| prw_pr::closed::settle(ctx.conn, picture));
+        ctx.round(state_dir, repos, &self.failed, &mut self.found)
+            .run(Place::Read);
+        self.main = self
+            .github
+            .as_ref()
+            .map(|github| prw_mainred::check(github, ctx.conn, repos, ctx.now))
+            .unwrap_or_default();
+        ctx.round(state_dir, repos, &self.failed, &mut self.found)
+            .run(Place::Base);
+    }
+
+    /// What the check of `repos` watched repos did, once the cards are written and Jira is read: `names` kept, each
+    /// PR's answer and the Jira step.
+    pub fn report(
+        self,
+        repos: usize,
+        names: usize,
+        answers: Vec<Answer>,
+        jira: JiraStep,
+    ) -> Report {
+        let calls: Vec<&Call> = self.timed.iter().flat_map(|one| &one.calls).collect();
+        let secs = calls
             .iter()
             .map(|call| (call.end - call.start) as f64 / 1000.0)
-            .sum(),
-        names: kept_names,
-        read: timed,
-        unread,
-        seen,
-        failed,
-        prs: answers
-            .into_iter()
-            .map(|answer| {
-                let ticket = found
-                    .iter()
-                    .find(|p| p.key == answer.key)
-                    .map(|p| p.ticket.clone())
-                    .unwrap_or_default();
-                (answer, ticket)
-            })
-            .collect(),
-        found,
-        before,
-        jira,
-        main,
-    };
-    log::action(report.summary().trim_end());
-    Ok(report)
-}
-
-/// The story line first, so a message told in this check carries the PRs' state as it is now. Then the switches act,
-/// each on its own so its log is its own. What they did comes back as lines, shown as rebase, reviews, merge, push.
-fn act(round: &mut Round) -> Vec<Said> {
-    round.run(Place::Before);
-    let push = said(round, Place::Push);
-    let rebase = said(round, Place::Rebase);
-    round.run(Place::Fix);
-    let reviews = said(round, Place::Reviews);
-    let merge = said(round, Place::Merge);
-    let queued = prw_reviews::act::queued(&Ctx::of(round));
-    acts::lines(&[rebase, reviews, merge, push], queued)
-}
-
-/// The lines the steps of `place` wrote in the actions log.
-fn said(round: &mut Round, place: Place) -> Vec<String> {
-    log::captured(|| round.run(place)).1
+            .sum();
+        let ticket_of = |key: &str| {
+            let read = self.found.iter().find(|picture| picture.key == key);
+            read.map(|picture| picture.ticket.clone())
+                .unwrap_or_default()
+        };
+        Report {
+            repos,
+            calls: calls.len(),
+            secs,
+            names,
+            prs: answers
+                .into_iter()
+                .map(|answer| {
+                    let ticket = ticket_of(&answer.key);
+                    (answer, ticket)
+                })
+                .collect(),
+            read: self.timed,
+            unread: self.unread,
+            seen: self.seen,
+            failed: self.failed,
+            found: self.found,
+            before: self.before,
+            jira,
+            main: self.main,
+        }
+    }
 }

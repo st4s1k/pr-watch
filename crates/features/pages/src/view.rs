@@ -127,7 +127,7 @@ fn current(ask: &Ask, key: &str) -> String {
 /// The grey example of a field whose default is empty: a made-up one, so an empty field never reads as a divider.
 fn example(key: &str) -> &'static str {
     match key {
-        "jira_site" => "your-company.atlassian.net",
+        "jira_site" => "https://your-company.atlassian.net",
         "jira_team" => "Platform",
         "auto_review.max_lines" | "auto_review.max_per_day" => "no limit",
         "tickets.testing_statuses" => "In QA, Ready for test",

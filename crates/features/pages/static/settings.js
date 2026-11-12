@@ -211,17 +211,25 @@
     more.setAttribute("aria-expanded", String(!rest.hidden));
   });
 
-  // the Check button's answer: "Checking…" while GitHub is asked, why when PR Watch did not answer, and gone at an edit
-  // (the asking stops with it: an answer for the old values never lands beside the new ones)
+  // the answer of Check, and of Jira's Test and Save: the button's busy word ("Checking…", "Testing…", "Saving…") while
+  // it asks, why when PR Watch did not answer or refused the press from a phone (the guard's words, `guard.rs`), and gone
+  // at an edit (the asking stops with it: an answer for the old values never lands beside the new ones)
   const answer = (e) => (e.detail.target?.classList?.contains("result") ? e.detail.target : null);
-  document.addEventListener("htmx:beforeRequest", (e) => { if (answer(e)) answer(e).textContent = "Checking…"; });
+  document.addEventListener("htmx:beforeRequest", (e) => {
+    if (answer(e)) answer(e).textContent = e.detail.elt.dataset.busy || "Checking…";
+  });
   ["htmx:sendError", "htmx:responseError"].forEach((failed) => document.addEventListener(failed, (e) => {
-    if (answer(e)) answer(e).textContent = "PR Watch did not answer. Press Check again.";
+    if (!answer(e)) return;
+    answer(e).textContent = e.detail.xhr?.responseText?.includes("only on the computer itself")
+      ? "This works only on the computer itself."
+      : `PR Watch did not answer. Press ${e.detail.elt.textContent.trim()} again.`;
   }));
+  // the buttons that ask into an answer: by its id (Jira's Test and Save share one), else the button before it
+  const askers = (said) => (said.id ? [...document.querySelectorAll(`[hx-target="#${said.id}"]`)] : [said.previousElementSibling]);
   ["input", "change"].forEach((edit) => document.addEventListener(edit, (e) => {
     if (!e.target.closest?.("main form")) return;
     document.querySelectorAll("main .result").forEach((said) => {
-      htmx.trigger(said.previousElementSibling, "htmx:abort");
+      askers(said).forEach((button) => htmx.trigger(button, "htmx:abort"));
       said.replaceChildren();
     });
   }));

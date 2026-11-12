@@ -24,7 +24,7 @@ key in `config.json`, its default and its rule.
   sessions work at once, and the skill your own session starts with.
 - [Repos & rules](repos-and-rules/README.md): the repos you watch, reference repos, rules per repo or author, groups,
   team presets.
-- [Jira](jira/README.md): the Jira site and team, the tickets folder.
+- [Jira](jira/README.md): the Jira site, your login and your team.
 - [Updates](updates/README.md): automatic updates, What's new, how often it looks.
 - [Claude Code](claude-code/README.md): the waiting PRs in your own sessions, permission rules.
 - [Phone](phone/README.md): open the dashboard on your phone, on the same Wi-Fi.

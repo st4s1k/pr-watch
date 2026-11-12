@@ -368,10 +368,10 @@ pub static SETTINGS: &[Setting] = &[
         ],
     },
     // Jira
-    one!("Site", "jira", false, "jira_site", Kind::Text, "For the review skills, e.g. https://acme.atlassian.net."),
+    one!("Site", "jira", false, "jira_site", Kind::Text, "Your Jira's address, e.g. https://acme.atlassian.net. My tickets, the ticket switches and a review that reads a PR's ticket need it, with the login below."),
     one!("Work email", "jira", false, "tools.jira_email", Kind::Tool("jira_email"), "The address you sign in to Jira with. A personal address fails even with a good token. Kept with the token, never in config.json."),
-    one!("API token", "jira", false, "tools.jira_token", Kind::Tool("jira_token"), "Made on Atlassian's token page. Kept on this Mac where only you can read it, never in config.json."),
-    one!("Jira team", "jira", false, "jira_team", Kind::Text, "Your team's value in the ticket's Team field. Optional."),
+    one!("API token", "jira", false, "tools.jira_token", Kind::Tool("jira_token"), "Made on Atlassian's token page. Test asks Jira and saves nothing. With the box empty it tries the saved token. Kept on this Mac where only you can read it, never in config.json."),
+    one!("Jira team", "jira", false, "jira_team", Kind::Text, "Your team's value in a ticket's Team field. Claude keeps another team's tickets in a folder of their own. Optional."),
     // Updates
     switch!("Install updates automatically", "updates", false, "auto_update", "Installs a new release by itself when it is safe, and tells you what changed."),
     switch!("Beta updates", "updates", true, "update_beta", "Get each version as soon as it is built, before its full tests have run."),

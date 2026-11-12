@@ -1,6 +1,7 @@
 //! Settings › Jira's login: Work email and API token. Test asks Jira who the token belongs to and saves nothing; Save
 //! keeps the pair where `prw jira login` keeps it (readable only by you), never in config.json. A token left empty keeps
-//! the saved one, so the page never needs to show it.
+//! the saved one, so the page never needs to show it. The page's own Save does not keep the pair: it hands a typed one
+//! back to the boxes (`typed`) and says so (`WAITS`).
 use axum::extract::State;
 use axum::response::Response;
 use axum::routing::post;
@@ -18,12 +19,29 @@ pub fn routes() -> Router<Pages> {
         .route("/settings/jira/login", post(save))
 }
 
-/// The saved email, and whether a token is saved: what the two fields show.
-pub fn data() -> Value {
-    let saved = jira::saved();
+/// What the page's Save says of a typed pair it does not keep.
+pub(crate) const WAITS: &str =
+    "Work email and API token are not saved yet. Press Save beside the token.";
+
+/// The email and token the form sent, when a token is typed or the email is not the saved one: what the page's Save
+/// hands back to the boxes. Empty when nothing of the login was typed.
+pub(crate) fn typed(sent: &Sent) -> Sent {
+    let (email, token) = (one(sent, "jira_email"), one(sent, "jira_token"));
+    let as_saved = email.is_empty() || jira::saved().is_some_and(|login| login.email == email);
+    if token.is_empty() && as_saved {
+        return Sent::new();
+    }
+    vec![
+        ("jira_email".into(), email.into()),
+        ("jira_token".into(), token.into()),
+    ]
+}
+
+/// What the two fields show: the email as typed, else the saved one; a typed token, and whether one is saved.
+pub fn data(sent: &Sent) -> Value {
     json!({
-        "jira_email": {"email": saved.as_ref().map_or("", |login| login.email.as_str())},
-        "jira_token": {"saved": saved.is_some()},
+        "jira_email": {"email": login_of(sent).email},
+        "jira_token": {"saved": jira::saved().is_some(), "typed": one(sent, "jira_token")},
     })
 }
 
@@ -72,9 +90,15 @@ fn who(site: &str, login: Login) -> (bool, String) {
         Err(Fail::Refused(line)) => said(
             false,
             format!(
-                "{}: use your work email. A personal address fails even with a good token.",
+                "{}: Jira refused this email and token. Use your work email. A personal address fails even with a good token.",
                 refused_with(&line)
             ),
+        ),
+        Err(Fail::Failed {
+            status: Some(404), ..
+        }) => said(
+            false,
+            "HTTP 404: no Jira answers at this Site. Write only its address, e.g. https://acme.atlassian.net.",
         ),
         Err(other) => said(false, other.to_string()),
     }

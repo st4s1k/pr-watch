@@ -2,6 +2,7 @@
 //! sent back once, to say what it waits for. A hook that cannot read the transcript lets the turn end.
 use std::fs;
 
+use prw_core::action::Word;
 use prw_core::clock;
 use serde_json::Value;
 
@@ -52,7 +53,7 @@ pub fn runs_in_background(transcript: &str) -> bool {
 /// SAY when the session ends a turn with a run going and no line set since the turn began, and was not sent back
 /// already; empty otherwise, and always for a kind whose table has no `now` (its guard would refuse the word).
 pub fn owed(session: &Record, hook: &Value) -> &'static str {
-    if !prw_guard::has_word(session.kind, "now") {
+    if !prw_guard::has_word(session.kind, Word::Now) {
         return "";
     }
     let Some(transcript) = hook["transcript_path"].as_str() else {

@@ -3,6 +3,7 @@
 //! print the answer; what they do is in prw-merge.
 use std::path::Path;
 
+use prw_core::action::Word;
 use prw_core::prkey::PrKey;
 use prw_core::table::Registry;
 use prw_core::wire::{usage, Args, Failure, Reply};
@@ -19,7 +20,7 @@ pub fn run(
     state_dir: &Path,
     registry: &Registry,
     args: &Args,
-    word: &str,
+    word: Word,
     words: &[&str],
 ) -> Reply {
     let mut conn = open(state_dir)?;
@@ -32,7 +33,7 @@ pub fn run(
         auto_merge: settings::auto_merge(state_dir),
     };
     match (word, words) {
-        ("wait", [repo, pr, said @ ..]) => {
+        (Word::Wait, [repo, pr, said @ ..]) => {
             let flags = (
                 args.flag("--link"),
                 args.has("--story"),
@@ -41,8 +42,8 @@ pub fn run(
             waits::word(&mut ctx, &PrKey::new(*repo, number(pr)?), said, flags)
                 .map(|line| format!("{}\n", line.trim_end()))
         }
-        ("unwait", [repo, pr]) => waits::unwait(&mut ctx, &PrKey::new(*repo, number(pr)?)),
-        ("check-call", [repo, pr, why]) => {
+        (Word::Unwait, [repo, pr]) => waits::unwait(&mut ctx, &PrKey::new(*repo, number(pr)?)),
+        (Word::CheckCall, [repo, pr, why]) => {
             checks::call(&mut ctx, &PrKey::new(*repo, number(pr)?), why)
         }
         _ => Err(usage(format!(

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.365.0 · 2026-11-12
 
 ### Settings › My PRs names Auto-merge and says when its method counts
 - **Changed** Settings › My PRs says "Auto-merge", the switch's name in Settings, where it said "Merge". The help

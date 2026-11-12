@@ -4464,6 +4464,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   covers the three with no new number. The gap between two builds stays one build's cost at the slope, about 2.4 h
   for 0.4 %. A smoother pace would borrow from the later days, which auto (daily) exists to prevent. Tools item
   overrun-spread. The maintainer may undo it with a word.
+  Then (2026-11-12 23:58, the maintainer): rate mode gets a toggle, from Monday or from now. From now, the builds'
+  line starts at their use when the rate is set and climbs by the rate to the reset. A new rate starts a new piece.
+  From Monday stays as it was. Why: on Thursday night "starts at" said nothing useful, and the maintainer asked for a
+  line from now at a chosen angle. At 23:32 the gate went from auto (daily) to rate on the maintainer's word, until
+  auto (daily) is fixed (topic daily-pace-front). Tools item rate-from-now.
 - **The Mac stays cool: one full suite at a time, `TEST_JOBS=4`, four runners, `nice -n 10`, ticket sessions first
   (2026-09-26; numbers read 2026-10-27; Rust 2026-11-02).** At most one full `tests/run.sh` at a time, which is the tests job (a
   release is tested on its changed files, the full suite runs nightly). Four runners build side by side: app, bugs,

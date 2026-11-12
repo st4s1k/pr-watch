@@ -1,9 +1,9 @@
 //! The limits of Settings › Usage in front of a session's start: PR Watch's sessions as the usage feature counts them,
 //! and the one check every kind of session passes before it starts (your own chat never waits).
-use std::path::Path;
 
 use prw_core::check::Round;
 use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use prw_usage::Pass;
@@ -41,7 +41,7 @@ pub(crate) fn keep_series(round: &mut Round) {
 /// Why a session of `kind` may not start now: the sentence that says which limit holds it and until about when.
 pub fn held(
     conn: &mut Connection,
-    state_dir: &Path,
+    state_dir: &StateDir,
     kind: Kind,
     now: i64,
 ) -> Result<Option<String>, String> {

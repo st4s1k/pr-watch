@@ -3,7 +3,7 @@
 //! starts the posting as a program of its own and answers within `ANSWER` (its limit, `PRW_ANSWER_MS` for tests):
 //! a slow GitHub does not hold the session, the posting goes on. A failed post is one line and marks nothing.
 use prw_core::prkey::PrKey;
-use std::path::Path;
+use prw_core::statedir::StateDir;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -78,7 +78,7 @@ fn answer_within() -> Duration {
 #[allow(clippy::disallowed_methods)] // stray until app-root
 pub fn run(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     repo: &Repo,
     pr: &PrKey,
     ask: &Ask,
@@ -152,7 +152,7 @@ fn only_existing(pr: &PrKey, repo: &Repo) -> bool {
 
 /// `prw review finish <repo> <pr>` as a program of its own, so it outlives the session's call.
 #[allow(clippy::disallowed_methods)] // stray: no owner item yet
-fn start(state_dir: &Path, pr: &PrKey) -> Result<(), Failure> {
+fn start(state_dir: &StateDir, pr: &PrKey) -> Result<(), Failure> {
     let program =
         std::env::current_exe().map_err(|why| usage(format!("prw cannot find itself: {why}")))?;
     let mut command = Command::new(program);
@@ -175,7 +175,7 @@ fn start(state_dir: &Path, pr: &PrKey) -> Result<(), Failure> {
 }
 
 /// Do the posting of `key`'s pending end. The claim is released whatever happens.
-pub fn finish(ctx: &mut Ctx, state_dir: &Path, repo: &Repo, pr: &PrKey) -> Result<(), Failure> {
+pub fn finish(ctx: &mut Ctx, state_dir: &StateDir, repo: &Repo, pr: &PrKey) -> Result<(), Failure> {
     let key = pr.to_string();
     let Some(mut end) = get(ctx, &key)?.filter(|end| end.state == "pending") else {
         return Ok(());
@@ -237,7 +237,7 @@ pub fn waiting(ctx: &Ctx, key: &str) -> Option<String> {
 }
 
 /// Pending posts nobody is doing any more, done by the check.
-pub fn resume(ctx: &mut Ctx, state_dir: &Path) {
+pub fn resume(ctx: &mut Ctx, state_dir: &StateDir) {
     let Ok(ends) = keep::notes(ctx.conn, END) else {
         return;
     };
@@ -247,7 +247,7 @@ pub fn resume(ctx: &mut Ctx, state_dir: &Path) {
         let Ok(pr_key) = key.parse::<PrKey>() else {
             continue;
         };
-        if let (true, Some(repo)) = (stuck, prw_core::settings::repo(state_dir, pr_key.repo())) {
+        if let (true, Some(repo)) = (stuck, state_dir.repo(pr_key.repo())) {
             let _ = finish(ctx, state_dir, &repo, &pr_key);
         }
     }
@@ -255,7 +255,7 @@ pub fn resume(ctx: &mut Ctx, state_dir: &Path) {
 
 fn post_all(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     repo: &Repo,
     pr: &PrKey,
     end: &End,

@@ -2,6 +2,7 @@
 use prw_core::checkouts::FIX_STARTED;
 use prw_core::prkey::PrKey;
 use prw_core::state::State;
+use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
 use prw_core::wire::{refused, Failure};
 use prw_core::{claimed, clock, door, keep};
@@ -10,7 +11,6 @@ use prw_pr::items::{CRITERIA, DETAIL};
 use prw_pr::moves::{CLOSED, WHAT};
 use prw_pr::picture::{Mark, Picture};
 use prw_pr::pr::Pr;
-use std::path::Path;
 
 pub const PR: &str = "pr";
 const ITEM: &str = "item";
@@ -322,14 +322,14 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
 pub fn all_in(
     conn: &prw_core::store::Connection,
     reg: &Registry,
-    state_dir: &Path,
+    state_dir: &StateDir,
 ) -> Result<Vec<Card>, Failure> {
     let mut cards = all(conn, reg)?;
     for card in &mut cards {
         let level = prw_settings::level::of(state_dir, &card.repo, &card.pic.author);
         card.level = level.pass();
         card.level_why = level.why;
-        let auto_fix = prw_core::settings::auto_fix(state_dir);
+        let auto_fix = state_dir.auto_fix();
         let stay = (card.key.as_str(), card.state.id(), card.since);
         if let Some(who) = prw_pr::autofix::waits_on(conn, auto_fix, stay) {
             card.owner = who;

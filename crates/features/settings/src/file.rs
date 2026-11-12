@@ -1,13 +1,14 @@
 //! config.json read as it is saved: where it is, whether it reads, and the older shapes moved to the new ones.
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use prw_core::{home, paths};
+use prw_core::home;
+use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
 /// config.json as saved: Err says why it does not read (a file that is not there is `Ok(None)`).
-pub fn read_raw(state_dir: &Path) -> Result<Option<Value>, String> {
-    let text = match fs::read_to_string(paths::config(state_dir)) {
+pub fn read_raw(state_dir: &StateDir) -> Result<Option<Value>, String> {
+    let text = match fs::read_to_string(state_dir.config()) {
         Ok(text) => text,
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(why) => return Err(format!("config.json cannot be read: {why}")),
@@ -23,7 +24,7 @@ pub fn read_raw(state_dir: &Path) -> Result<Option<Value>, String> {
 }
 
 /// What keeps config.json from being read, in one line; None when it reads or is not there yet.
-pub fn broken(state_dir: &Path) -> Option<String> {
+pub fn broken(state_dir: &StateDir) -> Option<String> {
     read_raw(state_dir).err()
 }
 

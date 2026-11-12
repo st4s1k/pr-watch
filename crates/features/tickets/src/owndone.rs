@@ -2,8 +2,8 @@
 //! open PR of yours on it says code was written after all. At a check the app gives such a ticket back, the move of
 //! `prw unclaim-ticket`: its own claim goes and its step goes from Not yours to PR open, so the PR runs as any PR of
 //! yours. A plain claim, an own task with no open PR of yours, and a claim on its story stay.
-use std::path::Path;
 
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::{keep, log};
@@ -18,7 +18,7 @@ const REFUSED: &str = "own-task-kept";
 
 /// The check's look at the own tasks among the tickets of its read.
 pub(crate) struct OwnDone<'a> {
-    pub state_dir: &'a Path,
+    pub state_dir: &'a StateDir,
     pub reg: &'a Registry,
     pub rows: &'a [&'a Value],
     pub now: i64,

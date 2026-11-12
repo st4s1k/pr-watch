@@ -1,9 +1,9 @@
 //! The watcher as the page reads it: the chip's facts, the interval picker and the after-hours note, and the chip's
 //! own colour and words. `power`, `mode`, `paused`, `last` and `checks` are the words' own (`prw status`).
-use std::path::Path;
 
 use prw_core::clock;
 use prw_core::power::Power;
+use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::net::Place;
@@ -28,7 +28,13 @@ fn later(a: Option<&str>, b: Option<&str>) -> Option<String> {
 }
 
 /// The watcher's block of /api/status.
-pub fn watcher(state_dir: &Path, timing: &Timing, minutes: u32, now: i64, facts: &Facts) -> Value {
+pub fn watcher(
+    state_dir: &StateDir,
+    timing: &Timing,
+    minutes: u32,
+    now: i64,
+    facts: &Facts,
+) -> Value {
     let round = steps::shown(state_dir);
     let (started, ended) = (round["startedAt"].as_str(), round["endedAt"].as_str());
     let latest = later(started, ended);
@@ -52,7 +58,7 @@ pub fn watcher(state_dir: &Path, timing: &Timing, minutes: u32, now: i64, facts:
         "afterHours": night.then(|| json!({"every": timing.after_hours(), "next": clock::stamp(next), "from": timing.hours_from()})),
         "steps": round,
         "off": facts.off.then(|| json!({"since": clock::stamp(Power::of(state_dir).off_since().unwrap_or(now))})),
-        "pauseNote": null, "asked": facts.asked, "notify": prw_core::settings::notifications_on(state_dir),
+        "pauseNote": null, "asked": facts.asked, "notify": state_dir.notifications_on(),
     })
 }
 

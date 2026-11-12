@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, FixedOffset};
 use prw_core::jira::Jira;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Args, Failure, Reply};
 use serde_json::Value;
 
@@ -165,7 +166,7 @@ fn changelog(
     }
 }
 
-pub fn run(state_dir: &Path, args: &Args, keys: &[&str]) -> Reply {
+pub fn run(state_dir: &StateDir, args: &Args, keys: &[&str]) -> Reply {
     let keys: Vec<String> = keys.iter().map(|key| key.to_uppercase()).collect();
     let jira = open(state_dir)?;
     let tickets = tickets_dir(state_dir)?;

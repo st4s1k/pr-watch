@@ -2,10 +2,10 @@
 //! the answer; the work is in prw-chat, prw-newticket and prw-reads. Each is parsed in prw-core (`ChatPost`, `CardTalk`,
 //! `TicketDraft`, `Read`). The session is the one named in `PR_WATCH_BACKGROUND`, which PR Watch sets in every
 //! session it starts.
-use std::path::Path;
 
 use prw_core::action::{CardTalk, ChatPost, Parsed, Read, TicketDraft, Word};
 use prw_core::clock;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Args, Reply};
 use prw_reads::{github, jira};
 
@@ -86,7 +86,7 @@ fn read_usage(kind: Option<prw_core::session::Kind>) -> String {
 }
 
 /// One address of the page, read from the server that runs.
-fn address(state_dir: &Path, at: &str) -> Reply {
+fn address(state_dir: &StateDir, at: &str) -> Reply {
     prw_reads::addresses::read(at, |path| {
         let (status, body) = prw_serve::get(state_dir, path)?;
         if status == 200 {

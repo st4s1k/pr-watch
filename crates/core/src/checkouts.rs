@@ -8,9 +8,9 @@ use crate::clock;
 use crate::git::{said, Git};
 use crate::github::Github;
 use crate::keep;
-use crate::paths;
 use crate::prkey::PrKey;
 use crate::settings::Repo;
+use crate::statedir::StateDir;
 use crate::store::Connection;
 
 /// An https remote that finds no login is asked once more with gh as the credential helper.
@@ -27,19 +27,22 @@ fn with_gh_helper(args: &[&str]) -> Vec<String> {
     .collect()
 }
 
-fn clone_dir(state_dir: &Path, repo: &Repo) -> PathBuf {
-    paths::checkouts(state_dir).join(".repos").join(&repo.name)
-}
+impl StateDir {
+    fn clone_dir(&self, repo: &Repo) -> PathBuf {
+        self.checkouts().join(".repos").join(&repo.name)
+    }
 
-/// The PR's worktree, `<repo>-<number>`.
-pub fn worktree(state_dir: &Path, pr: &PrKey) -> PathBuf {
-    paths::checkouts(state_dir).join(format!("{}-{}", pr.repo(), pr.number()))
+    /// The PR's worktree, `<repo>-<number>`.
+    pub fn pr_worktree(&self, pr: &PrKey) -> PathBuf {
+        self.checkouts()
+            .join(format!("{}-{}", pr.repo(), pr.number()))
+    }
 }
 
 /// The repo's clone, made if it is not there, with `branches` fetched into `refs/remotes/origin/`.
 pub fn clone_fetch(
     git: &Git,
-    state_dir: &Path,
+    state_dir: &StateDir,
     repo: &Repo,
     branches: &[&str],
 ) -> Result<PathBuf, String> {
@@ -53,7 +56,7 @@ pub fn clone_fetch(
 /// The repo's clone with PR `number`'s head (GitHub keeps it, merged or not) fetched into `refs/remotes/pr/<number>`.
 pub fn clone_fetch_pr(
     git: &Git,
-    state_dir: &Path,
+    state_dir: &StateDir,
     repo: &Repo,
     number: u64,
 ) -> Result<PathBuf, String> {
@@ -63,11 +66,11 @@ pub fn clone_fetch_pr(
 
 fn clone_fetch_specs(
     git: &Git,
-    state_dir: &Path,
+    state_dir: &StateDir,
     repo: &Repo,
     tracking: &[String],
 ) -> Result<PathBuf, String> {
-    let clone = clone_dir(state_dir, repo);
+    let clone = state_dir.clone_dir(repo);
     let broken = |why| format!("{}: {}", repo.name, said(why));
     if !clone.join(".git").exists() {
         let folder = clone.parent().expect("the clones' folder");
@@ -183,14 +186,14 @@ impl Refused {
 /// press of Keep or Throw away (`keep`, `throw_away`) moves it.
 pub fn ensure(
     git: &Git,
-    state_dir: &Path,
+    state_dir: &StateDir,
     repo: &Repo,
     pr: &PrKey,
     (branch, head): (&str, &str),
     live: bool,
 ) -> Result<PathBuf, String> {
     let clone = clone_fetch(git, state_dir, repo, &[branch])?;
-    let place = worktree(state_dir, pr);
+    let place = state_dir.pr_worktree(pr);
     let broken = |why| format!("{}: {}", repo.name, said(why));
     let target = target_of(git, &clone, branch, head);
     if place.join(".git").exists() {
@@ -227,8 +230,8 @@ pub fn ensure(
 
 /// The files of the PR's worktree that hold unsaved changes while it is not at `head`: what Keep or Throw away has to
 /// move. Empty when there is nothing to move.
-pub fn leftovers(git: &Git, state_dir: &Path, pr: &PrKey, head: &str) -> Vec<String> {
-    let place = worktree(state_dir, pr);
+pub fn leftovers(git: &Git, state_dir: &StateDir, pr: &PrKey, head: &str) -> Vec<String> {
+    let place = state_dir.pr_worktree(pr);
     if !place.join(".git").exists()
         || git
             .run(&place, &["rev-parse", "HEAD"])
@@ -256,13 +259,13 @@ pub fn leftovers(git: &Git, state_dir: &Path, pr: &PrKey, head: &str) -> Vec<Str
 /// The PR's worktree and the commit it is moved to, for a press on its unsaved changes.
 fn held(
     git: &Git,
-    state_dir: &Path,
+    state_dir: &StateDir,
     repo: &Repo,
     pr: &PrKey,
     (branch, head): (&str, &str),
 ) -> Result<(PathBuf, String), String> {
     let clone = clone_fetch(git, state_dir, repo, &[branch])?;
-    let place = worktree(state_dir, pr);
+    let place = state_dir.pr_worktree(pr);
     if !place.join(".git").exists() {
         return Err(format!("{}: there is no checkout to move", repo.name));
     }
@@ -273,7 +276,7 @@ fn held(
 /// worktree as it was.
 pub fn keep(
     git: &Git,
-    state_dir: &Path,
+    state_dir: &StateDir,
     repo: &Repo,
     pr: &PrKey,
     picture: (&str, &str),
@@ -312,7 +315,7 @@ fn leftovers_mark(pr: &PrKey) -> String {
 /// merged (`remove`), then the worktree moves to `head`.
 pub fn throw_away(
     git: &Git,
-    state_dir: &Path,
+    state_dir: &StateDir,
     repo: &Repo,
     pr: &PrKey,
     picture: (&str, &str),
@@ -342,32 +345,39 @@ pub fn throw_away(
     Ok(place)
 }
 
-/// The worktrees there are: (repo name, PR number, folder).
-pub fn all(state_dir: &Path) -> Vec<(String, u64, PathBuf)> {
-    let Ok(entries) = fs::read_dir(paths::checkouts(state_dir)) else {
-        return Vec::new();
-    };
-    entries
-        .filter_map(Result::ok)
-        .filter_map(|entry| {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            let (repo, number) = name.rsplit_once('-')?;
-            Some((repo.to_string(), number.parse().ok()?, entry.path()))
-        })
-        .collect()
+impl StateDir {
+    /// The worktrees there are: (repo name, PR number, folder).
+    pub fn all_checkouts(&self) -> Vec<(String, u64, PathBuf)> {
+        let Ok(entries) = fs::read_dir(self.checkouts()) else {
+            return Vec::new();
+        };
+        entries
+            .filter_map(Result::ok)
+            .filter_map(|entry| {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                let (repo, number) = name.rsplit_once('-')?;
+                Some((repo.to_string(), number.parse().ok()?, entry.path()))
+            })
+            .collect()
+    }
 }
 
 /// Remove the PR's worktree, and the stashes Throw away made of its leftovers.
-pub fn remove(git: &Git, state_dir: &Path, repo: &Repo, pr: &PrKey) -> Result<(), String> {
-    drop_leftovers(git, &clone_dir(state_dir, repo), pr)?;
-    drop_worktree(git, state_dir, repo, &worktree(state_dir, pr))
+pub fn remove(git: &Git, state_dir: &StateDir, repo: &Repo, pr: &PrKey) -> Result<(), String> {
+    drop_leftovers(git, &state_dir.clone_dir(repo), pr)?;
+    drop_worktree(git, state_dir, repo, &state_dir.pr_worktree(pr))
 }
 
 /// A ticket's own worktree, `checkouts/tickets/<repo>-<KEY>`: detached at the repo's default branch, made once and
-/// then left as its session has it. The PRs' list (`all`) does not see it.
-pub fn for_ticket(git: &Git, state_dir: &Path, repo: &Repo, key: &str) -> Result<PathBuf, String> {
+/// then left as its session has it. The PRs' list (`all_checkouts`) does not see it.
+pub fn for_ticket(
+    git: &Git,
+    state_dir: &StateDir,
+    repo: &Repo,
+    key: &str,
+) -> Result<PathBuf, String> {
     let clone = clone_fetch(git, state_dir, repo, &[])?;
-    let place = ticket_worktree(state_dir, &repo.name, key);
+    let place = state_dir.ticket_worktree(&repo.name, key);
     if place.join(".git").exists() {
         return Ok(place);
     }
@@ -388,19 +398,26 @@ pub fn for_ticket(git: &Git, state_dir: &Path, repo: &Repo, key: &str) -> Result
     Ok(place)
 }
 
-pub fn ticket_worktree(state_dir: &Path, repo: &str, key: &str) -> PathBuf {
-    paths::checkouts(state_dir)
-        .join("tickets")
-        .join(format!("{repo}-{key}"))
+impl StateDir {
+    pub fn ticket_worktree(&self, repo: &str, key: &str) -> PathBuf {
+        self.checkouts()
+            .join("tickets")
+            .join(format!("{repo}-{key}"))
+    }
 }
 
 /// Remove a ticket's worktree.
-pub fn remove_ticket(git: &Git, state_dir: &Path, repo: &Repo, key: &str) -> Result<(), String> {
+pub fn remove_ticket(
+    git: &Git,
+    state_dir: &StateDir,
+    repo: &Repo,
+    key: &str,
+) -> Result<(), String> {
     drop_worktree(
         git,
         state_dir,
         repo,
-        &ticket_worktree(state_dir, &repo.name, key),
+        &state_dir.ticket_worktree(&repo.name, key),
     )
 }
 
@@ -427,8 +444,8 @@ fn drop_leftovers(git: &Git, clone: &Path, pr: &PrKey) -> Result<(), String> {
     Ok(())
 }
 
-fn drop_worktree(git: &Git, state_dir: &Path, repo: &Repo, place: &Path) -> Result<(), String> {
-    let clone = clone_dir(state_dir, repo);
+fn drop_worktree(git: &Git, state_dir: &StateDir, repo: &Repo, place: &Path) -> Result<(), String> {
+    let clone = state_dir.clone_dir(repo);
     let at = place.to_string_lossy().into_owned();
     if git
         .run(&clone, &["worktree", "remove", "--force", &at])

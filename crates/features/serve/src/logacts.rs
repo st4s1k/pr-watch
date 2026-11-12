@@ -3,7 +3,7 @@
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use prw_core::{clock, open, paths};
+use prw_core::{clock, open};
 use serde_json::json;
 
 use crate::app::App;
@@ -46,7 +46,7 @@ pub fn reveal_logs(app: &App) -> Response {
             "The logs are on the computer: open them there".into(),
         );
     }
-    let folder = paths::logs(&app.shared.state_dir);
+    let folder = app.shared.state_dir.logs();
     shown(
         open::path(&folder),
         format!("Logs folder open: {}", folder.display()),

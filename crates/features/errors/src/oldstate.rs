@@ -8,7 +8,8 @@ use std::process::Command;
 use std::time::Duration;
 
 use prw_core::check::Round;
-use prw_core::{home, keep, process, settings};
+use prw_core::statedir::StateDir;
+use prw_core::{home, keep, process};
 
 use crate::{recovered, report, Report};
 
@@ -20,15 +21,15 @@ const DOCKER: &str = "Docker Desktop";
 const LISTERS: [&str; 2] = ["lsof", "ps"];
 
 /// The old state folders still on disk, but `current`; real paths, sorted.
-fn old_folders(state_dir: &Path) -> Vec<PathBuf> {
+fn old_folders(state_dir: &StateDir) -> Vec<PathBuf> {
     let mut named: Vec<PathBuf> = Vec::new();
     if let Some(user) = std::env::var_os("HOME").map(PathBuf::from) {
         named.push(user.join("Library/Application Support/PR Watch/state"));
     }
-    if let Some(old) = settings::setting(state_dir, "state_dir").as_str() {
+    if let Some(old) = state_dir.setting("state_dir").as_str() {
         named.push(PathBuf::from(old));
     }
-    if let Some(tickets) = settings::setting(state_dir, "tickets_dir").as_str() {
+    if let Some(tickets) = state_dir.setting("tickets_dir").as_str() {
         named.push(Path::new(tickets).join(home::FOLDER));
     }
     let current = state_dir.canonicalize().unwrap_or(state_dir.into());
@@ -110,7 +111,7 @@ fn programs(found: &[(u32, String)]) -> String {
         .join(", ")
 }
 
-fn name(state_dir: &Path, folder: &Path) {
+fn name(state_dir: &StateDir, folder: &Path) {
     let shown = folder.display();
     let found = users(&shown.to_string());
     let line = if found.is_empty() {

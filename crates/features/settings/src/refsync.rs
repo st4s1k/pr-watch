@@ -5,6 +5,7 @@ use std::path::Path;
 
 use prw_core::clock;
 use prw_core::git::{said, Git};
+use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::refdocs;
@@ -155,7 +156,7 @@ fn sync_one(path: &str, name: &str, before: &Value) -> Value {
 }
 
 /// Fetches every reference repo, records the results in refs.json and returns them (as `status` does).
-pub fn sync(state_dir: &Path) -> Vec<Value> {
+pub fn sync(state_dir: &StateDir) -> Vec<Value> {
     let repos = folders(state_dir);
     close_removed(state_dir, &repos);
     if repos.is_empty() {
@@ -185,7 +186,7 @@ pub fn sync(state_dir: &Path) -> Vec<Value> {
 }
 
 /// POST /api/refs/fetch: Fetch now. `{ok, message (for the toast), repos}`.
-pub fn fetch_now(state_dir: &Path) -> Value {
+pub fn fetch_now(state_dir: &StateDir) -> Value {
     let records = sync(state_dir);
     let failed: Vec<String> = records
         .iter()
@@ -247,7 +248,11 @@ fn ago(seconds: i64) -> String {
 }
 
 /// The commit a read uses: the last sync's, else what origin/<default branch> has here now.
-pub fn commit_read(state_dir: &Path, path: &str, name: &str) -> Result<(Value, String), String> {
+pub fn commit_read(
+    state_dir: &StateDir,
+    path: &str,
+    name: &str,
+) -> Result<(Value, String), String> {
     let mut record = status(state_dir)
         .into_iter()
         .find(|r| r["path"] == json!(path))
@@ -272,7 +277,7 @@ pub fn commit_read(state_dir: &Path, path: &str, name: &str) -> Result<(Value, S
 
 /// Of `paths`, those the repo's commit read (the last sync's) changed since `since`. A `since` the folder does not
 /// have (a force-push on its main) counts every path as changed.
-pub fn changed(state_dir: &Path, name: &str, since: &str, paths: &[String]) -> Vec<String> {
+pub fn changed(state_dir: &StateDir, name: &str, since: &str, paths: &[String]) -> Vec<String> {
     let Ok((folder, _)) = crate::refs::find(state_dir, name) else {
         return Vec::new();
     };

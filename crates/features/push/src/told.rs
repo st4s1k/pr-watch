@@ -1,9 +1,9 @@
 //! The word to the session that holds the PR once its fixes are pushed: what PR Watch did, and what is left for the
 //! session. PR Watch never resolves a thread: the session settles them itself.
-use std::path::Path;
 
 use prw_core::log;
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use prw_pr::engine::Ctx;
 use prw_sessions::tell;
 
@@ -25,7 +25,7 @@ fn text(key: &PrKey, head: &str, ids: &[String]) -> String {
 }
 
 /// Tell the session that holds the PR, if one does, that its fixes are pushed. A word that did not arrive is only logged.
-pub fn pushed(ctx: &Ctx, state_dir: &Path, key: &str, (head, ids): (&str, &[String])) {
+pub fn pushed(ctx: &Ctx, state_dir: &StateDir, key: &str, (head, ids): (&str, &[String])) {
     let (Some(session), Ok(named)) = (tell::holder(ctx.conn, key), key.parse::<PrKey>()) else {
         return;
     };

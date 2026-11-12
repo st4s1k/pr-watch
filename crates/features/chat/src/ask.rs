@@ -2,10 +2,9 @@
 //! at work gets it when its turn ends, an idle one now, one held by a prompt in its window nothing. The told session
 //! asks back with `prw chat <id> ask` (your next answer goes to it) and gives the result with `say`, which closes the
 //! ask; both only while its ask is open. Every send is one marked line.
-use std::path::Path;
 
 use prw_core::chat::Chat;
-use prw_core::session::client;
+use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_sessions::record::{self, Change, Record};
 use prw_sessions::Session;
@@ -103,7 +102,7 @@ impl Ask {
     /// Your answer goes to this ask's session, word for word. `None` when that session ended: the ask closes.
     pub fn answer(
         &self,
-        state_dir: &Path,
+        state_dir: &StateDir,
         conn: &mut Connection,
         chat: &Chat,
         text: &str,
@@ -141,7 +140,7 @@ pub enum Delivery {
 }
 
 fn deliver(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     chat: &str,
     ask: &mut Ask,
@@ -158,7 +157,7 @@ fn deliver(
     ask.state = "sent".into();
     ask.at = now;
     put(conn, chat, ask)?;
-    if let Err(why) = client::send(state_dir, &session.host, &mark(chat, ask)) {
+    if let Err(why) = state_dir.send_to_session(&session.host, &mark(chat, ask)) {
         ask.state = was;
         ask.at = was_at;
         put(conn, chat, ask)?;
@@ -175,7 +174,7 @@ fn deliver(
 
 /// `prw sessions <chat> tell <who> "<text>"`: the answer at once; the send when the session can hear it.
 pub fn tell(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     chat: &Chat,
     session: &Record,
@@ -230,7 +229,7 @@ pub fn tell(
 }
 
 /// After a check: what waited for a session's turn goes now, once.
-pub fn deliver_queued(state_dir: &Path, conn: &mut Connection, now: i64) {
+pub fn deliver_queued(state_dir: &StateDir, conn: &mut Connection, now: i64) {
     let Ok(mut query) = conn
         .prepare("SELECT chat, session, n, at, text, state FROM chat_asks WHERE state = 'queued'")
     else {

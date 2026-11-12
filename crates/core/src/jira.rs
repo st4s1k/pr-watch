@@ -6,13 +6,14 @@
 use std::fmt;
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use reqwest::blocking::{Client, RequestBuilder};
 use serde_json::Value;
 
-use crate::{home, settings};
+use crate::home;
+use crate::statedir::StateDir;
 
 pub mod adf;
 mod worklog;
@@ -116,8 +117,9 @@ pub struct Jira {
 
 impl Jira {
     /// Jira for the config's site and the saved login.
-    pub fn open(state_dir: &Path) -> Result<Jira, Fail> {
-        let site = settings::setting(state_dir, "jira_site")
+    pub fn open(state_dir: &StateDir) -> Result<Jira, Fail> {
+        let site = state_dir
+            .setting("jira_site")
             .as_str()
             .unwrap_or("")
             .trim()

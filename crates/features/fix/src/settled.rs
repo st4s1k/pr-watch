@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{clock, keep};
@@ -109,7 +110,7 @@ type Done<'a> = (&'a mut bool, &'a mut Vec<String>);
 struct Of<'a, 'c> {
     key: &'a str,
     job: &'a str,
-    state_dir: &'a Path,
+    state_dir: &'a StateDir,
     pr: &'a PrKey,
     close: &'c Close<'c>,
 }
@@ -119,7 +120,7 @@ impl Close<'_> {
     pub fn settle(
         &self,
         ctx: &mut Ctx,
-        state_dir: &Path,
+        state_dir: &StateDir,
         pr: &PrKey,
         ids: &str,
     ) -> Result<String, Failure> {

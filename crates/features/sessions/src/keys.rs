@@ -1,13 +1,13 @@
 //! The Jira keys a plan or build session may write on: its own ticket, its story and the subtasks of both that the last
 //! read found (the story holds the one status comment every subtask's session edits). They go in a file the session's
-//! guard reads at every call (`paths::session_keys`): written at each launch from the kept read, so a session started
+//! guard reads at every call (`StateDir::session_keys`): written at each launch from the kept read, so a session started
 //! or taken up again writes on its story at once, and renewed at each check, so a subtask read after the session began
 //! is not refused. The file of a session that ended goes at the next check.
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use prw_core::claimed::{self, Claims};
-use prw_core::paths;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::Value;
 
@@ -35,7 +35,7 @@ fn keys_of(ticket: &str, data: &Value) -> Vec<String> {
 
 /// The key files of the sessions kept in `conn`, under `state_dir`.
 pub struct Keys<'a> {
-    pub state_dir: &'a Path,
+    pub state_dir: &'a StateDir,
     pub conn: &'a Connection,
 }
 
@@ -46,7 +46,7 @@ impl Keys<'_> {
         if !session.kind.on_ticket() || session.key.is_empty() {
             return None;
         }
-        let file = paths::session_keys(self.state_dir, &session.id);
+        let file = self.state_dir.session_keys(&session.id);
         let text = keys_of(&session.key, data).join("\n") + "\n";
         if fs::read_to_string(&file).ok().as_deref() != Some(text.as_str()) {
             let _ = fs::create_dir_all(file.parent().unwrap_or(self.state_dir));

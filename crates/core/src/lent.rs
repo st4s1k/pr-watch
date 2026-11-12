@@ -6,6 +6,7 @@
 //! Why: on 2026-10-19 PR Watch handed a rebase onto a new head, and the session was refused `git rebase --onto`: a
 //! hand added no grant. It read the hand as PR Watch's job and sat idle for an hour.
 #![allow(clippy::disallowed_methods)] // core owns the outside world
+use crate::statedir::StateDir;
 use std::path::Path;
 use std::process::Command;
 
@@ -69,54 +70,56 @@ pub fn wanted(what: &str) -> Vec<Vec<String>> {
     unique
 }
 
-fn read(state_dir: &Path) -> Map<String, Value> {
-    std::fs::read_to_string(state_dir.join(FILE))
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        .and_then(|value| value.as_object().cloned())
-        .unwrap_or_default()
-}
-
-/// Lends `commands` in `folder` to the sessions of the PR `key`, whatever it lent before; none takes the lending away.
-pub fn set(
-    state_dir: &Path,
-    key: &str,
-    folder: &Path,
-    commands: &[Vec<String>],
-) -> std::io::Result<()> {
-    let mut lent = read(state_dir);
-    if commands.is_empty() {
-        lent.remove(key);
-    } else {
-        lent.insert(key.into(), json!({"folder": folder, "commands": commands}));
+impl StateDir {
+    fn lent_read(&self) -> Map<String, Value> {
+        std::fs::read_to_string(self.join(FILE))
+            .ok()
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+            .and_then(|value| value.as_object().cloned())
+            .unwrap_or_default()
     }
-    std::fs::create_dir_all(state_dir)?;
-    let part = state_dir.join(format!("{FILE}.part"));
-    std::fs::write(&part, Value::Object(lent).to_string())?;
-    std::fs::rename(part, state_dir.join(FILE))
-}
 
-/// True when `words` (a git command without its `-C folder`), run in `folder`, is lent: the words of a lent command, each
-/// commit id matched by prefix (7 signs or more), a lent rebase with the folder's own branch as one more word at its end.
-pub fn allows(state_dir: &Path, folder: &Path, words: &[String]) -> bool {
-    let Ok(folder) = folder.canonicalize() else {
-        return false;
-    };
-    read(state_dir).values().any(|entry| {
-        let inside = entry["folder"]
-            .as_str()
-            .and_then(|parent| Path::new(parent).canonicalize().ok())
-            .is_some_and(|parent| folder.starts_with(parent));
-        inside
-            && entry["commands"].as_array().is_some_and(|commands| {
-                commands.iter().any(|lent| {
-                    let lent: Vec<&str> = lent
-                        .as_array()
-                        .map_or(vec![], |all| all.iter().filter_map(Value::as_str).collect());
-                    same(&lent, words, &folder)
+    /// Lends `commands` in `folder` to the sessions of the PR `key`, whatever it lent before; none takes the lending away.
+    pub fn lent_set(
+        &self,
+        key: &str,
+        folder: &Path,
+        commands: &[Vec<String>],
+    ) -> std::io::Result<()> {
+        let mut lent = self.lent_read();
+        if commands.is_empty() {
+            lent.remove(key);
+        } else {
+            lent.insert(key.into(), json!({"folder": folder, "commands": commands}));
+        }
+        std::fs::create_dir_all(self)?;
+        let part = self.join(format!("{FILE}.part"));
+        std::fs::write(&part, Value::Object(lent).to_string())?;
+        std::fs::rename(part, self.join(FILE))
+    }
+
+    /// True when `words` (a git command without its `-C folder`), run in `folder`, is lent: the words of a lent command, each
+    /// commit id matched by prefix (7 signs or more), a lent rebase with the folder's own branch as one more word at its end.
+    pub fn lent_allows(&self, folder: &Path, words: &[String]) -> bool {
+        let Ok(folder) = folder.canonicalize() else {
+            return false;
+        };
+        self.lent_read().values().any(|entry| {
+            let inside = entry["folder"]
+                .as_str()
+                .and_then(|parent| Path::new(parent).canonicalize().ok())
+                .is_some_and(|parent| folder.starts_with(parent));
+            inside
+                && entry["commands"].as_array().is_some_and(|commands| {
+                    commands.iter().any(|lent| {
+                        let lent: Vec<&str> = lent
+                            .as_array()
+                            .map_or(vec![], |all| all.iter().filter_map(Value::as_str).collect());
+                        same(&lent, words, &folder)
+                    })
                 })
-            })
-    })
+        })
+    }
 }
 
 fn same(lent: &[&str], asked: &[String], folder: &Path) -> bool {

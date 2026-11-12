@@ -3,11 +3,11 @@
 //! resolve a conflict with main, the failing-check pass looks into the failing required checks at the PR's head. A
 //! kind is due when the PR's picture says so; it is queued by `shortlook`, waits after the full reviews, counts toward
 //! the day's limit when it starts and ends without marking a head read.
-use std::path::Path;
 
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::session;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
@@ -92,7 +92,7 @@ pub fn of(conn: &Connection, key: &str) -> Option<(&'static Kind, String)> {
 /// Whether a short pass of `kind` is wanted on `key`: another person's open PR that is not Not reviewed, the kind's
 /// switch on for it, Automatic review on for its repo and the PR within the size limit.
 pub fn wanted(
-    state_dir: &Path,
+    state_dir: &StateDir,
     rules: &Rules,
     (kind, picture): (&Kind, &Picture),
 ) -> Option<String> {

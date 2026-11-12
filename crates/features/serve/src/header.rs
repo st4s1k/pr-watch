@@ -2,7 +2,6 @@
 //! Auto-rebase, the Errors and Sessions badges, the toasts of new errors, the look and What's new. A part that cannot
 //! be read is left out, never shown as nothing: the page keeps what it had.
 use prw_core::clock;
-use prw_core::settings;
 use prw_core::store::Connection;
 use prw_loop::Timing;
 use prw_settings::{fields, headerview};
@@ -29,7 +28,7 @@ pub fn add(shared: &Shared, conn: &Connection, answer: &mut Value) {
         .unwrap_or_default();
     running.sort();
     answer["autoRebase"] =
-        json!({"on": settings::auto_rebase(state_dir), "running": running, "summary": null});
+        json!({"on": state_dir.auto_rebase(), "running": running, "summary": null});
     if let Some(errors) = slices::errors(conn, now) {
         answer["errors"] = errors["errors"].clone();
         answer["notices"] = errors["notices"].clone();

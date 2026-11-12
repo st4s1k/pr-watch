@@ -269,7 +269,7 @@ fn is_context(pattern: &str, ty: &str) -> bool {
         .unwrap_or("");
     match last {
         "Ctx" => true,
-        "Connection" | "Repo" | "Git" | "Jira" | "Card" => by_ref,
+        "Connection" | "Repo" | "Git" | "Jira" | "Card" | "StateDir" => by_ref,
         "Path" | "PathBuf" => bare(pattern).1 == "state_dir",
         _ => false,
     }
@@ -448,9 +448,10 @@ fn w(ctx: &Ctx) -> Reply { let s = "{"; let c = '{'; }
 mod t { fn b(conn: &Connection) {} }
 type Rows = Vec<Row>;
 fn c(x: (u8, u8)) {}
+fn d(dir: &StateDir) {}
 "#;
     let found = shape("x.rs", &code(text));
-    assert_eq!(found.context_first, vec!["x.rs:2 a"]);
+    assert_eq!(found.context_first, vec!["x.rs:2 a", "x.rs:10 d"]);
     assert_eq!(found.collection_aliases, vec!["x.rs:8 Rows"]);
     assert_eq!(found.tuple_args, vec!["x.rs:9 c"]);
 }

@@ -2,17 +2,16 @@
 //! skill's "After the merge": the PR's description made true, the QA note in the story's status comment) and says
 //! `step <KEY> done`. Settings › Tickets › Finish in Jira (`tickets.finish_in_jira`, on by default) lets it; off, no
 //! session is told and Jira's own Done ends the step. Jira's move after the merge is moves.rs's, not the session's.
-use std::path::Path;
 
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 
 use crate::prs;
 use crate::ticket::Ticket;
 use crate::work::{self, last_session};
 
-pub fn finishes(state_dir: &Path) -> bool {
-    settings::setting(state_dir, "tickets")["finish_in_jira"]
+pub fn finishes(state_dir: &StateDir) -> bool {
+    state_dir.setting("tickets")["finish_in_jira"]
         .as_bool()
         .unwrap_or(true)
 }
@@ -20,7 +19,7 @@ pub fn finishes(state_dir: &Path) -> bool {
 impl Ticket {
     /// Whether a session is told to finish this ticket: Finish in Jira is on and the ticket has a plan or build
     /// session. `tell` and the late rule (late.rs) both ask here, so nobody is late who was never told.
-    pub fn told(&self, conn: &Connection, state_dir: &Path) -> bool {
+    pub fn told(&self, conn: &Connection, state_dir: &StateDir) -> bool {
         finishes(state_dir) && last_session(conn, self.key()).is_some()
     }
 }
@@ -50,7 +49,7 @@ fn merged_word(key: &str, number: &str) -> String {
 /// The ticket's session told to finish, once: the move to finishing is once. A session that still runs hears it; one
 /// that ended is taken up again with its memory. A ticket with no session of PR Watch's starts none here (Start
 /// does), and with Finish in Jira off none is told.
-pub fn tell(conn: &mut Connection, state_dir: &Path, key: &str) -> Option<String> {
+pub fn tell(conn: &mut Connection, state_dir: &StateDir, key: &str) -> Option<String> {
     if !Ticket::of(conn, key).told(conn, state_dir) {
         return None;
     }

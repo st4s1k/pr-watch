@@ -1,9 +1,9 @@
 //! A row's two grey lines from the kept state: the step's word with whose move it is ("Building · working"), and the
 //! ticket's PR ("#172 open · in review" while any PR is open; "#169 merged · after-merge waits" only once every PR is
 //! merged or closed and the ticket is finishing).
-use std::path::Path;
 
 use prw_core::door;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Owner;
 use serde_json::{json, Value};
@@ -29,7 +29,7 @@ fn owner_word(owner: Owner) -> &'static str {
 /// `blocker`: the sibling a waiting subtask waits for.
 /// `by_itself`: Build by itself is on, so a plan that is ready says it builds by itself.
 pub fn of(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &Connection,
     key: &str,
     blocker: Option<&str>,

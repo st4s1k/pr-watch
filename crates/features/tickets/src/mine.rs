@@ -1,18 +1,18 @@
 //! The skill of Start in my session, picked in Settings › Tickets: kept beside your instructions in
 //! `instructions/mine.json` ({"skill"}), one line in the settings log for each change.
-use std::path::Path;
 
 use prw_core::log;
+use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::instructions::{folder, gone, skills};
 
-fn file(state_dir: &Path) -> std::path::PathBuf {
+fn file(state_dir: &StateDir) -> std::path::PathBuf {
     folder(state_dir).join("mine.json")
 }
 
 /// The skill picked, "" for none.
-fn picked(state_dir: &Path) -> String {
+fn picked(state_dir: &StateDir) -> String {
     std::fs::read_to_string(file(state_dir))
         .ok()
         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
@@ -21,7 +21,7 @@ fn picked(state_dir: &Path) -> String {
 }
 
 /// Settings' row: {"skill", "gone": its words when it is no longer installed, else ""}.
-pub fn shown(state_dir: &Path) -> Value {
+pub fn shown(state_dir: &StateDir) -> Value {
     let skill = picked(state_dir);
     let missing = if skill.is_empty() {
         String::new()
@@ -32,7 +32,7 @@ pub fn shown(state_dir: &Path) -> Value {
 }
 
 /// Settings' pick ({"skill"}, "" for none): refused for a skill that is not installed.
-pub fn choose(state_dir: &Path, asked: &Value) -> Result<(), String> {
+pub fn choose(state_dir: &StateDir, asked: &Value) -> Result<(), String> {
     let skill = asked["skill"].as_str().unwrap_or("").trim().to_string();
     if !skill.is_empty() && !skills().contains(&skill) {
         return Err(format!("No installed skill named {skill}"));
@@ -44,8 +44,7 @@ pub fn choose(state_dir: &Path, asked: &Value) -> Result<(), String> {
         .and_then(|()| std::fs::write(file(state_dir), json!({"skill": skill}).to_string()))
         .map_err(|why| format!("your pick is not saved: {why}"))?;
     let said = if skill.is_empty() { "none" } else { &skill };
-    log::line_in(
-        state_dir,
+    state_dir.log_line(
         log::SETTINGS,
         &format!("config changed: Start in my session: {said}"),
     );
@@ -55,7 +54,7 @@ pub fn choose(state_dir: &Path, asked: &Value) -> Result<(), String> {
 const PICK_FIRST: &str = "Pick your skill first: Settings › Tickets › Start in my session";
 
 /// The skill Start in my session opens, or why it cannot: none picked, or the one picked is no longer installed.
-pub fn usable(state_dir: &Path) -> Result<String, String> {
+pub fn usable(state_dir: &StateDir) -> Result<String, String> {
     let skill = picked(state_dir);
     if skill.is_empty() {
         return Err(PICK_FIRST.into());

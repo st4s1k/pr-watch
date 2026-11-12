@@ -1,13 +1,13 @@
 //! Check failing. Main's own checks are read before a check settles the PRs (a red base blames no PR); a required check
 //! that is red runs again once at each head; still red at the next check, the check session starts in the PR's
 //! worktree. Its words: `prw check-staged` (the fixes pushed like any fix) and `prw check-call` (your call).
-use std::path::Path;
 
 use prw_core::check::Round;
 use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
-use prw_core::settings::{self, Repo};
+use prw_core::settings::Repo;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
 use prw_core::{keep, log};
 use prw_pr::done;
@@ -22,10 +22,10 @@ use prw_sessions::owner;
 const FAILED_ON_MAIN: &str =
     "[.check_runs[] | select(.conclusion == \"failure\" or .conclusion == \"timed_out\")] | length";
 
-fn repo_of(state_dir: &Path, key: &str) -> Option<Repo> {
+fn repo_of(state_dir: &StateDir, key: &str) -> Option<Repo> {
     key.parse::<PrKey>()
         .ok()
-        .and_then(|pr| settings::repo(state_dir, pr.repo()))
+        .and_then(|pr| state_dir.repo(pr.repo()))
 }
 
 fn red(picture: &Picture) -> bool {
@@ -85,7 +85,7 @@ fn base_red(repo: &Repo, base: &str, name: &str) -> Option<bool> {
 }
 
 /// After the check settled: each red required check not yet run again at its head runs again, once.
-pub fn rerun(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+pub fn rerun(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     for key in open_keys(ctx)? {
         let picture = ctx.picture(&key)?;
         let Some(repo) = repo_of(state_dir, &key)
@@ -117,7 +117,7 @@ pub fn rerun(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
 
 /// Re-run on the row of the failing `check` of `pr`: `gh run rerun <run> --failed` for the check's Actions run, on a
 /// PR of yours. `(ok, message)` in the toast's words.
-pub fn press(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, check: &str) -> (bool, String) {
+pub fn press(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, check: &str) -> (bool, String) {
     let (key, toast) = (pr.to_string(), pr.shown());
     let picture = match ctx.picture(&key) {
         Ok(picture) if picture.mine && red(&picture) => picture,
@@ -170,7 +170,7 @@ fn brief(key: &PrKey) -> String {
 }
 
 /// The check session of each PR in Check failing: started once in the PR's worktree.
-pub fn sessions(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+pub fn sessions(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     for key in open_keys(ctx)? {
         let Some(kept) = PullRequest::read(ctx, &key)?
             .filter(PullRequest::is_checking)
@@ -195,7 +195,12 @@ pub fn sessions(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
-fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, picture: &Picture) -> Result<String, String> {
+fn start(
+    ctx: &mut Ctx,
+    state_dir: &StateDir,
+    key: &str,
+    picture: &Picture,
+) -> Result<String, String> {
     let pr_key = key.parse::<PrKey>().map_err(|bad| bad.to_string())?;
     let (repo, number) = (pr_key.repo(), pr_key.number());
     let folder = prw_push::checkout::run(ctx, state_dir, &pr_key).map_err(|why| why.line)?;

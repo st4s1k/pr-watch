@@ -1,13 +1,12 @@
 //! `pr-watch.db`: only prw opens it. WAL, a busy timeout of 5 s, the schema's version in SQLite's own
 //! `PRAGMA user_version`, one numbered step per change. Every write is one `BEGIN IMMEDIATE` transaction.
+use crate::statedir::StateDir;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub use rusqlite::Connection;
 use rusqlite::TransactionBehavior;
-
-use crate::paths;
 
 /// The steps of the schema: step N takes the db from version N-1 to N.
 const STEPS: [&str; 12] = ["
@@ -100,9 +99,9 @@ pub struct Store {
 }
 
 impl Store {
-    pub fn of(state_dir: &Path) -> Store {
+    pub fn of(state_dir: &StateDir) -> Store {
         Store {
-            path: paths::db(state_dir),
+            path: state_dir.db(),
         }
     }
 

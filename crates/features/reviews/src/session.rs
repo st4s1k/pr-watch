@@ -1,10 +1,10 @@
 //! The words a review session runs, as `prw review <word> <repo> <pr>`: claim, start-pass, heartbeat, threads, resolve,
 //! hide, post, release, status and tidy. `end-pass` is in `endpass`. Each answers a line or more; a refusal is one line.
-use std::path::Path;
 
 use prw_core::github::{Facts, Github, Inline, Thread};
 use prw_core::prkey::PrKey;
-use prw_core::settings::{self, Repo};
+use prw_core::settings::Repo;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::Ctx;
 use serde_json::Value;
@@ -26,7 +26,7 @@ fn held(ctx: &Ctx, key: &str, session: &str) -> Result<Claim, Failure> {
 }
 
 /// The PR as GitHub says it, if a pass may review it: open, not yours, not a Not-reviewed one unless asked.
-fn reviewable(state_dir: &Path, repo: &Repo, pr: &PrKey, full: bool) -> Result<Facts, Failure> {
+fn reviewable(state_dir: &StateDir, repo: &Repo, pr: &PrKey, full: bool) -> Result<Facts, Failure> {
     let key = pr.to_string();
     let facts = Github::find()
         .and_then(|github| github.pr(repo, pr.number()).facts())
@@ -49,7 +49,7 @@ fn reviewable(state_dir: &Path, repo: &Repo, pr: &PrKey, full: bool) -> Result<F
 
 pub fn claim_pr(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     repo: &Repo,
     pr: &PrKey,
     (session, head, full): (&str, Option<&str>, bool),
@@ -70,7 +70,7 @@ pub fn claim_pr(
 /// The claim, the lock and what the pass needs: the head, the lock's id, the level and what it may end with.
 pub fn start_pass(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     repo: &Repo,
     pr: &PrKey,
     (session, full): (&str, bool),
@@ -151,7 +151,7 @@ fn skip_of(word: &str) -> Result<(usize, String), Failure> {
 
 pub fn heartbeat(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     (repo, pr): (&Repo, &PrKey),
     beat: &Beat,
 ) -> Said {
@@ -274,7 +274,7 @@ fn said_body(one: &Value) -> String {
 /// The pass ends early: its lock comes off, its claim is free, its worker too.
 pub fn release(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     repo: &Repo,
     (pr, session): (&PrKey, &str),
 ) -> Said {
@@ -315,13 +315,13 @@ pub fn status(ctx: &Ctx, key: &str) -> Result<String, Failure> {
 
 /// Every lock: one whose pass is gone comes off with its final body; one that runs is refreshed once a minute.
 /// Then the postings nobody finished are done. How many locks came off.
-pub fn sweep(ctx: &mut Ctx, state_dir: &Path) -> usize {
+pub fn sweep(ctx: &mut Ctx, state_dir: &StateDir) -> usize {
     let mut off = 0;
     for (key, lock) in claim::locks(ctx.conn).unwrap_or_default() {
         let Some((repo, pr)) = key
             .parse::<PrKey>()
             .ok()
-            .and_then(|pr| Some((settings::repo(state_dir, pr.repo())?, pr)))
+            .and_then(|pr| Some((state_dir.repo(pr.repo())?, pr)))
         else {
             continue;
         };
@@ -349,7 +349,7 @@ pub fn sweep(ctx: &mut Ctx, state_dir: &Path) -> usize {
     off
 }
 
-pub fn tidy(ctx: &mut Ctx, state_dir: &Path) -> String {
+pub fn tidy(ctx: &mut Ctx, state_dir: &StateDir) -> String {
     match sweep(ctx, state_dir) {
         0 => "tidy: nothing to do\n".into(),
         1 => "tidy: 1 lock taken off\n".into(),

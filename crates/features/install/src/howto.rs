@@ -1,6 +1,7 @@
 //! A skill's "How it works": its SKILL.md (the board's README for the ticket board) cut into numbered steps, each with
 //! its one-line gist, and the other sections that apply throughout. It reads your installed copy, else the release's, and
 //! writes nothing.
+use prw_core::statedir::StateDir;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -130,7 +131,7 @@ fn split(text: &str) -> (Vec<Part>, Vec<Part>) {
 }
 
 /// Where the text is read from, and whether that is your installed copy.
-fn place(state_dir: &Path, release: &Path, name: &str) -> (PathBuf, bool) {
+fn place(state_dir: &StateDir, release: &Path, name: &str) -> (PathBuf, bool) {
     if name == BOARD {
         let board = release.join("plugins").join(BOARD).join(BOARD);
         return (board.join("README.md"), false);
@@ -156,7 +157,7 @@ fn plain(name: &str) -> bool {
 }
 
 /// The skill `name`'s steps and throughout sections; None when the name is not a skill's or there is no such text.
-pub fn sections(state_dir: &Path, name: &str) -> Option<Sections> {
+pub fn sections(state_dir: &StateDir, name: &str) -> Option<Sections> {
     let plain = name
         .bytes()
         .next()
@@ -188,7 +189,7 @@ pub fn sections(state_dir: &Path, name: &str) -> Option<Sections> {
 }
 
 /// The file "Open SKILL.md" shows: the text read for the panel.
-pub fn file_for(state_dir: &Path, name: &str, file: &str) -> Result<PathBuf, String> {
+pub fn file_for(state_dir: &StateDir, name: &str, file: &str) -> Result<PathBuf, String> {
     if !plain(name) {
         return Err("Which skill?".into());
     }

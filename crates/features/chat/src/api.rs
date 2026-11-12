@@ -1,7 +1,7 @@
 //! The page's chat addresses as functions of the db: each answers (status, body). The routes in prw-serve call them.
-use std::path::Path;
 
 use prw_core::chat::{Chat, ENDED};
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
@@ -24,7 +24,7 @@ fn chat_of(conn: &Connection, request: &Value) -> Result<Chat, (u16, Value)> {
 /// New ticket chat starts its session with it, `extra` being its first message's own words; the Ticket chat is a
 /// record only, and your message starts its session.
 pub fn open(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     request: &Value,
     extra: &str,
@@ -50,7 +50,12 @@ pub fn open(
 
 /// `POST /api/chat/send {"id", "text", "texts": [{"name", "text"}], "files": [{"name", "b64"}], "start"}`: your message
 /// with the texts and files sent along; the session starts first when it has none.
-pub fn send(state_dir: &Path, conn: &mut Connection, request: &Value, now: i64) -> (u16, Value) {
+pub fn send(
+    state_dir: &StateDir,
+    conn: &mut Connection,
+    request: &Value,
+    now: i64,
+) -> (u16, Value) {
     let chat = match chat_of(conn, request) {
         Ok(chat) => chat,
         Err(missing) => return missing,
@@ -84,7 +89,12 @@ pub fn send(state_dir: &Path, conn: &mut Connection, request: &Value, now: i64) 
 }
 
 /// `POST /api/chat/stop {"id"}`: its session ends, the chat stays.
-pub fn stop(state_dir: &Path, conn: &mut Connection, request: &Value, now: i64) -> (u16, Value) {
+pub fn stop(
+    state_dir: &StateDir,
+    conn: &mut Connection,
+    request: &Value,
+    now: i64,
+) -> (u16, Value) {
     let chat = match chat_of(conn, request) {
         Ok(chat) => chat,
         Err(missing) => return missing,
@@ -99,7 +109,12 @@ pub fn stop(state_dir: &Path, conn: &mut Connection, request: &Value, now: i64) 
 }
 
 /// `POST /api/chat/close {"id"}`: the chat ends, the thread kept.
-pub fn close(state_dir: &Path, conn: &mut Connection, request: &Value, now: i64) -> (u16, Value) {
+pub fn close(
+    state_dir: &StateDir,
+    conn: &mut Connection,
+    request: &Value,
+    now: i64,
+) -> (u16, Value) {
     let chat = match chat_of(conn, request) {
         Ok(chat) => chat,
         Err(missing) => return missing,

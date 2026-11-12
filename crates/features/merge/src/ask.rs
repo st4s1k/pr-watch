@@ -5,11 +5,11 @@
 //! behind. Never a bot, you or a draft. A request GitHub refuses (no
 //! collaborator, someone gone) counts as asked: the next in turn is tried.
 use prw_core::prkey::PrKey;
-use std::path::Path;
+use prw_core::statedir::StateDir;
 
 use prw_core::clock;
 use prw_core::github::{Github, Wrote};
-use prw_core::settings::{self, Repo};
+use prw_core::settings::Repo;
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
 use prw_errors::Report;
@@ -27,11 +27,11 @@ const SEARCH: &str = "query($q: String!) { search(query: $q, type: ISSUE, first:
 /// The verdicts and comments a push can leave behind.
 const GIVEN: [&str; 4] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED"];
 
-pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     let (first_on, again_on) = (
-        settings::ask_reviewers(state_dir),
+        state_dir.ask_reviewers(),
         // asking a person again is a request to them: only inside the working hours
-        settings::ask_again(state_dir) && settings::working_at(state_dir, ctx.now),
+        state_dir.ask_again() && state_dir.working_at(ctx.now),
     );
     let mut keys = open_keys(ctx)?;
     keys.sort();
@@ -40,7 +40,7 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         let Some(repo) = key
             .parse::<PrKey>()
             .ok()
-            .and_then(|pr| settings::repo(state_dir, pr.repo()))
+            .and_then(|pr| state_dir.repo(pr.repo()))
         else {
             continue;
         };
@@ -67,7 +67,7 @@ fn source(key: &str) -> String {
 
 /// A reviewer GitHub refused or did not answer to: a line in the log and one record in Errors, tried again at the next
 /// check; once one is asked, the record closes.
-fn not_asked(state_dir: &Path, key: &str, why: &str) {
+fn not_asked(state_dir: &StateDir, key: &str, why: &str) {
     let message = format!("{key}: no reviewer asked: {why}");
     log::action(&message);
     let mut error = Report::new(&source(key), "warning", &message);
@@ -129,7 +129,12 @@ fn number(key: &str) -> u64 {
 }
 
 /// A PR prw sees with nobody asked: one reviewer, once. One GitHub asked, or a person reviewed, is asked already.
-fn first(ctx: &mut Ctx, state_dir: &Path, repo: &Repo, picture: &Picture) -> Result<(), Failure> {
+fn first(
+    ctx: &mut Ctx,
+    state_dir: &StateDir,
+    repo: &Repo,
+    picture: &Picture,
+) -> Result<(), Failure> {
     let key = picture.key.as_str();
     if keep::note_get(ctx.conn, ASKED, key)?.is_some() {
         return Ok(());
@@ -149,7 +154,7 @@ fn first(ctx: &mut Ctx, state_dir: &Path, repo: &Repo, picture: &Picture) -> Res
     if !picture.requested.is_empty() || reviewed {
         return keep::note_put(ctx.conn, ASKED, key, "seen");
     }
-    if let Some((group, logins)) = settings::reviewer_group(state_dir, &repo.name) {
+    if let Some((group, logins)) = state_dir.reviewer_group(&repo.name) {
         return ask_group(ctx, state_dir, repo, key, (&group, logins));
     }
     let since = clock::stamp(ctx.now - DAYS * clock::DAY);
@@ -183,7 +188,7 @@ fn first(ctx: &mut Ctx, state_dir: &Path, repo: &Repo, picture: &Picture) -> Res
 /// The whole reviewer group, once: every login in it but you and a bot. A login GitHub refuses counts as asked.
 fn ask_group(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     repo: &Repo,
     key: &str,
     (group, logins): (&str, Vec<String>),

@@ -1,12 +1,12 @@
 //! The flow rule `truth`, read from the kept states and the tables' `truth` column: a kept state the world outside
 //! contradicts, what GitHub says of a PR or Jira of a ticket's step. A state kept under 10 minutes ago is left (the
 //! next look decides), and so is a key the world has said nothing fresh of (a picture or a read over 10 minutes old).
-use std::path::Path;
 
 use prw_core::keep::{self, picture_at};
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_core::{claimed, clock, door, paths, store};
+use prw_core::{claimed, clock, door, store};
 use serde_json::Value;
 
 use crate::Problem;
@@ -80,8 +80,8 @@ type Facts = fn(&Connection, &str, i64) -> Option<(&'static str, Said)>;
 /// Where a table's facts come from: one row per table that has a `truth` column.
 const SOURCES: [(&str, Facts); 2] = [("pr", pr_facts), ("step", step_facts)];
 
-pub fn truth(state_dir: &Path, registry: &Registry) -> Vec<Problem> {
-    let Ok(conn) = store::open(&paths::db(state_dir)) else {
+pub fn truth(state_dir: &StateDir, registry: &Registry) -> Vec<Problem> {
+    let Ok(conn) = store::open(&state_dir.db()) else {
         return Vec::new();
     };
     let now = clock::now();

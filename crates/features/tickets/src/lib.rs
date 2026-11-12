@@ -74,11 +74,11 @@ mod who;
 mod words;
 mod work;
 
-use std::path::Path;
 use std::time::Instant;
 
 use prw_core::check::Place;
 use prw_core::jira::{Fail, Jira};
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{clock, log};
@@ -121,7 +121,7 @@ pub use work::resume;
 
 /// Build it: one move by you with the page's version, then the plan session's conversation goes on as the build.
 pub fn build_it(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     key: &str,
@@ -154,7 +154,7 @@ pub use prw_pr::check::JiraStep as Step;
 const SOURCE: &str = "tickets";
 
 fn failed_read(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     fail: &Fail,
     now: i64,
@@ -178,7 +178,7 @@ fn failed_read(
 
 /// The Jira read of one check: your tickets and their family, kept; then the Jira moves of each point reached.
 #[allow(clippy::disallowed_methods)] // stray until app-root
-pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) -> JiraStep {
+pub fn check(state_dir: &StateDir, reg: &Registry, conn: &mut Connection, now: i64) -> JiraStep {
     let began = Instant::now();
     goon::run(state_dir, conn, now);
     let jira = match Jira::open(state_dir) {
@@ -227,7 +227,7 @@ pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) 
 
 /// The tab opened: Jira is read again when the kept read is older than one minute, the moves left to the next check.
 #[allow(clippy::disallowed_methods)] // stray until app-root
-pub fn opened(state_dir: &Path, conn: &mut Connection, now: i64) {
+pub fn opened(state_dir: &StateDir, conn: &mut Connection, now: i64) {
     let kept = read::kept(conn);
     let young = kept["at"]
         .as_str()

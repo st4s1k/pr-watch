@@ -6,9 +6,9 @@
 //! says "Its session ended", goes amber with Resume, and one record in Errors names the ticket; Resume takes the
 //! conversation up again and gives it its one start again. The record clears once a session runs. A ticket whose
 //! question is open has no Ended: it asks you (side state Asks you, no Errors record), whoever ended its session.
-use std::path::Path;
 
 use prw_core::keep;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, log};
 use prw_errors::Report;
@@ -31,7 +31,7 @@ const GO_ON: &str = "Go on where you stopped.";
 /// True when Jira shows `key` in a testing status (T4), a deployed or verified one, or Done, it is not yours, or a PR of
 /// it merged: states 11 to 13 and the delivery, where no session is owed. A merged PR is known only while its picture
 /// is kept: one that merged before the store began has none, so the status carries it (API-4934, Verified on Dev).
-fn over(state_dir: &Path, conn: &Connection, key: &str) -> bool {
+fn over(state_dir: &StateDir, conn: &Connection, key: &str) -> bool {
     let data = read::kept(conn);
     let Some(row) = read::all(&data).into_iter().find(|row| row["key"] == key) else {
         return true;
@@ -48,7 +48,7 @@ fn over(state_dir: &Path, conn: &Connection, key: &str) -> bool {
 /// The session of `key` that ended and left it with nobody on it, none while one runs, the step moved on, its owner
 /// reported its done, the ticket is over (`over`) or its question is open: that ticket asks you, and your answer takes
 /// the conversation up again (`work::tell`).
-pub fn of(state_dir: &Path, conn: &Connection, key: &str) -> Option<Record> {
+pub fn of(state_dir: &StateDir, conn: &Connection, key: &str) -> Option<Record> {
     let ticket = Ticket::of(conn, key);
     ticket.step().filter(|step| SESSION_STEPS.contains(step))?;
     if !ticket.sessions(conn).is_empty() || words::asked(conn, key).is_some() {
@@ -60,7 +60,7 @@ pub fn of(state_dir: &Path, conn: &Connection, key: &str) -> Option<Record> {
 }
 
 /// The row's words for the ticket, none when its session did not end: amber, with the button Resume (button.rs).
-pub fn line(state_dir: &Path, conn: &Connection, key: &str) -> Option<Value> {
+pub fn line(state_dir: &StateDir, conn: &Connection, key: &str) -> Option<Value> {
     of(state_dir, conn, key).map(|_| {
         json!({"kind": "ended", "tone": "you", "text": "Its session ended",
             "title": "Its session ended with no Stop of yours. Resume goes on from its plan"})
@@ -72,7 +72,7 @@ fn source(key: &str) -> String {
 }
 
 /// Resume on a ticket whose session ended: the same conversation goes on, and a later end is started again once.
-pub fn resume(state_dir: &Path, conn: &mut Connection, key: &str) -> Result<String, String> {
+pub fn resume(state_dir: &StateDir, conn: &mut Connection, key: &str) -> Result<String, String> {
     let session =
         of(state_dir, conn, key).ok_or_else(|| format!("{key} has no ended session to resume"))?;
     if let Some(line) = work::on_it(state_dir, conn, key)? {
@@ -86,7 +86,7 @@ pub fn resume(state_dir: &Path, conn: &mut Connection, key: &str) -> Result<Stri
 /// The check's turn: an ended session not yet started again is, once, while Plan is on and the hours allow; one that
 /// ended a second time gets its one record in Errors; a record whose session runs again, or whose ticket moved on,
 /// clears.
-pub fn follow(state_dir: &Path, conn: &mut Connection, data: &Value, now: i64) -> Vec<String> {
+pub fn follow(state_dir: &StateDir, conn: &mut Connection, data: &Value, now: i64) -> Vec<String> {
     let _ = end::reap(conn, state_dir);
     let mut lines = Vec::new();
     for key in read::all(data).iter().filter_map(|row| row["key"].as_str()) {
@@ -110,7 +110,13 @@ pub fn follow(state_dir: &Path, conn: &mut Connection, data: &Value, now: i64) -
     lines
 }
 
-fn again(state_dir: &Path, conn: &mut Connection, key: &str, session: &Record, now: i64) -> String {
+fn again(
+    state_dir: &StateDir,
+    conn: &mut Connection,
+    key: &str,
+    session: &Record,
+    now: i64,
+) -> String {
     let said = record::set_restarted(conn, &session.id, true)
         .and_then(|()| session.go_on(state_dir, GO_ON))
         .map_or_else(
@@ -126,7 +132,7 @@ fn again(state_dir: &Path, conn: &mut Connection, key: &str, session: &Record, n
     said
 }
 
-fn second(state_dir: &Path, conn: &mut Connection, key: &str) -> Option<String> {
+fn second(state_dir: &StateDir, conn: &mut Connection, key: &str) -> Option<String> {
     if keep::note_get(conn, NOTE, key).ok().flatten().is_some() {
         return None;
     }

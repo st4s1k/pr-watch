@@ -2,11 +2,11 @@
 //! app did ("from the next push (repo just added)"). A repo counts as looked at once a check read it, or once it
 //! had PRs in the state (the old app's, folded in).
 use std::collections::HashSet;
-use std::path::Path;
 
+use prw_core::keep;
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use prw_core::wire::Failure;
-use prw_core::{keep, paths};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 
@@ -16,11 +16,11 @@ use crate::act::NOT_STARTED;
 pub const NEXT_PUSH: &str = "from the next push (repo just added)";
 const HELD: &str = "firstlook";
 
-fn file(state_dir: &Path) -> std::path::PathBuf {
-    paths::config(state_dir).with_file_name("looked-repos.json")
+fn file(state_dir: &StateDir) -> std::path::PathBuf {
+    state_dir.config().with_file_name("looked-repos.json")
 }
 
-fn looked(state_dir: &Path) -> HashSet<String> {
+fn looked(state_dir: &StateDir) -> HashSet<String> {
     std::fs::read_to_string(file(state_dir))
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
@@ -41,7 +41,7 @@ fn signature(picture: &Picture) -> String {
 /// `known`: the repos that had PRs in the state before this check.
 pub fn mark(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     repos: &[(String, bool)],
     known: &HashSet<String>,
     found: &[Picture],

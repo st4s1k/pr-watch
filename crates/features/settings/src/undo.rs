@@ -3,10 +3,10 @@
 use std::collections::hash_map::DefaultHasher;
 use std::fs;
 use std::hash::{Hash, Hasher};
-use std::path::Path;
 use std::time::UNIX_EPOCH;
 
-use prw_core::{clock, log, paths};
+use prw_core::statedir::StateDir;
+use prw_core::{clock, log};
 use serde_json::{json, Value};
 
 use crate::apply::{apply, UNDO_BY};
@@ -14,8 +14,8 @@ use crate::check::validate;
 use crate::file::read_raw;
 use crate::save::{changes, rows};
 
-fn files(state_dir: &Path) -> (Option<Vec<u8>>, Option<Vec<u8>>) {
-    let file = paths::config(state_dir);
+fn files(state_dir: &StateDir) -> (Option<Vec<u8>>, Option<Vec<u8>>) {
+    let file = state_dir.config();
     (
         fs::read(&file).ok(),
         fs::read(file.with_extension("json.bak")).ok(),
@@ -29,8 +29,8 @@ fn mark(now: &Option<Vec<u8>>, back: &Option<Vec<u8>>) -> String {
 }
 
 /// Who made the save at `at` (the backup's time), in Settings' words, from the settings log's line of that save.
-fn saved_by(state_dir: &Path, at: i64) -> Value {
-    let text = fs::read_to_string(paths::log(state_dir, log::SETTINGS)).unwrap_or_default();
+fn saved_by(state_dir: &StateDir, at: i64) -> Value {
+    let text = fs::read_to_string(state_dir.log(log::SETTINGS)).unwrap_or_default();
     for line in text.lines().rev() {
         let Some((stamp, said)) = line.split_once(' ') else {
             continue;
@@ -80,9 +80,9 @@ fn moved(now: &Value, back: &Value) -> (Vec<String>, Vec<String>) {
 }
 
 /// What Undo last save would do: `{"changes", "why", "at", "by", "mark", "broken"}`.
-pub fn preview(state_dir: &Path) -> Value {
+pub fn preview(state_dir: &StateDir) -> Value {
     let (now_text, back_text) = files(state_dir);
-    let backup = paths::config(state_dir).with_extension("json.bak");
+    let backup = state_dir.config().with_extension("json.bak");
     let previous = back_text
         .as_ref()
         .and_then(|text| serde_json::from_slice::<Value>(text).ok());
@@ -140,7 +140,7 @@ pub fn preview(state_dir: &Path) -> Value {
 }
 
 /// POST /api/config/rollback {"mark"}: config.json.bak put back, only while both files are as the preview showed them.
-pub fn rollback(state_dir: &Path, request: &Value) -> Value {
+pub fn rollback(state_dir: &StateDir, request: &Value) -> Value {
     let (now_text, back_text) = files(state_dir);
     let Some(back) = back_text.as_ref() else {
         return json!({"ok": false, "message": "no previous version to restore"});

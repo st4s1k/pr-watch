@@ -1,9 +1,8 @@
 //! What the page shows of a session: its screen as rows of runs, each run with the classes and the style it is drawn
 //! in. A live session's screen is the host's (`prw screen`); an ended one's is the last screen its host kept.
 use std::num::NonZeroU16;
-use std::path::Path;
 
-use prw_core::session::{client, last};
+use prw_core::statedir::StateDir;
 use prw_core::{clock, when};
 use serde_json::{json, Value};
 
@@ -38,11 +37,11 @@ pub struct Watched {
 
 impl Watched {
     /// The session's screen: the host's while it runs, else the last one it kept; none for a session that has neither.
-    pub fn read(state_dir: &Path, id: &str) -> Option<Watched> {
-        match client::screen(state_dir, id) {
+    pub fn read(state_dir: &StateDir, id: &str) -> Option<Watched> {
+        match state_dir.live_screen(id) {
             Ok(screen) => Some(Watched::from(&screen, true, 0)),
             Err(_) => {
-                let screen = last::read(state_dir, id)?;
+                let screen = state_dir.last_screen(id)?;
                 let ended = screen["ended"].as_str().and_then(clock::parse);
                 Some(Watched::from(&screen, false, ended.unwrap_or(0)))
             }

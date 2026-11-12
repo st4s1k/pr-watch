@@ -2,10 +2,10 @@
 //! `pr-watch.db` for the PR. The session writes them with `prw review ask|answer|searched|limit`; the lock shows them as
 //! one fold under its line and stepper, closed while the pass runs and open once it ended (`checked_fold`). Never a finding's text beyond the one line that says what
 //! decided a question: it is the answer, not the comment.
-use std::path::Path;
 
 use prw_core::action::{Parsed, PlanWord};
 use prw_core::keep;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
 use prw_settings::refs::{self, Kind};
@@ -52,7 +52,7 @@ pub struct Source {
 }
 
 /// The reference repos the last sync recorded (no network).
-pub fn sources(state_dir: &Path) -> Vec<Source> {
+pub fn sources(state_dir: &StateDir) -> Vec<Source> {
     let text = |record: &serde_json::Value, field: &str| {
         record[field].as_str().unwrap_or_default().to_string()
     };

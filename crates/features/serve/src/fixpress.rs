@@ -1,6 +1,5 @@
 //! The fix session's presses on the page: a card's Send, Auto-fix and Auto-push switches and Tell (`POST /api/action`), and a
 //! teammate's comment Mark and Post. They answer `{"ok", "message"}`; 409 when the press did not do it.
-use std::path::Path;
 
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -8,8 +7,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use prw_core::action::FixButton;
+use prw_core::clock;
 use prw_core::prkey::PrKey;
-use prw_core::{clock, settings};
+use prw_core::statedir::StateDir;
 use prw_fix::press::{self, Said};
 use prw_pr::engine::Ctx;
 use serde_json::{json, Value};
@@ -56,16 +56,16 @@ pub fn button(app: &App, button: FixButton) -> Response {
 }
 
 /// Run one press of the fix crate with the state's context.
-fn run(app: &App, press: impl FnOnce(&mut Ctx, &Path) -> Said) -> Response {
+fn run(app: &App, press: impl FnOnce(&mut Ctx, &StateDir) -> Said) -> Response {
     let shared = &app.shared;
     let (ok, message) = shared.with_db(|conn| {
         let mut ctx = Ctx {
             conn,
             reg: &shared.registry,
             now: clock::now(),
-            auto_push: settings::auto_push(&shared.state_dir),
-            auto_fix: settings::auto_fix(&shared.state_dir),
-            auto_merge: settings::auto_merge(&shared.state_dir),
+            auto_push: shared.state_dir.auto_push(),
+            auto_fix: shared.state_dir.auto_fix(),
+            auto_merge: shared.state_dir.auto_merge(),
         };
         press(&mut ctx, &shared.state_dir)
     });

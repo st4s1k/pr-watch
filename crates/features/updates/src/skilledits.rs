@@ -8,7 +8,8 @@ use std::fs;
 use std::path::Path;
 
 use prw_core::git::Git;
-use prw_core::{clock, here, notify, settings};
+use prw_core::statedir::StateDir;
+use prw_core::{clock, here, notify};
 use prw_errors::Report;
 
 use crate::time;
@@ -47,7 +48,7 @@ fn changed(git: &Git, dir: &Path) -> Result<BTreeSet<String>, String> {
 /// fast-forward can go on. The steps to tell: one line, or none when nothing was edited. An Err says why a copy failed;
 /// then nothing was put back.
 pub fn keep(
-    state_dir: &Path,
+    state_dir: &StateDir,
     git: &Git,
     dir: &Path,
     (old, new): (&str, &str),
@@ -89,7 +90,7 @@ pub fn keep(
 }
 
 /// The Errors panel and a notification hear of the replaced edits; the step line.
-fn told(state_dir: &Path, edited: &[String], (copied, kept): (usize, &Path)) -> String {
+fn told(state_dir: &StateDir, edited: &[String], (copied, kept): (usize, &Path)) -> String {
     let names: BTreeSet<&str> = edited
         .iter()
         .filter_map(|rel| rel.split('/').nth(1))
@@ -113,10 +114,8 @@ fn told(state_dir: &Path, edited: &[String], (copied, kept): (usize, &Path)) -> 
             .into(),
     );
     prw_errors::report(state_dir, &report);
-    if settings::notifications_on(state_dir)
-        && !time::after_hours(settings::working_hours(state_dir), clock::now())
-    {
-        let title = settings::setting(state_dir, "title");
+    if state_dir.notifications_on() && !time::after_hours(state_dir.working_hours(), clock::now()) {
+        let title = state_dir.setting("title");
         let title = title
             .as_str()
             .filter(|t| !t.is_empty())

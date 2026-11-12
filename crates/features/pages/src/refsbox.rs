@@ -4,6 +4,7 @@ use axum::response::Response;
 use axum::routing::post;
 use axum::Router;
 use prw_core::clock;
+use prw_core::statedir::StateDir;
 use prw_settings::refs;
 use serde_json::{json, Value};
 
@@ -15,7 +16,7 @@ pub fn routes() -> Router<Pages> {
 }
 
 /// The box: a line per reference repo, and the way to fetch them; `busy` says what the last Fetch now answered.
-pub fn data(state_dir: &std::path::Path, said: &str) -> Value {
+pub fn data(state_dir: &StateDir, said: &str) -> Value {
     let now = clock::now();
     let rows: Vec<Value> = refs::status(state_dir)
         .iter()

@@ -5,14 +5,20 @@ use std::path::Path;
 
 use prw_core::prkey::PrKey;
 use prw_core::session::{env, start, Kind};
-use prw_core::{clock, paths, store};
+use prw_core::statedir::StateDir;
+use prw_core::{clock, store};
 
 use crate::options::Job;
 use crate::record::{self, Claim, Record};
 use crate::Session;
 
 /// Opens your session on `<repo>#<number>` in `folder` with `prompt`, or takes the one it had up again; returns its id.
-pub fn open(state_dir: &Path, pr: &PrKey, folder: &Path, prompt: &str) -> Result<String, String> {
+pub fn open(
+    state_dir: &StateDir,
+    pr: &PrKey,
+    folder: &Path,
+    prompt: &str,
+) -> Result<String, String> {
     let wanted = Record {
         id: format!(
             "{}-{}-{}",
@@ -29,7 +35,7 @@ pub fn open(state_dir: &Path, pr: &PrKey, folder: &Path, prompt: &str) -> Result
 /// Opens your session on the ticket `key` (no PR yet) in `folder` with `prompt`, or takes the one it had up again;
 /// returns its id. A session of PR Watch's on the ticket, or yours, is a refusal. `repo` is the repo it works in.
 pub fn open_ticket(
-    state_dir: &Path,
+    state_dir: &StateDir,
     key: &str,
     repo: &str,
     folder: &Path,
@@ -58,12 +64,12 @@ fn ticket_record(key: &str, repo: &str) -> Record {
 
 /// Your session as `wanted` names it (its id, PR or key), started in `folder` with `prompt`; `ticket` labels the job.
 fn launch_yours(
-    state_dir: &Path,
+    state_dir: &StateDir,
     wanted: Record,
     ticket: &str,
     (folder, prompt): (&Path, &str),
 ) -> Result<String, String> {
-    let mut conn = store::open(&paths::db(state_dir))?;
+    let mut conn = store::open(&state_dir.db())?;
     crate::end::reap(&mut conn, state_dir)?;
     let claude = env::claude()?;
     let now = clock::now();
@@ -102,7 +108,7 @@ fn launch_yours(
         ticket,
         pr: &pr,
     };
-    match start::run(state_dir, &id, &label, &setup, &command) {
+    match state_dir.start_session(&id, &label, &setup, &command) {
         Ok(()) => record::set_state(&mut conn, &id, Session::Working)?,
         Err(why) => {
             record::set_state(&mut conn, &id, Session::Ended)?;

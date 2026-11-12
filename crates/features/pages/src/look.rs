@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
-use prw_core::{keep, paths, store};
+use prw_core::statedir::StateDir;
+use prw_core::{keep, store};
 use serde_json::{json, Value};
 
 use crate::setup::Setup;
@@ -37,7 +38,7 @@ const STYLE: &[&str] = &[
 pub struct Pages {
     pub templates: Arc<Templates>,
     pub token: String,
-    pub state_dir: PathBuf,
+    pub state_dir: StateDir,
     /// The page's own `dashboard/` folder: its tokens give these pages the same look.
     pub look_dir: PathBuf,
     /// What the first run and the Settings tools need from the server around them.
@@ -47,7 +48,7 @@ pub struct Pages {
 impl Pages {
     /// The page's look as it is kept (`{theme, motion, ...}`): an object, empty while none is kept.
     pub fn ui(&self) -> Value {
-        let saved = store::open(&paths::db(&self.state_dir))
+        let saved = store::open(&self.state_dir.db())
             .ok()
             .and_then(|db| keep::serve_get(&db, "ui").ok().flatten())
             .and_then(|text| serde_json::from_str::<Value>(&text).ok());
@@ -56,7 +57,7 @@ impl Pages {
 
     /// Keep the look.
     pub fn keep_ui(&self, ui: &Value) -> Result<(), String> {
-        store::open(&paths::db(&self.state_dir)).and_then(|mut db| {
+        store::open(&self.state_dir.db()).and_then(|mut db| {
             keep::serve_put(&mut db, "ui", &ui.to_string()).map_err(|why| why.line)
         })
     }

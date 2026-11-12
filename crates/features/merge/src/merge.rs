@@ -5,11 +5,10 @@
 //! One merge per repo at a check (main moved: the others stay in Merging and are compared with it at the next check),
 //! only inside the working hours, only in a repo this check read, only while gh posts as you.
 use std::collections::HashSet;
-use std::path::Path;
 
 use prw_core::github::{Github, Wrote};
 use prw_core::prkey::PrKey;
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
 use prw_core::{keep, log};
 use prw_pr::done;
@@ -32,8 +31,8 @@ enum Turn {
 
 /// Merge the PRs in Merging, one per repo: only inside the working hours, never in a repo this check could not read
 /// (`unread`: its PRs' facts are from an earlier check), only while gh posts as you.
-pub fn run(ctx: &mut Ctx, state_dir: &Path, unread: &[String]) -> Result<(), Failure> {
-    if !settings::working_at(state_dir, ctx.now) {
+pub fn run(ctx: &mut Ctx, state_dir: &StateDir, unread: &[String]) -> Result<(), Failure> {
+    if !state_dir.working_at(ctx.now) {
         return Ok(());
     }
     let mut over: HashSet<String> = unread.iter().cloned().collect();
@@ -60,16 +59,17 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path, unread: &[String]) -> Result<(), Fai
     Ok(())
 }
 
-fn one(ctx: &mut Ctx, state_dir: &Path, key: &str, job: &str) -> Result<Turn, Failure> {
+fn one(ctx: &mut Ctx, state_dir: &StateDir, key: &str, job: &str) -> Result<Turn, Failure> {
     let picture = ctx.picture(key)?;
     let pr_key: PrKey = key.parse()?;
     let (name, number) = (pr_key.repo(), pr_key.number());
-    let repo = settings::repo(state_dir, name)
+    let repo = state_dir
+        .repo(name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
     if !prw_errors::login::confirmed(state_dir, &repo) {
         return Ok(Turn::Waits);
     }
-    let method = settings::merge_method(state_dir);
+    let method = state_dir.merge_method();
     let github = Github::find().map_err(refused)?;
     let pr = github.pr(&repo, number);
     match pr.merge(method, &picture.head) {

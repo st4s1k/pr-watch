@@ -3,9 +3,8 @@
 //! "kinds" (a row per kind of session: label, facts, share), "failed" (why the plan cannot be read, else null), "spend",
 //! "limits" (the settings as set, with the gap and the resume line), "head" (PR Watch's use against its limits),
 //! "waits" (what holds it now, else ""), "chart" (the week's and the day's lines, `chart::build`, else null)}`.
-use std::path::Path;
 
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use serde_json::{json, Value};
@@ -113,12 +112,12 @@ fn drawn(
 
 pub fn answer(
     conn: &mut Connection,
-    state_dir: &Path,
+    state_dir: &StateDir,
     now: i64,
     passes: &[Pass],
 ) -> Result<Value, Failure> {
     let passes = Passes::of(passes);
-    let limits = limits::settings(&settings::setting(state_dir, "usage"));
+    let limits = limits::settings(&state_dir.setting("usage"));
     let mut base = json!({"ok": true, "read": true, "lines": [], "kinds": [], "failed": null, "spend": words::SPEND,
         "limits": view(&limits, None), "head": "", "waits": "", "chart": null});
     let week_rows = passes.by_kind(now - Span::Week.length());

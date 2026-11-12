@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use prw_core::open;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{self, refused, usage, Args, Reply};
 use prw_install::uninstall::{self, Ask};
 use prw_install::{check, Install};
@@ -25,7 +26,7 @@ fn bullets(lines: &[String]) -> String {
 
 /// `prw install [--check] [--dry-run] [--skills [--force]] [--ticket-workflow] [--ticket-board | --no-ticket-board]
 /// [--session-list] [--fix <tool>] [--host <host>] [--repo <owner/name>]...`
-pub fn install(state_dir: &Path, args: &Args) -> Reply {
+pub fn install(state_dir: &StateDir, args: &Args) -> Reply {
     if let Some(tool) = args.flag("--fix") {
         return prw_install::fix(tool)
             .map(|line| format!("{line}\n"))
@@ -78,7 +79,7 @@ pub fn switch(app: &App, args: &Args) -> Reply {
 }
 
 /// `prw install --old-files [--dry-run]`: the first update after the switch does this by itself; this does it now.
-pub fn old_files(state_dir: &Path, args: &Args) -> Reply {
+pub fn old_files(state_dir: &StateDir, args: &Args) -> Reply {
     let dry = args.has("--dry-run");
     let mut lines = prw_switch::old_files(state_dir, dry).map_err(refused)?;
     lines.push(if dry {
@@ -90,7 +91,7 @@ pub fn old_files(state_dir: &Path, args: &Args) -> Reply {
 }
 
 /// `prw uninstall [--keep] [--dry-run] [--leave-app]`
-pub fn uninstall(state_dir: &Path, args: &Args) -> Reply {
+pub fn uninstall(state_dir: &StateDir, args: &Args) -> Reply {
     let ask = Ask {
         keep: args.has("--keep"),
         dry: args.has("--dry-run"),
@@ -114,7 +115,7 @@ pub fn uninstall(state_dir: &Path, args: &Args) -> Reply {
 }
 
 /// `prw setup`: the setup page in your browser.
-pub fn setup(state_dir: &Path) -> Reply {
+pub fn setup(state_dir: &StateDir) -> Reply {
     let url = prw_serve::url(state_dir, "/setup")?;
     open::path(Path::new(&url)).map_err(usage)?;
     Ok("the setup page is open in your browser\n".into())

@@ -7,7 +7,6 @@ use axum::response::Response;
 use axum::routing::post;
 use axum::{Form as Posted, Router};
 use prw_core::jira::{self, Fail, Jira, Login};
-use prw_core::settings;
 use serde_json::{json, Value};
 
 use crate::form::Form;
@@ -109,7 +108,9 @@ fn who(site: &str, login: Login) -> (bool, String) {
 async fn test(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Response {
     let typed = sent.one("jira_site").to_string();
     let site = if typed.is_empty() {
-        settings::setting(&pages.state_dir, "jira_site")
+        pages
+            .state_dir
+            .setting("jira_site")
             .as_str()
             .unwrap_or("")
             .to_string()

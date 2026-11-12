@@ -1,11 +1,11 @@
 //! The on and off switches of one state folder, as pr-watch.db keeps them: Shut down and Power on, which hold after
 //! a restart, and the check that runs now.
-use std::path::Path;
 
 use serde_json::Value;
 
+use crate::statedir::StateDir;
 use crate::wire::{usage, Failure};
-use crate::{clock, keep, paths, store};
+use crate::{clock, keep, store};
 
 const KEY: &str = "power";
 const SINCE: &str = "power-since";
@@ -19,11 +19,11 @@ const CHECK_LIMIT: i64 = 15 * 60;
 
 /// The switches of the state folder `state_dir`.
 pub struct Power<'a> {
-    state_dir: &'a Path,
+    state_dir: &'a StateDir,
 }
 
 impl<'a> Power<'a> {
-    pub fn of(state_dir: &'a Path) -> Self {
+    pub fn of(state_dir: &'a StateDir) -> Self {
         Power { state_dir }
     }
 
@@ -39,7 +39,7 @@ impl<'a> Power<'a> {
 
     /// Keep the power: `on` false is Shut down, and when.
     pub fn set(&self, on: bool) -> Result<(), Failure> {
-        let mut conn = store::open(&paths::db(self.state_dir)).map_err(usage)?;
+        let mut conn = store::open(&self.state_dir.db()).map_err(usage)?;
         if !on && !self.is_off() {
             keep::serve_put(&mut conn, SINCE, &clock::now().to_string())?;
         }
@@ -54,7 +54,7 @@ impl<'a> Power<'a> {
     }
 
     fn kept(&self, key: &str) -> Option<String> {
-        let conn = store::open(&paths::db(self.state_dir)).ok()?;
+        let conn = store::open(&self.state_dir.db()).ok()?;
         keep::serve_get(&conn, key).ok().flatten()
     }
 }

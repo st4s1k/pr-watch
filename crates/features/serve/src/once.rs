@@ -6,8 +6,9 @@ use std::io::{IsTerminal, Write};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use prw_core::open;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure};
-use prw_core::{open, paths};
 
 const SAID: &str = "PR Watch is already running.\n";
 const WAIT: Duration = Duration::from_secs(10);
@@ -18,13 +19,13 @@ const RESTART_WAIT: Duration = Duration::from_secs(30);
 /// answer (it is ending, as in a restart) is waited for up to 10 s. `restarted`: this start was made by the serve
 /// that ends after an update, so it waits for that one's lock to drop and never takes its address for a running one.
 #[allow(clippy::disallowed_methods)] // stray until app-root
-pub fn take(state_dir: &Path, restarted: bool) -> Result<Result<File, &'static str>, Failure> {
+pub fn take(state_dir: &StateDir, restarted: bool) -> Result<Result<File, &'static str>, Failure> {
     std::fs::create_dir_all(state_dir).map_err(|why| usage(why.to_string()))?;
     let file = OpenOptions::new()
         .create(true)
         .truncate(false)
         .write(true)
-        .open(paths::serve_lock(state_dir))
+        .open(state_dir.serve_lock())
         .map_err(|why| usage(format!("serve: no lock file: {why}")))?;
     let ends = Instant::now() + if restarted { RESTART_WAIT } else { WAIT };
     loop {

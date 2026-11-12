@@ -8,6 +8,7 @@ use prw_core::clock::stamp;
 use prw_core::git::Git;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{checkouts, keep};
 use prw_sessions::owner;
@@ -161,11 +162,11 @@ fn moves(owners: &mut BTreeMap<String, Value>, order: &[Open]) {
 }
 
 /// The files of the card's checkout that hold unsaved changes behind its head, with no live session working in it.
-fn leftovers(state_dir: &Path, live: &[Record], key: &str, card: &Value) -> Vec<String> {
+fn leftovers(state_dir: &StateDir, live: &[Record], key: &str, card: &Value) -> Vec<String> {
     let (Ok(pr_key), Ok(git)) = (key.parse::<PrKey>(), Git::find()) else {
         return Vec::new();
     };
-    let place = checkouts::worktree(state_dir, &pr_key);
+    let place = state_dir.pr_worktree(&pr_key);
     let head = card["head"].as_str().unwrap_or_default();
     if live.iter().any(|one| Path::new(&one.folder) == place) {
         return Vec::new();
@@ -193,7 +194,7 @@ fn check_words(conn: &Connection, key: &str, who: &str) -> Value {
 /// `thread` of one card of yours.
 fn thread(
     conn: &Connection,
-    state_dir: &Path,
+    state_dir: &StateDir,
     now: i64,
     live: &[Record],
     card: &Value,
@@ -283,7 +284,7 @@ fn thread(
 /// Puts `thread` on every card of yours in the status.
 pub fn on_cards(
     conn: &Connection,
-    state_dir: &Path,
+    state_dir: &StateDir,
     now: i64,
     status: &mut Value,
 ) -> Result<(), String> {

@@ -14,6 +14,7 @@ use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
 
 use super::endpoint::{Duplex, Listener};
 use super::frame::{Frame, Kind, PROTOCOL};
+use crate::statedir::StateDir;
 use crate::wire::{split_command, Args};
 use crate::{clock, home, log};
 
@@ -101,7 +102,7 @@ pub fn run(raw: &[String]) -> ExitCode {
     let Ok((args, state_dir)) = parsed else {
         return ExitCode::from(2);
     };
-    log::init(&state_dir);
+    state_dir.init_logs();
     let (Some(id), false) = (args.words().first().copied(), command.is_empty()) else {
         log::action("host: needs an id and a command");
         return ExitCode::from(2);
@@ -124,7 +125,7 @@ pub fn run(raw: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    match runtime.block_on(host(&state_dir, meta)) {
+    match runtime.block_on(state_dir.host_session(meta)) {
         Ok(code) => ExitCode::from(code),
         Err(why) => {
             log::action(&format!("host {id}: {why}"));
@@ -133,77 +134,79 @@ pub fn run(raw: &[String]) -> ExitCode {
     }
 }
 
-async fn host(state_dir: &std::path::Path, meta: Meta) -> Result<u8, String> {
-    let pair = native_pty_system()
-        .openpty(PtySize {
-            rows: START_SIZE.1,
-            cols: START_SIZE.0,
-            pixel_width: 0,
-            pixel_height: 0,
-        })
-        .map_err(|why| format!("no terminal: {why}"))?;
-    let mut command = CommandBuilder::new(&meta.command[0]);
-    command.args(&meta.command[1..]);
-    if let Ok(folder) = std::env::current_dir() {
-        command.cwd(folder);
-    }
-    command.env("TERM", "xterm-256color");
-    let mut child = pair
-        .slave
-        .spawn_command(command)
-        .map_err(|why| format!("cannot run {}: {why}", meta.command[0]))?;
-    drop(pair.slave);
-    let mut output = pair
-        .master
-        .try_clone_reader()
-        .map_err(|why| format!("no reader: {why}"))?;
-    let terminal: Shared = Arc::new(Mutex::new(Terminal {
-        keys: pair
+impl StateDir {
+    async fn host_session(&self, meta: Meta) -> Result<u8, String> {
+        let pair = native_pty_system()
+            .openpty(PtySize {
+                rows: START_SIZE.1,
+                cols: START_SIZE.0,
+                pixel_width: 0,
+                pixel_height: 0,
+            })
+            .map_err(|why| format!("no terminal: {why}"))?;
+        let mut command = CommandBuilder::new(&meta.command[0]);
+        command.args(&meta.command[1..]);
+        if let Ok(folder) = std::env::current_dir() {
+            command.cwd(folder);
+        }
+        command.env("TERM", "xterm-256color");
+        let mut child = pair
+            .slave
+            .spawn_command(command)
+            .map_err(|why| format!("cannot run {}: {why}", meta.command[0]))?;
+        drop(pair.slave);
+        let mut output = pair
             .master
-            .take_writer()
-            .map_err(|why| format!("no writer: {why}"))?,
-        master: pair.master,
-        killer: child.clone_killer(),
-        screen: vt100::Parser::new(nonzero(START_SIZE.1), nonzero(START_SIZE.0), 0),
-        watchers: Vec::new(),
-        count: 0,
-    }));
-    let mut listener = Listener::bind(state_dir, &meta.id).map_err(|why| why.to_string())?;
+            .try_clone_reader()
+            .map_err(|why| format!("no reader: {why}"))?;
+        let terminal: Shared = Arc::new(Mutex::new(Terminal {
+            keys: pair
+                .master
+                .take_writer()
+                .map_err(|why| format!("no writer: {why}"))?,
+            master: pair.master,
+            killer: child.clone_killer(),
+            screen: vt100::Parser::new(nonzero(START_SIZE.1), nonzero(START_SIZE.0), 0),
+            watchers: Vec::new(),
+            count: 0,
+        }));
+        let mut listener = Listener::bind(self, &meta.id).map_err(|why| why.to_string())?;
 
-    let (ended, mut ends) = unbounded_channel::<()>();
-    let drawn = terminal.clone();
-    std::thread::spawn(move || {
-        let mut chunk = [0u8; 8192];
-        while let Ok(n) = output.read(&mut chunk) {
-            if n == 0 {
-                break;
+        let (ended, mut ends) = unbounded_channel::<()>();
+        let drawn = terminal.clone();
+        std::thread::spawn(move || {
+            let mut chunk = [0u8; 8192];
+            while let Ok(n) = output.read(&mut chunk) {
+                if n == 0 {
+                    break;
+                }
+                let mut terminal = lock(&drawn);
+                terminal.screen.process(&chunk[..n]);
+                terminal.tell(&Frame::new(Kind::Output, &chunk[..n]));
             }
-            let mut terminal = lock(&drawn);
-            terminal.screen.process(&chunk[..n]);
-            terminal.tell(&Frame::new(Kind::Output, &chunk[..n]));
-        }
-        let _ = ended.send(());
-    });
+            let _ = ended.send(());
+        });
 
-    loop {
-        tokio::select! {
-            _ = ends.recv() => break,
-            Ok(conn) = listener.accept() => {
-                tokio::spawn(serve(conn, terminal.clone(), meta.clone()));
+        loop {
+            tokio::select! {
+                _ = ends.recv() => break,
+                Ok(conn) = listener.accept() => {
+                    tokio::spawn(serve(conn, terminal.clone(), meta.clone()));
+                }
             }
         }
+        let status = child.wait().ok();
+        let code = status.as_ref().map_or(1, |status| status.exit_code());
+        let how = status.map_or_else(
+            || "its end could not be read".to_string(),
+            |s| s.to_string(),
+        );
+        self.keep_last_screen(&meta.id, &screen(&terminal), &how, clock::now());
+        lock(&terminal).tell(&Frame::new(Kind::Exit, code.to_string()));
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        listener.close();
+        Ok(u8::try_from(code).unwrap_or(1))
     }
-    let status = child.wait().ok();
-    let code = status.as_ref().map_or(1, |status| status.exit_code());
-    let how = status.map_or_else(
-        || "its end could not be read".to_string(),
-        |s| s.to_string(),
-    );
-    super::last::keep(state_dir, &meta.id, &screen(&terminal), &how, clock::now());
-    lock(&terminal).tell(&Frame::new(Kind::Exit, code.to_string()));
-    tokio::time::sleep(Duration::from_millis(200)).await;
-    listener.close();
-    Ok(u8::try_from(code).unwrap_or(1))
 }
 
 /// One connection: the hello, then requests until it closes; an attach keeps it for the live output.

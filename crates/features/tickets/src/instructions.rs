@@ -3,7 +3,8 @@
 //! and a text's words beside it as `<name>.md`. A `where` of "" is every repo, else a watched repo's name.
 use std::path::{Path, PathBuf};
 
-use prw_core::{home, settings};
+use prw_core::home;
+use prw_core::statedir::StateDir;
 
 use crate::mine;
 use serde_json::{json, Value};
@@ -12,15 +13,15 @@ pub(crate) const KINDS: [&str; 3] = ["file", "skill", "text"];
 /// PR Watch's own skill: it always runs, never one of yours.
 pub(crate) const OWN: &str = "prw-pr-implement";
 
-pub(crate) fn folder(state_dir: &Path) -> PathBuf {
+pub(crate) fn folder(state_dir: &StateDir) -> PathBuf {
     state_dir.join("instructions")
 }
 
-pub(crate) fn text_path(state_dir: &Path, name: &str) -> PathBuf {
+pub(crate) fn text_path(state_dir: &StateDir, name: &str) -> PathBuf {
     folder(state_dir).join(format!("{name}.md"))
 }
 
-fn text_of(state_dir: &Path, name: &str) -> Option<String> {
+fn text_of(state_dir: &StateDir, name: &str) -> Option<String> {
     std::fs::read_to_string(text_path(state_dir, name)).ok()
 }
 
@@ -49,7 +50,7 @@ pub(crate) fn expanded(value: &str) -> PathBuf {
 }
 
 /// Every instruction, in the order you added them; none before the first.
-pub(crate) fn items(state_dir: &Path) -> Vec<Value> {
+pub(crate) fn items(state_dir: &StateDir) -> Vec<Value> {
     std::fs::read_to_string(folder(state_dir).join("list.json"))
         .ok()
         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
@@ -78,7 +79,7 @@ pub(crate) fn skills() -> Vec<String> {
 }
 
 /// The words of what is missing from an instruction: "" while its file, skill or text is there.
-pub(crate) fn gone(state_dir: &Path, item: &Value) -> String {
+pub(crate) fn gone(state_dir: &StateDir, item: &Value) -> String {
     let value = item["value"].as_str().unwrap_or("");
     match item["kind"].as_str().unwrap_or("") {
         "file" if !expanded(value).is_file() => format!("your rules file is gone: {value}"),
@@ -94,8 +95,9 @@ pub(crate) fn gone(state_dir: &Path, item: &Value) -> String {
 
 /// GET /api/tickets/instructions: the list with each one's text, what is gone and whether its repo is still watched,
 /// the watched repos, the installed skills and the skill of Start in my session.
-pub fn listed(state_dir: &Path) -> Value {
-    let repos: Vec<String> = settings::watched(state_dir)
+pub fn listed(state_dir: &StateDir) -> Value {
+    let repos: Vec<String> = state_dir
+        .watched()
         .into_iter()
         .map(|repo| repo.name)
         .collect();
@@ -118,7 +120,7 @@ pub fn listed(state_dir: &Path) -> Value {
 
 /// What the sorting turn reads of your instructions for every repo: a file's words, a text's words, and for a skill a
 /// line naming it (the turn opens it with the Skill tool). Why, when one is gone: the turn then waits.
-pub(crate) fn for_triage(state_dir: &Path) -> Result<String, String> {
+pub(crate) fn for_triage(state_dir: &StateDir) -> Result<String, String> {
     let mut parts = Vec::new();
     for one in items(state_dir)
         .into_iter()
@@ -134,7 +136,7 @@ pub(crate) fn for_triage(state_dir: &Path) -> Result<String, String> {
 }
 
 /// One instruction as words a turn or review reads: a file's words, a text's words, a skill's name.
-pub(crate) fn words_of(state_dir: &Path, one: &Value) -> String {
+pub(crate) fn words_of(state_dir: &StateDir, one: &Value) -> String {
     let value = one["value"].as_str().unwrap_or("");
     match one["kind"].as_str().unwrap_or("") {
         "file" => std::fs::read_to_string(expanded(value)).unwrap_or_default(),
@@ -145,7 +147,7 @@ pub(crate) fn words_of(state_dir: &Path, one: &Value) -> String {
 
 /// What a private review reads of your instructions for `repo`: every repo's and the repo's own, each one's words;
 /// one that is gone, or a text for the story's session alone, is left out.
-pub(crate) fn for_review(state_dir: &Path, repo: &str) -> Vec<String> {
+pub(crate) fn for_review(state_dir: &StateDir, repo: &str) -> Vec<String> {
     items(state_dir)
         .into_iter()
         .filter(|one| one["where"].as_str().unwrap_or("").is_empty() || one["where"] == repo)

@@ -2,7 +2,7 @@
 //! is not tried again at the same heads: the PR is Your call at once with the reason (the card's Keep or Throw away
 //! moves the changes), and a PR in Your call is not rebased until its owner sends it on. A rebase stopped in the
 //! checkout is not unsaved changes: the checkout gives it up (`prw_push::stopped`) and the rebase runs again.
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use prw_core::checkouts::{self, REBASE_STOPPED, UNSAVED};
 use prw_core::git::Git;
@@ -10,6 +10,7 @@ use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::settings::Repo;
+use prw_core::statedir::StateDir;
 use prw_pr::done;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
@@ -22,7 +23,7 @@ use prw_sessions::{owner, record};
 /// still returned for the caller's one line in the actions log.
 pub fn ensure(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     (repo, pr): (&Repo, &PrKey),
     picture: &Picture,
 ) -> Result<PathBuf, String> {
@@ -48,13 +49,13 @@ fn unsaved(found: &Result<PathBuf, String>) -> bool {
 
 /// The PR's worktree, as a rebase finds it.
 pub struct Worktree<'a> {
-    pub state_dir: &'a Path,
+    pub state_dir: &'a StateDir,
     pub pr: &'a PrKey,
 }
 
 impl Worktree<'_> {
     fn folder(&self) -> PathBuf {
-        checkouts::worktree(self.state_dir, self.pr)
+        self.state_dir.pr_worktree(self.pr)
     }
 
     /// True while a rebase is stopped in the PR's worktree.

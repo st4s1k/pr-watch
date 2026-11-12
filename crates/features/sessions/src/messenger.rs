@@ -3,12 +3,12 @@
 //! sessions may share, and prints SENT, HELD (a message held for an approval) or FAILED and why. It has SendMessage
 //! and nothing else, runs in the state folder and ends within `LIMIT`: no session stays open for it. A session that
 //! takes no messages is not sent to.
-use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
 use prw_core::process::{self, Failed};
 use prw_core::session::env;
+use prw_core::statedir::StateDir;
 
 use crate::listed::Listed;
 
@@ -49,7 +49,7 @@ fn verdict(out: &str) -> Result<(), String> {
 
 /// Send `text` to the session of yours `to`.
 #[allow(clippy::disallowed_methods)] // stray: no owner item yet
-pub fn send(state_dir: &Path, to: &Listed, text: &str) -> Result<(), String> {
+pub fn send(state_dir: &StateDir, to: &Listed, text: &str) -> Result<(), String> {
     if to.socket.is_empty() {
         return Err(format!("{} takes no session messages", to.name));
     }

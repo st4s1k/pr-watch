@@ -1,7 +1,7 @@
 //! `prw jira description <KEY> get|put <file> [--dry-run]`: the description as ADF JSON. `get` doubles as the backup.
 use std::fs;
-use std::path::Path;
 
+use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Args, Reply};
 use serde_json::{json, Value};
 
@@ -11,7 +11,7 @@ fn pretty(value: &Value) -> String {
     serde_json::to_string_pretty(value).unwrap_or_default()
 }
 
-pub fn get(state_dir: &Path, key: &str, file: &str) -> Reply {
+pub fn get(state_dir: &StateDir, key: &str, file: &str) -> Reply {
     let jira = open(state_dir)?;
     let issue = jira
         .get(&format!("/rest/api/3/issue/{key}?fields=description"))
@@ -21,7 +21,7 @@ pub fn get(state_dir: &Path, key: &str, file: &str) -> Reply {
     Ok(format!("saved {key} description to {file}\n"))
 }
 
-pub fn put(state_dir: &Path, args: &Args, key: &str, file: &str) -> Reply {
+pub fn put(state_dir: &StateDir, args: &Args, key: &str, file: &str) -> Reply {
     let text = fs::read_to_string(file).map_err(|why| usage(format!("{file}: {why}")))?;
     let description: Value =
         serde_json::from_str(&text).map_err(|why| usage(format!("{file} is not JSON: {why}")))?;

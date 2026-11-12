@@ -3,11 +3,10 @@
 //! session on the ticket, in your folder of its repo, with "Use the <skill> skill: let's work on <KEY>": your settings
 //! and permissions, no guard. You drive it; PR Watch only opens it and keeps off the ticket with a claim (made before
 //! it opens, and let go again when it does not open). While that session runs the row's menu has Open terminal.
-use std::path::Path;
 
 use prw_core::log;
 use prw_core::session::Kind;
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_sessions::mine::open_ticket;
@@ -31,7 +30,7 @@ fn yours_runs(conn: &Connection, key: &str) -> bool {
 
 /// The row's ⋯ menu: Open terminal while your session on it runs; else, with a skill picked and installed, Start in my
 /// session where nothing of PR Watch's is on the ticket. `nested`: a subtask whose story is on the tab has none.
-pub fn menu(state_dir: &Path, conn: &Connection, row: &Value, nested: bool) -> Value {
+pub fn menu(state_dir: &StateDir, conn: &Connection, row: &Value, nested: bool) -> Value {
     let key = row["key"].as_str().unwrap_or("");
     if nested || read::done(row) {
         return json!([]);
@@ -58,7 +57,7 @@ fn refusal(conn: &Connection, key: &str, story: Option<&str>) -> Option<String> 
 /// repo is the one the ticket's work was started in, else the pick Start makes. A claim the press made goes again when
 /// the session does not open.
 pub fn start(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     key: &str,
@@ -80,9 +79,9 @@ pub fn start(
     }
     let kept_repo = work::work_of(conn, story.unwrap_or(key)).map(|one| one.repo);
     let named = kept_repo
-        .filter(|repo| settings::repo(state_dir, repo).is_some())
+        .filter(|repo| state_dir.repo(repo).is_some())
         .unwrap_or_else(|| work::pick_repo(state_dir, conn, row));
-    let repo = settings::repo(state_dir, &named).ok_or_else(|| {
+    let repo = state_dir.repo(&named).ok_or_else(|| {
         format!("{key}: PR Watch cannot tell which repo it belongs to: Start asks, or name it in the ticket")
     })?;
     let folder = repo.your_folder_or_why()?;

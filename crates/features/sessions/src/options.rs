@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
-use prw_core::{paths, settings};
+use prw_core::statedir::StateDir;
 
 use crate::keepgoing;
 
@@ -87,15 +87,15 @@ fn row_and_task(kind: Kind) -> (&'static str, &'static str) {
 
 /// The skills a ticket's plan or build session has from its first message: the `skills.md` its start wrote in the
 /// ticket's folder. A part in another repo (`<KEY>@<repo>`) has none of its own.
-fn skills_file(job: &Job, state_dir: &std::path::Path) -> Option<PathBuf> {
+fn skills_file(job: &Job, state_dir: &StateDir) -> Option<PathBuf> {
     let on_ticket = matches!(job.kind, Kind::Plan | Kind::Build) && !job.ticket.contains('@');
-    let file = paths::ticket_work(state_dir, job.ticket).join("skills.md");
+    let file = state_dir.ticket_work(job.ticket).join("skills.md");
     (on_ticket && !job.ticket.is_empty() && file.is_file()).then_some(file)
 }
 
-pub fn of(job: &Job, state_dir: &std::path::Path, id: &str) -> Options {
+pub fn of(job: &Job, state_dir: &StateDir, id: &str) -> Options {
     let (row, task) = row_and_task(job.kind);
-    let (mut name, effort) = settings::model_of(state_dir, row);
+    let (mut name, effort) = state_dir.model_of(row);
     // the judge of a stuck session is a cheap look (DECISIONS 2026-11-08): Sonnet, with no Settings row to change it
     if job.kind == Kind::Watch && name.is_empty() {
         name = "sonnet".into();

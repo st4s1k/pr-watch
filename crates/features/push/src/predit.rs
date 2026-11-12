@@ -7,8 +7,9 @@ use std::path::Path;
 use prw_core::github::{Edit, Github};
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Failure};
-use prw_core::{clock, keep, log, paths, settings};
+use prw_core::{clock, keep, log, paths};
 use prw_pr::engine::Ctx;
 use prw_sessions::{owner, record};
 
@@ -33,7 +34,7 @@ impl Edited<'_> {
 /// One session's ask to edit one PR.
 pub struct Ask<'a, 'c> {
     pub ctx: &'a mut Ctx<'c>,
-    pub state_dir: &'a Path,
+    pub state_dir: &'a StateDir,
     pub pr: &'a PrKey,
     /// The session PR Watch started (its `PR_WATCH_BACKGROUND`); none in a shell of yours.
     pub session: Option<&'a str>,
@@ -95,7 +96,7 @@ impl Ask<'_, '_> {
         let picture = self.ctx.picture(key)?;
         let mut tickets = vec![paths::ticket_of(&session.key).to_string()];
         tickets.extend(
-            std::fs::read_to_string(paths::session_keys(self.state_dir, &session.id))
+            std::fs::read_to_string(self.state_dir.session_keys(&session.id))
                 .unwrap_or_default()
                 .lines()
                 .map(|line| paths::ticket_of(line.trim()).to_string()),
@@ -135,7 +136,8 @@ impl Ask<'_, '_> {
         }
         let key = pr.to_string();
         let asker = self.asker(&key)?;
-        let repo = settings::repo(state_dir, pr.repo())
+        let repo = state_dir
+            .repo(pr.repo())
             .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
         if let Some(base) = edit.base {
             if let Some(why) = asker.no_base() {

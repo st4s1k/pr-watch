@@ -4,7 +4,7 @@ use axum::extract::State;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_core::prkey::PrKey;
-use prw_core::{clock, paths, settings, store};
+use prw_core::{clock, store};
 use prw_sessions::mine;
 use serde_json::{json, Value};
 
@@ -14,7 +14,7 @@ use crate::tickets::work;
 async fn usage(State(app): State<App>) -> Json<Value> {
     let dir = app.shared.state_dir.clone();
     let answer = tokio::task::spawn_blocking(move || {
-        let mut conn = store::open(&paths::db(&dir)).map_err(|why| why.to_string())?;
+        let mut conn = store::open(&dir.db()).map_err(|why| why.to_string())?;
         let passes = prw_sessions::usage::passes(&conn).map_err(|why| why.line)?;
         prw_usage::answer::answer(&mut conn, &dir, clock::now(), &passes).map_err(|why| why.line)
     })
@@ -42,7 +42,9 @@ fn open_mine(shared: &Shared, request: &Value) -> (u16, Value) {
     let Some(prompt) = prompt else {
         return refuse(409, format!("{}: no limit holds it now", pr.shown()));
     };
-    let Some(repo) = settings::watched(&shared.state_dir)
+    let Some(repo) = shared
+        .state_dir
+        .watched()
         .into_iter()
         .find(|repo| repo.name == name)
     else {

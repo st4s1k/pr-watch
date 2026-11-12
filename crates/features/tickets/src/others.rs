@@ -1,9 +1,9 @@
 //! Questions for others and decisions. A session leaves a question for someone else with `prw question`; the tab lists
 //! it, and your answer (a text and the link to where it was decided) goes to the session, is kept with the question and
 //! becomes a decision of the story, as an agreement you add yourself with its link does. The newest decision wins.
-use std::path::Path;
 
 use prw_core::clock;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::story::{Decision, Story};
 use serde_json::{json, Value};
@@ -108,7 +108,7 @@ pub fn decision(
 
 /// Your answer to question `id` of `key`: told to its session, kept with the question, and a decision of the story.
 pub fn answer(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     (key, id): (&str, &str),
     (text, link): (&str, &str),

@@ -1,9 +1,8 @@
 //! Which session hears about a PR, and telling it. A session hears each piece of work once.
-use std::path::Path;
 
 use crate::record::{self, Record};
 use prw_core::keep;
-use prw_core::session::client;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 
@@ -57,9 +56,8 @@ pub fn stopped(conn: &Connection, key: &str, session: &str) -> bool {
 }
 
 /// Send `text` to the session.
-pub fn send(state_dir: &Path, session: &Record, text: &str) -> Result<(), String> {
-    client::send(
-        state_dir,
+pub fn send(state_dir: &StateDir, session: &Record, text: &str) -> Result<(), String> {
+    state_dir.send_to_session(
         &session.host,
         &crate::story::added(state_dir, session, text),
     )
@@ -69,7 +67,7 @@ pub fn send(state_dir: &Path, session: &Record, text: &str) -> Result<(), String
 /// The telling is taken first, in one write, so two checks at the same moment tell once; a send that fails gives it back.
 pub fn once(
     conn: &mut Connection,
-    (state_dir, now): (&Path, i64),
+    (state_dir, now): (&StateDir, i64),
     session: &Record,
     key: &str,
     heard: &str,

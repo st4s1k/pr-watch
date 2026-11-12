@@ -6,6 +6,7 @@
 //! (`{"on": true}`), a clear pass approves once at the head; a rule's or a repo's own plain true or false wins over
 //! it. Each comment is posted once with its one footer.
 use crate::common;
+use prw_core::statedir::StateDir;
 
 use common::ghworld::{answer, no_threads};
 use common::server::Server;
@@ -322,7 +323,13 @@ fn a_rules_or_a_repos_own_switch_wins_over_the_saved_everyone_switch() {
 fn the_switch_of_these_tests_is_the_shape_settings_saves() {
     let s = Sandbox::new(PRW);
     s.config(FULL_MANUAL);
-    prw_settings::set::key(&s.state(), &["auto_approve", "on"], json!(true), "the test").unwrap();
+    prw_settings::set::key(
+        &StateDir::new(s.state()),
+        &["auto_approve", "on"],
+        json!(true),
+        "the test",
+    )
+    .unwrap();
     let saved = std::fs::read_to_string(s.state().join("config.json")).unwrap();
     let saved: Value = serde_json::from_str(&saved).unwrap();
     let used: Value = serde_json::from_str(FULL_AUTO).unwrap();

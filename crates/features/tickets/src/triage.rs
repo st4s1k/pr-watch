@@ -7,14 +7,14 @@
 //! "unsure" says so on its row. A subtask that has an assignee gets no turn and no write. Your team's rules come from
 //! Your instructions, never from code. One story is asked per check, so a check stays short.
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
 use std::time::Duration;
 
 use prw_core::jira::{adf, Jira};
 use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::turn::{self, Turn};
-use prw_core::{clock, keep, log, settings};
+use prw_core::{clock, keep, log};
 use prw_errors::Report;
 use serde_json::{json, Value};
 
@@ -192,14 +192,14 @@ fn said(key: &str, answer: &Value) -> String {
 
 /// The one turn on `story`'s `due` subtasks: its answers kept and said; an error when the turn gave none.
 fn sort(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     (story, due): (&Story, &[&Value]),
     now: i64,
 ) -> Result<String, String> {
     let rules = instructions::for_triage(state_dir)?;
     let text = prompt(story, due, &rules);
-    let (model, effort) = settings::model_of(state_dir, "planning");
+    let (model, effort) = state_dir.model_of("planning");
     let reply = turn::ask(&Turn {
         name: "PR Watch · sorting subtasks",
         prompt: &text,
@@ -273,7 +273,7 @@ fn assign(
 /// After a read of Jira: the next untouched story's subtasks to sort get their one turn (none while a limit of the
 /// Usage tab holds), then each "you" is assigned. Never raises: a failure goes to Errors until it works.
 pub fn follow(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     jira: &Jira,
     data: &Value,

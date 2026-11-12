@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use prw_core::github::Github;
 use prw_core::here::Here;
+use prw_core::statedir::StateDir;
 use prw_core::{clock, uncounted};
 use serde_json::json;
 
@@ -80,7 +81,7 @@ pub fn mark() {
 
 /// The quick look when it is due: a full look at once when the list changed. True when it ran a full look.
 #[allow(clippy::disallowed_methods)] // stray until app-root
-pub fn run(state_dir: &std::path::Path, interval: i64) -> bool {
+pub fn run(state_dir: &StateDir, interval: i64) -> bool {
     {
         let Ok(mut last) = LAST.lock() else {
             return false;

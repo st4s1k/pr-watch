@@ -1,10 +1,10 @@
 //! /api/status (the cards part), /api/summary and `prw cards --json`.
-use std::path::Path;
 
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
 use prw_core::wire::Failure;
-use prw_core::{clock, door, paths, settings};
+use prw_core::{clock, door};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_settings::actions::interval_text;
@@ -13,8 +13,8 @@ use serde_json::{json, Value};
 use crate::read::{self, Card};
 use crate::{github, merged, steps};
 
-fn config(state_dir: &Path) -> Value {
-    std::fs::read_to_string(paths::config(state_dir))
+fn config(state_dir: &StateDir) -> Value {
+    std::fs::read_to_string(state_dir.config())
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
@@ -262,13 +262,13 @@ fn host_of(host: &str) -> &str {
 }
 
 pub fn status(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &prw_core::store::Connection,
     reg: &Registry,
     now: i64,
 ) -> Result<Value, Failure> {
     let cards = read::all_in(conn, reg, state_dir)?;
-    let watched = settings::watched(state_dir);
+    let watched = state_dir.watched();
     let setup = config(state_dir);
     let mut repos = Vec::new();
     let mut tried: Option<i64> = None;
@@ -289,7 +289,7 @@ pub fn status(
                     &repo.repo,
                     (
                         steps,
-                        settings::auto_merge(state_dir),
+                        state_dir.auto_merge(),
                         starts_by_itself(&setup, &repo.repo, card),
                     ),
                 ),
@@ -311,7 +311,7 @@ pub fn status(
         }));
     }
     mine_cards.sort_by(|(a, _), (b, _)| b.cmp(a));
-    let merged_prs = merged::list(&cards, (now, settings::merged_keep(state_dir)), |card| {
+    let merged_prs = merged::list(&cards, (now, state_dir.merged_keep()), |card| {
         let repo = watched.iter().find(|repo| repo.name == card.repo);
         let (host, name) = repo.map_or(("github.com", card.repo.as_str()), |repo| {
             (host_of(&repo.host), repo.repo.as_str())
@@ -324,7 +324,7 @@ pub fn status(
     let github = github::block(&repos, tried);
     let loading = !repos.is_empty() && repos.iter().all(|repo| repo["waiting"] == true);
     Ok(json!({
-        "configured": paths::config(state_dir).is_file(), "loading": loading,
+        "configured": state_dir.config().is_file(), "loading": loading,
         "title": setup["title"].as_str().unwrap_or("PR Watch"), "now": clock::stamp(now),
         "github": github, "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(), "merged": merged_prs,
         "timeline": timeline(conn)?, "limits": {"lockSlow": clock::LOCK_SLOW, "lockStuck": clock::LOCK_STUCK, "ageOld": clock::AGE_OLD},
@@ -368,7 +368,7 @@ const CHECK_PRESETS: [i64; 6] = [0, 60, 300, 900, 1800, 3600];
 
 /// /api/summary: what the menu bar shows, with no GitHub call.
 pub fn summary(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &prw_core::store::Connection,
     reg: &Registry,
 ) -> Result<Value, Failure> {
@@ -384,7 +384,7 @@ pub fn summary(
         .filter(|card| card.pic.mine && card.state.needs_your_call())
         .count();
     Ok(json!({
-        "configured": paths::config(state_dir).is_file(), "off": false, "paused": false, "since": null,
+        "configured": state_dir.config().is_file(), "off": false, "paused": false, "since": null,
         "manual": interval == 0, "checking": false, "critical": false,
         "interval": interval, "presets": CHECK_PRESETS.map(|seconds| json!({"seconds": seconds, "text": interval_text(seconds)})),
         "yourTurn": your_turn, "needsYou": needs, "update": null, "running": [],
@@ -393,11 +393,11 @@ pub fn summary(
 
 /// `prw cards --json`: the cards of the PRs prw keeps, versioned, for tools outside PR Watch.
 pub fn public(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &prw_core::store::Connection,
     reg: &Registry,
 ) -> Result<Value, Failure> {
-    let watched = settings::watched(state_dir);
+    let watched = state_dir.watched();
     let setup = config(state_dir);
     let cards = read::all_in(conn, reg, state_dir)?
         .iter()
@@ -412,7 +412,7 @@ pub fn public(
                     name,
                     (
                         steps::of(conn, reg, &card.pic.ticket)?,
-                        settings::auto_merge(state_dir),
+                        state_dir.auto_merge(),
                         starts_by_itself(&setup, name, card),
                     ),
                 )

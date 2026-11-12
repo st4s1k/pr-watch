@@ -9,10 +9,10 @@ mod local;
 mod missed;
 mod truth;
 
-use std::path::Path;
 use std::sync::Mutex;
 
 use prw_core::clock;
+use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
 use serde_json::{json, Value};
 
@@ -231,9 +231,9 @@ impl Health {
 }
 
 /// What the Updates line warns of, told by the caller: the last look's failure, or None.
-pub type UpdateWarning = fn(&Path) -> Option<String>;
+pub type UpdateWarning = fn(&StateDir) -> Option<String>;
 
-pub fn check(state_dir: &Path, registry: &Registry, update_warning: UpdateWarning) -> Health {
+pub fn check(state_dir: &StateDir, registry: &Registry, update_warning: UpdateWarning) -> Health {
     let at = clock::now();
     if let Some(broken) = local::config(state_dir) {
         return Health {
@@ -271,7 +271,7 @@ static LAST: Mutex<Option<Value>> = Mutex::new(None);
 /// The page's answer: the last result at once (it carries its time in `at`); a new run only when `fresh` or when
 /// there is none yet.
 pub fn answer(
-    state_dir: &Path,
+    state_dir: &StateDir,
     registry: &Registry,
     update_warning: UpdateWarning,
     fresh: bool,

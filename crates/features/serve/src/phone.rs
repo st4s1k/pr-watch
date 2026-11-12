@@ -333,7 +333,7 @@ impl Phone {
             Some(network) => format!("phone access on: {}", network.label()),
             None => "phone access off".to_string(),
         };
-        log::line_in(&shared.state_dir, log::SETTINGS, &said);
+        shared.state_dir.log_line(log::SETTINGS, &said);
         let status = self.reconcile(shared, build).await;
         let message = match status.as_str() {
             "off" => "off".to_string(),

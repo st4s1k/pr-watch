@@ -6,10 +6,10 @@
 //! The print of the story's decisions names its story: a ticket whose story the kept read of your tickets no longer
 //! names has no decisions to compare, so it marks nothing.
 use std::collections::{BTreeMap, HashSet};
-use std::path::Path;
 
 use prw_core::jira::Jira;
 use prw_core::keep;
+use prw_core::statedir::StateDir;
 use prw_core::story::Story;
 use prw_core::wire::Failure;
 use prw_pr::engine::{Ctx, PRIVATE};
@@ -121,7 +121,7 @@ fn prints(jira: &Jira, keys: &[String], me: &str, own: &HashSet<String>) -> Resu
     Ok(found)
 }
 
-fn jira_for(state_dir: &Path) -> Option<(Jira, String)> {
+fn jira_for(state_dir: &StateDir) -> Option<(Jira, String)> {
     let jira = Jira::open(state_dir).ok()?;
     let me = jira
         .get("/rest/api/3/myself")
@@ -132,7 +132,7 @@ fn jira_for(state_dir: &Path) -> Option<(Jira, String)> {
 }
 
 /// The prints of `ticket` and of its story when it is a subtask; none with no Jira login or a Jira that fails.
-fn read_tickets(ctx: &Ctx, state_dir: &Path, ticket: &str) -> Prints {
+fn read_tickets(ctx: &Ctx, state_dir: &StateDir, ticket: &str) -> Prints {
     let Some((jira, me)) = jira_for(state_dir) else {
         return Prints::new();
     };
@@ -168,7 +168,7 @@ fn decisions_print(conn: &prw_core::store::Connection, story: &Story) -> String 
 /// The print of `ticket` and of its story when it is a subtask, with that of the story's decisions, kept as what this
 /// review read. A review with no ticket keeps none, nor one whose Jira cannot be read and that has no decision (and the
 /// mark of an earlier change goes either way).
-pub fn take(ctx: &mut Ctx, state_dir: &Path, key: &str, ticket: &str) -> Result<(), Failure> {
+pub fn take(ctx: &mut Ctx, state_dir: &StateDir, key: &str, ticket: &str) -> Result<(), Failure> {
     keep::note_del(ctx.conn, CHANGED, key)?;
     keep::note_del(ctx.conn, DECIDED_AT, key)?;
     keep::note_del(ctx.conn, READ, key)?;
@@ -255,7 +255,7 @@ type Read = (Prints, Option<Decided>);
 
 /// Each check: a reviewed own PR whose ticket or story decisions changed since its pass read them is marked, and its
 /// head is no longer reviewed. One Jira read for all of the tickets; a Jira that fails marks no ticket change.
-pub fn watch(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+pub fn watch(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     let mut due: Vec<(String, Read)> = Vec::new();
     for (key, text) in keep::notes(ctx.conn, READ)? {
         let reviewed = keep::note_get(ctx.conn, PRIVATE, &key)?;

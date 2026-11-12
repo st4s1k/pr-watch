@@ -2,11 +2,11 @@
 //! checks-start` names each failing required check of another person's PR with its run; `prw review checks-end` posts
 //! the session's file (a `## <check>` section with a `Verdict:` line each) as ONE comment on the PR, a fold per check
 //! under "Failing checks at <sha>", the earlier one deleted.
-use std::path::Path;
 
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 
@@ -31,8 +31,9 @@ fn escape(text: &str) -> String {
 }
 
 /// What `gh -R` takes for the watched repo named `name`; `name` itself when settings do not list it.
-pub fn gh_repo(state_dir: &Path, name: &str) -> String {
-    prw_core::settings::watched(state_dir)
+pub fn gh_repo(state_dir: &StateDir, name: &str) -> String {
+    state_dir
+        .watched()
         .iter()
         .find(|repo| repo.name == name)
         .map_or_else(|| name.to_string(), Repo::gh_arg)
@@ -40,7 +41,7 @@ pub fn gh_repo(state_dir: &Path, name: &str) -> String {
 
 pub fn start(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     (repo, pr): (&Repo, &PrKey),
     session: &str,
 ) -> Result<String, Failure> {
@@ -136,7 +137,7 @@ fn fold(name: &str, verdict: &str, details: &str) -> String {
 /// Posts the session's file (or nothing, with `--none`) and ends the pass at once.
 pub fn end(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     (repo, pr): (&Repo, &PrKey),
     (session, none): (&str, bool),
 ) -> Result<String, Failure> {
@@ -147,7 +148,7 @@ pub fn end(
 
 fn post(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     (repo, pr): (&Repo, &PrKey),
     (session, none): (&str, bool),
 ) -> Result<String, Failure> {

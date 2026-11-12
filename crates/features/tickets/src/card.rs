@@ -1,8 +1,8 @@
 //! A ticket's card on the tab: what PR Watch's session on it holds, none for a ticket it is not on. Its open question
 //! (with the drafts it names), the dialog open in its window, the repo, the Fully automatic switch, and Stop while a
 //! session runs.
-use std::path::Path;
 
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
@@ -19,7 +19,7 @@ pub fn on_prs(conn: &Connection, key: &str, story: Option<&str>) -> Option<Strin
 
 /// The open question of `key` as the card lists it (with the drafts it names, a round's under each of its questions
 /// too), none when it asks nothing.
-fn question_of(state_dir: &Path, conn: &Connection, key: &str) -> Option<Value> {
+fn question_of(state_dir: &StateDir, conn: &Connection, key: &str) -> Option<Value> {
     let text = words::asked(conn, key)?;
     let drafts = Drafts { state_dir, key };
     let (named, found) = drafts.named(&text);
@@ -44,7 +44,7 @@ fn question_of(state_dir: &Path, conn: &Connection, key: &str) -> Option<Value> 
 /// The card of `key`, or null: `state_dir` holds the drafts, `prs` are the ticket's PRs. A story's card lists the
 /// questions its session asked under its `family`'s keys too, each under its key.
 pub fn of(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &Connection,
     (key, family): (&str, &[String]),
     prs: &[Pr],

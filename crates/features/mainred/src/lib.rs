@@ -13,11 +13,10 @@ use prw_core::clock;
 use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::log;
+use prw_core::notify::Notice;
 use prw_core::settings::Repo;
 use prw_core::store::Connection;
 use serde_json::Value;
-
-pub use turn::Notice;
 
 /// The branch whose checks are read: every repo's main.
 pub const BRANCH: &str = "main";

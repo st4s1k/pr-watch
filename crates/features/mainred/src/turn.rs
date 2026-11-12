@@ -1,21 +1,13 @@
 //! Main turning red, or green again, in one repo between two checks, and the words of its notification. Only a settled
 //! state counts, red or green: running, no checks, never read and a read that failed keep the last one. So a run again
 //! that fails again is no turn, and neither is main's first sight.
+use prw_core::notify::Notice;
 use prw_core::settings::Repo;
 use prw_core::when::{span, when};
 use serde_json::{json, Value};
 
 use crate::ci::secs;
 use crate::BRANCH;
-
-/// One notification: `subtitle` under the title, `message`, the `url` a click opens, and the `group` it shares with
-/// the repo's other one (the newer replaces the older).
-pub struct Notice {
-    pub subtitle: String,
-    pub message: String,
-    pub url: String,
-    pub group: String,
-}
 
 /// Main's CI as settled now, red or green, from the cards' `mainCi`; `was`: as settled at the last check.
 fn settled(ci: &Value, was: Option<&str>) -> Option<String> {

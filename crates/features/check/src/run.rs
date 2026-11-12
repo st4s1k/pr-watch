@@ -1,6 +1,6 @@
 //! `prw check --once`: the repos of config.json, read in parallel, their pictures sent to `prw state pictures`'
 //! engine in one call, one summary line in actions.log.
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::Path;
 use std::thread;
 use std::time::Duration;
@@ -14,78 +14,14 @@ use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::wire::{usage, Failure};
 use prw_core::{keep, log};
-use prw_pr::engine::{Answer, Ctx, PR};
+use prw_pr::check::{Call, Progress, RepoRead, Report, Said};
+use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
 use prw_pr::pictures;
-use serde_json::{json, Value};
 
-use crate::progress::{Progress, RepoRead};
-use crate::repo::{self, Call};
-use crate::{acts, faillog, merged, oldrows, settled};
+use crate::{acts, faillog, merged, oldrows, repo, settled};
 
 const LIMIT_SECS: u64 = 240;
-
-/// What one check did.
-pub struct Report {
-    pub repos: usize,
-    pub calls: usize,
-    pub secs: f64,
-    pub names: usize,
-    /// Each repo's read: its time and gh calls.
-    pub read: Vec<RepoRead>,
-    /// The PRs prw keeps of a repo that failed, with why: they were not read.
-    pub unread: Vec<(String, u64, String)>,
-    /// The repos prw had read before this check.
-    pub seen: HashSet<String>,
-    pub failed: Vec<(String, String)>,
-    /// Each PR read: its answer and its ticket.
-    pub prs: Vec<(Answer, String)>,
-    /// Every picture this check read, and the picture of each of those PRs kept before it.
-    pub found: Vec<Picture>,
-    pub before: HashMap<String, Picture>,
-    /// The check's last step: the Jira read and the Jira moves.
-    pub jira: prw_tickets::Step,
-    /// Each repo whose main went red or green again.
-    pub main: Vec<prw_mainred::Notice>,
-}
-
-impl Report {
-    pub fn json(&self) -> Value {
-        json!({
-            "repos": self.repos, "calls": self.calls, "seconds": self.secs, "names": self.names,
-            "failed": self.failed.iter().map(|(repo, why)| json!({"repo": repo, "why": why})).collect::<Vec<_>>(),
-            "jira": {"state": self.jira.state, "summary": self.jira.summary,
-                "lines": self.jira.lines.iter().map(|(text, _)| text).collect::<Vec<_>>()},
-            "prs": self.prs.iter().map(|(answer, ticket)| {
-                let mut pr = answer.json();
-                pr["ticket"] = json!(ticket);
-                pr
-            }).collect::<Vec<_>>(),
-        })
-    }
-
-    pub fn text(&self) -> String {
-        let mut out = String::new();
-        for (answer, _) in &self.prs {
-            out.push_str(&answer.line());
-        }
-        for (_, why) in &self.failed {
-            out.push_str(&format!("{why}\n"));
-        }
-        out.push_str(&self.summary());
-        out
-    }
-
-    fn summary(&self) -> String {
-        format!(
-            "check: {} repos, {} PRs, {} calls, {:.1} s\n",
-            self.repos,
-            self.prs.len(),
-            self.calls,
-            self.secs
-        )
-    }
-}
 
 /// The limit of one repo's read: 4 minutes. `PRW_REPO_LIMIT_SECS` shortens it for tests.
 fn limit() -> Duration {
@@ -279,7 +215,7 @@ pub fn once(
 
 /// The story line first, so a message told in this check carries the PRs' state as it is now. Then the switches act,
 /// each on its own so its log is its own. What they did comes back as lines, shown as rebase, reviews, merge, push.
-fn act(round: &mut Round) -> Vec<acts::Said> {
+fn act(round: &mut Round) -> Vec<Said> {
     round.run(Place::Before);
     let push = said(round, Place::Push);
     let rebase = said(round, Place::Rebase);

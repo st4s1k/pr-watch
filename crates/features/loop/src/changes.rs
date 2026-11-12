@@ -1,7 +1,7 @@
 //! What changed on each PR since the last check (the page's "› each PR"), from the pictures before and now. A table of
 //! (what to compare, the words), never an if-chain: a new kind of change is a new row.
-use prw_check::Report;
 use prw_core::prkey::PrKey;
+use prw_pr::check::Report;
 use prw_pr::picture::Picture;
 use serde_json::{json, Value};
 

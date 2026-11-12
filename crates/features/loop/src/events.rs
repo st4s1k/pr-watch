@@ -2,10 +2,11 @@
 //! A kind of change is one row of `KINDS`; a new kind is a new row.
 use std::path::Path;
 
-use prw_check::Report;
+use prw_core::notify::{self, Notice};
 use prw_core::prkey::PrKey;
 use prw_core::settings;
-use prw_core::{clock, log, notify};
+use prw_core::{clock, log};
+use prw_pr::check::Report;
 use prw_pr::picture::Picture;
 
 use crate::schedule::Timing;
@@ -142,17 +143,12 @@ pub fn tell(state_dir: &Path, events: &[Event]) {
 }
 
 /// The notifications of main gone red or green again, by the same rule: the Notifications switch and the working hours.
-pub fn tell_main(state_dir: &Path, notices: &[prw_mainred::Notice]) {
+pub fn tell_main(state_dir: &Path, notices: &[Notice]) {
     if !(settings::notifications_on(state_dir) && working(state_dir)) {
         return;
     }
     let title = title(state_dir);
     for notice in notices {
-        let extra = notify::Extra {
-            subtitle: &notice.subtitle,
-            url: &notice.url,
-            group: &notice.group,
-        };
-        notify::send_with(&title, &notice.message, "", &extra);
+        notice.send(&title);
     }
 }

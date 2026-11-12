@@ -1,12 +1,12 @@
-# What the runners, the watchdog and the readers write as they run (runner/ts/world.mjs's folders(): s)
+# What the runners, the watchdog and the readers write as they run (board-window/src/)
 state/
-# usage.ts's data: its cache, calibration and last readings
+# The usage command's data: its cache, calibration and last readings (board-window/src/cmds/usage/)
 usage/*.json
 sessions/
 inbox/
 parked/
 
-# The queue's item files: the worktree of the branch `queue`, never in main (runner/ts/queuedir.mjs)
+# The queue's item files: the worktree of the branch `queue`, never in main (board-window/src/)
 /queue/
 
 # This Mac's real names, for the mockups' neutral words (board-window/src/pictures/neutral.rs)

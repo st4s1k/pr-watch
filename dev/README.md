@@ -72,16 +72,15 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 
 ## Layout
 
-- `run-queue.sh`: a forwarder nothing calls, it goes with the next slice. Every tmux session, hook, merge driver and child process names the program, `board-window/target/release/prw-dev run <words>`.
+- `board-window/target/release/prw-dev run <words>`: the one program. Every tmux session, hook, merge driver and child process names it.
   The LaunchAgent `local.pr-watch-runner` runs `prw-dev run boot` at login, with no bash above it.
   Nothing builds the program before a command now. The post-merge hook builds it on a pull.
   After a hand edit it is `cargo build --release --manifest-path dev/board-window/Cargo.toml`.
-- `setup.sh`: a forwarder nothing calls, it goes with the next slice. `prw-dev run setup` (`board-window/src/cmds/devsetup/`) makes a Mac ready to develop from this clone.
+- `prw-dev run setup` (`board-window/src/cmds/devsetup/`) makes a Mac ready to develop from this clone.
   `prw-dev run release-mirror` copies each
   release the personal copy lacks, and `bin/release.sh` runs it through `prwatch.afterRelease`. `defaults/`: the runner's state a new Mac starts from.
 - `runner/`: `prompt*.md` (the sessions' prompts) and `charter.md` (who does what; every runner session's prompt opens with it).
-  The runner's TypeScript is gone since 2026-11-12, and node's tests with it. `ts/` keeps only `cli.mjs`.
-  It is a few lines for a loop started before that day. It hands `ship`, `live` and `health-check` to `prw-dev run`.
+  The runner's TypeScript is gone since 2026-11-12, and node's tests with it.
   One runner session and the `settings` tool run in Rust (`prw-dev run session`, `prw-dev run settings`, `board-window/src/session/`).
   Every runner's loop runs in Rust, as `prw-dev run loop`, in `board-window/src/loops/` (since 2026-11-12). LANE names the runner.
   The feature, bug, tests and Refactor runners share the build loop (`build.rs`, one pass in `buildpass.rs`, its real world in `buildworld.rs`).
@@ -90,14 +89,14 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   Its landing is `board-window/src/toolsland/`. It does the runner's own check, one fix session, the push, the park and the clone's take of main. The loop calls it in its own process, and `prw-dev run tools-land <land|park|settle>` runs it by hand.
   Each loop asks the usage gate in its own process (`prw-dev run gate-ask` asks it by hand).
 - `devboard/`: the plugin folder. It holds an empty hooks module and the dev tools' version line (`.claude-plugin/plugin.json`), and no command.
-  The one check is `prw-dev run check` (`board-window/src/cmds/check/`). `devboard/check.sh` is a forwarder nothing calls, it goes with the next slice. The tools landing runs the check through cargo, with no script.
+  The one check is `prw-dev run check` (`board-window/src/cmds/check/`). The tools landing runs the check through cargo, with no script.
   It has six parts. They are the settle mod's tests, the type check, the plugin check, the Python left and its tests, the window's tests and the strings.
 - `board-window/`: the dev board's window, a Rust crate (egui), never shipped; it reads the board itself (`src/reader/`) and is
   also `/progress`, `prw-dev run progress` (`prw-dev progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`, and its app icon is `board-window/assets/devboard-app-icon.png`.
 - The runners' switches run in `prw-dev`, in `board-window/src/control/`, as `prw-dev run <name>`. They are `pause`, `resume`, `pause-at`, `status`, `start-<runner>`, `start-tests`, `stop-<runner>`, `stop-tests`, `stop-errors`, `unwatch`, `start`, `boot`, `restart`, `restart-wait`, `stop`, `stop-all`, `stop-wait` and `health`. A devboard press runs them in the window's own process. The health loop (`health-loop`, `control/healthloop.rs`) and the lock on origin (`origin-lock take`, `control/originlock.rs`) are Rust's too. The health loop's check is a `prw-dev run health-check` process of its own, which the watchdog finds. The tmux commands of the runners and the runners' table are Rust's alone (`control/runners.rs`).
 - `prw-dev run usage` (the plain run, `--series`, `--figures`, `--gate`, `--session`, `--since`, `--calibrate`) is Rust's (`board-window/src/cmds/usage/`); its cache is `usage/usage-cache.json` (not in git).
 - `state/git-hooks/`: the four git hooks, links to `board-window/target/release/dev-git-hook` (`src/githooks.rs`: commit-msg, pre-commit, pre-push, post-merge), made by `prw-dev run setup githooks` (`prw-dev run git-hooks`), which sets core.hooksPath there for every worktree.
-  After a pull in the main checkout, post-merge starts `prw-dev run live-after <sha> <parts>`. The parts are the "Live after dev/setup.sh <parts>" lines of the pulled commits.
+  After a pull in the main checkout, post-merge starts `prw-dev run live-after <sha> <parts>`. The parts are the "Live after prw-dev run setup <parts>" lines of the pulled commits.
   That command builds `prw-dev` from main, then runs `prw-dev run setup <parts>`. Its output is in `state/live-after.log`.
   A pull that names no part but changed `dev/board-window` builds the program alone.
 - The dev session's hooks: the guard, `board-window/target/release/dev-guard` (`src/guard.rs`; list its rules with

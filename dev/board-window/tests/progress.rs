@@ -93,7 +93,7 @@ fn a_failed_fetch_is_said() {
     assert_eq!(String::from_utf8(out.stdout).unwrap(), case.expected(), "the lines go on");
 }
 
-/// What `--json` prints for the runner: its gate, health check and error watch read these names
+/// What `--json` prints: the names the health check and the error watch read
 fn json(name: &str) -> serde_json::Value {
     let out = Case::new(name).run(&["--json", "--peek"]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
@@ -103,19 +103,15 @@ fn json(name: &str) -> serde_json::Value {
 #[test]
 fn json_has_the_names_the_runner_reads() {
     let d = json("room");
-    assert_eq!(d["usage"]["week_unit"], 1.4);
-    assert_eq!((d["api_credit"].clone(), d["antigravity_on"].clone(), d["antigravity_until"].clone()), (false.into(), false.into(), serde_json::Value::Null));
-    assert_eq!(d["settings"][""]["source"], "api");
     assert_eq!((d["runner"]["running"].clone(), d["runner"]["stopped"].clone(), d["building"].clone()), (true.into(), serde_json::Value::Null, serde_json::Value::Null));
-    assert_eq!(d["queue"]["count"], 2);
-    assert_eq!(d["queue"]["next"][0], serde_json::json!({"title": "The Log card lists every day newest on top", "building": false, "cost": 0.9, "spent": null}));
+    assert_eq!(d["queue"], serde_json::json!({"count": 2}));
     let bugs = &d["bugs"];
-    assert_eq!(bugs["building"], serde_json::json!({"item": "Fix the stage line's circles", "cost": 0.3}));
-    assert_eq!(bugs["queue"]["next"][0]["spent"], 0.3);
-    assert_eq!(bugs["queue"]["next"][0]["building"], true);
+    assert_eq!(bugs["building"], serde_json::json!({"item": "Fix the stage line's circles"}));
     assert_eq!(d["tools"]["runner"], serde_json::json!({"running": false, "state": "off", "item": "", "stopped": null}));
     assert!(d["tools"]["flight"].is_null());
-    assert_eq!(d["sessions"]["runner"], serde_json::json!([{"lane": "bugs", "label": "build", "cost": 0.3}]));
+    for gone in ["now", "usage", "api_credit", "antigravity_on", "antigravity_until", "settings", "sessions"] {
+        assert!(d.get(gone).is_none(), "{gone} is read from the typed read, never from here");
+    }
     let day = json("day");
     assert_eq!(day["bugs"]["runner"], serde_json::json!({"running": true, "stopped": null}));
     assert_eq!(day["bugs"]["queue"]["count"], 12);
@@ -153,10 +149,10 @@ fn the_watchdog_off_is_a_stuck_row_for_the_error_watch_only_while_the_runner_run
         d["stuck"].as_array().unwrap().iter().map(|r| (r["key"].as_str().unwrap().to_string(), r["tone"].as_str().unwrap().to_string())).collect::<Vec<_>>()
     };
     let off = ("watchdog-off".to_string(), "warning".to_string());
-    assert_eq!(rows(Case::new("room").with_ps(|l| !l.contains("run-queue.sh watch"))), [off.clone()]);
+    assert_eq!(rows(Case::new("room").with_ps(|l| !l.contains("prw-dev run watch"))), [off.clone()]);
     assert!(!rows(Case::new("room")).contains(&off), "it runs");
     // no runner runs: no alarm for the watchdog (the runners are the news)
-    assert!(!rows(Case::new("room").with_ps(|l| !l.contains("run-queue.sh watch") && !l.contains("run-queue.sh loop"))).contains(&off));
+    assert!(!rows(Case::new("room").with_ps(|l| !l.contains("prw-dev run watch") && !l.contains("prw-dev run loop"))).contains(&off));
 }
 
 #[test]
@@ -165,12 +161,11 @@ fn the_tools_item_spent_is_its_session_s_cost_and_all_of_its_cost_in_its_check_w
         let case = Case::new("room"); // two finished builds: an item is expected to cost 0.9
         case.tools.item("tools", "tools-one", serde_json::json!({"title": "The tools item."}));
         case.tools.file("state/tools-flight.json", &serde_json::json!({"item": "The tools item", "stage": stage}).to_string());
-        let out = case.run(&["--json", "--peek"]);
-        let d: serde_json::Value = serde_json::from_slice(&out.stdout).expect("JSON");
-        d["tools"]["queue"]["next"][0].clone()
+        let row = prw_dev::read::queue(&case.read(), "tools").rows.remove(0);
+        (row.title, row.building, row.cost, row.spent)
     };
-    assert_eq!(spent("check"), serde_json::json!({"title": "The tools item", "building": true, "cost": 0.9, "spent": 0.9}), "all of it");
-    assert_eq!(spent("build"), serde_json::json!({"title": "The tools item", "building": true, "cost": 0.9, "spent": 0.0}), "no session: nothing yet");
+    assert_eq!(spent("check"), ("The tools item".to_string(), true, Some(0.9), Some(0.9)), "all of it");
+    assert_eq!(spent("build"), ("The tools item".to_string(), true, Some(0.9), Some(0.0)), "no session: nothing yet");
 }
 
 #[test]

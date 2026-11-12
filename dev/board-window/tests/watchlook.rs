@@ -152,7 +152,7 @@ fn hung() -> Made {
     w.alive(&["pr-watch-tests", "pr-watch-bugs"]);
     w.pane("pr-watch-bugs", "100");
     w.procs = vec![
-        proc("100", "1", 600, "bash /t/run-queue.sh loop"),
+        proc("100", "1", 600, "/t/board-window/target/release/prw-dev run loop"),
         proc("101", "100", 600, "/t/board-window/target/release/prw-dev run loop"),
         proc("102", "101", 240, "/t/board-window/target/release/prw-dev run ship 3cf1224abcdef /x/answer Fix x"),
     ];
@@ -302,7 +302,7 @@ fn a_ship_waiting_for_the_other_runners_turn_at_the_ship_lock_is_not_stuck_and_o
         let mut w = hung();
         w.pane("pr-watch-queue", "700");
         w.procs[2] = proc("102", "101", 60, "/t/board-window/target/release/prw-dev run ship 3cf1224abcdef");
-        w.procs.extend([proc("700", "1", 600, "bash /t/run-queue.sh loop"), proc("777", "700", 60, "/t/board-window/target/release/prw-dev run ship abc7777")]);
+        w.procs.extend([proc("700", "1", 600, "/t/board-window/target/release/prw-dev run loop"), proc("777", "700", 60, "/t/board-window/target/release/prw-dev run ship abc7777")]);
         w.log.extend([ago(59, "[bugs]   3cf1224 parses"), ago(1, "  abc7777 parses")]); // the feature runner pushes
         w
     };
@@ -313,16 +313,16 @@ fn a_ship_waiting_for_the_other_runners_turn_at_the_ship_lock_is_not_stuck_and_o
     let mut stray = Made { results: [doc("READY - doctor · ended the cut")].into(), ..pushing() };
     stray.set(".ship.lock/pid", "999\n");
     stray.set(".ship.lock/for", "a doctor: release again\n");
-    stray.procs.push(proc("999", "1", 60, "bash /t/run-queue.sh release"));
+    stray.procs.push(proc("999", "1", 60, "/t/board-window/target/release/prw-dev run release"));
     assert!(look_once(&mut stray));
-    assert!(stray.prompts[0].contains("The ship lock (state/.ship.lock) is held by 999 · bash /t/run-queue.sh release (a doctor: release again)."));
+    assert!(stray.prompts[0].contains("The ship lock (state/.ship.lock) is held by 999 · /t/board-window/target/release/prw-dev run release (a doctor: release again)."));
 }
 
 #[test]
 fn a_ship_waiting_in_line_for_the_other_runners_cargo_tests_is_not_stuck() {
     let mut w = hung();
     w.pane("pr-watch-queue", "700");
-    w.procs.extend([proc("700", "1", 600, "bash /t/run-queue.sh loop"), proc("777", "700", 60, "cargo nextest run")]);
+    w.procs.extend([proc("700", "1", 600, "/t/board-window/target/release/prw-dev run loop"), proc("777", "700", 60, "cargo nextest run")]);
     w.log.extend([ago(239, "[bugs]   3cf1224 runs cargo"), ago(238, "[bugs]   waits for the feature runner's cargo tests, then its own")]);
     w.cargo = "777".into();
     assert!(!look_once(&mut w), "the feature runner holds the cargo tests lock");
@@ -437,7 +437,7 @@ fn building(minutes: i64) -> Made {
     w.alive(&["pr-watch-tests", "pr-watch-queue"]);
     w.pane("pr-watch-queue", "100");
     w.procs = vec![
-        proc("100", "1", 600, "bash /t/run-queue.sh loop"),
+        proc("100", "1", 600, "/t/board-window/target/release/prw-dev run loop"),
         proc("101", "100", 600, "/t/board-window/target/release/prw-dev run loop"),
         proc("102", "101", minutes as u64, "/t/board-window/target/release/prw-dev run live /t/sessions/1-build.txt build"),
         proc("103", "101", minutes as u64, "claude -p # Who does what"),
@@ -679,12 +679,12 @@ fn the_lanes_it_saw_running_are_kept_and_a_planned_restart_is_left_to_start_itse
 }
 
 #[test]
-fn a_step_by_hand_is_found_in_both_forms_and_a_loops_own_ship_is_none() {
+fn a_step_by_hand_is_the_program_s_and_a_loop_s_own_ship_is_none() {
     let hand = regex::Regex::new(prw_dev::watchdog::lanes::HAND).unwrap();
-    for line in ["/bin/bash /t/dev/run-queue.sh ship abc1234", "/t/dev/board-window/target/release/prw-dev run push abc1234", "/t/dev/board-window/target/release/prw-dev run park"] {
-        assert!(hand.is_match(line), "{line}"); // the watchdog's own cut is the second: a down runner waits for it
+    for line in ["/t/dev/board-window/target/release/prw-dev run push abc1234", "/t/dev/board-window/target/release/prw-dev run fix", "/t/dev/board-window/target/release/prw-dev run park"] {
+        assert!(hand.is_match(line), "{line}"); // the watchdog's own cut is the first: a down runner waits for it
     }
-    for line in ["/t/dev/board-window/target/release/prw-dev run ship abc1234", "/t/dev/board-window/target/release/prw-dev run loop", "/w/target/debug/prw-dev run push abc1234", "claude -p run-queue.sh push abc1234"] {
-        assert!(!hand.is_match(line), "{line}"); // a loop ships by itself; a test's program and a prompt are no step by hand
+    for line in ["/t/dev/board-window/target/release/prw-dev run ship abc1234", "/t/dev/board-window/target/release/prw-dev run loop", "/w/target/debug/prw-dev run push abc1234", "/bin/bash /t/dev/run-queue.sh ship abc1234", "claude -p /t/dev/board-window/target/release/prw-dev run push abc1234"] {
+        assert!(!hand.is_match(line), "{line}"); // a loop ships by itself; a test's program, the forwarder that is gone and a prompt are no step by hand
     }
 }

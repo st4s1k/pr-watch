@@ -11,7 +11,7 @@ use egui_kittest::kittest::Queryable;
 use serde_json::json;
 
 /// The feature runner's loop (pane 200)
-const LOOP: &str = "  200     1    10:00 /bin/bash /x/run-queue.sh loop\n";
+const LOOP: &str = "  200     1    10:00 /x/board-window/target/release/prw-dev run loop\n";
 
 #[test]
 fn while_a_vip_builds_past_the_shut_gate_the_next_item_shows_the_pause() {

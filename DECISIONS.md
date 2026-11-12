@@ -2955,6 +2955,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   step, you see it below in that step, not in the bar; split the bar into sections with some steps merged into one"
   (paraphrased from Russian). The maintainer: "so many font sizes and the progress bar seems out of place", then
   "maybe review has too many segments", then chose A2 of two (A2 four sections, A3 three).
+  Then (2026-11-12 17:58, review-bar-stepper): the running review card is look C of the same folder (`c.png`), on
+  every running review, a teammate's PR and your own. One thin bar of nine equal parts with no labels, and a step
+  list of nine rows that names them, the first three with their facts ("seen 11:15", "waited 0 s", the head). The
+  big step line and the four section labels go. The bar is a part of the design system's gallery. Why: on orders
+  #207 the four labelled sections read as a second stepper where the card's five dots had been. The maintainer,
+  17:54: "wtf happened with pr card style stepper", then on the six pictures "I like C", and picked "Everywhere, as
+  drawn (Recommended)". Built by the item `review-card-look-c`.
 - **The stage ring, its dot and the dot's glow are one SVG.** The ring's arcs, the blue dot and its glow, an SVG
   filter (feDropShadow, 6 px as the CSS glow was, an id of its own per card), are drawn in one SVG: no second SVG,
   no box over the ring, no CSS filter. Why: the maintainer (2026-10-08), on v1.113.0's Review ring: "offcenter

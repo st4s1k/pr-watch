@@ -486,14 +486,14 @@ fn the_model_sweep_can_be_paused_while_the_code_check_goes_on() {
     t.item("refactor", "r", json!({"title": "A rust one."}));
     assert_eq!(check(&t, &["sweep", "off"], T0), "");
     let log = fs::read_to_string(t.path().join("state/queue.log")).unwrap();
-    assert!(log.contains("groom: model sweeps off"), "{log}");
+    assert!(log.contains("setting: groom when: 15 12 * * * → "), "{log}");
     let tick = check(&t, &["tick"], T0);
     assert!(tick.contains("flagged") && !tick.contains("sweep due"), "the code check still looks, no sweep is due: {tick}");
     assert_eq!(check(&t, &["sweep"], T0 + DAY), "", "the watchdog's sweep call starts nothing");
     let now: Value = serde_json::from_str(&check(&t, &["sweep", "--now"], T0 + DAY)).unwrap();
     assert_eq!(now["kind"], "weekly", "a press of Run now is the maintainer's own word");
     assert_eq!(check(&t, &["sweep", "on"], T0 + 2 * DAY), "");
-    assert!(fs::read_to_string(t.path().join("state/queue.log")).unwrap().contains("groom: model sweeps on"));
+    assert!(fs::read_to_string(t.path().join("state/queue.log")).unwrap().contains("setting: groom when:  → 15 12 * * *"));
     assert!(check(&t, &["tick"], T0 + 8 * DAY).ends_with("sweep due: weekly"), "on again: the sweep is due as before");
 }
 
@@ -564,15 +564,31 @@ fn every_sweep_carries_the_digest_of_later_and_parked_items_and_the_lane_counts(
 }
 
 #[test]
-fn the_old_pause_is_not_read_and_sweep_off_still_pauses() {
-    let t = Tools::new("gc-pause-key");
+fn an_off_groom_line_starts_no_sweep_but_run_now_does() {
+    let t = Tools::new("gc-line-off");
     t.item("refactor", "r", json!({"title": "A rust one."}));
-    t.file("state/groom-check.json", &json!({"sweep_off": true}).to_string());
-    assert!(check(&t, &["tick"], T0).ends_with("sweep due: weekly"), "the pause of 2026-11-07 is over: the old key is not read");
-    check(&t, &["sweep", "off"], T0);
-    let state: Value = serde_json::from_str(&fs::read_to_string(t.path().join("state/groom-check.json")).unwrap()).unwrap();
-    assert_eq!((state["sweeps_off"].as_bool(), state.get("sweep_off")), (Some(true), None));
-    assert_eq!(check(&t, &["sweep"], T0 + 8 * DAY), "", "paused again");
+    t.file("state/sessions.json", &json!({"groom": {"when": ""}}).to_string());
+    let tick = check(&t, &["tick"], T0);
+    assert!(tick.contains("flagged") && !tick.contains("sweep due"), "an empty line is Off, the code check goes on: {tick}");
+    assert_eq!(check(&t, &["sweep"], T0 + 8 * DAY), "", "no sweep, not even a weekly one");
+    let now: Value = serde_json::from_str(&check(&t, &["sweep", "--now"], T0 + 8 * DAY)).unwrap();
+    assert_eq!(now["kind"], "weekly", "Run now still runs one");
+}
+
+#[test]
+fn a_daily_sweep_waits_for_the_cron_time() {
+    let t = Tools::new("gc-line-time");
+    repo_file(&t, "DECISIONS.md", "- **Old decision stays.** Text.\n");
+    t.item("app", "old", json!({"title": "Old one.", "queued": "2026-10-01 09:00"}));
+    check(&t, &["sweep"], T0); // the weekly one
+    repo_file(&t, "DECISIONS.md", "- **Old decision stays.** Text.\n- **A new decision.** Text.\n");
+    t.item("app", "added", json!({"title": "Added after the sweep.", "queued": "2026-11-20 09:00"})); // something for the short list
+    t.file("state/sessions.json", &json!({"groom": {"when": "0 0 1 1 *"}}).to_string()); // New Year only
+    assert_eq!(check(&t, &["sweep"], T0 + 2 * DAY), "", "news, but the time has not come");
+    assert!(!check(&t, &["tick"], T0 + 2 * DAY).contains("sweep due"));
+    t.file("state/sessions.json", &json!({"groom": {"when": "* * * * *"}}).to_string());
+    let out: Value = serde_json::from_str(&check(&t, &["sweep"], T0 + 2 * DAY)).unwrap();
+    assert_eq!(out["kind"], "daily", "the time came: the news is swept");
 }
 
 // ---- a lane that cannot build, and a lane that finished nothing for 3 h (the queue-stuck topic, 2026-11-10)

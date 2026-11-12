@@ -16,6 +16,7 @@ use crate::control::id_of;
 use crate::loops::cmd as loops;
 use crate::loops::lane::stamp_of;
 use crate::reader::holds::iso;
+use crate::reader::jobclock;
 use crate::reader::testsjob::newest_release;
 use crate::ship::cargo::{self, nextest_filter, rust_root};
 use crate::ship::macwait::{self, Hold, MacWait, POLL};
@@ -195,6 +196,10 @@ impl TestsWorld for Real {
 
     fn night_ran(&mut self) -> Option<Timestamp> {
         iso(&self.mark(".night-ran"))
+    }
+
+    fn night_line(&mut self) -> String {
+        jobclock::line_in(&self.mark("sessions.json"), "tests")
     }
 
     /// This Mac's time, as the runners write one

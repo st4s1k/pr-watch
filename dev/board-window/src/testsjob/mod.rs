@@ -23,7 +23,8 @@ pub mod yielding;
 use crate::ship::macwait::{who_waits, Hold, MacWait, POLL};
 use bugs::{queue_bugs, BugWorld};
 use jiff::{Timestamp, Zoned};
-use pick::{night_due, plan_run, Kind, Pkg};
+use crate::reader::jobclock;
+use pick::{plan_run, Kind, Pkg};
 use regex::Regex;
 use sonarlook::{sonar_look, SonarWorld};
 use state::Step;
@@ -90,6 +91,10 @@ pub trait TestsWorld: BugWorld + SonarWorld + VendorWorld {
     /// state/.night-ran: when the last night's run ended
     fn night_ran(&mut self) -> Option<Timestamp>;
     fn ran_the_night(&mut self, at: &Zoned);
+    /// The cron line of the night's run (state/sessions.json `tests.when`, 02:00 each day till set); Off is an empty line
+    fn night_line(&mut self) -> String {
+        jobclock::default_line("tests").into()
+    }
     /// Its code as one stamp: it changes when the program is built anew
     fn code(&mut self) -> String;
     /// The job started again on the new program, in its own pane
@@ -154,7 +159,7 @@ pub fn tests_look(w: &mut dyn TestsWorld, told: &mut BTreeSet<String>, hold: &mu
     }
     let tag = w.newest_tag();
     let now = w.now();
-    let night = !tag.is_empty() && night_due(&now, w.night_ran()); // the night's run: on the newest release, tested or not
+    let night = !tag.is_empty() && jobclock::due(&w.night_line(), w.night_ran(), &now); // the night's run: on the newest release, tested or not
     if tag.is_empty() || (tag == w.tested_tag() && !night) {
         w.tests_job(Step::Idle, "", "");
         return Look::Nap;

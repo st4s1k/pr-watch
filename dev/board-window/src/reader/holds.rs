@@ -19,8 +19,16 @@ pub(crate) const PAUSE_ROWS: [(&str, &str); 6] = [
     ("suite", "tests"),
 ];
 pub(crate) const RUNNERS: usize = 5;
-/// The four jobs that pause on their own: (hold id, job key). The triage is held under the errors loop's id
-pub(crate) const JOB_PAUSES: [(&str, &str); 4] = [("groom", "groom"), ("docsweep", "docsweep"), ("doctor", "doctor"), ("errors", "triage")];
+/// The jobs that pause on their own, the four Claude jobs and the release cut and the systems check (the tests job's Pause is
+/// its lane's): (hold id, job key). The triage is held under the errors loop's id
+pub(crate) const JOB_PAUSES: [(&str, &str); 6] = [
+    ("groom", "groom"),
+    ("docsweep", "docsweep"),
+    ("doctor", "doctor"),
+    ("errors", "triage"),
+    ("release", "release"),
+    ("systems", "systems"),
+];
 
 /// The hold id a job's Pause writes in holds.json, by its job key
 pub(crate) fn pause_id(job_key: &str) -> &'static str {
@@ -93,9 +101,11 @@ impl Holds {
         times.chain(&self.bad).map(|why| format!("Runners: {why}")).collect()
     }
 
-    /// Since when that job is paused by you: its own Pause, else the top Pause; none when it runs
+    /// Since when that job is paused by you: its own Pause, else the top Pause; none when it runs. The tests job's Pause is its
+    /// lane's (`tests`), the others' are in `jobs`
     pub fn job_paused(&self, key: &str) -> Option<&At> {
-        self.jobs.get(key).or_else(|| self.pause.as_ref().filter(|p| p.by == By::You).map(|p| &p.since))
+        let own = if key == "tests" { self.lanes.get(key) } else { self.jobs.get(key) };
+        own.or_else(|| self.pause.as_ref().filter(|p| p.by == By::You).map(|p| &p.since))
     }
 }
 

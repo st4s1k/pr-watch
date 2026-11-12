@@ -129,6 +129,41 @@ fn set_setting_writes_each_job_and_refuses_a_model_or_source_it_does_not_know() 
 }
 
 #[test]
+fn set_setting_when_keeps_the_line() {
+    let t = tools("setting-when");
+    press(&t, &["set-setting", "groom", "when", "0 6 * * *"]).unwrap();
+    press(&t, &["set-setting", "systems", "when", "30 19 * * *"]).unwrap();
+    press(&t, &["set-setting", "docsweep", "when", ""]).unwrap(); // empty: Off
+    let file = json_of(&t.join("state/sessions.json"));
+    assert_eq!((file["groom"]["when"].as_str(), file["systems"]["when"].as_str(), file["docsweep"]["when"].as_str()), (Some("0 6 * * *"), Some("30 19 * * *"), Some("")));
+    let set = prw_dev::reader::settings::read(&mut prw_dev::reader::Kept::default(), &t.join("state"), &t.join("sessions"), &t.join("home"));
+    assert_eq!(set.when["groom"], Ok("0 6 * * *".to_string()));
+    assert_eq!(set.when["docsweep"], Ok(String::new()));
+    assert_eq!(set.when["tests"], Ok("0 2 * * *".to_string()), "the default till set");
+    assert!(log(&t).contains("setting: groom when: 15 12 * * * → 0 6 * * *, by you, on the board"), "{}", log(&t));
+    assert!(press(&t, &["set-setting", "doctor", "when", "0 6 * * *"]).unwrap_err().starts_with("usage:"), "the doctors have no time");
+    assert!(press(&t, &["set-setting", "release", "model", "opus"]).unwrap_err().starts_with("usage:"), "a timer has no model");
+}
+
+#[test]
+fn a_wrong_when_is_refused_and_the_old_line_stays() {
+    let t = tools("setting-when-wrong");
+    press(&t, &["set-setting", "groom", "when", "0 6 * * *"]).unwrap();
+    let why = press(&t, &["set-setting", "groom", "when", "61 * * * *"]).unwrap_err();
+    assert!(why.starts_with("groom when \"61 * * * *\": "), "{why}");
+    assert_eq!(json_of(&t.join("state/sessions.json"))["groom"]["when"], "0 6 * * *");
+}
+
+#[test]
+fn a_model_change_keeps_the_when() {
+    let t = tools("setting-when-model");
+    press(&t, &["set-setting", "groom", "when", "0 6 * * *"]).unwrap();
+    press(&t, &["set-setting", "groom", "model", "sonnet"]).unwrap();
+    let file = json_of(&t.join("state/sessions.json"));
+    assert_eq!((file["groom"]["when"].as_str(), file["groom"]["model"].as_str()), (Some("0 6 * * *"), Some("sonnet")));
+}
+
+#[test]
 fn set_setting_by_size_writes_both_rows() {
     let t = tools("bysize");
     press(&t, &["set-setting", "by-size", "plan", "S", "high"]).unwrap();

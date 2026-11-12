@@ -48,6 +48,7 @@ pub mod groomclock;
 pub mod hang;
 pub mod holds;
 pub mod items;
+pub mod jobclock;
 pub mod jobrows;
 pub(crate) mod jobs;
 mod kept;

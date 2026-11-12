@@ -9,7 +9,7 @@ use jiff::{Timestamp, Zoned};
 use prw_dev::cmds::sonarcheck::Issue;
 use prw_dev::ship::macwait::{Hold, MacWait};
 use prw_dev::testsjob::bugs::BugWorld;
-use prw_dev::testsjob::pick::{crates_of, last_night, night_due, packages_of, plan_run, Kind, Pkg};
+use prw_dev::testsjob::pick::{crates_of, packages_of, plan_run, Kind, Pkg};
 use prw_dev::testsjob::sonarlook::{Scan, Seen, SonarWorld};
 use prw_dev::testsjob::state::Step;
 use prw_dev::testsjob::suite::Ran;
@@ -41,6 +41,7 @@ struct Made {
     tested: String,
     base: String,
     night: Option<Timestamp>,
+    night_line: String,
     stopped: bool,
     paused: bool,
     waits: Vec<MacWait>,
@@ -65,6 +66,7 @@ fn made() -> Made {
         tested: "v1.2.2".into(),
         base: String::new(),
         night: Some(at(7, 3, 0).timestamp()),
+        night_line: "0 2 * * *".into(),
         stopped: false,
         paused: false,
         waits: vec![],
@@ -201,6 +203,9 @@ impl TestsWorld for Made {
     }
     fn night_ran(&mut self) -> Option<Timestamp> {
         self.night
+    }
+    fn night_line(&mut self) -> String {
+        self.night_line.clone()
     }
     fn ran_the_night(&mut self, at: &Zoned) {
         self.calls.push("night".to_string());
@@ -408,17 +413,9 @@ fn new_code_starts_the_job_again_between_two_looks() {
     assert_eq!(w.calls, ["state idle", "nap 10", "state off"]);
 }
 
-// testpick.test.mjs
+// testpick.test.mjs (the 02:00 cases are tests/jobclock.rs's)
 #[test]
 fn the_night_run_is_due_once_after_two() {
-    assert_eq!(last_night(&at(7, 14, 41)), at(7, 2, 0));
-    assert_eq!(last_night(&at(7, 1, 59)), at(6, 2, 0));
-    assert_eq!(last_night(&at(7, 2, 0)), at(7, 2, 0));
-    assert!(night_due(&at(7, 14, 41), None)); // none ever
-    assert!(night_due(&at(7, 14, 41), Some(at(7, 1, 30).timestamp())));
-    assert!(!night_due(&at(7, 14, 41), Some(at(7, 2, 30).timestamp())));
-    assert!(!night_due(&at(7, 1, 0), Some(at(6, 2, 30).timestamp())));
-
     let mut w = made(); // on the newest release, tested or not
     w.tested = "v1.2.3".into();
     w.night = Some(at(6, 3, 0).timestamp());
@@ -472,4 +469,22 @@ fn changed_files_take_their_crates_and_the_dependents() {
     w.base = "v1.2.0".into();
     w.look();
     assert_eq!(w.said[0], "tests v1.2.3: the changed files' tests (1 file since v1.2.0: prw ui), beside the builds");
+}
+
+#[test]
+fn the_night_run_follows_its_line() {
+    let mut w = made(); // the newest release is tested; the last night's run ended at 02:30
+    w.tested = "v1.2.3".into();
+    w.night = Some(at(7, 2, 30).timestamp());
+    assert!(matches!(w.look(), Look::Nap));
+    assert!(w.did("night").is_empty(), "the 02:00 line ran at 02:30: the next is tomorrow");
+    w.night_line = "0 3 * * *".into();
+    assert!(matches!(w.look(), Look::Nap));
+    assert_eq!(w.did("night").len(), 1, "a 03:00 line has passed since 02:30");
+    let mut off = made(); // never ran, line off
+    off.tested = "v1.2.3".into();
+    off.night = None;
+    off.night_line = String::new();
+    off.look();
+    assert!(off.did("night").is_empty(), "an empty line is Off: no night run");
 }

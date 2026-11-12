@@ -7158,6 +7158,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   or takes its conversation up again, at the first check after it ended. Why: on orders #195 the conflict session
   was told a finding about the PR description after it had solved the conflict. Its `prw pr-edit` was refused, and
   it lived on and held the review off. The item's "Expected", queued 19:03.
+  Then (2026-11-12 18:10, held-pr-rebase): on a ticket a session of yours holds, a conflict is that session's. PR Watch
+  tells it once, like a finding, and starts no rebase and no conflict session. The session rebases onto the PR's
+  base and stages. `prw fixes-staged` then takes a branch rebased from origin's head, not only origin's head itself.
+  PR Watch pushes it with a lease on the head it read. While the conflict waits, the card says
+  "Not ready · 1 left" and the Push step stays unlit; the owner stays on the row. Why: on orders #207 ORD-034-orders
+  rebased by hand, `prw fixes-staged` refused the branch as diverged, and the card said "all agreed · ready to push"
+  with Auto-push lit. The maintainer pushed by hand. The maintainer picked "Your session, PR Watch pushes" and "Head
+  and Push step stop lying". Built by the item `own-session-conflict`.
 - **What a PR needs to merge is prw's, in `prw-merge` (prw, 2026-10-30).** Ask for reviewers: once per PR, when prw first
   sees it with nobody asked (GitHub asked no person and no person reviewed), one person who reviewed the repo's PRs
   merged in the last 30 days, in turn by login; every PR of yours, a subtask's too. After a push, whoever's last review

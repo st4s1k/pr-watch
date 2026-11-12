@@ -92,7 +92,7 @@
   "prw": {
     "collection_aliases": 0,
     "context_first": 11,
-    "tuple_args": 5
+    "tuple_args": 4
   },
   "push": {
     "collection_aliases": 1,

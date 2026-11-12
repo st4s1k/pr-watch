@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The words of `prw` are written once in the code, part 2
+- **Changed** Nothing changes for you: `prw` takes the same words and gives the same answers and exit codes.
+  Inside, the words about one PR are now read in one place. These are the fix, conflict, merge, review queue
+  and push words. A call written wrong still gets the same line.
+
 ## v1.362.0 · 2026-11-12
 
 ### Settings › Reviews says what its limits and switches do

@@ -30,7 +30,7 @@ fn other(repo: &str, word: &str) -> Result<String, Failure> {
         word.parse::<PrKey>()?;
         return Ok(word.to_string());
     }
-    Ok(PrKey::new(repo, prw_push::number(word)?).to_string())
+    Ok(PrKey::said(repo, word)?.to_string())
 }
 
 pub fn set(ctx: &mut Ctx, key: &str, mark: Mark, story: bool) -> Result<String, Failure> {

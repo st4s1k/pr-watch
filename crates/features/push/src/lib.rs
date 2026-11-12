@@ -18,12 +18,3 @@ mod reread;
 pub mod stopped;
 mod told;
 pub mod waiting;
-
-use prw_core::wire::{refused, Failure};
-
-/// A PR's number from a word's argument.
-pub fn number(word: &str) -> Result<u64, Failure> {
-    word.trim_start_matches('#')
-        .parse()
-        .map_err(|_| refused(format!("{word} is not a PR number")))
-}

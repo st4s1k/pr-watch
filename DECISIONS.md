@@ -1413,6 +1413,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: asked with the rule above and left out of it, since both sides shared the PR's start and findings files; each
   push the channel's review had read got a second private review of the same head, the token cost the maintainer
   keeps asking to cut ("be more conservative on the token usage").
+  Then (2026-11-12 11:39): the Rust app gets this rule again, at the push. With Private review on, a staged fix to a
+  review's finding waits for a pass that reads it. When the tree the push sends is the tree that pass read, the push
+  marks the new head reviewed. It sends each pushed finding the read did not name again to Done. A pushed tree that
+  differs still gets its pass, and so does a push no pass read while staged. Why: the read was not carried over the
+  push, so each fix round got a second review session for the same change. A rebase that changed no patch already
+  carries its read. The cost comes from the code and was not measured. The maintainer, 11:39:
+  "workflow-duplications - your picks", on [workflow-duplications-1]. Not built yet: the queued app item
+  `push-carries-read` (topic workflow-duplications).
 - **Each review queue (PR reviews, My PRs) has its own number of workers, 1 to 8, default 1. A worker is one PR's
   whole review flow.**
   Set on the Review queue's head (a ring with the number, one arc per worker, blue busy, grey free; "workers · N
@@ -4907,6 +4915,20 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `Call::send` is the one way in and a state keeps its rule in `TableDef::rule`; a check that keeps a ticket or a PR
   out of a state goes there, never on one sender.
   Then (2026-11-09 15:41) the maintainer picked "Yes, enum + links() (Recommended)". The state is an enum whose `links(self)` is an exhaustive match, held in a `Machine` struct, and the door's table is built from it. `Machine` is a struct, not a trait, and the four text tables (`item`, `question`, `sessions`, `pass`) get typed events. See "The code is one tree of types under `App`; each job has one owner".
+  Then (2026-11-12 11:39): one function says a key is late, on the awake clock. The check and Health's Late rule
+  both call it. Health's own skip for In review, its own Auto-fix rule and its wall clock go. So does the second
+  copy of Finishing's 2 hours. A session's Starting and Idle count awake time too, since they call the table's
+  `overdue`. The awake clock stays in the memory of `prw serve`, so a `prw health` typed in a terminal knows no
+  sleep. Why: Health and the check could disagree about one key. After the Mac slept, Health counted the sleep and
+  the check did not. The maintainer, 11:39: "workflow-duplications - your picks", on [workflow-duplications-2].
+  Not built yet: part of the queued app item `reread-at-limit` (topic workflow-duplications).
+  Then (2026-11-12 11:39): Held is a wait with the reason "you set it aside", and it never reminds. The page says
+  one word for it, Quiet. The button says "Move to Quiet" and the card says "Quiet by you". The state's id stays
+  `held`. The 7 Hold rows that no press can send go. Why: the only way into Held is Move to Quiet on a teammate's
+  PR, and such a PR is In review or Waits for GitHub. So the rows from the 7 states of your own PR were dead. No
+  real PR could show Held's reminder, and the test for it could not pass. The maintainer, 11:39:
+  "workflow-duplications - your picks", on [workflow-duplications-4], where the pick was the word Quiet. Not built
+  yet: part of the queued app item `state-limits` (topic workflow-duplications).
 
 - **Code watches long sessions; a model looks only on a sign of trouble (2026-11-08).** Each minute, code reads every
   long session's beats, the tool calls the PostToolUse hook stamps. Every 10 minutes it writes a progress line to the
@@ -4946,6 +4968,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   notification about it's result, then the next appropriate step/stage starts automatically, without analyzing the
   result of the previous one". At 11:21, "your picks on earlier questions" on [doctor-6] and [doctor-7], the times.
   Not built yet: it is part of the queued app item `watch-key` (topic doctor).
+  Then (2026-11-12 11:39): the watch is the one sender of "Your task still has open items". Both `goon.rs` files
+  go, and the notes `reviewgoon` and `ticketgoon` go with them. The watch's list of what is open takes the review's
+  step names. It keeps every case where no message is owed today. The check that ends an idle pass asks the watch
+  whether a message may still come. One note counts the 2 messages a start. Why: three senders each had their own
+  list and their own count. With the Opus test gone they would hold one rule at the same 2 idle minutes. The
+  maintainer, 11:39: "workflow-duplications - your picks", on [workflow-duplications-3]. Not built yet: part of the
+  queued app item `watch-key` (topic workflow-duplications).
 
 - **PR Watch's backend is rebuilt in Rust beside the old app and switched in one go; every part becomes a `prw`
   subcommand (2026-10-29; one piece at a time until that evening).** The maintainer's word reopens "PR Watch stays Python" (2026-10-13) and ends the `prw` trial
@@ -5833,6 +5862,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
    it is merged or closed. A push or a comment does not bring it back, it gets no review and no reminder. Your own PR
    gets neither control. Why: the maintainer, 2026-11-09: "wanna be able to move this to quiet"; asked whether a push
    or comment brings it back: "No, only by hand".
+  Then (2026-11-12 11:39): the card of a PR you moved to Quiet says "Quiet by you", where it said "Held by you".
+  The rule is in "The state machines get typed edges first, then a PR type and a ticket type (2026-11-07)", its
+  Then of the same time.
 - **Two optional extras: ticket-workflow (one source, a local TEAM.md updates never touch) and the ticket board (code in
   plugins/ticketboard, a Claude Code plugin; PR Watch never depends on it) (2026-10-22).** Setup › Extras has two
   switches, off by default, between the review skills and "Show waiting PRs". The skill is `skills/ticket-workflow`, the

@@ -111,19 +111,25 @@ fn past(values: &[Value]) -> Option<Value> {
         .max_by_key(|one| one["end"].as_str().unwrap_or("").to_string())
 }
 
-/// The keys of the tickets not Done that the links say block this one ("is blocked by").
+/// The side of a link the other ticket is on, and Jira's words there, for each kind that says this one needs it first.
+const NEEDS_FIRST: [(&str, &str); 2] = [("inward", "is blocked by"), ("outward", "depends on")];
+
+/// The keys of the tickets not Done that the links say this one needs first ("is blocked by" and "depends on").
 fn blocked_by(fields: &Value) -> Vec<&str> {
     fields["issuelinks"]
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|link| {
-            link["type"]["inward"]
-                .as_str()
-                .is_some_and(|words| words.eq_ignore_ascii_case("is blocked by"))
-                && link["inwardIssue"]["fields"]["status"]["statusCategory"]["key"] != DONE
+        .filter_map(|link| {
+            NEEDS_FIRST.iter().find_map(|(side, words)| {
+                let other = &link[format!("{side}Issue")];
+                (link["type"][side]
+                    .as_str()
+                    .is_some_and(|said| said.eq_ignore_ascii_case(words))
+                    && other["fields"]["status"]["statusCategory"]["key"] != DONE)
+                    .then(|| other["key"].as_str())?
+            })
         })
-        .filter_map(|link| link["inwardIssue"]["key"].as_str())
         .collect()
 }
 

@@ -1,10 +1,10 @@
 //! Plan by itself and Build by itself (Settings › Tickets), after each check and only inside the working hours.
-//! Plan starts the To Do tickets of an active sprint that are yours, nobody holds and no open "is blocked by" link
-//! stops, in Jira's rank, while fewer than Sessions at once plan or build; a subtask whose sibling is not done waits
+//! Plan starts the To Do tickets of an active sprint that are yours, nobody holds and no open link to a ticket outside
+//! its story ("is blocked by" or "depends on") stops, in Jira's rank, while fewer than Sessions at once plan or build; a subtask whose sibling is not done waits
 //! for it. An In Progress ticket of yours is started too when nothing is on it: no PR, no session, and no branch on
 //! origin that names its key (you may work on it by hand). A ticket with a PR in any state is left alone, quietly. A story with subtasks is never started, its subtasks are. Build builds each plan that is ready, as if you
 //! pressed Build it. A start that cannot launch holds Plan to the next check.
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::Path;
 
 use prw_core::store::Connection;
@@ -38,13 +38,39 @@ fn at_once(state_dir: &Path) -> usize {
         .clamp(1, 4) as usize
 }
 
-/// A To Do or In Progress ticket of an active sprint, yours, that no open link blocks and that heads no subtasks.
-fn plannable(row: &Value, heads: &HashSet<&str>) -> bool {
+/// {ticket: its parent}, for the rows that have one.
+fn parents<'a>(rows: &[&'a Value]) -> HashMap<&'a str, &'a str> {
+    rows.iter()
+        .filter_map(|row| Some((row["key"].as_str()?, row["parent"]["key"].as_str()?)))
+        .collect()
+}
+
+/// True when an open link of `row` names a ticket outside its story. A subtask's link to a sibling does not count:
+/// the subtask is planned and waits for the sibling's turn (`order::blocker`).
+fn blocked_outside(row: &Value, parents: &HashMap<&str, &str>) -> bool {
+    let story = row["parent"]["key"]
+        .as_str()
+        .filter(|_| row["subtask"] == true);
+    row["blockedBy"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|one| {
+            let sibling = one.as_str().and_then(|key| parents.get(key)).copied();
+            story.is_none() || sibling != story
+        })
+}
+
+/// A To Do or In Progress ticket of an active sprint, yours, that no open link to a ticket outside its story blocks
+/// and that heads no subtasks.
+fn plannable(row: &Value, parents: &HashMap<&str, &str>) -> bool {
     row["mine"] == true
         && (row["category"] == read::TODO || row["category"] == read::PROGRESS)
         && row["sprint"]["state"] == "active"
-        && row["blockedBy"].as_array().is_none_or(Vec::is_empty)
-        && !row["key"].as_str().is_some_and(|key| heads.contains(key))
+        && !blocked_outside(row, parents)
+        && !row["key"]
+            .as_str()
+            .is_some_and(|key| parents.values().any(|head| *head == key))
 }
 
 /// True when nothing is on the In Progress ticket: no PR of yours, no open PR of a teammate's that names it, no session
@@ -71,12 +97,9 @@ pub fn queue(state_dir: &Path, conn: &Connection, data: &Value) -> Vec<String> {
     let rows = read::all(data);
     let steps = Ticket::with_steps(conn, &rows);
     let needs = order::needs(conn, &rows);
-    let heads: HashSet<&str> = rows
-        .iter()
-        .filter_map(|row| row["parent"]["key"].as_str())
-        .collect();
+    let parents = parents(&rows);
     rows.iter()
-        .filter(|row| plannable(row, &heads))
+        .filter(|row| plannable(row, &parents))
         .filter_map(|row| row["key"].as_str().map(|key| (row, key)))
         .filter(|(row, key)| {
             fresh(conn, &steps, key)
@@ -102,17 +125,14 @@ fn plan(
     let rows = read::all(data);
     let steps = Ticket::with_steps(conn, &rows);
     let needs = order::needs(conn, &rows);
-    let heads: HashSet<&str> = rows
-        .iter()
-        .filter_map(|row| row["parent"]["key"].as_str())
-        .collect();
+    let parents = parents(&rows);
     let busy = steps
         .values()
         .filter(|ticket| BUSY.contains(&ticket.id()))
         .count();
     let mut room = at_once(state_dir).saturating_sub(busy);
     let mut lines = Vec::new();
-    for row in rows.iter().filter(|row| plannable(row, &heads)) {
+    for row in rows.iter().filter(|row| plannable(row, &parents)) {
         let key = row["key"].as_str().unwrap_or("");
         if !fresh(conn, &steps, key) {
             continue;

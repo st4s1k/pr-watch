@@ -1,6 +1,6 @@
 //! The turns of a story's subtasks (DECISIONS "Start on a ticket: one PR Watch session per story"): a subtask waits for
 //! the ones before it and starts once the one before has its PR open, not merged. The order is what each needs done
-//! first (Jira's open "is blocked by" links, and the "after" the sorting of its story gave), then Jira's rank.
+//! first (Jira's open "is blocked by" and "depends on" links, and the "after" the sorting of its story gave), then Jira's rank.
 use std::collections::HashMap;
 
 use prw_core::store::Connection;
@@ -17,7 +17,7 @@ pub type Needs = HashMap<String, Vec<String>>;
 /// The steps that end a subtask's turn: its PR is open (or merged), or it is done or over.
 pub const ENDED: [&str; 4] = ["pr", "finishing", "done", "over"];
 
-/// What each ticket of `rows` needs done first: its open "is blocked by" links and the sorting's "after".
+/// What each ticket of `rows` needs done first: its open links ("is blocked by", "depends on") and the sorting's "after".
 pub fn needs(conn: &Connection, rows: &[&Value]) -> Needs {
     let mut after = triage::after(conn);
     rows.iter()

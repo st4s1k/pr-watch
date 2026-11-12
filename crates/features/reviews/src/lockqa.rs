@@ -4,6 +4,7 @@
 //! decided a question: it is the answer, not the comment.
 use std::path::Path;
 
+use prw_core::action::{Parsed, PlanWord};
 use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
@@ -11,7 +12,6 @@ use prw_settings::refs::{self, Kind};
 use serde::{Deserialize, Serialize};
 
 const PLAN: &str = "review-plan";
-const USAGE: &str = "prw review ask <repo> <pr> <source> <question>, answer <repo> <pr> <n> yes|no <answer> [<comment link>], searched <repo> <pr> <files> <lines> <found> [<earlier comments, one line>], limit <repo> <pr> <what was not checked>";
 
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
@@ -97,22 +97,16 @@ pub fn clear(conn: &mut Connection, key: &str) -> Result<(), Failure> {
     keep::note_del(conn, PLAN, key)
 }
 
-fn number(text: &str) -> Result<usize, Failure> {
-    text.trim()
-        .parse()
-        .map_err(|_| usage(format!("{text} is not a number: {USAGE}")))
-}
-
-/// `ask|answer|searched|limit` of a session: what it prints. Usage (exit 2) for words that do not fit.
+/// `ask|answer|searched|limit` of a session: what it prints. The call is parsed in prw-core (`PlanWord`); a wrong
+/// shape says its line (exit 2) once the plan is read.
 pub fn command(
     conn: &mut Connection,
     key: &str,
-    word: &str,
-    more: &[&str],
+    said: Parsed<PlanWord>,
 ) -> Result<String, Failure> {
     let mut plan = load(conn, key)?;
-    let said = match (word, more) {
-        ("ask", [source, question]) => {
+    let said = match said? {
+        PlanWord::Ask { source, question } => {
             plan.questions.push(Question {
                 q: plain(question),
                 source: plain(source),
@@ -120,39 +114,33 @@ pub fn command(
             });
             format!("question {} asked", plan.questions.len())
         }
-        ("answer", [n, yes @ ("yes" | "no"), words, link @ ..]) if link.len() <= 1 => {
-            let n = number(n)?;
+        PlanWord::Answer { n, ok, words, link } => {
             let question = n
                 .checked_sub(1)
                 .and_then(|at| plan.questions.get_mut(at))
-                .ok_or_else(|| usage(format!("no question {n}: {USAGE}")))?;
-            question.ok = Some(*yes == "yes");
+                .ok_or_else(|| usage(format!("no question {n}: {}", PlanWord::USAGE)))?;
+            question.ok = Some(ok);
             question.answer = plain(words);
-            question.link = link.first().map(ToString::to_string);
+            question.link = link.map(ToString::to_string);
             format!("question {n} answered")
         }
-        ("searched", [files, lines, found, earlier @ ..])
-            if earlier.len() <= 1
-                && !earlier
-                    .iter()
-                    .any(|one| one.trim().parse::<usize>().is_ok()) =>
-        {
+        PlanWord::Searched {
+            files,
+            lines,
+            found,
+            earlier,
+        } => {
             plan.searched = Some(Searched {
-                files: number(files)?,
-                lines: number(lines)?,
-                found: number(found)?,
-                earlier: earlier.first().map(|one| plain(one)).unwrap_or_default(),
+                files,
+                lines,
+                found,
+                earlier: earlier.map(plain).unwrap_or_default(),
             });
             "search noted".into()
         }
-        ("limit", [words]) => {
+        PlanWord::Limit(words) => {
             plan.limits.push(plain(words));
             "limit noted".into()
-        }
-        _ => {
-            return Err(usage(format!(
-                "that is not how prw review {word} is written: {USAGE}"
-            )))
         }
     };
     save(conn, key, &plan)?;

@@ -84,7 +84,7 @@ fn on_pr(
                 skips: args.all("--skip"),
             },
         ),
-        PassMove::Plan { word, more } => prw_reviews::plan(ctx.conn, &pr.to_string(), word, more),
+        PassMove::Plan(said) => prw_reviews::plan(ctx.conn, &pr.to_string(), said),
         PassMove::Threads => session::threads(repo, pr),
         PassMove::Hide(review) => session::hide(repo, pr, review),
         PassMove::Post(file) => session::post(ctx, repo, pr, id, file),

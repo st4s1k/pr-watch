@@ -21,6 +21,7 @@ pub mod work;
 
 use std::path::Path;
 
+use prw_core::action::{Parsed, Ticketboard};
 use prw_core::wire::{usage, Reply};
 
 use locate::Probe;
@@ -36,29 +37,9 @@ fn probe(state_dir: &Path, folder: &str) -> Reply {
     ))
 }
 
-pub fn run(state_dir: &Path, rest: &[&str]) -> Reply {
-    match rest {
-        ["probe", folder] => probe(state_dir, folder),
-        _ => Err(usage(
-            "that is not how prw ticketboard is written: prw ticketboard probe <folder>",
-        )),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn any_other_form_says_how_it_is_written() {
-        for rest in [&[][..], &["probe"], &["probe", "a", "b"], &["board"]] {
-            let line = run(Path::new("."), rest)
-                .expect_err("not a form of prw ticketboard")
-                .line;
-            assert_eq!(
-                line,
-                "that is not how prw ticketboard is written: prw ticketboard probe <folder>"
-            );
-        }
+/// Do one word of the reader. The call is parsed in prw-core (`Ticketboard`).
+pub fn run(state_dir: &Path, said: Parsed<Ticketboard>) -> Reply {
+    match said? {
+        Ticketboard::Probe(folder) => probe(state_dir, folder),
     }
 }

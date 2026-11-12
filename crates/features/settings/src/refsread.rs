@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use prw_core::action::Refs;
 use prw_core::git::{said, Git};
 use prw_core::store::Connection;
 use prw_core::{clock, keep, paths, store};
@@ -76,7 +77,8 @@ fn reading(state_dir: &Path, key: &str) -> Result<(String, Value, String), (u8, 
     Ok((path, record, commit))
 }
 
-fn told(action: &str, records: &[Value], now: i64) -> String {
+/// One line for each repo: what a sync fetched, or with no sync where each repo is.
+fn told(syncing: bool, records: &[Value], now: i64) -> String {
     if records.is_empty() {
         return "no reference repos (Settings → Reference repos, or reference_repos in config.json)\n".into();
     }
@@ -84,35 +86,56 @@ fn told(action: &str, records: &[Value], now: i64) -> String {
         .iter()
         .map(|record| {
             let who = record["name"].as_str().unwrap_or("");
-            match (action, record["error"].is_null()) {
-                ("sync", true) => format!("{who}: {}\n", label(record).unwrap_or_default()),
-                ("status", _) => format!(
+            match (syncing, record["error"].is_null()) {
+                (true, true) => format!("{who}: {}\n", label(record).unwrap_or_default()),
+                (false, _) => format!(
                     "{who}: {}  ({})\n",
                     line(record, now),
                     record["path"].as_str().unwrap_or("")
                 ),
-                _ => format!("{who}: {}\n", line(record, now)),
+                (true, false) => format!("{who}: {}\n", line(record, now)),
             }
         })
         .collect()
 }
 
-/// `prw read refs <rest>`; `json` for status and sync.
-pub fn run(state_dir: &Path, json: bool, rest: &[&str]) -> Said {
-    let now = clock::now();
-    match rest {
-        [action @ ("sync" | "status")] => {
-            let records = if *action == "sync" { sync(state_dir) } else { status(state_dir) };
-            let failed = *action == "sync" && records.iter().any(|r| !r["error"].is_null());
-            let out = if json { prw_core::wire::json(serde_json::json!({"repos": records})) } else { told(action, &records, now) };
-            if failed { Err((1, out.trim_end().to_string())) } else { Ok(out) }
+/// `prw read refs <said>`; `json` for status and sync. The call is parsed in prw-core (`Refs`).
+pub fn run(state_dir: &Path, json: bool, said: Refs) -> Said {
+    match said {
+        Refs::Sync | Refs::Status => {
+            let (syncing, now) = (said == Refs::Sync, clock::now());
+            let records = if syncing {
+                sync(state_dir)
+            } else {
+                status(state_dir)
+            };
+            let failed = syncing && records.iter().any(|r| !r["error"].is_null());
+            let out = if json {
+                prw_core::wire::json(serde_json::json!({"repos": records}))
+            } else {
+                told(syncing, &records, now)
+            };
+            if failed {
+                Err((1, out.trim_end().to_string()))
+            } else {
+                Ok(out)
+            }
         }
-        ["show", key, target] => {
+        Refs::Show {
+            repo: key,
+            path: target,
+        } => {
             let (path, record, commit) = reading(state_dir, key)?;
             let clean = target.trim_matches('/');
             let (out, commit) = match Kind::of(&record) {
-                Kind::Git => (read(&path, &["show", &format!("{commit}:{clean}")], &[])?.1, commit),
-                Kind::Docs => (refdocs::show(&path, clean).map_err(fail)?, refdocs::file_hash(&path, clean)),
+                Kind::Git => (
+                    read(&path, &["show", &format!("{commit}:{clean}")], &[])?.1,
+                    commit,
+                ),
+                Kind::Docs => (
+                    refdocs::show(&path, clean).map_err(fail)?,
+                    refdocs::file_hash(&path, clean),
+                ),
             };
             noted(
                 state_dir,
@@ -122,28 +145,77 @@ pub fn run(state_dir: &Path, json: bool, rest: &[&str]) -> Said {
             );
             Ok(out)
         }
-        ["ls", key] | ["ls", key, _] => {
-            let folder = rest.get(2).map_or("", |f| f.trim_matches('/'));
+        Refs::Ls { repo: key, dir } => {
+            let folder = dir.map_or("", |f| f.trim_matches('/'));
             let (path, record, commit) = reading(state_dir, key)?;
             if Kind::of(&record) == Kind::Docs {
                 return refdocs::ls(&path, folder).map_err(fail);
             }
-            let tree = if folder.is_empty() { commit } else { format!("{commit}:{folder}") };
+            let tree = if folder.is_empty() {
+                commit
+            } else {
+                format!("{commit}:{folder}")
+            };
             let (_, out) = read(&path, &["ls-tree", "-z", &tree], &[])?;
-            Ok(out.split('\0').filter(|entry| !entry.is_empty()).filter_map(|entry| entry.split_once('\t').map(|(info, name)| format!("{name}{}\n", if info.split(' ').nth(1) == Some("tree") { "/" } else { "" }))).collect())
+            Ok(out
+                .split('\0')
+                .filter(|entry| !entry.is_empty())
+                .filter_map(|entry| {
+                    entry.split_once('\t').map(|(info, name)| {
+                        format!(
+                            "{name}{}\n",
+                            if info.split(' ').nth(1) == Some("tree") {
+                                "/"
+                            } else {
+                                ""
+                            }
+                        )
+                    })
+                })
+                .collect())
         }
-        ["diff", key, since, tail @ ..] if tail.is_empty() || tail[0] == "--" => {
+        Refs::Diff {
+            repo: key,
+            from: since,
+            paths,
+        } => {
             let (path, record, commit) = reading(state_dir, key)?;
-            let paths: Vec<&str> = tail.iter().skip(1).copied().collect();
             if Kind::of(&record) == Kind::Docs {
-                eprintln!("note: {} is a docs folder with no history: the files whole as they are now", record["name"].as_str().unwrap_or(""));
-                return Ok(paths.iter().map(|one| format!("== {one}\n{}", refdocs::show(&path, one).unwrap_or_else(|_| "(not there)\n".into()))).collect());
+                eprintln!(
+                    "note: {} is a docs folder with no history: the files whole as they are now",
+                    record["name"].as_str().unwrap_or("")
+                );
+                return Ok(paths
+                    .iter()
+                    .map(|one| {
+                        format!(
+                            "== {one}\n{}",
+                            refdocs::show(&path, one).unwrap_or_else(|_| "(not there)\n".into())
+                        )
+                    })
+                    .collect());
             }
-            if read(&path, &["cat-file", "-e", &format!("{since}^{{commit}}")], &[]).is_err() {
-                eprintln!("note: {} is not in the folder (main was rewritten): the files whole at {}", &since[..7.min(since.len())], &commit[..7]);
+            if read(
+                &path,
+                &["cat-file", "-e", &format!("{since}^{{commit}}")],
+                &[],
+            )
+            .is_err()
+            {
+                eprintln!(
+                    "note: {} is not in the folder (main was rewritten): the files whole at {}",
+                    &since[..7.min(since.len())],
+                    &commit[..7]
+                );
                 let mut out = String::new();
                 for one in paths {
-                    let shown = read(&path, &["show", &format!("{commit}:{}", one.trim_matches('/'))], &[128]).map(|(_, text)| text).unwrap_or_default();
+                    let shown = read(
+                        &path,
+                        &["show", &format!("{commit}:{}", one.trim_matches('/'))],
+                        &[128],
+                    )
+                    .map(|(_, text)| text)
+                    .unwrap_or_default();
                     out.push_str(&format!("== {one}\n{shown}"));
                 }
                 return Ok(out);
@@ -152,9 +224,8 @@ pub fn run(state_dir: &Path, json: bool, rest: &[&str]) -> Said {
             args.extend(paths);
             read(&path, &args, &[]).map(|(_, out)| out)
         }
-        ["permalink", key, target] | ["permalink", key, target, _] => permalink(state_dir, key, target, rest.get(3).copied()),
-        ["grep", args @ ..] => grep(state_dir, args),
-        _ => Err((2, "usage: prw read refs sync | status | ls <repo> [<dir>] | show <repo> <path> | grep [<option>...] <pattern> [<repo>] [-- <path>...] | diff <repo> <from> [-- <path>...] | permalink <repo> <path> [<line>|<from>-<to>]".into())),
+        Refs::Permalink { repo, path, lines } => permalink(state_dir, repo, path, lines),
+        Refs::Grep(args) => grep(state_dir, args),
     }
 }
 

@@ -1,24 +1,31 @@
 //! What PR Watch can be asked to do. A call of `prw` is parsed once, here: its first word is a `Word`, and the word
 //! with its arguments is an `Action`. `prw` does each action in one `match`.
 //! The words about one PR carry their PR and their own fields (`pr`), and so do the words of a ticket's session, of
-//! a review session, of the judge, of the updates, of Jira, of the door and of a PR's flow. A word whose owner
-//! still reads its own arguments carries them as they came (`Rest`).
+//! a review session and its plan, of the judge, of the updates, of Jira, of the door, of a PR's flow, of the reads,
+//! of the ticket board's reader and of the working hours. A word whose owner still reads its own arguments carries
+//! them as they came (`Rest`).
 mod flow;
+mod hours;
 mod jira;
 mod pass;
 mod pr;
+mod read;
 mod state;
 mod ticket;
+mod ticketboard;
 mod update;
 mod watch;
 mod word;
 
 pub use flow::Flow;
+pub use hours::Hours;
 pub use jira::JiraWord;
-pub use pass::{Pass, PassMove};
+pub use pass::{Pass, PassMove, PlanWord};
 pub use pr::{Conflict, Fix, Merge, Parsed, ReviewQueue};
+pub use read::{Read, Refs};
 pub use state::State;
 pub use ticket::Ticket;
+pub use ticketboard::Ticketboard;
 pub use update::Update;
 pub use watch::{Watch, WatchMove};
 pub use word::Word;
@@ -81,8 +88,9 @@ pub enum Action<'a> {
     },
     Chat(Rest<'a>),
     TicketDraft(Rest<'a>),
-    ReadRefs(Rest<'a>),
-    Read(Rest<'a>),
+    ReadRefs(Parsed<Refs<'a>>),
+    /// `read ...`: none for a shape no read takes. Its owner writes that line, for the calling session's kind.
+    Read(Option<Read<'a>>),
     Event {
         id: &'a str,
         word: &'a str,
@@ -118,11 +126,11 @@ pub enum Action<'a> {
     Review(Parsed<Pass<'a>>),
     Merge(Parsed<Merge<'a>>),
     Jira(Parsed<JiraWord<'a>>),
-    Ticketboard(Rest<'a>),
+    Ticketboard(Parsed<Ticketboard<'a>>),
     Tickets,
     Ticket(Parsed<Ticket<'a>>),
     NotifyTest,
-    AutoReviewHours(Rest<'a>),
+    AutoReviewHours(Parsed<Hours<'a>>),
     Switches {
         repo: &'a str,
         number: &'a str,
@@ -193,10 +201,10 @@ impl<'a> Action<'a> {
             Word::Sessions => sessions(rest),
             Word::Chat => Some(Action::Chat(rest)),
             Word::TicketDraft => Some(Action::TicketDraft(rest)),
-            Word::Read => match rest {
-                ["refs", rest @ ..] => Some(Action::ReadRefs(rest)),
-                _ => Some(Action::Read(rest)),
-            },
+            Word::Read => Some(match rest {
+                ["refs", rest @ ..] => Action::ReadRefs(read::refs(rest)),
+                _ => Action::Read(read::parse(rest)),
+            }),
             Word::Event => match rest {
                 [id, word] => Some(Action::Event { id, word }),
                 _ => None,
@@ -279,7 +287,7 @@ impl<'a> Action<'a> {
                 one(rest).map(|why| pr.map(|pr| Merge::CheckCall { pr, why }))
             }),
             Word::Jira => Some(Action::Jira(jira::parse(rest))),
-            Word::Ticketboard => Some(Action::Ticketboard(rest)),
+            Word::Ticketboard => Some(Action::Ticketboard(ticketboard::parse(rest))),
             Word::Tickets => bare(rest, Action::Tickets),
             Word::Step => on_ticket(rest, |key, rest| {
                 one(rest).map(|step| Ticket::Step { key, step })
@@ -296,7 +304,7 @@ impl<'a> Action<'a> {
             Word::UnclaimTicket => ticket(one(rest).map(Ticket::Unclaim)),
             Word::Own => ticket(two(rest).map(|(key, why)| Ticket::Own { key, why })),
             Word::NotifyTest => bare(rest, Action::NotifyTest),
-            Word::AutoReviewHours => Some(Action::AutoReviewHours(rest)),
+            Word::AutoReviewHours => Some(Action::AutoReviewHours(hours::parse(rest))),
             Word::Switches => two(rest).map(|(repo, number)| Action::Switches { repo, number }),
             Word::Config => one(rest).map(Action::Config),
             Word::Rules => bare(rest, Action::Rules),
@@ -522,13 +530,11 @@ mod tests {
             Word::QueueOrder => (&["orders#7", "orders#8"], &[]),
             Word::Reply => (&["orders", "7", "12", "done"], &[]),
             Word::Switch => (&["orders#7", "auto-fix", "on"], &[]),
+            Word::Read => (&["refs", "status"], &[]),
+            Word::Ticketboard => (&["probe", "."], &[]),
+            Word::AutoReviewHours => (&["08:00", "19:00"], &[]),
             // these words read their own arguments: any pass
-            Word::ErrorsAck
-            | Word::Chat
-            | Word::TicketDraft
-            | Word::Read
-            | Word::Ticketboard
-            | Word::AutoReviewHours => (&["orders", "7"], &[]),
+            Word::ErrorsAck | Word::Chat | Word::TicketDraft => (&["orders", "7"], &[]),
         }
     }
 
@@ -547,6 +553,10 @@ mod tests {
             Action::Fix(said) => said.as_ref().err(),
             Action::ReviewQueue(said) => said.as_ref().err(),
             Action::Merge(said) => said.as_ref().err(),
+            Action::Review(Ok(Pass::OnPr {
+                step: Ok(PassMove::Plan(said)),
+                ..
+            })) => said.as_ref().err(),
             Action::Review(Ok(Pass::OnPr { step, .. })) => step.as_ref().err(),
             Action::Review(said) => said.as_ref().err(),
             Action::Ticket(Ok(Ticket::Wrong { how, .. })) => Some(how),
@@ -557,6 +567,9 @@ mod tests {
             Action::State(said) => said.as_ref().err(),
             Action::Flow(said) => said.as_ref().err(),
             Action::Jira(said) => said.as_ref().err(),
+            Action::ReadRefs(said) => said.as_ref().err(),
+            Action::Ticketboard(said) => said.as_ref().err(),
+            Action::AutoReviewHours(said) => said.as_ref().err(),
             _ => None,
         }
     }
@@ -601,6 +614,14 @@ mod tests {
             parsed(&["not-mine", "orders", "7"]),
             Some(Action::Fix(Ok(Fix::Gone(Word::NotMine))))
         );
+
+        assert_eq!(
+            parsed(&["read", "prs"]),
+            Some(Action::Read(Some(Read::Prs(None))))
+        );
+        // a read in no shape is an action all the same: its owner says the line
+        assert_eq!(parsed(&["read", "cards"]), Some(Action::Read(None)));
+        assert_eq!(parsed(&["read"]), Some(Action::Read(None)));
 
         assert_eq!(parsed(&["auto-fix-on"]), None);
         assert_eq!(parsed(&[]), None);

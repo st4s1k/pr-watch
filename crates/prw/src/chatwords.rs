@@ -1,11 +1,13 @@
-//! The words of a chat's session: `prw chat`, `prw sessions <chat> ...`, `prw ticket-draft` and `prw read`. They parse the
-//! call and print the answer; the work is in prw-chat, prw-newticket and prw-reads. The session is the one named in
-//! `PR_WATCH_BACKGROUND`, which PR Watch sets in every session it starts.
+//! The words of a chat's session: `prw chat`, `prw sessions <chat> ...`, `prw ticket-draft` and `prw read`. They print
+//! the answer; the work is in prw-chat, prw-newticket and prw-reads. A `read` is parsed in prw-core (`Read`); the
+//! other three still parse their own call. The session is the one named in `PR_WATCH_BACKGROUND`, which PR Watch
+//! sets in every session it starts.
 use std::path::Path;
 
-use prw_core::action::Word;
+use prw_core::action::{Read, Word};
 use prw_core::wire::{refused, usage, Args, Failure, Reply};
 use prw_core::{clock, paths, store};
+use prw_reads::{github, jira};
 
 fn session() -> String {
     std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default()
@@ -90,42 +92,44 @@ fn read_usage(kind: Option<prw_core::session::Kind>) -> String {
     format!("usage: prw read {}", calls.join(" | "))
 }
 
-/// `prw read <one of READS>`; `read refs` is the settings'.
-pub fn read(state_dir: &Path, rest: &[&str]) -> Reply {
-    match rest {
-        ["list"] => Ok(prw_reads::addresses::list()),
-        [address] if address.starts_with('/') => prw_reads::addresses::read(address, |path| {
-            let (status, body) = prw_serve::get(state_dir, path)?;
-            if status == 200 {
-                Ok(body)
-            } else if status == 404 || status == 405 {
-                Err(usage(format!(
-                    "{path} is not an address a chat reads; `prw read list` names them"
-                )))
-            } else {
-                Err(refused(format!("{path} answered {status}: {body}")))
-            }
-        }),
-        ["pr", repo, n] => prw_reads::github::pr(state_dir, repo, n),
-        ["pr", repo, n, "diff", from] => prw_reads::github::pr_diff(state_dir, repo, n, from),
-        ["pr", repo, n, "range", old, new] => {
-            prw_reads::github::pr_range(state_dir, repo, n, (old, new))
+/// One address of the page, read from the server that runs.
+fn address(state_dir: &Path, at: &str) -> Reply {
+    prw_reads::addresses::read(at, |path| {
+        let (status, body) = prw_serve::get(state_dir, path)?;
+        if status == 200 {
+            Ok(body)
+        } else if status == 404 || status == 405 {
+            Err(usage(format!(
+                "{path} is not an address a chat reads; `prw read list` names them"
+            )))
+        } else {
+            Err(refused(format!("{path} answered {status}: {body}")))
         }
-        ["pr", repo, n, "file", path] => prw_reads::github::pr_file(state_dir, repo, n, path),
-        ["prs"] => prw_reads::github::prs(state_dir, "all"),
-        ["prs", which] => prw_reads::github::prs(state_dir, which),
-        ["ticket", key] => prw_reads::jira::ticket(state_dir, key),
-        ["board", words @ ..] => prw_reads::jira::board(state_dir, words),
-        ["log", repo] => prw_reads::github::log(state_dir, repo, None),
-        ["log", repo, path] => prw_reads::github::log(state_dir, repo, Some(path)),
-        ["code", repo, "show", path] => prw_reads::github::show(state_dir, repo, path),
-        ["code", repo, pattern] => prw_reads::github::code(state_dir, repo, pattern),
-        _ => {
-            let kind = conn(state_dir)
-                .ok()
-                .and_then(|conn| prw_sessions::record::get(&conn, &session()).ok().flatten())
-                .map(|record| record.kind);
-            Err(usage(read_usage(kind)))
-        }
+    })
+}
+
+/// `prw read <one of READS>`; `read refs` is the settings'. A shape no read takes gets the usage of the calling
+/// session's kind.
+pub fn read(state_dir: &Path, said: Option<Read>) -> Reply {
+    let Some(said) = said else {
+        let kind = conn(state_dir)
+            .ok()
+            .and_then(|conn| prw_sessions::record::get(&conn, &session()).ok().flatten())
+            .map(|record| record.kind);
+        return Err(usage(read_usage(kind)));
+    };
+    match said {
+        Read::List => Ok(prw_reads::addresses::list()),
+        Read::Address(at) => address(state_dir, at),
+        Read::Pr { repo, n } => github::pr(state_dir, repo, n),
+        Read::PrDiff { repo, n, from } => github::pr_diff(state_dir, repo, n, from),
+        Read::PrRange { repo, n, old, new } => github::pr_range(state_dir, repo, n, (old, new)),
+        Read::PrFile { repo, n, path } => github::pr_file(state_dir, repo, n, path),
+        Read::Prs(which) => github::prs(state_dir, which.unwrap_or("all")),
+        Read::Ticket(key) => jira::ticket(state_dir, key),
+        Read::Board(words) => jira::board(state_dir, words),
+        Read::Log { repo, path } => github::log(state_dir, repo, path),
+        Read::Code { repo, pattern } => github::code(state_dir, repo, pattern),
+        Read::CodeShow { repo, path } => github::show(state_dir, repo, path),
     }
 }

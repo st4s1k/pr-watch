@@ -126,8 +126,8 @@ fn act(state_dir: &Path, args: &Args, command: &[String], action: Action) -> Rep
         Action::SessionsTell { pr, text } => sessions::tell(state_dir, pr, &text.join(" ")),
         Action::Chat(rest) => chatwords::chat(state_dir, args, rest),
         Action::TicketDraft(rest) => chatwords::ticket_draft(state_dir, rest),
-        Action::ReadRefs(rest) => settingswords::read_refs(state_dir, args, rest),
-        Action::Read(rest) => chatwords::read(state_dir, rest),
+        Action::ReadRefs(said) => settingswords::read_refs(state_dir, args, said),
+        Action::Read(said) => chatwords::read(state_dir, said),
         Action::Event { id, word } => sessions::event(state_dir, id, word),
         Action::SessionStart => sessions::session_start(state_dir, &registry(), args),
         Action::GuardWords(kind) => prw_guard::kind_words(args, kind),
@@ -154,11 +154,11 @@ fn act(state_dir: &Path, args: &Args, command: &[String], action: Action) -> Rep
         Action::Review(said) => passwords::run(state_dir, &registry(), args, said),
         Action::Merge(said) => mergewords::run(state_dir, &registry(), args, said),
         Action::Jira(said) => prw_jira::run(state_dir, args, said),
-        Action::Ticketboard(rest) => prw_ticketboard::run(state_dir, rest),
+        Action::Ticketboard(said) => prw_ticketboard::run(state_dir, said),
         Action::Tickets => tickets::run(state_dir, args),
         Action::Ticket(said) => ticketwords::run(state_dir, &registry(), args, said),
         Action::NotifyTest => settingswords::notify_test(),
-        Action::AutoReviewHours(rest) => settingswords::hours(state_dir, rest),
+        Action::AutoReviewHours(said) => settingswords::hours(state_dir, said),
         Action::Switches { repo, number } => {
             settingswords::pr_switches(state_dir, args, repo, number)
         }

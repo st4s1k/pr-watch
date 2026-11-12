@@ -1,7 +1,9 @@
 //! A word of a ticket's session, of a review session or of the judge is parsed in prw-core, and its owner still runs
 //! its own checks first: the db opens, a ticket you are on stops `step`, a review word names a repo it does not
 //! watch, a PR that is none and a missing session, and the judge looks only at its own session. Only then comes the
-//! line of a wrong shape. `prw` runs as a program.
+//! line of a wrong shape. A word of the review's plan is a review word, and says its line last too. The working
+//! hours, the reference repos and the ticket board have no check of their own, so they say it at once. `prw` runs
+//! as a program.
 use crate::common;
 
 use common::reviewsworld;
@@ -115,4 +117,85 @@ fn a_db_that_does_not_open_is_said_before_the_line_of_a_wrong_shape() {
         );
         assert!(!run.err.contains("is written"), "{words:?}: {}", run.err);
     }
+}
+
+#[test]
+fn a_word_of_the_plan_checks_its_repo_its_pr_and_its_session_before_the_line_of_its_wrong_shape() {
+    let s = Sandbox::new(common::PRW);
+    s.config(CONFIG);
+    for (words, code, line) in [
+        (
+            &["review", "limit", "billing", "x"][..],
+            1,
+            "billing is not a repo prw watches",
+        ),
+        (
+            &["review", "limit", "orders", "x"],
+            1,
+            "x is not a PR number",
+        ),
+        (
+            &["review", "limit", "orders", "7"],
+            2,
+            "this word runs inside a review session",
+        ),
+    ] {
+        let run = s.prw(words);
+        assert_eq!(run.code, code, "{words:?}: {}", run.err);
+        assert!(run.err.contains(line), "{words:?}: {}", run.err);
+    }
+    for (words, line) in [
+        (
+            &["review", "limit", "orders", "7"][..],
+            "that is not how prw review limit is written: prw review ask <repo> <pr> <source> <question>",
+        ),
+        (
+            &["review", "answer", "orders", "7", "one", "yes", "It does."],
+            "one is not a number: prw review ask",
+        ),
+        (
+            &["review", "answer", "orders", "7", "4", "yes", "It does."],
+            "no question 4: prw review ask",
+        ),
+    ] {
+        let run = s.prw_with(&[SESSION], "", words);
+        assert_eq!(run.code, 2, "{words:?}: {}", run.err);
+        assert!(run.err.contains(line), "{words:?}: {}", run.err);
+    }
+}
+
+#[test]
+fn the_hours_the_reference_repos_and_the_ticket_board_say_the_line_of_a_wrong_shape_at_once() {
+    let s = Sandbox::new(common::PRW);
+    s.config(CONFIG);
+    std::fs::create_dir_all(s.state().join("pr-watch.db")).expect("a folder where the db goes");
+    for (words, line) in [
+        (
+            &["auto-review-hours"][..],
+            "usage: auto-review-hours <from> <to> | on | off",
+        ),
+        (
+            &["auto-review-hours", "08:00", "19:00", "on"],
+            "usage: auto-review-hours <from> <to> | on | off",
+        ),
+        (
+            &["read", "refs"],
+            "usage: prw read refs sync | status | ls <repo> [<dir>]",
+        ),
+        (
+            &["read", "refs", "diff", "arch", "abc1234", "docs"],
+            "usage: prw read refs sync | status | ls <repo> [<dir>]",
+        ),
+        (
+            &["ticketboard", "probe"],
+            "that is not how prw ticketboard is written: prw ticketboard probe <folder>",
+        ),
+    ] {
+        let run = s.prw(words);
+        assert_eq!(run.code, 2, "{words:?}: {}", run.err);
+        assert!(run.err.contains(line), "{words:?}: {}", run.err);
+    }
+    // a time that is none is refused by the settings, not a wrong shape
+    let run = s.prw(&["auto-review-hours", "on", "19:00"]);
+    assert_eq!(run.code, 1, "{}", run.err);
 }

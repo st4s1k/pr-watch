@@ -14,6 +14,7 @@
 // `tools-loop` (loops/, the ninth) is the tools runner's loop itself, which calls that landing in its own process.
 // `gate-ask` (loops/gate.rs, the tenth) is a runner's ask at the usage gate: every loop calls it in its own process.
 // `loop` (loops/, the eleventh) is the loop of LANE's runner: the feature, bug, tests and Refactor runners' build loop, or the tools runner's.
+// `sonar-check` (sonarcheck.rs) and `linux-test` (linuxtest.rs), the two checks a build session runs, run here whole (part 7, the first slice).
 // Any other command is run-queue.sh's, which node runs.
 pub mod buildcost;
 pub mod devsetup;
@@ -29,6 +30,8 @@ pub mod healthcheck;
 pub mod inboxtake;
 pub mod lanemark;
 pub mod limitalert;
+pub mod limited;
+pub mod linuxtest;
 pub mod livestream;
 pub mod mergedrivers;
 pub mod overlap;
@@ -43,6 +46,7 @@ pub mod shipdocs;
 pub mod sidebyside;
 pub mod sizereminder;
 pub mod sonar;
+pub mod sonarcheck;
 pub mod sonarscan;
 pub mod switches;
 pub mod targetsweep;
@@ -70,6 +74,8 @@ const HELP: &[(&str, &str, &str)] = &[
     ("groom-check", "[tick | tend | add <title>... | sweep [--now | on | off] | start]", "the queue groom's code checks over every lane, parked and later, no model: its flags the model sweep's short list (nothing dropped, nothing asked). tick: the watchdog's call, at most hourly and on a queue change; tend: later or parked items whose needs are done go back, a down runner whose lane holds an item starts; add: whether just-added items need the model; sweep: the model sweep's task when one is due (--now: the weekly one even when none is; off: no sweep is due until on, the code check and tend go on); start: the devboard's Run, the model sweep now in its own tmux session, none while it runs."),
     ("sonar-up", "", "makes sure the local SonarQube (localhost:9000) is up before a scan, starting its stopped Docker container: exit 0 up, 3 it cannot be (one line says why)."),
     ("sonar-rescan", "[--quiet] [--project <key>] [--dir <path>] [--only <a,b>]", "scans origin/main (or a folder) into the local SonarQube and prints the open Reliability, Security and Maintainability counts and the gate; --quiet: the scan only; exit 3: Docker or the server is down, 1: the scan failed."),
+    ("sonar-check", "<worktree>", "the SonarQube look of a build, on its worktree: one line per new issue, then a last line that starts with Sonar:.\nAlways exit 0."),
+    ("linux-test", "<worktree>", "cargo test of the folder's Rust workspace on Linux in one named Docker container (prw-linux-test-<lane>), always removed: at the end, on a failure, past its limit, or when this command is stopped.\nLast line: Linux: green, fails, timed out or skipped. Exit 0 green, 1 not."),
     ("git-hooks", "", "the git hooks installed: dev-git-hook linked as commit-msg, pre-commit, pre-push and post-merge in state/git-hooks, and core.hooksPath set to that folder (dev/setup.sh githooks)."),
     ("side-by-side", "<built.png> <mockup.png> --out <picture.png>", "the built part next to its accepted mockup, in one picture (-h lists every option)."),
     ("setup", "[part]...", "this Mac ready to develop from this clone (dev/setup.sh forwards here): the parts work, state, agent, board, hooks, memory, githooks, rust, mirror, sonar, ci, macos, check, or only those named; changes only what is missing, says what it did; exit 0 ready, 1 something still needed, 2 a wrong call."),
@@ -221,6 +227,8 @@ pub fn main(args: &[String]) -> i32 {
     match name.as_str() {
         n if control::NAMES.contains(&n) => return told::print(control::main(&tools, args, board)), // the runners' switches: 2 a wrong call
         "sonar-up" | "sonar-rescan" => return sonar::main(&tools, args), // they exit 3 when the server cannot be up, which `run` cannot
+        "sonar-check" => return sonarcheck::main(&tools, &args[1..]), // 0 whatever it found (a check that cannot run says skipped), 2 a wrong call
+        "linux-test" => return linuxtest::main(&tools, &args[1..]), // 0 green, 1 not
         "setup" => return devsetup::main(&tools, &args[1..]), // it exits 1 when this Mac still needs something, and 2 on a wrong call
         "release-mirror" => return devsetup::mirror::main(&tools),
         "session-size-reminder" => return sizereminder::main(&tools), // a hook: it never blocks, exit 0

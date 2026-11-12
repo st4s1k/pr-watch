@@ -1,7 +1,8 @@
 // run-queue.sh's rule for the hook-like commands (screenguard, session-size-reminder, changelog-merge, ratchet-merge): a
 // program that lacks them, with a build that fails, says so and exits 1, never 2 (2 from the screenguard hook refuses every
 // Bash call of every runner session); a program that has them runs them as they are. A name the program hands back is refused
-// with 75, never sent to node; groom, docsweep and queue-propose whole, the verbs that start a session too. A made-up tools folder, a fake program and a fake cargo:
+// with 75, never sent to node; groom, docsweep and queue-propose whole, the verbs that start a session too, and the two checks a
+// build runs (sonar-check, linux-test). A made-up tools folder, a fake program and a fake cargo:
 // nothing real is built or started.
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -71,8 +72,7 @@ fn handed_back(tools: &Path, home: &Path, words: &[&str]) -> (Option<i32>, Strin
 #[test]
 fn groom_docsweep_and_queue_propose_are_refused_whole() {
     let (tools, home) = world("verbs", "exit 2");
-    fs::create_dir_all(tools.join("runner/ts")).unwrap();
-    fs::write(tools.join("runner/ts/cli.mjs"), "console.log('node ran ' + process.argv.slice(2).join(' '))\n").unwrap(); // node's side, made up: never reached
+    made_up_node(&tools);
     let verbs = [["groom", "turn"], ["groom", "begin"], ["groom", "drop"], ["groom", "move"], ["groom", "words"], ["groom", "summary"], ["docsweep", "begin"], ["docsweep", "drift"], ["docsweep", "picture"], ["docsweep", "queue"]];
     let starts = [["groom", "sweep"], ["groom", "queues"], ["groom", "tools"], ["docsweep", "run"], ["docsweep", "start"], ["queue-propose", "app"], ["tools-land", "settle"]]; // the verbs that start a session run in Rust too
     for words in verbs.iter().chain(&starts) {
@@ -89,4 +89,21 @@ fn groom_docsweep_and_queue_propose_are_refused_whole() {
     let (code, said) = handed_back(&tools, &home, &["gate-ask"]); // the usage gate's ask: no word after it either
     assert_eq!(code, Some(75), "{said}");
     assert!(said.contains("no gate-ask yet") && !said.contains("node ran"), "{said}");
+}
+
+/// Node's side, made up: it says "node ran" when a command reaches it
+fn made_up_node(tools: &Path) {
+    fs::create_dir_all(tools.join("runner/ts")).unwrap();
+    fs::write(tools.join("runner/ts/cli.mjs"), "console.log('node ran ' + process.argv.slice(2).join(' '))\n").unwrap();
+}
+
+#[test]
+fn sonar_check_and_linux_test_are_refused_with_75_and_never_reach_node() {
+    let (tools, home) = world("checks", "exit 2");
+    made_up_node(&tools);
+    for word in ["sonar-check", "linux-test"] {
+        let (code, said) = handed_back(&tools, &home, &[word, "../x"]);
+        assert_eq!(code, Some(75), "{word}: {said}");
+        assert!(said.contains(&format!("no {word} yet")) && !said.contains("node ran"), "{word}: {said}");
+    }
 }

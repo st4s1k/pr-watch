@@ -288,13 +288,24 @@ pub fn drivers(tools: &Path) -> Vec<String> {
     pairs.into_iter().flat_map(|pair| ["-c".to_string(), pair]).collect()
 }
 
-/// More parts to build, by the item's text: its "Built in N parts" line, and the lines with "Part K" and "built" (also "Part 5,
-/// fifth slice built"), fewer than N. No "Built in" line: no more parts
-pub fn more_parts(text: &str) -> bool {
+/// The parts still to build, by the item's text: its "Built in N parts" line, less the lines with "Part K" and "built" (also
+/// "Part 5, fifth slice built"). No "Built in" line: none
+fn parts_left(text: &str) -> usize {
     static TOTAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"Built in ([0-9]+) parts").expect("a fixed pattern"));
     static BUILT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^.*\bPart [0-9]+\b.*\bbuilt\b").expect("a fixed pattern"));
     let total = TOTAL.captures(text).and_then(|found| found[1].parse::<usize>().ok()).unwrap_or(0);
-    total > BUILT.find_iter(text).count()
+    total.saturating_sub(BUILT.find_iter(text).count())
+}
+
+/// More parts to build, by the item's text
+pub fn more_parts(text: &str) -> bool {
+    parts_left(text) > 0
+}
+
+/// A build that shipped with no part text was not the last part: two or more parts are left by the item's text. With one left
+/// it was the last part (the prompt tells the last part to write no file), and the item is done
+pub fn not_last_part(text: &str) -> bool {
+    parts_left(text) > 1
 }
 
 /// One queuedir verb on that queue: why it was refused or not pushed
@@ -444,7 +455,8 @@ impl World for Real {
         self.q.exact(folder, title).len() == 1
     }
 
-    /// Twin of `queueDone` in runner/ts/shipworld.mjs
+    /// The shipped item leaves the queue with its commit, or takes its part text and stays; no part text and two or more
+    /// parts left: it stays as it is
     fn queue_done(&mut self, folder: &str, title: &str, sha: &str) -> String {
         let names = self.q.exact(folder, title);
         let [name] = names.as_slice() else {
@@ -460,7 +472,7 @@ impl World for Real {
             let _ = fs::remove_file(&part);
             return String::new();
         }
-        if more_parts(&self.words(folder, name).unwrap_or_default()) {
+        if not_last_part(&self.words(folder, name).unwrap_or_default()) {
             self.say(&format!("  '{title}' has parts left and its build wrote no part text: it stays queued")); // not the last part
             return String::new();
         }

@@ -21,6 +21,13 @@ fn thread(id: &str, body: &str) -> Value {
             "url": format!("https://github.com/acme/orders/pull/167#{id}"), "createdAt": "2026-11-02T09:00:00Z"}]}})
 }
 
+/// The same thread with GitHub's id on its comment, so the thread's mark is `<id>@<comment>`.
+fn thread_with_comment(id: &str, comment: u64, body: &str) -> Value {
+    let mut one = thread(id, body);
+    one["comments"]["nodes"][0]["databaseId"] = json!(comment);
+    one
+}
+
 /// Your session of the ticket, as Claude Code lists it with `status` ("idle", "busy" or "waiting").
 fn holder(w: &World, status: &str) -> PathBuf {
     let listed = w.s.home().join(".claude/sessions");
@@ -149,6 +156,23 @@ fn an_ack_and_a_not_mine_stop_the_clock() {
     assert_eq!(no.code, 0, "{}", no.err);
     check(&w, T10);
     assert!(w.sessions().is_empty(), "{:?}", w.sessions());
+}
+
+#[test]
+fn an_ack_of_a_comment_with_ids_stops_the_clock_and_the_card_reads_it_answered() {
+    let (w, remote, _) = held("idle");
+    let threads = json!({"nodes": [thread_with_comment("t-1", 101, "why?"), thread_with_comment("t-2", 102, "and this?")]});
+    github(&w, &remote, json!({"reviewThreads": threads}));
+    check(&w, T0);
+    for id in ["t-1", "t-2"] {
+        let ack = at(&w, T9, &["ack", "orders", "167", id]);
+        assert_eq!(ack.code, 0, "{}", ack.err);
+    }
+    check(&w, T10);
+    assert!(w.sessions().is_empty(), "{:?}", w.sessions());
+    let shown = card(&w, T10);
+    let owner = &shown["thread"]["owners"]["c1"];
+    assert_eq!(owner["answered"], true, "{owner}");
 }
 
 #[test]

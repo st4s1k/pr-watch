@@ -5266,6 +5266,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   (`myPrs[].mineState` in `/api/status`), and the page only reads it. Then come the band and the closed row by htmx,
   the opened card's parts, and last the ticket groups, the merged list and the tour's sample. Why: about 25 page parts
   draw the card and seven chained page functions work out its state, more than one build can move.
+  Then (2026-11-12): until a card's last page part goes, the page puts the HTML `prw` answers in place itself. It asks
+  with `api.html` and draws with `inPlace.put`, and no htmx attribute asks for the card yet. The part that moves the
+  card's last page part gives htmx the swap, which for My PRs is part 6. A card's fold is a row of the `memory` table
+  from the first part that draws its row (`fold.mine.<repo>#<number>`). Why: page parts still sit in the opened card.
+  An htmx swap makes every node new, so their scroll and typed text would reset (`dashboard/ui/inplace/inplace.js`).
 
 - **Sessions run in `prw host` and open in your own terminal with `prw attach`; tmux goes; the page only watches
   (2026-10-29).** Each Claude session PR Watch starts runs in a small `prw host <id>` process that holds its hidden

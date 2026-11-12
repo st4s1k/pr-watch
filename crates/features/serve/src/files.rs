@@ -89,6 +89,7 @@ pub const UI_JS: &[&str] = &[
     "ui/readyfold/readyfold.js",
     "ui/mineparts/mineparts.js",
     "ui/minecard/minecard.js",
+    "ui/mineband/mineband.js",
     "ui/recency/recency.js",
     "ui/needsyou/needsyou.js",
     "ui/cardfocus/cardfocus.js",

@@ -1,5 +1,5 @@
-//! The addresses of the htmx pages: Settings (`settings.rs`), the first run (`setup.rs`), the one vendored script and
-//! the dashboard's style they wear.
+//! The addresses of the htmx pages: Settings (`settings.rs`), the first run (`setup.rs`), a session's screen
+//! (`screen.rs`), the My PRs band (`mine.rs`), the one vendored script and the dashboard's style they wear.
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -10,6 +10,7 @@ use axum::routing::get;
 use axum::Router;
 
 use crate::look::Pages;
+use crate::mine;
 use crate::screen;
 use crate::settings;
 use crate::setup::{self, Setup};
@@ -43,6 +44,7 @@ pub fn router<S: Clone + Send + Sync + 'static>(
         .route("/look.css", get(look).with_state(pages.clone()))
         .merge(settings::routes().with_state(pages.clone()))
         .merge(screen::routes().with_state(pages.clone()))
+        .merge(mine::routes().with_state(pages.clone()))
         .merge(setup::routes(pages, first_run));
     match live {
         Some(layer) => router

@@ -4,7 +4,9 @@
 // colour: amber needs you, red is yours to fix, blue is reviewing (amber while paused), the rest waits. A muted caret
 // before the title (ui/caret/; the maintainer 2026-10-12: "carret lgtm") points right on a closed row, down on an opened
 // one: a click anywhere on the row opens or folds it, and its button is the row itself, for the keys and a screen
-// reader. While a review runs, Reviewing now's bar (ui/reviewrail/) is under the row, open or folded. The page's esc.
+// reader. While a review runs, Reviewing now's bar (ui/reviewrail/) is under the row, open or folded. prw draws the
+// row on the page (crates/features/pages/templates/my_prs.html; named() puts a one-PR ticket's name on it); top() draws
+// it only for the tour's sample: keep both alike. The page's esc.
 const mineRowUi = (() => {
   const MARKS = {amber: "you", red: "fix", blue: "run"};   // grey and green: it waits, a hollow ring
   const mark = s => s.mark || (s.kind === "reviewing" && s.colour !== "red" ? "run" : MARKS[s.colour] || "idle");   // paused: run, amber; a state may name its own (ui/cirunning/: chk)
@@ -12,15 +14,22 @@ const mineRowUi = (() => {
   // s: the page's mineState(pr), its own line under its words (HTML) when it has one (ui/waitmark/); fact: the words
   // under the state's (HTML); call: needsYouUi.tag(pr); time: its HTML; ticket: {key, title, url} of a one-PR ticket's
   // card, its title and its key's link ("KEY ↗") in place of the PR's title
+  const sep = ' <span class="msep">·</span> ';
+  const jira = ticket => `${sep}<a class="tglink" href="${esc(ticket.url)}" target="_blank" rel="noopener">${esc(ticket.key)} ↗</a>`;
+  const titled = (pr, ticket) => Object.assign({}, pr, {title: `[${ticket.key}] ${ticket.title || pr.title}`});   // the PR under its ticket's name
   function top(pr, s, {open, fact = "", call = "", time = "", ticket}) {
-    const sep = ' <span class="msep">·</span> ';
     fact = open && s.shut ? "" : s.line || fact;      // shut: folded only
     const state = prRow.why(`<span class="state ${s.colour}"${s.title ? ` title="${esc(s.title)}"` : ""}>${s.word}</span>`)
       + (fact ? `<div class="mwhen">${fact}</div>` : "") + call;
-    const jira = ticket ? `${sep}<a class="tglink" href="${esc(ticket.url)}" target="_blank" rel="noopener">${esc(ticket.key)} ↗</a>` : "";
-    const named = ticket ? {title: `[${ticket.key}] ${ticket.title || pr.title}`} : {};
-    const notes = `${jira}${sep}${pr.lines} lines${pr.draft ? `${sep}draft` : ""}${open && pr.head ? `${sep}pushed ${esc(pr.head.slice(0, 7))}` : ""}`;   // yours: no author
-    return `<div class="top">${prRow.button(pr, open)}${prRow.html(Object.assign({}, pr, {author: ""}, named), {kind: mark(s), state, notes, time, lead: caretUi.html(open)})}</div>`;
+    const notes = `${ticket ? jira(ticket) : ""}${sep}${pr.lines} lines${pr.draft ? `${sep}draft` : ""}${open && pr.head ? `${sep}pushed ${esc(pr.head.slice(0, 7))}` : ""}`;   // yours: no author
+    return `<div class="top">${prRow.button(pr, open)}${prRow.html(Object.assign({}, ticket ? titled(pr, ticket) : pr, {author: ""}), {kind: mark(s), state, notes, time, lead: caretUi.html(open)})}</div>`;
+  }
+
+  // a one-PR ticket's title and its key's link on a row prw drew (el: its card), in top()'s words
+  function named(el, pr, ticket) {
+    const title = el.querySelector(".title"), as = titled(pr, ticket);
+    title.textContent = as.title; title.dataset.pop = prRow.tip(as);
+    el.querySelector(".byline .repo").insertAdjacentHTML("afterend", jira(ticket));
   }
 
   // after each draw: a click on a row opens or folds its card, but on its links and buttons and while you select its
@@ -45,15 +54,5 @@ const mineRowUi = (() => {
   const rail = (stages, progress, level = "") => stages
     ? `<div class="minerail${level ? ` ${level}` : ""}">${reviewRail.html(stages, progress || {})}</div>` : "";
 
-  // the words under the title, "<b>2 need you</b>", "1 reviewing", …: how many of shown ([{pr, s}]) are in each state
-  // (s.kind, the ones that need you counted first and only there); none of a kind leaves its words out
-  const COUNTS = [["reviewing", "reviewing"], ["queued", "queued"], ["basemoved", "base moved"], ["unreviewed", "not reviewed"],
-    ["waiting", "waiting"], ["clean checks", "clean"]];
-  function counts(shown) {
-    const count = kinds => shown.filter(x => kinds ? !x.s.needs && kinds.split(" ").includes(x.s.kind) : x.s.needs).length;
-    return [[count(""), "need you"], ...COUNTS.map(([kinds, word]) => [count(kinds), word])].filter(([n]) => n)
-      .map(([n, word]) => word === "need you" ? `<b>${n} ${word}</b>` : `${n} ${word}`);
-  }
-
-  return {top, rail, bind, counts};
+  return {top, named, rail, bind};
 })();

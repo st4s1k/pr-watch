@@ -1,6 +1,6 @@
 [package]
 name = "prw-pages"
-description = "The setup screens and Settings as HTML and CSS with htmx: minijinja templates, the live reload and the page's small memory"
+description = "The setup screens, Settings and the moved cards as HTML and CSS with htmx: minijinja templates, the live reload and the page's small memory"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -5,7 +5,7 @@
 // the first of them moved (a card above that was added, grew or changed band). At the very top nothing is held: you
 // see news arrive. A draw that scrolls on purpose (a link's card, Next) says so with moved() and is left alone. An
 // update's reload (reloadWhenStill) waits until you have not scrolled or typed for a while, then saves the view in
-// sessionStorage and puts it back after the reload: the scroll, the folds you opened, what a part keeps in kept().
+// sessionStorage and puts it back after the reload: the scroll and the folds you opened.
 const scrollHold = (() => {
   const ANCHORS = '#prs [id^="pr-"], #prs [id^="mine-"], #prs [id^="merged-"], #prs [id^="ticket-"], #prs [data-band]';
   const VIEW = "prwatch.view", FRESH_MS = 60000;        // a view saved longer ago is not put back
@@ -61,7 +61,6 @@ const scrollHold = (() => {
       return view && Date.now() - view.at < FRESH_MS ? view : null;
     } catch (e) { return null; }
   }
-  const kept = name => (saved() || {keep: {}}).keep[name] || {};   // a part's own state, kept through the reload
   function restore() {                                  // once the cards are drawn: the folds, then the scroll
     const view = saved();
     if (!view || !document.querySelector(ANCHORS)) return;
@@ -72,16 +71,16 @@ const scrollHold = (() => {
     own = scrollY;
   }
 
-  function reloadWhenStill(ok, hold) {                  // ok(): nothing is open that a reload would lose; hold: what to keep
+  function reloadWhenStill(ok) {                        // ok(): nothing is open that a reload would lose
     if (checking) return;
     checking = whileShown(() => {
       if (Date.now() - lastMove < settings.stillMs || !ok()) return;
       checking();
       try {
-        sessionStorage.setItem(VIEW, JSON.stringify({at: Date.now(), y: scrollY, anchor: seen()[0] || null, open: openFolds(), keep: hold}));
+        sessionStorage.setItem(VIEW, JSON.stringify({at: Date.now(), y: scrollY, anchor: seen()[0] || null, open: openFolds()}));
       } catch (e) { /* storage off: the reload lands at the top */ }
       location.reload();
     }, 1000);
   }
-  return {keep, moved, reloadWhenStill, kept, restore, settings};
+  return {keep, moved, reloadWhenStill, restore, settings};
 })();

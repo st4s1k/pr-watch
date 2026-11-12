@@ -19,6 +19,7 @@ use prw_firstrun::start::{self, Ask};
 use prw_firstrun::{before, team};
 use serde_json::{json, Value};
 
+use crate::cards::Cards;
 use crate::look::Pages;
 use crate::tickets::Tickets;
 
@@ -60,14 +61,19 @@ pub type PhoneState = Arc<dyn Fn() -> Value + Send + Sync>;
 pub type PhoneSwitch =
     Arc<dyn Fn(bool) -> Pin<Box<dyn Future<Output = (u16, Value)> + Send>> + Send + Sync>;
 
-/// What the first run and Settings need from the server around them.
+/// The whole status as the page reads it (`/api/status`, without `update`). It reads the db: call it off the async thread.
+pub type Status = Arc<dyn Fn() -> Result<Value, String> + Send + Sync>;
+
+/// What the first run, Settings and the cards need from the server around them.
 #[derive(Clone)]
 pub struct Setup {
     pub first_check: FirstCheck,
+    pub status: Status,
     pub uninstall: Uninstall,
     pub phone_state: PhoneState,
     pub phone_switch: PhoneSwitch,
     pub tickets: Tickets,
+    pub cards: Cards,
     /// `default-presets.json` of the install.
     pub presets: PathBuf,
     /// `support.json` of the install: the coffee line.

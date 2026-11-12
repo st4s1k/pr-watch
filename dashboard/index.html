@@ -988,13 +988,12 @@ function anyOpen(r) { return !!r && (r.findings || []).some(f => !f.mark); }   /
 function withFindings() { return (state.myPrs || []).filter(p => mineState(p).needs).length; }  // tab badge and panel: the PRs the band's "need you" counts
 // one colour and one word per state, on the card's edge and first line; what needs you first (the maintainer: "myprs
 // are too crammed, it's blending everything together color-wise as well"). prw works it out, as plain text
-// (pr.mineState: crates/features/cards/src/minestate.rs); here it only becomes HTML: the word with its icon, a wait
-// mark's line with its link (ui/waitmark/), and the queue's words after a queued PR's number
+// (pr.mineState: crates/features/cards/src/minestate.rs), where a queued PR waits included; here it only becomes
+// HTML: the word with its icon, and a wait mark's line with its link (ui/waitmark/)
 const MINE_ICON = {spinner: () => ICON.spinner, pause: () => queueRow.PAUSE};
 function mineState(pr) {                                // {kind, word, colour, rank, needs, when, mark, line, title, panel, say, shut}
-  const s = pr.mineState, q = !(pr.background && pr.background.phase === "reviewing") && pr.queued;   // in line, as prw took it
-  return Object.assign({}, s, {word: (s.icon ? MINE_ICON[s.icon]() : "") + esc(s.word), line: s.line ? esc(s.line.text) + waitMark.link(s.line) : "",
-    when: q ? `${s.when} · ${queueLineText(q).replace(/^Queued · /, "")}` : s.when});
+  const s = pr.mineState;
+  return Object.assign({}, s, {word: (s.icon ? MINE_ICON[s.icon]() : "") + esc(s.word), line: s.line ? esc(s.line.text) + waitMark.link(s.line) : ""});
 }
 function hoursStart() { return ((state.autoReview || {}).hours || {}).from || "the start of the hours"; }
 const stageProps = (pr, queue, q = pr.queued) => ({page: {when, span}, queueWords: q && (q.quietUntil && !q.pushes && !queueRow.limited(q) ? quietText(q.quietUntil, q.unanswered, q.open) : queueLineText(q, queue).replace(/^Queued · /, ""))});   // ui/stageline/
@@ -1002,7 +1001,7 @@ const BLOCKED = {working: "working", waits_for_approval: "waits for approval", w
 function blockedText(b) {                              // "Review waits for fix-x-1 to close (working, last heard 15:03)": a session of the PR that the review cannot close
   return `Review waits for ${b.session} to close (${BLOCKED[b.state] || b.state}, last heard ${when(b.at)})`;
 }
-function queueLineText(q, queue = "mine") {              // "Queued · 2nd": where a PR waits, in its card's words
+function queueLineText(q, queue = "mine") {              // "Queued · 2nd": where a PR waits, in its card's words; prw says a My PRs card's (crates/features/cards/src/minequeue.rs): keep both alike
   const pushing = q.pushes && q.quietUntil && !queueRow.limited(q);   // a limit holds every start: it says so
   if (pushing && (q.why === "hours" || (state.watcher || {}).afterHours)) return `Queued · starts at ${hoursStart()}`;
   if (pushing) return mineQuietText(q.quietUntil);
@@ -1012,36 +1011,29 @@ function queueLineText(q, queue = "mine") {              // "Queued · 2nd": whe
     : q.blockedBy ? `Queued · ${blockedText(q.blockedBy)}`
     : q.place > Math.max(free, 1) ? `Queued · ${ordinal(q.place)}${atOnceNote(queue)}` : "Queued · starts next") + (q.front ? " · you sent it to the front" : "");
 }
-const mineFold = scrollHold.kept("mineFold"), foldKind = (s, pr) => (w => w.kind + " " + w.word.replace(/ · stuck \d+ min$/, ""))(pr && mineMove.row(pr, s) || s) + (s.needs ? " needs" : "");   // "api#199": {kind, open}: your click, kept until its row's word changes (not its minutes stuck)
-function mineOpen(pr, s) {                              // what needs you is open, the rest folded, unless you clicked
-  const key = `${pr.repo}#${pr.number}`, choice = mineFold[key], kind = foldKind(s, pr);
-  if (choice && choice.kind !== kind) delete mineFold[key];   // a new state word: the rule again
-  return mineFold[key] ? mineFold[key].open : reviewMineSaid[key] ? true : !!s.needs || needsYouUi.count(pr) > 0;   // a refused Review now opens it
-}
+let mineJump = "";                                      // "api#199": the card a link asked for, opened once
 function renderMine() {
-  const prs = state.myPrs || [], want = cardWanted && cardWanted.mine && cardWanted.pr ? `${cardWanted.repo}#${cardWanted.pr}` : "";
-  const shown = prs.map(pr => ({pr, s: mineState(pr)})).sort((a, b) => needsYouUi.order(a.pr, b.pr) || a.s.rank - b.s.rank || recency.newer(a.pr, b.pr));   // your calls first, newest first within
-  if (want) { const hit = shown.find(x => `${x.pr.repo}#${x.pr.number}` === want);   // #my-prs/api/199 opens that card
-    if (hit) mineFold[want] = {kind: foldKind(hit.s, hit.pr), open: true}; }
-  const parts = mineRowUi.counts(shown);
-  const writes = mineSwitches.writes();                // the note: what goes to GitHub
-  inPlace.put($("prs"), `<div class="band mine"><h2><span class="mtitle">My PRs <span class="n">${prs.length || ""}</span></span>${rebaseUi.allButton(prs)}${mineSwitches.title()}</h2>`
-    + rebaseUi.summary() + `<p class="bandnote"><span class="counts">${parts.join(" · ")}</span>${parts.length ? " · p" : "P"}${writes ? "rivate reviews" : "rivate, nothing goes to GitHub"}</p>`
-    + '<div data-mineflow></div>'   // the header's look and the flow: ui/mineflow/
-    + (ticketTab.mineCards(shown, (x, t, story) => mineCard.html(x.pr, x.s, t, story)) || '<div class="clear">No open PRs of yours in the watched repos</div>')   // grouped by ticket: ui/tickettab/
-    + mergedList.onPage(mergedUi.shown((state.merged || {}).mine), mergedProps("mine")) + "</div>");   // your merged ones last, their own list
-  mineRowUi.bind(document, (key, open) => {             // a row opens or folds its card (ui/minerow/)
-    const pr = prs.find(p => `${p.repo}#${p.number}` === key);
-    if (pr) { mineFold[key] = {kind: foldKind(mineState(pr), pr), open}; renderPrs(); }
-    return !!pr;
-  });
+  const prs = state.myPrs || [], keyOf = pr => `${pr.repo}#${pr.number}`, want = cardWanted && cardWanted.mine && cardWanted.pr ? `${cardWanted.repo}#${cardWanted.pr}` : "";
+  const cards = rows => {                               // prw's rows in the band's order, each with the page's parts under it (ui/minecard/); a card this read lacks waits for the next answer
+    const shown = rows.map(el => ({el, pr: prs.find(pr => keyOf(pr) === el.dataset.key)})).filter(x => x.pr).map(x => Object.assign(x, {s: mineState(x.pr)}));
+    const jump = shown.find(x => keyOf(x.pr) === want);   // #my-prs/api/199 opens that card
+    if (jump && mineJump !== want) { mineJump = want; if (!jump.el.classList.contains("open")) mineBand.fold(want, true); }
+    return ticketTab.mineCards(shown, (x, t, story) => mineCard.onRow(x.el, x.pr, x.s, t, story));   // grouped by ticket: ui/tickettab/
+  };
+  if (!want) mineJump = "";
+  const html = mineBand.html(state, {cards, title: rebaseUi.allButton(prs) + mineSwitches.title(), summary: rebaseUi.summary(),
+    merged: mergedList.onPage(mergedUi.shown((state.merged || {}).mine), mergedProps("mine"))});   // your merged ones last, their own list
+  inPlace.put($("prs"), html);                          // empty before prw's first answer, which draws again (ui/mineband/)
+  if (!html) return;
+  mineRowUi.bind(document, (key, open) => prs.some(pr => keyOf(pr) === key) && (mineBand.fold(key, open), true));   // a row opens or folds its card (ui/minerow/): prw keeps it and answers the band
   mineFlow.mount(document); mineSwitches.bind(); autofixUi.mount(document); bindButtons(document); cardBar.bind(document);
   document.querySelectorAll("button[data-mark]").forEach(box => box.onchange = () => markFinding(box));
   threadUi.bind(document); mineMove.mount(document, state.myPrs || []); readyFold.mount(document, state.myPrs || []); ownerUi.bind(document, state.myPrs || []); tellingUi.bind(document, state.myPrs || []); waitMark.bind(document, prs);
   document.querySelectorAll("details[data-fixed]").forEach(d => d.ontoggle = () =>   // a status read draws it again: it stays as you left it
     d.open ? fixedShown.add(d.dataset.fixed) : fixedShown.delete(d.dataset.fixed));
   foldUi.bind(document); findingsUi.bind(document); mergedList.bind(document); teamUi.bind(document); mineGroups.bind(document); readyFold.bind(document); mineParts.bind(document);   // Show all, a diff's Show; a finding's fold; Merged's; From reviewers; the fold's rows; Review's fold
-  stateMap.bind(document, key => prs.find(p => `${p.repo}#${p.number}` === key)); lightCard();   // "Stages" opens its popup (ui/statemap/)
+  stateMap.bind(document, key => prs.find(p => keyOf(p) === key));   // "Stages" opens its popup (ui/statemap/)
+  if (mineBand.settled()) lightCard();                  // a link's card waits for prw's answer: it may be new in it, or opening
 }
 function mineButton(pr, s, onBar) {                    // its card's button: Review now, Go first or Stop (the panel's row too); on the card's bar its session's own Stop
   const key = `${pr.repo}#${pr.number}`, b = pr.background, q = pr.queued, bg = state.background || {};
@@ -1098,7 +1090,7 @@ async function reviewMine(button) {
   reviewMinePending.add(key); delete reviewMineSaid[key]; renderPrs();
   const body = await act("review-mine", null, {repo, pr: Number(pr)});
   reviewMinePending.delete(key);
-  if (body && !body.ok) { reviewMineSaid[key] = body.message.replace(/^\S+ #\d+: /, ""); delete mineFold[key]; }   // said on the card, open
+  if (body && !body.ok) { reviewMineSaid[key] = body.message.replace(/^\S+ #\d+: /, ""); mineBand.fold(key, true); }   // said on the card, open
   renderPrs();
 }
 
@@ -1361,7 +1353,7 @@ async function load() {
     const local = state.update && state.update.local;       // new code on disk (an update): reload
     if (local && !firstLocal) firstLocal = local;
     else if (local && local !== firstLocal) scrollHold.reloadWhenStill(() => !dialogBusy && !$("dialog").classList.contains("open")   // when you are still; back where you were
-             && !errorsOpen() && !logSheet.shown() && !sessionSheet.shown() && !tourShown() && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.nodeName), {mineFold});
+             && !errorsOpen() && !logSheet.shown() && !sessionSheet.shown() && !tourShown() && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.nodeName));
     render();
     toastNotices();
     noteVersion();

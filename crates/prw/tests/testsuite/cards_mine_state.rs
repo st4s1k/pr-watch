@@ -18,10 +18,15 @@ use testkit::Sandbox;
 const NOW: &str = "2026-11-02T10:00:00Z";
 const REVIEWED: &str = "2026-11-02T09:22:00Z";
 
-/// The state of one entry at `NOW`, in a zone with no offset.
+/// The state of one entry at `NOW`, in a zone with no offset, in a status that says nothing else.
 fn state(pr: Value) -> Value {
+    state_in(pr, &json!({}))
+}
+
+/// The state of one entry at `NOW` in the status `answer`.
+fn state_in(pr: Value, answer: &Value) -> Value {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    MineState::of(&pr, clock::parse(NOW).unwrap()).json()
+    MineState::of(&pr, answer, clock::parse(NOW).unwrap()).json()
 }
 
 /// An entry of `myPrs`: #12 with `more` over it.
@@ -116,10 +121,7 @@ fn a_queued_pr_is_grey_and_needs_you_only_when_behind() {
             &Value::Null
         )
     );
-    assert_eq!(
-        s["when"], "#12",
-        "the page adds the queue's words until part 2"
-    );
+    assert_eq!(s["when"], "#12 · 2nd");
     assert_eq!(s["needs"], false);
     let behind = state(card(
         json!({"queued": {"place": 2}, "behindMain": {"branch": "main"}}),
@@ -129,6 +131,121 @@ fn a_queued_pr_is_grey_and_needs_you_only_when_behind() {
         json!({"queued": {"place": 2}, "behindMain": {"pr": 71, "branch": "feature/x"}}),
     ));
     assert_eq!(moved["needs"], false, "a moved base is not urgent");
+}
+
+#[test]
+fn a_queued_pr_says_where_it_waits() {
+    let when = |queued: Value, answer: Value| {
+        state_in(card(json!({"queued": queued})), &answer)["when"].clone()
+    };
+    let busy = json!({"background": {"runs": {"mine": ["orders#9"]}}});
+    assert_eq!(when(json!({"place": 2}), busy.clone()), "#12 · 2nd");
+    assert_eq!(when(json!({"place": 1}), busy), "#12 · starts next");
+    let two =
+        json!({"background": {"atOnce": {"mine": 2}, "runs": {"mine": ["orders#9", "orders#8"]}}});
+    assert_eq!(
+        when(json!({"place": 3}), two),
+        "#12 · 3rd · 2 workers, both busy"
+    );
+    let three = json!({"background": {"atOnce": {"mine": 3}, "runs": {"mine": ["orders#9"]}}});
+    assert_eq!(
+        when(json!({"place": 2}), three.clone()),
+        "#12 · starts next",
+        "two workers are free"
+    );
+    assert_eq!(
+        when(json!({"place": 11}), three),
+        "#12 · 11th · 3 workers, 1 busy"
+    );
+
+    let hours = json!({"autoReview": {"hours": {"from": "09:00"}}});
+    assert_eq!(
+        when(json!({"place": 2, "why": "hours"}), hours),
+        "#12 · starts at 09:00"
+    );
+    assert_eq!(
+        when(json!({"why": "hours"}), json!({})),
+        "#12 · starts at the start of the hours"
+    );
+    assert_eq!(
+        when(
+            json!({"place": 1, "planUntil": "2026-11-02T11:30:00Z"}),
+            json!({})
+        ),
+        "#12 · waits: your plan's limit · goes on about 11:30"
+    );
+    let week = json!({"usageWait": {"limit": "week budget", "until": "2026-11-03T23:30:00Z"}});
+    assert_eq!(
+        when(week, json!({})),
+        "#12 · Waits: week budget · tomorrow 23:30"
+    );
+    assert_eq!(
+        when(json!({"place": 1, "folderBusy": "orders#7"}), json!({})),
+        "#12 · after orders #7 (one at a time in its own folder)"
+    );
+    let blocked =
+        json!({"session": "fix-x-1", "state": "waits_for_answer", "at": "2026-11-02T09:03:00Z"});
+    assert_eq!(
+        when(json!({"place": 1, "blockedBy": blocked}), json!({})),
+        "#12 · Review waits for fix-x-1 to close (waits for your answer, last heard 09:03)"
+    );
+    assert_eq!(
+        when(json!({"place": 1, "front": true}), json!({})),
+        "#12 · starts next · you sent it to the front"
+    );
+
+    let pushing = |more: Value| {
+        let mut queued = json!({"pushes": true, "quietUntil": "2026-11-02T10:07:00Z"});
+        for (key, value) in more.as_object().unwrap() {
+            queued[key] = value.clone();
+        }
+        queued
+    };
+    assert_eq!(
+        when(pushing(json!({})), json!({})),
+        "#12 · waits until you stop pushing · starts 10:07"
+    );
+    assert_eq!(
+        when(pushing(json!({})), json!({"watcher": {"interval": 0}})),
+        "#12 · waits until you stop pushing · starts at a Check now from 10:07"
+    );
+    assert_eq!(
+        when(
+            pushing(json!({"quietUntil": "2026-11-02T09:59:00Z"})),
+            json!({})
+        ),
+        "#12 · starts next",
+        "the wait is over"
+    );
+    assert_eq!(
+        when(pushing(json!({})), json!({"watcher": {"afterHours": true}})),
+        "#12 · starts at the start of the hours"
+    );
+    assert_eq!(
+        when(
+            pushing(json!({"planUntil": "2026-11-02T11:30:00Z"})),
+            json!({})
+        ),
+        "#12 · waits: your plan's limit · goes on about 11:30",
+        "a limit holds every start"
+    );
+
+    let running = card(json!({"queued": {"place": 2},
+        "background": {"phase": "reviewing", "startedAt": "2026-11-02T09:41:00Z"}}));
+    assert_eq!(
+        state(running)["when"],
+        "#12 · since 09:41",
+        "a review that runs is not in line"
+    );
+    let mark = json!({"who": "Lena", "what": "an answer"});
+    let held = state(card(
+        json!({"queued": {"place": 2}, "wait": {"mark": mark}}),
+    ));
+    assert_eq!(
+        (&held["word"], &held["when"]),
+        (&json!("Waits for Lena"), &json!("#12 · 2nd")),
+        "under a wait mark too"
+    );
 }
 
 #[test]

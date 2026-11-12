@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.374.8 · 2026-11-12
 
 ### The check runs the steps each feature hands in
 - **Changed** Nothing changes for you. Each feature now hands its steps of the check to the `Registry`, and

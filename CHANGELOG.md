@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.374.5 · 2026-11-12
 
 ### A paused review keeps its session past the idle time
 - **Fixed** A review you paused is still there after 30 minutes and longer, and Resume goes on in the same

@@ -1,7 +1,9 @@
 // The Docs sweep job's clock: when the last sweep ran (from state/.docswept's mtime or state/docsweep.json's `at`), when it
-// runs next (plus a day), the last sweep of every page (state/.docswept-all, plus a week) and how many pages the last sweep
-// queued in the hover, and whether a sweep's tmux session (pr-watch-docs-sweep) runs now.
-use super::groomclock::{ahead, from, seen, JobClock, DAY};
+// runs next (its When line in state/sessions.json: jobclock.rs; the rule after a release follows it as text), the last sweep
+// of every page (state/.docswept-all) and how many pages the last sweep queued in the hover, and whether a sweep's tmux session
+// (pr-watch-docs-sweep) runs now.
+use super::groomclock::JobClock;
+use super::jobclock::{self, event, seen, stamp};
 use super::holds::iso;
 use super::Kept;
 use jiff::{Timestamp, Zoned};
@@ -60,15 +62,16 @@ pub fn read(kept: &mut Kept, tools: &Path, now: &Zoned, panes: &[(String, String
         (Some(a), Some(b)) => Some(a.max(b)),
         (a, b) => a.or(b),
     };
-    let (last, next) = match at {
-        None => ("not yet".to_string(), "at the next look".to_string()),
-        Some(t) if t + DAY > now.timestamp().as_second() => (seen(t, now), format!("≤{}", ahead(t + DAY, now))),
-        Some(t) => (seen(t, now), "at the next look".to_string()),
+    let last = at.map_or("not yet".to_string(), |t| seen(t, now));
+    let line = jobclock::line_in(&kept.read(&tools.join("state/sessions.json")).unwrap_or_default(), "docsweep");
+    let next = match jobclock::next_words(&line, at.and_then(stamp), now).as_str() {
+        "Off" => "Off".to_string(),
+        when => format!("{when} · {}", event("docsweep")),
     };
-    let mut tip = vec!["Docs sweep: daily on changed docs, weekly on every page.".to_string()];
+    let mut tip = vec![];
     tip.push(match all {
         None => "Every page: none yet.".into(),
-        Some(f) => format!("Last full sweep: {}. Next full: {}.", seen(f, now), from(f + 7 * DAY, now)),
+        Some(f) => format!("Last full sweep: {}.", seen(f, now)),
     });
     if let Some((_, queued)) = record {
         tip.push(format!("Last sweep queued: {queued}."));

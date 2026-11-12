@@ -9,8 +9,9 @@
 //                                runner whose lane holds an item starts; the head of a lane that cannot build is pinned first
 //   groom-check add <title>...   "clean" when the code finds nothing about those just-added items (no flag, no shared
 //                                file, no fold or pin rule that wants the model), else "not clean: <why>"; reads only
-//   groom-check sweep on|off    the model sweeps (daily, weekly, refill) paused or on again; the code check and tend go on, and a
-//                                press of Run now still runs one (state/groom-check.json `sweeps_off`, one line in queue.log)
+//   groom-check sweep on|off    the model sweeps (daily, weekly, refill) off or on again: it writes the groom's When line in
+//                                state/sessions.json (empty for off, the default time for on, as `set-setting groom when`); the
+//                                code check and tend go on, and a press of Run now still runs one
 //   groom-check sweep [--now]    when a sweep is due: {"kind", "count", "prompt"} for the session, and the sweep marked
 //                                as begun; nothing when none is due. --now (the environment's PRW_GROOM_NOW=1 says it
 //                                too): the due one, else the weekly one, due or not
@@ -24,6 +25,7 @@ mod world;
 
 use self::checks::Flag;
 use self::sweep::{due, key, Seen, Sweep};
+use crate::reader::jobclock;
 pub use self::tend::tend_at;
 use self::world::{load, Place, World};
 use super::files::{object, say, update_record};
@@ -130,25 +132,32 @@ pub fn tick_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, S
     let report = if tended.is_empty() { report } else { format!("{tended}\n{report}") };
     let seen = seen_of(&state);
     let (gained, fresh) = news(&w, &flags, &seen);
-    Ok(match due(now, &seen, gained.len(), fresh.len(), sweep::short_key(&w).as_deref()).filter(|_| !sweep_off(&state)) {
+    let (on, at_time) = when(tools, &seen, now);
+    Ok(match due(now, &seen, gained.len(), fresh.len(), sweep::short_key(&w).as_deref(), at_time).filter(|_| on) {
         Some(kind) => format!("{report}\nsweep due: {}", kind.word()),
         None => report,
     })
 }
 
-/// The model sweeps are paused (`groom-check sweep off`). The key is new: the pause of 2026-11-07 13:00 lasted "until part 2" (the
-/// maintainer's pick, 12:46 quiz), so the old `sweep_off` is not read
-pub fn sweep_off(state: &Map<String, Value>) -> bool {
-    state.get("sweeps_off").and_then(Value::as_bool) == Some(true)
+/// The groom's When line (state/sessions.json): whether it is on (not an empty line), and whether its time came since the last
+/// sweep (jobclock.rs)
+fn when(tools: &Path, seen: &Seen, now: i64) -> (bool, bool) {
+    let line = jobclock::line_in(&fs::read_to_string(tools.join("state/sessions.json")).unwrap_or_default(), "groom");
+    let at = jiff::Timestamp::from_second(now).unwrap_or_default().to_zoned(jiff::tz::TimeZone::system());
+    (matches!(jobclock::parse(&line), Ok(Some(_))), jobclock::due(&line, jobclock::stamp(seen.daily), &at))
 }
 
+/// The model sweeps off or on: the groom's When line written as `set-setting groom when` does. Off is an empty line; On writes
+/// the default time only where the line is empty, a time you set stays
 fn set_sweep(tools: &Path, off: bool) -> Result<String, String> {
-    update_record(&state_file(tools), |s| {
-        s.remove("sweep_off");
-        s.insert("sweeps_off".into(), json!(off));
-    })?;
-    say(tools, if off { "groom: model sweeps off" } else { "groom: model sweeps on" });
-    Ok(String::new())
+    let stored = fs::read_to_string(tools.join("state/sessions.json")).unwrap_or_default();
+    let line = match (off, jobclock::line_in(&stored, "groom")) {
+        (true, _) => String::new(),
+        (false, set) if set.is_empty() => jobclock::default_line("groom").to_string(),
+        (false, set) => set,
+    };
+    let line = line.as_str();
+    super::setsetting::run(tools, &["groom".into(), "when".into(), line.into()], false)
 }
 
 fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, String> {
@@ -157,7 +166,8 @@ fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, String> {
     let seen = seen_of(&state);
     let (gained, fresh) = news(&w, &flags, &seen);
     let short = sweep::short_key(&w);
-    let kind = match due(now, &seen, gained.len(), fresh.len(), short.as_deref()).filter(|_| asked || !sweep_off(&state)) {
+    let (on, at_time) = when(tools, &seen, now);
+    let kind = match due(now, &seen, gained.len(), fresh.len(), short.as_deref(), at_time).filter(|_| asked || on) {
         Some(kind) => kind,
         None if asked => Sweep::Weekly,
         None => return Ok(String::new()),
@@ -176,7 +186,7 @@ fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, String> {
     let keys: Vec<String> = flags.iter().map(key).collect();
     update_record(&state_file(tools), |s| {
         if kind == Sweep::Refill {
-            let mut refills: Vec<i64> = seen.refills.iter().copied().filter(|&at| now - at < sweep::DAY).collect();
+            let mut refills: Vec<i64> = seen.refills.iter().copied().filter(|&at| now - at < jobclock::DAY).collect();
             refills.push(now); // a refill leaves the daily time, the decisions and the flags alone
             s.insert("refills".into(), json!(refills));
         } else {

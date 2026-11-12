@@ -3,9 +3,10 @@
 // their node: two notes written at once (update_record's lock keeps both).
 #[path = "common/queueworld.rs"]
 mod queueworld;
-use prw_dev::cmds::docsweep::sweep::{docs_day, start, sweep_prompt, Releases, SweepWorld, DAY, DOCS_SWEEP, WEEK};
+use prw_dev::cmds::docsweep::sweep::{docs_day, start, sweep_prompt, Releases, SweepWorld, DOCS_SWEEP};
 use prw_dev::cmds::{docsweep, queueadd, queuedir};
 use prw_dev::control::Tmux;
+use prw_dev::reader::jobclock;
 use prw_dev::queue::pair::{md_of, pairs_in};
 use prw_dev::queue::text::text_of;
 use queueworld::*;
@@ -14,6 +15,8 @@ use std::cell::RefCell;
 use std::fs;
 use std::path::Path;
 
+const DAY: u64 = jobclock::DAY as u64;
+const WEEK: u64 = jobclock::WEEK as u64;
 const CARDS: &str = "# Cards\n\nPress **Check** to look again.\n\n![The cards](cards.png)\n\n<img src=\"cards-open.png\" width=\"400\">\n\n![Gone](gone.png) and `![a ticket's file](attachment/content/123)`\n";
 const CARDS_PAGE: &str = "docs/using/cards/README.md";
 const WITH: &str = "with docs/development/make-screenshots.sh (themes.png: make-theme-preview.sh)";
@@ -342,7 +345,7 @@ impl SweepWorld for Day {
 #[test]
 fn a_day_after_the_last_sweep_runs_one_session_then_queues() {
     let mut w = day(Some(DAY + 60));
-    assert!(docs_day(&mut w, false));
+    assert!(docs_day(&mut w));
     assert_eq!(w.steps, ["swept", "begin", "say docs sweep: the pages the releases after v1.2.0 touched", "session docsweep", "queue", "say docs sweep: 1 queued: README.md"]);
     let task = sweep_prompt("/t", "/r", false, &Releases { from: "v1.2.0".into(), upto: "v1.3.1".into() });
     assert_eq!(w.task, task);
@@ -368,19 +371,15 @@ fn a_day_after_the_last_sweep_runs_one_session_then_queues() {
     for result in ["FAILED docs · no network", ""] {
         let mut cut = day(None);
         cut.result = result;
-        docs_day(&mut cut, false);
+        docs_day(&mut cut);
         assert_eq!(cut.steps[cut.steps.len() - 2..], ["queue unfinished", "say docs sweep: 1 queued: README.md"], "{result}");
     }
 }
 
 #[test]
-fn a_sweep_23_hours_ago_does_not_run_and_now_skips_the_check() {
-    let mut within = day(Some(23 * 3600));
-    assert!(!docs_day(&mut within, false));
-    assert!(within.steps.is_empty());
-    assert!(docs_day(&mut day(Some(25 * 3600)), false));
-    let mut now = day(Some(60));
-    assert!(docs_day(&mut now, true));
+fn a_sweep_runs_when_it_is_called_the_watchdog_keeps_the_time() {
+    let mut now = day(Some(60)); // the last one began a minute ago: the When time is the watchdog's to look at (watchdaily.rs)
+    assert!(docs_day(&mut now));
     assert_eq!(now.steps[0], "swept");
 }
 
@@ -388,7 +387,7 @@ fn a_sweep_23_hours_ago_does_not_run_and_now_skips_the_check() {
 fn nothing_released_runs_no_session() {
     let mut w = day(None);
     w.from = "v1.3.1";
-    assert!(docs_day(&mut w, false));
+    assert!(docs_day(&mut w));
     assert_eq!(w.steps, ["swept", "begin", "say docs sweep: nothing released since v1.3.1"]);
 }
 
@@ -397,19 +396,19 @@ fn every_page_once_a_week_or_with_no_last_sweep() {
     for all_ago in [None, Some(WEEK), Some(WEEK + 60)] {
         let mut w = day(None);
         w.all_ago = all_ago;
-        docs_day(&mut w, false);
+        docs_day(&mut w);
         assert_eq!(w.steps[..3], ["swept all", "begin", "say docs sweep: the weekly read of every page"], "{all_ago:?}");
         assert!(w.task.contains("This is the weekly sweep: read every page below, whatever shipped."));
     }
     let mut daily = day(None);
     daily.all_ago = Some(WEEK - 60);
-    docs_day(&mut daily, false);
+    docs_day(&mut daily);
     assert_eq!(daily.steps[0], "swept");
     assert!(!daily.task.contains("weekly"));
 
     let mut first = day(None); // no last sweep to start from: every page, though the weekly one was recent
     first.from = "";
-    docs_day(&mut first, false);
+    docs_day(&mut first);
     assert_eq!(first.steps[0], "swept");
     assert!(first.task.contains("This is the weekly sweep"));
 }
@@ -435,7 +434,7 @@ fn start_runs_one_tmux_session_and_none_beside_it() {
     let mut said: Vec<String> = vec![];
     let idle = Panes { runs: false, started: RefCell::new(vec![]) };
     assert_eq!(start(Path::new("/t"), &idle, &mut |line| said.push(line.into())), "started pr-watch-docs-sweep");
-    assert_eq!(*idle.started.borrow(), [("pr-watch-docs-sweep".to_string(), "/t/board-window/target/release/prw-dev run docsweep run --now".to_string())]);
+    assert_eq!(*idle.started.borrow(), [("pr-watch-docs-sweep".to_string(), "/t/board-window/target/release/prw-dev run docsweep run".to_string())]);
     assert_eq!(said, ["watchdog: started pr-watch-docs-sweep"]);
 
     let busy = Panes { runs: true, started: RefCell::new(vec![]) };

@@ -7,7 +7,7 @@ use crate::cmds::files::{pretty, put_beside, update_record};
 use crate::cmds::lanemark;
 use crate::cmds::told::Told;
 use crate::reader::holds::{iso, JOB_PAUSES};
-use crate::reader::settings::JOBS;
+use crate::reader::settings::{JOBS, TIMERS};
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
 
@@ -22,10 +22,11 @@ const TOOLS_HOLDS: [&str; 2] = [ALL, "tools"];
 /// A job's name on the board by its hold id ("Errors triage" for `errors`); none for a runner
 fn job_named(id: &str) -> Option<&'static str> {
     let (_, key) = JOB_PAUSES.iter().find(|(hold, _)| *hold == id)?;
-    JOBS.iter().find(|(k, ..)| k == key).map(|(_, name, _)| *name)
+    let jobs = JOBS.iter().map(|(k, name, _)| (*k, *name));
+    jobs.chain(TIMERS).find(|(k, _)| k == key).map(|(_, name)| name)
 }
 
-/// The hold ids of the four jobs
+/// The hold ids of the jobs
 fn job_ids() -> impl Iterator<Item = &'static str> {
     JOB_PAUSES.iter().map(|(id, _)| *id)
 }
@@ -35,7 +36,7 @@ fn runner_of(lane: &str) -> &'static str {
     job_named(lane).unwrap_or_else(|| lane_named(lane).map_or("", |l| l.1))
 }
 
-/// No lane, or one that pauses (the lanes table's runners, the tests job and the four jobs): none; else the refusal, exit 2
+/// No lane, or one that pauses (the lanes table's runners, the tests job and the jobs): none; else the refusal, exit 2
 fn unknown(lane: &str) -> Option<Told> {
     if lane.is_empty() || PAUSE_LANES.contains(&lane) || job_named(lane).is_some() {
         return None;

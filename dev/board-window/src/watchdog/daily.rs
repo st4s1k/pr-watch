@@ -3,23 +3,27 @@
 // the queue groom's model sweep when its code check says one is due (the maintainer, 2026-11-06 10:27: "I need a scheduled or
 // conditional grooming sweep of all queue items"), and the daily docs sweep (the maintainer, 2026-10-13: "dont forget a docs
 // sweep periodically"). Twins of these parts of runner/ts/watchdog.ts and of groomtick.ts, docsweep.ts and release.ts, which are
-// gone; tests/watchdaily.rs.
+// gone; tests/watchdaily.rs. The release cut, the docs sweep, the systems run and the groom's sweep each start at their When time
+// (state/sessions.json, reader/jobclock.rs: a time of the cron line passed since the job last started, so a time missed while
+// the Mac sleeps runs at the next look); the job's own rule then says whether there is work, and its own Pause holds it.
 use super::trouble::CUT;
 use super::WatchWorld;
-pub use crate::cmds::docsweep::sweep::{DAY, DOCS_SWEEP};
+pub use crate::cmds::docsweep::sweep::DOCS_SWEEP;
 pub use crate::cmds::groomcheck::SWEEP;
 use crate::bundle::run_line;
 use crate::devchat::NAME as DEV;
 use crate::reader::holds::pause_id;
+use crate::reader::jobclock::{self, line_in, stamp, DAY};
 use crate::ship::release::next_version;
 use crate::ship::World as Ship;
+use jiff::{tz::TimeZone, Timestamp};
 use regex::Regex;
 use std::path::Path;
 
 const CUT_TRIED: &str = ".watchdog-cut"; // when it last started a cut: not again within the hour
 pub const GAP: i64 = 3600; // seconds: the watchdog cuts what is left once the newest tag is this old
-pub const SYSTEMS: &str = "pr-watch-systems"; // the tmux session of the three systems' daily run
-const SYSTEMS_TRIED: &str = ".watchdog-systems"; // when it last started that run: once a day
+pub const SYSTEMS: &str = "pr-watch-systems"; // the tmux session of the three systems' run
+const SYSTEMS_TRIED: &str = ".watchdog-systems"; // when it last started that run
 pub const FINDER: &str = "pr-watch-finder"; // the tmux session of the Refactor lane's finder pass
 const FINDER_TRIED: &str = ".watchdog-finder"; // when it last started that pass: once a day
 
@@ -40,35 +44,50 @@ fn tried(w: &mut dyn WatchWorld, name: &str) -> i64 {
     w.read(name).trim().parse().unwrap_or(0)
 }
 
-/// The cut of what pushes left unreleased, when it is due: `prw-dev run release` in its own session
+/// Whether the When line of that job (state/sessions.json) says it is due: a time of it passed since `last` (seconds since
+/// 1970; none or 0: never started, so due). An Off line is never due
+fn at_time(w: &mut dyn WatchWorld, key: &str, last: Option<i64>) -> bool {
+    let line = line_in(&w.read("sessions.json"), key);
+    let now = Timestamp::from_second(w.seconds()).unwrap_or_default().to_zoned(TimeZone::system());
+    jobclock::due(&line, last.and_then(stamp), &now)
+}
+
+/// The cut of what pushes left unreleased, when it is due: `prw-dev run release` in its own session. Its When line says
+/// when it looks (every hour till set), then `cut_due` says whether there is a release to cut
 pub fn cut_left(w: &mut dyn WatchWorld) {
     let now = w.seconds();
-    if w.has(CUT) || !cut_due(now, w.tag_at(), w.unreleased()) || now - tried(w, CUT_TRIED) < GAP {
-        return; // a cut that released nothing is not tried every minute
+    let last = Some(tried(w, CUT_TRIED));
+    if w.has(CUT) || paused(w, "release") || !at_time(w, "release", last) || !cut_due(now, w.tag_at(), w.unreleased()) {
+        return; // a cut that released nothing is tried again at the line's next time
     }
     w.write(CUT_TRIED, &format!("{now}\n"));
     w.start(CUT, &format!("LANE= {} release", run_line(Path::new(&w.tools()))));
     w.say("watchdog: unreleased commits on main: release cut");
 }
 
-/// A job that runs once a day in `session`, started when a day went by since `file` says it was
-fn daily(w: &mut dyn WatchWorld, session: &str, file: &str, command: &str) {
+/// Starts `command` with the Refactor lane's tag in its tmux `session`, and keeps the time in state/`file`
+fn start_refactor(w: &mut dyn WatchWorld, session: &str, file: &str, command: &str) {
     let now = w.seconds();
-    if w.has(session) || now - tried(w, file) < DAY as i64 {
-        return;
-    }
     w.write(file, &format!("{now}\n"));
     w.start(session, &format!("LANE=refactor {} {command}", run_line(Path::new(&w.tools()))));
 }
 
-/// The three systems' daily run, with the Refactor lane's tag in queue.log. The copy's run takes up to an hour when a machine is off
+/// The three systems' run, with the Refactor lane's tag in queue.log, at its When time (18:40 till set) unless you paused it.
+/// The copy's run takes up to an hour when a machine is off
 pub fn systems_due(w: &mut dyn WatchWorld) {
-    daily(w, SYSTEMS, SYSTEMS_TRIED, "systems-day");
+    let last = Some(tried(w, SYSTEMS_TRIED));
+    if w.has(SYSTEMS) || paused(w, "systems") || !at_time(w, "systems", last) {
+        return;
+    }
+    start_refactor(w, SYSTEMS, SYSTEMS_TRIED, "systems-day");
 }
 
 /// The Refactor lane's finder pass: it does nothing while the Refactor queue has an item
 pub fn finder_due(w: &mut dyn WatchWorld) {
-    daily(w, FINDER, FINDER_TRIED, "refactor-find");
+    if w.has(FINDER) || tried(w, FINDER_TRIED) + DAY > w.seconds() {
+        return; // once a day
+    }
+    start_refactor(w, FINDER, FINDER_TRIED, "refactor-find");
 }
 
 /// Whether you paused that job (by its job key: groom, docsweep, doctor) with its own Pause
@@ -96,10 +115,11 @@ pub fn groom_look(w: &mut dyn WatchWorld) {
     w.say(&format!("watchdog: groom: a {kind} sweep is due, started"));
 }
 
-/// The look at the docs sweep: started when a day went by since the last one began and nothing holds it (the sessions held, or
-/// its own Pause)
+/// The look at the docs sweep: started at its When time (13:30 till set: a time of its line passed since the last sweep began)
+/// and nothing holds it (the sessions held, or its own Pause)
 pub fn docs_look(w: &mut dyn WatchWorld) -> bool {
-    if w.has(DOCS_SWEEP) || w.held() || paused(w, "docsweep") || w.swept_ago().unwrap_or(DAY) < DAY {
+    let began = w.swept_ago().map(|ago| w.seconds() - ago as i64);
+    if w.has(DOCS_SWEEP) || w.held() || paused(w, "docsweep") || !at_time(w, "docsweep", began) {
         return false;
     }
     w.start(DOCS_SWEEP, &format!("{} docsweep run", run_line(Path::new(&w.tools()))));

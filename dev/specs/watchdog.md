@@ -121,7 +121,7 @@ counts as said. The dev session triages (README.md, the flow watch).
 
 ## The three systems' daily run
 
-The watchdog starts `prw-dev run systems-day` once a day (`daily.rs`; `state/.watchdog-systems` keeps when)
+The watchdog starts `prw-dev run systems-day` at its cron line (`daily.rs`; 18:40 till set in Settings; `state/.watchdog-systems` keeps when it last started; its own Pause `systems` holds it)
 in tmux `pr-watch-systems`, with the Refactor lane's tag in queue.log, and never waits for it: the run on the github.com copy
 takes up to an hour when a machine is off (the maintainer, 2026-10-29: "yes to all five and the split": a Refactor item ships
 on this Mac's cargo, the other systems run once a day on main's head). `board-window/src/cmds/systemsday.rs` fetches origin/main and

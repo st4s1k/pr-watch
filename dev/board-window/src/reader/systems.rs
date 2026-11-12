@@ -2,14 +2,12 @@
 // "[refactor] systems abc1234: fails on windows, linux" (src/cmds/systemsday.rs, once a sha); it was devboard/hooks/reader/
 // redsystems.ts (the read in Rust, part 11). The maintainer, 2026-10-29: "I wanna see as much progress as possible on mac
 // first": news for the Notifications card, no fix item queued. One row for each system and sha, however many lines say it.
+use super::jobclock::DAY;
 use super::lanes::{stamp_at, text};
 use jiff::Zoned;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
-
-/// The last day, in seconds
-const DAY: i64 = 24 * 3600;
 
 static RED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:\[\w+\] )?systems (\w{7}): fails on (.+)$").expect("a fixed pattern"));
 

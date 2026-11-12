@@ -1,4 +1,4 @@
-// Two git merge drivers the runners' replays and parks pick with (shipworld.mjs's drivers, runner/changelog.attributes),
+// Two git merge drivers the runners' replays and parks pick with (`drivers` in ship/world.rs, runner/changelog.attributes),
 // each run as `prw-dev run <name> %O %A %B`, the result written to %A.
 use serde_json::{Map, Number, Value};
 use std::fs;

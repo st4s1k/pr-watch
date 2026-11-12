@@ -1,4 +1,4 @@
-// A made-up shipping world for the tests of src/ship/ (the twin of runner/ts/tests/shipkit.mjs): each step it took, in order, in
+// A made-up shipping world for the tests of src/ship/ (it was runner/ts/tests/shipkit.mjs): each step it took, in order, in
 // `steps`; each queue.log line in `said`; what it answers comes from its fields, which a test changes before the call. Everything
 // goes well unless a test says otherwise. Used by park.rs, release.rs, push.rs, shipmark.rs and ship.rs.
 #![allow(dead_code)] // each test file uses some of these

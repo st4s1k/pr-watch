@@ -79,7 +79,6 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   help), `tools/` (one file per tool still in node, `run-queue.sh <tool>`), `rusttool.mjs` (hands a Rust tool's words to `prw-dev run <name>`), `ts.sh` (finds node), `prompt*.md` (the sessions'
   prompts), `charter.md` (who does what; every runner session's prompt opens with it), `tools-runner.sh`.
   One runner session and the `settings` tool run in Rust (`prw-dev run session`, `prw-dev run settings`, `board-window/src/session/`).
-  Node's jobs start a session through `ts/sessionworld.mjs` and read its end as JSON.
   Every runner's loop runs in Rust, as `prw-dev run loop`, in `board-window/src/loops/` (since 2026-11-12). LANE names the runner.
   The feature, bug, tests and Refactor runners share the build loop (`build.rs`, one pass in `buildpass.rs`, its real world in `buildworld.rs`).
   It builds an item in the lane's build folder and ships it beside the next build (`shipbeside.rs` starts `node cli.mjs ship`, which hands the ship to `prw-dev run ship`).
@@ -346,9 +345,10 @@ than one this way". It replaces Build now, which held one item per lane. A VIP i
 waits only (the usage gate and Bugs). Your Pause, Pause here, Stop and a red health check still hold it. The commands
 `vip` and `unvip` are in `board-window/src/queue/vip.rs`, the loops' side in `board-window/src/loops/lane.rs`.
 The shipping is in `board-window/src/ship/`: the ship of a built commit with its checks (`ship`), a park and a release
-by hand and the doctor's push (`park`, `release` and `push`). The loop's side is in `runner/ts/`. A check that fails
-starts `prw-dev run session` for the fix session, a process of its own. A push that clashes with main starts node's `replay` part for
-the short session that settles it.
+by hand and the doctor's push (`park`, `release` and `push`). A check that fails
+starts `prw-dev run session` for the fix session, a process of its own. A replay that clashes with main is settled in `rebase.rs`, with `rebaseworld.rs` as its real world.
+Docs pictures are settled by rule. Any other clash gets one short session in the fix folder, in the caller's own process.
+A word to the dev chat goes through `board-window/src/session/tell.rs`.
 
 A VIP waits for the items it needs. Each item it needs counts as VIP too, all the way down, in any lane (the maintainer,
 2026-11-03: "if an item has dependecies, and becomes vip, it's deps become vip, and their deps become vip and so on").

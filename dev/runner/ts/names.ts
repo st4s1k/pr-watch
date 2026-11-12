@@ -1,14 +1,5 @@
-// How queue.log and the prompts name a commit and a folder.
-
-// A sha as queue.log names it: its first 7 characters
-export const short = (sha: string) => sha.slice(0, 7)
+// How a plan file's name comes from an item's title.
 
 // A branch name's part from an item's title: "the-runner-in-typescript-step-7-the-buil"
 export const slugOf = (title: string) =>
   title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-/, '').slice(0, 40).replace(/-$/, '')   // runs of - are one - by now
-
-// A folder's name, as the prompts name it (../<name>): what follows its last /
-export const nameOf = (dir: string) => dir.slice(dir.lastIndexOf('/') + 1)
-// A work folder as a session in the clone names it: ../pr-watch-work/<name> (the runner's fillPrompt puts the full
-// path when PR_WATCH_WORK names another place)
-export const shown = (dir: string) => '../pr-watch-work/' + nameOf(dir)

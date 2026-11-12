@@ -7,8 +7,10 @@ use std::time::Duration;
 
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Reply, VERSION};
-use prw_core::{clock, log, open, paths, store};
+use prw_core::{clock, log, open, paths};
 use serde_json::{json, Value};
+
+use crate::app::App;
 
 const LOOK: Duration = Duration::from_millis(100);
 
@@ -82,8 +84,8 @@ fn news(conn: &Connection, seen: &mut Seen) -> rusqlite::Result<Vec<Value>> {
 }
 
 /// `prw events --follow`: prints until its reader goes away.
-pub fn events(state_dir: &Path) -> Reply {
-    let conn = store::open(&paths::db(state_dir)).map_err(usage)?;
+pub fn events(app: &App) -> Reply {
+    let conn = app.open()?;
     let mut seen = Seen {
         moves: newest(&conn, "SELECT COALESCE(MAX(id), 0) FROM moves"),
         errors: newest(&conn, "SELECT COALESCE(MAX(id), 0) FROM error_history"),

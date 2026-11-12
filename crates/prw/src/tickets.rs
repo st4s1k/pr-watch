@@ -1,12 +1,11 @@
 //! `prw tickets [--json]`: My tickets as the tab draws them, from the kept read of Jira. What reads Jira is the check.
-use std::path::Path;
+use prw_core::wire::{self, Args, Reply};
 
-use prw_core::wire::{self, usage, Args, Reply};
-use prw_core::{paths, store};
+use crate::app::App;
 
-pub fn run(state_dir: &Path, args: &Args) -> Reply {
-    let conn = store::open(&paths::db(state_dir)).map_err(usage)?;
-    let answer = prw_tickets::answer(state_dir, &conn);
+pub fn run(app: &App, args: &Args) -> Reply {
+    let conn = app.open()?;
+    let answer = prw_tickets::answer(app.state_dir(), &conn);
     if args.json() {
         return Ok(wire::json(answer));
     }

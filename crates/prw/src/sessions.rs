@@ -6,14 +6,14 @@ use std::path::{Path, PathBuf};
 
 use prw_cards::Card;
 use prw_core::session::{attach, client, start};
-use prw_core::table::Registry;
 use prw_core::wire::{json, refused, usage, Args, Reply};
-use prw_core::{paths, store};
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
 use prw_sessions::yours::{self, OpenPr};
 use prw_sessions::{end, event, record, view};
 use serde_json::{json, Value};
+
+use crate::app::App;
 
 /// `prw host <id> [--job ..] [--ticket ..] [--pr ..] -- <command>`
 pub fn host(state_dir: &Path, args: &Args, id: &str, command: &[String]) -> Reply {
@@ -55,8 +55,8 @@ pub fn screen(state_dir: &Path, args: &Args, id: &str) -> Reply {
 
 /// `prw sessions [--all] [--json]`: id, job, ticket, PR, since, attached or not; with `--all` every session prw
 /// started, live or ended, and any host no record knows (the Sessions sheet).
-pub fn list(state_dir: &Path, args: &Args) -> Reply {
-    let conn = store::open(&paths::db(state_dir)).map_err(usage)?;
+pub fn list(app: &App, args: &Args) -> Reply {
+    let (state_dir, conn) = (app.state_dir(), app.open()?);
     let sessions = if args.has("--all") {
         view::sheet(state_dir, &conn)
     } else {
@@ -124,8 +124,8 @@ pub fn start_job(state_dir: &Path, args: &Args, kind: &str) -> Reply {
 }
 
 /// `prw sessions tell <repo#pr> <text>`: a message for a PR goes to the session whose record holds it.
-pub fn tell(state_dir: &Path, pr: &str, text: &str) -> Reply {
-    let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
+pub fn tell(app: &App, pr: &str, text: &str) -> Reply {
+    let (state_dir, mut conn) = (app.state_dir(), app.open()?);
     end::reap(&mut conn, state_dir).map_err(usage)?;
     let session = record::of_pr(&conn, pr)
         .map_err(usage)?
@@ -136,8 +136,8 @@ pub fn tell(state_dir: &Path, pr: &str, text: &str) -> Reply {
 
 /// `prw sessions restart <id> <text>`: the session's program is closed and its conversation goes on (`claude --resume`),
 /// hearing `text` first. A session that moves to another repo cannot do it itself: its helper does, after it.
-pub fn restart(state_dir: &Path, id: &str, text: &str) -> Reply {
-    let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
+pub fn restart(app: &App, id: &str, text: &str) -> Reply {
+    let (state_dir, mut conn) = (app.state_dir(), app.open()?);
     let session = record::get(&conn, id)
         .map_err(usage)?
         .ok_or_else(|| refused(format!("no session {id} is kept")))?;
@@ -162,7 +162,8 @@ pub fn event(state_dir: &Path, id: &str, word: &str) -> Reply {
 }
 
 /// `prw session-start [--watched-only] | --install`: the hook of a Claude you open yourself.
-pub fn session_start(state_dir: &Path, registry: &Registry, args: &Args) -> Reply {
+pub fn session_start(app: &App, args: &Args) -> Reply {
+    let state_dir = app.state_dir();
     if args.has("--install") {
         let done = prw_install::hook::change(state_dir, false, false).map_err(usage)?;
         return Ok(format!(
@@ -172,7 +173,7 @@ pub fn session_start(state_dir: &Path, registry: &Registry, args: &Args) -> Repl
         ));
     }
     Ok(yours::hook(state_dir, &hook_input(), |conn| {
-        let cards = prw_cards::all(conn, registry).ok()?;
+        let cards = prw_cards::all(conn, app.registry()).ok()?;
         Some(cards.into_iter().filter(Card::open).map(open_pr).collect())
     }))
 }

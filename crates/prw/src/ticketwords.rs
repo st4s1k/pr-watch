@@ -2,14 +2,13 @@
 //! question | decided | repo | ticket-needed | ticket-needed-done`. The call is parsed in prw-core (`Ticket`); here
 //! they print the answer; what they do is in prw-tickets. The session is the one named in `PR_WATCH_BACKGROUND`, which
 //! PR Watch sets in every session it starts.
-use std::path::Path;
-
 use prw_core::action::{Parsed, Ticket};
-use prw_core::table::Registry;
 use prw_core::wire::{usage, Args, Failure, Reply};
-use prw_core::{clock, paths, store};
+use prw_core::{clock, store};
 use prw_sessions::record;
 use prw_tickets::{Asked, Restart};
+
+use crate::app::App;
 
 fn session() -> String {
     std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default()
@@ -26,8 +25,9 @@ fn claimer() -> String {
 
 /// Do one word of a ticket's own session. A call in a wrong shape says its line once the db is open, and a `step`
 /// or a `question` says it after its ticket is checked.
-pub fn run(state_dir: &Path, registry: &Registry, args: &Args, said: Parsed<Ticket>) -> Reply {
-    let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
+pub fn run(app: &App, args: &Args, said: Parsed<Ticket>) -> Reply {
+    let (state_dir, registry) = (app.state_dir(), app.registry());
+    let mut conn = app.open()?;
     let (me, now) = (session(), clock::now());
     let said = said?;
     // a ticket you are on stops its session before its next word

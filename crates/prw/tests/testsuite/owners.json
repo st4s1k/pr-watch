@@ -1,5 +1,5 @@
 {
-  "depth": 9,
+  "depth": 7,
   "edges": [
     "prw -> prw-cards",
     "prw -> prw-chat",
@@ -61,10 +61,8 @@
     "prw-install -> prw-core",
     "prw-install -> prw-settings",
     "prw-jira -> prw-core",
-    "prw-loop -> prw-check",
     "prw-loop -> prw-core",
     "prw-loop -> prw-errors",
-    "prw-loop -> prw-mainred",
     "prw-loop -> prw-pr",
     "prw-mainred -> prw-core",
     "prw-merge -> prw-core",

@@ -1,7 +1,9 @@
-//! The state tables of a PR and of a PR's items (a finding, a comment, a handed change, a failing check).
+//! The state tables of a PR and of a PR's items (a finding, a comment, a handed change, a failing check), and the
+//! check as the others see it: who runs it and what it reports.
 #![deny(clippy::wildcard_enum_match_arm)]
 pub mod autofix;
 pub mod change;
+pub mod check;
 pub mod closed;
 pub mod conversation;
 pub mod debate;

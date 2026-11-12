@@ -1,9 +1,7 @@
 //! What each switch did in the act step, one line per PR it moved: told from the lines the step wrote in the actions
 //! log. A new switch is a new row of `SWITCHES`.
 use prw_core::prkey::PrKey;
-
-/// The words, and whether they need a look (amber).
-pub type Said = (String, bool);
+use prw_pr::check::Said;
 
 /// The logs of the act step, one per switch, in the order of `SWITCHES`.
 pub type Logs = [Vec<String>; 4];

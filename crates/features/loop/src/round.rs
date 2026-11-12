@@ -1,9 +1,9 @@
 //! One check, from the look at GitHub to the steps and the events: the blocking work the loop runs on its own thread.
 use std::path::Path;
 
-use prw_core::table::Registry;
-use prw_core::{clock, log, paths, process, store};
+use prw_core::{clock, log, process};
 use prw_errors::Report;
+use prw_pr::check::Check;
 
 use crate::net::{self, Place};
 use crate::{events, steps};
@@ -35,11 +35,10 @@ pub fn reported(state_dir: &Path, repo: Option<&str>, why: &str) {
     prw_errors::report(state_dir, &error);
 }
 
-pub fn run(state_dir: &Path, registry: &Registry) -> Outcome {
+/// One round of the loop: `checker` checks unless a place is out of reach, and what it found is told.
+pub fn run(state_dir: &Path, checker: &dyn Check) -> Outcome {
     if let Some(place) = net::waiting_for(state_dir) {
-        if let Ok(mut conn) = store::open(&paths::db(state_dir)) {
-            prw_check::pause_cut_passes(state_dir, registry, &mut conn, clock::now());
-        }
+        checker.offline();
         return Outcome {
             said: place.text(),
             paused: Some(place),
@@ -47,20 +46,9 @@ pub fn run(state_dir: &Path, registry: &Registry) -> Outcome {
         };
     }
     steps::begin(state_dir, clock::now());
-    let report = store::open(&paths::db(state_dir))
-        .map_err(|why| why.to_string())
-        .and_then(|mut conn| {
-            prw_check::once(
-                state_dir,
-                registry,
-                &mut conn,
-                clock::now(),
-                &mut |progress| {
-                    steps::progressed(state_dir, progress);
-                },
-            )
-            .map_err(|failure| failure.line)
-        });
+    let report = checker
+        .check(&mut |progress| steps::progressed(state_dir, progress))
+        .map_err(|failure| failure.line);
     match report {
         // stopped at its limit: the loop has said so, this one is only the unwinding
         Err(why) if process::is_halted() => {

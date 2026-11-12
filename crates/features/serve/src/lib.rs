@@ -47,16 +47,19 @@ use tokio::sync::{broadcast, watch};
 
 use app::{App, Shared};
 use prw_loop::Watcher;
+use prw_pr::check::Check;
 
 pub use quit::run as quit;
 pub use quit::{get, press, url};
 
 /// `prw serve [--state-dir <dir>] [--page-dir <dir>]`: prints the address the app reads, then serves until Quit.
-/// `after_listen` runs in the background once the server listens (the old app's clean-up after the first update).
+/// `checker` is the one the check loop asks for each check. `after_listen` runs in the background once the server
+/// listens (the old app's clean-up after the first update).
 pub fn run(
     state_dir: &Path,
     args: &Args,
-    registry: Registry,
+    registry: Arc<Registry>,
+    checker: Arc<dyn Check>,
     after_listen: Box<dyn FnOnce() + Send>,
 ) -> Reply {
     folder::settle();
@@ -69,7 +72,7 @@ pub fn run(
         .enable_all()
         .build()
         .map_err(|why| usage(format!("no runtime: {why}")))?;
-    runtime.block_on(serve(state_dir, pages, registry, after_listen))?;
+    runtime.block_on(serve(state_dir, pages, registry, checker, after_listen))?;
     runtime.shutdown_timeout(Duration::from_secs(2));
     Ok(String::new())
 }
@@ -77,7 +80,8 @@ pub fn run(
 async fn serve(
     state_dir: &Path,
     pages: std::path::PathBuf,
-    registry: Registry,
+    registry: Arc<Registry>,
+    checker: Arc<dyn Check>,
     after_listen: Box<dyn FnOnce() + Send>,
 ) -> Result<(), prw_core::wire::Failure> {
     let db = paths::db(state_dir);
@@ -96,8 +100,7 @@ async fn serve(
     }));
     let (hub, _) = broadcast::channel(64);
     let (quit, mut quit_heard) = watch::channel(false);
-    let registry = Arc::new(registry);
-    let watcher = Watcher::new(state_dir.to_path_buf(), registry.clone());
+    let watcher = Watcher::new(state_dir.to_path_buf(), registry.clone(), checker);
     let shared = Arc::new(Shared {
         token: token.clone(),
         state_dir: state_dir.to_path_buf(),

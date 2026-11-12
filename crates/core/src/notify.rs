@@ -14,13 +14,13 @@ const APP: &str = "/Applications/PR Watch.app/Contents/MacOS/PR Watch";
 
 /// What a notification can carry besides its title and message; an empty one is left out.
 #[derive(Default)]
-pub struct Extra<'a> {
+struct Extra<'a> {
     /// The line under the title.
-    pub subtitle: &'a str,
+    subtitle: &'a str,
     /// A link a click opens (a `card` wins).
-    pub url: &'a str,
+    url: &'a str,
     /// A notification of the same group replaces the older one.
-    pub group: &'a str,
+    group: &'a str,
 }
 
 impl Extra<'_> {
@@ -39,6 +39,27 @@ impl Extra<'_> {
     }
 }
 
+/// One notification a check leaves to be sent: `subtitle` under the title, `message`, the `url` a click opens, and the
+/// `group` it shares with its owner's other one (the newer replaces the older).
+pub struct Notice {
+    pub subtitle: String,
+    pub message: String,
+    pub url: String,
+    pub group: String,
+}
+
+impl Notice {
+    /// Sends it under `title`.
+    pub fn send(&self, title: &str) {
+        let extra = Extra {
+            subtitle: &self.subtitle,
+            url: &self.url,
+            group: &self.group,
+        };
+        send_with(title, &self.message, "", &extra);
+    }
+}
+
 /// One notification: the `title`, the `message`, and `card` (`orders/167`), the PR's card a click opens. Never fails
 /// the work: a notification that cannot be sent is lost.
 pub fn send(title: &str, message: &str, card: &str) {
@@ -46,7 +67,7 @@ pub fn send(title: &str, message: &str, card: &str) {
 }
 
 /// The same with a subtitle, a link and a group.
-pub fn send_with(title: &str, message: &str, card: &str, extra: &Extra) {
+fn send_with(title: &str, message: &str, card: &str, extra: &Extra) {
     if let Some(log) = std::env::var_os("PRW_NOTIFY_LOG") {
         let mut line = json!({"title": title, "message": message, "card": card});
         for (name, value) in [

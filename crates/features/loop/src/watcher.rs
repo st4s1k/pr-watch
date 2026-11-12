@@ -9,6 +9,7 @@ use prw_core::action::LoopButton;
 use prw_core::power::Power;
 use prw_core::table::Registry;
 use prw_core::{clock, daily, keep, log, paths, settings, store, uncounted};
+use prw_pr::check::Check;
 use serde_json::{json, Value};
 use tokio::sync::{watch, Notify};
 
@@ -38,6 +39,8 @@ struct Mark {
 pub struct Watcher {
     state_dir: PathBuf,
     registry: Arc<Registry>,
+    /// The one that checks, handed in by the app.
+    checker: Arc<dyn Check>,
     off: AtomicBool,
     asked: AtomicBool,
     wake: Notify,
@@ -54,11 +57,16 @@ fn limit() -> Duration {
 }
 
 impl Watcher {
-    pub fn new(state_dir: PathBuf, registry: Arc<Registry>) -> Arc<Watcher> {
+    pub fn new(
+        state_dir: PathBuf,
+        registry: Arc<Registry>,
+        checker: Arc<dyn Check>,
+    ) -> Arc<Watcher> {
         Arc::new(Watcher {
             off: AtomicBool::new(Power::of(&state_dir).is_off()),
             state_dir,
             registry,
+            checker,
             asked: AtomicBool::new(false),
             wake: Notify::new(),
             mark: Mutex::new(Mark::default()),
@@ -122,8 +130,8 @@ impl Watcher {
             mark.running = true;
         }
         self.asked.store(false, Ordering::SeqCst);
-        let (state_dir, registry) = (self.state_dir.clone(), self.registry.clone());
-        let mut work = tokio::task::spawn_blocking(move || round::run(&state_dir, &registry));
+        let (state_dir, checker) = (self.state_dir.clone(), self.checker.clone());
+        let mut work = tokio::task::spawn_blocking(move || round::run(&state_dir, &*checker));
         let outcome = match tokio::time::timeout(limit(), &mut work).await {
             Ok(Ok(outcome)) => outcome,
             Ok(Err(_)) => Outcome::failed("a check panicked".into()),

@@ -3,9 +3,9 @@
 //! opens them (DECISIONS "The header's status opens the check's steps").
 use std::path::Path;
 
-use prw_check::{Progress, Report};
 use prw_core::power::CHECK as KEY;
 use prw_core::{clock, keep, paths, store};
+use prw_pr::check::{Progress, Report};
 use serde_json::{json, Value};
 
 use crate::events::Event;

@@ -82,6 +82,7 @@ use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{clock, log};
 use prw_errors::Report;
+use prw_pr::check::JiraStep;
 use prw_sessions::keys::Keys;
 use serde_json::Value;
 
@@ -146,26 +147,8 @@ pub fn register(registry: &mut Registry) {
     registry.add_step(Place::Before, storyline::write);
 }
 
-/// The check's Jira read, its last step: how it went, for the check's steps.
-pub struct Step {
-    /// `done`, `failed` or `skipped`.
-    pub state: &'static str,
-    pub summary: String,
-    /// What it did, one line each, and whether it is amber.
-    pub lines: Vec<(String, bool)>,
-    pub seconds: f64,
-}
-
-impl Step {
-    fn skipped(summary: &str) -> Step {
-        Step {
-            state: "skipped",
-            summary: summary.into(),
-            lines: Vec::new(),
-            seconds: 0.0,
-        }
-    }
-}
+/// The check's Jira read under its first name: the test of the report in prw-loop builds it so.
+pub use prw_pr::check::JiraStep as Step;
 
 const SOURCE: &str = "tickets";
 
@@ -175,7 +158,7 @@ fn failed_read(
     fail: &Fail,
     now: i64,
     began: Instant,
-) -> Step {
+) -> JiraStep {
     let mut data = read::kept(conn);
     data["failedAt"] = Value::String(clock::stamp(now));
     data["refused"] = Value::Bool(matches!(fail, Fail::Refused(_)));
@@ -184,7 +167,7 @@ fn failed_read(
     error.detail = Some(fail.to_string());
     error.fix_hint = Some("It is tried again at the next check.".into());
     prw_errors::report(state_dir, &error);
-    Step {
+    JiraStep {
         state: "failed",
         summary: "Jira did not answer".into(),
         lines: vec![(fail.to_string(), true)],
@@ -194,13 +177,13 @@ fn failed_read(
 
 /// The Jira read of one check: your tickets and their family, kept; then the Jira moves of each point reached.
 #[allow(clippy::disallowed_methods)] // stray until app-root
-pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) -> Step {
+pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) -> JiraStep {
     let began = Instant::now();
     goon::run(state_dir, conn, now);
     let jira = match Jira::open(state_dir) {
         Ok(jira) => jira,
         Err(Fail::NoLogin(why)) => {
-            return Step::skipped(if why.starts_with("no Jira site") {
+            return JiraStep::skipped(if why.starts_with("no Jira site") {
                 "not set up"
             } else {
                 "no Jira login: run `prw jira login`"
@@ -233,7 +216,7 @@ pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) 
         "tickets: {count} tickets read from Jira, {} moves",
         lines.len()
     ));
-    Step {
+    JiraStep {
         state: "done",
         summary: format!("{count} tickets"),
         lines: lines.into_iter().map(|line| (line, false)).collect(),

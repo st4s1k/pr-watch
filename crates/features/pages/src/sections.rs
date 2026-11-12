@@ -66,7 +66,7 @@ pub const SECTIONS: [Section; 14] = [
     section!(
         "reviews",
         "Reviews",
-        "What a review may do, its limits, and the model per kind of session.",
+        "What a review may do, its limits, and the model per kind of session. Automation turns reviews on and off.",
         "reviews"
     ),
     section!(

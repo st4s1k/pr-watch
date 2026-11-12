@@ -13,7 +13,7 @@ sessions). A finished review left open for questions holds none.
   **−** takes one away, 1 to 8, default 1; at an end it is greyed and its hover says why. More workers: more
   reviews done in the same time, and more usage at the same time. Every raise asks first
   ("Add another PR-review worker?", Cancel or Add a worker) and says how many reviews would run at the same time.
-  **−** never asks and stops nothing that runs. The same in ⚙ Settings → Reviews.
+  **−** never asks and stops nothing that runs. Settings › Reviews sets the same number, and its Save raises without asking.
 - A queued PR starts at once while its queue has a free worker: the queue takes its turn once at the end of each
   check and after a button press, never between checks. With every worker busy it waits, and its card has **Go first**.
 - In each queue, first the passes running now: their step and since when. A private review has no steps: it says

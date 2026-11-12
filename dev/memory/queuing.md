@@ -2,7 +2,10 @@
 name: queuing
 description: "How work gets queued: show it first (mockup or three lines) and queue after a yes, check overlap and fold, DECISIONS the same day, queue-add forms, small jobs now"
 metadata:
+  node_type: memory
   type: feedback
+  originSessionId: 0ff4ffed-00c7-4504-9847-fc323d2f11dc
+  modified: 2026-11-12T12:52:02.485Z
 ---
 
 ## Show it, then queue
@@ -55,4 +58,5 @@ When told to work through the queue, keep going item after item without asking a
 
 A job of a few lines is done at once by a `build` agent and pushed, not queued. It needs nothing and no building item touches its files (2026-11-05).
 - The writing check joins a title with the next line. Leave a blank line after the title and after Needs (2026-11-12, fable-worker-3).
+- queue-add drops a line "Needs: <id>" without a word. The form is "Needs: item <id> done", one per line. Check the item's JSON for its needs after the add (2026-11-12, fable-worker-1).
 - `queuedir replace` with no bold title keeps the item's head. With a title, repeat every Needs and Confirmed line (2026-11-12).

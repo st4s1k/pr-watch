@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Settings › Phone: a refused switch keeps its reason, and the page says it is plain http
+- **Fixed** In Settings › Phone a switch that is refused keeps its reason in red until your next press. Before, the
+  reason went away within 5 seconds. A press that gets no answer now says "PR Watch did not answer. Try again."
+- **Fixed** The switch sits in its own row again, beside Open on your phone. Before, it was drawn in the page's top
+  right corner, outside Settings.
+- **Changed** The help says the switch acts at once, with no Save, and that it is plain http, for home and not for
+  public Wi-Fi. The state lines are short sentences and say "this Mac". The switch locks while it asks.
+
 ## v1.368.0 · 2026-11-12
 
 ### Settings › Claude Code: a switch turns off while another is on, and a failed switch says why

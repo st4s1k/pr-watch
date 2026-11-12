@@ -1949,10 +1949,8 @@ dependencies = [
 name = "prw-loop"
 version = "0.1.0"
 dependencies = [
- "prw-check",
  "prw-core",
  "prw-errors",
- "prw-mainred",
  "prw-pr",
  "prw-tickets",
  "serde_json",

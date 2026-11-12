@@ -7,21 +7,13 @@ use prw_core::github::{self, Github};
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::{clock, log};
+use prw_pr::check::Call;
 use prw_pr::picture::Picture;
 use serde_json::Value;
 
 use crate::behind;
 use crate::query::{self, BATCH};
 use crate::read;
-
-/// One gh call: its name and when it ran (wall milliseconds).
-#[derive(Clone)]
-pub struct Call {
-    pub name: String,
-    pub start: i64,
-    pub end: i64,
-    pub tries: u32,
-}
 
 /// When one repo's read ran and its gh calls, whether it came out or not.
 #[derive(Default)]

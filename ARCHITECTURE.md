@@ -28,7 +28,7 @@ dev/             the development tools (the queue runner, the devboard, specs); 
 ## Rules the code follows
 
 - **Three layers**: `core` touches the outside world; a feature reaches it only through core; `prw` only wires. The crate
-  graph is 10 deep, held by `owners.rs` (it never grows).
+  graph is 7 deep, held by `owners.rs` (it never grows).
 - **One owner per fact**: state lives in `pr-watch.db`, written in one transaction each; a worker or a page never
   keeps its own copy.
 - **State machines are tables**: a new state is a row, an enum case the compiler makes every `match` handle.
@@ -58,7 +58,7 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 | PR key | `PrKey` | core | 6 functions that take `repo, number` as a pair and use only the number with a repo: `checkouts::clone_fetch_pr`, `reread` (2), `oldguard::tidy`, `ask::request`, `changes::pr` | none queued |
 | PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`) | pr | not counted | pull-request-everywhere |
 | action | `Action`, with its words in `Word`; the page's `Button`, with its words in `ButtonWord` | core | a finding's mark and the busy question's answer stay text in their `Button` | none queued |
-| root | `App` | prw | `prw_check::once` still names 4 feature crates, and the loop of `prw serve` calls it itself | app-root |
+| root | `App` | prw | `prw_check::once` still names 4 feature crates | app-root |
 
 Two tests hold the counts and only let them fall: `code_shape.rs` (loose functions, collection aliases, tuple arguments, per
 crate) and `owners.rs` (crate edges and depth, `.as_str()` matches, `_ =>` arms on our own enums). Clippy bans `Gh::find`,

@@ -1,6 +1,6 @@
 //! The read step's words: what GitHub gave for each repo, with its time and the gh calls in it, and which are slow.
-use prw_check::{Call, RepoRead};
 use prw_core::clock;
+use prw_pr::check::{Call, RepoRead};
 use serde_json::{json, Value};
 
 use crate::steps::{line, took};

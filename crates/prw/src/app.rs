@@ -1,11 +1,13 @@
 //! `App`: the whole of PR Watch as one type over one state folder. It owns the `Registry` that each feature fills
 //! through its `register`, and its verbs are what `prw` does: `run` does one call, `check` looks at GitHub once and
-//! `serve` runs the page's server. A feature crate never names it.
+//! `serve` runs the page's server. A feature crate never names it: the loop of `prw serve` knows it as the one that
+//! checks.
 mod act;
 mod check;
 mod serve;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use prw_core::action::Action;
 use prw_core::table::Registry;
@@ -15,7 +17,8 @@ use crate::{help, settingswords};
 
 pub struct App {
     state_dir: PathBuf,
-    registry: Registry,
+    /// Shared with the page's server once `serve` runs.
+    registry: Arc<Registry>,
 }
 
 impl App {
@@ -35,7 +38,7 @@ impl App {
         prw_merge::register(&mut registry);
         App {
             state_dir,
-            registry,
+            registry: Arc::new(registry),
         }
     }
 

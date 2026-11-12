@@ -1076,6 +1076,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   three comments of a teammate sat from 11:57 to 12:07 with nobody on them. The 10 minutes were for a session that
   did not run. A reason on the card would have read as a duty on the maintainer. The maintainer: "ok your pic".
   Built by the item `fix-starts-at-once`.
+  Then (2026-11-12 13:03, session-no-end): a fix session you stop is not started again. The words "or by End it on
+  Sessions" of the Then of 2026-10-27 go. A session that ends by itself still starts again once. The rule is "A
+  session you stop holds its work at its stage".
 - **In the automatic flow each PR gets a fix session of its own, named by its ticket; the ticket's session only
   builds.** While a story builds by itself (My tickets' Build by itself on and PR Watch's own session on the story),
   each PR of it is a ticket of its own for its sessions (kept under "<repo>#<PR>": bin/fixsession.py,
@@ -2236,6 +2239,20 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   finished pass's open window holds it too, because it may still answer your session. Why: a pass's `git log -S`
   fetched each old file as it read it. One fetch started git's tidy-up, which packed the clone under the search, and
   the next fetch failed (2026-10-12).
+- **A session you stop holds its work at its stage; nothing starts it again, and Resume is yours (2026-11-12).**
+  Every live session PR Watch started has Stop while its job is open, also when it is idle with work open. Stop asks
+  first and says, by kind, what closes and what stays. Once the job is done the button is End session, which asks
+  nothing. A PR you stop goes to a state of its own, Stopped, with You as owner and no limit, as a ticket has. Stop
+  leads there from Fixing, Conflicts with main, Check failing and Reworking. Resume leads back to the state it left
+  and calls that state's own start, in the same conversation and the same folder. The folder of a Stopped PR is kept:
+  its staged files and a stopped rebase stay until Resume. A plan or build session's Stop is the ticket's Stop, and a
+  chat stops as before. A stopped review of a teammate's PR gives its claim and lock back. Its Resume goes on in the
+  same conversation while the head is the one it read, and a moved head gets a new pass. A watch session only ends.
+  Why: a fix session's row had no way to end it, and an end by hand would have been undone at the next check. The
+  maintainer, 2026-11-12 12:46: "if I stopped yess stopped by me means stop at this stage, and I want to be able to
+  resume". Your call with a reason was weighed and dropped: a stopped conflict would lose its solved files on the way
+  back, and Check failing has no way back from it. The maintainer, 13:03, to the three questions: "all yes".
+  To be built by the item `session-stop-resume`, queued after its picture.
 - **Every session PR Watch starts is kept 4 weeks, live or ended; a rogue one is red with End it.** Each start and
   end of a review pass, private review or recheck, conflict pass and reopened session (also one answering your session) is a line in
   `<state_dir>/sessions.log` (bin/reviews/history.py), with why it ended ("finished: 2 findings", "Stop from the

@@ -119,6 +119,57 @@ fn ten_minutes_with_no_answer_the_fix_session_takes_the_pr() {
     assert!(w.session(FIX).is_some(), "{:?}", w.sessions());
 }
 
+/// The words your session says on a PR after the fix session took it.
+const YOURS: [&[&str]; 4] = [
+    &["ack", "orders", "167", "t-1"],
+    &[
+        "settled",
+        "orders",
+        "167",
+        "t-1",
+        "no-change",
+        "fine as it is",
+    ],
+    &["reply", "orders", "167", "t-1", "thanks"],
+    &["claim", "orders", "167"],
+];
+
+#[test]
+fn after_the_take_your_session_is_refused_ack_settled_reply_and_claim_and_nothing_is_written() {
+    let (w, _, _) = held("idle");
+    check(&w, T0);
+    check(&w, T9);
+    check(&w, T10);
+    assert!(w.session(FIX).is_some(), "{:?}", w.sessions());
+    for words in YOURS {
+        let run = at(&w, T10, words);
+        assert_ne!(run.code, 0, "{words:?}: {}", run.out);
+        assert!(
+            run.err
+                .contains("orders #167 is taken: PR Watch's own session fixes it now"),
+            "{words:?}: {}",
+            run.err
+        );
+    }
+    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+    let kept: i64 = db
+        .query_row(
+            "SELECT count(*) FROM serve WHERE name LIKE 'note:read:%' OR name LIKE 'note:claim:%' OR name LIKE 'note:draft%'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(kept, 0, "nothing was written");
+}
+
+#[test]
+fn before_the_take_your_session_still_reads() {
+    let (w, _, _) = held("idle");
+    check(&w, T0);
+    let ack = at(&w, T9, &["ack", "orders", "167", "t-1"]);
+    assert_eq!(ack.code, 0, "{}", ack.err);
+}
+
 #[test]
 fn the_fix_session_never_takes_the_pr_while_your_session_waits_at_a_prompt() {
     let (w, _, file) = held("waiting");

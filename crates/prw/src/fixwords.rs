@@ -8,7 +8,7 @@ use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Args, Reply};
 use prw_fix::settled::{Close, Outcome, Place};
-use prw_fix::{claim, comments, hand, items, report};
+use prw_fix::{claim, comments, hand, items, report, taken};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_push::waiting as push_waiting;
@@ -21,7 +21,11 @@ pub fn run(app: &App, args: &Args, said: Parsed<Fix>) -> Reply {
     let mut conn = app.open()?;
     let mut ctx = app.ctx(&mut conn);
     let state_dir = app.state_dir();
-    match said? {
+    let said = said?;
+    if let Fix::Ack { pr, .. } | Fix::Settled { pr, .. } | Fix::Claim(pr) = &said {
+        taken::Taken(pr).refuse_yours(&ctx)?;
+    }
+    match said {
         Fix::Open(pr) => items::open(&ctx, &pr.to_string()),
         Fix::Ack { pr, ids } => items::ack(&mut ctx, &pr.to_string(), ids),
         Fix::Settled {

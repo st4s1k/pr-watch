@@ -146,8 +146,8 @@ pub(crate) fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// The devboard's tsconfig extends the plugin types: the folder is git-excluded, so the copy lacks it (as in
-/// devboard/check.sh); the ticket board's tsconfig extends them too
+/// The devboard's tsconfig extends the plugin types: the folder is git-excluded, so the copy lacks it (the dev side's
+/// check copies it too, cmds/check/); the ticket board's tsconfig extends them too
 fn plugin_types(copy: &Path) {
     let types = copy.join("dev/devboard/plugin-types");
     for plugin in ["dev/devboard", "plugins/ticketboard/ticketboard"] {

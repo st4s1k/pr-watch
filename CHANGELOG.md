@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A paused review keeps its session past the idle time
+- **Fixed** A review you paused is still there after 30 minutes and longer, and Resume goes on in the same
+  session. Before, its idle session closed after `auto_review.stay_open_minutes`, the paused review was dropped
+  and Resume said "no review is paused".
+- **Fixed** A review session whose pass ended still closes after that time. A paused review whose session died
+  by itself is still dropped at the next check.
+
 ## v1.374.4 · 2026-11-12
 
 ### A refused `git fetch` is info in Errors, and a resumed ticket session reads today's main

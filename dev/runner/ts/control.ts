@@ -1,14 +1,13 @@
 // What node still keeps of the maintainer's switches: which tmux session runs which loop, each started once (the watchdog's
-// restarts), the one writer of the holds (setHold), the runners' table and askRestart (the tools runner's own restart). The
-// switches themselves (pause, resume, pause-at, status, start-<runner>, stop-<runner>, start-tests, stop-tests, stop-errors,
-// unwatch), the starts (start, boot, restart, restart-wait) and the Stop (stop, stop-all, stop-wait) run in Rust: board-window/src/control/ (`prw-dev run <name>`,
-// part 5 of the move to Rust). The tmux commands, setHold, askRestart and RUNNERS have a Rust twin until part 7
-// (board-window/src/control/runners.rs, holds.rs and restart.rs): change both or neither. Pure: the runner's world comes in as a
-// ControlWorld, the real one from commands.mjs (controlworld.mjs).
-import { held, HOLDS, holdsRead, oldNames, WATCHDOG_KEY, type Kind, type Stop } from '../../devboard/hooks/reader/holds.ts'
-import { LANE_IDS, laneBy, type LaneId } from '../../devboard/hooks/reader/lanetable.ts'
+// restarts), the one writer of the holds (setHold) and the runners' table. The switches themselves (pause, resume, pause-at,
+// status, start-<runner>, stop-<runner>, start-tests, stop-tests, stop-errors, unwatch), the starts (start, boot, restart,
+// restart-wait) and the Stop (stop, stop-all, stop-wait) run in Rust: board-window/src/control/ (`prw-dev run <name>`, part 5
+// of the move to Rust); a runner's own restart is Rust's too (restart.rs). The tmux commands, setHold and RUNNERS have a
+// Rust twin until part 7 (board-window/src/control/runners.rs and holds.rs): change both or neither. Pure: the runner's world
+// comes in as a ControlWorld, the real one from commands.mjs (controlworld.mjs).
+import { HOLDS, holdsRead, oldNames, WATCHDOG_KEY, type Kind, type Stop } from '../../devboard/hooks/reader/holds.ts'
+import { LANE_IDS, laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, TESTFIX, TESTS, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
-import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
 import { REFACTOR2 } from './builders.ts'
 
 export type TmuxWorld = {
@@ -39,7 +38,6 @@ export type ControlWorld = TmuxWorld & {
 
 export const WATCHDOG = 'pr-watch-watchdog'
 export { HEALTH, TESTS }                            // the lanes' (devboard/hooks/reader/watchlanes.ts)
-export const RESTART = 'pr-watch-restart'
 export const MARK = '.restart-'                     // state/.restart-<tmux session>: that runner restarts (restart.rs)
 
 // Each runner's tmux session and its lane id
@@ -51,12 +49,6 @@ type Writing = Pick<ControlWorld, 'there' | 'read' | 'remove' | 'update'>
 
 // The holds as they read now (holds.json, and the old files still there; holds.ts), and the Stop's text
 export const holdsOf = (w: Reading) => holdsRead((name) => (w.there(name) ? w.read(name) : null))
-
-// How a lane is held now (holds.ts's held)
-export function heldOf(w: Reading, lane: LaneId) {
-  const { holds, stopped } = holdsOf(w)
-  return held(holds, stopped, lane)
-}
 
 // The one writer of the holds (state/holds.json, under a lock): <lane> is a lane id, ALL for the top Pause, WATCHDOG_KEY
 // for the watchdog; <value> '' takes the hold away, and the old file that said it too. Its Rust twin: control/holds.rs
@@ -122,20 +114,4 @@ export function startRunner(w: ControlWorld, name: string, first = ''): boolean 
   setWait(w, id, '')
   w.start(name, runnerCommand(w.t, name, first))
   return true
-}
-
-export const RESTART_WHY = 'a restart on new code'   // the stop a restart puts on a runner (held() says: by a rule)
-
-// Each of <names> gets its mark and a stop by a rule, and the wait that starts them again runs (restart-wait, in Rust:
-// board-window/src/control/restart.rs, which has a twin of this)
-export function askRestart(w: ControlWorld, names: string[]) {
-  for (const name of names) {
-    w.touch(MARK + name)
-    const id = RUNNERS.find((r) => r.name === name)?.id
-    if (id) setHold(w, 'stopped', id, { at: isoSeconds(w.now()), why: RESTART_WHY })
-  }
-  if (!names.length) return
-  w.touch('.restarting')
-  if (w.has(RESTART)) w.kill(RESTART)
-  w.start(RESTART, `LANE= ${w.t}/run-queue.sh restart-wait`)
 }

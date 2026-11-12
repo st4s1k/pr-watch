@@ -1,8 +1,8 @@
 // What the dev side's tools share for their own files, read and written for real: a JSON record read and saved in one
-// step (never half written), a record changed or an entry added to it under a lock (two at once both kept), and a new
-// file under a name not taken yet. The lane files, the builders' claims, the errors watch and the queue folder use it; a short
-// name from a title is records.ts's slug. Its Rust twin, for the groom's and the docs sweep's records: board-window/src/cmds/files.rs.
-import { closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
+// step (never half written), and a record changed or an entry added to it under a lock (two at once both kept). The lane
+// files, the builders' claims, the errors watch and the queue folder use it; a short name from a title is records.ts's slug.
+// Its Rust twin, for the groom's and the docs sweep's records: board-window/src/cmds/files.rs.
+import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
 const STALE_MS = 120_000                             // a lock no one let go of in 2 min: its holder died
@@ -80,25 +80,3 @@ export function update(path, empty, change) {
 export const append = (path, empty, kind, entry) => update(path, empty, (record) => {
   (record[kind] ??= []).push(entry)
 })
-
-// <text> in <folder>/<stem><ext>, or <stem>-2<ext>, -3 … when that name is taken: never over a file already there.
-// Its path
-export function writeNew(folder, stem, ext, text) {
-  mkdirSync(folder, { recursive: true })
-  for (let n = 1; ; n++) {
-    const path = join(folder, `${stem}${n === 1 ? '' : `-${n}`}${ext}`)
-    let fd
-    try {
-      fd = openSync(path, 'wx')
-    } catch (error) {
-      if (error.code === 'EEXIST') continue
-      throw error
-    }
-    try {
-      writeSync(fd, text)
-    } finally {
-      closeSync(fd)
-    }
-    return path
-  }
-}

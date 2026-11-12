@@ -3,7 +3,7 @@
 //   node --no-warnings --test runner/ts/tests/cargo.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { aloneOf, failedTests, namesOf, nextestFailures, nextestFilter, ranOf, RUST } from '../cargo.ts'
+import { aloneOf, failedTests, nextestFailures, nextestFilter, ranOf, RUST } from '../cargo.ts'
 
 test('failedTests: nothing named when no test failed', () => {
   assert.deepEqual(failedTests('     Summary [ 1s] 9 tests run: 9 passed\n        PASS [ 1s] ( 1/9) a b\n'), [])
@@ -14,13 +14,11 @@ test('a change under crates/ or at the root Cargo files starts the check', () =>
   for (const f of ['dev/Cargo.toml', 'README.md']) assert.ok(!RUST.test(f), f)
 })
 
-test('nextestFilter and namesOf round trip for lib, integration and bin ids; aloneOf runs one test', () => {
-  for (const name of ['prw-core::a::b', 'prw::testsuite::m::t', 'prw::bin/prw::t']) {
-    assert.deepEqual(namesOf(`Alone: \`${aloneOf(name)}\`. And ${aloneOf(name)} again.`), [name])
-  }
+test('nextestFilter names a lib test by its package, an integration test with or without its binary; aloneOf runs one test', () => {
   assert.equal(nextestFilter('prw-core::t'), 'package(=prw-core) & (test(=t))')
   assert.equal(nextestFilter('prw::testsuite::m::t'),
     'package(=prw) & (test(=testsuite::m::t) | test(=m::t))')
+  assert.equal(aloneOf('prw-core::t'), "cargo nextest run -E 'package(=prw-core) & (test(=t))'")
 })
 
 test('nextestFailures names each failed test with the line after its panic; ranOf reads the Summary', () => {

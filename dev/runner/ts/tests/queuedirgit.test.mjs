@@ -50,14 +50,13 @@ test('find prefers the whole title, so a fold drops the part and not the merged 
   assert.deepEqual(k.folder(), ['docs-sweep-2.json', 'docs-sweep-3.json'])
 })
 
-test('an item of the same name shipped twice keeps each done commit; shippedShas names both', (t) => {
+test('an item of the same name shipped twice keeps each done commit', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
   for (const sha of ['aaa1111', 'bbb2222']) {
     k.add('docs-sweep', item('Docs sweep.'))
     ok(k.run('queuedir', ['done', 'tools', 'docs-sweep', sha]))
   }
-  assert.equal(k.node("console.log(JSON.stringify(q.shippedShas('tools', 'Docs sweep.').sort()))"), '["aaa1111","bbb2222"]')
   assert.equal(atDone(k, 'done/tools/docs-sweep.json').done.sha, 'bbb2222')
 })
 

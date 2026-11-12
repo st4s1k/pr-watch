@@ -1,6 +1,6 @@
 // The order a runner picks the items of a queue folder in (the maintainer, 2026-10-21: "I want a weighted round robin on
-// the queues, to avoid item starvation"). Twin of devboard/hooks/reader/order.ts, which the runner's queuedir.ts
-// also uses, so the rule lives twice until the dev tools move: a change goes in both. The groom's turn (cmds/groom.rs) reads this one.
+// the queues, to avoid item starvation"). Twin of devboard/hooks/reader/order.ts (the board's list; it was the pick of the runner's
+// queuedir.ts too), so the rule lives twice until the dev tools move: a change goes in both. The groom's turn (cmds/groom.rs) reads this one.
 // An item Pinned goes first, in file order. An S item of kind docs goes next, the oldest first (the maintainer,
 // 2026-11-03: "small change, no tests, should be quick, those kind of items should be prioritized"). One queued over 3 days ago goes next, the oldest first (the maintainer,
 // 2026-10-22: "if it stays too long our priority algo saves it from starvation"). The rest take turns over size, S S S M M L

@@ -1,5 +1,5 @@
 // A queue row that waits for another item (the maintainer, 2026-10-30: it sorts after that item; 2026-11-02: it says
-// "after <item>" as a grey note after its title, and keeps its place number). The runner skips such a row until its needs are done (queuedir.ts), so the
+// "after <item>" as a grey note after its title, and keeps its place number). The runner skips such a row until its needs are done (`buildable` in loops/lane.rs), so the
 // list is shown in the order the rows can build.
 use crate::reader::queue::QueueRow;
 

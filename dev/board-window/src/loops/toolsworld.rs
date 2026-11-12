@@ -12,7 +12,7 @@ use crate::queue::text::title_of_text;
 use crate::queue::Queue;
 use crate::session::End;
 use crate::ship::macwait::{self, Hold};
-use crate::ship::world::Real as Ship;
+use crate::ship::world::{as_runner, Real as Ship};
 use crate::toolsland::world::Real as Land;
 use crate::toolsland::{self, LandWorld};
 use std::fs;
@@ -140,7 +140,8 @@ impl ToolsWorld for Real {
 
     fn turn(&mut self, item: &str) {
         let folder = self.ship().q.root.join(LANE).display().to_string();
-        let (_, _, errors) = groom::run_on(&self.ship().q, &["turn".to_string(), folder, "queue".to_string(), item.to_string()]);
+        let words = ["turn".to_string(), folder, "queue".to_string(), item.to_string()];
+        let (_, _, errors) = as_runner(|| groom::run_on(&self.ship().q, &words));
         self.land.errors(&errors);
     }
 
@@ -161,7 +162,7 @@ impl ToolsWorld for Real {
     }
 
     fn new_items(&mut self) -> Vec<String> {
-        lane::new_items(self.ship())
+        as_runner(|| lane::new_items(self.ship()))
     }
 
     fn old_inbox(&mut self) -> Vec<(String, String)> {

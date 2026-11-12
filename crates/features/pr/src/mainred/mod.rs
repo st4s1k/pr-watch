@@ -24,29 +24,40 @@ pub const BRANCH: &str = "main";
 const CI: &str = "main-ci";
 const TURN: &str = "main-turn";
 
-fn note(conn: &Connection, kind: &str, repo: &str) -> Option<Value> {
-    let text = keep::note_get(conn, kind, repo).ok()??;
-    serde_json::from_str(&text).ok()
+/// One repo's main as the checks keep it.
+pub struct Main<'a> {
+    repo: &'a str,
 }
 
-/// A repo's main as the last check kept it (`state`, `sha`, `failing`, `redSince`, `readAt`, `error` …); None: never
-/// read.
-pub fn ci(conn: &Connection, repo: &str) -> Option<Value> {
-    note(conn, CI, repo)
-}
+impl<'a> Main<'a> {
+    pub fn of(repo: &'a str) -> Main<'a> {
+        Main { repo }
+    }
 
-/// Whether main's checks are red as the last check kept them; None when they were never read well.
-pub fn red(conn: &Connection, repo: &str) -> Option<bool> {
-    let state = ci(conn, repo)?["state"].as_str()?.to_string();
-    (state != "unknown").then_some(state == "red")
-}
+    fn note(&self, conn: &Connection, kind: &str) -> Option<Value> {
+        let text = keep::note_get(conn, kind, self.repo).ok()??;
+        serde_json::from_str(&text).ok()
+    }
 
-fn keep_note(conn: &mut Connection, kind: &str, repo: &str, value: &Value) -> bool {
-    match keep::note_put(conn, kind, repo, &value.to_string()) {
-        Ok(()) => true,
-        Err(why) => {
-            log::action(&why.line);
-            false
+    /// The repo's main as the last check kept it (`state`, `sha`, `failing`, `redSince`, `readAt`, `error` …); None:
+    /// never read.
+    pub fn ci(&self, conn: &Connection) -> Option<Value> {
+        self.note(conn, CI)
+    }
+
+    /// Whether main's checks are red as the last check kept them; None when they were never read well.
+    pub fn red(&self, conn: &Connection) -> Option<bool> {
+        let state = self.ci(conn)?["state"].as_str()?.to_string();
+        (state != "unknown").then_some(state == "red")
+    }
+
+    fn keep_note(&self, conn: &mut Connection, kind: &str, value: &Value) -> bool {
+        match keep::note_put(conn, kind, self.repo, &value.to_string()) {
+            Ok(()) => true,
+            Err(why) => {
+                log::action(&why.line);
+                false
+            }
         }
     }
 }
@@ -56,7 +67,10 @@ fn keep_note(conn: &mut Connection, kind: &str, repo: &str, value: &Value) -> bo
 pub fn check(github: &Github, conn: &mut Connection, repos: &[Repo], now: i64) -> Vec<Notice> {
     let stamp = clock::stamp(now);
     let at = stamp.as_str();
-    let before: Vec<Option<Value>> = repos.iter().map(|repo| ci(conn, &repo.name)).collect();
+    let before: Vec<Option<Value>> = repos
+        .iter()
+        .map(|repo| Main::of(&repo.name).ci(conn))
+        .collect();
     let reads: Vec<Value> = thread::scope(|scope| {
         let tasks: Vec<_> = repos
             .iter()
@@ -76,12 +90,13 @@ pub fn check(github: &Github, conn: &mut Connection, repos: &[Repo], now: i64) -
     });
     let mut notices = Vec::new();
     for (repo, now_ci) in repos.iter().zip(reads) {
-        if !keep_note(conn, CI, &repo.name, &now_ci) {
+        let main = Main::of(&repo.name);
+        if !main.keep_note(conn, CI, &now_ci) {
             continue;
         }
-        let was = note(conn, TURN, &repo.name);
+        let was = main.note(conn, TURN);
         let (notice, kept) = turn::turn(repo, &now_ci, was.as_ref(), at);
-        if keep_note(conn, TURN, &repo.name, &kept) {
+        if main.keep_note(conn, TURN, &kept) {
             notices.extend(notice);
         }
     }

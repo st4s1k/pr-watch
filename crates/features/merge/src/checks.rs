@@ -37,7 +37,7 @@ fn red(picture: &Picture) -> bool {
 }
 
 /// Before the check settles the PRs it read: for each base branch a PR of yours with a red required check is built on,
-/// whether the branch's own checks are red. Main's come from the check's own read of it (prw-mainred), any other base
+/// whether the branch's own checks are red. Main's come from the check's own read of it (`prw_pr::mainred`), any other base
 /// is read once; no answer leaves what was known.
 pub(crate) fn main(round: &mut Round) {
     let (state_dir, conn) = (round.state_dir, &mut *round.conn);
@@ -54,8 +54,8 @@ pub(crate) fn main(round: &mut Round) {
             continue;
         }
         seen.push(name.clone());
-        let blocked = if picture.base == prw_mainred::BRANCH {
-            prw_mainred::red(conn, &repo.name)
+        let blocked = if picture.base == prw_pr::mainred::BRANCH {
+            prw_pr::mainred::Main::of(&repo.name).red(conn)
         } else {
             base_red(&repo, &picture.base, &name)
         };

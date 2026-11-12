@@ -301,8 +301,8 @@ pub fn status(
         let failing = github::failing(conn, &repo.name);
         tried = tried.max(failing.as_ref().map(|one| one.tried));
         repos.push(json!({
-            "name": repo.name, "host": host, "repo": repo.repo, "branch": prw_mainred::BRANCH, "prs": prs, "stale": false,
-            "mainCi": prw_mainred::ci(conn, &repo.name),
+            "name": repo.name, "host": host, "repo": repo.repo, "branch": prw_pr::mainred::BRANCH, "prs": prs, "stale": false,
+            "mainCi": prw_pr::mainred::Main::of(&repo.name).ci(conn),
             "autoReview": automatic_review(&setup, &repo.repo),
             "waiting": read_at.is_none(), "fetchedAt": read_at.map(clock::stamp), "asOf": read_at.map(clock::stamp),
             "error": failing.as_ref().map(|one| &one.why), "errorKind": failing.as_ref().map(|one| one.kind),

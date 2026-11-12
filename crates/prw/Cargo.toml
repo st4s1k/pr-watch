@@ -17,7 +17,6 @@ prw-merge.workspace = true
 prw-newticket.workspace = true
 prw-health.workspace = true
 prw-install.workspace = true
-prw-check.workspace = true
 prw-guard.workspace = true
 prw-jira.workspace = true
 rusqlite.workspace = true

@@ -1,5 +1,5 @@
 //! The GraphQL query of one batch: up to `BATCH` PRs of a repo, each under its own alias `pr<number>`.
-use prw_pr::conversation;
+use crate::conversation;
 
 pub const BATCH: usize = 10;
 

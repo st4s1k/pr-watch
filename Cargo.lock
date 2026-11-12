@@ -1751,7 +1751,6 @@ dependencies = [
  "portable-pty",
  "prw-cards",
  "prw-chat",
- "prw-check",
  "prw-core",
  "prw-errors",
  "prw-fix",
@@ -1801,7 +1800,6 @@ name = "prw-cards"
 version = "0.1.0"
 dependencies = [
  "prw-core",
- "prw-mainred",
  "prw-pr",
  "prw-reviews",
  "prw-settings",
@@ -1819,16 +1817,6 @@ dependencies = [
  "prw-sessions",
  "prw-usage",
  "rusqlite",
- "serde_json",
-]
-
-[[package]]
-name = "prw-check"
-version = "0.1.0"
-dependencies = [
- "prw-core",
- "prw-mainred",
- "prw-pr",
  "serde_json",
 ]
 
@@ -1956,20 +1944,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "prw-mainred"
-version = "0.1.0"
-dependencies = [
- "prw-core",
- "serde_json",
-]
-
-[[package]]
 name = "prw-merge"
 version = "0.1.0"
 dependencies = [
  "prw-core",
  "prw-errors",
- "prw-mainred",
  "prw-pr",
  "prw-push",
  "prw-sessions",

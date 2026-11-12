@@ -5,7 +5,6 @@ members = [
     "crates/host",
     "crates/features/cards",
     "crates/features/chat",
-    "crates/features/check",
     "crates/features/errors",
     "crates/features/firstrun",
     "crates/features/fix",
@@ -15,7 +14,6 @@ members = [
     "crates/features/jira",
     "crates/features/libfile",
     "crates/features/loop",
-    "crates/features/mainred",
     "crates/features/merge",
     "crates/features/pages",
     "crates/features/newticket",
@@ -80,7 +78,6 @@ zip = { version = "9.1", default-features = false, features = ["deflate"] }
 prw-activity = { path = "crates/features/activity" }
 prw-cards = { path = "crates/features/cards" }
 prw-chat = { path = "crates/features/chat" }
-prw-check = { path = "crates/features/check" }
 prw-core = { path = "crates/core" }
 prw-errors = { path = "crates/features/errors" }
 prw-firstrun = { path = "crates/features/firstrun" }
@@ -92,7 +89,6 @@ prw-switch = { path = "crates/features/switch" }
 prw-jira = { path = "crates/features/jira" }
 prw-libfile = { path = "crates/features/libfile" }
 prw-loop = { path = "crates/features/loop" }
-prw-mainred = { path = "crates/features/mainred" }
 prw-merge = { path = "crates/features/merge" }
 prw-pages = { path = "crates/features/pages" }
 prw-newticket = { path = "crates/features/newticket" }

@@ -1,10 +1,10 @@
 //! One PR's GraphQL node as its picture: every fact the states act on, and the author's name for the week's memory.
+use crate::picture::{Checks, FailedCheck, Picture, Review, Say, StaleMain, Thread};
+use crate::{conversation, news};
 use prw_core::prkey::PrKey;
-use prw_pr::picture::{Checks, FailedCheck, Picture, Review, Say, StaleMain, Thread};
-use prw_pr::{conversation, news};
 use serde_json::Value;
 
-use crate::ticket;
+use super::ticket;
 
 fn text<'a>(node: &'a Value, path: &[&str]) -> &'a str {
     path.iter()
@@ -33,7 +33,7 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
             mine: is_me(text(review, &["author", "login"])),
             url: text(review, &["url"]).into(),
             at: text(review, &["submittedAt"]).into(),
-            lock: prw_pr::lockline::of(text(review, &["body"])),
+            lock: crate::lockline::of(text(review, &["body"])),
         })
         .collect();
     let (mut findings, mut unanswered) = (0, 0);

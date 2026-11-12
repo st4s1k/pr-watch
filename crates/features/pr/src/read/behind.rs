@@ -1,8 +1,8 @@
 //! What a PR of yours lacks of its base, for its red line ("behind main, lacks 3 commits"), and the checks other PRs
 //! into the same base ran that a blocked PR never ran (bin/myprs/behind.py and missingchecks.py are the reference).
 //! Only a hint for the card: a failed call is no count, never a failed read.
+use crate::picture::Picture;
 use prw_core::prkey::PrKey;
-use prw_pr::picture::Picture;
 use serde_json::Value;
 
 /// The repo's own Stale main check is never CI: it is no missing check.

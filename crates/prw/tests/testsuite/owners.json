@@ -3,7 +3,6 @@
   "edges": [
     "prw -> prw-cards",
     "prw -> prw-chat",
-    "prw -> prw-check",
     "prw -> prw-core",
     "prw -> prw-errors",
     "prw -> prw-fix",
@@ -30,16 +29,12 @@
     "prw-activity -> prw-core",
     "prw-activity -> prw-errors",
     "prw-cards -> prw-core",
-    "prw-cards -> prw-mainred",
     "prw-cards -> prw-pr",
     "prw-cards -> prw-settings",
     "prw-chat -> prw-core",
     "prw-chat -> prw-errors",
     "prw-chat -> prw-sessions",
     "prw-chat -> prw-usage",
-    "prw-check -> prw-core",
-    "prw-check -> prw-mainred",
-    "prw-check -> prw-pr",
     "prw-errors -> prw-core",
     "prw-firstrun -> prw-core",
     "prw-firstrun -> prw-install",
@@ -62,10 +57,8 @@
     "prw-loop -> prw-core",
     "prw-loop -> prw-errors",
     "prw-loop -> prw-pr",
-    "prw-mainred -> prw-core",
     "prw-merge -> prw-core",
     "prw-merge -> prw-errors",
-    "prw-merge -> prw-mainred",
     "prw-merge -> prw-pr",
     "prw-merge -> prw-push",
     "prw-merge -> prw-sessions",
@@ -156,9 +149,6 @@
       "contains_as_str": 1,
       "match_as_str": 1
     },
-    "check": {
-      "contains_as_str": 1
-    },
     "core": {
       "contains_as_str": 2,
       "wildcard_own_enum": 4
@@ -191,7 +181,7 @@
       "wildcard_own_enum": 2
     },
     "pr": {
-      "contains_as_str": 3
+      "contains_as_str": 4
     },
     "rebase": {
       "contains_as_str": 1

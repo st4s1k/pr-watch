@@ -37,7 +37,7 @@ use std::path::Path;
 
 const USAGE: &str = "usage: groom-check [tick | tend | add <title>... | sweep [--now | on | off] | start]";
 
-/// The tmux session of a model sweep (runner/ts/groomtick.ts: SWEEP): the watchdog starts it, the devboard's Run too
+/// The tmux session of a model sweep: the watchdog starts it (watchdog/daily.rs), the devboard's Run too
 pub const SWEEP: &str = "pr-watch-groom-sweep";
 const HOUR: i64 = 3600;
 

@@ -75,7 +75,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 - `setup.sh`: a Mac ready to develop from this clone. It builds `prw-dev`, rustup first on a Mac with no Rust, and hands its parts to
   `prw-dev run setup` (`board-window/src/cmds/devsetup/`). `run-queue.sh release-mirror` (`prw-dev run release-mirror`) copies each
   release the personal copy lacks, and `bin/release.sh` runs it through `prwatch.afterRelease`. `defaults/`: the runner's state a new Mac starts from.
-- `runner/`: the runner in TypeScript, in `ts/` (below): `commands.mjs` and `parts.mjs` (the commands, with their
+- `runner/`: what is left of the runner in TypeScript, in `ts/` (below): `parts.mjs` (the parts a hand runs, with their
   help), `tools/` (one file per tool still in node, `run-queue.sh <tool>`), `rusttool.mjs` (hands a Rust tool's words to `prw-dev run <name>`), `ts.sh` (finds node), `prompt*.md` (the sessions'
   prompts), `charter.md` (who does what; every runner session's prompt opens with it), `tools-runner.sh`.
   One runner session and the `settings` tool run in Rust (`prw-dev run session`, `prw-dev run settings`, `board-window/src/session/`).
@@ -92,7 +92,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   Python left and its tests, the runner's tests, the window's tests, the strings.
 - `board-window/`: the dev board's window, a Rust crate (egui), never shipped; it reads the board itself (`src/reader/`) and is
   also `/progress`, `run-queue.sh progress` (`prw-dev progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`, and its app icon is `board-window/assets/devboard-app-icon.png`.
-- The runners' switches run in `prw-dev`, in `board-window/src/control/`, as `prw-dev run <name>`. They are `pause`, `resume`, `pause-at`, `status`, `start-<runner>`, `start-tests`, `stop-<runner>`, `stop-tests`, `stop-errors`, `unwatch`, `start`, `boot`, `restart`, `restart-wait`, `stop`, `stop-all`, `stop-wait` and `health`. A devboard press runs them in the window's own process. The health loop (`health-loop`, `control/healthloop.rs`) and the lock on origin (`origin-lock take`, `control/originlock.rs`) are Rust's too. The health loop's check is still node's `health-check` process, which the watchdog finds. The tmux commands of the runners, `setHold` and the runners' table have a copy in each. Change both or neither.
+- The runners' switches run in `prw-dev`, in `board-window/src/control/`, as `prw-dev run <name>`. They are `pause`, `resume`, `pause-at`, `status`, `start-<runner>`, `start-tests`, `stop-<runner>`, `stop-tests`, `stop-errors`, `unwatch`, `start`, `boot`, `restart`, `restart-wait`, `stop`, `stop-all`, `stop-wait` and `health`. A devboard press runs them in the window's own process. The health loop (`health-loop`, `control/healthloop.rs`) and the lock on origin (`origin-lock take`, `control/originlock.rs`) are Rust's too. The health loop's check is still node's `health-check` process, which the watchdog finds. `setHold` has a copy in each, so change both or neither. The tmux commands of the runners and the runners' table are Rust's alone (`control/runners.rs`).
 - `run-queue.sh usage` (the plain run, `--series`, `--figures`, `--gate`, `--session`, `--since`, `--calibrate`) is Rust's (`board-window/src/cmds/usage/`); its cache is `usage/usage-cache.json` (not in git).
 - `state/git-hooks/`: the four git hooks, links to `board-window/target/release/dev-git-hook` (`src/githooks.rs`: commit-msg, pre-commit, pre-push, post-merge: runs the "Live after dev/setup.sh <parts>" parts of pulled commits, in the main checkout only, output in `state/live-after.log`), made by `dev/setup.sh githooks` (`prw-dev run git-hooks`), which sets core.hooksPath there for every worktree.
 - The dev session's hooks: the guard, `board-window/target/release/dev-guard` (`src/guard.rs`; list its rules with
@@ -205,6 +205,8 @@ parks and the queue goes on. Shipping never waits for the full suite.
   or rather orchestrators responisiblity, the main runner"; `specs/watchdog.md`): one doctor session per kind of
   trouble, at most 3 in 12 h a lane. The flow watch (2026-10-21, the maintainer: "a monitoring of some sort, to catch
   bugs in flow in time") reads PR Watch's moves and tables through prw and tells the dev session one line per new signal.
+  The watchdog runs in Rust, as `prw-dev run watch` in `board-window/src/watchdog/` (`run-queue.sh watch` in tmux
+  `pr-watch-watchdog`). It starts again by itself on a new build of `prw-dev`.
 - A built item that comes a third time unchanged stops the runner ("no progress on ... twice"; 2026-10-08: the
   one-look item stopped the runner after two parts, so each part built resets the count).
 
@@ -255,7 +257,7 @@ reads every lane, parked and later, with no model, and flags what it finds, as t
 (no ask is written anywhere): a missing file, a need that is missing, cut or all done on a parked or later item, a
 parked reason that names a done item, a named file git shows deleted, a `DECISIONS "..."` quote that is no title, a
 twin by title or files, a later item with no Valuable line, a lane whose queued items all wait on needs (it names the head of their chain), and a lane that finished nothing for 3 h while ready items wait and no hold, no gate pause and no build says why. The report adds one line, "idle: app 6 h 10 min, bugs 5 min ..." ("unknown" with no done line in `queue.log`). It drops nothing. The watchdog runs `groom-check tick` at
-each look (the checks at most hourly and when the queue changed, `runner/ts/groomtick.ts`). `groom-check tend` runs first
+each look (the checks at most hourly and when the queue changed, `groom_look` in `board-window/src/watchdog/daily.rs`). `groom-check tend` runs first
 at every look, and a failed one waits an hour unless the queue changed. It brings back `later` or `parked` items with met needs by the groom while a lane holds under 5 items, bugs first. It also starts a
 down runner whose lane holds an item unless you stopped, paused or switched it off. It also pins the head of a stuck lane's chain first in its own lane (`queuedir pin`, once: not when it is pinned, alone in its lane or building), with one `queue.log` line and one `pr-watch-dev` message. It tells `queue.log` and
 `pr-watch-dev` in one message. When the tick says a sweep is due, `run-queue.sh
@@ -284,8 +286,8 @@ images docs etc") runs once a day. The watchdog starts one short session in `pr-
 that checks the pages the new releases touch. Its Run now button in the Jobs table runs `docsweep start`. It changes
 nothing itself, and each drift becomes one docs item. Only four dev pages are swept: this page, `specs/devboard.md`,
 `specs/model-effort-tree.md` and `runner/charter.md`. Their item goes to the tools lane. The list is `DEV_PAGES`, in
-`board-window/src/cmds/docsweep/item.rs`. The sweep runs in Rust (`docsweep run`, `board-window/src/cmds/docsweep/sweep.rs`);
-node keeps only the watchdog's look that starts it (`runner/ts/docsweep.ts`).
+`board-window/src/cmds/docsweep/item.rs`. The sweep runs in Rust (`docsweep run`, `board-window/src/cmds/docsweep/sweep.rs`).
+The watchdog's look that starts it is `docs_look` in `board-window/src/watchdog/daily.rs`.
 
 ## The API credit (2026-10-21)
 

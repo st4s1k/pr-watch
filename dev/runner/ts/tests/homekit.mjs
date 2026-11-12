@@ -23,7 +23,7 @@ export const SAID = `(?:^|\\n)${STAMP}`                    // the same, at a lin
 
 const TMUX = `#!/bin/bash
 echo "$*" >> "$TMUX_LOG"
-[ "$1" = has-session ] && { grep -qxF "$3" "$TMUX_ALIVE" 2>/dev/null; exit $?; }
+[ "$1" = has-session ] && { grep -qxF "\${3#=}" "$TMUX_ALIVE" 2>/dev/null; exit $?; }   # "=name": that session by its exact name
 exit 0
 `
 // the machine's real runners and sessions are no part of a test: only a process of the test's own HOME is seen

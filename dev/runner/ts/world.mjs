@@ -9,8 +9,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fileStamp, ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { laneBy, RUNNERS as LANE_RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
-import { darkIn } from './darkwake.ts'
-import { REFACTOR2, REFACTOR2_TAG } from './builders.ts'
+import { REFACTOR2 as REFACTOR2_TAG } from '../../devboard/hooks/reader/lanes.ts'
+import { REFACTOR2 } from '../../devboard/hooks/reader/watchlanes.ts'
 import { RUNNERS } from './hold.ts'
 import { readOf } from './prw.ts'
 
@@ -56,29 +56,6 @@ export const alive = (pid) => {
 
 export const firstLine = (text) => text.split('\n').find((l) => l.trim()) ?? ''
 
-// The folders of a part that is no runner (the watchdog and its doctors, the errors loop): no runner's
-// own Pause holds it, the top line's still does
-export const noRunner = (f) => ({ ...f, pauses: '' })
-
-// Linux has no CLOCK_UPTIME_RAW: its CLOCK_BOOTTIME counts sleep and CLOCK_MONOTONIC does not (the Mac's two, the other way)
-const SLEPT = 'import time; c = time.clock_gettime; ' +
-  'print(int(c(time.CLOCK_BOOTTIME) - c(time.CLOCK_MONOTONIC)) if hasattr(time, "CLOCK_BOOTTIME") ' +
-  'else int(c(time.CLOCK_MONOTONIC) - c(time.CLOCK_UPTIME_RAW)))'
-
-// Seconds this Mac's (or Linux's) clocks slept since it started: Python's clock that counts sleep minus the one that does not
-// (node's own clocks all count it: its hrtime is the Mac's continuous clock); null when Python failed. Both count dark
-// wake as awake. The watchdog reads it; the tests job's reading is Rust's (board-window/src/testsjob/yielding.rs)
-export const clocksSlept = () => {
-  const ran = spawnSync('/usr/bin/python3', ['-c', SLEPT], { encoding: 'utf8' })
-  const slept = Number(ran.stdout)
-  return ran.status === 0 && ran.stdout.trim() && Number.isFinite(slept) ? Math.max(0, slept) : null
-}
-
-// The Mac in dark wake now (`pmset -g systemstate` with no Graphics: the lid closed, no screen, slow); false when pmset
-// failed
-export const darkWake = () =>
-  darkIn(spawnSync('/usr/bin/pmset', ['-g', 'systemstate'], { encoding: 'utf8' }).stdout ?? '')
-
 const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url))
 const runTool = (name, args, err) => {
   const ran = spawnSync(process.execPath, ['--no-warnings', CLI, name, ...args],
@@ -123,14 +100,6 @@ export const isDir = (path) => {                     // as bash's [ -d <path> ]
     return statSync(path).isDirectory()
   } catch {
     return false
-  }
-}
-
-export const ageOf = (path) => {                     // seconds since <path> was last written; none: null
-  try {
-    return (Date.now() - statSync(path).mtimeMs) / 1000
-  } catch {
-    return null
   }
 }
 

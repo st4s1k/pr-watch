@@ -13,7 +13,7 @@ const TS = fileURLToPath(new URL('..', import.meta.url))
 test('a wrong name says the usage and exits 2', () => {
   const ran = spawnSync(process.execPath, ['--no-warnings', join(TS, 'cli.mjs'), 'no-such-thing'], { encoding: 'utf8' })
   assert.equal(ran.status, 2)
-  assert.match(ran.stderr, /^usage: run-queue\.sh watch/)
+  assert.match(ran.stderr, /^usage: node runner\/ts\/cli\.mjs ready \[file\]/)
   assert.match(ran.stderr, /run-queue\.sh help: what each does\n$/)
 })
 

@@ -38,7 +38,7 @@ impl Kind {
 }
 
 /// holds.json as read: what is not shaped right is left out
-#[derive(Default, Debug)]
+#[derive(Clone, Default, Debug)]
 pub struct Holds {
     pub paused: BTreeMap<String, String>,
     pub stopped: BTreeMap<String, Stop>,

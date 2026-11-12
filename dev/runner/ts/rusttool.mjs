@@ -41,7 +41,9 @@ export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight'
   // the tests job (part 7, the third slice; board-window/src/testsjob/): `run-queue.sh tests` stays its command line, which the board finds in ps
   'tests',
   // the errors loop and the error watch (the fourth slice; board-window/src/errors/): `run-queue.sh errors` stays the loop's command line in tmux
-  'errors', 'errorwatch'])
+  'errors', 'errorwatch',
+  // the watchdog (the fifth slice; board-window/src/watchdog/): `run-queue.sh watch` stays its command line in tmux
+  'watch'])
 
 // Whether `prw-dev run <name> ...` runs this command, every verb of it
 export const handed = (name) => RUST.has(name)

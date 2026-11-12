@@ -24,7 +24,7 @@ async function soon(check, what) {
 function stopHome(it) {
   const h = home(it)
   h.stopped = () => read(h.state('STOPPED')).split('\n').filter(Boolean)
-  h.killed = () => h.tmux().split('\n').filter((l) => l.startsWith('kill-session')).map((l) => l.split(' -t ')[1])
+  h.killed = () => h.tmux().split('\n').filter((l) => l.startsWith('kill-session')).map((l) => l.split(' -t ')[1].replace(/^=/, ''))
   return h
 }
 

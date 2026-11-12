@@ -44,11 +44,18 @@ pub(crate) const LANES: [(&str, &str, &str, &str, &str, &str); 8] = [
 pub(crate) const RUNNERS: usize = 5;
 
 /// The times in a tries mark's text: the numbers in it, in seconds since 1970
-fn tries_in(text: &str) -> Vec<i64> {
+pub(crate) fn tries_in(text: &str) -> Vec<i64> {
     text.split_whitespace()
         .filter(|t| t.bytes().all(|b| b.is_ascii_digit()))
         .filter_map(|t| t.parse().ok())
         .collect()
+}
+
+/// Those in the 12 h before `now` (seconds since 1970), oldest first: the ones that count against a lane's 3
+pub(crate) fn recent_tries(text: &str, now: i64) -> Vec<i64> {
+    let mut times: Vec<i64> = tries_in(text).into_iter().filter(|t| *t > now - HOURS_12).collect();
+    times.sort_unstable();
+    times
 }
 
 /// The tries mark of a lane file's text: "" when it is none, or the file is no JSON
@@ -85,11 +92,7 @@ pub fn read(kept: &mut Kept, state: &Path, now: i64) -> (usize, Vec<Full>, Vec<(
         }
         let lane = LANES.iter().find(|(id, st, ..)| named == if moved { *id } else { *st });
         let key = lane.map_or(named, |l| l.2);
-        let mut times: Vec<i64> = tries_in(&mark(kept.read(&state.join(&file))))
-            .into_iter()
-            .filter(|t| *t > now - HOURS_12)
-            .collect();
-        times.sort_unstable();
+        let times = recent_tries(&mark(kept.read(&state.join(&file))), now);
         if let Some(l) = lane {
             if let Some(slot) = each.iter_mut().find(|(name, _)| name == l.5) {
                 slot.1 = times.len();

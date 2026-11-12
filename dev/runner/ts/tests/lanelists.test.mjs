@@ -9,7 +9,6 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { RUNNERS } from '../../../devboard/hooks/reader/lanetable.ts'
 import { folders } from '../world.mjs'
-import { RUNNERS as CONTROLLED } from '../control.ts'
 
 const DEV = fileURLToPath(new URL('../../../', import.meta.url))
 const NAME = '(?:app|queue|runner|bugs|testfix|tests|tools|suite|refactor)'   // a lane's name
@@ -56,9 +55,8 @@ test('the guard catches a list or a map of lane names', () => {
   assert.ok(!holds("const lane = 'bugs'"))
 })
 
-test('refactor is a runner everywhere: the table, the control, the folders', () => {
+test('refactor is a runner everywhere: the table, the folders', () => {
   assert.ok(RUNNERS.some((r) => r.id === 'refactor' && r.tmux === 'pr-watch-refactor' && r.tag === '[refactor] '))
-  assert.ok(CONTROLLED.some((r) => r.name === 'pr-watch-refactor' && r.id === 'refactor'))
   const f = folders({ LANE: 'refactor', HOME: '/h', PR_WATCH_WORK: '/w' })
   assert.deepEqual([f.dev, f.fix, f.tag, f.pauses], ['/w/refactor', '/w/refactor-fix', '[refactor] ', 'refactor'])
   assert.equal(f.stop, 'refactor')                     // its stop is its lane id (holds.ts)

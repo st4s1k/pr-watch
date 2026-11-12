@@ -1,6 +1,6 @@
-// The starts, once node's (startAll, startAgain and the `start` and `boot` entries of commands.mjs):
+// The starts, once node's (startAll, startAgain and its `start` and `boot` commands):
 // `start [sha]`, every loop that does not run starts; `boot`, the same at login unless you stopped it all. The tmux commands
-// have a node copy until part 7 (runners.rs): change both or neither.
+// are runners.rs's.
 use super::runners::{
     builders_of, runners, start_named, start_runner, start_watchdog, BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, REFACTOR2, RESTART, STOP, TESTFIX, TESTS, TOOLS,
 };

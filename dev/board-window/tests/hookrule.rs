@@ -93,6 +93,9 @@ fn groom_docsweep_and_queue_propose_are_refused_whole() {
     let (code, said) = handed_back(&tools, &home, &["tests"]); // the tests job: run-queue.sh tests stays its command line in tmux
     assert_eq!(code, Some(75), "{said}");
     assert!(said.contains("no tests yet") && !said.contains("node ran"), "{said}");
+    let (code, said) = handed_back(&tools, &home, &["watch"]); // the watchdog: run-queue.sh watch stays its command line in tmux
+    assert_eq!(code, Some(75), "{said}");
+    assert!(said.contains("no watch yet") && !said.contains("node ran"), "{said}");
     for words in [&["errors"][..], &["errorwatch", "--outcome"]] {
         // the errors loop, and the error watch the triage session calls: an old program is built once, never a loop through node
         let (code, said) = handed_back(&tools, &home, words);

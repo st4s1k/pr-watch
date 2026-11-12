@@ -48,7 +48,7 @@ pub mod hang;
 pub mod holds;
 pub mod items;
 pub mod jobrows;
-mod jobs;
+pub(crate) mod jobs;
 mod kept;
 pub mod lanes;
 mod landed;

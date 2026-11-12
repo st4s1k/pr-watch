@@ -28,7 +28,6 @@ use std::time::Duration;
 pub(crate) const LOCK: &str = ".ship.lock";
 const KIND: &str = ".release-kind"; // the bump the pushes since the newest tag asked for
 const ASK_LIMIT: Duration = Duration::from_secs(10); // what the mac-waits command has to answer
-const ASKED: &str = "prw mac-waits --json";
 const VERSION: i64 = 1; // the JSON version the dev tools read
 const SSH_NOISE: [&str; 3] = ["post-quantum", "store now", "upgraded"]; // the SSH warnings git passes on
 
@@ -98,16 +97,16 @@ pub(crate) fn line_out(tools: &Path, tag: &str, line: &str, loud: bool) {
     }
 }
 
-/// What `prw mac-waits --json` gave: its JSON, or why it gave none. `status`: none when a signal ended it
-fn read_of(status: Option<i32>, stdout: &str, stderr: &str) -> Result<Value, String> {
+/// What `asked` ("prw mac-waits --json") gave: its JSON, or why it gave none. `status`: none when a signal ended it
+fn read_of(asked: &str, status: Option<i32>, stdout: &str, stderr: &str) -> Result<Value, String> {
     if status != Some(0) {
         let why = stderr.lines().map(str::trim).find(|l| !l.is_empty()).map(|l| format!(": {l}")).unwrap_or_default();
-        return Err(format!("{ASKED} failed (exit {}){why}", status.map_or("null".to_string(), |s| s.to_string())));
+        return Err(format!("{asked} failed (exit {}){why}", status.map_or("null".to_string(), |s| s.to_string())));
     }
-    let json: Value = serde_json::from_str(stdout).map_err(|_| format!("{ASKED} printed no JSON"))?;
+    let json: Value = serde_json::from_str(stdout).map_err(|_| format!("{asked} printed no JSON"))?;
     if json["version"].as_i64() != Some(VERSION) {
         let version = json.get("version").map_or("undefined".to_string(), Value::to_string);
-        return Err(format!("{ASKED} is version {version}, the dev tools read {VERSION}"));
+        return Err(format!("{asked} is version {version}, the dev tools read {VERSION}"));
     }
     Ok(json)
 }
@@ -139,12 +138,19 @@ pub(crate) fn quiet_git(q: &Queue, dir: &Path, args: &[&str], loud: bool) -> boo
     ran.ok()
 }
 
-/// `prw mac-waits --json` run with 10 s to answer
-fn ask_prw(prw: &Path) -> Result<Value, String> {
-    let did_not = |why: &dyn std::fmt::Display| format!("{ASKED} did not run ({why})");
-    match output_within(Command::new(prw).args(["mac-waits", "--json"]), ASK_LIMIT) {
-        Ok(Some(out)) => read_of(out.status.code(), &String::from_utf8_lossy(&out.stdout), &String::from_utf8_lossy(&out.stderr)),
-        Ok(None) => Err(did_not(&"no answer in 10 s")),
+/// PR Watch's public command: ~/.local/bin/prw when it is there (the runner's tmux may lack that folder on its PATH)
+pub(crate) fn prw_path() -> PathBuf {
+    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/bin/prw");
+    if home.exists() { home } else { PathBuf::from("prw") }
+}
+
+/// `prw <words>` read as JSON, with `limit` to answer: its JSON, or why it gave none (twin of `prwJson` and prw.ts's `readOf`)
+pub(crate) fn ask_prw(prw: &Path, words: &[&str], limit: Duration) -> Result<Value, String> {
+    let asked = format!("prw {}", words.join(" "));
+    let did_not = |why: &dyn std::fmt::Display| format!("{asked} did not run ({why})");
+    match output_within(Command::new(prw).args(words), limit) {
+        Ok(Some(out)) => read_of(&asked, out.status.code(), &String::from_utf8_lossy(&out.stdout), &String::from_utf8_lossy(&out.stderr)),
+        Ok(None) => Err(did_not(&format!("no answer in {} s", limit.as_secs()))),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err("prw is not found".to_string()),
         Err(e) => Err(did_not(&e)),
     }
@@ -421,9 +427,7 @@ impl World for Real {
     }
 
     fn mac_waits(&mut self) -> Result<Vec<MacWait>, String> {
-        let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/bin/prw");
-        let prw = if home.exists() { home } else { PathBuf::from("prw") }; // the runner's tmux may lack ~/.local/bin on its PATH
-        waits_of(&ask_prw(&prw)?)
+        waits_of(&ask_prw(&prw_path(), &["mac-waits", "--json"], ASK_LIMIT)?)
     }
 
     fn is_ancestor(&mut self, a: &str, b: &str) -> bool {

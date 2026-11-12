@@ -1,50 +1,16 @@
-// The switches' world (runner/ts/control.ts), read and written for real: the runners' tmux sessions
-// (tmux.mjs), the files in state/, the pids the runners' sessions wrote in sessions/, queue.log, the clock.
-import { appendFileSync, existsSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+// The holds' world (runner/ts/control.ts's setWait), read and written for real: the files in state/, holds.json changed
+// under its lock.
+import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { update } from './records.mjs'
-import { tmuxWorld } from './tmux.mjs'
-import { sleep } from './waitsworld.mjs'
-import { readText, sayer } from './world.mjs'
+import { readText } from './world.mjs'
 
-const names = (dir) => {                            // the files in <dir>, in name order
-  try {
-    return readdirSync(dir).sort()
-  } catch {
-    return []
-  }
-}
-
-// That process ended (SIGTERM, as bash's kill); one gone already is no trouble
-export const end = (pid) => {
-  try {
-    process.kill(Number(pid))
-  } catch {}
-}
-
-// The ControlWorld of runner/ts/control.ts
 export function controlWorld(f) {
   const at = (name) => join(f.s, name)
   return {
-    ...tmuxWorld,
-    t: f.t,
-    log: f.log,
     there: (name) => existsSync(at(name)),
-    touch: (name) => {                              // as bash's touch: made, or its time now (a restart mark's age
-      appendFileSync(at(name), '')                  // counts on the board)
-      utimesSync(at(name), new Date(), new Date())
-    },
     remove: (name) => rmSync(at(name), { force: true }),
     read: (name) => readText(at(name)),
-    write: (name, text) => writeFileSync(at(name), text),
     update: (name, change) => update(at(name), {}, change),   // under a lock: two writers at once keep both
-    append: (name, line) => appendFileSync(at(name), line + '\n'),
-    named: (start) => names(f.s).filter((n) => n.startsWith(start)),
-    end,
-    say: sayer(f),
-    print: (line) => console.log(line),
-    now: () => new Date(),
-    board: process.env.PRW_BY === 'board',
-    sleep,
   }
 }

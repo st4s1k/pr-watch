@@ -5,7 +5,7 @@
 // swept (the maintainer, 2026-10-27), their item in the tools lane; the session changes nothing itself. No release since the last
 // sweep: no session. A session that did not end READY: the next sweep starts from the same release again. state/.docswept (when the
 // last one began), state/.docswept-all (the last that read every page). The twin of what runner/ts/docsweep.ts's `docsDay` and
-// docsweepworld.mjs were; the watchdog's look (`docsLook`) is node's still. `docs_day` takes the world as a `SweepWorld`; the real
+// docsweepworld.mjs were; the watchdog's look is `docs_look` in watchdog/daily.rs. `docs_day` takes the world as a `SweepWorld`; the real
 // one is below.
 use super::item::DEV_PAGES;
 use crate::cmds::files::age_of;

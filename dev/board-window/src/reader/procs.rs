@@ -164,6 +164,12 @@ pub fn labels(table: &[Proc]) -> HashMap<String, String> {
     named
 }
 
+/// The runner sessions among `pids`: each one's answer file (its steps beside it, in <answer>.live) and its label
+pub fn sessions_in(table: &[Proc], pids: &HashSet<String>) -> Vec<(String, String)> {
+    let mine = table.iter().filter(|p| pids.contains(&p.pid));
+    mine.filter_map(|p| live_of(&p.command)).map(|(answer, label)| (answer.to_string(), label.to_string())).collect()
+}
+
 /// A ship that runs (node cli.mjs ship <sha>) among `pids`: its commit, how long it runs, its pid
 pub fn ship_run(table: &[Proc], pids: &HashSet<String>) -> Option<(String, u64, String)> {
     for p in table.iter().filter(|p| pids.contains(&p.pid)) {

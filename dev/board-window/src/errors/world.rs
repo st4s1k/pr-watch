@@ -10,7 +10,7 @@ use super::ErrorsWorld;
 use crate::cmds::livestream::py_json;
 use crate::cmds::{files, healthcheck, queueadd};
 use crate::control::holds::{self, ALL};
-use crate::control::start::STOPPED;
+use crate::loops::cmd as loops;
 use crate::session::world::{tell_dev, Flags};
 use crate::session::{cmd as session, Opts};
 use crate::ship::world::{line_out, output_within, Real as Ship};
@@ -23,7 +23,6 @@ use std::process::Command;
 use std::time::{Duration, SystemTime};
 
 const TAG: &str = "errors: "; // its queue.log lines
-const LOOK: u64 = 30; // seconds a nap sleeps at a time: Stop ends it within that
 const PRW_LIMIT: Duration = Duration::from_secs(60); // what PR Watch's command has to answer
 
 /// The world of one tools folder. `unread`: why PR Watch's errors could not be read, as said last; `out` and `errs`: what a
@@ -161,7 +160,7 @@ impl ErrorsWorld for Real {
     }
 
     fn stopped(&mut self) -> bool {
-        self.ship.state(STOPPED).is_file()
+        loops::stopped(&self.ship.q.tools)
     }
 
     /// The top Pause only: the loop is no runner, so no runner's own Pause holds it
@@ -169,13 +168,8 @@ impl ErrorsWorld for Real {
         holds::read(&self.ship.q.tools.join("state")).paused.contains_key(ALL)
     }
 
-    /// 30 s at a time (a shorter nap, as long as it is)
     fn nap(&mut self, seconds: u64) {
-        let mut looks = seconds.div_ceil(LOOK);
-        while looks > 0 && !self.stopped() {
-            std::thread::sleep(Duration::from_secs(LOOK.min(seconds)));
-            looks -= 1;
-        }
+        loops::nap(&self.ship.q.tools, seconds);
     }
 
     /// Green when health.json is younger than 90 s, else it checks now

@@ -12,7 +12,8 @@ use super::{gitlock, yielding, Item, JobWorld, Lock, TestsWorld};
 use crate::cmds::{targetsweep, testsweep};
 use crate::control::holds::{self, ALL};
 use crate::control::runners::{tests_command, TESTS};
-use crate::control::{id_of, start::STOPPED};
+use crate::control::id_of;
+use crate::loops::cmd as loops;
 use crate::loops::lane::stamp_of;
 use crate::reader::holds::iso;
 use crate::reader::testsjob::newest_release;
@@ -29,7 +30,6 @@ use std::time::{Duration, SystemTime};
 pub use super::bugworld::Bugs;
 pub use yielding::run_yielding;
 
-const LOOK: u64 = 30; // seconds a nap sleeps at a time: Stop ends it within that
 
 /// The tests job's world of one tools folder. `cargo`: cargo's own folder, ~/.cargo; `asked`: the failed read of the Mac's waits
 /// said last, by a look or during a run
@@ -143,7 +143,7 @@ impl BugWorld for Real {
 
 impl TestsWorld for Real {
     fn stopped(&mut self) -> bool {
-        self.ship.state(STOPPED).is_file()
+        loops::stopped(&self.ship.q.tools)
     }
 
     /// The top Pause or the job's own, read as they are: a Stop on top never hides one
@@ -152,13 +152,8 @@ impl TestsWorld for Real {
         paused.contains_key(ALL) || paused.contains_key(&id_of("tests"))
     }
 
-    /// 30 s at a time (a shorter nap, as long as it is)
     fn nap(&mut self, seconds: u64) {
-        let mut looks = seconds.div_ceil(LOOK);
-        while looks > 0 && !self.stopped() {
-            std::thread::sleep(Duration::from_secs(LOOK.min(seconds)));
-            looks -= 1;
-        }
+        loops::nap(&self.ship.q.tools, seconds);
     }
 
     /// A read that fails is said once, whether a look or a run found it

@@ -1,6 +1,6 @@
 // `lane-mark <lane> <kind> <text>`: the devboard's Mark all seen. That lane's mark of that kind is kept in
-// state/lane-<lane>.json (the file the runners write, under the same lock). Twin of `lane-mark` in
-// runner/ts/commands.mjs and setLaneMark in lanestate.mjs.
+// state/lane-<lane>.json (the file the runners and the watchdog write, under the same lock). Twin of
+// setLaneMark in runner/ts/lanestate.mjs.
 use super::files::update_record;
 use crate::reader::holds::PAUSE_ROWS;
 use serde_json::Value;

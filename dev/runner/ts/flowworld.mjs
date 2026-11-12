@@ -1,16 +1,15 @@
-// The flow watch's world (runner/ts/flowlook.ts), read for real: PR Watch's tables and moves through prw (`prw tables
-// --json`, `prw state moves --since <day> --json`), and one line of words to a Claude session by its name. The
-// session's record is the live one in ~/.claude/sessions/*.json with that name (its process runs); the message goes as
-// bin/core/messenger.py sends one (the same words, in the same safe way): one short `claude -p` on Haiku with
-// SendMessage and nothing else, to the session's own socket, in the tools' state folder. No AI runs when nothing is told.
+// One line of words to a Claude session by its name, for a Rust session's word to the dev chat (`cli.mjs tell`, parts.mjs;
+// board-window/src/session/world.rs's tell_dev): the watchdog's flow watch and groom look, the errors loop. The session's
+// record is the live one in ~/.claude/sessions/*.json with that name (its process runs); the message goes as
+// bin/core/messenger.py sends one (the same words, in the same safe way): one short `claude -p` on Haiku with SendMessage
+// and nothing else, to the session's own socket, in the tools' state folder. No AI runs when nothing is told.
 import { spawnSync } from 'node:child_process'
 import { readdirSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { DEV } from './flow.ts'
-import { alive, appConfig, firstLine, folders, PRW, prwJson, readText } from './world.mjs'
+import { alive, firstLine, folders, readText } from './world.mjs'
 
-const STATES_LIMIT = 60                             // seconds a prw read has
+const DEV = 'pr-watch-dev'                           // the dev session's name (found by the clone's folder: the dev chat takes a topic's name now)
 const SEND_LIMIT = 120                              // seconds a send has
 const TOOLS = ['SendMessage', 'ToolSearch']         // all the messenger has
 const PROMPT = (socket, name, text) => `You are pr-watch's messenger. Do only this. Send exactly the message between the ` +
@@ -60,15 +59,4 @@ export function tellSession(name, text, folder, dir = join(homedir(), '.claude',
   if (said && !/^FAILED/i.test(said)) return { status: 'sent', why: '' }
   const why = said?.replace(/^FAILED\W*/i, '') || ran.error?.message || firstLine(ran.stderr ?? '') || lines[0] || `exit ${ran.status}`
   return { status: 'failed', why: why.slice(0, 200) }
-}
-
-// The FlowWorld of runner/ts/flowlook.ts; <f>: the folders (world.mjs's), <prw>: PR Watch's command, <home>: whose
-// app settings say whether checks are Manual
-export function flowWorld(f, prw = PRW, home = process.env.HOME ?? '') {
-  return {
-    manualChecks: () => appConfig(home)?.check_interval === 0,
-    tables: () => prwJson(['tables', '--json'], STATES_LIMIT, prw),
-    moves: (since) => prwJson(['state', 'moves', '--since', since, '--json'], STATES_LIMIT, prw),
-    tell: (name, text) => tellSession(name, text, f.s),
-  }
 }

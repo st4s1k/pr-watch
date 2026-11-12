@@ -7,10 +7,10 @@ limited to unsticking runners, "too narrow of a rule". Who does what: `runner/ch
 
 ## The lanes and their trouble
 
-tmux `pr-watch-watchdog` (`runner/ts/watchdog.ts`) looks once a minute at each lane: the runner, the bug runner, the
-tools runner, the tests job, the errors loop and the health loop (`devboard/hooks/reader/watchlanes.ts`, from the names in `lanetable.ts`: each lane's
-tmux session and its own lines in queue.log, split as the dev board splits them). Trouble (`trouble.ts`; a stage or
-session stuck: `devboard/hooks/reader/lanehang.ts`, which the board reads too):
+tmux `pr-watch-watchdog` (`prw-dev run watch`, in `board-window/src/watchdog/`: the look and the loop are `mod.rs`) looks once a minute at each lane: the runner, the bug runner, the
+tools runner, the tests job, the errors loop and the health loop (`lanes.rs`, from the lanes table in `board-window/src/reader/doctors.rs`: each lane's
+tmux session and its own lines in queue.log, split as the dev board splits them). What the watchdog does about trouble is `trouble.rs`. A stage or
+session stuck is `look.rs`, by the rule the board reads too (`board-window/src/reader/hang.rs`):
 
 - **A stop** of a runner that is not the maintainer's (`stopped (STOP …)`): one
   doctor session, then the runner starts again (the feature and the bug runner: the commit the doctor names first).
@@ -34,7 +34,7 @@ session stuck: `devboard/hooks/reader/lanehang.ts`, which the board reads too):
   failed reading keeps the notes as they were. Dark wake counts as sleep too: on 2026-10-14 the lid was closed at
   03:49 and from 04:21 to 07:00 the Mac stayed awake with no screen, about 5 times slower; both clocks counted it as
   awake, so the suite looked stuck and got a doctor. A look that finds no Graphics in `pmset -g systemstate` adds
-  its time awake, at most 5 min, to the dark wake noted in `state/.mac-dark` (`runner/ts/darkwake.ts`); the sleep
+  its time awake, at most 5 min, to the dark wake noted in `state/.mac-dark` (`board-window/src/watchdog/sleep.rs`); the sleep
   noted is the clocks' plus it. The tests job reads the same: a full run or a rerun the Mac slept through over 1 min
   does not count, and the suite runs again. The stuck line, the doctor's prompt and the board give the time awake.
   The board reads the same notes, so it knows the sleep up to the watchdog's last look. The usual times come from the last ships and builds in
@@ -71,7 +71,7 @@ What went wrong before the watchdog first started, or while `unwatch` had it off
 
 ## The doctor
 
-`doctor.ts`: one session in ../pr-watch, its prompt opened by `runner/charter.md` (every runner session's is: build,
+`doctor.rs`: one session in ../pr-watch, its prompt opened by `runner/charter.md` (every runner session's is: build,
 tools build, fix, rebase, triage, groom). It names what went wrong, the log's last 40 lines and what it may do; it fixes
 the cause where it lies: PR Watch's scripts as an S · bug item for the bug runner (`runner/queue-add.py --force`), the
 tools as a tools item in work.md's queue, never the tools' scripts by hand. It ends `READY <sha> doctor · …`,
@@ -87,8 +87,8 @@ queue.log says each step as "watchdog: <lane> <what went wrong>: <what the docto
 ## The flow look
 
 The watchdog also watches PR Watch's flow, not its runners (the maintainer, 2026-10-21: "a monitoring of some sort, to
-catch bugs in flow in time"). `runner/ts/flowlook.ts` runs after each look, at most once per 10 min (`state/flow.json`
-keeps the time). The signals are pure (`runner/ts/flow.ts`); no AI runs except the one short send.
+catch bugs in flow in time"). `flowlook.rs` runs after each look, at most once per 10 min (`state/flow.json`
+keeps the time). The signals are pure (`flow.rs`); no AI runs except the one short send.
 
 The contract with PR Watch is two of its public words (`prw <word> --json`, version 1; the app item
 mac-wait-and-flow-watch-read-prw):
@@ -121,7 +121,7 @@ counts as said. The dev session triages (README.md, the flow watch).
 
 ## The three systems' daily run
 
-The watchdog starts `run-queue.sh systems-day` once a day (`runner/ts/watchdog.ts`; `state/.watchdog-systems` keeps when)
+The watchdog starts `run-queue.sh systems-day` once a day (`daily.rs`; `state/.watchdog-systems` keeps when)
 in tmux `pr-watch-systems`, with the Refactor lane's tag in queue.log, and never waits for it: the run on the github.com copy
 takes up to an hour when a machine is off (the maintainer, 2026-10-29: "yes to all five and the split": a Refactor item ships
 on this Mac's cargo, the other systems run once a day on main's head). `board-window/src/cmds/systemsday.rs` fetches origin/main and
@@ -140,9 +140,10 @@ worktree's `target/` idle 24 h. Under 30 GB free it deletes any that is not in u
 
 ## Live at once
 
-The watchdog has no item to finish: when a file of its code changes (runner/ts/, the board's readers) it says so and
-starts again in its own tmux pane (`tmux respawn-pane`), and `run-queue.sh restart` restarts it at once, never after the
-lanes (one may be stuck), unless its doctor works or `unwatch` turned it off.
+The watchdog has no item to finish. Its code is the program's own file: at a new build of `prw-dev` it says so and
+starts again in its own tmux pane (`tmux respawn-pane`). A changed `.ts` file no longer restarts it. `run-queue.sh restart` restarts it at once, never after the
+lanes (one may be stuck), unless its doctor works or `unwatch` turned it off. A look that fails in the program is said once
+in queue.log, and the watchdog tries again in 2 min.
 
 ## The In flight cards
 

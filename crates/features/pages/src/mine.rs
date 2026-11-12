@@ -7,7 +7,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::{Form, Router};
+use axum::{Form as Posted, Router};
 use prw_core::store::Connection;
 use prw_core::{clock, memory, paths, store};
 use serde_json::{json, Value};
@@ -100,7 +100,7 @@ async fn band(State(pages): State<Pages>) -> Response {
 }
 
 /// `POST /my-prs/fold`: keeps the fold and answers the band with it. A second press of the same kind changes nothing.
-async fn fold(State(pages): State<Pages>, Form(asked): Form<Fold>) -> Response {
+async fn fold(State(pages): State<Pages>, Posted(asked): Posted<Fold>) -> Response {
     let open = match asked.open.as_str() {
         "1" => true,
         "0" => false,

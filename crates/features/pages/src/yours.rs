@@ -6,11 +6,12 @@ use std::collections::HashMap;
 use axum::extract::{Query, State};
 use axum::response::Response;
 use axum::routing::{get, post};
-use axum::{Form, Router};
+use axum::{Form as Posted, Router};
 use serde_json::{json, Value};
 
+use crate::form::Form;
 use crate::look::Pages;
-use crate::settings::{blocking, one, Sent};
+use crate::settings::blocking;
 use crate::tickets::Tickets;
 
 pub fn routes() -> Router<Pages> {
@@ -60,45 +61,6 @@ fn row(item: &Value) -> Value {
     })
 }
 
-/// The box as the section first shows it: the list, no editor.
-pub(crate) fn listed(pages: &Pages) -> Value {
-    data(pages, None, "")
-}
-
-/// The box: the list, the editor when one is open, and the error under it.
-fn data(pages: &Pages, editing: Option<Editing>, error: &str) -> Value {
-    let listed = (pages.setup.tickets.instructions)(&pages.state_dir);
-    let repos: Vec<String> = listed["repos"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|repo| repo.as_str().map(String::from))
-        .collect();
-    let mut places = vec![json!({"v": "", "l": "Every repo"})];
-    places.extend(repos.iter().map(|repo| json!({"v": repo, "l": repo})));
-    if let Some(edit) = editing
-        .as_ref()
-        .filter(|e| !e.place.is_empty() && !repos.contains(&e.place))
-    {
-        places.push(json!({"v": edit.place, "l": format!("{} · not watched", edit.place)}));
-    }
-    json!({
-        "items": listed["items"].as_array().into_iter().flatten().map(row).collect::<Vec<_>>(),
-        "places": places, "skills": listed["skills"],
-        "editing": editing.map(|e| json!({
-            "id": e.id, "kind": e.kind, "kind_label": kind_label(&e.kind), "place": e.place, "value": e.value,
-        })),
-        "error": error,
-    })
-}
-
-fn box_of(pages: &Pages, editing: Option<Editing>, error: &str) -> Response {
-    pages.html(
-        "tool_instructions.html",
-        json!({"data": data(pages, editing, error)}),
-    )
-}
-
 /// The box; `?edit=<id>` opens that row's editor, `?add=<kind>` a new one.
 async fn show(
     State(pages): State<Pages>,
@@ -136,15 +98,15 @@ async fn show(
                 value: String::new(),
             })
     };
-    box_of(&pages, editing, "")
+    pages.instructions_box(editing, "")
 }
 
-async fn save(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
+async fn save(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Response {
     let editing = Editing {
-        id: one(&sent, "i_id").into(),
-        kind: one(&sent, "i_kind").into(),
-        place: one(&sent, "i_where").into(),
-        value: one(&sent, "i_value").into(),
+        id: sent.one("i_id").into(),
+        kind: sent.one("i_kind").into(),
+        place: sent.one("i_where").into(),
+        value: sent.one("i_value").into(),
     };
     let asked = json!({"kind": editing.kind, "where": editing.place, "value": editing.value});
     let (dir, id) = (pages.state_dir.clone(), editing.id.parse::<i64>().ok());
@@ -163,19 +125,60 @@ async fn save(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
     .await
     .unwrap_or_else(|| Err("It did not finish.".into()));
     match done {
-        Ok(()) => box_of(&pages, None, ""),
-        Err(why) => box_of(&pages, Some(editing), &why),
+        Ok(()) => pages.instructions_box(None, ""),
+        Err(why) => pages.instructions_box(Some(editing), &why),
     }
 }
 
-async fn remove(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
+async fn remove(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Response {
     let (dir, id) = (
         pages.state_dir.clone(),
-        one(&sent, "i_id").parse::<i64>().ok(),
+        sent.one("i_id").parse::<i64>().ok(),
     );
     let remove = pages.setup.tickets.remove_instruction;
     let done = blocking(move || remove(&dir, &json!({"id": id})))
         .await
         .unwrap_or_else(|| Err("It did not finish.".into()));
-    box_of(&pages, None, done.err().as_deref().unwrap_or(""))
+    pages.instructions_box(None, done.err().as_deref().unwrap_or(""))
+}
+
+impl Pages {
+    /// The box as the section first shows it: the list, no editor.
+    pub(crate) fn instructions_listed(&self) -> Value {
+        self.instructions_data(None, "")
+    }
+
+    /// The box: the list, the editor when one is open, and the error under it.
+    fn instructions_data(&self, editing: Option<Editing>, error: &str) -> Value {
+        let listed = (self.setup.tickets.instructions)(&self.state_dir);
+        let repos: Vec<String> = listed["repos"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|repo| repo.as_str().map(String::from))
+            .collect();
+        let mut places = vec![json!({"v": "", "l": "Every repo"})];
+        places.extend(repos.iter().map(|repo| json!({"v": repo, "l": repo})));
+        if let Some(edit) = editing
+            .as_ref()
+            .filter(|e| !e.place.is_empty() && !repos.contains(&e.place))
+        {
+            places.push(json!({"v": edit.place, "l": format!("{} · not watched", edit.place)}));
+        }
+        json!({
+            "items": listed["items"].as_array().into_iter().flatten().map(row).collect::<Vec<_>>(),
+            "places": places, "skills": listed["skills"],
+            "editing": editing.map(|e| json!({
+                "id": e.id, "kind": e.kind, "kind_label": kind_label(&e.kind), "place": e.place, "value": e.value,
+            })),
+            "error": error,
+        })
+    }
+
+    fn instructions_box(&self, editing: Option<Editing>, error: &str) -> Response {
+        self.html(
+            "tool_instructions.html",
+            json!({"data": self.instructions_data(editing, error)}),
+        )
+    }
 }

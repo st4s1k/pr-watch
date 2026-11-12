@@ -5,13 +5,14 @@
 use axum::extract::State;
 use axum::response::Response;
 use axum::routing::post;
-use axum::{Form, Router};
+use axum::{Form as Posted, Router};
 use prw_core::jira::{self, Fail, Jira, Login};
 use prw_core::settings;
 use serde_json::{json, Value};
 
+use crate::form::Form;
 use crate::look::Pages;
-use crate::settings::{blocking, one, Sent};
+use crate::settings::blocking;
 
 pub fn routes() -> Router<Pages> {
     Router::new()
@@ -25,23 +26,23 @@ pub(crate) const WAITS: &str =
 
 /// The email and token the form sent, when a token is typed or the email is not the saved one: what the page's Save
 /// hands back to the boxes. Empty when nothing of the login was typed.
-pub(crate) fn typed(sent: &Sent) -> Sent {
-    let (email, token) = (one(sent, "jira_email"), one(sent, "jira_token"));
+pub(crate) fn typed(sent: &Form) -> Form {
+    let (email, token) = (sent.one("jira_email"), sent.one("jira_token"));
     let as_saved = email.is_empty() || jira::saved().is_some_and(|login| login.email == email);
     if token.is_empty() && as_saved {
-        return Sent::new();
+        return Form::default();
     }
-    vec![
+    Form::from(vec![
         ("jira_email".into(), email.into()),
         ("jira_token".into(), token.into()),
-    ]
+    ])
 }
 
 /// What the two fields show: the email as typed, else the saved one; a typed token, and whether one is saved.
-pub fn data(sent: &Sent) -> Value {
+pub fn data(sent: &Form) -> Value {
     json!({
         "jira_email": {"email": login_of(sent).email},
-        "jira_token": {"saved": jira::saved().is_some(), "typed": one(sent, "jira_token")},
+        "jira_token": {"saved": jira::saved().is_some(), "typed": sent.one("jira_token")},
     })
 }
 
@@ -50,9 +51,9 @@ fn said(ok: bool, text: impl Into<String>) -> (bool, String) {
 }
 
 /// The email and token as typed, an empty one taken from the saved login.
-fn login_of(sent: &Sent) -> Login {
+fn login_of(sent: &Form) -> Login {
     let saved = jira::saved();
-    let pick = |name: &str, kept: Option<&str>| match one(sent, name) {
+    let pick = |name: &str, kept: Option<&str>| match sent.one(name) {
         "" => kept.unwrap_or("").to_string(),
         typed => typed.to_string(),
     };
@@ -105,8 +106,8 @@ fn who(site: &str, login: Login) -> (bool, String) {
 }
 
 /// Test: the site as typed (else the saved one), the email and token as typed (else the saved ones).
-async fn test(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
-    let typed = one(&sent, "jira_site").to_string();
+async fn test(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Response {
+    let typed = sent.one("jira_site").to_string();
     let site = if typed.is_empty() {
         settings::setting(&pages.state_dir, "jira_site")
             .as_str()
@@ -130,9 +131,9 @@ async fn test(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
 }
 
 /// Save the pair; an empty token keeps the saved one, an empty email is refused (the field holds the saved one).
-async fn save(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
+async fn save(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Response {
     let login = Login {
-        email: one(&sent, "jira_email").to_string(),
+        email: sent.one("jira_email").to_string(),
         ..login_of(&sent)
     };
     let (ok, text) = if login.email.is_empty() {

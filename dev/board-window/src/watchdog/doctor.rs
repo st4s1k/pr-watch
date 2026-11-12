@@ -4,18 +4,20 @@
 // names what went wrong, the log's end and what it may do; it fixes the cause where it lies (PR Watch's scripts as an S · bug
 // item, the tools as a tools item). Each step is one queue.log line: "watchdog: <lane> <what went wrong>: <what the doctor
 // did>". Pure: the world comes in. Twin of runner/ts/doctor.ts, which is gone.
+use super::daily::paused;
 use super::lanes::Lane;
 use super::WatchWorld;
 use crate::bundle::PROGRAM;
 use crate::reader::doctors::{recent_tries, tries_in, MOST};
 use crate::session::ends::{no_reset, LIMIT_WAIT};
 
-/// How a doctor ended: done (its words, the commit to ship first), again (the usage limit or the login stopped it), left (for
-/// the maintainer), stopped (Stop)
+/// How a doctor ended: done (its words, the commit to ship first), again (the usage limit or the login stopped it), held
+/// (Doctors is paused by you: none started), left (for the maintainer), stopped (Stop)
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cure {
     Done { words: String, sha: String },
     Again,
+    Held,
     Left,
     Stopped,
 }
@@ -82,8 +84,13 @@ fn words_of(result: &str) -> &str {
     result.split_once(" · ").map_or(result, |(_, words)| words)
 }
 
-/// One doctor for `lane`'s `what` (`said`: the task's first words); its try counted unless the usage limit or the login stopped it
+/// One doctor for `lane`'s `what` (`said`: the task's first words); its try counted unless the usage limit or the login stopped it.
+/// Doctors paused by you: no session, no try and no word. The caller puts its mark back and goes on to the next lane, so
+/// the look after Resume starts it and no other lane waits for it
 pub fn doctor(w: &mut dyn WatchWorld, lane: &Lane, what: &str, said: &str) -> Cure {
+    if paused(w, "doctor") {
+        return Cure::Held;
+    }
     if !one_more(w, lane, what) {
         return Cure::Left;
     }

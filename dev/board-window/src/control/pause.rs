@@ -6,7 +6,8 @@ use super::{id_of, lane_named, lines, refused, tag_of, World};
 use crate::cmds::files::{pretty, put_beside, update_record};
 use crate::cmds::lanemark;
 use crate::cmds::told::Told;
-use crate::reader::holds::iso;
+use crate::reader::holds::{iso, JOB_PAUSES};
+use crate::reader::settings::JOBS;
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
 
@@ -18,17 +19,29 @@ pub(crate) const REACHED: &str = "reached your Pause here";
 /// The top Pause and the tools runner's own: what holds the tools build
 const TOOLS_HOLDS: [&str; 2] = [ALL, "tools"];
 
-/// "the bug runner": the name queue.log gives the runner or job of that state name
-fn runner_of(lane: &str) -> &'static str {
-    lane_named(lane).map_or("", |l| l.1)
+/// A job's name on the board by its hold id ("Errors triage" for `errors`); none for a runner
+fn job_named(id: &str) -> Option<&'static str> {
+    let (_, key) = JOB_PAUSES.iter().find(|(hold, _)| *hold == id)?;
+    JOBS.iter().find(|(k, ..)| k == key).map(|(_, name, _)| *name)
 }
 
-/// No lane, or one that pauses (the lanes table's runners and the tests job): none; else the refusal, exit 2
+/// The hold ids of the four jobs
+fn job_ids() -> impl Iterator<Item = &'static str> {
+    JOB_PAUSES.iter().map(|(id, _)| *id)
+}
+
+/// "the bug runner", "Groom": the name queue.log gives the job of that hold id, else the runner or job of that state name
+fn runner_of(lane: &str) -> &'static str {
+    job_named(lane).unwrap_or_else(|| lane_named(lane).map_or("", |l| l.1))
+}
+
+/// No lane, or one that pauses (the lanes table's runners, the tests job and the four jobs): none; else the refusal, exit 2
 fn unknown(lane: &str) -> Option<Told> {
-    if lane.is_empty() || PAUSE_LANES.contains(&lane) {
+    if lane.is_empty() || PAUSE_LANES.contains(&lane) || job_named(lane).is_some() {
         return None;
     }
-    Some(refused(format!("nothing called {lane} pauses: {} or {}", PAUSE_LANES[..5].join(", "), PAUSE_LANES[5])))
+    let jobs = job_ids().collect::<Vec<_>>().join(", ");
+    Some(refused(format!("nothing called {lane} pauses: {} or {}, or a job: {jobs}", PAUSE_LANES[..5].join(", "), PAUSE_LANES[5])))
 }
 
 /// The pids the runners' sessions wrote (sessions/*.pid); with `lane`, only that runner's: the sessions its own Pause holds,
@@ -47,7 +60,9 @@ fn pids(w: &World, lane: &str) -> Vec<i32> {
 
 /// pause [lane]: the Claude sessions stop now, kept; suites and pushes go on. With a lane that runner's only, the others go on
 /// (the maintainer, 2026-10-09: "pause not stop, is it possible to pause and resume their work, so that they don't start over
-/// again?"). tests: the Tests card's Pause. Exit 2 for a lane that is none
+/// again?"). tests: the Tests card's Pause. A job (groom, docsweep, doctor, errors): only its hold is written, so its next start
+/// waits and a session that runs finishes ("I want to be able to pause any job I want", the maintainer, 2026-11-07). Exit 2 for
+/// a lane that is none
 pub(crate) fn pause(w: &World, lane: &str) -> Told {
     if let Some(no) = unknown(lane) {
         return no;
@@ -55,6 +70,10 @@ pub(crate) fn pause(w: &World, lane: &str) -> Told {
     set_text(&w.dir(), Kind::Paused, &if lane.is_empty() { ALL.into() } else { id_of(lane) }, &w.stamp());
     if lane == "tests" {
         return pause_tests(w);
+    }
+    if let Some(name) = job_named(lane) {
+        w.say(&format!("paused {}, {name} starts no new session until Resume, one that runs finishes", w.who()));
+        return lines(&[format!("{name} paused")]);
     }
     for pid in pids(w, lane) {
         (w.end)(pid);
@@ -106,7 +125,8 @@ fn add_held(w: &World, start: Option<jiff::Timestamp>) {
 
 /// resume [lane], of that runner or of the header's Pause; a runner paused on its own stays so until its own Resume. The tests
 /// job's: it looks again within its nap of 2 min. A runner's Resume under the top Pause (the maintainer, 2026-10-27: "it's not
-/// a global pause anymore"): the top Pause ends and every other runner is paused on its own
+/// a global pause anymore"): the top Pause ends and every other runner and job is paused on its own. A job's Resume follows
+/// the same rule
 pub(crate) fn resume(w: &World, lane: &str) -> Told {
     if let Some(no) = unknown(lane) {
         return no;
@@ -139,9 +159,13 @@ pub(crate) fn resume(w: &World, lane: &str) -> Told {
     let who = if lane.is_empty() { "every runner" } else { runner_of(lane) };
     w.say(&format!("{}resumed {who}, {}", tag_of(lane), w.who()));
     let paused = read(&state).paused;
-    let still: Vec<&str> = if under_top { vec![] } else { PAUSE_LANES.iter().filter(|l| **l != lane && paused.contains_key(&id_of(l))).map(|l| runner_of(l)).collect() };
-    let top = if under_top { "; the top line's Pause is over, the other runners are paused on their own" } else { "" };
+    let holders = PAUSE_LANES.iter().copied().chain(job_ids());
+    let still: Vec<&str> = if under_top { vec![] } else { holders.filter(|l| *l != lane && paused.contains_key(&id_of(l))).map(runner_of).collect() };
+    let top = if under_top { "; the top line's Pause is over, the other runners and jobs are paused on their own" } else { "" };
     let still = if still.is_empty() { String::new() } else { format!("; still paused on its own: {}", still.join(", ")) };
+    if job_named(lane).is_some() {
+        return lines(&[format!("{who} resumed, its next start goes on{top}{still}")]);
+    }
     let goes = if lane.is_empty() { "resumed (each runner goes".to_string() } else { format!("{} resumed (it goes", runner_of(lane)) };
     lines(&[format!("{goes} on once the health check is green{top}{still})")])
 }
@@ -160,10 +184,11 @@ fn end_for_restart(w: &World, lane: &str) {
     }
 }
 
-/// Every runner but `lane` paused on its own; the ones already so keep their time
+/// Every runner and job but `lane` paused on its own; the ones already so keep their time. The tests job stays out: the top
+/// Pause never held it
 fn pause_others(w: &World, lane: &str) {
     let paused = read(&w.dir()).paused;
-    for l in RUNNER_PAUSES.iter().filter(|l| **l != lane && !paused.contains_key(&id_of(l))) {
+    for l in RUNNER_PAUSES.iter().copied().chain(job_ids()).filter(|l| *l != lane && !paused.contains_key(&id_of(l))) {
         set_text(&w.dir(), Kind::Paused, &id_of(l), &w.stamp());
     }
 }

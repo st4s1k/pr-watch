@@ -6,6 +6,7 @@
 // count as a refusal). The words of a real refusal (2026-10-30): board-window/fixtures/agy-refused-stderr.txt.
 use super::ends::{reset_of, split_lines};
 use super::Settings;
+use crate::reader::agy::AgyCatalog;
 use crate::reader::quota::{parse, Span};
 use jiff::Timestamp;
 use regex::Regex;
@@ -57,6 +58,11 @@ pub fn is_gemini(model: &str) -> bool {
     model.starts_with("gemini-")
 }
 
+/// A model Claude Code does not have: a Gemini one, or one agy lists under a name that is not a Claude id (GPT-OSS)
+pub fn not_claudes(model: &str, cat: &AgyCatalog) -> bool {
+    is_gemini(model) || (cat.name_of(model).is_some() && !model.starts_with("claude-"))
+}
+
 pub fn is_fable(model: &str) -> bool {
     model.to_lowercase().contains("fable")
 }
@@ -97,19 +103,21 @@ pub fn agy_effort(s: &Settings) -> &str {
     if matches!(s.effort.as_str(), "low" | "medium" | "high") { &s.effort } else { "high" }
 }
 
-/// Its id: the two with a hyphen
-pub fn agy_model(s: &Settings, pool: Pool) -> String {
-    format!("{}-{}", agy_name(s, pool), agy_effort(s))
-}
-
-/// agy's arguments: the prompt, the conversation to go on in, no approvals, no slash commands, the stream, the model
-pub fn agy_args(prompt: &str, conversation: &str, s: &Settings, pool: Pool) -> Vec<String> {
+/// agy's arguments: the prompt, the conversation to go on in, no approvals, no slash commands, the stream, the model by its
+/// whole name and its effort apart (checked 2026-11-08: `--model gemini-3.8-flash --effort low` ran). No `--effort` for a
+/// model `cat` lists with no efforts
+pub fn agy_args(prompt: &str, conversation: &str, s: &Settings, pool: Pool, cat: &AgyCatalog) -> Vec<String> {
     let mut args = vec!["-p".to_string(), prompt.to_string()];
     if !conversation.is_empty() {
         args.extend(["--conversation".to_string(), conversation.to_string()]);
     }
     args.extend(["--dangerously-skip-permissions", "--disable-slash-commands", "--output-format", "stream-json", "--model"].map(String::from));
-    args.push(agy_model(s, pool));
+    let name = agy_name(s, pool);
+    let takes_effort = cat.efforts_of(&name).is_none_or(|efforts| !efforts.is_empty());
+    args.push(name);
+    if takes_effort {
+        args.extend(["--effort", agy_effort(s)].map(String::from));
+    }
     args
 }
 

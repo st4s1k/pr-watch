@@ -147,6 +147,9 @@ fn job_part(tools: &Path, key: &str, part: &str, value: &str) -> Result<Option<(
     if !ok {
         return Err(USAGE.into());
     }
+    if (part, value) == ("source", "antigravity") {
+        crate::reader::agy::mark_stale(&tools.join("state")); // its pickers list agy's models: the list is read again now
+    }
     edit(tools, |all| {
         let mut without = all.clone();
         without.remove(key);

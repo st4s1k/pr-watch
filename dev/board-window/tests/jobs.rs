@@ -110,6 +110,42 @@ fn run_now_is_on_every_row_and_a_greyed_one_says_why() {
 }
 
 #[test]
+fn a_paused_job_says_so_and_waits_for_resume() {
+    let t = Tools::new("jobs-paused");
+    let free = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
+    t.file("state/holds.json", r#"{"paused": {"docsweep": "2026-11-06T13:20:00", "errors": "soon"}}"#);
+    let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
+    let docs = rows.iter().find(|j| j.key == "docsweep").unwrap();
+    assert_eq!((docs.paused, docs.state.as_str(), docs.next.as_str()), (true, "Paused by you · 13:20", "on Resume"));
+    let triage = rows.iter().find(|j| j.key == "triage").unwrap();
+    assert_eq!((triage.paused, triage.state.as_str(), triage.next.as_str()), (true, "Paused by you", "on Resume"), "a time it cannot read is left out");
+    for key in ["groom", "doctor"] {
+        let row = |rows: &[Job]| rows.iter().find(|j| j.key == key).cloned().unwrap();
+        assert_eq!(row(&rows), row(&free), "{key} is not paused");
+    }
+    let rec = Recorder::new();
+    let mut h = running(board_with_jobs(rows), &rec, WIDE);
+    let jobs = card(&h, "JOBS").frame;
+    let (texts, _) = common::texts_and_dots(&h);
+    let state = texts.iter().find(|x| x.words == "Paused by you · 13:20").expect("no paused State");
+    assert_eq!(state.colour, prw_dev::theme::AMBER, "a paused job's State is amber");
+    // the Tests card has a "Pause job" of its own: only the Jobs card's count
+    let in_jobs = |h: &egui_kittest::Harness<'static, Board>, name: &str| -> Vec<eframe::egui::Rect> {
+        h.query_all(By::new().label(name).role(Role::Button)).map(|n| n.rect()).filter(|r| jobs.contains(r.center())).collect()
+    };
+    let (pauses, resumes) = (in_jobs(&h, "Pause job"), in_jobs(&h, "Resume job"));
+    assert_eq!((pauses.len(), resumes.len()), (2, 2), "each row starts with Pause or Resume");
+    let session = h.query_all(By::new().label("Session").role(Role::Button)).find(|n| jobs.contains(n.rect().center())).unwrap().rect();
+    assert!(pauses[0].max.x <= session.min.x, "the Pause is before Session: {:?} vs {session:?}", pauses[0]);
+    for (name, at, n) in [("Pause job", pauses[0], 1), ("Resume job", resumes[1], 2)] {
+        h.query_all(By::new().label(name).role(Role::Button)).find(|b| b.rect() == at).unwrap().click();
+        common::settle(&mut h);
+        common::wait_for(&mut h, &rec, n);
+    }
+    assert_eq!(rec.calls(), ["pause groom", "resume errors"]);
+}
+
+#[test]
 fn the_job_rows_left_the_runners_settings_card() {
     let mut h = drawn_from(Board::new(saved()), WIDE);
     common::fold(&mut h, "Settings");

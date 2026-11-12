@@ -20,9 +20,10 @@ pub mod world;
 
 pub use texts::{cut_off_prompt, fill_prompt, guard_settings, model_note, BACKGROUND_PROMPT, NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOTE};
 
+use crate::reader::agy::AgyCatalog;
 use crate::reader::settings::JOBS;
 use crate::ship::macwait::Hold;
-use agy::{agy_args, agy_effort, agy_model, agy_name, is_fable, is_gemini, pool_name, pools_of, refusal_line, refusal_until, refused, tokens_line, Pool, Quota, AGY_GOES_ON, TOO_LOW};
+use agy::{agy_args, agy_effort, agy_name, is_fable, not_claudes, pool_name, pools_of, refusal_line, refusal_until, refused, tokens_line, Pool, Quota, AGY_GOES_ON, TOO_LOW};
 use ends::{background_stopped, credit_gone, fable_limited, limit_line, limit_wait, limited, login_end, no_reset, offline, LimitWait};
 use jiff::Timestamp;
 use serde::Serialize;
@@ -146,6 +147,10 @@ pub trait World {
     fn source(&mut self, pool: Pool, stage: &str) -> String;
     /// runner/prompt-agy.md: what an Antigravity session is told more
     fn agy_note(&mut self) -> String;
+    /// Antigravity's models and efforts, as the devboard last read them (state/agy-models.json); the fallback list when none
+    fn agy_catalog(&mut self) -> AgyCatalog {
+        AgyCatalog::fallback("no list was read")
+    }
     /// A pool of Antigravity refused (at `left` % when the last read said): it rests until then (seconds since 1970), said once
     fn agy_refused(&mut self, words: &str, until: i64, pool: Pool, left: Option<u8>);
     /// The pool's last quota read
@@ -325,7 +330,8 @@ pub fn session(w: &mut dyn World, task: &str, label: &str, mut opts: Opts) -> En
     };
     let ran_of = |model: &str| format!("{} · {} · workflows {}", or_default(model), or_default(&s.effort), if s.flows.is_empty() { "off" } else { s.flows.as_str() });
     let ran = ran_of(&s.model);
-    let cs = if is_gemini(&s.model) { Settings { model: String::new(), ..s.clone() } } else { s.clone() }; // the subscription has no Gemini: its own default model
+    let listed = w.agy_catalog(); // Antigravity's models and efforts
+    let cs = if not_claudes(&s.model, &listed) { Settings { model: String::new(), ..s.clone() } } else { s.clone() }; // the subscription has no Gemini and no GPT-OSS: its own default model
     let how = format!("{stage} · {ran}"); // the .how file; queue.log's line has the stage when label is not it
     let costs = if opts.plans.is_empty() && opts.before.is_empty() { String::new() } else { format!("{}\n{}\n", opts.plans.join(" "), opts.before.join(" ")) }; // the dev board adds these sessions to this one's cost
     let mut parts = vec![w.charter().trim().to_string(), task.to_string(), SCREEN_RULE.to_string()];
@@ -377,7 +383,7 @@ pub fn session(w: &mut dyn World, task: &str, label: &str, mut opts: Opts) -> En
         w.write(&format!("{answer}.source"), &source_of(on_agy, if on_agy { &s } else { &cs }, pool, out_till)); // where it runs, for the board's row
         if on_agy {
             let told = if sid.is_empty() { format!("{prompt}\n\n{}", w.agy_note()) } else { prompt.clone() };
-            w.claude(&answer, label, &agy_args(&told, &sid, &s, pool), "agy");
+            w.claude(&answer, label, &agy_args(&told, &sid, &s, pool, &listed), "agy");
         } else {
             let (guard, mcp) = (w.guard(), w.mcp());
             w.claude(&answer, label, &claude_args(&prompt, &sid, &cs, &guard, &session_name(&lane, label), &mcp), "claude");
@@ -445,7 +451,7 @@ pub fn session(w: &mut dyn World, task: &str, label: &str, mut opts: Opts) -> En
     let used = if on_agy { tokens_line(w.read(&format!("{answer}.tokens")).trim().parse().unwrap_or(0)) } else { w.usage(&sids) };
     let shown = match (on_agy, pool) {
         (true, Pool::Claude) => ran.clone(),
-        (true, _) => ran.replacen(or_default(&s.model), &agy_model(&s, pool), 1), // the log names the model that ran
+        (true, _) => ran.replacen(or_default(&s.model), &agy_name(&s, pool), 1), // the log names the model that ran
         (false, _) => ran_of(&cs.model),
     };
     let said = if result.is_empty() { format!("no result line (see {answer})") } else { result.clone() };

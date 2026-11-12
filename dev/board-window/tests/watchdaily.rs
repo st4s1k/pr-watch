@@ -89,6 +89,37 @@ fn a_pause_holds_the_docs_sweep_and_a_session_that_died_a_minute_ago_is_not_run_
     assert!(held.started.is_empty() && died.started.is_empty());
 }
 
+/// A world where you paused the job with that hold id
+fn paused(id: &str, w: Made) -> Made {
+    let mut w = w;
+    w.holds.paused.insert(id.into(), "2026-11-12T10:00:00".into());
+    w
+}
+
+#[test]
+fn a_paused_groom_runs_no_check_and_no_sweep() {
+    let mut w = paused("groom", groom("groom moved: An item: later → queued\nsweep due: daily"));
+    groom_look(&mut w);
+    assert_eq!(w.ticks, 0, "the code check does not run");
+    assert!(w.started.is_empty() && w.told.is_empty() && w.said.is_empty());
+    w.holds.paused.clear();
+    groom_look(&mut w);
+    assert_eq!((w.ticks, w.started.len()), (1, 1), "after Resume the look goes on");
+    let mut other = paused("docsweep", groom("sweep due: daily"));
+    groom_look(&mut other);
+    assert_eq!(other.started.len(), 1, "another job's Pause does not hold the groom");
+}
+
+#[test]
+fn a_paused_docs_sweep_starts_after_resume() {
+    let mut w = paused("docsweep", Made { swept: Some(DAY + 60), ..world() });
+    assert!(!docs_look(&mut w));
+    assert!(w.started.is_empty() && w.said.is_empty());
+    w.holds.paused.clear();
+    assert!(docs_look(&mut w));
+    assert_eq!(w.started.len(), 1);
+}
+
 #[test]
 fn the_cut_is_due_once_the_newest_tag_is_1_h_old_and_main_has_something_to_release() {
     assert!(!cut_due(NOW, NOW - 1800, true), "30 min old");

@@ -19,6 +19,13 @@ pub(crate) const PAUSE_ROWS: [(&str, &str); 6] = [
     ("suite", "tests"),
 ];
 pub(crate) const RUNNERS: usize = 5;
+/// The four jobs that pause on their own: (hold id, job key). The triage is held under the errors loop's id
+pub(crate) const JOB_PAUSES: [(&str, &str); 4] = [("groom", "groom"), ("docsweep", "docsweep"), ("doctor", "doctor"), ("errors", "triage")];
+
+/// The hold id a job's Pause writes in holds.json, by its job key
+pub(crate) fn pause_id(job_key: &str) -> &'static str {
+    JOB_PAUSES.iter().find(|(_, key)| *key == job_key).map_or("", |(id, _)| *id)
+}
 
 /// A time as "HH:MM", or why it is none
 pub type At = Result<String, String>;
@@ -57,12 +64,14 @@ pub struct Stop {
 }
 
 /// Every hold: the pause, each runner's and the tests job's own pause (by its state name: queue, bugs, testfix, tools,
-/// rust, tests), each runner's "pause here" title (by state name), each runner's own stop after its item (by state name,
+/// refactor, tests), each job's own pause (by its job key: groom, docsweep, doctor, triage), each runner's "pause here" title (by state name), each runner's own stop after its item (by state name,
 /// with why: "" when you stopped it, else the rule that did), and the Stop
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct Holds {
     pub pause: Option<Pause>,
     pub lanes: BTreeMap<String, At>,
+    #[serde(default)]
+    pub jobs: BTreeMap<String, At>,
     pub here: BTreeMap<String, String>,
     #[serde(default)]
     pub stops: BTreeMap<String, String>,
@@ -79,9 +88,14 @@ pub struct Holds {
 impl Holds {
     /// The lines for the header's "N not read": each time it could not read
     pub fn unread(&self) -> Vec<String> {
-        let times = self.pause.iter().map(|p| &p.since).chain(self.lanes.values());
+        let times = self.pause.iter().map(|p| &p.since).chain(self.lanes.values()).chain(self.jobs.values());
         let times = times.filter_map(|at| at.as_ref().err());
         times.chain(&self.bad).map(|why| format!("Runners: {why}")).collect()
+    }
+
+    /// Since when that job is paused by you: its own Pause, else the top Pause; none when it runs
+    pub fn job_paused(&self, key: &str) -> Option<&At> {
+        self.jobs.get(key).or_else(|| self.pause.as_ref().filter(|p| p.by == By::You).map(|p| &p.since))
     }
 }
 
@@ -295,5 +309,6 @@ pub fn read_at(kept: &mut Kept, state: &Path, now: &jiff::Zoned) -> Holds {
         .iter()
         .filter_map(|(id, name)| Some(((*name).to_string(), since(held.get(*id)?, now))))
         .collect();
-    Holds { pause: pause(kept, state, &held, now), lanes, here: here(kept, state, moved), stops: stops(kept, state), stop: stop(kept, state), bad, off: off(kept, state) }
+    let jobs = JOB_PAUSES.iter().filter_map(|(id, key)| Some(((*key).to_string(), since(held.get(*id)?, now)))).collect();
+    Holds { pause: pause(kept, state, &held, now), lanes, jobs, here: here(kept, state, moved), stops: stops(kept, state), stop: stop(kept, state), bad, off: off(kept, state) }
 }

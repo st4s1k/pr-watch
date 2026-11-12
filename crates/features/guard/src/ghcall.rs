@@ -1,6 +1,7 @@
 //! gh: only the reads the kind may do. A merge, a review, an edit, a comment or any change through the API is PR Watch's.
 use crate::keptoff;
 use crate::limits::Limits;
+use prw_core::action::Word;
 
 /// The reads that open a page in your browser with `--web` (`-w`), each with the one other short switch that may come
 /// bundled before the `w` (`-cw`). Not `run list`: there `-w` is `--workflow`, a filter. A pass may show nothing on your
@@ -88,7 +89,7 @@ fn full_name_hint(limits: &Limits) -> &'static str {
         .spec
         .words
         .iter()
-        .any(|word| word.name == "read" && word.forms.contains(&"log"));
+        .any(|word| word.name == Word::Read && word.forms.contains(&"log"));
     if reads_log {
         ". A watched repo's full name, for `-R` and `gh api`, is the first line of `prw read log <repo>`"
     } else {

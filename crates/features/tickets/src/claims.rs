@@ -6,10 +6,15 @@
 //! stays Not yours until Jira shows Done. An own task with an open PR of yours is given back by the check (`owndone`).
 
 use prw_core::door::Moved;
+use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::{claimed, clock, keep};
+use prw_pr::engine::Ctx;
+use prw_pr::pr::Pr as PrState;
+use prw_pr::request::PullRequest;
+use prw_sessions::record;
 use serde_json::json;
 
 use crate::event::StepEvent;
@@ -141,9 +146,60 @@ fn keep_claim(
             }
         }
     }
+    let all_prs = prs::by_ticket(conn);
+    let mut ctx = Ctx {
+        conn,
+        reg,
+        state_dir,
+        now,
+        auto_fix: false,
+        auto_push: false,
+        auto_merge: false,
+    };
+    for pr in reached.iter().filter_map(|one| all_prs.get(one)).flatten() {
+        if pr.open() {
+            pr.leave_fixing(&mut ctx, &claimed_why(key));
+        }
+    }
     Ok(format!(
         "{key}: claimed. PR Watch starts nothing on it; its own session on it stops before its next step."
     ))
+}
+
+/// What the card of a PR that a claim on `key` took out of Fixing says.
+fn claimed_why(key: &str) -> String {
+    format!("you claimed {key}")
+}
+
+impl Pr {
+    /// A claim took this PR's ticket: a card in Fixing moves to Your call, naming `why`, and its fix session ends. A
+    /// card whose fix session is gone would stay in Fixing with no owner.
+    fn leave_fixing(&self, ctx: &mut Ctx, why: &str) {
+        let named = self.key();
+        let Ok(Some(card)) = PullRequest::read(ctx, &named) else {
+            return;
+        };
+        if !card.is_fixing() {
+            return;
+        }
+        let _ = card.enter(ctx, PrState::YourCall, Who::App, why);
+        for session in record::live(ctx.conn).unwrap_or_default() {
+            if session.pr == named && session.kind == Kind::Fix {
+                let _ = prw_sessions::end::close(ctx.conn, ctx.state_dir, &session);
+            }
+        }
+    }
+
+    /// The claim `why` on this PR's ticket is given back: a card it took out of Fixing goes back, where its fix
+    /// session starts again.
+    fn back_to_fixing(&self, ctx: &mut Ctx, why: &str) {
+        let Ok(Some(card)) = PullRequest::read(ctx, &self.key()) else {
+            return;
+        };
+        if card.is_your_call() && card.kept().why == why {
+            let _ = card.fix_again(ctx, Who::App, "you gave the ticket back");
+        }
+    }
 }
 
 /// What a give-back finds of yours on a ticket.
@@ -227,6 +283,20 @@ impl GiveBack<'_> {
             }
         }
         keep::note_del(conn, claimed::NOTE, key).map_err(|failure| failure.line)?;
+        let mut ctx = Ctx {
+            conn,
+            reg,
+            state_dir,
+            now,
+            auto_fix: false,
+            auto_push: false,
+            auto_merge: false,
+        };
+        for one in reach(ctx.conn, key) {
+            for pr in prs_of(&one).iter().filter(|pr| pr.open()) {
+                pr.back_to_fixing(&mut ctx, &claimed_why(key));
+            }
+        }
         let mut kept_prs = Vec::new();
         for one in reach(conn, key) {
             let row = rows

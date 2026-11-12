@@ -3,7 +3,7 @@
 //! session's `step`, `ask` and `question` exit 3, and holds the check back from taking the ticket on again. Letting go
 //! brings the tickets back to plan, in the conversation they had, or, with an open PR of yours on them, to PR open, where
 //! PR Watch looks after the PR again and starts no plan. A ticket whose PRs all merged or closed is not given back: it
-//! stays Not yours until Jira shows Done.
+//! stays Not yours until Jira shows Done. An own task with an open PR of yours is given back by the check (`owndone`).
 use std::path::Path;
 
 use prw_core::door::Moved;
@@ -167,9 +167,7 @@ impl<'a> Yours<'a> {
     }
 }
 
-/// You give `key` back: its tickets at Not yours with no PR of yours are back in plan, their sessions going on; one with
-/// an open PR of yours goes to PR open and starts no plan; one whose PRs all ended stays. A teammate's PR or a branch
-/// on origin refuses, and so does `key` itself with every PR ended.
+/// You give `key` back (`prw unclaim-ticket`).
 pub fn unclaim(
     state_dir: &Path,
     reg: &Registry,
@@ -177,74 +175,102 @@ pub fn unclaim(
     key: &str,
     now: i64,
 ) -> Result<String, String> {
-    if !is_key(key) {
-        return Err(format!("{key} is no Jira key"));
+    GiveBack {
+        state_dir,
+        reg,
+        by: BY,
+        now,
     }
-    if claimed::kept(conn, key).is_none() {
-        return Ok(format!("{key}: nobody claimed it."));
-    }
-    let data = read::kept(conn);
-    let rows = read::all(&data);
-    let steps = Ticket::with_steps(conn, &rows);
-    let at_not_yours = |one: &str| {
-        steps
-            .get(one)
-            .is_some_and(|ticket| ticket.id() == "not_yours")
-    };
-    let all_prs = prs::by_ticket(conn);
-    let prs_of = |one: &str| all_prs.get(one).map_or(&[][..], Vec::as_slice);
-    if at_not_yours(key) && matches!(Yours::of(conn, key, prs_of(key)), Yours::Ended) {
-        return Err(format!(
-            "{key}: its PRs all merged or closed. It stays Not yours until Jira shows Done."
-        ));
-    }
-    for one in reach(conn, key) {
-        if at_not_yours(&one) {
-            if let Some(line) = work::found(state_dir, conn, &one, false)? {
-                return Err(line);
-            }
+    .key(conn, key)
+}
+
+/// The move that gives a ticket back, by you or by the check (an own task with an open PR of yours, `owndone`).
+pub(crate) struct GiveBack<'a> {
+    pub state_dir: &'a Path,
+    pub reg: &'a Registry,
+    pub by: Who<'a>,
+    pub now: i64,
+}
+
+impl GiveBack<'_> {
+    /// `key` is given back: its tickets at Not yours with no PR of yours are back in plan, their sessions going on;
+    /// one with an open PR of yours goes to PR open and starts no plan; one whose PRs all ended stays. A teammate's
+    /// PR or a branch on origin refuses, and so does `key` itself with every PR ended.
+    pub(crate) fn key(&self, conn: &mut Connection, key: &str) -> Result<String, String> {
+        let (state_dir, reg, by, now) = (self.state_dir, self.reg, self.by, self.now);
+        if !is_key(key) {
+            return Err(format!("{key} is no Jira key"));
         }
-    }
-    keep::note_del(conn, claimed::NOTE, key).map_err(|failure| failure.line)?;
-    let mut kept_prs = Vec::new();
-    for one in reach(conn, key) {
-        let row = rows
-            .iter()
-            .find(|row| row["key"] == one.as_str() && row["mine"] == true);
-        let (Some(row), Some(ticket), true) = (
-            row,
-            steps.get(&one),
-            at_not_yours(&one) && held(conn, &one).is_none(),
-        ) else {
-            continue;
+        if claimed::kept(conn, key).is_none() {
+            return Ok(format!("{key}: nobody claimed it."));
+        }
+        let data = read::kept(conn);
+        let rows = read::all(&data);
+        let steps = Ticket::with_steps(conn, &rows);
+        let at_not_yours = |one: &str| {
+            steps
+                .get(one)
+                .is_some_and(|ticket| ticket.id() == "not_yours")
         };
-        match Yours::of(conn, &one, prs_of(&one)) {
-            Yours::Open(pr) => {
-                let why = format!("you gave {key} back");
-                if let Ok(Moved::Moved { .. }) =
-                    ticket.advance((conn, reg), (StepEvent::PrOpened, &why), BY, now)
-                {
-                    kept_prs.push(format!("#{}", pr.number));
+        let all_prs = prs::by_ticket(conn);
+        let prs_of = |one: &str| all_prs.get(one).map_or(&[][..], Vec::as_slice);
+        if at_not_yours(key) && matches!(Yours::of(conn, key, prs_of(key)), Yours::Ended) {
+            return Err(format!(
+                "{key}: its PRs all merged or closed. It stays Not yours until Jira shows Done."
+            ));
+        }
+        for one in reach(conn, key) {
+            if at_not_yours(&one) {
+                if let Some(line) = work::found(state_dir, conn, &one, false)? {
+                    return Err(line);
                 }
-                continue;
             }
-            Yours::Ended => continue,
-            Yours::Nothing => {}
         }
-        let why = format!("you let {key} go");
-        if let Ok(Moved::Moved { .. }) =
-            ticket.advance((conn, reg), (StepEvent::BackOnIt, &why), BY, now)
-        {
-            let _ = work::begin_plan(state_dir, conn, row);
+        keep::note_del(conn, claimed::NOTE, key).map_err(|failure| failure.line)?;
+        let mut kept_prs = Vec::new();
+        for one in reach(conn, key) {
+            let row = rows
+                .iter()
+                .find(|row| row["key"] == one.as_str() && row["mine"] == true);
+            let (Some(row), Some(ticket), true) = (
+                row,
+                steps.get(&one),
+                at_not_yours(&one) && held(conn, &one).is_none(),
+            ) else {
+                continue;
+            };
+            match Yours::of(conn, &one, prs_of(&one)) {
+                Yours::Open(pr) => {
+                    let why = if by == Who::Check {
+                        format!("a PR of yours opened: #{}", pr.number)
+                    } else {
+                        format!("you gave {key} back")
+                    };
+                    if let Ok(Moved::Moved { .. }) =
+                        ticket.advance((conn, reg), (StepEvent::PrOpened, &why), by, now)
+                    {
+                        kept_prs.push(format!("#{}", pr.number));
+                    }
+                    continue;
+                }
+                Yours::Ended => continue,
+                Yours::Nothing => {}
+            }
+            let why = format!("you let {key} go");
+            if let Ok(Moved::Moved { .. }) =
+                ticket.advance((conn, reg), (StepEvent::BackOnIt, &why), by, now)
+            {
+                let _ = work::begin_plan(state_dir, conn, row);
+            }
         }
+        if !kept_prs.is_empty() {
+            return Ok(format!(
+                "{key}: given back. PR Watch looks after {}.",
+                kept_prs.join(", ")
+            ));
+        }
+        Ok(format!("{key}: let go. PR Watch may start on it again."))
     }
-    if !kept_prs.is_empty() {
-        return Ok(format!(
-            "{key}: given back. PR Watch looks after {}.",
-            kept_prs.join(", ")
-        ));
-    }
-    Ok(format!("{key}: let go. PR Watch may start on it again."))
 }
 
 #[cfg(test)]

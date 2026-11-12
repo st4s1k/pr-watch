@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### An own task ends by itself when a PR of yours opens on its ticket
+- **Fixed** A ticket handed back as your own task now goes to PR open once a PR of yours is open on it. It
+  moves at the next check, and its why says "a PR of yours opened: #31".
+- **Fixed** The PR then runs as any PR of yours, so its findings get a fix session. Before, the claim of `prw own`
+  stayed and kept every session off the PR.
+- **Changed** A plain claim stays, and so does a claim on the story. An own task that `prw unclaim-ticket` would
+  refuse stays too, and the log names the refusal once.
+
 ## v1.374.13 · 2026-11-12
 
 ### The app runs the check itself

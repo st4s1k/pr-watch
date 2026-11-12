@@ -3,9 +3,11 @@
 use crate::common;
 
 use common::jiraworld::issue;
-use common::ticketworld::{check, kept, post, row, say, serve, setup, stage, sub, ticket};
+use common::ticketworld::{check, github, kept, post, row, say, serve, setup, stage, sub, ticket};
 use common::wait;
-use serde_json::json;
+use common::World;
+use serde_json::{json, Value};
+use testkit::FakeJira;
 
 const LATER: &str = "2026-11-02T09:05:00Z";
 
@@ -90,4 +92,73 @@ fn an_own_task_still_reminds_after_four_hours() {
     assert_eq!(told.lines().count(), 1, "{told}");
     assert!(told.contains("API-5121"), "{told}");
     server.stop();
+}
+
+/// The claim note kept on `key`, as stored.
+fn claim_note(w: &World, key: &str) -> Option<String> {
+    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+    db.query_row(
+        "SELECT value FROM serve WHERE name = ?1",
+        [format!("note:ticket-claim:{key}")],
+        |row| row.get(0),
+    )
+    .ok()
+}
+
+/// API-5121 started and at Not yours under a claim (an own task with `own`, else a plain claim), then PR 138 of
+/// yours opens on it. The fake Jira lives as long as it is held.
+fn claimed_with_a_pr(tag: &str, own: bool) -> (World, FakeJira) {
+    let (w, jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+    let server = serve(&w, tag);
+    let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+    assert_eq!(started["ok"], true, "{started}");
+    let id = ("API-5121-orders-plan", tag);
+    assert_eq!(say(&w, id, &["step", "API-5121", "plan"]).code, 0);
+    let words: &[&str] = if own {
+        &["own", "API-5121", "a walk by hand, no code"]
+    } else {
+        &["claim-ticket", "API-5121"]
+    };
+    let claimed = say(&w, id, words);
+    assert_eq!(claimed.code, 0, "{}", claimed.err);
+    server.stop();
+    assert_eq!(kept(&w, "API-5121")["state"], "not_yours");
+    github(&w, &[(138, "API-5121", "open")]);
+    (w, jira)
+}
+
+fn pr_opened_moves(w: &World) -> Vec<Value> {
+    w.run(&[], "", &["state", "moves", "--json"]).json()["moves"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|one| one["key"] == "API-5121" && one["event"] == "pr_opened")
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn an_own_task_ends_at_the_check_when_a_pr_of_yours_is_open_on_it() {
+    let (w, _jira) = claimed_with_a_pr("ownpr", true);
+    check(&w, LATER);
+    assert_eq!(claim_note(&w, "API-5121"), None, "the claim is gone");
+    let state = kept(&w, "API-5121");
+    assert_eq!(state["state"], "pr", "{state}");
+    assert_eq!(state["why"], "a PR of yours opened: #138", "{state}");
+    let moved = pr_opened_moves(&w);
+    assert_eq!(moved.len(), 1, "{moved:?}");
+    assert_eq!(moved[0]["by"], "check");
+    check(&w, LATER);
+    assert_eq!(pr_opened_moves(&w).len(), 1, "a second check moves nothing");
+    assert_eq!(kept(&w, "API-5121")["state"], "pr");
+}
+
+#[test]
+fn a_plain_claim_with_a_pr_of_yours_open_stays() {
+    let (w, _jira) = claimed_with_a_pr("plainpr", false);
+    check(&w, LATER);
+    check(&w, LATER);
+    assert!(claim_note(&w, "API-5121").is_some(), "the claim stays");
+    assert_eq!(kept(&w, "API-5121")["state"], "not_yours");
+    assert!(pr_opened_moves(&w).is_empty());
 }

@@ -4741,6 +4741,16 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   asked and waited over an hour. The maintainer, 14:23: "put it in pending after code is merged, and I'll resolve it
   in chats, some tickets may not be code related", then "yes to both" on [pending-after-merge-1] and
   [pending-after-merge-2].
+  Then (2026-11-12 14:38) the story's move waits. A story, or a ticket with no parent, moves only once no merged
+  ticket of it stands at Finishing and the run on main of its last merge commit is green. While the run goes, nothing
+  moves and nothing is asked. A red run leaves the story where it is, and its row names the run. Then the QA note is
+  read. A query in For QA that the session could not run in dev is posted with the mark "Not run in dev", and the
+  session names it in its last message. The mark holds nothing, and the guard stays as it is. Why: API-5082 moved to
+  Ready to Test at the first check after its last merge, while main's run for the merge commit was still in its test
+  job. Its session could not run the query for two new columns, since the guard refuses `python3`, and wrote no step
+  for them. The maintainer, 14:38: "Yes, wait for main" to [story-after-merge-2] and "Post with the mark" to
+  [story-after-merge-4] (topic story-after-merge). Built by the items `story-move-waits-main` and
+  `qa-query-not-run-in-dev`.
 - **PR Watch logs the time worked on each subtask in Jira by itself (2026-11-04).** Every session on a subtask (plan,
   build, fix, check, conflict) logs its time on the subtask's key when it ends, never on the story's. The time is the
   session's span minus each stretch of over 15 minutes with no turn, so a night waiting for Build it or days waiting

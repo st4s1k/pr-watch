@@ -1,24 +1,20 @@
-//! `prw state move | list | moves | forget`: the door, for any table.
+//! `prw state move | list | moves | forget`: the door, for any table. The call is parsed in prw-core (`State`).
 use std::path::Path;
 
+use prw_core::action::{Parsed, State};
 use prw_core::door::{self, Call, Moved};
 use prw_core::table::Registry;
 use prw_core::wire::{self, usage, Args, Reply};
 use prw_core::{clock, paths, store};
 
-use crate::flowwords;
 use serde_json::json;
 
-const MOVE: &str = "usage: prw state move <table> <key> <event> --by <you|app|check|session:id> [--version <n>] [--why <text>]";
-
-pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) -> Reply {
-    if rest.first().is_some_and(|word| flowwords::answers(word)) {
-        return flowwords::run(state_dir, registry, args, rest);
-    }
+/// Do one word of the door. A call in a wrong shape says its line once the db is open.
+pub fn run(state_dir: &Path, registry: &Registry, args: &Args, said: Parsed<State>) -> Reply {
     let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
-    match rest {
-        ["move", tbl, key, event] => {
-            let by = args.flag("--by").ok_or_else(|| usage(MOVE))?;
+    match said? {
+        State::Move { tbl, key, event } => {
+            let by = args.flag("--by").ok_or_else(|| usage(State::MOVE))?;
             let version = args
                 .flag("--version")
                 .map(|v| v.parse::<i64>().map_err(|_| usage("--version is a number")))
@@ -35,9 +31,8 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
             let moved = call.send(&mut conn, registry, clock::now())?;
             Ok(moved_answer(args, tbl, key, &moved))
         }
-        ["move", ..] => Err(usage(MOVE)),
-        ["list"] | ["list", _] => {
-            let states = door::list(&conn, registry, rest.get(1).copied())?;
+        State::List(tbl) => {
+            let states = door::list(&conn, registry, tbl)?;
             Ok(if args.json() {
                 wire::json(json!({"states": states}))
             } else {
@@ -60,7 +55,7 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
                     .collect()
             })
         }
-        ["moves"] => {
+        State::Moves => {
             let since = match args.flag("--since") {
                 None => 0,
                 Some(day) => {
@@ -83,16 +78,13 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
                     .collect()
             })
         }
-        ["forget", tbl, key] => {
+        State::Forget { tbl, key } => {
             let gone = door::forget(&mut conn, tbl, key)?;
             Ok(format!(
                 "{tbl} {key}: {}\n",
                 if gone { "forgotten" } else { "nothing kept" }
             ))
         }
-        _ => Err(usage(
-            "usage: prw state move | list [<table>] | moves [--since <day>] | forget <table> <key> | pictures | done | job | change | item | items",
-        )),
     }
 }
 

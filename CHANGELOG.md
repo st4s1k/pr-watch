@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A ticket's session can write on its story as soon as it starts or goes on
+- **Fixed** A plan or build session can post its story's status comment and QA note at once. That holds after a
+  start, a merge message, an answer, Resume or Build it. Before, a session taken up again was refused with "you may
+  write to Jira only on" its own ticket until the next check.
+- **Fixed** Each launch now writes the session's key file (`sessions/<id>.keys`) from the kept Jira read, with no new
+  call to Jira. With no kept read the file holds the ticket's own key.
+
 ## v1.374.1 · 2026-11-12
 
 ### A question with a recommended answer shows its draft on My tickets

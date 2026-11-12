@@ -28,7 +28,6 @@ pub use flow::TABLE as STEP_TABLE;
 mod forreview;
 mod goon;
 mod instructions;
-mod keys;
 mod late;
 mod left;
 mod longanswer;
@@ -82,6 +81,7 @@ use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{clock, log};
 use prw_errors::Report;
+use prw_sessions::keys::Keys;
 use serde_json::Value;
 
 pub use answer::send as send_answer;
@@ -213,7 +213,7 @@ pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) 
     };
     read::keep_read(conn, &data);
     columns::follow(state_dir, conn, &jira, &data, now);
-    keys::renew(state_dir, conn, &data);
+    Keys { state_dir, conn }.renew(&data);
     prw_errors::recovered(state_dir, SOURCE);
     let mut lines = branches::look(state_dir, conn, &data);
     lines.extend(moves::follow(state_dir, conn, &jira, &data, now));

@@ -8,6 +8,7 @@ pub mod event;
 pub mod images;
 pub mod judge;
 pub mod keepgoing;
+pub mod keys;
 pub mod launch;
 pub mod listed;
 pub mod messenger;

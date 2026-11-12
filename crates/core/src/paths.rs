@@ -51,8 +51,8 @@ pub const ENTRIES: [Entry; 29] = [
     },
     Entry {
         path: "sessions/<id>.keys",
-        owner: "prw-tickets' keys: the Jira keys a plan or build session may write on, one a line",
-        lifetime: "renewed at each check while the session lives; removed at the first check after it ended",
+        owner: "prw-sessions' keys: the Jira keys a plan or build session may write on, one a line",
+        lifetime: "written at each launch, renewed at each check while the session lives; removed at the first check after it ended",
     },
     Entry {
         path: "sessions/<id>.screen",
@@ -197,7 +197,7 @@ pub fn session_screen(state_dir: &Path, id: &str) -> PathBuf {
     state_dir.join("sessions").join(format!("{id}.screen"))
 }
 
-/// The Jira keys a ticket's session may write on, one a line: its guard reads them at every call.
+/// The Jira keys a ticket's session may write on, one a line: its guard reads them at every call (`prw_sessions::keys`).
 pub fn session_keys(state_dir: &Path, id: &str) -> PathBuf {
     state_dir.join("sessions").join(format!("{id}.keys"))
 }

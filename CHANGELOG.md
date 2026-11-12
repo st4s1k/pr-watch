@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A session can ask `prw` for a word's help
+- **Fixed** A session's `prw jira qa --help` and `prw jira comment --help` now pass the guard. Before, the guard
+  took them for a Jira write with no key and refused them.
+- **Fixed** `--help` passes for every word of the session's kind, because `prw` answers it before it does anything.
+  A word that is not the kind's stays refused.
+- **Fixed** The refusal "you may write to Jira only on" names each key once, the ticket first.
+
 ## v1.374.2 · 2026-11-12
 
 ### A ticket's session can write on its story as soon as it starts or goes on

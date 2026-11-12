@@ -1,5 +1,6 @@
 //! PR Watch's own command, `prw`, run only with the words of the kind's table.
 use prw_core::action::Word;
+use prw_core::wire::Args;
 
 use crate::limits::Limits;
 
@@ -34,6 +35,9 @@ pub fn check(program: &str, args: &[String], limits: &Limits) -> Result<(), Stri
             names(limits)
         ));
     };
+    if asks_help(args) {
+        return Ok(());
+    }
     let form = args
         .get(1)
         .map(String::as_str)
@@ -63,6 +67,12 @@ pub fn check(program: &str, args: &[String], limits: &Limits) -> Result<(), Stri
         return jira(args, limits);
     }
     Ok(())
+}
+
+/// `prw <word> --help` only reads: prw answers it before any action. Read as prw reads it, so a `--help` after `--`
+/// or as a flag's value is none.
+fn asks_help(args: &[String]) -> bool {
+    Args::parse(args).is_ok_and(|args| args.has("--help"))
 }
 
 /// `prw guard words <own kind> [--json]` prints the kind's table, as prw's help tells a session; the hook form

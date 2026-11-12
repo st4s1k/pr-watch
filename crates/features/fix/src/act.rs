@@ -2,7 +2,7 @@
 //! once the PR has waited its 10 minutes with nobody on it, tells a session about a comment that came after the merge,
 //! and tells it that GitHub answers again after a step failed on the network.
 use prw_core::prkey::PrKey;
-use std::path::Path;
+use prw_core::statedir::StateDir;
 
 use prw_core::check::Round;
 use prw_core::checkouts::{FIX_STARTED as STARTED, FIX_STOPPED};
@@ -49,7 +49,7 @@ fn in_fixing(ctx: &mut Ctx) -> Result<Vec<(String, Kept)>, Failure> {
     Ok(found)
 }
 
-fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+fn fixing(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     let _ = end::reap(ctx.conn, state_dir);
     let fixing = in_fixing(ctx)?;
     let keys: Vec<String> = fixing.iter().map(|(key, _)| key.clone()).collect();
@@ -157,7 +157,7 @@ const FAILED: &str = "fixfails";
 /// itself: the PR is your call.
 fn start_or_ask(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     (key, kept): (&str, &Kept),
     (picture, open): (&Picture, &Open),
 ) -> Result<(), Failure> {
@@ -220,7 +220,7 @@ fn nothing_to_fix(ctx: &mut Ctx, key: &str, kept: &Kept, picture: &Picture) -> R
 /// Start the fix session on `key` in the PR's worktree, with the work as its first words. Its id, or why not.
 pub fn start(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     key: &str,
     picture: &Picture,
     open: &Open,
@@ -249,7 +249,7 @@ pub fn start(
 }
 
 /// A comment that came after the PR merged goes to your session, once, marked as merged.
-fn merged(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+fn merged(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     for kept in door::list(ctx.conn, ctx.reg, Some(PR))? {
         if Pr::parse(&kept.state) != Some(Pr::Merged) {
             continue;
@@ -277,7 +277,7 @@ fn merged(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
 }
 
 /// A step that failed on the network is told to its session once GitHub gave this check its picture.
-fn network(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+fn network(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     for (name, error) in keep::notes(ctx.conn, "net")? {
         let (key, step) = name.rsplit_once('/').unwrap_or((&name, ""));
         if keep::picture_at(ctx.conn, PR, key)? != Some(ctx.now) {

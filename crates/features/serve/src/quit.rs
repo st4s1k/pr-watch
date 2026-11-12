@@ -2,13 +2,13 @@
 //! until its port is free; `prw status|run|shutdown|power-on|reopen` press the same buttons as the page.
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
-use std::path::Path;
 use std::time::{Duration, Instant};
 
 use prw_core::action::LoopButton;
 use prw_core::power::Power;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{self, refused, usage, Reply};
-use prw_core::{keep, paths, store};
+use prw_core::{keep, store};
 use serde_json::{json, Value};
 
 /// A running prw serve: its address and token.
@@ -18,8 +18,8 @@ struct Running {
     token: String,
 }
 
-fn running(state_dir: &Path) -> Result<Option<Running>, wire::Failure> {
-    let conn = store::open(&paths::db(state_dir)).map_err(usage)?;
+fn running(state_dir: &StateDir) -> Result<Option<Running>, wire::Failure> {
+    let conn = store::open(&state_dir.db()).map_err(usage)?;
     let (port, token) = (
         keep::serve_get(&conn, "port")?.and_then(|port| port.parse::<u16>().ok()),
         keep::serve_get(&conn, "token")?,
@@ -39,7 +39,7 @@ fn post(serve: &Running, path: &str, body: &str) -> Result<String, wire::Failure
 }
 
 /// `GET path` of the running prw serve, as the page makes it: (the status, the body). Why not, when none runs.
-pub fn get(state_dir: &Path, path: &str) -> Result<(u16, String), wire::Failure> {
+pub fn get(state_dir: &StateDir, path: &str) -> Result<(u16, String), wire::Failure> {
     let serve = running(state_dir)?.ok_or_else(|| {
         refused("prw serve is not running: the page's addresses are read from it")
     })?;
@@ -79,7 +79,7 @@ fn request(
 }
 
 /// The address of `path` on the running prw serve, with its token: where `prw setup` sends your browser.
-pub fn url(state_dir: &Path, path: &str) -> Result<String, wire::Failure> {
+pub fn url(state_dir: &StateDir, path: &str) -> Result<String, wire::Failure> {
     let serve = running(state_dir)?.ok_or_else(|| {
         refused("prw serve is not running: open the PR Watch app, or run prw serve")
     })?;
@@ -90,7 +90,7 @@ pub fn url(state_dir: &Path, path: &str) -> Result<String, wire::Failure> {
 }
 
 #[allow(clippy::disallowed_methods)] // stray until app-root
-pub fn run(state_dir: &Path) -> Reply {
+pub fn run(state_dir: &StateDir) -> Reply {
     let Some(serve) = running(state_dir)? else {
         return Ok("prw serve is not running\n".into());
     };
@@ -110,7 +110,7 @@ pub fn run(state_dir: &Path) -> Reply {
 
 /// `prw status|run|shutdown|power-on|reopen [--json]`: the same button as the page's. With no prw serve running,
 /// Shut down and Power on are kept for its next start; the others need it.
-pub fn press(state_dir: &Path, button: LoopButton, json: bool) -> Reply {
+pub fn press(state_dir: &StateDir, button: LoopButton, json: bool) -> Reply {
     let word = button.word().as_str();
     let power = |on: bool| if on { "on" } else { "shut down" };
     let answer: Value = match running(state_dir)? {

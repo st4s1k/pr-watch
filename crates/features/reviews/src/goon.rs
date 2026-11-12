@@ -3,9 +3,8 @@
 //! step: the steps from the one it is on to the last, then `end-pass` (`self-end` for a private review). None for a
 //! short pass, once end-pass is on its way, while the session says it waits (`prw now --waits`) or a prompt holds its
 //! window. The pass that ends idle (`hung`) is left while a message may still come.
-use std::path::Path;
+use prw_core::statedir::StateDir;
 
-use prw_core::settings;
 use prw_pr::engine::Ctx;
 use prw_sessions::keepgoing::{self, Nudges};
 use prw_sessions::record::{self, Record};
@@ -30,11 +29,11 @@ const WORK: [&str; 6] = [
 /// The running passes of a check whose sessions may be told to go on: the check's context and its state folder.
 pub struct Goon<'a, 'c> {
     ctx: &'a mut Ctx<'c>,
-    state_dir: &'a Path,
+    state_dir: &'a StateDir,
 }
 
 impl<'a, 'c> Goon<'a, 'c> {
-    pub fn new(ctx: &'a mut Ctx<'c>, state_dir: &'a Path) -> Self {
+    pub fn new(ctx: &'a mut Ctx<'c>, state_dir: &'a StateDir) -> Self {
         Goon { ctx, state_dir }
     }
 
@@ -72,7 +71,7 @@ impl<'a, 'c> Goon<'a, 'c> {
             .ok()
             .flatten()
             .filter(|session| session.state != "ended")?;
-        keepgoing::opus(&settings::model_of(self.state_dir, "full").0).then_some(session)
+        keepgoing::opus(&self.state_dir.model_of("full").0).then_some(session)
     }
 
     /// Whether a message may still come to the running pass of `key`: its items are open, it runs on Opus and the

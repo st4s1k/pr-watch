@@ -8,9 +8,9 @@
 //!   a start, a second only once it worked again.
 //!
 //! The caller says what is open and whether the session waits on someone (a ticket's question, a review's wait).
-use std::path::Path;
 
 use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{claude, clock, keep, log};
 
@@ -126,7 +126,7 @@ impl Nudges<'_> {
     /// the note and logs it. True when the message went. A failure is logged; the next check tries again.
     pub fn nudge(
         &self,
-        state_dir: &Path,
+        state_dir: &StateDir,
         conn: &mut Connection,
         session: &Record,
         items: &str,

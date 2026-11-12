@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use prw_core::git::{said, Git};
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{checkouts, log};
 use prw_sessions::record;
@@ -16,7 +16,7 @@ use crate::work::{keep_work, work_of, Work};
 const OVER: [&str; 3] = ["finishing", "over", "done"];
 
 /// Removes the checkouts that are due: one line each.
-pub fn run(conn: &mut Connection, state_dir: &Path, rows: &[&Value]) -> Vec<String> {
+pub fn run(conn: &mut Connection, state_dir: &StateDir, rows: &[&Value]) -> Vec<String> {
     let steps = Ticket::with_steps(conn, rows);
     let prs = prs::by_ticket(conn);
     let live = record::live(conn).unwrap_or_default();
@@ -54,7 +54,7 @@ pub fn run(conn: &mut Connection, state_dir: &Path, rows: &[&Value]) -> Vec<Stri
 }
 
 /// Removes `work`'s worktree unless something unsaved is in it: false when it stays.
-fn remove(state_dir: &Path, key: &str, work: &Work) -> Result<bool, String> {
+fn remove(state_dir: &StateDir, key: &str, work: &Work) -> Result<bool, String> {
     let folder = Path::new(&work.folder);
     if !folder.exists() {
         return Ok(true);
@@ -64,7 +64,8 @@ fn remove(state_dir: &Path, key: &str, work: &Work) -> Result<bool, String> {
     if !status.trim().is_empty() {
         return Ok(false);
     }
-    let watched = settings::repo(state_dir, &work.repo)
+    let watched = state_dir
+        .repo(&work.repo)
         .ok_or_else(|| format!("{} is not one of your repos", work.repo))?;
     checkouts::remove_ticket(&git, state_dir, &watched, key)?;
     Ok(true)

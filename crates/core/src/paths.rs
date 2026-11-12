@@ -1,5 +1,4 @@
 //! Every path prw writes, with its owner and its lifetime. A file prw writes is named here first.
-use std::path::{Path, PathBuf};
 
 /// One thing prw keeps in the state folder.
 pub struct Entry {
@@ -156,22 +155,6 @@ pub const ENTRIES: [Entry; 29] = [
     },
 ];
 
-pub fn config(state_dir: &Path) -> PathBuf {
-    state_dir.join("config.json")
-}
-
-pub fn serve_lock(state_dir: &Path) -> PathBuf {
-    state_dir.join("serve.lock")
-}
-
-pub fn rebase_lock(state_dir: &Path) -> PathBuf {
-    state_dir.join("rebase.lock")
-}
-
-pub fn db(state_dir: &Path) -> PathBuf {
-    state_dir.join("pr-watch.db")
-}
-
 /// The skills only the sessions PR Watch starts load: not linked into `~/.claude/skills`, they reach those sessions
 /// through the plugin folder `session_skills`.
 pub const SESSION_ONLY: [&str; 5] = [
@@ -182,52 +165,7 @@ pub const SESSION_ONLY: [&str; 5] = [
     "prw-session-watch",
 ];
 
-/// The plugin folder of the session-only skills (`skills/<name>` links to the copies); a session gets it with
-/// `--plugin-dir`.
-pub fn session_skills(state_dir: &Path) -> PathBuf {
-    state_dir.join("session-skills")
-}
-
-pub fn checkouts(state_dir: &Path) -> PathBuf {
-    state_dir.join("checkouts")
-}
-
-/// The last screen of a session, kept as its host ends (`session::last`).
-pub fn session_screen(state_dir: &Path, id: &str) -> PathBuf {
-    state_dir.join("sessions").join(format!("{id}.screen"))
-}
-
-/// The Jira keys a ticket's session may write on, one a line: its guard reads them at every call (`prw_sessions::keys`).
-pub fn session_keys(state_dir: &Path, id: &str) -> PathBuf {
-    state_dir.join("sessions").join(format!("{id}.keys"))
-}
-
-/// A ticket's own folder (`$WORK`): its plan, notes and drafts, in PR Watch's state folder. A part of the ticket in
-/// another repo (`<KEY>@<repo>`) works in its ticket's folder.
-pub fn ticket_work(state_dir: &Path, key: &str) -> PathBuf {
-    state_dir
-        .join("tickets")
-        .join(ticket_of(key).replace(['/', '\\'], "_"))
-}
-
 /// The ticket of a unit key: `<KEY>` for `<KEY>@<repo>` (a part in another repo) and for `<KEY>` itself.
 pub fn ticket_of(unit: &str) -> &str {
     unit.split_once('@').map_or(unit, |(key, _)| key)
-}
-
-/// The folder a chat's session works in.
-pub fn chat_folder(state_dir: &Path, id: &str) -> PathBuf {
-    state_dir.join("chats").join(id)
-}
-
-pub fn logs(state_dir: &Path) -> PathBuf {
-    state_dir.join("logs")
-}
-
-pub fn log(state_dir: &Path, name: &str) -> PathBuf {
-    logs(state_dir).join(format!("{name}.log"))
-}
-
-pub fn archive(state_dir: &Path) -> PathBuf {
-    logs(state_dir).join("archive")
 }

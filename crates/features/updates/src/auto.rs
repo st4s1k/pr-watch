@@ -2,11 +2,11 @@
 //! safe path as the Update button (apply.rs), once per release, also while sessions work
 //! (they go on calling the new `prw`), with one notification with what changed, or why it was refused. A fetch or a download that fails is tried again 30 min
 //! later, with no notification.
-use std::path::Path;
 
 use prw_core::here::Here;
 use prw_core::power::Power;
-use prw_core::{clock, log, notify, settings};
+use prw_core::statedir::StateDir;
+use prw_core::{clock, log, notify};
 use prw_errors::Report;
 use serde_json::{json, Value};
 
@@ -48,7 +48,7 @@ fn answer(action: &str, message: impl Into<String>) -> Value {
 }
 
 /// One automatic update attempt: `{action: none | deferred | busy | updated | refused, message}`.
-pub fn auto(state_dir: &Path) -> Value {
+pub fn auto(state_dir: &StateDir) -> Value {
     let cfg = look::cfg(state_dir);
     if !cfg.auto {
         return answer("none", "auto_update is off");
@@ -131,8 +131,8 @@ pub fn auto(state_dir: &Path) -> Value {
         json!({"autoTried": release, "notified": release, "autoWait": null,
             "autoResult": {"ok": done, "message": text, "at": clock::stamp(clock::now())}}),
     );
-    if !time::after_hours(settings::working_hours(state_dir), clock::now()) {
-        let title = settings::setting(state_dir, "title");
+    if !time::after_hours(state_dir.working_hours(), clock::now()) {
+        let title = state_dir.setting("title");
         notify::send(
             title
                 .as_str()
@@ -148,7 +148,7 @@ pub fn auto(state_dir: &Path) -> Value {
 /// The turn of the loop `prw serve` keeps: the full look when it is due, then the automatic update between checks.
 /// `PRW_UPDATE_TICK=off` takes no turn (the tests' sandbox: a look must not reach the network on its own).
 /// True when the turn swapped the app: the code on disk is no longer the code that runs.
-pub fn tick(state_dir: &Path) -> bool {
+pub fn tick(state_dir: &StateDir) -> bool {
     let power = Power::of(state_dir);
     if power.is_off() || std::env::var("PRW_UPDATE_TICK").is_ok_and(|on| on == "off") {
         return false;

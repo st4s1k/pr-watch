@@ -4,9 +4,9 @@
 //! that the repo's main changed since marks the review out of date ("architecture changed"), under the repo's own
 //! name, and the next pass checks that change and moves the read files to the new commit.
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 
 use prw_core::keep;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use prw_pr::engine::{Ctx, PRIVATE};
@@ -64,7 +64,7 @@ pub fn marked(conn: &Connection, key: &str) -> Option<String> {
     keep::note_get(conn, CHANGED, key).ok().flatten()
 }
 
-fn commands(state_dir: &Path, read: &Reads, names: &Tips) -> String {
+fn commands(state_dir: &StateDir, read: &Reads, names: &Tips) -> String {
     let mut found = Vec::new();
     for name in names.keys() {
         let Some(paths) = read.get(name) else {
@@ -96,7 +96,7 @@ fn commands(state_dir: &Path, read: &Reads, names: &Tips) -> String {
 /// records what `self-end` will advance and returns `(only, line)` for `self-start`'s output.
 pub fn begin(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     key: &str,
     session: &str,
     head: &str,
@@ -131,7 +131,7 @@ pub fn begin(
 /// new tip and clears the mark; returns whether this pass was a short pass on the reference-repo change alone.
 pub fn finish(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     key: &str,
     session: &str,
     head: &str,
@@ -180,7 +180,7 @@ pub fn finish(
     Ok(only)
 }
 
-fn changes(state_dir: &Path, read: &Reads, tips: &Tips) -> Tips {
+fn changes(state_dir: &StateDir, read: &Reads, tips: &Tips) -> Tips {
     let mut found = Tips::new();
     for (name, paths) in read {
         let Some(tip) = tips.get(name) else {
@@ -204,7 +204,7 @@ fn changes(state_dir: &Path, read: &Reads, tips: &Tips) -> Tips {
 
 /// Each check: when reference repos are set and an open reviewed PR of yours holds reference-repo reads, fetches the
 /// repos and compares; a read file changed on main marks the review out of date ("architecture changed").
-pub fn watch(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+pub fn watch(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     if refs::folders(state_dir).is_empty() {
         return Ok(());
     }

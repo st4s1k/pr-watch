@@ -1,8 +1,7 @@
 //! `prw config <key>`: one value of config.json as the app reads it (defaults filled in, paths with `~` expanded), in
 //! place of the skills' config.sh. A list of text prints one per line; `services` prints the watched repos' names.
-use std::path::Path;
+use prw_core::statedir::StateDir;
 
-use prw_core::paths;
 use serde_json::Value;
 
 use crate::defaults::expanded;
@@ -17,9 +16,9 @@ fn repo_dir() -> Option<String> {
 }
 
 /// What `prw config <key>` prints; Err says why there is nothing to print.
-pub fn get(state_dir: &Path, key: &str) -> Result<String, String> {
+pub fn get(state_dir: &StateDir, key: &str) -> Result<String, String> {
     let raw = read_raw(state_dir)?
-        .ok_or_else(|| format!("no config at {}", paths::config(state_dir).display()))?;
+        .ok_or_else(|| format!("no config at {}", state_dir.config().display()))?;
     let config = expanded(&moved(&raw));
     if key == "services" {
         return Ok(config["repos"]

@@ -1,9 +1,9 @@
 //! The small words: version, db, paths, tables, logs rotate, daily.
-use std::path::Path;
 
+use prw_core::statedir::StateDir;
 use prw_core::table::TableDef;
 use prw_core::wire::{self, usage, Args, Reply};
-use prw_core::{clock, log, paths, settings, store};
+use prw_core::{clock, log, paths, store};
 use serde_json::{json, Value};
 
 use crate::app::App;
@@ -18,7 +18,7 @@ pub fn version(args: &Args) -> String {
 }
 
 pub fn db(app: &App, args: &Args) -> Reply {
-    let file = paths::db(app.state_dir());
+    let file = app.state_dir().db();
     let conn = app.open()?;
     let info = store::info(&conn, &file).map_err(usage)?;
     Ok(if args.json() {
@@ -37,8 +37,8 @@ pub fn db(app: &App, args: &Args) -> Reply {
 }
 
 /// The config file, then the state folder, one per line.
-pub fn paths(state_dir: &Path, args: &Args) -> String {
-    let config = paths::config(state_dir);
+pub fn paths(state_dir: &StateDir, args: &Args) -> String {
+    let config = state_dir.config();
     if args.json() {
         let files: Vec<Value> = paths::ENTRIES
             .iter()
@@ -50,7 +50,7 @@ pub fn paths(state_dir: &Path, args: &Args) -> String {
 }
 
 pub fn tables(app: &App, args: &Args) -> String {
-    let moves = paths::log(app.state_dir(), log::STATE_MACHINE);
+    let moves = app.state_dir().log(log::STATE_MACHINE);
     let registry = app.registry();
     if args.json() {
         let tables: Vec<Value> = registry.tables().iter().map(table_json).collect();
@@ -99,8 +99,9 @@ fn table_json(table: &TableDef) -> Value {
     json!({"name": table.name, "states": states, "rows": rows})
 }
 
-pub fn rotate(state_dir: &Path) -> Reply {
-    let rotated = log::rotate(state_dir, settings::keep_logs_days(state_dir), clock::now())
+pub fn rotate(state_dir: &StateDir) -> Reply {
+    let rotated = state_dir
+        .rotate_logs(state_dir.keep_logs_days(), clock::now())
         .map_err(|why| usage(format!("the logs cannot be rotated: {why}")))?;
     let line = format!(
         "logs rotate: {} archived, {} deleted",

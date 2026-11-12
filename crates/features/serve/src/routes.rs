@@ -7,7 +7,7 @@ use axum::middleware::from_fn_with_state;
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use prw_core::{keep, paths};
+use prw_core::keep;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
@@ -89,7 +89,7 @@ pub fn router(app: App) -> Router {
 }
 
 fn title(app: &App) -> String {
-    fs::read_to_string(paths::config(&app.shared.state_dir))
+    fs::read_to_string(app.shared.state_dir.config())
         .ok()
         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
         .and_then(|config| config["title"].as_str().map(String::from))
@@ -126,7 +126,7 @@ fn html(app: &App, name: &str) -> Response {
 }
 
 async fn index(State(app): State<App>) -> Response {
-    if !paths::config(&app.shared.state_dir).is_file() {
+    if !app.shared.state_dir.config().is_file() {
         return Redirect::to(&format!("/setup?t={}", app.shared.token)).into_response();
     }
     html(&app, "index.html")

@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_loop::Watcher;
@@ -14,7 +15,7 @@ use crate::terminal::Terminals;
 
 pub struct Shared {
     pub token: String,
-    pub state_dir: PathBuf,
+    pub state_dir: StateDir,
     pub pages: PathBuf,
     /// The htmx pages' templates, and their live reload while a folder is read.
     pub templates: Arc<Templates>,
@@ -43,7 +44,7 @@ pub struct App {
 impl Shared {
     /// A connection of its own for a read: the writing one is not held while the cards are put together.
     pub fn reader(&self) -> Result<Connection, String> {
-        prw_core::store::open(&prw_core::paths::db(&self.state_dir))
+        prw_core::store::open(&self.state_dir.db())
     }
 
     pub fn with_db<T>(&self, work: impl FnOnce(&mut Connection) -> T) -> T {

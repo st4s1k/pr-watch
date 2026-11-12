@@ -2,11 +2,10 @@
 //! and told in one line to the ticket's session, so it never rebases the same branch at once. The card shows the result
 //! while it is about the PR's head. A skip is tried again only when the PR's head or its base's moves (`due`); the
 //! last five pushes PR Watch made are kept across later results.
-use std::path::Path;
 
 use prw_core::clock;
 use prw_core::keep;
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
@@ -78,7 +77,7 @@ pub struct Rebased<'a> {
 }
 
 /// Keep the push as the PR's last result, with the last five pushes, and tell the ticket's session.
-pub fn rebased(ctx: &mut Ctx, state_dir: &Path, pushed: Rebased) -> Result<(), Failure> {
+pub fn rebased(ctx: &mut Ctx, state_dir: &StateDir, pushed: Rebased) -> Result<(), Failure> {
     let (key, head) = (pushed.picture.key.as_str(), pushed.picture.head.as_str());
     let mut last = started(ctx, key, (head, pushed.onto));
     last.state = "rebased".into();
@@ -99,7 +98,7 @@ pub fn rebased(ctx: &mut Ctx, state_dir: &Path, pushed: Rebased) -> Result<(), F
 /// The rebase of `picture` was left alone: the card says "not rebased: <text>".
 pub fn skipped(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     picture: &Picture,
     skip: &Skip,
 ) -> Result<(), Failure> {
@@ -109,7 +108,7 @@ pub fn skipped(
     last.text = format!("not rebased: {}", skip.text);
     last.detail = skip.detail.clone();
     put(ctx, &picture.key, &last)?;
-    let again = if skip.why == "lease" && settings::auto_rebase(state_dir) {
+    let again = if skip.why == "lease" && state_dir.auto_rebase() {
         "PR Watch tries again at its next check"
     } else {
         "yours to do"

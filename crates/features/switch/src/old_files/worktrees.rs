@@ -5,18 +5,18 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{self, Git};
-use prw_core::paths;
+use prw_core::statedir::StateDir;
 
 use super::remove::{size, Tally};
 
 const FOLDERS: [&str; 3] = [".dev", ".passes", ".private"];
 
 /// The worktrees the old app made, in a stable order.
-pub fn found(state_dir: &Path) -> Vec<PathBuf> {
+pub fn found(state_dir: &StateDir) -> Vec<PathBuf> {
     let mut worktrees: Vec<PathBuf> = FOLDERS
         .iter()
         .flat_map(|folder| {
-            fs::read_dir(paths::checkouts(state_dir).join(folder))
+            fs::read_dir(state_dir.checkouts().join(folder))
                 .into_iter()
                 .flatten()
                 .flatten()
@@ -90,7 +90,7 @@ fn folder_bytes(path: &Path) -> u64 {
 
 /// What became of the worktrees: how many went, and a line for each that stayed. `dry`: nothing is removed; the lines
 /// say what would be.
-pub fn remove(state_dir: &Path, dry: bool) -> (Tally, Vec<String>) {
+pub fn remove(state_dir: &StateDir, dry: bool) -> (Tally, Vec<String>) {
     let mut tally = Tally::default();
     let mut lines = Vec::new();
     let worktrees = found(state_dir);
@@ -134,7 +134,7 @@ pub fn remove(state_dir: &Path, dry: bool) -> (Tally, Vec<String>) {
     if !dry {
         // the three folders, once nothing is left in them
         for folder in FOLDERS {
-            let _ = fs::remove_dir(paths::checkouts(state_dir).join(folder));
+            let _ = fs::remove_dir(state_dir.checkouts().join(folder));
         }
     }
     (tally, lines)

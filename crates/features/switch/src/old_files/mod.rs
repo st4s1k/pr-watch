@@ -12,8 +12,9 @@ use std::fs;
 use std::path::Path;
 
 use prw_core::here::Here;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{clock, home, log, memory, paths, version};
+use prw_core::{clock, home, log, memory, version};
 
 use self::names::{KINDS, SKILLS_PATH};
 use self::remove::Tally;
@@ -37,7 +38,7 @@ fn due(conn: &Connection) -> bool {
 /// What `prw serve` does once it listens: the backups a week old go at every start; the rest of the clean-up, when
 /// this start is the first after the switch. Never stops
 /// the server: what it could not do is in the actions log.
-pub fn on_listen(state_dir: &Path) {
+pub fn on_listen(state_dir: &StateDir) {
     let due_now = carry::open(state_dir).is_ok_and(|conn| due(&conn));
     if !due_now {
         clear_backups(state_dir, false);
@@ -50,7 +51,7 @@ pub fn on_listen(state_dir: &Path) {
 }
 
 /// The state folder must be a folder of prw's own: never your home folder, never the root.
-fn refuse_wide(state_dir: &Path) -> Result<(), String> {
+fn refuse_wide(state_dir: &StateDir) -> Result<(), String> {
     let same = |a: &Path, b: &Path| match (a.canonicalize(), b.canonicalize()) {
         (Ok(a), Ok(b)) => a == b,
         _ => a == b,
@@ -68,7 +69,7 @@ fn refuse_wide(state_dir: &Path) -> Result<(), String> {
 const KEPT_SECS: i64 = 7 * 24 * 3600;
 
 /// The Claude-settings copies in `backups/` that are a week old or older at `now`.
-fn old_backups(state_dir: &Path, now: i64) -> Vec<std::path::PathBuf> {
+fn old_backups(state_dir: &StateDir, now: i64) -> Vec<std::path::PathBuf> {
     let mut found: Vec<_> = fs::read_dir(state_dir.join("backups"))
         .into_iter()
         .flatten()
@@ -89,7 +90,7 @@ fn old_backups(state_dir: &Path, now: i64) -> Vec<std::path::PathBuf> {
 }
 
 /// Delete the backups a week old, naming each in the log. `dry` deletes nothing and lists them. One line each.
-fn clear_backups(state_dir: &Path, dry: bool) -> Vec<String> {
+fn clear_backups(state_dir: &StateDir, dry: bool) -> Vec<String> {
     let mut tally = Tally::default();
     let mut lines = Vec::new();
     for path in old_backups(state_dir, clock::now()) {
@@ -121,9 +122,9 @@ fn said(label: &str, tally: &Tally) {
 }
 
 /// The steps, one line each. `dry` deletes nothing and lists what would go. Err is why it did not start.
-pub fn run(state_dir: &Path, dry: bool) -> Result<Vec<String>, String> {
+pub fn run(state_dir: &StateDir, dry: bool) -> Result<Vec<String>, String> {
     refuse_wide(state_dir)?;
-    if !paths::db(state_dir).is_file() {
+    if !state_dir.db().is_file() {
         return Ok(vec![
             "no switch was made here, so there are no old app's files".into(),
         ]);

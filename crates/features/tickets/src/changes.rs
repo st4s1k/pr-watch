@@ -1,10 +1,10 @@
 //! Settings › Claude Code changes your instructions: add, edit and remove one file, skill or text. Each change runs under
 //! one lock on the kept list (`instructions/list.json`, written whole), a text's words are its own `<name>.md` beside
 //! it, and each change is one line in the settings log, so Activity shows it.
-use std::path::Path;
 use std::sync::Mutex;
 
-use prw_core::{log, settings};
+use prw_core::log;
+use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::instructions::{expanded, folder, items, skills, text_path, KINDS};
@@ -19,8 +19,9 @@ fn text_of(asked: &Value, name: &str) -> String {
     asked[name].as_str().unwrap_or("").trim().to_string()
 }
 
-fn repos(state_dir: &Path) -> Vec<String> {
-    settings::watched(state_dir)
+fn repos(state_dir: &StateDir) -> Vec<String> {
+    state_dir
+        .watched()
         .into_iter()
         .map(|repo| repo.name)
         .collect()
@@ -28,7 +29,7 @@ fn repos(state_dir: &Path) -> Vec<String> {
 
 /// (where, value) as asked, or why not in Settings' words. `was`: the repo before an edit, kept though no longer watched.
 fn checked(
-    state_dir: &Path,
+    state_dir: &StateDir,
     (asked, kind): (&Value, &str),
     was: &str,
 ) -> Result<(String, String), String> {
@@ -58,7 +59,7 @@ fn checked(
 }
 
 /// A new text's file name: its first words, made unique ("use-assertj-never-hamcrest", then "-2").
-fn name_for(state_dir: &Path, text: &str, taken: &[String]) -> String {
+fn name_for(state_dir: &StateDir, text: &str, taken: &[String]) -> String {
     let words: Vec<&str> = text.split_whitespace().take(WORDS_IN_NAME).collect();
     let mut base = String::new();
     for c in words.join(" ").to_lowercase().chars() {
@@ -89,7 +90,7 @@ fn said(item: &Value) -> String {
     )
 }
 
-fn write_text(state_dir: &Path, name: &str, words: &str) -> Result<(), String> {
+fn write_text(state_dir: &StateDir, name: &str, words: &str) -> Result<(), String> {
     std::fs::write(
         text_path(state_dir, name),
         format!("{}\n", words.trim_end()),
@@ -99,7 +100,7 @@ fn write_text(state_dir: &Path, name: &str, words: &str) -> Result<(), String> {
 
 /// `how` on the kept list under the lock, the list written back, the line it returns in the settings log.
 fn change(
-    state_dir: &Path,
+    state_dir: &StateDir,
     how: impl FnOnce(&mut Vec<Value>) -> Result<String, String>,
 ) -> Result<(), String> {
     let _one = LOCK.lock().unwrap_or_else(|held| held.into_inner());
@@ -113,8 +114,7 @@ fn change(
     std::fs::write(&temp, format!("{text}\n"))
         .and_then(|()| std::fs::rename(&temp, &list))
         .map_err(|why| format!("your instructions are not saved: {why}"))?;
-    log::line_in(
-        state_dir,
+    state_dir.log_line(
         log::SETTINGS,
         &format!("config changed: your instructions: {line}"),
     );
@@ -128,7 +128,7 @@ fn position(kept: &[Value], asked: &Value) -> Result<usize, String> {
 }
 
 /// Add a file, a skill or a text ({"kind", "where", "value"}; a text's "value" is its words), at the list's end.
-pub fn add(state_dir: &Path, asked: &Value) -> Result<(), String> {
+pub fn add(state_dir: &StateDir, asked: &Value) -> Result<(), String> {
     let kind = text_of(asked, "kind");
     if !KINDS.contains(&kind.as_str()) {
         return Err(format!("No kind {kind}: {}", KINDS.join(", ")));
@@ -159,7 +159,7 @@ pub fn add(state_dir: &Path, asked: &Value) -> Result<(), String> {
 }
 
 /// Edit one ({"id", "where", "value"}): its kind stays, and a text's words go to its file.
-pub fn edit(state_dir: &Path, asked: &Value) -> Result<(), String> {
+pub fn edit(state_dir: &StateDir, asked: &Value) -> Result<(), String> {
     change(state_dir, |kept| {
         let at = position(kept, asked)?;
         let item = &mut kept[at];
@@ -178,7 +178,7 @@ pub fn edit(state_dir: &Path, asked: &Value) -> Result<(), String> {
 }
 
 /// × on one ({"id"}): it goes, and a text's file with it.
-pub fn remove(state_dir: &Path, asked: &Value) -> Result<(), String> {
+pub fn remove(state_dir: &StateDir, asked: &Value) -> Result<(), String> {
     change(state_dir, |kept| {
         let item = kept.remove(position(kept, asked)?);
         if item["kind"] == "text" {

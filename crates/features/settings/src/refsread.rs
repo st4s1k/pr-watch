@@ -6,8 +6,9 @@ use std::path::Path;
 
 use prw_core::action::Refs;
 use prw_core::git::{said, Git};
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{clock, keep, paths, store};
+use prw_core::{clock, keep, store};
 use serde_json::Value;
 
 use crate::refdocs;
@@ -48,7 +49,7 @@ fn read(path: &str, args: &[&str], also: &[i32]) -> Result<(i32, String), (u8, S
 }
 
 /// The folder, record and commit of one repo, with the note on stderr when it is due.
-fn reading(state_dir: &Path, key: &str) -> Result<(String, Value, String), (u8, String)> {
+fn reading(state_dir: &StateDir, key: &str) -> Result<(String, Value, String), (u8, String)> {
     let (path, name) = find(state_dir, key).map_err(fail)?;
     let (record, commit) = commit_read(state_dir, &path, &name).map_err(fail)?;
     if Kind::of(&record) == Kind::Docs {
@@ -100,7 +101,7 @@ fn told(syncing: bool, records: &[Value], now: i64) -> String {
 }
 
 /// `prw read refs <said>`; `json` for status and sync. The call is parsed in prw-core (`Refs`).
-pub fn run(state_dir: &Path, json: bool, said: Refs) -> Said {
+pub fn run(state_dir: &StateDir, json: bool, said: Refs) -> Said {
     match said {
         Refs::Sync | Refs::Status => {
             let (syncing, now) = (said == Refs::Sync, clock::now());
@@ -229,7 +230,7 @@ pub fn run(state_dir: &Path, json: bool, said: Refs) -> Said {
     }
 }
 
-fn grep(state_dir: &Path, args: &[&str]) -> Said {
+fn grep(state_dir: &StateDir, args: &[&str]) -> Said {
     let (mut args, paths) = match args.iter().position(|a| *a == "--") {
         Some(at) => (args[..at].to_vec(), args[at + 1..].to_vec()),
         None => (args.to_vec(), Vec::new()),
@@ -329,14 +330,14 @@ fn grep(state_dir: &Path, args: &[&str]) -> Said {
 }
 
 /// The session's reads (`PR_WATCH_BACKGROUND`) kept with `paths` of `repo`, each at the commit it was first read at.
-pub fn noted(state_dir: &Path, repo: &str, commit: &str, paths: &[String]) {
+pub fn noted(state_dir: &StateDir, repo: &str, commit: &str, paths: &[String]) {
     let Ok(session) = std::env::var("PR_WATCH_BACKGROUND") else {
         return;
     };
     if session.is_empty() || repo.is_empty() || paths.is_empty() {
         return;
     }
-    let Ok(mut conn) = store::open(&paths::db(state_dir)) else {
+    let Ok(mut conn) = store::open(&state_dir.db()) else {
         return;
     };
     let mut kept = reads_of(&conn, &session);
@@ -430,7 +431,7 @@ pub(crate) fn github_web_url(remote: &str) -> Option<String> {
     web_url(remote).filter(|url| url.starts_with("https://github.com/"))
 }
 
-fn permalink(state_dir: &Path, key: &str, target: &str, lines: Option<&str>) -> Said {
+fn permalink(state_dir: &StateDir, key: &str, target: &str, lines: Option<&str>) -> Said {
     let (path, record, commit) = reading(state_dir, key)?;
     if Kind::of(&record) == Kind::Docs {
         let who = record["name"].as_str().unwrap_or("");

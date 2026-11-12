@@ -5,9 +5,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::Git;
+use prw_core::home;
 use prw_core::jira::{adf, Jira};
+use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure, Reply};
-use prw_core::{home, settings};
 
 use crate::{failure, filing, open, xml};
 
@@ -44,7 +45,7 @@ fn write(file: &Path, text: &str) -> Result<(), Failure> {
     fs::write(file, text).map_err(|why| usage(format!("{}: {why}", file.display())))
 }
 
-pub fn fetch(state_dir: &Path, key: &str, file: Option<&str>) -> Reply {
+pub fn fetch(state_dir: &StateDir, key: &str, file: Option<&str>) -> Reply {
     let text = xml_of(&open(state_dir)?, key)?;
     match file {
         Some(file) => {
@@ -56,7 +57,7 @@ pub fn fetch(state_dir: &Path, key: &str, file: Option<&str>) -> Reply {
 }
 
 /// `<KEY> <type> -> <ROOT> (parent <P> is <type>)`: a sub-task's root is its story, any other issue is its own.
-pub fn root(state_dir: &Path, keys: &[&str]) -> Reply {
+pub fn root(state_dir: &StateDir, keys: &[&str]) -> Reply {
     let jira = open(state_dir)?;
     let mut out = String::new();
     for key in keys {
@@ -75,8 +76,8 @@ pub fn root(state_dir: &Path, keys: &[&str]) -> Reply {
     Ok(out)
 }
 
-pub fn tickets_dir(state_dir: &Path) -> Result<PathBuf, Failure> {
-    let dir = settings::setting(state_dir, "tickets_dir");
+pub fn tickets_dir(state_dir: &StateDir) -> Result<PathBuf, Failure> {
+    let dir = state_dir.setting("tickets_dir");
     let dir = dir.as_str().unwrap_or("").trim();
     if dir.is_empty() {
         return Err(usage(
@@ -113,7 +114,7 @@ fn service_of(named: Option<&str>, root: &str, key: &str) -> Result<String, Fail
 /// A ticket, its parent and its subtasks into `<tickets_dir>/<service>/<EPIC>/<ROOT>/`. A service on the team's list is
 /// ours; any other is ours when the story's own Team is our team (the epic's never decides); the rest goes under
 /// `_external/<service>/`. The story folder that exists is reused, and a line on stderr says why it is under `_external/`.
-pub fn sync(state_dir: &Path, key: &str, service: Option<&str>) -> Reply {
+pub fn sync(state_dir: &StateDir, key: &str, service: Option<&str>) -> Reply {
     let tickets = tickets_dir(state_dir)?;
     let jira = open(state_dir)?;
     let mut fetched: HashMap<String, String> = HashMap::new();
@@ -142,11 +143,12 @@ pub fn sync(state_dir: &Path, key: &str, service: Option<&str>) -> Reply {
     }
     let service = service_of(service, &root, key)?;
     let root_xml = get(&root)?;
-    let listed: Vec<String> = settings::watched(state_dir)
+    let listed: Vec<String> = state_dir
+        .watched()
         .iter()
         .map(|repo| repo.repo.rsplit('/').next().unwrap_or("").to_string())
         .collect();
-    let our_team = settings::setting(state_dir, "jira_team");
+    let our_team = state_dir.setting("jira_team");
     let our_team = our_team.as_str().unwrap_or("");
     let team = xml::team(&root_xml);
     let ours = filing::is_ours(&listed, &service, &team, our_team);
@@ -210,7 +212,7 @@ fn clip(text: &str, most: usize) -> String {
 }
 
 /// The description and comments of each issue, through the REST API.
-pub fn text(state_dir: &Path, keys: &[&str]) -> Reply {
+pub fn text(state_dir: &StateDir, keys: &[&str]) -> Reply {
     let jira = open(state_dir)?;
     let mut out = String::new();
     for key in keys {

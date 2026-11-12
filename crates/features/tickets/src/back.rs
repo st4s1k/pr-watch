@@ -4,9 +4,9 @@
 //! status comment) never count. A comment not told because the session did not take it is told at the next check.
 use prw_core::jira::{adf, Jira};
 use prw_core::keep;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::Value;
-use std::path::Path;
 
 use crate::ticket::Ticket;
 use crate::{read, work};
@@ -42,7 +42,12 @@ fn told(key: &str, comments: &[&Value]) -> String {
     )
 }
 
-pub fn follow(state_dir: &Path, conn: &mut Connection, jira: &Jira, data: &Value) -> Vec<String> {
+pub fn follow(
+    state_dir: &StateDir,
+    conn: &mut Connection,
+    jira: &Jira,
+    data: &Value,
+) -> Vec<String> {
     let me = data["me"].as_str().unwrap_or("");
     let mut lines = Vec::new();
     for (key, ticket) in Ticket::with_steps(conn, &read::all(data)) {

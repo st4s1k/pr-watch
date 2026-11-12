@@ -8,11 +8,11 @@
 //! kind (the last 7 days') stay under the limit. With the resume row on, the week budget works the other way: the
 //! passes stop at the line and go on once PR Watch's use is under the line less the gap; no pass cost is counted.
 //! Needs the read on, a reading, and the units a % costs learned; until then nothing is held.
-use std::path::Path;
 
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
-use prw_core::{clock, notify, settings};
+use prw_core::{clock, notify};
 use serde_json::json;
 
 use crate::limits::{self, Limits};
@@ -84,7 +84,7 @@ pub fn owed_units(passes: &Passes, rows: &Rows) -> f64 {
 
 fn periods(
     conn: &mut Connection,
-    state_dir: &Path,
+    state_dir: &StateDir,
     now: i64,
     kind: &str,
     passes: &Passes,
@@ -167,7 +167,7 @@ fn budget_hold(
 
 fn decide(
     conn: &mut Connection,
-    state_dir: &Path,
+    state_dir: &StateDir,
     kind: &str,
     now: i64,
     passes: &Passes,
@@ -175,7 +175,7 @@ fn decide(
     if !reading::on(state_dir) {
         return Ok(None);
     }
-    let limits = limits::settings(&settings::setting(state_dir, "usage"));
+    let limits = limits::settings(&state_dir.setting("usage"));
     let Some([week, window]) = periods(conn, state_dir, now, kind, passes)? else {
         return Ok(None);
     };
@@ -211,7 +211,7 @@ fn decide(
 /// The limit that holds a pass of `kind` now, or None. Keeps the answer for the tab, and tells the person once a day.
 pub fn check(
     conn: &mut Connection,
-    state_dir: &Path,
+    state_dir: &StateDir,
     kind: &str,
     now: i64,
     passes: &[Pass],
@@ -237,13 +237,13 @@ pub fn check(
 }
 
 /// One notification a day: PR Watch waits, for which limit and until about when.
-fn tell(conn: &mut Connection, state_dir: &Path, held: &Held, now: i64) -> Result<(), Failure> {
+fn tell(conn: &mut Connection, state_dir: &StateDir, held: &Held, now: i64) -> Result<(), Failure> {
     let day = clock::day(now);
     if store::get(conn, TOLD, "day")? == json!(day) {
         return Ok(());
     }
     store::put(conn, TOLD, "day", &json!(day))?;
-    if settings::notifications_on(state_dir) {
+    if state_dir.notifications_on() {
         notify::send("PR Watch", &words::waits_told(held, now), "");
     }
     Ok(())

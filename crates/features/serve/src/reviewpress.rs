@@ -1,13 +1,13 @@
 //! The review queue's presses on the page (`POST /api/action`): Review now, Stop, Close, Pause, Resume, the busy
 //! question's answer, your own order, how many passes run at once, and Move to Quiet and Back to Your turn. They answer `{"ok", "message"}` and what else
 //! the page reads (`busy`, `ask`); 400 when the press did not do it, but for the question a raise asks. Every answer carries the state in `status`, a refused one too.
-use std::path::Path;
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use prw_core::action::ReviewButton;
-use prw_core::{clock, settings};
+use prw_core::clock;
+use prw_core::statedir::StateDir;
 use prw_pr::engine::Ctx;
 use prw_reviews::press::{self, Said};
 use serde_json::json;
@@ -35,16 +35,16 @@ pub async fn button(app: &App, button: ReviewButton<'_>) -> Response {
 }
 
 /// Run one press of the review queue with the state's context.
-fn pressed(app: &App, press: impl FnOnce(&mut Ctx, &Path) -> Said) -> Said {
+fn pressed(app: &App, press: impl FnOnce(&mut Ctx, &StateDir) -> Said) -> Said {
     let shared = &app.shared;
     shared.with_db(|conn| {
         let mut ctx = Ctx {
             conn,
             reg: &shared.registry,
             now: clock::now(),
-            auto_push: settings::auto_push(&shared.state_dir),
-            auto_fix: settings::auto_fix(&shared.state_dir),
-            auto_merge: settings::auto_merge(&shared.state_dir),
+            auto_push: shared.state_dir.auto_push(),
+            auto_fix: shared.state_dir.auto_fix(),
+            auto_merge: shared.state_dir.auto_merge(),
         };
         press(&mut ctx, &shared.state_dir)
     })

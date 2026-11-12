@@ -4,7 +4,8 @@ use axum::extract::State;
 use axum::response::Response;
 use axum::routing::get;
 use axum::Router;
-use prw_core::{clock, paths, store};
+use prw_core::statedir::StateDir;
+use prw_core::{clock, store};
 use serde_json::{json, Value};
 
 use crate::look::Pages;
@@ -15,8 +16,8 @@ pub fn routes() -> Router<Pages> {
     Router::new().route("/settings/usage/numbers", get(numbers))
 }
 
-fn answer(state_dir: &std::path::Path) -> Result<Value, String> {
-    let mut conn = store::open(&paths::db(state_dir))?;
+fn answer(state_dir: &StateDir) -> Result<Value, String> {
+    let mut conn = store::open(&state_dir.db())?;
     let passes = prw_sessions::usage::passes(&conn).map_err(|why| why.line)?;
     prw_usage::answer::answer(&mut conn, state_dir, clock::now(), &passes).map_err(|why| why.line)
 }

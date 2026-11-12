@@ -6,6 +6,7 @@
 //! check. A teammate's PR you moved to Quiet by hand (Held) never reminds. A stay long past its hour is let go, so a state kept for months does not speak. No timer: the stamps are the
 //! clock.
 use prw_core::door;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{clock, keep, log, notify, settings};
@@ -28,8 +29,8 @@ const WAITS: [(&str, &[&str]); 3] = [
 
 /// The hours a state waits before it reminds: the setting, a value that is no number the default, one out of range
 /// the nearest end.
-pub fn hours(state_dir: &std::path::Path) -> i64 {
-    settings::setting(state_dir, "tickets")["remind_hours"]
+pub fn hours(state_dir: &StateDir) -> i64 {
+    state_dir.setting("tickets")["remind_hours"]
         .as_f64()
         .map_or(DEFAULT_HOURS, |given| {
             (given as i64).clamp(HOURS.0, HOURS.1)
@@ -66,23 +67,15 @@ pub fn said(conn: &Connection, tbl: &str, key: &str, since: i64) -> String {
     }
 }
 
-fn allowed(state_dir: &std::path::Path, now: i64) -> bool {
-    settings::notifications_on(state_dir)
-        && settings::within(
-            settings::working_hours(state_dir),
-            clock::local_minutes(now),
-        )
+fn allowed(state_dir: &StateDir, now: i64) -> bool {
+    state_dir.notifications_on()
+        && settings::within(state_dir.working_hours(), clock::local_minutes(now))
 }
 
 /// The check's turn: each waiting state whose reminder is due is told once. Returns one line each.
-pub fn run(
-    state_dir: &std::path::Path,
-    reg: &Registry,
-    conn: &mut Connection,
-    now: i64,
-) -> Vec<String> {
+pub fn run(state_dir: &StateDir, reg: &Registry, conn: &mut Connection, now: i64) -> Vec<String> {
     let after = hours(state_dir);
-    let title = settings::setting(state_dir, "title");
+    let title = state_dir.setting("title");
     let title = title
         .as_str()
         .filter(|title| !title.is_empty())
@@ -96,7 +89,7 @@ pub fn run(
             || (one.tbl == "pr"
                 && prw_pr::autofix::waits_on(
                     conn,
-                    settings::auto_fix(state_dir),
+                    state_dir.auto_fix(),
                     (&one.key, &one.state, clock::parse(&one.since).unwrap_or(0)),
                 )
                 .is_some());

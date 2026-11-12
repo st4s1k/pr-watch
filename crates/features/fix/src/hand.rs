@@ -1,11 +1,11 @@
 //! A change the ticket's session hands the PR's fix session (`prw change`); the fix session closes it with `prw settled`.
 //! The change is an item of the PR; the merge waits for it.
 use prw_core::prkey::PrKey;
-use std::path::Path;
+use prw_core::statedir::StateDir;
 
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
-use prw_core::{checkouts, clock, keep, lent};
+use prw_core::{clock, keep, lent};
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{self, PrItem, DETAIL, OPEN_FINDING};
@@ -22,7 +22,7 @@ pub(crate) const RIDES: &str = "rides";
 /// `--finding` names an open finding the change is the fix of; it is done when the change is.
 pub fn change(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     pr_key: &PrKey,
     (what, why, finding): (&str, Option<&str>, Option<&str>),
 ) -> Result<String, Failure> {
@@ -98,7 +98,7 @@ pub fn change(
 
 /// What the open changes of the PR lend its sessions (`prw_core::lent`): a rebase or a cherry-pick they name, in the PR's
 /// worktree. A done or replaced change lends nothing.
-pub(crate) fn lend(ctx: &Ctx, state_dir: &Path, pr: &PrKey) -> Result<(), Failure> {
+pub(crate) fn lend(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(), Failure> {
     let key = pr.to_string();
     let mut commands: Vec<Vec<String>> = Vec::new();
     for row in items::list(ctx, &key)?
@@ -113,15 +113,11 @@ pub(crate) fn lend(ctx: &Ctx, state_dir: &Path, pr: &PrKey) -> Result<(), Failur
             }
         }
     }
-    lent::set(
-        state_dir,
-        &key,
-        &checkouts::worktree(state_dir, pr),
-        &commands,
-    )
-    .map_err(|why| {
-        refused(format!(
-            "{key}: the lending of the commands could not be saved ({why})"
-        ))
-    })
+    state_dir
+        .lent_set(&key, &state_dir.pr_worktree(pr), &commands)
+        .map_err(|why| {
+            refused(format!(
+                "{key}: the lending of the commands could not be saved ({why})"
+            ))
+        })
 }

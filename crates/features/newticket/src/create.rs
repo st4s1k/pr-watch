@@ -3,11 +3,10 @@
 //! links, and the chat says "<KEY> created" and ends with its draft. Update changes an existing ticket's summary and
 //! description after reading it again: a ticket someone changed since it was read is shown again, never overwritten
 //! unseen. Both answer (status, {ok, message, ...}); a Jira that refuses or fails leaves the draft as it is.
-use std::path::Path;
 
 use prw_core::chat::{Chat, NEW_TICKET};
 use prw_core::jira::{adf, Fail, Jira};
-use prw_core::session::client;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_errors::Report;
 use prw_sessions::record;
@@ -27,7 +26,7 @@ fn answer(status: u16, message: &str, more: Value) -> (u16, Value) {
 
 /// The draft stays. A Jira that did not accept the content says what it found wrong, and that is yours to fix in the
 /// chat; a refusal or a failure of Jira's own gives Errors the status and the key only.
-fn failed(state_dir: &Path, fail: &Fail, what: &str) -> (u16, Value) {
+fn failed(state_dir: &StateDir, fail: &Fail, what: &str) -> (u16, Value) {
     match fail {
         Fail::Failed {
             status: Some(code),
@@ -127,7 +126,7 @@ fn release(conn: &mut Connection, chat: &str) {
 }
 
 fn finish(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     chat: &str,
     (line, link): (&str, &str),
@@ -164,7 +163,7 @@ fn told(key: &str, ask: &Value, yours: bool) -> String {
 
 /// The ticket the asking session is told about: the ask of that chat is created, and its session hears the key.
 /// `yours`: the new ticket is assigned to you.
-fn asked_for(state_dir: &Path, conn: &mut Connection, chat: &str, (key, yours): (&str, bool)) {
+fn asked_for(state_dir: &StateDir, conn: &mut Connection, chat: &str, (key, yours): (&str, bool)) {
     let Some(ask) = prw_tickets::asks::all(conn)
         .into_iter()
         .find(|one| one["chat"] == chat && one["state"] == "chat")
@@ -182,7 +181,10 @@ fn asked_for(state_dir: &Path, conn: &mut Connection, chat: &str, (key, yours): 
         .filter(|one| one.state != "ended")
         .map(|one| one.host);
     if let Some(host) = host {
-        if client::send(state_dir, &host, &told(key, &ask, yours)).is_ok() {
+        if state_dir
+            .send_to_session(&host, &told(key, &ask, yours))
+            .is_ok()
+        {
             prw_tickets::asks::edit(conn, id, &[], |one| one["told"] = json!(true));
         }
     }
@@ -190,7 +192,7 @@ fn asked_for(state_dir: &Path, conn: &mut Connection, chat: &str, (key, yours): 
 
 /// Create the ticket of the chat's draft, one press at a time.
 pub fn create(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     chat: &str,
     (anyway, version): (bool, Option<i64>),
@@ -265,7 +267,7 @@ pub fn create(
 
 /// The one create: the project's screen, the sibling, the draft's own values, then one POST. The key it made, and whether
 /// the ticket is assigned to you.
-fn send(state_dir: &Path, jira: &Jira, found: &Value) -> Result<(String, bool), (u16, Value)> {
+fn send(state_dir: &StateDir, jira: &Jira, found: &Value) -> Result<(String, bool), (u16, Value)> {
     let said = |why: String| answer(409, &why, json!({}));
     let given = &found["fields"];
     let project = given["project"].as_str().unwrap_or("");
@@ -318,7 +320,7 @@ fn send(state_dir: &Path, jira: &Jira, found: &Value) -> Result<(String, bool), 
 /// Change the ticket of the chat's edit draft: its summary and, when the draft has a body, its description. The ticket is
 /// read again first; one changed since it was read goes back to you with its new before.
 pub fn update(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     chat: &str,
     version: Option<i64>,

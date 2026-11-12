@@ -1,7 +1,7 @@
 //! The sessions as people and the page read them: the live hosts with what their records say, and the Sessions sheet
 //! (every session prw started, live or ended, and any host no record knows).
 use prw_core::clock;
-use prw_core::session::client;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
@@ -42,9 +42,9 @@ fn merge(host: &mut Value, record: &Record) {
 }
 
 /// The live hosts, each with the state and the live line of its record.
-pub fn live(state_dir: &std::path::Path, conn: &Connection) -> Result<Vec<Value>, String> {
+pub fn live(state_dir: &StateDir, conn: &Connection) -> Result<Vec<Value>, String> {
     let records = record::live(conn)?;
-    let mut hosts = client::list(state_dir);
+    let mut hosts = state_dir.list_sessions();
     for host in &mut hosts {
         if let Some(record) = records.iter().find(|record| host["id"] == record.host) {
             merge(host, record);
@@ -54,7 +54,7 @@ pub fn live(state_dir: &std::path::Path, conn: &Connection) -> Result<Vec<Value>
 }
 
 /// The Sessions button's count: `{"live": the sessions prw holds now, "rogue": the hosts no record knows}`.
-pub fn badge(state_dir: &std::path::Path, conn: &Connection) -> Result<Value, String> {
+pub fn badge(state_dir: &StateDir, conn: &Connection) -> Result<Value, String> {
     let sheet = sheet(state_dir, conn)?;
     let rogue = sheet.iter().filter(|one| one["rogue"] == true).count();
     let live = sheet
@@ -65,8 +65,8 @@ pub fn badge(state_dir: &std::path::Path, conn: &Connection) -> Result<Value, St
 }
 
 /// Every session prw started, newest first, and the hosts no live record knows (rogue: nothing owns them).
-pub fn sheet(state_dir: &std::path::Path, conn: &Connection) -> Result<Vec<Value>, String> {
-    let hosts = client::list(state_dir);
+pub fn sheet(state_dir: &StateDir, conn: &Connection) -> Result<Vec<Value>, String> {
+    let hosts = state_dir.list_sessions();
     let records = record::all(conn)?;
     let mut sheet: Vec<Value> = records
         .iter()

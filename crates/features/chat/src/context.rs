@@ -1,9 +1,8 @@
 //! What a chat's session is told when it starts: what the chat is for, its id, and how it works. The words it may run
 //! are the guard's table for the kind (its prompt ends with them); nothing here names a command twice.
-use std::path::Path;
 
 use prw_core::chat::{Chat, NEW_TICKET, TICKET};
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 
 const NEW_TICKET_TEXT: &str = "Your user wants a Jira ticket drafted in chat {id}. You only draft: never create or edit a ticket yourself. \
 PR Watch creates or edits it only when your user presses Create in Jira… after the preview. Write the ticket with the \
@@ -26,14 +25,16 @@ of its subtasks that your user applies with Update. A text your user will paste 
 Such a text is a Jira comment, a message to a colleague or a query. Write every message to the prw-writing-std skill.\n{extra}";
 
 /// The first message of the chat's session.
-pub fn text(state_dir: &Path, chat: &Chat, extra: &str) -> String {
-    let repos = settings::watched(state_dir)
+pub fn text(state_dir: &StateDir, chat: &Chat, extra: &str) -> String {
+    let repos = state_dir
+        .watched()
         .into_iter()
         .map(|repo| repo.name)
         .collect::<Vec<_>>()
         .join(", ");
     let value = |key: &str| {
-        settings::setting(state_dir, key)
+        state_dir
+            .setting(key)
             .as_str()
             .filter(|text| !text.is_empty())
             .unwrap_or("none")

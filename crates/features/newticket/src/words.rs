@@ -2,11 +2,11 @@
 //! chat's session builds its draft, the only way it does. `set` and `body` keep ONE Changed line per call, with Undo;
 //! `show` posts the draft card; `needs` prints the fields Jira requires that nothing fills, each with its allowed
 //! values. The Ticket chat gets only `edit` of its own ticket and its subtasks, then `body` and `set summary=`.
-use std::path::Path;
 
 use prw_core::action::{DraftWord, Parsed, TicketDraft};
 use prw_core::chat::{Chat, ENDED, NEW_TICKET, TICKET};
 use prw_core::jira::{adf, Jira};
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
 use serde_json::{json, Value};
@@ -16,7 +16,7 @@ use crate::{draft, plan};
 /// The most a body may be, in bytes.
 const MAX_BODY: usize = 1 << 20;
 
-fn jira(state_dir: &Path) -> Result<Jira, Failure> {
+fn jira(state_dir: &StateDir) -> Result<Jira, Failure> {
     Jira::open(state_dir).map_err(|fail| usage(plan::failed(fail)))
 }
 
@@ -56,7 +56,7 @@ fn body_of(text: &str) -> Result<String, Failure> {
     Ok(text.chars().take(MAX_BODY).collect())
 }
 
-fn show(state_dir: &Path, conn: &mut Connection, chat: &Chat, now: i64) -> String {
+fn show(state_dir: &StateDir, conn: &mut Connection, chat: &Chat, now: i64) -> String {
     let (found, _) = draft::update(conn, &chat.id, |_| ()).unwrap_or_default();
     let plan = jira(state_dir)
         .ok()
@@ -94,7 +94,7 @@ fn show(state_dir: &Path, conn: &mut Connection, chat: &Chat, now: i64) -> Strin
     format!("kept draft #{n}\n")
 }
 
-fn needs(state_dir: &Path, found: &Value) -> Result<String, Failure> {
+fn needs(state_dir: &StateDir, found: &Value) -> Result<String, Failure> {
     let given = &found["fields"];
     let project = given["project"].as_str().unwrap_or("");
     if project.is_empty() {
@@ -132,7 +132,7 @@ fn needs(state_dir: &Path, found: &Value) -> Result<String, Failure> {
 
 /// The draft becomes a change of ticket `key`, read as it is now.
 fn edit(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     chat: &Chat,
     key: &str,
@@ -180,7 +180,7 @@ fn own_tickets(conn: &Connection, chat: &Chat) -> Vec<String> {
 /// said first. The chat and its session are checked next, then a Ticket chat is asked about the word, and only then
 /// is a word in a wrong shape said.
 pub fn run(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     said: Parsed<TicketDraft>,
     me: &str,

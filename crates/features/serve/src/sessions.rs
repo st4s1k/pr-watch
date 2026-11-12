@@ -8,7 +8,6 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use prw_core::session::client;
 use prw_sessions::pulse::Pulse;
 use prw_sessions::{end, page, view};
 use serde_json::json;
@@ -65,7 +64,7 @@ pub async fn end_rogue(app: &App, id: &str) -> Response {
             StatusCode::CONFLICT,
             "A session of PR Watch is not ended here.",
         ),
-        Some(_) => match client::end(&app.shared.state_dir, id) {
+        Some(_) => match app.shared.state_dir.end_session(id) {
             Ok(()) => Json(json!({"ok": true})).into_response(),
             Err(why) => failed(StatusCode::INTERNAL_SERVER_ERROR, &why),
         },

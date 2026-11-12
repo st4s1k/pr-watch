@@ -2,6 +2,7 @@
 //! subtasks, oldest first, each with the link to it and the body in Jira's own format. Read only; a Jira that does not
 //! answer is said in the part, not in Errors.
 use prw_core::jira::Jira;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
@@ -34,7 +35,7 @@ fn valid(key: &str) -> bool {
 
 /// (status, answer) of GET /api/tickets/comments?key=: {"ok": true, "rows"}, each {"key", "id", "who", "when", "body",
 /// "url"} (a reply also "parent", the id it replies to); {"ok": false, "message"} when Jira cannot be read; 400 for no Jira key.
-pub fn listed(state_dir: &std::path::Path, conn: &Connection, key: &str) -> (u16, Value) {
+pub fn listed(state_dir: &StateDir, conn: &Connection, key: &str) -> (u16, Value) {
     if !valid(key) {
         return (
             400,

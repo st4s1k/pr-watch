@@ -1,7 +1,7 @@
 //! The drafts a question names: a `jira-comment-*.md`, or any `.md` in the ticket's folder, listed under the question
 //! by its file name, never by its path (the files sit in a folder owned by the sessions' user: a path alone reaches
 //! nobody). The text of one is `draft.rs`'s.
-use std::path::Path;
+use prw_core::statedir::StateDir;
 
 use serde_json::{json, Value};
 
@@ -17,7 +17,7 @@ fn comment(name: &str) -> bool {
 
 /// The drafts of ticket `key`, read from its folder under the state folder.
 pub struct Drafts<'a> {
-    pub state_dir: &'a Path,
+    pub state_dir: &'a StateDir,
     pub key: &'a str,
 }
 

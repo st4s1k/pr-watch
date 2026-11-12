@@ -1,12 +1,12 @@
 //! What a short pass leaves on GitHub: one comment on the PR, and the one it left before gone. Nothing is posted unless
 //! gh posts as you.
-use std::path::Path;
 
 use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
+use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
@@ -17,7 +17,7 @@ use crate::{pass, short};
 const COMMENT: &str = "short-comment";
 
 /// Where a short session writes its file (the session's own folder).
-pub fn file_of(state_dir: &Path, session: &str, name: &str) -> std::path::PathBuf {
+pub fn file_of(state_dir: &StateDir, session: &str, name: &str) -> std::path::PathBuf {
     state_dir.join("jobs").join(session).join(name)
 }
 
@@ -35,7 +35,7 @@ pub fn running(ctx: &Ctx, kind: &short::Kind, key: &str) -> Result<(), Failure> 
 /// `body` is posted as a comment of the PR; the comment this kind left before is deleted after. Returns a line.
 pub fn replace(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     (repo, pr): (&Repo, &PrKey),
     (kind, body): (&short::Kind, &str),
 ) -> Result<String, Failure> {
@@ -70,7 +70,12 @@ pub fn replace(
 
 /// The short pass has said its end word (or nothing to post): it is over at once. Its pass is Ended (a short pass keeps no run), its
 /// worker is free, no head is marked read and its session stays as it is.
-pub fn finish(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Result<(), Failure> {
+pub fn finish(
+    ctx: &mut Ctx,
+    state_dir: &StateDir,
+    key: &str,
+    session: &str,
+) -> Result<(), Failure> {
     if pass::state(ctx, key)?.as_deref() != Some("running") {
         return Ok(());
     }

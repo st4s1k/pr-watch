@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 
 use prw_core::jira::{Fail, Jira, Worklog, Wrote};
 use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{keep, log};
 use prw_errors::Report;
@@ -185,7 +186,7 @@ fn keep_mark(
 /// the move to Pending asks). A failure is one line in Errors and the mark stays, so the next try posts the time.
 pub fn log_with(
     conn: &mut Connection,
-    state_dir: &std::path::Path,
+    state_dir: &StateDir,
     jira: &Jira,
     session: &Record,
     only: Option<&str>,
@@ -234,12 +235,7 @@ pub fn log_with(
 }
 
 /// `log_with`, opening Jira: a session of an install with no Jira login logs nothing.
-pub fn log(
-    conn: &mut Connection,
-    state_dir: &std::path::Path,
-    session: &Record,
-    only: Option<&str>,
-) {
+pub fn log(conn: &mut Connection, state_dir: &StateDir, session: &Record, only: Option<&str>) {
     if tickets_of(conn, session).is_empty() {
         return;
     }
@@ -249,7 +245,7 @@ pub fn log(
 }
 
 /// The live sessions that work on `key` log their time so far on it: before the move to Pending, whose time Jira asks for.
-pub fn log_live(conn: &mut Connection, state_dir: &std::path::Path, jira: &Jira, key: &str) {
+pub fn log_live(conn: &mut Connection, state_dir: &StateDir, jira: &Jira, key: &str) {
     for session in record::live(conn).unwrap_or_default() {
         if tickets_of(conn, &session).iter().any(|one| one == key) {
             log_with(conn, state_dir, jira, &session, Some(key));

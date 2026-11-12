@@ -1,10 +1,10 @@
 //! The check's four steps, kept whole in pr-watch.db as the check goes: the order it runs them in, each with its state,
 //! seconds, summary and lines, the check before as `last`, and each PR's line of what changed. The header's status
 //! opens them (DECISIONS "The header's status opens the check's steps").
-use std::path::Path;
 
 use prw_core::power::CHECK as KEY;
-use prw_core::{clock, keep, paths, store};
+use prw_core::statedir::StateDir;
+use prw_core::{clock, keep, store};
 use prw_pr::check::{Progress, Report};
 use serde_json::{json, Value};
 
@@ -33,8 +33,8 @@ fn settle(round: &mut Value, now: i64) {
 }
 
 /// The steps of this check and the check before, `{}` before the first check.
-pub fn shown(state_dir: &Path) -> Value {
-    let mut round: Value = store::open(&paths::db(state_dir))
+pub fn shown(state_dir: &StateDir) -> Value {
+    let mut round: Value = store::open(&state_dir.db())
         .ok()
         .and_then(|conn| keep::serve_get(&conn, KEY).ok().flatten())
         .and_then(|text| serde_json::from_str(&text).ok())
@@ -47,8 +47,8 @@ pub fn shown(state_dir: &Path) -> Value {
     round
 }
 
-fn save(state_dir: &Path, round: &Value) {
-    if let Ok(mut conn) = store::open(&paths::db(state_dir)) {
+fn save(state_dir: &StateDir, round: &Value) {
+    if let Ok(mut conn) = store::open(&state_dir.db()) {
         let _ = keep::serve_put(&mut conn, KEY, &round.to_string());
     }
 }
@@ -75,7 +75,7 @@ pub fn took(from: i64, to: i64) -> f64 {
 }
 
 /// A check starts: GitHub runs, the others wait; the check before is kept as `last`.
-pub fn begin(state_dir: &Path, at: i64) {
+pub fn begin(state_dir: &StateDir, at: i64) {
     let mut old = shown(state_dir);
     if let Some(round) = old.as_object_mut() {
         round.remove("last");
@@ -131,7 +131,7 @@ fn advance(round: &mut Value, ended: (&str, &str, Vec<Value>, Value), next: Opti
 }
 
 /// A step of the running check ended: it takes its seconds now, the next one starts.
-pub fn progressed(state_dir: &Path, progress: Progress) {
+pub fn progressed(state_dir: &StateDir, progress: Progress) {
     let mut round = shown(state_dir);
     if round["steps"].is_null() {
         return;
@@ -180,7 +180,7 @@ pub fn progressed(state_dir: &Path, progress: Progress) {
 }
 
 /// The check read and settled; the Jira step and the check end.
-pub fn finish(state_dir: &Path, report: &Report, events: &[Event], ended: i64) {
+pub fn finish(state_dir: &StateDir, report: &Report, events: &[Event], ended: i64) {
     let mut round = shown(state_dir);
     let jira = &report.jira;
     let lines = jira
@@ -199,7 +199,7 @@ pub fn finish(state_dir: &Path, report: &Report, events: &[Event], ended: i64) {
 }
 
 /// The check could not run or end: the running step failed with `why`.
-pub fn failed(state_dir: &Path, why: &str, ended: i64) {
+pub fn failed(state_dir: &StateDir, why: &str, ended: i64) {
     let mut round = shown(state_dir);
     for one in round["steps"].as_array_mut().into_iter().flatten() {
         if one["state"] == "running" {
@@ -225,7 +225,8 @@ mod tests {
 
     #[test]
     fn a_check_the_loop_began_runs_for_the_power_until_the_loop_ends_it() {
-        let dir = std::env::temp_dir().join(format!("prw-steps-{}", std::process::id()));
+        let dir =
+            StateDir::new(std::env::temp_dir().join(format!("prw-steps-{}", std::process::id())));
         let began = clock::parse("2026-10-30T08:00:00Z").unwrap();
         begin(&dir, began);
         assert!(Power::of(&dir).checking(began + 60));

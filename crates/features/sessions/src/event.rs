@@ -1,9 +1,9 @@
 //! What a session's hooks tell: `prw event <session> stop|approval|idle|end|tool`, the hook's JSON on stdin. The
 //! session's latest event and its state are kept in pr-watch.db; prw serve sees the db change and takes it at once.
 //! Nothing here guesses from the session's screen.
-use std::path::Path;
 
-use prw_core::{clock, paths, store};
+use prw_core::statedir::StateDir;
+use prw_core::{clock, store};
 use serde_json::Value;
 
 use crate::images::Images;
@@ -43,7 +43,7 @@ fn tool_line(hook: &Value) -> String {
 }
 
 /// Applies one event of the session `id`; `input` is the hook's JSON (empty or not JSON: no more than the word).
-pub fn apply(state_dir: &Path, id: &str, word: &str, input: &str) -> Result<String, String> {
+pub fn apply(state_dir: &StateDir, id: &str, word: &str, input: &str) -> Result<String, String> {
     if ![
         "stop", "approval", "idle", "end", "tool", "status", "prompt",
     ]
@@ -54,7 +54,7 @@ pub fn apply(state_dir: &Path, id: &str, word: &str, input: &str) -> Result<Stri
         ));
     }
     let hook: Value = serde_json::from_str(input).unwrap_or_default();
-    let mut conn = store::open(&paths::db(state_dir))?;
+    let mut conn = store::open(&state_dir.db())?;
     let session = record::get(&conn, id)?.ok_or_else(|| format!("no session {id} is kept"))?;
     // the status line and the prompt hook only print the ticket's PRs' state: the session's record stays as it is
     match word {
@@ -125,7 +125,7 @@ pub fn apply(state_dir: &Path, id: &str, word: &str, input: &str) -> Result<Stri
 /// then it is Stopped (ended) for the maintainer.
 fn ended(
     conn: &mut store::Connection,
-    state_dir: &Path,
+    state_dir: &StateDir,
     session: &Record,
     at: i64,
 ) -> Result<(), String> {

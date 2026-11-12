@@ -6,7 +6,7 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, log};
 use prw_pr::engine::Ctx;
@@ -98,8 +98,8 @@ fn append(file: &Path, lines: &[String]) {
 
 /// The new log's first lines: each "withdrawn by the author" note of the tickets folder, with its PR when it names one.
 fn seed(file: &Path) {
-    let state = file.parent().unwrap_or(Path::new(""));
-    let tickets = settings::setting(state, "tickets_dir");
+    let state = StateDir::from(file.parent().unwrap_or(Path::new("")));
+    let tickets = state.setting("tickets_dir");
     let tickets = prw_settings::file::expand(tickets.as_str().unwrap_or(""));
     let mut lines = Vec::new();
     for notes in work_files(&tickets, SEED_DEPTH) {

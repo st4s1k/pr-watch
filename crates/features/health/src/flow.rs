@@ -1,10 +1,10 @@
 //! The flow rule `late`, read from the move log: a key whose last move put it in a state that has a limit, and that
 //! stayed there past the limit, within the day. (A refused move did not happen.)
 use std::collections::HashMap;
-use std::path::Path;
 
+use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
-use prw_core::{clock, door, paths, settings, store};
+use prw_core::{clock, door, store};
 
 use crate::{since_words, Problem};
 
@@ -60,8 +60,8 @@ fn spent(minutes: i64) -> String {
     }
 }
 
-pub fn late(state_dir: &Path, registry: &Registry) -> Vec<Problem> {
-    let Ok(conn) = store::open(&paths::db(state_dir)) else {
+pub fn late(state_dir: &StateDir, registry: &Registry) -> Vec<Problem> {
+    let Ok(conn) = store::open(&state_dir.db()) else {
         return Vec::new();
     };
     let now = clock::now();
@@ -71,7 +71,7 @@ pub fn late(state_dir: &Path, registry: &Registry) -> Vec<Problem> {
         .filter(|one| !one.refused)
         .map(|one| ((one.tbl.as_str(), one.key.as_str()), one))
         .collect();
-    let manual = settings::setting(state_dir, "check_interval").as_u64() == Some(0);
+    let manual = state_dir.setting("check_interval").as_u64() == Some(0);
     let mut found: Vec<Problem> = last
         .values()
         .filter_map(|one| {
@@ -86,7 +86,7 @@ pub fn late(state_dir: &Path, registry: &Registry) -> Vec<Problem> {
             let at = clock::parse(&one.at)?;
             let state = prw_pr::autofix::lived(
                 &conn,
-                settings::auto_fix(state_dir),
+                state_dir.auto_fix(),
                 (&one.tbl, &one.key, at),
                 state,
             );

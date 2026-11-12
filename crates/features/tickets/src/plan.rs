@@ -3,9 +3,7 @@
 //! here:` and `Not run by CI:`, `Also in: <repo>: <change>` (one per other watched repo), `Merges first: <repo>`, then
 //! one item per acceptance criterion, `- [planned|test written|done] <criterion>`, with `  Test: <its test>` right under
 //! it.
-use std::path::Path;
-
-use prw_core::paths;
+use prw_core::statedir::StateDir;
 
 const STATUSES: [&str; 3] = ["planned", "test written", "done"];
 
@@ -92,8 +90,8 @@ pub fn parse(text: &str) -> Plan {
 }
 
 /// The plan of `key` as its session wrote it, empty before.
-pub fn of(state_dir: &Path, key: &str) -> Plan {
-    std::fs::read_to_string(paths::ticket_work(state_dir, key).join("plan.md"))
+pub fn of(state_dir: &StateDir, key: &str) -> Plan {
+    std::fs::read_to_string(state_dir.ticket_work(key).join("plan.md"))
         .map(|text| parse(&text))
         .unwrap_or_default()
 }

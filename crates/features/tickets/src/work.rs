@@ -6,12 +6,12 @@ use std::path::{Path, PathBuf};
 use prw_core::git::{said, Git};
 use prw_core::github::Github;
 use prw_core::jira::adf;
-use prw_core::session::client;
 use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::story::Story;
 use prw_core::table::{Registry, Who};
-use prw_core::{checkouts, keep, log, paths, settings};
+use prw_core::{checkouts, keep, log};
 use prw_sessions::end;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
@@ -53,7 +53,7 @@ pub fn keep_work(conn: &mut Connection, key: &str, work: &Work) -> Result<(), St
 }
 
 /// The repos of the parent's merged PRs that changed code (a docs-only PR says nothing of where the work is).
-fn parent_repos(state_dir: &Path, conn: &Connection, parent: &str) -> Vec<String> {
+fn parent_repos(state_dir: &StateDir, conn: &Connection, parent: &str) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     for pr in prs::by_ticket(conn).get(parent).into_iter().flatten() {
         if pr.merged && !found.contains(&pr.repo) && changes_code(state_dir, &pr.repo, &pr.number) {
@@ -64,12 +64,10 @@ fn parent_repos(state_dir: &Path, conn: &Connection, parent: &str) -> Vec<String
 }
 
 /// True when the PR changed a file that is not documentation; gh failing says no.
-fn changes_code(state_dir: &Path, repo: &str, number: &str) -> bool {
-    let (Some(watched), Ok(github), Ok(number)) = (
-        settings::repo(state_dir, repo),
-        Github::find(),
-        number.parse::<u64>(),
-    ) else {
+fn changes_code(state_dir: &StateDir, repo: &str, number: &str) -> bool {
+    let (Some(watched), Ok(github), Ok(number)) =
+        (state_dir.repo(repo), Github::find(), number.parse::<u64>())
+    else {
         return false;
     };
     github.pr(&watched, number).files().is_ok_and(|files| {
@@ -80,7 +78,7 @@ fn changes_code(state_dir: &Path, repo: &str, number: &str) -> bool {
 }
 
 /// The text of the ticket's first prompt: what it is, where it works, and your instructions for that repo.
-fn brief(row: &Value, work: &Work, state_dir: &Path, (at_plan, rules): (bool, &str)) -> String {
+fn brief(row: &Value, work: &Work, state_dir: &StateDir, (at_plan, rules): (bool, &str)) -> String {
     let (key, title) = (
         row["key"].as_str().unwrap_or(""),
         row["title"].as_str().unwrap_or(""),
@@ -99,7 +97,7 @@ fn brief(row: &Value, work: &Work, state_dir: &Path, (at_plan, rules): (bool, &s
     }
     text.push_str(&format!(
         "The ticket's folder ($WORK): {}\n",
-        paths::ticket_work(state_dir, key).display()
+        state_dir.ticket_work(key).display()
     ));
     if at_plan {
         text.push_str(&format!(
@@ -117,11 +115,12 @@ fn brief(row: &Value, work: &Work, state_dir: &Path, (at_plan, rules): (bool, &s
 }
 
 /// The folder of `repo` for `key`, made: none (and no repo) when none is named.
-pub fn checkout(state_dir: &Path, repo: &str, key: &str) -> Result<Option<String>, String> {
+pub fn checkout(state_dir: &StateDir, repo: &str, key: &str) -> Result<Option<String>, String> {
     if repo.is_empty() {
         return Ok(None);
     }
-    let watched = settings::repo(state_dir, repo)
+    let watched = state_dir
+        .repo(repo)
         .ok_or_else(|| format!("{repo} is not one of your repos"))?;
     let git = Git::find()?;
     checkouts::for_ticket(&git, state_dir, &watched, key)
@@ -160,8 +159,8 @@ fn texts(list: &Value) -> Vec<&str> {
 
 /// The watched repo `row` belongs to, "" for none: the words of the ticket, its story and its parent's PRs name it, then
 /// the code its words name, then a lone watched repo.
-pub fn pick_repo(state_dir: &Path, conn: &Connection, row: &Value) -> String {
-    let watched = settings::watched(state_dir);
+pub fn pick_repo(state_dir: &StateDir, conn: &Connection, row: &Value) -> String {
+    let watched = state_dir.watched();
     let names: Vec<&str> = watched.iter().map(|repo| repo.name.as_str()).collect();
     let text = adf::plain(&row["descriptionDoc"]);
     let title = row["title"].as_str().unwrap_or("");
@@ -179,7 +178,7 @@ pub fn pick_repo(state_dir: &Path, conn: &Connection, row: &Value) -> String {
 }
 
 /// The repo and checkout `row`'s plan works in: the repo picked, its folder made.
-fn prepare(state_dir: &Path, conn: &Connection, row: &Value) -> Result<Work, String> {
+fn prepare(state_dir: &StateDir, conn: &Connection, row: &Value) -> Result<Work, String> {
     let key = row["key"].as_str().unwrap_or("");
     let picked = pick_repo(state_dir, conn, row);
     let folder = checkout(state_dir, &picked, key)?;
@@ -191,13 +190,13 @@ fn prepare(state_dir: &Path, conn: &Connection, row: &Value) -> Result<Work, Str
 
 /// The plan session of `row`, launched in `work`'s folder with the ticket and your instructions for that repo.
 fn launch_plan(
-    state_dir: &Path,
+    state_dir: &StateDir,
     row: &Value,
     work: &Work,
     at_plan: bool,
 ) -> Result<String, String> {
     let key = row["key"].as_str().unwrap_or("");
-    let folder = paths::ticket_work(state_dir, key);
+    let folder = state_dir.ticket_work(key);
     std::fs::create_dir_all(&folder)
         .map_err(|why| format!("{} cannot be made: {why}", folder.display()))?;
     let rules = startfiles::write(state_dir, &work.repo, &folder)?;
@@ -218,7 +217,7 @@ fn launch_plan(
 
 /// The line saying a branch on origin names `key` (someone is on it by hand); none when no branch does. A branch that
 /// cannot be looked up is no answer: an error.
-fn on_origin(state_dir: &Path, key: &str) -> Result<Option<String>, String> {
+fn on_origin(state_dir: &StateDir, key: &str) -> Result<Option<String>, String> {
     let found = branches::naming(state_dir, key)
         .map_err(|why| format!("{key}: its branches on origin cannot be read: {why}"))?;
     Ok((!found.is_empty()).then(|| {
@@ -247,7 +246,7 @@ pub fn on_it_by_pr(conn: &Connection, key: &str) -> Option<String> {
 /// on it; an error when a branch cannot be looked up. With `own_pr_counts` false (a give-back) a PR of yours is no
 /// one else on the ticket: only a teammate's PR, else a branch on origin with no PR of yours and no session, counts.
 pub fn found(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &Connection,
     key: &str,
     own_pr_counts: bool,
@@ -267,7 +266,7 @@ pub fn found(
 }
 
 /// `found`, and a claim on it (or on its story) too: what every way into Starting asks first.
-pub fn on_it(state_dir: &Path, conn: &Connection, key: &str) -> Result<Option<String>, String> {
+pub fn on_it(state_dir: &StateDir, conn: &Connection, key: &str) -> Result<Option<String>, String> {
     match claims::held(conn, key) {
         Some(line) => Ok(Some(line)),
         None => found(state_dir, conn, key, true),
@@ -277,7 +276,7 @@ pub fn on_it(state_dir: &Path, conn: &Connection, key: &str) -> Result<Option<St
 /// Start on `key`: its repo picked, a checkout of its own, the step read, the plan session launched. A start that
 /// cannot launch leaves nothing kept. On a stopped ticket Start is Resume.
 pub fn start(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     key: &str,
@@ -289,7 +288,7 @@ pub fn start(
 
 /// Start on `key` as `who`: you, or the app when Plan by itself starts it.
 pub fn start_by(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     (key, who): (&str, Who),
@@ -349,7 +348,11 @@ pub fn start_by(
 
 /// The ticket's step is plan and no session works on it: the conversation it had goes on, or, with none, its plan
 /// session starts. Done for a subtask whose sibling ended and for a ticket you let go.
-pub fn begin_plan(state_dir: &Path, conn: &mut Connection, row: &Value) -> Result<String, String> {
+pub fn begin_plan(
+    state_dir: &StateDir,
+    conn: &mut Connection,
+    row: &Value,
+) -> Result<String, String> {
     let key = row["key"].as_str().unwrap_or("");
     if !Ticket::of(conn, key).sessions(conn).is_empty() {
         return Ok(format!("{key}: a session works on it"));
@@ -378,7 +381,7 @@ pub fn begin_plan(state_dir: &Path, conn: &mut Connection, row: &Value) -> Resul
 
 /// Stop on `key`: the step stops, its plan and build sessions end. Its branch, folder and plan stay.
 pub fn stop(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     key: &str,
@@ -412,7 +415,7 @@ pub fn last_session(conn: &Connection, key: &str) -> Option<Record> {
 
 /// Resume on a stopped `key`: the step reads again, its conversation goes on (`claude --resume`, the same id).
 pub fn resume(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     key: &str,
@@ -465,7 +468,11 @@ impl Work {
 }
 
 /// Build it, after the step moved to Building: the plan session's conversation goes on as the build session.
-pub fn build_session(state_dir: &Path, conn: &mut Connection, key: &str) -> Result<String, String> {
+pub fn build_session(
+    state_dir: &StateDir,
+    conn: &mut Connection,
+    key: &str,
+) -> Result<String, String> {
     let input =
         "Build it: your user said yes to the plan. Go on with the build, as the prw:prw-pr-implement skill says.";
     let Some(session) = last_session(conn, key) else {
@@ -503,7 +510,7 @@ pub fn build_session(state_dir: &Path, conn: &mut Connection, key: &str) -> Resu
 /// Tell the ticket's session (live: the text goes in; ended: its conversation is taken up again with it). A subtask
 /// with no session of its own is worked by its story's, which hears it.
 pub fn tell(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     key: &str,
     text: &str,
@@ -517,7 +524,7 @@ pub fn tell(
         .iter()
         .any(|one| one.id == session.id)
     {
-        client::send(state_dir, &session.host, text)?;
+        state_dir.send_to_session(&session.host, text)?;
     } else {
         session.go_on(state_dir, text)?;
     }

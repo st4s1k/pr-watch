@@ -7,7 +7,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Form as Posted, Router};
-use prw_core::{clock, jira, memory, paths, store};
+use prw_core::{clock, jira, memory, store};
 use prw_settings::{apply, asked, defaults, fields, file, undo, validate};
 use serde_json::{json, Map, Value};
 
@@ -194,7 +194,7 @@ async fn fold(
         "0" => "closed",
         _ => return (StatusCode::BAD_REQUEST, "open is 1 or 0.").into_response(),
     };
-    let kept = store::open(&paths::db(&pages.state_dir)).and_then(|mut db| {
+    let kept = store::open(&pages.state_dir.db()).and_then(|mut db| {
         memory::set(&mut db, &fold_key(section), value, clock::now()).map_err(|why| why.line)
     });
     match kept {
@@ -441,7 +441,7 @@ async fn access(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respo
 
 impl Pages {
     fn section_is_open(&self, section: &Section) -> bool {
-        store::open(&paths::db(&self.state_dir))
+        store::open(&self.state_dir.db())
             .ok()
             .and_then(|db| memory::get(&db, &fold_key(section)).ok().flatten())
             .is_some_and(|value| value == "open")
@@ -456,9 +456,7 @@ impl Pages {
 
     /// Where config.json is, with the home folder written as ~.
     fn config_path(&self) -> String {
-        let path = prw_core::paths::config(&self.state_dir)
-            .display()
-            .to_string();
+        let path = self.state_dir.config().display().to_string();
         match std::env::var("HOME") {
             Ok(home) if !home.is_empty() => path.replacen(&home, "~", 1),
             _ => path,

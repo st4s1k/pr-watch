@@ -4,9 +4,9 @@
 //! defaults to the sibling's. The assignee is the user when the parent story is theirs, else nobody. A sibling label is
 //! kept only when the text names it (or `--labels A,B` says which); the others are listed.
 use std::fs;
-use std::path::Path;
 
 use prw_core::jira::{adf, Fail, Jira};
+use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Args, Failure, Reply};
 use serde_json::{json, Value};
 
@@ -237,7 +237,7 @@ fn made_already(
         .and_then(|one| one["key"].as_str().map(String::from)))
 }
 
-pub fn run(state_dir: &Path, args: &Args, file: &str) -> Reply {
+pub fn run(state_dir: &StateDir, args: &Args, file: &str) -> Reply {
     let (project, kind, sibling) = (
         needed(args, "--project")?,
         needed(args, "--type")?,

@@ -2,7 +2,7 @@
 //! mark-finding`): done, not relevant, left as is, open again, or a pick of whose fix settles a call. Each is one move
 //! of the item by you, through the table; one with no row is refused with its line and nothing changes.
 use prw_core::prkey::PrKey;
-use std::path::Path;
+use prw_core::statedir::StateDir;
 
 use prw_core::keep;
 use prw_core::table::Who;
@@ -29,7 +29,7 @@ fn event_of(mark: &str) -> Option<ItemEvent> {
 /// Your mark on finding `id` of `pr`, a PR of yours, and `why` you say so. An empty mark opens the finding again.
 pub fn finding(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     pr: &PrKey,
     id: &str,
     mark: &str,

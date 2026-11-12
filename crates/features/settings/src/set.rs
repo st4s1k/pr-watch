@@ -1,6 +1,6 @@
 //! One key of config.json changed by a press or a word: read as it is, the key set, saved whole at once, and the change
 //! in the settings log with who pressed. No backup (a switch is not a Save of the form).
-use std::path::Path;
+use prw_core::statedir::StateDir;
 
 use serde_json::{json, Value};
 
@@ -16,7 +16,7 @@ pub fn by(word: &str) -> String {
 }
 
 /// config.json as it is, for a change: an error says why it cannot be changed (it does not read).
-pub fn open(state_dir: &Path) -> Result<Value, String> {
+pub fn open(state_dir: &StateDir) -> Result<Value, String> {
     if let Some(why) = broken(state_dir) {
         return Err(why);
     }
@@ -36,7 +36,7 @@ pub fn put(raw: &mut Value, path: &[&str], value: Value) {
 }
 
 /// Save `path` = `value`, as `who`.
-pub fn key(state_dir: &Path, path: &[&str], value: Value, who: &str) -> Result<(), String> {
+pub fn key(state_dir: &StateDir, path: &[&str], value: Value, who: &str) -> Result<(), String> {
     let mut raw = open(state_dir)?;
     put(&mut raw, path, value);
     save(state_dir, &raw, false, who)

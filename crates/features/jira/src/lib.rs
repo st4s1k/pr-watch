@@ -19,10 +19,9 @@ mod transition;
 mod worklog;
 pub mod xml;
 
-use std::path::Path;
-
 use prw_core::action::{JiraWord, Parsed};
 use prw_core::jira::{Fail, Jira};
+use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Args, Failure, Reply};
 
 pub use comment::OWN;
@@ -39,11 +38,11 @@ pub fn failure(fail: Fail) -> Failure {
     }
 }
 
-fn open(state_dir: &Path) -> Result<Jira, Failure> {
+fn open(state_dir: &StateDir) -> Result<Jira, Failure> {
     Jira::open(state_dir).map_err(failure)
 }
 
-pub fn run(state_dir: &Path, args: &Args, said: Parsed<JiraWord>) -> Reply {
+pub fn run(state_dir: &StateDir, args: &Args, said: Parsed<JiraWord>) -> Reply {
     match said? {
         JiraWord::Login => login::run(),
         JiraWord::Fetch { key, file } => export::fetch(state_dir, key, file),

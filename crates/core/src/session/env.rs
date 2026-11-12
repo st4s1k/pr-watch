@@ -7,6 +7,7 @@ use std::process::Command;
 
 use serde_json::{json, Map, Value};
 
+use crate::statedir::StateDir;
 use crate::{home, programs};
 
 /// Where claude lives when it is not on PATH (under your home folder, and Homebrew's place).
@@ -84,36 +85,38 @@ pub fn claude() -> Result<PathBuf, String> {
         .ok_or_else(|| "claude is not installed: PR Watch's sessions run it".into())
 }
 
-/// A session's own Docker config, made from yours: `DOCKER_CONFIG` for it, and `DOCKER_HOST` from your current
-/// context (the config has none, so a pull never asks the desktop app for its data). Nothing when you have no Docker
-/// folder; your own `DOCKER_HOST` stays yours.
-pub fn docker(state_dir: &Path) -> Vec<(String, String)> {
-    let source = std::env::var_os("DOCKER_CONFIG")
-        .map(PathBuf::from)
-        .or_else(|| home::user_dir().map(|home| home.join(".docker")))
-        .filter(|folder| folder.is_dir());
-    let Some(source) = source else {
-        return Vec::new();
-    };
-    let yours: Value = fs::read_to_string(source.join("config.json"))
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default();
-    let own = state_dir.join("docker");
-    let made = fs::create_dir_all(&own).and_then(|()| {
-        fs::write(
-            own.join("config.json"),
-            config_for(&yours, &source).to_string(),
-        )
-    });
-    if made.is_err() {
-        return Vec::new();
+impl StateDir {
+    /// A session's own Docker config, made from yours: `DOCKER_CONFIG` for it, and `DOCKER_HOST` from your current
+    /// context (the config has none, so a pull never asks the desktop app for its data). Nothing when you have no Docker
+    /// folder; your own `DOCKER_HOST` stays yours.
+    pub fn docker_env(&self) -> Vec<(String, String)> {
+        let source = std::env::var_os("DOCKER_CONFIG")
+            .map(PathBuf::from)
+            .or_else(|| home::user_dir().map(|home| home.join(".docker")))
+            .filter(|folder| folder.is_dir());
+        let Some(source) = source else {
+            return Vec::new();
+        };
+        let yours: Value = fs::read_to_string(source.join("config.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        let own = self.join("docker");
+        let made = fs::create_dir_all(&own).and_then(|()| {
+            fs::write(
+                own.join("config.json"),
+                config_for(&yours, &source).to_string(),
+            )
+        });
+        if made.is_err() {
+            return Vec::new();
+        }
+        let mut env = vec![("DOCKER_CONFIG".to_string(), own.display().to_string())];
+        if std::env::var_os("DOCKER_HOST").is_none() {
+            env.extend(endpoint(&yours).map(|host| ("DOCKER_HOST".to_string(), host)));
+        }
+        env
     }
-    let mut env = vec![("DOCKER_CONFIG".to_string(), own.display().to_string())];
-    if std::env::var_os("DOCKER_HOST").is_none() {
-        env.extend(endpoint(&yours).map(|host| ("DOCKER_HOST".to_string(), host)));
-    }
-    env
 }
 
 /// The sessions' config.json from yours: no credsStore and no currentContext; on macOS, with saved logins, the

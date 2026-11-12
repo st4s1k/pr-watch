@@ -7,6 +7,7 @@ use std::path::Path;
 
 use prw_core::fable::{self, Fable};
 use prw_core::pass::PassEvent;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
@@ -212,7 +213,11 @@ fn named(said: &str, since: i64) -> Option<i64> {
 }
 
 /// The plan's answer in the pass `key`'s session: (the answer, when its log wrote it).
-fn met(ctx: &Ctx, state_dir: &Path, key: &str) -> Result<Option<(String, Option<i64>)>, Failure> {
+fn met(
+    ctx: &Ctx,
+    state_dir: &StateDir,
+    key: &str,
+) -> Result<Option<(String, Option<i64>)>, Failure> {
     let Some(session) = pass::session(ctx, key)?
         .and_then(|id| record::get(ctx.conn, &id).ok().flatten())
         .filter(|session| session.state != "ended")
@@ -228,7 +233,7 @@ fn met(ctx: &Ctx, state_dir: &Path, key: &str) -> Result<Option<(String, Option<
 
 /// Every Running pass that met the limit stops, goes back in its queue at its place and waits for the reset; a reset that
 /// passed lets the starts go and marks its Errors line recovered.
-pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     if keep::note_get(ctx.conn, HOLD, "all")?.is_some() && until(ctx.conn, ctx.now)?.is_none() {
         keep::note_del(ctx.conn, HOLD, "all")?;
         prw_errors::recovered(state_dir, SOURCE);
@@ -250,7 +255,7 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
 }
 
 /// No pass starts until `reset`; one Errors line per reset.
-fn hold(ctx: &mut Ctx, state_dir: &Path, said: &str, reset: i64) -> Result<(), Failure> {
+fn hold(ctx: &mut Ctx, state_dir: &StateDir, said: &str, reset: i64) -> Result<(), Failure> {
     let kept = keep::note_get(ctx.conn, HOLD, "all")?;
     if reset > ctx.now && kept.as_deref() != Some(reset.to_string().as_str()) {
         keep::note_put(ctx.conn, HOLD, "all", &reset.to_string())?;
@@ -267,7 +272,7 @@ fn hold(ctx: &mut Ctx, state_dir: &Path, said: &str, reset: i64) -> Result<(), F
 
 /// The pass ends (no try), and waits in its queue where it was: asked for by hand it stays asked, else in the order its
 /// time and size give.
-fn stop(ctx: &mut Ctx, state_dir: &Path, key: &str, reset: i64) -> Result<(), Failure> {
+fn stop(ctx: &mut Ctx, state_dir: &StateDir, key: &str, reset: i64) -> Result<(), Failure> {
     let began = door::read(ctx.conn, pass::PASS, key)?.map_or(ctx.now, |kept| kept.since);
     let by_hand = pass::by_hand(ctx, key)?;
     let news = pass::news(ctx, key)?;

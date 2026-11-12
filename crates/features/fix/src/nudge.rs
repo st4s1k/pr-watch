@@ -1,8 +1,8 @@
 //! The one reminder: a session told its work that has not read an item in ten minutes hears of it once more, and the
 //! card says when ("nudged"). A session told again starts over. Not sent while you stopped telling it, or while a
 //! prompt in its window holds it: it cannot answer before you do.
-use std::path::Path;
 
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock::stamp, keep};
 use prw_sessions::record::Record;
@@ -46,7 +46,7 @@ fn words(ids: &[&str], told: i64) -> String {
 /// Remind `session` of the open items (`open`: their ids) it was told and has not read, once per telling.
 pub fn run(
     conn: &mut Connection,
-    (state_dir, now): (&Path, i64),
+    (state_dir, now): (&StateDir, i64),
     key: &str,
     (session, open): (&Record, &str),
 ) -> Result<(), String> {

@@ -2,10 +2,10 @@
 //! the session's watch log (`log`), then asks for one move; the app makes it (prw-sessions' `judge`). A session that
 //! is closed here sends its PR or its ticket's step to Your call, where both crates are in reach. The call is parsed
 //! in prw-core (`Watch`).
-use std::path::Path;
 
 use prw_core::action::{Parsed, Watch, WatchMove};
 use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Reply};
 use prw_core::{clock, door, store};
 use prw_pr::engine::PR;
@@ -17,7 +17,7 @@ use crate::app::App;
 
 /// The state folder and the connection of one `prw watch` word.
 struct Words<'a> {
-    state_dir: &'a Path,
+    state_dir: &'a StateDir,
     conn: store::Connection,
 }
 

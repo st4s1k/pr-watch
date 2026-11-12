@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The state folder is a type: `StateDir`
+
+- **Changed** Nothing changes for you. The folder PR Watch keeps its state in is one `StateDir` type, and the 84
+  core functions that took it first are its methods. The path helpers of `paths.rs` joined them.
+
 ## v1.374.21 · 2026-11-12
 
 ### Pages: methods on `Pages` and `Run`, one `Form` type

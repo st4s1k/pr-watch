@@ -8,7 +8,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_activity::logs::{self, Ask};
-use prw_core::{clock, paths};
+use prw_core::clock;
 use prw_errors::{json as record_json, Report};
 use serde_json::{json, Value};
 
@@ -44,7 +44,7 @@ fn panel(app: &App, message: Option<&str>) -> Response {
             Json(json!({
                 "ok": true, "message": message, "summary": {"open": open, "worst": worst},
                 "errors": records.iter().map(record_json::record).collect::<Vec<_>>(),
-                "path": paths::db(&shared.state_dir),
+                "path": shared.state_dir.db(),
             }))
             .into_response()
         }

@@ -1,11 +1,11 @@
 //! A look for a new release: what is known here (`local_state`), the full look that fetches (`check`: the saved state,
 //! and the Errors panel when it fails), and what the page reads (`status`). An update is offered only for a release
 //! newer than the one this copy runs, and installs exactly that release, never a branch head.
-use std::path::Path;
 
 use prw_core::git::Git;
 use prw_core::here::{self, Here};
-use prw_core::{clock, settings, version};
+use prw_core::statedir::StateDir;
+use prw_core::{clock, version};
 use prw_errors::Report;
 use serde_json::{json, Value};
 
@@ -32,20 +32,22 @@ pub struct Cfg {
     pub whats_new: bool,
 }
 
-pub fn cfg(state_dir: &Path) -> Cfg {
-    let flag = |key: &str| settings::setting(state_dir, key).as_bool().unwrap_or(false);
+pub fn cfg(state_dir: &StateDir) -> Cfg {
+    let flag = |key: &str| state_dir.setting(key).as_bool().unwrap_or(false);
     Cfg {
-        interval: settings::setting(state_dir, "update_check_interval")
+        interval: state_dir
+            .setting("update_check_interval")
             .as_i64()
             .unwrap_or(21_600),
-        branch: settings::setting(state_dir, "update_branch")
+        branch: state_dir
+            .setting("update_branch")
             .as_str()
             .unwrap_or_default()
             .trim()
             .to_string(),
         auto: flag("auto_update"),
         beta: flag("update_beta"),
-        whats_new: settings::setting(state_dir, "update_show_whats_new").as_bool() != Some(false),
+        whats_new: state_dir.setting("update_show_whats_new").as_bool() != Some(false),
     }
 }
 
@@ -215,7 +217,7 @@ fn checkout_state(here: &Here, git: &Git, cfg: &Cfg, marks: &Value) -> Result<Va
 /// Everything that needs no network: the version here and the newest release an update may take, by the marks of
 /// this look (`found`) or the last one's.
 pub fn local_state(
-    state_dir: &Path,
+    state_dir: &StateDir,
     here: &Here,
     git: Option<&Git>,
     cfg: &Cfg,
@@ -232,7 +234,7 @@ pub fn local_state(
 
 /// The full look: fetches, saves the result and returns it. `seen`: the person asked (Check for updates) and saw the
 /// answer, so a new release found now needs no notification.
-pub fn check(state_dir: &Path, seen: bool) -> Value {
+pub fn check(state_dir: &StateDir, seen: bool) -> Value {
     let cfg = cfg(state_dir);
     let previous = saved::read(state_dir);
     let here = match Here::find() {
@@ -271,7 +273,7 @@ pub fn check(state_dir: &Path, seen: bool) -> Value {
 }
 
 /// A look in the Errors panel: a failed one, tried again in 30 min at most, marked recovered once a look works.
-fn report(state_dir: &Path, info: &Value, previous: &Value, failure: Option<&str>) {
+fn report(state_dir: &StateDir, info: &Value, previous: &Value, failure: Option<&str>) {
     if let Some(why) = failure {
         prw_errors::report(
             state_dir,
@@ -288,7 +290,7 @@ fn report(state_dir: &Path, info: &Value, previous: &Value, failure: Option<&str
 
 /// What the page reads: the saved look, what is known here now, and the jobs a wait names as they are now. None when
 /// this copy is neither the app nor a checkout.
-pub fn status(state_dir: &Path) -> Value {
+pub fn status(state_dir: &StateDir) -> Value {
     let (kept, cfg) = (saved::read(state_dir), cfg(state_dir));
     let local = Here::find()
         .and_then(|here| local_state(state_dir, &here, here.git().ok().as_ref(), &cfg, None));
@@ -320,7 +322,7 @@ pub fn status(state_dir: &Path) -> Value {
 }
 
 /// The state folder's saved look, as Health reads it.
-pub struct Saved<'a>(pub &'a Path);
+pub struct Saved<'a>(pub &'a StateDir);
 
 impl Saved<'_> {
     /// What Health says of the last look: only a look that was made and failed is a warning; a copy that is neither the
@@ -335,7 +337,7 @@ impl Saved<'_> {
 }
 
 /// Why a release that Check for updates found (auto-update on) cannot install at once, or None.
-fn not_now(state_dir: &Path, info: &Value) -> Option<String> {
+fn not_now(state_dir: &StateDir, info: &Value) -> Option<String> {
     if lock::held(state_dir) {
         return Some("an update is already running".into());
     }
@@ -355,7 +357,7 @@ fn not_now(state_dir: &Path, info: &Value) -> Option<String> {
 
 /// POST /api/update/check: a look now, and with auto-update on and a newer release whether the page installs it at
 /// once (`install`) or why not now (`notNow`). `broken`: a config.json that does not read.
-pub fn look_now(state_dir: &Path) -> Value {
+pub fn look_now(state_dir: &StateDir) -> Value {
     let info = check(state_dir, true);
     let (cfg, release) = (
         cfg(state_dir),
@@ -390,12 +392,15 @@ pub fn look_now(state_dir: &Path) -> Value {
 mod tests {
     use super::*;
     use std::fs;
+    use std::path::Path;
 
     #[test]
     fn a_look_refused_here_leaves_the_saved_status_as_it_was() {
-        let state = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../target")
-            .join(format!("look-refused-{}", std::process::id()));
+        let state = StateDir::new(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../../target")
+                .join(format!("look-refused-{}", std::process::id())),
+        );
         let _ = fs::remove_dir_all(&state);
         fs::create_dir_all(&state).unwrap();
         let before = json!({"checkedAt": "2026-11-01T12:00:00Z", "newVersion": "v1.0.0"});

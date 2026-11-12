@@ -2,10 +2,11 @@
 //! `sessions start` and `sessions tell`. The work is prw-core's session module and prw-sessions; this file turns words
 //! into calls and answers into text or JSON.
 use std::io::{IsTerminal, Read};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use prw_cards::Card;
-use prw_core::session::{attach, client, start};
+use prw_core::session::start;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{json, refused, usage, Args, Reply};
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
@@ -16,33 +17,35 @@ use serde_json::{json, Value};
 use crate::app::App;
 
 /// `prw host <id> [--job ..] [--ticket ..] [--pr ..] -- <command>`
-pub fn host(state_dir: &Path, args: &Args, id: &str, command: &[String]) -> Reply {
+pub fn host(state_dir: &StateDir, args: &Args, id: &str, command: &[String]) -> Reply {
     let job = start::Job {
         job: args.flag("--job").unwrap_or_default(),
         ticket: args.flag("--ticket").unwrap_or_default(),
         pr: args.flag("--pr").unwrap_or_default(),
     };
-    start::run(state_dir, id, &job, &start::Setup::default(), command).map_err(usage)?;
+    state_dir
+        .start_session(id, &job, &start::Setup::default(), command)
+        .map_err(usage)?;
     Ok(format!("session {id} started\n"))
 }
 
 /// `prw attach <id>`: ends when you detach; exits with the program's own code when it ended.
-pub fn attach(state_dir: &Path, id: &str) -> Reply {
-    match attach::run(state_dir, id).map_err(refused)? {
+pub fn attach(state_dir: &StateDir, id: &str) -> Reply {
+    match state_dir.attach_session(id).map_err(refused)? {
         Some(0) | None => Ok(String::new()),
         Some(code) => Err(refused(format!("session {id} ended with code {code}"))),
     }
 }
 
 /// `prw send <id> <text>`
-pub fn send(state_dir: &Path, id: &str, text: &str) -> Reply {
-    client::send(state_dir, id, text).map_err(refused)?;
+pub fn send(state_dir: &StateDir, id: &str, text: &str) -> Reply {
+    state_dir.send_to_session(id, text).map_err(refused)?;
     Ok(format!("sent to {id}\n"))
 }
 
 /// `prw screen <id> [--json]`
-pub fn screen(state_dir: &Path, args: &Args, id: &str) -> Reply {
-    let screen = client::screen(state_dir, id).map_err(refused)?;
+pub fn screen(state_dir: &StateDir, args: &Args, id: &str) -> Reply {
+    let screen = state_dir.live_screen(id).map_err(refused)?;
     if args.json() {
         return Ok(json(screen));
     }
@@ -91,7 +94,7 @@ pub fn list(app: &App, args: &Args) -> Reply {
 }
 
 /// `prw sessions start <kind> [--repo ..] [--pr ..] [--ticket ..] [--folder ..] [--input ..]`: the session of a job.
-pub fn start_job(state_dir: &Path, args: &Args, kind: &str) -> Reply {
+pub fn start_job(state_dir: &StateDir, args: &Args, kind: &str) -> Reply {
     let kind = prw_guard::parse_kind(kind).ok_or_else(|| {
         usage(format!(
             "{kind} is no kind of session: {}",
@@ -130,7 +133,9 @@ pub fn tell(app: &App, pr: &str, text: &str) -> Reply {
     let session = record::of_pr(&conn, pr)
         .map_err(usage)?
         .ok_or_else(|| refused(format!("no session holds {pr}")))?;
-    client::send(state_dir, &session.host, text).map_err(refused)?;
+    state_dir
+        .send_to_session(&session.host, text)
+        .map_err(refused)?;
     Ok(format!("told {}\n", session.id))
 }
 
@@ -157,7 +162,7 @@ pub fn restart(app: &App, id: &str, text: &str) -> Reply {
 }
 
 /// `prw event <session> stop|approval|idle|end|tool`: the hook of a session, its JSON on stdin.
-pub fn event(state_dir: &Path, id: &str, word: &str) -> Reply {
+pub fn event(state_dir: &StateDir, id: &str, word: &str) -> Reply {
     event::apply(state_dir, id, word, &hook_input()).map_err(usage)
 }
 

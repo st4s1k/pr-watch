@@ -2,8 +2,9 @@
 //! read (`/rest/api/3/project/<KEY>/statuses`), kept a day in `pr-watch.db`, read again for a new site or project, or
 //! when asked.
 use prw_core::jira::Jira;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{clock, keep, settings};
+use prw_core::{clock, keep};
 use serde_json::{json, Value};
 
 use crate::{columns, moves, read};
@@ -35,8 +36,9 @@ fn kept(conn: &Connection) -> Value {
 }
 
 /// {"names", "ids": {status id: name}, "cats": {name: category key}, "projects", "at"}: as kept; read again when `fresh`, a day old, or another site's or projects'.
-fn statuses(state_dir: &std::path::Path, conn: &mut Connection, fresh: bool, now: i64) -> Value {
-    let site = settings::setting(state_dir, "jira_site")
+fn statuses(state_dir: &StateDir, conn: &mut Connection, fresh: bool, now: i64) -> Value {
+    let site = state_dir
+        .setting("jira_site")
         .as_str()
         .unwrap_or("")
         .trim()
@@ -98,7 +100,7 @@ fn statuses(state_dir: &std::path::Path, conn: &mut Connection, fresh: bool, now
 
 /// {status id: name} of the kept statuses: how the board's columns, which list ids, are read.
 pub(crate) fn names_by_id(
-    state_dir: &std::path::Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     now: i64,
 ) -> serde_json::Map<String, Value> {
@@ -115,7 +117,7 @@ pub(crate) fn categories(conn: &Connection) -> serde_json::Map<String, Value> {
 
 /// The part's answer: {"names", "projects", "at", "failed", "rows": {point: {"status": a name or "—", "how"}}}. "failed" is
 /// why this read of Jira failed, or ""; the names are then the last read's, or none for a new site or project.
-pub fn shown(state_dir: &std::path::Path, conn: &mut Connection, fresh: bool) -> Value {
+pub fn shown(state_dir: &StateDir, conn: &mut Connection, fresh: bool) -> Value {
     let found = statuses(state_dir, conn, fresh, clock::now());
     let rows: serde_json::Map<String, Value> = moves::rows(state_dir)
         .into_iter()

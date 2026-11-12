@@ -5,8 +5,9 @@
 use std::collections::{HashMap, HashSet};
 
 use chrono::DateTime;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{clock, jira, settings};
+use prw_core::{clock, jira};
 use serde_json::{json, Value};
 
 use crate::prs::{self, Pr};
@@ -83,7 +84,7 @@ struct Kept<'a> {
     head: bool,
     /// A subtask whose story is in the read: the story's row has its ⋯ menu.
     nested: bool,
-    state_dir: &'a std::path::Path,
+    state_dir: &'a StateDir,
     conn: &'a Connection,
     /// Your Jira name: the assignee of your own rows.
     me: &'a str,
@@ -466,8 +467,9 @@ fn rank(line: &Value) -> usize {
     }
 }
 
-fn site_of(state_dir: &std::path::Path) -> String {
-    settings::setting(state_dir, "jira_site")
+fn site_of(state_dir: &StateDir) -> String {
+    state_dir
+        .setting("jira_site")
         .as_str()
         .unwrap_or("")
         .trim()
@@ -504,14 +506,14 @@ fn merged(mut answer: Value, more: &Value) -> Value {
 
 /// The tab's answer: {"login", "kept" (a read was ever kept), "lastRead", "note", "stale", "refused", "count", "points", "groups"}, and the flow's
 /// switches, versions and questions the page reads (their owners are the ticket work part).
-pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
+pub fn answer(state_dir: &StateDir, conn: &Connection) -> Value {
     let site = site_of(state_dir);
     let signed = !site.is_empty() && jira::saved().is_some();
     let mut data = read::kept(conn);
     if data["site"].as_str() != Some(site.as_str()) {
         data = json!({});
     }
-    let flow = settings::setting(state_dir, "tickets");
+    let flow = state_dir.setting("tickets");
     let flow = json!({"plan": flow["auto_plan"] == true, "build": flow["auto_build"] == true, "full": flow["auto_full"] == true});
     let base = json!({"flow": flow, "startFull": flow["full"], "versions": {}, "questions": []});
     if !signed {
@@ -612,7 +614,7 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
 
 /// GET /api/tickets/groups?keys=A-1,B-2: {"ok", "login", "tickets"}, `tickets` a map by key: one group per key asked,
 /// the story of each, and each story whose plan or build session lives, from the kept read.
-pub fn groups_of(state_dir: &std::path::Path, conn: &Connection, asked: &[&str]) -> Value {
+pub fn groups_of(state_dir: &StateDir, conn: &Connection, asked: &[&str]) -> Value {
     let site = site_of(state_dir);
     let shown = answer(state_dir, conn);
     let mut rows: HashMap<String, (Value, String)> = HashMap::new();

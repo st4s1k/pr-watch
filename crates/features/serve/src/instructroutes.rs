@@ -1,7 +1,7 @@
 //! Settings › Claude Code's addresses: your instructions (the list, add, edit, remove, and the skill of Start in my session)
 //! and a session's draft. A change answers with the list after it, a refused one with its words and a 400.
+use prw_core::statedir::StateDir;
 use std::collections::HashMap;
-use std::path::Path;
 
 use axum::extract::{Query, State};
 use axum::response::Response;
@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use crate::app::App;
 use crate::tickets::work;
 
-type Change = fn(&Path, &Value) -> Result<(), String>;
+type Change = fn(&StateDir, &Value) -> Result<(), String>;
 
 pub fn routes() -> Router<App> {
     Router::new()

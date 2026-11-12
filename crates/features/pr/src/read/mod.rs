@@ -11,7 +11,6 @@ mod settled;
 mod ticket;
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
 use std::thread;
 use std::time::Duration;
 
@@ -25,6 +24,7 @@ use prw_core::notify::Notice;
 use prw_core::prkey::PrKey;
 use prw_core::process;
 use prw_core::settings;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure};
 use prw_core::{keep, log};
 
@@ -106,7 +106,7 @@ impl Repos {
     /// Reads `repos` on GitHub, one at a time in parallel. A repo that hangs stops at its limit and fails alone.
     pub fn read(
         ctx: &mut Ctx,
-        state_dir: &Path,
+        state_dir: &StateDir,
         repos: &[settings::Repo],
     ) -> Result<Repos, Failure> {
         let github = if repos.is_empty() {
@@ -116,7 +116,7 @@ impl Repos {
         };
         let open = pictures::open_keys(ctx)?;
         let known: Vec<Vec<u64>> = repos.iter().map(|repo| numbers_of(&open, repo)).collect();
-        let again = ctx.merged_to_read_again(settings::merged_keep(state_dir))?;
+        let again = ctx.merged_to_read_again(state_dir.merged_keep())?;
         let reads = read_all(github.as_ref(), repos, &known, &again);
         // stopped at its limit while it read: it writes and starts nothing more
         if process::is_halted() {
@@ -180,7 +180,7 @@ impl Repos {
 
     /// The rest of the read, which makes the pictures ready for the cards. A note settled as not changed is muted, and
     /// a closed PR's notes are settled. Then the steps that still change a picture run, around the read of main's CI.
-    pub fn finish(&mut self, ctx: &mut Ctx, state_dir: &Path, repos: &[settings::Repo]) {
+    pub fn finish(&mut self, ctx: &mut Ctx, state_dir: &StateDir, repos: &[settings::Repo]) {
         self.before = self
             .found
             .iter()

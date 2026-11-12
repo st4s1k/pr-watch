@@ -5,13 +5,13 @@
 //! top of your own change request (dismissing it would lift that finding), never one under a running review (it waits
 //! for the next check). The old app's code: `tidy` in bin/prwatch.py.
 use std::collections::HashSet;
-use std::path::Path;
 
 use prw_core::check::Round;
 use prw_core::github::Github;
+use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
-use prw_core::{log, paths};
+use prw_core::statedir::StateDir;
 use prw_errors::Report;
 use prw_pr::lockline;
 use prw_pr::pictures;
@@ -20,11 +20,11 @@ use serde_json::Value;
 const GONE: &str = "the Stale-main guard left pr-watch";
 const SOURCE: &str = "guard";
 
-fn file(state_dir: &Path) -> std::path::PathBuf {
-    paths::config(state_dir).with_file_name("tidied-repos.json")
+fn file(state_dir: &StateDir) -> std::path::PathBuf {
+    state_dir.config().with_file_name("tidied-repos.json")
 }
 
-fn done(state_dir: &Path) -> HashSet<String> {
+fn done(state_dir: &StateDir) -> HashSet<String> {
     std::fs::read_to_string(file(state_dir))
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())

@@ -1,20 +1,23 @@
 //! A Unix socket in a folder only you can open.
+use crate::statedir::StateDir;
 use std::fs::{DirBuilder, Permissions};
 use std::io;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::UnixStream as Stream;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use super::{folder, marker, Duplex};
+use super::Duplex;
 
-pub fn connect(state_dir: &Path, id: &str) -> io::Result<Stream> {
-    Stream::connect(marker(state_dir, id))
-}
+impl StateDir {
+    pub fn connect_session(&self, id: &str) -> io::Result<Stream> {
+        Stream::connect(self.endpoint_marker(id))
+    }
 
-pub async fn connect_async(state_dir: &Path, id: &str) -> io::Result<Box<dyn Duplex>> {
-    Ok(Box::new(
-        tokio::net::UnixStream::connect(marker(state_dir, id)).await?,
-    ))
+    pub async fn connect_session_async(&self, id: &str) -> io::Result<Box<dyn Duplex>> {
+        Ok(Box::new(
+            tokio::net::UnixStream::connect(self.endpoint_marker(id)).await?,
+        ))
+    }
 }
 
 pub struct Listener {
@@ -26,15 +29,15 @@ impl Listener {
     /// Binds the session's socket; a live host with that id makes it fail, a dead one's socket is replaced. The socket
     /// is bound under another name and renamed into place already listening: a `<id>.sock` that refuses is always a
     /// dead host's, so a list that forgets it never takes a starting host's socket away.
-    pub fn bind(state_dir: &Path, id: &str) -> io::Result<Listener> {
-        let folder = folder(state_dir);
+    pub fn bind(state_dir: &StateDir, id: &str) -> io::Result<Listener> {
+        let folder = state_dir.endpoint_folder();
         DirBuilder::new()
             .recursive(true)
             .mode(0o700)
             .create(&folder)?;
         std::fs::set_permissions(&folder, Permissions::from_mode(0o700))?;
-        let path = marker(state_dir, id);
-        if path.exists() && connect(state_dir, id).is_ok() {
+        let path = state_dir.endpoint_marker(id);
+        if path.exists() && state_dir.connect_session(id).is_ok() {
             return Err(io::Error::new(
                 io::ErrorKind::AddrInUse,
                 format!("session {id} is running"),

@@ -1,13 +1,13 @@
 //! Logs: one line per event, `<YYYY-MM-DDTHH:MM:SSZ> <one line, at most 1000 characters>`, through tracing. An
 //! event's target names its log (`state-machine`, `events`); any other goes to `actions`. The file is opened for each line, in
 //! append mode: it follows the daily step's rename on all three systems, and one line is one write, so the lines of
-//! many processes never mix. Logs hold only today: `rotate` moves each log of an earlier day to
+//! many processes never mix. Logs hold only today: `rotate_logs` moves each log of an earlier day to
 //! `archive/<name>-YYYY-MM-DD.log.gz` and deletes the days past "Keep logs for N days".
 use std::cell::RefCell;
 use std::fmt::Debug;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use flate2::write::GzEncoder;
 use flate2::Compression;
@@ -16,7 +16,8 @@ use tracing::{Event, Subscriber};
 use tracing_subscriber::layer::{Context, SubscriberExt};
 use tracing_subscriber::Layer;
 
-use crate::{clock, paths};
+use crate::clock;
+use crate::statedir::StateDir;
 
 pub const ACTIONS: &str = "actions";
 pub const EVENTS: &str = "events";
@@ -25,7 +26,7 @@ pub const SETTINGS: &str = "settings";
 const LONGEST: usize = 1000;
 
 struct Lines {
-    state_dir: PathBuf,
+    state_dir: StateDir,
 }
 
 #[derive(Default)]
@@ -50,16 +51,18 @@ impl<S: Subscriber> Layer<S> for Lines {
             .into_iter()
             .find(|name| *name == target)
             .unwrap_or(ACTIONS);
-        append(&self.state_dir, name, &line.0);
+        self.state_dir.append_log(name, &line.0);
     }
 }
 
-/// Send tracing's events to the logs in `state_dir`. Once per process; a second call changes nothing.
-pub fn init(state_dir: &Path) {
-    let subscriber = tracing_subscriber::registry().with(Lines {
-        state_dir: state_dir.to_path_buf(),
-    });
-    let _ = tracing::subscriber::set_global_default(subscriber);
+impl StateDir {
+    /// Send tracing's events to the logs in this state folder. Once per process; a second call changes nothing.
+    pub fn init_logs(&self) {
+        let subscriber = tracing_subscriber::registry().with(Lines {
+            state_dir: self.clone(),
+        });
+        let _ = tracing::subscriber::set_global_default(subscriber);
+    }
 }
 
 thread_local! {
@@ -92,25 +95,27 @@ pub fn event(line: &str) {
     tracing::info!(target: "events", "{line}");
 }
 
-/// One line at the end of log `name` (a feature's own log, as Settings keeps its changes).
-pub fn line_in(state_dir: &Path, name: &str, text: &str) {
-    append(state_dir, name, text);
-}
-
-/// One line at the end of log `name`. A log that cannot be written never stops the work.
-fn append(state_dir: &Path, name: &str, text: &str) {
-    let one_line: String = text
-        .chars()
-        .map(|c| if c == '\n' || c == '\r' { ' ' } else { c })
-        .take(LONGEST)
-        .collect();
-    let line = format!("{} {one_line}\n", clock::stamp(clock::now()));
-    let path = paths::log(state_dir, name);
-    if let Some(folder) = path.parent() {
-        let _ = fs::create_dir_all(folder);
+impl StateDir {
+    /// One line at the end of log `name` (a feature's own log, as Settings keeps its changes).
+    pub fn log_line(&self, name: &str, text: &str) {
+        self.append_log(name, text);
     }
-    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {
-        let _ = file.write_all(line.as_bytes());
+
+    /// One line at the end of log `name`. A log that cannot be written never stops the work.
+    fn append_log(&self, name: &str, text: &str) {
+        let one_line: String = text
+            .chars()
+            .map(|c| if c == '\n' || c == '\r' { ' ' } else { c })
+            .take(LONGEST)
+            .collect();
+        let line = format!("{} {one_line}\n", clock::stamp(clock::now()));
+        let path = self.log(name);
+        if let Some(folder) = path.parent() {
+            let _ = fs::create_dir_all(folder);
+        }
+        if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {
+            let _ = file.write_all(line.as_bytes());
+        }
     }
 }
 
@@ -126,42 +131,44 @@ pub fn expired(day: &str, now: i64, keep_days: u32) -> bool {
     clock::parse(day).is_some_and(|then| now - then > i64::from(keep_days) * clock::DAY)
 }
 
-/// The daily step for the logs: each log of an earlier day goes to the archive, and the archives past `keep_days` go.
-pub fn rotate(state_dir: &Path, keep_days: u32, now: i64) -> io::Result<Rotated> {
-    let mut done = Rotated::default();
-    let today = clock::day(now);
-    let logs = paths::logs(state_dir);
-    let archive = paths::archive(state_dir);
-    for entry in fs::read_dir(&logs).into_iter().flatten().flatten() {
-        let path = entry.path();
-        let Some(name) = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .and_then(|n| n.strip_suffix(".log"))
-        else {
-            continue;
-        };
-        let Some(day) = first_day(&path).filter(|day| *day < today) else {
-            continue;
-        };
-        fs::create_dir_all(&archive)?;
-        let part = archive.join(format!("{name}-{day}.part"));
-        fs::rename(&path, &part)?;
-        append_gzip(&part, &archive.join(format!("{name}-{day}.log.gz")))?;
-        fs::remove_file(&part)?;
-        done.archived += 1;
-    }
-    for entry in fs::read_dir(&archive).into_iter().flatten().flatten() {
-        let file = entry.file_name().to_string_lossy().into_owned();
-        let day = file
-            .strip_suffix(".log.gz")
-            .and_then(|stem| stem.get(stem.len().saturating_sub(10)..));
-        if day.is_some_and(|day| expired(day, now, keep_days)) {
-            fs::remove_file(entry.path())?;
-            done.deleted += 1;
+impl StateDir {
+    /// The daily step for the logs: each log of an earlier day goes to the archive, and the archives past `keep_days` go.
+    pub fn rotate_logs(&self, keep_days: u32, now: i64) -> io::Result<Rotated> {
+        let mut done = Rotated::default();
+        let today = clock::day(now);
+        let logs = self.logs();
+        let archive = self.archive();
+        for entry in fs::read_dir(&logs).into_iter().flatten().flatten() {
+            let path = entry.path();
+            let Some(name) = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .and_then(|n| n.strip_suffix(".log"))
+            else {
+                continue;
+            };
+            let Some(day) = first_day(&path).filter(|day| *day < today) else {
+                continue;
+            };
+            fs::create_dir_all(&archive)?;
+            let part = archive.join(format!("{name}-{day}.part"));
+            fs::rename(&path, &part)?;
+            append_gzip(&part, &archive.join(format!("{name}-{day}.log.gz")))?;
+            fs::remove_file(&part)?;
+            done.archived += 1;
         }
+        for entry in fs::read_dir(&archive).into_iter().flatten().flatten() {
+            let file = entry.file_name().to_string_lossy().into_owned();
+            let day = file
+                .strip_suffix(".log.gz")
+                .and_then(|stem| stem.get(stem.len().saturating_sub(10)..));
+            if day.is_some_and(|day| expired(day, now, keep_days)) {
+                fs::remove_file(entry.path())?;
+                done.deleted += 1;
+            }
+        }
+        Ok(done)
     }
-    Ok(done)
 }
 
 /// The day (`YYYY-MM-DD`) a log's first line is stamped with.

@@ -2,9 +2,8 @@
 //! work only on a yes or a watched repo's name; any other reply is a question to the session, which answers and asks
 //! again. Any other question is answered by the reply. The answer is a message, not a move: it carries the step's
 //! version and nothing else.
-use std::path::Path;
 
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use serde_json::Value;
@@ -30,12 +29,13 @@ fn move_target(question: &str) -> Option<String> {
 }
 
 /// The repo a reply to a move question picks: the question's own on a yes, else the watched repo it names.
-fn picked(state_dir: &Path, reply: &str, target: &str) -> Option<String> {
+fn picked(state_dir: &StateDir, reply: &str, target: &str) -> Option<String> {
     let reply = reply.trim().trim_end_matches(['.', '!']).to_lowercase();
     if YES.contains(&reply.as_str()) {
         return Some(target.to_string());
     }
-    settings::watched(state_dir)
+    state_dir
+        .watched()
         .into_iter()
         .map(|repo| repo.name)
         .find(|name| name.to_lowercase() == reply)
@@ -43,7 +43,7 @@ fn picked(state_dir: &Path, reply: &str, target: &str) -> Option<String> {
 
 /// Send under a question: (the chat's line).
 pub fn send(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     (key, text): (&str, &str),

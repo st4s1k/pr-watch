@@ -1,15 +1,15 @@
 //! While Automatic review and background sessions are on, a Claude Code that is not installed is in Errors at each
 //! check (a pass cannot start without it); the record closes once it is there or the sessions are off.
-use std::path::Path;
 
 use prw_core::session::env;
+use prw_core::statedir::StateDir;
 use prw_errors::Report;
 
 use crate::rules;
 
 const SOURCE: &str = "background reviews";
 
-pub fn run(state_dir: &Path) {
+pub fn run(state_dir: &StateDir) {
     let rules = rules::read(state_dir);
     if rules.on && rules.background && env::claude().is_err() {
         let mut error = Report::new(

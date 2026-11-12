@@ -1,11 +1,10 @@
 //! What a chat reads of Jira: `read board [open|<words>]` and `read ticket <KEY>`. Reads only.
 use prw_core::jira::{adf, Jira};
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure};
 use serde_json::json;
-use std::path::Path;
 
-fn open(state_dir: &Path) -> Result<Jira, Failure> {
+fn open(state_dir: &StateDir) -> Result<Jira, Failure> {
     Jira::open(state_dir).map_err(prw_jira_failure)
 }
 
@@ -23,9 +22,10 @@ fn quoted(words: &str) -> String {
 
 /// `read board [open|<words>]`: the team's open tickets, or a search by words, done ones too: key, summary, state,
 /// assignee.
-pub fn board(state_dir: &Path, words: &[&str]) -> Result<String, Failure> {
+pub fn board(state_dir: &StateDir, words: &[&str]) -> Result<String, Failure> {
     let jira = open(state_dir)?;
-    let project = settings::setting(state_dir, "jira_project")
+    let project = state_dir
+        .setting("jira_project")
         .as_str()
         .map(String::from)
         .filter(|project| !project.is_empty());
@@ -65,7 +65,7 @@ pub fn board(state_dir: &Path, words: &[&str]) -> Result<String, Failure> {
 }
 
 /// `read ticket <KEY>`: its whole text, criteria, subtasks, links, comments.
-pub fn ticket(state_dir: &Path, key: &str) -> Result<String, Failure> {
+pub fn ticket(state_dir: &StateDir, key: &str) -> Result<String, Failure> {
     if key.split_once('-').is_none_or(|(project, number)| {
         project.is_empty()
             || !project

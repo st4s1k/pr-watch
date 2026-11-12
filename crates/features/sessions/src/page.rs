@@ -2,12 +2,12 @@
 //! owns in red) and, on a card, the line of the session working on its PR (`live`) and its review session once it has
 //! closed (`past`). What a session is stays in the records; this only words it.
 use std::collections::HashMap;
-use std::path::Path;
 
+use prw_core::clock;
 use prw_core::prkey::PrKey;
-use prw_core::session::{client, Kind};
+use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{clock, paths};
 use serde_json::{json, Value};
 
 use crate::event::cut;
@@ -166,8 +166,8 @@ fn order(rows: &mut [Value]) {
 }
 
 /// `GET /api/sessions`: one page of rows, with the counts of the whole sheet.
-pub fn sheet(state_dir: &Path, conn: &Connection, page: usize) -> Result<Value, String> {
-    let hosts = client::list(state_dir);
+pub fn sheet(state_dir: &StateDir, conn: &Connection, page: usize) -> Result<Value, String> {
+    let hosts = state_dir.list_sessions();
     let records = record::all(conn)?;
     let mut rows: Vec<Value> = records
         .iter()
@@ -208,7 +208,7 @@ pub fn sheet(state_dir: &Path, conn: &Connection, page: usize) -> Result<Value, 
         .collect();
     Ok(json!({
         "rows": shown, "page": page, "pages": pages, "total": total, "live": live, "rogue": rogue,
-        "path": paths::db(state_dir).display().to_string(),
+        "path": state_dir.db().display().to_string(),
     }))
 }
 

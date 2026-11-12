@@ -2,11 +2,11 @@
 //! message's number), named in the message, and the session is told where to read it. A text, and a file that reads as
 //! UTF-8, goes through the chat's secret cut first; a picture or other binary stays as it is. A file that is empty, over
 //! 8 MB or not base64 is skipped.
+use prw_core::statedir::StateDir;
 use std::path::Path;
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use prw_core::paths;
 use serde_json::{json, Value};
 
 /// Bytes of one file kept with a message.
@@ -62,13 +62,13 @@ fn name_of(one: &Value, none: &str) -> String {
 
 /// Message `n`'s texts and files, kept: `([{"name", "path"}] in order, what `clean` cut)`.
 pub fn keep(
-    state_dir: &Path,
+    state_dir: &StateDir,
     chat: &str,
     n: i64,
     offered: &Offered,
     clean: impl Fn(&str) -> (String, Vec<String>),
 ) -> (Vec<Value>, Vec<String>) {
-    let attach = paths::chat_folder(state_dir, chat).join("attach");
+    let attach = state_dir.chat_folder(chat).join("attach");
     let (mut kept, mut cut) = (Vec::new(), Vec::new());
     let mut add = |name: String, data: &[u8], as_name: &str| {
         if let Some(path) = write(&attach, n, as_name, data) {

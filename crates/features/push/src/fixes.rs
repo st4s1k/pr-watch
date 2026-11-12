@@ -3,12 +3,13 @@
 //! review is among them, the review reads them first; then with Auto-push on the app pushes them, with it off they
 //! wait for you.
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
+use prw_core::keep;
 use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
-use prw_core::{checkouts, keep};
 use prw_pr::done;
 use prw_pr::engine::{Answer, Ctx, STAGED_UNREAD};
 use prw_pr::item::ItemEvent;
@@ -47,7 +48,7 @@ impl Staged {
 /// push `note` if it wrote one. `review`: Private review reads the PR's staged findings before the push.
 pub fn run(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     pr: &PrKey,
     (folder, note): (Option<&str>, Option<&str>),
     review: bool,
@@ -64,7 +65,7 @@ pub fn run(
             ctx.word(&kept.state)
         )));
     };
-    let folder: PathBuf = folder.map_or_else(|| checkouts::worktree(state_dir, pr), PathBuf::from);
+    let folder: PathBuf = folder.map_or_else(|| state_dir.pr_worktree(pr), PathBuf::from);
     let git = Git::find().map_err(usage)?;
     let Some(head) = head_of(&git, &folder)? else {
         return nopush::run(ctx, state_dir, (&key, &job), &folder);

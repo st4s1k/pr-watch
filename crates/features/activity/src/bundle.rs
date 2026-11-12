@@ -2,10 +2,11 @@
 //! `<state>/support/`. Attach it to a bug report.
 use std::fs::{self, File};
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
+use prw_core::clock;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{clock, paths};
 use prw_errors::text::redact;
 use serde_json::json;
 use zip::write::SimpleFileOptions;
@@ -14,7 +15,7 @@ fn failed(why: impl std::fmt::Display) -> String {
     format!("the support bundle was not made: {why}")
 }
 
-pub fn make(state_dir: &Path, conn: &Connection, now: i64) -> Result<PathBuf, String> {
+pub fn make(state_dir: &StateDir, conn: &Connection, now: i64) -> Result<PathBuf, String> {
     let folder = state_dir.join("support");
     fs::create_dir_all(&folder).map_err(failed)?;
     let name = clock::stamp(now).replace(':', "-");
@@ -27,9 +28,9 @@ pub fn make(state_dir: &Path, conn: &Connection, now: i64) -> Result<PathBuf, St
     };
     add(
         "config.json",
-        &fs::read_to_string(paths::config(state_dir)).unwrap_or_default(),
+        &fs::read_to_string(state_dir.config()).unwrap_or_default(),
     )?;
-    for entry in fs::read_dir(paths::logs(state_dir))
+    for entry in fs::read_dir(state_dir.logs())
         .into_iter()
         .flatten()
         .flatten()

@@ -4,13 +4,13 @@
 //! names the first move's key. A move whose why says "waits for <key>" expects nothing, nor does a PR whose ticket has
 //! another PR still open. (A refused move did not happen.)
 use std::collections::HashSet;
-use std::path::Path;
 
 use prw_core::door::{self, MoveRow};
 use prw_core::keep::{self, picture_keys};
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Expect, Registry};
-use prw_core::{clock, paths, store};
+use prw_core::{clock, store};
 use serde_json::Value;
 
 use crate::flow::DAY;
@@ -60,8 +60,8 @@ fn word(registry: &Registry, expect: &Expect) -> String {
         .map_or(state.to_string(), |state| state.word.to_string())
 }
 
-pub fn missed(state_dir: &Path, registry: &Registry) -> Vec<Problem> {
-    let Ok(conn) = store::open(&paths::db(state_dir)) else {
+pub fn missed(state_dir: &StateDir, registry: &Registry) -> Vec<Problem> {
+    let Ok(conn) = store::open(&state_dir.db()) else {
         return Vec::new();
     };
     let now = clock::now();

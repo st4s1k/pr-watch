@@ -1,10 +1,9 @@
 //! `prw install --check`: every dependency, one line each, with the fix beside what is missing; nothing is changed.
 //! The first run's screen 1 shows the same list.
-use std::path::Path;
 
 use prw_core::github::Github;
 use prw_core::programs::{self, Fix};
-use prw_core::{paths, settings};
+use prw_core::statedir::StateDir;
 
 use crate::skills;
 
@@ -68,8 +67,8 @@ fn signed_in(host: &str) -> Item {
 }
 
 /// Every dependency as an item, in the order the lines show.
-pub fn items(state_dir: &Path) -> Vec<Item> {
-    let host = settings::setting(state_dir, "github_host");
+pub fn items(state_dir: &StateDir) -> Vec<Item> {
+    let host = state_dir.setting("github_host");
     let host = host
         .as_str()
         .filter(|host| !host.is_empty())
@@ -78,7 +77,7 @@ pub fn items(state_dir: &Path) -> Vec<Item> {
 }
 
 /// The same, with the GitHub sign-in asked on `host` (the first run asks on the host it is given).
-pub fn items_for(state_dir: &Path, host: &str) -> Vec<Item> {
+pub fn items_for(state_dir: &StateDir, host: &str) -> Vec<Item> {
     let mut found = vec![
         tool("git", "git", "", true),
         tool("gh", "GitHub CLI", " (gh)", true),
@@ -86,11 +85,11 @@ pub fn items_for(state_dir: &Path, host: &str) -> Vec<Item> {
     if found[1].state == State::Ok {
         found.push(signed_in(host));
     }
-    found.push(if paths::config(state_dir).is_file() {
+    found.push(if state_dir.config().is_file() {
         Item {
             key: "config",
             state: State::Ok,
-            text: format!("config at {}", paths::config(state_dir).display()),
+            text: format!("config at {}", state_dir.config().display()),
             fix: None,
         }
     } else {
@@ -112,7 +111,7 @@ pub fn items_for(state_dir: &Path, host: &str) -> Vec<Item> {
     found
 }
 
-fn skills_item(state_dir: &Path) -> Item {
+fn skills_item(state_dir: &StateDir) -> Item {
     let all = crate::release::folder()
         .map(|release| skills::names(&release))
         .unwrap_or_default();
@@ -140,7 +139,7 @@ fn skills_item(state_dir: &Path) -> Item {
 }
 
 /// The lines, and whether anything needed is missing.
-pub fn report(state_dir: &Path) -> (String, bool) {
+pub fn report(state_dir: &StateDir) -> (String, bool) {
     let mut out = String::new();
     let mut missing = false;
     for item in items(state_dir) {

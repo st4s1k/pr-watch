@@ -2,9 +2,8 @@
 //! gets, written by code, never by a Claude turn. Each check writes `<ticket folder>/prs-status.txt` (tickets'
 //! `storyline`); the session's launch settings name `prw event <id> status` and a prompt hook `prw event <id> prompt`,
 //! which print it. A session of no ticket, or a ticket with no file, gets nothing added.
-use std::path::{Path, PathBuf};
-
-use prw_core::paths;
+use prw_core::statedir::StateDir;
+use std::path::PathBuf;
 
 use crate::record::Record;
 
@@ -13,12 +12,12 @@ pub const HEAD: &str = "Your story's PRs now:";
 const FILE: &str = "prs-status.txt";
 
 /// The file of the ticket `key` (`<KEY>` or `<KEY>@<repo>`).
-pub fn file(state_dir: &Path, key: &str) -> PathBuf {
-    paths::ticket_work(state_dir, key).join(FILE)
+pub fn file(state_dir: &StateDir, key: &str) -> PathBuf {
+    state_dir.ticket_work(key).join(FILE)
 }
 
 /// The lines of the file as they are now, "" when it has none.
-pub fn lines(state_dir: &Path, key: &str) -> String {
+pub fn lines(state_dir: &StateDir, key: &str) -> String {
     if key.is_empty() {
         return String::new();
     }
@@ -28,7 +27,7 @@ pub fn lines(state_dir: &Path, key: &str) -> String {
 }
 
 /// The heading and the lines of the session's ticket, "" for none.
-pub fn block(state_dir: &Path, session: &Record) -> String {
+pub fn block(state_dir: &StateDir, session: &Record) -> String {
     match lines(state_dir, &session.key) {
         shown if shown.is_empty() => shown,
         shown => format!("{HEAD}\n{shown}"),
@@ -36,7 +35,7 @@ pub fn block(state_dir: &Path, session: &Record) -> String {
 }
 
 /// `text` with the session's ticket's PRs' state under it, as it is now.
-pub fn added(state_dir: &Path, session: &Record, text: &str) -> String {
+pub fn added(state_dir: &StateDir, session: &Record, text: &str) -> String {
     match block(state_dir, session) {
         shown if shown.is_empty() => text.to_string(),
         shown => format!("{text}\n\n{shown}"),

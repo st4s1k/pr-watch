@@ -1,8 +1,8 @@
 //! The time math of the loop: which interval holds now (inside the working hours, outside them, or Manual), whether
 //! the hours hold at a local time, and whether a check is due.
-use std::path::Path;
 
 use prw_core::settings;
+use prw_core::statedir::StateDir;
 
 const INTERVAL: u64 = 60;
 const AFTER_HOURS: u64 = 3600;
@@ -30,12 +30,8 @@ pub enum Mode {
 }
 
 impl Timing {
-    pub fn read(state_dir: &Path) -> Timing {
-        let number = |key: &str, default: u64| {
-            settings::setting(state_dir, key)
-                .as_u64()
-                .unwrap_or(default)
-        };
+    pub fn read(state_dir: &StateDir) -> Timing {
+        let number = |key: &str, default: u64| state_dir.setting(key).as_u64().unwrap_or(default);
         let least = |secs: u64, least: u64| if secs == 0 { 0 } else { secs.max(least) };
         Timing {
             interval: least(number("check_interval", INTERVAL), LEAST_INTERVAL),
@@ -43,7 +39,7 @@ impl Timing {
                 number("after_hours_interval", AFTER_HOURS),
                 LEAST_AFTER_HOURS,
             ),
-            hours: settings::working_hours(state_dir),
+            hours: state_dir.working_hours(),
         }
     }
 

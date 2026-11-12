@@ -9,6 +9,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use prw_core::statedir::StateDir;
 use prw_core::{claude, clock, paths};
 
 use crate::release;
@@ -53,25 +54,25 @@ enum Link {
     Elsewhere(PathBuf),
 }
 
-fn copy_dir(state_dir: &Path, name: &str) -> PathBuf {
+fn copy_dir(state_dir: &StateDir, name: &str) -> PathBuf {
     state_dir.join("skills").join(name)
 }
 
-fn base_dir(state_dir: &Path, name: &str) -> PathBuf {
+fn base_dir(state_dir: &StateDir, name: &str) -> PathBuf {
     state_dir.join("skills-base").join(name)
 }
 
 /// Where the link of skill `name` is: `~/.claude/skills/<name>`, or the plugin folder for a session-only skill.
-fn link_path(state_dir: &Path, name: &str) -> Result<PathBuf, String> {
+fn link_path(state_dir: &StateDir, name: &str) -> Result<PathBuf, String> {
     if paths::SESSION_ONLY.contains(&name) {
-        return Ok(paths::session_skills(state_dir).join("skills").join(name));
+        return Ok(state_dir.session_skills().join("skills").join(name));
     }
     claude::skills_folder()
         .map(|folder| folder.join(name))
         .ok_or_else(|| "your home folder is not known".into())
 }
 
-fn state(state_dir: &Path, name: &str) -> Result<Link, String> {
+fn state(state_dir: &StateDir, name: &str) -> Result<Link, String> {
     let target = link_path(state_dir, name)?;
     let Ok(meta) = fs::symlink_metadata(&target) else {
         return Ok(Link::Missing);
@@ -152,7 +153,12 @@ fn move_aside(name: &str, at: &Path) -> Result<PathBuf, String> {
     Ok(moved)
 }
 
-fn install_one(state_dir: &Path, release: &Path, name: &str, ask: &Ask) -> Result<String, String> {
+fn install_one(
+    state_dir: &StateDir,
+    release: &Path,
+    name: &str,
+    ask: &Ask,
+) -> Result<String, String> {
     let (at, now) = (link_path(state_dir, name)?, state(state_dir, name)?);
     if matches!(now, Link::Folder) && !ask.force {
         return Ok(format!(
@@ -194,7 +200,7 @@ fn install_one(state_dir: &Path, release: &Path, name: &str, ask: &Ask) -> Resul
 
 /// One skill of the state folder.
 struct Skill<'a> {
-    state_dir: &'a Path,
+    state_dir: &'a StateDir,
     name: &'a str,
 }
 
@@ -238,8 +244,10 @@ fn write_small(release: &Path, name: &str) -> std::io::Result<()> {
 }
 
 /// The plugin folder's description, which Claude Code needs to load its `skills/`; written once.
-fn write_plugin(state_dir: &Path) -> std::io::Result<()> {
-    let manifest = paths::session_skills(state_dir).join(".claude-plugin/plugin.json");
+fn write_plugin(state_dir: &StateDir) -> std::io::Result<()> {
+    let manifest = state_dir
+        .session_skills()
+        .join(".claude-plugin/plugin.json");
     if manifest.is_file() {
         return Ok(());
     }
@@ -289,7 +297,7 @@ fn same_tree(a: &Path, b: &Path) -> bool {
 
 /// A retired skill taken out: its link, its copy and its base. A copy you edited, or a real folder, is moved aside.
 fn retire_one(
-    state_dir: &Path,
+    state_dir: &StateDir,
     name: &str,
     into: &str,
     dry: bool,
@@ -336,7 +344,7 @@ fn retire_one(
 }
 
 /// The summary lines of the retired skills taken out.
-fn retire(state_dir: &Path, dry: bool) -> Result<Vec<String>, String> {
+fn retire(state_dir: &StateDir, dry: bool) -> Result<Vec<String>, String> {
     let mut lines = Vec::new();
     for (name, into) in RETIRED {
         lines.extend(retire_one(state_dir, name, into, dry)?);
@@ -350,7 +358,7 @@ fn retire(state_dir: &Path, dry: bool) -> Result<Vec<String>, String> {
 /// is written at the plain name when nothing is there. Yours stays as it is. A skill you had switched off (nothing at
 /// the plain name) stays off. Done twice, the second changes nothing.
 pub fn carry_prefixed(
-    state_dir: &Path,
+    state_dir: &StateDir,
     release: &Path,
     shipped: &[String],
 ) -> Result<Vec<String>, String> {
@@ -371,7 +379,7 @@ pub fn carry_prefixed(
         let earlier = claude::skills_folder()
             .map(|folder| folder.join(plain))
             .into_iter()
-            .chain([paths::session_skills(state_dir).join("skills").join(plain)]);
+            .chain([state_dir.session_skills().join("skills").join(plain)]);
         let mut unlinked = false;
         for at in earlier {
             if fs::read_link(&at).ok().as_deref() == Some(old.as_path()) {
@@ -395,7 +403,7 @@ pub fn carry_prefixed(
 }
 
 /// The skills asked for, one line each. An optional skill only when named in `extras`.
-pub fn install(state_dir: &Path, ask: &Ask) -> Result<Vec<String>, String> {
+pub fn install(state_dir: &StateDir, ask: &Ask) -> Result<Vec<String>, String> {
     let release = release::folder()?;
     let shipped = names(&release);
     let mut lines = if ask.dry {
@@ -422,14 +430,14 @@ pub fn install(state_dir: &Path, ask: &Ask) -> Result<Vec<String>, String> {
 }
 
 /// An update takes out the retired skills as `install` does: how many went.
-pub fn retire_installed(state_dir: &Path) -> Result<usize, String> {
+pub fn retire_installed(state_dir: &StateDir) -> Result<usize, String> {
     Ok(retire(state_dir, false)?.len())
 }
 
 /// An update installs each review skill of the release that has no copy and no link yet: how many. A session-only
 /// skill whose copy is there but whose plugin link is not (an install before the plugin folder) is linked. An optional
 /// skill, a folder of your own and a link elsewhere stay as they are.
-pub fn install_new(state_dir: &Path, release: &Path) -> Result<usize, String> {
+pub fn install_new(state_dir: &StateDir, release: &Path) -> Result<usize, String> {
     let ask = Ask {
         force: false,
         dry: false,
@@ -471,7 +479,7 @@ impl Which {
 }
 
 /// The skill links PR Watch made (to a copy in the state folder) taken out; the copies stay with your edits.
-pub fn remove_links(state_dir: &Path, dry: bool, which: Which) -> Vec<String> {
+pub fn remove_links(state_dir: &StateDir, dry: bool, which: Which) -> Vec<String> {
     let Some(folder) = claude::skills_folder() else {
         return Vec::new();
     };
@@ -506,7 +514,7 @@ pub fn review_names() -> Vec<String> {
 }
 
 /// True when every review skill of the release is in `~/.claude/skills`: linked to its copy, or a folder of yours.
-pub fn review_on(state_dir: &Path) -> bool {
+pub fn review_on(state_dir: &StateDir) -> bool {
     let review = review_names();
     !review.is_empty()
         && review
@@ -515,7 +523,7 @@ pub fn review_on(state_dir: &Path) -> bool {
 }
 
 /// True when skill `name` is linked to its copy in the state folder.
-pub fn installed(state_dir: &Path, name: &str) -> bool {
+pub fn installed(state_dir: &StateDir, name: &str) -> bool {
     matches!(state(state_dir, name), Ok(Link::Copy))
 }
 
@@ -524,7 +532,7 @@ mod tests {
     use super::*;
 
     /// One test only touches HOME: a throwaway home under target/, with the state folder in it.
-    fn home(name: &str) -> (PathBuf, PathBuf, std::sync::MutexGuard<'static, ()>) {
+    fn home(name: &str) -> (PathBuf, StateDir, std::sync::MutexGuard<'static, ()>) {
         static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let guard = ONE_AT_A_TIME
             .lock()
@@ -532,14 +540,14 @@ mod tests {
         let home = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join(format!("../../../target/{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&home);
-        let state = home.join("state");
+        let state = StateDir::new(home.join("state"));
         fs::create_dir_all(home.join(".claude/skills")).unwrap();
         fs::create_dir_all(&state).unwrap();
         std::env::set_var("HOME", &home);
         (home, state, guard)
     }
 
-    fn stale(state: &Path, name: &str, mine: bool) {
+    fn stale(state: &StateDir, name: &str, mine: bool) {
         for top in ["skills", "skills-base"] {
             fs::create_dir_all(state.join(top).join(name)).unwrap();
             fs::write(

@@ -7,8 +7,9 @@ use std::time::Duration;
 use prw_core::fable::Fable;
 use prw_core::git::{said, Git};
 use prw_core::prkey::PrKey;
-use prw_core::session::{client, env, start};
-use prw_core::{clock, log, paths, settings, store};
+use prw_core::session::{env, start};
+use prw_core::statedir::StateDir;
+use prw_core::{clock, log, paths, store};
 use serde_json::{json, Value};
 
 use prw_core::session::Kind;
@@ -29,29 +30,29 @@ pub enum Started {
 
 /// Starts the session of `job`, or says why none started. A session of this PR (or ticket) and kind that ended is
 /// taken up again with `claude --resume`, unless the kind's table says it does not (a review pass is a new session).
-pub fn start(state_dir: &Path, job: &Job) -> Result<Started, String> {
+pub fn start(state_dir: &StateDir, job: &Job) -> Result<Started, String> {
     start_as(state_dir, job, prw_guard::spec(job.kind).resumes, None)
 }
 
 /// `start`, and the PR's ended session of the kind is taken up again whatever the kind says: the review of your own
 /// PR is one conversation with its memory.
-pub fn start_resuming(state_dir: &Path, job: &Job) -> Result<Started, String> {
+pub fn start_resuming(state_dir: &StateDir, job: &Job) -> Result<Started, String> {
     start_as(state_dir, job, true, None)
 }
 
 /// `start`, and the new session goes on in the Claude conversation `claude` (`claude --resume`): a plan's build knows
 /// what the plan read.
-pub fn start_from(state_dir: &Path, job: &Job, claude: &str) -> Result<Started, String> {
+pub fn start_from(state_dir: &StateDir, job: &Job, claude: &str) -> Result<Started, String> {
     start_as(state_dir, job, false, Some(claude))
 }
 
 fn start_as(
-    state_dir: &Path,
+    state_dir: &StateDir,
     job: &Job,
     resumes: bool,
     from: Option<&str>,
 ) -> Result<Started, String> {
-    let mut conn = store::open(&paths::db(state_dir))?;
+    let mut conn = store::open(&state_dir.db())?;
     end::reap(&mut conn, state_dir)?;
     // a session that goes on in a conversation is a resume, which no limit held before
     if from.is_none() {
@@ -91,14 +92,14 @@ fn start_as(
 
 /// Starts the session again from its record, in a new host with `claude --resume`: a SessionEnd with no done, or the
 /// page's terminal on a session whose host ended. Its folder, model and words are the kind's, as at its first start.
-pub fn resume(state_dir: &Path, id: &str) -> Result<(), String> {
+pub fn resume(state_dir: &StateDir, id: &str) -> Result<(), String> {
     resume_with(state_dir, id, "")
 }
 
 impl Record {
     /// This ended session goes on with `text`. Origin is fetched in its folder first, so a session taken up days
     /// later reads today's main: its own `git fetch` is refused. The session still goes on when the fetch fails.
-    pub fn go_on(&self, state_dir: &Path, text: &str) -> Result<(), String> {
+    pub fn go_on(&self, state_dir: &StateDir, text: &str) -> Result<(), String> {
         if !self.folder.is_empty() {
             let fetched = Git::find().and_then(|git| {
                 git.run(Path::new(&self.folder), &["fetch", "--quiet", "origin"])
@@ -116,8 +117,8 @@ impl Record {
 }
 
 /// `resume`, and the session hears `input` first (a resumed conversation has its first prompt already).
-pub fn resume_with(state_dir: &Path, id: &str, input: &str) -> Result<(), String> {
-    let mut conn = store::open(&paths::db(state_dir))?;
+pub fn resume_with(state_dir: &StateDir, id: &str, input: &str) -> Result<(), String> {
+    let mut conn = store::open(&state_dir.db())?;
     let session = record::get(&conn, id)?.ok_or_else(|| format!("no session {id} is kept"))?;
     let kind = session.kind;
     if kind == Kind::Mine {
@@ -147,7 +148,7 @@ pub fn resume_with(state_dir: &Path, id: &str, input: &str) -> Result<(), String
 /// Runs the claimed session's program in its host; the record is Working once the host answers, ended if it cannot.
 fn go(
     conn: &mut store::Connection,
-    state_dir: &Path,
+    state_dir: &StateDir,
     job: &Job,
     session: &Record,
     claude: &Path,
@@ -168,7 +169,7 @@ fn go(
     if resume {
         // the host it replaces may still be going down
         end::wait_gone(state_dir, &session.host, Duration::from_secs(5));
-        if client::info(state_dir, &session.host).is_ok() {
+        if state_dir.session_info(&session.host).is_ok() {
             record::set_state(conn, &session.id, Session::Ended)?;
             return Err(format!("session {} is still running", session.id));
         }
@@ -185,7 +186,7 @@ fn go(
 }
 
 fn run(
-    state_dir: &Path,
+    state_dir: &StateDir,
     job: &Job,
     session: &Record,
     options: &Options,
@@ -222,7 +223,7 @@ fn run(
             file.display().to_string(),
         ]);
     }
-    let tickets = settings::setting(state_dir, "tickets_dir");
+    let tickets = state_dir.setting("tickets_dir");
     if let Some(dir) = tickets_folder(tickets.as_str().unwrap_or(""), options.words) {
         command.extend(["--add-dir".into(), dir.display().to_string()]);
     }
@@ -253,7 +254,7 @@ fn run(
         ticket: job.ticket,
         pr: &session.pr,
     };
-    start::run(state_dir, id, &label, &setup, &command)
+    state_dir.start_session(id, &label, &setup, &command)
 }
 
 /// The conversation of a resumed session already has its first prompt: it hears only what the job brings.
@@ -267,8 +268,8 @@ fn first_words<'a>(resume: bool, job: &'a Job, options: &'a Options) -> &'a str 
 
 /// The plugin folder of the session-only skills, for a kind whose skills include one of them; none while the folder
 /// is not there (Claude Code refuses a plugin folder it cannot find).
-fn session_skills(state_dir: &Path, kind: Kind) -> Option<PathBuf> {
-    let folder = paths::session_skills(state_dir);
+fn session_skills(state_dir: &StateDir, kind: Kind) -> Option<PathBuf> {
+    let folder = state_dir.session_skills();
     let wanted = prw_guard::spec(kind)
         .skills
         .iter()
@@ -292,13 +293,13 @@ fn tickets_folder(setting: &str, kind: Kind) -> Option<PathBuf> {
 }
 
 /// A plan or build session's ticket folder (`$WORK`), the one place the guard and `--add-dir` both take it from.
-fn ticket_work(state_dir: &Path, kind: Kind, ticket: &str) -> Option<PathBuf> {
-    (kind.on_ticket() && !ticket.is_empty()).then(|| paths::ticket_work(state_dir, ticket))
+fn ticket_work(state_dir: &StateDir, kind: Kind, ticket: &str) -> Option<PathBuf> {
+    (kind.on_ticket() && !ticket.is_empty()).then(|| state_dir.ticket_work(ticket))
 }
 
 /// The same for every kind: whose session it is, where `prw` and the state folder are, the Docker config, and gh
 /// opening no page.
-fn environment(state_dir: &Path, prw: &Path, job: &Job, id: &str) -> Vec<(String, String)> {
+fn environment(state_dir: &StateDir, prw: &Path, job: &Job, id: &str) -> Vec<(String, String)> {
     let mut path: Vec<PathBuf> = prw.parent().map(Path::to_path_buf).into_iter().collect();
     path.extend(std::env::split_paths(
         &std::env::var_os("PATH").unwrap_or_default(),
@@ -315,13 +316,14 @@ fn environment(state_dir: &Path, prw: &Path, job: &Job, id: &str) -> Vec<(String
                 .into_owned(),
         ),
     ];
-    let host = settings::watched(state_dir)
+    let host = state_dir
+        .watched()
         .into_iter()
         .find(|repo| repo.name == job.repo)
         .map(|repo| repo.host)
         .filter(|host| !host.is_empty() && host != "github.com");
     env.extend(host.map(|host| ("GH_HOST".to_string(), host)));
-    env.extend(env::docker(state_dir));
+    env.extend(state_dir.docker_env());
     env
 }
 
@@ -329,7 +331,7 @@ fn environment(state_dir: &Path, prw: &Path, job: &Job, id: &str) -> Vec<(String
 /// session-only ones are links to); any other session, the folder of each skill its kind lists (the link and the
 /// copy), so a skill's step files in `references/` open with it; a fix session besides, the rules file of
 /// prw-pr-implement that its own skill sends it to and the team's `verify-changes` skill.
-fn read_folders(state_dir: &Path, kind: Kind, on_ticket: bool) -> Vec<String> {
+fn read_folders(state_dir: &StateDir, kind: Kind, on_ticket: bool) -> Vec<String> {
     let copies = state_dir.join("skills");
     if on_ticket {
         return vec!["~/.claude/skills".into(), copies.display().to_string()];
@@ -359,7 +361,13 @@ fn read_folders(state_dir: &Path, kind: Kind, on_ticket: bool) -> Vec<String> {
 /// The `--settings` of a launch: the guard before every tool call, the hooks that tell prw what the session does
 /// (`prw event`), what the kind's table allows, the attribution off
 /// (no "Co-Authored-By" in a commit, no "Generated with" line in a PR) and no suggested prompt.
-fn settings_json(prw: &Path, state_dir: &Path, options: &Options, job: &Job, id: &str) -> Value {
+fn settings_json(
+    prw: &Path,
+    state_dir: &StateDir,
+    options: &Options,
+    job: &Job,
+    id: &str,
+) -> Value {
     // a plan or build session also writes its ticket's folder and reads the skills (never writes them)
     let on_ticket = options.words.on_ticket() && !job.ticket.is_empty();
     let mut folders = vec![options.folder.clone()];
@@ -369,8 +377,8 @@ fn settings_json(prw: &Path, state_dir: &Path, options: &Options, job: &Job, id:
         "folders": folders,
         "read": read_folders(state_dir, options.words, on_ticket),
         "jira_keys": [job.ticket],
-        "keys_file": if on_ticket { paths::session_keys(state_dir, id) } else { PathBuf::new() },
-        "tickets_dir": settings::setting(state_dir, "tickets_dir").as_str().unwrap_or(""),
+        "keys_file": if on_ticket { state_dir.session_keys(id) } else { PathBuf::new() },
+        "tickets_dir": state_dir.setting("tickets_dir").as_str().unwrap_or(""),
         "prw": prw,
     });
     let guard = format!(
@@ -426,9 +434,9 @@ mod tests {
 
     #[test]
     fn every_kind_reads_the_folder_of_each_skill_it_lists_and_a_fix_session_a_few_more() {
-        let state = Path::new("/s");
+        let state = StateDir::new("/s");
         for kind in Kind::ALL {
-            let folders = read_folders(state, kind, false);
+            let folders = read_folders(&state, kind, false);
             for skill in prw_guard::spec(kind).skills {
                 assert!(
                     folders.contains(&format!("~/.claude/skills/{skill}")),
@@ -440,7 +448,7 @@ mod tests {
                 );
             }
         }
-        let fix = read_folders(state, Kind::Fix, false);
+        let fix = read_folders(&state, Kind::Fix, false);
         for extra in [
             "/s/skills/prw-pr-implement/references",
             "~/.claude/skills/code-style-rules",
@@ -449,10 +457,10 @@ mod tests {
             assert!(fix.contains(&extra.to_string()), "{extra}");
         }
         assert_eq!(
-            read_folders(state, Kind::Build, true),
+            read_folders(&state, Kind::Build, true),
             ["~/.claude/skills", "/s/skills"]
         );
-        assert!(!read_folders(state, Kind::Review, false)
+        assert!(!read_folders(&state, Kind::Review, false)
             .iter()
             .any(|folder| folder == "~/.claude" || folder.ends_with("skills")));
     }
@@ -468,7 +476,7 @@ mod tests {
             input: "the news",
             short: false,
         };
-        let mut options = options::of(&job, Path::new("/no/such/state"), "orders-201-review");
+        let mut options = options::of(&job, &StateDir::new("/no/such/state"), "orders-201-review");
         options.prompt = "first prompt".into();
         assert_eq!(first_words(true, &job, &options), "the news");
         assert_eq!(first_words(false, &job, &options), "first prompt");

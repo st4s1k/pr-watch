@@ -1,7 +1,7 @@
 //! `prw jira transition <KEY> [<id>]`: lists the status and the moves, or applies one.
-use std::path::Path;
 
 use prw_core::jira::{Fail, Jira};
+use prw_core::statedir::StateDir;
 use prw_core::wire::Reply;
 use serde_json::json;
 
@@ -46,7 +46,7 @@ fn with_needs(jira: &Jira, path: &str, id: &str, fail: Fail) -> Fail {
     }
 }
 
-pub fn run(state_dir: &Path, key: &str, id: Option<&str>) -> Reply {
+pub fn run(state_dir: &StateDir, key: &str, id: Option<&str>) -> Reply {
     let jira = open(state_dir)?;
     let mut out = String::new();
     if let Some(id) = id {

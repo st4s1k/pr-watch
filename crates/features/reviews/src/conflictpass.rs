@@ -2,13 +2,13 @@
 //! per conflicting file, the PR's change, main's change since the PR's base and the merge's conflict hunks, read in
 //! prw's own clone; `prw review conflict-end` posts the session's suggestions file as ONE comment on the PR, the earlier
 //! one deleted. Your own PRs get no pass: the conflict session solves theirs.
-use std::path::Path;
 
 use prw_core::checkouts;
 use prw_core::git::{said, Git};
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 
@@ -73,7 +73,7 @@ fn or_none(text: String) -> String {
 
 pub fn start(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     (repo, pr): (&Repo, &PrKey),
     session: &str,
 ) -> Result<String, Failure> {
@@ -164,7 +164,7 @@ pub fn start(
 /// Posts the session's file (or nothing, with `--none`) and ends the pass at once.
 pub fn end(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     (repo, pr): (&Repo, &PrKey),
     (session, none): (&str, bool),
 ) -> Result<String, Failure> {
@@ -175,7 +175,7 @@ pub fn end(
 
 fn post(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     (repo, pr): (&Repo, &PrKey),
     (session, none): (&str, bool),
 ) -> Result<String, Failure> {

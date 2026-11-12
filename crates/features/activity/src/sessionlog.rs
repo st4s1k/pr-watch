@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use prw_core::clock;
+use prw_core::statedir::StateDir;
 use prw_core::when::when;
 use serde_json::{json, Value};
 
@@ -199,7 +200,7 @@ fn file_stamp(now: i64) -> String {
 
 /// Writes the export of the log at `log` to `exports/<name>-<time>.md` of the state folder; its path.
 pub fn export(
-    state_dir: &Path,
+    state_dir: &StateDir,
     (name, log): (&str, &Path),
     (title, facts): (&str, &[(&str, String)]),
     now: i64,

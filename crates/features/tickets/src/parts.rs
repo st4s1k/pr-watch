@@ -7,12 +7,11 @@
 //! its repo. With `Merges first: <repo>`, each other repo's open PR of the ticket waits (`prw_pr::waits`) for that
 //! repo's newest PR to merge. A part opens its PR with `prw pr-staged <KEY>@<repo>` (`firstpr.rs`).
 use std::collections::BTreeSet;
-use std::path::Path;
 
-use prw_core::session::client;
 use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{keep, log, paths, settings};
+use prw_core::{keep, log, paths};
 use prw_pr::waits;
 use prw_sessions::options::Job;
 use prw_sessions::record::{self, Record};
@@ -119,7 +118,7 @@ fn ends(conn: &Connection, ticket: &str, repo: &str, found: &[Pr]) -> String {
 }
 
 /// A part whose reason came: its session ends and the notes keep why.
-fn end_parts(state_dir: &Path, conn: &mut Connection) -> Vec<String> {
+fn end_parts(state_dir: &StateDir, conn: &mut Connection) -> Vec<String> {
     let all = prs::by_ticket(conn);
     let mut lines = Vec::new();
     for (ticket, repo, session) in live_parts(conn) {
@@ -147,7 +146,7 @@ fn end_parts(state_dir: &Path, conn: &mut Connection) -> Vec<String> {
 /// The part in `repo` of `key`, started (or taken up again once PR Watch had ended it): its line, none when nothing
 /// started.
 fn begin_one(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     (key, repo, change): (&str, &str, &str),
     first: &Work,
@@ -207,7 +206,7 @@ fn begin_one(
 }
 
 /// Each ticket whose plan is ready and whose session runs: a part in each other watched repo its plan names.
-fn begin_parts(state_dir: &Path, conn: &mut Connection, data: &Value) -> Vec<String> {
+fn begin_parts(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec<String> {
     let all = prs::by_ticket(conn);
     let mut lines = Vec::new();
     for row in read::all(data) {
@@ -222,7 +221,7 @@ fn begin_parts(state_dir: &Path, conn: &mut Connection, data: &Value) -> Vec<Str
         let found = all.get(key).map_or(&[][..], Vec::as_slice);
         for (repo, change) in plan::of(state_dir, key).also {
             if repo == first.repo
-                || settings::repo(state_dir, &repo).is_none()
+                || state_dir.repo(&repo).is_none()
                 || newest(found, &repo).is_some()
                 || live_parts(conn)
                     .iter()
@@ -237,7 +236,7 @@ fn begin_parts(state_dir: &Path, conn: &mut Connection, data: &Value) -> Vec<Str
 }
 
 /// Each live part of a building ticket is told Build it, once: told again at the next check when it did not take.
-fn tell_parts(state_dir: &Path, conn: &mut Connection) -> Vec<String> {
+fn tell_parts(state_dir: &StateDir, conn: &mut Connection) -> Vec<String> {
     let mut lines = Vec::new();
     for (ticket, repo, session) in live_parts(conn) {
         let mut now = kept(conn, &session.key).unwrap_or_default();
@@ -245,7 +244,7 @@ fn tell_parts(state_dir: &Path, conn: &mut Connection) -> Vec<String> {
         if now.built || !BUILDING.contains(&step.as_str()) {
             continue;
         }
-        match client::send(state_dir, &session.host, BUILD_IT) {
+        match state_dir.send_to_session(&session.host, BUILD_IT) {
             Ok(()) => {
                 now.built = true;
                 keep_it(conn, &session.key, &now);
@@ -261,7 +260,7 @@ fn tell_parts(state_dir: &Path, conn: &mut Connection) -> Vec<String> {
 
 /// With the plan's `Merges first: <repo>`: each other repo's open PR of the ticket waits for that repo's newest PR to
 /// merge ("<repo>" while it has none yet); none when that PR merged or closed before another opened.
-fn order(state_dir: &Path, conn: &mut Connection, ticket: &str) -> Vec<String> {
+fn order(state_dir: &StateDir, conn: &mut Connection, ticket: &str) -> Vec<String> {
     let Some(first) = plan::of(state_dir, ticket).first else {
         return Vec::new();
     };
@@ -293,7 +292,7 @@ fn order(state_dir: &Path, conn: &mut Connection, ticket: &str) -> Vec<String> {
 }
 
 /// The check's turn: parts ended, started and told; then the order of the PRs of each ticket that has parts.
-pub fn follow(state_dir: &Path, conn: &mut Connection, data: &Value) -> Vec<String> {
+pub fn follow(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec<String> {
     let mut lines = end_parts(state_dir, conn);
     lines.extend(begin_parts(state_dir, conn, data));
     lines.extend(tell_parts(state_dir, conn));

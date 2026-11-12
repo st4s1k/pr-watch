@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use axum::response::sse::{Event, KeepAlive, Sse};
 use futures_util::stream::{self, Stream};
-use prw_core::{paths, store};
+use prw_core::store;
 use tokio::sync::{broadcast, watch};
 
 use crate::app::Shared;
@@ -34,7 +34,7 @@ async fn slices_now(shared: &Arc<Shared>) -> Vec<(&'static str, serde_json::Valu
 
 /// Looks at the db twice a second and, when another connection wrote, sends the slices that changed and a cards event.
 pub async fn watch_db(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
-    let Ok(conn) = store::open(&paths::db(&shared.state_dir)) else {
+    let Ok(conn) = store::open(&shared.state_dir.db()) else {
         return;
     };
     let mut seen = version(&conn);

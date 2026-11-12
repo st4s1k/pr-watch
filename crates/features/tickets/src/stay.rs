@@ -3,10 +3,10 @@
 //! does. Not while the session owes `step <KEY> done` (the ticket at finishing with Finish in Jira on: `late.rs` gives
 //! up on it), and not before the merge: a session on an open PR keeps running. The merge's time is when the PR's own
 //! step went to merged, as the check saw it.
-use std::path::Path;
 
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{door, log, settings};
+use prw_core::{door, log};
 use prw_pr::engine::PR;
 use prw_sessions::end;
 use serde_json::Value;
@@ -43,8 +43,8 @@ fn merged_at(conn: &Connection, prs: &[Pr]) -> Option<i64> {
 }
 
 /// The check's turn: each running session of a merged ticket whose stay-open time passed ends, one line each.
-pub fn run(conn: &mut Connection, state_dir: &Path, rows: &[&Value], now: i64) -> Vec<String> {
-    let (finish_on, stay) = (finishes(state_dir), settings::stay_open_minutes(state_dir));
+pub fn run(conn: &mut Connection, state_dir: &StateDir, rows: &[&Value], now: i64) -> Vec<String> {
+    let (finish_on, stay) = (finishes(state_dir), state_dir.stay_open_minutes());
     let all = prs::by_ticket(conn);
     let mut lines = Vec::new();
     for (key, ticket) in Ticket::with_steps(conn, rows) {

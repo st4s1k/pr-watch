@@ -28,8 +28,9 @@ use std::io::Read;
 use std::path::Path;
 use std::process::ExitCode;
 
+use prw_core::statedir::StateDir;
 use prw_core::wire::{json, usage, Args, Reply};
-use prw_core::{clock, home, macwait};
+use prw_core::{clock, home};
 use serde_json::{json, Value};
 
 pub use builds::starts_build;
@@ -59,7 +60,7 @@ pub fn hook(limits: &str) -> ExitCode {
     match verdict {
         Ok((Pass::Heavy, cwd)) => {
             if let Ok(state_dir) = home::state_dir(None) {
-                macwait::hold(&state_dir, &cwd);
+                state_dir.macwait_hold(&cwd);
             }
             ExitCode::SUCCESS
         }
@@ -86,8 +87,8 @@ pub fn kind_words(args: &Args, kind: &str) -> Reply {
 }
 
 /// `prw mac-waits [--json]`: the sessions that wait for the computer now.
-pub fn mac_waits(state_dir: &Path, args: &Args) -> Reply {
-    let marks = macwait::live(state_dir);
+pub fn mac_waits(state_dir: &StateDir, args: &Args) -> Reply {
+    let marks = state_dir.macwait_live();
     if args.json() {
         return Ok(json(json!({ "waits": marks })));
     }

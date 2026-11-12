@@ -1,9 +1,9 @@
 //! The order of a board's columns, Jira's own order of statuses (its workflow is closed to us, the board is open):
 //! `/rest/agile/1.0/board/<id>/configuration`, each column's statuses by name, kept a day in `pr-watch.db` per sprint.
 //! A ticket at or past a move's target has nothing left to move.
-use std::path::Path;
 
 use prw_core::jira::Jira;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, keep};
 use serde_json::{json, Map, Value};
@@ -32,7 +32,7 @@ fn kept(conn: &Connection) -> Value {
 }
 
 fn read_columns(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     jira: &Jira,
     sprint: i64,
@@ -64,7 +64,7 @@ fn read_columns(
 /// The columns of `sprint`'s board, in order, each with its status names: as kept when under a day old, else read.
 /// A failed call or no names: none, nothing kept, read again at the next check.
 pub(crate) fn of_sprint(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     jira: &Jira,
     sprint: i64,
@@ -90,7 +90,13 @@ pub(crate) fn kept_of(conn: &Connection, sprint: &str) -> Option<Columns> {
 }
 
 /// Reads (or renews) the board of each active sprint of the read, so the page finds them kept.
-pub(crate) fn follow(state_dir: &Path, conn: &mut Connection, jira: &Jira, read: &Value, now: i64) {
+pub(crate) fn follow(
+    state_dir: &StateDir,
+    conn: &mut Connection,
+    jira: &Jira,
+    read: &Value,
+    now: i64,
+) {
     let mut seen: Vec<i64> = Vec::new();
     for row in read::all(read) {
         if let Some(id) = row["sprint"]["id"]
@@ -107,7 +113,7 @@ pub(crate) fn follow(state_dir: &Path, conn: &mut Connection, jira: &Jira, read:
 
 /// The columns of the board of `key`'s sprint (its story's when it has none); none for no sprint.
 pub(crate) fn for_key(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     jira: &Jira,
     read: &Value,

@@ -6,12 +6,12 @@
 //!
 //! Why (the maintainer, 2026-10-16 and 2026-10-19): a review finds issues the story's session must hear, and it is a
 //! hierarchy, so the report stops at the story's session.
-use std::path::Path;
 
 use prw_core::keep;
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_errors::Report;
 use prw_pr::engine::PR;
@@ -46,7 +46,7 @@ fn reviewed(conn: &Connection, session: &str) -> Option<Reviewed> {
     })
 }
 
-fn failed(state_dir: &Path, id: &str, session: &str, why: &str) {
+fn failed(state_dir: &StateDir, id: &str, session: &str, why: &str) {
     let mut error = Report::new(
         "report",
         "warning",
@@ -59,7 +59,7 @@ fn failed(state_dir: &Path, id: &str, session: &str, why: &str) {
 /// The report (record `id`, its `text`) filed by the session `reporter`, told to its story's session when `reporter` is
 /// a private review: the name of the session told, if one was.
 pub fn told(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &Connection,
     reporter: &str,
     (id, text): (&str, &str),

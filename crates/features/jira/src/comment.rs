@@ -3,11 +3,11 @@
 //! first (states.rs). Each comment posted or edited is kept as a (key, id) row, so the private review's ticket-change
 //! check skips PR Watch's own comments.
 use std::fs;
-use std::path::Path;
 
 use prw_core::jira::{adf, Jira};
+use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Args, Reply};
-use prw_core::{keep, paths, store};
+use prw_core::{keep, store};
 use serde_json::{json, Value};
 
 use crate::mention::Mentions;
@@ -57,7 +57,7 @@ fn posted_already(
         .and_then(|one| one["id"].as_str().map(String::from)))
 }
 
-pub fn run(state_dir: &Path, args: &Args, key: &str, file: &str) -> Reply {
+pub fn run(state_dir: &StateDir, args: &Args, key: &str, file: &str) -> Reply {
     let text = fs::read_to_string(file).map_err(|why| usage(format!("{file}: {why}")))?;
     let mut body = adf::to_adf(&states::fill(&text));
     let (update, reply_to) = (args.flag("--update"), args.flag("--reply-to"));
@@ -96,7 +96,7 @@ pub fn run(state_dir: &Path, args: &Args, key: &str, file: &str) -> Reply {
         .map(String::from)
         .or_else(|| update.map(String::from))
         .unwrap_or_default();
-    let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
+    let mut conn = store::open(&state_dir.db()).map_err(usage)?;
     keep::note_put(&mut conn, OWN, &format!("{key} {id}"), "1")?;
     let thread = said["parentId"]
         .as_str()

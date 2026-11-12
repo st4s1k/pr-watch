@@ -5,8 +5,8 @@
 //! origin that names its key (you may work on it by hand). A ticket with a PR in any state is left alone, quietly. A story with subtasks is never started, its subtasks are. Build builds each plan that is ready, as if you
 //! pressed Build it. A start that cannot launch holds Plan to the next check.
 use std::collections::HashMap;
-use std::path::Path;
 
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::{clock, log, settings};
@@ -20,19 +20,16 @@ use crate::{branches, button, claims, order, prs, read, who, work};
 const BUSY: [&str; 5] = ["read", "plan", "plan_ready", "build", "test"];
 const DEFAULT_AT_ONCE: u64 = 1;
 
-pub(crate) fn switch(state_dir: &Path, name: &str) -> bool {
-    settings::setting(state_dir, "tickets")[name] == true
+pub(crate) fn switch(state_dir: &StateDir, name: &str) -> bool {
+    state_dir.setting("tickets")[name] == true
 }
 
-pub(crate) fn working(state_dir: &Path, now: i64) -> bool {
-    settings::within(
-        settings::working_hours(state_dir),
-        clock::local_minutes(now),
-    )
+pub(crate) fn working(state_dir: &StateDir, now: i64) -> bool {
+    settings::within(state_dir.working_hours(), clock::local_minutes(now))
 }
 
-fn at_once(state_dir: &Path) -> usize {
-    settings::setting(state_dir, "tickets")["at_once"]
+fn at_once(state_dir: &StateDir) -> usize {
+    state_dir.setting("tickets")["at_once"]
         .as_u64()
         .unwrap_or(DEFAULT_AT_ONCE)
         .clamp(1, 4) as usize
@@ -75,7 +72,7 @@ fn plannable(row: &Value, parents: &HashMap<&str, &str>) -> bool {
 
 /// True when nothing is on the In Progress ticket: no PR of yours, no open PR of a teammate's that names it, no session
 /// of PR Watch's, no branch on origin that names its key. A branch that cannot be looked up is not nothing.
-fn idle(state_dir: &Path, conn: &Connection, key: &str) -> bool {
+fn idle(state_dir: &StateDir, conn: &Connection, key: &str) -> bool {
     !prs::has_any(conn, key)
         && who::teammate_pr(conn, key).is_none()
         && button::no_session(conn, key)
@@ -90,7 +87,7 @@ fn fresh(conn: &Connection, steps: &HashMap<String, Ticket>, key: &str) -> bool 
 /// The keys of the tickets Plan by itself starts next, in the order it takes them, while its switch is on and the last
 /// read of Jira worked. The row of each says "Queued · 1st" and on. An In Progress ticket counts when no kept branch,
 /// PR or session of PR Watch's is on it (the look at origin itself waits for the start).
-pub fn queue(state_dir: &Path, conn: &Connection, data: &Value) -> Vec<String> {
+pub fn queue(state_dir: &StateDir, conn: &Connection, data: &Value) -> Vec<String> {
     if !switch(state_dir, "auto_plan") || !data["failedAt"].is_null() {
         return Vec::new();
     }
@@ -111,12 +108,12 @@ pub fn queue(state_dir: &Path, conn: &Connection, data: &Value) -> Vec<String> {
 }
 
 /// Sessions at once, as Plan counts them.
-pub fn most(state_dir: &Path) -> usize {
+pub fn most(state_dir: &StateDir) -> usize {
     at_once(state_dir)
 }
 
 fn plan(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     data: &Value,
@@ -159,7 +156,7 @@ fn plan(
 }
 
 fn build(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     data: &Value,
@@ -194,7 +191,7 @@ fn build(
 
 /// The check's turn: Plan's, then Build's, each only when its switch is on and the hours allow.
 pub fn follow(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     data: &Value,

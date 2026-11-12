@@ -1,11 +1,11 @@
 //! The permission rules PR Watch added to `permissions.allow` of `~/.claude/settings.json`, taken out again.
-use std::path::Path;
 
 use prw_core::claude;
+use prw_core::statedir::StateDir;
 use prw_settings::permissions;
 
 /// How many rules were taken out (`dry`: how many would be); Err says why the file was left alone.
-pub fn remove(state_dir: &Path, dry: bool) -> Result<usize, String> {
+pub fn remove(state_dir: &StateDir, dry: bool) -> Result<usize, String> {
     let path = claude::settings_path().ok_or("your home folder is not known")?;
     let mut settings = claude::read_settings(&path)?;
     let ours: Vec<String> = permissions::rules()
@@ -23,7 +23,7 @@ pub fn remove(state_dir: &Path, dry: bool) -> Result<usize, String> {
     });
     let taken = before - allow.len();
     if taken > 0 && !dry {
-        claude::write_settings(state_dir, &path, &settings)?;
+        state_dir.write_claude_settings(&path, &settings)?;
     }
     Ok(taken)
 }
@@ -38,7 +38,7 @@ fn old(rule: &str) -> bool {
 
 /// The old app's rules taken out and prw's put in their place, when you had any (consent was given once: no rule
 /// of yours is added). How many old rules went; Err says why the file was left alone.
-pub fn switch(state_dir: &Path, dry: bool) -> Result<usize, String> {
+pub fn switch(state_dir: &StateDir, dry: bool) -> Result<usize, String> {
     let path = claude::settings_path().ok_or("your home folder is not known")?;
     let mut settings = claude::read_settings(&path)?;
     let Some(allow) = settings["permissions"]["allow"].as_array_mut() else {
@@ -56,6 +56,6 @@ pub fn switch(state_dir: &Path, dry: bool) -> Result<usize, String> {
             allow.push(rule);
         }
     }
-    claude::write_settings(state_dir, &path, &settings)?;
+    state_dir.write_claude_settings(&path, &settings)?;
     Ok(taken)
 }

@@ -6,7 +6,8 @@ use std::path::Path;
 use prw_core::check::Round;
 use prw_core::git::Git;
 use prw_core::prkey::PrKey;
-use prw_core::settings::{self, Repo};
+use prw_core::settings::Repo;
+use prw_core::statedir::StateDir;
 use prw_core::{checkouts, log};
 use prw_pr::picture::Picture;
 use prw_pr::pictures;
@@ -29,7 +30,7 @@ pub(crate) fn run(round: &mut Round) {
         let Ok(pr) = picture.key.parse::<PrKey>() else {
             continue;
         };
-        let Some(repo) = settings::repo(state_dir, pr.repo()) else {
+        let Some(repo) = state_dir.repo(pr.repo()) else {
             continue;
         };
         match look(&git, state_dir, &repo, picture) {
@@ -60,7 +61,7 @@ pub(crate) fn run(round: &mut Round) {
 /// facts).
 fn look(
     git: &Git,
-    state_dir: &Path,
+    state_dir: &StateDir,
     repo: &Repo,
     picture: &Picture,
 ) -> Result<Option<(bool, bool, Option<BaseFacts>)>, String> {

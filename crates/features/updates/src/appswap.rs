@@ -9,6 +9,7 @@ use std::process::Command;
 use prw_core::clock;
 use prw_core::github::Github;
 use prw_core::here::{self, Here};
+use prw_core::statedir::StateDir;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
@@ -41,7 +42,7 @@ impl Drop for Sweep {
 
 /// Removes every `.update-*` folder of the state folder: the download an update that stopped half way left. Only
 /// called under the update lock, so none is in use.
-pub fn sweep(state_dir: &Path) {
+pub fn sweep(state_dir: &StateDir) {
     for left in fs::read_dir(state_dir).into_iter().flatten().flatten() {
         if left.file_name().to_string_lossy().starts_with(".update-") {
             let _ = fs::remove_dir_all(left.path());
@@ -131,7 +132,7 @@ fn problem(app: &Path, fresh: &Path, release: &str, inside: &Path) -> Option<Str
 /// The new app of `release` in place of this one. Err: nothing was changed. Ok: the old app's folder, to remove once
 /// what comes after the swap is done.
 pub fn install(
-    state_dir: &Path,
+    state_dir: &StateDir,
     here: &Here,
     place: (&str, &str),
     release: &Release,

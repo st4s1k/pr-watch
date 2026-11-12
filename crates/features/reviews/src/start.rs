@@ -1,10 +1,9 @@
 //! Starting passes: what holds a queued pass, and the turn of the queue when a worker is free. A paused pass that goes
 //! on next takes the free worker before the queue does.
 use prw_core::prkey::PrKey;
-use std::path::Path;
+use prw_core::statedir::StateDir;
 
 use prw_core::pass::PassEvent;
-use prw_core::session::client;
 use prw_core::session::Kind;
 use prw_core::table::Who;
 use prw_core::wire::{self, Failure};
@@ -76,7 +75,7 @@ pub fn not_a_checkout((repo, gh_repo): (&str, &str), number: &str) -> String {
 /// limit, the author's quiet time and the limits of Settings › Usage.
 pub fn holds_for(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     rules: &Rules,
     entry: &Entry,
 ) -> Result<Vec<Hold>, Failure> {
@@ -181,13 +180,13 @@ pub fn workers_in(ctx: &Ctx, queue: &str) -> Result<Vec<String>, Failure> {
 }
 
 /// Free workers of a queue.
-pub fn free(ctx: &Ctx, state_dir: &Path, queue: &str) -> Result<usize, Failure> {
+pub fn free(ctx: &Ctx, state_dir: &StateDir, queue: &str) -> Result<usize, Failure> {
     Ok(rules::at_once(state_dir, queue).saturating_sub(workers_in(ctx, queue)?.len()))
 }
 
 /// Start the session of the queued pass `key`. If a newer review replaces its PR's older review session, that one is
 /// closed first. `None`: dropped, or a session holds the PR; its line is logged. `Err`: a real fault.
-pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String>, String> {
+pub fn begin(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<String>, String> {
     let pr_key = key.parse::<PrKey>().map_err(|bad| bad.to_string())?;
     let (repo, number) = (pr_key.repo(), pr_key.number());
     let picture = ctx.picture(key).map_err(|why| why.line)?;
@@ -273,7 +272,7 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
 }
 
 /// A paused pass goes on: its session hears "continue".
-pub fn resume(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<(), Failure> {
+pub fn resume(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<(), Failure> {
     pass::advance(ctx, key, PassEvent::Resume, Who::App)?;
     holds::clear(ctx.conn, key)?;
     pass::resume_next(ctx, key, None)?;
@@ -282,19 +281,19 @@ pub fn resume(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<(), Failure>
 }
 
 /// Type `text` into the pass's session, if it has one.
-pub fn tell(ctx: &Ctx, state_dir: &Path, key: &str, text: &str) {
+pub fn tell(ctx: &Ctx, state_dir: &StateDir, key: &str, text: &str) {
     let session = pass::session(ctx, key)
         .ok()
         .flatten()
         .and_then(|id| record::get(ctx.conn, &id).ok().flatten());
     if let Some(session) = session {
-        let _ = client::send(state_dir, &session.host, text);
+        let _ = state_dir.send_to_session(&session.host, text);
     }
 }
 
 /// The queue's turn: every free worker takes the paused pass that goes on next, then the first queued pass nothing
 /// holds. Every queued pass keeps its holds as the record says.
-pub fn next(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+pub fn next(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     let rules = rules::read(state_dir);
     let working = workers(ctx)?;
     let mut free = std::collections::HashMap::new();

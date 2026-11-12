@@ -5,11 +5,10 @@
 //! for your answer, a prompt holds its window (an approval, Claude Code's question dialog), or a run it started in
 //! its latest turn goes on. A second message only once it ran and stopped again after the first. The count is kept
 //! per start, so a session started again counts again.
-use std::path::Path;
 
 use prw_core::door;
 use prw_core::session::Kind;
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_sessions::keepgoing::{self, Nudges};
 use prw_sessions::record::Record;
@@ -21,13 +20,13 @@ use crate::ticket::Ticket;
 const NOTE: &str = "ticketgoon";
 
 /// Whether the session runs on Opus: the model its kind is set to, else Claude Code's own.
-fn on_opus(state_dir: &Path, session: &Record) -> bool {
+fn on_opus(state_dir: &StateDir, session: &Record) -> bool {
     let row = if session.kind == Kind::Build {
         "building"
     } else {
         "planning"
     };
-    keepgoing::opus(&settings::model_of(state_dir, row).0)
+    keepgoing::opus(&state_dir.model_of(row).0)
 }
 
 /// What is open for the session on `key` now, empty when it is owed no message: its step, no question asked, no prompt
@@ -51,7 +50,7 @@ fn items(conn: &Connection, key: &str, session: &Record) -> &'static str {
 }
 
 /// The check's turn: one message to each session due. Failures are logged; the next check tries again.
-pub fn run(state_dir: &Path, conn: &mut Connection, now: i64) {
+pub fn run(state_dir: &StateDir, conn: &mut Connection, now: i64) {
     let mut keys: Vec<String> = prw_sessions::record::live(conn)
         .unwrap_or_default()
         .into_iter()

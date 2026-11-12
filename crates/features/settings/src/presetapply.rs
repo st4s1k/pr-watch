@@ -1,5 +1,6 @@
 //! A team preset merged into a config, and what that changes: the preview the page shows before it saves the merged
 //! config its normal way. Nothing is written here.
+use prw_core::statedir::StateDir;
 use std::path::Path;
 
 use serde_json::{json, Map, Value};
@@ -312,7 +313,7 @@ fn rules(merged: &mut Value, preset: &Value) -> Vec<Value> {
 }
 
 /// POST /api/presets/preview {"title", "config"}: that preset merged into the page's config, with the changes.
-pub fn preview(state_dir: &Path, builtin: &Path, request: &Value) -> Value {
+pub fn preview(state_dir: &StateDir, builtin: &Path, request: &Value) -> Value {
     let title = text(&request["title"]);
     let found = presets::answer(state_dir, builtin);
     let preset = found["presets"]

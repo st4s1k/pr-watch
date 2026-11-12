@@ -1,9 +1,7 @@
 //! The checks Health lists whatever their result: `config`, `login:<host>` per host, `repo:<name>` per repo, `state`,
 //! `background` while background reviews are wanted, and `updates`. A rule that only speaks when it finds something
 //! (sessions, errors, moves) has no line of its own until it is red.
-use std::path::Path;
-
-use prw_core::{claudenet, settings};
+use prw_core::statedir::StateDir;
 
 use crate::Problem;
 
@@ -27,14 +25,14 @@ fn line(id: &str, name: &str, fix: &'static str) -> Line {
 /// The lines for the state folder, given what the checks found. A login or repo line is left out when what it
 /// stands on failed (no gh, no login on its host): it would say "ok" for something nobody looked at.
 pub fn listed(
-    state_dir: &Path,
+    state_dir: &StateDir,
     problems: &[Problem],
     update_warning: crate::UpdateWarning,
 ) -> Vec<Line> {
     let found = |id: &str| problems.iter().any(|p| p.id == id);
     let mut lines = vec![line("config", "Config", crate::fix_of("config"))];
     if !problems.iter().any(|p| p.rule() == "gh") {
-        let repos = settings::watched(state_dir);
+        let repos = state_dir.watched();
         let mut hosts: Vec<&str> = repos.iter().map(|repo| repo.host_or_default()).collect();
         if hosts.is_empty() {
             hosts.push("github.com");
@@ -59,9 +57,7 @@ pub fn listed(
         }
     }
     lines.push(line("state", "State folder", crate::fix_of("state")));
-    if claudenet::wanted(state_dir)
-        && settings::setting(state_dir, "auto_review")["background"] != false
-    {
+    if state_dir.claude_wanted() && state_dir.setting("auto_review")["background"] != false {
         lines.push(line(
             "background",
             "Background reviews",

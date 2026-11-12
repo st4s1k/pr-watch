@@ -2,10 +2,10 @@
 //! steps to `Registry` in its `register`, each with its place. The check takes the places in its own order, and the
 //! steps of one place run in the order their crates registered.
 use std::any::Any;
-use std::path::Path;
 
 use crate::reach::says_network;
 use crate::settings::Repo;
+use crate::statedir::StateDir;
 use crate::store::Connection;
 use crate::table::Registry;
 
@@ -35,7 +35,7 @@ pub type Step = fn(&mut Round);
 
 /// The check a step runs in.
 pub struct Round<'a> {
-    pub state_dir: &'a Path,
+    pub state_dir: &'a StateDir,
     pub conn: &'a mut Connection,
     pub registry: &'a Registry,
     pub now: i64,
@@ -92,7 +92,7 @@ mod tests {
         registry.add_step(Place::After, |round| round.now = round.now * 10 + 2);
         let mut conn = Connection::open_in_memory().unwrap();
         let mut round = Round {
-            state_dir: Path::new("."),
+            state_dir: &StateDir::new("."),
             conn: &mut conn,
             registry: &registry,
             now: 0,
@@ -118,7 +118,7 @@ mod tests {
         };
         let mut conn = Connection::open_in_memory().unwrap();
         let round = Round {
-            state_dir: Path::new("."),
+            state_dir: &StateDir::new("."),
             conn: &mut conn,
             registry: &Registry::default(),
             now: 0,

@@ -12,7 +12,7 @@ use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Form as Posted, Router};
-use prw_core::{clock, paths, programs, settings};
+use prw_core::{clock, programs};
 use prw_firstrun::login::DeviceLogin;
 use prw_firstrun::repos::{self, Seen};
 use prw_firstrun::start::{self, Ask};
@@ -127,7 +127,9 @@ impl Run {
         if let Some(host) = given.filter(|host| fits(host)) {
             return host.to_string();
         }
-        settings::setting(&self.pages.state_dir, "github_host")
+        self.pages
+            .state_dir
+            .setting("github_host")
             .as_str()
             .filter(|host| fits(host))
             .unwrap_or("github.com")
@@ -135,7 +137,9 @@ impl Run {
     }
 
     fn title(&self) -> String {
-        settings::setting(&self.pages.state_dir, "title")
+        self.pages
+            .state_dir
+            .setting("title")
             .as_str()
             .filter(|title| !title.is_empty())
             .unwrap_or("PR Watch")
@@ -159,11 +163,11 @@ impl Run {
     fn summary_context(&self, count: usize, interval: Option<u64>) -> Value {
         let state_dir = &self.pages.state_dir;
         let seconds = interval
-            .or_else(|| settings::setting(state_dir, "check_interval").as_u64())
+            .or_else(|| state_dir.setting("check_interval").as_u64())
             .unwrap_or(60);
         json!({
             "count": format!("{count} repo{}", if count == 1 { "" } else { "s" }),
-            "checks": checks(seconds), "notifications": settings::notifications_on(state_dir),
+            "checks": checks(seconds), "notifications": state_dir.notifications_on(),
         })
     }
 
@@ -374,7 +378,7 @@ async fn index(State(run): State<Run>, Query(query): Query<Form>) -> Response {
     };
     page["screen"] = json!(name);
     page["title"] = json!(run.title());
-    page["rerun"] = json!(paths::config(&run.pages.state_dir).is_file());
+    page["rerun"] = json!(run.pages.state_dir.config().is_file());
     run.pages.html("setup.html", page)
 }
 

@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
 use prw_core::github::{Github, Wrote};
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{log, paths, settings};
@@ -24,12 +25,12 @@ pub struct Given<'a> {
 
 /// The base the plan names, in its `Base:` line (`Base: main, nothing it needs is only in an open PR`); a part names
 /// its own in its notes.
-pub(crate) fn base_named(state_dir: &Path, key: &str) -> Option<String> {
+pub(crate) fn base_named(state_dir: &StateDir, key: &str) -> Option<String> {
     let file = match key.split_once('@') {
         Some((_, repo)) => format!("notes-{repo}.md"),
         None => "plan.md".into(),
     };
-    let plan = std::fs::read_to_string(paths::ticket_work(state_dir, key).join(file)).ok()?;
+    let plan = std::fs::read_to_string(state_dir.ticket_work(key).join(file)).ok()?;
     let line = plan
         .lines()
         .find_map(|line| line.trim().strip_prefix("Base:"))?;
@@ -153,7 +154,7 @@ fn listed(watched: &settings::Repo, branch: &str) -> Result<Option<String>, Stri
 /// The first PR of `key` (a ticket, or a part `<KEY>@<repo>`), opened: its address. Where the PR is open already it
 /// opens none.
 pub fn open(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     (key, session): (&str, &str),
@@ -193,7 +194,8 @@ pub fn open(
         file(given.message_file, "the commit message")?,
         file(given.body_file, "the description")?,
     );
-    let watched = settings::repo(state_dir, &here.repo)
+    let watched = state_dir
+        .repo(&here.repo)
         .ok_or_else(|| format!("{} is not one of your repos", here.repo))?;
     // on pr with no PR in the table: the PR of an earlier word may be there before the check shows it
     if step.as_deref() == Some("pr") {

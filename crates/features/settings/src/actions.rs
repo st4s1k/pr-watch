@@ -1,9 +1,9 @@
 //! What the page's buttons say to POST /api/action about Settings: a check interval, the working hours, What's new and
 //! a repo's Automatic review switch, and the switches by their ids. A button comes typed, with its own fields
 //! (prw-core's `SettingsButton`). Each answers `(ok, message)`.
-use std::path::Path;
 
 use prw_core::action::SettingsButton;
+use prw_core::statedir::StateDir;
 use serde_json::json;
 
 use crate::fields::{broken, field, whole};
@@ -20,7 +20,7 @@ pub fn interval_text(seconds: i64) -> String {
     }
 }
 
-fn need_config(state_dir: &Path) -> Result<(), String> {
+fn need_config(state_dir: &StateDir) -> Result<(), String> {
     match read_raw(state_dir)? {
         Some(_) => Ok(()),
         None => Err("no config.json yet: run the setup first".into()),
@@ -28,7 +28,7 @@ fn need_config(state_dir: &Path) -> Result<(), String> {
 }
 
 /// A header preset or the panel's duration: `check_interval`, or with `after` the after-hours one.
-fn interval(state_dir: &Path, after: bool, seconds: Option<i64>) -> Result<String, String> {
+fn interval(state_dir: &StateDir, after: bool, seconds: Option<i64>) -> Result<String, String> {
     let key = if after {
         "after_hours_interval"
     } else {
@@ -64,7 +64,7 @@ fn interval(state_dir: &Path, after: bool, seconds: Option<i64>) -> Result<Strin
 }
 
 /// What's new's "Don't show this after updates" and Settings' switch: `update_show_whats_new`.
-fn whats_new(state_dir: &Path, on: Option<bool>) -> Result<String, String> {
+fn whats_new(state_dir: &StateDir, on: Option<bool>) -> Result<String, String> {
     let on = on.ok_or("on: true or false")?;
     need_config(state_dir)?;
     set::key(
@@ -84,7 +84,7 @@ fn whats_new(state_dir: &Path, on: Option<bool>) -> Result<String, String> {
 /// One press of Settings on the page (POST /api/action): the state folder, and who pressed, for the settings'
 /// history.
 pub struct Press<'a> {
-    pub state_dir: &'a Path,
+    pub state_dir: &'a StateDir,
     pub by: String,
 }
 

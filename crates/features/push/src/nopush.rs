@@ -7,12 +7,13 @@
 //! A fix that is already in the pushed head (the review agreed, and the fix came with a rebase or your own push) has
 //! nothing to stage either: its finding goes to Pushed, and the review reads the head again, as after a push.
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use std::path::Path;
 
 use prw_core::git::Git;
+use prw_core::keep;
 use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
-use prw_core::{keep, settings};
 use prw_pr::closed::UNCHANGED;
 use prw_pr::done;
 use prw_pr::engine::{Ctx, PASS_ENDED, PRIVATE};
@@ -52,7 +53,7 @@ impl PushedHead<'_> {
 /// session's has no such fix.
 pub fn run(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     (key, job): (&str, &str),
     folder: &Path,
 ) -> Result<Staged, Failure> {
@@ -113,7 +114,8 @@ pub fn run(
     for reply in &written {
         keep::reply_due(ctx.conn, reply.id)?;
     }
-    let repo = settings::repo(state_dir, name)
+    let repo = state_dir
+        .repo(name)
         .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
     post::due(ctx, &repo, key);
     let answer = done::apply(ctx, key, "nothing_to_fix", job)?;

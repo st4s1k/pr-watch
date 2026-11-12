@@ -1,13 +1,11 @@
 //! A chat's own session: started by the New ticket chat's opening, or by your message when it finds none (the Ticket chat starts only so), ended on close, on Stop or after
 //! 30 idle minutes. The Ticket chat is never the ticket's session and never touches it. The thread stays whatever the
 //! session does.
-use std::path::Path;
 
 use prw_core::chat::{Chat, ENDED, NEW_TICKET};
 use prw_core::check::Round;
-use prw_core::paths;
-use prw_core::session::client;
 use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_sessions::end;
 use prw_sessions::launch::{self, Started};
@@ -36,7 +34,7 @@ fn status(conn: &mut Connection, chat: &str, text: &str, now: i64) {
 
 /// Starts the chat's session (or takes the one it had up again) with the chat's context as its first message.
 pub fn start(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     chat: &Chat,
     extra: &str,
@@ -48,7 +46,7 @@ pub fn start(
         repo: "",
         pr: "",
         ticket: &chat.id,
-        folder: Some(paths::chat_folder(state_dir, &chat.id)),
+        folder: Some(state_dir.chat_folder(&chat.id)),
         input: &input,
         short: false,
     };
@@ -70,7 +68,7 @@ pub fn start(
 
 /// The chat's live session, started first when it has none.
 pub fn ensure(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     chat: &Chat,
     now: i64,
@@ -97,7 +95,7 @@ fn cleaned(chat: &Chat, text: &str) -> (String, Vec<String>) {
 /// with it ("Since your last message: …"); each attachment goes by its name and where it is. While a told session
 /// waits for your answer (it asked back), the message goes to that session instead, and the chat's own is not started.
 pub fn send(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     chat: &Chat,
     (text, offered): (&str, &Offered),
@@ -151,14 +149,16 @@ pub fn send(
         format!("Since your last message: {since}\n{told}")
     };
     let typed = typed.split_whitespace().collect::<Vec<_>>().join(" ");
-    client::send(state_dir, &record.host, &typed).inspect_err(|why| {
-        status(
-            conn,
-            &chat.id,
-            &format!("Its session did not take your message: {why}"),
-            now,
-        );
-    })?;
+    state_dir
+        .send_to_session(&record.host, &typed)
+        .inspect_err(|why| {
+            status(
+                conn,
+                &chat.id,
+                &format!("Its session did not take your message: {why}"),
+                now,
+            );
+        })?;
     let change = Change {
         state: Some(Session::Working),
         event: "prompt",
@@ -173,7 +173,7 @@ pub const IDLE_WHY: &str = "idle for 30 minutes";
 /// The chat's session ends and the chat with it, or, for a use that keeps its thread open, the next message starts the
 /// session again. `why` is the reason said in the thread.
 pub fn end(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     chat: &Chat,
     why: &str,
@@ -231,7 +231,12 @@ pub(crate) fn sweep(round: &mut Round) {
 }
 
 /// A chat the page closes: its session ends, the thread stays. Returns the reason for a chat that cannot be closed.
-pub fn close(state_dir: &Path, conn: &mut Connection, chat: &Chat, now: i64) -> Result<(), String> {
+pub fn close(
+    state_dir: &StateDir,
+    conn: &mut Connection,
+    chat: &Chat,
+    now: i64,
+) -> Result<(), String> {
     if chat.state == ENDED {
         return Ok(());
     }
@@ -240,7 +245,12 @@ pub fn close(state_dir: &Path, conn: &mut Connection, chat: &Chat, now: i64) -> 
 }
 
 /// Stop: the session ends, the chat stays.
-pub fn stop(state_dir: &Path, conn: &mut Connection, chat: &Chat, now: i64) -> Result<(), String> {
+pub fn stop(
+    state_dir: &StateDir,
+    conn: &mut Connection,
+    chat: &Chat,
+    now: i64,
+) -> Result<(), String> {
     if live(conn, chat).is_some() {
         let record = live(conn, chat).ok_or("no session")?;
         end::close(conn, state_dir, &record)?;

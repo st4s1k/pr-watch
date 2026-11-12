@@ -1,6 +1,6 @@
 //! What the header's Auto review switch and the interval picker read of Settings (`autoReview` of /api/status): the
 //! switch, the limits, today's count and the working hours with the words for them.
-use std::path::Path;
+use prw_core::statedir::StateDir;
 
 use serde_json::{json, Value};
 
@@ -37,7 +37,7 @@ fn text(on: bool, (from, to): (&str, &str), active: bool, minutes: u32) -> Strin
 
 /// `autoReview`: the switch, the limits, `today` (reviews started today), and the working hours at `minutes` of the
 /// local day, with `after_every` seconds between checks outside them.
-pub fn auto_review(state_dir: &Path, today: u32, minutes: u32, after_every: u64) -> Value {
+pub fn auto_review(state_dir: &StateDir, today: u32, minutes: u32, after_every: u64) -> Value {
     let raw = read_raw(state_dir).ok().flatten().unwrap_or_default();
     let own = &raw["auto_review"];
     let saved = hours_of(&raw);

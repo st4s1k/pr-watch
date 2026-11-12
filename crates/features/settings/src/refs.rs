@@ -1,6 +1,7 @@
 //! The reference repos (`reference_repos`: local folders, git or a docs folder with no git): which they are, what the
 //! last syncs recorded in `<state folder>/refs.json`, and their fetch. A fetch moves only origin/<default branch>, never the
 //! work tree, the index, HEAD, a local branch, another remote branch, a tag or FETCH_HEAD: the folders have your work.
+use prw_core::statedir::StateDir;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -84,7 +85,7 @@ pub(crate) fn blank(path: &str, name: &str) -> Value {
 
 /// (folder, its name), each configured folder once; the name is its last part, or as many parts as tell it from the
 /// others.
-pub fn folders(state_dir: &Path) -> Vec<(String, String)> {
+pub fn folders(state_dir: &StateDir) -> Vec<(String, String)> {
     let raw = read_raw(state_dir).ok().flatten().unwrap_or_default();
     let (mut paths, mut real): (Vec<String>, Vec<PathBuf>) = (Vec::new(), Vec::new());
     for path in raw["reference_repos"]
@@ -124,7 +125,7 @@ pub fn folders(state_dir: &Path) -> Vec<(String, String)> {
         .collect()
 }
 
-pub(crate) fn saved(state_dir: &Path) -> Map<String, Value> {
+pub(crate) fn saved(state_dir: &StateDir) -> Map<String, Value> {
     fs::read_to_string(state_dir.join(STATE))
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
@@ -132,7 +133,7 @@ pub(crate) fn saved(state_dir: &Path) -> Map<String, Value> {
 }
 
 /// One record per configured repo, as the last sync left it. Reads no git and no network.
-pub fn status(state_dir: &Path) -> Vec<Value> {
+pub fn status(state_dir: &StateDir) -> Vec<Value> {
     let known = saved(state_dir);
     folders(state_dir)
         .into_iter()
@@ -153,7 +154,7 @@ pub fn status(state_dir: &Path) -> Vec<Value> {
 }
 
 /// The folder and name of a configured repo, by its name or its path.
-pub fn find(state_dir: &Path, key: &str) -> Result<(String, String), String> {
+pub fn find(state_dir: &StateDir, key: &str) -> Result<(String, String), String> {
     let repos = folders(state_dir);
     let typed = expand(key)
         .to_string_lossy()

@@ -8,12 +8,12 @@ mod check;
 mod serve;
 mod settings;
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use prw_core::action::Action;
 use prw_core::clock;
 use prw_core::settings::Repo;
+use prw_core::statedir::StateDir;
 use prw_core::store::{Connection, Store};
 use prw_core::table::Registry;
 use prw_core::wire::{refused, usage, Args, Failure, Reply};
@@ -23,7 +23,7 @@ use crate::{help, settingswords};
 use settings::Settings;
 
 pub struct App {
-    state_dir: PathBuf,
+    state_dir: StateDir,
     settings: Settings,
     store: Store,
     /// Shared with the page's server once `serve` runs.
@@ -33,7 +33,7 @@ pub struct App {
 impl App {
     /// The app over `state_dir`. Each feature's tables, and its steps of one place in the check, keep the order the
     /// crates are called here: the chat sweep and the old state run before the sessions' steps.
-    pub fn new(state_dir: PathBuf) -> App {
+    pub fn new(state_dir: StateDir) -> App {
         let mut registry = Registry::default();
         prw_pr::register(&mut registry);
         prw_tickets::register(&mut registry);
@@ -54,7 +54,7 @@ impl App {
     }
 
     /// The folder the app keeps its state in.
-    pub fn state_dir(&self) -> &Path {
+    pub fn state_dir(&self) -> &StateDir {
         &self.state_dir
     }
 
@@ -112,7 +112,7 @@ mod tests {
 
     #[test]
     fn the_app_registers_the_story_line_one_step_for_each_switch_and_four_for_after() {
-        let app = App::new(PathBuf::new());
+        let app = App::new(StateDir::new(""));
         let steps = |place| app.registry.steps(place).count();
         assert_eq!(steps(Place::Before), 1);
         for switch in [
@@ -129,7 +129,7 @@ mod tests {
 
     #[test]
     fn the_app_registers_one_step_for_each_place_that_works_on_the_pictures() {
-        let app = App::new(PathBuf::new());
+        let app = App::new(StateDir::new(""));
         for place in [Place::Read, Place::Base, Place::Cards] {
             assert_eq!(app.registry.steps(place).count(), 1, "{place:?}");
         }
@@ -137,7 +137,7 @@ mod tests {
 
     #[test]
     fn the_app_reads_a_state_folder_with_nothing_in_it_as_no_repos_push_and_fix_on_merge_off() {
-        let app = App::new(PathBuf::from("/no/such/state/folder"));
+        let app = App::new(StateDir::new("/no/such/state/folder"));
         assert!(app.settings.watched().is_empty());
         assert!(app.settings.auto_push() && app.settings.auto_fix());
         assert!(!app.settings.auto_merge());
@@ -146,7 +146,7 @@ mod tests {
     #[test]
     fn the_app_opens_its_database_in_its_state_folder_and_makes_the_folder() {
         let folder = std::env::temp_dir().join(format!("prw-app-store-{}", std::process::id()));
-        let app = App::new(folder.clone());
+        let app = App::new(StateDir::new(folder.clone()));
         app.store.open().unwrap();
         assert!(folder.join("pr-watch.db").is_file());
         std::fs::remove_dir_all(&folder).unwrap();
@@ -154,7 +154,7 @@ mod tests {
 
     #[test]
     fn the_app_refuses_a_repo_it_does_not_watch_by_name() {
-        let app = App::new(PathBuf::from("/no/such/state/folder"));
+        let app = App::new(StateDir::new("/no/such/state/folder"));
         let refused = app.watched("orders").unwrap_err();
         assert!(refused.line.contains("orders is not a repo prw watches"));
     }
@@ -168,7 +168,7 @@ mod tests {
             r#"{"repos":[{"repo":"acme/orders"}],"auto_merge":{"on":true},"auto_push":{"on":false}}"#,
         )
         .unwrap();
-        let app = App::new(folder.clone());
+        let app = App::new(StateDir::new(folder.clone()));
         assert_eq!(app.watched("orders").unwrap().repo, "acme/orders");
         let mut conn = app.open().unwrap();
         let ctx = app.ctx(&mut conn);

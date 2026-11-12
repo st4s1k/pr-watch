@@ -9,7 +9,6 @@ use axum::extract::{Query, State};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Form as Posted, Router};
-use prw_core::settings;
 use prw_settings::presets;
 use serde_json::{json, Map, Value};
 
@@ -175,7 +174,8 @@ impl Pages {
     }
 
     fn preset_host(&self) -> String {
-        settings::setting(&self.state_dir, "github_host")
+        self.state_dir
+            .setting("github_host")
             .as_str()
             .filter(|host| !host.is_empty())
             .unwrap_or("github.com")
@@ -195,9 +195,9 @@ impl Pages {
     fn config_presets(&self) -> Value {
         let dir = &self.state_dir;
         let host = self.preset_host();
-        let on = settings::setting(dir, "working_hours")["on"] == json!(true);
-        let hours = settings::setting(dir, "working_hours");
-        let repos: Vec<Value> = settings::setting(dir, "repos")
+        let on = dir.setting("working_hours")["on"] == json!(true);
+        let hours = dir.setting("working_hours");
+        let repos: Vec<Value> = dir.setting("repos")
             .as_array()
             .into_iter()
             .flatten()
@@ -207,9 +207,9 @@ impl Pages {
                     "host": if own.eq_ignore_ascii_case(&host) { "" } else { own }})
             })
             .collect();
-        let mut preset = json!({"title": "", "host": host, "jira_team": settings::setting(dir, "jira_team"),
-            "check_interval": settings::setting(dir, "check_interval"), "repos": repos,
-            "groups": settings::setting(dir, "groups"), "rules": settings::setting(dir, "rules")});
+        let mut preset = json!({"title": "", "host": host, "jira_team": dir.setting("jira_team"),
+            "check_interval": dir.setting("check_interval"), "repos": repos,
+            "groups": dir.setting("groups"), "rules": dir.setting("rules")});
         if on {
             preset["hours"] = json!({"from": hours["from"], "to": hours["to"]});
         }

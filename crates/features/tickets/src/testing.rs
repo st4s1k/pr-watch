@@ -2,19 +2,19 @@
 //! 2026-10-15). A testing status has "test" or "QA" in its name (In Testing, Ready for QA), or Settings › Tickets'
 //! Testing statuses names it (`tickets.testing_statuses`, names split by commas, case ignored). The search reads your
 //! tickets and those you had that are in a testing status now. Jira's status names are asked once a day and kept.
+use prw_core::clock;
 use prw_core::jira::Jira;
 use prw_core::keep;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{clock, settings};
 use serde_json::{json, Value};
-use std::path::Path;
 
 const KEPT: &str = "tickets-statuses";
 const DAY: i64 = 86_400;
 
 /// The names Settings › Tickets' Testing statuses gives, as typed: "Verify, UAT" is ["Verify", "UAT"].
-pub fn given(state_dir: &Path) -> Vec<String> {
-    settings::setting(state_dir, "tickets")["testing_statuses"]
+pub fn given(state_dir: &StateDir) -> Vec<String> {
+    state_dir.setting("tickets")["testing_statuses"]
         .as_str()
         .unwrap_or("")
         .split(',')
@@ -78,7 +78,7 @@ fn statuses(conn: &mut Connection, jira: &Jira, now: i64) -> Vec<String> {
 
 /// The testing statuses of the site, each once as Jira spells it. A name in Settings that Jira has no status of stays
 /// out: the search would fail on it.
-pub fn names(state_dir: &Path, conn: &mut Connection, jira: &Jira) -> Vec<String> {
+pub fn names(state_dir: &StateDir, conn: &mut Connection, jira: &Jira) -> Vec<String> {
     let extra = given(state_dir);
     let mut found: Vec<String> = Vec::new();
     for name in statuses(conn, jira, clock::now()) {

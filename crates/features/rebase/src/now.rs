@@ -2,10 +2,10 @@
 //! it on, whatever the switches say. With `ask`, it only says what it would do, for the dialog that asks first. A PR it
 //! would not rebase is named with why. A rebase that stops on a clash starts the conflict session at once, whatever
 //! the Solve conflicts switch says.
-use std::path::Path;
 
 use prw_core::checkouts;
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
@@ -23,7 +23,7 @@ use crate::unsaved::Worktree;
 const MOST: usize = 20;
 
 /// The answer to a press on the PRs of `keys`: (did it, the body). With `ask` it only says what it would do.
-pub fn press(ctx: &mut Ctx, state_dir: &Path, keys: &[&str], ask: bool) -> (bool, Value) {
+pub fn press(ctx: &mut Ctx, state_dir: &StateDir, keys: &[&str], ask: bool) -> (bool, Value) {
     if keys.is_empty() {
         return (false, json!({"ok": false, "message": "which PR?"}));
     }
@@ -76,7 +76,7 @@ struct Pressed<'a> {
 impl Pressed<'_> {
     /// One pressed PR rebased: what the toast says of it. A clash starts the conflict session, as Solve does; a start
     /// that fails is the refusal, and the PR stays in Conflicts with main.
-    fn rebased(&self, ctx: &mut Ctx, state_dir: &Path) -> Result<String, String> {
+    fn rebased(&self, ctx: &mut Ctx, state_dir: &StateDir) -> Result<String, String> {
         let (key, nice) = (self.key, self.nice);
         Ok(
             match lift(ctx, key).and_then(|()| rebase::run(ctx, state_dir, key, By::Press)) {
@@ -99,7 +99,7 @@ impl Pressed<'_> {
 }
 
 /// Why Rebase now leaves this PR alone, or None.
-fn refusal(ctx: &Ctx, state_dir: &Path, key: &str) -> Option<String> {
+fn refusal(ctx: &Ctx, state_dir: &StateDir, key: &str) -> Option<String> {
     let Ok(state) = PullRequest::load(ctx, key).map(|pr| pr.state()) else {
         return Some("not one of your open PRs".into());
     };
@@ -161,7 +161,7 @@ fn lift(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
 
 /// What Rebase now would do to one PR, for the dialog: the branch and its head, main and how far the branch is behind
 /// it, the approvals a push may drop, and the PRs of yours built on it that follow.
-fn facts(ctx: &Ctx, state_dir: &Path, key: &str) -> Result<Value, String> {
+fn facts(ctx: &Ctx, state_dir: &StateDir, key: &str) -> Result<Value, String> {
     let picture = ctx.picture(key).map_err(|why| why.line)?;
     let (repo, git, _) = tools(state_dir, key).map_err(|why| why.line)?;
     let clone = checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base, &picture.branch])?;

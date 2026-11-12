@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use prw_core::here::{self, Here};
 use prw_core::power::Power;
+use prw_core::statedir::StateDir;
 use prw_core::{clock, log};
 use prw_errors::Report;
 use serde_json::{json, Value};
@@ -32,7 +33,7 @@ fn hint(step: &str) -> &'static str {
 
 /// True once no check runs (at most `SWAP_WAIT` of waiting): the swap never happens under a running check.
 #[allow(clippy::disallowed_methods)] // stray until app-root
-pub fn between_checks(state_dir: &Path) -> bool {
+pub fn between_checks(state_dir: &StateDir) -> bool {
     let began = Instant::now();
     let power = Power::of(state_dir);
     while power.checking(clock::now()) {
@@ -50,7 +51,7 @@ fn failed(message: impl Into<String>) -> Value {
 
 /// Installs the newest release. Returns `{ok, message, steps, from, to, updated}`, and `retry` with a failure that may
 /// pass by itself (a fetch, a download). `how` starts the actions.log line ("update", or "auto-update").
-pub fn apply(state_dir: &Path, how: &str) -> Value {
+pub fn apply(state_dir: &StateDir, how: &str) -> Value {
     let dry = std::env::var("DRY_RUN").is_ok_and(|on| on == "1");
     let Some(_lock) = lock::take(state_dir) else {
         return json!({"ok": false, "retry": true, "busy": true, "message": "an update is already running"});
@@ -141,7 +142,7 @@ pub fn apply(state_dir: &Path, how: &str) -> Value {
     done
 }
 
-fn install_app(state_dir: &Path, here: &Here, found: &Value, info: &Value, how: &str) -> Value {
+fn install_app(state_dir: &StateDir, here: &Here, found: &Value, info: &Value, how: &str) -> Value {
     let (release, from) = (
         info["newVersion"].as_str().unwrap_or_default(),
         info["version"].as_str().unwrap_or_default(),
@@ -203,7 +204,7 @@ fn install_app(state_dir: &Path, here: &Here, found: &Value, info: &Value, how: 
     finished(how, "app", (from, release), steps)
 }
 
-fn fast_forward(state_dir: &Path, here: &Here, info: &Value, how: &str) -> Value {
+fn fast_forward(state_dir: &StateDir, here: &Here, info: &Value, how: &str) -> Value {
     let (release, from) = (
         info["newVersion"].as_str().unwrap_or_default(),
         info["version"].as_str().unwrap_or_default(),
@@ -241,7 +242,7 @@ fn fast_forward(state_dir: &Path, here: &Here, info: &Value, how: &str) -> Value
 
 /// `prw update skills`: the update's skills step on its own, against the release this copy came with. For a merge an
 /// update skipped or did not know to do; the same step, so it counts and says the same.
-pub fn merge_installed(state_dir: &Path) -> Value {
+pub fn merge_installed(state_dir: &StateDir) -> Value {
     let release = match prw_install::release::folder() {
         Ok(dir) => dir,
         Err(why) => return failed(format!("skills: not merged ({why})")),
@@ -252,7 +253,7 @@ pub fn merge_installed(state_dir: &Path) -> Value {
 }
 
 /// The installed skills merged with the release's, one step line; a clash goes to Errors, once per file and release.
-fn merge_skills(state_dir: &Path, release_dir: &Path, release: &str) -> String {
+fn merge_skills(state_dir: &StateDir, release_dir: &Path, release: &str) -> String {
     let removed = match prw_install::skills::retire_installed(state_dir) {
         Ok(count) => count,
         Err(why) => return format!("skills: not merged ({why})"),

@@ -3,9 +3,9 @@
 //! press keeps the marks on the ticket (one per question: null, or {text, accepted}) so a reload shows them, and the
 //! session hears nothing until the last question has an answer. Then the whole round goes as one message. The last
 //! answer is never kept before the session got the message: a refused send leaves that question open.
-use std::path::Path;
 
 use prw_core::keep;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use serde_json::{json, Value};
@@ -160,7 +160,7 @@ fn composed(questions: &[Value], marks: &[Value]) -> String {
 /// The press of `asked` on `key`'s card: kept, and the round told when that was the last open question. Ok("") when
 /// kept; the line that refused it otherwise.
 pub fn press(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     (key, asked): (&str, &[Value]),

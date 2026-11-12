@@ -1,6 +1,6 @@
 //! POST /api/config: a form checked and saved. `check` stops after the checks; a save from the phone may not change what
 //! points at other places (`RISKY`); the old file is kept as config.json.bak.
-use std::path::Path;
+use prw_core::statedir::StateDir;
 
 use serde_json::{json, Map, Value};
 
@@ -39,7 +39,7 @@ fn checks(config: &Value) -> Vec<(String, String)> {
 }
 
 /// What the phone's save changes that it may not, as `{field: text}`.
-fn phone_errors(state_dir: &Path, clean: &Value) -> Map<String, Value> {
+fn phone_errors(state_dir: &StateDir, clean: &Value) -> Map<String, Value> {
     let Ok(Some(saved)) = read_raw(state_dir) else {
         return Map::new();
     };
@@ -88,7 +88,7 @@ fn read_turned_on(saved: Option<&Value>, clean: &mut Value) {
 /// The answer of a save: `{"ok", "errors", "notes", "config", "applied"}`. The notes are what GitHub was asked and did
 /// not answer: they refuse nothing.
 pub fn apply(
-    state_dir: &Path,
+    state_dir: &StateDir,
     raw: &Value,
     check_only: bool,
     remote: bool,
@@ -116,7 +116,7 @@ pub fn apply(
         .is_some_and(|saved| saved["phone_access"] == json!(true));
     read_turned_on(saved.as_ref(), &mut clean);
     clean["phone_access"] = json!(phone_on);
-    let existed = prw_core::paths::config(state_dir).exists();
+    let existed = state_dir.config().exists();
     let who = by.unwrap_or(if remote {
         "phone: Settings"
     } else {

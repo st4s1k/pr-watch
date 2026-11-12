@@ -1,23 +1,22 @@
 //! Approve and Approve again on a card (`POST /api/approve {"repo", "pr", "head"}`): your approval, once, at the head
 //! the last pass offered. A pass at Comments only offers none, a new head takes the offer away.
 use prw_core::prkey::PrKey;
-use std::path::Path;
+use prw_core::statedir::StateDir;
 
 use prw_core::github::Github;
-use prw_core::settings;
 use prw_pr::engine::Ctx;
 use serde_json::{json, Value};
 
 use crate::claim;
 
-pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (u16, Value) {
+pub fn press(ctx: &mut Ctx, state_dir: &StateDir, request: &Value) -> (u16, Value) {
     let (name, head) = (
         request["repo"].as_str().unwrap_or_default(),
         request["head"].as_str().unwrap_or_default(),
     );
     let number = request["pr"].as_u64().unwrap_or(0);
     let said = |code: u16, ok: bool, message: String| (code, json!({"ok": ok, "message": message}));
-    let Some(repo) = settings::repo(state_dir, name).filter(|_| number > 0) else {
+    let Some(repo) = state_dir.repo(name).filter(|_| number > 0) else {
         return said(
             400,
             false,

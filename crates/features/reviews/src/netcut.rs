@@ -1,10 +1,10 @@
 //! A pass the network drop cut off. Claude Code ends its turn with its own "API Error" line when its connection fails
 //! and does not try again by itself. Such a pass is paused as Pause pauses one, its worker free, its session and folder
 //! kept; it goes on first, in its own session, once GitHub and Claude answer and a worker is free (`start::next`).
-use std::path::Path;
 
 use prw_core::log;
 use prw_core::pass::PassEvent;
+use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
@@ -53,7 +53,7 @@ fn cut_off(lines: &[String]) -> bool {
 }
 
 /// Pauses each Running pass the drop cut off.
-pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     for key in pass::keys_in(ctx, "running")? {
         let Some(id) = pass::session(ctx, &key)? else {
             continue;

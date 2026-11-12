@@ -4,9 +4,9 @@
 //! ticket's session ends and the step is over. With no plan or build session on the ticket nobody was told
 //! (`Ticket::told`): the step is over at once, with no record. With Finish in Jira off the rule does nothing: Jira's
 //! own Done ends the step. No timer: the step's stamp is the clock.
-use std::path::Path;
 
 use prw_core::door::Moved;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::{clock, door, keep, log};
@@ -35,7 +35,7 @@ fn reported(conn: &Connection, key: &str) -> Option<i64> {
 
 impl Ticket {
     /// The one record in Errors of the stay at finishing since `since`; the line for the log.
-    fn report_late(&self, state_dir: &Path, conn: &mut Connection, since: i64) -> String {
+    fn report_late(&self, state_dir: &StateDir, conn: &mut Connection, since: i64) -> String {
         let key = self.key();
         let number = merged_number(conn, key);
         let what =
@@ -54,7 +54,7 @@ impl Ticket {
 
 /// The check's turn: each ticket at finishing that nobody finishes is over. One whose session is late gets its one
 /// record in Errors first, and its session ends.
-pub fn run(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) -> Vec<String> {
+pub fn run(state_dir: &StateDir, reg: &Registry, conn: &mut Connection, now: i64) -> Vec<String> {
     let mut lines = Vec::new();
     if !finishes(state_dir) {
         return lines;

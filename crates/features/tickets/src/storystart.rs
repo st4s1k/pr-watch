@@ -3,8 +3,8 @@
 //! the chain then goes on by itself, one subtask at a time. Stop on the story ends the chain. The subtask rows show
 //! their place in the order, and the story row its Start and Stop.
 use std::collections::HashMap;
-use std::path::Path;
 
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use serde_json::{json, Value};
@@ -43,7 +43,7 @@ fn step_of<'a>(steps: &'a Steps, key: &str) -> Option<&'a str> {
 /// Start on `key`: a story with subtasks of yours starts the first open one and lines the later ones up; any other
 /// ticket starts itself.
 pub fn start(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     key: &str,
@@ -75,7 +75,7 @@ pub fn start(
 /// Stop on `key`: a story's subtasks that run stop, and the ones that wait are let go, so no later subtask starts from
 /// it. Any other ticket stops itself.
 pub fn stop(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     key: &str,

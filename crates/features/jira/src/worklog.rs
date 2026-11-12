@@ -2,10 +2,10 @@
 //! for a correction. PR Watch logs a session's own time by itself (`prw_sessions::worked`). Both post through
 //! `Jira::log_work`; this one fills the comment's mentions first, so it hands over the finished request
 //! (`Jira::log_request`).
-use std::path::Path;
 
 use prw_core::clock;
 use prw_core::jira::{Worklog, Wrote};
+use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Args, Failure, Reply};
 use serde_json::Value;
 
@@ -42,7 +42,7 @@ fn seconds_of(text: &str) -> Result<i64, Failure> {
     Ok(total)
 }
 
-pub fn run(state_dir: &Path, args: &Args, key: &str, time: &str) -> Reply {
+pub fn run(state_dir: &StateDir, args: &Args, key: &str, time: &str) -> Reply {
     let seconds = seconds_of(time)?;
     let now = clock::now();
     let began = match args.flag("--started") {

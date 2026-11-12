@@ -10,8 +10,9 @@
 //! status is at or past a point's target by the board's column order (columns.rs), or done, is neither asked nor moved,
 //! and a question it had is taken back.
 use prw_core::jira::{Fail, Jira};
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{clock, keep, log, settings};
+use prw_core::{clock, keep, log};
 use prw_errors::Report;
 use serde_json::{json, Value};
 
@@ -34,8 +35,8 @@ const PAST: &str = "Nothing is left to move:";
 pub type Row = (Option<String>, String);
 
 /// The four rows of the config: each as saved, a missing or bad part its default (for a new install only).
-pub fn rows(state_dir: &std::path::Path) -> Vec<(&'static str, Row)> {
-    let block = settings::setting(state_dir, "tickets");
+pub fn rows(state_dir: &StateDir) -> Vec<(&'static str, Row)> {
+    let block = state_dir.setting("tickets");
     let saved = &block["jira_moves"];
     POINTS
         .iter()
@@ -252,7 +253,7 @@ fn source(key: &str, point: &str) -> String {
 
 /// Move `key` to `status` for `point` now, and keep what came of it.
 fn make(
-    state_dir: &std::path::Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     jira: &Jira,
     now: i64,
@@ -328,7 +329,7 @@ fn withdraw_done(conn: &mut Connection, read: &Value) {
 /// target by the board's column order, the line is taken back. Before the target, on no column, with no board or with
 /// a failed column read, it stays.
 fn withdraw_unreachable(
-    state_dir: &std::path::Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     jira: &Jira,
     read: &Value,
@@ -362,7 +363,7 @@ fn withdraw_unreachable(
 /// QA note is read again for each merge and story point, an asked one too: when QA cannot test it, the question is asked
 /// again for Closed. A failed Jira call goes to Errors and is tried again at the next check. The lines say what was done.
 pub fn follow(
-    state_dir: &std::path::Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     jira: &Jira,
     read: &Value,
@@ -444,7 +445,7 @@ pub fn follow(
 /// A failed move that is not tried again (its point is no longer reached, or its row names another status or no move)
 /// goes from Errors and from the notes.
 fn forget_failures(
-    state_dir: &std::path::Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     reached: &[(String, &'static str, String)],
     wanted: &[(&str, Row)],
@@ -468,7 +469,7 @@ fn forget_failures(
 /// Move (`yes`) or Not now on the question of `key`'s row: (ok, message when not). Move makes the move at once; a failed
 /// call answers not ok and the question stays.
 pub fn answer(
-    state_dir: &std::path::Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     key: &str,
     point: &str,

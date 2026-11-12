@@ -1,11 +1,10 @@
 //! A session's screen for something that is not a terminal, such as the page's: the same attach as `prw attach`, with
 //! the output as bytes in a channel and the keys and the window's size sent in.
-use std::path::Path;
+use crate::statedir::StateDir;
 
 use tokio::io::{split, AsyncWriteExt};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
-use super::endpoint::connect_async;
 use super::frame::{Frame, Kind};
 
 /// The way in: keys, the window's size, and the window closing (the program goes on).
@@ -31,12 +30,13 @@ impl Relay {
 /// Attaches to session `id` with a window of `cols` x `rows`: the way in, and the way out, which gives the host's
 /// screen copy first, then the live output, and ends when the session does or the way in closes.
 pub async fn open(
-    state_dir: &Path,
+    state_dir: &StateDir,
     id: &str,
     cols: u16,
     rows: u16,
 ) -> Result<(Relay, UnboundedReceiver<Vec<u8>>), String> {
-    let mut conn = connect_async(state_dir, id)
+    let mut conn = state_dir
+        .connect_session_async(id)
         .await
         .map_err(|_| format!("no session {id} is running"))?;
     let broken = |why: std::io::Error| format!("session {id}: {why}");

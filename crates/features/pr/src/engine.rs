@@ -1,6 +1,5 @@
 //! What every word of the PR's flow shares: the call's context, the answer, a move through the door that names the
 //! owner to start, and the picture as it is now.
-use std::path::Path;
 
 use prw_core::check::Round;
 use prw_core::door;
@@ -9,6 +8,7 @@ use prw_core::pass::Pass;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::state::State;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, TableDef};
 use prw_core::uncounted;
@@ -161,7 +161,7 @@ impl<'a> Ctx<'a> {
     /// pictures it read, which `pictures::found` hands back to a step.
     pub fn round<'b>(
         &'b mut self,
-        state_dir: &'b Path,
+        state_dir: &'b StateDir,
         repos: &'b [Repo],
         failed: &'b [(String, String)],
         found: &'b mut Vec<Picture>,

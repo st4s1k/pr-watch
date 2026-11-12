@@ -1,18 +1,18 @@
 //! GET /api/config: what Settings draws as it opens: config.json as written (null while it does not read: Settings says
 //! why, with Undo last save), the state folder, every key's default, the rules Save applies, and what config.json breaks
 //! of them, marked red at once.
-use std::path::Path;
 
-use prw_core::{home, paths};
+use prw_core::home;
+use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::check::validate;
 use crate::file::{broken, moved, read_raw};
 use crate::{defaults, fields, permissions, rows};
 
-pub fn answer(state_dir: &Path) -> Value {
+pub fn answer(state_dir: &StateDir) -> Value {
     let (broke, raw) = (broken(state_dir), read_raw(state_dir).ok().flatten());
-    let file = paths::config(state_dir);
+    let file = state_dir.config();
     let errors = raw
         .as_ref()
         .map_or_else(|| json!({}), |raw| Value::Object(validate(raw, false).0));

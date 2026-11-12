@@ -1,11 +1,12 @@
 //! What a rebase that pushed leaves, before its job ends: the private review carried over when no patch changed, the
 //! card's result, the ticket's session told and the one comment on the PR.
 use prw_core::prkey::PrKey;
-use std::path::{Path, PathBuf};
+use prw_core::statedir::StateDir;
+use std::path::PathBuf;
 
 use prw_core::git::Git;
 use prw_core::github::Github;
-use prw_core::settings::{self, Repo};
+use prw_core::settings::Repo;
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, REBASED_SAME};
@@ -39,7 +40,7 @@ fn same_as_before(ctx: &mut Ctx, key: &str, (old, new): (&str, &str)) -> Result<
 /// Do all of it. A comment GitHub does not take undoes nothing: the log says so.
 pub fn after(
     ctx: &mut Ctx,
-    (state_dir, repo): (&Path, &Repo),
+    (state_dir, repo): (&StateDir, &Repo),
     (git, folder, picture): (&Git, &PathBuf, &Picture),
     told: &Told,
 ) -> Result<(), Failure> {
@@ -77,7 +78,7 @@ pub fn after(
         told: note::session_line(&told.why, (key, told.base.0), (&onto, &now), &compared),
     };
     result::rebased(ctx, state_dir, rebased)?;
-    let check = settings::rebase_check(state_dir, &repo.name);
+    let check = state_dir.rebase_check(&repo.name);
     let body = note::text(&words, &patches, &check);
     let pr_key: PrKey = key.parse()?;
     let number = pr_key.number();

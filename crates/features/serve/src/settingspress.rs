@@ -9,6 +9,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_core::action::SettingsButton;
+use prw_core::statedir::StateDir;
 use prw_settings::{
     actions, apply, permissions, presetapply, presets, read, refs, rulecheck, undo,
 };
@@ -52,7 +53,7 @@ async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) 
     tokio::task::spawn_blocking(work).await.ok()
 }
 
-fn state(app: &App) -> PathBuf {
+fn state(app: &App) -> StateDir {
     app.shared.state_dir.clone()
 }
 
@@ -93,14 +94,6 @@ async fn rules_check(Json(request): Json<Value>) -> Response {
     reply(code, body)
 }
 
-fn github_host(dir: &Path) -> String {
-    prw_core::settings::setting(dir, "github_host")
-        .as_str()
-        .filter(|host| !host.is_empty())
-        .unwrap_or("github.com")
-        .to_string()
-}
-
 async fn presets_list(State(app): State<App>) -> Json<Value> {
     Json(presets::answer(&app.shared.state_dir, &built_in(&app)))
 }
@@ -112,11 +105,11 @@ async fn preset_preview(State(app): State<App>, Json(request): Json<Value>) -> R
     )
 }
 
-type Change = fn(&Path, &Path, &Value) -> Value;
+type Change = fn(&StateDir, &Path, &Value) -> Value;
 
 const CHANGES: [(&str, Change); 3] = [
     ("/api/presets/save", |dir, built, request| {
-        presets::save(dir, built, &github_host(dir), request)
+        presets::save(dir, built, &dir.github_host(), request)
     }),
     ("/api/presets/delete", |dir, built, request| {
         presets::delete(dir, built, request)

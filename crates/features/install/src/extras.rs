@@ -3,9 +3,8 @@
 //! On does what the flag does; off undoes it. The board needs the skill, so the board on turns the skill on and the skill
 //! off turns the board off, but a developer's linked board is never touched. Your own `ticket-workflow` folder is never read,
 //! moved or removed.
-use std::path::Path;
+use prw_core::statedir::StateDir;
 
-use prw_core::settings;
 use serde_json::json;
 
 use crate::board::{self, Board};
@@ -40,7 +39,7 @@ pub struct State {
     pub ticket_board: Board,
 }
 
-pub fn state(state_dir: &Path) -> State {
+pub fn state(state_dir: &StateDir) -> State {
     State {
         review_skills: skills::review_on(state_dir),
         waiting_prs: hook::on(),
@@ -59,14 +58,14 @@ fn ask<'a>(review: bool, extras: &'a [&'a str]) -> skills::Ask<'a> {
 }
 
 /// `extra` on or off; the lines of what was done, or why it was not.
-pub fn set(state_dir: &Path, extra: Extra, on: bool) -> Result<Vec<String>, String> {
+pub fn set(state_dir: &StateDir, extra: Extra, on: bool) -> Result<Vec<String>, String> {
     match (extra, on) {
         (Extra::ReviewSkills, true) => skills::install(state_dir, &ask(true, &[])),
         (Extra::ReviewSkills, false) => Ok(skills::remove_links(state_dir, false, Which::Review)),
         (Extra::WaitingPrs, on) => {
             // the hook first: a file Claude Code's settings refuse leaves the switch as it was
             let done = hook::change(state_dir, !on, false)?;
-            settings::put(state_dir, &["session_list"], json!(on))?;
+            state_dir.put_setting(&["session_list"], json!(on))?;
             Ok(vec![format!("waiting-PRs hook: {}", done.status)])
         }
         (Extra::TicketWorkflow, true) => skills::install(state_dir, &ask(false, &skills::OPTIONAL)),

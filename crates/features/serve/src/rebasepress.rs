@@ -4,8 +4,8 @@
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use prw_core::clock;
 use prw_core::prkey::PrKey;
-use prw_core::{clock, settings};
 use prw_pr::engine::Ctx;
 use serde_json::{json, Value};
 
@@ -19,9 +19,9 @@ fn pressed(app: &App, press: impl FnOnce(&mut Ctx) -> (bool, Value)) -> Response
             conn,
             reg: &shared.registry,
             now: clock::now(),
-            auto_push: settings::auto_push(&shared.state_dir),
-            auto_fix: settings::auto_fix(&shared.state_dir),
-            auto_merge: settings::auto_merge(&shared.state_dir),
+            auto_push: shared.state_dir.auto_push(),
+            auto_fix: shared.state_dir.auto_fix(),
+            auto_merge: shared.state_dir.auto_merge(),
         };
         press(&mut ctx)
     });

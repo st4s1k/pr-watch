@@ -1,13 +1,13 @@
 //! What a ticket's own session says about it, as `prw step | ask | unask | question | decided | repo | ticket-needed`
 //! (skills-prw/prw-pr-implement). Each is a move of a table or a kept note; a step, a question or a repo that is not one gets
 //! one line saying why and nothing is kept.
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::story::Story;
 use prw_core::table::{Registry, Who};
-use prw_core::{clock, keep, settings};
+use prw_core::{clock, keep};
 use prw_pr::engine::QUESTIONS;
 use serde_json::{json, Value};
-use std::path::Path;
 
 use crate::event::StepEvent;
 use crate::question::{Question, QuestionEvent};
@@ -384,14 +384,15 @@ pub fn needed(conn: &Connection, key: &str) -> Option<String> {
 /// The repo move `name` asks for `key`, checked: the work it moves, or why not. A move needs a watched repo, a
 /// different one, and no open PR (that PR is in the old repo).
 pub fn move_check(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &Connection,
     key: &str,
     name: &str,
 ) -> Result<work::Work, String> {
     let now =
         work::work_of(conn, key).ok_or_else(|| format!("no session of PR Watch works on {key}"))?;
-    let watched: Vec<String> = settings::watched(state_dir)
+    let watched: Vec<String> = state_dir
+        .watched()
         .into_iter()
         .map(|repo| repo.name)
         .collect();

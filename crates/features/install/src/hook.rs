@@ -1,8 +1,9 @@
 //! "Show waiting PRs when you start Claude": one hook entry per event in `~/.claude/settings.json`, added after a
 //! backup or taken out again; the rest of the file stays as it was. The hook finds the repo by the session folder's
 //! git origin, so nothing is written in a repo.
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
+use prw_core::statedir::StateDir;
 use prw_core::{claude, home};
 use serde_json::{json, Value};
 
@@ -17,7 +18,7 @@ pub struct Done {
     pub backup: Option<PathBuf>,
 }
 
-fn command(state_dir: &Path) -> Result<String, String> {
+fn command(state_dir: &StateDir) -> Result<String, String> {
     let exe =
         std::env::current_exe().map_err(|why| format!("prw's own place is not known: {why}"))?;
     let own = home::user_dir().map(|dir| dir.join(home::FOLDER));
@@ -92,7 +93,7 @@ pub fn on() -> bool {
 
 /// Put the hook in (`remove` false) or take it out. Status: added, present, removed, absent, would add, would
 /// remove; Err says why the file was left alone.
-pub fn change(state_dir: &Path, remove: bool, dry: bool) -> Result<Done, String> {
+pub fn change(state_dir: &StateDir, remove: bool, dry: bool) -> Result<Done, String> {
     let path = claude::settings_path().ok_or("your home folder is not known")?;
     let mut settings = claude::read_settings(&path)?;
     let shaped = settings["hooks"].is_null()
@@ -143,6 +144,6 @@ pub fn change(state_dir: &Path, remove: bool, dry: bool) -> Result<Done, String>
             });
         }
     }
-    let backup = claude::write_settings(state_dir, &path, &settings)?;
+    let backup = state_dir.write_claude_settings(&path, &settings)?;
     Ok(done(if remove { "removed" } else { "added" }, backup))
 }

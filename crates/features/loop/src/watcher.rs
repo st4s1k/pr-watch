@@ -1,14 +1,14 @@
 //! The loop: one check at a time, when the interval, the hours and the power say. Check now waits for the check and
 //! says what it did; pressed during a check, it waits for the next one. Shut down holds also after a restart.
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use prw_core::action::LoopButton;
 use prw_core::power::Power;
+use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
-use prw_core::{clock, daily, keep, log, paths, settings, store, uncounted};
+use prw_core::{clock, keep, log, store, uncounted};
 use prw_pr::check::Check;
 use serde_json::{json, Value};
 use tokio::sync::{watch, Notify};
@@ -37,7 +37,7 @@ struct Mark {
 }
 
 pub struct Watcher {
-    state_dir: PathBuf,
+    state_dir: StateDir,
     registry: Arc<Registry>,
     /// The one that checks, handed in by the app.
     checker: Arc<dyn Check>,
@@ -58,7 +58,7 @@ fn limit() -> Duration {
 
 impl Watcher {
     pub fn new(
-        state_dir: PathBuf,
+        state_dir: StateDir,
         registry: Arc<Registry>,
         checker: Arc<dyn Check>,
     ) -> Arc<Watcher> {
@@ -179,12 +179,12 @@ impl Watcher {
         }
         let (state_dir, registry) = (self.state_dir.clone(), self.registry.clone());
         let _ = tokio::task::spawn_blocking(move || {
-            let mut conn = store::open(&paths::db(&state_dir)).ok()?;
+            let mut conn = store::open(&state_dir.db()).ok()?;
             if keep::serve_get(&conn, DAILY).ok()?.as_deref() == Some(today.as_str()) {
                 return None;
             }
-            daily::run(&state_dir, &registry).ok()?;
-            prw_errors::forget_old(&state_dir, settings::keep_logs_days(&state_dir));
+            state_dir.run_daily(&registry).ok()?;
+            prw_errors::forget_old(&state_dir, state_dir.keep_logs_days());
             keep::serve_put(&mut conn, DAILY, &today).ok()
         })
         .await;

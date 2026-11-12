@@ -1,13 +1,12 @@
 //! When Auto-fix starts the fix session: the PR's switch and the global one are on, and the PR has been in Fixing for
 //! 10 minutes, the time your own session has to take it.
 use prw_core::door::{self, Kept};
-use prw_core::settings;
 use prw_core::state::State;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use prw_pr::engine::PR;
 use prw_pr::pr::Pr;
-use std::path::Path;
 
 use crate::claim;
 
@@ -49,8 +48,8 @@ impl Wait {
 }
 
 /// Auto-fix on for `key`: the global switch and the card's own, which is off until its owner flips it.
-pub fn on(conn: &Connection, state_dir: &Path, key: &str) -> Result<bool, Failure> {
-    prw_pr::autofix::on(conn, settings::auto_fix(state_dir), key)
+pub fn on(conn: &Connection, state_dir: &StateDir, key: &str) -> Result<bool, Failure> {
+    prw_pr::autofix::on(conn, state_dir.auto_fix(), key)
 }
 
 #[cfg(test)]

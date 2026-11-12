@@ -1,7 +1,7 @@
 //! The page's New ticket addresses as functions of the db; each answers (status, body). The routes in prw-serve call them.
-use std::path::Path;
 
 use prw_core::chat::{Chat, NEW_TICKET, TICKET};
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
@@ -112,7 +112,12 @@ fn seen(request: &Value) -> Option<i64> {
 }
 
 /// `POST /api/newticket/create {"chat", "anyway", "version"}`.
-pub fn make(state_dir: &Path, conn: &mut Connection, request: &Value, now: i64) -> (u16, Value) {
+pub fn make(
+    state_dir: &StateDir,
+    conn: &mut Connection,
+    request: &Value,
+    now: i64,
+) -> (u16, Value) {
     match chat_id(conn, request) {
         Some(id) => create::create(
             state_dir,
@@ -126,7 +131,12 @@ pub fn make(state_dir: &Path, conn: &mut Connection, request: &Value, now: i64) 
 }
 
 /// `POST /api/newticket/update {"chat", "version"}`.
-pub fn change(state_dir: &Path, conn: &mut Connection, request: &Value, now: i64) -> (u16, Value) {
+pub fn change(
+    state_dir: &StateDir,
+    conn: &mut Connection,
+    request: &Value,
+    now: i64,
+) -> (u16, Value) {
     match chat_id(conn, request) {
         Some(id) => create::update(state_dir, conn, &id, seen(request), now),
         None => missing(NOT_THERE),
@@ -193,7 +203,7 @@ pub fn needed(conn: &Connection) -> (u16, Value) {
 /// `POST /api/newticket/needed/open {"id", "how"}`: the ask's New ticket chat (the one open already, for a second press),
 /// seeded as a subtask of the story, yours. "open" drafts at once, "chat" talks first.
 pub fn needed_open(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     request: &Value,
     now: i64,

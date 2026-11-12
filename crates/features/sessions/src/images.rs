@@ -1,21 +1,20 @@
 //! The Docker images a session's builds left without a name: a service's Maven `package` tags its image, and the one
 //! that had the tag is left unnamed. When a session ends, its Docker forgets them (`docker image prune -f`: only the
 //! unnamed images no container uses). Docker that is missing, down, failing or slow is given up on, silently.
-use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use prw_core::log;
-use prw_core::session::env;
+use prw_core::statedir::StateDir;
 
 /// How long Docker may take before it counts as not answering.
 const WAIT: Duration = Duration::from_secs(20);
 
 /// The Docker of the session whose state folder this is.
-pub struct Images<'a>(&'a Path);
+pub struct Images<'a>(&'a StateDir);
 
 impl<'a> Images<'a> {
-    pub fn of(state_dir: &'a Path) -> Self {
+    pub fn of(state_dir: &'a StateDir) -> Self {
         Self(state_dir)
     }
 
@@ -25,7 +24,7 @@ impl<'a> Images<'a> {
     pub fn prune(&self) {
         let Ok(mut child) = Command::new("docker")
             .args(["image", "prune", "-f"])
-            .envs(env::docker(self.0))
+            .envs((self.0).docker_env())
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

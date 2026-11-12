@@ -14,11 +14,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use prw_core::prkey::PrKey;
-use prw_core::session::{
-    client,
-    relay::{self, Relay},
-};
-use prw_core::{paths, store};
+use prw_core::session::relay::{self, Relay};
+use prw_core::statedir::StateDir;
+use prw_core::store;
 use prw_sessions::launch;
 use prw_sessions::record::{self, Record};
 use serde_json::{json, Value};
@@ -131,11 +129,11 @@ fn size(request: &Value, name: &str, low: u64, high: u64, default: u64) -> u16 {
 }
 
 /// The session of the request with a host that answers: a session whose host ended is resumed first.
-fn running(state_dir: &std::path::Path, request: &Value) -> Result<(Record, bool), Refused> {
-    let conn = store::open(&paths::db(state_dir))
+fn running(state_dir: &StateDir, request: &Value) -> Result<(Record, bool), Refused> {
+    let conn = store::open(&state_dir.db())
         .map_err(|why| refuse(StatusCode::INTERNAL_SERVER_ERROR, &why))?;
     let session = pick(&conn, request)?;
-    if session.state != "ended" && client::info(state_dir, &session.host).is_ok() {
+    if session.state != "ended" && state_dir.session_info(&session.host).is_ok() {
         return Ok((session, false));
     }
     launch::resume(state_dir, &session.id).map_err(|why| {

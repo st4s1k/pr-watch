@@ -1,9 +1,9 @@
 //! A private review with nothing left to answer closes its session at the next check, so it gives its place back. One
 //! with open findings stays open for `reap` (`stay_open_minutes`) and is closed here the moment its last finding is
 //! marked. A session whose terminal is open, or that works on a message since its pass ended, stays.
-use std::path::Path;
 
-use prw_core::session::{client, Kind};
+use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
 use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
@@ -36,12 +36,14 @@ fn fresh(session: &record::Record, ended: i64) -> bool {
 }
 
 /// Someone has the session's terminal open.
-fn attached(state_dir: &Path, session: &record::Record) -> bool {
-    client::info(state_dir, &session.host).is_ok_and(|info| info["attached"] == true)
+fn attached(state_dir: &StateDir, session: &record::Record) -> bool {
+    state_dir
+        .session_info(&session.host)
+        .is_ok_and(|info| info["attached"] == true)
 }
 
 /// A session that stays open: its terminal is open, or it works on a message since its pass ended at `ended`.
-fn held(state_dir: &Path, session: &record::Record, ended: i64) -> bool {
+fn held(state_dir: &StateDir, session: &record::Record, ended: i64) -> bool {
     busy(session, ended) || attached(state_dir, session)
 }
 
@@ -49,7 +51,7 @@ fn held(state_dir: &Path, session: &record::Record, ended: i64) -> bool {
 /// it may close. A review session is held by a message since its pass ended or by an open terminal (see `held`). A
 /// session of another kind is held while it works, waits for an approval or for an answer, or has a terminal open;
 /// idle with nothing to wait for, its job has ended.
-pub fn blocked(state_dir: &Path, session: &record::Record, ended: i64) -> Option<&'static str> {
+pub fn blocked(state_dir: &StateDir, session: &record::Record, ended: i64) -> Option<&'static str> {
     if session.kind == Kind::Review {
         return if busy(session, ended) || fresh(session, ended) {
             Some("working")
@@ -67,7 +69,7 @@ pub fn blocked(state_dir: &Path, session: &record::Record, ended: i64) -> Option
 
 /// Closes `session`, the older review session of `key` or the session of another kind whose job has ended, for the
 /// review that is about to start. Not when it is held (see `blocked`). True when it is closed.
-pub fn replace(ctx: &mut Ctx, state_dir: &Path, key: &str, id: &str) -> Result<bool, Failure> {
+pub fn replace(ctx: &mut Ctx, state_dir: &StateDir, key: &str, id: &str) -> Result<bool, Failure> {
     let Some(session) = record::get(ctx.conn, id)
         .map_err(refused)?
         .filter(|session| session.pr == key)
@@ -102,7 +104,7 @@ fn why_closed(kind: Kind, short: Option<&str>) -> String {
 /// `at` the latest word heard from it. None when nothing holds it or the holder closes for the review.
 pub fn blocker(
     ctx: &Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     key: &str,
 ) -> Result<Option<serde_json::Value>, Failure> {
     let ended = keep::note_get(ctx.conn, ENDED, key)?
@@ -123,7 +125,7 @@ pub fn blocker(
 }
 
 /// Closes the session of `key` if its private pass ended with nothing left to answer.
-pub fn check(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<(), Failure> {
+pub fn check(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<(), Failure> {
     let Some(ended) = keep::note_get(ctx.conn, ENDED, key)?.and_then(|at| at.parse::<i64>().ok())
     else {
         return Ok(());
@@ -150,7 +152,7 @@ pub fn check(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<(), Failure> 
 }
 
 /// `check` for every PR whose private pass ended and whose session still runs.
-pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     for session in record::live(ctx.conn).map_err(refused)? {
         if session.kind == Kind::Review && !session.pr.is_empty() {
             check(ctx, state_dir, &session.pr)?;

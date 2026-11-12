@@ -58,11 +58,12 @@ mod wrongs;
 use prw_core::check::Place;
 use prw_core::pass::Pass;
 use prw_core::state::table_of;
+use prw_core::statedir::StateDir;
 use prw_core::table::{Registry, TableDef};
 
 pub use endpass::{finish, run as end_pass, waiting as pass_end_waiting, Ask};
 /// Your own PRs of the repo get a private review by themselves.
-pub fn private_review_on(state_dir: &std::path::Path, repo: &str) -> bool {
+pub fn private_review_on(state_dir: &StateDir, repo: &str) -> bool {
     rules::private_on(state_dir, &rules::read(state_dir), repo)
 }
 /// How many passes started today: Automatic review's count against its daily limit.

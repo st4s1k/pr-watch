@@ -1,11 +1,11 @@
 //! The serve that ends after an update swapped the app is replaced: the new app's `prw serve` starts, detached, with
 //! `--restarted` (it waits for this one's lock, then keeps the same port and token from the db).
-use std::path::Path;
+use prw_core::statedir::StateDir;
 use std::process::{Command, Stdio};
 
 /// Starts the next `prw serve` from this program's path, which the swap made the new app's.
 #[allow(clippy::disallowed_methods)] // stray: no owner item yet
-pub fn start_next(state_dir: &Path) -> Result<(), String> {
+pub fn start_next(state_dir: &StateDir) -> Result<(), String> {
     let program = std::env::current_exe().map_err(|why| why.to_string())?;
     let mut command = Command::new(program);
     command

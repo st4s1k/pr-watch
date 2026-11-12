@@ -1,11 +1,12 @@
 //! Starting a host: the detached launch, never a child of the process that asked, and the wait until its socket
 //! answers.
 #![allow(clippy::disallowed_methods)] // core owns the outside world
-use std::path::{Path, PathBuf};
+use crate::statedir::StateDir;
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use super::{client, env};
+use super::env;
 
 /// What a session is for, as `prw sessions` shows it.
 #[derive(Default)]
@@ -26,54 +27,56 @@ pub struct Setup {
 const HOST: &str = "pr-watch-session";
 const READY: Duration = Duration::from_secs(60);
 
-/// Starts `command` as session `id` in a host of its own, and returns once the host answers.
-pub fn run(
-    state_dir: &Path,
-    id: &str,
-    job: &Job,
-    setup: &Setup,
-    command: &[String],
-) -> Result<(), String> {
-    if command.is_empty() {
-        return Err("prw host needs a command after --".into());
-    }
-    if client::info(state_dir, id).is_ok() {
-        return Err(format!("session {id} is running"));
-    }
-    let mut host = Command::new(host_exe(state_dir)?);
-    env::quiet(&mut host);
-    host.arg(id)
-        .args(["--state-dir"])
-        .arg(state_dir)
-        .args([
-            "--job", job.job, "--ticket", job.ticket, "--pr", job.pr, "--",
-        ])
-        .args(command)
-        .envs(setup.env.iter().map(|(name, value)| (name, value)))
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    for name in &setup.unset {
-        host.env_remove(name);
-    }
-    if let Some(dir) = &setup.dir {
-        host.current_dir(dir);
-    }
-    detach(&mut host);
-    let mut child = host
-        .spawn()
-        .map_err(|why| format!("the host does not start: {why}"))?;
-    let ends = Instant::now() + READY;
-    while Instant::now() < ends {
-        if client::info(state_dir, id).is_ok() {
-            return Ok(());
+impl StateDir {
+    /// Starts `command` as session `id` in a host of its own, and returns once the host answers.
+    pub fn start_session(
+        &self,
+        id: &str,
+        job: &Job,
+        setup: &Setup,
+        command: &[String],
+    ) -> Result<(), String> {
+        if command.is_empty() {
+            return Err("prw host needs a command after --".into());
         }
-        if let Ok(Some(status)) = child.try_wait() {
-            return Err(ended_at_once(status, super::last::read(state_dir, id)));
+        if self.session_info(id).is_ok() {
+            return Err(format!("session {id} is running"));
         }
-        std::thread::sleep(Duration::from_millis(25));
+        let mut host = Command::new(self.host_exe()?);
+        env::quiet(&mut host);
+        host.arg(id)
+            .args(["--state-dir"])
+            .arg(self)
+            .args([
+                "--job", job.job, "--ticket", job.ticket, "--pr", job.pr, "--",
+            ])
+            .args(command)
+            .envs(setup.env.iter().map(|(name, value)| (name, value)))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        for name in &setup.unset {
+            host.env_remove(name);
+        }
+        if let Some(dir) = &setup.dir {
+            host.current_dir(dir);
+        }
+        detach(&mut host);
+        let mut child = host
+            .spawn()
+            .map_err(|why| format!("the host does not start: {why}"))?;
+        let ends = Instant::now() + READY;
+        while Instant::now() < ends {
+            if self.session_info(id).is_ok() {
+                return Ok(());
+            }
+            if let Ok(Some(status)) = child.try_wait() {
+                return Err(ended_at_once(status, self.last_screen(id)));
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        Err(format!("the host did not answer within {READY:?}"))
     }
-    Err(format!("the host did not answer within {READY:?}"))
 }
 
 /// What an early end says: how the session's program ended when the host kept it, else the host's own status.
@@ -98,26 +101,28 @@ fn detach(command: &mut Command) {
     command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
 }
 
-/// The host program next to this one. On Windows a running .exe cannot be overwritten, so each version's host runs
-/// from its own copy (`hosts/<version>/`) and an update never waits for a session.
-fn host_exe(state_dir: &Path) -> Result<PathBuf, String> {
-    let name = format!("{HOST}{}", std::env::consts::EXE_SUFFIX);
-    let beside = std::env::current_exe()
-        .map_err(|why| why.to_string())?
-        .with_file_name(&name);
-    if !beside.exists() {
-        return Err(format!("{name} is not next to prw"));
+impl StateDir {
+    /// The host program next to this one. On Windows a running .exe cannot be overwritten, so each version's host runs
+    /// from its own copy (`hosts/<version>/`) and an update never waits for a session.
+    fn host_exe(&self) -> Result<PathBuf, String> {
+        let name = format!("{HOST}{}", std::env::consts::EXE_SUFFIX);
+        let beside = std::env::current_exe()
+            .map_err(|why| why.to_string())?
+            .with_file_name(&name);
+        if !beside.exists() {
+            return Err(format!("{name} is not next to prw"));
+        }
+        if !cfg!(windows) {
+            return Ok(beside);
+        }
+        let own = self.join("hosts").join(env!("CARGO_PKG_VERSION"));
+        std::fs::create_dir_all(&own).map_err(|why| why.to_string())?;
+        let copy = own.join(&name);
+        if !copy.exists() {
+            std::fs::copy(&beside, &copy).map_err(|why| why.to_string())?;
+        }
+        Ok(copy)
     }
-    if !cfg!(windows) {
-        return Ok(beside);
-    }
-    let own = state_dir.join("hosts").join(env!("CARGO_PKG_VERSION"));
-    std::fs::create_dir_all(&own).map_err(|why| why.to_string())?;
-    let copy = own.join(&name);
-    if !copy.exists() {
-        std::fs::copy(&beside, &copy).map_err(|why| why.to_string())?;
-    }
-    Ok(copy)
 }
 
 #[cfg(all(test, unix))]

@@ -1,10 +1,11 @@
 //! Conflicts with main, owned by the conflict session (kind conflict, pr-conflict) when Solve conflicts is on. The
 //! rebase stops in the PR's worktree and the session solves the files there; its words end the job: `prw
 //! conflicts-solved` (the app continues the rebase and pushes with a lease) and `prw conflicts-call` (your call).
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{checkouts, keep, log};
 use prw_pr::done;
@@ -34,9 +35,9 @@ fn job_of(ctx: &Ctx, key: &str) -> Result<String, Failure> {
     }
 }
 
-fn place(state_dir: &Path, key: &str, folder: Option<&str>) -> Result<PathBuf, Failure> {
+fn place(state_dir: &StateDir, key: &str, folder: Option<&str>) -> Result<PathBuf, Failure> {
     let pr: PrKey = key.parse()?;
-    Ok(folder.map_or_else(|| checkouts::worktree(state_dir, &pr), PathBuf::from))
+    Ok(folder.map_or_else(|| state_dir.pr_worktree(&pr), PathBuf::from))
 }
 
 /// The words the session starts from: where the rebase stopped and what to run.
@@ -52,14 +53,14 @@ fn brief(key: &PrKey, base: &str, files: &[String]) -> String {
 
 /// Start the conflict session of `key`: the rebase is tried in its worktree first (git replays what `rerere` knows,
 /// and a clean one is pushed at once); a stopped one is the session's to solve. Says what it did.
-pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, String> {
+pub fn start(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<String, String> {
     let job = job_of(ctx, key).map_err(|why| why.line)?;
     let picture = ctx.picture(key).map_err(|why| why.line)?;
     if let Some(claim) = owner::held(ctx.conn, state_dir, (key, &picture.ticket, &picture.branch)) {
         return Err(claim);
     }
     let (repo, git, pr) = tools(state_dir, key).map_err(|why| why.line)?;
-    let mut folder = checkouts::worktree(state_dir, &pr);
+    let mut folder = state_dir.pr_worktree(&pr);
     if !git.rebasing(&folder) {
         folder = unsaved::ensure(ctx, state_dir, (&repo, &pr), &picture)?;
         checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base])?;
@@ -112,7 +113,7 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, Strin
 
 /// Solve on a conflict's row: a PR of yours in Conflicts with main gets its conflict session now, though the switch
 /// that starts it by itself is off. `(ok, message)` in the toast's words.
-pub fn press(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey) -> (bool, String) {
+pub fn press(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> (bool, String) {
     let (key, toast) = (pr.to_string(), pr.shown());
     if !ctx.picture(&key).is_ok_and(|picture| picture.mine) {
         return (false, format!("{toast} is not one of your open PRs"));
@@ -127,7 +128,7 @@ pub fn press(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey) -> (bool, String) {
 /// pushes with a lease. One line: pushed, the files still in conflict, or why nothing was pushed.
 pub fn solved(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     pr: &PrKey,
     folder: Option<&str>,
 ) -> Result<String, Failure> {
@@ -185,7 +186,7 @@ pub fn solved(
 /// your call.
 pub fn call(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     pr: &PrKey,
     why: &str,
     folder: Option<&str>,

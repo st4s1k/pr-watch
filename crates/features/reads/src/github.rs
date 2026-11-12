@@ -1,11 +1,11 @@
 //! What a chat reads of GitHub and of a repo's code: `read pr`, `read prs`, `read log`, `read code`. Each argument is
 //! checked as a name, a number or a path inside the repo before anything runs; a bad one exits 2.
-use std::path::Path;
 
 use prw_core::checkouts;
 use prw_core::git::{said, Git};
 use prw_core::github::Github;
-use prw_core::settings::{self, Repo};
+use prw_core::settings::Repo;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure};
 use serde_json::Value;
 
@@ -14,7 +14,7 @@ const DIFF_LINES: usize = 400;
 const COMMITS: &str = "30";
 const FOUND: usize = 200;
 
-pub fn repo(state_dir: &Path, name: &str) -> Result<Repo, Failure> {
+pub fn repo(state_dir: &StateDir, name: &str) -> Result<Repo, Failure> {
     if !name
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
@@ -22,7 +22,7 @@ pub fn repo(state_dir: &Path, name: &str) -> Result<Repo, Failure> {
     {
         return Err(usage(format!("{name:?} is not a repo name")));
     }
-    let watched = settings::watched(state_dir);
+    let watched = state_dir.watched();
     watched
         .iter()
         .find(|one| one.name == name)
@@ -73,7 +73,7 @@ fn login(value: &Value) -> String {
 
 /// `read pr <repo> <n>`: title, state, author, branch, description, changed files with their line counts, the first
 /// 400 lines of the diff (the cut names the word for the rest), each comment, review and thread, and the checks failing on it; open or merged.
-pub fn pr(state_dir: &Path, name: &str, n: &str) -> Result<String, Failure> {
+pub fn pr(state_dir: &StateDir, name: &str, n: &str) -> Result<String, Failure> {
     let (repo, n) = (repo(state_dir, name)?, number(n)?);
     let github = Github::find().map_err(usage)?;
     let on = github.pr(&repo, n);
@@ -193,7 +193,7 @@ fn page(diff: &str, from: usize, name: &str, n: u64) -> String {
 }
 
 /// `read pr <repo> <n> diff <from>`: the diff from line `from` on, one page.
-pub fn pr_diff(state_dir: &Path, name: &str, n: &str, from: &str) -> Result<String, Failure> {
+pub fn pr_diff(state_dir: &StateDir, name: &str, n: &str, from: &str) -> Result<String, Failure> {
     let (repo, n) = (repo(state_dir, name)?, number(n)?);
     let from: usize = from
         .parse()
@@ -213,7 +213,7 @@ pub fn pr_diff(state_dir: &Path, name: &str, n: &str, from: &str) -> Result<Stri
 /// `read pr <repo> <n> range <old> <new>`: what changed between two heads of the PR, fetched here, so a recheck reads
 /// only the new commits (`git diff <old>..<new>`).
 pub fn pr_range(
-    state_dir: &Path,
+    state_dir: &StateDir,
     name: &str,
     n: &str,
     (old, new): (&str, &str),
@@ -231,7 +231,7 @@ pub fn pr_range(
 }
 
 /// `read pr <repo> <n> file <path>`: one file at the PR's head, fetched here, so a file only the PR has is read.
-pub fn pr_file(state_dir: &Path, name: &str, n: &str, path: &str) -> Result<String, Failure> {
+pub fn pr_file(state_dir: &StateDir, name: &str, n: &str, path: &str) -> Result<String, Failure> {
     let (repo, n, path) = (repo(state_dir, name)?, number(n)?, inside(path)?);
     let git = Git::find().map_err(usage)?;
     let clone = checkouts::clone_fetch_pr(&git, state_dir, &repo, n).map_err(usage)?;
@@ -246,9 +246,9 @@ pub fn pr_file(state_dir: &Path, name: &str, n: &str, path: &str) -> Result<Stri
 }
 
 /// `read prs [all|<repo>]`: the open PRs of a watched repo, or of all of them.
-pub fn prs(state_dir: &Path, which: &str) -> Result<String, Failure> {
+pub fn prs(state_dir: &StateDir, which: &str) -> Result<String, Failure> {
     let repos: Vec<Repo> = if which == "all" {
-        settings::watched(state_dir)
+        state_dir.watched()
     } else {
         vec![repo(state_dir, which)?]
     };
@@ -272,7 +272,7 @@ pub fn prs(state_dir: &Path, which: &str) -> Result<String, Failure> {
 /// The repo's clone with origin's main fetched, and the repo as settings list it: a log and a search start with its
 /// full name as `gh -R` takes it, so no session guesses it (a review of one repo guessed another's and read the wrong
 /// repo, 2026-11-11).
-fn clone_of(state_dir: &Path, name: &str) -> Result<(Git, std::path::PathBuf, Repo), Failure> {
+fn clone_of(state_dir: &StateDir, name: &str) -> Result<(Git, std::path::PathBuf, Repo), Failure> {
     let repo = repo(state_dir, name)?;
     let git = Git::find().map_err(usage)?;
     let clone = checkouts::clone_fetch(&git, state_dir, &repo, &["main"]).map_err(usage)?;
@@ -280,7 +280,7 @@ fn clone_of(state_dir: &Path, name: &str) -> Result<(Git, std::path::PathBuf, Re
 }
 
 /// `read log <repo> [<path>]`: the repo's full name, then origin's main, the last 30 commits, fetched first.
-pub fn log(state_dir: &Path, name: &str, path: Option<&str>) -> Result<String, Failure> {
+pub fn log(state_dir: &StateDir, name: &str, path: Option<&str>) -> Result<String, Failure> {
     let (git, clone, repo) = clone_of(state_dir, name)?;
     let mut args = vec![
         "log",
@@ -299,7 +299,7 @@ pub fn log(state_dir: &Path, name: &str, path: Option<&str>) -> Result<String, F
 }
 
 /// `read code <repo> <pattern>`: the repo's full name, then a search in its code at main.
-pub fn code(state_dir: &Path, name: &str, pattern: &str) -> Result<String, Failure> {
+pub fn code(state_dir: &StateDir, name: &str, pattern: &str) -> Result<String, Failure> {
     if pattern.is_empty() || pattern.starts_with('-') {
         return Err(usage(format!("{pattern:?} is not a pattern")));
     }
@@ -327,7 +327,7 @@ pub fn code(state_dir: &Path, name: &str, pattern: &str) -> Result<String, Failu
 }
 
 /// `read code <repo> show <path>`: one file there.
-pub fn show(state_dir: &Path, name: &str, path: &str) -> Result<String, Failure> {
+pub fn show(state_dir: &StateDir, name: &str, path: &str) -> Result<String, Failure> {
     let path = inside(path)?;
     let (git, clone, _) = clone_of(state_dir, name)?;
     let (_, out) = git

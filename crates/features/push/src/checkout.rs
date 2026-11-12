@@ -1,12 +1,13 @@
 //! `prw checkout <repo> <pr>`: the PR's worktree, at the head its picture says, made if it is not there. It prints the
 //! folder: the one place the fix is made.
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
+use prw_core::checkouts;
 use prw_core::git::Git;
 use prw_core::settings::Repo;
 use prw_core::wire::{refused, usage, Failure};
-use prw_core::{checkouts, settings};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
@@ -26,13 +27,13 @@ pub fn session_in(ctx: &Ctx, place: &Path) -> Option<Record> {
 /// stopped there is given up first (`Stopped::give_up`), for every start that asks: it is never leftover files.
 pub fn ensure(
     ctx: &Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     repo: &Repo,
     pr: &PrKey,
     picture: &Picture,
 ) -> Result<PathBuf, String> {
     let git = Git::find()?;
-    let place = checkouts::worktree(state_dir, pr);
+    let place = state_dir.pr_worktree(pr);
     Stopped(&place).give_up(ctx);
     let live = session_in(ctx, &place).is_some();
     checkouts::ensure(
@@ -45,15 +46,16 @@ pub fn ensure(
     )
 }
 
-pub fn run(ctx: &Ctx, state_dir: &Path, pr: &PrKey) -> Result<PathBuf, Failure> {
+pub fn run(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<PathBuf, Failure> {
     let (watched, picture) = of(ctx, state_dir, pr)?;
     ensure(ctx, state_dir, &watched, pr, &picture).map_err(refused)
 }
 
 /// The watched repo and the picture of a PR whose checkout is asked for.
-fn of(ctx: &Ctx, state_dir: &Path, pr: &PrKey) -> Result<(Repo, Picture), Failure> {
+fn of(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(Repo, Picture), Failure> {
     let (key, repo) = (pr.to_string(), pr.repo());
-    let watched = settings::repo(state_dir, repo)
+    let watched = state_dir
+        .repo(repo)
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
     let picture = ctx.picture(&key)?;
     if picture.branch.is_empty() {
@@ -73,9 +75,9 @@ pub enum Press {
 
 /// Keep or Throw away the unsaved changes of a PR's checkout that no session works in. A live session's checkout is
 /// its owner's: the press is refused.
-pub fn press(ctx: &Ctx, state_dir: &Path, pr: &PrKey, how: Press) -> Result<PathBuf, Failure> {
+pub fn press(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey, how: Press) -> Result<PathBuf, Failure> {
     let (watched, picture) = of(ctx, state_dir, pr)?;
-    if session_in(ctx, &checkouts::worktree(state_dir, pr)).is_some() {
+    if session_in(ctx, &state_dir.pr_worktree(pr)).is_some() {
         return Err(refused(format!(
             "a session works in {}: its owner is working there",
             pr.shown()

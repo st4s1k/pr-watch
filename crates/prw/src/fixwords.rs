@@ -2,10 +2,10 @@
 //! post-replies | waiting | threads | resolve` (and the old `not-mine`, `comment` and `change-done`, which only say what
 //! replaced them). The call is parsed in prw-core (`Fix`); here they print the answer, one line each; what
 //! they do is in prw-fix (`threads` and `resolve` are a review session's, in prw-reviews).
-use std::path::Path;
 
 use prw_core::action::{Fix, Parsed, Word};
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Args, Reply};
 use prw_fix::settled::{Close, Outcome, Place};
 use prw_fix::{claim, comments, hand, items, report};
@@ -63,7 +63,7 @@ fn gone(word: Word) -> String {
 /// `prw settled <repo> <pr> <ids> <outcome> ["<why>"] [--reply <text>] [--folder <path> | --diff <file>]`.
 fn settled(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     pr: &PrKey,
     ids: &str,
     outcome: &str,

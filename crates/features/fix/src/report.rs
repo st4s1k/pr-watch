@@ -1,10 +1,10 @@
 //! What the fix session reports about its work: the line its card shows (`prw now`), a step that failed on the network
 //! (`prw net-failed`) and the replies GitHub did not take (`prw post-replies`).
-use std::path::Path;
 
+use prw_core::keep;
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
-use prw_core::{keep, settings};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_push::post;
@@ -54,11 +54,12 @@ pub fn net_failed(ctx: &mut Ctx, pr: &PrKey, step: &str, error: &str) -> Result<
 }
 
 /// `prw post-replies`: the replies that are due and not posted go up now.
-pub fn post_replies(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey) -> Result<String, Failure> {
+pub fn post_replies(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<String, Failure> {
     let key = pr.to_string();
     PullRequest::load(ctx, &key)?;
     let repo = pr.repo();
-    let watched = settings::repo(state_dir, repo)
+    let watched = state_dir
+        .repo(repo)
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
     let before = waiting::tally(ctx.conn, &key)?;
     let sent = post::due(ctx, &watched, &key);

@@ -1,6 +1,6 @@
 //! Screen 1, "Before you start": only what blocks, one row each with its fix. Claude Code and Docker are listed only
 //! beside a blocker and never block. What is ready folds under one line.
-use std::path::Path;
+use prw_core::statedir::StateDir;
 
 use prw_install::check::{items_for, Item, State};
 use serde_json::{json, Value};
@@ -48,7 +48,7 @@ fn row(item: &Item) -> Value {
 }
 
 /// The data of screen 1 for `host`: `blocked` is false on a ready computer, which never sees the screen.
-pub fn read(state_dir: &Path, host: &str) -> Value {
+pub fn read(state_dir: &StateDir, host: &str) -> Value {
     let items = items_for(state_dir, host);
     let blockers: Vec<&Item> = items
         .iter()

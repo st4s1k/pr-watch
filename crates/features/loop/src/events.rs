@@ -1,10 +1,9 @@
 //! What changed on a PR since the last check: one line each in events.log and, by the kind's switch, one notification.
 //! A kind of change is one row of `KINDS`; a new kind is a new row.
-use std::path::Path;
 
 use prw_core::notify::{self, Notice};
 use prw_core::prkey::PrKey;
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 use prw_core::{clock, log};
 use prw_pr::check::Report;
 use prw_pr::picture::Picture;
@@ -108,16 +107,16 @@ pub fn of(report: &Report) -> Vec<Event> {
 }
 
 /// The Notifications switch and the kind's own (`notifications.<kind>`): both on unless the settings say off.
-fn wanted(state_dir: &Path, kind: &str) -> bool {
-    settings::notifications_on(state_dir)
-        && settings::setting(state_dir, "notifications")[kind]
+fn wanted(state_dir: &StateDir, kind: &str) -> bool {
+    state_dir.notifications_on()
+        && state_dir.setting("notifications")[kind]
             .as_bool()
             .unwrap_or(true)
 }
 
 /// The title of every notification.
-fn title(state_dir: &Path) -> String {
-    let title = settings::setting(state_dir, "title");
+fn title(state_dir: &StateDir) -> String {
+    let title = state_dir.setting("title");
     title
         .as_str()
         .filter(|title| !title.is_empty())
@@ -126,13 +125,13 @@ fn title(state_dir: &Path) -> String {
 }
 
 /// Inside the working hours now.
-fn working(state_dir: &Path) -> bool {
+fn working(state_dir: &StateDir) -> bool {
     Timing::read(state_dir).working(clock::local_minutes(clock::now()))
 }
 
 /// Write each event to events.log and send the notifications. Outside the working hours only a critical one is sent,
 /// and no change of a PR is critical.
-pub fn tell(state_dir: &Path, events: &[Event]) {
+pub fn tell(state_dir: &StateDir, events: &[Event]) {
     let (working, title) = (working(state_dir), title(state_dir));
     for event in events {
         log::event(&event.text);
@@ -143,8 +142,8 @@ pub fn tell(state_dir: &Path, events: &[Event]) {
 }
 
 /// The notifications of main gone red or green again, by the same rule: the Notifications switch and the working hours.
-pub fn tell_main(state_dir: &Path, notices: &[Notice]) {
-    if !(settings::notifications_on(state_dir) && working(state_dir)) {
+pub fn tell_main(state_dir: &StateDir, notices: &[Notice]) {
+    if !(state_dir.notifications_on() && working(state_dir)) {
         return;
     }
     let title = title(state_dir);

@@ -2,13 +2,13 @@
 //! Review now (and Go first), Stop, Close, Pause, Resume, the busy question's answer, your own order and how many
 //! passes run at once. Each takes its PR and its own fields typed (prw-core's `Button` and `ReviewQueue`). Each answers
 //! `Said`: whether it did it, one line, and what the page also needs (the question).
-use std::path::Path;
 
+use prw_core::clock;
 use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::table::Who;
-use prw_core::{clock, settings};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
@@ -46,14 +46,14 @@ struct Target {
 }
 
 /// The PR a press names: a watched repo and a number, open or not. Its key and its name for the toast.
-pub(crate) fn named(state_dir: &Path, pr: &PrKey) -> Result<(String, String), Said> {
-    if settings::repo(state_dir, pr.repo()).is_none() || pr.number() == 0 {
+pub(crate) fn named(state_dir: &StateDir, pr: &PrKey) -> Result<(String, String), Said> {
+    if state_dir.repo(pr.repo()).is_none() || pr.number() == 0 {
         return Err(no("which PR?"));
     }
     Ok((pr.to_string(), pr.shown()))
 }
 
-fn target(ctx: &Ctx, state_dir: &Path, pr: &PrKey) -> Result<Target, Said> {
+fn target(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<Target, Said> {
     let (key, toast) = named(state_dir, pr)?;
     let open = PullRequest::is_open_at(ctx, &key);
     let Some(picture) = ctx.picture(&key).ok().filter(|_| open) else {
@@ -75,7 +75,7 @@ fn failed(toast: &str, why: impl std::fmt::Display) -> Said {
 
 impl Said {
     /// Move to Quiet, or `back` to Your turn: a teammate's PR held by hand, or released.
-    pub fn quiet(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, back: bool) -> Said {
+    pub fn quiet(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, back: bool) -> Said {
         let (key, toast) = match named(state_dir, pr) {
             Ok(named) => named,
             Err(said) => return said,
@@ -97,7 +97,7 @@ impl Said {
 
 /// Review now and Go first: that PR queued for a full review, at the front, at any hour, within the size and daily
 /// limits; started at once when a worker is free, else the question of the queue.
-pub fn now(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey) -> Said {
+pub fn now(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
     let on = match target(ctx, state_dir, pr) {
         Ok(on) => on,
         Err(said) => return said,
@@ -162,7 +162,7 @@ fn ask_for(ctx: &mut Ctx, key: &str, lines: u32) -> Result<(), prw_core::wire::F
 
 /// What a pass that was asked for is doing after the queue's turn: running, held, or waiting for a worker (the
 /// question of the queue, or what the settings answer).
-fn front(ctx: &mut Ctx, state_dir: &Path, key: &str, toast: &str) -> Said {
+fn front(ctx: &mut Ctx, state_dir: &StateDir, key: &str, toast: &str) -> Said {
     let at = |ctx: &Ctx| pass::state(ctx, key).ok().flatten().unwrap_or_default();
     let done = |ctx: &mut Ctx| {
         let _ = view::write(ctx, state_dir);
@@ -223,7 +223,12 @@ fn front(ctx: &mut Ctx, state_dir: &Path, key: &str, toast: &str) -> Said {
 }
 
 /// Make room for `key` as `how` says: pause the review that started last by itself, add a worker, or wait.
-fn busy_answer(ctx: &mut Ctx, state_dir: &Path, key: &str, how: &str) -> Result<String, String> {
+fn busy_answer(
+    ctx: &mut Ctx,
+    state_dir: &StateDir,
+    key: &str,
+    how: &str,
+) -> Result<String, String> {
     let queue = start::queue_of(ctx, key);
     match how {
         "pause" => {
@@ -273,7 +278,7 @@ pub(crate) fn last_by_itself(ctx: &Ctx, queue: &str) -> Option<String> {
 /// Esc in the pass's session, its worker freed. `next`: it goes on first at the next free worker once that PR started.
 fn pause_it(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     key: &str,
     next: Option<&str>,
 ) -> Result<(), prw_core::wire::Failure> {
@@ -294,7 +299,7 @@ fn pause_it(
 }
 
 /// Pause on a running pass.
-pub fn pause(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey) -> Said {
+pub fn pause(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
     let on = match target(ctx, state_dir, pr) {
         Ok(on) => on,
         Err(said) => return said,
@@ -313,7 +318,7 @@ pub fn pause(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey) -> Said {
 }
 
 /// Resume on a paused pass: it goes on now when a worker is free, else first at the next one.
-pub fn resume(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey) -> Said {
+pub fn resume(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
     let on = match target(ctx, state_dir, pr) {
         Ok(on) => on,
         Err(said) => return said,
@@ -341,7 +346,7 @@ pub fn resume(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey) -> Said {
 
 /// Stop: the pass ends now, its session closes, its worker is free; it is no try, so it does not start again by itself
 /// for this head.
-pub fn stop(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey) -> Said {
+pub fn stop(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
     let (key, toast) = match named(state_dir, pr) {
         Ok(named) => named,
         Err(said) => return said,
@@ -371,7 +376,7 @@ pub fn stop(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey) -> Said {
 
 /// Close: a finished pass's window closes now, whatever its PR's state (merged, closed or draft too). A pass that
 /// runs is ended with Stop.
-pub fn close(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey) -> Said {
+pub fn close(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
     let (key, toast) = match named(state_dir, pr) {
         Ok(named) => named,
         Err(said) => return said,
@@ -396,13 +401,13 @@ pub fn close(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey) -> Said {
 }
 
 /// The busy question's answer: `how` is pause, add or wait; `always` keeps it for next time.
-pub fn busy(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, how: &str, always: bool) -> Said {
+pub fn busy(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, how: &str, always: bool) -> Said {
     let on = match target(ctx, state_dir, pr) {
         Ok(on) => on,
         Err(said) => return said,
     };
     if always {
-        let saved = settings::put(state_dir, &["auto_review", "when_busy"], json!(how));
+        let saved = state_dir.put_setting(&["auto_review", "when_busy"], json!(how));
         if let Err(why) = saved {
             return failed(&on.toast, why);
         }
@@ -419,7 +424,7 @@ pub fn busy(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, how: &str, always: bool
 /// at the front: it is asked for as Review now asks.
 pub fn order(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     keys: &[&str],
     reset: bool,
     moved: Option<&str>,
@@ -463,7 +468,7 @@ pub fn order(
 }
 
 /// The queued keys in the order they start in, one per line (for `prw queue-order`).
-pub fn listed(ctx: &Ctx, state_dir: &Path) -> Vec<String> {
+pub fn listed(ctx: &Ctx, state_dir: &StateDir) -> Vec<String> {
     let queued = pass::keys_in(ctx, "queued").unwrap_or_default();
     let entries = queue::all(ctx.conn)
         .unwrap_or_default()
@@ -473,12 +478,18 @@ pub fn listed(ctx: &Ctx, state_dir: &Path) -> Vec<String> {
     queue::in_order(entries, ctx.now, rules::read(state_dir).max_wait)
 }
 
-fn set_at_once(state_dir: &Path, queue: &str, n: u64) -> Result<(), String> {
-    settings::put(state_dir, &["auto_review", "at_once", queue], json!(n))
+fn set_at_once(state_dir: &StateDir, queue: &str, n: u64) -> Result<(), String> {
+    state_dir.put_setting(&["auto_review", "at_once", queue], json!(n))
 }
 
 /// How many passes of a queue run at once, 1 to 8. A higher number asks first; it saves with `ack`.
-pub fn at_once(ctx: &mut Ctx, state_dir: &Path, queue: &str, n: Option<u64>, ack: bool) -> Said {
+pub fn at_once(
+    ctx: &mut Ctx,
+    state_dir: &StateDir,
+    queue: &str,
+    n: Option<u64>,
+    ack: bool,
+) -> Said {
     let Some(worker) = rules::worker(queue) else {
         return no(format!(
             "which queue? {}",

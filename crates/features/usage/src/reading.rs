@@ -2,11 +2,10 @@
 //! off, kept 5 minutes (the numbers and when they were read, nothing else). A failed read is not tried again for the
 //! same 5 minutes and counts the last reading plus PR Watch's units since for up to an hour; after that the tab says
 //! why, and one record goes to Errors until a read works again.
-use std::path::Path;
 
 use chrono::DateTime;
 use prw_core::plan::{self, Plan};
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use prw_errors::Report;
@@ -68,8 +67,8 @@ pub enum Current {
 }
 
 /// True once the person turned the read on.
-pub fn on(state_dir: &Path) -> bool {
-    settings::setting(state_dir, "usage")["read"] == json!(true)
+pub fn on(state_dir: &StateDir) -> bool {
+    state_dir.setting("usage")["read"] == json!(true)
 }
 
 /// The ISO time of the plan's answer as seconds.
@@ -120,7 +119,7 @@ fn put_kept(conn: &mut Connection, reading: &Reading) -> Result<(), Failure> {
 }
 
 /// The last good reading, as kept, when the read is on.
-pub fn last(conn: &Connection, state_dir: &Path) -> Result<Option<Reading>, Failure> {
+pub fn last(conn: &Connection, state_dir: &StateDir) -> Result<Option<Reading>, Failure> {
     if on(state_dir) {
         kept(conn)
     } else {
@@ -131,7 +130,7 @@ pub fn last(conn: &Connection, state_dir: &Path) -> Result<Option<Reading>, Fail
 /// The plan's reading now. `passes` is PR Watch's use, for the estimate of a failed read.
 pub fn current(
     conn: &mut Connection,
-    state_dir: &Path,
+    state_dir: &StateDir,
     now: i64,
     passes: &Passes,
 ) -> Result<Current, Failure> {

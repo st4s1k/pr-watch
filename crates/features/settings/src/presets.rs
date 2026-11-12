@@ -1,6 +1,7 @@
 //! Team presets: a team's repos with their switches, in one go. The built-in ones are `presets/default-presets.json`
 //! (never written); yours are `<state folder>/presets.json`, with the built-in ones you hid. A file that is wrong is
 //! reported and the other one still works.
+use prw_core::statedir::StateDir;
 use std::fs;
 use std::path::Path;
 
@@ -77,7 +78,7 @@ pub fn built_in(file: &Path) -> Value {
 }
 
 /// Your presets file: `{presets, hidden, error, detail}`.
-pub fn read_local(state_dir: &Path) -> Value {
+pub fn read_local(state_dir: &StateDir) -> Value {
     let empty = json!({"presets": [], "hidden": [], "error": null});
     let file = state_dir.join(LOCAL);
     let raw: Value = match fs::read_to_string(&file) {
@@ -110,7 +111,7 @@ pub(crate) fn lower(value: &Value) -> String {
 }
 
 /// GET /api/presets, and what each change answers with: yours first, then the built-in ones you did not hide.
-pub fn answer(state_dir: &Path, builtin: &Path) -> Value {
+pub fn answer(state_dir: &StateDir, builtin: &Path) -> Value {
     let (built, local) = (built_in(builtin), read_local(state_dir));
     let hidden: Vec<String> = local["hidden"]
         .as_array()

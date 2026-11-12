@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.369.0 · 2026-11-12
 
 ### Settings › Phone: a refused switch keeps its reason, and the page says it is plain http
 - **Fixed** In Settings › Phone a switch that is refused keeps its reason in red until your next press. Before, the

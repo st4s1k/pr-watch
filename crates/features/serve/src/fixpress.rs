@@ -58,7 +58,12 @@ pub fn button(app: &App, button: FixButton) -> Response {
 fn run(app: &App, press: impl FnOnce(&mut Ctx, &StateDir) -> Said) -> Response {
     let shared = &app.shared;
     let (ok, message) = shared.with_db(|conn| {
-        let mut ctx = Ctx::new(conn, &shared.registry, &shared.state_dir.settings());
+        let mut ctx = Ctx::new(
+            conn,
+            &shared.registry,
+            &shared.state_dir,
+            &shared.state_dir.settings(),
+        );
         press(&mut ctx, &shared.state_dir)
     });
     let code = if ok {

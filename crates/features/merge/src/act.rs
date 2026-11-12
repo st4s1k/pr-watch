@@ -8,12 +8,12 @@ use crate::{ask, checks, merge};
 
 /// Nothing is merged in a repo this check could not read.
 pub(crate) fn run(round: &mut Round) {
-    let (state_dir, unread) = (round.state_dir, round.unread());
+    let unread = round.unread();
     let ctx = &mut Ctx::of(round);
-    let done = ask::run(ctx, state_dir)
-        .and_then(|()| checks::rerun(ctx, state_dir))
-        .and_then(|()| checks::sessions(ctx, state_dir))
-        .and_then(|()| merge::run(ctx, state_dir, &unread));
+    let done = ask::run(ctx)
+        .and_then(|()| checks::rerun(ctx))
+        .and_then(|()| checks::sessions(ctx))
+        .and_then(|()| merge::run(ctx, &unread));
     if let Err(why) = done {
         log::action(&format!("merge: {}", why.line));
     }

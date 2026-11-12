@@ -35,14 +35,14 @@ const PRESSES: [(&str, Press); 8] = [
     ("/api/merged/remove", |ctx, _, request| {
         branch::remove(ctx, request)
     }),
-    ("/api/merged/branch", |ctx, dir, request| {
-        branch::branch(ctx, dir, request)
+    ("/api/merged/branch", |ctx, _, request| {
+        branch::branch(ctx, request)
     }),
     ("/api/merged/clear", |ctx, _, request| {
         branch::clear(ctx, request)
     }),
-    ("/api/merged/branches", |ctx, dir, request| {
-        branch::branches(ctx, dir, request)
+    ("/api/merged/branches", |ctx, _, request| {
+        branch::branches(ctx, request)
     }),
 ];
 
@@ -63,8 +63,8 @@ pub fn routes() -> Router<App> {
 /// Re-run on the row of the failing `check` of `pr` (`POST /api/action check-rerun`): 400 when it did not run it
 /// again.
 pub fn rerun(app: &App, pr: &PrKey, check: &str) -> Response {
-    run(app, |ctx, dir| {
-        let (ok, message) = checks::press(ctx, dir, pr, check);
+    run(app, |ctx, _| {
+        let (ok, message) = checks::press(ctx, pr, check);
         (
             if ok { 200 } else { 400 },
             json!({"ok": ok, "message": message}),
@@ -76,7 +76,12 @@ pub fn rerun(app: &App, pr: &PrKey, check: &str) -> Response {
 fn run(app: &App, press: impl FnOnce(&mut Ctx, &StateDir) -> (u16, Value)) -> Response {
     let shared = &app.shared;
     let (code, body) = shared.with_db(|conn| {
-        let mut ctx = Ctx::new(conn, &shared.registry, &shared.state_dir.settings());
+        let mut ctx = Ctx::new(
+            conn,
+            &shared.registry,
+            &shared.state_dir,
+            &shared.state_dir.settings(),
+        );
         press(&mut ctx, &shared.state_dir)
     });
     (

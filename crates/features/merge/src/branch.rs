@@ -4,7 +4,6 @@
 
 use prw_core::github::{Github, Wrote};
 use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
 use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, BRANCH_DELETED, MERGED_GONE};
 use prw_pr::pr::Pr;
@@ -46,14 +45,14 @@ fn remove_one(ctx: &mut Ctx, key: &str) -> Answer {
     }
 }
 
-fn delete_one(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Answer {
+fn delete_one(ctx: &mut Ctx, key: &str) -> Answer {
     if let Err(answer) = merged(ctx, key) {
         return answer;
     }
     let picture = ctx.picture(key).unwrap_or_default();
     let branch = picture.branch;
     let name = PrKey::repo_of(key).unwrap_or(key);
-    let Some(repo) = state_dir.settings().repo(name) else {
+    let Some(repo) = ctx.state_dir.settings().repo(name) else {
         return said(404, false, format!("{key}: its repo is no longer watched"));
     };
     if keep::note_get(ctx.conn, BRANCH_DELETED, key)
@@ -177,8 +176,8 @@ pub fn remove(ctx: &mut Ctx, request: &Value) -> Answer {
 }
 
 /// POST /api/merged/branch {"repo", "pr"}.
-pub fn branch(ctx: &mut Ctx, state_dir: &StateDir, request: &Value) -> Answer {
-    one(request, &mut |key| delete_one(ctx, state_dir, key))
+pub fn branch(ctx: &mut Ctx, request: &Value) -> Answer {
+    one(request, &mut |key| delete_one(ctx, key))
 }
 
 /// POST /api/merged/clear {"prs": [{"repo", "pr"}, …]}.
@@ -192,11 +191,11 @@ pub fn clear(ctx: &mut Ctx, request: &Value) -> Answer {
 }
 
 /// POST /api/merged/branches {"prs": [{"repo", "pr"}, …]}.
-pub fn branches(ctx: &mut Ctx, state_dir: &StateDir, request: &Value) -> Answer {
+pub fn branches(ctx: &mut Ctx, request: &Value) -> Answer {
     many(
         request,
         "Deleted",
         "merged branches on GitHub",
-        &mut |key| delete_one(ctx, state_dir, key),
+        &mut |key| delete_one(ctx, key),
     )
 }

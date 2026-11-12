@@ -37,7 +37,12 @@ pub async fn button(app: &App, button: ReviewButton<'_>) -> Response {
 fn pressed(app: &App, press: impl FnOnce(&mut Ctx, &StateDir) -> Said) -> Said {
     let shared = &app.shared;
     shared.with_db(|conn| {
-        let mut ctx = Ctx::new(conn, &shared.registry, &shared.state_dir.settings());
+        let mut ctx = Ctx::new(
+            conn,
+            &shared.registry,
+            &shared.state_dir,
+            &shared.state_dir.settings(),
+        );
         press(&mut ctx, &shared.state_dir)
     })
 }

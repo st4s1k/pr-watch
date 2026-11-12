@@ -8,7 +8,6 @@ use std::collections::HashSet;
 
 use prw_core::github::{Github, Wrote};
 use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
 use prw_core::{keep, log};
 use prw_pr::done;
@@ -31,8 +30,8 @@ enum Turn {
 
 /// Merge the PRs in Merging, one per repo: only inside the working hours, never in a repo this check could not read
 /// (`unread`: its PRs' facts are from an earlier check), only while gh posts as you.
-pub fn run(ctx: &mut Ctx, state_dir: &StateDir, unread: &[String]) -> Result<(), Failure> {
-    if !state_dir.settings().working_at(ctx.now) {
+pub fn run(ctx: &mut Ctx, unread: &[String]) -> Result<(), Failure> {
+    if !ctx.state_dir.settings().working_at(ctx.now) {
         return Ok(());
     }
     let mut over: HashSet<String> = unread.iter().cloned().collect();
@@ -48,7 +47,7 @@ pub fn run(ctx: &mut Ctx, state_dir: &StateDir, unread: &[String]) -> Result<(),
         if over.contains(name) {
             continue;
         }
-        let turn = one(ctx, state_dir, &key, &kept.job).unwrap_or_else(|why| {
+        let turn = one(ctx, &key, &kept.job).unwrap_or_else(|why| {
             log::action(&format!("{key}: {}", why.line));
             Turn::Waits
         });
@@ -59,15 +58,15 @@ pub fn run(ctx: &mut Ctx, state_dir: &StateDir, unread: &[String]) -> Result<(),
     Ok(())
 }
 
-fn one(ctx: &mut Ctx, state_dir: &StateDir, key: &str, job: &str) -> Result<Turn, Failure> {
+fn one(ctx: &mut Ctx, key: &str, job: &str) -> Result<Turn, Failure> {
     let picture = ctx.picture(key)?;
     let pr_key: PrKey = key.parse()?;
     let (name, number) = (pr_key.repo(), pr_key.number());
-    let settings = state_dir.settings();
+    let settings = ctx.state_dir.settings();
     let repo = settings
         .repo(name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
-    if !prw_errors::login::confirmed(state_dir, &repo) {
+    if !prw_errors::login::confirmed(ctx.state_dir, &repo) {
         return Ok(Turn::Waits);
     }
     let method = settings.merge_method();

@@ -1,5 +1,6 @@
 //! A rebase's push ends the conflict GitHub reported for the old head: the kept picture says so, and a review pass is
 //! told "mergeable: unknown" until the next check reads GitHub. Any other push leaves what the last check read.
+use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
 use prw_core::{keep, store};
 use prw_pr::engine::{Ctx, PR};
@@ -31,8 +32,10 @@ fn mergeable_after_push(level: bool) -> String {
     )
     .unwrap();
     let reg = Registry::default();
+    let state_dir = StateDir::new(s.state());
     let mut ctx = Ctx {
         conn: &mut conn,
+        state_dir: &state_dir,
         reg: &reg,
         now: 0,
         auto_fix: true,

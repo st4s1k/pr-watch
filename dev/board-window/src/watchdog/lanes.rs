@@ -16,9 +16,10 @@ pub struct Lane {
     pub pause: Option<&'static str>,
 }
 
-/// bash running run-queue.sh push, ship, fix or park (a pattern for pgrep -f): a step by hand, which a runner's stop waits for. A
+/// A step by hand, which a runner's stop waits for (a pattern for pgrep -f): bash running run-queue.sh push, ship, fix or park, or the
+/// program itself running push, fix or park (the watchdog's own cut is one). The program's ship is none: every loop ships with it. A
 /// Claude session whose prompt names such a step is none (2026-10-09: a doctor's prompt held the watchdog back while it ran)
-pub const HAND: &str = r"^[^ ]*bash [^ ]*run-queue\.sh (push|ship|fix|park)( |$)";
+pub const HAND: &str = r"^[^ ]*(bash [^ ]*run-queue\.sh (push|ship|fix|park)|/target/release/prw-dev run (push|fix|park))( |$)";
 
 /// Every watched lane, in the order a look takes them
 pub fn lanes() -> Vec<Lane> {

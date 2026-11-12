@@ -8,6 +8,7 @@
 // docsweepworld.mjs were; the watchdog's look is `docs_look` in watchdog/daily.rs. `docs_day` takes the world as a `SweepWorld`; the real
 // one is below.
 use super::item::DEV_PAGES;
+use crate::bundle::run_line;
 use crate::cmds::files::age_of;
 use crate::cmds::told::printed;
 use crate::control::Tmux;
@@ -191,7 +192,7 @@ pub fn start(tools: &Path, tmux: &dyn Tmux, say: &mut dyn FnMut(&str)) -> String
     if tmux.has(DOCS_SWEEP) {
         return format!("{DOCS_SWEEP} is already running");
     }
-    tmux.start(DOCS_SWEEP, &format!("{}/run-queue.sh docsweep run --now", tools.display()));
+    tmux.start(DOCS_SWEEP, &format!("{} docsweep run --now", run_line(tools)));
     say(&format!("watchdog: started {DOCS_SWEEP}"));
     format!("started {DOCS_SWEEP}")
 }

@@ -23,7 +23,7 @@ Claude Code reloads it by itself when its files change, so board items need no /
 
 ## What happens by itself
 
-tmux `pr-watch-tools-runner` (`run-queue.sh loop` with LANE `tools`, started by `run-queue.sh start`; run by Rust since
+tmux `pr-watch-tools-runner` (`prw-dev run loop` with LANE `tools`, the program itself, started by `run-queue.sh start`; run by Rust since
 2026-11-11: `prw-dev run loop`, `board-window/src/loops/`; the check, the landing and the park are
 `board-window/src/toolsland/`, in the same process), one item at a time:
 
@@ -42,7 +42,7 @@ tmux `pr-watch-tools-runner` (`run-queue.sh loop` with LANE `tools`, started by 
    the title and a paragraph. It ends `READY <sha> <title>` or `PARKED <why>`.
 4. The runner's own check, never the session's word: the worktree clean, a commit there, rebased on main when main moved
    (a clash: parked; a clash in the board's "version" line alone: main's version bumped as the item bumped its own, the
-   rebase goes on, `board-window/src/toolsland/versionclash.rs`), `devboard/check.sh --no-update`. Failed: one fix session in the same
+   rebase goes on, `board-window/src/toolsland/versionclash.rs`), the worktree's own `prw-dev run check --no-update`, built by cargo first. Failed: one fix session in the same
    worktree, then the check again; still failing: parked.
 5. `git merge --ff-only` into the tools' main (git writes each changed file anew, so a running loop keeps its old
    copy). The live folder's own edits in the files it writes, or the folder off main: Merge is held, said on the

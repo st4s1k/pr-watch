@@ -15,7 +15,7 @@ session stuck is `look.rs`, by the rule the board reads too (`board-window/src/r
 - **A stop** of a runner that is not the maintainer's (`stopped (STOP …)`): one
   doctor session, then the runner starts again (the feature and the bug runner: the commit the doctor names first).
 - **A release that failed** (`  release vX failed`): one doctor session fixes its cause, then the watchdog cuts it again
-  (`run-queue.sh release` in its lane, under the ship lock, in tmux `pr-watch-release-again`: the watchdog never waits
+  (`prw-dev run release` in its lane, under the ship lock, in tmux `pr-watch-release-again`: the watchdog never waits
   for the lock), never left for the next ship.
 - **Stuck**: a stage or session past three times its usual time, at least 10 min, with no new line from its lane
   (`board-window/src/reader/hang.rs`, the board's rule too). A Claude session (a build, a fix, a rebase, a triage) is
@@ -121,7 +121,7 @@ counts as said. The dev session triages (README.md, the flow watch).
 
 ## The three systems' daily run
 
-The watchdog starts `run-queue.sh systems-day` once a day (`daily.rs`; `state/.watchdog-systems` keeps when)
+The watchdog starts `prw-dev run systems-day` once a day (`daily.rs`; `state/.watchdog-systems` keeps when)
 in tmux `pr-watch-systems`, with the Refactor lane's tag in queue.log, and never waits for it: the run on the github.com copy
 takes up to an hour when a machine is off (the maintainer, 2026-10-29: "yes to all five and the split": a Refactor item ships
 on this Mac's cargo, the other systems run once a day on main's head). `board-window/src/cmds/systemsday.rs` fetches origin/main and
@@ -158,7 +158,7 @@ in queue.log, and the watchdog tries again in 2 min.
 
 ## The Refactor lane's finder pass
 
-The watchdog starts `run-queue.sh refactor-find` once a day (`state/.watchdog-finder` keeps when) in tmux `pr-watch-finder`
+The watchdog starts `prw-dev run refactor-find` once a day (`state/.watchdog-finder` keeps when) in tmux `pr-watch-finder`
 (the maintainer, 2026-11-08 00:32, "go!" to the rename item that names it). `board-window/src/cmds/refactorfind.rs` does nothing while the
 Refactor queue has an item. With none, it reads the measures (clippy pedantic lints counted by
 name, the biggest `.rs` files under `crates/`) and queues up to three S items, worst first, each naming its gain as a number

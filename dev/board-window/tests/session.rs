@@ -107,7 +107,7 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
     assert_eq!(named, ["pr-watch-build", "pr-watch-build", "pr-watch-bugfix", "pr-watch-tools", "pr-watch-testfix", "pr-watch-refactor", "pr-watch-docs", "pr-watch-triage", "pr-watch-doctor"]);
     assert_eq!(mcp_without(Some(&json!({"idea": {"a": 1}, "sonarqube": {"b": 2}}))), r#"{"mcpServers":{"idea":{"a":1}}}"#);
     assert_eq!(mcp_without(None), r#"{"mcpServers":{}}"#);
-    assert_eq!(guard_settings("/t's"), r#"{"hooks":{"PreToolUse":[{"matcher":"Bash|Monitor","hooks":[{"type":"command","command":"'/t'\\''s/run-queue.sh' screenguard"}]}]}}"#);
+    assert_eq!(guard_settings("/t's"), r#"{"hooks":{"PreToolUse":[{"matcher":"Bash|Monitor","hooks":[{"type":"command","command":"'/t'\\''s/board-window/target/release/prw-dev' run screenguard"}]}]}}"#);
 }
 
 #[test]

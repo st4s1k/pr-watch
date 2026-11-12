@@ -125,7 +125,7 @@ fn a_failed_release_gets_a_doctor_and_is_cut_again_in_its_own_lane_and_its_own_t
         w.log = vec![ago(2, "  pushed abc1234 to main"), ago(1, "  release v1.80.0 failed (see /t/sessions/release-v1.80.0.log)"), ago(1, "[bugs]   release v1.80.1 failed (see x)")]
     });
     assert_eq!(w.tasks, ["doctor", "doctor"]);
-    assert_eq!(w.started, ["pr-watch-release-again LANE= /t/run-queue.sh release"], "the second waits for the first");
+    assert_eq!(w.started, ["pr-watch-release-again LANE= /t/board-window/target/release/prw-dev run release"], "the second waits for the first");
     assert!(w.prompts[0].contains("the runner's release v1.80.0 failed"));
     assert_eq!(
         without(&w.said, "is on it"),
@@ -134,7 +134,7 @@ fn a_failed_release_gets_a_doctor_and_is_cut_again_in_its_own_lane_and_its_own_t
     let mut bugs = Made { results: [doc("READY - doctor · ok")].into(), log: vec![ago(1, "[bugs]   release v1.80.1 failed (see x)")], ..world() };
     bugs.alive(&["pr-watch-tests", "pr-watch-bugs"]);
     look_once(&mut bugs);
-    assert_eq!(bugs.started, ["pr-watch-release-again LANE=bugs /t/run-queue.sh release"]);
+    assert_eq!(bugs.started, ["pr-watch-release-again LANE=bugs /t/board-window/target/release/prw-dev run release"]);
 }
 
 #[test]
@@ -142,7 +142,7 @@ fn a_release_doctors_commit_is_pushed_before_any_new_cut() {
     let mut w = Made { results: [doc("READY 69faa9160000000000000000000000000000abcd doctor · picture fixed")].into(), log: vec![ago(1, "  release v1.80.0 failed (see x)")], ..world() };
     w.alive(&["pr-watch-tests", "pr-watch-queue"]);
     look_once(&mut w);
-    assert_eq!(w.started, ["pr-watch-release-again LANE= /t/run-queue.sh push 69faa9160000000000000000000000000000abcd"]);
+    assert_eq!(w.started, ["pr-watch-release-again LANE= /t/board-window/target/release/prw-dev run push 69faa9160000000000000000000000000000abcd"]);
     assert!(w.said.contains(&"watchdog: the runner release v1.80.0 failed: picture fixed; the doctor's 69faa91 pushed, cut again".to_string()));
 }
 
@@ -583,7 +583,7 @@ fn unreleased_commits_are_cut_when_the_tag_is_1_h_old_not_at_30_min_and_not_twic
     assert!(run(3600, false).started.is_empty(), "nothing after the tag");
     assert_eq!(run(24 * 3600, true).started.len(), 1, "none today yet");
     let mut w = run(3600, true);
-    assert_eq!(w.started, ["pr-watch-release-again LANE= /t/run-queue.sh release"]);
+    assert_eq!(w.started, ["pr-watch-release-again LANE= /t/board-window/target/release/prw-dev run release"]);
     assert_eq!(w.said.last().unwrap(), "watchdog: unreleased commits on main: release cut");
     w.tmux.remove("pr-watch-release-again"); // it released nothing: not tried every minute
     pass(&mut w);
@@ -607,7 +607,7 @@ fn the_three_systems_daily_run_starts_in_a_session_of_its_own_once_a_day() {
     let mut w = world();
     w.set(".watchdog-systems", &format!("{}\n", NOW - 25 * 3600));
     pass(&mut w);
-    assert_eq!(w.started, ["pr-watch-systems LANE=refactor /t/run-queue.sh systems-day"]);
+    assert_eq!(w.started, ["pr-watch-systems LANE=refactor /t/board-window/target/release/prw-dev run systems-day"]);
     assert_eq!(w.file(".watchdog-systems"), format!("{NOW}\n"));
     pass(&mut w); // it runs still: no second
     assert_eq!(w.started.len(), 1);
@@ -657,7 +657,7 @@ fn the_refactor_finder_pass_starts_in_a_session_of_its_own_once_a_day() {
     let mut w = world();
     w.set(".watchdog-finder", &format!("{}\n", NOW - 25 * 3600));
     pass(&mut w);
-    assert_eq!(w.started, ["pr-watch-finder LANE=refactor /t/run-queue.sh refactor-find"]);
+    assert_eq!(w.started, ["pr-watch-finder LANE=refactor /t/board-window/target/release/prw-dev run refactor-find"]);
     assert_eq!(w.file(".watchdog-finder"), format!("{NOW}\n"));
     pass(&mut w); // it runs still: no second
     assert_eq!(w.started.len(), 1);
@@ -676,4 +676,15 @@ fn the_lanes_it_saw_running_are_kept_and_a_planned_restart_is_left_to_start_itse
     w.files.remove(".restart-pr-watch-bugs");
     assert!(look_once(&mut w));
     assert_eq!(names(&w.started), ["pr-watch-bugs"]);
+}
+
+#[test]
+fn a_step_by_hand_is_found_in_both_forms_and_a_loops_own_ship_is_none() {
+    let hand = regex::Regex::new(prw_dev::watchdog::lanes::HAND).unwrap();
+    for line in ["/bin/bash /t/dev/run-queue.sh ship abc1234", "/t/dev/board-window/target/release/prw-dev run push abc1234", "/t/dev/board-window/target/release/prw-dev run park"] {
+        assert!(hand.is_match(line), "{line}"); // the watchdog's own cut is the second: a down runner waits for it
+    }
+    for line in ["/t/dev/board-window/target/release/prw-dev run ship abc1234", "/t/dev/board-window/target/release/prw-dev run loop", "/w/target/debug/prw-dev run push abc1234", "claude -p run-queue.sh push abc1234"] {
+        assert!(!hand.is_match(line), "{line}"); // a loop ships by itself; a test's program and a prompt are no step by hand
+    }
 }

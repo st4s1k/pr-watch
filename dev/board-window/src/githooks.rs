@@ -2,6 +2,7 @@
 // post-merge in state/git-hooks/ by `prw-dev run git-hooks` (dev/setup.sh githooks); core.hooksPath names that folder, so
 // every worktree of the clone runs the main clone's program. Git skips a hook that is not there without a word, so
 // `install` refuses while the program is not built.
+use crate::bundle::part;
 use crate::reader::procs;
 use std::io::Read;
 use std::os::unix::fs::{symlink, PermissionsExt};
@@ -169,10 +170,11 @@ fn git_out(args: &[&str]) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-/// post-merge: the "Live after dev/setup.sh <parts>" lines of the commits ORIG_HEAD..HEAD run `dev/setup.sh <parts>` of the
-/// main checkout, detached (the merge does not wait), its output appended to dev/state/live-after.log. core.hooksPath is
-/// shared by every worktree, so a worktree (its git dir is not the common one) runs nothing. The exit status is always 0:
-/// the merge is done
+/// post-merge: the "Live after dev/setup.sh <parts>" lines of the commits ORIG_HEAD..HEAD start `prw-dev run live-after <sha>
+/// <parts>` of the main checkout, detached (the merge does not wait), its output appended to dev/state/live-after.log. A pull
+/// that names no part but changed dev/board-window starts it too, with no part: the program is built, so a tmux line or a
+/// hook that names it runs main's code. core.hooksPath is shared by every worktree, so a worktree (its git dir is not the
+/// common one) runs nothing. The exit status is always 0: the merge is done
 pub fn post_merge() -> i32 {
     let Some(dir) = git_out(&["rev-parse", "--path-format=absolute", "--git-dir"]) else { return 0 };
     let Some(common) = git_out(&["rev-parse", "--path-format=absolute", "--git-common-dir"]) else { return 0 };
@@ -181,7 +183,8 @@ pub fn post_merge() -> i32 {
     }
     let Some(messages) = git_out(&["log", "--reverse", "--format=%B", "ORIG_HEAD..HEAD"]) else { return 0 };
     let parts = live_after_parts(&messages);
-    if parts.is_empty() {
+    let window_changed = || Command::new("git").args(["diff", "--quiet", "ORIG_HEAD", "HEAD", "--", "dev/board-window"]).status().is_ok_and(|s| s.code() == Some(1));
+    if parts.is_empty() && !window_changed() {
         return 0;
     }
     let tools = Path::new(&common).parent().unwrap_or(Path::new("/")).join("dev");
@@ -189,10 +192,8 @@ pub fn post_merge() -> i32 {
     let sha = git_out(&["rev-parse", "--short", "HEAD"]).unwrap_or_default();
     let started = std::fs::OpenOptions::new().create(true).append(true).open(&log).and_then(|out| {
         let err = out.try_clone()?;
-        Command::new("sh")
-            .args(["-c", r#"setup=$1; sha=$2; shift 2; echo "== $(date '+%F %T') $sha: dev/setup.sh $* =="; "$setup" "$@""#, "live-after"])
-            .arg(tools.join("setup.sh"))
-            .arg(&sha)
+        part(&tools) // its own folder named, whatever the pull's caller names
+            .args(["live-after", &sha])
             .args(&parts)
             .stdin(std::process::Stdio::null())
             .stdout(out)
@@ -200,11 +201,29 @@ pub fn post_merge() -> i32 {
             .process_group(0)
             .spawn()
     });
+    let what = if parts.is_empty() { "building prw-dev".to_string() } else { format!("running prw-dev run setup {}", parts.join(" ")) };
     match started {
-        Ok(_) => println!("live-after: running dev/setup.sh {} ({sha}), output in {}", parts.join(" "), log.display()),
-        Err(e) => eprintln!("live-after: dev/setup.sh {} not started: {e}", parts.join(" ")),
+        Ok(_) => println!("live-after: {what} ({sha}), output in {}", log.display()),
+        Err(e) => eprintln!("live-after: {what} not started: {e}"),
     }
     0
+}
+
+/// `prw-dev run live-after <sha> [part]...`, what post-merge starts: the program built from the code just pulled (cargo's
+/// words when that fails), then the new program's `setup <parts>`; with no part, the build alone. The exit status: setup's,
+/// 1 when the build failed, 0 with no part
+pub fn live_after(tools: &Path, args: &[String]) -> i32 {
+    let (sha, parts) = args.split_first().map_or(("", &[][..]), |(sha, parts)| (sha.as_str(), parts));
+    let then = if parts.is_empty() { String::new() } else { format!(", then prw-dev run setup {}", parts.join(" ")) };
+    println!("== {} {sha}: build{then} ==", crate::run::now_iso());
+    if let Err(said) = crate::cmds::restart::build(tools) {
+        eprintln!("{said}");
+        return 1;
+    }
+    if parts.is_empty() {
+        return 0;
+    }
+    crate::bundle::part(tools).arg("setup").args(parts).status().ok().and_then(|status| status.code()).unwrap_or(1)
 }
 
 /// The program, by the name it is called with (its link's name): the exit status

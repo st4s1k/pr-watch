@@ -31,6 +31,8 @@ fn the_watchdog_runs_when_its_command_is_in_the_table() {
     let w = watchdog::read(&mut Kept::default(), &state, &log, &on, 0);
     assert_eq!(w.running, Ok(true));
     assert_eq!(w.last, "06:40 the bug runner stuck at Check");
+    let program = Ok(ps_lines("  10     1    01:00:05 /x/board-window/target/release/prw-dev run watch\n")); // tmux starts the program itself
+    assert_eq!(watchdog::read(&mut Kept::default(), &state, &[], &program, 0).running, Ok(true));
     assert_eq!((w.doctors, w.full.len()), (0, 0));
     assert_eq!(watchdog::read(&mut Kept::default(), &state, &[], &off, 0).running, Ok(false));
 }

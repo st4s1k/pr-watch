@@ -1,4 +1,4 @@
-// The tests job (the read in Rust, part 9): `run-queue.sh tests`, on each new release tag beside the builds, the tests of its
+// The tests job (the read in Rust, part 9): `prw-dev run tests`, on each new release tag beside the builds, the tests of its
 // changed files, once a night the full suite. What the window draws of it: its state (running, idle, passed, failed, paused, or
 // off when its process does not run), the release it ran last, the result (passed or failed), the failed tests (name, the
 // first line of the error, queued as a bug item or already queued) and the SonarQube note. From state/tests-job.json, its lines in
@@ -7,7 +7,7 @@
 use super::flight::hm;
 use super::holds::iso;
 use super::jobs::{newer, suite_minutes, tests_run, walk, Ran, Run};
-use super::procs::Proc;
+use super::procs::{runs, Proc};
 use super::when;
 use super::{text, Kept};
 use jiff::tz::TimeZone;
@@ -164,7 +164,7 @@ pub struct Around<'a> {
     pub rerunning: Option<usize>,
 }
 
-/// The tests job from its state file, its lines in the log and the process table: `alive` is whether `run-queue.sh tests` runs
+/// The tests job from its state file, its lines in the log and the process table: `alive` is whether `prw-dev run tests` runs
 pub fn read(kept: &mut Kept, state: &Path, log: &[String], table: &Result<Vec<Proc>, String>) -> Result<TestsJob, String> {
     read_from(kept, &state.join("tests-job.json"), log, table)
 }
@@ -176,7 +176,7 @@ pub fn read_from(kept: &mut Kept, path: &Path, log: &[String], table: &Result<Ve
 
 /// The same as of `around`: the time, the newest release and what the suite that runs now has so far
 pub fn read_at(kept: &mut Kept, path: &Path, log: &[String], table: &Result<Vec<Proc>, String>, around: &Around) -> Result<TestsJob, String> {
-    let alive = table.as_ref().map_err(String::clone)?.iter().any(|p| p.command.contains("run-queue.sh tests"));
+    let alive = table.as_ref().map_err(String::clone)?.iter().any(|p| runs(&p.command, "tests"));
     let file = match kept.read(path) {
         None => Value::Null,
         Some(said) => serde_json::from_str::<Value>(&said).map_err(|e| format!("{FILE} is not JSON: {e}"))?,

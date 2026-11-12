@@ -121,7 +121,13 @@ pub fn under(table: &[Proc], roots: Vec<String>) -> HashSet<String> {
     found
 }
 
-/// Whether `pid` runs under the tests job (run-queue.sh tests), not under an item's own check
+/// Whether a process's command is the part `name` of the runner: the program's own line, or the old forwarder's, which a
+/// pane started before the move still shows
+pub fn runs(command: &str, name: &str) -> bool {
+    command.contains(&format!("prw-dev run {name}")) || command.contains(&format!("run-queue.sh {name}"))
+}
+
+/// Whether `pid` runs under the tests job (`prw-dev run tests`), not under an item's own check
 pub fn under_job(pid: &str, table: &[Proc]) -> bool {
     let parent: HashMap<&str, &Proc> = table.iter().map(|p| (p.pid.as_str(), p)).collect();
     let mut at = pid;
@@ -132,10 +138,7 @@ pub fn under_job(pid: &str, table: &[Proc]) -> bool {
         if up == "0" || up == "1" {
             return false;
         }
-        if parent
-            .get(up)
-            .is_some_and(|p| p.command.contains("run-queue.sh tests"))
-        {
+        if parent.get(up).is_some_and(|p| runs(&p.command, "tests")) {
             return true;
         }
         at = up;

@@ -84,7 +84,7 @@ pub trait LandWorld {
     fn page_tests(&mut self) -> Vec<String>;
     /// main (as last fetched) is under the worktree's HEAD
     fn on_main(&mut self) -> bool;
-    /// devboard/check.sh --no-update in the worktree's tools, its output in `log`
+    /// The worktree's own `prw-dev run check --no-update`, its output in `log`
     fn check(&mut self, log: &str) -> bool;
     /// The land lock held
     fn hold(&mut self);

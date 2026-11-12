@@ -1,8 +1,10 @@
 //! The words of a review session: `prw review claim|start-pass|heartbeat|threads|resolve|hide|post|end-pass|release|
-//! status|conflict-start|conflict-end|checks-start|checks-end|tidy`, and the plan's `ask|answer|searched|limit`. They say what the pass does on GitHub, in the lines the pr-review skill reads; the doing is in
-//! prw-reviews.
+//! status|self-start|self-end|settle|conflict-start|conflict-end|checks-start|checks-end|finish|tidy`, and the plan's
+//! `ask|answer|searched|limit`. The call is parsed in prw-core (`Pass`). They say what the pass does on GitHub, in
+//! the lines the pr-review skill reads; the doing is in prw-reviews.
 use std::path::Path;
 
+use prw_core::action::{Parsed, Pass, PassMove};
 use prw_core::prkey::PrKey;
 use prw_core::settings::{self, Repo};
 use prw_core::table::Registry;
@@ -16,9 +18,9 @@ use prw_reviews::{
 
 use crate::fixwords::watched;
 
-const USAGE: &str = "prw review <claim|start-pass|heartbeat|ask|answer|searched|limit|threads|resolve|hide|post|end-pass|release|status|self-start|self-end|settle|conflict-start|conflict-end|checks-start|checks-end> <repo> <pr> ..., prw review tidy";
-
-pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) -> Reply {
+/// Do one word of a review session. A call in a wrong shape says its line once the db is open; a word on a PR says
+/// it after its repo, its PR and its session are checked.
+pub fn run(state_dir: &Path, registry: &Registry, args: &Args, said: Parsed<Pass>) -> Reply {
     let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
     let mut ctx = Ctx {
         conn: &mut conn,
@@ -37,26 +39,18 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
             })
     };
     let repo_of = |name: &str| watched(state_dir, name);
-    match rest {
-        ["tidy"] => Ok(session::tidy(&mut ctx, state_dir)),
-        ["status", repo, pr] => {
+    match said? {
+        Pass::Tidy => Ok(session::tidy(&mut ctx, state_dir)),
+        Pass::Status { repo, pr } => {
             session::status(&ctx, &PrKey::said(&repo_of(repo)?.name, pr)?.to_string())
         }
-        ["resolve", repo, thread] => session::resolve(&repo_of(repo)?, thread),
-        [word, repo, pr, more @ ..] => {
+        Pass::Resolve { repo, thread } => session::resolve(&repo_of(repo)?, thread),
+        Pass::OnPr { repo, pr, step } => {
             let repo: Repo = repo_of(repo)?;
             let pr = PrKey::said(&repo.name, pr)?;
-            on_pr(
-                &mut ctx,
-                state_dir,
-                args,
-                (word, &repo, &pr),
-                (more, in_session()?),
-            )
+            let id = in_session()?;
+            on_pr(&mut ctx, state_dir, args, (&repo, &pr), (step?, id))
         }
-        _ => Err(usage(format!(
-            "that is not how prw review is written: {USAGE}"
-        ))),
     }
 }
 
@@ -64,21 +58,21 @@ fn on_pr(
     ctx: &mut Ctx,
     state_dir: &Path,
     args: &Args,
-    (word, repo, pr): (&str, &Repo, &PrKey),
-    (more, id): (&[&str], &str),
+    (repo, pr): (&Repo, &PrKey),
+    (step, id): (PassMove, &str),
 ) -> Reply {
-    match (word, more) {
-        ("claim", []) => session::claim_pr(
+    match step {
+        PassMove::Claim => session::claim_pr(
             ctx,
             state_dir,
             repo,
             pr,
             (id, args.flag("--head"), args.has("--full")),
         ),
-        ("start-pass", []) => {
+        PassMove::StartPass => {
             session::start_pass(ctx, state_dir, repo, pr, (id, args.has("--full")))
         }
-        ("heartbeat", []) => session::heartbeat(
+        PassMove::Heartbeat => session::heartbeat(
             ctx,
             state_dir,
             (repo, pr),
@@ -90,41 +84,38 @@ fn on_pr(
                 skips: args.all("--skip"),
             },
         ),
-        ("ask" | "answer" | "searched" | "limit", more) => {
-            prw_reviews::plan(ctx.conn, &pr.to_string(), word, more)
-        }
-        ("threads", []) => session::threads(repo, pr),
-        ("hide", [review]) => session::hide(repo, pr, review),
-        ("post", [file]) => session::post(ctx, repo, pr, id, file),
-        ("release", []) => session::release(ctx, state_dir, repo, (pr, id)),
-        ("end-pass", []) => end_pass(ctx, state_dir, args, (repo, pr), id),
-        ("settle", [finding, word, texts @ ..]) => {
-            prw_reviews::settle::verdict(ctx, &pr.to_string(), id, (finding, word, texts))
-        }
-        ("self-start", []) => {
+        PassMove::Plan { word, more } => prw_reviews::plan(ctx.conn, &pr.to_string(), word, more),
+        PassMove::Threads => session::threads(repo, pr),
+        PassMove::Hide(review) => session::hide(repo, pr, review),
+        PassMove::Post(file) => session::post(ctx, repo, pr, id, file),
+        PassMove::Release => session::release(ctx, state_dir, repo, (pr, id)),
+        PassMove::EndPass => end_pass(ctx, state_dir, args, (repo, pr), id),
+        PassMove::Settle {
+            finding,
+            verdict,
+            texts,
+        } => prw_reviews::settle::verdict(ctx, &pr.to_string(), id, (finding, verdict, texts)),
+        PassMove::SelfStart => {
             prw_reviews::mine::start(ctx, state_dir, &pr.to_string(), id, |conn, ticket, repo| {
                 prw_tickets::review_start_lines(state_dir, conn, ticket, repo)
             })
         }
-        ("self-end", []) => prw_reviews::mine::end(
+        PassMove::SelfEnd => prw_reviews::mine::end(
             ctx,
             state_dir,
             &pr.to_string(),
             (id, args.flag("--file")),
             prw_tickets::ask_architect,
         ),
-        ("conflict-start", []) => prw_reviews::conflictpass::start(ctx, state_dir, (repo, pr), id),
-        ("conflict-end", []) => {
+        PassMove::ConflictStart => prw_reviews::conflictpass::start(ctx, state_dir, (repo, pr), id),
+        PassMove::ConflictEnd => {
             prw_reviews::conflictpass::end(ctx, state_dir, (repo, pr), (id, args.has("--none")))
         }
-        ("checks-start", []) => prw_reviews::checkspass::start(ctx, state_dir, (repo, pr), id),
-        ("checks-end", []) => {
+        PassMove::ChecksStart => prw_reviews::checkspass::start(ctx, state_dir, (repo, pr), id),
+        PassMove::ChecksEnd => {
             prw_reviews::checkspass::end(ctx, state_dir, (repo, pr), (id, args.has("--none")))
         }
-        ("finish", []) => prw_reviews::finish(ctx, state_dir, repo, pr).map(|()| String::new()),
-        _ => Err(usage(format!(
-            "that is not how prw review {word} is written: {USAGE}"
-        ))),
+        PassMove::Finish => prw_reviews::finish(ctx, state_dir, repo, pr).map(|()| String::new()),
     }
 }
 

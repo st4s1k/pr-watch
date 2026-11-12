@@ -1,16 +1,31 @@
 //! What PR Watch can be asked to do. A call of `prw` is parsed once, here: its first word is a `Word`, and the word
 //! with its arguments is an `Action`. `prw` does each action in one `match`.
-//! The words about one PR carry their PR and their own fields (`pr`). A word whose file still reads its own
-//! arguments carries them as they came (`Rest`).
+//! The words about one PR carry their PR and their own fields (`pr`), and so do the words of a ticket's session, of
+//! a review session, of the judge, of the updates, of Jira, of the door and of a PR's flow. A word whose owner
+//! still reads its own arguments carries them as they came (`Rest`).
+mod flow;
+mod jira;
+mod pass;
 mod pr;
+mod state;
+mod ticket;
+mod update;
+mod watch;
 mod word;
 
+pub use flow::Flow;
+pub use jira::JiraWord;
+pub use pass::{Pass, PassMove};
 pub use pr::{Conflict, Fix, Merge, Parsed, ReviewQueue};
+pub use state::State;
+pub use ticket::Ticket;
+pub use update::Update;
+pub use watch::{Watch, WatchMove};
 pub use word::Word;
 
 use crate::chat::Chat;
 use crate::prkey::PrKey;
-use crate::wire::{Args, Failure};
+use crate::wire::{usage, Args, Failure};
 
 /// The words after the ones an action has read.
 pub type Rest<'a> = &'a [&'a str];
@@ -22,7 +37,9 @@ pub enum Action<'a> {
     Db,
     Paths,
     Tables,
-    State(Rest<'a>),
+    State(Parsed<State<'a>>),
+    /// `state pictures | done | job | change | item | items`: a word of a PR's flow.
+    Flow(Parsed<Flow<'a>>),
     Check,
     LogsRotate,
     LogsOpen(&'a str),
@@ -98,13 +115,12 @@ pub enum Action<'a> {
     Conflict(Parsed<Conflict<'a>>),
     Fix(Parsed<Fix<'a>>),
     ReviewQueue(Parsed<ReviewQueue<'a>>),
-    Review(Rest<'a>),
+    Review(Parsed<Pass<'a>>),
     Merge(Parsed<Merge<'a>>),
-    Jira(Rest<'a>),
+    Jira(Parsed<JiraWord<'a>>),
     Ticketboard(Rest<'a>),
     Tickets,
-    /// A word of a ticket's own session.
-    Ticket(Word, Rest<'a>),
+    Ticket(Parsed<Ticket<'a>>),
     NotifyTest,
     AutoReviewHours(Rest<'a>),
     Switches {
@@ -118,8 +134,8 @@ pub enum Action<'a> {
     Install,
     Uninstall,
     Setup,
-    Watch(Rest<'a>),
-    Update(Rest<'a>),
+    Watch(Parsed<Watch<'a>>),
+    Update(Parsed<Update>),
     WritingCheck(Rest<'a>),
 }
 
@@ -135,7 +151,10 @@ impl<'a> Action<'a> {
             Word::Db => bare(rest, Action::Db),
             Word::Paths => bare(rest, Action::Paths),
             Word::Tables => bare(rest, Action::Tables),
-            Word::State => Some(Action::State(rest)),
+            Word::State => Some(match flow::parse(rest) {
+                Some(said) => Action::Flow(said),
+                None => Action::State(state::parse(rest)),
+            }),
             Word::Check => bare(rest, Action::Check),
             Word::Logs => match rest {
                 ["rotate"] => Some(Action::LogsRotate),
@@ -251,7 +270,7 @@ impl<'a> Action<'a> {
             }
             Word::ReviewStop => queue(word, rest, |pr, rest| bare(rest, pr.map(ReviewQueue::Stop))),
             Word::QueueOrder => Some(Action::ReviewQueue(Ok(pr::order(rest, args)))),
-            Word::Review => Some(Action::Review(rest)),
+            Word::Review => Some(Action::Review(pass::parse(rest))),
             Word::Wait => merge(word, rest, |pr, said| {
                 Some(pr.map(|pr| Merge::Wait { pr, said }))
             }),
@@ -259,21 +278,23 @@ impl<'a> Action<'a> {
             Word::CheckCall => merge(word, rest, |pr, rest| {
                 one(rest).map(|why| pr.map(|pr| Merge::CheckCall { pr, why }))
             }),
-            Word::Jira => Some(Action::Jira(rest)),
+            Word::Jira => Some(Action::Jira(jira::parse(rest))),
             Word::Ticketboard => Some(Action::Ticketboard(rest)),
             Word::Tickets => bare(rest, Action::Tickets),
-            Word::Step
-            | Word::PrStaged
-            | Word::Ask
-            | Word::Unask
-            | Word::Question
-            | Word::Decided
-            | Word::Repo
-            | Word::TicketNeeded
-            | Word::TicketNeededDone
-            | Word::ClaimTicket
-            | Word::UnclaimTicket
-            | Word::Own => Some(Action::Ticket(word, rest)),
+            Word::Step => on_ticket(rest, |key, rest| {
+                one(rest).map(|step| Ticket::Step { key, step })
+            }),
+            Word::PrStaged => ticket(one(rest).map(Ticket::PrStaged)),
+            Word::Ask => ticket(rest.first().map(|key| Ticket::Ask(key))),
+            Word::Unask => ticket(ticket::unask(rest)),
+            Word::Question => on_ticket(rest, |key, rest| bare(rest, Ticket::Question(key))),
+            Word::Decided => ticket(ticket::decided(rest)),
+            Word::Repo => ticket(two(rest).map(|(key, name)| Ticket::Repo { key, name })),
+            Word::TicketNeeded => ticket(one(rest).map(Ticket::Needed)),
+            Word::TicketNeededDone => ticket(ticket::needed_done(rest)),
+            Word::ClaimTicket => ticket(one(rest).map(Ticket::Claim)),
+            Word::UnclaimTicket => ticket(one(rest).map(Ticket::Unclaim)),
+            Word::Own => ticket(two(rest).map(|(key, why)| Ticket::Own { key, why })),
             Word::NotifyTest => bare(rest, Action::NotifyTest),
             Word::AutoReviewHours => Some(Action::AutoReviewHours(rest)),
             Word::Switches => two(rest).map(|(repo, number)| Action::Switches { repo, number }),
@@ -284,8 +305,8 @@ impl<'a> Action<'a> {
             Word::Install => bare(rest, Action::Install),
             Word::Uninstall => bare(rest, Action::Uninstall),
             Word::Setup => bare(rest, Action::Setup),
-            Word::Watch => Some(Action::Watch(rest)),
-            Word::Update => Some(Action::Update(rest)),
+            Word::Watch => Some(Action::Watch(watch::parse(rest))),
+            Word::Update => Some(Action::Update(update::parse(rest))),
             Word::Writing => match rest {
                 ["check", paths @ ..] => Some(Action::WritingCheck(paths)),
                 _ => None,
@@ -313,6 +334,11 @@ fn two<'a>(rest: Rest<'a>) -> Option<(&'a str, &'a str)> {
         [first, second] => Some((first, second)),
         _ => None,
     }
+}
+
+/// The line of a word in a shape it does not take, with `how` it is written.
+fn not_how(word: Word, how: &str) -> Failure {
+    usage(format!("that is not how prw {word} is written: {how}"))
 }
 
 /// `sessions`: the list, a chat's words, or PR Watch's own `start`, `restart` and `tell`.
@@ -390,6 +416,19 @@ fn queue<'a>(
     )))
 }
 
+/// A word of a ticket's own session: what `shape` read, or the family's usage line.
+fn ticket<'a>(shape: Option<Ticket<'a>>) -> Option<Action<'a>> {
+    Some(Action::Ticket(ticket::said(shape)))
+}
+
+/// A word of a ticket's own session whose ticket is checked before its shape: `shape` reads the words after `<KEY>`.
+fn on_ticket<'a>(
+    rest: Rest<'a>,
+    shape: impl FnOnce(&'a str, Rest<'a>) -> Option<Ticket<'a>>,
+) -> Option<Action<'a>> {
+    ticket(ticket::on_ticket(rest, shape))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -460,6 +499,20 @@ mod tests {
             | Word::Wait
             | Word::Unwait
             | Word::Switches => (&["orders", "7"], &[]),
+            Word::PrStaged
+            | Word::Ask
+            | Word::Question
+            | Word::TicketNeeded
+            | Word::TicketNeededDone
+            | Word::ClaimTicket
+            | Word::UnclaimTicket => (&["SHOP-12"], &[]),
+            Word::Step | Word::Unask | Word::Repo | Word::Own => (&["SHOP-12", "one"], &[]),
+            Word::Decided => (&["SHOP-12", "3", "the note"], &[]),
+            Word::Review => (&["claim", "orders", "7"], &[]),
+            Word::Watch => (&["log", "0a1b2c3d"], &[]),
+            Word::Update => (&["check"], &[]),
+            Word::State => (&["list"], &[]),
+            Word::Jira => (&["login"], &[]),
             Word::ConflictsCall | Word::Change | Word::Now | Word::CheckCall => {
                 (&["orders", "7", "the words"], &[])
             }
@@ -470,29 +523,12 @@ mod tests {
             Word::Reply => (&["orders", "7", "12", "done"], &[]),
             Word::Switch => (&["orders#7", "auto-fix", "on"], &[]),
             // these words read their own arguments: any pass
-            Word::State
-            | Word::ErrorsAck
+            Word::ErrorsAck
             | Word::Chat
             | Word::TicketDraft
             | Word::Read
-            | Word::Review
-            | Word::Jira
             | Word::Ticketboard
-            | Word::Step
-            | Word::PrStaged
-            | Word::Ask
-            | Word::Unask
-            | Word::Question
-            | Word::Decided
-            | Word::Repo
-            | Word::TicketNeeded
-            | Word::TicketNeededDone
-            | Word::ClaimTicket
-            | Word::UnclaimTicket
-            | Word::Own
-            | Word::AutoReviewHours
-            | Word::Watch
-            | Word::Update => (&["orders", "7"], &[]),
+            | Word::AutoReviewHours => (&["orders", "7"], &[]),
         }
     }
 
@@ -511,6 +547,16 @@ mod tests {
             Action::Fix(said) => said.as_ref().err(),
             Action::ReviewQueue(said) => said.as_ref().err(),
             Action::Merge(said) => said.as_ref().err(),
+            Action::Review(Ok(Pass::OnPr { step, .. })) => step.as_ref().err(),
+            Action::Review(said) => said.as_ref().err(),
+            Action::Ticket(Ok(Ticket::Wrong { how, .. })) => Some(how),
+            Action::Ticket(said) => said.as_ref().err(),
+            Action::Watch(Ok(Watch { asks, .. })) => asks.as_ref().err(),
+            Action::Watch(said) => said.as_ref().err(),
+            Action::Update(said) => said.as_ref().err(),
+            Action::State(said) => said.as_ref().err(),
+            Action::Flow(said) => said.as_ref().err(),
+            Action::Jira(said) => said.as_ref().err(),
             _ => None,
         }
     }

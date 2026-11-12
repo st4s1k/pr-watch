@@ -1,9 +1,10 @@
-//! The words of a ticket's own session: `prw own | step | pr-staged | ask | unask | question | decided | repo | ticket-needed`. They parse
-//! the call and print the answer; what they do is in prw-tickets. The session is the one named in
-//! `PR_WATCH_BACKGROUND`, which PR Watch sets in every session it starts.
+//! The words of a ticket's own session: `prw claim-ticket | unclaim-ticket | own | step | pr-staged | ask | unask |
+//! question | decided | repo | ticket-needed | ticket-needed-done`. The call is parsed in prw-core (`Ticket`); here
+//! they print the answer; what they do is in prw-tickets. The session is the one named in `PR_WATCH_BACKGROUND`, which
+//! PR Watch sets in every session it starts.
 use std::path::Path;
 
-use prw_core::action::Word;
+use prw_core::action::{Parsed, Ticket};
 use prw_core::table::Registry;
 use prw_core::wire::{usage, Args, Failure, Reply};
 use prw_core::{clock, paths, store};
@@ -23,37 +24,37 @@ fn claimer() -> String {
         .unwrap_or_else(|| "a terminal".into())
 }
 
-pub fn run(state_dir: &Path, registry: &Registry, args: &Args, word: Word, rest: &[&str]) -> Reply {
+/// Do one word of a ticket's own session. A call in a wrong shape says its line once the db is open, and a `step`
+/// or a `question` says it after its ticket is checked.
+pub fn run(state_dir: &Path, registry: &Registry, args: &Args, said: Parsed<Ticket>) -> Reply {
     let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
     let (me, now) = (session(), clock::now());
-    if let (Word::ClaimTicket, [key]) | (Word::UnclaimTicket, [key]) = (word, rest) {
-        let said = if word == Word::ClaimTicket {
-            prw_tickets::claim(state_dir, registry, &mut conn, (key, &claimer()), now)
-        } else {
-            prw_tickets::unclaim(state_dir, registry, &mut conn, key, now)
-        };
-        return said.map(|line| format!("{line}\n")).map_err(usage);
-    }
-    if let (Word::Own, [key, why]) = (word, rest) {
-        let said = prw_tickets::own(state_dir, registry, &mut conn, (key, &claimer(), why), now);
-        return said.map(|line| format!("{line}\n")).map_err(usage);
-    }
+    let said = said?;
     // a ticket you are on stops its session before its next word
-    if let (Word::Step | Word::Ask | Word::Question, [key, ..]) = (word, rest) {
-        if let Some(line) = prw_tickets::held(&conn, key) {
-            return Err(Failure { code: 3, line });
-        }
+    if let Some(line) = stops_on(&said).and_then(|key| prw_tickets::held(&conn, key)) {
+        return Err(Failure { code: 3, line });
     }
-    if let (Word::Step, [key, "pr"]) | (Word::PrStaged, [key]) = (word, rest) {
-        if let Some(line) = prw_tickets::left(state_dir, &conn, key) {
-            return Err(Failure { code: 3, line });
+    // a ticket that left My tickets opens no PR
+    let still_here = |conn: &store::Connection, key: &str| {
+        prw_tickets::left(state_dir, conn, key)
+            .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
+    };
+    let line = match said {
+        Ticket::Claim(key) => {
+            prw_tickets::claim(state_dir, registry, &mut conn, (key, &claimer()), now)
         }
-    }
-    let said = match (word, rest) {
-        (Word::Step, [key, step]) => {
+        Ticket::Unclaim(key) => prw_tickets::unclaim(state_dir, registry, &mut conn, key, now),
+        Ticket::Own { key, why } => {
+            prw_tickets::own(state_dir, registry, &mut conn, (key, &claimer(), why), now)
+        }
+        Ticket::Step { key, step } => {
+            if step == "pr" {
+                still_here(&conn, key)?;
+            }
             prw_tickets::say_step(registry, &mut conn, &me, (key, step), now)
         }
-        (Word::PrStaged, [key]) => {
+        Ticket::PrStaged(key) => {
+            still_here(&conn, key)?;
             let given = |name| args.flag(name).unwrap_or("");
             let first = prw_tickets::FirstPr {
                 title: given("--title"),
@@ -62,7 +63,7 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, word: Word, rest:
             };
             prw_tickets::open_first_pr(state_dir, registry, &mut conn, (key, &me), &first, now)
         }
-        (Word::Ask, [key, ..]) => {
+        Ticket::Ask(key) => {
             let asked = round_of(args).ok_or_else(|| usage(ASK_USAGE))?;
             let (line, questions) = prw_tickets::round_lines(&asked).map_err(usage)?;
             let questions =
@@ -73,20 +74,20 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, word: Word, rest:
                 };
             prw_tickets::ask(registry, &mut conn, &me, (key, &line, &questions), now)
         }
-        (Word::Unask, [key, why @ ..]) if !why.is_empty() => {
+        Ticket::Unask { key, why } => {
             prw_tickets::unask(registry, &mut conn, &me, (key, &why.join(" ")), now)
         }
-        (Word::Question, [key]) => {
+        Ticket::Question(key) => {
             let given = ["--for", "--blocks", "--file", "--pr"].map(|name| (name, args.flag(name)));
             prw_tickets::question(&mut conn, key, &given, now)
         }
-        (Word::Decided, [key, id, read @ ..]) if !read.is_empty() => {
+        Ticket::Decided { key, id, read } => {
             prw_tickets::decided(&mut conn, (key, id, &read.join(" ")))
         }
-        (Word::Repo, [key, name]) => {
+        Ticket::Repo { key, name } => {
             prw_tickets::move_repo(state_dir, &mut conn, key, name, &Restart::Detached)
         }
-        (Word::TicketNeeded, [key]) => prw_tickets::ticket_needed(
+        Ticket::Needed(key) => prw_tickets::ticket_needed(
             &mut conn,
             &me,
             key,
@@ -96,19 +97,13 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, word: Word, rest:
             ),
             now,
         ),
-        (Word::TicketNeededDone, [key, id]) => prw_tickets::ticket_needed_done(
-            &mut conn,
-            (&me, key, id),
-            args.flag("--why").unwrap_or(""),
-            now,
-        ),
-        // the ticket of the session that runs it speaks for its story
-        (Word::TicketNeededDone, [id]) => {
-            let key = record::get(&conn, &me)
-                .ok()
-                .flatten()
-                .map(|own| own.key)
-                .unwrap_or_default();
+        Ticket::NeededDone { key, id } => {
+            // the ticket of the session that runs it speaks for its story
+            let own = || {
+                let kept = record::get(&conn, &me).ok().flatten();
+                kept.map(|own| own.key).unwrap_or_default()
+            };
+            let key = key.map_or_else(own, String::from);
             prw_tickets::ticket_needed_done(
                 &mut conn,
                 (&me, &key, id),
@@ -116,9 +111,28 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, word: Word, rest:
                 now,
             )
         }
-        _ => return Err(usage(USAGE)),
+        Ticket::Wrong { how, .. } => return Err(how),
     };
-    said.map(|line| format!("{line}\n")).map_err(usage)
+    line.map(|line| format!("{line}\n")).map_err(usage)
+}
+
+/// The ticket whose hold stops `said`: `step`, `ask` and `question` name one.
+fn stops_on<'a>(said: &Ticket<'a>) -> Option<&'a str> {
+    match said {
+        Ticket::Step { key, .. }
+        | Ticket::Ask(key)
+        | Ticket::Question(key)
+        | Ticket::Wrong { key, .. } => Some(key),
+        Ticket::Claim(_)
+        | Ticket::Unclaim(_)
+        | Ticket::Own { .. }
+        | Ticket::PrStaged(_)
+        | Ticket::Unask { .. }
+        | Ticket::Decided { .. }
+        | Ticket::Repo { .. }
+        | Ticket::Needed(_)
+        | Ticket::NeededDone { .. } => None,
+    }
 }
 
 const ASK_USAGE: &str = "usage: prw ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...]";
@@ -147,5 +161,3 @@ fn round_of(args: &Args) -> Option<Vec<Asked>> {
     }
     (!asked.is_empty()).then_some(asked)
 }
-
-const USAGE: &str = "usage: prw claim-ticket <KEY> | unclaim-ticket <KEY> | own <KEY> \"<why>\" | pr-staged <KEY> --title \"<title>\" --message-file <file> --body-file <file> | step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\" | ticket-needed-done [<KEY>] <id> --why \"<line>\"";

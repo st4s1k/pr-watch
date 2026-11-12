@@ -1,8 +1,9 @@
-//! The words of a PR's flow: `prw state pictures | done | job | change | item | items`. They parse the call and print
-//! the answer; what they do is in prw-pr.
+//! The words of a PR's flow: `prw state pictures | done | job | change | item | items`. The call is parsed in
+//! prw-core (`Flow`); here they print the answer; what they do is in prw-pr.
 use std::io::Read;
 use std::path::Path;
 
+use prw_core::action::{Flow, Parsed};
 use prw_core::door::Moved;
 use prw_core::table::Registry;
 use prw_core::wire::{self, usage, Args, Reply};
@@ -13,15 +14,10 @@ use prw_pr::picture::Picture;
 use prw_pr::{change, done, items, job, pictures};
 use serde_json::{json, Value};
 
-const USAGE: &str = "usage: prw state pictures | done <key> <outcome> --job <id> | job <key> <job> take|give | change <key> | item <pr> <item> <event> --by <who> | items <pr>";
 const ITEM: &str = "usage: prw state item <pr> <item> <event> --by <you|app|session:id> [--job <id>] [--kind <kind>]";
 
-/// True for the words this file answers.
-pub fn answers(word: &str) -> bool {
-    ["pictures", "done", "job", "change", "item", "items"].contains(&word)
-}
-
-pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) -> Reply {
+/// Do one word of a PR's flow. A call in a wrong shape says its line once the db is open.
+pub fn run(state_dir: &Path, registry: &Registry, args: &Args, said: Parsed<Flow>) -> Reply {
     let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
     let mut ctx = Ctx {
         conn: &mut conn,
@@ -31,19 +27,19 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
         auto_fix: settings::auto_fix(state_dir),
         auto_merge: settings::auto_merge(state_dir),
     };
-    match rest {
-        ["pictures"] => {
+    match said? {
+        Flow::Pictures => {
             let found = pictures::apply(&mut ctx, &read_pictures()?)?;
             Ok(answers_of(args, &found))
         }
-        ["done", key, outcome] => {
+        Flow::Done { key, outcome } => {
             let job = args
                 .flag("--job")
                 .ok_or_else(|| usage("usage: prw state done <key> <outcome> --job <id>"))?;
             let answer = done::apply(&mut ctx, key, outcome, job)?;
             Ok(answer_of(args, &answer))
         }
-        ["job", key, id, verb] => {
+        Flow::Job { key, id, verb } => {
             let by = args.flag("--by").unwrap_or("app");
             let reply = job::ask(&mut ctx, key, id, verb, by)?;
             Ok(if args.json() {
@@ -54,7 +50,7 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
                 format!("{} {}\n", reply.word(), reply.why())
             })
         }
-        ["change", key] => {
+        Flow::Change(key) => {
             let answer = change::ask(
                 &mut ctx,
                 key,
@@ -62,7 +58,7 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
             )?;
             Ok(answer_of(args, &answer))
         }
-        ["item", pr, item, event] => {
+        Flow::Item { pr, item, event } => {
             let by = args.flag("--by").ok_or_else(|| usage(ITEM))?;
             let job = args.flag("--job").unwrap_or("");
             let moved = PrItem::of(pr, item)
@@ -70,7 +66,7 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
                 .say(&mut ctx, event, by, job)?;
             Ok(item_answer(args, pr, item, &moved))
         }
-        ["items", pr] => {
+        Flow::Items(pr) => {
             let rows = items::list(&ctx, pr)?;
             Ok(if args.json() {
                 wire::json(json!({"items": rows}))
@@ -93,7 +89,6 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
                     .collect()
             })
         }
-        _ => Err(usage(USAGE)),
     }
 }
 

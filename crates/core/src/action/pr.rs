@@ -1,7 +1,7 @@
 //! The words about one PR, typed: the fix session's, the conflict session's, what a PR needs to merge and the
 //! review queue. Each is parsed once, by `Action::parse`. A call in a shape its word does not take parses into
 //! the word's own line and exit code (`Parsed`).
-use super::{Rest, Word};
+use super::{not_how, Rest, Word};
 use crate::prkey::PrKey;
 use crate::wire::{usage, Args, Failure};
 
@@ -124,11 +124,6 @@ pub(super) fn on_pr<'a, T>(
         _ => None,
     };
     shaped.unwrap_or_else(|| Err(not_how(word, how)))
-}
-
-/// The line of a word in a shape it does not take, with `how` it is written.
-fn not_how(word: Word, how: &str) -> Failure {
-    usage(format!("that is not how prw {word} is written: {how}"))
 }
 
 /// `queue-order`: the order as it is, the keys in a new order, or with `--auto` the order PR Watch picks.

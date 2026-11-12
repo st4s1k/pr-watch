@@ -1,5 +1,5 @@
 // ---------- answerround: a round of questions PR Watch's session asks on a ticket, each with its recommended answer ----------
-// Under each question: the recommended answer, why, and Accept; "Write your own" opens the answer box (ui/answerbox/);
+// Under each question: each draft it names, in a fold (one.drafts, ui/draftfold/), the recommended answer, why, and Accept; "Write your own" opens the answer box (ui/answerbox/);
 // below them "Accept all (N left)". An answer set shows "Accepted: …" or "Your answer: …" and, while the round is open,
 // a quiet Change. Each press goes to the server (onMark, bin/tickets/answerround.py), which keeps the marks and tells the
 // session once the last question has an answer: one message for the round. A ticket's card holds it (ui/ticketcard/).
@@ -30,7 +30,7 @@ const answerRound = (() => {
     const change = one => open && html` <button class="linkbtn small" data-change=${one.n} disabled=${busy}
       onClick=${() => onMark([{n: one.n, clear: true}])}>Change</button>`;
     const item = one => html`<div class="tqone" data-n=${one.n}><p class="tq"><span class="tdim">${one.n + 1}.</span> ${one.text}</p>${
-      one.said ? said(one.said, change(one)) : !one.recommended || writing === one.n ? box(one) : recommended(one)}</div>`;
+      draftFold.folds(one.drafts)}${one.said ? said(one.said, change(one)) : !one.recommended || writing === one.n ? box(one) : recommended(one)}</div>`;
     const todo = q.round.filter(one => !one.said && one.recommended && writing !== one.n).map(one => ({n: one.n, accept: true}));
     return html`<div class="around">${q.round.map(item)}${open && q.acceptAll && html`<div class="tbtns"><button
       class="small primary" data-acceptall disabled=${busy} onClick=${() => onMark(todo)}>Accept all</button><span

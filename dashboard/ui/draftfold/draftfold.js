@@ -2,7 +2,8 @@
 // "Draft · <file name>", closed at first; open, the file's text as written (markdown as plain text, wrapped) and Copy,
 // which puts the whole text on the clipboard and says "Copied" for 2 s. The text is read when the card draws (GET
 // /api/tickets/draft, bin/tickets/drafts.py); a file that is gone says "Draft not found: <name>". Full width on the
-// phone, as the card is; its text after the chevron's column, as every fold's (ui/foldpiece/). A ticket's card holds it under each question that names one (ui/ticketcard/). The maintainer
+// phone, as the card is; its text after the chevron's column, as every fold's (ui/foldpiece/). A ticket's card holds it
+// under each question that names one (ui/ticketcard/), a round's questions too (ui/answerround/). The maintainer
 // said yes (2026-10-16) to: the draft's text in a fold under the question, Copy next to it, no bare path.
 const draftFold = (() => {
   const {html, render, useState, useEffect} = htmPreact;
@@ -26,6 +27,9 @@ const draftFold = (() => {
     return html`<details class="dfold"><summary>Draft · ${name}</summary><div class="dfbody">${body}</div></details>`;
   }
 
+  // the folds of the drafts a question names (drafts: [{key, name}], or none), in the order it names them
+  const folds = drafts => (drafts || []).map(d => html`<${DraftFold} key=${d.key + "/" + d.name} k=${d.key} name=${d.name}/>`);
+
   const draw = (el, {k = "ABC-8", name = "jira-comment-ABC-8.md", read}) =>
     render(html`<${DraftFold} k=${k} name=${name} read=${read}/>`, el);
 
@@ -35,5 +39,5 @@ const draftFold = (() => {
   return Object.assign(part("draftfold", {draw, frame: "draftfold-frame", states: {
     "a comment's draft": {read: says({ok: true, name: "jira-comment-ABC-8.md", text: comment})},
     "a draft that is gone": {name: "notes.md", read: says({ok: false, message: "Draft not found: notes.md"})},
-  }}), {DraftFold});
+  }}), {DraftFold, folds});
 })();

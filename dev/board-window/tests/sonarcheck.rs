@@ -10,7 +10,7 @@ use std::fs;
 use std::path::Path;
 
 fn issue(rule: &str, file: &str, hash: &str, line: u64) -> Issue {
-    Issue { rule: rule.into(), file: file.into(), line, message: "bad".into(), hash: hash.into() }
+    Issue { rule: rule.into(), file: file.into(), line, message: "bad".into(), hash: hash.into(), ..Issue::default() }
 }
 
 /// Git, Docker and the server as made up

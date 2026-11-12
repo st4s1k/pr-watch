@@ -12,7 +12,6 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { errorsWorld } from '../errorsworld.mjs'
 import { hold } from '../hold.ts'
-import { testsWorld } from '../testsworld.mjs'
 import { POLL } from '../macwait.ts'
 import { nap, ready, stopsNow } from '../waits.ts'
 import { waitsWorld } from '../waitsworld.mjs'
@@ -66,17 +65,17 @@ test("Stop now is read from STOPPED's first line only", () => {
   assert.equal(stopsNow(''), false)
 })
 
-test("a runner's own Pause holds that runner only: its next item waits, the other runners' and the loops' do not", (it) => {
+test("a runner's own Pause holds that runner only: its next item waits, the other runners' and the errors loop's do not", (it) => {
   const s = tempDir(it, 'ownpause')
   const at = (LANE) => ({ ...folders({ LANE, HOME: '/h' }), s })   // the real worlds, on state/ in a temp folder
   const runners = () => [waitsWorld(at('')).paused(), waitsWorld(at('bugs')).paused(), waitsWorld(at('tools')).paused()]
-  const loops = () => [errorsWorld(at('')).paused(), testsWorld(at('')).paused()]   // the errors loop, the tests job
+  const loops = () => [errorsWorld(at('')).paused()]   // the errors loop (the tests job's Pause: board-window/tests/testsjobreal.rs)
   const seen = []
   for (const name of ['PAUSED-bugs', 'PAUSED-queue', 'PAUSED']) {
     writeFileSync(join(s, name), '')
     seen.push([...runners(), ...loops()])
   }
-  assert.deepEqual(seen, [[false, true, false, false, false], [true, true, false, false, false], [true, true, true, true, true]])
+  assert.deepEqual(seen, [[false, true, false, false], [true, true, false, false], [true, true, true, true]])
 })
 
 test("a loop's STOP there already: no wait", () => {

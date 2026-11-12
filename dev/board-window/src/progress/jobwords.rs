@@ -18,7 +18,7 @@ fn kind_words(b: &TestsJob, old: &str) -> String {
 }
 
 /// The last component of a test's dotted name
-fn short_test(test: &str) -> &str {
+pub(crate) fn short_test(test: &str) -> &str {
     test.rsplit('.').next().filter(|s| !s.is_empty()).unwrap_or(test)
 }
 

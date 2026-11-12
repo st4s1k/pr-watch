@@ -35,7 +35,7 @@ Rust lane had shipped nothing: its one item parked on "no answer from windows, l
    test that cannot fail first says why in the commit.
 5. **It ships on this Mac.** An item ships when `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
    `cargo test` pass on this Mac. Windows and Linux run once a day on main's head, never before a ship; a red system is
-   a line in queue.log and a dev board notification, a silent one a line (the runner's `runner/ts/cargo.ts` and
+   a line in queue.log and a dev board notification, a silent one a line (the runner's `board-window/src/ship/cargo.rs` and
    `board-window/src/cmds/systemsday.rs`). A fix item in this lane waits for the maintainer's word: `QUEUE_FIX_ITEMS` there is off
    ("I wanna see as much progress as possible on mac first", 2026-10-29). No item makes a release; only the switch item
    does (the runner: tools/rust-lane-lean).

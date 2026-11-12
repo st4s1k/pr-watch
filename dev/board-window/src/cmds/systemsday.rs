@@ -161,7 +161,7 @@ impl DayWorld for Real {
     }
 
     fn add(&mut self, name: &str, text: &str, lane: &str) -> (bool, String) {
-        queueadd::add_forced(&self.w.q, name, text, lane)
+        queueadd::add_job(&self.w.q, name, text, lane, true)
     }
 
     fn now(&mut self) -> String {

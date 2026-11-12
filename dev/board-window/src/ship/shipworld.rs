@@ -1,8 +1,8 @@
-// The ship's own world, read and written for real (they were the ship's entries of runner/ts/shipworld.mjs and parsefile.mjs;
-// twin of the cargo lock in cargoworld.mjs, which node keeps: change both or neither): a commit's files from git, bash -n on a temp file, the fix folder, cargo
-// there under the one cargo lock (~/.cargo/prw-test.lock), the item in the runner's own queue folder, the Bugs queue's size on
-// origin/queue. The fix session is a process of the built program (`prw-dev run session`, session/), and a flaky test's item is
-// node's still (`cli.mjs flaky-tests`).
+// The ship's own world, read and written for real (they were the ship's entries of runner/ts/shipworld.mjs and parsefile.mjs): a
+// commit's files from git, bash -n on a temp file, the fix folder, cargo there under the one cargo lock (~/.cargo/prw-test.lock,
+// the tests job's too: testsjob/world.rs), the item in the runner's own queue folder, the Bugs queue's size on origin/queue. The
+// fix session is a process of the built program (`prw-dev run session`, session/). A flaky test's item is the tests job's
+// (testsjob/bugs.rs), queued in this process.
 use super::cargo::{run_cargo, rust_root, Run};
 use super::syntax::Parsed;
 use super::world::{give_up, Real, BY_RUNNER};
@@ -13,6 +13,8 @@ use crate::queue::text::slug_of;
 use crate::queue::BRANCH;
 use crate::reader::items::same_title;
 use crate::session::world::filled;
+use crate::testsjob::bugs::queue_flakes;
+use crate::testsjob::world::Bugs;
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -99,12 +101,10 @@ impl Real {
         self.git(&["worktree", "add", "-q", "--detach", &dir.display().to_string(), sha]).ok()
     }
 
-    /// The tests that failed in the full run and passed alone ("binary name" pairs): flaky.log and an item, by node's part
+    /// The tests that failed in the full run and passed alone ("binary name" pairs): flaky.log and an item for each
     fn flaky(&mut self, sha: &str, tests: &[String]) {
-        let words: Vec<&str> = ["flaky-tests", sha].into_iter().chain(tests.iter().map(String::as_str)).collect();
-        if !self.node_part(&words).stdin(Stdio::null()).status().is_ok_and(|status| status.success()) {
-            self.say(&format!("  the flaky tests of {} were not queued: {}", short(sha), tests.join(", ")));
-        }
+        let lines: Vec<String> = tests.iter().map(|test| format!("FAIL {}: failed in the full run, passed alone", test.replacen(' ', "::", 1))).collect();
+        queue_flakes(&mut Bugs(self), sha, &lines);
     }
 }
 
@@ -145,7 +145,7 @@ impl ShipWorld for Real {
     /// what the killed ones left in the temp folder goes, and the build files this run did not use
     fn cargo(&mut self, sha: &str, log: &str) -> Vec<String> {
         let (fix, tools, build) = (self.fix(), self.q.tools.clone(), short(sha));
-        let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo");
+        let home = super::cargo::home();
         let lock = home.join("prw-test.lock"); // one full cargo test run at a time on this Mac
         if let Err(why) = targetsweep::stamp(&fix) {
             self.say(&format!("  target-sweep: {why}"));

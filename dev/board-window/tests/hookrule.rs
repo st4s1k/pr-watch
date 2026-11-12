@@ -2,7 +2,7 @@
 // program that lacks them, with a build that fails, says so and exits 1, never 2 (2 from the screenguard hook refuses every
 // Bash call of every runner session); a program that has them runs them as they are. A name the program hands back is refused
 // with 75, never sent to node; groom, docsweep and queue-propose whole, the verbs that start a session too, and the two checks a
-// build runs (sonar-check, linux-test), and the two daily jobs (systems-day, refactor-find). A made-up tools folder, a fake program and a fake cargo:
+// build runs (sonar-check, linux-test), the two daily jobs (systems-day, refactor-find) and the tests job (tests). A made-up tools folder, a fake program and a fake cargo:
 // nothing real is built or started.
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -89,6 +89,9 @@ fn groom_docsweep_and_queue_propose_are_refused_whole() {
     let (code, said) = handed_back(&tools, &home, &["gate-ask"]); // the usage gate's ask: no word after it either
     assert_eq!(code, Some(75), "{said}");
     assert!(said.contains("no gate-ask yet") && !said.contains("node ran"), "{said}");
+    let (code, said) = handed_back(&tools, &home, &["tests"]); // the tests job: run-queue.sh tests stays its command line in tmux
+    assert_eq!(code, Some(75), "{said}");
+    assert!(said.contains("no tests yet") && !said.contains("node ran"), "{said}");
 }
 
 /// Node's side, made up: it says "node ran" when a command reaches it

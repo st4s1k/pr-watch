@@ -16,6 +16,7 @@
 // `loop` (loops/, the eleventh) is the loop of LANE's runner: the feature, bug, tests and Refactor runners' build loop, or the tools runner's.
 // `sonar-check` (sonarcheck.rs) and `linux-test` (linuxtest.rs), the two checks a build session runs, run here whole (part 7, the first slice).
 // `systems-day` (systemsday.rs, its run on the copy: systemsrun.rs) and `refactor-find` (refactorfind.rs), the two daily jobs the watchdog starts, run here whole (the second slice).
+// `tests` (testsjob/, the third slice) is the tests job: each release tested beside the builds, then the bundled files' and SonarQube's looks.
 // Any other command is run-queue.sh's, which node runs.
 pub mod buildcost;
 pub mod devsetup;
@@ -82,6 +83,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("linux-test", "<worktree>", "cargo test of the folder's Rust workspace on Linux in one named Docker container (prw-linux-test-<lane>), always removed: at the end, on a failure, past its limit, or when this command is stopped.\nLast line: Linux: green, fails, timed out or skipped. Exit 0 green, 1 not."),
     ("systems-day", "", "the three systems' daily run on main's head, when it changed crates/ since the last one: a system that fails is a\nline in the log and a devboard notification (and a fix item in the Bugs lane when QUEUE_FIX_ITEMS in cmds/systemsday.rs is on),\none that is silent a line in the log. The watchdog starts it once a day, in tmux pr-watch-systems."),
     ("refactor-find", "", "the Refactor lane's finder pass: with no Refactor item queued, the worst measures (clippy pedantic lints, biggest files) become up to 3 items, each with its gain as a number.\nThe watchdog starts it once a day, in tmux pr-watch-finder."),
+    ("tests", "", "the tests job: each new release tested beside the builds, one at a time; what still fails in the rerun is queued for the tests runner.\nIts state is in state/tests-job.json. start starts it."),
     ("git-hooks", "", "the git hooks installed: dev-git-hook linked as commit-msg, pre-commit, pre-push and post-merge in state/git-hooks, and core.hooksPath set to that folder (dev/setup.sh githooks)."),
     ("side-by-side", "<built.png> <mockup.png> --out <picture.png>", "the built part next to its accepted mockup, in one picture (-h lists every option)."),
     ("setup", "[part]...", "this Mac ready to develop from this clone (dev/setup.sh forwards here): the parts work, state, agent, board, hooks, memory, githooks, rust, mirror, sonar, ci, macos, check, or only those named; changes only what is missing, says what it did; exit 0 ready, 1 something still needed, 2 a wrong call."),
@@ -237,6 +239,7 @@ pub fn main(args: &[String]) -> i32 {
         "linux-test" => return linuxtest::main(&tools, &args[1..]), // 0 green, 1 not
         "systems-day" => return systemsday::main(&tools), // always 0: queue.log says what it found
         "refactor-find" => return refactorfind::main(&tools), // always 0 too
+        "tests" => return crate::testsjob::cmd::main(&tools), // 0 at Stop: it runs until then
         "setup" => return devsetup::main(&tools, &args[1..]), // it exits 1 when this Mac still needs something, and 2 on a wrong call
         "release-mirror" => return devsetup::mirror::main(&tools),
         "session-size-reminder" => return sizereminder::main(&tools), // a hook: it never blocks, exit 0

@@ -37,7 +37,9 @@ export const RUST = new Set(['usage', 'progress', 'health-check', 'tools-flight'
   // a runner's ask at the usage gate (the tenth; board-window/src/loops/gate.rs)
   'gate-ask',
   // every runner's loop, LANE names the runner (the eleventh; board-window/src/loops/build.rs and tools.rs)
-  'loop'])
+  'loop',
+  // the tests job (part 7, the third slice; board-window/src/testsjob/): `run-queue.sh tests` stays its command line, which the board finds in ps
+  'tests'])
 
 // Whether `prw-dev run <name> ...` runs this command, every verb of it
 export const handed = (name) => RUST.has(name)

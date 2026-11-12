@@ -8,7 +8,7 @@
 mod extra;
 mod gatewords;
 mod holdwords;
-mod jobwords;
+pub(crate) mod jobwords;
 mod json;
 pub(crate) mod lines;
 mod running;

@@ -1,0 +1,128 @@
+// The tests job's state file, state/tests-job.json, as the job moves on: what the devboard's Tests job card shows
+// (src/reader/testsjob.rs reads it). Twin of runner/ts/testsjob.ts and of `testsJobFile` in devboard/hooks/statefiles.ts.
+use crate::cmds::files::{pretty, put_beside};
+use crate::reader::holds::iso;
+use jiff::Zoned;
+use serde_json::{json, Map, Value};
+use std::path::Path;
+
+/// What the file is told: a state, or Queued (a failed test queued as a bug item: the state stays failed)
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Step {
+    Running,
+    Idle,
+    Passed,
+    Failed,
+    Paused,
+    Off,
+    Queued,
+}
+
+impl Step {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Step::Running => "running",
+            Step::Idle => "idle",
+            Step::Passed => "passed",
+            Step::Failed => "failed",
+            Step::Paused => "paused",
+            Step::Off => "off",
+            Step::Queued => "queued",
+        }
+    }
+}
+
+/// The file as read: a field of another type reads as less, and one the job does not write goes
+fn kept(raw: &Value) -> Map<String, Value> {
+    let mut out = Map::new();
+    for key in ["state", "at", "tag", "since", "note", "kind", "sonar"] {
+        if let Some(text) = raw[key].as_str() {
+            out.insert(key.to_string(), json!(text));
+        }
+    }
+    for key in ["failed", "queued"] {
+        if let Some(list) = raw[key].as_array() {
+            out.insert(key.to_string(), list.iter().filter(|v| v.is_string()).cloned().collect());
+        }
+    }
+    if raw["minutes"].is_number() {
+        out.insert("minutes".to_string(), raw["minutes"].clone());
+    }
+    let last = &raw["lastDone"];
+    if let Some(state) = last["state"].as_str() {
+        let mut done = json!({ "tag": last["tag"].as_str(), "state": state, "at": last["at"].as_str().unwrap_or("") });
+        if let Some(kind) = last["kind"].as_str() {
+            done["kind"] = json!(kind);
+        }
+        out.insert("lastDone".to_string(), done);
+    }
+    out
+}
+
+/// The file after `step` at `now`. `tag`: the release it runs ("": the one before). `detail`: with running, the kind of run
+/// (changed, nightly: pick.rs); with failed, a test that failed; with queued, one queued as a bug item; else a note
+pub fn next(old: &Value, step: Step, tag: &str, detail: &str, now: &Zoned) -> Value {
+    let old = kept(old);
+    let at = now.strftime("%Y-%m-%dT%H:%M:%S").to_string();
+    let mut file = old.clone();
+    file.insert("state".to_string(), json!(if step == Step::Queued { "failed" } else { step.as_str() }));
+    file.insert("at".to_string(), json!(at));
+    if !tag.is_empty() {
+        file.insert("tag".to_string(), json!(tag));
+    }
+    let last_tag = old.get("lastDone").and_then(|done| done["tag"].as_str()).filter(|tag| !tag.is_empty());
+    if let (Step::Idle, Some(last)) = (step, last_tag) {
+        file.insert("tag".to_string(), json!(last)); // idle shows the last suite that ended, not one cut off mid-run
+    }
+    if step == Step::Running {
+        file.insert("since".to_string(), json!(at));
+        file.insert("failed".to_string(), json!([]));
+        file.insert("queued".to_string(), json!([]));
+        file.remove("kind");
+        if !detail.is_empty() {
+            file.insert("kind".to_string(), json!(detail));
+        }
+    } else if !detail.is_empty() {
+        if matches!(step, Step::Failed | Step::Queued) {
+            let mut list = old.get(step.as_str()).and_then(Value::as_array).cloned().unwrap_or_default();
+            list.push(json!(detail));
+            file.insert(step.as_str().to_string(), Value::Array(list));
+        } else {
+            file.insert("note".to_string(), json!(detail));
+        }
+    }
+    let since = old.get("since").and_then(Value::as_str).and_then(iso);
+    if let (Step::Passed | Step::Failed, Some(since)) = (step, since) {
+        // a suite ended: its minutes, and it is the last one done
+        let minutes = (now.timestamp().as_millisecond() - since.as_millisecond()) as f64 / 60000.0;
+        file.insert("minutes".to_string(), json!(minutes.round_ties_even() as i64));
+        let mut done = json!({ "tag": file.get("tag"), "state": step.as_str(), "at": at });
+        if let Some(kind) = file.get("kind") {
+            done["kind"] = kind.clone();
+        }
+        file.insert("lastDone".to_string(), done);
+    }
+    Value::Object(file)
+}
+
+fn read(file: &Path) -> Value {
+    std::fs::read_to_string(file).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or(Value::Null)
+}
+
+/// Never half a file: the devboard may read it any moment
+fn write(file: &Path, value: &Value) {
+    let _ = file.parent().map(std::fs::create_dir_all);
+    let _ = put_beside(file, &pretty(value));
+}
+
+/// tests-job.json after `step` of the tests job
+pub fn write_step(file: &Path, step: Step, tag: &str, detail: &str, now: &Zoned) {
+    write(file, &next(&read(file), step, tag, detail, now));
+}
+
+/// tests-job.json with the SonarQube line set; the rest as it is
+pub fn sonar_line(file: &Path, text: &str) {
+    let mut kept = kept(&read(file));
+    kept.insert("sonar".to_string(), json!(text));
+    write(file, &Value::Object(kept));
+}

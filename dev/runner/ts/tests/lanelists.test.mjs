@@ -20,7 +20,6 @@ const MAP = new RegExp(`\\b\\w+\\s*:\\s*${Q}\\s*,\\s*\\w+\\s*:\\s*${Q}`)       /
 // The lines that may hold such a list, and why (path, a part of the line)
 const ALLOWED = [
   ['devboard/hooks/reader/lanetable.ts', '', 'the table itself'],
-  ['runner/ts/sonar.ts', "['bugs', 'tools']", 'the two lanes Sonar queues to'],
 ]
 
 const code = (line) => line.replace(/\s\/\/ .*$/, '')

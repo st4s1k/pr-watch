@@ -143,7 +143,7 @@ impl FinderWorld for Real {
     }
 
     fn add(&mut self, name: &str, text: &str) -> (bool, String) {
-        queueadd::add_forced(&self.w.q, name, text, LANE)
+        queueadd::add_job(&self.w.q, name, text, LANE, true)
     }
 
     fn now(&mut self) -> String {

@@ -60,6 +60,6 @@ test('a command that does not load is said in one line; a wrong call says how', 
   assert.match(wrong.err, /run-queue\.sh ship <sha> \[answer file\]/)
   assert.equal((await h.runQueue(['nonsense'])).code, 2)
   write(join(h.t, 'runner', 'ts', 'commands.mjs'), "throw new Error('broken')\n")
-  assert.equal((await h.runQueue(['queue-bugs', 'v1.2.3', 'x.log'])).code, 1)
-  assert.ok(h.log().includes('  queue-bugs failed in node: Error: broken\n'), h.log())
+  assert.equal((await h.runQueue(['watch-look'])).code, 1)
+  assert.ok(h.log().includes('  watch-look failed in node: Error: broken\n'), h.log())
 })

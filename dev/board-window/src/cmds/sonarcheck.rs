@@ -3,9 +3,8 @@
 // a throwaway project, and an issue not open on pr-watch (main) is new. It says one line per new issue and a last line:
 // "Sonar: clean", "Sonar: N new", "Sonar: skipped, <why>" or "Sonar: clean (no code)". It never fails: Docker, the server
 // or the scan down is "skipped", exit 0. The check itself asks a CheckWorld (a made-up one in tests/sonarcheck.rs); `Real`
-// is git, Docker, the server through the sonar CLI, and the scan (`sonar-rescan`, sonarscan.rs) under a time limit.
-// `scan_error`, `issues_of` and the pages' rule have a copy in runner/ts/sonar.ts and sonarworld.mjs until the tests job
-// moves: change both or neither.
+// is git, Docker, the server through the sonar CLI, and the scan (`sonar-rescan`, sonarscan.rs) under a time limit. The tests
+// job's look after a run reads the server with `all_issues`, `issues_of` and `scan_error` too (testsjob/lookworld.rs).
 use super::limited;
 use super::sonar::{self, Up};
 use super::sonarscan::{json_from, sonar_text};
@@ -21,9 +20,11 @@ const SCAN_LIMIT: Duration = Duration::from_secs(180); // a scan that takes long
 const PAGE: u64 = 500; // the issues API's largest page
 const MOST_PAGES: u64 = 20; // 10 000 issues: the API's limit
 
-/// One open issue of a project
-#[derive(Clone, Debug, PartialEq)]
+/// One open issue of a project. `quality`: its first reliability or security impact (an issue may have several), "" when none
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Issue {
+    pub key: String,
+    pub quality: String,
     pub rule: String,
     pub file: String,
     pub line: u64,
@@ -139,7 +140,9 @@ pub fn issues_of(pages: &[String]) -> Vec<Issue> {
     let issue = |i: &serde_json::Value| {
         let component = text(i, "component");
         let file = component.split_once(':').map_or(component.as_str(), |(_, file)| file).to_string(); // "<project>:<file>"
-        Issue { rule: text(i, "rule"), file, line: i["line"].as_u64().unwrap_or(0), message: text(i, "message"), hash: text(i, "hash") }
+        let impacts = i["impacts"].as_array().map(Vec::as_slice).unwrap_or_default().iter().filter_map(|impact| impact["softwareQuality"].as_str());
+        let quality = impacts.into_iter().find(|q| matches!(*q, "RELIABILITY" | "SECURITY")).unwrap_or("").to_string();
+        Issue { key: text(i, "key"), quality, rule: text(i, "rule"), file, line: i["line"].as_u64().unwrap_or(0), message: text(i, "message"), hash: text(i, "hash") }
     };
     let page = |page: &String| json_from(page).and_then(|json| Some(json["issues"].as_array()?.iter().map(issue).collect::<Vec<_>>()));
     pages.iter().filter_map(page).flatten().collect()
@@ -176,20 +179,22 @@ impl Real {
         sonar_text(&self.sonar, "post", path, Some(&data)).map(|_| ())
     }
 
-    /// Every open issue of `project`: the API's pages of 500, 20 at most
-    fn all_issues(&self, project: &str) -> Result<Vec<Issue>, String> {
-        let mut pages = vec![];
-        for p in 1..=MOST_PAGES {
-            let path = format!("/api/issues/search?componentKeys={project}&issueStatuses=OPEN,CONFIRMED&ps={PAGE}&p={p}");
-            let text = sonar_text(&self.sonar, "get", &path, None)?;
-            let total = json_from(&text).and_then(|json| json["total"].as_u64()).ok_or("sonar api: no total in its answer")?;
-            pages.push(text);
-            if p * PAGE >= total {
-                break;
-            }
+}
+
+/// Every open issue of `project`, asked through the sonar CLI at `sonar`: the API's pages of 500, 20 at most. `more`: one more
+/// query ("&impactSoftwareQualities=RELIABILITY,SECURITY"), "" for none
+pub(crate) fn all_issues(sonar: &Path, project: &str, more: &str) -> Result<Vec<Issue>, String> {
+    let mut pages = vec![];
+    for p in 1..=MOST_PAGES {
+        let path = format!("/api/issues/search?componentKeys={project}{more}&issueStatuses=OPEN,CONFIRMED&ps={PAGE}&p={p}");
+        let text = sonar_text(sonar, "get", &path, None)?;
+        let total = json_from(&text).and_then(|json| json["total"].as_u64()).ok_or("sonar api: no total in its answer")?;
+        pages.push(text);
+        if p * PAGE >= total {
+            break;
         }
-        Ok(issues_of(&pages))
     }
+    Ok(issues_of(&pages))
 }
 
 impl CheckWorld for Real {
@@ -227,10 +232,10 @@ impl CheckWorld for Real {
         scan_of(&ended)
     }
     fn issues(&mut self, key: &str) -> Result<Vec<Issue>, String> {
-        self.all_issues(key)
+        all_issues(&self.sonar, key, "")
     }
     fn main_issues(&mut self) -> Result<Vec<Issue>, String> {
-        self.all_issues("pr-watch")
+        all_issues(&self.sonar, "pr-watch", "")
     }
     fn say(&mut self, line: &str) {
         println!("{line}");
@@ -266,10 +271,10 @@ mod tests {
 
     #[test]
     fn a_page_is_read_after_the_cli_s_first_line() {
-        let page = "logged in as x\n{\"total\":2,\"issues\":[{\"rule\":\"ts:S1\",\"component\":\"pr-watch:dev/a.ts\",\"line\":7,\"message\":\"bad\",\"hash\":\"h1\"},{\"rule\":\"ts:S2\",\"component\":\"pr-watch:dev/b.ts\"}]}";
+        let page = "logged in as x\n{\"total\":2,\"issues\":[{\"key\":\"k1\",\"rule\":\"ts:S1\",\"component\":\"pr-watch:dev/a.ts\",\"line\":7,\"message\":\"bad\",\"hash\":\"h1\",\"impacts\":[{\"softwareQuality\":\"MAINTAINABILITY\"},{\"softwareQuality\":\"SECURITY\"}]},{\"rule\":\"ts:S2\",\"component\":\"pr-watch:dev/b.ts\"}]}";
         let found = issues_of(&[page.to_string(), "no json".to_string()]);
-        assert_eq!(found[0], Issue { rule: "ts:S1".into(), file: "dev/a.ts".into(), line: 7, message: "bad".into(), hash: "h1".into() });
-        assert_eq!(found[1], Issue { rule: "ts:S2".into(), file: "dev/b.ts".into(), line: 0, message: String::new(), hash: String::new() }); // a missing line is 0
+        assert_eq!(found[0], Issue { key: "k1".into(), quality: "SECURITY".into(), rule: "ts:S1".into(), file: "dev/a.ts".into(), line: 7, message: "bad".into(), hash: "h1".into() });
+        assert_eq!(found[1], Issue { rule: "ts:S2".into(), file: "dev/b.ts".into(), ..Issue::default() }); // a missing line is 0, no impact no quality
         assert_eq!(found.len(), 2);
     }
 

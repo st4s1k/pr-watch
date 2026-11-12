@@ -1,9 +1,9 @@
-// The cargo check before a push, after the parse check (it was `cargoCheck` in runner/ts/cargo.ts and `runCargo` in
-// cargoworld.mjs; twin of `RUST`, `failedTests` and `nextestFilter`, which cargo.ts keeps): a commit that changed a file under crates/ (or
-// rust/, before the rename), the root Cargo.toml or Cargo.lock ships only when cargo fmt, clippy, nextest and the doctests pass
-// on it, in the fix folder (the maintainer, 2026-10-29: "yes to all four"). A commit that changes nothing there runs nothing.
-// Each step is appended to the log; the first that fails stops the rest. Cargo by its path, never through PATH. node keeps
-// its three for the tests job: change both or neither.
+// The cargo check before a push, after the parse check (it was runner/ts/cargo.ts and `runCargo` in cargoworld.mjs): a commit
+// that changed a file under crates/ (or rust/, before the rename), the root Cargo.toml or Cargo.lock ships only when cargo fmt,
+// clippy, nextest and the doctests pass on it, in the fix folder (the maintainer, 2026-10-29: "yes to all four"). A commit that
+// changes nothing there runs nothing. Each step is appended to the log; the first that fails stops the rest. Cargo by its path,
+// never through PATH. Nextest's output read (the failed tests, each one's first error line, the filter that runs one alone) is
+// here for the tests job too (testsjob/).
 use super::world::{give_up, own_env};
 use super::{short, ShipWorld};
 use regex::Regex;
@@ -26,6 +26,8 @@ static RUST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(rust/|crates/|Car
 static FAILED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\[[^\]]*\] +(?:\( *\d+/\d+\) +)?(\S+ \S+)").expect("a fixed pattern")
 });
+/// A line that starts a failed test's part of nextest's output
+static FAIL_HEAD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\[").expect("a fixed pattern"));
 
 /// Whether that path starts the cargo check
 pub fn is_rust(path: &str) -> bool {
@@ -51,6 +53,31 @@ pub fn nextest_filter(name: &str) -> String {
     let rest: Vec<&str> = parts.collect();
     let bin = if rest.len() > 1 { format!(" | test(={})", rest[1..].join("::")) } else { String::new() };
     format!("package(={package}) & (test(={}){bin})", rest.join("::"))
+}
+
+/// The command that runs `name` alone
+pub fn alone_of(name: &str) -> String {
+    format!("cargo nextest run -E '{}'", nextest_filter(name))
+}
+
+/// One line per failed test, "FAIL <name>: <error>", the name as nextest's pair joined ("prw::testsuite::status::the_x"): the
+/// error is the first line with words after the next "panicked at" before the next FAIL line; "(no error line)" when there is none
+pub fn nextest_failures(log: &str) -> Vec<String> {
+    let lines: Vec<&str> = log.split('\n').collect();
+    let heads: Vec<usize> = (0..lines.len()).filter(|n| FAIL_HEAD.is_match(lines[*n])).collect();
+    let mut errors: Vec<(String, String)> = vec![];
+    for (i, n) in heads.iter().enumerate() {
+        let Some(name) = FAILED.captures(lines[*n]).map(|m| m[1].replacen(' ', "::", 1)) else { continue };
+        let end = heads.get(i + 1).copied().unwrap_or(lines.len());
+        let at = (n + 1..end).find(|k| lines[*k].contains("panicked at "));
+        let error = at.and_then(|at| lines[at + 1..end].iter().map(|l| l.trim()).find(|l| !l.is_empty())).unwrap_or("");
+        match errors.iter_mut().find(|known| known.0 == name) {
+            Some(known) if !error.is_empty() => known.1 = error.to_string(), // nextest names a test again at its end, with its error
+            Some(_) => {}
+            None => errors.push((name, error.to_string())),
+        }
+    }
+    errors.iter().map(|(name, error)| format!("FAIL {name}: {}", if error.is_empty() { "(no error line)" } else { error })).collect()
 }
 
 /// The steps of cargo that fail on `sha` and their log; none when they pass or no Rust file changed; nothing when the fix
@@ -80,17 +107,21 @@ pub fn cargo_check(w: &mut dyn ShipWorld, sha: &str) -> Option<(Vec<String>, Str
     Some((bad, log))
 }
 
-/// Where a folder's Rust workspace is: the folder itself when its Cargo.toml has `[workspace]`, else rust/ (twin of
-/// runner/ts/rustroot.mjs)
+/// Where a folder's Rust workspace is: the folder itself when its Cargo.toml has `[workspace]`, else rust/
 pub fn rust_root(folder: &Path) -> PathBuf {
     let toml = fs::read_to_string(folder.join("Cargo.toml")).unwrap_or_default();
     if toml.lines().any(|line| line.starts_with("[workspace]")) { folder.to_path_buf() } else { folder.join("rust") }
 }
 
+/// Cargo's own folder, ~/.cargo: its programs in bin/, and the one cargo lock of this Mac's test runs
+pub fn home() -> PathBuf {
+    PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo")
+}
+
 /// Those tests alone (cargo nextest, every one run though one fails) in the Rust workspace of `folder`, what it says into
 /// `log`: whether they passed. Cargo that did not start is said in the log
 pub fn run_alone(folder: &Path, log: &Path, tests: &[String]) -> bool {
-    let cargo = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo/bin/cargo");
+    let cargo = home().join("bin/cargo");
     let Ok(out) = fs::File::create(log) else { return false };
     let Ok(errors) = out.try_clone() else { return false };
     let filter = tests.iter().map(|test| nextest_filter(test)).collect::<Vec<_>>().join(" | ");

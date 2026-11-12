@@ -40,8 +40,8 @@ login):
   origin/main (both are `board-window/src/cmds/sonar.rs` and `sonarscan.rs`) with the scanner on the Mac (`@sonar/scan` through npx): the Docker image is amd64 only and its emulated Node died in the
   JavaScript/TypeScript part. Exit 3 means Docker or the server is down.
 - The maintainer, 2026-10-24: "would be nice to ship releases without sonar issues", picked "Clean as you code": a
-  build runs `run-queue.sh sonar-check` (`board-window/src/cmds/sonarcheck.rs`) before its commit; the tests job scans origin/main after each run, and the
-  maintainer, 2026-10-24: "run sonar before every release". The first scan sets the baseline (`state/sonar-seen.json`);
+  build runs `run-queue.sh sonar-check` (`board-window/src/cmds/sonarcheck.rs`) before its commit; the tests job scans origin/main after each run
+  (`board-window/src/testsjob/sonarlook.rs`), and the maintainer, 2026-10-24: "run sonar before every release". The first scan sets the baseline (`state/sonar-seen.json`);
   later, new reliability or security issues become one S · bug item per lane. Docker down is "skipped", never a failure.
 
 - Linux tests (the maintainer, 2026-10-31): `run-queue.sh linux-test <folder>` is the one way a session tests on Linux.
@@ -154,7 +154,8 @@ parks and the queue goes on. Shipping never waits for the full suite.
 - Tests go along but do not decide the release (the maintainer, 2026-10-23: "tests go along but don't decide the
   release"). A feature build is checked to be fully covered by its own tests (2026-10-26: "no feature build goes
   untested (fully)"). A bugs push bumps the patch, a features push the minor (2026-10-26: "Lane rule + cut check").
-- The tests job (tmux `pr-watch-tests`; the maintainer, 2026-10-06: "tests can be a separate parallel job on the
+- The tests job (`run-queue.sh tests`, which is `prw-dev run tests` in `board-window/src/testsjob/`; tmux
+  `pr-watch-tests`; the maintainer, 2026-10-06: "tests can be a separate parallel job on the
   release tag or something, and you can add bugfixes to the queue later") tests each new release; each release runs
   the crates its change touched and the crates that depend on them, the night's run the whole workspace, by `cargo
   nextest run` and `cargo test --doc` (2026-10-13: "yes" to "test only what changed on each release with the full

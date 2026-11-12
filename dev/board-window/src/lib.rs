@@ -86,6 +86,7 @@ pub mod runners;
 pub mod settings;
 pub mod settle;
 pub mod ship;
+pub mod testsjob;
 pub mod loops;
 pub mod toolsland;
 pub mod workertab;

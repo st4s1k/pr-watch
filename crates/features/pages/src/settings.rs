@@ -6,13 +6,14 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
-use axum::{Form, Router};
+use axum::{Form as Posted, Router};
 use prw_core::{clock, jira, memory, paths, store};
 use prw_settings::{apply, asked, defaults, fields, file, undo, validate};
 use serde_json::{json, Map, Value};
 
 use crate::claudedefault::Claude;
 use crate::custom::CustomIntervals;
+use crate::form::Form;
 use crate::jiralogin;
 use crate::look::Pages;
 use crate::repos;
@@ -24,16 +25,6 @@ use crate::tools;
 use crate::undoview;
 use crate::values::{canon, set, shown, Doc};
 use crate::view::{self, Ask};
-
-pub(crate) type Sent = Vec<(String, String)>;
-
-/// The last text sent under `name`, trimmed; empty when none was.
-pub(crate) fn one<'a>(sent: &'a Sent, name: &str) -> &'a str {
-    sent.iter()
-        .rev()
-        .find(|(key, _)| key == name)
-        .map_or("", |(_, text)| text.trim())
-}
 
 pub fn routes() -> Router<Pages> {
     Router::new()
@@ -51,33 +42,17 @@ fn fold_key(section: &Section) -> String {
     format!("fold.settings.{}", section.key)
 }
 
-fn is_open(pages: &Pages, section: &Section) -> bool {
-    store::open(&paths::db(&pages.state_dir))
-        .ok()
-        .and_then(|db| memory::get(&db, &fold_key(section)).ok().flatten())
-        .is_some_and(|value| value == "open")
-}
-
-/// The last text sent for each key: a switch sends its off value first, then its on value when ticked.
-fn last(sent: Sent) -> Sent {
-    let mut kept: Sent = Vec::new();
-    for (key, text) in sent {
-        kept.retain(|(name, _)| *name != key);
-        kept.push((key, text));
-    }
-    kept
-}
-
 /// The texts sent for this section's parts. The rows of Rules and of Repos come one field after another: each list
 /// becomes one text.
-pub(crate) fn own(section: &Section, sent: Sent) -> Sent {
-    let (listed, sent): (Sent, Sent) = sent
+pub(crate) fn own(section: &Section, sent: Form) -> Form {
+    let (listed, sent): (Form, Form) = sent
         .into_iter()
         .partition(|(key, _)| key.starts_with("repos."));
-    let (rows, rest): (Sent, Sent) = sent
+    let (rows, rest): (Form, Form) = sent
         .into_iter()
         .partition(|(key, _)| key.starts_with("rules."));
-    let mut kept: Sent = last(rest)
+    let mut kept: Vec<(String, String)> = rest
+        .last_each()
         .into_iter()
         .filter(|(key, _)| {
             table::of_section(section.key).any(|s| s.parts.iter().any(|p| p.key == *key))
@@ -91,20 +66,11 @@ pub(crate) fn own(section: &Section, sent: Sent) -> Sent {
             kept.push(("repos".into(), repos::to_text(&rows)));
         }
     }
-    kept
-}
-
-/// The document as saved: Err says why config.json does not read.
-pub(crate) fn read(pages: &Pages) -> Result<Doc, String> {
-    let raw = file::read_raw(&pages.state_dir)?.map_or_else(|| json!({}), |raw| file::moved(&raw));
-    Ok(Doc {
-        raw,
-        ui: pages.ui(),
-    })
+    kept.into()
 }
 
 /// The document with the sent texts put in: and whether any of them differs from what is saved.
-pub(crate) fn patched(doc: &Doc, section: &Section, sent: &Sent) -> (Doc, bool, bool) {
+pub(crate) fn patched(doc: &Doc, section: &Section, sent: &Form) -> (Doc, bool, bool) {
     let mut next = Doc {
         raw: doc.raw.clone(),
         ui: doc.ui.clone(),
@@ -155,7 +121,7 @@ fn encode(text: &str) -> String {
 pub(crate) struct Page<'a> {
     pub section: &'static Section,
     pub find: &'a str,
-    pub sent: &'a Sent,
+    pub sent: &'a Form,
     pub errors: &'a Map<String, Value>,
     /// What GitHub was asked and did not answer, by field or host: drawn in grey, refusing nothing.
     pub notes: &'a Map<String, Value>,
@@ -174,79 +140,6 @@ fn unanswered(notes: &Map<String, Value>) -> Vec<String> {
         .filter(|(key, _)| !key.starts_with("repos."))
         .map(|(key, text)| line(key, text))
         .collect()
-}
-
-/// Where config.json is, with the home folder written as ~.
-fn config_path(pages: &Pages) -> String {
-    let path = prw_core::paths::config(&pages.state_dir)
-        .display()
-        .to_string();
-    match std::env::var("HOME") {
-        Ok(home) if !home.is_empty() => path.replacen(&home, "~", 1),
-        _ => path,
-    }
-}
-
-fn context(pages: &Pages, doc: Result<&Doc, &str>, page: &Page) -> Value {
-    let defaults = defaults::page();
-    let section = page.section;
-    let shown = doc.map(|doc| {
-        let (edited, _, _) = patched(doc, section, page.sent);
-        let listed = tools::data(pages, section, page.sent);
-        let claude = Claude::read();
-        let custom = CustomIntervals::read(&pages.state_dir);
-        let ask = Ask {
-            doc,
-            defaults: &defaults,
-            connected: connected(doc),
-            find: page.find,
-            sent: page.sent,
-            errors: page.errors,
-            notes: page.notes,
-            edited: &edited.raw,
-            tools: &listed,
-            claude: &claude,
-            custom: &custom,
-        };
-        view::build(section.key, &ask)
-    });
-    let (first, advanced, forced, changed, strays) = match &shown {
-        Ok(view) => (
-            view.first.clone(),
-            view.advanced.clone(),
-            view.forced_open,
-            view.changed,
-            view.strays.clone(),
-        ),
-        Err(_) => (vec![], vec![], false, 0, vec![]),
-    };
-    let (rule_rows, grid) = shown.as_ref().map_or((vec![], Value::Null), |view| {
-        (view.rule_rows.clone(), view.grid.clone())
-    });
-    let nav: Vec<Value> = SECTIONS
-        .iter()
-        .map(|s| {
-            let hits = doc.map_or(0, |doc| view::hits(s.key, page.find, connected(doc)));
-            json!({"key": s.key, "label": s.label, "hits": hits, "here": s.key == section.key})
-        })
-        .collect();
-    let can_undo = undo::preview(&pages.state_dir)["changes"]
-        .as_array()
-        .is_some_and(|c| !c.is_empty());
-    json!({
-        "section": {"key": section.key, "label": section.label, "about": section.about, "doc": section.doc()},
-        "sections": nav, "find": page.find, "find_q": encode(page.find),
-        "first": first, "advanced": advanced, "open": forced || is_open(pages, section),
-        "broken": doc.err(), "changed": changed, "undo": can_undo || doc.is_err(), "note": page.note,
-        "strays": strays, "unanswered": unanswered(page.notes), "rules": fields::page().to_string(), "rule_rows": rule_rows, "grid": grid, "picked": true, "config_path": config_path(pages),
-        "sure": doc.map_or(Value::Null, |doc| sure::question(doc, &defaults, page.sent)),
-    })
-}
-
-pub(crate) fn render(pages: &Pages, template: &str, page: &Page) -> Response {
-    let doc = read(pages);
-    let context = context(pages, doc.as_ref().map_err(String::as_str), page);
-    pages.html(template, context)
 }
 
 /// Settings opened: General, with the list of sections first on a phone (`list=1`: nothing picked), both on a wide window.
@@ -271,13 +164,13 @@ async fn section(
     let page = Page {
         section,
         find,
-        sent: &Sent::new(),
+        sent: &Form::default(),
         errors: &none,
         notes: &Map::new(),
         note: "",
     };
-    let doc = read(&pages);
-    let mut shown = context(&pages, doc.as_ref().map_err(String::as_str), &page);
+    let doc = pages.settings_doc();
+    let mut shown = pages.settings_context(doc.as_ref().map_err(String::as_str), &page);
     shown["picked"] = json!(!query.contains_key("list"));
     pages.html("settings.html", shown)
 }
@@ -291,7 +184,7 @@ struct Fold {
 async fn fold(
     State(pages): State<Pages>,
     Path(key): Path<String>,
-    Form(asked): Form<Fold>,
+    Posted(asked): Posted<Fold>,
 ) -> Response {
     let Some(section) = sections::find(&key) else {
         return no_such();
@@ -307,7 +200,7 @@ async fn fold(
     match kept {
         Ok(()) => pages.html(
             "fold_summary.html",
-            json!({"section": {"key": section.key}, "open": is_open(&pages, section)}),
+            json!({"section": {"key": section.key}, "open": pages.section_is_open(section)}),
         ),
         Err(said) => (StatusCode::INTERNAL_SERVER_ERROR, said).into_response(),
     }
@@ -317,12 +210,12 @@ async fn fold(
 async fn check(
     State(pages): State<Pages>,
     Path(key): Path<String>,
-    Form(sent): Form<Sent>,
+    Posted(sent): Posted<Form>,
 ) -> Response {
     let Some(section) = sections::find(&key) else {
         return no_such();
     };
-    let Ok(doc) = read(&pages) else {
+    let Ok(doc) = pages.settings_doc() else {
         return StatusCode::NO_CONTENT.into_response();
     };
     let sent = own(section, sent);
@@ -336,7 +229,7 @@ async fn check(
         notes: &Map::new(),
         note: "",
     };
-    let context = context(&pages, Ok(&doc), &page);
+    let context = pages.settings_context(Ok(&doc), &page);
     let parts: Vec<Value> = ["first", "advanced"]
         .iter()
         .flat_map(|list| context[*list].as_array().cloned().unwrap_or_default())
@@ -370,7 +263,7 @@ pub(crate) async fn blocking<T: Send + 'static>(
 pub(crate) fn failed(
     pages: &Pages,
     section: &'static Section,
-    sent: &Sent,
+    sent: &Form,
     errors: Map<String, Value>,
 ) -> Response {
     let page = Page {
@@ -381,16 +274,7 @@ pub(crate) fn failed(
         notes: &Map::new(),
         note: "",
     };
-    render(pages, "settings_main.html", &page)
-}
-
-/// The custom intervals the save holds go in the page's memory. A failed write loses only the list entry: the config is
-/// saved already.
-fn remember_intervals(pages: &Pages, section: &Section, saved: &Value) {
-    let mut custom = CustomIntervals::read(&pages.state_dir);
-    if custom.keep_saved(section.key, saved) {
-        let _ = custom.save(&pages.state_dir);
-    }
+    pages.settings_page("settings_main.html", &page)
 }
 
 /// Save: the section's changed fields are put in config.json as it is, checked and saved whole by prw-settings. A
@@ -399,7 +283,7 @@ fn remember_intervals(pages: &Pages, section: &Section, saved: &Value) {
 async fn save(
     State(pages): State<Pages>,
     Path(key): Path<String>,
-    Form(sent): Form<Sent>,
+    Posted(sent): Posted<Form>,
 ) -> Response {
     let Some(section) = sections::find(&key) else {
         return no_such();
@@ -408,14 +292,13 @@ async fn save(
         .iter()
         .find(|(name, _)| name == "find")
         .map_or(String::new(), |(_, text)| text.clone());
-    let agreed = one(&sent, "sure") == "1";
+    let agreed = sent.one("sure") == "1";
     // Jira's Work email and API token are the token's own Save's: this one hands a typed pair back to the boxes
     let typed = jiralogin::typed(&sent);
     let mut sent = own(section, sent);
     sent.extend(typed.iter().cloned());
-    let Ok(doc) = read(&pages) else {
-        return render(
-            &pages,
+    let Ok(doc) = pages.settings_doc() else {
+        return pages.settings_page(
             "settings_main.html",
             &Page {
                 section,
@@ -447,7 +330,7 @@ async fn save(
                 done["errors"].as_object().cloned().unwrap_or_default(),
             );
         }
-        remember_intervals(&pages, section, &next.raw);
+        pages.remember_intervals(section, &next.raw);
         notes = done["notes"].as_object().cloned().unwrap_or_default();
         note = "Saved.".into();
     }
@@ -473,7 +356,7 @@ async fn save(
         notes: &notes,
         note: &note,
     };
-    render(&pages, "settings_main.html", &page)
+    pages.settings_page("settings_main.html", &page)
 }
 
 /// Undo last save's list: only what the undo changes back, then a red yes (`undoview.rs`). With nothing to undo it
@@ -521,18 +404,18 @@ async fn back(
     let page = Page {
         section,
         find: "",
-        sent: &Sent::new(),
+        sent: &Form::default(),
         errors: &Map::new(),
         notes: &Map::new(),
         note: &note,
     };
-    render(&pages, "settings_main.html", &page)
+    pages.settings_page("settings_main.html", &page)
 }
 
 /// Check GitHub access: asks GitHub who you are and whether each repo reads, with the form's values. Saves nothing.
 /// A host that does not answer is said so, never as a login gone wrong.
-async fn access(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
-    let (Ok(doc), Some(section)) = (read(&pages), sections::find("github")) else {
+async fn access(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Response {
+    let (Ok(doc), Some(section)) = (pages.settings_doc(), sections::find("github")) else {
         return pages.html(
             "settings_access.html",
             json!({"lines": ["config.json does not read."], "ok": false}),
@@ -554,4 +437,102 @@ async fn access(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response 
             "me": next.raw["me"], "repos": next.raw["repos"].as_array().map_or(0, Vec::len),
         }),
     )
+}
+
+impl Pages {
+    fn section_is_open(&self, section: &Section) -> bool {
+        store::open(&paths::db(&self.state_dir))
+            .ok()
+            .and_then(|db| memory::get(&db, &fold_key(section)).ok().flatten())
+            .is_some_and(|value| value == "open")
+    }
+
+    /// The document as saved: Err says why config.json does not read.
+    pub(crate) fn settings_doc(&self) -> Result<Doc, String> {
+        let raw =
+            file::read_raw(&self.state_dir)?.map_or_else(|| json!({}), |raw| file::moved(&raw));
+        Ok(Doc { raw, ui: self.ui() })
+    }
+
+    /// Where config.json is, with the home folder written as ~.
+    fn config_path(&self) -> String {
+        let path = prw_core::paths::config(&self.state_dir)
+            .display()
+            .to_string();
+        match std::env::var("HOME") {
+            Ok(home) if !home.is_empty() => path.replacen(&home, "~", 1),
+            _ => path,
+        }
+    }
+
+    fn settings_context(&self, doc: Result<&Doc, &str>, page: &Page) -> Value {
+        let defaults = defaults::page();
+        let section = page.section;
+        let shown = doc.map(|doc| {
+            let (edited, _, _) = patched(doc, section, page.sent);
+            let listed = self.tools_data(section, page.sent);
+            let claude = Claude::read();
+            let custom = CustomIntervals::read(&self.state_dir);
+            let ask = Ask {
+                doc,
+                defaults: &defaults,
+                connected: connected(doc),
+                find: page.find,
+                sent: page.sent,
+                errors: page.errors,
+                notes: page.notes,
+                edited: &edited.raw,
+                tools: &listed,
+                claude: &claude,
+                custom: &custom,
+            };
+            view::build(section.key, &ask)
+        });
+        let (first, advanced, forced, changed, strays) = match &shown {
+            Ok(view) => (
+                view.first.clone(),
+                view.advanced.clone(),
+                view.forced_open,
+                view.changed,
+                view.strays.clone(),
+            ),
+            Err(_) => (vec![], vec![], false, 0, vec![]),
+        };
+        let (rule_rows, grid) = shown.as_ref().map_or((vec![], Value::Null), |view| {
+            (view.rule_rows.clone(), view.grid.clone())
+        });
+        let nav: Vec<Value> = SECTIONS
+            .iter()
+            .map(|s| {
+                let hits = doc.map_or(0, |doc| view::hits(s.key, page.find, connected(doc)));
+                json!({"key": s.key, "label": s.label, "hits": hits, "here": s.key == section.key})
+            })
+            .collect();
+        let can_undo = undo::preview(&self.state_dir)["changes"]
+            .as_array()
+            .is_some_and(|c| !c.is_empty());
+        json!({
+            "section": {"key": section.key, "label": section.label, "about": section.about, "doc": section.doc()},
+            "sections": nav, "find": page.find, "find_q": encode(page.find),
+            "first": first, "advanced": advanced, "open": forced || self.section_is_open(section),
+            "broken": doc.err(), "changed": changed, "undo": can_undo || doc.is_err(), "note": page.note,
+            "strays": strays, "unanswered": unanswered(page.notes), "rules": fields::page().to_string(), "rule_rows": rule_rows, "grid": grid, "picked": true, "config_path": self.config_path(),
+            "sure": doc.map_or(Value::Null, |doc| sure::question(doc, &defaults, page.sent)),
+        })
+    }
+
+    pub(crate) fn settings_page(&self, template: &str, page: &Page) -> Response {
+        let doc = self.settings_doc();
+        let context = self.settings_context(doc.as_ref().map_err(String::as_str), page);
+        self.html(template, context)
+    }
+
+    /// The custom intervals the save holds go in the page's memory. A failed write loses only the list entry: the config is
+    /// saved already.
+    fn remember_intervals(&self, section: &Section, saved: &Value) {
+        let mut custom = CustomIntervals::read(&self.state_dir);
+        if custom.keep_saved(section.key, saved) {
+            let _ = custom.save(&self.state_dir);
+        }
+    }
 }

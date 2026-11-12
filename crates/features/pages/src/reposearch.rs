@@ -10,7 +10,7 @@ use prw_firstrun::repos;
 use serde_json::{json, Value};
 
 use crate::look::Pages;
-use crate::settings::{blocking, read};
+use crate::settings::blocking;
 
 const SHOWN: usize = 30;
 
@@ -40,7 +40,8 @@ async fn search(
     State(pages): State<Pages>,
     Query(query): Query<HashMap<String, String>>,
 ) -> Response {
-    let host = read(&pages)
+    let host = pages
+        .settings_doc()
         .ok()
         .and_then(|doc| doc.raw["github_host"].as_str().map(String::from))
         .filter(|host| !host.is_empty())

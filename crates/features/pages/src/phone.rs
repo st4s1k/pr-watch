@@ -4,7 +4,7 @@
 use axum::extract::State;
 use axum::response::Response;
 use axum::routing::{get, post};
-use axum::{Form, Router};
+use axum::{Form as Posted, Router};
 use prw_settings::set;
 use serde_json::{json, Value};
 
@@ -17,29 +17,9 @@ pub fn routes() -> Router<Pages> {
         .route("/settings/phone/switch", post(switch))
 }
 
-/// What the tool lists in Phone: the listener's answer and, under it, why a press did not switch (none at first).
-pub fn data(pages: &Pages) -> Value {
-    with(pages, (pages.setup.phone_state)(), "")
-}
-
-fn with(pages: &Pages, mut phone: Value, message: &str) -> Value {
-    if !phone.is_object() {
-        phone = (pages.setup.phone_state)();
-    }
-    phone["message"] = json!(message);
-    phone
-}
-
-fn shown(pages: &Pages, phone: Value, message: &str) -> Response {
-    pages.html(
-        "phone_box.html",
-        json!({"data": with(pages, phone, message)}),
-    )
-}
-
 async fn state(State(pages): State<Pages>) -> Response {
     let phone = (pages.setup.phone_state)();
-    shown(&pages, phone, "")
+    pages.phone_shown(phone, "")
 }
 
 #[derive(serde::Deserialize)]
@@ -48,7 +28,7 @@ struct Switch {
 }
 
 /// The switch pressed: on or off now. A refusal (no network) is said under it and nothing changes.
-async fn switch(State(pages): State<Pages>, Form(asked): Form<Switch>) -> Response {
+async fn switch(State(pages): State<Pages>, Posted(asked): Posted<Switch>) -> Response {
     let on = asked.on == "1";
     let (code, answer) = (pages.setup.phone_switch)(on).await;
     if code == 200 {
@@ -69,5 +49,27 @@ async fn switch(State(pages): State<Pages>, Form(asked): Form<Switch>) -> Respon
     } else {
         answer["message"].as_str().unwrap_or("Not switched.")
     };
-    shown(&pages, answer["phone"].clone(), message)
+    pages.phone_shown(answer["phone"].clone(), message)
+}
+
+impl Pages {
+    /// What the tool lists in Phone: the listener's answer and, under it, why a press did not switch (none at first).
+    pub fn phone_data(&self) -> Value {
+        self.phone_with((self.setup.phone_state)(), "")
+    }
+
+    fn phone_with(&self, mut phone: Value, message: &str) -> Value {
+        if !phone.is_object() {
+            phone = (self.setup.phone_state)();
+        }
+        phone["message"] = json!(message);
+        phone
+    }
+
+    fn phone_shown(&self, phone: Value, message: &str) -> Response {
+        self.html(
+            "phone_box.html",
+            json!({"data": self.phone_with(phone, message)}),
+        )
+    }
 }

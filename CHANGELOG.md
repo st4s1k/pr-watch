@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Pages: methods on `Pages` and `Run`, one `Form` type
+
+- **Changed** Nothing changes for you. Page functions that took the page context first are now methods of `Pages` and
+  `Run`. The two form-field aliases are one read-only `Form` type.
+
 ## v1.374.20 · 2026-11-12
 
 ### Card functions became methods of Card

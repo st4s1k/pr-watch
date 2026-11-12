@@ -4,13 +4,14 @@ use axum::extract::State;
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::{Form, Router};
+use axum::{Form as Posted, Router};
 use prw_settings::{apply, presetapply};
 use serde_json::{json, Map, Value};
 
+use crate::form::Form;
 use crate::look::Pages;
 use crate::sections::{self, Section};
-use crate::settings::{blocking, failed, one, own, patched, read, render, Page, Sent};
+use crate::settings::{blocking, failed, own, patched, Page};
 use crate::{
     claude, jiralogin, jirastatuses, phone, presetedit, refsbox, reposearch, usagenumbers, yours,
 };
@@ -41,50 +42,6 @@ pub fn routes() -> Router<Pages> {
         .merge(phone::routes())
         .merge(jirastatuses::routes())
         .merge(usagenumbers::routes())
-}
-
-/// What the tools of a section list: the presets, the skills and the one picked.
-pub fn data(pages: &Pages, section: &Section, sent: &Sent) -> Value {
-    match section.key {
-        "repos" => {
-            json!({"presets": presetedit::listed(pages), "refs": refsbox::data(&pages.state_dir, "")})
-        }
-        "usage" => json!({"usage_numbers": {"loaded": false}}),
-        "tickets" => json!({"mine": mine(pages, ""), "statuses": {"loaded": false}}),
-        "jira" => jiralogin::data(sent),
-        "claude" => claude::data(pages),
-        "phone" => json!({"phone": phone::data(pages)}),
-        _ => json!({}),
-    }
-}
-
-/// The pick of Start in my session: its choices, and why a pick was refused.
-fn mine(pages: &Pages, error: &str) -> Value {
-    let listed = (pages.setup.tickets.instructions)(&pages.state_dir);
-    let (skill, gone) = (
-        listed["mine"]["skill"].as_str().unwrap_or(""),
-        listed["mine"]["gone"].as_str().unwrap_or(""),
-    );
-    let mut choices = vec![json!({"v": "", "l": "None", "on": skill.is_empty()})];
-    let skills = listed["skills"].as_array().cloned().unwrap_or_default();
-    choices.extend(
-        skills
-            .iter()
-            .filter_map(Value::as_str)
-            .map(|name| json!({"v": name, "l": name, "on": name == skill})),
-    );
-    if !skill.is_empty() && !skills.iter().any(|name| name == skill) {
-        choices.push(json!({"v": skill, "l": format!("{skill} · gone"), "on": true}));
-    }
-    let said = if error.is_empty() && !gone.is_empty() {
-        let mut first = gone.chars();
-        first.next().map_or(String::new(), |c| {
-            c.to_uppercase().collect::<String>() + first.as_str()
-        })
-    } else {
-        error.to_string()
-    };
-    json!({"choices": choices, "error": said})
 }
 
 async fn script() -> Response {
@@ -122,13 +79,13 @@ fn plural(n: usize, word: &str) -> String {
 
 /// Use a team preset: its repos are added and take its switches, then it is saved like any save (Undo last save puts
 /// it back). With an unsaved change in the form it waits, so no typed line is lost.
-async fn use_preset(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
+async fn use_preset(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Response {
     let Some(section) = sections::find("repos") else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let title = one(&sent, "preset").to_string();
+    let title = sent.one("preset").to_string();
     let sent = own(section, sent);
-    let Ok(doc) = read(&pages) else {
+    let Ok(doc) = pages.settings_doc() else {
         return StatusCode::NO_CONTENT.into_response();
     };
     let none = Map::new();
@@ -143,7 +100,7 @@ async fn use_preset(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Respo
     let (_, config, look) = patched(&doc, section, &sent);
     if config || look {
         page.note = "Save your changes first, then use a preset.";
-        return render(&pages, "settings_main.html", &page);
+        return pages.settings_page("settings_main.html", &page);
     }
     let asked = json!({"title": title});
     let (dir, builtin) = (pages.state_dir.clone(), pages.setup.presets.clone());
@@ -154,7 +111,7 @@ async fn use_preset(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Respo
             .unwrap_or("No such preset.")
             .to_string();
         page.note = &note;
-        return render(&pages, "settings_main.html", &page);
+        return pages.settings_page("settings_main.html", &page);
     }
     let (merged, note) = (preview["config"].clone(), said(&title, &preview["changes"]));
     let done = blocking(move || apply::apply(&dir, &merged, false, false, Some("Settings"))).await;
@@ -171,12 +128,12 @@ async fn use_preset(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Respo
     let notes = done["notes"].as_object().cloned().unwrap_or_default();
     page.notes = &notes;
     page.note = &note;
-    render(&pages, "settings_main.html", &page)
+    pages.settings_page("settings_main.html", &page)
 }
 
 /// Start in my session: a pick is kept at once (never a change for Save); a refused one says why under the box.
-async fn pick_skill(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
-    let asked = json!({"skill": one(&sent, "skill")});
+async fn pick_skill(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Response {
+    let asked = json!({"skill": sent.one("skill")});
     let dir = pages.state_dir.clone();
     let choose = pages.setup.tickets.choose_mine;
     let kept = blocking(move || choose(&dir, &asked)).await;
@@ -185,12 +142,12 @@ async fn pick_skill(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Respo
         None => "the pick did not finish".into(),
         Some(Ok(())) => String::new(),
     };
-    pages.html("tool_mine.html", json!({"data": mine(&pages, &error)}))
+    pages.html("tool_mine.html", json!({"data": pages.tools_mine(&error)}))
 }
 
 /// The Uninstall button: what `prw uninstall` does, then what it did and what still runs. This prw serve stops.
-async fn uninstall(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
-    let keep = one(&sent, "keep") == "1";
+async fn uninstall(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Response {
+    let keep = sent.one("keep") == "1";
     match (pages.setup.uninstall)(keep).await {
         Ok(done) => {
             let lines: Vec<String> = done["lines"]
@@ -214,5 +171,51 @@ async fn uninstall(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Respon
             "settings_uninstalled.html",
             json!({"lines": [why], "left": ["the uninstall did not finish"]}),
         ),
+    }
+}
+
+impl Pages {
+    /// What the tools of a section list: the presets, the skills and the one picked.
+    pub fn tools_data(&self, section: &Section, sent: &Form) -> Value {
+        match section.key {
+            "repos" => {
+                json!({"presets": self.presets_listed(), "refs": refsbox::data(&self.state_dir, "")})
+            }
+            "usage" => json!({"usage_numbers": {"loaded": false}}),
+            "tickets" => json!({"mine": self.tools_mine(""), "statuses": {"loaded": false}}),
+            "jira" => jiralogin::data(sent),
+            "claude" => self.claude_data(),
+            "phone" => json!({"phone": self.phone_data()}),
+            _ => json!({}),
+        }
+    }
+
+    /// The pick of Start in my session: its choices, and why a pick was refused.
+    fn tools_mine(&self, error: &str) -> Value {
+        let listed = (self.setup.tickets.instructions)(&self.state_dir);
+        let (skill, gone) = (
+            listed["mine"]["skill"].as_str().unwrap_or(""),
+            listed["mine"]["gone"].as_str().unwrap_or(""),
+        );
+        let mut choices = vec![json!({"v": "", "l": "None", "on": skill.is_empty()})];
+        let skills = listed["skills"].as_array().cloned().unwrap_or_default();
+        choices.extend(
+            skills
+                .iter()
+                .filter_map(Value::as_str)
+                .map(|name| json!({"v": name, "l": name, "on": name == skill})),
+        );
+        if !skill.is_empty() && !skills.iter().any(|name| name == skill) {
+            choices.push(json!({"v": skill, "l": format!("{skill} · gone"), "on": true}));
+        }
+        let said = if error.is_empty() && !gone.is_empty() {
+            let mut first = gone.chars();
+            first.next().map_or(String::new(), |c| {
+                c.to_uppercase().collect::<String>() + first.as_str()
+            })
+        } else {
+            error.to_string()
+        };
+        json!({"choices": choices, "error": said})
     }
 }

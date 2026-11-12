@@ -2,7 +2,7 @@
 //! line each (`owner/name | short name | host | off | why`), the fields as typed, and what a preset says in one line.
 use serde_json::{json, Map, Value};
 
-use crate::settings::{one, Sent};
+use crate::form::Form;
 
 /// The editor's fields as they are typed. `was` is the title of the preset of yours it replaces ("" for a new one),
 /// `base` that preset as it was opened, and `carry` its groups and rules, which the editor keeps as they are.
@@ -154,24 +154,24 @@ pub(crate) fn facts(preset: &Value, host: &str) -> String {
     parts.join(" · ")
 }
 
-pub(crate) fn typed(sent: &Sent) -> Editing {
-    let heading = if one(sent, "p_was").is_empty() {
+pub(crate) fn typed(sent: &Form) -> Editing {
+    let heading = if sent.one("p_was").is_empty() {
         "New preset".to_string()
     } else {
-        format!("Edit {}", one(sent, "p_was"))
+        format!("Edit {}", sent.one("p_was"))
     };
     Editing {
         heading,
-        was: one(sent, "p_was").into(),
-        base: one(sent, "p_base").into(),
-        carry: one(sent, "p_carry").into(),
-        title: one(sent, "p_title").into(),
-        host: one(sent, "p_host").into(),
-        jira_team: one(sent, "p_jira_team").into(),
-        hours_from: one(sent, "p_hours_from").into(),
-        hours_to: one(sent, "p_hours_to").into(),
-        check_interval: one(sent, "p_check_interval").into(),
-        repos: one(sent, "p_repos").into(),
+        was: sent.one("p_was").into(),
+        base: sent.one("p_base").into(),
+        carry: sent.one("p_carry").into(),
+        title: sent.one("p_title").into(),
+        host: sent.one("p_host").into(),
+        jira_team: sent.one("p_jira_team").into(),
+        hours_from: sent.one("p_hours_from").into(),
+        hours_to: sent.one("p_hours_to").into(),
+        check_interval: sent.one("p_check_interval").into(),
+        repos: sent.one("p_repos").into(),
     }
 }
 

@@ -3,7 +3,7 @@
 //! words (`dashboard/ui/mineswitches/mineswitches.js`, `SURE`): a change of words here is a change there.
 use serde_json::{json, Value};
 
-use crate::settings::{one, Sent};
+use crate::form::Form;
 use crate::table;
 use crate::values::{shown, Doc};
 
@@ -11,16 +11,16 @@ const REBASE: &str = "auto_rebase.on";
 const MERGE: &str = "auto_merge.on";
 
 /// Whether the form ticks the switch `key` while it is saved (or by default) off.
-fn turned_on(doc: &Doc, defaults: &Value, sent: &Sent, key: &str) -> bool {
+fn turned_on(doc: &Doc, defaults: &Value, sent: &Form, key: &str) -> bool {
     let part = table::SETTINGS
         .iter()
         .flat_map(|s| s.parts)
         .find(|p| p.key == key);
-    one(sent, key) == "1" && part.is_some_and(|part| shown(doc, defaults, part) == "0")
+    sent.one(key) == "1" && part.is_some_and(|part| shown(doc, defaults, part) == "0")
 }
 
 /// The question of Save, as `{"title", "sub"}`; Null when the form turns neither switch on.
-pub fn question(doc: &Doc, defaults: &Value, sent: &Sent) -> Value {
+pub fn question(doc: &Doc, defaults: &Value, sent: &Form) -> Value {
     let on = |key| turned_on(doc, defaults, sent, key);
     let (title, sub) = match (on(REBASE), on(MERGE)) {
         (false, false) => return Value::Null,

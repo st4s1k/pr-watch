@@ -1,10 +1,10 @@
 // The Usage card's numbers, typed (the read in Rust, part 12; it was devboard/hooks/reader/usage.ts):
 // the usage figures (the 5-hour window, the week, the pace, the builds' own use; cmds/usage/figures.rs, kept
 // whole by slow.rs as JSON in state/.progress-usage), the gate's rule (gate.json; gaterule.rs), a wait that holds (gate-held.json), the M units in 1 % of the
-// week and of the window (usage/usage-calibration.json), the pace line from there (the week's start and end; a refill moves
-// its start), your learned work day (usage/usage-workday.json), auto (daily)'s pieces (gate-pieces.json) and the week hour
-// by hour (series.rs). What cannot be read is a reason in red where the figure would be, and counted in the header; a
-// number it cannot read is never 0. The chart's own numbers (usage.chart) are made by the window from these (chart.rs).
+// week and of the window (usage/usage-calibration.json), the pace line from there (the week's start and end; a reset
+// inside the week never moves them), your learned work day (usage/usage-workday.json), auto (daily)'s pieces
+// (gate-pieces.json) and the week hour by hour (series.rs). What cannot be read is a reason in red where the figure would
+// be, and counted in the header; a number it cannot read is never 0. The chart's own numbers (usage.chart) are made by the window from these (chart.rs).
 use super::gaterule::{Gate, Mode};
 use super::holds::iso;
 use super::series::{self, WeekSeries};
@@ -153,9 +153,9 @@ fn moment(v: &Value) -> Option<i64> {
     iso(v.as_str()?).map(|t| t.as_second())
 }
 
-/// The pace line: where it starts (the week's start, or a refill in this week) and where it ends (the week's reset, from the
+/// The pace line: where it starts (the week's start) and where it ends (the week's reset, from the
 /// calibration moved on in whole weeks); none with no calibration
-fn pace_line(kept: &mut Kept, tools: &Path, cal: &Value, now: &Zoned) -> Option<(i64, i64)> {
+fn pace_line(cal: &Value, now: &Zoned) -> Option<(i64, i64)> {
     let (reset, at) = (moment(&cal["week_reset"])?, now.timestamp().as_second());
     let mut to = reset;
     while to <= at {
@@ -164,21 +164,16 @@ fn pace_line(kept: &mut Kept, tools: &Path, cal: &Value, now: &Zoned) -> Option<
     while to - WEEK > at {
         to -= WEEK;
     }
-    let refill = kept.json(&tools.join("state/usage-refill.json")).unwrap_or(Value::Null);
-    match (moment(&refill["at"]), moment(&refill["week_reset"])) {
-        (Some(from), Some(same)) if (same - to).abs() < SAME_RESET && from <= at => Some((from, to)),
-        _ => Some((to - WEEK, to)),
-    }
+    Some((to - WEEK, to))
 }
 
 /// Auto (daily)'s pieces of this week (state/gate-pieces.json, usage/pieces.ts), each slope in % a day; none of another week
-/// or of another start of the line (a refill starts it again)
 fn pieces(kept: &mut Kept, tools: &Path, line: (i64, i64)) -> Vec<Piece> {
     let Some(file) = kept.json(&tools.join("state/gate-pieces.json")) else { return vec![] };
-    let (Some(week), Some(from), Some(list)) = (moment(&file["week_reset"]), moment(&file["start"]), file["pieces"].as_array()) else {
+    let (Some(week), Some(list)) = (moment(&file["week_reset"]), file["pieces"].as_array()) else {
         return vec![];
     };
-    if (week - line.1).abs() >= SAME_RESET || (from - line.0).abs() >= SAME_RESET {
+    if (week - line.1).abs() >= SAME_RESET {
         return vec![];
     }
     list.iter()
@@ -226,7 +221,7 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
     let tz = now.time_zone();
     let held = kept.json(&tools.join("state/gate-held.json")).and_then(|h| moment(&h["week_reset"])).is_some_and(|reset| reset > now.timestamp().as_second());
     let cal = kept.json(&tools.join("usage/usage-calibration.json")).unwrap_or(Value::Null);
-    let pace = pace_line(kept, tools, &cal, now);
+    let pace = pace_line(&cal, now);
     let work = kept.json(&tools.join("usage/usage-workday.json")).unwrap_or(Value::Null);
     let day_end = work["end"].as_f64();
     let daily = gate.mode == Mode::AutoDaily;

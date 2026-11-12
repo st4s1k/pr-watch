@@ -165,7 +165,7 @@ fn auto_daily_keeps_its_pieces_and_writes_them_only_when_new() {
     c.write("state", "gate.json", json!({"mode": "auto-daily"}));
     ok(&c, day_start()); // the first look, at the day's start: a piece from there
     let kept = c.read("state", "gate-pieces.json");
-    assert_eq!((kept["week_reset"].clone(), kept["start"].clone()), (json!(iso(reset)), json!(iso(reset - 7 * DAY))));
+    assert_eq!((kept["week_reset"].clone(), kept.get("start")), (json!(iso(reset)), None), "the week has one start: none is written");
     let one = kept["pieces"].as_array().unwrap();
     assert_eq!(one.len(), 1);
     for key in ["at", "y0", "per_sec", "day"] {
@@ -181,14 +181,12 @@ fn auto_daily_keeps_its_pieces_and_writes_them_only_when_new() {
     assert_eq!(two.as_array().unwrap().len(), 2, "the day changed: a piece from now on");
     assert_eq!(two[0], kept["pieces"][0], "the first one as it was");
     near(&two[1]["day"], 2.0);
-    // a refill starts the pieces again
-    let refill = now() - HOUR;
-    c.write("state", "gate-pieces.json", json!({"week_reset": iso(reset), "start": iso(reset - 7 * DAY), "pieces": [{"at": iso(now() - 3 * HOUR), "y0": 18.0, "per_sec": 0.0001, "day": 1.0}]}));
-    c.write("state", "usage-refill.json", json!({"at": iso(refill), "week_reset": iso(reset)}));
+    // a fall leaves the pieces
+    c.write("state", "gate-pieces.json", json!({"week_reset": iso(reset), "pieces": [{"at": iso(now() - 3 * HOUR), "y0": 18.0, "per_sec": 0.0001, "day": 2.0}]}));
+    c.write("state", "usage-refill.json", json!({"week_reset": iso(reset), "falls": [{"at": iso(now() - HOUR), "before": 60.0, "after": 50.0}]}));
     ok(&c, now());
     let kept = c.read("state", "gate-pieces.json");
-    assert_eq!(kept["start"], json!(iso(refill)));
-    assert!(!kept["pieces"].as_array().unwrap().iter().any(|p| p["y0"] == json!(18.0)), "last week's piece did not carry over");
+    assert!(kept["pieces"].as_array().unwrap().iter().any(|p| p["y0"] == json!(18.0)), "the piece stays after a fall");
 }
 
 #[test]

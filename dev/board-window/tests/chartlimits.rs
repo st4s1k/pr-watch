@@ -58,7 +58,7 @@ fn calendar_dotted_line_ends_at_100_at_runs_out() {
         assert_eq!(zig.last().copied(), Some([out, 100.0]), "it ends where the week runs out");
     }
     assert_eq!(top(&u), 104.0);
-    let (sh, from) = (shape_of(&u.gate), u.series().unwrap().from);
+    let (sh, from) = (shape_of(&u.gate), 0.0);
     for key in ["pause", "go_on"] {
         let drop = if key == "pause" { 0.0 } else { 2.0 };
         let path = points(&chart["limits"][key]);

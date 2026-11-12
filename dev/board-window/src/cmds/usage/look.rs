@@ -5,10 +5,11 @@
 use super::lines::{self, calendar, Track, Walk, DAY_SECS};
 use super::logs::{load_all, Row};
 use super::pieces::{self, Piece};
-use super::series::{course, parts, runner_ids, share};
-use super::week::{iso, line_start};
+use super::falls::week_spans;
+use super::series::{across, parts, runner_ids, week_walk};
+use super::week::iso;
 use super::workday::{average, end_hour, learned, Workday, DAYS};
-use super::{World, DAY, HOUR};
+use super::{World, DAY, HOUR, WEEK};
 use crate::curve::{pause_cal, shape_of, Shape, DAY_END};
 use crate::reader::gaterule::{Gate, Mode};
 use serde_json::json;
@@ -38,12 +39,12 @@ fn shape(g: &Gate, points: f64) -> Shape {
 /// walking it forward, a wait starts where the week is over the pause line and ends where it is at or under the resume line;
 /// none in the week's last 12 h. When the wait now began; none when builds go on
 pub fn waited(w: &World, g: &Gate, rows: &[Row], used: f64, week_reset: i64, now: i64, points: f64) -> Option<i64> {
-    let start = line_start(w, week_reset, now);
+    let start = week_reset - WEEK;
     let (span, opens) = ((week_reset - start) as f64, week_reset - FREE_HOURS * HOUR);
     let (sh, drop) = (shape(g, points), points - resume_points(g, points));
     let all: Vec<&Row> = rows.iter().collect();
     let mut since = None;
-    for (at, y) in course(&all, used, start, now) {
+    for (at, y) in week_walk(&all, &week_spans(w, used, week_reset, now)) {
         let cal = (at - start) as f64 / span * 100.0; // as gate() reads it
         if at >= opens {
             since = None;
@@ -74,12 +75,12 @@ pub fn watch(w: &World, g: &Gate, rows: &[Row], used: f64, week_reset: i64, now:
     (points, if since.is_some() { points - resume_points(g, points) } else { 0.0 })
 }
 
-/// The builds' own use since the pace line starts, in % of the week, and their course
+/// The builds' own use of the week now, in %, and their course from the week's start
 fn builds_now(w: &World, rows: &[Row], used: f64, week_reset: i64, now: i64) -> (f64, Walk) {
-    let begin = line_start(w, week_reset, now);
-    let (mine, _) = parts(rows, &w.projects().to_string_lossy(), &runner_ids(w, begin));
-    let own = share(&mine, rows, used, begin, now);
-    (own, course(&mine, own, begin, now))
+    let start = week_reset - WEEK;
+    let (mine, _) = parts(rows, &w.projects().to_string_lossy(), &runner_ids(w, start));
+    let walk = across(&mine, rows, &week_spans(w, used, week_reset, now));
+    (walk.last().map_or(0.0, |p| p.1), walk)
 }
 
 /// Your average work day (% of the week) and usual end of day (hours), worked out once a day from the last 28 days' logs
@@ -114,21 +115,21 @@ pub fn top_of(mode: Mode, g: &Gate, now: i64, reset: i64, work: Option<Workday>,
 pub fn watch_builds(w: &World, g: &Gate, rows: &[Row], used: f64, week_reset: i64, now: i64) -> (f64, Track, Option<Workday>) {
     let mode = g.mode;
     let (own, walk) = builds_now(w, rows, used, week_reset, now);
-    let start = line_start(w, week_reset, now);
+    let start = week_reset - WEEK;
     let daily = mode == Mode::AutoDaily;
     let all: Vec<&Row> = rows.iter().collect();
-    let week_walk = if daily { course(&all, used, start, now) } else { vec![] };
+    let week = if daily { week_walk(&all, &week_spans(w, used, week_reset, now)) } else { vec![] };
     let work = daily.then(|| work_day(w, now));
     let mut made: Vec<Piece> = vec![];
     if let Some(k) = work {
         let file = w.state("gate-pieces.json");
-        let saved = pieces::load(w, w.json(&file).as_ref(), week_reset, start);
-        made = pieces::update(g, &saved, &walk, &week_walk, now, week_reset, k.day, k.end, &w.tz);
+        let saved = pieces::load(w, w.json(&file).as_ref(), week_reset);
+        made = pieces::update(g, &saved, &walk, &week, now, week_reset, k.day, k.end, &w.tz);
         if !pieces::same(&made, &saved) {
-            w.put(&file, &pieces::text(week_reset, start, &made, &w.tz));
+            w.put(&file, &pieces::text(week_reset, &made, &w.tz));
         }
     }
-    let line_for = if daily { pieces::line_for(&made, week_reset, &w.tz) } else { lines::line_maker(mode, g, &walk, start, week_reset, &week_walk, None, DAY_END, &w.tz) };
+    let line_for = if daily { pieces::line_for(&made, week_reset, &w.tz) } else { lines::line_maker(mode, g, &walk, start, week_reset, &week, None, DAY_END, &w.tz) };
     hold(w, Some(week_reset), lines::waited(&walk, &*line_for, builds_opens(mode, week_reset)));
     (own, line_for(now), work)
 }
@@ -143,11 +144,11 @@ pub struct Pause {
     pub opens: i64,
 }
 
-/// What the gate does now. The pace line runs from the week's start (or a refill) to its reset, 0 to 100 %; the pause line
+/// What the gate does now. The pace line runs from the week's start to its reset, 0 to 100 %; the pause line
 /// is curve.rs's, from 0, turning into the calendar plus `points`, less `drop` while waiting for the resume line. A build waits
 /// while the week used plus `need` (what the builds running still spend and its own cost, in %) is over that line
-pub fn gate(w: &World, g: &Gate, used: f64, week_reset: i64, now: i64, points: f64, drop: f64, need: f64) -> Pause {
-    let start = line_start(w, week_reset, now);
+pub fn gate(g: &Gate, used: f64, week_reset: i64, now: i64, points: f64, drop: f64, need: f64) -> Pause {
+    let start = week_reset - WEEK;
     let span = week_reset - start;
     let cal = (now - start) as f64 / span as f64 * 100.0;
     let (opens, sh) = (week_reset - FREE_HOURS * HOUR, shape(g, points));
@@ -197,7 +198,7 @@ pub fn side(used: f64, cal: f64) -> String {
 /// The week's use against the pace line, then the gate's times (words.ts pace()). `drop`: how far the pause line is dropped
 /// while waiting for the resume line (calendar mode); `builds`: the builds' own use against their line
 pub fn pace_fields(w: &World, g: &Gate, used: f64, week_reset: i64, now: i64, points: f64, builds: Option<&Builds>, drop: f64) -> Pace {
-    let gt = gate(w, g, used, week_reset, now, points, drop, 0.0);
+    let gt = gate(g, used, week_reset, now, points, drop, 0.0);
     let mut p = Pace { calendar: r1(gt.calendar), pace: side(used, gt.calendar), back: gt.back, opens: Some(gt.opens), free: gt.free, ..Pace::default() };
     let Some(b) = builds else { return p };
     let autos = is_auto(b.mode);

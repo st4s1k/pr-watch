@@ -4,9 +4,9 @@
 use super::figures::{figures_of, Figures};
 use super::logs::{load_all, sum, Row};
 use super::look::said;
-use super::series::{parts, runner_ids, share};
+use super::falls::week_spans;
+use super::series::{across, parts, runner_ids};
 use super::sessions;
-use super::week::line_start;
 use super::{World, WEEK};
 use crate::reader::gaterule::{Gate, Mode};
 use std::collections::BTreeMap;
@@ -53,9 +53,6 @@ pub fn second(f: &Figures, g: &Gate) -> String {
     let plan = if f.plan.is_empty() { String::new() } else { format!("{} · ", f.plan) };
     let mut s = format!("  {plan}{}{}{:.0} % of the week (resets {}), ", window_part(f), if f.estimated { "≈ " } else { "" }, f.week, f.week_resets);
     s += &format!("{:.0} % a day left to spend; calendar {:.1} %, {}", f.left_a_day.unwrap_or_default(), f.calendar.unwrap_or_default(), f.pace);
-    if !f.refill.is_empty() {
-        s += &format!(" since the refill of {}", f.refill);
-    }
     s += &builds_part(f, g);
     if !f.back.is_empty() {
         s += &format!(", on pace again about {}", f.back);
@@ -106,13 +103,15 @@ pub fn report(w: &World, now: i64) -> String {
     out.push("biggest this week:".into());
     out.extend(sessions::lines(w, &rows, 8));
     if let Ok((_, used, week_reset)) = figures {
-        let begin = line_start(w, week_reset, now);
+        let begin = week_reset - WEEK;
+        let spans = week_spans(w, used, week_reset, now);
+        let ends = |part: &[&Row]| across(part, &rows, &spans).last().map_or(0.0, |p| p.1); // a part's share of the week now
         let (mine, theirs) = parts(&rows, &w.projects().to_string_lossy(), &runner_ids(w, begin));
         out.push(format!(
             "builds {:.1} % of the week since {} (the runners' own sessions) · PR Watch {:.1} %",
-            share(&mine, &rows, used, begin, now),
+            ends(&mine),
             said(w, begin, "%a %H:%M"),
-            share(&theirs, &rows, used, begin, now)
+            ends(&theirs)
         ));
     }
     out.join("\n")
@@ -132,7 +131,6 @@ mod tests {
             calendar: Some(50.0),
             pace: "8.7 % to spare".into(),
             opens: "Sun 20:00".into(),
-            refill: "Wed 10:00".into(),
             left_a_day: Some(12.0),
             ..Figures::default()
         }
@@ -144,10 +142,10 @@ mod tests {
         assert_eq!(
             second(&live(), &g),
             "  37 % of this 5 h window (resets 16:00) · 41 % of the week (resets Mon 02 07:00), 12 % a day left to spend; \
-             calendar 50.0 %, 8.7 % to spare since the refill of Wed 10:00, no pause from Sun 20:00, \
+             calendar 50.0 %, 8.7 % to spare, no pause from Sun 20:00, \
              41.3 % with this Mac's use since it reached 41 % (live, from Anthropic)"
         );
-        let anchored = Figures { estimated: true, window: None, read_at: "Tue 10:00".into(), week_used: None, refill: String::new(), ..live() };
+        let anchored = Figures { estimated: true, window: None, read_at: "Tue 10:00".into(), week_used: None, ..live() };
         assert_eq!(
             second(&anchored, &g),
             "  the 5 h window of the last reading has ended · ≈ 41 % of the week (resets Mon 02 07:00), 12 % a day left to spend; \

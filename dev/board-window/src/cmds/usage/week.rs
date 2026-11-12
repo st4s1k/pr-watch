@@ -1,7 +1,8 @@
 // The week's figure (twin of usage/reading.ts and tenths.ts): the live numbers /usage shows (from Anthropic, kept 5 min
 // in usage-live.json), else the last real reading plus what was used since (usage-anchor.json), else the calibration's
-// estimate (usage-calibration.json); a refill's moment (state/usage-refill.json), where the pace line starts again; the
-// live week's tenths. Times are written as the node run reads them: ISO with the zone +00:00.
+// estimate (usage-calibration.json), less the points this week's falls gave back (falls.rs); the live week's tenths.
+// Times are written as the node run reads them: ISO with the zone +00:00.
+use super::falls::Falls;
 use super::logs::{sum, Row};
 use super::{World, HOUR, MINUTE, WEEK};
 use jiff::Timestamp;
@@ -71,20 +72,10 @@ fn rise(w: &World, last: &Value, reading: &Map<String, Value>, now: i64) -> Valu
         return last.get("rose").cloned().unwrap_or(Value::Null);
     }
     if week < was {
-        return Value::Null; // a new week, a refill, a dip
+        return Value::Null; // a new week, a fall, a dip
     }
     let up = if (0..=NEAR).contains(&(now - before)) { before + (now - before) / 2 } else { now };
     json!({"at": iso(up), "to": week as i64}) // a whole number, as the node run writes it
-}
-
-/// A refill (the plan's Full reset): the week's % fell to under half of the `last` real reading's (more than a point),
-/// with the same reset time. Its moment goes to state/usage-refill.json, and the pace line starts again from it
-fn note_refill(w: &World, reading: &Map<String, Value>, last: &Value, now: i64) {
-    let (Some(week), Some(was)) = (reading.get("week").and_then(Value::as_f64), last["week"].as_f64()) else { return };
-    let at = |v: &Value| v["week_reset"].as_str().and_then(|t| w.moment(t));
-    if same_reset(reading.get("week_reset").and_then(|r| r.as_str()).and_then(|t| w.moment(t)), at(last)) && week < (was / 2.0).min(was - 1.0) {
-        w.put(&w.state("usage-refill.json"), &json!({"at": iso(now), "week_reset": reading["week_reset"]}));
-    }
 }
 
 /// The real numbers /usage shows, kept 5 min in usage-live.json (the numbers only, never the token); none when they
@@ -100,7 +91,7 @@ pub fn live(w: &World, now: i64) -> Option<Real> {
     let mut kept = fetched(w)?;
     kept.insert("at".into(), json!(iso(now)));
     let last = w.json(&w.usage("usage-anchor.json")).unwrap_or(Value::Null);
-    note_refill(w, &kept, &last, now); // before the anchor moves on: both compare with it
+    Falls::note(w, &kept, &last, now); // before the anchor moves on: both compare with it
     let rose = rise(w, &last, &kept, now);
     kept.insert("rose".into(), rose);
     let kept = Value::Object(kept);
@@ -140,16 +131,6 @@ fn live_week(w: &World, real: &Real, now: i64, rows: &[Row]) -> f64 {
     }
     let Some(per_pct) = w.json(&w.usage("usage-calibration.json")).as_ref().and_then(per_pct) else { return real.week };
     with_tenths(w, &real.raw, rows, now, Some(per_pct))
-}
-
-/// Where the pace line starts: a refill in this week (state/usage-refill.json, read each time), else the week's start
-pub fn line_start(w: &World, week_reset: i64, now: i64) -> i64 {
-    let refill = w.json(&w.state("usage-refill.json")).unwrap_or(Value::Null);
-    let (at, reset) = (refill["at"].as_str().and_then(|t| w.moment(t)), refill["week_reset"].as_str().and_then(|t| w.moment(t)));
-    match at {
-        Some(at) if same_reset(reset, Some(week_reset)) && at <= now && now < week_reset => at,
-        _ => week_reset - WEEK,
-    }
 }
 
 /// A reading of the last real numbers plus what was used since: the week and its reset, the 5 h window (its % now and
@@ -238,7 +219,7 @@ fn plan_of(w: &World) -> (Option<String>, bool) {
 }
 
 /// The week now: live with its tenths, else the last reading plus what was used since, else the calibration's estimate
-/// (after a refill, what was used since it); none with no calibration. `rows`: the last 7 days' replies (enough: the week
+/// (less the points the week's falls gave back); none with no calibration. `rows`: the last 7 days' replies (enough: the week
 /// and its last reading are within them)
 pub fn reading(w: &World, now: i64, rows: &[Row]) -> Option<Reading> {
     let live = live(w, now);
@@ -254,8 +235,8 @@ pub fn reading(w: &World, now: i64, rows: &[Row]) -> Option<Reading> {
         return Some(Reading { used: kept.week, week: kept.week, week_reset: kept.week_reset, window, window_reset, source: Source::Anchor, read_at: Some(kept.at), plan, no_window });
     }
     let week_reset = week_reset_now(w, &cal, now)?;
-    let since = line_start(w, week_reset, now);
-    let used = sum(rows, |r| r.at >= since) / per_pct(&cal)?;
+    let back = Falls::read(w, week_reset).back();
+    let used = (sum(rows, |r| r.at >= week_reset - WEEK) / per_pct(&cal)? - back).max(0.0);
     let window_pct = |start: i64| cal["window_per_pct"].as_f64().map(|per| sum(rows, |r| r.at >= start) / per);
     let (window, window_reset) = match window_now(w, rows, &cal, now) {
         Some((start, end)) if window_pct(start).is_some() => (window_pct(start), Some(end)),

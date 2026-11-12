@@ -122,7 +122,7 @@ fn builds_words(w: &World, g: &Gate, rows: &[super::logs::Row], (used, reset): (
 fn calendar_words(w: &World, g: &Gate, rows: &[super::logs::Row], (used, reset): (f64, i64), now: i64, points: f64, need: (f64, f64), over: &Path) -> Option<String> {
     let (_, drop) = look::watch(w, g, rows, used, reset, now, points); // the resume line while builds wait
     let (cost, running) = if g.resume { (0.0, 0.0) } else { need }; // the resume line on: the two lines alone, no cost counted
-    let gt = look::gate(w, g, used, reset, now, points, drop, cost + running);
+    let gt = look::gate(g, used, reset, now, points, drop, cost + running);
     if !gt.waits {
         return None;
     }

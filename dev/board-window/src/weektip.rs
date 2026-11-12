@@ -1,6 +1,7 @@
 // What the pointer on the week chart shows: on a day the chart offers, that day's use against what the week allowed
 // it and who used how much (the terminal board's day box; the maintainer, 2026-10-29: "there's no hover on day to view
-// usage split by who used what"), and that a click opens it; then the hour under the pointer, each line's value.
+// usage split by who used what"), and that a click opens it; then the hour under the pointer, each line's value, and a
+// reset of the week near it.
 use crate::read::{num, point, points};
 use crate::reader::usage::Usage;
 use crate::theme::{
@@ -43,6 +44,7 @@ pub fn hover(ui: &mut Ui, u: &Usage, x: f64, day: Option<&Value>) {
                 ("Your sessions", format!("{yours:.1} %"), SESSIONS),
                 ("PR Watch", format!("{:.1} %", y("prwatch")), PRWATCH),
             ];
+            rows.extend(reset_row(u, x).map(|levels| ("Reset", levels, TEXT2)));
             rows.extend(limit_rows(u, x));
             for (name, value, colour) in rows {
                 ui.label(RichText::new(name).font(regular(SMALL)).color(colour));
@@ -57,6 +59,13 @@ pub fn hover(ui: &mut Ui, u: &Usage, x: f64, day: Option<&Value>) {
                 .color(TEXT3),
         );
     }
+}
+
+/// The reset within 1 % of the week of `x`: the week's level before and after it, "80 % to 32 %"; "≈ " first when the
+/// levels are worked out from the logs, not read
+fn reset_row(u: &Usage, x: f64) -> Option<String> {
+    let fall = u.series()?.falls.iter().find(|f| (f.x - x).abs() < 1.0)?;
+    Some(format!("{}{:.0} % to {:.0} %", if fall.estimate { "≈ " } else { "" }, fall.before, fall.after))
 }
 
 /// The mode's limits at `x`, one row each: the line's height with the setting it comes from, and the moments the quiet

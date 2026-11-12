@@ -44,20 +44,35 @@ fn the_series_every_15_minutes_ends_at_the_week() {
     let end = last(points);
     near(end.0, 50.0);
     near(end.1, 40.0); // now: the week's 40 %
-    near(got["from"].as_f64().unwrap(), 0.0);
     near(got["opens"].as_f64().unwrap(), x(156.0));
     let start = reset - 7 * DAY;
     let days: Vec<String> = (0..7).map(|d| Timestamp::from_millisecond(start + d * DAY).unwrap().to_zoned(tz()).strftime("%a").to_string()).collect();
     assert_eq!(got["days"], json!(days));
     assert_eq!((days[0].as_str(), days[6].as_str()), ("Sun", "Sat"));
     assert_eq!(got["start"].as_str().unwrap().parse::<Timestamp>().unwrap().as_millisecond(), start, "the Day view's hours count from it");
-    c.write("state", "usage-refill.json", json!({"at": iso(now() - DAY), "week_reset": iso(reset)}));
+}
+
+#[test]
+fn a_fall_inside_the_week_keeps_the_monday_start_and_shows_the_fall() {
+    let c = Case::new("fall");
+    let reset = now() + 7 * DAY / 2; // the week started 84 h ago
+    c.runner("b1", now() - 3 * DAY, "build");
+    c.log("x", "s", &[(now() - 2 * DAY, 80000.0), (now() - 3 * HOUR / 2, 300000.0)]);
+    c.log("-Users-x-pr-watch", "b1", &[(now() - 2 * DAY, 20000.0), (now() - HOUR, 50000.0)]);
+    c.reading(40.0, reset, Value::Null);
+    c.write("state", "usage-refill.json", json!({"week_reset": iso(reset), "falls": [{"at": iso(now() - DAY), "before": 25.0, "after": 5.0}]}));
     let got = c.series();
-    near(got["from"].as_f64().unwrap(), x(60.0)); // after a refill: from it, the replies since
-    let (first, end) = (&got["points"][0], last(&got["points"]));
-    near(first[0].as_f64().unwrap(), x(60.0));
-    near(first[1].as_f64().unwrap(), 0.0);
-    near(end.1, 40.0);
+    let ys = |course: &Value, x: f64| -> Vec<f64> { course.as_array().unwrap().iter().filter(|p| (p[0].as_f64().unwrap() - x).abs() < 1e-9).map(|p| p[1].as_f64().unwrap()).collect() };
+    let points = &got["points"];
+    assert_eq!(points[0], json!([0.0, 0.0]), "the line starts at the week's start");
+    near(at(points, x(36.0)), 25.0); // the real climb before the fall
+    assert_eq!(ys(points, x(60.0)), vec![25.0, 5.0], "the fall: straight down");
+    assert_eq!(last(points), (50.0, 40.0)); // now: the week's 40 %
+    assert!(got.get("from").is_none(), "no other start of the line");
+    assert_eq!(got["falls"], json!([{"x": x(60.0), "before": 25.0, "after": 5.0, "estimate": false}]));
+    // the builds: a fifth of the 25 before, the same share of the 5 left, then a seventh of the 35 after
+    assert_eq!(ys(&got["builds"], x(60.0)), vec![5.0, 1.0]);
+    assert_eq!(last(&got["builds"]), (50.0, 6.0));
 }
 
 #[test]
@@ -115,7 +130,7 @@ fn the_live_week_gets_its_tenths() {
 }
 
 #[test]
-fn a_stale_reading_is_fetched_kept_and_a_refill_noted() {
+fn a_stale_reading_is_fetched_kept_and_a_fall_noted() {
     let c = Case::new("fetched");
     let reset = now() + 3 * DAY;
     let says = move |week: f64| move || Ok(json!({"five_hour": {"utilization": 1.0, "resets_at": iso(now())}, "seven_day": {"utilization": week, "resets_at": iso(reset)}}));
@@ -126,13 +141,24 @@ fn a_stale_reading_is_fetched_kept_and_a_refill_noted() {
     assert_eq!(c.read("usage", "usage-live.json")["rose"], rose);
     assert_eq!(c.read("usage", "usage-anchor.json")["rose"], rose);
     assert_eq!(c.read("usage", "usage-live.json")["at"], json!(iso(now())));
-    assert!(!c.at("state", "usage-refill.json").exists(), "37 after 36 is no refill");
+    assert!(!c.at("state", "usage-refill.json").exists(), "37 after 36 is no fall");
     fs::remove_file(c.at("usage", "usage-live.json")).unwrap();
     c.write("usage", "usage-anchor.json", anchor(80.0, 10 * MIN));
-    near(last(&c.series_with(says(30.0))["points"]).1, 30.0); // under half of 80: a refill
-    let refill = c.read("state", "usage-refill.json");
-    assert_eq!((&refill["at"], &refill["week_reset"]), (&json!(iso(now())), &json!(iso(reset))));
+    near(last(&c.series_with(says(30.0))["points"]).1, 30.0); // down from 80, the same reset: a fall
+    let kept = c.read("state", "usage-refill.json");
+    assert_eq!(kept, json!({"week_reset": iso(reset), "falls": [{"at": iso(now()), "before": 80.0, "after": 30.0}]}));
     assert_eq!(c.read("usage", "usage-anchor.json")["week"], json!(30.0));
+    let again = |was: f64, week: f64| {
+        fs::remove_file(c.at("usage", "usage-live.json")).unwrap();
+        c.write("usage", "usage-anchor.json", anchor(was, 10 * MIN));
+        c.series_with(says(week));
+        c.read("state", "usage-refill.json")["falls"].clone()
+    };
+    let two = again(60.0, 50.0);
+    assert_eq!(two.as_array().unwrap().len(), 2, "a second fall in the week is added");
+    assert_eq!((&two[0]["before"], &two[1]["before"], &two[1]["after"]), (&json!(80.0), &json!(60.0), &json!(50.0)));
+    assert_eq!(again(60.0, 50.0).as_array().unwrap().len(), 2, "the same fall seen by another run at once is kept once");
+    assert_eq!(again(37.0, 36.0).as_array().unwrap().len(), 2, "one point down is no fall");
 }
 
 #[test]
@@ -176,6 +202,11 @@ fn a_week_past_100_draws_the_extra_line() {
     assert!((top - 123.2).abs() < 0.02);
     near(end.0, 50.0);
     near(got["extra"][0][1].as_f64().unwrap(), 100.0);
+    // after a fall the units before 100 % stand for more points: the 100 and the 20 given back
+    c.write("state", "usage-refill.json", json!({"week_reset": iso(reset), "falls": [{"at": iso(now() - 3 * DAY), "before": 30.0, "after": 10.0}]}));
+    let end = last(&c.series()["extra"]);
+    assert!((end.1 - 114.4).abs() < 0.01, "extra ends at {}", end.1);
+    fs::remove_file(c.at("state", "usage-refill.json")).unwrap();
     c.reading(100.0, reset, Value::Null); // no moment of 100 % known: no extra line
     assert!(c.series().get("extra").is_none());
 }

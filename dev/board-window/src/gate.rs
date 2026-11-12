@@ -93,17 +93,12 @@ fn next_day(start: i64, reset: i64, tz: &TimeZone) -> Option<i64> {
     clock::day_start(start + 36 * 3600 * 1000, reset, tz)
 }
 
-/// The builds' line: the budget's, from [where the pace line starts, 0] up to the budget at the reset; auto's curve; the
-/// rate's, from [where the pace line starts, its start %] up by the rate over a day; auto (daily)'s: the last piece the gate
+/// The builds' line: the budget's, from [the week's start, 0] up to the budget at the reset; auto's curve; the
+/// rate's, from [the week's start, its start %] up by the rate over a day; auto (daily)'s: the last piece the gate
 /// kept, else the rate the read says; none in the other choices, and a day's line with no pace line read
 pub fn own_line(u: &Usage, tz: &TimeZone) -> Option<OwnLine> {
     let pace = pace_ms(u, tz);
     let mode = u.gate.mode;
-    let from = u
-        .series()
-        .map(|s| s.from)
-        .or_else(|| week_x(&pace, pace.as_ref()?.from))
-        .unwrap_or(0.0);
     let line = |x0, y0, slope, end| OwnLine {
         x0,
         y0,
@@ -112,18 +107,18 @@ pub fn own_line(u: &Usage, tz: &TimeZone) -> Option<OwnLine> {
         curve: None,
     };
     if let Some(budget) = u.budget() {
-        return Some(line(from, 0.0, budget / (100.0 - from), None));
+        return Some(line(0.0, 0.0, budget / 100.0, None));
     }
     if mode == Mode::Rate {
-        return Some(line(from, u.gate.rate_start, u.gate.rate * 7.0 / 100.0, None));
+        return Some(line(0.0, u.gate.rate_start, u.gate.rate * 7.0 / 100.0, None));
     }
     if mode == Mode::Auto {
         let shape = shape_of(&u.gate);
         let free = pace.as_ref().and_then(|p| free_x(&shape, p.to, tz));
-        let curve = Curve { shape, from, free };
+        let curve = Curve { shape, from: 0.0, free };
         return Some(OwnLine {
             curve: Some(curve),
-            ..line(from, 0.0, 0.0, None)
+            ..line(0.0, 0.0, 0.0, None)
         });
     }
     let reset = pace.as_ref()?.to;

@@ -1,5 +1,5 @@
 // The Usage the window reads from real files in a temp tools folder (the read in Rust, part 12): the usage line slow.rs keeps,
-// gate.json, gate-held.json, the calibration, the refill, the learned work day, auto (daily)'s pieces and the week hour by
+// gate.json, gate-held.json, the calibration, the learned work day, auto (daily)'s pieces and the week hour by
 // hour. What it cannot read is a reason in red and counted in the header, never 0.
 mod common;
 use prw_dev::cmds::usage::figures::Figures;
@@ -195,16 +195,14 @@ fn the_calibration_gives_units_and_the_pace_line() {
 }
 
 #[test]
-fn a_refill_moves_the_pace_line_start() {
+fn a_refill_file_never_moves_the_pace_line_start() {
     let t = Tools::new("refill");
     calibrated(&t);
     let from = |t: &Tools| read(t).pace_line.unwrap().from;
     t.file("state/usage-refill.json", r#"{"at": "2026-10-28T10:00:00", "week_reset": "2026-11-02T07:30:00"}"#);
-    assert_eq!(from(&t), "2026-10-28T10:00:00", "a refill in this week, the reset give or take its seconds");
-    t.file("state/usage-refill.json", r#"{"at": "2026-10-28T10:00:00", "week_reset": "2026-11-09T07:00:00"}"#);
-    assert_eq!(from(&t), "2026-10-26T07:00:00", "another week's refill");
-    t.file("state/usage-refill.json", r#"{"at": "2026-10-30T10:00:00", "week_reset": "2026-11-02T07:00:00"}"#);
-    assert_eq!(from(&t), "2026-10-26T07:00:00", "a refill that has not happened yet");
+    assert_eq!(from(&t), "2026-10-26T07:00:00", "the old form, a refill in this week");
+    t.file("state/usage-refill.json", r#"{"week_reset": "2026-11-02T07:00:00", "falls": [{"at": "2026-10-28T10:00:00", "before": 80.0, "after": 32.0}]}"#);
+    assert_eq!(from(&t), "2026-10-26T07:00:00", "a fall in this week");
 }
 
 #[test]
@@ -224,7 +222,7 @@ fn pieces_of_another_week_are_not_used() {
     file("2026-11-09T07:00:00", "2026-10-26T07:00:00");
     assert!(read(&t).pieces.is_empty(), "another week");
     file("2026-11-02T07:00:00", "2026-10-28T10:00:00");
-    assert!(read(&t).pieces.is_empty(), "another start of the line: a refill began it again");
+    assert_eq!(read(&t).pieces.len(), 1, "the start an older file names is not read");
     file("2026-11-02T07:00:00", "2026-10-26T07:00:00");
     gate(&t, r#"{"mode": "auto"}"#);
     assert!(read(&t).pieces.is_empty(), "only auto (daily) keeps pieces");
@@ -259,19 +257,19 @@ fn the_share_kept_comes_from_the_mode_the_work_days_left_and_the_learned_day() {
 #[test]
 fn a_series_with_6_day_names_is_red() {
     let t = Tools::new("series");
-    let series = |days: Value| json!({"points": [[0, 0], [1, 2]], "from": 0, "opens": 92.86, "days": days, "start": "2026-10-26T05:00:00+00:00", "builds": [[0, 0]], "prwatch": 3});
+    let series = |days: Value| json!({"points": [[0, 0], [1, 2]], "opens": 92.86, "falls": [{"x": 30, "before": 80, "after": 32, "estimate": true}], "days": days, "start": "2026-10-26T05:00:00+00:00", "builds": [[0, 0]], "prwatch": 3});
     let week = json!(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
     assert_eq!(read(&t).series, Ok(None), "not there: not an error");
     t.file("state/.progress-series", &series(week.clone()).to_string());
     let u = read(&t);
     let s = u.series().expect("a good series");
-    assert_eq!((s.points.len(), s.from, s.opens, s.days.len(), s.builds.len(), s.prwatch.len()), (2, 0.0, 92.86, 7, 1, 0), "PR Watch's use as one number (an older usage) is none");
+    assert_eq!((s.points.len(), s.falls.len(), s.opens, s.days.len(), s.builds.len(), s.prwatch.len()), (2, 1, 92.86, 7, 1, 0), "PR Watch's use as one number (an older usage) is none");
     assert!(u.unread().iter().all(|l| !l.contains("series")));
     t.file("state/.progress-series", &series(json!(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])).to_string());
     let u = read(&t);
     assert_eq!(u.series, Err("state/.progress-series: 6 day names, not 7".to_string()));
     assert!(u.unread().contains(&"Usage: state/.progress-series: 6 day names, not 7".to_string()), "{:?}", u.unread());
-    for (text, why) in [("{ not json", "is not JSON"), (r#"{"points": [], "from": 0, "opens": 1, "days": []}"#, "no points"), (r#"{"points": [[0,0]], "from": "x", "opens": 1}"#, "from is not a number")] {
+    for (text, why) in [("{ not json", "is not JSON"), (r#"{"points": [], "opens": 1, "days": []}"#, "no points"), (r#"{"points": [[0,0]], "opens": "x"}"#, "opens is not a number")] {
         t.file("state/.progress-series", text);
         let err = read(&t).series.unwrap_err();
         assert!(err.contains(why), "{text}: {err}");

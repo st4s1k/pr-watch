@@ -59,7 +59,7 @@ fn day_number(start: i64, x: f64, tz: &TimeZone) -> Option<i64> {
 }
 
 /// The days the week chart offers: the week's first to the one that holds now (a day after now is not offered); none
-/// that ended before `first` (where the used course starts: after a refill)
+/// that ended before `first` (where the used course starts)
 fn days_offered(start: i64, now_x: f64, first: f64, tz: &TimeZone) -> Vec<DayAt> {
     let n = day_number(start, now_x, tz).unwrap_or(-1);
     (0..=n)
@@ -86,13 +86,13 @@ fn lower(by: f64) -> impl Fn(&At) -> At {
     move |p| [p[0], p[1] - by]
 }
 
-/// The builds' line and use within the day, from where the pace line starts, lowered by their use at the day's first
+/// The builds' line and use within the day, from the week's start on, lowered by their use at the day's first
 /// hour; none outside the modes with a line of their own
 fn builds_in(w: &Week, from: f64, to: f64, today: bool) -> Value {
     let Some(plan) = &w.plan else {
         return Value::Null;
     };
-    let a = from.max(w.s.from);
+    let a = from.max(0.0);
     if a >= to {
         return Value::Null;
     }
@@ -161,8 +161,7 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
         .zip(met)
         .filter(|(_, m)| *m <= to)
         .and_then(|(z, m)| z.path.iter().find(|p| p[0] == m).copied());
-    let s_from = w.s.from;
-    let a = from.max(s_from); // the day, from where the pace line starts
+    let a = from.max(0.0); // the day, from the week's start on
     let zig = if today {
         up_to(&z.map_or_else(|| vec![now], |z| z.path.clone()), to)
     } else {
@@ -196,8 +195,8 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
     });
     Some(json!({
         "today": today, "from": from, "to": to, "start": first, "high": high, "base": base, "used": used_down,
-        "calendar": [down(&[a, cal_at(s_from, a)]), down(&[to, cal_at(s_from, to)])],
-        "calendar_up": calendar_up(s_from, a, to, base),
+        "calendar": [down(&[a, cal_at(0.0, a)]), down(&[to, cal_at(0.0, to)])],
+        "calendar_up": calendar_up(0.0, a, to, base),
         "cross": cross, "zig": zig, "room": here.cloned().unwrap_or(Value::Null), "ring": ring, "keep": keep,
         "pause": line_in(w, "pause", a, to, base), "go_on": line_in(w, "go_on", a, to, base),
         "builds": builds_in(w, from, to, today), "who": day_who(w.s, from, to),

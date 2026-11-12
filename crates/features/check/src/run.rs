@@ -119,6 +119,8 @@ pub fn once(
         auto_merge: settings::auto_merge(state_dir),
     };
     oldrows::fold_all(&mut ctx, &repos)?;
+    // beside the old-rows fold: the park a refused claim left on a ticket's step
+    prw_tickets::ticket::Ticket::unpark_claimed(ctx.conn)?;
     let github = if repos.is_empty() {
         None
     } else {

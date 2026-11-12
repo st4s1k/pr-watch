@@ -2,9 +2,10 @@
 //! ticket to move, they do not build the door's call. A ticket with no step yet has no row; its first move makes one.
 use std::collections::HashMap;
 
-use prw_core::door::{self, Advance, Kept, Machine, Moved};
+use prw_core::door::{self, Advance, Kept, Machine, Moved, Refused};
 use prw_core::store::Connection;
 use prw_core::table::{Owner, Registry, Who};
+use prw_core::wire::Failure;
 use prw_sessions::record::{self, Record};
 use serde_json::Value;
 
@@ -57,6 +58,16 @@ impl Ticket {
             .map(|key| (key.to_string(), Ticket::of(conn, key)))
             .filter(|(_, ticket)| ticket.has_step())
             .collect()
+    }
+
+    /// The repair of every step a refused claim parked, from before a claim asked the step table first: no step
+    /// after Done clears that park.
+    pub fn unpark_claimed(conn: &mut Connection) -> Result<usize, Failure> {
+        let claimed = Refused {
+            tbl: TABLE,
+            event: StepEvent::Claimed.as_str(),
+        };
+        claimed.unpark(conn)
     }
 
     /// The ticket keys (a subtask's too) a plan or build session is alive on.
@@ -161,6 +172,13 @@ impl Ticket {
             crate::mirror::built(conn, self.key(), who, now);
         }
         Ok(moved)
+    }
+
+    /// True when the step table has a row for `event` by `who` from this ticket's step: the door would not refuse it
+    /// as no next step.
+    pub fn takes(&self, reg: &Registry, event: StepEvent, who: Who) -> bool {
+        reg.table(TABLE)
+            .is_some_and(|table| table.row(self.kept_state(), event.as_str(), who).is_some())
     }
 
     /// `event` on this ticket's step by `who`, the job of the state it leads to named for the door.

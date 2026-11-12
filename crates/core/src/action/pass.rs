@@ -1,7 +1,7 @@
 //! The words of a review session, `prw review <word> ...`, typed. Each is parsed once, by `Action::parse`. A call in
-//! a shape no word of a pass takes parses into its own line (`Parsed`).
+//! a shape no word of a pass takes parses into its own line (`Parsed`), and so does a word of the pass's plan.
 use super::{not_how, Parsed, Rest, Word};
-use crate::wire::usage;
+use crate::wire::{usage, Failure};
 
 /// A word of a review session.
 #[derive(Debug, PartialEq, Eq)]
@@ -31,11 +31,9 @@ pub enum PassMove<'a> {
     Claim,
     StartPass,
     Heartbeat,
-    /// `ask`, `answer`, `searched` or `limit`: a word of the pass's plan, with its own arguments.
-    Plan {
-        word: &'a str,
-        more: Rest<'a>,
-    },
+    /// `ask`, `answer`, `searched` or `limit`: a word of the pass's plan. A wrong shape is said after the plan is
+    /// read, so it is parsed apart.
+    Plan(Parsed<PlanWord<'a>>),
     Threads,
     Hide(&'a str),
     Post(&'a str),
@@ -53,6 +51,35 @@ pub enum PassMove<'a> {
     ChecksStart,
     ChecksEnd,
     Finish,
+}
+
+/// A word of the pass's plan: what the review checked.
+#[derive(Debug, PartialEq, Eq)]
+pub enum PlanWord<'a> {
+    Ask {
+        source: &'a str,
+        question: &'a str,
+    },
+    /// `answer <n> yes|no <answer> [<comment link>]`: question `n`, counted from 1.
+    Answer {
+        n: usize,
+        ok: bool,
+        words: &'a str,
+        link: Option<&'a str>,
+    },
+    /// `searched <files> <lines> <found> [<earlier comments, one line>]`.
+    Searched {
+        files: usize,
+        lines: usize,
+        found: usize,
+        earlier: Option<&'a str>,
+    },
+    Limit(&'a str),
+}
+
+impl PlanWord<'_> {
+    /// How the plan's words are written. Its owner ends its own line with it too, for a question that is not there.
+    pub const USAGE: &'static str = "prw review ask <repo> <pr> <source> <question>, answer <repo> <pr> <n> yes|no <answer> [<comment link>], searched <repo> <pr> <files> <lines> <found> [<earlier comments, one line>], limit <repo> <pr> <what was not checked>";
 }
 
 const USAGE: &str = "prw review <claim|start-pass|heartbeat|ask|answer|searched|limit|threads|resolve|hide|post|end-pass|release|status|self-start|self-end|settle|conflict-start|conflict-end|checks-start|checks-end> <repo> <pr> ..., prw review tidy";
@@ -78,7 +105,7 @@ fn step<'a>(word: &'a str, more: Rest<'a>) -> Parsed<PassMove<'a>> {
         ("claim", []) => PassMove::Claim,
         ("start-pass", []) => PassMove::StartPass,
         ("heartbeat", []) => PassMove::Heartbeat,
-        ("ask" | "answer" | "searched" | "limit", more) => PassMove::Plan { word, more },
+        ("ask" | "answer" | "searched" | "limit", more) => PassMove::Plan(plan(word, more)),
         ("threads", []) => PassMove::Threads,
         ("hide", [review]) => PassMove::Hide(review),
         ("post", [file]) => PassMove::Post(file),
@@ -96,12 +123,49 @@ fn step<'a>(word: &'a str, more: Rest<'a>) -> Parsed<PassMove<'a>> {
         ("checks-start", []) => PassMove::ChecksStart,
         ("checks-end", []) => PassMove::ChecksEnd,
         ("finish", []) => PassMove::Finish,
-        _ => {
-            return Err(usage(format!(
-                "that is not how prw review {word} is written: {USAGE}"
-            )))
-        }
+        _ => return Err(not_how_said(word, USAGE)),
     })
+}
+
+/// The line of the review word `word` in a shape it does not take, with `how` its words are written.
+fn not_how_said(word: &str, how: &str) -> Failure {
+    usage(format!(
+        "that is not how prw review {word} is written: {how}"
+    ))
+}
+
+/// A word of the pass's plan, with the words after `<repo> <pr>`.
+fn plan<'a>(word: &'a str, more: Rest<'a>) -> Parsed<PlanWord<'a>> {
+    Ok(match (word, more) {
+        ("ask", [source, question]) => PlanWord::Ask { source, question },
+        ("answer", [n, ok @ ("yes" | "no"), words, link @ ..]) if link.len() <= 1 => {
+            PlanWord::Answer {
+                n: number(n)?,
+                ok: *ok == "yes",
+                words,
+                link: link.first().copied(),
+            }
+        }
+        ("searched", [files, lines, found, earlier @ ..])
+            if earlier.len() <= 1 && !earlier.iter().any(|one| number(one).is_ok()) =>
+        {
+            PlanWord::Searched {
+                files: number(files)?,
+                lines: number(lines)?,
+                found: number(found)?,
+                earlier: earlier.first().copied(),
+            }
+        }
+        ("limit", [words]) => PlanWord::Limit(words),
+        _ => return Err(not_how_said(word, PlanWord::USAGE)),
+    })
+}
+
+/// A count or a question's number, as the plan's words say it.
+fn number(text: &str) -> Parsed<usize> {
+    text.trim()
+        .parse()
+        .map_err(|_| usage(format!("{text} is not a number: {}", PlanWord::USAGE)))
 }
 
 #[cfg(test)]
@@ -139,11 +203,8 @@ mod tests {
             on_pr(Ok(PassMove::Post("review.json")))
         );
         assert_eq!(
-            parse(&["limit", "orders", "7"]),
-            on_pr(Ok(PassMove::Plan {
-                word: "limit",
-                more: &[]
-            }))
+            parse(&["limit", "orders", "7", "the tests"]),
+            on_pr(Ok(PassMove::Plan(Ok(PlanWord::Limit("the tests")))))
         );
         assert_eq!(
             parse(&["settle", "orders", "7", "F1", "agree", "it", "is"]),
@@ -177,6 +238,112 @@ mod tests {
                 on_pr(Err(usage(format!(
                     "that is not how prw review {word} is written: {USAGE}"
                 )))),
+                "{rest:?}"
+            );
+        }
+    }
+
+    fn planned(rest: Rest<'_>) -> Parsed<PlanWord<'_>> {
+        match parse(rest) {
+            Ok(Pass::OnPr {
+                step: Ok(PassMove::Plan(said)),
+                ..
+            }) => said,
+            other => panic!("{rest:?} is no word of the plan: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_word_of_the_plan_parses_into_its_own_fields_with_its_numbers_read() {
+        assert_eq!(
+            planned(&["ask", "orders", "7", "AC 1", "Does it lock?"]),
+            Ok(PlanWord::Ask {
+                source: "AC 1",
+                question: "Does it lock?"
+            })
+        );
+        assert_eq!(
+            planned(&["answer", "orders", "7", " 2", "no", "It does not."]),
+            Ok(PlanWord::Answer {
+                n: 2,
+                ok: false,
+                words: "It does not.",
+                link: None
+            })
+        );
+        assert_eq!(
+            planned(&[
+                "answer",
+                "orders",
+                "7",
+                "1",
+                "yes",
+                "It does.",
+                "https://x/1"
+            ]),
+            Ok(PlanWord::Answer {
+                n: 1,
+                ok: true,
+                words: "It does.",
+                link: Some("https://x/1")
+            })
+        );
+        assert_eq!(
+            planned(&["searched", "orders", "7", "3", "32", "0"]),
+            Ok(PlanWord::Searched {
+                files: 3,
+                lines: 32,
+                found: 0,
+                earlier: None
+            })
+        );
+        assert_eq!(
+            planned(&["searched", "orders", "7", "3", "32", "2", "both fixed"]),
+            Ok(PlanWord::Searched {
+                files: 3,
+                lines: 32,
+                found: 2,
+                earlier: Some("both fixed")
+            })
+        );
+    }
+
+    #[test]
+    fn a_word_of_the_plan_in_a_wrong_shape_parses_into_its_line_and_a_wrong_number_into_its_own() {
+        for (rest, word) in [
+            (&["ask", "orders", "7", "AC 1"][..], "ask"),
+            (&["answer", "orders", "7", "1", "maybe", "x"], "answer"),
+            (
+                &["answer", "orders", "7", "1", "yes", "x", "link", "more"],
+                "answer",
+            ),
+            // a fourth number is a count too many, not the earlier comments
+            (
+                &["searched", "orders", "7", "3", "32", "2", "1"],
+                "searched",
+            ),
+            (&["searched", "orders", "7", "3", "32"], "searched"),
+            (&["limit", "orders", "7"], "limit"),
+        ] {
+            assert_eq!(
+                planned(rest),
+                Err(usage(format!(
+                    "that is not how prw review {word} is written: {}",
+                    PlanWord::USAGE
+                ))),
+                "{rest:?}"
+            );
+        }
+        for (rest, text) in [
+            (&["answer", "orders", "7", "one", "yes", "x"][..], "one"),
+            (&["searched", "orders", "7", "3", "many", "x"], "many"),
+        ] {
+            assert_eq!(
+                planned(rest),
+                Err(usage(format!(
+                    "{text} is not a number: {}",
+                    PlanWord::USAGE
+                ))),
                 "{rest:?}"
             );
         }

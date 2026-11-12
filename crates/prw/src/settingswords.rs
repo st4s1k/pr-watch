@@ -1,7 +1,9 @@
 //! The words of Settings: the switch words (`auto-fix-on`, `auto-review-off orders`, ...), `auto-review-hours`,
 //! `notify-test`, `switches <repo> <pr>`, `config <key>`, `rules` and `read refs ...`. What each does is in prw-settings.
+//! `auto-review-hours` and `read refs` are parsed in prw-core (`Hours`, `Refs`).
 use std::path::Path;
 
+use prw_core::action::{Hours, Parsed, Refs};
 use prw_core::notify;
 use prw_core::prkey::PrKey;
 use prw_core::wire::{refused, usage, Args, Reply};
@@ -23,16 +25,10 @@ pub fn switch(state_dir: &Path, word: &str, rest: &[&str]) -> Reply {
         .map_err(refused)
 }
 
-pub fn hours(state_dir: &Path, rest: &[&str]) -> Reply {
-    switches::hours(state_dir, rest, &set::by("auto-review-hours"))
+pub fn hours(state_dir: &Path, said: Parsed<Hours>) -> Reply {
+    switches::hours(state_dir, said?, &set::by("auto-review-hours"))
         .map(|line| format!("{line}\n"))
-        .map_err(|why| {
-            if why.starts_with("usage") {
-                usage(why)
-            } else {
-                refused(why)
-            }
-        })
+        .map_err(refused)
 }
 
 /// `notify-on`, `notify-off` are switch words; this is the test notification.
@@ -70,7 +66,7 @@ pub fn rules(args: &Args) -> Reply {
     })
 }
 
-pub fn read_refs(state_dir: &Path, args: &Args, rest: &[&str]) -> Reply {
-    refsread::run(state_dir, args.json(), rest)
+pub fn read_refs(state_dir: &Path, args: &Args, said: Parsed<Refs>) -> Reply {
+    refsread::run(state_dir, args.json(), said?)
         .map_err(|(code, line)| prw_core::wire::Failure { code, line })
 }

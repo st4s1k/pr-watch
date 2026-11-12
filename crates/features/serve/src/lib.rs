@@ -36,13 +36,13 @@ mod updatepress;
 mod usagepress;
 
 use std::io::Write;
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
 use prw_core::wire::{usage, Args, Reply};
-use prw_core::{log, paths, store};
+use prw_core::{log, store};
 use tokio::sync::{broadcast, watch};
 
 use app::{App, Shared};
@@ -56,7 +56,7 @@ pub use quit::{get, press, url};
 /// `checker` is the one the check loop asks for each check. `after_listen` runs in the background once the server
 /// listens (the old app's clean-up after the first update).
 pub fn run(
-    state_dir: &Path,
+    state_dir: &StateDir,
     args: &Args,
     registry: Arc<Registry>,
     checker: Arc<dyn Check>,
@@ -78,13 +78,13 @@ pub fn run(
 }
 
 async fn serve(
-    state_dir: &Path,
+    state_dir: &StateDir,
     pages: std::path::PathBuf,
     registry: Arc<Registry>,
     checker: Arc<dyn Check>,
     after_listen: Box<dyn FnOnce() + Send>,
 ) -> Result<(), prw_core::wire::Failure> {
-    let db = paths::db(state_dir);
+    let db = state_dir.db();
     let mut conn = store::open(&db).map_err(usage)?;
     let token = address::token(&mut conn)?;
     let listener = address::bind(&mut conn).await?;
@@ -92,7 +92,7 @@ async fn serve(
         .local_addr()
         .map_err(|why| usage(why.to_string()))?
         .port();
-    let kept = state_dir.to_path_buf();
+    let kept = state_dir.clone();
     std::panic::set_hook(Box::new(move |info| {
         let said = format!("serve: a task panicked: {info}");
         log::action(&said);
@@ -100,10 +100,10 @@ async fn serve(
     }));
     let (hub, _) = broadcast::channel(64);
     let (quit, mut quit_heard) = watch::channel(false);
-    let watcher = Watcher::new(state_dir.to_path_buf(), registry.clone(), checker);
+    let watcher = Watcher::new(state_dir.clone(), registry.clone(), checker);
     let shared = Arc::new(Shared {
         token: token.clone(),
-        state_dir: state_dir.to_path_buf(),
+        state_dir: state_dir.clone(),
         pages,
         templates: Arc::new(prw_pages::Templates::new(prw_pages::Source::chosen())),
         db: Mutex::new(conn),

@@ -1,8 +1,8 @@
 //! The custom intervals you saved: "Check PRs every" and "Merged PRs stay for" list the last three next to their
 //! presets. Kept in the page's memory (`intervals.custom`, `{"check": [420]}`), as the folds are, never in config.json.
-use std::path::Path;
 
-use prw_core::{clock, memory, paths, store};
+use prw_core::statedir::StateDir;
+use prw_core::{clock, memory, store};
 use prw_settings::fields;
 use serde_json::{json, Value};
 
@@ -23,8 +23,8 @@ pub struct CustomIntervals {
 
 impl CustomIntervals {
     /// What the memory holds; a missing or unreadable row means none.
-    pub fn read(state_dir: &Path) -> Self {
-        let text = store::open(&paths::db(state_dir))
+    pub fn read(state_dir: &StateDir) -> Self {
+        let text = store::open(&state_dir.db())
             .ok()
             .and_then(|db| memory::get(&db, KEY).ok().flatten());
         let kept = text
@@ -86,13 +86,13 @@ impl CustomIntervals {
         *list != before
     }
 
-    pub fn save(&self, state_dir: &Path) -> Result<(), String> {
+    pub fn save(&self, state_dir: &StateDir) -> Result<(), String> {
         let all: serde_json::Map<String, Value> = self
             .kept
             .iter()
             .map(|(kind, list)| (kind.clone(), json!(list)))
             .collect();
-        let mut db = store::open(&paths::db(state_dir))?;
+        let mut db = store::open(&state_dir.db())?;
         memory::set(&mut db, KEY, &Value::Object(all).to_string(), clock::now())
             .map_err(|why| why.line)
     }

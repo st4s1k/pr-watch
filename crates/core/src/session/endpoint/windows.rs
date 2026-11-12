@@ -1,8 +1,9 @@
 //! A named pipe for your user only, with a marker file beside it so the sessions can be listed.
+use crate::statedir::StateDir;
 use std::ffi::c_void;
 use std::fs::{File as Stream, OpenOptions};
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::ptr::null_mut;
 
 use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeServer, ServerOptions};
@@ -11,31 +12,31 @@ use windows_sys::Win32::Security::Authorization::{
 };
 use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
 
-use super::{folder, marker, Duplex};
+use super::Duplex;
 
 /// Full control for the pipe's owner and nobody else, no inheritance.
 const YOUR_USER_ONLY: &str = "D:P(A;;GA;;;OW)";
 
-/// `\\.\pipe\pr-watch-<state folder>-<id>`: a pipe's name has no backslash after the prefix.
-fn pipe_name(state_dir: &Path, id: &str) -> String {
-    let place: String = format!("{}-{id}", state_dir.display())
-        .chars()
-        .map(|c| if c.is_alphanumeric() { c } else { '-' })
-        .collect();
-    format!(r"\\.\pipe\pr-watch-{place}")
-}
+impl StateDir {
+    /// `\\.\pipe\pr-watch-<state folder>-<id>`: a pipe's name has no backslash after the prefix.
+    fn pipe_name(&self, id: &str) -> String {
+        let place: String = format!("{}-{id}", self.display())
+            .chars()
+            .map(|c| if c.is_alphanumeric() { c } else { '-' })
+            .collect();
+        format!(r"\\.\pipe\pr-watch-{place}")
+    }
 
-pub fn connect(state_dir: &Path, id: &str) -> io::Result<Stream> {
-    OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(pipe_name(state_dir, id))
-}
+    pub fn connect_session(&self, id: &str) -> io::Result<Stream> {
+        OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(self.pipe_name(id))
+    }
 
-pub async fn connect_async(state_dir: &Path, id: &str) -> io::Result<Box<dyn Duplex>> {
-    Ok(Box::new(
-        ClientOptions::new().open(pipe_name(state_dir, id))?,
-    ))
+    pub async fn connect_session_async(&self, id: &str) -> io::Result<Box<dyn Duplex>> {
+        Ok(Box::new(ClientOptions::new().open(self.pipe_name(id))?))
+    }
 }
 
 pub struct Listener {
@@ -45,11 +46,11 @@ pub struct Listener {
 }
 
 impl Listener {
-    pub fn bind(state_dir: &Path, id: &str) -> io::Result<Listener> {
-        std::fs::create_dir_all(folder(state_dir))?;
-        let name = pipe_name(state_dir, id);
+    pub fn bind(state_dir: &StateDir, id: &str) -> io::Result<Listener> {
+        std::fs::create_dir_all(state_dir.endpoint_folder())?;
+        let name = state_dir.pipe_name(id);
         let next = server(&name, true)?;
-        let marker = marker(state_dir, id);
+        let marker = state_dir.endpoint_marker(id);
         std::fs::write(&marker, "")?;
         Ok(Listener { name, marker, next })
     }

@@ -1,10 +1,10 @@
 //! `prw step <KEY> pr` asks Jira first: a ticket that is not yours any more, is Done, or is out of the active sprint
 //! it was in at its start is no longer the session's to push (a ticket in a testing status stays yours, `testing.rs`).
 //! The session is told to stop (exit 3) and nothing moves. A Jira that cannot be asked, or no login, lets it go on.
-use std::path::Path;
 
 use prw_core::jira::Jira;
 use prw_core::keep;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::Value;
 
@@ -37,7 +37,7 @@ fn out_of(kept: Option<String>, fields: &Value, field: Option<&str>) -> Option<S
 }
 
 /// The line that stops the session when `key` left you in Jira, else none.
-pub fn stop(state_dir: &Path, conn: &Connection, key: &str) -> Option<String> {
+pub fn stop(state_dir: &StateDir, conn: &Connection, key: &str) -> Option<String> {
     let key = prw_core::paths::ticket_of(key);
     let jira = Jira::open(state_dir).ok()?;
     let me = jira.get("/rest/api/3/myself").ok()?;

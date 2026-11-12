@@ -1,11 +1,9 @@
 //! Can this computer reach GitHub and Claude? One look per host the repos live on, through gh; Claude's servers only
 //! while its login check fails (`claudenet`). Only a failure that says the network is gone pauses the loop; any other
 //! failure (a login, a repo) is the check's own to report.
-use std::path::Path;
 
-use prw_core::claudenet;
 use prw_core::github::Github;
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 
 /// A place this Mac cannot reach: the loop pauses until it answers.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -29,10 +27,10 @@ impl Place {
 }
 
 /// What the loop waits for: GitHub, else Claude (its login fails and its servers do not answer), else nothing.
-pub fn waiting_for(state_dir: &Path) -> Option<Place> {
+pub fn waiting_for(state_dir: &StateDir) -> Option<Place> {
     if github_gone(state_dir) {
         Some(Place::GitHub)
-    } else if claudenet::gone(state_dir) {
+    } else if state_dir.claude_gone() {
         Some(Place::Claude)
     } else {
         None
@@ -40,8 +38,8 @@ pub fn waiting_for(state_dir: &Path) -> Option<Place> {
 }
 
 /// True when a host of the watched repos does not answer.
-fn github_gone(state_dir: &Path) -> bool {
-    let repos = settings::watched(state_dir);
+fn github_gone(state_dir: &StateDir) -> bool {
+    let repos = state_dir.watched();
     let Ok(github) = Github::find() else {
         return false;
     };

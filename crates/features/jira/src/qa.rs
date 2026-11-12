@@ -3,11 +3,11 @@
 //! place, and leaves every other part as it is. The story is the ticket's parent, else the ticket itself. A story with
 //! no status comment gets nothing (the session's first PR posts it).
 use std::fs;
-use std::path::Path;
 
 use prw_core::jira::adf;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Args, Reply};
-use prw_core::{keep, paths, store};
+use prw_core::{keep, store};
 use serde_json::{json, Value};
 
 use crate::comment::OWN;
@@ -46,7 +46,7 @@ fn with_note(doc: &Value, note: Vec<Value>) -> Vec<Value> {
     nodes
 }
 
-pub fn run(state_dir: &Path, args: &Args, key: &str, file: &str) -> Reply {
+pub fn run(state_dir: &StateDir, args: &Args, key: &str, file: &str) -> Reply {
     let text = fs::read_to_string(file).map_err(|why| usage(format!("{file}: {why}")))?;
     let mut note = adf::to_adf(&text);
     let jira = open(state_dir)?;
@@ -77,7 +77,7 @@ pub fn run(state_dir: &Path, args: &Args, key: &str, file: &str) -> Reply {
         &json!({"body": body}),
     )
     .map_err(failure)?;
-    let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
+    let mut conn = store::open(&state_dir.db()).map_err(usage)?;
     keep::note_put(&mut conn, OWN, &format!("{story} {id}"), "1")?;
     Ok(format!(
         "200 {id} {}/browse/{story}?focusedCommentId={id}\n",

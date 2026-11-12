@@ -3,10 +3,11 @@
 //! being pushed, and then moves only its own commits). Clean: done(rebased). A conflict git cannot replay: done(conflict)
 //! and the rebase stays stopped for the conflict session.
 use prw_core::prkey::PrKey;
-use std::path::{Path, PathBuf};
+use prw_core::statedir::StateDir;
+use std::path::PathBuf;
 
 use prw_core::git::Git;
-use prw_core::settings::{self, Repo};
+use prw_core::settings::Repo;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{checkouts, keep, log};
 use prw_pr::done;
@@ -44,23 +45,24 @@ pub enum By {
 }
 
 /// The repo, the git and the parsed key of `key`.
-pub fn tools(state_dir: &Path, key: &str) -> Result<(Repo, Git, PrKey), Failure> {
+pub fn tools(state_dir: &StateDir, key: &str) -> Result<(Repo, Git, PrKey), Failure> {
     let pr: PrKey = key.parse()?;
     let name = pr.repo();
-    let repo = settings::repo(state_dir, name)
+    let repo = state_dir
+        .repo(name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
     Ok((repo, Git::find().map_err(usage)?, pr))
 }
 
 /// Run the rebase of `key`, which must be in Behind main with its job.
-pub fn run(ctx: &mut Ctx, state_dir: &Path, key: &str, by: By) -> Result<Ran, Failure> {
+pub fn run(ctx: &mut Ctx, state_dir: &StateDir, key: &str, by: By) -> Result<Ran, Failure> {
     run_under(ctx, state_dir, key, (None, by))
 }
 
 /// The same, for a PR whose base was set to main already: `under` is the merged PR it was on.
 pub fn run_under(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     key: &str,
     (under, by): (Option<Under>, By),
 ) -> Result<Ran, Failure> {
@@ -161,7 +163,7 @@ pub fn run_under(
 /// The rebase is left alone: the actions log, the card and the caller say why.
 fn skipped(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     picture: &Picture,
     skip: &Skip,
 ) -> Result<Ran, Failure> {
@@ -178,7 +180,7 @@ fn skipped(
 /// when the repo's check command fails.
 pub fn ended(
     ctx: &mut Ctx,
-    (state_dir, repo): (&Path, &Repo),
+    (state_dir, repo): (&StateDir, &Repo),
     git: &Git,
     (folder, picture): (&PathBuf, &Picture),
     (kind, job, told): (&str, &str, Option<&Told>),
@@ -208,7 +210,7 @@ pub fn ended(
             "gh does not post as you: nothing is pushed".into(),
         ));
     }
-    let command = settings::rebase_check(state_dir, &repo.name);
+    let command = state_dir.rebase_check(&repo.name);
     if let Some(skip) = guards::check(&command, folder) {
         return skipped(ctx, state_dir, picture, &skip);
     }

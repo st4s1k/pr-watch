@@ -2,6 +2,7 @@
 use std::fs;
 use std::path::Path;
 
+use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Reply};
 
 use crate::{failure, open};
@@ -18,7 +19,7 @@ fn safe(name: &str) -> String {
         .collect()
 }
 
-pub fn run(state_dir: &Path, key: &str, dir: &str) -> Reply {
+pub fn run(state_dir: &StateDir, key: &str, dir: &str) -> Reply {
     let jira = open(state_dir)?;
     let issue = jira
         .get(&format!("/rest/api/3/issue/{key}?fields=attachment"))

@@ -2,12 +2,12 @@
 //! The stream is versioned (PR Watch's public interface): a line of JSON each, `kind` says what: `follow` (the stream is
 //! open), `move` (a key moved), `error` (an occurrence of an error), `session` (a session's event).
 use std::io::Write;
-use std::path::Path;
 use std::time::Duration;
 
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Reply, VERSION};
-use prw_core::{clock, log, open, paths};
+use prw_core::{clock, log, open};
 use serde_json::{json, Value};
 
 use crate::app::App;
@@ -15,11 +15,11 @@ use crate::app::App;
 const LOOK: Duration = Duration::from_millis(100);
 
 /// `prw logs open events|actions`.
-pub fn open_log(state_dir: &Path, name: &str) -> Reply {
+pub fn open_log(state_dir: &StateDir, name: &str) -> Reply {
     if ![log::EVENTS, log::ACTIONS].contains(&name) {
         return Err(usage("usage: prw logs open events|actions"));
     }
-    let file = paths::log(state_dir, name);
+    let file = state_dir.log(name);
     if let Some(folder) = file.parent() {
         let _ = std::fs::create_dir_all(folder);
     }

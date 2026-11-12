@@ -1,7 +1,7 @@
 //! PR Watch's use of the week, one point per 15 minutes, for the Usage chart: kept after each check, from the last
 //! reading of the plan (its week) and the units a % costs. The current week's points only.
-use std::path::Path;
 
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use serde_json::json;
@@ -37,7 +37,7 @@ fn of_week(points: Vec<(i64, f64)>, start: i64, now: i64) -> Option<Vec<(i64, f6
 /// last point is 15 minutes old; drops the points of weeks gone.
 pub fn keep(
     conn: &mut Connection,
-    state_dir: &Path,
+    state_dir: &StateDir,
     now: i64,
     passes: &[Pass],
 ) -> Result<(), Failure> {

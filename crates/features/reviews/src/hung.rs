@@ -1,11 +1,10 @@
 //! A pass that hangs: its session went idle with the pass still Running, or the pass ran past its time limit
 //! (`auto_review.session_minutes`) with no word from its session. The app ends it, which frees its worker.
-use std::path::Path;
 
 use prw_core::door;
 use prw_core::keep;
 use prw_core::pass::PassEvent;
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::uncounted;
 use prw_core::wire::{usage, Failure};
@@ -20,8 +19,8 @@ use crate::{act, claim, holds, pass, runs};
 const LIMIT_STOP: &str = "pass-limit";
 
 /// Ends each Running pass whose session is idle or whose time is up.
-pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
-    let seconds = settings::session_minutes(state_dir) * 60;
+pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+    let seconds = state_dir.session_minutes() * 60;
     for key in pass::keys_in(ctx, "running")? {
         let Some(kept) = door::read(ctx.conn, pass::PASS, &key)? else {
             continue;
@@ -60,7 +59,7 @@ pub(crate) fn ended_head(ctx: &Ctx, key: &str) -> Result<String, Failure> {
 /// run so far is saved, its worker is free. Works whatever its PR's state.
 pub fn end_running(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     key: &str,
     (event, who): (PassEvent, Who),
 ) -> Result<(), Failure> {
@@ -91,7 +90,7 @@ fn try_again(ctx: &mut Ctx, key: &str, head: &str) -> Result<bool, Failure> {
     Ok(true)
 }
 
-fn end_session(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<(), Failure> {
+fn end_session(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<(), Failure> {
     let session = pass::session(ctx, key)?
         .and_then(|id| record::get(ctx.conn, &id).ok().flatten())
         .filter(|session| session.state != "ended");

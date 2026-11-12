@@ -1,9 +1,8 @@
 //! Can Claude Code be used from this Mac? Its login (`claude auth status`, asked only while background reviews are
 //! wanted, kept 10 minutes so a page that checks again does not start `claude` each time) and its servers (any
 //! answer to a look at `PRW_CLAUDE_URL`, else `ANTHROPIC_BASE_URL`, else Claude's servers). A failed login check while
-//! the servers do not answer is the network, not a logout: `gone` says so and the loop pauses.
+//! the servers do not answer is the network, not a logout: `claude_gone` says so and the loop pauses.
 #![allow(clippy::disallowed_methods)] // core owns the outside world
-use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -11,18 +10,19 @@ use std::time::Duration;
 
 use crate::process::{self, Failed};
 use crate::session::env;
-use crate::{clock, programs, settings};
+use crate::statedir::StateDir;
+use crate::{clock, programs};
 
 const LIMIT: Duration = Duration::from_secs(20);
 const PROBE: Duration = Duration::from_secs(10);
 const KEPT_SECONDS: i64 = 600;
 const SERVERS: &str = "https://api.anthropic.com/";
-/// What `ask` says when there is no `claude` at all: no network can fix it.
+/// What `claude_ask` says when there is no `claude` at all: no network can fix it.
 const MISSING: &str = "claude is not installed";
-/// What `ask` says when Claude itself answers that it is logged out: the only case a login fixes.
+/// What `claude_ask` says when Claude itself answers that it is logged out: the only case a login fixes.
 const LOGGED_OUT: &str = "claude is not logged in";
 
-/// True when a problem line from `login_problem` is Claude saying it is logged out (`"loggedIn": false`).
+/// True when a problem line from `claude_login_problem` is Claude saying it is logged out (`"loggedIn": false`).
 pub fn is_logged_out(why: &str) -> bool {
     why == LOGGED_OUT
 }
@@ -32,45 +32,45 @@ static LAST: Mutex<Option<(i64, Option<String>)>> = Mutex::new(None);
 /// The loop waits for Claude's servers.
 static WAITING: AtomicBool = AtomicBool::new(false);
 
-/// Background reviews are wanted while Automatic review is on (on until the config says off).
-pub fn wanted(state_dir: &Path) -> bool {
-    settings::setting(state_dir, "auto_review")["on"]
-        .as_bool()
-        .unwrap_or(true)
-}
+impl StateDir {
+    /// Background reviews are wanted while Automatic review is on (on until the config says off).
+    pub fn claude_wanted(&self) -> bool {
+        self.setting("auto_review")["on"].as_bool().unwrap_or(true)
+    }
 
-/// Asks in the state folder: the process's own folder may be gone (a server started in the bundle an update replaced).
-fn ask(state_dir: &Path) -> Option<String> {
-    let Some(claude) = programs::find("claude") else {
-        return Some(MISSING.into());
-    };
-    let mut command = Command::new(claude);
-    env::quiet(&mut command)
-        .args(["auth", "status"])
-        .current_dir(state_dir);
-    match process::run(command, "claude", LIMIT) {
-        Ok(reply) if reply.out.replace(' ', "").contains("\"loggedIn\":false") => {
-            Some(LOGGED_OUT.into())
+    /// Asks in the state folder: the process's own folder may be gone (a server started in the bundle an update replaced).
+    fn claude_ask(&self) -> Option<String> {
+        let Some(claude) = programs::find("claude") else {
+            return Some(MISSING.into());
+        };
+        let mut command = Command::new(claude);
+        env::quiet(&mut command)
+            .args(["auth", "status"])
+            .current_dir(self);
+        match process::run(command, "claude", LIMIT) {
+            Ok(reply) if reply.out.replace(' ', "").contains("\"loggedIn\":false") => {
+                Some(LOGGED_OUT.into())
+            }
+            Ok(_) => None,
+            Err(Failed::TimedOut) => Some("claude did not answer in time".into()),
+            Err(Failed::Said(why)) => Some(why.split_whitespace().collect::<Vec<_>>().join(" ")),
         }
-        Ok(_) => None,
-        Err(Failed::TimedOut) => Some("claude did not answer in time".into()),
-        Err(Failed::Said(why)) => Some(why.split_whitespace().collect::<Vec<_>>().join(" ")),
     }
-}
 
-/// Why Claude Code cannot be used (None: it can, or background reviews are not wanted).
-pub fn login_problem(state_dir: &Path) -> Option<String> {
-    if !wanted(state_dir) {
-        return None;
-    }
-    let now = clock::now();
-    let mut last = LAST.lock().ok()?;
-    match last.as_ref() {
-        Some((at, said)) if now - at < KEPT_SECONDS => said.clone(),
-        _ => {
-            let said = ask(state_dir);
-            *last = Some((now, said.clone()));
-            said
+    /// Why Claude Code cannot be used (None: it can, or background reviews are not wanted).
+    pub fn claude_login_problem(&self) -> Option<String> {
+        if !self.claude_wanted() {
+            return None;
+        }
+        let now = clock::now();
+        let mut last = LAST.lock().ok()?;
+        match last.as_ref() {
+            Some((at, said)) if now - at < KEPT_SECONDS => said.clone(),
+            _ => {
+                let said = self.claude_ask();
+                *last = Some((now, said.clone()));
+                said
+            }
         }
     }
 }
@@ -105,21 +105,25 @@ pub fn servers_answer() -> bool {
     }
 }
 
-/// True while the loop should wait for Claude: the login check fails (not for a missing `claude`) and the servers do
-/// not answer. Once waiting, the servers alone decide, and the next login check asks again.
-pub fn gone(state_dir: &Path) -> bool {
-    if WAITING.load(Ordering::SeqCst) {
-        if !servers_answer() {
-            return true;
+impl StateDir {
+    /// True while the loop should wait for Claude: the login check fails (not for a missing `claude`) and the servers do
+    /// not answer. Once waiting, the servers alone decide, and the next login check asks again.
+    pub fn claude_gone(&self) -> bool {
+        if WAITING.load(Ordering::SeqCst) {
+            if !servers_answer() {
+                return true;
+            }
+            WAITING.store(false, Ordering::SeqCst);
+            if let Ok(mut last) = LAST.lock() {
+                *last = None;
+            }
+            return false;
         }
-        WAITING.store(false, Ordering::SeqCst);
-        if let Ok(mut last) = LAST.lock() {
-            *last = None;
-        }
-        return false;
+        let failing = self
+            .claude_login_problem()
+            .is_some_and(|why| why != MISSING);
+        let away = failing && !servers_answer();
+        WAITING.store(away, Ordering::SeqCst);
+        away
     }
-    let failing = login_problem(state_dir).is_some_and(|why| why != MISSING);
-    let away = failing && !servers_answer();
-    WAITING.store(away, Ordering::SeqCst);
-    away
 }

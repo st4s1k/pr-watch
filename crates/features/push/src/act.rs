@@ -1,11 +1,12 @@
 //! What the app does after each check: the pushes that are still to run, the replies still due, and the worktrees of
 //! PRs that ended. One line in the actions log for each thing it did.
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use std::path::Path;
 
 use prw_core::check::Round;
 use prw_core::git::Git;
-use prw_core::{checkouts, keep, log, settings};
+use prw_core::{checkouts, keep, log};
 use prw_pr::engine::{Ctx, PUSH_NOTE_DUE};
 use prw_pr::pictures::open_keys;
 use prw_pr::request::PullRequest;
@@ -29,7 +30,7 @@ pub(crate) fn run(round: &mut Round) {
 }
 
 /// A PR in Pushing whose push has not run, or failed on the network: it runs now.
-fn pushes(ctx: &mut Ctx, state_dir: &Path) -> Result<(), prw_core::wire::Failure> {
+fn pushes(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Failure> {
     for key in open_keys(ctx)? {
         let Some(pr) = PullRequest::read(ctx, &key)? else {
             continue;
@@ -56,12 +57,12 @@ fn pushes(ctx: &mut Ctx, state_dir: &Path) -> Result<(), prw_core::wire::Failure
 }
 
 /// Push notes that a push left and GitHub did not take: posted now.
-fn notes(ctx: &mut Ctx, state_dir: &Path) -> Result<(), prw_core::wire::Failure> {
+fn notes(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Failure> {
     for (key, _) in keep::notes(ctx.conn, PUSH_NOTE_DUE)? {
         if let Some(repo) = key
             .parse::<PrKey>()
             .ok()
-            .and_then(|pr| settings::repo(state_dir, pr.repo()))
+            .and_then(|pr| state_dir.repo(pr.repo()))
         {
             note::post_kept(ctx, &repo, &key);
         }
@@ -70,12 +71,12 @@ fn notes(ctx: &mut Ctx, state_dir: &Path) -> Result<(), prw_core::wire::Failure>
 }
 
 /// Replies that came due and were not posted (GitHub failed): posted now.
-fn replies(ctx: &mut Ctx, state_dir: &Path) -> Result<(), prw_core::wire::Failure> {
+fn replies(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Failure> {
     for key in keep::keys_with_due_replies(ctx.conn)? {
         if let Some(repo) = key
             .parse::<PrKey>()
             .ok()
-            .and_then(|pr| settings::repo(state_dir, pr.repo()))
+            .and_then(|pr| state_dir.repo(pr.repo()))
         {
             post::due(ctx, &repo, &key);
         }
@@ -84,14 +85,14 @@ fn replies(ctx: &mut Ctx, state_dir: &Path) -> Result<(), prw_core::wire::Failur
 }
 
 /// A worktree whose PR ended and where no session runs goes.
-fn worktrees(ctx: &Ctx, state_dir: &Path) {
+fn worktrees(ctx: &Ctx, state_dir: &StateDir) {
     let Ok(git) = Git::find() else { return };
     let busy: Vec<String> = record::live(ctx.conn)
         .unwrap_or_default()
         .into_iter()
         .map(|session| session.folder)
         .collect();
-    for (name, number, folder) in checkouts::all(state_dir) {
+    for (name, number, folder) in state_dir.all_checkouts() {
         let pr_key = PrKey::new(&name, number);
         let key = pr_key.to_string();
         let ended = PullRequest::read(ctx, &key)
@@ -101,7 +102,7 @@ fn worktrees(ctx: &Ctx, state_dir: &Path) {
         let used = busy
             .iter()
             .any(|at| !at.is_empty() && Path::new(at).starts_with(&folder));
-        let Some(repo) = settings::repo(state_dir, &name) else {
+        let Some(repo) = state_dir.repo(&name) else {
             continue;
         };
         if ended && !used {

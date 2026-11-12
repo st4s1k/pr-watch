@@ -3,10 +3,10 @@
 //! after its last answer (`end`); the archived days come in front, counting back from -1. An errors entry's `n` is its
 //! row in the history.
 use std::fs;
-use std::path::Path;
 
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{log, paths, settings};
+use prw_core::{log, settings};
 use serde_json::{json, Value};
 
 use crate::lines;
@@ -80,12 +80,17 @@ fn event(line: &str, repos: &[settings::Repo]) -> Value {
     json!({"at": at, "repo": repo, "number": number, "url": url, "kind": kind, "text": rest, "details": []})
 }
 
-pub fn answer(state_dir: &Path, conn: &Connection, ask: &Ask, now: i64) -> Result<Value, String> {
+pub fn answer(
+    state_dir: &StateDir,
+    conn: &Connection,
+    ask: &Ask,
+    now: i64,
+) -> Result<Value, String> {
     if ask.name == "errors" {
         return errors(state_dir, conn, ask);
     }
-    let repos = settings::watched(state_dir);
-    let path = paths::log(state_dir, log::EVENTS);
+    let repos = state_dir.watched();
+    let path = state_dir.log(log::EVENTS);
     let bytes = fs::read(&path).unwrap_or_default();
     let size = bytes.len() as i64;
     let mut answer = json!({"name": "events", "file": "events.log", "path": path, "lines": [], "end": 0, "older": false});
@@ -118,12 +123,8 @@ pub fn answer(state_dir: &Path, conn: &Connection, ask: &Ask, now: i64) -> Resul
     answer["end"] = json!(start + whole.len() as i64);
     if after.is_none() {
         if found.len() <= ask.limit {
-            let past: Vec<String> = lines::archived(
-                state_dir,
-                log::EVENTS,
-                settings::keep_logs_days(state_dir),
-                now,
-            );
+            let past: Vec<String> =
+                lines::archived(state_dir, log::EVENTS, state_dir.keep_logs_days(), now);
             let count = past.len() as i64;
             let archived = past
                 .into_iter()
@@ -158,7 +159,7 @@ pub fn answer(state_dir: &Path, conn: &Connection, ask: &Ask, now: i64) -> Resul
     Ok(answer)
 }
 
-fn errors(state_dir: &Path, conn: &Connection, ask: &Ask) -> Result<Value, String> {
+fn errors(state_dir: &StateDir, conn: &Connection, ask: &Ask) -> Result<Value, String> {
     let all = prw_errors::history(conn, ask.after.unwrap_or(0), usize::MAX >> 16)?;
     let mut rows: Vec<_> = all
         .iter()
@@ -173,16 +174,16 @@ fn errors(state_dir: &Path, conn: &Connection, ask: &Ask) -> Result<Value, Strin
     }
     let end = rows.last().map_or(ask.after.unwrap_or(0), |row| row.n);
     Ok(json!({
-        "name": "errors", "file": "pr-watch.db", "path": paths::db(state_dir), "older": older, "total": total,
+        "name": "errors", "file": "pr-watch.db", "path": state_dir.db(), "older": older, "total": total,
         "end": end, "lines": rows.iter().map(|row| prw_errors::json::occurrence(row)).collect::<Vec<_>>(),
     }))
 }
 
 /// The file of log `name` for "Show the file", None for a name that is not a log of the sheet.
-pub fn file_of(state_dir: &Path, name: &str) -> Option<std::path::PathBuf> {
+pub fn file_of(state_dir: &StateDir, name: &str) -> Option<std::path::PathBuf> {
     match name {
-        "events" | "actions" => Some(paths::log(state_dir, name)),
-        "errors" => Some(paths::db(state_dir)),
+        "events" | "actions" => Some(state_dir.log(name)),
+        "errors" => Some(state_dir.db()),
         _ => None,
     }
 }

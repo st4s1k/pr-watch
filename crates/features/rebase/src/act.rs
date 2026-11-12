@@ -1,12 +1,12 @@
 //! What the app does after each check: the rebases of PRs in Behind main whose switches are on, and the conflict
 //! sessions of PRs in Conflicts with main. One line in the actions log for each thing it did.
-use std::path::Path;
 
 use prw_core::check::Round;
-use prw_core::checkouts::{self, Refused};
+use prw_core::checkouts::Refused;
+use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
-use prw_core::{keep, log, settings};
+use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
 use prw_pr::pictures::open_keys;
 use prw_pr::request::PullRequest;
@@ -56,7 +56,7 @@ fn free_from_fixing(ctx: &mut Ctx, pr: &PullRequest) -> Result<Option<PullReques
 /// A PR in Conflicts with main whose base is the branch of a merged PR of yours (GitHub says DIRTY once that branch is
 /// gone, and no trial merge or conflict session can fetch it): its base is set to main, it moves to Behind main and
 /// the rebase takes only its own commits. True when it did.
-fn move_off_merged(ctx: &mut Ctx, state_dir: &Path, pr: &PullRequest) -> Result<bool, Failure> {
+fn move_off_merged(ctx: &mut Ctx, state_dir: &StateDir, pr: &PullRequest) -> Result<bool, Failure> {
     let key = pr.key();
     let picture = ctx.picture(key)?;
     let held = prw_sessions::record::of_pr(ctx.conn, key).map_err(prw_core::wire::usage)?;
@@ -64,7 +64,7 @@ fn move_off_merged(ctx: &mut Ctx, state_dir: &Path, pr: &PullRequest) -> Result<
     if !picture.mine
         || held.is_some()
         || !result::due(ctx, &picture)
-        || git.rebasing(&checkouts::worktree(state_dir, &pr_key))
+        || git.rebasing(&state_dir.pr_worktree(&pr_key))
     {
         return Ok(false);
     }
@@ -82,11 +82,11 @@ fn move_off_merged(ctx: &mut Ctx, state_dir: &Path, pr: &PullRequest) -> Result<
     Ok(true)
 }
 
-fn each(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+fn each(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     let mut keys = open_keys(ctx)?;
     keys.sort();
     // Auto-rebase runs only inside the working hours; Rebase now and the conflict session do not wait for them.
-    let working = settings::working_at(state_dir, ctx.now);
+    let working = state_dir.working_at(ctx.now);
     for key in keys {
         let Some(mut pr) = PullRequest::read(ctx, &key)? else {
             continue;
@@ -110,7 +110,7 @@ fn each(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         }
         if conflict
             && working
-            && on(ctx, settings::auto_rebase(state_dir), &key, REBASE_SWITCH)?
+            && on(ctx, state_dir.auto_rebase(), &key, REBASE_SWITCH)?
             && move_off_merged(ctx, state_dir, &pr).unwrap_or_else(|why| {
                 log::action(&why.line);
                 false
@@ -118,18 +118,11 @@ fn each(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         {
             continue;
         }
-        if behind && working && on(ctx, settings::auto_rebase(state_dir), &key, REBASE_SWITCH)? {
+        if behind && working && on(ctx, state_dir.auto_rebase(), &key, REBASE_SWITCH)? {
             let ran = rebase::run(ctx, state_dir, &key, By::Check);
             let line = ran.map(|_| None).map_err(|why| why.line);
             (Did { key: &key, line }).said(ctx);
-        } else if conflict
-            && on(
-                ctx,
-                settings::solve_conflicts(state_dir),
-                &key,
-                SOLVE_SWITCH,
-            )?
-        {
+        } else if conflict && on(ctx, state_dir.solve_conflicts(), &key, SOLVE_SWITCH)? {
             let line = crate::conflict::start(ctx, state_dir, &key)
                 .map(|said| Some(format!("{key}: {said}")))
                 .map_err(|why| format!("{key}: no conflict session: {why}"));

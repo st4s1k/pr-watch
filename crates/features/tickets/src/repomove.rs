@@ -1,7 +1,7 @@
 //! A ticket's work moved to another watched repo: a checkout there, the work kept, the session's conversation going on in
 //! the new folder. Asked by your yes to "Move to <repo>?" or by the session itself (`prw repo`).
-use std::path::Path;
 
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_sessions::{end, launch, record};
 
@@ -15,10 +15,10 @@ pub enum Restart {
 }
 
 #[allow(clippy::disallowed_methods)] // stray: no owner item yet
-fn restart(state_dir: &Path, id: &str, text: &str, how: &Restart) -> Result<(), String> {
+fn restart(state_dir: &StateDir, id: &str, text: &str, how: &Restart) -> Result<(), String> {
     match how {
         Restart::Now => {
-            let mut conn = prw_core::store::open(&prw_core::paths::db(state_dir))?;
+            let mut conn = prw_core::store::open(&state_dir.db())?;
             let session =
                 record::get(&conn, id)?.ok_or_else(|| format!("no session {id} is kept"))?;
             end::close(&mut conn, state_dir, &session)?;
@@ -45,7 +45,7 @@ fn restart(state_dir: &Path, id: &str, text: &str, how: &Restart) -> Result<(), 
 /// Moves `key`'s work to the watched repo `name`: a checkout there, the work kept, the session's conversation going on
 /// in the new folder. The old folder stays as it is.
 pub fn move_repo(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     key: &str,
     name: &str,

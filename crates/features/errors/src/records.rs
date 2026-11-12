@@ -1,12 +1,12 @@
 //! The records of pr-watch.db's `errors` table: one per distinct error (its key), counted, announced by the rules, and
 //! every occurrence a row of `error_history` (the Logs sheet's Errors tab). Nothing here raises: a failure to report
 //! must not stop what failed.
-use std::path::Path;
 use std::sync::OnceLock;
 
 use prw_core::power::Power;
+use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
-use prw_core::{clock, notify, paths, settings};
+use prw_core::{clock, notify, settings};
 use rusqlite::{params, Row};
 
 use crate::rules::{self, Facts, SEVERITIES};
@@ -178,8 +178,8 @@ fn shortened(detail: &str) -> String {
 }
 
 /// Keep one error and announce it by the rules; its record, or None when it could not be kept.
-pub fn report(state_dir: &Path, given: &Report) -> Option<(Record, bool)> {
-    let mut conn = store::open(&paths::db(state_dir)).ok()?;
+pub fn report(state_dir: &StateDir, given: &Report) -> Option<(Record, bool)> {
+    let mut conn = store::open(&state_dir.db()).ok()?;
     let silent = given.quiet || Power::of(state_dir).is_off();
     let every = rules::still_failing_minutes(state_dir);
     let release = RELEASE.get().map(|release| release());
@@ -310,17 +310,17 @@ fn save(tx: &rusqlite::Transaction, record: &Record) -> rusqlite::Result<()> {
 
 /// One notification for a record's announcement. Outside the working hours, or with the Notifications switch off, only
 /// a critical one is sent.
-fn announce(state_dir: &Path, record: &Record) {
-    let working = settings::notifications_on(state_dir)
+fn announce(state_dir: &StateDir, record: &Record) {
+    let working = state_dir.notifications_on()
         && settings::within(
-            settings::working_hours(state_dir),
+            state_dir.working_hours(),
             clock::local_minutes(clock::now()),
         );
     if !working && record.severity != "critical" {
         return;
     }
     let (message, _) = record.notice_words();
-    let title = settings::setting(state_dir, "title");
+    let title = state_dir.setting("title");
     let title = title
         .as_str()
         .filter(|title| !title.is_empty())
@@ -333,8 +333,8 @@ fn announce(state_dir: &Path, record: &Record) {
 }
 
 /// The open errors of `source` work again (the part saw its step run fine).
-pub fn recovered(state_dir: &Path, source: &str) {
-    let Ok(mut conn) = store::open(&paths::db(state_dir)) else {
+pub fn recovered(state_dir: &StateDir, source: &str) {
+    let Ok(mut conn) = store::open(&state_dir.db()) else {
         return;
     };
     let Ok(tx) = store::write(&mut conn) else {
@@ -350,8 +350,8 @@ pub fn recovered(state_dir: &Path, source: &str) {
 }
 
 /// Says "works again" for each announced error that stayed fixed; called after each check.
-pub fn announce_recovered(state_dir: &Path) {
-    let Ok(mut conn) = store::open(&paths::db(state_dir)) else {
+pub fn announce_recovered(state_dir: &StateDir) {
+    let Ok(mut conn) = store::open(&state_dir.db()) else {
         return;
     };
     let now = clock::now();
@@ -471,8 +471,8 @@ pub fn history(conn: &Connection, after: i64, limit: usize) -> Result<Vec<Occurr
 }
 
 /// The daily step: the occurrences past `days` go.
-pub fn forget_old(state_dir: &Path, days: u32) {
-    if let Ok(conn) = store::open(&paths::db(state_dir)) {
+pub fn forget_old(state_dir: &StateDir, days: u32) {
+    if let Ok(conn) = store::open(&state_dir.db()) {
         let _ = conn.execute(
             "DELETE FROM error_history WHERE at < ?1",
             [clock::now() - i64::from(days) * clock::DAY],

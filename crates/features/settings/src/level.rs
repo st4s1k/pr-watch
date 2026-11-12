@@ -2,7 +2,7 @@
 //! approves by itself. The most specific rule that sets a key wins (a repo and a login, a repo and a group, a login, a
 //! group, a repo), then the repo's own entry, then Everyone's setting; the later of two of a rank wins. Nothing set:
 //! Comments only and no approval, so an approval needs a rule someone wrote.
-use std::path::Path;
+use prw_core::statedir::StateDir;
 
 use crate::effective;
 use serde_json::Value;
@@ -87,18 +87,18 @@ fn applies(config: &Value, own: Option<&Value>, rule: &Value, repo: &str, login:
     rank(rule) > 0 && repo_ok && who_ok
 }
 
-pub fn of(state_dir: &Path, repo: &str, author: &str) -> Level {
+pub fn of(state_dir: &StateDir, repo: &str, author: &str) -> Level {
     resolve(state_dir, repo, author, false)
 }
 
 /// The level that decides whether Automatic review takes the PR: as `of`, but a repo whose own Auto review is off
 /// answers Only when you ask, the lowest rule: a rule on that repo wins over it.
-pub fn for_auto(state_dir: &Path, repo: &str, author: &str) -> &'static str {
+pub fn for_auto(state_dir: &StateDir, repo: &str, author: &str) -> &'static str {
     resolve(state_dir, repo, author, true).level
 }
 
-fn resolve(state_dir: &Path, repo: &str, author: &str, switch_asks: bool) -> Level {
-    let config: Value = std::fs::read_to_string(prw_core::paths::config(state_dir))
+fn resolve(state_dir: &StateDir, repo: &str, author: &str, switch_asks: bool) -> Level {
+    let config: Value = std::fs::read_to_string(state_dir.config())
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default();

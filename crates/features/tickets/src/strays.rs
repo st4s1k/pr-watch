@@ -1,11 +1,10 @@
 //! A fix session of PR Watch that no record knows (a start that lost its record, or one the app never saw) ends once
 //! its work is over: its ticket is Done in Jira's kept read, its PR is merged or closed, and it has run an hour with
 //! nobody's terminal open. Its host is closed and one line says so. A session that has a record is `end::reap`'s.
-use std::path::Path;
 
 use prw_core::prkey::PrKey;
-use prw_core::session::client;
 use prw_core::state::State;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, door};
 use prw_sessions::record;
@@ -42,14 +41,19 @@ fn over(conn: &Connection, key: &str) -> bool {
 }
 
 /// The check's turn: each such session is ended; the lines say which.
-pub fn end(state_dir: &Path, conn: &Connection, data: &serde_json::Value, now: i64) -> Vec<String> {
+pub fn end(
+    state_dir: &StateDir,
+    conn: &Connection,
+    data: &serde_json::Value,
+    now: i64,
+) -> Vec<String> {
     let owned: Vec<String> = record::live(conn)
         .unwrap_or_default()
         .into_iter()
         .map(|one| one.host)
         .collect();
     let mut lines = Vec::new();
-    for host in client::list(state_dir) {
+    for host in state_dir.list_sessions() {
         let (id, ticket, number) = (
             host["id"].as_str().unwrap_or_default(),
             host["ticket"].as_str().unwrap_or_default(),
@@ -68,7 +72,7 @@ pub fn end(state_dir: &Path, conn: &Connection, data: &serde_json::Value, now: i
         {
             continue;
         }
-        if client::end(state_dir, id).is_ok() {
+        if state_dir.end_session(id).is_ok() {
             lines.push(format!(
                 "{key}: the session on {ticket} ended: ticket closed, PR merged or closed, idle {} h",
                 (now - since) / 3600

@@ -3,10 +3,10 @@
 //! 10 awake minutes later, with the sign still there, a fresh Sonnet session looks (`judge`). The beat is what the
 //! session last did: a hook event, a tool call, its own line, a change of its transcript. Time counts awake only.
 //! `look` decides, `run` does what it says.
-use std::path::Path;
 
 use prw_core::door;
 use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, keep, log, macwait, uncounted};
 use prw_pr::engine::{OWNER_BEAT, PASS};
@@ -132,11 +132,11 @@ fn message(sign: Sign, items: &str) -> String {
 /// The watch's turn: the connection it reads and writes and the state folder.
 pub struct Pulse<'a> {
     conn: &'a mut Connection,
-    state_dir: &'a Path,
+    state_dir: &'a StateDir,
 }
 
 impl<'a> Pulse<'a> {
-    pub fn new(conn: &'a mut Connection, state_dir: &'a Path) -> Self {
+    pub fn new(conn: &'a mut Connection, state_dir: &'a StateDir) -> Self {
         Pulse { conn, state_dir }
     }
 
@@ -223,7 +223,7 @@ impl<'a> Pulse<'a> {
     pub fn look(&self, now: i64) -> Vec<Act> {
         let live = record::live(self.conn).unwrap_or_default();
         let logs = units::all_logs();
-        let marks = macwait::live(self.state_dir);
+        let marks = self.state_dir.macwait_live();
         let mut acts = Vec::new();
         let watched: Vec<&Record> = live
             .iter()
@@ -443,7 +443,7 @@ mod tests {
     const MINUTE: i64 = 60;
 
     struct World {
-        dir: std::path::PathBuf,
+        dir: StateDir,
         conn: Connection,
     }
 
@@ -454,7 +454,9 @@ mod tests {
     }
 
     fn world(name: &str) -> World {
-        let dir = std::env::temp_dir().join(format!("prw-pulse-{}-{name}", std::process::id()));
+        let dir = StateDir::new(
+            std::env::temp_dir().join(format!("prw-pulse-{}-{name}", std::process::id())),
+        );
         let conn = store::open(&dir.join("pr-watch.db")).unwrap();
         World { dir, conn }
     }
@@ -651,8 +653,8 @@ mod tests {
         std::fs::write(marks.join("1.json"), serde_json::to_string(&mark).unwrap()).unwrap();
         let mut under = session.clone();
         under.folder = w.dir.display().to_string();
-        assert!(waits_for_the_mac(&macwait::live(&w.dir), &under));
-        assert!(!waits_for_the_mac(&macwait::live(&w.dir), &session));
+        assert!(waits_for_the_mac(&w.dir.macwait_live(), &under));
+        assert!(!waits_for_the_mac(&w.dir.macwait_live(), &session));
     }
 
     #[test]

@@ -1,10 +1,10 @@
 //! What the app does to review passes after each check: ends the passes whose session is gone, queues the PRs that need
 //! a pass and drops the ones that do not, gives each free worker its next pass, and writes what the cards say.
-use std::path::Path;
 
 use prw_core::check::Round;
 use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
@@ -52,7 +52,7 @@ pub(crate) fn run(round: &mut Round) {
 }
 
 /// While GitHub or Claude cannot be reached, nothing is checked; the passes the drop cut off are paused.
-pub fn offline(ctx: &mut Ctx, state_dir: &Path) {
+pub fn offline(ctx: &mut Ctx, state_dir: &StateDir) {
     let done = netcut::run(ctx, state_dir).and_then(|()| view::write(ctx, state_dir));
     if let Err(why) = done {
         log::action(&format!("review: {}", why.line));
@@ -65,7 +65,7 @@ pub fn queued(ctx: &Ctx) -> usize {
 }
 
 /// A pass whose session ended is over; it does not start again by itself for that head.
-fn settle(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+fn settle(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     let _ = end::reap(ctx.conn, state_dir);
     plan::run(ctx, state_dir)?;
     Goon::new(ctx, state_dir).run();
@@ -113,7 +113,7 @@ pub fn reviewable(ctx: &Ctx, key: &str) -> bool {
 
 /// Whether Automatic review takes the PR by itself: your own PR follows Private review; another person's, the level
 /// that wins for it (the repo's switch off counts as Only when you ask), which must be Full review or Comments only.
-pub(crate) fn by_itself(ctx: &Ctx, state_dir: &Path, rules: &Rules, key: &str) -> bool {
+pub(crate) fn by_itself(ctx: &Ctx, state_dir: &StateDir, rules: &Rules, key: &str) -> bool {
     let repo = PrKey::repo_of(key).unwrap_or(key);
     if start::queue_of(ctx, key) == start::MINE {
         return rules::private_on(state_dir, rules, repo);
@@ -129,7 +129,7 @@ pub(crate) fn by_itself(ctx: &Ctx, state_dir: &Path, rules: &Rules, key: &str) -
         )
 }
 
-fn discover(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+fn discover(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     let rules = rules::read(state_dir);
     let open = open_keys(ctx)?;
     for key in pass::keys_in(ctx, "queued")? {
@@ -196,7 +196,7 @@ fn text_or_sources_changed(ctx: &Ctx, key: &str) -> bool {
 /// thread after the last pass began: one pass, then the next news) or for a change of its ticket, references or text.
 fn queue_if_needed(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     rules: &Rules,
     key: &str,
 ) -> Result<(), Failure> {

@@ -1,16 +1,16 @@
 //! What a reference-repo sync tells outside refs.json: its failure and its end in the Errors panel, and the lock that
 //! lets one sync run at a time.
 use std::fs;
-use std::path::Path;
 
-use prw_core::{paths, store};
+use prw_core::statedir::StateDir;
+use prw_core::store;
 use serde_json::Value;
 
 use crate::refs::STATE;
 
 /// The Errors panel hears of a failed fetch, and of its end: a failure is a warning while the last good fetch can be
 /// read, an error when there is none.
-pub(crate) fn told(state_dir: &Path, record: &Value) {
+pub(crate) fn told(state_dir: &StateDir, record: &Value) {
     let source = source(record["name"].as_str().unwrap_or_default());
     let name = record["name"].as_str().unwrap_or_default();
     let Some(why) = record["error"].as_str() else {
@@ -43,8 +43,8 @@ fn source(name: &str) -> String {
 }
 
 /// A reference repo taken out of the settings fails no more: its record closes.
-pub(crate) fn close_removed(state_dir: &Path, kept: &[(String, String)]) {
-    let Ok(conn) = store::open(&paths::db(state_dir)) else {
+pub(crate) fn close_removed(state_dir: &StateDir, kept: &[(String, String)]) {
+    let Ok(conn) = store::open(&state_dir.db()) else {
         return;
     };
     for record in prw_errors::list(&conn, false).unwrap_or_default() {
@@ -57,7 +57,7 @@ pub(crate) fn close_removed(state_dir: &Path, kept: &[(String, String)]) {
 }
 
 /// The sync's lock, held until it is dropped; none when the lock file cannot be made (the sync goes on without).
-pub(crate) fn one_at_a_time(state_dir: &Path) -> Option<fs::File> {
+pub(crate) fn one_at_a_time(state_dir: &StateDir) -> Option<fs::File> {
     let file = fs::OpenOptions::new()
         .create(true)
         .write(true)

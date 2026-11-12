@@ -2,7 +2,7 @@
 //! the push; and the card's Mark (here only, nothing changes on GitHub) and Post (a draft, once, now).
 use prw_core::keep;
 use prw_core::prkey::PrKey;
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Thread;
@@ -94,14 +94,15 @@ pub fn mark(ctx: &mut Ctx, pr: &PrKey, thread: &str, mark: &str) -> Result<Strin
 /// The card's Post: the draft of the comment goes up now, once.
 pub fn post(
     ctx: &mut Ctx,
-    state_dir: &std::path::Path,
+    state_dir: &StateDir,
     pr: &PrKey,
     thread: &str,
 ) -> Result<String, Failure> {
     let key = pr.to_string();
     PullRequest::load(ctx, &key)?;
     let repo = pr.repo();
-    let watched = settings::repo(state_dir, repo)
+    let watched = state_dir
+        .repo(repo)
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
     let draft = keep::draft_reply(ctx.conn, &key, thread)?
         .ok_or_else(|| refused(format!("{key}: no draft of {thread} to post")))?;

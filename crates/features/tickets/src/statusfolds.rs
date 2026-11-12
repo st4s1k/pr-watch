@@ -1,9 +1,8 @@
 //! The status folds under an active sprint on My tickets: which statuses, in Jira's board order, and which start open
 //! (every one up to Settings › Tickets › "Open groups up to").
 use std::collections::HashMap;
-use std::path::Path;
 
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{Map, Value};
 
@@ -37,7 +36,7 @@ impl Folds {
     }
 
     /// The boards kept for the read's active sprints, the kept status categories and the picker's status.
-    pub(crate) fn kept(state_dir: &Path, conn: &Connection, read: &Value) -> Self {
+    pub(crate) fn kept(state_dir: &StateDir, conn: &Connection, read: &Value) -> Self {
         let mut boards = HashMap::new();
         for row in read::all(read) {
             let sprint = &row["sprint"];
@@ -50,7 +49,7 @@ impl Folds {
                 }
             }
         }
-        let up_to = settings::setting(state_dir, "tickets")["open_up_to"]
+        let up_to = state_dir.setting("tickets")["open_up_to"]
             .as_str()
             .map(str::trim)
             .filter(|one| !one.is_empty())

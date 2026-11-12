@@ -1,8 +1,6 @@
 //! What config.json says about reviews: the Automatic review switch and each repo's own, the limits, how many passes
 //! run at once per queue and what the busy question does. Read only, as the page saved them.
-use std::path::Path;
-
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 
 /// The queues of passes, each with its own workers: `prs` is other people's PRs.
 pub const QUEUES: [(&str, &str); 2] = [("prs", "PR-review"), ("mine", "My PRs")];
@@ -27,8 +25,8 @@ fn number(setting: &serde_json::Value, key: &str) -> Option<u64> {
     setting[key].as_u64().filter(|n| *n > 0)
 }
 
-pub fn read(state_dir: &Path) -> Rules {
-    let review = settings::setting(state_dir, "auto_review");
+pub fn read(state_dir: &StateDir) -> Rules {
+    let review = state_dir.setting("auto_review");
     Rules {
         on: review["on"].as_bool().unwrap_or(true),
         background: review["background"].as_bool().unwrap_or(true),
@@ -40,7 +38,7 @@ pub fn read(state_dir: &Path) -> Rules {
             .unwrap_or(QUIET_MINUTES)
             .max(0)
             * 60,
-        hours: settings::working_hours(state_dir),
+        hours: state_dir.working_hours(),
     }
 }
 
@@ -54,8 +52,8 @@ impl Rules {
 }
 
 /// Automatic review takes the PRs of `repo` by itself: the global switch and the repo's own (on until it is turned off).
-pub fn auto_on(state_dir: &Path, rules: &Rules, repo: &str) -> bool {
-    let entry = settings::setting(state_dir, "repos");
+pub fn auto_on(state_dir: &StateDir, rules: &Rules, repo: &str) -> bool {
+    let entry = state_dir.setting("repos");
     let own = entry
         .as_array()
         .into_iter()
@@ -71,21 +69,21 @@ pub fn auto_on(state_dir: &Path, rules: &Rules, repo: &str) -> bool {
 }
 
 /// Private review: your own PRs get a review by themselves (`auto_review.mine.on`, on until it is turned off).
-pub fn mine_on(state_dir: &Path) -> bool {
-    settings::setting(state_dir, "auto_review")["mine"]["on"]
+pub fn mine_on(state_dir: &StateDir) -> bool {
+    state_dir.setting("auto_review")["mine"]["on"]
         .as_bool()
         .unwrap_or(true)
 }
 
 /// Your own PRs of `repo` get a private review by themselves: Automatic review is on for the repo and so is Private
 /// review.
-pub fn private_on(state_dir: &Path, rules: &Rules, repo: &str) -> bool {
+pub fn private_on(state_dir: &StateDir, rules: &Rules, repo: &str) -> bool {
     auto_on(state_dir, rules, repo) && mine_on(state_dir)
 }
 
 /// How many passes of `queue` run at once (1 to 8, 1 unless the settings say more).
-pub fn at_once(state_dir: &Path, queue: &str) -> usize {
-    let found = settings::setting(state_dir, "auto_review")["at_once"][queue].as_u64();
+pub fn at_once(state_dir: &StateDir, queue: &str) -> usize {
+    let found = state_dir.setting("auto_review")["at_once"][queue].as_u64();
     usize::try_from(
         found
             .filter(|n| (1..=AT_ONCE_MOST).contains(n))
@@ -95,8 +93,8 @@ pub fn at_once(state_dir: &Path, queue: &str) -> usize {
 }
 
 /// What a PR sent to the front of a full queue does: `ask`, `pause`, `add` or `wait`.
-pub fn when_busy(state_dir: &Path) -> String {
-    match settings::setting(state_dir, "auto_review")["when_busy"].as_str() {
+pub fn when_busy(state_dir: &StateDir) -> String {
+    match state_dir.setting("auto_review")["when_busy"].as_str() {
         Some(how @ ("pause" | "add" | "wait")) => how.into(),
         _ => "ask".into(),
     }

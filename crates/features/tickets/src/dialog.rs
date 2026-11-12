@@ -6,9 +6,8 @@
 //! is answered in the window. A question answered in the window itself is not counted: the card offers it until its
 //! result is in the transcript.
 use std::io::{Read, Seek, SeekFrom};
-use std::path::Path;
 
-use prw_core::session::client;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{keep, log};
 use serde_json::{json, Value};
@@ -115,7 +114,7 @@ fn keys_of(choice: usize, submits: bool) -> Vec<u8> {
 /// A click on a choice of the dialog on `key`'s card, asked {"id", "question": its n, "choice": its place}: the keys go
 /// to the session's window while the dialog still asks that question.
 pub fn choose(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     key: &str,
     asked: &Value,
@@ -139,12 +138,9 @@ pub fn choose(
         opened["of"].as_u64().unwrap_or(1),
     );
     let session = last_session(conn, key).ok_or("no session")?;
-    client::press(
-        state_dir,
-        &session.id,
-        &keys_of(choice, of > 1 && at + 1 == of),
-    )
-    .map_err(|why| format!("Its window did not take the keys: {why}"))?;
+    state_dir
+        .press_in_session(&session.id, &keys_of(choice, of > 1 && at + 1 == of))
+        .map_err(|why| format!("Its window did not take the keys: {why}"))?;
     let id = opened["id"].as_str().unwrap_or("");
     keep::note_put(conn, NOTE, key, &format!("{id}\t{}", at + 1))
         .map_err(|failure| failure.line)?;

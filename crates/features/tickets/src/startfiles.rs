@@ -6,6 +6,7 @@
 //! to Claude Code's `--append-system-prompt-file` (`sessions/options.rs`). An instruction whose file, skill or text is
 //! gone stops the start, and its words say which. Why: your instructions win over the skill's defaults, and a long
 //! text on the command line would not start.
+use prw_core::statedir::StateDir;
 use std::path::Path;
 
 use serde_json::Value;
@@ -71,7 +72,7 @@ fn chosen(items: Vec<Value>, repo: &str) -> Vec<Value> {
 }
 
 /// What one part says: a file's or a text's words as they are now, a skill's as one that wins over `OWN`.
-fn body(state_dir: &Path, item: &Value) -> String {
+fn body(state_dir: &StateDir, item: &Value) -> String {
     let value = item["value"].as_str().unwrap_or("");
     match item["kind"].as_str().unwrap_or("") {
         "skill" => OF_SKILL.replace("{name}", value).replace("{skill}", OWN),
@@ -80,7 +81,7 @@ fn body(state_dir: &Path, item: &Value) -> String {
 }
 
 /// instructions.md: the top, then a numbered part per instruction. The words of the first one gone are the error.
-fn page(state_dir: &Path, items: &[Value]) -> Result<String, String> {
+fn page(state_dir: &StateDir, items: &[Value]) -> Result<String, String> {
     let mut parts = vec![TOP.replace("{skill}", OWN)];
     for (number, item) in items.iter().enumerate() {
         let why = instructions::gone(state_dir, item);
@@ -105,7 +106,7 @@ fn page(state_dir: &Path, items: &[Value]) -> Result<String, String> {
 }
 
 /// Writes `page_of` to `target`, or removes the page of a start before when there is nothing to say.
-fn put(state_dir: &Path, target: &Path, page_of: &[Value]) -> Result<(), String> {
+fn put(state_dir: &StateDir, target: &Path, page_of: &[Value]) -> Result<(), String> {
     if page_of.is_empty() {
         let _ = std::fs::remove_file(target);
         return Ok(());
@@ -166,7 +167,7 @@ fn write_skills(target: &Path, picked: &[Value]) -> Result<(), String> {
 
 /// At a start in `repo`: the three files written in `folder`; the sentence the first prompt adds, "" with no
 /// instructions for that repo. The words of the first instruction that is gone are the error: no start.
-pub fn write(state_dir: &Path, repo: &str, folder: &Path) -> Result<String, String> {
+pub fn write(state_dir: &StateDir, repo: &str, folder: &Path) -> Result<String, String> {
     let picked = chosen(instructions::items(state_dir), repo);
     let everyone: Vec<Value> = picked
         .iter()

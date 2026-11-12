@@ -2,11 +2,11 @@
 //! folder is sent on by the app at the next check: the checkout gives the rebase up and the PR is back in Fixing, a
 //! new fix job with its own count of starts. A live session that keeps the rebase, or real leftover files under it,
 //! leave the PR in Your call for Keep or Set aside.
-use std::path::Path;
 
-use prw_core::checkouts::{self, FIX_STOPPED, UNSAVED};
+use prw_core::checkouts::{FIX_STOPPED, UNSAVED};
 use prw_core::log;
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
@@ -19,7 +19,7 @@ const WHY: &str = "the rebase stopped in its folder is given up";
 
 /// The PRs whose fix start a stopped rebase blocked, with the state folder their worktrees are in.
 pub struct Blocked<'a> {
-    pub state_dir: &'a Path,
+    pub state_dir: &'a StateDir,
 }
 
 impl Blocked<'_> {
@@ -32,7 +32,7 @@ impl Blocked<'_> {
             let Ok(pr_key) = key.parse::<PrKey>() else {
                 continue;
             };
-            if Stopped(&checkouts::worktree(self.state_dir, &pr_key)).is()
+            if Stopped(&self.state_dir.pr_worktree(&pr_key)).is()
                 && checkout::run(ctx, self.state_dir, &pr_key).is_ok()
             {
                 pr.fix_again(ctx, Who::App, WHY)?;

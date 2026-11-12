@@ -1,5 +1,6 @@
 //! The addresses of the htmx pages: Settings (`settings.rs`), the first run (`setup.rs`), a session's screen
 //! (`screen.rs`), the My PRs band (`mine.rs`), the one vendored script and the dashboard's style they wear.
+use prw_core::statedir::StateDir;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -26,7 +27,7 @@ const TIP: &str = include_str!("../static/tip.js");
 pub fn router<S: Clone + Send + Sync + 'static>(
     templates: Arc<Templates>,
     token: &str,
-    state_dir: PathBuf,
+    state_dir: StateDir,
     look_dir: PathBuf,
     first_run: Setup,
 ) -> Router<S> {

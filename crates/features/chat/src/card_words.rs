@@ -1,10 +1,10 @@
 //! `prw sessions <chat> list | read <who> [--last <n>] | tell <who> "<text>"`: a chat's talk with the sessions of its
 //! card. Only the chat's own session runs them. Reading is free; telling goes through `ask`.
-use std::path::Path;
 
 use prw_core::action::{CardTalk, TalkWord};
 use prw_core::chat::{Chat, ENDED, TICKET};
 use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
 
@@ -14,7 +14,7 @@ use crate::card::{self, Card};
 /// The talk is what follows `sessions`. `me`: the session that runs it. `card` is made by the use. A call in a wrong
 /// shape is said after the chat is checked against the session.
 pub fn run(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &mut Connection,
     CardTalk { chat: id, asks }: CardTalk,
     me: &str,

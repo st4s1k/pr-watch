@@ -14,9 +14,9 @@ pub mod skills;
 pub mod uninstall;
 
 use std::fs;
-use std::path::Path;
 
-use prw_core::{paths, programs, settings};
+use prw_core::programs;
+use prw_core::statedir::StateDir;
 use serde_json::json;
 
 /// What `prw install` is asked to do.
@@ -47,7 +47,7 @@ fn need(found: Option<std::path::PathBuf>, what: &str, fix: &str) -> Result<(), 
 }
 
 /// The steps of an install, one line each; Err is the reason it stopped.
-pub fn run(state_dir: &Path, ask: &Install) -> Result<Vec<String>, String> {
+pub fn run(state_dir: &StateDir, ask: &Install) -> Result<Vec<String>, String> {
     need(
         programs::find("gh"),
         "GitHub CLI",
@@ -58,8 +58,8 @@ pub fn run(state_dir: &Path, ask: &Install) -> Result<Vec<String>, String> {
         fs::create_dir_all(state_dir)
             .map_err(|why| format!("{} is not made: {why}", state_dir.display()))?;
     }
-    if paths::config(state_dir).is_file() {
-        lines.push(format!("config: {}", paths::config(state_dir).display()));
+    if state_dir.config().is_file() {
+        lines.push(format!("config: {}", state_dir.config().display()));
     } else if ask.dry {
         lines.push(
             "no config yet: a real run reads your GitHub login and writes config.json".into(),
@@ -73,7 +73,7 @@ pub fn run(state_dir: &Path, ask: &Install) -> Result<Vec<String>, String> {
         lines.push(config::first(state_dir, host, ask.repos)?);
     }
     if ask.session_list && !ask.dry {
-        settings::put(state_dir, &["session_list"], json!(true))?;
+        state_dir.put_setting(&["session_list"], json!(true))?;
     }
     let extras: Vec<&str> = if ask.ticket_workflow || ask.ticket_board {
         skills::OPTIONAL.to_vec()
@@ -97,7 +97,7 @@ pub fn run(state_dir: &Path, ask: &Install) -> Result<Vec<String>, String> {
         };
         lines.push(step.unwrap_or_else(|why| why));
     }
-    let on = ask.session_list || settings::setting(state_dir, "session_list") == json!(true);
+    let on = ask.session_list || state_dir.setting("session_list") == json!(true);
     match hook::change(state_dir, !on, ask.dry) {
         Ok(done) => {
             lines.push(format!("waiting-PRs hook: {}", done.status));

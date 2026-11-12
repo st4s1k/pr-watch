@@ -4,6 +4,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use prw_core::log;
+use prw_core::statedir::StateDir;
 use serde_json::{json, Map, Value};
 
 use crate::pattern;
@@ -17,7 +18,7 @@ static LOCK: Mutex<()> = Mutex::new(());
 /// `change(local)` on your presets file, under its lock. What it returns is the answer; only an answer with `ok` writes
 /// the file back, whole, and its `activity` goes to the settings log. A file that could not be read is kept as
 /// presets.json.broken and a new one started.
-fn change_local(state_dir: &Path, change: impl FnOnce(&mut Value) -> Value) -> Value {
+fn change_local(state_dir: &StateDir, change: impl FnOnce(&mut Value) -> Value) -> Value {
     let _lock = LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let found = read_local(state_dir);
     let broke = !found["error"].is_null();
@@ -50,7 +51,7 @@ fn change_local(state_dir: &Path, change: impl FnOnce(&mut Value) -> Value) -> V
         .and_then(|map| map.remove("activity"))
         .and_then(|l| l.as_str().map(String::from))
     {
-        log::line_in(state_dir, log::SETTINGS, &line);
+        state_dir.log_line(log::SETTINGS, &line);
     }
     answer
 }
@@ -59,7 +60,7 @@ fn missing(title: &str, what: &str) -> Value {
     json!({"ok": false, "message": format!("{what}: no team preset called {}", if title.is_empty() { "(none)" } else { title })})
 }
 
-fn with(state_dir: &Path, builtin: &Path, said: Value) -> Value {
+fn with(state_dir: &StateDir, builtin: &Path, said: Value) -> Value {
     let mut all = answer(state_dir, builtin);
     all.as_object_mut()
         .into_iter()
@@ -110,7 +111,7 @@ fn from_form(raw: &Value, host: &str) -> Value {
 
 /// POST /api/presets/save {"title": the preset of yours it replaces ("" for a new one), "base": that preset as the page
 /// loaded it, "preset": the manager's form}.
-pub fn save(state_dir: &Path, builtin: &Path, github_host: &str, request: &Value) -> Value {
+pub fn save(state_dir: &StateDir, builtin: &Path, github_host: &str, request: &Value) -> Value {
     let preset = from_form(&request["preset"], github_host);
     let (was, base) = (
         text(&request["title"]),
@@ -177,7 +178,7 @@ pub fn save(state_dir: &Path, builtin: &Path, github_host: &str, request: &Value
 }
 
 /// POST /api/presets/delete {"title"}: a preset of yours is deleted; a built-in one is only hidden here.
-pub fn delete(state_dir: &Path, builtin: &Path, request: &Value) -> Value {
+pub fn delete(state_dir: &StateDir, builtin: &Path, request: &Value) -> Value {
     let title = text(&request["title"]);
     let built: Vec<String> = built_in(builtin)["presets"]
         .as_array()
@@ -224,7 +225,7 @@ pub fn delete(state_dir: &Path, builtin: &Path, request: &Value) -> Value {
 }
 
 /// POST /api/presets/restore: the built-in presets you hid are offered again.
-pub fn restore(state_dir: &Path, builtin: &Path) -> Value {
+pub fn restore(state_dir: &StateDir, builtin: &Path) -> Value {
     let built: Vec<String> = built_in(builtin)["presets"]
         .as_array()
         .into_iter()

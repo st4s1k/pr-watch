@@ -3,6 +3,7 @@
 //! its own commits (after the last one it shares with the merged PR) are rebased. A base with an open PR, or whose
 //! newest PR is someone else's or not merged into main, is never changed.
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use std::path::Path;
 
 use prw_core::git::Git;
@@ -45,7 +46,7 @@ pub(crate) fn default_branch(git: &Git, folder: &Path) -> String {
 /// tried again once the PR's head or main's moves. Nothing is written while gh posts as another account.
 pub fn stranded(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     (git, folder): (&Git, &Path),
     (repo, picture): (&Repo, &Picture),
 ) -> Result<Option<Under>, Failure> {

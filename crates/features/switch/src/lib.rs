@@ -12,9 +12,8 @@ mod tmux;
 
 pub use old_files::{on_listen, run as old_files};
 
-use std::path::Path;
-
 use prw_core::here::Here;
+use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
 use prw_core::{clock, log, memory};
 use prw_install::{hook, merge, release, rules};
@@ -27,13 +26,13 @@ const TMUX: &str = "switch-tmux";
 
 /// The old app's files where it ran: its watcher's log or its LaunchAgent. Nothing outside the state folder is
 /// touched without one of them (a sandbox or a fresh install has none).
-fn old_app(state_dir: &Path) -> bool {
+fn old_app(state_dir: &StateDir) -> bool {
     state_dir.join("actions.log").is_file()
         || agent::plist(state_dir).is_some_and(|plist| plist.is_file())
 }
 
 /// The release's skills over the installed copies, as an update merges them.
-fn skills(state_dir: &Path, dry: bool) -> Vec<String> {
+fn skills(state_dir: &StateDir, dry: bool) -> Vec<String> {
     if dry {
         return vec!["skills: would be merged with the release's".into()];
     }
@@ -50,7 +49,7 @@ fn skills(state_dir: &Path, dry: bool) -> Vec<String> {
 }
 
 /// The old hook and rules in Claude's settings, in prw's words.
-fn claude(state_dir: &Path, dry: bool) -> Vec<String> {
+fn claude(state_dir: &StateDir, dry: bool) -> Vec<String> {
     let hook = if hook::on() {
         match hook::change(state_dir, false, dry) {
             Ok(done) => format!("waiting-PRs hook: {}", done.status),
@@ -81,7 +80,7 @@ fn first(
 }
 
 /// The steps of the switch, one line each. `dry` writes and ends nothing. Err is why it could not start.
-pub fn run(state_dir: &Path, registry: &Registry, dry: bool) -> Result<Vec<String>, String> {
+pub fn run(state_dir: &StateDir, registry: &Registry, dry: bool) -> Result<Vec<String>, String> {
     let old = old_app(state_dir);
     let mut lines = Vec::new();
     let mut conn = None;
@@ -128,7 +127,7 @@ pub fn run(state_dir: &Path, registry: &Registry, dry: bool) -> Result<Vec<Strin
 /// What prw serve does at its start: the whole switch when none was made yet. After it, only what a back-out may
 /// have brought back: the old LaunchAgent (the old release's Install writes it again) and the old tmux server while a
 /// session of it was at work. Never stops the start: what it could not do is in the actions log.
-pub fn on_start(state_dir: &Path, registry: &Registry) {
+pub fn on_start(state_dir: &StateDir, registry: &Registry) {
     let Ok(mut conn) = carry::open(state_dir) else {
         return;
     };

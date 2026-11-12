@@ -2,11 +2,11 @@
 //! what holds it, Reviewing (a pause is the same phase with the time it paused), or why no pass was started. Written by
 //! the owner of the passes (here) and read by the cards, one note per PR; the passes that run, by queue, are one note of
 //! their own, which `background` turns into the status's part.
-use std::path::Path;
 
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use prw_core::wire::Failure;
-use prw_core::{clock, door, keep, settings, uncounted};
+use prw_core::{clock, door, keep, uncounted};
 use prw_pr::engine::Ctx;
 use serde_json::{json, Value};
 
@@ -109,7 +109,7 @@ fn with_short(ctx: &Ctx, key: &str, mut note: Value) -> Value {
     note
 }
 
-pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+pub fn write(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     let waiting = pass::keys_in(ctx, "queued")?;
     let entries: Vec<_> = queue::all(ctx.conn)?
         .into_iter()
@@ -175,8 +175,7 @@ pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
                 phase["resume"] = phase["goesOnNext"].clone();
             } else {
                 // the time limit stops it by itself, the time the Mac slept not counted
-                let left = settings::session_minutes(state_dir) * 60
-                    + uncounted::since(since_secs, ctx.now);
+                let left = state_dir.session_minutes() * 60 + uncounted::since(since_secs, ctx.now);
                 phase["endsAt"] = json!(clock::stamp(since_secs + left));
                 running.push(key.clone());
             }
@@ -225,7 +224,7 @@ pub fn held_prompt(conn: &prw_core::store::Connection, key: &str) -> Option<Stri
 
 /// The status's `background`: whether reviews start by themselves, the passes that run (and by queue), and how many of
 /// each queue run at once and at most. The workers are read from the settings, so a press shows at once.
-pub fn background(conn: &prw_core::store::Connection, state_dir: &Path) -> Value {
+pub fn background(conn: &prw_core::store::Connection, state_dir: &StateDir) -> Value {
     let kept: Value = keep::note_get(conn, RUNNING, "all")
         .ok()
         .flatten()

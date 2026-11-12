@@ -1,7 +1,7 @@
 //! The page's Export, on a session's row, a card's closed session and the terminal panel: `POST /api/terminal/export
 //! {"repo", "pr", "session"}`. The session's Claude Code log becomes a Markdown file of its turns in `exports/` of the
 //! state folder (prw-activity's sessionlog), shown where it lives when the request comes from the computer itself.
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -10,7 +10,8 @@ use axum::routing::post;
 use axum::{Json, Router};
 use prw_activity::sessionlog;
 use prw_core::prkey::PrKey;
-use prw_core::{clock, open, paths, settings, store};
+use prw_core::statedir::StateDir;
+use prw_core::{clock, open, store};
 use prw_sessions::record::Record;
 use prw_usage::units;
 use serde_json::{json, Value};
@@ -33,9 +34,13 @@ fn place(session: &Record) -> String {
 
 /// The export's title and the facts under it: the PR (its address when its repo is watched), the ticket, the session,
 /// when it started and when it was exported.
-fn facts_of(state_dir: &Path, session: &Record, now: i64) -> (String, Vec<(&'static str, String)>) {
+fn facts_of(
+    state_dir: &StateDir,
+    session: &Record,
+    now: i64,
+) -> (String, Vec<(&'static str, String)>) {
     let url = session.pr.parse::<PrKey>().ok().and_then(|pr| {
-        let repos = settings::watched(state_dir);
+        let repos = state_dir.watched();
         let one = repos.iter().find(|one| one.name == pr.repo())?;
         Some(one.pr_url(pr.number()))
     });
@@ -58,8 +63,8 @@ fn facts_of(state_dir: &Path, session: &Record, now: i64) -> (String, Vec<(&'sta
     (title, facts)
 }
 
-fn write(state_dir: &Path, request: &Value, now: i64) -> Result<PathBuf, Refused> {
-    let conn = store::open(&paths::db(state_dir))
+fn write(state_dir: &StateDir, request: &Value, now: i64) -> Result<PathBuf, Refused> {
+    let conn = store::open(&state_dir.db())
         .map_err(|why| refuse(StatusCode::INTERNAL_SERVER_ERROR, &why))?;
     let session = pick(&conn, request)?;
     let log = Some(&session.claude)

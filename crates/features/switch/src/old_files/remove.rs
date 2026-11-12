@@ -4,6 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use prw_core::paths::ENTRIES;
+use prw_core::statedir::StateDir;
 
 use super::names::glob;
 
@@ -31,7 +32,7 @@ pub fn size(bytes: u64) -> String {
 }
 
 /// The paths in `state_dir` that `name` is: itself when it is there, or what its `*` fits. A link counts as there.
-pub fn expand(state_dir: &Path, name: &str) -> Vec<PathBuf> {
+pub fn expand(state_dir: &StateDir, name: &str) -> Vec<PathBuf> {
     let name = name.trim_end_matches('/');
     if !name.contains('*') {
         let path = state_dir.join(name);
@@ -59,7 +60,7 @@ fn is_folder(path: &Path) -> bool {
 
 /// prw's table writes `path` (a pattern like `macwait/<pid>.json`, or a folder with a closing `/`). A folder in the
 /// table is a real folder, never a link.
-fn in_the_table(state_dir: &Path, path: &Path) -> bool {
+fn in_the_table(state_dir: &StateDir, path: &Path) -> bool {
     let Ok(rel) = path.strip_prefix(state_dir) else {
         return false;
     };
@@ -102,7 +103,7 @@ fn angle_to_star(part: &str) -> String {
 }
 
 /// Delete `path`; true when it is gone. What the table names stays (false, and not a failure).
-pub fn delete(state_dir: &Path, path: &Path, tally: &mut Tally) -> bool {
+pub fn delete(state_dir: &StateDir, path: &Path, tally: &mut Tally) -> bool {
     if in_the_table(state_dir, path) {
         return false;
     }
@@ -142,7 +143,7 @@ fn fail(path: &Path, why: std::io::Error, tally: &mut Tally) -> bool {
 }
 
 /// Everything in `names` that is there and not prw's, deleted (`dry`: only counted in `listed`).
-pub fn kind(state_dir: &Path, names: &[&str], dry: bool) -> (Tally, Vec<String>) {
+pub fn kind(state_dir: &StateDir, names: &[&str], dry: bool) -> (Tally, Vec<String>) {
     let mut tally = Tally::default();
     let mut listed = Vec::new();
     for path in names.iter().flat_map(|name| expand(state_dir, name)) {

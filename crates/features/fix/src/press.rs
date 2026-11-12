@@ -3,11 +3,11 @@
 //! Each answers `(ok, message)` in the toast's words.
 use prw_core::action::{Tell, Told};
 use prw_core::prkey::PrKey;
-use std::path::Path;
+use prw_core::statedir::StateDir;
 
 use prw_core::checkouts::{FIX_STOPPED, REBASE_STOPPED, UNSAVED};
+use prw_core::keep;
 use prw_core::table::Who;
-use prw_core::{keep, settings};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
@@ -23,8 +23,8 @@ pub type Said = (bool, String);
 const PUSH_SWITCH: &str = "auto_push";
 
 /// The press's PR: a watched repo's open PR of yours. (key, how the toast names it)
-fn pr_of(ctx: &Ctx, state_dir: &Path, pr: &PrKey) -> Result<(String, String), String> {
-    if settings::repo(state_dir, pr.repo()).is_none() || pr.number() == 0 {
+fn pr_of(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(String, String), String> {
+    if state_dir.repo(pr.repo()).is_none() || pr.number() == 0 {
         return Err("which PR?".into());
     }
     let (key, toast) = (pr.to_string(), pr.shown());
@@ -38,7 +38,7 @@ fn pr_of(ctx: &Ctx, state_dir: &Path, pr: &PrKey) -> Result<(String, String), St
 }
 
 /// Send to my session: the open work (or the `ids` named) goes to your session, with Auto-fix on or off.
-pub fn send(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, ids: &[&str]) -> Said {
+pub fn send(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, ids: &[&str]) -> Said {
     let (key, toast) = match pr_of(ctx, state_dir, pr) {
         Ok(found) => found,
         Err(why) => return (false, why),
@@ -104,12 +104,12 @@ pub fn send(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, ids: &[&str]) -> Said {
 }
 
 /// The PR's own Auto-fix switch (`on`): off, nothing more goes by itself.
-pub fn switch(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, on: bool) -> Said {
+pub fn switch(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, on: bool) -> Said {
     let (key, toast) = match pr_of(ctx, state_dir, pr) {
         Ok(found) => found,
         Err(why) => return (false, why),
     };
-    if !settings::auto_fix(state_dir) {
+    if !state_dir.auto_fix() {
         return (false, format!("{toast}: Auto-fix is off in Settings"));
     }
     if let Err(why) = keep::put_switch(ctx.conn, &key, prw_pr::autofix::SWITCH, on) {
@@ -129,12 +129,12 @@ pub fn switch(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, on: bool) -> Said {
 }
 
 /// The PR's own Auto-push switch (`on`), beside its Auto-fix: it needs both that and the global Auto-push.
-pub fn push_switch(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, on: bool) -> Said {
+pub fn push_switch(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, on: bool) -> Said {
     let (key, toast) = match pr_of(ctx, state_dir, pr) {
         Ok(found) => found,
         Err(why) => return (false, why),
     };
-    if !settings::auto_push(state_dir) {
+    if !state_dir.auto_push() {
         return (false, format!("{toast}: Auto-push is off in Settings"));
     }
     if !autofix::on(ctx.conn, state_dir, &key).unwrap_or(false) {
@@ -161,7 +161,7 @@ pub fn push_switch(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, on: bool) -> Sai
 /// is gone.
 fn unsaved_press(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     (key, toast, picture): (&str, &str, &Picture),
     how: Press,
 ) -> Said {
@@ -196,7 +196,7 @@ fn unsaved_press(
 /// PR in any other state or for another reason only has its copy cleaned. `done` says what was done to the copy.
 fn moved_on(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     (key, picture): (&str, &Picture),
     (done, held): (String, Option<String>),
 ) -> Said {
@@ -248,7 +248,7 @@ fn moved_on(
 
 /// The telling row: start the fix session now, stop or go on telling the one told, keep or throw away the unsaved
 /// changes.
-pub fn tell_row(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, how: Tell) -> Said {
+pub fn tell_row(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, how: Tell) -> Said {
     let (key, toast) = match pr_of(ctx, state_dir, pr) {
         Ok(found) => found,
         Err(why) => return (false, why),
@@ -310,7 +310,7 @@ fn said(result: Result<String, prw_core::wire::Failure>) -> Said {
 }
 
 /// A teammate's comment Mark: a word of yours on it, here only.
-pub fn mark(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, id: &str, mark: &str) -> Said {
+pub fn mark(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, id: &str, mark: &str) -> Said {
     if let Err(why) = pr_of(ctx, state_dir, pr) {
         return (false, why);
     }
@@ -318,7 +318,7 @@ pub fn mark(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, id: &str, mark: &str) -
 }
 
 /// A teammate's comment Post: the draft of its reply goes up now, once.
-pub fn post(ctx: &mut Ctx, state_dir: &Path, pr: &PrKey, id: &str) -> Said {
+pub fn post(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, id: &str) -> Said {
     if let Err(why) = pr_of(ctx, state_dir, pr) {
         return (false, why);
     }

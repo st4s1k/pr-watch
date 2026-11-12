@@ -4,10 +4,10 @@
 //! never has Start: the story row's Start starts it (`storystart`). Nothing is on a ticket when it has no PR in any state, no
 //! kept step, no session of PR Watch's, no teammate's PR and no branch on origin that names it (as the check last saw
 //! them; Start looks at the branches again when it is pressed).
-use std::path::Path;
 
 use prw_core::claimed;
 use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_sessions::record;
 use serde_json::{json, Value};
@@ -39,7 +39,7 @@ pub fn nobody(conn: &Connection, key: &str, has_pr: bool) -> bool {
 
 /// True when the app treats `key` as stopped: you stopped it, or its session ended with no Stop of yours. The row draws
 /// Resume for it, and its map does not run.
-pub fn stopped(state_dir: &Path, conn: &Connection, key: &str) -> bool {
+pub fn stopped(state_dir: &StateDir, conn: &Connection, key: &str) -> bool {
     Ticket::of(conn, key)
         .step_word()
         .is_some_and(|step| step == "stopped")
@@ -61,7 +61,7 @@ fn give_back(found: &Yours) -> Value {
 /// state, `head` that it is a story with subtasks (`storystart` gives it Start), `nested` that it is a subtask whose story
 /// is on the tab (it has no Start of its own, only Resume).
 pub fn of(
-    state_dir: &Path,
+    state_dir: &StateDir,
     conn: &Connection,
     row: &Value,
     step: Option<&str>,

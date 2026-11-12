@@ -2,9 +2,9 @@
 //! with the words to answer. An item told and not answered (`prw ack` or `prw settled`) in 10 minutes lets the
 //! fix session take the PR, never while your session waits at a prompt: it cannot answer before you do. Under a claim
 //! on the ticket the session is told the same, and the fix session never takes the PR: the message says nothing of it.
-use std::path::Path;
 
 use prw_core::claimed;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
@@ -117,7 +117,7 @@ pub fn take(ctx: &mut Ctx, key: &str, stay: i64) -> Result<(), Failure> {
 /// Tell `one` the open items it was not told yet, once each.
 pub fn tell(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     key: &str,
     (picture, open): (&Picture, &Open),
     one: &Listed,

@@ -3,9 +3,9 @@
 //! actions.log: `note` (leave it), `tell` (a message), `resume` (close and start it again, once), `close` (end it; the
 //! caller then sends its PR or ticket to Your call). "No session starts another or hands it work"
 //! (dev/specs/state-machine.md): the judge asks, the app moves.
-use std::path::Path;
 
 use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, keep, log};
 
@@ -47,7 +47,7 @@ pub enum Resumed {
 
 /// The state folder and the connection the judge's moves go through.
 pub struct Judge<'a> {
-    pub state_dir: &'a Path,
+    pub state_dir: &'a StateDir,
     pub conn: &'a mut Connection,
 }
 
@@ -189,8 +189,10 @@ mod tests {
 
     const NOW: i64 = 2_000_000;
 
-    fn world(name: &str, looks: &[i64]) -> (Connection, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("prw-judge-{}-{name}", std::process::id()));
+    fn world(name: &str, looks: &[i64]) -> (Connection, StateDir) {
+        let dir = StateDir::new(
+            std::env::temp_dir().join(format!("prw-judge-{}-{name}", std::process::id())),
+        );
         let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
         keep::note_put(
             &mut conn,
@@ -220,7 +222,7 @@ mod tests {
         }
         .wake(&session(), Sign::Silent, NOW);
         assert_eq!(got, Ok(false));
-        drop(std::fs::remove_dir_all(dir));
+        drop(std::fs::remove_dir_all(&*dir));
     }
 
     #[test]
@@ -233,7 +235,7 @@ mod tests {
             conn: &mut conn,
         };
         assert!(judge.looks("fix-1", NOW).is_empty());
-        drop(std::fs::remove_dir_all(dir));
+        drop(std::fs::remove_dir_all(&*dir));
     }
 
     #[test]

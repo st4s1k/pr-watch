@@ -2,11 +2,8 @@
 //! and the permission rule go out of Claude's files, and without `--keep` your settings, the state folder and the logs
 //! go too. It ends by saying what still runs. The caller stops `prw serve` (the CLI before, the route after it
 //! answered): this module only looks at what is left.
+use prw_core::statedir::StateDir;
 use std::fs;
-use std::path::Path;
-
-use prw_core::paths;
-use prw_core::session::client;
 
 use crate::{hook, rules, skills};
 
@@ -24,20 +21,21 @@ pub struct Outcome {
     pub left: Vec<String>,
 }
 
-fn live(state_dir: &Path) -> Vec<String> {
-    client::list(state_dir)
+fn live(state_dir: &StateDir) -> Vec<String> {
+    state_dir
+        .list_sessions()
         .iter()
         .filter_map(|session| session["id"].as_str().map(String::from))
         .collect()
 }
 
-pub fn run(state_dir: &Path, ask: &Ask) -> Result<Outcome, String> {
+pub fn run(state_dir: &StateDir, ask: &Ask) -> Result<Outcome, String> {
     let mut lines = Vec::new();
     let sessions = live(state_dir);
     for id in &sessions {
         if ask.dry {
             lines.push(format!("would end the session {id}"));
-        } else if let Err(why) = client::end(state_dir, id) {
+        } else if let Err(why) = state_dir.end_session(id) {
             lines.push(format!("the session {id} did not end: {why}"));
         } else {
             lines.push(format!("ended the session {id}"));
@@ -76,7 +74,7 @@ pub fn run(state_dir: &Path, ask: &Ask) -> Result<Outcome, String> {
 }
 
 /// config.json with its copy, the state folder and the logs.
-fn purge(state_dir: &Path, dry: bool) -> Result<String, String> {
+fn purge(state_dir: &StateDir, dry: bool) -> Result<String, String> {
     let home = prw_core::home::user_dir();
     if state_dir.as_os_str().is_empty()
         || state_dir.parent().is_none()
@@ -94,8 +92,8 @@ fn purge(state_dir: &Path, dry: bool) -> Result<String, String> {
         ));
     }
     for file in [
-        paths::config(state_dir),
-        paths::config(state_dir).with_extension("json.bak"),
+        state_dir.config(),
+        state_dir.config().with_extension("json.bak"),
     ] {
         let _ = fs::remove_file(file);
     }

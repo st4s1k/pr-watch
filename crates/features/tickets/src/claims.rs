@@ -4,9 +4,9 @@
 //! brings the tickets back to plan, in the conversation they had, or, with an open PR of yours on them, to PR open, where
 //! PR Watch looks after the PR again and starts no plan. A ticket whose PRs all merged or closed is not given back: it
 //! stays Not yours until Jira shows Done. An own task with an open PR of yours is given back by the check (`owndone`).
-use std::path::Path;
 
 use prw_core::door::Moved;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::{claimed, clock, keep};
@@ -51,7 +51,7 @@ fn reach(conn: &Connection, key: &str) -> Vec<String> {
 
 /// You are on `key` (`by`: who ran it): the first claim stays.
 pub fn claim(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     (key, by): (&str, &str),
@@ -63,7 +63,7 @@ pub fn claim(
 /// A session hands `key`, a subtask or a lone ticket with nothing to code, back as your own task: a claim marked with
 /// `why`. A story is refused: a claim on a story reaches its subtasks.
 pub fn own(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     (key, by, why): (&str, &str, &str),
@@ -96,7 +96,7 @@ pub fn own_task(conn: &Connection, key: &str) -> Option<String> {
 }
 
 fn keep_claim(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     (key, by): (&str, &str),
@@ -169,7 +169,7 @@ impl<'a> Yours<'a> {
 
 /// You give `key` back (`prw unclaim-ticket`).
 pub fn unclaim(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     key: &str,
@@ -186,7 +186,7 @@ pub fn unclaim(
 
 /// The move that gives a ticket back, by you or by the check (an own task with an open PR of yours, `owndone`).
 pub(crate) struct GiveBack<'a> {
-    pub state_dir: &'a Path,
+    pub state_dir: &'a StateDir,
     pub reg: &'a Registry,
     pub by: Who<'a>,
     pub now: i64,

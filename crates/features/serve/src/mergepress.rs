@@ -2,22 +2,22 @@
 //! lines (`POST /api/merged/remove`, `/branch`, `/clear`, `/branches`) and a failing check's Re-run (`POST /api/action
 //! check-rerun`). Each answers `{"ok", "message"}`; the code is the press's own (400 a wrong request, 404 not a merged
 //! PR, 409 GitHub would close a PR, 502 GitHub said no).
-use std::path::Path;
 
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
+use prw_core::clock;
 use prw_core::prkey::PrKey;
-use prw_core::{clock, settings};
+use prw_core::statedir::StateDir;
 use prw_merge::{branch, checks, waits};
 use prw_pr::engine::Ctx;
 use serde_json::{json, Value};
 
 use crate::app::App;
 
-type Press = fn(&mut Ctx, &Path, &Value) -> (u16, Value);
+type Press = fn(&mut Ctx, &StateDir, &Value) -> (u16, Value);
 
 /// The presses: an address and the function that answers it.
 const PRESSES: [(&str, Press); 8] = [
@@ -74,16 +74,16 @@ pub fn rerun(app: &App, pr: &PrKey, check: &str) -> Response {
 }
 
 /// Run one press with the state's context.
-fn run(app: &App, press: impl FnOnce(&mut Ctx, &Path) -> (u16, Value)) -> Response {
+fn run(app: &App, press: impl FnOnce(&mut Ctx, &StateDir) -> (u16, Value)) -> Response {
     let shared = &app.shared;
     let (code, body) = shared.with_db(|conn| {
         let mut ctx = Ctx {
             conn,
             reg: &shared.registry,
             now: clock::now(),
-            auto_push: settings::auto_push(&shared.state_dir),
-            auto_fix: settings::auto_fix(&shared.state_dir),
-            auto_merge: settings::auto_merge(&shared.state_dir),
+            auto_push: shared.state_dir.auto_push(),
+            auto_fix: shared.state_dir.auto_fix(),
+            auto_merge: shared.state_dir.auto_merge(),
         };
         press(&mut ctx, &shared.state_dir)
     });

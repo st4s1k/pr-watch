@@ -2,11 +2,11 @@
 //! status|self-start|self-end|settle|conflict-start|conflict-end|checks-start|checks-end|finish|tidy`, and the plan's
 //! `ask|answer|searched|limit`. The call is parsed in prw-core (`Pass`). They say what the pass does on GitHub, in
 //! the lines the pr-review skill reads; the doing is in prw-reviews.
-use std::path::Path;
 
 use prw_core::action::{Parsed, Pass, PassMove};
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Args, Reply};
 use prw_pr::engine::Ctx;
 use prw_reviews::{
@@ -48,7 +48,7 @@ pub fn run(app: &App, args: &Args, said: Parsed<Pass>) -> Reply {
 
 fn on_pr(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     args: &Args,
     (repo, pr): (&Repo, &PrKey),
     (step, id): (PassMove, &str),
@@ -113,7 +113,7 @@ fn on_pr(
 
 fn end_pass(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     args: &Args,
     (repo, pr): (&Repo, &PrKey),
     id: &str,

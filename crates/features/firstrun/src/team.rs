@@ -1,10 +1,11 @@
 //! Team presets on screen 2: the built-in file's and your own, as Settings lists them.
+use prw_core::statedir::StateDir;
 use std::path::Path;
 
 use prw_settings::presets;
 use serde_json::Value;
 
-fn all(state_dir: &Path, builtin: &Path) -> Vec<Value> {
+fn all(state_dir: &StateDir, builtin: &Path) -> Vec<Value> {
     presets::answer(state_dir, builtin)["presets"]
         .as_array()
         .cloned()
@@ -12,7 +13,7 @@ fn all(state_dir: &Path, builtin: &Path) -> Vec<Value> {
 }
 
 /// The titles to pick from; none when there is no preset file, or it does not read.
-pub fn titles(state_dir: &Path, builtin: &Path) -> Vec<String> {
+pub fn titles(state_dir: &StateDir, builtin: &Path) -> Vec<String> {
     all(state_dir, builtin)
         .iter()
         .filter_map(|preset| preset["title"].as_str().map(String::from))
@@ -20,7 +21,7 @@ pub fn titles(state_dir: &Path, builtin: &Path) -> Vec<String> {
 }
 
 /// The preset called `title`, whole.
-pub fn find(state_dir: &Path, builtin: &Path, title: &str) -> Option<Value> {
+pub fn find(state_dir: &StateDir, builtin: &Path, title: &str) -> Option<Value> {
     all(state_dir, builtin)
         .into_iter()
         .find(|preset| preset["title"].as_str() == Some(title))

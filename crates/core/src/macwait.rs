@@ -2,11 +2,12 @@
 //! know: `macwait/<pid>.json` in the state folder. A mark whose process is gone, or older than the limit, counts as none.
 #![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
+use crate::statedir::StateDir;
 use crate::{clock, machine};
 
 /// How often a waiting guard looks at the load, and how long it waits at most (a hook may run 10 min).
@@ -21,8 +22,10 @@ pub struct Mark {
     pub key: Option<String>,
 }
 
-fn folder(state_dir: &Path) -> PathBuf {
-    state_dir.join("macwait")
+impl StateDir {
+    fn macwait_folder(&self) -> PathBuf {
+        self.join("macwait")
+    }
 }
 
 fn setting(name: &str, default: u64) -> u64 {
@@ -55,44 +58,46 @@ pub fn key_of(path: &str) -> Option<String> {
         .next_back()
 }
 
-/// Waits while the computer is loaded, with a mark for `prw mac-waits`; goes on when the load drops or at the limit.
-pub fn hold(state_dir: &Path, work: &str) {
-    if !machine::loaded() {
-        return;
+impl StateDir {
+    /// Waits while the computer is loaded, with a mark for `prw mac-waits`; goes on when the load drops or at the limit.
+    pub fn macwait_hold(&self, work: &str) {
+        if !machine::loaded() {
+            return;
+        }
+        let mark = Mark {
+            pid: std::process::id(),
+            since: clock::now(),
+            folder: work.to_string(),
+            key: key_of(work),
+        };
+        let file = self.macwait_folder().join(format!("{}.json", mark.pid));
+        let kept = fs::create_dir_all(self.macwait_folder())
+            .and_then(|()| fs::write(&file, serde_json::to_string(&mark).unwrap_or_default()));
+        let (poll, limit) = (
+            Duration::from_millis(setting("PRW_MACWAIT_POLL_MS", POLL_MS)),
+            Duration::from_secs(setting("PRW_MACWAIT_LIMIT_S", LIMIT_S)),
+        );
+        let start = Instant::now();
+        while machine::loaded() && start.elapsed() < limit {
+            std::thread::sleep(poll);
+        }
+        if kept.is_ok() {
+            let _ = fs::remove_file(file);
+        }
     }
-    let mark = Mark {
-        pid: std::process::id(),
-        since: clock::now(),
-        folder: work.to_string(),
-        key: key_of(work),
-    };
-    let file = folder(state_dir).join(format!("{}.json", mark.pid));
-    let kept = fs::create_dir_all(folder(state_dir))
-        .and_then(|()| fs::write(&file, serde_json::to_string(&mark).unwrap_or_default()));
-    let (poll, limit) = (
-        Duration::from_millis(setting("PRW_MACWAIT_POLL_MS", POLL_MS)),
-        Duration::from_secs(setting("PRW_MACWAIT_LIMIT_S", LIMIT_S)),
-    );
-    let start = Instant::now();
-    while machine::loaded() && start.elapsed() < limit {
-        std::thread::sleep(poll);
-    }
-    if kept.is_ok() {
-        let _ = fs::remove_file(file);
-    }
-}
 
-/// The marks of sessions that wait now, oldest first.
-pub fn live(state_dir: &Path) -> Vec<Mark> {
-    let now = clock::now();
-    let mut marks: Vec<Mark> = fs::read_dir(folder(state_dir))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|entry| fs::read_to_string(entry.path()).ok())
-        .filter_map(|text| serde_json::from_str::<Mark>(&text).ok())
-        .filter(|mark| machine::alive(mark.pid) && now - mark.since <= LIMIT_S as i64 + 60)
-        .collect();
-    marks.sort_by_key(|mark| mark.since);
-    marks
+    /// The marks of sessions that wait now, oldest first.
+    pub fn macwait_live(&self) -> Vec<Mark> {
+        let now = clock::now();
+        let mut marks: Vec<Mark> = fs::read_dir(self.macwait_folder())
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| fs::read_to_string(entry.path()).ok())
+            .filter_map(|text| serde_json::from_str::<Mark>(&text).ok())
+            .filter(|mark| machine::alive(mark.pid) && now - mark.since <= LIMIT_S as i64 + 60)
+            .collect();
+        marks.sort_by_key(|mark| mark.since);
+        marks
+    }
 }

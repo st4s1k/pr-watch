@@ -1,6 +1,5 @@
 //! `App::act`: the word dispatch. Each arm is one call on the file that owns the action's words.
 use prw_core::action::Action;
-use prw_core::daily;
 use prw_core::wire::{Args, Reply};
 use prw_push::checkout::Press;
 
@@ -13,7 +12,7 @@ use crate::{
 
 impl App {
     pub(super) fn act(self, args: &Args, command: &[String], action: Action) -> Reply {
-        let state_dir = self.state_dir.as_path();
+        let state_dir = &self.state_dir;
         match action {
             Action::Version => Ok(words::version(args)),
             Action::Db => words::db(&self, args),
@@ -29,7 +28,7 @@ impl App {
             Action::Errors => errorwords::errors(&self, args),
             Action::ErrorsAck(ids) => errorwords::acknowledge(&self, args, ids),
             Action::Health => errorwords::health(&self, args),
-            Action::Daily => daily::run(state_dir, self.registry()),
+            Action::Daily => state_dir.run_daily(self.registry()),
             Action::Serve => self.serve(args),
             Action::Quit => prw_serve::quit(state_dir),
             Action::Press(button) => prw_serve::press(state_dir, button, args.json()),

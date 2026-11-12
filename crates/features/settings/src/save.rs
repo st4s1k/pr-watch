@@ -1,9 +1,9 @@
 //! Save itself: config.json written whole at once, the old one kept as config.json.bak, and what changed in the
 //! settings log (the Activity panel's "config changed" lines).
 use std::fs;
-use std::path::Path;
 
-use prw_core::{log, paths};
+use prw_core::log;
+use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::defaults::expanded;
@@ -14,8 +14,8 @@ pub type Change = (String, Value, Value);
 
 /// Write `clean` as config.json (`backup`: the version that reads goes to config.json.bak first, one that does not to
 /// config.json.broken), then one line of what changed, with `by`.
-pub fn save(state_dir: &Path, clean: &Value, backup: bool, by: &str) -> Result<(), String> {
-    let file = paths::config(state_dir);
+pub fn save(state_dir: &StateDir, clean: &Value, backup: bool, by: &str) -> Result<(), String> {
+    let file = state_dir.config();
     let old = read_raw(state_dir);
     if backup && file.exists() {
         let target = if old.is_ok() { "bak" } else { "broken" };
@@ -46,11 +46,7 @@ pub fn save(state_dir: &Path, clean: &Value, backup: bool, by: &str) -> Result<(
             } else {
                 format!("{}…", said.chars().take(899).collect::<String>())
             };
-            log::line_in(
-                state_dir,
-                log::SETTINGS,
-                &format!("config changed: {said} ({by})"),
-            );
+            state_dir.log_line(log::SETTINGS, &format!("config changed: {said} ({by})"));
         }
     }
     Ok(())

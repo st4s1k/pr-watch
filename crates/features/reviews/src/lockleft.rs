@@ -1,10 +1,10 @@
 //! A reviewing lock a pass could not take off holds the merge. The sweep tries it again at each check; while GitHub
 //! still refuses, it is one error in Errors, per PR, with the PR's link, and it works again once the lock is off.
-use std::path::Path;
 
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
+use prw_core::statedir::StateDir;
 use prw_errors::Report;
 
 fn source(key: &str) -> String {
@@ -12,7 +12,7 @@ fn source(key: &str) -> String {
 }
 
 /// The one more try failed: the lock still blocks the merge.
-pub fn still_on(state_dir: &Path, (repo, pr): (&Repo, &PrKey), why: &str) {
+pub fn still_on(state_dir: &StateDir, (repo, pr): (&Repo, &PrKey), why: &str) {
     let (key, number) = (&pr.to_string(), pr.number());
     let what = format!("{} PR {number}", repo.name);
     let mut error = Report::new(
@@ -34,6 +34,6 @@ pub fn still_on(state_dir: &Path, (repo, pr): (&Repo, &PrKey), why: &str) {
 }
 
 /// The lock is off: its error works again.
-pub fn off(state_dir: &Path, key: &str) {
+pub fn off(state_dir: &StateDir, key: &str) {
     prw_errors::recovered(state_dir, &source(key));
 }

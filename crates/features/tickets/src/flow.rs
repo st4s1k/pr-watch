@@ -4,10 +4,10 @@
 //! (`owndone`), and a subtask that waited for a sibling goes to plan once the sibling is done or over. A ticket's session stays open while its PR is open; moving to finishing tells it
 //! to finish (a session that ended is taken up again with its memory), and `stay.rs` ends it once the merge is old
 //! enough. Nothing here writes to Jira or GitHub.
-use std::path::Path;
 
 use prw_core::door::Moved;
 use prw_core::log;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use serde_json::Value;
@@ -74,7 +74,7 @@ impl Facts<'_> {
 fn pass(
     conn: &mut Connection,
     reg: &Registry,
-    state_dir: &Path,
+    state_dir: &StateDir,
     rows: &[&Value],
     siblings: bool,
     now: i64,
@@ -139,7 +139,7 @@ fn pass(
 /// The check's turn: the own tasks with an open PR of yours end, every ticket of the read is sent its picture, then
 /// the sessions of the merged tickets that stayed open long enough end.
 pub fn follow(
-    state_dir: &Path,
+    state_dir: &StateDir,
     reg: &Registry,
     conn: &mut Connection,
     data: &Value,

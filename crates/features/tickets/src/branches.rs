@@ -3,11 +3,10 @@
 //! repo (`look`, paged) and keeps the ones that name a ticket not done, so a row can say who is on it without a press.
 //! A branch names a key when the key stands in it on its own, in any case: "API-12-void" and "feature/api-12" do;
 //! "API-120" and "XSBK-12" do not.
-use std::path::Path;
 
 use prw_core::github::Github;
 use prw_core::keep;
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_errors::Report;
 use serde_json::{json, Value};
@@ -29,10 +28,10 @@ pub fn names(branch: &str, key: &str) -> bool {
 
 /// `<repo>: <branch>` for each branch of the watched repos that names `key`; an error when a repo cannot be asked (the
 /// answer is then unknown, not none).
-pub fn naming(state_dir: &Path, key: &str) -> Result<Vec<String>, String> {
+pub fn naming(state_dir: &StateDir, key: &str) -> Result<Vec<String>, String> {
     let github = Github::find()?;
     let mut found = Vec::new();
-    for repo in settings::watched(state_dir) {
+    for repo in state_dir.watched() {
         found.extend(
             github
                 .branches_named(&repo, key)
@@ -99,7 +98,7 @@ fn had(before: &Value, repo: &str, keys: &[&str]) -> Vec<(String, String)> {
 
 /// The check's look: every branch of every watched repo that names a ticket of the read that is not done, kept. A repo
 /// that cannot be read keeps the branches it had; the line says which.
-pub fn look(state_dir: &Path, conn: &mut Connection, data: &Value) -> Vec<String> {
+pub fn look(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec<String> {
     let keys: Vec<&str> = read::all(data)
         .into_iter()
         .filter(|row| !read::done(row))
@@ -108,7 +107,7 @@ pub fn look(state_dir: &Path, conn: &mut Connection, data: &Value) -> Vec<String
     let before = kept(conn);
     let mut lines = Vec::new();
     let mut found: serde_json::Map<String, Value> = serde_json::Map::new();
-    for repo in settings::watched(state_dir) {
+    for repo in state_dir.watched() {
         let listed = Github::find().and_then(|github| github.branches(&repo));
         let source = format!("tickets:branches:{}", repo.name);
         let named = match listed {

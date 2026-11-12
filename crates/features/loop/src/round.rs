@@ -1,6 +1,6 @@
 //! One check, from the look at GitHub to the steps and the events: the blocking work the loop runs on its own thread.
-use std::path::Path;
 
+use prw_core::statedir::StateDir;
 use prw_core::{clock, log, process};
 use prw_errors::Report;
 use prw_pr::check::Check;
@@ -28,7 +28,7 @@ impl Outcome {
 }
 
 /// A check's failure, one record in Errors (about `repo` when it is one repo's).
-pub fn reported(state_dir: &Path, repo: Option<&str>, why: &str) {
+pub fn reported(state_dir: &StateDir, repo: Option<&str>, why: &str) {
     let mut error = Report::new("watcher", "error", why);
     error.repo = repo.map(String::from);
     error.fix_hint = Some("It is tried again at the next check.".into());
@@ -36,7 +36,7 @@ pub fn reported(state_dir: &Path, repo: Option<&str>, why: &str) {
 }
 
 /// One round of the loop: `checker` checks unless a place is out of reach, and what it found is told.
-pub fn run(state_dir: &Path, checker: &dyn Check) -> Outcome {
+pub fn run(state_dir: &StateDir, checker: &dyn Check) -> Outcome {
     if let Some(place) = net::waiting_for(state_dir) {
         checker.offline();
         return Outcome {

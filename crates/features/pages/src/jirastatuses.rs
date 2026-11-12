@@ -4,7 +4,7 @@ use axum::extract::State;
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::Router;
-use prw_core::{clock, paths, store};
+use prw_core::{clock, store};
 use serde_json::{json, Value};
 
 use crate::look::Pages;
@@ -33,7 +33,7 @@ fn refused(why: &str, kept: bool) -> String {
 async fn part(pages: &Pages, fresh: bool) -> Response {
     let (dir, moves) = (pages.state_dir.clone(), pages.setup.tickets.jira_moves);
     let read = blocking(move || {
-        let mut conn = store::open(&paths::db(&dir))?;
+        let mut conn = store::open(&dir.db())?;
         Ok::<Value, String>(moves(&dir, &mut conn, fresh))
     })
     .await

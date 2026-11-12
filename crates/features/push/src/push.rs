@@ -1,10 +1,11 @@
 //! The push job: fold the staged fixes into the PR's one commit (its message kept), push with a lease on the head its
 //! owner read, post the replies, move the items, and end the job with its outcome.
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use std::path::Path;
 
 use prw_core::git::{said, Git};
-use prw_core::settings::{self, Repo};
+use prw_core::settings::Repo;
 use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{keep, log};
@@ -52,13 +53,14 @@ pub const LOST: &str = "pushlost";
 
 /// Why the staged fixes of `key` are not pushed yet: your own checkout forbids it (local.rs). The reason is kept for
 /// the card; a push that may go clears it. None: nothing is staged, or nothing holds it.
-pub fn held(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String>, Failure> {
+pub fn held(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<String>, Failure> {
     let pr_key: PrKey = key.parse()?;
     let name = pr_key.repo();
     let Some(staged) = keep::staged(ctx.conn, key)? else {
         return Ok(None);
     };
-    let repo = settings::repo(state_dir, name)
+    let repo = state_dir
+        .repo(name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
     let branch = ctx.picture(key)?.branch;
     let git = Git::find().map_err(usage)?;
@@ -77,13 +79,14 @@ pub fn held(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String>
 /// Run the push job `job` of `key` and end it: (how it ended, the done's answer).
 pub fn run(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     key: &str,
     job: &str,
 ) -> Result<(Outcome, Answer), Failure> {
     let pr_key: PrKey = key.parse()?;
     let name = pr_key.repo();
-    let repo = settings::repo(state_dir, name)
+    let repo = state_dir
+        .repo(name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
     let outcome = match keep::staged(ctx.conn, key)? {
         Some(staged) => {

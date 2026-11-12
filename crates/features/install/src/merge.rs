@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::Git;
+use prw_core::statedir::StateDir;
 
 use crate::release;
 use crate::skills;
@@ -64,7 +65,7 @@ fn merge_file(git: Option<&Git>, copy: &Path, base: &Path, new: &Path) -> Result
 
 /// A skill the release renamed carries its base along: `skills-base/<old>` becomes `skills-base/<new>` when the release
 /// ships the new name and not the old. The copy is yours under the new name; the merge then runs as for any skill.
-fn carry_renamed_bases(state_dir: &Path, shipped: &[String]) {
+fn carry_renamed_bases(state_dir: &StateDir, shipped: &[String]) {
     let has = |name: &str| shipped.iter().any(|one| one == name);
     for (old, new) in skills::RENAMED {
         let (was, now) = (
@@ -79,7 +80,7 @@ fn carry_renamed_bases(state_dir: &Path, shipped: &[String]) {
 
 /// Merge every installed skill with the release at `release_dir`. A skill with no copy is not installed, so not ours to
 /// merge; one with a copy and no base is kept as yours and named in `kept`.
-pub fn update(state_dir: &Path, release_dir: &Path) -> Result<Merged, String> {
+pub fn update(state_dir: &StateDir, release_dir: &Path) -> Result<Merged, String> {
     let git = Git::find().ok();
     let ships = release::skills_in(release_dir);
     let mut done = Merged::default();
@@ -181,11 +182,15 @@ mod tests {
         "name: ticket-workflow\nline one\nline two\nline three\nline four\nline five\n";
 
     /// A throwaway state folder and release folder under target/.
-    fn world(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+    fn world(name: &str) -> (StateDir, PathBuf, PathBuf) {
         let home = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join(format!("../../../target/{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&home);
-        (home.join("state"), home.join("release"), home)
+        (
+            StateDir::new(home.join("state")),
+            home.join("release"),
+            home,
+        )
     }
 
     fn write(file: PathBuf, text: &str) {

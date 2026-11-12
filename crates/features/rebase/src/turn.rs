@@ -1,9 +1,8 @@
 //! One rebase at a time on this Mac: the watcher's rebases and a Rebase now press take this turn, so two `git rebase`
 //! never run side by side. The watcher does not wait for it (the next check tries again); a press does.
 use std::fs::{File, OpenOptions, TryLockError};
-use std::path::Path;
 
-use prw_core::paths;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure};
 
 use crate::rebase::By;
@@ -14,13 +13,13 @@ pub struct Turn {
 }
 
 /// The turn for a rebase by `by`: None when the watcher finds another rebase running.
-pub fn take(state_dir: &Path, by: By) -> Result<Option<Turn>, Failure> {
+pub fn take(state_dir: &StateDir, by: By) -> Result<Option<Turn>, Failure> {
     std::fs::create_dir_all(state_dir).map_err(|why| usage(why.to_string()))?;
     let file = OpenOptions::new()
         .create(true)
         .truncate(false)
         .write(true)
-        .open(paths::rebase_lock(state_dir))
+        .open(state_dir.rebase_lock())
         .map_err(|why| usage(format!("rebase: no lock file: {why}")))?;
     match by {
         By::Press => file

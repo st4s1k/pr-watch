@@ -2,9 +2,9 @@
 //! watched repo, with "Show waiting PRs when you start Claude" on, it tells what waits for you, and once per head the
 //! open findings of the PR on the folder's branch; anywhere else it prints nothing. A session PR Watch started needs
 //! none of it.
-use std::path::Path;
 use std::process::Command;
 
+use prw_core::statedir::StateDir;
 use prw_core::{keep, settings, store};
 use serde_json::Value;
 
@@ -59,9 +59,9 @@ pub(crate) fn git(folder: &str, args: &[&str]) -> String {
 }
 
 /// The watched repo whose clone `folder` is in: its origin names the repo.
-pub(crate) fn repo_of(state_dir: &Path, folder: &str) -> Option<settings::Repo> {
+pub(crate) fn repo_of(state_dir: &StateDir, folder: &str) -> Option<settings::Repo> {
     let here = address(&git(folder, &["remote", "get-url", "origin"]))?;
-    settings::watched(state_dir).into_iter().find(|repo| {
+    state_dir.watched().into_iter().find(|repo| {
         let host = if repo.host.is_empty() {
             "github.com"
         } else {
@@ -91,13 +91,13 @@ fn waiting(prs: &[OpenPr], repo: &settings::Repo) -> String {
 /// The open findings of the PR on this folder's branch, said once per head to each session.
 fn findings(
     conn: &mut store::Connection,
-    state_dir: &Path,
+    state_dir: &StateDir,
     prs: &[OpenPr],
     repo: &settings::Repo,
     folder: &str,
     session: &str,
 ) -> String {
-    if settings::setting(state_dir, "auto_fix")["on"].as_bool() == Some(false) {
+    if state_dir.setting("auto_fix")["on"].as_bool() == Some(false) {
         return String::new();
     }
     let branch = git(folder, &["symbolic-ref", "--short", "-q", "HEAD"]);
@@ -124,7 +124,7 @@ fn findings(
 /// What the hook prints for the hook's JSON `input`; nothing when the folder is not a clone of a watched repo. `open`
 /// reads the open PRs for it, asked only in such a clone.
 pub fn hook(
-    state_dir: &Path,
+    state_dir: &StateDir,
     input: &str,
     open: impl FnOnce(&store::Connection) -> Option<Vec<OpenPr>>,
 ) -> String {
@@ -138,14 +138,14 @@ pub fn hook(
         String::from,
     );
     let session = hook["session_id"].as_str().unwrap_or("none");
-    let on = settings::setting(state_dir, "session_list");
+    let on = state_dir.setting("session_list");
     if std::env::var_os("PR_WATCH_BACKGROUND").is_some() || on.as_bool() != Some(true) {
         return String::new();
     }
     let Some(repo) = repo_of(state_dir, &folder) else {
         return String::new();
     };
-    let Ok(mut conn) = store::open(&prw_core::paths::db(state_dir)) else {
+    let Ok(mut conn) = store::open(&state_dir.db()) else {
         return String::new();
     };
     let Some(prs) = open(&conn) else {

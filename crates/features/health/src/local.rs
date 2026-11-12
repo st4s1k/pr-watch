@@ -5,7 +5,8 @@ use std::path::Path;
 use prw_core::checkouts::Refused;
 use prw_core::door::Machine;
 use prw_core::prkey::PrKey;
-use prw_core::{clock, paths, store};
+use prw_core::statedir::StateDir;
+use prw_core::{clock, store};
 use prw_errors::Record;
 use prw_pr::pr::Pr;
 
@@ -17,8 +18,8 @@ const LIMIT_MB: u64 = 1024;
 const NOT_COUNTED: [&str; 2] = ["checkouts", "hosts"];
 
 /// The config's own line, when it does not read.
-pub fn config(state_dir: &Path) -> Option<Problem> {
-    let file = paths::config(state_dir);
+pub fn config(state_dir: &StateDir) -> Option<Problem> {
+    let file = state_dir.config();
     let text = match fs::read_to_string(&file) {
         Ok(text) => text,
         Err(_) => return Some(Problem::new("config", "config.json is not there".into())),
@@ -50,8 +51,9 @@ fn size(folder: &Path, skip: &[&str]) -> u64 {
         .sum()
 }
 
-pub fn folder(state_dir: &Path) -> Option<Problem> {
-    let limit = prw_core::settings::setting(state_dir, "state_limit_mb")
+pub fn folder(state_dir: &StateDir) -> Option<Problem> {
+    let limit = state_dir
+        .setting("state_limit_mb")
         .as_u64()
         .unwrap_or(LIMIT_MB);
     let used = size(state_dir, &NOT_COUNTED) / (1024 * 1024);
@@ -64,7 +66,7 @@ pub fn folder(state_dir: &Path) -> Option<Problem> {
 }
 
 /// A step of the last check that failed.
-pub fn last_check(state_dir: &Path) -> Vec<Problem> {
+pub fn last_check(state_dir: &StateDir) -> Vec<Problem> {
     let round = prw_loop::check_steps(state_dir);
     round["steps"]
         .as_array()
@@ -84,8 +86,8 @@ pub fn last_check(state_dir: &Path) -> Vec<Problem> {
         .collect()
 }
 
-pub fn sessions(state_dir: &Path) -> Vec<Problem> {
-    let Ok(conn) = store::open(&paths::db(state_dir)) else {
+pub fn sessions(state_dir: &StateDir) -> Vec<Problem> {
+    let Ok(conn) = store::open(&state_dir.db()) else {
         return Vec::new();
     };
     prw_sessions::view::sheet(state_dir, &conn)
@@ -110,8 +112,8 @@ const ERROR_MINUTES: i64 = 60;
 const SEEN_MINUTES: i64 = 30;
 
 /// Each live session whose own line (`prw now`) waits on PR Watch for over 30 minutes.
-pub fn waits(state_dir: &Path) -> Vec<Problem> {
-    let Ok(conn) = store::open(&paths::db(state_dir)) else {
+pub fn waits(state_dir: &StateDir) -> Vec<Problem> {
+    let Ok(conn) = store::open(&state_dir.db()) else {
         return Vec::new();
     };
     let now = clock::now();
@@ -134,8 +136,8 @@ pub fn waits(state_dir: &Path) -> Vec<Problem> {
 impl Problem {
     /// Each PR whose rebase or conflict session checks refused twice in a row or more, while it still waits for it:
     /// the PR and the reason, which names who holds it.
-    pub fn refused(state_dir: &Path) -> Vec<Problem> {
-        let Ok(conn) = store::open(&paths::db(state_dir)) else {
+    pub fn refused(state_dir: &StateDir) -> Vec<Problem> {
+        let Ok(conn) = store::open(&state_dir.db()) else {
             return Vec::new();
         };
         let waits = |key: &str| {
@@ -160,8 +162,8 @@ impl Problem {
 
 /// Each open error above info that was first seen over an hour ago and seen in the last 30 minutes. The health
 /// check's own records are left out.
-pub fn errors(state_dir: &Path) -> Vec<Problem> {
-    let Ok(conn) = store::open(&paths::db(state_dir)) else {
+pub fn errors(state_dir: &StateDir) -> Vec<Problem> {
+    let Ok(conn) = store::open(&state_dir.db()) else {
         return Vec::new();
     };
     let now = clock::now();

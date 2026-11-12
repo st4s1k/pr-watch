@@ -2,6 +2,7 @@
 //! switches for you, and "Add them for me": into permissions.allow of ~/.claude/settings.json, after a backup.
 use std::path::Path;
 
+use prw_core::statedir::StateDir;
 use prw_core::{claude, home};
 use serde_json::{json, Value};
 
@@ -21,7 +22,7 @@ fn short(path: &Path) -> String {
 
 /// POST /api/setup/rules: the rules in permissions.allow, keeping everything else in the file; a rule already there is
 /// not added twice. A file that is not JSON, or not shaped as Claude Code's settings, is left as it is.
-pub fn add(state_dir: &Path) -> Value {
+pub fn add(state_dir: &StateDir) -> Value {
     let wanted: Vec<String> = rules()
         .iter()
         .map(|rule| rule.trim_matches('"').to_string())
@@ -65,7 +66,7 @@ pub fn add(state_dir: &Path) -> Value {
         .as_array_mut()
         .into_iter()
         .for_each(|list| list.extend(added.iter().map(|rule| json!(rule))));
-    let backup = match claude::write_settings(state_dir, &path, &settings) {
+    let backup = match state_dir.write_claude_settings(&path, &settings) {
         Ok(backup) => backup,
         Err(why) => return fail(why),
     };

@@ -8,6 +8,7 @@ use std::fs;
 use std::path::Path;
 
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::{keep, store};
@@ -64,7 +65,7 @@ fn is_pr(key: &str) -> bool {
     key.contains('#')
 }
 
-fn marks(state_dir: &Path, plan: &mut Plan) {
+fn marks(state_dir: &StateDir, plan: &mut Plan) {
     let waits = read(&state_dir.join("waits.json"));
     for (ticket, mark) in waits.as_object().into_iter().flatten() {
         let who = text(mark, "who");
@@ -92,7 +93,7 @@ fn marks(state_dir: &Path, plan: &mut Plan) {
     }
 }
 
-fn switches(state_dir: &Path, plan: &mut Plan) {
+fn switches(state_dir: &StateDir, plan: &mut Plan) {
     let fix = read(&state_dir.join("autofix.json"));
     for (pr, on) in fix.as_object().into_iter().flatten() {
         if let (true, Some(on)) = (is_pr(pr), on.as_bool()) {
@@ -108,7 +109,7 @@ fn switches(state_dir: &Path, plan: &mut Plan) {
 }
 
 /// The findings of the private reviews' records that you marked, then the picks of yours in `settle.json`.
-fn finals(state_dir: &Path, plan: &mut Plan) {
+fn finals(state_dir: &StateDir, plan: &mut Plan) {
     let reviews = state_dir.join("self-review");
     for repo in fs::read_dir(&reviews).into_iter().flatten().flatten() {
         let name = repo.file_name().to_string_lossy().into_owned();
@@ -162,7 +163,7 @@ fn finals(state_dir: &Path, plan: &mut Plan) {
 }
 
 /// What the old state holds that comes over.
-pub fn plan(state_dir: &Path) -> Plan {
+pub fn plan(state_dir: &StateDir) -> Plan {
     let mut plan = Plan::default();
     marks(state_dir, &mut plan);
     switches(state_dir, &mut plan);
@@ -234,6 +235,6 @@ fn close(
 }
 
 /// Open pr-watch.db (made when it is not there).
-pub fn open(state_dir: &Path) -> Result<Connection, String> {
-    store::open(&prw_core::paths::db(state_dir))
+pub fn open(state_dir: &StateDir) -> Result<Connection, String> {
+    store::open(&state_dir.db())
 }

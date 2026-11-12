@@ -1,11 +1,10 @@
 //! The merged PRs' lines on the page: × takes one off the page (nothing on GitHub), Delete branch deletes its head
 //! branch on GitHub, and the two for many at once. A branch is deleted only when it is of the PR's own repo, still
 //! there, and no open PR is based on it or opened from it (GitHub would close that PR).
-use std::path::Path;
 
 use prw_core::github::{Github, Wrote};
 use prw_core::prkey::PrKey;
-use prw_core::settings;
+use prw_core::statedir::StateDir;
 use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, BRANCH_DELETED, MERGED_GONE};
 use prw_pr::pr::Pr;
@@ -47,14 +46,14 @@ fn remove_one(ctx: &mut Ctx, key: &str) -> Answer {
     }
 }
 
-fn delete_one(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Answer {
+fn delete_one(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Answer {
     if let Err(answer) = merged(ctx, key) {
         return answer;
     }
     let picture = ctx.picture(key).unwrap_or_default();
     let branch = picture.branch;
     let name = PrKey::repo_of(key).unwrap_or(key);
-    let Some(repo) = settings::repo(state_dir, name) else {
+    let Some(repo) = state_dir.repo(name) else {
         return said(404, false, format!("{key}: its repo is no longer watched"));
     };
     if keep::note_get(ctx.conn, BRANCH_DELETED, key)
@@ -178,7 +177,7 @@ pub fn remove(ctx: &mut Ctx, request: &Value) -> Answer {
 }
 
 /// POST /api/merged/branch {"repo", "pr"}.
-pub fn branch(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Answer {
+pub fn branch(ctx: &mut Ctx, state_dir: &StateDir, request: &Value) -> Answer {
     one(request, &mut |key| delete_one(ctx, state_dir, key))
 }
 
@@ -193,7 +192,7 @@ pub fn clear(ctx: &mut Ctx, request: &Value) -> Answer {
 }
 
 /// POST /api/merged/branches {"prs": [{"repo", "pr"}, …]}.
-pub fn branches(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Answer {
+pub fn branches(ctx: &mut Ctx, state_dir: &StateDir, request: &Value) -> Answer {
     many(
         request,
         "Deleted",

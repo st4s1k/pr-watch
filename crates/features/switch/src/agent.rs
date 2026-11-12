@@ -7,15 +7,17 @@ use std::process::Command;
 use std::time::Duration;
 
 use prw_core::process::{self, Failed};
-use prw_core::{home, machine, programs, settings};
+use prw_core::statedir::StateDir;
+use prw_core::{home, machine, programs};
 
 const LABEL: &str = "local.pr-watch";
 const LIMIT: Duration = Duration::from_secs(90);
 /// What launchd says of a job that is not loaded: as good as booted out.
 const NOT_LOADED: &str = "No such process";
 
-fn label(state_dir: &std::path::Path) -> String {
-    settings::setting(state_dir, "label")
+fn label(state_dir: &StateDir) -> String {
+    state_dir
+        .setting("label")
         .as_str()
         .filter(|label| !label.is_empty())
         .unwrap_or(LABEL)
@@ -23,7 +25,7 @@ fn label(state_dir: &std::path::Path) -> String {
 }
 
 /// The plist of the old LaunchAgent, when this system has a place for it.
-pub fn plist(state_dir: &std::path::Path) -> Option<PathBuf> {
+pub fn plist(state_dir: &StateDir) -> Option<PathBuf> {
     home::user_dir().map(|dir| {
         dir.join("Library")
             .join("LaunchAgents")
@@ -34,7 +36,7 @@ pub fn plist(state_dir: &std::path::Path) -> Option<PathBuf> {
 /// Boot the job out and remove its plist; one line says what happened. A job that is not loaded does not stop the
 /// plist from going; a boot-out launchd refuses leaves the plist where it is, and says why.
 #[allow(clippy::disallowed_methods)] // stray: no owner item yet
-pub fn retire(state_dir: &std::path::Path, dry: bool) -> String {
+pub fn retire(state_dir: &StateDir, dry: bool) -> String {
     let Some(plist) = plist(state_dir).filter(|plist| plist.is_file()) else {
         return "LaunchAgent: absent".into();
     };

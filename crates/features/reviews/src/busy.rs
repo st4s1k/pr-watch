@@ -2,7 +2,7 @@
 //! and the three answers `pause`, `add` and `wait`, each `{title, text}`, null when not offered. `pause` also names the
 //! review it pauses.
 use prw_core::prkey::PrKey;
-use std::path::Path;
+use prw_core::statedir::StateDir;
 
 use prw_core::clock;
 use prw_core::wire::Failure;
@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use crate::{pass, press, rules, start};
 
 /// The question for `key`, which waits at the front of a queue with no free worker.
-pub fn question(ctx: &Ctx, state_dir: &Path, key: &str) -> Result<Value, Failure> {
+pub fn question(ctx: &Ctx, state_dir: &StateDir, key: &str) -> Result<Value, Failure> {
     let queue = start::queue_of(ctx, key);
     let n = rules::at_once(state_dir, queue);
     let pr_key: PrKey = key.parse()?;

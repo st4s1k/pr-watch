@@ -2,12 +2,12 @@
 //! like any other, and the session runs `prw review self-start` (the head, the earlier findings and the staged work it
 //! reads) and `prw review self-end` (its findings file becomes items of the PR, and its done moves the PR on).
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::Git;
 use prw_core::keep;
 use prw_core::session::Kind;
-use prw_core::settings;
 use prw_core::store::Connection;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
@@ -147,7 +147,7 @@ fn change_in(place: &str) -> String {
 }
 
 /// Where the session writes its findings.
-fn file_of(state_dir: &Path, session: &str) -> PathBuf {
+fn file_of(state_dir: &StateDir, session: &str) -> PathBuf {
     state_dir.join("jobs").join(session).join("findings.json")
 }
 
@@ -155,7 +155,7 @@ fn file_of(state_dir: &Path, session: &str) -> PathBuf {
 /// the lines of a ticket for a PR in a repo: the review's parent hands it over, as the tickets own those words.
 pub fn start(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     key: &str,
     session: &str,
     ticket_lines: impl FnOnce(&Connection, &str, &str) -> Vec<String>,
@@ -199,7 +199,7 @@ pub fn start(
         } else {
             &picture.private_head
         };
-        if let Some(watched) = settings::repo(state_dir, pr_key.repo()) {
+        if let Some(watched) = state_dir.repo(pr_key.repo()) {
             for line in recheck::lines(
                 &watched,
                 &pr_key,
@@ -286,7 +286,7 @@ struct Written {
 /// hands it over, as the tickets own their questions.
 pub fn end(
     ctx: &mut Ctx,
-    state_dir: &Path,
+    state_dir: &StateDir,
     key: &str,
     (session, file): (&str, Option<&str>),
     ask_architect: impl FnOnce(

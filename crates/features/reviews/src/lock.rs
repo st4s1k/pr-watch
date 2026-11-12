@@ -1,11 +1,11 @@
 //! The lock of a pass: a change request on the PR, "Reviewing · step N of 6", that holds the merge while the review
 //! runs, refreshed about every minute. At the end it gets its final body and is dismissed; it stays shown as the
 //! record of what the pass did.
-use std::path::Path;
 
 use prw_core::github::{Github, Standing};
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 
@@ -30,7 +30,7 @@ fn running(
     key: &str,
     lock: &Lock,
     now: i64,
-    state_dir: &Path,
+    state_dir: &StateDir,
 ) -> Result<String, String> {
     let plan = lockqa::load(conn, key).map_err(line)?;
     let pass = Running {
@@ -78,7 +78,7 @@ fn finished(
     key: &str,
     lock: &Lock,
     now: i64,
-    (state_dir, early): (&Path, bool),
+    (state_dir, early): (&StateDir, bool),
 ) -> Result<String, String> {
     let plan = lockqa::load(conn, key).map_err(line)?;
     let comments = runs::counted(conn, key).map_err(line)?;
@@ -109,7 +109,7 @@ pub fn put_up(
     conn: &mut Connection,
     (repo, pr): (&Repo, &PrKey),
     (session, head): (&str, &str),
-    (now, state_dir): (i64, &Path),
+    (now, state_dir): (i64, &StateDir),
 ) -> Result<Lock, String> {
     let key = &pr.to_string();
     let mut lock = Lock {
@@ -142,7 +142,7 @@ pub fn refresh(
     conn: &mut Connection,
     (repo, pr): (&Repo, &PrKey),
     lock: &mut Lock,
-    (now, state_dir): (i64, &Path),
+    (now, state_dir): (i64, &StateDir),
 ) -> Result<(), String> {
     let key = &pr.to_string();
     if !dismissed_by_hand(repo, pr, lock) {
@@ -168,7 +168,7 @@ pub fn take_off(
     conn: &mut Connection,
     (repo, pr): (&Repo, &PrKey),
     lock: &Lock,
-    (now, state_dir): (i64, &Path),
+    (now, state_dir): (i64, &StateDir),
     early: bool,
 ) -> Result<(), String> {
     let key = &pr.to_string();

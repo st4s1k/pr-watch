@@ -1,10 +1,10 @@
 //! The lines of a log: today's file, and the archived days in front of it.
 use std::fs::{self, File};
 use std::io::Read;
-use std::path::Path;
 
 use flate2::read::MultiGzDecoder;
-use prw_core::{clock, log, paths};
+use prw_core::statedir::StateDir;
+use prw_core::{clock, log};
 
 /// A log line starts with its stamp, `YYYY-MM-DDTHH:MM:SSZ `.
 pub fn is_entry(line: &str) -> bool {
@@ -17,9 +17,9 @@ pub fn is_entry(line: &str) -> bool {
 }
 
 /// The lines of the archived days of log `name` within `keep_days`, oldest first.
-pub fn archived(state_dir: &Path, name: &str, keep_days: u32, now: i64) -> Vec<String> {
+pub fn archived(state_dir: &StateDir, name: &str, keep_days: u32, now: i64) -> Vec<String> {
     let prefix = format!("{name}-");
-    let mut days: Vec<(String, std::path::PathBuf)> = fs::read_dir(paths::archive(state_dir))
+    let mut days: Vec<(String, std::path::PathBuf)> = fs::read_dir(state_dir.archive())
         .into_iter()
         .flatten()
         .flatten()
@@ -48,9 +48,9 @@ pub fn archived(state_dir: &Path, name: &str, keep_days: u32, now: i64) -> Vec<S
 }
 
 /// Today's file and the archived days before it: every entry, oldest first.
-pub fn all(state_dir: &Path, name: &str, keep_days: u32, now: i64) -> Vec<String> {
+pub fn all(state_dir: &StateDir, name: &str, keep_days: u32, now: i64) -> Vec<String> {
     let mut lines = archived(state_dir, name, keep_days, now);
-    let today = fs::read_to_string(paths::log(state_dir, name)).unwrap_or_default();
+    let today = fs::read_to_string(state_dir.log(name)).unwrap_or_default();
     lines.extend(
         today
             .lines()

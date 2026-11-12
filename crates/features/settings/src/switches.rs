@@ -1,8 +1,8 @@
 //! The switches the page, the panel and the words flip in config.json: each one's key and name once. A repo's switch
 //! is on unless turned off there (the key is not written when on).
-use std::path::Path;
 
 use prw_core::action::Hours;
+use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::file::{hours_of, hours_on, read_raw};
@@ -100,7 +100,7 @@ pub fn of_word(word: &str) -> Option<(&'static Switch, bool)> {
 
 /// Flip a switch everywhere, or (`repo`) a repo's own Automatic review switch. Answers the line to print.
 pub fn flip(
-    state_dir: &Path,
+    state_dir: &StateDir,
     switch: &Switch,
     on: bool,
     repo: Option<&str>,
@@ -141,7 +141,7 @@ pub fn flip(
 }
 
 /// `auto-review-hours <from> <to>` or `on` or `off`: the working hours, local time, 24 h.
-pub fn hours(state_dir: &Path, said: Hours, who: &str) -> Result<String, String> {
+pub fn hours(state_dir: &StateDir, said: Hours, who: &str) -> Result<String, String> {
     match said {
         Hours::On => put_hours(state_dir, ("", ""), Some(true), who),
         Hours::Off => put_hours(state_dir, ("", ""), Some(false), who),
@@ -152,7 +152,7 @@ pub fn hours(state_dir: &Path, said: Hours, who: &str) -> Result<String, String>
 /// The working hours as the page's picker says them (`from`, `to`, `on`): an empty time keeps the saved one, a switch
 /// left out (`None`) keeps the switch. A wrong time saves nothing.
 pub fn put_hours(
-    state_dir: &Path,
+    state_dir: &StateDir,
     (from, to): (&str, &str),
     on: Option<bool>,
     who: &str,

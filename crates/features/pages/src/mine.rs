@@ -9,7 +9,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Form as Posted, Router};
 use prw_core::store::Connection;
-use prw_core::{clock, memory, paths, store};
+use prw_core::{clock, memory, store};
 use serde_json::{json, Value};
 
 use crate::look::Pages;
@@ -68,7 +68,7 @@ impl Pages {
     /// The band as it is now. With `press`, that fold is kept first. It reads the db: off the async thread.
     fn my_prs(&self, press: Option<Press>) -> Result<Value, Refused> {
         let answer = (self.setup.status)()?;
-        let mut db = store::open(&paths::db(&self.state_dir))?;
+        let mut db = store::open(&self.state_dir.db())?;
         if let Some(Press { card, open }) = press {
             let keep = (self.setup.cards.fold)(&answer, &card, open).ok_or(Refused::NoSuchCard)?;
             memory::set(&mut db, &fold_key(&card), &keep.to_string(), clock::now())

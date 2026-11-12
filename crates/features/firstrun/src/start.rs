@@ -1,10 +1,9 @@
 //! Start watching: config.json through Settings' own checks (your GitHub host and login, the ticked repos and Automatic
 //! review, every other key as it was or at its default), the review skills when Automatic review is on, and what the
 //! first check said.
+use prw_core::statedir::StateDir;
 use std::fs;
-use std::path::Path;
 
-use prw_core::paths;
 use prw_install::skills;
 use prw_settings::{file, github, presetapply, save, validate};
 use serde_json::{json, Value};
@@ -45,7 +44,7 @@ fn compose(old: Option<Value>, ask: &Ask, me: &str) -> Value {
 
 /// Save config.json (the version before kept as config.json.bak). Ok: one line per step done. Err: what is wrong, one
 /// line each; nothing is written then.
-pub fn save_config(state_dir: &Path, ask: &Ask) -> Result<Vec<String>, Vec<String>> {
+pub fn save_config(state_dir: &StateDir, ask: &Ask) -> Result<Vec<String>, Vec<String>> {
     let me = github::login_of(ask.host)
         .map_err(|why| vec![format!("gh is not signed in to {} ({why})", ask.host)])?;
     let old = file::read_raw(state_dir).map_err(|why| vec![why])?;
@@ -61,7 +60,7 @@ pub fn save_config(state_dir: &Path, ask: &Ask) -> Result<Vec<String>, Vec<Strin
             .collect());
     }
     save::save(state_dir, &clean, true, "the first run").map_err(|why| vec![why])?;
-    let config = paths::config(state_dir);
+    let config = state_dir.config();
     let backup = config.with_extension("json.bak");
     if !backup.exists() {
         // a first run has no version before: the backup starts as the first one
@@ -75,7 +74,7 @@ pub fn save_config(state_dir: &Path, ask: &Ask) -> Result<Vec<String>, Vec<Strin
 }
 
 /// The review skills, as `prw install --skills` installs them.
-pub fn install_skills(state_dir: &Path) -> Result<String, String> {
+pub fn install_skills(state_dir: &StateDir) -> Result<String, String> {
     let ask = skills::Ask {
         force: false,
         dry: false,
@@ -116,7 +115,7 @@ pub struct Saved {
     pub review: Option<bool>,
 }
 
-pub fn saved(state_dir: &Path) -> Option<Saved> {
+pub fn saved(state_dir: &StateDir) -> Option<Saved> {
     let raw = file::read_raw(state_dir).ok().flatten()?;
     Some(Saved {
         repos: raw["repos"]

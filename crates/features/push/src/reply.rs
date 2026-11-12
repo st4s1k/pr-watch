@@ -1,10 +1,10 @@
 //! `prw reply <repo> <pr> <thread> <text>`: a reply to a teammate's comment, kept for the push of the fixes it tells
 //! about; it is posted in its thread after that push, never before. `--drop` takes the draft back.
 use prw_core::prkey::PrKey;
-use std::path::Path;
+use prw_core::statedir::StateDir;
 
+use prw_core::keep;
 use prw_core::wire::{refused, Failure};
-use prw_core::{keep, settings};
 use prw_pr::engine::Ctx;
 use prw_pr::pictures::open_keys;
 use prw_pr::request::PullRequest;
@@ -42,8 +42,8 @@ pub fn discard(ctx: &mut Ctx, pr: &PrKey, thread: &str) -> Result<String, Failur
 
 /// With Post every reply on, a written "not changed" reply is due at once when no push is: nothing staged and no open
 /// comment of the PR said fixed. A thread already answered on GitHub gets nothing. The check posts what is due.
-pub fn not_changed_due(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
-    if !settings::post_every_reply(state_dir) {
+pub fn not_changed_due(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+    if !state_dir.post_every_reply() {
         return Ok(());
     }
     for key in open_keys(ctx)? {

@@ -1,9 +1,9 @@
 //! The short passes' look at each check: every open PR of someone else that has no pass in line gets the first kind that
 //! is due for it, once for each cause (the conflict at this head, these failing checks at this head). The working hours
 //! and the day's limit hold a queued pass at its start (`start::holds_for`), like any other.
-use std::path::Path;
 
 use prw_core::log;
+use prw_core::statedir::StateDir;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::pictures::open_keys;
@@ -12,7 +12,7 @@ use crate::queue::{self, Entry};
 use crate::rules;
 use crate::{act, pass, short};
 
-pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     let rules = rules::read(state_dir);
     for key in open_keys(ctx)? {
         if !act::reviewable(ctx, &key)

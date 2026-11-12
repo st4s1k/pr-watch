@@ -3,12 +3,20 @@
 //! PR of the ticket, else this PR and the ones built on it), `prw wait <repo> <pr> --after <pr>` makes a PR merge
 //! after another of its ticket, `prw unwait <repo> <pr>` takes them off. POST /api/waits/set, /clear and /after/clear
 //! are the card's.
+use prw_core::clock;
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::waits::{self, Mark};
 use serde_json::{json, Value};
+
+/// A mark as it is asked for: who the merge waits for, what for, and a link or "".
+pub struct Said<'a> {
+    pub who: &'a str,
+    pub what: &'a str,
+    pub link: &'a str,
+}
 
 /// The key a mark is kept under: the story of the PR's ticket for a whole story, else the PR.
 fn place(ctx: &Ctx, key: &str, story: bool) -> Result<String, Failure> {
@@ -33,8 +41,16 @@ fn other(repo: &str, word: &str) -> Result<String, Failure> {
     Ok(PrKey::said(repo, word)?.to_string())
 }
 
-pub fn set(ctx: &mut Ctx, key: &str, mark: Mark, story: bool) -> Result<String, Failure> {
+/// Keep the mark, stamped with who runs this and when.
+pub fn set(ctx: &mut Ctx, key: &str, said: Said, story: bool) -> Result<String, Failure> {
     let at = place(ctx, key, story)?;
+    let mark = Mark {
+        who: said.who.into(),
+        what: said.what.into(),
+        link: said.link.into(),
+        by: prw_errors::caller(),
+        at: clock::stamp(ctx.now),
+    };
     waits::put(ctx.conn, &at, &mark)?;
     log::action(&format!("{key}: waits for {}: {}", mark.who, mark.what));
     Ok(if story {
@@ -69,12 +85,12 @@ pub fn word(
             "usage: prw wait <repo> <pr> <who> <what> [--link <url>] [--story] | --after <pr>",
         ));
     };
-    let mark = Mark {
-        who: (*who).into(),
-        what: (*what).into(),
-        link: link.unwrap_or_default().into(),
+    let said = Said {
+        who,
+        what,
+        link: link.unwrap_or_default(),
     };
-    set(ctx, &key, mark, story)
+    set(ctx, &key, said, story)
 }
 
 /// Take every wait of the PR and of its story off. Says what it did.
@@ -125,13 +141,13 @@ pub fn press_set(ctx: &mut Ctx, request: &Value) -> (u16, Value) {
     ) else {
         return wrong("{\"repo\": <name>, \"pr\": <number>, \"who\": <who>, \"what\": <what>}");
     };
-    let mark = Mark {
-        who: who.into(),
-        what: request["what"].as_str().unwrap_or_default().into(),
-        link: request["link"].as_str().unwrap_or_default().into(),
+    let said = Said {
+        who,
+        what: request["what"].as_str().unwrap_or_default(),
+        link: request["link"].as_str().unwrap_or_default(),
     };
     let key = PrKey::new(&repo, number).to_string();
-    match set(ctx, &key, mark, request["story"].as_bool().unwrap_or(false)) {
+    match set(ctx, &key, said, request["story"].as_bool().unwrap_or(false)) {
         Ok(said) => (200, json!({"ok": true, "message": said.trim_end()})),
         Err(why) => (400, json!({"ok": false, "message": why.line})),
     }

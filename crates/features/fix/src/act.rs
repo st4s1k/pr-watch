@@ -86,7 +86,7 @@ fn fixing(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
                 key: &key,
                 ticket: &picture.ticket,
             }
-            .silent(&holder::open_ids(&unsaid), ctx.now);
+            .silent(&unsaid.marks(), ctx.now);
         // a fix session of PR Watch hears nothing new once your session holds the ticket: it has the review round
         let beside = |session: &Record| held.is_some() && !silent && session.kind == Kind::Fix;
         if let Some(session) = tell::holder(ctx.conn, &key).filter(|session| !beside(session)) {

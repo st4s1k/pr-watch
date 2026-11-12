@@ -38,15 +38,7 @@ fn at(conn: &Connection, kind: &str, key: &str) -> Option<i64> {
     keep::note_get(conn, kind, key).ok()??.parse().ok()
 }
 
-/// The ids of the open items and comments.
-pub fn open_ids(open: &Open) -> Vec<String> {
-    let items = open.items.iter().map(|(id, _)| id.clone());
-    items
-        .chain(open.threads.iter().map(|thread| thread.id.clone()))
-        .collect()
-}
-
-/// When the item was told to the holder.
+/// When the item was told to the holder (`id` is a finding's id or a comment's mark: `Open::marks`).
 pub fn told(conn: &Connection, key: &str, id: &str) -> Option<i64> {
     at(conn, TOLD, &format!("{key}/{id}"))
 }
@@ -122,7 +114,8 @@ pub fn tell(
     (picture, open): (&Picture, &Open),
     one: &Listed,
 ) {
-    let new: Vec<String> = open_ids(open)
+    let new: Vec<String> = open
+        .marks()
         .into_iter()
         .filter(|id| told(ctx.conn, key, id).is_none())
         .collect();

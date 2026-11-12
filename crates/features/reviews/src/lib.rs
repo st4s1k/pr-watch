@@ -61,14 +61,15 @@ use prw_core::state::table_of;
 use prw_core::statedir::StateDir;
 use prw_core::table::{Registry, TableDef};
 
-pub use endpass::{finish, run as end_pass, waiting as pass_end_waiting, Ask};
+pub use endpass::{finish, run as end_pass, Ask};
 /// Your own PRs of the repo get a private review by themselves.
 pub fn private_review_on(state_dir: &StateDir, repo: &str) -> bool {
     rules::private_on(state_dir, &rules::read(state_dir), repo)
 }
-/// How many passes started today: Automatic review's count against its daily limit.
 pub use limit::today as started_today;
 pub use lockqa::command as plan;
+/// How many passes started today: Automatic review's count against its daily limit.
+pub use pass::ReviewPass;
 pub use view::{background, held_prompt};
 
 pub fn register(registry: &mut Registry) {

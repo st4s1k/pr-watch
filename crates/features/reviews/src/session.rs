@@ -10,7 +10,8 @@ use prw_pr::engine::Ctx;
 use serde_json::Value;
 
 use crate::claim::{self, Claim};
-use crate::{endpass, level, lock, lockleft, lockqa, pass, runs, standing};
+use crate::pass::ReviewPass;
+use crate::{endpass, level, lock, lockleft, lockqa, runs, standing};
 
 type Said = Result<String, Failure>;
 
@@ -78,7 +79,7 @@ pub fn start_pass(
     let key = pr.to_string();
     let facts = reviewable(state_dir, repo, pr, full)?;
     // a pass for news takes the head its earlier pass reviewed
-    let news = !pass::news(ctx, &key)?.is_empty();
+    let news = !ReviewPass::of(&key).news(ctx)?.is_empty();
     claim::take(
         ctx.conn,
         &key,
@@ -280,7 +281,7 @@ pub fn release(
 ) -> Said {
     let key = pr.to_string();
     let held = claim::held(ctx.conn, &key, ctx.now)?.filter(|claim| claim.session == session);
-    if held.is_some() && !endpass::pending(ctx, &key) {
+    if held.is_some() && !ReviewPass::of(&key).end_pending(ctx) {
         runs::stopped(ctx, &key, false);
     }
     let off = match claim::lock(ctx.conn, &key)?.filter(|lock| lock.session == session) {
@@ -289,7 +290,7 @@ pub fn release(
     };
     claim::release(ctx.conn, &key, session)?;
     if let Some(held) = held {
-        endpass::settle(ctx, &key, session, &held.head)?;
+        ReviewPass::of(&key).settle(ctx, session, &held.head)?;
     }
     off.map_err(refused)?;
     Ok(format!("{key}: released\n"))
@@ -330,7 +331,7 @@ pub fn sweep(ctx: &mut Ctx, state_dir: &StateDir) -> usize {
             .ok()
             .flatten()
             .is_some_and(|claim| claim.session == lock.session);
-        if live && !endpass::pending(ctx, &key) {
+        if live && !ReviewPass::of(&key).end_pending(ctx) {
             let mut lock = lock;
             if ctx.now - lock.at >= lock::REFRESH {
                 let _ = lock::refresh(ctx.conn, (&repo, &pr), &mut lock, (ctx.now, state_dir));

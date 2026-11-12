@@ -12,6 +12,7 @@ use serde_json::{json, Value};
 
 use crate::act::NOT_STARTED;
 use crate::holds::Hold;
+use crate::pass::ReviewPass;
 use crate::queue::Entry;
 use crate::rules::{self, QUEUES};
 use crate::start::{self, queue_of, MINE};
@@ -110,7 +111,7 @@ fn with_short(ctx: &Ctx, key: &str, mut note: Value) -> Value {
 }
 
 pub fn write(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-    let waiting = pass::keys_in(ctx, "queued")?;
+    let waiting = ReviewPass::keys_in(ctx, "queued")?;
     let entries: Vec<_> = queue::all(ctx.conn)?
         .into_iter()
         .filter(|(key, _)| waiting.contains(key))
@@ -159,14 +160,15 @@ pub fn write(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     let mut running: Vec<String> = Vec::new();
     let session_minutes = state_dir.settings().session_minutes();
     for (state, paused) in [("running", false), ("paused", true)] {
-        for key in pass::keys_in(ctx, state)? {
+        for key in ReviewPass::keys_in(ctx, state)? {
             let since_secs = door::read(ctx.conn, pass::PASS, &key)?.map_or(0, |kept| kept.since);
             let since = clock::stamp(since_secs);
             let (held, all) = holds::card(&holds::kept(ctx.conn, &key)?);
+            let review = ReviewPass::of(&key);
             let mut phase = json!({
-                "phase": "reviewing", "name": pass::session(ctx, &key)?, "session": pass::session(ctx, &key)?,
-                "startedAt": since, "since": since, "byHand": pass::by_hand(ctx, &key)?,
-                "goesOnNext": pass::goes_on_next(ctx, &key)?, "held": held, "holds": all,
+                "phase": "reviewing", "name": review.session(ctx)?, "session": review.session(ctx)?,
+                "startedAt": since, "since": since, "byHand": review.by_hand(ctx)?,
+                "goesOnNext": review.goes_on_next(ctx)?, "held": held, "holds": all,
             });
             if let Some((kind, _)) = crate::short::of(ctx.conn, &key) {
                 phase[kind.key] = json!(true);

@@ -10,9 +10,10 @@ use prw_pr::engine::Ctx;
 use prw_sessions::did;
 use serde_json::{json, Value};
 
+use crate::claim;
 use crate::lock::STEPS;
+use crate::pass::ReviewPass;
 use crate::passsteps::{self, Ending, Pass};
-use crate::{claim, pass};
 
 /// The steps a pass entered, with the time (key: the PR).
 const MOVES: &str = "review-moves";
@@ -170,8 +171,9 @@ pub fn end(ctx: &mut Ctx, key: &str, ended: &Ended) -> Result<(), Failure> {
 /// The pass of `key` was stopped, or its session let it go: its run so far is saved. It is never in the way of what
 /// ends the pass, so a run that cannot be kept is not told.
 pub fn stopped(ctx: &mut Ctx, key: &str, private: bool) {
-    let session = pass::session(ctx, key).ok().flatten().unwrap_or_default();
-    let head = pass::head_read(ctx, key).ok().flatten().unwrap_or_default();
+    let pass = ReviewPass::of(key);
+    let session = pass.session(ctx).ok().flatten().unwrap_or_default();
+    let head = pass.head_read(ctx).ok().flatten().unwrap_or_default();
     let ended = Ended {
         session: &session,
         head: &head,
@@ -200,7 +202,7 @@ fn progress(conn: &Connection, key: &str) -> Result<Option<Value>, Failure> {
     let Some(&(step, began)) = moves.last() else {
         return Ok(None);
     };
-    let session = pass::session_in(conn, key)?.unwrap_or_default();
+    let session = ReviewPass::of(key).session_in(conn)?.unwrap_or_default();
     let rows = did::of(conn, &session).map_err(usage)?;
     let pass = Pass {
         moves: &moves,

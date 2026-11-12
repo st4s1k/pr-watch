@@ -1,7 +1,6 @@
 //! `App::check`: one check of GitHub, for `prw check --once [--json]` and for the loop of `prw serve`. It goes through
 //! the read, the cards and the act, then the Jira read and the sweeps. The app asks each owner itself for what hands
 //! back a value: the tickets for the Jira step, the reviews for the first look and the passes in line.
-use prw_check::{acts, oldrows, Read};
 use prw_core::check::{Place, Round};
 use prw_core::prkey::PrKey;
 use prw_core::settings::{self, Repo};
@@ -11,9 +10,10 @@ use prw_core::{clock, keep, log, paths};
 use prw_pr::check::{Check, Progress, Report, Said};
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::pictures;
+use prw_pr::read::Repos;
 use prw_tickets::ticket::Ticket;
 
-use super::App;
+use super::{acts, App};
 
 impl Check for App {
     /// One check, now, on the app's own database.
@@ -73,11 +73,11 @@ impl App {
     }
 
     /// The read. The old rows fold first, then `repos` are read on GitHub.
-    fn read(&self, ctx: &mut Ctx, repos: &[Repo]) -> Result<Read, Failure> {
-        oldrows::fold_all(ctx, repos)?;
+    fn read(&self, ctx: &mut Ctx, repos: &[Repo]) -> Result<Repos, Failure> {
+        ctx.fold_old_rows(repos)?;
         // beside the old-rows fold: the park a refused claim left on a ticket's step
         Ticket::unpark_claimed(ctx.conn)?;
-        Read::of(ctx, &self.state_dir, repos)
+        Repos::read(ctx, &self.state_dir, repos)
     }
 
     /// The cards. The pictures are made ready, then the names and each PR's picture are written, and the reviews mark
@@ -86,7 +86,7 @@ impl App {
         &self,
         ctx: &mut Ctx,
         repos: &[Repo],
-        read: &mut Read,
+        read: &mut Repos,
     ) -> Result<(usize, Vec<Answer>), Failure> {
         read.finish(ctx, &self.state_dir, repos);
         let names = keep::put_names(ctx.conn, &read.names, ctx.now)?;

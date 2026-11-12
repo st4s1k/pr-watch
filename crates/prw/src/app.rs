@@ -3,6 +3,7 @@
 //! `serve` runs the page's server. A feature crate never names it: the loop of `prw serve` knows it as the one that
 //! checks.
 mod act;
+mod acts;
 mod check;
 mod serve;
 

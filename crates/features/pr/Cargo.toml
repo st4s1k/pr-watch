@@ -1,6 +1,6 @@
 [package]
 name = "prw-pr"
-description = "The state tables of a PR and a PR's items, and what a check of them reports"
+description = "The state tables of a PR and a PR's items, what a check reads on GitHub, and what it reports"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

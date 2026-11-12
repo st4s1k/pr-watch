@@ -1,24 +1,35 @@
 //! The read of one check: the repos of config.json, read in parallel, and their pictures made ready for the cards.
 //! The app runs the check and tells the read when.
+mod behind;
+mod faillog;
+mod merged;
+mod node;
+mod oldrows;
+mod query;
+mod repo;
+mod settled;
+mod ticket;
+
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::thread;
 use std::time::Duration;
 
+use crate::check::{Call, JiraStep, RepoRead, Report};
+use crate::engine::{Answer, Ctx, PR};
+use crate::picture::Picture;
+use crate::pictures;
 use prw_core::check::Place;
 use prw_core::github::Github;
 use prw_core::notify::Notice;
 use prw_core::prkey::PrKey;
 use prw_core::process;
-use prw_core::settings::{self, Repo};
+use prw_core::settings;
 use prw_core::wire::{usage, Failure};
 use prw_core::{keep, log};
-use prw_pr::check::{Call, JiraStep, RepoRead, Report};
-use prw_pr::engine::{Answer, Ctx, PR};
-use prw_pr::picture::Picture;
-use prw_pr::pictures;
 
-use crate::{faillog, merged, repo, settled};
+use self::faillog::Faillog;
+use self::repo::{Got, Repo, Timed};
 
 const LIMIT_SECS: u64 = 240;
 
@@ -31,7 +42,7 @@ fn limit() -> Duration {
 }
 
 /// The numbers among `keys` that are `repo`'s.
-fn numbers_of(keys: &[String], repo: &Repo) -> Vec<u64> {
+fn numbers_of(keys: &[String], repo: &settings::Repo) -> Vec<u64> {
     keys.iter()
         .filter_map(|key| PrKey::number_in(key, &repo.name))
         .collect()
@@ -41,10 +52,10 @@ fn numbers_of(keys: &[String], repo: &Repo) -> Vec<u64> {
 /// `again` are read once more. The repos are read at the same time, and a read that panics fails alone.
 fn read_all(
     github: Option<&Github>,
-    repos: &[Repo],
+    repos: &[settings::Repo],
     known: &[Vec<u64>],
     again: &[String],
-) -> Vec<(repo::Timed, Result<repo::Read, String>)> {
+) -> Vec<(Timed, Result<Got, String>)> {
     let Some(github) = github else {
         return Vec::new();
     };
@@ -55,14 +66,14 @@ fn read_all(
             .zip(known)
             .map(|(repo, known)| {
                 let wanted = [known.clone(), numbers_of(again, repo)].concat();
-                scope.spawn(move || repo::read(github, repo, &wanted, limit))
+                scope.spawn(move || Repo::new(github, repo, limit).read(&wanted))
             })
             .collect();
         tasks
             .into_iter()
             .map(|task| {
                 task.join()
-                    .unwrap_or_else(|_| (repo::Timed::default(), Err("a read panicked".into())))
+                    .unwrap_or_else(|_| (Timed::default(), Err("a read panicked".into())))
             })
             .collect()
     })
@@ -70,7 +81,7 @@ fn read_all(
 
 /// What one check read on GitHub.
 #[derive(Default)]
-pub struct Read {
+pub struct Repos {
     /// Every picture read.
     pub found: Vec<Picture>,
     /// The picture of each of those PRs kept before this check.
@@ -91,9 +102,13 @@ pub struct Read {
     github: Option<Github>,
 }
 
-impl Read {
+impl Repos {
     /// Reads `repos` on GitHub, one at a time in parallel. A repo that hangs stops at its limit and fails alone.
-    pub fn of(ctx: &mut Ctx, state_dir: &Path, repos: &[Repo]) -> Result<Read, Failure> {
+    pub fn read(
+        ctx: &mut Ctx,
+        state_dir: &Path,
+        repos: &[settings::Repo],
+    ) -> Result<Repos, Failure> {
         let github = if repos.is_empty() {
             None
         } else {
@@ -101,15 +116,15 @@ impl Read {
         };
         let open = pictures::open_keys(ctx)?;
         let known: Vec<Vec<u64>> = repos.iter().map(|repo| numbers_of(&open, repo)).collect();
-        let again = merged::to_read_again(ctx, settings::merged_keep(state_dir), ctx.now)?;
+        let again = ctx.merged_to_read_again(settings::merged_keep(state_dir))?;
         let reads = read_all(github.as_ref(), repos, &known, &again);
         // stopped at its limit while it read: it writes and starts nothing more
         if process::is_halted() {
             return Err(usage("the check was stopped at its limit"));
         }
-        let mut read = Read {
+        let mut read = Repos {
             github,
-            ..Read::default()
+            ..Repos::default()
         };
         for ((repo, known), (took, one)) in repos.iter().zip(&known).zip(reads) {
             if !known.is_empty() {
@@ -125,10 +140,10 @@ impl Read {
     fn add(
         &mut self,
         ctx: &mut Ctx,
-        repo: &Repo,
+        repo: &settings::Repo,
         known: &[u64],
-        took: repo::Timed,
-        read: Result<repo::Read, String>,
+        took: Timed,
+        read: Result<Got, String>,
     ) {
         let mut one = RepoRead {
             name: repo.name.clone(),
@@ -143,12 +158,12 @@ impl Read {
                 one.prs = got.pictures.len();
                 self.found.extend(got.pictures);
                 self.names.extend(got.names);
-                if let Some(line) = faillog::worked(ctx.conn, &repo.name) {
+                if let Some(line) = Faillog::of(&repo.name).worked(ctx.conn) {
                     log::action(&line);
                 }
             }
             Err(why) => {
-                if let Some(line) = faillog::failed(ctx.conn, &repo.name, &why, ctx.now) {
+                if let Some(line) = Faillog::of(&repo.name).failed(ctx.conn, &why, ctx.now) {
                     log::action(&line);
                 }
                 self.unread.extend(
@@ -165,7 +180,7 @@ impl Read {
 
     /// The rest of the read, which makes the pictures ready for the cards. A note settled as not changed is muted, and
     /// a closed PR's notes are settled. Then the steps that still change a picture run, around the read of main's CI.
-    pub fn finish(&mut self, ctx: &mut Ctx, state_dir: &Path, repos: &[Repo]) {
+    pub fn finish(&mut self, ctx: &mut Ctx, state_dir: &Path, repos: &[settings::Repo]) {
         self.before = self
             .found
             .iter()
@@ -174,16 +189,16 @@ impl Read {
                 Some((picture.key.clone(), serde_json::from_str(&facts).ok()?))
             })
             .collect();
-        settled::mute(ctx.conn, &mut self.found);
+        ctx.mute_settled(&mut self.found);
         self.found
             .iter_mut()
-            .for_each(|picture| prw_pr::closed::settle(ctx.conn, picture));
+            .for_each(|picture| crate::closed::settle(ctx.conn, picture));
         ctx.round(state_dir, repos, &self.failed, &mut self.found)
             .run(Place::Read);
         self.main = self
             .github
             .as_ref()
-            .map(|github| prw_mainred::check(github, ctx.conn, repos, ctx.now))
+            .map(|github| crate::mainred::check(github, ctx.conn, repos, ctx.now))
             .unwrap_or_default();
         ctx.round(state_dir, repos, &self.failed, &mut self.found)
             .run(Place::Base);

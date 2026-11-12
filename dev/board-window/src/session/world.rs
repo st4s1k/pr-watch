@@ -37,12 +37,14 @@ const PROBE_LIMIT: Duration = Duration::from_secs(90); // what the login probe h
 const BIN_DIRS: [&str; 4] = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]; // fixed folders, never the PATH
 
 /// What the caller's flags say of this world: another queue.log tag than the lane's (the watchdog's), another runner whose
-/// Pause holds it (none: ""), and the file that gets each answer file's path
+/// Pause holds it (none: ""), the file that gets each answer file's path, and another name in a lock (the watchdog's doctor: a
+/// lock its push holds says "a doctor")
 #[derive(Default)]
 pub struct Flags {
     pub tag: Option<String>,
     pub pauses: Option<String>,
     pub started: String,
+    pub who: Option<String>,
 }
 
 /// The real world of one session in `dir`. One that holds a lock (a rebase in a push holds the ship lock) finishes first: its
@@ -131,6 +133,9 @@ impl Real {
         let tmux = tmux_named(&ship.lane);
         if let Some(tag) = flags.tag {
             ship.lane.tag = tag;
+        }
+        if let Some(who) = flags.who {
+            ship.lane.who = who;
         }
         let held = std::env::var("HELD").unwrap_or_default();
         let own = if matches!(ship.lane.env.as_str(), "bugs" | "testfix" | "tools" | "refactor") { ship.lane.env.clone() } else { "queue".to_string() };

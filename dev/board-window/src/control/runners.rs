@@ -1,6 +1,6 @@
-// Which tmux session runs which loop, each started once; the runners stopped after their items; a loop switched off (twins of
+// Which tmux session runs which loop, each started once; the runners stopped after their items; a loop switched off (they were
 // runner/ts/control.ts's runnerCommand, startRunner, startOne, startTests, stopAfter and turnOff). The tmux commands and the
-// runners' table have a node copy until part 7: change both or neither.
+// runners' table live here alone: the watchdog reads them too (watchdog/world.rs).
 use super::holds::{set_hold, set_text, set_wait, Kind, OFF_WHY, WATCHDOG_KEY};
 use super::{lines, tag_of, World};
 use crate::cmds::files::update_record;
@@ -57,7 +57,7 @@ pub(crate) fn tests_command(t: &str) -> String {
 }
 
 /// The watchdog's tmux command: awake while it watches
-fn watchdog_command(t: &str) -> String {
+pub(crate) fn watchdog_command(t: &str) -> String {
     format!("{NICE} {t}/run-queue.sh watch")
 }
 

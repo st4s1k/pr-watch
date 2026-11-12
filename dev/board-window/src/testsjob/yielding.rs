@@ -2,8 +2,7 @@
 // 2026-10-21: "ticket flow never waits on the dev pipeline; the dev runners yield"): the run's process group gets TERM, then
 // KILL after 10 s. The run has its own process group (to stop it whole), so when the job itself ends the run is ended too: it
 // never goes on alone, outside the watchdog's view. And the seconds this Mac slept, from its two clocks, plus the dark wake the
-// watchdog noted (state/.mac-dark; `dark_of` and `dark_now` have a copy in runner/ts/darkwake.ts until the watchdog moves: change
-// both or neither). Twin of `runYielding` in runner/ts/macworld.mjs and of `macSlept` in world.mjs, which are gone.
+// watchdog noted (state/.mac-dark, which watchdog/sleep.rs writes and reads). Twin of `runYielding` in runner/ts/macworld.mjs and of `macSlept` in world.mjs, which are gone.
 use super::suite::Ran;
 use crate::ship::macwait::MacWait;
 use crate::ship::world::own_env;
@@ -19,7 +18,7 @@ const KILL_AFTER: Duration = Duration::from_secs(10); // what a stopped run has 
 const LOOK: Duration = Duration::from_millis(200);
 const ENDS: [libc::c_int; 3] = [libc::SIGHUP, libc::SIGTERM, libc::SIGINT]; // how the job ends: its tmux session killed, the board's Stop
 const DRIFT: f64 = 60.0; // a reading up to 1 min lower is the clock's drift, not a new start of the Mac
-pub const DARK_FILE: &str = ".mac-dark"; // in state/
+pub use crate::watchdog::sleep::DARK_FILE;
 
 static RUN: AtomicI32 = AtomicI32::new(0); // the process group of the run that goes, 0 when none does
 
@@ -133,11 +132,7 @@ pub fn clocks_slept() -> f64 {
 /// The watchdog's note in state/.mac-dark, "<seconds since 1970> <seconds the clocks slept> <seconds of dark wake>": the last
 /// two; none when the text is no note
 pub fn dark_of(text: &str) -> Option<(f64, f64)> {
-    let words: Vec<&str> = text.trim().split(' ').collect();
-    let [at, slept, dark] = words[..] else { return None };
-    let whole = |word: &str| word.bytes().all(|b| b.is_ascii_digit()).then(|| word.parse::<f64>().ok()).flatten();
-    whole(at)?;
-    Some((whole(slept)?, whole(dark)?))
+    crate::watchdog::sleep::dark_of(text).map(|note| (note.slept as f64, note.dark as f64))
 }
 
 /// The dark wake noted, when the note is of this start of the Mac (its clocks slept no more than now); else none

@@ -2,8 +2,9 @@
 // pause-at, status, start-<runner>, start-tests, stop-<runner>, stop-tests, stop-errors, unwatch, the starts: start, boot,
 // restart and restart-wait (start.rs, restart.rs), and the Stop: stop, stop-all and stop-wait (stop.rs). They are the twins of runner/ts/control.ts's
 // functions, with the same words, the same files and the same lock (state/holds.json, as node's `setHold`: holds.rs). A press of
-// the devboard runs them in the window's own process. The tmux commands of the runners (runners.rs), `setHold` and the runners'
-// table have two copies until part 7: change both or neither (node's twins are in runner/ts/control.ts). The fourth slice: the health
+// the devboard runs them in the window's own process. `setHold` has a node copy still, for a runner's wait by a rule
+// (runner/ts/control.ts): change both or neither. The tmux commands of the runners and the runners' table (runners.rs) are here
+// alone: node's copies went with its watchdog. The fourth slice: the health
 // loop (healthloop.rs), the lock on origin (originlock.rs, `prw-dev run origin-lock take`) and the logs' daily step (logs.rs).
 // The fifth slice: `health` (health.rs), the dev side's "am I healthy?".
 pub mod health;
@@ -61,15 +62,21 @@ impl RealTmux {
     }
 }
 
+/// A session by its exact name: with no "=", tmux takes the start of a name too, and pr-watch-refactor is the start of
+/// pr-watch-refactor-2
+fn exact(name: &str) -> String {
+    format!("={name}")
+}
+
 impl Tmux for RealTmux {
     fn has(&self, name: &str) -> bool {
-        Self::ask(&["has-session", "-t", name])
+        Self::ask(&["has-session", "-t", &exact(name)])
     }
     fn start(&self, name: &str, command: &str) {
         Self::ask(&["new-session", "-d", "-s", name, command]);
     }
     fn kill(&self, name: &str) {
-        Self::ask(&["kill-session", "-t", name]);
+        Self::ask(&["kill-session", "-t", &exact(name)]);
     }
 }
 
@@ -194,13 +201,18 @@ fn pgrep(pattern: &str) -> bool {
 
 /// `run` on the real world of this tools folder: real tmux, SIGTERM for ending a process, real sleep and pgrep, this Mac's clock
 fn real<T>(tools: &Path, board: bool, run: impl FnOnce(&World) -> T) -> T {
+    real_on(tools, &RealTmux, board, run)
+}
+
+/// The same with the tmux given (the watchdog's, which a test makes up)
+pub(crate) fn real_on<T>(tools: &Path, tmux: &dyn Tmux, board: bool, run: impl FnOnce(&World) -> T) -> T {
     let tools = &tools.components().collect::<std::path::PathBuf>(); // no trailing slash: the tmux commands name files under it
     let sleep = |seconds: u64| std::thread::sleep(std::time::Duration::from_secs(seconds));
     let end = |pid: i32| {
         // SAFETY: SIGTERM to a pid a runner's session wrote, as bash's kill; one gone already is no trouble
         unsafe { libc::kill(pid, libc::SIGTERM) };
     };
-    run(&World { tools, tmux: &RealTmux, ends: &stopworld::RealEnds { tools }, end: &end, sleep: &sleep, running: &pgrep, now: Zoned::now(), board })
+    run(&World { tools, tmux, ends: &stopworld::RealEnds { tools }, end: &end, sleep: &sleep, running: &pgrep, now: Zoned::now(), board })
 }
 
 /// The switch `args[0]` on the real world

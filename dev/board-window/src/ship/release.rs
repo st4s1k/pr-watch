@@ -1,4 +1,4 @@
-// A release of main's head as the next version (twin of runner/ts/release.ts, `releaseAgain` of push.ts, releasetime.mjs's
+// A release of main's head as the next version (it was runner/ts/release.ts, `releaseAgain` of push.ts and releasetime.mjs's
 // `shipped`; a failed cut's log kept was releaselog.mjs): minor for a features push, patch for a bugs push, the bigger when both are in one cut
 // (state/.release-kind; the maintainer, 2026-10-26: "Lane rule + cut check"); a cut by hand has no kind: minor with an **Added**
 // in CHANGELOG.md's Unreleased section, else patch. Nothing when no file the app ships changed since the newest tag, or when

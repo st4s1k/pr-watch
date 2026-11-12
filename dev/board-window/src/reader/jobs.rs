@@ -66,6 +66,11 @@ impl Run {
         self.open && self.suite
     }
 
+    /// It has no end yet: its suite or its rerun runs
+    pub(crate) fn is_open(&self) -> bool {
+        self.open
+    }
+
     fn begun(tag: &str, start: Option<Timestamp>) -> Run {
         Run {
             tag: tag.into(),
@@ -168,7 +173,7 @@ static FULL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"  suite \w{7}(?:: A
 static RAN_ALL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"  suite \w{7}: ALL CHECKS PASSED \(Ran (\d+) tests").expect("a fixed pattern"));
 
 /// The last full suite's minutes (passed, or failed before its rerun), from any run, the items' old ones too
-pub(super) fn suite_minutes(log: &[String]) -> Option<u64> {
+pub(crate) fn suite_minutes(log: &[String]) -> Option<u64> {
     log.iter().rev().find_map(|l| FULL.captures(l).and_then(|c| c.get(1).or_else(|| c.get(2))).and_then(|m| m.as_str().parse().ok()))
 }
 

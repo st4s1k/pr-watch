@@ -14,7 +14,6 @@ const LIST = /:(?:dev\/)?(?:tests-)?work\.md|:WORK\.md|['"`](?:\.\/)?(?:dev\/)?(
 // The lines that may name the file, and why (path, a part of the line)
 const ALLOWED = [
   ['devboard/hooks/reader/shipping.ts', "'WORK.md'", 'reads a commit\'s file names, not the file'],
-  ['runner/ts/releasetime.mjs', "'WORK.md'", 'the paths a release never ships, not the file'],
 ]
 
 const REMOVE = /remove-[\w<>*-]*\.txt/

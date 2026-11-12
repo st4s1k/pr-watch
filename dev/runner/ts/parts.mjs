@@ -1,5 +1,5 @@
-// The runner's parts one by one, by node (node runner/ts/cli.mjs <part> <args>): for a hand run and the tests; the
-// runner itself runs them inside its commands (commands.mjs). Each: its arguments as its usage says them (<needed>,
+// The runner's parts one by one, by node (node runner/ts/cli.mjs <part> <args>): for a hand run, the tests and the Rust
+// side's word to another session (tell). Each: its arguments as its usage says them (<needed>,
 // [not needed]); help says what it does (run-queue.sh help prints it); run gives its exit status (none: 0).
 import { hold } from './hold.ts'
 import { lockWorld } from './lockworld.mjs'
@@ -8,8 +8,6 @@ import { replay } from './rebase.ts'
 import { shipWorld } from './shipworld.mjs'
 import { nap, ready } from './waits.ts'
 import { waitsWorld } from './waitsworld.mjs'
-import { lookOnce } from './watchdog.ts'
-import { watchWorld } from './watchworld.mjs'
 import { folders } from './world.mjs'
 
 const f = folders()
@@ -53,10 +51,5 @@ export const PARTS = {
     run: ([name, text]) => {
       const told = tellSession(name, text, f.s)
       if (told.status !== 'sent') console.log(told.why)   // the Rust side reads it (session/world.rs's tell_dev); exit 0 all the same
-    } },
-  'watch-look': { args: '',
-    help: 'the watchdog looks at every lane once (a doctor session when it finds trouble).',
-    run: async () => {
-      await lookOnce(watchWorld(f))
     } },
 }

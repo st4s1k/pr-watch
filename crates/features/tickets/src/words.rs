@@ -392,6 +392,7 @@ pub fn move_check(
     let now =
         work::work_of(conn, key).ok_or_else(|| format!("no session of PR Watch works on {key}"))?;
     let watched: Vec<String> = state_dir
+        .settings()
         .watched()
         .into_iter()
         .map(|repo| repo.name)

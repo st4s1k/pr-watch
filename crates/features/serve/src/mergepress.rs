@@ -8,7 +8,6 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use prw_core::clock;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_merge::{branch, checks, waits};
@@ -77,14 +76,7 @@ pub fn rerun(app: &App, pr: &PrKey, check: &str) -> Response {
 fn run(app: &App, press: impl FnOnce(&mut Ctx, &StateDir) -> (u16, Value)) -> Response {
     let shared = &app.shared;
     let (code, body) = shared.with_db(|conn| {
-        let mut ctx = Ctx {
-            conn,
-            reg: &shared.registry,
-            now: clock::now(),
-            auto_push: shared.state_dir.auto_push(),
-            auto_fix: shared.state_dir.auto_fix(),
-            auto_merge: shared.state_dir.auto_merge(),
-        };
+        let mut ctx = Ctx::new(conn, &shared.registry, &shared.state_dir.settings());
         press(&mut ctx, &shared.state_dir)
     });
     (

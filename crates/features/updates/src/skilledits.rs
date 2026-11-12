@@ -114,8 +114,9 @@ fn told(state_dir: &StateDir, edited: &[String], (copied, kept): (usize, &Path))
             .into(),
     );
     prw_errors::report(state_dir, &report);
-    if state_dir.notifications_on() && !time::after_hours(state_dir.working_hours(), clock::now()) {
-        let title = state_dir.setting("title");
+    let settings = state_dir.settings();
+    if settings.notifications_on() && !time::after_hours(settings.working_hours(), clock::now()) {
+        let title = settings.setting("title");
         let title = title
             .as_str()
             .filter(|t| !t.is_empty())

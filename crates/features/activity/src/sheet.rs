@@ -153,8 +153,8 @@ fn said(text: &str) -> Option<Said> {
 }
 
 pub fn answer(state_dir: &StateDir, kind: &str, repo: &str, page: &str, now: i64) -> Value {
-    let repos = state_dir.watched();
-    let keep = state_dir.keep_logs_days();
+    let settings = state_dir.settings();
+    let (repos, keep) = (settings.watched(), settings.keep_logs_days());
     let mut lines: Vec<String> = [log::ACTIONS, log::SETTINGS]
         .iter()
         .flat_map(|name| lines::all(state_dir, name, keep, now))

@@ -44,7 +44,10 @@ fn merged_at(conn: &Connection, prs: &[Pr]) -> Option<i64> {
 
 /// The check's turn: each running session of a merged ticket whose stay-open time passed ends, one line each.
 pub fn run(conn: &mut Connection, state_dir: &StateDir, rows: &[&Value], now: i64) -> Vec<String> {
-    let (finish_on, stay) = (finishes(state_dir), state_dir.stay_open_minutes());
+    let (finish_on, stay) = (
+        finishes(state_dir),
+        state_dir.settings().stay_open_minutes(),
+    );
     let all = prs::by_ticket(conn);
     let mut lines = Vec::new();
     for (key, ticket) in Ticket::with_steps(conn, rows) {

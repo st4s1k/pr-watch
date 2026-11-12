@@ -1,6 +1,6 @@
 //! The folder PR Watch keeps its state in. A check, a request or a command builds it once; everything else borrows it.
 //! The path helpers live here; what reads or writes a file in it is a method in the module that owns the file
-//! (`settings`, `log`, `session`, ...). It reads as a `Path` through `Deref`, and nothing writes through it.
+//! (`config`, `log`, `session`, ...). It reads as a `Path` through `Deref`, and nothing writes through it.
 use std::ffi::OsStr;
 use std::ops::Deref;
 use std::path::{Path, PathBuf};

@@ -2,6 +2,7 @@
 //! words with its name, the PR's own value where there is one (Auto-fix, Auto-push) and the step behind it: "Auto-push on,
 //! but the Push step is off".
 
+use prw_core::config::Settings;
 use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -11,8 +12,8 @@ use serde_json::{json, Value};
 use crate::file::read_raw;
 use crate::switches::hours_words;
 
-fn gate(key: &str, default: bool, state_dir: &StateDir) -> bool {
-    state_dir.setting(key)["on"].as_bool().unwrap_or(default)
+fn gate(key: &str, default: bool, settings: &Settings) -> bool {
+    settings.setting(key)["on"].as_bool().unwrap_or(default)
 }
 
 /// Why the PR has no switches of yours (one line), or None: open and yours.
@@ -57,7 +58,8 @@ fn one(name: &str, on: bool, held: Option<&str>, more: &str, extra: Value) -> Va
 /// `{"repo", "pr", per switch {"on", "held_by", "active", "words", ...}}`, or why there is none.
 pub fn read(state_dir: &StateDir, pr: &PrKey) -> Result<Value, String> {
     let repo = pr.repo();
-    let watched = state_dir
+    let settings = state_dir.settings();
+    let watched = settings
         .repo(repo)
         .ok_or_else(|| format!("unknown repo {repo}"))?;
     if let Some(why) = refusal(&watched, pr) {
@@ -71,13 +73,13 @@ pub fn read(state_dir: &StateDir, pr: &PrKey) -> Result<Value, String> {
             .flatten()
             .unwrap_or(false)
     };
-    let (fix_gate, push_gate) = (gate("auto_fix", true, state_dir), state_dir.auto_push());
-    let mine = state_dir.setting("auto_review")["mine"]["on"]
+    let (fix_gate, push_gate) = (gate("auto_fix", true, &settings), settings.auto_push());
+    let mine = settings.setting("auto_review")["mine"]["on"]
         .as_bool()
         .unwrap_or(true);
-    let merge = state_dir.auto_merge();
-    let method = state_dir.merge_method();
-    let rebase = state_dir.auto_rebase();
+    let merge = settings.auto_merge();
+    let method = settings.merge_method();
+    let rebase = settings.auto_rebase();
     let raw = read_raw(state_dir)?.unwrap_or_default();
     let (window, inside) = hours_words(&raw, clock::local_minutes(clock::now()));
     let when = if window == "always" || window == "all day" {

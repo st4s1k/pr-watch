@@ -11,7 +11,7 @@ use crate::ticket::Ticket;
 use crate::work::{self, last_session};
 
 pub fn finishes(state_dir: &StateDir) -> bool {
-    state_dir.setting("tickets")["finish_in_jira"]
+    state_dir.settings().setting("tickets")["finish_in_jira"]
         .as_bool()
         .unwrap_or(true)
 }

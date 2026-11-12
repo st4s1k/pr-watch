@@ -108,7 +108,7 @@ pub fn skipped(
     last.text = format!("not rebased: {}", skip.text);
     last.detail = skip.detail.clone();
     put(ctx, &picture.key, &last)?;
-    let again = if skip.why == "lease" && state_dir.auto_rebase() {
+    let again = if skip.why == "lease" && state_dir.settings().auto_rebase() {
         "PR Watch tries again at its next check"
     } else {
         "yours to do"

@@ -9,6 +9,7 @@ pub mod claimed;
 pub mod claude;
 pub mod claudenet;
 pub mod clock;
+pub mod config;
 pub mod daily;
 pub mod door;
 pub mod fable;

@@ -78,10 +78,11 @@ pub fn start(
         return Err(why);
     }
     let kept_repo = work::work_of(conn, story.unwrap_or(key)).map(|one| one.repo);
+    let settings = state_dir.settings();
     let named = kept_repo
-        .filter(|repo| state_dir.repo(repo).is_some())
+        .filter(|repo| settings.repo(repo).is_some())
         .unwrap_or_else(|| work::pick_repo(state_dir, conn, row));
-    let repo = state_dir.repo(&named).ok_or_else(|| {
+    let repo = settings.repo(&named).ok_or_else(|| {
         format!("{key}: PR Watch cannot tell which repo it belongs to: Start asks, or name it in the ticket")
     })?;
     let folder = repo.your_folder_or_why()?;

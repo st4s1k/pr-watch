@@ -20,7 +20,7 @@ const LIMIT_STOP: &str = "pass-limit";
 
 /// Ends each Running pass whose session is idle or whose time is up.
 pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-    let seconds = state_dir.session_minutes() * 60;
+    let seconds = state_dir.settings().session_minutes() * 60;
     for key in pass::keys_in(ctx, "running")? {
         let Some(kept) = door::read(ctx.conn, pass::PASS, &key)? else {
             continue;

@@ -13,7 +13,7 @@ fn said(failure: Failed) -> String {
 }
 
 pub fn problems(state_dir: &StateDir) -> Vec<Problem> {
-    let repos = state_dir.watched();
+    let repos = state_dir.settings().watched();
     let github = match Github::find() {
         Ok(github) => github,
         Err(why) => return vec![Problem::new("gh", why)],

@@ -31,7 +31,7 @@ pub fn names(branch: &str, key: &str) -> bool {
 pub fn naming(state_dir: &StateDir, key: &str) -> Result<Vec<String>, String> {
     let github = Github::find()?;
     let mut found = Vec::new();
-    for repo in state_dir.watched() {
+    for repo in state_dir.settings().watched() {
         found.extend(
             github
                 .branches_named(&repo, key)
@@ -107,7 +107,7 @@ pub fn look(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec<St
     let before = kept(conn);
     let mut lines = Vec::new();
     let mut found: serde_json::Map<String, Value> = serde_json::Map::new();
-    for repo in state_dir.watched() {
+    for repo in state_dir.settings().watched() {
         let listed = Github::find().and_then(|github| github.branches(&repo));
         let source = format!("tickets:branches:{}", repo.name);
         let named = match listed {

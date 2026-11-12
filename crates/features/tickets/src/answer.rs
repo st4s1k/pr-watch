@@ -35,6 +35,7 @@ fn picked(state_dir: &StateDir, reply: &str, target: &str) -> Option<String> {
         return Some(target.to_string());
     }
     state_dir
+        .settings()
         .watched()
         .into_iter()
         .map(|repo| repo.name)

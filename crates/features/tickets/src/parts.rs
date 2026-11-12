@@ -208,6 +208,7 @@ fn begin_one(
 /// Each ticket whose plan is ready and whose session runs: a part in each other watched repo its plan names.
 fn begin_parts(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec<String> {
     let all = prs::by_ticket(conn);
+    let settings = state_dir.settings();
     let mut lines = Vec::new();
     for row in read::all(data) {
         let key = row["key"].as_str().unwrap_or_default();
@@ -221,7 +222,7 @@ fn begin_parts(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec
         let found = all.get(key).map_or(&[][..], Vec::as_slice);
         for (repo, change) in plan::of(state_dir, key).also {
             if repo == first.repo
-                || state_dir.repo(&repo).is_none()
+                || settings.repo(&repo).is_none()
                 || newest(found, &repo).is_some()
                 || live_parts(conn)
                     .iter()

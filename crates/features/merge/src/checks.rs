@@ -25,7 +25,7 @@ const FAILED_ON_MAIN: &str =
 fn repo_of(state_dir: &StateDir, key: &str) -> Option<Repo> {
     key.parse::<PrKey>()
         .ok()
-        .and_then(|pr| state_dir.repo(pr.repo()))
+        .and_then(|pr| state_dir.settings().repo(pr.repo()))
 }
 
 fn red(picture: &Picture) -> bool {

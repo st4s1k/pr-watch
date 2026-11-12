@@ -109,7 +109,7 @@ type Change = fn(&StateDir, &Path, &Value) -> Value;
 
 const CHANGES: [(&str, Change); 3] = [
     ("/api/presets/save", |dir, built, request| {
-        presets::save(dir, built, &dir.github_host(), request)
+        presets::save(dir, built, &dir.settings().github_host(), request)
     }),
     ("/api/presets/delete", |dir, built, request| {
         presets::delete(dir, built, request)

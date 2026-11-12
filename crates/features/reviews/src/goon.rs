@@ -71,7 +71,7 @@ impl<'a, 'c> Goon<'a, 'c> {
             .ok()
             .flatten()
             .filter(|session| session.state != "ended")?;
-        keepgoing::opus(&self.state_dir.model_of("full").0).then_some(session)
+        keepgoing::opus(&self.state_dir.settings().model_of("full").0).then_some(session)
     }
 
     /// Whether a message may still come to the running pass of `key`: its items are open, it runs on Opus and the

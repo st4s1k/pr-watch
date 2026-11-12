@@ -199,7 +199,7 @@ fn sort(
 ) -> Result<String, String> {
     let rules = instructions::for_triage(state_dir)?;
     let text = prompt(story, due, &rules);
-    let (model, effort) = state_dir.model_of("planning");
+    let (model, effort) = state_dir.settings().model_of("planning");
     let reply = turn::ask(&Turn {
         name: "PR Watch · sorting subtasks",
         prompt: &text,

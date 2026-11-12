@@ -26,10 +26,11 @@ fn old_folders(state_dir: &StateDir) -> Vec<PathBuf> {
     if let Some(user) = std::env::var_os("HOME").map(PathBuf::from) {
         named.push(user.join("Library/Application Support/PR Watch/state"));
     }
-    if let Some(old) = state_dir.setting("state_dir").as_str() {
+    let settings = state_dir.settings();
+    if let Some(old) = settings.setting("state_dir").as_str() {
         named.push(PathBuf::from(old));
     }
-    if let Some(tickets) = state_dir.setting("tickets_dir").as_str() {
+    if let Some(tickets) = settings.setting("tickets_dir").as_str() {
         named.push(Path::new(tickets).join(home::FOLDER));
     }
     let current = state_dir.canonicalize().unwrap_or(state_dir.into());

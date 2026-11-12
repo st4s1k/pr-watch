@@ -31,7 +31,8 @@ pub enum Mode {
 
 impl Timing {
     pub fn read(state_dir: &StateDir) -> Timing {
-        let number = |key: &str, default: u64| state_dir.setting(key).as_u64().unwrap_or(default);
+        let settings = state_dir.settings();
+        let number = |key: &str, default: u64| settings.setting(key).as_u64().unwrap_or(default);
         let least = |secs: u64, least: u64| if secs == 0 { 0 } else { secs.max(least) };
         Timing {
             interval: least(number("check_interval", INTERVAL), LEAST_INTERVAL),
@@ -39,7 +40,7 @@ impl Timing {
                 number("after_hours_interval", AFTER_HOURS),
                 LEAST_AFTER_HOURS,
             ),
-            hours: state_dir.working_hours(),
+            hours: settings.working_hours(),
         }
     }
 

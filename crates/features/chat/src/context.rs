@@ -26,14 +26,15 @@ Such a text is a Jira comment, a message to a colleague or a query. Write every 
 
 /// The first message of the chat's session.
 pub fn text(state_dir: &StateDir, chat: &Chat, extra: &str) -> String {
-    let repos = state_dir
+    let settings = state_dir.settings();
+    let repos = settings
         .watched()
         .into_iter()
         .map(|repo| repo.name)
         .collect::<Vec<_>>()
         .join(", ");
     let value = |key: &str| {
-        state_dir
+        settings
             .setting(key)
             .as_str()
             .filter(|text| !text.is_empty())

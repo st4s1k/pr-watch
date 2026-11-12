@@ -47,7 +47,7 @@ struct Target {
 
 /// The PR a press names: a watched repo and a number, open or not. Its key and its name for the toast.
 pub(crate) fn named(state_dir: &StateDir, pr: &PrKey) -> Result<(String, String), Said> {
-    if state_dir.repo(pr.repo()).is_none() || pr.number() == 0 {
+    if state_dir.settings().repo(pr.repo()).is_none() || pr.number() == 0 {
         return Err(no("which PR?"));
     }
     Ok((pr.to_string(), pr.shown()))

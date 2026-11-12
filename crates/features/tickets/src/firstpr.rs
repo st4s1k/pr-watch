@@ -195,6 +195,7 @@ pub fn open(
         file(given.body_file, "the description")?,
     );
     let watched = state_dir
+        .settings()
         .repo(&here.repo)
         .ok_or_else(|| format!("{} is not one of your repos", here.repo))?;
     // on pr with no PR in the table: the PR of an earlier word may be there before the check shows it

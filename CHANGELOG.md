@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Settings are read once into one typed value
+- **Changed** Nothing changes for you. The words, rows and exit codes stay the same. PR Watch reads `config.json` once into
+  a typed `Settings` and asks it, instead of reading the file again for each value.
+- **Changed** The places in the code that read `config.json` fell from 196 to 139. No loop reads it once per card
+  or row any more. A file that does not parse still leaves PR Watch on the last one that did.
+
 ## v1.374.22 · 2026-11-12
 
 ### The state folder is a type: `StateDir`

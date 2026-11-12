@@ -39,7 +39,7 @@ pub fn waiting_for(state_dir: &StateDir) -> Option<Place> {
 
 /// True when a host of the watched repos does not answer.
 fn github_gone(state_dir: &StateDir) -> bool {
-    let repos = state_dir.watched();
+    let repos = state_dir.settings().watched();
     let Ok(github) = Github::find() else {
         return false;
     };

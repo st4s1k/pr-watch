@@ -223,7 +223,7 @@ fn run(
             file.display().to_string(),
         ]);
     }
-    let tickets = state_dir.setting("tickets_dir");
+    let tickets = state_dir.settings().setting("tickets_dir");
     if let Some(dir) = tickets_folder(tickets.as_str().unwrap_or(""), options.words) {
         command.extend(["--add-dir".into(), dir.display().to_string()]);
     }
@@ -317,6 +317,7 @@ fn environment(state_dir: &StateDir, prw: &Path, job: &Job, id: &str) -> Vec<(St
         ),
     ];
     let host = state_dir
+        .settings()
         .watched()
         .into_iter()
         .find(|repo| repo.name == job.repo)
@@ -378,7 +379,7 @@ fn settings_json(
         "read": read_folders(state_dir, options.words, on_ticket),
         "jira_keys": [job.ticket],
         "keys_file": if on_ticket { state_dir.session_keys(id) } else { PathBuf::new() },
-        "tickets_dir": state_dir.setting("tickets_dir").as_str().unwrap_or(""),
+        "tickets_dir": state_dir.settings().setting("tickets_dir").as_str().unwrap_or(""),
         "prw": prw,
     });
     let guard = format!(

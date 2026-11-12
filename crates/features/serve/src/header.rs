@@ -28,7 +28,7 @@ pub fn add(shared: &Shared, conn: &Connection, answer: &mut Value) {
         .unwrap_or_default();
     running.sort();
     answer["autoRebase"] =
-        json!({"on": state_dir.auto_rebase(), "running": running, "summary": null});
+        json!({"on": state_dir.settings().auto_rebase(), "running": running, "summary": null});
     if let Some(errors) = slices::errors(conn, now) {
         answer["errors"] = errors["errors"].clone();
         answer["notices"] = errors["notices"].clone();

@@ -32,7 +32,7 @@ enum Turn {
 /// Merge the PRs in Merging, one per repo: only inside the working hours, never in a repo this check could not read
 /// (`unread`: its PRs' facts are from an earlier check), only while gh posts as you.
 pub fn run(ctx: &mut Ctx, state_dir: &StateDir, unread: &[String]) -> Result<(), Failure> {
-    if !state_dir.working_at(ctx.now) {
+    if !state_dir.settings().working_at(ctx.now) {
         return Ok(());
     }
     let mut over: HashSet<String> = unread.iter().cloned().collect();
@@ -63,13 +63,14 @@ fn one(ctx: &mut Ctx, state_dir: &StateDir, key: &str, job: &str) -> Result<Turn
     let picture = ctx.picture(key)?;
     let pr_key: PrKey = key.parse()?;
     let (name, number) = (pr_key.repo(), pr_key.number());
-    let repo = state_dir
+    let settings = state_dir.settings();
+    let repo = settings
         .repo(name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
     if !prw_errors::login::confirmed(state_dir, &repo) {
         return Ok(Turn::Waits);
     }
-    let method = state_dir.merge_method();
+    let method = settings.merge_method();
     let github = Github::find().map_err(refused)?;
     let pr = github.pr(&repo, number);
     match pr.merge(method, &picture.head) {

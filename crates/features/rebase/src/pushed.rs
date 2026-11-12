@@ -78,7 +78,7 @@ pub fn after(
         told: note::session_line(&told.why, (key, told.base.0), (&onto, &now), &compared),
     };
     result::rebased(ctx, state_dir, rebased)?;
-    let check = state_dir.rebase_check(&repo.name);
+    let check = state_dir.settings().rebase_check(&repo.name);
     let body = note::text(&words, &patches, &check);
     let pr_key: PrKey = key.parse()?;
     let number = pr_key.number();

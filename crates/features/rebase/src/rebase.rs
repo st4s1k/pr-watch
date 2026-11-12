@@ -49,6 +49,7 @@ pub fn tools(state_dir: &StateDir, key: &str) -> Result<(Repo, Git, PrKey), Fail
     let pr: PrKey = key.parse()?;
     let name = pr.repo();
     let repo = state_dir
+        .settings()
         .repo(name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
     Ok((repo, Git::find().map_err(usage)?, pr))
@@ -210,7 +211,7 @@ pub fn ended(
             "gh does not post as you: nothing is pushed".into(),
         ));
     }
-    let command = state_dir.rebase_check(&repo.name);
+    let command = state_dir.settings().rebase_check(&repo.name);
     if let Some(skip) = guards::check(&command, folder) {
         return skipped(ctx, state_dir, picture, &skip);
     }

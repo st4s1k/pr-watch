@@ -30,9 +30,10 @@ pub fn listed(
     update_warning: crate::UpdateWarning,
 ) -> Vec<Line> {
     let found = |id: &str| problems.iter().any(|p| p.id == id);
+    let settings = state_dir.settings();
     let mut lines = vec![line("config", "Config", crate::fix_of("config"))];
     if !problems.iter().any(|p| p.rule() == "gh") {
-        let repos = state_dir.watched();
+        let repos = settings.watched();
         let mut hosts: Vec<&str> = repos.iter().map(|repo| repo.host_or_default()).collect();
         if hosts.is_empty() {
             hosts.push("github.com");
@@ -57,7 +58,7 @@ pub fn listed(
         }
     }
     lines.push(line("state", "State folder", crate::fix_of("state")));
-    if state_dir.claude_wanted() && state_dir.setting("auto_review")["background"] != false {
+    if state_dir.claude_wanted() && settings.setting("auto_review")["background"] != false {
         lines.push(line(
             "background",
             "Background reviews",

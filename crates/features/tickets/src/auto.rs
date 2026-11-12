@@ -6,10 +6,10 @@
 //! pressed Build it. A start that cannot launch holds Plan to the next check.
 use std::collections::HashMap;
 
+use prw_core::log;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
-use prw_core::{clock, log, settings};
 use serde_json::Value;
 
 use crate::event::StepEvent;
@@ -21,15 +21,15 @@ const BUSY: [&str; 5] = ["read", "plan", "plan_ready", "build", "test"];
 const DEFAULT_AT_ONCE: u64 = 1;
 
 pub(crate) fn switch(state_dir: &StateDir, name: &str) -> bool {
-    state_dir.setting("tickets")[name] == true
+    state_dir.settings().setting("tickets")[name] == true
 }
 
 pub(crate) fn working(state_dir: &StateDir, now: i64) -> bool {
-    settings::within(state_dir.working_hours(), clock::local_minutes(now))
+    state_dir.settings().working_at(now)
 }
 
 fn at_once(state_dir: &StateDir) -> usize {
-    state_dir.setting("tickets")["at_once"]
+    state_dir.settings().setting("tickets")["at_once"]
         .as_u64()
         .unwrap_or(DEFAULT_AT_ONCE)
         .clamp(1, 4) as usize

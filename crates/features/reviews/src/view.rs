@@ -157,6 +157,7 @@ pub fn write(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         cards.push((key.clone(), json!({"queued": with_short(ctx, key, note)})));
     }
     let mut running: Vec<String> = Vec::new();
+    let session_minutes = state_dir.settings().session_minutes();
     for (state, paused) in [("running", false), ("paused", true)] {
         for key in pass::keys_in(ctx, state)? {
             let since_secs = door::read(ctx.conn, pass::PASS, &key)?.map_or(0, |kept| kept.since);
@@ -175,7 +176,7 @@ pub fn write(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
                 phase["resume"] = phase["goesOnNext"].clone();
             } else {
                 // the time limit stops it by itself, the time the Mac slept not counted
-                let left = state_dir.session_minutes() * 60 + uncounted::since(since_secs, ctx.now);
+                let left = session_minutes * 60 + uncounted::since(since_secs, ctx.now);
                 phase["endsAt"] = json!(clock::stamp(since_secs + left));
                 running.push(key.clone());
             }

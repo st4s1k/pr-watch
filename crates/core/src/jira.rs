@@ -119,6 +119,7 @@ impl Jira {
     /// Jira for the config's site and the saved login.
     pub fn open(state_dir: &StateDir) -> Result<Jira, Fail> {
         let site = state_dir
+            .settings()
             .setting("jira_site")
             .as_str()
             .unwrap_or("")

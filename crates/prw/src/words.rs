@@ -101,7 +101,7 @@ fn table_json(table: &TableDef) -> Value {
 
 pub fn rotate(state_dir: &StateDir) -> Reply {
     let rotated = state_dir
-        .rotate_logs(state_dir.keep_logs_days(), clock::now())
+        .rotate_logs(state_dir.settings().keep_logs_days(), clock::now())
         .map_err(|why| usage(format!("the logs cannot be rotated: {why}")))?;
     let line = format!(
         "logs rotate: {} archived, {} deleted",

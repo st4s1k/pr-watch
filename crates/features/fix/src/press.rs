@@ -24,7 +24,7 @@ const PUSH_SWITCH: &str = "auto_push";
 
 /// The press's PR: a watched repo's open PR of yours. (key, how the toast names it)
 fn pr_of(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(String, String), String> {
-    if state_dir.repo(pr.repo()).is_none() || pr.number() == 0 {
+    if state_dir.settings().repo(pr.repo()).is_none() || pr.number() == 0 {
         return Err("which PR?".into());
     }
     let (key, toast) = (pr.to_string(), pr.shown());
@@ -109,7 +109,7 @@ pub fn switch(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, on: bool) -> Said
         Ok(found) => found,
         Err(why) => return (false, why),
     };
-    if !state_dir.auto_fix() {
+    if !state_dir.settings().auto_fix() {
         return (false, format!("{toast}: Auto-fix is off in Settings"));
     }
     if let Err(why) = keep::put_switch(ctx.conn, &key, prw_pr::autofix::SWITCH, on) {
@@ -134,7 +134,7 @@ pub fn push_switch(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, on: bool) ->
         Ok(found) => found,
         Err(why) => return (false, why),
     };
-    if !state_dir.auto_push() {
+    if !state_dir.settings().auto_push() {
         return (false, format!("{toast}: Auto-push is off in Settings"));
     }
     if !autofix::on(ctx.conn, state_dir, &key).unwrap_or(false) {

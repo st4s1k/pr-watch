@@ -25,6 +25,7 @@ fn quoted(words: &str) -> String {
 pub fn board(state_dir: &StateDir, words: &[&str]) -> Result<String, Failure> {
     let jira = open(state_dir)?;
     let project = state_dir
+        .settings()
         .setting("jira_project")
         .as_str()
         .map(String::from)

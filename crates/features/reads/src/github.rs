@@ -22,7 +22,7 @@ pub fn repo(state_dir: &StateDir, name: &str) -> Result<Repo, Failure> {
     {
         return Err(usage(format!("{name:?} is not a repo name")));
     }
-    let watched = state_dir.watched();
+    let watched = state_dir.settings().watched();
     watched
         .iter()
         .find(|one| one.name == name)
@@ -248,7 +248,7 @@ pub fn pr_file(state_dir: &StateDir, name: &str, n: &str, path: &str) -> Result<
 /// `read prs [all|<repo>]`: the open PRs of a watched repo, or of all of them.
 pub fn prs(state_dir: &StateDir, which: &str) -> Result<String, Failure> {
     let repos: Vec<Repo> = if which == "all" {
-        state_dir.watched()
+        state_dir.settings().watched()
     } else {
         vec![repo(state_dir, which)?]
     };

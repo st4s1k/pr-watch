@@ -16,7 +16,7 @@ pub fn press(ctx: &mut Ctx, state_dir: &StateDir, request: &Value) -> (u16, Valu
     );
     let number = request["pr"].as_u64().unwrap_or(0);
     let said = |code: u16, ok: bool, message: String| (code, json!({"ok": ok, "message": message}));
-    let Some(repo) = state_dir.repo(name).filter(|_| number > 0) else {
+    let Some(repo) = state_dir.settings().repo(name).filter(|_| number > 0) else {
         return said(
             400,
             false,

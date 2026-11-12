@@ -58,11 +58,12 @@ fn pushes(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Fai
 
 /// Push notes that a push left and GitHub did not take: posted now.
 fn notes(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Failure> {
+    let settings = state_dir.settings();
     for (key, _) in keep::notes(ctx.conn, PUSH_NOTE_DUE)? {
         if let Some(repo) = key
             .parse::<PrKey>()
             .ok()
-            .and_then(|pr| state_dir.repo(pr.repo()))
+            .and_then(|pr| settings.repo(pr.repo()))
         {
             note::post_kept(ctx, &repo, &key);
         }
@@ -72,11 +73,12 @@ fn notes(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Fail
 
 /// Replies that came due and were not posted (GitHub failed): posted now.
 fn replies(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Failure> {
+    let settings = state_dir.settings();
     for key in keep::keys_with_due_replies(ctx.conn)? {
         if let Some(repo) = key
             .parse::<PrKey>()
             .ok()
-            .and_then(|pr| state_dir.repo(pr.repo()))
+            .and_then(|pr| settings.repo(pr.repo()))
         {
             post::due(ctx, &repo, &key);
         }
@@ -92,6 +94,7 @@ fn worktrees(ctx: &Ctx, state_dir: &StateDir) {
         .into_iter()
         .map(|session| session.folder)
         .collect();
+    let settings = state_dir.settings();
     for (name, number, folder) in state_dir.all_checkouts() {
         let pr_key = PrKey::new(&name, number);
         let key = pr_key.to_string();
@@ -102,7 +105,7 @@ fn worktrees(ctx: &Ctx, state_dir: &StateDir) {
         let used = busy
             .iter()
             .any(|at| !at.is_empty() && Path::new(at).starts_with(&folder));
-        let Some(repo) = state_dir.repo(&name) else {
+        let Some(repo) = settings.repo(&name) else {
             continue;
         };
         if ended && !used {

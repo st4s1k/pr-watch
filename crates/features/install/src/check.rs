@@ -68,7 +68,7 @@ fn signed_in(host: &str) -> Item {
 
 /// Every dependency as an item, in the order the lines show.
 pub fn items(state_dir: &StateDir) -> Vec<Item> {
-    let host = state_dir.setting("github_host");
+    let host = state_dir.settings().setting("github_host");
     let host = host
         .as_str()
         .filter(|host| !host.is_empty())

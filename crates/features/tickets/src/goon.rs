@@ -26,7 +26,7 @@ fn on_opus(state_dir: &StateDir, session: &Record) -> bool {
     } else {
         "planning"
     };
-    keepgoing::opus(&state_dir.model_of(row).0)
+    keepgoing::opus(&state_dir.settings().model_of(row).0)
 }
 
 /// What is open for the session on `key` now, empty when it is owed no message: its step, no question asked, no prompt

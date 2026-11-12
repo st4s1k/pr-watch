@@ -33,13 +33,14 @@ pub struct Cfg {
 }
 
 pub fn cfg(state_dir: &StateDir) -> Cfg {
-    let flag = |key: &str| state_dir.setting(key).as_bool().unwrap_or(false);
+    let settings = state_dir.settings();
+    let flag = |key: &str| settings.setting(key).as_bool().unwrap_or(false);
     Cfg {
-        interval: state_dir
+        interval: settings
             .setting("update_check_interval")
             .as_i64()
             .unwrap_or(21_600),
-        branch: state_dir
+        branch: settings
             .setting("update_branch")
             .as_str()
             .unwrap_or_default()
@@ -47,7 +48,7 @@ pub fn cfg(state_dir: &StateDir) -> Cfg {
             .to_string(),
         auto: flag("auto_update"),
         beta: flag("update_beta"),
-        whats_new: state_dir.setting("update_show_whats_new").as_bool() != Some(false),
+        whats_new: settings.setting("update_show_whats_new").as_bool() != Some(false),
     }
 }
 

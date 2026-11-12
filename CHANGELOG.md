@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.374.14 · 2026-11-12
 
 ### An own task ends by itself when a PR of yours opens on its ticket
 - **Fixed** A ticket handed back as your own task now goes to PR open once a PR of yours is open on it. It

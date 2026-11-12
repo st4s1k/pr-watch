@@ -1828,9 +1828,7 @@ version = "0.1.0"
 dependencies = [
  "prw-core",
  "prw-mainred",
- "prw-merge",
  "prw-pr",
- "prw-rebase",
  "prw-reviews",
  "prw-tickets",
  "serde_json",

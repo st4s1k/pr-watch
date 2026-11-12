@@ -1,13 +1,15 @@
 //! The trial merge at each check: your open PRs are merged into their base in prw's own clone, changing nothing, and
 //! "behind" and "conflicts with main" become facts of the picture, from git instead of GitHub's lazy answer. A repo
 //! with no clone yet gets it at the first trial, as the old app did, so the first check already knows a PR is behind.
-use prw_core::prkey::PrKey;
 use std::path::Path;
 
+use prw_core::check::Round;
 use prw_core::git::Git;
+use prw_core::prkey::PrKey;
 use prw_core::settings::{self, Repo};
 use prw_core::{checkouts, log};
 use prw_pr::picture::Picture;
+use prw_pr::pictures;
 
 use crate::rebase::By;
 use crate::retarget::default_branch;
@@ -16,10 +18,11 @@ use crate::unsaved::Worktree;
 
 type BaseFacts = (String, u32, String);
 
-/// Set `behind_main` and `conflicts` of each of your open PRs that the clone can judge.
-pub fn run(state_dir: &Path, pictures: &mut [Picture]) {
+/// Set `behind_main` and `conflicts` of each of your open PRs the check read that the clone can judge.
+pub(crate) fn run(round: &mut Round) {
     let Ok(git) = Git::find() else { return };
-    for picture in pictures
+    let state_dir = round.state_dir;
+    for picture in pictures::found(round.found)
         .iter_mut()
         .filter(|one| one.mine && !one.draft && !one.merged && !one.closed)
     {

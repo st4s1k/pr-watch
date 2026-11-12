@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Three more steps of the check are handed in by their features
+- **Changed** Nothing changes for you. The trial rebase, the merge's look at each base and the old guard's
+  sweep are now steps that their features hand to the `Registry`. The check runs them in the same order.
+- **Changed** `prw-check` names 4 feature crates, down from 6. It no longer names `prw-rebase` and
+  `prw-merge`.
+
 ## v1.374.9 · 2026-11-12
 
 ### A claim no longer parks a ticket that is already Done

@@ -63,12 +63,12 @@ struct Row {
 }
 
 const ROWS: [Row; 6] = [
-    Row { key: "queue", tmux: "pr-watch-queue", alive: r"^[^ ]*bash [^ ]*run-queue\.sh (loop|push|ship|fix)( |$)", idle: None, empty: "" },
-    Row { key: "bugs", tmux: "pr-watch-bugs", alive: r"run-queue\.sh loop", idle: Some(".bugs-idle"), empty: "no bugs queued" },
-    Row { key: "testfix", tmux: "pr-watch-testfix", alive: r"run-queue\.sh loop", idle: Some(".testfix-idle"), empty: "no tests queued" },
-    Row { key: "tools", tmux: "pr-watch-tools-runner", alive: r"run-queue\.sh loop", idle: Some(".tools-idle"), empty: "" },
-    Row { key: "refactor", tmux: "pr-watch-refactor", alive: r"run-queue\.sh loop", idle: Some(".refactor-idle"), empty: "no Refactor items queued" },
-    Row { key: "refactor2", tmux: "pr-watch-refactor-2", alive: r"run-queue\.sh loop", idle: None, empty: "no Refactor items queued" },
+    Row { key: "queue", tmux: "pr-watch-queue", alive: r"^[^ ]*(bash [^ ]*run-queue\.sh|/target/release/prw-dev run) (loop|push|ship|fix)( |$)", idle: None, empty: "" },
+    Row { key: "bugs", tmux: "pr-watch-bugs", alive: r"(run-queue\.sh|prw-dev run) loop", idle: Some(".bugs-idle"), empty: "no bugs queued" },
+    Row { key: "testfix", tmux: "pr-watch-testfix", alive: r"(run-queue\.sh|prw-dev run) loop", idle: Some(".testfix-idle"), empty: "no tests queued" },
+    Row { key: "tools", tmux: "pr-watch-tools-runner", alive: r"(run-queue\.sh|prw-dev run) loop", idle: Some(".tools-idle"), empty: "" },
+    Row { key: "refactor", tmux: "pr-watch-refactor", alive: r"(run-queue\.sh|prw-dev run) loop", idle: Some(".refactor-idle"), empty: "no Refactor items queued" },
+    Row { key: "refactor2", tmux: "pr-watch-refactor-2", alive: r"(run-queue\.sh|prw-dev run) loop", idle: None, empty: "no Refactor items queued" },
 ];
 
 /// A runner's tmux session name from its key in the read

@@ -5,7 +5,7 @@
 use super::originlock::{keep_lock, Origin};
 use super::runners::runners;
 use super::{logs, RealTmux, Tmux};
-use crate::bundle::program_of;
+use crate::bundle::part;
 use crate::cmds::files;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -15,8 +15,8 @@ const EVERY: Duration = Duration::from_secs(30);
 
 /// The health check as a process of its own: `prw-dev run health-check`
 fn command(tools: &Path) -> Command {
-    let mut check = Command::new(program_of(tools));
-    check.args(["run", "health-check"]).env("PR_WATCH_TOOLS", tools);
+    let mut check = part(tools);
+    check.arg("health-check");
     check
 }
 

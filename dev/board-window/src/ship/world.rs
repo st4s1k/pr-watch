@@ -11,7 +11,7 @@ use super::rebase;
 use super::rebaseworld::Clash;
 use super::release::{keep_failed, ships};
 use super::{short, Lane, World, MAIN};
-use crate::bundle::program_of;
+use crate::bundle::{part, run_line};
 use crate::cmds::{files, lanemark, queuedir};
 use crate::queue::git::Ran;
 use crate::queue::pair::{md_of, read_item, rel_of};
@@ -244,8 +244,8 @@ impl Real {
     /// One part of this program (`prw-dev run <words>`), a process of its own in this tools folder. A session it starts is no
     /// runner: the `QUEUE_BY` this command set for its own queue moves does not reach it
     pub(crate) fn own_part(&self, words: &[&str]) -> Command {
-        let mut part = Command::new(program_of(&self.q.tools));
-        part.arg("run").args(words).env("PR_WATCH_TOOLS", &self.q.tools);
+        let mut part = part(&self.q.tools);
+        part.args(words);
         if runner_named() {
             part.env_remove("QUEUE_BY");
         }
@@ -293,14 +293,14 @@ impl Real {
 }
 
 /// The merge drivers a replay picks with: CHANGELOG.md and the test ratchet merge by themselves, docs pictures keep main's
-/// (runner/changelog.attributes; the drivers are cmds/mergedrivers.rs)
+/// (runner/changelog.attributes; the drivers are the program's own parts, cmds/mergedrivers.rs)
 pub fn drivers(tools: &Path) -> Vec<String> {
-    let t = tools.display();
+    let (t, run) = (tools.display(), run_line(tools));
     let pairs = [
         format!("core.attributesFile={t}/runner/changelog.attributes"),
-        format!("merge.changelog.driver={t}/run-queue.sh changelog-merge %O %A %B"),
+        format!("merge.changelog.driver={run} changelog-merge %O %A %B"),
         "merge.keepmain.driver=true".to_string(),
-        format!("merge.ratchet.driver={t}/run-queue.sh ratchet-merge %O %A %B"),
+        format!("merge.ratchet.driver={run} ratchet-merge %O %A %B"),
     ];
     pairs.into_iter().flat_map(|pair| ["-c".to_string(), pair]).collect()
 }
@@ -513,6 +513,13 @@ mod tests {
         assert!(runner_named(), "the ship's own queue moves after the replay are the runner's again");
         std::env::set_var("QUEUE_BY", "the groom"); // another's name is not ours to take off
         assert_eq!(as_no_runner(|| std::env::var("QUEUE_BY").ok()).as_deref(), Some("the groom"));
+    }
+
+    #[test]
+    fn the_merge_drivers_are_the_programs_own_parts() {
+        let pairs = drivers(Path::new("/t"));
+        let lines: Vec<&String> = pairs.iter().filter(|pair| pair.contains(".driver=/")).collect();
+        assert_eq!(lines, ["merge.changelog.driver=/t/board-window/target/release/prw-dev run changelog-merge %O %A %B", "merge.ratchet.driver=/t/board-window/target/release/prw-dev run ratchet-merge %O %A %B"]);
     }
 
     /// A part's command line, as ps shows it

@@ -324,18 +324,19 @@ fn the_sweep_session_starts_once_in_a_tmux_session_of_its_own_with_the_sweep_ask
     assert_eq!(start_with(t.path(), |_| true, spawn).unwrap(), "a sweep already runs");
     assert!(started.borrow().is_empty(), "never a second");
     start_with(t.path(), |_| false, spawn).unwrap();
-    let want = format!("PRW_GROOM_NOW=1 {}/run-queue.sh groom sweep", t.path().display());
+    let want = format!("PRW_GROOM_NOW=1 {}/board-window/target/release/prw-dev run groom sweep", t.path().display());
     assert_eq!(*started.borrow(), [("pr-watch-groom-sweep".to_string(), want)]);
 }
 
 fn write_queue(t: &Tools, body: &str) {
-    let sh = t.path().join("run-queue.sh");
-    fs::write(&sh, format!("#!/bin/bash\n{body}\n")).unwrap();
+    let sh = t.path().join("board-window/target/release/prw-dev"); // the program's place: the groom starts that
+    fs::create_dir_all(sh.parent().unwrap()).unwrap();
+    fs::write(&sh, format!("#!/bin/bash\n[ \"$1\" = run ] || exit 9\nshift\n{body}\n")).unwrap();
     fs::set_permissions(&sh, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 fn fake_queue(t: &Tools) {
-    write_queue(t, "echo \"$QUEUE_BY|$*\" >> \"$(dirname \"$0\")/calls.txt\"");
+    write_queue(t, "echo \"$QUEUE_BY|$*\" >> \"$PR_WATCH_TOOLS/calls.txt\"");
 }
 
 fn failing_queue(t: &Tools, why: &str) {

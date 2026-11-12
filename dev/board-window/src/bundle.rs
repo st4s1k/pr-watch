@@ -33,6 +33,31 @@ pub fn program_of(tools: &Path) -> PathBuf {
     tools.join(PROGRAM)
 }
 
+/// The start of every command line that names a part: "<program> run" (a tmux session, a hook, a merge driver)
+pub fn run_line(tools: &Path) -> String {
+    format!("{} run", program_of(tools).display())
+}
+
+/// One part of the program as a process of its own in that tools folder: `prw-dev run`, its words still to add
+pub fn part(tools: &Path) -> Command {
+    let mut part = Command::new(program_of(tools));
+    part.arg("run").env("PR_WATCH_TOOLS", tools);
+    part
+}
+
+/// cargo by its path, never through PATH (a hook's or a LaunchAgent's PATH has none)
+pub fn cargo() -> PathBuf {
+    PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo/bin/cargo")
+}
+
+/// The same part from that folder's own code, built first (a landing checks a worktree whose program is not built yet):
+/// `cargo run ... -- run`, its words still to add
+pub fn cargo_run(tools: &Path) -> Command {
+    let mut part = Command::new(cargo());
+    part.args(["run", "-q", "--release", "--manifest-path"]).arg(tools.join("board-window/Cargo.toml")).args(["--bin", "prw-dev", "--", "run"]);
+    part
+}
+
 /// The tools folder of a program at <tools>/board-window/target/release/prw-dev (a link is followed); none if not
 pub fn tools_of(exe: &Path) -> Option<PathBuf> {
     let real = fs::canonicalize(exe).ok()?;

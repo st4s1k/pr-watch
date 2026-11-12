@@ -7,11 +7,25 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+/// Chrome for Testing's headless shell on this Mac, which has no updater
+fn own() -> PathBuf {
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    home.join(".cache").join("chrome-headless-shell").join("current")
+}
+
 fn program() -> PathBuf {
-    std::env::var_os("CHROME").filter(|c| !c.is_empty()).map(PathBuf::from).unwrap_or_else(|| {
-        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-        home.join(".cache").join("chrome-headless-shell").join("current")
-    })
+    std::env::var_os("CHROME").filter(|c| !c.is_empty()).map(PathBuf::from).unwrap_or_else(own)
+}
+
+/// CHROME set to the headless shell when it is there to run, for every command and all it starts: the branded Chrome,
+/// started and killed many times an hour, left a half-copied GoogleUpdater that macOS refused ("Not Opened" popups,
+/// 2026-10-07). run-queue.sh did this before each command
+pub fn export() {
+    use std::os::unix::fs::PermissionsExt;
+    let shell = own();
+    if std::fs::metadata(&shell).is_ok_and(|m| m.permissions().mode() & 0o111 != 0) {
+        std::env::set_var("CHROME", shell);
+    }
 }
 
 fn written(png: &Path) -> bool {

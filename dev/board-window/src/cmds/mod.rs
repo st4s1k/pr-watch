@@ -91,6 +91,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("errors", "", "the errors loop: PR Watch's new error records triaged by one short session per batch (state/errors.json). start starts it."),
     ("errorwatch", "--take|--outcome|--back|--settle|--lines|--ack|--untake|--clear-shown ...", "the installed PR Watch's error records, for the errors loop and the board's Errors card. One call at a time, under a lock.\nA wrong call says each option."),
     ("git-hooks", "", "the git hooks installed: dev-git-hook linked as commit-msg, pre-commit, pre-push and post-merge in state/git-hooks, and core.hooksPath set to that folder (dev/setup.sh githooks)."),
+    ("live-after", "<sha> [part]...", "what the post-merge hook starts after a pull: the program built from main, then setup with the parts the pulled commits named (none: the build alone). Its output is in state/live-after.log."),
     ("side-by-side", "<built.png> <mockup.png> --out <picture.png>", "the built part next to its accepted mockup, in one picture (-h lists every option)."),
     ("setup", "[part]...", "this Mac ready to develop from this clone (dev/setup.sh forwards here): the parts work, state, agent, board, hooks, memory, githooks, rust, mirror, sonar, ci, macos, check, or only those named; changes only what is missing, says what it did; exit 0 ready, 1 something still needed, 2 a wrong call."),
     ("source", "<runner|bugs|testfix|tools|refactor> <subscription|api|antigravity>", "what a runner's sessions run on, as the board's Settings radio sets it (the maintainer, 2026-10-25); \"runner\" is the feature runner."),
@@ -230,6 +231,7 @@ pub fn main(args: &[String]) -> i32 {
         return 1;
     };
     let board = std::env::var("PRW_BY").is_ok_and(|v| v == "board");
+    crate::pictures::chrome::export(); // every headless page a command shoots uses the headless shell
     match name.as_str() {
         n if control::NAMES.contains(&n) => return told::print(control::main(&tools, args, board)), // the runners' switches: 2 a wrong call
         "sonar-up" | "sonar-rescan" => return sonar::main(&tools, args), // they exit 3 when the server cannot be up, which `run` cannot
@@ -242,6 +244,7 @@ pub fn main(args: &[String]) -> i32 {
         "errors" => return crate::errors::cmd::loop_main(&tools), // 0 at Stop too
         "errorwatch" => return crate::errors::cmd::main(&tools, &args[1..]), // 1 a call that failed or a wrong one
         "setup" => return devsetup::main(&tools, &args[1..]), // it exits 1 when this Mac still needs something, and 2 on a wrong call
+        "live-after" => return crate::githooks::live_after(&tools, &args[1..]), // setup's exit status, 1 a build that failed
         "release-mirror" => return devsetup::mirror::main(&tools),
         "session-size-reminder" => return sizereminder::main(&tools), // a hook: it never blocks, exit 0
         "buildcost" => return buildcost::main(&tools, &args[1..]),

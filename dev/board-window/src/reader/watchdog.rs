@@ -2,16 +2,13 @@
 // ps could not say, never "Off"), the doctors it used in 12 h, the lanes that used all of them, and what it said last,
 // from queue.log. It was watchdog() in devboard/hooks/reader/progress.ts.
 use super::doctors::{self, Full};
-use super::procs::Proc;
+use super::procs::{runs, Proc};
 use super::{hm_of, Kept};
 use jiff::civil::DateTime;
 use jiff::ToSpan;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::Path;
-
-/// The watchdog's command in the process table
-const COMMAND: &str = "run-queue.sh watch";
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Watchdog {
@@ -40,7 +37,7 @@ impl Watchdog {
 /// The watchdog as of `now` (seconds since 1970): `log` is queue.log's lines, `table` the process table or why it is none
 pub fn read(kept: &mut Kept, state: &Path, log: &[String], table: &Result<Vec<Proc>, String>, now: i64) -> Watchdog {
     let (doctors, full, each) = doctors::read(kept, state, now);
-    let running = table.as_ref().map(|t| t.iter().any(|p| p.command.contains(COMMAND))).map_err(Clone::clone);
+    let running = table.as_ref().map(|t| t.iter().any(|p| runs(&p.command, "watch"))).map_err(Clone::clone);
     Watchdog { running, doctors, full, each, last: lines(log, "").0 }
 }
 

@@ -5,6 +5,7 @@ use super::doctor::{doctor, one_more, Cure};
 use super::lanes::Lane;
 use super::look::{ended, life_of, procs_of, release_in, said, stop_in, stuck_in, Look};
 use super::{look_at, mark, see_now, seen, WatchWorld};
+use crate::bundle::run_line;
 use crate::control::holds::OFF_WHY;
 use crate::control::runners::{key_of, REFACTOR2, TESTS};
 use crate::progress::lines::hm;
@@ -14,6 +15,7 @@ use crate::reader::procs::labels;
 use crate::ship::short;
 use jiff::Timestamp;
 use regex::Regex;
+use std::path::Path;
 
 const SEEN_STUCK: &str = ".watchdog-stuck"; // the stuck stages a doctor had: "<lane> <stage> <id>", a line each
 const CLAUDE_QUIET: &str = ".watchdog-claude-quiet"; // the stuck one it said "Claude is not answering" for
@@ -82,7 +84,7 @@ pub fn release(w: &mut dyn WatchWorld, l: &Lane, k: &Look) -> bool {
     if !busy {
         // the doctor's own commit is pushed first (push releases it), never cut without it
         let step = if sha.is_empty() { "release".to_string() } else { format!("push {sha}") };
-        w.start(CUT, &format!("LANE={} {}/run-queue.sh {step}", env_of(l), w.tools()));
+        w.start(CUT, &format!("LANE={} {} {step}", env_of(l), run_line(Path::new(&w.tools()))));
     }
     let then = match (busy, sha.is_empty()) {
         (true, _) => "a cut runs already".to_string(),

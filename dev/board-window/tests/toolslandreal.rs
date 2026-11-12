@@ -1,5 +1,5 @@
 // The tools landing on a real git (src/toolsland/world.rs and notes.rs): a made-up clone with a bare origin in a temp folder,
-// the item's worktree beside it, a made-up dev/devboard/check.sh, the cargo lock in the temp folder. An item lands (pushed, its
+// the item's worktree beside it, a made-up check, `dev/made-up-check`, the cargo lock in the temp folder. An item lands (pushed, its
 // file in done/tools, the clone on main) or parks (its file in parked/tools, its branch kept); a rebase whose only clash is the
 // board's version settles itself; the clone's own memory and notes go to main first; its other edits make it wait. Ported from
 // runner/ts/tests/toolsreal.test.mjs, versionclash.test.mjs and notesworld.test.mjs. No test changes a runner file (the real
@@ -17,12 +17,18 @@ use serde_json::{json, Value};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 const ITEM: &str = "First item.";
 const BRANCH: &str = "tools/first-item";
 
 // The runner runs it twice: all but the window, then the window. It fails while a file BROKEN is there, and once for a file FLAKY
-const CHECK: &str = "#!/bin/bash\ncd \"$(dirname \"$0\")/..\"\necho \"$*\" >> \"RAN_FILE\"\n[ -f FLAKY ] && { rm FLAKY; echo \"FAILED: tests\"; exit 1; }\n[ -f BROKEN ] && { echo \"FAILED: tests\"; exit 1; }\necho \"ALL BOARD CHECKS PASSED (fake)\"\n";
+const CHECK: &str = "#!/bin/bash\necho \"$*\" >> \"RAN_FILE\"\n[ -f FLAKY ] && { rm FLAKY; echo \"FAILED: tests\"; exit 1; }\n[ -f BROKEN ] && { echo \"FAILED: tests\"; exit 1; }\necho \"ALL BOARD CHECKS PASSED (fake)\"\n";
+
+/// The made-up check of a tools folder, in place of the tree's own program built by cargo
+fn made_up(dir: &Path) -> Command {
+    Command::new(dir.join("made-up-check"))
+}
 
 struct Made {
     w: World,
@@ -52,7 +58,7 @@ fn commit(repo: &Path, files: &[(&str, &str)], subject: &str) {
 fn made(name: &str, files: &[(&str, &str)]) -> Made {
     let w = ready(name);
     let checks = w.tmp.join("checks");
-    let script = w.clone.join("dev/devboard/check.sh");
+    let script = w.clone.join("dev/made-up-check");
     write(&script, &CHECK.replace("RAN_FILE", checks.to_str().unwrap()));
     fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
     commit(&w.clone, files, "the tools");
@@ -62,7 +68,7 @@ fn made(name: &str, files: &[(&str, &str)]) -> Made {
     ship.work = w.tmp.join("work");
     ship.loud = false;
     let tree = ship.work.join("tools");
-    Made { real: Real { ship, cargo_lock: w.tmp.join("cargo.lock") }, w, other, tree, checks }
+    Made { real: Real { ship, cargo_lock: w.tmp.join("cargo.lock"), check: made_up }, w, other, tree, checks }
 }
 
 impl Made {
@@ -124,7 +130,7 @@ fn lands_for_real() {
     for line in ["[tools]   check passed (ALL BOARD CHECKS PASSED (fake))".to_string(), format!("[tools]   pushed {built} to main")] {
         assert!(log(&m.w.q).contains(&line), "{line}: {}", log(&m.w.q));
     }
-    assert_eq!(fs::read_to_string(&m.checks).unwrap(), "--no-update tests types plugin readers strings\n--no-update window\n");
+    assert_eq!(fs::read_to_string(&m.checks).unwrap(), "check --no-update tests types plugin readers strings\ncheck --no-update window\n");
     for lock in [m.state(".tools-land.lock"), m.state(".ship.lock"), m.w.tmp.join("cargo.lock")] {
         assert!(!lock.exists(), "{} is let go", lock.display());
     }
@@ -244,7 +250,7 @@ fn check_reruns_a_failed_part() {
     write(&m.tree.join("dev/FLAKY"), "x\n");
     let out = m.w.clone.join("dev/sessions/check.log");
     assert!(m.real.check(out.to_str().unwrap()), "a part that failed, then passed alone: the check passes");
-    assert_eq!(fs::read_to_string(&m.checks).unwrap(), "--no-update tests types plugin readers strings\n--no-update tests\n--no-update window\n");
+    assert_eq!(fs::read_to_string(&m.checks).unwrap(), "check --no-update tests types plugin readers strings\ncheck --no-update tests\ncheck --no-update window\n");
     let (flaky, sha) = (fs::read_to_string(m.state("flaky.log")).unwrap(), git(&m.tree, &["rev-parse", "--short=7", "HEAD"]));
     assert!(flaky.ends_with(&format!(" {sha} check-part:tests\n")) && flaky.lines().count() == 1, "{flaky}");
     assert!(log(&m.w.q).contains("[tools]   check part(s) tests failed, then passed alone: named in flaky.log"));
@@ -261,7 +267,7 @@ fn check_reruns_a_failed_part() {
 fn the_command_settles_and_refuses_a_wrong_call() {
     let m = made("command", &[]);
     let run = |words: &[&str]| {
-        let mut program = std::process::Command::new(env!("CARGO_BIN_EXE_prw-dev"));
+        let mut program = Command::new(env!("CARGO_BIN_EXE_prw-dev"));
         program.args(["run", "tools-land"]).args(words).env("PR_WATCH_TOOLS", m.w.clone.join("dev")).env("PR_WATCH_REPO", &m.w.clone).env("PR_WATCH_WORK", m.w.tmp.join("work"));
         let out = program.env_remove("LANE").output().unwrap();
         (out.status.code(), String::from_utf8_lossy(&out.stderr).to_string())
@@ -291,4 +297,12 @@ fn clone_wait_file_for_real() {
     assert!(!m.state("live-wait.json").exists());
     m.real.clone_told(); // no wait: nothing written
     assert!(!m.state("live-wait.json").exists());
+}
+
+#[test]
+fn the_real_check_is_the_trees_program_built_by_cargo() {
+    let check = (Real::at(&std::env::temp_dir().join("no-tools-here")).check)(Path::new("/t/dev"));
+    assert!(check.get_program().to_string_lossy().ends_with(".cargo/bin/cargo"), "{check:?}");
+    let words: Vec<String> = check.get_args().map(|word| word.to_string_lossy().to_string()).collect();
+    assert_eq!(words.join(" "), "run -q --release --manifest-path /t/dev/board-window/Cargo.toml --bin prw-dev -- run");
 }

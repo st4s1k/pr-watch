@@ -14,7 +14,7 @@
 //   groom-check sweep [--now]    when a sweep is due: {"kind", "count", "prompt"} for the session, and the sweep marked
 //                                as begun; nothing when none is due. --now (the environment's PRW_GROOM_NOW=1 says it
 //                                too): the due one, else the weekly one, due or not
-//   groom-check start            the devboard's Run: `run-queue.sh groom sweep` with PRW_GROOM_NOW=1 in the tmux session
+//   groom-check start            the devboard's Run: `prw-dev run groom sweep` with PRW_GROOM_NOW=1 in the tmux session
 //                                the watchdog uses (SWEEP); none while that session lives
 mod checks;
 mod stuck;
@@ -28,6 +28,7 @@ pub use self::tend::tend_at;
 use self::world::{load, Place, World};
 use super::files::{object, say, update_record};
 use super::overlap::files;
+use crate::bundle::run_line;
 use crate::reader::items::{dots_off, Kind, Size};
 use crate::reader::{order, procs};
 use serde_json::{json, Map, Value};
@@ -254,7 +255,7 @@ pub fn start_with(tools: &Path, has: impl Fn(&str) -> bool, spawn: impl FnOnce(&
     if has(SWEEP) {
         return Ok("a sweep already runs".into());
     }
-    spawn(SWEEP, &format!("PRW_GROOM_NOW=1 {}/run-queue.sh groom sweep", tools.display()))?;
+    spawn(SWEEP, &format!("PRW_GROOM_NOW=1 {} groom sweep", run_line(tools)))?;
     Ok(format!("sweep started: tmux attach -t {SWEEP}"))
 }
 

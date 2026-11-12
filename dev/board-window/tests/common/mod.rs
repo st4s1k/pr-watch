@@ -229,8 +229,8 @@ pub fn first(h: &Value) -> String {
     title(&h["title"]).chars().take(30).collect()
 }
 
-/// A tools folder with the watched folders and a run-queue.sh that prints {"n": <the run's number>}, or fails while a
-/// file called fail is there
+/// A tools folder with the watched folders and a script at the program's place (a press starts that): it prints
+/// {"n": <the run's number>}, or fails while a file called fail is there
 pub struct World(PathBuf);
 
 impl World {
@@ -240,14 +240,17 @@ impl World {
         for sub in ["state", "queue", "sessions", "inbox"] {
             fs::create_dir_all(dir.join(sub)).unwrap();
         }
+        let program = dir.join("board-window/target/release/prw-dev");
+        fs::create_dir_all(program.parent().unwrap()).unwrap();
         fs::write(
-            dir.join("run-queue.sh"),
-            "#!/bin/bash\ndir=$(cd \"$(dirname \"$0\")\" && pwd)\n\
+            &program,
+            "#!/bin/bash\ndir=$PR_WATCH_TOOLS\n\
              if [ -e \"$dir/fail\" ]; then echo 'read broke' >&2; exit 1; fi\n\
              n=$(( $(cat \"$dir/count\" 2>/dev/null || echo 0) + 1 ))\n\
              echo $n > \"$dir/count\"\necho \"{\\\"n\\\": $n}\"\n",
         )
         .unwrap();
+        fs::set_permissions(&program, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
         World(dir)
     }
 

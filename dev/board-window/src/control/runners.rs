@@ -3,10 +3,12 @@
 // runners' table live here alone: the watchdog reads them too (watchdog/world.rs).
 use super::holds::{set_hold, set_text, set_wait, Kind, OFF_WHY, WATCHDOG_KEY};
 use super::{lines, tag_of, World};
+use crate::bundle::run_line;
 use crate::cmds::files::update_record;
 use crate::cmds::told::Told;
 use crate::reader::doctors::LANES;
 use serde_json::{json, Value};
+use std::path::Path;
 
 pub(crate) const QUEUE: &str = "pr-watch-queue";
 pub(crate) const REFACTOR: &str = "pr-watch-refactor";
@@ -41,29 +43,30 @@ pub(crate) fn key_of(tmux: &str) -> &'static str {
 
 /// A runner's tmux command; `first`: a built commit the runner ships first (the watchdog's restart of a lane whose ship hung)
 pub(crate) fn runner_command(t: &str, name: &str, first: &str) -> String {
+    let run = run_line(Path::new(t));
     if name == REFACTOR2 {
-        return format!("LANE=refactor BUILDER=2 FIRST={first} {NICE} {t}/run-queue.sh loop"); // the Refactor lane's second builder
+        return format!("LANE=refactor BUILDER=2 FIRST={first} {NICE} {run} loop"); // the Refactor lane's second builder
     }
     let lane = LANES.iter().take(5).find(|l| l.4 == name).filter(|l| l.0 != "app").map(|l| format!("LANE={} ", l.1)).unwrap_or_default();
-    format!("{lane}FIRST={first} {NICE} {t}/run-queue.sh loop")
+    format!("{lane}FIRST={first} {NICE} {run} loop")
 }
 
 /// The tests job's tmux command (its own start again too)
 pub(crate) fn tests_command(t: &str) -> String {
-    format!("{NICE} {t}/run-queue.sh tests")
+    format!("{NICE} {} tests", run_line(Path::new(t)))
 }
 
 /// The watchdog's tmux command: awake while it watches
 pub(crate) fn watchdog_command(t: &str) -> String {
-    format!("{NICE} {t}/run-queue.sh watch")
+    format!("{NICE} {} watch", run_line(Path::new(t)))
 }
 
 /// The command of a loop beside the runners: the health check every 30 s (the runners and the dev board read health.json), PR
 /// Watch's new error records triaged, the full suite on each release
 fn loop_command(t: &str, name: &str) -> String {
     match name {
-        HEALTH => format!("{t}/run-queue.sh health-loop"),
-        ERRORS => format!("nice -n 10 {t}/run-queue.sh errors"),
+        HEALTH => format!("{} health-loop", run_line(Path::new(t))),
+        ERRORS => format!("nice -n 10 {} errors", run_line(Path::new(t))),
         _ => tests_command(t),
     }
 }

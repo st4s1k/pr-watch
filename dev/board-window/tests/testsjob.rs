@@ -76,6 +76,8 @@ fn a_job_whose_process_does_not_run_is_off_and_one_that_runs_says_so() {
     let t = Tools::new("off");
     let file = r#"{"state": "running", "tag": "v1.2.3", "since": "2026-10-30T09:00:00"}"#;
     assert_eq!(job(&t, Some(file), &[], JOB).unwrap().state, JobState::Running);
+    let program = "  400     1    10:00 /x/board-window/target/release/prw-dev run tests\n"; // tmux starts the program itself
+    assert_eq!(job(&t, Some(file), &[], program).unwrap().state, JobState::Running);
     let off = job(&t, Some(file), &[], "  1 0 5 /sbin/launchd\n").unwrap();
     assert_eq!((off.state, off.result, off.failed.len()), (JobState::Off, None, 0), "no process: off, whatever the file says");
     let paused = job(&t, Some(r#"{"state": "paused", "tag": "v1.2.3"}"#), &[], JOB).unwrap();

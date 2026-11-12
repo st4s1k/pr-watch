@@ -2,6 +2,7 @@
 // keepworking.ts): the workflows note, what a cut-off session reads when it goes on, the screen rule and its guard, and the
 // paragraphs a build or fix on a model that stops early ends with, and a prompt's folders filled in.
 use super::Settings;
+use crate::bundle::PROGRAM;
 use std::path::Path;
 
 /// The words a build prompt gets when the dev board turned workflows on for this lane
@@ -44,11 +45,11 @@ go in your session's scratchpad or in your folder (gone before you commit), neve
 command that names NSWindow or NSApplication, or runs open or osascript; to read or change code that names \
 them, use the Read, Grep and Edit tools.";
 
-/// claude's --settings for every runner session: the tools folder's screen guard (run-queue.sh screenguard,
+/// claude's --settings for every runner session: the tools folder's screen guard (`prw-dev run screenguard`,
 /// cmds/screenguard.rs) sees each command a Bash or a Monitor call runs, before it runs
 pub fn guard_settings(tools: &str) -> String {
-    let script = format!("{tools}/run-queue.sh").replace('\'', "'\\''"); // one word for the shell
-    let command = serde_json::to_string(&format!("'{script}' screenguard")).unwrap_or_default();
+    let program = format!("{tools}/{PROGRAM}").replace('\'', "'\\''"); // one word for the shell
+    let command = serde_json::to_string(&format!("'{program}' run screenguard")).unwrap_or_default();
     format!(r#"{{"hooks":{{"PreToolUse":[{{"matcher":"Bash|Monitor","hooks":[{{"type":"command","command":{command}}}]}}]}}}}"#)
 }
 

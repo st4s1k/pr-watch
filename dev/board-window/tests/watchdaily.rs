@@ -19,7 +19,7 @@ fn a_sweep_due_starts_in_its_own_tmux_session_and_queue_log_says_so() {
     for kind in ["daily", "weekly", "refill"] {
         let mut w = groom(&format!("1 flagged, 0 other notes\nsweep due: {kind}"));
         groom_look(&mut w);
-        assert_eq!(w.started, [format!("{SWEEP} /t/run-queue.sh groom sweep")]);
+        assert_eq!(w.started, [format!("{SWEEP} /t/board-window/target/release/prw-dev run groom sweep")]);
         assert_eq!(w.said, [format!("watchdog: groom: a {kind} sweep is due, started")]);
     }
 }
@@ -69,7 +69,7 @@ fn an_unreached_dev_chat_is_said_in_queue_log() {
 fn the_docs_sweep_starts_once_a_day() {
     let mut due = Made { swept: Some(DAY + 60), ..world() };
     assert!(docs_look(&mut due));
-    assert_eq!(due.started, [format!("{DOCS_SWEEP} /t/run-queue.sh docsweep run")]);
+    assert_eq!(due.started, [format!("{DOCS_SWEEP} /t/board-window/target/release/prw-dev run docsweep run")]);
     assert_eq!(due.said, [format!("watchdog: started {DOCS_SWEEP}")]);
     let mut running = Made { swept: None, ..world() };
     running.tmux.insert(DOCS_SWEEP.into());

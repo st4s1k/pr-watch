@@ -208,7 +208,7 @@ fn pause_tests_ends_the_running_suite_and_starts_the_job_again() {
     lab.put("tests-job.json", "{\n \"state\": \"running\"\n}\n");
     let (code, out, _) = lab.run(&["pause", "tests"]);
     assert_eq!((code, out.as_str()), (0, "the tests job paused\n"));
-    let command = format!("start pr-watch-tests nice -n 10 caffeinate -i {}/run-queue.sh tests", lab.t.display());
+    let command = format!("start pr-watch-tests nice -n 10 caffeinate -i {}/board-window/target/release/prw-dev run tests", lab.t.display());
     assert_eq!(lab.calls(), vec!["kill pr-watch-tests".to_string(), command]);
     assert_eq!(lab.holds()["paused"]["suite"], "2026-10-07T18:02:00");
     assert!(lab.log().contains("tests: paused by Claude, from the command line: the suite running now ends"), "{}", lab.log());
@@ -236,13 +236,13 @@ fn start_one_starts_that_runner_alone_with_its_stop_gone() {
     let (code, out, _) = lab.run(&["start-bugs"]);
     assert_eq!((code, out.as_str()), (0, "the bug runner runs: tmux attach -t pr-watch-bugs\n"));
     let t = lab.t.display().to_string();
-    assert_eq!(lab.calls(), vec![format!("start pr-watch-bugs LANE=bugs FIRST= nice -n 10 caffeinate -i {t}/run-queue.sh loop")]);
+    assert_eq!(lab.calls(), vec![format!("start pr-watch-bugs LANE=bugs FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop")]);
     let holds = lab.holds();
     assert!(holds["stopped"].get("bugs").is_none() && holds["waiting"].get("bugs").is_none(), "{holds}");
     lab.run(&["start-bugs"]);
     assert_eq!(lab.calls().len(), 1, "a runner that runs is not started twice");
     lab.run(&["start-tools"]);
-    assert_eq!(lab.calls()[1], format!("start pr-watch-tools-runner LANE=tools FIRST= nice -n 10 caffeinate -i {t}/run-queue.sh loop"));
+    assert_eq!(lab.calls()[1], format!("start pr-watch-tools-runner LANE=tools FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"));
     let log = lab.log();
     assert!(log.contains("[bugs] started: the bug runner runs, by Claude, from the command line"), "{log}");
     assert!(!log.contains(" start: "), "{log}");
@@ -254,8 +254,8 @@ fn start_refactor_starts_the_second_builder_unless_sessions_say_one() {
     two.run(&["start-refactor"]);
     let t = two.t.display().to_string();
     assert_eq!(two.calls(), vec![
-        format!("start pr-watch-refactor LANE=refactor FIRST= nice -n 10 caffeinate -i {t}/run-queue.sh loop"),
-        format!("start pr-watch-refactor-2 LANE=refactor BUILDER=2 FIRST= nice -n 10 caffeinate -i {t}/run-queue.sh loop"),
+        format!("start pr-watch-refactor LANE=refactor FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-refactor-2 LANE=refactor BUILDER=2 FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
     ]);
     let one = Lab::new("refactor1", &[]);
     one.put("sessions.json", r#"{"refactor": {"builders": 1}}"#);
@@ -404,15 +404,15 @@ fn start_starts_each_loop_that_does_not_run_in_order() {
     let t = lab.t.display().to_string();
     assert_eq!((code, out.as_str()), (0, format!("started: tmux attach -t pr-watch-queue (log: {t}/state/queue.log)\n").as_str()));
     assert_eq!(lab.calls(), vec![
-        format!("start pr-watch-watchdog {NICE} {t}/run-queue.sh watch"),
-        format!("start pr-watch-errors nice -n 10 {t}/run-queue.sh errors"),
-        format!("start pr-watch-tests {NICE} {t}/run-queue.sh tests"),
-        format!("start pr-watch-bugs LANE=bugs FIRST= {NICE} {t}/run-queue.sh loop"),
-        format!("start pr-watch-testfix LANE=testfix FIRST= {NICE} {t}/run-queue.sh loop"),
-        format!("start pr-watch-tools-runner LANE=tools FIRST= {NICE} {t}/run-queue.sh loop"),
-        format!("start pr-watch-refactor LANE=refactor FIRST= {NICE} {t}/run-queue.sh loop"),
-        format!("start pr-watch-refactor-2 LANE=refactor BUILDER=2 FIRST= {NICE} {t}/run-queue.sh loop"),
-        format!("start pr-watch-queue FIRST=abc1234 {NICE} {t}/run-queue.sh loop"),
+        format!("start pr-watch-watchdog {NICE} {t}/board-window/target/release/prw-dev run watch"),
+        format!("start pr-watch-errors nice -n 10 {t}/board-window/target/release/prw-dev run errors"),
+        format!("start pr-watch-tests {NICE} {t}/board-window/target/release/prw-dev run tests"),
+        format!("start pr-watch-bugs LANE=bugs FIRST= {NICE} {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-testfix LANE=testfix FIRST= {NICE} {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-tools-runner LANE=tools FIRST= {NICE} {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-refactor LANE=refactor FIRST= {NICE} {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-refactor-2 LANE=refactor BUILDER=2 FIRST= {NICE} {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-queue FIRST=abc1234 {NICE} {t}/board-window/target/release/prw-dev run loop"),
     ]);
     let holds = lab.holds();
     assert!(holds["stopped"].as_object().unwrap().is_empty() && holds["waiting"].as_object().unwrap().is_empty(), "{holds}");
@@ -497,9 +497,9 @@ fn restart_marks_each_runner_that_runs_and_waits_in_its_own_session() {
     let t = lab.t.display().to_string();
     assert_eq!(lab.calls(), vec![
         "kill pr-watch-watchdog".to_string(),
-        format!("start pr-watch-watchdog {NICE} {t}/run-queue.sh watch"),
-        format!("start pr-watch-tests {NICE} {t}/run-queue.sh tests"),
-        format!("start pr-watch-restart LANE= {t}/run-queue.sh restart-wait"),
+        format!("start pr-watch-watchdog {NICE} {t}/board-window/target/release/prw-dev run watch"),
+        format!("start pr-watch-tests {NICE} {t}/board-window/target/release/prw-dev run tests"),
+        format!("start pr-watch-restart LANE= {t}/board-window/target/release/prw-dev run restart-wait"),
     ]);
     for mark in [".restart-pr-watch-bugs", ".restart-pr-watch-tools-runner", ".restarting"] {
         assert!(lab.state(mark).exists(), "{mark}");
@@ -545,7 +545,7 @@ fn restart_starts_the_loops_again_never_one_gone_or_turned_off() {
     lab.run(&["restart"]);
     let t = lab.t.display().to_string();
     let calls = lab.calls();
-    for call in ["kill pr-watch-errors", "kill pr-watch-health", &format!("start pr-watch-errors nice -n 10 {t}/run-queue.sh errors"), &format!("start pr-watch-health {t}/run-queue.sh health-loop")] {
+    for call in ["kill pr-watch-errors", "kill pr-watch-health", &format!("start pr-watch-errors nice -n 10 {t}/board-window/target/release/prw-dev run errors"), &format!("start pr-watch-health {t}/board-window/target/release/prw-dev run health-loop")] {
         assert!(calls.contains(&call.to_string()), "{call} in {calls:?}");
     }
     let gone = Lab::new("loops-gone", &["pr-watch-bugs"]);
@@ -624,7 +624,7 @@ fn stop_all_now_writes_stopped_and_starts_its_end() {
     let (code, out, _) = lab.run(&["stop-all", "now"]);
     assert_eq!((code, out.as_str()), (0, "stopping now (state/STOPPED)\n"));
     assert_eq!(fs::read_to_string(lab.state("STOPPED")).unwrap(), "2026-10-07T18:02:00 now\n");
-    assert_eq!(lab.calls(), vec![format!("start pr-watch-stop LANE= {}/run-queue.sh stop-wait", lab.t.display())]);
+    assert_eq!(lab.calls(), vec![format!("start pr-watch-stop LANE= {}/board-window/target/release/prw-dev run stop-wait", lab.t.display())]);
     assert!(lab.log().contains("stop: Stop pressed (now): a push, a release or a tools merge under way finishes, then everything ends"), "{}", lab.log());
     assert!(lab.holds()["stopped"].as_object().is_none_or(|o| o.is_empty()), "no runner is held: {}", lab.holds());
 }

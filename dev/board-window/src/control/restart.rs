@@ -7,7 +7,7 @@ use super::runners::{
 };
 use super::start::STOPPED;
 use super::{lines, World};
-use crate::bundle::program_of;
+use crate::bundle::{program_of, run_line};
 use crate::cmds::told::Told;
 use serde_json::json;
 
@@ -70,7 +70,7 @@ pub(crate) fn ask_restart(w: &World, names: &[&str]) {
     if w.tmux.has(RESTART) {
         w.tmux.kill(RESTART);
     }
-    w.tmux.start(RESTART, &format!("LANE= {}/run-queue.sh restart-wait", w.tools.display()));
+    w.tmux.start(RESTART, &format!("LANE= {} restart-wait", run_line(&w.tools)));
 }
 
 /// The tmux sessions of these runners

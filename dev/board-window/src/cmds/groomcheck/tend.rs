@@ -4,6 +4,7 @@
 // cannot build (every queued item waits on needs) is pinned first in its own lane, once.
 use super::stuck;
 use super::world::{load, Entry, Place, World};
+use crate::bundle::part;
 use crate::cmds::files::say;
 use crate::reader::hang::hours_minutes;
 use crate::reader::holds::{self, Holds};
@@ -12,7 +13,6 @@ use crate::reader::{order, runner, runners, Kept};
 use jiff::Timestamp;
 use std::collections::HashSet;
 use std::path::Path;
-use std::process::Command;
 use std::time::SystemTime;
 
 const CAP: usize = 5;
@@ -137,7 +137,7 @@ fn apply(tools: &Path, moves: Vec<Move>, mut run: impl FnMut(&[&str]) -> Result<
 }
 
 fn run_queue(tools: &Path, args: &[&str]) -> Result<(), String> {
-    let out = Command::new(tools.join("run-queue.sh"))
+    let out = part(tools)
         .args(args)
         .env("QUEUE_BY", "the groom")
         .output()

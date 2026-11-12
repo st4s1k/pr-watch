@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The first-run setup shows its panel again and asks before you leave
+- **Fixed** Every setup screen sits in its white panel again, with round corners and an inner edge. A broken line
+  in `setup.css` had dropped the panel's rule.
+- **Fixed** A setup run again asks "Leave without saving?" after you changed a tick or the switch. Before, it
+  never asked, because every tick started the count again.
+- **Fixed** Add counts the new repo under Start watching and refuses a repo the list already holds. Enter in
+  the Add box presses Add. A search that finds nothing says so. Manual checks read "checks by hand (Manual)".
+
 ## v1.370.1 · 2026-11-12
 
 ### A wait mark says who set it and when, never "undefined"

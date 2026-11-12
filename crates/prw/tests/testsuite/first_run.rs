@@ -474,6 +474,60 @@ fn screen_two_ticks_what_you_worked_in_and_searches_and_adds() {
 }
 
 #[test]
+fn add_counts_the_new_repo_and_refuses_one_already_listed() {
+    let w = First::new(&world(true, true, vec![]));
+    let server = w.serve();
+    let extra = part(
+        &server,
+        "POST",
+        "/setup/add",
+        "add=acme%2Fextra&repo=acme%2Fapi&repo=acme%2Fweb",
+    )
+    .body;
+    assert!(
+        extra.contains(r#"id="navnote""#) && extra.contains("3 repos"),
+        "{extra}"
+    );
+    let twice = part(
+        &server,
+        "POST",
+        "/setup/add",
+        "add=acme%2Fweb&shown=acme%2Fweb",
+    )
+    .body;
+    assert!(
+        twice.contains("acme/web is already in the list above.") && ticked(&twice).is_empty(),
+        "{twice}"
+    );
+    let ticked_one = part(
+        &server,
+        "POST",
+        "/setup/add",
+        "add=ACME%2Fweb&repo=acme%2Fweb",
+    )
+    .body;
+    assert!(
+        ticked_one.contains("ACME/web is already in the list above."),
+        "a ticked repo of a search, in other letters: {ticked_one}"
+    );
+    server.stop();
+}
+
+#[test]
+fn a_search_that_finds_nothing_says_so() {
+    let w = First::new(&world(true, true, vec![]));
+    let server = w.serve();
+    let said = "No repo of yours has";
+    let nothing = part(&server, "GET", "/setup/search?q=zzz", "").body;
+    assert!(nothing.contains(said), "{nothing}");
+    for found in ["/setup/search?q=web", "/setup/search?q="] {
+        let body = part(&server, "GET", found, "").body;
+        assert!(!body.contains(said), "{found}: {body}");
+    }
+    server.stop();
+}
+
+#[test]
 fn start_watching_saves_installs_checks_and_ends_with_what_can_wait() {
     let w = First::new(&world(true, true, vec![]));
     w.s.install("fake-tty", "claude");

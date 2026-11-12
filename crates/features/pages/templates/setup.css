@@ -1,6 +1,5 @@
 .wrap { max-width: 860px; }
 .err { color: var(--red); font-size: var(--size-small); font-weight: 600; }
-  padding: var(--btn-pad); border-radius: var(--btn-radius); text-decoration: none; display: inline-block; }
 .card { background: var(--panel); border-radius: var(--radius-l); box-shadow: var(--shadow); padding: 18px 22px; }
 .card h2 { font: var(--size-sheet) var(--font-title); letter-spacing: -.01em; margin: 0 0 2px; }
 .card .lead { color: var(--muted); margin: 0 0 14px; }

@@ -6,13 +6,13 @@ use prw_core::paths;
 
 use prw_core::session::Kind;
 
-use crate::kinds::{spec, Word};
+use crate::kinds::{spec, Allowed};
 use crate::reads;
 
 const ENDING: &str = "Run one plain command per call, no pipe, && or $(…).";
 
 /// Each way to run a word: `prw read pr`, or `prw ack` where it runs bare.
-pub fn commands(word: &Word) -> Vec<String> {
+pub fn commands(word: &Allowed) -> Vec<String> {
     word.forms
         .iter()
         .map(|form| match *form {
@@ -97,7 +97,7 @@ pub fn table(kind: Kind) -> Value {
     let spec = spec(kind);
     json!({
         "kind": kind.word(),
-        "words": spec.words.iter().map(|w| json!({"name": w.name, "forms": w.forms, "says": w.says})).collect::<Vec<_>>(),
+        "words": spec.words.iter().map(|w| json!({"name": w.name.as_str(), "forms": w.forms, "says": w.says})).collect::<Vec<_>>(),
         "skills": spec.skills.iter().flat_map(|skill| names(skill)).collect::<Vec<_>>(),
         "permissions": permissions(kind),
         "block": block(kind),

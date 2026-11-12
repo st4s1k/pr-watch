@@ -1,6 +1,7 @@
 //! git: the reads every session has, in its folder; the few writes its kind has; never a push.
 use std::path::Path;
 
+use prw_core::action::Word;
 use prw_core::{home, lent};
 
 use crate::limits::Limits;
@@ -107,11 +108,12 @@ fn is_lent(args: &[String], (folder, cwd): (&Path, &Path), limits: &Limits) -> b
 }
 
 fn push_line(limits: &Limits) -> String {
-    let staged = limits
-        .spec
-        .words
-        .iter()
-        .find(|word| word.name.ends_with("staged"));
+    let staged = limits.spec.words.iter().find(|word| {
+        matches!(
+            word.name,
+            Word::FixesStaged | Word::CheckStaged | Word::PrStaged
+        )
+    });
     match staged {
         Some(word) => format!(
             "PR Watch pushes, you do not: stage your files and run `prw {}`",

@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A refused `git fetch` is info in Errors, and a resumed ticket session reads today's main
+
+- **Fixed** A session that runs `git fetch` no longer leaves a warning in Errors that asks you to send it on. The
+  record is info and says the step is kept off on purpose.
+- **Fixed** The session now hears that PR Watch fetched origin, and what to read: `git show origin/main:<path>` or
+  `git log origin/main`.
+- **Fixed** PR Watch fetches origin in the ticket's folder before an ended ticket session goes on. Before, a session
+  resumed days later read the main of its start.
+- **Changed** `prw-pr-implement`, step 4, says that PR Watch fetches origin and `git fetch` is refused.
+
 ## v1.374.3 · 2026-11-12
 
 ### A session can ask `prw` for a word's help

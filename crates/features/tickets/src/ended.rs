@@ -12,8 +12,8 @@ use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::{clock, log};
 use prw_errors::Report;
+use prw_sessions::end;
 use prw_sessions::record::{self, Record};
-use prw_sessions::{end, launch};
 use serde_json::{json, Value};
 
 use crate::step::Step;
@@ -79,7 +79,7 @@ pub fn resume(state_dir: &Path, conn: &mut Connection, key: &str) -> Result<Stri
         return Err(line);
     }
     record::set_restarted(conn, &session.id, false)?;
-    launch::resume_with(state_dir, &session.id, GO_ON)?;
+    session.go_on(state_dir, GO_ON)?;
     Ok(format!("{key}: resumed, session {} goes on", session.id))
 }
 
@@ -112,7 +112,7 @@ pub fn follow(state_dir: &Path, conn: &mut Connection, data: &Value, now: i64) -
 
 fn again(state_dir: &Path, conn: &mut Connection, key: &str, session: &Record, now: i64) -> String {
     let said = record::set_restarted(conn, &session.id, true)
-        .and_then(|()| launch::resume_with(state_dir, &session.id, GO_ON))
+        .and_then(|()| session.go_on(state_dir, GO_ON))
         .map_or_else(
             |why| format!("{key}: its session ended; starting it again failed: {why}"),
             |()| {

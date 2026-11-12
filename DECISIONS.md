@@ -3515,6 +3515,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-03, 22:52), on start-on-delivered-ticket: "no PR" means a PR in any state (open, merged or closed).
   Plan by itself and Start skip such a ticket quietly, with no line shown, as the old app did
   (bin/tickets/autoplan.py:74, start.py:207). Quiz pick: "Quiet skip now (Recommended)".
+  Then (2026-11-12): a Jira link to another ticket is words only, never a wait. A row with an open "is blocked by" or
+  "depends on" link says so under its state line, "Jira: blocked by ABC-9 · In Progress". The key opens the blocker in
+  Jira, and several links show the first and a count. Plan by itself leaves such a ticket as before, Start starts it,
+  and a story's link does not hold its subtasks. Only a story's own subtasks wait for each other. Jira's status
+  "Blocked" with no link is no wait either. Why: the dev chat's pick on 2026-11-12, 15:08 and 15:33, while the
+  maintainer was remote (topic blocked-by). Every real link of two months sat on a story, and the maintainer built one
+  story's subtasks under its link. A wait state for five tickets costs a step word, a flow rule and pinned tests. The
+  risk is that Plan starts a subtask of a story that really is blocked. The story's row now says so.
 - **Your instructions: your own files, skills and texts come on top of pr-implement; the guard stays above them.**
   Settings › Tickets, at its top: a plain list (no pills) of where (Every repo or one repo), kind (File, Skill, Text),
   the value, Edit and ×; then Add a file, Add a skill, Add text, and the guard's line. Kept in

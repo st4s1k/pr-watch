@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A question with a recommended answer shows its draft on My tickets
+- **Fixed** A question asked with `--recommended` that names a draft now shows the "Draft · <file name>" fold, with its
+  text and Copy. Before, only a plain question did, so the draft could not be read on the card.
+- **Fixed** The question names the draft by its file name, not its path. In a round of several questions each draft
+  folds once, under the first question that names it.
+- **Fixed** My tickets loads the part that draws a round again. The move to Rust left `ui/answerround/answerround.js`
+  and its stylesheet out of the tab's files.
+
 ## v1.374.0 · 2026-11-12
 
 ### The My PRs card moves to htmx, part 2: `prw` draws the band and each card's row

@@ -148,3 +148,53 @@ fn a_question_that_names_a_draft_lists_it_by_its_file_name() {
     assert_eq!(question["drafts"], json!(null), "{question}");
     server.stop();
 }
+
+#[test]
+fn a_round_that_names_a_draft_lists_it_under_its_question() {
+    let (w, _jira) = setup(&[ticket(KEY, "Add the void flag to orders")]);
+    let server = serve(&w, "rounddrafts");
+    let started = post(&server, "/api/tickets/start", &json!({"key": KEY}));
+    assert_eq!(started["ok"], true, "{started}");
+    let draft = json!({"key": KEY, "name": "jira-comment-ABC-9.md"});
+
+    // one question with a recommended answer is a round: the draft by its name, never its path
+    let folder = w.s.state().join("tickets").join(KEY);
+    let text = format!("Post {}?", folder.join("jira-comment-ABC-9.md").display());
+    let asked = say(
+        &w,
+        (ID, "rounddrafts"),
+        &["ask", KEY, &text, "--recommended", "Yes"],
+    );
+    assert_eq!(asked.code, 0, "{}", asked.err);
+    let question = row(&w, KEY)["card"]["questions"][0].clone();
+    assert_eq!(
+        question["text"], "Post jira-comment-ABC-9.md?",
+        "{question}"
+    );
+    assert_eq!(question["drafts"], json!([draft]), "{question}");
+    assert_eq!(question["round"][0]["text"], "Post jira-comment-ABC-9.md?");
+    assert_eq!(question["round"][0]["drafts"], json!([draft]));
+
+    // a round of two questions lists each draft once, under the first question that names it
+    let gone = say(&w, (ID, "rounddrafts"), &["unask", KEY, "asked again"]);
+    assert_eq!(gone.code, 0, "{}", gone.err);
+    let asked = say(
+        &w,
+        (ID, "rounddrafts"),
+        &[
+            "ask",
+            KEY,
+            "Post jira-comment-ABC-9.md?",
+            "--recommended",
+            "Yes",
+            "Is jira-comment-ABC-9.md short enough, and jira-comment-ABC-10.md?",
+        ],
+    );
+    assert_eq!(asked.code, 0, "{}", asked.err);
+    let question = row(&w, KEY)["card"]["questions"][0].clone();
+    let other = json!({"key": KEY, "name": "jira-comment-ABC-10.md"});
+    assert_eq!(question["drafts"], json!([draft, other]), "{question}");
+    assert_eq!(question["round"][0]["drafts"], json!([draft]));
+    assert_eq!(question["round"][1]["drafts"], json!([other]));
+    server.stop();
+}

@@ -190,10 +190,11 @@ fn the_base_is_set_on_a_plain_branch() {
 }
 
 #[test]
-fn only_a_session_asks() {
+fn a_shell_with_no_session_on_the_pr_is_refused() {
     let s = world("[]");
     let run = s.prw(&["pr-edit", "orders#168", "--title", "x"]);
-    assert!(refused(&run).contains("for a session"));
+    assert!(refused(&run).contains("orders#168: no session of yours holds it"));
+    assert!(edits(&s).is_empty());
 }
 
 #[test]

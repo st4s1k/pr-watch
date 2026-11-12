@@ -1,4 +1,5 @@
-//! `prw pr-edit`: a session asks PR Watch to change its PR's title, description or base. No session writes on GitHub:
+//! `prw pr-edit`: a session asks PR Watch to change its PR's title, description or base: a session PR Watch started, or
+//! a session of yours that holds the PR (title and description only). No session writes on GitHub:
 //! PR Watch makes the edit through `Github`, says in the Activity which session asked, and keeps a note that the
 //! description was edited, which `prw settled <id> no-code` finds.
 use std::path::Path;
@@ -9,7 +10,7 @@ use prw_core::session::Kind;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{clock, keep, log, paths, settings};
 use prw_pr::engine::Ctx;
-use prw_sessions::record;
+use prw_sessions::{owner, record};
 
 /// The note kept for a PR whose title or description a session had edited, until a reply uses it up.
 const EDITED: &str = "description_edited";
@@ -34,7 +35,41 @@ pub struct Ask<'a, 'c> {
     pub ctx: &'a mut Ctx<'c>,
     pub state_dir: &'a Path,
     pub pr: &'a PrKey,
-    pub session: &'a str,
+    /// The session PR Watch started (its `PR_WATCH_BACKGROUND`); none in a shell of yours.
+    pub session: Option<&'a str>,
+}
+
+/// Who asks for the edit.
+enum Asker {
+    /// A session PR Watch started.
+    Ours(Box<record::Record>),
+    /// The session of yours that holds the PR, by the name the card gives it.
+    Yours(String),
+}
+
+impl Asker {
+    fn name(&self) -> &str {
+        match self {
+            Self::Ours(session) => &session.id,
+            Self::Yours(name) => name,
+        }
+    }
+
+    /// Why this asker may not set the base; none for a build session.
+    fn no_base(&self) -> Option<&'static str> {
+        match self {
+            Self::Ours(session) if session.kind == Kind::Fix => {
+                Some("a fix session never sets the base")
+            }
+            Self::Ours(_) => None,
+            Self::Yours(_) => Some("only PR Watch's build session sets the base"),
+        }
+    }
+
+    /// Whether the edit closes a finding about the description: a build session's never does.
+    fn closes_findings(&self) -> bool {
+        !matches!(self, Self::Ours(session) if session.kind != Kind::Fix)
+    }
 }
 
 /// What the session asked for, as the Activity line says it.
@@ -69,7 +104,28 @@ impl Ask<'_, '_> {
         Ok(picture.mine && !ticket.is_empty() && tickets.iter().any(|own| own == ticket))
     }
 
-    /// The edit of `pr` that `session` asked for. Each refusal is one line.
+    /// Who asks: the session PR Watch started when it owns the PR, else the session of yours that holds the PR.
+    fn asker(&self, key: &str) -> Result<Asker, Failure> {
+        let ours = match self.session {
+            Some(id) => record::get(self.ctx.conn, id).map_err(usage)?,
+            None => None,
+        };
+        if let Some(session) = ours {
+            return if self.owns(&session, key)? {
+                Ok(Asker::Ours(Box::new(session)))
+            } else {
+                Err(refused(format!("{key} is not your PR")))
+            };
+        }
+        let picture = self.ctx.picture(key)?;
+        let place = (key, picture.ticket.as_str(), picture.branch.as_str());
+        owner::session(self.ctx.conn, self.state_dir, place)
+            .filter(|_| picture.mine)
+            .map(Asker::Yours)
+            .ok_or_else(|| refused(format!("{key}: no session of yours holds it")))
+    }
+
+    /// The edit of `pr` that the session asked for. Each refusal is one line.
     pub fn run(self, edit: &Edit) -> Result<String, Failure> {
         let (pr, state_dir) = (self.pr, self.state_dir);
         if edit.title.is_none() && edit.body_file.is_none() && edit.base.is_none() {
@@ -78,17 +134,12 @@ impl Ask<'_, '_> {
         ));
         }
         let key = pr.to_string();
-        let session = record::get(self.ctx.conn, self.session)
-            .map_err(usage)?
-            .ok_or_else(|| refused("prw pr-edit is for a session PR Watch started"))?;
-        if !self.owns(&session, &key)? {
-            return Err(refused(format!("{key} is not your PR")));
-        }
+        let asker = self.asker(&key)?;
         let repo = settings::repo(state_dir, pr.repo())
             .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
         if let Some(base) = edit.base {
-            if session.kind == Kind::Fix {
-                return Err(refused("a fix session never sets the base"));
+            if let Some(why) = asker.no_base() {
+                return Err(refused(why));
             }
             let github = Github::find().map_err(usage)?;
             let picture = self.ctx.picture(&key)?;
@@ -113,14 +164,13 @@ impl Ask<'_, '_> {
             .edit(edit)
             .landed()
             .map_err(refused)?;
-        // only a fix session closes a finding by the edit
-        if session.kind == Kind::Fix && (edit.title.is_some() || edit.body_file.is_some()) {
+        if asker.closes_findings() && (edit.title.is_some() || edit.body_file.is_some()) {
             keep::note_put(self.ctx.conn, EDITED, &key, &clock::stamp(self.ctx.now))?;
         }
         log::action(&format!(
             "{key}: {} edited, asked by {}",
             named(edit),
-            session.id
+            asker.name()
         ));
         Ok(format!("{key} edited\n"))
     }

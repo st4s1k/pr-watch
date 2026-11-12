@@ -120,10 +120,9 @@ pub fn reply(
 }
 
 /// `prw pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base <branch>]`: a session asks PR Watch to edit
-/// its PR.
+/// its PR: one PR Watch started, or from a plain shell the session of yours that holds the PR.
 pub fn pr_edit(state_dir: &Path, registry: &Registry, args: &Args, pr: Parsed<PrKey>) -> Reply {
-    let session = std::env::var("PR_WATCH_BACKGROUND")
-        .map_err(|_| refused("prw pr-edit is for a session PR Watch started"))?;
+    let session = std::env::var("PR_WATCH_BACKGROUND").ok();
     let pr = pr?;
     for flag in ["--title", "--body-file", "--base"] {
         if args.has(flag) && args.flag(flag).is_none() {
@@ -136,7 +135,7 @@ pub fn pr_edit(state_dir: &Path, registry: &Registry, args: &Args, pr: Parsed<Pr
         ctx: &mut ctx,
         state_dir,
         pr: &pr,
-        session: &session,
+        session: session.as_deref(),
     }
     .run(&Edit {
         title: args.flag("--title"),

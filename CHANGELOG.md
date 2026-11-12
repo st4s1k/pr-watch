@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A session of yours can edit its PR's description with `prw pr-edit`
+- **Fixed** A session of yours that holds a PR of yours can now run `prw pr-edit <repo#number>` with `--title` or
+  `--body-file`. PR Watch makes the edit, and `prw settled <repo> <pr> <id> no-code` then closes the description
+  finding. Before, the word was refused, so the session had no way to close such a finding.
+- **Changed** From such a session `--base` is refused, because only PR Watch's build session sets the base. With no
+  session of yours on the PR, the refusal names the PR and says no session of yours holds it.
+
 ## v1.374.14 · 2026-11-12
 
 ### An own task ends by itself when a PR of yours opens on its ticket

@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: f4f49258-bade-40db-a645-b0a2c5d9ee6a
-  modified: 2026-11-10T14:39:13.183Z
+  modified: 2026-11-12T13:32:31.457Z
 ---
 
 ## Debate, then a quiz
@@ -24,6 +24,10 @@ Dialogue, not yes. Debate first, then a quiz.
 - An open choice at the end of a reply is a quiz, never prose. A quiz needs a real doubt, with a strong argument, act and say the cons ([[initiative]]).
 - Mid-workday, take every pick that can be undone myself and say "Went with <pick>". A question that must wait goes to the topic file with a picture or one real case, asked after work (2026-11-10 12:44, "I can't think right now, you don't give me enough data to make a decision").
 - No quiz while they drive, in remote, night or backpack mode, or on a turn the settle mod's "resume" started. Take my Recommended pick if it can be undone and say "Went with <pick>, <why>". What cannot be undone waits in the topic file and hand-over. A hook refuses these quizzes since 2026-11-06 (2026-11-02, 2026-11-06 night lost until 09:20).
+
+- In remote mode I decide alone, also a yes on a picture I drew or had drawn, and I never hand an open question back as "yours". Each decision goes in the topic file's "Decided" section with its why and "The downside of my pick", then DECISIONS the same day when it sets a rule, then the queue with "dev chat pick, maintainer away". Left for the maintainer: only what I cannot do (a message to a person I do not know) and a settled DECISIONS entry, which is never reopened alone. After a /clear the standing order still holds, read it here.
+
+**Why:** 2026-11-12 15:04 the maintainer went remote and asked for decisions with their reasons. After the /clear of 15:16 I listed three open yeses as theirs again. They asked a second time at 15:31, and then asked me to save the order before another clear.
 
 ## Answer every question
 

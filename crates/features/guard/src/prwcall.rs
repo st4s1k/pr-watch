@@ -1,5 +1,6 @@
 //! PR Watch's own command, `prw`, run only with the words of the kind's table.
-use crate::kinds::Word;
+use prw_core::action::Word;
+
 use crate::limits::Limits;
 
 const FLAGS: [&str; 1] = ["--state-dir"];
@@ -14,13 +15,19 @@ pub fn check(program: &str, args: &[String], limits: &Limits) -> Result<(), Stri
     let Some(name) = args.first() else {
         return Err(format!("`prw` needs a word: {}", names(limits)));
     };
-    if name == "guard" {
+    let said = Word::parse(name);
+    if said == Some(Word::Guard) {
         return guard_words(args, limits);
     }
-    if limits.spec.is_retired(name) {
+    if said.is_some_and(|word| limits.spec.is_retired(word)) {
         return Ok(());
     }
-    let Some(word) = limits.spec.words.iter().find(|word| word.name == name) else {
+    let Some(word) = limits
+        .spec
+        .words
+        .iter()
+        .find(|word| Some(word.name) == said)
+    else {
         return Err(format!(
             "prw {name} is not a word of a {} session. Your words: {}",
             limits.kind.word(),
@@ -32,7 +39,7 @@ pub fn check(program: &str, args: &[String], limits: &Limits) -> Result<(), Stri
         .map(String::as_str)
         .filter(|arg| !arg.starts_with('-'))
         .unwrap_or("");
-    if word.name == "sessions" {
+    if word.name == Word::Sessions {
         return sessions(args);
     }
     // a word with no forms takes its own arguments after it; one with forms takes one of them first. A form that
@@ -52,7 +59,7 @@ pub fn check(program: &str, args: &[String], limits: &Limits) -> Result<(), Stri
             .collect();
         return Err(format!("prw {name} takes {}", forms.join(", ")));
     }
-    if word.name == "jira" {
+    if word.name == Word::Jira {
         return jira(args, limits);
     }
     Ok(())
@@ -133,7 +140,7 @@ fn names(limits: &Limits) -> String {
         .spec
         .words
         .iter()
-        .map(|Word { name, .. }| *name)
+        .map(|word| word.name.as_str())
         .collect::<Vec<_>>()
         .join(", ")
 }

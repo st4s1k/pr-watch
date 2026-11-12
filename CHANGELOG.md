@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The words of `prw` are written once in the code, part 1
+- **Changed** Nothing changes for you: `prw` takes the same words and gives the same answers and exit codes.
+  Inside, each word is now written once. The command, `prw <word> --help` and the sessions' word tables all
+  read that one list.
+
 ## v1.361.0 · 2026-11-12
 
 ### Settings › Checking says when a critical error still notifies

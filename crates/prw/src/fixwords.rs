@@ -2,9 +2,10 @@
 //! post-replies | waiting | threads | resolve` (and the old `not-mine`, `comment` and `change-done`, which only say what
 //! replaced them). They parse the call and print the answer, one line each; what
 //! they do is in prw-fix (`threads` and `resolve` are a review session's, in prw-reviews).
-use prw_core::prkey::PrKey;
 use std::path::Path;
 
+use prw_core::action::Word;
+use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::table::Registry;
 use prw_core::wire::{refused, usage, Args, Failure, Reply};
@@ -15,29 +16,6 @@ use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_push::{number, waiting as push_waiting};
 use prw_reviews::session;
-
-/// True for the words this file answers.
-pub fn answers(word: &str) -> bool {
-    [
-        "open",
-        "ack",
-        "settled",
-        "your-call",
-        "not-mine",
-        "comment",
-        "change",
-        "change-done",
-        "claim",
-        "unclaim",
-        "now",
-        "net-failed",
-        "post-replies",
-        "waiting",
-        "threads",
-        "resolve",
-    ]
-    .contains(&word)
-}
 
 /// The repo prw watches that `name` names.
 pub fn watched(state_dir: &Path, name: &str) -> Result<Repo, Failure> {
@@ -54,7 +32,7 @@ pub fn run(
     state_dir: &Path,
     registry: &Registry,
     args: &Args,
-    word: &str,
+    word: Word,
     words: &[&str],
 ) -> Reply {
     let mut conn = open(state_dir)?;
@@ -66,13 +44,13 @@ pub fn run(
         auto_fix: settings::auto_fix(state_dir),
         auto_merge: settings::auto_merge(state_dir),
     };
-    if word == "now" {
+    if word == Word::Now {
         return now(&mut ctx, args, words);
     }
     if let Some(gone) = gone(word) {
         return Err(refused(gone));
     }
-    if word == "resolve" {
+    if word == Word::Resolve {
         return resolve(state_dir, words);
     }
     let [repo, pr, rest @ ..] = words else {
@@ -81,27 +59,27 @@ pub fn run(
     let on = &PrKey::new(*repo, number(pr)?);
     let key = on.to_string();
     match (word, rest) {
-        ("open", []) => items::open(&ctx, &key),
-        ("ack", ids) => items::ack(&mut ctx, &key, ids),
-        ("settled", [ids, outcome]) => settled(&mut ctx, state_dir, on, ids, outcome, "", args),
-        ("settled", [ids, outcome, why]) => {
+        (Word::Open, []) => items::open(&ctx, &key),
+        (Word::Ack, ids) => items::ack(&mut ctx, &key, ids),
+        (Word::Settled, [ids, outcome]) => settled(&mut ctx, state_dir, on, ids, outcome, "", args),
+        (Word::Settled, [ids, outcome, why]) => {
             settled(&mut ctx, state_dir, on, ids, outcome, why, args)
         }
-        ("your-call", [id, why]) => {
+        (Word::YourCall, [id, why]) => {
             comments::your_call(&mut ctx, on, (id, why), args.flag("--reply"))
         }
-        ("change", [what]) => hand::change(
+        (Word::Change, [what]) => hand::change(
             &mut ctx,
             state_dir,
             on,
             (what, args.flag("--why"), args.flag("--finding")),
         ),
-        ("claim", []) => claim::take(&mut ctx, on),
-        ("unclaim", []) => claim::give_back(&mut ctx, on),
-        ("net-failed", [step, error]) => report::net_failed(&mut ctx, on, step, error),
-        ("post-replies", []) => report::post_replies(&mut ctx, state_dir, on),
-        ("waiting", []) => waiting(&ctx, &key),
-        ("threads", []) => session::threads(&watched(state_dir, repo)?, on),
+        (Word::Claim, []) => claim::take(&mut ctx, on),
+        (Word::Unclaim, []) => claim::give_back(&mut ctx, on),
+        (Word::NetFailed, [step, error]) => report::net_failed(&mut ctx, on, step, error),
+        (Word::PostReplies, []) => report::post_replies(&mut ctx, state_dir, on),
+        (Word::Waiting, []) => waiting(&ctx, &key),
+        (Word::Threads, []) => session::threads(&watched(state_dir, repo)?, on),
         _ => Err(usage(format!(
             "that is not how prw {word} is written: see prw guard words fix"
         ))),
@@ -109,12 +87,15 @@ pub fn run(
 }
 
 /// The old words answer one line that names the new word, and do nothing.
-fn gone(word: &str) -> Option<String> {
-    match word {
-        "change-done" | "not-mine" => Some(items::GONE.to_string()),
-        "comment" => Some(format!("{}, or prw your-call <id> <why>", items::GONE)),
-        _ => None,
+fn gone(word: Word) -> Option<String> {
+    if !word.retired() {
+        return None;
     }
+    Some(if word == Word::Comment {
+        format!("{}, or prw your-call <id> <why>", items::GONE)
+    } else {
+        items::GONE.to_string()
+    })
 }
 
 /// `prw settled <repo> <pr> <ids> <outcome> ["<why>"] [--reply <text>] [--folder <path> | --diff <file>]`.

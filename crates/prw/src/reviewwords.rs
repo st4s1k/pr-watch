@@ -2,6 +2,7 @@
 //! [<repo>#<pr> ... | --auto]`. They say what the page's presses say, in one line; what they do is in prw-reviews.
 use std::path::Path;
 
+use prw_core::action::Word;
 use prw_core::table::Registry;
 use prw_core::wire::{refused, usage, Args, Reply};
 use prw_core::{clock, paths, settings, store};
@@ -9,10 +10,6 @@ use prw_pr::engine::Ctx;
 use prw_push::number;
 use prw_reviews::press::{self, Said};
 use serde_json::{json, Value};
-
-pub fn answers(word: &str) -> bool {
-    ["review-now", "review-mine", "review-stop", "queue-order"].contains(&word)
-}
 
 fn line(said: Said) -> Reply {
     if said.ok {
@@ -22,7 +19,7 @@ fn line(said: Said) -> Reply {
     }
 }
 
-pub fn run(state_dir: &Path, registry: &Registry, word: &str, args: &Args, rest: &[&str]) -> Reply {
+pub fn run(state_dir: &Path, registry: &Registry, word: Word, args: &Args, rest: &[&str]) -> Reply {
     let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
     let mut ctx = Ctx {
         conn: &mut conn,
@@ -36,18 +33,18 @@ pub fn run(state_dir: &Path, registry: &Registry, word: &str, args: &Args, rest:
         Ok::<_, prw_core::wire::Failure>(json!({"repo": repo, "pr": number(pr)?}))
     };
     match (word, rest) {
-        ("review-now" | "review-mine", [repo, pr]) => {
+        (Word::ReviewNow | Word::ReviewMine, [repo, pr]) => {
             line(press::now(&mut ctx, state_dir, &on(pr, repo)?))
         }
-        ("review-stop", [repo, pr]) => line(press::stop(&mut ctx, state_dir, &on(pr, repo)?)),
-        ("queue-order", []) if args.has("--auto") => {
+        (Word::ReviewStop, [repo, pr]) => line(press::stop(&mut ctx, state_dir, &on(pr, repo)?)),
+        (Word::QueueOrder, []) if args.has("--auto") => {
             line(press::order(&mut ctx, state_dir, &json!({"reset": true})))
         }
-        ("queue-order", []) => Ok(press::listed(&ctx, state_dir)
+        (Word::QueueOrder, []) => Ok(press::listed(&ctx, state_dir)
             .iter()
             .map(|key| format!("{key}\n"))
             .collect()),
-        ("queue-order", keys) => line(press::order(&mut ctx, state_dir, &json!({"order": keys}))),
+        (Word::QueueOrder, keys) => line(press::order(&mut ctx, state_dir, &json!({"order": keys}))),
         _ => Err(usage(format!(
             "that is not how prw {word} is written: prw review-now|review-mine <repo> <pr>, prw mine-review-on|mine-review-off, prw review-stop <repo> <pr>, prw queue-order [<repo>#<pr> ... | --auto]"
         ))),

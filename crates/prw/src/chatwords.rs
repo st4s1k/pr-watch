@@ -3,6 +3,7 @@
 //! `PR_WATCH_BACKGROUND`, which PR Watch sets in every session it starts.
 use std::path::Path;
 
+use prw_core::action::Word;
 use prw_core::wire::{refused, usage, Args, Failure, Reply};
 use prw_core::{clock, paths, store};
 
@@ -78,7 +79,7 @@ fn read_usage(kind: Option<prw_core::session::Kind>) -> String {
             prw_guard::spec(kind)
                 .words
                 .iter()
-                .find(|word| word.name == "read")
+                .find(|word| word.name == Word::Read)
         })
         .map(|word| word.forms);
     let calls: Vec<&str> = READS

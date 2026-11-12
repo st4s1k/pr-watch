@@ -21,15 +21,15 @@ macro_rules! states {
     };
 }
 
-/// An enum of a table's events, each with the word the table, the log and the db keep: `ALL`, `as_str`, and `parse` for
-/// a word that arrives as text (a click, the CLI, a stored row). A word that names no variant parses to none.
+/// An enum of words, each variant with the word it is written as: `ALL`, `as_str`, and `parse` for a word that
+/// arrives as text (a click, the CLI, a stored row). A word that names no variant parses to none.
 #[macro_export]
-macro_rules! events {
-    ($(#[$meta:meta])* $name:ident { $($variant:ident = $word:literal),+ $(,)? }) => {
+macro_rules! worded {
+    ($(#[$meta:meta])* $name:ident { $($(#[$doc:meta])* $variant:ident = $word:literal),+ $(,)? }) => {
         $(#[$meta])*
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub enum $name {
-            $($variant),+
+            $($(#[$doc])* $variant),+
         }
 
         impl $name {
@@ -47,6 +47,17 @@ macro_rules! events {
                     _ => None,
                 }
             }
+        }
+    };
+}
+
+/// An enum of a table's events, each with the word the table, the log and the db keep (`worded!`).
+#[macro_export]
+macro_rules! events {
+    ($(#[$meta:meta])* $name:ident { $($variant:ident = $word:literal),+ $(,)? }) => {
+        $crate::worded! {
+            $(#[$meta])*
+            $name { $($variant = $word),+ }
         }
 
         impl $crate::state::Event for $name {

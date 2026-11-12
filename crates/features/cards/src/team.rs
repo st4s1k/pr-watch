@@ -5,39 +5,6 @@ use prw_pr::picture::{Say, Thread};
 
 use crate::read::Card;
 
-/// The people whose last verdict asks for changes.
-fn changes_asked(card: &Card) -> Vec<&str> {
-    let mut last: Vec<(&str, &str)> = Vec::new();
-    for review in card
-        .pic
-        .reviews
-        .iter()
-        .filter(|r| ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"].contains(&r.state.as_str()))
-    {
-        last.retain(|(by, _)| *by != review.by);
-        last.push((&review.by, &review.state));
-    }
-    last.into_iter()
-        .filter(|(_, state)| *state == "CHANGES_REQUESTED")
-        .map(|(by, _)| by)
-        .collect()
-}
-
-/// The threads in groups per author, in the order the authors first appear: {by, name, count, ids}.
-fn groups(card: &Card) -> Vec<Value> {
-    let mut found: Vec<(&str, &str, Vec<&str>)> = Vec::new();
-    for thread in &card.pic.threads {
-        match found.iter_mut().find(|(by, ..)| *by == thread.by) {
-            Some((.., ids)) => ids.push(&thread.id),
-            None => found.push((&thread.by, &thread.name, vec![&thread.id])),
-        }
-    }
-    found
-        .into_iter()
-        .map(|(by, name, ids)| json!({"by": by, "name": name, "count": ids.len(), "ids": ids}))
-        .collect()
-}
-
 /// The comment's first line for its row: the first line of words; a suggestion with none says so and shows its first
 /// changed line, code shows its first line of code. "" for a comment with no text.
 fn first_line(body: &str) -> String {
@@ -80,28 +47,62 @@ fn comment(t: &Thread, resolved: bool) -> Value {
     })
 }
 
-/// {count, items, changesRequested, threads, groups}: `items` are the card's open comment rows.
-pub fn from_reviewers(card: &Card) -> Value {
-    let threads: Vec<Value> = card
-        .pic
-        .threads
-        .iter()
-        .map(|t| {
-            let mut found = comment(t, false);
-            found["label"] = json!(card.pic.label(&t.id));
-            found["said"] = card.said[&t.id].clone();
-            found
+impl Card {
+    /// The people whose last verdict asks for changes.
+    fn changes_asked(&self) -> Vec<&str> {
+        let mut last: Vec<(&str, &str)> = Vec::new();
+        for review in
+            self.pic.reviews.iter().filter(|r| {
+                ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"].contains(&r.state.as_str())
+            })
+        {
+            last.retain(|(by, _)| *by != review.by);
+            last.push((&review.by, &review.state));
+        }
+        last.into_iter()
+            .filter(|(_, state)| *state == "CHANGES_REQUESTED")
+            .map(|(by, _)| by)
+            .collect()
+    }
+
+    /// The threads in groups per author, in the order the authors first appear: {by, name, count, ids}.
+    fn groups(&self) -> Vec<Value> {
+        let mut found: Vec<(&str, &str, Vec<&str>)> = Vec::new();
+        for thread in &self.pic.threads {
+            match found.iter_mut().find(|(by, ..)| *by == thread.by) {
+                Some((.., ids)) => ids.push(&thread.id),
+                None => found.push((&thread.by, &thread.name, vec![&thread.id])),
+            }
+        }
+        found
+            .into_iter()
+            .map(|(by, name, ids)| json!({"by": by, "name": name, "count": ids.len(), "ids": ids}))
+            .collect()
+    }
+
+    /// {count, items, changesRequested, threads, groups}: `items` are the card's open comment rows.
+    pub fn from_reviewers(&self) -> Value {
+        let threads: Vec<Value> = self
+            .pic
+            .threads
+            .iter()
+            .map(|t| {
+                let mut found = comment(t, false);
+                found["label"] = json!(self.pic.label(&t.id));
+                found["said"] = self.said[&t.id].clone();
+                found
+            })
+            // a thread GitHub has resolved stays, muted: nothing waits on it and it is not counted
+            .chain(self.pic.resolved_threads.iter().map(|t| comment(t, true)))
+            .collect();
+        let items = self
+            .items
+            .iter()
+            .filter(|item| item.kind == "comment")
+            .count();
+        json!({
+            "count": self.pic.teammate_comments, "items": items, "changesRequested": self.changes_asked(),
+            "threads": threads, "groups": self.groups(),
         })
-        // a thread GitHub has resolved stays, muted: nothing waits on it and it is not counted
-        .chain(card.pic.resolved_threads.iter().map(|t| comment(t, true)))
-        .collect();
-    let items = card
-        .items
-        .iter()
-        .filter(|item| item.kind == "comment")
-        .count();
-    json!({
-        "count": card.pic.teammate_comments, "items": items, "changesRequested": changes_asked(card),
-        "threads": threads, "groups": groups(card),
-    })
+    }
 }

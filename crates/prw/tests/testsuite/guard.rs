@@ -198,6 +198,52 @@ fn a_session_writes_to_jira_only_on_its_ticket_family() {
     assert!(refused(&jira));
 }
 
+/// `prw <word> --help` writes nothing: prw answers it before any action, so the guard asks for no Jira key.
+#[test]
+fn a_session_may_ask_any_of_its_words_for_help() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &["API-1", "API-2"]);
+    for call in [
+        "prw jira qa --help",
+        "prw jira comment --help",
+        "prw jira transition --help",
+    ] {
+        let said = bash(&s, &build, &folder, call);
+        assert_eq!(said.code, 0, "{call}: {}", said.err);
+    }
+    assert_eq!(refusal_records(&s), 0, "a help call leaves no record");
+
+    for call in [
+        "prw jira qa qa.md",
+        "prw jira qa API-9 qa.md",
+        // after `--` it is a path, not the flag: prw would post
+        "prw jira comment API-9 note.md -- --help",
+        "prw nonsense --help",
+    ] {
+        let said = bash(&s, &build, &folder, call);
+        assert!(refused(&said), "{call}: {}", said.err);
+    }
+}
+
+#[test]
+fn a_jira_refusal_names_each_key_once_the_ticket_first() {
+    let (s, folder) = world();
+    let keys = s.home().join("build.keys");
+    fs::write(&keys, "API-2\nSBK-1\nSBK-3\n").expect("the keys file");
+    let build = json!({
+        "kind": "build", "folders": [folder], "jira_keys": ["API-1"], "keys_file": keys,
+    })
+    .to_string();
+    let said = bash(&s, &build, &folder, "prw jira qa API-9 qa.md");
+    assert!(refused(&said), "{}", said.err);
+    assert!(
+        said.err
+            .contains("only on API-1, API-2, API-3, not on API-9"),
+        "{}",
+        said.err
+    );
+}
+
 /// A form the guard allows after `prw read` that prw does not answer is a refusal nobody can see until a pass hits it.
 #[test]
 fn every_read_form_a_kind_may_run_is_one_prw_read_answers() {

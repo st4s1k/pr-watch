@@ -74,11 +74,7 @@ impl Limits {
             memory: folders.first().and_then(|start| memory_folder(start)),
             folders,
             readable,
-            jira_keys: raw
-                .jira_keys
-                .into_iter()
-                .chain(more_keys(&raw.keys_file))
-                .collect(),
+            jira_keys: each_once(raw.jira_keys.into_iter().chain(more_keys(&raw.keys_file))),
             prw: raw.prw,
         })
     }
@@ -158,6 +154,17 @@ fn more_keys(file: &str) -> Vec<String> {
         .filter(|key| !key.is_empty())
         .map(String::from)
         .collect()
+}
+
+/// Each key once, in the order given: the keys file repeats the ticket's own key.
+fn each_once(keys: impl Iterator<Item = String>) -> Vec<String> {
+    let mut once: Vec<String> = Vec::new();
+    for key in keys {
+        if !once.iter().any(|one| one.eq_ignore_ascii_case(&key)) {
+            once.push(key);
+        }
+    }
+    once
 }
 
 /// `path` is in `~/.claude/projects/<project>/<session>/tool-results/` of this session.

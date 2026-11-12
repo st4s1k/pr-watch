@@ -64,8 +64,10 @@ fn phone_errors(state_dir: &Path, clean: &Value) -> Map<String, Value> {
     errors
 }
 
-/// The limits the first read starts with: week 20 %, no 5 h cap, both stops 90 %.
-const READ_STARTS_WITH: [(&str, i64); 3] = [("week", 20), ("stop_week", 90), ("stop_window", 90)];
+/// The limits the first read starts with: week 20 %, no 5 h cap, both stops 90 %. The page fills its lists with them at
+/// the tick (`prw-pages`), so it shows what this save writes.
+pub const READ_STARTS_WITH: [(&str, i64); 3] =
+    [("week", 20), ("stop_week", 90), ("stop_window", 90)];
 
 /// Turning the read on with no limit set picks the limits it starts with (a save that sets one keeps its own).
 fn read_turned_on(saved: Option<&Value>, clean: &mut Value) {

@@ -1,5 +1,6 @@
 //! One Settings section as the template draws it: its settings shown first and under Advanced, each part with its
 //! value, choices and error, what Search keeps, and whether anything was changed since the last save.
+use prw_settings::apply::READ_STARTS_WITH;
 use serde_json::{json, Map, Value};
 
 use crate::claudedefault::Claude;
@@ -217,7 +218,7 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
     let on = value == "1";
     let mut shown_part = json!({
         "label": part.label, "key": part.key, "fid": part.key.replace('.', "_"), "kind": kind, "url": if let Kind::Action(url) = part.kind { url } else { "" },
-        "value": value, "on": on, "choices": choices, "unit": part.label.starts_with('('), "gate": "", "off": false, "statuses": "", "follows": "", "error": match part.kind {
+        "value": value, "on": on, "choices": choices, "unit": part.label.starts_with('('), "gate": "", "off": false, "start": "", "statuses": "", "follows": "", "error": match part.kind {
             Kind::Rules | Kind::Tool(_) => "",
             Kind::Repos => ask.errors.get(part.key).and_then(Value::as_str).unwrap_or(""),
             _ => error_of(ask.errors, part.key).unwrap_or(""),
@@ -249,6 +250,14 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
     if !part.gate.is_empty() {
         shown_part["gate"] = json!(part.gate);
         shown_part["off"] = json!(current(ask, part.gate) != "1");
+    }
+    if part.gate == "usage.read" && ask.find.trim().is_empty() {
+        // the limit a first tick of the read picks: the list fills itself with it, so it shows what Save writes. Not
+        // under a search, which may draw only some of the lists: a fill of some would make Save skip the others
+        let limit = part.key.rsplit('.').next();
+        if let Some((_, start)) = READ_STARTS_WITH.iter().find(|(key, _)| Some(*key) == limit) {
+            shown_part["start"] = json!(start.to_string());
+        }
     }
     match (part.kind, seen) {
         (Kind::Rules, Some(seen)) => shown_part["rules"] = seen.rules.clone(),

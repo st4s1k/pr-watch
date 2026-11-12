@@ -109,7 +109,7 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     );
     assert_eq!(
         tab["head"],
-        "PR Watch: week 12 % of its 20 % · under (by now 13 %)"
+        "PR Watch: week 12 % of its 20 % · under the budget line, now at 13 %"
     );
     assert_eq!(tab["limits"]["week"], 20);
     assert_eq!(tab["failed"], Value::Null);

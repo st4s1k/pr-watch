@@ -93,11 +93,17 @@
     e.target.closest(".controls").querySelector("input[type=text]:not(:disabled), input[type=number]:not(:disabled), input[type=password]:not(:disabled)")?.focus();
   });
 
-  // ----- a part that is live only while its switch is on: grey and not sent while it is off
+  // ----- a part that is live only while its switch is on: grey and not sent while it is off. The first tick of a switch
+  // saved off, with every part empty, fills the parts that name a start (`data-start`, what Save writes for them then)
   document.addEventListener("change", (e) => {
     const on = e.target;
     if (on.type !== "checkbox" || !on.name) return;
-    document.querySelectorAll(`[data-gate="${on.name}"]`).forEach((part) => { part.disabled = !on.checked; });
+    const parts = [...document.querySelectorAll(`[data-gate="${on.name}"]`)];
+    parts.forEach((part) => { part.disabled = !on.checked; });
+    const starts = parts.filter((part) => part.dataset.start);
+    if (!on.checked || on.defaultChecked || !starts.length || parts.some((part) => part.value)) return;
+    starts.forEach((part) => { part.value = part.dataset.start; tell(part); });
+    starts[0].dispatchEvent(new Event("change", { bubbles: true }));   // the form's check counts the filled parts
   });
 
   new MutationObserver((changes) => changes.forEach((change) => change.addedNodes.forEach((node) => {

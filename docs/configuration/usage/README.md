@@ -40,8 +40,8 @@ greyed and take no click. The line that says how to turn the read on stays brigh
 share: No limit, 5, 10, 20, 30 or 50 % of the window or of the week. The week's share is spread over the week with one
 day's head start, so on Monday it is a little, and it reaches the whole share before the reset. The window's is a plain
 cap. "Stop PR Watch when I'm at" counts everything: your sessions, the web and the phone. Off, 70, 80 or 90 %. Turning the
-read on with no limit set picks a week share of 20 % and both stops at 90 %. On a plan with no 5-hour limit the window
-lists do nothing.
+read on with no limit set picks a week share of 20 % and both stops at 90 %. The lists show these limits as soon as you
+tick the box, before Save. On a plan with no 5-hour limit the window lists do nothing.
 
 A pass of PR Watch's own starts only if it fits under each limit: its use so far, plus what the passes that run now still
 cost, plus one average pass of its kind (the last 7 days). The stops hold in the week's last 12 hours; the shares do not.
@@ -49,18 +49,19 @@ Your own sessions are never held, and nothing is held before PR Watch has learne
 
 Keys `usage.window`, `usage.week`, `usage.stop_window`, `usage.stop_week`, default none.
 
-### The resume row
+### Resume and its gap
 
-Under the lists: "resume 18 % · gap [switch] 1 %". The switch picks the way the week's share holds. Off: a pass starts if one
-more of its kind fits under the budget line. On: passes stop at the budget line and go on only once PR Watch's use is under
-the resume line, the gap below the budget line, with no pass cost counted. The default gap is what the budget line climbs in about
-8 hours. Keys `usage.resume`, default `false`, and `usage.gap`, default the budget's. The gap is greyed while the switch is off.
+Under **Advanced**, a **Resume** box and a **Gap** field. Resume picks the way the week's share holds. Off: a pass starts
+if one more of its kind fits under the budget line. On: passes stop at the budget line. They go on only once PR Watch's
+use is the gap under that line, with no pass cost counted. The gap is in % of your week. The default gap is what the
+budget line climbs in about 8 hours. Keys `usage.resume`, default `false`, and `usage.gap`, default the budget's. The gap
+is greyed while Resume is off.
 
 ### The chart
 
 With a week budget set and a pace to read, the tab draws PR Watch's use of the week, under the rows of kinds. Each check
 keeps one point of it every 15 minutes, and the chart waits for two. A dropdown picks **Week** or **Day**
-(this Mac's midnight to midnight). The dashed amber line is the budget, with "budget" on it; with the resume row on, a
+(this Mac's midnight to midnight). The dashed amber line is the budget, with "budget" on it; with Resume on, a
 dashed green line under it is the go-on line. The green line is PR Watch's use so far, with a dot
 and "now 6 %". The dotted line goes on from now at PR Watch's usual pace, the median of its 15-minute steps with use: it
 climbs to the budget line, waits for the go-on line, and climbs again, with a ring where passes pause and go on. The
@@ -68,7 +69,7 @@ red dashed line is where it reaches the whole budget, with its time on top: "run
 passes run about 3 h, then wait about 8 h". A thin grey dashed line goes from now across to where the budget line catches
 up with the use, if PR Watch uses nothing more; it is left out after the run-out. Times that would touch go on two
 rows. The Day view says the next turn ("At its usual pace: passes pause about 05:00, wait about 8 h, go on about Wed
-13:20") and, with the resume row off, whether the next pass fits ("next pass fits · about 0.2 % · 12 min · under the budget
+13:20") and, with Resume off, whether the next pass fits ("next pass fits · about 0.2 % · 12 min · under the budget
 line").
 
 ### A held pass

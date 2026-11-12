@@ -156,7 +156,8 @@ pub fn waits(limit: &str, until: i64, now: i64) -> String {
     format!("Waits: {limit} · goes on about {}", at(until, now))
 }
 
-/// PR Watch's use against its limits: "PR Watch: week 6 % of its 20 % · ahead (by now 4 %) · window 8 % of its 30 %".
+/// PR Watch's use against its limits: "PR Watch: week 6 % of its 20 % · over the budget line, now at 4 % · window 8 % of
+/// its 30 %".
 pub fn limits_head(parts: &[String]) -> String {
     if parts.is_empty() {
         String::new()
@@ -165,12 +166,13 @@ pub fn limits_head(parts: &[String]) -> String {
     }
 }
 
+/// The week's part of it: the use, the whole budget, and which side of today's budget line the use is on.
 pub fn week_part(use_: f64, budget: f64, line: f64) -> String {
     format!(
-        "week {} % of its {} % · {} (by now {} %)",
+        "week {} % of its {} % · {} the budget line, now at {} %",
         percent(use_),
         percent(budget),
-        if use_ > line { "ahead" } else { "under" },
+        if use_ > line { "over" } else { "under" },
         percent(line)
     )
 }

@@ -91,7 +91,7 @@ pub(super) fn give_up(why: &str) -> ! {
 }
 
 /// A queue.log line with the lane's tag, printed too when `loud`
-fn line_out(tools: &Path, tag: &str, line: &str, loud: bool) {
+pub(crate) fn line_out(tools: &Path, tag: &str, line: &str, loud: bool) {
     files::say(tools, &format!("{tag}{line}"));
     if loud {
         println!("{} {tag}{line}", now());
@@ -172,7 +172,7 @@ impl Real {
     }
 
     /// git in the clone
-    pub(super) fn git(&self, args: &[&str]) -> Ran {
+    pub(crate) fn git(&self, args: &[&str]) -> Ran {
         self.q.run(&self.q.repo, args, "")
     }
 

@@ -229,7 +229,7 @@ parks and the queue goes on. Shipping never waits for the full suite.
 `prw-dev run queue-add` puts an item in its queue at the place the queue rule gives it; a file in `inbox/` is taken
 in by `inbox-take` at the next pass (no stop needed). Found 2026-10-07: an item failed while the removal beside it went
 through and the queue lost an item, so a count that differs removes what was written and nothing moves. A new item has
-the personal and company strings of `tests/strings.sh` put out of it (`board-window/src/queue/scrub.rs`). `--lane refactor` refuses an item with no `Gain:` line holding a number (`--force` passes it).
+the personal and company strings of `tests/strings.sh` put out of it (`board-window/src/queue/scrub.rs`). `--lane refactor` refuses an item with no `Gain:` line holding a number (`--force` passes it). An item that is no bug or refactor needs a line `Follows: DECISIONS <commit or quoted entry title>`: the commit touched `DECISIONS.md`, or a line of it starts with the title in bold. With none, or no match, it refuses: "name the DECISIONS line this item carries out; a new rule gets its DECISIONS line first" (`--force` passes it).
 
 A need is `Needs: item <id> done`. `Needs: item <id>#<N> done` waits for part N of an item built in parts.
 `queue-add` refuses an N above the item's parts. A need on the whole item beside it wins.

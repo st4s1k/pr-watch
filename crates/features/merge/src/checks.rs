@@ -85,10 +85,10 @@ fn base_red(repo: &Repo, base: &str, name: &str) -> Option<bool> {
 }
 
 /// After the check settled: each red required check not yet run again at its head runs again, once.
-pub fn rerun(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+pub fn rerun(ctx: &mut Ctx) -> Result<(), Failure> {
     for key in open_keys(ctx)? {
         let picture = ctx.picture(&key)?;
-        let Some(repo) = repo_of(state_dir, &key)
+        let Some(repo) = repo_of(ctx.state_dir, &key)
             .filter(|_| red(&picture) && picture.rerun_due && !picture.main_red)
         else {
             continue;
@@ -117,7 +117,7 @@ pub fn rerun(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
 
 /// Re-run on the row of the failing `check` of `pr`: `gh run rerun <run> --failed` for the check's Actions run, on a
 /// PR of yours. `(ok, message)` in the toast's words.
-pub fn press(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, check: &str) -> (bool, String) {
+pub fn press(ctx: &mut Ctx, pr: &PrKey, check: &str) -> (bool, String) {
     let (key, toast) = (pr.to_string(), pr.shown());
     let picture = match ctx.picture(&key) {
         Ok(picture) if picture.mine && red(&picture) => picture,
@@ -147,7 +147,7 @@ pub fn press(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, check: &str) -> (b
             format!("{toast}: {check} is not a GitHub Actions run: re-run it where it runs"),
         );
     };
-    let Some(repo) = repo_of(state_dir, &key) else {
+    let Some(repo) = repo_of(ctx.state_dir, &key) else {
         return (false, format!("{toast}: which repo?"));
     };
     match Github::find().and_then(|github| github.rerun_failed(&repo, run).landed()) {
@@ -170,7 +170,7 @@ fn brief(key: &PrKey) -> String {
 }
 
 /// The check session of each PR in Check failing: started once in the PR's worktree.
-pub fn sessions(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+pub fn sessions(ctx: &mut Ctx) -> Result<(), Failure> {
     for key in open_keys(ctx)? {
         let Some(kept) = PullRequest::read(ctx, &key)?
             .filter(PullRequest::is_checking)
@@ -181,13 +181,13 @@ pub fn sessions(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let picture = ctx.picture(&key)?;
         if let Some(claim) = owner::held(
             ctx.conn,
-            state_dir,
+            ctx.state_dir,
             (&key, &picture.ticket, &picture.branch),
         ) {
             log::action(&format!("{key}: left alone: {claim}"));
             continue;
         }
-        match start(ctx, state_dir, &key, &picture) {
+        match start(ctx, &key, &picture) {
             Ok(said) => log::action(&format!("{key}: {said}")),
             Err(why) => log::action(&format!("{key}: no check session ({}): {why}", kept.job)),
         }
@@ -195,15 +195,10 @@ pub fn sessions(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     Ok(())
 }
 
-fn start(
-    ctx: &mut Ctx,
-    state_dir: &StateDir,
-    key: &str,
-    picture: &Picture,
-) -> Result<String, String> {
+fn start(ctx: &mut Ctx, key: &str, picture: &Picture) -> Result<String, String> {
     let pr_key = key.parse::<PrKey>().map_err(|bad| bad.to_string())?;
     let (repo, number) = (pr_key.repo(), pr_key.number());
-    let folder = prw_push::checkout::run(ctx, state_dir, &pr_key).map_err(|why| why.line)?;
+    let folder = prw_push::checkout::run(ctx, ctx.state_dir, &pr_key).map_err(|why| why.line)?;
     let (number, text) = (number.to_string(), brief(&pr_key));
     let job = Job {
         kind: Kind::Check,
@@ -214,7 +209,7 @@ fn start(
         input: &text,
         short: false,
     };
-    match launch::start(state_dir, &job)? {
+    match launch::start(ctx.state_dir, &job)? {
         Started::Started(id) => Ok(format!("the check session {id} started")),
         Started::Has(id) => Ok(format!("{id} holds it already")),
     }

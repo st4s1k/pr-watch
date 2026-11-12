@@ -14,7 +14,12 @@ use crate::app::App;
 fn pressed(app: &App, press: impl FnOnce(&mut Ctx) -> (bool, Value)) -> Response {
     let shared = &app.shared;
     let (ok, body) = shared.with_db(|conn| {
-        let mut ctx = Ctx::new(conn, &shared.registry, &shared.state_dir.settings());
+        let mut ctx = Ctx::new(
+            conn,
+            &shared.registry,
+            &shared.state_dir,
+            &shared.state_dir.settings(),
+        );
         press(&mut ctx)
     });
     let code = if ok {

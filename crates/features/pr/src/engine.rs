@@ -76,6 +76,7 @@ pub fn main_key(pr_key: &str, base: &str) -> String {
 
 pub struct Ctx<'a> {
     pub conn: &'a mut Connection,
+    pub state_dir: &'a StateDir,
     pub reg: &'a Registry,
     pub now: i64,
     /// The global Auto-fix switch (`auto_fix.on`, on by default); each PR's own switch comes on top.
@@ -148,9 +149,15 @@ impl Answer {
 
 impl<'a> Ctx<'a> {
     /// The context of one call: now, and the three global switches of `settings`, the call's one read of them.
-    pub fn new(conn: &'a mut Connection, reg: &'a Registry, settings: &Settings) -> Ctx<'a> {
+    pub fn new(
+        conn: &'a mut Connection,
+        reg: &'a Registry,
+        state_dir: &'a StateDir,
+        settings: &Settings,
+    ) -> Ctx<'a> {
         Ctx {
             conn,
+            state_dir,
             reg,
             now: clock::now(),
             auto_fix: settings.auto_fix(),
@@ -163,6 +170,7 @@ impl<'a> Ctx<'a> {
     pub fn of(round: &'a mut Round) -> Ctx<'a> {
         Ctx {
             conn: round.conn,
+            state_dir: round.state_dir,
             reg: round.registry,
             now: round.now,
             auto_fix: round.auto_fix,
@@ -175,13 +183,12 @@ impl<'a> Ctx<'a> {
     /// pictures it read, which `pictures::found` hands back to a step.
     pub fn round<'b>(
         &'b mut self,
-        state_dir: &'b StateDir,
         repos: &'b [Repo],
         failed: &'b [(String, String)],
         found: &'b mut Vec<Picture>,
     ) -> Round<'b> {
         Round {
-            state_dir,
+            state_dir: self.state_dir,
             conn: self.conn,
             registry: self.reg,
             now: self.now,
@@ -370,8 +377,10 @@ mod tests {
             )
             .unwrap();
         }
+        let state_dir = StateDir::new(&path);
         let mut ctx = Ctx {
             conn: &mut conn,
+            state_dir: &state_dir,
             reg: &reg,
             now: BEGAN + 25 * MINUTE,
             auto_fix: false,

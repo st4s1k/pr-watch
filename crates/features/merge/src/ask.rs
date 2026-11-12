@@ -28,8 +28,8 @@ const SEARCH: &str = "query($q: String!) { search(query: $q, type: ISSUE, first:
 /// The verdicts and comments a push can leave behind.
 const GIVEN: [&str; 4] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED"];
 
-pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-    let settings = state_dir.settings();
+pub fn run(ctx: &mut Ctx) -> Result<(), Failure> {
+    let settings = ctx.state_dir.settings();
     let (first_on, again_on) = (
         settings.ask_reviewers(),
         // asking a person again is a request to them: only inside the working hours
@@ -50,7 +50,7 @@ pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
             continue;
         }
         if first_on {
-            first(ctx, state_dir, &settings, &repo, &picture)?;
+            first(ctx, &settings, &repo, &picture)?;
         }
         if again_on {
             again(ctx, &repo, &picture)?;
@@ -133,7 +133,6 @@ fn number(key: &str) -> u64 {
 /// A PR prw sees with nobody asked: one reviewer, once. One GitHub asked, or a person reviewed, is asked already.
 fn first(
     ctx: &mut Ctx,
-    state_dir: &StateDir,
     settings: &Settings,
     repo: &Repo,
     picture: &Picture,
@@ -158,13 +157,13 @@ fn first(
         return keep::note_put(ctx.conn, ASKED, key, "seen");
     }
     if let Some((group, logins)) = settings.reviewer_group(&repo.name) {
-        return ask_group(ctx, state_dir, repo, key, (&group, logins));
+        return ask_group(ctx, repo, key, (&group, logins));
     }
     let since = clock::stamp(ctx.now - DAYS * clock::DAY);
     let names = match reviewers(repo, &since[..10]) {
         Ok(names) => names,
         Err(why) => {
-            not_asked(state_dir, key, &why);
+            not_asked(ctx.state_dir, key, &why);
             return Ok(());
         }
     };
@@ -173,11 +172,11 @@ fn first(
         let asked = match request(repo, number(key), &login) {
             Ok(asked) => asked,
             Err(why) => {
-                not_asked(state_dir, key, &why);
+                not_asked(ctx.state_dir, key, &why);
                 return Ok(());
             }
         };
-        prw_errors::recovered(state_dir, &source(key));
+        prw_errors::recovered(ctx.state_dir, &source(key));
         keep::note_put(ctx.conn, TURN, &repo.name, &login)?;
         if asked {
             keep::note_put(ctx.conn, ASKED, key, &login)?;
@@ -191,7 +190,6 @@ fn first(
 /// The whole reviewer group, once: every login in it but you and a bot. A login GitHub refuses counts as asked.
 fn ask_group(
     ctx: &mut Ctx,
-    state_dir: &StateDir,
     repo: &Repo,
     key: &str,
     (group, logins): (&str, Vec<String>),
@@ -202,12 +200,12 @@ fn ask_group(
             Ok(true) => asked.push(login),
             Ok(false) => {}
             Err(why) => {
-                not_asked(state_dir, key, &why);
+                not_asked(ctx.state_dir, key, &why);
                 return Ok(());
             }
         }
     }
-    prw_errors::recovered(state_dir, &source(key));
+    prw_errors::recovered(ctx.state_dir, &source(key));
     keep::note_put(ctx.conn, ASKED, key, group)?;
     let people = asked.len();
     log::action(&format!(

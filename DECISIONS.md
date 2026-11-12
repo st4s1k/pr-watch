@@ -1069,6 +1069,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   maintainer, after #121 sat still behind the question: "restart if work is waiting, queue it", then "on auto-fix / auto-flow" and "autofix is a part of auto flow".
   Then (2026-10-27), state machine step 5 part 1: the session is named `fix-<ticket>-<repo>-<PR>`, started again `-2`
   (the rule "In the automatic flow each PR gets a fix session of its own" below); old names stay until their sessions end.
+  Then (2026-11-12 12:06, fix-starts-at): with no session of yours on the ticket, the fix session starts at once, at
+  the check that finds the work. The 10 minutes for a claim are gone. With a session of yours on the ticket, PR Watch
+  tells that session at once and the card names it, as before. The fix session takes the PR only after that session
+  left an item unanswered for 10 minutes. A claim made before the check still stops the start. Why: on orders #196
+  three comments of a teammate sat from 11:57 to 12:07 with nobody on them. The 10 minutes were for a session that
+  did not run. A reason on the card would have read as a duty on the maintainer. The maintainer: "ok your pic".
+  Built by the item `fix-starts-at-once`.
 - **In the automatic flow each PR gets a fix session of its own, named by its ticket; the ticket's session only
   builds.** While a story builds by itself (My tickets' Build by itself on and PR Watch's own session on the story),
   each PR of it is a ticket of its own for its sessions (kept under "<repo>#<PR>": bin/fixsession.py,
@@ -6913,6 +6920,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   own (`autofix::Wait`, as `thread.tell.startsAt`). Nothing is said with Auto-fix off, with a claim, or while
   your own session holds the ticket. Why: on a card in Fixing the rows said "No session" and the step "yours" during
   the wait, and the maintainer asked "why is it not addressing any comments".
+  Then (2026-11-12 12:06, fix-starts-at): the PR waits no 10 minutes and `autofix::WAIT` goes (the rule "Auto-fix
+  starts the ticket's dev session itself when none exists", its Then of the same time). The Then of 2026-11-10 ends
+  with it. The card never says "fix session starts at <time>", since nothing waits for a time.
 - **Behind main is the app's rebase and Conflicts with main is the conflict session's (prw, 2026-10-30).** A PR in
   Behind main is rebased by `prw-rebase` on its base's head only when the global `auto_rebase.on` (off until set) and the
   card's own switch (`prw switch <repo#pr> auto_rebase on|off`) are on, in the PR's worktree with `git rerere` on, and

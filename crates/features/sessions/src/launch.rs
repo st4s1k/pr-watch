@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 use prw_core::session::Kind;
 
 use crate::end;
+use crate::keys::Keys;
 use crate::options::{self, Job, Options};
 use crate::record::{self, Claim, Record};
 use crate::Session;
@@ -151,6 +152,8 @@ fn go(
             return Err(format!("session {} is still running", session.id));
         }
     }
+    // before its program runs: its guard reads the file at its first call
+    Keys { state_dir, conn }.at_launch(session);
     match run(state_dir, job, session, &options, claude, resume) {
         Ok(()) => record::set_state(conn, &session.id, Session::Working),
         Err(why) => {

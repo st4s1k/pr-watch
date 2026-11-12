@@ -1,6 +1,6 @@
 // What the dev side's tools share for their own files, read and written for real: a JSON record read and saved in one
 // step (never half written), and a record changed or an entry added to it under a lock (two at once both kept). The lane
-// files, the builders' claims, the errors watch and the queue folder use it; a short name from a title is records.ts's slug.
+// files, the builders' claims and the queue folder use it (the error watch's records are Rust's: board-window/src/errors/world.rs); a short name from a title is records.ts's slug.
 // Its Rust twin, for the groom's and the docs sweep's records: board-window/src/cmds/files.rs.
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'

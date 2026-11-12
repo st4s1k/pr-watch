@@ -36,7 +36,7 @@ fn py_space(c: char) -> bool {
 }
 
 /// " ".join(text.split()): its words, one space between them
-fn words(text: &str) -> String {
+pub(crate) fn words(text: &str) -> String {
     text.split(py_space).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
@@ -66,7 +66,7 @@ fn js_trim(text: &str) -> &str {
 }
 
 /// json.dumps(value): ", " between items, ": " after a key, every character past ASCII as \uXXXX (per UTF-16 unit)
-fn py_json(value: &Value) -> String {
+pub(crate) fn py_json(value: &Value) -> String {
     match value {
         Value::Null => "null".into(),
         Value::String(s) => {
@@ -98,7 +98,7 @@ fn py_json(value: &Value) -> String {
 }
 
 /// str(value): a text as it is, True and False, None, a number as written; a list or a record as JSON
-fn py_str(value: &Value) -> String {
+pub(crate) fn py_str(value: &Value) -> String {
     match value {
         Value::String(s) => s.clone(),
         Value::Bool(b) => if *b { "True" } else { "False" }.into(),
@@ -109,7 +109,7 @@ fn py_str(value: &Value) -> String {
 }
 
 /// Whether JavaScript counts the value as true (a text, number or flag that is not empty, zero or false)
-fn truthy(v: Option<&Value>) -> bool {
+pub(crate) fn truthy(v: Option<&Value>) -> bool {
     match v {
         None | Some(Value::Null) | Some(Value::Bool(false)) => false,
         Some(Value::String(s)) => !s.is_empty(),

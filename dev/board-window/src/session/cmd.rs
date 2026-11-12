@@ -98,7 +98,13 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
 /// fold question): the task's folders this clone's, the lane, the lock and the name in a lock from the environment, as `main`
 /// takes them
 pub fn start(tools: &Path, dir: &Path, task: &str, label: &str, opts: Opts) -> End {
-    let mut w = Real::at(tools, dir, Flags::default());
+    start_as(tools, dir, task, label, opts, Flags::default())
+}
+
+/// The same with the caller's flags: another queue.log tag than the lane's, another runner whose Pause holds it (the errors
+/// loop's triage: its own tag, and no runner's Pause)
+pub fn start_as(tools: &Path, dir: &Path, task: &str, label: &str, opts: Opts, flags: Flags) -> End {
+    let mut w = Real::at(tools, dir, flags);
     let task = w.fill(task);
     session(&mut w, &task, label, opts)
 }

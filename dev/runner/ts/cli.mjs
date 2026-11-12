@@ -1,8 +1,8 @@
 // The runner, by node: run-queue.sh and runner/tools-runner.sh hand their arguments here (runner/ts.sh's run_node).
 //   node cli.mjs help               every command, part and tool with what it does (their `help`); <name> --help: one alone
-//   node cli.mjs <command> <args>   one of run-queue.sh's commands (commands.mjs): the watchdog, the errors loop
+//   node cli.mjs <command> <args>   one of run-queue.sh's commands (commands.mjs): the watchdog
 //   node cli.mjs <part> <args>      one of the runner's parts alone (parts.mjs), by hand
-//   node cli.mjs <tool> <args>      one of the dev side's tools (tools/<tool>.mjs: errorwatch), its
+//   node cli.mjs <tool> <args>      one of the dev side's tools (tools/<tool>.mjs: none is left, each runs in Rust), its
 //                                   own arguments; hooks, skills and sessions call it as run-queue.sh <tool> <args>
 // The runner's folders come from where this file is, $HOME and the lane (LANE; world.mjs). A wrong call says how and
 // exits 2; node failing says its error in one line, never a traceback, and exits 1 (failed, below).
@@ -46,7 +46,7 @@ function fits(usage, given) {
 
 // Node failing, in one line, never a traceback: a tool says it on stderr, as its Python did; a runner's loop stops, said
 // as its stop, so the watchdog's doctor looks; anything else in queue.log. Exit status 1
-const errorLine = (error) => (String(error).split('\n')[0] ?? '').slice(0, 200)   // untilstop.ts's
+const errorLine = (error) => (String(error).split('\n')[0] ?? '').slice(0, 200)
 async function failed(error) {
   const line = errorLine(error)
   if (isTool) console.error(`${name}: ${line}`)
@@ -78,7 +78,7 @@ const MOVED = { args: '', help: 'gate-set, lane-mark, endsession, set-setting, a
   'overlap, groom-check, source, buildcost, limit-alert, egui-version, screenguard, session-size-reminder, changelog-merge, ratchet-merge, side-by-side,\n' +
   'queuedir (every verb of it), queue-add, queue-propose, unpark, inbox-take, groom, docsweep,\n' +
   'the runners\' switches (pause, resume, pause-at, status, start-<runner>, start-tests,\n' +
-  'stop-<runner>, stop-tests, stop-errors, unwatch), the starts (start, boot, restart, restart-wait), the stops (stop, stop-all, stop-wait), health-loop, origin-lock, health, vip, unvip, part-built, park, release, push, ship, ship-docs, session, settings, tools-land, tools-loop, gate-ask, loop, sonar-check, linux-test, systems-day, refactor-find, tests and prw-dev run in Rust\n' +
+  'stop-<runner>, stop-tests, stop-errors, unwatch), the starts (start, boot, restart, restart-wait), the stops (stop, stop-all, stop-wait), health-loop, origin-lock, health, vip, unvip, part-built, park, release, push, ship, ship-docs, session, settings, tools-land, tools-loop, gate-ask, loop, sonar-check, linux-test, systems-day, refactor-find, tests, errors, errorwatch and prw-dev run in Rust\n' +
   'and are not listed here: run-queue.sh forwards them to prw-dev run <command>, which says what each does.' }
 
 // Every block: the commands, the parts, the tools

@@ -3,7 +3,7 @@
 // its own that never counts in the Claude week. What it starts with (its model id, its arguments), how a refusal reads, when
 // to try again, and its files in state/: the master switch antigravity.on, antigravity-until (the seconds since 1970 a pool
 // rests until after a refusal) and antigravity-misses (the sessions in a row that ended with no result and no refusal: two
-// count as a refusal). The words of a real refusal (2026-10-30): runner/ts/tests/fixtures/agy-refused-stderr.txt.
+// count as a refusal). The words of a real refusal (2026-10-30): board-window/fixtures/agy-refused-stderr.txt.
 use super::ends::{reset_of, split_lines};
 use super::Settings;
 use crate::reader::quota::{parse, Span};

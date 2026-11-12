@@ -90,13 +90,6 @@ fn move_log(state: &Path, archive: &Path, name: &str, to: &str) -> Result<(), St
     fs::OpenOptions::new().create(true).append(true).open(&from).map(|_| ()).map_err(|e| format!("{name}: {e}"))
 }
 
-/// The files of the archive
-fn names(dir: &Path) -> Vec<String> {
-    let mut all: Vec<String> = fs::read_dir(dir).map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect()).unwrap_or_default();
-    all.sort();
-    all
-}
-
 /// The step, once a day: yesterday's moves and zips, then the clean-ups (each on its own: one that fails does not stop the others)
 pub fn rotate(tools: &Path, now: &Zoned) -> Result<(), String> {
     let (state, archive) = (tools.join("state"), tools.join("state/archive"));
@@ -110,7 +103,7 @@ pub fn rotate(tools: &Path, now: &Zoned) -> Result<(), String> {
             return Ok(()); // another pass did it while this one waited
         }
         let yesterday = now.date().saturating_sub(Span::new().days(1)).to_string();
-        for file in names(&archive).iter().filter(|f| f.ends_with(".log")) {
+        for file in files::names(&archive).iter().filter(|f| f.ends_with(".log")) {
             compress(&archive, file)?; // yesterday's move
         }
         let mut moved = 0;
@@ -133,7 +126,7 @@ pub fn rotate(tools: &Path, now: &Zoned) -> Result<(), String> {
             Err(why) => files::say(tools, &format!("logs: a clean-up failed: {why}")),
         };
         clean(&|| {
-            let old: Vec<String> = names(&archive).into_iter().filter(|f| archive_day(f).is_some_and(|d| too_old(d, &today, keep))).collect();
+            let old: Vec<String> = files::names(&archive).into_iter().filter(|f| archive_day(f).is_some_and(|d| too_old(d, &today, keep))).collect();
             old.iter().try_for_each(|f| fs::remove_file(archive.join(f)).map_err(|e| format!("{f}: {e}")))?;
             Ok(old.len())
         });

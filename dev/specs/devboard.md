@@ -36,7 +36,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   the gate's mode. No secrets on the page (no tokens, no account e-mail).
 - A control has one look per kind (`mockups/board-window/ux-check.md`). No file of the window's Rust or of the plugin's
   TypeScript passes 300 lines.
-- Tests: `devboard/check.sh` runs them all. The plugin's (`claude plugin test`: it registers nothing), the reader's (a made-up world, `tests/world.ts`), the type check, the runner's, and the
+- Tests: `devboard/check.sh` runs them all. The plugin's (`claude plugin test`: it registers nothing), the reader's (a made-up world, `tests/world.ts`), the type check, and the
   window's (`cargo nextest run` then `cargo test --doc` in `board-window/`, a failed test rerun once alone: each button gives its command to a recorder, a stand-in `run-queue.sh`
   gives reads, egui_kittest presses hover, fold, sort and resize). Nothing real runs in a test.
 - Its words follow `specs/writing-std.md` (the maintainer, 2026-10-07: "you can apply those standards to the mods as

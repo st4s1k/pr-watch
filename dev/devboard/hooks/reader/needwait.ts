@@ -1,7 +1,7 @@
 // What an item needs (its `Needs: item <id> done` lines, from item.ts's textOf). Pure: the board's queue row reads it
 // (queuefolder.ts). A need is an id, or <id>#<N>: part N of that item. Twin of the board window's reader/parts.rs (`unmet`,
 // `parts_of`), which the runners' pick reads (`buildable` in board-window/src/loops/lane.rs);
-// runner/ts/tests/fixtures/needs-on-parts.json holds the cases both read.
+// board-window/fixtures/needs-on-parts.json holds the cases both read.
 import type { State } from './item.ts'
 
 export type Known = Map<string, { title: string; state: State }>   // an id's item, where it is

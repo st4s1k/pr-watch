@@ -41,8 +41,8 @@ Write README, specs and follow-up items by the `writing-std` skill (`skills-prw/
    - The dev board: every line fits from 60 to 140 columns (the fits tests); a change to it bumps the version in
      devboard/.claude-plugin/plugin.json (minor for a new part, patch for a fix).
    - README.md and specs/ follow what you changed.
-3. Run `devboard/check.sh --no-update tests types plugin readers runner strings` (the board's tests, the type check, the
-   plugin check, the Python left and its tests, the runner's tests, the strings) in the foreground, and fix what fails,
+3. Run `devboard/check.sh --no-update tests types plugin readers strings` (the board's tests, the type check, the
+   plugin check, the Python left and its tests, the strings) in the foreground, and fix what fails,
    until it passes. When board-window/ changed, also `$HOME/.cargo/bin/cargo nextest run --manifest-path board-window/Cargo.toml
    <each test you wrote, by name>` (a doctest: `cargo test --doc <name>`); never the whole window suite (the runner's check runs it under one lock).
 4. Review: an S item skips this step: its own tests, written first, are its check (the maintainer, 2026-10-13: "yes I

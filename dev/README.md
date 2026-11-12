@@ -76,8 +76,8 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   `prw-dev run setup` (`board-window/src/cmds/devsetup/`). `run-queue.sh release-mirror` (`prw-dev run release-mirror`) copies each
   release the personal copy lacks, and `bin/release.sh` runs it through `prwatch.afterRelease`. `defaults/`: the runner's state a new Mac starts from.
 - `runner/`: `prompt*.md` (the sessions' prompts) and `charter.md` (who does what; every runner session's prompt opens with it).
-  The runner's TypeScript is gone since 2026-11-12. `ts/tests/` keeps the node tests of `check.sh`, the old reader and the repo's rules, and `ts.sh` finds node for them.
-  `ts/cli.mjs` is a few lines for a loop started before that day. It hands `ship`, `live` and `health-check` to `prw-dev run`.
+  The runner's TypeScript is gone since 2026-11-12, and node's tests with it. `ts/` keeps only `cli.mjs`.
+  It is a few lines for a loop started before that day. It hands `ship`, `live` and `health-check` to `prw-dev run`.
   One runner session and the `settings` tool run in Rust (`prw-dev run session`, `prw-dev run settings`, `board-window/src/session/`).
   Every runner's loop runs in Rust, as `prw-dev run loop`, in `board-window/src/loops/` (since 2026-11-12). LANE names the runner.
   The feature, bug, tests and Refactor runners share the build loop (`build.rs`, one pass in `buildpass.rs`, its real world in `buildworld.rs`).
@@ -86,9 +86,9 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   Its landing is `board-window/src/toolsland/`. It does the runner's own check, one fix session, the push, the park and the clone's take of main. The loop calls it in its own process, and `prw-dev run tools-land <land|park|settle>` runs it by hand.
   Each loop asks the usage gate in its own process (`prw-dev run gate-ask` asks it by hand).
 - `devboard/`: the plugin folder, which holds no command now; `hooks/reader/`
-  keeps the old TypeScript reader, which the node tests still read, `hooks/statefiles.ts` the runner's state files as it writes
-  them (`specs/devboard.md`); `devboard/check.sh` is the one check: the plugin's tests, the type check, the plugin check, the
-  Python left and its tests, the runner's tests, the window's tests, the strings.
+  keeps the old TypeScript reader, which no node test reads now, `hooks/statefiles.ts` the runner's state files as it writes
+  them (`specs/devboard.md`). The one check is `prw-dev run check` (`board-window/src/cmds/check/`), and `devboard/check.sh` forwards to it.
+  Its six parts are the plugin's tests, the type check, the plugin check, the Python left and its tests, the window's tests and the strings.
 - `board-window/`: the dev board's window, a Rust crate (egui), never shipped; it reads the board itself (`src/reader/`) and is
   also `/progress`, `run-queue.sh progress` (`prw-dev progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`, and its app icon is `board-window/assets/devboard-app-icon.png`.
 - The runners' switches run in `prw-dev`, in `board-window/src/control/`, as `prw-dev run <name>`. They are `pause`, `resume`, `pause-at`, `status`, `start-<runner>`, `start-tests`, `stop-<runner>`, `stop-tests`, `stop-errors`, `unwatch`, `start`, `boot`, `restart`, `restart-wait`, `stop`, `stop-all`, `stop-wait` and `health`. A devboard press runs them in the window's own process. The health loop (`health-loop`, `control/healthloop.rs`) and the lock on origin (`origin-lock take`, `control/originlock.rs`) are Rust's too. The health loop's check is a `prw-dev run health-check` process of its own, which the watchdog finds. The tmux commands of the runners and the runners' table are Rust's alone (`control/runners.rs`).
@@ -321,7 +321,7 @@ the usage gate is not asked for such a runner, and it adds nothing to the others
   (`--conversation`).
 - A real refusal (2026-10-30): "Individual quota reached. Please upgrade your subscription to increase your limits.
   Resets in 2h49m28s." (stderr: `error: ...` and `AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429)...`; exit 3;
-  the stream's result has status ERROR and an empty response). Saved in runner/ts/tests/fixtures/agy-refused*.
+  the stream's result has status ERROR and an empty response). Saved in board-window/fixtures/agy-refused*.
 - No screen guard: agy has no `--settings` flag (it has `hooks.json`), so the screen rule stays in the prompt only
   (runner/prompt-agy.md says it). A hook is a later item.
 - Its steps show in In flight and Watch (board-window/src/cmds/livestream.rs reads agy's `init`, `step_update` and `result` events), the

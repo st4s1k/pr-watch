@@ -124,7 +124,7 @@ fn lands_for_real() {
     for line in ["[tools]   check passed (ALL BOARD CHECKS PASSED (fake))".to_string(), format!("[tools]   pushed {built} to main")] {
         assert!(log(&m.w.q).contains(&line), "{line}: {}", log(&m.w.q));
     }
-    assert_eq!(fs::read_to_string(&m.checks).unwrap(), "--no-update tests types plugin readers runner strings\n--no-update window\n");
+    assert_eq!(fs::read_to_string(&m.checks).unwrap(), "--no-update tests types plugin readers strings\n--no-update window\n");
     for lock in [m.state(".tools-land.lock"), m.state(".ship.lock"), m.w.tmp.join("cargo.lock")] {
         assert!(!lock.exists(), "{} is let go", lock.display());
     }
@@ -244,7 +244,7 @@ fn check_reruns_a_failed_part() {
     write(&m.tree.join("dev/FLAKY"), "x\n");
     let out = m.w.clone.join("dev/sessions/check.log");
     assert!(m.real.check(out.to_str().unwrap()), "a part that failed, then passed alone: the check passes");
-    assert_eq!(fs::read_to_string(&m.checks).unwrap(), "--no-update tests types plugin readers runner strings\n--no-update tests\n--no-update window\n");
+    assert_eq!(fs::read_to_string(&m.checks).unwrap(), "--no-update tests types plugin readers strings\n--no-update tests\n--no-update window\n");
     let (flaky, sha) = (fs::read_to_string(m.state("flaky.log")).unwrap(), git(&m.tree, &["rev-parse", "--short=7", "HEAD"]));
     assert!(flaky.ends_with(&format!(" {sha} check-part:tests\n")) && flaky.lines().count() == 1, "{flaky}");
     assert!(log(&m.w.q).contains("[tools]   check part(s) tests failed, then passed alone: named in flaky.log"));

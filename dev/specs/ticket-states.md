@@ -110,6 +110,8 @@ subtask goes to Closed once all its PRs merged. A story or a lone ticket goes to
 **T12. A story's status follows its subtasks** (new). Its first subtask in progress moves the story from To Do to In
 Progress. When all its subtasks are done, yours and others', the story goes to Ready to Test if any QA answer said
 yes, else to Closed. A subtask of someone else still open makes the story wait. Someone else's story never moves (T3).
+The move at the last merge waits: no merged ticket of the story still finishing, and main's run of the last merge
+commit green. Red or running: nothing moves or is asked, and the row says why. No runs on main: no wait.
 
 **T13. Every Jira write works the same way** (new). Code reads first and writes only if Jira is not there yet. The
 start's record keeps the write as "wanted" until Jira confirms it, and code tries again at every check. From the

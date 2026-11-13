@@ -35,16 +35,17 @@ pub fn answer(args: &[&str], has: &[&str], stdout: String) -> Value {
 
 /// Main's own checks as the read's `--jq` gives them: one finished run with this `conclusion` ("success", "failure").
 pub fn main_checks(conclusion: &str) -> Value {
-    let runs = json!([{"name": "build", "status": "completed", "conclusion": conclusion, "url": null,
-        "sha": "abc1234", "started": null, "completed": "2026-11-02T09:00:00Z"}]);
-    answer(
-        &[
-            "api",
-            "repos/acme/orders/commits/main/check-runs?per_page=100",
-        ],
-        &[],
-        runs.to_string(),
+    commit_checks(
+        "main",
+        json!([{"name": "build", "status": "completed", "conclusion": conclusion, "url": null,
+            "sha": "abc1234", "started": null, "completed": "2026-11-02T09:00:00Z"}]),
     )
+}
+
+/// The check runs of one commit (or of "main"), as the read's `--jq` gives them.
+pub fn commit_checks(commit: &str, runs: Value) -> Value {
+    let path = format!("repos/acme/orders/commits/{commit}/check-runs?per_page=100");
+    answer(&["api", &path], &[], runs.to_string())
 }
 
 /// GitHub's world for a check: these PRs are open, and each answers with its node.

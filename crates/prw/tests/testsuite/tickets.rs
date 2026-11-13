@@ -3441,7 +3441,7 @@ mod tickets_jira {
     //! check; and the fake Jira saw no other write.
     use crate::common;
 
-    use common::ghworld::{node, open_prs};
+    use common::ghworld::{commit_checks, node, open_prs, open_prs_with};
     use common::jiraworld::{
         base, board, check, issue, page, sandbox, sandbox_full, start, SEARCH,
     };
@@ -4189,6 +4189,297 @@ mod tickets_jira {
         );
         pr(&s, true);
         (jira, s)
+    }
+
+    /// The lone API-2 at Pending, its story row `how` ("ask" or "auto") and QA's note saying Yes, its PR 167 open.
+    fn held_world(how: &str) -> (FakeJira, Sandbox) {
+        held_world_of(how, false)
+    }
+
+    /// `held_world`, the Task API-2 a subtask of the story API-1 (also yours) when `subtask`: the story point is then API-1's.
+    fn held_world_of(how: &str, subtask: bool) -> (FakeJira, Sandbox) {
+        let target = if subtask { "API-1" } else { "API-2" };
+        let mine = || {
+            let mut mine = vec![issue(
+                "API-2",
+                "Add the thing",
+                if subtask { "Sub-task" } else { "Task" },
+                ("Pending", "indeterminate"),
+                Some("active"),
+            )];
+            if subtask {
+                mine[0]["fields"]["parent"] =
+                    json!({"key": "API-1", "fields": {"summary": "The story"}});
+                mine.push(issue(
+                    "API-1",
+                    "The story",
+                    "Story",
+                    ("Pending", "indeterminate"),
+                    Some("active"),
+                ));
+            }
+            mine
+        };
+        let mut routes = base(&mine());
+        // one more read of the sprint for each later check
+        for _ in 0..3 {
+            routes.extend([(SEARCH.into(), page(&mine())), (SEARCH.into(), page(&[]))]);
+        }
+        routes.extend([
+            (
+                format!("GET /rest/api/3/issue/{target}?fields=status,issuetype,project"),
+                ticket_status("Pending", "indeterminate"),
+            ),
+            (
+                format!(
+                    "GET /rest/api/3/issue/{target}/comment?startAt=0&maxResults=100&orderBy=-created"
+                ),
+                status_comment("Yes"),
+            ),
+            (
+                format!("GET /rest/api/3/issue/{target}/transitions"),
+                transitions(&[("41", "Test", "Ready to Test", "indeterminate")]),
+            ),
+            (
+                format!("POST /rest/api/3/issue/{target}/transitions"),
+                String::new(),
+            ),
+        ]);
+        routes.extend(board());
+        let jira = start(&routes);
+        let s = sandbox(
+            &jira,
+            moves(("—", "auto"), ("—", "auto"), ("Ready to Test", how)),
+        );
+        pr(&s, false);
+        (jira, s)
+    }
+
+    /// GitHub: PR 167 merged at commit m167, whose check runs on main are `runs` (conclusions; "" for one that goes).
+    fn merged_with_run(s: &Sandbox, conclusion: &str) {
+        let runs = if conclusion == "none" {
+            json!([])
+        } else {
+            let (status, conclusion) = match conclusion {
+                "" => ("in_progress", Value::Null),
+                done => ("completed", json!(done)),
+            };
+            json!([{"name": "build", "status": status, "conclusion": conclusion,
+                "url": "https://ci.test/run/9", "sha": "m167abc1234", "started": null,
+                "completed": "2026-11-12T10:40:00Z"}])
+        };
+        let merged = node(
+            167,
+            "me",
+            "API-2 Add the thing",
+            json!({"merged": true, "closed": true, "mergeCommit": {"oid": "m167abc1234"},
+                "mergedAt": "2026-11-12T10:33:00Z"}),
+        );
+        open_prs_with(
+            s,
+            &[(167, merged)],
+            vec![commit_checks("m167abc1234", runs)],
+        );
+    }
+
+    #[test]
+    fn a_merge_whose_main_run_still_goes_moves_and_asks_nothing() {
+        for how in ["ask", "auto"] {
+            let (jira, s) = held_world(how);
+            check(&s);
+            merged_with_run(&s, "");
+            check(&s);
+            let shown = tab(&s);
+            let said = &row(&shown, "API-2")["jira"];
+            assert!(said["ask"].is_null(), "{how}: {shown:#}");
+            assert_eq!(
+                said["text"], "Waits for main's run of m167abc.",
+                "{how}: {shown:#}"
+            );
+            assert!(jira.writes().is_empty(), "{how}: nothing sent");
+        }
+    }
+
+    #[test]
+    fn a_green_main_run_moves_the_story_or_asks() {
+        let (jira, s) = held_world("auto");
+        merged_with_run(&s, "success");
+        check(&s);
+        assert_eq!(
+            sent(&jira),
+            [(
+                "/rest/api/3/issue/API-2/transitions".to_string(),
+                "41".to_string()
+            )]
+        );
+        let (jira, s) = held_world("ask");
+        merged_with_run(&s, "success");
+        check(&s);
+        let shown = tab(&s);
+        let said = &row(&shown, "API-2")["jira"];
+        assert_eq!(said["ask"]["point"], "story", "{shown:#}");
+        assert!(said["text"]
+            .as_str()
+            .unwrap()
+            .ends_with("Move it to Ready to Test?"));
+        assert!(jira.writes().is_empty());
+    }
+
+    #[test]
+    fn a_merge_commit_with_no_runs_on_main_moves_as_before() {
+        let (jira, s) = held_world("ask");
+        merged_with_run(&s, "none");
+        check(&s);
+        assert_eq!(row(&tab(&s), "API-2")["jira"]["ask"]["point"], "story");
+        assert!(jira.writes().is_empty());
+    }
+
+    #[test]
+    fn a_story_at_the_target_that_the_note_closes_still_waits_for_main() {
+        let (_jira, s) = story_world(
+            &[
+                ("Ready to Test", "indeterminate"),
+                ("Ready to Test", "indeterminate"),
+            ],
+            ("Ready to Test", "indeterminate"),
+            &["No"],
+            true,
+        );
+        merged_with_run(&s, "");
+        check(&s);
+        let shown = tab(&s);
+        let said = &row(&shown, "API-2")["jira"];
+        assert!(said["ask"].is_null(), "{shown:#}");
+        assert_eq!(
+            said["text"], "Waits for main's run of m167abc.",
+            "{shown:#}"
+        );
+    }
+
+    #[test]
+    fn a_wait_that_ended_does_not_stay_on_the_row_when_the_note_is_not_read() {
+        let (_jira, s) = story_world(
+            &[("Pending", "indeterminate"), ("Pending", "indeterminate")],
+            ("Pending", "indeterminate"),
+            &["fail"],
+            true,
+        );
+        merged_with_run(&s, "");
+        check(&s);
+        assert_eq!(
+            row(&tab(&s), "API-2")["jira"]["text"],
+            "Waits for main's run of m167abc."
+        );
+        merged_with_run(&s, "success");
+        check(&s);
+        let shown = tab(&s);
+        let text = row(&shown, "API-2")["jira"]["text"].as_str().unwrap_or("");
+        assert!(!text.starts_with("Waits"), "{shown:#}");
+    }
+
+    #[test]
+    fn a_red_main_run_holds_the_story_and_names_the_run() {
+        for how in ["ask", "auto"] {
+            let (jira, s) = held_world(how);
+            merged_with_run(&s, "failure");
+            check(&s);
+            let shown = tab(&s);
+            let said = &row(&shown, "API-2")["jira"];
+            assert!(said["ask"].is_null(), "{how}: {shown:#}");
+            assert_eq!(said["text"], "Main's run build is red on m167abc.", "{how}");
+            assert_eq!(said["href"], "https://ci.test/run/9", "{how}");
+            assert!(jira.writes().is_empty(), "{how}: nothing sent");
+        }
+    }
+
+    #[test]
+    fn a_merged_ticket_at_finishing_holds_the_story_with_a_green_run() {
+        let (jira, s) = held_world("ask");
+        session_planned(&s);
+        session_opened_pr(&s);
+        merged_with_run(&s, "success");
+        check(&s);
+        let shown = tab(&s);
+        let said = &row(&shown, "API-2")["jira"];
+        assert!(said["ask"].is_null(), "{shown:#}");
+        assert_eq!(said["text"], "Waits for API-2 to finish.");
+        assert!(jira.writes().is_empty());
+        // that same check ended its finishing (no session of PR Watch's is on it): the next one asks
+        check(&s);
+        assert_eq!(row(&tab(&s), "API-2")["jira"]["ask"]["point"], "story");
+    }
+
+    #[test]
+    fn a_merged_subtask_at_finishing_holds_its_story() {
+        let (jira, s) = held_world_of("ask", true);
+        session_planned(&s);
+        session_opened_pr(&s);
+        merged_with_run(&s, "success");
+        check(&s);
+        let shown = tab(&s);
+        let said = &row(&shown, "API-1")["jira"];
+        assert!(said["ask"].is_null(), "{shown:#}");
+        assert_eq!(said["text"], "Waits for API-2 to finish.");
+        assert!(jira.writes().is_empty());
+        // that same check ended its finishing: the next one asks
+        check(&s);
+        assert_eq!(row(&tab(&s), "API-1")["jira"]["ask"]["point"], "story");
+    }
+
+    #[test]
+    fn a_story_the_maintainer_moved_by_hand_is_declined_though_main_is_red() {
+        let (jira, s) = story_world(
+            &[
+                ("Pending", "indeterminate"),
+                ("Ready to Test", "indeterminate"),
+            ],
+            ("Ready to Test", "indeterminate"),
+            &["Yes"],
+            true,
+        );
+        merged_with_run(&s, "failure");
+        check(&s);
+        assert_eq!(
+            row(&tab(&s), "API-2")["jira"]["text"],
+            "Main's run build is red on m167abc."
+        );
+        // the maintainer moved it by hand: the next read finds it there
+        check(&s);
+        let shown = tab(&s);
+        let said = &row(&shown, "API-2")["jira"];
+        assert!(said["text"].is_null() || said["text"] == "", "{shown:#}");
+        assert!(said["ask"].is_null(), "{shown:#}");
+        assert!(jira.writes().is_empty());
+    }
+
+    #[test]
+    fn a_run_not_read_leaves_errors_once_the_story_asks() {
+        let (_jira, s) = held_world("ask");
+        let node = node(
+            167,
+            "me",
+            "API-2 Add the thing",
+            json!({"merged": true, "closed": true, "mergeCommit": {"oid": "m167abc1234"},
+                "mergedAt": "2026-11-12T10:33:00Z"}),
+        );
+        open_prs_with(&s, &[(167, node)], vec![]);
+        check(&s);
+        assert!(!move_lines(&s).is_empty(), "the unread run is in Errors");
+        merged_with_run(&s, "success");
+        check(&s);
+        assert_eq!(row(&tab(&s), "API-2")["jira"]["ask"]["point"], "story");
+        assert_eq!(move_lines(&s), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_red_run_that_turns_green_moves_the_story_at_a_later_check() {
+        let (_jira, s) = held_world("ask");
+        merged_with_run(&s, "failure");
+        check(&s);
+        assert!(row(&tab(&s), "API-2")["jira"]["ask"].is_null());
+        merged_with_run(&s, "success");
+        check(&s);
+        assert_eq!(row(&tab(&s), "API-2")["jira"]["ask"]["point"], "story");
     }
 
     #[test]

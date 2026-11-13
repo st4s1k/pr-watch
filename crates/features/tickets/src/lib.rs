@@ -64,6 +64,7 @@ mod step;
 mod storyline;
 mod storymap;
 mod storystart;
+mod storywait;
 mod strays;
 mod testing;
 pub mod ticket;

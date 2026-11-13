@@ -5669,15 +5669,14 @@ mod reviews_words {
         s.config(CONFIG);
         world(&s, vec![]);
         prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
-        let slow =
-            |path: &str| json!({"args": ["api", path], "stdout": "7001\n", "sleep_ms": 5000});
+        // the posting's first call hangs until the test lets it go, so no clock decides what the status check sees
         world(
             &s,
-            vec![
-                slow(&format!("{REVIEWS}/9001")),
-                slow(&format!("{REVIEWS}/9001/dismissals")),
-                slow("repos/acme/orders/issues/301/comments"),
-            ],
+            vec![json!({
+                "args": ["api", format!("{REVIEWS}/9001")],
+                "stdout": "7001\n",
+                "until": "go",
+            })],
         );
         let file = note(&s, "Nothing outstanding.");
         let end = s.prw_with(
@@ -5697,13 +5696,14 @@ mod reviews_words {
             ],
         );
         assert_eq!(end.code, 0, "{}", end.err);
-        // the answer is in while the three slow posting calls (15 s together) are not done: a loaded Mac may take seconds to run the status check
+        // the answer is in while the posting waits
         assert!(
             !prw(&s, "s3", &["review", "status", "orders", "301"])
                 .out
                 .contains("reviewed h301"),
             "the answer waited for the posting"
         );
+        std::fs::write(s.root().join("go"), "").unwrap();
         assert!(end.out.contains("goes on"), "{}", end.out);
         let done = common::wait(|| {
             !with(&calls(&s), "event=COMMENT").is_empty()
@@ -5711,18 +5711,7 @@ mod reviews_words {
                     .out
                     .contains("reviewed h301")
         });
-        assert!(
-            done,
-            "{:?}\n{}\n{}",
-            calls(&s).len(),
-            prw(&s, "s3", &["review", "status", "orders", "301"]).out,
-            std::process::Command::new("grep")
-                .args(["-rh", "did not end"])
-                .arg(s.state())
-                .output()
-                .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-                .unwrap_or_default()
-        );
+        assert!(done, "{:?}", calls(&s));
     }
 }
 

@@ -13,7 +13,8 @@ use super::{tag_env, World};
 pub const CHECKS: usize = 4;
 pub const T0: &str = "2026-11-02T09:00:00Z";
 pub const MOVES: &str = r#"{"start": {"status": "—", "how": "auto"}, "pr": {"status": "—", "how": "auto"},
-    "merge": {"status": "—", "how": "auto"}, "story": {"status": "—", "how": "ask"}}"#;
+    "merge": {"status": "—", "how": "auto"}, "story": {"status": "—", "how": "ask"},
+    "hand": {"status": "—", "how": "auto"}}"#;
 
 /// A Jira that answers `checks` checks with the same two pages: your tickets, and the family's.
 pub fn jira_of(mine: &[Value]) -> FakeJira {

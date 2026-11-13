@@ -1,6 +1,6 @@
 //! `plan.md`, the plan a ticket's session writes in its folder (`skills-prw/prw-pr-implement` gives its shape), read for the
 //! ticket's card: the lines `Repo:`, `Why this repo:`, `Also needs:` (a repo PR Watch does not watch), `Tests not run
-//! here:` and `Not run by CI:`, `Also in: <repo>: <change>` (one per other watched repo), `Merges first: <repo>`, then
+//! here:` and `Not run by CI:`, `By hand: <what>` (a part no session can do), `Also in: <repo>: <change>` (one per other watched repo), `Merges first: <repo>`, then
 //! one item per acceptance criterion, `- [planned|test written|done] <criterion>`, with `  Test: <its test>` right under
 //! it.
 use prw_core::statedir::StateDir;
@@ -23,6 +23,8 @@ pub struct Plan {
     pub needs: Option<String>,
     pub untested: Option<String>,
     pub not_by_ci: Option<String>,
+    /// The part of the ticket left to you by hand, after its code merges.
+    pub hand: Option<String>,
     /// `(repo, change)` of each `Also in:` line.
     pub also: Vec<(String, String)>,
     pub first: Option<String>,
@@ -75,6 +77,7 @@ pub fn parse(text: &str) -> Plan {
             "Also needs" => once(&mut plan.needs, value),
             "Tests not run here" => once(&mut plan.untested, value),
             "Not run by CI" => once(&mut plan.not_by_ci, value),
+            "By hand" => once(&mut plan.hand, value),
             "Merges first" => once(&mut plan.first, value),
             "Also in" => {
                 if let Some((repo, change)) = value.split_once(':') {

@@ -1,5 +1,5 @@
 //! Your claims on tickets: you are on a ticket, so PR Watch keeps off it. A claim is kept as a note (`ticket-claim`,
-//! {by, at}, plus `own`: the reason, when a session handed the ticket back as your own task with `prw own`); it moves the ticket (and, for a story, its subtasks) at work to Not yours, ends their sessions, makes the
+//! {by, at}, plus `own`: the reason, when a session handed the ticket back as your own task with `prw own`, or said `step done` on a ticket whose plan says `By hand:`); it moves the ticket (and, for a story, its subtasks) at work to Not yours, ends their sessions, makes the
 //! session's `step`, `ask` and `question` exit 3, and holds the check back from taking the ticket on again. Letting go
 //! brings the tickets back to plan, in the conversation they had, or, with an open PR of yours on them, to PR open, where
 //! PR Watch looks after the PR again and starts no plan. A ticket whose PRs all merged or closed is not given back: it

@@ -1945,7 +1945,7 @@ mod tickets_finish {
 
     use common::jiraworld::{base, issue, page, start, SEARCH};
     use common::ticketworld::{
-        check, check_with, github, kept, say, sent, world, CHECKS, MOVES, T0,
+        check, check_with, github, kept, row, say, sent, world, CHECKS, MOVES, T0,
     };
     use common::World;
     use serde_json::{json, Value};
@@ -2043,6 +2043,45 @@ mod tickets_finish {
         assert_eq!(heard(&w, "API-2's PR #167 merged"), 1);
         assert_eq!(say(&w, ("x", "fin"), &["step", "API-2", "done"]).code, 0);
         assert_eq!(kept(&w, "API-2")["state"], "done");
+    }
+
+    #[test]
+    fn step_done_with_by_hand_makes_an_own_task_with_no_button() {
+        let jira = jira_with(&[]);
+        let w = world(&jira);
+        at_pr(&w);
+        let folder = w.s.state().join("tickets").join("API-2");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(
+            folder.join("plan.md"),
+            "Repo: orders\nBy hand: walk the void flow in staging\n",
+        )
+        .unwrap();
+        github(&w, &[(167, "API-2", "merged")]);
+        check_with(&w, "2026-11-02T09:02:00Z", "hand");
+        assert_eq!(kept(&w, "API-2")["state"], "finishing");
+        let done = say(&w, ("x", "hand"), &["step", "API-2", "done"]);
+        assert_eq!(done.code, 0, "{}", done.err);
+        assert!(done.out.contains("your own task"), "{}", done.out);
+        assert_eq!(kept(&w, "API-2")["state"], "done");
+        let row = row(&w, "API-2");
+        assert!(row["button"].is_null(), "{row}");
+        assert_eq!(
+            row["stage"]["text"],
+            "Your own task · walk the void flow in staging"
+        );
+        // it still reminds after four hours
+        let notes = w.s.home().join("notices.log");
+        let notes = notes.to_str().unwrap().to_string();
+        *w.now.borrow_mut() = "2026-11-02T14:00:00Z".into();
+        let run = w.run(&[("PRW_NOTIFY_LOG", &notes)], "", &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let told = std::fs::read_to_string(&notes).unwrap_or_default();
+        assert_eq!(
+            told.lines().filter(|l| l.contains("API-2")).count(),
+            1,
+            "{told}"
+        );
     }
 
     #[test]
@@ -4278,6 +4317,114 @@ mod tickets_jira {
         (jira, s)
     }
 
+    /// A merged PR on API-2 (a subtask of API-1, or a lone Task) at In Progress, its QA note `qa`, its merge and story rows
+    /// at Closed and Ready to Test by itself, the hand row `hand`, and `plan_line` (when it is some) written in its plan.
+    fn hand_world(
+        subtask: bool,
+        hand: Option<(&str, &str)>,
+        plan_line: Option<&str>,
+        qa: &str,
+    ) -> (FakeJira, Sandbox) {
+        let mut mine = vec![issue(
+            "API-2",
+            "Add the thing",
+            if subtask { "Sub-task" } else { "Task" },
+            ("In Progress", "indeterminate"),
+            Some("active"),
+        )];
+        let comments = if subtask {
+            mine[0]["fields"]["parent"] =
+                json!({"key": "API-1", "fields": {"summary": "The story"}});
+            mine.push(issue(
+                "API-1",
+                "The story",
+                "Story",
+                ("In Progress", "indeterminate"),
+                Some("active"),
+            ));
+            "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created"
+        } else {
+            "GET /rest/api/3/issue/API-2/comment?startAt=0&maxResults=100&orderBy=-created"
+        };
+        let mut routes = base(&mine);
+        routes.extend([(SEARCH.into(), page(&mine)), (SEARCH.into(), page(&[]))]);
+        routes.extend([
+            (
+                "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+                ticket_status("In Progress", "indeterminate"),
+            ),
+            (comments.into(), status_comment(qa)),
+            (
+                "GET /rest/api/3/issue/API-2/transitions".into(),
+                transitions(&[
+                    ("41", "Test", "Ready to Test", "indeterminate"),
+                    ("31", "Close", "Closed", "done"),
+                    ("51", "Hold", "Pending", "indeterminate"),
+                ]),
+            ),
+            (
+                "POST /rest/api/3/issue/API-2/transitions".into(),
+                String::new(),
+            ),
+        ]);
+        routes.extend(board());
+        let jira = start(&routes);
+        let mut rows = moves(
+            ("—", "auto"),
+            ("Closed", "auto"),
+            (if subtask { "—" } else { "Ready to Test" }, "auto"),
+        );
+        // none: the row is not saved, so it reads its default (Pending, by itself)
+        if let Some((status, how)) = hand {
+            rows["hand"] = json!({"status": status, "how": how});
+        }
+        let s = sandbox_full(&jira, rows, false);
+        if let Some(line) = plan_line {
+            let work = s.state().join("tickets").join("API-2");
+            std::fs::create_dir_all(&work).unwrap();
+            std::fs::write(work.join("plan.md"), format!("Repo: orders\n{line}\n")).unwrap();
+        }
+        pr(&s, true);
+        (jira, s)
+    }
+
+    fn sent_to(jira: &FakeJira) -> Vec<String> {
+        sent(jira).into_iter().map(|(_, id)| id).collect()
+    }
+
+    #[test]
+    fn a_by_hand_line_moves_a_merged_ticket_to_pending_not_closed_or_ready_to_test() {
+        for (subtask, qa) in [(true, "Yes"), (false, "Yes"), (true, "No"), (false, "No")] {
+            let (jira, s) = hand_world(subtask, None, Some("By hand: walk the flow"), qa);
+            check(&s);
+            assert_eq!(sent_to(&jira), ["51"], "subtask {subtask}, QA says {qa}");
+        }
+    }
+
+    #[test]
+    fn no_by_hand_line_moves_as_today() {
+        for (subtask, qa, moved) in [
+            (true, "Yes", "31"),
+            (false, "Yes", "41"),
+            (false, "No", "31"),
+        ] {
+            let (jira, s) = hand_world(subtask, None, None, qa);
+            check(&s);
+            assert_eq!(sent_to(&jira), [moved], "subtask {subtask}, QA says {qa}");
+        }
+    }
+
+    #[test]
+    fn the_hand_row_moves_to_its_status_and_dash_moves_nothing() {
+        let line = Some("By hand: walk the flow");
+        let (jira, s) = hand_world(false, Some(("Ready to Test", "auto")), line, "Yes");
+        check(&s);
+        assert_eq!(sent_to(&jira), ["41"]);
+        let (jira, s) = hand_world(false, Some(("—", "auto")), line, "Yes");
+        check(&s);
+        assert!(sent_to(&jira).is_empty());
+    }
+
     fn asked_on_row(s: &Sandbox) -> bool {
         tab(s).to_string().contains("Move it to")
     }
@@ -5398,7 +5545,8 @@ mod tickets_own {
 
     use common::jiraworld::issue;
     use common::ticketworld::{
-        check, github, kept, post, row, say, serve, setup, stage, sub, ticket,
+        check, github, jira_with, kept, post, row, say, serve, setup, stage, sub, ticket, world_of,
+        MOVES, T0,
     };
     use common::wait;
     use common::World;
@@ -5438,6 +5586,56 @@ mod tickets_own {
         assert_eq!(again["ok"], false, "{again}");
         check(&w, LATER);
         assert_eq!(kept(&w, "API-5121")["state"], "not_yours");
+        server.stop();
+    }
+
+    #[test]
+    fn own_moves_a_ticket_with_no_code_to_pending() {
+        let key = "API-5121";
+        let mine = [ticket(key, "Add the void flag to orders")];
+        let status =
+            json!({"fields": {"status": {"name": "To Do", "statusCategory": {"key": "new"}},
+            "issuetype": {"name": "Story"}, "project": {"key": "api"}}})
+            .to_string();
+        let offered = json!({"transitions": [{"id": "51", "name": "Hold",
+            "to": {"name": "Pending", "statusCategory": {"key": "indeterminate"}}}]})
+        .to_string();
+        let jira = jira_with(
+            &mine,
+            &[
+                (
+                    "GET /rest/api/3/issue/API-5121?fields=status,issuetype,project",
+                    &status,
+                ),
+                ("GET /rest/api/3/issue/API-5121/transitions", &offered),
+                ("POST /rest/api/3/issue/API-5121/transitions", ""),
+            ],
+        );
+        let w = world_of(&jira, &[("acme/ops", "ops"), ("acme/orders", "orders")]);
+        let _remote = common::gitworld::remote(&w.s);
+        check(&w, T0);
+        let moves: Value = serde_json::from_str(MOVES).unwrap();
+        let moves = json!({"jira_moves": {"hand": {"status": "Pending", "how": "auto"}, "start": moves["start"],
+            "pr": moves["pr"], "merge": moves["merge"], "story": moves["story"]}});
+        w.s.config(
+            &json!({"jira_site": jira.url, "me": "me", "check_interval": 0, "tickets": moves,
+            "repos": [{"repo": "acme/ops", "name": "ops"}, {"repo": "acme/orders", "name": "orders"}]})
+            .to_string(),
+        );
+        let server = serve(&w, "own4");
+        let started = post(&server, "/api/tickets/start", &json!({"key": key}));
+        assert_eq!(started["ok"], true, "{started}");
+        let id = ("API-5121-orders-plan", "own4");
+        assert_eq!(say(&w, id, &["step", key, "plan"]).code, 0);
+        assert_eq!(
+            say(&w, id, &["own", key, "a walk by hand, no code"]).code,
+            0
+        );
+        assert!(jira.writes().is_empty(), "nothing moves before the check");
+        check(&w, LATER);
+        let writes: Vec<String> = jira.writes().iter().map(|one| one.body.clone()).collect();
+        assert_eq!(writes.len(), 1, "{writes:?}");
+        assert!(writes[0].contains("\"51\""), "{writes:?}");
         server.stop();
     }
 

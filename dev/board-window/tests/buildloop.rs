@@ -596,7 +596,7 @@ fn a_retry_alone_item_and_a_refactor_item_park_when_the_build_does_not_finish() 
     alone.raw_work = Some(vec![tested(1, "Retry alone: no commit. ")]);
     alone.on_park = Some(left);
     assert_ne!(run(&mut alone), LoopEnd::Stopping);
-    assert!(alone.has("park -: built alone too, its build did not finish: FAILED x"), "{:?}", alone.steps);
+    assert!(alone.has("park -: built alone too, its build did not finish: FAILED x; log /t/sessions/a.txt"), "{:?}", alone.steps);
     let mut refactor = kit("refactor", &["Item."], vec![ended("FAILED x", "opus")]);
     refactor.on_park = Some(left);
     assert_ne!(run(&mut refactor), LoopEnd::Stopping);

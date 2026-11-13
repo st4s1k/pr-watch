@@ -11,15 +11,17 @@ use super::rebase;
 use super::rebaseworld::Clash;
 use super::freeze;
 use super::release::{keep_failed, ships};
+use super::suite::Suite;
 use super::{short, Lane, World, MAIN};
 use crate::bundle::{part, run_line};
 use crate::cmds::{files, lanemark, queuedir};
 use crate::queue::git::Ran;
-use crate::queue::pair::{md_of, read_item, rel_of};
+use crate::queue::pair::{md_of, pairs_in, read_item, rel_of};
 use crate::queue::text::{slug_of, text_of};
 use crate::queue::{now, Queue, BRANCH};
 use crate::reader::testsjob::newest_release;
 use crate::session::cmd::start_as;
+use crate::testsjob::{self, bugs::queue_bugs};
 use crate::session::world::Flags;
 use crate::session::{End, Opts};
 use jiff::{Timestamp, Zoned};
@@ -375,6 +377,7 @@ impl World for Real {
         let title = self.q.title_in(&folder, &name, "queued");
         let slug = slug_of(&title);
         let note = if build == "-" { why.to_string() } else { format!("{why}; its build is refs/parked/{slug} ({build})") };
+        let note = if folder == "tests" { format!("{note}; the maintainer decides") } else { note }; // a red suite waits on it
         match queuedir::run_on(&self.q, &["park".to_string(), folder, name, note]) {
             Ok(_) => Some((title, slug)),
             Err(refused) => {
@@ -503,6 +506,27 @@ impl World for Real {
         let _ = files::update_record(&self.freeze_file(folder), |record| {
             record.insert("freeze".into(), ids.into());
         });
+    }
+
+    fn suite(&mut self, sha: &str) -> Suite {
+        testsjob::world::Real::at(&self.q.tools).release_suite(sha)
+    }
+
+    fn queue_failures(&mut self, sha: &str, log: &str, failed: &[String]) {
+        let tag = format!("main {}", short(sha));
+        queue_bugs(&mut testsjob::world::Real::at(&self.q.tools), &tag, log, failed);
+    }
+
+    fn parked_text(&mut self, folder: &str, id: &str) -> Option<(String, String)> {
+        let item = pairs_in(&self.q.root, &format!("parked/{folder}")).into_iter().find(|item| item.id == id)?;
+        Some((item.title.clone(), text_of(&item, &md_of(&self.q.root, &item))))
+    }
+
+    fn write_topic(&mut self, name: &str, text: &str) -> bool {
+        let file = self.q.tools.join("topics").join(format!("{name}.md"));
+        let _ = fs::create_dir_all(self.q.tools.join("topics"));
+        let made = fs::OpenOptions::new().write(true).create_new(true).open(file);
+        made.and_then(|mut file| file.write_all(text.as_bytes())).is_ok()
     }
 
     fn gate_wait(&mut self) -> Option<i64> {

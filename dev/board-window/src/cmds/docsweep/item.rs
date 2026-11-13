@@ -1,6 +1,6 @@
 // The daily docs sweep's queue item (mod.rs queues it; the session: sweep.rs). One docs item for every page that drifted
-// ("Docs sweep: <pages>.", S, M over 4 pages), a bullet per page with its drifts and its pictures to re-shoot in it. A page with a drift
-// lists every picture it shows for re-shooting, each at its size now, with the README-pictures tooling, never by hand. A page under dev/
+// ("Docs sweep: <pages>.", S, M over 4 pages), a bullet per page with its drifts and its pictures in it. A page with a drift
+// lists every picture it shows, each at its size now, and says none is retaken yet (no picture tool runs). A page under dev/
 // is the tools': swept only when DEV_PAGES names it (the maintainer, 2026-10-27: "A named list"), its item in the tools lane. A page a
 // waiting sweep item names is left; a sweep item that waits in the queue folds into the new one, every Confirmed line kept. Pure: the
 // pages, the pictures and their sizes come in. The twin of what runner/ts/docsitem.ts was.
@@ -33,7 +33,7 @@ pub type PageLines = (String, Vec<String>);
 
 pub const CONFIRMED: &str = "Confirmed: the maintainer, 2026-10-13: \"dont forget a docs sweep periodically to keep everything up to date, images docs etc\" (the daily docs sweep queues each page that drifted).";
 const OURS: [&str; 3] = [" still says ", " no longer matches the app", " shows an old look"]; // the sweep's own old titles, after the page
-const RESHOOT: &str = "docs/development/make-screenshots.sh (themes.png: make-theme-preview.sh)";
+const WAITS: &str = "is not retaken: no picture tool runs since the Python app went (ee1e77342), and none is drawn by hand. It waits for a Rust-app picture shooter."; // no picture shooter in the Rust app yet
 const NEW: &str = "Docs sweep: ";
 const MANY: usize = 4; // pages: more is an M
 
@@ -71,9 +71,11 @@ pub fn bullets(page: &str, drifts: &[&Drift], pictures: &[Picture], size_of: imp
     let mut lines = vec![format!("- {page}")];
     lines.extend(drifts.iter().map(|d| format!("  - It still says {}; it is {} since {}.", clean(&d.old), clean(&d.new), d.version)));
     for p in pictures {
-        let since = if p.version.is_empty() { String::new() } else { format!(", its look changed in {}", p.version) };
-        let size = Some(size_of(&p.picture)).filter(|s| !s.is_empty()).map_or(String::new(), |s| format!(" ({s})"));
-        lines.push(format!("  - Re-shoot {}{since}: with {RESHOOT}, at its size{size}, never by hand.", p.picture));
+        let size = Some(size_of(&p.picture)).filter(|s| !s.is_empty());
+        let since = Some(p.version.as_str()).filter(|v| !v.is_empty()).map(|v| format!("its look changed in {v}"));
+        let notes: Vec<String> = size.into_iter().chain(since).collect();
+        let notes = if notes.is_empty() { String::new() } else { format!(" ({})", notes.join(", ")) };
+        lines.push(format!("  - The picture {}{notes} {WAITS}", p.picture));
     }
     lines
 }

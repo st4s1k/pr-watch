@@ -16,7 +16,7 @@ use crate::shell;
 fn not_yours(program: &str, limits: &Limits) -> String {
     format!(
         "{program} is not one of this session's commands. Use `prw` with the words of your list, git reads, `gh` reads \
-         ({}), grep, rg, find, ls, cat, pgrep -fl, bash -n{}.",
+         ({}), grep, rg, find, ls, cat, pgrep -fl, bash -n, sed -n{}.",
         limits.spec.gh.join(", "),
         if limits.spec.builds {
             " and the repo's own build and test commands"
@@ -49,6 +49,10 @@ pub fn check(
         "git" => gitcall::check(args, cwd, limits),
         "gh" => ghcall::check(args, limits).map(|()| Pass::Plain),
         "pgrep" => reads::pgrep(args).map(|()| Pass::Plain),
+        "sed" => {
+            let files = reads::sed_files(args).ok_or_else(|| reads::SED_ONLY.to_string())?;
+            reads::check("sed", files, (cwd, session), limits).map(|()| Pass::Plain)
+        }
         "bash" => reads::syntax(args, cwd, limits).map(|()| Pass::Plain),
         _ if reads::is_read(name) => {
             reads::check(name, args, (cwd, session), limits).map(|()| Pass::Plain)

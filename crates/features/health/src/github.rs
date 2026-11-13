@@ -3,7 +3,7 @@ use prw_core::gh::Failed;
 use prw_core::github::Github;
 use prw_core::statedir::StateDir;
 
-use crate::Problem;
+use crate::problem::Problem;
 
 fn said(failure: Failed) -> String {
     match failure {

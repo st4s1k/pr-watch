@@ -3,7 +3,7 @@
 use prw_core::claudenet;
 use prw_core::statedir::StateDir;
 
-use crate::Problem;
+use crate::problem::Problem;
 
 const OTHER_FIX: &str = "Open Logs.";
 

@@ -1,8 +1,6 @@
 //! How a session ends: closed by prw (its owner is done, or it sat idle too long), or gone with its host.
 use std::time::Duration;
 
-use prw_core::pass::Pass;
-use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, log};
@@ -34,22 +32,6 @@ pub fn wait_gone(state_dir: &StateDir, id: &str, limit: Duration) {
     let ends = std::time::Instant::now() + limit;
     while state_dir.session_info(id).is_ok() && std::time::Instant::now() < ends {
         std::thread::sleep(Duration::from_millis(25));
-    }
-}
-
-impl Record {
-    /// True when the session has lasted past its time at `now`. A review session stays open `stay_open_minutes` after
-    /// its pass instead of the Idle table's time, and not while its terminal is open (`attached`) or its pass is
-    /// paused: that one waits for Resume, however long.
-    fn lasted(&self, conn: &Connection, attached: bool, state_dir: &StateDir, now: i64) -> bool {
-        let since = self.event_at.max(self.began);
-        if self.kind != Kind::Review {
-            return crate::overdue(&self.state, since, now);
-        }
-        self.state == "idle"
-            && !attached
-            && now > since + state_dir.settings().stay_open_minutes() * 60
-            && !matches!(Pass::kept(conn, &self.pr), Ok(Some(Pass::Paused)))
     }
 }
 

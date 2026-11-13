@@ -151,17 +151,6 @@ pub fn open_findings(ctx: &Ctx, pr: &str) -> Result<Vec<ItemRow>, Failure> {
     Ok(rows)
 }
 
-impl Ctx<'_> {
-    /// Whether the finding is on a line the PR did not change (Already there): it holds nothing.
-    pub fn existing(&self, pr: &str, id: &str) -> bool {
-        keep::note_get(self.conn, DETAIL, &format!("{pr}/{id}"))
-            .ok()
-            .flatten()
-            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-            .is_some_and(|detail| detail["existing"] == true)
-    }
-}
-
 /// The PR ended: its open items are done.
 pub fn close(ctx: &mut Ctx, pr: &str) -> Result<(), Failure> {
     // with no item table registered this refuses, as it did when the end of a state was read from the table

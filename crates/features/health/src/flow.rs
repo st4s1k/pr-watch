@@ -6,7 +6,7 @@ use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
 use prw_core::{clock, door, store};
 
-use crate::{since_words, Problem};
+use crate::problem::{since_words, Problem};
 
 /// Moves are looked at for a day.
 pub(crate) const DAY: i64 = 24 * 3600;

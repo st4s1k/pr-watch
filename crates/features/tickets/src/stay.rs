@@ -1,6 +1,6 @@
 //! A ticket's session stays open after its PR opens, as the old app kept it: it ends once the PR merged and the
 //! stay-open time (Settings › Open for questions, `auto_review.stay_open_minutes`) passed, as a review pass's window
-//! does. Not while the session owes `step <KEY> done` (the ticket at finishing with Finish in Jira on: `late.rs` gives
+//! does. Not while the session owes `step <KEY> done` (the ticket at finishing with Finish in Jira on: `ticket.rs`'s `finish_late` gives
 //! up on it), and not before the merge: a session on an open PR keeps running. The merge's time is when the PR's own
 //! step went to merged, as the check saw it.
 
@@ -11,8 +11,8 @@ use prw_pr::engine::PR;
 use prw_sessions::end;
 use serde_json::Value;
 
-use crate::finish::finishes;
 use crate::prs::{self, Pr};
+use crate::ticket::finishes;
 use crate::ticket::Ticket;
 
 /// The steps whose session has nothing left to do once its stay-open time passed: finishing with nobody owed (Finish

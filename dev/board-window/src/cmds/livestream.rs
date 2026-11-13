@@ -7,6 +7,7 @@
 //   00:31 read   WORK.md
 //   00:32 run    TEST_JOBS=4 tests/run.sh test_sessions
 //   00:35 note   The skill now says to use Glob for the tickets folder…
+//   00:36 think  Which of the two files holds it…   (a thinking block, when the stream carries one)
 //
 // An Antigravity stream (init, step_update and a last result event, told from Claude's by their shape) gives the same: a step
 // line per tool call, the answer, and its tokens (the sum of the steps' so far, the result's total at the end).
@@ -182,6 +183,7 @@ fn steps_of(event: &Given, parent: &str) -> Vec<(String, String)> {
                 let name = block.get("name").filter(|n| !n.is_null()).map_or("tool".to_string(), py_str);
                 steps.push((kind_of(KIND, &name), what(&text(block.get("name")), record(block.get("input")), parent)));
             }
+            Some("thinking") if !js_trim(&text(block.get("thinking"))).is_empty() => steps.push(("think".into(), text(block.get("thinking")))),
             Some("text") if !js_trim(&text(block.get("text"))).is_empty() => steps.push(("note".into(), text(block.get("text")))),
             _ => {}
         }

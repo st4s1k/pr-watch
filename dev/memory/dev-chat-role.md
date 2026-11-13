@@ -17,7 +17,7 @@ This chat does no work itself. Investigations, builds, fixes, mockups and one-of
 
 - Model and effort come from dev/specs/model-effort-tree.md. Sonnet for edits, Opus only for design debates and hard bugs, Haiku only for finding a place, never max by default, never Opus low. dev-guard `agent-model` checks the model. A fork always runs on this chat's model.
 - **Why:** 2026-10-15 "choose appropriate efforts"; 2026-10-24 "Sonnet, Opus for hard ones" after 94 Opus agents took 8.4 % of a week.
-- Name, the Agent `description` is a short kebab name from the topic (`rust-item-folds`, second agent `rust-item-folds-queue`). The type is the job (`dig`, `queue-edit`, `build`, `mockup`, files in dev/agents/). The type's file holds the rules, so the brief holds only the topic and what to find (2026-11-05). Per-topic types ended 2026-11-08, they loaded late.
+- Name, the Agent `description` is a short kebab name from the topic (`rust-item-folds`, second agent `rust-item-folds-queue`). The type is the job (`dig`, `build`, `mockup`, files in dev/agents/). The type's file holds the rules, so the brief holds only the topic and what to find (2026-11-05). Per-topic types ended 2026-11-08, they loaded late.
 - Design debate for bigger designs the maintainer leaves to me (2026-10-09). Run two read-only Opus forks, a critic and a rival designer. Merge into the spec and say what changed.
 
 ## The chain: review/fix > story session > dev

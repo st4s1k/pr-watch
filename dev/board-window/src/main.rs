@@ -33,6 +33,12 @@ fn main() -> eframe::Result {
     if args.first().is_some_and(|a| a == "worker") {
         std::process::exit(prw_dev::workertab::main(&args[1..]));
     }
+    // `prw-dev item ...`: a queue item written by a session of its own (cmds/itemwriter.rs), no window
+    if args.first().is_some_and(|a| a == "item") {
+        let mut run = vec!["item".to_string()];
+        run.extend_from_slice(&args[1..]);
+        std::process::exit(prw_dev::cmds::main(&run));
+    }
     // `prw-dev run <command> ...`: the devboard's own commands (cmds/), no window
     if args.first().is_some_and(|a| a == "run") {
         std::process::exit(prw_dev::cmds::main(&args[1..]));

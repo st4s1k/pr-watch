@@ -41,7 +41,7 @@ fn four_links_and_an_absolute_hooks_path_then_nothing_changes() {
 #[test]
 fn a_program_not_built_is_an_error_and_nothing_is_set() {
     let (repo, tools) = clone("none", false);
-    assert_eq!(githooks::install(&tools).unwrap_err(), "dev-git-hook not built: prw-dev run setup board first");
+    assert_eq!(githooks::install(&tools).unwrap_err().to_string(), "dev-git-hook not built: prw-dev run setup board first");
     assert_eq!(hooks_path(&repo), "");
     std::fs::remove_dir_all(&repo).unwrap();
 }

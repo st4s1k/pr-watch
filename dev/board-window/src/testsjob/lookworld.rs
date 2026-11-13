@@ -9,6 +9,8 @@ use super::state;
 use super::vendor::{Osv, VendorWorld, Vendored};
 use super::world::Real;
 use crate::cmds::files::{pretty, put_beside};
+use crate::error::IoAt;
+use crate::Error;
 use crate::cmds::limited;
 use crate::cmds::sonarcheck::{all_issues, scan_error, Issue};
 use crate::cmds::sonarscan::{sonar_api, sonar_cli, sonar_text};
@@ -58,13 +60,13 @@ impl SonarWorld for Real {
         }
     }
 
-    fn issues(&mut self) -> Result<Vec<Issue>, String> {
-        Ok(all_issues(&sonar_cli(), "pr-watch", "&impactSoftwareQualities=RELIABILITY,SECURITY")?)
+    fn issues(&mut self) -> Result<Vec<Issue>, Error> {
+        all_issues(&sonar_cli(), "pr-watch", "&impactSoftwareQualities=RELIABILITY,SECURITY")
     }
 
-    fn maintainability(&mut self) -> Result<u64, String> {
+    fn maintainability(&mut self) -> Result<u64, Error> {
         let answer = sonar_api(&sonar_cli(), "get", &format!("{OPEN}&impactSoftwareQualities=MAINTAINABILITY&ps=1"), None)?;
-        answer["total"].as_u64().ok_or("sonar api: no total in its answer".to_string())
+        answer["total"].as_u64().ok_or_else(|| Error::Failed("sonar api: no total in its answer".to_string()))
     }
 
     fn messages(&mut self, from: &str, to: &str) -> Vec<String> {
@@ -79,7 +81,7 @@ impl SonarWorld for Real {
     }
 
     /// The comment first: a refused mark then leaves only a comment
-    fn mark_false(&mut self, key: &str, why: &str) -> Result<(), String> {
+    fn mark_false(&mut self, key: &str, why: &str) -> Result<(), Error> {
         sonar_text(&sonar_cli(), "post", "/api/issues/add_comment", Some(&json!({ "issue": key, "text": why }).to_string()))?;
         sonar_text(&sonar_cli(), "post", "/api/issues/do_transition", Some(&json!({ "issue": key, "transition": "falsepositive" }).to_string()))?;
         Ok(())
@@ -91,14 +93,14 @@ impl SonarWorld for Real {
 }
 
 impl VendorWorld for Real {
-    fn vendor_files(&mut self) -> Result<(Vec<Vendored>, Vec<String>), String> {
+    fn vendor_files(&mut self) -> Result<(Vec<Vendored>, Vec<String>), Error> {
         let dir = self.test().join("dashboard/vendor");
         if !dir.exists() {
             return Ok((vec![], vec![])); // a release with no such folder: nothing to look at
         }
-        let list = fs::read_to_string(dir.join("VENDORED.json")).map_err(|e| format!("dashboard/vendor/VENDORED.json: {e}"))?;
-        let listed = serde_json::from_str(&list).map_err(|e| format!("dashboard/vendor/VENDORED.json: {e}"))?;
-        let files = fs::read_dir(&dir).map_err(|e| format!("dashboard/vendor: {e}"))?;
+        let list = fs::read_to_string(dir.join("VENDORED.json")).at("dashboard/vendor/VENDORED.json")?;
+        let listed = serde_json::from_str(&list).map_err(|e| Error::Unread(format!("dashboard/vendor/VENDORED.json: {e}")))?;
+        let files = fs::read_dir(&dir).at("dashboard/vendor")?;
         Ok((listed, files.flatten().filter_map(|entry| entry.file_name().into_string().ok()).collect()))
     }
 

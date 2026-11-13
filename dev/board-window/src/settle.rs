@@ -15,7 +15,9 @@
 //                           for it; of handlers asking at once one takes it; the mod then sends "resume". A word
 //                           after the id (a mod loaded before 2026-11-10 passes the chat's name) is ignored
 //     state/settle-resume.log  one line per grant and per ask
+use crate::error::IoAt;
 use crate::topics;
+use crate::Error;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Read;
@@ -167,18 +169,18 @@ fn cell(text: &str) -> String {
     text.replace('|', "\\|").replace(['\n', '\r'], " ")
 }
 
-fn save(tools: &Path) -> Result<(), String> {
-    let tools = &tools.canonicalize().map_err(|e| format!("{}: {e}", tools.display()))?; // the repo is its parent
+fn save(tools: &Path) -> Result<(), Error> {
+    let tools = &tools.canonicalize().at(tools.display().to_string())?; // the repo is its parent
     let mut input = String::new();
-    std::io::stdin().read_to_string(&mut input).map_err(|e| e.to_string())?;
-    let s: Settle = serde_json::from_str(&input).map_err(|e| format!("not the topic's JSON: {e}"))?;
+    std::io::stdin().read_to_string(&mut input)?;
+    let s: Settle = serde_json::from_str(&input).map_err(|e| Error::Unread(format!("not the topic's JSON: {e}")))?;
     let said = refusals(&s, tools.parent().unwrap_or(tools));
     if !said.is_empty() {
-        return Err(said.join("\n"));
+        return Err(Error::Refused(said.join("\n")));
     }
-    let write = |path: &Path, text: &str| -> Result<(), String> {
-        fs::create_dir_all(path.parent().unwrap_or(tools)).map_err(|e| e.to_string())?;
-        fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
+    let write = |path: &Path, text: &str| -> Result<(), Error> {
+        fs::create_dir_all(path.parent().unwrap_or(tools))?;
+        fs::write(path, text).at(path.display().to_string())
     };
     write(&tools.join("state/settle-handover.md"), &handover(&s))?;
     if !s.lessons.is_empty() {
@@ -192,8 +194,8 @@ fn save(tools: &Path) -> Result<(), String> {
     let topic = tools.join("topics").join(format!("{}.md", s.topic));
     if s.done && topic.exists() {
         let done = tools.join("topics/done");
-        fs::create_dir_all(&done).map_err(|e| e.to_string())?;
-        fs::rename(&topic, done.join(format!("{}.md", s.topic))).map_err(|e| e.to_string())?;
+        fs::create_dir_all(&done)?;
+        fs::rename(&topic, done.join(format!("{}.md", s.topic)))?;
     }
     write(&tools.join(FLAG), "")
 }

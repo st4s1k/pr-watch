@@ -1,13 +1,13 @@
 {
   "cmds": 0,
-  "control": 3,
-  "errors": 6,
-  "loops": 2,
-  "pictures": 8,
-  "queue": 31,
+  "control": 0,
+  "errors": 0,
+  "loops": 0,
+  "pictures": 0,
+  "queue": 0,
   "reader": 0,
-  "ship": 6,
-  "src": 20,
-  "testsjob": 12,
-  "watchdog": 5
+  "ship": 0,
+  "src": 0,
+  "testsjob": 0,
+  "watchdog": 0
 }

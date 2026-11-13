@@ -23,6 +23,7 @@
 // devboard, devboard is for development only"): it uses PR Watch's public command, `prw errors --json` and `prw errors-ack`.
 // Pure: the world comes in as a WatchWorld, the real one in world.rs. The `--back` verb is cameback.rs's.
 use super::cameback::back;
+use crate::Error;
 use super::store::{clear_shown, decide, dev_line, give_back, gone, newest, or_null, pending, remember, said, same, Entry, KINDS};
 use crate::cmds::livestream::{py_json, py_str, truthy, words};
 use crate::queue::checks::{cut, py_repr};
@@ -56,8 +57,8 @@ pub trait WatchWorld {
     /// Why PR Watch's errors cannot be read, none when they can
     fn read_failed(&mut self, why: Option<&str>);
     /// An item's text
-    fn read(&mut self, path: &str) -> Result<String, String>;
-    fn write(&mut self, path: &str, text: &str) -> Result<(), String>;
+    fn read(&mut self, path: &str) -> Result<String, Error>;
+    fn write(&mut self, path: &str, text: &str) -> Result<(), Error>;
     /// queue-add --force: its exit status and what it said
     fn queue_add(&mut self, name: &str, item: &str) -> (i32, String);
     /// The runners' own red errors now (runner.rs); none when the board cannot be read
@@ -68,13 +69,13 @@ pub trait WatchWorld {
 }
 
 /// PR Watch's error records (the "errors" list of `prw errors --json`): the list, or why it cannot be read
-pub fn look(w: &mut dyn WatchWorld) -> Result<Vec<Value>, String> {
+pub fn look(w: &mut dyn WatchWorld) -> Result<Vec<Value>, Error> {
     let (code, out) = w.ctl(&["errors".to_string(), "--json".to_string()]);
     if code != 0 {
-        return Err(if code == 2 && out.is_empty() { "prw did not run".to_string() } else { format!("prw errors exited {code}") });
+        return Err(Error::Failed(if code == 2 && out.is_empty() { "prw did not run".to_string() } else { format!("prw errors exited {code}") }));
     }
-    let found: Value = serde_json::from_str(&out).map_err(|_| "prw errors printed no JSON".to_string())?;
-    let list = found.get("errors").and_then(Value::as_array).ok_or_else(|| "prw errors gave no \"errors\" list".to_string())?;
+    let found: Value = serde_json::from_str(&out).map_err(|_| Error::Unread("prw errors printed no JSON".to_string()))?;
+    let list = found.get("errors").and_then(Value::as_array).ok_or_else(|| Error::Unread("prw errors gave no \"errors\" list".to_string()))?;
     Ok(list.iter().filter(|r| r.is_object()).cloned().collect())
 }
 
@@ -121,7 +122,7 @@ fn key_of(r: &Value) -> String {
 pub fn take(w: &mut dyn WatchWorld) -> Vec<Value> {
     let state = w.told();
     let read = look(w);
-    w.read_failed(read.as_ref().err().map(String::as_str));
+    w.read_failed(read.as_ref().err().map(Error::to_string).as_deref());
     let Ok(app) = read else { return vec![] }; // cannot read PR Watch's errors: no triage for it (queue.log says why)
     let (mut kept, now) = (w.store(), w.now());
     let board = w.runner_errors();

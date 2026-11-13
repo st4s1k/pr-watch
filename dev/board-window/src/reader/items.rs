@@ -172,17 +172,19 @@ fn step_fault(s: &Step) -> Option<String> {
         .or_else(|| s.done.as_deref().filter(|d| !is_sha(d)).map(|d| format!("a step's done \"{d}\" is not a commit")))
 }
 
-/// The first fault of the fields serde did not check, as the words after the file's path
-fn fault(item: &Item, stem: &str, folder: &str) -> Option<String> {
+/// The first fault of the id, as the words after the file's path
+fn id_fault(item: &Item, stem: &str) -> Option<String> {
     if !is_id(&item.id) {
         return Some(format!("id \"{}\" is not a name of letters, digits, . _ -", item.id));
     }
     if item.id != stem {
         return Some(format!("id \"{}\" is not its file name \"{stem}\"", item.id));
     }
-    if item.lane != folder {
-        return Some(format!("lane \"{}\" but its folder is {folder}", item.lane));
-    }
+    None
+}
+
+/// The first fault of the fields serde did not check, after the id and the lane, as the words after the file's path
+fn fault(item: &Item) -> Option<String> {
     line("title", &item.title)
         .or_else(|| paths("content", &item.content))
         .or_else(|| item.queued.as_deref().and_then(|q| at("queued", q)))
@@ -218,7 +220,13 @@ pub fn check(text: &str, rel: &str, folder: &str) -> Result<Item, Error> {
     let item: Item = serde_json::from_value(json).map_err(|e| at(e.to_string()))?;
     let file = rel.rsplit('/').next().unwrap_or(rel);
     let stem = file.strip_suffix(".json").unwrap_or(file);
-    match fault(&item, stem, folder) {
+    if let Some(why) = id_fault(&item, stem) {
+        return Err(at(why));
+    }
+    if item.lane != folder {
+        return Err(Error::WrongLane { rel: rel.into(), lane: item.lane, folder: folder.into() });
+    }
+    match fault(&item) {
         Some(why) => Err(at(why)),
         None => Ok(item),
     }

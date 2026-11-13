@@ -5,6 +5,7 @@ use super::inbox::{inbox_files, INBOXES};
 use super::pair::{md_of, pairs_in, read_item, rel_of, write_item, write_pair, write_whole, FOLDERS};
 use super::text::{from_text, inbox_title, no_dots, slug_of, text_of, title_of_text};
 use super::{by, now, Queue};
+use crate::Error;
 use crate::reader::items::{lanes, Item, Why};
 use crate::reader::parts::{need_of, total_of_item};
 use std::collections::{HashMap, HashSet};
@@ -21,10 +22,10 @@ pub(crate) fn slug(title: &str) -> String {
 static TITLED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*(?:- |\d+\. )?\*\*").expect("a fixed pattern"));
 
 /// `part` as the item's part file: its path under items/, or that file's name
-fn part_of(old: &Item, part: &str) -> Result<String, String> {
+fn part_of(old: &Item, part: &str) -> Result<String, Error> {
     let name = |p: &str| p.rsplit('/').next().unwrap_or(p).to_string();
     old.content.iter().find(|p| *p == part || name(p) == part).cloned().ok_or_else(|| {
-        format!("{}: no part '{part}' (its parts: {})", old.id, old.content.iter().map(|p| name(p)).collect::<Vec<_>>().join(", "))
+        Error::Refused(format!("{}: no part '{part}' (its parts: {})", old.id, old.content.iter().map(|p| name(p)).collect::<Vec<_>>().join(", ")))
     })
 }
 
@@ -68,13 +69,13 @@ impl Queue {
     /// keep the item's own head: title, tag, Queued ... `state`: where the item stands (queued, later, parked or done); an item keeps
     /// the queued, valuable, parked, cut and done fields the new text does not give. The first text goes to the item's own first file,
     /// whatever its name (a fold's parts after it stay as they are)
-    pub fn replace(&self, lane: &str, name: &str, text: &str, state: &str) -> Result<(), String> {
+    pub fn replace(&self, lane: &str, name: &str, text: &str, state: &str) -> Result<(), Error> {
         let old = read_item(&self.root, &self.pair_at(state, lane, name)?)?;
         let titled = TITLED.is_match(text);
         let headed = if titled { text.to_string() } else { text_of(&old, "") + text };
         let got = from_text(name, lane, &headed, &self.titles_of(lane))?;
         if let Some(fault) = self.part_fault_of(&got.item.needs) {
-            return Err(format!("{name}: {fault}"));
+            return Err(Error::Refused(format!("{name}: {fault}")));
         }
         let item = Item {
             queued: got.item.queued.or(old.queued),
@@ -92,17 +93,17 @@ impl Queue {
 
     /// The text of the part `part` of the item (queued, later, parked or done) replaced by `text`, the others untouched; why not when
     /// the item has no such part
-    pub fn replace_part(&self, lane: &str, name: &str, part: &str, text: &str, state: &str) -> Result<(), String> {
+    pub fn replace_part(&self, lane: &str, name: &str, part: &str, text: &str, state: &str) -> Result<(), Error> {
         let old = read_item(&self.root, &self.pair_at(state, lane, name)?)?;
         write_whole(&self.root.join(part_of(&old, part)?), text)
     }
 
     /// The part `part` taken out of the item's content and its file removed; why not when it is no part or the item's last
-    pub fn drop_part(&self, lane: &str, name: &str, part: &str, state: &str) -> Result<(), String> {
+    pub fn drop_part(&self, lane: &str, name: &str, part: &str, state: &str) -> Result<(), Error> {
         let old = read_item(&self.root, &self.pair_at(state, lane, name)?)?;
         let gone = part_of(&old, part)?;
         if old.content.len() < 2 {
-            return Err(format!("{}: '{part}' is its last part; remove the item instead", old.id));
+            return Err(Error::Refused(format!("{}: '{part}' is its last part; remove the item instead", old.id)));
         }
         let left = Item { content: old.content.iter().filter(|p| **p != gone).cloned().collect(), ..old };
         write_item(&self.root, state, &left)?;
@@ -114,13 +115,13 @@ impl Queue {
     /// the first, the earliest queued time, pinned when any is, their Confirmed and Waits lines joined, their needs joined (but not
     /// those on one another). Each part's JSON goes, its .md stays; every need on a part now names the fold. The new id, or why not
     /// (nothing written) when a part is missing or building
-    pub fn fold(&self, lane: &str, size: &str, title: &str, ids: &[&str]) -> Result<String, String> {
+    pub fn fold(&self, lane: &str, size: &str, title: &str, ids: &[&str]) -> Result<String, Error> {
         if ids.iter().collect::<HashSet<_>>().len() != ids.len() {
-            return Err("fold: an item named twice".to_string());
+            return Err(Error::Refused("fold: an item named twice".to_string()));
         }
         let parts = ids.iter().map(|id| read_item(&self.root, &rel_of("queued", lane, id))).collect::<Result<Vec<_>, _>>()?;
         if let Some(building) = parts.iter().find(|p| self.is_building(lane, &p.title)) {
-            return Err(format!("{}: building now, fold it after the build ends", building.id));
+            return Err(Error::Refused(format!("{}: building now, fold it after the build ends", building.id)));
         }
         let base = slug(title);
         let mut id = self.fresh_id(&base);
@@ -137,7 +138,7 @@ impl Queue {
                 needs.push(need);
             }
         }
-        let size = serde_json::from_value(serde_json::json!(size)).map_err(|e| format!("{}: {e}", rel_of("queued", lane, &id)))?;
+        let size = serde_json::from_value(serde_json::json!(size)).map_err(|e| Error::Unread(format!("{}: {e}", rel_of("queued", lane, &id))))?;
         let made = Item {
             id: id.clone(), title: title.to_string(), size, kind: parts[0].kind.clone(), lane: lane.to_string(),
             content: joined(|p| p.content.clone()), queued: parts.iter().filter_map(|p| p.queued.clone()).min(),
@@ -156,7 +157,7 @@ impl Queue {
 
     /// `text` written as a parked pair of the lane with `why` (a cut when it starts "cut: "); its id (`name`, or `name-2`, `-3` ... when
     /// taken), or why not
-    fn write_parked(&self, lane: &str, name: &str, text: &str, why: &str) -> Result<String, String> {
+    fn write_parked(&self, lane: &str, name: &str, text: &str, why: &str) -> Result<String, Error> {
         let id = self.fresh_id(name);
         let got = from_text(&id, lane, text, &self.titles_of(lane))?;
         let mark = |w: &str| Some(Why { at: now(), why: w.to_string() });
@@ -171,7 +172,7 @@ impl Queue {
     /// The inbox file (dev/inbox/, inbox/bugs/, inbox/tests/, inbox/refactor/) whose title is `title` kept in parked/<lane>/ with `why`,
     /// the file out of the inbox (the board's Park on a row the runner has not yet put in a queue). The title; none when no file; why not
     /// when the file makes no item (it stays)
-    pub fn park_inbox(&self, title: &str, why: &str) -> Result<Option<String>, String> {
+    pub fn park_inbox(&self, title: &str, why: &str) -> Result<Option<String>, Error> {
         let want = no_dots(title);
         for (dir, lane) in INBOXES {
             let dir = self.tools.join(dir);

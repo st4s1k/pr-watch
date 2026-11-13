@@ -23,6 +23,7 @@ use crate::reader::testsjob::TestsJob;
 use crate::reader::usage::Usage;
 use crate::reader::waiting::Waiting;
 use crate::reader::watchdog::Watchdog;
+use crate::Error;
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use serde_json::Value;
@@ -58,8 +59,8 @@ pub struct Lane {
     pub key: &'static str,
     pub title: &'static str,
     pub name: &'static str,
-    pub runner: Result<Runner, String>,
-    pub flight: Result<InFlight, String>,
+    pub runner: Result<Runner, Error>,
+    pub flight: Result<InFlight, Error>,
     pub queue: Listed<QueueRow>,
     pub parked: Listed<ParkedRow>,
     pub later: Listed<LaterRow>,
@@ -83,29 +84,29 @@ fn listed<T: DeserializeOwned>(r: &Value, what: &str, key: &str) -> Listed<T> {
     }
 }
 
-/// A lane's runner as the reader made it (reader/runner.rs): not made yet is a reason in red, never "not running"
-pub fn runner(r: &Value, lane: &str) -> Result<Runner, String> {
-    match &r["runners"][lane] {
-        Value::Null => Err("not read".into()),
-        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(format!("runners: {e}"))),
+/// What the reader made under `what`, as the result a card shows: its own reason (its `Err`), `not read` before it is made, or why
+/// the value does not read as `T`, said `<what>: <why>`
+fn made<T: DeserializeOwned>(v: &Value, what: &str) -> Result<T, Error> {
+    match v {
+        Value::Null => Err(Error::Unread("not read".into())),
+        v => serde_json::from_value::<Result<T, String>>(v.clone()).unwrap_or_else(|e| Err(format!("{what}: {e}"))).map_err(Error::Unread),
     }
 }
 
+/// A lane's runner as the reader made it (reader/runner.rs): not made yet is a reason in red, never "not running"
+pub fn runner(r: &Value, lane: &str) -> Result<Runner, Error> {
+    made(&r["runners"][lane], "runners")
+}
+
 /// The tests job as the reader made it (reader/testsjob.rs): not made yet, or a file that does not parse, is a reason in red
-pub fn tests_job(r: &Value) -> Result<TestsJob, String> {
-    match &r["tests_job"] {
-        Value::Null => Err("not read".into()),
-        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(format!("tests_job: {e}"))),
-    }
+pub fn tests_job(r: &Value) -> Result<TestsJob, Error> {
+    made(&r["tests_job"], "tests_job")
 }
 
 /// The Errors card as the reader made it (reader/errors.rs): not made yet, or a store that does not read, is a reason in red,
 /// never calm counts of 0
-pub fn errors(r: &Value) -> Result<Errors, String> {
-    match &r["errors"] {
-        Value::Null => Err("not read".into()),
-        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(format!("errors: {e}"))),
-    }
+pub fn errors(r: &Value) -> Result<Errors, Error> {
+    made(&r["errors"], "errors")
 }
 
 /// The Released card's rows (reader/releases.rs): none before they are made
@@ -135,11 +136,8 @@ pub fn shares(r: &Value) -> Shares {
 }
 
 /// A lane's In flight as the reader made it (reader/flight.rs, tools.rs): not made yet is a reason in red, never "nothing runs"
-pub fn flight(r: &Value, lane: &str) -> Result<InFlight, String> {
-    match &r["flights"][lane] {
-        Value::Null => Err("not read".into()),
-        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(format!("flights: {e}"))),
-    }
+pub fn flight(r: &Value, lane: &str) -> Result<InFlight, Error> {
+    made(&r["flights"][lane], "flights")
 }
 
 /// A lane's Queue rows as the reader made them (reader/queue.rs): a lane it did not make is an empty one, an odd one a red line
@@ -193,10 +191,10 @@ pub fn watchdog(r: &Value) -> Watchdog {
 }
 
 /// Antigravity's quota as the last run of agy gave it (reader/quota.rs): None before the first
-pub fn quota(r: &Value) -> Option<Result<Quota, String>> {
+pub fn quota(r: &Value) -> Option<Result<Quota, Error>> {
     match &r["quota"] {
         Value::Null => None,
-        v => Some(serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(format!("quota: {e}")))),
+        v => Some(made(v, "quota")),
     }
 }
 
@@ -232,18 +230,18 @@ pub fn second_refactor(r: &Value) -> Lane {
 }
 
 /// What is stuck (reader/stuck.rs): none before it is made, and rows that are odd say so
-pub fn stuck(r: &Value) -> Result<Vec<StuckRow>, String> {
+pub fn stuck(r: &Value) -> Result<Vec<StuckRow>, Error> {
     match &r["stuck"] {
         Value::Null => Ok(vec![]),
-        v => serde_json::from_value(v.clone()).map_err(|e| format!("stuck: {e}")),
+        v => serde_json::from_value(v.clone()).map_err(|e| Error::Unread(format!("stuck: {e}"))),
     }
 }
 
 /// The build lock (reader/originlock.rs): none held before it is made, and one that is odd or could not be read is a reason
-pub fn build_lock(r: &Value) -> Result<BuildLock, String> {
+pub fn build_lock(r: &Value) -> Result<BuildLock, Error> {
     match &r["build_lock"] {
         Value::Null => Ok(BuildLock::NoneHeld),
-        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(format!("build_lock: {e}"))),
+        v => made(v, "build_lock"),
     }
 }
 
@@ -288,11 +286,8 @@ pub fn sessions(r: &Value) -> Sessions {
 }
 
 /// The Log card's lines (reader/loglines.rs): an error when they were not made
-pub fn log(r: &Value) -> Result<Vec<String>, String> {
-    match &r["log"] {
-        Value::Null => Err("not read".into()),
-        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(format!("log: {e}"))),
-    }
+pub fn log(r: &Value) -> Result<Vec<String>, Error> {
+    made(&r["log"], "log")
 }
 
 /// A runner's session, when one runs: the one whose lane is the runner's (the features runner's has none, and is no job)

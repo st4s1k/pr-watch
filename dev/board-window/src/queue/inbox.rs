@@ -6,6 +6,7 @@ use super::edits::slug;
 use super::pair::{delete_pair, rel_of};
 use super::text::{no_dots, title_of_text};
 use super::Queue;
+use crate::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -76,8 +77,8 @@ impl Queue {
     /// The lane's inbox written to its queue folder as pairs, its used files moved to <inbox>/done/; how many pairs. An item whose
     /// title is in the folder already is not written twice. When one is refused the pairs written are taken back, the files stay, and
     /// why not
-    pub fn take_inbox(&self, lane: &str) -> Result<usize, String> {
-        let noun = noun(lane).ok_or_else(|| format!("inbox-take: no inbox for {lane}"))?;
+    pub fn take_inbox(&self, lane: &str) -> Result<usize, Error> {
+        let noun = noun(lane).ok_or_else(|| Error::Refused(format!("inbox-take: no inbox for {lane}")))?;
         let have: Vec<String> = self.items_in("queued", lane).iter().map(|f| no_dots(&f.title)).collect();
         let planned: Vec<String> = self.inbox_texts(lane).into_iter().filter(|t| !have.contains(&no_dots(&title_of_text(t)))).collect();
         let written: Vec<String> = planned.iter().filter_map(|t| self.add(lane, &slug(&title_of_text(t)), t).ok()).collect();
@@ -89,7 +90,7 @@ impl Queue {
                 let _ = fs::remove_file(self.root.join(format!("items/{id}.md")));
             }
             self.say(&format!("inbox of {noun}: the counts differ: nothing taken"));
-            return Err(format!("inbox-take: {} items planned, the folder did not match: nothing taken", planned.len()));
+            return Err(Error::Failed(format!("inbox-take: {} items planned, the folder did not match: nothing taken", planned.len())));
         }
         let dir = self.inbox_of(lane);
         let files = inbox_files(&dir);

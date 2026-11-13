@@ -151,7 +151,7 @@ impl TestsWorld for Real {
         held
     }
 
-    fn mac_waits(&mut self) -> Result<Vec<MacWait>, String> {
+    fn mac_waits(&mut self) -> Result<Vec<MacWait>, Error> {
         self.ship.mac_waits()
     }
 

@@ -4,6 +4,7 @@
 use super::world::Real;
 use super::{short, Held, World};
 use crate::cmds::queuedir;
+use crate::Error;
 use std::path::Path;
 
 const USAGE: &str = "usage: prw-dev run park <sha|-> <why> [title] [app|bugs|tests|tools]";
@@ -85,10 +86,10 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
 }
 
 /// A Park press of the devboard, in the window's own process: what it said, as the error when nothing was parked
-pub fn press(tools: &Path, args: &[String]) -> Result<String, String> {
+pub fn press(tools: &Path, args: &[String]) -> Result<String, Error> {
     match run(tools, args, false) {
         Some((true, said)) => Ok(said.trim().to_string()),
-        Some((false, said)) => Err(said.trim().to_string()),
-        None => Err(USAGE.to_string()),
+        Some((false, said)) => Err(Error::Failed(said.trim().to_string())),
+        None => Err(Error::Usage(USAGE.to_string())),
     }
 }

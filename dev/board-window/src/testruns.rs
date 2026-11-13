@@ -7,7 +7,7 @@ use crate::parts::{grid, row};
 use crate::read::tests_job;
 use crate::reader::testsjob::{JobState, Outcome, TestsJob};
 use crate::theme::{semibold, Tone, BODY, RED, TEXT, TEXT3};
-use crate::Board;
+use crate::{Board, Error};
 use eframe::egui::{RichText, Ui};
 
 pub fn test_runs(ui: &mut Ui, b: &mut Board) {
@@ -22,10 +22,10 @@ pub fn test_runs(ui: &mut Ui, b: &mut Board) {
 }
 
 /// The Test runs part's rows: its last run and the SonarQube note; why it cannot be read, in red
-fn tests_rows(ui: &mut Ui, job: &Result<TestsJob, String>) {
+fn tests_rows(ui: &mut Ui, job: &Result<TestsJob, Error>) {
     grid(ui, "testfix tests job", 2, |ui| match job {
         Err(why) => row(ui, "Last run", |ui| {
-            ui.label(RichText::new(why).color(RED));
+            ui.label(RichText::new(why.to_string()).color(RED));
         }),
         Ok(job) => {
             row(ui, "Last run", |ui| last_run(ui, job));

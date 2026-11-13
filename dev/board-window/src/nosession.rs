@@ -6,7 +6,7 @@ use crate::reader::flight::InFlight;
 use crate::reader::runner::Runner;
 use crate::reader::shipping::StageState;
 use crate::run::Cmd;
-use crate::Board;
+use crate::{Board, Error};
 use eframe::egui::Ui;
 use serde_json::Value;
 
@@ -23,7 +23,7 @@ pub fn action_why(ui: &mut Ui, b: &mut Board, icon: Icon, words: &str, owner: &s
 }
 
 /// Why a lane's Session is greyed: none while a session of the lane runs; else the ps error, or the step that runs none
-pub fn flight_why(r: &Value, lane: &str, flight: &Result<InFlight, String>) -> Option<String> {
+pub fn flight_why(r: &Value, lane: &str, flight: &Result<InFlight, Error>) -> Option<String> {
     if let Some(s) = read::runner_session(r, lane) {
         return crate::sessionview::no_steps(&s); // an Antigravity one shows nothing
     }
@@ -39,9 +39,9 @@ pub fn flight_why(r: &Value, lane: &str, flight: &Result<InFlight, String>) -> O
 }
 
 /// Why a runner row's Session is greyed: the runner's own error, nothing building, or what its lane's flight says
-pub fn row_why(r: &Value, lane: &str, runner: &Result<Runner, String>, building: bool) -> Option<String> {
+pub fn row_why(r: &Value, lane: &str, runner: &Result<Runner, Error>, building: bool) -> Option<String> {
     if let Err(e) = runner {
-        return Some(e.clone());
+        return Some(e.to_string());
     }
     if !building {
         return Some("Nothing builds, so no session runs to open.".into());

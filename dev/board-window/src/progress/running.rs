@@ -164,7 +164,7 @@ fn unknown(what: &str, why: &str) -> Vec<String> {
 fn build(r: &Value, ex: &Extra, by_you: bool) -> Vec<String> {
     let runner = match read::runner(r, "queue") {
         Ok(runner) => runner,
-        Err(why) => return unknown("the feature runner", &why),
+        Err(why) => return unknown("the feature runner", &why.to_string()),
     };
     let queue = read::queue(r, "queue");
     let now = doing(runner.building.as_ref(), expected(&queue.rows), flight_of(r, "queue").as_ref(), ex.waiting_for("queue"));
@@ -206,7 +206,7 @@ fn build(r: &Value, ex: &Extra, by_you: bool) -> Vec<String> {
 fn tools(r: &Value, ex: &Extra, by_you: bool) -> Vec<String> {
     let runner = match read::runner(r, "tools") {
         Ok(runner) => runner,
-        Err(why) => return unknown("the tools runner", &why),
+        Err(why) => return unknown("the tools runner", &why.to_string()),
     };
     let mut now = vec![];
     let mut more = vec![];
@@ -232,7 +232,7 @@ fn tools(r: &Value, ex: &Extra, by_you: bool) -> Vec<String> {
 fn bugs(r: &Value, ex: &Extra, key: &str, noun: &str, by_you: bool) -> Vec<String> {
     let runner: Runner = match read::runner(r, key) {
         Ok(runner) => runner,
-        Err(why) => return unknown(&format!("the {noun} runner"), &why),
+        Err(why) => return unknown(&format!("the {noun} runner"), &why.to_string()),
     };
     let queue = read::queue(r, key);
     let now = doing(runner.building.as_ref(), expected(&queue.rows), flight_of(r, key).as_ref(), ex.waiting_for(key));
@@ -250,7 +250,7 @@ fn bugs(r: &Value, ex: &Extra, key: &str, noun: &str, by_you: bool) -> Vec<Strin
 fn came_back(r: &Value) -> Vec<String> {
     let errors = match read::errors(r) {
         Ok(errors) => errors,
-        Err(why) => return unknown("errors", &why),
+        Err(why) => return unknown("errors", &why.to_string()),
     };
     let n = errors.counts.came_back;
     let last = errors.rows.iter().filter_map(|e| e.outcome.as_ref()).find(|o| matches!(o.kind, Ok(Kind::Back)));
@@ -274,7 +274,7 @@ pub fn running(r: &Value, ex: &Extra) -> Vec<String> {
     let by_you = holds.stop.is_some();
     let tests = match read::tests_job(r) {
         Ok(job) => tests_words(&job),
-        Err(why) => unknown("tests job", &why),
+        Err(why) => unknown("tests job", &why.to_string()),
     };
     let mut paused = holds.pause.as_ref().map_or(vec![], pause);
     paused.extend(own_pauses(&holds));

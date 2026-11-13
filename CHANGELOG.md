@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The ticket's work is code of its own types
+
+- **Changed** Nothing changes for you, only the code. Starting, stopping, resuming and telling a ticket's session are
+  now methods of `Ticket` (`ticketwork.rs`). Where a ticket works is `Work` (`work.rs`). A story with its subtasks is
+  `Family` (`family.rs`). Loose functions in `prw-tickets` fall from 261 to 237.
+
 ## v1.374.29 · 2026-11-13
 
 ### A claim of a ticket moves its PRs' cards out of Fixing

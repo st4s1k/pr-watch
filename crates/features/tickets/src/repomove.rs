@@ -5,7 +5,8 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_sessions::{end, launch, record};
 
-use crate::work::{checkout, keep_work, last_session, Work};
+use crate::ticket::Ticket;
+use crate::work::Work;
 
 /// How a moved session starts again: by this process, or by a helper that outlives the session that called us (the
 /// session cannot end its own host and go on).
@@ -52,17 +53,15 @@ pub fn move_repo(
     how: &Restart,
 ) -> Result<String, String> {
     crate::words::move_check(state_dir, conn, key, name)?;
-    let session =
-        last_session(conn, key).ok_or_else(|| format!("no session of PR Watch works on {key}"))?;
-    let folder = checkout(state_dir, name, key)?.unwrap_or_default();
-    keep_work(
-        conn,
-        key,
-        &Work {
-            repo: name.into(),
-            folder: folder.clone(),
-        },
-    )?;
+    let session = Ticket::of(conn, key)
+        .last_session(conn)
+        .ok_or_else(|| format!("no session of PR Watch works on {key}"))?;
+    let folder = Work::checkout(state_dir, name, key)?.unwrap_or_default();
+    Work {
+        repo: name.into(),
+        folder: folder.clone(),
+    }
+    .keep(conn, key)?;
     record::retarget(conn, &session.id, session.kind, &folder)?;
     let line = crate::words::moved_line(name);
     restart(

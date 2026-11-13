@@ -14,7 +14,8 @@ use prw_sessions::record;
 use serde_json::{json, Value};
 
 use crate::ticket::Ticket;
-use crate::{claims, mine, read, work};
+use crate::work::Work;
+use crate::{claims, mine, read};
 
 const BY: &str = "Start in my session";
 const PRESS: &str = "mine";
@@ -77,11 +78,11 @@ pub fn start(
     if let Some(why) = refusal(conn, key, story) {
         return Err(why);
     }
-    let kept_repo = work::work_of(conn, story.unwrap_or(key)).map(|one| one.repo);
+    let kept_repo = Work::of(conn, story.unwrap_or(key)).map(|one| one.repo);
     let settings = state_dir.settings();
     let named = kept_repo
         .filter(|repo| settings.repo(repo).is_some())
-        .unwrap_or_else(|| work::pick_repo(state_dir, conn, row));
+        .unwrap_or_else(|| Work::pick_repo(state_dir, conn, row));
     let repo = settings.repo(&named).ok_or_else(|| {
         format!("{key}: PR Watch cannot tell which repo it belongs to: Start asks, or name it in the ticket")
     })?;

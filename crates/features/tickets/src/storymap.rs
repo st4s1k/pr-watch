@@ -5,7 +5,7 @@ use prw_core::store::Connection;
 use serde_json::{json, Value};
 
 use crate::ticket::Ticket;
-use crate::{read, step, storywork};
+use crate::{family, read, step};
 
 const NOT_STARTED: &str = "not started";
 /// The state a subtask Jira closed shows without a step, as a delivered one does (ticket-states.md, row 12).
@@ -18,7 +18,7 @@ pub fn of(conn: &Connection, key: &str) -> Option<Value> {
     let rows = read::all(&data);
     let head = rows.iter().find(|row| row["key"] == key)?;
     let table = step::table();
-    let subtasks: Vec<(bool, Value)> = storywork::families(&rows)
+    let subtasks: Vec<(bool, Value)> = family::all(&rows)
         .remove(key)?
         .iter()
         .map(|sub| {

@@ -8,7 +8,8 @@ use prw_core::store::Connection;
 use prw_core::story::{Decision, Story};
 use serde_json::{json, Value};
 
-use crate::{read, words, work};
+use crate::ticket::Ticket;
+use crate::{read, words};
 
 /// The longest answer or agreement, in characters: a pasted thread fits.
 pub(crate) const LONGEST: usize = 20000;
@@ -130,7 +131,8 @@ pub fn answer(
     // an architect's answer to a review's "against" settles the decision the review found the architecture against
     let settles = one["decision"].as_str().map(String::from);
     one["answer"] = json!({"text": text, "link": link, "at": clock::stamp(now)});
-    let sent = work::tell(state_dir, conn, key, &told)
+    let sent = Ticket::of(conn, key)
+        .tell(state_dir, conn, &told)
         .map_err(|why| format!("No session of PR Watch's took your answer: {why}"))?;
     words::keep_questions(conn, key, &all)?;
     let from = format!("{key}/{id}");

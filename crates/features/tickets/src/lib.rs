@@ -21,6 +21,7 @@ mod draft;
 mod drafts;
 mod ended;
 pub mod event;
+mod family;
 mod finish;
 mod firstpr;
 mod flow;
@@ -62,10 +63,10 @@ mod step;
 mod storyline;
 mod storymap;
 mod storystart;
-mod storywork;
 mod strays;
 mod testing;
 pub mod ticket;
+mod ticketwork;
 mod triage;
 mod unsent;
 mod view;
@@ -117,7 +118,7 @@ pub use words::{
     ask, asked as open_question, decided, question, step as say_step, ticket_needed,
     ticket_needed_done, unask,
 };
-pub use work::resume;
+use work::Work;
 
 /// Build it: one move by you with the page's version, then the plan session's conversation goes on as the build.
 pub fn build_it(
@@ -133,13 +134,10 @@ pub fn build_it(
     if !ok {
         return Err(line);
     }
-    if let (Some(base), Some(here)) = (
-        firstpr::base_named(state_dir, key),
-        work::work_of(conn, key),
-    ) {
+    if let (Some(base), Some(here)) = (firstpr::base_named(state_dir, key), Work::of(conn, key)) {
         here.on_base(&base, key);
     }
-    work::build_session(state_dir, conn, key)
+    Ticket::of(conn, key).build_session(state_dir, conn)
 }
 
 pub fn register(registry: &mut Registry) {

@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 
 use crate::order::{self, Needs, Steps, ENDED};
 use crate::ticket::Ticket;
-use crate::{autofix, button, prs, read, waiting, work};
+use crate::{autofix, button, prs, read, waiting};
 
 /// The steps a session works in: Stop ends them.
 const RUNNING: [&str; 4] = ["read", "plan", "build", "test"];
@@ -54,7 +54,7 @@ pub fn start(
     let data = read::kept(conn);
     let rows = read::all(&data);
     if !rows.iter().any(|row| row["parent"]["key"] == key) {
-        let said = work::start(state_dir, reg, conn, key, version, now)?;
+        let said = Ticket::of(conn, key).start(state_dir, reg, conn, version, now)?;
         autofix::start_choice(conn, state_dir, key, full)?;
         return Ok(said);
     }
@@ -64,7 +64,8 @@ pub fn start(
     let Some(first) = open.first() else {
         return Err(format!("{key}: no subtask of yours is open"));
     };
-    let said = work::start_by(state_dir, reg, conn, (first, Who::You), &Value::Null, now)?;
+    let said =
+        Ticket::of(conn, first).start_by(state_dir, reg, conn, &Value::Null, Who::You, now)?;
     autofix::start_choice(conn, state_dir, first, full)?;
     for later in open.iter().skip(1).filter(|one| !steps.contains_key(**one)) {
         Ticket::of(conn, later).wait((conn, reg), now);
@@ -86,13 +87,13 @@ pub fn stop(
     let rows = read::all(&data);
     let turns = order::turns(&rows, &order::needs(conn, &rows), key);
     if turns.is_empty() {
-        return work::stop(state_dir, reg, conn, key, version, now);
+        return Ticket::of(conn, key).stop(state_dir, reg, conn, version, now);
     }
     let mut stopped = 0;
     for sub in turns {
         let ticket = Ticket::of(conn, sub);
         if RUNNING.contains(&ticket.id()) {
-            work::stop(state_dir, reg, conn, sub, &Value::Null, now)?;
+            ticket.stop(state_dir, reg, conn, &Value::Null, now)?;
         } else if ticket.id() == "waits" {
             ticket.forget(conn)?;
         } else {

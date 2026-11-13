@@ -16,7 +16,7 @@ use crate::event::StepEvent;
 use crate::prs::{self, Pr};
 use crate::step::Step;
 use crate::ticket::Ticket;
-use crate::{claims, order, read, work};
+use crate::{claims, order, read};
 
 pub const TABLE: &str = "step";
 const BY: Who = Who::Check;
@@ -31,7 +31,7 @@ pub struct Facts<'a> {
     pub blocker: Option<&'a str>,
     /// You claimed the ticket or its story: PR Watch takes it on again only when you let go.
     pub claimed: bool,
-    /// What shows that someone, not PR Watch, is on the ticket (`work::found`); read only where it decides.
+    /// What shows that someone, not PR Watch, is on the ticket (`Ticket::found`); read only where it decides.
     pub on_it: Option<String>,
 }
 
@@ -101,7 +101,7 @@ fn pass(
         };
         let free = step == Step::NotYours || (step == Step::Waits && facts.blocker.is_none());
         if free && facts.mine && !facts.claimed && !facts.done {
-            match work::found(state_dir, conn, key, true) {
+            match ticket.found(state_dir, conn, true) {
                 Ok(found) => facts.on_it = found,
                 Err(why) => {
                     lines.push(format!("{key}: stays where it is: {why}"));
@@ -123,7 +123,8 @@ fn pass(
                 match to.as_str() {
                     "finishing" => lines.extend(crate::finish::tell(conn, state_dir, key)),
                     "plan" => lines.push(
-                        work::begin_plan(state_dir, conn, row)
+                        ticket
+                            .begin_plan(state_dir, conn, row)
                             .unwrap_or_else(|why| format!("{key}: its plan did not start: {why}")),
                     ),
                     _ => {}

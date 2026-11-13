@@ -2,7 +2,9 @@
 //! a teammate's open one that names it.
 use std::collections::HashMap;
 
+use prw_core::github::Github;
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{door, keep};
 use prw_pr::engine::PR;
@@ -26,6 +28,22 @@ impl Pr {
     /// `<repo>#<number>`, the key the PR's state is kept under.
     pub fn key(&self) -> String {
         PrKey::new(&self.repo, self.number.parse().unwrap_or(0)).to_string()
+    }
+
+    /// True when the PR changed a file that is not documentation; gh failing says no.
+    pub fn changes_code(&self, state_dir: &StateDir) -> bool {
+        let (Some(watched), Ok(github), Ok(number)) = (
+            state_dir.settings().repo(&self.repo),
+            Github::find(),
+            self.number.parse::<u64>(),
+        ) else {
+            return false;
+        };
+        github.pr(&watched, number).files().is_ok_and(|files| {
+            files.iter().any(|file| {
+                !(file.ends_with(".md") || file.starts_with("docs/") || file.ends_with(".txt"))
+            })
+        })
     }
 }
 

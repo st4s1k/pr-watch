@@ -146,6 +146,17 @@ fn the_feature_runner_counts_the_bugs_on_origin_for_the_board() {
 }
 
 #[test]
+fn a_bug_that_needs_an_app_item_does_not_hold_the_feature_runner() {
+    let (w, mut real) = made("bugs-need-app", "");
+    put(&w.q, "queued", "app", "feat", "Feat.", json!({}), true);
+    put(&w.q, "queued", "bugs", "bug-a", "Bug A.", json!({"needs": ["feat"]}), true);
+    assert_eq!(real.bugs_queued(), 0);
+    let (w, mut real) = made("bugs-no-need", "");
+    put(&w.q, "queued", "bugs", "bug-a", "Bug A.", json!({}), true);
+    assert_eq!(real.bugs_queued(), 1);
+}
+
+#[test]
 fn the_loops_own_queue_moves_are_the_runners() {
     let (w, mut real) = made("runner-moves", "refactor");
     put(&w.q, "queued", "refactor", "old-one", "Old one.", json!({}), true);

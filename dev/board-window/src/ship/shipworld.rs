@@ -10,6 +10,7 @@ use super::{freeze, leftovers, mark, short, Commit, SessionEnd, ShipWorld, World
 use crate::cmds::{targetsweep, testsweep};
 use crate::control::stopworld::keep_work;
 use crate::queue::text::slug_of;
+use crate::queue::BRANCH;
 use crate::reader::items::same_title;
 use crate::session::world::filled;
 use crate::testsjob::bugs::queue_flakes;
@@ -31,6 +32,15 @@ pub(crate) fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("{name}.{}.{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
     let _ = fs::create_dir_all(&dir);
     dir
+}
+
+/// The lane and needs of the item `id` that is not done, from the queue branch's file list `paths`; none for a done or unknown one
+fn not_done_item(w: &Real, paths: &str, id: &str) -> Option<(String, Vec<String>)> {
+    let file = format!("{id}.json");
+    let rel = paths.lines().find(|p| !p.starts_with("done/") && !p.starts_with("items/") && p.rsplit('/').next() == Some(file.as_str()))?;
+    let json: Value = serde_json::from_str(&w.out(&["show", &format!("origin/{BRANCH}:{rel}")])).ok()?;
+    let needs = json["needs"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
+    Some((json["lane"].as_str()?.to_string(), needs))
 }
 
 /// The child's end when it came within `limit`; none: it still runs
@@ -209,7 +219,15 @@ impl ShipWorld for Real {
         if std::env::var("VIP").is_ok_and(|vip| vip == "1") {
             return 0;
         }
-        freeze::left(self, "bugs").map_or(0, |left| left.len())
+        let Some(left) = freeze::left(self, "bugs") else { return 0 };
+        let paths = self.out(&["ls-tree", "-r", "--name-only", &format!("origin/{BRANCH}")]);
+        let mut look = |id: &str| not_done_item(self, &paths, id);
+        let mut count = 0;
+        for id in left {
+            let needs = look(&id).map(|(_, needs)| needs).unwrap_or_default();
+            count += usize::from(!freeze::needs_app_item(&needs, &mut look)); // a bug that waits for an app item does not hold the runner
+        }
+        count
     }
 
     /// The session runs in the built program (`prw-dev run session fix <clone> <end file> <prompt> ...`, session/cmd.rs), a process

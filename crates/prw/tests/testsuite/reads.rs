@@ -1,0 +1,273 @@
+mod read_pr_head {
+    //! `prw read pr` for a review: a file that exists only on the PR's head is read at that head (PR Watch fetches it), and
+    //! a diff longer than a page says where it was cut and how to read the rest.
+    use crate::common;
+
+    use common::chatworld::{jira_with_create, story};
+    use common::ghworld::answer;
+    use common::gitworld::git;
+    use common::ticketworld::world_of;
+    use serde_json::json;
+
+    const PAGE: usize = 400;
+
+    #[test]
+    fn a_file_only_on_the_pr_head_is_read_there_and_a_long_diff_is_paged_with_its_next_word() {
+        let jira = jira_with_create(&[story("API-5121", "Add the void flag to orders")]);
+        let w = world_of(&jira, &[("acme/orders", "orders")]);
+        let remote = common::gitworld::remote(&w.s);
+        // GitHub keeps every PR's head at refs/pull/<n>/head, merged or not; b.txt is on the PR only
+        git(
+            &w.s,
+            &remote.teammate,
+            &["push", "-q", "origin", "HEAD:refs/pull/190/head"],
+        );
+        let diff: String = (1..=728).map(|n| format!("+line {n}\n")).collect();
+        w.s.world(
+        &json!({"answers": [
+            answer(&["pr", "diff", "190"], &[], diff),
+            answer(&["pr", "view", "190"], &[], json!({"title": "t", "state": "OPEN", "author": {"login": "ann"},
+                "headRefName": "feature/x", "baseRefName": "main", "body": "", "files": [],
+                "comments": [], "reviews": [], "statusCheckRollup": []}).to_string()),
+            answer(&["api", "repos/acme/orders/pulls/190/comments"], &[], "[]".into()),
+        ]})
+        .to_string(),
+    );
+
+        // main has no b.txt; the PR's head has it
+        let on_main = w.s.prw(&["read", "code", "orders", "show", "b.txt"]);
+        assert_ne!(on_main.code, 0, "{}", on_main.out);
+        let file = w.s.prw(&["read", "pr", "orders", "190", "file", "b.txt"]);
+        assert_eq!(file.code, 0, "{}", file.err);
+        assert_eq!(file.out, "the thing\n");
+        assert_eq!(
+            w.s.prw(&["read", "pr", "orders", "190", "file", "../x"])
+                .code,
+            2
+        );
+        assert_eq!(
+            w.s.prw(&["read", "pr", "orders", "190", "file", "nothing.txt"])
+                .code,
+            2
+        );
+
+        // the PR read says how much was cut and the word for the rest
+        let pr = w.s.prw(&["read", "pr", "orders", "190"]);
+        assert_eq!(pr.code, 0, "{}", pr.err);
+        assert!(
+            pr.out.contains(&format!(
+                "cut at {PAGE} of 728 lines; read the rest with `prw read pr orders 190 diff {}`",
+                PAGE + 1
+            )),
+            "{}",
+            pr.out
+        );
+        // the next page goes on from line 401 to the end and says it is the end
+        let second = w.s.prw(&["read", "pr", "orders", "190", "diff", "401"]);
+        assert_eq!(second.code, 0, "{}", second.err);
+        assert!(second.out.starts_with("+line 401\n"), "{}", second.out);
+        assert!(second.out.contains("+line 728\n"), "{}", second.out);
+        assert!(
+            second.out.contains("end of the diff (728 lines)"),
+            "{}",
+            second.out
+        );
+        // a start past the end or not a number is refused
+        assert_eq!(
+            w.s.prw(&["read", "pr", "orders", "190", "diff", "801"])
+                .code,
+            2
+        );
+        assert_eq!(
+            w.s.prw(&["read", "pr", "orders", "190", "diff", "x"]).code,
+            2
+        );
+    }
+
+    #[test]
+    fn a_recheck_reads_only_what_changed_between_the_last_reviewed_head_and_the_new_one() {
+        let jira = jira_with_create(&[story("API-5121", "Add the void flag to orders")]);
+        let w = world_of(&jira, &[("acme/orders", "orders")]);
+        let remote = common::gitworld::remote(&w.s);
+        let old = git(&w.s, &remote.teammate, &["rev-parse", "HEAD"]);
+        std::fs::write(
+            remote.teammate.join("later.txt"),
+            "pushed after the review\n",
+        )
+        .unwrap();
+        git(&w.s, &remote.teammate, &["add", "later.txt"]);
+        git(&w.s, &remote.teammate, &["commit", "-q", "-m", "later"]);
+        let new = git(&w.s, &remote.teammate, &["rev-parse", "HEAD"]);
+        git(
+            &w.s,
+            &remote.teammate,
+            &["push", "-q", "origin", "HEAD:refs/pull/190/head"],
+        );
+
+        let range =
+            w.s.prw(&["read", "pr", "orders", "190", "range", &old, &new]);
+        assert_eq!(range.code, 0, "{}", range.err);
+        assert!(
+            range.out.contains("+pushed after the review"),
+            "{}",
+            range.out
+        );
+        assert!(
+            !range.out.contains("the thing"),
+            "only the new commit: {}",
+            range.out
+        );
+        let bad =
+            w.s.prw(&["read", "pr", "orders", "190", "range", "--output=x", &new]);
+        assert_eq!(bad.code, 2, "{}", bad.out);
+    }
+}
+
+mod read_repo_name {
+    //! A session reads the full name of every watched repo, in the form `gh -R` takes: the first line of `prw read log`
+    //! and of `prw read code`. A review of one repo guessed another's name and read the wrong repo (2026-11-11). The
+    //! guard's refusal of a `gh` read names that word to the kinds that hold it.
+    use crate::common;
+
+    use common::gitworld::remote;
+    use common::guardworld::{bash, limits, refused, world};
+    use common::PRW;
+    use serde_json::json;
+    use testkit::Sandbox;
+
+    /// A sandbox watching orders and ledger on `host`; both clone from the one temp remote.
+    fn watching(host: &str) -> Sandbox {
+        let s = Sandbox::new(PRW);
+        let repos = json!([{"repo": "acme/orders", "name": "orders"}, {"repo": "acme/ledger", "name": "ledger"}]);
+        s.config(&json!({"me": "me", "github_host": host, "repos": repos}).to_string());
+        let remote = remote(&s);
+        let gitconfig = s.home().join(".gitconfig");
+        let mut text = std::fs::read_to_string(&gitconfig).unwrap();
+        text.push_str(&format!(
+            "[url \"{}\"]\n\tinsteadOf = https://{host}/acme/ledger.git\n",
+            remote.dir.display()
+        ));
+        std::fs::write(&gitconfig, text).unwrap();
+        s.world(&json!({"answers": []}).to_string());
+        s
+    }
+
+    fn first_line(s: &Sandbox, words: &[&str]) -> String {
+        let run = s.prw(words);
+        assert_eq!(run.code, 0, "{}", run.err);
+        run.out.lines().next().unwrap_or_default().to_string()
+    }
+
+    #[test]
+    fn the_log_and_the_search_of_another_watched_repo_start_with_its_full_name() {
+        let s = watching("github.com");
+        assert_eq!(
+            first_line(&s, &["read", "log", "ledger"]),
+            "gh -R acme/ledger"
+        );
+        assert_eq!(
+            first_line(&s, &["read", "code", "ledger", "one"]),
+            "gh -R acme/ledger"
+        );
+        assert_eq!(
+            first_line(&s, &["read", "code", "ledger", "no-such-text"]),
+            "gh -R acme/ledger"
+        );
+    }
+
+    #[test]
+    fn on_an_enterprise_host_the_full_name_starts_with_the_host() {
+        let s = watching("ghe.test");
+        assert_eq!(
+            first_line(&s, &["read", "log", "ledger"]),
+            "gh -R ghe.test/acme/ledger"
+        );
+    }
+
+    /// Passed before the fix too: `read` already refused an unlisted repo with the watched names.
+    #[test]
+    fn a_repo_settings_do_not_list_is_a_usage_error_naming_the_watched_repos() {
+        let s = watching("github.com");
+        let run = s.prw(&["read", "log", "billing"]);
+        assert_eq!(run.code, 2, "{}", run.out);
+        assert!(
+            run.err
+                .contains("billing is not one of your repos: orders, ledger"),
+            "{}",
+            run.err
+        );
+    }
+
+    #[test]
+    fn a_refused_gh_read_names_the_word_that_prints_a_repos_full_name_to_the_kinds_that_hold_it() {
+        let (s, folder) = world();
+        let said = |kind: &str| {
+            bash(
+                &s,
+                &limits(kind, &folder, &[]),
+                &folder,
+                "gh search repos x",
+            )
+        };
+        for kind in ["review", "chat"] {
+            let run = said(kind);
+            assert!(refused(&run), "{kind}: {}", run.err);
+            assert!(
+                run.err.contains("`prw read log <repo>`"),
+                "{kind}: {}",
+                run.err
+            );
+        }
+        let fix = said("fix");
+        assert!(refused(&fix), "{}", fix.err);
+        assert!(!fix.err.contains("prw read log"), "{}", fix.err);
+    }
+}
+
+mod read_usage {
+    //! `prw read` with wrong arguments answers a usage line of the reads the calling session's kind may run: a review
+    //! session never sees `list`, a read only a chat may run (the guard refused it: "prw read takes refs, code, pr, prs,
+    //! log"). `prw` runs as a program; the session is a row of the database.
+    use crate::common;
+
+    use common::PRW;
+    use testkit::Sandbox;
+
+    /// The usage line `prw read pr` (a wrong call) answers the session `id` of `kind`.
+    fn usage(s: &Sandbox, id: &str, kind: &str) -> String {
+        // the first command makes the database
+        let run = s.prw(&["state", "list", "pr", "--json"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+         VALUES (?1, ?2, '', '', '', '', '', 1, 'live')",
+            [id, kind],
+        )
+        .unwrap();
+        let run = s.prw_with(&[("PR_WATCH_BACKGROUND", id)], "", &["read", "pr"]);
+        assert_ne!(run.code, 0, "{}", run.out);
+        run.err
+    }
+
+    #[test]
+    fn a_review_session_s_read_usage_names_only_its_own_reads() {
+        let s = Sandbox::new(PRW);
+        let line = usage(&s, "orders-190-review", "review");
+        for read in ["refs", "code <repo>", "pr <repo>", "prs", "log <repo>"] {
+            assert!(line.contains(read), "{read} is missing: {line}");
+        }
+        for other in ["list", "<address>", "ticket", "board"] {
+            assert!(!line.contains(other), "{other} is not a review's: {line}");
+        }
+    }
+
+    #[test]
+    fn a_chat_s_read_usage_still_names_the_list() {
+        let s = Sandbox::new(PRW);
+        let line = usage(&s, "c0ffee00", "chat");
+        for read in ["list", "<address>", "ticket <KEY>", "board", "pr <repo>"] {
+            assert!(line.contains(read), "{read} is missing: {line}");
+        }
+    }
+}

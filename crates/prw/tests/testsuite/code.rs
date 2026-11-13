@@ -1,0 +1,2246 @@
+mod app_root {
+    //! `prw` builds its root type, `App`, on every call. Here it does so over a state folder with nothing in it, and the
+    //! check of the empty database does nothing. `prw` runs as a program in the testkit's sandbox.
+    use crate::common;
+
+    use common::PRW;
+    use serde_json::json;
+    use testkit::Sandbox;
+
+    #[test]
+    fn a_check_on_an_empty_state_folder_does_nothing() {
+        let s = Sandbox::new(PRW);
+        std::fs::remove_file(s.state().join("config.json")).unwrap();
+
+        let run = s.prw_at("2026-05-04 10:00", &["check", "--once", "--json"]);
+
+        assert_eq!(run.code, 0, "{}", run.err);
+        let report = run.json();
+        assert_eq!(report["repos"], 0);
+        assert_eq!(report["calls"], 0);
+        assert_eq!(report["prs"], json!([]));
+        assert_eq!(report["failed"], json!([]));
+        assert_eq!(s.gh_calls(), Vec::<Vec<String>>::new());
+        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let moves: i64 = db
+            .query_row("SELECT count(*) FROM moves", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(moves, 0, "a check with no repo moves nothing");
+    }
+}
+
+mod browser_group {
+    //! Every page test module (one that starts headless Chrome) must be in the browser group of
+    //! `.config/nextest.toml`, or it runs without the Chrome cap and the longer time limit and fails under load.
+
+    use std::collections::BTreeSet;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    fn root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    fn page_modules() -> BTreeSet<String> {
+        let dir = root().join("crates/prw/tests/testsuite");
+        fs::read_dir(dir)
+            .expect("testsuite folder reads")
+            .map(|entry| entry.expect("entry reads").path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "rs"))
+            .filter(|path| {
+                fs::read_to_string(path).is_ok_and(|text| text.contains(concat!("browser", "::")))
+            })
+            .map(|path| {
+                path.file_stem()
+                    .expect("file has a name")
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect()
+    }
+
+    fn grouped() -> BTreeSet<String> {
+        let text =
+            fs::read_to_string(root().join(".config/nextest.toml")).expect("nextest.toml reads");
+        let lines: Vec<&str> = text.lines().collect();
+        let at = lines
+            .iter()
+            .position(|line| line.contains("test-group = 'browser'"))
+            .expect("the browser group is set");
+        let filter = lines[at - 1];
+        let start = filter.find("test(/^(").expect("the filter lists modules") + "test(/^(".len();
+        let end = filter.find(")::/)").expect("the filter ends its list");
+        filter[start..end].split('|').map(str::to_string).collect()
+    }
+
+    #[test]
+    fn every_page_test_module_runs_in_the_browser_group() {
+        let (pages, group) = (page_modules(), grouped());
+        let missing: Vec<_> = pages.difference(&group).collect();
+        let extra: Vec<_> = group.difference(&pages).collect();
+        assert!(
+        missing.is_empty() && extra.is_empty(),
+        "page test modules missing from the browser group: {missing:?}; listed but not page tests: {extra:?}; \
+         add it to the browser filter in .config/nextest.toml"
+    );
+    }
+}
+
+mod code_layout {
+    //! The layout counts of the shape ratchet (DECISIONS "The code is types with methods", its Then of 2026-11-13): per
+    //! crate, the source files that declare no type, and the impl blocks that sit outside the file of their type.
+    //! The counts only go down.
+    use super::code_shape::{code, sources};
+    use std::collections::BTreeMap;
+
+    /// Files that list modules only, so they hold no type by their job.
+    const LISTS: [&str; 3] = ["lib.rs", "main.rs", "mod.rs"];
+
+    fn is_ident(byte: u8) -> bool {
+        byte.is_ascii_alphanumeric() || byte == b'_'
+    }
+
+    /// The identifier that starts at `i`.
+    fn ident_at(b: &[u8], i: usize) -> &str {
+        let end = (i..b.len()).find(|k| !is_ident(b[*k])).unwrap_or(b.len());
+        std::str::from_utf8(&b[i..end]).unwrap_or("")
+    }
+
+    fn starts_word(b: &[u8], i: usize, word: &str) -> bool {
+        b[i..].starts_with(word.as_bytes())
+            && (i == 0 || !is_ident(b[i - 1]))
+            && b.get(i + word.len())
+                .is_some_and(|next| next.is_ascii_whitespace())
+    }
+
+    fn skip_space(b: &[u8], mut i: usize) -> usize {
+        while i < b.len() && b[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        i
+    }
+
+    /// The type an impl header names: `impl<T> Trait for Type<T> where ...` gives `Type`.
+    fn impl_target(header: &str) -> &str {
+        let mut rest = header
+            .trim_start()
+            .strip_prefix("impl")
+            .unwrap_or("")
+            .trim_start();
+        if rest.starts_with('<') {
+            let mut depth = 0;
+            for (at, byte) in rest.bytes().enumerate() {
+                match byte {
+                    b'<' => depth += 1,
+                    b'>' if at > 0 && rest.as_bytes()[at - 1] != b'-' => depth -= 1,
+                    _ => {}
+                }
+                if depth == 0 {
+                    rest = rest[at + 1..].trim_start();
+                    break;
+                }
+            }
+        }
+        let target = rest
+            .find(" for ")
+            .map_or(rest, |at| rest[at + 5..].trim_start());
+        let target = target.trim_start_matches('&').trim_start();
+        let target = target.strip_prefix("dyn ").unwrap_or(target);
+        let path = target.split(['<', ' ', '\n', '{']).next().unwrap_or("");
+        path.rsplit("::").next().unwrap_or("")
+    }
+
+    /// What one file declares: the types it defines and the impl blocks it holds (target, line).
+    #[derive(Default)]
+    pub(crate) struct Declared {
+        pub types: Vec<String>,
+        pub impls: Vec<(String, usize)>,
+        /// The file holds nothing but `use`, `mod` and attributes.
+        pub thin: bool,
+        /// The file holds a test module in its own text, not a `mod tests;` line.
+        pub inline_tests: bool,
+    }
+
+    /// Whether the raw text has a test module in its own text: a `#[cfg(...test...)]` attribute, then a `mod name {` at
+    /// column 0 (`pub` allowed). A `mod tests;` line, and a module that is no test, do not count.
+    fn has_inline_tests(text: &str) -> bool {
+        let mut after_test_cfg = false;
+        for line in text.lines() {
+            if line.starts_with("#[cfg(") && line.contains("test") {
+                after_test_cfg = true;
+            } else if !line.starts_with("#[") {
+                let item = line.strip_prefix("pub").map_or(line, |rest| {
+                    let rest = rest.trim_start();
+                    rest.strip_prefix('(')
+                        .and_then(|inner| inner.split_once(')'))
+                        .map_or(rest, |(_, after)| after.trim_start())
+                });
+                if after_test_cfg && item.starts_with("mod ") && line.trim_end().ends_with('{') {
+                    return true;
+                }
+                after_test_cfg = false;
+            }
+        }
+        false
+    }
+
+    /// The types and impl blocks at module level of one file's text.
+    pub(crate) fn declared(text: &str) -> Declared {
+        let code = &code(text);
+        let b = code.as_bytes();
+        let (mut found, mut depth, mut line) = (Declared::default(), 0usize, 1);
+        for i in 0..b.len() {
+            match b[i] {
+                b'\n' => line += 1,
+                b'{' => depth += 1,
+                b'}' => depth = depth.saturating_sub(1),
+                _ if depth == 0 => {
+                    for word in ["struct", "enum", "union", "trait"] {
+                        if starts_word(b, i, word) {
+                            let name = ident_at(b, skip_space(b, i + word.len()));
+                            if !name.is_empty() {
+                                found.types.push(name.to_string());
+                            }
+                        }
+                    }
+                    for word in ["states!(", "events!("] {
+                        if b[i..].starts_with(word.as_bytes()) && (i == 0 || !is_ident(b[i - 1])) {
+                            let name = ident_at(b, skip_space(b, i + word.len()));
+                            if !name.is_empty() {
+                                found.types.push(name.to_string());
+                            }
+                        }
+                    }
+                    if starts_impl(b, i) {
+                        let end = (i..b.len()).find(|k| b[*k] == b'{').unwrap_or(b.len());
+                        let target = impl_target(&code[i..end]);
+                        if !target.is_empty() {
+                            found.impls.push((target.to_string(), line));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        found.thin = is_thin(code);
+        found.inline_tests = has_inline_tests(text);
+        found
+    }
+
+    /// Whether the blanked code is only `use` and `mod` items and attributes: a `lib.rs` of that is its module list.
+    fn is_thin(code: &str) -> bool {
+        let b = code.as_bytes();
+        let (mut bare, mut i) = (Vec::new(), 0);
+        while i < b.len() {
+            let bracket = skip_space(b, i + 1 + usize::from(b.get(i + 1) == Some(&b'!')));
+            if b[i] == b'#' && b.get(bracket) == Some(&b'[') {
+                i = bracket;
+                let mut depth = 0;
+                while i < b.len() {
+                    match b[i] {
+                        b'[' => depth += 1,
+                        b']' => depth -= 1,
+                        _ => {}
+                    }
+                    i += 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                continue;
+            }
+            bare.push(b[i]);
+            i += 1;
+        }
+        String::from_utf8_lossy(&bare).split(';').all(|item| {
+            let item = item.trim();
+            let item = item.strip_prefix("pub").map_or(item, |rest| {
+                let rest = rest.trim_start();
+                rest.strip_prefix('(')
+                    .and_then(|inner| inner.split_once(')'))
+                    .map_or(rest, |(_, after)| after.trim_start())
+            });
+            item.is_empty() || item.starts_with("use ") || item.starts_with("mod ")
+        })
+    }
+
+    /// An `impl` item at `i`: the word, not a `-> impl Trait` or `x: impl Trait`, so an item start comes before it.
+    fn starts_impl(b: &[u8], i: usize) -> bool {
+        let word = starts_word(b, i, "impl")
+            || (b[i..].starts_with(b"impl<") && (i == 0 || !is_ident(b[i - 1])));
+        let before = b[..i].iter().rev().find(|byte| !byte.is_ascii_whitespace());
+        word && matches!(before, None | Some(b'}' | b';' | b']'))
+    }
+
+    /// The layout counts of one crate: each place is `file:line name`.
+    #[derive(Default)]
+    pub(crate) struct Layout {
+        pub files_without_type: Vec<String>,
+        pub fat_libs: Vec<String>,
+        pub impls_outside_type_file: Vec<String>,
+        pub inline_tests: Vec<String>,
+    }
+
+    /// The layout counts per crate.
+    pub(crate) fn layouts() -> BTreeMap<String, Layout> {
+        let mut by_crate: BTreeMap<String, Vec<(String, Declared)>> = BTreeMap::new();
+        for (key, path, text) in sources() {
+            by_crate
+                .entry(key)
+                .or_default()
+                .push((path, declared(&text)));
+        }
+        by_crate
+            .into_iter()
+            .map(|(key, files)| (key, layout_of(&files)))
+            .collect()
+    }
+
+    fn layout_of(files: &[(String, Declared)]) -> Layout {
+        let mut homes: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        for (path, one) in files {
+            for name in &one.types {
+                homes.entry(name).or_default().push(path);
+            }
+        }
+        let mut layout = Layout::default();
+        for (path, one) in files {
+            let list = LISTS.iter().any(|name| path.ends_with(&format!("/{name}")));
+            if one.types.is_empty() && !list {
+                layout.files_without_type.push(path.clone());
+            }
+            if one.inline_tests {
+                layout.inline_tests.push(path.clone());
+            }
+            if path.ends_with("/src/lib.rs") && !one.thin {
+                layout.fat_libs.push(path.clone());
+            }
+            for (target, line) in &one.impls {
+                if homes
+                    .get(target.as_str())
+                    .is_some_and(|at| !at.contains(&path.as_str()))
+                {
+                    layout
+                        .impls_outside_type_file
+                        .push(format!("{path}:{line} {target}"));
+                }
+            }
+        }
+        layout
+    }
+
+    #[test]
+    fn a_planted_layout_is_counted() {
+        let own = declared(
+        "pub struct Card { a: u8 }\nstates!(Mood { Happy });\nevents!(\n    /// Words.\n    Say { A = \"a\" }\n);\nimpl Card { fn a(&self) {} }\nimpl<T> Show for Card<T> where T: Ord {}\nimpl<'a> Card<'a> {}\nimpl Show for &Card {}\nfn it() -> impl Iterator {}\nfn put(x: impl Into<String>) {}\n\
+         mod inner { struct Hidden; impl Hidden {} }\n#[cfg(test)]\nmod t { struct Fake; }\n",
+    );
+        assert_eq!(own.types, vec!["Card", "Mood", "Say"]);
+        assert_eq!(
+            own.impls,
+            vec![
+                ("Card".to_string(), 7),
+                ("Card".to_string(), 8),
+                ("Card".to_string(), 9),
+                ("Card".to_string(), 10)
+            ]
+        );
+        let files = vec![
+            ("crates/x/src/card.rs".to_string(), own),
+            (
+                "crates/x/src/look.rs".to_string(),
+                declared("impl Card { fn b(&self) {} }\nimpl Show for Vec<u8> {}\n"),
+            ),
+            ("crates/x/src/lib.rs".to_string(), declared("mod card;\n")),
+        ];
+        assert!(
+            layout_of(&files).fat_libs.is_empty(),
+            "a short lib.rs is thin"
+        );
+        let found = layout_of(&files);
+        assert_eq!(
+            found.impls_outside_type_file,
+            vec!["crates/x/src/look.rs:1 Card"]
+        );
+        assert_eq!(found.files_without_type, vec!["crates/x/src/look.rs"]);
+        let tests: Vec<_> = [
+            (
+                "kept",
+                "#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() {}\n}\n",
+            ),
+            (
+                "moved",
+                "#[cfg(test)]\n#[path = \"tests/moved.rs\"]\nmod tests;\n",
+            ),
+            ("sealed", "mod sealed {\n    pub struct Key;\n}\n"),
+            (
+                "public",
+                "#[cfg(test)]\npub mod tests {\n    fn t() {}\n}\n",
+            ),
+            (
+                "crate_wide",
+                "#[cfg(all(test, unix))]\npub(crate) mod tests {\n}\n",
+            ),
+        ]
+        .into_iter()
+        .map(|(name, text)| (format!("crates/x/src/{name}.rs"), declared(text)))
+        .collect();
+        assert_eq!(
+            layout_of(&tests).inline_tests,
+            vec![
+                "crates/x/src/kept.rs",
+                "crates/x/src/public.rs",
+                "crates/x/src/crate_wide.rs"
+            ]
+        );
+        let long = vec![(
+            "crates/x/src/lib.rs".to_string(),
+            declared("#![deny(x)]\npub mod a;\npub use a::{b,\n c};\nfn f() {}\n"),
+        )];
+        assert_eq!(layout_of(&long).fat_libs, vec!["crates/x/src/lib.rs"]);
+        let list = vec![(
+            "crates/x/src/lib.rs".to_string(),
+            declared(
+                "#![deny(x)]\n#[cfg(unix)]\npub(crate) mod a;\npub use a::{b,\n c};\nuse d;\n",
+            ),
+        )];
+        assert!(layout_of(&list).fat_libs.is_empty(), "a mod list is thin");
+    }
+}
+
+mod code_shape {
+    //! The code's shape holds a ratchet (DECISIONS "The code is types with methods", "The architecture check is never raised"):
+    //! per crate, the loose functions that take the state folder, a connection, a `Ctx`, a repo or a card first; the
+    //! collection aliases; the functions that take a tuple; and the layout (`code_layout.rs`): the files that hold no type and
+    //! the impl blocks outside the file of their type. The counts only go down.
+    use serde_json::Value;
+    use std::collections::BTreeMap;
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    fn root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    fn tracked() -> Vec<String> {
+        let listed = Command::new("git")
+            .arg("-C")
+            .arg(root())
+            .args(["ls-files", "-z"])
+            .output()
+            .expect("git runs");
+        assert!(listed.status.success(), "git ls-files failed");
+        String::from_utf8(listed.stdout)
+            .unwrap()
+            .split('\0')
+            .filter(|path| !path.is_empty() && root().join(path).is_file())
+            .map(String::from)
+            .collect()
+    }
+
+    /// The crate key (its folder name) and the file's path for a tracked source file, none for the rest.
+    fn crate_of(path: &str) -> Option<String> {
+        let parts: Vec<&str> = path.split('/').collect();
+        let (name, rest) = match parts.as_slice() {
+            ["crates", "features", name, rest @ ..] => (name, rest),
+            ["crates", name, rest @ ..] => (name, rest),
+            _ => return None,
+        };
+        let in_src = rest.first() == Some(&"src") && path.ends_with(".rs");
+        let is_test = rest
+            .iter()
+            .any(|part| *part == "tests" || *part == "tests.rs");
+        (in_src && !is_test).then(|| name.to_string())
+    }
+
+    /// Crate key, file path and text of each tracked source file under `crates/*/src` and `crates/features/*/src`.
+    pub(crate) fn sources() -> Vec<(String, String, String)> {
+        tracked()
+            .into_iter()
+            .filter_map(|path| {
+                let key = crate_of(&path)?;
+                let text = std::fs::read_to_string(root().join(&path)).ok()?;
+                Some((key, path, text))
+            })
+            .collect()
+    }
+
+    fn blank(bytes: &mut [u8], from: usize, to: usize) {
+        let end = to.min(bytes.len());
+        for byte in &mut bytes[from..end] {
+            if *byte != b'\n' {
+                *byte = b' ';
+            }
+        }
+    }
+
+    fn is_ident(byte: u8) -> bool {
+        byte.is_ascii_alphanumeric() || byte == b'_'
+    }
+
+    /// The end of the string, comment or char that starts at `i`, or none when `i` starts none of them.
+    fn literal_end(c: &[u8], i: usize) -> Option<usize> {
+        let n = c.len();
+        let find = |from: usize, stop: &dyn Fn(usize) -> bool| (from..n).find(|k| stop(*k));
+        match c[i] {
+            b'/' if c.get(i + 1) == Some(&b'/') => Some(find(i, &|k| c[k] == b'\n').unwrap_or(n)),
+            b'/' if c.get(i + 1) == Some(&b'*') => Some(
+                find(i + 2, &|k| c[k] == b'*' && c.get(k + 1) == Some(&b'/')).map_or(n, |k| k + 2),
+            ),
+            b'r' if i == 0 || !is_ident(c[i - 1]) || c[i - 1] == b'b' => {
+                let hashes = c[i + 1..].iter().take_while(|byte| **byte == b'#').count();
+                if c.get(i + 1 + hashes) != Some(&b'"') {
+                    return None;
+                }
+                let close = |k: usize| {
+                    c[k] == b'"' && c[k + 1..].iter().take_while(|b| **b == b'#').count() >= hashes
+                };
+                Some(find(i + 2 + hashes, &close).map_or(n, |k| k + 1 + hashes))
+            }
+            b'"' => {
+                let mut j = i + 1;
+                while j < n && c[j] != b'"' {
+                    j += if c[j] == b'\\' { 2 } else { 1 };
+                }
+                Some((j + 1).min(n))
+            }
+            b'\'' if c.get(i + 1) == Some(&b'\\') => {
+                Some(find(i + 3, &|k| c[k] == b'\'').map_or(n, |k| k + 1))
+            }
+            b'\'' if c.get(i + 1).is_some_and(|b| *b >= 0x80) => {
+                Some(find(i + 2, &|k| c[k] == b'\'').map_or(n, |k| k + 1))
+            }
+            b'\'' if c.get(i + 2) == Some(&b'\'') => Some(i + 3),
+            _ => None,
+        }
+    }
+
+    /// The index after the `}` that closes the first `{` from `from`, or after a `;` that comes first.
+    fn item_end(c: &[u8], from: usize) -> usize {
+        let mut depth = 0;
+        for (k, byte) in c.iter().enumerate().skip(from) {
+            match byte {
+                b';' if depth == 0 => return k + 1,
+                b'{' => depth += 1,
+                b'}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return k + 1;
+                    }
+                }
+                _ => {}
+            }
+        }
+        c.len()
+    }
+
+    /// The text with comments, strings and chars blanked to spaces, and each `#[cfg(test)]` item gone; lines are kept.
+    pub(crate) fn code(text: &str) -> String {
+        let mut bytes = text.as_bytes().to_vec();
+        let source = bytes.clone();
+        let mut i = 0;
+        while i < source.len() {
+            match literal_end(&source, i) {
+                Some(end) => {
+                    blank(&mut bytes, i, end);
+                    i = end.max(i + 1);
+                }
+                None => i += 1,
+            }
+        }
+        let mut from = 0;
+        while let Some(at) = find(&bytes, b"#[cfg(test)]", from) {
+            let end = item_end(&bytes, at + 12);
+            blank(&mut bytes, at, end);
+            from = end;
+        }
+        String::from_utf8(bytes).expect("blanking keeps whole characters")
+    }
+
+    fn find(hay: &[u8], needle: &[u8], from: usize) -> Option<usize> {
+        hay.get(from..)?
+            .windows(needle.len())
+            .position(|w| w == needle)
+            .map(|k| k + from)
+    }
+
+    #[derive(Clone, Copy, PartialEq)]
+    enum Block {
+        Impl,
+        Module,
+        Other,
+    }
+
+    fn block_of(header: &str) -> Block {
+        let first = header
+            .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .find(|w| {
+                matches!(
+                    *w,
+                    "fn" | "impl" | "trait" | "mod" | "struct" | "enum" | "union"
+                )
+            });
+        match first {
+            Some("impl" | "trait") => Block::Impl,
+            Some("mod") => Block::Module,
+            _ => Block::Other,
+        }
+    }
+
+    /// What the shape scan found: each place is `file:line name`.
+    #[derive(Default)]
+    pub(crate) struct Counts {
+        pub context_first: Vec<String>,
+        pub collection_aliases: Vec<String>,
+        pub tuple_args: Vec<String>,
+        pub files_without_type: Vec<String>,
+        pub impls_outside_type_file: Vec<String>,
+        pub fat_libs: Vec<String>,
+        pub inline_tests: Vec<String>,
+    }
+
+    fn starts_word(b: &[u8], i: usize, word: &str) -> bool {
+        b[i..].starts_with(word.as_bytes())
+            && (i == 0 || !is_ident(b[i - 1]))
+            && b.get(i + word.len())
+                .is_some_and(|next| next.is_ascii_whitespace())
+    }
+
+    fn skip_space(b: &[u8], mut i: usize) -> usize {
+        while i < b.len() && b[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        i
+    }
+
+    fn ident_at(b: &[u8], i: usize) -> &str {
+        let end = (i..b.len()).find(|k| !is_ident(b[*k])).unwrap_or(b.len());
+        std::str::from_utf8(&b[i..end]).unwrap_or("")
+    }
+
+    /// The text of the parens that open at `open`, and the index after the closing one.
+    fn parens(b: &[u8], open: usize) -> (&str, usize) {
+        let mut depth = 0;
+        for k in open..b.len() {
+            match b[k] {
+                b'(' | b'[' | b'{' => depth += 1,
+                b')' | b']' | b'}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return (std::str::from_utf8(&b[open + 1..k]).unwrap_or(""), k + 1);
+                    }
+                }
+                _ => {}
+            }
+        }
+        ("", b.len())
+    }
+
+    /// Split at the commas that sit outside every bracket and `<>`.
+    fn top_level_split(text: &str, sep: u8) -> Vec<&str> {
+        let b = text.as_bytes();
+        let (mut depth, mut from, mut parts) = (0i32, 0, Vec::new());
+        for k in 0..b.len() {
+            match b[k] {
+                b'(' | b'[' | b'{' | b'<' => depth += 1,
+                b')' | b']' | b'}' => depth -= 1,
+                b'>' if k > 0 && b[k - 1] != b'-' => depth -= 1,
+                c if c == sep
+                    && depth == 0
+                    && !(sep == b':'
+                        && (b.get(k + 1) == Some(&b':') || (k > 0 && b[k - 1] == b':'))) =>
+                {
+                    parts.push(&text[from..k]);
+                    from = k + 1;
+                }
+                _ => {}
+            }
+        }
+        parts.push(&text[from..]);
+        parts
+    }
+
+    /// The type or pattern without its `&`, lifetime and `mut`.
+    fn bare(text: &str) -> (bool, &str) {
+        let mut rest = text.trim();
+        let by_ref = rest.starts_with('&');
+        rest = rest.trim_start_matches('&').trim_start();
+        if rest.starts_with('\'') {
+            rest = rest
+                .split_once(char::is_whitespace)
+                .map_or("", |(_, r)| r)
+                .trim_start();
+        }
+        (by_ref, rest.strip_prefix("mut ").unwrap_or(rest).trim())
+    }
+
+    fn is_context(pattern: &str, ty: &str) -> bool {
+        let (by_ref, name) = bare(ty);
+        let last = name
+            .split('<')
+            .next()
+            .unwrap_or("")
+            .rsplit("::")
+            .next()
+            .unwrap_or("");
+        match last {
+            "Ctx" => true,
+            "Connection" | "Repo" | "Git" | "Jira" | "Card" | "StateDir" => by_ref,
+            "Path" | "PathBuf" => bare(pattern).1 == "state_dir",
+            _ => false,
+        }
+    }
+
+    fn is_tuple(ty: &str) -> bool {
+        let (_, rest) = bare(ty);
+        rest.starts_with('(') && !rest[1..].trim_start().starts_with(')')
+    }
+
+    fn has_word(text: &str, word: &str) -> bool {
+        text.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .any(|w| w == word)
+    }
+
+    /// A `fn` at `at`: its name, params and the text of its return type, or none when it is a pointer type.
+    fn signature(code: &str, at: usize) -> Option<(&str, Vec<&str>, &str)> {
+        let b = code.as_bytes();
+        let start = skip_space(b, at + 2);
+        let name = ident_at(b, start);
+        if name.is_empty() {
+            return None;
+        }
+        let mut k = skip_space(b, start + name.len());
+        if b.get(k) == Some(&b'<') {
+            let mut depth = 0;
+            while k < b.len() {
+                match b[k] {
+                    b'<' => depth += 1,
+                    b'>' if b[k - 1] != b'-' => depth -= 1,
+                    _ => {}
+                }
+                k += 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            k = skip_space(b, k);
+        }
+        if b.get(k) != Some(&b'(') {
+            return None;
+        }
+        let (inner, after) = parens(b, k);
+        let ret_end = code[after..]
+            .find(['{', ';'])
+            .map_or(code.len(), |e| after + e);
+        Some((name, top_level_split(inner, b','), &code[after..ret_end]))
+    }
+
+    /// The three counts of one file's blanked code.
+    pub(crate) fn shape(file: &str, code: &str) -> Counts {
+        let b = code.as_bytes();
+        let (mut found, mut stack, mut head, mut line) = (Counts::default(), Vec::new(), 0, 1);
+        for i in 0..b.len() {
+            match b[i] {
+                b'\n' => line += 1,
+                b'{' => {
+                    stack.push(block_of(&code[head..i]));
+                    head = i + 1;
+                }
+                b'}' => {
+                    stack.pop();
+                    head = i + 1;
+                }
+                b';' => head = i + 1,
+                _ if starts_word(b, i, "fn") => {
+                    let Some((name, params, ret)) = signature(code, i) else {
+                        continue;
+                    };
+                    let place = format!("{file}:{line} {name}");
+                    let split: Vec<(&str, &str)> = params
+                        .iter()
+                        .filter(|p| !p.trim().is_empty())
+                        .filter_map(|p| {
+                            let parts = top_level_split(p, b':');
+                            (parts.len() > 1).then(|| (parts[0], p[parts[0].len() + 1..].trim()))
+                        })
+                        .collect();
+                    if split.iter().any(|(_, ty)| is_tuple(ty)) {
+                        found.tuple_args.push(place.clone());
+                    }
+                    let loose = stack.iter().all(|block| *block == Block::Module);
+                    let own_word = !matches!(name, "main" | "register") && !has_word(ret, "Reply");
+                    if let (true, true, Some((pattern, ty))) = (loose, own_word, split.first()) {
+                        if is_context(pattern, ty) {
+                            found.context_first.push(place);
+                        }
+                    }
+                }
+                _ if starts_word(b, i, "type") && !stack.contains(&Block::Impl) => {
+                    let name_at = skip_space(b, i + 4);
+                    let name = ident_at(b, name_at);
+                    let eq = skip_space(b, name_at + name.len());
+                    if b.get(eq) != Some(&b'=') {
+                        continue;
+                    }
+                    let start = skip_space(b, eq + 1);
+                    let end = (start..b.len())
+                        .find(|k| !is_ident(b[*k]) && b[*k] != b':')
+                        .unwrap_or(b.len());
+                    let last = code[start..end].rsplit("::").next().unwrap_or("");
+                    if b.get(end) == Some(&b'<') && matches!(last, "Vec" | "HashMap" | "BTreeMap") {
+                        found
+                            .collection_aliases
+                            .push(format!("{file}:{line} {name}"));
+                    }
+                }
+                _ => {}
+            }
+        }
+        found
+    }
+
+    /// What the maintainer must read when a count is off.
+    pub(crate) const NOBODY: &str = "Write the type, not the function: a method on the type that owns the state folder, \
+connection, Ctx, repo or card (DECISIONS \"The code is types with methods\"). Nobody raises a number (DECISIONS \
+\"The architecture check is never raised\").";
+
+    /// A failure line for one count: above its baseline names the first three places, below says to lower it.
+    pub(crate) fn off_line(
+        name: &str,
+        what: &str,
+        now: usize,
+        was: usize,
+        places: &[String],
+    ) -> Option<String> {
+        if now > was {
+            let first: Vec<&str> = places.iter().take(3).map(String::as_str).collect();
+            Some(format!(
+                "`{name}` has {now} `{what}`, baseline {was}: {}",
+                first.join(", ")
+            ))
+        } else if now < was {
+            Some(format!(
+                "lower `{name}.{what}` to {now} in the baseline file in this change"
+            ))
+        } else {
+            None
+        }
+    }
+
+    type Numbers = BTreeMap<String, BTreeMap<&'static str, usize>>;
+
+    fn totals() -> (Numbers, BTreeMap<String, Counts>) {
+        let mut found: BTreeMap<String, Counts> = BTreeMap::new();
+        for (key, path, text) in sources() {
+            let one = shape(&path, &code(&text));
+            let all = found.entry(key).or_default();
+            all.context_first.extend(one.context_first);
+            all.collection_aliases.extend(one.collection_aliases);
+            all.tuple_args.extend(one.tuple_args);
+        }
+        for (key, layout) in super::code_layout::layouts() {
+            let all = found.entry(key).or_default();
+            all.files_without_type = layout.files_without_type;
+            all.impls_outside_type_file = layout.impls_outside_type_file;
+            all.fat_libs = layout.fat_libs;
+            all.inline_tests = layout.inline_tests;
+        }
+        let numbers = found
+            .iter()
+            .map(|(key, c)| {
+                let row = BTreeMap::from([
+                    ("context_first", c.context_first.len()),
+                    ("collection_aliases", c.collection_aliases.len()),
+                    ("tuple_args", c.tuple_args.len()),
+                    ("files_without_type", c.files_without_type.len()),
+                    ("impls_outside_type_file", c.impls_outside_type_file.len()),
+                    ("fat_libs", c.fat_libs.len()),
+                    ("inline_tests", c.inline_tests.len()),
+                ]);
+                (key.clone(), row)
+            })
+            .filter(|(_, row)| row.values().any(|n| *n > 0))
+            .collect();
+        (numbers, found)
+    }
+
+    #[test]
+    fn a_planted_shape_is_counted() {
+        let text = r#"
+fn a(state_dir: &Path) {}
+impl Thing { fn a2(state_dir: &Path) {} }
+fn main(ctx: &Ctx) {}
+fn w(ctx: &Ctx) -> Reply { let s = "{"; let c = '{'; }
+#[cfg(test)]
+mod t { fn b(conn: &Connection) {} }
+type Rows = Vec<Row>;
+fn c(x: (u8, u8)) {}
+fn d(dir: &StateDir) {}
+"#;
+        let found = shape("x.rs", &code(text));
+        assert_eq!(found.context_first, vec!["x.rs:2 a", "x.rs:10 d"]);
+        assert_eq!(found.collection_aliases, vec!["x.rs:8 Rows"]);
+        assert_eq!(found.tuple_args, vec!["x.rs:9 c"]);
+    }
+
+    #[test]
+    fn each_crate_holds_its_baseline() {
+        let (numbers, found) = totals();
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testsuite/code_shape.json");
+        let baseline: Value =
+            serde_json::from_str(&std::fs::read_to_string(file).unwrap_or_else(|_| "{}".into()))
+                .unwrap();
+        let mut lines = Vec::new();
+        for (key, row) in &numbers {
+            for (what, now) in row {
+                let was = baseline[key][what].as_u64().unwrap_or(0) as usize;
+                let places = match *what {
+                    "context_first" => &found[key].context_first,
+                    "collection_aliases" => &found[key].collection_aliases,
+                    "files_without_type" => &found[key].files_without_type,
+                    "impls_outside_type_file" => &found[key].impls_outside_type_file,
+                    "fat_libs" => &found[key].fat_libs,
+                    "inline_tests" => &found[key].inline_tests,
+                    _ => &found[key].tuple_args,
+                };
+                lines.extend(off_line(key, what, *now, was, places));
+            }
+        }
+        for (key, row) in baseline.as_object().unwrap() {
+            for (what, was) in row.as_object().unwrap() {
+                if !numbers
+                    .get(key)
+                    .is_some_and(|r| r.contains_key(what.as_str()))
+                    && was.as_u64() != Some(0)
+                {
+                    lines.push(format!(
+                        "lower `{key}.{what}` to 0 in the baseline file in this change"
+                    ));
+                }
+            }
+        }
+        assert!(
+            lines.is_empty(),
+            "{}\n{NOBODY}\nThe baseline now:\n{}",
+            lines.join("\n"),
+            serde_json::to_string_pretty(&numbers).unwrap()
+        );
+    }
+}
+
+mod crates_layout {
+    //! The usual Rust layout (the maintainer, 2026-11-06 12:46): `Cargo.toml` and `Cargo.lock` at the repo's root, the
+    //! parts under `crates/`. No file outside `crates/` names the old `rust/` folder as a path, and `cargo metadata` at
+    //! the root lists the five parts.
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    /// What was under `rust/`: a path that starts with one of these after `rust/` is the old layout.
+    const OLD_PARTS: &[&str] = &[
+        "prw", "features", "core", "host", "testkit", "Cargo", "target", ".config",
+    ];
+
+    /// Files that keep the old name on purpose: the released notes are history, and the sweep deletes the build files an
+    /// old worktree still holds under it.
+    const HISTORY: &[&str] = &[
+        "CHANGELOG.md",
+        "dev/board-window/src/cmds/targetsweep/mod.rs",
+    ];
+
+    /// Names kept on purpose, as "<file>: <old path>": the target sweep deletes the `rust/target` that worktrees older
+    /// than the move still hold.
+    const LEFTOVERS: &[&str] = &["dev/board-window/src/cmds/targetsweep/mod.rs: rust/target"];
+
+    fn root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    fn tracked() -> Vec<String> {
+        let listed = Command::new("git")
+            .arg("-C")
+            .arg(root())
+            .args(["ls-files", "-z"])
+            .output()
+            .expect("git runs");
+        assert!(listed.status.success(), "git ls-files failed");
+        String::from_utf8(listed.stdout)
+            .unwrap()
+            .split('\0')
+            .filter(|path| !path.is_empty() && root().join(path).is_file())
+            .map(String::from)
+            .collect()
+    }
+
+    /// The old paths in a text: `rust/<part>` that is not the tail of a longer path (`rust-fix/rust/target`).
+    fn old_paths(text: &str) -> Vec<String> {
+        let mut found = Vec::new();
+        for (at, _) in text.match_indices("rust/") {
+            let before = text[..at].chars().next_back();
+            if before.is_some_and(|c| c.is_alphanumeric() || "_./-".contains(c)) {
+                continue;
+            }
+            let after = &text[at + 5..];
+            if let Some(part) = OLD_PARTS.iter().find(|part| after.starts_with(**part)) {
+                found.push(format!("rust/{part}"));
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn no_file_outside_crates_names_the_old_rust_folder() {
+        let mut named = Vec::new();
+        for path in tracked() {
+            if path.starts_with("crates/") || HISTORY.contains(&path.as_str()) {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(root().join(&path)) else {
+                continue;
+            };
+            for old in old_paths(&text) {
+                named.push(format!("{path}: {old}"));
+            }
+        }
+        named.retain(|name| !LEFTOVERS.contains(&name.as_str()));
+        assert!(
+            named.is_empty(),
+            "{} names of the old rust/ folder (it is crates/ now), first: {:?}",
+            named.len(),
+            &named[..named.len().min(10)]
+        );
+    }
+
+    #[test]
+    fn the_old_rust_folder_has_no_tracked_file() {
+        let old: Vec<String> = tracked()
+            .into_iter()
+            .filter(|path| path.starts_with("rust/"))
+            .collect();
+        assert!(
+            old.is_empty(),
+            "rust/ is back: {:?}",
+            &old[..old.len().min(10)]
+        );
+    }
+
+    #[test]
+    fn cargo_metadata_at_the_root_lists_the_five_parts() {
+        let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+        let out = Command::new(cargo)
+            .current_dir(root())
+            .args([
+                "metadata",
+                "--no-deps",
+                "--format-version",
+                "1",
+                "--offline",
+            ])
+            .output()
+            .expect("cargo runs");
+        assert!(
+            out.status.success(),
+            "cargo metadata failed at the root: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let meta: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        let top = std::fs::canonicalize(root()).unwrap();
+        assert_eq!(
+            std::fs::canonicalize(meta["workspace_root"].as_str().unwrap()).unwrap(),
+            top,
+            "the workspace is at the root"
+        );
+        let folders: Vec<String> = meta["packages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|package| {
+                let manifest = PathBuf::from(package["manifest_path"].as_str().unwrap());
+                let folder = std::fs::canonicalize(manifest.parent().unwrap()).unwrap();
+                folder
+                    .strip_prefix(&top)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/")
+            })
+            .collect();
+        for part in ["crates/core", "crates/host", "crates/prw", "crates/testkit"] {
+            assert!(
+                folders.iter().any(|folder| folder == part),
+                "{part} is missing: {folders:?}"
+            );
+        }
+        assert!(
+            folders
+                .iter()
+                .any(|folder| folder.starts_with("crates/features/")),
+            "no crate under crates/features/: {folders:?}"
+        );
+        let stray: Vec<&String> = folders
+            .iter()
+            .filter(|folder| !folder.starts_with("crates/"))
+            .collect();
+        assert!(stray.is_empty(), "crates outside crates/: {stray:?}");
+    }
+
+    #[test]
+    fn a_planted_old_path_is_found() {
+        assert_eq!(
+        old_paths("see rust/features/pr, `rust/prw/tests`, rust-fix/rust/target and dev/queue/rust/ and crates/prw"),
+        ["rust/features", "rust/prw"]
+    );
+    }
+}
+
+mod fakes_build {
+    //! Under nextest the fakes are built once by its setup script: no test process runs cargo again (a second build links
+    //! each fake over again: a missing file, a host killed by SIGKILL, a wait on cargo's lock). A sandbox's fake is a symlink to that one built program.
+
+    use std::env;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::PathBuf;
+    use testkit::build_fakes;
+    use testkit::Sandbox;
+
+    use crate::common::PRW;
+
+    #[test]
+    fn nextest_has_built_the_fakes_already_so_no_test_runs_cargo() {
+        let folder = env::temp_dir().join(format!("prw-fakes-build-{}", std::process::id()));
+        let target = folder.join("debug");
+        fs::create_dir_all(&target).expect("a folder");
+        let mark = folder.join("ran");
+        let cargo: PathBuf = folder.join("cargo");
+        fs::write(&cargo, format!("#!/bin/sh\ntouch '{}'\n", mark.display())).expect("a cargo");
+        fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).expect("executable");
+        let manifest = PathBuf::from("Cargo.toml");
+        assert!(!build_fakes(&cargo, &manifest, &target, true));
+        assert!(!mark.exists(), "cargo ran under nextest");
+        assert!(build_fakes(&cargo, &manifest, &target, false));
+        assert!(mark.exists(), "cargo did not run for a plain cargo test");
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_sandboxs_fake_is_a_symlink_to_the_built_program() {
+        let s = Sandbox::new(PRW);
+        let gh = s.bin().join("gh");
+        let kind = fs::symlink_metadata(&gh).expect("a fake gh").file_type();
+        assert!(kind.is_symlink(), "the fake gh is not a symlink");
+        assert_eq!(fs::read_link(&gh).expect("a link"), s.fake("fake-gh"));
+        s.world(r#"{"answers": [{"args": ["api", "user"], "stdout": "me\n"}]}"#);
+        assert_eq!(s.gh(&["api", "user"]).out, "me\n");
+    }
+}
+
+mod nothing_real {
+    //! A test lets nothing real out: the sandbox points the system's opener at a log, finds only the fake claude, and
+    //! ends every session host the test left, also when the test fails (the maintainer, 2026-10-31: 68 Finder windows,
+    //! 278 real `claude` processes).
+    use crate::common::server::Server;
+    use crate::common::PRW;
+
+    use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
+
+    use serde_json::json;
+    use testkit::Sandbox;
+
+    #[test]
+    fn an_open_goes_to_the_sandboxs_open_log_not_to_finder() {
+        let s = Sandbox::new(PRW);
+        let server = Server::start(&s, &[]);
+        let said = server.api("POST", "/api/action", &json!({"action": "reveal-logs"}));
+        assert_eq!(said.code, 200, "{}", said.body);
+        let calls = s.open_calls();
+        assert_eq!(calls.len(), 1, "{calls:?}");
+        assert_eq!(calls[0]["what"], "open");
+    }
+
+    #[test]
+    fn the_only_claude_a_sandbox_finds_is_the_fake_one() {
+        let s = Sandbox::new(PRW);
+        assert!(s
+            .bin()
+            .join(format!("claude{}", std::env::consts::EXE_SUFFIX))
+            .is_file());
+        let command = s.command(std::path::Path::new(PRW));
+        let places = command
+            .get_envs()
+            .find(|(name, _)| *name == "PRW_PLACES")
+            .and_then(|(_, value)| value)
+            .expect("PRW_PLACES is set");
+        assert!(
+            std::path::Path::new(places).starts_with(s.root()),
+            "{places:?}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_session_host_a_test_left_ends_with_its_sandbox() {
+        let pid = {
+            let s = Sandbox::new(PRW);
+            let tty = s.fake("fake-tty");
+            let started = s.prw(&["host", "t1", "--", tty.to_str().unwrap()]);
+            assert_eq!(started.code, 0, "{}", started.err);
+            let listed = s.prw(&["sessions", "--json"]).json();
+            listed["sessions"][0]["pid"].as_u64().expect("a pid")
+            // the sandbox drops here, as when a test fails or panics
+        };
+        let ends = Instant::now() + Duration::from_secs(10);
+        while alive(pid) && Instant::now() < ends {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(!alive(pid), "pr-watch-session {pid} outlived its test");
+    }
+
+    #[cfg(unix)]
+    fn alive(pid: u64) -> bool {
+        Command::new("kill")
+            .args(["-0", &pid.to_string()])
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
+    }
+}
+
+mod one_program {
+    //! `prw`'s tests stay one program: a top-level `.rs` file in `crates/prw/tests` would be a second one.
+
+    use std::path::Path;
+
+    #[test]
+    fn no_other_top_level_test_file_beside_the_testsuite_folder() {
+        let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+        let strays: Vec<String> = std::fs::read_dir(&tests)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.ends_with(".rs"))
+            .collect();
+        assert!(
+        strays.is_empty(),
+        "{strays:?} in crates/prw/tests would be its own test program (macOS checks each one, minutes apiece): \
+         move each into crates/prw/tests/testsuite/ and add a `mod` line to its main.rs"
+    );
+    }
+}
+
+mod owners {
+    //! The crate graph and the text a closed set leaks (DECISIONS "The code is one tree of types under `App`"): the
+    //! graph's depth and edges, and per crate the matches on `.as_str()`, the `.contains(&x.as_str())` lists and the `_ =>`
+    //! arms on our own enums. Nothing rises, and what falls is written down.
+    use super::code_shape::{code, sources, NOBODY};
+    use serde_json::{json, Value};
+    use std::collections::{BTreeMap, BTreeSet, HashMap};
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    fn root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    /// Each normal dependency between two workspace packages, as `"prw-serve -> prw-health"`, sorted.
+    fn edges() -> Vec<String> {
+        let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+        let out = Command::new(cargo)
+            .current_dir(root())
+            .args([
+                "metadata",
+                "--no-deps",
+                "--format-version",
+                "1",
+                "--offline",
+            ])
+            .output()
+            .expect("cargo runs");
+        assert!(
+            out.status.success(),
+            "cargo metadata failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let meta: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let packages = meta["packages"].as_array().unwrap();
+        let names: BTreeSet<&str> = packages.iter().filter_map(|p| p["name"].as_str()).collect();
+        let mut found = BTreeSet::new();
+        for package in packages {
+            for dep in package["dependencies"].as_array().unwrap() {
+                let target = dep["name"].as_str().unwrap();
+                if dep["kind"].is_null() && names.contains(target) {
+                    found.insert(format!("{} -> {target}", package["name"].as_str().unwrap()));
+                }
+            }
+        }
+        found.into_iter().collect()
+    }
+
+    /// The most edges on one chain that ends at `prw-core`.
+    fn depth(edges: &[String]) -> usize {
+        let mut deps: HashMap<&str, Vec<&str>> = HashMap::new();
+        for edge in edges {
+            let (from, to) = edge.split_once(" -> ").unwrap();
+            deps.entry(from).or_default().push(to);
+        }
+        fn walk<'a>(
+            node: &'a str,
+            deps: &HashMap<&'a str, Vec<&'a str>>,
+            seen: &mut HashMap<&'a str, Option<usize>>,
+        ) -> Option<usize> {
+            if node == "prw-core" {
+                return Some(0);
+            }
+            if let Some(known) = seen.get(node) {
+                return *known; // a cycle in progress counts as no way
+            }
+            seen.insert(node, None);
+            let best = deps
+                .get(node)
+                .and_then(|next| next.iter().filter_map(|n| walk(n, deps, seen)).max());
+            let here = best.map(|d| d + 1);
+            seen.insert(node, here);
+            here
+        }
+        let mut seen = HashMap::new();
+        let nodes: Vec<&str> = deps.keys().copied().collect();
+        nodes
+            .iter()
+            .filter_map(|node| walk(node, &deps, &mut seen))
+            .max()
+            .unwrap_or(0)
+    }
+
+    const TEXTS: [&str; 3] = ["match_as_str", "contains_as_str", "wildcard_own_enum"];
+
+    /// Our own enums' names, from every source.
+    fn enum_names(sources: &[(String, String, String)]) -> BTreeSet<String> {
+        let mut names = BTreeSet::new();
+        for (_, _, text) in sources {
+            let blanked = code(text);
+            let mut words = blanked.split(|c: char| !(c.is_alphanumeric() || c == '_'));
+            while let Some(word) = words.next() {
+                if word == "enum" {
+                    names.extend(words.next().map(String::from));
+                }
+            }
+        }
+        names
+    }
+
+    /// The places of each text count in one file's blanked code: `file:line`.
+    fn text_places(
+        file: &str,
+        blanked: &str,
+        enums: &BTreeSet<String>,
+    ) -> BTreeMap<&'static str, Vec<String>> {
+        let mut found: BTreeMap<&'static str, Vec<String>> =
+            TEXTS.iter().map(|t| (*t, Vec::new())).collect();
+        let mut arms: Vec<(usize, String)> = Vec::new(); // the last arm head at each indent
+        for (n, line) in blanked.lines().enumerate() {
+            let trimmed = line.trim();
+            let place = format!("{file}:{}", n + 1);
+            if trimmed.is_empty() {
+                continue;
+            }
+            let indent = line.len() - line.trim_start().len();
+            if trimmed.starts_with("match ")
+                && trimmed.contains(".as_str()")
+                && trimmed.ends_with(".as_str() {")
+            {
+                found.get_mut("match_as_str").unwrap().push(place.clone());
+            }
+            if trimmed.starts_with("match ") || trimmed.contains(" match ") {
+                arms.retain(|(at, _)| *at <= indent);
+            }
+            for (at, _) in line.match_indices(".contains(&") {
+                let rest = &line[at + 11..];
+                let path = rest
+                    .split(|c: char| !(c.is_alphanumeric() || "_.:".contains(c)))
+                    .next()
+                    .unwrap_or("");
+                if path.ends_with(".as_str") && rest[path.len()..].starts_with("())") {
+                    found
+                        .get_mut("contains_as_str")
+                        .unwrap()
+                        .push(place.clone());
+                }
+            }
+            if trimmed.starts_with("_ =>") {
+                let own =
+                    arms.iter()
+                        .rev()
+                        .find(|(at, _)| *at == indent)
+                        .is_some_and(|(_, head)| {
+                            head.starts_with("Self::")
+                                || head
+                                    .split("::")
+                                    .next()
+                                    .filter(|_| head.contains("::"))
+                                    .is_some_and(|x| enums.contains(x))
+                        });
+                if own {
+                    found.get_mut("wildcard_own_enum").unwrap().push(place);
+                }
+            } else if !trimmed.starts_with(['|', '}', ')', ']']) {
+                arms.retain(|(at, _)| *at != indent);
+                arms.push((indent, trimmed.to_string()));
+            }
+        }
+        found
+    }
+
+    fn text_counts() -> BTreeMap<String, BTreeMap<&'static str, Vec<String>>> {
+        let all = sources();
+        let enums = enum_names(&all);
+        let mut found: BTreeMap<String, BTreeMap<&'static str, Vec<String>>> = BTreeMap::new();
+        for (key, path, text) in &all {
+            for (what, mut places) in text_places(path, &code(text), &enums) {
+                found
+                    .entry(key.clone())
+                    .or_default()
+                    .entry(what)
+                    .or_default()
+                    .append(&mut places);
+            }
+        }
+        found
+    }
+
+    fn baseline() -> Value {
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testsuite/owners.json");
+        serde_json::from_str(&std::fs::read_to_string(file).unwrap_or_else(|_| "{}".into()))
+            .unwrap()
+    }
+
+    fn fail(lines: &[String], now: &Value) {
+        assert!(
+            lines.is_empty(),
+            "{}\n{NOBODY}\nThe baseline now:\n{}",
+            lines.join("\n"),
+            serde_json::to_string_pretty(now).unwrap()
+        );
+    }
+
+    #[test]
+    fn a_planted_text_count_is_found() {
+        let text = "
+fn f(s: String, w: Word) {
+    match s.as_str() {
+        _ => {}
+    }
+    let a = LIST.contains(&w.as_str());
+    match w {
+        Which::A => 1,
+        _ => 2,
+    };
+    match o {
+        Some(_) => 1,
+        _ => 2,
+    };
+}
+enum Which { A }
+";
+        let enums = enum_names(&[("c".into(), "c.rs".into(), text.into())]);
+        let places = text_places("c.rs", &code(text), &enums);
+        assert_eq!(places["match_as_str"], vec!["c.rs:3"]);
+        assert_eq!(places["contains_as_str"], vec!["c.rs:6"]);
+        assert_eq!(places["wildcard_own_enum"], vec!["c.rs:9"]);
+    }
+
+    #[test]
+    fn the_depth_of_a_planted_graph() {
+        let edges: Vec<String> = ["a -> b", "b -> prw-core", "a -> prw-core"]
+            .map(String::from)
+            .to_vec();
+        assert_eq!(depth(&edges), 2);
+    }
+
+    #[test]
+    fn the_crate_graph_holds_its_baseline() {
+        let now = edges();
+        let deepest = depth(&now);
+        let was = baseline();
+        let was_edges: Vec<String> = was["edges"].as_array().map_or(vec![], |a| {
+            a.iter().map(|e| e.as_str().unwrap().into()).collect()
+        });
+        let was_depth = was["depth"].as_u64().unwrap_or(0) as usize;
+        let mut lines = Vec::new();
+        if deepest > was_depth {
+            lines.push(format!(
+                "the crate graph is {deepest} deep, baseline {was_depth}"
+            ));
+        } else if deepest < was_depth {
+            lines.push(format!(
+                "lower `depth` to {deepest} in the baseline file in this change"
+            ));
+        }
+        lines.extend(
+            now.iter()
+                .filter(|e| !was_edges.contains(e))
+                .map(|e| format!("new crate edge `{e}`")),
+        );
+        lines.extend(
+            was_edges
+                .iter()
+                .filter(|e| !now.contains(e))
+                .map(|e| format!("remove the edge `{e}` from the baseline file in this change")),
+        );
+        fail(
+            &lines,
+            &json!({ "depth": deepest, "edges": now, "text": was["text"] }),
+        );
+    }
+
+    #[test]
+    fn each_crate_holds_its_text_counts() {
+        let found = text_counts();
+        let was = baseline();
+        let mut now: BTreeMap<&str, BTreeMap<&str, usize>> = BTreeMap::new();
+        let mut lines = Vec::new();
+        for (key, row) in &found {
+            for (what, places) in row {
+                if places.is_empty() {
+                    continue;
+                }
+                now.entry(key).or_default().insert(what, places.len());
+            }
+        }
+        let keys: BTreeSet<&str> = now
+            .keys()
+            .copied()
+            .chain(
+                was["text"]
+                    .as_object()
+                    .into_iter()
+                    .flat_map(|o| o.keys().map(String::as_str)),
+            )
+            .collect();
+        for key in keys {
+            for what in TEXTS {
+                let count = now.get(key).and_then(|r| r.get(what)).copied().unwrap_or(0);
+                let before = was["text"][key][what].as_u64().unwrap_or(0) as usize;
+                let places: &[String] = found.get(key).and_then(|r| r.get(what)).map_or(&[], |p| p);
+                lines.extend(super::code_shape::off_line(
+                    key, what, count, before, places,
+                ));
+            }
+        }
+        fail(
+            &lines,
+            &json!({ "depth": was["depth"], "edges": was["edges"], "text": now }),
+        );
+    }
+}
+
+mod python_gone {
+    //! The old Python app stays gone (the maintainer, 2026-11-02: "The Python goes"): no tracked `.py` file outside the
+    //! kept list, no `skills/` folder, no script in `bin/` but the two the release uses, and no build, check or document
+    //! that names a deleted file. `dev/` and `plugins/` are other plans'.
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    /// Python files that may stay outside `dev/`: none. A file that must stay is named here with its reason.
+    const KEPT_PYTHON: &[&str] = &[];
+
+    /// What `bin/` keeps: the app's build and the release cut. Both are shell for now (the dev tools' scripts move to Rust
+    /// in their own plan); the built `prw` and the session host are not tracked.
+    const KEPT_BIN: &[&str] = &["bin/build-app.sh", "bin/release.sh"];
+
+    fn root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    fn tracked() -> Vec<String> {
+        let listed = Command::new("git")
+            .arg("-C")
+            .arg(root())
+            .args(["ls-files", "-z"])
+            .output()
+            .expect("git runs");
+        assert!(listed.status.success(), "git ls-files failed");
+        String::from_utf8(listed.stdout)
+            .unwrap()
+            .split('\0')
+            .filter(|path| !path.is_empty() && root().join(path).exists())
+            .map(String::from)
+            .collect()
+    }
+
+    /// The tracked files of the app itself: `dev/` (the dev tools) and `plugins/` are left out.
+    fn the_app() -> Vec<String> {
+        tracked()
+            .into_iter()
+            .filter(|path| !path.starts_with("dev/") && !path.starts_with("plugins/"))
+            .collect()
+    }
+
+    fn first(list: &[String]) -> &[String] {
+        &list[..list.len().min(10)]
+    }
+
+    #[test]
+    fn no_python_file_of_the_old_app_is_left() {
+        let left: Vec<String> = the_app()
+            .into_iter()
+            .filter(|path| path.ends_with(".py") && !KEPT_PYTHON.contains(&path.as_str()))
+            .collect();
+        assert!(
+            left.is_empty(),
+            "{} Python files are back (the old app is gone; its rules live in Rust): {:?}",
+            left.len(),
+            first(&left)
+        );
+    }
+
+    #[test]
+    fn there_is_one_skills_folder_skills_prw() {
+        let old: Vec<String> = tracked()
+            .into_iter()
+            .filter(|path| path.starts_with("skills/"))
+            .collect();
+        assert!(old.is_empty(), "skills/ is back: {:?}", first(&old));
+        assert!(
+            root().join("skills-prw/prw-pr-review/SKILL.md").is_file(),
+            "skills-prw/ holds the shipped skills"
+        );
+    }
+
+    #[test]
+    fn bin_keeps_only_the_build_and_the_release_cut() {
+        let strays: Vec<String> = the_app()
+            .into_iter()
+            .filter(|path| path.starts_with("bin/") && !KEPT_BIN.contains(&path.as_str()))
+            .collect();
+        assert!(
+            strays.is_empty(),
+            "{} files in bin/ beyond what it keeps: {:?}",
+            strays.len(),
+            first(&strays)
+        );
+    }
+
+    /// The words of a file that name a Python file, the old test runner or the old installers.
+    fn names_a_deleted_file(text: &str) -> Vec<String> {
+        text.split(|c: char| !(c.is_alphanumeric() || "/._-".contains(c)))
+            .map(|word| word.trim_matches('.'))
+            .filter(|word| {
+                (word.ends_with(".py") && !word.starts_with("dev/"))
+                    || ["tests/run.sh", "install.sh", "uninstall.sh"].contains(word)
+            })
+            .map(String::from)
+            .collect()
+    }
+
+    #[test]
+    fn no_build_check_or_document_names_a_deleted_file() {
+        let mut named = Vec::new();
+        for path in the_app() {
+            let in_scope = path == "README.md"
+                || path.starts_with("docs/")
+                || path.starts_with(".github/")
+                || path == "bin/build-app.sh"
+                || path == "bin/release.sh";
+            if !in_scope
+                || !(path.ends_with(".md") || path.ends_with(".sh") || path.ends_with(".yml"))
+            {
+                continue;
+            }
+            let text = std::fs::read_to_string(root().join(&path)).unwrap_or_default();
+            for word in names_a_deleted_file(&text) {
+                named.push(format!("{path}: {word}"));
+            }
+        }
+        assert!(
+            named.is_empty(),
+            "{} names of deleted files, first: {:?}",
+            named.len(),
+            first(&named)
+        );
+    }
+
+    #[test]
+    fn a_planted_name_is_found() {
+        assert_eq!(
+            names_a_deleted_file(
+                "Run `tests/run.sh` or bin/prwatch.py, not dev/pictures/shoot.py."
+            ),
+            ["tests/run.sh", "bin/prwatch.py"]
+        );
+    }
+}
+
+mod run_leftovers {
+    //! What a test run leaves in the temp folder ends with the run: the `prw-alone-<pid>` folder goes with its sandbox, and
+    //! the testkit's sweep removes the folders of a dead test process and ends the sessions it started. A folder whose
+    //! owner still runs stays, and so does every folder when the process list cannot be read.
+    use crate::common::{wait, World, CONFIG, PRW};
+    use std::env;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+    use std::time::Duration;
+    use testkit::{processes, sweep, Process, Sandbox};
+
+    /// Where the waiting child writes its sandbox folder and its host's pid.
+    const FILE: &str = "PRW_LEFTOVERS_FILE";
+
+    /// The pid of a process that has ended.
+    fn dead_pid() -> u32 {
+        let mut child = Command::new(PRW).arg("version").spawn().unwrap();
+        let pid = child.id();
+        child.wait().unwrap();
+        pid
+    }
+
+    /// A folder inside the sandbox that stands for the temp folder, with one folder named for a dead pid and one for a
+    /// live one.
+    fn temp_with(s: &Sandbox, name: impl Fn(u32) -> String) -> (PathBuf, PathBuf, PathBuf) {
+        let temp = s.root().join("temp");
+        let (dead, live) = (
+            temp.join(name(dead_pid())),
+            temp.join(name(std::process::id())),
+        );
+        for folder in [&dead, &live] {
+            fs::create_dir_all(folder.join("state")).unwrap();
+        }
+        (temp, dead, live)
+    }
+
+    fn listed(pid: u32) -> bool {
+        processes().is_some_and(|all| all.iter().any(|one| one.pid == pid))
+    }
+
+    fn children(of: u32) -> Vec<Process> {
+        let all = processes().expect("the process list");
+        all.into_iter().filter(|one| one.ppid == of).collect()
+    }
+
+    #[test]
+    fn an_alone_prw_folder_goes_with_its_sandbox() {
+        let s = Sandbox::alone(PRW);
+        let root = s.root().to_path_buf();
+        assert!(root.join("alone").join("prw").is_file());
+        assert_eq!(s.prw(&["version"]).code, 0);
+        drop(s);
+        assert!(!root.exists(), "the sandbox and its alone folder are gone");
+        let old = env::temp_dir().join(format!("prw-alone-{}", std::process::id()));
+        assert!(!old.exists(), "no folder of its own in the temp folder");
+    }
+
+    #[test]
+    fn an_alone_folder_of_a_dead_process_is_swept_and_a_live_one_stays() {
+        let s = Sandbox::new(PRW);
+        let (temp, dead, live) = temp_with(&s, |pid| format!("prw-alone-{pid}"));
+        let swept = sweep(&temp, processes);
+        assert_eq!(swept, vec![dead.clone()], "only the dead owner's folder");
+        assert!(!dead.exists(), "the dead owner's folder is gone");
+        assert!(live.exists(), "the live owner's folder stays");
+    }
+
+    #[test]
+    fn a_sandbox_folder_of_a_dead_process_is_swept_and_a_live_one_stays() {
+        let s = Sandbox::new(PRW);
+        let (temp, dead, live) = temp_with(&s, |pid| format!("prw-sandbox-{pid}-3"));
+        let other = temp.join(format!("prw-sandbox-{}-notes", dead_pid()));
+        fs::create_dir_all(&other).unwrap();
+        let swept = sweep(&temp, processes);
+        assert_eq!(swept, vec![dead.clone()], "only the dead owner's folder");
+        assert!(!dead.exists(), "the dead owner's folder is gone");
+        assert!(live.exists(), "the live owner's folder stays");
+        assert!(other.exists(), "a name with no number stays");
+    }
+
+    #[test]
+    fn an_owner_check_that_fails_keeps_the_folder() {
+        let s = Sandbox::new(PRW);
+        let (temp, dead, live) = temp_with(&s, |pid| format!("prw-sandbox-{pid}-0"));
+        assert!(sweep(&temp, || None).is_empty());
+        assert!(dead.exists() && live.exists(), "nothing is removed");
+    }
+
+    #[test]
+    fn a_killed_test_process_leaves_no_session() {
+        let s = Sandbox::new(PRW);
+        let file = s.root().join("waiting.txt");
+        let temp = env::temp_dir(); // the real one: a session cannot start under a longer path
+        let mut child = Command::new(env::current_exe().unwrap())
+            .args([
+                "run_leftovers::a_world_that_waits",
+                "--exact",
+                "--ignored",
+                "--nocapture",
+            ])
+            .env(FILE, &file)
+            .spawn()
+            .unwrap();
+        let ends = std::time::Instant::now() + Duration::from_secs(60);
+        while !file.exists() && std::time::Instant::now() < ends {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let told = fs::read_to_string(&file).unwrap_or_default();
+        child.kill().unwrap();
+        child.wait().unwrap();
+        let mut lines = told.lines();
+        let root = PathBuf::from(lines.next().expect("the child's sandbox folder"));
+        let host: u32 = lines.next().expect("the host's pid").parse().unwrap();
+        assert!(root.starts_with(&temp), "{root:?}");
+
+        // the killed process left its folder, its host and the host's program
+        assert!(root.exists() && listed(host), "the host outlives its test");
+        let programs = children(host);
+        assert!(!programs.is_empty(), "the host runs a program");
+
+        // a sweep that cannot read the process list touches nothing
+        sweep(&temp, || None);
+        assert!(root.exists() && listed(host), "an unknown owner is kept");
+
+        sweep(&temp, processes); // another run's sweep may take it first: only the end counts
+        assert!(!root.exists(), "the dead owner's sandbox is gone");
+        let ended = wait_5s(|| !listed(host) && programs.iter().all(|one| !listed(one.pid)));
+        assert!(ended, "the host and its program have ended");
+    }
+
+    fn wait_5s(mut done: impl FnMut() -> bool) -> bool {
+        let ends = std::time::Instant::now() + Duration::from_secs(5);
+        while std::time::Instant::now() < ends {
+            if done() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        false
+    }
+
+    /// Not a test of its own: `a_killed_test_process_leaves_no_session` starts it, reads its file and kills it.
+    #[test]
+    #[ignore = "the child of a_killed_test_process_leaves_no_session"]
+    fn a_world_that_waits() {
+        let Some(file) = env::var_os(FILE) else {
+            return;
+        };
+        let w = World::new(CONFIG);
+        let folder = w.folder("orders-121");
+        w.start(
+            "fix121",
+            "fix",
+            &[
+                "--repo",
+                "orders",
+                "--pr",
+                "121",
+                "--ticket",
+                "API-1",
+                "--folder",
+                folder.to_str().unwrap(),
+            ],
+        );
+        w.launched("fix121"); // its program runs
+        let host = w.session("API-1-orders-121-fix").expect("a host")["pid"]
+            .as_u64()
+            .unwrap();
+        let whole = Path::new(&file).with_extension("part");
+        fs::write(&whole, format!("{}\n{host}\n", w.s.root().display())).unwrap();
+        fs::rename(&whole, &file).unwrap();
+        assert!(!wait(|| false), "killed long before");
+    }
+}
+
+mod server_ends {
+    //! The sandbox's `prw serve` ends with its test: when it passes and when it panics.
+    use crate::common;
+
+    use common::server::Server;
+    use common::PRW;
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+    use std::process::Command;
+    use testkit::Sandbox;
+
+    fn alive(pid: u32) -> bool {
+        Command::new("kill")
+            .args(["-0", &pid.to_string()])
+            .stderr(std::process::Stdio::null())
+            .status()
+            .map(|status| status.success())
+            .unwrap_or(false)
+    }
+
+    #[test]
+    fn a_server_is_gone_when_its_test_ends() {
+        let s = Sandbox::new(PRW);
+        let server = Server::start(&s, &[]);
+        let pid = server.child.id();
+        assert!(alive(pid));
+        drop(server);
+        assert!(!alive(pid), "the server of a passing test still runs");
+    }
+
+    #[test]
+    fn a_server_is_gone_when_its_test_panics() {
+        let s = Sandbox::new(PRW);
+        let mut pid = 0;
+        let _ = catch_unwind(AssertUnwindSafe(|| {
+            let server = Server::start(&s, &[]);
+            pid = server.child.id();
+            panic!("a failed test");
+        }));
+        assert!(
+            pid != 0 && !alive(pid),
+            "the server of a failed test still runs"
+        );
+    }
+}
+
+mod table_senders {
+    //! Every row of the PR and ticket tables (`pr`, `item`, `step`, `question`) has a sender, and every sender names a
+    //! row. `TableDef::check` reads a table against itself; this test reads it against the code that sends its moves. It
+    //! reports what it finds and fixes nothing: a word with no sender waits for one that never comes (two PRs sat in
+    //! Fixing over an hour), and a sender with no row is a parked key at run time.
+    //!
+    //! How a sender is found (a future sender is found by the same rule):
+    //! - A sender file is a source file under `crates/` outside its tests that calls the door: `call.send(`,
+    //!   `move_as(`, `.press(`, `.advance(` (a machine's `advance(event, who)`, the ticket's or an item's) or `.enter(`
+    //!   (a PR into a state). A file that defines a table (`pub fn table()`) is not one. A typed event (`PrEvent::Word`,
+    //!   `StepEvent::Word`, `ItemEvent::Word`, `QuestionEvent::Word`) stands in its text for the quoted word it keeps.
+    //! - A row has a sender when its event is a quoted word in a sender file (a `Call` with `event: "word"`, a step
+    //!   word, a move by name), or, for the `pr` table, when the lookup of `PullRequest::enter` picks it: for each `who`
+    //!   of the row that some `.enter(` file sends as (a `Who::You`, `Who::App`, `Who::Check` or `Who::Session(` in a file
+    //!   that calls `.enter(`), `flow::event(from, to, who)` or else `PrEvent::entering(to)` is the row's event.
+    //! - A sender names a word when it is the quoted event of a `Call { tbl, event: "word" }` or the first quoted word
+    //!   of a ticket's `.advance((conn, reg), (`, `.move_as((conn, reg), (`, `.press((conn, reg), ` or its own
+    //!   `self.machine.advance(` (spaces ignored), or a typed event among the arguments of an `.advance(`, up to its
+    //!   first `)`; the table is the `tbl` of the Call, the table of the function or the table of the event's type.
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    use prw_core::state::{Event, State};
+    use prw_core::table::{Registry, TableDef, Who};
+    use prw_pr::event::PrEvent;
+    use prw_pr::flow;
+    use prw_pr::item::ItemEvent;
+    use prw_pr::pr::Pr;
+    use prw_tickets::event::StepEvent;
+    use prw_tickets::question::QuestionEvent;
+
+    const TABLES: [&str; 4] = ["pr", "item", "step", "question"];
+
+    /// The calls that move a PR through `PullRequest::enter`: it, and the methods that name where it goes.
+    const ENTERS: [&str; 4] = [".enter(", ".fall_behind(", ".fix_again(", ".start_review("];
+
+    /// Rows kept with no sender, and senders kept with no row. Each is (table, word, reason). The build of 2026-11-08
+    /// put here what the test found and did not fix (the maintainer: report them, one topic or item each). A word that
+    /// gets a sender, or a sender that gets its row, fails the test until its line is taken off.
+    const KEPT: &[(&str, &str, &str)] = &[
+    (
+        "pr",
+        "new_head",
+        "three picks (from Behind main, Check failing, Pushing) lose the lookup to the row before them in the same from and to (`rebased`, `fixed`, `pushed`)",
+    ),
+    (
+        "pr",
+        "push_held",
+        "Pushing to Staged loses the lookup to `newer_fix`, the row before it in the same from and to",
+    ),
+    (
+        "step",
+        "changes",
+        "Plan ready to Planning by a session: no code sends it; it only looked sent while door.rs, which quotes the word \"changes\" for its fold, counted as a sender file",
+    ),
+    (
+        "step",
+        "change_asked",
+        "Pr to Build by a session: no step word and no code sends it (a PR change is asked on the PR table)",
+    ),
+    (
+        "step",
+        "finished_late",
+        "Over to Done by a session: nothing sends it",
+    ),
+];
+
+    fn root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
+    }
+
+    fn rust_files(dir: &Path, found: &mut Vec<PathBuf>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                rust_files(&path, found);
+            } else if path.extension().is_some_and(|ext| ext == "rs") {
+                found.push(path);
+            }
+        }
+    }
+
+    /// The typed events of the four tables: (the name in the code, its table, the word it keeps), as
+    /// (`ItemEvent::Carried`, `item`, `carried`).
+    fn typed() -> Vec<(String, &'static str, &'static str)> {
+        fn of<E: Event>(
+            table: &'static str,
+            name: &str,
+        ) -> Vec<(String, &'static str, &'static str)> {
+            E::ALL
+                .iter()
+                .map(|event| (format!("{name}::{event:?}"), table, event.word()))
+                .collect()
+        }
+        let mut events = [
+            of::<PrEvent>("pr", "PrEvent"),
+            of::<StepEvent>("step", "StepEvent"),
+            of::<ItemEvent>("item", "ItemEvent"),
+            of::<QuestionEvent>("question", "QuestionEvent"),
+        ]
+        .concat();
+        // the longer names first: `PrEvent::FixesStagedPush` before `PrEvent::FixesStaged`
+        events.sort_by_key(|(name, ..)| std::cmp::Reverse(name.len()));
+        events
+    }
+
+    /// The text of a source file before its tests, comment lines out.
+    fn source_of(path: &Path) -> String {
+        let text = fs::read_to_string(path).unwrap();
+        let text = text.split("#[cfg(test)]").next().unwrap_or_default();
+        let mut code = String::new();
+        for line in text
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("//"))
+        {
+            code.push_str(line);
+            code.push('\n');
+        }
+        code
+    }
+
+    /// The source of a file, each typed event as the quoted word it keeps.
+    fn code_of(path: &Path) -> String {
+        let mut code = source_of(path);
+        for (name, _, word) in typed() {
+            code = code.replace(&name, &format!("\"{word}\""));
+        }
+        code
+    }
+
+    /// Every source file that sends a move: (its name, its code).
+    fn senders() -> Vec<(String, String)> {
+        let mut files = Vec::new();
+        rust_files(&root(), &mut files);
+        files.sort();
+        files
+            .iter()
+            .filter(|path| path.components().any(|part| part.as_os_str() == "src"))
+            .filter(|path| path.components().all(|part| part.as_os_str() != "tests"))
+            .map(|path| (path.strip_prefix(root()).unwrap(), code_of(path)))
+            .filter(|(_, code)| {
+                !code.contains("pub fn table() -> TableDef")
+                    && ["call.send(", ".press(", "move_as(", ".advance("]
+                        .iter()
+                        .chain(ENTERS.iter())
+                        .any(|call| code.contains(call))
+            })
+            .map(|(path, code)| (path.display().to_string(), code))
+            .collect()
+    }
+
+    /// The quoted words of a text.
+    fn quoted(text: &str) -> Vec<&str> {
+        text.split('"').skip(1).step_by(2).collect()
+    }
+
+    /// The sender sites that name an event: (table, word, file).
+    fn named(files: &[(String, String)]) -> Vec<(&'static str, String, String)> {
+        let by_function = [
+            (".advance((conn, reg), (", "step"),
+            (".move_as((conn, reg), (", "step"),
+            (".press((conn, reg), ", "step"),
+            ("self.machine.advance(", "step"),
+        ];
+        let typed = typed();
+        let by_tbl = [
+            ("PR", "pr"),
+            ("ITEM", "item"),
+            ("TABLE", "step"),
+            ("\"step\"", "step"),
+            ("\"question\"", "question"),
+        ];
+        let mut sites = Vec::new();
+        for (file, code) in files {
+            let flat: String = code.chars().filter(|c| !c.is_whitespace()).collect();
+            for (call, table) in by_function {
+                let call: String = call.chars().filter(|c| !c.is_whitespace()).collect();
+                for part in flat.split(call.as_str()).skip(1) {
+                    let tuple = part.split(')').next().unwrap_or_default();
+                    if let Some(word) = quoted(tuple).first() {
+                        sites.push((table, word.to_string(), file.clone()));
+                    }
+                }
+            }
+            let source: String = source_of(&root().join(file))
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .collect();
+            for part in source.split(".advance(").skip(1) {
+                let args = part.split(')').next().unwrap_or_default();
+                let event = typed.iter().find(|(name, ..)| args.contains(name.as_str()));
+                if let Some((_, table, word)) = event {
+                    sites.push((table, word.to_string(), file.clone()));
+                }
+            }
+            for part in code.split("Call {").skip(1) {
+                let block = part.split('}').next().unwrap_or_default();
+                let field = |name: &str| {
+                    block
+                        .split(name)
+                        .nth(1)
+                        .map(|rest| rest.split(',').next().unwrap_or_default().trim())
+                };
+                let table = field("tbl:").and_then(|tbl| {
+                    by_tbl
+                        .iter()
+                        .find(|(name, _)| *name == tbl)
+                        .map(|(_, table)| *table)
+                });
+                let word = field("event:").and_then(|event| quoted(event).first().copied());
+                if let (Some(table), Some(word)) = (table, word) {
+                    sites.push((table, word.to_string(), file.clone()));
+                }
+            }
+        }
+        sites
+    }
+
+    /// The `who`s a file that calls `.enter(` names.
+    fn entered_as(files: &[(String, String)]) -> Vec<Who<'static>> {
+        [
+            (Who::You, "Who::You"),
+            (Who::App, "Who::App"),
+            (Who::Check, "Who::Check"),
+            (Who::ANY_SESSION, "Who::Session("),
+        ]
+        .into_iter()
+        .filter(|(_, name)| {
+            files.iter().any(|(_, code)| {
+                ENTERS.iter().any(|call| code.contains(call)) && code.contains(name)
+            })
+        })
+        .map(|(who, _)| who)
+        .collect()
+    }
+
+    /// True when `PullRequest::enter` picks the row's event for one of its `who`s.
+    fn picked_by_lookup(
+        table: &TableDef,
+        (from, event, to): (&str, &str, &str),
+        by: &[Who],
+        sent_as: &[Who],
+    ) -> bool {
+        let Some(entering) = Pr::parse(to).map(PrEvent::entering) else {
+            return false;
+        };
+        by.iter().filter(|who| sent_as.contains(who)).any(|&who| {
+            flow::event(table, from, to, who)
+                .unwrap_or(entering)
+                .as_str()
+                == event
+        })
+    }
+
+    fn registry() -> Registry {
+        let mut registry = Registry::default();
+        prw_pr::register(&mut registry);
+        prw_tickets::register(&mut registry);
+        registry
+    }
+
+    /// What the test finds, one line each: `<table> · <word> · no sender` or `<table> · <word> · no row, sent in <file>`.
+    fn found() -> BTreeSet<(String, String, String)> {
+        let registry = registry();
+        let files = senders();
+        let sent_as = entered_as(&files);
+        let mut found = BTreeSet::new();
+        for name in TABLES {
+            let table = registry.table(name).unwrap();
+            for row in &table.rows {
+                let by_lookup = name == "pr"
+                    && row.from.is_some_and(|from| {
+                        picked_by_lookup(table, (from, row.event, row.to), row.by, &sent_as)
+                    });
+                let word = format!("\"{}\"", row.event);
+                let by_name = files.iter().any(|(_, code)| code.contains(&word));
+                if !by_lookup && !by_name {
+                    let from = row
+                        .from
+                        .map_or("first".into(), |from| format!("from {from}"));
+                    found.insert((
+                        name.to_string(),
+                        row.event.to_string(),
+                        format!("no sender ({from})"),
+                    ));
+                }
+            }
+        }
+        for (name, word, file) in named(&files) {
+            let table = registry.table(name).unwrap();
+            if !table.rows.iter().any(|row| row.event == word) {
+                found.insert((name.to_string(), word, format!("no row, sent in {file}")));
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn every_row_has_a_sender_and_every_sender_has_a_row() {
+        let found = found();
+        let kept: BTreeMap<(String, String), &str> = KEPT
+            .iter()
+            .map(|(table, word, why)| ((table.to_string(), word.to_string()), *why))
+            .collect();
+        let new: Vec<String> = found
+            .iter()
+            .filter(|(table, word, _)| !kept.contains_key(&(table.clone(), word.clone())))
+            .map(|(table, word, what)| format!("{table} · {word} · {what}"))
+            .collect();
+        assert!(
+            new.is_empty(),
+            "rows and senders that do not meet (fix them, or list them in KEPT with a reason):\n{}",
+            new.join("\n")
+        );
+        let stale: Vec<String> = kept
+            .keys()
+            .filter(|(table, word)| !found.iter().any(|(t, w, _)| t == table && w == word))
+            .map(|(table, word)| format!("{table} · {word}"))
+            .collect();
+        assert!(
+            stale.is_empty(),
+            "KEPT lists a word that now has a sender or a row (take it off):\n{}",
+            stale.join("\n")
+        );
+    }
+
+    #[test]
+    fn the_rule_finds_the_senders_it_should() {
+        let files = senders();
+        let paths: Vec<&str> = files.iter().map(|(path, _)| path.as_str()).collect();
+        assert!(
+            paths.iter().any(|p| p.ends_with("pr/src/pictures.rs")),
+            "{paths:?}"
+        );
+        assert!(
+            paths.iter().any(|p| p.ends_with("tickets/src/words.rs")),
+            "{paths:?}"
+        );
+        assert!(
+            !paths.iter().any(|p| p.ends_with("pr/src/pr.rs")),
+            "a table file is no sender"
+        );
+        let sites = named(&files);
+        assert!(sites.iter().any(|(t, w, _)| *t == "item" && w == "carried"));
+        assert!(sites
+            .iter()
+            .any(|(t, w, _)| *t == "step" && w == "build_it"));
+        assert!(sites.iter().any(|(t, w, _)| *t == "item" && w == "found"));
+    }
+}

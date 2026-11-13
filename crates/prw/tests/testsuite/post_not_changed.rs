@@ -3,7 +3,7 @@
 //! thread that has a reply of yours on GitHub gets nothing.
 use crate::common;
 
-use crate::pr_fix::{github, prw, CONFIG, T0, T9};
+use crate::fix::pr_fix::{github, prw, CONFIG, T0, T9};
 use common::gitworld::{kept, remote, Remote};
 use common::World;
 use serde_json::{json, Value};

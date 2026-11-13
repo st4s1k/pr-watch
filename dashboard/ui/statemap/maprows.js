@@ -5,8 +5,8 @@
 // it came round ("3 rounds" for In review, else "3 times"), then what it did. line: what the head says,
 // {done, now, words, toGo}: the card's open points when the card has them (mineReady.points, the one source of the
 // header and Merge's step), else the move's own words. kept: "Kept from <day>" while the kept history starts after the PR
-// opened. withCard(map, pr, view) adds, while the kept history starts after the PR opened, the steps the card shows done
-// (mineStrip.stages: Review, Fix, Push; a Fix or Push with "nothing to" is no state reached) that the kept moves do not hold, as Done rows before them (card: true, the card's fact as their words, "from the card, before the
+// opened. withCard(map, pr) adds, while the kept history starts after the PR opened, the steps the card shows done
+// (pr.mineSteps: Review, Fix, Push; a Fix or Push with "nothing to" is no state reached) that the kept moves do not hold, as Done rows before them (card: true, the card's fact as their words, "from the card, before the
 // kept states"): the one function both the list and the diagram read, so the map tells what the card tells. The
 // gallery's states are in ui/statemap/mapstates.js. A view gives {when} (the page's own, ownerUi.view()).
 const mapRows = (() => {
@@ -27,10 +27,10 @@ const mapRows = (() => {
     }
     return out.map((row, i) => Object.assign(row, {key: `${i}-${row.label}`}));
   }
-  function withCard(map, pr, view = ownerUi.view()) {   // the map with the card's done steps before its kept ones
+  function withCard(map, pr) {   // the map with the card's done steps before its kept ones
     if (!pr || !map || !map.partial) return map;       // a history kept from the opening is the whole truth
     const had = new Set([...map.done.map(row => row.state), map.now && map.now.state, ...map.toGo.map(row => row.state)]);
-    const added = mineStrip.stages(pr, view).filter(st => st.state === "done" && CARD[st.name] && (st.name === "Review" || !/^nothing/.test(st.fact)))
+    const added = (pr.mineSteps || []).filter(st => st.state === "done" && CARD[st.name] && (st.name === "Review" || !/^nothing/.test(st.fact)))
       .flatMap(st => CARD[st.name].filter(state => !had.has(state)).map(state => ({table: "pr", state, label: state,
         kind: state === "Staged" || state === "Pushing" ? "app" : "session", last: null, count: 1, by: "", why: st.fact, card: true})));
     if (!added.length) return map;

@@ -13,7 +13,7 @@
 const groupCard = (() => {
   const STAGE = {done: "done", you: "you", run: "run"};   // a step's state as the strip's: anything else is ahead
   const stages = steps => (steps || []).map(s => ({name: s.name, state: STAGE[s.state] || "wait", fact: s.words || ""}));
-  const strip = steps => !steps || !steps.length ? "" : `<div class="mstrip ticket" role="list" aria-label="Where it stands">${stages(steps).map(st => mineStrip.stage({}, st, {})).join("")}</div>`;
+  const strip = steps => !steps || !steps.length ? "" : `<div class="mstrip ticket" role="list" aria-label="Where it stands">${stages(steps).map(st => mineStrip.stage(st, {})).join("")}</div>`;
   const KIND = {you: "you", run: "run"};                // card.py's whose move, as the row's mark: amber yours, blue its, else a hollow ring
 
   // the plan's criteria of a session with no PR yet, each with its status, as the Review row of a PR's card

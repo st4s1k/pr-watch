@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### An opened My PRs card's steps come from prw
+
+- **Changed** Nothing changes for you, only where the work is done. `prw` now works out an opened My PRs card's steps
+  (Built, Review, Fix, Push, Merge) and draws the bar. The page only reads them. The look stays.
+
 ### Fixed a story closing late when its QA note says no under the heading
 - **Fixed** A ticket whose status comment has a "For QA" heading with "No: <why>" under it now moves to Closed after
   its merge. Its row says "Closed: QA cannot test it". Before, only a one-line "For QA: No" was read.

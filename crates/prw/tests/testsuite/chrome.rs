@@ -794,6 +794,95 @@ mod my_prs_band {
     }
 
     #[test]
+    fn an_opened_card_carries_its_steps_and_a_folded_one_none() {
+        let open = pr(1, "2026-11-02T09:00:00Z", reviewed(json!([{"id": "f1"}])));
+        let clean = pr(2, "2026-11-02T08:00:00Z", reviewed(json!([])));
+        let drawn = band(&status(json!([open, clean]), json!({})));
+        let cards = drawn["cards"].as_array().unwrap();
+        let names = |card: &Value| -> Vec<String> {
+            let steps = card["steps"].as_array().unwrap();
+            steps.iter().map(|step| step["name"].to_string()).collect()
+        };
+        assert_eq!(cards[0]["open"], true);
+        assert_eq!(
+            names(&cards[0]),
+            ["\"Review\"", "\"Fix\"", "\"Push\"", "\"Merge\""]
+        );
+        assert_eq!(cards[1]["open"], false);
+        assert_eq!(cards[1]["steps"], json!([]), "a folded card draws none");
+    }
+
+    /// The step bar template (`mine_steps.html`) written out for a card of `key` with the steps of `pr`.
+    fn bar(pr: Value) -> String {
+        let steps = prw_cards::minesteps::MineSteps::json(&pr, now());
+        let file = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../features/pages/templates/mine_steps.html"
+        );
+        let mut env = minijinja::Environment::new();
+        env.set_undefined_behavior(minijinja::UndefinedBehavior::Strict);
+        env.add_template_owned("mine_steps.html", std::fs::read_to_string(file).unwrap())
+            .unwrap();
+        let card = json!({"key": "orders#12", "steps": steps});
+        let template = env.get_template("mine_steps.html").unwrap();
+        template.render(json!({ "card": card })).unwrap()
+    }
+
+    #[test]
+    fn a_session_a_clock_and_a_push_are_drawn_where_the_page_fills_them() {
+        let owner = json!({"kind": "on it", "since": "2026-11-02T09:57:00Z"});
+        let mut working = pr(12, "2026-11-02T09:00:00Z", reviewed(json!([{"id": "f1"}])));
+        working["thread"] = json!({"owners": {"f1": owner}});
+        working["live"] = json!([{"fix": true, "busy": true, "now": "running tests",
+            "nowSince": "2026-11-02T09:58:00Z"}]);
+        let html = bar(working);
+        for part in [
+            r#"<div class="mstage run active""#,
+            r#"<span class="mfact">0 of 1 · on it <span data-tick="2026-11-02T09:57:00Z">3 min</span></span>"#,
+            r#"<span class="mdoing" title="running tests">running tests · <span data-tick="2026-11-02T09:58:00Z">2 min</span></span>"#,
+        ] {
+            assert!(html.contains(part), "{part} in {html}");
+        }
+
+        let told = json!({"state": "telling", "name": "API-12-orders", "session": "API-12-orders",
+            "told": {"status": "delivered", "at": "2026-11-02T09:55:00Z"}});
+        let told = pr(
+            12,
+            "2026-11-02T09:00:00Z",
+            json!({
+            "current": true, "review": {"findings": [{"id": "f1"}], "reviewedAt": "2026-11-02T09:22:00Z"},
+            "thread": {"tell": told}}),
+        );
+        let html = bar(told);
+        assert!(
+            html.contains(r#"0 of 1 · with <button type="button" class="seslink" data-session-view="API-12-orders""#),
+            "{html}"
+        );
+        assert!(
+            html.contains(r#"<span class="slname">API-12</span></button></span>"#),
+            "{html}"
+        );
+
+        let line = json!({"sha": "abcdef0123", "ids": ["f1", "f2"]});
+        let pushed = pr(
+            12,
+            "2026-11-02T09:00:00Z",
+            json!({
+            "current": true, "head": "abcdef0123", "review": {"findings": [{"id": "f1", "mark": "done"}]},
+            "fixPush": {"line": line}}),
+        );
+        let html = bar(pushed);
+        for part in [
+            r#"<span class="nb">· <span data-pushfix="orders#12"></span></span>"#,
+            r#"<span class="mword"><span data-pushword="orders#12"></span></span>"#,
+            r#"<div data-pushpanel="orders#12"></div>"#,
+        ] {
+            assert!(html.contains(part), "{part} in {html}");
+        }
+        assert!(!bar(pr(12, "2026-11-02T09:00:00Z", json!({}))).contains("data-pushpanel"));
+    }
+
+    #[test]
     fn the_band_puts_calls_first_then_rank_then_newest() {
         let call = json!({"calls": [{"key": "call:f2"}]});
         let open = reviewed(json!([{"id": "f1"}]));
@@ -977,7 +1066,7 @@ mod my_prs_band {
             "url": "https://github.example/acme/orders/pull/1", "lines": 40, "draft": false, "head7": "abc1234",
             "stale": false, "colour": "green", "word": "Nothing found", "icon": null, "tip": "", "mark": "idle",
             "calls": 0, "activeAt": "2026-11-02T06:59:00Z", "age": "3 h", "old": true, "open": false,
-            "fact": fact(json!({"ready": "not", "left": 2, "checks": true}))}),
+            "fact": fact(json!({"ready": "not", "left": 2, "checks": true})), "steps": []}),
             "a folded card says how ready it is"
         );
         let two = card(2);
@@ -1128,6 +1217,15 @@ mod my_prs_band {
             "{later}"
         );
         assert_eq!(cards(&later), 1, "{later}");
+        assert!(!first.contains("mstrip"), "a folded card draws no steps");
+        for drawn in [
+            r#"<b>Built</b>"#,
+            r#"<b>Review</b><span class="mfact">new push</span>"#,
+            r#"aria-label="Fix: ahead, after the review""#,
+            r#"aria-label="Merge: ahead, No private review of this head""#,
+        ] {
+            assert!(later.contains(drawn), "{drawn} in {later}");
+        }
         let shut = server.form("/my-prs/fold", &[("key", "orders#401"), ("open", "0")]);
         assert!(shut.body.contains(folded), "{}", shut.body);
 

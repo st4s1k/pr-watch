@@ -61,7 +61,12 @@ const TOUR = (() => {
   const PRIVATE = {Lock: "a private review: no lock on GitHub", Comments: "a private review: its findings show on My PRs",
     Verdict: "a private review: no verdict on GitHub"};
   const privateStep = ([name, what], i) => PRIVATE[name] ? {name, what, state: "skipped", why: PRIVATE[name]} : {name, what, state: "done", actions: i + 2};
-  const minePr = () => Object.assign(tourPr(), {current: true, autoFix: {on: false},
+  const step = (name, state, fact, more) => Object.assign({name, state, fact, lead: fact, clock: "", since: "", link: null, hint: "", push: 0, person: false,
+    life: "", doing: "", doingClock: "", doingSince: ""}, more);   // as prw says it (pr.mineSteps)
+  const mineSteps = () => [step("Review", "done", `${when(ago(3600))} \u00b7 3 found`),
+    step("Fix", "run", "1 of 3 \u00b7 on it 3 min", {lead: "1 of 3 \u00b7 on it ", clock: "3 min", since: ago(180), life: "active", doing: "running tests", doingSince: ago(120)}),
+    step("Push", "wait", "after the fixes"), step("Merge", "wait", "2 findings")];
+  const minePr = () => Object.assign(tourPr(), {current: true, autoFix: {on: false}, mineSteps: mineSteps(),
     mineState: {kind: "findings", word: "2 findings \u00b7 1 critical", colour: "amber", rank: 0, needs: true, when: `#123 \u00b7 ${when(ago(3600))}`},   // as prw says it (pr.mineState)
     live: [{text: "Fixing #123 \u00b7 working \u00b7 1 run going \u00b7 4 min", title: "It set no line; this is what PR Watch reads", fix: true,
       busy: true, now: "running tests", nowSince: ago(120)}], ci: {state: "running", running: 1,

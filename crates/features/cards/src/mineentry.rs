@@ -30,6 +30,17 @@ impl<'a> Entry<'a> {
         found.into_iter().flatten().filter(open).collect()
     }
 
+    /// The teammates' threads with no mark, not resolved, not noted and not answered.
+    pub(crate) fn open_comments(&self) -> Vec<&'a Value> {
+        let settled = |thread: &&Value| {
+            ["mark", "resolved", "noted", "answered"]
+                .iter()
+                .any(|key| truthy(&thread[*key]))
+        };
+        let threads = list(&self.0["fromReviewers"]["threads"]);
+        threads.iter().filter(|thread| !settled(thread)).collect()
+    }
+
     /// A finding of this head's review is fixed in the worktree and not pushed.
     pub(crate) fn fixed_locally(&self) -> bool {
         let fixed = |finding: &Value| finding["mark"] == "fixed locally";

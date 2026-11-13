@@ -35,7 +35,7 @@ const stateMap = (() => {
     if (map && map.review) return html`<${mapReview.Panel} map=${map} view=${view} back=${back} onBack=${onBack} onClose=${onClose}/>`;
     if (map && !map.pr && typeof mapTicket !== "undefined") return html`<${mapTicket.Panel} map=${map} view=${view} back=${back} onOpen=${onOpen} onBack=${onBack} onClose=${onClose}/>`;
     if (!map) return html`<div class="sm">${head}<p class="sm-note">${failed ? "Could not read it: try again." : "Nothing kept yet: the next check keeps its state."}</p></div>`;
-    const full = mapRows.withCard(map, pr, view), list = mapRows.rows(full, pr, view), {line, now} = list;
+    const full = mapRows.withCard(map, pr), list = mapRows.rows(full, pr, view), {line, now} = list;
     const merged = !!full.now && full.now.state === "Merged", tone = now && (merged ? "merged" : mineStrip.tone(now.running));
     return html`<div class="sm">${head}
       <div class="sm-sub">${sub(map)}${map.prs.length > 1 && html` · <${Pick} map=${map} onPick=${onPick}/>`}</div>

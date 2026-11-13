@@ -25,8 +25,8 @@
     "history from Oct 22": state({partial: true, done: [row("Fixing", 9, 5)]}),
     "kept from 03:03, card done before": {map: map({done: [], partial: true, keptFrom: at(3, 3), taken: ["pr:>Waits for GitHub"],
       now: {part: "pr", state: "Waits for GitHub", label: "Waits for GitHub", since: at(3, 3), words: "an approval", running: false}}),
-      pr: {repo: "api", number: 195, current: true, calls: [], ci: {state: "green"}, thread: null, reviewDecision: null,
-        head: "aa8e194c0ffee", review: {reviewedAt: at(1, 24), findings: [{id: "f1", mark: "fixed"}]}}, view: {when: () => "01:24"}},
+      pr: {repo: "api", number: 195, mineSteps: [{name: "Review", state: "done", fact: "01:24 \u00b7 1 found"}, {name: "Fix", state: "done", fact: "1 settled"},
+        {name: "Push", state: "done", fact: "pushed aa8e194"}, {name: "Merge", state: "wait", fact: "an approval"}]}, view: {when: () => "01:24"}},
     "nothing kept": {map: null, pr: null, view: {when: () => ""}},
   };
   mapRows.states = states; parts.statemap.states = states;

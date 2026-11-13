@@ -9,6 +9,8 @@ use prw_core::statedir::StateDir;
 use prw_core::when::when;
 use serde_json::{json, Value};
 
+use crate::Error;
+
 /// A tool result shows its first lines; the rest is counted.
 const RESULT_LINES: usize = 6;
 
@@ -204,8 +206,11 @@ pub fn export(
     (name, log): (&str, &Path),
     (title, facts): (&str, &[(&str, String)]),
     now: i64,
-) -> Result<PathBuf, String> {
-    let text = std::fs::read(log).map_err(|why| format!("{}: {why}", log.display()))?;
+) -> Result<PathBuf, Error> {
+    let text = std::fs::read(log).map_err(|why| Error::File {
+        path: log.to_path_buf(),
+        why,
+    })?;
     let text = markdown(&String::from_utf8_lossy(&text), title, facts, now);
     let folder = state_dir.join("exports");
     let file = folder.join(format!("{name}-{}.md", file_stamp(now)));
@@ -213,6 +218,9 @@ pub fn export(
     std::fs::create_dir_all(&folder)
         .and_then(|()| std::fs::write(&part, text))
         .and_then(|()| std::fs::rename(&part, &file))
-        .map_err(|why| format!("{}: {why}", file.display()))?;
+        .map_err(|why| Error::File {
+            path: file.to_path_buf(),
+            why,
+        })?;
     Ok(file)
 }

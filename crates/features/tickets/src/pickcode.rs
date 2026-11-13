@@ -2,6 +2,7 @@
 //! `/path/{id}`) looked up in the code of each watched repo, one `gh search code` per name and repo. The repo that holds
 //! the most of them is the pick; a tie, no repo or a search that fails everywhere is no pick. Only with two or more
 //! repos watched: a lone repo is the pick anyway.
+use crate::Error;
 use std::collections::HashSet;
 
 use prw_core::github::Github;
@@ -74,10 +75,10 @@ fn most(counts: &[(String, usize)]) -> Option<String> {
 }
 
 /// True when the code of `repo` holds `name`; an error when the search failed.
-fn holds(github: &Github, repo: &Repo, name: &str) -> Result<bool, String> {
+fn holds(github: &Github, repo: &Repo, name: &str) -> Result<bool, Error> {
     github
         .code_holds(repo, name)
-        .map_err(|_| format!("gh search code failed in {}", repo.name))
+        .map_err(|_| Error::Refused(format!("gh search code failed in {}", repo.name)))
 }
 
 /// The watched repo whose code holds the most names of `text`, or none.

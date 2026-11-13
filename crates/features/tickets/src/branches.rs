@@ -4,6 +4,7 @@
 //! A branch names a key when the key stands in it on its own, in any case: "API-12-void" and "feature/api-12" do;
 //! "API-120" and "XSBK-12" do not.
 
+use crate::Error;
 use prw_core::config::Settings;
 use prw_core::github::Github;
 use prw_core::keep;
@@ -29,14 +30,14 @@ pub fn names(branch: &str, key: &str) -> bool {
 
 /// `<repo>: <branch>` for each branch of the watched repos that names `key`; an error when a repo cannot be asked (the
 /// answer is then unknown, not none).
-pub fn naming(state_dir: &StateDir, key: &str) -> Result<Vec<String>, String> {
-    let github = Github::find().map_err(|e| e.to_string())?;
+pub fn naming(state_dir: &StateDir, key: &str) -> Result<Vec<String>, Error> {
+    let github = Github::find()?;
     let mut found = Vec::new();
     for repo in Settings::of(state_dir).watched() {
         found.extend(
             github
                 .branches_named(&repo, key)
-                .map_err(|why| format!("{}: {why}", repo.name))?
+                .map_err(|why| Error::Refused(format!("{}: {why}", repo.name)))?
                 .iter()
                 .filter(|branch| names(branch, key))
                 .map(|branch| format!("{}: {branch}", repo.name)),

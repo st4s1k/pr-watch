@@ -16,7 +16,6 @@ use serde_json::{json, Value};
 use crate::app::{App, Shared};
 
 use prw_tickets::ticket::Ticket;
-use prw_tickets::STALE;
 
 type Ask = Query<HashMap<String, String>>;
 
@@ -151,7 +150,7 @@ async fn click(
             &prw_core::table::Registry,
             &mut prw_core::store::Connection,
             &Value,
-        ) -> Result<String, String>
+        ) -> Result<String, prw_tickets::Error>
         + Send
         + 'static,
 ) -> Response {
@@ -159,7 +158,9 @@ async fn click(
     work(app, move |shared| {
         let outcome = shared.with_db(|conn| act(shared, &registry, conn, &request));
         let mut said = json!({"ok": outcome.is_ok(), "answer": tab(shared, false)});
-        let line = outcome.as_ref().map_or_else(Clone::clone, Clone::clone);
+        let line = outcome
+            .as_ref()
+            .map_or_else(ToString::to_string, Clone::clone);
         if outcome.is_err() {
             let key = key_of(&request);
             prw_core::log::action(&format!("tickets: {key} {name} refused: {line}"));
@@ -167,7 +168,7 @@ async fn click(
         if !line.is_empty() {
             said["message"] = json!(line);
         }
-        let stale = outcome.as_ref().is_err_and(|line| line == STALE);
+        let stale = matches!(outcome, Err(prw_tickets::Error::Stale));
         (
             if outcome.is_ok() {
                 200

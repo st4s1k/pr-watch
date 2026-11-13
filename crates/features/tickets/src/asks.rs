@@ -2,6 +2,7 @@
 //! New ticket chat drafts it. Each ask is {id, key, story, what, why, session, at, count, state, chat, how, created,
 //! told, hidden, withdrawn}. state: open, chat (a chat drafts it; it reads as open again when that chat ended with
 //! nothing created), created (the key is in `created`), not needed, withdrawn (its own story's session took the work).
+use crate::Error;
 use prw_core::chat::{Chat, ENDED};
 use prw_core::store::{self, Connection};
 use rusqlite::params;
@@ -12,14 +13,12 @@ const MAX_LINE: usize = 300;
 /// An ask that waits for the chat or its end.
 pub const LIVE: [&str; 2] = ["open", "chat"];
 
-fn broken(why: rusqlite::Error) -> String {
-    format!("pr-watch.db: {why}")
-}
-
-fn line(name: &str, text: &str) -> Result<String, String> {
+fn line(name: &str, text: &str) -> Result<String, Error> {
     let text = text.trim();
     if text.contains('\n') || !(1..=MAX_LINE).contains(&text.chars().count()) {
-        return Err(format!("{name} is one line of 1 to {MAX_LINE} characters"));
+        return Err(Error::Refused(format!(
+            "{name} is one line of 1 to {MAX_LINE} characters"
+        )));
     }
     Ok(text.to_string())
 }
@@ -50,14 +49,14 @@ pub fn get(conn: &Connection, id: &str) -> Option<Value> {
     all(conn).into_iter().find(|one| one["id"] == id)
 }
 
-fn put(conn: &mut Connection, ask: &Value) -> Result<(), String> {
-    let tx = store::write(conn).map_err(broken)?;
+fn put(conn: &mut Connection, ask: &Value) -> Result<(), Error> {
+    let tx = store::write(conn)?;
     tx.execute(
         "INSERT INTO ticket_asks (id, data) VALUES (?1, ?2) ON CONFLICT(id) DO UPDATE SET data = ?2",
         params![ask["id"].as_str().unwrap_or(""), ask.to_string()],
     )
-    .map_err(broken)?;
-    tx.commit().map_err(broken)
+    ?;
+    Ok(tx.commit()?)
 }
 
 /// The ask as it reads now: one in a chat whose chat ended with nothing created is open again.
@@ -102,7 +101,7 @@ pub fn ask(
     (what, why): (&str, &str),
     session: &str,
     now: i64,
-) -> Result<(Value, bool), String> {
+) -> Result<(Value, bool), Error> {
     let (what, why) = (line("--what", what)?, line("--why", why)?);
     if let Some(mut found) = all(conn).into_iter().find(|one| {
         one["key"] == key && live(one) && same(one["what"].as_str().unwrap_or("")) == same(&what)
@@ -113,7 +112,7 @@ pub fn ask(
     }
     let id: String = {
         let mut bytes = [0u8; 4];
-        getrandom::fill(&mut bytes).map_err(|why| why.to_string())?;
+        getrandom::fill(&mut bytes)?;
         bytes.iter().map(|b| format!("{b:02x}")).collect()
     };
     let found = json!({"id": id, "key": key, "story": story, "what": what, "why": why, "session": session, "at": now,
@@ -151,23 +150,23 @@ pub fn withdraw(
     (id, story): (&str, &str),
     (why, by): (&str, &str),
     now: i64,
-) -> Result<Value, String> {
+) -> Result<Value, Error> {
     let why = line("--why", why)?;
     let found = get(conn, id)
         .map(|one| reads(conn, &one))
         .filter(live)
-        .ok_or_else(|| format!("no ask {id} waits"))?;
+        .ok_or_else(|| Error::NoAsk(id.to_string()))?;
     if found["story"] != story {
-        return Err(format!(
+        return Err(Error::Refused(format!(
             "ask {id} is of {}, not of {story}: only its own story's sessions close it; it stays",
             found["story"].as_str().unwrap_or("")
-        ));
+        )));
     }
     edit(conn, id, &[], |one| {
         one["state"] = json!("withdrawn");
         one["withdrawn"] = json!({"why": why, "by": by, "at": now});
     })
-    .ok_or_else(|| format!("no ask {id} waits"))
+    .ok_or_else(|| Error::NoAsk(id.to_string()))
 }
 
 /// One line for each ask of `story` that waits.

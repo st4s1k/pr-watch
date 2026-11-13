@@ -2,6 +2,7 @@
 //! The review reads each decision that no later one settles, and gives each a verdict in its findings file's
 //! `decisions`: "agree", "doc lag" or "against". An "against" is asked of the architect once per decision, on the
 //! PR's ticket; the architect's answer is a new decision that settles the old one (`others::answer`).
+use crate::Error;
 use std::collections::HashSet;
 
 use prw_core::prkey::PrKey;
@@ -97,8 +98,8 @@ pub fn ask_architect(
     ticket: &str,
     pr: &str,
     (verdicts, now): (&[Value], i64),
-) -> Result<Vec<String>, String> {
-    let named = pr.parse::<PrKey>().map_err(|bad| bad.to_string())?;
+) -> Result<Vec<String>, Error> {
+    let named = pr.parse::<PrKey>()?;
     let story = Story::of(conn, ticket);
     let kept = story.standing(conn);
     let (keys, _) = others::card(conn, &story.key);

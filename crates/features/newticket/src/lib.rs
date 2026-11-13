@@ -4,5 +4,7 @@ pub mod api;
 pub mod card;
 mod create;
 mod draft;
+mod error;
+pub use error::Error;
 mod plan;
 pub mod words;

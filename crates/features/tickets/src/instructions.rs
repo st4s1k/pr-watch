@@ -1,6 +1,7 @@
 //! Your instructions: your own files, skills and texts on top of pr-implement, set in Settings › Claude Code. Read in place
 //! where the old app keeps them: `<state folder>/instructions/list.json` ({"items": [{"id", "where", "kind", "value"}]})
 //! and a text's words beside it as `<name>.md`. A `where` of "" is every repo, else a watched repo's name.
+use crate::Error;
 use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
 
@@ -121,7 +122,7 @@ pub fn listed(state_dir: &StateDir) -> Value {
 
 /// What the sorting turn reads of your instructions for every repo: a file's words, a text's words, and for a skill a
 /// line naming it (the turn opens it with the Skill tool). Why, when one is gone: the turn then waits.
-pub(crate) fn for_triage(state_dir: &StateDir) -> Result<String, String> {
+pub(crate) fn for_triage(state_dir: &StateDir) -> Result<String, Error> {
     let mut parts = Vec::new();
     for one in items(state_dir)
         .into_iter()
@@ -129,7 +130,7 @@ pub(crate) fn for_triage(state_dir: &StateDir) -> Result<String, String> {
     {
         let why = gone(state_dir, &one);
         if !why.is_empty() {
-            return Err(why);
+            return Err(Error::Refused(why));
         }
         parts.push(words_of(state_dir, &one));
     }

@@ -6,6 +6,7 @@
 //! Code acts on it: "you" is assigned to you (one Jira write, its status left alone), "other" shows as "For <who>",
 //! "unsure" says so on its row. A subtask that has an assignee gets no turn and no write. Your team's rules come from
 //! Your instructions, never from code. One story is asked per check, so a check stays short.
+use crate::Error;
 use prw_core::config::Settings;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
@@ -197,7 +198,7 @@ fn sort(
     conn: &mut Connection,
     (story, due): (&Story, &[&Value]),
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     let rules = instructions::for_triage(state_dir)?;
     let text = prompt(story, due, &rules);
     let (model, effort) = Settings::of(state_dir).model_of("planning");
@@ -207,12 +208,13 @@ fn sort(
         folder: state_dir,
         model: (&model, &effort),
         limit: LIMIT,
-    })?;
+    })
+    .map_err(Error::CoreSaid)?;
     if reply.trim().is_empty() {
-        return Err(format!(
+        return Err(Error::Refused(format!(
             "{}: the sorting turn gave no answer; it is asked again later",
             key(story.head)
-        ));
+        )));
     }
     let keys: Vec<&str> = due.iter().map(|one| key(one)).collect();
     let siblings: HashSet<&str> = story.subs.iter().map(|one| key(one)).collect();
@@ -297,7 +299,7 @@ pub fn follow(
     if let Some((story, left)) = next {
         match sort(state_dir, conn, (&story, &left), now) {
             Ok(line) => lines.push(line),
-            Err(why) => failure = Some(why),
+            Err(why) => failure = Some(why.to_string()),
         }
     }
     let (assigned, broke) = assign(conn, jira, data, now);

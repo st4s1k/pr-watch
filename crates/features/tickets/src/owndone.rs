@@ -58,6 +58,7 @@ impl OwnDone<'_> {
                     lines.push(line);
                 }
                 Err(why) => {
+                    let why = why.to_string();
                     let said = keep::note_get(conn, REFUSED, &key).ok().flatten();
                     if said.as_deref() != Some(why.as_str()) {
                         let _ = keep::note_put(conn, REFUSED, &key, &why);

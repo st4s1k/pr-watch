@@ -1,6 +1,7 @@
 //! What a ticket's own session says about it, as `prw step | ask | unask | question | decided | repo | ticket-needed`
 //! (skills-prw/prw-pr-implement). Each is a move of a table or a kept note; a step, a question or a repo that is not one gets
 //! one line saying why and nothing is kept.
+use crate::Error;
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -36,8 +37,8 @@ fn note(conn: &Connection, kind: &str, key: &str) -> Option<String> {
     keep::note_get(conn, kind, key).ok().flatten()
 }
 
-fn put(conn: &mut Connection, kind: &str, key: &str, value: &str) -> Result<(), String> {
-    keep::note_put(conn, kind, key, value).map_err(|failure| failure.line)
+fn put(conn: &mut Connection, kind: &str, key: &str, value: &str) -> Result<(), Error> {
+    keep::note_put(conn, kind, key, value).map_err(Error::from)
 }
 
 /// `prw step <KEY> <word>`: the ticket's step as its session reports it. The step it is on already says nothing new.
@@ -48,15 +49,15 @@ pub fn step(
     session: &str,
     (key, word): (&str, &str),
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     if word == "pr" && Ticket::of(conn, key).kept_state() != Some("pr") {
         let repo = Work::of(conn, key)
             .map(|here| here.repo)
             .unwrap_or_default();
         if firstpr::open_one(conn, key, &repo).is_none() {
-            return Err(format!(
+            return Err(Error::Refused(format!(
                 "{key}: no PR is open; `prw pr-staged` opens it and moves the step"
-            ));
+            )));
         }
     }
     reached(reg, conn, session, (key, word), now)
@@ -69,13 +70,13 @@ pub(crate) fn reached(
     session: &str,
     (key, word): (&str, &str),
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     let (_, event, target) = STEPS
         .iter()
         .find(|(name, ..)| *name == word)
         .ok_or_else(|| {
             let names: Vec<&str> = STEPS.iter().map(|(name, ..)| *name).collect();
-            format!("{word} is not a step: {}", names.join(", "))
+            Error::Refused(format!("{word} is not a step: {}", names.join(", ")))
         })?;
     let ticket = Ticket::of(conn, key);
     let at = ticket.kept_state().map(String::from);
@@ -85,11 +86,12 @@ pub(crate) fn reached(
     let why = format!("its session reports {word}");
     ticket
         .advance((conn, reg), (*event, &why), by(session), now)
-        .map_err(|line| match at.as_deref() {
-            Some(from) if !line.contains("is in ") => {
-                format!("{key} is in {from}: {word} is not a step from there ({line})")
-            }
-            _ => line,
+        .map_err(|why| match at.as_deref() {
+            // the door's refusal is a plain line (`Error::Stored`), so its words are all there is to read
+            Some(from) if !why.to_string().contains("is in ") => Error::Refused(format!(
+                "{key} is in {from}: {word} is not a step from there ({why})"
+            )),
+            _ => why,
         })?;
     match word {
         "planned" => {
@@ -124,13 +126,13 @@ fn advance_question(
     key: &str,
     (event, who): (QuestionEvent, Who),
     now: i64,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     Question::of(conn, key)
         .advance(event, who)
         .why("its session asks")
         .send(conn, reg, now)
         .map(|_| ())
-        .map_err(|failure| failure.line)
+        .map_err(Error::from)
 }
 
 /// The question a ticket's session has open, if one is.
@@ -147,14 +149,14 @@ pub fn ask(
     session: &str,
     (key, text, questions): (&str, &str, &[Value]),
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     if text.trim().is_empty() {
-        return Err("usage: prw ask <KEY> \"<question>\"".into());
+        return Err(Error::Usage("usage: prw ask <KEY> \"<question>\""));
     }
     if asked(conn, key).is_some() {
-        return Err(format!(
+        return Err(Error::Refused(format!(
             "{key} has a question open: take it back with `prw unask` first"
-        ));
+        )));
     }
     advance_question(reg, conn, key, (QuestionEvent::Ask, by(session)), now)?;
     put(conn, ASKED, key, text.trim())?;
@@ -172,12 +174,12 @@ pub fn unask(
     session: &str,
     (key, why): (&str, &str),
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     if why.trim().is_empty() {
-        return Err("usage: prw unask <KEY> \"<why>\"".into());
+        return Err(Error::Usage("usage: prw unask <KEY> \"<why>\""));
     }
     if asked(conn, key).is_none() {
-        return Err(format!("{key} has no open question"));
+        return Err(Error::Refused(format!("{key} has no open question")));
     }
     advance_question(reg, conn, key, (QuestionEvent::Answer, by(session)), now)?;
     mirror::show(
@@ -195,7 +197,7 @@ pub fn unask(
 }
 
 /// Your answer arrived: the question is answered, as you.
-pub fn answered(reg: &Registry, conn: &mut Connection, key: &str, now: i64) -> Result<(), String> {
+pub fn answered(reg: &Registry, conn: &mut Connection, key: &str, now: i64) -> Result<(), Error> {
     advance_question(reg, conn, key, (QuestionEvent::Answer, Who::You), now)?;
     unsent::clear(conn, key)
 }
@@ -208,7 +210,7 @@ pub fn questions(conn: &Connection, key: &str) -> Vec<Value> {
 }
 
 /// Keep the questions of `key` as given.
-pub fn keep_questions(conn: &mut Connection, key: &str, all: &[Value]) -> Result<(), String> {
+pub fn keep_questions(conn: &mut Connection, key: &str, all: &[Value]) -> Result<(), Error> {
     put(
         conn,
         QUESTIONS,
@@ -240,7 +242,7 @@ pub(crate) fn add_question(
     (role, blocks, parts): (&str, &str, &Value),
     (pr, decision): (Option<&str>, Option<&str>),
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     let mut all = questions(conn, key);
     let id = format!("q{}", all.len() + 1);
     let mut one = json!({"id": id, "for": role, "blocks": blocks_text(blocks), "parts": parts, "pr": pr,
@@ -260,7 +262,7 @@ pub fn question(
     key: &str,
     given: &[(&str, Option<&str>)],
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     let flag = |name: &str| {
         given
             .iter()
@@ -268,12 +270,13 @@ pub fn question(
     };
     let (Some(role), Some(blocks), Some(file)) = (flag("--for"), flag("--blocks"), flag("--file"))
     else {
-        return Err("usage: prw question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>]".into());
+        return Err(Error::Usage("usage: prw question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>]"));
     };
     let parts: Value = std::fs::read_to_string(file)
-        .map_err(|why| format!("{file} cannot be read: {why}"))
+        .map_err(|why| Error::Refused(format!("{file} cannot be read: {why}")))
         .and_then(|text| {
-            serde_json::from_str(&text).map_err(|why| format!("{file} is not JSON: {why}"))
+            serde_json::from_str(&text)
+                .map_err(|why| Error::Refused(format!("{file} is not JSON: {why}")))
         })?;
     let id = add_question(conn, key, (role, blocks, &parts), (flag("--pr"), None), now)?;
     let blocking = match blocks_text(blocks) {
@@ -289,12 +292,15 @@ pub fn question(
 pub fn decided(
     conn: &mut Connection,
     (key, id, read): (&str, &str, &str),
-) -> Result<String, String> {
+) -> Result<String, Error> {
     let mut all = questions(conn, key);
     let one = all
         .iter_mut()
         .find(|one| one["id"] == id)
-        .ok_or_else(|| format!("{key} has no question {id}"))?;
+        .ok_or_else(|| Error::NoQuestion {
+            key: key.to_string(),
+            id: id.to_string(),
+        })?;
     one["decided"] = json!(read);
     put(conn, QUESTIONS, key, &Value::Array(all).to_string())?;
     Ok(format!("{key}: kept what you read of {id}"))
@@ -308,14 +314,14 @@ pub fn ticket_needed(
     key: &str,
     (what, why): (&str, &str),
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     const USAGE: &str = "usage: prw ticket-needed <KEY> --what \"<one line>\" --why \"<one line>\"";
     if !valid_key(key) || what.trim().is_empty() || why.trim().is_empty() {
-        return Err(USAGE.into());
+        return Err(Error::Usage(USAGE));
     }
     let story = Story::of(conn, key).key;
     let (found, again) = asks::ask(conn, (key, &story), (what, why), session, now)
-        .map_err(|wrong| format!("{wrong}\n{USAGE}"))?;
+        .map_err(|wrong| Error::Refused(format!("{wrong}\n{USAGE}")))?;
     let id = found["id"].as_str().unwrap_or("");
     if !again {
         let text = format!(
@@ -342,14 +348,14 @@ pub fn ticket_needed_done(
     (session, key, id): (&str, &str, &str),
     why: &str,
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     const USAGE: &str = "usage: prw ticket-needed-done <KEY> <id> --why \"<one line>\"";
     if !valid_key(key) || id.is_empty() || why.trim().is_empty() {
-        return Err(USAGE.into());
+        return Err(Error::Usage(USAGE));
     }
     let story = Story::of(conn, key).key;
     asks::withdraw(conn, (id, &story), (why, session), now)
-        .map_err(|wrong| format!("{wrong}\n{}", asks::waiting(conn, &story)))?;
+        .map_err(|wrong| Error::Refused(format!("{wrong}\n{}", asks::waiting(conn, &story))))?;
     mirror::show(
         conn,
         key,
@@ -390,31 +396,30 @@ pub fn move_check(
     conn: &Connection,
     key: &str,
     name: &str,
-) -> Result<Work, String> {
-    let now =
-        Work::of(conn, key).ok_or_else(|| format!("no session of PR Watch works on {key}"))?;
+) -> Result<Work, Error> {
+    let now = Work::of(conn, key).ok_or_else(|| Error::NoSessionWorks(key.to_string()))?;
     let watched: Vec<String> = Settings::of(state_dir)
         .watched()
         .into_iter()
         .map(|repo| repo.name)
         .collect();
     if !watched.iter().any(|one| one == name) {
-        return Err(format!(
+        return Err(Error::Refused(format!(
             "{name} is not one of your repos: {}",
             watched.join(", ")
-        ));
+        )));
     }
     if now.repo == name {
-        return Err(format!("{key} is in {name} already"));
+        return Err(Error::Refused(format!("{key} is in {name} already")));
     }
     if prs::by_ticket(conn)
         .get(key)
         .is_some_and(|prs| prs.iter().any(prs::Pr::open))
     {
-        return Err(format!(
+        return Err(Error::Refused(format!(
             "{key} has an open PR in {}: it stays there",
             now.repo
-        ));
+        )));
     }
     Ok(now)
 }

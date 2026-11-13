@@ -17,7 +17,7 @@ use crate::{draft, plan};
 const MAX_BODY: usize = 1 << 20;
 
 fn jira(state_dir: &StateDir) -> Result<Jira, Failure> {
-    Jira::open(state_dir).map_err(|fail| usage(plan::failed(fail)))
+    Jira::open(state_dir).map_err(|fail| usage(fail.to_string()))
 }
 
 /// One Changed line for what `parts` say, its Undo the version before; none: "nothing changed".
@@ -141,7 +141,7 @@ fn edit(
     let jira = jira(state_dir)?;
     let read = jira
         .get(&format!("/rest/api/3/issue/{key}"))
-        .map_err(|fail| usage(format!("could not read {key}: {}", plan::failed(fail))))?["fields"]
+        .map_err(|fail| usage(format!("could not read {key}: {}", fail)))?["fields"]
         .clone();
     let before = json!({"summary": read["summary"].as_str().unwrap_or(""), "updated": read["updated"].as_str().unwrap_or(""),
         "body": adf::plain(&read["description"]).trim()});

@@ -2,16 +2,17 @@
 //! else the first folder above prw that holds skills; skills-prw/ when the release has it, else skills/.
 use std::path::{Path, PathBuf};
 
-pub fn folder() -> Result<PathBuf, String> {
+use crate::Error;
+
+pub fn folder() -> Result<PathBuf, Error> {
     if let Some(dir) = std::env::var_os("PRW_RELEASE_DIR").filter(|dir| !dir.is_empty()) {
         return Ok(PathBuf::from(dir));
     }
-    let exe =
-        std::env::current_exe().map_err(|why| format!("prw's own place is not known: {why}"))?;
+    let exe = std::env::current_exe().map_err(Error::OwnPlace)?;
     exe.ancestors()
         .find(|folder| skills_in(folder).is_dir())
         .map(Path::to_path_buf)
-        .ok_or_else(|| "the release's skills are not found: set PRW_RELEASE_DIR".into())
+        .ok_or(Error::NoRelease)
 }
 
 /// The skills the release ships: skills-prw/ when it is there, else skills/.

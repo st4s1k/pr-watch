@@ -5,10 +5,13 @@ use prw_core::statedir::StateDir;
 use prw_settings::{github, save, validate};
 use serde_json::json;
 
+use crate::Error;
+
 /// Write config.json for `host` and `repos`, as gh's login there; Err says what to fix.
-pub fn first(state_dir: &StateDir, host: &str, repos: &[&str]) -> Result<String, String> {
-    let me = github::login_of(host).map_err(|why| {
-        format!("gh is not signed in to {host} ({why}): run gh auth login --hostname {host}")
+pub fn first(state_dir: &StateDir, host: &str, repos: &[&str]) -> Result<String, Error> {
+    let me = github::login_of(host).map_err(|why| Error::NotSignedIn {
+        host: host.into(),
+        why: why.to_string(),
     })?;
     let raw = json!({
         "github_host": host,
@@ -17,12 +20,12 @@ pub fn first(state_dir: &StateDir, host: &str, repos: &[&str]) -> Result<String,
     });
     let (errors, clean) = validate(&raw, true);
     if let Some((field, why)) = errors.iter().next() {
-        return Err(format!(
-            "config.json is not written: {field}: {}",
-            why.as_str().unwrap_or("not valid")
-        ));
+        return Err(Error::BadConfig {
+            field: field.to_string(),
+            why: why.as_str().unwrap_or("not valid").into(),
+        });
     }
-    save::save(state_dir, &clean, true, "prw install")?;
+    save::save(state_dir, &clean, true, "prw install").map_err(Error::Settings)?;
     Ok(format!(
         "config: {} (signed in as {me} on {host}, {} repos)",
         state_dir.config().display(),

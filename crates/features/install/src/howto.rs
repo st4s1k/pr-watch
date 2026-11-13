@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::release;
+use crate::Error;
 
 /// The ticket board has no installed copy of its text: its README in the release.
 pub const BOARD: &str = "ticketboard";
@@ -189,14 +190,14 @@ pub fn sections(state_dir: &StateDir, name: &str) -> Option<Sections> {
 }
 
 /// The file "Open SKILL.md" shows: the text read for the panel.
-pub fn file_for(state_dir: &StateDir, name: &str, file: &str) -> Result<PathBuf, String> {
+pub fn file_for(state_dir: &StateDir, name: &str, file: &str) -> Result<PathBuf, Error> {
     if !plain(name) {
-        return Err("Which skill?".into());
+        return Err(Error::WhichSkill);
     }
     let release = release::folder()?;
     let (path, _) = place(state_dir, &release, name);
     match file {
         "SKILL.md" if path.is_file() => Ok(path),
-        _ => Err("Which file?".into()),
+        _ => Err(Error::WhichFile),
     }
 }

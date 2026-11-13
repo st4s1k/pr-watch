@@ -20,7 +20,7 @@ pub async fn run(shared: Arc<Shared>, ask: Ask) -> Result<Outcome, String> {
     let done = tokio::task::spawn_blocking(move || uninstall::run(&dir, &ask))
         .await
         .map_err(|why| why.to_string())
-        .and_then(|done| done)?;
+        .and_then(|done| done.map_err(|why| why.to_string()))?;
     tokio::spawn(async move {
         tokio::time::sleep(Duration::from_secs(1)).await;
         let _ = shared.quit.send(true);

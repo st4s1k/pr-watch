@@ -82,7 +82,7 @@ pub fn install_skills(state_dir: &StateDir) -> Result<String, Error> {
         review: true,
         extras: &[],
     };
-    skills::install(state_dir, &ask).map_err(Error::Skills)?;
+    skills::install(state_dir, &ask)?;
     Ok("Review skills installed".into())
 }
 

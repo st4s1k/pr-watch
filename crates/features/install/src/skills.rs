@@ -13,6 +13,7 @@ use prw_core::statedir::StateDir;
 use prw_core::{claude, clock, paths};
 
 use crate::release;
+use crate::Error;
 
 /// The skills once shipped under their plain name, now shipped as `prw-<name>`.
 const PREFIXED: [&str; 11] = [
@@ -54,6 +55,16 @@ enum Link {
     Elsewhere(PathBuf),
 }
 
+/// The error of one step of skill `name`, from the io error it met.
+fn skill(name: &str, step: &str) -> impl Fn(std::io::Error) -> Error {
+    let (name, step) = (name.to_string(), step.to_string());
+    move |why| Error::Skill {
+        name: name.clone(),
+        step: step.clone(),
+        why,
+    }
+}
+
 fn copy_dir(state_dir: &StateDir, name: &str) -> PathBuf {
     state_dir.join("skills").join(name)
 }
@@ -63,16 +74,16 @@ fn base_dir(state_dir: &StateDir, name: &str) -> PathBuf {
 }
 
 /// Where the link of skill `name` is: `~/.claude/skills/<name>`, or the plugin folder for a session-only skill.
-fn link_path(state_dir: &StateDir, name: &str) -> Result<PathBuf, String> {
+fn link_path(state_dir: &StateDir, name: &str) -> Result<PathBuf, Error> {
     if paths::SESSION_ONLY.contains(&name) {
         return Ok(state_dir.session_skills().join("skills").join(name));
     }
     claude::skills_folder()
         .map(|folder| folder.join(name))
-        .ok_or_else(|| "your home folder is not known".into())
+        .ok_or(Error::NoHome)
 }
 
-fn state(state_dir: &StateDir, name: &str) -> Result<Link, String> {
+fn state(state_dir: &StateDir, name: &str) -> Result<Link, Error> {
     let target = link_path(state_dir, name)?;
     let Ok(meta) = fs::symlink_metadata(&target) else {
         return Ok(Link::Missing);
@@ -80,7 +91,7 @@ fn state(state_dir: &StateDir, name: &str) -> Result<Link, String> {
     if !meta.file_type().is_symlink() {
         return Ok(Link::Folder);
     }
-    let to = fs::read_link(&target).map_err(|why| why.to_string())?;
+    let to = fs::read_link(&target)?;
     Ok(if to == copy_dir(state_dir, name) {
         Link::Copy
     } else {
@@ -139,17 +150,15 @@ fn unlink(at: &Path) -> std::io::Result<()> {
 }
 
 /// `~/.claude/skills/<name>`, a real folder, moved to `~/.claude/skill-backups/<name>-<time>`.
-fn move_aside(name: &str, at: &Path) -> Result<PathBuf, String> {
-    let backups = claude::folder()
-        .ok_or("your home folder is not known")?
-        .join("skill-backups");
+fn move_aside(name: &str, at: &Path) -> Result<PathBuf, Error> {
+    let backups = claude::folder().ok_or(Error::NoHome)?.join("skill-backups");
     let moved = backups.join(format!(
         "{name}-{}",
         clock::stamp(clock::now()).replace([':', '-', ' '], "")
     ));
     fs::create_dir_all(&backups)
         .and_then(|()| fs::rename(at, &moved))
-        .map_err(|why| format!("skill {name}: the old folder is not moved: {why}"))?;
+        .map_err(skill(name, "the old folder is not moved"))?;
     Ok(moved)
 }
 
@@ -158,7 +167,7 @@ fn install_one(
     release: &Path,
     name: &str,
     ask: &Ask,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     let (at, now) = (link_path(state_dir, name)?, state(state_dir, name)?);
     if matches!(now, Link::Folder) && !ask.force {
         return Ok(format!(
@@ -183,18 +192,18 @@ fn install_one(
             said = format!("skill {name}: old folder moved to {}; ", to.display());
         }
         Link::Elsewhere(_) => {
-            unlink(&at).map_err(|why| format!("skill {name}: the link is not removed: {why}"))?;
+            unlink(&at).map_err(skill(name, "the link is not removed"))?;
         }
         Link::Copy | Link::Missing => {}
     }
     let source = release::skills_in(release).join(name);
-    let fail = |why: std::io::Error| format!("skill {name}: not installed: {why}");
+    let fail = skill(name, "not installed");
     if !copy.is_dir() {
-        copy_tree(&source, &copy).map_err(fail)?;
-        copy_tree(&source, &base_dir(state_dir, name)).map_err(fail)?;
+        copy_tree(&source, &copy).map_err(&fail)?;
+        copy_tree(&source, &base_dir(state_dir, name)).map_err(&fail)?;
     }
     Skill { state_dir, name }.link_copy()?;
-    write_small(release, name).map_err(fail)?;
+    write_small(release, name).map_err(&fail)?;
     Ok(format!("{said}skill {name} installed"))
 }
 
@@ -207,20 +216,20 @@ struct Skill<'a> {
 impl Skill<'_> {
     /// Its copy linked where it is loaded from, when nothing is there yet; the plugin folder written for a
     /// session-only skill.
-    fn link_copy(&self) -> Result<(), String> {
+    fn link_copy(&self) -> Result<(), Error> {
         let name = self.name;
         let (at, copy) = (
             link_path(self.state_dir, name)?,
             copy_dir(self.state_dir, name),
         );
-        let fail = |why: std::io::Error| format!("skill {name}: not linked: {why}");
+        let fail = skill(name, "not linked");
         if fs::symlink_metadata(&at).is_err() {
             fs::create_dir_all(at.parent().unwrap_or(&at))
                 .and_then(|()| link(&copy, &at))
-                .map_err(fail)?;
+                .map_err(&fail)?;
         }
         if paths::SESSION_ONLY.contains(&name) {
-            write_plugin(self.state_dir).map_err(fail)?;
+            write_plugin(self.state_dir).map_err(&fail)?;
         }
         Ok(())
     }
@@ -301,7 +310,7 @@ fn retire_one(
     name: &str,
     into: &str,
     dry: bool,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, Error> {
     let at = link_path(state_dir, name)?;
     let copy = copy_dir(state_dir, name);
     let now = state(state_dir, name)?;
@@ -325,7 +334,7 @@ fn retire_one(
             said = format!("{said}; your folder moved to {}", to.display());
         }
         Link::Copy | Link::Elsewhere(_) => {
-            unlink(&at).map_err(|why| format!("skill {name}: the link is not removed: {why}"))?;
+            unlink(&at).map_err(skill(name, "the link is not removed"))?;
         }
         Link::Missing => {}
     }
@@ -335,8 +344,7 @@ fn retire_one(
             let to = move_aside(name, &copy)?;
             said = format!("{said}; your edited copy moved to {}", to.display());
         } else {
-            fs::remove_dir_all(&copy)
-                .map_err(|why| format!("skill {name}: the copy is not removed: {why}"))?;
+            fs::remove_dir_all(&copy).map_err(skill(name, "the copy is not removed"))?;
         }
     }
     let _ = fs::remove_dir_all(base_dir(state_dir, name));
@@ -344,7 +352,7 @@ fn retire_one(
 }
 
 /// The summary lines of the retired skills taken out.
-fn retire(state_dir: &StateDir, dry: bool) -> Result<Vec<String>, String> {
+fn retire(state_dir: &StateDir, dry: bool) -> Result<Vec<String>, Error> {
     let mut lines = Vec::new();
     for (name, into) in RETIRED {
         lines.extend(retire_one(state_dir, name, into, dry)?);
@@ -361,7 +369,7 @@ pub fn carry_prefixed(
     state_dir: &StateDir,
     release: &Path,
     shipped: &[String],
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, Error> {
     let has = |name: &str| shipped.iter().any(|one| one == name);
     let mut lines = Vec::new();
     for plain in PREFIXED {
@@ -370,11 +378,11 @@ pub fn carry_prefixed(
         if !has(&name) || has(plain) || !old.is_dir() || new.exists() {
             continue;
         }
-        let fail = |why: std::io::Error| format!("skill {plain}: not moved to {name}: {why}");
-        fs::rename(&old, &new).map_err(fail)?;
+        let fail = skill(plain, &format!("not moved to {name}"));
+        fs::rename(&old, &new).map_err(&fail)?;
         let (was, now) = (base_dir(state_dir, plain), base_dir(state_dir, &name));
         if was.is_dir() && !now.exists() {
-            fs::rename(&was, &now).map_err(fail)?;
+            fs::rename(&was, &now).map_err(&fail)?;
         }
         let earlier = claude::skills_folder()
             .map(|folder| folder.join(plain))
@@ -383,7 +391,7 @@ pub fn carry_prefixed(
         let mut unlinked = false;
         for at in earlier {
             if fs::read_link(&at).ok().as_deref() == Some(old.as_path()) {
-                unlink(&at).map_err(fail)?;
+                unlink(&at).map_err(&fail)?;
                 unlinked = true;
             }
         }
@@ -395,7 +403,7 @@ pub fn carry_prefixed(
                 name: &name,
             }
             .link_copy()?;
-            write_small(release, &name).map_err(fail)?;
+            write_small(release, &name).map_err(&fail)?;
         }
         lines.push(format!("skill {plain}: moved to {name}"));
     }
@@ -403,7 +411,7 @@ pub fn carry_prefixed(
 }
 
 /// The skills asked for, one line each. An optional skill only when named in `extras`.
-pub fn install(state_dir: &StateDir, ask: &Ask) -> Result<Vec<String>, String> {
+pub fn install(state_dir: &StateDir, ask: &Ask) -> Result<Vec<String>, Error> {
     let release = release::folder()?;
     let shipped = names(&release);
     let mut lines = if ask.dry {
@@ -430,14 +438,14 @@ pub fn install(state_dir: &StateDir, ask: &Ask) -> Result<Vec<String>, String> {
 }
 
 /// An update takes out the retired skills as `install` does: how many went.
-pub fn retire_installed(state_dir: &StateDir) -> Result<usize, String> {
+pub fn retire_installed(state_dir: &StateDir) -> Result<usize, Error> {
     Ok(retire(state_dir, false)?.len())
 }
 
 /// An update installs each review skill of the release that has no copy and no link yet: how many. A session-only
 /// skill whose copy is there but whose plugin link is not (an install before the plugin folder) is linked. An optional
 /// skill, a folder of your own and a link elsewhere stay as they are.
-pub fn install_new(state_dir: &StateDir, release: &Path) -> Result<usize, String> {
+pub fn install_new(state_dir: &StateDir, release: &Path) -> Result<usize, Error> {
     let ask = Ask {
         force: false,
         dry: false,

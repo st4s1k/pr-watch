@@ -423,7 +423,7 @@ async fn fix(State(run): State<Run>, Posted(form): Posted<Form>) -> Response {
         return (StatusCode::BAD_REQUEST, "No such tool.").into_response();
     }
     let asked = tool.clone();
-    let problem = blocking(move || prw_install::fix(&asked).err())
+    let problem = blocking(move || prw_install::fix(&asked).err().map(|why| why.to_string()))
         .await
         .flatten();
     if form.first("screen") == Some("repos") {

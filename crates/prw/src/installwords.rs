@@ -30,7 +30,7 @@ pub fn install(state_dir: &StateDir, args: &Args) -> Reply {
     if let Some(tool) = args.flag("--fix") {
         return prw_install::fix(tool)
             .map(|line| format!("{line}\n"))
-            .map_err(refused);
+            .map_err(|why| refused(why.to_string()));
     }
     if args.has("--check") {
         let (lines, missing) = check::report(state_dir);
@@ -57,7 +57,7 @@ pub fn install(state_dir: &StateDir, args: &Args) -> Reply {
         host: args.flag("--host").unwrap_or(""),
         repos: &repos,
     };
-    let mut lines = ask.run(state_dir).map_err(refused)?;
+    let mut lines = ask.run(state_dir).map_err(|why| refused(why.to_string()))?;
     lines.push(if ask.dry {
         "Dry run: nothing was changed.".into()
     } else {
@@ -71,7 +71,7 @@ pub fn switch(app: &App, args: &Args) -> Reply {
     let dry = args.has("--dry-run");
     let mut lines = prw_switch::Switch::new(app.state_dir(), app.registry())
         .run(dry)
-        .map_err(refused)?;
+        .map_err(|why| refused(why.to_string()))?;
     lines.push(if dry {
         "Dry run: nothing was changed.".into()
     } else {
@@ -83,7 +83,8 @@ pub fn switch(app: &App, args: &Args) -> Reply {
 /// `prw install --old-files [--dry-run]`: the first update after the switch does this by itself; this does it now.
 pub fn old_files(state_dir: &StateDir, args: &Args) -> Reply {
     let dry = args.has("--dry-run");
-    let mut lines = prw_switch::old_files(state_dir, dry).map_err(refused)?;
+    let mut lines =
+        prw_switch::old_files(state_dir, dry).map_err(|why| refused(why.to_string()))?;
     lines.push(if dry {
         "Dry run: nothing was changed.".into()
     } else {
@@ -102,7 +103,7 @@ pub fn uninstall(state_dir: &StateDir, args: &Args) -> Reply {
     if !ask.dry {
         prw_serve::Serve::of(state_dir).quit()?;
     }
-    let done = uninstall::run(state_dir, &ask).map_err(refused)?;
+    let done = uninstall::run(state_dir, &ask).map_err(|why| refused(why.to_string()))?;
     if args.json() {
         return Ok(wire::json(json!({"lines": done.lines, "left": done.left})));
     }

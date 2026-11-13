@@ -68,7 +68,7 @@ async fn switch(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respo
         return (StatusCode::BAD_REQUEST, "Which switch?").into_response();
     };
     let (on, dir) = (sent.one("on") == "1", pages.state_dir.clone());
-    let done = blocking(move || extras::set(&dir, extra, on))
+    let done = blocking(move || extras::set(&dir, extra, on).map_err(|why| why.to_string()))
         .await
         .unwrap_or_else(|| Err("It did not finish.".into()));
     // what was done goes beside Undo last save; why it was not, in red under the switch itself
@@ -147,10 +147,13 @@ async fn reveal(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respo
         sent.one("file").to_string(),
     );
     let shown = file.clone();
-    let done =
-        blocking(move || howto::file_for(&dir, &name, &file).and_then(|path| open::reveal(&path)))
-            .await
-            .unwrap_or_else(|| Err("It did not finish.".into()));
+    let done = blocking(move || {
+        howto::file_for(&dir, &name, &file)
+            .map_err(|why| why.to_string())
+            .and_then(|path| open::reveal(&path))
+    })
+    .await
+    .unwrap_or_else(|| Err("It did not finish.".into()));
     let said = done
         .as_ref()
         .map_or_else(String::clone, |()| format!("{shown} shown."));

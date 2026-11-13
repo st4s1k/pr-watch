@@ -4,10 +4,12 @@ use prw_core::claude::{self, ClaudeSettings};
 use prw_core::statedir::StateDir;
 use prw_settings::permissions;
 
+use crate::Error;
+
 /// How many rules were taken out (`dry`: how many would be); Err says why the file was left alone.
-pub fn remove(state_dir: &StateDir, dry: bool) -> Result<usize, String> {
-    let path = claude::settings_path().ok_or("your home folder is not known")?;
-    let mut settings = claude::read_settings(&path)?;
+pub fn remove(state_dir: &StateDir, dry: bool) -> Result<usize, Error> {
+    let path = claude::settings_path().ok_or(Error::NoHome)?;
+    let mut settings = claude::read_settings(&path).map_err(Error::Claude)?;
     let ours: Vec<String> = permissions::rules()
         .iter()
         .map(|rule| rule.trim_matches('"').to_string())
@@ -23,7 +25,9 @@ pub fn remove(state_dir: &StateDir, dry: bool) -> Result<usize, String> {
     });
     let taken = before - allow.len();
     if taken > 0 && !dry {
-        ClaudeSettings::new(state_dir).write(&path, &settings)?;
+        ClaudeSettings::new(state_dir)
+            .write(&path, &settings)
+            .map_err(Error::Claude)?;
     }
     Ok(taken)
 }
@@ -38,9 +42,9 @@ fn old(rule: &str) -> bool {
 
 /// The old app's rules taken out and prw's put in their place, when you had any (consent was given once: no rule
 /// of yours is added). How many old rules went; Err says why the file was left alone.
-pub fn switch(state_dir: &StateDir, dry: bool) -> Result<usize, String> {
-    let path = claude::settings_path().ok_or("your home folder is not known")?;
-    let mut settings = claude::read_settings(&path)?;
+pub fn switch(state_dir: &StateDir, dry: bool) -> Result<usize, Error> {
+    let path = claude::settings_path().ok_or(Error::NoHome)?;
+    let mut settings = claude::read_settings(&path).map_err(Error::Claude)?;
     let Some(allow) = settings["permissions"]["allow"].as_array_mut() else {
         return Ok(0);
     };
@@ -56,6 +60,8 @@ pub fn switch(state_dir: &StateDir, dry: bool) -> Result<usize, String> {
             allow.push(rule);
         }
     }
-    ClaudeSettings::new(state_dir).write(&path, &settings)?;
+    ClaudeSettings::new(state_dir)
+        .write(&path, &settings)
+        .map_err(Error::Claude)?;
     Ok(taken)
 }

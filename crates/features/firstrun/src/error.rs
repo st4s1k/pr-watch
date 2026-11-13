@@ -24,7 +24,7 @@ pub enum Error {
     Github(String),
     /// What installing the review skills said.
     #[error("{0}")]
-    Skills(String),
+    Skills(#[from] prw_install::Error),
     /// What the first check said, with the repos that failed.
     #[error("{0}")]
     FirstCheck(String),

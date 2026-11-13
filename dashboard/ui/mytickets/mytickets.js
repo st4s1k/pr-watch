@@ -121,8 +121,10 @@ const myTickets = (() => {
   const asked = (r, onAct) => r.jira && r.jira.ask && html`<button class="small primary" disabled=${!!pressing}
     onClick=${press(r.key, "jiramove", onAct, {point: r.jira.ask.point, yes: true})}>Move</button>
     <button class="small" disabled=${!!pressing} onClick=${press(r.key, "jiramove", onAct, {point: r.jira.ask.point, yes: false})}>Not now</button>`;
-  // a Jira call that failed, muted under the row (no path is the owner line)
-  const failed = r => r.jira && r.jira.failed && html`<div class="tkjira">${r.jira.text}</div>`;
+  // a Jira call that failed, or what a story move waits for (a link to main's run when it is red), muted under the row
+  // (no path is the owner line)
+  const failed = r => r.jira && (r.jira.failed || r.jira.waits) && html`<div class="tkjira">${r.jira.href
+    ? html`<a href=${r.jira.href} target="_blank" rel="noopener">${r.jira.text}</a>` : r.jira.text}</div>`;
   // [the row, its card under it when opened], each keyed; t: the tab's {onAct, startFull: the dialog's choice at
   // first, opened, flip, local, onTerm, lit: the key a jump landed on, lit for a moment, stamp: its read's words, so a card's comment counts read again, readComments: the
   // gallery's, the server's by default}

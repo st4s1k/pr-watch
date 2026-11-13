@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a story moving before its sessions finished and main's run was green
+- **Fixed** A story, or a ticket with no story, waits after its last merge. It moves or asks only once its sessions
+  have finished and main's run of the merge commit is green. Its row says what it waits for. A red run is named with
+  a link. Before, it moved three minutes after the merge, while main's `test` job still ran.
+
 ### Core's last 58 string errors are typed
 
 - **Changed** Nothing changes for you, only the code. The rest of `prw-core` returns its own `Error` enum too, with the

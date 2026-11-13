@@ -19,6 +19,7 @@ use prw_errors::Report;
 use serde_json::{json, Value};
 
 use crate::points::{self, POINTS};
+use crate::storywait::Wait;
 use crate::{columns, path, read};
 
 pub const NONE: &str = "—";
@@ -372,7 +373,9 @@ fn withdraw_unreachable(
 /// with Fully automatic on, every row that has a move moves it, an asked one too.
 /// A ticket at or past the target by the board's column order, or done, gets neither, and its open question goes. The
 /// QA note is read again for each merge and story point, an asked one too: when QA cannot test it, the question is asked
-/// again for Closed. A failed Jira call goes to Errors and is tried again at the next check. The lines say what was done.
+/// again for Closed. A story move (or a lone ticket's) at its last merge waits first, before the note is read, while a
+/// merged ticket of it still finishes or main's run of the last merge commit goes or is red (storywait.rs); the row says
+/// which. A failed Jira call goes to Errors and is tried again at the next check. The lines say what was done.
 pub fn follow(
     state_dir: &StateDir,
     conn: &mut Connection,
@@ -408,7 +411,7 @@ pub fn follow(
         let before = record_of(conn, key, point);
         let state = before.as_ref().and_then(|one| one["state"].as_str());
         let asked = state == Some("asked");
-        if state.is_some_and(|state| state != "failed" && state != "asked") {
+        if state.is_some_and(|state| !matches!(state, "failed" | "asked" | "waits")) {
             continue;
         }
         let Some(mut status) = status.clone() else {
@@ -417,19 +420,64 @@ pub fn follow(
             }
             continue;
         };
-        if *point == "merge" || *point == "story" {
-            match qa_cannot(jira, &story_of(key).unwrap_or_else(|| key.clone())) {
-                Ok(true) => status = "Closed".into(),
-                Ok(false) => {}
-                Err(fail) => {
-                    lines.push(format!("{key}: its status comment was not read: {fail}"));
+        let (at, category) = standing(read, key);
+        let columns = columns::for_key(state_dir, conn, jira, read, key, now);
+        let passed = |status: &str| columns::passed(columns.as_deref(), &at, &category, status);
+        let waiting = if *point == "story" {
+            Wait::of(state_dir, conn, read, key, now)
+        } else {
+            None
+        };
+        let noted = |status: &str| {
+            if *point == "merge" || *point == "story" {
+                match qa_cannot(jira, &story_of(key).unwrap_or_else(|| key.clone())) {
+                    Ok(true) => Ok("Closed".to_string()),
+                    Ok(false) => Ok(status.to_string()),
+                    Err(fail) => Err(format!("{key}: its status comment was not read: {fail}")),
+                }
+            } else {
+                Ok(status.to_string())
+            }
+        };
+        if let Some(wait) = &waiting {
+            // the note can still turn the target into Closed, so a story at the target waits too
+            let target = if passed(&status) {
+                noted(&status)
+            } else {
+                Ok(status.clone())
+            };
+            match target {
+                Ok(target) if passed(&target) => {}
+                Ok(_) => {
+                    let held = Held {
+                        key,
+                        point,
+                        status: &status,
+                        why: words,
+                        now,
+                    };
+                    lines.extend(held.keep(state_dir, conn, wait, before.as_ref()));
+                    continue;
+                }
+                Err(line) => {
+                    lines.push(line);
                     continue;
                 }
             }
         }
-        let (at, category) = standing(read, key);
-        let columns = columns::for_key(state_dir, conn, jira, read, key, now);
-        if columns::passed(columns.as_deref(), &at, &category, &status) {
+        if state == Some("waits") {
+            // the wait is over: its row words go before anything else is read
+            prw_errors::recovered(state_dir, &source(key, point));
+            let _ = keep::note_del(conn, KIND, &format!("{key}:{point}"));
+        }
+        match noted(&status) {
+            Ok(target) => status = target,
+            Err(line) => {
+                lines.push(line);
+                continue;
+            }
+        }
+        if passed(&status) {
             prw_errors::recovered(state_dir, &source(key, point));
             keep_record(conn, now, (key, point), &status, "declined", "", words);
         } else if asked && !full && before.is_some_and(|one| one["status"] == status.as_str()) {
@@ -453,6 +501,49 @@ pub fn follow(
     lines
 }
 
+/// A story move that waits: its row, and the words of what it waits for.
+struct Held<'a> {
+    key: &'a str,
+    point: &'a str,
+    status: &'a str,
+    why: &'a str,
+    now: i64,
+}
+
+impl Held<'_> {
+    /// Keep that the move waits for `wait`, the row's words and link; one line when the words are new. An unread run is
+    /// one line in Errors, tried again at the next check; the other waits clear it.
+    fn keep(
+        &self,
+        state_dir: &StateDir,
+        conn: &mut Connection,
+        wait: &Wait,
+        before: Option<&Value>,
+    ) -> Option<String> {
+        let Held {
+            key,
+            point,
+            status,
+            why,
+            now,
+        } = *self;
+        let (said, url) = wait.said();
+        if let Wait::Unread(fail) = wait {
+            let what = format!("{key}: main's run of its last merge was not read");
+            let mut error = Report::new(&source(key, point), "error", &what);
+            error.detail = Some(fail.clone());
+            error.fix_hint = Some("It is tried again at the next check.".into());
+            prw_errors::report(state_dir, &error);
+        } else {
+            prw_errors::recovered(state_dir, &source(key, point));
+        }
+        let new = before.is_none_or(|one| one["said"] != said.as_str());
+        let record = json!({"key": key, "point": point, "status": status, "state": "waits", "said": said, "url": url, "why": why, "at": now});
+        let _ = keep::note_put(conn, KIND, &format!("{key}:{point}"), &record.to_string());
+        new.then(|| format!("{key}: {}", lowered(&said)))
+    }
+}
+
 /// A failed move that is not tried again (its point is no longer reached, or its row names another status or no move)
 /// goes from Errors and from the notes.
 fn forget_failures(
@@ -470,7 +561,7 @@ fn forget_failures(
             && wanted.iter().any(|(p, (status, _))| {
                 *p == point && status.as_deref() == record["status"].as_str()
             });
-        if record["state"] == "failed" && !still {
+        if matches!(record["state"].as_str(), Some("failed" | "waits")) && !still {
             prw_errors::recovered(state_dir, &source(key, point));
             let _ = keep::note_del(conn, KIND, &slot);
         }
@@ -550,7 +641,8 @@ pub fn said(conn: &Connection, now: i64) -> serde_json::Map<String, Value> {
             found.insert(
                 key,
                 json!({"text": text, "hover": hover, "ask": if asked { json!({"point": record["point"]}) } else { Value::Null },
-                    "failed": text.starts_with("Move to"), "stuck": text.starts_with(STUCK)}),
+                    "failed": text.starts_with("Move to"), "waits": record["state"] == "waits",
+                    "href": record["url"].as_str().filter(|url| !url.is_empty()), "stuck": text.starts_with(STUCK)}),
             );
         }
     }

@@ -55,7 +55,7 @@ pub fn words(point: &str) -> &'static str {
         .map_or("", |(_, said)| said)
 }
 
-fn pictures(conn: &Connection) -> Vec<Picture> {
+pub(crate) fn pictures(conn: &Connection) -> Vec<Picture> {
     keep::picture_keys(conn, PR)
         .unwrap_or_default()
         .iter()

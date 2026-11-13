@@ -1,10 +1,9 @@
-//! One repo's read: the check runs on main's newest commit, GitHub's latest of each name.
+//! The check runs on one commit of main (its newest, or a merge commit), GitHub's latest of each name.
 use prw_core::github::Github;
 use prw_core::settings::Repo;
 use serde_json::Value;
 
 use super::ci;
-use super::BRANCH;
 
 /// A failure on one line, as long as the Errors panel keeps.
 fn said(why: &str) -> String {
@@ -12,10 +11,10 @@ fn said(why: &str) -> String {
     text.chars().take(200).collect()
 }
 
-/// Main's CI of `repo` now, or the last state with what the read met. `before`: the last check's; `at`: a stamp.
-pub fn read(github: &Github, repo: &Repo, before: Option<&Value>, at: &str) -> Value {
+/// Main's CI of `repo` on `commit` now, or the last state with what the read met. `before`: the last check's; `at`: a stamp.
+pub fn read(github: &Github, repo: &Repo, commit: &str, before: Option<&Value>, at: &str) -> Value {
     let path = format!(
-        "repos/{}/commits/{BRANCH}/check-runs?per_page=100",
+        "repos/{}/commits/{commit}/check-runs?per_page=100",
         repo.repo
     );
     let runs = github

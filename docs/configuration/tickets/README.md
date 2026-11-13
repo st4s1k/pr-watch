@@ -54,6 +54,10 @@ answer, the row and the Errors panel say so and the next check tries again.
 A ticket already at or past the target, by the order of its board's columns, or done, is not asked and not moved; a
 question it had goes away. A status the board does not list asks as before. Before each move, and at each check of an
 open question, the QA note is read again: when QA cannot test it, the target is Closed.
+A story's move (or a ticket's with no story) at its last merge waits first: while a merged ticket of it is still
+finishing, or main's run of the last merge commit goes or is red. Its row says "Waits for main's run of abc1234." or
+"Main's run build is red on abc1234." (a link to the run); it moves, or asks, once the run is green. A repo with no
+checks on main never waits.
 
 PR Watch also logs the time worked on each subtask, by itself: a session's work, minus every stretch of over 15
 minutes with no turn, goes on its subtask when the session ends and before the move to Pending, which Jira refuses

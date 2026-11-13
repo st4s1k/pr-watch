@@ -62,6 +62,12 @@ impl<'a> Main<'a> {
     }
 }
 
+/// Main's run of one commit (a merge commit) at `at`, judged by `ci::of`: `state` green, running, red, none, or unknown
+/// with `error`.
+pub fn run_of(github: &Github, repo: &Repo, sha: &str, at: &str) -> Value {
+    read::read(github, repo, sha, None, at)
+}
+
 /// The check's turn: main's CI read for each of `repos` (in parallel), kept, and the notifications of the repos whose
 /// main went red or green again. What is settled is kept before they are returned: a turn is never told twice.
 pub fn check(github: &Github, conn: &mut Connection, repos: &[Repo], now: i64) -> Vec<Notice> {
@@ -76,7 +82,7 @@ pub fn check(github: &Github, conn: &mut Connection, repos: &[Repo], now: i64) -
             .iter()
             .zip(&before)
             .map(|(repo, before)| {
-                scope.spawn(move || read::read(github, repo, before.as_ref(), at))
+                scope.spawn(move || read::read(github, repo, BRANCH, before.as_ref(), at))
             })
             .collect();
         tasks

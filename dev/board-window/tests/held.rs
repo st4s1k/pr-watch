@@ -132,3 +132,22 @@ fn another_session_is_held_again() {
     assert!(hold(&quiz_in("Open it as a draft PR?", "s1"), &w).is_some());
     assert!(hold(&quiz_in("Is a draft right here?", "s2"), &w).is_some());
 }
+
+// A trial of the session's guard leaves no record in the state folder, and a `<path>` blank is not tried.
+#[test]
+fn a_trial_leaves_no_errors_record_and_a_placeholder_is_not_tried() {
+    let state = std::env::temp_dir().join(format!("dev-guard-held-state-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&state);
+    std::fs::create_dir_all(&state).unwrap();
+    let w = world("record");
+    // a made-up guard that, like the real one, writes a record where PRW_STATE_DIR points before it refuses
+    let guard = "in=$(cat); echo r >> \"$PRW_STATE_DIR/errors.log\"; case \"$in\" in *'prw repo'*|*'<path>'*) echo no >&2; exit 2;; esac; exit 0 # guard ";
+    let settings = json!({"hooks": {"PreToolUse": [{"hooks": [{"command": guard}]}]}}).to_string();
+    let sessions = json!({"sessions": [{"id": "plan-API-4843", "command": ["claude", "--settings", settings]}]}).to_string();
+    let w = World { decisions: w.decisions.clone(), held_dir: w.held_dir.clone(), sessions };
+    std::env::set_var("PRW_STATE_DIR", &state);
+    assert!(hold(&message("run `prw repo API-4843 team-repo` now"), &w).is_some());
+    assert!(hold(&message("read `git show origin/main:<path>` please"), &w).is_none());
+    assert!(!state.join("errors.log").exists());
+    let _ = std::fs::remove_dir_all(&state);
+}

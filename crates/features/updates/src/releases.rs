@@ -5,6 +5,8 @@ use prw_core::github::Github;
 use prw_core::version;
 use serde_json::Value;
 
+use crate::Error;
+
 pub struct Release {
     pub version: String,
     pub date: String,
@@ -15,11 +17,9 @@ pub struct Release {
     pub beta: bool,
 }
 
-fn api(host: &str, path: &str) -> Result<Value, String> {
-    let out = Github::find()
-        .and_then(|github| github.read_on(host, &["api", path]))
-        .map_err(|e| e.to_string())?;
-    serde_json::from_str(&out).map_err(|why| format!("the release list is not JSON: {why}"))
+fn api(host: &str, path: &str) -> Result<Value, Error> {
+    let out = Github::find().and_then(|github| github.read_on(host, &["api", path]))?;
+    serde_json::from_str(&out).map_err(Error::NotJson)
 }
 
 fn full(entry: &Value) -> bool {
@@ -33,7 +33,7 @@ pub fn list_path(repo: &str) -> String {
 
 /// The newest 30 releases of `repo` (drafts and pre-releases too). When they hold no full release (betas piled up),
 /// GitHub's Latest goes after them: the newest full release, which an update with Beta updates off takes.
-pub fn list(host: &str, repo: &str) -> Result<Vec<Value>, String> {
+pub fn list(host: &str, repo: &str) -> Result<Vec<Value>, Error> {
     let mut entries = api(host, &list_path(repo))?
         .as_array()
         .cloned()

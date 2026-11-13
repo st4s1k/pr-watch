@@ -5,10 +5,12 @@ use prw_core::clock;
 use prw_core::github::Github;
 use prw_core::keep::Reply;
 use prw_core::settings::Repo;
-use prw_core::Error;
+use prw_core::Error as Failed;
 use prw_pr::conversation;
 use prw_pr::picture::Thread;
 use serde_json::Value;
+
+use crate::Error;
 
 const LINE: &str = "query($thread: ID!) { node(id: $thread) { __typename ... on PullRequestReviewThread { isResolved \
     comments(last: 50) { nodes { createdAt author { login } } } } } }";
@@ -18,15 +20,15 @@ const THERE: &str = "a reply of yours is there already";
 /// What a thread has now: (who, when, yours) of each comment, oldest first.
 type Said = Vec<(String, i64, bool)>;
 
-fn ask(github: &Github, repo: &Repo, args: &[&str]) -> Result<Value, String> {
+fn ask(github: &Github, repo: &Repo, args: &[&str]) -> Result<Value, Error> {
     match github.read(repo, args) {
-        Ok(out) => serde_json::from_str(&out).map_err(|why| format!("no JSON: {why}")),
-        Err(Error::NoNode(_)) => Ok(Value::Null),
-        Err(why) => Err(why.to_string()),
+        Ok(out) => serde_json::from_str(&out).map_err(Error::NoJson),
+        Err(Failed::NoNode(_)) => Ok(Value::Null),
+        Err(why) => Err(why.into()),
     }
 }
 
-fn line(github: &Github, repo: &Repo, id: &str) -> Result<Result<Said, &'static str>, String> {
+fn line(github: &Github, repo: &Repo, id: &str) -> Result<Result<Said, &'static str>, Error> {
     let answer = ask(
         github,
         repo,
@@ -66,7 +68,7 @@ fn conversation(
     repo: &Repo,
     number: u64,
     thread: &Thread,
-) -> Result<Result<Said, &'static str>, String> {
+) -> Result<Result<Said, &'static str>, Error> {
     let query = format!(
         "query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ \
          again: pullRequest(number: {number}) {{ {} }} }} }}",
@@ -113,7 +115,7 @@ pub fn refusal(
     number: u64,
     reply: &Reply,
     thread: Option<&Thread>,
-) -> Result<Option<Refusal>, String> {
+) -> Result<Option<Refusal>, Error> {
     let now = match thread.filter(|thread| !thread.kind.is_empty()) {
         Some(thread) => conversation(github, repo, number, thread)?,
         None => line(github, repo, &reply.thread)?,

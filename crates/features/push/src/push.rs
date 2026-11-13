@@ -17,7 +17,7 @@ use prw_pr::items::{self, PrItem};
 use prw_sessions::tell;
 
 use crate::lease::{self, Sent};
-use crate::{local, note, post};
+use crate::{local, note, post, Error};
 
 /// The note that keeps the head a push replaced (key: the PR): a PR built on it is moved `--onto` the new head from it.
 pub const REBASED_FROM: &str = "rebased-from";
@@ -158,9 +158,9 @@ fn record(ctx: &mut Ctx, key: &str, head: &str, ids: &[String]) -> Result<(), Fa
 }
 
 /// The staged fixes become the PR's commit, and go up with a lease on the head that was read.
-fn fold_and_push(git: &Git, staged: &keep::Staged, branch: &str) -> Result<Outcome, String> {
+fn fold_and_push(git: &Git, staged: &keep::Staged, branch: &str) -> Result<Outcome, Error> {
     let folder = Path::new(&staged.folder);
-    let broken = |why| said(why);
+    let broken = |why| Error::Git(said(why));
     let nothing_staged = git.run(folder, &["diff", "--cached", "--quiet"]).is_ok();
     if !nothing_staged {
         git.run(folder, &["commit", "--amend", "--no-edit", "--quiet"])

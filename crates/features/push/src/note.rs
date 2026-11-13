@@ -10,6 +10,7 @@ use prw_core::wire::{usage, Failure};
 use prw_pr::engine::{Ctx, PUSH_NOTE, PUSH_NOTE_DUE};
 
 use crate::post;
+use crate::Error;
 
 /// The first line of the comment: hidden on GitHub, it tells PR Watch the comment is its own, so a teammate's comment
 /// before it is not read as answered by it.
@@ -39,12 +40,10 @@ pub fn post_kept(ctx: &mut Ctx, repo: &Repo, key: &str) {
         return;
     };
     let again = keep::note_get(ctx.conn, PUSH_NOTE_DUE, key).is_ok_and(|due| due.is_some());
-    let posted = Github::find()
-        .map_err(|e| e.to_string())
-        .and_then(|github| {
-            let pr = github.pr(repo, pr_key.number());
-            post::comment(&pr, &format!("{MARKER}\n{text}"), again)
-        });
+    let posted = Github::find().map_err(Error::from).and_then(|github| {
+        let pr = github.pr(repo, pr_key.number());
+        post::comment(&pr, &format!("{MARKER}\n{text}"), again)
+    });
     match posted {
         Ok(()) => {
             let _ = keep::note_del(ctx.conn, PUSH_NOTE, key);

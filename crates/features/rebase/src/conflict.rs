@@ -82,7 +82,9 @@ pub fn start(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<String, S
             };
         }
     }
-    let files = Stopped(&folder).unmerged(&git)?;
+    let files = Stopped(&folder)
+        .unmerged(&git)
+        .map_err(|why| why.to_string())?;
     let number_text = pr.number().to_string();
     let text = brief(&pr, &picture.base, &files);
     let job = Job {

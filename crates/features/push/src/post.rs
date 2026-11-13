@@ -10,16 +10,17 @@ use prw_pr::engine::{Ctx, REPLY_POSTED_AT, REPLY_UNSURE};
 use prw_pr::named;
 
 use crate::reread::{self, Refusal};
+use crate::Error;
 
 /// One comment in the PR's conversation, unless the PR ended. `again`: an earlier try may have landed, so the same words
 /// there are enough. Err: why GitHub did not take it.
-pub fn comment(pr: &GithubPr, body: &str, again: bool) -> Result<(), String> {
+pub fn comment(pr: &GithubPr, body: &str, again: bool) -> Result<(), Error> {
     let wrote = if again {
         pr.comment_once(body)
     } else {
         pr.comment_open(body)
     };
-    wrote.landed().map(drop).map_err(|e| e.to_string())
+    wrote.landed().map(drop).map_err(Error::from)
 }
 
 /// What became of one reply.
@@ -36,14 +37,13 @@ pub enum Sent {
 /// Post one reply and keep that it is posted: first the thread is read again, and nothing goes when a reply of yours
 /// is there or a newer comment is.
 pub fn one(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Sent {
-    send(ctx, repo, key, reply).unwrap_or_else(Sent::Failed)
+    send(ctx, repo, key, reply).unwrap_or_else(|why| Sent::Failed(why.to_string()))
 }
 
-fn send(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, String> {
-    let github = Github::find().map_err(|e| e.to_string())?;
+fn send(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, Error> {
+    let github = Github::find()?;
     let thread = ctx
-        .picture(key)
-        .map_err(|why| why.line)?
+        .picture(key)?
         .threads
         .into_iter()
         .find(|open| open.id == reply.thread);
@@ -65,17 +65,14 @@ fn send(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, St
     match wrote {
         Wrote::Done(_) | Wrote::Already => {}
         Wrote::Unsure(why) => {
-            keep::note_put(ctx.conn, REPLY_UNSURE, &at, "1").map_err(|why| why.line)?;
+            keep::note_put(ctx.conn, REPLY_UNSURE, &at, "1")?;
             return Ok(Sent::Failed(why.to_string()));
         }
         Wrote::Unreached(why) | Wrote::Refused(why) => return Ok(Sent::Failed(why.to_string())),
     }
-    keep::note_del(ctx.conn, REPLY_UNSURE, &at).map_err(|why| why.line)?;
-    keep::note_put(ctx.conn, REPLY_POSTED_AT, &at, &clock::stamp(ctx.now))
-        .map_err(|why| why.line)?;
-    keep::Replies::on(ctx.conn)
-        .posted(reply.id)
-        .map_err(|why| why.line)?;
+    keep::note_del(ctx.conn, REPLY_UNSURE, &at)?;
+    keep::note_put(ctx.conn, REPLY_POSTED_AT, &at, &clock::stamp(ctx.now))?;
+    keep::Replies::on(ctx.conn).posted(reply.id)?;
     Ok(Sent::Posted)
 }
 

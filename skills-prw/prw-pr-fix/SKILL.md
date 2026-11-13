@@ -187,7 +187,7 @@ another way, or say in your reply why it waits.
    it) and posts the replies you drafted. A rejected lease is PR Watch's to handle: the PR goes back to review. When
    Private review is on, the review reads your staged fixes first and PR Watch pushes once it did. When your fix is no
    commit (its files are outside the repo, answered with `--diff <file>`, or only the description), nothing is staged:
-   run the same word anyway. PR Watch posts your replies and pushes nothing.
+   run the same word anyway. PR Watch posts your replies and pushes nothing. A branch you rebased onto the PR's base is taken too, when its patches are origin's one for one.
 5. Wait for PR Watch's next word: it tells you the replies are posted. Then resolve the threads that are fixed, and
    keep open, with a reply saying why, the ones you disagree with or that wait on something. `prw threads $REPO $PR`
    lists them with their ids; `prw resolve $REPO <thread id>` resolves one. PR Watch never resolves a thread: that is

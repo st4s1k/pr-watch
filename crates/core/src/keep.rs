@@ -254,20 +254,23 @@ pub fn serve_put(conn: &mut Connection, name: &str, value: &str) -> Result<(), F
 pub struct Staged {
     pub folder: String,
     pub head: String,
+    /// The origin head the push's lease is on (a rebased branch's head is not it); the staged head in old rows.
+    pub read: String,
 }
 
 pub fn put_staged(
     conn: &mut Connection,
     key: &str,
-    folder: &str,
-    head: &str,
+    staged: &Staged,
     now: i64,
 ) -> Result<(), Failure> {
+    let Staged { folder, head, read } = staged;
     let tx = store::write(conn).map_err(broken)?;
     tx.execute(
-        "INSERT INTO staged (key, folder, head, at) VALUES (?1, ?2, ?3, ?4)
-         ON CONFLICT (key) DO UPDATE SET folder = excluded.folder, head = excluded.head, at = excluded.at",
-        params![key, folder, head, now],
+        "INSERT INTO staged (key, folder, head, read, at) VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT (key) DO UPDATE SET folder = excluded.folder, head = excluded.head, read = excluded.read,
+         at = excluded.at",
+        params![key, folder, head, read, now],
     )
     .map_err(broken)?;
     tx.commit().map_err(broken)
@@ -275,12 +278,15 @@ pub fn put_staged(
 
 pub fn staged(conn: &Connection, key: &str) -> Result<Option<Staged>, Failure> {
     conn.query_row(
-        "SELECT folder, head FROM staged WHERE key = ?1",
+        "SELECT folder, head, read FROM staged WHERE key = ?1",
         [key],
         |row| {
+            let head: String = row.get(1)?;
+            let read: String = row.get(2)?;
             Ok(Staged {
                 folder: row.get(0)?,
-                head: row.get(1)?,
+                read: if read.is_empty() { head.clone() } else { read },
+                head,
             })
         },
     )

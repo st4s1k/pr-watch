@@ -1,7 +1,8 @@
 //! `prw fixes-staged <repo> <pr> [--note <file>] [--folder <path>]`: a session ends its job with "fixes staged". The
 //! fixes stay where they are staged, and its note with them (note.rs). When Private review is on and a finding of the
 //! review is among them, the review reads them first; then with Auto-push on the app pushes them, with it off they
-//! wait for you.
+//! wait for you. A branch the session rebased onto the PR's base is taken too, when its patches are origin's, one for one
+//! (`rebase_of`): the lease is on the head the app read, never a plain force.
 use prw_core::checkouts::Checkouts;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -15,8 +16,11 @@ use prw_pr::done;
 use prw_pr::engine::{Answer, Ctx, STAGED_UNREAD};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{self, PrItem};
+use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
+use prw_sessions::owner;
 
+use crate::rangediff::{self, Span};
 use crate::{nopush, note, push};
 
 /// The jobs whose done is "fixes staged", and the word each one ends with.
@@ -25,6 +29,35 @@ const STAGERS: [(&str, &str); 3] = [
     ("build", "fixes_staged"),
     ("check", "fix_staged"),
 ];
+
+/// A job of `key` that may end with "fixes staged".
+struct Ends<'a> {
+    state_dir: &'a StateDir,
+    key: &'a str,
+    job: &'a str,
+}
+
+impl Ends<'_> {
+    /// The word the job ends with, none when it is no job of a session that stages. A conflict job stages only when a
+    /// session or a claim of yours holds the PR: that session solved the conflict by rebasing it.
+    fn word(&self, ctx: &mut Ctx) -> Option<&'static str> {
+        let Ends {
+            state_dir,
+            key,
+            job,
+        } = self;
+        if let Some((_, word)) = STAGERS
+            .iter()
+            .find(|(kind, _)| job.starts_with(&format!("{kind}-")))
+        {
+            return Some(word);
+        }
+        let picture = ctx.picture(key).ok()?;
+        (job.starts_with("conflict-")
+            && owner::held(ctx.conn, state_dir, (key, &picture.ticket, &picture.branch)).is_some())
+        .then_some("solved")
+    }
+}
 
 pub struct Staged {
     pub answer: Answer,
@@ -57,10 +90,12 @@ pub fn run(
     let key = pr.to_string();
     let kept = PullRequest::load(ctx, &key)?.into_kept();
     let job = kept.job.clone();
-    let Some((_, word)) = STAGERS
-        .iter()
-        .find(|(kind, _)| job.starts_with(&format!("{kind}-")))
-    else {
+    let ends = Ends {
+        state_dir,
+        key: &key,
+        job: &job,
+    };
+    let Some(word) = ends.word(ctx) else {
         return Err(refused(format!(
             "no fix job runs on {key}: it is {}",
             ctx.word(&kept.state)
@@ -69,17 +104,37 @@ pub fn run(
     let folder: PathBuf =
         folder.map_or_else(|| Checkouts::new(state_dir).pr_worktree(pr), PathBuf::from);
     let git = Git::find().map_err(usage)?;
-    let Some(head) = head_of(&git, &folder)? else {
-        return nopush::run(ctx, state_dir, (&key, &job), &folder);
-    };
+    in_worktree(&folder)?;
+    let local = git
+        .run(&folder, &["rev-parse", "HEAD"])
+        .map_err(|why| usage(said(why)))?;
+    let staged = git.run(&folder, &["diff", "--cached", "--quiet"]).is_err();
     let origin = ctx.picture(&key)?;
-    if !origin.head.is_empty() && origin.head != head {
+    let moved = !origin.head.is_empty() && origin.head != local;
+    let rebased = moved
+        && Branch {
+            git: &git,
+            folder: &folder,
+            picture: &origin,
+            local: &local,
+        }
+        .rebased(ctx);
+    if !staged && !rebased {
+        return nopush::run(ctx, state_dir, (&key, &job), &folder);
+    }
+    if moved && !rebased {
         return Err(refused(format!(
             "your branch and origin have diverged: rebase onto origin/{} and stage again",
             origin.branch
         )));
     }
-    keep::put_staged(ctx.conn, &key, &folder.to_string_lossy(), &head, ctx.now)?;
+    let read = if moved { &origin.head } else { &local };
+    let staged = keep::Staged {
+        folder: folder.to_string_lossy().into_owned(),
+        head: local.clone(),
+        read: read.clone(),
+    };
+    keep::put_staged(ctx.conn, &key, &staged, ctx.now)?;
     if let Some(text) = note {
         note::keep_for(ctx, &key, text)?;
     }
@@ -99,20 +154,86 @@ pub fn run(
     Ok(Staged::new(answer, outcome.word()))
 }
 
-/// The head the session read; none when nothing is staged on it (a fix that is no commit, nopush.rs).
-fn head_of(git: &Git, folder: &Path) -> Result<Option<String>, Failure> {
-    if !folder.join(".git").exists() {
-        return Err(refused(format!(
-            "{} is no worktree: `prw checkout` makes the PR's",
-            folder.display()
-        )));
+fn in_worktree(folder: &Path) -> Result<(), Failure> {
+    if folder.join(".git").exists() {
+        return Ok(());
     }
-    if git.run(folder, &["diff", "--cached", "--quiet"]).is_ok() {
-        return Ok(None);
+    Err(refused(format!(
+        "{} is no worktree: `prw checkout` makes the PR's",
+        folder.display()
+    )))
+}
+
+/// The branch at `local` in `folder`, against origin's (`picture.head`).
+struct Branch<'a> {
+    git: &'a Git,
+    folder: &'a Path,
+    picture: &'a Picture,
+    local: &'a str,
+}
+
+impl Branch<'_> {
+    /// True when the branch is origin's rebased onto a new base: each patch of origin's branch has its match in the
+    /// local one, and none is added or lost. The old base is the head a PR below it had before its own push (kept at
+    /// that push) or where origin's branch left its base; the new base is where the local branch leaves it.
+    fn rebased(&self, ctx: &Ctx) -> bool {
+        let Branch {
+            git,
+            folder,
+            picture,
+            local,
+        } = self;
+        let (base, origin) = (&picture.base, &picture.head);
+        let fetched = git.run(folder, &["fetch", "-q", "origin", base, &picture.branch]);
+        let ahead = format!("refs/remotes/origin/{base}");
+        let merge_base = |one: &str, two: &str| git.run(folder, &["merge-base", one, two]).ok();
+        let (Ok(_), Some(new_base)) = (fetched, merge_base(local, &ahead)) else {
+            return false;
+        };
+        let below = (picture.base_pr > 0)
+            .then(|| {
+                let under = format!("{}#{}", PrKey::repo_of(&picture.key)?, picture.base_pr);
+                keep::note_get(ctx.conn, push::REBASED_FROM, &under).ok()?
+            })
+            .flatten()
+            .filter(|sha| {
+                git.run(folder, &["merge-base", "--is-ancestor", sha, origin])
+                    .is_ok()
+            });
+        let Some(old_base) = below.or_else(|| merge_base(origin, &new_base)) else {
+            return false;
+        };
+        let compared = rangediff::compare(
+            git,
+            folder,
+            Span {
+                base: &old_base,
+                head: origin,
+            },
+            Span {
+                base: &new_base,
+                head: local,
+            },
+        );
+        // range-diff pairs any commit with any other: only a patch kept as it was (same author, date and subject) is a rebase
+        compared.paired == Some(true)
+            && self.identities(&old_base, origin).is_some_and(|old| {
+                !old.is_empty() && Some(old) == self.identities(&new_base, local)
+            })
     }
-    git.run(folder, &["rev-parse", "HEAD"])
-        .map(Some)
-        .map_err(|why| usage(said(why)))
+
+    /// Who wrote each patch of `base..head`, when and under which subject, oldest first: a rebase keeps all three.
+    fn identities(&self, base: &str, head: &str) -> Option<Vec<String>> {
+        let range = format!("{base}..{head}");
+        let log = self
+            .git
+            .run(
+                self.folder,
+                &["log", "--reverse", "--format=%ae%x09%at%x09%s", &range],
+            )
+            .ok()?;
+        Some(log.lines().map(String::from).collect())
+    }
 }
 
 /// The review's own findings among the staged fixes wait for the review to read them; the end of a pass takes the wait

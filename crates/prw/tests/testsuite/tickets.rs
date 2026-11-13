@@ -8826,6 +8826,59 @@ pub(crate) mod claimed_ticket {
         assert!(w.session(CONFLICT_SESSION).is_some(), "it starts again");
     }
 
+    /// `check --once` where the messenger's run answers SENT; the texts it was asked to send, oldest first.
+    fn check_sending(w: &World) -> Vec<String> {
+        let answer = w.log("messenger-answer");
+        std::fs::write(&answer, "SENT\n").unwrap();
+        let (args, log) = (w.log("fix-args"), w.log("fix"));
+        let mut env = common::tag_env(&args, &log).to_vec();
+        env.push(("FAKE_CLAUDE_ANSWER", answer.to_str().unwrap()));
+        let run = w.run(&env, "", &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        std::fs::read_to_string(&args)
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+            .filter(|run| run["args"][0] == "-p")
+            .map(|run| run["args"][1].as_str().unwrap_or_default().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn a_conflict_on_a_pr_your_session_holds_is_told_to_it_once_and_starts_nothing() {
+        let w = World::new(ON);
+        conflicting(&w);
+        let file = yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
+        let mut one: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        one["messagingSocketPath"] = json!("/run/claude/mine-1.sock");
+        std::fs::write(&file, one.to_string()).unwrap();
+        check_sending(&w);
+        let sent = check_sending(&w);
+        assert_eq!(sent.len(), 1, "told once, not twice: {sent:?}");
+        for want in ["orders#167", "main", "prw fixes-staged orders 167"] {
+            assert!(sent[0].contains(want), "{want}: {}", sent[0]);
+        }
+        assert!(w.sessions().is_empty(), "{:?}", w.sessions());
+        assert_eq!(kept(&w.s, "orders#167")["state"], "conflicts_with_main");
+        assert!(!actions(&w.s).contains("left alone"), "{}", actions(&w.s));
+    }
+
+    #[test]
+    fn a_session_that_holds_a_conflicted_pr_stages_its_fix_and_pushes_it() {
+        let w = World::new(ON);
+        let remote = conflicting(&w);
+        ctl(&w.s, "claim-ticket");
+        check(&w);
+        assert_eq!(kept(&w.s, "orders#167")["state"], "conflicts_with_main");
+        common::gitworld::stage(&w.s, "fix.txt", "the fix\n");
+
+        let run = w.s.prw(&["fixes-staged", "orders", "167", "--json"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(run.json()["outcome"], "pushed");
+        assert_ne!(remote.branch_head(&w.s), remote.head);
+    }
+
     #[test]
     fn a_session_of_yours_on_the_ticket_holds_the_check_session_until_it_ends() {
         let w = World::new(MERGE);

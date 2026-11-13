@@ -1,6 +1,6 @@
 //! The one short comment on a PR after PR Watch pushed its rebase: what it is on and why, the heads, whether the changes
 //! moved and the check when one ran; nothing about PR Watch or its settings.
-use crate::rangediff::Compared;
+use prw_push::rangediff::Compared;
 
 /// The files the comment names at most, then "and N more".
 const FILES: usize = 5;

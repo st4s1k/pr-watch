@@ -15,7 +15,9 @@ use prw_pr::items::DETAIL;
 use prw_pr::picture::Picture;
 
 use crate::note::{self, Why};
-use crate::{linemap, rangediff, result};
+use prw_push::rangediff::{self, Span};
+
+use crate::{linemap, result};
 
 /// How a pushed rebase moved the PR, for its comment and its card.
 pub struct Told<'a> {
@@ -56,7 +58,18 @@ pub fn after(
         },
         String::from,
     );
-    let compared = rangediff::compare(git, folder, (&old_base, &picture.head), (&onto, &now));
+    let compared = rangediff::compare(
+        git,
+        folder,
+        Span {
+            base: &old_base,
+            head: &picture.head,
+        },
+        Span {
+            base: &onto,
+            head: &now,
+        },
+    );
     let mut carried = false;
     if compared.same == Some(true) {
         same_as_before(ctx, key, (&picture.head, &now))?;

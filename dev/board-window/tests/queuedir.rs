@@ -779,23 +779,6 @@ fn fold_makes_one_item_and_moves_the_needs() {
     assert!(w.q.root.join("tools/r.json").exists());
 }
 
-#[test]
-fn parkinbox_parks_an_inbox_file() {
-    let w = ready("parkinbox");
-    let inbox = w.q.tools.join("inbox/bugs");
-    fs::create_dir_all(&inbox).unwrap();
-    fs::write(inbox.join("one.item"), "**An inbox bug.** *(S · bug)*\nWords of it.\n").unwrap();
-    assert!(call(&w.q, &["parkinbox", "An inbox bug", "parked by you"]).is_ok());
-    let parked = json_of(&w.q, "parked/bugs/an-inbox-bug.json");
-    assert_eq!(parked["parked"]["why"], "parked by you");
-    assert!(!inbox.join("one.item").exists());
-    assert_eq!(md(&w.q, "an-inbox-bug.md"), "Words of it.\n");
-    assert_eq!(last(&w), "parked: An inbox bug.");
-    assert!(on_origin(&w).contains(&"parked/bugs/an-inbox-bug.json".to_string()));
-    assert!(call(&w.q, &["parkinbox", "Not there", "why"]).unwrap_err().contains("no inbox item 'Not there'"));
-    assert!(call(&w.q, &["no-such-verb"]).unwrap_err().starts_with("queuedir: the queue as a folder"));
-}
-
 fn conv(body: &str) -> prw_dev::queue::text::Converted {
     let text = format!("**A title with \"quotes\" and a stop.** *(M · behaviour)* First words.\n{body}");
     from_text("a-b", "tools", &text, &titles()).unwrap()
@@ -884,7 +867,7 @@ fn a_part_need_above_the_total_is_refused() {
 fn a_wrong_call_says_the_usage() {
     let w = ready("wrong-call");
     for args in [vec!["replace", "tools", "x"], vec!["replace", "tools", "x", "f", "s", "extra"], vec!["fold", "tools", "M", "t", "a"], vec!["fold", "nolane", "M", "t", "a", "b"],
-        vec!["parkinbox", "t"], vec!["sync", "x"], vec!["replace-part", "tools", "x", "p"], vec!["drop-part", "nolane", "x", "p", "w"], vec![]] {
+        vec!["parkinbox", "t", "why"], vec!["no-such-verb"], vec!["sync", "x"], vec!["replace-part", "tools", "x", "p"], vec!["drop-part", "nolane", "x", "p", "w"], vec![]] {
         assert!(call(&w.q, &args).unwrap_err().starts_with("queuedir: the queue as a folder"), "{args:?}");
     }
 }
@@ -922,19 +905,4 @@ fn replace_keeps_a_done_mark_and_reaches_a_part_in_a_folder() {
     assert!(call(&w.q, &["replace-part", "tools", "d", "d-2.md", &part]).is_ok());
     fs::remove_dir_all(w.q.root.join("items/sub")).unwrap();
     assert!(call(&w.q, &["replace-part", "tools", "d", "items/sub/d-2.md", &part]).is_ok(), "the part's folder is made");
-}
-
-#[test]
-fn parkinbox_makes_a_cut_and_leaves_a_file_with_no_title() {
-    let w = ready("parkinbox-cut");
-    let inbox = w.q.tools.join("inbox");
-    fs::create_dir_all(&inbox).unwrap();
-    fs::write(inbox.join("a.item"), "**An app item.** *(S · behaviour)*\nWords.\n").unwrap();
-    fs::write(inbox.join("b.item"), "No bold title here, but **a title later** in it.\n").unwrap();
-    assert!(call(&w.q, &["parkinbox", "An app item", "cut: not wanted"]).is_ok());
-    let cut = json_of(&w.q, "parked/app/an-app-item.json");
-    assert_eq!(cut["cut"]["why"], "not wanted");
-    assert!(cut.get("parked").is_none());
-    assert!(call(&w.q, &["parkinbox", "a title later", "why"]).is_err(), "a text with no bold title at its start makes no item");
-    assert!(inbox.join("b.item").exists(), "the file stays");
 }

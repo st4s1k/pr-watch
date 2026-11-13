@@ -13,7 +13,7 @@ Running now
            v1.106.3 is next
   Tools    The groom runs once a day · building · writing its first test
   Bugs     waits for room · about 17:30
-           12 in its list, 9 more in the inbox
+           12 in its list
   Fixes    test_send_to_my_session … fails on v1.97.0 (65f0df5) · release with the next release
   Refactor running
            2 in its list

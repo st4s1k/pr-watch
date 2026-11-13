@@ -1,7 +1,7 @@
 // The tools runner's loop (it was runner/ts/toolsloop.ts; tmux pr-watch-tools-runner, LANE=tools; the maintainer, 2026-10-07:
 // "I hoped it would be automated", then a third runner, "tool runner"): the tools' own queue (the item files of
 // dev/queue/tools/) built by itself, one item at a time, beside the feature and bug runners. Each pass: the clone takes main
-// when it can, its stop, the usage gate, the lock on origin, the old inbox, the groom after an add; then its first item by the
+// when it can, its stop, the usage gate, the lock on origin, the groom after an add; then its first item by the
 // queue rule: a fresh worktree of the repo at main on branch tools/<slug> (../pr-watch-work/tools), a plan session for an item
 // of size M or larger, then one build session there (runner/prompt-tools.md, the lane's settings; plan.rs), then the check and
 // the landing or the park (toolsland/). A VIP mark goes first, past the usage gate (your Pause still holds it). An empty queue
@@ -35,7 +35,7 @@ pub enum Built {
 }
 
 /// What the tools loop needs of the world beside a pass's: the item's worktree and its git, the queue folder, the sessions, the
-/// landing (toolsland/), the groom and the old inbox
+/// landing (toolsland/) and the groom
 pub trait ToolsWorld: PassWorld {
     /// The tools root in the live folder: the clone's dev/
     fn t(&self) -> String;
@@ -77,10 +77,6 @@ pub trait ToolsWorld: PassWorld {
     fn unread_line(&mut self) -> String;
     /// The titles of the files added since the last look (hand-written ones committed first)
     fn new_items(&mut self) -> Vec<String>;
-    /// The *.item files left in inbox/tools/ (the old tools inbox), by name: each with its title
-    fn old_inbox(&mut self) -> Vec<(String, String)>;
-    /// One of them through queue-add, then to inbox/tools/done/: "" when queued, else the why it was refused
-    fn take_old(&mut self, name: &str) -> String;
     fn branch_exists(&mut self, branch: &str) -> bool;
     /// A new worktree of the repo at main on `branch`, the board's types copied in
     fn fresh_tree(&mut self, branch: &str) -> bool;
@@ -147,16 +143,6 @@ pub fn plan_prompt(prompt: &str, tree: &Tree, file: &str, wrong: &str, item: &st
         prompt.trim_end(),
         short(head)
     )
-}
-
-/// A file left in the old tools inbox (inbox/tools/: sessions still write there) goes into the queue folder, not unseen (the
-/// maintainer, 2026-10-24: "Runner takes them"); one queue-add refuses goes to done/ as <name>.failed
-pub fn take_old_inbox(w: &mut dyn ToolsWorld) {
-    for (name, title) in w.old_inbox() {
-        let why = w.take_old(&name);
-        let named = if title.is_empty() { &name } else { &title };
-        w.say(&if why.is_empty() { format!("  taken from the old inbox: {named}") } else { format!("  not taken from the old inbox: {named}: {why}") });
-    }
 }
 
 /// A file of the queue the runner cannot read as an item, said once while it stays (never "empty" while one is there;
@@ -325,7 +311,6 @@ pub fn tools_loop(w: &mut dyn ToolsWorld) -> LoopEnd {
             lock.wait(w); // another Mac builds: its queue changes too
             continue;
         }
-        take_old_inbox(w); // before the groom, which then looks at what came
         let added = w.new_items();
         w.groom(&added); // an item added: the groom looks at the queue
         let pick = if vip.is_some() { vip.clone() } else { w.first_item() };

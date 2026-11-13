@@ -109,11 +109,11 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 - `memory/`: Claude's memory notes for this project; Claude Code's own folder for them is a link here (`prw-dev run setup memory`).
 - `specs/`: the written-up specs; `specs/design-system.md` is the app's look rules, read before any mockup or build of the page; `notes/`: audits and plans; `DECISIONS.md` and `WORK.md` are at the repo's top.
 - Not in git: `state/` (what the runners write as they run: `queue.log` says each step), `sessions/` (each session's
-  answer and logs), `inbox/`.
+  answer and logs).
 - The queue is the folder `queue/<lane>/` (items `<id>.json` plus `queue/items/<id>.md`, written only by code:
-  `queue-add`, `queuedir`), the worktree of the branch `queue`, ignored by main. `queuedir`, `queue-add`, `unpark` and `inbox-take` run whole in `prw-dev`
+  `queue-add`, `queuedir`), the worktree of the branch `queue`, ignored by main. `queuedir`, `queue-add` and `unpark` run whole in `prw-dev`
   (`board-window/src/queue/`: `moves.rs` the moves, `text.rs` and `edits.rs` the verbs that make an item from text, `add.rs` a new item and its place,
-  `checks.rs` and `scrub.rs` the checks of its text, `inbox.rs` the inbox, `sync.rs` the files written by hand); the groom's verbs (`board-window/src/cmds/groom.rs`) move items through the same code, under the same lock. Parked, done and later items have
+  `checks.rs` and `scrub.rs` the checks of its text, `sync.rs` the files written by hand); the groom's verbs (`board-window/src/cmds/groom.rs`) move items through the same code, under the same lock. Parked, done and later items have
   their own folders there. A parked or later item goes back by itself when its reason is gone.
   The groom's tend moves one whose needs are done, and its sweep moves the rest (see "Grooming by itself").
   Every move is one `queue.log` line; a delete names the commit to restore from.
@@ -232,8 +232,7 @@ parks and the queue goes on. A release waits for the full suite.
 
 ## Adding to the queue (2026-10-01)
 
-`prw-dev run queue-add` puts an item in its queue at the place the queue rule gives it; a file in `inbox/` is taken
-in by `inbox-take` at the next pass (no stop needed). Found 2026-10-07: an item failed while the removal beside it went
+`prw-dev run queue-add` puts an item in its queue at the place the queue rule gives it. Found 2026-10-07: an item failed while the removal beside it went
 through and the queue lost an item, so a count that differs removes what was written and nothing moves. A new item has
 the personal and company strings of `tests/strings.sh` put out of it (`board-window/src/queue/scrub.rs`). `--lane refactor` refuses an item with no `Gain:` line holding a number (`--force` passes it). An item that is no bug or refactor needs a line `Follows: DECISIONS <commit or quoted entry title>`: the commit touched `DECISIONS.md`, or a line of it starts with the title in bold. With none, or no match, it refuses: "name the DECISIONS line this item carries out; a new rule gets its DECISIONS line first" (`--force` passes it).
 
@@ -416,7 +415,7 @@ each fix is its own commit, and a commit whose tests still fail goes back to be 
 The maintainer: "a [ Stop ] button, which would also be a graceful shutdown of all devboard operations and sessions,
 different from pause". The board's Stop (`prw-dev run stop-all now|after`, `board-window/src/control/stop.rs`; `specs/stop-start.md`)
 ends every loop and runner session (`prw-dev run stop` is the same Stop, after the current items); Start (`prw-dev run start`) starts everything again, and interrupted items build
-again from scratch. Kept: the queues, the inbox, the logs, the branches. Never touched: your own sessions. Stop now asks first, in a dialog that names the sessions it ends. It ends the Refactor lane's second builder too, and keeps its two work folders.
+again from scratch. Kept: the queues, the logs, the branches. Never touched: your own sessions. Stop now asks first, in a dialog that names the sessions it ends. It ends the Refactor lane's second builder too, and keeps its two work folders.
 
 ## The Refactor runner (was the Rust runner until 2026-11-08)
 

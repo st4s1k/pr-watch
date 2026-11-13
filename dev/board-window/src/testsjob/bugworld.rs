@@ -1,4 +1,4 @@
-// The bug items' world, read and written for real: the queue's text (the inboxes' items, and the queued items of app, bugs and
+// The bug items' world, read and written for real: the queue's text (the queued items of app, bugs and
 // tests), queue-add in this process, queue.log, flaky.log with its kept days, and tests-job.json. The tests job's world is made
 // of it (world.rs), and a ship queues its flaky tests through it (ship/shipworld.rs). Twin of `bugWorld` in runner/ts/world.mjs.
 use super::bugs::BugWorld;
@@ -13,20 +13,11 @@ use crate::ship::world::{line_out, Real as Ship};
 use jiff::Zoned;
 use std::fs;
 use std::io::Write;
-use std::path::{Path, PathBuf};
 
-const INBOXES: [&str; 3] = ["inbox", "inbox/bugs", "inbox/tests"];
 const QUEUES: [&str; 3] = ["app", "bugs", "tests"]; // the lanes a failing test's item may sit in
 
 /// The bug items' world of that runner or job
 pub struct Bugs<'a>(pub &'a Ship);
-
-/// The inbox folder's item files, in name order
-fn items_in(folder: &Path) -> Vec<String> {
-    let mut names: Vec<PathBuf> = fs::read_dir(folder).into_iter().flatten().flatten().map(|entry| entry.path()).filter(|path| path.extension().is_some_and(|end| end == "item")).collect();
-    names.sort();
-    names.iter().map(|path| fs::read_to_string(path).unwrap_or_default()).collect()
-}
 
 impl JobWorld for Bugs<'_> {
     fn now(&mut self) -> Zoned {
@@ -46,9 +37,8 @@ impl JobWorld for Bugs<'_> {
 impl BugWorld for Bugs<'_> {
     fn queue(&mut self) -> String {
         let q = &self.0.q;
-        let inbox = INBOXES.iter().flat_map(|folder| items_in(&q.tools.join(folder)));
         let queued = QUEUES.iter().flat_map(|lane| pairs_in(&q.root, lane)).map(|item| text_of(&item, &md_of(&q.root, &item)));
-        inbox.chain(queued).collect::<Vec<_>>().join("\n")
+        queued.collect::<Vec<_>>().join("\n")
     }
 
     fn tests_job(&mut self, step: Step, tag: &str, test: &str) {

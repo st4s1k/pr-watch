@@ -136,7 +136,7 @@ fn the_room_case_gives_each_runner_its_figures() {
 #[test]
 fn json_has_what_is_not_applied_and_what_is_stuck() {
     let d = json("parked");
-    assert_eq!(d["not_applied"][0], serde_json::json!({"time": "2026-10-31 09:15", "lane": "", "text": "inbox not applied: 2026-10-31-bad.item has no bold title"}));
+    assert_eq!(d["not_applied"][0], serde_json::json!({"time": "2026-10-31 09:15", "lane": "", "text": "not queued: a title with no size tag"}));
     assert_eq!(d["not_applied"][1]["lane"], "bugs");
     assert!(d["stuck"].as_array().is_some_and(|rows| rows.iter().all(|r| r["key"].is_string() && r["tone"].is_string() && r["what"].is_string())), "{}", d["stuck"]);
 }
@@ -177,15 +177,15 @@ fn a_lane_with_a_start_and_no_end_builds_and_a_pause_of_another_day_says_its_day
     assert!(lines.contains("the runner by you since 10-30 12:30: it goes on at Resume"), "{lines}");
 }
 
-// The runners' own red errors from the real read (errors/runner.rs takes these names): the inbox files two runners could not
-// apply in the parked case. A failed test is a stuck row too, but it is a test result, not a runner's error. It was node's
+// The runners' own red errors from the real read (errors/runner.rs takes these names): the items two runners could not
+// queue in the parked case. A failed test is a stuck row too, but it is a test result, not a runner's error. It was node's
 // "the runners' own errors from the board's read" in errorwatch.test.mjs
 #[test]
 fn the_error_watch_finds_the_runners_own_errors_in_the_parked_case() {
     let found = prw_dev::errors::runner::runner_errors(&json("parked"), &jiff::Zoned::now());
     let said: Vec<serde_json::Value> = found.iter().map(|r| serde_json::json!([r["severity"], r["source"], r["message"]])).collect();
     assert_eq!(said, [
-        serde_json::json!(["error", "Runner", "inbox not applied: 2026-10-31-bad.item has no bold title"]),
+        serde_json::json!(["error", "Runner", "not queued: a title with no size tag"]),
         serde_json::json!(["error", "Bug runner", "not queued: a bug that is already queued"]),
     ]);
     assert!(found.iter().all(|r| r["id"].as_str().unwrap().starts_with("runner-") && r["lane"] == "tools" && r["failingSince"].is_string()));

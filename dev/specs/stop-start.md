@@ -38,8 +38,7 @@ writes `state/STOPPED` ("<time> now|after") and starts its end in tmux `pr-watch
   next look and starts nothing again. A loop that only waits (the usage gate, an empty Bugs list, Pause or the health
   check before its next item) ends within 30 s (`nap` and `ready` with its STOP, runner/ts/waits.ts). Once every loop ended by itself, the same as
   Stop now.
-- Then: the inbox items a killed build had taken are in the queue folder already (put there before it began);
-  what a build left uncommitted in `../pr-watch-work/dev`, `../pr-watch-work/bugs`, `../pr-watch-work/fix`,
+- Then: what a build left uncommitted in `../pr-watch-work/dev`, `../pr-watch-work/bugs`, `../pr-watch-work/fix`,
   `../pr-watch-work/bugfix`, the Refactor lane's two (`refactor`, `refactor-2` and their fix folders; node's Stop never ended its second builder, the Rust one does) or the tools' worktree goes on a new branch `stopped/<folder>-<time>`, the folder left clean;
   the tests job says off; the tools' In flight of an item being built or checked goes; `state/STOPPED` gets "ended
   <time>".
@@ -50,7 +49,7 @@ writes `state/STOPPED` ("<time> now|after") and starts its end in tmux `pr-watch
 
 ## What stays
 
-- Kept: the queues, the inbox, the logs, the branches of interrupted builds.
+- Kept: the queues, the logs, the branches of interrupted builds.
 - Never touched: the maintainer's interactive sessions (only pids from `sessions/*.pid` that are claude, and the
   runners' own tmux sessions).
 - `prw-dev run stop` (the three runners after their items), `stop-tools`, `stop-tests`, Pause and Resume work as before.

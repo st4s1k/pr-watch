@@ -183,7 +183,7 @@ fn a_section_has_no_frame_no_title_bar_fill_and_no_framed_box_in_its_body() {
     let h = board(1400.0);
     let (rects, _) = painted(&h);
     for key in [
-        "RUNNERS", "USAGE", "NOTIFICATIONS", "ERRORS", "WAITING", "SESSIONS", "RELEASED", "FEATURES", "BUGS",
+        "RUNNERS", "USAGE", "NOTIFICATIONS", "ERRORS", "SESSIONS", "RELEASED", "FEATURES", "BUGS",
     ] {
         let f = card(&h, key).frame;
         let title = Rect::from_min_size(f.min, vec2(f.width(), TITLE));
@@ -207,7 +207,7 @@ fn a_section_has_no_frame_no_title_bar_fill_and_no_framed_box_in_its_body() {
 fn a_line_separates_the_sections() {
     let h = board(1400.0);
     let (_, lines) = painted(&h);
-    for key in ["NOTIFICATIONS", "ERRORS", "WAITING", "SESSIONS", "RELEASED", "BUGS", "TESTS"] {
+    for key in ["NOTIFICATIONS", "ERRORS", "SESSIONS", "RELEASED", "BUGS", "TESTS"] {
         let f = card(&h, key).frame;
         let over = lines.iter().any(|(ends, width)| {
             let (a, b) = (ends[0], ends[1]);

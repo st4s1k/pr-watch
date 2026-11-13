@@ -28,7 +28,7 @@ pub trait BuildWorld: PassWorld {
     fn fetch(&mut self);
     /// origin/main's sha
     fn main_head(&mut self) -> String;
-    /// The inbox taken, then the titles of the items added since the last look
+    /// The titles of the items added since the last look
     fn new_items(&mut self) -> Vec<String>;
     /// The groom after an add, with the titles added
     fn groom(&mut self, added: &[String]);

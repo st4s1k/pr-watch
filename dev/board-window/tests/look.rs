@@ -82,7 +82,6 @@ fn pictures() {
             "ERRORS",
             "SESSIONS",
             "USAGE",
-            "WAITING",
             "RELEASED",
             "FEATURES",
             "BUGS",
@@ -101,7 +100,7 @@ fn pictures() {
 
     // the lanes: the top folded
     let mut h = harness(
-        board(&["RUNNERS", "USAGE", "WAITING", "RELEASED"]),
+        board(&["RUNNERS", "USAGE", "RELEASED"]),
         1100.0,
         1700.0,
         2.0,
@@ -230,7 +229,7 @@ fn measures() {
         println!("Session: {}", session.map(size).unwrap_or_default());
     }
     let h = harness(
-        board(&["RUNNERS", "USAGE", "WAITING", "RELEASED"]),
+        board(&["RUNNERS", "USAGE", "RELEASED"]),
         1100.0,
         1700.0,
         1.0,

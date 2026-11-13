@@ -4,7 +4,7 @@
 // caller never waits. Stop now: no Claude session and no push starts any more; a push or release under way (the ship lock) or a
 // tools merge (its land lock) finishes; then every loop ends and every runner session with it. After the current items: each loop
 // finishes its item and ends by itself, then the same. state/STOPPED: "<time> now|after", a "waits: <what>" line for each wait,
-// "ending" and "ended <time>" at the end. Kept: the queues, the inbox, the logs, the branches; what a build left uncommitted goes on
+// "ending" and "ended <time>" at the end. Kept: the queues, the logs, the branches; what a build left uncommitted goes on
 // a new branch stopped/<folder>-<time>. Never touched: the maintainer's own sessions. The Refactor lane's second builder ends too
 // (node's Stop never ended it), and its two work folders are kept. The processes, git and origin come in as `Ends` (stopworld.rs).
 // Start, the end of the stop, is start.rs.

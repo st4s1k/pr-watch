@@ -36,7 +36,7 @@ impl Drop for World {
 /// The board in a tall window with the top cards folded, so the lanes and the topics are what shows
 fn board(w: &World) -> H {
     let mut b = Board::new(saved());
-    for k in ["RUNNERS", "USAGE", "WAITING", "RELEASED", "FEATURES", "BUGS", "TESTS", "TOOLS", "REFACTOR"] {
+    for k in ["RUNNERS", "USAGE", "RELEASED", "FEATURES", "BUGS", "TESTS", "TOOLS", "REFACTOR"] {
         b.folded.insert(k.to_string());
     }
     b.tools = Some(w.0.clone());

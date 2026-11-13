@@ -49,7 +49,7 @@ pub fn world(name: &str) -> World {
     git(&clone, &["init", "-q", "-b", "main"]);
     identity(&clone);
     fs::write(clone.join("dev/work.md"), "# Tools queue\n").unwrap();
-    fs::write(clone.join("dev/.gitignore"), "state/\n/queue/\ninbox/\n").unwrap();
+    fs::write(clone.join("dev/.gitignore"), "state/\n/queue/\n").unwrap();
     git(&clone, &["add", "-A"]);
     git(&clone, &["commit", "-q", "-m", "start"]);
     git(&clone, &["remote", "add", "origin", origin.to_str().unwrap()]);

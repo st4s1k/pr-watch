@@ -4,7 +4,7 @@
 2026-10-31 07:14   pushed {sha:v1.105.9} to main
 2026-10-31 07:30   released v1.105.9
 2026-10-31 09:00 start: The Status popup lists what is stuck
-2026-10-31 09:15   inbox not applied: 2026-10-31-bad.item has no bold title
+2026-10-31 09:15   not queued: a title with no size tag
 2026-10-31 09:15 [bugs]   not queued: a bug that is already queued
 2026-10-31 10:00 [bugs] start: Fix the stage line's circles
 2026-10-31 10:40   parked "The Status popup lists what is stuck": the build broke on the popup

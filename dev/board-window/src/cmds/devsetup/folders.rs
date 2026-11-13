@@ -85,9 +85,28 @@ pub fn work(s: &mut Setup) {
     }
 }
 
+/// Whether a file is in the folder, at any depth
+fn holds_file(dir: &Path) -> bool {
+    fs::read_dir(dir).into_iter().flatten().flatten().any(|e| e.path().is_dir().then(|| holds_file(&e.path())).unwrap_or(true))
+}
+
+/// The old inbox folder goes when it holds only empty folders (nothing reads it any more); one with a file stays
+fn old_inbox(s: &Setup) {
+    let inbox = s.t.join("inbox");
+    if !inbox.is_dir() {
+        return;
+    }
+    if holds_file(&inbox) {
+        s.say("inbox: holds files, left as it is");
+    } else if fs::remove_dir_all(&inbox).is_ok() {
+        s.say("inbox: removed (nothing reads it)");
+    }
+}
+
 pub fn state(s: &mut Setup) {
     println!("Runner state, in {}/state", s.t.display());
     let _ = fs::create_dir_all(s.t.join("state"));
+    old_inbox(s);
     for name in ["gate.json", "sessions.json"] {
         let file = s.t.join("state").join(name);
         if file.exists() {

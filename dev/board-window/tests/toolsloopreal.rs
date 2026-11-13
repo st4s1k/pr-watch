@@ -1,19 +1,18 @@
 // The tools loop's world on a real git and a real queue folder (src/loops/toolsworld.rs and lane.rs, and the worktree's making in
 // src/toolsland/world.rs): a made-up clone with a bare origin in a temp folder, the item's worktree beside it. A fresh worktree
 // is at main as origin has it, on its own branch; the first item follows the queue rule; the items added since the last look;
-// the VIP marks; the lane's "pause here"; the old inbox; the program's stamp. Ported from the queue's half of runner/ts/tests/toolsreal.test.mjs. No test starts a session, asks the usage
+// the VIP marks; the lane's "pause here"; the program's stamp. Ported from the queue's half of runner/ts/tests/toolsreal.test.mjs. No test starts a session, asks the usage
 // gate or tells this Mac's tmux anything. The loop's steps on a made-up world: toolsloop.rs.
 #[path = "common/queueworld.rs"]
 mod queueworld;
 use prw_dev::loops::tools::{free_branch, Pick};
 use prw_dev::cmds::lanemark;
 use prw_dev::loops::lane::{first_item, new_items, pause_mark, stamp_of, unread_line, vip_done};
-use prw_dev::loops::toolsworld::{old_inbox, take_old};
 use prw_dev::ship::world::Real as Ship;
 use prw_dev::ship::Lane;
 use prw_dev::toolsland::world::Real;
 use prw_dev::toolsland::LandWorld;
-use queueworld::{files, git, log, put, queue_of, ready, second, World};
+use queueworld::{git, log, put, queue_of, ready, second, World};
 use serde_json::{json, Value};
 use std::fs;
 
@@ -142,29 +141,6 @@ fn pause_here_is_the_lanes_own_mark() {
     assert_eq!(pause_mark().trim(), "First item.");
     lanemark::run(&w.q.tools, &["tools".to_string(), "pause-here".to_string(), String::new()]).unwrap(); // the line taken away
     assert_eq!(pause_mark().trim(), "");
-}
-
-#[test]
-fn an_old_inbox_file_is_queued_or_kept_as_failed() {
-    let (w, _) = made("old-inbox");
-    let dir = w.q.tools.join("inbox/tools");
-    fs::create_dir_all(&dir).unwrap();
-    assert_eq!(old_inbox(&dir), []);
-    fs::write(dir.join("b-untagged.item"), "**Untagged.** Words with no tag.\n").unwrap();
-    fs::write(dir.join("a-tagged.item"), "**Tagged.** *(S · bug)* Words of Tagged.\n").unwrap();
-    fs::write(dir.join("notes.txt"), "no item").unwrap();
-    let names = |pairs: &[(&str, &str)]| pairs.iter().map(|(name, title)| (name.to_string(), title.to_string())).collect::<Vec<_>>();
-    assert_eq!(old_inbox(&dir), names(&[("a-tagged.item", "Tagged."), ("b-untagged.item", "Untagged.")]));
-
-    assert_eq!(take_old(&w.q, &dir, "a-tagged.item"), "");
-    assert_eq!(files(&w.q, "tools"), ["a-tagged.json"]);
-    let why = take_old(&w.q, &dir, "b-untagged.item"); // refused: kept beside, with its why said
-    assert!(!why.is_empty() && !why.contains('\n'), "{why}");
-    assert_eq!(files(&w.q, "tools"), ["a-tagged.json"]);
-    assert_eq!(old_inbox(&dir), []);
-    let mut done: Vec<String> = fs::read_dir(dir.join("done")).unwrap().map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
-    done.sort();
-    assert_eq!(done, ["a-tagged.item", "b-untagged.item.failed"]);
 }
 
 #[test]

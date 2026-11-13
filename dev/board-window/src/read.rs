@@ -145,13 +145,13 @@ pub fn queue(r: &Value, lane: &str) -> Listed<QueueRow> {
     listed(r, "queues", lane)
 }
 
-/// The Waiting card's rows as the reader made them (reader/waiting.rs); the default before it is made
+/// The rows of what needs the maintainer's answer as the reader made them (reader/waiting.rs); the default before it is made
 pub fn waiting(r: &Value) -> Waiting {
     match &r["waiting"] {
         Value::Null => Waiting::default(),
         v => serde_json::from_value(v.clone()).unwrap_or_else(|e| {
             let why = format!("waiting: {e}");
-            Waiting { inbox: Err(why.clone()), needs: Err(why) }
+            Waiting { needs: Err(why) }
         }),
     }
 }

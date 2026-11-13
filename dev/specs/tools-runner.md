@@ -38,8 +38,8 @@ tmux `pr-watch-tools-runner` (`prw-dev run loop` with LANE `tools`, the program 
    needs them).
 3. One build session there (`runner/prompt-tools.md`, the lane's model, effort and workflows, a cut-off session
    resumed; like every runner session, nothing on the maintainer's screen: the rule after its prompt and the guard
-   on its commands, `board-window/src/session/texts.rs`): build, test, `prw-dev run check --no-update` until it passes, one review, ONE commit whose message is
-   the title and a paragraph. It ends `READY <sha> <title>` or `PARKED <why>`.
+   on its commands, `board-window/src/session/texts.rs`): build, test, `prw-dev run check --no-update` until it passes, ONE commit whose message is
+   the title and a paragraph. It ends `READY <sha> <title>` or `PARKED <why>`. After it, the runner reviews an M, L or XL item itself and its finds go back to the build session (two rounds at most).
 4. The runner's own check, never the session's word: the worktree clean, a commit there, rebased on main when main moved
    (a clash: parked; a clash in the board's "version" line alone: main's version bumped as the item bumped its own, the
    rebase goes on, `board-window/src/toolsland/versionclash.rs`), the worktree's own `prw-dev run check --no-update`, built by cargo first. Failed: one fix session in the same

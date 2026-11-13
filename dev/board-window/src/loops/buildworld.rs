@@ -286,6 +286,14 @@ impl BuildWorld for Real {
         fs::read_to_string(path).unwrap_or_default()
     }
 
+    fn review_prompt(&mut self) -> String {
+        starts::review_prompt(&self.ship)
+    }
+
+    fn review_on(&mut self, size: &str) -> String {
+        starts::review_on(&self.ship, size)
+    }
+
     fn plan_file(&mut self, slug: &str) -> String {
         starts::plan_file(&self.ship, slug)
     }

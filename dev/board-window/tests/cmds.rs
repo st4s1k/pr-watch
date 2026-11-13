@@ -171,6 +171,26 @@ fn set_setting_by_size_writes_both_rows() {
     let file = json_of(&t.join("state/sessions.json"));
     assert_eq!(file["bySize"]["plan"], json!({"S": "high", "M": "high", "L": "high", "XL": "high"}));
     assert_eq!(file["bySize"]["build"], json!({"S": "medium", "M": "medium", "L": "high", "XL": "xhigh"}));
+    assert_eq!(file["bySize"]["review"]["L"], json!({"model": "fable", "effort": "high"})); // the Review row stays beside them
+    press(&t, &["set-setting", "by-size", "review", "M", "effort", "max"]).unwrap();
+    press(&t, &["set-setting", "by-size", "build", "S", "low"]).unwrap();
+    let file = json_of(&t.join("state/sessions.json"));
+    assert_eq!(file["bySize"]["review"]["M"], json!({"model": "opus", "effort": "max"})); // and a build cell's write keeps it
+    assert_eq!(file["bySize"]["build"]["S"], "low");
+}
+
+#[test]
+fn set_setting_refuses_sonnet_and_haiku_for_the_review_row() {
+    let t = tools("review");
+    press(&t, &["set-setting", "by-size", "review", "M", "effort", "low"]).unwrap();
+    let before = fs::read_to_string(t.join("state/sessions.json")).unwrap();
+    for model in ["sonnet", "haiku", "claude-haiku-5-5"] {
+        assert!(press(&t, &["set-setting", "by-size", "review", "L", "model", model]).is_err(), "{model}");
+    }
+    assert!(press(&t, &["set-setting", "by-size", "review", "S", "model", "opus"]).is_err()); // an S item has no review
+    assert_eq!(fs::read_to_string(t.join("state/sessions.json")).unwrap(), before); // nothing saved
+    press(&t, &["set-setting", "by-size", "review", "L", "model", "opus"]).unwrap();
+    assert_eq!(json_of(&t.join("state/sessions.json"))["bySize"]["review"]["L"]["model"], "opus");
 }
 
 #[test]

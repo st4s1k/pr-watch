@@ -272,7 +272,7 @@ fn agy_args_pass_the_model_whole_and_its_effort_apart() {
 fn a_retry_runs_on_opus_high_and_a_job_on_its_own_key() {
     let mut w = Fake { settings: "sonnet medium on", ..world(&[answered(READY)]) };
     let end = session(&mut w, "Build it again.", "build", Opts { retry: true, size: "M".into(), ..Opts::default() });
-    assert!(w.asked.is_empty()); // a retry does not ask for the lane's settings
+    assert_eq!(w.asked, [("review".to_string(), "M".to_string())]); // a retry does not ask for the lane's settings, only for its review's
     assert_eq!((after(&w.calls[0], "--model"), after(&w.calls[0], "--effort")), (Some("opus"), Some("high")));
     assert_eq!(file(&w, &format!("{ANSWER}.how")), "retry · opus · high · workflows off\nrunner\nqueue\n");
     assert!(w.said[0].starts_with("  build session: READY abc1234 build · ") && w.said[0].ends_with(" · retry · opus · high · workflows off"), "{:?}", w.said);
@@ -622,4 +622,33 @@ fn the_prompt_gets_its_tools_state_and_work_folders() {
     std::fs::write(app.join("config.json"), r#"{"state_dir": ""}"#).unwrap();
     assert_eq!(app_state_dir(&home), app.join("state"));
     let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn a_review_on_fables_limit_starts_again_on_opus_high() {
+    let mut w = Fake { settings: "fable high off", ..world(&[answered("You've reached your Fable limit\n"), answered("READY 0 finds\n")]) };
+    let end = session(&mut w, "review it", "review", Opts { size: "XL".into(), ..Opts::default() });
+    assert_eq!((end.result.as_str(), w.calls.len()), ("READY 0 finds", 2));
+    assert_eq!((after(&w.calls[0], "--model"), after(&w.calls[0], "--effort")), (Some("fable"), Some("high")));
+    assert_eq!((after(&w.calls[1], "--model"), after(&w.calls[1], "--effort")), (Some("opus"), Some("high"))); // not max: a review is high
+    assert!(w.asked.contains(&("review".to_string(), "XL".to_string())));
+}
+
+#[test]
+fn a_fable_review_on_an_antigravity_runner_starts_on_claude() {
+    let mut w = Fake { source: claude_pool, settings: "fable high off", ..world(&[answered("READY 0 finds\n")]) };
+    session(&mut w, "review it", "review", Opts { size: "L".into(), ..Opts::default() });
+    assert_eq!(bins(&w), ["claude"]);
+}
+
+#[test]
+fn a_build_source_names_its_review_and_an_s_build_none() {
+    let mut l = Fake { settings: "fable high off", ..world(&[answered(READY)]) };
+    session(&mut l, "build it", "build", Opts { size: "L".into(), ..Opts::default() });
+    assert_eq!(file(&l, &format!("{ANSWER}.source")), r#"{"source":"claude","model":"fable","effort":"high","out_till":0,"review":{"model":"fable","effort":"high"}}"#);
+    assert!(l.asked.contains(&("review".to_string(), "L".to_string())));
+    let mut s = Fake { settings: "fable high off", ..world(&[answered(READY)]) };
+    session(&mut s, "build it", "build", Opts { size: "S".into(), ..Opts::default() });
+    assert_eq!(file(&s, &format!("{ANSWER}.source")), r#"{"source":"claude","model":"fable","effort":"high","out_till":0}"#);
+    assert!(s.asked.iter().all(|(stage, _)| stage != "review"));
 }

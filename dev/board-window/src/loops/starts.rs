@@ -18,6 +18,17 @@ pub fn plan_prompt(ship: &Ship) -> String {
     fs::read_to_string(ship.q.tools.join("runner/prompt-plan.md")).unwrap_or_default()
 }
 
+/// runner/prompt-review.md
+pub fn review_prompt(ship: &Ship) -> String {
+    fs::read_to_string(ship.q.tools.join("runner/prompt-review.md")).unwrap_or_default()
+}
+
+/// The Review row for an item of that size, "<model> <effort> <workflows>"
+pub fn review_on(ship: &Ship, size: &str) -> String {
+    let args = [ship.lane.env.clone(), "--stage".to_string(), "review".to_string(), "--size".to_string(), size.to_string()];
+    settingsline::at(&ship.q.tools, &args, Pool::Claude)
+}
+
 /// A new plan file, state/plans/<lane>-<slug>.md (its folder made): an earlier plan of the item is not read as this one
 pub fn plan_file(ship: &Ship, slug: &str) -> String {
     let plans = ship.state("plans");

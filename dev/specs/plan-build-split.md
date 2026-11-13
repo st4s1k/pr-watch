@@ -35,9 +35,10 @@ the runner's: two sessions per item.
    runner today; tools runner: PARKED or no result line, which parks today; the ship's and the tools landing's fix that
    still fails, which parks today) gets one more session on Opus, high, fresh (tools: a fresh worktree). Only then does
    today's path run (stop, park). No retry when the lane's build model is already Opus.
-5. **Review on Opus.** Step 4 of `runner/prompt.md` and `runner/prompt-tools.md`: an M, L or XL item's ONE review
-   subagent is spawned with `model: "opus"` and `effort: "high"` in its Agent call. Today "default model" inherits
-   the session's, so in a Sonnet lane the review ran on Sonnet. S items still skip the review.
+5. **The runner reviews (2026-11-13).** Step 4 of `runner/prompt.md` and `runner/prompt-tools.md` says the review is none
+   there. After a READY M, L or XL build the runner starts a review session itself (`loops/plan.rs`, `runner/prompt-review.md`)
+   on the Review row of By size (Opus high for M, Fable high for L and XL; never Sonnet or Haiku). Its finds go to the build
+   session as one fix, two rounds at most. queue.log counts them. S items still skip the review.
 6. **Which stage each session is.** Plan settings: plan, doctor, triage, groom, and the one retry (always Opus high
    unless the plan line says otherwise). Build settings: build, fix, rebase, docs sweep.
 
@@ -47,7 +48,7 @@ the runner's: two sessions per item.
 |---|---|---|
 | plan | opus | by size: S medium, M and larger high |
 | build | sonnet | by size: S medium, M and larger high |
-| review (M and larger) | opus | high |
+| review (M and larger) | by size: M opus, L and XL fable | high |
 | retry after a failed build or fix | opus | high |
 
 No xhigh or max by default: xhigh is for long unattended runs, and max costs several times high for little gain.

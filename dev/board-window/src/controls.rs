@@ -279,11 +279,19 @@ pub fn dropdown<S: AsRef<str>>(
     options: &[S],
     notes: &[String],
 ) -> Option<String> {
-    face(ui, name, shown, options, notes, None)
+    face(ui, name, shown, options, notes, None, &Barred::default())
+}
+
+/// The options of a dropdown that cannot be picked, and the dim note after each one's name ("never for a review")
+#[derive(Default)]
+pub struct Barred<'a> {
+    pub options: &'a [String],
+    pub note: &'a str,
 }
 
 /// The dropdown, with a hover text on its face when `hover` has one: kept to 360 pt, which takes the longest of them in two
-/// lines (the Source's, with a date) and leaves no word or two alone on a line of By size's
+/// lines (the Source's, with a date) and leaves no word or two alone on a line of By size's; the `barred` options are drawn
+/// greyed and cannot be picked
 fn face<S: AsRef<str>>(
     ui: &mut Ui,
     name: &str,
@@ -291,6 +299,7 @@ fn face<S: AsRef<str>>(
     options: &[S],
     notes: &[String],
     hover: Option<&str>,
+    barred: &Barred,
 ) -> Option<String> {
     let mut picked = None;
     // a face keeps its natural width (its text and chevron) under `face_id`, as (words, width), and is drawn at the
@@ -312,7 +321,7 @@ fn face<S: AsRef<str>>(
         .show_ui(ui, |ui| {
             ui.set_min_width(120.0);
             for (i, o) in options.iter().enumerate() {
-                if row(ui, o.as_ref(), o.as_ref() == shown, notes.get(i)) {
+                if row(ui, o.as_ref(), o.as_ref() == shown, notes.get(i), barred) {
                     picked = Some(o.as_ref().to_string());
                 }
             }
@@ -339,8 +348,14 @@ fn face<S: AsRef<str>>(
     picked
 }
 
-/// A menu row: the option's name, then its note; a press anywhere on it picks it
-fn row(ui: &mut Ui, name: &str, selected: bool, note: Option<&String>) -> bool {
+/// A menu row: the option's name, then its note; a press anywhere on it picks it. A barred option is greyed, with the barred
+/// note in the dim colour, and gives no press
+fn row(ui: &mut Ui, name: &str, selected: bool, note: Option<&String>, barred: &Barred) -> bool {
+    if barred.options.iter().any(|o| o == name) {
+        let words = (RichText::new(name).color(TEXT3), RichText::new(format!(" {}", barred.note)).font(regular(SMALL)).color(TEXT3));
+        ui.add_enabled(false, egui::Button::selectable(selected, words));
+        return false;
+    }
     let Some(note) = note else {
         return ui.selectable_label(selected, name).clicked();
     };
@@ -394,8 +409,24 @@ pub fn pick<S: AsRef<str>>(
     hover: Option<&str>,
     cmd: impl Fn(&str) -> Cmd,
 ) {
+    pick_barred(ui, b, id, read, options, notes, hover, &Barred::default(), cmd);
+}
+
+/// The same, with options that cannot be picked: drawn greyed with their note
+#[allow(clippy::too_many_arguments)]
+pub fn pick_barred<S: AsRef<str>>(
+    ui: &mut Ui,
+    b: &mut Board,
+    id: &str,
+    read: &str,
+    options: &[S],
+    notes: &[String],
+    hover: Option<&str>,
+    barred: &Barred,
+    cmd: impl Fn(&str) -> Cmd,
+) {
     let shown = b.picks.get(id).cloned().unwrap_or_else(|| read.to_string());
-    if let Some(o) = face(ui, id, &shown, options, notes, hover) {
+    if let Some(o) = face(ui, id, &shown, options, notes, hover, barred) {
         b.press(format!("{id}: {o}"), cmd(&o));
         b.picks.insert(id.to_string(), o);
     }

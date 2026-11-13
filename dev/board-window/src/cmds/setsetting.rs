@@ -1,12 +1,14 @@
 // `set-setting`: one runner setting changed in state/sessions.json (the devboard's presses run it), under the file's
 // lock. Forms: `<runner> <part> [value]`; `<job> <model|effort|source> <value>`; `<job> when "<cron line>"` (the Jobs card's When: jobclock.rs; empty is off); `keep-logs-days <N>`: the days the dev logs' archive
-// is kept (7 to 365); `by-size <plan|build> <S|M|L|XL> <effort>`: the effort an item of that size takes. It was
+// is kept (7 to 365); `by-size <plan|build> <S|M|L|XL> <effort>`: the effort an item of that size takes; `by-size review <M|L|XL>
+// <model|effort> <value>`: the model or effort of the review after an M, L or XL build (never Sonnet or Haiku). It was
 // runner/ts/tools/set-setting.mjs and settingwrite.mjs. The lane changed is written whole under its id; every other
 // key stays as it is.
 use super::files::{object, pretty, put_beside, say, who, with_lock};
 use crate::reader::jobclock::{self, TIMED};
-use crate::reader::settings::{by_size, job, lane, model_ok, LaneSet, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, JOBS, JOB_EFFORTS, LANES, SIZE_EFFORTS};
+use crate::reader::settings::{by_size, job, lane, model_ok, review_model, BySize, LaneSet, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, BY_SIZE_REVIEW, JOBS, JOB_EFFORTS, LANES, SIZE_EFFORTS};
 use serde_json::{json, Map, Value};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 pub const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "refactor"]; // a runner's name here, its row in LANES by place
@@ -19,7 +21,7 @@ pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor>
 <plan.model|plan.effort|build.model|build.effort|workflows|source> [value] | \
 <groom|docsweep|doctor|triage> <model|effort|source> <value> | \
 <groom|docsweep|release|tests|systems> when \"<cron line, empty for off>\" | keep-logs-days <7 to 365> | \
-by-size <plan|build> <S|M|L|XL> <effort>";
+by-size <plan|build> <S|M|L|XL> <effort> | by-size review <M|L|XL> <model|effort> <value>";
 
 /// The text of a known value, or its default
 fn known(got: &Result<String, String>, default: &str) -> Value {
@@ -104,15 +106,45 @@ fn by_size_cell(tools: &Path, stage: &str, size: &str, effort: &str) -> Result<O
         return Err(USAGE.into());
     }
     edit(tools, |all| {
-        let rows = by_size(all);
-        let row = |r: &std::collections::BTreeMap<String, Result<String, String>>, defaults: &[(&str, &str)]| -> Map<String, Value> {
-            defaults.iter().map(|(s, d)| ((*s).to_string(), json!(r.get(*s).and_then(|e| e.as_deref().ok()).unwrap_or(d)))).collect()
-        };
-        let (mut plan, mut build) = (row(&rows.plan, &BY_SIZE_PLAN), row(&rows.build, &BY_SIZE_BUILD));
-        let mine = if stage == "plan" { &mut plan } else { &mut build };
-        let was = mine.insert(size.into(), json!(effort)).and_then(|v| v.as_str().map(String::from)).unwrap_or_default();
-        all.insert("bySize".into(), json!({"plan": plan, "build": build}));
+        let mut now = by_size_json(&by_size(all));
+        let was = now[stage][size].as_str().unwrap_or_default().to_string();
+        now[stage][size] = json!(effort);
+        all.insert("bySize".into(), now);
         Some((format!("by size {stage} {size}"), was, effort.into()))
+    })
+}
+
+/// bySize as the file holds it whole: the Plan, Build and Review rows, each cell checked, one that is not right its default
+fn by_size_json(rows: &BySize) -> Value {
+    let row = |r: &BTreeMap<String, Result<String, String>>, defaults: &[(&str, &str)]| -> Map<String, Value> {
+        defaults.iter().map(|(s, d)| ((*s).to_string(), json!(r.get(*s).and_then(|e| e.as_deref().ok()).unwrap_or(d)))).collect()
+    };
+    let cell = |(size, model, effort): &(&str, &str, &str)| {
+        let got = rows.review.get(*size);
+        let part = |pick: Option<&Result<String, String>>, default: &str| json!(pick.and_then(|k| k.as_deref().ok()).unwrap_or(default));
+        ((*size).to_string(), json!({"model": part(got.map(|s| &s.model), model), "effort": part(got.map(|s| &s.effort), effort)}))
+    };
+    let review: Map<String, Value> = BY_SIZE_REVIEW.iter().map(cell).collect();
+    json!({"plan": row(&rows.plan, &BY_SIZE_PLAN), "build": row(&rows.build, &BY_SIZE_BUILD), "review": review})
+}
+
+/// One cell of the Review row: the model or the effort of the review for that size; a Sonnet or a Haiku is refused, nothing saved
+fn by_size_review(tools: &Path, size: &str, part: &str, value: &str) -> Result<Option<(String, String, String)>, String> {
+    if !BY_SIZE_REVIEW.iter().any(|(s, ..)| *s == size) || !["model", "effort"].contains(&part) {
+        return Err(USAGE.into());
+    }
+    if part == "model" && !review_model(value) {
+        return Err(format!("by size review {size} model \"{value}\": a review never runs on Sonnet or Haiku"));
+    }
+    if (part == "model" && !model_ok(value)) || (part == "effort" && !SIZE_EFFORTS.contains(&value)) {
+        return Err(USAGE.into());
+    }
+    edit(tools, |all| {
+        let mut now = by_size_json(&by_size(all));
+        let was = now["review"][size][part].as_str().unwrap_or_default().to_string();
+        now["review"][size][part] = json!(value);
+        all.insert("bySize".into(), now);
+        Some((format!("by size review {size} {part}"), was, value.into()))
     })
 }
 
@@ -200,6 +232,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, String>
     let at = |i: usize| args.get(i).map(String::as_str);
     let said = match at(0).unwrap_or("") {
         "keep-logs-days" => keep_days(tools, at(1).unwrap_or(""))?,
+        "by-size" if at(1) == Some("review") => by_size_review(tools, at(2).unwrap_or(""), at(3).unwrap_or(""), at(4).unwrap_or(""))?,
         "by-size" => by_size_cell(tools, at(1).unwrap_or(""), at(2).unwrap_or(""), at(3).unwrap_or(""))?,
         job if JOBS.iter().any(|(k, ..)| *k == job) || TIMED.iter().any(|(k, _)| *k == job) => job_part(tools, job, at(1).unwrap_or(""), at(2).unwrap_or(""))?,
         runner => lane_part(tools, runner, at(1).unwrap_or(""), at(2))?,

@@ -39,7 +39,15 @@ pub const SIZE_EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 /// What each size takes till set: the Plan row and the Build row (an L or XL plan runs on Fable, settingsline.rs; the maintainer, 2026-11-10: "Fable high")
 pub const BY_SIZE_PLAN: [(&str, &str); 4] = [("S", "medium"), ("M", "high"), ("L", "high"), ("XL", "high")];
 pub const BY_SIZE_BUILD: [(&str, &str); 4] = [("S", "medium"), ("M", "medium"), ("L", "high"), ("XL", "xhigh")];
+/// What an M, L or XL review takes till set: its model and effort (the review after a build is the runner's own step; an S item has none)
+pub const BY_SIZE_REVIEW: [(&str, &str, &str); 3] = [("M", "opus", "high"), ("L", "fable", "high"), ("XL", "fable", "high")];
 const FILE: &str = "state/sessions.json";
+
+/// A model a review may run on: never Sonnet or Haiku (the maintainer, 2026-10-15: a build on a cheaper model must not review on it)
+pub fn review_model(m: &str) -> bool {
+    let m = m.to_lowercase();
+    !m.contains("sonnet") && !m.contains("haiku")
+}
 
 /// A value that is right, or why it is not: the file, what it is and its value in quotes
 pub type Known = Result<String, String>;
@@ -85,11 +93,14 @@ impl Default for LaneSet {
     }
 }
 
-/// The effort each item size takes, a Plan row and a Build row: S, M, L, XL
+/// The effort each item size takes, a Plan row and a Build row: S, M, L, XL; and the Review row: the model and effort of the
+/// review after an M, L or XL build
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct BySize {
     pub plan: BTreeMap<String, Known>,
     pub build: BTreeMap<String, Known>,
+    #[serde(default)]
+    pub review: BTreeMap<String, Stage>,
 }
 
 impl BySize {
@@ -106,7 +117,7 @@ fn defaults(row: &[(&str, &str)]) -> BTreeMap<String, Known> {
 
 impl Default for BySize {
     fn default() -> Self {
-        BySize { plan: defaults(&BY_SIZE_PLAN), build: defaults(&BY_SIZE_BUILD) }
+        BySize { plan: defaults(&BY_SIZE_PLAN), build: defaults(&BY_SIZE_BUILD), review: review_row(&Map::new()) }
     }
 }
 
@@ -221,16 +232,31 @@ fn row(got: &Map<String, Value>, stage: &str, defaults: &[(&str, &str)]) -> BTre
     defaults.iter().map(one).collect()
 }
 
+/// The Review row: a model and an effort for M, L and XL, each checked (a Sonnet or a Haiku is not a model for a review)
+fn review_row(got: &Map<String, Value>) -> BTreeMap<String, Stage> {
+    let one = |(size, model, effort): &(&str, &str, &str)| {
+        let cell = record(got.get(*size));
+        let who = format!("by size review {size}");
+        let stage = Stage {
+            model: known(&cell, "model", &format!("{who} model"), |m| model_ok(m) && review_model(m), model),
+            effort: known(&cell, "effort", &format!("{who} effort"), |e| SIZE_EFFORTS.contains(&e), effort),
+        };
+        ((*size).to_string(), stage)
+    };
+    BY_SIZE_REVIEW.iter().map(one).collect()
+}
+
 /// What each item size takes, By size: sessions.json's top-level bySize, each cell checked. A bySize from before the
-/// rows (sizes only) is the Plan row; the Build row then has its defaults
+/// rows (sizes only) is the Plan row; the Build and Review rows then have their defaults
 pub(crate) fn by_size(all: &Map<String, Value>) -> BySize {
     let got = record(all.get("bySize"));
-    if !got.contains_key("plan") && !got.contains_key("build") {
-        return BySize { plan: row(&got, "plan", &BY_SIZE_PLAN), build: row(&Map::new(), "build", &BY_SIZE_BUILD) };
+    if !["plan", "build", "review"].iter().any(|key| got.contains_key(*key)) {
+        return BySize { plan: row(&got, "plan", &BY_SIZE_PLAN), build: row(&Map::new(), "build", &BY_SIZE_BUILD), review: review_row(&Map::new()) };
     }
     BySize {
         plan: row(&record(got.get("plan")), "plan", &BY_SIZE_PLAN),
         build: row(&record(got.get("build")), "build", &BY_SIZE_BUILD),
+        review: review_row(&record(got.get("review"))),
     }
 }
 
@@ -275,7 +301,8 @@ fn sessions_json(kept: &mut Kept, state: &Path) -> (BTreeMap<String, LaneSet>, B
         let jobs = JOBS.iter().map(|(key, ..)| ((*key).to_string(), bad_job.clone())).collect();
         let red = |row: &[(&str, &str)]| row.iter().map(|(size, _)| ((*size).to_string(), Err(why.clone()))).collect();
         let when = TIMED.iter().map(|(key, _)| ((*key).to_string(), Err(why.clone()))).collect();
-        (lanes, jobs, when, BySize { plan: red(&BY_SIZE_PLAN), build: red(&BY_SIZE_BUILD) })
+        let review = BY_SIZE_REVIEW.iter().map(|(size, ..)| ((*size).to_string(), Stage { model: Err(why.clone()), effort: Err(why.clone()) })).collect();
+        (lanes, jobs, when, BySize { plan: red(&BY_SIZE_PLAN), build: red(&BY_SIZE_BUILD), review })
     };
     let Some(text) = kept.read(&state.join("sessions.json")) else {
         let def = Settings::default();
@@ -354,6 +381,9 @@ impl Settings {
         bad.extend(self.when.values().filter_map(|k| k.as_ref().err()));
         for row in [&self.by_size.plan, &self.by_size.build] {
             bad.extend(row.values().filter_map(|k| k.as_ref().err()));
+        }
+        for cell in self.by_size.review.values() {
+            bad.extend([&cell.model, &cell.effort].into_iter().filter_map(|k| k.as_ref().err()));
         }
         bad.extend(self.antigravity_until.as_ref().err());
         bad.extend(self.used_up.as_ref().err());

@@ -3,10 +3,10 @@
 use super::batch::{batch_note, plan_batch_note, BatchItem, RecheckWorld};
 use super::build::BuildWorld;
 use super::plan::{plan_note, Ask, Build};
-use super::prompts::{build_prompt, fold_note, plan_prompt, On};
+use super::prompts::{build_prompt, fold_note, plan_prompt, review_prompt, shown, On};
 use super::tools::Pick;
 use crate::queue::text::slug_of;
-use crate::session::End;
+use crate::session::{reviewed, End};
 
 /// One item of the build loop, as plan.rs builds it: its sessions in the clone, on the base `base`; `batch`: the tests runner's
 /// items for one session
@@ -67,6 +67,25 @@ impl Build for OneItem<'_> {
             self.w.keep();
         }
         true
+    }
+
+    /// A batch is one session over several items, a commit each: the review sees one commit, so it has none
+    fn reviewed(&self) -> bool {
+        self.batch.len() < 2 && reviewed(&self.size())
+    }
+
+    fn review_file(&mut self) -> String {
+        self.w.plan_file(&format!("{}-review", slug_of(&self.pick.title)))
+    }
+
+    fn review_task(&mut self, file: &str, sha: &str) -> String {
+        let (folder, lane) = (shown(&self.w.dev()), self.w.lane());
+        review_prompt(&self.w.review_prompt(), &folder, sha, file, &self.spec(), lane == "refactor")
+    }
+
+    fn review_on(&mut self) -> String {
+        let size = self.size();
+        self.w.review_on(&size)
     }
 
     /// The plan and build sessions say it in queue.log themselves

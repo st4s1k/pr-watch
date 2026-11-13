@@ -38,9 +38,13 @@ running session runs on.
   reads it before each session it starts (build, fix, rebase, doctor, triage by its lane; the tools runner its builds
   and fixes, `settings.py tools`) and passes --model and --effort (none for default); a session already running keeps
   its settings.
-- Workflows on: the build prompt allows one workflow, for its review step only: 3-4 reviewers at once (correctness,
-  clean code, docs and tour, tests), then one that verifies their findings; the maintainer's opt-in is written into
-  the prompt. Off: the review as today, one reviewer.
+- Workflows on: the build prompt allows one workflow. The review step left the prompt (2026-11-13): the runner runs the review
+  itself, so this switch changes nothing for it now.
+- Review row (By size): the model and effort of the review the runner starts after an M, L or XL build, a model over an
+  effort for M, L and XL (M Opus high, L and XL Fable high; S has none: its tests, written first, are its check). Floor: a
+  review never runs on Sonnet or Haiku (`set-setting by-size review` refuses both and saves nothing; a saved one reads as
+  unknown). No floor under the build's model: an M review on Opus under a Fable build stays on Opus. Fable's own limit
+  starts a Fable review again on Opus at high. "Runs on" names the review after its build.
 - Each build's queue.log line says model, effort and workflows, so the board's costs compare like with like.
 
 ## Built (tools-batch1, 2026-10-07)

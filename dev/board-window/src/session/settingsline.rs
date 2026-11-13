@@ -1,4 +1,4 @@
-// `prw-dev run settings [lane] [--stage plan|build] [--size S|M|L|XL] | --job <key> | [lane|--job <key>] --source` (it was
+// `prw-dev run settings [lane] [--stage plan|build|review][--size S|M|L|XL] | --job <key> | [lane|--job <key>] --source` (it was
 // runner/ts/settingsline.ts and tools/settings.mjs): the session settings the dev board set for a runner's or a job's sessions
 // (state/sessions.json, written by the board's Settings table; the maintainer, 2026-10-06: "it's the model and effort for the
 // spawned sessions for build test and so on"): "<model> <effort> <workflows>", read as each session starts (a session already
@@ -7,7 +7,8 @@
 // stage it borrowed (plan for groom, doctor and triage; build for docsweep).
 //
 // Each lane has two stages (the maintainer, 2026-10-15: "those lower models can be good with a good plan, and faster and
-// cheaper"; specs/plan-build-split.md): "plan" and "build" (the build, fix and rebase sessions). No --stage: build.
+// cheaper"; specs/plan-build-split.md): "plan" and "build" (the build, fix and rebase sessions). No --stage: build. A third,
+// "review", is the review row of By size: the model and effort of the review after an M, L or XL build, never Sonnet or Haiku.
 //
 //   model      Claude Code's own name for it ("default": Claude Code's default, no --model)
 //   effort     default, low, medium, high, xhigh or max; by-size in the file is the effort the Settings card's By size table
@@ -20,11 +21,11 @@
 // A value that is missing or cannot be read is its default: plan opus by-size (fable at high for an L or XL plan), build sonnet by-size, workflows off, source api.
 use super::agy::{agy_ready, Pool};
 use crate::reader::record;
-use crate::reader::settings::{by_size, job, lane, BySize, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, JOBS, LANES};
+use crate::reader::settings::{by_size, job, lane, BySize, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, BY_SIZE_REVIEW, JOBS, LANES};
 use serde_json::{Map, Value};
 use std::path::Path;
 
-const STAGES: [&str; 2] = ["plan", "build"];
+const STAGES: [&str; 3] = ["plan", "build", "review"];
 const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
 
 /// Which master switches are on
@@ -55,6 +56,15 @@ fn by_size_effort(sizes: &BySize, stage: &str, size: &str) -> String {
     let defaults = if stage == "plan" { BY_SIZE_PLAN } else { BY_SIZE_BUILD };
     let default = defaults.iter().find(|(s, _)| *s == size).map_or("medium", |(_, effort)| effort);
     sizes.row(stage).get(size).and_then(|cell| cell.clone().ok()).unwrap_or_else(|| default.to_string())
+}
+
+/// The review row's model and effort for that size (M's when the size is not one that has a review), "<model> <effort>"
+fn review_pick(sizes: &BySize, size: &str) -> String {
+    let size = if BY_SIZE_REVIEW.iter().any(|(s, ..)| *s == size) { size } else { "M" };
+    let (_, model, effort) = BY_SIZE_REVIEW.iter().find(|(s, ..)| *s == size).copied().unwrap_or(BY_SIZE_REVIEW[0]);
+    let saved = sizes.review.get(size);
+    let own = |cell: Option<&Result<String, String>>, default: &str| cell.and_then(|k| k.clone().ok()).unwrap_or_else(|| default.to_string());
+    format!("{} {}", own(saved.map(|s| &s.model), model), own(saved.map(|s| &s.effort), effort))
 }
 
 /// claude takes no "default" effort from a loop started before 2026-10-07: its old default, unless the caller says it passes none
@@ -104,6 +114,9 @@ pub fn line(args: &[String], json: Option<&Value>, masters: Masters) -> String {
         return in_effect(source_of(&got, id), masters).to_string();
     }
     let stage = option(args, "--stage", &STAGES, "build");
+    if stage == "review" {
+        return format!("{} off", review_pick(&by_size(&all), option(args, "--size", &SIZES, "")));
+    }
     let (part, model) = if stage == "plan" { (&s.plan, "opus") } else { (&s.build, "sonnet") };
     let size = option(args, "--size", &SIZES, "");
     let (effort, by_size_pick) = match part.effort.as_deref() {

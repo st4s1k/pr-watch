@@ -87,6 +87,10 @@ pub trait BuildWorld: PassWorld {
     fn read(&mut self, path: &str) -> String;
     /// A new plan file, state/plans/<lane>-<slug>.md (its folder made)
     fn plan_file(&mut self, slug: &str) -> String;
+    /// runner/prompt-review.md
+    fn review_prompt(&mut self) -> String;
+    /// The Review row for that size, "<model> <effort> <workflows>"
+    fn review_on(&mut self, size: &str) -> String;
     /// One Claude session in the clone, for an item of that size
     fn session(&mut self, task: &str, label: &str, size: &str, ask: &Ask) -> End;
     /// Returns once a Claude session may start: true; false when its stop came first

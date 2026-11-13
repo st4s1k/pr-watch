@@ -129,6 +129,13 @@ pub fn plan_prompt(prompt: &str, on: &On, file: &str, wrong: &str, item: &str) -
     )
 }
 
+/// The review session's task: runner/prompt-review.md, then the runner's note (the folder the commit is in, the commit, the file for the
+/// finds; `refactor`: the Refactor lane's five questions too)
+pub fn review_prompt(prompt: &str, folder: &str, sha: &str, file: &str, item: &str, refactor: bool) -> String {
+    let five = if refactor { " This is a Refactor item: ask the five questions too." } else { "" };
+    format!("{}\n\nRUNNER NOTE: review `git -C {folder} show {sha}`; edit and commit nothing; write the finds to {file}.{five}\n\nYour item: {item}", prompt.trim_end())
+}
+
 /// The "### Tests" heading and its lines up to the next "## " or "### " heading, trimmed; "" when there is none
 pub fn tests_section(workmd: &str) -> String {
     let lines: Vec<&str> = workmd.split('\n').collect();
@@ -211,6 +218,13 @@ mod tests {
         assert!(CARGO_NOTE.contains("by name") && !CARGO_NOTE.contains("`cargo test` must pass")); // only the tests it wrote
         assert!(CARGO_NOTE.contains("released at once") && CARGO_NOTE.contains("## Unreleased") && CARGO_NOTE.contains("linux-test"));
         assert!(REFACTOR_OWN.contains("names its gain as a number") && REFACTOR_OWN.contains("changes no behaviour"));
+    }
+
+    #[test]
+    fn a_review_names_its_commit_its_file_and_for_a_refactor_the_five_questions() {
+        let plain = review_prompt("REVIEW\n", "/w/pr-watch-work/dev", "abc1234", "/t/state/plans/x-review.md", "An item.", false);
+        assert_eq!(plain, "REVIEW\n\nRUNNER NOTE: review `git -C /w/pr-watch-work/dev show abc1234`; edit and commit nothing; write the finds to /t/state/plans/x-review.md.\n\nYour item: An item.");
+        assert!(review_prompt("R", "/f", "s", "/x", "I.", true).contains("/x. This is a Refactor item: ask the five questions too.\n\nYour item: I."));
     }
 
     #[test]

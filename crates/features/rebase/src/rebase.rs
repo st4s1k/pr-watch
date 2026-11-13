@@ -14,6 +14,7 @@ use prw_core::{checkouts, keep, log};
 use prw_pr::done;
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::picture::Picture;
+use prw_pr::pictures::open_keys;
 use prw_pr::request::PullRequest;
 use prw_push::lease::{self, Leased};
 
@@ -81,7 +82,7 @@ pub fn run_under(
             "not rebased, tried at this head and base".into(),
         ));
     }
-    let built_on = crate::base_of(ctx, &picture)?;
+    let built_on = base_of(ctx, &picture)?;
     if let Some((base, _)) = &built_on {
         if let Some(under) =
             PullRequest::read(ctx, base)?.filter(|one| one.state().holds_the_branch())
@@ -268,4 +269,20 @@ fn parked(
     start::clear(ctx, key)?;
     let answer = done::apply(ctx, key, "lease_lost", job)?;
     Ok(Ran::Done(answer, said))
+}
+
+/// The open PR of the same repo whose branch is `picture`'s base: the one it is built on.
+fn base_of(ctx: &Ctx, picture: &Picture) -> Result<Option<(String, Picture)>, Failure> {
+    let pr_key: PrKey = picture.key.parse()?;
+    let repo = pr_key.repo();
+    for key in open_keys(ctx)? {
+        if key == picture.key || PrKey::repo_of(&key) != Some(repo) {
+            continue;
+        }
+        let other = ctx.picture(&key)?;
+        if !other.branch.is_empty() && other.branch == picture.base {
+            return Ok(Some((key, other)));
+        }
+    }
+    Ok(None)
 }

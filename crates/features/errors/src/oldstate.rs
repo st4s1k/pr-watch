@@ -8,8 +8,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use prw_core::check::Round;
+use prw_core::check::{Place, Round};
 use prw_core::statedir::StateDir;
+use prw_core::table::Registry;
 use prw_core::{home, keep, process};
 
 use crate::{recovered, report, Report};
@@ -156,4 +157,9 @@ pub(crate) fn look(round: &mut Round) {
         recovered(state_dir, SOURCE);
     }
     let _ = keep::note_put(conn, "oldstate", "at", &now.to_string());
+}
+
+/// The old state folders are looked for after each check.
+pub fn register(registry: &mut Registry) {
+    registry.add_step(Place::After, look);
 }

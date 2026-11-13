@@ -1,11 +1,11 @@
 //! What the app does after each check: the rebases of PRs in Behind main whose switches are on, and the conflict
 //! sessions of PRs in Conflicts with main. One line in the actions log for each thing it did.
 
-use prw_core::check::Round;
+use prw_core::check::{Place, Round};
 use prw_core::checkouts::{Checkouts, Refused};
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
-use prw_core::table::Who;
+use prw_core::table::{Registry, Who};
 use prw_core::wire::{refused, Failure};
 use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
@@ -16,7 +16,6 @@ use prw_sessions::owner;
 use crate::rebase::By;
 use crate::unsaved;
 use crate::{rebase, result, retarget};
-use crate::{REBASE_SWITCH, SOLVE_SWITCH};
 
 pub(crate) fn run(round: &mut Round) {
     let state_dir = round.state_dir;
@@ -159,4 +158,15 @@ impl Did<'_> {
             }
         }
     }
+}
+
+/// The switch of each card (`auto_rebase`) and the one for the conflict session (`solve_conflicts`).
+const REBASE_SWITCH: &str = "auto_rebase";
+const SOLVE_SWITCH: &str = "solve_conflicts";
+
+/// Each check trial-merges the PRs it read before their cards are written, and Auto-rebase acts in its turn among the
+/// switches.
+pub fn register(registry: &mut Registry) {
+    registry.add_step(Place::Read, crate::trial::run);
+    registry.add_step(Place::Rebase, run);
 }

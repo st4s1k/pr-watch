@@ -184,7 +184,7 @@ impl App {
     }
 
     fn serve(self, args: &Args) -> Reply {
-        prw_switch::on_start(&self.state_dir, &self.registry);
+        prw_switch::Switch::new(&self.state_dir, &self.registry).on_start();
         let app = Arc::new(self);
         let kept = app.state_dir.clone();
         prw_serve::run(

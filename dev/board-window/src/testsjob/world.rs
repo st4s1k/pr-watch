@@ -81,11 +81,12 @@ impl Real {
         run_yielding(log, root, command, &mut || macwait::waiting(ship, asked), Duration::from_secs(POLL), append)
     }
 
-    /// cargo nextest, then with no names the doctests too: the first status that is not 0, and the log's lines
+    /// cargo nextest, then with no names the gallery's page tests and the doctests too: the first status that is not 0, in that order, and the log's lines
     fn steps(&mut self, cargo: &str, names: &[String], jobs: u32, log: &Path) -> Ran {
         let root = rust_root(&self.test());
         let mut nextest: Vec<String> = [cargo, "nextest", "run", "--no-fail-fast", "--test-threads", &jobs.to_string(), "--workspace"].map(String::from).to_vec();
         if !names.is_empty() {
+            nextest.extend(["--run-ignored".to_string(), "all".to_string()]);
             nextest.extend(["-E".to_string(), names.iter().map(|name| nextest_filter(name)).collect::<Vec<_>>().join(" | ")]);
         }
         let ran = self.yielding(log, &root, &nextest, false);
@@ -93,9 +94,15 @@ impl Real {
         if !names.is_empty() || status == 127 {
             return ran;
         }
+        // the render test is ignored in a plain run: it runs alone here, its output shown
+        let gallery: Vec<String> = [cargo, "nextest", "run", "--no-fail-fast", "--workspace", "--run-ignored", "only", "--success-output", "final", "-E", "test(the_gallery_)"].map(String::from).to_vec();
+        let page = match self.yielding(log, &root, &gallery, true) {
+            Ran::Done { status, .. } => status,
+            yielded => return yielded,
+        };
         let doctests: Vec<String> = [cargo, "test", "--doc", "--workspace"].map(String::from).to_vec();
         match self.yielding(log, &root, &doctests, true) {
-            Ran::Done { status: doc, lines } => Ran::Done { status: if status == 0 { doc } else { status }, lines },
+            Ran::Done { status: doc, lines } => Ran::Done { status: [status, page, doc].into_iter().find(|&s| s != 0).unwrap_or(0), lines },
             yielded => yielded,
         }
     }

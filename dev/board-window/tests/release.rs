@@ -438,6 +438,12 @@ fn a_red_suite_of_page_tests_only_releases() {
     release_cut(&mut pages);
     assert!(pages.steps_of("queue ").is_empty());
     assert_eq!(pages.steps_of("cut "), ["cut v1.3.0 at main0"]);
+
+    let mut gallery = kit();
+    gallery.suites = vec![red("prw::testsuite::chrome::gallery::the_gallery_renders_clean_in_every_theme")];
+    release_cut(&mut gallery);
+    assert!(gallery.steps_of("queue ").is_empty());
+    assert_eq!(gallery.steps_of("cut "), ["cut v1.3.0 at main0"]);
 }
 
 #[test]

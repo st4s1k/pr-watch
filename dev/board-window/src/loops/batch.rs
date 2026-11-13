@@ -11,7 +11,7 @@ use std::sync::LazyLock;
 pub const MOST_BATCH: usize = 5; // items in one session, unless they share the first one's test file
 
 /// The files of the page tests: one of them is fixed alone (the maintainer, 2026-10-26: "Yes, the tests queue fixes them")
-const PAGE_FILES: [&str; 6] = ["test_pages", "test_components", "test_carets", "test_mytickets", "test_jiracomments", "test_native.Page"];
+const PAGE_FILES: [&str; 7] = ["prw::testsuite::chrome::gallery::the_gallery_", "test_pages", "test_components", "test_carets", "test_mytickets", "test_jiracomments", "test_native.Page"];
 
 /// One item of a batch: its title, its size, its text on one line, its tests by name, and the ones that still fail on main
 /// (none: not rechecked)

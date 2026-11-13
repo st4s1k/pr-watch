@@ -8,9 +8,11 @@
 mod agent;
 mod carry;
 mod claude;
+mod error;
 mod old_files;
 mod switch;
 mod tmux;
 
+pub use error::Error;
 pub use old_files::{on_listen, run as old_files};
 pub use switch::Switch;

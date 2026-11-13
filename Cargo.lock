@@ -2122,6 +2122,7 @@ dependencies = [
  "prw-install",
  "prw-pr",
  "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

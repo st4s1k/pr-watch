@@ -5,7 +5,7 @@ use prw_core::{clock, log, memory};
 use prw_install::{merge, release};
 
 use crate::claude::Claude;
-use crate::{agent, carry, tmux};
+use crate::{agent, carry, tmux, Error};
 
 pub(crate) const VERSION: &str = "switch-version";
 pub(crate) const TIME: &str = "switch-time";
@@ -52,7 +52,7 @@ impl<'a> Switch<'a> {
     }
 
     /// The steps of the switch, one line each. `dry` writes and ends nothing. Err is why it could not start.
-    pub fn run(&self, dry: bool) -> Result<Vec<String>, String> {
+    pub fn run(&self, dry: bool) -> Result<Vec<String>, Error> {
         let old = self.old_app();
         let mut lines = Vec::new();
         let mut conn = None;
@@ -65,7 +65,7 @@ impl<'a> Switch<'a> {
             let step = tmux::end(dry);
             lines.push(step.line);
             if let (Some(conn), Some(state)) = (conn.as_mut(), step.state) {
-                memory::set(conn, TMUX, state, now).map_err(|why| why.line)?;
+                memory::set(conn, TMUX, state, now)?;
             }
         }
         lines.extend(self.skills(dry));
@@ -73,16 +73,12 @@ impl<'a> Switch<'a> {
         let plan = carry::plan(self.state_dir);
         match conn.as_mut() {
             None => lines.push(format!("carry-over: would copy {}", plan.words())),
-            Some(conn)
-                if memory::get(conn, CARRIED)
-                    .map_err(|why| why.line)?
-                    .is_some() =>
-            {
+            Some(conn) if memory::get(conn, CARRIED)?.is_some() => {
                 lines.push("carry-over: done before".into());
             }
             Some(conn) => {
                 plan.apply(self.registry, conn, now)?;
-                memory::set(conn, CARRIED, &clock::stamp(now), now).map_err(|why| why.line)?;
+                memory::set(conn, CARRIED, &clock::stamp(now), now)?;
                 lines.push(format!("carry-over: {}", plan.words()));
             }
         }
@@ -92,8 +88,8 @@ impl<'a> Switch<'a> {
                 (VERSION, Here::running_version()),
                 (TIME, clock::stamp(now)),
             ] {
-                if memory::get(conn, key).map_err(|why| why.line)?.is_none() {
-                    memory::set(conn, key, &value, now).map_err(|why| why.line)?;
+                if memory::get(conn, key)?.is_none() {
+                    memory::set(conn, key, &value, now)?;
                 }
             }
         }

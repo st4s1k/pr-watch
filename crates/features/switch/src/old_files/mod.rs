@@ -16,6 +16,8 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, home, log, memory, version};
 
+use crate::Error;
+
 use self::names::{KINDS, SKILLS_PATH};
 use self::remove::Tally;
 use crate::claude::Claude;
@@ -25,8 +27,8 @@ use crate::{agent, carry, tmux};
 /// Kept with the version that deleted the files and the time.
 const DONE: &str = "old-files-deleted";
 
-fn read(conn: &Connection, key: &str) -> Result<Option<String>, String> {
-    memory::get(conn, key).map_err(|why| why.line)
+fn read(conn: &Connection, key: &str) -> Result<Option<String>, Error> {
+    Ok(memory::get(conn, key)?)
 }
 
 /// True when this start is the first one after the switch: the switch was made by an older release and the
@@ -53,16 +55,13 @@ pub fn on_listen(state_dir: &StateDir) {
 }
 
 /// The state folder must be a folder of prw's own: never your home folder, never the root.
-fn refuse_wide(state_dir: &StateDir) -> Result<(), String> {
+fn refuse_wide(state_dir: &StateDir) -> Result<(), Error> {
     let same = |a: &Path, b: &Path| match (a.canonicalize(), b.canonicalize()) {
         (Ok(a), Ok(b)) => a == b,
         _ => a == b,
     };
     if state_dir.parent().is_none() || home::user_dir().is_some_and(|dir| same(state_dir, &dir)) {
-        return Err(format!(
-            "{} is the home folder or the root, not prw's state folder: nothing is deleted",
-            state_dir.display()
-        ));
+        return Err(Error::TooWide(state_dir.to_path_buf()));
     }
     Ok(())
 }
@@ -124,7 +123,7 @@ fn said(label: &str, tally: &Tally) {
 }
 
 /// The steps, one line each. `dry` deletes nothing and lists what would go. Err is why it did not start.
-pub fn run(state_dir: &StateDir, dry: bool) -> Result<Vec<String>, String> {
+pub fn run(state_dir: &StateDir, dry: bool) -> Result<Vec<String>, Error> {
     refuse_wide(state_dir)?;
     if !state_dir.db().is_file() {
         return Ok(vec![
@@ -176,7 +175,7 @@ pub fn run(state_dir: &StateDir, dry: bool) -> Result<Vec<String>, String> {
     let step = tmux::end(dry);
     lines.push(step.line);
     if let (false, Some(state)) = (dry, step.state) {
-        memory::set(&mut conn, TMUX, state, clock::now()).map_err(|why| why.line)?;
+        memory::set(&mut conn, TMUX, state, clock::now())?;
     }
     lines.extend(Claude::new(state_dir).lines(dry));
 
@@ -187,8 +186,7 @@ pub fn run(state_dir: &StateDir, dry: bool) -> Result<Vec<String>, String> {
             DONE,
             &format!("{} {}", Here::running_version(), clock::stamp(now)),
             now,
-        )
-        .map_err(|why| why.line)?;
+        )?;
     }
     Ok(lines)
 }

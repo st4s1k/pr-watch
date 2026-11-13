@@ -153,6 +153,8 @@ up to the calendar, their own budget, their own rate. Each keeps its own numbers
 - Work days (the maintainer, 2026-10-15: "keep an eye on the usage, I want at least 20% left for my work"; measured
   that day: their job work takes 37-46 % of a full week, 7.6 % a work day on average). The work day is learned from the
   last 28 days; the usual end of day too (the maintainer, 2026-10-27: "drop at my usual end of day").
+- Auto (daily) keeps your weekend day too, learned like the work day. A look that finds the builds over their line starts it
+  again at their use. The pace is set from now once an hour, eased over 3 h (the maintainer, 2026-11-13).
 - The curve numbers are in `board-window/src/curve.rs`.
 
 ## The queue runner

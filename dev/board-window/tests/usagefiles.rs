@@ -240,12 +240,13 @@ fn the_share_kept_comes_from_the_mode_the_work_days_left_and_the_learned_day() {
     assert_eq!(read(&t).keep, Some(16.0));
     // after the end of the day (18:00 until it is learned) only Fri is left
     assert_eq!(read_at(&t, "2026-10-29 18:30").keep, Some(8.0));
-    t.file("usage/usage-workday.json", r#"{"day": 13.2, "end": 20.5}"#);
+    t.file("usage/usage-workday.json", r#"{"day": 13.2, "weekend": 4.0, "end": 20.5}"#);
     assert_eq!(read_at(&t, "2026-10-29 18:30").keep, Some(16.0), "the learned end of the day");
     assert_eq!((read(&t).day_end, read(&t).auto_day), (Some(20.5), Some(13.2)), "the learned day, in any choice");
     // auto (daily): the day the line says, else the learned one, else 8
     gate(&t, r#"{"mode": "auto-daily"}"#);
-    assert_eq!((read(&t).auto_day, read(&t).keep), (Some(7.5), Some(15.0)));
+    // Thu and Fri 7.5 %, Sat and Sun 4 %
+    assert_eq!((read(&t).auto_day, read(&t).keep), (Some(7.5), Some(23.0)));
     gate(&t, r#"{"mode": "whole"}"#);
     assert_eq!(read(&t).keep, None);
     // with no calibration the work days left are not known: no share kept, not 0

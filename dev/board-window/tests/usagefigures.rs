@@ -136,7 +136,7 @@ fn auto_week(c: &Case, reset: i64, used: f64) {
     c.runner("b1", now() - 3 * DAY, "build");
     c.log("-Users-x-pr-watch", "b1", &[(now() - 2 * DAY, 20000.0)]);
     c.log("-Users-x-pr-watch", "me", &[(now() - 3 * DAY / 2, 30000.0)]);
-    c.write("usage", "usage-workday.json", json!({"date": today(), "day": 1.0}));
+    c.write("usage", "usage-workday.json", json!({"date": today(), "day": 1.0, "weekend": 0.0}));
     c.reading(used, reset, Value::Null);
     c.write("state", "gate.json", json!({"mode": "auto-daily"}));
 }
@@ -149,7 +149,7 @@ fn auto_has_no_pause_words() {
     let got = ok(&c, now());
     assert_eq!((got["opens"].clone(), got["free"].clone()), (json!(""), json!(false)));
     near(&got["day"], 1.0);
-    near(&got["day_rate"], 11.8); // 47 % left (100 - 50 - 3 work days), over the 4 days from the day's start to the reset
+    near(&got["day_rate"], 13.4); // 47 % left (100 - 50 - 3 work days), over the 3.5 days from now to the reset: the pace is set from now
     near(&got["from"], 20.0);
     near(&got["builds"], 0.0);
     near(&got["allowed"], 5.9); // half a day of it, the day having started 12 h ago
@@ -160,7 +160,7 @@ fn auto_daily_keeps_its_pieces_and_writes_them_only_when_new() {
     let c = Case::new("figures-pieces");
     let reset = now() + 7 * DAY / 2;
     c.runner("b1", now() - 3 * DAY, "build");
-    c.write("usage", "usage-workday.json", json!({"date": today(), "day": 1.0}));
+    c.write("usage", "usage-workday.json", json!({"date": today(), "day": 1.0, "weekend": 0.0}));
     c.reading(50.0, reset, Value::Null);
     c.write("state", "gate.json", json!({"mode": "auto-daily"}));
     ok(&c, day_start()); // the first look, at the day's start: a piece from there
@@ -172,15 +172,13 @@ fn auto_daily_keeps_its_pieces_and_writes_them_only_when_new() {
         assert!(one[0].get(key).is_some(), "{key}");
     }
     assert!(one[0]["at"].as_str().unwrap().ends_with("+02:00"), "a day piece is written in this Mac's zone, Berlin in July");
+    ok(&c, now()); // the line is not over, the last piece 12 h old: a pace piece
+    let two = c.read("state", "gate-pieces.json")["pieces"].clone();
+    assert_eq!(two.as_array().unwrap().len(), 2, "a pace piece from now on");
+    assert_eq!(two[0], kept["pieces"][0], "the first one as it was");
     let old = fs::metadata(c.at("state", "gate-pieces.json")).unwrap().modified().unwrap();
     ok(&c, now());
     assert_eq!(fs::metadata(c.at("state", "gate-pieces.json")).unwrap().modified().unwrap(), old, "the same pieces: not written again");
-    c.write("usage", "usage-workday.json", json!({"date": today(), "day": 2.0}));
-    ok(&c, now());
-    let two = c.read("state", "gate-pieces.json")["pieces"].clone();
-    assert_eq!(two.as_array().unwrap().len(), 2, "the day changed: a piece from now on");
-    assert_eq!(two[0], kept["pieces"][0], "the first one as it was");
-    near(&two[1]["day"], 2.0);
     // a fall leaves the pieces
     c.write("state", "gate-pieces.json", json!({"week_reset": iso(reset), "pieces": [{"at": iso(now() - 3 * HOUR), "y0": 18.0, "per_sec": 0.0001, "day": 2.0}]}));
     c.write("state", "usage-refill.json", json!({"week_reset": iso(reset), "falls": [{"at": iso(now() - HOUR), "before": 60.0, "after": 50.0}]}));
@@ -205,11 +203,12 @@ fn the_work_day_is_learned_once_a_day() {
     let file = c.read("usage", "usage-workday.json");
     assert_eq!(file["date"], json!(today()));
     near(&file["day"], 1.0); // 20 work days, 1 % each
+    near(&file["weekend"], 5.0); // 8 weekend days, 5 % each
     near(&file["end"], 12.0); // one reply a day, at noon
     c.log("-Users-x-pr-watch", "me", &[(noon(3), 99999.0)]);
     ok(&c, now());
     near(&c.read("usage", "usage-workday.json")["day"], 1.0); // the same day: the file
-    c.write("usage", "usage-workday.json", json!({"date": "2000-01-01", "day": 9.0}));
+    c.write("usage", "usage-workday.json", json!({"date": "2000-01-01", "day": 9.0, "weekend": 9.0}));
     ok(&c, now());
     assert!(c.read("usage", "usage-workday.json")["day"].as_f64().unwrap() < 9.0, "another day: again");
 }

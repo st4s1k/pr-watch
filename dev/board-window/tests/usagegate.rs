@@ -216,7 +216,7 @@ fn auto_week(c: &Case, reset: i64, used: f64) {
     c.runner("b1", now() - 3 * DAY, "build");
     c.log("-Users-x-pr-watch", "b1", &[(now() - 2 * DAY, 20000.0)]);
     c.log("-Users-x-pr-watch", "me", &[(now() - 3 * DAY / 2, 30000.0)]);
-    c.write("usage", "usage-workday.json", json!({"date": said(now(), "%Y-%m-%d"), "day": 1.0}));
+    c.write("usage", "usage-workday.json", json!({"date": said(now(), "%Y-%m-%d"), "day": 1.0, "weekend": 0.0}));
     c.reading(used, reset, Value::Null);
     c.write("state", "gate.json", json!({"mode": "auto-daily"}));
 }

@@ -133,7 +133,7 @@ const NAMES: [(&str, &str); 8] = [
 
 const NOTES: [&str; 8] = [
     "5 % a day at first, then 20 % under the calendar; no limit from Fri 17:00",
-    "keeps your 8 % a work day, the rest evenly",
+    "keeps your 8 % a work day and 8 % a weekend day, the rest evenly",
     "they never wait",
     "8 % a work day: stop at 100 % now",
     "1.5 % kept: stop at 98.5 % now",
@@ -194,7 +194,7 @@ fn a_press_on_a_rows_note_picks_it() {
 fn the_line_under_the_dropdown_follows_each_pick() {
     let lines: [(&str, &[&str]); 8] = [
         ("auto", &["No limit until Mon 07:00."]),
-        ("auto-daily", &["You use about 8.0 % a work day, and 0 % stays yours. Builds get 20 % until Mon 07:00, evenly."]),
+        ("auto-daily", &["You use about 8.0 % a work day and 8.0 % a weekend day, and 16 % stays yours. Builds get 20 % until Mon 07:00, evenly."]),
         ("whole", &["Builds never wait."]),
         ("workdays", &["No work day left: builds may use it all."]),
         ("share", &["Builds stop at 98.5 % of the week."]),
@@ -262,5 +262,5 @@ fn the_daily_sentence_says_the_room_of_the_lines_last_piece() {
     });
     let h = running(r, &Recorder::new(), WIDE);
     let near: Vec<_> = said(&h).into_iter().filter(|w| w.starts_with("You use")).collect();
-    assert!(says(&h, "You use about 8.0 % a work day, and 0 % stays yours. Builds get 20 % until Mon 07:00, evenly."), "said {near:?}");
+    assert!(says(&h, "You use about 8.0 % a work day and 8.0 % a weekend day, and 16 % stays yours. Builds get 20 % until Mon 07:00, evenly."), "said {near:?}");
 }

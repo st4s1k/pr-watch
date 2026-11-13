@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The plan reads Ultra and max
+
+- **Changed** A max 20x login now reads "Ultra" and a max 5x login reads "Max". You see it in the app's usage line and the
+  devboard's top bar. These are Anthropic's names since 2026-10-30. Other plans read as before.
+
 ### The plan read names itself to the usage address
 - **Fixed** The usage address refuses the plan read with 429 later. The read now sends `User-Agent: claude-code/2.1.0`; before, it sent none, and the address answered 429 sooner. Nothing else on the Usage tab changes.
 

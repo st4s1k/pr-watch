@@ -17,6 +17,8 @@ use prw_pr::lockline;
 use prw_pr::pictures;
 use serde_json::Value;
 
+use crate::Error;
+
 const GONE: &str = "the Stale-main guard left pr-watch";
 const SOURCE: &str = "guard";
 
@@ -187,16 +189,15 @@ fn counted(kinds: &[&str]) -> String {
 
 /// One PR: its holds released, then what no longer holds folded away. Whether a hold waits for a review that runs
 /// (the repo is swept again at the next check); Err: why it did not go through.
-fn tidy(repo: &Repo, number: u64) -> Result<bool, String> {
+fn tidy(repo: &Repo, number: u64) -> Result<bool, Error> {
     let at = format!("{} PR {number}", repo.name);
-    let github = Github::find().map_err(|e| e.to_string())?;
+    let github = Github::find()?;
     let pr = github.pr(repo, number);
-    let (released, waits) = holds(&pr.reviews().map_err(|e| e.to_string())?, &repo.me);
+    let (released, waits) = holds(&pr.reviews()?, &repo.me);
     if !released.is_empty() {
         for id in &released {
             pr.dismiss(&id.to_string(), &format!("released: {GONE}"))
-                .landed()
-                .map_err(|e| e.to_string())?;
+                .landed()?;
         }
         let ids: Vec<String> = released.iter().map(u64::to_string).collect();
         log::action(&format!(
@@ -204,13 +205,10 @@ fn tidy(repo: &Repo, number: u64) -> Result<bool, String> {
             ids.join(", ")
         ));
     }
-    let found = pr.nodes().map_err(|e| e.to_string())?;
+    let found = pr.nodes()?;
     let folds = stale(&found, &repo.me);
     for (id, _) in &folds {
-        github
-            .minimize(repo, id)
-            .landed()
-            .map_err(|e| e.to_string())?;
+        github.minimize(repo, id).landed()?;
     }
     if !folds.is_empty() {
         let kinds: Vec<&str> = folds.iter().map(|(_, kind)| *kind).collect();

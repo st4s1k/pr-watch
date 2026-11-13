@@ -10,6 +10,7 @@ mod closes;
 pub mod conflictpass;
 mod criteria;
 mod endpass;
+mod error;
 mod findings;
 pub mod firstlook;
 mod goon;
@@ -53,6 +54,7 @@ mod view;
 mod wrongs;
 
 pub use endpass::{finish, run as end_pass, Ask};
+pub use error::Error;
 /// How many passes started today: Automatic review's count against its daily limit.
 pub use limit::today as started_today;
 pub use lockqa::command as plan;

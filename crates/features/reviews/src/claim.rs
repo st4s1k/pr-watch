@@ -8,6 +8,8 @@ use prw_core::store::Connection;
 use prw_core::wire::{refused, usage, Failure};
 use serde::{Deserialize, Serialize};
 
+use crate::Error;
+
 const CLAIM: &str = "review-claim";
 const LOCK: &str = "review-lock";
 const DONE: &str = "review-done";
@@ -194,19 +196,11 @@ pub struct Triage {
 
 impl Triage {
     /// This is the newest triage: the one before it goes, a note deleted and a review hidden.
-    pub fn replace(&self, old: Option<Triage>, repo: &Repo, pr: &PrKey) -> Result<(), String> {
-        let github = Github::find().map_err(|e| e.to_string())?;
+    pub fn replace(&self, old: Option<Triage>, repo: &Repo, pr: &PrKey) -> Result<(), Error> {
+        let github = Github::find()?;
         match old.filter(|old| old.id != self.id) {
-            Some(old) if old.review => github
-                .pr(repo, pr.number())
-                .hide_review(&old.id)
-                .map_err(|e| e.to_string())?,
-            Some(old) => drop(
-                github
-                    .delete_comment(repo, &old.id)
-                    .landed()
-                    .map_err(|e| e.to_string())?,
-            ),
+            Some(old) if old.review => github.pr(repo, pr.number()).hide_review(&old.id)?,
+            Some(old) => drop(github.delete_comment(repo, &old.id).landed()?),
             None => {}
         }
         Ok(())

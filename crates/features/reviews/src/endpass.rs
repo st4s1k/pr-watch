@@ -18,6 +18,7 @@ use crate::claim;
 use crate::level::{self, Level};
 use crate::lock;
 use crate::pass::{End, ReviewPass, END};
+use crate::Error;
 
 const ANSWER: Duration = Duration::from_secs(25);
 /// A posting nobody finished (its program died) is taken up again by the next check after this long.
@@ -158,7 +159,7 @@ pub fn finish(ctx: &mut Ctx, state_dir: &StateDir, repo: &Repo, pr: &PrKey) -> R
         Err(line) => {
             log::action(&format!("{key}: the pass did not end: {line}"));
             end.state = "failed".into();
-            end.line = line;
+            end.line = line.to_string();
         }
     }
     pass.put_end(ctx, &end)?;
@@ -189,18 +190,14 @@ fn post_all(
     repo: &Repo,
     pr: &PrKey,
     end: &End,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     let key = pr.to_string();
     let at = (repo, pr);
-    let held = claim::lock(ctx.conn, &key).map_err(|why| why.line)?;
+    let held = claim::lock(ctx.conn, &key)?;
     if let Some(held) = held.filter(|held| held.session == end.session) {
         lock::take_off(ctx.conn, at, &held, (ctx.now, state_dir), end.no_mark)?;
     }
-    let facts = Github::find()
-        .map_err(|e| e.to_string())?
-        .pr(repo, pr.number())
-        .facts()
-        .map_err(|e| e.to_string())?;
+    let facts = Github::find()?.pr(repo, pr.number()).facts()?;
     if facts.open {
         let level = level::of(state_dir, &repo.name, &end.author);
         let mut carried = false;
@@ -217,10 +214,8 @@ fn post_all(
         }
     }
     if !end.no_mark {
-        claim::mark(ctx.conn, &key, &end.head).map_err(|why| why.line)?;
-        ReviewPass::of(&key)
-            .settle(ctx, &end.session, &end.head)
-            .map_err(|why| why.line)?;
+        claim::mark(ctx.conn, &key, &end.head)?;
+        ReviewPass::of(&key).settle(ctx, &end.session, &end.head)?;
     }
     Ok(())
 }
@@ -230,7 +225,7 @@ fn verdict(
     (repo, pr): (&Repo, &PrKey),
     level: &Level,
     end: &End,
-) -> Result<bool, String> {
+) -> Result<bool, Error> {
     let key = &pr.to_string();
     let head = end.head.as_str();
     let (event, body) = match end.verdict.as_str() {
@@ -239,44 +234,37 @@ fn verdict(
             "COMMENT",
             framed(
                 head,
-                Thread::any_open(
-                    &Github::find()
-                        .map_err(|e| e.to_string())?
-                        .pr(repo, pr.number())
-                        .threads()
-                        .map_err(|e| e.to_string())?,
-                    &repo.me,
-                ),
+                Thread::any_open(&Github::find()?.pr(repo, pr.number()).threads()?, &repo.me),
                 end.note.as_deref().unwrap_or(""),
             ),
         ),
         "approve" => ("APPROVE", String::new()),
         // Findings that stand post nothing: the lock was the change request, and a dropped approval stays gone.
         "request" => {
-            claim::offer(ctx.conn, key, None).map_err(|why| why.line)?;
+            claim::offer(ctx.conn, key, None)?;
             return Ok(false);
         }
         _ => return Ok(false),
     };
-    let old = claim::note(ctx.conn, key).map_err(|why| why.line)?;
-    let github = Github::find().map_err(|e| e.to_string())?;
+    let old = claim::note(ctx.conn, key)?;
+    let github = Github::find()?;
     let on_github = github.pr(repo, pr.number());
     let wrote = match event {
         "APPROVE" => on_github.approve(head),
         _ => on_github.review(event, head, &body, &[]),
     };
-    let id = wrote.landed().map_err(|e| e.to_string())?;
+    let id = wrote.landed()?;
     let carried = end.verdict == "comment";
     if carried {
         let triage = claim::Triage { id, review: true };
-        claim::put_note(ctx.conn, key, &triage).map_err(|why| why.line)?;
+        claim::put_note(ctx.conn, key, &triage)?;
         triage.replace(old, repo, pr)?;
     }
     let offer = (carried && !level.comments_only()).then_some(head);
     if offer.is_some() || event == "APPROVE" {
-        claim::drop_approval(ctx.conn, key, None).map_err(|why| why.line)?;
+        claim::drop_approval(ctx.conn, key, None)?;
     }
-    claim::offer(ctx.conn, key, offer).map_err(|why| why.line)?;
+    claim::offer(ctx.conn, key, offer)?;
     Ok(carried)
 }
 
@@ -301,18 +289,15 @@ fn triage_note(
     (repo, pr): (&Repo, &PrKey),
     head: &str,
     text: &str,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     let key = &pr.to_string();
-    let github = Github::find().map_err(|e| e.to_string())?;
+    let github = Github::find()?;
     let on_github = github.pr(repo, pr.number());
-    let open = Thread::any_open(&on_github.threads().map_err(|e| e.to_string())?, &repo.me);
-    let old = claim::note(ctx.conn, key).map_err(|why| why.line)?;
-    let id = on_github
-        .note(&framed(head, open, text))
-        .landed()
-        .map_err(|e| e.to_string())?;
+    let open = Thread::any_open(&on_github.threads()?, &repo.me);
+    let old = claim::note(ctx.conn, key)?;
+    let id = on_github.note(&framed(head, open, text)).landed()?;
     let triage = claim::Triage { id, review: false };
-    claim::put_note(ctx.conn, key, &triage).map_err(|why| why.line)?;
+    claim::put_note(ctx.conn, key, &triage)?;
     triage.replace(old, repo, pr)
 }
 

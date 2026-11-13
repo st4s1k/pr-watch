@@ -7,7 +7,9 @@
 // job's look after a run reads the server with `all_issues`, `issues_of` and `scan_error` too (testsjob/lookworld.rs).
 use super::limited;
 use super::sonar::{self, Up};
-use super::sonarscan::{json_from, sonar_text};
+use super::sonarscan::{json_from, sonar_cli, sonar_text};
+use crate::error::IoAt;
+use crate::Error;
 use regex::Regex;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -42,15 +44,15 @@ pub enum Scan {
 
 /// What the check asks of git, Docker and the server
 pub trait CheckWorld {
-    fn changed(&mut self) -> Result<Vec<String>, String>; // the files the branch changed, deleted ones left out
-    fn branch(&mut self) -> Result<String, String>;
+    fn changed(&mut self) -> Result<Vec<String>, Error>; // the files the branch changed, deleted ones left out
+    fn branch(&mut self) -> Result<String, Error>;
     fn docker_up(&mut self) -> bool;
     fn server_up(&mut self) -> bool;
-    fn create(&mut self, key: &str) -> Result<(), String>; // the throwaway project
-    fn drop(&mut self, key: &str) -> Result<(), String>;
+    fn create(&mut self, key: &str) -> Result<(), Error>; // the throwaway project
+    fn drop(&mut self, key: &str) -> Result<(), Error>;
     fn scan(&mut self, key: &str, files: &[String]) -> Scan;
-    fn issues(&mut self, key: &str) -> Result<Vec<Issue>, String>; // open in the throwaway project
-    fn main_issues(&mut self) -> Result<Vec<Issue>, String>; // open on pr-watch
+    fn issues(&mut self, key: &str) -> Result<Vec<Issue>, Error>; // open in the throwaway project
+    fn main_issues(&mut self) -> Result<Vec<Issue>, Error>; // open on pr-watch
     fn say(&mut self, line: &str);
 }
 
@@ -74,13 +76,13 @@ fn is_code(file: &str) -> bool {
 
 /// The check: says its lines and returns the last
 pub fn sonar_check(w: &mut dyn CheckWorld) -> String {
-    let last = checked(w).unwrap_or_else(|why| format!("Sonar: skipped, {}", first_line(&why)));
+    let last = checked(w).unwrap_or_else(|why| format!("Sonar: skipped, {}", first_line(&why.to_string())));
     w.say(&last);
     last
 }
 
 /// The last line, the throwaway project gone on every way out
-fn checked(w: &mut dyn CheckWorld) -> Result<String, String> {
+fn checked(w: &mut dyn CheckWorld) -> Result<String, Error> {
     let code: Vec<String> = w.changed()?.into_iter().filter(|f| is_code(f)).collect();
     if code.is_empty() {
         return Ok("Sonar: clean (no code)".into());
@@ -99,7 +101,7 @@ fn checked(w: &mut dyn CheckWorld) -> Result<String, String> {
 }
 
 /// The scan of the code files into the project `key`, each new issue said: the last line
-fn scanned(w: &mut dyn CheckWorld, key: &str, code: &[String]) -> Result<String, String> {
+fn scanned(w: &mut dyn CheckWorld, key: &str, code: &[String]) -> Result<String, Error> {
     w.create(key)?;
     match w.scan(key, code) {
         Scan::Done => {}
@@ -149,11 +151,11 @@ pub fn issues_of(pages: &[String]) -> Vec<Issue> {
 }
 
 /// git in `dir`: the lines it printed; a folder that is no repo is an error (git's first line), never a false "clean"
-fn git(dir: &Path, args: &[&str]) -> Result<Vec<String>, String> {
-    let out = Command::new("git").arg("-C").arg(dir).args(args).stdin(Stdio::null()).output().map_err(|e| format!("git: {e}"))?;
+fn git(dir: &Path, args: &[&str]) -> Result<Vec<String>, Error> {
+    let out = Command::new("git").arg("-C").arg(dir).args(args).stdin(Stdio::null()).output().at("git")?;
     let lines = |text: &[u8]| String::from_utf8_lossy(text).lines().filter(|l| !l.is_empty()).map(String::from).collect::<Vec<_>>();
     if !out.status.success() {
-        return Err(lines(&out.stderr).into_iter().next().unwrap_or("git failed".into()));
+        return Err(Error::Failed(lines(&out.stderr).into_iter().next().unwrap_or("git failed".into())));
     }
     Ok(lines(&out.stdout))
 }
@@ -167,28 +169,26 @@ pub struct Real {
 
 impl Real {
     /// The world of the repo that holds `folder`
-    pub fn at(tools: &Path, folder: &Path) -> Result<Real, String> {
-        let root = git(folder, &["rev-parse", "--show-toplevel"])?.into_iter().next().ok_or("git failed")?;
-        let sonar = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share/sonarqube-cli/bin/sonar");
-        Ok(Real { tools: tools.to_path_buf(), root: PathBuf::from(root), sonar })
+    pub fn at(tools: &Path, folder: &Path) -> Result<Real, Error> {
+        let root = git(folder, &["rev-parse", "--show-toplevel"])?.into_iter().next().ok_or_else(|| Error::Failed("git failed".into()))?;
+        Ok(Real { tools: tools.to_path_buf(), root: PathBuf::from(root), sonar: sonar_cli() })
     }
 
     /// /api/projects/create or delete (the delete answers with no body)
-    fn project(&self, path: &str, key: &str) -> Result<(), String> {
+    fn project(&self, path: &str, key: &str) -> Result<(), Error> {
         let data = serde_json::json!({ "project": key, "name": key }).to_string();
         sonar_text(&self.sonar, "post", path, Some(&data)).map(|_| ())
     }
-
 }
 
 /// Every open issue of `project`, asked through the sonar CLI at `sonar`: the API's pages of 500, 20 at most. `more`: one more
 /// query ("&impactSoftwareQualities=RELIABILITY,SECURITY"), "" for none
-pub(crate) fn all_issues(sonar: &Path, project: &str, more: &str) -> Result<Vec<Issue>, String> {
+pub(crate) fn all_issues(sonar: &Path, project: &str, more: &str) -> Result<Vec<Issue>, Error> {
     let mut pages = vec![];
     for p in 1..=MOST_PAGES {
         let path = format!("/api/issues/search?componentKeys={project}{more}&issueStatuses=OPEN,CONFIRMED&ps={PAGE}&p={p}");
         let text = sonar_text(sonar, "get", &path, None)?;
-        let total = json_from(&text).and_then(|json| json["total"].as_u64()).ok_or("sonar api: no total in its answer")?;
+        let total = json_from(&text).and_then(|json| json["total"].as_u64()).ok_or_else(|| Error::Failed("sonar api: no total in its answer".into()))?;
         pages.push(text);
         if p * PAGE >= total {
             break;
@@ -199,12 +199,12 @@ pub(crate) fn all_issues(sonar: &Path, project: &str, more: &str) -> Result<Vec<
 
 impl CheckWorld for Real {
     /// What the build changed, before its commit: against HEAD, the build's own start (main moves under it)
-    fn changed(&mut self) -> Result<Vec<String>, String> {
+    fn changed(&mut self) -> Result<Vec<String>, Error> {
         let mut files = git(&self.root, &["diff", "--name-only", "--diff-filter=d", "HEAD"])?;
         files.extend(git(&self.root, &["ls-files", "--others", "--exclude-standard"])?);
         Ok(files)
     }
-    fn branch(&mut self) -> Result<String, String> {
+    fn branch(&mut self) -> Result<String, Error> {
         Ok(git(&self.root, &["branch", "--show-current"])?.into_iter().next().unwrap_or("detached".into()))
     }
     fn docker_up(&mut self) -> bool {
@@ -213,10 +213,10 @@ impl CheckWorld for Real {
     fn server_up(&mut self) -> bool {
         sonar::up_now().is_ok() // starts a stopped container
     }
-    fn create(&mut self, key: &str) -> Result<(), String> {
+    fn create(&mut self, key: &str) -> Result<(), Error> {
         self.project("/api/projects/create", key)
     }
-    fn drop(&mut self, key: &str) -> Result<(), String> {
+    fn drop(&mut self, key: &str) -> Result<(), Error> {
         self.project("/api/projects/delete", key)
     }
     /// `sonar-rescan` of the files by this program, ended with SIGTERM at the limit (it then revokes its token)
@@ -231,10 +231,10 @@ impl CheckWorld for Real {
         });
         scan_of(&ended)
     }
-    fn issues(&mut self, key: &str) -> Result<Vec<Issue>, String> {
+    fn issues(&mut self, key: &str) -> Result<Vec<Issue>, Error> {
         all_issues(&self.sonar, key, "")
     }
-    fn main_issues(&mut self) -> Result<Vec<Issue>, String> {
+    fn main_issues(&mut self) -> Result<Vec<Issue>, Error> {
         all_issues(&self.sonar, "pr-watch", "")
     }
     fn say(&mut self, line: &str) {
@@ -252,7 +252,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
         Ok(mut world) => {
             sonar_check(&mut world);
         }
-        Err(why) => println!("Sonar: skipped, {}", first_line(&why)),
+        Err(why) => println!("Sonar: skipped, {}", first_line(&why.to_string())),
     }
     0
 }

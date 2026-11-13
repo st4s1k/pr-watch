@@ -75,11 +75,11 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
   The runner refuses a bug or tools commit that adds or changes a page test (a test file using `browser::`).
 - Run the tests you wrote alone (`cargo nextest run -p prw -E 'test(name)'`; `$HOME/.cargo/bin/cargo run -q --release --manifest-path dev/board-window/Cargo.toml --bin prw-dev -- run check` for the dev
   board), never the whole suite: the runner's check runs it. The app has no Python tests any more
-  (`crates/prw/tests/testsuite/python_gone.rs` keeps it so).
+  (`crates/prw/tests/testsuite/code.rs`, block `python_gone`, keeps it so).
 - Rust tests run with `cargo nextest run` and `cargo test --doc` (doctests), for builders, agents and the devboard alike.
   The runner's check does the same (`dev/runner/ts/cargo.ts`, `.config/nextest.toml`; the maintainer, 2026-11-05: "nextest everywhere").
 - Running sessions go on calling the new `prw` after an update, so a word or flag a session was told to use stays
-  (`crates/prw/tests/testsuite/session_surface.rs`). A new word in a kind's table or a prompt or skill: add it to the
+  (`crates/prw/tests/testsuite/sessions.rs`, block `session_surface`). A new word in a kind's table or a prompt or skill: add it to the
   fixture with `PRW_SURFACE_WRITE=1 cargo nextest run -p prw -E 'test(session_surface)'`. Removing one is a conscious
   edit of `shapes/session_surface.txt`, said in the commit (the maintainer, 2026-11-05).
 - A test never relies on what an earlier test changed. Two runs at once slow each other down: a server test can drop a

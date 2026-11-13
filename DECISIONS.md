@@ -3669,7 +3669,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
 - **Sizes, colours and spacing come only from shared tokens.** In the dashboard and the dev board: CSS variables per
   theme and one type scale: `--size-title` 14, `--size-body` 13, `--size-small` 12.5, and the named sizes tiny, heading,
   sheet, page, big, hero and dot. A component never sets its own font size or grey. Mockups and queued items name the
-  tokens they use or add. `crates/prw/tests/testsuite/page_rules.rs` refuses a raw font size or a raw text colour anywhere on the page
+  tokens they use or add. `crates/prw/tests/testsuite/pages.rs`, block `page_rules`, refuses a raw font size or a raw text colour anywhere on the page
   (not `dashboard/vendor/`).
   Why: the maintainer, 2026-10-22, after the ticket card's font sizes differed from the rest of the app and its grey
   text was low contrast: "I like shared tokens and variables in design, easy to manage consistent changes".
@@ -4221,7 +4221,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   colour value. Native nesting waits until the app's lowest macOS has it (13.0 has not, before Safari 16.5): flat
   selectors until then.
   `ui/button/button.css` sits in base, served right after the tokens and before the pages' own CSS, so their button
-  rules keep winning, until the button allow-list (the `buttons` rows of `KEPT` in `page_rules.rs`) is empty.
+  rules keep winning, until the button allow-list (the `buttons` rows of `KEPT` in `pages.rs` block `page_rules`) is empty.
   Why: the maintainer asked "how about using css, scss, sass"; today's CSS does layers and custom properties
   without a build.
 - **SOLID, in this app's terms; the maintainer leaves keeping it to the builder.** S: one job per module or
@@ -5405,7 +5405,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   start or work; they go on and call the new `prw`. The ask, the wait for sessions, `autoWait`'s job list, `stop` and
   the `--jobs` flag go. Kept: the wait of up to 5 minutes for a running check, and the refusals for local changes and
   own commits. A session keeps its commands because the new version still understands them: a test
-  (`crates/prw/tests/testsuite/session_surface.rs`, its fixture `shapes/session_surface.txt`) holds every word and flag
+  (`crates/prw/tests/testsuite/sessions.rs`, block `session_surface`, its fixture `shapes/session_surface.txt`) holds every word and flag
   `prw guard words <kind>` lists, and every `prw` form the shipped prompts and skills name, and fails a release that
   removes or renames one. Taking one away is a conscious edit of the fixture. Why: the maintainer, 2026-11-05: "why do
   running sessions prevent app update? can't the app pick up sessions after update? don't sessions run in another
@@ -8053,13 +8053,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   moves) has a line only while it is red. Why: the parity run (2026-11-06) found the page keyed on these ids.
   The maintainer: "The old app wins every difference".
 
-- **The old Python app is gone; `python_gone.rs` keeps it gone (2026-11-06).** The repo holds no `.py` file outside
+- **The old Python app is gone; `code.rs` block `python_gone` keeps it gone (2026-11-06).** The repo holds no `.py` file outside
   `dev/`, no `skills/` folder (the shipped skills are `skills-prw/`), no Python test, and in `bin/` only
   `build-app.sh` and `release.sh`; the root installers (`install.sh`, `uninstall.sh`, `Install PR Watch.command`) and
   `launchd/` went with it, because `prw install` and `prw uninstall` do their work. `bin/release.sh` cuts a release in
-  bash alone (the version and CHANGELOG checks, the heading, the push, `gh release create`), tested by `release_cut.rs`;
+  bash alone (the version and CHANGELOG checks, the heading, the push, `gh release create`), tested by `updates.rs` block `release_cut`;
   it no longer takes the README pictures, whose scripts ran the old dashboard. The page's static rules (tokens for
-  colours, one way to the server, htm's `${…}`, no system list) are checked in Rust by `page_rules.rs`. The dev tools
+  colours, one way to the server, htm's `${…}`, no system list) are checked in Rust by `pages.rs` block `page_rules`. The dev tools
   skip what is gone: a run of the Python tests is a pass with no test (`runner/ts/world.mjs`), and a release's shipped
   files are judged in `runner/ts/releasetime.mjs`. Not moved, left to the maintainer: the page component and page tests
   that drove the old dashboard in Chrome (render budgets, the gallery in every theme, the guard ratchets for raw spacing
@@ -8127,7 +8127,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
 
   Then (2026-11-12 16:45, app-root part 3) a step that works on the pictures gets them from a slot of `Round`. `Picture` stays in `prw-pr`, which owns a PR's facts. `Round` carries the pictures untyped. `Ctx::round` puts them in and `pictures::found` hands them to a step, and both are in `prw-pr`. Three places come before the switches. `Read` is before the cards are written, `Base` is after main's CI is read, and `Cards` is after the cards are written. A step hands nothing back, so a call whose failure stops the check stays a direct call. Why: a move of `Picture` to `core` touches 58 files and raises core's `contains_as_str` count, and the architecture check is never raised. The build decided it, because the item's finding (a) asks which of the two.
 
-  Then (2026-11-12 17:20, app-root part 4) the loop of `prw serve` is handed the check. `Check` is a trait in `prw-pr`, with the verbs `check` and `offline`. `App` is the one that checks, and `prw_serve::run` hands it on to the loop. `Report`, `Progress` and the times of the read sit beside the trait. `prw-pr` is the lowest crate that knows `Picture` and `Answer`, and `prw` and `prw-loop` both name it already. `Notice` sits in `core` and sends itself. Why: `owners.rs` takes no new crate edge, and `prw` has no edge to `prw-loop`. The build decided it. `prw` has no edge to `prw-mainred` either, so `App` cannot ask for main's CI read. That pick is open in the item, as finding (w).
+  Then (2026-11-12 17:20, app-root part 4) the loop of `prw serve` is handed the check. `Check` is a trait in `prw-pr`, with the verbs `check` and `offline`. `App` is the one that checks, and `prw_serve::run` hands it on to the loop. `Report`, `Progress` and the times of the read sit beside the trait. `prw-pr` is the lowest crate that knows `Picture` and `Answer`, and `prw` and `prw-loop` both name it already. `Notice` sits in `core` and sends itself. Why: `code.rs` block `owners` takes no new crate edge, and `prw` has no edge to `prw-loop`. The build decided it. `prw` has no edge to `prw-mainred` either, so `App` cannot ask for main's CI read. That pick is open in the item, as finding (w).
 
   Then (2026-11-12 17:58, app-root part 5) `App` runs the check itself, as `App::check` in `prw`. It goes through the read, the cards and the act, and tells the progress after each. `App` asks each owner itself for a call that hands back a value. The tickets give the Jira step, and the reviews give the first look and the count in line. `App` also asks the reviews for the offline pause. The read stays in `prw-check` as the type `Read`, and main's CI read stays inside it. Why: a step hands nothing back, and `prw` names tickets and reviews already, so no crate edge is new. `acts::lines` in `prw-check` still makes the lines of the act. Its home is open in the item, as finding (ab). The build decided it.
 

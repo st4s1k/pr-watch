@@ -3057,7 +3057,7 @@ mod tickets_flow {
             assert_eq!(on.code, 0, "{}", on.err);
             run("2026-11-02T09:01:00Z");
             if holder {
-                // what the fix tick keeps while your session holds the ticket (held_session_told.rs drives that tick)
+                // what the fix tick keeps while your session holds the ticket (`replies.rs` block `held_session_told` drives that tick)
                 let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
                 let at = prw_core::clock::parse("2026-11-02T09:01:00Z").unwrap();
                 for (kind, value) in [

@@ -153,7 +153,7 @@ in queue.log, and the watchdog tries again in 2 min.
 - A stuck stage is amber: "◷ Check  stuck 3 h 52 min  (usually under 1 min) · the watchdog is on it" ("the watchdog is
   not running" when it is not, "the watchdog gave up" once it left it for the maintainer), a line a stage even on a wide
   pane; the card's edge amber. Red stays for a runner that stopped; amber is the watchdog's, never a request to the
-  maintainer. A push or release that waits for the other runner's turn, or a session while paused, is not stuck.
+  maintainer. A push or release that waits for the other runner's turn, a check that waits for the tests job's run, or a session while paused, is not stuck.
 - For an hour after the watchdog's "unstuck" line: "✓ Unstuck at 02:31 (Check ran 4 h)" on that runner's card.
 
 ## The Refactor lane's finder pass

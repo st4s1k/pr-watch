@@ -97,13 +97,16 @@ pub fn run_under(
         return Ok(Ran::Waits("another rebase runs".into()));
     };
     let (repo, git, pr) = tools(state_dir, key)?;
-    let folder = unsaved::ensure(ctx, state_dir, (&repo, &pr), &picture).map_err(refused)?;
+    let folder = unsaved::ensure(ctx, state_dir, (&repo, &pr), &picture)
+        .map_err(|why| refused(why.to_string()))?;
     let place = (
         folder.as_path(),
         picture.branch.as_str(),
         picture.head.as_str(),
     );
-    if let Some(skip) = guards::before(&git, &repo, &pr, place).map_err(refused)? {
+    if let Some(skip) =
+        guards::before(&git, &repo, &pr, place).map_err(|why| refused(why.to_string()))?
+    {
         return skipped(ctx, state_dir, &picture, &skip);
     }
     let under = match (under, &built_on) {
@@ -128,7 +131,8 @@ pub fn run_under(
         (None, None) => None,
     };
     start::keep_now(ctx, &git, &folder, key, (&picture.head, &upstream))?;
-    let tried = attempt::start(&git, &folder, &upstream, since.as_deref()).map_err(usage)?;
+    let tried = attempt::start(&git, &folder, &upstream, since.as_deref())
+        .map_err(|why| usage(why.to_string()))?;
     match tried {
         Attempt::Clean => {
             let why = match (&under, &built_on) {

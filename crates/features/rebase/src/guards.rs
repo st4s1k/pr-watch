@@ -12,6 +12,8 @@ use prw_core::prkey::PrKey;
 use prw_core::process::{self, Failed};
 use prw_core::settings::Repo;
 
+use crate::Error;
+
 /// The check command runs at most this long.
 const CHECK_LIMIT: Duration = Duration::from_secs(1800);
 /// The last lines of a failed check kept for the card.
@@ -68,15 +70,12 @@ pub fn before(
     repo: &Repo,
     pr: &PrKey,
     (folder, branch, head): (&Path, &str, &str),
-) -> Result<Option<Skip>, String> {
+) -> Result<Option<Skip>, Error> {
     if let Some(text) = prw_push::local::problem(git, repo, (folder, branch, head)) {
         return Ok(Some(Skip::new("local", text)));
     }
-    let github = Github::find().map_err(|e| e.to_string())?;
-    let people = github
-        .pr(repo, pr.number())
-        .commits()
-        .map_err(|e| e.to_string())?;
+    let github = Github::find()?;
+    let people = github.pr(repo, pr.number()).commits()?;
     let others = foreign(&people, &repo.me);
     Ok((!others.is_empty()).then(|| {
         let names: Vec<&str> = others.iter().take(3).map(String::as_str).collect();

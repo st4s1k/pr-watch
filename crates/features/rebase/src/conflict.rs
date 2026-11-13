@@ -22,6 +22,7 @@ use crate::attempt::{self, Attempt};
 use crate::rebase::{self, tools, Ran};
 use crate::start;
 use crate::unsaved::{self, Worktree};
+use crate::Error;
 
 /// The job the conflict session runs on `key` (its id), or why none runs.
 fn job_of(ctx: &Ctx, key: &str) -> Result<String, Failure> {
@@ -54,20 +55,19 @@ fn brief(key: &PrKey, base: &str, files: &[String]) -> String {
 
 /// Start the conflict session of `key`: the rebase is tried in its worktree first (git replays what `rerere` knows,
 /// and a clean one is pushed at once); a stopped one is the session's to solve. Says what it did.
-pub fn start(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<String, String> {
-    let job = job_of(ctx, key).map_err(|why| why.line)?;
-    let picture = ctx.picture(key).map_err(|why| why.line)?;
+pub fn start(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<String, Error> {
+    let job = job_of(ctx, key)?;
+    let picture = ctx.picture(key)?;
     if let Some(claim) = owner::held(ctx.conn, state_dir, (key, &picture.ticket, &picture.branch)) {
-        return Err(claim);
+        return Err(Error::Held(claim));
     }
-    let (repo, git, pr) = tools(state_dir, key).map_err(|why| why.line)?;
+    let (repo, git, pr) = tools(state_dir, key)?;
     let mut folder = Checkouts::new(state_dir).pr_worktree(&pr);
     if !git.rebasing(&folder) {
         folder = unsaved::ensure(ctx, state_dir, (&repo, &pr), &picture)?;
-        checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base])?;
+        checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base]).map_err(Error::Git)?;
         let upstream = format!("refs/remotes/origin/{}", picture.base);
-        start::keep_now(ctx, &git, &folder, key, (&picture.head, &upstream))
-            .map_err(|why| why.line)?;
+        start::keep_now(ctx, &git, &folder, key, (&picture.head, &upstream))?;
         if attempt::start(&git, &folder, &upstream, None)? == Attempt::Clean {
             let ran = rebase::ended(
                 ctx,
@@ -76,15 +76,13 @@ pub fn start(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<String, S
                 (&folder, &picture),
                 ("conflict", &job, None),
             );
-            return match ran.map_err(|why| why.line)? {
+            return match ran? {
                 Ran::Done(_, said) => Ok(format!("git replayed the resolution: {said}")),
                 Ran::Waits(why) | Ran::Skipped(why) => Ok(why),
             };
         }
     }
-    let files = Stopped(&folder)
-        .unmerged(&git)
-        .map_err(|why| why.to_string())?;
+    let files = Stopped(&folder).unmerged(&git)?;
     let number_text = pr.number().to_string();
     let text = brief(&pr, &picture.base, &files);
     let job = Job {
@@ -97,10 +95,10 @@ pub fn start(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<String, S
         short: false,
     };
     let tree = Worktree { state_dir, pr: &pr };
-    let mut started = launch::start(state_dir, &job)?;
+    let mut started = launch::start(state_dir, &job).map_err(Error::Sessions)?;
     if let Started::Has(holder) = &started {
         if tree.made_way(ctx, holder)? {
-            started = launch::start(state_dir, &job)?;
+            started = launch::start(state_dir, &job).map_err(Error::Sessions)?;
         }
     }
     let of_conflict = |id: &str| {
@@ -110,7 +108,10 @@ pub fn start(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<String, S
     match started {
         Started::Started(id) => Ok(format!("the conflict session {id} started")),
         Started::Has(id) if of_conflict(&id) => Ok(format!("{id} holds it already")),
-        Started::Has(id) => Err(format!("{id} holds {key}")),
+        Started::Has(id) => Err(Error::HeldBy {
+            id,
+            key: key.into(),
+        }),
     }
 }
 
@@ -145,7 +146,9 @@ pub fn solved(
             folder.display()
         )));
     }
-    if let Attempt::Stopped(files) = attempt::carry_on(&git, &folder).map_err(usage)? {
+    if let Attempt::Stopped(files) =
+        attempt::carry_on(&git, &folder).map_err(|why| usage(why.to_string()))?
+    {
         return Ok(format!(
             "conflicts in {}: solve them, `git add` each, then run this again\n",
             files.join(", ")

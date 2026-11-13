@@ -15,6 +15,7 @@ use prw_sessions::owner;
 
 use crate::rebase::By;
 use crate::unsaved;
+use crate::Error;
 use crate::{rebase, result, retarget};
 
 pub(crate) fn run(round: &mut Round) {
@@ -68,7 +69,8 @@ fn move_off_merged(ctx: &mut Ctx, state_dir: &StateDir, pr: &PullRequest) -> Res
     {
         return Ok(false);
     }
-    let folder = unsaved::ensure(ctx, state_dir, (&repo, &pr_key), &picture).map_err(refused)?;
+    let folder = unsaved::ensure(ctx, state_dir, (&repo, &pr_key), &picture)
+        .map_err(|why| refused(why.to_string()))?;
     let Some(under) = retarget::stranded(ctx, state_dir, (&git, &folder), (&repo, &picture))?
     else {
         return Ok(false);
@@ -121,12 +123,15 @@ fn each(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         }
         if behind && working && on(ctx, settings.auto_rebase(), &key, REBASE_SWITCH)? {
             let ran = rebase::run(ctx, state_dir, &key, By::Check);
-            let line = ran.map(|_| None).map_err(|why| why.line);
+            let line = ran.map(|_| None).map_err(Error::from);
             (Did { key: &key, line }).said(ctx);
         } else if conflict && on(ctx, settings.solve_conflicts(), &key, SOLVE_SWITCH)? {
             let line = crate::conflict::start(ctx, state_dir, &key)
                 .map(|said| Some(format!("{key}: {said}")))
-                .map_err(|why| format!("{key}: no conflict session: {why}"));
+                .map_err(|why| Error::NoSession {
+                    key: key.clone(),
+                    why: Box::new(why),
+                });
             (Did { key: &key, line }).said(ctx);
         } else if !behind && !conflict {
             Refused::clear(ctx.conn, &key);
@@ -139,7 +144,7 @@ fn each(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
 /// with its reason.
 struct Did<'a> {
     key: &'a str,
-    line: Result<Option<String>, String>,
+    line: Result<Option<String>, Error>,
 }
 
 impl Did<'_> {
@@ -153,6 +158,7 @@ impl Did<'_> {
                 }
             }
             Err(why) => {
+                let why = why.to_string();
                 Refused::count(ctx.conn, self.key, &why, ctx.now);
                 log::action(&why);
             }

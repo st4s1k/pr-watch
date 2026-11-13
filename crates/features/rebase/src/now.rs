@@ -18,6 +18,7 @@ use serde_json::{json, Value};
 use crate::conflict;
 use crate::rebase::{self, tools, By, Ran};
 use crate::unsaved::Worktree;
+use crate::Error;
 
 /// PRs in one press.
 const MOST: usize = 20;
@@ -38,7 +39,7 @@ pub fn press(ctx: &mut Ctx, state_dir: &StateDir, keys: &[&str], ask: bool) -> (
             },
             None => match (Pressed { key, nice: &nice }).rebased(ctx, state_dir) {
                 Ok(line) => said.push(line),
-                Err(line) => refused.push(line),
+                Err(line) => refused.push(line.to_string()),
             },
         }
     }
@@ -76,7 +77,7 @@ struct Pressed<'a> {
 impl Pressed<'_> {
     /// One pressed PR rebased: what the toast says of it. A clash starts the conflict session, as Solve does; a start
     /// that fails is the refusal, and the PR stays in Conflicts with main.
-    fn rebased(&self, ctx: &mut Ctx, state_dir: &StateDir) -> Result<String, String> {
+    fn rebased(&self, ctx: &mut Ctx, state_dir: &StateDir) -> Result<String, Error> {
         let (key, nice) = (self.key, self.nice);
         Ok(
             match lift(ctx, key).and_then(|()| rebase::run(ctx, state_dir, key, By::Press)) {
@@ -84,9 +85,10 @@ impl Pressed<'_> {
                 Ok(Ran::Done(_, "conflict")) => match conflict::start(ctx, state_dir, key) {
                     Ok(started) => format!("{nice}: {started}"),
                     Err(why) => {
-                        return Err(format!(
-                        "{nice} conflicts with main, and its conflict session did not start: {why}"
-                    ))
+                        return Err(Error::NoConflictSession {
+                            nice: nice.into(),
+                            why: Box::new(why),
+                        })
                     }
                 },
                 Ok(Ran::Done(..)) => format!("{nice}: someone pushed meanwhile, nothing pushed"),
@@ -161,18 +163,19 @@ fn lift(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
 
 /// What Rebase now would do to one PR, for the dialog: the branch and its head, main and how far the branch is behind
 /// it, the approvals a push may drop, and the PRs of yours built on it that follow.
-fn facts(ctx: &Ctx, state_dir: &StateDir, key: &str) -> Result<Value, String> {
-    let picture = ctx.picture(key).map_err(|why| why.line)?;
-    let (repo, git, _) = tools(state_dir, key).map_err(|why| why.line)?;
-    let clone = checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base, &picture.branch])?;
+fn facts(ctx: &Ctx, state_dir: &StateDir, key: &str) -> Result<Value, Error> {
+    let picture = ctx.picture(key)?;
+    let (repo, git, _) = tools(state_dir, key)?;
+    let clone = checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base, &picture.branch])
+        .map_err(Error::Git)?;
     let base = format!("refs/remotes/origin/{}", picture.base);
     let main = git
         .run(&clone, &["rev-parse", &base])
-        .map_err(prw_core::git::said)?;
+        .map_err(|why| Error::Git(prw_core::git::said(why)))?;
     let range = format!("{}..{base}", picture.head);
     let behind = git
         .run(&clone, &["rev-list", "--count", &range])
-        .map_err(prw_core::git::said)?;
+        .map_err(|why| Error::Git(prw_core::git::said(why)))?;
     let (name, number) = PrKey::parts_of(key);
     Ok(json!({
         "key": key, "repo": name, "number": number,

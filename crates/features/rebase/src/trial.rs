@@ -17,6 +17,7 @@ use crate::rebase::By;
 use crate::retarget::default_branch;
 use crate::turn;
 use crate::unsaved::Worktree;
+use crate::Error;
 
 type BaseFacts = (String, u32, String);
 
@@ -66,15 +67,16 @@ fn look(
     state_dir: &StateDir,
     repo: &Repo,
     picture: &Picture,
-) -> Result<Option<(bool, bool, Option<BaseFacts>)>, String> {
-    let clone = checkouts::clone_fetch(git, state_dir, repo, &[&picture.base, &picture.branch])?;
+) -> Result<Option<(bool, bool, Option<BaseFacts>)>, Error> {
+    let clone = checkouts::clone_fetch(git, state_dir, repo, &[&picture.base, &picture.branch])
+        .map_err(Error::Git)?;
     if picture.base != default_branch(git, &clone) {
         return Ok(None);
     }
     let base = format!("refs/remotes/origin/{}", picture.base);
     let have = format!("{}^{{commit}}", picture.head);
     if picture.head.is_empty() || git.run(&clone, &["cat-file", "-e", &have]).is_err() {
-        return Err("its head is not fetched".into());
+        return Err(Error::NotFetched);
     }
     let behind = git
         .run(
@@ -82,7 +84,9 @@ fn look(
             &["merge-base", "--is-ancestor", &base, &picture.head],
         )
         .is_err();
-    let merges = git.merges(&clone, &base, &picture.head)?;
+    let merges = git
+        .merges(&clone, &base, &picture.head)
+        .map_err(Error::Git)?;
     let facts = if behind {
         base_facts(git, &clone, &base, &picture.head)
     } else {

@@ -9,11 +9,11 @@
   },
   "cards": {
     "collection_aliases": 0,
-    "context_first": 14,
+    "context_first": 9,
     "fat_libs": 0,
-    "files_without_type": 18,
-    "impls_outside_type_file": 11,
-    "tuple_args": 2
+    "files_without_type": 11,
+    "impls_outside_type_file": 2,
+    "tuple_args": 1
   },
   "chat": {
     "collection_aliases": 0,
@@ -123,8 +123,8 @@
     "collection_aliases": 0,
     "context_first": 2,
     "fat_libs": 0,
-    "files_without_type": 15,
-    "impls_outside_type_file": 7,
+    "files_without_type": 12,
+    "impls_outside_type_file": 0,
     "tuple_args": 1
   },
   "pr": {

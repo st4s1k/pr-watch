@@ -1,0 +1,110 @@
+//! What the passes' owner kept for a card's private review: where it stands, what changed since it read, the offer
+//! for your approval, its lock, and the criteria it wrote.
+use prw_core::keep;
+use prw_core::store::Connection;
+use prw_core::wire::Failure;
+use prw_pr::engine::{PASS_ENDED, PASS_ENDED_AT};
+use prw_pr::items::CRITERIA;
+use serde_json::Value;
+
+/// The note the passes' owner writes for a card (key: the PR).
+const REVIEW: &str = "reviewcard";
+/// What changed in the ticket or reference repos since the private review read them (written by the passes' owner).
+const TICKET_CHANGED: &str = "ticket-changed";
+const REFS_CHANGED: &str = "refs-changed";
+const TEXT_CHANGED: &str = "text-changed";
+/// The note a review pass leaves when it found nothing outstanding (the head to approve; reviews' claim.rs).
+const OFFERED: &str = "review-offered";
+/// When the offer was made, and the lock a pass has up on the PR.
+const OFFERED_AT: &str = "review-offered-at";
+const LOCK: &str = "review-lock";
+/// The head a pass put its lock over your approval at (Approve again; reviews' claim.rs).
+const DROPPED: &str = "review-dropped";
+
+pub struct ReviewNotes {
+    /// What its review says (Queued, Reviewing, Paused, not started), written by the passes' owner.
+    pub note: Value,
+    /// The ticket changed in Jira since the private review read it ("ABC-123 edited"), else empty.
+    pub changed_since: String,
+    /// The head a review pass offered for your approval (Approve), until it is posted or the head changes.
+    pub offered: Option<String>,
+    /// When that offer was made (the card's Ready since); empty without one.
+    pub offered_at: String,
+    /// A review pass has its lock up on the PR.
+    pub lock_live: bool,
+    /// The head a pass's lock took your approval at; Approve again offers it back until GitHub counts one of yours.
+    pub dropped: Option<String>,
+    /// When the last review pass of the PR ended (a stamp); empty before one did.
+    pub reviewed_at: String,
+    /// The head the last review pass of the PR ended on; empty before one did.
+    pub pass_head: String,
+    /// The ticket's criteria the private review wrote, criterion by criterion; null when it wrote none (see reviews'
+    /// `criteria`).
+    pub criteria: Value,
+}
+
+impl ReviewNotes {
+    /// The notes of the PR `key`, whose ticket is `ticket` (criteria written for another ticket are not its own).
+    pub(crate) fn of(conn: &Connection, key: &str, ticket: &str) -> Result<Self, Failure> {
+        Ok(Self {
+            note: keep::note_get(conn, REVIEW, key)?
+                .and_then(|text| serde_json::from_str(&text).ok())
+                .unwrap_or_default(),
+            changed_since: [TICKET_CHANGED, REFS_CHANGED, TEXT_CHANGED]
+                .into_iter()
+                .filter_map(|kind| keep::note_get(conn, kind, key).ok().flatten())
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+                .join(", "),
+            offered: keep::note_get(conn, OFFERED, key)?,
+            offered_at: keep::note_get(conn, OFFERED_AT, key)?.unwrap_or_default(),
+            lock_live: keep::note_get(conn, LOCK, key)?.is_some(),
+            dropped: keep::note_get(conn, DROPPED, key)?,
+            reviewed_at: keep::note_get(conn, PASS_ENDED_AT, key)?.unwrap_or_default(),
+            pass_head: keep::note_get(conn, PASS_ENDED, key)?.unwrap_or_default(),
+            criteria: keep::note_get(conn, CRITERIA, key)?
+                .and_then(|text| serde_json::from_str(&text).ok())
+                .filter(|table: &Value| table["ticket"] == ticket)
+                .unwrap_or_default(),
+        })
+    }
+
+    /// A pass runs on the PR.
+    pub fn running(&self) -> bool {
+        self.note["background"]["phase"] == "reviewing"
+    }
+
+    /// The PR waits in line for a pass.
+    pub fn queued(&self) -> bool {
+        !self.note["queued"].is_null()
+    }
+
+    /// The private review runs or waits in line (the old app's "reviewing"), as the lock, the pass or the queue say.
+    pub fn waits(&self) -> bool {
+        self.lock_live || self.running() || self.queued()
+    }
+
+    /// A pass offered `head` for your approval.
+    pub fn offered_on(&self, head: &str) -> bool {
+        self.offered
+            .as_deref()
+            .is_some_and(|offered| offered == head)
+    }
+
+    /// When the offer of `head` was made, while there is one.
+    pub fn ready_at(&self, head: &str) -> Option<&String> {
+        self.offered
+            .as_deref()
+            .filter(|offered| *offered == head && !self.offered_at.is_empty())
+            .map(|_| &self.offered_at)
+    }
+
+    /// The ticket's criteria, as the review wrote them: the page draws the rows, the heading and the ticket they are in.
+    pub fn criteria_into(&self, shown: &mut Value) {
+        for name in ["acs", "acs_from", "acs_key", "acs_numbered", "noCriteria"] {
+            if !self.criteria[name].is_null() {
+                shown[name] = self.criteria[name].clone();
+            }
+        }
+    }
+}

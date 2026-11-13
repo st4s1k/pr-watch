@@ -9,13 +9,23 @@
 use prw_pr::lockline::Lock;
 use prw_pr::pr::Pr;
 
-use crate::read::Card;
+use crate::card::Card;
 use crate::reviewed::Reviewed;
 
-impl Card {
+/// The turn of one card.
+pub(crate) struct Turn<'a> {
+    card: &'a Card,
+}
+
+impl<'a> Turn<'a> {
+    pub(crate) fn new(card: &'a Card) -> Self {
+        Self { card }
+    }
+
     /// The lock of a review pass standing on the PR: a change request of yours whose body is the pass's own line.
-    pub fn lock(&self) -> Option<&Lock> {
-        self.pic
+    pub(crate) fn lock(&self) -> Option<&'a Lock> {
+        self.card
+            .pic
             .reviews
             .iter()
             .rfind(|review| {
@@ -26,27 +36,29 @@ impl Card {
 
     /// What is new on a PR of someone else since your last pass, in the card's words; none when nothing is.
     fn news(&self) -> Option<String> {
-        let pic = &self.pic;
+        let card = self.card;
+        let pic = &card.pic;
         if pic.mine
             || pic.draft
-            || self.level == "none"
+            || card.level == "none"
             || self.lock().is_some()
-            || !self.state.takes_a_review()
+            || !card.state.takes_a_review()
         {
             return None;
         }
         let who = |login: &str| {
             if login == pic.author {
-                self.author_name.clone()
+                card.author_name.clone()
             } else {
                 login.to_string()
             }
         };
-        if self.pass_head.is_empty() && self.reviewed_at.is_empty() {
-            return Some(format!("New PR by {}", self.author_name));
+        let review = &card.review;
+        if review.pass_head.is_empty() && review.reviewed_at.is_empty() {
+            return Some(format!("New PR by {}", card.author_name));
         }
-        if !self.pass_head.is_empty() && self.pass_head != pic.head {
-            return Some(format!("{} pushed new commits", self.author_name));
+        if !review.pass_head.is_empty() && review.pass_head != pic.head {
+            return Some(format!("{} pushed new commits", card.author_name));
         }
         let replied: Vec<String> = pic.news().iter().map(|login| who(login)).collect();
         (!replied.is_empty()).then(|| format!("{} replied", replied.join(", ")))
@@ -55,7 +67,8 @@ impl Card {
     /// Why a PR of someone else is settled (Quiet) though nothing is new: the author owes nothing, and you approved or a
     /// Comments-only pass left nothing open. The words are the card's. None for your own PR or while the author owes something.
     fn settled(&self) -> Option<&'static str> {
-        let pic = &self.pic;
+        let card = self.card;
+        let pic = &card.pic;
         let red = pic
             .stale_main
             .as_ref()
@@ -70,7 +83,10 @@ impl Card {
             None
         } else if pic.approvals > 0 {
             Some("Approved")
-        } else if self.level == "comments" && !pic.head.is_empty() && self.pass_head == pic.head {
+        } else if card.level == "comments"
+            && !pic.head.is_empty()
+            && card.review.pass_head == pic.head
+        {
             Some("Reviewed · comments only · nothing open")
         } else {
             None
@@ -78,9 +94,9 @@ impl Card {
     }
 
     /// The turn the PR's state says: `skipped` (a rule leaves it out), `me`, `author` or `done`.
-    pub fn base(&self) -> &'static str {
-        match self.state {
-            _ if self.level == "none" => "skipped",
+    pub(crate) fn base(&self) -> &'static str {
+        match self.card.state {
+            _ if self.card.level == "none" => "skipped",
             Pr::InReview => "me",
             Pr::Draft | Pr::Held => "done",
             _ if self.news().is_some() => "me",
@@ -90,20 +106,16 @@ impl Card {
     }
 
     /// The turn the page draws the card under.
-    pub fn turn(&self) -> &'static str {
+    pub(crate) fn word(&self) -> &'static str {
         let base = self.base();
-        if base == "skipped" || self.state.is_set_aside() {
+        let card = self.card;
+        if base == "skipped" || card.state.is_set_aside() {
             base
-        } else if self.review["background"]["phase"] == "reviewing" || self.lock().is_some() {
+        } else if card.review.running() || self.lock().is_some() {
             "reviewing"
-        } else if !self.review["queued"].is_null() {
+        } else if card.review.queued() {
             "queued"
-        } else if base != "done"
-            && self
-                .offered
-                .as_deref()
-                .is_some_and(|head| head == self.pic.head)
-        {
+        } else if base != "done" && card.review.offered_on(&card.pic.head) {
             "ready"
         } else {
             base
@@ -117,69 +129,69 @@ impl Card {
     }
 
     /// The card's one sentence for its `turn`.
-    pub fn reason(&self, turn: &str) -> String {
-        let who = if self.pic.author.is_empty() {
+    pub(crate) fn reason(&self, turn: &str) -> String {
+        let card = self.card;
+        let who = if card.pic.author.is_empty() {
             "the author"
         } else {
-            self.author_name.as_str()
+            card.author_name.as_str()
         };
         match turn {
             "reviewing" => self.reviewing_line(),
-            "skipped"
-                if self.review["background"]["phase"] == "reviewing" || self.lock().is_some() =>
-            {
-                self.reviewing_line()
-            }
-            "skipped" => match self.level_why.as_str() {
+            "skipped" if card.review.running() || self.lock().is_some() => self.reviewing_line(),
+            "skipped" => match card.level_why.as_str() {
                 "" => "Not reviewed (global)".into(),
                 why => format!("Not reviewed ({why})"),
             },
             "ready" => format!(
                 "Reviewed at {}: nothing outstanding, ready for your approval",
-                self.pic.head.get(..7).unwrap_or(&self.pic.head)
+                card.pic.head.get(..7).unwrap_or(&card.pic.head)
             ),
-            "queued" if self.base() == "me" && self.review["queued"]["waitsForWorker"] == true => {
+            "queued"
+                if self.base() == "me" && card.review.note["queued"]["waitsForWorker"] == true =>
+            {
                 self.news()
                     .unwrap_or_else(|| format!("Waits for a free worker · {who}"))
             }
             "queued" | "me" if self.base() == "me" => self
                 .news()
                 .unwrap_or_else(|| format!("Needs your review · {who}")),
-            "done" if self.state == Pr::Held => "Held by you".into(),
-            "done" if self.state.is_set_aside() => self.word.clone(),
+            "done" if card.state == Pr::Held => "Held by you".into(),
+            "done" if card.state.is_set_aside() => card.word.clone(),
             "done" => self
                 .settled()
-                .map_or_else(|| self.word.clone(), str::to_string),
-            _ => self.say(),
+                .map_or_else(|| card.word.clone(), str::to_string),
+            _ => card.say(),
         }
     }
 
     /// The move by hand the card offers: `back` (a Held PR returns to Your turn) or `move` (a teammate's PR in Your
     /// turn, Ready or Author's turn goes to Quiet); none otherwise.
-    pub fn quiet_by_hand(&self) -> Option<&'static str> {
-        if self.state == Pr::Held {
+    pub(crate) fn quiet_by_hand(&self) -> Option<&'static str> {
+        if self.card.state == Pr::Held {
             return Some("back");
         }
-        matches!(self.turn(), "me" | "ready" | "author").then_some("move")
+        matches!(self.word(), "me" | "ready" | "author").then_some("move")
     }
 
     /// The ten-state map's state of the card: its band, named as the map names it. Merged and Closed come first.
-    pub fn stage(&self) -> Reviewed {
-        if self.pic.merged {
+    pub(crate) fn stage(&self) -> Reviewed {
+        let card = self.card;
+        if card.pic.merged {
             return Reviewed::Merged;
         }
-        if self.pic.closed {
+        if card.pic.closed {
             return Reviewed::Closed;
         }
-        match self.turn() {
+        match self.word() {
             "reviewing" => Reviewed::ReviewingNow,
             "queued" => Reviewed::Queued,
             "ready" => Reviewed::Ready,
             "me" => Reviewed::YourTurn,
             "author" => Reviewed::AuthorsTurn,
             "skipped" => Reviewed::NotReviewed,
-            _ if self.state == Pr::Draft => Reviewed::Draft,
-            _ if self.pic.approvals > 0 => Reviewed::Approved,
+            _ if card.state == Pr::Draft => Reviewed::Draft,
+            _ if card.pic.approvals > 0 => Reviewed::Approved,
             _ => Reviewed::Quiet,
         }
     }

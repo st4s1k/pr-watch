@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use serde_json::{json, Value};
 
-use crate::read::Card;
+use crate::card::Card;
 
 /// Where a card's repo is on GitHub and who you are there.
 pub struct Place {
@@ -38,13 +38,13 @@ fn open_on(cards: &[Card]) -> HashMap<(&str, &str), Vec<u64>> {
     found
 }
 
-impl Card {
-    /// One merged PR: its title, branch and link, who merged it and what its branch allows.
-    fn row(&self, place: &Place, used: &[u64]) -> Value {
-        let pic = &self.pic;
+impl Place {
+    /// One merged PR `card`: its title, branch and link, who merged it and what its branch allows.
+    fn row(&self, card: &Card, used: &[u64]) -> Value {
+        let pic = &card.pic;
         let state = if pic.fork {
             "fork"
-        } else if self.branch_deleted || !pic.branch_there {
+        } else if card.merge.branch_deleted || !pic.branch_there {
             "deleted"
         } else if used.is_empty() {
             "there"
@@ -52,13 +52,13 @@ impl Card {
             "used"
         };
         json!({
-            "repo": self.repo, "number": self.number, "title": pic.title, "url": place.url, "branch": pic.branch,
-            "author": pic.author, "authorName": self.author_name, "mergedAt": prw_core::clock::stamp(self.since),
+            "repo": card.repo, "number": card.number, "title": pic.title, "url": self.url, "branch": pic.branch,
+            "author": pic.author, "authorName": card.author_name, "mergedAt": prw_core::clock::stamp(card.since),
             "mergedBy": (!pic.merged_by.is_empty()).then_some(&pic.merged_by),
-            "byYou": !pic.merged_by.is_empty() && pic.merged_by.eq_ignore_ascii_case(&place.me),
+            "byYou": !pic.merged_by.is_empty() && pic.merged_by.eq_ignore_ascii_case(&self.me),
             "fork": pic.fork, "branchThere": pic.branch_there,
             "newCommits": [], "moreCommits": false, "branchState": state, "usedBy": used,
-            "refused": (state != "deleted" && !self.branch_refused.is_empty()).then_some(&self.branch_refused),
+            "refused": (state != "deleted" && !card.merge.branch_refused.is_empty()).then_some(&card.merge.branch_refused),
         })
     }
 }
@@ -70,7 +70,11 @@ pub fn list(cards: &[Card], (now, keep): (i64, i64), place: impl Fn(&Card) -> Pl
     let mut merged: Vec<&Card> = cards
         .iter()
         .filter(|card| {
-            keep > 0 && card.ended && card.pic.merged && !card.gone && now - card.since <= keep
+            keep > 0
+                && card.ended
+                && card.pic.merged
+                && !card.merge.gone
+                && now - card.since <= keep
         })
         .collect();
     merged.sort_by_key(|card| -card.since);
@@ -79,7 +83,7 @@ pub fn list(cards: &[Card], (now, keep): (i64, i64), place: impl Fn(&Card) -> Pl
         list.iter()
             .map(|card| {
                 let on = used.get(&(card.repo.as_str(), card.pic.branch.as_str()));
-                card.row(&place(card), on.map_or(&[][..], Vec::as_slice))
+                place(card).row(card, on.map_or(&[][..], Vec::as_slice))
             })
             .collect()
     };

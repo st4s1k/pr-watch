@@ -19,7 +19,8 @@ use serde_json::{json, Map, Value};
 use crate::form::Form;
 use crate::look::Pages;
 use crate::sections;
-use crate::settings::{blocking, Page};
+use crate::settings::{blocking, Page, SettingsPage};
+use crate::yours::InstructionsSection;
 
 pub fn routes() -> Router<Pages> {
     Router::new()
@@ -89,7 +90,7 @@ async fn switch(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respo
         notes: &Map::new(),
         note: &note,
     };
-    pages.settings_page("settings_main.html", &page)
+    SettingsPage::new(&pages).shown("settings_main.html", &page)
 }
 
 fn plural(n: usize, word: &str) -> String {
@@ -177,17 +178,31 @@ async fn rules(State(pages): State<Pages>) -> Response {
     )
 }
 
-impl Pages {
+/// The Claude Code section: what its tools show.
+pub(crate) struct ClaudeSection<'a> {
+    pages: &'a Pages,
+}
+
+impl<'a> ClaudeSection<'a> {
+    pub(crate) fn new(pages: &'a Pages) -> Self {
+        Self { pages }
+    }
+
     /// The board's picture as a data address: the self' policy allows no other image.
-    fn ticket_board_picture(&self) -> String {
-        fs::read(self.look_dir.join("img").join("ticketboard-preview.png"))
-            .map(|bytes| format!("data:image/png;base64,{}", base64(&bytes)))
-            .unwrap_or_default()
+    fn board_picture(&self) -> String {
+        fs::read(
+            self.pages
+                .look_dir
+                .join("img")
+                .join("ticketboard-preview.png"),
+        )
+        .map(|bytes| format!("data:image/png;base64,{}", base64(&bytes)))
+        .unwrap_or_default()
     }
 
     /// What the tools of the section show: each switch as it stands, and the rules Permission rules adds.
-    pub fn claude_data(&self) -> Value {
-        let now = extras::state(&self.state_dir);
+    pub(crate) fn data(&self) -> Value {
+        let now = extras::state(&self.pages.state_dir);
         let mut board = extra(
             "ticket_board",
             now.ticket_board != Board::Off,
@@ -199,7 +214,7 @@ impl Pages {
             &[howto::BOARD.to_string()],
         );
         board["locked"] = json!(now.ticket_board == Board::Linked);
-        board["picture"] = json!(self.ticket_board_picture());
+        board["picture"] = json!(self.board_picture());
         json!({
             "review_skills": extra("review_skills", now.review_skills,
                 status(now.review_skills, "Installed as your copy: your edits stay.", "Not installed."), &skills::review_names()),
@@ -209,7 +224,7 @@ impl Pages {
                 status(now.ticket_workflow, "Installed. Your own ticket-workflow skill holds the team rules (TEAM.md).", "Not installed."),
                 &["prw-ticket-workflow".to_string()]),
             "ticket_board": board,
-            "instructions": self.instructions_listed(),
+            "instructions": InstructionsSection::new(self.pages).listed(),
             "permission_rules": {"rules": permissions::rules()},
         })
     }

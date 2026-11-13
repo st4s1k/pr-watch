@@ -19,7 +19,7 @@ pub fn routes() -> Router<Pages> {
 
 async fn state(State(pages): State<Pages>) -> Response {
     let phone = (pages.setup.phone_state)();
-    pages.phone_shown(phone, "")
+    PhoneSection::new(&pages).shown(phone, "")
 }
 
 #[derive(serde::Deserialize)]
@@ -49,27 +49,34 @@ async fn switch(State(pages): State<Pages>, Posted(asked): Posted<Switch>) -> Re
     } else {
         answer["message"].as_str().unwrap_or("Not switched.")
     };
-    pages.phone_shown(answer["phone"].clone(), message)
+    PhoneSection::new(&pages).shown(answer["phone"].clone(), message)
 }
 
-impl Pages {
-    /// What the tool lists in Phone: the listener's answer and, under it, why a press did not switch (none at first).
-    pub fn phone_data(&self) -> Value {
-        self.phone_with((self.setup.phone_state)(), "")
+/// The Phone section, read from the server's listener.
+pub(crate) struct PhoneSection<'a> {
+    pages: &'a Pages,
+}
+
+impl<'a> PhoneSection<'a> {
+    pub(crate) fn new(pages: &'a Pages) -> Self {
+        Self { pages }
     }
 
-    fn phone_with(&self, mut phone: Value, message: &str) -> Value {
+    /// What the tool lists in Phone: the listener's answer and, under it, why a press did not switch (none at first).
+    pub(crate) fn data(&self) -> Value {
+        self.with((self.pages.setup.phone_state)(), "")
+    }
+
+    fn with(&self, mut phone: Value, message: &str) -> Value {
         if !phone.is_object() {
-            phone = (self.setup.phone_state)();
+            phone = (self.pages.setup.phone_state)();
         }
         phone["message"] = json!(message);
         phone
     }
 
-    fn phone_shown(&self, phone: Value, message: &str) -> Response {
-        self.html(
-            "phone_box.html",
-            json!({"data": self.phone_with(phone, message)}),
-        )
+    fn shown(&self, phone: Value, message: &str) -> Response {
+        self.pages
+            .html("phone_box.html", json!({"data": self.with(phone, message)}))
     }
 }

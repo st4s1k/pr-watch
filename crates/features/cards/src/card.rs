@@ -1,0 +1,240 @@
+//! The kept PRs: each one's state with its owner, its latest picture and its items.
+use prw_core::checkouts::FIX_STARTED;
+use prw_core::config::Settings;
+use prw_core::prkey::PrKey;
+use prw_core::state::State;
+use prw_core::statedir::StateDir;
+use prw_core::store::Connection;
+use prw_core::table::Registry;
+use prw_core::wire::{refused, Failure};
+use prw_core::{claimed, clock, door, keep};
+use prw_pr::engine::{PASS_MARK, PRIVATE, QUESTIONS};
+use prw_pr::picture::{Mark, Picture};
+use prw_pr::pr::Pr;
+use serde_json::{json, Value};
+
+use crate::items::Items;
+use crate::merge_notes::MergeNotes;
+use crate::push_notes::PushNotes;
+use crate::review_notes::ReviewNotes;
+
+pub const PR: &str = "pr";
+const ITEM: &str = "item";
+
+pub struct Card {
+    pub key: String,
+    pub repo: String,
+    pub number: u64,
+    pub state: Pr,
+    pub word: String,
+    /// The owner as the table says it: `you`, `app`, `github`, `fix session`, `nobody`.
+    pub owner: String,
+    pub since: i64,
+    pub read_at: i64,
+    pub parked: bool,
+    pub why: String,
+    pub pic: Picture,
+    pub items: Items,
+    pub ended: bool,
+    /// The card's own Auto-fix switch (on until its owner flips it).
+    pub auto_fix: bool,
+    /// What the passes' owner kept for the card's private review.
+    pub review: ReviewNotes,
+    /// What the push and rebase crates kept for the card.
+    pub push: PushNotes,
+    /// What the merge kept for the card.
+    pub merge: MergeNotes,
+    /// Who decides each question for others that blocks the PR's ticket and has no answer (`for` of each).
+    pub questions: Vec<String>,
+    /// What your session said of each teammate's comment, by thread (see `said.rs`).
+    pub said: Value,
+    /// The author as people read them: the name GitHub gave, else the login.
+    pub author_name: String,
+    /// What a pass of it runs at (`full`, `comments` or `none`: a rule says this author's PRs are not reviewed here,
+    /// nothing waits for you on it); empty before `all_in` read it.
+    pub level: &'static str,
+    /// What decided the level, as the card's tooltip says it.
+    pub level_why: String,
+    /// How many fix sessions PR Watch started for the PR's fix job; none known before it started one.
+    pub fix_starts: Option<u32>,
+    /// The key of the claim of yours that holds the PR's ticket (its own, or its story's); none without one.
+    pub claim: Option<String>,
+}
+
+impl Card {
+    /// The owner as people read it.
+    pub fn owner_name(&self) -> String {
+        match self.owner.as_str() {
+            "github" => "GitHub".into(),
+            "app" => "PR Watch".into(),
+            "nobody" => String::new(),
+            other => other.into(),
+        }
+    }
+
+    /// The state and its owner as one name: "Conflicts with main · conflict session".
+    pub fn say(&self) -> String {
+        match self.owner_name() {
+            owner if owner.is_empty() => self.word.clone(),
+            owner => format!("{} · {owner}", self.word),
+        }
+    }
+
+    pub fn open(&self) -> bool {
+        !self.ended
+    }
+
+    /// The review's own findings with no mark (open, asked, debating, agreed, your call): the merge waits on each.
+    pub fn unsettled(&self) -> u32 {
+        self.pic.findings + self.items.unsettled()
+    }
+
+    /// The findings point 1 counts: your threads not resolved and the review's unmarked findings. One gone to you is
+    /// point 7, one fixed locally is only not pushed.
+    pub fn open_findings(&self) -> u32 {
+        self.unsettled() - self.items.for_you()
+    }
+
+    /// What waits for your decision: `[{key, id, text}]`, the findings gone to you first, then the comments your
+    /// session left to you.
+    pub fn calls(&self) -> Vec<Value> {
+        let comments = self
+            .pic
+            .threads
+            .iter()
+            .filter(|thread| self.said[&thread.id]["state"] == "your call")
+            .map(|thread| {
+                let (label, why) = (self.pic.label(&thread.id), self.said[&thread.id]["why"].as_str().unwrap_or_default());
+                let why = if why.is_empty() { "your session asks you" } else { why };
+                json!({"key": format!("comment:{}:{}", thread.id, why), "id": label, "text": format!("{label} from {}: {why}", thread.by)})
+            });
+        self.items
+            .calls(self.since)
+            .into_iter()
+            .chain(comments)
+            .collect()
+    }
+
+    /// Every PR prw keeps, by key.
+    pub fn all(conn: &Connection, reg: &Registry) -> Result<Vec<Card>, Failure> {
+        let table = reg.table(PR);
+        let listed = door::list(conn, reg, Some(ITEM))?;
+        let mut cards = Vec::new();
+        for kept in door::list(conn, reg, Some(PR))? {
+            let (repo, number) = PrKey::parts_of(&kept.key);
+            let repo = repo.to_string();
+            let mut pic: Picture = keep::picture(conn, PR, &kept.key)?
+                .and_then(|facts| serde_json::from_str(&facts).ok())
+                .unwrap_or_default();
+            prw_pr::closed::settle(conn, &mut pic);
+            pic.private_head = keep::note_get(conn, PRIVATE, &kept.key)?.unwrap_or_default();
+            pic.marked = keep::note_get(conn, PASS_MARK, &kept.key)?
+                .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())
+                .filter(|mark| mark.head == pic.head)
+                .unwrap_or_default();
+            let author_name =
+                keep::name_of(conn, &pic.author)?.unwrap_or_else(|| pic.author.clone());
+            let state = Pr::parse(&kept.state).ok_or_else(|| {
+                refused(format!(
+                    "{} is in {}, no state of the PR table",
+                    kept.key, kept.state
+                ))
+            })?;
+            let push = PushNotes::of(conn, &kept.key)?;
+            cards.push(Card {
+                claim: claimed::Claims(conn).holder(&pic.ticket),
+                questions: Self::blocking_questions(conn, &pic.ticket),
+                said: crate::said::of(conn, &kept.key, &pic.threads, &push.pushed)?,
+                review: ReviewNotes::of(conn, &kept.key, &pic.ticket)?,
+                merge: MergeNotes::of(conn, &kept.key, &pic)?,
+                items: Items::of(conn, &kept.key, &listed)?,
+                author_name,
+                level: "",
+                level_why: String::new(),
+                fix_starts: Self::fix_starts(conn, &kept.key)?,
+                repo,
+                number,
+                ended: table
+                    .and_then(|t| t.state(&kept.state))
+                    .is_some_and(|s| s.end),
+                since: clock::parse(&kept.since).unwrap_or(0),
+                read_at: Self::picture_at(conn, &kept.key),
+                state,
+                word: kept.word,
+                owner: kept.owner,
+                parked: kept.parked,
+                why: kept.why,
+                auto_fix: keep::switch(conn, &kept.key, "auto_fix")?.unwrap_or(false),
+                key: kept.key,
+                pic,
+                push,
+            });
+        }
+        Ok(cards)
+    }
+
+    /// `all`, with each card told whether a rule of Settings says its author's PRs are not reviewed here.
+    pub fn all_in(
+        conn: &Connection,
+        reg: &Registry,
+        state_dir: &StateDir,
+    ) -> Result<Vec<Card>, Failure> {
+        let mut cards = Self::all(conn, reg)?;
+        let auto_fix = Settings::of(state_dir).auto_fix();
+        for card in &mut cards {
+            let level = prw_settings::level::of(state_dir, &card.repo, &card.pic.author);
+            card.level = level.pass();
+            card.level_why = level.why;
+            let stay = (card.key.as_str(), card.state.id(), card.since);
+            if let Some(who) = prw_pr::autofix::waits_on(conn, auto_fix, stay) {
+                card.owner = who;
+            }
+        }
+        Ok(cards)
+    }
+
+    /// How many fix sessions PR Watch started for the PR's latest fix job (its id is `fix-<key>-<version>`; Your call
+    /// runs no job, so the note is found by the key); None before it started one.
+    fn fix_starts(conn: &Connection, key: &str) -> Result<Option<u32>, Failure> {
+        let under = format!("fix-{key}-");
+        Ok(keep::notes_under(conn, FIX_STARTED, &under)?
+            .into_iter()
+            .filter_map(|(job, count)| {
+                Some((
+                    job.strip_prefix(&under)?.parse::<u64>().ok()?,
+                    count.parse().ok()?,
+                ))
+            })
+            .max_by_key(|(version, _)| *version)
+            .map(|(_, count)| count))
+    }
+
+    /// When the picture of `key` was kept.
+    fn picture_at(conn: &Connection, key: &str) -> i64 {
+        conn.query_row(
+            "SELECT at FROM pictures WHERE tbl = ?1 AND key = ?2",
+            [PR, key],
+            |row| row.get(0),
+        )
+        .unwrap_or(0)
+    }
+
+    /// Who decides each question of `ticket` for others that blocks it and has no answer yet.
+    fn blocking_questions(conn: &Connection, ticket: &str) -> Vec<String> {
+        if ticket.is_empty() {
+            return Vec::new();
+        }
+        keep::note_get(conn, QUESTIONS, ticket)
+            .ok()
+            .flatten()
+            .and_then(|text| serde_json::from_str::<Vec<Value>>(&text).ok())
+            .unwrap_or_default()
+            .iter()
+            .filter(|one| {
+                !matches!(one["blocks"].as_str(), None | Some("" | "none"))
+                    && one["answer"].is_null()
+            })
+            .map(|one| one["for"].as_str().unwrap_or_default().to_string())
+            .collect()
+    }
+}

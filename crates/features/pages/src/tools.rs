@@ -8,10 +8,13 @@ use axum::{Form as Posted, Router};
 use prw_settings::{apply, presetapply};
 use serde_json::{json, Map, Value};
 
+use crate::claude::ClaudeSection;
 use crate::form::Form;
 use crate::look::Pages;
+use crate::phone::PhoneSection;
+use crate::presetedit::Presets;
 use crate::sections::{self, Section};
-use crate::settings::{blocking, failed, own, patched, Page};
+use crate::settings::{blocking, failed, own, patched, Page, SettingsPage};
 use crate::{
     claude, jiralogin, jirastatuses, phone, presetedit, refsbox, reposearch, usagenumbers, yours,
 };
@@ -85,7 +88,7 @@ async fn use_preset(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> R
     };
     let title = sent.one("preset").to_string();
     let sent = own(section, sent);
-    let Ok(doc) = pages.settings_doc() else {
+    let Ok(doc) = SettingsPage::new(&pages).doc() else {
         return StatusCode::NO_CONTENT.into_response();
     };
     let none = Map::new();
@@ -100,7 +103,7 @@ async fn use_preset(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> R
     let (_, config, look) = patched(&doc, section, &sent);
     if config || look {
         page.note = "Save your changes first, then use a preset.";
-        return pages.settings_page("settings_main.html", &page);
+        return SettingsPage::new(&pages).shown("settings_main.html", &page);
     }
     let asked = json!({"title": title});
     let (dir, builtin) = (pages.state_dir.clone(), pages.setup.presets.clone());
@@ -111,7 +114,7 @@ async fn use_preset(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> R
             .unwrap_or("No such preset.")
             .to_string();
         page.note = &note;
-        return pages.settings_page("settings_main.html", &page);
+        return SettingsPage::new(&pages).shown("settings_main.html", &page);
     }
     let (merged, note) = (preview["config"].clone(), said(&title, &preview["changes"]));
     let done = blocking(move || apply::apply(&dir, &merged, false, false, Some("Settings"))).await;
@@ -128,7 +131,7 @@ async fn use_preset(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> R
     let notes = done["notes"].as_object().cloned().unwrap_or_default();
     page.notes = &notes;
     page.note = &note;
-    pages.settings_page("settings_main.html", &page)
+    SettingsPage::new(&pages).shown("settings_main.html", &page)
 }
 
 /// Start in my session: a pick is kept at once (never a change for Save); a refused one says why under the box.
@@ -142,7 +145,10 @@ async fn pick_skill(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> R
         None => "the pick did not finish".into(),
         Some(Ok(())) => String::new(),
     };
-    pages.html("tool_mine.html", json!({"data": pages.tools_mine(&error)}))
+    pages.html(
+        "tool_mine.html",
+        json!({"data": ToolsSection::new(&pages).mine(&error)}),
+    )
 }
 
 /// The Uninstall button: what `prw uninstall` does, then what it did and what still runs. This prw serve stops.
@@ -174,25 +180,34 @@ async fn uninstall(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Re
     }
 }
 
-impl Pages {
+/// The tools a section shows beside its fields.
+pub(crate) struct ToolsSection<'a> {
+    pages: &'a Pages,
+}
+
+impl<'a> ToolsSection<'a> {
+    pub(crate) fn new(pages: &'a Pages) -> Self {
+        Self { pages }
+    }
+
     /// What the tools of a section list: the presets, the skills and the one picked.
-    pub fn tools_data(&self, section: &Section, sent: &Form) -> Value {
+    pub(crate) fn data(&self, section: &Section, sent: &Form) -> Value {
         match section.key {
             "repos" => {
-                json!({"presets": self.presets_listed(), "refs": refsbox::data(&self.state_dir, "")})
+                json!({"presets": Presets::new(self.pages).listed(), "refs": refsbox::data(&self.pages.state_dir, "")})
             }
             "usage" => json!({"usage_numbers": {"loaded": false}}),
-            "tickets" => json!({"mine": self.tools_mine(""), "statuses": {"loaded": false}}),
+            "tickets" => json!({"mine": self.mine(""), "statuses": {"loaded": false}}),
             "jira" => jiralogin::data(sent),
-            "claude" => self.claude_data(),
-            "phone" => json!({"phone": self.phone_data()}),
+            "claude" => ClaudeSection::new(self.pages).data(),
+            "phone" => json!({"phone": PhoneSection::new(self.pages).data()}),
             _ => json!({}),
         }
     }
 
     /// The pick of Start in my session: its choices, and why a pick was refused.
-    fn tools_mine(&self, error: &str) -> Value {
-        let listed = (self.setup.tickets.instructions)(&self.state_dir);
+    fn mine(&self, error: &str) -> Value {
+        let listed = (self.pages.setup.tickets.instructions)(&self.pages.state_dir);
         let (skill, gone) = (
             listed["mine"]["skill"].as_str().unwrap_or(""),
             listed["mine"]["gone"].as_str().unwrap_or(""),

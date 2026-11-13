@@ -1,12 +1,12 @@
 //! The Stages map's data, GET /api/map?repo=&number=: where a PR stands, what it went through and what is left, from
-//! the moves and states prw keeps. A teammate's PR (`/api/map/review`) is `Card::review_map`'s.
+//! the moves and states prw keeps. A teammate's PR (`/api/map/review`) is `ReviewMap`'s.
 use prw_core::door;
 use prw_core::table::{Owner, Registry, TableDef};
 use prw_core::wire::Failure;
 use prw_core::{clock, store::Connection};
 use serde_json::{json, Value};
 
-use crate::read::{self, PR};
+use crate::card::{Card, PR};
 
 pub enum Which {
     /// A PR of yours: its own states.
@@ -51,7 +51,7 @@ fn way(table: &TableDef, from: &str) -> Vec<String> {
 }
 
 /// The PRs of `ticket` as the map lists them; none for no ticket.
-pub fn ticket_prs(cards: &[read::Card], ticket: &str) -> Vec<Value> {
+pub fn ticket_prs(cards: &[Card], ticket: &str) -> Vec<Value> {
     cards
         .iter()
         .filter(|card| !ticket.is_empty() && card.pic.ticket == ticket)
@@ -108,7 +108,7 @@ pub fn map(
         .skip(1)
         .map(|id| json!({"part": part, "state": word(table, id), "label": word(table, id), "who": ""}))
         .collect();
-    let cards = read::all(conn, reg)?;
+    let cards = Card::all(conn, reg)?;
     let me = cards.iter().find(|card| card.key == key);
     let ticket = match which {
         Which::Ticket => key.to_string(),

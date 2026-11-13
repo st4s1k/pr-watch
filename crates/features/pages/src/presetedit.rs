@@ -32,8 +32,9 @@ fn data(
     errors: &Map<String, Value>,
     note: &str,
 ) -> Value {
-    let listed = presets::answer(&pages.state_dir, &pages.builtin_presets());
-    let host = pages.preset_host();
+    let presets_of = Presets::new(pages);
+    let listed = presets::answer(&pages.state_dir, &presets_of.builtin());
+    let host = presets_of.host();
     let items: Vec<Value> = listed["presets"]
         .as_array()
         .into_iter()
@@ -85,12 +86,12 @@ async fn show(
     Query(query): Query<HashMap<String, String>>,
 ) -> Response {
     let editing = if let Some(title) = query.get("edit") {
-        pages
-            .find_preset(title)
+        Presets::new(&pages)
+            .find(title)
             .filter(|preset| preset["builtIn"] != json!(true))
             .map(|preset| editing_of(&preset, format!("Edit {title}"), text(&preset, "title")))
     } else if let Some(title) = query.get("copy") {
-        pages.find_preset(title).map(|preset| {
+        Presets::new(&pages).find(title).map(|preset| {
             let mut copy = preset.clone();
             copy["title"] = json!(format!("{title} copy"));
             editing_of(&copy, format!("New preset: a copy of {title}"), "")
@@ -98,12 +99,12 @@ async fn show(
     } else {
         match query.get("new").map(String::as_str) {
             Some("blank") => Some(editing_of(
-                &json!({"host": pages.preset_host()}),
+                &json!({"host": Presets::new(&pages).host()}),
                 "New preset".into(),
                 "",
             )),
             Some("config") => Some(editing_of(
-                &pages.config_presets(),
+                &Presets::new(&pages).config(),
                 "New preset from your config".into(),
                 "",
             )),
@@ -117,8 +118,8 @@ async fn save(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respons
     let mut editing = typed(&sent);
     let (dir, built, host, asked) = (
         pages.state_dir.clone(),
-        pages.builtin_presets(),
-        pages.preset_host(),
+        Presets::new(&pages).builtin(),
+        Presets::new(&pages).host(),
         request(&editing),
     );
     let done = blocking(move || presets::save(&dir, &built, &host, &asked))
@@ -152,7 +153,7 @@ async fn save(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respons
 async fn delete(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Response {
     let (dir, built, asked) = (
         pages.state_dir.clone(),
-        pages.builtin_presets(),
+        Presets::new(&pages).builtin(),
         json!({"title": sent.one("title")}),
     );
     let done = blocking(move || presets::delete(&dir, &built, &asked))
@@ -162,20 +163,29 @@ async fn delete(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respo
 }
 
 async fn restore(State(pages): State<Pages>) -> Response {
-    let (dir, built) = (pages.state_dir.clone(), pages.builtin_presets());
+    let (dir, built) = (pages.state_dir.clone(), Presets::new(&pages).builtin());
     let done = blocking(move || presets::restore(&dir, &built))
         .await
         .unwrap_or_else(|| json!({"message": "the change did not finish"}));
     box_of(&pages, None, &Map::new(), text(&done, "message"))
 }
 
-impl Pages {
-    pub(crate) fn builtin_presets(&self) -> PathBuf {
-        self.setup.presets.clone()
+/// The Team presets of the box: yours and the built-in ones.
+pub(crate) struct Presets<'a> {
+    pages: &'a Pages,
+}
+
+impl<'a> Presets<'a> {
+    pub(crate) fn new(pages: &'a Pages) -> Self {
+        Self { pages }
     }
 
-    fn preset_host(&self) -> String {
-        Settings::of(&self.state_dir)
+    pub(crate) fn builtin(&self) -> PathBuf {
+        self.pages.setup.presets.clone()
+    }
+
+    fn host(&self) -> String {
+        Settings::of(&self.pages.state_dir)
             .setting("github_host")
             .as_str()
             .filter(|host| !host.is_empty())
@@ -183,8 +193,8 @@ impl Pages {
             .to_string()
     }
 
-    fn find_preset(&self, title: &str) -> Option<Value> {
-        presets::answer(&self.state_dir, &self.builtin_presets())["presets"]
+    fn find(&self, title: &str) -> Option<Value> {
+        presets::answer(&self.pages.state_dir, &self.builtin())["presets"]
             .as_array()
             .into_iter()
             .flatten()
@@ -193,9 +203,9 @@ impl Pages {
     }
 
     /// Your config as a preset: the repos you watch with their switches, your hours, check interval and Jira team.
-    fn config_presets(&self) -> Value {
-        let settings = Settings::of(&self.state_dir);
-        let host = self.preset_host();
+    fn config(&self) -> Value {
+        let settings = Settings::of(&self.pages.state_dir);
+        let host = self.host();
         let hours = settings.setting("working_hours");
         let on = hours["on"] == json!(true);
         let repos: Vec<Value> = settings.setting("repos")
@@ -218,7 +228,7 @@ impl Pages {
     }
 
     /// The box as the section first shows it: the list, no editor.
-    pub(crate) fn presets_listed(&self) -> Value {
-        data(self, None, &Map::new(), "")
+    pub(crate) fn listed(&self) -> Value {
+        data(self.pages, None, &Map::new(), "")
     }
 }

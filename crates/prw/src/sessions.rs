@@ -181,7 +181,7 @@ pub fn session_start(app: &App, args: &Args) -> Reply {
         ));
     }
     Ok(yours::hook(state_dir, &hook_input(), |conn| {
-        let cards = prw_cards::all(conn, app.registry()).ok()?;
+        let cards = Card::all(conn, app.registry()).ok()?;
         Some(cards.into_iter().filter(Card::open).map(open_pr).collect())
     }))
 }
@@ -189,7 +189,7 @@ pub fn session_start(app: &App, args: &Args) -> Reply {
 /// The card of an open PR as the hook of a Claude of yours reads it.
 fn open_pr(card: Card) -> OpenPr {
     OpenPr {
-        findings: card.open_finding_ids(),
+        findings: card.items.open_finding_ids(),
         key: card.key,
         repo: card.repo,
         number: card.number,

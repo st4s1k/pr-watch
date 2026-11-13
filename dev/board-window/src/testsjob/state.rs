@@ -59,8 +59,8 @@ fn kept(raw: &Value) -> Map<String, Value> {
     out
 }
 
-/// The file after `step` at `now`. `tag`: the release it runs ("": the one before). `detail`: with running, the kind of run
-/// (changed, nightly: pick.rs); with failed, a test that failed; with queued, one queued as a bug item; else a note
+/// The file after `step` at `now`. `tag`: the release it runs, or `main <sha7>` for a release cut's suite ("": the one before).
+/// `detail`: with running, the kind of run (nightly); with failed, a test that failed; with queued, one queued as a bug item; else a note
 pub fn next(old: &Value, step: Step, tag: &str, detail: &str, now: &Zoned) -> Value {
     let old = kept(old);
     let at = now.strftime("%Y-%m-%dT%H:%M:%S").to_string();

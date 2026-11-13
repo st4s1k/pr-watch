@@ -172,11 +172,12 @@ fn the_jobs_settings_have_a_when_field_for_the_two_timed_jobs_and_a_table_of_tim
     let mut h = jobs_card(json!({"groom": {"when": "0 6 * * *"}, "tests": {"when": ""}}));
     let frame = common::card(&h, "JOBS").frame;
     let inputs: Vec<_> = h.query_all(egui_kittest::kittest::By::new().role(eframe::egui::accesskit::Role::TextInput)).filter(|n| frame.contains(n.rect().center())).collect();
-    assert_eq!(inputs.len(), 5, "Groom and Docs sweep, then the three timers: a field each");
+    assert_eq!(inputs.len(), 4, "Groom and Docs sweep, then the two timers: a field each");
     for name in ["Timer", "When"] {
         assert!(h.query_all_by_label(name).any(|n| frame.contains(n.rect().center())), "no {name} head");
     }
-    for name in ["Release cut", "Tests night run", "Windows and Linux check"] {
+    assert!(h.query_all_by_label("Full suite").count() >= 1, "Full suite: a row in the Jobs table");
+    for name in ["Release cut", "Windows and Linux check"] {
         assert!(h.query_all_by_label(name).count() >= 2, "{name}: a row in the table and one in the timers' table");
     }
     assert_eq!(h.query_all_by_label("on trouble").count(), 2, "the doctors and the triage have no time"); // their When cell

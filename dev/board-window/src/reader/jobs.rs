@@ -2,7 +2,7 @@
 // log are the job's, so the runners' lines read apart, and each run of the job with its release, its state, the failing tests it
 // queued as bug items or found already queued, and the first line of each test's error. It was parse() in
 // devboard/hooks/reader/testsjob.ts. A run's start, its end, its suite line and the failing tests that follow, a rerun and its flaky tests are
-// the job's; the builds' own lines interleave with them.
+// the job's; the builds' own lines interleave with them. A tag is a release, or `main <sha7>` for the suite of a release cut.
 use super::lanes::{stamp_at, stamped, text};
 use jiff::Timestamp;
 use regex::Regex;
@@ -13,14 +13,17 @@ fn re(pattern: &str) -> Regex {
     Regex::new(pattern).expect("a fixed pattern")
 }
 
-static START: LazyLock<Regex> = LazyLock::new(|| re(r"^tests (v\S+): the (full suite|changed files' tests)"));
-static PASSED: LazyLock<Regex> = LazyLock::new(|| re(r"^tests (v\S+): passed"));
-static FAILED: LazyLock<Regex> = LazyLock::new(|| re(r"^tests (v\S+): failed"));
-static NO_CHECKOUT: LazyLock<Regex> = LazyLock::new(|| re(r"^tests (v\S+): no checkout"));
+/// A tag in the job's lines: a release, or `main <sha7>` for the suite of a release cut
+const TAG: &str = r"(?:v\S+|main [0-9a-f]{7})";
+
+static START: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^tests ({TAG}): the (full suite|changed files' tests)")));
+static PASSED: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^tests ({TAG}): passed")));
+static FAILED: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^tests ({TAG}): failed")));
+static NO_CHECKOUT: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^tests ({TAG}): no checkout")));
 static PAUSED: LazyLock<Regex> = LazyLock::new(|| re(r"^tests: paused by you"));
-static YIELDED: LazyLock<Regex> = LazyLock::new(|| re(r"^tests (v\S+): yielded"));
-static OWN: LazyLock<Regex> = LazyLock::new(|| re(r"^tests( v\S+)?: "));
-static BUG: LazyLock<Regex> = LazyLock::new(|| re(r"^  tests (v\S+): (.*)"));
+static YIELDED: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^tests ({TAG}): yielded")));
+static OWN: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^tests( {TAG})?: ")));
+static BUG: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^  tests ({TAG}): (.*)")));
 static SUITE: LazyLock<Regex> = LazyLock::new(|| re(r"^  (suite|quick checks|changed tests) (\w{7})"));
 static NONE: LazyLock<Regex> = LazyLock::new(|| re(r": no test covers"));
 static FAIL: LazyLock<Regex> = LazyLock::new(|| re(r"^    (FAIL|ERROR) ([\w.:/-]+): (.*)"));

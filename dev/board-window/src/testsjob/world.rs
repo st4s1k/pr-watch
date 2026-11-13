@@ -1,6 +1,6 @@
 // The tests job's world, read and written for real: git in the clone and in the test checkout (the work folder `test`) with its
 // index.lock (gitlock.rs), cargo nextest under the one cargo lock, stopped while a ticket session waits for the Mac
-// (yielding.rs), the clocks, the switches in state/, .tested-tag and .night-ran, the program's own stamp and the job's start again in its tmux pane. The bug items' world is
+// (yielding.rs), the clocks, the switches in state/, .scanned-tag, the program's own stamp and the job's start again in its tmux pane. The bug items' world is
 // bugworld.rs, and the two looks after a run are lookworld.rs. Twin of runner/ts/testsworld.mjs, which is gone; tests/testsjobreal.rs.
 use super::bugs::BugWorld;
 use super::state::Step;
@@ -12,16 +12,13 @@ use crate::control::runners::{tests_command, TESTS};
 use crate::control::id_of;
 use crate::loops::cmd as loops;
 use crate::loops::lane::stamp_of;
-use crate::reader::holds::iso;
-use crate::reader::jobclock;
 use crate::reader::testsjob::newest_release;
 use crate::ship::cargo::{self, nextest_filter, rust_root};
 use crate::ship::macwait::{self, Hold, MacWait, POLL};
 use crate::ship::world::{quiet_git, Real as Ship};
 use crate::ship::suite::Suite;
 use crate::ship::{short, World as _};
-use jiff::{Timestamp, Zoned};
-use regex::Regex;
+use jiff::Zoned;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -36,7 +33,6 @@ pub struct Real {
     pub ship: Ship,
     pub cargo: PathBuf,
     asked: Hold,
-    held: bool, // the cargo lock is held by the caller (a release's suite): a run takes none of its own
 }
 
 /// The cargo lock, let go when dropped: every way out of a run lets go
@@ -50,7 +46,7 @@ impl Drop for Free {
 
 impl Real {
     pub fn on(ship: Ship) -> Real {
-        Real { ship, cargo: cargo::home(), asked: Hold::default(), held: false }
+        Real { ship, cargo: cargo::home(), asked: Hold::default() }
     }
 
     /// No runner: no LANE names it, so no runner's own Pause holds it
@@ -163,37 +159,12 @@ impl TestsWorld for Real {
         newest_release(&self.ship.q.repo)
     }
 
-    fn commit_of(&mut self, tag: &str) -> String {
-        self.ship.git(&["rev-list", "-n1", tag]).stdout.trim().to_string()
+    fn scanned_tag(&mut self) -> String {
+        self.mark(".scanned-tag")
     }
 
-    fn tested_tag(&mut self) -> String {
-        self.mark(".tested-tag")
-    }
-
-    fn tested(&mut self, tag: &str) {
-        self.set_mark(".tested-tag", tag);
-    }
-
-    fn night_ran(&mut self) -> Option<Timestamp> {
-        iso(&self.mark(".night-ran"))
-    }
-
-    fn night_line(&mut self) -> String {
-        jobclock::line_in(&self.mark("sessions.json"), "tests")
-    }
-
-    /// This Mac's time, as the runners write one
-    fn ran_the_night(&mut self, at: &Zoned) {
-        self.set_mark(".night-ran", &at.strftime("%Y-%m-%dT%H:%M:%S").to_string());
-    }
-
-    fn hour_ran(&mut self) -> Option<Timestamp> {
-        iso(&self.mark(".hour-ran"))
-    }
-
-    fn started_the_hour(&mut self, at: Option<&Zoned>) {
-        self.set_mark(".hour-ran", &at.map_or(String::new(), |at| at.strftime("%Y-%m-%dT%H:%M:%S").to_string()));
+    fn scanned(&mut self, tag: &str) {
+        self.set_mark(".scanned-tag", tag);
     }
 
     /// This program's own file: a new build of `prw-dev` is new code
@@ -243,12 +214,6 @@ impl TestsWorld for Real {
             let _ = fs::write(log, format!("{line}\n"));
             return Ran::Done { status: 127, lines: vec![line] };
         }
-        let suite = Regex::new(r"suite-(\w+)").expect("a fixed pattern").captures(log).map_or("a release".to_string(), |found| found[1].to_string());
-        let (what, lock) = (format!("tests job run of {suite}"), home.join("prw-test.lock"));
-        let _free = (!self.held).then(|| {
-            self.ship.take_lock(&lock, &what, &format!("runs {what}"), Some(Path::new(log)));
-            Free(lock)
-        });
         let whole = names.is_empty();
         if whole {
             self.swept(targetsweep::stamp(&test));
@@ -271,16 +236,14 @@ impl TestsWorld for Real {
 }
 
 impl Real {
-    /// The full suite on a release's `sha` for the release cut: the cargo lock held around the checkout and the suite (the run takes
-    /// none of its own while `held`). The tests job's own checkout takes no lock yet: part 3 of the release chain
+    /// The full suite on a release's `sha` for the release cut: the cargo lock held around the checkout and the suite
+    /// (`run` takes none: this is its one caller)
     pub fn release_suite(&mut self, sha: &str) -> Suite {
         let lock = self.cargo.join("prw-test.lock");
         let what = format!("release suite of {}", short(sha));
         self.ship.take_lock(&lock, &what, &format!("runs the {what}"), None);
         let _free = Free(lock);
-        self.held = true;
         let ended = release_suite(self, sha);
-        self.held = false;
         ended
     }
 }

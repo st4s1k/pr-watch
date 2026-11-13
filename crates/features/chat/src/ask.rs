@@ -3,6 +3,7 @@
 //! asks back with `prw chat <id> ask` (your next answer goes to it) and gives the result with `say`, which closes the
 //! ask; both only while its ask is open. Every send is one marked line.
 
+use crate::Error;
 use prw_core::chat::Chat;
 use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
@@ -20,10 +21,6 @@ pub struct Ask {
     pub at: i64,
     pub text: String,
     pub state: String,
-}
-
-fn broken(why: rusqlite::Error) -> String {
-    format!("pr-watch.db: {why}")
 }
 
 fn one_line(text: &str) -> String {
@@ -51,25 +48,24 @@ pub fn open_ask(conn: &Connection, chat: &str, session: &str) -> Option<Ask> {
     .flatten()
 }
 
-fn put(conn: &mut Connection, chat: &str, ask: &Ask) -> Result<(), String> {
-    let tx = store::write(conn).map_err(broken)?;
+fn put(conn: &mut Connection, chat: &str, ask: &Ask) -> Result<(), Error> {
+    let tx = store::write(conn)?;
     tx.execute(
         "INSERT OR REPLACE INTO chat_asks (chat, session, n, at, text, state) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         params![chat, ask.session, ask.n, ask.at, ask.text, ask.state],
     )
-    .map_err(broken)?;
-    tx.commit().map_err(broken)
+    ?;
+    tx.commit().map_err(Error::Db)
 }
 
 /// The asks of the chat close (its session ended).
-pub fn close_all(conn: &mut Connection, chat: &str) -> Result<(), String> {
-    let tx = store::write(conn).map_err(broken)?;
+pub fn close_all(conn: &mut Connection, chat: &str) -> Result<(), Error> {
+    let tx = store::write(conn)?;
     tx.execute(
         "UPDATE chat_asks SET state = 'replied' WHERE chat = ?1",
         [chat],
-    )
-    .map_err(broken)?;
-    tx.commit().map_err(broken)
+    )?;
+    tx.commit().map_err(Error::Db)
 }
 
 impl Ask {
@@ -108,7 +104,7 @@ impl Ask {
         chat: &Chat,
         text: &str,
         now: i64,
-    ) -> Option<Result<String, String>> {
+    ) -> Option<Result<String, Error>> {
         let Some(record) = record::get(conn, &self.session)
             .ok()
             .flatten()
@@ -147,7 +143,7 @@ fn deliver(
     ask: &mut Ask,
     session: &Record,
     now: i64,
-) -> Result<Delivery, String> {
+) -> Result<Delivery, Error> {
     match session.state.as_str() {
         "waits_for_approval" => return Ok(Delivery::Prompt),
         "idle" => {}
@@ -162,7 +158,7 @@ fn deliver(
         ask.state = was;
         ask.at = was_at;
         put(conn, chat, ask)?;
-        return Err(why);
+        return Err(Error::Core(why));
     }
     let change = Change {
         state: Some(Session::Working),
@@ -181,7 +177,7 @@ pub fn tell(
     session: &Record,
     text: &str,
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     let name = &session.id;
     let mut ask = match open_ask(conn, &chat.id, name) {
         // before it went, a second tell joins the first; after, it is the same ask with the new words
@@ -195,13 +191,11 @@ pub fn tell(
             ..open
         },
         None => {
-            let n: i64 = conn
-                .query_row(
-                    "SELECT COALESCE(MAX(n), 0) + 1 FROM chat_asks WHERE chat = ?1",
-                    [&chat.id],
-                    |row| row.get(0),
-                )
-                .map_err(broken)?;
+            let n: i64 = conn.query_row(
+                "SELECT COALESCE(MAX(n), 0) + 1 FROM chat_asks WHERE chat = ?1",
+                [&chat.id],
+                |row| row.get(0),
+            )?;
             Ask {
                 session: name.clone(),
                 n,
@@ -267,7 +261,7 @@ pub fn deliver_queued(state_dir: &StateDir, conn: &mut Connection, now: i64) {
     }
 }
 
-fn close_one(conn: &mut Connection, chat: &str, ask: &Ask) -> Result<(), String> {
+fn close_one(conn: &mut Connection, chat: &str, ask: &Ask) -> Result<(), Error> {
     put(
         conn,
         chat,

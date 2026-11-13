@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### My tickets: "My PRs" lands on the ticket
+
+- **Fixed** Pressing "My PRs" on a My tickets row now scrolls to that ticket's block on My PRs and lights it. It
+  named the ticket's Jira parent, which My PRs has no block for.
+- **Changed** A row's title hover now reads "Parent API-4688: <summary> · <type>", with the word Parent.
+
 ### Sessions may read a range of lines with `sed -n`
 
 - **Fixed** A background session is no longer refused when it reads part of a file with `sed -n 195,300p <file>`.

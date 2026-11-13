@@ -207,7 +207,7 @@ fn block((name, args, help): &(&str, &str, &str)) -> String {
 }
 
 /// The tools folder: PR_WATCH_TOOLS, else the one this program was built in
-fn tools_folder() -> Option<PathBuf> {
+pub fn tools_folder() -> Option<PathBuf> {
     std::env::var_os("PR_WATCH_TOOLS").map(PathBuf::from).or_else(|| std::env::current_exe().ok().and_then(|e| crate::bundle::tools_of(&e)))
 }
 

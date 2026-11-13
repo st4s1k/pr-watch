@@ -11,8 +11,8 @@ pub const BUILT_FROM: [&str; 5] = ["src", "assets", "fixtures", "Cargo.toml", "C
 
 /// The program files only a command runs, never the window: the dev guard and its rules, the hooks, away, the
 /// moved commands that the window's own code does not import (cmds/mod.rs, files, usage and restart stay window code)
-pub const COMMAND_ONLY: [&str; 16] = [
-    "src/bin", "src/guard.rs", "src/notetime.rs", "src/away.rs", "src/held.rs", "src/openquestion.rs",
+pub const COMMAND_ONLY: [&str; 17] = [
+    "src/bin", "src/guard.rs", "src/notetime.rs", "src/away.rs", "src/held.rs", "src/openquestion.rs", "src/settledue.rs",
     "src/topics.rs", "src/settle.rs", "src/cmds/endsession.rs", "src/cmds/gateset.rs", "src/cmds/lanemark.rs",
     "src/cmds/overlap.rs", "src/cmds/setsetting.rs", "src/cmds/switches.rs", "src/cmds/groomcheck", "src/cmds/devsetup",
 ];

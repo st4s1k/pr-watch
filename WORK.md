@@ -36,8 +36,8 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
 - Items that touch different files may build side by side, each in its own folder `../pr-watch-<item>` on a branch
   named after it. A running build agent must not be messaged directly (that starts a second copy editing the same files).
 - The item's text is the spec: its Where, its Fix steps, its Test.
-- Code reads like the code around it: its naming, its comment density, its idiom. Files stay small (the dev board:
-  300 lines at most). Shared tokens for sizes and colours, shared components (`dashboard/ui/...`), no raw values.
+- Code reads like the code around it: its naming, its comment density, its idiom. A file holds one type with all its
+  impls; over about 800 lines it splits by type (DECISIONS "The code is types with methods", 2026-11-13). Shared tokens for sizes and colours, shared components (`dashboard/ui/...`), no raw values.
 - The code is a joy to read: types with methods, one job per module, each change in the place that already owns that
   job (DECISIONS "The code is types with methods"). A new side door, a widened guard or a relay to another session is
   a workaround: stop and say which owner should do it (the maintainer, 2026-11-09).

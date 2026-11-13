@@ -1269,3 +1269,32 @@ mod act_switch {
         assert_eq!(kills(&old), 1, "no server, no second kill");
     }
 }
+
+mod switch_error_words {
+    #[test]
+    fn the_switch_errors_keep_their_words() {
+        use prw_core::wire::refused;
+        use prw_switch::Error;
+        use std::path::PathBuf;
+        let said = |error: Error| error.to_string();
+        assert_eq!(said(Error::Db("it said".into())), "it said");
+        assert_eq!(said(Error::from(refused("kept"))), "kept");
+        assert_eq!(
+            said(Error::TooWide(PathBuf::from("/a"))),
+            "/a is the home folder or the root, not prw's state folder: nothing is deleted"
+        );
+        assert_eq!(
+            said(Error::NotAWorktree),
+            "it is not a worktree (no .git file)"
+        );
+        assert_eq!(
+            said(Error::NoRepository),
+            "its .git file names no repository"
+        );
+        assert_eq!(said(Error::RepositoryGone), "its repository is not found");
+        assert_eq!(
+            said(Error::CloneGone(PathBuf::from("/a"))),
+            "its clone /a is gone"
+        );
+    }
+}

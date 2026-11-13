@@ -17,6 +17,8 @@ use prw_pr::items::{PrItem, DETAIL};
 use prw_pr::waits::{self, Mark};
 use serde_json::Value;
 
+use crate::Error;
+
 /// The finding's fields the card shows.
 const SHOWN: [&str; 8] = [
     "file", "line", "where", "title", "problem", "fix", "severity", "ac",
@@ -193,19 +195,18 @@ impl Plan {
     }
 
     /// Put everything in pr-watch.db: a mark or switch is replaced, an item already there is left as it is.
-    pub fn apply(&self, reg: &Registry, conn: &mut Connection, now: i64) -> Result<(), String> {
-        let fail = |why: prw_core::wire::Failure| why.line;
+    pub fn apply(&self, reg: &Registry, conn: &mut Connection, now: i64) -> Result<(), Error> {
         for (key, mark) in &self.waits {
-            waits::put(conn, key, mark).map_err(fail)?;
+            waits::put(conn, key, mark)?;
         }
         for (pr, first) in &self.afters {
-            waits::put_after(conn, pr, first).map_err(fail)?;
+            waits::put_after(conn, pr, first)?;
         }
         for (pr, name, on) in &self.switches {
-            keep::put_switch(conn, pr, name, *on).map_err(fail)?;
+            keep::put_switch(conn, pr, name, *on)?;
         }
         for one in &self.finals {
-            close(reg, conn, one, now).map_err(fail)?;
+            close(reg, conn, one, now)?;
         }
         Ok(())
     }
@@ -235,6 +236,6 @@ fn close(
 }
 
 /// Open pr-watch.db (made when it is not there).
-pub fn open(state_dir: &StateDir) -> Result<Connection, String> {
-    store::open(&state_dir.db())
+pub fn open(state_dir: &StateDir) -> Result<Connection, Error> {
+    store::open(&state_dir.db()).map_err(Error::Db)
 }

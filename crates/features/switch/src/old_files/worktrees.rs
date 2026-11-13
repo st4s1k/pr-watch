@@ -8,6 +8,7 @@ use prw_core::git::{self, Git};
 use prw_core::statedir::StateDir;
 
 use super::remove::{size, Tally};
+use crate::Error;
 
 const FOLDERS: [&str; 3] = [".dev", ".passes", ".private"];
 
@@ -29,18 +30,17 @@ pub fn found(state_dir: &StateDir) -> Vec<PathBuf> {
 }
 
 /// The clone a worktree belongs to: its `.git` file names `<clone>/.git/worktrees/<name>`.
-fn clone_of(worktree: &Path) -> Result<PathBuf, String> {
-    let text = fs::read_to_string(worktree.join(".git"))
-        .map_err(|_| "it is not a worktree (no .git file)".to_string())?;
+fn clone_of(worktree: &Path) -> Result<PathBuf, Error> {
+    let text = fs::read_to_string(worktree.join(".git")).map_err(|_| Error::NotAWorktree)?;
     let git_dir = text
         .trim()
         .strip_prefix("gitdir:")
         .map(|dir| worktree.join(dir.trim()))
-        .ok_or("its .git file names no repository")?;
+        .ok_or(Error::NoRepository)?;
     let common = git_dir
         .parent()
         .and_then(Path::parent)
-        .ok_or("its repository is not found")?;
+        .ok_or(Error::RepositoryGone)?;
     let clone = if common.file_name().is_some_and(|name| name == ".git") {
         common.parent().unwrap_or(common)
     } else {
@@ -49,7 +49,7 @@ fn clone_of(worktree: &Path) -> Result<PathBuf, String> {
     clone
         .is_dir()
         .then(|| clone.to_path_buf())
-        .ok_or_else(|| format!("its clone {} is gone", clone.display()))
+        .ok_or_else(|| Error::CloneGone(clone.to_path_buf()))
 }
 
 /// Why the worktree stays: a change, a commit no remote has, or what could not be read. None: it holds no work.
@@ -103,7 +103,11 @@ pub fn remove(state_dir: &StateDir, dry: bool) -> (Tally, Vec<String>) {
         let ready = git
             .as_ref()
             .map_err(Clone::clone)
-            .and_then(|git| clone_of(&worktree).map(|clone| (git, clone)))
+            .and_then(|git| {
+                clone_of(&worktree)
+                    .map(|clone| (git, clone))
+                    .map_err(|why| why.to_string())
+            })
             .and_then(|(git, clone)| work(git, &worktree).map_or(Ok((git, clone)), Err));
         let (git, clone) = match ready {
             Err(why) => {

@@ -33,18 +33,24 @@ fn token() -> Result<Option<String>, String> {
 }
 
 /// The plan's type as the login names it: its `subscriptionType` ("max", "ultra", "pro") and the multiplier of its
-/// `rateLimitTier`, as "max 20x"; none when it does not say
+/// `rateLimitTier`, as "ultra" for a max 20x; none when it does not say
 pub fn kind() -> Option<String> {
     word(&oauth(&login().ok()??)?["claudeAiOauth"])
 }
 
-/// The subscription type, then the tier's multiplier when it has one: "max" and "default_claude_max_20x" give "max 20x"
+/// The subscription type, then the tier's multiplier when it has one ("pro" and "default_claude_pro_2x" give "pro 2x"); a
+/// max plan reads by Anthropic's names since 2026-10-30: 20x is "ultra", 5x is "max"
 fn word(oauth: &Value) -> Option<String> {
     let kind = oauth["subscriptionType"].as_str().filter(|kind| !kind.is_empty())?;
     let times = oauth["rateLimitTier"].as_str().and_then(|tier| tier.rsplit('_').next()).filter(|last| {
         last.strip_suffix('x').is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
     });
-    Some(times.map_or(kind.to_string(), |x| format!("{kind} {x}")))
+    Some(match (kind, times) {
+        ("max", Some("20x")) => "ultra".to_string(),
+        ("max", Some("5x")) => "max".to_string(),
+        (_, Some(x)) => format!("{kind} {x}"),
+        (_, None) => kind.to_string(),
+    })
 }
 
 /// The numbers as Anthropic gives them ({five_hour: {utilization, resets_at}, seven_day: {...}}); null with no login; an
@@ -65,9 +71,11 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn the_plan_word_takes_the_tiers_multiplier() {
+    fn the_plan_word_names_the_tier() {
         let of = |oauth: Value| word(&oauth).unwrap();
-        assert_eq!(of(json!({"subscriptionType": "max", "rateLimitTier": "default_claude_max_20x"})), "max 20x");
+        assert_eq!(of(json!({"subscriptionType": "max", "rateLimitTier": "default_claude_max_20x"})), "ultra");
+        assert_eq!(of(json!({"subscriptionType": "max", "rateLimitTier": "default_claude_max_5x"})), "max");
+        assert_eq!(of(json!({"subscriptionType": "pro", "rateLimitTier": "default_claude_pro_2x"})), "pro 2x");
         assert_eq!(of(json!({"subscriptionType": "max"})), "max");
         assert_eq!(of(json!({"subscriptionType": "max", "rateLimitTier": "default_claude_max"})), "max");
         assert_eq!(of(json!({"subscriptionType": "max", "rateLimitTier": ""})), "max");

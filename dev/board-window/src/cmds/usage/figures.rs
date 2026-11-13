@@ -166,7 +166,7 @@ mod tests {
     }
 
     #[test]
-    fn the_plan_shows_with_its_multiplier() {
-        assert_eq!(shown("max 20x"), "Max 20x");
+    fn the_plan_shows_by_its_name() {
+        assert_eq!(shown("ultra"), "Ultra");
     }
 }

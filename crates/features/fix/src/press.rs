@@ -16,6 +16,7 @@ use prw_push::checkout::{self, Press};
 use prw_sessions::owner;
 
 use crate::message::{self, Open};
+use crate::Error;
 use crate::{act, autofix, comments, tell};
 
 pub type Said = (bool, String);
@@ -24,9 +25,9 @@ pub type Said = (bool, String);
 const PUSH_SWITCH: &str = "auto_push";
 
 /// The press's PR: a watched repo's open PR of yours. (key, how the toast names it)
-fn pr_of(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(String, String), String> {
+fn pr_of(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(String, String), Error> {
     if Settings::of(state_dir).repo(pr.repo()).is_none() || pr.number() == 0 {
-        return Err("which PR?".into());
+        return Err(Error::NoPr);
     }
     let (key, toast) = (pr.to_string(), pr.shown());
     let open =
@@ -34,7 +35,7 @@ fn pr_of(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(String, String)
     if open {
         Ok((key, toast))
     } else {
-        Err(format!("{toast} is not one of your open PRs"))
+        Err(Error::NotYours(toast))
     }
 }
 
@@ -42,7 +43,7 @@ fn pr_of(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(String, String)
 pub fn send(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, ids: &[&str]) -> Said {
     let (key, toast) = match pr_of(ctx, state_dir, pr) {
         Ok(found) => found,
-        Err(why) => return (false, why),
+        Err(why) => return (false, why.to_string()),
     };
     let Ok(picture) = ctx.picture(&key) else {
         return (false, format!("{toast}: its picture is not readable"));
@@ -108,7 +109,7 @@ pub fn send(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, ids: &[&str]) -> Sa
 pub fn switch(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, on: bool) -> Said {
     let (key, toast) = match pr_of(ctx, state_dir, pr) {
         Ok(found) => found,
-        Err(why) => return (false, why),
+        Err(why) => return (false, why.to_string()),
     };
     if !Settings::of(state_dir).auto_fix() {
         return (false, format!("{toast}: Auto-fix is off in Settings"));
@@ -133,7 +134,7 @@ pub fn switch(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, on: bool) -> Said
 pub fn push_switch(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, on: bool) -> Said {
     let (key, toast) = match pr_of(ctx, state_dir, pr) {
         Ok(found) => found,
-        Err(why) => return (false, why),
+        Err(why) => return (false, why.to_string()),
     };
     if !Settings::of(state_dir).auto_push() {
         return (false, format!("{toast}: Auto-push is off in Settings"));
@@ -252,7 +253,7 @@ fn moved_on(
 pub fn tell_row(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, how: Tell) -> Said {
     let (key, toast) = match pr_of(ctx, state_dir, pr) {
         Ok(found) => found,
-        Err(why) => return (false, why),
+        Err(why) => return (false, why.to_string()),
     };
     let Ok(picture) = ctx.picture(&key) else {
         return (false, format!("{toast}: its picture is not readable"));
@@ -313,7 +314,7 @@ fn said(result: Result<String, prw_core::wire::Failure>) -> Said {
 /// A teammate's comment Mark: a word of yours on it, here only.
 pub fn mark(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, id: &str, mark: &str) -> Said {
     if let Err(why) = pr_of(ctx, state_dir, pr) {
-        return (false, why);
+        return (false, why.to_string());
     }
     said(comments::mark(ctx, pr, id, mark))
 }
@@ -321,7 +322,7 @@ pub fn mark(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, id: &str, mark: &st
 /// A teammate's comment Post: the draft of its reply goes up now, once.
 pub fn post(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, id: &str) -> Said {
     if let Err(why) = pr_of(ctx, state_dir, pr) {
-        return (false, why);
+        return (false, why.to_string());
     }
     said(comments::post(ctx, state_dir, pr, id))
 }

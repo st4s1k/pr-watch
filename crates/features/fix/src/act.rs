@@ -24,6 +24,7 @@ use prw_sessions::owner;
 use prw_sessions::record::{self, Record};
 
 use crate::message::{self, Open};
+use crate::Error;
 use crate::{autofix, claim, holder, nudge, tell, unblocked};
 
 pub(crate) fn run(round: &mut Round) {
@@ -178,7 +179,7 @@ fn start_or_ask(
             keep::note_del(ctx.conn, FAILED, &kept.job)?;
             log::action(&format!("{key}: {said}"));
         }
-        Err(why) => failed_start(ctx, key, &kept.job, &why)?,
+        Err(why) => failed_start(ctx, key, &kept.job, &why.to_string())?,
     }
     Ok(())
 }
@@ -225,10 +226,10 @@ pub fn start(
     key: &str,
     picture: &Picture,
     open: &Open,
-) -> Result<String, String> {
-    let pr_key = key.parse::<PrKey>().map_err(|bad| bad.to_string())?;
+) -> Result<String, Error> {
+    let pr_key = key.parse::<PrKey>()?;
     let (repo, number) = (pr_key.repo(), pr_key.number());
-    let folder = prw_push::checkout::run(ctx, state_dir, &pr_key).map_err(|why| why.line)?;
+    let folder = prw_push::checkout::run(ctx, state_dir, &pr_key)?;
     let text = message::work(ctx, key, picture, open, Some(&folder.display().to_string()));
     let number = number.to_string();
     let job = Job {
@@ -240,9 +241,9 @@ pub fn start(
         input: &text,
         short: false,
     };
-    match launch::start(state_dir, &job)? {
+    match launch::start(state_dir, &job).map_err(Error::Sessions)? {
         Started::Started(id) => {
-            tell::heard(ctx.conn, (&id, key), &open.heard(), ctx.now).map_err(|why| why.line)?;
+            tell::heard(ctx.conn, (&id, key), &open.heard(), ctx.now)?;
             Ok(format!("the fix session {id} started"))
         }
         Started::Has(id) => Ok(format!("{id} holds it already")),

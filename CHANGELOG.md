@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The PR crates return a typed error
+
+- **Changed** Nothing changes for you, only the code. The crates for PR reads, the guard, merge asks, pushes, rebases and
+  fix sessions now each return their own `Error` instead of a `String`. Their messages keep the same words.
+
 ### A session's help names its own kind
 
 - **Changed** `prw <word> --help` in a PR Watch session now ends with its own kind, for example

@@ -22,6 +22,7 @@ use crate::items::SAID_AT;
 use crate::message::OPEN;
 use crate::nudge;
 use crate::tell::{self, TOLD, TOLD_AT};
+use crate::Error;
 
 /// Seconds a session has to answer what it was told before the card calls it stuck.
 const ANSWER: i64 = 20 * 60;
@@ -208,12 +209,12 @@ fn thread(
     now: i64,
     live: &[Record],
     card: &Value,
-) -> Result<Value, String> {
+) -> Result<Value, Error> {
     let repo = card["repo"].as_str().unwrap_or_default();
     let key = PrKey::new(repo, card["number"].as_u64().unwrap_or(0)).to_string();
     let session = tell::holder(conn, &key);
     let told = session.as_ref().map(|one| told(conn, &key, one));
-    let auto = autofix::on(conn, state_dir, &key).map_err(|why| why.line)?;
+    let auto = autofix::on(conn, state_dir, &key)?;
     let state = match (&told, auto) {
         (None, true) => "none",
         (None, false) | (Some(_), false) => "off",
@@ -297,8 +298,8 @@ pub fn on_cards(
     state_dir: &StateDir,
     now: i64,
     status: &mut Value,
-) -> Result<(), String> {
-    let live = record::live(conn)?;
+) -> Result<(), Error> {
+    let live = record::live(conn).map_err(Error::Sessions)?;
     for card in status["myPrs"].as_array_mut().into_iter().flatten() {
         card["thread"] = thread(conn, state_dir, now, &live, card)?;
     }

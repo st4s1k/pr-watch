@@ -24,7 +24,11 @@ fn no_gap(line: &Error) -> Option<&'static str> {
     match line {
         Error::KeptOff(_) => Some(KEPT_OFF_HINT),
         Error::Expands => Some(QUOTES_HINT),
-        _ => None,
+        Error::Refused(_)
+        | Error::Stdin(_)
+        | Error::Call(_)
+        | Error::Limits(_)
+        | Error::NoKind { .. } => None,
     }
 }
 

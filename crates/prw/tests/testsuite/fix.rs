@@ -2453,3 +2453,21 @@ mod leftovers_pull {
         assert_eq!(prompt(&w, "s5", &mine), "", "the checkout has the push");
     }
 }
+
+mod fix_error_words {
+    #[test]
+    fn the_fix_errors_keep_their_words() {
+        use prw_core::wire::refused;
+        use prw_fix::Error;
+        assert_eq!(Error::NoPr.to_string(), "which PR?");
+        assert_eq!(
+            Error::NotYours("api#1".into()).to_string(),
+            "api#1 is not one of your open PRs"
+        );
+        assert_eq!(Error::Sessions("it said".into()).to_string(), "it said");
+        assert_eq!(Error::from(refused("kept")).to_string(), "kept");
+        let bad = "nonsense".parse::<prw_core::prkey::PrKey>().unwrap_err();
+        let said = bad.to_string();
+        assert_eq!(Error::from(bad).to_string(), said);
+    }
+}

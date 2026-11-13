@@ -6995,6 +6995,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   hand moves from 2026-11-06 to 2026-11-13, these three kinds were 24 and the groom could make none
   (dev/notes/groom-moves-2026-11-13.md). The maintainer, 2026-11-13, quiz: done with commit, park with its why, move
   the lane.
+  Then (2026-11-14, 00:59). The groom sorts across all lanes, as the priority sweep of 2026-11-13 did
+  (dev/topics/queue-priority.md). It pins first what the maintainer asked for and the bugs that hurt daily use. It
+  uses VIP only to break a stall between lanes, as VIP skips the usage gate. Each pin and VIP has its why in the log.
+  Why: the sweep found the app lane stuck for a day, the bugs waiting on app items and the app waiting on the bugs. The
+  maintainer, 2026-11-14: "it should be the groom's job it being able to see the big picture over all queues", then
+  quiz: pin, VIP only for a stall; fold into groom-freer.
 - **Background Claude jobs are jobs, not runners. One Jobs table shows when each runs, and each has its own cron line,
   model, effort and source (2026-11-07).** The groom, the docs sweep, the doctors and the errors triage have no lane
   and no items. The

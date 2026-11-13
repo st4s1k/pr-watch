@@ -19,6 +19,9 @@ fn counting() -> impl Fn(&Path, &mut Kept) -> Reading + Send + 'static {
     move |_, _| Ok(json!({"n": runs.fetch_add(1, Ordering::SeqCst) + 1}))
 }
 
+/// Waits until the test writes `release`, or its folder is gone (a test that failed before the release leaves no loop behind)
+const WAIT: &str = "while [ ! -e release ] && [ -e state ]; do sleep 0.1; done";
+
 fn sh(script: &str) -> Vec<String> {
     ["sh", "-c", script].map(String::from).to_vec()
 }
@@ -41,8 +44,8 @@ fn ten_second_stand_ins_hold_nothing() {
     let w = World::new("slow-wait");
     let calls = Calls {
         // the calls sleep until the test lets them go, not a guessed 10 s: a busy Mac may take longer than that to get here
-        fetch: sh("while [ ! -e release ]; do sleep 0.1; done; touch fetched"),
-        usage: sh("while [ ! -e release ]; do sleep 0.1; done; touch used"),
+        fetch: sh(&format!("{WAIT}; touch fetched")),
+        usage: sh(&format!("{WAIT}; touch used")),
         series: sh("touch serieds"), // runs after the usage call
         quota: sh("true"),
         quota_dir: w.path().to_path_buf(),
@@ -144,12 +147,11 @@ fn a_stale_list_is_read_and_kept() {
     use prw_dev::reader::agy::{self, AgyCatalog};
     let w = World::new("slow-list");
     // the other calls wait until the test lets them go, so the only wake is the list's
-    let wait = "while [ ! -e release ]; do sleep 0.1; done";
     let calls = Calls {
-        fetch: sh(wait),
-        usage: sh(wait),
+        fetch: sh(&format!("{WAIT}; touch fetched")),
+        usage: sh(&format!("{WAIT}; touch used")),
         series: sh("true"),
-        quota: sh(wait),
+        quota: sh(&format!("{WAIT}; touch quoted")),
         quota_dir: w.path().to_path_buf(),
         catalog: |_| Ok(AgyCatalog::fallback("")), // what a read of agy gave
         newer: |_| false,
@@ -165,8 +167,9 @@ fn a_stale_list_is_read_and_kept() {
     assert_eq!((list.names().len(), list.why_fallback), (5, None), "a read that worked is agy's list");
     assert!(!agy::stale(&state, now()));
     assert!(woken.recv_timeout(Duration::from_secs(5)).is_ok(), "the read was not woken");
-    fs::write(w.path().join("release"), "").unwrap(); // no sleep is left behind
+    fs::write(w.path().join("release"), "").unwrap(); // no sleep is left behind: all three end before the folder goes
     assert!(woken.recv_timeout(Duration::from_secs(10)).is_ok(), "the other calls did not end");
+    assert!(until(10, || ["fetched", "used", "quoted"].iter().all(|m| w.path().join(m).exists())), "a call was left waiting");
 }
 
 #[test]

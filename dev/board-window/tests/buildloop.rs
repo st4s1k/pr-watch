@@ -31,6 +31,7 @@ struct Kit {
     pasts: Vec<bool>,                 // each ship's "past Bugs" word
     marks: Vec<usize>,                // what the board is told of Bugs at each look
     slept: u64,
+    drops: usize,                     // how often the part file was dropped
     items: Vec<(String, String)>,     // the first item at each look, its title and body ("": an empty queue); none left: its stop comes
     raw_work: Option<Vec<Pick>>,      // a fixed list at every look
     sessions: Vec<End>,               // each session's end; none left: no result line, on Opus
@@ -260,6 +261,9 @@ impl BuildWorld for Kit {
     }
     fn part_path(&mut self, _item: &str) -> String {
         String::new()
+    }
+    fn drop_part(&mut self, _item: &str) {
+        self.drops += 1;
     }
     fn set_aside(&mut self, base: &str) {
         self.step(format!("set aside {base}"));
@@ -793,6 +797,7 @@ fn review_finds_get_a_fix_and_a_second_review_and_no_third() {
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.starting("session"), ["session plan", "session build", "session review", "session build", "session review", "session build"]);
     assert_eq!(w.said_like(&["review"]), ["review: M, opus high, 2 finds, 2 fixed", "review: M, opus high, 1 finds, 1 fixed"]);
+    assert_eq!(w.drops, 1); // one drop, before the first build; // a fix session keeps the part text the build wrote
     assert!(w.tasks[3].contains("your commit sha1 is built in this folder; check out nothing. A review found these 2 things.") && w.tasks[3].ends_with("THE PLAN"), "{}", w.tasks[3]);
     assert!(w.tasks[5].contains("your commit sha2 is built in this folder"), "{}", w.tasks[5]);
     assert!(w.has("ship sha3") && w.count("ship") == 1, "{:?}", w.steps);

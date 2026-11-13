@@ -176,7 +176,7 @@ fn units(r: &Record, sessions: &Sessions, built: &[Built]) -> Option<f64> {
         let running = sessions.runner.iter().find(|s| s.lane == "tools" && matches!(s.label.as_str(), "build" | "review"))?; // a review is the build's own stage
         return running.cost.as_ref().ok().and_then(|c| match c {
             Cost::Units(u) => Some(*u),
-            Cost::Tokens(_) => None,
+            Cost::Tokens(_) | Cost::NoReply => None,
         });
     }
     let mine = || built.iter().rev().filter(|b| b.lane == "tools");

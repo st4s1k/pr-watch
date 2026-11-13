@@ -84,6 +84,8 @@ impl RunsOn {
 pub enum Cost {
     Units(f64),
     Tokens(u64),
+    /// A Claude session with no record or log line yet: not a miss, it has said nothing so far
+    NoReply,
 }
 
 impl Cost {
@@ -93,6 +95,7 @@ impl Cost {
             Cost::Units(u) => format!("{u:.2} M units so far"),
             Cost::Tokens(t) if *t < 1000 => format!("{t} tokens so far"),
             Cost::Tokens(t) => format!("{:.1}k tokens so far", *t as f64 / 1000.0),
+            Cost::NoReply => "no reply yet".to_string(),
         }
     }
 }
@@ -151,7 +154,7 @@ impl Sessions {
     /// The lines for the header's "N not read": a record or ps that failed, and each runner's cost or source it could not read
     pub fn unread(&self) -> Vec<String> {
         let each = self.runner.iter().flat_map(|s| {
-            let who = [s.lane.as_str(), s.label.as_str()].iter().filter(|w| !w.is_empty()).copied().collect::<Vec<_>>().join(" ");
+            let who = crate::runners::session_name(&s.lane, &s.label);
             let whys = [s.cost.as_ref().err(), s.runs_on.as_ref().err()];
             whys.into_iter().flatten().map(move |why| format!("Sessions: {who}: {why}"))
         });
@@ -184,7 +187,7 @@ pub fn read_in(kept: &mut Kept, dirs: &Dirs, table: &Result<Vec<Proc>, Error>, p
     };
     kept.places.at(&dirs.tools.join("state").join(".progress-board-costs.json"));
     let runner = runner_sessions(kept, dirs, table, panes, models);
-    let runner_pids: HashSet<&str> = runner.iter().map(|s| s.pid.as_str()).collect();
+    let runner_pids: HashSet<&str> = table.iter().filter(|p| is_session(&p.command)).map(|p| p.pid.as_str()).collect(); // an ended one too: never yours
     let mut made = claudes::read(kept, dirs, table, now, &runner_pids);
     made.runner = runner;
     kept.places.save();
@@ -199,25 +202,25 @@ fn is_session(command: &str) -> bool {
 /// The runners' sessions in the process table
 fn runner_sessions(kept: &mut Kept, dirs: &Dirs, table: &[Proc], panes: &[(String, String)], models: &[ModelRow]) -> Vec<RunnerSession> {
     let labels = procs::labels(table);
-    let found: Vec<(&Proc, &String)> = table.iter().filter(|p| is_session(&p.command)).filter_map(|p| Some((p, labels.get(&p.ppid)?))).collect();
+    let answers = answers(&dirs.tools.join("sessions"));
+    // the runner keeps <answer>.pid while a session runs: a process no file names has just ended (or is another clone's)
+    let found: Vec<(&Proc, &String, &PathBuf)> = table.iter().filter(|p| is_session(&p.command)).filter_map(|p| Some((p, labels.get(&p.ppid)?, answers.get(&p.pid)?))).collect();
     if found.is_empty() {
         return vec![];
     }
     let lanes = [("bugs", "pr-watch-bugs"), ("testfix", "pr-watch-testfix"), ("tools", "pr-watch-tools-runner"), ("refactor", "pr-watch-refactor"), ("refactor2", "pr-watch-refactor-2")];
     let trees = procs::trees_in(table, panes, &lanes.map(|(_, tmux)| tmux));
-    let answers = answers(&dirs.tools.join("sessions"));
     found
         .into_iter()
-        .map(|(p, label)| {
+        .map(|(p, label, answer)| {
             let lane = lanes.iter().zip(&trees).find(|(_, tree)| tree.contains(&p.pid)).map(|((lane, _), _)| *lane);
             let lane = lane.unwrap_or(if label == "triage" { "errors" } else { "" });
-            let answer = answers.get(&p.pid).map(PathBuf::as_path);
-            let cost = match answer {
-                None => Err("no answer file in this tools folder names this session".to_string()),
-                Some(_) if p.command.starts_with("agy ") => tokens(answer).map_err(|why| why.to_string()),
-                Some(_) => transcripts::cost(&dirs.claude, &p.pid, &mut kept.places).map(Cost::Units).map_err(|why| why.to_string()),
+            let cost = if p.command.starts_with("agy ") {
+                tokens(answer).map_err(|why| why.to_string())
+            } else {
+                transcripts::cost_so_far(&dirs.claude, &p.pid, &mut kept.places).map(|c| c.map_or(Cost::NoReply, Cost::Units)).map_err(|why| why.to_string())
             };
-            let (step, step_words, step_at) = answer.map_or_else(Default::default, |a| laststep::read(kept, &beside(a, ".live")));
+            let (step, step_words, step_at) = laststep::read(kept, &beside(answer, ".live"));
             RunnerSession { label: label.clone(), pid: p.pid.clone(), minutes: p.secs / 60, lane: lane.into(), cost, runs_on: runs_on(answer, models).map_err(|why| why.to_string()), step, step_words, step_at }
         })
         .collect()
@@ -245,8 +248,8 @@ fn beside(answer: &Path, ext: &str) -> PathBuf {
 }
 
 /// An Antigravity session's tokens so far, from <answer>.tokens that live keeps
-fn tokens(answer: Option<&Path>) -> Result<Cost, Error> {
-    let file = beside(answer.ok_or_else(|| Error::Unread("no answer file names this session".into()))?, ".tokens");
+fn tokens(answer: &Path) -> Result<Cost, Error> {
+    let file = beside(answer, ".tokens");
     let text = fs::read_to_string(&file).map_err(|_| Error::Unread(format!("{} is not there", file.display())))?;
     text.trim().parse().map(Cost::Tokens).map_err(|_| Error::Unread(format!("{} holds \"{}\", not a number", file.display(), text.trim())))
 }
@@ -258,9 +261,8 @@ fn said(answer: &Path, ext: &str) -> String {
 
 /// Where the session runs and on which model: <answer>.source as the runner wrote it, the model in words (what live saw
 /// Claude start on, else the alias's version, else the id in words), the effort (the runner's, else what live saw)
-fn runs_on(answer: Option<&Path>, models: &[ModelRow]) -> Result<RunsOn, Error> {
+fn runs_on(answer: &Path, models: &[ModelRow]) -> Result<RunsOn, Error> {
     let unknown = |why: String| Error::Unread(format!("source unknown: {why}"));
-    let answer = answer.ok_or_else(|| unknown("no answer file names this session".into()))?;
     let file = beside(answer, ".source");
     let text = fs::read_to_string(&file).map_err(|_| unknown(format!("{} is not there", file.display())))?;
     let json: Value = serde_json::from_str(&text).map_err(|e| unknown(format!("{} is not JSON: {e}", file.display())))?;

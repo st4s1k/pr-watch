@@ -99,7 +99,7 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
             }
             let (now, zone) = (Timestamp::now(), TimeZone::system());
             for x in &s.runner {
-                let name = format!("{} {}", x.lane, x.label);
+                let name = crate::runners::session_name(&x.lane, &x.label);
                 let end = cmd(&["endsession", &x.pid, "runner"]);
                 let way = format!("End the {} session", x.label);
                 let (state, more, hover, red) = runner_words(x, now, &zone);

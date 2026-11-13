@@ -177,17 +177,37 @@ fn a_log_read_twice_reads_only_what_grew() {
 }
 
 #[test]
-fn a_session_with_no_log_says_cost_unknown_in_red() {
+fn a_session_with_no_log_says_no_reply_yet_in_grey() {
     let w = World::new("sessions-nolog");
     w.record("103", "sid-c", &w.clone.join("dev"), json!({}));
     w.answer("20261031-100000-build.txt", "103", &[(".source", r#"{"source":"claude","model":"sonnet","effort":"high","out_till":0}"#)]);
     let table = runner_table(&w.t.path().join("sessions/20261031-100000-build.txt").to_string_lossy(), "claude -p # Who does what");
     let got = seen(&w, &table, at("2026-10-31T00:55:00+02:00"));
     let row = &got.runner[0];
-    assert!(row.cost.is_err(), "no transcript: not 0, an error");
-    let (_, more, hover, red) = sessions::runner_words(row, at("2026-10-31T00:55:00+02:00"), &zone());
-    assert!(red && more.contains("cost unknown") && hover.contains("no log"), "{more} / {hover}");
-    assert!(got.unread().iter().any(|l| l.starts_with("Sessions: ") && l.contains("build")), "{:?}", got.unread());
+    assert_eq!(row.cost, Ok(Cost::NoReply), "no transcript yet: not an error");
+    let (_, more, _, red) = sessions::runner_words(row, at("2026-10-31T00:55:00+02:00"), &zone());
+    assert!(!red && more.contains("no reply yet") && !more.contains("cost unknown"), "{more}");
+    assert!(got.unread().is_empty(), "{:?}", got.unread());
+}
+
+#[test]
+fn a_session_no_answer_file_names_has_ended_and_leaves_every_list() {
+    let w = World::new("sessions-ended");
+    w.record("103", "sid-d", &w.clone.join("dev"), json!({}));
+    let table = runner_table("/t/sessions/gone-build.txt", "claude -p # Who does what");
+    let got = seen(&w, &table, at("2026-10-31T00:55:00+02:00"));
+    assert!(got.runner.is_empty() && got.yours.is_empty() && got.others.is_empty(), "{got:?}");
+    assert!(got.unread().is_empty(), "{:?}", got.unread());
+}
+
+#[test]
+fn a_runner_session_is_named_by_its_lane_or_job() {
+    use prw_dev::runners::session_name;
+    assert_eq!(session_name("", "build"), "Features build");
+    assert_eq!(session_name("refactor2", "fix"), "Refactor fix");
+    assert_eq!(session_name("tools", "plan"), "Tools plan");
+    assert_eq!(session_name("errors", "triage"), "Errors triage");
+    assert_eq!(session_name("", "docsweep"), "Docs sweep");
 }
 
 #[test]
@@ -468,7 +488,8 @@ fn the_row_and_in_flight_say_where_the_session_runs_and_red_when_they_cannot() {
 #[test]
 fn a_session_under_the_second_refactor_builder_is_its_own() {
     let w = World::new("sessions-rust2");
-    let table = runner_table("/t/sessions/x-build.txt", "claude -p # Who does what");
+    let table = runner_table(&w.t.path().join("sessions/x-build.txt").to_string_lossy(), "claude -p # Who does what");
+    w.answer("x-build.txt", "103", &[]);
     let panes = [("pr-watch-refactor-2".to_string(), "101".to_string())];
     let got = sessions::read_in(&mut Kept::default(), &w.dirs(), &Ok(ps_lines(&table)), &panes, &rows(), at("2026-10-31T00:55:00+02:00"));
     assert_eq!(got.runner.len(), 1, "{:?}", got.runner);

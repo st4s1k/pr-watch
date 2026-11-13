@@ -150,6 +150,10 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   measured room is too small; the pid is in the hover of the name and the state. The runner writes each session's source, model, effort and
   out-till in `<answer>.source` when it starts it (`board-window/src/session/mod.rs` `source_of`); a session with none, or one the read cannot
   tell, shows "source unknown" in red. The lane's In flight has a "Runs on" row with the same words.
+  Each row starts with its lane or job name ("Features build", "Refactor fix", "Errors triage", "Docs sweep"; `runners.rs`
+  `session_name`, also in the Stop now question). A session with a source file and no reply from Claude yet says "no reply yet" in
+  grey, where it said red "cost unknown"; red stays for a reply with no cost. A session that no `<answer>.pid` file names has just
+  ended: it leaves every list (the maintainer, 2026-11-10: "Lane and job names", "Grey no reply yet").
   The Bugs and Refactor queues also mark the first row the next release leaves out (not in the `freeze` list of their lane file)
   with a teal tag before its title, hover "Not in the next release"; rows under it do not fade; a sorted list shows none.
 - **The week figure** ("This week 71.3 %", pill "8.8 % ahead"): the pill and the week's lines in the charts take their

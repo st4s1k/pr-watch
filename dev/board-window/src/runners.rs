@@ -37,6 +37,17 @@ pub const RUNNERS: [(&str, &str); 5] = [
     ("refactor", "Refactor"),
 ];
 
+/// A runner session's name on every row and question: a job's own name ("Errors triage"), else its lane's and its label
+/// ("Features build"); the second refactor builder is the Refactor lane
+pub fn session_name(lane: &str, label: &str) -> String {
+    if let Some((_, name, _)) = crate::reader::settings::JOBS.iter().find(|(key, ..)| *key == label) {
+        return name.to_string();
+    }
+    let lane = if lane == "refactor2" { "refactor" } else { lane };
+    let lane = RUNNERS.iter().find(|(key, _)| *key == lane).map_or("", |(_, name)| *name);
+    format!("{lane} {label}").trim().to_string()
+}
+
 pub fn runners(ui: &mut Ui, b: &mut Board) {
     section(
         ui,
@@ -89,7 +100,7 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
 /// The question before Stop now: the runner sessions it ends, named as the Sessions card names them, and what is lost
 fn stop_now(b: &Board, cmd: Cmd) -> Ask {
     let ending: Vec<String> =
-        sessions(&b.read).runner.iter().map(|x| format!("{} {}", x.lane, x.label).trim().to_string()).collect();
+        sessions(&b.read).runner.iter().map(|x| session_name(&x.lane, &x.label)).collect();
     let ends = if ending.is_empty() {
         "No runner session runs now.".to_string()
     } else {

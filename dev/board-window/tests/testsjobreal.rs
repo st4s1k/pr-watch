@@ -116,6 +116,9 @@ fn a_bug_item_lands_in_the_tests_queue_folder() {
     assert_eq!((real.tested_tag().as_str(), real.base().as_str()), ("v1.2.3", "v1.2.2"));
     assert_eq!(fs::read_to_string(state.join(".tested-tag")).unwrap(), "v1.2.3\n");
     assert_eq!(real.night_ran().map(|at| at.as_second()), Some(now.timestamp().as_second()));
+    assert_eq!(real.hour_ran(), None);
+    real.started_the_hour(Some(&now));
+    assert_eq!(real.hour_ran().map(|at| at.as_second()), Some(now.timestamp().as_second()));
 
     assert!(!real.stopped() && !real.paused());
     fs::write(state.join("holds.json"), r#"{"paused": {"suite": "2026-10-07T14:00:00"}}"#).unwrap();

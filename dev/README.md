@@ -167,7 +167,7 @@ parks and the queue goes on. Shipping never waits for the full suite.
   untested (fully)"). A bugs push bumps the patch, a features push the minor (2026-10-26: "Lane rule + cut check").
 - The tests job (`prw-dev run tests`, in `board-window/src/testsjob/`; tmux
   `pr-watch-tests`; the maintainer, 2026-10-06: "tests can be a separate parallel job on the
-  release tag or something, and you can add bugfixes to the queue later") tests each new release; each release runs
+  release tag or something, and you can add bugfixes to the queue later") tests the newest release once an hour (`state/.hour-ran` keeps the last start); a run takes
   the crates its change touched and the crates that depend on them, the night's run the whole workspace, by `cargo
   nextest run` and `cargo test --doc` (2026-10-13: "yes" to "test only what changed on each release with the full
   suite nightly"). A real failure becomes an S · bug item. After each run it scans origin/main with SonarQube and checks the

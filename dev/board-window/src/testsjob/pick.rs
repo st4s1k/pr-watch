@@ -4,6 +4,7 @@
 // the crates that depend on them, by `cargo nextest run -p`. Twin of runner/ts/testpick.ts and of the read in pickworld.mjs,
 // which are gone.
 use super::TestsWorld;
+use jiff::{Timestamp, Zoned};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -19,6 +20,11 @@ impl Kind {
     pub fn as_str(self) -> &'static str {
         if self == Kind::Changed { "changed" } else { "nightly" }
     }
+}
+
+/// True when no tests run started in the last hour (the maintainer, 2026-11-10: "Hourly (Recommended)"); none ever: due
+pub fn hour_due(now: &Zoned, last_started: Option<Timestamp>) -> bool {
+    last_started.is_none_or(|at| now.timestamp().as_second() - at.as_second() >= 3600)
 }
 
 /// A workspace package: its name, its folder from the workspace root, whether it has a lib (doctests), its dependencies' names

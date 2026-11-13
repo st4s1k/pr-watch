@@ -207,6 +207,14 @@ impl TestsWorld for Real {
         self.set_mark(".night-ran", &at.strftime("%Y-%m-%dT%H:%M:%S").to_string());
     }
 
+    fn hour_ran(&mut self) -> Option<Timestamp> {
+        iso(&self.mark(".hour-ran"))
+    }
+
+    fn started_the_hour(&mut self, at: Option<&Zoned>) {
+        self.set_mark(".hour-ran", &at.map_or(String::new(), |at| at.strftime("%Y-%m-%dT%H:%M:%S").to_string()));
+    }
+
     /// This program's own file: a new build of `prw-dev` is new code
     fn code(&mut self) -> String {
         std::env::current_exe().map_or(String::new(), |program| stamp_of(&program))

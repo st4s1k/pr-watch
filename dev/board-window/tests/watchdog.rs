@@ -9,16 +9,16 @@ use common::Tools;
 #[test]
 fn a_ps_that_exits_1_is_red_not_off() {
     let table = ps_by("/usr/bin/false");
-    let why = table.as_ref().unwrap_err();
+    let why = table.as_ref().unwrap_err().to_string();
     assert!(why.starts_with("ps: exit 1"), "{why}");
     let t = Tools::new("watchdog-ps");
     let w = watchdog::read(&mut Kept::default(), &t.path().join("state"), &[], &table, 0);
-    assert_eq!(w.running.as_ref().unwrap_err(), why);
+    assert_eq!(w.running.as_ref().unwrap_err(), &why);
     // the window words it red, with the reason, and never says Off
     let (_, tone, words) = prw_dev::watchdog_words(&w);
     assert_eq!(tone, prw_dev::theme::Tone::Bad);
     assert!(words.starts_with("ps: exit 1") && !words.contains("Off"), "{words}");
-    assert!(ps_by("/no/such/ps").unwrap_err().starts_with("ps: "));
+    assert!(ps_by("/no/such/ps").unwrap_err().to_string().starts_with("ps: "));
 }
 
 #[test]

@@ -3,6 +3,7 @@
 // tests and Refactor runners off with items waiting, a lane out of doctors (red only while it is down), your Stop and Pause, and
 // the watchdog off, which is not a row (Status's Watchdog row says it, so it is counted once).
 mod common;
+use prw_dev::Error;
 use prw_dev::reader::doctors::{self, Down, Full};
 use prw_dev::reader::flight::{Flight, InFlight};
 use prw_dev::reader::holds::{By, Pause, Stop};
@@ -128,7 +129,7 @@ fn gone(name: &str, stopped: bool) -> (Gone, Vec<&'static str>) {
     (Gone { w, full }, said)
 }
 
-fn down(g: &mut Gone, said: &[&str], flights: &[(&'static str, Result<InFlight, String>)]) -> Vec<StuckRow> {
+fn down(g: &mut Gone, said: &[&str], flights: &[(&'static str, Result<InFlight, Error>)]) -> Vec<StuckRow> {
     let runners = g.w.runners(said);
     let table = Ok(g.w.table.clone());
     let with = Down { runners: &runners, flights, held: &g.w.held, table: &table, panes: &g.w.panes, state: &g.w.t.path().join("state"), now: Timestamp::now() };

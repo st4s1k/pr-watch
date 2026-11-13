@@ -2,6 +2,7 @@
 // (state/errors.json, written by src/errors/store.rs), what it decided and where that stands now, and the counts. A file
 // it cannot read, a kind it does not know and a git or log read that fails are a reason in red, never a calm card.
 // The follow rule was follow() and status() in devboard/hooks/reader/errors.ts. landed.rs was landed.ts (main's own commits and the dropped).
+use crate::Error;
 use super::holds::iso;
 use super::items::dots_off;
 use super::lanes::{stamp_at, text as after_stamp};
@@ -295,13 +296,13 @@ fn local(at: &str, now: &Zoned) -> String {
 
 /// The error records of state/errors.json, newest first, with where each stands and the counts. `log` is queue.log's lines
 /// (`log_there`: whether the file is there). No file is no errors yet; one that is no JSON or no list is an error
-pub fn read(kept: &mut Kept, tools: &Path, log: &[String], log_there: bool, now: &Zoned) -> Result<Errors, String> {
+pub fn read(kept: &mut Kept, tools: &Path, log: &[String], log_there: bool, now: &Zoned) -> Result<Errors, Error> {
     let path = tools.join("state/errors.json");
     let Some(file) = kept.read(&path) else {
-        return if path.exists() { Err("state/errors.json cannot be read".into()) } else { Ok(Errors { none_yet: true, ..Errors::default() }) };
+        return if path.exists() { Err(Error::Unread("state/errors.json cannot be read".into())) } else { Ok(Errors { none_yet: true, ..Errors::default() }) };
     };
-    let found: Value = serde_json::from_str(&file).map_err(|e| format!("state/errors.json is not JSON: {e}"))?;
-    let list = found.as_array().ok_or("state/errors.json is not a list")?;
+    let found: Value = serde_json::from_str(&file).map_err(|e| Error::Unread(format!("state/errors.json is not JSON: {e}")))?;
+    let list = found.as_array().ok_or_else(|| Error::Unread("state/errors.json is not a list".into()))?;
     let entries: Vec<Entry> = list.iter().filter_map(|e| e.as_object().cloned()).collect();
     let mut bad = vec![];
     if entries.len() < list.len() {
@@ -399,7 +400,7 @@ impl Errors {
 }
 
 /// The lines for the header's "N not read": the read's reason, or each line the rows could not be read for
-pub fn unread(found: &Result<Errors, String>) -> Vec<String> {
+pub fn unread(found: &Result<Errors, Error>) -> Vec<String> {
     match found {
         Ok(errors) => errors.bad.clone(),
         Err(why) => vec![format!("Errors: {why}")],

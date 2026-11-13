@@ -4,6 +4,7 @@
 // one path for all five lanes. An app lane's item shows once a release carried it live (found on main by its sha, else
 // its title). One push of one item is one row, however many commits name it. Only Mark all seen empties it: the lane's
 // file keeps the time. A read that fails is an Err with its reason, drawn in red (donegit.rs holds the git calls).
+use crate::Error;
 use super::donegit::{git, live_on_main, queue_commits, sonar_words, Commit, Live};
 use super::holds::{iso, PAUSE_ROWS, RUNNERS};
 use super::Kept;
@@ -60,12 +61,12 @@ pub fn unread(read: &Read) -> Vec<String> {
 }
 
 /// When the lane's Mark all seen was last pressed: None when never; the reason when its file does not say a time
-fn mark(kept: &mut Kept, state: &Path, moved: bool, id: &str, key: &str) -> Result<Option<jiff::Timestamp>, String> {
+fn mark(kept: &mut Kept, state: &Path, moved: bool, id: &str, key: &str) -> Result<Option<jiff::Timestamp>, Error> {
     let file = format!("lane-{}.json", if moved { id } else { key });
     let Some(text) = kept.read(&state.join(file)) else {
         return Ok(None);
     };
-    let bad = |t: &str| format!("Mark all seen's time does not read: \"{}\"", t.trim());
+    let bad = |t: &str| Error::Unread(format!("Mark all seen's time does not read: \"{}\"", t.trim()));
     let json = serde_json::from_str::<Value>(&text).map_err(|_| bad(&text))?;
     let Some(seen) = json.get("doneSeen").and_then(Value::as_str) else {
         return Ok(None);
@@ -146,7 +147,7 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Read {
         let done = commits.and_then(|commits| {
             let seen = mark(kept, &state, moved, id, key)?;
             let live = match (*key == TOOLS, &live) {
-                (false, Some(l)) => Some(l.as_deref().map_err(String::clone)?),
+                (false, Some(l)) => Some(l.as_deref().map_err(Error::again)?),
                 _ => None,
             };
             let mut rows = vec![];
@@ -170,7 +171,7 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Read {
                 })
                 .collect())
         });
-        out.push((*key, done));
+        out.push((*key, done.map_err(|why| why.to_string())));
     }
     let sonar = with_sonar(&repo, &mut out);
     Read { lanes: out, sonar }
@@ -187,7 +188,7 @@ fn with_sonar(repo: &Path, lanes: &mut [(&'static str, LaneDone)]) -> Option<Str
     }
     let words = match sonar_words(repo, &shas.iter().map(String::as_str).collect::<Vec<_>>()) {
         Ok(w) => w,
-        Err(why) => return Some(why),
+        Err(why) => return Some(why.to_string()),
     };
     for row in lanes.iter_mut().filter_map(|(_, d)| d.as_mut().ok()).flatten() {
         if let Some((_, word)) = words.iter().find(|(sha, _)| *sha == row.sha) {

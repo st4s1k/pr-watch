@@ -2,6 +2,7 @@
 // times, the Check (the scripts parse, cargo, the changed files' tests; a rerun of failed tests alone; or the item's own full
 // suite, as the runner checked before 2026-10-06), the Push and the Release, and what the item is: its title with its part, its
 // size and kind, its commit and what its build cost.
+use crate::Error;
 use super::buildcosts;
 use super::buildspan;
 use super::donegit::git;
@@ -48,7 +49,7 @@ pub(super) fn rerun_stage(r: &Rerun) -> Stage {
 }
 
 /// The suites an item runs itself in the test checkout, the feature runner's only: its full suite, and a rerun of its failed tests
-pub(super) fn own_suites(c: &Ctx) -> Result<(Option<Testing>, Option<Rerun>), String> {
+pub(super) fn own_suites(c: &Ctx) -> Result<(Option<Testing>, Option<Rerun>), Error> {
     let work = c.with.test_dir;
     let mine = procs::suites_in(c.with.table, work)?;
     let rerun = runners::rerunning(&mine);
@@ -67,7 +68,7 @@ pub(super) fn own_suites(c: &Ctx) -> Result<(Option<Testing>, Option<Rerun>), St
 
 /// The next version a release will cut after the commit `sha`: "minor, v1.3.0" when its CHANGELOG's Unreleased has an Added,
 /// else "patch, v1.2.4"; none with no release tag to count from
-pub(super) fn next_version(repo: &Path, sha: &str) -> Result<Option<String>, String> {
+pub(super) fn next_version(repo: &Path, sha: &str) -> Result<Option<String>, Error> {
     let tags = git(repo, &["tag", "--sort=-v:refname"], "git tag")?;
     let Some(last) = tags.lines().find(|t| RELEASE.is_match(t)) else { return Ok(None) };
     let n: Vec<u32> = last[1..].split('.').filter_map(|p| p.parse().ok()).collect();
@@ -100,12 +101,12 @@ fn release_eta(own: &Ship, check: &Stage, t: Option<&Testing>, u: &hang::Usual, 
 }
 
 /// The item furthest along, handed to its check: its four stages, and what it is
-pub(super) fn shipped(kept: &mut Kept, c: &Ctx, u: &hang::Usual, ship: Option<&Ship>, t: Option<&Testing>, rerun: Option<&Rerun>) -> Result<Flight, String> {
+pub(super) fn shipped(kept: &mut Kept, c: &Ctx, u: &hang::Usual, ship: Option<&Ship>, t: Option<&Testing>, rerun: Option<&Rerun>) -> Result<Flight, Error> {
     let repo = c.with.tools.join("..");
     let (commit, title) = match (t, ship) {
         (Some(t), _) => (t.commit.chars().take(7).collect::<String>(), t.title.clone()),
         (None, Some(s)) => (s.commit.chars().take(7).collect(), s.title.clone()),
-        (None, None) => return Err("nothing is being shipped".into()),
+        (None, None) => return Err(Error::Unread("nothing is being shipped".into())),
     };
     let own = ship.cloned().unwrap_or_else(|| Ship::begun(commit.clone(), title.clone(), StageState::Running));
     let at = c.lines.iter().rposition(|l| CHECKED.is_match(l) && l.contains(&commit)).unwrap_or(c.lines.len().saturating_sub(1));

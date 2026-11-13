@@ -5,6 +5,7 @@
 // "about 0 min". The Tools lane's rows are read the same way (part 8): the item in flight first and marked while it is built
 // or checked, with what its build session spent so far, out of the queue once it waits to merge or go live (tools.rs reads
 // its record).
+use crate::Error;
 use super::buildcosts::{price, Built};
 use super::holds::{PAUSE_ROWS, RUNNERS};
 use super::items::{self, dots_off, same_title, Item, Kind, Listed, Size};
@@ -243,7 +244,7 @@ fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str,
 /// Every lane's Queue, keyed as the read keys its lanes (queue, bugs, testfix, tools, refactor). `runners` tell which item each
 /// runner builds, and `record` the item the tools runner has in flight (a record that cannot be read leaves the Tools queue as
 /// its folder has it: the lane's In flight says why)
-pub fn read(kept: &mut Kept, tools: &Path, runners: &[(&'static str, Result<Runner, String>)], record: &Result<Option<Record>, String>, prices: &Prices, now: Timestamp) -> Vec<(&'static str, Listed<QueueRow>)> {
+pub fn read(kept: &mut Kept, tools: &Path, runners: &[(&'static str, Result<Runner, Error>)], record: &Result<Option<Record>, Error>, prices: &Prices, now: Timestamp) -> Vec<(&'static str, Listed<QueueRow>)> {
     let mut known_of = None;
     let mut out = vec![];
     let vip = vipneeds::lift(kept, tools);

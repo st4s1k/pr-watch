@@ -25,7 +25,7 @@ pub struct Real;
 
 impl World for Real {
     fn procs(&self) -> Result<Vec<Proc>, Error> {
-        procs::ps().map_err(Error::Part)
+        procs::ps()
     }
 
     fn cwds(&self) -> Result<Vec<(String, PathBuf)>, Error> {

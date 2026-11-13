@@ -165,7 +165,7 @@ pub struct Board {
     pub topics: Option<Vec<topics::Topic>>, // dev/topics read at each regular read (topicscard.rs); None: read again at the next frame
     pub tools: Option<PathBuf>, // the tools folder: the suite log is read from there, on a thread of its own
     pub web: String, // pr-watch's web address, for the links to a release's page and a commit's (links.rs); "" when unknown
-    pub suite: Option<Result<SuiteLog, String>>, // the tests job's log, opened under its card, or why it cannot be
+    pub suite: Option<Result<SuiteLog, Error>>, // the tests job's log, opened under its card, or why it cannot be
     pub check: Option<checklog::Open>, // the check's log, opened under In flight by a press on Check (checklog.rs)
     pub session: Option<sessionview::View>, // the session whose steps show under a card (sessionview.rs)
     pub later_seen: HashSet<String>, // the Later tables met: each starts folded once
@@ -174,7 +174,7 @@ pub struct Board {
     pub marks: egui_commonmark::CommonMarkCache, // what the open row's Markdown keeps between frames
     jobs: Sender<Job>,               // the commands wait here for the one thread that runs them, in order
     answers: Receiver<Done>,
-    logs: (Sender<Result<SuiteLog, String>>, Receiver<Result<SuiteLog, String>>), // the suite log's answer
+    logs: (Sender<Result<SuiteLog, Error>>, Receiver<Result<SuiteLog, Error>>), // the suite log's answer
     undo: HashMap<String, Value>, // the read before each press that changed it, until the next read or its answer
     holds: hold::Holds,           // the numbers a box press set, kept over a read for a moment
     live: Option<live::Live>,

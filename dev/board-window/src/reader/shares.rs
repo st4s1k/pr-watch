@@ -9,6 +9,7 @@
 // every session was read to its end once. A new week starts the file again; a reset that moved by seconds does not. Which
 // sessions are the runners' is one rule with usage/builds.ts (the builds' own use, for the gate's budget): an id in
 // sessions/*.txt.sid named from 12 h before the week on, its agents' logs beside its transcript; a change to it changes both.
+use crate::Error;
 use super::kept::save;
 use super::procs::Proc;
 use super::transcripts::{chunk_on, logs_of, with_agents, Place};
@@ -220,8 +221,8 @@ fn ended(kept: &mut Kept, answers: &Path, names: &[&String], alive: &HashSet<&st
 
 /// Each runner's units of the week in M units, none until every session was read once. `week` is the week's start (seconds
 /// since 1970); `alive` the processes that run
-pub fn read(kept: &mut Kept, tools: &Path, claude: &Path, alive: &[Proc], week: Option<i64>, tz: &TimeZone) -> Shares {
-    let Some(start) = week else { return Err("the week's start is not known: no usage calibration".into()) };
+pub fn read(kept: &mut Kept, tools: &Path, claude: &Path, alive: &[Proc], week: Option<i64>, tz: &TimeZone) -> Result<Option<ByRunner>, Error> {
+    let Some(start) = week else { return Err(Error::Unread("the week's start is not known: no usage calibration".into())) };
     let file = tools.join("state/.board-shares.json");
     let answers = tools.join("sessions");
     let mut store = store_of(kept, &file, start);
@@ -229,7 +230,7 @@ pub fn read(kept: &mut Kept, tools: &Path, claude: &Path, alive: &[Proc], week: 
     let names = names_of(&answers, store.start, tz);
     add_names(kept, &answers, &mut store, &names);
     let running: HashSet<&str> = alive.iter().map(|p| p.pid.as_str()).collect();
-    let since = Timestamp::from_second(store.start).map_err(|e| e.to_string())?;
+    let since = Timestamp::from_second(store.start)?;
     let mut parts = PARTS;
     // the newest sessions first: the answer files newest first, each session once
     let mut order: Vec<String> = vec![];

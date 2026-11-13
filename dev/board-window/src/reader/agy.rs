@@ -6,6 +6,8 @@
 // sent, so a read costs no quota. The read is kept in state/agy-models.json; `FALLBACK` is the last resort when there is
 // none, and the pickers say so. Types first (the maintainer, 2026-11-08: "how can you TDD without structs and traits?"):
 // `AgyCatalog::read` takes an `AgyConfig`, the real `AcpConfig` or a test's `RecordedConfig`.
+use crate::error::IoAt;
+use crate::Error;
 use crate::cmds::files::put_beside;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -94,7 +96,7 @@ impl AgyCatalog {
     }
 
     /// The list from agy: the models asked once, then each model's efforts, each value once
-    pub fn read(config: &mut impl AgyConfig) -> Result<AgyCatalog, String> {
+    pub fn read(config: &mut impl AgyConfig) -> Result<AgyCatalog, Error> {
         let mut models: Vec<AgyModel> = vec![];
         for (value, name) in config.options(None)?.models {
             if models.iter().any(|m| m.value == value) {
@@ -104,7 +106,7 @@ impl AgyCatalog {
             models.push(AgyModel { value, name, efforts });
         }
         if models.is_empty() {
-            return Err("agy lists no model".into());
+            return Err(Error::Unread("agy lists no model".into()));
         }
         Ok(AgyCatalog { models, why_fallback: None })
     }
@@ -133,11 +135,11 @@ fn options_of(entry: &Value) -> Vec<(String, String)> {
 impl ConfigOptions {
     /// From a `session/new` or `session/set_config_option` reply: `result.configOptions`, its entry `model` and its entry
     /// `thought_level`. A reply with an error, or with no configOptions, is why not
-    pub fn from_reply(reply: &Value) -> Result<ConfigOptions, String> {
+    pub fn from_reply(reply: &Value) -> Result<ConfigOptions, Error> {
         if let Some(error) = reply.get("error") {
-            return Err(format!("agy acp: {}", error.get("message").and_then(Value::as_str).map_or(error.to_string(), String::from)));
+            return Err(Error::Failed(format!("agy acp: {}", error.get("message").and_then(Value::as_str).map_or(error.to_string(), String::from))));
         }
-        let entries = reply.pointer("/result/configOptions").and_then(Value::as_array).ok_or("agy acp: a reply with no configOptions")?;
+        let entries = reply.pointer("/result/configOptions").and_then(Value::as_array).ok_or_else(|| Error::Failed("agy acp: a reply with no configOptions".into()))?;
         let entry = |id: &str| entries.iter().find(|e| e.get("id").and_then(Value::as_str) == Some(id));
         Ok(ConfigOptions {
             models: entry("model").map(options_of).unwrap_or_default(),
@@ -149,7 +151,7 @@ impl ConfigOptions {
 /// Where the options come from: agy's ACP server, or a test's saved replies. `None`: a new session's options; a model:
 /// the options once that model is picked
 pub trait AgyConfig {
-    fn options(&mut self, model: Option<&str>) -> Result<ConfigOptions, String>;
+    fn options(&mut self, model: Option<&str>) -> Result<ConfigOptions, Error>;
 }
 
 /// Saved replies, for the tests: the `session/new` reply, and the `session/set_config_option` reply of some models (any
@@ -167,7 +169,7 @@ impl RecordedConfig {
 }
 
 impl AgyConfig for RecordedConfig {
-    fn options(&mut self, model: Option<&str>) -> Result<ConfigOptions, String> {
+    fn options(&mut self, model: Option<&str>) -> Result<ConfigOptions, Error> {
         self.asked.push(model.map(String::from));
         let saved = self.sets.iter().find(|(m, _)| Some(m.as_str()) == model).map(|(_, reply)| reply);
         ConfigOptions::from_reply(saved.unwrap_or(&self.new))
@@ -189,8 +191,8 @@ pub struct AcpConfig {
 
 impl AcpConfig {
     /// Starts `call` (the real one: `agy acp`) in `dir` and says hello; `limit` is for the whole read
-    pub fn start(call: &[String], dir: &Path, limit: Duration) -> Result<AcpConfig, String> {
-        let (program, args) = call.split_first().ok_or("agy acp: no command")?;
+    pub fn start(call: &[String], dir: &Path, limit: Duration) -> Result<AcpConfig, Error> {
+        let (program, args) = call.split_first().ok_or_else(|| Error::Failed("agy acp: no command".into()))?;
         let mut child = Command::new(program)
             .args(args)
             .current_dir(dir)
@@ -198,7 +200,7 @@ impl AcpConfig {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
-            .map_err(|e| format!("agy acp: {e}"))?;
+            .at("agy acp")?;
         let (stdin, stdout) = (child.stdin.take(), child.stdout.take());
         let (tx, lines) = channel();
         std::thread::spawn(move || {
@@ -209,21 +211,21 @@ impl AcpConfig {
                 }
             }
         });
-        let mut config = AcpConfig { child, stdin: stdin.ok_or("agy acp: no stdin")?, lines, cwd: dir.display().to_string(), session: String::new(), asked: 0, limit, end: Instant::now() + limit };
+        let mut config = AcpConfig { child, stdin: stdin.ok_or_else(|| Error::Failed("agy acp: no stdin".into()))?, lines, cwd: dir.display().to_string(), session: String::new(), asked: 0, limit, end: Instant::now() + limit };
         config.ask("initialize", json!({"protocolVersion": 1, "clientCapabilities": {}}))?;
         Ok(config)
     }
 
     /// One request and its reply: lines with another id (a note, another answer) are passed over
-    fn ask(&mut self, method: &str, params: Value) -> Result<Value, String> {
+    fn ask(&mut self, method: &str, params: Value) -> Result<Value, Error> {
         self.asked += 1;
         let request = json!({"jsonrpc": "2.0", "id": self.asked, "method": method, "params": params});
-        writeln!(self.stdin, "{request}").and_then(|()| self.stdin.flush()).map_err(|e| format!("agy acp: {method}: {e}"))?;
+        writeln!(self.stdin, "{request}").and_then(|()| self.stdin.flush()).at(format!("agy acp: {method}"))?;
         loop {
             let left = self.end.saturating_duration_since(Instant::now());
             let line = self.lines.recv_timeout(left).map_err(|why| match why {
-                RecvTimeoutError::Timeout => format!("agy acp: {method}: no answer in {} s", self.limit.as_secs()),
-                RecvTimeoutError::Disconnected => format!("agy acp: {method}: it ended with no answer"),
+                RecvTimeoutError::Timeout => Error::Failed(format!("agy acp: {method}: no answer in {} s", self.limit.as_secs())),
+                RecvTimeoutError::Disconnected => Error::Failed(format!("agy acp: {method}: it ended with no answer")),
             })?;
             let reply = serde_json::from_str::<Value>(&line).unwrap_or(Value::Null);
             if reply.get("id").and_then(Value::as_u64) == Some(self.asked) {
@@ -234,7 +236,7 @@ impl AcpConfig {
 }
 
 impl AgyConfig for AcpConfig {
-    fn options(&mut self, model: Option<&str>) -> Result<ConfigOptions, String> {
+    fn options(&mut self, model: Option<&str>) -> Result<ConfigOptions, Error> {
         let reply = match model {
             None => {
                 let reply = self.ask("session/new", json!({"cwd": self.cwd, "mcpServers": []}))?;
@@ -261,7 +263,7 @@ pub fn agy_program() -> String {
 }
 
 /// The list read from agy now, run in `dir` (a folder of no repo); agy is ended after it
-pub fn read_live(dir: &Path) -> Result<AgyCatalog, String> {
+pub fn read_live(dir: &Path) -> Result<AgyCatalog, Error> {
     AgyCatalog::read(&mut AcpConfig::start(&[agy_program(), "acp".to_string()], dir, LIMIT)?)
 }
 
@@ -300,10 +302,10 @@ pub fn stale(state: &Path, now: i64) -> bool {
 }
 
 /// A read kept in the cache with its time; one that failed keeps the old models and says why
-pub fn keep_read(tools: &Path, got: Result<AgyCatalog, String>, now: i64) {
+pub fn keep_read(tools: &Path, got: Result<AgyCatalog, Error>, now: i64) {
     let cache = match got {
         Ok(catalog) => Cache { at: now, err: String::new(), models: catalog.models },
-        Err(why) => Cache { at: now, err: why, models: cache_in(&tools.join("state")).map(|old| old.models).unwrap_or_default() },
+        Err(why) => Cache { at: now, err: why.to_string(), models: cache_in(&tools.join("state")).map(|old| old.models).unwrap_or_default() },
     };
     crate::slow::keep(tools, FILE, &json!(cache).to_string());
 }

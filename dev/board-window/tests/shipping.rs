@@ -7,7 +7,7 @@ use common::{at, tagged_repo, Tools};
 
 /// The ship of these lines (the stamps are all minutes of 2026-10-30), `run` the ship that runs now; read at 10:30
 fn read(t: &Tools, lines: &[String], run: Option<&(String, u64, String)>) -> Result<Option<Ship>, String> {
-    shipping::read(t.path().parent().unwrap(), lines, None, run, true, at("2026-10-30 10:30"))
+    shipping::read(t.path().parent().unwrap(), lines, None, run, true, at("2026-10-30 10:30")).map_err(|why| why.to_string())
 }
 
 fn lines(sha: &str, said: &[&str]) -> Vec<String> {

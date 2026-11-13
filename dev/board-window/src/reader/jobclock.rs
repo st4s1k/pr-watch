@@ -3,6 +3,7 @@
 // state/sessions.json (`<key>.when`, the default below till set; an empty line is Off). A job is due when a time of its line
 // passed since it last started, checked at each watchdog look: a time missed while the Mac sleeps runs at the next look, as
 // anacron does. The job's own rule then says whether there is work. Pure: the clock and the file's text come in.
+use crate::Error;
 use croner::Cron;
 use jiff::{Timestamp, Zoned};
 use serde_json::Value;
@@ -40,12 +41,12 @@ pub fn event(key: &str) -> &'static str {
 }
 
 /// A cron line read: Ok(None) for an empty line (Off), else the schedule, or croner's words for what is wrong
-pub fn parse(line: &str) -> Result<Option<Cron>, String> {
+pub fn parse(line: &str) -> Result<Option<Cron>, Error> {
     let line = line.trim();
     if line.is_empty() {
         return Ok(None);
     }
-    line.parse::<Cron>().map(Some).map_err(|e| e.to_string())
+    line.parse::<Cron>().map(Some).map_err(|e| Error::Unread(e.to_string()))
 }
 
 /// The cron line of a job from sessions.json's text: its `when`, else its default. A stored line that does not parse reads

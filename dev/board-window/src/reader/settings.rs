@@ -3,6 +3,7 @@
 // error with its file and value, drawn red where it belongs and counted in the header: never a default. What is missing
 // is the runner's own default (session/settingsline.rs, the runner's settings tool, reads the same file: plan Opus and build Sonnet, both by size; the API credit;
 // workflows off). It was devboard/hooks/reader/sessionsettings.ts and apicredit.ts (the read in Rust, part 3).
+use crate::Error;
 use super::agy::{self, AgyCatalog};
 use super::jobclock::{self, TIMED};
 use super::models::{self, ModelRow};
@@ -180,28 +181,28 @@ fn field<'a>(one: &'a Map<String, Value>, key: &str) -> Option<&'a Value> {
 }
 
 /// The `key` of `one` when `ok` allows it, `default` when it is not there, else an error naming `who` and the value
-fn known(one: &Map<String, Value>, key: &str, who: &str, ok: impl Fn(&str) -> bool, default: &str) -> Known {
+fn known(one: &Map<String, Value>, key: &str, who: &str, ok: impl Fn(&str) -> bool, default: &str) -> Result<String, Error> {
     let Some(v) = field(one, key) else { return Ok(default.into()) };
     match v.as_str().filter(|s| ok(s)) {
         Some(s) => Ok(s.into()),
-        None => Err(format!("{FILE}: {who} \"{}\" is not {}", shown(v), if key == "model" { "a model name" } else { "an effort" })),
+        None => Err(Error::Unread(format!("{FILE}: {who} \"{}\" is not {}", shown(v), if key == "model" { "a model name" } else { "an effort" }))),
     }
 }
 
 fn stage(got: Option<&Value>, who: &str, model: &str) -> Stage {
     let one = record(got);
     Stage {
-        model: known(&one, "model", &format!("{who} model"), model_ok, model),
-        effort: known(&one, "effort", &format!("{who} effort"), |e| EFFORTS.contains(&e), "by-size"),
+        model: known(&one, "model", &format!("{who} model"), model_ok, model).map_err(|why| why.to_string()),
+        effort: known(&one, "effort", &format!("{who} effort"), |e| EFFORTS.contains(&e), "by-size").map_err(|why| why.to_string()),
     }
 }
 
-fn source(got: &Map<String, Value>, id: &str) -> Result<Source, String> {
+fn source(got: &Map<String, Value>, id: &str) -> Result<Source, Error> {
     match field(got, "source") {
         Some(Value::String(s)) if s == "subscription" || s == "cloud" => Ok(Source::Subscription), // the cloud left the sources (2026-10-30)
         Some(Value::String(s)) if s == "api" => Ok(Source::Api),
         Some(Value::String(s)) if s == "antigravity" => Ok(Source::Antigravity),
-        Some(v) => Err(format!("{FILE}: {id} source \"{}\" is not a source", shown(v))),
+        Some(v) => Err(Error::Unread(format!("{FILE}: {id} source \"{}\" is not a source", shown(v)))),
         None if field(got, "cloud") == Some(&Value::Bool(true)) => Ok(Source::Subscription), // cloud: true from before the sources
         None => Ok(Source::Api),
     }
@@ -220,13 +221,13 @@ pub(crate) fn lane(got: &Map<String, Value>, id: &str) -> LaneSet {
     } else {
         (stage(got.get("plan"), &format!("{id} plan"), "opus"), stage(got.get("build"), &format!("{id} build"), "sonnet"))
     };
-    LaneSet { plan, build, workflows, source: source(got, id) }
+    LaneSet { plan, build, workflows, source: source(got, id).map_err(|why| why.to_string()) }
 }
 
 /// One row of By size: each size of `got` checked, `defaults` where it is not there
 fn row(got: &Map<String, Value>, stage: &str, defaults: &[(&str, &str)]) -> BTreeMap<String, Known> {
     let one = |(size, default): &(&str, &str)| {
-        let effort = known(got, size, &format!("by size {stage} {size}"), |e| SIZE_EFFORTS.contains(&e), default);
+        let effort = known(got, size, &format!("by size {stage} {size}"), |e| SIZE_EFFORTS.contains(&e), default).map_err(|why| why.to_string());
         ((*size).to_string(), effort)
     };
     defaults.iter().map(one).collect()
@@ -238,8 +239,8 @@ fn review_row(got: &Map<String, Value>) -> BTreeMap<String, Stage> {
         let cell = record(got.get(*size));
         let who = format!("by size review {size}");
         let stage = Stage {
-            model: known(&cell, "model", &format!("{who} model"), |m| model_ok(m) && review_model(m), model),
-            effort: known(&cell, "effort", &format!("{who} effort"), |e| SIZE_EFFORTS.contains(&e), effort),
+            model: known(&cell, "model", &format!("{who} model"), |m| model_ok(m) && review_model(m), model).map_err(|why| why.to_string()),
+            effort: known(&cell, "effort", &format!("{who} effort"), |e| SIZE_EFFORTS.contains(&e), effort).map_err(|why| why.to_string()),
         };
         ((*size).to_string(), stage)
     };
@@ -275,20 +276,20 @@ pub(crate) fn job(all: &Map<String, Value>, key: &str) -> JobSet {
     };
     let default_source = app.source.unwrap_or(Source::Api);
     let got = record(all.get(key));
-    let src = if field(&got, "source").is_some() { source(&got, key) } else { Ok(default_source) };
+    let src = if field(&got, "source").is_some() { source(&got, key).map_err(|why| why.to_string()) } else { Ok(default_source) };
     JobSet {
-        model: known(&got, "model", &format!("{key} model"), model_ok, default_model),
-        effort: known(&got, "effort", &format!("{key} effort"), |e| JOB_EFFORTS.contains(&e), default_effort),
+        model: known(&got, "model", &format!("{key} model"), model_ok, default_model).map_err(|why| why.to_string()),
+        effort: known(&got, "effort", &format!("{key} effort"), |e| JOB_EFFORTS.contains(&e), default_effort).map_err(|why| why.to_string()),
         source: src,
     }
 }
 
 /// A timed job's cron line: its own `when`, else its default; a line that croner refuses is an error with its words
-fn when(all: &Map<String, Value>, key: &str) -> Known {
+fn when(all: &Map<String, Value>, key: &str) -> Result<String, Error> {
     let got = record(all.get(key));
     let Some(v) = field(&got, "when") else { return Ok(jobclock::default_line(key).to_string()) };
-    let Some(line) = v.as_str() else { return Err(format!("{FILE}: {key} when \"{}\" is not a line", shown(v))) };
-    jobclock::parse(line).map(|_| line.trim().to_string()).map_err(|why| format!("{FILE}: {key} when \"{line}\" {why}"))
+    let Some(line) = v.as_str() else { return Err(Error::Unread(format!("{FILE}: {key} when \"{}\" is not a line", shown(v)))) };
+    jobclock::parse(line).map(|_| line.trim().to_string()).map_err(|why| Error::Unread(format!("{FILE}: {key} when \"{line}\" {why}")))
 }
 
 /// sessions.json's lanes, jobs, When lines and sizes; a file that is no JSON, or no object, is an error in every model, effort and source
@@ -315,7 +316,7 @@ fn sessions_json(kept: &mut Kept, state: &Path) -> (BTreeMap<String, LaneSet>, B
                 ((*key).to_string(), lane(&got, id))
             });
             let jobs = JOBS.iter().map(|(key, ..)| ((*key).to_string(), job(&all, key)));
-            let whens = TIMED.iter().map(|(key, _)| ((*key).to_string(), when(&all, key)));
+            let whens = TIMED.iter().map(|(key, _)| ((*key).to_string(), when(&all, key).map_err(|why| why.to_string())));
             (lanes.collect(), jobs.collect(), whens.collect(), by_size(&all))
         }
         Ok(_) => broken(format!("{FILE} is not an object")),
@@ -324,7 +325,7 @@ fn sessions_json(kept: &mut Kept, state: &Path) -> (BTreeMap<String, LaneSet>, B
 }
 
 /// When Antigravity's refusal wait ends: Ok(None) when the file is missing, empty or 0
-fn until(kept: &mut Kept, state: &Path) -> Result<Option<i64>, String> {
+fn until(kept: &mut Kept, state: &Path) -> Result<Option<i64>, Error> {
     let Some(text) = kept.read(&state.join("antigravity-until")) else { return Ok(None) };
     let text = text.trim();
     if text.is_empty() {
@@ -333,17 +334,17 @@ fn until(kept: &mut Kept, state: &Path) -> Result<Option<i64>, String> {
     match text.parse::<i64>() {
         Ok(0) => Ok(None),
         Ok(n) => Ok(Some(n)),
-        Err(_) => Err(format!("state/antigravity-until: \"{text}\" is not a number of seconds")),
+        Err(_) => Err(Error::Unread(format!("state/antigravity-until: \"{text}\" is not a number of seconds"))),
     }
 }
 
 /// When the API credit ran out, as "HH:MM" on this Mac's clock; Ok(None) when it did not
-fn used_up(kept: &mut Kept, state: &Path) -> Result<Option<String>, String> {
+fn used_up(kept: &mut Kept, state: &Path) -> Result<Option<String>, Error> {
     let Some(json) = kept.json(&state.join("api-credit.json")) else { return Ok(None) };
     let Some(at) = json.get("used_up_at").filter(|v| !v.is_null()) else { return Ok(None) };
     match at.as_str().and_then(|t| t.parse::<jiff::Timestamp>().ok()) {
         Some(t) => Ok(Some(t.to_zoned(jiff::tz::TimeZone::system()).strftime("%H:%M").to_string())),
-        None => Err(format!("state/api-credit.json: used_up_at \"{}\" is not a time", shown(at))),
+        None => Err(Error::Unread(format!("state/api-credit.json: used_up_at \"{}\" is not a time", shown(at)))),
     }
 }
 
@@ -358,8 +359,8 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
         by_size,
         api_credit: kept.read(&state.join("api-key.on")).is_some(),
         antigravity_on: kept.read(&state.join("antigravity.on")).is_some(),
-        antigravity_until: until(kept, state),
-        used_up: used_up(kept, state),
+        antigravity_until: until(kept, state).map_err(|why| why.to_string()),
+        used_up: used_up(kept, state).map_err(|why| why.to_string()),
         models: models::versions(kept, sessions, home),
         agy: agy::cached(kept.read(&state.join(agy::FILE)).as_deref()),
     }

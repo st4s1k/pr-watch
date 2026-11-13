@@ -2,6 +2,7 @@
 // it runs and on which model; yours and the other Claude sessions on this Mac, and what Clean up ends (claudes.rs); a
 // record that does not parse or a ps that cannot run is a red line, a cost or a source it cannot read is an error drawn
 // red and counted in the header, never a 0 or nothing. It was devboard/hooks/reader/sessions.ts.
+use crate::Error;
 use super::claudes;
 use super::laststep;
 use super::models::{self, ModelRow};
@@ -171,15 +172,15 @@ pub fn runner_words(s: &RunnerSession, now: Timestamp, zone: &TimeZone) -> (Stri
 }
 
 /// The sessions as of `now`; `table` is the process table or why there is none, `models` the model rows of Settings
-pub fn read(kept: &mut Kept, dirs: &Dirs, table: &Result<Vec<Proc>, String>, models: &[ModelRow], now: Timestamp) -> Sessions {
+pub fn read(kept: &mut Kept, dirs: &Dirs, table: &Result<Vec<Proc>, Error>, models: &[ModelRow], now: Timestamp) -> Sessions {
     read_in(kept, dirs, table, &procs::panes(), models, now)
 }
 
 /// The same with the tmux panes given (`procs::panes()`'s), so a read names its own
-pub fn read_in(kept: &mut Kept, dirs: &Dirs, table: &Result<Vec<Proc>, String>, panes: &[(String, String)], models: &[ModelRow], now: Timestamp) -> Sessions {
+pub fn read_in(kept: &mut Kept, dirs: &Dirs, table: &Result<Vec<Proc>, Error>, panes: &[(String, String)], models: &[ModelRow], now: Timestamp) -> Sessions {
     let table = match table {
         Ok(t) => t,
-        Err(why) => return Sessions { bad: vec![format!("Sessions: {why}")], ps: Some(why.clone()), ..Sessions::default() },
+        Err(why) => return Sessions { bad: vec![format!("Sessions: {why}")], ps: Some(why.to_string()), ..Sessions::default() },
     };
     kept.places.at(&dirs.tools.join("state").join(".progress-board-costs.json"));
     let runner = runner_sessions(kept, dirs, table, panes, models);
@@ -213,11 +214,11 @@ fn runner_sessions(kept: &mut Kept, dirs: &Dirs, table: &[Proc], panes: &[(Strin
             let answer = answers.get(&p.pid).map(PathBuf::as_path);
             let cost = match answer {
                 None => Err("no answer file in this tools folder names this session".to_string()),
-                Some(_) if p.command.starts_with("agy ") => tokens(answer),
-                Some(_) => transcripts::cost(&dirs.claude, &p.pid, &mut kept.places).map(Cost::Units),
+                Some(_) if p.command.starts_with("agy ") => tokens(answer).map_err(|why| why.to_string()),
+                Some(_) => transcripts::cost(&dirs.claude, &p.pid, &mut kept.places).map(Cost::Units).map_err(|why| why.to_string()),
             };
             let (step, step_words, step_at) = answer.map_or_else(Default::default, |a| laststep::read(kept, &beside(a, ".live")));
-            RunnerSession { label: label.clone(), pid: p.pid.clone(), minutes: p.secs / 60, lane: lane.into(), cost, runs_on: runs_on(answer, models), step, step_words, step_at }
+            RunnerSession { label: label.clone(), pid: p.pid.clone(), minutes: p.secs / 60, lane: lane.into(), cost, runs_on: runs_on(answer, models).map_err(|why| why.to_string()), step, step_words, step_at }
         })
         .collect()
 }
@@ -244,10 +245,10 @@ fn beside(answer: &Path, ext: &str) -> PathBuf {
 }
 
 /// An Antigravity session's tokens so far, from <answer>.tokens that live keeps
-fn tokens(answer: Option<&Path>) -> Result<Cost, String> {
-    let file = beside(answer.ok_or("no answer file names this session")?, ".tokens");
-    let text = fs::read_to_string(&file).map_err(|_| format!("{} is not there", file.display()))?;
-    text.trim().parse().map(Cost::Tokens).map_err(|_| format!("{} holds \"{}\", not a number", file.display(), text.trim()))
+fn tokens(answer: Option<&Path>) -> Result<Cost, Error> {
+    let file = beside(answer.ok_or_else(|| Error::Unread("no answer file names this session".into()))?, ".tokens");
+    let text = fs::read_to_string(&file).map_err(|_| Error::Unread(format!("{} is not there", file.display())))?;
+    text.trim().parse().map(Cost::Tokens).map_err(|_| Error::Unread(format!("{} holds \"{}\", not a number", file.display(), text.trim())))
 }
 
 /// What a file beside the answer says, trimmed ("" when it is not there)
@@ -257,8 +258,8 @@ fn said(answer: &Path, ext: &str) -> String {
 
 /// Where the session runs and on which model: <answer>.source as the runner wrote it, the model in words (what live saw
 /// Claude start on, else the alias's version, else the id in words), the effort (the runner's, else what live saw)
-fn runs_on(answer: Option<&Path>, models: &[ModelRow]) -> Result<RunsOn, String> {
-    let unknown = |why: String| format!("source unknown: {why}");
+fn runs_on(answer: Option<&Path>, models: &[ModelRow]) -> Result<RunsOn, Error> {
+    let unknown = |why: String| Error::Unread(format!("source unknown: {why}"));
     let answer = answer.ok_or_else(|| unknown("no answer file names this session".into()))?;
     let file = beside(answer, ".source");
     let text = fs::read_to_string(&file).map_err(|_| unknown(format!("{} is not there", file.display())))?;

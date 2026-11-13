@@ -2,6 +2,7 @@
 // used all 3. It was doctors() in devboard/hooks/reader/doctors.ts. Whether a full lane is down: down() (part 13), the cheap
 // form of node's down(): what the window has read already of the runner (it stopped for a fault, ended with no word, or a stage
 // is stuck), a loop's empty tmux session.
+use crate::Error;
 use super::flight::InFlight;
 use super::holds::{By, Holds};
 use super::lanes::calm;
@@ -116,10 +117,10 @@ pub fn read(kept: &mut Kept, state: &Path, now: i64) -> (usize, Vec<Full>, Vec<(
 
 /// What `down` needs besides the lanes: the runners and the lanes' In flight as read, the holds, the process table and tmux panes
 pub struct Down<'a> {
-    pub runners: &'a [(&'static str, Result<Runner, String>)],
-    pub flights: &'a [(&'static str, Result<InFlight, String>)],
+    pub runners: &'a [(&'static str, Result<Runner, Error>)],
+    pub flights: &'a [(&'static str, Result<InFlight, Error>)],
     pub held: &'a Holds,
-    pub table: &'a Result<Vec<Proc>, String>,
+    pub table: &'a Result<Vec<Proc>, Error>,
     pub panes: &'a [(String, String)],
     pub state: &'a Path,
     pub now: Timestamp,

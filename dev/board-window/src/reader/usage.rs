@@ -58,6 +58,8 @@ pub struct Usage {
     pub day_end: Option<f64>,
     /// Your learned work day, % of the week
     pub auto_day: Option<f64>,
+    /// Your learned weekend day, % of the week
+    pub auto_weekend: Option<f64>,
     /// The share kept for you, % of the week: workdays and auto (daily) from the work days left (none while they are not known),
     /// share from its number
     pub keep: Option<f64>,
@@ -78,6 +80,7 @@ impl Default for Usage {
             pace_line: None,
             day_end: None,
             auto_day: None,
+            auto_weekend: None,
             keep: None,
             pieces: vec![],
             series: Ok(None),
@@ -226,13 +229,13 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
     let day_end = work["end"].as_f64();
     let daily = gate.mode == Mode::AutoDaily;
     let auto_day = line.as_ref().ok().and_then(|l| l.day).filter(|_| daily).or(work["day"].as_f64());
+    let auto_weekend = work["weekend"].as_f64();
     let keep = match gate.mode {
         Mode::Share => Some(gate.keep),
         Mode::Workdays | Mode::AutoDaily => {
-            let share = if daily { auto_day.unwrap_or(KEEP_DAY) } else { gate.keep_day };
-            // the work days left count from the pace line's end: none without one (not calibrated), and then no share is kept
-            let left = pace.and_then(|(_, to)| clock::workdays_left(now.timestamp().as_millisecond(), to * 1000, day_end.unwrap_or(DAY_END), tz));
-            left.map(|days| (share * days as f64).min(100.0))
+            let (day, weekend) = if daily { (auto_day.unwrap_or(KEEP_DAY), Some(auto_weekend.unwrap_or(KEEP_DAY))) } else { (gate.keep_day, None) };
+            // the days left count from the pace line's end: none without one (not calibrated), and then no share is kept
+            pace.and_then(|(_, to)| clock::kept_left(now.timestamp().as_millisecond(), to * 1000, day_end.unwrap_or(DAY_END), day, weekend, tz))
         }
         _ => None,
     };
@@ -245,6 +248,7 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
         pace_line: pace.map(|(from, to)| PaceLine { from: written(from, tz), to: written(to, tz), now: written(now.timestamp().as_second(), tz) }),
         day_end,
         auto_day,
+        auto_weekend,
         keep,
         pieces: pace.filter(|_| daily).map_or(vec![], |line| pieces(kept, tools, line)),
         series: series::read(kept, tools),

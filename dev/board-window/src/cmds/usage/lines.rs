@@ -1,9 +1,10 @@
 // The builds' own line and its gate (twin of usage/budget.ts and the lines of usage/curve.ts): the budget's line, the
 // rate's and auto (daily)'s line of a day, auto's curve, where a line reaches a use, and what the gate does with them.
 // Moments are ms, a span of seconds is a float (usage.ts counts µs). The pause line itself is crate::curve's.
+use super::workday::Workday;
 use super::HOUR;
 use crate::clock;
-use crate::curve::{free_ms, softmax};
+use crate::curve::{free_ms, softmax, DAY_END};
 use crate::reader::gaterule::{Gate, Mode};
 use jiff::tz::TimeZone;
 
@@ -59,13 +60,17 @@ pub fn calendar(at0: i64, reset: i64, at: i64) -> f64 {
 }
 
 /// The share of the week kept for your own work, %: workdays `keep_day` a work day left (at most 100), auto (daily) the
-/// learned work day `day` the same way (`keep_day` before there is one), share `keep`, auto none. `end`: your usual end of day
-pub fn kept(g: &Gate, mode: Mode, now: i64, reset: i64, day: Option<f64>, end: f64, tz: &TimeZone) -> f64 {
-    let left = || clock::workdays_left(now, reset, end, tz).unwrap_or(0) as f64;
+/// learned work day and weekend day the same way (`keep_day` before they are learned), share `keep`, auto none. `work`: your
+/// learned days and usual end of day (none: not learned, 18:00)
+pub fn kept(g: &Gate, mode: Mode, now: i64, reset: i64, work: Option<Workday>, tz: &TimeZone) -> f64 {
+    let end = work.map_or(DAY_END, |k| k.end);
     match mode {
         Mode::Auto => 0.0,
-        Mode::AutoDaily => (day.unwrap_or(Gate::default().keep_day) * left()).min(100.0),
-        Mode::Workdays => (g.keep_day * left()).min(100.0),
+        Mode::AutoDaily => {
+            let (day, weekend) = work.map_or((g.keep_day, g.keep_day), |k| (k.day, k.weekend));
+            clock::kept_left(now, reset, end, day, Some(weekend), tz).unwrap_or(0.0)
+        }
+        Mode::Workdays => clock::kept_left(now, reset, end, g.keep_day, None, tz).unwrap_or(0.0),
         _ => g.keep,
     }
 }
@@ -102,18 +107,18 @@ pub fn rate_line(rate: f64, rate_start: f64, start: i64) -> Line {
 }
 
 /// Auto (daily)'s line for the day that holds `at`: from the builds' use at the day's start, up by what the week has left
-/// then (`week_walk`) less the share kept for you (`day` × the work days left), spread evenly to the reset
-pub fn auto_line(g: &Gate, day: Option<f64>, walk: &Walk, week_walk: &Walk, at: i64, reset: i64, end: f64, tz: &TimeZone) -> Line {
+/// then (`week_walk`) less the share kept for you (`work`'s days left), spread evenly to the reset
+pub fn auto_line(g: &Gate, work: Option<Workday>, walk: &Walk, week_walk: &Walk, at: i64, reset: i64, tz: &TimeZone) -> Line {
     let day0 = day_start(at, reset, tz);
-    let room = (100.0 - own_at(week_walk, day0) - kept(g, Mode::AutoDaily, day0, reset, day, end, tz)).max(0.0);
+    let room = (100.0 - own_at(week_walk, day0) - kept(g, Mode::AutoDaily, day0, reset, work, tz)).max(0.0);
     let left = secs(reset - day0); // not over after the reset (a reading kept a few minutes past it)
     Line { at0: day0, y0: own_at(walk, day0), per_sec: if left > 0.0 { room / left } else { 0.0 }, end: Some(next_day(day0, reset, tz)) }
 }
 
 /// A function from a moment to the builds' line there: the budget's or the rate's one line, auto's curve, or auto
-/// (daily)'s line of that moment's day (`week_walk` the week's course, `day` the learned work day, `end` your usual end of day)
+/// (daily)'s line of that moment's day (`week_walk` the week's course, `work` the learned days and end of day)
 #[allow(clippy::too_many_arguments)]
-pub fn line_maker<'a>(mode: Mode, g: &'a Gate, walk: &'a Walk, start: i64, reset: i64, week_walk: &'a Walk, day: Option<f64>, end: f64, tz: &'a TimeZone) -> LineFor<'a> {
+pub fn line_maker<'a>(mode: Mode, g: &'a Gate, walk: &'a Walk, start: i64, reset: i64, week_walk: &'a Walk, work: Option<Workday>, tz: &'a TimeZone) -> LineFor<'a> {
     match mode {
         Mode::Rate => {
             let line = rate_line(g.rate, g.rate_start, start);
@@ -124,7 +129,7 @@ pub fn line_maker<'a>(mode: Mode, g: &'a Gate, walk: &'a Walk, start: i64, reset
             let curve = Curve { at0: start, reset, per_sec: g.start / DAY_SECS, under: g.under, corner: g.corner, free };
             Box::new(move |_| Track::Curve(curve))
         }
-        Mode::AutoDaily => Box::new(move |at| Track::Line(auto_line(g, day, walk, week_walk, at, reset, end, tz))),
+        Mode::AutoDaily => Box::new(move |at| Track::Line(auto_line(g, work, walk, week_walk, at, reset, tz))),
         _ => {
             let line = budget_line(g.budget, start, reset);
             Box::new(move |_| Track::Line(line))

@@ -214,7 +214,8 @@ parks and the queue goes on. A release waits for the full suite.
   stayed green and every runner stopped): a session that ends on the login's words is a wait, never a failure; a probe
   finds when it works.
 - Pushes wait for GitHub (VPN off, outage) instead of stopping; a release commit on main is replayed over
-  (`board-window/src/cmds/mergedrivers.rs`). Only a replay that cannot stops the runner.
+  (`board-window/src/cmds/mergedrivers.rs`), then held to cargo fmt and clippy when Rust moved (`ship/push.rs`); one that
+  fails goes to a fix session. Only a replay that cannot stops the runner.
 - Settles by itself (2026-10-04, the maintainer: "I want to be sure that work is done, and problems are resolved ...
   when I clear the session and go to sleep"): shipping never runs the full suite; a failed check part reruns once alone,
   and a pass is a flake, named in `flaky.log`. Flaky tests (DECISIONS "A flaky test is a bug") become S · bug items.

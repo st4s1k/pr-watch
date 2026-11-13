@@ -100,6 +100,45 @@ fn main_moves_while_the_push_waits_replayed_again_then_pushed() {
     assert_eq!(w.said[1..], ["  item replayed over main: item'", "  pushed item' to main"]);
 }
 
+/// A kit where main moved (the push replays first), and `files` changed in it
+fn moved(files: &[&str]) -> Kit {
+    let mut w = kit();
+    w.ancestors = vec![false];
+    w.changed = files.iter().map(|f| f.to_string()).collect();
+    w
+}
+
+#[test]
+fn main_moved_with_rust_and_the_replay_fails_clippy_nothing_pushed_and_said() {
+    let mut w = moved(&["crates/prw/src/help.rs"]);
+    w.cargos = vec![vec!["clippy".into()]];
+    assert_eq!(push_and_note(&mut w, "", "item", None), None);
+    assert_eq!(w.steps, ["hold", "fetch", "replay item", "cargo free item'", "let go"]);
+    assert_eq!(w.said.last().unwrap(), "  item' fails cargo: clippy");
+}
+
+#[test]
+fn main_moved_with_rust_and_clippy_passes_pushed() {
+    let mut w = moved(&["Cargo.lock"]);
+    assert_eq!(push_only(&mut w, "item").as_deref(), Some("item'"));
+    assert_eq!(w.steps, ["fetch", "replay item", "cargo free item'", "push item'", "shipped item'"]);
+}
+
+#[test]
+fn main_moved_with_only_docs_pushed_and_cargo_never_called() {
+    let mut w = moved(&["docs/a.md", "dev/board-window/src/x.rs"]);
+    assert_eq!(push_only(&mut w, "item").as_deref(), Some("item'"));
+    assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
+}
+
+#[test]
+fn main_did_not_move_pushed_and_cargo_never_called() {
+    let mut w = kit();
+    w.changed = vec!["crates/prw/src/help.rs".into()];
+    assert_eq!(push_only(&mut w, "item").as_deref(), Some("item"));
+    assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
+}
+
 #[test]
 fn a_wrong_call_is_2() {
     let tools = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("push-wrong-{}", std::process::id()));

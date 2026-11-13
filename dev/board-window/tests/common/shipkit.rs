@@ -222,6 +222,13 @@ impl World for Kit {
         self.step(format!("replay {sha}"));
         if self.replays.is_empty() { format!("{sha}'") } else { self.replays.remove(0) }
     }
+    fn changed_in(&mut self, _range: &str) -> Vec<String> {
+        self.changed.clone()
+    }
+    fn free_cargo(&mut self, sha: &str) -> (Vec<String>, String) {
+        self.step(format!("cargo free {sha}"));
+        (if self.cargos.is_empty() { vec![] } else { self.cargos.remove(0) }, "/t/sessions/cargo.log".into())
+    }
     fn push(&mut self, sha: &str) -> bool {
         self.step(format!("push {sha}"));
         if self.pushes.is_empty() { true } else { self.pushes.remove(0) }

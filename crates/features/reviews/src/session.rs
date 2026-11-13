@@ -18,8 +18,8 @@ use crate::{endpass, level, lock, lockqa, runs, standing};
 
 type Said = Result<String, Failure>;
 
-fn gh(result: Result<String, String>) -> Said {
-    result.map_err(refused)
+fn gh(result: Result<String, prw_core::Error>) -> Said {
+    result.map_err(|e| refused(e.to_string()))
 }
 
 /// The session this call runs in.
@@ -34,7 +34,7 @@ fn reviewable(state_dir: &StateDir, repo: &Repo, pr: &PrKey, full: bool) -> Resu
     let key = pr.to_string();
     let facts = Github::find()
         .and_then(|github| github.pr(repo, pr.number()).facts())
-        .map_err(refused)?;
+        .map_err(|e| refused(e.to_string()))?;
     if !facts.open {
         return Err(refused(format!("{key} is not open")));
     }
@@ -211,7 +211,7 @@ pub fn threads(repo: &Repo, pr: &PrKey) -> Said {
 fn gh_threads(repo: &Repo, pr: &PrKey) -> Result<Vec<Thread>, Failure> {
     Github::find()
         .and_then(|github| github.pr(repo, pr.number()).threads())
-        .map_err(refused)
+        .map_err(|e| refused(e.to_string()))
 }
 
 pub fn resolve(repo: &Repo, thread: &str) -> Said {
@@ -252,7 +252,7 @@ pub fn post(ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str, file: &str) -
                 .review("COMMENT", &claim.head, body, &inline)
                 .landed()
         })
-        .map_err(refused)?;
+        .map_err(|e| refused(e.to_string()))?;
     // a finding written in the review body, with no inline comment, is one finding too
     let findings = if inline.is_empty() && !body.trim().is_empty() {
         1

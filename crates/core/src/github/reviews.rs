@@ -24,11 +24,6 @@ pub enum Standing {
     Gone,
 }
 
-/// A refusal that says the review is not there (404).
-pub(super) fn says_gone(line: &str) -> bool {
-    line.contains("404") || line.contains("Not Found")
-}
-
 /// A refusal that says the review is dismissed already: what was asked is done.
 pub(super) const ALREADY: &str = "dismissed pull request review";
 

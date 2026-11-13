@@ -76,10 +76,10 @@ fn login(value: &Value) -> String {
 /// 400 lines of the diff (the cut names the word for the rest), each comment, review and thread, and the checks failing on it; open or merged.
 pub fn pr(state_dir: &StateDir, name: &str, n: &str) -> Result<String, Failure> {
     let (repo, n) = (repo(state_dir, name)?, number(n)?);
-    let github = Github::find().map_err(usage)?;
+    let github = Github::find().map_err(|e| usage(e.to_string()))?;
     let on = github.pr(&repo, n);
     let fields = "title,state,author,headRefName,baseRefName,body,files,comments,reviews,statusCheckRollup,url";
-    let pr = on.view(fields).map_err(usage)?;
+    let pr = on.view(fields).map_err(|e| usage(e.to_string()))?;
     let mut out = format!(
         "{} #{n} · {}\nstate: {} · author: {} · branch: {} → {}\n\n{}\n",
         name,
@@ -203,7 +203,7 @@ pub fn pr_diff(state_dir: &StateDir, name: &str, n: &str, from: &str) -> Result<
         .ok_or_else(|| usage(format!("{from:?} is not a line number")))?;
     let diff = Github::find()
         .and_then(|github| github.pr(&repo, n).diff())
-        .map_err(usage)?;
+        .map_err(|e| usage(e.to_string()))?;
     let lines = diff.lines().count();
     if from > lines {
         return Err(usage(format!("the diff has {lines} lines")));
@@ -253,10 +253,10 @@ pub fn prs(state_dir: &StateDir, which: &str) -> Result<String, Failure> {
     } else {
         vec![repo(state_dir, which)?]
     };
-    let github = Github::find().map_err(usage)?;
+    let github = Github::find().map_err(|e| usage(e.to_string()))?;
     let mut out = String::new();
     for one in repos {
-        for pr in github.open_prs(&one).map_err(usage)? {
+        for pr in github.open_prs(&one).map_err(|e| usage(e.to_string()))? {
             out.push_str(&format!(
                 "{} #{} · {} · {} · {}\n",
                 one.name,

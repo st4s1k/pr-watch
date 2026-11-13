@@ -5,6 +5,7 @@ use prw_core::clock;
 use prw_core::github::Github;
 use prw_core::keep::Reply;
 use prw_core::settings::Repo;
+use prw_core::Error;
 use prw_pr::conversation;
 use prw_pr::picture::Thread;
 use serde_json::Value;
@@ -20,8 +21,8 @@ type Said = Vec<(String, i64, bool)>;
 fn ask(github: &Github, repo: &Repo, args: &[&str]) -> Result<Value, String> {
     match github.read(repo, args) {
         Ok(out) => serde_json::from_str(&out).map_err(|why| format!("no JSON: {why}")),
-        Err(why) if why.contains("Could not resolve to a node") => Ok(Value::Null),
-        Err(why) => Err(why),
+        Err(Error::NoNode(_)) => Ok(Value::Null),
+        Err(why) => Err(why.to_string()),
     }
 }
 

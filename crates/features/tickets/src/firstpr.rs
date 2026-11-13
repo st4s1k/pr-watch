@@ -137,20 +137,25 @@ fn create(
     title: &str,
     body: &Path,
 ) -> Result<String, String> {
-    let wrote = Github::find()?.create_pr(watched, branches.0, branches.1, title, body);
+    let wrote = Github::find()
+        .map_err(|e| e.to_string())?
+        .create_pr(watched, branches.0, branches.1, title, body);
     let again = matches!(wrote, Wrote::Unsure(_) | Wrote::Unreached(_));
     wrote.landed().map_err(|why| {
         if again {
             format!("{why}: say the word again")
         } else {
-            why
+            why.to_string()
         }
     })
 }
 
 /// The address of the open PR on `branch` that GitHub has, when the check has not shown it yet.
 fn listed(watched: &settings::Repo, branch: &str) -> Result<Option<String>, String> {
-    Github::find()?.open_pr_on(watched, branch)
+    Github::find()
+        .map_err(|e| e.to_string())?
+        .open_pr_on(watched, branch)
+        .map_err(|e| e.to_string())
 }
 
 /// The first PR of `key` (a ticket, or a part `<KEY>@<repo>`), opened: its address. Where the PR is open already it

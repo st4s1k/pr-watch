@@ -111,7 +111,7 @@ impl Repos {
         let github = if repos.is_empty() {
             None
         } else {
-            Some(Github::find().map_err(usage)?)
+            Some(Github::find().map_err(|e| usage(e.to_string()))?)
         };
         let open = pictures::open_keys(ctx)?;
         let known: Vec<Vec<u64>> = repos.iter().map(|repo| numbers_of(&open, repo)).collect();

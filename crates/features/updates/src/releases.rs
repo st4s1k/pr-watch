@@ -16,7 +16,9 @@ pub struct Release {
 }
 
 fn api(host: &str, path: &str) -> Result<Value, String> {
-    let out = Github::find()?.read_on(host, &["api", path])?;
+    let out = Github::find()
+        .and_then(|github| github.read_on(host, &["api", path]))
+        .map_err(|e| e.to_string())?;
     serde_json::from_str(&out).map_err(|why| format!("the release list is not JSON: {why}"))
 }
 

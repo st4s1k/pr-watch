@@ -9,9 +9,10 @@ use serde_json::Value;
 
 use crate::gh::{Failed, Gh};
 use crate::settings::Repo;
+use crate::Error;
 
-use account::brief;
-use reviews::says_gone;
+use crate::error::says_gone;
+use account::{brief, brief_error};
 use threads::RESOLVE;
 
 mod account;
@@ -48,7 +49,7 @@ pub struct Github {
 
 impl Github {
     /// Finds `gh`: on PATH, else where Homebrew and the installers put it.
-    pub fn find() -> Result<Github, String> {
+    pub fn find() -> Result<Github, Error> {
         Ok(Github { gh: Gh::find()? })
     }
 
@@ -62,13 +63,13 @@ impl Github {
     }
 
     /// `gh <args>` on the repo's host: its stdout, or why not.
-    pub fn read(&self, repo: &Repo, args: &[&str]) -> Result<String, String> {
+    pub fn read(&self, repo: &Repo, args: &[&str]) -> Result<String, Error> {
         self.read_on(&repo.host, args)
     }
 
     /// `gh <args>` on `host` (github.com when empty): its stdout, or why not.
-    pub fn read_on(&self, host: &str, args: &[&str]) -> Result<String, String> {
-        self.run(host, args, "").map_err(|failed| said(&failed))
+    pub fn read_on(&self, host: &str, args: &[&str]) -> Result<String, Error> {
+        self.run(host, args, "").map_err(Error::from_gh)
     }
 
     /// `gh <args>` on `host`, killed after `limit`: its stdout, or how it failed. A read that keeps its own clock (the
@@ -108,7 +109,7 @@ impl Github {
     }
 
     /// A GraphQL query on the repo that takes `$owner`, `$name` and `$number` (the PR's): the answer as text.
-    fn graphql(&self, repo: &Repo, query: &str, number: u64) -> Result<String, String> {
+    fn graphql(&self, repo: &Repo, query: &str, number: u64) -> Result<String, Error> {
         let (owner, name) = repo.repo.split_once('/').unwrap_or_default();
         self.read(
             repo,
@@ -143,7 +144,7 @@ impl Github {
         repo: &Repo,
         branch: &str,
         default: &str,
-    ) -> Result<Option<(u64, String)>, String> {
+    ) -> Result<Option<(u64, String)>, Error> {
         let fields = "number,state,author,headRefOid,baseRefName,isCrossRepository";
         let listed = self.read(
             repo,
@@ -152,7 +153,7 @@ impl Github {
                 "10", "--json", fields,
             ],
         )?;
-        let listed: Value = serde_json::from_str(&listed).map_err(|why| why.to_string())?;
+        let listed: Value = serde_json::from_str(&listed)?;
         let own: Vec<&Value> = listed
             .as_array()
             .into_iter()
@@ -205,7 +206,7 @@ impl Github {
 
     /// The PRs a search finds, one line each: `<repository_url>\t<date>`, `date` being the field to give (`created_at`
     /// or `updated_at`).
-    pub fn searched(&self, host: &str, query: &str, date: &str) -> Result<String, String> {
+    pub fn searched(&self, host: &str, query: &str, date: &str) -> Result<String, Error> {
         self.read_on(
             host,
             &[
@@ -222,11 +223,11 @@ impl Github {
                 &format!(".items[] | [.repository_url, .{date}] | @tsv"),
             ],
         )
-        .map_err(brief)
+        .map_err(brief_error)
     }
 
     /// Every repo you can see on `host`, archived ones left out, one line each: `<owner/repo>\t<true if private>`.
-    pub fn visible(&self, host: &str) -> Result<String, String> {
+    pub fn visible(&self, host: &str) -> Result<String, Error> {
         self.read_on(
             host,
             &[
@@ -237,7 +238,7 @@ impl Github {
                 r#".[] | select(.archived | not) | [.full_name, (.private | tostring)] | @tsv"#,
             ],
         )
-        .map_err(brief)
+        .map_err(brief_error)
     }
 
     /// Whether `gh` is signed in on `host`.
@@ -252,7 +253,7 @@ impl Github {
     }
 
     /// One page of branches: GraphQL's answer for `query` with its `extra` variables after the owner and the name.
-    fn refs(&self, repo: &Repo, query: &str, extra: &[(&str, &str)]) -> Result<Value, String> {
+    fn refs(&self, repo: &Repo, query: &str, extra: &[(&str, &str)]) -> Result<Value, Error> {
         let (owner, name) = repo.repo.split_once('/').unwrap_or(("", &repo.repo));
         let mut fields = vec![
             format!("query={query}"),
@@ -265,18 +266,20 @@ impl Github {
             args.extend(["-f", field]);
         }
         let out = self.read(repo, &args)?;
-        let page: Value = serde_json::from_str(&out)
-            .map_err(|why| format!("GitHub's answer for {} is no JSON: {why}", repo.name))?;
+        let page: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
+            what: format!("GitHub's answer for {} is no JSON", repo.name),
+            why,
+        })?;
         Ok(page["data"]["repository"]["refs"].clone())
     }
 
     /// The names of the branches that GitHub's search finds for `key` (the first 100).
-    pub fn branches_named(&self, repo: &Repo, key: &str) -> Result<Vec<String>, String> {
+    pub fn branches_named(&self, repo: &Repo, key: &str) -> Result<Vec<String>, Error> {
         Ok(names(&self.refs(repo, NAMED, &[("key", key)])?))
     }
 
     /// Every branch name of the repo, `PAGES` pages at most.
-    pub fn branches(&self, repo: &Repo) -> Result<Vec<String>, String> {
+    pub fn branches(&self, repo: &Repo) -> Result<Vec<String>, Error> {
         let mut found = Vec::new();
         let mut after = String::new();
         for _ in 0..PAGES {
@@ -297,7 +300,7 @@ impl Github {
     }
 
     /// The open PRs on `branch`: based on it or opened from it, by number.
-    pub fn open_prs_on(&self, repo: &Repo, branch: &str) -> Result<Vec<String>, String> {
+    pub fn open_prs_on(&self, repo: &Repo, branch: &str) -> Result<Vec<String>, Error> {
         let owner = repo.repo.split('/').next().unwrap_or_default();
         let quoted = encode(branch, false);
         let mut found = Vec::new();
@@ -364,7 +367,7 @@ impl Github {
         tag: &str,
         name: &str,
         folder: &Path,
-    ) -> Result<(), String> {
+    ) -> Result<(), Error> {
         let args: Vec<String> = [
             "release",
             "download",
@@ -381,7 +384,7 @@ impl Github {
         .to_vec();
         self.read_within(host, &args, DOWNLOAD)
             .map(drop)
-            .map_err(|failed| said(&failed))
+            .map_err(Error::from_gh)
     }
 
     /// `repo` cloned into `target` with no checkout (a worktree is made from it later).
@@ -432,7 +435,7 @@ impl Github {
     }
 
     /// The open PRs of a repo (the first 100): number, title, author and branch, as GitHub's list gives them.
-    pub fn open_prs(&self, repo: &Repo) -> Result<Vec<Value>, String> {
+    pub fn open_prs(&self, repo: &Repo) -> Result<Vec<Value>, Error> {
         let out = self.read(
             repo,
             &[
@@ -452,7 +455,7 @@ impl Github {
     }
 
     /// The URL of the open PR on `branch`, when GitHub has one.
-    pub fn open_pr_on(&self, repo: &Repo, branch: &str) -> Result<Option<String>, String> {
+    pub fn open_pr_on(&self, repo: &Repo, branch: &str) -> Result<Option<String>, Error> {
         let out = self.read(
             repo,
             &[
@@ -474,7 +477,7 @@ impl Github {
     }
 
     /// True when `gh search code` finds `name` in the repo's code.
-    pub fn code_holds(&self, repo: &Repo, name: &str) -> Result<bool, String> {
+    pub fn code_holds(&self, repo: &Repo, name: &str) -> Result<bool, Error> {
         let out = self.read(
             repo,
             &[
@@ -486,7 +489,7 @@ impl Github {
     }
 
     /// The Actions runs at `head` that failed: their ids.
-    pub fn failed_runs(&self, repo: &Repo, head: &str) -> Result<Vec<String>, String> {
+    pub fn failed_runs(&self, repo: &Repo, head: &str) -> Result<Vec<String>, Error> {
         let out = self.read(
             repo,
             &[

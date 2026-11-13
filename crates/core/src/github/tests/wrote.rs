@@ -35,7 +35,37 @@ fn githubs_no_is_a_refusal() {
 
 #[test]
 fn only_done_and_already_are_landed() {
-    assert_eq!(Wrote::Done("7".into()).landed(), Ok("7".into()));
-    assert_eq!(Wrote::Already.landed(), Ok(String::new()));
-    assert_eq!(said("HTTP 422").landed(), Err("HTTP 422".into()));
+    assert_eq!(Wrote::Done("7".into()).landed().unwrap(), "7");
+    assert_eq!(Wrote::Already.landed().unwrap(), "");
+    assert_eq!(
+        said("HTTP 422").landed().unwrap_err().to_string(),
+        "HTTP 422"
+    );
+}
+
+#[test]
+fn a_time_out_has_one_set_of_words() {
+    assert_eq!(
+        super::said(&Failed::TimedOut),
+        crate::Error::GhTimedOut.to_string()
+    );
+}
+
+#[test]
+fn a_failed_write_is_sorted_as_a_failed_read_is() {
+    use crate::Error;
+    let landed = |failed| classify(failed).landed().unwrap_err();
+    assert!(matches!(landed(Failed::TimedOut), Error::GhTimedOut));
+    assert!(matches!(
+        landed(Failed::Said("HTTP 404: Not Found".into())),
+        Error::Gone(_)
+    ));
+    assert!(matches!(
+        landed(Failed::Said("Could not resolve to a node".into())),
+        Error::NoNode(_)
+    ));
+    assert!(matches!(
+        landed(Failed::Said("HTTP 422".into())),
+        Error::Gh(_)
+    ));
 }

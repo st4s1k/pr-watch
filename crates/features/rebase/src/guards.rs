@@ -72,8 +72,11 @@ pub fn before(
     if let Some(text) = prw_push::local::problem(git, repo, (folder, branch, head)) {
         return Ok(Some(Skip::new("local", text)));
     }
-    let github = Github::find()?;
-    let people = github.pr(repo, pr.number()).commits()?;
+    let github = Github::find().map_err(|e| e.to_string())?;
+    let people = github
+        .pr(repo, pr.number())
+        .commits()
+        .map_err(|e| e.to_string())?;
     let others = foreign(&people, &repo.me);
     Ok((!others.is_empty()).then(|| {
         let names: Vec<&str> = others.iter().take(3).map(String::as_str).collect();

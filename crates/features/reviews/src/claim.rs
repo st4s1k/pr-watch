@@ -195,12 +195,21 @@ pub struct Triage {
 impl Triage {
     /// This is the newest triage: the one before it goes, a note deleted and a review hidden.
     pub fn replace(&self, old: Option<Triage>, repo: &Repo, pr: &PrKey) -> Result<(), String> {
-        let github = Github::find()?;
+        let github = Github::find().map_err(|e| e.to_string())?;
         match old.filter(|old| old.id != self.id) {
-            Some(old) if old.review => github.pr(repo, pr.number()).hide_review(&old.id),
-            Some(old) => github.delete_comment(repo, &old.id).landed().map(drop),
-            None => Ok(()),
+            Some(old) if old.review => github
+                .pr(repo, pr.number())
+                .hide_review(&old.id)
+                .map_err(|e| e.to_string())?,
+            Some(old) => drop(
+                github
+                    .delete_comment(repo, &old.id)
+                    .landed()
+                    .map_err(|e| e.to_string())?,
+            ),
+            None => {}
         }
+        Ok(())
     }
 }
 

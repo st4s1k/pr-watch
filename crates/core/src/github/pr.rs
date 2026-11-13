@@ -2,11 +2,12 @@
 
 use serde_json::{json, Value};
 
-use super::reviews::{says_gone, ALREADY, NODES};
+use super::reviews::{ALREADY, NODES};
 use super::threads::{thread, THREADS};
 use super::{Edit, Facts, Github, Inline, PrState, Standing, Thread, Why, Wrote, REPLY};
 use crate::footer;
 use crate::settings::Repo;
+use crate::Error;
 
 /// One PR on GitHub: its repo and number are held, so a method asks only for what is new.
 pub struct GithubPr<'a> {
@@ -50,13 +51,12 @@ impl GithubPr<'_> {
 
     /// The commits of the PR (the first 100) as (GitHub login, author email) each: who made them. A commit GitHub
     /// cannot tie to an account has no login.
-    pub fn commits(&self) -> Result<Vec<(String, String)>, String> {
+    pub fn commits(&self) -> Result<Vec<(String, String)>, Error> {
         let path = format!(
             "repos/{}/pulls/{}/commits?per_page=100",
             self.repo.repo, self.number
         );
-        let listed: Value = serde_json::from_str(&self.github.read(self.repo, &["api", &path])?)
-            .map_err(|why| why.to_string())?;
+        let listed: Value = serde_json::from_str(&self.github.read(self.repo, &["api", &path])?)?;
         let text = |commit: &Value, at: &[&str]| {
             at.iter()
                 .fold(commit, |here, name| &here[*name])
@@ -178,10 +178,12 @@ impl GithubPr<'_> {
     }
 
     /// The PR merged: fold away every note of PR Watch's kinds on it (one read of its comments).
-    pub fn fold_notes_after_merge(&self) -> Result<(), String> {
+    pub fn fold_notes_after_merge(&self) -> Result<(), Error> {
         let out = self.github.graphql(self.repo, COMMENTS, self.number)?;
-        let data: Value =
-            serde_json::from_str(&out).map_err(|why| format!("GitHub's comments: {why}"))?;
+        let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
+            what: "GitHub's comments".into(),
+            why,
+        })?;
         let nodes = data["data"]["repository"]["pullRequest"]["comments"]["nodes"].as_array();
         self.fold(outdated(
             nodes.map_or(&[], Vec::as_slice),
@@ -192,10 +194,12 @@ impl GithubPr<'_> {
 
     /// A pass started and its own lock (`lock`) is up: fold our earlier locks and change requests on the PR away. One
     /// read of its reviews; a fold GitHub refuses is an Err for the caller to log, and the pass goes on.
-    pub fn fold_old_reviews(&self, lock: &str) -> Result<(), String> {
+    pub fn fold_old_reviews(&self, lock: &str) -> Result<(), Error> {
         let out = self.github.graphql(self.repo, REVIEWS, self.number)?;
-        let data: Value =
-            serde_json::from_str(&out).map_err(|why| format!("GitHub's reviews: {why}"))?;
+        let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
+            what: "GitHub's reviews".into(),
+            why,
+        })?;
         let nodes = data["data"]["repository"]["pullRequest"]["reviews"]["nodes"].as_array();
         self.fold(old_reviews(
             nodes.map_or(&[], Vec::as_slice),
@@ -205,7 +209,7 @@ impl GithubPr<'_> {
     }
 
     /// Fold each of these nodes away as outdated, stopping at the first GitHub refuses.
-    fn fold(&self, ids: Vec<String>) -> Result<(), String> {
+    fn fold(&self, ids: Vec<String>) -> Result<(), Error> {
         for id in ids {
             self.github.minimize(self.repo, &id).landed()?;
         }
@@ -264,7 +268,7 @@ impl GithubPr<'_> {
         format!("repos/{}/pulls/{}/reviews", self.repo.repo, self.number)
     }
 
-    pub fn facts(&self) -> Result<Facts, String> {
+    pub fn facts(&self) -> Result<Facts, Error> {
         let path = format!("repos/{}/pulls/{}", self.repo.repo, self.number);
         let jq = "[.state,.head.sha,.user.login,.base.ref]|@tsv";
         let out = self.github.read(self.repo, &["api", &path, "--jq", jq])?;
@@ -315,7 +319,7 @@ impl GithubPr<'_> {
     }
 
     /// The review as GitHub shows it: active, dismissed (by anyone) or gone.
-    pub fn standing(&self, id: &str) -> Result<Standing, String> {
+    pub fn standing(&self, id: &str) -> Result<Standing, Error> {
         let path = format!("{}/{id}", self.reviews_path());
         match self
             .github
@@ -323,8 +327,8 @@ impl GithubPr<'_> {
         {
             Ok(state) if state.trim() == "DISMISSED" => Ok(Standing::Dismissed),
             Ok(_) => Ok(Standing::Active),
-            Err(line) if says_gone(&line) => Ok(Standing::Gone),
-            Err(line) => Err(line),
+            Err(Error::Gone(_)) => Ok(Standing::Gone),
+            Err(other) => Err(other),
         }
     }
 
@@ -361,22 +365,27 @@ impl GithubPr<'_> {
     }
 
     /// Every review of the PR as the REST list gives it (the first 100).
-    pub fn reviews(&self) -> Result<Vec<Value>, String> {
+    pub fn reviews(&self) -> Result<Vec<Value>, Error> {
         let path = format!("{}?per_page=100", self.reviews_path());
         let out = self.github.read(self.repo, &["api", &path])?;
-        serde_json::from_str(&out).map_err(|why| format!("GitHub's reviews: {why}"))
+        serde_json::from_str(&out).map_err(|why| Error::Garbled {
+            what: "GitHub's reviews".into(),
+            why,
+        })
     }
 
     /// The last 100 reviews and comments of the PR as GraphQL gives them: `{"reviews": {"nodes"}, "comments": {"nodes"}}`.
-    pub fn nodes(&self) -> Result<Value, String> {
+    pub fn nodes(&self) -> Result<Value, Error> {
         let out = self.github.graphql(self.repo, NODES, self.number)?;
-        let data: Value =
-            serde_json::from_str(&out).map_err(|why| format!("GitHub's reviews: {why}"))?;
+        let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
+            what: "GitHub's reviews".into(),
+            why,
+        })?;
         Ok(data["data"]["repository"]["pullRequest"].clone())
     }
 
     /// Fold a review of ours away (GitHub's "outdated" fold), by its REST id.
-    pub fn hide_review(&self, id: &str) -> Result<(), String> {
+    pub fn hide_review(&self, id: &str) -> Result<(), Error> {
         let path = format!("{}/{id}", self.reviews_path());
         let node = self
             .github
@@ -389,7 +398,7 @@ impl GithubPr<'_> {
 
     /// How the head `to` stands to the head `from`, GitHub's word for it: "ahead" (only commits added), "identical",
     /// "diverged" (a rebase or a rewrite) or "behind".
-    pub fn compare(&self, from: &str, to: &str) -> Result<String, String> {
+    pub fn compare(&self, from: &str, to: &str) -> Result<String, Error> {
         let path = format!("repos/{}/compare/{from}...{to}?per_page=1", self.repo.repo);
         self.github
             .read(self.repo, &["api", &path, "--jq", ".status"])
@@ -402,16 +411,18 @@ impl GithubPr<'_> {
             .map_or(PrState::Unknown, |pr| PrState::parse(&pr))
     }
 
-    pub fn threads(&self) -> Result<Vec<Thread>, String> {
+    pub fn threads(&self) -> Result<Vec<Thread>, Error> {
         let out = self.github.graphql(self.repo, THREADS, self.number)?;
-        let data: Value =
-            serde_json::from_str(&out).map_err(|why| format!("GitHub's threads: {why}"))?;
+        let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
+            what: "GitHub's threads".into(),
+            why,
+        })?;
         let nodes = data["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"].as_array();
         Ok(nodes.into_iter().flatten().map(thread).collect())
     }
 
     /// `gh pr view --json <fields>`, parsed.
-    pub fn view(&self, fields: &str) -> Result<Value, String> {
+    pub fn view(&self, fields: &str) -> Result<Value, Error> {
         let number = self.number.to_string();
         let out = self.github.read(
             self.repo,
@@ -425,11 +436,11 @@ impl GithubPr<'_> {
                 fields,
             ],
         )?;
-        serde_json::from_str(&out).map_err(|_| "GitHub's answer is not JSON".to_string())
+        serde_json::from_str(&out).map_err(|_| Error::NotJson)
     }
 
     /// The PR's whole diff.
-    pub fn diff(&self) -> Result<String, String> {
+    pub fn diff(&self) -> Result<String, Error> {
         let number = self.number.to_string();
         self.github.read(
             self.repo,
@@ -438,14 +449,14 @@ impl GithubPr<'_> {
     }
 
     /// The inline comments of the PR's review threads, as GitHub's list gives them.
-    pub fn line_comments(&self) -> Result<Vec<Value>, String> {
+    pub fn line_comments(&self) -> Result<Vec<Value>, Error> {
         let path = format!("repos/{}/pulls/{}/comments", self.repo.repo, self.number);
         let out = self.github.read(self.repo, &["api", &path])?;
-        serde_json::from_str(&out).map_err(|_| "GitHub's answer is not JSON".to_string())
+        serde_json::from_str(&out).map_err(|_| Error::NotJson)
     }
 
     /// The name of each file the PR changes.
-    pub fn files(&self) -> Result<Vec<String>, String> {
+    pub fn files(&self) -> Result<Vec<String>, Error> {
         let path = format!("repos/{}/pulls/{}/files", self.repo.repo, self.number);
         let out = self
             .github

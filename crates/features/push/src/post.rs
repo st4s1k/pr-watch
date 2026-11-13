@@ -19,7 +19,7 @@ pub fn comment(pr: &GithubPr, body: &str, again: bool) -> Result<(), String> {
     } else {
         pr.comment_open(body)
     };
-    wrote.landed().map(drop)
+    wrote.landed().map(drop).map_err(|e| e.to_string())
 }
 
 /// What became of one reply.
@@ -40,7 +40,7 @@ pub fn one(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Sent {
 }
 
 fn send(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, String> {
-    let github = Github::find()?;
+    let github = Github::find().map_err(|e| e.to_string())?;
     let thread = ctx
         .picture(key)
         .map_err(|why| why.line)?

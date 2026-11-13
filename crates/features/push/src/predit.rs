@@ -144,7 +144,7 @@ impl Ask<'_, '_> {
             if let Some(why) = asker.no_base() {
                 return Err(refused(why));
             }
-            let github = Github::find().map_err(usage)?;
+            let github = Github::find().map_err(|e| usage(e.to_string()))?;
             let picture = self.ctx.picture(&key)?;
             let found = github
                 .merged_under(&repo, &picture.base, &picture.main)
@@ -162,11 +162,11 @@ impl Ask<'_, '_> {
             return Err(refused("--body-file is no file"));
         }
         Github::find()
-            .map_err(usage)?
+            .map_err(|e| usage(e.to_string()))?
             .pr(&repo, pr.number())
             .edit(edit)
             .landed()
-            .map_err(refused)?;
+            .map_err(|e| refused(e.to_string()))?;
         if asker.closes_findings() && (edit.title.is_some() || edit.body_file.is_some()) {
             keep::note_put(self.ctx.conn, EDITED, &key, &clock::stamp(self.ctx.now))?;
         }

@@ -17,7 +17,7 @@ pub fn problems(state_dir: &StateDir) -> Vec<Problem> {
     let repos = Settings::of(state_dir).watched();
     let github = match Github::find() {
         Ok(github) => github,
-        Err(why) => return vec![Problem::new("gh", why)],
+        Err(why) => return vec![Problem::new("gh", why.to_string())],
     };
     let mut hosts: Vec<&str> = repos.iter().map(|repo| repo.host_or_default()).collect();
     if hosts.is_empty() {

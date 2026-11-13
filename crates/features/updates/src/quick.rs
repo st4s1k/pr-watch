@@ -66,7 +66,7 @@ fn ask(host: &str, repo: &str, kept: Option<&str>) -> Asked {
             }
         }
         // gh exits 1 on a 304
-        Err(why) if why.contains("304") => Asked::Unchanged,
+        Err(prw_core::Error::NotModified(_)) => Asked::Unchanged,
         Err(_) => Asked::Unknown,
     }
 }

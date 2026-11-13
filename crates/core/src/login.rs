@@ -28,7 +28,7 @@ impl Wrong {
 
 /// Ok when gh posts as `repo.me` on the repo's host.
 pub fn confirm(repo: &Repo) -> Result<(), Wrong> {
-    let github = Github::find().map_err(Wrong::Unknown)?;
+    let github = Github::find().map_err(|why| Wrong::Unknown(why.to_string()))?;
     let login = github
         .login(&repo.host)
         .map_err(|unread| Wrong::Unknown(unread.why))?;

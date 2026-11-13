@@ -134,7 +134,7 @@ mod github_owner {
         let s = sandbox(json!([{"args": ["pr", "list"], "stdout": listed.to_string()}]));
         let github = Github::find().expect("the fake gh");
         let found = github.merged_under(&repo(), "feature/x", "main");
-        assert_eq!(found, Ok(Some((160, "abc".into()))));
+        assert_eq!(found.unwrap(), Some((160, "abc".into())));
         assert!(seen(&s)[0]
             .starts_with("pr list -R acme/orders --head feature/x --state all --limit 10 --json"));
     }
@@ -471,8 +471,8 @@ mod github_owner_merge {
         ]));
         let github = Github::find().expect("the fake gh");
         assert_eq!(
-            github.failed_runs(&repo(), "h167"),
-            Ok(vec!["11".to_string(), "12".to_string()])
+            github.failed_runs(&repo(), "h167").unwrap(),
+            vec!["11".to_string(), "12".to_string()]
         );
         assert_eq!(
             github.rerun_failed(&repo(), "11"),
@@ -495,8 +495,8 @@ mod github_owner_merge {
         ]));
         let github = Github::find().expect("the fake gh");
         assert_eq!(
-            github.open_prs_on(&repo(), "feature/x y"),
-            Ok(vec!["5".to_string(), "9".to_string()])
+            github.open_prs_on(&repo(), "feature/x y").unwrap(),
+            vec!["5".to_string(), "9".to_string()]
         );
         assert_eq!(
         seen(&s),
@@ -573,15 +573,15 @@ mod github_owner_repo {
         ]));
         let github = Github::find().expect("the fake gh");
         assert_eq!(
-            github.branches(&repo()),
-            Ok(vec!["one".to_string(), "two".to_string()])
+            github.branches(&repo()).unwrap(),
+            vec!["one".to_string(), "two".to_string()]
         );
         assert_eq!(seen(&s).len(), 2);
         let named = json!({"data": {"repository": {"refs": {"nodes": [{"name": "API-1-x"}]}}}});
         let _s = sandbox(json!([{"args": ["api", "graphql"], "stdout": named.to_string()}]));
         assert_eq!(
-            github.branches_named(&repo(), "API-1"),
-            Ok(vec!["API-1-x".to_string()])
+            github.branches_named(&repo(), "API-1").unwrap(),
+            vec!["API-1-x".to_string()]
         );
     }
 
@@ -604,12 +604,12 @@ mod github_owner_repo {
             .expect("no answer");
         assert_eq!(away.reach, Reach::Offline);
         assert_eq!(
-            github.searched("git.x.com", "is:pr", "created_at"),
-            Ok("u\t2026-11-01\n".to_string())
+            github.searched("git.x.com", "is:pr", "created_at").unwrap(),
+            "u\t2026-11-01\n".to_string()
         );
         assert_eq!(
-            github.visible("git.x.com"),
-            Ok("acme/orders\ttrue\n".to_string())
+            github.visible("git.x.com").unwrap(),
+            "acme/orders\ttrue\n".to_string()
         );
         let calls = seen(&s);
         assert_eq!(calls[0], "api user --jq .login --hostname git.x.com");
@@ -727,8 +727,8 @@ mod github_owner_reviews {
         let repo = repo();
         let pr = github.pr(&repo, 167);
         assert!(matches!(pr.edit_review("57", "new"), Wrote::Done(_)));
-        assert_eq!(pr.standing("55"), Ok(Standing::Dismissed));
-        assert_eq!(pr.standing("56"), Ok(Standing::Gone));
+        assert_eq!(pr.standing("55").unwrap(), Standing::Dismissed);
+        assert_eq!(pr.standing("56").unwrap(), Standing::Gone);
         let calls = seen(&s);
         assert!(
             calls[0].starts_with("api repos/acme/orders/pulls/167/reviews/57 -X PUT -f body=new"),
@@ -781,7 +781,7 @@ mod github_owner_reviews {
         let github = Github::find().expect("the fake gh");
         let repo = repo();
         let pr = github.pr(&repo, 167);
-        assert_eq!(pr.compare("aaa", "bbb"), Ok("ahead".to_string()));
+        assert_eq!(pr.compare("aaa", "bbb").unwrap(), "ahead");
         assert_eq!(pr.reviews().expect("the reviews").len(), 1);
         assert_eq!(
             seen(&s),
@@ -827,7 +827,7 @@ mod github_owner_reviews {
             {"args": ["api", "graphql"], "stdout": "{}"}
         ]));
         let github = Github::find().expect("the fake gh");
-        assert_eq!(github.pr(&repo(), 167).hide_review("55"), Ok(()));
+        github.pr(&repo(), 167).hide_review("55").unwrap();
         let calls = seen(&s);
         assert!(calls[1].contains("minimizeComment") && calls[1].ends_with("-f id=PRR_1"));
     }
@@ -868,10 +868,10 @@ mod github_owner_reviews {
         let repo = repo();
         let pr = github.pr(&repo, 167);
         assert_eq!(pr.view("title").expect("the fields")["title"], "T");
-        assert_eq!(pr.diff(), Ok("+a\n".to_string()));
+        assert_eq!(pr.diff().unwrap(), "+a\n");
         assert_eq!(
-            pr.files(),
-            Ok(vec!["a.rs".to_string(), "README.md".to_string()])
+            pr.files().unwrap(),
+            vec!["a.rs".to_string(), "README.md".to_string()]
         );
         assert_eq!(pr.line_comments().expect("the comments").len(), 1);
         assert_eq!(
@@ -895,10 +895,10 @@ mod github_owner_reviews {
         let github = Github::find().expect("the fake gh");
         assert_eq!(github.open_prs(&repo()).expect("the list").len(), 1);
         assert_eq!(
-            github.open_pr_on(&repo(), "API-1"),
-            Ok(Some("https://x/pull/6".to_string()))
+            github.open_pr_on(&repo(), "API-1").unwrap(),
+            Some("https://x/pull/6".to_string())
         );
-        assert_eq!(github.code_holds(&repo(), "Name"), Ok(true));
+        assert!(github.code_holds(&repo(), "Name").unwrap());
         let calls = seen(&s);
         assert!(calls[0].starts_with("pr list --repo acme/orders --state open --limit 100 --json"));
         assert!(

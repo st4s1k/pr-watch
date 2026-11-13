@@ -1,7 +1,8 @@
 //! The page's cards from the kept states and pictures: a PR's state, owner and facts are read, never worked out again.
 //! `status` is /api/status, `summary` is /api/summary, `map` and `diagram` are the Stages map, `public` is
-//! `prw cards --json`. `minestate` is a My PRs card's state and `minesteps` its steps, which the page only reads; `mineband` is the My PRs band
-//! with each card's row, which the htmx page writes out.
+//! `prw cards --json`. `minestate` is a My PRs card's state, `minesteps` its steps and `minefold` its Not ready fold
+//! (with `mineitems` and `mineowners` under it), which the page only reads; `mineband` is the My PRs band with each
+//! card's row, which the htmx page writes out.
 mod card;
 mod diagram;
 mod github;
@@ -12,6 +13,9 @@ mod merged;
 mod mergeline;
 pub mod mineband;
 mod mineentry;
+pub mod minefold;
+mod mineitems;
+mod mineowners;
 mod minequeue;
 mod minerow;
 pub mod minestate;

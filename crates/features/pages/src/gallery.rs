@@ -16,6 +16,7 @@ use crate::look::Pages;
 pub const PARTS: &[(&str, &str)] = &[
     ("my_prs", include_str!("../gallery/my_prs.json")),
     ("mine_steps", include_str!("../gallery/mine_steps.json")),
+    ("mine_fold", include_str!("../gallery/mine_fold.json")),
 ];
 
 /// Each part with its kind, its note and each state's fixture and drawn HTML (or the template's error).

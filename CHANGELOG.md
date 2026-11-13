@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The Not ready fold of an opened My PRs card is drawn by PR Watch
+
+- **Changed** An opened My PRs card's Not ready fold is drawn by PR Watch. A row you open or a fold you close stays so
+  after a restart and on the phone.
+- **Changed** Start a fix session shows only on the Mac's own address, as before. The fold's look does not change.
+
 ## v1.377.0 · 2026-11-14
 
 ### The shipped skills say what a session PR Watch started does after the merge

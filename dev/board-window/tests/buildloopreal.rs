@@ -159,6 +159,20 @@ fn a_bug_that_needs_an_app_item_does_not_hold_the_feature_runner() {
 }
 
 #[test]
+fn bugs_that_need_an_app_item_all_the_way_down_do_not_hold_the_feature_runner() {
+    let (w, mut real) = made("bugs-need-app-chain", "");
+    put(&w.q, "queued", "app", "feat", "Feat.", json!({}), true);
+    put(&w.q, "queued", "app", "card", "Card.", json!({}), true);
+    put(&w.q, "queued", "bugs", "bug-a", "Bug A.", json!({"needs": ["feat"]}), true);
+    put(&w.q, "queued", "bugs", "bug-b", "Bug B.", json!({"needs": ["bug-a"]}), true);
+    put(&w.q, "queued", "bugs", "bug-c", "Bug C.", json!({"needs": ["bug-a", "feat"]}), true);
+    put(&w.q, "queued", "bugs", "bug-d", "Bug D.", json!({"needs": ["bug-b", "bug-c"]}), true);
+    put(&w.q, "queued", "bugs", "bug-e", "Bug E.", json!({"needs": ["card#3"]}), true);
+    put(&w.q, "queued", "bugs", "bug-f", "Bug F.", json!({}), true);
+    assert_eq!(real.bugs_queued(), 1); // only the bug with no needs holds it
+}
+
+#[test]
 fn the_loops_own_queue_moves_are_the_runners() {
     let (w, mut real) = made("runner-moves", "refactor");
     put(&w.q, "queued", "refactor", "old-one", "Old one.", json!({}), true);

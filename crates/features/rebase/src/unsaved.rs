@@ -4,7 +4,7 @@
 //! checkout is not unsaved changes: the checkout gives it up (`prw_push::stopped`) and the rebase runs again.
 use std::path::PathBuf;
 
-use prw_core::checkouts::{self, Checkouts, REBASE_STOPPED, UNSAVED};
+use prw_core::checkouts::{self, Checkouts, REBASE_STOPPED};
 use prw_core::git::Git;
 use prw_core::log;
 use prw_core::prkey::PrKey;
@@ -19,6 +19,8 @@ use prw_pr::request::PullRequest;
 use prw_push::stopped::Stopped;
 use prw_sessions::{owner, record};
 
+use crate::Error;
+
 /// `prw_push::checkout::ensure`; a refusal for unsaved changes also moves the PR to Your call, and the refusal is
 /// still returned for the caller's one line in the actions log.
 pub fn ensure(
@@ -26,9 +28,8 @@ pub fn ensure(
     state_dir: &StateDir,
     (repo, pr): (&Repo, &PrKey),
     picture: &Picture,
-) -> Result<PathBuf, String> {
-    let found = prw_push::checkout::ensure(ctx, state_dir, repo, pr, picture)
-        .map_err(|why| why.to_string());
+) -> Result<PathBuf, Error> {
+    let found = prw_push::checkout::ensure(ctx, state_dir, repo, pr, picture).map_err(Error::Push);
     if !unsaved(&found) {
         return found;
     }
@@ -44,8 +45,8 @@ pub fn ensure(
 }
 
 /// True when the checkout was refused for unsaved changes, which is only said of one no live session works in.
-fn unsaved(found: &Result<PathBuf, String>) -> bool {
-    found.as_ref().is_err_and(|why| why.starts_with(UNSAVED))
+fn unsaved(found: &Result<PathBuf, Error>) -> bool {
+    matches!(found, Err(Error::Push(prw_push::Error::Unsaved(_))))
 }
 
 /// The PR's worktree, as a rebase finds it.
@@ -75,14 +76,17 @@ impl Worktree<'_> {
     /// PR Watch's own fix session that holds the PR is closed, so the conflict session takes it: the clash is the
     /// conflict session's. Its Claude conversation is kept and Auto-fix takes it up again. True when it was closed.
     /// Any other holder stays, and so does a fix session with a file of its own staged or unsaved in the folder.
-    pub fn made_way(&self, ctx: &mut Ctx, holder: &str) -> Result<bool, String> {
-        let Some(fix) = record::get(ctx.conn, holder)?.filter(|one| one.kind == Kind::Fix) else {
+    pub fn made_way(&self, ctx: &mut Ctx, holder: &str) -> Result<bool, Error> {
+        let Some(fix) = record::get(ctx.conn, holder)
+            .map_err(Error::Sessions)?
+            .filter(|one| one.kind == Kind::Fix)
+        else {
             return Ok(false);
         };
         if !Stopped(&self.folder()).holds_only_the_rebase() {
             return Ok(false);
         }
-        prw_sessions::end::close(ctx.conn, self.state_dir, &fix)?;
+        prw_sessions::end::close(ctx.conn, self.state_dir, &fix).map_err(Error::Sessions)?;
         log::action(&format!(
             "{}: {holder} closed: the conflict session takes the PR",
             self.pr

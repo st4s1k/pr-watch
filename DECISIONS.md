@@ -4421,6 +4421,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   test renders the gallery in every theme and fails on an error, a cut text or a colour too faint to read. A new
   component is not done without its states there; mockups and docs pictures can come from it.
   Why: the maintainer: "you're fluent in HTML/CSS so previews, mockups, features, are a strong forte here".
+  Then (2026-11-13, the maintainer): `dashboard/ui/` stays the library of parts, and `/gallery` is the page that
+  shows them. On `/gallery` each state gets a box with the part's settings (its fixture).
+  The part redraws as you type, and a template part redraws through the server. Was: the gallery only drew each state. Why: the maintainer,
+  01:24, asked for the UI kit as a library folder plus a web page "I can click, tinker with, see how each element
+  acts"; 01:32, "Keep dashboard/ui" to [ui-kit-page-1]. It folds into the tools item design-system-catalogue,
+  not a second page.
 - **The queue runner builds the queue, one fresh session per item** (`dev/run-queue.sh`, in
   tmux): a session builds and commits; the script checks that its scripts parse, pushes and releases, and a tests
   job beside it runs the full suite (4 jobs) on each release, without tokens;
@@ -4469,6 +4475,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   From Monday stays as it was. Why: on Thursday night "starts at" said nothing useful, and the maintainer asked for a
   line from now at a chosen angle. At 23:32 the gate went from auto (daily) to rate on the maintainer's word, until
   auto (daily) is fixed (topic daily-pace-front). Tools item rate-from-now.
+  Then (2026-11-13 01:32, the maintainer): auto (daily) sets the builds' pace from now on every look. The pace is 100 less the
+  week's use less the share kept for the maintainer to the reset. It is spread over the time left and smoothed over a few hours. The
+  kept share counts Saturday and Sunday too, learned like the work day. A first piece takes its slope from the look,
+  never from the day's start. Was: the kept share counted work days only, and a piece kept the slope of the day's
+  start. So builds got 15.3 % a day on Thursday night, while the week stood 37 % under the calendar. Why: the
+  maintainer, 00:03, "a smart algorithm adapting to tha rate of change quickly smoothing aout and slowing down so
+  that it would be enough usage until the end of the week"; 01:32, yes to [daily-pace-front-1]. The gate runs on
+  rate, 20 % a day, by hand since 01:33 until this lands. It folds into the tools item overrun-spread, first in
+  tools.
 - **The Mac stays cool: one full suite at a time, `TEST_JOBS=4`, four runners, `nice -n 10`, ticket sessions first
   (2026-09-26; numbers read 2026-10-27; Rust 2026-11-02).** At most one full `tests/run.sh` at a time, which is the tests job (a
   release is tested on its changed files, the full suite runs nightly). Four runners build side by side: app, bugs,
@@ -7328,6 +7343,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   wish those dropdowns didn't look like buttons", "'By size' unclear ... configurability", "the first column values
   need to stand out", "how about a header and a table under it?", quiz "a: sizes across" (tools item
   settings-flat-dropdowns).
+- **A devboard table fills its width: Title takes the rest, Name is at most 200 px (2026-11-13).** Every devboard table
+  refills its width each frame. Title is not resizable and takes what the other columns leave. Name is at most 200 px,
+  cut with "…" and shown whole on hover. Other columns keep their fitted width. A cut text draws its backticks as
+  code, so a queue Title and the In flight title show no backtick marks. The Topics list shows a topic's title
+  without its `**`. Why: on 2026-11-13 a lane's Queue table ended at about 60 % of the lane's width.
+  Title was cut by "…" with free space on its right. The maintainer, 01:16: "they don't expand fully horizontaly ... we need a
+  limit on the width of the name column, title column can use up as much as possible, and other columns as well
+  limited"; 01:32, "Yes, 200 px" to [nested-table-width-1]. Tools item nested-table-width.
 - **By size has a Plan row and a Build row (2026-11-01).** The devboard's By size table keeps S, M, L and XL across,
   centred, with two rows: Plan (medium, high, xhigh, max) and Build (medium, medium, high, xhigh). A runner on By size
   plans at the Plan row's effort for the item's size and builds at the Build row's; an old one-row setting is the Plan

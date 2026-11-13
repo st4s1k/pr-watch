@@ -602,3 +602,35 @@ mod errors_release {
         assert_eq!(listed["errors"][0]["version"], "v1.287.0", "{listed}");
     }
 }
+
+mod errors_error_words {
+    #[test]
+    fn the_errors_and_activity_errors_keep_their_words() {
+        use prw_activity::Error;
+        use std::path::PathBuf;
+        let rows = prw_errors::Error::from(rusqlite::Error::QueryReturnedNoRows);
+        assert_eq!(rows.to_string(), "pr-watch.db: Query returned no rows");
+        let said = |error: Error| error.to_string();
+        assert_eq!(
+            said(Error::File {
+                path: PathBuf::from("/a/b"),
+                why: std::io::Error::other("gone")
+            }),
+            "/a/b: gone"
+        );
+        assert_eq!(
+            said(Error::NotBundled(std::io::Error::other("gone"))),
+            "the support bundle was not made: gone"
+        );
+        let zipped = zip::result::ZipError::FileNotFound;
+        let text = zipped.to_string();
+        assert_eq!(
+            said(Error::from(zipped)),
+            format!("the support bundle was not made: {text}")
+        );
+        assert_eq!(
+            said(Error::from(rows)),
+            "pr-watch.db: Query returned no rows"
+        );
+    }
+}

@@ -10,7 +10,7 @@ use prw_core::store::Connection;
 use prw_core::{log, settings};
 use serde_json::{json, Value};
 
-use crate::lines;
+use crate::{lines, Error};
 
 const LIMIT: usize = 1000;
 const MOST: usize = 5000;
@@ -86,7 +86,7 @@ pub fn answer(
     conn: &Connection,
     ask: &Ask,
     now: i64,
-) -> Result<Value, String> {
+) -> Result<Value, Error> {
     if ask.name == "errors" {
         return errors(state_dir, conn, ask);
     }
@@ -161,7 +161,7 @@ pub fn answer(
     Ok(answer)
 }
 
-fn errors(state_dir: &StateDir, conn: &Connection, ask: &Ask) -> Result<Value, String> {
+fn errors(state_dir: &StateDir, conn: &Connection, ask: &Ask) -> Result<Value, Error> {
     let all = prw_errors::history(conn, ask.after.unwrap_or(0), usize::MAX >> 16)?;
     let mut rows: Vec<_> = all
         .iter()

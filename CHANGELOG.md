@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The setup crates return a typed error
+
+- **Changed** Nothing changes for you, only the code. Five crates now each return their own `Error` instead of a `String`.
+  They are install, updates, the switch from the old app, the error records and the logs. Their messages keep the same words.
+
 ### The PR crates return a typed error
 
 - **Changed** Nothing changes for you, only the code. The crates for PR reads, the guard, merge asks, pushes, rebases and

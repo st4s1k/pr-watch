@@ -11,20 +11,18 @@ use prw_errors::text::redact;
 use serde_json::json;
 use zip::write::SimpleFileOptions;
 
-fn failed(why: impl std::fmt::Display) -> String {
-    format!("the support bundle was not made: {why}")
-}
+use crate::Error;
 
-pub fn make(state_dir: &StateDir, conn: &Connection, now: i64) -> Result<PathBuf, String> {
+pub fn make(state_dir: &StateDir, conn: &Connection, now: i64) -> Result<PathBuf, Error> {
     let folder = state_dir.join("support");
-    fs::create_dir_all(&folder).map_err(failed)?;
+    fs::create_dir_all(&folder).map_err(Error::NotBundled)?;
     let name = clock::stamp(now).replace(':', "-");
     let file = folder.join(format!("pr-watch-support-{name}.zip"));
-    let mut zip = zip::ZipWriter::new(File::create(&file).map_err(failed)?);
-    let mut add = |name: &str, text: &str| -> Result<(), String> {
-        zip.start_file(name, SimpleFileOptions::default())
-            .map_err(failed)?;
-        zip.write_all(redact(text).as_bytes()).map_err(failed)
+    let mut zip = zip::ZipWriter::new(File::create(&file).map_err(Error::NotBundled)?);
+    let mut add = |name: &str, text: &str| -> Result<(), Error> {
+        zip.start_file(name, SimpleFileOptions::default())?;
+        zip.write_all(redact(text).as_bytes())
+            .map_err(Error::NotBundled)
     };
     add(
         "config.json",
@@ -49,6 +47,6 @@ pub fn make(state_dir: &StateDir, conn: &Connection, now: i64) -> Result<PathBuf
         .collect();
     add("errors.json", &json!({"errors": records}).to_string())?;
     add("about.txt", &format!("prw {}\n", env!("CARGO_PKG_VERSION")))?;
-    zip.finish().map_err(failed)?;
+    zip.finish()?;
     Ok(file)
 }

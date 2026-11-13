@@ -192,9 +192,13 @@ fn a_session_runs_in_a_host_and_opens_in_a_terminal() {
 
     // A resize of the window reaches the program.
     term.resize(100, 30);
-    std::thread::sleep(Duration::from_millis(600));
-    term.type_in("size\r");
-    assert!(term.sees("size 100x30"), "resized: {}", term.text());
+    // Under load the resize can reach the program after a first ask, so ask again until it answers the new size.
+    let resized = wait(|| {
+        term.type_in("size\r");
+        std::thread::sleep(Duration::from_millis(300));
+        term.text().contains("size 100x30")
+    });
+    assert!(resized, "resized: {}", term.text());
 
     // Closing the window detaches; the program goes on.
     term.close();

@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::Router;
-use prw_core::{keep, log};
+use prw_core::keep;
+use prw_core::log::{self, Logs};
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 use tokio::sync::watch;
@@ -333,7 +334,7 @@ impl Phone {
             Some(network) => format!("phone access on: {}", network.label()),
             None => "phone access off".to_string(),
         };
-        shared.state_dir.log_line(log::SETTINGS, &said);
+        Logs::new(&shared.state_dir).line(log::SETTINGS, &said);
         let status = self.reconcile(shared, build).await;
         let message = match status.as_str() {
             "off" => "off".to_string(),

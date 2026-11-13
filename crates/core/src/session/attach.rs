@@ -9,6 +9,7 @@ use crossterm::terminal::{disable_raw_mode, enable_raw_mode, size};
 use tokio::io::{split, AsyncWriteExt};
 use tokio::sync::mpsc::unbounded_channel;
 
+use super::endpoint::Connector;
 use super::frame::{Frame, Kind};
 
 /// Ctrl-]: detach, as telnet's escape does.
@@ -30,21 +31,30 @@ impl Drop for Raw {
     }
 }
 
-impl StateDir {
+/// Your terminal attached to the sessions of one state folder.
+pub struct Attach<'a> {
+    state: &'a StateDir,
+}
+
+impl<'a> Attach<'a> {
+    pub fn new(state: &'a StateDir) -> Self {
+        Self { state }
+    }
+
     /// Shows session `id` until you detach or its program ends. Gives the program's exit code when it ended.
-    pub fn attach_session(&self, id: &str) -> Result<Option<i32>, String> {
+    pub fn run(&self, id: &str) -> Result<Option<i32>, String> {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .map_err(|why| why.to_string())?;
-        let result = runtime.block_on(self.watch_session(id));
+        let result = runtime.block_on(self.watch(id));
         runtime.shutdown_background();
         result
     }
 
-    async fn watch_session(&self, id: &str) -> Result<Option<i32>, String> {
-        let mut conn = self
-            .connect_session_async(id)
+    async fn watch(&self, id: &str) -> Result<Option<i32>, String> {
+        let mut conn = Connector::new(self.state)
+            .connect_async(id)
             .await
             .map_err(|_| format!("no session {id} is running"))?;
         let broken = |why: std::io::Error| format!("session {id}: {why}");

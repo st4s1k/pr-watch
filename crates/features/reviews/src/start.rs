@@ -1,6 +1,7 @@
 //! Starting passes: what holds a queued pass, and the turn of the queue when a worker is free. A paused pass that goes
 //! on next takes the free worker before the queue does.
 use prw_core::prkey::PrKey;
+use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
 
 use prw_core::pass::PassEvent;
@@ -293,7 +294,7 @@ pub fn tell(ctx: &Ctx, state_dir: &StateDir, key: &str, text: &str) {
         .flatten()
         .and_then(|id| record::get(ctx.conn, &id).ok().flatten());
     if let Some(session) = session {
-        let _ = state_dir.send_to_session(&session.host, text);
+        let _ = Client::new(state_dir).send(&session.host, text);
     }
 }
 

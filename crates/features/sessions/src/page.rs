@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use prw_core::clock;
 use prw_core::prkey::PrKey;
+use prw_core::session::client::Client;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -167,7 +168,7 @@ fn order(rows: &mut [Value]) {
 
 /// `GET /api/sessions`: one page of rows, with the counts of the whole sheet.
 pub fn sheet(state_dir: &StateDir, conn: &Connection, page: usize) -> Result<Value, String> {
-    let hosts = state_dir.list_sessions();
+    let hosts = Client::new(state_dir).list();
     let records = record::all(conn)?;
     let mut rows: Vec<Value> = records
         .iter()

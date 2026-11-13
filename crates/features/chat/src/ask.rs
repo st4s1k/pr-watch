@@ -4,6 +4,7 @@
 //! ask; both only while its ask is open. Every send is one marked line.
 
 use prw_core::chat::Chat;
+use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_sessions::record::{self, Change, Record};
@@ -157,7 +158,7 @@ fn deliver(
     ask.state = "sent".into();
     ask.at = now;
     put(conn, chat, ask)?;
-    if let Err(why) = state_dir.send_to_session(&session.host, &mark(chat, ask)) {
+    if let Err(why) = Client::new(state_dir).send(&session.host, &mark(chat, ask)) {
         ask.state = was;
         ask.at = was_at;
         put(conn, chat, ask)?;

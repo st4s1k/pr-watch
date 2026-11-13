@@ -2,6 +2,7 @@
 //! with open findings stays open for `reap` (`stay_open_minutes`) and is closed here the moment its last finding is
 //! marked. A session whose terminal is open, or that works on a message since its pass ended, stays.
 
+use prw_core::session::client::Client;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
@@ -37,8 +38,8 @@ fn fresh(session: &record::Record, ended: i64) -> bool {
 
 /// Someone has the session's terminal open.
 fn attached(state_dir: &StateDir, session: &record::Record) -> bool {
-    state_dir
-        .session_info(&session.host)
+    Client::new(state_dir)
+        .info(&session.host)
         .is_ok_and(|info| info["attached"] == true)
 }
 

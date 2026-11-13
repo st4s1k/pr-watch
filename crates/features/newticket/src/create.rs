@@ -6,6 +6,7 @@
 
 use prw_core::chat::{Chat, NEW_TICKET};
 use prw_core::jira::{adf, Fail, Jira};
+use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_errors::Report;
@@ -181,8 +182,8 @@ fn asked_for(state_dir: &StateDir, conn: &mut Connection, chat: &str, (key, your
         .filter(|one| one.state != "ended")
         .map(|one| one.host);
     if let Some(host) = host {
-        if state_dir
-            .send_to_session(&host, &told(key, &ask, yours))
+        if Client::new(state_dir)
+            .send(&host, &told(key, &ask, yours))
             .is_ok()
         {
             prw_tickets::asks::edit(conn, id, &[], |one| one["told"] = json!(true));

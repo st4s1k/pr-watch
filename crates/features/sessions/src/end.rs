@@ -1,6 +1,7 @@
 //! How a session ends: closed by prw (its owner is done, or it sat idle too long), or gone with its host.
 use std::time::Duration;
 
+use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, log};
@@ -19,7 +20,7 @@ const CLOSING: Duration = Duration::from_secs(3);
 /// record ends first: the killed program's end word (`event::ended`) then meets a closed session and starts nothing.
 pub fn close(conn: &mut Connection, state_dir: &StateDir, session: &Record) -> Result<(), String> {
     record::set_state(conn, &session.id, Session::Ended)?;
-    let _ = state_dir.end_session(&session.host);
+    let _ = Client::new(state_dir).end(&session.host);
     wait_gone(state_dir, &session.host, CLOSING);
     worked::log(conn, state_dir, session, None);
     Images::of(state_dir).prune();
@@ -30,7 +31,7 @@ pub fn close(conn: &mut Connection, state_dir: &StateDir, session: &Record) -> R
 #[allow(clippy::disallowed_methods)] // stray until app-root
 pub fn wait_gone(state_dir: &StateDir, id: &str, limit: Duration) {
     let ends = std::time::Instant::now() + limit;
-    while state_dir.session_info(id).is_ok() && std::time::Instant::now() < ends {
+    while Client::new(state_dir).info(id).is_ok() && std::time::Instant::now() < ends {
         std::thread::sleep(Duration::from_millis(25));
     }
 }
@@ -41,7 +42,7 @@ pub fn reap(conn: &mut Connection, state_dir: &StateDir) -> Result<(), String> {
     let now = clock::now();
     for session in record::live(conn)? {
         let starting = session.state == "starting" && session.began + START_GRACE > now;
-        let info = state_dir.session_info(&session.host);
+        let info = Client::new(state_dir).info(&session.host);
         if !starting && info.is_err() {
             worked::log(conn, state_dir, &session, None);
             Images::of(state_dir).prune();

@@ -3,6 +3,7 @@
 //! nobody's terminal open. Its host is closed and one line says so. A session that has a record is `end::reap`'s.
 
 use prw_core::prkey::PrKey;
+use prw_core::session::client::Client;
 use prw_core::state::State;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -53,7 +54,7 @@ pub fn end(
         .map(|one| one.host)
         .collect();
     let mut lines = Vec::new();
-    for host in state_dir.list_sessions() {
+    for host in Client::new(state_dir).list() {
         let (id, ticket, number) = (
             host["id"].as_str().unwrap_or_default(),
             host["ticket"].as_str().unwrap_or_default(),
@@ -72,7 +73,7 @@ pub fn end(
         {
             continue;
         }
-        if state_dir.end_session(id).is_ok() {
+        if Client::new(state_dir).end(id).is_ok() {
             lines.push(format!(
                 "{key}: the session on {ticket} ended: ticket closed, PR merged or closed, idle {} h",
                 (now - since) / 3600

@@ -7,6 +7,7 @@
 //! result is in the transcript.
 use std::io::{Read, Seek, SeekFrom};
 
+use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{keep, log};
@@ -140,8 +141,8 @@ pub fn choose(
     let session = Ticket::of(conn, key)
         .last_session(conn)
         .ok_or("no session")?;
-    state_dir
-        .press_in_session(&session.id, &keys_of(choice, of > 1 && at + 1 == of))
+    Client::new(state_dir)
+        .press(&session.id, &keys_of(choice, of > 1 && at + 1 == of))
         .map_err(|why| format!("Its window did not take the keys: {why}"))?;
     let id = opened["id"].as_str().unwrap_or("");
     keep::note_put(conn, NOTE, key, &format!("{id}\t{}", at + 1))

@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use prw_core::action::LoopButton;
+use prw_core::daily::Daily;
 use prw_core::power::Power;
 use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
@@ -183,7 +184,7 @@ impl Watcher {
             if keep::serve_get(&conn, DAILY).ok()?.as_deref() == Some(today.as_str()) {
                 return None;
             }
-            state_dir.run_daily(&registry).ok()?;
+            Daily::new(&state_dir).run(&registry).ok()?;
             prw_errors::forget_old(&state_dir, state_dir.settings().keep_logs_days());
             keep::serve_put(&mut conn, DAILY, &today).ok()
         })

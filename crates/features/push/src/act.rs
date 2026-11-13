@@ -1,5 +1,6 @@
 //! What the app does after each check: the pushes that are still to run, the replies still due, and the worktrees of
 //! PRs that ended. One line in the actions log for each thing it did.
+use prw_core::checkouts::Checkouts;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::path::Path;
@@ -95,7 +96,7 @@ fn worktrees(ctx: &Ctx, state_dir: &StateDir) {
         .map(|session| session.folder)
         .collect();
     let settings = state_dir.settings();
-    for (name, number, folder) in state_dir.all_checkouts() {
+    for (name, number, folder) in Checkouts::new(state_dir).all() {
         let pr_key = PrKey::new(&name, number);
         let key = pr_key.to_string();
         let ended = PullRequest::read(ctx, &key)

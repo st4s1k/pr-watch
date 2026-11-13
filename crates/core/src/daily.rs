@@ -2,20 +2,31 @@
 //! state is past the keep days are forgotten and the last screens of sessions that old go. `prw daily` runs it by hand; `prw serve` runs it once a day.
 #![allow(clippy::disallowed_methods)] // core owns the outside world
 
+use crate::log::Logs;
+use crate::session::last::LastScreens;
 use crate::statedir::StateDir;
 use crate::table::Registry;
 use crate::wire::{usage, Reply};
 use crate::{clock, door, log, store};
 
-impl StateDir {
-    pub fn run_daily(&self, registry: &Registry) -> Reply {
-        let (now, keep) = (clock::now(), self.settings().keep_logs_days());
-        let mut conn = store::open(&self.db()).map_err(usage)?;
+/// The daily step of one state folder.
+pub struct Daily<'a> {
+    state: &'a StateDir,
+}
+
+impl<'a> Daily<'a> {
+    pub fn new(state: &'a StateDir) -> Self {
+        Self { state }
+    }
+
+    pub fn run(&self, registry: &Registry) -> Reply {
+        let (now, keep) = (clock::now(), self.state.settings().keep_logs_days());
+        let mut conn = store::open(&self.state.db()).map_err(usage)?;
         let forgotten = door::prune(&mut conn, registry, now, keep)?;
-        let rotated = self
-            .rotate_logs(keep, now)
+        let rotated = Logs::new(self.state)
+            .rotate(keep, now)
             .map_err(|why| usage(format!("the logs cannot be rotated: {why}")))?;
-        let screens = self.prune_last_screens(std::time::SystemTime::now(), keep);
+        let screens = LastScreens::new(self.state).prune(std::time::SystemTime::now(), keep);
         let line = format!(
         "daily: {} logs archived, {} archives deleted, {forgotten} keys forgotten, {screens} last screens deleted",
         rotated.archived, rotated.deleted

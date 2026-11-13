@@ -70,9 +70,18 @@ pub fn wanted(what: &str) -> Vec<Vec<String>> {
     unique
 }
 
-impl StateDir {
-    fn lent_read(&self) -> Map<String, Value> {
-        std::fs::read_to_string(self.join(FILE))
+/// The lending file of a state folder.
+pub struct Lent<'a> {
+    state: &'a StateDir,
+}
+
+impl<'a> Lent<'a> {
+    pub fn new(state: &'a StateDir) -> Self {
+        Self { state }
+    }
+
+    fn read(&self) -> Map<String, Value> {
+        std::fs::read_to_string(self.state.join(FILE))
             .ok()
             .and_then(|text| serde_json::from_str::<Value>(&text).ok())
             .and_then(|value| value.as_object().cloned())
@@ -80,31 +89,26 @@ impl StateDir {
     }
 
     /// Lends `commands` in `folder` to the sessions of the PR `key`, whatever it lent before; none takes the lending away.
-    pub fn lent_set(
-        &self,
-        key: &str,
-        folder: &Path,
-        commands: &[Vec<String>],
-    ) -> std::io::Result<()> {
-        let mut lent = self.lent_read();
+    pub fn set(&self, key: &str, folder: &Path, commands: &[Vec<String>]) -> std::io::Result<()> {
+        let mut lent = self.read();
         if commands.is_empty() {
             lent.remove(key);
         } else {
             lent.insert(key.into(), json!({"folder": folder, "commands": commands}));
         }
-        std::fs::create_dir_all(self)?;
-        let part = self.join(format!("{FILE}.part"));
+        std::fs::create_dir_all(self.state)?;
+        let part = self.state.join(format!("{FILE}.part"));
         std::fs::write(&part, Value::Object(lent).to_string())?;
-        std::fs::rename(part, self.join(FILE))
+        std::fs::rename(part, self.state.join(FILE))
     }
 
     /// True when `words` (a git command without its `-C folder`), run in `folder`, is lent: the words of a lent command, each
     /// commit id matched by prefix (7 signs or more), a lent rebase with the folder's own branch as one more word at its end.
-    pub fn lent_allows(&self, folder: &Path, words: &[String]) -> bool {
+    pub fn allows(&self, folder: &Path, words: &[String]) -> bool {
         let Ok(folder) = folder.canonicalize() else {
             return false;
         };
-        self.lent_read().values().any(|entry| {
+        self.read().values().any(|entry| {
             let inside = entry["folder"]
                 .as_str()
                 .and_then(|parent| Path::new(parent).canonicalize().ok())

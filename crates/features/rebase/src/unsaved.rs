@@ -4,7 +4,7 @@
 //! checkout is not unsaved changes: the checkout gives it up (`prw_push::stopped`) and the rebase runs again.
 use std::path::PathBuf;
 
-use prw_core::checkouts::{self, REBASE_STOPPED, UNSAVED};
+use prw_core::checkouts::{self, Checkouts, REBASE_STOPPED, UNSAVED};
 use prw_core::git::Git;
 use prw_core::log;
 use prw_core::prkey::PrKey;
@@ -55,7 +55,7 @@ pub struct Worktree<'a> {
 
 impl Worktree<'_> {
     fn folder(&self) -> PathBuf {
-        self.state_dir.pr_worktree(self.pr)
+        Checkouts::new(self.state_dir).pr_worktree(self.pr)
     }
 
     /// True while a rebase is stopped in the PR's worktree.

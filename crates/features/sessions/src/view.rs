@@ -1,6 +1,7 @@
 //! The sessions as people and the page read them: the live hosts with what their records say, and the Sessions sheet
 //! (every session prw started, live or ended, and any host no record knows).
 use prw_core::clock;
+use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
@@ -44,7 +45,7 @@ fn merge(host: &mut Value, record: &Record) {
 /// The live hosts, each with the state and the live line of its record.
 pub fn live(state_dir: &StateDir, conn: &Connection) -> Result<Vec<Value>, String> {
     let records = record::live(conn)?;
-    let mut hosts = state_dir.list_sessions();
+    let mut hosts = Client::new(state_dir).list();
     for host in &mut hosts {
         if let Some(record) = records.iter().find(|record| host["id"] == record.host) {
             merge(host, record);
@@ -66,7 +67,7 @@ pub fn badge(state_dir: &StateDir, conn: &Connection) -> Result<Value, String> {
 
 /// Every session prw started, newest first, and the hosts no live record knows (rogue: nothing owns them).
 pub fn sheet(state_dir: &StateDir, conn: &Connection) -> Result<Vec<Value>, String> {
-    let hosts = state_dir.list_sessions();
+    let hosts = Client::new(state_dir).list();
     let records = record::all(conn)?;
     let mut sheet: Vec<Value> = records
         .iter()

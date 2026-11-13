@@ -3,6 +3,7 @@
 //! git origin, so nothing is written in a repo.
 use std::path::PathBuf;
 
+use prw_core::claude::ClaudeSettings;
 use prw_core::statedir::StateDir;
 use prw_core::{claude, home};
 use serde_json::{json, Value};
@@ -144,6 +145,6 @@ pub fn change(state_dir: &StateDir, remove: bool, dry: bool) -> Result<Done, Str
             });
         }
     }
-    let backup = state_dir.write_claude_settings(&path, &settings)?;
+    let backup = ClaudeSettings::new(state_dir).write(&path, &settings)?;
     Ok(done(if remove { "removed" } else { "added" }, backup))
 }

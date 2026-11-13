@@ -1,6 +1,7 @@
 //! The checks Health lists whatever their result: `config`, `login:<host>` per host, `repo:<name>` per repo, `state`,
 //! `background` while background reviews are wanted, and `updates`. A rule that only speaks when it finds something
 //! (sessions, errors, moves) has no line of its own until it is red.
+use prw_core::claudenet::ClaudeNet;
 use prw_core::statedir::StateDir;
 
 use crate::problem::Problem;
@@ -62,7 +63,8 @@ pub fn listed(
         "State folder",
         crate::health::fix_of("state"),
     ));
-    if state_dir.claude_wanted() && settings.setting("auto_review")["background"] != false {
+    if ClaudeNet::new(state_dir).wanted() && settings.setting("auto_review")["background"] != false
+    {
         lines.push(line(
             "background",
             "Background reviews",

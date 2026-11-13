@@ -1,6 +1,7 @@
 //! What a terminal or export request asks for: the session its fields name.
 use axum::http::StatusCode;
 use prw_core::prkey::PrKey;
+use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
 use prw_core::store;
 use prw_sessions::launch;
@@ -59,7 +60,7 @@ impl<'a> Asked<'a> {
         let conn = store::open(&state_dir.db())
             .map_err(|why| refuse(StatusCode::INTERNAL_SERVER_ERROR, &why))?;
         let session = self.pick(&conn)?;
-        if session.state != "ended" && state_dir.session_info(&session.host).is_ok() {
+        if session.state != "ended" && Client::new(state_dir).info(&session.host).is_ok() {
             return Ok((session, false));
         }
         launch::resume(state_dir, &session.id).map_err(|why| {

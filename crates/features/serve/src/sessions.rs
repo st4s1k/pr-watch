@@ -1,5 +1,6 @@
 //! The Sessions sheet's addresses: every session prw started, live or ended, and any host no record knows, with
 //! End it for a host nothing owns. The sessions' state is read from pr-watch.db, which the hooks write.
+use prw_core::session::client::Client;
 use std::collections::HashMap;
 use std::time::Duration;
 
@@ -64,7 +65,7 @@ pub async fn end_rogue(app: &App, id: &str) -> Response {
             StatusCode::CONFLICT,
             "A session of PR Watch is not ended here.",
         ),
-        Some(_) => match app.shared.state_dir.end_session(id) {
+        Some(_) => match Client::new(&app.shared.state_dir).end(id) {
             Ok(()) => Json(json!({"ok": true})).into_response(),
             Err(why) => failed(StatusCode::INTERNAL_SERVER_ERROR, &why),
         },

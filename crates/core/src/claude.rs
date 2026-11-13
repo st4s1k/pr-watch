@@ -37,14 +37,23 @@ pub fn read_settings(path: &Path) -> Result<Value, String> {
     }
 }
 
-impl StateDir {
+/// Claude Code's settings file, changed from one state folder: the backups are kept there.
+pub struct ClaudeSettings<'a> {
+    state: &'a StateDir,
+}
+
+impl<'a> ClaudeSettings<'a> {
+    pub fn new(state: &'a StateDir) -> Self {
+        Self { state }
+    }
+
     /// A copy of `path` in `<state>/backups/claude-settings-<stamp>.json`; None when there is no file yet.
-    pub fn backup_claude_settings(&self, path: &Path) -> Result<Option<PathBuf>, String> {
+    pub fn backup(&self, path: &Path) -> Result<Option<PathBuf>, String> {
         if !path.exists() {
             return Ok(None);
         }
         let stamp = clock::stamp(clock::now()).replace([':', '-'], "");
-        let folder = self.join("backups");
+        let folder = self.state.join("backups");
         let mut copy = folder.join(format!("claude-settings-{stamp}.json"));
         let mut count = 1;
         while copy.exists() {
@@ -58,12 +67,8 @@ impl StateDir {
     }
 
     /// Write `settings` to `path` whole at once, after the backup; the backup's path, None when there was no file.
-    pub fn write_claude_settings(
-        &self,
-        path: &Path,
-        settings: &Value,
-    ) -> Result<Option<PathBuf>, String> {
-        let copy = self.backup_claude_settings(path)?;
+    pub fn write(&self, path: &Path, settings: &Value) -> Result<Option<PathBuf>, String> {
+        let copy = self.backup(path)?;
         let real = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
         let text = serde_json::to_string_pretty(settings).map_err(|why| why.to_string())?;
         let temp = real.with_extension("json.tmp");

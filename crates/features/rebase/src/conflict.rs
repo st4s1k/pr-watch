@@ -3,6 +3,7 @@
 //! conflicts-solved` (the app continues the rebase and pushes with a lease) and `prw conflicts-call` (your call).
 use std::path::PathBuf;
 
+use prw_core::checkouts::Checkouts;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
@@ -37,7 +38,7 @@ fn job_of(ctx: &Ctx, key: &str) -> Result<String, Failure> {
 
 fn place(state_dir: &StateDir, key: &str, folder: Option<&str>) -> Result<PathBuf, Failure> {
     let pr: PrKey = key.parse()?;
-    Ok(folder.map_or_else(|| state_dir.pr_worktree(&pr), PathBuf::from))
+    Ok(folder.map_or_else(|| Checkouts::new(state_dir).pr_worktree(&pr), PathBuf::from))
 }
 
 /// The words the session starts from: where the rebase stopped and what to run.
@@ -60,7 +61,7 @@ pub fn start(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<String, S
         return Err(claim);
     }
     let (repo, git, pr) = tools(state_dir, key).map_err(|why| why.line)?;
-    let mut folder = state_dir.pr_worktree(&pr);
+    let mut folder = Checkouts::new(state_dir).pr_worktree(&pr);
     if !git.rebasing(&folder) {
         folder = unsaved::ensure(ctx, state_dir, (&repo, &pr), &picture)?;
         checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base])?;

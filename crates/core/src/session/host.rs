@@ -14,6 +14,8 @@ use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
 
 use super::endpoint::{Duplex, Listener};
 use super::frame::{Frame, Kind, PROTOCOL};
+use super::last::LastScreens;
+use crate::log::Logs;
 use crate::statedir::StateDir;
 use crate::wire::{split_command, Args};
 use crate::{clock, home, log};
@@ -102,7 +104,7 @@ pub fn run(raw: &[String]) -> ExitCode {
     let Ok((args, state_dir)) = parsed else {
         return ExitCode::from(2);
     };
-    state_dir.init_logs();
+    Logs::new(&state_dir).init();
     let (Some(id), false) = (args.words().first().copied(), command.is_empty()) else {
         log::action("host: needs an id and a command");
         return ExitCode::from(2);
@@ -125,7 +127,7 @@ pub fn run(raw: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    match runtime.block_on(state_dir.host_session(meta)) {
+    match runtime.block_on(Host::new(&state_dir).serve(meta)) {
         Ok(code) => ExitCode::from(code),
         Err(why) => {
             log::action(&format!("host {id}: {why}"));
@@ -134,8 +136,17 @@ pub fn run(raw: &[String]) -> ExitCode {
     }
 }
 
-impl StateDir {
-    async fn host_session(&self, meta: Meta) -> Result<u8, String> {
+/// The host of one session, run for one state folder.
+struct Host<'a> {
+    state: &'a StateDir,
+}
+
+impl<'a> Host<'a> {
+    fn new(state: &'a StateDir) -> Self {
+        Self { state }
+    }
+
+    async fn serve(&self, meta: Meta) -> Result<u8, String> {
         let pair = native_pty_system()
             .openpty(PtySize {
                 rows: START_SIZE.1,
@@ -170,7 +181,7 @@ impl StateDir {
             watchers: Vec::new(),
             count: 0,
         }));
-        let mut listener = Listener::bind(self, &meta.id).map_err(|why| why.to_string())?;
+        let mut listener = Listener::bind(self.state, &meta.id).map_err(|why| why.to_string())?;
 
         let (ended, mut ends) = unbounded_channel::<()>();
         let drawn = terminal.clone();
@@ -201,7 +212,7 @@ impl StateDir {
             || "its end could not be read".to_string(),
             |s| s.to_string(),
         );
-        self.keep_last_screen(&meta.id, &screen(&terminal), &how, clock::now());
+        LastScreens::new(self.state).keep(&meta.id, &screen(&terminal), &how, clock::now());
         lock(&terminal).tell(&Frame::new(Kind::Exit, code.to_string()));
         tokio::time::sleep(Duration::from_millis(200)).await;
         listener.close();

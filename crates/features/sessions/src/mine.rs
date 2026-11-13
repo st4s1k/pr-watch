@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use prw_core::prkey::PrKey;
+use prw_core::session::start::Launch;
 use prw_core::session::{env, start, Kind};
 use prw_core::statedir::StateDir;
 use prw_core::{clock, store};
@@ -108,7 +109,7 @@ fn launch_yours(
         ticket,
         pr: &pr,
     };
-    match state_dir.start_session(&id, &label, &setup, &command) {
+    match Launch::new(state_dir).start(&id, &label, &setup, &command) {
         Ok(()) => record::set_state(&mut conn, &id, Session::Working)?,
         Err(why) => {
             record::set_state(&mut conn, &id, Session::Ended)?;

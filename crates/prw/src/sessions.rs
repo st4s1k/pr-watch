@@ -5,7 +5,10 @@ use std::io::{IsTerminal, Read};
 use std::path::PathBuf;
 
 use prw_cards::Card;
+use prw_core::session::attach::Attach;
+use prw_core::session::client::Client;
 use prw_core::session::start;
+use prw_core::session::start::Launch;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{json, refused, usage, Args, Reply};
 use prw_sessions::launch::{self, Started};
@@ -23,15 +26,15 @@ pub fn host(state_dir: &StateDir, args: &Args, id: &str, command: &[String]) -> 
         ticket: args.flag("--ticket").unwrap_or_default(),
         pr: args.flag("--pr").unwrap_or_default(),
     };
-    state_dir
-        .start_session(id, &job, &start::Setup::default(), command)
+    Launch::new(state_dir)
+        .start(id, &job, &start::Setup::default(), command)
         .map_err(usage)?;
     Ok(format!("session {id} started\n"))
 }
 
 /// `prw attach <id>`: ends when you detach; exits with the program's own code when it ended.
 pub fn attach(state_dir: &StateDir, id: &str) -> Reply {
-    match state_dir.attach_session(id).map_err(refused)? {
+    match Attach::new(state_dir).run(id).map_err(refused)? {
         Some(0) | None => Ok(String::new()),
         Some(code) => Err(refused(format!("session {id} ended with code {code}"))),
     }
@@ -39,13 +42,13 @@ pub fn attach(state_dir: &StateDir, id: &str) -> Reply {
 
 /// `prw send <id> <text>`
 pub fn send(state_dir: &StateDir, id: &str, text: &str) -> Reply {
-    state_dir.send_to_session(id, text).map_err(refused)?;
+    Client::new(state_dir).send(id, text).map_err(refused)?;
     Ok(format!("sent to {id}\n"))
 }
 
 /// `prw screen <id> [--json]`
 pub fn screen(state_dir: &StateDir, args: &Args, id: &str) -> Reply {
-    let screen = state_dir.live_screen(id).map_err(refused)?;
+    let screen = Client::new(state_dir).screen(id).map_err(refused)?;
     if args.json() {
         return Ok(json(screen));
     }
@@ -133,8 +136,8 @@ pub fn tell(app: &App, pr: &str, text: &str) -> Reply {
     let session = record::of_pr(&conn, pr)
         .map_err(usage)?
         .ok_or_else(|| refused(format!("no session holds {pr}")))?;
-    state_dir
-        .send_to_session(&session.host, text)
+    Client::new(state_dir)
+        .send(&session.host, text)
         .map_err(refused)?;
     Ok(format!("told {}\n", session.id))
 }

@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Layout, part 2: the methods of the state folder move to the types they serve
+
+- **Changed** Nothing changes for you. The methods that sat on `StateDir` in `prw-core` move to small types, one per
+  job. Examples are `Logs`, `Checkouts`, `Client` and `Lent`. Files with no type in core fall from 19 to 12.
+  Impl blocks outside their type's file fall from 29 to 5.
+
 ### A type's methods sit in the type's file, part 1
 
 - **Changed** Nothing changes for you, only the code. `Ticket`, `GithubPr`, `Ctx`, `Record`, `ReviewPass`, `Review`,

@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use prw_core::door::{self, Advance, Kept, Machine, Moved, Refused};
+use prw_core::session::client::Client;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -579,7 +580,7 @@ impl Ticket {
             .iter()
             .any(|one| one.id == session.id)
         {
-            state_dir.send_to_session(&session.host, text)?;
+            Client::new(state_dir).send(&session.host, text)?;
         } else {
             session.go_on(state_dir, text)?;
         }

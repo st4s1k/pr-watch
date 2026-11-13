@@ -849,6 +849,25 @@ mod first_run {
     }
 
     #[test]
+    fn the_first_runs_errors_keep_their_words() {
+        use prw_firstrun::{start, Error};
+        let failed = json!({"steps": [{"state": "failed", "lines": [
+            {"text": "acme/api: Not Found"}, {"text": "acme/web: Not Found"}]}]});
+        let said = start::checked(&failed, "did not run")
+            .unwrap_err()
+            .to_string();
+        assert_eq!(said, "acme/api: Not Found; acme/web: Not Found");
+        let silent = json!({"steps": [{"state": "failed", "lines": []}]});
+        let said = start::checked(&silent, "did not run")
+            .unwrap_err()
+            .to_string();
+        assert_eq!(said, "did not run");
+        assert_eq!(Error::NoGh.to_string(), "gh is not installed");
+        let cannot = Error::from(std::io::Error::other("no such file"));
+        assert_eq!(cannot.to_string(), "gh cannot run: no such file");
+    }
+
+    #[test]
     fn screen_one_is_there_only_when_something_blocks_and_sign_in_shows_the_code() {
         let w = First::new(&world(false, true, vec![]));
         let server = w.serve();

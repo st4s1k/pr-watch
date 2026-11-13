@@ -341,10 +341,10 @@ struct Looked {
 fn look(host: &str) -> Looked {
     let now = clock::now();
     std::thread::scope(|scope| {
-        let worked = scope.spawn(|| repos::worked(host, now));
-        let seen = scope.spawn(|| repos::seen_kept(host));
+        let worked = scope.spawn(|| repos::worked(host, now).map_err(|why| why.to_string()));
+        let seen = scope.spawn(|| repos::seen_kept(host).map_err(|why| why.to_string()));
         Looked {
-            login: repos::login(host),
+            login: repos::login(host).map_err(|why| why.to_string()),
             worked: worked.join().unwrap_or_else(|_| Err("gh stopped".into())),
             seen: seen.join().unwrap_or_else(|_| Err("gh stopped".into())),
         }
@@ -410,7 +410,7 @@ async fn sign_in(State(run): State<Run>, Posted(form): Posted<Form>) -> Response
             *lock(&run.login) = Some(login);
             None
         }
-        Err(why) => Some(("login".to_string(), why)),
+        Err(why) => Some(("login".to_string(), why.to_string())),
     };
     before_screen(run, host, problem).await
 }
@@ -540,7 +540,7 @@ async fn search(State(run): State<Run>, Query(query): Query<Form>) -> Response {
     };
     let mut context = json!({"groups": [], "error": null, "missed": null});
     match found {
-        Err(why) => context["error"] = json!(why),
+        Err(why) => context["error"] = json!(why.to_string()),
         Ok(list) => {
             let mut groups: BTreeMap<String, Vec<Value>> = BTreeMap::new();
             let matching = list
@@ -677,7 +677,7 @@ async fn start_watching(State(run): State<Run>, Posted(form): Posted<Form>) -> R
                 return run.failed(
                     "Saved, but the skills were not installed",
                     &done,
-                    &[why],
+                    &[why.to_string()],
                     &form,
                     &host,
                 )
@@ -695,7 +695,7 @@ async fn start_watching(State(run): State<Run>, Posted(form): Posted<Form>) -> R
             return run.failed(
                 "Saved, but the first check failed",
                 &done,
-                &[why],
+                &[why.to_string()],
                 &form,
                 &host,
             )

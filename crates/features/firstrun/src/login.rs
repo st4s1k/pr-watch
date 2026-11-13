@@ -5,6 +5,7 @@ use std::process::{ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 
+use crate::Error;
 use prw_core::programs;
 use serde_json::{json, Value};
 
@@ -22,10 +23,8 @@ pub struct DeviceLogin {
     inner: Arc<Mutex<Inner>>,
 }
 
-fn held(inner: &Mutex<Inner>) -> MutexGuard<'_, Inner> {
-    inner
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+    lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// The one-time code in a line gh prints: `! First copy your one-time code: 8F2A-91C3`.
@@ -59,9 +58,7 @@ fn read(
             if let Some(code) = code_in(&line) {
                 now.code = Some(code);
                 // "Press Enter to open github.com in your browser": pressed for them
-                let mut pipe = stdin
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                let mut pipe = held(&stdin);
                 if let Some(pipe) = pipe.as_mut() {
                     let _ = pipe.write_all(b"\n").and_then(|()| pipe.flush());
                 }
@@ -73,8 +70,8 @@ fn read(
 impl DeviceLogin {
     /// Start `gh auth login --hostname <host> --web --git-protocol https --scopes repo,read:org`.
     #[allow(clippy::disallowed_methods)] // stray: no owner item yet
-    pub fn start(host: &str) -> Result<DeviceLogin, String> {
-        let gh = programs::find("gh").ok_or("gh is not installed")?;
+    pub fn start(host: &str) -> Result<DeviceLogin, Error> {
+        let gh = programs::find("gh").ok_or(Error::NoGh)?;
         let mut child = Command::new(gh)
             .args([
                 "auth",
@@ -92,8 +89,7 @@ impl DeviceLogin {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|why| format!("gh cannot run: {why}"))?;
+            .spawn()?;
         let inner = Arc::new(Mutex::new(Inner::default()));
         let stdin = Arc::new(Mutex::new(child.stdin.take()));
         let readers: Vec<_> = [

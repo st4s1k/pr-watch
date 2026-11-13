@@ -1,8 +1,8 @@
 // ---------- My PRs: the open items of a card, grouped by who owns them ----------
 // The maintainer, 2026-10-10, on #195's card: "hard to read, a lot of text, little structure", then "now looks
 // better" to specs/mycard-owners-accepted.png. Each open item (ui/mineitems/) goes to its owner's group, the first of
-// GROUPS that holds: your call goes to You; a session's answer (bin/owners.py: stuck, approval, not mine, on it,
-// sent) to that session, by its short name; the review stuck to The review; nobody to tell it to, to No session (while
+// GROUPS that holds: your call goes to You; a session's answer (thread.rs's owners: stuck, approval, not mine, on it,
+// sent, by its full id) to that session, by its short name; the review stuck to The review; nobody to tell it to, to No session (while
 // Auto-fix waits its 10 minutes: "fix session starts at 11:54"); a
 // finding, a comment, a handed change or the conflict (once Solve handed it) with no answer yet to the session that
 // lives on the PR (pr.live, ownerUi.noSession()), else to No session when none lives; to the session told
@@ -40,7 +40,7 @@ const mineOwners = (() => {
   const session = (who, c, id = who) => ({key: `s:${who}`, who, id, told: who === c.name});   // id: the session's own, for its link
   const GROUPS = [                                      // [holds(item, owner, c), its group(item, owner, c)]: the first that holds
     [i => i.call, YOU],
-    [(i, o) => o && SESSION.includes(o.kind) && o.who, (i, o, c) => session(o.who, c)],
+    [(i, o) => o && SESSION.includes(o.kind) && o.who, (i, o, c) => session(mineSay.short(o.who, c.repo), c, o.who)],
     [(i, o) => o && o.kind === "review stuck", () => ({key: "review", who: "The review"})],
     [(i, o) => o && o.kind === "waits", (i, o, c) => ({key: "nobody", who: c.nobody})],
     [(i, o, c) => !o && c.live && (WORK.includes(i.kind) || i.kind === "conflict" && c.solver), (i, o, c) => session(c.live, c, c.liveId)],
@@ -73,7 +73,7 @@ const mineOwners = (() => {
 
   function groups(pr, view = ownerUi.view()) {         // [{key, who, tone, told, facts, also, items: [item + {owner, clock}]}]
     const t = (pr.thread || {}).tell || null, owners = (pr.thread || {}).owners || {};
-    const c = {name: t && t.name ? mineSay.short(t.name, pr.repo) : "", id: t && t.session, takes: !!t && !!t.name && (TAKES.includes(t.state) || tellingUi.untold(t)),
+    const c = {repo: pr.repo, name: t && t.name ? mineSay.short(t.name, pr.repo) : "", id: t && t.session, takes: !!t && !!t.name && (TAKES.includes(t.state) || tellingUi.untold(t)),
       nobody: t && t.startsAt ? ownerUi.starts(t, view).replace(/^f/, "F") : "No session",   // while Auto-fix waits: when the fix session starts
       watch: mineSay.watchMoves(pr), none: ownerUi.noSession(pr) && !ownerUi.yours(pr)};   // in Your call the call is yours, not "No session"
     const line = (pr.live || []).find(l => l.fix);

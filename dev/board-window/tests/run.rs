@@ -53,7 +53,7 @@ fn stop_now_asks_first_naming_the_sessions_it_ends() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|x| format!("{} {}", x["lane"].as_str().unwrap(), x["label"].as_str().unwrap()).trim().to_string())
+        .map(|x| prw_dev::runners::session_name(x["lane"].as_str().unwrap(), x["label"].as_str().unwrap()))
         .collect();
     assert!(!names.is_empty(), "the saved read has runner sessions");
     let mut h = running(r, &rec, WIDE);

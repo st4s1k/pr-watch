@@ -20,7 +20,7 @@ pub fn routes() -> Router<Pages> {
 
 /// The found repos `{repo, private}` with the words in their name, at most `SHOWN`; Err says why gh did not answer.
 async fn find(host: String, words: String) -> Result<(Vec<Value>, usize), String> {
-    let list = blocking(move || repos::seen_kept(&host))
+    let list = blocking(move || repos::seen_kept(&host).map_err(|why| why.to_string()))
         .await
         .unwrap_or_else(|| Err("gh stopped".into()))?;
     let words = words.to_lowercase();

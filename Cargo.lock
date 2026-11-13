@@ -1753,6 +1753,7 @@ dependencies = [
  "prw-chat",
  "prw-core",
  "prw-errors",
+ "prw-firstrun",
  "prw-fix",
  "prw-guard",
  "prw-health",
@@ -1861,6 +1862,7 @@ dependencies = [
  "prw-install",
  "prw-settings",
  "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

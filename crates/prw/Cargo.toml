@@ -39,6 +39,7 @@ serde_json.workspace = true
 [dev-dependencies]
 portable-pty.workspace = true
 prw-core.workspace = true
+prw-firstrun.workspace = true
 regex.workspace = true
 rusqlite.workspace = true
 testkit = { path = "../testkit" }

@@ -21,6 +21,7 @@ pub mod release;
 #[allow(clippy::module_inception)] // the ship itself, among the shipping's files
 pub mod ship;
 pub mod shipworld;
+pub mod suite;
 pub mod syntax;
 pub mod world;
 
@@ -148,6 +149,14 @@ pub trait World {
     fn freeze(&mut self, folder: &str) -> Option<Vec<String>>;
     /// That list kept
     fn keep_freeze(&mut self, folder: &str, ids: &[String]);
+    /// The full suite on that sha, in the test checkout (suite.rs)
+    fn suite(&mut self, sha: &str) -> suite::Suite;
+    /// The failed tests `failed` of the suite on that sha, queued in the tests lane (`log`: the suite's log)
+    fn queue_failures(&mut self, sha: &str, log: &str, failed: &[String]);
+    /// The parked item `id` of that queue folder: its title and its whole text; none when it is not parked
+    fn parked_text(&mut self, folder: &str, id: &str) -> Option<(String, String)>;
+    /// dev/topics/<name>.md written; false when the file is there already (never overwritten)
+    fn write_topic(&mut self, name: &str, text: &str) -> bool;
     /// The seconds the usage gate holds the bug runner's builds still; none: it does not
     fn gate_wait(&mut self) -> Option<i64>;
     /// When the newest release was cut (seconds since 1970), 0 when none

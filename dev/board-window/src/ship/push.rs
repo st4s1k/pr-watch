@@ -1,10 +1,11 @@
-// The doctor's push (it was runner/ts/push.ts; `prw-dev run push <sha>`): a built commit pushed to main and released, under the
-// ship lock, so the runners and a doctor's push take turns. It is replayed over main first when main got a release or another
+// The doctor's push (it was runner/ts/push.ts; `prw-dev run push <sha>`): a built commit pushed to main, under the
+// ship lock, so the runners and a doctor's push take turns. A push releases nothing: it keeps its bump (state/.release-kind) for the
+// hourly cut, which runs the one suite for every lane's commits since the last release (release.rs). It is replayed over main first when main got a release or another
 // runner's item since its base (the work folder `ship`). No network, VPN off or GitHub down: the push waits for it (1, 2, 4, 8,
 // then every 10 min), replayed again over main each time main moved meanwhile. Then its item leaves its queue (mark.rs). The
 // runners' own ship (ship.rs) pushes through here too.
 use super::world::Real;
-use super::{mark, release, short, Held, World, MAIN};
+use super::{mark, short, Held, World, MAIN};
 use crate::reader::items::lanes;
 use std::path::Path;
 
@@ -15,9 +16,9 @@ pub fn push_wait(tries: u32) -> u64 {
     (60 << (tries.max(1) - 1).min(4)).min(600)
 }
 
-/// Whether that lane's push (LANE) is released at once: the app's, bugs' (2026-10-23) and the Refactor lane's (2026-11-06, the
-/// maintainer picked it: the Rust app is the one people run). The cut itself skips when no shipped file changed
-pub fn releases(lane: &str) -> bool {
+/// Whether that lane's push (LANE) asks for a bump: the app's, bugs' and the Refactor lane's. The bump waits for the next release
+/// (the hourly cut); the cut itself skips when no shipped file changed
+pub fn bumps(lane: &str) -> bool {
     matches!(lane, "" | "bugs" | "refactor")
 }
 
@@ -92,29 +93,26 @@ pub fn push_only(w: &mut dyn World, sha: &str) -> Option<String> {
     Some(pushed)
 }
 
-/// Under the ship lock: `sha` pushed, then main released (a Queue, Bugs or Refactor item; a test fix or a tools item only pushes
-/// and goes out with the next release). `cut`: release_cut, which waits for the bugs of the last release, or release_decided, a
-/// doctor's, which does not. `noted`: the queue folder whose record says the item is on main before the release
-/// starts (a ship's; a release takes minutes). The sha that landed, none when the push could not land
-pub fn push_and_release(w: &mut dyn World, lane: &str, sha: &str, noted: Option<&str>, cut: fn(&mut dyn World)) -> Option<String> {
+/// Under the ship lock: `sha` pushed, its lane's bump kept for the next release (a test fix or a tools item keeps none). `noted`: the
+/// queue folder whose record says the item is on main (a ship's). The sha that landed, none when the push could not land
+pub fn push_and_note(w: &mut dyn World, lane: &str, sha: &str, noted: Option<&str>) -> Option<String> {
     let build = short(sha);
-    let held = Held::take(w, &format!("push and release of {build}"), &format!("pushes {build} and releases"));
+    let held = Held::take(w, &format!("push of {build}"), &format!("pushes {build}"));
     let pushed = push_only(&mut *held.0, sha)?;
     if let Some(folder) = noted {
         mark::note_pushed(&mut *held.0, folder, &pushed);
     }
-    if releases(lane) {
+    if bumps(lane) {
         let kind = bigger(&held.0.kind_left(), lane_kind(lane)); // the lane's bump, kept until a cut lands
         held.0.keep_kind(&kind);
-        cut(&mut *held.0);
     }
     Some(pushed)
 }
 
-/// The doctor's push for that lane's runner: `sha` pushed and released, then its item out of its queue (the folder `own`, or any
+/// The doctor's push for that lane's runner: `sha` pushed, then its item out of its queue (the folder `own`, or any
 /// lane's that has it), marked with the sha that landed. False when the push did not land
 pub fn push_and_mark(w: &mut dyn World, lane: &str, own: &str, sha: &str) -> bool {
-    let Some(pushed) = push_and_release(w, lane, sha, None, release::release_decided) else { return false };
+    let Some(pushed) = push_and_note(w, lane, sha, None) else { return false };
     let folders: Vec<&str> = lanes().map(|(folder, _)| folder).collect();
     mark::mark_pushed_in(w, own, &folders, &pushed);
     true

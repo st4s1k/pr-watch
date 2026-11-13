@@ -85,9 +85,10 @@ pub fn release(w: &mut dyn WatchWorld, l: &Lane, k: &Look) -> bool {
     let Cure::Done { words, sha } = cure else { return true };
     let busy = w.has(CUT);
     if !busy {
-        // the doctor's own commit is pushed first (push releases it), never cut without it
-        let step = if sha.is_empty() { "release again".to_string() } else { format!("push {sha}") };
-        w.start(CUT, &format!("LANE={} {} {step}", env_of(l), run_line(Path::new(&w.tools()))));
+        // the doctor's own commit is pushed first (a push releases nothing), then the cut again: never a cut without it
+        let run = format!("LANE={} {}", env_of(l), run_line(Path::new(&w.tools())));
+        let again = format!("{run} release again");
+        w.start(CUT, &if sha.is_empty() { again } else { format!("{run} push {sha} && {again}") });
     }
     let then = match (busy, sha.is_empty()) {
         (true, _) => "a cut runs already".to_string(),

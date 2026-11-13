@@ -9,8 +9,7 @@ mod queueworld;
 mod shipkit;
 use prw_dev::session::ends::no_reset;
 use prw_dev::session::End;
-use prw_dev::ship::release::release_cut;
-use prw_dev::ship::push::{push_and_mark, push_and_release, push_only, push_wait};
+use prw_dev::ship::push::{push_and_mark, push_and_note, push_only, push_wait};
 use prw_dev::ship::world::Real;
 use prw_dev::ship::Lane;
 use serde_json::{json, Value};
@@ -21,35 +20,34 @@ use std::fs;
 fn pushed(lane: &str, change: impl FnOnce(&mut Kit)) -> Kit {
     let mut w = kit();
     change(&mut w);
-    assert_eq!(push_and_release(&mut w, lane, "item", None, release_cut).as_deref(), Some("item"));
+    assert_eq!(push_and_note(&mut w, lane, "item", None).as_deref(), Some("item"));
     w
 }
 
 #[test]
-fn main_did_not_move_pushed_then_released_under_the_lock() {
+fn main_did_not_move_pushed_and_its_bump_kept_under_the_lock() {
     let w = pushed("", |_| {});
-    assert_eq!(w.steps, ["hold", "fetch", "push item", "shipped item", "fetch", "cut v1.3.0 at main0", "let go"]);
-    assert_eq!(w.said, ["  pushed item to main", "  released v1.3.0"]);
-    assert_eq!(w.holds, [("push and release of item".to_string(), "pushes item and releases".to_string())]);
+    assert_eq!(w.steps, ["hold", "fetch", "push item", "shipped item", "let go"]);
+    assert_eq!(w.said, ["  pushed item to main"]);
+    assert_eq!(w.kind, "minor");
+    assert_eq!(w.holds, [("push of item".to_string(), "pushes item".to_string())]);
 }
 
 #[test]
-fn the_lane_decides_the_cut_and_the_bump() {
-    let bugs = pushed("bugs", |_| {});
-    assert_eq!(bugs.said.last().unwrap(), "  released v1.2.4"); // whatever the changelog says
-    assert_eq!(bugs.kind, "");
-    let both = pushed("bugs", |w| w.kind = "minor".into()); // a feature push whose cut did not land
-    assert_eq!(both.said.last().unwrap(), "  released v1.3.0");
-    let failed = pushed("bugs", |w| w.cuts = vec![false]);
-    assert_eq!(failed.kind, "patch"); // left for the next cut
+fn the_lane_decides_the_bump_and_no_push_cuts() {
+    assert_eq!(pushed("bugs", |_| {}).kind, "patch");
+    assert_eq!(pushed("bugs", |w| w.kind = "minor".into()).kind, "minor"); // the bigger stays
+    assert_eq!(pushed("", |w| w.kind = "patch".into()).kind, "minor");
+    assert_eq!(pushed("refactor", |_| {}).kind, "");
     for lane in ["testfix", "tools"] {
         let w = pushed(lane, |w| w.kind = "patch".into());
         assert_eq!(w.kind, "patch", "{lane}");
-        assert!(w.steps_of("cut").is_empty(), "{lane}: {:?}", w.steps);
         assert_eq!(w.said, ["  pushed item to main"], "{lane}");
     }
-    let refactor = pushed("refactor", |_| {});
-    assert_eq!(refactor.steps_of("cut"), ["cut v1.3.0 at main0"]);
+    for lane in ["", "bugs", "testfix", "tools", "refactor"] {
+        let w = pushed(lane, |_| {});
+        assert!(w.steps_of("cut").is_empty() && w.steps_of("suite").is_empty(), "{lane}: {:?}", w.steps);
+    }
 }
 
 #[test]
@@ -66,7 +64,7 @@ fn a_replay_that_cannot_stops_nothing_pushed_lock_let_go() {
     let mut w = kit();
     w.ancestors = vec![false];
     w.replays = vec![String::new()];
-    assert_eq!(push_and_release(&mut w, "", "abcdef0123", None, release_cut), None);
+    assert_eq!(push_and_note(&mut w, "", "abcdef0123", None), None);
     assert_eq!(w.said.last().unwrap(), "  main moved under abcdef0: stopping (rebase by hand)");
     assert!(w.steps_of("push").is_empty() && w.steps_of("cut").is_empty() && w.steps_of("shipped").is_empty(), "{:?}", w.steps);
     assert_eq!(w.steps.last().unwrap(), "let go");

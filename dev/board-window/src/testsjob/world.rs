@@ -1,14 +1,11 @@
 // The tests job's world, read and written for real: git in the clone and in the test checkout (the work folder `test`) with its
 // index.lock (gitlock.rs), cargo nextest under the one cargo lock, stopped while a ticket session waits for the Mac
-// (yielding.rs), what a run takes (git's changed files, `cargo metadata`), the clocks, the switches in state/, .tested-tag,
-// .changed-since and .night-ran, the program's own stamp and the job's start again in its tmux pane. The bug items' world is
-// bugworld.rs, and the two looks after a run are lookworld.rs. Twin of runner/ts/testsworld.mjs and pickworld.mjs, which are
-// gone; tests/testsjobreal.rs.
+// (yielding.rs), the clocks, the switches in state/, .tested-tag and .night-ran, the program's own stamp and the job's start again in its tmux pane. The bug items' world is
+// bugworld.rs, and the two looks after a run are lookworld.rs. Twin of runner/ts/testsworld.mjs, which is gone; tests/testsjobreal.rs.
 use super::bugs::BugWorld;
-use super::pick::{packages_of, Pkg};
 use super::state::Step;
 use super::suite::Ran;
-use super::{gitlock, yielding, Item, JobWorld, Lock, TestsWorld};
+use super::{gitlock, release_suite, yielding, Item, JobWorld, Lock, TestsWorld};
 use crate::cmds::{targetsweep, testsweep};
 use crate::control::holds::{self, ALL};
 use crate::control::runners::{tests_command, TESTS};
@@ -21,6 +18,7 @@ use crate::reader::testsjob::newest_release;
 use crate::ship::cargo::{self, nextest_filter, rust_root};
 use crate::ship::macwait::{self, Hold, MacWait, POLL};
 use crate::ship::world::{quiet_git, Real as Ship};
+use crate::ship::suite::Suite;
 use crate::ship::{short, World as _};
 use jiff::{Timestamp, Zoned};
 use regex::Regex;
@@ -38,6 +36,7 @@ pub struct Real {
     pub ship: Ship,
     pub cargo: PathBuf,
     asked: Hold,
+    held: bool, // the cargo lock is held by the caller (a release's suite): a run takes none of its own
 }
 
 /// The cargo lock, let go when dropped: every way out of a run lets go
@@ -51,7 +50,7 @@ impl Drop for Free {
 
 impl Real {
     pub fn on(ship: Ship) -> Real {
-        Real { ship, cargo: cargo::home(), asked: Hold::default() }
+        Real { ship, cargo: cargo::home(), asked: Hold::default(), held: false }
     }
 
     /// No runner: no LANE names it, so no runner's own Pause holds it
@@ -86,11 +85,9 @@ impl Real {
     }
 
     /// cargo nextest, then with no names the doctests too: the first status that is not 0, and the log's lines
-    fn steps(&mut self, cargo: &str, packages: Option<&[String]>, names: &[String], jobs: u32, log: &Path) -> Ran {
+    fn steps(&mut self, cargo: &str, names: &[String], jobs: u32, log: &Path) -> Ran {
         let root = rust_root(&self.test());
-        let scope = |list: Option<&[String]>| list.map_or(vec!["--workspace".to_string()], |list| list.iter().flat_map(|p| ["-p".to_string(), p.clone()]).collect());
-        let mut nextest: Vec<String> = [cargo, "nextest", "run", "--no-fail-fast", "--test-threads", &jobs.to_string()].map(String::from).to_vec();
-        nextest.extend(scope(packages));
+        let mut nextest: Vec<String> = [cargo, "nextest", "run", "--no-fail-fast", "--test-threads", &jobs.to_string(), "--workspace"].map(String::from).to_vec();
         if !names.is_empty() {
             nextest.extend(["-E".to_string(), names.iter().map(|name| nextest_filter(name)).collect::<Vec<_>>().join(" | ")]);
         }
@@ -99,15 +96,7 @@ impl Real {
         if !names.is_empty() || status == 127 {
             return ran;
         }
-        let libs: Option<Vec<String>> = packages.map(|list| {
-            let known = self.packages().unwrap_or_default();
-            list.iter().filter(|name| known.iter().any(|pkg| pkg.name == **name && pkg.lib)).cloned().collect()
-        });
-        let docs = scope(libs.as_deref());
-        if docs.is_empty() {
-            return ran; // none of its crates has a lib: no doctest to run
-        }
-        let doctests: Vec<String> = [cargo, "test", "--doc"].map(String::from).into_iter().chain(docs).collect();
+        let doctests: Vec<String> = [cargo, "test", "--doc", "--workspace"].map(String::from).to_vec();
         match self.yielding(log, &root, &doctests, true) {
             Ran::Done { status: doc, lines } => Ran::Done { status: if status == 0 { doc } else { status }, lines },
             yielded => yielded,
@@ -186,14 +175,6 @@ impl TestsWorld for Real {
         self.set_mark(".tested-tag", tag);
     }
 
-    fn base(&mut self) -> String {
-        self.mark(".changed-since")
-    }
-
-    fn counted(&mut self, tag: &str) {
-        self.set_mark(".changed-since", tag);
-    }
-
     fn night_ran(&mut self) -> Option<Timestamp> {
         iso(&self.mark(".night-ran"))
     }
@@ -253,7 +234,7 @@ impl TestsWorld for Real {
 
     /// Under the cargo lock: one full suite at a time on this Mac (DECISIONS). Only a whole run sweeps the build files: a part
     /// would delete what the rest uses. What killed test processes left in the temp folder goes after every run
-    fn run(&mut self, packages: Option<&[String]>, names: &[String], jobs: u32, log: &str) -> Ran {
+    fn run(&mut self, names: &[String], jobs: u32, log: &str) -> Ran {
         let (tools, test, home) = (self.ship.q.tools.clone(), self.test(), self.cargo.clone());
         let _ = Path::new(log).parent().map(fs::create_dir_all);
         let cargo = home.join("bin/cargo");
@@ -264,13 +245,15 @@ impl TestsWorld for Real {
         }
         let suite = Regex::new(r"suite-(\w+)").expect("a fixed pattern").captures(log).map_or("a release".to_string(), |found| found[1].to_string());
         let (what, lock) = (format!("tests job run of {suite}"), home.join("prw-test.lock"));
-        self.ship.take_lock(&lock, &what, &format!("runs {what}"), Some(Path::new(log)));
-        let _free = Free(lock);
-        let whole = packages.is_none() && names.is_empty();
+        let _free = (!self.held).then(|| {
+            self.ship.take_lock(&lock, &what, &format!("runs {what}"), Some(Path::new(log)));
+            Free(lock)
+        });
+        let whole = names.is_empty();
         if whole {
             self.swept(targetsweep::stamp(&test));
         }
-        let ran = self.steps(&cargo.display().to_string(), packages, names, jobs, Path::new(log));
+        let ran = self.steps(&cargo.display().to_string(), names, jobs, Path::new(log));
         if whole {
             self.swept(targetsweep::used(&tools, &test));
         }
@@ -285,16 +268,19 @@ impl TestsWorld for Real {
     fn slept(&mut self) -> f64 {
         yielding::mac_slept(&self.ship.q.tools.join("state"))
     }
+}
 
-    fn changed_since(&mut self, from: &str, sha: &str) -> Option<Vec<String>> {
-        let ran = self.ship.q.run(&self.test(), &["diff", "--name-only", &format!("{from}..{sha}")], "");
-        ran.ok().then(|| ran.stdout.lines().filter(|line| !line.is_empty()).map(String::from).collect())
-    }
-
-    /// `cargo metadata` in the test checkout; it failing: none, so the whole workspace runs
-    fn packages(&mut self) -> Option<Vec<Pkg>> {
-        let root = rust_root(&self.test());
-        let asked = Command::new(self.cargo.join("bin/cargo")).args(["metadata", "--format-version", "1", "--no-deps"]).current_dir(&root).stdin(Stdio::null()).output().ok()?;
-        asked.status.success().then(|| packages_of(&String::from_utf8_lossy(&asked.stdout), &root)).flatten()
+impl Real {
+    /// The full suite on a release's `sha` for the release cut: the cargo lock held around the checkout and the suite (the run takes
+    /// none of its own while `held`). The tests job's own checkout takes no lock yet: part 3 of the release chain
+    pub fn release_suite(&mut self, sha: &str) -> Suite {
+        let lock = self.cargo.join("prw-test.lock");
+        let what = format!("release suite of {}", short(sha));
+        self.ship.take_lock(&lock, &what, &format!("runs the {what}"), None);
+        let _free = Free(lock);
+        self.held = true;
+        let ended = release_suite(self, sha);
+        self.held = false;
+        ended
     }
 }

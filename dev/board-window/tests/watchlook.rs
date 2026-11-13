@@ -142,7 +142,7 @@ fn a_release_doctors_commit_is_pushed_before_any_new_cut() {
     let mut w = Made { results: [doc("READY 69faa9160000000000000000000000000000abcd doctor · picture fixed")].into(), log: vec![ago(1, "  release v1.80.0 failed (see x)")], ..world() };
     w.alive(&["pr-watch-tests", "pr-watch-queue"]);
     look_once(&mut w);
-    assert_eq!(w.started, ["pr-watch-release-again LANE= /t/board-window/target/release/prw-dev run push 69faa9160000000000000000000000000000abcd"]);
+    assert_eq!(w.started, ["pr-watch-release-again LANE= /t/board-window/target/release/prw-dev run push 69faa9160000000000000000000000000000abcd && LANE= /t/board-window/target/release/prw-dev run release again"]);
     assert!(w.said.contains(&"watchdog: the runner release v1.80.0 failed: picture fixed; the doctor's 69faa91 pushed, cut again".to_string()));
 }
 

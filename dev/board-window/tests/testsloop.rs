@@ -1,20 +1,19 @@
-// The tests job (src/testsjob/: mod.rs, suite.rs, pick.rs) on a made-up world: a release is marked tested before its bugs are
+// The tests job (src/testsjob/: mod.rs, suite.rs) on a made-up world: a release is marked tested before its bugs are
 // queued, a run the Mac slept through or a ticket session stopped does not count, a release with no checkout stays untested,
 // Stop, Pause and a waiting ticket start no run, a rerun that passes queues flakes, new code starts the job again between two
-// looks, the night's run is due once after 02:00, and changed files take their crates and the dependents. They were
-// runner/ts/tests/testsloop.test.mjs, suite.test.mjs, testpick.test.mjs and checkout.test.mjs. Nothing real runs.
+// looks, the night's run is due once after 02:00. They were
+// runner/ts/tests/testsloop.test.mjs, suite.test.mjs and checkout.test.mjs. Nothing real runs.
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
 use prw_dev::cmds::sonarcheck::Issue;
 use prw_dev::ship::macwait::{Hold, MacWait};
 use prw_dev::testsjob::bugs::BugWorld;
-use prw_dev::testsjob::pick::{crates_of, hour_due, packages_of, plan_run, Kind, Pkg};
 use prw_dev::testsjob::sonarlook::{Scan, Seen, SonarWorld};
 use prw_dev::testsjob::state::Step;
 use prw_dev::testsjob::suite::Ran;
 use prw_dev::testsjob::vendor::{Osv, VendorWorld, Vendored};
-use prw_dev::testsjob::{tests_job, tests_look, Item, JobWorld, Lock, Look, TestsWorld, NEW_CODE};
+use prw_dev::testsjob::{hour_due, tests_job, tests_look, Item, JobWorld, Lock, Look, TestsWorld, NEW_CODE};
 use std::collections::{BTreeSet, VecDeque};
 
 const SHA: &str = "abc1234def5678";
@@ -39,7 +38,6 @@ struct Made {
     now: Zoned,
     tag: String,
     tested: String,
-    base: String,
     night: Option<Timestamp>,
     night_line: String,
     hour: Option<Timestamp>,
@@ -52,8 +50,6 @@ struct Made {
     lock: Option<Lock>,
     runs: VecDeque<Ran>,
     sleeps: VecDeque<f64>,
-    files: Option<Vec<String>>,
-    pkgs: Option<Vec<Pkg>>,
     codes: VecDeque<String>,
     queue: String,
     said: Vec<String>,
@@ -65,7 +61,6 @@ fn made() -> Made {
         now: at(7, 14, 41),
         tag: "v1.2.3".into(),
         tested: "v1.2.2".into(),
-        base: String::new(),
         night: Some(at(7, 3, 0).timestamp()),
         night_line: "0 2 * * *".into(),
         hour: None,
@@ -78,18 +73,11 @@ fn made() -> Made {
         lock: None,
         runs: VecDeque::new(),
         sleeps: VecDeque::new(),
-        files: Some(vec!["crates/prw/src/a.rs".into()]),
-        pkgs: Some(pkgs()),
         codes: VecDeque::new(),
         queue: String::new(),
         said: vec![],
         calls: vec![],
     }
-}
-
-fn pkgs() -> Vec<Pkg> {
-    let pkg = |name: &str, deps: &[&str]| Pkg { name: name.into(), dir: format!("crates/{name}"), lib: name != "prw", deps: deps.iter().map(|d| d.to_string()).collect() };
-    vec![pkg("core", &[]), pkg("prw", &["core", "serde"]), pkg("testkit", &[]), pkg("ui", &["prw"])]
 }
 
 impl Made {
@@ -196,13 +184,6 @@ impl TestsWorld for Made {
         self.calls.push(format!("tested {tag}"));
         self.tested = tag.to_string();
     }
-    fn base(&mut self) -> String {
-        self.base.clone()
-    }
-    fn counted(&mut self, tag: &str) {
-        self.calls.push(format!("counted {tag}"));
-        self.base = tag.to_string();
-    }
     fn night_ran(&mut self) -> Option<Timestamp> {
         self.night
     }
@@ -238,9 +219,8 @@ impl TestsWorld for Made {
     fn suite_log(&mut self, _: &str) -> String {
         LOG.to_string()
     }
-    fn run(&mut self, packages: Option<&[String]>, names: &[String], jobs: u32, log: &str) -> Ran {
-        let scope = packages.map_or("workspace".to_string(), |p| p.join(","));
-        self.calls.push(format!("run {scope} [{}] {jobs} {log}", names.join(",")));
+    fn run(&mut self, names: &[String], jobs: u32, log: &str) -> Ran {
+        self.calls.push(format!("run workspace [{}] {jobs} {log}", names.join(",")));
         self.runs.pop_front().unwrap_or_else(|| done(0, "     Summary [ 1.0s] 9 tests run: 9 passed"))
     }
     fn seconds(&mut self) -> f64 {
@@ -248,13 +228,6 @@ impl TestsWorld for Made {
     }
     fn slept(&mut self) -> f64 {
         self.sleeps.pop_front().unwrap_or(0.0)
-    }
-    fn changed_since(&mut self, from: &str, sha: &str) -> Option<Vec<String>> {
-        self.calls.push(format!("diff {from}..{sha}"));
-        self.files.clone()
-    }
-    fn packages(&mut self) -> Option<Vec<Pkg>> {
-        self.pkgs.clone()
     }
 }
 
@@ -264,13 +237,13 @@ fn a_release_is_marked_tested_before_its_bugs_are_queued() {
     let mut w = made();
     w.runs = VecDeque::from([done(100, FAILS), done(100, FAILS)]);
     assert!(matches!(w.look(), Look::Nap));
-    let order = ["tested v1.2.3", "state failed v1.2.3", "state failed v1.2.3 prw::testsuite::status::the_x", "add bug-prw-testsuite-status-the-x tests", "state queued v1.2.3 prw::testsuite::status::the_x", "counted v1.2.3", "vendor", "sonar"];
+    let order = ["tested v1.2.3", "state failed v1.2.3", "state failed v1.2.3 prw::testsuite::status::the_x", "add bug-prw-testsuite-status-the-x tests", "state queued v1.2.3 prw::testsuite::status::the_x", "vendor", "sonar"];
     let after: Vec<&str> = w.calls.iter().skip_while(|call| *call != "tested v1.2.3").map(String::as_str).collect();
     assert_eq!(after, order);
-    assert_eq!(w.did("run"), ["run prw,ui [] 4 /t/sessions/suite-abc1234.log", "run workspace [prw::testsuite::status::the_x] 4 /t/sessions/suite-abc1234.log.rerun"]);
+    assert_eq!(w.did("run"), ["run workspace [] 4 /t/sessions/suite-abc1234.log", "run workspace [prw::testsuite::status::the_x] 4 /t/sessions/suite-abc1234.log.rerun"]);
     let said = [
-        "tests v1.2.3: the changed files' tests (1 file since v1.2.2: prw ui), beside the builds",
-        "  changed tests abc1234 (0 min): failed prw - rerunning 1, 4 at a time · Ran 9 tests",
+        "tests v1.2.3: the full suite, beside the builds",
+        "  suite abc1234 (0 min): failed prw - rerunning 1, 4 at a time · Ran 9 tests",
         "    FAIL prw::testsuite::status::the_x: left is not right",
         "  rerun failed too (see /t/sessions/suite-abc1234.log.rerun)",
         "    FAIL prw::testsuite::status::the_x: left is not right",
@@ -289,7 +262,7 @@ fn a_run_the_mac_slept_through_or_yielded_does_not_count() {
     w.runs = VecDeque::from([done(100, FAILS)]);
     w.sleeps = VecDeque::from([10.0, 100.0]); // 90 s of sleep during the run
     assert!(matches!(w.look(), Look::Again));
-    assert_eq!(w.said.last().unwrap(), "  changed tests abc1234: the Mac slept during the run: it does not count, run again");
+    assert_eq!(w.said.last().unwrap(), "  suite abc1234: the Mac slept during the run: it does not count, run again");
     assert_eq!((w.tested.as_str(), w.did("add").len(), w.did("tested").len()), ("v1.2.2", 0, 0));
 
     let mut w = made();
@@ -304,7 +277,7 @@ fn a_run_the_mac_slept_through_or_yielded_does_not_count() {
     w.runs = VecDeque::from([done(100, FAILS), done(100, FAILS)]);
     w.sleeps = VecDeque::from([0.0, 0.0, 61.0]);
     assert!(matches!(w.look(), Look::Again));
-    assert_eq!(w.said.last().unwrap(), "  changed tests abc1234: the Mac slept during the rerun: it does not count, run again");
+    assert_eq!(w.said.last().unwrap(), "  suite abc1234: the Mac slept during the rerun: it does not count, run again");
 }
 
 // testsloop.test.mjs and checkout.test.mjs
@@ -374,14 +347,14 @@ fn a_rerun_that_passes_queues_flakes_and_one_that_fails_queues_bugs() {
     assert_eq!(w.did("flaky"), ["flaky 2026-10-07 14:41 abc1234 prw::testsuite::status::the_x"]);
     assert_eq!(w.did("add"), ["add flaky-prw-testsuite-status-the-x tests"]);
     assert!(w.said.contains(&"  rerun passed: flakes under load".to_string()) && w.said.contains(&"tests v1.2.3: passed".to_string()));
-    assert_eq!(w.did("state"), ["state running v1.2.3 changed", "state passed v1.2.3"]);
+    assert_eq!(w.did("state"), ["state running v1.2.3 nightly", "state passed v1.2.3"]);
 
     let mut w = made(); // a build error names no test: its first error line is the failure
     w.runs = VecDeque::from([done(101, "   Compiling prw\nerror[E0425]: cannot find value `x`\nwarning: later")]);
     assert!(matches!(w.look(), Look::Nap));
-    assert_eq!(w.said[1], "  changed tests abc1234: error[E0425]: cannot find value `x` (see /t/sessions/suite-abc1234.log)");
+    assert_eq!(w.said[1], "  suite abc1234: error[E0425]: cannot find value `x` (see /t/sessions/suite-abc1234.log)");
     assert_eq!(w.did("run").len(), 1);
-    assert_eq!(w.did("state"), ["state running v1.2.3 changed", "state failed v1.2.3", "state failed v1.2.3 cargo", "state queued v1.2.3 cargo"]);
+    assert_eq!(w.did("state"), ["state running v1.2.3 nightly", "state failed v1.2.3", "state failed v1.2.3 cargo", "state queued v1.2.3 cargo"]);
     assert_eq!(w.did("add"), ["add bug-cargo tests"]); // the build error is one item
 
     let mut w = made(); // the rerun ran no test: the full run's failures stand
@@ -390,11 +363,6 @@ fn a_rerun_that_passes_queues_flakes_and_one_that_fails_queues_bugs() {
     assert!(w.said.contains(&"  the rerun ran no test (error: could not compile `prw`): the full run's failures stand".to_string()));
     assert_eq!(w.did("add"), ["add bug-prw-testsuite-status-the-x tests"]);
 
-    let mut w = made(); // no test covers the changed files: passed, nothing run
-    w.files = Some(vec!["bin/x.sh".into()]);
-    assert!(matches!(w.look(), Look::Nap));
-    assert_eq!(w.said, ["tests v1.2.3: the changed files' tests (1 file since v1.2.2), beside the builds", "  changed tests abc1234: no test covers the changed files", "tests v1.2.3: passed"]);
-    assert_eq!(w.did("run").len(), 0);
 }
 
 // testsloop.test.mjs: a tools ship changed its code; never mid-run
@@ -428,7 +396,7 @@ fn the_night_run_is_due_once_after_two() {
     w.tested = "v1.2.3".into();
     w.night = Some(at(6, 3, 0).timestamp());
     assert!(matches!(w.look(), Look::Nap));
-    assert_eq!(w.said, ["tests v1.2.3: the full suite, the night's run, beside the builds", "  suite abc1234: ALL CHECKS PASSED (Ran 9 tests) · 0 min", "tests v1.2.3: passed"]);
+    assert_eq!(w.said, ["tests v1.2.3: the full suite, beside the builds", "  suite abc1234: ALL CHECKS PASSED (Ran 9 tests) · 0 min", "tests v1.2.3: passed"]);
     assert_eq!(w.did("run"), ["run workspace [] 4 /t/sessions/suite-abc1234.log"]);
     assert_eq!(w.did("state"), ["state running v1.2.3 nightly", "state passed v1.2.3"]);
     assert_eq!(w.did("night").len(), 1);
@@ -439,44 +407,7 @@ fn the_night_run_is_due_once_after_two() {
     let mut w = made(); // nothing tested yet: no release to diff against
     w.tested = String::new();
     w.look();
-    assert_eq!(w.said[0], "tests v1.2.3: the full suite, the night's run, beside the builds");
-}
-
-// testpick.test.mjs
-#[test]
-fn changed_files_take_their_crates_and_the_dependents() {
-    let files = |list: &[&str]| list.iter().map(|f| f.to_string()).collect::<Vec<_>>();
-    let all = pkgs();
-    assert_eq!(crates_of(&files(&["crates/core/src/lib.rs"]), Some(&all)), Some(files(&["core", "prw", "ui"]))); // as far as they go
-    assert_eq!(crates_of(&files(&["crates/ui/src/a.rs", "README.txt"]), Some(&all)), Some(files(&["ui"])));
-    assert_eq!(crates_of(&files(&["dashboard/app.js", "bin/release.sh", "README.md"]), Some(&all)), Some(files(&["prw", "ui"]))); // what prw's tests read
-    assert_eq!(crates_of(&files(&["dev/notes/a.md"]), Some(&all)), Some(vec![]));
-    assert_eq!(crates_of(&files(&["Cargo.lock"]), Some(&all)), None); // the whole workspace
-    assert_eq!(crates_of(&files(&["crates/new/src/lib.rs"]), Some(&all)), None); // a file in no package
-    assert_eq!(crates_of(&files(&["crates/core/a.rs"]), None), None);
-
-    let metadata = r#"{"packages":[{"name":"prw","manifest_path":"/w/test/crates/prw/Cargo.toml","targets":[{"kind":["bin"]},{"kind":["test"]}],"dependencies":[{"name":"core"},{"name":"serde"}]},{"name":"core","manifest_path":"/w/test/crates/core/Cargo.toml","targets":[{"kind":["lib"]}],"dependencies":[]}]}"#;
-    let read = packages_of(metadata, std::path::Path::new("/w/test")).unwrap(); // cargo metadata's words, as pick.rs reads them
-    assert_eq!(read, [Pkg { name: "prw".into(), dir: "crates/prw".into(), lib: false, deps: files(&["core", "serde"]) }, Pkg { name: "core".into(), dir: "crates/core".into(), lib: true, deps: vec![] }]);
-    assert!(packages_of("error: no workspace", std::path::Path::new("/w/test")).is_none());
-
-    let mut w = made();
-    w.base = "v1.2.1".into(); // .changed-since counts, not the last tag tested
-    let plan = plan_run(&mut w, SHA, "v1.2.1", false);
-    assert_eq!((plan.kind, plan.packages.clone(), plan.said.as_str()), (Kind::Changed, Some(files(&["prw", "ui"])), "the changed files' tests (1 file since v1.2.1: prw ui)"));
-    assert_eq!(w.calls, ["diff v1.2.1..abc1234def5678"]);
-    w.files = None;
-    let plan = plan_run(&mut w, SHA, "v1.2.1", false);
-    assert_eq!((plan.packages, plan.said.as_str()), (None, "the changed files' tests (git could not tell what changed since v1.2.1: the whole workspace)"));
-    w.files = Some(files(&["crates/core/a.rs", "crates/ui/b.rs"]));
-    w.pkgs = None;
-    assert_eq!(plan_run(&mut w, SHA, "v1.2.1", false).said, "the changed files' tests (2 files since v1.2.1: the whole workspace)");
-    assert_eq!(plan_run(&mut w, SHA, "v1.2.1", true).kind, Kind::Nightly);
-
-    let mut w = made(); // a look counts from .changed-since when there is one: the release whose failures were queued
-    w.base = "v1.2.0".into();
-    w.look();
-    assert_eq!(w.said[0], "tests v1.2.3: the changed files' tests (1 file since v1.2.0: prw ui), beside the builds");
+    assert_eq!(w.said[0], "tests v1.2.3: the full suite, beside the builds");
 }
 
 #[test]

@@ -63,8 +63,6 @@ fn a_stale_index_lock_that_no_git_holds_is_removed() {
     assert_eq!(git(&test, &["rev-parse", "HEAD"]), second);
     assert!(!lock.exists());
     assert!(log(&w.q).contains("tests v1.0.1: removed an index.lock of 11 min in ../pr-watch-work/test that no git held"));
-    assert_eq!(real.changed_since(&first, &second), Some(vec!["b.txt".to_string()])); // what a changed run counts its crates from
-    assert_eq!(real.changed_since("no-such-release", &second), None);
 
     fs::write(&lock, "").unwrap(); // a lock a git holds is never removed: a process has it open, or a git works in the folder
     let open = fs::File::open(&lock).unwrap();
@@ -108,12 +106,11 @@ fn a_bug_item_lands_in_the_tests_queue_folder() {
     assert_eq!((&file["state"], &file["tag"], &file["kind"], &file["sonar"]), (&"running".into(), &"v1.2.3".into(), &"nightly".into(), &"2 new queued, 5 maintainability".into()));
     assert!(!state.join("tests-job.json.tmp").exists());
 
-    assert_eq!((real.tested_tag(), real.base(), real.night_ran()), (String::new(), String::new(), None));
+    assert_eq!((real.tested_tag(), real.night_ran()), (String::new(), None));
     real.tested("v1.2.3");
-    real.counted("v1.2.2");
     let now = real.now();
     real.ran_the_night(&now);
-    assert_eq!((real.tested_tag().as_str(), real.base().as_str()), ("v1.2.3", "v1.2.2"));
+    assert_eq!(real.tested_tag(), "v1.2.3");
     assert_eq!(fs::read_to_string(state.join(".tested-tag")).unwrap(), "v1.2.3\n");
     assert_eq!(real.night_ran().map(|at| at.as_second()), Some(now.timestamp().as_second()));
     assert_eq!(real.hour_ran(), None);
@@ -157,26 +154,24 @@ fn a_run_holds_the_cargo_lock_and_the_doctests_count() {
     let home = w.tmp.join("cargo");
     real.cargo = home.clone();
     let suite = real.suite_log("abc1234def");
-    let none = real.run(None, &[], 4, &suite);
+    let none = real.run(&[], 4, &suite);
     assert!(matches!(&none, Ran::Done { status: 127, lines } if lines.len() == 1 && lines[0].ends_with("cargo/bin/cargo: not found")), "no cargo: said, no run");
 
     made_up_cargo(&home);
     let held = format!("lock held by {}", std::process::id());
-    let mut run = |nextest: &str, doc: &str, packages: Option<&[String]>, names: &[String]| {
+    let mut run = |nextest: &str, doc: &str, names: &[String]| {
         fs::write(home.join("nextest"), nextest).unwrap();
         fs::write(home.join("doc"), doc).unwrap();
-        let Ran::Done { status, lines } = real.run(packages, names, 4, &suite) else { panic!("nobody waits") };
+        let Ran::Done { status, lines } = real.run(names, 4, &suite) else { panic!("nobody waits") };
         assert!(!home.join("prw-test.lock").exists(), "let go after the run");
         (status, lines)
     };
     let whole = ["cargo nextest run --no-fail-fast --test-threads 4 --workspace", &held, "cargo test --doc --workspace", &held].map(String::from);
-    assert_eq!(run("0", "0", None, &[]), (0, whole.to_vec())); // the lock is this process's through both steps
-    assert_eq!(run("0", "5", None, &[]).0, 5); // a doctest that fails fails the run
-    assert_eq!(run("3", "0", None, &[]).0, 3); // the first status that is not 0
-    let alone = run("3", "0", None, &words(&["prw::m::t", "core::t"]));
+    assert_eq!(run("0", "0", &[]), (0, whole.to_vec())); // the lock is this process's through both steps
+    assert_eq!(run("0", "5", &[]).0, 5); // a doctest that fails fails the run
+    assert_eq!(run("3", "0", &[]).0, 3); // the first status that is not 0
+    let alone = run("3", "0", &words(&["prw::m::t", "core::t"]));
     assert_eq!(alone, (3, vec!["cargo nextest run --no-fail-fast --test-threads 4 --workspace -E package(=prw) & (test(=m::t) | test(=t)) | package(=core) & (test(=t))".to_string(), held.clone()])); // a rerun by name: no doctests
-    let crates = run("0", "5", Some(&words(&["a", "b"])), &[]);
-    assert_eq!(crates, (0, vec!["cargo nextest run --no-fail-fast --test-threads 4 -p a -p b".to_string(), held.clone()])); // no crate known to have a lib: no doctest runs
     assert!(log(&w.q).is_empty(), "nobody held the lock: no wait is said");
 }
 

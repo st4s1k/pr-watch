@@ -1,11 +1,9 @@
 // The tests job's suite: one run of a release in the test checkout (checked out first), by cargo nextest at 4 test threads: the
-// whole workspace (the night's run) or the crates of its changed files (pick.rs); the failed tests rerun by name, 4 at a time too
+// whole workspace; the failed tests rerun by name, 4 at a time too
 // (the maintainer, 2026-10-13: "yes" to rerunning 4 at a time); a run or a rerun the Mac slept through does not count, dark wake
 // too; a run a ticket session's wait for the Mac stopped does not count either. Each step is a queue.log line, as the devboard's
-// reader reads them (src/reader/jobs.rs): the full suite's "  suite <sha7>", the changed files' "  changed tests <sha7>", so
-// the board's estimate comes from full suites only. Twin of runner/ts/suite.ts, which is gone.
+// reader reads them (src/reader/jobs.rs): "  suite <sha7>". Twin of runner/ts/suite.ts, which is gone.
 use super::bugs::{failed_of, queue_flakes};
-use super::pick::{Kind, Plan};
 use super::TestsWorld;
 use crate::loops::batch::ran_of;
 use crate::ship::cargo::nextest_failures;
@@ -73,20 +71,14 @@ fn build_error(lines: &[String]) -> String {
     format!("FAIL cargo: {line}")
 }
 
-/// One run of `sha`, checked out already: the whole workspace, or with a changed plan the crates it names (none: passed, nothing
-/// run); the failed tests rerun once, 4 at a time; each test that passes then is a flake (`queue_flakes`)
-pub fn suite(w: &mut dyn TestsWorld, sha: &str, plan: &Plan) -> SuiteEnd {
+/// One run of `sha`, checked out already: the whole workspace; the failed tests rerun once, 4 at a time; each test that passes then is a flake (`queue_flakes`)
+pub fn suite(w: &mut dyn TestsWorld, sha: &str) -> SuiteEnd {
     let build = short(sha);
     let log = w.suite_log(sha);
-    let changed = plan.kind == Kind::Changed;
-    let label = format!("{} {build}", if changed { "changed tests" } else { "suite" });
-    if changed && plan.packages.as_ref().is_some_and(|list| list.is_empty()) {
-        w.say(&format!("  {label}: no test covers the changed files"));
-        return ended(End::Passed, &log, vec![]);
-    }
+    let label = format!("suite {build}");
     let t0 = w.seconds(); // the run's time goes into queue.log (DECISIONS "The suite has a budget": 10 min at 4 jobs)
     let z0 = w.slept();
-    let (status, lines) = match w.run(plan.packages.as_deref().filter(|_| changed), &[], JOBS, &log) {
+    let (status, lines) = match w.run(&[], JOBS, &log) {
         Ran::Yielded(yielded) => return SuiteEnd { yielded, ..ended(End::Yielded, &log, vec![]) },
         Ran::Done { status, lines } => (status, lines),
     };
@@ -111,7 +103,7 @@ pub fn suite(w: &mut dyn TestsWorld, sha: &str, plan: &Plan) -> SuiteEnd {
     w.say(&format!("  {label} ({minutes} min): failed {} - rerunning {}, {JOBS} at a time{ran}", crates_of_failed(&names).join(" "), names.len()));
     named(w, &failed);
     let rerun = format!("{log}.rerun");
-    let (status, lines) = match w.run(None, &names, JOBS, &rerun) {
+    let (status, lines) = match w.run(&names, JOBS, &rerun) {
         Ran::Yielded(yielded) => return SuiteEnd { yielded, ..ended(End::Yielded, &log, vec![]) },
         Ran::Done { status, lines } => (status, lines),
     };

@@ -51,7 +51,7 @@ fn said(w: &Kit, line: &str) -> bool {
 }
 
 #[test]
-fn a_clean_commit_is_pushed_released_and_marked_done() {
+fn a_clean_commit_is_pushed_and_marked_done() {
     let mut w = changed(&[("run.sh", "echo hi\n")]);
     assert_eq!(ship(&mut w, &lane(""), SHA, TITLE), Shipped::Shipped);
     let steps = [
@@ -61,15 +61,13 @@ fn a_clean_commit_is_pushed_released_and_marked_done() {
         "fetch",
         "push abc1234def",
         "shipped abc1234def",
-        "flight app First item. pushed", // on main, said before the cut
-        "fetch",
-        "cut v1.3.0 at main0",
+        "flight app First item. pushed", // on main
         "let go",
         "done app First item. abc1234def",
         "flight app none",
     ];
     assert_eq!(w.steps, steps);
-    assert_eq!(w.said, ["  abc1234 parses (the tests job tests its release)", "  pushed abc1234 to main", "  released v1.3.0"]);
+    assert_eq!(w.said, ["  abc1234 parses (the tests job tests its release)", "  pushed abc1234 to main"]);
     assert_eq!(w.written, [("/t/sessions/syntax-abc1234.log".to_string(), String::new())]);
     assert!(w.flights.is_empty());
 }

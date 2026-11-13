@@ -191,7 +191,10 @@ impl Run<'_> {
             return self.cut_off(end, from);
         } else if lane == "refactor" || (lane == "testfix" && batch.first().is_some_and(|first| retried(&first.text))) {
             let whose = if lane == "refactor" { "the build" } else { "built alone too, its build" };
-            let why = format!("{whose} did not finish: {}", if end.result.is_empty() { "no result line" } else { &end.result });
+            let mut why = format!("{whose} did not finish: {}", if end.result.is_empty() { "no result line" } else { &end.result });
+            if lane == "testfix" && !end.answer.is_empty() {
+                why = format!("{why}; log {}", end.answer); // the red suite's topic names it
+            }
             if !self.finish(false) || !self.park_it("-", &why, item, &could_not) {
                 return STOPPING; // refactor: a miss parks it; testfix: built alone too, the second miss parks it
             }

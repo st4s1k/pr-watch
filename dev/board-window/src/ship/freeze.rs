@@ -60,13 +60,14 @@ pub fn hold(w: &mut dyn World) -> Option<String> {
     Some(format!("  release waits for {} queued at the last release", parts.join(" and ")))
 }
 
-/// A release went out: the items queued now are the lists
+/// A release went out: the items queued now are the lists, and the red suite's list is done
 pub fn reset(w: &mut dyn World) {
     for folder in LISTS {
         if let Some(now) = w.queued_now(folder) {
             w.keep_freeze(folder, &now);
         }
     }
+    w.keep_freeze("tests", &[]);
 }
 
 /// The seconds the usage gate holds the bug runner's builds still, from queue.log's lines: none when it is not paused, 0 when its

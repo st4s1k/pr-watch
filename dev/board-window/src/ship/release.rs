@@ -3,11 +3,14 @@
 // (state/.release-kind; the maintainer, 2026-10-26: "Lane rule + cut check"); a cut by hand has no kind: minor with an **Added**
 // in CHANGELOG.md's Unreleased section, else patch. Nothing when no file the app ships changed since the newest tag, or when
 // there is no Unreleased section: that work ships with the next release. A cut that fails because main moved under it is cut
-// again at main's new head. A ticket session that waits for the Mac holds the cut (macwait.rs). No suite runs first: the tests
-// job tests each release (the maintainer, 2026-10-23: "tests go along but don't decide the release"). A cut waits until the bugs
-// queued at the last release are done (freeze.rs), but for a doctor's cut again: that version was decided.
+// again at main's new head. A ticket session that waits for the Mac holds the cut (macwait.rs). The cut is one chain (the maintainer,
+// 2026-11-13 03:18: "existing bugs finish, tests run, failed tests are fixed, tests green, release is a go"): the bugs and refactor
+// items queued at the last release are done (freeze.rs), but for a doctor's cut again, whose version was decided; then the items a
+// red suite queued (suite.rs); then the full suite on main's head, on every head a cut tries. Red: its failures are queued in the tests
+// lane and nothing is cut; green: the release goes. Pushes keep their bump (state/.release-kind) and release nothing.
 use super::freeze;
 use super::macwait::{hold_while, Hold};
+use super::suite;
 use super::world::Real;
 use super::{short, Held, World};
 use crate::progress::lines::hm;
@@ -71,10 +74,14 @@ fn cut_main(w: &mut dyn World, waits: bool) {
         if next.is_empty() {
             return w.say("  nothing to release: CHANGELOG.md has no Unreleased section (it ships with the next release)");
         }
-        if waits && again == 0 {
-            if let Some(why) = freeze::hold(w) {
+        if again == 0 {
+            let held = if waits { freeze::hold(w) } else { None }; // a doctor's cut again: no wait for the bugs
+            if let Some(why) = held.or_else(|| suite::waits(w)) {
                 return w.say(&why); // the kind stays kept
             }
+        }
+        if let Some(why) = suite::run(w, &head) {
+            return w.say(&why); // red or not counted: nothing is cut, the kind stays kept
         }
         if w.cut(&next, &head) {
             w.keep_kind("");
@@ -129,7 +136,7 @@ pub fn keep_failed(log: &Path, now: jiff::Timestamp) -> PathBuf {
 }
 
 /// `prw-dev run release [again]`: main's head cut as the next release, under the ship lock; it waits for the bugs queued at the last
-/// release. `again`: a doctor's cut again, which does not wait. Exit 0 whatever the cut did (queue.log says); 2 a wrong call
+/// release, then runs the full suite. `again`: a doctor's cut again, which does not wait for the bugs but runs the suite. Exit 0 whatever the cut did (queue.log says); 2 a wrong call
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     let mut w = Real::at(tools, "");
     match args {

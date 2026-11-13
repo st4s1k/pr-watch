@@ -162,17 +162,19 @@ up to the calendar, their own budget, their own rate. Each keeps its own numbers
 `prw-dev run start` works through `dev/queue/<lane>/` in tmux, one item at a time: the usage gate, then a fresh
 headless session builds and commits the first item and ends with `READY <sha>`. What an earlier build left uncommitted
 goes on a branch `stopped/dev-<time>` (found 2026-10-09: an earlier build's leftovers stop the next one). The
-runner (no tokens) then checks the item, pushes and releases; each failed check gets one fix session, then the item
+runner (no tokens) then checks the item and pushes it; each failed check gets one fix session, then the item
 parks and the queue goes on. Shipping never waits for the full suite.
-- Tests go along but do not decide the release (the maintainer, 2026-10-23: "tests go along but don't decide the
-  release"). A feature build is checked to be fully covered by its own tests (2026-10-26: "no feature build goes
-  untested (fully)"). A bugs push bumps the patch, a features push the minor (2026-10-26: "Lane rule + cut check").
+- A release is one chain (the maintainer, 2026-11-13 03:18: "existing bugs finish, tests run, failed tests are fixed, tests
+  green, release is a go"). The bugs and refactor items queued at the last release finish. Then the full suite runs on
+  main's head (`ship/suite.rs`, in the test checkout under the cargo lock). Red: its failures are queued in the tests
+  lane and nothing is cut. The next cut waits for them, then runs the suite again. A test parked after two fixes gets a
+  topic in `dev/topics/`, and the maintainer decides. Green: the release goes. A push keeps its bump for the hourly cut
+  (a bugs push the patch, a features push the minor; 2026-10-26: "Lane rule + cut check"). A feature build must be
+  fully covered by its own tests (2026-10-26: "no feature build goes untested (fully)").
 - The tests job (`prw-dev run tests`, in `board-window/src/testsjob/`; tmux
   `pr-watch-tests`; the maintainer, 2026-10-06: "tests can be a separate parallel job on the
-  release tag or something, and you can add bugfixes to the queue later") tests the newest release once an hour (`state/.hour-ran` keeps the last start); a run takes
-  the crates its change touched and the crates that depend on them, the night's run the whole workspace, by `cargo
-  nextest run` and `cargo test --doc` (2026-10-13: "yes" to "test only what changed on each release with the full
-  suite nightly"). A real failure becomes an S · bug item. After each run it scans origin/main with SonarQube and checks the
+  release tag or something, and you can add bugfixes to the queue later") tests the newest release once an hour (`state/.hour-ran` keeps the last start); every run is the
+  whole workspace, by `cargo nextest run` and `cargo test --doc`. The changed-files pick is gone (2026-11-13). A real failure becomes an S · bug item. After each run it scans origin/main with SonarQube and checks the
   bundled third-party files for known holes (2026-10-27: "Queue it").
 - The errors loop (tmux `pr-watch-errors`; the maintainer, 2026-10-06: "why isn't it auto handled by the main job ...
   orchestrator"): PR Watch's new error records, and the runners' own red errors, get a short triage session that queues
@@ -370,7 +372,7 @@ The Refactor queue has the same list in `state/lane-refactor.json` (2026-11-13 0
 A cut waits for the same bugs and refactor items, one `queue.log` line says "release waits for 1 bug and 2 refactor items
 queued at the last release" (it names only the counts above 0). Two 3-hour
 rules let it out (2026-11-09 19:45 and 20:01): the usage gate holds the builds for over 3 hours, or holds them while the last
-release is 3 hours old. A doctor's `prw-dev run release again` and its push never wait: that version was decided. The Bugs
+release is 3 hours old. A doctor's `prw-dev run release again` never waits for them: that version was decided. After the wait the cut runs the full suite (the chain above), and waits again for the items a red suite queued. The Bugs
 and Refactor queues draw a teal tag before the first row not in the next release.
 
 ## VIP (2026-10-27)

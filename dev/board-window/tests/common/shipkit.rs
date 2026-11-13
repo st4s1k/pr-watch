@@ -6,11 +6,13 @@
 use std::collections::BTreeMap;
 use prw_dev::ship::macwait::MacWait;
 use prw_dev::ship::mark::Flight;
+use prw_dev::ship::suite::Suite;
 use prw_dev::ship::syntax::Parsed;
 use prw_dev::ship::{Commit, SessionEnd, ShipWorld, World};
 
 pub struct Kit {
     pub steps: Vec<String>,
+    pub trail: Vec<String>, // every step and every said line ("said: <line>"), in order
     pub said: Vec<String>,
     pub slept: Vec<u64>,
     pub holds: Vec<(String, String)>,      // each step the ship lock was held for: what, next
@@ -51,6 +53,9 @@ pub struct Kit {
     pub gate: Option<i64>,                       // seconds the usage gate holds the bug runner's builds still
     pub seconds: i64,                            // now
     pub tag_at: i64,                             // when the newest release was cut
+    pub suites: Vec<Suite>,                      // each release suite's end, Green when none left
+    pub parked: BTreeMap<String, (String, String)>, // by id, a parked item of the tests lane: its title and text
+    pub topics: Vec<(String, String)>,           // each topic written: its name and text
 }
 
 /// A fix session that ended with that last line on that model
@@ -66,6 +71,7 @@ fn look<T: Clone>(looks: &mut Vec<T>, none: T) -> T {
 pub fn kit() -> Kit {
     Kit {
         steps: vec![],
+        trail: vec![],
         said: vec![],
         slept: vec![],
         holds: vec![],
@@ -106,6 +112,9 @@ pub fn kit() -> Kit {
         gate: None,
         seconds: 0,
         tag_at: 0,
+        suites: vec![],
+        parked: BTreeMap::new(),
+        topics: vec![],
     }
 }
 
@@ -127,6 +136,7 @@ impl Kit {
         put(&mut self.bugs_now, now);
     }
     fn step(&mut self, s: String) {
+        self.trail.push(s.clone());
         self.steps.push(s);
     }
     /// The steps that start so
@@ -150,6 +160,7 @@ impl World for Kit {
         if self.heads.is_empty() { "main0".into() } else { self.heads.remove(0) }
     }
     fn say(&mut self, line: &str) {
+        self.trail.push(format!("said: {line}"));
         self.said.push(line.into());
     }
     fn sleep(&mut self, seconds: u64) {
@@ -237,6 +248,23 @@ impl World for Kit {
     }
     fn keep_freeze(&mut self, folder: &str, ids: &[String]) {
         self.freeze.insert(folder.into(), ids.to_vec()); // no step: the old tests' step lists stay
+    }
+    fn suite(&mut self, sha: &str) -> Suite {
+        self.step(format!("suite at {sha}"));
+        if self.suites.is_empty() { Suite::Green } else { self.suites.remove(0) }
+    }
+    fn queue_failures(&mut self, sha: &str, _log: &str, failed: &[String]) {
+        self.step(format!("queue {} failures of {sha} in tests", failed.len()));
+    }
+    fn parked_text(&mut self, _folder: &str, id: &str) -> Option<(String, String)> {
+        self.parked.get(id).cloned()
+    }
+    fn write_topic(&mut self, name: &str, text: &str) -> bool {
+        let new = !self.topics.iter().any(|(n, _)| n == name);
+        if new {
+            self.topics.push((name.into(), text.into()));
+        }
+        new
     }
     fn gate_wait(&mut self) -> Option<i64> {
         self.gate

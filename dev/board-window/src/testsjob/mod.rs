@@ -1,7 +1,6 @@
 // The tests job, `prw-dev run tests` (tmux pr-watch-tests; the maintainer, 2026-10-06: "tests can be a separate parallel job on the
 // release tag or something, and you can add bugfixes to the queue later"): each new release tag tested beside the builds, one at
-// a time (a newer tag waits; the tags in between are covered by it): the tests of the files changed since the last one tested,
-// and once a night the full suite (pick.rs); what still fails in the rerun becomes an S · bug item (bugs.rs). A release that
+// a time (a newer tag waits; the tags in between are covered by it): the full suite; what still fails in the rerun becomes an S · bug item (bugs.rs). A release that
 // cannot be checked out stays untested: the next look tries again. A new build of this program: the job starts again on it after
 // the look, so a run under way finishes first (2026-10-22: a job started on 2026-10-20 still queued its failures in the Bugs after
 // the tests runner shipped). Its state is in state/tests-job.json, for the devboard (state.rs). After a run come the bundled
@@ -12,7 +11,6 @@ pub mod bugworld;
 pub mod cmd;
 pub mod gitlock;
 pub mod lookworld;
-pub mod pick;
 pub mod sonarlook;
 pub mod state;
 pub mod suite;
@@ -24,7 +22,8 @@ use crate::ship::macwait::{who_waits, Hold, MacWait, POLL};
 use bugs::{queue_bugs, BugWorld};
 use jiff::{Timestamp, Zoned};
 use crate::reader::jobclock;
-use pick::{hour_due, plan_run, Kind, Pkg};
+use crate::ship::short;
+use crate::ship::suite::Suite;
 use regex::Regex;
 use sonarlook::{sonar_look, SonarWorld};
 use state::Step;
@@ -85,9 +84,6 @@ pub trait TestsWorld: BugWorld + SonarWorld + VendorWorld {
     /// state/.tested-tag: the last tag tested
     fn tested_tag(&mut self) -> String;
     fn tested(&mut self, tag: &str);
-    /// state/.changed-since: the release a changed run counts from
-    fn base(&mut self) -> String;
-    fn counted(&mut self, tag: &str);
     /// state/.night-ran: when the last night's run ended
     fn night_ran(&mut self) -> Option<Timestamp>;
     fn ran_the_night(&mut self, at: &Zoned);
@@ -110,16 +106,12 @@ pub trait TestsWorld: BugWorld + SonarWorld + VendorWorld {
     fn unlock(&mut self);
     /// Where a suite's log goes: sessions/suite-<sha7>.log
     fn suite_log(&mut self, sha: &str) -> String;
-    /// cargo nextest run (-p `packages`, none: the workspace) or just the tests `names` (with none: all), `jobs` threads, into `log`
-    fn run(&mut self, packages: Option<&[String]>, names: &[String], jobs: u32, log: &str) -> Ran;
+    /// cargo nextest run on the workspace, or just the tests `names` (with none: all), `jobs` threads, into `log`
+    fn run(&mut self, names: &[String], jobs: u32, log: &str) -> Ran;
     /// The clock, in seconds
     fn seconds(&mut self) -> f64;
     /// Seconds this Mac has slept since it started, dark wake too
     fn slept(&mut self) -> f64;
-    /// git diff --name-only <from>..<sha>; none: git could not
-    fn changed_since(&mut self, from: &str, sha: &str) -> Option<Vec<String>>;
-    /// cargo metadata's workspace packages; none: it could not
-    fn packages(&mut self) -> Option<Vec<Pkg>>;
 }
 
 /// What the job does after one look
@@ -193,13 +185,11 @@ pub fn tests_look(w: &mut dyn TestsWorld, told: &mut BTreeSet<String>, hold: &mu
         return Look::Nap;
     }
     told.remove(&tag); // checked out: a later failure is said again
-    let since = Some(w.base()).filter(|base| !base.is_empty()).unwrap_or_else(|| w.tested_tag());
-    let plan = plan_run(w, &sha, &since, night);
-    w.say(&format!("tests {tag}: {}, beside the builds", plan.said));
-    w.tests_job(Step::Running, &tag, plan.kind.as_str());
+    w.say(&format!("tests {tag}: the full suite, beside the builds"));
+    w.tests_job(Step::Running, &tag, "nightly");
     let started = w.now();
     w.started_the_hour(Some(&started)); // when it starts, so a long run does not stack
-    let ran = suite(w, &sha, &plan);
+    let ran = suite(w, &sha);
     match ran.end {
         End::Slept => {
             w.started_the_hour(None);
@@ -214,7 +204,7 @@ pub fn tests_look(w: &mut dyn TestsWorld, told: &mut BTreeSet<String>, hold: &mu
         End::Passed | End::Failed => {}
     }
     w.tested(&tag); // first: a step after it that fails never runs the suite again
-    if plan.kind == Kind::Nightly {
+    if night {
         let at = w.now();
         w.ran_the_night(&at);
     }
@@ -225,7 +215,6 @@ pub fn tests_look(w: &mut dyn TestsWorld, told: &mut BTreeSet<String>, hold: &mu
         w.tests_job(Step::Failed, &tag, "");
         queue_bugs(w, &tag, &ran.log, &ran.failed);
     }
-    w.counted(&tag); // the next run counts from here, so a failure in untouched code is queued now or never seen again
     scan(w, &tag);
     Look::Nap
 }
@@ -248,5 +237,26 @@ pub fn tests_job(w: &mut dyn TestsWorld) {
             Look::Hold => w.nap(POLL),
             _ => {}
         }
+    }
+}
+
+/// True when no tests run started in the last hour (the maintainer, 2026-11-10: "Hourly (Recommended)"); none ever: due
+pub fn hour_due(now: &Zoned, last_started: Option<Timestamp>) -> bool {
+    last_started.is_none_or(|at| now.timestamp().as_second() - at.as_second() >= 3600)
+}
+
+/// The full suite on a release's `sha`, checked out first, for the release cut (ship/release.rs): the tests job's own runs
+/// say the same in `tests_look`. A checkout that fails, a Mac that slept and a ticket session that waits stop it: no result
+pub fn release_suite(w: &mut dyn TestsWorld, sha: &str) -> Suite {
+    let git = checkout(w, sha, &short(sha));
+    if !git.is_empty() {
+        return Suite::Stopped(format!("no checkout: {git}"));
+    }
+    let ran = suite(w, sha);
+    match ran.end {
+        End::Passed => Suite::Green,
+        End::Failed => Suite::Red { log: ran.log, failed: ran.failed },
+        End::Slept => Suite::Stopped("the Mac slept during it".to_string()),
+        End::Yielded => Suite::Stopped(who_waits(&ran.yielded)),
     }
 }

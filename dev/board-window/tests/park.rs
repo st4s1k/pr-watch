@@ -95,3 +95,14 @@ fn the_real_world_parks_the_item_marks_its_build_and_lets_the_lock_go() {
     let log = queueworld::log(&w.q);
     assert!(log.contains(&format!("  parked \"First item.\": {WHY} (dev/queue/parked; the queue goes on)\n")), "{log}");
 }
+
+#[test]
+fn a_tests_lane_park_says_the_maintainer_decides() {
+    let queueworld::World { tmp: _tmp, origin: _origin, clone, q } = queueworld::ready("park-tests");
+    queueworld::put(&q, "queued", "tests", "fix-the-test", "Fix the test.", json!({}), true);
+    let sha = queueworld::git(&clone, &["rev-parse", "HEAD"]);
+    let mut w = Real::on(q, Lane::of("testfix", "", "", ""));
+    assert!(park(&mut w, &sha, WHY, "Fix the test."));
+    let why = queueworld::json_of(&w.q, "parked/tests/fix-the-test.json")["parked"]["why"].as_str().unwrap().to_string();
+    assert_eq!(why, format!("{WHY}; its build is refs/parked/fix-the-test ({}); the maintainer decides", &sha[..7]));
+}

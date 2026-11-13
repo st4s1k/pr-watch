@@ -225,7 +225,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   left out of Parked. No park goes to WORK.md, work.md or main.
 - Later, in every lane: read the same way (`reader/later.rs`), newest first, a red line for a file that fails its checks.
 - The Jobs card under Runners (`jobs.rs`, `reader/jobrows.rs`) has seven rows. They are Groom, Docs sweep, Doctors,
-  Errors triage, Release cut, Tests night run and the Windows and Linux check. A row starts with Pause, or Resume while the job is paused (`pause|resume groom|docsweep|doctor|errors|release|systems|tests`).
+  Errors triage, Release cut, Full suite and the Windows and Linux check. A row starts with Pause, or Resume while the job is paused (`pause|resume groom|docsweep|doctor|errors|release|systems|tests`).
   Then it has Session, State, Last run, Next run, Run now and Share of the week as a percent
   (`reader/shares.rs`). A paused job's State reads "Paused by you · <time>" in amber, and its Next run reads "on Resume".
   The Pause ends no session. The next start waits.

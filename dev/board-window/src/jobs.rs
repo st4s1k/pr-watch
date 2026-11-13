@@ -1,6 +1,6 @@
 // The Jobs card under Runners (DECISIONS "Background Claude jobs are jobs, not runners. One Jobs table shows them, and
 // each has its own model, effort and source", 2026-11-07): one row each for Groom, Docs sweep, Doctors, Errors
-// triage, the release cut, the tests' night run and the Windows and Linux check, in the Runners table's look. Each row starts with its Pause (Resume while paused: "I want to be able to pause
+// triage, the release cut, the tests job and the Windows and Linux check, in the Runners table's look. Each row starts with its Pause (Resume while paused: "I want to be able to pause
 // any job I want", "put the pause before the session button", the maintainer, 2026-11-07), then has Session, its state,
 // last run, next run (its time and rule: jobclock.rs; "on Resume" while paused), Run now and its share of
 // the week as a percent; an unreadable clock is a reason in red in place of
@@ -53,7 +53,7 @@ fn run_now(key: &str, running: bool) -> Result<Cmd, &'static str> {
         "docsweep" => Ok(cmd(&["docsweep", "start"])),
         "doctor" => Err("Doctors start on trouble, never by hand."),
         "release" => Err("The cut starts by itself when main has unreleased changes."),
-        "tests" => Err("The night run starts at its time; each new release is tested by itself."),
+        "tests" => Err("The full suite runs in each release cut, before the tag."),
         "systems" => Err("The check starts at its time when crates/ changed."),
         _ => Err("The errors triage starts on new errors, never by hand."),
     }

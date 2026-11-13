@@ -116,11 +116,14 @@ fn root_of(tools: &Path) -> String {
     format!("{}/", work_of(tools).join("test").display())
 }
 
-/// The suite log of the release `tag`: what failed first, then the log's last lines. Why not, when it cannot be read: git cannot
+/// The suite log of the release `tag` (or `main <sha7>`): what failed first, then the log's last lines. Why not, when it cannot be read: git cannot
 /// find the tag, or the log is gone
 pub fn read(tools: &Path, tag: &str) -> Result<SuiteLog, String> {
-    let sha = git(&tools.join(".."), &["rev-list", "-n1", tag], &format!("git rev-list of {tag}"))?;
-    let sha = sha.trim();
+    let sha = match tag.strip_prefix("main ") {
+        Some(short) => short.to_string(), // a release cut's suite: the tag is its sha7
+        None => git(&tools.join(".."), &["rev-list", "-n1", tag], &format!("git rev-list of {tag}"))?.trim().to_string(),
+    };
+    let sha = sha.as_str();
     if sha.is_empty() {
         return Err(format!("No suite log for {tag}."));
     }

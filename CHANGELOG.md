@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A session's help names its own kind
+
+- **Changed** `prw <word> --help` in a PR Watch session now ends with its own kind, for example
+  `prw guard words review`, not `<kind>`.
+- **Fixed** A review session took `<kind>` for a word and ran `prw guard words resolve`, which the guard refused.
+
 ### My tickets: "My PRs" lands on the ticket
 
 - **Fixed** Pressing "My PRs" on a My tickets row now scrolls to that ticket's block on My PRs and lights it. It

@@ -143,7 +143,7 @@ const ticketCard = (() => {
   const row = {key: "API-191", url: "#", button: null};
   const quiet = () => Promise.resolve({ok: true, rows: []});   // the gallery reads no Jira: none posted
   const shown = states => Object.fromEntries(Object.entries(states).map(([name, props]) => [name, {readComments: quiet, ...props}]));
-  return Object.assign(part("ticketcard", {draw, frame: "ticketcard-frame", states: shown({
+  return Object.assign(part("ticketcard", {kind: "card", note: "A ticket's card under its row.", draw, frame: "ticketcard-frame", states: shown({
     "asks you": {c: samples.asks, r: row},
     "plan ready": {c: samples.ready, r: Object.assign({}, row, {button: {label: "Build it", act: "build", primary: true}})},
     "a round of questions": {c: samples.round, r: row},

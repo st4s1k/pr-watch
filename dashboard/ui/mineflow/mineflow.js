@@ -57,7 +57,7 @@ const mineFlow = (() => {
 
   const sample = (on, locked = []) => ({steps: STEPS.map(s => Object.assign({}, s, {label: switchHelp.name(s.help),
     on: on.includes(s.name), locked: locked.includes(s.name), needs: "auto-fix"}))});
-  return Object.assign(part("mineflow", {draw, frame: "mineflow-frame", states: {
+  return Object.assign(part("mineflow", {kind: "bar", note: "My PRs' flow under the summary line.", draw, frame: "mineflow-frame", states: {
     "Review, Fix and Push on": sample(["Review", "Fix", "Push"]),
     "all on": sample(["Review", "Fix", "Push", "Merge"]),
     "Fix off: Push greyed, Merge on": sample(["Review", "Push", "Merge"], ["Push"]),

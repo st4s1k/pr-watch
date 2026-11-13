@@ -30,7 +30,7 @@ const shutDownWords = (() => {
   }
 
   const draw = (el, props) => { el.innerHTML = rows(props); };
-  return Object.assign(part("shutdown", {draw, frame: "panel offrows-frame", states: {
+  return Object.assign(part("shutdown", {kind: "other", note: "Shut down, said the same way everywhere.", draw, frame: "panel offrows-frame", states: {
     "nothing runs": {running: [], queued: 0, choose: true},
     "a review runs, 3 queued": {running: ["api#212"], queued: 3, choose: true},
     "the panel: two run": {running: ["api#212", "web#80"], queued: 0, choose: false},

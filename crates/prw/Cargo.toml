@@ -42,6 +42,7 @@ portable-pty.workspace = true
 prw-activity.workspace = true
 prw-core.workspace = true
 prw-firstrun.workspace = true
+prw-pages.workspace = true
 regex.workspace = true
 rusqlite.workspace = true
 testkit = { path = "../testkit" }

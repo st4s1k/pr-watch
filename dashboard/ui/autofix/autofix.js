@@ -65,8 +65,10 @@ const autofixUi = (() => {
   }
 
   const none = () => {};
-  return Object.assign(part("autofix", {draw, frame: "autofix-frame", states: {
-    "a PR's, off": {on: false, pr: "api#199", onFlip: none},
+  return Object.assign(part("autofix", {kind: "other", note: "A PR's own Auto-fix switches.", control: true,
+    lacks: {hover: "None. Not checked.", disabled: "None. Not checked.", busy: "None. Not checked.", error: "None. Not checked."},
+    draw, frame: "autofix-frame", states: {
+    normal: {on: false, pr: "api#199", onFlip: none},
     "a PR's, both off": {on: false, pr: "api#199", onFlip: none, push: false, onPush: none},
     "a PR's, on": {on: true, pr: "api#199", onFlip: none, push: true, onPush: none},
     "a PR's, on, staged only": {on: true, pr: "api#199", onFlip: none, push: false, onPush: none},

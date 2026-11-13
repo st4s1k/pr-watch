@@ -65,7 +65,7 @@ const mapTicket = (() => {
     prs: [{pr: "api#120", state: "Waits for GitHub", label: "Waits for GitHub"}]}, more);
   const sub = (key, title, state, label, h, running = false) => ({key, title, state, label, since: state ? at(h, 0) : null, running});
   const draw = (target, props) => render(html`<${Panel} ...${props}/>`, target);
-  return Object.assign(part("mapticket", {draw, frame: "panel statemap-frame", states: {
+  return Object.assign(part("mapticket", {kind: "dialog", note: "The Stages popup of a ticket.", draw, frame: "panel statemap-frame", states: {
     "a ticket at Building": {map: ticket(), view: {when: () => "08:00"}},
     "a ticket at Done": {map: ticket({done: ["Reading", "Planning", "Plan ready", "Building", "Testing"].map((word, i) => row(word, word, 4, i)), taken: [],
       now: {part: "step", state: "Done", label: "Done", since: at(4, 5), words: "", running: false}, toGo: [], prs: []}), view: {when: () => "04:05"}},

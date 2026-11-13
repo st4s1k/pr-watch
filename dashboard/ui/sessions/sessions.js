@@ -139,12 +139,14 @@ const sessionSheet = (() => {
     id: "api-212-review", tmux: "review-api-212", session: "s-1", can: {term: true, end: "review-stop", export: true, endIt: false}}, more);
   const list = (rows, more) => Object.assign({rows, page: 1, pages: 1, when: iso => iso.slice(11, 16),
     live: rows.filter(r => r.state !== "ended" && !r.own).length, rogue: rows.filter(r => r.rogue).length}, more);
-  return Object.assign(part("sessions", {draw, frame: "panel sessions-frame", states: {
-    "live and ended": list([row(),
+  return Object.assign(part("sessions", {kind: "row", note: "Every Claude session, a row each.",
+    lacks: {hover: "None. Not checked.", disabled: "None. Not checked.", busy: "None. Not checked.", error: "None. Not checked."},
+    draw, frame: "panel sessions-frame", states: {
+    normal: {...list([row(),
       row({repo: "web", pr: 77, job: "private review", state: "open", until: "2026-10-06T18:27:00Z", tmux: "review-web-77", can: {term: true, end: "review-close", export: true}}),
       row({repo: "billing", pr: 73, job: "review answering your session", state: "open", owes: true, tmux: "review-billing-73-2", can: {term: true, end: "review-close", export: true}}),
       row({pr: 209, state: "ended", endedAt: "2026-10-06T13:02:00Z", why: "finished: 2 findings", can: {export: true}}),
-      row({pr: 205, job: "conflict pass", state: "ended", endedAt: "2026-10-06T11:15:00Z", why: "died: exit 1", actions: 3, units: 52000, can: {}})]),
+      row({pr: 205, job: "conflict pass", state: "ended", endedAt: "2026-10-06T11:15:00Z", why: "died: exit 1", actions: 3, units: 52000, can: {}})])},
     "a rogue one": list([row({rogue: "no record holds it", job: "", head: null, actions: null, units: null, tmux: "review-api-12", pr: 12, can: {endIt: true}}),
       row({rogue: "its window is gone", state: "ended", why: "its window is gone", can: {endIt: true}}),
       row({own: "the review timer", repo: null, pr: null, tmux: "pr-watch-timer", actions: null, units: null, can: {}}),

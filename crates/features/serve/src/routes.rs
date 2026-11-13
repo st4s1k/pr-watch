@@ -41,6 +41,14 @@ const LOOK: [Keep; 4] = [
 
 /// The routes of one listener, behind the guard.
 pub fn router(app: App) -> Router {
+    let pages = prw_pages::Pages {
+        templates: app.shared.templates.clone(),
+        token: app.shared.token.clone(),
+        state_dir: app.shared.state_dir.clone(),
+        look_dir: app.shared.pages.clone(),
+        setup: crate::firstrun::setup(&app),
+    };
+    let for_gallery = pages.clone();
     Router::new()
         .route("/", get(index))
         .route("/index.html", get(index))
@@ -48,10 +56,7 @@ pub fn router(app: App) -> Router {
             "/panel",
             get(|State(app): State<App>| async move { html(&app, "index.html") }),
         )
-        .route(
-            "/gallery",
-            get(|State(app): State<App>| async move { html(&app, "gallery.html") }),
-        )
+        .route("/gallery", get(move |State(app): State<App>| async move { gallery(&app, &for_gallery) }))
         .route("/logs", get(logs))
         .route("/vendor/{file}", get(vendor))
         .route("/fonts/{file}", get(font))
@@ -60,13 +65,7 @@ pub fn router(app: App) -> Router {
         .route("/api/ui", axum::routing::post(save_look))
         .route("/api/phone", get(phone).post(phone_switch))
         .route("/api/quit", axum::routing::post(quit))
-        .merge(prw_pages::router(
-            app.shared.templates.clone(),
-            &app.shared.token,
-            app.shared.state_dir.clone(),
-            app.shared.pages.clone(),
-            crate::firstrun::setup(&app),
-        ))
+        .merge(prw_pages::router(pages))
         .merge(crate::action::routes())
         .merge(crate::cards::routes())
         .merge(crate::chatroutes::routes())
@@ -115,14 +114,30 @@ pub fn look(shared: &Shared) -> Value {
     Value::Object(ui)
 }
 
-fn html(app: &App, name: &str) -> Response {
-    let body = page::page(
+fn body(app: &App, name: &str) -> String {
+    page::page(
         &app.shared.pages,
         name,
         &look(&app.shared).to_string(),
         &title(app),
-    );
-    ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], body).into_response()
+    )
+}
+
+fn html(app: &App, name: &str) -> Response {
+    (
+        [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+        body(app, name),
+    )
+        .into_response()
+}
+
+/// The parts catalogue: the page, with the template parts drawn by their templates (`</` written `<\/`, so a part's
+/// markup cannot end the script).
+fn gallery(app: &App, pages: &prw_pages::Pages) -> Response {
+    let parts = prw_pages::gallery::drawn(pages).to_string();
+    let page = body(app, "gallery.html")
+        .replace("/*{{TEMPLATE_PARTS}}*/[]", &parts.replace("</", "<\\/"));
+    ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], page).into_response()
 }
 
 async fn index(State(app): State<App>) -> Response {

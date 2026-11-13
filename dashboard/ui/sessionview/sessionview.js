@@ -96,5 +96,5 @@ const sessionView = (() => {
     "an ended session": {name: "ABC-123-api-195-review", card: `<div class="screen ended"><div class="screen-note">Ended 14:02 · last screen</div>${SCREEN}</div>`},
     "a session with no screen": {name: "ABC-123-api-195-plan", card: '<div class="screen none">No screen for this session.</div>'},
   };
-  return Object.assign(part("sessionview", {draw, frame: "panel sessionview-frame", states}), {open, close, shown: () => shown});
+  return Object.assign(part("sessionview", {kind: "dialog", note: "A session's screen, view only.", draw, frame: "panel sessionview-frame", states}), {open, close, shown: () => shown});
 })();

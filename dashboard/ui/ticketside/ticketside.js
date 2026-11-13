@@ -142,7 +142,7 @@ const ticketSide = (() => {
   const thread = () => Promise.resolve({ok: true, rows: jiraComment.samples.map(c => ({...c, key: "API-212"}))});   // the gallery's comments
   const row = (key, title, more) => Object.assign({key, title, url: "#", status: "In Progress", tone: "prog", priority: "= Medium",
     ptone: "medium", side: side()}, more);
-  return Object.assign(part("ticketside", {draw: (el, {r, adding, readComments}) => render(r ? html`<${Ticket} r=${r} adding=${adding} readComments=${readComments}/>` : html`<${Hint}/>`, el),
+  return Object.assign(part("ticketside", {kind: "card", note: "The opened ticket, like Jira.", draw: (el, {r, adding, readComments}) => render(r ? html`<${Ticket} r=${r} adding=${adding} readComments=${readComments}/>` : html`<${Hint}/>`, el),
     frame: "ticketside-frame", states: {
       "a ticket": {r: row("API-212", "Payouts: pay back a voided bet", {side: side({decisions: decided})}), readComments: thread},
       "Add a decision, opened": {r: row("API-212", "Payouts: pay back a voided bet", {side: side({decisions: decided})}), adding: true},

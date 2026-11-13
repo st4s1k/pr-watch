@@ -52,7 +52,7 @@ const criteriaUi = (() => {
   const card = acs => ({review: {acs_key: "ABC-4590", acs_from: "Acceptance criteria", acs_numbered: true, acs}});
   const NUMBERS = [criterion("1", "Retries three times.", "met", {file: "src/a.py", line: 4, test: "shouldRetryThreeTimes"}),
     criterion("2", "Never pays twice.", "partly", {file: "src/a.py", line: 9}), criterion("3", "Archived tiers leave the list.", "missed")];
-  return Object.assign(part("criteria", {frame: "panel", draw: (el, {pr}) => { el.innerHTML = html(pr); }, states: {
+  return Object.assign(part("criteria", {kind: "other", note: "The ticket's criteria.", frame: "panel", draw: (el, {pr}) => { el.innerHTML = html(pr); }, states: {
     "numbers only": {pr: card(NUMBERS)},
     "named by a word": {pr: card(NUMBERS.slice(0, 2).concat(criterion("Metric", "Counts each rejected control.", "partly"),
       criterion("WARN log", "Logs a WARN line for each skipped row.", "partly")))},

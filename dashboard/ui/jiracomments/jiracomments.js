@@ -44,7 +44,7 @@ const jiraComments = (() => {
 
   // the samples, for the gallery: comments, none, failed, on a phone
   const says = (...list) => ({ok: true, rows: list});
-  return Object.assign(part("jiracomments", {draw, frame: "jiracomments-frame", states: {
+  return Object.assign(part("jiracomments", {kind: "card", note: "A ticket's comments.", draw, frame: "jiracomments-frame", states: {
     "comments": {got: says(...jiraComment.samples)},
     "a thread": {got: says(...jiraComment.samples.slice(0, 3).map((c, i) => i === 1 ? {...c, parent: jiraComment.samples[0].id} : c))},
     "none": {got: says()},

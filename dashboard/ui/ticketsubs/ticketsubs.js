@@ -79,8 +79,10 @@ const ticketSubs = (() => {
     sub("API-218", "Payouts: answer the bank's second question", "In Progress", "prog", {card: {owner: "You:",
       say: "its session ended. Resume goes on from its plan."}, button: {act: "start", label: "Resume"}}),
     sub("API-217", "Payouts: close the batch", "Closed", "done")]}, more);
-  return Object.assign(part("ticketsubs", {draw, frame: "ticketsubs-frame", states: {
-    "a story's subtasks": {r: story()},
+  return Object.assign(part("ticketsubs", {kind: "row", note: "A story's subtasks, a row each.",
+    lacks: {hover: "None. Not checked.", disabled: "None. Not checked.", busy: "None. Not checked.", error: "None. Not checked."},
+    draw, frame: "ticketsubs-frame", states: {
+    normal: {r: story()},
     "no session of PR Watch's": {r: story({onPrs: undefined, card: undefined})},
     "closed ones, a comment and no session": {r: {key: "API-212", subtasks: [   // a closed one says "Nothing left", card or not
       sub("API-213", "Payouts: find the voided bets", "Closed", "done", {card: {owner: "Nothing for you now:", say: "the delivery is done."}}),

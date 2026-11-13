@@ -302,7 +302,7 @@ const myTickets = (() => {
   const read = (more, opened = [], readComments = quiet) => ({opened, local: true, readComments, answer: Object.assign({login: true, lastRead: "read from Jira 14:41", note: "",
     stale: false, refused: false, count: sprint.length + started.length + future.length + backlog.length, points: true,
     flow: {plan: true}, groups}, more)});
-  return Object.assign(part("mytickets", {draw, frame: "tickets-frame", states: {
+  return Object.assign(part("mytickets", {kind: "card", note: "Your Jira tickets, by where the work is.", draw, frame: "tickets-frame", states: {
     "every group, the folds closed": read({}),
     "a story opened: its subtasks in its card": read({}, ["API-212"]),
     "a story with no session opened": read({count: 1, groups: [{id: "open", title: "", note: "", rows: [payback], fold: false}]},

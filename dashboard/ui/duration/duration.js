@@ -31,8 +31,10 @@ const duration = (() => {
 
   const draw = (el, props) => render(html`<${Duration} onSave=${() => {}} ...${props}/>`, el);
   const rule = {least: 60, off: true, rule: "at least 1 min, or Manual"};
-  return Object.assign(part("duration", {draw, frame: "panel dur-frame", states: {
-    "empty": {label: "After hours", value: 0, rule},
+  return Object.assign(part("duration", {kind: "other", note: "An interval field, hours and minutes.", control: true,
+    lacks: {hover: "None. Not checked.", disabled: "None. Not checked.", busy: "None. Not checked.", error: "None. Not checked."},
+    draw, frame: "panel dur-frame", states: {
+    normal: {label: "After hours", value: 0, rule},
     "in force": {label: "During hours", value: 7200, rule},
     "not whole minutes": {label: "During hours", value: 45, rule},
   }}), {Duration});

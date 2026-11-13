@@ -34,6 +34,6 @@ const checkPills = (() => {
   const pr = {repo: "acme/api", number: 89, ci: {failing: [check("test", true), check("lint", false), check("build", true),
     check("PR Size Labeler", false), check("e2e", true)]}};
   const draw = (el, {open}) => { el.innerHTML = `<div class="pstate"><div class="pills">${html(pr, pill, open).join("")}</div></div>`; };
-  return Object.assign(part("checkpills", {draw, frame: "panel", states: {"5 failing, folded": {open: false}, "5 failing, opened": {open: true}}}),
+  return Object.assign(part("checkpills", {kind: "other", note: "A row's failing checks, a pill each.", draw, frame: "panel", states: {"5 failing, folded": {open: false}, "5 failing, opened": {open: true}}}),
     {html, listen});
 })();

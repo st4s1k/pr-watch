@@ -58,7 +58,7 @@ const threadUi = (() => {
     + " def send(self):\n+    if self.tries >= 3:\n+        return\n     self.tries += 1";
   const sample = more => Object.assign({threads: {f1: [said("API-12", "2026-10-06T20:27:00Z", "fixed locally"),
     said("review", "2026-10-06T20:29:00Z", "read it: f1 fixed locally against 6bc7a0c")]}, waiting: {}, told: {}}, more);
-  return Object.assign(part("thread", {draw, frame: "panel finding", states: {
+  return Object.assign(part("thread", {kind: "other", note: "The replies on a finding.", draw, frame: "panel finding", states: {
     "a short thread": {shown: sample(), id: "f1"},
     "folded past 3": {shown: sample({threads: {f1: ["is this still needed?", "yes: the retry loops forever", "fixed locally",
       "read it: fixed locally", "noted, ready to push"].map((text, i) => said(i % 2 ? "review" : "API-12", `2026-10-06T20:2${i}:00Z`, text))}}), id: "f1"},

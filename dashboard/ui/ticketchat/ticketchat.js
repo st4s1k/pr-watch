@@ -84,7 +84,7 @@ const ticketChat = (() => {
     msg(2, "09:11", "session", "say", "It counts as void: the ticket's second criterion says so."),
     msg(3, "09:14", "session", "plan", "Repo: api\n- [planned] A voided market closes its payment check\n- [planned] A cancelled one too", {label: "The plan · API-7", key: "API-7"})];
   const draw = (el, props) => render(html`<${Pane} ...${props}/>`, el);
-  return Object.assign(part("ticketchat", {draw, frame: "ticketchat-frame", states: {
+  return Object.assign(part("ticketchat", {kind: "card", note: "The Ticket chat.", draw, frame: "ticketchat-frame", states: {
     "open, with a plan": open(record("started"), PLAN),
     "asked about a row": Object.assign(open(record("started"), PLAN),
       {quote: {id: "x", head: "AC 2 · retry.py:48", words: "A voided market closes its payment check, and a cancelled one too, in the same way."}}),

@@ -39,13 +39,17 @@ const wordPick = (() => {
   }
 
   const LEVELS = [["", "default (Full review)"], ["full", "Full review"], ["comments", "Comments only"], ["none", "Not reviewed"]];
-  const draw = (el, {value, typed}) => {
+  const draw = (el, {value, typed, hover}) => {
     el.innerHTML = `<span class="rr-s">PRs by ${text({q: "who", value: typed, placeholder: "anyone", label: "Author", list: ""})} get `
       + `${select({q: "review_level", value, choices: LEVELS, label: "What a review may do"})}</span>`;
     sync(el);
+    if (hover) showHover(el, "button.wp-w");
   };
-  return Object.assign(part("wordpick", {draw, frame: "panel", states: {
-    "closed": {value: "comments", typed: "dotnet"},
+  return Object.assign(part("wordpick", {kind: "menu", note: "A word in a rule that opens its own list.",
+    lacks: {disabled: "None. Not checked.", busy: "None. Not checked.", error: "None. Not checked."},
+    draw, frame: "panel", states: {
+    normal: {value: "comments", typed: "dotnet"},
+    hover: {value: "comments", typed: "dotnet", hover: true},
     "default (…) muted": {value: "", typed: "dotnet"},
     "anyone, muted and italic": {value: "none", typed: ""},
   }}), {select, text, sync});

@@ -42,7 +42,7 @@ const mapReview = (() => {
     now: {part: "reviewed", state: "Reviewed, nothing open", label: "Reviewed, nothing open", since: at(21, 16, 4), words: "comments only", running: false},
     toGo: [{part: "reviewed", state: "Merged", label: "Merged", who: "the author, or auto-merge"}]});
   const view = {when: iso => iso.slice(11, 16)};
-  return Object.assign(part("mapreview", {draw: (target, props) => render(html`<${Panel} ...${props}/>`, target), frame: "panel statemap-frame", states: {
+  return Object.assign(part("mapreview", {kind: "dialog", note: "The Stages popup of a PR you review.", draw: (target, props) => render(html`<${Panel} ...${props}/>`, target), frame: "panel statemap-frame", states: {
     "a reviewed PR at Approved": {map: review(), view},
     "a Comments-only review in Quiet": {map: quiet, view}}}), {Panel});
 })();

@@ -132,7 +132,7 @@ const chatPart = (() => {
     msg(6, "01:55", "session", "ask", "Keep 90 days from the order or from its delivery?\n\nThe ticket says \"90 days\". The parent says delivery."),
   ];
   const long = Array.from({length: 15}, (_, i) => `- line ${i + 1} of a long answer`).join("\n");
-  return Object.assign(part("chat", {draw, frame: "chat-frame", states: {
+  return Object.assign(part("chat", {kind: "other", note: "One chat part for every use.", draw, frame: "chat-frame", states: {
     "empty": data([]),
     "thread": data(thread, {seen: 5}),
     "working": data([...thread.slice(0, 4), msg(7, "01:56", "session", "working", "Reading the ticket")], {busy: true, now: "reading the code"}),

@@ -52,8 +52,10 @@ const ticketMenu = (() => {
     if (open) openKey = k;
     render(html`<${TicketMenu} k=${k} items=${items} onPick=${onPick}/>`, el);
   };
-  return Object.assign(part("ticketmenu", {draw, frame: "ticketmenu-frame", states: {
-    "Start in my session, closed": {items: [{label: "Start in my session", act: "mine"}]},
+  return Object.assign(part("ticketmenu", {kind: "menu", note: "A My tickets row's ⋯ menu.",
+    lacks: {hover: "None. Not checked.", disabled: "None. Not checked.", busy: "None. Not checked.", error: "None. Not checked."},
+    draw, frame: "ticketmenu-frame", states: {
+    normal: {items: [{label: "Start in my session", act: "mine"}]},
     "Start in my session, open": {k: "API-210", items: [{label: "Start in my session", act: "mine"}], open: true},
     "Open terminal, closed": {k: "API-205", items: [{label: "Open terminal", act: "term"}]},
   }}), {draw, TicketMenu});

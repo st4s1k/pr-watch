@@ -66,7 +66,7 @@ const ciDot = (() => {
   const sample = {green: sampleOf("green"), running: sampleOf("running"), none: sampleOf("none"), unknown: sampleOf(null),
     red: sampleOf("red", {redSince: "2026-10-12T14:02:00Z",
       failing: [{name: "build (ubuntu-latest)", url: "https://github.com/acme/api/actions/runs/1"}]})};
-  return Object.assign(part("cidot", {draw, frame: "panel repos", states: {
+  return Object.assign(part("cidot", {kind: "other", note: "The dot before a repo's name: main's CI.", draw, frame: "panel repos", states: {
     "each colour": {rows: [{name: "passed", said: sample.green}, {name: "failed", said: sample.red},
       {name: "running", said: sample.running}, {name: "no checks", said: sample.none}, {name: "not read yet", said: sample.unknown}]},
     "red, its words": {rows: [{name: "failed", said: sample.red, open: true}, {name: "running", said: sample.running},

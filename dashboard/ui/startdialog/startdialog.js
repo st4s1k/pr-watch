@@ -35,7 +35,7 @@ const startDialog = (() => {
     <div class="foot"><button>Cancel</button><button class="primary">Start</button></div></div></div>`, el);
 
   const ticket = {key: "API-209", title: "Limits: audit log for limit changes"};
-  return Object.assign(part("startdialog", {draw, frame: "startdialog-frame", states: {
+  return Object.assign(part("startdialog", {kind: "dialog", note: "Start on a ticket: how far PR Watch goes.", draw, frame: "startdialog-frame", states: {
     "Build it, then I decide": {...ticket, full: false},
     "Fully automatic": {...ticket, full: true},
   }}), {choose});

@@ -21,7 +21,7 @@ const needsYouUi = (() => {
   const card = (calls, more = {}) => Object.assign({repo: "api", number: 199, calls, activeAt: "2026-10-07T09:00:00Z"}, more);
   const call = {key: "call:f2", id: "f2", text: "f2: 3 rounds without agreement"};
   const at = hash => "#" + hash;
-  return Object.assign(part("needsyou", {draw, frame: "needsyou-frame", states: {
+  return Object.assign(part("needsyou", {kind: "other", note: "What waits for your call.", draw, frame: "needsyou-frame", states: {
     "one call": {prs: [card([call])], at},
     "three on two PRs": {prs: [card([call, Object.assign({}, call, {key: "push:ab12", id: ""})]), card([call], {number: 204})], at},
     "nothing waits": {prs: [card([])], at},

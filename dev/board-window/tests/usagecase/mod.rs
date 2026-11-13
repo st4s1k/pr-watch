@@ -5,8 +5,8 @@
 
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
-use prw_dev::cmds::usage::gate::WAITS;
 use prw_dev::cmds::usage::{figures_text, report_text, series_text, text, World};
+use prw_dev::Error;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -43,7 +43,7 @@ impl Case {
         Case { dir }
     }
 
-    pub fn world(&self, fetch: impl Fn() -> Result<Value, String> + 'static) -> World {
+    pub fn world(&self, fetch: impl Fn() -> Result<Value, Error> + 'static) -> World {
         World { tools: self.dir.clone(), claude: self.dir.join("home/.claude"), tz: tz(), fetch: Box::new(fetch), kind: Box::new(|| None) }
     }
 
@@ -64,7 +64,7 @@ impl Case {
         self.series_with(|| Ok(Value::Null))
     }
 
-    pub fn series_with(&self, fetch: impl Fn() -> Result<Value, String> + 'static) -> Value {
+    pub fn series_with(&self, fetch: impl Fn() -> Result<Value, Error> + 'static) -> Value {
         serde_json::from_str(&series_text(&self.world(fetch), now())).unwrap()
     }
 
@@ -74,26 +74,26 @@ impl Case {
     }
 
     /// The same with Anthropic made up to answer `fetch`
-    pub fn figures_with(&self, at: i64, fetch: impl Fn() -> Result<Value, String> + 'static) -> Value {
+    pub fn figures_with(&self, at: i64, fetch: impl Fn() -> Result<Value, Error> + 'static) -> Value {
         serde_json::from_str(&figures_text(&self.world(fetch), at)).unwrap()
     }
 
     /// The same, with the login naming the plan `kind`
-    pub fn figures_as(&self, at: i64, kind: Option<&'static str>, fetch: impl Fn() -> Result<Value, String> + 'static) -> Value {
+    pub fn figures_as(&self, at: i64, kind: Option<&'static str>, fetch: impl Fn() -> Result<Value, Error> + 'static) -> Value {
         let mut world = self.world(fetch);
         world.kind = Box::new(move || kind.map(str::to_string));
         serde_json::from_str(&figures_text(&world, at)).unwrap()
     }
 
     /// The plain run's lines with the login naming the plan `kind`
-    pub fn report_as(&self, kind: Option<&'static str>, fetch: impl Fn() -> Result<Value, String> + 'static) -> Vec<String> {
+    pub fn report_as(&self, kind: Option<&'static str>, fetch: impl Fn() -> Result<Value, Error> + 'static) -> Vec<String> {
         let mut world = self.world(fetch);
         world.kind = Box::new(move || kind.map(str::to_string));
         report_text(&world, now()).lines().map(str::to_string).collect()
     }
 
     /// The plain run's lines of a world whose Anthropic answers `fetch`
-    pub fn report(&self, fetch: impl Fn() -> Result<Value, String> + 'static) -> Vec<String> {
+    pub fn report(&self, fetch: impl Fn() -> Result<Value, Error> + 'static) -> Vec<String> {
         report_text(&self.world(fetch), now()).lines().map(str::to_string).collect()
     }
 
@@ -107,8 +107,7 @@ impl Case {
         let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
         match text(&self.world(|| Ok(Value::Null)), &args, now()) {
             Ok(said) => (0, said),
-            Err(why) if why.starts_with(WAITS) => (2, why),
-            Err(why) => (1, why),
+            Err(why) => (why.exit_code(), why.to_string()),
         }
     }
 

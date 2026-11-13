@@ -22,7 +22,7 @@ fn words(w: &[&str]) -> Vec<String> {
 
 /// A press from the board: the door's answer
 fn press(tools: &Path, w: &[&str]) -> Result<String, String> {
-    cmds::run(tools, &words(w), true).expect("a moved command")
+    cmds::run(tools, &words(w), true).expect("a moved command").map_err(|why| why.to_string())
 }
 
 fn json_of(path: &Path) -> Value {
@@ -483,4 +483,28 @@ fn the_lock_is_let_go_when_its_holder_fails() {
     assert!(failed.is_err());
     assert!(!lock.exists(), "the lock stayed");
     assert_eq!(cmds::files::with_lock(&lock, || 7).unwrap(), 7);
+}
+
+#[test]
+fn the_board_error_keeps_its_words_and_exit_codes() {
+    use prw_dev::error::IoAt;
+    use prw_dev::Error;
+    let missing = Err::<(), _>(std::io::Error::from(std::io::ErrorKind::NotFound)).at("a.json").unwrap_err();
+    assert_eq!(missing.to_string(), "a.json: entity not found");
+    assert_eq!(missing.exit_code(), 1);
+    let usage = "usage: prw-dev run source <runner> <value>";
+    assert_eq!(Error::Usage(usage.into()).to_string(), usage);
+    assert_eq!(Error::Waits("Build waits for room: 98 %".into()).to_string(), "Build waits for room: 98 %");
+    assert_eq!(Error::Refused("no such item".into()).to_string(), "no such item");
+    assert_eq!(Error::Failed("HTTP 500".into()).to_string(), "HTTP 500");
+    assert_eq!(Error::Part("held".into()).to_string(), "held");
+    assert_eq!(String::from(Error::Refused("x".into())), "x");
+    assert_eq!(serde_json::to_string(&Error::Failed("x".into())).unwrap(), "\"x\"");
+    assert_eq!(Error::from("from a part".to_string()).to_string(), "from a part");
+    assert_eq!(Error::Usage("u".into()).exit_code(), 2);
+    assert_eq!(Error::Waits("w".into()).exit_code(), 2);
+    assert_eq!(Error::Refused("r".into()).exit_code(), 1);
+    assert_eq!(Error::Failed("f".into()).exit_code(), 1);
+    assert_eq!(Error::Part("p".into()).exit_code(), 1);
+    assert_eq!(Error::Part("usage: x".into()).exit_code(), 2);
 }

@@ -2,11 +2,12 @@
 // line's words are unit-tested in report.rs; here the whole run on made-up logs, readings and runner sessions.
 mod usagecase;
 
+use prw_dev::Error;
 use serde_json::{json, Value};
 use std::fs;
 use usagecase::{iso, now, week_with_builds, Case, DAY, HOUR};
 
-fn none() -> Result<Value, String> {
+fn none() -> Result<Value, Error> {
     Ok(Value::Null)
 }
 

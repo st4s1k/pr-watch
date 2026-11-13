@@ -8,6 +8,7 @@ use super::logs::{load_all, sum, Row};
 use super::falls::Falls;
 use super::week::{iso, reading, Reading, Source};
 use super::{World, DAY, HOUR, WEEK};
+use crate::Error;
 use crate::reader::gaterule::Gate;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -102,19 +103,19 @@ fn keep_calibration(w: &World, r: &Reading, rows: &[Row], now: i64) {
 }
 
 /// The figures at `now`; why not when there is no live reading and no calibration to estimate from
-pub fn figures(w: &World, now: i64) -> Result<Figures, String> {
+pub fn figures(w: &World, now: i64) -> Result<Figures, Error> {
     let rows = load_all(w, now - WEEK); // as the plain run each minute, so the cache keeps the same files
     figures_of(w, now, &rows).map(|(f, _, _)| f)
 }
 
 /// The figures from the week's replies `rows`, with the week's use (tenths) and its reset, which the plain run needs too
-pub(super) fn figures_of(w: &World, now: i64, rows: &[Row]) -> Result<(Figures, f64, i64), String> {
+pub(super) fn figures_of(w: &World, now: i64, rows: &[Row]) -> Result<(Figures, f64, i64), Error> {
     let g = Gate::read(w.json(&w.state("gate.json")).as_ref());
     let Some(r) = reading(w, now, rows) else {
-        return Err("no calibration: prw-dev run usage --calibrate <week %> <5h %> <week reset ISO> <5h reset ISO>, from /usage".into());
+        return Err(Error::Refused("no calibration: prw-dev run usage --calibrate <week %> <5h %> <week reset ISO> <5h reset ISO>, from /usage".into()));
     };
     if !r.used.is_finite() || !r.week.is_finite() {
-        return Err("the calibration has 0 units in 1 % of the week: prw-dev run usage --calibrate again".into());
+        return Err(Error::Refused("the calibration has 0 units in 1 % of the week: prw-dev run usage --calibrate again".into()));
     }
     let pace = looked(w, &g, rows, r.used, r.week_reset, now);
     if r.source == Source::Live && r.week >= 1.0 {

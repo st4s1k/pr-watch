@@ -155,7 +155,7 @@ impl GateWorld for Real<'_> {
         match catch_unwind(AssertUnwindSafe(|| crate::cmds::usage::run(self.tools, &args))) {
             Ok(Ok(_)) => true,
             Ok(Err(why)) => {
-                log_wait(self.tools, &why);
+                log_wait(self.tools, &why.to_string());
                 false
             }
             Err(panic) => {

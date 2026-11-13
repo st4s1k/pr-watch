@@ -66,6 +66,7 @@ pub mod unpark;
 pub mod usage;
 
 use crate::control;
+use crate::Error;
 use std::path::{Path, PathBuf};
 
 /// Each moved command: its name, its arguments and what it does (the words of `prw-dev run help`)
@@ -163,9 +164,17 @@ const HELP: &[(&str, &str, &str)] = &[
 
 /// Runs a moved command with the words after `prw-dev run`; none when the command is not one of the moved ones.
 /// `board`: the press came from the devboard (queue.log then says "by you, on the board")
-pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, String>> {
+pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, Error>> {
     let (name, rest) = args.split_first()?;
-    Some(match name.as_str() {
+    if name == "usage" {
+        return Some(usage::run(tools, rest));
+    }
+    Some(parts(tools, name, rest, args, board)?.map_err(Error::Part))
+}
+
+/// The moved commands whose part is not yet converted: their errors are words. Goes with the last part.
+fn parts(tools: &Path, name: &str, rest: &[String], args: &[String], board: bool) -> Option<Result<String, String>> {
+    Some(match name {
         "gate-set" => gateset::run(tools, rest, board),
         "lane-mark" => lanemark::run(tools, rest),
         "endsession" => endsession::run(rest),
@@ -175,7 +184,6 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "prw-dev" | "board-window" => restart::run(tools, rest),
         "overlap" => overlap::run(tools, rest),
         "groom-check" => groomcheck::run(tools, rest),
-        "usage" => usage::run(tools, rest),
         "source" => source(tools, rest, board),
         "git-hooks" => crate::githooks::install(tools),
         "side-by-side" => sidebyside::run(tools, rest),
@@ -289,7 +297,7 @@ pub fn main(args: &[String]) -> i32 {
         }
         Some(Err(why)) => {
             eprintln!("{why}");
-            if why.starts_with("usage:") || why.starts_with(usage::gate::WAITS) { 2 } else { 1 } // a build that waits is 2 too
+            why.exit_code()
         }
         None => {
             eprintln!("prw-dev run: no command {name}");

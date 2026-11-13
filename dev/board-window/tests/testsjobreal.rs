@@ -129,10 +129,10 @@ fn a_bug_item_lands_in_the_tests_queue_folder() {
 }
 
 /// A made-up cargo in `home`: it says its words and who holds the cargo lock, and ends as the files in `home` say (`nextest`,
-/// `doc`); any other word (metadata) fails
+/// `gallery` for the run of ignored tests, `doc`); any other word (metadata) fails
 fn made_up_cargo(home: &Path) {
     let (lock, ends) = (home.join("prw-test.lock").display().to_string(), home.display().to_string());
-    let body = format!("#!/bin/sh\necho \"cargo $*\"\n[ -d '{lock}' ] && echo \"lock held by $(cat '{lock}/pid')\"\ncase \"$1\" in\n  nextest) exit \"$(cat '{ends}/nextest')\" ;;\n  test) exit \"$(cat '{ends}/doc')\" ;;\n  *) exit 9 ;;\nesac\n");
+    let body = format!("#!/bin/sh\necho \"cargo $*\"\n[ -d '{lock}' ] && echo \"lock held by $(cat '{lock}/pid')\"\ncase \"$*\" in *run-ignored\\ only*) exit \"$(cat '{ends}/gallery')\" ;; esac\ncase \"$1\" in\n  nextest) exit \"$(cat '{ends}/nextest')\" ;;\n  test) exit \"$(cat '{ends}/doc')\" ;;\n  *) exit 9 ;;\nesac\n");
     fs::create_dir_all(home.join("bin")).unwrap();
     fs::write(home.join("bin/cargo"), body).unwrap();
     fs::set_permissions(home.join("bin/cargo"), fs::Permissions::from_mode(0o755)).unwrap();
@@ -154,22 +154,25 @@ fn a_run_holds_the_cargo_lock_and_the_doctests_count() {
 
     made_up_cargo(&home);
     let held = format!("lock held by {}", std::process::id());
-    let mut release = |nextest: &str, doc: &str| {
+    let mut release = |nextest: &str, gallery: &str, doc: &str| {
         fs::write(home.join("nextest"), nextest).unwrap();
+        fs::write(home.join("gallery"), gallery).unwrap();
         fs::write(home.join("doc"), doc).unwrap();
         let ended = real.release_suite(&sha);
         assert!(!home.join("prw-test.lock").exists(), "let go after the run");
         (ended, fs::read_to_string(&suite).unwrap().lines().map(String::from).collect::<Vec<_>>())
     };
-    let whole = ["cargo nextest run --no-fail-fast --test-threads 4 --workspace", &held, "cargo test --doc --workspace", &held].map(String::from);
-    assert_eq!(release("0", "0"), (Suite::Green, whole.to_vec())); // the lock is this process's through the checkout and both steps
-    assert!(matches!(release("0", "5").0, Suite::Red { .. }), "a doctest that fails fails the run");
-    assert!(matches!(release("3", "0").0, Suite::Red { .. }), "the first status that is not 0");
+    let whole = ["cargo nextest run --no-fail-fast --test-threads 4 --workspace", &held, "cargo nextest run --no-fail-fast --workspace --run-ignored only --success-output final -E test(the_gallery_)", &held, "cargo test --doc --workspace", &held].map(String::from);
+    assert_eq!(release("0", "0", "0"), (Suite::Green, whole.to_vec())); // the lock is this process's through the checkout and both steps
+    assert!(matches!(release("0", "0", "5").0, Suite::Red { .. }), "a doctest that fails fails the run");
+    assert!(matches!(release("0", "4", "0").0, Suite::Red { .. }), "a red gallery test fails the run");
+    assert!(matches!(release("3", "0", "0").0, Suite::Red { .. }), "the first status that is not 0");
     fs::write(home.join("nextest"), "3").unwrap();
+    fs::write(home.join("gallery"), "0").unwrap();
     fs::write(home.join("doc"), "0").unwrap();
     let Ran::Done { status, lines } = real.run(&words(&["prw::m::t", "core::t"]), 4, &suite) else { panic!("nobody waits") };
     let alone = (status, lines);
-    assert_eq!(alone, (3, vec!["cargo nextest run --no-fail-fast --test-threads 4 --workspace -E package(=prw) & (test(=m::t) | test(=t)) | package(=core) & (test(=t))".to_string()])); // a rerun by name: no doctests, and no lock of its own
+    assert_eq!(alone, (3, vec!["cargo nextest run --no-fail-fast --test-threads 4 --workspace --run-ignored all -E package(=prw) & (test(=m::t) | test(=t)) | package(=core) & (test(=t))".to_string()])); // a rerun by name: no doctests, and no lock of its own
     assert!(!log(&w.q).contains("waits"), "nobody held the lock: no wait is said");
 }
 

@@ -4,7 +4,7 @@
 //! enter), so the page's htmx is refused by its origin and a test that wants a part posts or fetches it itself.
 //! Without Google Chrome (`CHROME=<path>` for another) a test says so and passes (as the Python page tests did).
 #![allow(dead_code)]
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -33,6 +33,11 @@ pub fn run_at(server: &Server, path: &str, width: u32, script: &str) -> Option<V
         eprintln!("no Google Chrome: this page test is skipped");
         return None;
     };
+    Some(run_with(&chrome, server, path, width, script))
+}
+
+/// `run_at` with the browser the caller names (the gallery's render test runs in the headless shell).
+pub fn run_with(chrome: &Path, server: &Server, path: &str, width: u32, script: &str) -> Value {
     // the style inline: a sheet from another origin cannot be read by the test's script
     let look = body_of(server.page("/look.css"));
     let page = body_of(server.page(path));
@@ -105,7 +110,7 @@ pub fn run_at(server: &Server, path: &str, width: u32, script: &str) -> Option<V
     let said = pre(&dom, "prw-out").unwrap_or_else(|| panic!("the script did not finish: {dom}"));
     let value: Value = serde_json::from_str(&said).unwrap_or_else(|why| panic!("{why}: {said}"));
     assert!(value.get("error").is_none(), "the script failed: {value}");
-    Some(value)
+    value
 }
 
 fn pre(dom: &str, id: &str) -> Option<String> {

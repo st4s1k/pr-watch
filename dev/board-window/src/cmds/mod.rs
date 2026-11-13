@@ -32,6 +32,7 @@ pub mod gateset;
 pub mod groom;
 pub mod groomcheck;
 pub mod groomrun;
+pub mod itemwriter;
 pub mod healthcheck;
 pub mod inboxtake;
 pub mod lanemark;
@@ -146,6 +147,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("inbox-take", inboxtake::ARGS, inboxtake::HELP),
     ("groom", groom::ARGS, groom::HELP),
     ("docsweep", docsweep::ARGS, docsweep::HELP),
+    ("item", itemwriter::ARGS, itemwriter::HELP),
     ("vip", "<queue|bugs|testfix|tools|refactor> <item name or title start>", "mark an item VIP: it builds first in its lane, in the order marked, past the usage gate and the Bugs wait only.\nPause, Pause here and Stop still hold it."),
     ("unvip", "<queue|bugs|testfix|tools|refactor> <item name or title start>", "take the VIP mark off an item."),
     ("part-built", "<N> <words>", "a fold's build says it finished part N: one line in the lane's log, \"part N of M built: <words>\" (M: the fold's part files).\nExit 1 when the lane builds no fold or N is out of range."),
@@ -282,6 +284,7 @@ pub fn main(args: &[String]) -> i32 {
         "queue-propose" => return queuepropose::main(&tools, &args[1..]), // always 0: the item is queued alone whatever comes back
         "groom" => return groom::main(&tools, &args[1..]), // 1 refused or no such item, 2 a wrong call
         "docsweep" => return docsweep::main(&tools, &args[1..]), // 1 a wrong call or a record not written
+        "item" => return itemwriter::main(&tools, &args[1..]), // 1 refused or no answer
         "check" => return check::main(&tools, &args[1..]), // 0 every part passed, 1 one failed or left something behind, 2 a wrong call, 130 stopped
         _ => {}
     }

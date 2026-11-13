@@ -133,3 +133,11 @@ fn spend_adds_while_the_switch_is_on_and_keeps_8_days() {
     assert_eq!(times, ["2026-10-24T14:00:00.000Z"; 4]);
     assert_eq!(r["spent"], 1.5);
 }
+
+#[test]
+fn a_thinking_block_is_a_think_line() {
+    let d = folder("think");
+    let (screen, _) = run(&d, vec![said(json!([{"type": "thinking", "thinking": "Which file  holds it?"}, {"type": "thinking", "thinking": " "}]))], "/w", "item");
+    assert_eq!(screen[1], "00:31 think  Which file holds it?");
+    assert_eq!(screen.len(), 3, "start, one think, end: an empty block gives no line");
+}

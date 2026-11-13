@@ -48,6 +48,7 @@ mod checkout_dirty;
 mod claim_leaves_done;
 mod claimed_ticket;
 mod clone_protocol;
+mod code_layout;
 mod code_shape;
 mod confirm_dangerous;
 mod controls;

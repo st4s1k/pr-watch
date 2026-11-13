@@ -217,7 +217,7 @@ fn the_row_reads_the_open_pr_while_any_pr_is_open_and_the_steps_word_for_a_build
     let w = world(&jira);
     github(&w, &[(169, "API-2", "merged"), (172, "API-2", "closed")]);
     walk(&w, "API-2", &TO_PR);
-    // its session is on it: with none the check ends the step as Over (tickets/late.rs)
+    // its session is on it: with none the check ends the step as Over (`finish_late` in tickets/ticket.rs)
     let folder = w.folder("plan").display().to_string();
     w.start("p", "plan", &["--ticket", "API-2", "--folder", &folder]);
     check(&w, "2026-11-02T09:01:00Z");

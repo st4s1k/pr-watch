@@ -3,20 +3,41 @@ use prw_core::door::{self, Machine, Moved};
 use prw_core::pass::{Pass, PassEvent};
 use prw_core::store::Connection;
 use prw_core::table::Who;
-use prw_core::wire::Failure;
+use prw_core::wire::{usage, Failure};
 use prw_core::{clock, keep};
+use prw_pr::done;
 use prw_pr::engine::{Ctx, PASS_MARK};
 use prw_pr::jobs::Job;
 use prw_pr::picture::Mark;
 use prw_pr::request::PullRequest;
+use serde::{Deserialize, Serialize};
+
+use crate::closes;
+use crate::runs::{self, Ended, How};
 
 pub use prw_pr::engine::PASS;
+pub(crate) const END: &str = "review-end";
 const SESSION: &str = "pass-session";
 const BY_HAND: &str = "pass-asked";
 const READ: &str = "pass-head";
 const RESUME: &str = "pass-resume";
 /// Who did something since the PR's last review, for the pass that is for it (key: the PR).
 const NEWS: &str = "pass-news";
+
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub(crate) struct End {
+    pub(crate) session: String,
+    pub(crate) head: String,
+    pub(crate) verdict: String,
+    pub(crate) note: Option<String>,
+    pub(crate) no_mark: bool,
+    pub(crate) author: String,
+    pub(crate) at: i64,
+    /// pending, ok or failed
+    pub(crate) state: String,
+    pub(crate) line: String,
+}
 
 /// The review pass of one PR, by its key: its moves through the door, the session that runs it and the head it ended on
 /// are its methods (`prw_core::pass::Pass` holds its states, as `Pr` does for `PullRequest`).
@@ -206,5 +227,90 @@ impl<'a> ReviewPass<'a> {
     /// The paused pass is told to go on at the next free worker (shown on its card).
     pub fn goes_on_next(&self, ctx: &Ctx) -> Result<bool, Failure> {
         Ok(keep::note_get(ctx.conn, RESUME, self.key)?.is_some())
+    }
+}
+
+/// The pass's end, as the session asked for it and as posting it went.
+impl ReviewPass<'_> {
+    pub(crate) fn end(&self, ctx: &Ctx) -> Result<Option<End>, Failure> {
+        let key = self.key();
+        keep::note_get(ctx.conn, END, key)?
+            .map(|text| {
+                serde_json::from_str(&text).map_err(|why| usage(format!("{END} of {key}: {why}")))
+            })
+            .transpose()
+    }
+
+    pub(crate) fn put_end(&self, ctx: &mut Ctx, end: &End) -> Result<(), Failure> {
+        let text = serde_json::to_string(end).map_err(|why| usage(format!("{END}: {why}")))?;
+        keep::note_put(ctx.conn, END, self.key(), &text)
+    }
+
+    /// The run the pass was: finished with the comments it posted, or stopped when it was ended early.
+    pub(crate) fn keep_run(&self, ctx: &mut Ctx, end: &End) {
+        let findings = runs::posted(ctx.conn, self.key()).unwrap_or_default();
+        let how = if end.no_mark {
+            How::Stopped
+        } else {
+            How::Finished { findings }
+        };
+        let _ = runs::end(
+            ctx,
+            self.key(),
+            &Ended {
+                session: &end.session,
+                head: &end.head,
+                private: false,
+                how,
+            },
+        );
+    }
+
+    /// A posting for the PR is on its way.
+    pub fn end_pending(&self, ctx: &Ctx) -> bool {
+        self.end(ctx)
+            .ok()
+            .flatten()
+            .is_some_and(|end| end.state == "pending")
+    }
+
+    /// What the pass end still has to do, in a line: a posting on its way, or one that failed and waits for the
+    /// session to end the pass again.
+    pub fn end_waiting(&self, ctx: &Ctx) -> Option<String> {
+        let end = self.end(ctx).ok().flatten()?;
+        match end.state.as_str() {
+            "pending" => Some("pass end: posting, not finished".into()),
+            "failed" => Some(format!("pass end: failed, {}", end.line)),
+            _ => None,
+        }
+    }
+
+    /// The pass is over: its worker is free and it does not start again for this head.
+    pub(crate) fn settle(&self, ctx: &mut Ctx, session: &str, head: &str) -> Result<(), Failure> {
+        if self.state(ctx)?.as_deref() == Some("running") {
+            self.advance(ctx, PassEvent::Done, Who::Session(session))?;
+            self.ended_on(ctx, head)?;
+            closes::pass_ended(ctx, self.key())?;
+            let word = if runs::posted(ctx.conn, self.key())? > 0 {
+                "findings"
+            } else {
+                "nothing"
+            };
+            self.review_over(ctx, word)?;
+        }
+        Ok(())
+    }
+
+    /// The PR's In review job ends with the pass: the PR goes where its picture says. A private review of yours ends
+    /// its job with `self-end`.
+    fn review_over(&self, ctx: &mut Ctx, word: &str) -> Result<(), Failure> {
+        let Ok(pr) = PullRequest::load(ctx, self.key()) else {
+            return Ok(());
+        };
+        let kept = pr.kept();
+        if pr.is_in_review() && kept.job.starts_with("review-") && !ctx.picture(self.key())?.mine {
+            done::apply(ctx, self.key(), word, &kept.job)?;
+        }
+        Ok(())
     }
 }

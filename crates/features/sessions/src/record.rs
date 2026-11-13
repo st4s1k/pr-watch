@@ -1,11 +1,18 @@
 //! One record per session in pr-watch.db: who owns it. A job claims its place here before its host starts, in one
 //! write: the PR's session if it has one, else a new place. Nothing else keeps who owns a
 //! session, and a message finds its session by the PR here, never by a name.
+use std::path::Path;
+
+use prw_core::git::{said, Git};
+use prw_core::log;
+use prw_core::pass::Pass;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
+use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use rusqlite::{params, OptionalExtension, Row};
 
+use crate::launch::resume_with;
 use crate::Session;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -56,6 +63,44 @@ impl Record {
     /// failing-check session have one job each and hear none of them.
     pub fn hears(&self) -> bool {
         !matches!(self.kind, Kind::Conflict | Kind::Check)
+    }
+
+    /// True when the session has lasted past its time at `now`. A review session stays open `stay_open_minutes` after
+    /// its pass instead of the Idle table's time, and not while its terminal is open (`attached`) or its pass is
+    /// paused: that one waits for Resume, however long.
+    pub(crate) fn lasted(
+        &self,
+        conn: &Connection,
+        attached: bool,
+        state_dir: &StateDir,
+        now: i64,
+    ) -> bool {
+        let since = self.event_at.max(self.began);
+        if self.kind != Kind::Review {
+            return crate::overdue(&self.state, since, now);
+        }
+        self.state == "idle"
+            && !attached
+            && now > since + state_dir.settings().stay_open_minutes() * 60
+            && !matches!(Pass::kept(conn, &self.pr), Ok(Some(Pass::Paused)))
+    }
+
+    /// This ended session goes on with `text`. Origin is fetched in its folder first, so a session taken up days
+    /// later reads today's main: its own `git fetch` is refused. The session still goes on when the fetch fails.
+    pub fn go_on(&self, state_dir: &StateDir, text: &str) -> Result<(), String> {
+        if !self.folder.is_empty() {
+            let fetched = Git::find().and_then(|git| {
+                git.run(Path::new(&self.folder), &["fetch", "--quiet", "origin"])
+                    .map_err(said)
+            });
+            if let Err(why) = fetched {
+                log::action(&format!(
+                    "{}: origin not fetched before it goes on: {why}",
+                    self.id
+                ));
+            }
+        }
+        resume_with(state_dir, &self.id, text)
     }
 }
 

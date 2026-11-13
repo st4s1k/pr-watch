@@ -38,6 +38,21 @@ pub struct App {
 }
 
 impl App {
+    /// `prw jira ...`: a QA note waits while a subtask of the story is open (the session of the story's last merge
+    /// writes it, see `prw_tickets::qa_waits`); every other word goes to prw-jira.
+    fn jira(
+        &self,
+        args: &Args,
+        said: prw_core::action::Parsed<prw_core::action::JiraWord>,
+    ) -> Reply {
+        if let Ok(prw_core::action::JiraWord::Qa { key, .. }) = &said {
+            if let Some(line) = prw_tickets::qa_waits(key, &self.open()?) {
+                return Err(refused(line));
+            }
+        }
+        prw_jira::run(self.state_dir(), args, said)
+    }
+
     /// The app over `state_dir`. Each feature's tables, and its steps of one place in the check, keep the order the
     /// crates are called here: the chat sweep and the old state run before the sessions' steps.
     pub fn new(state_dir: StateDir) -> App {
@@ -161,7 +176,7 @@ impl App {
             Action::ReviewQueue(said) => reviewwords::run(&self, said),
             Action::Review(said) => passwords::run(&self, args, said),
             Action::Merge(said) => mergewords::run(&self, args, said),
-            Action::Jira(said) => prw_jira::run(state_dir, args, said),
+            Action::Jira(said) => self.jira(args, said),
             Action::Ticketboard(said) => prw_ticketboard::run(state_dir, said),
             Action::Tickets => tickets::run(&self, args),
             Action::Ticket(said) => ticketwords::run(&self, args, said),

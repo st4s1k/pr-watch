@@ -2093,6 +2093,110 @@ mod act_jira_qa {
         );
     }
 
+    /// Keeps the tickets' read with `rows`.
+    fn keep_read(s: &Sandbox, rows: &[Value]) {
+        s.prw(&["state", "list", "pr", "--json"]); // opens the db, with its tables
+        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let read = json!({"rows": rows, "family": []});
+        db.execute(
+            "INSERT OR REPLACE INTO serve (name, value) VALUES ('tickets-read', ?1)",
+            [read.to_string()],
+        )
+        .unwrap();
+    }
+
+    /// A story API-1 with subtasks API-2 (merged) and API-3 (merged only when `third_merged`): its kept read and PRs.
+    fn story_of_two(s: &Sandbox, third_merged: bool) {
+        let row = |key: &str, title: &str, sub: bool| {
+            let mut one =
+                json!({"key": key, "title": title, "category": "In Progress", "mine": true});
+            if sub {
+                one["subtask"] = json!(true);
+                one["parent"] = json!({"key": "API-1", "title": "The story"});
+            }
+            one
+        };
+        keep_read(
+            s,
+            &[
+                row("API-1", "The story", false),
+                row("API-2", "Two columns", true),
+                row("API-3", "Tests only", true),
+            ],
+        );
+        let picture = |number: u32, ticket: &str, merged: bool| {
+            json!({"key": format!("orders#{number}"), "head": "h1", "base": "main", "title": "t", "author": "ann",
+                "mine": true, "ticket": ticket, "merged": merged, "reviews": []})
+        };
+        let all = [
+            picture(167, "API-2", true),
+            picture(168, "API-3", third_merged),
+        ];
+        let body = json!({"pictures": all}).to_string();
+        let sent = s.prw_with(&[], &body, &["state", "pictures", "--json"]);
+        assert_eq!(sent.code, 0, "{}", sent.err);
+    }
+
+    fn qa_world(third_merged: bool) -> (FakeJira, Sandbox, String) {
+        let status = comment(
+            "77",
+            &[
+                heading("Status"),
+                paragraph("built"),
+                heading("For QA"),
+                paragraph("The two new columns show."),
+            ],
+        );
+        let parent = r#"{"fields": {"parent": {"key": "API-1"}}}"#;
+        let jira = FakeJira::start(&[
+            ("GET /rest/api/3/issue/API-2?fields=parent", parent),
+            ("GET /rest/api/3/issue/API-3?fields=parent", parent),
+            (LIST, &comments(&[status])),
+            ("PUT /rest/api/3/issue/API-1/comment/77", r#"{"id": "77"}"#),
+        ]);
+        let s = Sandbox::new(PRW);
+        s.config(&json!({"jira_site": jira.url}).to_string());
+        s.jira_login();
+        story_of_two(&s, third_merged);
+        let file = s.home().join("qa.md");
+        std::fs::write(&file, "1. Open the API-2 and API-3 pages.\n").unwrap();
+        let path = file.to_str().unwrap().to_string();
+        (jira, s, path)
+    }
+
+    #[test]
+    fn the_qa_note_waits_while_a_subtask_of_the_story_is_open_and_the_old_note_stays() {
+        let (jira, s, path) = qa_world(false);
+        for extra in [&[][..], &["--dry-run"][..]] {
+            let mut call = vec!["jira", "qa", "API-2", &path];
+            call.extend(extra);
+            let run = s.prw(&call);
+            assert_eq!(run.code, 1, "{}", run.err);
+            assert!(
+                run.err.contains("API-3"),
+                "names the open subtask: {}",
+                run.err
+            );
+            assert!(run.err.contains("last merge"), "{}", run.err);
+        }
+        assert!(
+            jira.writes().is_empty(),
+            "the story's note was never touched"
+        );
+    }
+
+    #[test]
+    fn the_qa_note_of_the_last_merge_is_one_put_that_covers_the_story() {
+        let (jira, s, path) = qa_world(true);
+        let run = s.prw(&["jira", "qa", "API-3", &path]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let writes = jira.writes();
+        assert_eq!(writes.len(), 1, "one note, one PUT");
+        assert_eq!(writes[0].path, "/rest/api/3/issue/API-1/comment/77");
+        let body = &writes[0].body;
+        assert!(body.contains("API-2") && body.contains("API-3"), "{body}");
+    }
+
     #[test]
     fn the_qa_note_names_a_person_with_a_mention_and_a_wrong_name_edits_nothing() {
         let status = comment("77", &[heading("Status"), paragraph("built")]);

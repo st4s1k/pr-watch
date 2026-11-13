@@ -96,6 +96,7 @@ pub use moves::NOT_YET as QA_NOT_YET;
 pub use mysession::start as start_mine;
 pub use others::card;
 pub use others::{answer as answer_question, decision};
+pub use points::qa_waits;
 /// The check's Jira read under its first name: the test of the report in prw-loop builds it so.
 pub use prw_pr::check::JiraStep as Step;
 pub use register::register;

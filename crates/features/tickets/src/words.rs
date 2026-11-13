@@ -1,6 +1,7 @@
 //! What a ticket's own session says about it, as `prw step | ask | unask | question | decided | repo | ticket-needed`
 //! (skills-prw/prw-pr-implement). Each is a move of a table or a kept note; a step, a question or a repo that is not one gets
 //! one line saying why and nothing is kept.
+use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::story::Story;
@@ -392,8 +393,7 @@ pub fn move_check(
 ) -> Result<Work, String> {
     let now =
         Work::of(conn, key).ok_or_else(|| format!("no session of PR Watch works on {key}"))?;
-    let watched: Vec<String> = state_dir
-        .settings()
+    let watched: Vec<String> = Settings::of(state_dir)
         .watched()
         .into_iter()
         .map(|repo| repo.name)

@@ -1,5 +1,6 @@
 //! /api/status (the cards part), /api/summary and `prw cards --json`.
 
+use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
@@ -268,7 +269,7 @@ pub fn status(
     now: i64,
 ) -> Result<Value, Failure> {
     let cards = read::all_in(conn, reg, state_dir)?;
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     let (watched, auto_merge) = (settings.watched(), settings.auto_merge());
     let setup = config(state_dir);
     let mut repos = Vec::new();
@@ -398,7 +399,7 @@ pub fn public(
     conn: &prw_core::store::Connection,
     reg: &Registry,
 ) -> Result<Value, Failure> {
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     let (watched, auto_merge) = (settings.watched(), settings.auto_merge());
     let setup = config(state_dir);
     let cards = read::all_in(conn, reg, state_dir)?

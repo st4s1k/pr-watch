@@ -6,6 +6,7 @@
 //! Code acts on it: "you" is assigned to you (one Jira write, its status left alone), "other" shows as "For <who>",
 //! "unsure" says so on its row. A subtask that has an assignee gets no turn and no write. Your team's rules come from
 //! Your instructions, never from code. One story is asked per check, so a check stays short.
+use prw_core::config::Settings;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
@@ -199,7 +200,7 @@ fn sort(
 ) -> Result<String, String> {
     let rules = instructions::for_triage(state_dir)?;
     let text = prompt(story, due, &rules);
-    let (model, effort) = state_dir.settings().model_of("planning");
+    let (model, effort) = Settings::of(state_dir).model_of("planning");
     let reply = turn::ask(&Turn {
         name: "PR Watch · sorting subtasks",
         prompt: &text,

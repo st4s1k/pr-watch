@@ -1,6 +1,7 @@
 //! `prw install --check`: every dependency, one line each, with the fix beside what is missing; nothing is changed.
 //! The first run's screen 1 shows the same list.
 
+use prw_core::config::Settings;
 use prw_core::github::Github;
 use prw_core::programs::{self, Fix};
 use prw_core::statedir::StateDir;
@@ -68,7 +69,7 @@ fn signed_in(host: &str) -> Item {
 
 /// Every dependency as an item, in the order the lines show.
 pub fn items(state_dir: &StateDir) -> Vec<Item> {
-    let host = state_dir.settings().setting("github_host");
+    let host = Settings::of(state_dir).setting("github_host");
     let host = host
         .as_str()
         .filter(|host| !host.is_empty())

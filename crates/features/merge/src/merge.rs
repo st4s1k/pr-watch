@@ -4,6 +4,7 @@
 //! with its answer and the PR is Merge refused, for you; no answer from GitHub is tried again at the next check.
 //! One merge per repo at a check (main moved: the others stay in Merging and are compared with it at the next check),
 //! only inside the working hours, only in a repo this check read, only while gh posts as you.
+use prw_core::config::Settings;
 use std::collections::HashSet;
 
 use prw_core::github::{Github, Wrote};
@@ -31,7 +32,7 @@ enum Turn {
 /// Merge the PRs in Merging, one per repo: only inside the working hours, never in a repo this check could not read
 /// (`unread`: its PRs' facts are from an earlier check), only while gh posts as you.
 pub fn run(ctx: &mut Ctx, unread: &[String]) -> Result<(), Failure> {
-    if !ctx.state_dir.settings().working_at(ctx.now) {
+    if !Settings::of(ctx.state_dir).working_at(ctx.now) {
         return Ok(());
     }
     let mut over: HashSet<String> = unread.iter().cloned().collect();
@@ -62,7 +63,7 @@ fn one(ctx: &mut Ctx, key: &str, job: &str) -> Result<Turn, Failure> {
     let picture = ctx.picture(key)?;
     let pr_key: PrKey = key.parse()?;
     let (name, number) = (pr_key.repo(), pr_key.number());
-    let settings = ctx.state_dir.settings();
+    let settings = Settings::of(ctx.state_dir);
     let repo = settings
         .repo(name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;

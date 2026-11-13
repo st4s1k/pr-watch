@@ -4,6 +4,7 @@
 //! "limits" (the settings as set, with the gap and the resume line), "head" (PR Watch's use against its limits),
 //! "waits" (what holds it now, else ""), "chart" (the week's and the day's lines, `chart::build`, else null)}`.
 
+use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
@@ -117,7 +118,7 @@ pub fn answer(
     passes: &[Pass],
 ) -> Result<Value, Failure> {
     let passes = Passes::of(passes);
-    let limits = limits::settings(&state_dir.settings().setting("usage"));
+    let limits = limits::settings(&Settings::of(state_dir).setting("usage"));
     let mut base = json!({"ok": true, "read": true, "lines": [], "kinds": [], "failed": null, "spend": words::SPEND,
         "limits": view(&limits, None), "head": "", "waits": "", "chart": null});
     let week_rows = passes.by_kind(now - Span::Week.length());

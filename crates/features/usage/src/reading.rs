@@ -4,6 +4,7 @@
 //! why, and one record goes to Errors until a read works again.
 
 use chrono::DateTime;
+use prw_core::config::Settings;
 use prw_core::plan::{self, Plan};
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -68,7 +69,7 @@ pub enum Current {
 
 /// True once the person turned the read on.
 pub fn on(state_dir: &StateDir) -> bool {
-    state_dir.settings().setting("usage")["read"] == json!(true)
+    Settings::of(state_dir).setting("usage")["read"] == json!(true)
 }
 
 /// The ISO time of the plan's answer as seconds.

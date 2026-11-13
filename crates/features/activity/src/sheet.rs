@@ -1,6 +1,7 @@
 //! GET /api/activity: what PR Watch did under your name, newest first, a page at a time. Each kind is one row of
 //! `KINDS`: the line of the actions log that says it, and how the sheet words it.
 
+use prw_core::config::Settings;
 use prw_core::log;
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
@@ -153,7 +154,7 @@ fn said(text: &str) -> Option<Said> {
 }
 
 pub fn answer(state_dir: &StateDir, kind: &str, repo: &str, page: &str, now: i64) -> Value {
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     let (repos, keep) = (settings.watched(), settings.keep_logs_days());
     let mut lines: Vec<String> = [log::ACTIONS, log::SETTINGS]
         .iter()

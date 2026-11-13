@@ -2,6 +2,7 @@
 //! `background` while background reviews are wanted, and `updates`. A rule that only speaks when it finds something
 //! (sessions, errors, moves) has no line of its own until it is red.
 use prw_core::claudenet::ClaudeNet;
+use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 
 use crate::problem::Problem;
@@ -31,7 +32,7 @@ pub fn listed(
     update_warning: crate::health::UpdateWarning,
 ) -> Vec<Line> {
     let found = |id: &str| problems.iter().any(|p| p.id == id);
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     let mut lines = vec![line("config", "Config", crate::health::fix_of("config"))];
     if !problems.iter().any(|p| p.rule() == "gh") {
         let repos = settings.watched();

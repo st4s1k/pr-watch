@@ -1,6 +1,7 @@
 //! The page's Export, on a session's row, a card's closed session and the terminal panel: `POST /api/terminal/export
 //! {"repo", "pr", "session"}`. The session's Claude Code log becomes a Markdown file of its turns in `exports/` of the
 //! state folder (prw-activity's sessionlog), shown where it lives when the request comes from the computer itself.
+use prw_core::config::Settings;
 use std::path::PathBuf;
 
 use axum::extract::State;
@@ -48,7 +49,7 @@ impl<'a> Export<'a> {
     /// when it started and when it was exported.
     fn facts_of(&self, session: &Record, now: i64) -> (String, Vec<(&'static str, String)>) {
         let url = session.pr.parse::<PrKey>().ok().and_then(|pr| {
-            let repos = self.state_dir.settings().watched();
+            let repos = Settings::of(self.state_dir).watched();
             let one = repos.iter().find(|one| one.name == pr.repo())?;
             Some(one.pr_url(pr.number()))
         });

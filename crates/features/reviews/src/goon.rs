@@ -3,6 +3,7 @@
 //! step: the steps from the one it is on to the last, then `end-pass` (`self-end` for a private review). None for a
 //! short pass, once end-pass is on its way, while the session says it waits (`prw now --waits`) or a prompt holds its
 //! window. The pass that ends idle (`hung`) is left while a message may still come.
+use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 
 use prw_pr::engine::Ctx;
@@ -72,7 +73,7 @@ impl<'a, 'c> Goon<'a, 'c> {
             .ok()
             .flatten()
             .filter(|session| session.state != "ended")?;
-        keepgoing::opus(&self.state_dir.settings().model_of("full").0).then_some(session)
+        keepgoing::opus(&Settings::of(self.state_dir).model_of("full").0).then_some(session)
     }
 
     /// Whether a message may still come to the running pass of `key`: its items are open, it runs on Opus and the

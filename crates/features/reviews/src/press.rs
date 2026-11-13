@@ -4,6 +4,7 @@
 //! `Said`: whether it did it, one line, and what the page also needs (the question).
 
 use prw_core::clock;
+use prw_core::config::Settings;
 use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
@@ -48,7 +49,7 @@ struct Target {
 
 /// The PR a press names: a watched repo and a number, open or not. Its key and its name for the toast.
 pub(crate) fn named(state_dir: &StateDir, pr: &PrKey) -> Result<(String, String), Said> {
-    if state_dir.settings().repo(pr.repo()).is_none() || pr.number() == 0 {
+    if Settings::of(state_dir).repo(pr.repo()).is_none() || pr.number() == 0 {
         return Err(no("which PR?"));
     }
     Ok((pr.to_string(), pr.shown()))
@@ -425,7 +426,7 @@ pub fn busy(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, how: &str, always: 
         Err(said) => return said,
     };
     if always {
-        let saved = state_dir.put_setting(&["auto_review", "when_busy"], json!(how));
+        let saved = Settings::put(state_dir, &["auto_review", "when_busy"], json!(how));
         if let Err(why) = saved {
             return failed(&on.toast, why);
         }
@@ -497,7 +498,7 @@ pub fn listed(ctx: &Ctx, state_dir: &StateDir) -> Vec<String> {
 }
 
 fn set_at_once(state_dir: &StateDir, queue: &str, n: u64) -> Result<(), String> {
-    state_dir.put_setting(&["auto_review", "at_once", queue], json!(n))
+    Settings::put(state_dir, &["auto_review", "at_once", queue], json!(n))
 }
 
 /// How many passes of a queue run at once, 1 to 8. A higher number asks first; it saves with `ack`.

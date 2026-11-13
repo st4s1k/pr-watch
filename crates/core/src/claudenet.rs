@@ -3,6 +3,7 @@
 //! answer to a look at `PRW_CLAUDE_URL`, else `ANTHROPIC_BASE_URL`, else Claude's servers). A failed login check while
 //! the servers do not answer is the network, not a logout: `ClaudeNet::gone` says so and the loop pauses.
 #![allow(clippy::disallowed_methods)] // core owns the outside world
+use crate::config::Settings;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -44,7 +45,7 @@ impl<'a> ClaudeNet<'a> {
 
     /// Background reviews are wanted while Automatic review is on (on until the config says off).
     pub fn wanted(&self) -> bool {
-        self.state.settings().setting("auto_review")["on"]
+        Settings::of(self.state).setting("auto_review")["on"]
             .as_bool()
             .unwrap_or(true)
     }

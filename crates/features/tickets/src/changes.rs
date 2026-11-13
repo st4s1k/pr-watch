@@ -1,6 +1,7 @@
 //! Settings › Claude Code changes your instructions: add, edit and remove one file, skill or text. Each change runs under
 //! one lock on the kept list (`instructions/list.json`, written whole), a text's words are its own `<name>.md` beside
 //! it, and each change is one line in the settings log, so Activity shows it.
+use prw_core::config::Settings;
 use std::sync::Mutex;
 
 use prw_core::log::{self, Logs};
@@ -20,8 +21,7 @@ fn text_of(asked: &Value, name: &str) -> String {
 }
 
 fn repos(state_dir: &StateDir) -> Vec<String> {
-    state_dir
-        .settings()
+    Settings::of(state_dir)
         .watched()
         .into_iter()
         .map(|repo| repo.name)

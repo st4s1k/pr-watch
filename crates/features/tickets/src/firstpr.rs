@@ -4,6 +4,7 @@
 //! draft. A session never runs git switch, git commit or git push. A second word opens no second PR. A part of the
 //! ticket in another repo (`prw pr-staged <KEY>@<repo>`, `parts.rs`) does the same in its own repo, with no step of its
 //! own and its base in `notes-<repo>.md`.
+use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
@@ -195,8 +196,7 @@ pub fn open(
         file(given.message_file, "the commit message")?,
         file(given.body_file, "the description")?,
     );
-    let watched = state_dir
-        .settings()
+    let watched = Settings::of(state_dir)
         .repo(&here.repo)
         .ok_or_else(|| format!("{} is not one of your repos", here.repo))?;
     // on pr with no PR in the table: the PR of an earlier word may be there before the check shows it

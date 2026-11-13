@@ -2,6 +2,7 @@
 //! branch on GitHub, and the two for many at once. A branch is deleted only when it is of the PR's own repo, still
 //! there, and no open PR is based on it or opened from it (GitHub would close that PR).
 
+use prw_core::config::Settings;
 use prw_core::github::{Github, Wrote};
 use prw_core::prkey::PrKey;
 use prw_core::{keep, log};
@@ -52,7 +53,7 @@ fn delete_one(ctx: &mut Ctx, key: &str) -> Answer {
     let picture = ctx.picture(key).unwrap_or_default();
     let branch = picture.branch;
     let name = PrKey::repo_of(key).unwrap_or(key);
-    let Some(repo) = ctx.state_dir.settings().repo(name) else {
+    let Some(repo) = Settings::of(ctx.state_dir).repo(name) else {
         return said(404, false, format!("{key}: its repo is no longer watched"));
     };
     if keep::note_get(ctx.conn, BRANCH_DELETED, key)

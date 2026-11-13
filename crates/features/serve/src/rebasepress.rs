@@ -4,6 +4,7 @@
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_pr::engine::Ctx;
 use serde_json::{json, Value};
@@ -18,7 +19,7 @@ fn pressed(app: &App, press: impl FnOnce(&mut Ctx) -> (bool, Value)) -> Response
             conn,
             &shared.registry,
             &shared.state_dir,
-            &shared.state_dir.settings(),
+            &Settings::of(&shared.state_dir),
         );
         press(&mut ctx)
     });

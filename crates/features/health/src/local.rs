@@ -1,4 +1,5 @@
 //! What can be told from the state folder: the config, its size, the last check, the sessions and the open errors.
+use prw_core::config::Settings;
 use std::fs;
 use std::path::Path;
 
@@ -48,8 +49,7 @@ fn size(folder: &Path, skip: &[&str]) -> u64 {
 }
 
 pub fn folder(state_dir: &StateDir) -> Option<Problem> {
-    let limit = state_dir
-        .settings()
+    let limit = Settings::of(state_dir)
         .setting("state_limit_mb")
         .as_u64()
         .unwrap_or(LIMIT_MB);

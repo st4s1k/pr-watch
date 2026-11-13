@@ -1,6 +1,7 @@
 //! The words a review session runs, as `prw review <word> <repo> <pr>`: claim, start-pass, heartbeat, threads, resolve,
 //! hide, post, release, status and tidy. `end-pass` is in `endpass`. Each answers a line or more; a refusal is one line.
 
+use prw_core::config::Settings;
 use prw_core::github::{Facts, Github, Inline, Thread};
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
@@ -318,7 +319,7 @@ pub fn status(ctx: &Ctx, key: &str) -> Result<String, Failure> {
 /// Then the postings nobody finished are done. How many locks came off.
 pub fn sweep(ctx: &mut Ctx, state_dir: &StateDir) -> usize {
     let mut off = 0;
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     for (key, lock) in claim::locks(ctx.conn).unwrap_or_default() {
         let Some((repo, pr)) = key
             .parse::<PrKey>()

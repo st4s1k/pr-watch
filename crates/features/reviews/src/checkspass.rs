@@ -3,6 +3,7 @@
 //! the session's file (a `## <check>` section with a `Verdict:` line each) as ONE comment on the PR, a fold per check
 //! under "Failing checks at <sha>", the earlier one deleted.
 
+use prw_core::config::Settings;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
@@ -32,8 +33,7 @@ fn escape(text: &str) -> String {
 
 /// What `gh -R` takes for the watched repo named `name`; `name` itself when settings do not list it.
 pub fn gh_repo(state_dir: &StateDir, name: &str) -> String {
-    state_dir
-        .settings()
+    Settings::of(state_dir)
         .watched()
         .iter()
         .find(|repo| repo.name == name)

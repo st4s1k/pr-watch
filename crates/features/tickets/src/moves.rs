@@ -9,6 +9,7 @@
 //! its PR merges, never to Ready to Test; that note is read again at each check, an asked move too. A ticket whose
 //! status is at or past a point's target by the board's column order (columns.rs), or done, is neither asked nor moved,
 //! and a question it had is taken back.
+use prw_core::config::Settings;
 use prw_core::jira::{Fail, Jira};
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -36,7 +37,7 @@ pub type Row = (Option<String>, String);
 
 /// The four rows of the config: each as saved, a missing or bad part its default (for a new install only).
 pub fn rows(state_dir: &StateDir) -> Vec<(&'static str, Row)> {
-    let block = state_dir.settings().setting("tickets");
+    let block = Settings::of(state_dir).setting("tickets");
     let saved = &block["jira_moves"];
     POINTS
         .iter()

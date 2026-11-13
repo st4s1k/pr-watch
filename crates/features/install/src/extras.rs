@@ -3,6 +3,7 @@
 //! On does what the flag does; off undoes it. The board needs the skill, so the board on turns the skill on and the skill
 //! off turns the board off, but a developer's linked board is never touched. Your own `ticket-workflow` folder is never read,
 //! moved or removed.
+use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 
 use serde_json::json;
@@ -65,7 +66,7 @@ pub fn set(state_dir: &StateDir, extra: Extra, on: bool) -> Result<Vec<String>, 
         (Extra::WaitingPrs, on) => {
             // the hook first: a file Claude Code's settings refuse leaves the switch as it was
             let done = hook::change(state_dir, !on, false)?;
-            state_dir.put_setting(&["session_list"], json!(on))?;
+            Settings::put(state_dir, &["session_list"], json!(on))?;
             Ok(vec![format!("waiting-PRs hook: {}", done.status)])
         }
         (Extra::TicketWorkflow, true) => skills::install(state_dir, &ask(false, &skills::OPTIONAL)),

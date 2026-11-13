@@ -8,6 +8,7 @@ mod query;
 mod repo;
 mod ticket;
 
+use prw_core::config::Settings;
 use std::collections::{HashMap, HashSet};
 use std::thread;
 use std::time::Duration;
@@ -114,7 +115,7 @@ impl Repos {
         };
         let open = pictures::open_keys(ctx)?;
         let known: Vec<Vec<u64>> = repos.iter().map(|repo| numbers_of(&open, repo)).collect();
-        let again = ctx.merged_to_read_again(state_dir.settings().merged_keep())?;
+        let again = ctx.merged_to_read_again(Settings::of(state_dir).merged_keep())?;
         let reads = read_all(github.as_ref(), repos, &known, &again);
         // stopped at its limit while it read: it writes and starts nothing more
         if process::is_halted() {

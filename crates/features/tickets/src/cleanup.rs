@@ -1,5 +1,6 @@
 //! A ticket's checkout goes once the ticket's work is over: its step is finishing, over or done, every PR of it is merged
 //! or closed, no session works in the folder and nothing in it is unsaved. Anything else leaves it as it is.
+use prw_core::config::Settings;
 use std::path::Path;
 
 use prw_core::git::{said, Git};
@@ -61,8 +62,7 @@ fn remove(state_dir: &StateDir, key: &str, work: &Work) -> Result<bool, String> 
     if !status.trim().is_empty() {
         return Ok(false);
     }
-    let watched = state_dir
-        .settings()
+    let watched = Settings::of(state_dir)
         .repo(&work.repo)
         .ok_or_else(|| format!("{} is not one of your repos", work.repo))?;
     checkouts::remove_ticket(&git, state_dir, &watched, key)?;

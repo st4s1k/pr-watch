@@ -6,6 +6,7 @@
 //! building, ends when its ticket stops, when its own PR is open or merged, or when the ticket's own session works in
 //! its repo. With `Merges first: <repo>`, each other repo's open PR of the ticket waits (`prw_pr::waits`) for that
 //! repo's newest PR to merge. A part opens its PR with `prw pr-staged <KEY>@<repo>` (`firstpr.rs`).
+use prw_core::config::Settings;
 use std::collections::BTreeSet;
 
 use prw_core::session::client::Client;
@@ -206,7 +207,7 @@ fn begin_one(
 /// Each ticket whose plan is ready and whose session runs: a part in each other watched repo its plan names.
 fn begin_parts(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec<String> {
     let all = prs::by_ticket(conn);
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     let mut lines = Vec::new();
     for row in read::all(data) {
         let key = row["key"].as_str().unwrap_or_default();

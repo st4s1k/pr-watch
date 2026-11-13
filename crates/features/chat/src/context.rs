@@ -2,6 +2,7 @@
 //! are the guard's table for the kind (its prompt ends with them); nothing here names a command twice.
 
 use prw_core::chat::{Chat, NEW_TICKET, TICKET};
+use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 
 const NEW_TICKET_TEXT: &str = "Your user wants a Jira ticket drafted in chat {id}. You only draft: never create or edit a ticket yourself. \
@@ -26,7 +27,7 @@ Such a text is a Jira comment, a message to a colleague or a query. Write every 
 
 /// The first message of the chat's session.
 pub fn text(state_dir: &StateDir, chat: &Chat, extra: &str) -> String {
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     let repos = settings
         .watched()
         .into_iter()

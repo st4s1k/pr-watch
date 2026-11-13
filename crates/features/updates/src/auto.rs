@@ -3,6 +3,7 @@
 //! (they go on calling the new `prw`), with one notification with what changed, or why it was refused. A fetch or a download that fails is tried again 30 min
 //! later, with no notification.
 
+use prw_core::config::Settings;
 use prw_core::here::Here;
 use prw_core::power::Power;
 use prw_core::statedir::StateDir;
@@ -131,7 +132,7 @@ pub fn auto(state_dir: &StateDir) -> Value {
         json!({"autoTried": release, "notified": release, "autoWait": null,
             "autoResult": {"ok": done, "message": text, "at": clock::stamp(clock::now())}}),
     );
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     if !time::after_hours(settings.working_hours(), clock::now()) {
         let title = settings.setting("title");
         notify::send(

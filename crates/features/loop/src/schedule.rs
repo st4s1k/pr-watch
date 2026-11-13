@@ -1,6 +1,7 @@
 //! The time math of the loop: which interval holds now (inside the working hours, outside them, or Manual), whether
 //! the hours hold at a local time, and whether a check is due.
 
+use prw_core::config::Settings;
 use prw_core::settings;
 use prw_core::statedir::StateDir;
 
@@ -31,7 +32,7 @@ pub enum Mode {
 
 impl Timing {
     pub fn read(state_dir: &StateDir) -> Timing {
-        let settings = state_dir.settings();
+        let settings = Settings::of(state_dir);
         let number = |key: &str, default: u64| settings.setting(key).as_u64().unwrap_or(default);
         let least = |secs: u64, least: u64| if secs == 0 { 0 } else { secs.max(least) };
         Timing {

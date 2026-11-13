@@ -3,6 +3,7 @@
 //! `<state folder>/skill-edits/<time>/<skill>/...`, the file is put back as committed, the update goes on, and the Errors
 //! panel and a notification say so. (The skills Claude uses are the copies in the state folder: edits there stay across
 //! updates.)
+use prw_core::config::Settings;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
@@ -114,7 +115,7 @@ fn told(state_dir: &StateDir, edited: &[String], (copied, kept): (usize, &Path))
             .into(),
     );
     prw_errors::report(state_dir, &report);
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     if settings.notifications_on() && !time::after_hours(settings.working_hours(), clock::now()) {
         let title = settings.setting("title");
         let title = title

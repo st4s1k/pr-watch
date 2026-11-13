@@ -1,5 +1,6 @@
 //! The kept PRs: each one's state with its owner, its latest picture and its items.
 use prw_core::checkouts::FIX_STARTED;
+use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::state::State;
 use prw_core::statedir::StateDir;
@@ -325,7 +326,7 @@ pub fn all_in(
     state_dir: &StateDir,
 ) -> Result<Vec<Card>, Failure> {
     let mut cards = all(conn, reg)?;
-    let auto_fix = state_dir.settings().auto_fix();
+    let auto_fix = Settings::of(state_dir).auto_fix();
     for card in &mut cards {
         let level = prw_settings::level::of(state_dir, &card.repo, &card.pic.author);
         card.level = level.pass();

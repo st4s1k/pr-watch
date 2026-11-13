@@ -2,6 +2,7 @@
 //! owner read. A PR built on another of yours follows that one (it waits while that one is behind, in conflict or
 //! being pushed, and then moves only its own commits). Clean: done(rebased). A conflict git cannot replay: done(conflict)
 //! and the rebase stays stopped for the conflict session.
+use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::path::PathBuf;
@@ -48,8 +49,7 @@ pub enum By {
 pub fn tools(state_dir: &StateDir, key: &str) -> Result<(Repo, Git, PrKey), Failure> {
     let pr: PrKey = key.parse()?;
     let name = pr.repo();
-    let repo = state_dir
-        .settings()
+    let repo = Settings::of(state_dir)
         .repo(name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
     Ok((repo, Git::find().map_err(usage)?, pr))
@@ -211,7 +211,7 @@ pub fn ended(
             "gh does not post as you: nothing is pushed".into(),
         ));
     }
-    let command = state_dir.settings().rebase_check(&repo.name);
+    let command = Settings::of(state_dir).rebase_check(&repo.name);
     if let Some(skip) = guards::check(&command, folder) {
         return skipped(ctx, state_dir, picture, &skip);
     }

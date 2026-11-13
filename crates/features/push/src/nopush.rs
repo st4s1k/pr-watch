@@ -6,6 +6,7 @@
 //!
 //! A fix that is already in the pushed head (the review agreed, and the fix came with a rebase or your own push) has
 //! nothing to stage either: its finding goes to Pushed, and the review reads the head again, as after a push.
+use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::path::Path;
@@ -114,8 +115,7 @@ pub fn run(
     for reply in &written {
         keep::Replies::on(ctx.conn).due_now(reply.id)?;
     }
-    let repo = state_dir
-        .settings()
+    let repo = Settings::of(state_dir)
         .repo(name)
         .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
     post::due(ctx, &repo, key);

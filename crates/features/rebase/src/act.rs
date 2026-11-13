@@ -3,6 +3,7 @@
 
 use prw_core::check::Round;
 use prw_core::checkouts::{Checkouts, Refused};
+use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
@@ -86,7 +87,7 @@ fn each(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
     let mut keys = open_keys(ctx)?;
     keys.sort();
     // Auto-rebase runs only inside the working hours; Rebase now and the conflict session do not wait for them.
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     let working = settings.working_at(ctx.now);
     for key in keys {
         let Some(mut pr) = PullRequest::read(ctx, &key)? else {

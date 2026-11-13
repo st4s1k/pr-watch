@@ -1,5 +1,6 @@
 //! Where a ticket works: the repo picked for it and the checkout made, kept under its key. The plan session starts
 //! there (`ticket.rs` holds the clicks that start, stop and resume it), and Build it puts the folder on the plan's base.
+use prw_core::config::Settings;
 use std::path::Path;
 
 use prw_core::git::{said, Git};
@@ -49,8 +50,7 @@ impl Work {
         if repo.is_empty() {
             return Ok(None);
         }
-        let watched = state_dir
-            .settings()
+        let watched = Settings::of(state_dir)
             .repo(repo)
             .ok_or_else(|| format!("{repo} is not one of your repos"))?;
         let git = Git::find()?;
@@ -72,7 +72,7 @@ impl Work {
     /// The watched repo `row` belongs to, "" for none: the words of the ticket, its story and its parent's PRs name it,
     /// then the code its words name, then a lone watched repo.
     pub fn pick_repo(state_dir: &StateDir, conn: &Connection, row: &Value) -> String {
-        let watched = state_dir.settings().watched();
+        let watched = Settings::of(state_dir).watched();
         let names: Vec<&str> = watched.iter().map(|repo| repo.name.as_str()).collect();
         let text = adf::plain(&row["descriptionDoc"]);
         let title = row["title"].as_str().unwrap_or("");

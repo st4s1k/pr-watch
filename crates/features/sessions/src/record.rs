@@ -1,6 +1,7 @@
 //! One record per session in pr-watch.db: who owns it. A job claims its place here before its host starts, in one
 //! write: the PR's session if it has one, else a new place. Nothing else keeps who owns a
 //! session, and a message finds its session by the PR here, never by a name.
+use prw_core::config::Settings;
 use std::path::Path;
 
 use prw_core::git::{said, Git};
@@ -81,7 +82,7 @@ impl Record {
         }
         self.state == "idle"
             && !attached
-            && now > since + state_dir.settings().stay_open_minutes() * 60
+            && now > since + Settings::of(state_dir).stay_open_minutes() * 60
             && !matches!(Pass::kept(conn, &self.pr), Ok(Some(Pass::Paused)))
     }
 

@@ -4,6 +4,7 @@
 //! last five pushes PR Watch made are kept across later results.
 
 use prw_core::clock;
+use prw_core::config::Settings;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::wire::Failure;
@@ -108,7 +109,7 @@ pub fn skipped(
     last.text = format!("not rebased: {}", skip.text);
     last.detail = skip.detail.clone();
     put(ctx, &picture.key, &last)?;
-    let again = if skip.why == "lease" && state_dir.settings().auto_rebase() {
+    let again = if skip.why == "lease" && Settings::of(state_dir).auto_rebase() {
         "PR Watch tries again at its next check"
     } else {
         "yours to do"

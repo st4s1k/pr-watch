@@ -133,7 +133,7 @@ fn working(state_dir: &StateDir) -> bool {
 /// Write each event to events.log and send the notifications. Outside the working hours only a critical one is sent,
 /// and no change of a PR is critical.
 pub fn tell(state_dir: &StateDir, events: &[Event]) {
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     let (working, title) = (working(state_dir), title(&settings));
     for event in events {
         log::event(&event.text);
@@ -145,7 +145,7 @@ pub fn tell(state_dir: &StateDir, events: &[Event]) {
 
 /// The notifications of main gone red or green again, by the same rule: the Notifications switch and the working hours.
 pub fn tell_main(state_dir: &StateDir, notices: &[Notice]) {
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     if !(settings.notifications_on() && working(state_dir)) {
         return;
     }

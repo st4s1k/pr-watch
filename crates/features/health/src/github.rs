@@ -1,4 +1,5 @@
 //! Can gh sign in on each host, and does each watched repo read? One look each, through gh.
+use prw_core::config::Settings;
 use prw_core::gh::Failed;
 use prw_core::github::Github;
 use prw_core::statedir::StateDir;
@@ -13,7 +14,7 @@ fn said(failure: Failed) -> String {
 }
 
 pub fn problems(state_dir: &StateDir) -> Vec<Problem> {
-    let repos = state_dir.settings().watched();
+    let repos = Settings::of(state_dir).watched();
     let github = match Github::find() {
         Ok(github) => github,
         Err(why) => return vec![Problem::new("gh", why)],

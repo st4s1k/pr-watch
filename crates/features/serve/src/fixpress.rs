@@ -7,6 +7,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use prw_core::action::FixButton;
+use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_fix::press::{self, Said};
@@ -62,7 +63,7 @@ fn run(app: &App, press: impl FnOnce(&mut Ctx, &StateDir) -> Said) -> Response {
             conn,
             &shared.registry,
             &shared.state_dir,
-            &shared.state_dir.settings(),
+            &Settings::of(&shared.state_dir),
         );
         press(&mut ctx, &shared.state_dir)
     });

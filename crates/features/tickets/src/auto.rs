@@ -4,6 +4,7 @@
 //! for it. An In Progress ticket of yours is started too when nothing is on it: no PR, no session, and no branch on
 //! origin that names its key (you may work on it by hand). A ticket with a PR in any state is left alone, quietly. A story with subtasks is never started, its subtasks are. Build builds each plan that is ready, as if you
 //! pressed Build it. A start that cannot launch holds Plan to the next check.
+use prw_core::config::Settings;
 use std::collections::HashMap;
 
 use prw_core::log;
@@ -21,15 +22,15 @@ const BUSY: [&str; 5] = ["read", "plan", "plan_ready", "build", "test"];
 const DEFAULT_AT_ONCE: u64 = 1;
 
 pub(crate) fn switch(state_dir: &StateDir, name: &str) -> bool {
-    state_dir.settings().setting("tickets")[name] == true
+    Settings::of(state_dir).setting("tickets")[name] == true
 }
 
 pub(crate) fn working(state_dir: &StateDir, now: i64) -> bool {
-    state_dir.settings().working_at(now)
+    Settings::of(state_dir).working_at(now)
 }
 
 fn at_once(state_dir: &StateDir) -> usize {
-    state_dir.settings().setting("tickets")["at_once"]
+    Settings::of(state_dir).setting("tickets")["at_once"]
         .as_u64()
         .unwrap_or(DEFAULT_AT_ONCE)
         .clamp(1, 4) as usize

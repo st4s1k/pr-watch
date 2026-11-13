@@ -1,5 +1,6 @@
 //! The flow rule `late`, read from the move log: a key whose last move put it in a state that has a limit, and that
 //! stayed there past the limit, within the day. (A refused move did not happen.)
+use prw_core::config::Settings;
 use std::collections::HashMap;
 
 use prw_core::statedir::StateDir;
@@ -71,7 +72,7 @@ pub fn late(state_dir: &StateDir, registry: &Registry) -> Vec<Problem> {
         .filter(|one| !one.refused)
         .map(|one| ((one.tbl.as_str(), one.key.as_str()), one))
         .collect();
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     let manual = settings.setting("check_interval").as_u64() == Some(0);
     let mut found: Vec<Problem> = last
         .values()

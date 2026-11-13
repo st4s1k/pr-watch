@@ -2,6 +2,7 @@
 //! state is past the keep days are forgotten and the last screens of sessions that old go. `prw daily` runs it by hand; `prw serve` runs it once a day.
 #![allow(clippy::disallowed_methods)] // core owns the outside world
 
+use crate::config::Settings;
 use crate::log::Logs;
 use crate::session::last::LastScreens;
 use crate::statedir::StateDir;
@@ -20,7 +21,7 @@ impl<'a> Daily<'a> {
     }
 
     pub fn run(&self, registry: &Registry) -> Reply {
-        let (now, keep) = (clock::now(), self.state.settings().keep_logs_days());
+        let (now, keep) = (clock::now(), Settings::of(self.state).keep_logs_days());
         let mut conn = store::open(&self.state.db()).map_err(usage)?;
         let forgotten = door::prune(&mut conn, registry, now, keep)?;
         let rotated = Logs::new(self.state)

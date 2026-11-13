@@ -4,6 +4,7 @@
 //! up on it), and not before the merge: a session on an open PR keeps running. The merge's time is when the PR's own
 //! step went to merged, as the check saw it.
 
+use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{door, log};
@@ -46,7 +47,7 @@ fn merged_at(conn: &Connection, prs: &[Pr]) -> Option<i64> {
 pub fn run(conn: &mut Connection, state_dir: &StateDir, rows: &[&Value], now: i64) -> Vec<String> {
     let (finish_on, stay) = (
         finishes(state_dir),
-        state_dir.settings().stay_open_minutes(),
+        Settings::of(state_dir).stay_open_minutes(),
     );
     let all = prs::by_ticket(conn);
     let mut lines = Vec::new();

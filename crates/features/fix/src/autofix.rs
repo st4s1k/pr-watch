@@ -1,5 +1,6 @@
 //! When Auto-fix starts the fix session: the PR's switch and the global one are on, and the PR has been in Fixing for
 //! 10 minutes, the time your own session has to take it.
+use prw_core::config::Settings;
 use prw_core::door::{self, Kept};
 use prw_core::state::State;
 use prw_core::statedir::StateDir;
@@ -49,7 +50,7 @@ impl Wait {
 
 /// Auto-fix on for `key`: the global switch and the card's own, which is off until its owner flips it.
 pub fn on(conn: &Connection, state_dir: &StateDir, key: &str) -> Result<bool, Failure> {
-    prw_pr::autofix::on(conn, state_dir.settings().auto_fix(), key)
+    prw_pr::autofix::on(conn, Settings::of(state_dir).auto_fix(), key)
 }
 
 #[cfg(test)]

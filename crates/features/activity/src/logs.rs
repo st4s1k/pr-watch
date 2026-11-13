@@ -2,6 +2,7 @@
 //! entry a line, oldest first. An events entry's `n` is its byte offset in the file, so a follow reads only what came
 //! after its last answer (`end`); the archived days come in front, counting back from -1. An errors entry's `n` is its
 //! row in the history.
+use prw_core::config::Settings;
 use std::fs;
 
 use prw_core::statedir::StateDir;
@@ -89,7 +90,7 @@ pub fn answer(
     if ask.name == "errors" {
         return errors(state_dir, conn, ask);
     }
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     let repos = settings.watched();
     let path = state_dir.log(log::EVENTS);
     let bytes = fs::read(&path).unwrap_or_default();

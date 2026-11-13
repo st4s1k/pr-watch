@@ -31,7 +31,7 @@ const WAITS: [(&str, &[&str]); 3] = [
 /// The hours a state waits before it reminds: the setting, a value that is no number the default, one out of range
 /// the nearest end.
 pub fn hours(state_dir: &StateDir) -> i64 {
-    state_dir.settings().setting("tickets")["remind_hours"]
+    Settings::of(state_dir).setting("tickets")["remind_hours"]
         .as_f64()
         .map_or(DEFAULT_HOURS, |given| {
             (given as i64).clamp(HOURS.0, HOURS.1)
@@ -75,7 +75,7 @@ fn allowed(settings: &Settings, now: i64) -> bool {
 /// The check's turn: each waiting state whose reminder is due is told once. Returns one line each.
 pub fn run(state_dir: &StateDir, reg: &Registry, conn: &mut Connection, now: i64) -> Vec<String> {
     let after = hours(state_dir);
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     let title = settings.setting("title");
     let title = title
         .as_str()

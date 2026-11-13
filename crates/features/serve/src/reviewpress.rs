@@ -6,6 +6,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use prw_core::action::ReviewButton;
+use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_pr::engine::Ctx;
 use prw_reviews::press::{self, Said};
@@ -41,7 +42,7 @@ fn pressed(app: &App, press: impl FnOnce(&mut Ctx, &StateDir) -> Said) -> Said {
             conn,
             &shared.registry,
             &shared.state_dir,
-            &shared.state_dir.settings(),
+            &Settings::of(&shared.state_dir),
         );
         press(&mut ctx, &shared.state_dir)
     })

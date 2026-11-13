@@ -275,6 +275,14 @@ impl Board {
         self.live = Some(live);
     }
 
+    /// True while the press `what` has run long enough to grey its button (hold.rs); asks for a frame when one will
+    pub fn busy(&self, ctx: &egui::Context, what: &str) -> bool {
+        if let Some(wait) = self.holds.busy_in() {
+            ctx.request_repaint_after(wait);
+        }
+        self.holds.busy(what)
+    }
+
     /// A press: its words are kept, and `cmd` (a `prw-dev run` command, none for a press that only changes the view)
     /// runs on a thread of its own
     pub fn press(&mut self, words: impl Into<String>, cmd: Cmd) {
@@ -288,12 +296,11 @@ impl Board {
     /// Runs `steps` for `what`; its answer comes back to `take` through the board's channel
     pub fn run(&mut self, what: &str, steps: Cmd, then: Then) {
         // the window shows the press at once; the next read confirms it, a failed command brings the old state back
-        if let Some((args, old)) = steps
-            .first()
-            .and_then(|args| Some((args, now::apply(Arc::make_mut(&mut self.read), args)?)))
-        {
-            self.holds.note(what, args, &old);
-            self.undo.insert(what.to_string(), old);
+        if let Some(args) = steps.first() {
+            if let Some(old) = now::apply(Arc::make_mut(&mut self.read), args) {
+                self.undo.insert(what.to_string(), old);
+            }
+            self.holds.note(what, args); // kept over each read while the command runs, and for a moment after
         }
         let _ = self.jobs.send(Job {
             what: what.to_string(),
@@ -312,9 +319,12 @@ impl Board {
                 self.topics = None;
                 self.undo.clear();
                 self.read_failed = false;
-                // a switch or a pick shows what the files say again (one a command changed, or another way did)
-                self.switches.clear();
-                self.picks.retain(|k, _| k == "chart");
+                // a switch or a pick shows what the files say again (one a command changed, or another way did), but not
+                // while a press is held: its value stays
+                if !self.holds.any() {
+                    self.switches.clear();
+                    self.picks.retain(|k, _| k == "chart");
+                }
             }
             Err(_) => self.read_failed = true,
         }
@@ -335,13 +345,17 @@ impl Board {
             }
             if d.answer.is_ok() {
                 self.holds.answered(&d.what);
+            } else {
+                self.holds.failed(&d.what);
+            }
+            if let Some(live) = &self.live {
+                let _ = live.wake.send(()); // the answer is in the files now: read at once
             }
             match (d.answer, d.then) {
                 (Err(why), _) => {
                     if let Some(old) = old {
                         self.read = Arc::new(old);
                     }
-                    self.holds.failed(&d.what, Arc::make_mut(&mut self.read));
                     self.fail(format!("{} failed: {}", d.what, run::failure_line(&why.to_string())), jiff::Timestamp::now().as_millisecond());
                 }
                 (Ok(_), Then::Nothing | Then::Restart) => {}

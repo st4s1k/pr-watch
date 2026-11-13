@@ -98,7 +98,7 @@ async fn show(
                 value: String::new(),
             })
     };
-    pages.instructions_box(editing, "")
+    InstructionsSection::new(&pages).shown(editing, "")
 }
 
 async fn save(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Response {
@@ -125,8 +125,8 @@ async fn save(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respons
     .await
     .unwrap_or_else(|| Err("It did not finish.".into()));
     match done {
-        Ok(()) => pages.instructions_box(None, ""),
-        Err(why) => pages.instructions_box(Some(editing), &why),
+        Ok(()) => InstructionsSection::new(&pages).shown(None, ""),
+        Err(why) => InstructionsSection::new(&pages).shown(Some(editing), &why),
     }
 }
 
@@ -139,18 +139,27 @@ async fn remove(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respo
     let done = blocking(move || remove(&dir, &json!({"id": id})))
         .await
         .unwrap_or_else(|| Err("It did not finish.".into()));
-    pages.instructions_box(None, done.err().as_deref().unwrap_or(""))
+    InstructionsSection::new(&pages).shown(None, done.err().as_deref().unwrap_or(""))
 }
 
-impl Pages {
+/// The Instructions box of Settings › Tickets.
+pub(crate) struct InstructionsSection<'a> {
+    pages: &'a Pages,
+}
+
+impl<'a> InstructionsSection<'a> {
+    pub(crate) fn new(pages: &'a Pages) -> Self {
+        Self { pages }
+    }
+
     /// The box as the section first shows it: the list, no editor.
-    pub(crate) fn instructions_listed(&self) -> Value {
-        self.instructions_data(None, "")
+    pub(crate) fn listed(&self) -> Value {
+        self.data(None, "")
     }
 
     /// The box: the list, the editor when one is open, and the error under it.
-    fn instructions_data(&self, editing: Option<Editing>, error: &str) -> Value {
-        let listed = (self.setup.tickets.instructions)(&self.state_dir);
+    fn data(&self, editing: Option<Editing>, error: &str) -> Value {
+        let listed = (self.pages.setup.tickets.instructions)(&self.pages.state_dir);
         let repos: Vec<String> = listed["repos"]
             .as_array()
             .into_iter()
@@ -175,10 +184,10 @@ impl Pages {
         })
     }
 
-    fn instructions_box(&self, editing: Option<Editing>, error: &str) -> Response {
-        self.html(
+    fn shown(&self, editing: Option<Editing>, error: &str) -> Response {
+        self.pages.html(
             "tool_instructions.html",
-            json!({"data": self.instructions_data(editing, error)}),
+            json!({"data": self.data(editing, error)}),
         )
     }
 }

@@ -1,5 +1,5 @@
 //! The ten states of a teammate's PR you review, as one table after `dev/specs/review-states.md`: the Stages map's
-//! boxes and arrows, and the card's band named in its words (`Card::stage`). The door keeps nothing for it: the card's
+//! boxes and arrows, and the card's band named in its words (`Turn::stage`). The door keeps nothing for it: the card's
 //! band is worked out at every read, so no `Registry` holds this table.
 use prw_core::session::Kind;
 use prw_core::states;

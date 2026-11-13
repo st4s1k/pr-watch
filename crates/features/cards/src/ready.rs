@@ -9,7 +9,7 @@ use prw_core::checkouts;
 
 use prw_pr::pr::Pr;
 
-use crate::read::Card;
+use crate::card::Card;
 
 pub(crate) fn plural(count: u32, one: &str) -> String {
     format!("{count} {one}{}", if count == 1 { "" } else { "s" })
@@ -57,11 +57,20 @@ fn line(items: Vec<Value>) -> Value {
     })
 }
 
-impl Card {
+/// A card's ready check.
+pub(crate) struct Ready<'a> {
+    card: &'a Card,
+}
+
+impl<'a> Ready<'a> {
+    pub(crate) fn new(card: &'a Card) -> Self {
+        Self { card }
+    }
+
     /// Point 4: it is a draft, a wait mark holds it, it merges after another PR, or it is built on a PR not merged.
     fn wait_points(&self) -> Vec<Value> {
         let mut found = Vec::new();
-        if self.pic.draft {
+        if self.card.pic.draft {
             found.push(point(
                 4,
                 "draft",
@@ -70,7 +79,7 @@ impl Card {
                 Some("Mark it ready on GitHub"),
             ));
         }
-        if let Some(held) = &self.held {
+        if let Some(held) = &self.card.merge.held {
             match (&held.mark, &held.after) {
                 (Some(mark), _) if mark.who == "you" => {
                     let mut go = plain(4, "go", "Your go", "you");
@@ -107,8 +116,8 @@ impl Card {
                 (None, None) => {}
             }
         }
-        if self.pic.base_pr > 0 {
-            let under = format!("#{}", self.pic.base_pr);
+        if self.card.pic.base_pr > 0 {
+            let under = format!("#{}", self.card.pic.base_pr);
             found.push(plain(
                 4,
                 "base",
@@ -122,13 +131,13 @@ impl Card {
     /// Point 5: the questions for others that block the PR's ticket, owned by whoever decides.
     fn question_points(&self) -> Option<Value> {
         let mut roles: Vec<String> = Vec::new();
-        for role in &self.questions {
+        for role in &self.card.questions {
             let role = format!("the {role}");
             if !roles.contains(&role) {
                 roles.push(role);
             }
         }
-        let count = self.questions.len();
+        let count = self.card.questions.len();
         let say = if count == 1 {
             "Waits for a decision".to_string()
         } else {
@@ -145,31 +154,31 @@ impl Card {
     }
 
     fn missing_points(&self) -> Vec<Value> {
-        let (pic, owner) = (&self.pic, self.owner_name());
-        let fixer = if self.auto_fix {
+        let (pic, owner) = (&self.card.pic, self.card.owner_name());
+        let fixer = if self.card.auto_fix {
             owner.clone()
         } else {
             "you".to_string()
         };
         let mut found = Vec::new();
-        if self.review_waits() {
+        if self.card.review.waits() {
             found.push(plain(1, "reviewing", "Private review runs", "the review"));
         } else if !pic.reviewed() {
             found.push(json!({"point": 1, "kind": "unreviewed", "say": "No private review of this head", "owner": "the review"}));
-        } else if self.open_findings() > 0 {
+        } else if self.card.open_findings() > 0 {
             found.push(counted(
                 point(
                     1,
                     "findings",
-                    &plural(self.open_findings(), "finding"),
+                    &plural(self.card.open_findings(), "finding"),
                     &owner,
                     Some("Send to my session"),
                 ),
-                self.open_findings(),
+                self.card.open_findings(),
             ));
         }
-        if !self.lock_live && pic.reviewed() && self.state == Pr::Staged {
-            let (owner, act) = if self.auto_push {
+        if !self.card.review.lock_live && pic.reviewed() && self.card.state == Pr::Staged {
+            let (owner, act) = if self.card.push.auto {
                 ("PR Watch", None)
             } else {
                 ("you", Some("Push"))
@@ -225,11 +234,11 @@ impl Card {
             } else {
                 ("behind", "Behind main".to_string())
             };
-            found.push(match &self.claim {
+            found.push(match &self.card.claim {
                 Some(claim) => plain(6, kind, &format!("{say} · you claimed {claim}"), "you"),
                 None => {
                     // the press is refused in Conflicts with main: the conflict session owns the clash
-                    let act = (self.state != Pr::ConflictsWithMain).then_some("Rebase now");
+                    let act = (self.card.state != Pr::ConflictsWithMain).then_some("Rebase now");
                     point(6, kind, &say, &owner, act)
                 }
             });
@@ -239,16 +248,16 @@ impl Card {
             (checkouts::REBASE_STOPPED, "rebase"),
         ]
         .into_iter()
-        .find(|(start, _)| self.why.starts_with(start));
+        .find(|(start, _)| self.card.why.starts_with(start));
         if let (true, Some((_, what)), true) = (
-            self.state == Pr::YourCall,
+            self.card.state == Pr::YourCall,
             blocked,
-            self.why.contains(checkouts::UNSAVED),
+            self.card.why.contains(checkouts::UNSAVED),
         ) {
             let mut item = plain(7, "calls", &checkouts::leftovers_block(what), "you");
             item["act"] = json!(checkouts::LEFTOVERS_ACT);
             found.push(item);
-        } else if self.state.needs_your_call() || self.finding_for_you() {
+        } else if self.card.state.needs_your_call() || self.card.items.finding_for_you() {
             found.push(self.call_point());
         }
         found
@@ -257,11 +266,11 @@ impl Card {
     /// Point 7: what waits for your call. A card in Your call with a teammate's comment open says how many fix sessions
     /// ended and how many comments are still open, once; any other call says only that it is yours.
     fn call_point(&self) -> Value {
-        let comments = self.pic.teammate_comments;
-        if self.state != Pr::YourCall || comments == 0 {
+        let comments = self.card.pic.teammate_comments;
+        if self.card.state != Pr::YourCall || comments == 0 {
             return plain(7, "calls", "Waits for your call · you", "you");
         }
-        let ended = match self.fix_starts {
+        let ended = match self.card.fix_starts {
             Some(count) => format!("{} ended", plural(count, "fix session")),
             None => "Fix sessions ended".to_string(),
         };
@@ -280,6 +289,7 @@ impl Card {
     /// The first open comment as a link to it on GitHub, "and N more" when several: {text, url}. None without a url.
     fn open_comment(&self) -> Option<Value> {
         let first = self
+            .card
             .pic
             .threads
             .iter()
@@ -289,7 +299,7 @@ impl Card {
         } else {
             &first.name
         };
-        let more = self.pic.threads.len().saturating_sub(1);
+        let more = self.card.pic.threads.len().saturating_sub(1);
         let text = match more {
             0 => format!("{who}'s comment"),
             n => format!("{who}'s comment and {n} more"),
@@ -298,9 +308,9 @@ impl Card {
     }
 
     /// {ready, approval, missing: [{point, kind, say, owner, act?}], line: {state, left, checks, items}}.
-    pub fn ready(&self) -> Value {
+    pub(crate) fn json(&self) -> Value {
         let missing = self.missing_points();
-        let approved = self.pic.approvals > 0;
+        let approved = self.card.pic.approvals > 0;
         let mut items = missing.clone();
         if !approved {
             items.push(json!({"point": 0, "kind": "approval", "say": "a teammate's approval", "owner": "a teammate"}));

@@ -5668,6 +5668,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   maintainer, 2026-10-30, quiz on the mock's pictures: "Yes, with two fixes"; then, as the cards "look like windows
   inside some environment": "Flat sections"; then "New picture first"; then, on the redrawn sheets (670f4fa42): "Yes,
   fix the two leftovers".
+  Then (2026-11-13, 16:28). A press stays on screen until its command answers, and 1.5 s after: a read that began
+  before it never paints the old state back. After about 200 ms a running press greys its button, and its answer wakes
+  the reader. The read gets fast: fewer `git` calls, the slow ones off the reader. The app keeps its own press guard,
+  and the htmx cards bring it along. Why: presses looked lost or reverted, as reads took 2 s or more and replaced the
+  press (topic slow-press). The maintainer, 2026-11-13: "why don't buttons react instantly sometimes", then quiz:
+  A and B now, C too; a greyed button; no change in the app.
 
 - **The board window's lanes read as a tree with an icon each, pinned titles and "after <item>" (2026-10-30).** Each
   lane's sections sit one step in under its header, a thin guide line runs from the header's chevron to the lane's end,
@@ -6966,6 +6972,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   names a lane that finished nothing for 3 h with ready items. A named hold, such as the Bugs-first wait or the usage
   gate, is given as the reason and not flagged. Why: on 2026-11-09 the refactor lane sat idle from 09:13, all 20
   items behind tools code-shape-guard, and the groom did not see it. The maintainer kept the Bugs-first wait at 17:51.
+  Then (2026-11-13, 18:40). Three more moves are the groom's own, each with its why in the log. A queued item whose
+  commit is on main goes to done with that commit, not deleted. A queued item that waits on the maintainer (a mockup
+  not accepted, a look not settled) is parked with what it waits for. An item in the wrong lane by the Kinds rule
+  moves to the right lane. Still the maintainer's: deletes and unparks with no reason, pins, new words. Why: of 107
+  hand moves from 2026-11-06 to 2026-11-13, these three kinds were 24 and the groom could make none
+  (dev/notes/groom-moves-2026-11-13.md). The maintainer, 2026-11-13, quiz: done with commit, park with its why, move
+  the lane.
 - **Background Claude jobs are jobs, not runners. One Jobs table shows when each runs, and each has its own cron line,
   model, effort and source (2026-11-07).** The groom, the docs sweep, the doctors and the errors triage have no lane
   and no items. The
@@ -7465,6 +7478,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   which Mac holds the build lock (the bullet "The old board's losses", below). Why: the maintainer, "maybe a more
   general name like Status, that opens a (something) when you click it, instead of Nothing stuck", "I still to this day
   don't know what watchdog is", quiz "Build as drawn" (tools item devboard-status).
+  Then (2026-11-13, 16:40). A "Done N" button sits between Status and the week figure. N is the sum of the lanes' done
+  counts since each Mark all seen, at 13 pt, green above 0. A click opens one read-only row per lane with its count and
+  its mark's time. No today or week figure, and no Mark all seen for all lanes. Why: the done count hid in small green
+  labels under each lane (topic done-stats). The maintainer, 2026-11-13: "I wanted to see a total of done items in the
+  status bar maybe, or somewhere visible", then quiz: top bar button, 13 pt green, since Mark all seen, read only.
 - **The dev tools' loops leave tmux with their move to Rust; PR Watch's sessions keep it for now (2026-10-31).** One
   Rust supervisor, started by launchd at login, owns the runners, the watchdog and the other loops as its children and
   starts each again on a crash or on new code (the supervisor pattern of supervisord and Erlang's supervisors), so no

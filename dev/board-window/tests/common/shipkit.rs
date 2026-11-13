@@ -3,6 +3,7 @@
 // goes well unless a test says otherwise. Used by park.rs, release.rs, push.rs, shipmark.rs and ship.rs.
 #![allow(dead_code)] // each test file uses some of these
 
+use std::collections::BTreeMap;
 use prw_dev::ship::macwait::MacWait;
 use prw_dev::ship::mark::Flight;
 use prw_dev::ship::syntax::Parsed;
@@ -45,8 +46,8 @@ pub struct Kit {
     pub bugs: usize,                             // the Bugs queue's size
     pub ends: Vec<SessionEnd>,                   // each fix session's end
     pub prompts: Vec<String>,                    // each fix session's prompt
-    pub bugs_now: Option<Vec<String>>,           // the ids of the bugs queued now; none: the look failed
-    pub freeze: Option<Vec<String>>,             // the ids queued at the last release; none: no list yet
+    pub bugs_now: BTreeMap<String, Vec<String>>, // by queue folder, the ids queued now; no entry: the look failed
+    pub freeze: BTreeMap<String, Vec<String>>,   // by queue folder, the ids queued at the last release; no entry: no list yet
     pub gate: Option<i64>,                       // seconds the usage gate holds the bug runner's builds still
     pub seconds: i64,                            // now
     pub tag_at: i64,                             // when the newest release was cut
@@ -100,8 +101,8 @@ pub fn kit() -> Kit {
         bugs: 0,
         ends: vec![],
         prompts: vec![],
-        bugs_now: Some(vec![]),
-        freeze: Some(vec![]),
+        bugs_now: LISTED.iter().map(|f| (f.to_string(), vec![])).collect(),
+        freeze: LISTED.iter().map(|f| (f.to_string(), vec![])).collect(),
         gate: None,
         seconds: 0,
         tag_at: 0,
@@ -113,7 +114,18 @@ pub fn log(unreleased: &str) -> String {
     format!("# Changelog\n\n## Unreleased\n\n{unreleased}\n## v1.2.3\n\n**Added**\n\n- Old.\n")
 }
 
+const LISTED: [&str; 2] = ["bugs", "refactor"]; // the queues a release waits for
+
 impl Kit {
+    /// That queue's list at the last release and its ids queued now; none: no list yet, or the look failed
+    pub fn lists(&mut self, folder: &str, freeze: Option<&[&str]>, now: Option<&[&str]>) {
+        let put = |map: &mut BTreeMap<String, Vec<String>>, ids: Option<&[&str]>| match ids {
+            Some(ids) => map.insert(folder.into(), ids.iter().map(|i| i.to_string()).collect()),
+            None => map.remove(folder),
+        };
+        put(&mut self.freeze, freeze);
+        put(&mut self.bugs_now, now);
+    }
     fn step(&mut self, s: String) {
         self.steps.push(s);
     }
@@ -217,14 +229,14 @@ impl World for Kit {
         self.step(format!("done {folder} {title} {sha}"));
         if self.done_whys.is_empty() { String::new() } else { self.done_whys.remove(0) }
     }
-    fn bugs_now(&mut self) -> Option<Vec<String>> {
-        self.bugs_now.clone()
+    fn queued_now(&mut self, folder: &str) -> Option<Vec<String>> {
+        self.bugs_now.get(folder).cloned()
     }
-    fn freeze(&mut self) -> Option<Vec<String>> {
-        self.freeze.clone()
+    fn freeze(&mut self, folder: &str) -> Option<Vec<String>> {
+        self.freeze.get(folder).cloned()
     }
-    fn keep_freeze(&mut self, ids: &[String]) {
-        self.freeze = Some(ids.to_vec()); // no step: the old tests' step lists stay
+    fn keep_freeze(&mut self, folder: &str, ids: &[String]) {
+        self.freeze.insert(folder.into(), ids.to_vec()); // no step: the old tests' step lists stay
     }
     fn gate_wait(&mut self) -> Option<i64> {
         self.gate

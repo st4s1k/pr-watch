@@ -128,3 +128,12 @@ fn a_lane_or_the_watchdog_you_switched_off_is_in_off_by_holds_json_or_the_old_ma
     let none = Tools::new("holds-off-none");
     assert!(read_in(&none).off.is_empty());
 }
+
+#[test]
+fn the_refactor_queues_first_row_past_its_list_carries_the_release_mark() {
+    let t = Tools::new("holds-release-mark");
+    t.file("state/lane-refactor.json", r#"{"freeze": ["a"]}"#);
+    let h = read_in(&t);
+    assert_eq!(h.left_out("refactor", &["a", "b"]), Some(1));
+    assert_eq!(h.left_out("bugs", &["a", "b"]), None);
+}

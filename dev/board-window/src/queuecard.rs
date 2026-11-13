@@ -59,8 +59,9 @@ pub fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
     }
     let (on, yours) = (goes_on(l), pause_at(l, &b.read, &next));
     let wait = gate_wait(l).unwrap_or_default();
-    // the next release leaves out the first row that was not queued at the last one (the Bugs queue's `freeze` list)
-    let left_out = holds(&b.read).freeze.filter(|_| l.key == "bugs").and_then(|listed| next.iter().position(|x| !listed.contains(&x.id)));
+    // the next release leaves out the first row that was not queued at the last one (the `freeze` list of the Bugs and Refactor queues)
+    let ids: Vec<&str> = next.iter().map(|x| x.id.as_str()).collect();
+    let left_out = holds(&b.read).left_out(l.key, &ids);
     let first = next.iter().position(|x| !x.vip); // the row that waits at the gate: VIP rows build past it
     let rows = next
         .iter()

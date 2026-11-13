@@ -411,7 +411,7 @@ mod code_layout {
 mod code_shape {
     //! The code's shape holds a ratchet (DECISIONS "The code is types with methods", "The architecture check is never raised"):
     //! per crate, the loose functions that take the state folder, a connection, a `Ctx`, a repo or a card first; the
-    //! collection aliases; the functions that take a tuple; and the layout (`code_layout.rs`): the files that hold no type and
+    //! collection aliases; the functions that take a tuple; and the layout (`code.rs` block `code_layout`): the files that hold no type and
     //! the impl blocks outside the file of their type. The counts only go down.
     use serde_json::Value;
     use std::collections::BTreeMap;
@@ -1220,10 +1220,30 @@ mod one_program {
             .filter(|n| n.ends_with(".rs"))
             .collect();
         assert!(
-        strays.is_empty(),
-        "{strays:?} in crates/prw/tests would be its own test program (macOS checks each one, minutes apiece): \
-         move each into crates/prw/tests/testsuite/ and add a `mod` line to its main.rs"
-    );
+            strays.is_empty(),
+            "{strays:?} in crates/prw/tests would be its own test program (macOS checks each one, minutes apiece): \
+         move each into its family's file in crates/prw/tests/testsuite/ as a `mod` block"
+        );
+    }
+
+    #[test]
+    fn the_testsuite_is_one_file_per_family() {
+        let suite = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testsuite");
+        let (mut files, mut folders) = (0, vec![]);
+        for entry in std::fs::read_dir(&suite).unwrap().filter_map(|e| e.ok()) {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if entry.path().is_dir() {
+                folders.push(name);
+            } else if name.ends_with(".rs") {
+                files += 1;
+            }
+        }
+        folders.sort();
+        assert!(
+            files <= 31 && folders == ["common", "shapes"],
+            "{files} test files (at most 31) and folders {folders:?} (only common and shapes): \
+             a new test goes in its family's file as a `mod` block"
+        );
     }
 }
 
@@ -1765,7 +1785,7 @@ mod run_leftovers {
         let temp = env::temp_dir(); // the real one: a session cannot start under a longer path
         let mut child = Command::new(env::current_exe().unwrap())
             .args([
-                "run_leftovers::a_world_that_waits",
+                "code::run_leftovers::a_world_that_waits",
                 "--exact",
                 "--ignored",
                 "--nocapture",

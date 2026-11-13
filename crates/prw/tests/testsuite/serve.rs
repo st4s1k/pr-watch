@@ -517,3 +517,2180 @@ fn a_claimed_tickets_pr_names_the_claim_on_its_behind_main_row() {
     assert_eq!(own["owner"], "you");
     assert_eq!(behind_row("orders#170")["say"], "Behind main · PR Watch");
 }
+
+mod serve_once {
+    //! `prw serve` runs once per settings folder: a second start prints the running one's address (the app takes it) and,
+    //! from a terminal, opens its page.
+    use crate::common;
+
+    use std::fs;
+
+    use common::server::Server;
+    use common::PRW;
+    use testkit::Sandbox;
+
+    #[test]
+    fn a_second_serve_started_by_the_app_hands_it_the_running_ones_address() {
+        // the maintainer, 2026-10-31: the menu-bar panel stayed on "Starting…" and the page opened in the browser: the app
+        // started prw serve again, the second one opened a tab and ended, and the app never learnt the address
+        let s = Sandbox::new(PRW);
+        let first = Server::start(&s, &[]);
+        let log = s.root().join("opened.log");
+        let second = s.prw_with(&[("PRW_OPEN_LOG", log.to_str().unwrap())], "", &["serve"]);
+        assert_eq!(second.code, 0, "{}{}", second.out, second.err);
+        let address = format!("http://127.0.0.1:{}/?t={}", first.port, first.token);
+        assert_eq!(
+            second.out.lines().next(),
+            Some(address.as_str()),
+            "{}",
+            second.out
+        );
+        assert!(!log.exists(), "a pipe, not a terminal: no browser tab");
+        assert_eq!(
+            first.get("/fonts/ubuntu-sans-latin-variable.woff2").code,
+            200
+        );
+    }
+
+    #[test]
+    fn a_serve_on_another_folder_runs() {
+        let s = Sandbox::new(PRW);
+        let first = Server::start(&s, &[]);
+        let other = s.root().join("other-settings");
+        fs::create_dir_all(&other).unwrap();
+        let second = Server::start(&s, &[("PRW_STATE_DIR", other.to_str().unwrap())]);
+        assert_ne!(first.port, second.port);
+    }
+
+    #[test]
+    fn a_stale_lock_does_not_block_a_start() {
+        let s = Sandbox::new(PRW);
+        fs::create_dir_all(s.state()).unwrap();
+        fs::write(s.state().join("serve.lock"), "99999999\n").unwrap();
+        let server = Server::start(&s, &[]);
+        assert!(server.port > 0);
+    }
+}
+
+mod ground_and_door {
+    //! The Rust ground and the door, end to end: `prw` run as a program in the testkit's sandbox (a temp state folder, a
+    //! config.json, the fake gh answering from a world file). One scenario, walking the item's parts in order.
+    use std::fs;
+    use std::thread;
+
+    use serde_json::Value;
+    use testkit::{git_remote, FakeJira, Sandbox};
+
+    const PRW: &str = env!("CARGO_BIN_EXE_prw");
+
+    fn names(list: &Value, key: &str) -> Vec<String> {
+        list.as_array()
+            .expect("a list")
+            .iter()
+            .map(|item| item[key].as_str().expect("a name").to_string())
+            .collect()
+    }
+
+    #[test]
+    fn the_ground_and_the_door() {
+        let sandbox = Sandbox::new(PRW);
+
+        // The ground: version, usage errors, libfile, paths, db.
+        let version = sandbox.prw(&["version", "--json"]);
+        assert_eq!(version.code, 0);
+        let version = version.json();
+        assert_eq!(version["version"], 1);
+        assert_eq!(version["prw"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(version["schema"], 12);
+
+        let unknown = sandbox.prw(&["frobnicate"]);
+        assert_eq!(unknown.code, 2);
+        assert_eq!(unknown.err.lines().count(), 1, "{}", unknown.err);
+        assert!(unknown.out.is_empty());
+
+        let find = sandbox.prw(&["libfile", "--find", "X"]);
+        assert_eq!(find.code, 2);
+        assert_eq!(find.err.lines().count(), 1, "{}", find.err);
+        assert!(
+            find.err.contains("after the path") && find.err.contains("Maven"),
+            "{}",
+            find.err
+        );
+
+        let paths = sandbox.prw(&["paths"]);
+        let state = sandbox.state();
+        assert_eq!(paths.code, 0);
+        let lines: Vec<&str> = paths.out.lines().collect();
+        assert_eq!(
+            lines,
+            [
+                state.join("config.json").to_str().unwrap(),
+                state.to_str().unwrap()
+            ]
+        );
+
+        let db = sandbox.prw(&["db", "--json"]).json();
+        assert_eq!(db["journal_mode"], "wal");
+        assert_eq!(db["schema"], 12);
+        assert!(db["path"].as_str().unwrap().ends_with("pr-watch.db"));
+        assert!(sandbox.state().join("pr-watch.db").exists());
+
+        // The door: a move the table has no row for is refused, one line, and parks the key.
+        let seen = sandbox.prw(&[
+            "state",
+            "move",
+            "pr",
+            "orders#167",
+            "seen_open",
+            "--by",
+            "check",
+        ]);
+        assert_eq!(seen.code, 0, "{}", seen.err);
+        let refused = sandbox.prw(&[
+            "state",
+            "move",
+            "pr",
+            "orders#167",
+            "fixes_staged",
+            "--by",
+            "you",
+        ]);
+        assert_eq!(refused.code, 1);
+        assert_eq!(refused.err.lines().count(), 1, "{}", refused.err);
+        let listed = sandbox.prw(&["state", "list", "pr", "--json"]).json();
+        let key = &listed["states"][0];
+        assert_eq!(key["key"], "orders#167");
+        assert_eq!(key["state"], "waits_for_github", "nothing moved");
+        assert_eq!(key["parked"], true);
+        assert_eq!(key["word"], "Waits for GitHub");
+        let machine =
+            fs::read_to_string(state.join("logs/state-machine.log")).expect("state-machine.log");
+        assert!(
+            machine.contains("orders#167") && machine.contains("refused"),
+            "{machine}"
+        );
+
+        // A stale version is refused, and nothing moves.
+        let stale = sandbox.prw(&[
+            "state",
+            "move",
+            "pr",
+            "orders#167",
+            "findings",
+            "--by",
+            "app",
+            "--version",
+            "5",
+        ]);
+        assert_eq!(stale.code, 1);
+        assert!(stale.err.contains("version"), "{}", stale.err);
+        let right = sandbox.prw(&[
+            "state",
+            "move",
+            "pr",
+            "orders#167",
+            "findings",
+            "--by",
+            "app",
+            "--version",
+            "1",
+        ]);
+        assert_eq!(right.code, 0, "{}", right.err);
+
+        // The same event twice changes nothing.
+        for _ in 0..2 {
+            assert_eq!(
+                sandbox
+                    .prw(&[
+                        "state",
+                        "move",
+                        "pr",
+                        "orders#170",
+                        "seen_open",
+                        "--by",
+                        "check"
+                    ])
+                    .code,
+                0
+            );
+        }
+        let moves = sandbox
+            .prw(&["state", "moves", "--since", "2000-01-01", "--json"])
+            .json();
+        let of = |key: &str| {
+            names(&moves["moves"], "key")
+                .iter()
+                .filter(|k| *k == key)
+                .count()
+        };
+        assert_eq!(of("orders#170"), 1);
+
+        // A word no table knows parks its key with one line, never a panic.
+        let odd = sandbox.prw(&["state", "move", "pr", "orders#171", "dance", "--by", "app"]);
+        assert_eq!((odd.code, odd.err.lines().count()), (1, 1), "{}", odd.err);
+
+        // Two processes moving one key 100 times each give 200 moves, none lost.
+        for event in ["found", "debate"] {
+            assert_eq!(
+                sandbox
+                    .prw(&[
+                        "state",
+                        "move",
+                        "item",
+                        "orders#167/f1",
+                        event,
+                        "--by",
+                        "session:fix"
+                    ])
+                    .code,
+                0
+            );
+        }
+        thread::scope(|scope| {
+            for _ in 0..2 {
+                scope.spawn(|| {
+                    for _ in 0..100 {
+                        let round = sandbox.prw(&[
+                            "state",
+                            "move",
+                            "item",
+                            "orders#167/f1",
+                            "round",
+                            "--by",
+                            "you",
+                        ]);
+                        assert_eq!(round.code, 0, "{}", round.err);
+                    }
+                });
+            }
+        });
+        let moves = sandbox
+            .prw(&["state", "moves", "--since", "2000-01-01", "--json"])
+            .json();
+        let rounds = moves["moves"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|m| m["event"] == "round")
+            .count();
+        assert_eq!(rounds, 200);
+        let item = sandbox.prw(&["state", "list", "item", "--json"]).json();
+        assert_eq!(item["states"][0]["version"], 202);
+
+        // The moves since a day, and the tables, as the public interface.
+        let later = sandbox
+            .prw(&["state", "moves", "--since", "2999-01-01", "--json"])
+            .json();
+        assert_eq!(later["version"], 1);
+        assert!(later["moves"].as_array().unwrap().is_empty());
+        let tables = sandbox.prw(&["tables", "--json"]).json();
+        assert_eq!(tables["version"], 1);
+        assert_eq!(
+            names(&tables["tables"], "name"),
+            ["pr", "item", "step", "question", "session", "pass"]
+        );
+        let pr = &tables["tables"][0];
+        assert_eq!(pr["states"].as_array().unwrap().len(), 16);
+        assert!(pr["rows"][0]["event"].is_string() && pr["rows"][0]["by"].is_array());
+        assert!(tables["log"]
+            .as_str()
+            .unwrap()
+            .ends_with("state-machine.log"));
+
+        // forget, and the daily step: a key's rows go N days after its end state.
+        assert_eq!(
+            sandbox.prw(&["state", "forget", "pr", "orders#171"]).code,
+            0
+        );
+        assert_eq!(
+            sandbox
+                .prw_at(
+                    "2026-11-01",
+                    &[
+                        "state",
+                        "move",
+                        "item",
+                        "orders#9/f9",
+                        "found",
+                        "--by",
+                        "app"
+                    ]
+                )
+                .code,
+            0
+        );
+        assert_eq!(
+            sandbox
+                .prw_at(
+                    "2026-11-01",
+                    &[
+                        "state",
+                        "move",
+                        "item",
+                        "orders#9/f9",
+                        "pr_ended",
+                        "--by",
+                        "app"
+                    ]
+                )
+                .code,
+            0
+        );
+        assert_eq!(sandbox.prw_at("2026-11-05", &["daily"]).code, 0);
+        let before = sandbox.prw(&["state", "list", "item", "--json"]).json();
+        assert_eq!(
+            before["states"].as_array().unwrap().len(),
+            2,
+            "four days after its end it stays"
+        );
+        assert_eq!(sandbox.prw_at("2026-11-09", &["daily"]).code, 0);
+        let after = sandbox.prw(&["state", "list", "item", "--json"]).json();
+        assert_eq!(names(&after["states"], "key"), ["orders#167/f1"]);
+
+        // The logs: yesterday's actions.log goes to the archive, a day past the keep days is deleted.
+        let archive = state.join("logs/archive");
+        let logs = sandbox.prw_at("2026-12-01", &["logs", "rotate"]);
+        assert_eq!(logs.code, 0, "{}", logs.err);
+        assert!(
+            state.join("logs/actions.log").exists(),
+            "rotating logs a line"
+        );
+        assert_eq!(sandbox.prw_at("2026-12-02", &["logs", "rotate"]).code, 0);
+        let packed =
+            fs::read(archive.join("actions-2026-12-01.log.gz")).expect("yesterday's archive");
+        assert_eq!(packed[..2], [0x1f, 0x8b]);
+        assert!(fs::read_to_string(state.join("logs/actions.log"))
+            .unwrap()
+            .starts_with("2026-12-02"));
+        assert_eq!(sandbox.prw_at("2026-12-09", &["logs", "rotate"]).code, 0);
+        assert!(
+            !archive.join("actions-2026-12-01.log.gz").exists(),
+            "8 days is past 7"
+        );
+        assert!(
+            archive.join("actions-2026-12-02.log.gz").exists(),
+            "7 days is kept"
+        );
+
+        // The fakes: gh answers from its world file and logs the call; claude plays a script; Jira answers; git.
+        sandbox.world(r#"{"answers": [{"args": ["pr", "list"], "stdout": "[]\n"}]}"#);
+        let gh = sandbox.gh(&["pr", "list", "--json", "number"]);
+        assert_eq!((gh.code, gh.out.as_str()), (0, "[]\n"));
+        assert_eq!(sandbox.gh(&["issue", "list"]).code, 1);
+        assert_eq!(
+            sandbox.gh_calls(),
+            [
+                ["pr", "list", "--json", "number"]
+                    .map(String::from)
+                    .to_vec(),
+                vec!["issue".to_string(), "list".to_string()]
+            ]
+        );
+        let played = sandbox.claude("prw version\nhook version --json -- {}\n");
+        assert_eq!(played.code, 0);
+        assert_eq!(
+            played
+                .out
+                .lines()
+                .filter(|line| line.starts_with("0 "))
+                .count(),
+            2,
+            "{}",
+            played.out
+        );
+        let jira = FakeJira::start(&[("GET /rest/api/2/issue/ABC-1", r#"{"key": "ABC-1"}"#)]);
+        let url = jira.url.trim_start_matches("http://").to_string();
+        let mut stream = std::net::TcpStream::connect(&url).unwrap();
+        std::io::Write::write_all(&mut stream, b"GET /rest/api/2/issue/ABC-1 HTTP/1.1\r\n\r\n")
+            .unwrap();
+        let mut reply = String::new();
+        std::io::Read::read_to_string(&mut stream, &mut reply).unwrap();
+        assert!(reply.contains("ABC-1"), "{reply}");
+        let seen = jira.seen();
+        assert_eq!(seen.len(), 1);
+        assert_eq!(
+            (seen[0].method.as_str(), seen[0].path.as_str()),
+            ("GET", "/rest/api/2/issue/ABC-1")
+        );
+        assert!(git_remote(&sandbox.home()).join("HEAD").exists());
+    }
+}
+
+mod status_header {
+    //! The header's parts of /api/status (the switch, part 2): the watcher's chip and picker, the Auto review switch with its
+    //! limits and hours, Auto-rebase and Private review, each repo's Automatic review, the Errors and Sessions badges, the
+    //! look and What's new. Every press of the page is answered with the whole status, which the page puts in place of its
+    //! own. `prw` runs as a program with the testkit's fake tools.
+    use crate::common;
+
+    use common::server::Server;
+    use common::shape::reads;
+    use common::World;
+    use serde_json::{json, Value};
+
+    const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "after_hours_interval": 1800,
+    "working_hours": {"on": true, "from": "08:00", "to": "19:00"},
+    "auto_review": {"max_lines": 400, "max_per_day": 5, "mine": {"on": false}}, "auto_rebase": {"on": true},
+    "repos": [{"repo": "acme/orders", "name": "orders"}, {"repo": "acme/billing", "name": "billing", "auto_review": false}]}"#;
+
+    /// A time inside the working hours, so a Manual interval stays Manual whatever the hour the test runs at.
+    const WORKING: [(&str, &str); 2] = [
+        ("PRW_NOW", "2026-11-02T12:00:00Z"),
+        ("PRW_ZONE_OFFSET_MINUTES", "0"),
+    ];
+
+    fn status(server: &Server) -> Value {
+        let said = server.api("GET", "/api/status", &json!({}));
+        assert_eq!(said.code, 200, "{}", said.body);
+        said.json()
+    }
+
+    fn press(server: &Server, body: Value) -> Value {
+        let said = server.api("POST", "/api/action", &body);
+        assert_eq!(said.code, 200, "{body}: {}", said.body);
+        said.json()
+    }
+
+    #[test]
+    fn the_status_carries_the_header_s_parts() {
+        let w = World::new(CONFIG);
+        let server = Server::start(&w.s, &WORKING);
+        let state = status(&server);
+        reads(&state, "status");
+
+        let watcher = &state["watcher"];
+        assert_eq!(watcher["running"], true, "{watcher}");
+        assert_eq!(watcher["interval"], 0, "Manual");
+        assert_eq!(watcher["checking"], false);
+        assert_eq!(watcher["off"], Value::Null);
+        assert_eq!(watcher["notify"], true);
+        assert_eq!(watcher["intervalRules"]["check"]["least"], 30);
+        assert_eq!(watcher["intervalRules"]["after"]["least"], 60);
+        assert_eq!(state["health"]["kind"], "ok");
+
+        let review = &state["autoReview"];
+        assert_eq!(review["enabled"], true);
+        assert_eq!(review["maxLines"], 400);
+        assert_eq!(review["maxPerDay"], 5);
+        assert_eq!(review["today"], 0);
+        let hours = &review["hours"];
+        assert_eq!(hours["window"], "08:00–19:00", "{hours}");
+        assert_eq!(hours["from"], "08:00");
+        assert_eq!(hours["afterEvery"], 1800);
+        assert_eq!(hours["on"], true);
+
+        assert_eq!(state["autoRebase"]["on"], true);
+        assert_eq!(state["mineReview"]["on"], false, "auto_review.mine.on");
+        assert_eq!(state["repos"][0]["autoReview"], true);
+        assert_eq!(
+            state["repos"][1]["autoReview"], false,
+            "turned off in its repo"
+        );
+    }
+
+    #[test]
+    fn the_badges_the_look_and_whats_new_follow_what_prw_keeps() {
+        let w = World::new(CONFIG);
+        let server = Server::start(&w.s, &WORKING);
+        let state = status(&server);
+        assert_eq!(state["errors"], json!({"open": 0, "worst": null}));
+        assert_eq!(state["sessions"], json!({"live": 0, "rogue": 0}));
+        assert_eq!(state["ui"], json!({}));
+        assert_eq!(state["whatsNewSeen"], Value::Null);
+
+        let reported =
+            w.s.prw(&["report", "The push of orders #167 failed", "--json"]);
+        assert_eq!(reported.code, 0, "{}", reported.err);
+        let folder = w.folder("orders-121");
+        let flags = [
+            "--repo",
+            "orders",
+            "--pr",
+            "121",
+            "--ticket",
+            "API-1",
+            "--folder",
+            folder.to_str().unwrap(),
+        ];
+        w.start("badge", "fix", &flags);
+        let seen = server.api(
+            "POST",
+            "/api/ui",
+            &json!({"theme": "cosmic", "whatsNewSeen": "1.2.3"}),
+        );
+        assert_eq!(seen.code, 200, "{}", seen.body);
+
+        let state = status(&server);
+        assert_eq!(state["errors"]["open"], 1, "{}", state["errors"]);
+        assert!(state["errors"]["worst"].is_string());
+        assert_eq!(state["sessions"]["live"], 1, "{}", state["sessions"]);
+        assert_eq!(state["ui"]["theme"], "cosmic");
+        assert_eq!(state["whatsNewSeen"], "1.2.3");
+    }
+
+    #[test]
+    fn every_press_is_answered_with_the_whole_status() {
+        let w = World::new(CONFIG);
+        let server = Server::start(&w.s, &WORKING);
+
+        let off = press(&server, json!({"action": "shutdown"}));
+        reads(&off["status"], "status");
+        assert_eq!(off["status"]["watcher"]["running"], false);
+        assert!(off["status"]["watcher"]["off"]["since"].is_string());
+        assert_eq!(off["status"]["health"]["kind"], "off");
+        assert_eq!(off["status"]["watcher"]["power"], "shut down");
+
+        let on = press(&server, json!({"action": "power-on"}));
+        assert_eq!(on["status"]["watcher"]["running"], true);
+        assert_eq!(on["status"]["watcher"]["off"], Value::Null);
+
+        let every = press(&server, json!({"action": "interval", "seconds": 300}));
+        assert_eq!(every["status"]["watcher"]["interval"], 300, "{every}");
+        assert!(every["status"]["repos"].is_array(), "the whole state");
+
+        let after = press(
+            &server,
+            json!({"action": "interval", "seconds": 900, "after": true}),
+        );
+        assert_eq!(after["status"]["autoReview"]["hours"]["afterEvery"], 900);
+
+        let switch = press(&server, json!({"action": "auto-rebase-off"}));
+        assert_eq!(switch["status"]["autoRebase"]["on"], false, "{switch}");
+        let mine = press(&server, json!({"action": "mine-review-on"}));
+        assert_eq!(mine["status"]["mineReview"]["on"], true, "{mine}");
+        let repo = press(
+            &server,
+            json!({"action": "repo-auto-review-on", "repo": "billing"}),
+        );
+        assert_eq!(repo["status"]["repos"][1]["autoReview"], true, "{repo}");
+
+        let asked = press(&server, json!({"action": "status"}));
+        assert!(asked["status"]["myPrs"].is_array(), "{asked}");
+    }
+
+    #[test]
+    fn outside_the_working_hours_the_picker_says_so() {
+        let w = World::new(&CONFIG.replace(r#""check_interval": 0"#, r#""check_interval": 60"#));
+        let server = Server::start(
+            &w.s,
+            &[
+                ("PRW_NOW", "2026-11-02T22:00:00Z"),
+                ("PRW_ZONE_OFFSET_MINUTES", "0"),
+            ],
+        );
+        let watcher = &status(&server)["watcher"];
+        let night = &watcher["afterHours"];
+        assert_eq!(night["every"], 1800, "{watcher}");
+        assert_eq!(night["from"], "08:00");
+        assert!(night["next"].is_string());
+    }
+
+    #[test]
+    fn auto_rebase_running_lists_each_pr_whose_conflict_session_lives() {
+        let w = World::new(CONFIG);
+        let one = json!({"key": "orders#172", "mine": true, "head": "h1", "base": "main", "branch": "feature/API-4791",
+        "title": "Fix the name", "author": "me", "conflicts": true});
+        let run = w.run(
+            &[],
+            &json!({"pictures": [one]}).to_string(),
+            &["state", "pictures", "--json"],
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+        let folder = w.folder("conflict");
+        let flags = [
+            "--repo",
+            "orders",
+            "--pr",
+            "172",
+            "--ticket",
+            "API-4791",
+            "--folder",
+            folder.to_str().unwrap(),
+        ];
+        let id = w.start("conflict", "conflict", &flags)["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let server = Server::start(&w.s, &WORKING);
+        assert_eq!(
+            status(&server)["autoRebase"]["running"],
+            json!(["orders#172"])
+        );
+
+        for round in 0..2 {
+            w.s.prw(&["send", &id, "quit"]);
+            assert!(
+                common::wait(|| w.sessions().iter().all(|one| one["id"] != id)),
+                "{round}"
+            );
+            assert_eq!(w.event("conflict", &id, "end", "").code, 0);
+        }
+        assert_eq!(status(&server)["autoRebase"]["running"], json!([]));
+    }
+
+    /// The old server's numbers (`LOCK_SLOW`, `LOCK_STUCK`, `AGE_OLD`): a quiet review lock is slow after 5 minutes and
+    /// stuck after 10, a card's age turns amber after 3 hours.
+    #[test]
+    fn the_status_sends_the_old_server_s_limits() {
+        let w = World::new(CONFIG);
+        let server = Server::start(&w.s, &WORKING);
+        let limits = &status(&server)["limits"];
+        assert_eq!(limits["lockSlow"], 300, "{limits}");
+        assert_eq!(limits["lockStuck"], 600, "{limits}");
+        assert_eq!(limits["ageOld"], 10800, "{limits}");
+    }
+}
+
+mod status_reviews {
+    //! The review queue's parts of /api/status (the switch, part 3): what the page reads of the background reviews
+    //! (`background`: whether they start by themselves, who runs, the workers), of a PR of someone else in the queue (`turn`
+    //! queued or reviewing, its place in its own queue, your order, Review now, a pause) and of a review that offers its
+    //! approval (`turn` ready, which draws Approve). `prw` runs as a program with the fake gh and the fake claude.
+    use crate::common;
+
+    use common::reviewsworld::{check, github, map_now, CONFIG, T1, T2};
+    use common::server::Server;
+    use common::shape::reads;
+    use common::{tag_env, World};
+    use prw_core::clock;
+    use serde_json::{json, Value};
+
+    fn status(server: &Server) -> Value {
+        let said = server.api("GET", "/api/status", &json!({}));
+        assert_eq!(said.code, 200, "{}", said.body);
+        said.json()
+    }
+
+    fn press(server: &Server, body: Value) -> Value {
+        let said = server.api("POST", "/api/action", &body);
+        assert_eq!(said.code, 200, "{body}: {}", said.body);
+        said.json()
+    }
+
+    /// The card of PR `number` of orders, as the page reads it.
+    fn pr(state: &Value, number: u64) -> Value {
+        state["repos"][0]["prs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|one| one["number"] == number)
+            .cloned()
+            .unwrap_or_else(|| panic!("no PR {number} in {state:#}"))
+    }
+
+    fn serve(w: &World, now: &str) -> Server {
+        let (args, log) = (w.log("rev-args"), w.log("rev"));
+        let mut env = tag_env(&args, &log).to_vec();
+        env.extend([("PRW_NOW", now), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
+        Server::start(&w.s, &env)
+    }
+
+    #[test]
+    fn the_queue_the_workers_your_order_and_a_pause_as_the_page_reads_them() {
+        let w = World::new(CONFIG);
+        github(&w);
+        check(&w, T1);
+        let server = serve(&w, T1);
+
+        // who runs, who waits, and the workers the page draws its steppers from
+        let state = status(&server);
+        reads(&state, "status");
+        let background = &state["background"];
+        assert_eq!(background["active"], true, "{background}");
+        assert_eq!(background["wanted"], true);
+        assert_eq!(background["running"], json!(["orders#201"]));
+        assert_eq!(
+            background["runs"],
+            json!({"prs": ["orders#201"], "mine": []})
+        );
+        assert_eq!(background["atOnce"], json!({"prs": 1, "mine": 1}));
+        assert_eq!(background["atOnceMost"], 8);
+        assert_eq!(background["raiseQuiet"], Value::Null);
+        let (running, next, after) = (pr(&state, 201), pr(&state, 202), pr(&state, 204));
+        assert_eq!(running["turn"], "reviewing", "{running}");
+        assert_eq!(running["background"]["phase"], "reviewing");
+        assert_eq!(running["background"].get("paused"), None);
+        assert_eq!(next["turn"], "queued", "{next}");
+        // the Stages map says the same as the bands
+        assert_eq!(map_now(&server, "orders", 201)["state"], "Reviewing now");
+        assert_eq!(map_now(&server, "orders", 202)["state"], "Queued");
+        // a full review carries none of a short pass's marks
+        for kind in ["checks", "conflict"] {
+            assert_eq!(running["background"].get(kind), None, "{running}");
+            assert_eq!(next["queued"].get(kind), None, "{next}");
+        }
+        assert_eq!(next["queued"]["why"], "auto");
+        assert_eq!(next["queued"]["place"], 1, "its place in its own queue");
+        assert_eq!(after["queued"]["place"], 2);
+        assert_eq!(next["queued"].get("placed"), None, "no order of yours yet");
+
+        // your order: placed, each one's index in it, the places follow
+        press(
+            &server,
+            json!({"action": "queue-order", "order": ["orders#204", "orders#202"]}),
+        );
+        let state = status(&server);
+        let (first, second) = (pr(&state, 204), pr(&state, 202));
+        assert_eq!(first["queued"]["placed"], true, "{first}");
+        assert_eq!(
+            (
+                first["queued"]["order"].as_u64(),
+                first["queued"]["place"].as_u64()
+            ),
+            (Some(0), Some(1))
+        );
+        assert_eq!(
+            (
+                second["queued"]["order"].as_u64(),
+                second["queued"]["place"].as_u64()
+            ),
+            (Some(1), Some(2))
+        );
+        press(&server, json!({"action": "queue-order", "reset": true}));
+        let state = status(&server);
+        assert_eq!(
+            pr(&state, 204)["queued"].get("placed"),
+            None,
+            "back to the automatic order"
+        );
+        assert_eq!(pr(&state, 204)["queued"].get("order"), None);
+
+        // Review now sends it ahead: asked
+        press(
+            &server,
+            json!({"action": "review-now", "repo": "orders", "pr": 204}),
+        );
+        let state = status(&server);
+        assert_eq!(
+            pr(&state, 204)["queued"]["asked"],
+            true,
+            "{}",
+            pr(&state, 204)
+        );
+        assert_eq!(pr(&state, 204)["queued"]["place"], 1);
+
+        // a pause: still reviewing for the page, with the time it paused and that it goes on next
+        press(
+            &server,
+            json!({"action": "review-pause", "repo": "orders", "pr": 201}),
+        );
+        let state = status(&server);
+        let paused = pr(&state, 201);
+        assert_eq!(paused["turn"], "reviewing");
+        assert_eq!(paused["background"]["phase"], "reviewing", "{paused}");
+        assert!(paused["background"]["paused"].is_string(), "{paused}");
+        assert_eq!(
+            state["background"]["running"],
+            json!(["orders#204"]),
+            "a paused pass does not run: the one sent ahead took its worker"
+        );
+        press(
+            &server,
+            json!({"action": "review-resume", "repo": "orders", "pr": 201}),
+        );
+        server.stop();
+
+        // outside the working hours the entry says so and has no place; Review now ignores the hours
+        check(&w, T2);
+        let server = serve(&w, T2);
+        let state = status(&server);
+        assert_eq!(
+            pr(&state, 202)["queued"]["why"],
+            "hours",
+            "{}",
+            pr(&state, 202)
+        );
+        assert_eq!(pr(&state, 202)["queued"].get("place"), None);
+        server.stop();
+    }
+
+    #[test]
+    fn a_review_that_found_nothing_outstanding_offers_its_approval_as_turn_ready() {
+        let w = World::new(&CONFIG.replace(
+            "\"me\": \"me\",",
+            "\"me\": \"me\", \"review_level\": \"full\",",
+        ));
+        github(&w);
+        check(&w, T1);
+        let note = w.s.home().join("note.md");
+        std::fs::write(&note, "Nothing outstanding.").unwrap();
+        *w.now.borrow_mut() = T1.into();
+        let session = [("PR_WATCH_BACKGROUND", "orders-201-review")];
+        let claimed = w.run(&session, "", &["review", "start-pass", "orders", "201"]);
+        assert_eq!(claimed.code, 0, "{}", claimed.err);
+        let mid = serve(&w, T1);
+        assert_eq!(pr(&status(&mid), 201)["liveLock"], true);
+        mid.stop();
+        let ended = w.run(
+            &session,
+            "",
+            &[
+                "review",
+                "end-pass",
+                "orders",
+                "201",
+                "--head",
+                "h201",
+                "--verdict",
+                "comment",
+                "--note",
+                note.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(ended.code, 0, "{}", ended.err);
+        let server = serve(&w, T1);
+        let state = status(&server);
+        let offered = pr(&state, 201);
+        assert_eq!(offered["turn"], "ready", "{offered}");
+        assert_eq!(
+            map_now(&server, "orders", 201)["state"],
+            "Ready for your approval"
+        );
+        assert_eq!(
+            offered["readyAt"],
+            clock::stamp(clock::parse(T1).unwrap()),
+            "{offered}"
+        );
+        assert_eq!(offered["liveLock"], false, "{offered}");
+        assert!(
+            offered["reason"]
+                .as_str()
+                .unwrap()
+                .contains("ready for your approval"),
+            "{offered}"
+        );
+        server.stop();
+    }
+}
+
+mod status_runs {
+    //! The run picker's parts (the switch, part 6): a pass keeps its steps and every row it did, `GET /api/runs` lists the
+    //! passes of a PR and gives one with `?at=`, a running card carries its steps (`background.progress`) and a finished
+    //! one shows What it did (`past.reviewed`). `prw` runs as a program with the fake gh and the fake claude.
+    use crate::common;
+
+    use common::reviewsworld::{check, github, serve, CONFIG, T1};
+    use common::server::Server;
+    use common::shape::reads;
+    use common::World;
+    use serde_json::{json, Value};
+
+    const SESSION: &str = "orders-201-review";
+    const BOOK: &str = "to keep the lock and the status current";
+
+    fn get(server: &Server, path: &str) -> Value {
+        let said = server.api("GET", path, &json!({}));
+        assert_eq!(said.code, 200, "{path}: {}", said.body);
+        said.json()
+    }
+
+    /// A word of the review session at `now`, as its Claude runs it.
+    fn say(w: &World, now: &str, words: &[&str]) {
+        *w.now.borrow_mut() = now.into();
+        let run = w.run(&[("PR_WATCH_BACKGROUND", SESSION)], "", words);
+        assert_eq!(run.code, 0, "{words:?}: {}", run.err);
+    }
+
+    /// The hook of a tool call the session made at `now`.
+    fn tool(w: &World, now: &str, name: &str, input: Value) {
+        *w.now.borrow_mut() = now.into();
+        let hook = json!({"tool_name": name, "tool_input": input}).to_string();
+        let run = w.event("rev", SESSION, "tool", &hook);
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+
+    fn beat(w: &World, now: &str, step: &str, detail: &str) {
+        say(
+            w,
+            now,
+            &[
+                "review",
+                "heartbeat",
+                "orders",
+                "201",
+                "--step",
+                step,
+                "--detail",
+                detail,
+            ],
+        );
+    }
+
+    fn pr_201(state: &Value) -> Value {
+        state["repos"][0]["prs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|one| one["number"] == 201)
+            .cloned()
+            .unwrap_or_else(|| panic!("no PR 201 in {state:#}"))
+    }
+
+    fn names(steps: &Value, state: &str) -> Vec<String> {
+        steps
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|step| step["state"] == state)
+            .map(|step| step["name"].as_str().unwrap().into())
+            .collect()
+    }
+
+    #[test]
+    fn a_pass_keeps_its_steps_and_rows_and_the_page_lists_and_opens_its_runs() {
+        let w = World::new(CONFIG);
+        github(&w);
+        check(&w, T1);
+        let findings = w.s.home().join("findings.json");
+        let review = json!({"body": "", "comments": [
+        {"path": "src/a.rs", "line": 4, "body": "Rename this."},
+        {"path": "src/b.rs", "line": 9, "body": "Drop this."}]});
+        std::fs::write(&findings, review.to_string()).unwrap();
+        let note = w.s.home().join("note.md");
+        std::fs::write(&note, "Two things to fix.").unwrap();
+
+        // the pass at work: each step with the rows its session did in it
+        say(
+            &w,
+            "2026-11-02T10:00:10Z",
+            &["review", "start-pass", "orders", "201"],
+        );
+        tool(
+            &w,
+            "2026-11-02T10:00:10Z",
+            "Bash",
+            json!({"command": "prw review start-pass orders 201"}),
+        );
+        beat(&w, "2026-11-02T10:01:00Z", "2", "reading the ticket");
+        let ticket =
+            json!({"file_path": "/work/API-1.xml", "description": "to know what the PR must do"});
+        tool(&w, "2026-11-02T10:01:10Z", "Read", ticket);
+        beat(&w, "2026-11-02T10:02:00Z", "3", "reading the code");
+        tool(
+            &w,
+            "2026-11-02T10:02:10Z",
+            "Read",
+            json!({"file_path": "src/a.rs"}),
+        );
+        tool(
+            &w,
+            "2026-11-02T10:02:20Z",
+            "Read",
+            json!({"file_path": "src/a.rs"}),
+        );
+        tool(
+            &w,
+            "2026-11-02T10:02:30Z",
+            "Read",
+            json!({"file_path": "src/b.rs"}),
+        );
+        beat(&w, "2026-11-02T10:03:00Z", "4", "looking for problems");
+        tool(
+            &w,
+            "2026-11-02T10:03:10Z",
+            "Grep",
+            json!({"pattern": "unwrap", "description": "looking for a panic"}),
+        );
+
+        // a running card carries its steps: the one it is at works, the ones behind it are done.
+        // One server for the whole test: a second start binds the kept port again, which another test may hold by then.
+        let server = serve(&w, "2026-11-02T10:06:00Z");
+        let progress = pr_201(&get(&server, "/api/status"))["background"]["progress"].clone();
+        assert_eq!(
+            (
+                progress["step"].as_u64(),
+                progress["of"].as_u64(),
+                progress["name"].as_str()
+            ),
+            (Some(4), Some(6), Some("Find")),
+            "{progress}"
+        );
+        assert_eq!(progress["detail"], "looking for problems");
+        assert_eq!(progress["actions"], 1);
+        assert_eq!(
+            progress["changedAt"], "2026-11-02T10:03:10Z",
+            "its newest row"
+        );
+        assert_eq!(
+            names(&progress["steps"], "done"),
+            ["Lock", "Ticket", "Code"]
+        );
+        assert_eq!(names(&progress["steps"], "working"), ["Find"]);
+        assert_eq!(
+            names(&progress["steps"], "waiting"),
+            ["Comments", "Verdict"]
+        );
+        assert_eq!(progress["steps"][2]["actions"], 3, "{progress}");
+        assert_eq!(
+            progress["did"][3],
+            json!(["Code", "read `src/b.rs`", "", 1, ""]),
+            "{progress}"
+        );
+
+        // the end: the findings go up, the verdict is posted
+        beat(&w, "2026-11-02T10:04:00Z", "5", "posting comments");
+        tool(
+            &w,
+            "2026-11-02T10:04:10Z",
+            "Bash",
+            json!({"command": "prw review post orders 201 findings.json"}),
+        );
+        say(
+            &w,
+            "2026-11-02T10:04:10Z",
+            &[
+                "review",
+                "post",
+                "orders",
+                "201",
+                findings.to_str().unwrap(),
+            ],
+        );
+        beat(&w, "2026-11-02T10:05:00Z", "6", "posting the verdict");
+        tool(
+            &w,
+            "2026-11-02T10:05:30Z",
+            "Bash",
+            json!({"command": "prw review end-pass orders 201"}),
+        );
+        say(
+            &w,
+            "2026-11-02T10:05:30Z",
+            &[
+                "review",
+                "end-pass",
+                "orders",
+                "201",
+                "--head",
+                "h201",
+                "--verdict",
+                "comment",
+                "--note",
+                note.to_str().unwrap(),
+            ],
+        );
+
+        // the list: one run, in the words the picker shows
+        let list = get(&server, "/api/runs?repo=orders&pr=201");
+        reads(&list, "runs");
+        let at = "2026-11-02T10:05:30Z";
+        assert_eq!(
+            list["runs"],
+            json!([{"at": at, "head": "h201", "outcome": "2 findings", "tone": "amber", "findings": 2, "kind": "full"}])
+        );
+
+        // the run: six steps with their counts, and every row in the order it ran, a repeat merged
+        let one = get(&server, &format!("/api/runs?repo=orders&pr=201&at={at}"));
+        reads(&one, "run");
+        let run = &one["run"];
+        assert_eq!(run["title"], "all 6 steps done");
+        assert_eq!(
+            (
+                run["startedAt"].as_str(),
+                run["endedAt"].as_str(),
+                run["head"].as_str()
+            ),
+            (Some("2026-11-02T10:00:10Z"), Some(at), Some("h201"))
+        );
+        let counts: Vec<(String, Value)> = run["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|step| {
+                (
+                    step["state"].as_str().unwrap().into(),
+                    step["actions"].clone(),
+                )
+            })
+            .collect();
+        let done = |actions: Value| ("done".to_string(), actions);
+        assert_eq!(
+            counts,
+            [
+                done(json!(1)),
+                done(json!(1)),
+                done(json!(3)),
+                done(json!(1)),
+                done(json!(1)),
+                done(json!(1))
+            ],
+            "{run}"
+        );
+        assert_eq!(
+            run["steps"][1]["what"],
+            "reads the story and its acceptance criteria"
+        );
+        assert_eq!(
+            run["did"],
+            json!([
+                [
+                    "Lock",
+                    "pr-watch bookkeeping: review start-pass",
+                    BOOK,
+                    1,
+                    "bookkeeping"
+                ],
+                [
+                    "Ticket",
+                    "read `/work/API-1.xml`",
+                    "to know what the PR must do",
+                    1,
+                    ""
+                ],
+                ["Code", "read `src/a.rs`", "", 2, ""],
+                ["Code", "read `src/b.rs`", "", 1, ""],
+                [
+                    "Find",
+                    "searched for `unwrap`",
+                    "looking for a panic",
+                    1,
+                    ""
+                ],
+                [
+                    "Comments",
+                    "pr-watch bookkeeping: review post",
+                    BOOK,
+                    1,
+                    "bookkeeping"
+                ],
+                [
+                    "Verdict",
+                    "pr-watch bookkeeping: review end-pass",
+                    BOOK,
+                    1,
+                    "bookkeeping"
+                ],
+            ])
+        );
+        assert_eq!(
+            get(&server, "/api/status")["repos"][0]["prs"][0]
+                .get("past")
+                .map(|past| past.is_null()),
+            Some(true),
+            "its session still stands open"
+        );
+        for (path, code) in [
+            ("/api/runs?repo=orders&pr=201&at=2026-11-02T10:09:09Z", 404),
+            ("/api/runs?repo=orders&pr=201&at=today", 400),
+            ("/api/runs?repo=orders&pr=abc", 400),
+            ("/api/runs?repo=..&pr=201", 400),
+        ] {
+            assert_eq!(server.api("GET", path, &json!({})).code, code, "{path}");
+        }
+        assert_eq!(
+            get(&server, "/api/runs?repo=orders&pr=202")["runs"],
+            json!([]),
+            "a PR no pass ran on"
+        );
+
+        // once its session closed, the card's What it did is the run
+        let closed = server.api(
+            "POST",
+            "/api/action",
+            &json!({"action": "review-close", "repo": "orders", "pr": 201}),
+        );
+        assert_eq!(closed.code, 200, "{}", closed.body);
+        let past = pr_201(&get(&server, "/api/status"))["past"].clone();
+        let reviewed = &past["reviewed"];
+        assert_eq!(reviewed["title"], "all 6 steps done", "{past}");
+        assert_eq!(reviewed["steps"], run["steps"]);
+        assert_eq!(reviewed["did"], run["did"]);
+        assert_eq!(
+            (
+                reviewed["startedAt"].as_str(),
+                reviewed["endedAt"].as_str(),
+                reviewed["head"].as_str()
+            ),
+            (Some("2026-11-02T10:00:10Z"), Some(at), Some("h201"))
+        );
+        server.stop();
+    }
+
+    #[test]
+    fn a_stopped_pass_keeps_what_it_did_so_far_and_says_it_was_stopped() {
+        let w = World::new(CONFIG);
+        github(&w);
+        check(&w, T1);
+        say(
+            &w,
+            "2026-11-02T10:00:10Z",
+            &["review", "start-pass", "orders", "201"],
+        );
+        beat(&w, "2026-11-02T10:02:00Z", "3", "reading the code");
+        tool(
+            &w,
+            "2026-11-02T10:02:10Z",
+            "Read",
+            json!({"file_path": "src/a.rs"}),
+        );
+        let server = serve(&w, "2026-11-02T10:03:00Z");
+        let stopped = server.api(
+            "POST",
+            "/api/action",
+            &json!({"action": "review-stop", "repo": "orders", "pr": 201}),
+        );
+        assert_eq!(stopped.code, 200, "{}", stopped.body);
+
+        let list = get(&server, "/api/runs?repo=orders&pr=201");
+        reads(&list, "runs");
+        assert_eq!(
+            list["runs"],
+            json!([{"at": "2026-11-02T10:03:00Z", "head": "h201", "outcome": "stopped", "tone": "red", "findings": 0, "kind": "full"}])
+        );
+        let run = get(
+            &server,
+            "/api/runs?repo=orders&pr=201&at=2026-11-02T10:03:00Z",
+        )["run"]
+            .clone();
+        assert_eq!(run["title"], "stopped");
+        assert_eq!(names(&run["steps"], "done"), ["Lock", "Ticket"]);
+        assert_eq!(names(&run["steps"], "skipped"), ["Code"]);
+        assert_eq!(run["steps"][2]["why"], "stopped during this step");
+        assert_eq!(
+            names(&run["steps"], "waiting"),
+            ["Find", "Comments", "Verdict"]
+        );
+        assert_eq!(run["did"], json!([["Code", "read `src/a.rs`", "", 1, ""]]));
+        server.stop();
+    }
+
+    #[test]
+    fn a_running_card_carries_the_lock_the_old_server_gave_it() {
+        let w = World::new(CONFIG);
+        github(&w);
+        check(&w, T1);
+        say(
+            &w,
+            "2026-11-02T10:00:10Z",
+            &["review", "start-pass", "orders", "201"],
+        );
+        beat(&w, "2026-11-02T10:02:00Z", "3", "reading the code");
+        tool(
+            &w,
+            "2026-11-02T10:02:10Z",
+            "Read",
+            json!({"file_path": "src/a.rs"}),
+        );
+
+        // seven minutes after its newest row: the lock is slow (300 s; stuck from 600 s), with the progress under the old names
+        let server = serve(&w, "2026-11-02T10:09:10Z");
+        let pr = pr_201(&get(&server, "/api/status"));
+        let (lock, progress) = (&pr["lock"], &pr["background"]["progress"]);
+        assert!(
+            lock.is_object(),
+            "a running pass fills the card's lock: {pr:#}"
+        );
+        for key in [
+            "step", "of", "name", "detail", "waiting", "actions", "steps", "did",
+        ] {
+            assert_eq!(lock[key], progress[key], "lock.{key}");
+        }
+        assert_eq!(lock["step"], 3);
+        assert_eq!(lock["detail"], "reading the code");
+        assert_eq!(lock["changedAt"], "2026-11-02T10:02:10Z");
+        assert_eq!(lock["age"], 420);
+        assert_eq!(lock["state"], "slow");
+        assert_eq!(lock["local"], true);
+        server.stop();
+    }
+}
+
+mod status_sessions {
+    //! The sessions' parts of what the page reads (the switch, part 4): the Sessions sheet as the page draws it (a row for
+    //! each session, live first, what it can do, the rogue ones and End it), and a card's `live` (the line of the session
+    //! working on it) and `past` (its review session once it has closed). `prw` runs as a program with the fake claude.
+    use crate::common;
+
+    use common::server::Server;
+    use common::shape::reads;
+    use common::{wait, World};
+    use serde_json::{json, Value};
+
+    const CONFIG: &str = r#"{"repos": [{"repo": "acme/orders", "name": "orders", "auto_review": false}], "me": "me", "session_list": true}"#;
+    const FIX: &str = "API-1-orders-121-fix";
+    const REVIEW: &str = "orders-122-review";
+
+    fn picture(w: &World, number: u32, mine: bool) {
+        let one = json!({"key": format!("orders#{number}"), "mine": mine, "head": "h1", "base": "main",
+        "title": "Fix the name", "author": if mine { "me" } else { "ann" }});
+        let run = w.run(
+            &[],
+            &json!({"pictures": [one]}).to_string(),
+            &["state", "pictures", "--json"],
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+
+    fn get(server: &Server, path: &str) -> Value {
+        let said = server.api("GET", path, &json!({}));
+        assert_eq!(said.code, 200, "{path}: {}", said.body);
+        said.json()
+    }
+
+    fn sheet(server: &Server) -> Value {
+        let sheet = get(server, "/api/sessions");
+        reads(&sheet, "sessions");
+        sheet
+    }
+
+    fn row(sheet: &Value, tmux: &str) -> Option<Value> {
+        sheet["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|one| one["tmux"] == tmux)
+            .cloned()
+    }
+
+    fn pr(state: &Value, list: &str, number: u64) -> Value {
+        let all = if list == "myPrs" {
+            state["myPrs"].clone()
+        } else {
+            state["repos"][0]["prs"].clone()
+        };
+        all.as_array()
+            .unwrap()
+            .iter()
+            .find(|one| one["number"] == number)
+            .cloned()
+            .unwrap_or_else(|| panic!("no PR {number} in {state:#}"))
+    }
+
+    fn end(w: &World, id: &str) {
+        // a program that ends with no done is started again once, then the session is over
+        for round in 0..2 {
+            w.s.prw(&["send", id, "quit"]);
+            assert!(
+                wait(|| w.sessions().iter().all(|one| one["id"] != id)),
+                "{round}"
+            );
+            assert_eq!(w.event("end", id, "end", "").code, 0);
+        }
+        assert_eq!(w.state_of(id), "ended");
+    }
+
+    #[test]
+    fn the_sessions_sheet_and_a_cards_session_lines_as_the_page_reads_them() {
+        let w = World::new(CONFIG);
+        picture(&w, 121, true);
+        picture(&w, 122, false);
+        let (fix_folder, review_folder) = (w.folder("fix"), w.folder("review"));
+        let start = |tag: &str, kind: &str, pr: &str, folder: &std::path::Path, ticket: &[&str]| {
+            let mut flags = vec![
+                "--repo",
+                "orders",
+                "--pr",
+                pr,
+                "--folder",
+                folder.to_str().unwrap(),
+            ];
+            flags.extend_from_slice(ticket);
+            w.start(tag, kind, &flags)
+        };
+        assert_eq!(
+            start("fix", "fix", "121", &fix_folder, &["--ticket", "API-1"])["id"],
+            FIX
+        );
+        assert_eq!(
+            start("review", "review", "122", &review_folder, &[])["id"],
+            REVIEW
+        );
+        // the fix session says what it does: its words at its stop, its newest tool call
+        let said = json!({"last_assistant_message": "Fixing the name"}).to_string();
+        assert_eq!(w.event("fix", FIX, "stop", &said).code, 0);
+        let tool = json!({"tool_name": "Bash", "tool_input": {"description": "Run the tests"}})
+            .to_string();
+        assert_eq!(w.event("fix", FIX, "tool", &tool).code, 0);
+        let server = Server::start(&w.s, &[]);
+
+        // the sheet: a row for each session, the page's words for what it is and what its buttons do
+        let sessions = sheet(&server);
+        assert_eq!(
+            (sessions["live"].as_u64(), sessions["rogue"].as_u64()),
+            (Some(2), Some(0))
+        );
+        assert_eq!(
+            (
+                sessions["page"].as_u64(),
+                sessions["pages"].as_u64(),
+                sessions["total"].as_u64()
+            ),
+            (Some(1), Some(1), Some(2))
+        );
+        let (fix, review) = (
+            row(&sessions, FIX).expect("the fix row"),
+            row(&sessions, REVIEW).expect("the review row"),
+        );
+        assert_eq!(
+            (
+                fix["repo"].as_str(),
+                fix["pr"].as_u64(),
+                fix["job"].as_str()
+            ),
+            (Some("orders"), Some(121), Some("fix session")),
+            "{fix}"
+        );
+        assert_eq!(
+            (
+                fix["state"].as_str(),
+                fix["rogue"].as_str(),
+                fix["own"].as_str()
+            ),
+            (Some("running"), Some(""), Some("")),
+            "{fix}"
+        );
+        assert_eq!(
+            fix["can"],
+            json!({"term": true, "end": "", "export": true, "endIt": false}),
+            "{fix}"
+        );
+        assert_eq!(review["job"], "review");
+        assert_eq!(
+            review["can"]["end"], "review-stop",
+            "a running review is stopped from its row: {review}"
+        );
+
+        // a card: the line of the fix session working on it, and no past while a session of its PR runs
+        let state = get(&server, "/api/status");
+        reads(&state, "status");
+        let (mine, other) = (pr(&state, "myPrs", 121), pr(&state, "repos", 122));
+        let line = &mine["live"][0];
+        assert_eq!(
+            (line["fix"].as_bool(), line["who"].as_str()),
+            (Some(true), Some(FIX)),
+            "{mine}"
+        );
+        assert_eq!(
+            (
+                line["doing"].as_str(),
+                line["now"].as_str(),
+                line["busy"].as_bool()
+            ),
+            (Some("Fixing the name"), Some("Run the tests"), Some(true)),
+            "{line}"
+        );
+        assert!(
+            line["text"]
+                .as_str()
+                .is_some_and(|text| text.contains("Fixing the name")),
+            "{line}"
+        );
+        assert_eq!(
+            other["live"][0]["fix"], false,
+            "the review's own line: {other}"
+        );
+        assert_eq!(other["past"], Value::Null, "its session still runs");
+
+        // a review session that closed: its row is ended and cannot be opened or stopped; its card says when it was
+        end(&w, REVIEW);
+        let closed = row(&sheet(&server), REVIEW).expect("the ended row");
+        assert_eq!(closed["state"], "ended");
+        assert_eq!(closed["can"]["term"], false, "{closed}");
+        assert_eq!(closed["can"]["end"], "");
+        let claude = w
+            .sheet()
+            .into_iter()
+            .find(|one| one["id"] == REVIEW)
+            .unwrap()["claude"]
+            .clone();
+        let state = get(&server, "/api/status");
+        let other = pr(&state, "repos", 122);
+        assert_eq!(other["live"], json!([]));
+        assert_eq!(other["past"]["session"], claude, "{other}");
+        assert_eq!(other["past"]["open"], false);
+        assert!(
+            other["past"]["at"].is_string() && other["past"]["startedAt"].is_string(),
+            "{other}"
+        );
+
+        // a host no record owns is a red row; End it names it by the window's name and ends it; a session of PR Watch is not ended so
+        let rogue = w.s.prw(&["host", "rogue1", "--", "claude"]);
+        assert_eq!(rogue.code, 0, "{}", rogue.err);
+        let sessions = sheet(&server);
+        let red = row(&sessions, "rogue1").expect("the rogue row");
+        assert!(
+            red["rogue"].as_str().is_some_and(|why| !why.is_empty()),
+            "{red}"
+        );
+        assert_eq!(red["can"]["endIt"], true);
+        assert_eq!(sessions["rogue"], 1);
+        let end_it = |tmux: &str| {
+            server
+                .api(
+                    "POST",
+                    "/api/action",
+                    &json!({"action": "end-rogue", "tmux": tmux}),
+                )
+                .code
+        };
+        assert_eq!(end_it(FIX), 409);
+        assert_eq!(end_it("rogue1"), 200);
+        assert!(wait(|| row(&sheet(&server), "rogue1").is_none()), "ended");
+        server.stop();
+    }
+
+    // ---- a conflict row names the session that solves it, and the base it conflicts with
+
+    fn conflicting(w: &World, number: u32, branch: &str, base: &str, conflicts: bool) {
+        let one = json!({"key": format!("orders#{number}"), "mine": true, "head": "h1", "base": base, "branch": branch,
+        "title": "Fix the name", "author": "me", "conflicts": conflicts, "behind_main": !conflicts});
+        let run = w.run(
+            &[],
+            &json!({"pictures": [one]}).to_string(),
+            &["state", "pictures", "--json"],
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+
+    fn session(w: &World, kind: &str, number: &str) -> String {
+        let folder = w.folder(kind);
+        let flags = [
+            "--repo",
+            "orders",
+            "--pr",
+            number,
+            "--folder",
+            folder.to_str().unwrap(),
+            "--ticket",
+            "API-4791",
+        ];
+        w.start(kind, kind, &flags)["id"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    }
+
+    fn conflict_row(card: &Value) -> Value {
+        card["ready"]["line"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|one| one["kind"] == "conflict")
+            .cloned()
+            .unwrap_or_else(|| panic!("no conflict row in {card}"))
+    }
+
+    #[test]
+    fn a_conflict_row_names_its_live_session_and_the_base_it_conflicts_with() {
+        let w = World::new(CONFIG);
+        conflicting(&w, 172, "feature/API-4791", "main", true);
+        let id = session(&w, "conflict", "172");
+        assert_eq!(id, "API-4791-orders-172-conflict");
+        let tool = json!({"tool_name": "Bash", "tool_input": {"description": "running tests"}})
+            .to_string();
+        assert_eq!(w.event("conflict", &id, "tool", &tool).code, 0);
+        let server = Server::start(&w.s, &[]);
+
+        let card = pr(&get(&server, "/api/status"), "myPrs", 172);
+        assert_eq!(card["behindMain"]["branch"], "main", "{card}");
+        assert_eq!(card["solve"]["who"], id, "{card}");
+        assert!(card["solve"]["at"].is_string(), "{card}");
+        let line = &card["live"][0];
+        assert_eq!(
+            (
+                line["fix"].as_bool(),
+                line["who"].as_str(),
+                line["now"].as_str()
+            ),
+            (Some(true), Some(id.as_str()), Some("running tests")),
+            "{line}"
+        );
+        let row = conflict_row(&card);
+        assert_eq!(row["say"], format!("Conflicts with main · {id}"), "{row}");
+        assert_eq!(row["owner"], id);
+        assert_eq!(
+            card["ready"]["missing"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|one| one["kind"] == "conflict")
+                .map(|one| one["owner"].clone()),
+            Some(json!(id))
+        );
+
+        // the session is over: the row keeps its old words and Solve comes back
+        end(&w, &id);
+        let card = pr(&get(&server, "/api/status"), "myPrs", 172);
+        assert_eq!(card["solve"], Value::Null, "{card}");
+        let row = conflict_row(&card);
+        assert!(
+            row["say"].as_str().is_some_and(
+                |say| say.starts_with("Conflicts with main · ") && !say.contains("conflict-")
+            ),
+            "{row}"
+        );
+        assert_ne!(row["owner"], id);
+    }
+
+    #[test]
+    fn a_fix_session_alone_does_not_solve_a_conflict() {
+        let w = World::new(CONFIG);
+        conflicting(&w, 173, "feature/API-4791", "main", true);
+        session(&w, "fix", "173");
+        let server = Server::start(&w.s, &[]);
+        let card = pr(&get(&server, "/api/status"), "myPrs", 173);
+        assert_eq!(card["solve"], Value::Null, "{card}");
+        assert_eq!(card["live"][0]["fix"], true);
+        assert!(!conflict_row(&card)["say"]
+            .as_str()
+            .unwrap()
+            .contains("fix-"));
+    }
+
+    #[test]
+    fn a_conflict_says_the_base_it_is_built_on() {
+        let w = World::new(CONFIG);
+        conflicting(&w, 174, "feature/y", "feature/x", true);
+        let server = Server::start(&w.s, &[]);
+        let card = pr(&get(&server, "/api/status"), "myPrs", 174);
+        assert_eq!(card["behindMain"]["branch"], "feature/x", "{card}");
+        assert!(
+            conflict_row(&card)["say"]
+                .as_str()
+                .unwrap()
+                .starts_with("Conflicts with feature/x · "),
+            "{card}"
+        );
+        conflicting(&w, 175, "feature/y", "main", false);
+        let card = pr(&get(&server, "/api/status"), "myPrs", 175);
+        assert_eq!(card["behindMain"]["branch"], "main", "{card}");
+    }
+}
+
+mod status_threads {
+    //! What the page reads of a review that took your approval (Approve again) and of the session lines of a PR of yours
+    //! (the switch, part 5). `prw` runs as a program with the fake gh and the fake claude.
+    use crate::common;
+
+    use common::ghworld::{answer, node, world_for};
+    use common::gitworld::kept;
+    use common::server::Server;
+    use common::shape::reads;
+    use common::World;
+    use serde_json::{json, Value};
+
+    const FULL: &str = r#"{"me": "me", "check_interval": 0, "review_level": "full",
+    "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
+    const REVIEWS: &str = "repos/acme/orders/pulls/301/reviews";
+
+    fn status(server: &Server) -> Value {
+        let said = server.api("GET", "/api/status", &json!({}));
+        assert_eq!(said.code, 200, "{}", said.body);
+        said.json()
+    }
+
+    fn pr(state: &Value, number: u64) -> Value {
+        state["repos"][0]["prs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|one| one["number"] == number)
+            .cloned()
+            .unwrap_or_else(|| panic!("no PR {number} in {state:#}"))
+    }
+
+    fn mine_at(state: &str) -> Value {
+        json!({"author": {"login": "me"}, "state": state, "commit": {"oid": "h301"}})
+    }
+
+    /// GitHub's world: PR 301 of ann, with these reviews of yours on it, and what a pass posts.
+    fn github(w: &World, reviews: Vec<Value>) {
+        let prs = [(
+            301,
+            node(
+                301,
+                "ann",
+                "Fix a thing",
+                json!({"reviews": {"nodes": reviews}}),
+            ),
+        )];
+        w.s.world(
+        &json!({"answers": [
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "301\n".into()),
+            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
+            answer(&["api", "repos/acme/orders/pulls/301"], &[], "open\th301\tann\tmain\n".into()),
+            answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n".into()),
+            answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n".into()),
+            answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}".into()),
+            answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}".into()),
+        ]})
+        .to_string(),
+    );
+    }
+
+    fn check(w: &World) {
+        let run = w.run(&[], "", &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+
+    fn review(w: &World, words: &[&str]) {
+        let run = w.run(&[("PR_WATCH_BACKGROUND", "s1")], "", words);
+        assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    }
+
+    fn approvals(w: &World) -> usize {
+        w.s.gh_calls()
+            .iter()
+            .filter(|call| call.join(" ").contains("event=APPROVE"))
+            .count()
+    }
+
+    fn approve(server: &Server) -> Value {
+        server
+            .api(
+                "POST",
+                "/api/approve",
+                &json!({"repo": "orders", "pr": 301, "head": "h301"}),
+            )
+            .json()
+    }
+
+    #[test]
+    fn a_review_that_took_your_approval_offers_approve_again_until_you_press_it_once() {
+        let w = World::new(FULL);
+        github(&w, vec![mine_at("APPROVED")]);
+        check(&w);
+        let server = Server::start(&w.s, &[]);
+        let before = pr(&status(&server), 301);
+        assert_eq!(before["approvalDropped"], Value::Null, "{before}");
+
+        // a pass puts its lock over your approval and ends with no verdict: the approval is gone, the card says so
+        review(&w, &["review", "start-pass", "orders", "301"]);
+        review(
+            &w,
+            &[
+                "review",
+                "end-pass",
+                "orders",
+                "301",
+                "--head",
+                "h301",
+                "--verdict",
+                "none",
+            ],
+        );
+        let lock = [
+            mine_at("APPROVED"),
+            mine_at("CHANGES_REQUESTED"),
+            mine_at("DISMISSED"),
+        ];
+        github(&w, lock.to_vec());
+        check(&w);
+        let state = status(&server);
+        reads(&state, "status");
+        let card = pr(&state, 301);
+        assert_eq!(card["approvalDropped"], "h301", "{card}");
+
+        // Approve again posts your approval once, at that head, and the card stops offering it
+        assert_eq!(approvals(&w), 0);
+        assert_eq!(approve(&server)["ok"], true);
+        assert_eq!(approvals(&w), 1);
+        assert_eq!(approve(&server)["ok"], false, "once");
+        assert_eq!(approvals(&w), 1);
+        assert_eq!(pr(&status(&server), 301)["approvalDropped"], Value::Null);
+
+        // GitHub counts your approval again: nothing was dropped
+        github(&w, [lock.to_vec(), vec![mine_at("APPROVED")]].concat());
+        check(&w);
+        assert_eq!(pr(&status(&server), 301)["approvalDropped"], Value::Null);
+    }
+
+    #[test]
+    fn approve_again_waits_while_a_review_runs_and_while_your_change_request_stands() {
+        let w = World::new(FULL);
+        github(&w, vec![mine_at("APPROVED")]);
+        check(&w);
+        let server = Server::start(&w.s, &[]);
+        review(&w, &["review", "start-pass", "orders", "301"]);
+        let running = approve(&server);
+        assert_eq!(running["ok"], false, "{running}");
+        assert!(
+            running["message"].as_str().unwrap_or("").contains("review"),
+            "{running}"
+        );
+        assert_eq!(approvals(&w), 0);
+
+        // the pass asks for changes: that request stands, so the approval is not offered again
+        review(
+            &w,
+            &[
+                "review",
+                "end-pass",
+                "orders",
+                "301",
+                "--head",
+                "h301",
+                "--verdict",
+                "request",
+            ],
+        );
+        let asked = [mine_at("APPROVED"), mine_at("CHANGES_REQUESTED")];
+        github(&w, asked.to_vec());
+        check(&w);
+        assert_eq!(pr(&status(&server), 301)["approvalDropped"], Value::Null);
+        assert_eq!(approve(&server)["ok"], false);
+        assert_eq!(approvals(&w), 0);
+    }
+
+    const FIXING: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
+    "auto_review": {"models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
+    const T0: &str = "2026-11-02T10:00:00Z";
+    const T1: &str = "2026-11-02T10:01:00Z";
+    const T3: &str = "2026-11-02T10:03:00Z";
+    const T6: &str = "2026-11-02T10:06:00Z";
+    const T30: &str = "2026-11-02T10:30:00Z";
+    const FIX: &str = "ORD-5-orders-167-fix";
+
+    /// GitHub's world: PR 167 of yours with a finding of yours and a comment of a teammate.
+    fn mine_github(w: &World) {
+        let thread = |id: &str, by: &str, body: &str| {
+            json!({"id": id, "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 1,
+            "comments": {"nodes": [{"author": {"login": by, "name": by}, "body": body,
+                "url": format!("https://github.com/acme/orders/pull/167#{id}"), "createdAt": "2026-11-02T09:00:00Z"}]}})
+        };
+        let fields = json!({"reviewThreads": {"nodes": [thread("PRRT_me", "me", "rename it"), thread("t-1", "ann", "why?")]}});
+        let prs = [(167, node(167, "me", "ORD-5 Add the thing", fields))];
+        w.s.world(
+        &json!({"answers": [
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
+            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
+        ]})
+        .to_string(),
+    );
+    }
+
+    fn at(w: &World, now: &str, words: &[&str]) -> testkit::Run {
+        *w.now.borrow_mut() = now.into();
+        let run = w.run(&[], "", words);
+        assert_eq!(run.code, 0, "{words:?}: {}{}", run.out, run.err);
+        run
+    }
+
+    fn serve(w: &World, now: &str) -> Server {
+        Server::start(&w.s, &[("PRW_NOW", now)])
+    }
+
+    fn card(server: &Server) -> Value {
+        let state = status(server);
+        reads(&state, "status");
+        state["myPrs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|one| one["number"] == 167)
+            .cloned()
+            .unwrap_or_else(|| panic!("no PR 167 in {state:#}"))
+    }
+
+    fn tell(server: &Server, body: Value) -> Value {
+        let mut body = body;
+        body["action"] = json!("thread-tell");
+        body["repo"] = json!("orders");
+        body["pr"] = json!(167);
+        server.api("POST", "/api/action", &body).json()
+    }
+
+    #[test]
+    fn the_session_told_and_who_is_on_each_item_as_the_card_reads_them() {
+        let w = World::new(FIXING);
+        mine_github(&w);
+        at(&w, T0, &["check", "--once"]);
+        at(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
+        let job = kept(&w.s, "orders#167")["job"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        at(
+            &w,
+            T0,
+            &[
+                "state",
+                "item",
+                "orders#167",
+                "f1",
+                "found",
+                "--by",
+                "app",
+                "--job",
+                &job,
+                "--kind",
+                "finding",
+            ],
+        );
+
+        // nobody is on the PR: its items wait for a session
+        let server = serve(&w, T0);
+        let waiting = card(&server);
+        assert_eq!(waiting["thread"]["tell"]["state"], "none", "{waiting}");
+        assert_eq!(waiting["thread"]["owners"]["f1"]["kind"], "waits");
+        assert_eq!(waiting["thread"]["owners"]["c1"]["kind"], "waits");
+        server.stop();
+
+        // a fix session holds the PR and is told its work at the next check: sent, with the time
+        let folder = w.folder("fix");
+        w.start(
+            "fix",
+            "fix",
+            &[
+                "--repo",
+                "orders",
+                "--pr",
+                "167",
+                "--ticket",
+                "ORD-5",
+                "--folder",
+                folder.to_str().unwrap(),
+            ],
+        );
+        at(&w, T1, &["check", "--once"]);
+        let server = serve(&w, T6);
+        let told = card(&server);
+        let line = &told["thread"]["tell"];
+        assert_eq!(
+            (
+                line["state"].as_str(),
+                line["session"].as_str(),
+                line["name"].as_str()
+            ),
+            (Some("started"), Some(FIX), Some(FIX)),
+            "{told}"
+        );
+        assert_eq!(
+            (
+                line["ours"].as_bool(),
+                line["ticket"].as_str(),
+                line["number"].as_u64()
+            ),
+            (Some(true), Some("ORD-5"), Some(167))
+        );
+        assert_eq!(line["told"]["at"], T1, "{line}");
+        assert_eq!(line["ids"], json!(["f1", "c1"]));
+        let sent = &told["thread"]["owners"]["f1"];
+        assert_eq!(
+            (
+                sent["kind"].as_str(),
+                sent["who"].as_str(),
+                sent["at"].as_str()
+            ),
+            (Some("sent"), Some(FIX), Some(T1)),
+            "{sent}"
+        );
+
+        // it reads f1: on it since then; the comment it has not read stays sent
+        at(&w, T3, &["ack", "orders", "167", "f1"]);
+        let reading = card(&server);
+        let on = &reading["thread"]["owners"]["f1"];
+        assert_eq!(
+            (on["kind"].as_str(), on["since"].as_str()),
+            (Some("on it"), Some(T3)),
+            "{on}"
+        );
+        assert_eq!(reading["thread"]["owners"]["c1"]["kind"], "sent");
+        assert_eq!(
+            reading["thread"]["owners"]["c1"]["comment"], true,
+            "a teammate's comment goes by its own words"
+        );
+
+        // 29 minutes with no answer: stuck, and the first one carries the move
+        server.stop();
+        let server = serve(&w, T30);
+        let stuck = card(&server);
+        let owner = &stuck["thread"]["owners"]["c1"];
+        assert_eq!(
+            (owner["kind"].as_str(), owner["since"].as_str()),
+            (Some("stuck"), Some(T1)),
+            "{owner}"
+        );
+        assert_eq!(
+            (owner["acts"].as_str(), &owner["ids"]),
+            (Some("stuck"), &json!(["c1"]))
+        );
+        assert_eq!(
+            stuck["thread"]["owners"]["f1"]["kind"], "on it",
+            "it answered f1"
+        );
+
+        // the page names a comment by its label: sending c1 finds the comment, and an id of no work finds none
+        let send = |ids: Value| {
+            server
+                .api(
+                    "POST",
+                    "/api/action",
+                    &json!({"action": "thread-send", "repo": "orders", "pr": 167, "ids": ids}),
+                )
+                .json()
+        };
+        assert_eq!(send(json!(["c1"]))["ok"], true);
+        assert_eq!(send(json!(["c9"]))["ok"], false);
+
+        // you stop telling it: the items wait, and Tell again goes back
+        assert_eq!(
+            tell(&server, json!({"do": "stop", "session": FIX, "name": FIX}))["ok"],
+            true
+        );
+        let stopped = card(&server);
+        assert_eq!(stopped["thread"]["tell"]["state"], "stopped", "{stopped}");
+        assert_eq!(stopped["thread"]["owners"]["f1"]["kind"], "waits");
+        assert_eq!(
+            tell(&server, json!({"do": "again", "session": FIX, "name": FIX}))["ok"],
+            true
+        );
+        assert_eq!(card(&server)["thread"]["tell"]["state"], "started");
+
+        // Auto-fix off for the PR: nothing goes to a session by itself
+        at(&w, T6, &["switch", "orders#167", "auto_fix", "off"]);
+        assert_eq!(card(&server)["thread"]["tell"]["state"], "off");
+        at(&w, T6, &["switch", "orders#167", "auto_fix", "on"]);
+
+        // the ticket's own session hears none of the PR's work: the fix session still holds it
+        w.start(
+            "plan",
+            "plan",
+            &[
+                "--repo",
+                "orders",
+                "--ticket",
+                "ORD-5",
+                "--folder",
+                w.folder("plan").to_str().unwrap(),
+            ],
+        );
+        let plan = card(&server);
+        assert_eq!(plan["thread"]["tell"]["state"], "started", "{plan}");
+        assert_eq!(plan["thread"]["tell"]["session"], FIX);
+        server.stop();
+    }
+
+    /// GitHub's world: PR 167 of yours with no finding and no comment of a teammate.
+    fn quiet_github(w: &World) {
+        let prs = [(167, node(167, "me", "ORD-5 Add the thing", json!({})))];
+        w.s.world(
+        &json!({"answers": [
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
+            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
+        ]})
+        .to_string(),
+    );
+    }
+
+    #[test]
+    fn a_card_has_no_tell_while_no_session_is_told_and_no_work_waits() {
+        let w = World::new(FIXING);
+        quiet_github(&w);
+        at(&w, T0, &["check", "--once"]);
+        at(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
+        let server = serve(&w, T0);
+        let quiet = card(&server);
+        assert!(quiet["thread"]["tell"].is_null(), "{quiet}");
+        server.stop();
+
+        // one open comment: the work waits for a session, Auto-fix is on and none is told
+        mine_github(&w);
+        at(&w, T1, &["check", "--once"]);
+        let server = serve(&w, T1);
+        let waiting = card(&server);
+        assert_eq!(waiting["thread"]["tell"]["state"], "none", "{waiting}");
+        server.stop();
+    }
+
+    /// GitHub's world: PR 167 with one open comment of a teammate.
+    fn one_comment(w: &World) {
+        let say = |by: &str, body: &str, at: &str| {
+            json!({"author": {"login": by, "name": by}, "body": body,
+            "url": format!("https://github.com/acme/orders/pull/167#{at}"), "createdAt": "2026-11-02T09:00:00Z"})
+        };
+        let nodes = vec![say("ann", "why?", "t-1")];
+        let thread = json!({"id": "t-1", "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 1,
+        "comments": {"nodes": nodes}});
+        let fields = json!({"reviewThreads": {"nodes": [thread]}});
+        let prs = [(167, node(167, "me", "ORD-5 Add the thing", fields))];
+        w.s.world(
+        &json!({"answers": [
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
+            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
+        ]})
+        .to_string(),
+    );
+    }
+
+    #[test]
+    fn a_card_whose_only_comment_is_answered_has_no_not_ready_row_and_an_open_one_has() {
+        let w = World::new(FIXING);
+        one_comment(&w);
+        at(&w, T0, &["check", "--once"]);
+        at(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
+        let server = serve(&w, T0);
+        // you closed it by hand: no work for a session
+        let mark = json!({"repo": "orders", "pr": 167, "id": "t-1", "mark": "done"});
+        assert_eq!(
+            server.api("POST", "/api/teamcomments/mark", &mark).json()["ok"],
+            true
+        );
+        let answered = card(&server);
+        assert!(answered["thread"]["tell"].is_null(), "{answered}");
+        assert!(answered["thread"]["owners"].as_object().unwrap().is_empty());
+        let mark = json!({"repo": "orders", "pr": 167, "id": "t-1", "mark": ""});
+        assert_eq!(
+            server.api("POST", "/api/teamcomments/mark", &mark).json()["ok"],
+            true
+        );
+        let open = card(&server);
+        assert_eq!(open["thread"]["tell"]["state"], "none", "{open}");
+        assert!(open["thread"]["tell"].get("menu").is_none(), "{open}");
+        assert!(open["thread"]["tell"]["holds"].is_null(), "{open}");
+        server.stop();
+    }
+
+    #[test]
+    fn the_row_names_your_session_that_holds_the_ticket_while_a_comment_is_open() {
+        let w = World::new(FIXING);
+        one_comment(&w);
+        at(&w, T0, &["check", "--once"]);
+        at(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
+        let held =
+            crate::tickets::claimed_ticket::yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
+        let server = serve(&w, T1);
+        let holding = card(&server);
+        assert_eq!(
+            holding["thread"]["tell"]["holds"], "ORD-5 void flag",
+            "{holding}"
+        );
+        server.stop();
+        std::fs::remove_file(held).unwrap();
+    }
+
+    const T9: &str = "2026-11-02T10:09:59Z";
+    const T10: &str = "2026-11-02T10:10:00Z";
+
+    /// A world with PR 167 in Fixing since T0, a teammate's comment open and nobody on it.
+    fn fixing_since_t0() -> World {
+        let w = World::new(FIXING);
+        mine_github(&w);
+        at(&w, T0, &["check", "--once"]);
+        assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+        w
+    }
+
+    fn starts_at(w: &World, now: &str) -> Value {
+        let server = serve(w, now);
+        let tell = card(&server)["thread"]["tell"].clone();
+        server.stop();
+        tell["startsAt"].clone()
+    }
+
+    #[test]
+    fn a_card_in_fixing_says_when_the_fix_session_starts_until_the_wait_is_over() {
+        let w = fixing_since_t0();
+        at(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
+        assert_eq!(starts_at(&w, T0), T10);
+        assert_eq!(starts_at(&w, T9), T10);
+        assert!(starts_at(&w, T10).is_null());
+    }
+
+    #[test]
+    fn a_card_with_auto_fix_off_never_says_a_fix_session_starts() {
+        let w = fixing_since_t0();
+        assert!(starts_at(&w, T0).is_null());
+        assert!(starts_at(&w, T10).is_null());
+    }
+}

@@ -11,10 +11,11 @@ use crate::icons::Icon;
 use crate::reader::sessions::{On, Own, RunnerSession};
 use crate::reader::transcripts::{logs_of, record_of};
 use crate::steps::{self, Step, Tone};
+use crate::wheel::{keep, select};
 use crate::theme::{ACCENT, GREEN, LINE, RED, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::accesskit::Role;
-use eframe::egui::{self, vec2, Align, CursorIcon, Label, Layout, RichText, ScrollArea, Sense, Stroke, Ui, WidgetInfo};
+use eframe::egui::{self, vec2, scroll_area::ScrollSource, Align, CursorIcon, Label, Layout, RichText, ScrollArea, Sense, Stroke, Ui, WidgetInfo};
 use serde_json::Value;
 use std::collections::HashSet;
 use std::io::{Read, Seek, SeekFrom};
@@ -239,6 +240,7 @@ pub fn under(ui: &mut Ui, b: &mut Board, at: &str) {
     let most = (window - ROOM).max(LEAST);
     let high = b.session_high.unwrap_or(SHARE * window).clamp(LEAST, most);
     let mut moved = 0.0;
+    let mut steps = None;
     part(
         ui,
         b,
@@ -251,7 +253,13 @@ pub fn under(ui: &mut Ui, b: &mut Board, at: &str) {
         },
         |ui, b| {
             if let Some(view) = b.session.as_mut() {
-                moved = view.show(ui, high);
+                let selected = b.selected.as_deref() == Some(KEY);
+                (moved, steps) = view.show(ui, high, selected);
+                if let Some(area) = steps {
+                    if select(ui, b, KEY, area) {
+                        keep(ui, area); // the steps took what they could; the board gets no rest
+                    }
+                }
             }
         },
     );
@@ -284,15 +292,16 @@ fn line(ui: &mut Ui, words: &str, colour: egui::Color32, mono: bool) {
 
 impl View {
     /// The steps in an area `high` tall, and the grip under it; how far the grip was dragged this frame
-    fn show(&mut self, ui: &mut Ui, high: f32) -> f32 {
+    fn show(&mut self, ui: &mut Ui, high: f32, selected: bool) -> (f32, Option<egui::Rect>) {
         if let Some(said) = &self.said {
             ui.label(RichText::new(said).color(TEXT3));
-            return 0.0;
+            return (0.0, None);
         }
         if self.steps.is_empty() {
             ui.label(RichText::new("No steps yet.").color(TEXT3));
         }
-        ScrollArea::vertical().id_salt("session steps").max_height(high).min_scrolled_height(high).stick_to_bottom(true).auto_shrink([false, true]).show(ui, |ui| {
+        let wheel = ScrollSource { mouse_wheel: selected, ..ScrollSource::default() }; // only a selected view takes the wheel
+        let area = ScrollArea::vertical().id_salt("session steps").scroll_source(wheel).max_height(high).min_scrolled_height(high).stick_to_bottom(true).auto_shrink([false, true]).show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(4.0, 0.0);
             let mut last = "";
             for (i, step) in self.steps.iter().enumerate() {
@@ -306,7 +315,7 @@ impl View {
                 ui.add_space(4.0);
             }
         });
-        grip(ui)
+        (grip(ui), Some(area.inner_rect))
     }
 }
 

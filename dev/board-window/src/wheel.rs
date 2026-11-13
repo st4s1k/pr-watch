@@ -9,11 +9,9 @@ use crate::theme::ACCENT;
 use crate::Board;
 use eframe::egui::{self, Id, Rect, Ui};
 
-/// Selects the table `key` by a click in `area` and deselects it by a click elsewhere or Esc; a selected table gets a border.
-/// Then the table's first row after this frame's wheel: `rows` is its first row now, the rows it shows and all of them.
-/// Only a selected table takes the wheel, and the part it uses is taken from the board's scroll.
-pub fn wheel(ui: &Ui, b: &mut Board, key: &str, area: Rect, rows: (usize, usize, usize)) -> Option<usize> {
-    let (from, n, total) = rows;
+/// Selects `key` by a click in `area` and deselects it by a click elsewhere or Esc; a selected one gets a border.
+/// Whether it is selected now.
+pub fn select(ui: &Ui, b: &mut Board, key: &str, area: Rect) -> bool {
     let ctx = ui.ctx();
     let mine = b.selected.as_deref() == Some(key);
     if let Some(at) = ctx.input(|i| i.pointer.primary_clicked().then(|| i.pointer.interact_pos()).flatten()) {
@@ -27,10 +25,29 @@ pub fn wheel(ui: &Ui, b: &mut Board, key: &str, area: Rect, rows: (usize, usize,
         b.selected = None;
     }
     if b.selected.as_deref() != Some(key) {
-        return None;
+        return false;
     }
     let outline = egui::Stroke::new(1.0, ACCENT);
     ui.painter().rect_stroke(area.expand(2.0), 3.0, outline, egui::StrokeKind::Outside);
+    true
+}
+
+/// A selected view with the pointer over `area` keeps the wheel: what is left of it is taken from the board's scroll.
+pub fn keep(ui: &Ui, area: Rect) {
+    let ctx = ui.ctx();
+    if ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| area.contains(p)) {
+        ctx.input_mut(|i| i.smooth_scroll_delta.y = 0.0);
+    }
+}
+
+/// The table's first row after this frame's wheel: `rows` is its first row now, the rows it shows and all of them.
+/// Only a selected table takes the wheel, and the part it uses is taken from the board's scroll.
+pub fn wheel(ui: &Ui, b: &mut Board, key: &str, area: Rect, rows: (usize, usize, usize)) -> Option<usize> {
+    let (from, n, total) = rows;
+    let ctx = ui.ctx();
+    if !select(ui, b, key, area) {
+        return None;
+    }
     let rest = Id::unique(("board-window-wheel", key));
     let dy = ctx.input(|i| i.smooth_scroll_delta.y);
     let over = ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| area.contains(p));

@@ -14,7 +14,7 @@
 // ui/readyfold/, says it): under() is the push of the fixes (ui/autofix/) and how a session claims a PR (ui/telling/)
 // under the fold; why() says a move of yours as plain words, the tooltip of the fold's "You". The
 // page's esc, openTerminal and mineState; a view: {when, seconds, span, local}, else ownerUi.view(). Words in a
-// span: Preact put fewer after the action. sessionTone(): the session's state in its tone, for ui/minestrip/.
+// span: Preact put fewer after the action.
 // row() is the closed row's word, colour and line, as the sentence says them (the maintainer, 2026-10-13: the
 // accepted picture's #194 row "Your move · 1 failing check", "API-7 on 2 items" under it, where it said "2 findings"
 // in red, "waits for API-7"): a session stuck red, "4 findings · stuck 49 min", "waits for API-12"; a move of yours
@@ -98,10 +98,6 @@ const mineMove = (() => {
       row: {what: count(yourChecks(c), "failing check"), line: busyRow(c, c.open) || `${ciUi.first(c.pr).name} failed`}})],
     [c => c.t && SESSION[c.t.state] && (c.open || STARTS.includes(c.t.state)), c => SESSION[c.t.state](c)],
   ];
-  function sessionTone(pr, view = ownerUi.view()) {     // "blue" while the session told is on the open items
-    const c = context(pr, view);
-    return c.t && SESSION[c.t.state] ? SESSION[c.t.state](c).tone : "";
-  }
   function move(pr, s, view = ownerUi.view()) {        // {tone, yours, words: [text | {pick} | {items}], act, aside, timed}
     const c = context(pr, view), found = MOVES.find(([holds]) => holds(c));
     return found ? found[1](c) : {words: [mineSay.opened(pr, s)]};   // nobody's move: the state's words, or the checklist's
@@ -190,5 +186,5 @@ const mineMove = (() => {
     "fixing #195's six comments": card({tell: tell({state: "started", name: "ABC-123 · Fixing #195", ids: SIX.map(([n]) => `c${n}`),
       claimed: null})}, {fromReviewers: {threads: SIX.map(([n, text]) => ({id: `T${n}`, label: `c${n}`, by: "lena-park", name: "Lena Park",
         path: "src/db.py", line: 40 + n % 10, comments: [{id: n, by: "lena-park", text}]}))}}),
-  }}), {sessionTone, row, under, why, mount, draw});
+  }}), {row, under, why, mount, draw});
 })();

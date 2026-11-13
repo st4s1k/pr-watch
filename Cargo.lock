@@ -1748,6 +1748,7 @@ dependencies = [
 name = "prw"
 version = "0.1.0"
 dependencies = [
+ "minijinja",
  "portable-pty",
  "prw-activity",
  "prw-cards",

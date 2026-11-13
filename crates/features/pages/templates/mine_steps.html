@@ -1,0 +1,17 @@
+{#- An opened My PRs card's step bar: Built, then Review, Fix, Push and Merge as `minesteps` works them out. Each
+    stage is written as minestrip.stage (dashboard/ui/minestrip/) writes it for the tour's sample: keep both alike.
+    A session's link is sessionlink.text's markup. The Push step's three places (data-pushfix, data-pushword,
+    data-pushpanel) are filled by the page (ui/autofix/). -#}
+<div class="mstrip built" role="list" aria-label="Where it stands"><div class="mstage done" role="listitem" aria-label="Built: done"><span class="mdot" aria-hidden="true"></span><i class="mdrift" aria-hidden="true"></i><b>Built</b><span class="mfact"></span><span class="mword" aria-hidden="true">done</span></div>
+{%- for step in card.steps -%}
+<div class="mstage {{ step.state }}{% if step.life %} {{ step.life }}{% endif %}" role="listitem" aria-label="{{ step.label }}"><span class="mdot" aria-hidden="true"></span><i class="mdrift" aria-hidden="true"></i><b>{{ step.name }}</b><span class="mfact"{% if step.hint %} title="{{ step.hint }}"{% endif %}>
+{%- if step.link %}{{ step.lead }}<button type="button" class="seslink" data-session-view="{{ step.link.id }}" title="See its screen, view only"><svg class="slmk" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.6"/><path d="M4.6 6.4 6.8 8.2 4.6 10M8.4 10.4h3"/></svg><span class="slname">{{ step.link.name }}</span></button>
+{%- elif step.clock %}{{ step.lead }}<span data-tick="{{ step.since }}">{{ step.clock }}</span>
+{%- else %}{{ step.fact }}
+{%- endif -%}
+{%- if step.push %} <span class="nb">· <span data-pushfix="{{ card.key }}"></span></span>{% endif %}</span>
+{%- if step.doing %}<span class="mdoing" title="{{ step.doing }}">{{ step.doing }}{% if step.doingClock %} · <span data-tick="{{ step.doingSince }}">{{ step.doingClock }}</span>{% endif %}</span>{% endif -%}
+<span class="mword"{% if step.push %}><span data-pushword="{{ card.key }}"></span>{% else %} aria-hidden="true">{{ step.word }}{% endif %}</span></div>
+{%- endfor -%}
+</div>
+{%- if card.steps | selectattr("push") | list %}<div data-pushpanel="{{ card.key }}"></div>{% endif -%}

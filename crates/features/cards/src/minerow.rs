@@ -1,6 +1,6 @@
 //! A PR of yours as one row of the My PRs band: the title, the state's mark and word, the words under it, its age,
 //! and whether its card is open. Read from the entry of `myPrs` and the state `minestate` put on it; the template
-//! (crates/features/pages/templates/my_prs.html) only writes it out.
+//! (crates/features/pages/templates/my_prs.html) only writes it out. An opened card carries its steps (`minesteps`).
 use std::cmp::Ordering;
 
 use prw_core::{clock, when};
@@ -186,6 +186,7 @@ impl<'a> Row<'a> {
         let limit = answer["limits"]["ageOld"].as_i64();
         let head: String = text(&pr["head"]).chars().take(7).collect();
         let fact = self.fact(answer, now, open);
+        let steps = if open { list(&pr["mineSteps"]) } else { &[] };
         json!({
             "key": self.key(), "id": format!("mine-{repo}-{number}"), "repo": repo, "number": number,
             "title": pr["title"], "url": pr["url"], "lines": pr["lines"], "draft": truthy(&pr["draft"]),
@@ -193,7 +194,7 @@ impl<'a> Row<'a> {
             "icon": state["icon"], "tip": state["title"], "mark": self.mark(), "calls": self.calls(),
             "activeAt": pr["activeAt"], "age": age.map(when::span),
             "old": age.is_some_and(|age| age > limit.unwrap_or(clock::AGE_OLD)), "open": open,
-            "fact": fact.map(Fact::json),
+            "fact": fact.map(Fact::json), "steps": steps,
         })
     }
 }

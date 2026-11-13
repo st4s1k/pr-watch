@@ -34,7 +34,7 @@ const pager = (() => {
 
   const draw = (el, props) => render(html`<${Pager} ...${props}/>`, el);
   const view = (page, pages) => ({page, pages, label: "Pages", onPage: () => {}});
-  return Object.assign(part("pager", {draw, frame: "panel pager-frame", states: {
+  return Object.assign(part("pager", {kind: "bar", note: "A list's pages.", draw, frame: "panel pager-frame", states: {
     "first of 2": view(1, 2), "the middle of 16": view(6, 16), "the last of 3": view(3, 3),
   }}), {Pager, into});
 })();

@@ -25,5 +25,5 @@ const sessionLink = (() => {
     "with its live words": {id: "ABC-123-api-195-fix", name: "ABC-123-api-195-fix", words: "running tests · 1 h"},
     ended: {id: "ABC-123-api-195-fix", name: "ABC-123-api-195-fix", ended: true},
   };
-  return Object.assign(part("sessionlink", {draw, frame: "panel", states}), {link, text});
+  return Object.assign(part("sessionlink", {kind: "other", note: "A session's name as a link.", draw, frame: "panel", states}), {link, text});
 })();

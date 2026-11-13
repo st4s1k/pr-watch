@@ -73,7 +73,7 @@ const draftPreview = (() => {
     lines: ["Task in SHOP, under SHOP-8204", "Copied from SHOP-8441: Team, Work stream, Labels. Assignee and sprint stay empty."]};
   const edit = {...create, mode: "edit", key: "SHOP-8661", lines: ["Changing SHOP-8661", "Its summary and description change; nothing else does."],
     before: {summary: "Close the payment check when an order is voided", body: "## Context\n\nA voided order keeps its payment check open."}, after: {summary: "Close a voided order's payment check, also one in flight"}};
-  return Object.assign(part("draftpreview", {draw, frame: "draftpreview-frame", states: {
+  return Object.assign(part("draftpreview", {kind: "card", note: "The draft of a New ticket chat.", draw, frame: "draftpreview-frame", states: {
     "a new ticket": {chat: "ab12cd34", first: create, poll: 0},
     "an edit, before and after": {chat: "ab12cd34", first: edit, poll: 0},
     "a ticket that may be the same": {chat: "ab12cd34", first: {...create, looksLike: "SHOP-8315"}, poll: 0,

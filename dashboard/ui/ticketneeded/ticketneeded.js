@@ -46,7 +46,7 @@ const ticketNeeded = (() => {
   const sample = (more = {}) => ({ask: Object.assign({id: "ab12cd34", key: "API-204", story: "API-204", what: "Close the payment check when an order is voided",
     why: "agreed with the payments team today; it is outside this story's criteria, so this PR leaves it.", at: ago(4), count: 1, state: "open",
     say: "A ticket is needed", from: "From: API-204's session and its notes."}, more)});
-  return Object.assign(part("ticketneeded", {draw, frame: "ticketneeded-frame", states: {
+  return Object.assign(part("ticketneeded", {kind: "card", note: "A ticket is needed.", draw, frame: "ticketneeded-frame", states: {
     "asks": sample(),
     "asked again": sample({count: 2, again: "asked again"}),
     "chat started": sample({state: "chat", line: "New ticket chat started · drafting from API-204's ask"}),

@@ -33,8 +33,10 @@ const tourPick = (() => {
 
   const named = ids => ids.map(id => TOUR.find(c => c.id === id)).map(({id, name}) => ({id, name}));
   const pick = () => {};
-  return Object.assign(part("tourpick", {draw, frame: "tourpick-frame", states: {
-    "four chapters": {chapters: named(["main", "mine", "panels", "settings"]), pick},
+  return Object.assign(part("tourpick", {kind: "menu", note: "The tour's menu of chapters.",
+    lacks: {hover: "None. Not checked.", disabled: "None. Not checked.", busy: "None. Not checked.", error: "None. Not checked."},
+    draw, frame: "tourpick-frame", states: {
+    normal: {chapters: named(["main", "mine", "panels", "settings"]), pick},
     "one chapter": {chapters: named(["main"]), pick},
   }}), {open, close, shown, keys, next});
 })();

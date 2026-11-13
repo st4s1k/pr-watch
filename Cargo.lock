@@ -1764,6 +1764,7 @@ dependencies = [
  "prw-libfile",
  "prw-merge",
  "prw-newticket",
+ "prw-pages",
  "prw-pr",
  "prw-push",
  "prw-reads",

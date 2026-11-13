@@ -205,7 +205,7 @@ const TOUR = (() => {
           const box = document.createElement("div");   // My tickets' parts load with its tab: before it, a plain line
           box.className = "tkcard";
           if (typeof ticketSubs === "undefined") box.innerHTML = '<div class="tpart tksubs"><b>Subtasks \u00b7 5</b></div>';
-          else ticketSubs.draw(box, ticketSubs.states["a story's subtasks"]);
+          else ticketSubs.draw(box, ticketSubs.states.normal);
           return box;
         }}},
       // the PR column, top to bottom: each band, and in Your turn one card and its buttons

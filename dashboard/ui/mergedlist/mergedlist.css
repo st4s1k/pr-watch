@@ -19,15 +19,15 @@
     font-size: var(--size-body); }
   .mrow .title { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text);
     text-decoration: none; }
-  .mrow .title:hover { text-decoration: underline; }
+  .mrow .title:is(:hover, .hovered) { text-decoration: underline; }
   .mrow .mmeta { flex: none; color: var(--muted); font-size: var(--size-small); white-space: nowrap; }
   .mrow .mmeta .mrepo { color: var(--text); font-weight: 600; }   /* the repo bold, as a row's */
   .mrow .mgone { flex: none; color: var(--muted); font-size: var(--size-small); }
   .mrow .acts { flex: none; display: inline-flex; align-items: baseline; gap: 6px; }
   .mrow .acts .mbranch { border: 0; background: none; padding: 0 2px; }
   .mrow .mbranch, .mrow .mused, .mrow .mgone { display: none; }   /* the hover's: the line stays one line */
-  .mrow:hover .mbranch, .mrow:focus-within .mbranch, .mrow:hover .mused, .mrow:focus-within .mused,
-  .mrow:hover .mgone, .mrow:focus-within .mgone { display: inline-block; }
+  .mrow:is(:hover, .hovered) .mbranch, .mrow:focus-within .mbranch, .mrow:is(:hover, .hovered) .mused, .mrow:focus-within .mused,
+  .mrow:is(:hover, .hovered) .mgone, .mrow:focus-within .mgone { display: inline-block; }
   .mrow.merged > .mline.bad { flex: 1 0 100%; }         /* a refusal: under the line, the whole width */
   .mergedlist details.molder { padding-left: var(--pad); }   /* its summary is one --pad in */
   .mergedlist details.molder .mrow.merged { padding-left: 0; }

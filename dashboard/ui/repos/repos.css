@@ -4,7 +4,7 @@
 @layer components {
   .repo-line { position: relative; display: flex; align-items: center; gap: var(--space-s); padding: 10px var(--pad); flex-wrap: wrap; }
   .repo-line .name { font-size: var(--size-title); font-weight: 600; color: var(--title); text-decoration: none; }
-  .repo-line .name:hover { color: var(--blue); }
+  .repo-line .name:is(:hover, .hovered) { color: var(--blue); }
   .repo-line .err { color: var(--red); font-weight: 700; }
   .repo-line .count { color: var(--muted); font-size: var(--size-small); }
   .reposhead .switch { font-size: var(--size-small); color: var(--muted); }

@@ -88,7 +88,7 @@ const mergedList = (() => {
     const choice = await ask({title: `Delete ${n} merged ${many} on GitHub?`, body: asked(chosen),
       buttons: [{label: "Cancel", value: "cancel"}, {label: `Delete ${n} ${many}`, value: "delete", danger: true}], focus: "cancel"});
     if (choice !== "delete") return;
-    const keys = chosen.deletes.map(mergedUi.keyOf);
+    const keys = chosen.deletes.map(pr => mergedUi.keyOf(pr));
     one.deletingAll = true; mergedUi.busy(keys, true); renderPrs();
     const said = await api.post("/api/merged/branches", {prs: chosen.deletes.map(ask1)})
       .catch(() => ({ok: false, message: "Not deleted: the dashboard did not answer"}));
@@ -105,13 +105,22 @@ const mergedList = (() => {
     pr({number: 149, title: "Use the live price", branchState: "used", usedBy: [231], mergedAt: at("11", "20")})];
   const yesterday = [pr({number: 120, title: "Rename a column", mergedAt: "2026-10-06T17:00:00Z"})];
   const yours = more => pr(Object.assign({mine: true, author: "me", byYou: true, mergedBy: "me", branchState: "deleted"}, more));
-  function draw(el, {list, phone, mine}) {             // mine: in My PRs' band, as on the page
+  function draw(el, {list, phone, mine, hover, deleting}) {   // mine: in My PRs' band, as on the page; deleting: Delete merged branches… sent
+    const one = of(mine ? "mine" : "all");
+    one.deletingAll = !!deleting;
     const band = html(list, Object.assign({}, props, phone ? {local: false} : {}, mine ? {key: "mine"} : {}));
+    one.deletingAll = false;
     el.innerHTML = mine ? `<div class="band mine">${band}</div>` : band;
     el.querySelectorAll("details.molder").forEach(d => { d.open = true; });
+    if (hover) showHover(el, ".mrow");
   }
-  return Object.assign(part("mergedlist", {draw, frame: "merged-frame", states: {
-    "today, and one from yesterday": {list: today.concat(yesterday)},
+  return Object.assign(part("mergedlist", {kind: "row", note: "Merged PRs, a line each.",
+    lacks: {disabled: "None. Its only disabled button is the busy one."},
+    draw, frame: "merged-frame", states: {
+    normal: {list: today.concat(yesterday)},
+    hover: {list: today.concat(yesterday), hover: true},   // the first line shows its Delete branch and ×
+    busy: {list: today.concat(yesterday), deleting: true},
+    error: {list: [pr({number: 81, title: "Bump the client", refused: "Protected branch (HTTP 422)"})]},
     "only from yesterday": {list: yesterday},
     "deleted, refused, a fork's": {list: [pr({number: 80, title: "Drop the cache", branchState: "deleted"}),
       pr({number: 81, title: "Bump the client", refused: "Protected branch (HTTP 422)"}),

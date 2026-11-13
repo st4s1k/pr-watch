@@ -8,11 +8,29 @@
 /*{{TOKENS_CSS}}*/
 @layer base {
 /*{{COMMON_CSS}}*/
-.gallery { padding: 20px 16px 40px; }
-.gallery h2 { font-size: var(--size-heading); margin: 22px 0 8px; }
-.gstates { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
-.gstate { margin: 0; width: 340px; }
-.gstate figcaption { color: var(--muted); font-size: var(--size-small); margin-bottom: 4px; }
+.gallery { display: grid; grid-template-columns: 11rem minmax(0, 1fr); column-gap: var(--space-l); align-items: start; padding: var(--space-l); }
+.gallery.solo { grid-template-columns: minmax(0, 1fr); }
+.cat-index { position: sticky; top: var(--space-l); display: flex; flex-direction: column; gap: var(--space-xs); max-height: calc(100vh - 2 * var(--space-l)); overflow: auto; }
+.cat-index a { padding: var(--space-xs) var(--space-s); border-radius: var(--radius-s); color: var(--muted); text-decoration: none; }
+.cat-index a:hover { background: var(--wash); }
+.cat-index a.group { color: var(--title); font-weight: 600; }
+.cat-index a.sub { padding-left: var(--space-m); font-size: var(--size-small); }
+.cat-page h2 { font-size: var(--size-heading); margin: var(--space-l) 0 var(--space-s); scroll-margin-top: var(--space-l); }
+.gpart { display: grid; grid-template-columns: 11rem minmax(0, 1fr); column-gap: var(--space-l); padding: var(--space-s) 0; border-top: 1px solid var(--line); scroll-margin-top: var(--space-l); }
+.gname { color: var(--title); font-weight: 600; }
+.gname span { display: block; color: var(--muted); font-size: var(--size-small); font-weight: 400; }
+.gcells { display: flex; flex-wrap: wrap; gap: var(--space-s) var(--space-l); align-items: flex-start; }
+.gcell, .gnone { flex: none; margin: 0; }
+.gcell { width: 340px; }                                /* a part's own width is set on the cell (WIDTH) */
+.gcell.fit { width: auto; min-width: 7rem; }           /* a button: as wide as it is */
+.gnone { width: 11rem; }
+.gcell figcaption, .gnone figcaption { color: var(--muted); font-size: var(--size-small); margin-bottom: var(--space-xs); }
+.gnone p { margin: 0; color: var(--muted); font-size: var(--size-small); }
+.gfix summary { margin-top: var(--space-xs); color: var(--muted); font-size: var(--size-small); }
+.gfix textarea { box-sizing: border-box; width: 100%; min-height: 8rem; font: inherit; font-size: var(--size-small); }
+.gfix textarea[aria-invalid="true"] { border-color: var(--red); }
+.gerror { color: var(--red); white-space: pre-wrap; }
+.button-frame { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s) var(--space-m); }
 }
 /*{{UI_CSS}}*/
 /*{{LATER_CSS}}*/
@@ -22,36 +40,94 @@
 /*{{LATER_JS}}*/</script>
 </head>
 <body>
-<main class="gallery" id="gallery" aria-label="Components"></main>
+<div class="gallery" id="gallery" aria-label="Parts catalogue"></div>
 <script>
-// Every component in each of its states (parts.js), side by side: for mockups, docs pictures and the page tests.
-// ?theme=<id> shows one theme (theme.js); ?only=<component> shows one component. A component the page draws wider
-// than the panel's 340 px is drawn at its page's width (WIDTH), so the page tests see the cuts the page shows.
+// The parts catalogue: every part (parts.js, and the Rust templates' parts the server draws) in a row of its kind, with
+// an index at the left. A control has its five states in a row, each drawn or with a reason; a part's other fixtures
+// follow. Each cell has a closed box with its fixture: typed JSON redraws the cell, nothing is saved.
+// ?theme=<id> shows one theme (theme.js); ?only=<part> shows one row. A part the page draws wider than a cell is drawn
+// at its page's width (WIDTH), so the page tests see the cuts the page shows.
 (() => {
   const SETTINGS = 694;   // a Settings field: the sheet's 920 less its 190 nav and 2 × 18 padding
   const PHONE = 386;      // a phone's 390, the page padding 16 a side where a frame pads 14
   const PAGE = 1068;      // the page's whole width: its 1100 less 16 a side (My tickets takes both columns; "Where it is" draws its diagram beside the list)
   const CARDS = 640;      // the cards' column: the page's 1068 less the 400 side column and the gap
   const WIDTH = {rules: SETTINGS, rulegrid: SETTINGS, rulegroups: SETTINGS, mergedlist: PHONE, mytickets: PAGE, ticketside: 400, questions: PAGE,
-    ticketneeded: CARDS, ticketgroups: CARDS, chat: CARDS, minemove: CARDS, minestrip: CARDS, statemap: PAGE, mapticket: PAGE, mapreview: PAGE, sessionview: 400, sessionlink: 400, mineopen: CARDS, rowstate: CARDS, button: CARDS};
+    ticketneeded: CARDS, ticketgroups: CARDS, chat: CARDS, minemove: CARDS, minestrip: CARDS, statemap: PAGE, mapticket: PAGE, mapreview: PAGE, sessionview: 400, sessionlink: 400, mineopen: CARDS, rowstate: CARDS};
+  const STATES = ["normal", "hover", "disabled", "busy", "error"];
+  const CONTROLS = ["button", "row", "menu", "fold"];
+  const GROUPS = [["button", "Buttons"], ["row", "Rows"], ["card", "Cards"], ["bar", "Bars"], ["dialog", "Dialogs"], ["menu", "Menus"], ["fold", "Folds"], ["other", "The rest"]];
+  const TEMPLATE_PARTS = /*{{TEMPLATE_PARTS}}*/[];   // the Rust templates' parts, drawn by the server (crates/features/pages/gallery/)
   const only = new URLSearchParams(location.search).get("only");
-  for (const [name, spec] of Object.entries(parts)) {
-    if (only && name !== only) continue;
-    const section = document.createElement("section");
-    section.dataset.part = name;
-    const heading = document.createElement("h2"); heading.textContent = name;
-    const row = document.createElement("div"); row.className = "gstates";
-    section.append(heading, row);
-    for (const [state, props] of Object.entries(spec.states)) {
-      const figure = document.createElement("figure"); figure.className = "gstate"; figure.dataset.state = state;
-      if (WIDTH[name]) figure.style.width = `${WIDTH[name]}px`;
-      const caption = document.createElement("figcaption"); caption.textContent = state;
-      const frame = document.createElement("div"); frame.className = spec.frame;
-      figure.append(caption, frame); row.append(figure);
-      spec.draw(frame, props);
-    }
-    document.getElementById("gallery").append(section);
+  const el = (tag, cls, text) => Object.assign(document.createElement(tag), {className: cls || "", textContent: text || ""});
+
+  // a template part redraws through the server: the fixture goes in, the template's HTML comes back
+  const templateDraw = name => async (frame, fixture) => {
+    const html = await api.form("/gallery/part", {name, fixture: JSON.stringify(fixture)});
+    if (html) frame.innerHTML = html; else frame.replaceChildren(el("pre", "gerror", "The server did not draw this fixture."));
+  };
+  const specs = [
+    ...Object.entries(parts).map(([name, spec]) => ({name, kind: spec.kind, note: spec.note, control: spec.control, lacks: spec.lacks || {}, frame: spec.frame || "",
+      states: Object.entries(spec.states || {}).map(([state, props]) => ({state, props, draw: spec.draw}))})),
+    ...TEMPLATE_PARTS.map(part => ({name: part.name, kind: part.kind, note: part.note, lacks: {}, frame: "",
+      states: part.states.map(({state, fixture, html, error}) => ({state, props: fixture, html, error, draw: templateDraw(part.name)}))})),
+  ].filter(spec => !only || spec.name === only);
+
+  // one cell's drawing, on a fresh frame (a part may keep its own record of the one it drew in); an error is written in the cell
+  const paint = (spec, shown, state, props) => {
+    const frame = el("div", spec.frame);
+    const fail = why => shown.replaceChildren(el("pre", "gerror", String(why && why.stack || why)));
+    shown.replaceChildren(frame);
+    try { Promise.resolve(state.draw(frame, props)).catch(fail); } catch (why) { fail(why); }
+  };
+  const functionsOf = props => Object.fromEntries(Object.entries(props || {}).filter(([, value]) => typeof value === "function"));
+  const text = props => { try { return JSON.stringify(props, null, 1) || "{}"; } catch (why) { return "{}"; } };
+  const cell = (spec, state) => {
+    const figure = el("figure", spec.kind === "button" ? "gcell fit" : "gcell"); figure.dataset.state = state.state;
+    if (WIDTH[spec.name]) figure.style.width = `${WIDTH[spec.name]}px`;
+    const shown = el("div", "gdraw");
+    const box = el("textarea"); box.spellcheck = false; box.value = text(state.props);
+    const fixture = el("details", "gfix"); fixture.append(el("summary", "", "fixture"), box);
+    figure.append(el("figcaption", "", state.state), shown, fixture);
+    if (state.error) shown.replaceChildren(el("pre", "gerror", state.error));
+    else if (state.html !== undefined) shown.replaceChildren(Object.assign(el("div", spec.frame), {innerHTML: state.html}));
+    else paint(spec, shown, state, state.props);
+    box.addEventListener("input", () => {                // valid JSON redraws with what is typed (a function of the part's own, which the box cannot show, stays)
+      let typed;
+      try { typed = JSON.parse(box.value); if (!typed || typeof typed !== "object" || Array.isArray(typed)) throw new Error("not an object"); }
+      catch (why) { box.setAttribute("aria-invalid", "true"); return; }
+      box.removeAttribute("aria-invalid");
+      paint(spec, shown, state, {...functionsOf(state.props), ...typed});
+    });
+    return figure;
+  };
+  const none = (state, why) => { const figure = el("figure", "gnone"); figure.dataset.state = state;
+    figure.append(el("figcaption", "", state), el("p", "", why)); return figure; };
+  const row = spec => {
+    const control = spec.control || CONTROLS.includes(spec.kind);
+    const section = el("section", "gpart"); section.id = `part-${spec.name}`; section.dataset.part = spec.name;
+    const name = el("div", "gname", spec.name); name.append(el("span", "", spec.note || ""));
+    const cells = el("div", "gcells");
+    const own = new Map(spec.states.map(state => [state.state, state]));
+    if (control) for (const state of STATES) cells.append(own.has(state) ? cell(spec, own.get(state)) : none(state, spec.lacks[state] || "Not drawn."));
+    for (const state of spec.states) if (!control || !STATES.includes(state.state)) cells.append(cell(spec, state));
+    section.append(name, cells);
+    return section;
+  };
+
+  const page = el("main", "cat-page"), index = el("nav", "cat-index"); index.ariaLabel = "Parts";
+  for (const [kind, title] of GROUPS) {
+    const here = specs.filter(spec => spec.kind === kind);
+    if (!here.length) continue;
+    const heading = el("h2", "", title); heading.id = `group-${kind}`;
+    const group = el("div", "ggroup"); group.append(heading, ...here.map(row));
+    page.append(group);
+    const link = (href, cls, label) => Object.assign(el("a", cls, label), {href});
+    index.append(link(`#group-${kind}`, "group", title), ...here.map(spec => link(`#part-${spec.name}`, "sub", spec.name)));
   }
+  const root = document.getElementById("gallery");
+  if (only) root.classList.add("solo"); else root.append(index);
+  root.append(page);
 })();
 </script>
 </body>

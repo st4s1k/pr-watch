@@ -120,6 +120,6 @@ const stateMap = (() => {
   const mapLink = key => html`<button type="button" class="stages small tkmap" data-map=${ticketKey(key)} aria-haspopup="dialog" aria-expanded="false"
     onClick=${e => open(e.currentTarget)}>Stages</button>`;
 
-  return Object.assign(part("statemap", {draw: (target, props) => render(html`<${Panel} ...${props}/>`, target), frame: "panel statemap-frame"}),
+  return Object.assign(part("statemap", {kind: "dialog", note: "The Stages popup of a PR.", draw: (target, props) => render(html`<${Panel} ...${props}/>`, target), frame: "panel statemap-frame"}),
     {mount, layer, bind, bindReview, prLink, reviewLink, link: mapLink, ticketKey, Head});
 })();

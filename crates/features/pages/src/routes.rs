@@ -1,21 +1,17 @@
 //! The addresses of the htmx pages: Settings (`settings.rs`), the first run (`setup.rs`), a session's screen
 //! (`screen.rs`), the My PRs band (`mine.rs`), the one vendored script and the dashboard's style they wear.
-use prw_core::statedir::StateDir;
-use std::path::PathBuf;
-use std::sync::Arc;
-
 use axum::extract::State;
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::Router;
 
+use crate::gallery;
 use crate::look::Pages;
 use crate::mine;
 use crate::screen;
 use crate::settings;
-use crate::setup::{self, Setup};
-use crate::templates::Templates;
+use crate::setup;
 
 /// The address the live reload's script listens on, outside the token rule while it exists.
 pub const LIVE_STREAM: &str = "/_tower-livereload/event-stream";
@@ -24,21 +20,9 @@ const HTMX: &[u8] = include_bytes!("../static/htmx.min.js");
 const TIP: &str = include_str!("../static/tip.js");
 
 /// The routes of the htmx pages, ready to merge into the listener's router.
-pub fn router<S: Clone + Send + Sync + 'static>(
-    templates: Arc<Templates>,
-    token: &str,
-    state_dir: StateDir,
-    look_dir: PathBuf,
-    first_run: Setup,
-) -> Router<S> {
-    let live = templates.live();
-    let pages = Pages {
-        templates,
-        token: token.into(),
-        state_dir,
-        look_dir,
-        setup: first_run.clone(),
-    };
+pub fn router<S: Clone + Send + Sync + 'static>(pages: Pages) -> Router<S> {
+    let live = pages.templates.live();
+    let first_run = pages.setup.clone();
     let router = Router::new()
         .route("/vendor/htmx.js", get(htmx))
         .route("/tip.js", get(tip))
@@ -46,6 +30,7 @@ pub fn router<S: Clone + Send + Sync + 'static>(
         .merge(settings::routes().with_state(pages.clone()))
         .merge(screen::routes().with_state(pages.clone()))
         .merge(mine::routes().with_state(pages.clone()))
+        .merge(gallery::routes(pages.clone()))
         .merge(setup::routes(pages, first_run));
     match live {
         Some(layer) => router

@@ -72,11 +72,17 @@ const switchHelp = (() => {
   window.addEventListener("scroll", () => { if (at) hide(); }, true);
 
   // the gallery: a switch with its circle, and the tooltip's words as they show (drawn in place there)
-  const draw = (el, {id, open}) => render(html`<label class="switch small"><input type="checkbox"
-    aria-label=${of(id).name}/><span class="track"></span><span>${of(id).name}<${Circle} id=${id}/></span></label>${open
-    && html`<div class="swtip swtip-shown">${of(id).text}</div>`}`, el);
-  return Object.assign(part("switchhelp", {draw, frame: "switchhelp-frame", states: {
-    "a switch": {id: "notifications"},
+  const draw = (el, {id, open, hover}) => {
+    render(html`<label class="switch small"><input type="checkbox"
+      aria-label=${of(id).name}/><span class="track"></span><span>${of(id).name}<${Circle} id=${id}/></span></label>${open
+      && html`<div class="swtip swtip-shown">${of(id).text}</div>`}`, el);
+    if (hover) showHover(el, ".swhelp");
+  };
+  return Object.assign(part("switchhelp", {kind: "other", note: "A switch's name with its ? help.", control: true,
+    lacks: {disabled: "None. Not checked.", busy: "None. Not checked.", error: "None. Not checked."},
+    draw, frame: "switchhelp-frame", states: {
+    normal: {id: "notifications"},
+    hover: {id: "notifications", hover: true},
     "its words": {id: "pr_auto_fix", open: true},
     "the longest words": {id: "auto_review", open: true},
   }}), {Circle, circle, attrs, row: of, name: id => of(id).name, text: id => of(id).text});

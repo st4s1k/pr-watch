@@ -130,7 +130,7 @@ const mineGroups = (() => {
       open(pr)}${settled(pr, {view, bodies: {change: BODIES.change}})}</div></div></div></div></div>`;
     bind(el);
   }
-  return Object.assign(part("mineopen", {draw, frame: "panel mineopen-frame", states: {
+  return Object.assign(part("mineopen", {kind: "card", note: "A card's open items.", draw, frame: "panel mineopen-frame", states: {
     "one owner, stuck": one, "three owners": three, "clean and approved": clean, "a handed change": handing,
   }}), {row, fold, settled, bind, BODIES});
 })();

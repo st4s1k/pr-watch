@@ -97,7 +97,7 @@ const teamUi = (() => {
   const pr = (list, owners) => ({repo: "api", number: 12, fromReviewers: {threads: list, changesRequested: []}, thread: {owners}});
   const view = {when: stamp => stamp.slice(11, 16), seconds: () => 180, span: () => "3 min", local: false};
   function draw(el, {list, owners}) { el.innerHTML = `<div class="band mine"><div class="card minecard open">${html(pr(list, owners), view.when, "", view)}</div></div>`; }
-  return Object.assign(part("teamcomments", {draw, frame: "fromreviewers-frame", states: {
+  return Object.assign(part("teamcomments", {kind: "card", note: "A teammate's comments on your PR.", draw, frame: "fromreviewers-frame", states: {
     "one open comment": {list: [thread()]},
     "told to your session, on it": {list: [thread()], owners: {c1: {kind: "on it", who: "API-12", since: at("15", "10")}}},
     "answered by you, outdated": {list: [thread({outdated: true, answered: true, replied: true, comments: [thread().comments[0], said(2, "me", "Moved it inside, see 4a1b2c3.", "15", true)]})]},

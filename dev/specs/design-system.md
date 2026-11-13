@@ -24,23 +24,23 @@ Parts
 
 - "The dashboard is built from components": one part, one folder.
 - "CSS: plain modern CSS, no Sass": how the CSS is written.
-- "A component gallery": where each part is shown.
-- "Every close mark is one SVG X": the close mark.
+- "A component gallery": where each part is shown in each state. It is the parts catalogue at `/gallery`.
+- "Every close mark is one SVG X": the close mark. See `/gallery?only=button-close`.
 - "A tooltip sits at the end of the page": the hover text.
 
 Cards and rows
 
 - "Cards are calm": each thing once on a card.
 - "A PR card's controls are in one bar": a card's controls.
-- "Others' PRs are two-line rows like GitHub's": a teammate's PR row.
+- "Others' PRs are two-line rows like GitHub's": a teammate's PR row. See `/gallery?only=rowstate`.
 - "Each PR band folds at its heading": a band's fold.
 - "Every row of a list is shown": no hidden rows.
-- "A folded row lights up a little under the mouse": a row's hover.
+- "A folded row lights up a little under the mouse": a row's hover. See `/gallery?only=rowstate`.
 
 Folds
 
-- "One caret for every fold": the fold's mark.
-- "A fold's content starts after its chevron": a fold's indent.
+- "One caret for every fold": the fold's mark. See `/gallery?only=rowstate`.
+- "A fold's content starts after its chevron": a fold's indent. See `/gallery?only=draftfold`.
 - "A band has no line under its chevron": a band's edge.
 
 State
@@ -76,6 +76,7 @@ Their source is "The app's look has one page of rules".
 - **What opens.** A card that waits for you opens by itself, a stopped PR's card too, and a fold you press holds.
 - **A button's look follows its weight**, on every screen. A view has one main action, and it is a filled box.
   Lesser actions are plain blue words. Danger is red. A dialog's foot uses boxes, the main one at the right.
+  See `/gallery?only=button-main`, `button-word`, `button-red` and `button-small`.
   My tickets keeps Start as its green box. Its lesser row buttons become blue words in a follow-up item of their
   own, `mytickets-row-words`.
 - **Who rules which area.** GitHub Primer's rules for PR rows and cards. Jira for a ticket's status colours.

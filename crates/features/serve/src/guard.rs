@@ -14,7 +14,7 @@ const LOCAL_HOSTS: [&str; 2] = ["127.0.0.1", "localhost"];
 /// what Settings changes on this computer outside config.json (Uninstall, Jira's login and test, Claude Code's switches,
 /// rules and instructions, a skill's file shown). A Settings save of a risky key is in rust-settings (it checks `RISKY`
 /// there).
-const LOCAL_ONLY: [&str; 17] = [
+const LOCAL_ONLY: [&str; 18] = [
     "/setup",
     "/setup/",
     "/api/setup/",
@@ -23,6 +23,7 @@ const LOCAL_ONLY: [&str; 17] = [
     "/api/config/rollback",
     "/api/config/undo",
     "/gallery",
+    "/gallery/",
     "/api/quit",
     "/api/merged/branch",
     "/settings/uninstall",

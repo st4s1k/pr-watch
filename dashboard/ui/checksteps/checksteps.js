@@ -90,9 +90,10 @@ const checkSteps = (() => {
       line("Auto-merge: reports #110 not merged: not mergeable", true), line("Auto-push: nothing new")]),
     step("jira", "Read Jira", "done", 6, "7 tickets")];
   const over = {startedAt: "2026-10-20T14:58:02Z", endedAt: "2026-10-20T14:58:40Z", prs};
-  const state = (more, w = {interval: 300, lastEnd: "2026-10-20T14:58:40Z"}, opened = []) => ({steps: Object.assign({}, over, more), watcher: w, opened, onOpen: () => {}, onNow: () => {}});
+  const WATCHER = {interval: 300, lastEnd: "2026-10-20T14:58:40Z"};
+  const state = (more, w = WATCHER, opened = []) => ({steps: Object.assign({}, over, more), watcher: w, opened, onOpen: () => {}, onNow: () => {}});
   const failed = [Object.assign({}, done[0], {repos: repos.map(r => r.name === "auth" ? repo("auth", 1, 2, [], {error: "HTTP 502"}) : r)}), ...done.slice(1)];
-  return Object.assign(part("checkSteps", {draw: (target, props) => render(html`<${Panel} ...${props}/>`, target), frame: "checksteps-frame", states: {
+  return Object.assign(part("checkSteps", {kind: "dialog", note: "The check's steps, opened from the header.", draw: (target, props) => render(html`<${Panel} ...${props}/>`, target), frame: "checksteps-frame", states: {
     "running": state({endedAt: null, steps: [done[0], step("cards", "Write the cards", "running", 0), step("act", "Act on each PR", "waiting", 0), step("jira", "Read Jira", "waiting", 0)],
       last: {startedAt: "2026-10-20T14:50:00Z", endedAt: "2026-10-20T14:50:38Z"}}, {interval: 300, checking: true}),
     "done": state({steps: done}),

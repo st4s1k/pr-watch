@@ -83,21 +83,21 @@ const nextRound = (() => {
     if (did) delete did[key];
   }
 
-  function place(key) {                                 // {n, total, then}: where a card is in the round, or would be
+  function place(key) {                                 // {n, total, after}: where a card is in the round, or would be
     const order = round ? round.order : orderOf(drawn.fresh, key), at = order.findIndex(o => o.key === key);
     const later = order.slice(at + 1).find(o => o.band !== order[at].band);
-    return {n: at + 1, total: order.length, then: later ? BANDS[later.band] : ""};
+    return {n: at + 1, total: order.length, after: later ? BANDS[later.band] : ""};
   }
   function shows(key) {                                 // the round's card; before a round, the first and the one opened
     if (round) return current().key === key;
     if (drawn.fresh.size < 2) return false;             // a lone PR, or a lone new one beside seen ones, has no round to walk
     return key === offered || key === drawn.fresh.keys().next().value;
   }
-  function roundParts(key, url, {n, total, then}, parts) {   // the card bar's parts (ui/cardbar/) on the round's card
+  function roundParts(key, url, {n, total, after}, parts) {   // the card bar's parts (ui/cardbar/) on the round's card
     return Object.assign({}, parts, {main: (parts.main || "")
       + `<button class="linkbtn" data-roundskip="${esc(key)}" title="The next PR; this one stays as it is">Skip</button>`
       + `<a class="linkbtn roundgh" href="${esc(url)}" target="_blank" rel="noopener">Open on GitHub ${EXT_ICON}</a>`,
-      round: `<span class="roundhint"><b>${n} of ${total}</b>${then ? ` · then ${esc(then)}` : ""}</span>`
+      round: `<span class="roundhint"><b>${n} of ${total}</b>${after ? ` · then ${esc(after)}` : ""}</span>`
         + `<button class="roundnext" data-roundnext="${esc(key)}" title="The next PR: Ready for your approval first, then Your turn, oldest first">Next ›</button>`});
   }
   function bar(pr, parts) {                             // a card's bar parts, with the round's on its card
@@ -169,7 +169,7 @@ const nextRound = (() => {
   const approve = () => approveButton.html({repo: "web", number: 80, head: "5c1d0e2", turn: "ready"}, new Set());   // the tour's and the gallery's
   function sample(card) {                               // the tour's example: a Ready card as the round's second of five
     const bar = card.querySelector(".cardbar"), box = document.createElement("div");
-    box.innerHTML = cardBar.html("", roundParts("", "#", {n: 2, total: 5, then: BANDS.me}, {main: approve()}));
+    box.innerHTML = cardBar.html("", roundParts("", "#", {n: 2, total: 5, after: BANDS.me}, {main: approve()}));
     if (bar) bar.replaceWith(box.firstElementChild); else card.append(box.firstElementChild);
     card.classList.add("onround");
     return card;
@@ -178,9 +178,9 @@ const nextRound = (() => {
     el.innerHTML = key ? tagHtml(key) : facts ? endHtml(facts) : cardBar.html("", roundParts("web#80", "#", at, {main: main()}));
   }
 
-  return Object.assign(part("nextround", {draw, frame: "panel", states: {
-    "a Ready card, 2 of 5": {place: {n: 2, total: 5, then: BANDS.me}, main: approve},
-    "a Your turn card, the last": {place: {n: 5, total: 5, then: ""}, main: () => '<button class="linkbtn revnow">Review now</button>'},
+  return Object.assign(part("nextround", {kind: "bar", note: "Next: one PR at a time.", draw, frame: "panel", states: {
+    "a Ready card, 2 of 5": {place: {n: 2, total: 5, after: BANDS.me}, main: approve},
+    "a Your turn card, the last": {place: {n: 5, total: 5, after: ""}, main: () => '<button class="linkbtn revnow">Review now</button>'},
     "the New button": {tag: "web#80"},
     "the end": {end: {total: 5, approved: 2, reviewed: 1, skipped: 2, staying: 2, stay: [BANDS.me]}},
     "the end, nothing waits": {end: {empty: true, total: 5, approved: 3, reviewed: 2, skipped: 0, staying: 0, stay: []}},

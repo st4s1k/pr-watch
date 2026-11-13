@@ -727,7 +727,6 @@ const KEPT: &[(&str, &str, usize)] = &[
     ("spacing", "crates/features/pages/templates/pieces.css", 16),
     ("spacing", "crates/features/pages/templates/setup.css", 44),
     ("spacing", "dashboard/common.css", 34),
-    ("spacing", "dashboard/gallery.html", 4),
     ("spacing", "dashboard/index.html", 146),
     ("spacing", "dashboard/ui/answerbox/answerbox.css", 5),
     ("spacing", "dashboard/ui/askrow/askrow.css", 1),
@@ -2573,3 +2572,367 @@ mod controls_own {
         server.stop();
     }
 }
+
+mod gallery {
+    //! The parts catalogue (`/gallery`, dashboard/gallery.html): every part of `dashboard/ui/` and every template part is
+    //! in it with its kind, and a control has its five states or a reason. The tests read the files and the served page (the
+    //! render test and the box test, which need a browser, are a page test for the tests lane: not in a tools commit).
+    use crate::common;
+
+    use std::collections::BTreeMap;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    use common::server::Server;
+    use common::PRW;
+    use regex::Regex;
+    use serde_json::json;
+    use testkit::Sandbox;
+
+    /// The folders of `dashboard/ui/` that draw no part of their own, the number at the build. The list only shrinks.
+    const NO_STATES_MAX: usize = 86;
+    /// The kinds that are controls: they give the five states, or a reason for each they lack.
+    const CONTROL_KINDS: [&str; 4] = ["button", "row", "menu", "fold"];
+    const STATES: [&str; 5] = ["normal", "hover", "disabled", "busy", "error"];
+    /// Every kind a part may name.
+    const KINDS: [&str; 8] = [
+        "button", "row", "card", "bar", "dialog", "menu", "fold", "other",
+    ];
+
+    fn root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    /// The index just after the end of the code (strings, template literals and comments skipped) that starts at `i`,
+    /// which ends at the first `)`, `}` or `]` that nothing inside it opened.
+    fn code_end(b: &[u8], mut i: usize) -> usize {
+        let mut open = 0usize;
+        while i < b.len() {
+            match b[i] {
+                b'(' | b'{' | b'[' => open += 1,
+                b')' | b'}' | b']' => {
+                    if open == 0 {
+                        return i;
+                    }
+                    open -= 1;
+                }
+                quote @ (b'"' | b'\'') => {
+                    i += 1;
+                    while i < b.len() && b[i] != quote {
+                        i += if b[i] == b'\\' { 2 } else { 1 };
+                    }
+                }
+                b'`' => {
+                    i += 1;
+                    while i < b.len() && b[i] != b'`' {
+                        if b[i] == b'\\' {
+                            i += 1;
+                        } else if b[i] == b'$' && b.get(i + 1) == Some(&b'{') {
+                            i = code_end(b, i + 2);
+                        }
+                        i += 1;
+                    }
+                }
+                b'/' if b.get(i + 1) == Some(&b'/') => {
+                    while i < b.len() && b[i] != b'\n' {
+                        i += 1;
+                    }
+                }
+                b'/' if b.get(i + 1) == Some(&b'*') => {
+                    i += 2;
+                    while i + 1 < b.len() && !(b[i] == b'*' && b[i + 1] == b'/') {
+                        i += 1;
+                    }
+                    i += 1;
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+        b.len()
+    }
+
+    /// Each `part("name", …)` of `text` (a call, not `x.part(`): the name and the call's whole text.
+    fn part_calls(text: &str) -> Vec<(String, String)> {
+        let found = Regex::new(r#"(?:^|[^.\w])part\("([\w-]+)""#).unwrap();
+        found
+            .captures_iter(text)
+            .map(|caught| {
+                let whole = caught.get(0).unwrap();
+                let open = whole.start() + whole.as_str().find("part(").unwrap() + "part(".len();
+                let end = code_end(text.as_bytes(), open);
+                (caught[1].to_string(), text[open..end].to_string())
+            })
+            .collect()
+    }
+
+    /// The kind of a part: the first key of its settings (a fixture's own `kind:` is no part's kind).
+    fn kind_of(call: &str) -> Option<String> {
+        let kind = Regex::new(r#"^\s*"[\w-]+",\s*\{\s*kind:\s*"(\w+)""#).unwrap();
+        kind.captures(call).map(|caught| caught[1].to_string())
+    }
+
+    /// The js files of `dashboard/ui/`, by folder.
+    fn ui_files() -> BTreeMap<String, Vec<(String, String)>> {
+        let mut folders = BTreeMap::new();
+        for folder in fs::read_dir(root().join("dashboard/ui")).unwrap().flatten() {
+            if !folder.path().is_dir() {
+                continue;
+            }
+            let mut files = Vec::new();
+            for file in fs::read_dir(folder.path()).unwrap().flatten() {
+                let path = file.path();
+                if path.extension().is_some_and(|ext| ext == "js") {
+                    files.push((
+                        path.file_name().unwrap().to_string_lossy().into_owned(),
+                        fs::read_to_string(&path).unwrap(),
+                    ));
+                }
+            }
+            folders.insert(folder.file_name().to_string_lossy().into_owned(), files);
+        }
+        folders
+    }
+
+    fn no_states() -> BTreeMap<String, String> {
+        let file = root().join("crates/prw/tests/testsuite/gallery_no_states.json");
+        serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn every_part_folder_gives_states_or_a_reason() {
+        let listed = no_states();
+        assert!(
+            listed.len() <= NO_STATES_MAX,
+            "gallery_no_states.json has {} folders; it only shrinks ({NO_STATES_MAX})",
+            listed.len()
+        );
+        let mut wrong = Vec::new();
+        for (folder, files) in ui_files() {
+            let with_states = files.iter().any(|(_, text)| {
+                part_calls(text)
+                    .iter()
+                    .any(|(_, call)| call.contains("states"))
+                    || (text.contains("parts.") && text.contains(".states ="))
+            });
+            let has_part = files.iter().any(|(_, text)| !part_calls(text).is_empty());
+            match (listed.get(&folder), with_states, has_part) {
+                (None, true, _) | (Some(_), false, false) => {}
+                (None, false, _) => wrong.push(format!("{folder}: no states and not on the list")),
+                (Some(_), _, true) => {
+                    wrong.push(format!("{folder}: has a part, take it off the list"))
+                }
+                (Some(_), true, false) => {
+                    wrong.push(format!("{folder}: gives states, take it off the list"))
+                }
+            }
+        }
+        for folder in listed.keys() {
+            if !root().join("dashboard/ui").join(folder).is_dir() {
+                wrong.push(format!("{folder}: on the list, but not a folder"));
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    #[test]
+    fn a_part_whose_css_has_a_hover_rule_draws_its_hover() {
+        let mut wrong = Vec::new();
+        for (folder, files) in ui_files() {
+            let css: String = fs::read_dir(root().join("dashboard/ui").join(&folder))
+                .unwrap()
+                .flatten()
+                .filter(|file| file.path().extension().is_some_and(|ext| ext == "css"))
+                .map(|file| fs::read_to_string(file.path()).unwrap())
+                .collect();
+            if !css.contains(":hover") {
+                continue;
+            }
+            for (_, text) in files {
+                for (name, call) in part_calls(&text) {
+                    if call.contains("hover: \"None.") {
+                        wrong.push(format!("{name}: its css has a :hover rule, so it has a hover to draw (the .hovered class beside it)"));
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    #[test]
+    fn a_tour_draws_only_the_states_the_parts_have() {
+        let all: String = ui_files()
+            .into_values()
+            .flatten()
+            .map(|(_, text)| text)
+            .collect::<Vec<_>>()
+            .join("\n");
+        // a state is read as `.states["a b"]` or `.states.normal`, and kept as a key: `"a b": ` or `normal: `
+        let used = Regex::new(r#"\.states(?:\["([^"]+)"\]|\.(\w+))"#).unwrap();
+        let mut wrong = Vec::new();
+        for (folder, files) in ui_files() {
+            for (file, text) in files {
+                for caught in used.captures_iter(&text) {
+                    let state = caught.get(1).or_else(|| caught.get(2)).unwrap().as_str();
+                    let key = Regex::new(&format!(r#"(?:"{0}"|\b{0}):\s"#, regex::escape(state))).unwrap();
+                    if !key.is_match(&all) {
+                        wrong.push(format!("{folder}/{file}: reads the state \"{state}\", which no part has"));
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    #[test]
+    fn every_control_gives_the_five_states_or_a_reason() {
+        let mut wrong = Vec::new();
+        let mut count = 0;
+        for (folder, files) in ui_files() {
+            for (file, text) in files {
+                for (name, call) in part_calls(&text) {
+                    count += 1;
+                    let Some(kind) = kind_of(&call) else {
+                        wrong.push(format!("{folder}/{file}: {name} names no kind"));
+                        continue;
+                    };
+                    if !KINDS.contains(&kind.as_str()) {
+                        wrong.push(format!("{name}: {kind} is no kind"));
+                    }
+                    if !(CONTROL_KINDS.contains(&kind.as_str()) || call.contains("control: true")) {
+                        continue;
+                    }
+                    for state in STATES {
+                        if !call.contains(&format!("{state}: {{"))
+                            && !call.contains(&format!("{state}: \"None."))
+                        {
+                            wrong.push(format!("{name}: no {state} state and no reason"));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(count > 50, "{count} parts found: the reader is lost");
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    /// The templates that draw no part of the page's own: the page's frame, Settings, the tools of Settings, the first
+    /// run and a session's screen. Each is a whole screen or a piece of one, not a part of the app's cards.
+    fn needs_no_part(template: &str) -> bool {
+        let name = template.trim_end_matches(".html");
+        [
+            "base",
+            "claude_how",
+            "effective_table",
+            "fold_summary",
+            "phone_box",
+            "presets_editor",
+            "result",
+            "undo_dialog",
+            "yours_editor",
+            "session_screen",
+        ]
+        .contains(&name)
+            || name.starts_with("settings")
+            || name.starts_with("tool_")
+            || name.starts_with("setup")
+    }
+
+    #[test]
+    fn every_page_template_is_in_the_catalogue() {
+        let drawn: Vec<&str> = prw_pages::gallery::PARTS
+            .iter()
+            .map(|(name, _)| *name)
+            .collect();
+        let mut wrong = Vec::new();
+        for entry in fs::read_dir(root().join("crates/features/pages/templates"))
+            .unwrap()
+            .flatten()
+        {
+            let file = entry.file_name().to_string_lossy().into_owned();
+            let Some(name) = file.strip_suffix(".html") else {
+                continue;
+            };
+            if !drawn.contains(&name) && !needs_no_part(&file) {
+                wrong.push(format!(
+                    "{file}: not in the catalogue (crates/features/pages/gallery/)"
+                ));
+            }
+        }
+        for name in &drawn {
+            if !root()
+                .join("crates/features/pages/templates")
+                .join(format!("{name}.html"))
+                .is_file()
+            {
+                wrong.push(format!("{name}: in the catalogue, but no template"));
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    #[test]
+    fn the_served_gallery_names_each_part_and_its_kind() {
+        let s = Sandbox::new(PRW);
+        s.config(r#"{"title": "Test"}"#);
+        let server = Server::start(&s, &[]);
+        let page = server.page("/gallery");
+        assert_eq!(page.code, 200);
+        assert!(!page.body.contains("/*{{"), "a mark is left in the page");
+        let served: BTreeMap<String, String> = part_calls(&page.body).into_iter().collect();
+        let mut named = Vec::new();
+        for (_, files) in ui_files() {
+            for (_, text) in files {
+                named.extend(part_calls(&text).into_iter().map(|(name, _)| name));
+            }
+        }
+        assert!(named.len() > 50);
+        for name in &named {
+            let call = served
+                .get(name)
+                .unwrap_or_else(|| panic!("{name} is not in the served gallery"));
+            assert!(kind_of(call).is_some(), "{name} names no kind");
+        }
+        assert!(
+            page.body.contains(r#""name":"my_prs""#) && page.body.contains(r#""kind":"card""#),
+            "the template part my_prs and its kind"
+        );
+        assert!(
+            page.body.contains(r#"class=\"band mine\""#),
+            "its template drawn, as the page's script holds it"
+        );
+
+        let none =
+            json!({"band": {"count": 0, "counts": [], "cards": [], "writes": false, "stale": []}})
+                .to_string();
+        let drawn = server.form("/gallery/part", &[("name", "my_prs"), ("fixture", &none)]);
+        assert_eq!(drawn.code, 200, "{}", drawn.body);
+        assert!(
+            drawn.body.contains(r#"class="band mine""#),
+            "{}",
+            drawn.body
+        );
+        assert_eq!(
+            server
+                .form("/gallery/part", &[("name", "nothing"), ("fixture", &none)])
+                .code,
+            404
+        );
+        assert_eq!(
+            server
+                .form("/gallery/part", &[("name", "my_prs"), ("fixture", "{")])
+                .code,
+            400
+        );
+    }
+
+    /// A template part is drawn through `Pages::render`, which adds the page's own names (`token`, `theme`, `docs`): a
+    /// template that reads one of them draws in every cell, not as an error.
+    #[test]
+    fn a_template_part_is_drawn_with_the_pages_own_names() {
+        let code = fs::read_to_string(root().join("crates/features/pages/src/gallery.rs")).unwrap();
+        assert!(!code.contains("templates.render("), "gallery.rs draws with Templates::render: use Pages::render");
+        assert!(code.contains("pages.render("), "gallery.rs draws no part through Pages::render");
+    }
+}
+

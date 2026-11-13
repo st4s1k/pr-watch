@@ -13,7 +13,7 @@ const ticketStage = (() => {
   const draw = (el, {s}) => render(line(s), el);
 
   const stage = (text, reminded = "") => ({state: "x", word: text.split(" · ")[0], text, reminded});
-  return Object.assign(part("ticketstage", {draw, frame: "ticketstage-frame", states: {
+  return Object.assign(part("ticketstage", {kind: "other", note: "A My tickets row's grey stage line.", draw, frame: "ticketstage-frame", states: {
     "building": {s: stage("Building · working")},
     "waits for a subtask": {s: stage("Waits for a subtask · waits for API-2")},
     "plan ready, reminded": {s: stage("Plan ready · yours", "reminded 17:05")},

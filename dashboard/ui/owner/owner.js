@@ -101,7 +101,7 @@ const ownerUi = (() => {
   const stuck = {kind: "stuck", who: "API-12-web-199-fix", since: ago(22), nudged: ago(12)};
   const refused = {kind: "not mine", who: "API-7-web-mine", at: ago(40), why: "#199 is API-12's PR"};
   const prompted = {kind: "approval", who: "API-12-web-199-fix", since: ago(30)};
-  return Object.assign(part("owner", {frame: "panel", draw: (el, {pr, ids}) => { el.innerHTML = shown(pr, ids); }, states: {
+  return Object.assign(part("owner", {kind: "other", note: "Who is on each open item of a card.", frame: "panel", draw: (el, {pr, ids}) => { el.innerHTML = shown(pr, ids); }, states: {
     "sent, then on it": {pr: card({f5: {kind: "sent", who: "API-12-web-199-fix", at: ago(3)}, f6: {kind: "on it", who: "API-12-web-199-fix", since: ago(3)}}),
       ids: ["f5", "f6"]},
     "stuck: its window, and where to switch": {pr: card({f5: Object.assign({}, stuck, {acts: "stuck", ids: ["f5", "f6"]}), f6: stuck}, {state: "started"}),

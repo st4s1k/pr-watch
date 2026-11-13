@@ -78,8 +78,10 @@ const pickMenu = (() => {
 
   const rules = {check: {least: 30, off: true, rule: "at least 30 seconds, or Manual"}, after: {least: 60, off: true, rule: "at least 1 min, or Manual"}};
   const on = {on: true, from: "08:00", to: "19:00"};
-  return Object.assign(part("pickmenu", {draw, frame: "panel pm-frame", states: {
-    "hours on": slice(on, true, 60, 3600, rules),
+  return Object.assign(part("pickmenu", {kind: "menu", note: "The header's working-hours menu.",
+    lacks: {hover: "None. Not checked.", disabled: "None. Not checked.", busy: "None. Not checked.", error: "None. Not checked."},
+    draw, frame: "panel pm-frame", states: {
+    normal: {...slice(on, true, 60, 3600, rules)},
     "hours off": slice({on: false, from: "08:00", to: "19:00"}, false, 300, 3600, rules),
     "a duration in force": slice(on, true, 7200, 0, rules),
   }}), {slice, mount});

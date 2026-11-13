@@ -36,7 +36,7 @@ const mineStrip = (() => {
     doing: "", doingClock: "", doingSince: ""});
   const waits = [step("Push", "wait", "after the fixes"), step("Merge", "wait", "an approval")];
   const pr = mineSteps => ({pr: {repo: "api", number: 195, mineSteps}, view});
-  return Object.assign(part("minestrip", {draw: (el, {pr, view}) => { el.innerHTML = html(pr, view); }, frame: "panel minestrip-frame", states: {
+  return Object.assign(part("minestrip", {kind: "bar", note: "Where a PR stands: Review, Fix, Push, Merge.", draw: (el, {pr, view}) => { el.innerHTML = html(pr, view); }, frame: "panel minestrip-frame", states: {
     "a fix stuck": pr([step("Review", "done", "17:23 \u00b7 4 found"), step("Fix", "stuck", "0 of 4 \u00b7 stuck"), ...waits]),
     "a review running": pr([step("Review", "run", "since 17:19"), step("Fix", "wait", "after the review"), ...waits]),
     "fixes staged, Auto-push on": pr([step("Review", "done", "17:23 \u00b7 2 found"), step("Fix", "done", "2 settled"),

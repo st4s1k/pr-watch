@@ -135,7 +135,7 @@ const questionsUi = (() => {
     role: "Architect", at: ago(60), blocks: "", parts: Object.assign({}, parts, {title: "The ticket says 30 s timeout; ADR-008 says 10 s. Which one?"}),
     copies, answer: null, read: null};
   const answered = Object.assign({}, blocks, {answer: {text: "(a). ADR-019 is about returns.", link: "https://example.org/thread/1", at: ago(5)}});
-  return Object.assign(part("questions", {draw, frame: "questions-frame", states: {
+  return Object.assign(part("questions", {kind: "card", note: "Questions for others.", draw, frame: "questions-frame", states: {
     "blocks, open": {questions: [blocks, built], open: ["API-191/q1"]},
     "built as the ticket says": {questions: [built], open: ["API-204/q1"]},
     "answered, sent to the session": {questions: [answered, built], open: ["API-191/q1"]},

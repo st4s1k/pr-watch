@@ -20,8 +20,10 @@ const bellUi = (() => {
     store.subscribe("bell", ({on}) => draw(el, {on, onToggle}));
   }
 
-  return Object.assign(part("bell", {draw, frame: "hright", states: {
-    "on": {on: true},
+  return Object.assign(part("bell", {kind: "button", note: "The header's Notifications bell.",
+    lacks: {hover: "None. Not checked.", disabled: "None. Not checked.", busy: "None. Not checked.", error: "None. Not checked."},
+    draw, frame: "hright", states: {
+    normal: {on: true},
     "off": {on: false},
   }}), {mount});
 })();

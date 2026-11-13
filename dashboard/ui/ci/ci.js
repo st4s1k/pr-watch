@@ -78,7 +78,7 @@ const ciUi = (() => {
     shown.pr.thread = {threads: {[ownerUi.checkId({name})]: [one]}};
     return shown;
   };
-  return Object.assign(part("ci", {draw, frame: "panel ci-frame", states: {
+  return Object.assign(part("ci", {kind: "card", note: "A card's failing checks.", draw, frame: "panel ci-frame", states: {
     "a required check": of(check("test", true)),
     "only one not required": of(check("PR Size Labeler", false)),
     "both, a long name, no link": of(check("integration-tests-against-the-staging-database-with-seed-data", true, {url: null, run: null}),

@@ -8,6 +8,7 @@ mod custom;
 mod docspage;
 mod error;
 mod form;
+pub mod gallery;
 mod interval;
 mod jiralogin;
 mod jirastatuses;
@@ -42,6 +43,7 @@ mod yours;
 
 pub use cards::Cards;
 pub use error::{Error, Handed};
+pub use look::Pages;
 pub use routes::{router, LIVE_STREAM};
 pub use setup::{FirstCheck, PhoneState, PhoneSwitch, Setup, Status, Uninstall};
 pub use templates::{Source, Templates};

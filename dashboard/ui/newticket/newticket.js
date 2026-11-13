@@ -40,7 +40,7 @@ const newTicket = (() => {
   ];
   const panel = (preview = {}) => ({panel: {chatProps: {data: {chat, messages: thread, live: null, noAnswer: false}, poll: 0,
     read: async () => ({ok: false})}, preview: {poll: 0, ...preview}}});
-  return Object.assign(part("newticket", {draw, frame: "newticket-frame", states: {
+  return Object.assign(part("newticket", {kind: "dialog", note: "A chat that drafts a Jira ticket.", draw, frame: "newticket-frame", states: {
     "closed": {on: false},
     "open, with a draft": panel(),
     "the preview": panel({first: draftPreview.samples.create}),

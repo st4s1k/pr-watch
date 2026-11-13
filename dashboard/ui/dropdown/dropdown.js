@@ -89,11 +89,17 @@ const dropdown = (() => {
     + `<p class="errbar">Severity ${box(pairs([["", "All"], ["error", "Error"]]), "", 'aria-label="A filter"')}</p>`
     + `<p class="finding"><span class="fside">${box(MARKS, "fixed", 'aria-label="A mark"', "mark")}</span></p>`
     + `<p>${opening("plain", "")}${picker(SESSIONS)} data-dd-menu aria-label="A menu">API-12</button> is on it</p>`;   // a menu: a session's name (ui/telling/)
-  const draw = (el, {shown, at, now = null, said = "", boxes = false}) => boxes ? el.innerHTML = BOXES
-    : render(html`<${DropList} id=${"ddState"} label="A choice" shown=${shown} at=${at} now=${now} said=${said} onPick=${() => {}}
+  const draw = (el, {shown, at, now = null, said = "", boxes = false, hover = false}) => {
+    if (!boxes) return render(html`<${DropList} id=${"ddState"} label="A choice" shown=${shown} at=${at} now=${now} said=${said} onPick=${() => {}}
       onHover=${() => {}}/>`, el);
-  return Object.assign(part("dropdown", {draw, frame: "dd-frame", states: {
-    "a word's choices, the one in force lit": {shown: LEVELS, at: 2, now: LEVELS[2]},
+    el.innerHTML = BOXES;
+    if (hover) showHover(el, ".ddbox");
+  };
+  return Object.assign(part("dropdown", {kind: "menu", note: "A list to pick a word in, a box and a menu.",
+    lacks: {disabled: "None. Not checked.", busy: "None. Not checked.", error: "None. Not checked."},
+    draw, frame: "dd-frame", states: {
+    normal: {shown: LEVELS, at: 2, now: LEVELS[2]},
+    hover: {boxes: true, hover: true},   // the box with the pointer on it: its first
     "typed: the list narrows": {shown: narrow(LOGINS, "park"), at: 0, said: "park"},
     "more than 10: it scrolls": {shown: LOGINS, at: -1},
     "no match": {shown: [], at: -1, said: "xyz"},

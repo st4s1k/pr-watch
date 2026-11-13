@@ -4,12 +4,12 @@
 // betas: the versions that are pre-releases (the status's update.betas), each named "v1.79.0 beta" (named()).
 const whatsNew = (() => {
   const {html, render, useState, useRef, useEffect} = htmPreact;
-  const TAG = /^\*\*(Added|Changed|Fixed|Removed|Security)\*\*\s*(.*)$/i;
+  const TAG = /^\*\*(Added|Changed|Fixed|Removed|Security)\*\*(.*)$/i;
   const inline = text => text.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map(bit => /^`.+`$/.test(bit) ? html`<code>${bit.slice(1, -1)}</code>`
     : /^\*\*.+\*\*$/.test(bit) ? html`<strong>${bit.slice(2, -2)}</strong>` : bit);   // tiny markdown: `code`, **bold**
   const bullets = lines => lines.length ? html`<ul>${lines.map(line => {
     const bullet = line.replace(/^\s*[-*]\s+/, ""), tag = bullet.match(TAG);
-    return tag ? html`<li><span class=${"tag " + tag[1].toLowerCase()}>${tag[1]}</span><span class="text">${inline(tag[2])}</span></li>`
+    return tag ? html`<li><span class=${"tag " + tag[1].toLowerCase()}>${tag[1]}</span><span class="text">${inline(tag[2].trimStart())}</span></li>`
       : html`<li><span class="text">${inline(bullet)}</span></li>`;
   })}</ul>` : null;
   const named = (version, betas) => (betas || []).includes(version) ? `${version} beta` : version;
@@ -52,7 +52,7 @@ const whatsNew = (() => {
   const two = [note("v1.64.0", ["- **Added** Rebase now, after a question."]), note("v1.63.0", ["- **Changed** `bin/`: **job files**.",
     "- **Fixed** A long line that wraps over the width of the dialog and goes on.",
     "- **Fixed** A test name breaks inside the note: `test_a_features_file_runs_its_own_tests_its_old_module_those_that_import_it`."])];
-  return Object.assign(part("whatsnew", {draw, frame: "panel wn-frame", states: {
+  return Object.assign(part("whatsnew", {kind: "dialog", note: "Release notes.", draw, frame: "panel wn-frame", states: {
     "since the last one seen": {entries: two, more: true},
     "a beta": {entries: two, more: false, betas: ["v1.64.0"]},
     "a checkout": {entries: [note("Unreleased", ["- **Added** Not released yet."], {version: null, date: null}),

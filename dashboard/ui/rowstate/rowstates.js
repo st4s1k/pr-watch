@@ -4,11 +4,6 @@
 // called: the look is the CSS's. dashboard/pages.py's LATER lists this file apart, so the page itself never carries it.
 (() => {
   const title = "Handle retries in the importer";
-  // the class a state adds to each kind of row: hover on the row, picked on a ticket's, lit and opened on a card's
-  const states = {
-    plain: {}, hover: {top: "hovered", onerow: "hovered", tkrow: "hovered", s2: "hovered", item: "hovered"},
-    picked: {tkrow: "chosen", s2: "chosen"}, lit: {card: "lit", tkrow: "lit"}, opened: {card: "open", tkrow: "open"},
-  };
   const rows = add => [
     `<div class="band mine"><div class="card minecard ${add.card || ""}"><div class="top prow ${add.top || ""}"><button class="caret" aria-label="Open"></button>
       <div class="grow"><span class="fcaret">›</span> ${title}</div></div></div></div>`,
@@ -18,6 +13,12 @@
     `<div class="band tickets"><div class="s2 ${add.s2 || ""}"><a class="tkey">API-13</a><span class="s2t">A subtask</span></div></div>`,
     `<div class="rline"><a class="item ${add.item || ""}"><div><div class="what">The Review queue</div></div></a></div>`,
   ].join("");
-  part("rowstate", {frame: "rowstate-frame", draw: (frame, add) => { frame.innerHTML = rows(add); },
-    states});
+  // the class a state adds to each kind of row: hover on the row, picked on a ticket's, lit and opened on a card's
+  part("rowstate", {kind: "row", note: "Each kind of list row: a My PRs card, a band's row, a ticket, a subtask, a queue line.",
+    lacks: {disabled: "None. Not checked.", busy: "None. Not checked.", error: "None. Not checked."},
+    frame: "rowstate-frame", draw: (frame, add) => { frame.innerHTML = rows(add); },
+    states: {
+      normal: {}, hover: {top: "hovered", onerow: "hovered", tkrow: "hovered", s2: "hovered", item: "hovered"},
+      picked: {tkrow: "chosen", s2: "chosen"}, lit: {card: "lit", tkrow: "lit"}, opened: {card: "open", tkrow: "open"},
+    }});
 })();

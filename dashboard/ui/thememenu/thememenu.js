@@ -37,10 +37,16 @@ const themeMenu = (() => {
     return true;
   }
 
-  const draw = (el, {current, onPick = () => {}}) => render(html`<${ThemeMenu} current=${current} onPick=${onPick}/>`, el);
+  const draw = (el, {current, onPick = () => {}, hover}) => {
+    render(html`<${ThemeMenu} current=${current} onPick=${onPick}/>`, el);
+    if (hover) showHover(el, ".tseg > button:not(.on)");
+  };
 
-  return Object.assign(part("thememenu", {draw, frame: "panel tm-frame", states: {
-    "Plain · Auto": {current: "auto"},
+  return Object.assign(part("thememenu", {kind: "menu", note: "The header's theme menu.",
+    lacks: {disabled: "None. Not checked.", busy: "None. Not checked.", error: "None. Not checked."},
+    draw, frame: "panel tm-frame", states: {
+    normal: {current: "auto"},
+    hover: {current: "auto", hover: true},
     "Spring Night": {current: "springnight"},
     "a dark-only theme": {current: "cosmic"},
   }}), {swatch, keys});

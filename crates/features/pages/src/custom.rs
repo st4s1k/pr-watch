@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 
 use crate::interval;
 use crate::table::{self, Kind};
+use crate::Error;
 
 const KEY: &str = "intervals.custom";
 /// How many custom values a list remembers.
@@ -86,14 +87,18 @@ impl CustomIntervals {
         *list != before
     }
 
-    pub fn save(&self, state_dir: &StateDir) -> Result<(), String> {
+    pub fn save(&self, state_dir: &StateDir) -> Result<(), Error> {
         let all: serde_json::Map<String, Value> = self
             .kept
             .iter()
             .map(|(kind, list)| (kind.clone(), json!(list)))
             .collect();
-        let mut db = store::open(&state_dir.db())?;
-        memory::set(&mut db, KEY, &Value::Object(all).to_string(), clock::now())
-            .map_err(|why| why.line)
+        let mut db = store::open(&state_dir.db()).map_err(Error::CoreSaid)?;
+        Ok(memory::set(
+            &mut db,
+            KEY,
+            &Value::Object(all).to_string(),
+            clock::now(),
+        )?)
     }
 }

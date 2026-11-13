@@ -24,6 +24,7 @@ use crate::cards::Cards;
 use crate::form::Form;
 use crate::look::Pages;
 use crate::tickets::Tickets;
+use crate::{Error, Handed};
 
 const SCRIPT: &str = concat!(
     include_str!("../static/pick.js"),
@@ -54,7 +55,7 @@ pub type FirstCheck = Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Value> + Send>
 
 /// Uninstall, as the Settings button asks it: `true` keeps your settings; answers `{lines, left}` and then the server stops.
 pub type Uninstall =
-    Arc<dyn Fn(bool) -> Pin<Box<dyn Future<Output = Result<Value, String>> + Send>> + Send + Sync>;
+    Arc<dyn Fn(bool) -> Pin<Box<dyn Future<Output = Result<Value, Handed>> + Send>> + Send + Sync>;
 
 /// What Phone shows: `{on, status, url, network, lines [{text, level}], qr}`.
 pub type PhoneState = Arc<dyn Fn() -> Value + Send + Sync>;
@@ -64,7 +65,7 @@ pub type PhoneSwitch =
     Arc<dyn Fn(bool) -> Pin<Box<dyn Future<Output = (u16, Value)> + Send>> + Send + Sync>;
 
 /// The whole status as the page reads it (`/api/status`, without `update`). It reads the db: call it off the async thread.
-pub type Status = Arc<dyn Fn() -> Result<Value, String> + Send + Sync>;
+pub type Status = Arc<dyn Fn() -> Result<Value, Handed> + Send + Sync>;
 
 /// What the first run, Settings and the cards need from the server around them.
 #[derive(Clone)]
@@ -102,7 +103,7 @@ impl Run {
 
     /// Several parts in one answer: htmx swaps the first into its target and the others by their own ids.
     fn joined(&self, names: &[&str], context: &Value) -> Response {
-        let parts: Result<Vec<String>, String> = names
+        let parts: Result<Vec<String>, Error> = names
             .iter()
             .map(|name| self.pages.render(name, context))
             .collect();
@@ -112,7 +113,7 @@ impl Run {
                 parts.concat(),
             )
                 .into_response(),
-            Err(said) => (StatusCode::INTERNAL_SERVER_ERROR, said).into_response(),
+            Err(said) => (StatusCode::INTERNAL_SERVER_ERROR, said.to_string()).into_response(),
         }
     }
 
@@ -213,7 +214,7 @@ impl Run {
             .and_then(|preset| preset["check_interval"].as_u64());
         let mut context = self.summary_context(ticked.len(), interval);
         context["host"] = json!(host);
-        context["login"] = json!(found.login.clone().unwrap_or_default());
+        context["login"] = json!(found.login.as_deref().unwrap_or_default());
         context["change"] = json!(false);
         context["refused"] = Value::Null;
         context["rows"] = json!(rows);
@@ -332,21 +333,21 @@ fn choice(fields: &Form) -> Choice {
 }
 
 struct Looked {
-    login: Result<String, String>,
-    worked: Result<Vec<repos::Worked>, String>,
-    seen: Result<Arc<Vec<Seen>>, String>,
+    login: Result<String, Error>,
+    worked: Result<Vec<repos::Worked>, Error>,
+    seen: Result<Arc<Vec<Seen>>, Error>,
 }
 
 /// The three things screen 2 asks gh, at once.
 fn look(host: &str) -> Looked {
     let now = clock::now();
     std::thread::scope(|scope| {
-        let worked = scope.spawn(|| repos::worked(host, now).map_err(|why| why.to_string()));
-        let seen = scope.spawn(|| repos::seen_kept(host).map_err(|why| why.to_string()));
+        let worked = scope.spawn(|| repos::worked(host, now).map_err(Error::from));
+        let seen = scope.spawn(|| repos::seen_kept(host).map_err(Error::from));
         Looked {
-            login: repos::login(host).map_err(|why| why.to_string()),
-            worked: worked.join().unwrap_or_else(|_| Err("gh stopped".into())),
-            seen: seen.join().unwrap_or_else(|_| Err("gh stopped".into())),
+            login: repos::login(host).map_err(Error::from),
+            worked: worked.join().unwrap_or(Err(Error::GhStopped)),
+            seen: seen.join().unwrap_or(Err(Error::GhStopped)),
         }
     })
 }

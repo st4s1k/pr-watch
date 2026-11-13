@@ -5,8 +5,10 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::Value;
 
+use crate::Handed;
+
 /// What a change of an instruction or the pick answers: done, or why not.
-pub type Done = Result<(), String>;
+pub type Done = Result<(), Handed>;
 
 /// The tickets' words these pages call, each a plain function.
 #[derive(Clone, Copy)]

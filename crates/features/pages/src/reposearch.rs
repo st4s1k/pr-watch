@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 
 use crate::look::Pages;
 use crate::settings::{blocking, SettingsPage};
+use crate::Error;
 
 const SHOWN: usize = 30;
 
@@ -19,10 +20,10 @@ pub fn routes() -> Router<Pages> {
 }
 
 /// The found repos `{repo, private}` with the words in their name, at most `SHOWN`; Err says why gh did not answer.
-async fn find(host: String, words: String) -> Result<(Vec<Value>, usize), String> {
-    let list = blocking(move || repos::seen_kept(&host).map_err(|why| why.to_string()))
+async fn find(host: String, words: String) -> Result<(Vec<Value>, usize), Error> {
+    let list = blocking(move || repos::seen_kept(&host).map_err(Error::from))
         .await
-        .unwrap_or_else(|| Err("gh stopped".into()))?;
+        .unwrap_or(Err(Error::GhStopped))?;
     let words = words.to_lowercase();
     let all: Vec<&repos::Seen> = list
         .iter()
@@ -49,7 +50,7 @@ async fn search(
     let words = query.get("q").map_or("", |q| q.trim()).to_string();
     let (found, more, error) = match find(host, words.clone()).await {
         Ok((found, total)) => (found, total.saturating_sub(SHOWN), String::new()),
-        Err(said) => (Vec::new(), 0, said),
+        Err(said) => (Vec::new(), 0, said.to_string()),
     };
     pages.html(
         "settings_repo_found.html",

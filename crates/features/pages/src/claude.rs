@@ -16,6 +16,7 @@ use prw_install::{howto, skills};
 use prw_settings::permissions;
 use serde_json::{json, Map, Value};
 
+use crate::error::Error;
 use crate::form::Form;
 use crate::look::Pages;
 use crate::sections;
@@ -68,15 +69,18 @@ async fn switch(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respo
         return (StatusCode::BAD_REQUEST, "Which switch?").into_response();
     };
     let (on, dir) = (sent.one("on") == "1", pages.state_dir.clone());
-    let done = blocking(move || extras::set(&dir, extra, on).map_err(|why| why.to_string()))
+    let done = blocking(move || extras::set(&dir, extra, on).map_err(Error::from))
         .await
-        .unwrap_or_else(|| Err("It did not finish.".into()));
+        .unwrap_or(Err(Error::NotDone));
     // what was done goes beside Undo last save; why it was not, in red under the switch itself
     let (note, errors) = match done {
         Ok(lines) => (lines.join(" · "), Map::new()),
         Err(why) => (
             String::new(),
-            Map::from_iter([(format!("tools.{}", sent.one("which")), json!(why))]),
+            Map::from_iter([(
+                format!("tools.{}", sent.one("which")),
+                json!(why.to_string()),
+            )]),
         ),
     };
     let Some(section) = sections::find("claude") else {
@@ -149,14 +153,14 @@ async fn reveal(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respo
     let shown = file.clone();
     let done = blocking(move || {
         howto::file_for(&dir, &name, &file)
-            .map_err(|why| why.to_string())
-            .and_then(|path| open::reveal(&path))
+            .map_err(Error::from)
+            .and_then(|path| open::reveal(&path).map_err(Error::CoreSaid))
     })
     .await
-    .unwrap_or_else(|| Err("It did not finish.".into()));
+    .unwrap_or(Err(Error::NotDone));
     let said = done
         .as_ref()
-        .map_or_else(String::clone, |()| format!("{shown} shown."));
+        .map_or_else(ToString::to_string, |()| format!("{shown} shown."));
     pages.html("result.html", json!({"ok": done.is_ok(), "said": said}))
 }
 

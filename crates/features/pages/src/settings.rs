@@ -25,6 +25,7 @@ use crate::tools::{self, ToolsSection};
 use crate::undoview;
 use crate::values::{canon, set, shown, Doc};
 use crate::view::{self, Ask};
+use crate::Error;
 
 pub fn routes() -> Router<Pages> {
     Router::new()
@@ -170,7 +171,7 @@ async fn section(
         note: "",
     };
     let doc = SettingsPage::new(&pages).doc();
-    let mut shown = SettingsPage::new(&pages).context(doc.as_ref().map_err(String::as_str), &page);
+    let mut shown = SettingsPage::new(&pages).context(doc.as_ref(), &page);
     shown["picked"] = json!(!query.contains_key("list"));
     pages.html("settings.html", shown)
 }
@@ -194,15 +195,17 @@ async fn fold(
         "0" => "closed",
         _ => return (StatusCode::BAD_REQUEST, "open is 1 or 0.").into_response(),
     };
-    let kept = store::open(&pages.state_dir.db()).and_then(|mut db| {
-        memory::set(&mut db, &fold_key(section), value, clock::now()).map_err(|why| why.line)
-    });
+    let kept = store::open(&pages.state_dir.db())
+        .map_err(Error::CoreSaid)
+        .and_then(|mut db| {
+            memory::set(&mut db, &fold_key(section), value, clock::now()).map_err(Error::from)
+        });
     match kept {
         Ok(()) => pages.html(
             "fold_summary.html",
             json!({"section": {"key": section.key}, "open": SettingsPage::new(&pages).section_is_open(section)}),
         ),
-        Err(said) => (StatusCode::INTERNAL_SERVER_ERROR, said).into_response(),
+        Err(said) => (StatusCode::INTERNAL_SERVER_ERROR, said.to_string()).into_response(),
     }
 }
 
@@ -340,7 +343,7 @@ async fn save(
                 &pages,
                 section,
                 &sent,
-                Map::from_iter([("_".to_string(), json!(said))]),
+                Map::from_iter([("_".to_string(), json!(said.to_string()))]),
             );
         }
         note = "Saved.".into();
@@ -458,7 +461,7 @@ impl<'a> SettingsPage<'a> {
     }
 
     /// The document as saved: Err says why config.json does not read.
-    pub(crate) fn doc(&self) -> Result<Doc, String> {
+    pub(crate) fn doc(&self) -> Result<Doc, Error> {
         let raw = file::read_raw(&self.pages.state_dir)?
             .map_or_else(|| json!({}), |raw| file::moved(&raw));
         Ok(Doc {
@@ -476,7 +479,7 @@ impl<'a> SettingsPage<'a> {
         }
     }
 
-    fn context(&self, doc: Result<&Doc, &str>, page: &Page) -> Value {
+    fn context(&self, doc: Result<&Doc, &Error>, page: &Page) -> Value {
         let defaults = defaults::page();
         let section = page.section;
         let shown = doc.map(|doc| {
@@ -526,7 +529,7 @@ impl<'a> SettingsPage<'a> {
             "section": {"key": section.key, "label": section.label, "about": section.about, "doc": section.doc()},
             "sections": nav, "find": page.find, "find_q": encode(page.find),
             "first": first, "advanced": advanced, "open": forced || self.section_is_open(section),
-            "broken": doc.err(), "changed": changed, "undo": can_undo || doc.is_err(), "note": page.note,
+            "broken": doc.err().map(ToString::to_string), "changed": changed, "undo": can_undo || doc.is_err(), "note": page.note,
             "strays": strays, "unanswered": unanswered(page.notes), "rules": fields::page().to_string(), "rule_rows": rule_rows, "grid": grid, "picked": true, "config_path": self.config_path(),
             "sure": doc.map_or(Value::Null, |doc| sure::question(doc, &defaults, page.sent)),
         })
@@ -534,7 +537,7 @@ impl<'a> SettingsPage<'a> {
 
     pub(crate) fn shown(&self, template: &str, page: &Page) -> Response {
         let doc = self.doc();
-        let context = self.context(doc.as_ref().map_err(String::as_str), page);
+        let context = self.context(doc.as_ref(), page);
         self.pages.html(template, context)
     }
 

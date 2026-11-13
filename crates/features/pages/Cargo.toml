@@ -20,6 +20,7 @@ minijinja-autoreload.workspace = true
 minijinja-embed.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
 tower-livereload.workspace = true
 tokio.workspace = true
 
@@ -28,5 +29,4 @@ minijinja.workspace = true
 minijinja-embed.workspace = true
 
 [lib]
-test = false
 doctest = false

@@ -21,7 +21,7 @@ pub fn setup(app: &App) -> Setup {
     let (shared, on_phone) = (app.shared.clone(), app.shared.clone());
     let (state, cards) = (app.shared.clone(), app.shared.clone());
     Setup {
-        status: Arc::new(move || crate::cards::read_state(&cards)),
+        status: Arc::new(move || crate::cards::read_state(&cards).map_err(Into::into)),
         phone_state: Arc::new(move || state.phone.answer(&state)),
         phone_switch: Arc::new(move |on| {
             let shared = on_phone.clone();
@@ -63,16 +63,16 @@ pub fn setup(app: &App) -> Setup {
         tickets: Tickets {
             instructions: prw_tickets::instructions,
             add_instruction: |state_dir, asked| {
-                prw_tickets::add_instruction(state_dir, asked).map_err(String::from)
+                prw_tickets::add_instruction(state_dir, asked).map_err(Into::into)
             },
             edit_instruction: |state_dir, asked| {
-                prw_tickets::edit_instruction(state_dir, asked).map_err(String::from)
+                prw_tickets::edit_instruction(state_dir, asked).map_err(Into::into)
             },
             remove_instruction: |state_dir, asked| {
-                prw_tickets::remove_instruction(state_dir, asked).map_err(String::from)
+                prw_tickets::remove_instruction(state_dir, asked).map_err(Into::into)
             },
             choose_mine: |state_dir, asked| {
-                prw_tickets::choose_mine(state_dir, asked).map_err(String::from)
+                prw_tickets::choose_mine(state_dir, asked).map_err(Into::into)
             },
             jira_moves: prw_tickets::jira_moves,
         },

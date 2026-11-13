@@ -20,6 +20,8 @@ use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
 use prw_sessions::owner;
 
+use crate::Error;
+
 const FAILED_ON_MAIN: &str =
     "[.check_runs[] | select(.conclusion == \"failure\" or .conclusion == \"timed_out\")] | length";
 
@@ -196,10 +198,10 @@ pub fn sessions(ctx: &mut Ctx) -> Result<(), Failure> {
     Ok(())
 }
 
-fn start(ctx: &mut Ctx, key: &str, picture: &Picture) -> Result<String, String> {
-    let pr_key = key.parse::<PrKey>().map_err(|bad| bad.to_string())?;
+fn start(ctx: &mut Ctx, key: &str, picture: &Picture) -> Result<String, Error> {
+    let pr_key = key.parse::<PrKey>()?;
     let (repo, number) = (pr_key.repo(), pr_key.number());
-    let folder = prw_push::checkout::run(ctx, ctx.state_dir, &pr_key).map_err(|why| why.line)?;
+    let folder = prw_push::checkout::run(ctx, ctx.state_dir, &pr_key)?;
     let (number, text) = (number.to_string(), brief(&pr_key));
     let job = Job {
         kind: Kind::Check,
@@ -210,7 +212,7 @@ fn start(ctx: &mut Ctx, key: &str, picture: &Picture) -> Result<String, String> 
         input: &text,
         short: false,
     };
-    match launch::start(ctx.state_dir, &job)? {
+    match launch::start(ctx.state_dir, &job).map_err(Error::Sessions)? {
         Started::Started(id) => Ok(format!("the check session {id} started")),
         Started::Has(id) => Ok(format!("{id} holds it already")),
     }

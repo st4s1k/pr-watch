@@ -19,6 +19,8 @@ use prw_pr::picture::{Picture, Review};
 use prw_pr::pictures::open_keys;
 use serde_json::Value;
 
+use crate::Error;
+
 const ASKED: &str = "asked";
 const AGAIN: &str = "asked-again";
 const TURN: &str = "review-turn";
@@ -79,26 +81,19 @@ fn not_asked(state_dir: &StateDir, key: &str, why: &str) {
 }
 
 /// The login asked to review: true when asked, false when GitHub refused the request, or why not when it gave no answer.
-fn request(repo: &Repo, number: u64, login: &str) -> Result<bool, String> {
-    match Github::find()
-        .map_err(|e| e.to_string())?
-        .pr(repo, number)
-        .request_reviewers(&[login])
-    {
+fn request(repo: &Repo, number: u64, login: &str) -> Result<bool, Error> {
+    match Github::find()?.pr(repo, number).request_reviewers(&[login]) {
         Wrote::Done(_) | Wrote::Already => Ok(true),
-        Wrote::Unsure(why) | Wrote::Unreached(why) => Err(why.to_string()),
+        Wrote::Unsure(why) | Wrote::Unreached(why) => Err(Error::NoAnswer(why.to_string())),
         Wrote::Refused(_) => Ok(false),
     }
 }
 
 /// The people who reviewed the repo's PRs merged since `since`, by login: not you, not a bot, nobody on their own PR.
-fn reviewers(repo: &Repo, since: &str) -> Result<Vec<String>, String> {
+fn reviewers(repo: &Repo, since: &str) -> Result<Vec<String>, Error> {
     let query = format!("query={SEARCH}");
     let filter = format!("q=repo:{} is:pr is:merged merged:>={since}", repo.repo);
-    let out = Github::find()
-        .map_err(|e| e.to_string())?
-        .read(repo, &["api", "graphql", "-f", &query, "-f", &filter])
-        .map_err(|e| e.to_string())?;
+    let out = Github::find()?.read(repo, &["api", "graphql", "-f", &query, "-f", &filter])?;
     let found: Value = serde_json::from_str(&out).unwrap_or_default();
     let mut logins: Vec<String> = found["data"]["search"]["nodes"]
         .as_array()
@@ -170,7 +165,7 @@ fn first(
     let names = match reviewers(repo, &since[..10]) {
         Ok(names) => names,
         Err(why) => {
-            not_asked(ctx.state_dir, key, &why);
+            not_asked(ctx.state_dir, key, &why.to_string());
             return Ok(());
         }
     };
@@ -179,7 +174,7 @@ fn first(
         let asked = match request(repo, number(key), &login) {
             Ok(asked) => asked,
             Err(why) => {
-                not_asked(ctx.state_dir, key, &why);
+                not_asked(ctx.state_dir, key, &why.to_string());
                 return Ok(());
             }
         };
@@ -207,7 +202,7 @@ fn ask_group(
             Ok(true) => asked.push(login),
             Ok(false) => {}
             Err(why) => {
-                not_asked(ctx.state_dir, key, &why);
+                not_asked(ctx.state_dir, key, &why.to_string());
                 return Ok(());
             }
         }

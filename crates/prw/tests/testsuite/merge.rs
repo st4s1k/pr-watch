@@ -1018,3 +1018,18 @@ mod merged_list {
         assert_eq!(one["refused"], Value::Null);
     }
 }
+
+mod merge_error_words {
+    #[test]
+    fn the_merge_errors_keep_their_words() {
+        use prw_core::wire::refused;
+        use prw_merge::Error;
+        assert_eq!(Error::NoAnswer("no answer".into()).to_string(), "no answer");
+        assert_eq!(Error::Sessions("it said".into()).to_string(), "it said");
+        let stored = Error::from(refused("the checkout said no"));
+        assert_eq!(stored.to_string(), "the checkout said no");
+        let bad = "nonsense".parse::<prw_core::prkey::PrKey>().unwrap_err();
+        let said = bad.to_string();
+        assert_eq!(Error::from(bad).to_string(), said);
+    }
+}

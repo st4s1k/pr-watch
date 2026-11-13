@@ -4,14 +4,14 @@
 
 use prw_core::config::Settings;
 use prw_core::git::Git;
-use prw_core::here::{self, Here};
+use prw_core::here::Here;
 use prw_core::statedir::StateDir;
 use prw_core::{clock, version};
 use prw_errors::Report;
 use serde_json::{json, Value};
 
 use crate::releases::{self, Release};
-use crate::{lock, notes, saved};
+use crate::{lock, notes, saved, Error};
 
 pub const NO_UPSTREAM: &str = "this copy does not say where its releases are";
 /// The saved keys a look keeps: each release is tried and told once, and a look while an update installs keeps its mark.
@@ -63,16 +63,16 @@ fn strings(list: &Value) -> Vec<String> {
 
 /// The network part of a look, what to keep of it: the app's releases, or a checkout's marks of its tags (nothing when
 /// the list cannot be read now: the last look's marks stay).
-pub fn fetch(here: &Here, git: Option<&Git>, cfg: &Cfg) -> Result<Value, String> {
+pub fn fetch(here: &Here, git: Option<&Git>, cfg: &Cfg) -> Result<Value, Error> {
     let upstream = here.upstream(git);
     if here.app.is_some() {
-        let (host, repo) = upstream.ok_or(NO_UPSTREAM)?;
+        let (host, repo) = upstream.ok_or(Error::NoUpstream)?;
         let found = releases::updates(&releases::list(&host, &repo)?);
         return Ok(json!({"releases": found.iter().map(Release::to_json).collect::<Vec<_>>()}));
     }
-    let git = git.ok_or("git is not installed")?;
+    let git = git.ok_or(Error::NoGit)?;
     // the branch and the release tags; a release tag moved upstream moves here too
-    let (remote, branch, _) = here.track(git, &cfg.branch)?;
+    let (remote, branch, _) = here.track(git, &cfg.branch).map_err(Error::Here)?;
     let branch_ref = format!("+refs/heads/{branch}:refs/remotes/{remote}/{branch}");
     git.run(
         &here.dir,
@@ -84,8 +84,7 @@ pub fn fetch(here: &Here, git: Option<&Git>, cfg: &Cfg) -> Result<Value, String>
             &branch_ref,
             "+refs/tags/v*:refs/tags/v*",
         ],
-    )
-    .map_err(here::said)?;
+    )?;
     let marks = upstream
         .and_then(|(host, repo)| releases::list(&host, &repo).ok())
         .map(|list| releases::marks(&list));
@@ -146,8 +145,8 @@ fn app_state(here: &Here, cfg: &Cfg, marks: &Value) -> Value {
         "releaseUrl": newer.first().map(|one| &one.url), "error": place.is_none().then_some(NO_UPSTREAM)})
 }
 
-fn checkout_state(here: &Here, git: &Git, cfg: &Cfg, marks: &Value) -> Result<Value, String> {
-    let run = |args: &[&str]| git.run(&here.dir, args).map_err(here::said);
+fn checkout_state(here: &Here, git: &Git, cfg: &Cfg, marks: &Value) -> Result<Value, Error> {
+    let run = |args: &[&str]| git.run(&here.dir, args);
     let running = here.version(Some(git));
     let (betas, full) = (
         strings(&marks["betas"]),
@@ -156,7 +155,7 @@ fn checkout_state(here: &Here, git: &Git, cfg: &Cfg, marks: &Value) -> Result<Va
             .map(|_| strings(&marks["fullReleases"])),
     );
     // the releases in the history of the branch it updates from
-    let (_, _, upstream) = here.track(git, &cfg.branch)?;
+    let (_, _, upstream) = here.track(git, &cfg.branch).map_err(Error::Here)?;
     let tags = version::newest_first(
         run(&["tag", "--list", "v*", "--merged", &upstream])?
             .lines()
@@ -175,8 +174,7 @@ fn checkout_state(here: &Here, git: &Git, cfg: &Cfg, marks: &Value) -> Result<Va
             &here.dir,
             &["status", "--porcelain", "--untracked-files=no"],
             &[],
-        )
-        .map_err(here::said)?
+        )?
         .1
         .lines()
         .filter_map(|line| line.get(3..).map(String::from))
@@ -224,13 +222,13 @@ pub fn local_state(
     git: Option<&Git>,
     cfg: &Cfg,
     found: Option<&Value>,
-) -> Result<Value, String> {
+) -> Result<Value, Error> {
     let kept = saved::read(state_dir);
     let marks = found.unwrap_or(&kept);
     match (&here.app, git) {
         (Some(_), _) => Ok(app_state(here, cfg, marks)),
         (None, Some(git)) => checkout_state(here, git, cfg, marks),
-        (None, None) => Err("git is not installed: a checkout updates through it".into()),
+        (None, None) => Err(Error::NoGitCheckout),
     }
 }
 
@@ -244,7 +242,7 @@ pub fn check(state_dir: &StateDir, seen: bool) -> Value {
         // Not the app or a checkout: only said, never saved as the shared status the page shows.
         Err(why) => return json!({"error": why.chars().take(240).collect::<String>()}),
     };
-    let outcome: Result<Value, String> = (|| {
+    let outcome: Result<Value, Error> = (|| {
         let git = here.git().ok();
         let found = fetch(&here, git.as_ref(), &cfg)?;
         let mut info = local_state(state_dir, &here, git.as_ref(), &cfg, Some(&found))?;
@@ -255,7 +253,7 @@ pub fn check(state_dir: &StateDir, seen: bool) -> Value {
     })();
     let (mut info, failure) = match outcome {
         Ok(info) => (info, None),
-        Err(why) => (previous.clone(), Some(why)),
+        Err(why) => (previous.clone(), Some(why.to_string())),
     };
     if let Some(why) = &failure {
         info["error"] = json!(why.chars().take(240).collect::<String>());
@@ -295,10 +293,11 @@ fn report(state_dir: &StateDir, info: &Value, previous: &Value, failure: Option<
 pub fn status(state_dir: &StateDir) -> Value {
     let (kept, cfg) = (saved::read(state_dir), cfg(state_dir));
     let local = Here::find()
+        .map_err(Error::Here)
         .and_then(|here| local_state(state_dir, &here, here.git().ok().as_ref(), &cfg, None));
     let mut info = match local {
         Ok(info) => info,
-        Err(why) => json!({"error": why.chars().take(240).collect::<String>()}),
+        Err(why) => json!({"error": why.to_string().chars().take(240).collect::<String>()}),
     };
     info["checkedAt"] = kept["checkedAt"].clone();
     if !kept["error"].is_null() && info["error"].is_null() {

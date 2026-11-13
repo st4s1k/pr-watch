@@ -48,7 +48,7 @@ impl<'a> Run<'a> {
         match shipped.as_str() {
             "shipped" => self.parks = 0,
             "held" => {
-                self.held = true; // not pushed, not parked: no count; built again when Bugs are empty
+                self.held = true; // not pushed, not parked: no count; shipped again from its record once Bugs are empty
                 self.built.again();
                 self.base.clear();
                 self.start.clear(); // a base with the held item in it is no base
@@ -98,11 +98,17 @@ impl<'a> Run<'a> {
 
     /// A built commit, shipped beside the next build; false: the runner stops
     pub fn ship_ready(&mut self, built: &str, item: &str, vip: bool) -> bool {
+        let before = self.base.clone(); // the commit this one was built on
         if !self.finish(true) {
             return false;
         }
         if self.held {
             self.held = false; // the item before it waits for Bugs: this one, built on it, waits too
+            let kept = if vip { built.to_string() } else { self.w.follow(built, &before, item) }; // its record is for it now: shipped once, both items done
+            if kept.is_empty() {
+                self.w.say(&format!("  {} dropped: it does not rebase onto the held item, built again", short(built)));
+                return true;
+            }
             self.w.say(&format!("  {} kept, not shipped: the item before it waits for the Bugs queue", short(built)));
             return true;
         }

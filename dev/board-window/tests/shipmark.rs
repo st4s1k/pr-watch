@@ -6,7 +6,7 @@
 mod queueworld;
 #[path = "common/shipkit.rs"]
 mod shipkit;
-use prw_dev::ship::mark::{mark_pushed_in, Flight};
+use prw_dev::ship::mark::{follow, held_behind, mark_pushed_in, note_ship, resumable, Flight};
 use prw_dev::ship::world::{more_parts, not_last_part, Real};
 use prw_dev::ship::{Lane, World};
 use serde_json::json;
@@ -19,7 +19,7 @@ const FOLDERS: [&str; 5] = ["app", "bugs", "tests", "tools", "refactor"];
 
 /// The feature queue's record: that item in flight for the built commit
 fn in_flight(title: &str) -> Vec<(String, Flight)> {
-    vec![("app".to_string(), Flight { titles: vec![title.to_string()], sha: BUILT.into(), subject: SUBJECT.into(), pushed: false })]
+    vec![("app".to_string(), Flight { titles: vec![title.to_string()], sha: BUILT.into(), subject: SUBJECT.into(), pushed: false, text: String::new(), ..Default::default() })]
 }
 
 /// A kit with that record, after the feature runner's push of `sha` was marked
@@ -61,7 +61,7 @@ fn a_bugs_item_is_marked_in_bugs_not_app() {
 fn a_mark_that_fails_is_said_and_kept_in_the_record() {
     let w = marked(in_flight("First item."), "moved00bbb", |w| w.done_whys = vec!["the queue branch did not push".into()]); // a replay: the same subject
     assert_eq!(w.said, ["  could not mark First item. done: the queue branch did not push"]);
-    let kept = Flight { titles: vec!["First item.".into()], sha: "moved00bbb".into(), subject: SUBJECT.into(), pushed: true };
+    let kept = Flight { titles: vec!["First item.".into()], sha: "moved00bbb".into(), subject: SUBJECT.into(), pushed: true, text: String::new(), ..Default::default() };
     assert_eq!(w.flights, [("app".to_string(), kept.clone())]); // the next ship tries it again
     let line = r#"{"titles":["First item."],"sha":"moved00bbb","subject":"First item. What it does.","pushed":true}"#;
     assert_eq!(serde_json::to_string(&kept).unwrap(), line); // node's key order: both read the file
@@ -106,4 +106,64 @@ fn the_real_mark_of_a_part_puts_its_new_words_in_and_the_item_stays_queued() {
 
     assert_eq!(w.queue_done("tools", "Big item", "abcdef0123"), ""); // one part left and no new text: the last part, done
     assert!(queueworld::files(&w.q, "tools").is_empty(), "the last part closes its item");
+}
+
+#[test]
+fn a_record_whose_commit_is_gone_or_whose_item_left_is_dropped_with_one_line() {
+    let queued = |w: &mut Kit| w.queued = vec![("app".into(), "First item.".into())];
+    let mut gone = kit();
+    gone.flights = in_flight("First item.");
+    gone.flights[0].1.checked = true;
+    queued(&mut gone);
+    gone.subject = String::new();
+    assert!(resumable(&mut gone, "app").is_none() && gone.flights.is_empty());
+    assert_eq!(gone.said, ["  built00 dropped from the shipping record: its commit is gone"]);
+    let mut left = kit();
+    left.flights = in_flight("Another item.");
+    left.flights[0].1.checked = true;
+    queued(&mut left);
+    assert!(resumable(&mut left, "app").is_none() && left.flights.is_empty());
+    assert_eq!(left.said, ["  built00 dropped from the shipping record: its item left the queue"]);
+    let mut stopped = kit(); // a ship that stopped left its record: not shipped again
+    stopped.flights = in_flight("First item.");
+    queued(&mut stopped);
+    assert!(resumable(&mut stopped, "app").is_none() && stopped.said.is_empty());
+    let mut good = kit();
+    good.flights = in_flight("First item.");
+    good.flights[0].1.checked = true;
+    queued(&mut good);
+    assert_eq!(resumable(&mut good, "app"), good.flights.pop().map(|(_, record)| record));
+    assert!(good.said.is_empty());
+}
+
+#[test]
+fn a_kept_commit_follows_a_held_record_built_on_it() {
+    let mut w = kit();
+    w.flights = in_flight("First item.");
+    w.texts = vec![Some("Second text.".into())];
+    follow(&mut w, "app", "kept00bbb", "Second item.");
+    let record = &w.flights[0].1;
+    assert_eq!(record.later, [("Second item.".to_string(), "Second text.".to_string())]);
+    assert_eq!((record.sha.as_str(), record.titles.clone(), record.pushed), ("kept00bbb", vec!["First item.".into(), "Second item.".to_string()], false));
+    let mut no = kit();
+    no.flights = in_flight("First item.");
+    no.ancestors = vec![false];
+    follow(&mut no, "app", "kept00bbb", "Second item.");
+    assert_eq!(no.flights, in_flight("First item."));
+}
+
+#[test]
+fn a_vip_ship_over_a_held_record_keeps_it_behind_and_it_is_the_record_again_when_the_vip_is_marked() {
+    let mut w = kit();
+    w.flights = in_flight("Held item.");
+    w.flights[0].1.checked = true;
+    note_ship(&mut w, "app", "vip00bbb", "Vip item.", None);
+    assert!(held_behind(&mut w, "app"));
+    let mut record = w.flights[0].1.clone();
+    assert_eq!((record.sha.as_str(), record.behind.as_ref().map(|held| held.sha.as_str())), ("vip00bbb", Some(BUILT)));
+    record.pushed = true;
+    w.flights = vec![("app".into(), record)];
+    mark_pushed_in(&mut w, "app", &FOLDERS, "vip00bbb");
+    let now = &w.flights[0].1;
+    assert_eq!((now.sha.as_str(), now.titles.as_slice(), now.pushed), (BUILT, ["Held item.".to_string()].as_slice(), false));
 }

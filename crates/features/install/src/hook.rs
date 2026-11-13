@@ -6,6 +6,8 @@ use std::path::PathBuf;
 use prw_core::claude::ClaudeSettings;
 use prw_core::statedir::StateDir;
 use prw_core::{claude, home};
+
+use crate::Error;
 use serde_json::{json, Value};
 
 /// The events whose hook this is: a session's start, and each prompt (its PR's findings, once).
@@ -19,9 +21,8 @@ pub struct Done {
     pub backup: Option<PathBuf>,
 }
 
-fn command(state_dir: &StateDir) -> Result<String, String> {
-    let exe =
-        std::env::current_exe().map_err(|why| format!("prw's own place is not known: {why}"))?;
+fn command(state_dir: &StateDir) -> Result<String, Error> {
+    let exe = std::env::current_exe().map_err(Error::OwnPlace)?;
     let own = home::user_dir().map(|dir| dir.join(home::FOLDER));
     let folder = if own.as_deref() == Some(state_dir) {
         String::new()
@@ -94,9 +95,9 @@ pub fn on() -> bool {
 
 /// Put the hook in (`remove` false) or take it out. Status: added, present, removed, absent, would add, would
 /// remove; Err says why the file was left alone.
-pub fn change(state_dir: &StateDir, remove: bool, dry: bool) -> Result<Done, String> {
-    let path = claude::settings_path().ok_or("your home folder is not known")?;
-    let mut settings = claude::read_settings(&path)?;
+pub fn change(state_dir: &StateDir, remove: bool, dry: bool) -> Result<Done, Error> {
+    let path = claude::settings_path().ok_or(Error::NoHome)?;
+    let mut settings = claude::read_settings(&path).map_err(Error::Claude)?;
     let shaped = settings["hooks"].is_null()
         || settings["hooks"].as_object().is_some_and(|hooks| {
             EVENTS
@@ -104,10 +105,7 @@ pub fn change(state_dir: &StateDir, remove: bool, dry: bool) -> Result<Done, Str
                 .all(|event| hooks.get(*event).is_none_or(Value::is_array))
         });
     if !shaped {
-        return Err(format!(
-            "{} has hooks that are not shaped as Claude Code's settings",
-            path.display()
-        ));
+        return Err(Error::Misshaped(path));
     }
     let done = |status: &str, backup| Done {
         status: status.into(),
@@ -145,6 +143,8 @@ pub fn change(state_dir: &StateDir, remove: bool, dry: bool) -> Result<Done, Str
             });
         }
     }
-    let backup = ClaudeSettings::new(state_dir).write(&path, &settings)?;
+    let backup = ClaudeSettings::new(state_dir)
+        .write(&path, &settings)
+        .map_err(Error::Claude)?;
     Ok(done(if remove { "removed" } else { "added" }, backup))
 }

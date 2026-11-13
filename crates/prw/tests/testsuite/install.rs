@@ -1417,3 +1417,98 @@ mod first_run {
         server.stop();
     }
 }
+
+mod install_error_words {
+    #[test]
+    fn the_install_errors_keep_their_words() {
+        use prw_install::Error;
+        use std::io;
+        use std::path::PathBuf;
+        let path = || PathBuf::from("/a/b");
+        let gone = || io::Error::other("gone");
+        let said = |error: Error| error.to_string();
+        assert_eq!(said(Error::NoHome), "your home folder is not known");
+        assert_eq!(
+            said(Error::OwnPlace(gone())),
+            "prw's own place is not known: gone"
+        );
+        assert_eq!(
+            said(Error::NoRelease),
+            "the release's skills are not found: set PRW_RELEASE_DIR"
+        );
+        assert_eq!(
+            said(Error::File {
+                path: path(),
+                why: gone()
+            }),
+            "/a/b: gone"
+        );
+        assert_eq!(said(Error::from(gone())), "gone");
+        assert_eq!(
+            said(Error::NotMade {
+                path: path(),
+                why: gone()
+            }),
+            "/a/b is not made: gone"
+        );
+        assert_eq!(
+            said(Error::NotRemoved {
+                path: path(),
+                why: gone()
+            }),
+            "/a/b is not removed: gone"
+        );
+        assert_eq!(
+            said(Error::NotPurging(path())),
+            "not purging: the state folder is /a/b"
+        );
+        assert_eq!(
+            said(Error::Misshaped(path())),
+            "/a/b has hooks that are not shaped as Claude Code's settings"
+        );
+        assert_eq!(
+            said(Error::Missing {
+                what: "GitHub CLI".into(),
+                fix: "brew install gh".into()
+            }),
+            "GitHub CLI not found; install it: brew install gh"
+        );
+        assert_eq!(
+            said(Error::NotSignedIn {
+                host: "github.com".into(),
+                why: "no token".into()
+            }),
+            "gh is not signed in to github.com (no token): run gh auth login --hostname github.com"
+        );
+        assert_eq!(
+            said(Error::BadConfig {
+                field: "me".into(),
+                why: "not valid".into()
+            }),
+            "config.json is not written: me: not valid"
+        );
+        assert_eq!(said(Error::NoClaude), "Claude Code was not found");
+        assert_eq!(said(Error::ClaudeTimedOut), "claude did not answer in time");
+        assert_eq!(said(Error::Claude("it said".into())), "it said");
+        assert_eq!(said(Error::Settings("it said".into())), "it said");
+        assert_eq!(said(Error::Fix("it said".into())), "it said");
+        assert_eq!(
+            said(Error::BoardNotInstalled(Box::new(Error::NoClaude))),
+            "ticket board: not installed, Claude Code was not found"
+        );
+        assert_eq!(
+            said(Error::BoardNotRemoved(Box::new(Error::ClaudeTimedOut))),
+            "ticket board: not removed, claude did not answer in time"
+        );
+        assert_eq!(
+            said(Error::Skill {
+                name: "prw-x".into(),
+                step: "not linked".into(),
+                why: gone()
+            }),
+            "skill prw-x: not linked: gone"
+        );
+        assert_eq!(said(Error::WhichSkill), "Which skill?");
+        assert_eq!(said(Error::WhichFile), "Which file?");
+    }
+}

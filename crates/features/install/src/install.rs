@@ -6,6 +6,8 @@ use prw_core::programs;
 use prw_core::statedir::StateDir;
 use serde_json::json;
 
+use crate::Error;
+
 /// What `prw install` is asked to do.
 #[derive(Default)]
 pub struct Install<'a> {
@@ -23,19 +25,20 @@ pub struct Install<'a> {
 }
 
 /// Run the system's installer for a missing tool.
-pub fn fix(tool: &str) -> Result<String, String> {
-    programs::install(tool)
+pub fn fix(tool: &str) -> Result<String, Error> {
+    programs::install(tool).map_err(Error::Fix)
 }
 
-fn need(found: Option<std::path::PathBuf>, what: &str, fix: &str) -> Result<(), String> {
-    found
-        .map(|_| ())
-        .ok_or_else(|| format!("{what} not found; install it: {fix}"))
+fn need(found: Option<std::path::PathBuf>, what: &str, fix: &str) -> Result<(), Error> {
+    found.map(|_| ()).ok_or_else(|| Error::Missing {
+        what: what.into(),
+        fix: fix.into(),
+    })
 }
 
 impl Install<'_> {
     /// The steps of an install, one line each; Err is the reason it stopped.
-    pub fn run(&self, state_dir: &StateDir) -> Result<Vec<String>, String> {
+    pub fn run(&self, state_dir: &StateDir) -> Result<Vec<String>, Error> {
         need(
             programs::find("gh"),
             "GitHub CLI",
@@ -43,8 +46,10 @@ impl Install<'_> {
         )?;
         let mut lines = Vec::new();
         if !self.dry {
-            fs::create_dir_all(state_dir)
-                .map_err(|why| format!("{} is not made: {why}", state_dir.display()))?;
+            fs::create_dir_all(state_dir).map_err(|why| Error::NotMade {
+                path: state_dir.to_path_buf(),
+                why,
+            })?;
         }
         if state_dir.config().is_file() {
             lines.push(format!("config: {}", state_dir.config().display()));
@@ -61,7 +66,7 @@ impl Install<'_> {
             lines.push(crate::config::first(state_dir, host, self.repos)?);
         }
         if self.session_list && !self.dry {
-            Settings::put(state_dir, &["session_list"], json!(true))?;
+            Settings::put(state_dir, &["session_list"], json!(true)).map_err(Error::Settings)?;
         }
         let extras: Vec<&str> = if self.ticket_workflow || self.ticket_board {
             crate::skills::OPTIONAL.to_vec()
@@ -83,7 +88,7 @@ impl Install<'_> {
             } else {
                 crate::board::install(self.dry)
             };
-            lines.push(step.unwrap_or_else(|why| why));
+            lines.push(step.unwrap_or_else(|why| why.to_string()));
         }
         let on =
             self.session_list || Settings::of(state_dir).setting("session_list") == json!(true);

@@ -6,7 +6,7 @@ use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
 use std::fs;
 
-use crate::{hook, rules, skills};
+use crate::{hook, rules, skills, Error};
 
 pub struct Ask {
     /// Keep config.json, the state folder and the logs.
@@ -30,7 +30,7 @@ fn live(state_dir: &StateDir) -> Vec<String> {
         .collect()
 }
 
-pub fn run(state_dir: &StateDir, ask: &Ask) -> Result<Outcome, String> {
+pub fn run(state_dir: &StateDir, ask: &Ask) -> Result<Outcome, Error> {
     let mut lines = Vec::new();
     let sessions = live(state_dir);
     for id in &sessions {
@@ -75,16 +75,13 @@ pub fn run(state_dir: &StateDir, ask: &Ask) -> Result<Outcome, String> {
 }
 
 /// config.json with its copy, the state folder and the logs.
-fn purge(state_dir: &StateDir, dry: bool) -> Result<String, String> {
+fn purge(state_dir: &StateDir, dry: bool) -> Result<String, Error> {
     let home = prw_core::home::user_dir();
     if state_dir.as_os_str().is_empty()
         || state_dir.parent().is_none()
         || home.as_deref() == Some(state_dir)
     {
-        return Err(format!(
-            "not purging: the state folder is {}",
-            state_dir.display()
-        ));
+        return Err(Error::NotPurging(state_dir.to_path_buf()));
     }
     if dry {
         return Ok(format!(
@@ -105,7 +102,10 @@ fn purge(state_dir: &StateDir, dry: bool) -> Result<String, String> {
                 state_dir.display()
             )
         })
-        .map_err(|why| format!("{} is not removed: {why}", state_dir.display()))
+        .map_err(|why| Error::NotRemoved {
+            path: state_dir.to_path_buf(),
+            why,
+        })
 }
 
 fn closing(ask: &Ask) -> String {

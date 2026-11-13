@@ -110,3 +110,19 @@ pub(crate) fn findings_word(open: &[&Value]) -> String {
         critical => format!("{count} · {critical} critical"),
     }
 }
+
+/// The time since a stamp: "3 min".
+pub(crate) fn span(stamp: &str, now: i64) -> String {
+    let at = clock::parse(stamp);
+    when::span(at.map_or(0, |at| (now - at).max(0)))
+}
+
+/// A session's short name: "API-12-web" in web is "API-12", else its name, else "your session".
+pub(crate) fn short(name: &str, repo: &str) -> String {
+    let tail = format!("-{repo}");
+    match name.strip_suffix(tail.as_str()) {
+        Some(short) if !repo.is_empty() && !short.is_empty() => short.to_string(),
+        _ if name.is_empty() => "your session".to_string(),
+        _ => name.to_string(),
+    }
+}

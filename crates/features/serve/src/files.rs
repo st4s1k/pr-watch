@@ -83,7 +83,6 @@ pub const UI_JS: &[&str] = &[
     "ui/waitmark/waitmark.js",
     "ui/mineitems/mineitems.js",
     "ui/itemwords/itemwords.js",
-    "ui/mineowners/mineowners.js",
     "ui/handedwhat/handedwhat.js",
     "ui/mineopen/mineopen.js",
     "ui/readyfold/readyfold.js",

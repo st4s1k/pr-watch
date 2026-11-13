@@ -115,7 +115,7 @@ pub fn preview(state_dir: &StateDir) -> Value {
         Some(Ok(now)) if now.is_object() => now,
         Some(_) => {
             return with(
-                json!({"changes": [], "broken": read_raw(state_dir).err().unwrap_or_else(|| "config.json does not read".into())}),
+                json!({"changes": [], "broken": read_raw(state_dir).err().map_or_else(|| "config.json does not read".into(), |why| why.to_string())}),
             )
         }
         None => json!({}),

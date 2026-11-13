@@ -10,6 +10,7 @@ use serde_json::{json, Map, Value};
 use crate::file::{expand, read_raw};
 use crate::refdocs;
 use crate::refsync::git;
+use crate::Error;
 
 pub use crate::refsread::{forget_reads, noted, reads_of, Reads};
 pub use crate::refsync::{changed, commit_read, fetch_now, label, line, sync};
@@ -35,16 +36,16 @@ pub enum Kind {
 
 impl Kind {
     /// The kind of the folder at `path`, or why it cannot be read. The one check Settings and the sync share.
-    pub fn at(path: &str) -> Result<Kind, String> {
+    pub fn at(path: &str) -> Result<Kind, Error> {
         if !Path::new(path).is_dir() {
             return Err("folder not found".into());
         }
         match git(path, &["rev-parse", "--show-prefix"]) {
             Ok(inside) if inside.is_empty() => Ok(Kind::Git),
-            Ok(inside) => Err(format!(
+            Ok(inside) => Err(Error::Refused(format!(
                 "not the top of a git repository (it is {} inside one)",
                 inside.trim_end_matches('/')
-            )),
+            ))),
             Err(_) if Path::new(path).join(".git").exists() => Err("not a git repository".into()),
             Err(_) => fs::read_dir(path)
                 .map(|_| Kind::Docs)
@@ -154,7 +155,7 @@ pub fn status(state_dir: &StateDir) -> Vec<Value> {
 }
 
 /// The folder and name of a configured repo, by its name or its path.
-pub fn find(state_dir: &StateDir, key: &str) -> Result<(String, String), String> {
+pub fn find(state_dir: &StateDir, key: &str) -> Result<(String, String), Error> {
     let repos = folders(state_dir);
     let typed = expand(key)
         .to_string_lossy()
@@ -170,13 +171,13 @@ pub fn find(state_dir: &StateDir, key: &str) -> Result<(String, String), String>
                 .map(|(_, name)| name.as_str())
                 .collect::<Vec<_>>()
                 .join(", ");
-            format!(
-                "no reference repo {key}; known: {}",
-                if known.is_empty() {
-                    "none (Settings → Reference repos)"
+            Error::NoRefRepo {
+                key: key.to_string(),
+                known: if known.is_empty() {
+                    "none (Settings → Reference repos)".into()
                 } else {
-                    &known
-                }
-            )
+                    known
+                },
+            }
         })
 }

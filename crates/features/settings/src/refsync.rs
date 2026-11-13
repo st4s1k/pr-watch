@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use prw_core::clock;
-use prw_core::git::{said, Git};
+use prw_core::git::Git;
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -12,13 +12,16 @@ use crate::refdocs;
 use crate::refreport::{close_removed, one_at_a_time, told};
 use crate::refs::{blank, folders, saved, status, Kind, FETCH, STATE};
 use crate::refsread::github_web_url;
+use crate::Error;
 
-pub(crate) fn git(path: &str, args: &[&str]) -> Result<String, String> {
-    Git::find()?.run(Path::new(path), args).map_err(said)
+pub(crate) fn git(path: &str, args: &[&str]) -> Result<String, Error> {
+    Ok(Git::find()
+        .map_err(Error::Git)?
+        .run(Path::new(path), args)?)
 }
 
 /// Origin's default branch: the branch its HEAD names, else main, else master.
-fn origins_default(listed: &str) -> Result<String, String> {
+fn origins_default(listed: &str) -> Result<String, Error> {
     let (mut head, mut names) = (None, Vec::new());
     for row in listed.lines() {
         let (value, name) = row.split_once('\t').unwrap_or((row, ""));
@@ -33,11 +36,11 @@ fn origins_default(listed: &str) -> Result<String, String> {
             .find(|b| names.contains(&format!("refs/heads/{b}")))
             .map(|b| b.to_string())
     })
-    .ok_or_else(|| "default branch unknown: origin has no HEAD, main or master".into())
+    .ok_or_else(|| Error::from("default branch unknown: origin has no HEAD, main or master"))
 }
 
 /// The branch the last sync recorded, else origin/HEAD's branch, else main, else master: the first origin has here.
-fn default_branch(path: &str, recorded: Option<&str>) -> Result<String, String> {
+fn default_branch(path: &str, recorded: Option<&str>) -> Result<String, Error> {
     let head = git(
         path,
         &["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"],
@@ -61,10 +64,10 @@ fn default_branch(path: &str, recorded: Option<&str>) -> Result<String, String> 
             )
             .is_ok()
         })
-        .ok_or_else(|| "origin has no main or master branch here".into())
+        .ok_or_else(|| Error::from("origin has no main or master branch here"))
 }
 
-fn tip(path: &str, branch: &str) -> Result<String, String> {
+fn tip(path: &str, branch: &str) -> Result<String, Error> {
     git(
         path,
         &[
@@ -76,7 +79,7 @@ fn tip(path: &str, branch: &str) -> Result<String, String> {
 }
 
 /// Origin's tip after a fetch of its default branch: (tip, branch, GitHub web address).
-fn fetched(path: &str) -> Result<(String, String, Option<String>), String> {
+fn fetched(path: &str) -> Result<(String, String, Option<String>), Error> {
     let listed = git(
         path,
         &[
@@ -88,12 +91,12 @@ fn fetched(path: &str) -> Result<(String, String, Option<String>), String> {
             "refs/heads/master",
         ],
     )
-    .map_err(|why| format!("fetch failed: {why}"))?;
+    .map_err(|why| Error::Refused(format!("fetch failed: {why}")))?;
     let branch = origins_default(&listed)?;
     let mut args = FETCH.to_vec();
     let spec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
     args.extend(["origin", &spec]);
-    git(path, &args).map_err(|why| format!("fetch failed: {why}"))?;
+    git(path, &args).map_err(|why| Error::Refused(format!("fetch failed: {why}")))?;
     let web = git(path, &["config", "--get", "remote.origin.url"])
         .ok()
         .and_then(|remote| github_web_url(&remote));
@@ -124,7 +127,7 @@ fn sync_one(path: &str, name: &str, before: &Value) -> Value {
     let kind = match Kind::at(path) {
         Ok(kind) => kind,
         Err(why) => {
-            failed(&mut record, &why, &now);
+            failed(&mut record, &why.to_string(), &now);
             return record;
         }
     };
@@ -135,12 +138,12 @@ fn sync_one(path: &str, name: &str, before: &Value) -> Value {
     match kind {
         Kind::Docs => match refdocs::hash(path) {
             Ok(sha) => recorded(&mut record, &sha, None, None, &now),
-            Err(why) => failed(&mut record, &why, &now),
+            Err(why) => failed(&mut record, &why.to_string(), &now),
         },
         Kind::Git => match fetched(path) {
             Ok((sha, branch, web)) => recorded(&mut record, &sha, Some(branch), web, &now),
             Err(why) => {
-                failed(&mut record, &why, &now);
+                failed(&mut record, &why.to_string(), &now);
                 if record["sha"].is_null() {
                     if let Ok(branch) = default_branch(path, None) {
                         if let Ok(sha) = tip(path, &branch) {
@@ -248,16 +251,12 @@ fn ago(seconds: i64) -> String {
 }
 
 /// The commit a read uses: the last sync's, else what origin/<default branch> has here now.
-pub fn commit_read(
-    state_dir: &StateDir,
-    path: &str,
-    name: &str,
-) -> Result<(Value, String), String> {
+pub fn commit_read(state_dir: &StateDir, path: &str, name: &str) -> Result<(Value, String), Error> {
     let mut record = status(state_dir)
         .into_iter()
         .find(|r| r["path"] == json!(path))
         .unwrap_or_else(|| blank(path, name));
-    let kind = Kind::at(path).map_err(|why| format!("{name}: {why}"))?;
+    let kind = Kind::at(path).map_err(|why| Error::Refused(format!("{name}: {why}")))?;
     record["kind"] = json!(kind.word());
     if kind == Kind::Docs {
         return Ok((record, String::new()));
@@ -268,8 +267,11 @@ pub fn commit_read(
     {
         return Ok((record.clone(), sha.to_string()));
     }
-    let branch = default_branch(path, record["branch"].as_str())
-        .map_err(|_| format!("{name}: nothing fetched here yet; run prw read refs sync"))?;
+    let branch = default_branch(path, record["branch"].as_str()).map_err(|_| {
+        Error::Refused(format!(
+            "{name}: nothing fetched here yet; run prw read refs sync"
+        ))
+    })?;
     record["branch"] = json!(branch);
     let sha = tip(path, &branch)?;
     Ok((record, sha))

@@ -40,6 +40,9 @@ pub enum Error {
     /// What the settings said, a `String` until it is converted.
     #[error("{0}")]
     Settings(String),
+    /// What the settings crate said.
+    #[error("{0}")]
+    SettingsFile(#[from] prw_settings::Error),
     /// What the system's installer said, a `String` until core is converted.
     #[error("{0}")]
     Fix(String),

@@ -130,5 +130,5 @@ pub fn unreadable(host: &str, repo: &str) -> Option<String> {
 
 /// The account gh posts as on `host`.
 pub fn login(host: &str) -> Result<String, Error> {
-    github::login_of(host).map_err(Error::Github)
+    Ok(github::login_of(host)?)
 }

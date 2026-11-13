@@ -9,6 +9,7 @@
 //! passes stop at the line and go on once PR Watch's use is under the line less the gap; no pass cost is counted.
 //! Needs the read on, a reading, and the units a % costs learned; until then nothing is held.
 
+use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
@@ -175,7 +176,7 @@ fn decide(
     if !reading::on(state_dir) {
         return Ok(None);
     }
-    let limits = limits::settings(&state_dir.settings().setting("usage"));
+    let limits = limits::settings(&Settings::of(state_dir).setting("usage"));
     let Some([week, window]) = periods(conn, state_dir, now, kind, passes)? else {
         return Ok(None);
     };
@@ -243,7 +244,7 @@ fn tell(conn: &mut Connection, state_dir: &StateDir, held: &Held, now: i64) -> R
         return Ok(());
     }
     store::put(conn, TOLD, "day", &json!(day))?;
-    if state_dir.settings().notifications_on() {
+    if Settings::of(state_dir).notifications_on() {
         notify::send("PR Watch", &words::waits_told(held, now), "");
     }
     Ok(())

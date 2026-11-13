@@ -2,6 +2,7 @@
 //! own colour and words. `power`, `mode`, `paused`, `last` and `checks` are the words' own (`prw status`).
 
 use prw_core::clock;
+use prw_core::config::Settings;
 use prw_core::power::Power;
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
@@ -58,7 +59,7 @@ pub fn watcher(
         "afterHours": night.then(|| json!({"every": timing.after_hours(), "next": clock::stamp(next), "from": timing.hours_from()})),
         "steps": round,
         "off": facts.off.then(|| json!({"since": clock::stamp(Power::of(state_dir).off_since().unwrap_or(now))})),
-        "pauseNote": null, "asked": facts.asked, "notify": state_dir.settings().notifications_on(),
+        "pauseNote": null, "asked": facts.asked, "notify": Settings::of(state_dir).notifications_on(),
     })
 }
 

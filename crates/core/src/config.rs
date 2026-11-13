@@ -1,5 +1,5 @@
-//! `config.json`, the settings the page saves: `StateDir::settings` reads it into a `Settings`, keeping the last copy
-//! that parsed, and `StateDir::put_setting` writes the one key a press changes. A function reads it once and borrows the
+//! `config.json`, the settings the page saves: `Settings::of` reads it into a `Settings`, keeping the last copy
+//! that parsed, and `Settings::put` writes the one key a press changes. A function reads it once and borrows the
 //! `Settings`; a loop reads it before it starts.
 use std::fs;
 use std::sync::Mutex;
@@ -24,6 +24,70 @@ impl From<serde_json::Value> for Settings {
 }
 
 impl Settings {
+    /// The settings as `config.json` holds them now: the one read of the file.
+    pub fn of(state: &StateDir) -> Settings {
+        Settings(Self::read(state))
+    }
+
+    /// Save one key of `config.json` (`path` names it, `["auto_review", "at_once", "prs"]`), keeping every other key as it
+    /// is: written whole to a temp file and renamed over the config.
+    pub fn put(state: &StateDir, path: &[&str], value: serde_json::Value) -> Result<(), String> {
+        let (file, Some((last, parents))) = (state.config(), path.split_last()) else {
+            return Err("which setting?".into());
+        };
+        let mut config = Self::read(state);
+        if !config.is_object() {
+            config = serde_json::json!({});
+        }
+        let mut at = &mut config;
+        for name in parents {
+            if !at[*name].is_object() {
+                at[*name] = serde_json::json!({});
+            }
+            at = &mut at[*name];
+        }
+        at[*last] = value;
+        let text = serde_json::to_string_pretty(&config).map_err(|why| why.to_string())?;
+        let temp = file.with_extension("json.tmp");
+        fs::write(&temp, format!("{text}\n"))
+            .and_then(|()| fs::rename(&temp, &file))
+            .map_err(|why| format!("{} is not saved: {why}", file.display()))
+    }
+
+    fn read(state: &StateDir) -> serde_json::Value {
+        let Ok(text) = fs::read_to_string(state.config()) else {
+            Self::remember(state, None);
+            return serde_json::Value::default();
+        };
+        match serde_json::from_str::<serde_json::Value>(&text) {
+            Ok(good) => {
+                Self::remember(state, Some(&good));
+                good
+            }
+            Err(_) => LAST_GOOD
+                .lock()
+                .ok()
+                .and_then(|known| {
+                    known
+                        .iter()
+                        .find(|(folder, _)| folder == state)
+                        .map(|(_, good)| good.clone())
+                })
+                .unwrap_or_default(),
+        }
+    }
+
+    /// Keep `good` as the folder's last good config; None: there is no config (the file is not there).
+    fn remember(state: &StateDir, good: Option<&serde_json::Value>) {
+        let Ok(mut known) = LAST_GOOD.lock() else {
+            return;
+        };
+        known.retain(|(folder, _)| folder != state);
+        if let Some(good) = good {
+            known.push((state.clone(), good.clone()));
+        }
+    }
+
     /// The repos prw watches and who you are on each (the repo's own `me`, else the config's).
     pub fn watched(&self) -> Vec<Repo> {
         let config = &self.0;
@@ -262,69 +326,3 @@ impl Settings {
 /// The last config.json of each state folder that parsed: a running prw goes on with it when the file is edited into
 /// one that does not parse, until it parses again (the Settings page says why it does not).
 static LAST_GOOD: Mutex<Vec<(StateDir, serde_json::Value)>> = Mutex::new(Vec::new());
-
-impl StateDir {
-    /// The settings as `config.json` holds them now: the one read of the file.
-    pub fn settings(&self) -> Settings {
-        Settings::from(self.config_value())
-    }
-
-    fn config_value(&self) -> serde_json::Value {
-        let Ok(text) = fs::read_to_string(self.config()) else {
-            self.remember_config(None);
-            return serde_json::Value::default();
-        };
-        match serde_json::from_str::<serde_json::Value>(&text) {
-            Ok(good) => {
-                self.remember_config(Some(&good));
-                good
-            }
-            Err(_) => LAST_GOOD
-                .lock()
-                .ok()
-                .and_then(|known| {
-                    known
-                        .iter()
-                        .find(|(folder, _)| folder == self)
-                        .map(|(_, good)| good.clone())
-                })
-                .unwrap_or_default(),
-        }
-    }
-
-    /// Keep `good` as the folder's last good config; None: there is no config (the file is not there).
-    fn remember_config(&self, good: Option<&serde_json::Value>) {
-        let Ok(mut known) = LAST_GOOD.lock() else {
-            return;
-        };
-        known.retain(|(folder, _)| folder != self);
-        if let Some(good) = good {
-            known.push((self.clone(), good.clone()));
-        }
-    }
-
-    /// Save one key of `config.json` (`path` names it, `["auto_review", "at_once", "prs"]`), keeping every other key as it
-    /// is: written whole to a temp file and renamed over the config.
-    pub fn put_setting(&self, path: &[&str], value: serde_json::Value) -> Result<(), String> {
-        let (file, Some((last, parents))) = (self.config(), path.split_last()) else {
-            return Err("which setting?".into());
-        };
-        let mut config = self.config_value();
-        if !config.is_object() {
-            config = serde_json::json!({});
-        }
-        let mut at = &mut config;
-        for name in parents {
-            if !at[*name].is_object() {
-                at[*name] = serde_json::json!({});
-            }
-            at = &mut at[*name];
-        }
-        at[*last] = value;
-        let text = serde_json::to_string_pretty(&config).map_err(|why| why.to_string())?;
-        let temp = file.with_extension("json.tmp");
-        fs::write(&temp, format!("{text}\n"))
-            .and_then(|()| fs::rename(&temp, &file))
-            .map_err(|why| format!("{} is not saved: {why}", file.display()))
-    }
-}

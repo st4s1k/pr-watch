@@ -1,5 +1,6 @@
 //! The push job: fold the staged fixes into the PR's one commit (its message kept), push with a lease on the head its
 //! owner read, post the replies, move the items, and end the job with its outcome.
+use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::path::Path;
@@ -62,8 +63,7 @@ pub fn held(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<Str
     let Some(staged) = keep::staged(ctx.conn, key)? else {
         return Ok(None);
     };
-    let repo = state_dir
-        .settings()
+    let repo = Settings::of(state_dir)
         .repo(name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
     let branch = ctx.picture(key)?.branch;
@@ -89,8 +89,7 @@ pub fn run(
 ) -> Result<(Outcome, Answer), Failure> {
     let pr_key: PrKey = key.parse()?;
     let name = pr_key.repo();
-    let repo = state_dir
-        .settings()
+    let repo = Settings::of(state_dir)
         .repo(name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
     let outcome = match keep::staged(ctx.conn, key)? {

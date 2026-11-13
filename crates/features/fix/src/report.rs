@@ -1,6 +1,7 @@
 //! What the fix session reports about its work: the line its card shows (`prw now`), a step that failed on the network
 //! (`prw net-failed`) and the replies GitHub did not take (`prw post-replies`).
 
+use prw_core::config::Settings;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -58,8 +59,7 @@ pub fn post_replies(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<S
     let key = pr.to_string();
     PullRequest::load(ctx, &key)?;
     let repo = pr.repo();
-    let watched = state_dir
-        .settings()
+    let watched = Settings::of(state_dir)
         .repo(repo)
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
     let before = waiting::tally(ctx.conn, &key)?;

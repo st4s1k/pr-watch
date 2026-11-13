@@ -2,6 +2,7 @@
 //! checked as a name, a number or a path inside the repo before anything runs; a bad one exits 2.
 
 use prw_core::checkouts;
+use prw_core::config::Settings;
 use prw_core::git::{said, Git};
 use prw_core::github::Github;
 use prw_core::settings::Repo;
@@ -22,7 +23,7 @@ pub fn repo(state_dir: &StateDir, name: &str) -> Result<Repo, Failure> {
     {
         return Err(usage(format!("{name:?} is not a repo name")));
     }
-    let watched = state_dir.settings().watched();
+    let watched = Settings::of(state_dir).watched();
     watched
         .iter()
         .find(|one| one.name == name)
@@ -248,7 +249,7 @@ pub fn pr_file(state_dir: &StateDir, name: &str, n: &str, path: &str) -> Result<
 /// `read prs [all|<repo>]`: the open PRs of a watched repo, or of all of them.
 pub fn prs(state_dir: &StateDir, which: &str) -> Result<String, Failure> {
     let repos: Vec<Repo> = if which == "all" {
-        state_dir.settings().watched()
+        Settings::of(state_dir).watched()
     } else {
         vec![repo(state_dir, which)?]
     };

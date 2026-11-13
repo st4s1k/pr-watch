@@ -4,6 +4,7 @@
 //! flipped on a PR is never set again by a check. The card's switch sets both on the ticket's open PRs now and for the
 //! ones that come; a flip of the top switch does so for the tickets that follow it.
 
+use prw_core::config::Settings;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -18,7 +19,7 @@ const NAMES: [&str; 2] = ["auto_fix", "auto_push"];
 
 /// The top Fully automatic switch.
 pub(crate) fn top(state_dir: &StateDir) -> bool {
-    state_dir.settings().setting("tickets")["auto_full"] == true
+    Settings::of(state_dir).setting("tickets")["auto_full"] == true
 }
 
 /// The ticket's own choice, None while it follows the top switch.

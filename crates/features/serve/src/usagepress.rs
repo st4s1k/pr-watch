@@ -3,6 +3,7 @@
 use axum::extract::State;
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::{clock, store};
 use prw_sessions::mine;
@@ -42,9 +43,7 @@ fn open_mine(shared: &Shared, request: &Value) -> (u16, Value) {
     let Some(prompt) = prompt else {
         return refuse(409, format!("{}: no limit holds it now", pr.shown()));
     };
-    let Some(repo) = shared
-        .state_dir
-        .settings()
+    let Some(repo) = Settings::of(&shared.state_dir)
         .watched()
         .into_iter()
         .find(|repo| repo.name == name)

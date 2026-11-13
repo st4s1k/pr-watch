@@ -58,7 +58,7 @@ fn one(name: &str, on: bool, held: Option<&str>, more: &str, extra: Value) -> Va
 /// `{"repo", "pr", per switch {"on", "held_by", "active", "words", ...}}`, or why there is none.
 pub fn read(state_dir: &StateDir, pr: &PrKey) -> Result<Value, String> {
     let repo = pr.repo();
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     let watched = settings
         .repo(repo)
         .ok_or_else(|| format!("unknown repo {repo}"))?;

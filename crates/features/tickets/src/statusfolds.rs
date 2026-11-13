@@ -1,5 +1,6 @@
 //! The status folds under an active sprint on My tickets: which statuses, in Jira's board order, and which start open
 //! (every one up to Settings › Tickets › "Open groups up to").
+use prw_core::config::Settings;
 use std::collections::HashMap;
 
 use prw_core::statedir::StateDir;
@@ -49,7 +50,7 @@ impl Folds {
                 }
             }
         }
-        let up_to = state_dir.settings().setting("tickets")["open_up_to"]
+        let up_to = Settings::of(state_dir).setting("tickets")["open_up_to"]
             .as_str()
             .map(str::trim)
             .filter(|one| !one.is_empty())

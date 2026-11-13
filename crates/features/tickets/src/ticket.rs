@@ -1,6 +1,7 @@
 //! A ticket as prw holds it: its key and the row the door kept for its step. Its actions are methods: callers ask the
 //! ticket to move, they do not build the door's call. A ticket with no step yet has no row; its first move makes one.
 
+use prw_core::config::Settings;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -593,7 +594,7 @@ impl Ticket {
 // `step <KEY> done`. Settings › Tickets › Finish in Jira (`tickets.finish_in_jira`, on by default) lets it; off, no
 // session is told and Jira's own Done ends the step. Jira's move after the merge is moves.rs's, not the session's.
 pub(crate) fn finishes(state_dir: &StateDir) -> bool {
-    state_dir.settings().setting("tickets")["finish_in_jira"]
+    Settings::of(state_dir).setting("tickets")["finish_in_jira"]
         .as_bool()
         .unwrap_or(true)
 }

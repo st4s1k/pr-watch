@@ -3,6 +3,7 @@
 //! only by you and never in `config.json`. Its stand-in in tests is the testkit's fake Jira, reached by an `http://`
 //! site. The read side is `get`, `text` and `bytes`; the write side is `post` and `put`: every Jira write goes
 //! through those two. `adf` is Jira's document format, and `log_work` (`worklog`) is the verb that logs time.
+use crate::config::Settings;
 use std::fmt;
 use std::fs;
 use std::io;
@@ -118,8 +119,7 @@ pub struct Jira {
 impl Jira {
     /// Jira for the config's site and the saved login.
     pub fn open(state_dir: &StateDir) -> Result<Jira, Fail> {
-        let site = state_dir
-            .settings()
+        let site = Settings::of(state_dir)
             .setting("jira_site")
             .as_str()
             .unwrap_or("")

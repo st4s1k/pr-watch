@@ -6,6 +6,7 @@
 //! its latest turn goes on. A second message only once it ran and stopped again after the first. The count is kept
 //! per start, so a session started again counts again.
 
+use prw_core::config::Settings;
 use prw_core::door;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
@@ -26,7 +27,7 @@ fn on_opus(state_dir: &StateDir, session: &Record) -> bool {
     } else {
         "planning"
     };
-    keepgoing::opus(&state_dir.settings().model_of(row).0)
+    keepgoing::opus(&Settings::of(state_dir).model_of(row).0)
 }
 
 /// What is open for the session on `key` now, empty when it is owed no message: its step, no question asked, no prompt

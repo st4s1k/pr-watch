@@ -1,6 +1,7 @@
 //! The first run at /setup as HTML and htmx: screen 1 ("Before you start", only when something blocks), screen 2 ("Your
 //! repos"), Start watching and its end. Every screen stays on the path /setup (the desktop app tests it); the parts
 //! htmx swaps in are the addresses under it.
+use prw_core::config::Settings;
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::path::PathBuf;
@@ -127,9 +128,7 @@ impl Run {
         if let Some(host) = given.filter(|host| fits(host)) {
             return host.to_string();
         }
-        self.pages
-            .state_dir
-            .settings()
+        Settings::of(&self.pages.state_dir)
             .setting("github_host")
             .as_str()
             .filter(|host| fits(host))
@@ -138,9 +137,7 @@ impl Run {
     }
 
     fn title(&self) -> String {
-        self.pages
-            .state_dir
-            .settings()
+        Settings::of(&self.pages.state_dir)
             .setting("title")
             .as_str()
             .filter(|title| !title.is_empty())
@@ -163,7 +160,7 @@ impl Run {
 
     /// The line under Start watching: "3 repos · checks every 1 min · notifications on · …".
     fn summary_context(&self, count: usize, interval: Option<u64>) -> Value {
-        let settings = self.pages.state_dir.settings();
+        let settings = Settings::of(&self.pages.state_dir);
         let seconds = interval
             .or_else(|| settings.setting("check_interval").as_u64())
             .unwrap_or(60);

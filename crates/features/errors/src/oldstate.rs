@@ -2,6 +2,7 @@
 //! `state_dir` an old config named, `<tickets_dir>/.pr-watch`) is named in Errors under "state folder" until it is
 //! gone: with the programs that still use it, or, when none does, with the line that removes it. Looked at most every
 //! 15 minutes (`lsof` and `ps` take a second each).
+use prw_core::config::Settings;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -26,7 +27,7 @@ fn old_folders(state_dir: &StateDir) -> Vec<PathBuf> {
     if let Some(user) = std::env::var_os("HOME").map(PathBuf::from) {
         named.push(user.join("Library/Application Support/PR Watch/state"));
     }
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     if let Some(old) = settings.setting("state_dir").as_str() {
         named.push(PathBuf::from(old));
     }

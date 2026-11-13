@@ -3,6 +3,7 @@
 //! Testing statuses names it (`tickets.testing_statuses`, names split by commas, case ignored). The search reads your
 //! tickets and those you had that are in a testing status now. Jira's status names are asked once a day and kept.
 use prw_core::clock;
+use prw_core::config::Settings;
 use prw_core::jira::Jira;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
@@ -14,7 +15,7 @@ const DAY: i64 = 86_400;
 
 /// The names Settings › Tickets' Testing statuses gives, as typed: "Verify, UAT" is ["Verify", "UAT"].
 pub fn given(state_dir: &StateDir) -> Vec<String> {
-    state_dir.settings().setting("tickets")["testing_statuses"]
+    Settings::of(state_dir).setting("tickets")["testing_statuses"]
         .as_str()
         .unwrap_or("")
         .split(',')

@@ -1,6 +1,7 @@
 //! What the app does after each check: the pushes that are still to run, the replies still due, and the worktrees of
 //! PRs that ended. One line in the actions log for each thing it did.
 use prw_core::checkouts::Checkouts;
+use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::path::Path;
@@ -59,7 +60,7 @@ fn pushes(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Fai
 
 /// Push notes that a push left and GitHub did not take: posted now.
 fn notes(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Failure> {
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     for (key, _) in keep::notes(ctx.conn, PUSH_NOTE_DUE)? {
         if let Some(repo) = key
             .parse::<PrKey>()
@@ -74,7 +75,7 @@ fn notes(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Fail
 
 /// Replies that came due and were not posted (GitHub failed): posted now.
 fn replies(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Failure> {
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     for key in keep::Replies::on(ctx.conn).keys_due()? {
         if let Some(repo) = key
             .parse::<PrKey>()
@@ -95,7 +96,7 @@ fn worktrees(ctx: &Ctx, state_dir: &StateDir) {
         .into_iter()
         .map(|session| session.folder)
         .collect();
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     for (name, number, folder) in Checkouts::new(state_dir).all() {
         let pr_key = PrKey::new(&name, number);
         let key = pr_key.to_string();

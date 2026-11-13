@@ -1,5 +1,6 @@
 //! The loop: one check at a time, when the interval, the hours and the power say. Check now waits for the check and
 //! says what it did; pressed during a check, it waits for the next one. Shut down holds also after a restart.
+use prw_core::config::Settings;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -185,7 +186,7 @@ impl Watcher {
                 return None;
             }
             Daily::new(&state_dir).run(&registry).ok()?;
-            prw_errors::forget_old(&state_dir, state_dir.settings().keep_logs_days());
+            prw_errors::forget_old(&state_dir, Settings::of(&state_dir).keep_logs_days());
             keep::serve_put(&mut conn, DAILY, &today).ok()
         })
         .await;

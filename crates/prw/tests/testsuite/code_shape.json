@@ -28,7 +28,7 @@
     "context_first": 66,
     "fat_libs": 0,
     "files_without_type": 12,
-    "impls_outside_type_file": 5,
+    "impls_outside_type_file": 4,
     "tuple_args": 6
   },
   "errors": {

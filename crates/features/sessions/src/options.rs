@@ -1,6 +1,7 @@
 //! What a kind of session gives its launch, as one typed value: its prompt, its model, its word table and its folder.
 //! Everything else is the same for every kind (`launch`). A difference between kinds is a row of a table here, with
 //! its reason.
+use prw_core::config::Settings;
 use std::path::PathBuf;
 
 use prw_core::prkey::PrKey;
@@ -95,7 +96,7 @@ fn skills_file(job: &Job, state_dir: &StateDir) -> Option<PathBuf> {
 
 pub fn of(job: &Job, state_dir: &StateDir, id: &str) -> Options {
     let (row, task) = row_and_task(job.kind);
-    let (mut name, effort) = state_dir.settings().model_of(row);
+    let (mut name, effort) = Settings::of(state_dir).model_of(row);
     // the judge of a stuck session is a cheap look (DECISIONS 2026-11-08): Sonnet, with no Settings row to change it
     if job.kind == Kind::Watch && name.is_empty() {
         name = "sonnet".into();

@@ -2,6 +2,7 @@
 //! marked reviewed only when both were posted, and the claim is always released. `run` writes what is to be posted,
 //! starts the posting as a program of its own and answers within `ANSWER` (its limit, `PRW_ANSWER_MS` for tests):
 //! a slow GitHub does not hold the session, the posting goes on. A failed post is one line and marks nothing.
+use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::process::{Command, Stdio};
@@ -169,7 +170,7 @@ pub fn resume(ctx: &mut Ctx, state_dir: &StateDir) {
     let Ok(ends) = keep::notes(ctx.conn, END) else {
         return;
     };
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     for (key, text) in ends {
         let stuck = serde_json::from_str::<End>(&text)
             .is_ok_and(|end| end.state == "pending" && end.at + ABANDONED < ctx.now);

@@ -1,5 +1,6 @@
 //! The issue exports: `fetch` (one issue as XML), `root` (the work root of each), `sync` (a ticket, its parent and its
 //! subtasks filed in the tickets folder) and `text` (the description and comments through the REST API).
+use prw_core::config::Settings;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -77,7 +78,7 @@ pub fn root(state_dir: &StateDir, keys: &[&str]) -> Reply {
 }
 
 pub fn tickets_dir(state_dir: &StateDir) -> Result<PathBuf, Failure> {
-    let dir = state_dir.settings().setting("tickets_dir");
+    let dir = Settings::of(state_dir).setting("tickets_dir");
     let dir = dir.as_str().unwrap_or("").trim();
     if dir.is_empty() {
         return Err(usage(
@@ -143,7 +144,7 @@ pub fn sync(state_dir: &StateDir, key: &str, service: Option<&str>) -> Reply {
     }
     let service = service_of(service, &root, key)?;
     let root_xml = get(&root)?;
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     let listed: Vec<String> = settings
         .watched()
         .iter()

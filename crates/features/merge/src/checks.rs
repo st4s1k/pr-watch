@@ -3,6 +3,7 @@
 //! worktree. Its words: `prw check-staged` (the fixes pushed like any fix) and `prw check-call` (your call).
 
 use prw_core::check::Round;
+use prw_core::config::Settings;
 use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
@@ -25,7 +26,7 @@ const FAILED_ON_MAIN: &str =
 fn repo_of(state_dir: &StateDir, key: &str) -> Option<Repo> {
     key.parse::<PrKey>()
         .ok()
-        .and_then(|pr| state_dir.settings().repo(pr.repo()))
+        .and_then(|pr| Settings::of(state_dir).repo(pr.repo()))
 }
 
 fn red(picture: &Picture) -> bool {

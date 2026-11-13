@@ -1,6 +1,7 @@
 //! The old LaunchAgent: `local.pr-watch` ran the old watcher every check interval. prw serve checks by itself, so the
 //! job is booted out and its plist removed from `~/Library/LaunchAgents`. The one step that cannot be taken back (the
 //! old release writes both again when you go back to it).
+use prw_core::config::Settings;
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
@@ -16,8 +17,7 @@ const LIMIT: Duration = Duration::from_secs(90);
 const NOT_LOADED: &str = "No such process";
 
 fn label(state_dir: &StateDir) -> String {
-    state_dir
-        .settings()
+    Settings::of(state_dir)
         .setting("label")
         .as_str()
         .filter(|label| !label.is_empty())

@@ -1,5 +1,6 @@
 //! The small words: version, db, paths, tables, logs rotate, daily.
 
+use prw_core::config::Settings;
 use prw_core::log::{self, Logs};
 use prw_core::statedir::StateDir;
 use prw_core::table::TableDef;
@@ -102,7 +103,7 @@ fn table_json(table: &TableDef) -> Value {
 
 pub fn rotate(state_dir: &StateDir) -> Reply {
     let rotated = Logs::new(state_dir)
-        .rotate(state_dir.settings().keep_logs_days(), clock::now())
+        .rotate(Settings::of(state_dir).keep_logs_days(), clock::now())
         .map_err(|why| usage(format!("the logs cannot be rotated: {why}")))?;
     let line = format!(
         "logs rotate: {} archived, {} deleted",

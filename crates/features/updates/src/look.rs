@@ -2,6 +2,7 @@
 //! and the Errors panel when it fails), and what the page reads (`status`). An update is offered only for a release
 //! newer than the one this copy runs, and installs exactly that release, never a branch head.
 
+use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::here::{self, Here};
 use prw_core::statedir::StateDir;
@@ -33,7 +34,7 @@ pub struct Cfg {
 }
 
 pub fn cfg(state_dir: &StateDir) -> Cfg {
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     let flag = |key: &str| settings.setting(key).as_bool().unwrap_or(false);
     Cfg {
         interval: settings

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.376.0 · 2026-11-13
 
 ### A story has one QA note, written by the session of its last merge
 - **Fixed** A story's For QA note is now written once, by the session of the story's last merge, and covers every

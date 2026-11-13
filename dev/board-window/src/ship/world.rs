@@ -337,7 +337,7 @@ pub fn not_last_part(text: &str) -> bool {
 }
 
 /// One queuedir verb on that queue: why it was refused or not pushed
-fn queuedir_on(q: &Queue, words: &[&str]) -> Result<String, String> {
+fn queuedir_on(q: &Queue, words: &[&str]) -> Result<String, crate::Error> {
     queuedir::run_on(q, &words.iter().map(|word| word.to_string()).collect::<Vec<_>>())
 }
 

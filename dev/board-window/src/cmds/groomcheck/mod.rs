@@ -31,6 +31,7 @@ use self::world::{load, Place, World};
 use super::files::{object, say, update_record};
 use super::overlap::files;
 use crate::bundle::run_line;
+use crate::Error;
 use crate::reader::items::{dots_off, Kind, Size};
 use crate::reader::{order, procs};
 use serde_json::{json, Map, Value};
@@ -81,7 +82,7 @@ fn fingerprint(tools: &Path) -> String {
 }
 
 /// The checks run, the record kept. The flags, and the report's lines
-fn check(tools: &Path, w: &World, now: i64) -> Result<(Vec<Flag>, String), String> {
+fn check(tools: &Path, w: &World, now: i64) -> Result<(Vec<Flag>, String), Error> {
     let flags = checks::all(w, tools, now);
     let before = set_of(&object(&state_file(tools)), "flagged");
     let keys: HashSet<String> = flags.iter().map(key).collect();
@@ -111,7 +112,7 @@ fn news<'a>(w: &'a World, flags: &[Flag], seen: &Seen) -> (Vec<&'a String>, Hash
 /// The watchdog's call. `tend` looks at every call (a runner that went down, a lane that has a freed item, no reading of the
 /// whole queue), the checks at most hourly and when the queue changed. A tend that failed is not tried again within the hour
 /// while the queue is the same, so a stuck move is not said at every look.
-pub fn tick_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, String> {
+pub fn tick_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, Error> {
     let state = object(&state_file(tools));
     let failed = state.get("tend_failed").and_then(Value::as_i64).unwrap_or(0);
     let stuck = now - failed < HOUR && state.get("tend_failed_queue").and_then(Value::as_str) == Some(&fingerprint(tools));
@@ -149,18 +150,17 @@ fn when(tools: &Path, seen: &Seen, now: i64) -> (bool, bool) {
 
 /// The model sweeps off or on: the groom's When line written as `set-setting groom when` does. Off is an empty line; On writes
 /// the default time only where the line is empty, a time you set stays
-fn set_sweep(tools: &Path, off: bool) -> Result<String, String> {
+fn set_sweep(tools: &Path, off: bool) -> Result<String, Error> {
     let stored = fs::read_to_string(tools.join("state/sessions.json")).unwrap_or_default();
     let line = match (off, jobclock::line_in(&stored, "groom")) {
         (true, _) => String::new(),
         (false, set) if set.is_empty() => jobclock::default_line("groom").to_string(),
         (false, set) => set,
     };
-    let line = line.as_str();
-    Ok(super::setsetting::run(tools, &["groom".into(), "when".into(), line.into()], false)?)
+    super::setsetting::run(tools, &["groom".into(), "when".into(), line], false)
 }
 
-fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, String> {
+fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, Error> {
     let (w, state) = (load(tools), object(&state_file(tools)));
     let flags = checks::all(&w, tools, now);
     let seen = seen_of(&state);
@@ -238,7 +238,7 @@ fn unclean(w: &World, flags: &[Flag], titles: &[String]) -> Vec<String> {
     why
 }
 
-pub fn run_at(tools: &Path, args: &[String], now: i64) -> Result<String, String> {
+pub fn run_at(tools: &Path, args: &[String], now: i64) -> Result<String, Error> {
     match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         [] => check(tools, &load(tools), now).map(|(_, report)| report),
         ["tick"] => tick_at(tools, &up_now(), now),
@@ -255,13 +255,13 @@ pub fn run_at(tools: &Path, args: &[String], now: i64) -> Result<String, String>
             let why = unclean(&w, &flags, &titles);
             Ok(if why.is_empty() { "clean".into() } else { format!("not clean: {}", why.join("; ")) })
         }
-        _ => Err(USAGE.into()),
+        _ => Err(Error::Usage(USAGE.to_string())),
     }
 }
 
 /// Starts the sweep session unless one lives: `has` says whether a tmux session of that name runs, `spawn` starts one
 /// detached with its command. The sweep is asked for now (PRW_GROOM_NOW), as the Run button means it
-pub fn start_with(tools: &Path, has: impl Fn(&str) -> bool, spawn: impl FnOnce(&str, &str) -> Result<(), String>) -> Result<String, String> {
+pub fn start_with(tools: &Path, has: impl Fn(&str) -> bool, spawn: impl FnOnce(&str, &str) -> Result<(), Error>) -> Result<String, Error> {
     if has(SWEEP) {
         return Ok("a sweep already runs".into());
     }
@@ -269,15 +269,15 @@ pub fn start_with(tools: &Path, has: impl Fn(&str) -> bool, spawn: impl FnOnce(&
     Ok(format!("sweep started: tmux attach -t {SWEEP}"))
 }
 
-fn start(tools: &Path) -> Result<String, String> {
+fn start(tools: &Path) -> Result<String, Error> {
     use crate::control::{RealTmux, Tmux};
     start_with(tools, |name| RealTmux.has(name), |name, command| {
         RealTmux.start(name, command);
-        RealTmux.has(name).then_some(()).ok_or_else(|| "tmux did not start the sweep".to_string())
+        RealTmux.has(name).then_some(()).ok_or_else(|| Error::Failed("tmux did not start the sweep".to_string()))
     })
 }
 
-pub fn run(tools: &Path, args: &[String]) -> Result<String, String> {
+pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
     let now = jiff::Timestamp::now().as_second();
     // the sweep the Run button started asks for itself: the groom's sweep call is `groom-check sweep`, no more
     if args == ["sweep"] && std::env::var_os("PRW_GROOM_NOW").is_some_and(|v| v == "1") {

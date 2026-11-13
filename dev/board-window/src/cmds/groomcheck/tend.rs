@@ -5,6 +5,7 @@
 use super::stuck;
 use super::world::{load, Entry, Place, World};
 use crate::bundle::part;
+use crate::Error;
 use crate::cmds::files::say;
 use crate::reader::hang::hours_minutes;
 use crate::reader::holds::{self, Holds};
@@ -109,7 +110,7 @@ fn failed(tools: &Path, what: &str, why: &str) -> String {
     line
 }
 
-fn apply(tools: &Path, moves: Vec<Move>, mut run: impl FnMut(&[&str]) -> Result<(), String>) -> Vec<String> {
+fn apply(tools: &Path, moves: Vec<Move>, mut run: impl FnMut(&[&str]) -> Result<(), Error>) -> Vec<String> {
     let mut lines = Vec::new();
     for m in moves {
         match m {
@@ -117,18 +118,18 @@ fn apply(tools: &Path, moves: Vec<Move>, mut run: impl FnMut(&[&str]) -> Result<
                 let verb = if from == Place::Parked { "unpark" } else { "queue-it" };
                 match run(&["queuedir", verb, folder, &id]) {
                     Ok(()) => lines.push(format!("groom moved: {title}: {} → queued, its needs are all done", from.word())),
-                    Err(why) => lines.push(failed(tools, &title, &why)),
+                    Err(why) => lines.push(failed(tools, &title, &why.to_string())),
                 }
             }
             Move::Pin { folder, id, title, why } => match run(&["queuedir", "pin", folder, &id, &why]) {
                 Ok(()) => lines.push(format!("groom moved: {title}: pinned first; {why}")),
-                Err(e) => lines.push(failed(tools, &title, &e)),
+                Err(e) => lines.push(failed(tools, &title, &e.to_string())),
             },
             Move::Start { state, tmux, count } => {
                 let cmd = format!("start-{state}");
                 match run(&[&cmd]) {
                     Ok(()) => lines.push(format!("groom started: {tmux}: its lane holds {count} items")),
-                    Err(why) => lines.push(failed(tools, &cmd, &why)),
+                    Err(why) => lines.push(failed(tools, &cmd, &why.to_string())),
                 }
             }
         }
@@ -136,21 +137,20 @@ fn apply(tools: &Path, moves: Vec<Move>, mut run: impl FnMut(&[&str]) -> Result<
     lines
 }
 
-fn run_queue(tools: &Path, args: &[&str]) -> Result<(), String> {
+fn run_queue(tools: &Path, args: &[&str]) -> Result<(), Error> {
     let out = part(tools)
         .args(args)
         .env("QUEUE_BY", "the groom")
-        .output()
-        .map_err(|e| e.to_string())?;
+        .output()?;
     if out.status.success() {
         return Ok(());
     }
     let stderr = String::from_utf8_lossy(&out.stderr);
     let first = stderr.lines().find(|l| !l.trim().is_empty()).unwrap_or("failed").trim();
-    Err(first.to_string())
+    Err(Error::Failed(first.to_string()))
 }
 
-pub fn tend_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, String> {
+pub fn tend_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, Error> {
     let state = tools.join("state");
     let w = load(tools);
     let holds = holds::read(&mut Kept::default(), &state);

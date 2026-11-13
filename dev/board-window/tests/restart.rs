@@ -195,7 +195,7 @@ fn a_failed_quiet_build_is_told_once_and_not_repeated_for_the_same_commit() {
     let krate = dir.join(CRATE);
     let built = commit_all(&dir, &["dev/board-window/src/lib.rs"]);
     let mut last = None;
-    let said = rebuild(&krate, false, &mut last, || Err("error: no".into()));
+    let said = rebuild(&krate, false, &mut last, || Err(prw_dev::Error::Failed("error: no".into())));
     assert_eq!(said.as_deref(), Some("error: no"));
     assert_eq!(last.as_deref(), Some(built.as_str()));
     assert_eq!(rebuild(&krate, false, &mut last, || panic!("built the same commit again")), None);

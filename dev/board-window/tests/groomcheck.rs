@@ -5,6 +5,7 @@
 mod common;
 use common::Tools;
 use prw_dev::cmds::groomcheck::{run_at, tend_at, tick_at};
+use prw_dev::Error;
 use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::fs;
@@ -295,8 +296,11 @@ fn an_add_that_the_code_finds_nothing_about_is_clean() {
 #[test]
 fn a_wrong_call_says_how_to_call_it_and_the_help_lists_the_command() {
     let t = Tools::new("gc-usage");
-    assert!(run_at(t.path(), &args(&["add"]), T0).unwrap_err().starts_with("usage:"));
-    assert!(run_at(t.path(), &args(&["nope"]), T0).unwrap_err().starts_with("usage:"));
+    for wrong in [&["add"][..], &["nope"]] {
+        let why = run_at(t.path(), &args(wrong), T0).unwrap_err();
+        assert!(matches!(why, Error::Usage(_)), "{why:?}");
+        assert!(why.to_string().starts_with("usage:"));
+    }
     let _ = Path::new("");
 }
 
@@ -309,7 +313,9 @@ fn a_sweep_asked_for_now_runs_though_none_is_due_and_is_marked_like_the_due_one(
     let out: Value = serde_json::from_str(&check(&t, &["sweep", "--now"], T0 + 100)).unwrap();
     assert_eq!((out["kind"].as_str(), out["count"].as_u64()), (Some("weekly"), Some(1)), "every live item");
     assert_eq!(check(&t, &["sweep"], T0 + 200), "", "begun: the due check does not start it again");
-    assert!(run_at(t.path(), &args(&["sweep", "--later"]), T0).unwrap_err().starts_with("usage:"));
+    let later = run_at(t.path(), &args(&["sweep", "--later"]), T0).unwrap_err();
+    assert!(matches!(later, Error::Usage(_)), "{later:?}");
+    assert!(later.to_string().starts_with("usage:"));
 }
 
 #[test]

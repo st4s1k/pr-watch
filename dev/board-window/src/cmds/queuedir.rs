@@ -5,6 +5,7 @@
 // (queue.log says why).
 use super::files::with_lock;
 use crate::queue::Queue;
+use crate::Error;
 use std::path::Path;
 
 /// The verbs this runs
@@ -182,16 +183,16 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
 }
 
 /// The board's press: the words after `queuedir`; the program's words, or why not
-pub fn run(tools: &Path, args: &[String]) -> Result<String, String> {
+pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
     run_on(&Queue::at(tools), args)
 }
 
 /// The same on a queue whose fields the caller filled (the tests set no environment)
-pub fn run_on(q: &Queue, args: &[String]) -> Result<String, String> {
+pub fn run_on(q: &Queue, args: &[String]) -> Result<String, Error> {
     match go(q, args) {
         Went::Pushed => Ok(String::new()),
-        Went::NotPushed => Err("queuedir: committed here, not on origin: queue.log says why".to_string()),
-        Went::Refused(why) => Err(why),
+        Went::NotPushed => Err(Error::Failed("queuedir: committed here, not on origin: queue.log says why".to_string())),
+        Went::Refused(why) => Err(Error::Refused(why)),
     }
 }
 

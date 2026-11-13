@@ -422,3 +422,29 @@ fn a_long_head_is_cut_to_about_40_characters_and_a_part_keeps_its_number() {
     assert_eq!(by("w").waits_short, "waits for The dev tools move to Rust and every…");
     assert_eq!(by("p").waits_short, "waits for The dev tools move to Rust and every…, part 6 of 8");
 }
+
+#[test]
+fn a_chain_of_needs_names_the_item_that_blocks_and_a_parked_one_says_whose_move() {
+    let t = Tools::new("blocker");
+    let why = |w: &str| json!({"queued": hours_ago(1), "parked": {"at": "2026-11-11 03:45", "why": w}});
+    t.item("parked/refactor", "machine-shape", why("waits for the maintainer: pick one"));
+    t.item("refactor", "action-enum", json!({"queued": hours_ago(1), "needs": ["machine-shape"]}));
+    t.item("refactor", "app-root", json!({"queued": hours_ago(1), "needs": ["action-enum"]}));
+    t.item("refactor", "card", json!({"queued": hours_ago(1), "needs": ["app-root"]}));
+    t.item("parked/refactor", "odd", why("waits for the next release"));
+    t.item("refactor", "after-odd", json!({"queued": hours_ago(1), "needs": ["odd"]}));
+    t.item("bugs", "far", json!({"queued": hours_ago(1)}));
+    t.item("refactor", "after-far", json!({"queued": hours_ago(1), "needs": ["far"]}));
+    t.item("refactor", "loop-a", json!({"queued": hours_ago(1), "needs": ["loop-b"]}));
+    t.item("refactor", "loop-b", json!({"queued": hours_ago(1), "needs": ["loop-a"]}));
+    let rows = lane(&t, "refactor", &[], &no_prices());
+    assert!(rows.bad.is_empty(), "{:?}", rows.bad);
+    let by = |id: &str| rows.rows.iter().find(|r| r.id == id).unwrap();
+    assert_eq!(by("card").waits, "waits for your answer on Title of machine-shape.", "not app-root");
+    assert_eq!(by("card").waits_short, "waits for your answer on Title of machine-shape");
+    assert_eq!(by("after-odd").waits, "waits for Title of odd. (parked)");
+    assert_eq!(by("after-far").waits_short, "waits for Title of far (bugs)", "another lane's queued item, as before");
+    assert_eq!(by("action-enum").after_parked, ["machine-shape"]);
+    assert!(by("card").after_parked.is_empty());
+    assert!(!by("loop-a").waits.is_empty(), "a loop of needs ends the walk");
+}

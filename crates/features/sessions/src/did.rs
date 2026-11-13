@@ -1,5 +1,6 @@
 //! What a review session did: each tool call it made, in the order they ran, one note each in pr-watch.db until the
 //! job that owns the session clears them. The rows of a run (prw-reviews) are made of them.
+use crate::Error;
 use prw_core::keep;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
@@ -82,7 +83,7 @@ pub fn keep(
     (id, kind): (&str, Kind),
     hook: &Value,
     at: i64,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     let Some(done) = keeps(kind).then(|| row(hook, at)).flatten() else {
         return Ok(());
     };
@@ -91,12 +92,12 @@ pub fn keep(
         .map_or(0, |since| since.subsec_micros());
     let key = format!("{id}/{at:012}{micros:06}{:07}", std::process::id());
     let note = json!({"at": done.at, "what": done.what, "why": done.why, "book": done.book});
-    keep::note_put(conn, KIND, &key, &note.to_string()).map_err(|why| why.line)
+    keep::note_put(conn, KIND, &key, &note.to_string()).map_err(Error::from)
 }
 
 /// Every tool call kept for session `id`, in the order they ran.
-pub fn of(conn: &Connection, id: &str) -> Result<Vec<Done>, String> {
-    let notes = keep::notes_under(conn, KIND, &format!("{id}/")).map_err(|why| why.line)?;
+pub fn of(conn: &Connection, id: &str) -> Result<Vec<Done>, Error> {
+    let notes = keep::notes_under(conn, KIND, &format!("{id}/"))?;
     Ok(notes
         .iter()
         .filter_map(|(_, text)| serde_json::from_str::<Value>(text).ok())
@@ -110,6 +111,6 @@ pub fn of(conn: &Connection, id: &str) -> Result<Vec<Done>, String> {
 }
 
 /// Forget what session `id` did: a new pass starts clean.
-pub fn clear(conn: &mut Connection, id: &str) -> Result<(), String> {
-    keep::note_del_under(conn, KIND, &format!("{id}/")).map_err(|why| why.line)
+pub fn clear(conn: &mut Connection, id: &str) -> Result<(), Error> {
+    keep::note_del_under(conn, KIND, &format!("{id}/")).map_err(Error::from)
 }

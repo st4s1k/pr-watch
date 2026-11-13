@@ -1,6 +1,7 @@
 //! A session of yours on a PR or a ticket: your own Claude in your folder of the repo, with a first prompt PR Watch hands it. It is
 //! no job of PR Watch's: no guard, no hooks, none of PR Watch's marks, and no limit of Settings › Usage holds it. It
 //! has a record (kind `mine`) so the PR or ticket knows it, the Sessions sheet lists it and the page's terminal opens it.
+use crate::Error;
 use std::path::Path;
 
 use prw_core::prkey::PrKey;
@@ -19,7 +20,7 @@ pub fn open(
     pr: &PrKey,
     folder: &Path,
     prompt: &str,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     let wanted = Record {
         id: format!(
             "{}-{}-{}",
@@ -41,7 +42,7 @@ pub fn open_ticket(
     repo: &str,
     folder: &Path,
     prompt: &str,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     launch_yours(state_dir, ticket_record(key, repo), key, (folder, prompt))
 }
 
@@ -69,16 +70,16 @@ fn launch_yours(
     wanted: Record,
     ticket: &str,
     (folder, prompt): (&Path, &str),
-) -> Result<String, String> {
-    let mut conn = store::open(&state_dir.db())?;
+) -> Result<String, Error> {
+    let mut conn = store::open(&state_dir.db()).map_err(Error::Core)?;
     crate::end::reap(&mut conn, state_dir)?;
-    let claude = env::claude()?;
+    let claude = env::claude().map_err(Error::Core)?;
     let now = clock::now();
     let pr = wanted.pr.clone();
     let wanted = Record {
         kind: Kind::Mine,
         job: Kind::Mine.word().into(),
-        claude: env::new_claude_id()?,
+        claude: env::new_claude_id().map_err(Error::Core)?,
         since: now,
         began: now,
         state: "starting".into(),
@@ -86,11 +87,11 @@ fn launch_yours(
         ..wanted
     };
     let (id, resume) = match record::claim(&mut conn, &wanted, true)? {
-        Claim::Has(_) => return Err("your session on it runs already".into()),
+        Claim::Has(_) => return Err(Error::MineRuns),
         Claim::Placed(id) => (id, false),
         Claim::Resumed(id) => (id, true),
     };
-    let session = record::get(&conn, &id)?.ok_or_else(|| format!("{id} is not kept"))?;
+    let session = record::get(&conn, &id)?.ok_or_else(|| Error::NotKept(id.clone()))?;
     let mut command = vec![
         claude.display().to_string(),
         if resume { "--resume" } else { "--session-id" }.into(),
@@ -113,7 +114,7 @@ fn launch_yours(
         Ok(()) => record::set_state(&mut conn, &id, Session::Working)?,
         Err(why) => {
             record::set_state(&mut conn, &id, Session::Ended)?;
-            return Err(why);
+            return Err(Error::Core(why));
         }
     }
     Ok(id)

@@ -2518,3 +2518,60 @@ mod word_checks_first {
         server.stop();
     }
 }
+
+mod sessions_error_words {
+    #[test]
+    fn the_sessions_errors_keep_their_words() {
+        use prw_sessions::Error;
+        let said = |error: Error| error.to_string();
+        assert_eq!(
+            said(Error::from(rusqlite::Error::InvalidQuery)),
+            format!("pr-watch.db: {}", rusqlite::Error::InvalidQuery)
+        );
+        assert_eq!(said(Error::from(std::io::Error::other("gone"))), "gone");
+        assert_eq!(
+            said(Error::NotMade {
+                folder: "/some/folder".into(),
+                why: std::io::Error::other("no room"),
+            }),
+            "/some/folder cannot be made: no room"
+        );
+        assert_eq!(said(Error::from(prw_core::wire::refused("kept"))), "kept");
+        assert_eq!(said(Error::Core("it said".into())), "it said");
+        assert_eq!(
+            said(Error::NotAnEvent("nap".into())),
+            "nap is not an event: stop, approval, idle, end, tool, status, prompt"
+        );
+        assert_eq!(said(Error::SayFirst), prw_sessions::now::SAY);
+        assert_eq!(said(Error::NoSession("s1".into())), "no session s1 is kept");
+        assert_eq!(said(Error::NotKept("s1".into())), "s1 is not kept");
+        assert_eq!(
+            said(Error::NotLive("s1".into())),
+            "s1 is not a live session"
+        );
+        assert_eq!(said(Error::MineIsNoKind), "mine is no kind of session");
+        assert_eq!(
+            said(Error::StillRunning("s1".into())),
+            "session s1 is still running"
+        );
+        assert_eq!(said(Error::MineRuns), "your session on it runs already");
+        assert_eq!(said(Error::Held("limit".into())), "limit");
+        assert_eq!(
+            said(Error::NoMessages("s1".into())),
+            "s1 takes no session messages"
+        );
+        assert_eq!(
+            said(Error::SendTimedOut(90)),
+            "the send took more than 90 s"
+        );
+        assert_eq!(said(Error::Messenger("it said".into())), "it said");
+        assert_eq!(
+            said(Error::NoVerdict),
+            "the messenger said neither SENT nor FAILED"
+        );
+        assert_eq!(
+            String::from(Error::MineRuns),
+            "your session on it runs already"
+        );
+    }
+}

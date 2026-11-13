@@ -11,9 +11,9 @@ pub enum Error {
     /// A checkout's refusal, with the words it had.
     #[error("{0}")]
     Stored(String),
-    /// What the sessions crate said, a `String` until it is converted.
+    /// What the sessions crate said.
     #[error("{0}")]
-    Sessions(String),
+    Sessions(#[from] prw_sessions::Error),
     /// GitHub gave no answer to a write.
     #[error("{0}")]
     NoAnswer(String),

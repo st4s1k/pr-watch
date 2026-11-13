@@ -516,7 +516,7 @@ impl Ticket {
             Ok(()) => Ok(said),
             Err(why) => {
                 let _ = self.move_as((conn, reg), (StepEvent::Stop, Who::You), None, now);
-                Err(why)
+                Err(why.into())
             }
         }
     }

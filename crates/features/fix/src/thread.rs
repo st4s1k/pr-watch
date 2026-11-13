@@ -299,7 +299,7 @@ pub fn on_cards(
     now: i64,
     status: &mut Value,
 ) -> Result<(), Error> {
-    let live = record::live(conn).map_err(Error::Sessions)?;
+    let live = record::live(conn)?;
     for card in status["myPrs"].as_array_mut().into_iter().flatten() {
         card["thread"] = thread(conn, state_dir, now, &live, card)?;
     }

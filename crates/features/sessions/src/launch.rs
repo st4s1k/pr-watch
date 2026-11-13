@@ -1,6 +1,7 @@
 //! Starting a session for a job: claim its place, then claude in a host, set up the same way for every kind. A kind
 //! gives only its `Options`; the environment, the Docker config, the folder trust, the guard, the attribution off and
 //! the id of Claude's session are the same for all.
+use crate::Error;
 use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -33,19 +34,19 @@ pub enum Started {
 
 /// Starts the session of `job`, or says why none started. A session of this PR (or ticket) and kind that ended is
 /// taken up again with `claude --resume`, unless the kind's table says it does not (a review pass is a new session).
-pub fn start(state_dir: &StateDir, job: &Job) -> Result<Started, String> {
+pub fn start(state_dir: &StateDir, job: &Job) -> Result<Started, Error> {
     start_as(state_dir, job, prw_guard::spec(job.kind).resumes, None)
 }
 
 /// `start`, and the PR's ended session of the kind is taken up again whatever the kind says: the review of your own
 /// PR is one conversation with its memory.
-pub fn start_resuming(state_dir: &StateDir, job: &Job) -> Result<Started, String> {
+pub fn start_resuming(state_dir: &StateDir, job: &Job) -> Result<Started, Error> {
     start_as(state_dir, job, true, None)
 }
 
 /// `start`, and the new session goes on in the Claude conversation `claude` (`claude --resume`): a plan's build knows
 /// what the plan read.
-pub fn start_from(state_dir: &StateDir, job: &Job, claude: &str) -> Result<Started, String> {
+pub fn start_from(state_dir: &StateDir, job: &Job, claude: &str) -> Result<Started, Error> {
     start_as(state_dir, job, false, Some(claude))
 }
 
@@ -54,16 +55,16 @@ fn start_as(
     job: &Job,
     resumes: bool,
     from: Option<&str>,
-) -> Result<Started, String> {
-    let mut conn = store::open(&state_dir.db())?;
+) -> Result<Started, Error> {
+    let mut conn = store::open(&state_dir.db()).map_err(Error::Core)?;
     end::reap(&mut conn, state_dir)?;
     // a session that goes on in a conversation is a resume, which no limit held before
     if from.is_none() {
         if let Some(why) = crate::usage::held(&mut conn, state_dir, job.kind, clock::now())? {
-            return Err(why);
+            return Err(Error::Held(why));
         }
     }
-    let claude = env::claude()?;
+    let claude = env::claude().map_err(Error::Core)?;
     let wanted = Record {
         id: job.name(),
         kind: job.kind,
@@ -72,7 +73,7 @@ fn start_as(
         job: job.kind.word().into(),
         claude: match from {
             Some(claude) => claude.into(),
-            None => env::new_claude_id()?,
+            None => env::new_claude_id().map_err(Error::Core)?,
         },
         since: clock::now(),
         began: clock::now(),
@@ -88,24 +89,24 @@ fn start_as(
         Claim::Placed(id) => (id, from.is_some()),
         Claim::Resumed(id) => (id, true),
     };
-    let session = record::get(&conn, &id)?.ok_or_else(|| format!("{id} is not kept"))?;
+    let session = record::get(&conn, &id)?.ok_or_else(|| Error::NotKept(id.clone()))?;
     go(&mut conn, state_dir, job, &session, &claude, resume)?;
     Ok(Started::Started(id))
 }
 
 /// Starts the session again from its record, in a new host with `claude --resume`: a SessionEnd with no done, or the
 /// page's terminal on a session whose host ended. Its folder, model and words are the kind's, as at its first start.
-pub fn resume(state_dir: &StateDir, id: &str) -> Result<(), String> {
+pub fn resume(state_dir: &StateDir, id: &str) -> Result<(), Error> {
     resume_with(state_dir, id, "")
 }
 
 /// `resume`, and the session hears `input` first (a resumed conversation has its first prompt already).
-pub fn resume_with(state_dir: &StateDir, id: &str, input: &str) -> Result<(), String> {
-    let mut conn = store::open(&state_dir.db())?;
-    let session = record::get(&conn, id)?.ok_or_else(|| format!("no session {id} is kept"))?;
+pub fn resume_with(state_dir: &StateDir, id: &str, input: &str) -> Result<(), Error> {
+    let mut conn = store::open(&state_dir.db()).map_err(Error::Core)?;
+    let session = record::get(&conn, id)?.ok_or_else(|| Error::NoSession(id.into()))?;
     let kind = session.kind;
     if kind == Kind::Mine {
-        return Err("mine is no kind of session".into());
+        return Err(Error::MineIsNoKind);
     }
     let pr = session
         .pr
@@ -123,7 +124,7 @@ pub fn resume_with(state_dir: &StateDir, id: &str, input: &str) -> Result<(), St
         input,
         short: false,
     };
-    let claude = env::claude()?;
+    let claude = env::claude().map_err(Error::Core)?;
     record::restart(&mut conn, id, clock::now())?;
     go(&mut conn, state_dir, &job, &session, &claude, true)
 }
@@ -136,7 +137,7 @@ fn go(
     session: &Record,
     claude: &Path,
     resume: bool,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     let mut options = options::of(job, state_dir, &session.id);
     if let Some(effort) = Fable::fall_back(
         conn,
@@ -154,7 +155,7 @@ fn go(
         end::wait_gone(state_dir, &session.host, Duration::from_secs(5));
         if Client::new(state_dir).info(&session.host).is_ok() {
             record::set_state(conn, &session.id, Session::Ended)?;
-            return Err(format!("session {} is still running", session.id));
+            return Err(Error::StillRunning(session.id.clone()));
         }
     }
     // before its program runs: its guard reads the file at its first call
@@ -175,14 +176,13 @@ fn run(
     options: &Options,
     claude: &Path,
     resume: bool,
-) -> Result<(), String> {
-    let (id, prw) = (
-        &session.id,
-        std::env::current_exe().map_err(|why| why.to_string())?,
-    );
-    std::fs::create_dir_all(&options.folder)
-        .map_err(|why| format!("{} cannot be made: {why}", options.folder.display()))?;
-    env::trust(&options.folder)?;
+) -> Result<(), Error> {
+    let (id, prw) = (&session.id, std::env::current_exe()?);
+    std::fs::create_dir_all(&options.folder).map_err(|why| Error::NotMade {
+        folder: options.folder.clone(),
+        why,
+    })?;
+    env::trust(&options.folder).map_err(Error::Core)?;
     let mut command = vec![
         claude.display().to_string(),
         if resume { "--resume" } else { "--session-id" }.into(),
@@ -215,8 +215,10 @@ fn run(
     }
     // the ticket's `$WORK`: the guard names it (`settings_json`), and Claude Code must too, or its first `ls` is refused
     if let Some(work) = ticket_work(state_dir, options.words, job.ticket) {
-        std::fs::create_dir_all(&work)
-            .map_err(|why| format!("{} cannot be made: {why}", work.display()))?;
+        std::fs::create_dir_all(&work).map_err(|why| Error::NotMade {
+            folder: work.clone(),
+            why,
+        })?;
         command.extend(["--add-dir".into(), work.display().to_string()]);
     }
     command.extend([
@@ -237,7 +239,9 @@ fn run(
         ticket: job.ticket,
         pr: &session.pr,
     };
-    Launch::new(state_dir).start(id, &label, &setup, &command)
+    Launch::new(state_dir)
+        .start(id, &label, &setup, &command)
+        .map_err(Error::Core)
 }
 
 /// The conversation of a resumed session already has its first prompt: it hears only what the job brings.

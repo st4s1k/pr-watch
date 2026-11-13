@@ -241,7 +241,7 @@ pub fn start(
         input: &text,
         short: false,
     };
-    match launch::start(state_dir, &job).map_err(Error::Sessions)? {
+    match launch::start(state_dir, &job)? {
         Started::Started(id) => {
             tell::heard(ctx.conn, (&id, key), &open.heard(), ctx.now)?;
             Ok(format!("the fix session {id} started"))

@@ -13,9 +13,9 @@ pub enum Error {
     /// A kept row's refusal, with the words it had.
     #[error("{0}")]
     Stored(String),
-    /// What the sessions crate said, a `String` until it is converted.
+    /// What the sessions crate said.
     #[error("{0}")]
-    Sessions(String),
+    Sessions(#[from] prw_sessions::Error),
     #[error("{0}")]
     Push(#[from] prw_push::Error),
     /// Who holds the PR, in the words of `owner::held`.

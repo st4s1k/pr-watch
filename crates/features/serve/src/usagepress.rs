@@ -59,7 +59,7 @@ fn open_mine(shared: &Shared, request: &Value) -> (u16, Value) {
             200,
             json!({"ok": true, "message": format!("Your session on {} is open", pr.shown())}),
         ),
-        Err(why) => refuse(409, why),
+        Err(why) => refuse(409, why.into()),
     }
 }
 

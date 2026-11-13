@@ -81,7 +81,7 @@ pub fn told(
             Some(session.id)
         }
         Err(why) => {
-            failed(state_dir, id, &session.id, &why);
+            failed(state_dir, id, &session.id, &why.to_string());
             None
         }
     }

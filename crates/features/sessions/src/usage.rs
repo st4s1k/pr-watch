@@ -1,6 +1,7 @@
 //! The limits of Settings › Usage in front of a session's start: PR Watch's sessions as the usage feature counts them,
 //! and the one check every kind of session passes before it starts (your own chat never waits).
 
+use crate::Error;
 use prw_core::check::Round;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
@@ -44,9 +45,8 @@ pub fn held(
     state_dir: &StateDir,
     kind: Kind,
     now: i64,
-) -> Result<Option<String>, String> {
-    let passes = passes(conn).map_err(|why| why.line)?;
-    let held = prw_usage::hold::check(conn, state_dir, kind.word(), now, &passes)
-        .map_err(|why| why.line)?;
+) -> Result<Option<String>, Error> {
+    let passes = passes(conn)?;
+    let held = prw_usage::hold::check(conn, state_dir, kind.word(), now, &passes)?;
     Ok(held.map(|held| held.refusal(now)))
 }

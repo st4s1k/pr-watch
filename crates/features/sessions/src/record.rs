@@ -1,6 +1,7 @@
 //! One record per session in pr-watch.db: who owns it. A job claims its place here before its host starts, in one
 //! write: the PR's session if it has one, else a new place. Nothing else keeps who owns a
 //! session, and a message finds its session by the PR here, never by a name.
+use crate::Error;
 use prw_core::config::Settings;
 use std::path::Path;
 
@@ -88,7 +89,7 @@ impl Record {
 
     /// This ended session goes on with `text`. Origin is fetched in its folder first, so a session taken up days
     /// later reads today's main: its own `git fetch` is refused. The session still goes on when the fetch fails.
-    pub fn go_on(&self, state_dir: &StateDir, text: &str) -> Result<(), String> {
+    pub fn go_on(&self, state_dir: &StateDir, text: &str) -> Result<(), Error> {
         if !self.folder.is_empty() {
             let fetched = Git::find().and_then(|git| {
                 git.run(Path::new(&self.folder), &["fetch", "--quiet", "origin"])
@@ -168,14 +169,10 @@ fn read(row: &Row) -> rusqlite::Result<Record> {
     })
 }
 
-fn broken(why: rusqlite::Error) -> String {
-    format!("pr-watch.db: {why}")
-}
-
 /// Claims a place for `wanted` (its `id` is the name to try; a taken name gets a round: `-2`, `-3`). With `resumes`
 /// the PR's ended session of the kind is taken up again; without, the job gets a new session.
-pub fn claim(conn: &mut Connection, wanted: &Record, resumes: bool) -> Result<Claim, String> {
-    let tx = store::write(conn).map_err(broken)?;
+pub fn claim(conn: &mut Connection, wanted: &Record, resumes: bool) -> Result<Claim, Error> {
+    let tx = store::write(conn)?;
     let held = tx
         .query_row(
             &format!(
@@ -185,8 +182,7 @@ pub fn claim(conn: &mut Connection, wanted: &Record, resumes: bool) -> Result<Cl
             params![wanted.pr, wanted.key, wanted.kind],
             |row| row.get::<_, String>(0),
         )
-        .optional()
-        .map_err(broken)?;
+        .optional()?;
     if let Some(id) = held {
         return Ok(Claim::Has(id));
     }
@@ -201,8 +197,7 @@ pub fn claim(conn: &mut Connection, wanted: &Record, resumes: bool) -> Result<Cl
             params![wanted.pr, wanted.key, wanted.kind],
             |row| row.get::<_, String>(0),
         )
-        .optional()
-        .map_err(broken)?
+        .optional()?
     };
     if let Some(id) = before {
         tx.execute(
@@ -210,16 +205,15 @@ pub fn claim(conn: &mut Connection, wanted: &Record, resumes: bool) -> Result<Cl
                  tool = '', tool_at = 0, restarted = 0, folder = ?3 WHERE id = ?1",
             params![id, wanted.began, wanted.folder],
         )
-        .map_err(broken)?;
-        tx.commit().map_err(broken)?;
+?;
+        tx.commit()?;
         return Ok(Claim::Resumed(id));
     }
     let mut id = wanted.id.clone();
     for round in 2.. {
         let taken: bool = tx
             .query_row("SELECT 1 FROM sessions WHERE id = ?1", [&id], |_| Ok(true))
-            .optional()
-            .map_err(broken)?
+            .optional()?
             .is_some();
         if !taken {
             break;
@@ -239,47 +233,43 @@ pub fn claim(conn: &mut Connection, wanted: &Record, resumes: bool) -> Result<Cl
             wanted.since,
             wanted.folder
         ],
-    )
-    .map_err(broken)?;
-    tx.commit().map_err(broken)?;
+    )?;
+    tx.commit()?;
     Ok(Claim::Placed(id))
 }
 
 /// Moves the record to `state`.
-pub fn set_state(conn: &mut Connection, id: &str, state: Session) -> Result<(), String> {
-    let tx = store::write(conn).map_err(broken)?;
+pub fn set_state(conn: &mut Connection, id: &str, state: Session) -> Result<(), Error> {
+    let tx = store::write(conn)?;
     tx.execute(
         "UPDATE sessions SET state = ?2 WHERE id = ?1",
         params![id, state.id()],
-    )
-    .map_err(broken)?;
-    tx.commit().map_err(broken)
+    )?;
+    tx.commit().map_err(Error::Db)
 }
 
 /// The sessions that have not ended, oldest first.
-pub fn live(conn: &Connection) -> Result<Vec<Record>, String> {
-    let mut query = conn
-        .prepare(&format!(
-            "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' ORDER BY since, id"
-        ))
-        .map_err(broken)?;
-    let rows = query.query_map([], read).map_err(broken)?;
-    rows.collect::<Result<_, _>>().map_err(broken)
+pub fn live(conn: &Connection) -> Result<Vec<Record>, Error> {
+    let mut query = conn.prepare(&format!(
+        "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' ORDER BY since, id"
+    ))?;
+    let rows = query.query_map([], read)?;
+    rows.collect::<Result<_, _>>().map_err(Error::Db)
 }
 
 /// The live session that holds `pr`.
-pub fn of_pr(conn: &Connection, pr: &str) -> Result<Option<Record>, String> {
+pub fn of_pr(conn: &Connection, pr: &str) -> Result<Option<Record>, Error> {
     conn.query_row(
         &format!("SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND pr = ?1"),
         [pr],
         read,
     )
     .optional()
-    .map_err(broken)
+    .map_err(Error::Db)
 }
 
 /// The plan or build session PR Watch started for the ticket, and whether it still lives: the newest one, live or ended.
-pub fn of_ticket(conn: &Connection, ticket: &str) -> Result<Option<Record>, String> {
+pub fn of_ticket(conn: &Connection, ticket: &str) -> Result<Option<Record>, Error> {
     conn.query_row(
         &format!(
             "SELECT {COLUMNS} FROM sessions WHERE key = ?1 AND kind IN ('plan', 'build') ORDER BY began DESC LIMIT 1"
@@ -288,11 +278,11 @@ pub fn of_ticket(conn: &Connection, ticket: &str) -> Result<Option<Record>, Stri
         read,
     )
     .optional()
-    .map_err(broken)
+    .map_err(Error::Db)
 }
 
 /// The story's session: the live plan or build session of the ticket, none for a ticket with no key or none running.
-pub fn story_of(conn: &Connection, ticket: &str) -> Result<Option<Record>, String> {
+pub fn story_of(conn: &Connection, ticket: &str) -> Result<Option<Record>, Error> {
     if ticket.is_empty() {
         return Ok(None);
     }
@@ -302,7 +292,7 @@ pub fn story_of(conn: &Connection, ticket: &str) -> Result<Option<Record>, Strin
 }
 
 /// The live session that works on `pr`: the live session that holds it, a review session apart (it only reads).
-pub fn worker_of_pr(conn: &Connection, pr: &str) -> Result<Option<Record>, String> {
+pub fn worker_of_pr(conn: &Connection, pr: &str) -> Result<Option<Record>, Error> {
     conn.query_row(
         &format!(
             "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND pr = ?1 AND kind != 'review'"
@@ -311,29 +301,27 @@ pub fn worker_of_pr(conn: &Connection, pr: &str) -> Result<Option<Record>, Strin
         read,
     )
     .optional()
-    .map_err(broken)
+    .map_err(Error::Db)
 }
 
 /// The session `id`.
-pub fn get(conn: &Connection, id: &str) -> Result<Option<Record>, String> {
+pub fn get(conn: &Connection, id: &str) -> Result<Option<Record>, Error> {
     conn.query_row(
         &format!("SELECT {COLUMNS} FROM sessions WHERE id = ?1"),
         [id],
         read,
     )
     .optional()
-    .map_err(broken)
+    .map_err(Error::Db)
 }
 
 /// Every session prw has started, live or ended, newest first.
-pub fn all(conn: &Connection) -> Result<Vec<Record>, String> {
-    let mut query = conn
-        .prepare(&format!(
-            "SELECT {COLUMNS} FROM sessions ORDER BY began DESC, id"
-        ))
-        .map_err(broken)?;
-    let rows = query.query_map([], read).map_err(broken)?;
-    rows.collect::<Result<_, _>>().map_err(broken)
+pub fn all(conn: &Connection) -> Result<Vec<Record>, Error> {
+    let mut query = conn.prepare(&format!(
+        "SELECT {COLUMNS} FROM sessions ORDER BY began DESC, id"
+    ))?;
+    let rows = query.query_map([], read)?;
+    rows.collect::<Result<_, _>>().map_err(Error::Db)
 }
 
 /// What an event of a hook changes. A `None` leaves the field as it is.
@@ -347,8 +335,8 @@ pub struct Change<'a> {
 }
 
 /// Keeps `change` on the session `id`, as of `at`.
-pub fn change(conn: &mut Connection, id: &str, change: &Change, at: i64) -> Result<(), String> {
-    let tx = store::write(conn).map_err(broken)?;
+pub fn change(conn: &mut Connection, id: &str, change: &Change, at: i64) -> Result<(), Error> {
+    let tx = store::write(conn)?;
     tx.execute(
         "UPDATE sessions SET state = COALESCE(?2, state), event = ?3, event_at = ?4, now = COALESCE(?5, now),
              tool = COALESCE(?6, tool), tool_at = IIF(?6 IS NULL, tool_at, ?4),
@@ -363,12 +351,12 @@ pub fn change(conn: &mut Connection, id: &str, change: &Change, at: i64) -> Resu
             change.restarted
         ],
     )
-    .map_err(broken)?;
-    tx.commit().map_err(broken)
+?;
+    tx.commit().map_err(Error::Db)
 }
 
 /// True when the session's owner reported its done in this run of it (a done before its last resume is not this run's).
-pub fn done_since(conn: &Connection, record: &Record) -> Result<bool, String> {
+pub fn done_since(conn: &Connection, record: &Record) -> Result<bool, Error> {
     conn.query_row(
         "SELECT 1 FROM dones WHERE job = ?1 AND at >= ?2",
         params![record.id, record.began],
@@ -376,56 +364,52 @@ pub fn done_since(conn: &Connection, record: &Record) -> Result<bool, String> {
     )
     .optional()
     .map(|found| found.is_some())
-    .map_err(broken)
+    .map_err(Error::Db)
 }
 
 /// The record's kind (and job) and folder changed, for a session that goes on as another kind or in another folder:
 /// the ticket's repo moved. `restarted` is cleared so its end starts it again.
-pub fn retarget(conn: &mut Connection, id: &str, kind: Kind, folder: &str) -> Result<(), String> {
-    let tx = store::write(conn).map_err(broken)?;
+pub fn retarget(conn: &mut Connection, id: &str, kind: Kind, folder: &str) -> Result<(), Error> {
+    let tx = store::write(conn)?;
     tx.execute(
         "UPDATE sessions SET kind = ?2, job = ?2, folder = ?3, restarted = 0 WHERE id = ?1",
         params![id, kind, folder],
-    )
-    .map_err(broken)?;
-    tx.commit().map_err(broken)
+    )?;
+    tx.commit().map_err(Error::Db)
 }
 
 /// The record's kind (and job) changed and nothing else: a short pass runs as a review session and is named for its own job.
-pub fn relabel(conn: &mut Connection, id: &str, kind: Kind) -> Result<(), String> {
-    let tx = store::write(conn).map_err(broken)?;
+pub fn relabel(conn: &mut Connection, id: &str, kind: Kind) -> Result<(), Error> {
+    let tx = store::write(conn)?;
     tx.execute(
         "UPDATE sessions SET kind = ?2, job = ?2 WHERE id = ?1",
         params![id, kind],
-    )
-    .map_err(broken)?;
-    tx.commit().map_err(broken)
+    )?;
+    tx.commit().map_err(Error::Db)
 }
 
 /// Whether the session's one start again is spent: set when it is started again, cleared when it is resumed on your word.
-pub fn set_restarted(conn: &mut Connection, id: &str, spent: bool) -> Result<(), String> {
-    let tx = store::write(conn).map_err(broken)?;
+pub fn set_restarted(conn: &mut Connection, id: &str, spent: bool) -> Result<(), Error> {
+    let tx = store::write(conn)?;
     tx.execute(
         "UPDATE sessions SET restarted = ?2 WHERE id = ?1",
         params![id, spent],
-    )
-    .map_err(broken)?;
-    tx.commit().map_err(broken)
+    )?;
+    tx.commit().map_err(Error::Db)
 }
 
 /// A session taken up again: a new host begins now.
-pub fn restart(conn: &mut Connection, id: &str, began: i64) -> Result<(), String> {
-    let tx = store::write(conn).map_err(broken)?;
+pub fn restart(conn: &mut Connection, id: &str, began: i64) -> Result<(), Error> {
+    let tx = store::write(conn)?;
     tx.execute(
         "UPDATE sessions SET state = 'starting', began = ?2 WHERE id = ?1",
         params![id, began],
-    )
-    .map_err(broken)?;
-    tx.commit().map_err(broken)
+    )?;
+    tx.commit().map_err(Error::Db)
 }
 
 /// The live session that holds `word`: a ticket's key, or a PR as `<repo>#<number>`.
-pub fn of_word(conn: &Connection, word: &str) -> Result<Option<Record>, String> {
+pub fn of_word(conn: &Connection, word: &str) -> Result<Option<Record>, Error> {
     conn.query_row(
         &format!(
             "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND (pr = ?1 OR key = ?1)
@@ -435,18 +419,17 @@ pub fn of_word(conn: &Connection, word: &str) -> Result<Option<Record>, String> 
         read,
     )
     .optional()
-    .map_err(broken)
+    .map_err(Error::Db)
 }
 
 /// Keeps `line` as the session's own line (an empty one clears it).
-pub fn set_line(conn: &mut Connection, id: &str, line: &Line) -> Result<(), String> {
-    let tx = store::write(conn).map_err(broken)?;
+pub fn set_line(conn: &mut Connection, id: &str, line: &Line) -> Result<(), Error> {
+    let tx = store::write(conn)?;
     tx.execute(
         "UPDATE sessions SET doing = ?2, waits = ?3, waits_on = ?4, line_at = ?5 WHERE id = ?1",
         params![id, line.doing, line.waits, line.on, line.at],
-    )
-    .map_err(broken)?;
-    tx.commit().map_err(broken)
+    )?;
+    tx.commit().map_err(Error::Db)
 }
 
 #[cfg(test)]

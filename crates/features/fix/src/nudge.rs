@@ -68,7 +68,7 @@ pub fn run(
     if due.is_empty() || now - told < AFTER {
         return Ok(());
     }
-    tell::send(state_dir, session, &words(&due, told)).map_err(Error::Sessions)?;
+    tell::send(state_dir, session, &words(&due, told))?;
     for id in due {
         keep::note_put(
             conn,

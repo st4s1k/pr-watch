@@ -2586,7 +2586,10 @@ mod rebase_error_words {
         use prw_core::wire::refused;
         use prw_rebase::Error;
         assert_eq!(Error::Git("git said".into()).to_string(), "git said");
-        assert_eq!(Error::Sessions("it said".into()).to_string(), "it said");
+        assert_eq!(
+            Error::Sessions(prw_sessions::Error::NotKept("s1".into())).to_string(),
+            "s1 is not kept"
+        );
         assert_eq!(
             Error::Held("api#1 is yours".into()).to_string(),
             "api#1 is yours"

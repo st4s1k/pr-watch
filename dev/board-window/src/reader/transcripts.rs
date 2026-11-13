@@ -252,10 +252,18 @@ pub fn note_of(claude: &Path, pid: &str) -> Option<String> {
 
 /// What the Claude session `pid` cost so far in M units (two decimals), or why it cannot be said
 pub fn cost(claude: &Path, pid: &str, places: &mut Places) -> Result<f64, Error> {
+    cost_so_far(claude, pid, places)?.ok_or_else(|| Error::Unread(format!("session {pid} has no record or log yet")))
+}
+
+/// The same, with none while the session has no record or no log: it has not replied yet, which is no error
+pub fn cost_so_far(claude: &Path, pid: &str, places: &mut Places) -> Result<Option<f64>, Error> {
+    if !claude.join("sessions").join(format!("{pid}.json")).is_file() {
+        return Ok(None);
+    }
     let (sid, cwd) = record_of(claude, pid)?;
     let logs = logs_of(claude, &sid, &cwd);
     if logs.is_empty() {
-        return Err(Error::Unread(format!("no log for session {sid} under {}", claude.join("projects").display())));
+        return Ok(None);
     }
     let mut total = 0.0;
     for log in logs {
@@ -264,5 +272,5 @@ pub fn cost(claude: &Path, pid: &str, places: &mut Places) -> Result<f64, Error>
         total += place.units;
         places.put(&log, place);
     }
-    Ok((total / 1e6 * 100.0).round() / 100.0)
+    Ok(Some((total / 1e6 * 100.0).round() / 100.0))
 }

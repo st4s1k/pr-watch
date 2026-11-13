@@ -143,7 +143,7 @@ fn session_first_end_last_at_one_edge() {
 fn runner_line(h: &H, read: &Value) -> (Rect, Rect, Rect) {
     let x = &read["sessions"]["runner"][0];
     let state = rect_of(h, &format!("busy {} min", x["minutes"]));
-    let name = rect_of(h, &format!("{} {}", x["lane"].as_str().unwrap(), x["label"].as_str().unwrap()));
+    let name = rect_of(h, &prw_dev::runners::session_name(x["lane"].as_str().unwrap(), x["label"].as_str().unwrap()));
     let tail = h.get_by_label_contains("M units so far").rect();
     (name, state, tail)
 }

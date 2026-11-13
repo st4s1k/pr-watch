@@ -1,11 +1,13 @@
 //! A change the ticket's session hands the PR's fix session (`prw change`); the fix session closes it with `prw settled`.
 //! The change is an item of the PR; the merge waits for it.
+use prw_core::checkouts::Checkouts;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 
+use prw_core::lent::{self, Lent};
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
-use prw_core::{clock, keep, lent};
+use prw_core::{clock, keep};
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{self, PrItem, DETAIL, OPEN_FINDING};
@@ -113,8 +115,8 @@ pub(crate) fn lend(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(), Fa
             }
         }
     }
-    state_dir
-        .lent_set(&key, &state_dir.pr_worktree(pr), &commands)
+    Lent::new(state_dir)
+        .set(&key, &Checkouts::new(state_dir).pr_worktree(pr), &commands)
         .map_err(|why| {
             refused(format!(
                 "{key}: the lending of the commands could not be saved ({why})"

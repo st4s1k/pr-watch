@@ -1,7 +1,7 @@
 //! The skill of Start in my session, picked in Settings › Tickets: kept beside your instructions in
 //! `instructions/mine.json` ({"skill"}), one line in the settings log for each change.
 
-use prw_core::log;
+use prw_core::log::{self, Logs};
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -44,7 +44,7 @@ pub fn choose(state_dir: &StateDir, asked: &Value) -> Result<(), String> {
         .and_then(|()| std::fs::write(file(state_dir), json!({"skill": skill}).to_string()))
         .map_err(|why| format!("your pick is not saved: {why}"))?;
     let said = if skill.is_empty() { "none" } else { &skill };
-    state_dir.log_line(
+    Logs::new(state_dir).line(
         log::SETTINGS,
         &format!("config changed: Start in my session: {said}"),
     );

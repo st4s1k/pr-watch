@@ -5,6 +5,7 @@ use crate::statedir::StateDir;
 use tokio::io::{split, AsyncWriteExt};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
+use super::endpoint::Connector;
 use super::frame::{Frame, Kind};
 
 /// The way in: keys, the window's size, and the window closing (the program goes on).
@@ -35,8 +36,8 @@ pub async fn open(
     cols: u16,
     rows: u16,
 ) -> Result<(Relay, UnboundedReceiver<Vec<u8>>), String> {
-    let mut conn = state_dir
-        .connect_session_async(id)
+    let mut conn = Connector::new(state_dir)
+        .connect_async(id)
         .await
         .map_err(|_| format!("no session {id} is running"))?;
     let broken = |why: std::io::Error| format!("session {id}: {why}");

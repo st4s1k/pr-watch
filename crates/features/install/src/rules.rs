@@ -1,6 +1,6 @@
 //! The permission rules PR Watch added to `permissions.allow` of `~/.claude/settings.json`, taken out again.
 
-use prw_core::claude;
+use prw_core::claude::{self, ClaudeSettings};
 use prw_core::statedir::StateDir;
 use prw_settings::permissions;
 
@@ -23,7 +23,7 @@ pub fn remove(state_dir: &StateDir, dry: bool) -> Result<usize, String> {
     });
     let taken = before - allow.len();
     if taken > 0 && !dry {
-        state_dir.write_claude_settings(&path, &settings)?;
+        ClaudeSettings::new(state_dir).write(&path, &settings)?;
     }
     Ok(taken)
 }
@@ -56,6 +56,6 @@ pub fn switch(state_dir: &StateDir, dry: bool) -> Result<usize, String> {
             allow.push(rule);
         }
     }
-    state_dir.write_claude_settings(&path, &settings)?;
+    ClaudeSettings::new(state_dir).write(&path, &settings)?;
     Ok(taken)
 }

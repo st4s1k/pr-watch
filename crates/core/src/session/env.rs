@@ -85,11 +85,20 @@ pub fn claude() -> Result<PathBuf, String> {
         .ok_or_else(|| "claude is not installed: PR Watch's sessions run it".into())
 }
 
-impl StateDir {
+/// A session's Docker settings, made in one state folder.
+pub struct DockerEnv<'a> {
+    state: &'a StateDir,
+}
+
+impl<'a> DockerEnv<'a> {
+    pub fn new(state: &'a StateDir) -> Self {
+        Self { state }
+    }
+
     /// A session's own Docker config, made from yours: `DOCKER_CONFIG` for it, and `DOCKER_HOST` from your current
     /// context (the config has none, so a pull never asks the desktop app for its data). Nothing when you have no Docker
     /// folder; your own `DOCKER_HOST` stays yours.
-    pub fn docker_env(&self) -> Vec<(String, String)> {
+    pub fn vars(&self) -> Vec<(String, String)> {
         let source = std::env::var_os("DOCKER_CONFIG")
             .map(PathBuf::from)
             .or_else(|| home::user_dir().map(|home| home.join(".docker")))
@@ -101,7 +110,7 @@ impl StateDir {
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
-        let own = self.join("docker");
+        let own = self.state.join("docker");
         let made = fs::create_dir_all(&own).and_then(|()| {
             fs::write(
                 own.join("config.json"),

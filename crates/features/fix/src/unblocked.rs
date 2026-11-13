@@ -3,7 +3,7 @@
 //! new fix job with its own count of starts. A live session that keeps the rebase, or real leftover files under it,
 //! leave the PR in Your call for Keep or Set aside.
 
-use prw_core::checkouts::{FIX_STOPPED, UNSAVED};
+use prw_core::checkouts::{Checkouts, FIX_STOPPED, UNSAVED};
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -32,7 +32,7 @@ impl Blocked<'_> {
             let Ok(pr_key) = key.parse::<PrKey>() else {
                 continue;
             };
-            if Stopped(&self.state_dir.pr_worktree(&pr_key)).is()
+            if Stopped(&Checkouts::new(self.state_dir).pr_worktree(&pr_key)).is()
                 && checkout::run(ctx, self.state_dir, &pr_key).is_ok()
             {
                 pr.fix_again(ctx, Who::App, WHY)?;

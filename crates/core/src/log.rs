@@ -1,7 +1,7 @@
 //! Logs: one line per event, `<YYYY-MM-DDTHH:MM:SSZ> <one line, at most 1000 characters>`, through tracing. An
 //! event's target names its log (`state-machine`, `events`); any other goes to `actions`. The file is opened for each line, in
 //! append mode: it follows the daily step's rename on all three systems, and one line is one write, so the lines of
-//! many processes never mix. Logs hold only today: `rotate_logs` moves each log of an earlier day to
+//! many processes never mix. Logs hold only today: `Logs::rotate` moves each log of an earlier day to
 //! `archive/<name>-YYYY-MM-DD.log.gz` and deletes the days past "Keep logs for N days".
 use std::cell::RefCell;
 use std::fmt::Debug;
@@ -51,15 +51,24 @@ impl<S: Subscriber> Layer<S> for Lines {
             .into_iter()
             .find(|name| *name == target)
             .unwrap_or(ACTIONS);
-        self.state_dir.append_log(name, &line.0);
+        Logs::new(&self.state_dir).line(name, &line.0);
     }
 }
 
-impl StateDir {
+/// The logs of one state folder.
+pub struct Logs<'a> {
+    state: &'a StateDir,
+}
+
+impl<'a> Logs<'a> {
+    pub fn new(state: &'a StateDir) -> Self {
+        Self { state }
+    }
+
     /// Send tracing's events to the logs in this state folder. Once per process; a second call changes nothing.
-    pub fn init_logs(&self) {
+    pub fn init(&self) {
         let subscriber = tracing_subscriber::registry().with(Lines {
-            state_dir: self.clone(),
+            state_dir: self.state.clone(),
         });
         let _ = tracing::subscriber::set_global_default(subscriber);
     }
@@ -95,21 +104,17 @@ pub fn event(line: &str) {
     tracing::info!(target: "events", "{line}");
 }
 
-impl StateDir {
-    /// One line at the end of log `name` (a feature's own log, as Settings keeps its changes).
-    pub fn log_line(&self, name: &str, text: &str) {
-        self.append_log(name, text);
-    }
-
-    /// One line at the end of log `name`. A log that cannot be written never stops the work.
-    fn append_log(&self, name: &str, text: &str) {
+impl Logs<'_> {
+    /// One line at the end of log `name` (a feature's own log, as Settings keeps its changes). A log that cannot be
+    /// written never stops the work.
+    pub fn line(&self, name: &str, text: &str) {
         let one_line: String = text
             .chars()
             .map(|c| if c == '\n' || c == '\r' { ' ' } else { c })
             .take(LONGEST)
             .collect();
         let line = format!("{} {one_line}\n", clock::stamp(clock::now()));
-        let path = self.log(name);
+        let path = self.state.log(name);
         if let Some(folder) = path.parent() {
             let _ = fs::create_dir_all(folder);
         }
@@ -131,13 +136,13 @@ pub fn expired(day: &str, now: i64, keep_days: u32) -> bool {
     clock::parse(day).is_some_and(|then| now - then > i64::from(keep_days) * clock::DAY)
 }
 
-impl StateDir {
+impl Logs<'_> {
     /// The daily step for the logs: each log of an earlier day goes to the archive, and the archives past `keep_days` go.
-    pub fn rotate_logs(&self, keep_days: u32, now: i64) -> io::Result<Rotated> {
+    pub fn rotate(&self, keep_days: u32, now: i64) -> io::Result<Rotated> {
         let mut done = Rotated::default();
         let today = clock::day(now);
-        let logs = self.logs();
-        let archive = self.archive();
+        let logs = self.state.logs();
+        let archive = self.state.archive();
         for entry in fs::read_dir(&logs).into_iter().flatten().flatten() {
             let path = entry.path();
             let Some(name) = path

@@ -12,29 +12,38 @@ use windows_sys::Win32::Security::Authorization::{
 };
 use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
 
-use super::Duplex;
+use super::{Duplex, Endpoint};
 
 /// Full control for the pipe's owner and nobody else, no inheritance.
 const YOUR_USER_ONLY: &str = "D:P(A;;GA;;;OW)";
 
-impl StateDir {
+/// Reaches the host of a session through its named pipe.
+pub struct Connector<'a> {
+    state: &'a StateDir,
+}
+
+impl<'a> Connector<'a> {
+    pub fn new(state: &'a StateDir) -> Self {
+        Self { state }
+    }
+
     /// `\\.\pipe\pr-watch-<state folder>-<id>`: a pipe's name has no backslash after the prefix.
     fn pipe_name(&self, id: &str) -> String {
-        let place: String = format!("{}-{id}", self.display())
+        let place: String = format!("{}-{id}", self.state.display())
             .chars()
             .map(|c| if c.is_alphanumeric() { c } else { '-' })
             .collect();
         format!(r"\\.\pipe\pr-watch-{place}")
     }
 
-    pub fn connect_session(&self, id: &str) -> io::Result<Stream> {
+    pub fn connect(&self, id: &str) -> io::Result<Stream> {
         OpenOptions::new()
             .read(true)
             .write(true)
             .open(self.pipe_name(id))
     }
 
-    pub async fn connect_session_async(&self, id: &str) -> io::Result<Box<dyn Duplex>> {
+    pub async fn connect_async(&self, id: &str) -> io::Result<Box<dyn Duplex>> {
         Ok(Box::new(ClientOptions::new().open(self.pipe_name(id))?))
     }
 }
@@ -47,10 +56,11 @@ pub struct Listener {
 
 impl Listener {
     pub fn bind(state_dir: &StateDir, id: &str) -> io::Result<Listener> {
-        std::fs::create_dir_all(state_dir.endpoint_folder())?;
-        let name = state_dir.pipe_name(id);
+        let endpoint = Endpoint::new(state_dir);
+        std::fs::create_dir_all(endpoint.folder())?;
+        let name = Connector::new(state_dir).pipe_name(id);
         let next = server(&name, true)?;
-        let marker = state_dir.endpoint_marker(id);
+        let marker = endpoint.marker(id);
         std::fs::write(&marker, "")?;
         Ok(Listener { name, marker, next })
     }

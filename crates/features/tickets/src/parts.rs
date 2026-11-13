@@ -8,6 +8,7 @@
 //! repo's newest PR to merge. A part opens its PR with `prw pr-staged <KEY>@<repo>` (`firstpr.rs`).
 use std::collections::BTreeSet;
 
+use prw_core::session::client::Client;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -242,7 +243,7 @@ fn tell_parts(state_dir: &StateDir, conn: &mut Connection) -> Vec<String> {
         if now.built || !BUILDING.contains(&step.as_str()) {
             continue;
         }
-        match state_dir.send_to_session(&session.host, BUILD_IT) {
+        match Client::new(state_dir).send(&session.host, BUILD_IT) {
             Ok(()) => {
                 now.built = true;
                 keep_it(conn, &session.key, &now);

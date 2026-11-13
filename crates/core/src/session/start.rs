@@ -6,7 +6,9 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use super::client::Client;
 use super::env;
+use super::last::LastScreens;
 
 /// What a session is for, as `prw sessions` shows it.
 #[derive(Default)]
@@ -27,9 +29,18 @@ pub struct Setup {
 const HOST: &str = "pr-watch-session";
 const READY: Duration = Duration::from_secs(60);
 
-impl StateDir {
+/// The start of a session's host in one state folder.
+pub struct Launch<'a> {
+    state: &'a StateDir,
+}
+
+impl<'a> Launch<'a> {
+    pub fn new(state: &'a StateDir) -> Self {
+        Self { state }
+    }
+
     /// Starts `command` as session `id` in a host of its own, and returns once the host answers.
-    pub fn start_session(
+    pub fn start(
         &self,
         id: &str,
         job: &Job,
@@ -39,14 +50,14 @@ impl StateDir {
         if command.is_empty() {
             return Err("prw host needs a command after --".into());
         }
-        if self.session_info(id).is_ok() {
+        if Client::new(self.state).info(id).is_ok() {
             return Err(format!("session {id} is running"));
         }
         let mut host = Command::new(self.host_exe()?);
         env::quiet(&mut host);
         host.arg(id)
             .args(["--state-dir"])
-            .arg(self)
+            .arg(self.state)
             .args([
                 "--job", job.job, "--ticket", job.ticket, "--pr", job.pr, "--",
             ])
@@ -67,11 +78,11 @@ impl StateDir {
             .map_err(|why| format!("the host does not start: {why}"))?;
         let ends = Instant::now() + READY;
         while Instant::now() < ends {
-            if self.session_info(id).is_ok() {
+            if Client::new(self.state).info(id).is_ok() {
                 return Ok(());
             }
             if let Ok(Some(status)) = child.try_wait() {
-                return Err(ended_at_once(status, self.last_screen(id)));
+                return Err(ended_at_once(status, LastScreens::new(self.state).of(id)));
             }
             std::thread::sleep(Duration::from_millis(25));
         }
@@ -101,7 +112,7 @@ fn detach(command: &mut Command) {
     command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
 }
 
-impl StateDir {
+impl Launch<'_> {
     /// The host program next to this one. On Windows a running .exe cannot be overwritten, so each version's host runs
     /// from its own copy (`hosts/<version>/`) and an update never waits for a session.
     fn host_exe(&self) -> Result<PathBuf, String> {
@@ -115,7 +126,7 @@ impl StateDir {
         if !cfg!(windows) {
             return Ok(beside);
         }
-        let own = self.join("hosts").join(env!("CARGO_PKG_VERSION"));
+        let own = self.state.join("hosts").join(env!("CARGO_PKG_VERSION"));
         std::fs::create_dir_all(&own).map_err(|why| why.to_string())?;
         let copy = own.join(&name);
         if !copy.exists() {

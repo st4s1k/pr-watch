@@ -22,10 +22,9 @@ pub struct Mark {
     pub key: Option<String>,
 }
 
-impl StateDir {
-    fn macwait_folder(&self) -> PathBuf {
-        self.join("macwait")
-    }
+/// The marks of the sessions that wait for the computer, in one state folder.
+pub struct Macwait<'a> {
+    state: &'a StateDir,
 }
 
 fn setting(name: &str, default: u64) -> u64 {
@@ -58,9 +57,17 @@ pub fn key_of(path: &str) -> Option<String> {
         .next_back()
 }
 
-impl StateDir {
+impl<'a> Macwait<'a> {
+    pub fn new(state: &'a StateDir) -> Self {
+        Self { state }
+    }
+
+    fn folder(&self) -> PathBuf {
+        self.state.join("macwait")
+    }
+
     /// Waits while the computer is loaded, with a mark for `prw mac-waits`; goes on when the load drops or at the limit.
-    pub fn macwait_hold(&self, work: &str) {
+    pub fn hold(&self, work: &str) {
         if !machine::loaded() {
             return;
         }
@@ -70,8 +77,8 @@ impl StateDir {
             folder: work.to_string(),
             key: key_of(work),
         };
-        let file = self.macwait_folder().join(format!("{}.json", mark.pid));
-        let kept = fs::create_dir_all(self.macwait_folder())
+        let file = self.folder().join(format!("{}.json", mark.pid));
+        let kept = fs::create_dir_all(self.folder())
             .and_then(|()| fs::write(&file, serde_json::to_string(&mark).unwrap_or_default()));
         let (poll, limit) = (
             Duration::from_millis(setting("PRW_MACWAIT_POLL_MS", POLL_MS)),
@@ -87,9 +94,9 @@ impl StateDir {
     }
 
     /// The marks of sessions that wait now, oldest first.
-    pub fn macwait_live(&self) -> Vec<Mark> {
+    pub fn live(&self) -> Vec<Mark> {
         let now = clock::now();
-        let mut marks: Vec<Mark> = fs::read_dir(self.macwait_folder())
+        let mut marks: Vec<Mark> = fs::read_dir(self.folder())
             .into_iter()
             .flatten()
             .flatten()

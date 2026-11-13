@@ -8,14 +8,23 @@ use serde_json::Value;
 use crate::clock;
 use crate::statedir::StateDir;
 
-impl StateDir {
+/// The kept last screens of one state folder.
+pub struct LastScreens<'a> {
+    state: &'a StateDir,
+}
+
+impl<'a> LastScreens<'a> {
+    pub fn new(state: &'a StateDir) -> Self {
+        Self { state }
+    }
+
     /// Keeps `screen` (`cols`, `rows`, `ansi`: the host's answer to a screen request) as the session's last one, with the
     /// time it ended and `how` its program ended ("Success", "Terminated by Killed: 9"). Written to a side file first, so a reader never sees half of it.
-    pub fn keep_last_screen(&self, id: &str, screen: &Value, how: &str, ended: i64) {
+    pub fn keep(&self, id: &str, screen: &Value, how: &str, ended: i64) {
         let mut last = screen.clone();
         last["ended"] = clock::stamp(ended).into();
         last["how"] = how.into();
-        let file = self.session_screen(id);
+        let file = self.state.session_screen(id);
         let side = file.with_extension("screen.part");
         if std::fs::write(&side, last.to_string()).is_ok() {
             let _ = std::fs::rename(&side, &file);
@@ -23,15 +32,15 @@ impl StateDir {
     }
 
     /// The session's last screen: `cols`, `rows`, `ansi` and `ended`; none when it was never kept.
-    pub fn last_screen(&self, id: &str) -> Option<Value> {
-        let text = std::fs::read_to_string(self.session_screen(id)).ok()?;
+    pub fn of(&self, id: &str) -> Option<Value> {
+        let text = std::fs::read_to_string(self.state.session_screen(id)).ok()?;
         serde_json::from_str(&text).ok()
     }
 
     /// The daily step: a last screen older than `keep_days` goes. Returns how many went.
-    pub fn prune_last_screens(&self, now: SystemTime, keep_days: u32) -> usize {
+    pub fn prune(&self, now: SystemTime, keep_days: u32) -> usize {
         let limit = Duration::from_secs(u64::from(keep_days) * clock::DAY.unsigned_abs());
-        let Ok(folder) = std::fs::read_dir(self.join("sessions")) else {
+        let Ok(folder) = std::fs::read_dir(self.state.join("sessions")) else {
             return 0;
         };
         folder
@@ -57,24 +66,27 @@ mod tests {
         let dir =
             StateDir::new(std::env::temp_dir().join(format!("prw-last-{}", std::process::id())));
         std::fs::create_dir_all(dir.join("sessions")).unwrap();
-        dir.keep_last_screen(
+        LastScreens::new(&dir).keep(
             "a",
             &json!({"cols": 80, "rows": 24, "ansi": "x"}),
             "Success",
             1_000,
         );
-        assert_eq!(dir.last_screen("a").unwrap()["ended"], clock::stamp(1_000));
-        assert_eq!(dir.last_screen("a").unwrap()["how"], "Success");
+        assert_eq!(
+            LastScreens::new(&dir).of("a").unwrap()["ended"],
+            clock::stamp(1_000)
+        );
+        assert_eq!(LastScreens::new(&dir).of("a").unwrap()["how"], "Success");
         let kept_now = SystemTime::now();
         assert_eq!(
-            dir.prune_last_screens(kept_now + Duration::from_secs(6 * 86_400), 7),
+            LastScreens::new(&dir).prune(kept_now + Duration::from_secs(6 * 86_400), 7),
             0
         );
         assert_eq!(
-            dir.prune_last_screens(kept_now + Duration::from_secs(8 * 86_400), 7),
+            LastScreens::new(&dir).prune(kept_now + Duration::from_secs(8 * 86_400), 7),
             1
         );
-        assert!(dir.last_screen("a").is_none());
+        assert!(LastScreens::new(&dir).of("a").is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

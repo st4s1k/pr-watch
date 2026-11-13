@@ -61,9 +61,11 @@ pub fn action(
     kind: Kind,
     cmd: Cmd,
 ) -> bool {
-    let pressed = action_button(ui, icon, words, owner, kind).clicked();
+    let what = format!("{words} {owner}");
+    let busy = b.busy(ui.ctx(), what.trim_end());
+    let pressed = ui.add_enabled_ui(!busy, |ui| action_button(ui, icon, words, owner, kind)).inner.clicked();
     if pressed {
-        b.press(format!("{words} {owner}").trim_end(), cmd);
+        b.press(what.trim_end(), cmd);
     }
     pressed
 }
@@ -115,7 +117,9 @@ pub fn row_action(
         egui::Button::image_and_text(icon.image(ICON, TEXT2), RichText::new(words).color(TEXT2))
             .image_tint_follows_text_color(true)
             .frame_when_inactive(false);
-    let mut res = ui.add(button);
+    let what = format!("{words} {owner}");
+    let busy = b.busy(ui.ctx(), what.trim_end()); // greyed while its command runs (hold.rs)
+    let mut res = ui.add_enabled(!busy, button);
     match tip(words, "") {
         "" => {}
         tip => res = res.on_hover_text(tip),
@@ -123,7 +127,7 @@ pub fn row_action(
     crate::rowmenu::own_tip(&res); // the row's tip stays away while this has its own text
     let pressed = res.clicked();
     if pressed {
-        b.press(format!("{words} {owner}").trim_end(), cmd);
+        b.press(what.trim_end(), cmd);
     }
     pressed
 }
@@ -184,7 +188,7 @@ pub fn quiet_tip(
     why: Option<&str>,
     cmd: Cmd,
 ) -> bool {
-    let enabled = why.is_none();
+    let enabled = why.is_none() && !b.busy(ui.ctx(), format!("{name} {owner}").trim());
     let button = egui::Button::image(icon.image(ICON, TEXT2))
         .image_tint_follows_text_color(true)
         .frame_when_inactive(false)

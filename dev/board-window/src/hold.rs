@@ -1,68 +1,67 @@
-// A number box keeps its new number for 1.5 s after the press (the old board's HOLD_MS): a read that began before the
-// press must not move it back, or a quick run of steps loses some; the 1.5 s count starts when the command answers, as
-// the commands run one after the other. A failed gate-set puts the old number back.
-use crate::now::gate;
-use crate::read::usage;
+// A press stays as pressed until its command answers, and for 1.5 s after (the old board's HOLD_MS, now for every press, the
+// maintainer, 2026-11-13: "they revert after I do something"): a read that began before the press must not paint the old
+// state back, so each new read gets the pending presses put on again (now.rs); the 1.5 s count starts when the command
+// answers, as the commands run one after the other. A press that runs long greys its button (`busy`).
+use crate::now::apply;
 use serde_json::Value;
-use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 pub const HOLD: Duration = Duration::from_millis(1500);
 
-/// A held gate number: the press that set it, the value before and after, and when
+/// A running press shows as busy after this long (a quick command shows no flicker)
+pub const BUSY_AFTER: Duration = Duration::from_millis(200);
+
+/// A pending press: its words, its first call, when it was pressed and when its command answered
 struct Held {
     what: String,
-    old: Value,
-    new: Value,
+    args: Vec<String>,
+    since: Instant,
     answered: Option<Instant>, // none while the command waits or runs
 }
 
 #[derive(Default)]
-pub struct Holds(HashMap<String, Held>);
+pub struct Holds(Vec<Held>);
 
 impl Holds {
-    /// A gate-set press `what` with `args`, applied to the read; `before` is the read as it was
-    pub fn note(&mut self, what: &str, args: &[String], before: &Value) {
-        if args.first().map(String::as_str) != Some("gate-set") {
-            return;
-        }
-        let keys: Value = serde_json::from_str(args.get(1).map_or("", String::as_str)).unwrap_or_default();
-        let rule = usage(before).gate;
-        for (key, new) in keys.as_object().into_iter().flatten() {
-            let Some(old) = rule.get(key) else { continue };
-            self.0.insert(key.clone(), Held { what: what.to_string(), old, new: new.clone(), answered: None });
-        }
+    /// A press `what` whose first call is `args`
+    pub fn note(&mut self, what: &str, args: &[String]) {
+        self.0.push(Held { what: what.to_string(), args: args.to_vec(), since: Instant::now(), answered: None });
     }
 
-    /// The press `what` was answered: its numbers are held for HOLD more
+    /// The press `what` was answered: it is held for HOLD more
     pub fn answered(&mut self, what: &str) {
-        for h in self.0.values_mut().filter(|h| h.what == what) {
+        if let Some(h) = self.0.iter_mut().find(|h| h.what == what && h.answered.is_none()) {
             h.answered = Some(Instant::now());
         }
     }
 
-    /// Puts back, in a new `read`, the numbers whose command still runs or answered less than HOLD ago; forgets the
-    /// older ones
-    pub fn over(&mut self, read: &mut Value) {
-        self.0.retain(|_, h| h.answered.is_none_or(|at| at.elapsed() < HOLD));
-        if self.0.is_empty() {
-            return;
+    /// The press `what` failed: it is no longer held
+    pub fn failed(&mut self, what: &str) {
+        if let Some(i) = self.0.iter().position(|h| h.what == what && h.answered.is_none()) {
+            self.0.remove(i);
         }
-        gate(read, |g| {
-            for (key, h) in &self.0 {
-                g.set(key, &h.new);
-            }
-        });
     }
 
-    /// The press `what` failed: its numbers go back to what they were
-    pub fn failed(&mut self, what: &str, read: &mut Value) {
-        let mine: Vec<(String, Value)> = self.0.iter().filter(|(_, h)| h.what == what).map(|(key, h)| (key.clone(), h.old.clone())).collect();
-        self.0.retain(|_, h| h.what != what);
-        gate(read, |g| {
-            for (key, old) in &mine {
-                g.set(key, old);
-            }
-        });
+    /// Puts on a new `read` the presses whose command still runs or answered less than HOLD ago; forgets the older ones
+    pub fn over(&mut self, read: &mut Value) {
+        self.0.retain(|h| h.answered.is_none_or(|at| at.elapsed() < HOLD));
+        for h in &self.0 {
+            apply(read, &h.args);
+        }
+    }
+
+    /// True while some press is pending: the switches and picks keep their values
+    pub fn any(&self) -> bool {
+        !self.0.is_empty()
+    }
+
+    /// True when the press `what` runs and has run for BUSY_AFTER: its button greys
+    pub fn busy(&self, what: &str) -> bool {
+        self.0.iter().any(|h| h.what == what && h.answered.is_none() && h.since.elapsed() >= BUSY_AFTER)
+    }
+
+    /// How long until the next press turns busy, when one is not yet
+    pub fn busy_in(&self) -> Option<Duration> {
+        self.0.iter().filter(|h| h.answered.is_none()).filter_map(|h| BUSY_AFTER.checked_sub(h.since.elapsed())).min()
     }
 }

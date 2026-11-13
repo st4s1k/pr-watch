@@ -1,5 +1,6 @@
 // Two git merge drivers the runners' replays and parks pick with (`drivers` in ship/world.rs, runner/changelog.attributes),
 // each run as `prw-dev run <name> %O %A %B`, the result written to %A.
+use crate::error::{Error, IoAt};
 use serde_json::{Map, Number, Value};
 use std::fs;
 
@@ -119,7 +120,7 @@ fn unreleased(text: &str) -> Vec<(String, String)> {
 /// changelog-merge %O %A %B: pr-watch's CHANGELOG.md, when a queue item is replayed over a release commit. The result
 /// (written to %A) is the other side's file (%A: main, with the release) plus the "### " sections the item (%B) added
 /// under "## Unreleased" (those not in %O, and whose title is not already anywhere in %A), on top of Unreleased.
-pub fn changelog_merge(base: &str, ours: &str, theirs: &str) -> Result<String, String> {
+pub fn changelog_merge(base: &str, ours: &str, theirs: &str) -> Result<String, Error> {
     let known: Vec<String> = unreleased(base).into_iter().map(|(title, _)| title).collect();
     let added: String = unreleased(theirs) // a replay must not add it twice: a title anywhere in ours is skipped
         .into_iter()
@@ -136,7 +137,7 @@ pub fn changelog_merge(base: &str, ours: &str, theirs: &str) -> Result<String, S
         }
         return Ok(format!("{}{added}{}", &ours[..at], &ours[at..]));
     }
-    let first = line_starts(ours).find(|&i| ours[i..].starts_with("## ")).ok_or("no \"## \" heading in the file to put Unreleased above")?;
+    let first = line_starts(ours).find(|&i| ours[i..].starts_with("## ")).ok_or_else(|| Error::Refused("no \"## \" heading in the file to put Unreleased above".into()))?;
     Ok(format!("{}## Unreleased\n\n{added}{}", &ours[..first], &ours[first..]))
 }
 
@@ -152,16 +153,16 @@ pub fn main(name: &str, args: &[String]) -> i32 {
     }
 }
 
-fn merge(name: &str, args: &[String]) -> Result<(), String> {
-    let [base, ours, theirs] = args else { return Err("needs the three files %O %A %B".to_string()) };
-    let read = |path: &String| fs::read_to_string(path).map_err(|e| format!("{path}: {e}"));
+fn merge(name: &str, args: &[String]) -> Result<(), Error> {
+    let [base, ours, theirs] = args else { return Err(Error::Refused("needs the three files %O %A %B".to_string())) };
+    let read = |path: &String| fs::read_to_string(path).at(path.as_str());
     let (b, o, t) = (read(base)?, read(ours)?, read(theirs)?);
     let text = if name == "ratchet-merge" {
-        let json = |text: &str| serde_json::from_str::<Value>(text).map_err(|e| e.to_string());
+        let json = |text: &str| serde_json::from_str::<Value>(text);
         let merged = ratchet_merge(Some(&json(&b)?), Some(&json(&o)?), Some(&json(&t)?));
         python_json(merged.as_ref(), 2, 0) + "\n"
     } else {
         changelog_merge(&b, &o, &t)?
     };
-    fs::write(ours, text).map_err(|e| format!("{ours}: {e}"))
+    fs::write(ours, text).at(ours.as_str())
 }

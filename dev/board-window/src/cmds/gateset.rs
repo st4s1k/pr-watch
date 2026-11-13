@@ -2,20 +2,21 @@
 // fields over them (the devboard's "Builds may use" picker gives {"mode": "auto"}). Written to a file beside it, then
 // moved over, so the gate never reads half a file. A change leaves a line in queue.log (who, mode and keep).
 use super::files::{object, put_beside, say, who};
+use crate::error::Error;
 use crate::reader::gaterule::MODES;
 use serde_json::{Map, Value};
 use std::path::Path;
 
 pub const USAGE: &str = "usage: gate-set <json object>";
 
-pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, String> {
+pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, Error> {
     let Some(Value::Object(change)) = args.first().and_then(|a| serde_json::from_str(a).ok()) else {
-        return Err(USAGE.into());
+        return Err(Error::Usage(USAGE.into()));
     };
     if let Some(mode) = change.get("mode") {
         if !MODES.iter().any(|m| mode.as_str() == Some(m.key())) {
             let keys: Vec<&str> = MODES.iter().map(|m| m.key()).collect();
-            return Err(format!("mode is one of {}", keys.join(", ")));
+            return Err(Error::Refused(format!("mode is one of {}", keys.join(", "))));
         }
     }
     let path = tools.join("state/gate.json");

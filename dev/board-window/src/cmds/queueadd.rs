@@ -11,6 +11,7 @@
 // session (QUEUE_NO_FOLD) ask nobody.
 use super::files::with_lock;
 use super::queuepropose;
+use crate::error::Error;
 use crate::queue::checks::{cut, decisions_has_title, follows_of, is_sha, needs_follows, has_gain, has_queued, place_line, py_repr, tag_of, title, trimmed, unbulleted, unconfirmed, unreadable, with_record};
 use crate::queue::scrub::{said as scrubbed, scrub, strings_pattern};
 use crate::queue::text::no_dots;
@@ -127,7 +128,7 @@ pub fn add_on(q: &Queue, args: &[String]) -> Said {
     let got = with_lock(&lock, || {
         let id = q.add(&lane, name, &text)?;
         q.save(&format!("added: {}", title(&text))); // a push that failed is in queue.log: the item is written all the same
-        Ok::<String, String>(id)
+        Ok::<_, Error>(id)
     })
     .and_then(|r| r);
     match got {

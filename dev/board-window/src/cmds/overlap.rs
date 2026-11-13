@@ -1,6 +1,7 @@
 // `prw-dev run overlap <item id | title start>`: each other queued or later item, in any lane, that names a file the item names,
 // with the shared files. A name is a word of the item's json or its content files that is a file git tracks in the repo
 // (the dev chat folds the overlapping items by hand at queue time; the runner builds each as it is).
+use crate::error::Error;
 use crate::reader::donegit::git;
 use crate::reader::{items, Kept};
 use std::collections::{BTreeSet, HashSet};
@@ -59,10 +60,10 @@ fn queued(tools: &Path) -> (Vec<Queued>, Vec<String>) {
     (out, bad)
 }
 
-pub fn run(tools: &Path, args: &[String]) -> Result<String, String> {
-    let [arg] = args else { return Err(USAGE.into()) };
+pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
+    let [arg] = args else { return Err(Error::Usage(USAGE.into())) };
     let repo = std::env::var_os("PR_WATCH_REPO").map(PathBuf::from).or_else(|| tools.parent().map(Path::to_path_buf));
-    let repo = repo.ok_or("overlap: no repo folder (set PR_WATCH_REPO)")?;
+    let repo = repo.ok_or_else(|| Error::Refused("overlap: no repo folder (set PR_WATCH_REPO)".into()))?;
     let listed = git(&repo, &["ls-files", "-z"], "git ls-files")?;
     let tracked: HashSet<String> = listed.split('\0').filter(|f| !f.is_empty()).map(str::to_string).collect();
     let (all, bad) = queued(tools);
@@ -72,9 +73,9 @@ pub fn run(tools: &Path, args: &[String]) -> Result<String, String> {
         None => all.iter().filter(|q| !q.later && q.title.starts_with(arg.as_str())).collect(),
     };
     let me = match named.as_slice() {
-        [] => return Err(format!("overlap: no queued item {arg}{}", notread(&bad))),
+        [] => return Err(Error::Refused(format!("overlap: no queued item {arg}{}", notread(&bad)))),
         [one] => *one,
-        many => return Err(format!("overlap: {arg} names {} items: {}", many.len(), many.iter().map(|q| q.id.as_str()).collect::<Vec<_>>().join(", "))),
+        many => return Err(Error::Refused(format!("overlap: {arg} names {} items: {}", many.len(), many.iter().map(|q| q.id.as_str()).collect::<Vec<_>>().join(", ")))),
     };
     let mine = files(&me.text, me.lane, &tracked);
     let mut lines: Vec<String> = vec![];

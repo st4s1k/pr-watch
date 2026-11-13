@@ -5,6 +5,7 @@
 // latest versions, after the references were rewritten for them. Versions compare by minor (0.37), since egui breaks
 // its API per minor.
 use crate::bundle::PROGRAM;
+use crate::error::Error;
 use regex::Regex;
 use std::collections::BTreeMap;
 use std::fs;
@@ -28,19 +29,19 @@ fn by_minor(a: &String, b: &String) -> std::cmp::Ordering {
 }
 
 /// crate -> latest stable version on crates.io; an error when offline
-fn latest() -> Result<BTreeMap<String, String>, String> {
-    let client = reqwest::blocking::Client::builder().timeout(Duration::from_secs(5)).user_agent("pr-watch-egui-skill").build().map_err(|e| e.to_string())?;
-    let one = |name: &str| -> Result<(String, String), String> {
-        let res = client.get(format!("https://crates.io/api/v1/crates/{name}")).send().map_err(|e| e.to_string())?;
+fn latest() -> Result<BTreeMap<String, String>, Error> {
+    let client = reqwest::blocking::Client::builder().timeout(Duration::from_secs(5)).user_agent("pr-watch-egui-skill").build()?;
+    let one = |name: &str| -> Result<(String, String), Error> {
+        let res = client.get(format!("https://crates.io/api/v1/crates/{name}")).send()?;
         if !res.status().is_success() {
-            return Err(format!("crates.io said {} for {name}", res.status().as_u16()));
+            return Err(Error::Failed(format!("crates.io said {} for {name}", res.status().as_u16())));
         }
-        let body: serde_json::Value = res.json().map_err(|e| e.to_string())?;
+        let body: serde_json::Value = res.json()?;
         Ok((name.to_string(), body["crate"]["max_stable_version"].as_str().unwrap_or("").to_string()))
     };
     std::thread::scope(|s| { // together, so offline it waits 5 s, not 25
         let asked: Vec<_> = CRATES.iter().map(|name| s.spawn(|| one(name))).collect();
-        asked.into_iter().map(|t| t.join().unwrap_or_else(|_| Err("a request failed".to_string()))).collect()
+        asked.into_iter().map(|t| t.join().unwrap_or_else(|_| Err(Error::Failed("a request failed".into())))).collect()
     })
 }
 
@@ -82,12 +83,12 @@ fn stamped(stamp: &Path) -> Vec<(String, String)> {
     }).collect()
 }
 
-fn check(tools: &Path, accept: bool) -> Result<String, String> {
+fn check(tools: &Path, accept: bool) -> Result<String, Error> {
     let skill = tools.join("skills/egui");
     let stamp = skill.join("references/VERSIONS");
     let (now, offline) = match latest() {
         Ok(now) => (now, String::new()),
-        Err(why) => (BTreeMap::new(), why),
+        Err(why) => (BTreeMap::new(), why.to_string()),
     };
     let now_minor = |c: &str| now.get(c).and_then(|v| minor(v)).unwrap_or_default();
     if accept {
@@ -95,7 +96,7 @@ fn check(tools: &Path, accept: bool) -> Result<String, String> {
             return Ok(format!("egui skill: offline ({offline}); nothing stamped."));
         }
         let stamps: Vec<String> = CRATES.iter().map(|c| format!("{c} {}", now_minor(c))).collect();
-        fs::write(&stamp, stamps.iter().map(|s| format!("{s}\n")).collect::<String>()).map_err(|e| e.to_string())?;
+        fs::write(&stamp, stamps.iter().map(|s| format!("{s}\n")).collect::<String>())?;
         return Ok(format!("egui skill: references stamped for {}", stamps.join(", ")));
     }
     let order = stamped(&stamp);

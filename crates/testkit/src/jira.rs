@@ -11,6 +11,18 @@ pub struct Seen {
     /// The path with its query, as sent.
     pub path: String,
     pub body: String,
+    /// The headers as sent, one `name: value` per line.
+    pub headers: String,
+}
+
+impl Seen {
+    /// The value of one header (name in any case), if the request had it.
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers.lines().find_map(|line| {
+            let (key, value) = line.split_once(':')?;
+            key.eq_ignore_ascii_case(name).then(|| value.trim())
+        })
+    }
 }
 
 /// A fake Jira: an HTTP server on a free local port answering each `METHOD /path` with its canned body (404 for any
@@ -103,6 +115,7 @@ fn read_request(stream: &mut TcpStream) -> Option<Seen> {
         method: parts.next().unwrap_or_default().to_string(),
         path: parts.next().unwrap_or_default().to_string(),
         body: String::from_utf8_lossy(&data[head_end..]).into_owned(),
+        headers: head.lines().skip(1).collect::<Vec<_>>().join("\n"),
     })
 }
 

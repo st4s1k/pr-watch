@@ -2,7 +2,8 @@
 //! read and the PRs' kept pictures. start: a ticket in To Do whose PR Watch session started (it has a step that a
 //! session works on), and its story while the story is in To Do too. pr: a ticket whose session reported its PR (the step "pr" or after) while a PR is open (or merged). merge: a subtask whose PRs
 //! all merged. story: a ticket that is no subtask (a Task under an epic too) whose PRs all merged, and a story each
-//! of whose subtasks is done or merged, one at least merged. hand: a ticket whose plan says `By hand:` takes this point in place of merge or story when its
+//! of whose subtasks is done or merged, one at least merged (`Story`: the one rule of "the story's last merge", also
+//! the gate of `qa_waits` and the words of the merged message). hand: a ticket whose plan says `By hand:` takes this point in place of merge or story when its
 //! PRs merged, and a ticket handed back with `prw own` and no PR takes it too. Nothing under a story that is not yours.
 use std::collections::{HashMap, HashSet};
 
@@ -14,6 +15,7 @@ use prw_pr::picture::Picture;
 use serde_json::Value;
 
 use crate::order::ENDED;
+use crate::prs::{self, Pr};
 use crate::read;
 use crate::ticket::Ticket;
 use crate::{claims, plan};
@@ -89,6 +91,81 @@ fn reported(conn: &Connection, key: &str) -> bool {
         .is_some_and(|step| ENDED.contains(&step.as_str()))
 }
 
+/// A ticket's PRs are finished: all merged or closed, one at least merged.
+fn finished(prs: &[Pr]) -> bool {
+    prs.iter().all(|one| one.merged || one.closed) && prs.iter().any(|one| one.merged)
+}
+
+/// One story and its subtasks, by the kept read and the PRs. The story's last merge is when no subtask is open.
+pub(crate) struct Story<'a> {
+    subtasks: Vec<&'a Value>,
+    prs: &'a HashMap<String, Vec<Pr>>,
+}
+
+impl<'a> Story<'a> {
+    pub(crate) fn of(rows: &[&'a Value], key: &'a str, prs: &'a HashMap<String, Vec<Pr>>) -> Self {
+        let mut subtasks: Vec<&Value> = rows
+            .iter()
+            .copied()
+            .filter(|row| story_of(row) == Some(key))
+            .collect();
+        subtasks.sort_by_key(|row| row["key"].as_str().unwrap_or_default());
+        Self { subtasks, prs }
+    }
+
+    fn finished(&self, row: &Value) -> bool {
+        row["key"]
+            .as_str()
+            .and_then(|key| self.prs.get(key))
+            .is_some_and(|ours| finished(ours))
+    }
+
+    /// The first subtask that is neither merged nor done.
+    pub(crate) fn open(&self) -> Option<&'a str> {
+        self.subtasks
+            .iter()
+            .find(|row| !self.finished(row) && !read::done(row))
+            .and_then(|row| row["key"].as_str())
+    }
+
+    /// Every subtask is merged or done, one at least merged: the story point's rule.
+    pub(crate) fn ended(&self) -> bool {
+        self.open().is_none() && self.subtasks.iter().any(|row| self.finished(row))
+    }
+
+    /// The merged subtasks: key, title and merged PRs as `repo#number`.
+    pub(crate) fn merged(&self) -> Vec<(&'a str, &'a str, Vec<String>)> {
+        self.subtasks
+            .iter()
+            .filter(|row| self.finished(row))
+            .filter_map(|row| {
+                let key = row["key"].as_str()?;
+                let ours = self.prs[key].iter().filter(|pr| pr.merged);
+                Some((
+                    key,
+                    row["title"].as_str().unwrap_or_default(),
+                    ours.map(Pr::key).collect(),
+                ))
+            })
+            .collect()
+    }
+}
+
+/// Why `prw jira qa` on `key` waits: a subtask of its story is not merged or done yet, and the session of the story's
+/// last merge writes the one note. None for a ticket with no subtasks (its one merge is the last), a ticket outside
+/// the kept read, or when none is open.
+pub fn qa_waits(key: &str, conn: &Connection) -> Option<String> {
+    let read = read::kept(conn);
+    let all = read::all(&read);
+    let row = all.iter().find(|row| row["key"] == key)?;
+    let story = story_of(row).unwrap_or(key);
+    let prs = prs::by_ticket(conn);
+    let open = Story::of(&all, story, &prs).open()?;
+    Some(format!(
+        "{open} of {story} is not merged yet: the session of the story's last merge writes its QA note, after that merge"
+    ))
+}
+
 pub fn found(
     state_dir: &StateDir,
     conn: &Connection,
@@ -98,13 +175,8 @@ pub fn found(
         .into_iter()
         .filter_map(|row| Some((row["key"].as_str()?, row)))
         .collect();
-    let mut prs: HashMap<String, Vec<Picture>> = HashMap::new();
-    for picture in pictures(conn)
-        .into_iter()
-        .filter(|one| one.mine && !one.ticket.is_empty())
-    {
-        prs.entry(picture.ticket.clone()).or_default().push(picture);
-    }
+    // the pictures only: a merge moves the points once the check has read it, as before
+    let prs = Pr::by_ticket_as(conn, false);
     let mut keys: Vec<&String> = prs
         .keys()
         .filter(|key| rows.contains_key(key.as_str()))
@@ -141,9 +213,7 @@ pub fn found(
         if reported(conn, key) && ours.iter().any(|one| !one.closed || one.merged) {
             out.push(((*key).clone(), "pr", words("pr").to_string()));
         }
-        let finished =
-            ours.iter().all(|one| one.merged || one.closed) && ours.iter().any(|one| one.merged);
-        if finished {
+        if finished(ours) {
             merged.insert(key.as_str());
             out.push(if plan::of(state_dir, key).hand.is_some() {
                 ((*key).clone(), "hand", words("hand").to_string())
@@ -166,23 +236,14 @@ pub fn found(
             .into_iter()
             .map(|key| (key.to_string(), "hand", words("hand").to_string())),
     );
-    let mut stories: HashMap<&str, Vec<&Value>> = HashMap::new();
-    for row in rows.values() {
-        if let Some(story) = story_of(row) {
-            stories.entry(story).or_default().push(row);
-        }
-    }
-    let mut named: Vec<&&str> = stories.keys().collect();
-    named.sort();
+    let all: Vec<&Value> = rows.values().copied().collect();
+    let mut named: Vec<&str> = all.iter().filter_map(|row| story_of(row)).collect();
+    named.sort_unstable();
+    named.dedup();
     for story in named {
-        let subtasks = &stories[*story];
-        let yours = rows.get(*story).is_some_and(|row| row["mine"] == true);
-        let seen = |one: &&Value| one["key"].as_str().is_some_and(|key| merged.contains(key));
-        if yours
-            && subtasks.iter().any(seen)
-            && subtasks.iter().all(|one| seen(one) || read::done(one))
-        {
-            out.push(((*story).to_string(), "story", words("story").to_string()));
+        let yours = rows.get(story).is_some_and(|row| row["mine"] == true);
+        if yours && Story::of(&all, story, &prs).ended() {
+            out.push((story.to_string(), "story", words("story").to_string()));
         }
     }
     out

@@ -56,7 +56,10 @@ pub fn router(app: App) -> Router {
             "/panel",
             get(|State(app): State<App>| async move { html(&app, "index.html") }),
         )
-        .route("/gallery", get(move |State(app): State<App>| async move { gallery(&app, &for_gallery) }))
+        .route(
+            "/gallery",
+            get(move |State(app): State<App>| async move { gallery(&app, &for_gallery) }),
+        )
         .route("/logs", get(logs))
         .route("/vendor/{file}", get(vendor))
         .route("/fonts/{file}", get(font))
@@ -135,8 +138,8 @@ fn html(app: &App, name: &str) -> Response {
 /// markup cannot end the script).
 fn gallery(app: &App, pages: &prw_pages::Pages) -> Response {
     let parts = prw_pages::gallery::drawn(pages).to_string();
-    let page = body(app, "gallery.html")
-        .replace("/*{{TEMPLATE_PARTS}}*/[]", &parts.replace("</", "<\\/"));
+    let page =
+        body(app, "gallery.html").replace("/*{{TEMPLATE_PARTS}}*/[]", &parts.replace("</", "<\\/"));
     ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], page).into_response()
 }
 

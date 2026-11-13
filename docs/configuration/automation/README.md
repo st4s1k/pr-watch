@@ -46,8 +46,9 @@ Key `tickets.ask_reviewers`, default `true`.
 ### Finish in Jira
 
 After PR Watch's session opens its PR, it keeps one status comment on the story in Jira and edits it as the work goes.
-Once the PR merges, PR Watch tells the session. It makes the PR's description true, writes what QA can test in the
-**For QA** part of the comment (or "No" and why, for test code, build or docs). It moves nothing: the moves in Jira are
+Once the PR merges, PR Watch tells the session. It makes the PR's description true. The session of the story's last
+merge writes what QA can test in the **For QA** part of the comment, about every merged subtask (or "No" and why, for
+test code, build or docs); an earlier session leaves For QA as it is. It moves nothing: the moves in Jira are
 Settings › Tickets › **Jira moves**. Then it says done. The session stays open until then, and the
 story's next subtask waits for it. A session that has not said done two hours after the word is one error in the
 Errors panel. Off: the session writes nothing to Jira

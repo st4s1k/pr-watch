@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A story has one QA note, written by the session of its last merge
+- **Fixed** A story's For QA note is now written once, by the session of the story's last merge, and covers every
+  merged subtask. An earlier merge no longer wipes it. PR Watch tells that session to leave For QA as it is.
+- **Changed** `prw jira qa <KEY> <file>` is refused while another subtask of the story is not merged or done. The
+  refusal names the open subtask.
+
 ### A story with no QA note asks on its row and never moves by itself
 - **Fixed** A story whose For QA note is empty no longer moves to Ready to Test by itself. Its row in My tickets asks
   "For QA is empty. Write the note, or does it need none?" with "Write the note" and "It needs none".

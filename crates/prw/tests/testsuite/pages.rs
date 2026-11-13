@@ -2774,9 +2774,12 @@ mod gallery {
             for (file, text) in files {
                 for caught in used.captures_iter(&text) {
                     let state = caught.get(1).or_else(|| caught.get(2)).unwrap().as_str();
-                    let key = Regex::new(&format!(r#"(?:"{0}"|\b{0}):\s"#, regex::escape(state))).unwrap();
+                    let key = Regex::new(&format!(r#"(?:"{0}"|\b{0}):\s"#, regex::escape(state)))
+                        .unwrap();
                     if !key.is_match(&all) {
-                        wrong.push(format!("{folder}/{file}: reads the state \"{state}\", which no part has"));
+                        wrong.push(format!(
+                            "{folder}/{file}: reads the state \"{state}\", which no part has"
+                        ));
                     }
                 }
             }
@@ -2931,8 +2934,13 @@ mod gallery {
     #[test]
     fn a_template_part_is_drawn_with_the_pages_own_names() {
         let code = fs::read_to_string(root().join("crates/features/pages/src/gallery.rs")).unwrap();
-        assert!(!code.contains("templates.render("), "gallery.rs draws with Templates::render: use Pages::render");
-        assert!(code.contains("pages.render("), "gallery.rs draws no part through Pages::render");
+        assert!(
+            !code.contains("templates.render("),
+            "gallery.rs draws with Templates::render: use Pages::render"
+        );
+        assert!(
+            code.contains("pages.render("),
+            "gallery.rs draws no part through Pages::render"
+        );
     }
 }
-

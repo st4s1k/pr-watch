@@ -24,6 +24,7 @@ use serde_json::Value;
 
 use crate::event::StepEvent;
 use crate::flow::TABLE;
+use crate::points::{story_of, Story as StoryRows};
 use crate::step::Step;
 use crate::work::Work;
 use crate::{branches, button, claims, ended, left, prs, read, who};
@@ -615,11 +616,34 @@ pub(crate) fn merged_number(conn: &Connection, key: &str) -> String {
         .unwrap_or_default()
 }
 
-/// What the session is told when its last PR merged.
-fn merged_word(key: &str, number: &str) -> String {
-    format!(
+/// What the session is told when its last PR merged. A subtask whose story has another subtask open is told the
+/// story's QA note is not its own. The story's last merge (or a ticket with no story) writes the one note, about every
+/// merged subtask, listed one per line.
+pub(crate) fn merged_word(key: &str, number: &str, story: Option<&StoryRows>) -> String {
+    let head = format!(
         "PR Watch: {key}'s PR #{number} merged. Finish the delivery now by the prw:prw-pr-implement skill's \"After the \
-         merge\"; then `step {key} done`."
+         merge\""
+    );
+    let then = format!("then `step {key} done`.");
+    let Some(story) = story else {
+        return format!(
+            "{head}. This is the last merge of the story: write its one QA note, about your change. {then}"
+        );
+    };
+    if let Some(open) = story.open() {
+        return format!(
+            "{head}. The story's QA note is not yours, because {open} is still open: skip the QA call and `prw jira \
+             qa`, and leave For QA as it is. {then}"
+        );
+    }
+    let lines: Vec<String> = story
+        .merged()
+        .iter()
+        .map(|(sub, title, prs)| format!("- {sub} {title} ({})", prs.join(", ")))
+        .collect();
+    format!(
+        "{head}. This is the last merge of the story: write its one QA note, about every merged subtask:\n{}\n{then}",
+        lines.join("\n")
     )
 }
 
@@ -634,7 +658,15 @@ pub(crate) fn tell_to_finish(
     if !Ticket::of(conn, key).told(conn, state_dir) {
         return None;
     }
-    let word = merged_word(key, &merged_number(conn, key));
+    let read = read::kept(conn);
+    let rows = read::all(&read);
+    let prs = prs::by_ticket(conn);
+    let story = rows
+        .iter()
+        .find(|row| row["key"] == key)
+        .and_then(|row| story_of(row))
+        .map(|story| StoryRows::of(&rows, story, &prs));
+    let word = merged_word(key, &merged_number(conn, key), story.as_ref());
     Some(match Ticket::of(conn, key).tell(state_dir, conn, &word) {
         Ok(id) => format!("{key}: finishing: session {id} told"),
         Err(why) => format!("{key}: the session was not told: {why}"),

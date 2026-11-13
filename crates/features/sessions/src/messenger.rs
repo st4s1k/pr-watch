@@ -56,7 +56,7 @@ pub fn send(state_dir: &StateDir, to: &Listed, text: &str) -> Result<(), Error> 
     if to.socket.is_empty() {
         return Err(Error::NoMessages(to.name.clone()));
     }
-    let mut run = Command::new(env::claude().map_err(Error::Core)?);
+    let mut run = Command::new(env::claude()?);
     env::quiet(&mut run)
         .current_dir(state_dir)
         .args(["-p", &prompt(to, text), "--name"])

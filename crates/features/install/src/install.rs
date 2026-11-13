@@ -26,7 +26,7 @@ pub struct Install<'a> {
 
 /// Run the system's installer for a missing tool.
 pub fn fix(tool: &str) -> Result<String, Error> {
-    programs::install(tool).map_err(Error::Fix)
+    Ok(programs::install(tool)?)
 }
 
 fn need(found: Option<std::path::PathBuf>, what: &str, fix: &str) -> Result<(), Error> {
@@ -66,7 +66,7 @@ impl Install<'_> {
             lines.push(crate::config::first(state_dir, host, self.repos)?);
         }
         if self.session_list && !self.dry {
-            Settings::put(state_dir, &["session_list"], json!(true)).map_err(Error::Settings)?;
+            Settings::put(state_dir, &["session_list"], json!(true))?;
         }
         let extras: Vec<&str> = if self.ticket_workflow || self.ticket_board {
             crate::skills::OPTIONAL.to_vec()

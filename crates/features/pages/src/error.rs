@@ -13,9 +13,9 @@ pub enum Error {
     Install(#[from] prw_install::Error),
     #[error("{0}")]
     Firstrun(#[from] prw_firstrun::Error),
-    /// What the core said as a plain line (the store, the page's memory), a `String` until the core converts it.
+    /// What the core said: the store, the page's memory.
     #[error("{0}")]
-    CoreSaid(String),
+    Core(#[from] prw_core::Error),
     /// What a template said, with the causes under it.
     #[error("{0}")]
     Template(String),
@@ -32,7 +32,7 @@ pub enum Error {
 
 impl From<prw_core::wire::Failure> for Error {
     fn from(failure: prw_core::wire::Failure) -> Self {
-        Self::CoreSaid(failure.line)
+        Self::Core(prw_core::Error::Stored(failure.line))
     }
 }
 

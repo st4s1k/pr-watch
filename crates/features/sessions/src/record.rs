@@ -93,7 +93,7 @@ impl Record {
         if !self.folder.is_empty() {
             let fetched = Git::find().and_then(|git| {
                 git.run(Path::new(&self.folder), &["fetch", "--quiet", "origin"])
-                    .map_err(said)
+                    .map_err(|failed| prw_core::Error::Git(said(failed)))
             });
             if let Err(why) = fetched {
                 log::action(&format!(

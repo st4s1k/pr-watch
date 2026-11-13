@@ -72,7 +72,7 @@ pub fn fetch(here: &Here, git: Option<&Git>, cfg: &Cfg) -> Result<Value, Error> 
     }
     let git = git.ok_or(Error::NoGit)?;
     // the branch and the release tags; a release tag moved upstream moves here too
-    let (remote, branch, _) = here.track(git, &cfg.branch).map_err(Error::Here)?;
+    let (remote, branch, _) = here.track(git, &cfg.branch)?;
     let branch_ref = format!("+refs/heads/{branch}:refs/remotes/{remote}/{branch}");
     git.run(
         &here.dir,
@@ -155,7 +155,7 @@ fn checkout_state(here: &Here, git: &Git, cfg: &Cfg, marks: &Value) -> Result<Va
             .map(|_| strings(&marks["fullReleases"])),
     );
     // the releases in the history of the branch it updates from
-    let (_, _, upstream) = here.track(git, &cfg.branch).map_err(Error::Here)?;
+    let (_, _, upstream) = here.track(git, &cfg.branch)?;
     let tags = version::newest_first(
         run(&["tag", "--list", "v*", "--merged", &upstream])?
             .lines()
@@ -240,7 +240,7 @@ pub fn check(state_dir: &StateDir, seen: bool) -> Value {
     let here = match Here::find() {
         Ok(here) => here,
         // Not the app or a checkout: only said, never saved as the shared status the page shows.
-        Err(why) => return json!({"error": why.chars().take(240).collect::<String>()}),
+        Err(why) => return json!({"error": why.to_string().chars().take(240).collect::<String>()}),
     };
     let outcome: Result<Value, Error> = (|| {
         let git = here.git().ok();
@@ -293,7 +293,7 @@ fn report(state_dir: &StateDir, info: &Value, previous: &Value, failure: Option<
 pub fn status(state_dir: &StateDir) -> Value {
     let (kept, cfg) = (saved::read(state_dir), cfg(state_dir));
     let local = Here::find()
-        .map_err(Error::Here)
+        .map_err(Error::from)
         .and_then(|here| local_state(state_dir, &here, here.git().ok().as_ref(), &cfg, None));
     let mut info = match local {
         Ok(info) => info,

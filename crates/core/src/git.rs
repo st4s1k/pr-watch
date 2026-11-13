@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
+use crate::error::Error;
 pub use crate::process::Failed;
 
 /// Where git lives when it is not on PATH.
@@ -24,7 +25,7 @@ pub struct Git {
 }
 
 impl Git {
-    pub fn find() -> Result<Git, String> {
+    pub fn find() -> Result<Git, Error> {
         let program = which::which("git")
             .ok()
             .or_else(|| {
@@ -33,7 +34,7 @@ impl Git {
                     .map(PathBuf::from)
                     .find(|place| place.is_file())
             })
-            .ok_or("git is not installed: PR Watch pushes through it")?;
+            .ok_or(Error::NoGit)?;
         Ok(Git { program })
     }
 
@@ -82,17 +83,19 @@ impl Git {
     }
 
     /// A trial merge of `head` into `base` in `dir`, changing nothing: true when it merges clean, false on a conflict.
-    pub fn merges(&self, dir: &Path, base: &str, head: &str) -> Result<bool, String> {
+    pub fn merges(&self, dir: &Path, base: &str, head: &str) -> Result<bool, Error> {
         let out = Command::new(&self.program)
             .args(["merge-tree", "--write-tree", "--quiet", base, head])
             .current_dir(dir)
             .env("GIT_TERMINAL_PROMPT", "0")
             .output()
-            .map_err(|why| format!("git cannot run: {why}"))?;
+            .map_err(Error::GitNotRun)?;
         match out.status.code() {
             Some(0) => Ok(true),
             Some(1) => Ok(false),
-            _ => Err(String::from_utf8_lossy(&out.stderr).trim().to_string()),
+            _ => Err(Error::Git(
+                String::from_utf8_lossy(&out.stderr).trim().to_string(),
+            )),
         }
     }
 

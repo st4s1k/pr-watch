@@ -18,7 +18,7 @@ pub fn routes() -> Router<Pages> {
 }
 
 fn answer(state_dir: &StateDir) -> Result<Value, Error> {
-    let mut conn = store::open(&state_dir.db()).map_err(Error::CoreSaid)?;
+    let mut conn = store::open(&state_dir.db())?;
     let passes = prw_sessions::usage::passes(&conn)?;
     Ok(prw_usage::answer::answer(
         &mut conn,

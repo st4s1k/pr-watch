@@ -97,7 +97,7 @@ pub fn on() -> bool {
 /// remove; Err says why the file was left alone.
 pub fn change(state_dir: &StateDir, remove: bool, dry: bool) -> Result<Done, Error> {
     let path = claude::settings_path().ok_or(Error::NoHome)?;
-    let mut settings = claude::read_settings(&path).map_err(Error::Claude)?;
+    let mut settings = claude::read_settings(&path)?;
     let shaped = settings["hooks"].is_null()
         || settings["hooks"].as_object().is_some_and(|hooks| {
             EVENTS
@@ -143,8 +143,6 @@ pub fn change(state_dir: &StateDir, remove: bool, dry: bool) -> Result<Done, Err
             });
         }
     }
-    let backup = ClaudeSettings::new(state_dir)
-        .write(&path, &settings)
-        .map_err(Error::Claude)?;
+    let backup = ClaudeSettings::new(state_dir).write(&path, &settings)?;
     Ok(done(if remove { "removed" } else { "added" }, backup))
 }

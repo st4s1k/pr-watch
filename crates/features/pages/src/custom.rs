@@ -93,7 +93,7 @@ impl CustomIntervals {
             .iter()
             .map(|(kind, list)| (kind.clone(), json!(list)))
             .collect();
-        let mut db = store::open(&state_dir.db()).map_err(Error::CoreSaid)?;
+        let mut db = store::open(&state_dir.db())?;
         Ok(memory::set(
             &mut db,
             KEY,

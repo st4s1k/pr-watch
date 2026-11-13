@@ -154,7 +154,7 @@ async fn reveal(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respo
     let done = blocking(move || {
         howto::file_for(&dir, &name, &file)
             .map_err(Error::from)
-            .and_then(|path| open::reveal(&path).map_err(Error::CoreSaid))
+            .and_then(|path| open::reveal(&path).map_err(Error::from))
     })
     .await
     .unwrap_or(Err(Error::NotDone));

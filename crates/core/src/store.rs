@@ -1,5 +1,6 @@
 //! `pr-watch.db`: only prw opens it. WAL, a busy timeout of 5 s, the schema's version in SQLite's own
 //! `PRAGMA user_version`, one numbered step per change. Every write is one `BEGIN IMMEDIATE` transaction.
+use crate::error::Error;
 use crate::statedir::StateDir;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -106,18 +107,23 @@ impl Store {
     }
 
     /// A connection to it, opened as `open` does.
-    pub fn open(&self) -> Result<Connection, String> {
+    pub fn open(&self) -> Result<Connection, Error> {
         open(&self.path)
     }
 }
 
 /// The db at `path` (its folder made), in WAL and migrated to the latest step.
-pub fn open(path: &Path) -> Result<Connection, String> {
+pub fn open(path: &Path) -> Result<Connection, Error> {
     if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder)
-            .map_err(|why| format!("cannot make {}: {why}", folder.display()))?;
+        fs::create_dir_all(folder).map_err(|why| Error::NotMade {
+            folder: folder.to_path_buf(),
+            why,
+        })?;
     }
-    let broken = |why: rusqlite::Error| format!("{} cannot be opened: {why}", path.display());
+    let broken = |why| Error::NotOpened {
+        path: path.to_path_buf(),
+        why,
+    };
     let mut conn = Connection::open(path).map_err(broken)?;
     conn.busy_timeout(Duration::from_secs(5)).map_err(broken)?;
     conn.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))
@@ -148,8 +154,11 @@ fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
     tx.commit()
 }
 
-pub fn info(conn: &Connection, path: &Path) -> Result<Info, String> {
-    let broken = |why: rusqlite::Error| format!("{} cannot be read: {why}", path.display());
+pub fn info(conn: &Connection, path: &Path) -> Result<Info, Error> {
+    let broken = |why| Error::NotRead {
+        path: path.to_path_buf(),
+        why,
+    };
     Ok(Info {
         journal_mode: conn
             .query_row("PRAGMA journal_mode", [], |row| row.get(0))

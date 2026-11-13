@@ -104,9 +104,7 @@ pub fn decision(
         question: None,
         settles: None,
     };
-    Story::of(conn, key)
-        .decide(conn, &said, now)
-        .map_err(Error::CoreSaid)?;
+    Story::of(conn, key).decide(conn, &said, now)?;
     Ok(format!("{key}: decision kept"))
 }
 
@@ -150,8 +148,6 @@ pub fn answer(
         question: Some(&from),
         settles: settles.as_deref(),
     };
-    Story::of(conn, key)
-        .decide(conn, &said, now)
-        .map_err(Error::CoreSaid)?;
+    Story::of(conn, key).decide(conn, &said, now)?;
     Ok(format!("Sent to {sent}"))
 }

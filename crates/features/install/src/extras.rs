@@ -67,7 +67,7 @@ pub fn set(state_dir: &StateDir, extra: Extra, on: bool) -> Result<Vec<String>, 
         (Extra::WaitingPrs, on) => {
             // the hook first: a file Claude Code's settings refuse leaves the switch as it was
             let done = hook::change(state_dir, !on, false)?;
-            Settings::put(state_dir, &["session_list"], json!(on)).map_err(Error::Settings)?;
+            Settings::put(state_dir, &["session_list"], json!(on))?;
             Ok(vec![format!("waiting-PRs hook: {}", done.status)])
         }
         (Extra::TicketWorkflow, true) => skills::install(state_dir, &ask(false, &skills::OPTIONAL)),

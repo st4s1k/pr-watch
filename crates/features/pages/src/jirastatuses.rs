@@ -34,7 +34,7 @@ fn refused(why: &str, kept: bool) -> String {
 async fn part(pages: &Pages, fresh: bool) -> Response {
     let (dir, moves) = (pages.state_dir.clone(), pages.setup.tickets.jira_moves);
     let read = blocking(move || {
-        let mut conn = store::open(&dir.db()).map_err(Error::CoreSaid)?;
+        let mut conn = store::open(&dir.db())?;
         Ok::<Value, Error>(moves(&dir, &mut conn, fresh))
     })
     .await

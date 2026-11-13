@@ -147,6 +147,7 @@ pub fn current(
     }
     match plan::read() {
         Err(why) => {
+            let why = why.to_string();
             let since = failure["since"].as_i64().unwrap_or(now);
             let failure = json!({"since": since, "at": now, "why": why});
             store::put(conn, KIND, "failed", &failure)?;

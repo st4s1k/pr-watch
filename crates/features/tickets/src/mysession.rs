@@ -92,7 +92,7 @@ pub fn start(
             "{key}: PR Watch cannot tell which repo it belongs to: Start asks, or name it in the ticket"
         ))
     })?;
-    let folder = repo.your_folder_or_why().map_err(Error::Refused)?;
+    let folder = repo.your_folder_or_why()?;
     let made = claims::held(conn, key).is_none();
     claims::claim(state_dir, reg, conn, (key, BY), now)?;
     let prompt = format!("Use the {skill} skill: let's work on {key}");

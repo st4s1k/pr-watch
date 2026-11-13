@@ -66,7 +66,7 @@ pub fn read(state_dir: &StateDir, pr: &PrKey) -> Result<Value, Error> {
     if let Some(why) = refusal(&watched, pr) {
         return Err(Error::Refused(why));
     }
-    let conn = store::open(&state_dir.db()).map_err(Error::CoreSaid)?;
+    let conn = store::open(&state_dir.db())?;
     let key = pr.to_string();
     let own = |name: &str| {
         keep::switch(&conn, &key, name)

@@ -34,7 +34,7 @@ pub fn add(state_dir: &StateDir) -> Value {
     let fail = |why: String| json!({"ok": false, "status": format!("failed: {why}"), "path": short(&path), "message": format!("Not added: {why}")});
     let mut settings = match claude::read_settings(&path) {
         Ok(settings) => settings,
-        Err(why) => return fail(why),
+        Err(why) => return fail(why.to_string()),
     };
     let shaped = settings.as_object().is_some_and(|map| {
         map.get("permissions").is_none_or(|p| {
@@ -69,7 +69,7 @@ pub fn add(state_dir: &StateDir) -> Value {
         .for_each(|list| list.extend(added.iter().map(|rule| json!(rule))));
     let backup = match ClaudeSettings::new(state_dir).write(&path, &settings) {
         Ok(backup) => backup,
-        Err(why) => return fail(why),
+        Err(why) => return fail(why.to_string()),
     };
     json!({"ok": true, "status": "added", "added": added, "present": present, "path": short(&path), "backup": backup.map(|b| short(&b))})
 }

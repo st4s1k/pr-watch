@@ -62,7 +62,7 @@ pub fn apply(state_dir: &StateDir, how: &str) -> Value {
     }
     let here = match Here::find() {
         Ok(here) => here,
-        Err(why) => return failed(why),
+        Err(why) => return failed(why.to_string()),
     };
     let git = here.git().ok();
     let found = match look::fetch(&here, git.as_ref(), &look::cfg(state_dir)) {

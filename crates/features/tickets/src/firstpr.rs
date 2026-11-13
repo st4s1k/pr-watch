@@ -217,7 +217,7 @@ pub fn open(
             here.repo
         )));
     }
-    let git = Git::find().map_err(Error::Git)?;
+    let git = Git::find()?;
     let base = base_named(state_dir, key).unwrap_or_else(|| {
         git.run(
             &folder,

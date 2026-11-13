@@ -166,8 +166,7 @@ fn lift(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
 fn facts(ctx: &Ctx, state_dir: &StateDir, key: &str) -> Result<Value, Error> {
     let picture = ctx.picture(key)?;
     let (repo, git, _) = tools(state_dir, key)?;
-    let clone = checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base, &picture.branch])
-        .map_err(Error::Git)?;
+    let clone = checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base, &picture.branch])?;
     let base = format!("refs/remotes/origin/{}", picture.base);
     let main = git
         .run(&clone, &["rev-parse", &base])

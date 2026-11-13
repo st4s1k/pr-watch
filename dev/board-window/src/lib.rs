@@ -47,6 +47,7 @@ pub mod pngopen;
 pub mod pngread;
 pub mod away;
 pub mod openquestion;
+pub mod settledue;
 pub mod header;
 mod hold;
 mod icons;

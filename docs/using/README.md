@@ -77,7 +77,7 @@ round goes as one message, each question with its answer and whether you accepte
 `jira-comment-*.md` in the ticket's folder, names it by its file name and shows it in a fold under it, *"Draft ·
 <name>"*: open, its text and **Copy**. The box takes a pasted Slack or Jira thread, and ⌘Return sends
 it. Your answer then shows in the box's place, *"sending…"* until its session has it. A send that times out is tried
-again, then typed into the session's window, and an answer the session already has is never sent twice. If it did
+again, then typed into the session's window, and an answer the session already has is never sent twice. When your answer is a question, the session's reply shows above its question, and the question opens again in the same words. A round keeps the answers you gave, and your next press sends it again. If it did
 not go, the box comes back with your words, after a reload too, and the reason. A session that is gone says to press
 **Resume**. A story's session that works its subtasks asks under each subtask's key: the
 card shows each question under its key with its own box, and the row says *"You: answer its 2 questions."* in amber. When

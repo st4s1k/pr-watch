@@ -59,6 +59,83 @@ mod chat {
         server.stop();
     }
 
+    /// Your answer to the open question of API-5121, as the card sends it.
+    fn answer_card(w: &World, server: &Server, text: &str) {
+        let version = stage(w, "API-5121")["version"].clone();
+        let sent = post(
+            server,
+            "/api/tickets/answer",
+            &json!({"key": "API-5121", "text": text, "version": version}),
+        );
+        assert_eq!(sent["ok"], true, "{sent}");
+    }
+
+    fn again(w: &World, reply: &str) -> testkit::Run {
+        say(w, (SESSION, "t"), &["ask", "API-5121", "--again", reply])
+    }
+
+    #[test]
+    fn an_answer_that_is_a_question_gets_a_reply_and_the_same_question_opens_again() {
+        let (w, server, _jira) = asking();
+        answer_card(&w, &server, "Does API-5108 add it?");
+        let reply = "Yes, API-5108 adds it; this one reads it";
+        let run = again(&w, reply);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let card = row(&w, "API-5121")["card"].clone();
+        assert_eq!(card["questions"][0]["text"], "Which flag name?", "{card}");
+        assert_eq!(card["questions"][0]["reply"], reply, "{card}");
+        assert!(
+            card["owner"].as_str().unwrap_or("").starts_with("You"),
+            "the row waits for you again: {card}"
+        );
+        let id = common::chatworld::open(&server, "Ticket", json!({"key": "API-5121"}));
+        let said = common::chatworld::of_kind(&server, &id, "say");
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert_eq!(said[0]["text"], reply);
+        assert_eq!(said[0]["who"], "session");
+        answer_card(&w, &server, "Fine, flag it is");
+        assert_eq!(row(&w, "API-5121")["card"]["questions"], json!([]));
+        let plain = say(&w, (SESSION, "t"), &["ask", "API-5121", "Which name?"]);
+        assert_eq!(plain.code, 0, "{}", plain.err);
+        let card = row(&w, "API-5121")["card"].clone();
+        assert!(card["questions"][0]["reply"].is_null(), "{card}");
+        server.stop();
+    }
+
+    #[test]
+    fn ask_again_is_refused_unless_it_comes_right_after_your_answer() {
+        let (w, server, _jira) = asking();
+        let before = row(&w, "API-5121")["card"].clone();
+        let open = again(&w, "x");
+        assert_ne!(open.code, 0);
+        assert!(open.err.contains("has a question open"), "{}", open.err);
+        let never = say(&w, (SESSION, "t"), &["ask", "API-4444", "--again", "x"]);
+        assert_ne!(never.code, 0);
+        assert!(never.err.contains("never asked"), "{}", never.err);
+        assert_eq!(row(&w, "API-5121")["card"], before);
+        answer_card(&w, &server, "Does API-5108 add it?");
+        let stepped = say(&w, (SESSION, "t"), &["step", "API-5121", "plan"]);
+        assert_eq!(stepped.code, 0, "{}", stepped.err);
+        let late = again(&w, "x");
+        assert_ne!(late.code, 0);
+        assert!(late.err.contains("a step or a new ask"), "{}", late.err);
+        assert_eq!(late.err.trim().lines().count(), 1, "{}", late.err);
+        server.stop();
+    }
+
+    #[test]
+    fn ask_again_refuses_an_empty_reply_and_one_over_2000_characters() {
+        let (w, server, _jira) = asking();
+        answer_card(&w, &server, "Does API-5108 add it?");
+        assert_ne!(again(&w, " ").code, 0);
+        let long = again(&w, &"a".repeat(2001));
+        assert_ne!(long.code, 0);
+        assert!(long.err.contains("1 to 2000"), "{}", long.err);
+        let fits = again(&w, &"a".repeat(2000));
+        assert_eq!(fits.code, 0, "{}", fits.err);
+        server.stop();
+    }
+
     /// A story started (its first subtask's session runs), that session (named) asking under its subtask API-2's key.
     fn story_asking() -> (World, Server, String) {
         let mine = [
@@ -6859,6 +6936,42 @@ mod tickets_round {
     }
 
     #[test]
+    fn a_round_asked_again_keeps_your_answers_and_goes_again_at_your_next_press() {
+        let (w, _jira) = setup(&[ticket("API-6001", "Add the void flag")]);
+        let server = serve(&w, "round");
+        let started = post(&server, "/api/tickets/start", &json!({"key": "API-6001"}));
+        assert_eq!(started["ok"], true, "{started}");
+        w.launches("round", 1);
+        round(&w, &[]);
+        let typed = || std::fs::read_to_string(w.log("round")).unwrap_or_default();
+        let marked = mark(
+            &server,
+            json!([{"n": 0, "accept": true}, {"n": 1, "text": "In the orders table"}]),
+        );
+        assert_eq!(marked["ok"], true, "{marked}");
+        assert!(common::wait(|| typed().contains("round of questions")));
+        let again = say(&w, ID, &["ask", "API-6001", "--again", "Orders holds it"]);
+        assert_eq!(again.code, 0, "{}", again.err);
+        let shown = card(&w);
+        assert_eq!(
+            shown["round"][0]["said"], "Accepted: A nullable one",
+            "{shown}"
+        );
+        assert_eq!(
+            shown["round"][1]["said"],
+            "Your answer: In the orders table"
+        );
+        assert_eq!(shown["left"], 0, "{shown}");
+        let more = mark(&server, json!([{"n": 1, "text": "In orders"}]));
+        assert_eq!(more["ok"], true, "{more}");
+        assert!(common::wait(|| typed()
+            .matches("round of questions")
+            .count()
+            == 2));
+        server.stop();
+    }
+
+    #[test]
     fn accept_all_keeps_a_written_answer_and_unask_clears_the_round() {
         let (w, _jira) = setup(&[ticket("API-6001", "Add the void flag")]);
         let server = serve(&w, "round");
@@ -7847,11 +7960,17 @@ mod tickets_work {
         let log = std::fs::read_to_string(w.log("move")).unwrap_or_default();
         assert!(
             wait(|| std::fs::read_to_string(w.log("move"))
-                .is_ok_and(|text| text.contains("Your user asks"))),
+                .is_ok_and(|text| text.contains("Your user asks") && text.contains("--again"))),
             "{log}"
         );
 
-        assert_eq!(say(&w, id, &["ask", "API-7", "Move to orders?"]).code, 0);
+        let again = say(
+            &w,
+            id,
+            &["ask", "API-7", "--again", "Orders holds the void flag"],
+        );
+        assert_eq!(again.code, 0, "{}", again.err);
+        assert_eq!(stage(&w, "API-7")["asks"], "Move to orders?");
         let yes = post(
             &server,
             "/api/tickets/answer",

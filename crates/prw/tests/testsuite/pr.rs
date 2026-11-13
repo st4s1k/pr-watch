@@ -1358,3 +1358,31 @@ mod pr_type {
         .to_vec()
     }
 }
+
+mod pr_read_errors {
+    #[test]
+    fn the_pr_reads_errors_keep_their_words() {
+        use prw_pr::Error;
+        let timed = Error::TimedOut {
+            repo: "acme/api".into(),
+            limit: "5 min".into(),
+        };
+        assert_eq!(
+            timed.to_string(),
+            "reading acme/api took over 5 min: stopped, tried again at the next check"
+        );
+        let failed = Error::Failed {
+            repo: "acme/api".into(),
+            why: "502".into(),
+        };
+        assert_eq!(failed.to_string(), "reading acme/api failed: 502");
+        let no_json = Error::NoJson {
+            repo: "acme/api".into(),
+            why: serde_json::from_str::<serde_json::Value>("{").unwrap_err(),
+        };
+        assert!(no_json
+            .to_string()
+            .starts_with("reading acme/api gave no JSON: "));
+        assert_eq!(Error::Panicked.to_string(), "a read panicked");
+    }
+}

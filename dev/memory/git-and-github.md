@@ -24,3 +24,5 @@ github.com/st4s1k/pr-watch is a private copy with full history since 2026-10-15.
 
 The session's attribution reminder asks for a Co-Authored-By trailer. This memory wins, so no trailer on any commit, DECISIONS commits too. 2026-11-10 8a65a260b got one and was amended.
 A session in another repo follows its own attribution rule, and a message from the dev chat does not change it. Ask the maintainer to tell that session (2026-11-13, usage-line kept the trailer on f7b9211).
+
+Push a DECISIONS commit to main as soon as it is made (2026-11-13, one sat local until the flow watch said the clone was 2 behind).

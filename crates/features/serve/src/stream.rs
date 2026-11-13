@@ -7,10 +7,10 @@ use std::time::Duration;
 
 use axum::response::sse::{Event, KeepAlive, Sse};
 use futures_util::stream::{self, Stream};
-use prw_core::store;
 use tokio::sync::{broadcast, watch};
 
 use crate::app::Shared;
+use crate::dataversion::DataVersion;
 use crate::slices::{self, Sent};
 
 /// What a page reads on any change of the cards.
@@ -18,11 +18,6 @@ pub const CARDS: &str = r#"{"kind":"pr"}"#;
 const LOOK: Duration = Duration::from_millis(500);
 const BEAT: Duration = Duration::from_secs(15);
 const RETRY: Duration = Duration::from_secs(3);
-
-fn version(conn: &store::Connection) -> i64 {
-    conn.query_row("PRAGMA data_version", [], |row| row.get(0))
-        .unwrap_or(0)
-}
 
 /// Each slice now, read off the async thread.
 async fn slices_now(shared: &Arc<Shared>) -> Vec<(&'static str, serde_json::Value)> {
@@ -34,10 +29,10 @@ async fn slices_now(shared: &Arc<Shared>) -> Vec<(&'static str, serde_json::Valu
 
 /// Looks at the db twice a second and, when another connection wrote, sends the slices that changed and a cards event.
 pub async fn watch_db(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
-    let Ok(conn) = store::open(&shared.state_dir.db()) else {
+    let Some(db) = DataVersion::open(&shared.state_dir.db()) else {
         return;
     };
-    let mut seen = version(&conn);
+    let mut seen = db.now();
     let mut sent = Sent::default();
     // what a page reads when it opens: no event for it
     sent.changed(slices_now(&shared).await);
@@ -46,7 +41,7 @@ pub async fn watch_db(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
             _ = stop.changed() => return,
             _ = tokio::time::sleep(LOOK) => {}
         }
-        let now = version(&conn);
+        let now = db.now();
         if now != seen {
             seen = now;
             for event in sent.changed(slices_now(&shared).await) {

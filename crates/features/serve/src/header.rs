@@ -8,8 +8,8 @@ use prw_settings::{fields, headerview};
 use serde_json::{json, Value};
 
 use crate::app::Shared;
+use crate::errorslice::ErrorSlice;
 use crate::routes::look;
-use crate::slices;
 
 pub fn add(shared: &Shared, conn: &Connection, answer: &mut Value) {
     let (state_dir, now) = (&shared.state_dir, clock::now());
@@ -29,7 +29,7 @@ pub fn add(shared: &Shared, conn: &Connection, answer: &mut Value) {
     running.sort();
     answer["autoRebase"] =
         json!({"on": state_dir.settings().auto_rebase(), "running": running, "summary": null});
-    if let Some(errors) = slices::errors(conn, now) {
+    if let Some(errors) = ErrorSlice::of(conn).read(now) {
         answer["errors"] = errors["errors"].clone();
         answer["notices"] = errors["notices"].clone();
     }

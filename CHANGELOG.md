@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Serve and prw words call one method of a type
+
+- **Changed** Nothing changes for you. The code of `prw serve` and of `prw quit`, `status`, `run`, `shutdown`, `power-on`, `reopen` and `setup` is now types with methods instead of 13 loose functions.
+
 ### The replies table is its own type
 
 - **Changed** Nothing changes for you, only the code. The replies table moved into `keep/reply.rs` as `Replies`,

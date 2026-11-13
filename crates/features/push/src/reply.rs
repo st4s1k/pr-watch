@@ -20,7 +20,7 @@ pub fn write(ctx: &mut Ctx, pr: &PrKey, thread: &str, text: &str) -> Result<Stri
     if !seen::read(ctx.conn, &key, open) {
         return Err(refused(seen::unread(open)));
     }
-    keep::put_reply(ctx.conn, &key, thread, text, ctx.now)?;
+    keep::Replies::on(ctx.conn).put(&key, thread, text, ctx.now)?;
     Ok(format!(
         "{key}: reply to {thread} kept, posted after the push\n"
     ))
@@ -31,13 +31,17 @@ pub fn write(ctx: &mut Ctx, pr: &PrKey, thread: &str, text: &str) -> Result<Stri
 pub fn discard(ctx: &mut Ctx, pr: &PrKey, thread: &str) -> Result<String, Failure> {
     let key = pr.to_string();
     PullRequest::load(ctx, &key)?;
-    if keep::drop_draft(ctx.conn, &key, thread)? {
+    if keep::Replies::on(ctx.conn).drop_draft(&key, thread)? {
         return Ok(format!("{key}: the drafted reply to {thread} is dropped\n"));
     }
-    Err(refused(match keep::last_reply(ctx.conn, &key, thread)? {
-        Some((_, true)) => format!("{key}: the reply to {thread} is posted: it cannot be dropped"),
-        _ => format!("no drafted reply on {thread}"),
-    }))
+    Err(refused(
+        match keep::Replies::on(ctx.conn).last(&key, thread)? {
+            Some((_, true)) => {
+                format!("{key}: the reply to {thread} is posted: it cannot be dropped")
+            }
+            _ => format!("no drafted reply on {thread}"),
+        },
+    ))
 }
 
 /// With Post every reply on, a written "not changed" reply is due at once when no push is: nothing staged and no open
@@ -47,7 +51,7 @@ pub fn not_changed_due(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failur
         return Ok(());
     }
     for key in open_keys(ctx)? {
-        let written = keep::written_replies(ctx.conn, &key)?;
+        let written = keep::Replies::on(ctx.conn).written(&key)?;
         if written.is_empty() {
             continue;
         }
@@ -68,7 +72,7 @@ pub fn not_changed_due(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failur
                 && said(ctx, &key, &reply.thread)?
                     .is_some_and(|word| word.starts_with("not changed"))
             {
-                keep::reply_due(ctx.conn, reply.id)?;
+                keep::Replies::on(ctx.conn).due_now(reply.id)?;
             }
         }
     }

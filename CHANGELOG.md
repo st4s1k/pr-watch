@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The replies table is its own type
+
+- **Changed** Nothing changes for you, only the code. The replies table moved into `keep/reply.rs` as `Replies`,
+  with its functions as methods. The guard count of `crates/core` fell from 75 to 66.
+
 ### The plan reads Ultra and max
 
 - **Changed** A max 20x login now reads "Ultra" and a max 5x login reads "Max". You see it in the app's usage line and the

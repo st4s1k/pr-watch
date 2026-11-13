@@ -71,7 +71,7 @@ pub fn open(ctx: &Ctx, key: &str) -> Result<String, Failure> {
         for later in message::later(thread) {
             lines.push_str(&format!("  {later}\n"));
         }
-        if let Some(draft) = keep::draft_reply(ctx.conn, key, &thread.id)? {
+        if let Some(draft) = keep::Replies::on(ctx.conn).draft(key, &thread.id)? {
             lines.push_str(&format!("  Your drafted reply: {}\n", cut(&draft.body)));
         }
     }

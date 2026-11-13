@@ -30,7 +30,7 @@ pub struct Tally {
 
 pub fn tally(conn: &Connection, key: &str) -> Result<Tally, Failure> {
     let mut tally = Tally::default();
-    for (reply, standing) in keep::replies_of(conn, key)? {
+    for (reply, standing) in keep::Replies::on(conn).of(key)? {
         match standing {
             Standing::Written => tally.written += 1,
             Standing::Due => tally.due += 1,
@@ -46,7 +46,7 @@ pub fn tally(conn: &Connection, key: &str) -> Result<Tally, Failure> {
 /// One line for each reply, the staged push and the push note of the PR.
 pub fn lines(conn: &Connection, key: &str) -> Result<Vec<String>, Failure> {
     let mut lines = Vec::new();
-    for (reply, standing) in keep::replies_of(conn, key)? {
+    for (reply, standing) in keep::Replies::on(conn).of(key)? {
         let thread = &reply.thread;
         let unsure = keep::note_get(conn, REPLY_UNSURE, &format!("{key}/{thread}"))?.is_some();
         let says = match standing {

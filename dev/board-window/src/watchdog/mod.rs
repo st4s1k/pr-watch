@@ -122,6 +122,8 @@ pub trait WatchWorld {
     fn groom_tick(&mut self) -> String;
     /// The build files' net: any target/ not in use deleted when the disk is short
     fn target_net(&mut self);
+    /// Ends the processes with no parent in the work folders, and says so once
+    fn orphan_net(&mut self);
     /// Seconds since the last docs sweep began; none: never
     fn swept_ago(&mut self) -> Option<u64>;
 }
@@ -267,6 +269,7 @@ pub fn watch(w: &mut dyn WatchWorld) {
         guarded(w, "docs look", |w| {
             daily::docs_look(w);
         }); // the docs sweep at its When time, in its own tmux session
+        guarded(w, "orphan net", |w| w.orphan_net()); // a session's busy loops that its own sweep missed
         guarded(w, "target net", |w| w.target_net()); // the build files' net, at most hourly while the disk has room
     }
 }

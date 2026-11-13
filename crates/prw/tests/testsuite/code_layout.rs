@@ -68,10 +68,36 @@ pub(crate) struct Declared {
     pub impls: Vec<(String, usize)>,
     /// The file holds nothing but `use`, `mod` and attributes.
     pub thin: bool,
+    /// The file holds a test module in its own text, not a `mod tests;` line.
+    pub inline_tests: bool,
 }
 
-/// The types and impl blocks at module level of one file's blanked code.
-pub(crate) fn declared(code: &str) -> Declared {
+/// Whether the raw text has a test module in its own text: a `#[cfg(...test...)]` attribute, then a `mod name {` at
+/// column 0 (`pub` allowed). A `mod tests;` line, and a module that is no test, do not count.
+fn has_inline_tests(text: &str) -> bool {
+    let mut after_test_cfg = false;
+    for line in text.lines() {
+        if line.starts_with("#[cfg(") && line.contains("test") {
+            after_test_cfg = true;
+        } else if !line.starts_with("#[") {
+            let item = line.strip_prefix("pub").map_or(line, |rest| {
+                let rest = rest.trim_start();
+                rest.strip_prefix('(')
+                    .and_then(|inner| inner.split_once(')'))
+                    .map_or(rest, |(_, after)| after.trim_start())
+            });
+            if after_test_cfg && item.starts_with("mod ") && line.trim_end().ends_with('{') {
+                return true;
+            }
+            after_test_cfg = false;
+        }
+    }
+    false
+}
+
+/// The types and impl blocks at module level of one file's text.
+pub(crate) fn declared(text: &str) -> Declared {
+    let code = &code(text);
     let b = code.as_bytes();
     let (mut found, mut depth, mut line) = (Declared::default(), 0usize, 1);
     for i in 0..b.len() {
@@ -108,6 +134,7 @@ pub(crate) fn declared(code: &str) -> Declared {
         }
     }
     found.thin = is_thin(code);
+    found.inline_tests = has_inline_tests(text);
     found
 }
 
@@ -162,6 +189,7 @@ pub(crate) struct Layout {
     pub files_without_type: Vec<String>,
     pub fat_libs: Vec<String>,
     pub impls_outside_type_file: Vec<String>,
+    pub inline_tests: Vec<String>,
 }
 
 /// The layout counts per crate.
@@ -171,7 +199,7 @@ pub(crate) fn layouts() -> BTreeMap<String, Layout> {
         by_crate
             .entry(key)
             .or_default()
-            .push((path, declared(&code(&text))));
+            .push((path, declared(&text)));
     }
     by_crate
         .into_iter()
@@ -192,6 +220,9 @@ fn layout_of(files: &[(String, Declared)]) -> Layout {
         if one.types.is_empty() && !list {
             layout.files_without_type.push(path.clone());
         }
+        if one.inline_tests {
+            layout.inline_tests.push(path.clone());
+        }
         if path.ends_with("/src/lib.rs") && !one.thin {
             layout.fat_libs.push(path.clone());
         }
@@ -211,10 +242,10 @@ fn layout_of(files: &[(String, Declared)]) -> Layout {
 
 #[test]
 fn a_planted_layout_is_counted() {
-    let own = declared(&code(
+    let own = declared(
         "pub struct Card { a: u8 }\nstates!(Mood { Happy });\nevents!(\n    /// Words.\n    Say { A = \"a\" }\n);\nimpl Card { fn a(&self) {} }\nimpl<T> Show for Card<T> where T: Ord {}\nimpl<'a> Card<'a> {}\nimpl Show for &Card {}\nfn it() -> impl Iterator {}\nfn put(x: impl Into<String>) {}\n\
          mod inner { struct Hidden; impl Hidden {} }\n#[cfg(test)]\nmod t { struct Fake; }\n",
-    ));
+    );
     assert_eq!(own.types, vec!["Card", "Mood", "Say"]);
     assert_eq!(
         own.impls,
@@ -229,14 +260,9 @@ fn a_planted_layout_is_counted() {
         ("crates/x/src/card.rs".to_string(), own),
         (
             "crates/x/src/look.rs".to_string(),
-            declared(&code(
-                "impl Card { fn b(&self) {} }\nimpl Show for Vec<u8> {}\n",
-            )),
+            declared("impl Card { fn b(&self) {} }\nimpl Show for Vec<u8> {}\n"),
         ),
-        (
-            "crates/x/src/lib.rs".to_string(),
-            declared(&code("mod card;\n")),
-        ),
+        ("crates/x/src/lib.rs".to_string(), declared("mod card;\n")),
     ];
     assert!(
         layout_of(&files).fat_libs.is_empty(),
@@ -248,18 +274,44 @@ fn a_planted_layout_is_counted() {
         vec!["crates/x/src/look.rs:1 Card"]
     );
     assert_eq!(found.files_without_type, vec!["crates/x/src/look.rs"]);
+    let tests: Vec<_> = [
+        (
+            "kept",
+            "#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() {}\n}\n",
+        ),
+        (
+            "moved",
+            "#[cfg(test)]\n#[path = \"tests/moved.rs\"]\nmod tests;\n",
+        ),
+        ("sealed", "mod sealed {\n    pub struct Key;\n}\n"),
+        (
+            "public",
+            "#[cfg(test)]\npub mod tests {\n    fn t() {}\n}\n",
+        ),
+        (
+            "crate_wide",
+            "#[cfg(all(test, unix))]\npub(crate) mod tests {\n}\n",
+        ),
+    ]
+    .into_iter()
+    .map(|(name, text)| (format!("crates/x/src/{name}.rs"), declared(text)))
+    .collect();
+    assert_eq!(
+        layout_of(&tests).inline_tests,
+        vec![
+            "crates/x/src/kept.rs",
+            "crates/x/src/public.rs",
+            "crates/x/src/crate_wide.rs"
+        ]
+    );
     let long = vec![(
         "crates/x/src/lib.rs".to_string(),
-        declared(&code(
-            "#![deny(x)]\npub mod a;\npub use a::{b,\n c};\nfn f() {}\n",
-        )),
+        declared("#![deny(x)]\npub mod a;\npub use a::{b,\n c};\nfn f() {}\n"),
     )];
     assert_eq!(layout_of(&long).fat_libs, vec!["crates/x/src/lib.rs"]);
     let list = vec![(
         "crates/x/src/lib.rs".to_string(),
-        declared(&code(
-            "#![deny(x)]\n#[cfg(unix)]\npub(crate) mod a;\npub use a::{b,\n c};\nuse d;\n",
-        )),
+        declared("#![deny(x)]\n#[cfg(unix)]\npub(crate) mod a;\npub use a::{b,\n c};\nuse d;\n"),
     )];
     assert!(layout_of(&list).fat_libs.is_empty(), "a mod list is thin");
 }

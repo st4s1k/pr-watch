@@ -72,13 +72,5 @@ fn removed(answer: &str) -> Option<(usize, String)> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::removed;
-
-    #[test]
-    fn the_answer_names_the_count_and_the_room() {
-        let answer = "Deleted Images:\ndeleted: sha256:a\ndeleted: sha256:b\n\nTotal reclaimed space: 1.4GB\n";
-        assert_eq!(removed(answer), Some((2, "1.4GB".into())));
-        assert_eq!(removed("Total reclaimed space: 0B\n"), None);
-    }
-}
+#[path = "tests/images.rs"]
+mod tests;

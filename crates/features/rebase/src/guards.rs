@@ -71,7 +71,7 @@ pub fn before(
     pr: &PrKey,
     (folder, branch, head): (&Path, &str, &str),
 ) -> Result<Option<Skip>, Error> {
-    if let Some(text) = prw_push::local::problem(git, repo, (folder, branch, head)) {
+    if let Some(text) = prw_push::local::problem(git, repo, (folder, branch, [head, head])) {
         return Ok(Some(Skip::new("local", text)));
     }
     let github = Github::find()?;

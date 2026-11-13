@@ -4,22 +4,22 @@
 //! on the ticket the session is told the same, and the fix session never takes the PR: the message says nothing of it.
 
 use prw_core::claimed;
+use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
-use prw_core::{keep, log};
 use prw_pr::autofix;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_sessions::listed::Listed;
-use prw_sessions::messenger;
+use prw_sessions::once::{self, Once};
 
 use crate::message::{self, Open};
 
 /// Seconds an item told has to be answered before the fix session takes the PR.
 const WAIT: i64 = 10 * 60;
 /// When an item was told to the holder (key: `<pr>/<id>`).
-pub const TOLD: &str = "holdtold";
+pub const TOLD: &str = once::TOLD;
 /// When the PR was first seen held by a session of yours (key: the PR).
 pub const SINCE: &str = autofix::HELD_SINCE;
 /// The words to answer with, after "Answer" or "Answer within 10 minutes".
@@ -40,7 +40,7 @@ fn at(conn: &Connection, kind: &str, key: &str) -> Option<i64> {
 
 /// When the item was told to the holder (`id` is a finding's id or a comment's mark: `Open::marks`).
 pub fn told(conn: &Connection, key: &str, id: &str) -> Option<i64> {
-    at(conn, TOLD, &format!("{key}/{id}"))
+    Once::at(conn, key, id)
 }
 
 /// When the PR was first seen held by a session of yours.
@@ -131,16 +131,11 @@ pub fn tell(
             }
             .takes(),
         );
-    let now = ctx.now.to_string();
-    for id in &new {
-        if let Err(why) = keep::note_put(ctx.conn, TOLD, &format!("{key}/{id}"), &now) {
-            return log::action(&format!("{key}: {}", why.line));
-        }
+    Once {
+        state_dir,
+        key,
+        ids: &new,
+        one,
     }
-    if let Err(why) = messenger::send(state_dir, one, &text) {
-        log::action(&format!("{key}: {} was not told: {why}", one.name));
-        for id in &new {
-            let _ = keep::note_del(ctx.conn, TOLD, &format!("{key}/{id}"));
-        }
-    }
+    .send(ctx, &text);
 }

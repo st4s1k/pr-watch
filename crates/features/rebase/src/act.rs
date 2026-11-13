@@ -14,6 +14,7 @@ use prw_pr::request::PullRequest;
 use prw_sessions::owner;
 
 use crate::rebase::By;
+use crate::told::Told;
 use crate::unsaved;
 use crate::Error;
 use crate::{rebase, result, retarget};
@@ -107,7 +108,16 @@ fn each(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
             ) {
                 // your hold is no refusal of PR Watch's: Health does not list it
                 Refused::clear(ctx.conn, &key);
-                log::action(&format!("{key}: left alone: {claim}"));
+                let told = conflict
+                    && Told {
+                        state_dir,
+                        key: &key,
+                        picture: &picture,
+                    }
+                    .tell(ctx);
+                if !told {
+                    log::action(&format!("{key}: left alone: {claim}"));
+                }
                 continue;
             }
         }

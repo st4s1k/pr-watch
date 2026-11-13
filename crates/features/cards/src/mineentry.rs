@@ -50,10 +50,16 @@ impl<'a> Entry<'a> {
     /// The findings' first line: where their debate stands, else how many are `left` open.
     pub(crate) fn top(&self, left: &[&Value]) -> String {
         match text(&self["settle"]["top"]) {
+            "" if left.is_empty() && self.conflict_waits() => "Not ready · 1 left".to_string(),
             "" if left.is_empty() => "all agreed · ready to push".to_string(),
             "" => findings_word(left),
             debate => debate.to_string(),
         }
+    }
+
+    /// A conflict with its base is open and nothing is staged: the PR is not ready to push, whoever solves it.
+    pub(crate) fn conflict_waits(&self) -> bool {
+        truthy(&self["behindMain"]["conflicts"]) && !truthy(&self["staged"])
     }
 
     /// The open PR it is built on moved, with no conflict and no skipped rebase: nothing of yours.

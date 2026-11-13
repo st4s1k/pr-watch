@@ -8,8 +8,8 @@
 //! unpushed or unsaved work, or the repo's check command fails (`guards`); it waits while gh is logged in as another
 //! account, outside the working hours (Auto-rebase only) and for its turn (`turn`: one rebase at a time). What it did
 //! last is kept for the card (`result`); a skip is tried again only once the PR's head or its base's moves. A push is
-//! followed by one comment (`note`), the private review carried over when no patch changed (`pushed`, `rangediff`,
-//! `linemap`) and one line to the ticket's session (`result`).
+//! followed by one comment (`note`), the private review carried over when no patch changed (`pushed`, `linemap`) and one line to the
+//! ticket's session (`result`).
 mod act;
 mod attempt;
 pub mod conflict;
@@ -19,11 +19,11 @@ mod linemap;
 mod note;
 pub mod now;
 mod pushed;
-mod rangediff;
 pub mod rebase;
 pub mod result;
 mod retarget;
 mod start;
+mod told;
 mod trial;
 mod turn;
 mod unsaved;

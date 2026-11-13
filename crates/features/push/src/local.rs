@@ -91,19 +91,22 @@ fn dirty(git: &Git, places: &[PathBuf]) -> bool {
 }
 
 /// Why your own checkout forbids a push of `branch` now, if it does. `clone` has the commits on GitHub (the PR's
-/// worktree): a local tip it lacks, or one that is not in the PR's `head`, has commits that are not there.
+/// worktree): a local tip it lacks, or one that is in neither of `heads` (the staged head and the origin head it read,
+/// they differ after a rebase), has commits that are not there.
 pub fn problem(
     git: &Git,
     repo: &Repo,
-    (clone, branch, head): (&Path, &str, &str),
+    (clone, branch, heads): (&Path, &str, [&str; 2]),
 ) -> Option<String> {
     let folder = folder_of(repo)?;
     if let Some(local) = tip(git, &folder, branch) {
-        if local != head
-            && git
-                .run(clone, &["merge-base", "--is-ancestor", &local, head])
-                .is_err()
-        {
+        let within = |head: &str| {
+            local == head
+                || git
+                    .run(clone, &["merge-base", "--is-ancestor", &local, head])
+                    .is_ok()
+        };
+        if !heads.iter().any(|head| within(head)) {
             return Some(format!(
                 "your local branch {branch} has commits not on GitHub"
             ));

@@ -7189,7 +7189,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-12 12:06, fix-starts-at): the PR waits no 10 minutes and `autofix::WAIT` goes (the rule "Auto-fix
   starts the ticket's dev session itself when none exists", its Then of the same time). The Then of 2026-11-10 ends
   with it. The card never says "fix session starts at <time>", since nothing waits for a time.
-- **Behind main is the app's rebase and Conflicts with main is the conflict session's (prw, 2026-10-30).** A PR in
+- **Behind main is the app's rebase and Conflicts with main is the conflict session's, or your session's when it holds the PR (prw, 2026-10-30).** A PR in
   Behind main is rebased by `prw-rebase` on its base's head only when the global `auto_rebase.on` (off until set) and the
   card's own switch (`prw switch <repo#pr> auto_rebase on|off`) are on, in the PR's worktree with `git rerere` on, and
   pushed with a lease on the head its owner read: clean, done(rebased); a lease lost, nothing pushed and back to In

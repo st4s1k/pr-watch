@@ -10,16 +10,30 @@ use prw_core::git::Git;
 #[derive(Debug, PartialEq, Eq)]
 pub struct Compared {
     pub same: Option<bool>,
+    /// True when every pair is `=` or `!` (each patch has its match; none only old, none only new); None when no pair.
+    pub paired: Option<bool>,
     pub files: Vec<String>,
 }
 
+/// The commits of `base..head`.
+#[derive(Clone, Copy)]
+pub struct Span<'a> {
+    pub base: &'a str,
+    pub head: &'a str,
+}
+
 /// The patches of `old_base..old_head` against those of `new_base..new_head`.
-pub fn compare(
-    git: &Git,
-    folder: &Path,
-    (old_base, old_head): (&str, &str),
-    (new_base, new_head): (&str, &str),
-) -> Compared {
+pub fn compare(git: &Git, folder: &Path, old: Span, new: Span) -> Compared {
+    let (
+        Span {
+            base: old_base,
+            head: old_head,
+        },
+        Span {
+            base: new_base,
+            head: new_head,
+        },
+    ) = (old, new);
     let (old, new) = (
         format!("{old_base}..{old_head}"),
         format!("{new_base}..{new_head}"),
@@ -36,6 +50,7 @@ pub fn compare(
     ) else {
         return Compared {
             same: None,
+            paired: None,
             files: vec![],
         };
     };
@@ -136,6 +151,7 @@ fn read(out: &str, touched: &[String], kept: Option<&[String]>) -> Compared {
         }
     }
     Compared {
+        paired: (!marks.is_empty()).then(|| marks.iter().all(|mark| "=!".contains(*mark))),
         same: (!marks.is_empty()).then(|| marks.iter().all(|mark| *mark == '=')),
         files: if marks.is_empty() { vec![] } else { files },
     }

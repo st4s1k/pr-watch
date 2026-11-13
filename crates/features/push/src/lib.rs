@@ -14,6 +14,7 @@ pub mod note;
 pub mod post;
 pub mod predit;
 pub mod push;
+pub mod rangediff;
 pub mod reply;
 mod reread;
 pub mod stopped;

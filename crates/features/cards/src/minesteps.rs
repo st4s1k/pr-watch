@@ -361,7 +361,13 @@ impl<'a> MineSteps<'a> {
             return Step::new("Push", State::You, "held");
         }
         if truthy(&pr["autoFix"]["on"]) && truthy(&pr["fixPush"]["on"]) {
-            return Step::new("Push", State::Run, "Auto-push");
+            // an open conflict with nothing staged: the push waits for the fix that solves it
+            let state = if pr.conflict_waits() {
+                State::Wait
+            } else {
+                State::Run
+            };
+            return Step::new("Push", state, "Auto-push");
         }
         Step::new("Push", State::You, "yours to push")
     }

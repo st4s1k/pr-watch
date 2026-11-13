@@ -72,7 +72,11 @@ pub fn held(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<Str
     let why = local::problem(
         &git,
         &repo,
-        (Path::new(&staged.folder), &branch, &staged.head),
+        (
+            Path::new(&staged.folder),
+            &branch,
+            [&staged.head, &staged.read],
+        ),
     );
     match &why {
         Some(text) => keep::note_put(ctx.conn, HOLD, key, text)?,
@@ -113,9 +117,10 @@ pub fn run(
                 .then(|| git.run(Path::new(&staged.folder), &["rev-parse", "HEAD"]))
                 .and_then(Result::ok);
             if let Some(head) = &pushed {
-                lease::moved(ctx, key, head, false)?;
+                // a rebased branch's push is level with its base: its lease was on another head than the one it grew from
+                lease::moved(ctx, key, head, staged.read != staged.head)?;
                 record(ctx, key, head, &ids)?;
-                keep::note_put(ctx.conn, REBASED_FROM, key, &staged.head)?;
+                keep::note_put(ctx.conn, REBASED_FROM, key, &staged.read)?;
                 if local::follow(&git, &repo, &branch, (&staged.head, head)) {
                     log::action(&format!(
                         "{key}: your local branch {branch} moved to the pushed head"
@@ -124,7 +129,7 @@ pub fn run(
             }
             end(ctx, &repo, key, job, &outcome)?;
             if outcome == Outcome::LeaseLost {
-                keep::note_put(ctx.conn, LOST, key, &staged.head)?;
+                keep::note_put(ctx.conn, LOST, key, &staged.read)?;
             }
             if let Some(head) = &pushed {
                 tell_pushed(ctx, state_dir, key, (head, &ids));
@@ -166,7 +171,7 @@ fn fold_and_push(git: &Git, staged: &keep::Staged, branch: &str) -> Result<Outco
         git.run(folder, &["commit", "--amend", "--no-edit", "--quiet"])
             .map_err(broken)?;
     }
-    Ok(match lease::send(git, folder, branch, &staged.head)? {
+    Ok(match lease::send(git, folder, branch, &staged.read)? {
         Sent::Pushed => Outcome::Pushed,
         Sent::Lost => Outcome::LeaseLost,
         Sent::Refused(words) => Outcome::Refused(words),

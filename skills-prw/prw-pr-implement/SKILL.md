@@ -296,7 +296,8 @@ It starts with the heading `#### Status`, then its parts, each a `####` heading:
 - **Not changed**: what the ticket names and you left alone, and why.
 - **Waiting on**: what must happen first: another repo's PR (your plan's "Merges first:" or "Also needs:"), a review.
   "Nothing".
-- **For QA**: always there. "No: <why>" while nothing can be tested; the steps once it can ("After the merge").
+- **For QA**: always there. At the first PR it is exactly "No: not yet": PR Watch reads that line as "not written yet"
+  and asks your user, so the last session must replace it ("After the merge"). Then the steps once something can be tested.
 
 Two rules: read it again just before each edit, as another session may have changed it; edit only your PR's row and
 the lines about your change, and leave another session's row as it is. Write it by the writing-std skill: every PR and ticket named
@@ -312,7 +313,7 @@ done.
 1. **The PR's description made true.** `prw pr-edit <repo#number> --body-file <file>`: no line left waiting on something done
    (such as "CI runs once #197 merges"), and the tests line names the PR's own CI run. Do the same for each of your
    PRs of the ticket that merged.
-2. **The QA call.** Can a tester see anything? Test code, build or docs only: nothing, so the note is "No: <why>". Else
+2. **The QA call.** Can a tester see anything? Test code, build or docs only: nothing, so the note is "No: <why>", and the why is never "not yet". Else
    numbered steps, with real values, what to expect at each step, and where it runs: dev, once the run on main for the
    merge commit passed. Write it to `$WORK/qa.md`.
 3. **The status comment.** Edit it ("The status comment"): your row says "Merged (<sha>)". Then `prw jira qa $KEY

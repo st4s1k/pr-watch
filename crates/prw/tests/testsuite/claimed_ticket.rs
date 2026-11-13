@@ -10,9 +10,9 @@ use serde_json::json;
 use std::path::{Path, PathBuf};
 use testkit::Sandbox;
 
-use crate::pr_fix::{github, prw, FIX, T0, T10, T20};
-use crate::pr_merge::{red, CONFIG as MERGE};
-use crate::pr_rebase::{conflicting, CONFLICT_SESSION, ON};
+use crate::fix::pr_fix::{github, prw, FIX, T0, T10, T20};
+use crate::merge::pr_merge::{red, CONFIG as MERGE};
+use crate::rebase::pr_rebase::{conflicting, CONFLICT_SESSION, ON};
 
 fn check(w: &World) {
     let run = w.s.prw(&["check", "--once"]);
@@ -81,7 +81,7 @@ fn a_claimed_ticket_gets_no_check_session_until_it_is_let_go() {
 
 #[test]
 fn a_claimed_ticket_gets_no_fix_session_until_it_is_let_go() {
-    let w = World::new(crate::pr_fix::CONFIG);
+    let w = World::new(crate::fix::pr_fix::CONFIG);
     common::auto_on(&w.s, "orders#167");
     let remote = remote(&w.s);
     github(&w, &remote, json!({}));
@@ -311,7 +311,7 @@ fn a_session_of_yours_on_the_ticket_holds_the_check_session_until_it_ends() {
 
 #[test]
 fn a_session_of_yours_on_the_ticket_holds_the_fix_session_until_it_ends() {
-    let w = World::new(crate::pr_fix::CONFIG);
+    let w = World::new(crate::fix::pr_fix::CONFIG);
     common::auto_on(&w.s, "orders#167");
     let remote = remote(&w.s);
     github(&w, &remote, json!({}));
@@ -346,7 +346,7 @@ fn a_session_of_yours_on_the_ticket_holds_the_fix_session_until_it_ends() {
 
 #[test]
 fn a_claim_moves_a_card_out_of_fixing_when_its_fix_session_is_gone() {
-    let w = World::new(crate::pr_fix::CONFIG);
+    let w = World::new(crate::fix::pr_fix::CONFIG);
     common::auto_on(&w.s, "orders#167");
     let remote = remote(&w.s);
     github(&w, &remote, json!({}));

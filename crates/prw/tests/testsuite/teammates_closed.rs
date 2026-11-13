@@ -3,7 +3,7 @@
 //! can neither resolve it nor take a reply under it). `prw` runs as a program with the fake gh.
 use crate::common;
 
-use crate::pr_fix::{prw, T0, T10, T9};
+use crate::fix::pr_fix::{prw, T0, T10, T9};
 use common::ghworld::{node, open_prs};
 use common::gitworld::kept;
 use common::server::Server;

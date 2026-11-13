@@ -203,6 +203,16 @@ fn nothing_the_page_needs_is_missing() {
     );
 }
 
+/// Whether a family file of `tests` holds `mod <name> {` (a merged test file keeps its old name as a block)
+fn is_a_block(tests: &Path, name: &str) -> bool {
+    let block = format!("mod {name} {{");
+    fs::read_dir(tests).is_ok_and(|dir| {
+        dir.filter_map(Result::ok)
+            .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "rs"))
+            .any(|entry| fs::read_to_string(entry.path()).is_ok_and(|text| text.contains(&block)))
+    })
+}
+
 #[test]
 fn each_line_names_a_test_that_exists() {
     let text = list();
@@ -227,8 +237,8 @@ fn each_line_names_a_test_that_exists() {
             })
             .unwrap_or_default();
         assert!(
-            tests.join(format!("{name}.rs")).is_file(),
-            "{line}\n  names no test file of crates/prw/tests/testsuite"
+            tests.join(format!("{name}.rs")).is_file() || is_a_block(&tests, name),
+            "{line}\n  names no test file or `mod` block of crates/prw/tests/testsuite"
         );
     }
     assert!(

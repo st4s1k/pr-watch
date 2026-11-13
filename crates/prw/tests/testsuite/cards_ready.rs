@@ -130,12 +130,12 @@ fn a_wait_mark_says_who_set_it_when_and_what_it_holds() {
 
 #[test]
 fn a_your_call_from_leftover_files_names_the_menu_for_set_aside_and_keep() {
-    use crate::fix_start_fails::{check, dirty};
+    use crate::fix::fix_start_fails::{check, dirty};
     let (w, _, _) = dirty();
     for _ in 0..3 {
         check(&w);
     }
-    let server = Server::start(&w.s, &[("PRW_NOW", crate::pr_fix::T10)]);
+    let server = Server::start(&w.s, &[("PRW_NOW", crate::fix::pr_fix::T10)]);
     let status = server.api("GET", "/api/status", &json!({})).json();
     let card = status["myPrs"]
         .as_array()
@@ -157,7 +157,7 @@ fn a_your_call_from_leftover_files_names_the_menu_for_set_aside_and_keep() {
 
 #[test]
 fn a_stopped_rebase_from_leftover_files_names_the_same_menu() {
-    use crate::rebase_unsaved::dirty_and_behind;
+    use crate::rebase::rebase_unsaved::dirty_and_behind;
     let (s, _) = dirty_and_behind();
     assert_eq!(s.prw(&["check", "--once"]).code, 0);
     let server = Server::start(&s, &[]);
@@ -183,7 +183,7 @@ fn a_stopped_rebase_from_leftover_files_names_the_same_menu() {
 /// PR 167 of the fix world (two teammates' comments open), moved to Your call; `starts` is the note of how many fix
 /// sessions PR Watch started for its job.
 fn your_call_card(starts: Option<u32>) -> Value {
-    use crate::pr_fix::{github, prw, CONFIG as FIX_CONFIG, T0};
+    use crate::fix::pr_fix::{github, prw, CONFIG as FIX_CONFIG, T0};
     use common::gitworld::{kept, remote};
     let w = common::World::new(FIX_CONFIG);
     let remote = remote(&w.s);

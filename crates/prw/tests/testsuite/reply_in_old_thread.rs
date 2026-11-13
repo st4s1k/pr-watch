@@ -2,7 +2,7 @@
 //! is drafted, and lapses an old word; `prw not-mine` takes a comment's id.
 use crate::common;
 
-use crate::pr_fix::{github, prw, CONFIG, FIX, T0, T10};
+use crate::fix::pr_fix::{github, prw, CONFIG, FIX, T0, T10};
 use common::gitworld::remote;
 use common::{wait, World};
 use serde_json::{json, Value};

@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A session's rows on a My PRs card are its own under its short name
+- **Fixed** A session whose name ends with the repo's name now keeps its answered rows in its own group.
+  Before, PR Watch named that group by the full name, so the rows had no menu, no hover and no live words.
+  A handed change for the same session no longer opens a second group.
+
 ### Fixed a story moving before its sessions finished and main's run was green
 - **Fixed** A story, or a ticket with no story, waits after its last merge. It moves or asks only once its sessions
   have finished and main's run of the merge commit is green. Its row says what it waits for. A red run is named with

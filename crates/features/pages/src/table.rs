@@ -341,7 +341,7 @@ pub static SETTINGS: &[Setting] = &[
         group: "",
         jira: true,
         help: "The status a ticket moves to at each step, and whether PR Watch moves it or asks you. With Fully automatic on, every move is made by itself.",
-        parts: jira_moves!("start" "Start", "pr" "PR opened", "merge" "Merged", "story" "Story done"; part("", "tools.statuses", Kind::Tool("statuses"))),
+        parts: jira_moves!("start" "Start", "pr" "PR opened", "merge" "Merged", "story" "Story done", "hand" "A part by hand is left"; part("", "tools.statuses", Kind::Tool("statuses"))),
     },
     grouped(one!("Open groups up to", "tickets", false, "tickets.open_up_to", Kind::Status(""), "On My tickets, each active sprint's status groups start open up to this status, in the board's order. The rest start folded."), "", true),
     one!("Testing statuses", "tickets", true, "tickets.testing_statuses", Kind::Text, "A ticket of yours in a testing status stays on My tickets, whoever tests it. A status with \"test\" or \"QA\" in its name counts by itself. Name your team's others here, split by commas."),

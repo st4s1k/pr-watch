@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A ticket with a part by hand goes to Pending after its merge
+
+- **Added** A ticket whose plan says `By hand: <what>` goes to Pending after its PR merges, not to Closed or Ready to Test. It then shows as your own task with what is left by hand. You close it in Jira.
+- **Added** Settings › Tickets › Jira moves has a fifth row, "A part by hand is left", set to Pending and By itself.
+- **Changed** A ticket with no code that a session hands back with `prw own` moves to Pending too.
+
 ## v1.375.2 · 2026-11-13
 
 ### The setup crates return a typed error

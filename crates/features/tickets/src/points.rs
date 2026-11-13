@@ -2,10 +2,12 @@
 //! read and the PRs' kept pictures. start: a ticket in To Do whose PR Watch session started (it has a step that a
 //! session works on), and its story while the story is in To Do too. pr: a ticket whose session reported its PR (the step "pr" or after) while a PR is open (or merged). merge: a subtask whose PRs
 //! all merged. story: a ticket that is no subtask (a Task under an epic too) whose PRs all merged, and a story each
-//! of whose subtasks is done or merged, one at least merged. Nothing under a story that is not yours.
+//! of whose subtasks is done or merged, one at least merged. hand: a ticket whose plan says `By hand:` takes this point in place of merge or story when its
+//! PRs merged, and a ticket handed back with `prw own` and no PR takes it too. Nothing under a story that is not yours.
 use std::collections::{HashMap, HashSet};
 
 use prw_core::keep;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
@@ -14,13 +16,15 @@ use serde_json::Value;
 use crate::order::ENDED;
 use crate::read;
 use crate::ticket::Ticket;
+use crate::{claims, plan};
 
-pub const POINTS: [&str; 4] = ["start", "pr", "merge", "story"];
-pub const WORDS: [(&str, &str); 4] = [
+pub const POINTS: [&str; 5] = ["start", "pr", "merge", "story", "hand"];
+pub const WORDS: [(&str, &str); 5] = [
     ("start", "Its session started"),
     ("pr", "Its PR opened"),
     ("merge", "Its PR merged"),
     ("story", "Its last subtask merged"),
+    ("hand", "A part by hand is left"),
 ];
 /// The steps a session of PR Watch started: the ticket was read, planned, built or stopped. Not "waits" (no session
 /// yet), "not yours", "done" or "over".
@@ -85,7 +89,11 @@ fn reported(conn: &Connection, key: &str) -> bool {
         .is_some_and(|step| ENDED.contains(&step.as_str()))
 }
 
-pub fn found(conn: &Connection, read: &Value) -> Vec<(String, &'static str, String)> {
+pub fn found(
+    state_dir: &StateDir,
+    conn: &Connection,
+    read: &Value,
+) -> Vec<(String, &'static str, String)> {
     let rows: HashMap<&str, &Value> = read::all(read)
         .into_iter()
         .filter_map(|row| Some((row["key"].as_str()?, row)))
@@ -137,13 +145,27 @@ pub fn found(conn: &Connection, read: &Value) -> Vec<(String, &'static str, Stri
             ours.iter().all(|one| one.merged || one.closed) && ours.iter().any(|one| one.merged);
         if finished {
             merged.insert(key.as_str());
-            out.push(if story_of(rows[key.as_str()]).is_some() {
+            out.push(if plan::of(state_dir, key).hand.is_some() {
+                ((*key).clone(), "hand", words("hand").to_string())
+            } else if story_of(rows[key.as_str()]).is_some() {
                 ((*key).clone(), "merge", words("merge").to_string())
             } else {
                 ((*key).clone(), "story", OWN.to_string())
             });
         }
     }
+    // a ticket handed back as your own task with no PR: nothing to code, so the hand move is all that is left
+    let mut owned: Vec<&str> = rows
+        .keys()
+        .copied()
+        .filter(|key| !prs.contains_key(*key) && claims::own_task(conn, key).is_some())
+        .collect();
+    owned.sort_unstable();
+    out.extend(
+        owned
+            .into_iter()
+            .map(|key| (key.to_string(), "hand", words("hand").to_string())),
+    );
     let mut stories: HashMap<&str, Vec<&Value>> = HashMap::new();
     for row in rows.values() {
         if let Some(story) = story_of(row) {

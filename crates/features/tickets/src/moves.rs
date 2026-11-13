@@ -6,7 +6,8 @@
 //! start moves only from To Do. What each point did is kept as the note `jira-move` `KEY:point`: "declined",
 //! "done" (it moved, or was there) and "unreachable" are final, "asked" until the ticket passes it or QA's note changes it; a failed Jira call is "failed", one line in Errors,
 //! and is tried again at the next check. A ticket whose status comment says "Can QA test it: No" goes to Closed when
-//! its PR merges, never to Ready to Test; that note is read again at each check, an asked move too. A ticket whose
+//! its PR merges, never to Ready to Test; a ticket whose plan says `By hand:` goes to the hand row's status (Pending) instead, and is
+//! your own task after that; that note is read again at each check, an asked move too. A ticket whose
 //! status is at or past a point's target by the board's column order (columns.rs), or done, is neither asked nor moved,
 //! and a question it had is taken back.
 use prw_core::config::Settings;
@@ -23,11 +24,12 @@ use crate::{columns, path, read};
 pub const NONE: &str = "—";
 const KIND: &str = "jira-move";
 const KEPT: i64 = clock::DAY;
-const DEFAULT: [(&str, &str, &str); 4] = [
+const DEFAULT: [(&str, &str, &str); 5] = [
     ("start", "In Progress", "auto"),
     ("pr", "Pending", "auto"),
     ("merge", "Closed", "auto"),
     ("story", "Ready to Test", "ask"),
+    ("hand", "Pending", "auto"),
 ];
 const STUCK: &str = "Jira has no way";
 const PAST: &str = "Nothing is left to move:";
@@ -35,7 +37,7 @@ const PAST: &str = "Nothing is left to move:";
 /// The row of one point: its Jira status (none: no move) and How ("auto" or "ask").
 pub type Row = (Option<String>, String);
 
-/// The four rows of the config: each as saved, a missing or bad part its default (for a new install only).
+/// The five rows of the config: each as saved, a missing or bad part its default (for a new install only).
 pub fn rows(state_dir: &StateDir) -> Vec<(&'static str, Row)> {
     let block = Settings::of(state_dir).setting("tickets");
     let saved = &block["jira_moves"];
@@ -263,7 +265,7 @@ fn make(
 ) -> Option<String> {
     let (key, point, words) = one;
     let what = format!("{key}: its move to {status} in Jira failed");
-    if point == "pr" {
+    if point == "pr" || point == "hand" {
         // Jira refuses Pending on a subtask with no time: log what the live sessions worked so far first
         prw_sessions::worked::log_live(conn, state_dir, jira, key);
     }
@@ -381,7 +383,7 @@ pub fn follow(
             .and_then(|row| points::story_of(row).map(String::from))
     };
     // nothing for a story that is not yours or its subtasks: a Jira write cannot be taken back
-    let reached: Vec<_> = points::found(conn, read)
+    let reached: Vec<_> = points::found(state_dir, conn, read)
         .into_iter()
         .filter(|(key, ..)| {
             !theirs.contains(key) && !theirs.contains(&story_of(key).unwrap_or_default())

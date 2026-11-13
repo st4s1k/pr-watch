@@ -57,7 +57,8 @@ pub fn blocks() -> Vec<(&'static str, Value)> {
                 "testing_statuses": "", "open_up_to": "Pending", "ask_reviewers": true, "finish_in_jira": true, "remind_hours": 4,
                 "jira_moves": {"start": {"status": "In Progress", "how": "auto"},
                     "pr": {"status": "Pending", "how": "auto"}, "merge": {"status": "Closed", "how": "auto"},
-                    "story": {"status": "Ready to Test", "how": "ask"}}}),
+                    "story": {"status": "Ready to Test", "how": "ask"},
+                    "hand": {"status": "Pending", "how": "auto"}}}),
         ),
         (
             "usage",

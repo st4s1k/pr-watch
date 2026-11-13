@@ -60,7 +60,9 @@ minutes with no turn, goes on its subtask when the session ends and before the m
 for a subtask with no time. A fix session splits its time over the tickets of the PRs it pushed. A story gets none.
 `prw jira worklog <KEY> <time>` logs time by hand, for a correction.
 
-Key `tickets.jira_moves`, each point `{"status", "how"}` (`start`, `pr`, `merge`, `story`; how `auto` or `ask`).
+Key `tickets.jira_moves`, each point `{"status", "how"}` (`start`, `pr`, `merge`, `story`, `hand`; how `auto` or `ask`). A ticket whose plan says `By hand:` takes the
+`hand` row (default Pending) at its merge in place of `merge` or `story`, then shows as your own task. A session that
+hands a ticket with no code back with `prw own` makes the same move.
 
 ### Open groups up to
 

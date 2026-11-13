@@ -5,6 +5,7 @@
 //! A state left before the hours never reminds, a later stay is a new one, and a notice held back is tried at the next
 //! check. A teammate's PR you moved to Quiet by hand (Held) never reminds. A stay long past its hour is let go, so a state kept for months does not speak. No timer: the stamps are the
 //! clock.
+use crate::claims;
 use prw_core::config::Settings;
 use prw_core::door;
 use prw_core::statedir::StateDir;
@@ -94,6 +95,9 @@ pub fn run(state_dir: &StateDir, reg: &Registry, conn: &mut Connection, now: i64
                     (&one.key, &one.state, clock::parse(&one.since).unwrap_or(0)),
                 )
                 .is_some());
+        let own_done =
+            one.tbl == "step" && one.state == "done" && claims::own_task(conn, &one.key).is_some();
+        let waits = waits || own_done;
         let by_hand =
             one.tbl == "pr" && one.state == "held" && !Picture::is_mine_at(conn, &one.key);
         let Some(since) = clock::parse(&one.since).filter(|_| waits && !one.parked && !by_hand)

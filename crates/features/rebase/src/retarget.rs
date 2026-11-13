@@ -54,7 +54,7 @@ pub fn stranded(
     if picture.base.is_empty() || picture.base == default {
         return Ok(None);
     }
-    let no_answer = |why: String| {
+    let no_answer = |why: prw_core::Error| {
         refused(format!(
             "{}: no answer about {}: {why}",
             picture.key, picture.base
@@ -81,7 +81,7 @@ pub fn stranded(
             picture.base
         );
         let mut skip = Skip::new("base", text.clone());
-        skip.detail = why;
+        skip.detail = why.to_string();
         result::skipped(ctx, state_dir, picture, &skip)?;
         return Err(refused(format!("{}: {text}", picture.key)));
     }

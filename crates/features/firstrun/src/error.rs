@@ -16,7 +16,10 @@ pub enum Error {
     NoGh,
     #[error("gh cannot run: {0}")]
     GhRun(#[from] std::io::Error),
-    /// What gh or GitHub answered, from the core and settings crates.
+    /// What gh or GitHub answered through the core.
+    #[error("{0}")]
+    Core(#[from] prw_core::Error),
+    /// What the settings crate answered, a `String` until it is converted.
     #[error("{0}")]
     Github(String),
     /// What installing the review skills said.

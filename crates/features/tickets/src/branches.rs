@@ -30,7 +30,7 @@ pub fn names(branch: &str, key: &str) -> bool {
 /// `<repo>: <branch>` for each branch of the watched repos that names `key`; an error when a repo cannot be asked (the
 /// answer is then unknown, not none).
 pub fn naming(state_dir: &StateDir, key: &str) -> Result<Vec<String>, String> {
-    let github = Github::find()?;
+    let github = Github::find().map_err(|e| e.to_string())?;
     let mut found = Vec::new();
     for repo in Settings::of(state_dir).watched() {
         found.extend(
@@ -119,7 +119,7 @@ pub fn look(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec<St
             Err(why) => {
                 let what = format!("{}: its branches on origin cannot be read", repo.name);
                 let mut error = Report::new(&source, "warning", &what);
-                error.detail = Some(why.clone());
+                error.detail = Some(why.to_string());
                 error.fix_hint = Some(
                     "The last branches it read are kept; it is tried again at the next check."
                         .into(),

@@ -80,7 +80,11 @@ fn not_asked(state_dir: &StateDir, key: &str, why: &str) {
 
 /// The login asked to review: true when asked, false when GitHub refused the request, or why not when it gave no answer.
 fn request(repo: &Repo, number: u64, login: &str) -> Result<bool, String> {
-    match Github::find()?.pr(repo, number).request_reviewers(&[login]) {
+    match Github::find()
+        .map_err(|e| e.to_string())?
+        .pr(repo, number)
+        .request_reviewers(&[login])
+    {
         Wrote::Done(_) | Wrote::Already => Ok(true),
         Wrote::Unsure(why) | Wrote::Unreached(why) => Err(why.to_string()),
         Wrote::Refused(_) => Ok(false),
@@ -91,7 +95,10 @@ fn request(repo: &Repo, number: u64, login: &str) -> Result<bool, String> {
 fn reviewers(repo: &Repo, since: &str) -> Result<Vec<String>, String> {
     let query = format!("query={SEARCH}");
     let filter = format!("q=repo:{} is:pr is:merged merged:>={since}", repo.repo);
-    let out = Github::find()?.read(repo, &["api", "graphql", "-f", &query, "-f", &filter])?;
+    let out = Github::find()
+        .map_err(|e| e.to_string())?
+        .read(repo, &["api", "graphql", "-f", &query, "-f", &filter])
+        .map_err(|e| e.to_string())?;
     let found: Value = serde_json::from_str(&out).unwrap_or_default();
     let mut logins: Vec<String> = found["data"]["search"]["nodes"]
         .as_array()

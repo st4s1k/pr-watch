@@ -189,13 +189,14 @@ fn counted(kinds: &[&str]) -> String {
 /// (the repo is swept again at the next check); Err: why it did not go through.
 fn tidy(repo: &Repo, number: u64) -> Result<bool, String> {
     let at = format!("{} PR {number}", repo.name);
-    let github = Github::find()?;
+    let github = Github::find().map_err(|e| e.to_string())?;
     let pr = github.pr(repo, number);
-    let (released, waits) = holds(&pr.reviews()?, &repo.me);
+    let (released, waits) = holds(&pr.reviews().map_err(|e| e.to_string())?, &repo.me);
     if !released.is_empty() {
         for id in &released {
             pr.dismiss(&id.to_string(), &format!("released: {GONE}"))
-                .landed()?;
+                .landed()
+                .map_err(|e| e.to_string())?;
         }
         let ids: Vec<String> = released.iter().map(u64::to_string).collect();
         log::action(&format!(
@@ -203,10 +204,13 @@ fn tidy(repo: &Repo, number: u64) -> Result<bool, String> {
             ids.join(", ")
         ));
     }
-    let found = pr.nodes()?;
+    let found = pr.nodes().map_err(|e| e.to_string())?;
     let folds = stale(&found, &repo.me);
     for (id, _) in &folds {
-        github.minimize(repo, id).landed()?;
+        github
+            .minimize(repo, id)
+            .landed()
+            .map_err(|e| e.to_string())?;
     }
     if !folds.is_empty() {
         let kinds: Vec<&str> = folds.iter().map(|(_, kind)| *kind).collect();

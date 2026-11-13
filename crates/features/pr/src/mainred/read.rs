@@ -20,7 +20,7 @@ pub fn read(github: &Github, repo: &Repo, before: Option<&Value>, at: &str) -> V
     );
     let runs = github
         .read(repo, &["api", &path, "--jq", ci::RUNS])
-        .map_err(|why| said(&why))
+        .map_err(|why| said(&why.to_string()))
         .and_then(|out| {
             serde_json::from_str::<Vec<Value>>(&out)
                 .map_err(|_| "GitHub's answer was no list of checks".to_string())

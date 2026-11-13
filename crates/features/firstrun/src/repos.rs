@@ -49,19 +49,17 @@ fn lines(out: &str, since: &str) -> Vec<String> {
 /// The repos where you opened or reviewed a PR in the last 90 days before `now`, the most worked first.
 pub fn worked(host: &str, now: i64) -> Result<Vec<Worked>, Error> {
     let since = clock::day(now - DAYS * 86_400);
-    let github = Github::find().map_err(Error::Github)?;
+    let github = Github::find()?;
     let search = |query: String, date: &str| {
         github
             .searched(host, &query, date)
             .map(|out| lines(&out, &since))
     };
-    let opened = search(format!("is:pr author:@me created:>={since}"), "created_at")
-        .map_err(Error::Github)?;
+    let opened = search(format!("is:pr author:@me created:>={since}"), "created_at")?;
     let reviewed = search(
         format!("is:pr reviewed-by:@me updated:>={since}"),
         "updated_at",
-    )
-    .map_err(Error::Github)?;
+    )?;
     let mut counts: BTreeMap<String, (usize, usize)> = BTreeMap::new();
     for repo in opened {
         counts.entry(repo).or_default().0 += 1;
@@ -89,9 +87,7 @@ pub struct Seen {
 
 /// Every repo you can see on `host`: your own, your orgs' and where you collaborate, archived ones left out.
 pub fn seen(host: &str) -> Result<Vec<Seen>, Error> {
-    let out = Github::find()
-        .and_then(|github| github.visible(host))
-        .map_err(Error::Github)?;
+    let out = Github::find().and_then(|github| github.visible(host))?;
     Ok(out
         .lines()
         .filter_map(|line| {

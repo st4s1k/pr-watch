@@ -150,7 +150,7 @@ pub fn install(
     let _sweep = Sweep(vec![work.clone(), unpack.clone()]);
     fs::create_dir_all(&work)
         .map_err(|why| refuse("copy", format!("{} is not made: {why}", work.display())))?;
-    let github = Github::find().map_err(|why| refuse("download", why))?;
+    let github = Github::find().map_err(|why| refuse("download", why.to_string()))?;
     let archive = download(&github, place, &release.version, &release.archive, &work)?;
     let sha = download(&github, place, &release.version, &release.sha, &work)?;
     let wanted = fs::read_to_string(sha)

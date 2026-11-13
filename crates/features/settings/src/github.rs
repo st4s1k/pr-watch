@@ -23,7 +23,7 @@ pub struct Asked {
 /// gh, or why it cannot run: nothing was asked, so nothing was answered.
 fn find() -> Result<Github, Unread> {
     Github::find().map_err(|why| Unread {
-        why,
+        why: why.to_string(),
         reach: Reach::Turned,
     })
 }

@@ -12,6 +12,7 @@ pub mod clock;
 pub mod config;
 pub mod daily;
 pub mod door;
+mod error;
 pub mod fable;
 pub mod fold;
 pub mod footer;
@@ -51,3 +52,5 @@ pub mod uncounted;
 pub mod version;
 pub mod when;
 pub mod wire;
+
+pub use error::Error;

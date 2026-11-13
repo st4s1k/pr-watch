@@ -71,7 +71,7 @@ fn one(ctx: &mut Ctx, key: &str, job: &str) -> Result<Turn, Failure> {
         return Ok(Turn::Waits);
     }
     let method = settings.merge_method();
-    let github = Github::find().map_err(refused)?;
+    let github = Github::find().map_err(|e| refused(e.to_string()))?;
     let pr = github.pr(&repo, number);
     match pr.merge(method, &picture.head) {
         Wrote::Done(_) | Wrote::Already => {

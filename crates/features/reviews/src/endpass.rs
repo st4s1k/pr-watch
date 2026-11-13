@@ -196,7 +196,11 @@ fn post_all(
     if let Some(held) = held.filter(|held| held.session == end.session) {
         lock::take_off(ctx.conn, at, &held, (ctx.now, state_dir), end.no_mark)?;
     }
-    let facts = Github::find()?.pr(repo, pr.number()).facts()?;
+    let facts = Github::find()
+        .map_err(|e| e.to_string())?
+        .pr(repo, pr.number())
+        .facts()
+        .map_err(|e| e.to_string())?;
     if facts.open {
         let level = level::of(state_dir, &repo.name, &end.author);
         let mut carried = false;
@@ -235,7 +239,14 @@ fn verdict(
             "COMMENT",
             framed(
                 head,
-                Thread::any_open(&Github::find()?.pr(repo, pr.number()).threads()?, &repo.me),
+                Thread::any_open(
+                    &Github::find()
+                        .map_err(|e| e.to_string())?
+                        .pr(repo, pr.number())
+                        .threads()
+                        .map_err(|e| e.to_string())?,
+                    &repo.me,
+                ),
                 end.note.as_deref().unwrap_or(""),
             ),
         ),
@@ -248,13 +259,13 @@ fn verdict(
         _ => return Ok(false),
     };
     let old = claim::note(ctx.conn, key).map_err(|why| why.line)?;
-    let github = Github::find()?;
+    let github = Github::find().map_err(|e| e.to_string())?;
     let on_github = github.pr(repo, pr.number());
     let wrote = match event {
         "APPROVE" => on_github.approve(head),
         _ => on_github.review(event, head, &body, &[]),
     };
-    let id = wrote.landed()?;
+    let id = wrote.landed().map_err(|e| e.to_string())?;
     let carried = end.verdict == "comment";
     if carried {
         let triage = claim::Triage { id, review: true };
@@ -292,11 +303,14 @@ fn triage_note(
     text: &str,
 ) -> Result<(), String> {
     let key = &pr.to_string();
-    let github = Github::find()?;
+    let github = Github::find().map_err(|e| e.to_string())?;
     let on_github = github.pr(repo, pr.number());
-    let open = Thread::any_open(&on_github.threads()?, &repo.me);
+    let open = Thread::any_open(&on_github.threads().map_err(|e| e.to_string())?, &repo.me);
     let old = claim::note(ctx.conn, key).map_err(|why| why.line)?;
-    let id = on_github.note(&framed(head, open, text)).landed()?;
+    let id = on_github
+        .note(&framed(head, open, text))
+        .landed()
+        .map_err(|e| e.to_string())?;
     let triage = claim::Triage { id, review: false };
     claim::put_note(ctx.conn, key, &triage).map_err(|why| why.line)?;
     triage.replace(old, repo, pr)

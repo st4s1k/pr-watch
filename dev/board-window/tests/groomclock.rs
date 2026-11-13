@@ -115,7 +115,7 @@ fn groom_run_now<'a>(h: &'a egui_kittest::Harness<'static, prw_dev::Board>) -> e
 fn while_a_sweep_runs_the_button_is_greyed_says_running_and_starts_nothing() {
     let rec = Recorder::new();
     let mut h = running(with_clock(true), &rec, WIDE);
-    assert_eq!(h.query_all_by_label("Run now").count(), 7, "Run now stays on every row");
+    assert_eq!(h.query_all_by_label("Run now").count(), 8, "Run now stays on every row");
     assert!(groom_run_now(&h).accesskit_node().is_disabled());
     let at = groom_run_now(&h).rect().center();
     h.hover_at(at);

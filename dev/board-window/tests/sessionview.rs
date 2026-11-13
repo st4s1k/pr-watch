@@ -228,3 +228,101 @@ fn both_close_buttons_are_bare_22_squares() {
     assert!(h.state().session.is_none() && h.state().presses.iter().any(|p| p == "Close session"), "{:?}", h.state().presses);
     assert!(h.query_by_label("Session height").is_none());
 }
+
+// A selected view takes the wheel and keeps it at its ends; not selected it leaves it to the devboard (the maintainer,
+// 2026-11-10: "only scrollable content, do not start scrolling the app if reached an end").
+
+/// Where the steps are: the grip's height is the devboard's place, the text "echo 40" the steps' place
+fn board_at(h: &H) -> f32 {
+    h.get_by_label("Session height").rect().min.y
+}
+
+fn steps_at(h: &H) -> f32 {
+    h.get_all_by_value("echo 40").next().map(|n| n.rect().min.y).unwrap_or(f32::MAX)
+}
+
+fn pointer_in_steps(h: &mut H) -> egui::Pos2 {
+    let title = h.get_by_value("Session · build · running").rect();
+    let at = egui::pos2(title.center().x, title.max.y + 60.0);
+    h.hover_at(at);
+    settle(h);
+    at
+}
+
+fn wheel(h: &mut H, by: f32) {
+    pointer_in_steps(h);
+    h.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: vec2(0.0, by),
+        modifiers: egui::Modifiers::NONE,
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
+    });
+    for _ in 0..12 {
+        settle(h);
+    }
+}
+
+fn click_steps(h: &mut H) {
+    let at = pointer_in_steps(h);
+    h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE });
+    h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
+    settle(h);
+}
+
+#[test]
+fn a_click_in_the_steps_selects_the_view_and_shows_its_border() {
+    let mut h = long_session();
+    assert_eq!(h.state().selected, None);
+    click_steps(&mut h);
+    assert_eq!(h.state().selected.as_deref(), Some("SESSION"));
+    picture(&mut h, "session-view-selected", None);
+}
+
+#[test]
+fn selected_the_wheel_moves_the_steps_and_not_the_devboard() {
+    let mut h = long_session();
+    click_steps(&mut h);
+    let (steps, board) = (steps_at(&h), board_at(&h));
+    wheel(&mut h, 60.0); // up: the steps are at their end
+    assert!(steps_at(&h) > steps + 40.0, "the steps moved {} to {}", steps, steps_at(&h));
+    assert_eq!(board_at(&h), board, "the devboard moved");
+}
+
+#[test]
+fn selected_at_the_end_and_at_the_top_the_wheel_moves_neither() {
+    let mut h = long_session();
+    click_steps(&mut h);
+    let (steps, board) = (steps_at(&h), board_at(&h));
+    wheel(&mut h, -300.0); // down, at the end
+    assert_eq!((steps_at(&h), board_at(&h)), (steps, board), "at the end");
+    wheel(&mut h, 5000.0); // up to the top
+    let (steps, board) = (steps_at(&h), board_at(&h));
+    wheel(&mut h, 300.0);
+    assert_eq!((steps_at(&h), board_at(&h)), (steps, board), "at the top");
+}
+
+#[test]
+fn not_selected_the_wheel_moves_the_devboard_and_not_the_steps() {
+    let mut h = long_session();
+    let (steps, board) = (steps_at(&h), board_at(&h));
+    wheel(&mut h, 60.0);
+    assert_eq!(h.state().selected, None);
+    assert!(steps_at(&h) - steps == board_at(&h) - board, "the steps moved inside their area");
+    assert_ne!(board_at(&h), board, "the devboard stayed");
+}
+
+#[test]
+fn a_click_outside_and_esc_deselect() {
+    let mut h = long_session();
+    click_steps(&mut h);
+    h.hover_at(egui::pos2(5.0, 5.0));
+    h.event(egui::Event::PointerButton { pos: egui::pos2(5.0, 5.0), button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE });
+    h.event(egui::Event::PointerButton { pos: egui::pos2(5.0, 5.0), button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
+    settle(&mut h);
+    assert_eq!(h.state().selected, None, "a click outside");
+    click_steps(&mut h);
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    assert_eq!(h.state().selected, None, "Esc");
+}

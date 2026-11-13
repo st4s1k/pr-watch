@@ -5670,7 +5670,7 @@ mod reviews_words {
         world(&s, vec![]);
         prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
         let slow =
-            |path: &str| json!({"args": ["api", path], "stdout": "7001\n", "sleep_ms": 2500});
+            |path: &str| json!({"args": ["api", path], "stdout": "7001\n", "sleep_ms": 5000});
         world(
             &s,
             vec![
@@ -5697,7 +5697,7 @@ mod reviews_words {
             ],
         );
         assert_eq!(end.code, 0, "{}", end.err);
-        // the answer is in while the three slow posting calls (7.5 s together) are not done
+        // the answer is in while the three slow posting calls (15 s together) are not done: a loaded Mac may take seconds to run the status check
         assert!(
             !prw(&s, "s3", &["review", "status", "orders", "301"])
                 .out
@@ -5711,7 +5711,18 @@ mod reviews_words {
                     .out
                     .contains("reviewed h301")
         });
-        assert!(done, "{:?}", calls(&s));
+        assert!(
+            done,
+            "{:?}\n{}\n{}",
+            calls(&s).len(),
+            prw(&s, "s3", &["review", "status", "orders", "301"]).out,
+            std::process::Command::new("grep")
+                .args(["-rh", "did not end"])
+                .arg(s.state())
+                .output()
+                .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+                .unwrap_or_default()
+        );
     }
 }
 

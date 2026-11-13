@@ -27,6 +27,42 @@ pub struct Pr {
 }
 
 impl Pr {
+    /// {ticket: its PRs}; `kept` counts the kept state of a PR too, `false` reads the pictures only.
+    pub(crate) fn by_ticket_as(conn: &Connection, kept: bool) -> HashMap<String, Vec<Pr>> {
+        let mut found: HashMap<String, Vec<Pr>> = HashMap::new();
+        for key in keep::picture_keys(conn, PR).unwrap_or_default() {
+            let Some(picture) = keep::picture(conn, PR, &key)
+                .ok()
+                .flatten()
+                .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
+            else {
+                continue;
+            };
+            if !picture.mine || picture.ticket.is_empty() {
+                continue;
+            }
+            let Ok(named) = key.parse::<PrKey>() else {
+                continue;
+            };
+            // PR Watch's own merge moves the state and leaves the picture as it was read: the kept state counts too
+            let state = kept
+                .then(|| door::read(conn, PR, &key).ok().flatten())
+                .flatten()
+                .map(|kept| kept.state);
+            let ended = |word: &str| state.as_deref() == Some(word);
+            found.entry(picture.ticket).or_default().push(Pr {
+                repo: named.repo().into(),
+                number: named.number().to_string(),
+                merged: picture.merged || ended("merged"),
+                closed: picture.closed || ended("closed"),
+            });
+        }
+        for prs in found.values_mut() {
+            prs.sort_by_key(|pr| (pr.repo.clone(), pr.number.parse::<u64>().unwrap_or(0)));
+        }
+        found
+    }
+
     pub fn open(&self) -> bool {
         !self.merged && !self.closed
     }
@@ -82,40 +118,9 @@ impl Pr {
     }
 }
 
-/// {ticket: its PRs}.
+/// {ticket: its PRs}, with PR Watch's own merge counted from the kept state.
 pub fn by_ticket(conn: &Connection) -> HashMap<String, Vec<Pr>> {
-    let mut found: HashMap<String, Vec<Pr>> = HashMap::new();
-    for key in keep::picture_keys(conn, PR).unwrap_or_default() {
-        let Some(picture) = keep::picture(conn, PR, &key)
-            .ok()
-            .flatten()
-            .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
-        else {
-            continue;
-        };
-        if !picture.mine || picture.ticket.is_empty() {
-            continue;
-        }
-        let Ok(named) = key.parse::<PrKey>() else {
-            continue;
-        };
-        // PR Watch's own merge moves the state and leaves the picture as it was read: the kept state counts too
-        let state = door::read(conn, PR, &key)
-            .ok()
-            .flatten()
-            .map(|kept| kept.state);
-        let ended = |word: &str| state.as_deref() == Some(word);
-        found.entry(picture.ticket).or_default().push(Pr {
-            repo: named.repo().into(),
-            number: named.number().to_string(),
-            merged: picture.merged || ended("merged"),
-            closed: picture.closed || ended("closed"),
-        });
-    }
-    for prs in found.values_mut() {
-        prs.sort_by_key(|pr| (pr.repo.clone(), pr.number.parse::<u64>().unwrap_or(0)));
-    }
-    found
+    Pr::by_ticket_as(conn, true)
 }
 
 /// The first that is open.

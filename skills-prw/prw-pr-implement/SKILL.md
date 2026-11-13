@@ -297,7 +297,7 @@ It starts with the heading `#### Status`, then its parts, each a `####` heading:
 - **Waiting on**: what must happen first: another repo's PR (your plan's "Merges first:" or "Also needs:"), a review.
   "Nothing".
 - **For QA**: always there. At the first PR it is exactly "No: not yet": PR Watch reads that line as "not written yet"
-  and asks your user, so the last session must replace it ("After the merge"). Then the steps once something can be tested.
+  and asks your user, so the session of the story's last merge replaces it ("After the merge"); an earlier session leaves it as it is. Then the steps once something can be tested.
 
 Two rules: read it again just before each edit, as another session may have changed it; edit only your PR's row and
 the lines about your change, and leave another session's row as it is. Write it by the writing-std skill: every PR and ticket named
@@ -308,16 +308,20 @@ When PR Watch tells you "<NEW> is created" for your ask, put it in the status co
 ## After the merge
 
 PR Watch's message "<KEY>'s PR #<n> merged" starts this, only with Finish in Jira on. Do the steps in order, then say
-done.
+done. A story has one QA note, and only the session of its last merge writes it: steps 2 and 3's QA parts run only
+when the message says "the last merge of the story". Any other merge says the note is not yours: edit only your row,
+leave For QA as it is, and run no `prw jira qa` (it refuses). Why: the maintainer, 2026-11-12: "No, one note".
 
 1. **The PR's description made true.** `prw pr-edit <repo#number> --body-file <file>`: no line left waiting on something done
    (such as "CI runs once #197 merges"), and the tests line names the PR's own CI run. Do the same for each of your
    PRs of the ticket that merged.
-2. **The QA call.** Can a tester see anything? Test code, build or docs only: nothing, so the note is "No: <why>", and the why is never "not yet". Else
+2. **The QA call** (only when the message says this merge is the story's last). The note covers every subtask the
+   message lists, not only your change. Can a tester see anything? Test code, build or docs only: nothing, so the note is "No: <why>", and the why is never "not yet". Else
    numbered steps, with real values, what to expect at each step, and where it runs: dev, once the run on main for the
    merge commit passed. Write it to `$WORK/qa.md`.
-3. **The status comment.** Edit it ("The status comment"): your row says "Merged (<sha>)". Then `prw jira qa $KEY
-   $WORK/qa.md`: PR Watch puts the note under For QA in the story's one status comment and leaves the rest as it is.
+3. **The status comment.** Edit it ("The status comment"): your row says "Merged (<sha>)". Then, only at the story's last merge, `prw jira qa $KEY
+   $WORK/qa.md`: PR Watch puts the note under For QA in the story's one status comment, replacing that whole part,
+   and leaves the rest as it is.
    A subtask's steps go into the story's comment, never a comment of their own.
 4. **No move.** PR Watch moves the ticket itself (Settings › Tickets › Jira moves): you move nothing in Jira.
 5. **A question** someone left in a Jira comment on your ticket: answer it in the thread (rule 6's reply), by the

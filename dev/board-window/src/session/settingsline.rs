@@ -17,7 +17,7 @@
 //              switch is on (state/api-key.on; state/antigravity.on and no refusal wait ahead), else the subscription (the
 //              maintainer, 2026-10-25: "global is a master gate")
 //
-// A value that is missing or cannot be read is its default: plan opus by-size, build sonnet by-size, workflows off, source api.
+// A value that is missing or cannot be read is its default: plan opus by-size (fable at high for an L or XL plan), build sonnet by-size, workflows off, source api.
 use super::agy::{agy_ready, Pool};
 use crate::reader::record;
 use crate::reader::settings::{by_size, job, lane, BySize, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, JOBS, LANES};
@@ -105,11 +105,14 @@ pub fn line(args: &[String], json: Option<&Value>, masters: Masters) -> String {
     }
     let stage = option(args, "--stage", &STAGES, "build");
     let (part, model) = if stage == "plan" { (&s.plan, "opus") } else { (&s.build, "sonnet") };
-    let effort = match part.effort.as_deref() {
-        Ok(effort) if effort != "by-size" => effort.to_string(),
-        _ => by_size_effort(&by_size(&all), stage, option(args, "--size", &SIZES, "")),
+    let size = option(args, "--size", &SIZES, "");
+    let (effort, by_size_pick) = match part.effort.as_deref() {
+        Ok(effort) if effort != "by-size" => (effort.to_string(), false),
+        _ => (by_size_effort(&by_size(&all), stage, size), true),
     };
-    said(part.model.as_deref().unwrap_or(model), effort, if s.workflows { "on" } else { "off" }, args)
+    let model = part.model.as_deref().unwrap_or(model);
+    let model = if stage == "plan" && by_size_pick && model == "opus" && (size == "L" || size == "XL") { "fable" } else { model }; // the big plans
+    said(model, effort, if s.workflows { "on" } else { "off" }, args)
 }
 
 /// What the tool prints for `args` in that tools folder; `pool`: the Antigravity pool whose refusal wait counts

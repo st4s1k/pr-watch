@@ -415,6 +415,21 @@ fn a_pool_under_ten_percent_is_skipped_and_fable_never_goes_to_antigravity() {
 }
 
 #[test]
+fn fables_own_limit_starts_the_session_again_at_once_on_opus_at_the_old_effort() {
+    let mut w = Fake { settings: "fable high off", ..world(&[answered("You've reached your Fable limit\n"), answered(READY)]) };
+    let end = session(&mut w, "do it", "plan", Opts { size: "XL".into(), ..Opts::default() });
+    assert_eq!((end.result.as_str(), w.calls.len()), ("READY abc1234 build", 2));
+    assert_eq!((after(&w.calls[0], "--model"), after(&w.calls[0], "--effort")), (Some("fable"), Some("high")));
+    assert_eq!((after(&w.calls[1], "--model"), after(&w.calls[1], "--effort")), (Some("opus"), Some("max")));
+    assert!(w.said.iter().any(|line| line.contains("Fable's limit (claude-fable-5-2) is reached: it starts again at once on Opus at max")));
+    assert!(w.slept.is_empty());
+    // a normal end does not
+    let mut plain = Fake { settings: "fable high off", ..world(&[answered(READY)]) };
+    session(&mut plain, "do it", "plan", Opts { size: "L".into(), ..Opts::default() });
+    assert_eq!(plain.calls.len(), 1);
+}
+
+#[test]
 fn the_ends_words_are_read() {
     let resets = "You've hit your session limit · resets 3pm (Europe/Athens)";
     // (its answer, its stderr): limited, Fable's limit, offline, the login, the credit

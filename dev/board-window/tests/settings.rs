@@ -85,7 +85,7 @@ fn a_missing_value_is_the_runners_default() {
         assert_eq!((lane.workflows, lane.source.clone()), (false, Ok(Source::Api)));
     }
     assert_eq!((s.by_size.plan.len(), s.by_size.build.len()), (4, 4));
-    assert_eq!(s.by_size.plan["XL"], Ok("max".to_string()));
+    assert_eq!(s.by_size.plan["XL"], Ok("high".to_string()));
     assert_eq!(s.by_size.build["XL"], Ok("xhigh".to_string()));
     assert_eq!((s.api_credit, s.antigravity_on, s.antigravity_until, s.used_up), (false, false, Ok(None), Ok(None)));
 }

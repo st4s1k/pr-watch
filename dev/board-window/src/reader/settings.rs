@@ -36,8 +36,8 @@ const EFFORTS: [&str; 7] = [
 pub const JOB_EFFORTS: [&str; 6] = ["default", "low", "medium", "high", "xhigh", "max"];
 /// The efforts a size can take
 pub const SIZE_EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
-/// What each size takes till set: the Plan row and the Build row
-pub const BY_SIZE_PLAN: [(&str, &str); 4] = [("S", "medium"), ("M", "high"), ("L", "xhigh"), ("XL", "max")];
+/// What each size takes till set: the Plan row and the Build row (an L or XL plan runs on Fable, settingsline.rs; the maintainer, 2026-11-10: "Fable high")
+pub const BY_SIZE_PLAN: [(&str, &str); 4] = [("S", "medium"), ("M", "high"), ("L", "high"), ("XL", "high")];
 pub const BY_SIZE_BUILD: [(&str, &str); 4] = [("S", "medium"), ("M", "medium"), ("L", "high"), ("XL", "xhigh")];
 const FILE: &str = "state/sessions.json";
 

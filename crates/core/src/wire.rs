@@ -109,18 +109,18 @@ pub struct Failure {
 pub type Reply = Result<String, Failure>;
 
 /// Exit 1: the call is understood and refused.
-pub fn refused(line: impl Into<String>) -> Failure {
+pub fn refused(line: impl std::fmt::Display) -> Failure {
     Failure {
         code: 1,
-        line: line.into(),
+        line: line.to_string(),
     }
 }
 
 /// Exit 2: a wrong call, or something broken.
-pub fn usage(line: impl Into<String>) -> Failure {
+pub fn usage(line: impl std::fmt::Display) -> Failure {
     Failure {
         code: 2,
-        line: line.into(),
+        line: line.to_string(),
     }
 }
 

@@ -53,7 +53,7 @@ pub fn apply(state_dir: &StateDir, id: &str, word: &str, input: &str) -> Result<
         return Err(Error::NotAnEvent(word.into()));
     }
     let hook: Value = serde_json::from_str(input).unwrap_or_default();
-    let mut conn = store::open(&state_dir.db()).map_err(Error::Core)?;
+    let mut conn = store::open(&state_dir.db())?;
     let session = record::get(&conn, id)?.ok_or_else(|| Error::NoSession(id.into()))?;
     // the status line and the prompt hook only print the ticket's PRs' state: the session's record stays as it is
     match word {

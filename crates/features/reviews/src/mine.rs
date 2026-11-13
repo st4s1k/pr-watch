@@ -135,7 +135,10 @@ fn change_in(place: &str) -> String {
     let at = Path::new(place);
     let text = if at.is_dir() {
         Git::find()
-            .and_then(|git| git.run(at, &["diff", "HEAD"]).map_err(prw_core::git::said))
+            .and_then(|git| {
+                git.run(at, &["diff", "HEAD"])
+                    .map_err(|failed| prw_core::Error::Git(prw_core::git::said(failed)))
+            })
             .unwrap_or_else(|why| format!("({why})"))
     } else {
         std::fs::read_to_string(at).unwrap_or_else(|why| format!("({place}: {why})"))

@@ -38,7 +38,7 @@ pub fn open(
     let known = Chat::find_open(conn, name, args).is_some();
     let chat = match Chat::open_record(conn, name, args, now) {
         Ok(chat) => chat,
-        Err(why) => return answer(500, &why),
+        Err(why) => return answer(500, &why.to_string()),
     };
     let starts = spec::of(name).is_some_and(|spec| spec.ends_with_session);
     if starts && (!known || chat.state == "stopped" && session::live(conn, &chat).is_none()) {
@@ -171,7 +171,7 @@ pub fn seen(conn: &mut Connection, request: &Value) -> (u16, Value) {
     match request["n"].as_i64().filter(|n| *n >= 0) {
         Some(n) => match Chat::see(conn, &chat.id, n) {
             Ok(seen) => (200, json!({"ok": true, "seen": seen})),
-            Err(why) => answer(500, &why),
+            Err(why) => answer(500, &why.to_string()),
         },
         None => answer(400, "send {\"id\", \"n\"}"),
     }

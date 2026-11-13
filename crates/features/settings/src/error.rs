@@ -31,12 +31,11 @@ pub enum Error {
     /// A reference repo no key or path names; `known` is the list, or the hint when there is none.
     #[error("no reference repo {key}; known: {known}")]
     NoRefRepo { key: String, known: String },
-    /// What git said, a `String` until the core converts it.
+    /// What git said on a call: its last words.
     #[error("{0}")]
     Git(String),
-    /// What the core said as a plain line (the store), a `String` until the core converts it.
     #[error("{0}")]
-    CoreSaid(String),
+    Core(#[from] prw_core::Error),
     /// A sentence said in one place, that no caller acts on.
     #[error("{0}")]
     Refused(String),

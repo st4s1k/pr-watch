@@ -1,6 +1,8 @@
 //! What `config.json` names besides its switches: the watched repos (`Repo`) and the working hours. The file itself, its
 //! read and its write, is `config`.
 
+use crate::error::Error;
+
 /// One repo of the config's `repos`: `repo` is `owner/name`, `name` its short name, `host` the GitHub host.
 #[derive(Clone, Debug)]
 pub struct Repo {
@@ -37,19 +39,23 @@ impl Repo {
     }
 
     /// Your folder of it, or the line saying why there is none (not found, or gone since you set it).
-    pub fn your_folder_or_why(&self) -> Result<std::path::PathBuf, String> {
+    pub fn your_folder_or_why(&self) -> Result<std::path::PathBuf, Error> {
         self.your_folder().ok_or_else(|| {
             if self.folder.is_empty() {
-                format!(
-                    "no folder of yours for {}: none at ~/Workspace/{}, and none set in the repo's card in Settings › Repos & rules",
-                    self.name,
-                    self.repo.rsplit('/').next().unwrap_or(&self.name)
-                )
+                Error::NoFolder {
+                    name: self.name.clone(),
+                    short: self
+                        .repo
+                        .rsplit('/')
+                        .next()
+                        .unwrap_or(&self.name)
+                        .to_string(),
+                }
             } else {
-                format!(
-                    "your folder of {}, {}, is gone: set another in the repo's card in Settings › Repos & rules",
-                    self.name, self.folder
-                )
+                Error::FolderGone {
+                    name: self.name.clone(),
+                    folder: self.folder.clone(),
+                }
             }
         })
     }

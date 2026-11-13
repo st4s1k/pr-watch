@@ -37,8 +37,8 @@ const HIDDEN: [&str; 2] = [":(exclude,glob)**/.*", ":(exclude,glob)**/.*/**"];
 /// What a word prints, and its exit code: 0, or 1 for "no match" and a refusal.
 pub type Said = Result<String, (u8, String)>;
 
-fn fail(why: impl Into<String>) -> (u8, String) {
-    (1, why.into())
+fn fail(why: impl std::fmt::Display) -> (u8, String) {
+    (1, why.to_string())
 }
 
 fn read(path: &str, args: &[&str], also: &[i32]) -> Result<(i32, String), (u8, String)> {

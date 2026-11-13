@@ -58,7 +58,7 @@ fn remove(state_dir: &StateDir, key: &str, work: &Work) -> Result<bool, Error> {
     if !folder.exists() {
         return Ok(true);
     }
-    let git = Git::find().map_err(Error::Git)?;
+    let git = Git::find()?;
     let status = git.run(folder, &["status", "--porcelain"])?;
     if !status.trim().is_empty() {
         return Ok(false);
@@ -66,6 +66,6 @@ fn remove(state_dir: &StateDir, key: &str, work: &Work) -> Result<bool, Error> {
     let watched = Settings::of(state_dir)
         .repo(&work.repo)
         .ok_or_else(|| Error::NotYourRepo(work.repo.to_string()))?;
-    checkouts::remove_ticket(&git, state_dir, &watched, key).map_err(Error::Git)?;
+    checkouts::remove_ticket(&git, state_dir, &watched, key)?;
     Ok(true)
 }

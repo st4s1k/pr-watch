@@ -5,6 +5,7 @@ use rusqlite::{params, OptionalExtension, Row};
 use serde_json::{json, Value};
 
 use crate::clock;
+use crate::error::Error;
 use crate::store::{self, Connection};
 
 pub const ENDED: &str = "ended";
@@ -28,10 +29,6 @@ pub struct Chat {
 }
 
 const COLUMNS: &str = "id, spec, args, session, state, hold, at, last, seen";
-
-fn broken(why: rusqlite::Error) -> String {
-    format!("pr-watch.db: {why}")
-}
 
 fn read(row: &Row) -> rusqlite::Result<Chat> {
     let args: String = row.get(2)?;
@@ -97,19 +94,19 @@ impl Chat {
         spec: &str,
         args: &Value,
         now: i64,
-    ) -> Result<Chat, String> {
+    ) -> Result<Chat, Error> {
         if let Some(chat) = Self::find_open(conn, spec, args) {
             return Ok(chat);
         }
         let id = new_id()?;
-        let tx = store::write(conn).map_err(broken)?;
+        let tx = store::write(conn)?;
         tx.execute(
             "INSERT INTO chats (id, spec, args, state, at, last) VALUES (?1, ?2, ?3, 'stopped', ?4, ?4)",
             params![id, spec, args.to_string(), now],
         )
-        .map_err(broken)?;
-        tx.commit().map_err(broken)?;
-        Self::get(conn, &id).ok_or_else(|| "the chat was not kept".into())
+        ?;
+        tx.commit()?;
+        Self::get(conn, &id).ok_or(Error::ChatNotKept)
     }
 
     /// The chat's session and state (and hold) changed.
@@ -119,26 +116,24 @@ impl Chat {
         session: Option<&str>,
         state: &str,
         hold: &str,
-    ) -> Result<(), String> {
-        let tx = store::write(conn).map_err(broken)?;
+    ) -> Result<(), Error> {
+        let tx = store::write(conn)?;
         tx.execute(
             "UPDATE chats SET session = COALESCE(?2, session), state = ?3, hold = ?4 WHERE id = ?1",
             params![id, session, state, hold],
-        )
-        .map_err(broken)?;
-        tx.commit().map_err(broken)
+        )?;
+        Ok(tx.commit()?)
     }
 
     /// The seen mark raised to message `n`: never past the last message, never lower.
-    pub fn see(conn: &mut Connection, id: &str, n: i64) -> Result<i64, String> {
+    pub fn see(conn: &mut Connection, id: &str, n: i64) -> Result<i64, Error> {
         let last = Self::last_n(conn, id);
-        let tx = store::write(conn).map_err(broken)?;
+        let tx = store::write(conn)?;
         tx.execute(
             "UPDATE chats SET seen = MAX(seen, MIN(?2, ?3)) WHERE id = ?1",
             params![id, n, last],
-        )
-        .map_err(broken)?;
-        tx.commit().map_err(broken)?;
+        )?;
+        tx.commit()?;
         Ok(Self::get(conn, id).map_or(0, |chat| chat.seen))
     }
 }
@@ -177,30 +172,26 @@ impl Chat {
         text: &str,
         fields: &Value,
         now: i64,
-    ) -> Result<i64, String> {
-        let tx = store::write(conn).map_err(broken)?;
+    ) -> Result<i64, Error> {
+        let tx = store::write(conn)?;
         if kind == "working" {
             tx.execute(
                 "DELETE FROM chat_messages WHERE chat = ?1 AND kind = 'working'",
                 [id],
-            )
-            .map_err(broken)?;
+            )?;
         }
-        let n: i64 = tx
-            .query_row(
-                "SELECT COALESCE(MAX(n), 0) + 1 FROM chat_messages WHERE chat = ?1",
-                [id],
-                |row| row.get(0),
-            )
-            .map_err(broken)?;
+        let n: i64 = tx.query_row(
+            "SELECT COALESCE(MAX(n), 0) + 1 FROM chat_messages WHERE chat = ?1",
+            [id],
+            |row| row.get(0),
+        )?;
         tx.execute(
             "INSERT INTO chat_messages (chat, n, at, who, kind, text, fields) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![id, n, now, who, kind, text, fields.to_string()],
         )
-        .map_err(broken)?;
-        tx.execute("UPDATE chats SET last = ?2 WHERE id = ?1", params![id, now])
-            .map_err(broken)?;
-        tx.commit().map_err(broken)?;
+        ?;
+        tx.execute("UPDATE chats SET last = ?2 WHERE id = ?1", params![id, now])?;
+        tx.commit()?;
         Ok(n)
     }
 
@@ -254,9 +245,9 @@ impl Chat {
     }
 }
 
-fn new_id() -> Result<String, String> {
+fn new_id() -> Result<String, Error> {
     let mut bytes = [0u8; 4];
-    getrandom::fill(&mut bytes).map_err(|why| why.to_string())?;
+    getrandom::fill(&mut bytes).map_err(Error::ChatId)?;
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 

@@ -8939,7 +8939,7 @@ mod tickets_error_words {
             "nope is not a PR (repo#number)"
         );
         assert_eq!(
-            said(Error::CoreSaid("the core said".into())),
+            said(Error::Core(prw_core::Error::Said("the core said".into()))),
             "the core said"
         );
         assert_eq!(said(Error::Stale), prw_tickets::STALE);

@@ -196,7 +196,7 @@ async fn fold(
         _ => return (StatusCode::BAD_REQUEST, "open is 1 or 0.").into_response(),
     };
     let kept = store::open(&pages.state_dir.db())
-        .map_err(Error::CoreSaid)
+        .map_err(Error::from)
         .and_then(|mut db| {
             memory::set(&mut db, &fold_key(section), value, clock::now()).map_err(Error::from)
         });

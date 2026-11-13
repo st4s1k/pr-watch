@@ -583,9 +583,7 @@ impl Ticket {
             .iter()
             .any(|one| one.id == session.id)
         {
-            Client::new(state_dir)
-                .send(&session.host, text)
-                .map_err(Error::CoreSaid)?;
+            Client::new(state_dir).send(&session.host, text)?;
         } else {
             session.go_on(state_dir, text)?;
         }

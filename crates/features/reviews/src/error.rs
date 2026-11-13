@@ -17,9 +17,6 @@ pub enum Error {
     /// What Jira answered: its failure as it is shown today.
     #[error("{0:?}")]
     Jira(prw_core::jira::Fail),
-    /// What the core said as a plain line (the settings), a `String` until the core converts it.
-    #[error("{0}")]
-    CoreSaid(String),
     /// A sentence said in one place, that no caller acts on.
     #[error("{0}")]
     Refused(String),

@@ -1489,9 +1489,10 @@ mod install_error_words {
         );
         assert_eq!(said(Error::NoClaude), "Claude Code was not found");
         assert_eq!(said(Error::ClaudeTimedOut), "claude did not answer in time");
-        assert_eq!(said(Error::Claude("it said".into())), "it said");
-        assert_eq!(said(Error::Settings("it said".into())), "it said");
-        assert_eq!(said(Error::Fix("it said".into())), "it said");
+        assert_eq!(
+            said(Error::Core(prw_core::Error::Said("it said".into()))),
+            "it said"
+        );
         assert_eq!(
             said(Error::BoardNotInstalled(Box::new(Error::NoClaude))),
             "ticket board: not installed, Claude Code was not found"

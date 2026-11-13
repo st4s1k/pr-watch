@@ -71,15 +71,15 @@ fn launch_yours(
     ticket: &str,
     (folder, prompt): (&Path, &str),
 ) -> Result<String, Error> {
-    let mut conn = store::open(&state_dir.db()).map_err(Error::Core)?;
+    let mut conn = store::open(&state_dir.db())?;
     crate::end::reap(&mut conn, state_dir)?;
-    let claude = env::claude().map_err(Error::Core)?;
+    let claude = env::claude()?;
     let now = clock::now();
     let pr = wanted.pr.clone();
     let wanted = Record {
         kind: Kind::Mine,
         job: Kind::Mine.word().into(),
-        claude: env::new_claude_id().map_err(Error::Core)?,
+        claude: env::new_claude_id()?,
         since: now,
         began: now,
         state: "starting".into(),
@@ -114,7 +114,7 @@ fn launch_yours(
         Ok(()) => record::set_state(&mut conn, &id, Session::Working)?,
         Err(why) => {
             record::set_state(&mut conn, &id, Session::Ended)?;
-            return Err(Error::Core(why));
+            return Err(why.into());
         }
     }
     Ok(id)

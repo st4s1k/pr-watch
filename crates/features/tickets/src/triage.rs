@@ -208,8 +208,7 @@ fn sort(
         folder: state_dir,
         model: (&model, &effort),
         limit: LIMIT,
-    })
-    .map_err(Error::CoreSaid)?;
+    })?;
     if reply.trim().is_empty() {
         return Err(Error::Refused(format!(
             "{}: the sorting turn gave no answer; it is asked again later",

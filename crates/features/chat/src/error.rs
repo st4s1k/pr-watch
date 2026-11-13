@@ -8,9 +8,9 @@ pub enum Error {
     Db(#[from] rusqlite::Error),
     #[error("{0}")]
     Sessions(#[from] prw_sessions::Error),
-    /// What the core said: the chat's rows and the session host. A `String` until the core converts them.
+    /// What the core said: the chat's rows and the session host.
     #[error("{0}")]
-    Core(String),
+    Core(#[from] prw_core::Error),
     #[error("the chat is gone")]
     Gone,
     #[error("its session did not start")]

@@ -17,10 +17,10 @@ fn said(ok: bool, message: String) -> Response {
     (code, Json(json!({"ok": ok, "message": message}))).into_response()
 }
 
-fn shown(result: Result<(), String>, ok: String) -> Response {
+fn shown(result: Result<(), prw_core::Error>, ok: String) -> Response {
     match result {
         Ok(()) => said(true, ok),
-        Err(why) => said(false, why),
+        Err(why) => said(false, why.to_string()),
     }
 }
 

@@ -18,9 +18,9 @@ pub enum Error {
     /// What the keep's notes said, as the words of a failure.
     #[error("{0}")]
     Stored(String),
-    /// What the core said: store::open, the session host, claude's env. A `String` until the core converts them.
+    /// What the core said: store::open, the session host, claude's env.
     #[error("{0}")]
-    Core(String),
+    Core(#[from] prw_core::Error),
     #[error("{0} is not an event: stop, approval, idle, end, tool, status, prompt")]
     NotAnEvent(String),
     #[error("{}", crate::now::SAY)]

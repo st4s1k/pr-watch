@@ -1277,7 +1277,10 @@ mod switch_error_words {
         use prw_switch::Error;
         use std::path::PathBuf;
         let said = |error: Error| error.to_string();
-        assert_eq!(said(Error::Db("it said".into())), "it said");
+        assert_eq!(
+            said(Error::Core(prw_core::Error::Said("it said".into()))),
+            "it said"
+        );
         assert_eq!(said(Error::from(refused("kept"))), "kept");
         assert_eq!(
             said(Error::TooWide(PathBuf::from("/a"))),

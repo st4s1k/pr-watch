@@ -7,7 +7,7 @@ pub enum Error {
     /// What gh or GitHub answered through the core.
     #[error("{0}")]
     Core(#[from] prw_core::Error),
-    /// What git said, a `String` until the core's git is converted.
+    /// What git said: its last words.
     #[error("{0}")]
     Git(String),
     /// A kept row's refusal, with the words it had.

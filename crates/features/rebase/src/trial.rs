@@ -68,8 +68,7 @@ fn look(
     repo: &Repo,
     picture: &Picture,
 ) -> Result<Option<(bool, bool, Option<BaseFacts>)>, Error> {
-    let clone = checkouts::clone_fetch(git, state_dir, repo, &[&picture.base, &picture.branch])
-        .map_err(Error::Git)?;
+    let clone = checkouts::clone_fetch(git, state_dir, repo, &[&picture.base, &picture.branch])?;
     if picture.base != default_branch(git, &clone) {
         return Ok(None);
     }
@@ -84,9 +83,7 @@ fn look(
             &["merge-base", "--is-ancestor", &base, &picture.head],
         )
         .is_err();
-    let merges = git
-        .merges(&clone, &base, &picture.head)
-        .map_err(Error::Git)?;
+    let merges = git.merges(&clone, &base, &picture.head)?;
     let facts = if behind {
         base_facts(git, &clone, &base, &picture.head)
     } else {

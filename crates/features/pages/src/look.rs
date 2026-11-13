@@ -58,7 +58,7 @@ impl Pages {
 
     /// Keep the look.
     pub fn keep_ui(&self, ui: &Value) -> Result<(), Error> {
-        let mut db = store::open(&self.state_dir.db()).map_err(Error::CoreSaid)?;
+        let mut db = store::open(&self.state_dir.db())?;
         Ok(keep::serve_put(&mut db, "ui", &ui.to_string())?)
     }
 

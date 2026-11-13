@@ -15,9 +15,7 @@ use crate::refsread::github_web_url;
 use crate::Error;
 
 pub(crate) fn git(path: &str, args: &[&str]) -> Result<String, Error> {
-    Ok(Git::find()
-        .map_err(Error::Git)?
-        .run(Path::new(path), args)?)
+    Ok(Git::find()?.run(Path::new(path), args)?)
 }
 
 /// Origin's default branch: the branch its HEAD names, else main, else master.

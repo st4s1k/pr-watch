@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Core's last 58 string errors are typed
+
+- **Changed** Nothing changes for you, only the code. The rest of `prw-core` returns its own `Error` enum too, with the
+  same words. The guard's `core.string_errors` goes from 58 to 0.
+
 ### An opened My PRs card's steps come from prw
 
 - **Changed** Nothing changes for you, only where the work is done. `prw` now works out an opened My PRs card's steps

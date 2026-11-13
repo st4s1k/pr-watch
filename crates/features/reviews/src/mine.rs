@@ -284,7 +284,7 @@ struct Written {
 /// `prw review self-end`: the findings file read into items, the head marked read, the job done. `ask_architect` asks
 /// the architect on a ticket about the verdicts of the review of a PR, and answers the ids asked: the review's parent
 /// hands it over, as the tickets own their questions.
-pub fn end(
+pub fn end<E: std::fmt::Display>(
     ctx: &mut Ctx,
     state_dir: &StateDir,
     key: &str,
@@ -294,7 +294,7 @@ pub fn end(
         &str,
         &str,
         (&[serde_json::Value], i64),
-    ) -> Result<Vec<String>, String>,
+    ) -> Result<Vec<String>, E>,
 ) -> Result<String, Failure> {
     let job = review_job(ctx, key, session)?;
     let file = file.map_or_else(|| file_of(state_dir, session), PathBuf::from);

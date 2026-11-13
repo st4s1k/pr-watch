@@ -16,6 +16,8 @@ use prw_pr::engine::{Ctx, PRIVATE};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+use crate::Error;
+
 /// The note of a PR's print of its ticket: `{keys: {key: print}}`.
 const READ: &str = "ticket-read";
 /// The note of what changed since (key: the PR): the card's words.
@@ -97,7 +99,7 @@ fn own_ids(ctx: &Ctx) -> HashSet<String> {
 
 /// `{key: print}` of the issues Jira finds of `keys`, one search per CHUNK keys; a search Jira refuses for a key gone or
 /// hidden asks key by key and leaves that key out. Any other failure is the whole read's.
-fn prints(jira: &Jira, keys: &[String], me: &str, own: &HashSet<String>) -> Result<Prints, String> {
+fn prints(jira: &Jira, keys: &[String], me: &str, own: &HashSet<String>) -> Result<Prints, Error> {
     let mut found = Prints::new();
     for part in keys.chunks(CHUNK) {
         let body = json!({"jql": format!("key in ({})", part.join(", ")), "fields": FIELDS, "maxResults": 100});
@@ -115,7 +117,7 @@ fn prints(jira: &Jira, keys: &[String], me: &str, own: &HashSet<String>) -> Resu
                 }
             }
             Err(fail) if fail.status() == Some(GONE) => {}
-            Err(fail) => return Err(format!("{fail:?}")),
+            Err(fail) => return Err(Error::Jira(fail)),
         }
     }
     Ok(found)

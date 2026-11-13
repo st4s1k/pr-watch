@@ -1,15 +1,13 @@
 //! A Bash command read for the guard: one plain command per call. Quotes and escapes as Bash has them; anything that
 //! makes a second command, a redirect or an expansion is refused, so what is read is what runs.
 
-/// Inside double quotes Bash expands `$` and a backtick, so the text would not be what is read.
-pub(crate) const EXPANDS: &str =
-    "a $ or backtick inside double quotes is expanded by the shell: use single quotes";
+use crate::Error;
 
 pub const PLAIN: &str =
     "one plain command per call: no pipe, &&, ;, redirect or $(…); run each on its own";
 
 /// The words of the one plain command in `text`.
-pub fn words(text: &str) -> Result<Vec<String>, String> {
+pub fn words(text: &str) -> Result<Vec<String>, Error> {
     let mut words = Vec::new();
     let mut word = String::new();
     let mut started = false;
@@ -32,7 +30,7 @@ pub fn words(text: &str) -> Result<Vec<String>, String> {
                     match chars.next() {
                         Some('"') => break,
                         Some('\\') => word.extend(chars.next()),
-                        Some('$' | '`') => return Err(EXPANDS.into()),
+                        Some('$' | '`') => return Err(Error::Expands),
                         Some(inner) => word.push(inner),
                         None => return Err("a quote is not closed".into()),
                     }

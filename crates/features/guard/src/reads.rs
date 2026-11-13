@@ -2,6 +2,7 @@
 use std::path::Path;
 
 use crate::limits::Limits;
+use crate::Error;
 
 pub const READS: [&str; 11] = [
     "ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "diff", "stat", "tree",
@@ -28,7 +29,7 @@ const DENIED: [&str; 14] = [
 pub const CHECKS: [&str; 3] = ["pgrep", "bash -n", "sed -n"];
 
 /// `pgrep` only lists: the flags f, l and a and one pattern.
-pub fn pgrep(args: &[String]) -> Result<(), String> {
+pub fn pgrep(args: &[String]) -> Result<(), Error> {
     let flags_ok = args
         .iter()
         .filter_map(|arg| arg.strip_prefix('-'))
@@ -41,7 +42,7 @@ pub fn pgrep(args: &[String]) -> Result<(), String> {
 }
 
 /// `bash -n <script>` only parses a script of the session's own folder; it runs nothing.
-pub fn syntax(args: &[String], cwd: &Path, limits: &Limits) -> Result<(), String> {
+pub fn syntax(args: &[String], cwd: &Path, limits: &Limits) -> Result<(), Error> {
     match args {
         [flag, path]
             if flag == "-n"
@@ -110,26 +111,28 @@ pub fn check(
     args: &[String],
     (cwd, session): (&Path, Option<&str>),
     limits: &Limits,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     if let Some(option) = args
         .iter()
         .find(|arg| DENIED.iter().any(|denied| arg.starts_with(denied)))
     {
-        return Err(format!(
+        return Err(Error::Refused(format!(
             "{option} can run a command or write a file; leave it out"
-        ));
+        )));
     }
     if !limits.may_read(".", cwd) {
-        return Err(format!("{program} runs only in your own folders"));
+        return Err(Error::Refused(format!(
+            "{program} runs only in your own folders"
+        )));
     }
     let outside = args.iter().find(|arg| {
         let far = arg.starts_with(['/', '~']) || arg.split(['/', '\\']).any(|part| part == "..");
         far && !limits.may_read(arg, cwd) && !limits.is_own_tool_output(arg, cwd, session)
     });
     match outside {
-        Some(path) => Err(format!(
+        Some(path) => Err(Error::Refused(format!(
             "{path} is outside your folders; read only inside them"
-        )),
+        ))),
         None => Ok(()),
     }
 }

@@ -3,6 +3,7 @@
 //! session has one word table (`kinds`); the permission rules and the first prompt's block come from it (`words`).
 mod bash;
 mod builds;
+mod error;
 mod ghcall;
 mod gitcall;
 mod keptoff;
@@ -17,6 +18,7 @@ mod tools;
 mod words;
 
 pub use builds::starts_build;
+pub use error::Error;
 pub use kinds::{has_word, names as kind_names, parse as parse_kind, says, spec, Spec};
 pub use pass::{hook, mac_waits};
 pub use words::{block, kind_words, permissions, skill_name};

@@ -7,6 +7,7 @@ use serde::Deserialize;
 use prw_core::session::Kind;
 
 use crate::kinds::{self, Spec};
+use crate::Error;
 
 #[derive(Deserialize)]
 struct Raw {
@@ -45,11 +46,12 @@ pub struct Limits {
 }
 
 impl Limits {
-    pub fn parse(json: &str) -> Result<Limits, String> {
-        let raw: Raw = serde_json::from_str(json)
-            .map_err(|why| format!("its limits cannot be read ({why})"))?;
-        let kind = kinds::parse(&raw.kind)
-            .ok_or_else(|| format!("{} is no kind of session ({})", raw.kind, kinds::names()))?;
+    pub fn parse(json: &str) -> Result<Limits, Error> {
+        let raw: Raw = serde_json::from_str(json).map_err(Error::Limits)?;
+        let kind = kinds::parse(&raw.kind).ok_or_else(|| Error::NoKind {
+            kind: raw.kind.clone(),
+            names: kinds::names(),
+        })?;
         let skill = REVIEW_SKILL.to_string();
         let folders: Vec<PathBuf> = raw
             .folders

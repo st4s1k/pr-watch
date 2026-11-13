@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use crate::limits::Limits;
+use crate::Error;
 
 /// (the program, the first words after it that make it a build: none means any)
 const BUILDS: [(&str, &[&str]); 15] = [
@@ -42,16 +43,20 @@ pub fn starts_build<S: AsRef<str>>(program: &str, args: &[S]) -> bool {
 }
 
 /// `Ok` when `words` is a build in a folder of the session; `Err(None)` when it is no build at all.
-pub fn check(words: &[String], cwd: &Path, limits: &Limits) -> Result<(), Option<String>> {
+pub fn check(words: &[String], cwd: &Path, limits: &Limits) -> Result<(), Option<Error>> {
     let (program, args) = words.split_first().ok_or(None)?;
     if !starts_build(program, args) {
         return Err(None);
     }
     if let Some(step) = args.iter().find(|arg| NEVER.contains(&arg.as_str())) {
-        return Err(Some(format!("{step} ships the build; PR Watch does that")));
+        return Err(Some(Error::Refused(format!(
+            "{step} ships the build; PR Watch does that"
+        ))));
     }
     if !limits.may_write(".", cwd) {
-        return Err(Some(format!("{program} runs only in your own folder")));
+        return Err(Some(Error::Refused(format!(
+            "{program} runs only in your own folder"
+        ))));
     }
     Ok(())
 }

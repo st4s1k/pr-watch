@@ -6,7 +6,7 @@ use prw_core::home;
 use prw_errors::Report;
 use serde_json::Value;
 
-use crate::{keptoff, shell};
+use crate::Error;
 
 const SOURCE: &str = "background sessions";
 /// The step as the record names it, at most this many characters.
@@ -20,13 +20,11 @@ const QUOTES_HINT: &str =
     "This step is allowed, only its quotes were refused, so nothing is to add.";
 
 /// Why a refusal with `line` shows no gap in a list; None when the list may lack the step.
-fn no_gap(line: &str) -> Option<&'static str> {
-    if keptoff::says(line) {
-        Some(KEPT_OFF_HINT)
-    } else if line == shell::EXPANDS {
-        Some(QUOTES_HINT)
-    } else {
-        None
+fn no_gap(line: &Error) -> Option<&'static str> {
+    match line {
+        Error::KeptOff(_) => Some(KEPT_OFF_HINT),
+        Error::Expands => Some(QUOTES_HINT),
+        _ => None,
     }
 }
 
@@ -43,7 +41,7 @@ fn step(call: &Value) -> String {
 }
 
 /// `line` is what the guard told the session; `kind` the session's kind.
-pub(crate) fn told(kind: &str, call: &Value, line: &str) {
+pub(crate) fn told(kind: &str, call: &Value, line: &Error) {
     let Ok(state_dir) = home::state_dir(None) else {
         return;
     };
@@ -56,7 +54,7 @@ pub(crate) fn told(kind: &str, call: &Value, line: &str) {
         severity,
         &format!("A {kind} session: a step was refused: {}", step(call)),
     );
-    error.detail = Some(line.into());
+    error.detail = Some(line.to_string());
     error.fix_hint = Some(format!("{WENT_ON} {hint}"));
     error.reporter = prw_errors::caller();
     prw_errors::report(&state_dir, &error);

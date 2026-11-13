@@ -9,7 +9,7 @@ use prw_core::wire::{json, Args, Reply};
 use prw_core::{clock, home};
 use serde_json::{json, Value};
 
-use crate::{limits, refused, tools};
+use crate::{limits, refused, tools, Error};
 
 /// How a call the guard lets through passes: a build waits for the computer when it is loaded; a command a handed
 /// change lends is said allowed, beyond the session's launch list.
@@ -28,11 +28,8 @@ pub fn hook(limits: &str) -> ExitCode {
     let mut input = String::new();
     let verdict = std::io::stdin()
         .read_to_string(&mut input)
-        .map_err(|why| format!("it could not read this call ({why})"))
-        .and_then(|_| {
-            serde_json::from_str::<Value>(&input)
-                .map_err(|why| format!("it could not read this call ({why})"))
-        })
+        .map_err(Error::from)
+        .and_then(|_| serde_json::from_str::<Value>(&input).map_err(Error::Call))
         .and_then(|call| {
             let limits = limits::Limits::parse(limits)?;
             let heavy = tools::check(&call, &limits).inspect_err(|line| {

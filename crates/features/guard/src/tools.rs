@@ -6,6 +6,7 @@ use serde_json::Value;
 use crate::bash;
 use crate::limits::Limits;
 use crate::pass::Pass;
+use crate::Error;
 
 const READERS: [&str; 4] = ["Read", "Glob", "Grep", "LS"];
 const WRITERS: [&str; 4] = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
@@ -30,7 +31,7 @@ const JIRA_WRITES: [&str; 8] = [
 ];
 
 /// Why the call may not run, or how it passes.
-pub fn check(call: &Value, limits: &Limits) -> Result<Pass, String> {
+pub fn check(call: &Value, limits: &Limits) -> Result<Pass, Error> {
     let tool = call["tool_name"].as_str().unwrap_or_default();
     let input = &call["tool_input"];
     let cwd = call["cwd"]
@@ -52,7 +53,7 @@ pub fn check(call: &Value, limits: &Limits) -> Result<Pass, String> {
     }
 }
 
-fn read(input: &Value, cwd: &Path, session: Option<&str>, limits: &Limits) -> Result<(), String> {
+fn read(input: &Value, cwd: &Path, session: Option<&str>, limits: &Limits) -> Result<(), Error> {
     let path = input["file_path"]
         .as_str()
         .or(input["path"].as_str())
@@ -60,13 +61,13 @@ fn read(input: &Value, cwd: &Path, session: Option<&str>, limits: &Limits) -> Re
     if limits.may_read(path, cwd) || limits.is_own_tool_output(path, cwd, session) {
         Ok(())
     } else {
-        Err(format!(
+        Err(Error::Refused(format!(
             "{path} is outside your folders; read only inside them"
-        ))
+        )))
     }
 }
 
-fn write(input: &Value, cwd: &Path, session: Option<&str>, limits: &Limits) -> Result<(), String> {
+fn write(input: &Value, cwd: &Path, session: Option<&str>, limits: &Limits) -> Result<(), Error> {
     let path = input["file_path"]
         .as_str()
         .or(input["notebook_path"].as_str())
@@ -78,13 +79,13 @@ fn write(input: &Value, cwd: &Path, session: Option<&str>, limits: &Limits) -> R
     {
         Ok(())
     } else {
-        Err(format!(
+        Err(Error::Refused(format!(
             "{path} is outside your folders; write only inside them"
-        ))
+        )))
     }
 }
 
-fn server(tool: &str) -> Result<(), String> {
+fn server(tool: &str) -> Result<(), Error> {
     let name = tool.to_lowercase();
     let verb = name.rsplit("__").next().unwrap_or_default();
     let github = name.contains("github") && GITHUB_WRITES.iter().any(|word| verb.contains(word));

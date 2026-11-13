@@ -211,8 +211,11 @@ impl BuildWorld for Real {
         let items = self.ship.state("items");
         let _ = fs::create_dir_all(&items);
         let part = items.join(format!("{}-{}.item", self.folder(), slug_of(item)));
-        let _ = fs::remove_file(&part); // an earlier build's file must not mark this one's ship
         part.display().to_string()
+    }
+
+    fn drop_part(&mut self, item: &str) {
+        let _ = fs::remove_file(self.part_path(item));
     }
 
     fn set_aside(&mut self, base: &str) {

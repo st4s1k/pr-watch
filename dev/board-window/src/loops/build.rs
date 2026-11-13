@@ -61,6 +61,8 @@ pub trait BuildWorld: PassWorld {
     fn retry_alone(&mut self, title: &str, why: &str) -> bool;
     /// Where a build writes its item's whole new text (a part built)
     fn part_path(&mut self, item: &str) -> String;
+    /// The part file gone: an earlier build's text must not mark this one's ship (done once per item build, never at a review's fix)
+    fn drop_part(&mut self, item: &str);
     /// What the build left is stashed, the build folder back at `base`
     fn set_aside(&mut self, base: &str);
     /// What the build folder has uncommitted goes on a branch, said

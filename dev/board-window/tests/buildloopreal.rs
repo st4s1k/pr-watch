@@ -109,6 +109,8 @@ fn a_parts_old_file_is_taken_away_and_leftovers_go_on_a_branch() {
     assert!(part.ends_with("/state/items/bugs-a-part-item.item"), "{part}");
     fs::write(&part, "left by an earlier build\n").unwrap();
     assert_eq!(real.part_path("A part item."), part);
+    assert!(Path::new(&part).exists(), "a review's fix session keeps what the build wrote");
+    real.drop_part("A part item.");
     assert!(!Path::new(&part).exists(), "an earlier build's file must not mark this one's ship");
 
     real.dev_tree();

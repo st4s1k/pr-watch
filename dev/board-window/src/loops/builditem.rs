@@ -63,6 +63,10 @@ impl Build for OneItem<'_> {
 
     /// What an earlier session left uncommitted goes on a branch; the folder can always be made clean
     fn fresh(&mut self, first: bool) -> bool {
+        if self.w.lane() != "testfix" {
+            let item = self.pick.title.clone();
+            self.w.drop_part(&item); // once per build round: a review's fix session keeps what the build wrote
+        }
         if !first {
             self.w.keep();
         }

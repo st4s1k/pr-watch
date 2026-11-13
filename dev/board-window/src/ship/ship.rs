@@ -15,7 +15,7 @@ use super::covered::covered_check;
 use super::each::ship_each;
 use super::macwait::{hold_while, Hold};
 use super::park::park;
-use super::push::push_and_note;
+use super::push::{land, Broke};
 use super::syntax::syntax_check;
 use super::world::Real;
 use super::{mark, short, Lane, SessionEnd, ShipWorld};
@@ -226,7 +226,13 @@ fn ship_checked(w: &mut dyn ShipWorld, lane: &Lane, sha: &str, title: &str, seen
         hold_while(w, &mut Hold::default()); // a ticket session waits for the Mac: no check starts, a re-check too
         let wrong = match checked(w, lane, &sha) {
             Ok(Some(wrong)) => wrong,
-            Ok(None) => break,
+            Ok(None) => match landing(w, lane, &sha, title, seen) {
+                Ok(how) => return how,
+                Err(broke) => {
+                    sha = broke.sha; // main moved: the replayed commit fails cargo, a fix session on it, then the push again
+                    cargo_failing(&sha, &broke.bad, &broke.log)
+                }
+            },
             Err(stopped) => return stopped,
         };
         let tried = fixed.get(wrong.check).copied();
@@ -267,27 +273,35 @@ fn ship_checked(w: &mut dyn ShipWorld, lane: &Lane, sha: &str, title: &str, seen
         let why = format!("the fix session did not finish ({result}); log {}", wrong.log);
         return if park(w, &sha, &why, title) { Shipped::Parked } else { Shipped::Stopping };
     }
-    if mark::item_changed(w, &sha, title, seen) {
-        return Shipped::Held; // the branch stays; the item is neither shipped nor parked
+}
+
+/// The checked `sha` pushed, its item marked shipped. A replay over main that fails cargo is `Err`: it goes to a fix session
+fn landing(w: &mut dyn ShipWorld, lane: &Lane, sha: &str, title: &str, seen: Option<&str>) -> Result<Shipped, Broke> {
+    if mark::item_changed(w, sha, title, seen) {
+        return Ok(Shipped::Held); // the branch stays; the item is neither shipped nor parked
     }
-    let each = ship_each(w, &lane.env, &sha); // the tests runner's batch
+    let each = ship_each(w, &lane.env, sha); // the tests runner's batch
     if !each.sha.is_empty() {
         let bugs = if lane.env.is_empty() { w.bugs_queued() } else { 0 }; // the feature runner: no push, no release while a bug waits
         if bugs > 0 {
             w.say(&format!("  {} not pushed: {bugs} bugs queued", short(&each.sha)));
-            return Shipped::Held;
+            return Ok(Shipped::Held);
         }
-        let Some(landed) = push_and_note(w, &lane.env, &each.sha, Some(&lane.folder)) else { return Shipped::Unpushed };
+        let landed = match land(w, &lane.env, &each.sha, Some(&lane.folder)) {
+            Ok(landed) => landed,
+            Err(Some(broke)) => return Err(broke),
+            Err(None) => return Ok(Shipped::Unpushed),
+        };
         let own = if title.is_empty() { w.subject(&landed) } else { title.to_string() };
         let titles: Vec<String> = each.shipped.unwrap_or_else(|| vec![own]).into_iter().filter(|t| !t.is_empty()).collect();
         mark::mark_shipped(w, &lane.folder, &titles, &landed);
     }
     for p in &each.parks {
         if !park(w, &p.sha, &p.why, &p.title) {
-            return Shipped::Stopping;
+            return Ok(Shipped::Stopping);
         }
     }
-    if each.sha.is_empty() { Shipped::Parked } else { Shipped::Shipped }
+    Ok(if each.sha.is_empty() { Shipped::Parked } else { Shipped::Shipped })
 }
 
 /// `prw-dev run ship <sha> [answer file] [title]`: 0 shipped, 2 parked or a wrong call, 1 held back, not pushed or stopping.

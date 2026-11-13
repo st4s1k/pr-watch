@@ -229,6 +229,12 @@ pub fn run_cargo(root: &Path, log: &Path, cargo: &Path, around: &mut Around, on_
     run_steps(root, log, cargo, (&FREE, &LOCKED), around, on_flakes)
 }
 
+/// Just fmt and clippy (no lock, no tests) in the workspace `root`: the failing step, none when both pass; [CARGO_MISSING] when
+/// cargo is not installed. The check of a commit replayed over main (push.rs)
+pub fn run_free(root: &Path, log: &Path, cargo: &Path) -> Vec<String> {
+    run_steps(root, log, cargo, (&FREE, &[]), &mut |run: &mut Run| run(), &mut |_| {})
+}
+
 /// The guard's one test alone, under the lock, in the workspace `root`: what [run_cargo] gives, for a commit of devboard source
 pub fn run_guard(root: &Path, log: &Path, cargo: &Path, around: &mut Around, on_flakes: &mut dyn FnMut(&[String])) -> Vec<String> {
     run_steps(root, log, cargo, (&[], &GUARD), around, on_flakes)

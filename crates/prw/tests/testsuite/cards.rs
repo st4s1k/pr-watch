@@ -1,0 +1,2146 @@
+mod cards_calls {
+    //! My PRs cards, part 4: what waits for your call, the debates of the findings, the changes handed to the fix session
+    //! and whether a check starts the private review by itself (dev/specs/rust-parity.md). `prw` runs as a program with the
+    //! fake gh.
+    use crate::common;
+    use crate::common::fixworld::{at, mine_github_with, my_card, thread, told, told_on, B};
+
+    use common::gitworld::kept;
+    use serde_json::Value;
+
+    fn finding_to(w: &common::World, id: &str, event: &str) {
+        let job = kept(&w.s, "orders#167")["job"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        let by = if event == "fixed" {
+            format!("session:{job}")
+        } else {
+            "you".into()
+        };
+        let call = [
+            "state",
+            "item",
+            "orders#167",
+            id,
+            event,
+            "--by",
+            &by,
+            "--job",
+            &job,
+        ];
+        assert_eq!(at(w, B, &call).code, 0);
+    }
+
+    fn settle_of(card: &Value, id: &str) -> (String, String) {
+        let line = &card["settle"]["findings"][id];
+        (
+            line["kind"].as_str().unwrap_or_default().into(),
+            line["text"].as_str().unwrap_or_default().into(),
+        )
+    }
+
+    #[test]
+    fn each_finding_has_the_line_of_where_its_debate_stands() {
+        let kinds = [
+            ("debate", ("debating", "debating")),
+            ("agree", ("agreed", "your session builds it")),
+            ("your_call", ("call", "your call · no agreement")),
+            ("not_relevant", ("settled", "agreed: not a problem")),
+            (
+                "leave",
+                ("left", "left as is: what stays open was not said"),
+            ),
+        ];
+        for (event, (kind, text)) in kinds {
+            let w = told();
+            finding_to(&w, "f1", event);
+            let card = my_card(&w, B);
+            assert_eq!(
+                settle_of(&card, "f1"),
+                (kind.into(), text.into()),
+                "{event}: {}",
+                card["settle"]
+            );
+        }
+    }
+
+    #[test]
+    fn all_agreed_is_the_top_line_once_every_finding_is_fixed_and_nothing_else_is_open() {
+        let w = told_on(|w| mine_github_with(w, vec![thread("PRRT_me", "me", "rename it")]));
+        finding_to(&w, "f1", "agree");
+        finding_to(&w, "f1", "fixed");
+        let card = my_card(&w, B);
+        assert_eq!(
+            card["settle"]["top"], "all agreed · ready to push",
+            "{}",
+            card["settle"]
+        );
+        assert_eq!(
+            settle_of(&card, "f1").1,
+            "fixed, checked by the review",
+            "{}",
+            card["settle"]
+        );
+        assert_eq!(
+            at(&w, B, &["change", "orders", "167", "use the new name"]).code,
+            0
+        );
+        assert_eq!(
+            my_card(&w, B)["settle"]["top"],
+            "",
+            "a handed change is open"
+        );
+    }
+
+    #[test]
+    fn a_teammates_comment_your_session_left_to_you_is_a_call_with_its_label() {
+        let w = told();
+        let said = [
+            "your-call",
+            "orders",
+            "167",
+            "t-1",
+            "it is a matter of taste",
+        ];
+        assert_eq!(at(&w, B, &said).code, 0);
+        let calls = my_card(&w, B)["calls"].clone();
+        assert_eq!(calls.as_array().map(Vec::len), Some(1), "{calls}");
+        assert_eq!(calls[0]["id"], "c1", "{calls}");
+        assert_eq!(
+            calls[0]["text"], "c1 from ann: it is a matter of taste",
+            "{calls}"
+        );
+        assert!(
+            calls[0]["key"]
+                .as_str()
+                .unwrap_or("")
+                .starts_with("comment:t-1:"),
+            "{calls}"
+        );
+    }
+
+    #[test]
+    fn a_handed_change_has_its_id_its_words_and_no_done_yet() {
+        let w = told();
+        assert_eq!(
+            at(&w, B, &["change", "orders", "167", "use the new name"]).code,
+            0
+        );
+        let handed = my_card(&w, B)["handed"][0].clone();
+        assert_eq!(handed["id"], "h1", "{handed}");
+        assert_eq!(handed["what"], "use the new name", "{handed}");
+        assert!(
+            handed["done"].is_null() && handed["closed"].is_null(),
+            "{handed}"
+        );
+        assert!(handed["at"].is_string(), "{handed}");
+    }
+
+    #[test]
+    fn a_card_in_fixing_has_no_review_to_start_by_itself() {
+        let card = my_card(&told(), B);
+        assert_eq!(card["state"], "fixing", "{card}");
+        assert!(
+            card["queued"].is_null() && card["background"].is_null(),
+            "{card}"
+        );
+        assert_eq!(card["startsByItself"], false, "{card}");
+    }
+
+    #[test]
+    fn an_open_comment_of_a_teammate_keeps_it_from_being_all_agreed() {
+        let w = told();
+        finding_to(&w, "f1", "agree");
+        finding_to(&w, "f1", "fixed");
+        assert_eq!(my_card(&w, B)["settle"]["top"], "");
+    }
+
+    #[test]
+    fn a_handed_change_left_as_is_says_left_as_is_and_not_done() {
+        let w = told();
+        assert_eq!(
+            at(&w, B, &["change", "orders", "167", "use the new name"]).code,
+            0
+        );
+        let left = at(
+            &w,
+            B,
+            &[
+                "settled",
+                "orders",
+                "167",
+                "h1",
+                "no-change",
+                "the name stays",
+            ],
+        );
+        assert_eq!(left.code, 0, "{}", left.err);
+        let handed = my_card(&w, B)["handed"][0].clone();
+        assert_eq!(handed["closed"], "left as is", "{handed}");
+        assert!(handed["done"].is_null(), "{handed}");
+    }
+}
+
+mod cards_ci_dot {
+    //! A PR's check dot says what the old app said: `none` for a PR with no checks (no dot), else `green`, `red` or
+    //! `running`, the words the page reads (ui/minesay). `prw` runs as a program with the fake gh.
+    use crate::common;
+
+    use common::ghworld::{node, open_prs};
+    use common::server::Server;
+    use common::ticketworld::T0;
+    use common::PRW;
+    use serde_json::{json, Value};
+    use testkit::Sandbox;
+
+    const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
+    "auto_review": {"on": false}}"#;
+
+    fn run(name: &str, status: &str, conclusion: &str, required: bool) -> Value {
+        json!({"__typename": "CheckRun", "name": name, "status": status, "conclusion": conclusion,
+        "startedAt": "2026-11-02T08:30:00Z", "isRequired": required})
+    }
+
+    fn pr(number: u32, contexts: Value) -> (u32, Value) {
+        let rollup = json!({"totalCount": 1, "nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": contexts}}}}]});
+        (
+            number,
+            node(number, "me", "T", json!({ "commits": rollup })),
+        )
+    }
+
+    #[test]
+    fn a_pr_with_no_checks_has_no_dot_and_the_others_keep_green_red_and_running() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        let stale = run("Stale main", "COMPLETED", "SUCCESS", true);
+        open_prs(
+            &s,
+            &[
+                pr(401, json!([])),
+                pr(402, json!([stale])),
+                pr(403, json!([run("test", "COMPLETED", "SUCCESS", true)])),
+                pr(404, json!([run("test", "COMPLETED", "FAILURE", true)])),
+                pr(405, json!([run("test", "IN_PROGRESS", "", true)])),
+                pr(406, json!([run("lint", "COMPLETED", "SUCCESS", false)])),
+            ],
+        );
+        let checked = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
+        assert_eq!(checked.code, 0, "{}", checked.err);
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        let ci = |number: u64| {
+            let card = status["myPrs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|c| c["number"] == number);
+            card.unwrap_or_else(|| panic!("no card {number}"))["ci"]["state"].clone()
+        };
+        let said: Vec<Value> = (401..=406).map(ci).collect();
+        assert_eq!(
+            said,
+            [
+                json!("none"),
+                json!("none"),
+                json!("green"),
+                json!("red"),
+                json!("running"),
+                json!("green")
+            ]
+        );
+    }
+
+    /// GitHub's status of that name, red, as a repo's workflow posts it (and required by the branch rule).
+    fn red_stale_main(name: &str) -> Value {
+        json!({"__typename": "StatusContext", "context": name, "state": "FAILURE",
+        "description": "main moved, update this branch", "createdAt": "2026-11-02T08:00:00Z", "isRequired": true})
+    }
+
+    #[test]
+    fn a_required_red_stale_main_is_its_own_pill_and_never_a_failed_check() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        let test = run("test", "COMPLETED", "FAILURE", true);
+        open_prs(
+            &s,
+            &[
+                pr(407, json!([red_stale_main("Stale main")])),
+                pr(408, json!([red_stale_main("STALE main"), test])),
+            ],
+        );
+        let checked = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
+        assert_eq!(checked.code, 0, "{}", checked.err);
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        let card = |number: u64| {
+            let found = status["myPrs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|c| c["number"] == number);
+            found.unwrap_or_else(|| panic!("no card {number}")).clone()
+        };
+        let (alone, with_test) = (card(407), card(408));
+        assert_eq!(alone["staleMain"]["state"], "red");
+        assert_eq!(alone["ci"]["failing"], json!([]));
+        assert_ne!(alone["ci"]["state"], "red");
+        // a real failing check next to it is still counted, and only it
+        assert_eq!(with_test["staleMain"]["state"], "red");
+        let names: Vec<&Value> = with_test["ci"]["failing"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| &row["name"])
+            .collect();
+        assert_eq!(names, [&json!("test")]);
+        assert_eq!(with_test["ci"]["state"], "red");
+    }
+}
+
+mod cards_comment_words {
+    //! A teammate's comment on a PR of yours reaches the page with its text, so the row shows its first line; a comment
+    //! that is only a suggestion block or code still has one. The card's heading follows its items: it says "Ready to
+    //! merge" only when none is left. `prw` runs as a program with the fake gh.
+    use crate::common;
+
+    use common::ghworld::{node, open_prs};
+    use common::gitworld::TITLE;
+    use common::server::Server;
+    use common::World;
+    use serde_json::{json, Value};
+
+    const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
+    "auto_review": {"on": false}}"#;
+
+    fn thread(id: &str, body: &str) -> Value {
+        let say = json!({"author": {"login": "lena", "name": "lena"}, "body": body,
+        "url": "https://github.com/acme/orders/pull/167#r1", "createdAt": "2026-11-02T09:00:00Z"});
+        json!({"id": id, "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 387,
+        "comments": {"nodes": [say.clone()]}, "last": {"nodes": [say]}})
+    }
+
+    fn card(bodies: &[&str]) -> Value {
+        card_with(bodies, json!({}))
+    }
+
+    /// The card of #167 with a thread for each of `bodies` and the node's `extra` fields.
+    fn card_with(bodies: &[&str], extra: Value) -> Value {
+        let w = World::new(CONFIG);
+        let threads: Vec<Value> = bodies
+            .iter()
+            .enumerate()
+            .map(|(n, body)| thread(&format!("t-{n}"), body))
+            .collect();
+        let mut fields = json!({"headRefOid": "h167", "reviewThreads": {"nodes": threads}});
+        for (name, value) in extra.as_object().expect("extra") {
+            fields[name] = value.clone();
+        }
+        open_prs(&w.s, &[(167, node(167, "me", TITLE, fields))]);
+        let run = w.run(&[], "", &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let server = Server::start(&w.s, &[]);
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        status["myPrs"][0].clone()
+    }
+
+    #[test]
+    fn a_comment_reaches_the_page_with_its_text_and_a_suggestion_or_code_has_a_first_line() {
+        let shown = card(&[
+            "Rename it.\nIt lies.",
+            "```suggestion\nlet x = 1;\n```",
+            "```rust\n  let y = 2;\n```",
+            "Use this:\n```suggestion\nlet z = 3;\n```",
+        ]);
+        let threads = shown["fromReviewers"]["threads"].as_array().unwrap();
+        let first = |n: usize| {
+            threads[n]["comments"][0]["text"]
+                .as_str()
+                .unwrap_or("none")
+                .to_string()
+        };
+        let words = |n: usize| threads[n]["words"].as_str().unwrap_or("none").to_string();
+        assert_eq!(
+            first(0),
+            "Rename it.\nIt lies.",
+            "the page reads `text`: {threads:?}"
+        );
+        assert_eq!(words(0), "Rename it.");
+        assert_eq!(words(1), "Suggested change: let x = 1;");
+        assert_eq!(words(2), "let y = 2;");
+        assert_eq!(words(3), "Use this:");
+    }
+
+    #[test]
+    fn the_heading_says_not_ready_while_an_item_is_amber_or_running() {
+        // no private review of this head, and no approval: two items
+        let shown = card(&[]);
+        let items: Vec<&str> = shown["ready"]["line"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|one| one["kind"].as_str().unwrap())
+            .collect();
+        assert_eq!(items, ["unreviewed", "approval"]);
+        assert_eq!(shown["ready"]["line"]["state"], "not");
+        assert_eq!(shown["ready"]["line"]["left"], 2);
+    }
+
+    fn line(card: &Value) -> (String, u64) {
+        let line = &card["ready"]["line"];
+        (
+            line["state"].as_str().unwrap().into(),
+            line["left"].as_u64().unwrap(),
+        )
+    }
+
+    fn review(by: &str, state: &str) -> Value {
+        json!({"author": {"login": by}, "state": state, "commit": {"oid": "h167"},
+        "url": "https://github.com/acme/orders/pull/167#pullrequestreview-1"})
+    }
+
+    fn failing(name: &str) -> Value {
+        json!({"__typename": "CheckRun", "name": name, "status": "COMPLETED", "conclusion": "FAILURE",
+        "completedAt": "2026-11-02T08:00:00Z", "isRequired": true})
+    }
+
+    #[test]
+    fn the_line_counts_each_open_comment_and_each_failing_check_and_says_not_ready() {
+        // four open comments, no private review of this head, no approval: 1 + 4 + 1
+        let shown = card(&["a", "b", "c", "d"]);
+        assert_eq!(line(&shown), ("not".to_string(), 6));
+        // reviewed by you, two required checks failing, no approval: 2 + 1
+        let mine = review("me", "COMMENTED");
+        let rollup = json!({"totalCount": 2, "nodes": [{"commit": {"statusCheckRollup": {"contexts":
+        {"nodes": [failing("build"), failing("lint")]}}}}]});
+        let shown = card_with(
+            &[],
+            json!({"reviews": {"nodes": [mine]}, "commits": rollup}),
+        );
+        assert_eq!(line(&shown), ("not".to_string(), 3));
+    }
+
+    #[test]
+    fn only_a_teammates_approval_left_says_review_and_nothing_left_says_ready() {
+        let mine = review("me", "COMMENTED");
+        let shown = card_with(&[], json!({"reviews": {"nodes": [mine.clone()]}}));
+        assert_eq!(line(&shown), ("review".to_string(), 1), "{shown:#}");
+        let approved = review("lena", "APPROVED");
+        let shown = card_with(&[], json!({"reviews": {"nodes": [mine, approved]}}));
+        assert_eq!(line(&shown), ("ready".to_string(), 0), "{shown:#}");
+    }
+}
+
+mod cards_mine_state {
+    //! A My PRs card's state is worked out by `prw` (crates/features/cards/src/minestate.rs), and the page only reads it:
+    //! index.html's mineState is a reader, and mineready.js, teamcomments.js, ci.js, owner.js, cirunning.js, waitmark.js,
+    //! findings.js, rebase.js and queuerow.js lost their part of working it out. tourmenubar.js and tourchapters.js give
+    //! their made-up PR its state. Each test but the last reads one entry of `myPrs`; the last asks a running `prw serve`.
+    use crate::common;
+
+    use common::fixworld::{at, my_card, told, LATE, STUCK};
+    use common::ghworld::{node, open_prs};
+    use common::server::Server;
+    use common::shape::reads;
+    use common::ticketworld::T0;
+    use common::PRW;
+    use prw_cards::minestate::MineState;
+    use prw_core::clock;
+    use serde_json::{json, Value};
+    use testkit::Sandbox;
+
+    const NOW: &str = "2026-11-02T10:00:00Z";
+    const REVIEWED: &str = "2026-11-02T09:22:00Z";
+
+    /// The state of one entry at `NOW`, in a zone with no offset, in a status that says nothing else.
+    fn state(pr: Value) -> Value {
+        state_in(pr, &json!({}))
+    }
+
+    /// The state of one entry at `NOW` in the status `answer`.
+    fn state_in(pr: Value, answer: &Value) -> Value {
+        std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+        MineState::of(&pr, answer, clock::parse(NOW).unwrap()).json()
+    }
+
+    /// An entry of `myPrs`: #12 with `more` over it.
+    fn card(more: Value) -> Value {
+        let mut pr = json!({"repo": "orders", "number": 12});
+        for (key, value) in more.as_object().unwrap() {
+            pr[key] = value.clone();
+        }
+        pr
+    }
+
+    /// #12 with a review of its head that found `findings`, and `more`.
+    fn reviewed(findings: Value, more: Value) -> Value {
+        let mut pr = card(more);
+        pr["current"] = json!(true);
+        pr["review"] = json!({"findings": findings, "reviewedAt": REVIEWED});
+        pr
+    }
+
+    fn two_open() -> Value {
+        json!([{"id": "f1", "severity": "critical"}, {"id": "f2"}, {"id": "f3", "mark": "done"}])
+    }
+
+    #[test]
+    fn a_running_review_is_blue_and_a_paused_one_amber() {
+        let running = |more: Value| {
+            let mut pr = card(
+                json!({"background": {"phase": "reviewing", "startedAt": "2026-11-02T09:41:00Z"}}),
+            );
+            for (key, value) in more.as_object().unwrap() {
+                pr[key] = value.clone();
+            }
+            pr
+        };
+        let s = state(running(json!({})));
+        assert_eq!(
+            (&s["kind"], &s["word"], &s["icon"], &s["colour"], &s["rank"]),
+            (
+                &json!("reviewing"),
+                &json!("Reviewing"),
+                &json!("spinner"),
+                &json!("blue"),
+                &json!(2)
+            )
+        );
+        assert_eq!(s["when"], "#12 · since 09:41");
+        assert_eq!(s["needs"], false);
+        let mut asking = running(json!({}));
+        asking["background"]["asking"] = json!(true);
+        assert_eq!(state(asking)["needs"], true, "it asks you");
+        let behind = state(running(json!({"behindMain": {"branch": "main"}})));
+        assert_eq!(behind["needs"], true, "behind its base");
+
+        let paused = |background: Value| state(card(json!({"background": background})));
+        let s = paused(json!({"phase": "reviewing", "paused": "2026-11-02T09:50:00Z"}));
+        assert_eq!(
+            (&s["kind"], &s["word"], &s["icon"], &s["colour"], &s["rank"]),
+            (
+                &json!("reviewing"),
+                &json!("Paused · goes on next"),
+                &json!("pause"),
+                &json!("amber"),
+                &json!(2)
+            )
+        );
+        assert_eq!(
+            s["when"],
+            "#12 · paused at 09:50 · goes on next, in its own session"
+        );
+        let s = paused(
+            json!({"phase": "reviewing", "paused": "2026-11-02T09:50:00Z", "resume": true,
+        "asking": true}),
+        );
+        assert_eq!(s["word"], "Paused · goes on first");
+        assert_eq!(s["needs"], false, "a paused review needs nobody");
+        let s = paused(json!({"phase": "reviewing", "pausing": true}));
+        assert_eq!(s["word"], "Pausing after its step");
+        assert_eq!(s["icon"], "pause");
+        assert_eq!(s["when"], "#12 · pausing once its start or end step ends");
+    }
+
+    #[test]
+    fn a_queued_pr_is_grey_and_needs_you_only_when_behind() {
+        let s = state(card(json!({"queued": {"place": 2}})));
+        assert_eq!(
+            (&s["kind"], &s["word"], &s["colour"], &s["rank"], &s["icon"]),
+            (
+                &json!("queued"),
+                &json!("Queued"),
+                &json!("grey"),
+                &json!(3),
+                &Value::Null
+            )
+        );
+        assert_eq!(s["when"], "#12 · 2nd");
+        assert_eq!(s["needs"], false);
+        let behind = state(card(
+            json!({"queued": {"place": 2}, "behindMain": {"branch": "main"}}),
+        ));
+        assert_eq!(behind["needs"], true);
+        let moved = state(card(
+            json!({"queued": {"place": 2}, "behindMain": {"pr": 71, "branch": "feature/x"}}),
+        ));
+        assert_eq!(moved["needs"], false, "a moved base is not urgent");
+    }
+
+    #[test]
+    fn a_queued_pr_says_where_it_waits() {
+        let when = |queued: Value, answer: Value| {
+            state_in(card(json!({"queued": queued})), &answer)["when"].clone()
+        };
+        let busy = json!({"background": {"runs": {"mine": ["orders#9"]}}});
+        assert_eq!(when(json!({"place": 2}), busy.clone()), "#12 · 2nd");
+        assert_eq!(when(json!({"place": 1}), busy), "#12 · starts next");
+        let two = json!({"background": {"atOnce": {"mine": 2}, "runs": {"mine": ["orders#9", "orders#8"]}}});
+        assert_eq!(
+            when(json!({"place": 3}), two),
+            "#12 · 3rd · 2 workers, both busy"
+        );
+        let three = json!({"background": {"atOnce": {"mine": 3}, "runs": {"mine": ["orders#9"]}}});
+        assert_eq!(
+            when(json!({"place": 2}), three.clone()),
+            "#12 · starts next",
+            "two workers are free"
+        );
+        assert_eq!(
+            when(json!({"place": 11}), three),
+            "#12 · 11th · 3 workers, 1 busy"
+        );
+
+        let hours = json!({"autoReview": {"hours": {"from": "09:00"}}});
+        assert_eq!(
+            when(json!({"place": 2, "why": "hours"}), hours),
+            "#12 · starts at 09:00"
+        );
+        assert_eq!(
+            when(json!({"why": "hours"}), json!({})),
+            "#12 · starts at the start of the hours"
+        );
+        assert_eq!(
+            when(
+                json!({"place": 1, "planUntil": "2026-11-02T11:30:00Z"}),
+                json!({})
+            ),
+            "#12 · waits: your plan's limit · goes on about 11:30"
+        );
+        let week = json!({"usageWait": {"limit": "week budget", "until": "2026-11-03T23:30:00Z"}});
+        assert_eq!(
+            when(week, json!({})),
+            "#12 · Waits: week budget · tomorrow 23:30"
+        );
+        assert_eq!(
+            when(json!({"place": 1, "folderBusy": "orders#7"}), json!({})),
+            "#12 · after orders #7 (one at a time in its own folder)"
+        );
+        let blocked = json!({"session": "fix-x-1", "state": "waits_for_answer", "at": "2026-11-02T09:03:00Z"});
+        assert_eq!(
+            when(json!({"place": 1, "blockedBy": blocked}), json!({})),
+            "#12 · Review waits for fix-x-1 to close (waits for your answer, last heard 09:03)"
+        );
+        assert_eq!(
+            when(json!({"place": 1, "front": true}), json!({})),
+            "#12 · starts next · you sent it to the front"
+        );
+
+        let pushing = |more: Value| {
+            let mut queued = json!({"pushes": true, "quietUntil": "2026-11-02T10:07:00Z"});
+            for (key, value) in more.as_object().unwrap() {
+                queued[key] = value.clone();
+            }
+            queued
+        };
+        assert_eq!(
+            when(pushing(json!({})), json!({})),
+            "#12 · waits until you stop pushing · starts 10:07"
+        );
+        assert_eq!(
+            when(pushing(json!({})), json!({"watcher": {"interval": 0}})),
+            "#12 · waits until you stop pushing · starts at a Check now from 10:07"
+        );
+        assert_eq!(
+            when(
+                pushing(json!({"quietUntil": "2026-11-02T09:59:00Z"})),
+                json!({})
+            ),
+            "#12 · starts next",
+            "the wait is over"
+        );
+        assert_eq!(
+            when(pushing(json!({})), json!({"watcher": {"afterHours": true}})),
+            "#12 · starts at the start of the hours"
+        );
+        assert_eq!(
+            when(
+                pushing(json!({"planUntil": "2026-11-02T11:30:00Z"})),
+                json!({})
+            ),
+            "#12 · waits: your plan's limit · goes on about 11:30",
+            "a limit holds every start"
+        );
+
+        let running = card(json!({"queued": {"place": 2},
+        "background": {"phase": "reviewing", "startedAt": "2026-11-02T09:41:00Z"}}));
+        assert_eq!(
+            state(running)["when"],
+            "#12 · since 09:41",
+            "a review that runs is not in line"
+        );
+        let mark = json!({"who": "Lena", "what": "an answer"});
+        let held = state(card(
+            json!({"queued": {"place": 2}, "wait": {"mark": mark}}),
+        ));
+        assert_eq!(
+            (&held["word"], &held["when"]),
+            (&json!("Waits for Lena"), &json!("#12 · 2nd")),
+            "under a wait mark too"
+        );
+    }
+
+    #[test]
+    fn open_findings_are_amber_and_count_the_critical() {
+        let s = state(reviewed(two_open(), json!({})));
+        assert_eq!(
+            (
+                &s["kind"],
+                &s["word"],
+                &s["colour"],
+                &s["rank"],
+                &s["needs"]
+            ),
+            (
+                &json!("findings"),
+                &json!("2 findings · 1 critical"),
+                &json!("amber"),
+                &json!(0),
+                &json!(true)
+            )
+        );
+        assert_eq!(s["when"], "#12 · 09:22");
+        let one = state(reviewed(json!([{"id": "f1"}]), json!({})));
+        assert_eq!(one["word"], "1 finding");
+        let debated = state(reviewed(
+            two_open(),
+            json!({"settle": {"top": "1 agreed · 1 your call"}}),
+        ));
+        assert_eq!(debated["word"], "1 agreed · 1 your call");
+        let local = state(reviewed(
+            json!([{"id": "f1", "mark": "fixed locally"}]),
+            json!({}),
+        ));
+        assert_eq!(
+            (&local["kind"], &local["word"]),
+            (&json!("findings"), &json!("all agreed · ready to push"))
+        );
+        let mut old = reviewed(two_open(), json!({}));
+        old["current"] = json!(false);
+        assert_eq!(
+            state(old)["kind"],
+            "unreviewed",
+            "findings of an older head"
+        );
+    }
+
+    #[test]
+    fn a_pr_behind_its_base_is_red_and_a_moved_base_grey() {
+        let s = state(card(json!({"behindMain": {"conflicts": true}})));
+        assert_eq!(
+            (
+                &s["kind"],
+                &s["word"],
+                &s["colour"],
+                &s["rank"],
+                &s["needs"]
+            ),
+            (
+                &json!("behind"),
+                &json!("Conflicts"),
+                &json!("red"),
+                &json!(1),
+                &json!(true)
+            )
+        );
+        assert_eq!(s["when"], "#12");
+        let s = state(reviewed(json!([]), json!({"behindMain": {}})));
+        assert_eq!(
+            (&s["word"], &s["title"], &s["when"]),
+            (&json!("Behind main"), &json!(""), &json!("#12 · 09:22"))
+        );
+        let long = "feature/a-very-long-branch-name-here";
+        let s = state(card(json!({"behindMain": {"branch": long}})));
+        assert_eq!(
+            s["word"], "Behind feature/a-very-long-bra…",
+            "cut at 24 characters"
+        );
+        assert_eq!(s["title"], format!("Behind {long}"));
+        let exact = "feature/just-24-chars-ab";
+        let s = state(card(json!({"behindMain": {"branch": exact}})));
+        assert_eq!(s["word"], format!("Behind {exact}"));
+
+        let moved = json!({"pr": 71, "branch": "feature/x"});
+        let s = state(card(json!({"behindMain": moved})));
+        assert_eq!(
+            (
+                &s["kind"],
+                &s["word"],
+                &s["colour"],
+                &s["rank"],
+                &s["needs"]
+            ),
+            (
+                &json!("basemoved"),
+                &json!("Base moved"),
+                &json!("grey"),
+                &json!(3),
+                &json!(false)
+            )
+        );
+        let skipped = state(card(
+            json!({"behindMain": moved, "rebase": {"state": "skipped"}}),
+        ));
+        assert_eq!(
+            skipped["word"], "Behind feature/x",
+            "a skipped rebase is yours"
+        );
+        let clash = state(card(
+            json!({"behindMain": {"pr": 71, "branch": "feature/x", "conflicts": true}}),
+        ));
+        assert_eq!(clash["word"], "Conflicts");
+    }
+
+    #[test]
+    fn a_head_not_reviewed_says_so_or_starts_by_itself() {
+        let s = state(card(json!({})));
+        assert_eq!(
+            (
+                &s["kind"],
+                &s["word"],
+                &s["colour"],
+                &s["rank"],
+                &s["needs"]
+            ),
+            (
+                &json!("unreviewed"),
+                &json!("Not reviewed yet"),
+                &json!("grey"),
+                &json!(4),
+                &json!(false)
+            )
+        );
+        assert_eq!(s["when"], "#12");
+        let s = state(card(json!({"startsByItself": true})));
+        assert_eq!(
+            (&s["kind"], &s["word"], &s["colour"], &s["rank"], &s["when"]),
+            (
+                &json!("queued"),
+                &json!("Starts by itself"),
+                &json!("grey"),
+                &json!(3),
+                &json!("#12")
+            )
+        );
+    }
+
+    #[test]
+    fn a_clean_review_says_nothing_open_or_nothing_found() {
+        let s = state(reviewed(json!([]), json!({})));
+        assert_eq!(
+            (
+                &s["kind"],
+                &s["word"],
+                &s["colour"],
+                &s["rank"],
+                &s["needs"]
+            ),
+            (
+                &json!("clean"),
+                &json!("Nothing found"),
+                &json!("green"),
+                &json!(5),
+                &json!(false)
+            )
+        );
+        assert_eq!(s["when"], "#12 · 09:22");
+        let settled = state(reviewed(json!([{"id": "f1", "mark": "done"}]), json!({})));
+        assert_eq!(
+            (&settled["kind"], &settled["word"]),
+            (&json!("clean"), &json!("Nothing open"))
+        );
+    }
+
+    #[test]
+    fn a_clean_card_with_a_gap_says_not_ready() {
+        let gap =
+            |missing: Value| state(reviewed(json!([]), json!({"ready": {"missing": missing}})));
+        for point in 1..=3 {
+            let s = gap(json!([{"point": point, "owner": "you"}]));
+            assert_eq!(
+                (&s["word"], &s["colour"], &s["rank"], &s["needs"]),
+                (
+                    &json!("Not ready"),
+                    &json!("amber"),
+                    &json!(0),
+                    &json!(true)
+                ),
+                "point {point}"
+            );
+            assert_eq!(s["kind"], "clean");
+        }
+        for point in [4, 5, 6, 7] {
+            let s = gap(json!([{"point": point, "owner": "you"}]));
+            assert_eq!(
+                (&s["word"], &s["colour"]),
+                (&json!("Nothing found"), &json!("green")),
+                "point {point}"
+            );
+        }
+        let theirs = gap(json!([{"point": 2, "owner": "API-12"}]));
+        assert_eq!(
+            (&theirs["word"], &theirs["needs"]),
+            (&json!("Not ready"), &json!(false)),
+            "a session owns the gap"
+        );
+        let both = gap(json!([{"point": 2, "owner": "API-12"}, {"point": 6, "owner": "you"}]));
+        assert_eq!(both["needs"], true, "another point is yours");
+        let open = state(reviewed(
+            two_open(),
+            json!({"ready": {"missing": [{"point": 1, "owner": "you"}]}}),
+        ));
+        assert_eq!(open["word"], "2 findings · 1 critical", "only a clean card");
+    }
+
+    #[test]
+    fn a_change_request_and_open_comments_turn_it_amber() {
+        let threads = json!([{"id": "t1"}, {"id": "t2", "resolved": true}, {"id": "t3", "mark": "done"},
+        {"id": "t4", "answered": true}, {"id": "t5", "noted": true}]);
+        let asked = json!({"changesRequested": ["lena", "omar"], "threads": threads});
+        let s = state(reviewed(json!([]), json!({"fromReviewers": asked})));
+        assert_eq!(
+            (
+                &s["kind"],
+                &s["word"],
+                &s["colour"],
+                &s["rank"],
+                &s["needs"]
+            ),
+            (
+                &json!("findings"),
+                &json!("Changes requested by lena, omar"),
+                &json!("amber"),
+                &json!(0),
+                &json!(true)
+            )
+        );
+        let said = json!({"threads": threads});
+        let s = state(reviewed(json!([]), json!({"fromReviewers": said})));
+        assert_eq!(
+            (&s["kind"], &s["word"], &s["colour"]),
+            (&json!("findings"), &json!("1 finding"), &json!("amber")),
+            "only the open comment counts"
+        );
+        let s = state(reviewed(two_open(), json!({"fromReviewers": said})));
+        assert_eq!(
+            s["word"], "3 findings · 1 critical",
+            "with the review's own"
+        );
+        let s = state(reviewed(
+            two_open(),
+            json!({"fromReviewers": said, "settle": {"top": "1 agreed · 1 your call"}}),
+        ));
+        assert_eq!(
+            s["word"], "1 agreed · 1 your call · 1 from reviewers",
+            "a debate's word stays"
+        );
+        let queued = state(card(
+            json!({"queued": {"place": 1}, "fromReviewers": asked}),
+        ));
+        assert_eq!(
+            (&queued["kind"], &queued["word"], &queued["colour"]),
+            (&json!("queued"), &json!("Queued"), &json!("grey")),
+            "a queued card keeps its own"
+        );
+        let running = state(card(
+            json!({"background": {"phase": "reviewing"}, "fromReviewers": asked}),
+        ));
+        assert_eq!(
+            (&running["kind"], &running["word"], &running["colour"]),
+            (&json!("reviewing"), &json!("Reviewing"), &json!("blue")),
+            "a running review keeps its own"
+        );
+        let quiet = json!({"threads": [{"id": "t2", "resolved": true}]});
+        let s = state(reviewed(json!([]), json!({"fromReviewers": quiet})));
+        assert_eq!(s["word"], "Nothing found");
+    }
+
+    #[test]
+    fn a_failing_required_check_turns_it_red() {
+        let failing = json!({"failing": [{"name": "lint", "required": false}, {"name": "test", "required": true}]});
+        let s = state(reviewed(json!([]), json!({"ci": failing})));
+        assert_eq!(
+            (&s["word"], &s["colour"], &s["rank"], &s["needs"]),
+            (
+                &json!("Nothing found"),
+                &json!("red"),
+                &json!(1),
+                &json!(true)
+            )
+        );
+        assert_eq!(s["panel"], "test failed");
+        let s = state(reviewed(two_open(), json!({"ci": failing})));
+        assert_eq!(
+            (&s["colour"], &s["rank"], &s["panel"]),
+            (&json!("red"), &json!(0), &json!("")),
+            "a card that needs you keeps its own panel word"
+        );
+        let optional = json!({"failing": [{"name": "lint", "required": false}]});
+        let s = state(reviewed(json!([]), json!({"ci": optional})));
+        assert_eq!(
+            (
+                &s["word"],
+                &s["colour"],
+                &s["rank"],
+                &s["needs"],
+                &s["panel"]
+            ),
+            (
+                &json!("Nothing found"),
+                &json!("green"),
+                &json!(5),
+                &json!(false),
+                &json!("")
+            ),
+            "an optional check changes nothing"
+        );
+        let running = state(card(
+            json!({"background": {"phase": "reviewing"}, "ci": failing}),
+        ));
+        assert_eq!(
+            (&running["colour"], &running["needs"], &running["panel"]),
+            (&json!("red"), &json!(true), &json!("")),
+            "a running review keeps the panel's word"
+        );
+    }
+
+    #[test]
+    fn a_stuck_item_turns_it_red_with_its_minutes() {
+        let owners = json!({"owners": {
+        "f1": {"kind": "stuck", "who": "API-12", "since": "2026-11-02T09:38:00Z"},
+        "f2": {"kind": "review stuck", "since": "2026-11-02T09:55:00Z"},
+        "f3": {"kind": "on it", "since": "2026-11-02T08:00:00Z"}}});
+        let s = state(reviewed(two_open(), json!({"thread": owners})));
+        assert_eq!(
+            (&s["word"], &s["colour"], &s["rank"], &s["needs"]),
+            (
+                &json!("2 findings · stuck 22 min"),
+                &json!("red"),
+                &json!(0),
+                &json!(true)
+            )
+        );
+        let s = state(reviewed(json!([]), json!({"thread": owners})));
+        assert_eq!(
+            (&s["word"], &s["colour"], &s["rank"], &s["needs"]),
+            (
+                &json!("Stuck 22 min"),
+                &json!("red"),
+                &json!(1),
+                &json!(true)
+            )
+        );
+        let s = state(card(json!({"thread": owners})));
+        assert_eq!(
+            (&s["word"], &s["colour"]),
+            (&json!("Not reviewed yet"), &json!("red")),
+            "another state keeps its word"
+        );
+        let ahead = json!({"owners": {"f1": {"kind": "stuck", "since": "2026-11-02T10:05:00Z"}}});
+        let s = state(reviewed(json!([]), json!({"thread": ahead})));
+        assert_eq!(s["word"], "Stuck 0 min", "never under 0");
+        let half = json!({"owners": {"f1": {"kind": "stuck", "since": "2026-11-02T09:38:30Z"}}});
+        let s = state(reviewed(json!([]), json!({"thread": half})));
+        assert_eq!(s["word"], "Stuck 22 min", "21 and a half minutes round up");
+        let review =
+            json!({"owners": {"f2": {"kind": "review stuck", "since": "2026-11-02T09:55:00Z"}}});
+        let s = state(reviewed(json!([]), json!({"thread": review})));
+        assert_eq!(
+            (&s["word"], &s["colour"]),
+            (&json!("Stuck 5 min"), &json!("red")),
+            "a stuck review counts"
+        );
+        let busy = json!({"owners": {"f3": {"kind": "on it", "since": "2026-11-02T08:00:00Z"}}});
+        let s = state(reviewed(json!([]), json!({"thread": busy})));
+        assert_eq!(s["colour"], "green");
+    }
+
+    #[test]
+    fn a_clean_card_waits_for_its_running_checks() {
+        let one = json!({"runningChecks": [{"name": "test", "required": true}, {"name": "lint", "required": false}]});
+        let s = state(reviewed(json!([]), json!({"ci": one})));
+        assert_eq!(
+            (&s["kind"], &s["word"], &s["colour"], &s["mark"]),
+            (
+                &json!("checks"),
+                &json!("Waits for test"),
+                &json!("blue"),
+                &json!("chk")
+            )
+        );
+        let two =
+            json!([{"name": "test", "required": true}, {"name": "polaris", "required": true}]);
+        let s = state(reviewed(json!([]), json!({"ci": {"runningChecks": two}})));
+        assert_eq!(s["word"], "Waits for 2 checks");
+
+        let stays = |more: Value| {
+            let s = state(reviewed(json!([]), more));
+            assert_ne!(s["kind"], "checks", "{s}");
+            assert_eq!(s["mark"], Value::Null);
+        };
+        stays(json!({"ci": {"runningChecks": [{"name": "lint", "required": false}]}}));
+        stays(
+            json!({"ci": {"runningChecks": two, "failing": [{"name": "lint", "required": false}]}}),
+        );
+        stays(json!({"ci": {"runningChecks": two}, "calls": [{"id": "f1"}]}));
+        stays(
+            json!({"ci": {"runningChecks": two}, "ready": {"missing": [{"point": 2, "owner": "you"}]}}),
+        );
+        let unreviewed = state(card(json!({"ci": {"runningChecks": two}})));
+        assert_eq!(unreviewed["word"], "Not reviewed yet");
+    }
+
+    #[test]
+    fn a_wait_mark_goes_over_every_other_state() {
+        let what = "which markets count as void?";
+        let mark = json!({"who": "Lena", "what": what, "link": "https://chat.example/1", "linkName": "Slack",
+        "pr": "orders#403", "ticket": "API-12", "by": "you", "at": "2026-11-02T09:00:00Z"});
+        let s = state(reviewed(two_open(), json!({"wait": {"mark": mark}})));
+        assert_eq!(
+            (&s["kind"], &s["word"], &s["colour"], &s["panel"]),
+            (
+                &json!("waiting"),
+                &json!("Waits for Lena"),
+                &json!("amber"),
+                &json!("waits for Lena")
+            )
+        );
+        assert_eq!(s["say"], format!("Waits for Lena: {what}"));
+        assert_eq!(
+            (&s["shut"], &s["needs"], &s["rank"]),
+            (&json!(false), &json!(true), &json!(0)),
+            "what needs you still opens the card"
+        );
+        assert_eq!(
+            s["line"],
+            json!({"text": what, "link": "https://chat.example/1", "linkName": "Slack"})
+        );
+        assert_eq!(
+        s["title"],
+        format!("{what}\norders #403 and the PRs on it wait for Lena, set by you at 09:00. Merge holds them until it is cleared.")
+    );
+
+        let long =
+            "Ask the architect whether a void market settles as lost or is returned\nand tell QA";
+        let yours = json!({"who": "you", "yours": true, "what": long, "ticket": "API-12"});
+        let s = state(reviewed(json!([]), json!({"wait": {"mark": yours}})));
+        assert_eq!(
+            (&s["kind"], &s["word"], &s["panel"], &s["shut"]),
+            (
+                &json!("waiting"),
+                &json!("Your go"),
+                &json!("your go"),
+                &json!(true)
+            )
+        );
+        assert_eq!(s["say"], format!("Yours: {long}"));
+        let cut = "Ask the architect whether a void market settles as lost or i…";
+        assert_eq!(
+            s["line"],
+            json!({"text": cut, "link": null, "linkName": null})
+        );
+        assert_eq!(cut.chars().count(), 61, "60 characters and the mark");
+        assert_eq!(
+            s["title"],
+            format!("{long}\nAPI-12 waits for you. Merge holds them until it is cleared.")
+        );
+
+        let running = json!({"background": {"phase": "reviewing"}, "wait": {"mark": mark},
+        "ci": {"runningChecks": [{"name": "test", "required": true}]}});
+        let s = state(card(running));
+        assert_eq!(
+            (&s["word"], &s["icon"], &s["mark"]),
+            (&json!("Waits for Lena"), &Value::Null, &Value::Null),
+            "the mark's word has no icon"
+        );
+        let two_lines = json!({"who": "Lena", "what": "short\nmore", "ticket": "API-12"});
+        let s = state(card(json!({"wait": {"mark": two_lines}})));
+        assert_eq!(
+            s["line"]["text"], "short…",
+            "a second line is cut with the mark"
+        );
+        let whole = "x".repeat(60);
+        let s = state(card(
+            json!({"wait": {"mark": {"who": "Lena", "what": whole}}}),
+        ));
+        assert_eq!(s["line"]["text"], whole, "60 characters fit");
+        let spaced = format!("{} and more", "x".repeat(59));
+        let s = state(card(
+            json!({"wait": {"mark": {"who": "Lena", "what": spaced}}}),
+        ));
+        assert_eq!(
+            s["line"]["text"],
+            format!("{}…", "x".repeat(59)),
+            "no space before the mark"
+        );
+    }
+
+    #[test]
+    fn the_status_carries_the_state_on_each_card() {
+        let s = Sandbox::new(PRW);
+        s.config(
+        r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
+        "auto_review": {"on": false}}"#,
+    );
+        open_prs(&s, &[(401, node(401, "me", "Mine", json!({})))]);
+        let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        reads(&status, "status");
+        assert_eq!(
+            status["myPrs"][0]["mineState"],
+            json!({"kind": "unreviewed", "word": "Not reviewed yet", "icon": null, "colour": "grey", "rank": 4,
+            "needs": false, "when": "#401", "mark": null, "line": null, "title": "", "panel": "", "say": "",
+            "shut": false}),
+            "{status:#}"
+        );
+        server.stop();
+
+        // a stuck owner comes with the card's thread: the state is worked out once the thread is on the card
+        let w = told();
+        assert_eq!(at(&w, LATE, &["check", "--once"]).code, 0);
+        assert_eq!(at(&w, STUCK, &["check", "--once"]).code, 0);
+        let card = my_card(&w, STUCK);
+        assert_eq!(card["thread"]["owners"]["c1"]["kind"], "stuck", "{card:#}");
+        assert_eq!(
+            (&card["mineState"]["word"], &card["mineState"]["colour"]),
+            (&json!("1 finding · stuck 29 min"), &json!("red")),
+            "{card:#}"
+        );
+    }
+}
+
+mod cards_pills {
+    //! My PRs cards, the pills and lines the old card had (dev/specs/rust-parity.md): the Base moved pill, the link on
+    //! Changes requested and the commit count, from the facts GitHub gives. `prw` runs as a program with the fake gh.
+    use crate::common;
+
+    use common::ghworld::{answer, node, open_prs, open_prs_with};
+    use common::server::Server;
+    use common::ticketworld::T0;
+    use common::PRW;
+    use serde_json::{json, Value};
+    use testkit::Sandbox;
+
+    const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
+    "auto_review": {"on": false}}"#;
+
+    fn rollup(contexts: Value) -> Value {
+        json!({"totalCount": 2, "nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": contexts}}}}]})
+    }
+
+    fn cards(prs: &[(u32, Value)]) -> Value {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        open_prs(&s, prs);
+        let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        server.api("GET", "/api/status", &json!({})).json()
+    }
+
+    fn card(status: &Value, number: u64) -> &Value {
+        status["myPrs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|card| card["number"] == number)
+            .unwrap_or_else(|| panic!("no card {number} in {status:#}"))
+    }
+
+    fn review(id: &str, by: &str, state: &str) -> Value {
+        json!({"author": {"login": by}, "state": state, "url": format!("https://github.com/acme/orders/pull/301#pullrequestreview-{id}"),
+        "commit": {"oid": "h301"}})
+    }
+
+    #[test]
+    fn a_card_has_the_stale_main_pill_the_changes_link_and_the_commit_count() {
+        let red = json!({"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE",
+        "description": "Base moved: update the branch", "createdAt": "2026-11-02T08:00:00Z", "isRequired": true});
+        let green = json!({"__typename": "CheckRun", "name": "stale main", "status": "COMPLETED", "conclusion": "SUCCESS",
+        "startedAt": "2026-11-02T08:30:00Z", "isRequired": true});
+        let reviews = json!({"nodes": [review("1", "lena", "CHANGES_REQUESTED"), review("2", "omar", "COMMENTED")]});
+        let status = cards(&[
+            (
+                301,
+                node(
+                    301,
+                    "me",
+                    "Red",
+                    json!({"commits": rollup(json!([red])), "reviews": reviews}),
+                ),
+            ),
+            (
+                302,
+                node(
+                    302,
+                    "me",
+                    "Green",
+                    json!({"commits": rollup(json!([green]))}),
+                ),
+            ),
+            (
+                303,
+                node(
+                    303,
+                    "me",
+                    "None",
+                    json!({"commits": {"totalCount": 1, "nodes": []}}),
+                ),
+            ),
+        ]);
+        let (red, green, quiet) = (card(&status, 301), card(&status, 302), card(&status, 303));
+        assert_eq!(
+            red["staleMain"],
+            json!({"state": "red", "text": "Base moved: update the branch", "at": "2026-11-02T08:00:00Z"})
+        );
+        assert_eq!(green["staleMain"]["state"], "green");
+        assert_eq!(quiet["staleMain"], Value::Null);
+        assert_eq!(
+            red["changesUrl"],
+            "https://github.com/acme/orders/pull/301#pullrequestreview-1"
+        );
+        assert_eq!(green["changesUrl"], Value::Null);
+        assert_eq!(
+            (red["commits"].clone(), quiet["commits"].clone()),
+            (json!(2), json!(1))
+        );
+    }
+
+    fn ran(names: &[&str]) -> Value {
+        let contexts: Vec<Value> = names
+        .iter()
+        .map(|name| json!({"__typename": "CheckRun", "name": name, "status": "COMPLETED", "conclusion": "SUCCESS",
+            "startedAt": "2026-11-02T08:30:00Z", "isRequired": false}))
+        .collect();
+        rollup(json!(contexts))
+    }
+
+    #[test]
+    fn a_card_has_its_ticket_from_the_description_what_it_lacks_of_main_and_the_checks_it_never_ran(
+    ) {
+        let compare = |head: &str, behind: u32| {
+            answer(
+                &[
+                    "api",
+                    &format!("repos/acme/orders/compare/mainsha1234...{head}?per_page=1"),
+                ],
+                &[],
+                json!({"behind": behind, "base": "abcdef1234"}).to_string(),
+            )
+        };
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        open_prs_with(
+            &s,
+            &[
+                (
+                    301,
+                    node(
+                        301,
+                        "me",
+                        "No key here",
+                        json!({"body": "Relates to ORD-77, see there", "mergeStateStatus": "BEHIND"}),
+                    ),
+                ),
+                (
+                    302,
+                    node(
+                        302,
+                        "me",
+                        "Blocked",
+                        json!({"mergeStateStatus": "BLOCKED", "commits": ran(&["build"])}),
+                    ),
+                ),
+                (
+                    303,
+                    node(
+                        303,
+                        "ann",
+                        "Other",
+                        json!({"commits": ran(&["build", "e2e", "Stale main"])}),
+                    ),
+                ),
+            ],
+            vec![
+                answer(
+                    &["api", "repos/acme/orders/branches/main"],
+                    &[],
+                    "mainsha1234\n".into(),
+                ),
+                compare("h301", 3),
+                compare("h302", 0),
+            ],
+        );
+        let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        let (behind, blocked) = (card(&status, 301), card(&status, 302));
+        assert_eq!(behind["ticket"], "ORD-77");
+        assert_eq!(
+            behind["behindMain"],
+            json!({"branch": "main", "main": "mainsha", "forked": "abcdef1", "behind": 3, "pr": null, "conflicts": false})
+        );
+        assert_eq!(blocked["behindMain"], Value::Null);
+        assert_eq!(blocked["mergeState"], "BLOCKED");
+        assert_eq!(blocked["missingChecks"], json!(["e2e"]));
+    }
+}
+
+mod cards_ready {
+    //! My PRs cards, the seven-point ready check (dev/specs/rust-parity.md): what waits (point 4: a draft, a wait mark, the
+    //! PR it is built on) is named with who must act. `prw` runs as a program with the fake gh.
+    use crate::common;
+
+    use common::ghworld::{node, open_prs};
+    use common::server::Server;
+    use common::ticketworld::T0;
+    use common::{World, PRW};
+    use serde_json::{json, Value};
+    use testkit::Sandbox;
+
+    const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
+    "auto_review": {"on": false}}"#;
+    /// The same with reviews on, so a review of your own PR can be asked for.
+    const REVIEWS: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
+    "auto_review": {"on": true, "mine": {"on": false}, "at_once": {"prs": 1, "mine": 1}}}"#;
+
+    fn missing(status: &Value, number: u64) -> Vec<(&str, &str, &str)> {
+        let card = status["myPrs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|card| card["number"] == number)
+            .unwrap_or_else(|| panic!("no card {number} in {status:#}"));
+        card["ready"]["missing"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|point| point["point"] == 4)
+            .map(|point| {
+                (
+                    point["kind"].as_str().unwrap(),
+                    point["say"].as_str().unwrap(),
+                    point["owner"].as_str().unwrap(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_draft_a_wait_mark_and_the_pr_it_is_built_on_are_the_fourth_point_with_who_must_act() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        open_prs(
+            &s,
+            &[
+                (401, node(401, "me", "Draft", json!({"isDraft": true}))),
+                (
+                    402,
+                    node(402, "me", "On top", json!({"baseRefName": "feature/x-401"})),
+                ),
+                (403, node(403, "me", "Marked", json!({}))),
+                (404, node(404, "me", "Free", json!({}))),
+            ],
+        );
+        let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let mark = s.prw_with(
+            &[("PRW_NOW", T0)],
+            "",
+            &["wait", "orders", "403", "Lena", "the answer"],
+        );
+        assert_eq!(mark.code, 0, "{}{}", mark.out, mark.err);
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        assert_eq!(
+            missing(&status, 401),
+            [("draft", "It is a draft · you", "you")]
+        );
+        assert_eq!(
+            missing(&status, 402),
+            [("base", "Waits for #401 to merge", "#401")]
+        );
+        assert_eq!(missing(&status, 403), [("wait", "Waits for Lena", "Lena")]);
+        assert!(missing(&status, 404).is_empty());
+    }
+
+    fn mark_of(s: &Sandbox, number: u64) -> Value {
+        let server = Server::start(s, &[("PRW_NOW", T0)]);
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        let card = status["myPrs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|card| card["number"] == number)
+            .unwrap_or_else(|| panic!("no card {number} in {status:#}"));
+        card["wait"]["mark"].clone()
+    }
+
+    #[test]
+    fn a_wait_mark_says_who_set_it_when_and_what_it_holds() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        open_prs(
+            &s,
+            &[(
+                403,
+                node(
+                    403,
+                    "me",
+                    "API-12 Marked",
+                    json!({"headRefName": "feature/API-12-marked"}),
+                ),
+            )],
+        );
+        let now = [("PRW_NOW", T0), ("PR_WATCH_BACKGROUND", "s-7")];
+        let run = s.prw_with(&now, "", &["check", "--once", "--json"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let on_pr = s.prw_with(&now, "", &["wait", "orders", "403", "Lena", "the answer"]);
+        assert_eq!(on_pr.code, 0, "{}{}", on_pr.out, on_pr.err);
+        assert_eq!(
+            mark_of(&s, 403),
+            json!({"who": "Lena", "what": "the answer", "link": "", "by": "session s-7", "at": T0,
+            "ticket": "API-12", "pr": "orders#403"})
+        );
+        let unmarked = s.prw_with(&now, "", &["unwait", "orders", "403"]);
+        assert_eq!(unmarked.code, 0, "{}{}", unmarked.out, unmarked.err);
+        let on_story = s.prw_with(
+            &[("PRW_NOW", T0)],
+            "",
+            &["wait", "orders", "403", "Lena", "the answer", "--story"],
+        );
+        assert_eq!(on_story.code, 0, "{}{}", on_story.out, on_story.err);
+        assert_eq!(
+            mark_of(&s, 403),
+            json!({"who": "Lena", "what": "the answer", "link": "", "by": "you", "at": T0,
+            "ticket": "API-12", "pr": null})
+        );
+    }
+
+    #[test]
+    fn a_your_call_from_leftover_files_names_the_menu_for_set_aside_and_keep() {
+        use crate::fix::fix_start_fails::{check, dirty};
+        let (w, _, _) = dirty();
+        for _ in 0..3 {
+            check(&w);
+        }
+        let server = Server::start(&w.s, &[("PRW_NOW", crate::fix::pr_fix::T10)]);
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        let card = status["myPrs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|card| card["number"] == 167)
+            .unwrap_or_else(|| panic!("no card 167 in {status:#}"));
+        let call: Vec<&Value> = card["ready"]["missing"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|point| point["point"] == 7)
+            .collect();
+        assert_eq!(call.len(), 1, "{call:?}");
+        assert_eq!(call[0]["say"], "Leftover files block the fix");
+        assert_eq!(call[0]["act"], "Set aside or Keep, in the ⋯ menu");
+        assert_eq!(call[0]["owner"], "you");
+    }
+
+    #[test]
+    fn a_stopped_rebase_from_leftover_files_names_the_same_menu() {
+        use crate::rebase::rebase_unsaved::dirty_and_behind;
+        let (s, _) = dirty_and_behind();
+        assert_eq!(s.prw(&["check", "--once"]).code, 0);
+        let server = Server::start(&s, &[]);
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        let card = status["myPrs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|card| card["number"] == 167)
+            .unwrap_or_else(|| panic!("no card 167 in {status:#}"));
+        let call: Vec<&Value> = card["ready"]["missing"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|point| point["point"] == 7)
+            .collect();
+        assert_eq!(call.len(), 1, "{call:?}");
+        assert_eq!(call[0]["say"], "Leftover files block the rebase");
+        assert_eq!(call[0]["act"], "Set aside or Keep, in the ⋯ menu");
+        assert_eq!(call[0]["owner"], "you");
+    }
+
+    /// PR 167 of the fix world (two teammates' comments open), moved to Your call; `starts` is the note of how many fix
+    /// sessions PR Watch started for its job.
+    fn your_call_card(starts: Option<u32>) -> Value {
+        use crate::fix::pr_fix::{github, prw, CONFIG as FIX_CONFIG, T0};
+        use common::gitworld::{kept, remote};
+        let w = common::World::new(FIX_CONFIG);
+        let remote = remote(&w.s);
+        github(&w, &remote, json!({}));
+        assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
+        let job = kept(&w.s, "orders#167")["job"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let moved = w.s.prw(&[
+            "state",
+            "move",
+            "pr",
+            "orders#167",
+            "your_call",
+            "--by",
+            "app",
+        ]);
+        assert_eq!(moved.code, 0, "{}", moved.err);
+        if let Some(count) = starts {
+            let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+            db.execute(
+                "INSERT INTO serve (name, value) VALUES (?1, ?2)",
+                rusqlite::params![format!("note:fixstarts:{job}"), count.to_string()],
+            )
+            .unwrap();
+        }
+        let server = Server::start(&w.s, &[("PRW_NOW", T0)]);
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        status["myPrs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|card| card["number"] == 167)
+            .unwrap_or_else(|| panic!("no card 167 in {status:#}"))
+            .clone()
+    }
+
+    fn call_says(card: &Value) -> String {
+        let call: Vec<&Value> = card["ready"]["missing"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|point| point["point"] == 7)
+            .collect();
+        assert_eq!(call.len(), 1, "{call:?}");
+        assert!(
+            call[0].get("act").is_none(),
+            "no box to answer in: {call:?}"
+        );
+        call[0]["say"].as_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn a_card_in_your_call_with_comments_open_says_the_call_once_with_the_fix_sessions_ended() {
+        let card = your_call_card(Some(2));
+        assert_eq!(card["state"], "your_call");
+        assert_eq!(
+            call_says(&card),
+            "2 fix sessions ended, 2 comments still open"
+        );
+    }
+
+    #[test]
+    fn the_call_row_says_one_fix_session_and_never_a_number_it_cannot_know() {
+        assert_eq!(
+            call_says(&your_call_card(Some(1))),
+            "1 fix session ended, 2 comments still open"
+        );
+        assert_eq!(
+            call_says(&your_call_card(None)),
+            "Fix sessions ended, 2 comments still open"
+        );
+    }
+
+    #[test]
+    fn the_call_row_links_the_first_open_comment_with_and_more_for_the_rest() {
+        let card = your_call_card(Some(2));
+        let call = card["ready"]["missing"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|point| point["point"] == 7)
+            .unwrap();
+        assert_eq!(
+            call["link"],
+            json!({"text": "ANN's comment and 1 more", "url": "https://github.com/acme/orders/pull/167#t-1"}),
+            "{call}"
+        );
+    }
+
+    /// The repo's Stale main check, green: the check reads no compare for such a PR.
+    fn green_stale_main() -> Value {
+        json!({"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
+            {"context": "Stale main", "state": "SUCCESS", "description": "Checks run on the latest main"}
+        ]}}}}]})
+    }
+
+    #[test]
+    fn a_pr_built_on_an_open_pr_names_it_with_a_green_stale_main_check() {
+        let w = World::new(REVIEWS);
+        let s = &w.s;
+        let on_top = json!({"baseRefName": "feature/x-401", "commits": green_stale_main()});
+        open_prs(
+            s,
+            &[
+                (
+                    401,
+                    node(401, "me", "Under", json!({"commits": green_stale_main()})),
+                ),
+                (402, node(402, "me", "ORD-5 On top", on_top)),
+            ],
+        );
+        for words in [&["check", "--once"][..], &["review-mine", "orders", "402"]] {
+            let run = s.prw_with(&[("PRW_NOW", T0)], "", words);
+            assert_eq!(run.code, 0, "{}", run.err);
+        }
+        let start = s.prw_with(
+            &[
+                ("PRW_NOW", T0),
+                ("PR_WATCH_BACKGROUND", "ORD-5-orders-402-review"),
+            ],
+            "",
+            &["review", "self-start", "orders", "402"],
+        );
+        assert!(
+            start.out.contains("base PR: #401 is still open\n"),
+            "{}{}",
+            start.out,
+            start.err
+        );
+        let server = Server::start(s, &[("PRW_NOW", T0)]);
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        assert_eq!(
+            missing(&status, 402),
+            [("base", "Waits for #401 to merge", "#401")]
+        );
+        let card = &status["myPrs"].as_array().unwrap()[1];
+        assert_eq!(card["staleMain"]["state"], "green", "{card}");
+        assert_ne!(card["ready"]["ready"], true, "{card}");
+    }
+}
+
+mod cards_recency {
+    //! The order of My PRs' cards by GitHub's last activity, and `prw switches` telling a PR's switches.
+    use crate::common;
+
+    use common::ghworld::{answer, mine, open_prs_with};
+    use common::gitworld::BRANCH;
+    use common::PRW;
+    use serde_json::json;
+    use testkit::Sandbox;
+
+    use common::loopworld::{get, serve};
+
+    const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
+
+    #[test]
+    fn my_prs_are_listed_by_their_last_activity_on_github_newest_first() {
+        // old app: cards/recency.py. The PR that moved last on GitHub is on top.
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        let mut first = mine(167, ("h167", BRANCH, "main"), "clean");
+        first.1["updatedAt"] = json!("2026-11-02T07:00:00Z");
+        let mut second = mine(168, ("h168", "feature/y-168", "main"), "clean");
+        second.1["updatedAt"] = json!("2026-11-02T09:00:00Z");
+        open_prs_with(&s, &[first, second], vec![]);
+        assert_eq!(
+            s.prw_at("2026-11-02T10:00:00Z", &["check", "--once"]).code,
+            0
+        );
+        let server = serve(&s, &[]);
+        let status = get(&server, "/api/status");
+        let numbers: Vec<u64> = status["myPrs"]
+            .as_array()
+            .expect("myPrs")
+            .iter()
+            .filter_map(|card| card["number"].as_u64())
+            .collect();
+        assert_eq!(numbers, vec![168, 167], "{status}");
+    }
+
+    #[test]
+    fn the_switches_of_a_pr_are_told_as_lines_and_as_json() {
+        // old app: prswitches. `switches <repo> <pr> [--json]` says each switch of the PR and whether it is on.
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        let (number, node) = mine(167, ("h167", BRANCH, "main"), "clean");
+        let view = answer(
+            &["pr", "view", "167"],
+            &[],
+            json!({"state": "OPEN", "author": {"login": "me"}}).to_string(),
+        );
+        open_prs_with(&s, &[(number, node)], vec![view]);
+        assert_eq!(s.prw(&["check", "--once"]).code, 0);
+        assert_eq!(
+            s.prw(&["switch", "orders#167", "auto_merge", "off"]).code,
+            0
+        );
+        let shown = s.prw(&["switches", "orders", "167", "--json"]);
+        assert_eq!(shown.code, 0, "{}", shown.err);
+        assert!(shown.out.contains("auto_merge"), "{}", shown.out);
+        let lines = s.prw(&["switches", "orders", "167"]);
+        assert_eq!(lines.code, 0, "{}", lines.err);
+        assert!(lines.out.to_lowercase().contains("merge"), "{}", lines.out);
+    }
+}
+
+mod cards_rounds {
+    //! The review map's Reviewing now row lists its rounds: each pass, when it began, what kind it was and how it ended.
+    use crate::common;
+
+    use common::ghworld::{answer, node, world_for};
+    use common::server::Server;
+    use common::World;
+    use serde_json::json;
+
+    const REVIEWS: &str = "repos/acme/orders/pulls/301/reviews";
+    const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "review_level": "full",
+    "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
+
+    fn github(w: &World) {
+        let prs = [(301, node(301, "ann", "Fix a thing", json!({})))];
+        w.s.world(
+        &json!({"answers": [
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "301\n".into()),
+            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
+            answer(&["api", "repos/acme/orders/pulls/301"], &[], "open\th301\tann\tmain\n".into()),
+            answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n".into()),
+            answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}".into()),
+            answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}".into()),
+        ]})
+        .to_string(),
+    );
+    }
+
+    fn review(w: &World, words: &[&str]) {
+        let run = w.run(&[("PR_WATCH_BACKGROUND", "s1")], "", words);
+        assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    }
+
+    #[test]
+    fn the_review_map_lists_the_rounds_of_its_reviewing_now_row() {
+        let w = World::new(CONFIG);
+        github(&w);
+        assert_eq!(w.run(&[], "", &["check", "--once"]).code, 0);
+        for _ in 0..1 {
+            review(&w, &["review", "start-pass", "orders", "301"]);
+            review(
+                &w,
+                &[
+                    "review",
+                    "end-pass",
+                    "orders",
+                    "301",
+                    "--head",
+                    "h301",
+                    "--verdict",
+                    "none",
+                ],
+            );
+        }
+        let server = Server::start(&w.s, &[]);
+        let map = server.api("GET", "/api/map/review?repo=orders&number=301", &json!({}));
+        assert_eq!(map.code, 200, "{}", map.body);
+        let map = map.json();
+        let rows = map["done"].as_array().unwrap();
+        let row = |state: &str| {
+            rows.iter()
+                .find(|one| one["state"] == state)
+                .unwrap()
+                .clone()
+        };
+        assert_eq!(row("Queued")["rounds"], json!([]), "{map}");
+        let rounds = row("Reviewing now")["rounds"].clone();
+        assert_eq!(rounds.as_array().unwrap().len(), 1, "{map}");
+        assert_eq!(rounds[0]["kind"], "review", "{rounds}");
+        assert_eq!(rounds[0]["outcome"], "reviewed", "{rounds}");
+        assert_eq!(rounds[0]["at"], row("Reviewing now")["first"], "{rounds}");
+        server.stop();
+    }
+}
+
+mod maps_done {
+    //! A delivered ticket's map says "Done" in words, as the diagram's boxes are keyed.
+    use crate::common;
+
+    use common::chatworld::{get, serve_at};
+    use common::jiraworld::issue;
+    use common::ticketworld::{check, jira_of, kept, sub, world, T0};
+
+    #[test]
+    fn a_done_tickets_map_and_a_done_subtasks_row_say_the_word_done() {
+        let family = [
+            issue(
+                "API-1",
+                "The story",
+                "Story",
+                ("In Progress", "indeterminate"),
+                Some("active"),
+            ),
+            sub("API-2", ("Done", "done"), "API-1"),
+            sub("API-3", ("In Progress", "indeterminate"), "API-1"),
+        ];
+        let jira = jira_of(&family);
+        let w = world(&jira);
+        check(&w, T0);
+        for (key, events) in [
+            (
+                "API-2",
+                &[
+                    "plan",
+                    "written",
+                    "build_it",
+                    "test",
+                    "pr_opened",
+                    "merged",
+                    "delivered",
+                ][..],
+            ),
+            ("API-3", &["plan"][..]),
+        ] {
+            for event in events {
+                let by = if *event == "build_it" {
+                    "you"
+                } else {
+                    "session:t"
+                };
+                let run = w.run(&[], "", &["state", "move", "step", key, event, "--by", by]);
+                assert_eq!(run.code, 0, "{key} {event}: {}", run.err);
+            }
+        }
+        assert_eq!(kept(&w, "API-2")["state"], "done");
+        let server = serve_at(&w, "t", T0);
+        let story = get(&server, "/api/map?ticket=API-1");
+        let ticket = get(&server, "/api/map?ticket=API-2");
+        server.stop();
+        assert_eq!(
+            ticket["now"]["state"], "Done",
+            "the ticket's map is {ticket}"
+        );
+        let one = |key: &str| {
+            story["subtasks"]
+                .as_array()
+                .and_then(|all| all.iter().find(|one| one["key"] == key))
+                .unwrap_or_else(|| panic!("no {key} in {story}"))
+                .clone()
+        };
+        assert_eq!(one("API-2")["state"], "Done", "the story's map is {story}");
+        assert_eq!(one("API-3")["state"], "Planning");
+    }
+
+    #[test]
+    fn a_subtask_jira_closed_that_never_had_a_step_reads_done_but_an_open_one_reads_not_started() {
+        let family = [
+            issue(
+                "API-1",
+                "The story",
+                "Story",
+                ("In Progress", "indeterminate"),
+                Some("active"),
+            ),
+            sub("API-2", ("In Progress", "indeterminate"), "API-1"),
+            sub("API-3", ("Closed", "done"), "API-1"),
+            sub("API-4", ("To Do", "new"), "API-1"),
+        ];
+        let jira = jira_of(&family);
+        let w = world(&jira);
+        check(&w, T0);
+        let run = w.run(
+            &[],
+            "",
+            &[
+                "state",
+                "move",
+                "step",
+                "API-2",
+                "plan",
+                "--by",
+                "session:t",
+            ],
+        );
+        assert_eq!(run.code, 0, "plan: {}", run.err);
+        let server = serve_at(&w, "t", T0);
+        let story = get(&server, "/api/map?ticket=API-1");
+        server.stop();
+        w.start(
+            "plan",
+            "plan",
+            &[
+                "--repo",
+                "orders",
+                "--ticket",
+                "API-2",
+                "--folder",
+                w.folder("job").to_str().unwrap(),
+            ],
+        );
+        let server = serve_at(&w, "t", T0);
+        let alive = get(&server, "/api/map?ticket=API-1");
+        server.stop();
+        let running = |story: &serde_json::Value| {
+            story["subtasks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|one| {
+                    (
+                        one["key"].as_str().unwrap().to_string(),
+                        one["running"].clone(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        assert!(running(&story).iter().all(|(_, on)| on == false), "{story}");
+        assert!(
+            running(&alive).contains(&("API-2".to_string(), true.into())),
+            "a live plan session on API-2 runs it: {alive}"
+        );
+        assert!(
+            running(&alive).contains(&("API-3".to_string(), false.into())),
+            "{alive}"
+        );
+        let one = |key: &str| {
+            story["subtasks"]
+                .as_array()
+                .and_then(|all| all.iter().find(|one| one["key"] == key))
+                .unwrap_or_else(|| panic!("no {key} in {story}"))
+                .clone()
+        };
+        assert_eq!(one("API-2")["state"], "Planning", "{story}");
+        assert_eq!(one("API-3")["state"], "Done", "{story}");
+        assert_eq!(one("API-3")["label"], "Done", "{story}");
+        assert!(
+            one("API-3")["since"].is_null(),
+            "no step, no since: {story}"
+        );
+        assert!(one("API-4")["state"].is_null(), "{story}");
+        assert_eq!(one("API-4")["label"], "not started", "{story}");
+    }
+}
+
+mod maps_look {
+    //! The Stages pictures, end to end: `prw serve` with the fake gh draws a PR's and a ticket's step at the old
+    //! hand-placed places, and a teammate's PR shows its ten states, lit by the page's own classes.
+    use crate::common;
+
+    use common::reviewsworld::{check, github, CONFIG, T1, T1_5};
+    use common::World;
+    use serde_json::{json, Value};
+
+    use crate::common::reviewsworld::serve;
+
+    const ID: &str = "orders-201-review";
+
+    fn get(server: &common::server::Server, path: &str) -> common::server::Reply {
+        server.api("GET", path, &json!({}))
+    }
+
+    /// A world where the pass of a teammate's PR (orders#201) began and ended.
+    fn ended_pass() -> World {
+        // on Sonnet: an idle Opus review is told to go on first (reviews_goon.rs)
+        let sonnet = CONFIG.replace(
+            "\"auto_review\": {",
+            "\"auto_review\": {\"models\": {\"full\": {\"model\": \"sonnet\"}},",
+        );
+        let w = World::new(&sonnet);
+        github(&w);
+        check(&w, T1);
+        let idle = w.s.prw(&["event", ID, "idle"]);
+        assert_eq!(idle.code, 0, "{}", idle.err);
+        check(&w, T1_5);
+        w
+    }
+
+    fn states(map: &Value, list: &str) -> Vec<String> {
+        map[list]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["state"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn a_teammates_pr_shows_its_ten_states_never_the_prs_picture() {
+        let w = ended_pass();
+        let server = serve(&w, T1_5);
+        let map = get(&server, "/api/map/review?repo=orders&number=201").json();
+        let picture = get(&server, "/api/map/review/diagram").json();
+        server.stop();
+        // the page opens its review panel on `review`, and heads it with the repo, the number and the author
+        assert_eq!(map["review"], "orders#201");
+        assert_eq!(map["repo"], "orders");
+        assert_eq!(map["number"], 201);
+        assert_eq!(map["author"], "ann");
+        // the pass was cut short (idle), so the PR waits for you again: the band and the map's Now are the same one
+        assert_eq!(states(&map, "done"), ["Queued", "Reviewing now"]);
+        assert_eq!(map["now"]["state"], "Your turn");
+        assert_eq!(map["now"]["part"], "review");
+        // the map is read from the card and the kept pass: the page prints no "Kept from" line
+        assert_eq!(map["partial"], false);
+        let svg = picture["svg"].as_str().unwrap();
+        for state in [
+            "Draft",
+            "Queued",
+            "Your turn",
+            "Reviewing now",
+            "Ready for your approval",
+            "Author's turn",
+            "Approved",
+            "Reviewed, nothing open",
+            "Not reviewed",
+            "Merged",
+            "Closed",
+        ] {
+            assert!(
+                svg.contains(&format!(
+                    "data-state=\"review:{}\"",
+                    state.replace('\'', "&#x27;")
+                )),
+                "no box for {state}"
+            );
+        }
+        assert!(!svg.contains("data-state=\"pr:"), "the PR's picture");
+        assert!(picture["css"].as_str().unwrap().contains(".smap svg .b"));
+    }
+
+    #[test]
+    fn the_picture_is_served_by_part_with_no_colour_of_its_own() {
+        let w = ended_pass();
+        let server = serve(&w, T1_5);
+        let pr = get(&server, "/api/map/diagram").json();
+        let step = get(&server, "/api/map/diagram?part=step").json();
+        let none = get(&server, "/api/map/diagram?part=review");
+        server.stop();
+        let (pr_svg, step_svg) = (pr["svg"].as_str().unwrap(), step["svg"].as_str().unwrap());
+        // the PR's: the old hand-placed boxes, an arrow with its moves, and the OPEN frame
+        assert!(pr_svg.contains(
+        "data-state=\"pr:Waits for GitHub\" data-id=\"waits_for_github\"><rect x=\"780\" y=\"698\" width=\"180\" height=\"56\""
+    ));
+        assert!(pr_svg.contains("data-moves=\"Fixing&gt;Staged\""));
+        assert!(pr_svg.contains(">OPEN</text>"));
+        assert!(!pr_svg.contains("data-state=\"step:"));
+        // a ticket's own steps, not the PR's
+        assert!(step_svg.contains("data-state=\"step:Plan ready\""));
+        assert!(step_svg.contains("data-state=\"step:Stopped\""));
+        assert!(!step_svg.contains("data-state=\"pr:"));
+        assert_eq!(none.code, 400, "a part with no picture");
+        // no fill or stroke colour of its own: the page's variables colour every class
+        for svg in [pr_svg, step_svg] {
+            assert!(
+                !svg.replace("url(#a)", "")
+                    .replace("&#x27;", "")
+                    .contains('#'),
+                "a colour in the picture"
+            );
+            assert!(!svg.contains("<style"), "a style of its own");
+        }
+        for css in [pr["css"].as_str().unwrap(), step["css"].as_str().unwrap()] {
+            assert!(css.contains(
+                ".smap svg .ses rect { fill: var(--accent-soft); stroke: var(--accent); }"
+            ));
+            assert!(!css.contains('#'), "a colour in the rules");
+        }
+    }
+}

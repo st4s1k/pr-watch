@@ -487,7 +487,7 @@ fn the_row_names_your_session_that_holds_the_ticket_while_a_comment_is_open() {
     one_comment(&w);
     at(&w, T0, &["check", "--once"]);
     at(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
-    let held = crate::claimed_ticket::yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
+    let held = crate::tickets::claimed_ticket::yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
     let server = serve(&w, T1);
     let holding = card(&server);
     assert_eq!(

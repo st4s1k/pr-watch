@@ -1,0 +1,676 @@
+mod chats {
+    //! Chats, end to end: `prw` run as a program in the sandbox with the fake Jira, the fake claude (the fake tty) and the
+    //! fake gh. A chat has a session of its own that ends after 30 idle minutes while its thread stays; the words a chat's
+    //! session says show in the thread; the read list answers the page's addresses and GitHub's and Jira's; `tell` reaches
+    //! the story's session once, waits for a working one and sends nothing to one held by a prompt; the plan card of the
+    //! Ticket chat loses its Build it when the build starts by itself.
+    use crate::common;
+
+    use common::chatworld::{
+        chat, get, jira_with_create, of_kind, open, open_started, serve_at, story, thread,
+    };
+    use common::ghworld::answer;
+    use common::ticketworld::{
+        check, check_with, post, say, setup, setup_with, ticket, world_of, T0,
+    };
+    use common::{wait, World};
+    use serde_json::{json, Value};
+
+    const LATER: &str = "2026-11-02T09:31:00Z";
+    const SOON: &str = "2026-11-02T09:29:00Z";
+
+    fn log_lines(w: &World, tag: &str, needle: &str) -> usize {
+        std::fs::read_to_string(w.log(tag))
+            .unwrap_or_default()
+            .lines()
+            .filter(|line| line.contains(needle))
+            .count()
+    }
+
+    #[test]
+    fn a_chat_has_a_session_of_its_own_that_ends_after_30_idle_minutes_and_its_thread_stays() {
+        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let server = serve_at(&w, "chat", T0);
+        let id = open(&server, "New ticket", json!({"about": "a retry flag"}));
+        let session = format!("{id}-chat");
+        assert!(wait(|| w.session(&session).is_some()), "its own session");
+
+        // its first message names what it is about and the chat's words
+        let first = common::ticketworld::prompt(&w, "chat", 0);
+        assert!(first.contains("a retry flag"), "{first}");
+        assert!(first.contains(&id), "{first}");
+        assert!(first.contains("ticket-draft"), "{first}");
+
+        // the same use opened again is the same chat, with no second session
+        let again = open(&server, "New ticket", json!({"about": "a retry flag"}));
+        assert_eq!(again, id);
+        let sessions = w.sessions();
+        let chats = sessions.iter().filter(|one| one["kind"] == "chat");
+        assert_eq!(chats.count(), 1);
+
+        // its words show in the thread; a written \n is a line break, except inside backticks
+        let said = say(
+            &w,
+            (&session, "chat"),
+            &["chat", &id, "say", r"One.\n\nTwo, with `a\nb` kept."],
+        );
+        assert_eq!(said.code, 0, "{}", said.err);
+        let words = of_kind(&server, &id, "say");
+        assert_eq!(words[0]["text"], "One.\n\nTwo, with `a\\nb` kept.");
+        assert_eq!(words[0]["who"], "session");
+
+        // a kind that is not one of its words is refused, and another session's use of this chat
+        let odd = say(&w, (&session, "chat"), &["chat", &id, "ponder", "x"]);
+        assert_eq!(odd.code, 2, "{}", odd.out);
+        let other = say(&w, ("ffffffff-chat", "chat"), &["chat", &id, "say", "x"]);
+        assert_eq!(other.code, 2, "{}", other.out);
+        assert_eq!(of_kind(&server, &id, "say").len(), 1);
+
+        // 29 idle minutes: it runs; 31: its session ends and the chat with it, the thread kept
+        check(&w, SOON);
+        assert_eq!(chat(&server, &id)["chat"]["state"], "started");
+        check(&w, LATER);
+        assert_eq!(chat(&server, &id)["chat"]["state"], "ended");
+        assert_eq!(w.state_of(&session), "ended");
+        assert_eq!(
+            say(&w, (&session, "chat"), &["chat", &id, "say", "late"]).code,
+            2
+        );
+
+        // a restart of the server shows the same thread
+        server.stop();
+        let server = serve_at(&w, "chat2", LATER);
+        let kept = thread(&server, &id);
+        assert!(kept.iter().any(|one| one["text"] == words[0]["text"]));
+        assert!(kept
+            .iter()
+            .any(|one| one["who"] == "app" && one["text"].as_str().unwrap().contains("30 idle")));
+        server.stop();
+    }
+
+    // Page side: `ticketside.js` has Chat for every ticket and `ticketchat.js` leaves its box on until the chat ends.
+    #[test]
+    fn a_message_starts_the_ticket_chats_session_and_opening_it_starts_none() {
+        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let server = serve_at(&w, "tm", T0);
+        let id = open(&server, "Ticket", json!({"key": "API-5121"}));
+        let session = format!("{id}-chat");
+        assert_eq!(chat(&server, &id)["chat"]["state"], "stopped");
+        assert!(w.session(&session).is_none(), "opening starts nothing");
+
+        let sent = post(
+            &server,
+            "/api/chat/send",
+            &json!({"id": id, "text": "hello"}),
+        );
+        assert_eq!(sent["ok"], true, "{sent}");
+        assert!(w.session(&session).is_some(), "your message starts it");
+        assert_eq!(chat(&server, &id)["chat"]["state"], "started");
+        let first = common::ticketworld::prompt(&w, "tm", 0);
+        assert!(first.contains("alone in its own message"), "{first}");
+
+        check(&w, LATER);
+        assert_eq!(chat(&server, &id)["chat"]["state"], "stopped");
+        assert!(thread(&server, &id).iter().any(|one| one["text"]
+            .as_str()
+            .unwrap()
+            .contains("Your next message starts it again")));
+        let again = post(
+            &server,
+            "/api/chat/send",
+            &json!({"id": id, "text": "again"}),
+        );
+        assert_eq!(again["ok"], true, "{again}");
+        assert_eq!(chat(&server, &id)["chat"]["state"], "started");
+        server.stop();
+    }
+
+    fn pr_view() -> String {
+        json!({"title": "API-5121 Add the void flag", "state": "MERGED", "author": {"login": "ann"},
+        "headRefName": "feature/void", "baseRefName": "main", "body": "Adds the flag.",
+        "files": [{"path": "a.java", "additions": 3, "deletions": 1}],
+        "comments": [{"author": {"login": "bo"}, "body": "looks fine"}],
+        "reviews": [{"author": {"login": "cy"}, "state": "COMMENTED", "body": "one question"}],
+        "statusCheckRollup": [{"name": "build", "conclusion": "FAILURE"}, {"name": "lint", "conclusion": "SUCCESS"}]})
+    .to_string()
+    }
+
+    #[test]
+    fn the_read_list_answers_every_address_and_github_and_jira_with_secrets_cut() {
+        let mine = [story("API-5121", "Add the void flag to orders")];
+        let jira = jira_with_create(&mine);
+        let w = world_of(&jira, &[("acme/orders", "orders")]);
+        let remote = common::gitworld::remote(&w.s);
+        let diff: String = (1..=500).map(|n| format!("+line {n}\n")).collect();
+        w.s.world(
+        &json!({"answers": [
+            answer(&["pr", "view", "169"], &[], pr_view()),
+            answer(&["pr", "diff", "169"], &[], diff),
+            answer(&["api", "repos/acme/orders/pulls/169/comments"], &[],
+                json!([{"path": "a.java", "line": 4, "user": {"login": "cy"}, "body": "why this?"}]).to_string()),
+            answer(&["pr", "list"], &["acme/orders"],
+                json!([{"number": 170, "title": "API-5122 Another", "author": {"login": "me"}, "headRefName": "f/y"}]).to_string()),
+        ]})
+        .to_string(),
+    );
+        w.s.config(
+            &json!({"jira_site": jira.url, "me": "me", "jira_token": "shh-secret-value",
+            "repos": [{"repo": "acme/orders", "name": "orders"}]})
+            .to_string(),
+        );
+        let server = serve_at(&w, "reads", T0);
+
+        // every GET address the page reads, with passwords and tokens cut
+        let listed = w.s.prw(&["read", "list"]);
+        assert_eq!(listed.code, 0, "{}", listed.err);
+        for address in [
+            "/api/sessions",
+            "/api/config",
+            "/api/errors",
+            "/api/usage",
+            "/api/tickets",
+        ] {
+            assert!(listed.out.contains(address), "{address} in {}", listed.out);
+        }
+        let sessions = w.s.prw(&["read", "/api/sessions"]);
+        assert_eq!(sessions.code, 0, "{}", sessions.err);
+        assert!(sessions.json()["rows"].is_array(), "{}", sessions.out);
+        let raw = server.api("GET", "/api/config", &json!({})).body;
+        assert!(
+            raw.contains("shh-secret-value"),
+            "the page's own address holds it: {raw}"
+        );
+        let config = w.s.prw(&["read", "/api/config"]);
+        assert_eq!(config.code, 0, "{}", config.err);
+        assert!(!config.out.contains("shh-secret-value"), "{}", config.out);
+        assert!(!config.out.contains(&server.token), "{}", config.out);
+        // a POST address and a made-up one are refused
+        assert_eq!(w.s.prw(&["read", "/api/quit"]).code, 2);
+        assert_eq!(w.s.prw(&["read", "/api/nothing-here"]).code, 2);
+
+        // a merged PR: title, state, author, branch, description, files, the diff cut at 400 lines, comments, failing checks
+        let pr = w.s.prw(&["read", "pr", "orders", "169"]);
+        assert_eq!(pr.code, 0, "{}", pr.err);
+        for text in [
+            "API-5121 Add the void flag",
+            "MERGED",
+            "ann",
+            "feature/void",
+            "Adds the flag.",
+            "a.java",
+            "+3 -1",
+            "looks fine",
+            "one question",
+            "why this?",
+            "failing: build",
+        ] {
+            assert!(pr.out.contains(text), "{text} in {}", pr.out);
+        }
+        assert!(!pr.out.contains("failing: lint"), "{}", pr.out);
+        assert!(pr.out.contains("+line 400"), "{}", pr.out);
+        assert!(!pr.out.contains("+line 401"), "{}", pr.out);
+        // a bad repo, a bad number
+        assert_eq!(w.s.prw(&["read", "pr", "nowhere", "169"]).code, 2);
+        assert_eq!(w.s.prw(&["read", "pr", "orders", "12x"]).code, 2);
+
+        // main's history and code, read from origin and never from a work tree; a path outside the repo is refused
+        let log = w.s.prw(&["read", "log", "orders"]);
+        assert_eq!(log.code, 0, "{}", log.err);
+        assert!(!log.out.trim().is_empty(), "{}", log.out);
+        let _ = &remote;
+        let file = w.s.prw(&["read", "code", "orders", "show", "a.txt"]);
+        assert_eq!(file.code, 0, "{}", file.err);
+        let word = file
+            .out
+            .split_whitespace()
+            .next()
+            .unwrap_or("x")
+            .to_string();
+        let found = w.s.prw(&["read", "code", "orders", &word]);
+        assert_eq!(found.code, 0, "{}", found.err);
+        assert!(found.out.contains("a.txt"), "{}", found.out);
+        assert_eq!(
+            w.s.prw(&["read", "code", "orders", "show", "../secret"])
+                .code,
+            2
+        );
+        assert_eq!(w.s.prw(&["read", "log", "orders", "/etc/passwd"]).code, 2);
+
+        // the board and the PRs
+        let board = w.s.prw(&["read", "board", "open"]);
+        assert_eq!(board.code, 0, "{}", board.err);
+        assert!(board.out.contains("API-5121"), "{}", board.out);
+        assert!(
+            board.out.contains("Add the void flag to orders"),
+            "{}",
+            board.out
+        );
+        let found = w.s.prw(&["read", "board", "void", "flag"]);
+        assert_eq!(found.code, 0, "{}", found.err);
+        let searches: Vec<String> = jira
+            .seen()
+            .into_iter()
+            .filter(|one| one.path.ends_with("/search/jql"))
+            .map(|one| one.body)
+            .collect();
+        assert!(
+            searches
+                .iter()
+                .any(|one| one.contains("statusCategory != Done")),
+            "{searches:?}"
+        );
+        let words = searches
+            .iter()
+            .find(|one| one.contains("text ~"))
+            .expect("a search by words");
+        assert!(words.contains("void flag"), "{words}");
+        assert!(!words.contains("statusCategory"), "done ones too: {words}");
+        let prs = w.s.prw(&["read", "prs", "all"]);
+        assert_eq!(prs.code, 0, "{}", prs.err);
+        assert!(prs.out.contains("170"), "{}", prs.out);
+        assert!(prs.out.contains("API-5122 Another"), "{}", prs.out);
+        server.stop();
+    }
+
+    #[test]
+    fn tell_reaches_the_story_session_once_waits_for_a_working_one_and_sends_nothing_to_one_held_by_a_prompt(
+    ) {
+        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let server = serve_at(&w, "tell", T0);
+        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        assert_eq!(started["ok"], true, "{started}");
+        let story_id = "API-5121-orders-plan";
+        let plan_name = story_id;
+        let id = open_started(&server, "Ticket", json!({"key": "API-5121"}));
+        let mine = format!("{id}-chat");
+        assert!(
+            wait(|| w.session(&mine).is_some()),
+            "the Ticket chat's own session"
+        );
+        let ticket_session = w.session(story_id).expect("the story's session");
+        assert_ne!(ticket_session["id"], mine, "never the ticket's own session");
+
+        let run = |words: &[&str]| say(&w, (&mine, "tell"), words);
+        let listed = run(&["sessions", &id, "list"]);
+        assert_eq!(listed.code, 0, "{}", listed.err);
+        assert!(listed.out.contains("story"), "{}", listed.out);
+        assert!(listed.out.contains(story_id), "{}", listed.out);
+        assert!(
+            !listed.out.contains(&mine),
+            "its own session is never listed: {}",
+            listed.out
+        );
+
+        // while the story's session asks, what you type in the chat is its answer, word for word, and not the chat session's
+        assert_eq!(
+            say(
+                &w,
+                (story_id, "tell"),
+                &["ask", "API-5121", "Which", "flag?"]
+            )
+            .code,
+            0
+        );
+        let asked = post(
+            &server,
+            "/api/chat/send",
+            &json!({"id": id, "text": "The void flag"}),
+        );
+        assert_eq!(asked["ok"], true, "{asked}");
+        assert!(
+            wait(|| log_lines(&w, "tell", "The void flag") >= 1),
+            "{asked} {:?}",
+            thread(&server, &id)
+        );
+        assert_eq!(
+            log_lines(&w, "tell", "The void flag"),
+            1,
+            "once, to the story's session"
+        );
+        assert_eq!(of_kind(&server, &id, "say")[0]["text"], "The void flag");
+        assert_eq!(of_kind(&server, &id, "say")[0]["who"], "you");
+        let more = post(
+            &server,
+            "/api/chat/send",
+            &json!({"id": id, "text": "And a second thing"}),
+        );
+        assert_eq!(more["ok"], true, "{more}");
+        assert!(wait(|| log_lines(&w, "tell", "And a second thing") >= 1));
+        assert_eq!(
+            log_lines(&w, "tell", "And a second thing"),
+            1,
+            "no question is open now: it goes to the chat's own session"
+        );
+
+        // its history reads from Claude Code's log: prompts and answers only, no tool output, the last ones asked for
+        let logs = w.s.home().join(".claude/projects/story");
+        std::fs::create_dir_all(&logs).unwrap();
+        let lines = [
+            json!({"type": "user", "message": {"role": "user", "content": "Plan the void flag"}}),
+            json!({"type": "assistant", "message": {"content": [{"type": "text", "text": "The plan is ready."},
+            {"type": "tool_use", "name": "Bash", "input": {"command": "secret tool output"}}]}}),
+            json!({"type": "user", "message": {"content": [{"type": "tool_result", "content": "secret tool output"}]}}),
+            json!({"type": "assistant", "message": {"content": [{"type": "text", "text": "x".repeat(900)}]}}),
+        ];
+        let text: Vec<String> = lines.iter().map(Value::to_string).collect();
+        let claude = ticket_session["claude"].as_str().unwrap();
+        std::fs::write(logs.join(format!("{claude}.jsonl")), text.join("\n")).unwrap();
+        let history = run(&["sessions", &id, "read", "story", "--last", "3"]);
+        assert_eq!(history.code, 0, "{}", history.err);
+        assert!(
+            history.out.contains("answer: The plan is ready."),
+            "{}",
+            history.out
+        );
+        assert!(
+            history.out.contains("prompt: Plan the void flag"),
+            "{}",
+            history.out
+        );
+        assert!(
+            !history.out.contains("secret tool output"),
+            "{}",
+            history.out
+        );
+        assert!(
+            history
+                .out
+                .lines()
+                .any(|line| line.len() == "answer: ".len() + 800),
+            "800 characters each: {}",
+            history.out
+        );
+        let last = run(&["sessions", &id, "read", plan_name, "--last", "1"]);
+        assert_eq!(last.out.lines().count(), 1, "{}", last.out);
+
+        // working: the answer is "Queued", and nothing goes yet
+        let told = run(&[
+            "sessions",
+            &id,
+            "tell",
+            "story",
+            "Please check the retry flag",
+        ]);
+        assert_eq!(told.code, 0, "{}", told.err);
+        assert!(
+            told.out.contains(&format!("Queued for {story_id}")),
+            "{}",
+            told.out
+        );
+        assert_eq!(log_lines(&w, "tell", "Please check the retry flag"), 0);
+
+        // its turn ends: the next check sends it once, with the chat's mark
+        assert_eq!(w.event("tell", story_id, "stop", "{}").code, 0);
+        check(&w, "2026-11-02T09:02:00Z");
+        assert!(wait(|| log_lines(
+            &w,
+            "tell",
+            "Please check the retry flag"
+        ) == 1));
+        assert_eq!(log_lines(&w, "tell", &format!("chat {id}")), 1);
+        check(&w, "2026-11-02T09:03:00Z");
+        assert_eq!(
+            log_lines(&w, "tell", "Please check the retry flag"),
+            1,
+            "once"
+        );
+
+        // held by a prompt in its window: nothing is sent, and the thread says it waits for your approval
+        assert_eq!(w.event("tell", story_id, "approval", "{}").code, 0);
+        let held = run(&["sessions", &id, "tell", "story", "Second thing"]);
+        assert_eq!(held.code, 0, "{}", held.err);
+        assert_eq!(log_lines(&w, "tell", "Second thing"), 0);
+        let notes = of_kind(&server, &id, "status");
+        assert!(
+            notes.iter().any(|one| one["text"]
+                .as_str()
+                .unwrap()
+                .contains("waits for your approval")),
+            "{notes:?}"
+        );
+
+        // the told session answers with `chat say` while its ask is open; a second answer is refused
+        let answered = say(
+            &w,
+            (story_id, "tell"),
+            &["chat", &id, "say", "The flag is checked."],
+        );
+        assert_eq!(answered.code, 0, "{}", answered.err);
+        let said: Vec<Value> = of_kind(&server, &id, "say")
+            .into_iter()
+            .filter(|one| one["who"] == "session")
+            .collect();
+        assert_eq!(said[0]["text"], "The flag is checked.");
+        assert_eq!(said[0]["fields"]["from"], story_id);
+        let twice = say(&w, (story_id, "tell"), &["chat", &id, "say", "And again."]);
+        assert_eq!(twice.code, 2, "{}", twice.out);
+
+        // a session that is not the chat's own may not run its words, and another card's session is refused
+        let outside = say(&w, (story_id, "tell"), &["sessions", &id, "list"]);
+        assert_eq!(outside.code, 2, "{}", outside.out);
+        let nobody = run(&["sessions", &id, "tell", "fix#999", "x"]);
+        assert_eq!(nobody.code, 2, "{}", nobody.out);
+        server.stop();
+    }
+
+    #[test]
+    fn the_plan_card_loses_build_it_when_the_build_starts_by_itself() {
+        let (w, _jira) = setup_with(
+            &[ticket("API-10", "Add the void flag to orders")],
+            json!({"auto_build": true}),
+            Some(json!({"on": true, "from": "08:00", "to": "19:00"})),
+        );
+        let server = serve_at(&w, "build", T0);
+        let started = post(&server, "/api/tickets/start", &json!({"key": "API-10"}));
+        assert_eq!(started["ok"], true, "{started}");
+        let id = ("API-10-orders-plan", "build");
+        assert_eq!(say(&w, id, &["step", "API-10", "plan"]).code, 0);
+        assert_eq!(say(&w, id, &["ask", "API-10", "Which", "flag?"]).code, 0);
+        assert_eq!(say(&w, id, &["unask", "API-10", "answered"]).code, 0);
+        assert_eq!(say(&w, id, &["step", "API-10", "planned"]).code, 0);
+
+        // the session's ask and its plan show in the story's Ticket chat, which opened by itself
+        let listed = get(&server, "/api/ticketchat?keys=API-10");
+        let chat_id = listed["chats"]["API-10"]["id"]
+            .as_str()
+            .expect("a Ticket chat")
+            .to_string();
+        let kinds: Vec<Value> = thread(&server, &chat_id)
+            .iter()
+            .map(|one| one["kind"].clone())
+            .collect();
+        assert_eq!(kinds, ["ask", "status", "plan"].map(Value::from).to_vec());
+        assert_eq!(
+            listed["chats"]["API-10"]["waits"], true,
+            "the plan waits for you"
+        );
+
+        // Build by itself builds it inside the working hours; the card says so and no longer waits
+        check_with(&w, "2026-11-02T09:01:00Z", "later");
+        let after = thread(&server, &chat_id);
+        let last = after.last().expect("a message");
+        assert_eq!(last["kind"], "status");
+        assert_eq!(last["text"], "PR Watch builds it by itself.");
+        let listed = get(&server, "/api/ticketchat?keys=API-10");
+        assert_eq!(listed["chats"]["API-10"]["waits"], false);
+        server.stop();
+    }
+}
+
+mod chat_ask_back {
+    //! A session the Ticket chat messaged asks back with `chat <id> ask` and its ask stays open; `say` gives the result and
+    //! closes it; a told session with no open ask, or any other word, is refused with the real rule.
+    use crate::common;
+
+    use common::chatworld::{open_started, serve_at, thread};
+    use common::ticketworld::{check, post, say, setup, ticket, T0};
+    use common::{wait, World};
+    use serde_json::json;
+
+    const STORY: &str = "API-5131-orders-plan";
+    const RULE: &str = "a told session may only ask or say while its ask is open";
+
+    /// The lines the fake window of the session under `tag` was typed, those holding `needle`.
+    fn sent(w: &World, tag: &str, needle: &str) -> Vec<String> {
+        std::fs::read_to_string(w.log(tag))
+            .unwrap_or_default()
+            .lines()
+            .filter(|line| line.contains(needle))
+            .map(String::from)
+            .collect()
+    }
+
+    /// The world, its server and the Ticket chat's id; with `tell` the story's session holds an open ask from the chat.
+    fn told(tag: &str, tell: bool) -> (World, common::server::Server, String) {
+        let (w, _jira) = setup(&[ticket("API-5131", "Add the void flag to orders")]);
+        let server = serve_at(&w, tag, T0);
+        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5131"}));
+        assert_eq!(started["ok"], true, "{started}");
+        let id = open_started(&server, "Ticket", json!({"key": "API-5131"}));
+        let mine = format!("{id}-chat");
+        assert!(wait(|| w.session(&mine).is_some()), "the chat's session");
+        if tell {
+            let told = say(
+                &w,
+                (&mine, tag),
+                &["sessions", &id, "tell", "story", "Add it"],
+            );
+            assert_eq!(told.code, 0, "{}", told.err);
+            assert_eq!(w.event(tag, STORY, "stop", "{}").code, 0);
+            check(&w, "2026-11-02T09:02:00Z");
+            assert!(wait(|| !sent(&w, tag, &format!("chat {id}")).is_empty()));
+        }
+        (w, server, id)
+    }
+
+    #[test]
+    fn an_ask_back_keeps_the_ask_open_and_your_answer_goes_to_the_told_session() {
+        let (w, server, id) = told("askback", true);
+        let ask = say(&w, (STORY, "askback"), &["chat", &id, "ask", "Which Nicu?"]);
+        assert_eq!(ask.code, 0, "{}", ask.err);
+        let asked: Vec<_> = thread(&server, &id)
+            .into_iter()
+            .filter(|one| one["kind"] == "ask")
+            .collect();
+        assert_eq!(asked.len(), 1, "{asked:?}");
+        assert_eq!(asked[0]["who"], "session");
+        assert_eq!(asked[0]["fields"]["from"], STORY);
+        let again = say(
+            &w,
+            (STORY, "askback"),
+            &["chat", &id, "ask", "Or the other?"],
+        );
+        assert_eq!(again.code, 0, "still open: {}", again.err);
+        assert_eq!(w.event("askback", STORY, "stop", "{}").code, 0);
+        let answer = post(
+            &server,
+            "/api/chat/send",
+            &json!({"id": id, "text": "The second one"}),
+        );
+        assert_eq!(answer["ok"], true, "{answer}");
+        assert!(wait(|| !sent(&w, "askback", "The second one").is_empty()));
+        let prompts = sent(&w, "askback", "The second one");
+        assert_eq!(prompts.len(), 1, "{prompts:?}");
+        for part in [
+            format!("[chat {id} · ask 1]"),
+            "ask \"<question>\"".to_string(),
+            "say \"<result>\"".to_string(),
+        ] {
+            assert!(prompts[0].contains(&part), "{part}: {}", prompts[0]);
+        }
+        server.stop();
+    }
+
+    #[test]
+    fn a_say_after_an_ask_back_closes_the_ask() {
+        let (w, server, id) = told("sayclose", true);
+        let run = |kind: &str, text: &str| say(&w, (STORY, "sayclose"), &["chat", &id, kind, text]);
+        assert_eq!(run("ask", "Which Nicu?").code, 0);
+        let said = run("say", "Added.");
+        assert_eq!(said.code, 0, "{}", said.err);
+        let kept: Vec<_> = thread(&server, &id)
+            .into_iter()
+            .filter(|one| one["kind"] == "say" && one["fields"]["from"] == STORY)
+            .collect();
+        assert_eq!(kept.len(), 1, "{kept:?}");
+        assert_eq!(run("ask", "One more?").code, 2, "closed");
+        server.stop();
+    }
+
+    #[test]
+    fn a_told_session_is_refused_with_the_real_rule() {
+        let (w, server, id) = told("rule", true);
+        let refused = say(&w, (STORY, "rule"), &["chat", &id, "working", "x"]);
+        assert_eq!(refused.code, 2, "{}", refused.out);
+        assert!(
+            format!("{}{}", refused.out, refused.err).contains(RULE),
+            "{} {}",
+            refused.out,
+            refused.err
+        );
+        server.stop();
+    }
+
+    #[test]
+    fn a_session_with_no_open_ask_is_still_refused() {
+        let (w, server, id) = told("noask", false);
+        for kind in ["ask", "say"] {
+            let run = say(&w, (STORY, "noask"), &["chat", &id, kind, "x"]);
+            assert_eq!(run.code, 2, "{kind}: {}", run.out);
+            assert!(
+                format!("{}{}", run.out, run.err).contains(RULE),
+                "{kind}: {} {}",
+                run.out,
+                run.err
+            );
+        }
+        assert!(
+            thread(&server, &id)
+                .iter()
+                .all(|one| one["fields"]["from"].is_null()),
+            "nothing kept"
+        );
+        server.stop();
+    }
+
+    #[test]
+    fn a_told_session_that_says_a_kind_that_is_no_tool_is_refused_with_the_real_rule() {
+        let (w, server, id) = told("notool", true);
+        let refused = say(&w, (STORY, "notool"), &["chat", &id, "plan", "x"]);
+        assert_eq!(refused.code, 2, "{}", refused.out);
+        assert!(
+            format!("{}{}", refused.out, refused.err).contains(RULE),
+            "{} {}",
+            refused.out,
+            refused.err
+        );
+        server.stop();
+    }
+}
+
+mod chat_refusal_red {
+    //! The chat's refusal line (`cht-sys cht-note`) draws red: where the two one-class rules would tie, `.cht-note` must
+    //! come after `.cht-sys`, or be written with both classes.
+    use std::path::Path;
+
+    fn rule_at(css: &str, selector: &str) -> Option<usize> {
+        css.lines()
+            .position(|l| l.trim_start().starts_with(&format!("{selector} {{")))
+    }
+
+    #[test]
+    fn the_chats_refusal_line_draws_red_not_muted() {
+        let css = std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard/ui/chat/chat.css"),
+        )
+        .unwrap();
+        let sys = rule_at(&css, ".cht-sys").expect("a .cht-sys rule");
+        let both = rule_at(&css, ".cht-sys.cht-note");
+        let note = rule_at(&css, ".cht-note");
+        let red_wins = both.is_some() || note.is_some_and(|n| n > sys);
+        assert!(
+            red_wins,
+            "the muted .cht-sys rule comes after .cht-note, so a refusal reads like a status line"
+        );
+    }
+}

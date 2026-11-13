@@ -132,6 +132,11 @@ pub trait World {
     fn is_ancestor(&mut self, a: &str, b: &str) -> bool;
     /// That sha's commits that are not on origin/main replayed over it in the work folder `ship`: the new sha, "" when it could not
     fn replay(&mut self, sha: &str) -> String;
+    /// The files a git range changed ("a..b", "main...b")
+    fn changed_in(&mut self, range: &str) -> Vec<String>;
+    /// fmt and clippy of that replayed sha (checked out in the work folder `ship`): the failing step, none when both pass; and
+    /// the log of the run
+    fn free_cargo(&mut self, sha: &str) -> (Vec<String>, String);
     /// git push origin <sha>:main
     fn push(&mut self, sha: &str) -> bool;
     /// The item in flight of that queue folder (state/shipping-<folder>.json)

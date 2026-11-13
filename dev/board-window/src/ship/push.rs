@@ -4,6 +4,7 @@
 // runner's item since its base (the work folder `ship`). No network, VPN off or GitHub down: the push waits for it (1, 2, 4, 8,
 // then every 10 min), replayed again over main each time main moved meanwhile. Then its item leaves its queue (mark.rs). The
 // runners' own ship (ship.rs) pushes through here too.
+use super::cargo::{is_rust, CARGO_MISSING};
 use super::world::Real;
 use super::{mark, short, Held, World, MAIN};
 use crate::reader::items::lanes;
@@ -36,15 +37,51 @@ pub fn bigger(a: &str, b: &str) -> String {
     if a == "minor" || b == "minor" { "minor".to_string() } else if a.is_empty() { b.to_string() } else { a.to_string() }
 }
 
-/// `sha` replayed over main when main moved (all its commits not on main): the sha on top of main, "" when it could not (said in
+/// A replayed commit that fails cargo's fmt or clippy: it is not pushed. The ship sends it to a fix session
+pub struct Broke {
+    pub sha: String,
+    pub bad: Vec<String>,
+    pub log: String,
+}
+
+/// What a push gave: the sha that landed, or why not. `Err(None)`: it could not (said in queue.log)
+pub type Landing = Result<String, Option<Broke>>;
+
+/// Whether the replay of `old` as `new` needs cargo's free steps: main's new commits or the replayed commit touch Rust
+fn rust_moved(w: &mut dyn World, old: &str, new: &str) -> bool {
+    let mut files = w.changed_in(&format!("{old}..{new}")); // what main added since `old` forked
+    files.extend(w.changed_in(&format!("{MAIN}...{new}"))); // what the replayed commit changes
+    files.iter().any(|path| is_rust(path))
+}
+
+/// `new`, the replay of `old`, held to fmt and clippy when Rust moved (2026-11-11: two builds that passed alone broke main
+/// together): the failure, none when it may go
+fn replay_checked(w: &mut dyn World, old: &str, new: &str) -> Result<(), Option<Broke>> {
+    if !rust_moved(w, old, new) {
+        return Ok(());
+    }
+    w.say(&format!("  {} runs cargo (fmt, clippy)", short(new)));
+    let (bad, log) = w.free_cargo(new);
+    if bad.first().is_some_and(|step| step == CARGO_MISSING) {
+        w.say(&format!("  cargo is not installed for {}: stopping", short(new)));
+        return Err(None);
+    }
+    if bad.is_empty() {
+        return Ok(());
+    }
+    w.say(&format!("  {} fails cargo: {}", short(new), bad.join(" ")));
+    Err(Some(Broke { sha: new.to_string(), bad, log }))
+}
+
+/// `sha` replayed over main when main moved (all its commits not on main): the sha on top of main, or why not (said in
 /// queue.log)
-fn over_main(w: &mut dyn World, sha: &str) -> String {
+fn over_main(w: &mut dyn World, sha: &str) -> Landing {
     let mut sha = sha.to_string();
     let mut tries = 0;
     while !w.is_ancestor(MAIN, &sha) {
         if tries == REPLAYS {
             w.say(&format!("  main moved under {} again and again: stopping (rebase by hand)", short(&sha)));
-            return String::new();
+            return Err(None);
         }
         if tries > 0 {
             w.fetch();
@@ -52,24 +89,24 @@ fn over_main(w: &mut dyn World, sha: &str) -> String {
         let moved = w.replay(&sha);
         if moved.is_empty() {
             w.say(&format!("  main moved under {}: stopping (rebase by hand)", short(&sha)));
-            return String::new();
+            return Err(None);
         }
         w.say(&format!("  {} replayed over main: {}", short(&sha), short(&moved)));
+        replay_checked(w, &sha, &moved)?;
         sha = moved;
         tries += 1;
     }
-    sha
+    Ok(sha)
 }
 
 /// `sha` pushed to main, replayed over it first when main moved, and again each time main moved while the push waited
-/// (2026-10-14: main moved during 5 h without the network, and the lane stopped once it came back): the sha pushed, "" when it
-/// could not
-fn to_main(w: &mut dyn World, sha: &str) -> String {
+/// (2026-10-14: main moved during 5 h without the network, and the lane stopped once it came back): the sha pushed, or why not
+fn to_main(w: &mut dyn World, sha: &str) -> Landing {
     w.fetch();
     let mut sha = sha.to_string();
     for tries in 1.. {
-        sha = over_main(w, &sha);
-        if sha.is_empty() || w.push(&sha) {
+        sha = over_main(w, &sha)?;
+        if w.push(&sha) {
             break;
         }
         let wait = push_wait(tries);
@@ -79,26 +116,28 @@ fn to_main(w: &mut dyn World, sha: &str) -> String {
         w.sleep(wait);
         w.fetch();
     }
-    sha
+    Ok(sha)
 }
 
-/// `sha` pushed to main, replayed over it first when main moved: the sha that landed, none when it could not (said in queue.log)
-pub fn push_only(w: &mut dyn World, sha: &str) -> Option<String> {
-    let pushed = to_main(w, sha);
-    if pushed.is_empty() {
-        return None;
-    }
+/// `sha` pushed to main, replayed over it first when main moved: the sha that landed, or why not (said in queue.log)
+fn landed(w: &mut dyn World, sha: &str) -> Landing {
+    let pushed = to_main(w, sha)?;
     w.shipped(&pushed);
     w.say(&format!("  pushed {} to main", short(&pushed)));
-    Some(pushed)
+    Ok(pushed)
+}
+
+/// [landed], for a caller that needs only whether it did
+pub fn push_only(w: &mut dyn World, sha: &str) -> Option<String> {
+    landed(w, sha).ok()
 }
 
 /// Under the ship lock: `sha` pushed, its lane's bump kept for the next release (a test fix or a tools item keeps none). `noted`: the
-/// queue folder whose record says the item is on main (a ship's). The sha that landed, none when the push could not land
-pub fn push_and_note(w: &mut dyn World, lane: &str, sha: &str, noted: Option<&str>) -> Option<String> {
+/// queue folder whose record says the item is on main (a ship's). The sha that landed, or why not
+pub fn land(w: &mut dyn World, lane: &str, sha: &str, noted: Option<&str>) -> Landing {
     let build = short(sha);
     let held = Held::take(w, &format!("push of {build}"), &format!("pushes {build}"));
-    let pushed = push_only(&mut *held.0, sha)?;
+    let pushed = landed(&mut *held.0, sha)?;
     if let Some(folder) = noted {
         mark::note_pushed(&mut *held.0, folder, &pushed);
     }
@@ -106,7 +145,12 @@ pub fn push_and_note(w: &mut dyn World, lane: &str, sha: &str, noted: Option<&st
         let kind = bigger(&held.0.kind_left(), lane_kind(lane)); // the lane's bump, kept until a cut lands
         held.0.keep_kind(&kind);
     }
-    Some(pushed)
+    Ok(pushed)
+}
+
+/// [land], for a caller that needs only whether it did
+pub fn push_and_note(w: &mut dyn World, lane: &str, sha: &str, noted: Option<&str>) -> Option<String> {
+    land(w, lane, sha, noted).ok()
 }
 
 /// The doctor's push for that lane's runner: `sha` pushed, then its item out of its queue (the folder `own`, or any

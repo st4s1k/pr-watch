@@ -463,6 +463,17 @@ impl World for Real {
         self.replay_in(&ship, sha, MAIN, "", true)
     }
 
+    fn changed_in(&mut self, range: &str) -> Vec<String> {
+        self.out(&["diff", "--name-only", range]).lines().filter(|l| !l.is_empty()).map(String::from).collect()
+    }
+
+    /// In the work folder `ship`, never the test folder
+    fn free_cargo(&mut self, sha: &str) -> (Vec<String>, String) {
+        let log = self.q.tools.join("sessions").join(format!("cargo-{}.log", short(sha)));
+        let bad = super::cargo::run_free(&super::cargo::rust_root(&self.work.join("ship")), &log, &super::cargo::home().join("bin/cargo"));
+        (bad, log.display().to_string())
+    }
+
     fn push(&mut self, sha: &str) -> bool {
         self.quiet(&["push", "-q", "origin", &format!("{sha}:main")])
     }

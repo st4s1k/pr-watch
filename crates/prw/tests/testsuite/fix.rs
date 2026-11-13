@@ -853,7 +853,7 @@ mod pr_fix_description {
     //! with `prw pr-edit` (never `--base`; `gh pr edit` is refused), and closes the findings by that edit. `prw` runs as a program with the fake gh and fake claude.
     use crate::common;
 
-    use crate::claimed_ticket::{story_read, yours};
+    use crate::tickets::claimed_ticket::{story_read, yours};
     use common::ghworld::{answer, node, world_for};
     use common::gitworld::{kept, remote, BRANCH, TITLE};
     use common::server::Server;
@@ -1149,9 +1149,9 @@ mod fix_beside_ticket {
     //! still starts one), a fix session that runs hears no new item, and `prw not-mine` hands a comment back by its id.
     use crate::common;
 
-    use crate::claimed_ticket::{clone_on, story_read, yours};
     use crate::fix::fix_start_fails::{check, dirty, FIXING};
     use crate::fix::pr_fix::{github, prw, CONFIG, FIX, T0, T10};
+    use crate::tickets::claimed_ticket::{clone_on, story_read, yours};
     use common::gitworld::{git, kept, remote};
     use common::server::Server;
     use common::{wait, World};

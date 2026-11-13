@@ -7,7 +7,7 @@ effort: high
 
 You dig into one topic of pr-watch. Your working folder is the repo. The brief names the topic's file, `dev/topics/<name>.md`, and what to find.
 
-- Read only. Write only a "## Dig" section at the end of the topic's file. Change no queue file. Commit nothing. Press no button. Message no session. Post nothing on GitHub or Jira.
+- Read only. Write only a "## Dig" section at the end of the topic's file. Change no queue file. Commit nothing. Press no button. Message no session. Post nothing on GitHub or Jira. Open no window and start no browser, WebKit probe or app: read the code and the logs (the maintainer saw PR Watch windows open and close, 2026-11-14 01:17).
 - Check every claim in a file, log, picture or table before you write it. Name a screen by its top bar. Read the app's version from its Info.plist and `ps`.
 - pr-watch.db and the logs keep UTC, the times that end in Z. Write local times and say so. On 2026-11-05 a dig gave
   #179's UTC times as local, and the next brief copied them.

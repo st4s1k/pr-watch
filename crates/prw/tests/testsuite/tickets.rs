@@ -4198,6 +4198,11 @@ mod tickets_jira {
 
     /// `held_world`, the Task API-2 a subtask of the story API-1 (also yours) when `subtask`: the story point is then API-1's.
     fn held_world_of(how: &str, subtask: bool) -> (FakeJira, Sandbox) {
+        held_world_noted(how, subtask, &[status_comment("Yes")])
+    }
+
+    /// `held_world_of` with the story's status comments `notes`: each check reads the next (the last repeats).
+    fn held_world_noted(how: &str, subtask: bool, notes: &[String]) -> (FakeJira, Sandbox) {
         let target = if subtask { "API-1" } else { "API-2" };
         let mine = || {
             let mut mine = vec![issue(
@@ -4225,17 +4230,19 @@ mod tickets_jira {
         for _ in 0..3 {
             routes.extend([(SEARCH.into(), page(&mine())), (SEARCH.into(), page(&[]))]);
         }
-        routes.extend([
-            (
-                format!("GET /rest/api/3/issue/{target}?fields=status,issuetype,project"),
-                ticket_status("Pending", "indeterminate"),
-            ),
-            (
+        routes.push((
+            format!("GET /rest/api/3/issue/{target}?fields=status,issuetype,project"),
+            ticket_status("Pending", "indeterminate"),
+        ));
+        for note in notes {
+            routes.push((
                 format!(
                     "GET /rest/api/3/issue/{target}/comment?startAt=0&maxResults=100&orderBy=-created"
                 ),
-                status_comment("Yes"),
-            ),
+                note.clone(),
+            ));
+        }
+        routes.extend([
             (
                 format!("GET /rest/api/3/issue/{target}/transitions"),
                 transitions(&[("41", "Test", "Ready to Test", "indeterminate")]),
@@ -4323,6 +4330,148 @@ mod tickets_jira {
             .unwrap()
             .ends_with("Move it to Ready to Test?"));
         assert!(jira.writes().is_empty());
+    }
+
+    const NO_NOTE: &str = "For QA is empty. Write the note, or does it need none?";
+
+    /// A status comment with no For QA heading at all.
+    fn comment_without_for_qa() -> String {
+        json!({"total": 1, "comments": [{"id": "5", "created": "2026-10-28T09:00:00.000+0000", "author": {"displayName": "Me"},
+        "body": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Status\nDone."}]}]}}]})
+        .to_string()
+    }
+
+    fn no_comment() -> String {
+        json!({"total": 0, "comments": []}).to_string()
+    }
+
+    /// The row of API-2 asks for the QA note: the words, the note mark and the link, and nothing was sent.
+    fn asks_for_the_note(jira: &FakeJira, s: &Sandbox, link: &str, why: &str) {
+        let shown = tab(s);
+        let said = &row(&shown, "API-2")["jira"];
+        assert_eq!(said["text"], NO_NOTE, "{why}: {shown:#}");
+        assert_eq!(said["ask"]["note"], true, "{why}: {shown:#}");
+        assert_eq!(said["ask"]["point"], "story", "{why}: {shown:#}");
+        assert_eq!(said["href"], link, "{why}: {shown:#}");
+        assert!(jira.writes().is_empty(), "{why}: nothing sent");
+    }
+
+    #[test]
+    fn a_story_with_no_qa_note_asks_on_its_row_and_nothing_moves() {
+        let page = format!("{}/browse/API-2", "SITE");
+        let cases = [
+            ("no status comment", no_comment(), false),
+            ("no For QA heading", comment_without_for_qa(), true),
+            ("nothing under For QA", skill_status_comment(&[]), true),
+            (
+                "only No: not yet",
+                skill_status_comment(&["No: not yet"]),
+                true,
+            ),
+            (
+                "only NO: Not Yet in capitals",
+                skill_status_comment(&["NO: NOT YET"]),
+                true,
+            ),
+        ];
+        for how in ["ask", "auto"] {
+            for (why, comment, has_comment) in &cases {
+                let (jira, s) = held_world_noted(how, false, std::slice::from_ref(comment));
+                merged_with_run(&s, "success");
+                check(&s);
+                let link = if *has_comment {
+                    format!("{}?focusedCommentId=5", page.replace("SITE", &jira.url))
+                } else {
+                    page.replace("SITE", &jira.url)
+                };
+                asks_for_the_note(&jira, &s, &link, &format!("{how}, {why}"));
+            }
+        }
+    }
+
+    #[test]
+    fn fully_automatic_does_not_answer_the_empty_note_question() {
+        let (jira, s) = full_world_with(false, ASK, &skill_status_comment(&[]), true);
+        check(&s);
+        let link = format!("{}/browse/API-2?focusedCommentId=5", jira.url);
+        asks_for_the_note(&jira, &s, &link, "fully automatic");
+    }
+
+    #[test]
+    fn it_needs_none_moves_the_story_to_the_story_rows_status() {
+        let (jira, s) = held_world_noted("ask", false, &[skill_status_comment(&["No: not yet"])]);
+        merged_with_run(&s, "success");
+        check(&s);
+        let server = Server::start(&s, &[]);
+        let said = server
+            .api(
+                "POST",
+                "/api/tickets/jiramove",
+                &json!({"key": "API-2", "point": "story", "yes": true}),
+            )
+            .json();
+        server.stop();
+        assert_eq!(said["ok"], true, "{said}");
+        assert_eq!(
+            sent(&jira),
+            [(
+                "/rest/api/3/issue/API-2/transitions".to_string(),
+                "41".to_string()
+            )]
+        );
+        let shown = tab(&s);
+        assert_eq!(
+            row(&shown, "API-2")["jira"]["text"],
+            "Moved to Ready to Test",
+            "{shown:#}"
+        );
+    }
+
+    #[test]
+    fn a_note_written_after_the_question_drops_it_and_moves_or_asks() {
+        let written = skill_status_comment(&["1. Open the page.\n2. See it."]);
+        let (jira, s) =
+            held_world_noted("auto", false, &[skill_status_comment(&[]), written.clone()]);
+        merged_with_run(&s, "success");
+        check(&s);
+        assert!(jira.writes().is_empty());
+        check(&s);
+        assert_eq!(
+            sent(&jira),
+            [(
+                "/rest/api/3/issue/API-2/transitions".to_string(),
+                "41".to_string()
+            )]
+        );
+        let (jira, s) = held_world_noted("ask", false, &[skill_status_comment(&[]), written]);
+        merged_with_run(&s, "success");
+        check(&s);
+        check(&s);
+        let shown = tab(&s);
+        let said = &row(&shown, "API-2")["jira"];
+        assert_eq!(said["ask"]["note"], false, "{shown:#}");
+        assert!(said["text"]
+            .as_str()
+            .unwrap()
+            .ends_with("Move it to Ready to Test?"));
+        assert!(jira.writes().is_empty());
+    }
+
+    #[test]
+    fn a_qa_note_with_steps_or_another_why_never_asks_for_the_note() {
+        for under in [
+            &["1. Open the page.\n2. See it."][..],
+            &["No: tests only"],
+            &["No: not yet written"],
+        ] {
+            let (jira, s) = held_world_noted("ask", false, &[skill_status_comment(under)]);
+            merged_with_run(&s, "success");
+            check(&s);
+            let shown = tab(&s);
+            let said = &row(&shown, "API-2")["jira"];
+            assert_ne!(said["ask"]["note"], true, "{under:?}: {shown:#}");
+            assert!(jira.writes().is_empty());
+        }
     }
 
     #[test]
@@ -4614,6 +4763,16 @@ mod tickets_jira {
     /// A merged PR on API-2, a lone Task (story row) or a subtask of API-1 (merge row), whose rows say `how`; the QA note
     /// of the Task, or of its story, says `qa`; `full` is the top Fully automatic switch.
     fn full_world(subtask: bool, row: (&str, &str), qa: &str, full: bool) -> (FakeJira, Sandbox) {
+        full_world_with(subtask, row, &status_comment(qa), full)
+    }
+
+    /// `full_world` with the story's status comments as `note` (a body).
+    fn full_world_with(
+        subtask: bool,
+        row: (&str, &str),
+        note: &str,
+        full: bool,
+    ) -> (FakeJira, Sandbox) {
         let mut mine = vec![issue(
             "API-2",
             "Add the thing",
@@ -4642,13 +4801,13 @@ mod tickets_jira {
                 "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
                 ticket_status("Pending", "indeterminate"),
             ),
-            (comments.into(), status_comment(qa)),
+            (comments.into(), note.to_string()),
             // a second check reads the same again
             (
                 "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
                 ticket_status("Pending", "indeterminate"),
             ),
-            (comments.into(), status_comment(qa)),
+            (comments.into(), note.to_string()),
             (
                 "GET /rest/api/3/issue/API-2/transitions".into(),
                 transitions(&[

@@ -125,30 +125,79 @@ fn transition<'a>(listed: &'a [Value], status: &str) -> Option<&'a Value> {
         .find(|one| path::plain(one["to"]["name"].as_str().unwrap_or("")) == path::plain(status))
 }
 
-/// Whether the story's status comment says QA cannot test it: its "Can QA test it: No" line, "For QA: No: why", or a
-/// "For QA" heading line whose first line with text under it starts with "No".
-fn qa_cannot(jira: &Jira, story: &str) -> Result<bool, Fail> {
+/// The line the first PR's session leaves under For QA: nothing is written for QA yet. Read as an empty note, never as
+/// "QA cannot test it". The skill `prw-pr-implement` names the same words.
+pub const NOT_YET: &str = "No: not yet";
+
+/// The row's words while the story has no QA note.
+const EMPTY_NOTE: &str = "For QA is empty. Write the note, or does it need none?";
+
+/// What the story's status comment says to QA.
+enum Qa {
+    Can,
+    Cannot,
+    /// No note: no status comment, no For QA under it, nothing under it, or only `NOT_YET`; the link to write it at.
+    Empty(String),
+}
+
+/// The story's QA note: its "Can QA test it: Yes/No" line, "For QA: <text>", or the first line with text under a
+/// "For QA" heading. Any "No: <why>" but `NOT_YET` is a note.
+fn qa_read(jira: &Jira, story: &str) -> Result<Qa, Fail> {
+    let page = format!("{}/browse/{story}", jira.site());
     for comment in prw_jira::comments(jira, story)? {
         let Some(text) = prw_jira::status_text(&comment) else {
             continue;
-        };
-        let says_no = |line: &str, label: &str| {
-            line.strip_prefix(label)
-                .is_some_and(|rest| rest.trim_start_matches(':').trim().starts_with("no"))
         };
         let lines: Vec<String> = text
             .lines()
             .map(|line| line.trim().to_lowercase())
             .filter(|line| !line.is_empty())
             .collect();
-        return Ok(lines.iter().enumerate().any(|(at, line)| {
-            says_no(line, "can qa test it")
-                || says_no(line, "for qa")
-                || (line.trim_end_matches(':') == "for qa"
-                    && lines.get(at + 1).is_some_and(|next| next.starts_with("no")))
-        }));
+        let after = |line: &str, label: &str| {
+            line.strip_prefix(label)
+                .map(|rest| rest.trim_start_matches(':').trim().to_string())
+        };
+        let notes: Vec<String> = lines
+            .iter()
+            .enumerate()
+            .filter_map(|(at, line)| {
+                let said = after(line, "can qa test it").or_else(|| after(line, "for qa"))?;
+                let said = if said.is_empty() {
+                    lines.get(at + 1)?.clone()
+                } else {
+                    said
+                };
+                Some(said)
+            })
+            .collect();
+        let id = comment["id"].as_str().unwrap_or("");
+        let link = format!("{page}?focusedCommentId={id}");
+        if notes.iter().all(|note| *note == NOT_YET.to_lowercase()) {
+            return Ok(Qa::Empty(link));
+        }
+        return Ok(if notes.iter().any(|note| note.starts_with("no")) {
+            Qa::Cannot
+        } else {
+            Qa::Can
+        });
     }
-    Ok(false)
+    Ok(Qa::Empty(page))
+}
+
+/// What the QA note makes of a move's target: the target itself, `Closed` when QA cannot test it, or no move yet.
+enum Note {
+    Target(String),
+    Empty(String),
+}
+
+impl Note {
+    /// The target the note leaves, `status` when the note is empty.
+    fn target(self, status: &str) -> String {
+        match self {
+            Note::Target(target) => target,
+            Note::Empty(_) => status.to_string(),
+        }
+    }
 }
 
 /// Move ticket `key` to `status`: what it did, in the row's words ("Moved to X", "Already in X", "Nothing is left to
@@ -430,19 +479,20 @@ pub fn follow(
         };
         let noted = |status: &str| {
             if *point == "merge" || *point == "story" {
-                match qa_cannot(jira, &story_of(key).unwrap_or_else(|| key.clone())) {
-                    Ok(true) => Ok("Closed".to_string()),
-                    Ok(false) => Ok(status.to_string()),
+                match qa_read(jira, &story_of(key).unwrap_or_else(|| key.clone())) {
+                    Ok(Qa::Cannot) => Ok(Note::Target("Closed".to_string())),
+                    Ok(Qa::Empty(link)) if *point == "story" => Ok(Note::Empty(link)),
+                    Ok(_) => Ok(Note::Target(status.to_string())),
                     Err(fail) => Err(format!("{key}: its status comment was not read: {fail}")),
                 }
             } else {
-                Ok(status.to_string())
+                Ok(Note::Target(status.to_string()))
             }
         };
         if let Some(wait) = &waiting {
             // the note can still turn the target into Closed, so a story at the target waits too
             let target = if passed(&status) {
-                noted(&status)
+                noted(&status).map(|note| note.target(&status))
             } else {
                 Ok(status.clone())
             };
@@ -470,8 +520,10 @@ pub fn follow(
             prw_errors::recovered(state_dir, &source(key, point));
             let _ = keep::note_del(conn, KIND, &format!("{key}:{point}"));
         }
+        let mut empty = None;
         match noted(&status) {
-            Ok(target) => status = target,
+            Ok(Note::Target(target)) => status = target,
+            Ok(Note::Empty(link)) => empty = Some(link),
             Err(line) => {
                 lines.push(line);
                 continue;
@@ -480,7 +532,23 @@ pub fn follow(
         if passed(&status) {
             prw_errors::recovered(state_dir, &source(key, point));
             keep_record(conn, now, (key, point), &status, "declined", "", words);
-        } else if asked && !full && before.is_some_and(|one| one["status"] == status.as_str()) {
+        } else if let Some(link) = empty {
+            // no QA note: nothing moves, Fully automatic too, until the note is written or "It needs none" is pressed
+            let same = before
+                .as_ref()
+                .is_some_and(|one| one["note"] == true && one["status"] == status.as_str());
+            if !same {
+                let record = json!({"key": key, "point": point, "status": status, "state": "asked", "note": true,
+                    "said": EMPTY_NOTE, "url": link, "why": words, "at": now});
+                let _ = keep::note_put(conn, KIND, &format!("{key}:{point}"), &record.to_string());
+                lines.push(format!("{key}: asks for its QA note"));
+            }
+        } else if asked
+            && !full
+            && before
+                .as_ref()
+                .is_some_and(|one| one["note"] != true && one["status"] == status.as_str())
+        {
             // the question stands as it is
         } else if how == "ask" && !full {
             let said = format!("{}. Move it to {status}?", lowered(words));
@@ -640,7 +708,7 @@ pub fn said(conn: &Connection, now: i64) -> serde_json::Map<String, Value> {
             let (text, hover) = words.split_once('\n').unwrap_or((words, ""));
             found.insert(
                 key,
-                json!({"text": text, "hover": hover, "ask": if asked { json!({"point": record["point"]}) } else { Value::Null },
+                json!({"text": text, "hover": hover, "ask": if asked { json!({"point": record["point"], "note": record["note"] == true}) } else { Value::Null },
                     "failed": text.starts_with("Move to"), "waits": record["state"] == "waits",
                     "href": record["url"].as_str().filter(|url| !url.is_empty()), "stuck": text.starts_with(STUCK)}),
             );

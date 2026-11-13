@@ -116,7 +116,7 @@ fn go(q: &Queue, args: &[String]) -> Went {
         "fold" => fold(q, word(1), word(2), word(3), &args[4..]),
         _ => change(q, how, word(1), word(2), word(3), word(4)),
     })
-    .unwrap_or_else(Went::Refused)
+    .unwrap_or_else(|why| Went::Refused(why.into()))
 }
 
 /// `fold <lane> <size> <title> <id> <id>...` with the lock held

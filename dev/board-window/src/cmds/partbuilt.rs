@@ -4,6 +4,7 @@
 use super::files;
 use super::told::{self, Told};
 use crate::control::tag_of;
+use crate::error::Error;
 use crate::queue::pair::{read_item, rel_of};
 use crate::queue::Queue;
 use crate::reader::lanes::{split, start_item, REFACTOR2};
@@ -13,8 +14,8 @@ use std::path::Path;
 
 /// The line to say for part `n` of the fold these lines started last (`parts`: an item's part files by its title, 0 when the
 /// lane has no such item), or why nothing is said
-pub fn part_built(lines: &[String], parts: impl Fn(&str) -> usize, n: &str, words: &str) -> Result<String, String> {
-    let no = |why: String| Err(format!("part-built: {why}"));
+pub fn part_built(lines: &[String], parts: impl Fn(&str) -> usize, n: &str, words: &str) -> Result<String, Error> {
+    let no = |why: String| Err(Error::Refused(format!("part-built: {why}")));
     let Some(start) = lines.iter().rev().find(|l| l.contains(" start: ")) else { return no("this lane started no item".into()) };
     let title = start_item(start).trim().to_string();
     let total = parts(&title);
@@ -54,7 +55,7 @@ pub fn run_on(q: &Queue, lane: &str, builder: &str, args: &[String], today: &str
             files::say(&q.tools, &format!("{tag}{line}"));
             told::said(String::new())
         }
-        Err(why) => told::failed(1, why),
+        Err(why) => told::failed(1, why.to_string()),
     }
 }
 

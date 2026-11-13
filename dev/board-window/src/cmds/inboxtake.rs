@@ -6,6 +6,7 @@
 use super::files::with_lock;
 use super::queueadd::Said;
 use super::queuedir;
+use crate::error::Error;
 use crate::queue::inbox::has_inbox;
 use crate::queue::Queue;
 use std::path::Path;
@@ -37,7 +38,7 @@ pub fn take_on(q: &Queue, args: &[String]) -> Said {
     let taken = with_lock(&q.tools.join("state/queue-folder.lock.d"), || { // the runner's sync waits: no half-made folder is committed
         let count = q.take_inbox(lane)?;
         q.save(&format!("inbox: {count} items from the {lane} inbox"));
-        Ok::<usize, String>(count)
+        Ok::<_, Error>(count)
     })
     .and_then(|r| r);
     match taken {

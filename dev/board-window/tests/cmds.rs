@@ -542,6 +542,30 @@ fn set_setting_side_by_side_and_source_keep_their_exit_codes() {
 }
 
 #[test]
+fn the_last_commands_keep_their_exit_codes() {
+    use prw_dev::Error;
+    let t = tools("lastcodes");
+    for (call, usage) in [
+        (vec!["gate-set", "nope"], "usage:"),
+        (vec!["lane-mark", "x", "bad"], "usage:"),
+        (vec!["endsession", "1"], "usage:"),
+        (vec!["api-credit", "nope"], "usage: api-credit"),
+        (vec!["antigravity", "nope"], "usage: antigravity"),
+        (vec!["overlap"], "usage:"),
+        (vec!["test-sweep"], "usage:"),
+    ] {
+        let wrong = why(&t, &call);
+        assert!(matches!(wrong, Error::Usage(_)), "{call:?}: {wrong:?}");
+        assert_eq!(wrong.exit_code(), 2, "{call:?}");
+        assert!(wrong.to_string().starts_with(usage), "{call:?}: {wrong}");
+    }
+    let mode = why(&t, &["gate-set", r#"{"mode":"x"}"#]);
+    assert!(matches!(mode, Error::Refused(_)), "{mode:?}");
+    assert_eq!(mode.exit_code(), 1);
+    assert!(mode.to_string().starts_with("mode is one of"), "{mode}");
+}
+
+#[test]
 fn groom_check_and_queuedir_keep_their_exit_codes() {
     use prw_dev::Error;
     let t = tools("exitcodes-queue");
@@ -563,4 +587,14 @@ fn target_sweep_keeps_its_exit_code() {
     assert!(matches!(wrong, Error::Usage(_)), "{wrong:?}");
     assert_eq!(wrong.exit_code(), 2);
     assert!(wrong.to_string().starts_with("usage: prw-dev run target-sweep"));
+}
+
+#[test]
+fn a_press_that_ends_with_code_2_is_the_part_words_not_a_wrong_call() {
+    use prw_dev::cmds::told::{failed, press};
+    use prw_dev::Error;
+    let refusal = press(failed(2, "\"X\" is not VIP".into())).unwrap_err();
+    assert!(matches!(refusal, Error::Part(_)), "{refusal:?}");
+    assert_eq!(refusal.to_string(), "\"X\" is not VIP");
+    assert!(matches!(press(failed(1, "no".into())), Err(Error::Part(_))));
 }

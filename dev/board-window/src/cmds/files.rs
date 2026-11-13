@@ -1,5 +1,6 @@
 // What the commands share for the files they write (twins of runner/ts/records.mjs): a lock folder that holds its
 // maker's pid, a JSON file put in place whole (a temp file, then a rename), and a line in state/queue.log.
+use crate::error::{Error, IoAt};
 use serde::Serialize;
 use serde_json::{ser::PrettyFormatter, Map, Serializer, Value};
 use std::fs;
@@ -56,9 +57,9 @@ impl Drop for Held<'_> {
 
 /// `f` run while this process alone holds the lock folder `lock` (made with mkdir, its pid in it, as records.mjs's
 /// withLock does, so a node writer and this one keep out of each other); a lock whose maker has gone is taken over
-pub fn with_lock<T>(lock: &Path, f: impl FnOnce() -> T) -> Result<T, String> {
+pub fn with_lock<T>(lock: &Path, f: impl FnOnce() -> T) -> Result<T, Error> {
     if let Some(parent) = lock.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        fs::create_dir_all(parent)?;
     }
     loop {
         match fs::create_dir(lock) {
@@ -72,7 +73,7 @@ pub fn with_lock<T>(lock: &Path, f: impl FnOnce() -> T) -> Result<T, String> {
                 }
                 std::thread::sleep(Duration::from_millis(50));
             }
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return Err(e.into()),
         }
     }
     let _held = Held(lock);
@@ -88,13 +89,13 @@ pub fn pretty(value: &Value) -> String {
 }
 
 /// `text` in `tmp`, then moved over `path`: a reader never sees half of it
-pub fn put(path: &Path, tmp: &Path, text: &str) -> Result<(), String> {
-    fs::write(tmp, text).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    fs::rename(tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+pub fn put(path: &Path, tmp: &Path, text: &str) -> Result<(), Error> {
+    fs::write(tmp, text).at(tmp.display().to_string())?;
+    fs::rename(tmp, path).at(path.display().to_string())
 }
 
 /// The same `path` + ".tmp" beside it (gate.json.tmp)
-pub fn put_beside(path: &Path, text: &str) -> Result<(), String> {
+pub fn put_beside(path: &Path, text: &str) -> Result<(), Error> {
     put(path, &PathBuf::from(format!("{}.tmp", path.display())), text)
 }
 
@@ -108,7 +109,7 @@ pub fn object(path: &Path) -> Map<String, Value> {
 
 /// The record in `path` changed by `change` and saved, under the lock `<path>.lock.d` (records.mjs's update): two at
 /// once keep both. The temp file is `.<name>.<pid>.<ms>.tmp`, the file indent 1 with no newline at the end
-pub fn update_record(path: &Path, change: impl FnOnce(&mut Map<String, Value>)) -> Result<(), String> {
+pub fn update_record(path: &Path, change: impl FnOnce(&mut Map<String, Value>)) -> Result<(), Error> {
     let lock = PathBuf::from(format!("{}.lock.d", path.display()));
     with_lock(&lock, || {
         let mut record = object(path);

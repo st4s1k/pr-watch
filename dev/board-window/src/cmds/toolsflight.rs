@@ -19,6 +19,7 @@
 // began (at), so the board says how long each took. Build starts afresh at each slice of an item built in parts and again
 // when its build session begins: the times and the pauses of the slice before go, so Build never ends before it began.
 use super::files;
+use crate::error::Error;
 use crate::reader::{items, Kept};
 use serde_json::{Map, Value};
 use std::path::Path;
@@ -139,10 +140,10 @@ fn queued(tools: &Path) -> Vec<Found> {
 }
 
 /// A record put whole in `path`: a temp file beside it, then a rename
-fn write(path: &Path, record: &Map<String, Value>) -> Result<(), String> {
+fn write(path: &Path, record: &Map<String, Value>) -> Result<(), Error> {
     let folder = path.parent().filter(|p| !p.as_os_str().is_empty());
     if let Some(folder) = folder {
-        std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(folder)?;
     }
     let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis();
     let tmp = path.with_file_name(format!(".tools-flight.{}.{ms}.tmp", std::process::id()));

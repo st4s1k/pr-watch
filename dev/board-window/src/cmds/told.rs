@@ -1,5 +1,7 @@
 // What a command said and how it ended, for the commands a test calls with no process around them (groom, docsweep): the exit
 // status, stdout, stderr.
+use crate::error::Error;
+
 pub type Told = (i32, String, String);
 
 /// It ended well and printed `text` (a line ends with its own newline)
@@ -19,9 +21,13 @@ pub fn print((code, out, err): Told) -> i32 {
     code
 }
 
-/// The call's words for a press of the devboard: stdout when it ended well, else all it said as the error
-pub fn press((code, out, err): Told) -> Result<String, String> {
-    if code == 0 { Ok(out.trim_end().to_string()) } else { Err(format!("{out}{err}").trim_end().to_string()) }
+/// The call's words for a press of the devboard: stdout when it ended well, else all it said as the error. The parts it
+/// wraps are not converted yet, so their words are `Part`: a refusal of theirs is not a wrong call, whatever its code
+pub fn press((code, out, err): Told) -> Result<String, Error> {
+    if code == 0 {
+        return Ok(out.trim_end().to_string());
+    }
+    Err(Error::Part(format!("{out}{err}").trim_end().to_string()))
 }
 
 /// What a call run in this process printed, its last newline off; its errors go on the pane, as from a process of its own

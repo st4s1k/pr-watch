@@ -33,7 +33,7 @@ impl LinuxWorld for Made {
     fn has_image(&mut self) -> bool {
         self.image
     }
-    fn build_image(&mut self) -> Result<(), String> {
+    fn build_image(&mut self) -> Result<(), prw_dev::Error> {
         self.built += 1;
         Ok(())
     }

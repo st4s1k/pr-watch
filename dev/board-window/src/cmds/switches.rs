@@ -3,6 +3,7 @@
 // setSwitch in runner/ts/apicredit.mjs and setAntigravity in antigravity.mjs, as they were. `used_up`: a session found the credit gone
 // (session/world.rs).
 use super::files::{object, pretty, put_beside};
+use crate::error::Error;
 use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::Path;
@@ -17,8 +18,8 @@ fn on_off(args: &[String]) -> Option<bool> {
 }
 
 /// The API credit switch: on puts the flag and starts the count from now (the dollars spent stay, "used up" goes)
-pub fn api_credit(tools: &Path, args: &[String]) -> Result<String, String> {
-    let on = on_off(args).ok_or("usage: api-credit on|off")?;
+pub fn api_credit(tools: &Path, args: &[String]) -> Result<String, Error> {
+    let on = on_off(args).ok_or_else(|| Error::Usage("usage: api-credit on|off".into()))?;
     let state = tools.join("state");
     let flag = state.join("api-key.on");
     if !on {
@@ -28,7 +29,7 @@ pub fn api_credit(tools: &Path, args: &[String]) -> Result<String, String> {
     let (spent, sessions, _) = old_credit(&state);
     let credit = json!({"since": stamp(jiff::Timestamp::now()), "spent": spent, "sessions": sessions});
     put_beside(&state.join("api-credit.json"), &(pretty(&credit) + "\n"))?;
-    fs::write(&flag, "x").map_err(|e| e.to_string())?;
+    fs::write(&flag, "x")?;
     Ok(String::new())
 }
 
@@ -81,14 +82,14 @@ pub fn used_up(state: &Path, now: jiff::Timestamp) -> bool {
 }
 
 /// The Antigravity master switch: on puts the flag and ends the waits (a press means try now), off takes the flag away
-pub fn antigravity(tools: &Path, args: &[String]) -> Result<String, String> {
-    let on = on_off(args).ok_or("usage: antigravity on|off")?;
+pub fn antigravity(tools: &Path, args: &[String]) -> Result<String, Error> {
+    let on = on_off(args).ok_or_else(|| Error::Usage("usage: antigravity on|off".into()))?;
     let state = tools.join("state");
     if !on {
         let _ = fs::remove_file(state.join("antigravity.on"));
         return Ok(String::new());
     }
-    fs::write(state.join("antigravity.on"), "x").map_err(|e| e.to_string())?;
+    fs::write(state.join("antigravity.on"), "x")?;
     for wait in ["antigravity-until", "antigravity-misses", "antigravity-gemini-until", "antigravity-gemini-misses", "antigravity-flash-until", "antigravity-flash-misses"] {
         let _ = fs::remove_file(state.join(wait));
     }

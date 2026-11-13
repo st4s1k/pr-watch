@@ -73,14 +73,16 @@ fn send(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, St
     keep::note_del(ctx.conn, REPLY_UNSURE, &at).map_err(|why| why.line)?;
     keep::note_put(ctx.conn, REPLY_POSTED_AT, &at, &clock::stamp(ctx.now))
         .map_err(|why| why.line)?;
-    keep::posted_reply(ctx.conn, reply.id).map_err(|why| why.line)?;
+    keep::Replies::on(ctx.conn)
+        .posted(reply.id)
+        .map_err(|why| why.line)?;
     Ok(Sent::Posted)
 }
 
 /// Post what is due, how many went up. A reply that is not wanted any more is dropped and one behind a newer comment
 /// waits; the ones after them go on. A failure stops the loop: the next reply would fail the same way.
 pub fn due(ctx: &mut Ctx, repo: &Repo, key: &str) -> usize {
-    let Ok(replies) = keep::due_replies(ctx.conn, key) else {
+    let Ok(replies) = keep::Replies::on(ctx.conn).due(key) else {
         return 0;
     };
     let mut posted = 0;
@@ -92,7 +94,7 @@ pub fn due(ctx: &mut Ctx, repo: &Repo, key: &str) -> usize {
                 log::action(&format!("{key}: replied in {thread}"));
             }
             Sent::Dropped(why) => {
-                let _ = keep::drop_draft(ctx.conn, key, thread);
+                let _ = keep::Replies::on(ctx.conn).drop_draft(key, thread);
                 let _ = keep::note_del(ctx.conn, REPLY_UNSURE, &format!("{key}/{thread}"));
                 log::action(&format!("{key}: reply in {thread} dropped: {why}"));
             }

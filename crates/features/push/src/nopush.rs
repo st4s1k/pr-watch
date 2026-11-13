@@ -80,7 +80,7 @@ pub fn run(
             return Err(nothing());
         }
     }
-    let written = keep::written_replies(ctx.conn, key)?;
+    let written = keep::Replies::on(ctx.conn).written(key)?;
     if fixed.is_empty() && written.is_empty() {
         return Err(nothing());
     }
@@ -112,7 +112,7 @@ pub fn run(
         keep::note_del(ctx.conn, PASS_ENDED, key)?;
     }
     for reply in &written {
-        keep::reply_due(ctx.conn, reply.id)?;
+        keep::Replies::on(ctx.conn).due_now(reply.id)?;
     }
     let repo = state_dir
         .settings()

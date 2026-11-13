@@ -21,7 +21,7 @@ pub fn of(
             continue;
         };
         let (state, why) = said.split_once(": ").unwrap_or((&said, ""));
-        let reply = keep::last_reply(conn, key, &thread.id)?;
+        let reply = keep::Replies::on(conn).last(key, &thread.id)?;
         let posted = keep::note_get(conn, REPLY_POSTED_AT, &at)?
             .filter(|_| reply.as_ref().is_some_and(|(_, up)| *up));
         let carried = pushed["ids"]

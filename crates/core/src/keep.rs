@@ -6,6 +6,10 @@ use rusqlite::{params, Connection, OptionalExtension};
 use crate::wire::{usage, Failure};
 use crate::{clock, store};
 
+mod reply;
+use reply::POSTED;
+pub use reply::{Replies, Reply, Standing};
+
 fn broken(why: rusqlite::Error) -> Failure {
     usage(format!("pr-watch.db: {why}"))
 }
@@ -290,172 +294,6 @@ pub fn clear_staged(conn: &mut Connection, key: &str) -> Result<(), Failure> {
         .map_err(broken)
 }
 
-/// A reply a session wrote to a teammate's thread, posted after the push.
-pub struct Reply {
-    pub id: i64,
-    pub thread: String,
-    pub body: String,
-    /// When the session wrote it: a comment after this one was not seen by the session.
-    pub at: i64,
-}
-
-pub fn put_reply(
-    conn: &mut Connection,
-    key: &str,
-    thread: &str,
-    body: &str,
-    now: i64,
-) -> Result<(), Failure> {
-    let tx = store::write(conn).map_err(broken)?;
-    tx.execute(
-        "DELETE FROM replies WHERE key = ?1 AND thread = ?2 AND status != ?3",
-        params![key, thread, POSTED],
-    )
-    .map_err(broken)?;
-    tx.execute(
-        "INSERT INTO replies (key, thread, body, at) VALUES (?1, ?2, ?3, ?4)",
-        params![key, thread, body, now],
-    )
-    .map_err(broken)?;
-    tx.commit().map_err(broken)
-}
-
-/// The draft of a thread taken back: true when there was one. A reply that is posted stays.
-pub fn drop_draft(conn: &mut Connection, key: &str, thread: &str) -> Result<bool, Failure> {
-    conn.execute(
-        "DELETE FROM replies WHERE key = ?1 AND thread = ?2 AND status != ?3",
-        params![key, thread, POSTED],
-    )
-    .map(|gone| gone > 0)
-    .map_err(broken)
-}
-
-/// The draft of a thread that is not posted yet, written or due.
-pub fn draft_reply(conn: &Connection, key: &str, thread: &str) -> Result<Option<Reply>, Failure> {
-    conn.query_row(
-        "SELECT id, thread, body, at FROM replies WHERE key = ?1 AND thread = ?2 AND status != ?3 ORDER BY id DESC",
-        params![key, thread, POSTED],
-        |row| {
-            Ok(Reply {
-                id: row.get(0)?,
-                thread: row.get(1)?,
-                body: row.get(2)?,
-                at: row.get(3)?,
-            })
-        },
-    )
-    .optional()
-    .map_err(broken)
-}
-
-/// The last reply written for a thread: its words and whether it is posted.
-pub fn last_reply(
-    conn: &Connection,
-    key: &str,
-    thread: &str,
-) -> Result<Option<(String, bool)>, Failure> {
-    conn.query_row(
-        "SELECT body, status FROM replies WHERE key = ?1 AND thread = ?2 ORDER BY id DESC",
-        params![key, thread],
-        |row| Ok((row.get(0)?, row.get::<_, i64>(1)? == POSTED)),
-    )
-    .optional()
-    .map_err(broken)
-}
-
-/// The replies of a PR written and not yet due: they wait for the push of the fixes they tell about.
-const WRITTEN: i64 = 0;
-const DUE: i64 = 1;
-const POSTED: i64 = 2;
-
-/// The push carried the fixes: every reply written so far is due.
-pub fn replies_due(conn: &mut Connection, key: &str) -> Result<(), Failure> {
-    conn.execute(
-        "UPDATE replies SET status = ?2 WHERE key = ?1 AND status = ?3",
-        params![key, DUE, WRITTEN],
-    )
-    .map(|_| ())
-    .map_err(broken)
-}
-
-/// One written reply is due now, with no push to wait for.
-pub fn reply_due(conn: &mut Connection, id: i64) -> Result<(), Failure> {
-    conn.execute(
-        "UPDATE replies SET status = ?2 WHERE id = ?1 AND status = ?3",
-        params![id, DUE, WRITTEN],
-    )
-    .map(|_| ())
-    .map_err(broken)
-}
-
-/// Where a reply stands on its way up.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Standing {
-    /// Waits for the push of the fixes it tells about.
-    Written,
-    /// Posts at the next check.
-    Due,
-    Posted,
-}
-
-/// Every reply kept for a PR in the order written, with where it stands; of the posted ones only a thread's last.
-pub fn replies_of(conn: &Connection, key: &str) -> Result<Vec<(Reply, Standing)>, Failure> {
-    let mut query = conn
-        .prepare("SELECT id, thread, body, at, status FROM replies WHERE key = ?1 ORDER BY id")
-        .map_err(broken)?;
-    let rows = query
-        .query_map([key], |row| {
-            let standing = match row.get::<_, i64>(4)? {
-                WRITTEN => Standing::Written,
-                DUE => Standing::Due,
-                _ => Standing::Posted,
-            };
-            let reply = Reply {
-                id: row.get(0)?,
-                thread: row.get(1)?,
-                body: row.get(2)?,
-                at: row.get(3)?,
-            };
-            Ok((reply, standing))
-        })
-        .map_err(broken)?;
-    let mut all: Vec<(Reply, Standing)> = rows.collect::<Result<_, _>>().map_err(broken)?;
-    let last_posted: std::collections::HashMap<String, i64> = all
-        .iter()
-        .filter(|(_, standing)| *standing == Standing::Posted)
-        .map(|(reply, _)| (reply.thread.clone(), reply.id))
-        .collect();
-    all.retain(|(reply, standing)| {
-        *standing != Standing::Posted || last_posted.get(&reply.thread) == Some(&reply.id)
-    });
-    Ok(all)
-}
-
-/// The replies of a PR written and waiting for a push, in the order they were written.
-pub fn written_replies(conn: &Connection, key: &str) -> Result<Vec<Reply>, Failure> {
-    replies_in(conn, key, WRITTEN)
-}
-
-/// The push was lost: the replies written told about fixes that were not pushed.
-pub fn replies_drop(conn: &mut Connection, key: &str) -> Result<(), Failure> {
-    conn.execute(
-        "DELETE FROM replies WHERE key = ?1 AND status = ?2",
-        params![key, WRITTEN],
-    )
-    .map(|_| ())
-    .map_err(broken)
-}
-
-/// A PR ended: its replies that never went up are gone.
-pub fn drop_unposted_replies(conn: &mut Connection, key: &str) -> Result<(), Failure> {
-    conn.execute(
-        "DELETE FROM replies WHERE key = ?1 AND status != ?2",
-        params![key, POSTED],
-    )
-    .map(|_| ())
-    .map_err(broken)
-}
-
 /// The PRs with a reply not posted yet or fixes staged.
 pub fn keys_with_unsent(conn: &Connection) -> Result<Vec<String>, Failure> {
     let mut query = conn
@@ -466,48 +304,6 @@ pub fn keys_with_unsent(conn: &Connection) -> Result<Vec<String>, Failure> {
     let rows = query
         .query_map([POSTED], |row| row.get(0))
         .map_err(broken)?;
-    rows.collect::<Result<_, _>>().map_err(broken)
-}
-
-/// The replies of a PR due and not posted yet, in the order they were written.
-pub fn due_replies(conn: &Connection, key: &str) -> Result<Vec<Reply>, Failure> {
-    replies_in(conn, key, DUE)
-}
-
-fn replies_in(conn: &Connection, key: &str, status: i64) -> Result<Vec<Reply>, Failure> {
-    let mut query = conn
-        .prepare(
-            "SELECT id, thread, body, at FROM replies WHERE key = ?1 AND status = ?2 ORDER BY id",
-        )
-        .map_err(broken)?;
-    let rows = query
-        .query_map(params![key, status], |row| {
-            Ok(Reply {
-                id: row.get(0)?,
-                thread: row.get(1)?,
-                body: row.get(2)?,
-                at: row.get(3)?,
-            })
-        })
-        .map_err(broken)?;
-    rows.collect::<Result<_, _>>().map_err(broken)
-}
-
-pub fn posted_reply(conn: &mut Connection, id: i64) -> Result<(), Failure> {
-    conn.execute(
-        "UPDATE replies SET status = ?2 WHERE id = ?1",
-        params![id, POSTED],
-    )
-    .map(|_| ())
-    .map_err(broken)
-}
-
-/// The keys with a reply due.
-pub fn keys_with_due_replies(conn: &Connection) -> Result<Vec<String>, Failure> {
-    let mut query = conn
-        .prepare("SELECT DISTINCT key FROM replies WHERE status = ?1 ORDER BY key")
-        .map_err(broken)?;
-    let rows = query.query_map([DUE], |row| row.get(0)).map_err(broken)?;
     rows.collect::<Result<_, _>>().map_err(broken)
 }
 

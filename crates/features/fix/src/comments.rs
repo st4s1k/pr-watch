@@ -53,7 +53,7 @@ pub(crate) fn say(
     seen::said_for(ctx.conn, key, open)?;
     Ok(match reply {
         Some(text) => {
-            keep::put_reply(ctx.conn, key, &open.id, text, ctx.now)?;
+            keep::Replies::on(ctx.conn).put(key, &open.id, text, ctx.now)?;
             "its reply is posted after the push"
         }
         None => "no reply drafted",
@@ -105,7 +105,8 @@ pub fn post(
         .settings()
         .repo(repo)
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
-    let draft = keep::draft_reply(ctx.conn, &key, thread)?
+    let draft = keep::Replies::on(ctx.conn)
+        .draft(&key, thread)?
         .ok_or_else(|| refused(format!("{key}: no draft of {thread} to post")))?;
     match prw_push::post::one(ctx, &watched, &key, &draft) {
         Sent::Posted => Ok(format!("{key}: posted in {thread}\n")),

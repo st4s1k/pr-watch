@@ -7,7 +7,7 @@ use crate::engine::{Ctx, PR, PUSH_NOTE, PUSH_NOTE_DUE, REPLY_UNSURE};
 
 /// Forget what `key` has unsent.
 pub fn forget(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-    keep::drop_unposted_replies(ctx.conn, key)?;
+    keep::Replies::on(ctx.conn).drop_unposted(key)?;
     keep::clear_staged(ctx.conn, key)?;
     keep::note_del(ctx.conn, PUSH_NOTE, key)?;
     keep::note_del(ctx.conn, PUSH_NOTE_DUE, key)?;

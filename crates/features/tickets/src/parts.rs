@@ -20,7 +20,7 @@ use serde_json::{json, Value};
 
 use crate::prs::{self, Pr};
 use crate::ticket::Ticket;
-use crate::work::{checkout, keep_work, work_of, Work};
+use crate::work::Work;
 use crate::{plan, read};
 
 const NOTE: &str = "ticket-part";
@@ -107,7 +107,7 @@ fn ends(conn: &Connection, ticket: &str, repo: &str, found: &[Pr]) -> String {
             step.replace('_', " ")
         );
     }
-    if work_of(conn, ticket).is_some_and(|work| work.repo == repo) {
+    if Work::of(conn, ticket).is_some_and(|work| work.repo == repo) {
         return format!("the ticket's session works in {repo} now");
     }
     match newest(found, repo) {
@@ -159,19 +159,16 @@ fn begin_one(
     {
         return None; // it ended by itself: nothing starts it again
     }
-    let folder = match checkout(state_dir, repo, key) {
+    let folder = match Work::checkout(state_dir, repo, key) {
         Ok(Some(folder)) => folder,
         Ok(None) => return None,
         Err(why) => return Some(format!("{key}: its part in {repo} did not start: {why}")),
     };
-    if keep_work(
-        conn,
-        &unit,
-        &Work {
-            repo: repo.into(),
-            folder: folder.clone(),
-        },
-    )
+    if (Work {
+        repo: repo.into(),
+        folder: folder.clone(),
+    })
+    .keep(conn, &unit)
     .is_err()
     {
         return None;
@@ -213,7 +210,7 @@ fn begin_parts(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec
     for row in read::all(data) {
         let key = row["key"].as_str().unwrap_or_default();
         let step = Ticket::of(conn, key).step_word().unwrap_or_default();
-        let Some(first) = work_of(conn, key).filter(|work| !work.repo.is_empty()) else {
+        let Some(first) = Work::of(conn, key).filter(|work| !work.repo.is_empty()) else {
             continue;
         };
         if !START.contains(&step.as_str()) || Ticket::of(conn, key).sessions(conn).is_empty() {

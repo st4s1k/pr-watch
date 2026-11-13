@@ -6,7 +6,8 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::story::Story;
 
-use crate::{decisions, instructions, work};
+use crate::work::Work;
+use crate::{decisions, instructions};
 
 const RULES: &str = "ticket's rules: your user's rules for this ticket, read only; read them, and the skills they name, before any finding. A finding never asks for what they rule out (a title, a PR state, a layout they set)";
 
@@ -14,7 +15,7 @@ const RULES: &str = "ticket's rules: your user's rules for this ticket, read onl
 fn made_in(conn: &Connection, ticket: &str, repo: &str) -> bool {
     [ticket.to_string(), Story::of(conn, ticket).key]
         .iter()
-        .any(|key| work::work_of(conn, key).is_some_and(|work| work.repo == repo))
+        .any(|key| Work::of(conn, key).is_some_and(|work| work.repo == repo))
 }
 
 /// The start lines of a private review of a PR of `ticket` in `repo`: your rules (only when PR Watch's session on the

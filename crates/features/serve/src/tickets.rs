@@ -15,6 +15,7 @@ use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
 
+use prw_tickets::ticket::Ticket;
 use prw_tickets::STALE;
 
 type Ask = Query<HashMap<String, String>>;
@@ -270,11 +271,10 @@ async fn unclaim(app: State<App>, Json(request): Json<Value>) -> Response {
 /// Resume: {"key", "version"}: a stopped ticket's conversation goes on with its memory.
 async fn resume(app: State<App>, Json(request): Json<Value>) -> Response {
     click(app, "resume", request, |shared, registry, conn, request| {
-        prw_tickets::resume(
+        Ticket::of(conn, &key_of(request)).resume(
             &shared.state_dir,
             registry,
             conn,
-            &key_of(request),
             &request["version"],
             clock::now(),
         )

@@ -14,7 +14,8 @@ use prw_core::table::Registry;
 use prw_core::{log, paths, settings};
 
 use crate::ticket::Ticket;
-use crate::{prs, words, work};
+use crate::work::Work;
+use crate::{prs, words};
 
 /// What the session wrote: the PR's title, the commit message's file and the description's file.
 pub struct Given<'a> {
@@ -164,7 +165,7 @@ pub fn open(
     let ticket = paths::ticket_of(key);
     let part = ticket != key;
     let step = Ticket::of(conn, ticket).kept_state().map(String::from);
-    let Some(here) = work::work_of(conn, key).filter(|here| !here.repo.is_empty()) else {
+    let Some(here) = Work::of(conn, key).filter(|here| !here.repo.is_empty()) else {
         return Err(format!(
             "{key} has no repo and no folder yet: nothing to open a PR from"
         ));

@@ -9,7 +9,7 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 
 use crate::prs;
-use crate::work::work_of;
+use crate::work::Work;
 
 const NOTE: &str = "ticket-auto";
 /// The note that keeps the top switch's value the PRs were last given, so a flip is seen once.
@@ -51,7 +51,7 @@ pub fn start_choice(
 
 /// The card's Fully automatic switch (or Start's dialog) on `key`: kept for its PRs to come, and set on its open PRs.
 pub fn flip(conn: &mut Connection, key: &str, on: bool) -> Result<String, String> {
-    if work_of(conn, key).is_none() {
+    if Work::of(conn, key).is_none() {
         return Err(format!("no session of PR Watch's is on {key}"));
     }
     keep::note_put(conn, NOTE, key, if on { "on" } else { "off" })
@@ -88,7 +88,7 @@ fn top_flipped(conn: &mut Connection, state_dir: &StateDir) -> Vec<String> {
         return lines;
     }
     for (ticket, prs) in prs::by_ticket(conn) {
-        if work_of(conn, &ticket).is_none() || own(conn, &ticket).is_some() {
+        if Work::of(conn, &ticket).is_none() || own(conn, &ticket).is_some() {
             continue;
         }
         for pr in prs.iter().filter(|pr| pr.open()) {
@@ -109,7 +109,7 @@ fn top_flipped(conn: &mut Connection, state_dir: &StateDir) -> Vec<String> {
 pub fn switches(conn: &mut Connection, state_dir: &StateDir) -> Vec<String> {
     let mut lines = top_flipped(conn, state_dir);
     for (ticket, prs) in prs::by_ticket(conn) {
-        if work_of(conn, &ticket).is_none() {
+        if Work::of(conn, &ticket).is_none() {
             continue;
         }
         let on = chosen(conn, state_dir, &ticket);

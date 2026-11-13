@@ -11,7 +11,8 @@ use prw_core::table::Registry;
 use serde_json::{json, Value};
 
 use crate::others::LONGEST;
-use crate::{words, work};
+use crate::ticket::Ticket;
+use crate::words;
 
 const ROUND: &str = "ticket-round";
 /// The most characters of a question: one question, not a report.
@@ -178,7 +179,7 @@ pub fn press(
         "Your user answered your round of questions on My tickets.\n{}\nGo on with {key} by the prw:prw-pr-implement skill.",
         composed(&questions, &marks)
     );
-    work::tell(state_dir, conn, key, &told)?;
+    Ticket::of(conn, key).tell(state_dir, conn, &told)?;
     words::answered(reg, conn, key, now)?;
     Ok(String::new())
 }

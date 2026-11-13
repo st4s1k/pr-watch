@@ -18,8 +18,7 @@ use serde_json::{json, Value};
 
 use crate::step::Step;
 use crate::ticket::Ticket;
-use crate::work::last_session;
-use crate::{auto, prs, read, testing, words, work};
+use crate::{auto, prs, read, testing, words};
 
 /// The steps whose session has work to do: its end leaves the ticket with nobody on it.
 const SESSION_STEPS: [Step; 4] = [Step::Read, Step::Plan, Step::Build, Step::Test];
@@ -47,14 +46,15 @@ fn over(state_dir: &StateDir, conn: &Connection, key: &str) -> bool {
 
 /// The session of `key` that ended and left it with nobody on it, none while one runs, the step moved on, its owner
 /// reported its done, the ticket is over (`over`) or its question is open: that ticket asks you, and your answer takes
-/// the conversation up again (`work::tell`).
+/// the conversation up again (`Ticket::tell`).
 pub fn of(state_dir: &StateDir, conn: &Connection, key: &str) -> Option<Record> {
     let ticket = Ticket::of(conn, key);
     ticket.step().filter(|step| SESSION_STEPS.contains(step))?;
     if !ticket.sessions(conn).is_empty() || words::asked(conn, key).is_some() {
         return None;
     }
-    last_session(conn, key)
+    ticket
+        .last_session(conn)
         .filter(|one| one.state == "ended" && !record::done_since(conn, one).unwrap_or(true))
         .filter(|_| !over(state_dir, conn, key))
 }
@@ -75,7 +75,7 @@ fn source(key: &str) -> String {
 pub fn resume(state_dir: &StateDir, conn: &mut Connection, key: &str) -> Result<String, String> {
     let session =
         of(state_dir, conn, key).ok_or_else(|| format!("{key} has no ended session to resume"))?;
-    if let Some(line) = work::on_it(state_dir, conn, key)? {
+    if let Some(line) = Ticket::of(conn, key).on_it(state_dir, conn)? {
         return Err(line);
     }
     record::set_restarted(conn, &session.id, false)?;

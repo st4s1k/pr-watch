@@ -13,7 +13,6 @@ use prw_core::{keep, log};
 use serde_json::{json, Value};
 
 use crate::ticket::Ticket;
-use crate::work::last_session;
 
 const TOOL: &str = "AskUserQuestion";
 const NOTE: &str = "ticket-dialog";
@@ -86,8 +85,9 @@ fn clicked(conn: &Connection, key: &str, id: &str) -> usize {
 /// The dialog open now in the window of the live session on `key`, the question to answer next: {"id", "n", "of",
 /// "text", "header", "choices", "multi"}; none once each question was clicked.
 pub fn of(conn: &Connection, key: &str) -> Option<Value> {
-    let session = last_session(conn, key)?;
-    Ticket::of(conn, key)
+    let ticket = Ticket::of(conn, key);
+    let session = ticket.last_session(conn)?;
+    ticket
         .sessions(conn)
         .iter()
         .any(|one| one.id == session.id)
@@ -137,7 +137,9 @@ pub fn choose(
         opened["n"].as_u64().unwrap_or(0),
         opened["of"].as_u64().unwrap_or(1),
     );
-    let session = last_session(conn, key).ok_or("no session")?;
+    let session = Ticket::of(conn, key)
+        .last_session(conn)
+        .ok_or("no session")?;
     state_dir
         .press_in_session(&session.id, &keys_of(choice, of > 1 && at + 1 == of))
         .map_err(|why| format!("Its window did not take the keys: {why}"))?;

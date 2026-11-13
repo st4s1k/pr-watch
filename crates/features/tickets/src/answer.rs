@@ -10,7 +10,6 @@ use serde_json::Value;
 
 use crate::repomove::{move_repo, Restart};
 use crate::ticket::Ticket;
-use crate::work;
 use crate::{longanswer, unsent, words};
 
 const YES: [&str; 4] = ["yes", "y", "ok", "yes please"];
@@ -72,7 +71,7 @@ pub fn send(
             } else {
                 format!("Your user answers: {said}")
             };
-            work::tell(state_dir, conn, key, &told)
+            Ticket::of(conn, key).tell(state_dir, conn, &told)
         })
         .map_err(|why| {
             // the box keeps your words, and the question stays open, till they arrive

@@ -10,11 +10,12 @@ use prw_core::store::Connection;
 use prw_core::{clock, jira};
 use serde_json::{json, Value};
 
+use crate::family::{self, Family};
 use crate::prs::{self, Pr};
 use crate::ticket::Ticket;
 use crate::{
-    auto, button, card, ended, moves, mysession, order, others, prstand, read, stage, storystart,
-    storywork, triage, waiting, who,
+    auto, button, card, ended, moves, mysession, order, others, read, stage, storystart, triage,
+    waiting, who,
 };
 use crate::{path, statusfolds::Folds};
 
@@ -96,8 +97,8 @@ struct Kept<'a> {
     queued: Option<(usize, usize)>,
     /// What the sorting of its story's subtasks says of it ("For devops"), in place of "Nobody".
     sorted: Option<&'a str>,
-    /// A story's subtasks (none for any other row) and the line of where their PRs stand.
-    family: &'a [String],
+    /// The row's ticket with its subtasks (none for any other row than a story) and the line of where their PRs stand.
+    family: Family<'a>,
     stand: Option<String>,
 }
 
@@ -154,14 +155,9 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let mut drawn = json!({
         "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
         "tone": tone(row), "points": points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
-        "button": button::of(kept.state_dir, kept.conn, row, stage_state.as_deref(), (kept.prs, kept.head, kept.nested && row["subtask"] == true)), "card": card::of(kept.state_dir, kept.conn, (key, kept.family), kept.prs), "menu": mysession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, others::shown(kept.conn, row["parent"]["key"].as_str().unwrap_or(key))),
+        "button": button::of(kept.state_dir, kept.conn, row, stage_state.as_deref(), (kept.prs, kept.head, kept.nested && row["subtask"] == true)), "card": card::of(kept.state_dir, kept.conn, &kept.family, kept.prs), "menu": mysession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, others::shown(kept.conn, row["parent"]["key"].as_str().unwrap_or(key))),
     });
-    if let Some(stage) = storywork::stage(
-        kept.conn,
-        (key, kept.family),
-        stage_line,
-        kept.stand.clone(),
-    ) {
+    if let Some(stage) = kept.family.stage(kept.conn, stage_line, kept.stand.clone()) {
         drawn["stage"] = stage;
     }
     if theirs {
@@ -170,7 +166,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     if row["sprint"]["state"] == "future" && row["category"] == read::TODO {
         drawn["later"] = json!(later(&row["sprint"]));
     }
-    if storywork::has_steps(kept.conn, key, kept.family) {
+    if kept.family.has_steps(kept.conn) {
         drawn["map"] = json!(true);
     }
     if let Some(link) = card::on_prs(kept.conn, key, row["parent"]["key"].as_str()) {
@@ -535,12 +531,13 @@ pub fn answer(state_dir: &StateDir, conn: &Connection) -> Value {
         .collect();
     let (queue, most) = (auto::queue(state_dir, conn, &data), auto::most(state_dir));
     let sorted = triage::words(conn, &data);
-    let families = storywork::families(&all);
+    let families = family::all(&all);
     let mut lines: HashMap<String, Value> = all
         .iter()
         .map(|row| {
             let key = row["key"].as_str().unwrap_or("").to_string();
-            let family = families.get(&key).map_or(&[][..], Vec::as_slice);
+            let subtasks = families.get(&key).map_or(&[][..], Vec::as_slice);
+            let family = Family::new(&key, subtasks);
             let kept = Kept {
                 head: heads.contains(key.as_str()),
                 nested: row["parent"]["key"]
@@ -558,7 +555,7 @@ pub fn answer(state_dir: &StateDir, conn: &Connection) -> Value {
                     .map(|at| (at + 1, most)),
                 sorted: sorted.get(&key).map(String::as_str),
                 family,
-                stand: prstand::line(conn, family, &prs),
+                stand: family.pr_line(conn, &prs),
             };
             (key.clone(), line(row, said.get(&key), &kept))
         })

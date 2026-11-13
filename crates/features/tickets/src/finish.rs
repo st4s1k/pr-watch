@@ -8,7 +8,6 @@ use prw_core::store::Connection;
 
 use crate::prs;
 use crate::ticket::Ticket;
-use crate::work::{self, last_session};
 
 pub fn finishes(state_dir: &StateDir) -> bool {
     state_dir.settings().setting("tickets")["finish_in_jira"]
@@ -20,7 +19,7 @@ impl Ticket {
     /// Whether a session is told to finish this ticket: Finish in Jira is on and the ticket has a plan or build
     /// session. `tell` and the late rule (late.rs) both ask here, so nobody is late who was never told.
     pub fn told(&self, conn: &Connection, state_dir: &StateDir) -> bool {
-        finishes(state_dir) && last_session(conn, self.key()).is_some()
+        finishes(state_dir) && self.last_session(conn).is_some()
     }
 }
 
@@ -54,7 +53,7 @@ pub fn tell(conn: &mut Connection, state_dir: &StateDir, key: &str) -> Option<St
         return None;
     }
     let word = merged_word(key, &merged_number(conn, key));
-    Some(match work::tell(state_dir, conn, key, &word) {
+    Some(match Ticket::of(conn, key).tell(state_dir, conn, &word) {
         Ok(id) => format!("{key}: finishing: session {id} told"),
         Err(why) => format!("{key}: the session was not told: {why}"),
     })

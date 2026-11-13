@@ -8,8 +8,8 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::Value;
 
+use crate::read;
 use crate::ticket::Ticket;
-use crate::{read, work};
 
 const NOTE: &str = "ticket-comment-seen";
 /// The steps a teammate's comment is told in.
@@ -51,7 +51,7 @@ pub fn follow(
     let me = data["me"].as_str().unwrap_or("");
     let mut lines = Vec::new();
     for (key, ticket) in Ticket::with_steps(conn, &read::all(data)) {
-        if !STEPS.contains(&ticket.id()) || work::last_session(conn, &key).is_none() {
+        if !STEPS.contains(&ticket.id()) || ticket.last_session(conn).is_none() {
             continue;
         }
         let Ok(mut found) = prw_jira::comments(jira, &key) else {
@@ -69,7 +69,7 @@ pub fn follow(
             .filter(|one| seen.is_some_and(|seen| id_of(one) > seen))
             .collect();
         if !new.is_empty() {
-            match work::tell(state_dir, conn, &key, &told(&key, &new)) {
+            match ticket.tell(state_dir, conn, &told(&key, &new)) {
                 Ok(id) => lines.push(format!("{key}: a teammate's comment told to session {id}")),
                 Err(why) => {
                     lines.push(format!("{key}: a teammate's comment was not told: {why}"));

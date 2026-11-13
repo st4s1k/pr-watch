@@ -19,8 +19,8 @@ use serde_json::json;
 
 use crate::event::StepEvent;
 use crate::prs::{self, Pr};
+use crate::read;
 use crate::ticket::Ticket;
-use crate::{read, work};
 
 const BY: Who = Who::You;
 
@@ -277,7 +277,7 @@ impl GiveBack<'_> {
         }
         for one in reach(conn, key) {
             if at_not_yours(&one) {
-                if let Some(line) = work::found(state_dir, conn, &one, false)? {
+                if let Some(line) = Ticket::of(conn, &one).found(state_dir, conn, false)? {
                     return Err(line);
                 }
             }
@@ -330,7 +330,7 @@ impl GiveBack<'_> {
             if let Ok(Moved::Moved { .. }) =
                 ticket.advance((conn, reg), (StepEvent::BackOnIt, &why), by, now)
             {
-                let _ = work::begin_plan(state_dir, conn, row);
+                let _ = ticket.begin_plan(state_dir, conn, row);
             }
         }
         if !kept_prs.is_empty() {

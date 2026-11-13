@@ -27,7 +27,8 @@ pub fn ensure(
     (repo, pr): (&Repo, &PrKey),
     picture: &Picture,
 ) -> Result<PathBuf, String> {
-    let found = prw_push::checkout::ensure(ctx, state_dir, repo, pr, picture);
+    let found = prw_push::checkout::ensure(ctx, state_dir, repo, pr, picture)
+        .map_err(|why| why.to_string());
     if !unsaved(&found) {
         return found;
     }

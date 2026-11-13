@@ -6,7 +6,7 @@ use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
-use prw_core::checkouts;
+use prw_core::checkouts::{self, UNSAVED};
 use prw_core::git::Git;
 use prw_core::settings::Repo;
 use prw_core::wire::{refused, usage, Failure};
@@ -15,6 +15,7 @@ use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
 
 use crate::stopped::Stopped;
+use crate::Error;
 
 /// The live session that works in the PR's worktree, none while nobody does.
 pub fn session_in(ctx: &Ctx, place: &Path) -> Option<Record> {
@@ -33,8 +34,8 @@ pub fn ensure(
     repo: &Repo,
     pr: &PrKey,
     picture: &Picture,
-) -> Result<PathBuf, String> {
-    let git = Git::find()?;
+) -> Result<PathBuf, Error> {
+    let git = Git::find().map_err(Error::Git)?;
     let place = Checkouts::new(state_dir).pr_worktree(pr);
     Stopped(&place).give_up(ctx);
     let live = session_in(ctx, &place).is_some();
@@ -46,11 +47,18 @@ pub fn ensure(
         (&picture.branch, &picture.head),
         live,
     )
+    .map_err(|why| {
+        if why.starts_with(UNSAVED) {
+            Error::Unsaved(why)
+        } else {
+            Error::Git(why)
+        }
+    })
 }
 
 pub fn run(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<PathBuf, Failure> {
     let (watched, picture) = of(ctx, state_dir, pr)?;
-    ensure(ctx, state_dir, &watched, pr, &picture).map_err(refused)
+    ensure(ctx, state_dir, &watched, pr, &picture).map_err(|why| refused(why.to_string()))
 }
 
 /// The watched repo and the picture of a PR whose checkout is asked for.

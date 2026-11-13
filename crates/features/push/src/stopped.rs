@@ -8,19 +8,22 @@ use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
 
 use crate::checkout::session_in;
+use crate::Error;
 
 /// What a rebase stopped in the PR's worktree `0` left there.
 pub struct Stopped<'a>(pub &'a Path);
 
 impl Stopped<'_> {
     /// The files in conflict now.
-    pub fn unmerged(&self, git: &Git) -> Result<Vec<String>, String> {
+    pub fn unmerged(&self, git: &Git) -> Result<Vec<String>, Error> {
         self.files(git, &["diff", "--name-only", "--diff-filter=U"])
     }
 
     /// The files `args` makes git list in the worktree.
-    fn files(&self, git: &Git, args: &[&str]) -> Result<Vec<String>, String> {
-        let listed = git.run(self.0, args).map_err(git::said)?;
+    fn files(&self, git: &Git, args: &[&str]) -> Result<Vec<String>, Error> {
+        let listed = git
+            .run(self.0, args)
+            .map_err(|why| Error::Git(git::said(why)))?;
         Ok(listed.lines().map(String::from).collect())
     }
 

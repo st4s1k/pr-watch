@@ -51,13 +51,20 @@ pub fn carry_on(git: &Git, folder: &Path) -> Result<Attempt, String> {
         if !git.rebasing(folder) {
             return Ok(Attempt::Clean);
         }
-        let files = Stopped(folder).unmerged(git)?;
+        let files = Stopped(folder)
+            .unmerged(git)
+            .map_err(|why| why.to_string())?;
         if !files.is_empty() {
             return Ok(Attempt::Stopped(files));
         }
         let more = git.run(folder, &["-c", "core.editor=true", "rebase", "--continue"]);
         if let Err(why) = more {
-            if git.rebasing(folder) && Stopped(folder).unmerged(git)?.is_empty() {
+            if git.rebasing(folder)
+                && Stopped(folder)
+                    .unmerged(git)
+                    .map_err(|why| why.to_string())?
+                    .is_empty()
+            {
                 return Err(said(why));
             }
         }

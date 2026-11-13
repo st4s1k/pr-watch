@@ -8,6 +8,8 @@ use prw_core::reach::reach;
 use prw_core::wire::Failure;
 use prw_pr::engine::{Ctx, PR};
 
+use crate::Error;
+
 /// How a push with a lease ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Leased {
@@ -27,7 +29,7 @@ pub enum Sent {
 
 /// Push the folder's HEAD to `branch` with a lease on `read`, and say how it ended. A push that failed with the remote
 /// still at `read` is a refusal, unless it failed on the network: that is an error, the next check tries again.
-pub fn send(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Sent, String> {
+pub fn send(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Sent, Error> {
     let target = format!("HEAD:refs/heads/{branch}");
     let lease = format!("--force-with-lease=refs/heads/{branch}:{read}");
     match git.run(folder, &["push", "--quiet", &lease, "origin", &target]) {
@@ -36,13 +38,13 @@ pub fn send(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Sent, 
             let remote = format!("refs/heads/{branch}");
             let now = git
                 .run(folder, &["ls-remote", "origin", &remote])
-                .map_err(said)?;
+                .map_err(|why| Error::Git(said(why)))?;
             if now.split_whitespace().next() != Some(read) {
                 return Ok(Sent::Lost);
             }
             let words = said(why);
             if reach(&words).unanswered() {
-                Err(words)
+                Err(Error::Git(words))
             } else {
                 Ok(Sent::Refused(words))
             }
@@ -51,11 +53,11 @@ pub fn send(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Sent, 
 }
 
 /// `send` for a caller that tries again on any failure (a rebase): a refusal is an error too.
-pub fn push(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Leased, String> {
+pub fn push(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Leased, Error> {
     match send(git, folder, branch, read)? {
         Sent::Pushed => Ok(Leased::Pushed),
         Sent::Lost => Ok(Leased::Lost),
-        Sent::Refused(words) => Err(words),
+        Sent::Refused(words) => Err(Error::Refused(words)),
     }
 }
 

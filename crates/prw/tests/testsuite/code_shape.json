@@ -192,7 +192,7 @@
     "files_without_type": 4,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
-    "string_errors": 12,
+    "string_errors": 0,
     "tuple_args": 5
   },
   "reads": {

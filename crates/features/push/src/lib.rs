@@ -5,6 +5,7 @@
 //! and says "fixes staged".
 mod act;
 pub mod checkout;
+mod error;
 pub mod fixes;
 pub mod lease;
 pub mod local;
@@ -19,3 +20,4 @@ pub mod stopped;
 pub mod waiting;
 
 pub use act::register;
+pub use error::Error;

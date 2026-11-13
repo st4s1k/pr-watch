@@ -157,7 +157,7 @@ fn set_sweep(tools: &Path, off: bool) -> Result<String, String> {
         (false, set) => set,
     };
     let line = line.as_str();
-    super::setsetting::run(tools, &["groom".into(), "when".into(), line.into()], false)
+    Ok(super::setsetting::run(tools, &["groom".into(), "when".into(), line.into()], false)?)
 }
 
 fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, String> {

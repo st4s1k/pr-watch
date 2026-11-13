@@ -6,6 +6,9 @@ use std::time::Duration;
 
 use prw_core::fable::Fable;
 use prw_core::prkey::PrKey;
+use prw_core::session::client::Client;
+use prw_core::session::env::DockerEnv;
+use prw_core::session::start::Launch;
 use prw_core::session::{env, start};
 use prw_core::statedir::StateDir;
 use prw_core::{clock, log, paths, store};
@@ -148,7 +151,7 @@ fn go(
     if resume {
         // the host it replaces may still be going down
         end::wait_gone(state_dir, &session.host, Duration::from_secs(5));
-        if state_dir.session_info(&session.host).is_ok() {
+        if Client::new(state_dir).info(&session.host).is_ok() {
             record::set_state(conn, &session.id, Session::Ended)?;
             return Err(format!("session {} is still running", session.id));
         }
@@ -233,7 +236,7 @@ fn run(
         ticket: job.ticket,
         pr: &session.pr,
     };
-    state_dir.start_session(id, &label, &setup, &command)
+    Launch::new(state_dir).start(id, &label, &setup, &command)
 }
 
 /// The conversation of a resumed session already has its first prompt: it hears only what the job brings.
@@ -303,7 +306,7 @@ fn environment(state_dir: &StateDir, prw: &Path, job: &Job, id: &str) -> Vec<(St
         .map(|repo| repo.host)
         .filter(|host| !host.is_empty() && host != "github.com");
     env.extend(host.map(|host| ("GH_HOST".to_string(), host)));
-    env.extend(state_dir.docker_env());
+    env.extend(DockerEnv::new(state_dir).vars());
     env
 }
 

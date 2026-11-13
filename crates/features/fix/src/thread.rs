@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use prw_core::checkouts::Checkouts;
 use prw_core::clock::stamp;
 use prw_core::git::Git;
 use prw_core::prkey::PrKey;
@@ -175,7 +176,7 @@ fn leftovers(state_dir: &StateDir, live: &[Record], key: &str, card: &Value) -> 
     let (Ok(pr_key), Ok(git)) = (key.parse::<PrKey>(), Git::find()) else {
         return Vec::new();
     };
-    let place = state_dir.pr_worktree(&pr_key);
+    let place = Checkouts::new(state_dir).pr_worktree(&pr_key);
     let head = card["head"].as_str().unwrap_or_default();
     if live.iter().any(|one| Path::new(&one.folder) == place) {
         return Vec::new();

@@ -2,6 +2,7 @@
 //! while its login check fails (`claudenet`). Only a failure that says the network is gone pauses the loop; any other
 //! failure (a login, a repo) is the check's own to report.
 
+use prw_core::claudenet::ClaudeNet;
 use prw_core::github::Github;
 use prw_core::statedir::StateDir;
 
@@ -30,7 +31,7 @@ impl Place {
 pub fn waiting_for(state_dir: &StateDir) -> Option<Place> {
     if github_gone(state_dir) {
         Some(Place::GitHub)
-    } else if state_dir.claude_gone() {
+    } else if ClaudeNet::new(state_dir).gone() {
         Some(Place::Claude)
     } else {
         None

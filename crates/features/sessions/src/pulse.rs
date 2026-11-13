@@ -5,6 +5,7 @@
 //! `look` decides, `run` does what it says.
 
 use prw_core::door;
+use prw_core::macwait::Macwait;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -223,7 +224,7 @@ impl<'a> Pulse<'a> {
     pub fn look(&self, now: i64) -> Vec<Act> {
         let live = record::live(self.conn).unwrap_or_default();
         let logs = units::all_logs();
-        let marks = self.state_dir.macwait_live();
+        let marks = Macwait::new(self.state_dir).live();
         let mut acts = Vec::new();
         let watched: Vec<&Record> = live
             .iter()
@@ -653,8 +654,8 @@ mod tests {
         std::fs::write(marks.join("1.json"), serde_json::to_string(&mark).unwrap()).unwrap();
         let mut under = session.clone();
         under.folder = w.dir.display().to_string();
-        assert!(waits_for_the_mac(&w.dir.macwait_live(), &under));
-        assert!(!waits_for_the_mac(&w.dir.macwait_live(), &session));
+        assert!(waits_for_the_mac(&Macwait::new(&w.dir).live(), &under));
+        assert!(!waits_for_the_mac(&Macwait::new(&w.dir).live(), &session));
     }
 
     #[test]

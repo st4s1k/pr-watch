@@ -3,6 +3,7 @@ use std::path::Path;
 
 use prw_core::action::Word;
 use prw_core::home;
+use prw_core::lent::Lent;
 
 use crate::limits::Limits;
 use crate::{keptoff, Pass};
@@ -134,7 +135,8 @@ fn is_lent(args: &[String], (folder, cwd): (&Path, &Path), limits: &Limits) -> b
         .chain(args.iter().cloned())
         .collect();
     limits.may_write(&folder.to_string_lossy(), cwd)
-        && home::state_dir(None).is_ok_and(|state| state.lent_allows(&cwd.join(folder), &words))
+        && home::state_dir(None)
+            .is_ok_and(|state| Lent::new(&state).allows(&cwd.join(folder), &words))
 }
 
 fn push_line(limits: &Limits) -> String {

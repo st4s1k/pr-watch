@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use prw_core::action::Action;
 use prw_core::check::{Place, Round};
+use prw_core::daily::Daily;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
@@ -123,7 +124,7 @@ impl App {
             Action::Errors => errorwords::errors(&self, args),
             Action::ErrorsAck(ids) => errorwords::acknowledge(&self, args, ids),
             Action::Health => errorwords::health(&self, args),
-            Action::Daily => state_dir.run_daily(self.registry()),
+            Action::Daily => Daily::new(state_dir).run(self.registry()),
             Action::Serve => self.serve(args),
             Action::Quit => prw_serve::Serve::of(state_dir).quit(),
             Action::Press(button) => prw_serve::Serve::of(state_dir).press(button, args.json()),

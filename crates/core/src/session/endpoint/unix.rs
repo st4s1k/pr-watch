@@ -6,16 +6,27 @@ use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::UnixStream as Stream;
 use std::path::PathBuf;
 
-use super::Duplex;
+use super::{Duplex, Endpoint};
 
-impl StateDir {
-    pub fn connect_session(&self, id: &str) -> io::Result<Stream> {
-        Stream::connect(self.endpoint_marker(id))
+/// Reaches the host of a session through its socket.
+pub struct Connector<'a> {
+    endpoint: Endpoint<'a>,
+}
+
+impl<'a> Connector<'a> {
+    pub fn new(state: &'a StateDir) -> Self {
+        Self {
+            endpoint: Endpoint::new(state),
+        }
     }
 
-    pub async fn connect_session_async(&self, id: &str) -> io::Result<Box<dyn Duplex>> {
+    pub fn connect(&self, id: &str) -> io::Result<Stream> {
+        Stream::connect(self.endpoint.marker(id))
+    }
+
+    pub async fn connect_async(&self, id: &str) -> io::Result<Box<dyn Duplex>> {
         Ok(Box::new(
-            tokio::net::UnixStream::connect(self.endpoint_marker(id)).await?,
+            tokio::net::UnixStream::connect(self.endpoint.marker(id)).await?,
         ))
     }
 }
@@ -30,14 +41,15 @@ impl Listener {
     /// is bound under another name and renamed into place already listening: a `<id>.sock` that refuses is always a
     /// dead host's, so a list that forgets it never takes a starting host's socket away.
     pub fn bind(state_dir: &StateDir, id: &str) -> io::Result<Listener> {
-        let folder = state_dir.endpoint_folder();
+        let endpoint = Endpoint::new(state_dir);
+        let folder = endpoint.folder();
         DirBuilder::new()
             .recursive(true)
             .mode(0o700)
             .create(&folder)?;
         std::fs::set_permissions(&folder, Permissions::from_mode(0o700))?;
-        let path = state_dir.endpoint_marker(id);
-        if path.exists() && state_dir.connect_session(id).is_ok() {
+        let path = endpoint.marker(id);
+        if path.exists() && Connector::new(state_dir).connect(id).is_ok() {
             return Err(io::Error::new(
                 io::ErrorKind::AddrInUse,
                 format!("session {id} is running"),

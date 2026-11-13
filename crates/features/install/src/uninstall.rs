@@ -2,6 +2,7 @@
 //! and the permission rule go out of Claude's files, and without `--keep` your settings, the state folder and the logs
 //! go too. It ends by saying what still runs. The caller stops `prw serve` (the CLI before, the route after it
 //! answered): this module only looks at what is left.
+use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
 use std::fs;
 
@@ -22,8 +23,8 @@ pub struct Outcome {
 }
 
 fn live(state_dir: &StateDir) -> Vec<String> {
-    state_dir
-        .list_sessions()
+    Client::new(state_dir)
+        .list()
         .iter()
         .filter_map(|session| session["id"].as_str().map(String::from))
         .collect()
@@ -35,7 +36,7 @@ pub fn run(state_dir: &StateDir, ask: &Ask) -> Result<Outcome, String> {
     for id in &sessions {
         if ask.dry {
             lines.push(format!("would end the session {id}"));
-        } else if let Err(why) = state_dir.end_session(id) {
+        } else if let Err(why) = Client::new(state_dir).end(id) {
             lines.push(format!("the session {id} did not end: {why}"));
         } else {
             lines.push(format!("ended the session {id}"));

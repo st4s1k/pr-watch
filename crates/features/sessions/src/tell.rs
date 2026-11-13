@@ -2,6 +2,7 @@
 
 use crate::record::{self, Record};
 use prw_core::keep;
+use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
@@ -57,7 +58,7 @@ pub fn stopped(conn: &Connection, key: &str, session: &str) -> bool {
 
 /// Send `text` to the session.
 pub fn send(state_dir: &StateDir, session: &Record, text: &str) -> Result<(), String> {
-    state_dir.send_to_session(
+    Client::new(state_dir).send(
         &session.host,
         &crate::story::added(state_dir, session, text),
     )

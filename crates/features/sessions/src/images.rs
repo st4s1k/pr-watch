@@ -5,6 +5,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use prw_core::log;
+use prw_core::session::env::DockerEnv;
 use prw_core::statedir::StateDir;
 
 /// How long Docker may take before it counts as not answering.
@@ -24,7 +25,7 @@ impl<'a> Images<'a> {
     pub fn prune(&self) {
         let Ok(mut child) = Command::new("docker")
             .args(["image", "prune", "-f"])
-            .envs((self.0).docker_env())
+            .envs(DockerEnv::new(self.0).vars())
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

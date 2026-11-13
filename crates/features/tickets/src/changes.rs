@@ -3,7 +3,7 @@
 //! it, and each change is one line in the settings log, so Activity shows it.
 use std::sync::Mutex;
 
-use prw_core::log;
+use prw_core::log::{self, Logs};
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -115,7 +115,7 @@ fn change(
     std::fs::write(&temp, format!("{text}\n"))
         .and_then(|()| std::fs::rename(&temp, &list))
         .map_err(|why| format!("your instructions are not saved: {why}"))?;
-    state_dir.log_line(
+    Logs::new(state_dir).line(
         log::SETTINGS,
         &format!("config changed: your instructions: {line}"),
     );

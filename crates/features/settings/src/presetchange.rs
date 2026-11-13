@@ -3,7 +3,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::Mutex;
 
-use prw_core::log;
+use prw_core::log::{self, Logs};
 use prw_core::statedir::StateDir;
 use serde_json::{json, Map, Value};
 
@@ -51,7 +51,7 @@ fn change_local(state_dir: &StateDir, change: impl FnOnce(&mut Value) -> Value) 
         .and_then(|map| map.remove("activity"))
         .and_then(|l| l.as_str().map(String::from))
     {
-        state_dir.log_line(log::SETTINGS, &line);
+        Logs::new(state_dir).line(log::SETTINGS, &line);
     }
     answer
 }

@@ -1,9 +1,10 @@
 //! The small words: version, db, paths, tables, logs rotate, daily.
 
+use prw_core::log::{self, Logs};
 use prw_core::statedir::StateDir;
 use prw_core::table::TableDef;
 use prw_core::wire::{self, usage, Args, Reply};
-use prw_core::{clock, log, paths, store};
+use prw_core::{clock, paths, store};
 use serde_json::{json, Value};
 
 use crate::app::App;
@@ -100,8 +101,8 @@ fn table_json(table: &TableDef) -> Value {
 }
 
 pub fn rotate(state_dir: &StateDir) -> Reply {
-    let rotated = state_dir
-        .rotate_logs(state_dir.settings().keep_logs_days(), clock::now())
+    let rotated = Logs::new(state_dir)
+        .rotate(state_dir.settings().keep_logs_days(), clock::now())
         .map_err(|why| usage(format!("the logs cannot be rotated: {why}")))?;
     let line = format!(
         "logs rotate: {} archived, {} deleted",

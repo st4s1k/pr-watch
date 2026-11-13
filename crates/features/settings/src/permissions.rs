@@ -2,6 +2,7 @@
 //! switches for you, and "Add them for me": into permissions.allow of ~/.claude/settings.json, after a backup.
 use std::path::Path;
 
+use prw_core::claude::ClaudeSettings;
 use prw_core::statedir::StateDir;
 use prw_core::{claude, home};
 use serde_json::{json, Value};
@@ -66,7 +67,7 @@ pub fn add(state_dir: &StateDir) -> Value {
         .as_array_mut()
         .into_iter()
         .for_each(|list| list.extend(added.iter().map(|rule| json!(rule))));
-    let backup = match state_dir.write_claude_settings(&path, &settings) {
+    let backup = match ClaudeSettings::new(state_dir).write(&path, &settings) {
         Ok(backup) => backup,
         Err(why) => return fail(why),
     };

@@ -2,7 +2,7 @@
 //! sessions of PRs in Conflicts with main. One line in the actions log for each thing it did.
 
 use prw_core::check::Round;
-use prw_core::checkouts::Refused;
+use prw_core::checkouts::{Checkouts, Refused};
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
@@ -64,7 +64,7 @@ fn move_off_merged(ctx: &mut Ctx, state_dir: &StateDir, pr: &PullRequest) -> Res
     if !picture.mine
         || held.is_some()
         || !result::due(ctx, &picture)
-        || git.rebasing(&state_dir.pr_worktree(&pr_key))
+        || git.rebasing(&Checkouts::new(state_dir).pr_worktree(&pr_key))
     {
         return Ok(false);
     }

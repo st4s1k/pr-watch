@@ -1,5 +1,6 @@
 //! `prw checkout <repo> <pr>`: the PR's worktree, at the head its picture says, made if it is not there. It prints the
 //! folder: the one place the fix is made.
+use prw_core::checkouts::Checkouts;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::path::{Path, PathBuf};
@@ -33,7 +34,7 @@ pub fn ensure(
     picture: &Picture,
 ) -> Result<PathBuf, String> {
     let git = Git::find()?;
-    let place = state_dir.pr_worktree(pr);
+    let place = Checkouts::new(state_dir).pr_worktree(pr);
     Stopped(&place).give_up(ctx);
     let live = session_in(ctx, &place).is_some();
     checkouts::ensure(
@@ -78,7 +79,7 @@ pub enum Press {
 /// its owner's: the press is refused.
 pub fn press(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey, how: Press) -> Result<PathBuf, Failure> {
     let (watched, picture) = of(ctx, state_dir, pr)?;
-    if session_in(ctx, &state_dir.pr_worktree(pr)).is_some() {
+    if session_in(ctx, &Checkouts::new(state_dir).pr_worktree(pr)).is_some() {
         return Err(refused(format!(
             "a session works in {}: its owner is working there",
             pr.shown()

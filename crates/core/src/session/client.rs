@@ -5,17 +5,29 @@ use std::io;
 
 use serde_json::Value;
 
+use super::endpoint::{Connector, Endpoint};
 use super::frame::{Frame, Kind};
 
-impl StateDir {
+/// The requests to the hosts of one state folder.
+pub struct Client<'a> {
+    state: &'a StateDir,
+}
+
+impl<'a> Client<'a> {
+    pub fn new(state: &'a StateDir) -> Self {
+        Self { state }
+    }
+
     /// Asks the session `id` one thing and gives its JSON answer.
-    fn ask_session(&self, id: &str, request: Frame) -> Result<Value, String> {
-        let mut conn = self.connect_session(id).map_err(|why| match why.kind() {
-            io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused => {
-                format!("no session {id} is running")
-            }
-            _ => format!("session {id}: {why}"),
-        })?;
+    fn ask(&self, id: &str, request: Frame) -> Result<Value, String> {
+        let mut conn = Connector::new(self.state)
+            .connect(id)
+            .map_err(|why| match why.kind() {
+                io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused => {
+                    format!("no session {id} is running")
+                }
+                _ => format!("session {id}: {why}"),
+            })?;
         let broken = |why: io::Error| format!("session {id}: {why}");
         Frame::hello().write(&mut conn).map_err(broken)?;
         // The host's version is the lower of the two when it differs; the requests here exist in every version.
@@ -33,40 +45,37 @@ impl StateDir {
     }
 
     /// What the session is: id, job, ticket, PR, since, attached, pid.
-    pub fn session_info(&self, id: &str) -> Result<Value, String> {
-        self.ask_session(id, Frame::new(Kind::Info, Vec::new()))
+    pub fn info(&self, id: &str) -> Result<Value, String> {
+        self.ask(id, Frame::new(Kind::Info, Vec::new()))
     }
 
     /// The session's screen: `cols`, `rows` and its `lines`.
-    pub fn live_screen(&self, id: &str) -> Result<Value, String> {
-        self.ask_session(id, Frame::new(Kind::Screen, Vec::new()))
+    pub fn screen(&self, id: &str) -> Result<Value, String> {
+        self.ask(id, Frame::new(Kind::Screen, Vec::new()))
     }
 
     /// Types `text` into the session as a line.
-    pub fn send_to_session(&self, id: &str, text: &str) -> Result<(), String> {
-        self.ask_session(id, Frame::new(Kind::Send, text))
-            .map(|_| ())
+    pub fn send(&self, id: &str, text: &str) -> Result<(), String> {
+        self.ask(id, Frame::new(Kind::Send, text)).map(|_| ())
     }
 
     /// Types `keys` into the session as they are, with no Enter after them.
-    pub fn press_in_session(&self, id: &str, keys: &[u8]) -> Result<(), String> {
-        self.ask_session(id, Frame::new(Kind::Press, keys))
-            .map(|_| ())
+    pub fn press(&self, id: &str, keys: &[u8]) -> Result<(), String> {
+        self.ask(id, Frame::new(Kind::Press, keys)).map(|_| ())
     }
 
     /// Closes the session: its program is killed and its host ends.
-    pub fn end_session(&self, id: &str) -> Result<(), String> {
-        self.ask_session(id, Frame::new(Kind::End, Vec::new()))
-            .map(|_| ())
+    pub fn end(&self, id: &str) -> Result<(), String> {
+        self.ask(id, Frame::new(Kind::End, Vec::new())).map(|_| ())
     }
 
     /// The live sessions; a socket whose host is gone is forgotten.
-    pub fn list_sessions(&self) -> Vec<Value> {
+    pub fn list(&self) -> Vec<Value> {
         let mut live = Vec::new();
-        for id in self.session_ids() {
-            match self.session_info(&id) {
+        for id in Endpoint::new(self.state).ids() {
+            match self.info(&id) {
                 Ok(session) => live.push(session),
-                Err(_) => self.forget_session(&id),
+                Err(_) => Endpoint::new(self.state).forget(&id),
             }
         }
         live

@@ -4,6 +4,7 @@
 
 use prw_core::chat::{Chat, ENDED, NEW_TICKET};
 use prw_core::check::Round;
+use prw_core::session::client::Client;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -149,8 +150,8 @@ pub fn send(
         format!("Since your last message: {since}\n{told}")
     };
     let typed = typed.split_whitespace().collect::<Vec<_>>().join(" ");
-    state_dir
-        .send_to_session(&record.host, &typed)
+    Client::new(state_dir)
+        .send(&record.host, &typed)
         .inspect_err(|why| {
             status(
                 conn,

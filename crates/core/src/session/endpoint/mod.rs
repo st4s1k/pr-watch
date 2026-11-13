@@ -1,5 +1,5 @@
-//! A session's socket per system, with the same few words: `connect_session` (one-shot, blocking),
-//! `connect_session_async` (for the attach), and a `Listener` for the host. The ids of the sessions are the `<id>.sock` files in the sessions folder:
+//! A session's socket per system, with the same few words: `Connector::connect` (one-shot, blocking),
+//! `Connector::connect_async` (for the attach), and a `Listener` for the host. The ids of the sessions are the `<id>.sock` files in the sessions folder:
 //! the socket itself on Unix, a marker beside the named pipe on Windows.
 use crate::statedir::StateDir;
 use std::path::PathBuf;
@@ -9,12 +9,12 @@ use tokio::io::{AsyncRead, AsyncWrite};
 #[cfg(unix)]
 mod unix;
 #[cfg(unix)]
-pub use unix::Listener;
+pub use unix::{Connector, Listener};
 
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
-pub use windows::Listener;
+pub use windows::{Connector, Listener};
 
 /// Both halves of a connection, whatever carries them.
 pub trait Duplex: AsyncRead + AsyncWrite + Unpin + Send {}
@@ -22,21 +22,28 @@ impl<T: AsyncRead + AsyncWrite + Unpin + Send> Duplex for T {}
 
 const SUFFIX: &str = ".sock";
 
-impl StateDir {
-    /// The folder of the sessions' sockets; only you can open it.
-    pub fn endpoint_folder(&self) -> PathBuf {
-        self.join("sessions")
-    }
-}
-
 /// A Unix socket's path holds 104 bytes on macOS (108 on Linux); a longer one is cut.
 const SOCKET_PATH_MAX: usize = 100;
 
-impl StateDir {
+/// The sessions' sockets in one state folder.
+pub struct Endpoint<'a> {
+    state: &'a StateDir,
+}
+
+impl<'a> Endpoint<'a> {
+    pub fn new(state: &'a StateDir) -> Self {
+        Self { state }
+    }
+
+    /// The folder of the sessions' sockets; only you can open it.
+    pub fn folder(&self) -> PathBuf {
+        self.state.join("sessions")
+    }
+
     /// The session's file: `<id>.sock`. Where a Unix socket's path would be too long, the id's start and a hash of the
     /// whole id (a name still tells which session it is, and no two ids share one).
-    fn endpoint_marker(&self, id: &str) -> PathBuf {
-        let folder = self.endpoint_folder();
+    fn marker(&self, id: &str) -> PathBuf {
+        let folder = self.folder();
         let whole = folder.join(format!("{id}{SUFFIX}"));
         if !cfg!(unix) || whole.as_os_str().len() <= SOCKET_PATH_MAX {
             return whole;
@@ -50,8 +57,8 @@ impl StateDir {
     }
 
     /// Every session id the folder knows, live or left behind.
-    pub fn session_ids(&self) -> Vec<String> {
-        let mut ids: Vec<String> = std::fs::read_dir(self.endpoint_folder())
+    pub fn ids(&self) -> Vec<String> {
+        let mut ids: Vec<String> = std::fs::read_dir(self.folder())
             .into_iter()
             .flatten()
             .flatten()
@@ -65,7 +72,7 @@ impl StateDir {
     }
 
     /// Forget a session whose host is gone.
-    pub fn forget_session(&self, id: &str) {
-        let _ = std::fs::remove_file(self.endpoint_marker(id));
+    pub fn forget(&self, id: &str) {
+        let _ = std::fs::remove_file(self.marker(id));
     }
 }

@@ -2,7 +2,7 @@
 //! settings log (the Activity panel's "config changed" lines).
 use std::fs;
 
-use prw_core::log;
+use prw_core::log::{self, Logs};
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -46,7 +46,7 @@ pub fn save(state_dir: &StateDir, clean: &Value, backup: bool, by: &str) -> Resu
             } else {
                 format!("{}…", said.chars().take(899).collect::<String>())
             };
-            state_dir.log_line(log::SETTINGS, &format!("config changed: {said} ({by})"));
+            Logs::new(state_dir).line(log::SETTINGS, &format!("config changed: {said} ({by})"));
         }
     }
     Ok(())

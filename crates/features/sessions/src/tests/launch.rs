@@ -59,3 +59,19 @@ fn a_resumed_window_hears_only_the_job_s_words() {
     assert_eq!(first_words(true, &job, &options), "the news");
     assert_eq!(first_words(false, &job, &options), "first prompt");
 }
+
+#[test]
+fn a_session_s_environment_names_its_kind() {
+    let state = StateDir::new("/s");
+    let job = Job {
+        kind: Kind::Review,
+        repo: "r",
+        pr: "",
+        ticket: "",
+        folder: None,
+        input: "",
+        short: false,
+    };
+    let env = environment(&state, Path::new("/bin/prw"), &job, Kind::Review, "id");
+    assert!(env.contains(&("PRW_SESSION_KIND".to_string(), "review".to_string())));
+}

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use prw_core::html;
 
 use crate::files::*;
-use crate::sheet::*;
+use crate::sheet::{Sheet, Slot};
 
 const SWITCH_HELP: &str = include_str!("../data/switch_help.json");
 const RULE_SWITCH_WORDS: &str = include_str!("../data/rule_switch_words.json");
@@ -31,22 +31,29 @@ pub fn find_dir(flag: Option<&str>) -> Result<PathBuf, String> {
 pub fn later(dir: &Path, name: &str) -> Option<serde_json::Value> {
     let (_, names) = LATER.iter().find(|(plugin, _)| *plugin == name)?;
     Some(serde_json::json!({
-        "css": joined(dir, &ending(names, ".css")),
-        "js": joined(dir, &ending(names, ".js")),
+        "css": Sheet::new(dir).joined(&Sheet::ending(names, ".css")),
+        "js": Sheet::new(dir).joined(&Sheet::ending(names, ".js")),
     }))
 }
 
 /// The page `name` (index.html, gallery.html) as served. `ui`: the saved look as JSON.
 pub fn page(dir: &Path, name: &str, ui: &str, title: &str) -> String {
-    let with = |names: &[&str], more: &[&str]| joined(dir, &[more, names].concat());
+    let sheet = Sheet::new(dir);
+    let with = |names: &[&str], more: &[&str]| sheet.joined(&[more, names].concat());
     let mut slots: Vec<Slot> = vec![
-        ("/*{{START_GUARD}}*/", Box::new(|| read(dir, "startguard.js"))),
-        ("/*{{COMMON_JS}}*/", Box::new(|| joined(dir, COMMON_JS))),
+        (
+            "/*{{START_GUARD}}*/",
+            Box::new(|| sheet.read("startguard.js")),
+        ),
+        ("/*{{COMMON_JS}}*/", Box::new(|| sheet.joined(COMMON_JS))),
         ("/*{{UI_JS}}*/", Box::new(|| with(UI_JS, VENDORED))),
-        ("/*{{LATER_JS}}*/", Box::new(|| joined(dir, &all_later(".js")))),
+        (
+            "/*{{LATER_JS}}*/",
+            Box::new(|| sheet.joined(&Sheet::all_later(".js"))),
+        ),
     ];
-    slots.extend(style_slots(dir));
-    let mut html = own(&read(dir, name));
+    slots.extend(sheet.style_slots());
+    let mut html = Sheet::own(&sheet.read(name));
     for (mark, text) in &slots {
         if html.contains(mark) {
             html = html.replace(mark, &text());

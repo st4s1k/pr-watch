@@ -229,7 +229,7 @@ fn run(
     }
     let setup = start::Setup {
         dir: Some(options.folder.clone()),
-        env: environment(state_dir, &prw, job, id),
+        env: environment(state_dir, &prw, job, options.words, id),
         unset: env::MARKS.map(String::from).to_vec(),
     };
     let label = start::Job {
@@ -282,7 +282,13 @@ fn ticket_work(state_dir: &StateDir, kind: Kind, ticket: &str) -> Option<PathBuf
 
 /// The same for every kind: whose session it is, where `prw` and the state folder are, the Docker config, and gh
 /// opening no page.
-fn environment(state_dir: &StateDir, prw: &Path, job: &Job, id: &str) -> Vec<(String, String)> {
+fn environment(
+    state_dir: &StateDir,
+    prw: &Path,
+    job: &Job,
+    kind: Kind,
+    id: &str,
+) -> Vec<(String, String)> {
     let mut path: Vec<PathBuf> = prw.parent().map(Path::to_path_buf).into_iter().collect();
     path.extend(std::env::split_paths(
         &std::env::var_os("PATH").unwrap_or_default(),
@@ -290,6 +296,7 @@ fn environment(state_dir: &StateDir, prw: &Path, job: &Job, id: &str) -> Vec<(St
     let mut env = vec![
         ("PR_WATCH_BACKGROUND".to_string(), id.to_string()),
         ("PRW_STATE_DIR".into(), state_dir.display().to_string()),
+        ("PRW_SESSION_KIND".into(), kind.word().to_string()),
         ("GH_BROWSER".into(), "true".into()),
         (
             "PATH".into(),

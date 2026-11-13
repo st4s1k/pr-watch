@@ -4,6 +4,7 @@
 // every time. Then the real world's changed files, in a git repo of its own.
 mod common;
 
+use prw_dev::Error;
 use prw_dev::cmds::sonarcheck::{project_key, sonar_check, CheckWorld, Issue, Real, Scan};
 use std::collections::BTreeSet;
 use std::fs;
@@ -19,7 +20,7 @@ struct Made {
     docker: bool,
     server: bool,
     scan: fn() -> Scan,
-    found: Result<Vec<Issue>, String>,
+    found: Result<Vec<Issue>, &'static str>,
     main: Vec<Issue>,
     lines: Vec<String>,
     projects: BTreeSet<String>,
@@ -43,10 +44,10 @@ fn made() -> Made {
 }
 
 impl CheckWorld for Made {
-    fn changed(&mut self) -> Result<Vec<String>, String> {
+    fn changed(&mut self) -> Result<Vec<String>, Error> {
         Ok(self.changed.clone())
     }
-    fn branch(&mut self) -> Result<String, String> {
+    fn branch(&mut self) -> Result<String, Error> {
         Ok("tools/a b".into())
     }
     fn docker_up(&mut self) -> bool {
@@ -56,21 +57,21 @@ impl CheckWorld for Made {
     fn server_up(&mut self) -> bool {
         self.server
     }
-    fn create(&mut self, key: &str) -> Result<(), String> {
+    fn create(&mut self, key: &str) -> Result<(), Error> {
         self.projects.insert(key.into());
         Ok(())
     }
-    fn drop(&mut self, key: &str) -> Result<(), String> {
-        if self.projects.remove(key) { Ok(()) } else { Err("no such project".into()) } // a first drop finds none: not read
+    fn drop(&mut self, key: &str) -> Result<(), Error> {
+        if self.projects.remove(key) { Ok(()) } else { Err(Error::Failed("no such project".into())) } // a first drop finds none: not read
     }
     fn scan(&mut self, _: &str, files: &[String]) -> Scan {
         self.scanned.push(files.to_vec());
         (self.scan)()
     }
-    fn issues(&mut self, _: &str) -> Result<Vec<Issue>, String> {
-        self.found.clone()
+    fn issues(&mut self, _: &str) -> Result<Vec<Issue>, Error> {
+        self.found.clone().map_err(|why| Error::Failed(why.into()))
     }
-    fn main_issues(&mut self) -> Result<Vec<Issue>, String> {
+    fn main_issues(&mut self) -> Result<Vec<Issue>, Error> {
         Ok(self.main.clone())
     }
     fn say(&mut self, line: &str) {
@@ -111,7 +112,7 @@ fn each_skip_says_why_and_leaves_no_project() {
     assert_eq!(sonar_check(&mut failed), "Sonar: skipped, scan failed: no token");
     assert!(failed.projects.is_empty());
 
-    let mut refused = Made { found: Err("server said no\nmore".into()), ..made() };
+    let mut refused = Made { found: Err("server said no\nmore"), ..made() };
     assert_eq!(sonar_check(&mut refused), "Sonar: skipped, server said no");
     assert_eq!(refused.lines, ["Sonar: skipped, server said no"]);
     assert!(refused.projects.is_empty());

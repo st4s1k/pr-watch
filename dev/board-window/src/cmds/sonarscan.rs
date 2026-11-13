@@ -9,7 +9,8 @@
 // A build's own check (cmds/sonarcheck.rs) adds: --project <key> (default pr-watch: the throwaway project),
 // --dir <path> (scan that folder, not origin/main: no fetch) and --only <a,b> (just those files of it, plus the
 // properties file). A killed scan stops at once and revokes its token at once.
-use crate::node;
+use crate::error::IoAt;
+use crate::{node, Error};
 use std::fs::File;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -62,26 +63,31 @@ fn failure_lines(log: &str) -> Vec<String> {
     }
 }
 
+/// The sonar CLI's program, logged in once by hand
+pub(crate) fn sonar_cli() -> PathBuf {
+    PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".local/share/sonarqube-cli/bin/sonar")
+}
+
 /// The sonar CLI: what its answer says, or why the call failed
-pub(crate) fn sonar_text(sonar: &Path, verb: &str, path: &str, data: Option<&str>) -> Result<String, String> {
+pub(crate) fn sonar_text(sonar: &Path, verb: &str, path: &str, data: Option<&str>) -> Result<String, Error> {
     let mut cmd = Command::new(sonar);
     cmd.args(["api", verb, path]);
     if let Some(data) = data {
         cmd.args(["--data", data]);
     }
-    let out = cmd.stdin(Stdio::null()).output().map_err(|e| format!("sonar: {e}"))?;
+    let out = cmd.stdin(Stdio::null()).output().at("sonar")?;
     let text = String::from_utf8_lossy(&out.stdout);
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
         let why = err.lines().chain(text.lines()).find(|l| !l.trim().is_empty()).unwrap_or("");
-        return Err(format!("sonar api {verb} {path} failed: {why}"));
+        return Err(Error::Failed(format!("sonar api {verb} {path} failed: {why}")));
     }
     Ok(text.to_string())
 }
 
 /// The sonar CLI: its answer's JSON, or why not
-pub(crate) fn sonar_api(sonar: &Path, verb: &str, path: &str, data: Option<&str>) -> Result<serde_json::Value, String> {
-    json_from(&sonar_text(sonar, verb, path, data)?).ok_or_else(|| format!("sonar api {verb} {path}: no JSON in its answer"))
+pub(crate) fn sonar_api(sonar: &Path, verb: &str, path: &str, data: Option<&str>) -> Result<serde_json::Value, Error> {
+    json_from(&sonar_text(sonar, verb, path, data)?).ok_or_else(|| Error::Failed(format!("sonar api {verb} {path}: no JSON in its answer")))
 }
 
 /// Everything the scan leaves behind, removed on every way out: the scan's process group, the token, the copy and its log
@@ -106,26 +112,27 @@ impl Drop for Cleanup {
 }
 
 /// `producer | tar -x -C copy`
-fn unpack(mut producer: Command, copy: &Path) -> Result<(), String> {
-    let mut first = producer.stdout(Stdio::piped()).spawn().map_err(|e| format!("{e}"))?;
-    let tar = Command::new("tar").arg("-x").arg("-C").arg(copy).stdin(first.stdout.take().ok_or("no pipe")?).status().map_err(|e| format!("tar: {e}"))?;
-    let made = first.wait().map_err(|e| format!("{e}"))?;
-    if tar.success() && made.success() { Ok(()) } else { Err("the copy of the files failed".into()) }
+fn unpack(mut producer: Command, copy: &Path) -> Result<(), Error> {
+    let mut first = producer.stdout(Stdio::piped()).spawn()?;
+    let piped = first.stdout.take().ok_or_else(|| Error::Failed("no pipe".into()))?;
+    let tar = Command::new("tar").arg("-x").arg("-C").arg(copy).stdin(piped).status().at("tar")?;
+    let made = first.wait()?;
+    if tar.success() && made.success() { Ok(()) } else { Err(Error::Failed("the copy of the files failed".into())) }
 }
 
 /// The plain copy: the folder's only files, its properties file and its tsconfig files (the type-aware rules read them), or
 /// origin/main as fetched
-fn make_copy(repo: &Path, copy: &Path, flags: &Flags) -> Result<(), String> {
+fn make_copy(repo: &Path, copy: &Path, flags: &Flags) -> Result<(), Error> {
     if let Some(dir) = &flags.dir {
-        let listed = Command::new("git").arg("-C").arg(dir).args(["ls-files", "*tsconfig*.json"]).output().map_err(|e| format!("git: {e}"))?;
+        let listed = Command::new("git").arg("-C").arg(dir).args(["ls-files", "*tsconfig*.json"]).output().at("git")?;
         let mut tar = Command::new("tar");
         tar.arg("-C").arg(dir).args(["-cf", "-"]).args(&flags.only).arg("dev/sonar-project.properties");
         tar.args(String::from_utf8_lossy(&listed.stdout).lines());
         return unpack(tar, copy);
     }
-    let fetched = Command::new("git").current_dir(repo).args(["fetch", "-q", "origin", "main"]).status().map_err(|e| format!("git: {e}"))?;
+    let fetched = Command::new("git").current_dir(repo).args(["fetch", "-q", "origin", "main"]).status().at("git")?;
     if !fetched.success() {
-        return Err("git fetch origin main failed".into());
+        return Err(Error::Failed("git fetch origin main failed".into()));
     }
     let mut archive = Command::new("git");
     archive.current_dir(repo).args(["archive", "origin/main"]);
@@ -158,8 +165,8 @@ fn plugin_types(copy: &Path) {
 }
 
 /// The scanner, in its own process group, its output in `log`; waits for it, 200 ms a look. Ok(None): a kill came
-fn scan(copy: &Path, log: &Path, node: &Path, project: &str, token: &str, guard: &mut Cleanup) -> Result<Option<bool>, String> {
-    let out = File::create(log).map_err(|e| format!("{}: {e}", log.display()))?;
+fn scan(copy: &Path, log: &Path, node: &Path, project: &str, token: &str, guard: &mut Cleanup) -> Result<Option<bool>, Error> {
+    let out = File::create(log).at(log.display().to_string())?;
     let path = format!("{}:{}", node.parent().unwrap_or(Path::new("")).display(), std::env::var("PATH").unwrap_or_default());
     let mut child: Child = Command::new("npx")
         .args(["--yes", "@sonar/scan@5.0.2", "-Dsonar.host.url=http://localhost:9000", "-Dproject.settings=dev/sonar-project.properties"])
@@ -169,11 +176,11 @@ fn scan(copy: &Path, log: &Path, node: &Path, project: &str, token: &str, guard:
         .env("PATH", path)
         .env("SONAR_TOKEN", token)
         .stdin(Stdio::null())
-        .stdout(out.try_clone().map_err(|e| e.to_string())?)
+        .stdout(out.try_clone()?)
         .stderr(out)
         .process_group(0)
         .spawn()
-        .map_err(|e| format!("npx: {e}"))?;
+        .at("npx")?;
     guard.scan = Some(child.id() as i32);
     loop {
         if let Ok(Some(status)) = child.try_wait() {
@@ -214,7 +221,7 @@ pub fn rescan(tools: &Path, args: &[String]) -> i32 {
         return 1;
     };
     let repo = tools.join("..");
-    let sonar = PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".local/share/sonarqube-cli/bin/sonar");
+    let sonar = sonar_cli();
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let name = format!("pr-watch-rescan-{now}-{}", std::process::id()); // short: a token name has a length limit
     let copy = std::env::temp_dir().join(&name);
@@ -224,7 +231,7 @@ pub fn rescan(tools: &Path, args: &[String]) -> i32 {
         libc::signal(libc::SIGINT, killed as extern "C" fn(libc::c_int) as libc::sighandler_t);
     }
     let mut guard = Cleanup { sonar: sonar.clone(), name: name.clone(), copy: copy.clone(), log: log.clone(), scan: None };
-    if let Err(e) = std::fs::create_dir_all(&copy).map_err(|e| e.to_string()).and_then(|_| make_copy(&repo, &copy, &flags)) {
+    if let Err(e) = std::fs::create_dir_all(&copy).map_err(Error::from).and_then(|()| make_copy(&repo, &copy, &flags)) {
         eprintln!("sonar-rescan: {e}");
         return 1;
     }

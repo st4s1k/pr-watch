@@ -8,6 +8,8 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+use crate::Error;
+
 /// What `up` asks of Docker and the server (a made-up world in the tests)
 pub trait Up {
     fn docker_up(&self) -> bool;
@@ -21,18 +23,18 @@ pub trait Up {
 
 /// Waits until the server is up: true when it started the stopped container, false when it was up or running already; the
 /// Err is the one line why it cannot be
-pub fn up(w: &dyn Up, wait: u64, poll: u64) -> Result<bool, String> {
+pub fn up(w: &dyn Up, wait: u64, poll: u64) -> Result<bool, Error> {
     if !w.docker_up() {
-        return Err("Docker not running".into()); // first: the server runs in it
+        return Err(Error::Failed("Docker not running".into())); // first: the server runs in it
     }
     if w.status_up() {
         return Ok(false);
     }
-    let running = w.running().ok_or("no SonarQube container")?;
+    let running = w.running().ok_or_else(|| Error::Failed("no SonarQube container".into()))?;
     if !running {
         w.clear_mcp(); // before the start, so Elasticsearch has room
         if !w.start() {
-            return Err("SonarQube container did not start".into());
+            return Err(Error::Failed("SonarQube container did not start".into()));
         }
         eprintln!("sonar: started its stopped container");
     }
@@ -46,9 +48,9 @@ pub fn up(w: &dyn Up, wait: u64, poll: u64) -> Result<bool, String> {
         waited += poll;
     }
     if w.killed() {
-        return Err("Docker memory: SonarQube was killed for lack of memory".into());
+        return Err(Error::Failed("Docker memory: SonarQube was killed for lack of memory".into()));
     }
-    Err(format!("SonarQube not up after {} min", wait / 60))
+    Err(Error::Failed(format!("SonarQube not up after {} min", wait / 60)))
 }
 
 /// Docker and the server for real
@@ -91,7 +93,7 @@ impl Up for Real {
 }
 
 /// `up` for real, SONAR_WAIT (180) and SONAR_POLL (5) seconds
-pub fn up_now() -> Result<bool, String> {
+pub fn up_now() -> Result<bool, Error> {
     let seconds = |name: &str, default: u64| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(default);
     up(&Real, seconds("SONAR_WAIT", 180), seconds("SONAR_POLL", 5))
 }
@@ -165,7 +167,7 @@ mod tests {
     #[test]
     fn a_stopped_container_is_started_and_waited_for() {
         let w = Made { after: Some(1), ..made() };
-        assert_eq!(up(&w, 2, 1), Ok(true));
+        assert!(up(&w, 2, 1).unwrap());
         assert_eq!(*w.calls.borrow(), ["clear", "start"]); // the leftovers go first
         assert_eq!(w.waits.get(), 1);
     }
@@ -173,28 +175,28 @@ mod tests {
     #[test]
     fn a_killed_container_that_never_comes_up_says_docker_memory() {
         let w = Made { after: None, oom: true, ..made() };
-        assert_eq!(up(&w, 2, 1), Err("Docker memory: SonarQube was killed for lack of memory".into()));
+        assert_eq!(up(&w, 2, 1).unwrap_err().to_string(), "Docker memory: SonarQube was killed for lack of memory");
     }
 
     #[test]
     fn a_server_already_up_gets_no_start() {
         let w = Made { up_at_start: true, ..made() };
-        assert_eq!(up(&w, 2, 1), Ok(false));
+        assert!(!up(&w, 2, 1).unwrap());
         assert!(w.calls.borrow().is_empty());
     }
 
     #[test]
     fn a_running_container_that_is_not_up_yet_is_waited_for_not_started() {
         let w = Made { container: Some(true), after: Some(1), ..made() };
-        assert_eq!(up(&w, 2, 1), Ok(false));
+        assert!(!up(&w, 2, 1).unwrap());
         assert!(w.calls.borrow().is_empty());
     }
 
     #[test]
     fn no_container_a_failed_start_docker_down_and_never_up_each_say_their_line() {
-        assert_eq!(up(&Made { container: None, ..made() }, 2, 1), Err("no SonarQube container".into()));
-        assert_eq!(up(&Made { starts: false, ..made() }, 2, 1), Err("SonarQube container did not start".into()));
-        assert_eq!(up(&Made { docker: false, ..made() }, 2, 1), Err("Docker not running".into()));
-        assert_eq!(up(&Made { after: None, ..made() }, 180, 60), Err("SonarQube not up after 3 min".into()));
+        assert_eq!(up(&Made { container: None, ..made() }, 2, 1).unwrap_err().to_string(), "no SonarQube container");
+        assert_eq!(up(&Made { starts: false, ..made() }, 2, 1).unwrap_err().to_string(), "SonarQube container did not start");
+        assert_eq!(up(&Made { docker: false, ..made() }, 2, 1).unwrap_err().to_string(), "Docker not running");
+        assert_eq!(up(&Made { after: None, ..made() }, 180, 60).unwrap_err().to_string(), "SonarQube not up after 3 min");
     }
 }

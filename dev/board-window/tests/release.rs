@@ -11,7 +11,7 @@ use prw_dev::ship::macwait::{MacWait, POLL};
 use prw_dev::ship::release::{keep_failed, next_version, release_again, release_cut, ships, RECUTS};
 use prw_dev::ship::world::Real;
 use prw_dev::ship::Lane;
-use shipkit::{kit, log};
+use shipkit::{kit, log, Kit};
 use std::fs;
 use std::path::Path;
 
@@ -210,10 +210,14 @@ fn ids(list: &[&str]) -> Option<Vec<String>> {
     Some(list.iter().map(|id| id.to_string()).collect())
 }
 
+fn listed(w: &Kit, folder: &str) -> Option<Vec<String>> {
+    w.freeze.get(folder).cloned()
+}
+
 #[test]
 fn a_cut_waits_for_the_bugs_listed_at_the_last_release() {
     let mut w = kit();
-    (w.freeze, w.bugs_now) = (ids(&["a", "b"]), ids(&["a", "c"]));
+    w.lists("bugs", Some(&["a", "b"]), Some(&["a", "c"]));
     release_cut(&mut w);
     assert_eq!(w.steps, ["fetch"]);
     assert_eq!(w.said, ["  release waits for 1 bug queued at the last release"]);
@@ -225,28 +229,66 @@ fn a_cut_waits_for_the_bugs_listed_at_the_last_release() {
 #[test]
 fn a_cut_with_its_listed_bugs_done_goes_out_and_lists_the_bugs_queued_now() {
     let mut w = kit();
-    (w.freeze, w.bugs_now) = (ids(&["a"]), ids(&["c"]));
+    w.lists("bugs", Some(&["a"]), Some(&["c"]));
     release_cut(&mut w);
     assert_eq!(w.said, ["  released v1.3.0"]);
-    assert_eq!(w.freeze, ids(&["c"]));
+    assert_eq!(listed(&w, "bugs"), ids(&["c"]));
 }
 
 #[test]
 fn no_list_yet_takes_the_bugs_queued_now_and_holds_nothing() {
     let mut w = kit();
-    (w.freeze, w.bugs_now) = (None, ids(&["a"]));
+    w.lists("bugs", None, Some(&["a"]));
     release_cut(&mut w);
     assert_eq!(w.said, ["  released v1.3.0"]);
-    assert_eq!(w.freeze, ids(&["a"]));
+    assert_eq!(listed(&w, "bugs"), ids(&["a"]));
 }
 
 #[test]
 fn release_again_goes_past_the_list() {
     let mut w = kit();
-    (w.freeze, w.bugs_now) = (ids(&["a"]), ids(&["a", "d"]));
+    w.lists("bugs", Some(&["a"]), Some(&["a", "d"]));
     release_again(&mut w);
     assert_eq!(w.said, ["  released v1.3.0"]);
-    assert_eq!(w.freeze, ids(&["a", "d"]));
+    assert_eq!(listed(&w, "bugs"), ids(&["a", "d"]));
+}
+
+#[test]
+fn a_cut_waits_for_the_refactor_items_listed_at_the_last_release() {
+    let mut w = kit();
+    w.lists("refactor", Some(&["a"]), Some(&["a", "b"]));
+    release_cut(&mut w);
+    assert_eq!(w.steps, ["fetch"]);
+    assert_eq!(w.said, ["  release waits for 1 refactor item queued at the last release"]);
+}
+
+#[test]
+fn a_refactor_item_queued_after_the_list_does_not_hold_the_cut() {
+    let mut w = kit();
+    w.lists("refactor", Some(&["a"]), Some(&["b"]));
+    w.bugs_now.insert("bugs".into(), vec!["x".into()]);
+    release_cut(&mut w);
+    assert_eq!(w.said, ["  released v1.3.0"]);
+    assert_eq!(listed(&w, "refactor"), ids(&["b"]));
+    assert_eq!(listed(&w, "bugs"), ids(&["x"]));
+}
+
+#[test]
+fn the_wait_names_bugs_and_refactor_items_in_one_line() {
+    let mut w = kit();
+    w.lists("bugs", Some(&["a"]), Some(&["a"]));
+    w.lists("refactor", Some(&["r", "s"]), Some(&["r", "s"]));
+    release_cut(&mut w);
+    assert_eq!(w.said, ["  release waits for 1 bug and 2 refactor items queued at the last release"]);
+}
+
+#[test]
+fn no_refactor_list_yet_takes_the_queued_now_and_holds_nothing() {
+    let mut w = kit();
+    w.lists("refactor", None, Some(&["a"]));
+    release_cut(&mut w);
+    assert_eq!(w.said, ["  released v1.3.0"]);
+    assert_eq!(listed(&w, "refactor"), ids(&["a"]));
 }
 
 #[test]
@@ -254,7 +296,7 @@ fn a_gate_wait_over_3_hours_releases_at_once() {
     const H3: i64 = 3 * 3600;
     let waiting = || {
         let mut w = kit();
-        (w.freeze, w.bugs_now) = (ids(&["a"]), ids(&["a"]));
+        w.lists("bugs", Some(&["a"]), Some(&["a"]));
         w
     };
     let mut long = waiting();

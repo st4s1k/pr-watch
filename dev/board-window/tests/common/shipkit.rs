@@ -298,8 +298,8 @@ impl ShipWorld for Kit {
         self.step(format!("fix tree {sha}"));
         if self.fix_trees.is_empty() { true } else { self.fix_trees.remove(0) }
     }
-    fn cargo(&mut self, sha: &str, _log: &str) -> Vec<String> {
-        self.step(format!("cargo {sha}"));
+    fn cargo(&mut self, sha: &str, _log: &str, guard_only: bool) -> Vec<String> {
+        self.step(if guard_only { format!("cargo guard {sha}") } else { format!("cargo {sha}") });
         if self.cargos.is_empty() { vec![] } else { self.cargos.remove(0) }
     }
     fn base_commits(&mut self, _sha: &str) -> Vec<Commit> {

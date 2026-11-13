@@ -15,6 +15,8 @@ use crate::home;
 const ENTRY: &str = "Claude Code-credentials";
 const ADDRESS: &str = "https://api.anthropic.com/api/oauth/usage";
 /// The whole read (the secret store, then the address) may take this long; past it the read has failed.
+/// What the usage address sees of us: it refuses a read with no User-Agent with 429 sooner. Claude Code's own form.
+const USER_AGENT: &str = "claude-code/2.1.0";
 const LIMIT: Duration = Duration::from_secs(10);
 /// The test stand-in for the limit, in milliseconds.
 const LIMIT_STAND_IN: &str = "PRW_PLAN_LIMIT_MS";
@@ -62,6 +64,7 @@ pub fn read() -> Result<Plan, String> {
         .get(address)
         .bearer_auth(token)
         .header("anthropic-beta", "oauth-2025-04-20")
+        .header("User-Agent", USER_AGENT)
         .send()
         .map_err(|_| "no network".to_string())?;
     if !answer.status().is_success() {

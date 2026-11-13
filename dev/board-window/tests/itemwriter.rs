@@ -38,7 +38,7 @@ impl Tmux for Fake {
 
 #[test]
 fn a_call_with_no_confirmed_words_is_refused() {
-    assert!(parse(&args(&["app", "fix", "the", "button"])).unwrap_err().contains("Confirmed"));
+    assert!(parse(&args(&["app", "fix", "the", "button"])).unwrap_err().to_string().contains("Confirmed"));
     assert!(parse(&args(&["app", "--confirmed", "  ", "fix"])).is_err());
 }
 

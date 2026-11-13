@@ -37,16 +37,16 @@ pub struct Request {
 }
 
 /// The call's words as a request; else why not
-pub fn parse(args: &[String]) -> Result<Request, String> {
-    let (lane, rest) = args.split_first().ok_or("no lane")?;
+pub fn parse(args: &[String]) -> anyhow::Result<Request> {
+    let (lane, rest) = args.split_first().ok_or_else(|| anyhow::anyhow!("no lane"))?;
     if !LANES.contains(&lane.as_str()) {
-        return Err(format!("the lane {lane} is none of {}", LANES.join(", ")));
+        anyhow::bail!("the lane {lane} is none of {}", LANES.join(", "));
     }
     let mut r = Request { lane: lane.clone(), size: "M".into(), confirmed: String::new(), mockup: String::new(), words: String::new() };
     let mut free = vec![];
     let mut it = rest.iter();
     while let Some(a) = it.next() {
-        let mut value = |flag: &str| it.next().cloned().ok_or(format!("{flag} wants a value"));
+        let mut value = |flag: &str| it.next().cloned().ok_or_else(|| anyhow::anyhow!("{flag} wants a value"));
         match a.as_str() {
             "--confirmed" => r.confirmed = value("--confirmed")?,
             "--size" => r.size = value("--size")?,
@@ -55,14 +55,14 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
         }
     }
     if !SIZES.contains(&r.size.as_str()) {
-        return Err(format!("the size {} is none of {}", r.size, SIZES.join(", ")));
+        anyhow::bail!("the size {} is none of {}", r.size, SIZES.join(", "));
     }
     if r.confirmed.trim().is_empty() {
-        return Err("no Confirmed words: the maintainer's yes comes first".into());
+        anyhow::bail!("no Confirmed words: the maintainer's yes comes first");
     }
     r.words = free.join(" ");
     if r.words.trim().is_empty() {
-        return Err("no words for the item".into());
+        anyhow::bail!("no words for the item");
     }
     Ok(r)
 }

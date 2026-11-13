@@ -72,7 +72,7 @@
     "files_without_type": 9,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
-    "string_errors": 5,
+    "string_errors": 0,
     "tuple_args": 10
   },
   "guard": {

@@ -5,6 +5,7 @@ mod act;
 pub mod autofix;
 pub mod claim;
 pub mod comments;
+mod error;
 mod finding;
 pub mod hand;
 pub mod holder;
@@ -20,3 +21,4 @@ pub mod thread;
 mod unblocked;
 
 pub use act::register;
+pub use error::Error;

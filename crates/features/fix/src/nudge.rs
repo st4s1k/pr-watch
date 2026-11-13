@@ -8,6 +8,7 @@ use prw_core::{clock::stamp, keep};
 use prw_sessions::record::Record;
 
 use crate::tell::{self, TOLD, TOLD_AT};
+use crate::Error;
 
 /// Seconds a session has to answer before it is reminded.
 const AFTER: i64 = 10 * 60;
@@ -49,7 +50,7 @@ pub fn run(
     (state_dir, now): (&StateDir, i64),
     key: &str,
     (session, open): (&Record, &str),
-) -> Result<(), String> {
+) -> Result<(), Error> {
     if session.event == "approval" || tell::stopped(conn, key, &session.id) {
         return Ok(());
     }
@@ -67,15 +68,14 @@ pub fn run(
     if due.is_empty() || now - told < AFTER {
         return Ok(());
     }
-    tell::send(state_dir, session, &words(&due, told))?;
+    tell::send(state_dir, session, &words(&due, told)).map_err(Error::Sessions)?;
     for id in due {
         keep::note_put(
             conn,
             NUDGED,
             &format!("{key}/{id}"),
             &format!("{told}:{now}"),
-        )
-        .map_err(|failure| failure.line)?;
+        )?;
     }
     Ok(())
 }

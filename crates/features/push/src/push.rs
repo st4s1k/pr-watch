@@ -197,10 +197,10 @@ fn end(ctx: &mut Ctx, repo: &Repo, key: &str, job: &str, outcome: &Outcome) -> R
     match outcome {
         Outcome::Pushed => {
             note::post_kept(ctx, repo, key);
-            keep::replies_due(ctx.conn, key)?;
+            keep::Replies::on(ctx.conn).all_due(key)?;
             post::due(ctx, repo, key);
         }
-        Outcome::LeaseLost => keep::replies_drop(ctx.conn, key)?,
+        Outcome::LeaseLost => keep::Replies::on(ctx.conn).drop_written(key)?,
         Outcome::Refused(_) => {}
     }
     Ok(())

@@ -74,7 +74,7 @@ fn notes(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Fail
 /// Replies that came due and were not posted (GitHub failed): posted now.
 fn replies(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Failure> {
     let settings = state_dir.settings();
-    for key in keep::keys_with_due_replies(ctx.conn)? {
+    for key in keep::Replies::on(ctx.conn).keys_due()? {
         if let Some(repo) = key
             .parse::<PrKey>()
             .ok()

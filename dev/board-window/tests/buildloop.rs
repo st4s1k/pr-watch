@@ -38,6 +38,9 @@ struct Kit {
     stop_after: usize,                // its stop comes during this session (0: never)
     ships: Vec<String>,               // each ship's answer; none left: shipped
     flying: Option<String>,           // the answer of the ship in flight
+    behind: bool, // a held commit waits behind the ship in flight
+    record: Option<(String, String)>, // the shipping record of a held commit: its sha and first title
+    no_follow: bool,                  // follow finds no way to put the commit on the held one
     shipped: String,                  // the lane's shipped mark
     mark_after: Option<fn(&str) -> String>, // what the shipped mark reads after a ship of that sha (none: the sha)
     replays: Vec<String>,             // each replay's new sha; none left: <sha>'
@@ -234,7 +237,26 @@ impl BuildWorld for Kit {
             ("parked", _) => self.shipped = "main-after-park".into(),
             _ => {}
         }
+        self.record = (answer == "held").then(|| (sha.to_string(), title.to_string()));
         self.flying = Some(answer);
+    }
+    fn resumable(&mut self) -> Option<(String, String)> {
+        let record = self.record.take();
+        if record.is_some() {
+            self.step("resumable".into());
+        }
+        record
+    }
+    fn held_behind(&mut self) -> bool {
+        self.behind && self.flying.is_some()
+    }
+    fn follow(&mut self, sha: &str, _from: &str, title: &str) -> String {
+        self.step(format!("follow {sha} {title}"));
+        if self.no_follow {
+            return String::new();
+        }
+        self.record = self.record.take().map(|(_, first)| (sha.to_string(), first));
+        sha.to_string()
     }
     fn shipped(&mut self) -> String {
         self.flying.take().expect("a ship was started")
@@ -665,14 +687,31 @@ fn the_bug_runner_does_not_look_at_the_bugs_queue() {
 
 // :737 and :752
 #[test]
-fn a_ship_held_for_bugs_keeps_its_item_which_is_built_and_shipped_again() {
-    for (items, bugs) in [(vec!["First.", "First.", ""], vec![0, 2, 0]), (vec!["First.", "", "First.", ""], vec![])] {
-        let mut w = kit("", &items, vec![ready("sha1", "x"), ready("sha1b", "x")]);
+fn a_ship_held_for_bugs_is_shipped_again_not_built_again() {
+    for (items, bugs) in [(vec!["First.", ""], vec![0, 2, 0]), (vec!["First.", "", ""], vec![])] {
+        let mut w = kit("", &items, vec![ready("sha1", "x")]);
         (w.ships, w.bug_counts) = (vec!["held".into(), "shipped".into()], bugs);
         assert_eq!(run(&mut w), LoopEnd::Stopped);
-        assert_eq!(w.starting("ship"), ["ship sha1", "ship sha1b"]);
+        assert_eq!(w.starting("ship"), ["ship sha1", "ship sha1"]);
+        assert_eq!(w.count("session build"), 1, "{:?}", w.steps);
         assert!(!w.said.iter().any(|line| line.contains("stopping")), "{:?}", w.said);
     }
+}
+
+// a restart: the record of a checked commit is all that is left
+#[test]
+fn a_restart_with_a_checked_unpushed_commit_ships_it_and_starts_no_session() {
+    let mut w = kit("", &[""], vec![]);
+    (w.record, w.bug_counts) = (Some(("sha9".into(), "First.".into())), vec![1, 0]);
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.starting("ship"), ["ship sha9"]);
+    assert_eq!(w.titles[0], "First.");
+    assert_eq!(w.count("session"), 0, "{:?}", w.steps);
+    assert_eq!(w.drops, 0);
+    assert_eq!(
+        w.said_like(&["waits: ", "goes on: ", "shipping "]),
+        ["waits: 1 bugs queued", "goes on: no bugs queued", "shipping sha9 again, checked and waiting for its push"]
+    );
 }
 
 // :745
@@ -681,8 +720,18 @@ fn an_item_built_on_a_held_one_is_kept_too() {
     let mut w = kit("", &["First.", "Second.", ""], vec![ready("sha1", "x"), ready("sha2", "x")]);
     w.ships = vec!["held".into()];
     run(&mut w);
-    assert_eq!(w.starting("ship"), ["ship sha1"]);
+    assert_eq!(w.starting("ship"), ["ship sha1", "ship sha2"]); // sha2 carries both items: shipped once, from the record
     assert!(w.says("  sha2 kept, not shipped: the item before it waits for the Bugs queue"));
+    assert!(w.has("follow sha2 Second."), "{:?}", w.steps);
+}
+
+#[test]
+fn an_item_that_does_not_replay_onto_a_held_one_is_said_and_built_again() {
+    let mut w = kit("", &["First.", "Second.", "Second.", ""], vec![ready("sha1", "x"), ready("sha2", "x"), ready("sha3", "x")]);
+    (w.ships, w.no_follow) = (vec!["held".into()], true);
+    run(&mut w);
+    assert!(w.says("  sha2 dropped: it does not rebase onto the held item, built again"), "{:?}", w.steps);
+    assert!(!w.says("  sha2 kept, not shipped: the item before it waits for the Bugs queue"));
 }
 
 fn mark(title: &str) -> Pick {
@@ -734,6 +783,7 @@ fn a_vip_built_on_a_held_item_keeps_its_mark_and_builds_again() {
     assert_eq!(w.built()[1..], ["Second.", "Second."]);
     assert_eq!(w.pasts, [false, true]);
     assert_eq!(w.count("vip done"), 1); // once, when the second build shipped
+    assert_eq!(w.count("follow"), 0, "{:?}", w.steps);
 }
 
 // :863

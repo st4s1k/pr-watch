@@ -159,9 +159,10 @@ pub fn ship(w: &mut dyn ShipWorld, lane: &Lane, sha: &str, given: &str) -> Shipp
         w.say(&format!("  {} not checked: its item is done with this commit", short(sha))); // shipped by another ship meanwhile
         return Shipped::Shipped;
     }
-    mark::note_ship(w, folder, sha, &title);
     let seen = mark::item_seen(w, &title);
-    let how = if seen.is_none() && parked_during_build(w, sha, &title) { Shipped::Parked } else { ship_checked(w, lane, sha, &title, seen.as_deref()) };
+    let skip = mark::is_checked(w, folder, sha); // a held commit: checked already
+    let seen = mark::note_ship(w, folder, sha, &title, seen);
+    let how = if seen.is_none() && parked_during_build(w, sha, &title) { Shipped::Parked } else { ship_checked(w, lane, sha, &title, seen.as_deref(), skip) };
     if how == Shipped::Parked {
         w.set_flight(folder, None);
     }
@@ -219,12 +220,12 @@ fn mended(w: &mut dyn ShipWorld, lane: &Lane, wrong: &Wrong, retry: bool, item: 
     (w.fix_session(&prompt, true, sha, title, seen), true)
 }
 
-fn ship_checked(w: &mut dyn ShipWorld, lane: &Lane, sha: &str, title: &str, seen: Option<&str>) -> Shipped {
+fn ship_checked(w: &mut dyn ShipWorld, lane: &Lane, sha: &str, title: &str, seen: Option<&str>, mut skip: bool) -> Shipped {
     let mut sha = sha.to_string();
     let mut fixed: HashMap<&'static str, bool> = HashMap::new(); // the checks a fix session was started for: true when none is left to try
     loop {
         hold_while(w, &mut Hold::default()); // a ticket session waits for the Mac: no check starts, a re-check too
-        let wrong = match checked(w, lane, &sha) {
+        let wrong = match if std::mem::take(&mut skip) { Ok(None) } else { checked(w, lane, &sha) } {
             Ok(Some(wrong)) => wrong,
             Ok(None) => match landing(w, lane, &sha, title, seen) {
                 Ok(how) => return how,
@@ -277,7 +278,8 @@ fn ship_checked(w: &mut dyn ShipWorld, lane: &Lane, sha: &str, title: &str, seen
 
 /// The checked `sha` pushed, its item marked shipped. A replay over main that fails cargo is `Err`: it goes to a fix session
 fn landing(w: &mut dyn ShipWorld, lane: &Lane, sha: &str, title: &str, seen: Option<&str>) -> Result<Shipped, Broke> {
-    if mark::item_changed(w, sha, title, seen) {
+    if mark::item_changed(w, sha, title, seen) || mark::later_changed(w, &lane.folder, sha) {
+        w.set_flight(&lane.folder, None); // an edited item is built again
         return Ok(Shipped::Held); // the branch stays; the item is neither shipped nor parked
     }
     let each = ship_each(w, &lane.env, sha); // the tests runner's batch
@@ -285,6 +287,7 @@ fn landing(w: &mut dyn ShipWorld, lane: &Lane, sha: &str, title: &str, seen: Opt
         let bugs = if lane.env.is_empty() { w.bugs_queued() } else { 0 }; // the feature runner: no push, no release while a bug waits
         if bugs > 0 {
             w.say(&format!("  {} not pushed: {bugs} bugs queued", short(&each.sha)));
+            mark::note_held(w, &lane.folder, &each.sha); // shipped again from its record once Bugs are empty
             return Ok(Shipped::Held);
         }
         let landed = match land(w, &lane.env, &each.sha, Some(&lane.folder)) {
@@ -293,7 +296,8 @@ fn landing(w: &mut dyn ShipWorld, lane: &Lane, sha: &str, title: &str, seen: Opt
             Err(None) => return Ok(Shipped::Unpushed),
         };
         let own = if title.is_empty() { w.subject(&landed) } else { title.to_string() };
-        let titles: Vec<String> = each.shipped.unwrap_or_else(|| vec![own]).into_iter().filter(|t| !t.is_empty()).collect();
+        let recorded = || mark::record_of(w, &lane.folder, &landed).map(|record| record.titles); // a commit that followed a held one: both items
+        let titles: Vec<String> = each.shipped.or_else(recorded).unwrap_or_else(|| vec![own]).into_iter().filter(|t| !t.is_empty()).collect();
         mark::mark_shipped(w, &lane.folder, &titles, &landed);
     }
     for p in &each.parks {

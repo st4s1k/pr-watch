@@ -1,9 +1,10 @@
 // The cargo check before a push, after the parse check (it was runner/ts/cargo.ts and `runCargo` in cargoworld.mjs): a commit
 // that changed a file under crates/ (or rust/, before the rename), the root Cargo.toml or Cargo.lock ships only when cargo fmt,
 // clippy, nextest and the doctests pass on it, in the fix folder (the maintainer, 2026-10-29: "yes to all four"). A commit that
-// changes nothing there runs nothing. Each step is appended to the log; the first that fails stops the rest. Cargo by its path,
-// never through PATH. Nextest's output read (the failed tests, each one's first error line, the filter that runs one alone) is
-// here for the tests job too (testsjob/).
+// changes only dev/board-window/src/ runs just the app's layout guard, which counts those files; one that changes nothing there
+// runs nothing. Each step is appended to the log; the first that fails stops the rest. Cargo by its path, never through PATH.
+// Nextest's output read (the failed tests, each one's first error line, the filter that runs one alone) is here for the tests
+// job too (testsjob/).
 use super::world::{give_up, own_env};
 use super::{short, ShipWorld};
 use regex::Regex;
@@ -23,15 +24,22 @@ const LOCKED: [(&str, &[&str]); 2] = [("test", &["nextest", "run", "--no-fail-fa
 
 /// The files that start the check
 static RUST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(rust/|crates/|Cargo\.(toml|lock)$)").expect("a fixed pattern"));
+/// The one test that checks the devboard's `src` files: the app's shape guard counts their layout
+const GUARD: [(&str, &[&str]); 1] = [("test", &["nextest", "run", "--no-fail-fast", "-p", "prw", "-E", "test(each_crate_holds_its_baseline)"])];
 static FAILED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\[[^\]]*\] +(?:\( *\d+/\d+\) +)?(\S+ \S+)").expect("a fixed pattern")
 });
 /// A line that starts a failed test's part of nextest's output
 static FAIL_HEAD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\[").expect("a fixed pattern"));
 
-/// Whether that path starts the cargo check
+/// Whether that path starts the whole cargo check (and the daily run of the three systems)
 pub fn is_rust(path: &str) -> bool {
     RUST.is_match(path)
+}
+
+/// Whether that path is a devboard source file, which the app's shape guard counts
+pub fn is_devboard_source(path: &str) -> bool {
+    path.starts_with("dev/board-window/src/")
 }
 
 /// The tests nextest names as failed, timed out or leaky in its output, each once ("FAIL [ 0.9s] ( 3/9) crate test_name")
@@ -80,11 +88,13 @@ pub fn nextest_failures(log: &str) -> Vec<String> {
     errors.iter().map(|(name, error)| format!("FAIL {name}: {}", if error.is_empty() { "(no error line)" } else { error })).collect()
 }
 
-/// The steps of cargo that fail on `sha` and their log; none when they pass or no Rust file changed; nothing when the fix
-/// folder could not be put at `sha` or cargo is not installed (no fix session can mend that: the ship stops, the watchdog's
-/// doctor looks)
+/// The steps of cargo that fail on `sha` and their log; none when they pass or no Rust file changed (a commit of devboard
+/// source only runs the guard alone); nothing when the fix folder could not be put at `sha` or cargo is not installed (no fix
+/// session can mend that: the ship stops, the watchdog's doctor looks)
 pub fn cargo_check(w: &mut dyn ShipWorld, sha: &str) -> Option<(Vec<String>, String)> {
-    if !w.changed(sha).iter().any(|path| is_rust(path)) {
+    let files = w.changed(sha);
+    let guard_only = !files.iter().any(|path| is_rust(path));
+    if guard_only && !files.iter().any(|path| is_devboard_source(path)) {
         return Some((vec![], String::new()));
     }
     let build = short(sha);
@@ -94,7 +104,7 @@ pub fn cargo_check(w: &mut dyn ShipWorld, sha: &str) -> Option<(Vec<String>, Str
     }
     let log = w.log_of("cargo", sha);
     w.say(&format!("  {build} runs cargo")); // the board names the step Check is on
-    let bad = w.cargo(sha, &log);
+    let bad = w.cargo(sha, &log, guard_only);
     if bad.first().is_some_and(|step| step == CARGO_MISSING) {
         w.say(&format!("  cargo is not installed for {build}: stopping"));
         return None;
@@ -216,6 +226,17 @@ pub type Around<'a> = dyn FnMut(&mut Run) -> Vec<String> + 'a;
 /// cargo is not installed. fmt and clippy run first; `around` runs the test steps (it takes the cargo lock). `on_flakes` gets
 /// the tests that failed in the full run and passed alone
 pub fn run_cargo(root: &Path, log: &Path, cargo: &Path, around: &mut Around, on_flakes: &mut dyn FnMut(&[String])) -> Vec<String> {
+    run_steps(root, log, cargo, (&FREE, &LOCKED), around, on_flakes)
+}
+
+/// The guard's one test alone, under the lock, in the workspace `root`: what [run_cargo] gives, for a commit of devboard source
+pub fn run_guard(root: &Path, log: &Path, cargo: &Path, around: &mut Around, on_flakes: &mut dyn FnMut(&[String])) -> Vec<String> {
+    run_steps(root, log, cargo, (&[], &GUARD), around, on_flakes)
+}
+
+type Steps<'a> = &'a [(&'a str, &'a [&'a str])];
+
+fn run_steps(root: &Path, log: &Path, cargo: &Path, (free, locked): (Steps, Steps), around: &mut Around, on_flakes: &mut dyn FnMut(&[String])) -> Vec<String> {
     let _ = log.parent().map(fs::create_dir_all);
     if let Err(why) = fs::write(log, "") {
         give_up(&format!("{}: {why}", log.display())); // no log, no check: a step that cannot write is no failing step
@@ -224,9 +245,9 @@ pub fn run_cargo(root: &Path, log: &Path, cargo: &Path, around: &mut Around, on_
         add(log, &format!("{}: not found\n", cargo.display()));
         return vec![CARGO_MISSING.to_string()];
     }
-    let bad = first_failing(root, log, cargo, &FREE, on_flakes);
+    let bad = first_failing(root, log, cargo, free, on_flakes);
     if !bad.is_empty() {
         return bad;
     }
-    around(&mut || first_failing(root, log, cargo, &LOCKED, on_flakes))
+    around(&mut || first_failing(root, log, cargo, locked, on_flakes))
 }

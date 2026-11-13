@@ -7,7 +7,7 @@
 mod queueworld;
 #[path = "common/shipkit.rs"]
 mod shipkit;
-use prw_dev::ship::cargo::{alone_of, failed_tests, nextest_failures, nextest_filter, run_cargo};
+use prw_dev::ship::cargo::{alone_of, failed_tests, nextest_failures, nextest_filter, run_cargo, run_guard};
 use prw_dev::ship::covered::covered_check;
 use prw_dev::ship::macwait::{MacWait, POLL};
 use prw_dev::ship::mark::Flight;
@@ -87,6 +87,34 @@ fn a_failing_cargo_check_gets_one_fix_session_and_the_fixed_sha_ships() {
     assert!(prompt.contains("The commit is checked out in ../pr-watch-work/bugfix: fix the code or the test there and amend the commit there;"), "{prompt}");
     assert!(prompt.contains("Do not touch ../pr-watch-work/bugs: the next item is being built in it"), "{prompt}");
     assert!(prompt.ends_with("End with exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>."), "{prompt}");
+}
+
+#[test]
+fn a_devboard_source_commit_runs_only_the_layout_guard_and_a_devboard_test_file_runs_nothing() {
+    let mut src = changed(&[("dev/board-window/src/ship/cargo.rs", "fn main() {}\n")]);
+    assert_eq!(ship(&mut src, &lane("tools"), SHA, TITLE), Shipped::Shipped);
+    assert_eq!(src.steps_of("cargo"), ["cargo guard abc1234def"], "the app's guard counts the devboard's src files: only it runs");
+    let mut both = changed(&[("dev/board-window/src/ship/cargo.rs", "fn main() {}\n"), (RUST_FILE, "fn main() {}\n")]);
+    assert_eq!(ship(&mut both, &lane("tools"), SHA, TITLE), Shipped::Shipped);
+    assert_eq!(both.steps_of("cargo"), ["cargo abc1234def"], "an app Rust file in the commit runs the whole check");
+    let mut tests = changed(&[("dev/board-window/tests/ship.rs", "fn main() {}\n")]);
+    assert_eq!(ship(&mut tests, &lane("tools"), SHA, TITLE), Shipped::Shipped);
+    assert!(tests.steps_of("cargo").is_empty());
+}
+
+#[test]
+fn the_guard_alone_runs_its_one_test_under_the_lock() {
+    let dir = temp("guard");
+    let (cargo, log, calls) = (dir.join("cargo"), dir.join("sessions/cargo-abc1234.log"), dir.join("calls.txt"));
+    program(&cargo, "#!/bin/sh\necho \"$*\" >> \"$CALLS\"\necho ok\n");
+    std::env::set_var("CALLS", &calls);
+    let mut locked = 0;
+    let bad = run_guard(&dir, &log, &cargo, &mut |run| {
+        locked += 1;
+        run()
+    }, &mut |_| {});
+    assert_eq!((bad, locked), (Vec::<String>::new(), 1));
+    assert_eq!(fs::read_to_string(&calls).unwrap().lines().collect::<Vec<_>>(), ["nextest run --no-fail-fast -p prw -E test(each_crate_holds_its_baseline)"]);
 }
 
 #[test]

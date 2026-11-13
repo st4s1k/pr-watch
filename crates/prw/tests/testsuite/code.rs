@@ -90,7 +90,7 @@ mod code_layout {
     //! The layout counts of the shape ratchet (DECISIONS "The code is types with methods", its Then of 2026-11-13): per
     //! crate, the source files that declare no type, and the impl blocks that sit outside the file of their type.
     //! The counts only go down.
-    use super::code_shape::{code, sources};
+    use super::code_shape::{board_sources, code, sources};
     use std::collections::BTreeMap;
 
     /// Files that list modules only, so they hold no type by their job.
@@ -284,7 +284,7 @@ mod code_layout {
     /// The layout counts per crate.
     pub(crate) fn layouts() -> BTreeMap<String, Layout> {
         let mut by_crate: BTreeMap<String, Vec<(String, Declared)>> = BTreeMap::new();
-        for (key, path, text) in sources() {
+        for (key, path, text) in sources().into_iter().chain(board_sources()) {
             by_crate
                 .entry(key)
                 .or_default()
@@ -327,6 +327,16 @@ mod code_layout {
             }
         }
         layout
+    }
+
+    #[test]
+    fn board_window_is_one_key() {
+        let found = board_sources();
+        assert!(!found.is_empty(), "the devboard's sources are read");
+        for (key, path, _) in &found {
+            assert_eq!(key, "board-window");
+            assert!(!path.contains("/tests/"), "{path} is a test file");
+        }
     }
 
     #[test]
@@ -448,10 +458,14 @@ mod code_shape {
             _ => return None,
         };
         let in_src = rest.first() == Some(&"src") && path.ends_with(".rs");
-        let is_test = rest
+        (in_src && !is_test_path(rest)).then(|| name.to_string())
+    }
+
+    /// Whether a path's parts name test code: a `tests` folder or a `tests.rs` file.
+    fn is_test_path(parts: &[&str]) -> bool {
+        parts
             .iter()
-            .any(|part| *part == "tests" || *part == "tests.rs");
-        (in_src && !is_test).then(|| name.to_string())
+            .any(|part| *part == "tests" || *part == "tests.rs")
     }
 
     /// Crate key, file path and text of each tracked source file under `crates/*/src` and `crates/features/*/src`.
@@ -462,6 +476,20 @@ mod code_shape {
                 let key = crate_of(&path)?;
                 let text = std::fs::read_to_string(root().join(&path)).ok()?;
                 Some((key, path, text))
+            })
+            .collect()
+    }
+
+    /// The devboard's `src` files under the key `board-window`: the layout counts read them, the other shape counts do not
+    /// (its string errors stay in `dev/board-window/tests/string_errors.json`, one owner).
+    pub(crate) fn board_sources() -> Vec<(String, String, String)> {
+        tracked()
+            .into_iter()
+            .filter(|path| path.starts_with("dev/board-window/src/") && path.ends_with(".rs"))
+            .filter(|path| !is_test_path(&path.split('/').collect::<Vec<_>>()))
+            .filter_map(|path| {
+                let text = std::fs::read_to_string(root().join(&path)).ok()?;
+                Some(("board-window".to_string(), path, text))
             })
             .collect()
     }

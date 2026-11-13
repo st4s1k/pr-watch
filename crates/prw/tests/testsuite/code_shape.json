@@ -9,6 +9,12 @@
     "string_errors": 4,
     "tuple_args": 1
   },
+  "board-window": {
+    "fat_libs": 1,
+    "files_without_type": 155,
+    "impls_outside_type_file": 16,
+    "inline_tests": 47
+  },
   "cards": {
     "collection_aliases": 0,
     "context_first": 9,

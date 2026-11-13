@@ -6130,7 +6130,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Dev board rules (2026-10-06; the maintainer: "I want best practices, best fitting programming language, components,
   so that it is easy to read and navigate and improve, even for you", "for short - clean code", "go"): TSX components
   on the engine's own elements, one file per part of the board, shared pieces written once (`hooks/`, `ui/`), the data
-  typed once (`hooks/model.ts`), no file over 300 lines.
+  typed once (`hooks/model.ts`), no file over 300 lines (ended 2026-11-13 for Rust: "The code is types with methods").
   Then (2026-10-29): PR Watch moves to Rust ("PR Watch moves to Rust one piece at a time"), and the dev board's
   window is Rust (egui); the board's read and the runners stay TypeScript ("The dev board is a window of its own").
   Then (2026-11-12): the dev side is Rust. Every command is `prw-dev run <name>`. Only the settle mod and the plugin

@@ -3,7 +3,7 @@
 // the tests job's too: testsjob/world.rs), the item in the runner's own queue folder, the Bugs queue's size on origin/queue. The
 // fix session is a process of the built program (`prw-dev run session`, session/). A flaky test's item is the tests job's
 // (testsjob/bugs.rs), queued in this process.
-use super::cargo::{run_cargo, rust_root, Run};
+use super::cargo::{run_cargo, run_guard, rust_root, Run};
 use super::syntax::Parsed;
 use super::world::{give_up, Real};
 use super::{freeze, leftovers, mark, short, Commit, SessionEnd, ShipWorld, World, MAIN};
@@ -152,7 +152,7 @@ impl ShipWorld for Real {
 
     /// fmt and clippy run before the lock; the tests wait for it. After them its test binaries and what they started are ended,
     /// what the killed ones left in the temp folder goes, and the build files this run did not use
-    fn cargo(&mut self, sha: &str, log: &str) -> Vec<String> {
+    fn cargo(&mut self, sha: &str, log: &str, guard_only: bool) -> Vec<String> {
         let (fix, tools, build) = (self.fix(), self.q.tools.clone(), short(sha));
         let home = super::cargo::home();
         let lock = home.join("prw-test.lock"); // one full cargo test run at a time on this Mac
@@ -174,7 +174,8 @@ impl ShipWorld for Real {
             let _ = fs::remove_dir_all(&lock);
             bad
         };
-        let bad = run_cargo(&rust_root(&fix), Path::new(log), &home.join("bin/cargo"), &mut around, &mut |tests| flakes.extend_from_slice(tests));
+        let run_steps = if guard_only { run_guard } else { run_cargo };
+        let bad = run_steps(&rust_root(&fix), Path::new(log), &home.join("bin/cargo"), &mut around, &mut |tests| flakes.extend_from_slice(tests));
         if !flakes.is_empty() {
             self.flaky(sha, &flakes);
         }

@@ -96,7 +96,7 @@ fn checked(of: [&str; 3]) -> (Vec<String>, Vec<String>, String, Vec<String>) {
 fn no_rust_file_changed_starts_no_run_and_keeps_the_head() {
     let mut w = made(GREEN);
     w.kept = "b0b0b0b0b0b0b0b0".to_string();
-    w.files = ["bin/x.py", "dev/README.md", "tests/test_x.py"].map(String::from).to_vec();
+    w.files = ["bin/x.py", "dev/README.md", "tests/test_x.py", "dev/board-window/src/ship/cargo.rs"].map(String::from).to_vec();
     let found = systems_check(&mut w, HEAD);
     assert!(found.bad.is_empty() && found.quiet.is_empty() && found.log.is_empty());
     systems_day(&mut w, true);

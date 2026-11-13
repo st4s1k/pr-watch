@@ -196,9 +196,13 @@ impl Run<'_> {
             if !self.finish(false) || !self.park_it("-", &cannot, item, &could_not) {
                 return STOPPING; // no commit, no retry: parked with its words, the lane goes on
             }
-        } else if already_built(&end.result) {
+        } else if already_built(&end.result) && self.shipping {
             self.w.say(&format!("  \"{item}\" is already in the base: not a failure")); // it is being shipped: the next pass picks again
             self.start = from;
+        } else if already_built(&end.result) {
+            if !self.finish(false) || !self.park_it("-", &end.result, item, &could_not) {
+                return STOPPING; // no ship of it runs: it would be picked again every round, so it is parked with the build's words
+            }
         } else if end.stopped || end.limited || end.offline || end.login || end.credit {
             return self.cut_off(end, from);
         } else if lane == "refactor" || (lane == "testfix" && batch.first().is_some_and(|first| retried(&first.text))) {

@@ -586,10 +586,15 @@ fn a_build_that_cannot_check_here_parks_and_one_already_in_the_base_goes_on() {
     assert!(w.asks.iter().all(|(_, ask)| !ask.retry));
     assert!(w.has("park -: needs WebKit") && w.has("ship sha2"));
     assert_eq!(w.titles[0], "First.");
-    let mut there = kit("", &["First.", "Second.", ""], vec![ended("FAILED First. · already fixed at base abc1234, nothing left", "sonnet"), ready("sha2", "Second.")]);
-    assert_eq!(run(&mut there), LoopEnd::Stopped);
-    assert!(there.asks.iter().all(|(_, ask)| !ask.retry) && there.has("ship sha2"));
+    let built = || ended("FAILED First. · already fixed at base abc1234, nothing left", "sonnet");
+    let mut there = kit("", &["First.", ""], vec![built()]);
+    assert_eq!(build_loop(&mut there, "first0"), LoopEnd::Stopped); // its ship runs: no failure, nothing parked
     assert!(there.says("  \"First.\" is already in the base: not a failure") && there.count("park") == 0);
+    let mut alone = kit("", &["First.", "Second.", ""], vec![built(), ready("sha2", "Second.")]);
+    assert_eq!(run(&mut alone), LoopEnd::Stopped); // no ship of it: parked with the build's words, the next item starts
+    assert!(alone.has("park -: FAILED First. · already fixed at base abc1234, nothing left") && alone.has("ship sha2"));
+    assert_eq!(alone.titles[0], "First.");
+    assert_eq!(alone.titles.iter().filter(|title| *title == "First.").count(), 1);
 }
 
 // :650

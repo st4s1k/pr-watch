@@ -5168,7 +5168,7 @@ mod tickets_on_prs {
     //! A ticket row whose session runs links to its card on My PRs (`onPrs`); a row nothing runs on has no link.
     use crate::common;
 
-    use common::ticketworld::{check, github, post, row, serve, setup, ticket};
+    use common::ticketworld::{check, github, post, row, serve, setup, sub, ticket};
     use serde_json::{json, Value};
 
     #[test]
@@ -5191,6 +5191,78 @@ mod tickets_on_prs {
             "nothing runs on the other"
         );
         server.stop();
+    }
+
+    /// `t` filed under `parent` in Jira, as a Task, Story or Sub-task, the parent's own row not in the list.
+    fn under(mut t: Value, kind: &str, parent: &str) -> Value {
+        t["fields"]["issuetype"] = json!({"name": kind, "subtask": kind == "Sub-task"});
+        t["fields"]["parent"] = json!({"key": parent, "fields": {"summary": "The epic"}});
+        t
+    }
+
+    /// The `onPrs` of the row of `key` once a session runs on it, and the story the groups give the same key.
+    fn link_and_story(tickets: &[Value], key: &str) -> (Value, Value) {
+        let (w, _jira) = setup(tickets);
+        let server = serve(&w, "onprsstory");
+        let started = post(&server, "/api/tickets/start", &json!({"key": key}));
+        assert_eq!(started["ok"], true, "{started}");
+        let link = row(&w, key)["onPrs"].clone();
+        let groups = server
+            .api(
+                "GET",
+                &format!("/api/tickets/groups?keys={key}"),
+                &json!({}),
+            )
+            .json();
+        server.stop();
+        (link, groups["tickets"][key]["story"].clone())
+    }
+
+    fn agrees(tickets: &[Value], key: &str, story: &str) {
+        let (link, filed) = link_and_story(tickets, key);
+        assert_eq!(filed, story, "the groups file {key} under {story}");
+        assert_eq!(link, format!("#my-prs/ticket/{story}"), "{key}");
+    }
+
+    #[test]
+    fn a_lone_ticket_under_an_epic_that_is_no_row_links_to_its_own_key() {
+        let task = under(ticket("API-6010", "Fix it"), "Task", "API-4688");
+        agrees(&[task], "API-6010", "API-6010");
+    }
+
+    #[test]
+    fn a_story_under_its_epic_links_to_its_own_key() {
+        let story = under(ticket("API-6011", "Add it"), "Story", "API-4688");
+        agrees(&[story], "API-6011", "API-6011");
+    }
+
+    #[test]
+    fn a_subtask_drawn_under_its_story_links_to_the_story() {
+        let story = under(ticket("API-6012", "Add it"), "Story", "API-4688");
+        let part = sub("API-6013", ("To Do", "new"), "API-6012");
+        agrees(&[story, part], "API-6013", "API-6012");
+    }
+
+    #[test]
+    fn a_subtask_shown_as_a_top_row_for_want_of_its_story_links_to_its_own_key() {
+        let part = sub("API-5095", ("To Do", "new"), "API-4719");
+        agrees(&[part], "API-5095", "API-5095");
+    }
+
+    #[test]
+    fn a_ticket_with_no_parent_links_to_its_own_key() {
+        agrees(&[ticket("API-6014", "Alone")], "API-6014", "API-6014");
+    }
+
+    #[test]
+    fn the_hover_of_a_row_names_its_parent_and_a_row_with_no_parent_shows_only_its_type() {
+        let task = under(ticket("API-6015", "Fix it"), "Task", "API-4688");
+        let (w, _jira) = setup(&[task, ticket("API-6016", "Alone")]);
+        assert_eq!(
+            row(&w, "API-6015")["hover"],
+            "Parent API-4688: The epic · Task"
+        );
+        assert_eq!(row(&w, "API-6016")["hover"], "Story");
     }
 
     #[test]

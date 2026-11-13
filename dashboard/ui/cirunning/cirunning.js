@@ -30,7 +30,7 @@ const ciRunning = (() => {
     url: `https://github.com/acme/api/actions/runs/1/job/${name.length}`});
   const of = (merge, ...checks) => ({pr: {repo: "api", number: 89, reviewDecision: "APPROVED", merge,
     ci: {state: "running", running: checks.length, passed: 8, runningChecks: checks}}, when: () => "17:24"});
-  return Object.assign(part("cirunning", {draw, frame: "panel cirun-frame", states: {
+  return Object.assign(part("cirunning", {kind: "other", note: "The required checks that still run.", draw, frame: "panel cirun-frame", states: {
     "Merge on, one check": of({kind: "checks", text: "waits for test (running since 17:24)"}, check("test")),
     "Merge off, approved": of(null, check("test")),
     "two checks": of({kind: "checks", text: "waits for test, polaris (running since 17:24)"}, check("test"), check("polaris")),

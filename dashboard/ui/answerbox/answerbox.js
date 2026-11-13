@@ -33,11 +33,13 @@ const answerBox = (() => {
     render(html`<${AnswerBox} text=${text} why=${why} busy=${busy} onSend=${onSend}/>`, el);
 
   const thread = "Ana 10:42\n(a). ADR-019 is about re-grading, a void is different. I'll add a line to it.\n\nSam 10:44\n+1";
-  return Object.assign(part("answerbox", {draw, frame: "answerbox-frame", states: {
-    "empty": {},
+  return Object.assign(part("answerbox", {kind: "other", note: "The box you write an answer in.", control: true,
+    lacks: {hover: "None. Not checked.", disabled: "None. Not checked."},
+    draw, frame: "answerbox-frame", states: {
+    normal: {},
     "a pasted thread": {text: thread},
-    "refused, your text back": {text: "Both, Voided and Cancelled",
+    error: {text: "Both, Voided and Cancelled",
       why: "Its session did not get your answer: the session is gone: no process of it runs"},
-    "another press waits": {text: "Both", busy: true},
+    busy: {text: "Both", busy: true},
   }}), {AnswerBox});
 })();

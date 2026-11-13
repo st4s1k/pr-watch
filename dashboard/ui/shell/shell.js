@@ -153,7 +153,7 @@ const pageShell = (() => {
   const turn = n => Array.from({length: n}, () => ({turn: "me"}));
   const tabs = more => ({list: slice(Object.assign({repos: [repo("api", {prs: turn(2)}), repo("web")], all: turn(2), chosen: "all",
     mineTab: ":mine", ticketsTab: ":tickets", findings: 0}, more))});
-  return Object.assign(part("shell", {draw, frame: "tabs", states: {
+  return Object.assign(part("shell", {kind: "bar", note: "The page's header and tab bar.", draw, frame: "tabs", states: {
     "ok": tabs({}),
     "a repo's tab": tabs({chosen: "web"}),
     "an error": tabs({repos: [repo("api"), repo("web", {error: "HTTP 502 from GitHub"})]}),

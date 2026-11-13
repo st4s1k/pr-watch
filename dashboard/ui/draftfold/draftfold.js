@@ -36,8 +36,10 @@ const draftFold = (() => {
   const comment = "Hi Nicu,\n\nWe added the chart values for **payments** under `helm/`:\n\n- replicas: 2\n- the new " +
     "env var `VOID_STATES`\n\nThe ticket stays with you; we did our part.";
   const says = answer => () => Promise.resolve(answer);
-  return Object.assign(part("draftfold", {draw, frame: "draftfold-frame", states: {
-    "a comment's draft": {read: says({ok: true, name: "jira-comment-ABC-8.md", text: comment})},
-    "a draft that is gone": {name: "notes.md", read: says({ok: false, message: "Draft not found: notes.md"})},
+  return Object.assign(part("draftfold", {kind: "fold", note: "A draft under a question, closed at first.",
+    lacks: {hover: "None. Not checked.", disabled: "None. Not checked.", busy: "None. Not checked."},
+    draw, frame: "draftfold-frame", states: {
+    normal: {read: says({ok: true, name: "jira-comment-ABC-8.md", text: comment})},
+    error: {name: "notes.md", read: says({ok: false, message: "Draft not found: notes.md"})},
   }}), {DraftFold, folds});
 })();

@@ -126,7 +126,7 @@ const rebaseUi = (() => {
     rebasesolve: b => { const [repo, n] = b.dataset.rebasesolve.split("#"); act("conflict-solve", b, {repo, pr: Number(n)}); },
   };
   const fact = (key, more = {}) => Object.assign({key, branch: "feature/x", head: "4f1a2b3", base: "main", main: "302518f", behind: 3, approvals: [], check: "", follow: []}, more);
-  return Object.assign(part("rebase", {draw, frame: "panel rbask-frame", states: {
+  return Object.assign(part("rebase", {kind: "other", note: "Auto-rebase and Rebase now on a card.", draw, frame: "panel rbask-frame", states: {
     "one, approvals and a check": {prs: [fact("api#199", {approvals: ["lena", "james"], check: "tests/run.sh", follow: [{key: "api#200", branch: "feature/x-part-2"}]})]},
     "one, nothing else": {prs: [fact("api#199", {behind: 1})]},
     "built on a rebased PR": {prs: [fact("api#200", {branch: "feature/x-part-2", base: "feature/x", main: "472b1ff", behind: 1, builtOn: 199})]},

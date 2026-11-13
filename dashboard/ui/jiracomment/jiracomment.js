@@ -38,7 +38,7 @@ const jiraComment = (() => {
     {type: "codeBlock", content: [words("settle(bet, stake)")]}, para({type: "text", text: "done", marks: [{type: "strong"}]})));
   const plain = sample("3", "Me", "just now", "Thanks, merging.");
   const long = sample("4", "Ana Lopes", "1 w ago", doc(...Array.from({length: 12}, (_, n) => para(words(`Line ${n + 1} of a long comment that goes on.`)))));
-  return Object.assign(part("jiracomment", {draw, frame: "jiracomment-frame", states: {
+  return Object.assign(part("jiracomment", {kind: "card", note: "One comment of a ticket.", draw, frame: "jiracomment-frame", states: {
     "a list, a link, a mention": {c: list}, "a table and a code block": {c: table}, "plain text": {c: plain}, "long (Show all)": {c: long},
   }}), {Comment, samples: [list, table, plain]});
 })();

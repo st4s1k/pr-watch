@@ -168,7 +168,7 @@ const mineMove = (() => {
   const LONG = "Wrap the whole import in one transaction, so a row that fails leaves nothing half written behind. ";
   const SIX = [[701, "Rename the amount field to total"], [702, "Why a new clock here?"], [703, "This loop reads the file twice"],
     [704, "Use the shared retry helper"], [705, "A test for the empty month, please"], [706, LONG.repeat(4).slice(0, 299) + "."]];   // one of 300
-  return Object.assign(part("minemove", {draw, frame: "panel minemove-frame", states: {
+  return Object.assign(part("minemove", {kind: "other", note: "Whose move it is, under an opened card.", draw, frame: "panel minemove-frame", states: {
     "one owner, stuck": card({tell: tell({state: "started"}), owners: Object.fromEntries(["f1", "f2", "f3", "f4"].map(stuck))}),
     "three owners": card({tell: tell(), owners: {f2: {kind: "on it", who: SESSION_ID, since: ago(3)}}},
       {review: {findings: [finding("f1", {mark: "done"}), finding("f2"), finding("f3")]},

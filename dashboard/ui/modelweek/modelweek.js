@@ -29,7 +29,7 @@ const modelWeek = (() => {
     const fold = el.querySelector("details");
     if (fold) fold.ontoggle = () => folded = !fold.open;
   }
-  return part("modelweek", {draw, frame: "panel mweek-frame", states: {
+  return part("modelweek", {kind: "other", note: "Activity's numbers of the week.", draw, frame: "panel mweek-frame", states: {
     "three kinds": {lines: [line({kind: "full", label: "Full review of others' PRs", model: "Opus", passes: 9, found: null, missed: null, units: 2100000, share: 61}),
       line({kind: "mine_first", label: "Your first private review", model: "Opus · high effort", passes: 3, found: 2.3, missed: 0, units: 1500000, share: 21}),
       line()]},

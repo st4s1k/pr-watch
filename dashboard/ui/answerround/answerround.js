@@ -50,7 +50,7 @@ const answerRound = (() => {
   const mixed = [{...ROUND[0], said: "Accepted: " + ROUND[0].recommended},
     {...ROUND[1], said: "Your answer: Yes, but a new key after 24 hours. The gateway forgets older keys."}, ROUND[2]];
   const all = mixed.map(one => ({...one, said: one.said || "Accepted: " + one.recommended}));
-  return Object.assign(part("answerround", {draw, frame: "answerround-frame", states: {
+  return Object.assign(part("answerround", {kind: "card", note: "A round of questions, each with its answer.", draw, frame: "answerround-frame", states: {
     "a round arrives": {q: asked(ROUND)},
     "one accepted, one written": {q: asked(mixed)},
     "all answered": {q: {...asked(all), answer: "Your answer: …", note: "Approve your answers in its session."}},

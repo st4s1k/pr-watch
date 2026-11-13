@@ -23,7 +23,7 @@
     padding: 3px 9px; border: 0; border-radius: var(--radius-m); background: none; color: var(--muted); font: inherit; font-size: var(--size-small);
     white-space: nowrap; }
   .tseg > * + * { border-left: 1px solid var(--line); }
-  .tseg > :hover { background: var(--grey-bg); color: var(--text); }
+  .tseg > :is(:hover, .hovered) { background: var(--grey-bg); color: var(--text); }
   .tseg > .on, .tseg > .on:hover { background: var(--blue-bg); color: var(--blue); font-weight: 650; }
   .tseg > button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 

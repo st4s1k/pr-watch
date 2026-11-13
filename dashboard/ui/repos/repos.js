@@ -29,7 +29,10 @@ const repoList = (() => {
     .map(r => ({name: r.name, url: r.url || "", error: r.error || "", open: (r.prs || []).length,
       asOf: r.stale && r.asOf ? when(r.asOf) : "", autoReview: r.autoReview !== false, allOn, ci: ciDot.of(r.mainCi, when, r)}));
 
-  const draw = (el, {list, onSwitch = () => {}}) => render(html`<${Repos} list=${list} onSwitch=${onSwitch}/>`, el);
+  const draw = (el, {list, onSwitch = () => {}, hover}) => {
+    render(html`<${Repos} list=${list} onSwitch=${onSwitch}/>`, el);
+    if (hover) showHover(el, ".name");
+  };
 
   function mount(el, onSwitch, count) {                // the store's "repos" slice into el, and its length into count, from now on
     store.subscribe("repos", list => { draw(el, {list, onSwitch}); count.textContent = list.length || ""; });
@@ -37,12 +40,15 @@ const repoList = (() => {
 
   const row = (name, more = {}) => Object.assign({name, url: "https://github.com/acme/" + name, error: "", open: 2, asOf: "", autoReview: true,
     allOn: true, ci: ciDot.sample.green}, more);
-  return Object.assign(part("repos", {draw, frame: "panel repos", states: {
-    "ok": {list: [row("api"), row("web", {open: 0, autoReview: false})]},
-    "error": {list: [row("api", {error: "HTTP 502 from GitHub", asOf: "14:41"}), row("web")]},
+  return Object.assign(part("repos", {kind: "row", note: "The side column's list of repos.",
+    lacks: {busy: "None. Not checked."},
+    draw, frame: "panel repos", states: {
+    normal: {list: [row("api"), row("web", {open: 0, autoReview: false})]},
+    hover: {list: [row("api"), row("web", {open: 0, autoReview: false})], hover: true},
+    disabled: {list: [row("api", {allOn: false}), row("web", {autoReview: false, allOn: false})]},   // Auto review off for all repos: each switch is greyed
+    error: {list: [row("api", {error: "HTTP 502 from GitHub", asOf: "14:41"}), row("web")]},
     "long name": {list: [row("a-repository-with-a-very-long-name-that-wraps", {open: 12})]},
     "none": {list: []},
-    "off for all repos": {list: [row("api", {allOn: false}), row("web", {autoReview: false, allOn: false})]},
     "main's CI": {list: [row("orders"), row("trading", {ci: ciDot.sample.red}), row("billing", {ci: ciDot.sample.running}),
       row("platform", {ci: ciDot.sample.none}), row("payments", {ci: ciDot.sample.unknown})]},
   }}), {slice, mount, allOffHover});

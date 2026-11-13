@@ -117,7 +117,7 @@ const itemWords = (() => {
       {kind: "code", text: "for _ in range(MAX_TRIES): retry()"}]}]}}};
   const push = {sha: "468f9df0c1", ids: ["f1", "h1", "c700"], others: [{id: "c15502", pr: 200, by: "roman-k", name: "Roman Kay",
     words: "Keep the scale at 2 decimals", text: "Keep the scale at 2 decimals.\nUse `quantize`.", fix: "scale kept with quantize"}]};
-  return Object.assign(part("itemwords", {draw, frame: "panel", states: {
+  return Object.assign(part("itemwords", {kind: "other", note: "What a session was told, in words.", draw, frame: "panel", states: {
     "two comments by one teammate": {pr, ids: ["c700", "c701"], k: "gallery comments"},
     "a finding and a handed change": {pr, ids: ["f1", "h1"], k: "gallery two"},
     "an id not found": {pr, ids: ["f1", "c9"], k: "gallery gone"},

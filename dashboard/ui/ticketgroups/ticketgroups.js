@@ -125,5 +125,5 @@ const ticketGroups = (() => {
     "no ticket": {shown: [ex(41, "API-7"), ex(42, "")], tickets: {"API-7": info("API-7", "Void a market")}},
   };
   const draw = (el, {shown, tickets}) => { el.innerHTML = html(shown, tickets, fakeCard, true); };
-  return Object.assign(part("ticketgroups", {draw, frame: "band mine ticketgroups-frame", states: STATES}), {html, bind: groupCard.bind});
+  return Object.assign(part("ticketgroups", {kind: "card", note: "My PRs grouped by ticket.", draw, frame: "band mine ticketgroups-frame", states: STATES}), {html, bind: groupCard.bind});
 })();

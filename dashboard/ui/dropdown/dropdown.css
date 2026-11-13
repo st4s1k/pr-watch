@@ -22,7 +22,7 @@
     font-size: var(--dd-size, inherit); line-height: normal; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: none; }
   button.ddbox::after { content: ""; position: absolute; right: var(--dd-px, 9px); top: 50%; width: 5px; height: 5px;
     border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-75%) rotate(45deg); }   /* ⌄ */
-  button.ddbox:hover { background: var(--bg); }
+  button.ddbox:is(:hover, .hovered) { background: var(--bg); }
   button.ddbox:active { transform: none; }
   button.ddbox.plain, button.ddbox.mark { background: none; }   /* a card's moves, a finding's mark: on the card's surface */
   button.ddbox.plain { --dd-py: 3px; --dd-px: 6px; --dd-size: var(--size-small); }

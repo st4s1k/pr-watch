@@ -134,7 +134,7 @@ pub fn load(tools: &Path) -> World {
     let tracked: HashSet<String> = match git(&repo, &["ls-files", "-z"], "git ls-files") {
         Ok(l) => l.split('\0').filter(|f| !f.is_empty()).map(str::to_string).collect(),
         Err(e) => {
-            notes.push(e);
+            notes.push(e.to_string());
             HashSet::new()
         }
     };

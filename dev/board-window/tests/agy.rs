@@ -2,6 +2,7 @@
 // (fixtures/agy-acp-new.json, the `session/new` reply, and agy-acp-set-gpt-oss.json, a `session/set_config_option` reply):
 // every model once by the name agy gives, a new model with no code change, the fallback list with its reason, the cache
 // in state/agy-models.json and when it is stale. No test starts agy: the one that runs a process runs a stand-in `sh`.
+use prw_dev::Error;
 use prw_dev::reader::agy::{self, AcpConfig, AgyCatalog, AgyConfig, RecordedConfig};
 use serde_json::{json, Value};
 use std::fs;
@@ -66,7 +67,7 @@ fn a_new_model_option_shows_with_no_code_change() {
 #[test]
 fn an_unreadable_reply_gives_the_fallback_and_says_why() {
     let refused = json!({"jsonrpc": "2.0", "id": 2, "error": {"code": -32000, "message": "not signed in"}});
-    let why = AgyCatalog::read(&mut RecordedConfig::new(refused, &[])).unwrap_err();
+    let why = AgyCatalog::read(&mut RecordedConfig::new(refused, &[])).unwrap_err().to_string();
     assert!(why.contains("not signed in"), "{why}");
     let none = json!({"id": 2, "result": {"sessionId": "s-1", "configOptions": []}});
     assert!(AgyCatalog::read(&mut RecordedConfig::new(none, &[])).is_err(), "a reply with no model is no list");
@@ -90,7 +91,7 @@ fn an_unreadable_reply_gives_the_fallback_and_says_why() {
     assert_eq!((kept().names(), kept().why_fallback), (words(&NAMES), None));
     assert_eq!(kept().efforts_of("gpt-oss-120b-medium"), Some(&[][..]));
     assert!(!agy::stale(&state, now + 86_000) && agy::stale(&state, now + 86_401), "older than a day");
-    agy::keep_read(&t, Err("agy acp: no answer in 8 s".into()), now + 86_401);
+    agy::keep_read(&t, Err(Error::Failed("agy acp: no answer in 8 s".into())), now + 86_401);
     assert_eq!((kept().names(), kept().why_fallback), (words(&NAMES), None), "the old models stay");
     assert!(!agy::stale(&state, now + 86_401 + 299) && agy::stale(&state, now + 86_401 + 301), "a failed read is tried again after 5 min");
     agy::keep_read(&t, AgyCatalog::read(&mut recorded()), now + 90_000);
@@ -117,7 +118,7 @@ read a; echo "$a" >> asked; exec sleep 600"#;
     assert_eq!(first.models.iter().map(|(_, name)| name.as_str()).collect::<Vec<_>>(), NAMES);
     assert_eq!(first.efforts, Some(words(&["low", "medium", "high"])));
     assert_eq!(config.options(Some("gpt-oss-120b-medium")).unwrap().efforts, None);
-    let why = config.options(Some("gemini-4-argon")).unwrap_err();
+    let why = config.options(Some("gemini-4-argon")).unwrap_err().to_string();
     assert!(why.contains("no answer in 3 s"), "{why}");
     assert!(began.elapsed() < Duration::from_secs(8), "the limit is for the whole read: {:?}", began.elapsed());
     drop(config);

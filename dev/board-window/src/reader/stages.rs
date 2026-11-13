@@ -2,6 +2,7 @@
 // its state one of waits, running, done, failed or held. The runners' lanes have Build, Check, Push and Release; the Tools lane
 // Build, Check, Merge and Live. A state the window has no word for is an error, shown red: never a guess. It was the stage
 // words in devboard/hooks/reader/flight.ts and stages.ts.
+use crate::Error;
 use super::hang::{hours_minutes, usually};
 use super::shipping::{Ship, StageState};
 use regex::Regex;
@@ -78,8 +79,8 @@ impl Stage {
 }
 
 /// The error for a state a stage has no word for
-fn no_word(name: StageName, state: StageState) -> String {
-    format!("{}: no word for {}", name.word(), format!("{state:?}").to_lowercase())
+fn no_word(name: StageName, state: StageState) -> Error {
+    Error::Unread(format!("{}: no word for {}", name.word(), format!("{state:?}").to_lowercase()))
 }
 
 /// The Build of an item in the middle of shipping: done, with its minutes and times when its build is found
@@ -137,7 +138,7 @@ fn checked_words(line: &str) -> &'static str {
 
 /// The Check of an item handed to its check: running (since when, on which step), done (when, and in words), or failed (with
 /// why, and that a fix session works on it); `since`: "HH:MM" its ship began
-pub fn check(s: &Ship, since: &str, fixing: bool) -> Result<Stage, String> {
+pub fn check(s: &Ship, since: &str, fixing: bool) -> Result<Stage, Error> {
     let c = StageName::Check;
     let at = s.checked.get(11..16).unwrap_or("");
     match s.check {
@@ -168,7 +169,7 @@ pub fn check(s: &Ship, since: &str, fixing: bool) -> Result<Stage, String> {
 }
 
 /// The Push of an item handed to its check; `at`: when its push line was written ("HH:MM")
-pub fn push(s: &Ship, at: &str, weight: f64) -> Result<Stage, String> {
+pub fn push(s: &Ship, at: &str, weight: f64) -> Result<Stage, Error> {
     let p = StageName::Push;
     let (value, detail) = match s.push {
         StageState::Waits => ("–", "after the check"),
@@ -182,7 +183,7 @@ pub fn push(s: &Ship, at: &str, weight: f64) -> Result<Stage, String> {
 
 /// The Release of an item handed to its check: being cut, waiting for the next version, done, failed, nothing to release, or
 /// with the next release; `next`: "patch, v1.2.4"; `expected`: minutes a release usually takes
-pub fn release(s: &Ship, next: Option<&str>, expected: f64) -> Result<Stage, String> {
+pub fn release(s: &Ship, next: Option<&str>, expected: f64) -> Result<Stage, Error> {
     let r = StageName::Release;
     if let (StageState::Running, Some(cut)) = (s.release, &s.cut) {
         let fraction = (cut.seconds as f64 / (expected * 60.0)).min(0.95);

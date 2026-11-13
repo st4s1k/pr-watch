@@ -14,7 +14,7 @@ pub fn rel_of(state: &str, lane: &str, id: &str) -> String {
 pub fn read_item(root: &Path, rel: &str) -> Result<Item, String> {
     let text = fs::read_to_string(root.join(rel)).map_err(|e| format!("{rel}: {e}"))?;
     let lane = rel.rsplit('/').nth(1).unwrap_or("");
-    check(&text, rel, lane)
+    check(&text, rel, lane).map_err(String::from)
 }
 
 /// An item as the text of its file: 2 spaces, the fields in order, a last newline (item.ts's toJson)
@@ -24,7 +24,7 @@ pub fn to_json(item: &Item) -> String {
 
 /// The item's fault as it would be written to `state`, or none
 fn fault_of(state: &str, item: &Item) -> Option<String> {
-    check(&to_json(item), &rel_of(state, &item.lane, &item.id), &item.lane).err()
+    check(&to_json(item), &rel_of(state, &item.lane, &item.id), &item.lane).err().map(String::from)
 }
 
 /// The state folders before the lane: queued has none

@@ -6,7 +6,7 @@ use crate::reader::lanes::{self, stamp_at, NotApplied};
 use crate::reader::releases::{self, Release};
 use crate::reader::tools::{self, Record};
 use crate::reader::{holds::iso, ship, stuck, Kept, Moment};
-use crate::read;
+use crate::{read, Error};
 use jiff::{SignedDuration, Timestamp, Zoned};
 use serde_json::Value;
 use std::path::Path;
@@ -52,7 +52,7 @@ pub struct Extra {
     pub watchdog_since: Vec<String>,
     inbox: Vec<(&'static str, Vec<String>)>,
     /// The tools runner's item in flight (state/tools-flight.json), none once it is done
-    pub tools_record: Result<Option<Record>, String>,
+    pub tools_record: Result<Option<Record>, Error>,
     /// What git could not say of the releases
     pub bad: Vec<String>,
 }

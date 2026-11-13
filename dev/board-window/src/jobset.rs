@@ -59,7 +59,7 @@ fn when_cell(ui: &mut Ui, b: &mut Board, set: &Settings, key: &str) {
     let editing = ui.memory(|m| m.has_focus(draft));
     let mut text = if editing { ui.data(|d| d.get_temp::<String>(draft)).unwrap_or_else(|| stored.clone()) } else { stored.clone() };
     let parsed = jobclock::parse(&text);
-    let refused = parsed.as_ref().err().cloned().or(bad_stored.filter(|_| !editing && b.picks.get(&id).is_none()));
+    let refused = parsed.as_ref().err().map(|why| why.to_string()).or(bad_stored.filter(|_| !editing && b.picks.get(&id).is_none()));
     let mut stroke = ui.visuals().widgets.inactive.bg_stroke;
     if refused.is_some() {
         stroke = egui::Stroke::new(1.0, RED);

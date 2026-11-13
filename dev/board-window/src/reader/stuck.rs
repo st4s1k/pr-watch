@@ -3,6 +3,7 @@
 // lane out of the watchdog's doctors (red only while it is down: doctors.rs). Red first, then amber. The watchdog off is no row
 // here: Status's Watchdog row says it, so it is counted once. It was stuck() in devboard/hooks/reader/stuck.ts and failing() in
 // lanes.ts.
+use crate::Error;
 use super::donegit::git;
 use super::doctors::MOST;
 use super::lanes::{calm, stamped};
@@ -38,7 +39,7 @@ pub struct StuckRow {
 /// What the rows are made from
 pub struct Seen<'a> {
     /// The five runners, as read
-    pub runners: &'a [(&'static str, Result<Runner, String>)],
+    pub runners: &'a [(&'static str, Result<Runner, Error>)],
     /// How many items wait in each lane's Queue
     pub queued: &'a [(&'static str, usize)],
     /// The feature runner's own lines of queue.log

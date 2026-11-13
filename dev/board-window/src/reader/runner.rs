@@ -3,6 +3,7 @@
 // the hold files and what it builds and ships. It was laneRunner() in devboard/hooks/reader/building.ts, the feature
 // runner's block in progress.ts and runner() in tools.ts. A runner whose
 // state cannot be read is an Err with its reason, shown in red and counted in the header, never "Not running".
+use crate::Error;
 use super::building::{self, Building};
 use super::holds::{Holds, PAUSE_ROWS};
 use super::lanes::{self, GatePause, Stopped};
@@ -120,7 +121,7 @@ fn tools_stop(kept: &mut Kept, lines: &[String]) -> Option<Stopped> {
 }
 
 /// A runner's whole read, or why a part of it failed
-fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], whole: bool) -> Result<Runner, String> {
+fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], whole: bool) -> Result<Runner, Error> {
     let row = &ROWS[i];
     let (lane, tools) = (if i == 0 { "" } else { row.key }, i == 3);
     let state_name = if i == 5 { "refactor" } else { PAUSE_ROWS[i].1 }; // builder 2 shares the Refactor lane's stop
@@ -164,7 +165,7 @@ fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], whole: bool) -> R
 
 /// What the runner ships: the release being cut now (the feature runner's: one of no other runner's) and a ship that runs
 /// now under its tmux session
-fn ship_of(w: &World, i: usize, lines: &[String]) -> Result<Option<Ship>, String> {
+fn ship_of(w: &World, i: usize, lines: &[String]) -> Result<Option<Ship>, Error> {
     let none = HashSet::new();
     let others: HashSet<String> = [1, 2, 3, 4, 5].iter().flat_map(|t| w.trees[*t].iter().cloned()).collect();
     let rel = if i == 0 { releasing(w.table, &others, false, &none) } else { releasing(w.table, &w.trees[i], true, &none) };
@@ -175,7 +176,7 @@ fn ship_of(w: &World, i: usize, lines: &[String]) -> Result<Option<Ship>, String
 /// What the six runners are read from, besides their own lines
 pub struct Inputs<'a> {
     /// Every process now, or why ps could not say
-    pub table: &'a Result<Vec<Proc>, String>,
+    pub table: &'a Result<Vec<Proc>, Error>,
     /// Every tmux pane now (procs::panes)
     pub panes: &'a [(String, String)],
     pub sessions: &'a Sessions,
@@ -187,20 +188,20 @@ pub struct Inputs<'a> {
 
 /// The six runners, keyed as the read keys its lanes (queue, bugs, testfix, tools, refactor, refactor2). `lines`: each runner's own lines
 /// (lanes::split). A process table or log that cannot be read is every runner's error
-pub fn read(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)], with: &Inputs) -> Vec<(&'static str, Result<Runner, String>)> {
+pub fn read(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)], with: &Inputs) -> Vec<(&'static str, Result<Runner, Error>)> {
     read_when(kept, tools, lines, with, tools.join("state/queue.log").is_file())
 }
 
 /// The same with whether queue.log is there given (a check of a state may name another)
-pub fn read_when(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)], with: &Inputs, log_there: bool) -> Vec<(&'static str, Result<Runner, String>)> {
+pub fn read_when(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)], with: &Inputs, log_there: bool) -> Vec<(&'static str, Result<Runner, Error>)> {
     let state = tools.join("state");
-    let failed = |why: String| ROWS.iter().map(|r| (r.key, Err(why.clone()))).collect();
+    let failed = |why: Error| ROWS.iter().map(|r| (r.key, Err(why.again()))).collect();
     let table = match with.table {
         Ok(t) => t,
-        Err(why) => return failed(why.clone()),
+        Err(why) => return failed(why.again()),
     };
     if !log_there {
-        return failed("state/queue.log is not there".into());
+        return failed(Error::Unread("state/queue.log is not there".into()));
     }
     let trees = trees(table, with.panes);
     let repo = tools.join("..");
@@ -215,7 +216,7 @@ pub fn read_when(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<Stri
 }
 
 /// Stopped by you: no runner's own stop is an alarm, and one that ended says "off"
-pub fn quiet(runners: &mut [(&'static str, Result<Runner, String>)]) {
+pub fn quiet(runners: &mut [(&'static str, Result<Runner, Error>)]) {
     for (_, runner) in runners.iter_mut() {
         if let Ok(r) = runner {
             r.stopped = None;
@@ -227,6 +228,6 @@ pub fn quiet(runners: &mut [(&'static str, Result<Runner, String>)]) {
 }
 
 /// The lines for the header's "N not read": each runner that could not be read, with its reason
-pub fn unread(runners: &[(&'static str, Result<Runner, String>)]) -> Vec<String> {
+pub fn unread(runners: &[(&'static str, Result<Runner, Error>)]) -> Vec<String> {
     runners.iter().filter_map(|(key, r)| Some(format!("Runners: {}: {}", super::done::name(key), r.as_ref().err()?))).collect()
 }

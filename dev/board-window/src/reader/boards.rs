@@ -6,6 +6,7 @@
 // commit never changes). A Devboard row is one start of the window on new code (the restart record, whatsnew.rs), no git. A
 // git call that fails, or a version it cannot read, is a line in `bad` and that row is left out.
 use super::donegit::git;
+use crate::Error;
 use super::holds::iso;
 use super::kept::save;
 use super::releases::{Made, Release};
@@ -88,7 +89,7 @@ fn ticketboard(kept: &mut Kept, tools: &Path, now: &Zoned, bad: &mut Vec<String>
             Some(v) => v.to_string(),
             None => {
                 let text = git(repo, &["show", &format!("{sha}:{PLUGIN}")], "git show of a plugin.json");
-                match text.and_then(|t| version_of(&t).ok_or_else(|| format!("{PLUGIN} at {} has no version", &sha[..7.min(sha.len())]))) {
+                match text.and_then(|t| version_of(&t).ok_or_else(|| Error::Unread(format!("{PLUGIN} at {} has no version", &sha[..7.min(sha.len())])))) {
                     Ok(v) => {
                         versions.insert(key, Value::from(v.clone()));
                         changed = true;

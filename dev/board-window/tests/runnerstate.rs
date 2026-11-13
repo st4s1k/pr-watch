@@ -2,6 +2,7 @@
 // files, and a temp git repo with commits and tags. No tmux, no real state. One enum for all five runners; a ps that cannot
 // run is every runner's red reason, never five "Not running".
 mod common;
+use prw_dev::Error;
 use prw_dev::reader::holds::{self, Holds};
 use prw_dev::reader::lanes::{self, calm};
 use prw_dev::reader::procs::{ps_lines, Proc};
@@ -22,7 +23,7 @@ fn session(lane: &str, label: &str, pid: &str, minutes: u64) -> RunnerSession {
 
 /// What a read of the runners is given, besides the folder and the log
 struct Case {
-    table: Result<Vec<Proc>, String>,
+    table: Result<Vec<Proc>, Error>,
     panes: Vec<(String, String)>,
     people: Sessions,
     held: Holds,
@@ -44,7 +45,7 @@ impl Case {
     }
 
     /// The five runners after the log `lines` is written to the folder's state
-    fn read(&self, t: &Tools, lines: &[&str]) -> Vec<(&'static str, Result<Runner, String>)> {
+    fn read(&self, t: &Tools, lines: &[&str]) -> Vec<(&'static str, Result<Runner, Error>)> {
         t.file("state/queue.log", &format!("{}\n", lines.join("\n")));
         let log: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
         let with = Inputs { table: &self.table, panes: &self.panes, sessions: &self.people, held: &self.held, whole: self.whole, now: self.now };
@@ -52,8 +53,8 @@ impl Case {
     }
 }
 
-fn of(all: &[(&'static str, Result<Runner, String>)], key: &str) -> Runner {
-    all.iter().find(|(k, _)| *k == key).unwrap().1.clone().unwrap_or_else(|why| panic!("{key} is red: {why}"))
+fn of(all: &[(&'static str, Result<Runner, Error>)], key: &str) -> Runner {
+    all.iter().find(|(k, _)| *k == key).unwrap().1.as_ref().unwrap_or_else(|why| panic!("{key} is red: {why}")).clone()
 }
 
 #[test]
@@ -237,10 +238,10 @@ fn a_commit_of_only_work_md_reads_nothing_to_release() {
 fn a_ps_that_cannot_run_is_red_for_every_runner() {
     let t = Tools::new("nops");
     let mut case = Case::new("");
-    case.table = Err("ps: exit 1: operation not permitted".into());
+    case.table = Err(Error::Failed("ps: exit 1: operation not permitted".into()));
     let all = case.read(&t, &["2026-10-30 09:00 start: x", "2026-10-30 09:05   build session: READY abc x"]);
     assert_eq!(all.len(), 6);
-    assert!(all.iter().all(|(_, r)| r.as_ref().unwrap_err() == "ps: exit 1: operation not permitted"));
+    assert!(all.iter().all(|(_, r)| r.as_ref().unwrap_err().to_string() == "ps: exit 1: operation not permitted"));
     let lines = runner::unread(&all);
     assert_eq!(lines.len(), 6);
     assert_eq!(lines[0], "Runners: Features: ps: exit 1: operation not permitted");
@@ -249,14 +250,14 @@ fn a_ps_that_cannot_run_is_red_for_every_runner() {
     let bare = Tools::new("nolog");
     let with = Inputs { table: &gone.table, panes: &gone.panes, sessions: &gone.people, held: &gone.held, whole: false, now: gone.now };
     let all = runner::read(&mut Kept::default(), bare.path(), &lanes::split(&[]), &with);
-    assert!(all.iter().all(|(_, r)| r.as_ref().unwrap_err().contains("queue.log")));
+    assert!(all.iter().all(|(_, r)| r.as_ref().unwrap_err().to_string().contains("queue.log")));
 }
 
 #[test]
 fn a_shipping_commit_git_cannot_find_makes_that_runner_red() {
     let t = Tools::new("nosha");
     let all = Case::new(BOTH).read(&t, &["2026-10-30 10:10   deadbee parses"]);
-    let why = all.iter().find(|(k, _)| *k == "queue").unwrap().1.as_ref().unwrap_err();
+    let why = all.iter().find(|(k, _)| *k == "queue").unwrap().1.as_ref().unwrap_err().to_string();
     assert!(why.contains("git log of the shipped commit failed"), "{why}");
     assert_eq!(of(&all, "bugs").state, State::Running, "the other runners are read as they are");
 }

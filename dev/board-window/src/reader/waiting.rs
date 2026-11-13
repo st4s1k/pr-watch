@@ -2,6 +2,8 @@
 // in Rust", the read in Rust, part 2): the inbox's items to apply (dev/inbox/*.item). A row that cannot be read is an Err with its reason, drawn in red
 // and counted in the header. And `needs`, "Needs your answer" (part 3; the list /progress prints): what is parked and waits
 // on you. The groom asks nothing (the maintainer, 2026-11-08), so it has no row here.
+use crate::error::IoAt;
+use crate::Error;
 use super::items::Listed;
 use super::parked::{waits_on_you, ParkedRow};
 use serde::{Deserialize, Serialize};
@@ -41,14 +43,14 @@ impl Waiting {
 }
 
 /// How many *.item files wait in dev/inbox (a missing folder is none)
-fn inbox(tools: &Path) -> Result<usize, String> {
+fn inbox(tools: &Path) -> Result<usize, Error> {
     match fs::read_dir(tools.join("inbox")) {
         Ok(entries) => {
             let names = entries.filter_map(|e| e.ok()?.file_name().into_string().ok());
             Ok(names.filter(|n| n.ends_with(".item") && !n.starts_with('.')).count())
         }
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(0),
-        Err(e) => Err(format!("inbox: cannot list: {e}")),
+        Err(e) => Err(e).at("inbox: cannot list"),
     }
 }
 
@@ -66,5 +68,5 @@ fn needs(parked: &[(&str, Listed<ParkedRow>)]) -> Vec<Need> {
 
 /// The Waiting card's rows; `parked` is every lane's Parked rows (parked::read)
 pub fn read(tools: &Path, parked: &[(&str, Listed<ParkedRow>)]) -> Waiting {
-    Waiting { inbox: inbox(tools), needs: Ok(needs(parked)) }
+    Waiting { inbox: inbox(tools).map_err(|why| why.to_string()), needs: Ok(needs(parked)) }
 }

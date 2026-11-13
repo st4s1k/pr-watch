@@ -4,6 +4,7 @@
 // folder and a temp Claude folder, a ps sample for the process table. No real state, no window, no tmux session.
 mod common;
 use common::saved;
+use prw_dev::Error;
 use prw_dev::reader::loglines;
 use prw_dev::reader::models::ModelRow;
 use prw_dev::reader::procs::ps_lines;
@@ -125,7 +126,7 @@ fn two_replies_with_the_same_message_id_count_once() {
     // a streamed reply is written twice (the same message id and request id); a third has its own
     w.log(&cwd, "sid-a", &[reply("m1", "claude-opus-5-5", 1_000_000), reply("m1", "claude-opus-5-5", 1_000_000), reply("m2", "claude-opus-5-5", 200_000)]);
     let got = transcripts::cost(&w.claude, "103", &mut Places::default());
-    assert_eq!(got, Ok(6.0), "5 M units and 1 M units, the first reply once");
+    assert_eq!(got.unwrap(), 6.0, "5 M units and 1 M units, the first reply once");
 }
 
 #[test]
@@ -167,7 +168,7 @@ fn a_log_read_twice_reads_only_what_grew() {
     fs::create_dir_all(file.parent().unwrap()).unwrap();
     let mut first = Places::open(&file);
     w.record("103", "sid-b", &cwd, json!({}));
-    assert_eq!(transcripts::cost(&w.claude, "103", &mut first), Ok(0.0));
+    assert_eq!(transcripts::cost(&w.claude, "103", &mut first).unwrap(), 0.0);
     first.save();
     let mut next = Places::open(&file);
     let kept: Place = next.get(&path);
@@ -198,11 +199,11 @@ fn the_agents_logs_count_and_a_log_in_another_project_is_found() {
     let agents = main.with_extension("").join("subagents");
     fs::create_dir_all(&agents).unwrap();
     fs::write(agents.join("agent-1.jsonl"), format!("{}\n", reply("a1", "claude-opus-5-5", 1_000_000))).unwrap();
-    assert_eq!(transcripts::cost(&w.claude, "103", &mut Places::default()), Ok(10.0), "the transcript and its agent's log");
+    assert_eq!(transcripts::cost(&w.claude, "103", &mut Places::default()).unwrap(), 10.0, "the transcript and its agent's log");
     // the record's folder is not the project the transcript is in: it is found by its session id
     w.record("104", "sid-u", &w.clone.join("elsewhere"), json!({}));
     w.log(&w.clone.join("moved"), "sid-u", &[reply("m1", "claude-opus-5-5", 200_000)]);
-    assert_eq!(transcripts::cost(&w.claude, "104", &mut Places::default()), Ok(1.0));
+    assert_eq!(transcripts::cost(&w.claude, "104", &mut Places::default()).unwrap(), 1.0);
 }
 
 #[test]
@@ -321,8 +322,8 @@ fn the_log_shows_30_lines_newest_first_cut_at_240() {
 fn a_gone_queue_log_is_red() {
     let now: Zoned = "2026-10-31T09:00:00+02:00[Europe/Chisinau]".parse().unwrap();
     let got = loglines::read(&[], false, &now);
-    assert!(got.unwrap_err().contains("queue.log"));
-    assert_eq!(loglines::read(&[], true, &now), Ok(vec![]), "a log with no lines is empty, not red");
+    assert!(got.unwrap_err().to_string().contains("queue.log"));
+    assert_eq!(loglines::read(&[], true, &now).unwrap(), Vec::<String>::new(), "a log with no lines is empty, not red");
 }
 
 // ---- where a runner's session runs, and its model
@@ -439,7 +440,7 @@ fn no_source_written_says_source_unknown_in_red() {
     // a source the runner wrote that is not one it knows is unknown too, and a ps that cannot run is red, not an empty list
     w.answer(name, "103", &[(".source", r#"{"source":"mars","model":"x","effort":"low","out_till":0}"#)]);
     assert!(seen(&w, &table, at(NOW)).runner[0].runs_on.is_err());
-    let none = sessions::read(&mut Kept::default(), &w.dirs(), &Err("ps: exit 1".into()), &rows(), at(NOW));
+    let none = sessions::read(&mut Kept::default(), &w.dirs(), &Err(Error::Failed("ps: exit 1".into())), &rows(), at(NOW));
     assert_eq!((none.runner.len(), none.bad.clone()), (0, vec!["Sessions: ps: exit 1".to_string()]));
     assert_eq!(none.ps.as_deref(), Some("ps: exit 1"));
 }

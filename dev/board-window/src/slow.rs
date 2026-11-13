@@ -9,6 +9,7 @@
 // kept list is stale, at most once a day while all is well.
 use notify::{RecursiveMode, Watcher};
 use crate::reader::agy::{self, AgyCatalog};
+use crate::Error;
 use crate::restart;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -44,7 +45,7 @@ pub struct Calls {
     pub quota: Vec<String>,
     pub quota_dir: PathBuf,
     /// Antigravity's models and efforts, read from agy in that folder (reader/agy.rs)
-    pub catalog: fn(&Path) -> Result<AgyCatalog, String>,
+    pub catalog: fn(&Path) -> Result<AgyCatalog, Error>,
     pub newer: fn(&Path) -> bool,
 }
 

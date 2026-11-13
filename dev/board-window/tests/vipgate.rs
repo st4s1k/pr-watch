@@ -21,7 +21,7 @@ fn while_a_vip_builds_past_the_shut_gate_the_next_item_shows_the_pause() {
         "09:50 paused by the usage gate; looking again about 10:20", // the made-up log adds the day
         "10:05 start: Vip item",
     ]);
-    let runner = all.iter().find(|(k, _)| *k == "queue").unwrap().1.clone().expect("the feature runner is read");
+    let runner = all.iter().find(|(k, _)| *k == "queue").unwrap().1.as_ref().expect("the feature runner is read").clone();
     let mut r = saved();
     r["runners"]["queue"] = json!(Ok::<_, String>(runner.clone()));
     queue(&mut r, "queue", |q| {

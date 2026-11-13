@@ -3,6 +3,7 @@
 // with their minutes, Merge and Live are held), the queue with the item in flight first, a pause that takes minutes off, a
 // failed check with its fix session, and a record that is no JSON shown red.
 mod common;
+use prw_dev::Error;
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::flight::{By, Flight, InFlight};
 use prw_dev::reader::items::{Kind, Size};
@@ -34,7 +35,7 @@ fn flight_of(t: &Tools, sessions: &Sessions, built: &[Built]) -> Result<InFlight
 fn flight_with(t: &Tools, sessions: &Sessions, built: &[Built], log: &[&str]) -> Result<InFlight, String> {
     let record = tools::record(&mut Kept::default(), &t.path().join("state"));
     let lines: Vec<String> = log.iter().map(|l| l.to_string()).collect();
-    tools::read(&mut Kept::default(), t.path(), &record, sessions, built, &lines, at("2026-10-30 10:30"))
+    tools::read(&mut Kept::default(), t.path(), &record, sessions, built, &lines, at("2026-10-30 10:30")).map_err(|why| why.to_string())
 }
 
 /// The Parts row of the item in flight as one line, with these lines of queue.log; none when it has no row
@@ -58,7 +59,7 @@ fn words(s: &Stage) -> (prw_dev::reader::shipping::StageState, &str, &str, &str)
 
 /// The Tools queue's titles, with the one marked as being built
 fn queue_of(t: &Tools) -> Vec<(String, bool)> {
-    let runners: Vec<(&'static str, Result<Runner, String>)> = vec![];
+    let runners: Vec<(&'static str, Result<Runner, Error>)> = vec![];
     let record = tools::record(&mut Kept::default(), &t.path().join("state"));
     let prices = Prices { built: &[], usual: &[], unit: None, tools_ran: None, tools_spent: None };
     let all = queue::read(&mut Kept::default(), t.path(), &runners, &record, &prices, at("2026-10-30 10:30").into());

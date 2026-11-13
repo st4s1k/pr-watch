@@ -2,6 +2,7 @@
 // read goes on and a press (run.rs) runs at once. The usage call's figures and the series are kept in state/ for the read, each run wakes the read, and a
 // change of gate.json runs the usage call again. No real git, no real command and no window.
 mod common;
+use prw_dev::Error;
 use prw_dev::live::{self, Reading};
 use prw_dev::reader::Kept;
 use prw_dev::{Runner, Shell};
@@ -49,7 +50,7 @@ fn ten_second_stand_ins_hold_nothing() {
         series: sh("touch serieds"), // runs after the usage call
         quota: sh("true"),
         quota_dir: w.path().to_path_buf(),
-        catalog: |_| Err("no agy in a test".into()),
+        catalog: |_| Err(Error::Failed("no agy in a test".into())),
         newer: |_| false,
     };
     fs::write(w.path().join("ps.txt"), "    1     0 20-00:00:00 /sbin/launchd\n").unwrap(); // this Mac's processes are not what is timed
@@ -82,7 +83,7 @@ fn usage_figures_are_kept_whole_and_wake_the_read() {
         series: sh("echo '{\"s\":1}'"),
         quota: sh("true"),
         quota_dir: w.path().to_path_buf(),
-        catalog: |_| Err("no agy in a test".into()),
+        catalog: |_| Err(Error::Failed("no agy in a test".into())),
         newer: |_| false,
     };
     let live = live::start_with(w.path(), None, counting());
@@ -110,7 +111,7 @@ fn a_gate_change_runs_usage_again() {
         series: sh("true"),
         quota: sh("true"),
         quota_dir: w.path().to_path_buf(),
-        catalog: |_| Err("no agy in a test".into()),
+        catalog: |_| Err(Error::Failed("no agy in a test".into())),
         newer: |_| false,
     };
     let (wake, _woken) = std::sync::mpsc::channel();
@@ -130,7 +131,7 @@ fn the_quota_is_kept_with_its_output_or_why_it_failed() {
         series: sh("true"),
         quota: sh(quota),
         quota_dir: w.path().to_path_buf(),
-        catalog: |_| Err("no agy in a test".into()),
+        catalog: |_| Err(Error::Failed("no agy in a test".into())),
         newer: |_| false,
     };
     let kept = || fs::read_to_string(w.path().join("state/.progress-quota.json")).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());

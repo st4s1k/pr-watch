@@ -3,6 +3,7 @@
 // the lines itself and runs no command. A tests-job.json that is no JSON, or a log that is gone, is a reason in red.
 mod common;
 use common::saved;
+use prw_dev::Error;
 use prw_dev::reader::procs::{ps_lines, Proc};
 use prw_dev::reader::suitelog;
 use prw_dev::reader::testsjob::{self, FailedTest, JobState, Outcome, Queued, TestsJob};
@@ -26,8 +27,8 @@ fn job(t: &Tools, state: Option<&str>, log: &[&str], ps: &str) -> Result<TestsJo
         }
     }
     let lines: Vec<String> = log.iter().map(|l| format!("2026-10-30 {l}")).collect();
-    let table: Result<Vec<Proc>, String> = Ok(ps_lines(ps));
-    testsjob::read(&mut Kept::default(), &t.path().join("state"), &lines, &table)
+    let table: Result<Vec<Proc>, Error> = Ok(ps_lines(ps));
+    testsjob::read(&mut Kept::default(), &t.path().join("state"), &lines, &table).map_err(|why| why.to_string())
 }
 
 fn test(name: &str, error: &str, queued: Queued) -> FailedTest {
@@ -92,8 +93,8 @@ fn a_file_that_is_no_json_or_a_state_with_no_word_is_red_and_counted() {
         assert!(err.contains(why), "{text}: {err}");
     }
     // a ps that cannot run is every part's reason
-    let table: Result<Vec<Proc>, String> = Err("ps: exit 1".into());
-    assert_eq!(testsjob::read(&mut Kept::default(), &t.path().join("state"), &[], &table).unwrap_err(), "ps: exit 1");
+    let table: Result<Vec<Proc>, Error> = Err(Error::Failed("ps: exit 1".into()));
+    assert_eq!(testsjob::read(&mut Kept::default(), &t.path().join("state"), &[], &table).unwrap_err().to_string(), "ps: exit 1");
     // the overlay counts it for the header and draws the reason in the card
     t.file("state/tests-job.json", "{ not json");
     let mut made = json!({});
@@ -194,8 +195,8 @@ fn a_tag_with_no_log_or_no_commit_says_why() {
     let t = Tools::new("nolog");
     let sha = commit_files(&t, "The release", &[("a.txt", "x")]);
     tag_head(&t, "v1.2.3");
-    assert_eq!(suitelog::read(t.path(), "v1.2.3").unwrap_err(), format!("No suite log for v1.2.3: sessions/suite-{}.log is gone.", &sha[..7]));
-    let why = suitelog::read(t.path(), "v9.9.9").unwrap_err();
+    assert_eq!(suitelog::read(t.path(), "v1.2.3").unwrap_err().to_string(), format!("No suite log for v1.2.3: sessions/suite-{}.log is gone.", &sha[..7]));
+    let why = suitelog::read(t.path(), "v9.9.9").unwrap_err().to_string();
     assert!(why.contains("git rev-list of v9.9.9 failed"), "{why}");
 }
 
@@ -240,7 +241,7 @@ fn log_opens_the_lines_under_the_card_and_runs_no_command() {
 /// The same read as of a made-up moment (2026-10-07 10:50) with `latest` the newest release
 fn job_at(t: &Tools, file: serde_json::Value, latest: &str) -> TestsJob {
     t.file("state/tests-job.json", &file.to_string());
-    let table: Result<Vec<Proc>, String> = Ok(ps_lines(JOB));
+    let table: Result<Vec<Proc>, Error> = Ok(ps_lines(JOB));
     let now = jiff::civil::date(2026, 10, 7).at(10, 50, 0, 0).to_zoned(jiff::tz::TimeZone::system()).unwrap().timestamp();
     let around = testsjob::Around { now, latest, failing_now: 0, rerunning: None };
     testsjob::read_at(&mut Kept::default(), &t.path().join("state/tests-job.json"), &[], &table, &around).unwrap()
@@ -284,7 +285,7 @@ fn a_paused_job_reads_paused_with_no_result_and_no_tag() {
     let got = job_at(&t, file.clone(), "");
     assert_eq!((got.state, got.result, got.tag.as_str(), got.failed.len()), (JobState::Paused, None, "", 0));
     t.file("state/tests-job.json", &file.to_string());
-    let off: Result<Vec<Proc>, String> = Ok(ps_lines("  1 0 5 /sbin/launchd\n"));
+    let off: Result<Vec<Proc>, Error> = Ok(ps_lines("  1 0 5 /sbin/launchd\n"));
     let around = testsjob::Around { now: Timestamp::now(), latest: "", failing_now: 0, rerunning: None };
     let got = testsjob::read_at(&mut Kept::default(), &t.path().join("state/tests-job.json"), &[], &off, &around).unwrap();
     assert_eq!((got.state, got.result, got.tag.as_str()), (JobState::Paused, None, ""), "paused with the process off");

@@ -5,6 +5,7 @@
 // plugins/: the move of the tools and the ticket board into pr-watch merged their whole history in, and v1.170.6's
 // notification named all 562 of their old commits (the maintainer, 2026-10-13: "wtf is that last notification"). A git
 // call that fails is a line in `bad`, red under the rows and counted in the header.
+use crate::Error;
 use super::boards;
 use super::donegit::git;
 use super::kept::save;
@@ -66,13 +67,13 @@ struct Subjects<'a> {
     repo: &'a Path,
     file: std::path::PathBuf,
     kept: Map<String, Value>,
-    tags: Option<Result<BTreeMap<String, String>, String>>,
+    tags: Option<Result<BTreeMap<String, String>, Error>>,
     changed: bool,
 }
 
 impl Subjects<'_> {
     /// Every tag's object, asked of git once a read
-    fn tags(&mut self) -> &Result<BTreeMap<String, String>, String> {
+    fn tags(&mut self) -> &Result<BTreeMap<String, String>, Error> {
         let repo = self.repo;
         self.tags.get_or_insert_with(|| {
             let refs = git(repo, &["for-each-ref", "refs/tags", "--format=%(refname:short) %(objectname)"], "git for-each-ref")?;
@@ -81,8 +82,8 @@ impl Subjects<'_> {
     }
 
     /// The subjects a tag shipped: the kept ones, else read from git once and kept; none for a tag git does not have
-    fn of(&mut self, tag: &str) -> Result<Vec<String>, String> {
-        let Some(sha) = self.tags().as_ref().map_err(Clone::clone)?.get(tag).cloned() else { return Ok(vec![]) };
+    fn of(&mut self, tag: &str) -> Result<Vec<String>, Error> {
+        let Some(sha) = self.tags().as_ref().map_err(Error::again)?.get(tag).cloned() else { return Ok(vec![]) };
         if let Some(Value::Array(kept)) = self.kept.get(&sha) {
             return Ok(kept.iter().filter_map(|s| s.as_str().map(String::from)).collect());
         }

@@ -1371,6 +1371,29 @@ mod cards_mine_steps {
     }
 
     #[test]
+    fn an_open_conflict_with_nothing_staged_is_not_ready_and_does_not_light_push() {
+        let open = |more: Value| {
+            let mut more = more;
+            more["behindMain"] = json!({"conflicts": true});
+            more["autoFix"] = json!({"on": true});
+            more["fixPush"] = json!({"on": true});
+            reviewed(json!([{"id": "f1", "mark": "fixed locally"}]), more)
+        };
+        let waiting = open(json!({}));
+        assert_eq!(
+            said(&steps(waiting.clone()), "Push"),
+            pair("wait", "Auto-push")
+        );
+        assert_eq!(
+            prw_cards::minestate::MineState::of(&waiting, &json!({}), clock::parse(NOW).unwrap())
+                .json()["word"],
+            "Not ready · 1 left"
+        );
+        let staged = open(json!({"staged": true}));
+        assert_eq!(said(&steps(staged), "Push"), pair("run", "Auto-push"));
+    }
+
+    #[test]
     fn merge_says_the_first_open_point_else_what_it_waits_for() {
         let item =
             |kind: &str, say: &str, owner: &str| json!({"kind": kind, "say": say, "owner": owner});

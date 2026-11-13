@@ -1484,6 +1484,25 @@ mod push_local {
     }
 
     #[test]
+    fn a_local_branch_at_the_head_a_rebase_started_from_does_not_hold_the_rebased_push() {
+        let (s, remote, yours) = world();
+        // the rebase is made in the PR's worktree; your own clone stays at origin's head
+        remote.main_moves(&s, "c.txt", "from main\n");
+        let folder = s.prw(&["checkout", "orders", "167"]).out.trim().to_string();
+        let folder = std::path::Path::new(&folder);
+        git(&s, folder, &["stash", "-q"]);
+        git(&s, folder, &["fetch", "-q", "origin", "main"]);
+        git(&s, folder, &["rebase", "-q", "origin/main"]);
+        git(&s, folder, &["stash", "pop", "-q", "--index"]);
+        assert_eq!(git(&s, &yours, &["rev-parse", "HEAD"]), remote.head);
+
+        let run = s.prw(&["fixes-staged", "orders", "167", "--json"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(run.json()["outcome"], "pushed", "{}", run.out);
+        assert_ne!(remote.branch_head(&s), remote.head);
+    }
+
+    #[test]
     fn commits_not_on_github_hold_the_push_and_it_goes_once_they_are_gone() {
         let (s, remote, yours) = world();
         git(
@@ -1739,7 +1758,7 @@ mod act_push_lease {
     use crate::common;
 
     use common::ghworld::{answer, thread_quiet};
-    use common::gitworld::{git, kept, picture, remote, send, stage, TITLE};
+    use common::gitworld::{git, kept, picture, remote, send, stage, BRANCH, TITLE};
     use common::PRW;
     use serde_json::json;
     use testkit::Sandbox;
@@ -1773,6 +1792,114 @@ mod act_push_lease {
         assert_eq!(remote.file(&s, "fix.txt"), "the fix");
         assert_eq!(remote.file(&s, "b.txt"), "the thing");
         assert_eq!(kept(&s, "orders#167")["state"], "in_review");
+    }
+
+    /// The PR's two patches on origin (a teammate's push), its worktree on them, and main moved on.
+    fn two_patches_and_main_moved(
+        s: &Sandbox,
+    ) -> (common::gitworld::Remote, String, std::path::PathBuf) {
+        let remote = remote(s);
+        send(s, vec![picture(&remote.head, json!({}))]);
+        let theirs = remote.teammate_pushes(s);
+        send(s, vec![picture(&theirs, json!({}))]);
+        let folder = stage(s, "pre.txt", "x\n");
+        git(s, &folder, &["reset", "-q", "--hard", "HEAD"]);
+        remote.main_moves(s, "c.txt", "from main\n");
+        (remote, theirs, folder)
+    }
+
+    #[test]
+    fn a_staged_fix_on_a_branch_rebased_from_origin_is_pushed_with_a_lease_on_origins_head() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        let (remote, theirs, folder) = two_patches_and_main_moved(&s);
+        git(&s, &folder, &["fetch", "-q", "origin", "main"]);
+        git(&s, &folder, &["rebase", "-q", "origin/main"]);
+        std::fs::write(folder.join("fix.txt"), "the fix\n").unwrap();
+        git(&s, &folder, &["add", "fix.txt"]);
+
+        let run = s.prw(&["fixes-staged", "orders", "167", "--json"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(run.json()["outcome"], "pushed");
+        assert_ne!(remote.branch_head(&s), theirs);
+        assert_eq!(
+            remote.branch_head(&s),
+            git(&s, &folder, &["rev-parse", "HEAD"])
+        );
+        assert_eq!(remote.commits_over(&s, "main", BRANCH), 2);
+        assert_eq!(remote.file(&s, "fix.txt"), "the fix");
+        assert_eq!(remote.file(&s, "c.txt"), "from main");
+    }
+
+    #[test]
+    fn a_rebased_branch_is_not_pushed_over_a_teammates_push_made_after_its_head_was_read() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        let (remote, _, folder) = two_patches_and_main_moved(&s);
+        git(&s, &folder, &["fetch", "-q", "origin", "main"]);
+        git(&s, &folder, &["rebase", "-q", "origin/main"]);
+        std::fs::write(folder.join("fix.txt"), "the fix\n").unwrap();
+        git(&s, &folder, &["add", "fix.txt"]);
+        std::fs::write(remote.teammate.join("later.txt"), "later\n").unwrap();
+        git(&s, &remote.teammate, &["add", "later.txt"]);
+        git(
+            &s,
+            &remote.teammate,
+            &["commit", "-q", "-m", "a later push"],
+        );
+        git(&s, &remote.teammate, &["push", "-q", "origin", BRANCH]);
+        let later = remote.branch_head(&s);
+
+        let run = s.prw(&["fixes-staged", "orders", "167", "--json"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(run.json()["outcome"], "lease_lost");
+        assert_eq!(remote.branch_head(&s), later, "the teammate's push is kept");
+    }
+
+    #[test]
+    fn a_branch_that_swapped_a_patch_for_another_on_the_new_base_is_diverged() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        let (remote, theirs, folder) = two_patches_and_main_moved(&s);
+        git(&s, &folder, &["fetch", "-q", "origin", "main"]);
+        git(&s, &folder, &["reset", "-q", "--hard", "origin/main"]);
+        for name in ["one.txt", "two.txt"] {
+            std::fs::write(folder.join(name), "other\n").unwrap();
+            git(&s, &folder, &["add", name]);
+            git(&s, &folder, &["commit", "-q", "-m", name]);
+        }
+        std::fs::write(folder.join("fix.txt"), "the fix\n").unwrap();
+        git(&s, &folder, &["add", "fix.txt"]);
+
+        let run = s.prw(&["fixes-staged", "orders", "167"]);
+        assert_ne!(run.code, 0, "{}", run.out);
+        assert!(
+            run.err.contains("your branch and origin have diverged"),
+            "{}",
+            run.err
+        );
+        assert_eq!(remote.branch_head(&s), theirs);
+    }
+
+    #[test]
+    fn a_branch_with_a_patch_origin_lacks_is_still_diverged() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        let (remote, theirs, folder) = two_patches_and_main_moved(&s);
+        std::fs::write(folder.join("own.txt"), "mine only\n").unwrap();
+        git(&s, &folder, &["add", "own.txt"]);
+        git(&s, &folder, &["commit", "-q", "-m", "a patch origin lacks"]);
+        std::fs::write(folder.join("fix.txt"), "the fix\n").unwrap();
+        git(&s, &folder, &["add", "fix.txt"]);
+
+        let run = s.prw(&["fixes-staged", "orders", "167"]);
+        assert_ne!(run.code, 0, "{}", run.out);
+        assert!(
+            run.err.contains("your branch and origin have diverged"),
+            "{}",
+            run.err
+        );
+        assert_eq!(remote.branch_head(&s), theirs);
     }
 
     #[test]

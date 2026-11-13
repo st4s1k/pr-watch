@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A conflict on a PR your session holds goes to that session
+
+- **Added** A conflict with main on a PR a session of yours holds is sent to that session once, with the rebase to run.
+  PR Watch starts no rebase and no conflict session there. `prw fixes-staged` takes the rebased branch and PR Watch pushes it
+  with a lease on origin's head.
+- **Fixed** The card no longer says "all agreed · ready to push" over an open conflict with nothing staged. It says
+  "Not ready · 1 left", and the Push step waits.
+
 ### A session answers your question and asks its own again
 
 - **Added** When your answer to a ticket's question is a question, the session replies with `prw ask <KEY> --again "<reply>"`.

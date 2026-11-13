@@ -4,7 +4,8 @@
 // not draw yet. The page puts it in place itself (ui/inplace/), not htmx: a swap makes every node new, so a card's
 // scroll and typed text would reset while page parts still sit in it. A new read of the status asks for the band
 // again. fold(key, open) is a press on a card's row, a link's card or a refused Review now: prw keeps it (a restart
-// and the phone show the card as you left it) and answers the band. The asks go out one at a time, in order, so a
+// and the phone show the card as you left it) and answers the band. With a part (the Not ready fold, its optional
+// checks, a row of it) the press is that part's. The asks go out one at a time, in order, so a
 // press is kept before the band is read again. An answer that is no band (an error's words) leaves the last one. The
 // newest answer draws (the page's renderPrs, your scroll held: ui/scrollhold/); settled() says no ask is out, so what
 // is drawn is prw's last word. The page's api.
@@ -20,7 +21,7 @@ const mineBand = (() => {
     });
   }
 
-  const fold = (key, open) => take(() => api.form("/my-prs/fold", {key, open: open ? 1 : 0}));
+  const fold = (key, open, part = "") => take(() => api.form("/my-prs/fold", Object.assign({key, open: open ? 1 : 0}, part && {part})));
   const settled = () => answered === asks;
 
   // state: the page's, a new one asks again. title, summary, merged: HTML for those places. cards(rows): the HTML of

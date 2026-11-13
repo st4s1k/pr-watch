@@ -127,7 +127,7 @@ fn is_font(method: &Method, path: &str) -> bool {
 pub async fn check(
     State(app): State<App>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
-    request: Request,
+    mut request: Request,
     next: Next,
 ) -> Response {
     let path = request.uri().path().to_string();
@@ -186,6 +186,7 @@ pub async fn check(
             .into_response();
     }
     let keep = app.lan && same(&given, token);
+    request.extensions_mut().insert(prw_pages::Local(!app.lan));
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));

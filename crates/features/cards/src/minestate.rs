@@ -8,6 +8,7 @@ use prw_core::clock;
 use serde_json::{json, Value};
 
 use crate::mineentry::{findings_word, list, said, text, truthy, Entry};
+use crate::minefold::MineFold;
 use crate::minequeue::Queue;
 use crate::minesteps::MineSteps;
 
@@ -444,18 +445,20 @@ fn set_by(mark: &Value, now: i64) -> String {
     }
 }
 
-/// Puts `mineState` and `mineSteps` on every card of yours in the status: the key `state` is the state machine's id.
+/// Puts `mineState`, `mineSteps` and `mineFold` on every card of yours in the status: the key `state` is the state
+/// machine's id.
 pub fn on_cards(answer: &mut Value, now: i64) {
-    let states: Vec<(Value, Value)> = list(&answer["myPrs"])
+    let states: Vec<(Value, Value, Value)> = list(&answer["myPrs"])
         .iter()
         .map(|card| {
             (
                 MineState::of(card, answer, now).json(),
                 MineSteps::json(card, now),
+                MineFold::json(card, now),
             )
         })
         .collect();
-    for (card, (state, steps)) in answer["myPrs"]
+    for (card, (state, steps, fold)) in answer["myPrs"]
         .as_array_mut()
         .into_iter()
         .flatten()
@@ -463,5 +466,6 @@ pub fn on_cards(answer: &mut Value, now: i64) {
     {
         card["mineState"] = state;
         card["mineSteps"] = steps;
+        card["mineFold"] = fold;
     }
 }

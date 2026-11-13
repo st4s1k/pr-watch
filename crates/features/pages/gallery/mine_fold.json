@@ -1,0 +1,407 @@
+{
+ "kind": "card",
+ "note": "An opened My PRs card's Not ready fold: a row per thing that is not green, who acts at its right, the green line and the optional checks.",
+ "states": {
+  "findings told to a session": {
+   "card": {
+    "key": "api#195",
+    "fold": {
+     "line": {
+      "state": "not",
+      "left": 2,
+      "checks": false
+     },
+     "rows": [
+      {
+       "id": "f1",
+       "point": 1,
+       "kind": "finding",
+       "ref": "f1",
+       "mark": "crit",
+       "severity": "critical",
+       "glyph": "",
+       "title": "The retry never stops",
+       "who": "",
+       "words": "",
+       "link": null,
+       "fresh": true,
+       "existing": false,
+       "call": false,
+       "clock": null,
+       "tip": "Critical: the review found a real fault",
+       "body": true,
+       "open": false,
+       "part": "row f1",
+       "owner": {
+        "kind": "told",
+        "name": "API-12",
+        "id": "API-12-api",
+        "live": "running tests · 2 min",
+        "said": "API-12 · running tests · 2 min",
+        "title": "claimed #195 at 09:50 · told 09:55",
+        "ask": {
+         "id": "api#195 f1",
+         "head": "The retry never stops · retry.go:9",
+         "words": "The retry never stops."
+        }
+       }
+      },
+      {
+       "id": "f2",
+       "point": 1,
+       "kind": "finding",
+       "ref": "f2",
+       "mark": "minor",
+       "severity": "minor",
+       "glyph": "",
+       "title": "A name is unclear",
+       "who": "",
+       "words": "",
+       "link": null,
+       "fresh": false,
+       "existing": false,
+       "call": false,
+       "clock": null,
+       "tip": "Minor: a small point, worth fixing",
+       "body": true,
+       "open": false,
+       "part": "row f2",
+       "owner": {
+        "kind": "you",
+        "name": "You",
+        "said": "You",
+        "ask": {
+         "id": "api#195 f2",
+         "head": "A name is unclear · name.rs:3",
+         "words": "A name is unclear."
+        }
+       }
+      }
+     ],
+     "green": "Comments, criteria: clear",
+     "heads": [],
+     "told": false,
+     "soft": null,
+     "open": true
+    }
+   },
+   "local": true
+  },
+  "another session's, and a check running": {
+   "card": {
+    "key": "api#195",
+    "fold": {
+     "line": {
+      "state": "not",
+      "left": 2,
+      "checks": true
+     },
+     "rows": [
+      {
+       "id": "f3",
+       "point": 1,
+       "kind": "finding",
+       "ref": "f3",
+       "mark": "major",
+       "severity": "major",
+       "glyph": "",
+       "title": "The lock never ends",
+       "who": "",
+       "words": "",
+       "link": null,
+       "fresh": false,
+       "existing": false,
+       "call": false,
+       "clock": null,
+       "tip": "Major: a fault to fix before merge",
+       "body": true,
+       "open": false,
+       "part": "row f3",
+       "owner": {
+        "kind": "session",
+        "name": "API-7",
+        "id": "API-7-api",
+        "live": "",
+        "said": "API-7"
+       }
+      },
+      {
+       "id": "running-test running",
+       "point": 6,
+       "kind": "running",
+       "ref": "checks",
+       "mark": "run",
+       "severity": "",
+       "glyph": "spin",
+       "title": "test running",
+       "who": "",
+       "words": "",
+       "link": null,
+       "fresh": false,
+       "existing": false,
+       "call": false,
+       "clock": null,
+       "tip": "",
+       "body": false,
+       "open": false,
+       "part": "row running-test running",
+       "owner": {
+        "kind": "plain",
+        "name": "GitHub",
+        "said": "GitHub"
+       }
+      }
+     ],
+     "green": "Review: clear",
+     "heads": [],
+     "told": false,
+     "soft": null,
+     "open": true
+    }
+   },
+   "local": true
+  },
+  "your call, on the Mac": {
+   "card": {
+    "key": "api#195",
+    "fold": {
+     "line": {
+      "state": "not",
+      "left": 1,
+      "checks": false
+     },
+     "rows": [
+      {
+       "id": "ended",
+       "point": 7,
+       "kind": "ended",
+       "ref": "your call",
+       "mark": "act",
+       "severity": "",
+       "glyph": "",
+       "title": "Fix sessions ended, 1 comment still open",
+       "who": "",
+       "words": "",
+       "link": {
+        "text": "lena's comment",
+        "url": "https://github.example/c1"
+       },
+       "fresh": false,
+       "existing": false,
+       "call": true,
+       "clock": null,
+       "tip": "",
+       "body": true,
+       "open": true,
+       "part": "row ended",
+       "owner": {
+        "kind": "call",
+        "name": "you",
+        "said": "you",
+        "ask": {
+         "id": "api#195 ended",
+         "head": "Fix sessions ended, 1 comment still open",
+         "words": ""
+        },
+        "start": true,
+        "holds": ""
+       }
+      }
+     ],
+     "green": "",
+     "heads": [],
+     "told": false,
+     "soft": null,
+     "open": true
+    }
+   },
+   "local": true
+  },
+  "your call, on the phone": {
+   "card": {
+    "key": "api#195",
+    "fold": {
+     "line": {
+      "state": "not",
+      "left": 1,
+      "checks": false
+     },
+     "rows": [
+      {
+       "id": "ended",
+       "point": 7,
+       "kind": "ended",
+       "ref": "your call",
+       "mark": "act",
+       "severity": "",
+       "glyph": "",
+       "title": "Fix sessions ended, 1 comment still open",
+       "who": "",
+       "words": "",
+       "link": {
+        "text": "lena's comment",
+        "url": "https://github.example/c1"
+       },
+       "fresh": false,
+       "existing": false,
+       "call": true,
+       "clock": null,
+       "tip": "",
+       "body": true,
+       "open": true,
+       "part": "row ended",
+       "owner": {
+        "kind": "call",
+        "name": "you",
+        "said": "you",
+        "ask": {
+         "id": "api#195 ended",
+         "head": "Fix sessions ended, 1 comment still open",
+         "words": ""
+        },
+        "start": true,
+        "holds": ""
+       }
+      }
+     ],
+     "green": "",
+     "heads": [],
+     "told": false,
+     "soft": null,
+     "open": true
+    }
+   },
+   "local": false
+  },
+  "optional checks that failed": {
+   "card": {
+    "key": "api#195",
+    "fold": {
+     "line": {
+      "state": "not",
+      "left": 1,
+      "checks": false
+     },
+     "rows": [
+      {
+       "id": "f2",
+       "point": 1,
+       "kind": "finding",
+       "ref": "f2",
+       "mark": "minor",
+       "severity": "minor",
+       "glyph": "",
+       "title": "A name is unclear",
+       "who": "",
+       "words": "",
+       "link": null,
+       "fresh": false,
+       "existing": false,
+       "call": false,
+       "clock": null,
+       "tip": "Minor: a small point, worth fixing",
+       "body": true,
+       "open": false,
+       "part": "row f2",
+       "owner": {
+        "kind": "you",
+        "name": "You",
+        "said": "You",
+        "ask": {
+         "id": "api#195 f2",
+         "head": "A name is unclear · name.rs:3",
+         "words": "A name is unclear."
+        }
+       }
+      }
+     ],
+     "green": "Comments: clear",
+     "heads": [],
+     "told": false,
+     "soft": {
+      "summary": "1 optional check failed · 9 passed",
+      "open": true,
+      "rows": [
+       {
+        "id": "check:lint",
+        "point": 0,
+        "kind": "check",
+        "ref": "check",
+        "mark": "check-soft",
+        "severity": "",
+        "glyph": "",
+        "title": "lint failed",
+        "who": "",
+        "words": "",
+        "link": null,
+        "fresh": false,
+        "existing": false,
+        "call": false,
+        "clock": null,
+        "tip": "",
+        "body": true,
+        "open": false,
+        "part": "row check:lint",
+        "owner": {
+         "kind": "soft"
+        }
+       }
+      ]
+     },
+     "open": true
+    }
+   },
+   "local": true
+  },
+  "ready to merge": {
+   "card": {
+    "key": "api#195",
+    "fold": {
+     "line": {
+      "state": "ready",
+      "left": 0,
+      "checks": false
+     },
+     "rows": [],
+     "green": "",
+     "heads": [
+      "the architecture has yet to say"
+     ],
+     "told": false,
+     "soft": {
+      "summary": "1 optional check failed · 9 passed",
+      "open": true,
+      "rows": [
+       {
+        "id": "check:lint",
+        "point": 0,
+        "kind": "check",
+        "ref": "check",
+        "mark": "check-soft",
+        "severity": "",
+        "glyph": "",
+        "title": "lint failed",
+        "who": "",
+        "words": "",
+        "link": null,
+        "fresh": false,
+        "existing": false,
+        "call": false,
+        "clock": null,
+        "tip": "",
+        "body": true,
+        "open": false,
+        "part": "row check:lint",
+        "owner": {
+         "kind": "soft"
+        }
+       }
+      ]
+     },
+     "open": true
+    }
+   },
+   "local": true
+  }
+ }
+}

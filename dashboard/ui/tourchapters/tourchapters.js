@@ -66,7 +66,21 @@ const TOUR = (() => {
   const mineSteps = () => [step("Review", "done", `${when(ago(3600))} \u00b7 3 found`),
     step("Fix", "run", "1 of 3 \u00b7 on it 3 min", {lead: "1 of 3 \u00b7 on it ", clock: "3 min", since: ago(180), life: "active", doing: "running tests", doingSince: ago(120)}),
     step("Push", "wait", "after the fixes"), step("Merge", "wait", "2 findings")];
-  const minePr = () => Object.assign(tourPr(), {current: true, autoFix: {on: false}, mineSteps: mineSteps(),
+  const foldRow = (id, severity, title, where, problem) => ({id, point: 1, kind: "finding", ref: id, mark: severity === "critical" ? "crit" : "minor", severity, glyph: "", title,
+    who: "", words: "", link: null, fresh: false, existing: false, call: false, clock: null, tip: severity === "critical" ? "Critical: the review found a real fault" : "Minor: a small point, worth fixing",
+    body: true, open: false, part: `row ${id}`, owner: {kind: "told", name: "PAY-12", id: "s-1", live: "", said: "PAY-12", title: `claimed #123 at ${when(ago(250))}`,
+      ask: {id: `payments#123 ${id}`, head: `${title} \u00b7 ${where}`, words: problem}}});
+  const plainRow = (id, kind, mark, title, ref, owner, more) => Object.assign({id, point: 0, kind, ref, mark, severity: "", glyph: "", title, who: "", words: "", link: null,
+    fresh: false, existing: false, call: false, clock: null, tip: "", body: false, open: false, part: `row ${id}`, owner}, more);
+  const mineFold = () => ({line: {state: "not", left: 4, checks: true}, told: true, heads: [], open: true,   // as prw says it (pr.mineFold)
+    rows: [foldRow("f1", "critical", "The retry never stops", "retry.py:48", "The retry never stops."),
+      foldRow("f2", "minor", "The timeout is not passed on", "client.py:12", "The timeout is not passed on to the call."),
+      plainRow("running-test running", "running", "run", "test running", "checks", {kind: "plain", name: "GitHub", said: "GitHub"}, {point: 6, glyph: "spin"}),
+      plainRow("approval-a teammate's approval", "approval", "wait", "an approval", "approval", {kind: "plain", name: "a teammate", said: "a teammate"}, {point: 10})],
+    soft: {summary: "1 optional check failed \u00b7 8 passed", open: false,
+      rows: [plainRow("check:lint", "check", "check-soft", "lint failed", "check", {kind: "soft"}, {body: true})]},
+    green: "Comments, criteria, waits, questions, your call: clear"});
+  const minePr = () => Object.assign(tourPr(), {current: true, autoFix: {on: false}, mineSteps: mineSteps(), mineFold: mineFold(),
     mineState: {kind: "findings", word: "2 findings \u00b7 1 critical", colour: "amber", rank: 0, needs: true, when: `#123 \u00b7 ${when(ago(3600))}`},   // as prw says it (pr.mineState)
     live: [{text: "Fixing #123 \u00b7 working \u00b7 1 run going \u00b7 4 min", title: "It set no line; this is what PR Watch reads", fix: true,
       busy: true, now: "running tests", nowSince: ago(120)}], ci: {state: "running", running: 1,
@@ -91,7 +105,7 @@ const TOUR = (() => {
   function mineSample(story) {                          // its Auto-fix and its sentence drawn here: the page draws only a PR of the status; story: its ticket's chat
     const pr = minePr(), card = fromHtml(mineCard.html(pr, undefined, undefined, story)), fix = card.querySelector(".fixslot");
     if (fix) autofixUi.draw(fix, {on: false, pr: "payments#123", onFlip: () => {}});
-    mineMove.mount(card, [pr]); readyFold.mount(card, [pr]); mineGroups.bind(card); readyFold.bind(card);
+    mineMove.mount(card, [pr]); readyFold.fill(card, pr); readyFold.you(card, pr); readyFold.mount(card, [pr]); mineGroups.bind(card); readyFold.bind(card);
     return card;
   }
   const mineBand = "#prs .band.mine", cards = `:is(${mineBand}, ${mineBand} > .tgroup, ${mineBand} .tgprs-in)`;   // a card sits in the band, in its ticket's group (ui/ticketgroups/) or in a ticket card's PRs (ui/groupcard/)

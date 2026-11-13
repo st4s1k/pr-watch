@@ -1260,7 +1260,7 @@ mod my_prs_band {
             "url": "https://github.example/acme/orders/pull/1", "lines": 40, "draft": false, "head7": "abc1234",
             "stale": false, "colour": "green", "word": "Nothing found", "icon": null, "tip": "", "mark": "idle",
             "calls": 0, "activeAt": "2026-11-02T06:59:00Z", "age": "3 h", "old": true, "open": false,
-            "fact": fact(json!({"ready": "not", "left": 2, "checks": true})), "steps": []}),
+            "fact": fact(json!({"ready": "not", "left": 2, "checks": true})), "steps": [], "fold": null}),
             "a folded card says how ready it is"
         );
         let two = card(2);
@@ -1455,6 +1455,171 @@ mod my_prs_band {
             "a refused press keeps nothing"
         );
         server.stop();
+    }
+
+    #[test]
+    fn an_opened_card_carries_its_fold_and_a_folded_one_none() {
+        let line = json!({"state": "not", "left": 2, "checks": false, "items": [
+            {"point": 1, "kind": "findings", "say": "1 finding · you", "owner": "you", "n": 1},
+            {"point": 7, "kind": "calls", "say": "Waits for your call · you", "owner": "you"}]});
+        let found = json!([{"id": "f1", "severity": "major", "problem": "A fault.", "file": "a.rs", "line": 3},
+            {"id": "f2", "severity": "minor", "problem": "A choice.", "file": "b.rs", "line": 9}]);
+        let mut open = pr(1, "2026-11-02T09:00:00Z", reviewed(found));
+        open["settle"] = json!({"findings": {"f2": {"kind": "call"}}});
+        open["calls"] = json!([{"key": "call:f2"}]);
+        open["ready"] = json!({"missing": line["items"], "line": line});
+        let mut clean = pr(2, "2026-11-02T08:00:00Z", reviewed(json!([])));
+        clean["ready"] = json!({"missing": [], "line": {"state": "ready", "left": 0, "items": []}});
+        let drawn = band(&status(json!([open.clone(), clean]), json!({})));
+        let cards = drawn["cards"].as_array().unwrap();
+        let fold = &cards[0]["fold"];
+        let rows = fold["rows"].as_array().unwrap();
+        let by_id = |id: &str| rows.iter().find(|row| row["id"] == id).unwrap();
+        assert_eq!(cards[0]["open"], true);
+        assert_eq!(fold["open"], true, "the fold starts open");
+        assert_eq!(by_id("f1")["open"], false, "a row starts folded");
+        assert_eq!(by_id("f2")["open"], true, "a call starts open");
+        assert_eq!(cards[1]["open"], false);
+        assert_eq!(cards[1]["fold"], json!(null), "a folded card draws none");
+
+        let kept = |key: &str| match key {
+            "orders#1 ready" => Some(json!(false)),
+            "orders#1 row f1" => Some(json!(true)),
+            "orders#1 row f2" => Some(json!(false)),
+            _ => None,
+        };
+        let drawn = mineband::band(&status(json!([open]), json!({})), &kept, now());
+        let fold = &drawn["cards"][0]["fold"];
+        let open: Vec<&Value> = fold["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| &row["open"])
+            .collect();
+        assert_eq!(
+            (&fold["open"], open),
+            (&json!(false), vec![&json!(true), &json!(false)])
+        );
+    }
+
+    #[test]
+    fn a_press_on_a_fold_part_is_kept() {
+        let s = watching(&[(401, node(401, "me", "Mine", json!({})))]);
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let press = |fields: &[(&str, &str)]| server.form("/my-prs/fold", fields);
+        let opened = press(&[("key", "orders#401"), ("open", "1")]);
+        assert_eq!(opened.code, 200, "{}", opened.body);
+        let (open, shut) = (
+            r#"<details class="rfold" data-mine-part="ready" open>"#,
+            r#"<details class="rfold" data-mine-part="ready">"#,
+        );
+        assert!(
+            opened.body.contains(open),
+            "the fold starts open: {}",
+            opened.body
+        );
+
+        let part = [("key", "orders#401"), ("open", "0"), ("part", "ready")];
+        for press_no in 1..=2 {
+            let pressed = press(&part);
+            assert_eq!(pressed.code, 200, "press {press_no}: {}", pressed.body);
+            assert!(
+                pressed.body.contains(shut),
+                "press {press_no}: {}",
+                pressed.body
+            );
+        }
+        assert!(
+            server.page("/my-prs").body.contains(shut),
+            "kept through a read"
+        );
+
+        let rows: Vec<&str> = opened.body.split(r#"data-moitem=""#).skip(1).collect();
+        assert!(!rows.is_empty(), "a row to press: {}", opened.body);
+        let id = rows[0]
+            .split('"')
+            .next()
+            .unwrap()
+            .trim_start_matches("orders#401 ");
+        let part = format!("row {id}");
+        let row = [
+            ("key", "orders#401"),
+            ("open", "1"),
+            ("part", part.as_str()),
+        ];
+        let pressed = press(&row);
+        assert_eq!(pressed.code, 200, "{}", pressed.body);
+        let body = pressed.body.split(r#"data-mobody-id=""#).nth(1).unwrap();
+        assert!(
+            !body.split('>').next().unwrap().contains("hidden"),
+            "the row opens: {body}"
+        );
+
+        let unknown = press(&[("key", "orders#999"), ("open", "1"), ("part", "ready")]);
+        assert_eq!(unknown.code, 404, "{}", unknown.body);
+        let bad = press(&[("key", "orders#401"), ("open", "yes"), ("part", "ready")]);
+        assert_eq!(bad.code, 400, "{}", bad.body);
+        server.stop();
+    }
+
+    /// The fold template (`mine_fold.html`) written out for a card of `key`, on the Mac itself or not.
+    fn fold_html(pr: Value, local: bool) -> String {
+        let fold = prw_cards::minefold::MineFold::json(&pr, now());
+        let fold = prw_cards::minefold::kept(&fold, "orders#12", &|_| None);
+        let file = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../features/pages/templates/mine_fold.html"
+        );
+        let mut env = minijinja::Environment::new();
+        env.set_undefined_behavior(minijinja::UndefinedBehavior::Strict);
+        env.add_template_owned("mine_fold.html", std::fs::read_to_string(file).unwrap())
+            .unwrap();
+        let card = json!({"key": "orders#12", "fold": fold});
+        let template = env.get_template("mine_fold.html").unwrap();
+        template
+            .render(json!({"card": card, "local": local}))
+            .unwrap()
+    }
+
+    #[test]
+    fn the_gallerys_fold_states_are_the_template_with_a_fold_as_prw_says_it() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../features/pages");
+        let read = |file: &str| std::fs::read_to_string(format!("{dir}/{file}")).unwrap();
+        let part: Value = serde_json::from_str(&read("gallery/mine_fold.json")).unwrap();
+        let mut env = minijinja::Environment::new();
+        env.set_undefined_behavior(minijinja::UndefinedBehavior::Strict);
+        env.add_template_owned("mine_fold.html", read("templates/mine_fold.html"))
+            .unwrap();
+        let states = part["states"].as_object().unwrap();
+        assert!(states.len() >= 4, "{part}");
+        for (state, fixture) in states {
+            let template = env.get_template("mine_fold.html").unwrap();
+            let html = template
+                .render(fixture)
+                .unwrap_or_else(|why| panic!("{state}: {why}"));
+            assert!(html.contains("rfold"), "{state}: {html}");
+        }
+    }
+
+    #[test]
+    fn a_fix_session_is_started_only_from_the_mac_itself() {
+        let line = json!({"state": "not", "left": 1, "items": [
+            {"point": 7, "kind": "calls", "say": "Fix sessions ended, 1 comment still open · you", "owner": "you"}]});
+        let thread = json!({"id": "PRRT_1", "label": "c1", "by": "lena", "comments": [{"text": "Why not reuse it?"}]});
+        let mut stuck = pr(12, "2026-11-02T09:00:00Z", reviewed(json!([])));
+        stuck["state"] = json!("your_call");
+        stuck["fromReviewers"] = json!({"threads": [thread]});
+        stuck["thread"] = json!({"tell": {"state": "none"}});
+        stuck["ready"] = json!({"missing": line["items"], "line": line});
+        let start = r#"data-owner-do="start" data-owner="orders#12""#;
+        let (mac, phone) = (
+            fold_html(stuck.clone(), true),
+            fold_html(stuck.clone(), false),
+        );
+        assert!(mac.contains(start), "the Mac's page: {mac}");
+        assert!(!phone.contains(start), "the phone's: {phone}");
+        stuck["thread"]["tell"]["holds"] = json!("API-3");
+        assert!(fold_html(stuck, true).contains("<span>API-3 holds it</span>"));
     }
 
     /// The page keeps nothing of what `prw` now says. mineopen.js no longer points at the page's `mineOpen()`, which is

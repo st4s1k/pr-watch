@@ -1,13 +1,15 @@
 //! The My PRs band as HTML: its heading, its note and each card's row, drawn from the status by the cards'
 //! `mineband`, which the server hands over (`Setup.cards`).
 //! A press on a row keeps whether its card is open in the page's small memory (`fold.mine.<repo>#<number>`), so a
-//! restart and the phone show the cards as you left them, until a card's word changes. The page still draws the
-//! parts under a row (dashboard/ui/mineband/) until they move here.
+//! restart and the phone show the cards as you left them, until a card's word changes. A part of an opened card's
+//! Not ready fold (the fold, its optional checks' fold, a row) is kept the same way by its name
+//! (`fold.mine.<repo>#<number> <part>`), with no word rule. The page still draws the parts under a row
+//! (dashboard/ui/mineband/) until they move here.
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::{Form as Posted, Router};
+use axum::{Extension, Form as Posted, Router};
 use prw_core::store::Connection;
 use prw_core::{clock, memory, store};
 use serde_json::{json, Value};
@@ -26,17 +28,20 @@ fn fold_key(card: &str) -> String {
 }
 
 /// A press on a card's row as the form sends it: the card's key and the state the press gives it, `open=1` or
-/// `open=0`.
+/// `open=0`. With a `part`, the press is on that part of the card's fold.
 #[derive(serde::Deserialize)]
 struct Fold {
     key: String,
     open: String,
+    #[serde(default)]
+    part: String,
 }
 
 /// A press that reads right.
 struct Press {
     card: String,
     open: bool,
+    part: Option<String>,
 }
 
 /// What a read of the band can end in besides the band.
@@ -79,21 +84,24 @@ impl MyPrsBand {
     fn read(&self, press: Option<Press>) -> Result<Value, Refused> {
         let answer = (self.pages.setup.status)().map_err(Error::Server)?;
         let mut db = store::open(&self.pages.state_dir.db()).map_err(Error::from)?;
-        if let Some(Press { card, open }) = press {
+        if let Some(Press { card, open, part }) = press {
             let keep =
                 (self.pages.setup.cards.fold)(&answer, &card, open).ok_or(Refused::NoSuchCard)?;
-            memory::set(&mut db, &fold_key(&card), &keep.to_string(), clock::now())
-                .map_err(Error::from)?;
+            let (key, kept) = match part {
+                Some(part) => (fold_key(&format!("{card} {part}")), open.to_string()),
+                None => (fold_key(&card), keep.to_string()),
+            };
+            memory::set(&mut db, &key, &kept, clock::now()).map_err(Error::from)?;
         }
         Ok(self.band_of(&answer, &mut db)?)
     }
 
     /// The band's HTML, or why there is none.
-    async fn answer(self, press: Option<Press>) -> Response {
+    async fn answer(self, press: Option<Press>, local: bool) -> Response {
         let pages = self.pages.clone();
         let read = tokio::task::spawn_blocking(move || self.read(press)).await;
         match read {
-            Ok(Ok(band)) => pages.html("my_prs.html", json!({"band": band})),
+            Ok(Ok(band)) => pages.html("my_prs.html", json!({"band": band, "local": local})),
             Ok(Err(Refused::NoSuchCard)) => {
                 (StatusCode::NOT_FOUND, "No such card.").into_response()
             }
@@ -105,20 +113,40 @@ impl MyPrsBand {
     }
 }
 
+/// Set by the server's guard on each request: the page is read on the Mac itself, not on the phone's listener.
+#[derive(Clone, Copy)]
+pub struct Local(pub bool);
+
+/// What the guard said; a request that never passed it is not local.
+fn local(said: Option<Extension<Local>>) -> bool {
+    said.is_some_and(|Extension(Local(local))| local)
+}
+
 /// `GET /my-prs`: the band.
-async fn band(State(pages): State<Pages>) -> Response {
-    MyPrsBand::new(pages).answer(None).await
+async fn band(State(pages): State<Pages>, said: Option<Extension<Local>>) -> Response {
+    MyPrsBand::new(pages).answer(None, local(said)).await
 }
 
 /// `POST /my-prs/fold`: keeps the fold and answers the band with it. A second press of the same kind changes nothing.
-async fn fold(State(pages): State<Pages>, Posted(asked): Posted<Fold>) -> Response {
+async fn fold(
+    State(pages): State<Pages>,
+    said: Option<Extension<Local>>,
+    Posted(asked): Posted<Fold>,
+) -> Response {
     let open = match asked.open.as_str() {
         "1" => true,
         "0" => false,
         _ => return (StatusCode::BAD_REQUEST, "open is 1 or 0.").into_response(),
     };
-    let card = asked.key;
-    MyPrsBand::new(pages)
-        .answer(Some(Press { card, open }))
-        .await
+    let part = Some(asked.part).filter(|part| !part.is_empty());
+    let press = Press {
+        card: asked.key,
+        open,
+        part,
+    };
+    MyPrsBand::new(pages).answer(Some(press), local(said)).await
 }
+
+#[cfg(test)]
+#[path = "tests/mine.rs"]
+mod tests;

@@ -10,7 +10,7 @@
 // each. A row opens under itself (a click, or Enter on its caret) to the item in full (BODIES: ui/findings/ with the
 // change handed for it, ui/teamcomments/, a handed change, ui/ci/, ui/rebase/; a settled finding: SETTLED_BODIES),
 // kept as you left it; one that waits for your call starts open. Whether the card itself is open is prw's to say
-// (ui/mineband/). bind() the rows and folds. The page's esc, ICON and mineState; a view gives
+// (ui/mineband/), and so is whether a row of the Not ready fold is (its toggle sends the press: data-mine-part). bind() the rows and folds. The page's esc, ICON and mineState; a view gives
 // {when, seconds, span, local}, the page's own unless given (ownerUi.view()).
 const mineGroups = (() => {
   const keyOf = pr => `${pr.repo}#${pr.number}`;
@@ -73,6 +73,7 @@ const mineGroups = (() => {
     button.setAttribute("aria-expanded", String(open));
     button.firstElementChild.classList.toggle("on", open);
     opened.set(item.dataset.moitem, open);
+    if (item.dataset.minePart) mineBand.fold(item.closest(".minecard").dataset.key, open, item.dataset.minePart);   // a row of the Not ready fold: prw keeps it
     if (open) foldUi.bind(body);
   }
   function bind(root) {                                 // a click on a row, not on a link or a control of its own, opens it

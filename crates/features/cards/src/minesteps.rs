@@ -2,10 +2,9 @@
 //! from the card's entry in `myPrs` and only read: by the band's opened cards (`minerow`, `mine_steps.html`) and by the
 //! page (`mineSteps` of the status: the state map, the tour's sample). A step is the first row that holds in its
 //! table; the steps after one that is not done wait.
-use prw_core::{clock, when};
 use serde_json::{json, Value};
 
-use crate::mineentry::{list, said, text, truthy, Entry};
+use crate::mineentry::{list, said, short, span, text, truthy, Entry};
 
 const STUCK: [&str; 2] = ["stuck", "review stuck"];
 const CHECK: &str = "check:";
@@ -177,12 +176,6 @@ impl<'a> MineSteps<'a> {
         said(stamp, self.now)
     }
 
-    /// The time since a stamp: "3 min".
-    fn span(&self, stamp: &str) -> String {
-        let at = clock::parse(stamp);
-        when::span(at.map_or(0, |at| (self.now - at).max(0)))
-    }
-
     fn tell(&self) -> &Value {
         &self.pr["thread"]["tell"]
     }
@@ -285,7 +278,7 @@ impl<'a> MineSteps<'a> {
             return fix(State::You, "your call".to_string());
         }
         if let Some(owner) = kind(owners, "on it") {
-            let clock = self.span(text(&owner["since"]));
+            let clock = span(text(&owner["since"]), self.now);
             return Step {
                 clock: clock.clone(),
                 ..fix(State::Run, format!("on it {clock}"))
@@ -518,7 +511,7 @@ impl<'a> MineSteps<'a> {
             };
             let clock = match since.is_empty() {
                 true => String::new(),
-                false => self.span(since),
+                false => span(since, self.now),
             };
             return Step {
                 life: "active",
@@ -542,14 +535,4 @@ fn kind<'v>(owners: &[&'v Value], wanted: &str) -> Option<&'v Value> {
         .iter()
         .find(|owner| text(&owner["kind"]) == wanted)
         .copied()
-}
-
-/// A session's short name: "API-12-web" in web is "API-12", else its name, else "your session".
-fn short(name: &str, repo: &str) -> String {
-    let tail = format!("-{repo}");
-    match name.strip_suffix(tail.as_str()) {
-        Some(short) if !repo.is_empty() && !short.is_empty() => short.to_string(),
-        _ if name.is_empty() => "your session".to_string(),
-        _ => name.to_string(),
-    }
 }

@@ -20,7 +20,7 @@ const COUNTS: [(&[&str], &str); 6] = [
 const WRITERS: [&str; 2] = ["autoRebase", "autoMerge"];
 
 /// The band from the status `answer`. `kept` gives a card's kept fold by its key ("orders#12"), none when you never
-/// pressed its row. `stale` names the cards whose kept fold was for another word: the rule opens or folds them again.
+/// pressed its row, and a part of its fold by "orders#12 ready". `stale` names the cards whose kept fold was for another word: the rule opens or folds them again.
 pub fn band(answer: &Value, kept: &dyn Fn(&str) -> Option<Value>, now: i64) -> Value {
     let mut rows: Vec<Row> = list(&answer["myPrs"]).iter().map(Row::of).collect();
     rows.sort_by(Row::order);
@@ -30,7 +30,7 @@ pub fn band(answer: &Value, kept: &dyn Fn(&str) -> Option<Value>, now: i64) -> V
         if fold.as_ref().is_some_and(|fold| !row.holds(fold)) {
             stale.push(row.key());
         }
-        cards.push(row.json(answer, now, row.open(fold.as_ref())));
+        cards.push(row.json(answer, now, row.open(fold.as_ref()), kept));
     }
     json!({
         "count": rows.len(), "counts": counts(&rows),

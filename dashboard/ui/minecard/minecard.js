@@ -1,9 +1,10 @@
 // ---------- My PRs: a PR of yours as one card (spec: dev/specs/card-redesign.md) ----------
 // Opened: the title row, the step bar (prw draws it: templates/mine_steps.html; ui/minestrip/ draws the tour's), the Not
-// ready fold (ui/readyfold/), the push of the fixes, the ticket's question, the Review row, the bar, whose first button
-// is Chat (it opens the ticket's chat beside the card: ui/sidechat/). Closed: the title row and the fold's line. prw
-// draws the title row, the step bar and whether the card is open (ui/mineband/); onRow() puts the rest around them: the
-// review's bar after the title row, the parts at the end. html() draws the whole card for the tour's sample.
+// ready fold (prw draws it: templates/mine_fold.html; ui/readyfold/ draws the tour's), the push of the fixes, the ticket's
+// question, the Review row, the bar, whose first button is Chat (it opens the ticket's chat beside the card:
+// ui/sidechat/). Closed: the title row and the fold's line. prw draws the title row, the step bar, the fold and whether
+// the card is open (ui/mineband/); onRow() puts the rest around them: the review's bar after the title row, what the
+// fold's rows open to, the parts at the end. html() draws the whole card for the tour's sample.
 // t, given for a ticket with one PR (ui/ticketgroups/): {key, title, url, card, running, local}: its title
 // and key's link on the row, Open terminal and Stop in its ⋯ menu. story: {key, running} of the group, for a card of a several-PR
 // ticket or a story's subtask (the chat is the group's); a PR with no ticket has no Chat.
@@ -28,7 +29,7 @@ const mineCard = (() => {
     const bar = cardBar.html(key, {left: fix, main: chat + mineButton(pr, s, true) + session.main + stateMap.prLink(pr),
       more: [...copyAll, ...session.more, ...tellingUi.items(pr, LOCAL_PAGE), waitMark.item(pr, LOCAL_PAGE), ...ticket]});
     const asked = c && c.dialog ? mineParts.part("In its window", groupCard.asked(c)) : "";
-    return readyFold.html(pr) + mineMove.under(pr) + asked + mineParts.reviewRow(pr, s) + bar;
+    return mineMove.under(pr) + asked + mineParts.reviewRow(pr, s) + bar;
   }
 
   // a row prw drew (el: ui/mineband/) as the whole card: a one-PR ticket's name on it, the page's parts around its step bar
@@ -36,7 +37,10 @@ const mineCard = (() => {
     const card = el.cloneNode(true);
     if (t) mineRowUi.named(card, pr, t);
     card.querySelector(".top").insertAdjacentHTML("afterend", rail(pr));   // before the step bar prw drew
-    if (card.classList.contains("open")) card.insertAdjacentHTML("beforeend", parts(pr, s, t, story));
+    if (card.classList.contains("open")) {
+      card.insertAdjacentHTML("beforeend", parts(pr, s, t, story));
+      readyFold.fill(card, pr); readyFold.you(card, pr);   // before the page puts it in place: a body is never drawn after
+    }
     return card.outerHTML;
   }
 
@@ -48,7 +52,7 @@ const mineCard = (() => {
       ? `<span data-minequiet="${esc(q.quietUntil)}" data-short>${esc(s.when.replace(/^#\d+ · /, ""))}</span>` : esc(s.when.replace(/^#\d+( · )?/, ""));
     return `<div class="card minecard s-${s.colour}${open ? " open" : ""}${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}" data-key="${esc(`${pr.repo}#${pr.number}`)}">`
       + mineRowUi.top(pr, s, {open, ticket: t, fact: open && pr.ready && !mineReady.ownLine(pr) ? "" : readyFold.closed(pr) || fact, call: needsYouUi.tag(pr), time: ageHtml(pr)})
-      + rail(pr) + (open ? mineStrip.html(pr, undefined, {built: true}) + parts(pr, s, t, story) : "") + "</div>";
+      + rail(pr) + (open ? mineStrip.html(pr, undefined, {built: true}) + readyFold.html(pr) + parts(pr, s, t, story) : "") + "</div>";
   }
 
   return {html, onRow};

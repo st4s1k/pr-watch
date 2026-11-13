@@ -129,7 +129,7 @@ const mineMove = (() => {
     const part = w => typeof w === "string" ? w
       : w.items ? html`<${itemWords.Line} pr=${pr} ids=${w.items} k=${keyOf(pr) + FIXING} flip=${flip}/>`   // what it fixes, in words
       : html`<b class=${"mmwho" + (said.tone ? " " + said.tone : "")}>${pick({name: w.pick, id: w.id, title: t ? tellingUi.hover(t) : ""})}</b>`;
-    const under = !!t && said.words.some(picked) && !mineOwners.told(pr, view);   // else in its group
+    const under = !!t && said.words.some(picked) && !(pr.mineFold || {}).told;   // else in its group
     const facts = under ? tellingUi.facts(t, view, said.timed) : [], also = under && tellingUi.also(t), key = keyOf(pr);
     const now = one && html`<div class="mmnow"><p class="mmdoing"><${sessionLink.link} id=${one.who} name=${one.name} words=${one.doing || nowWaits(one)}/>${view.local && html` <button
       type="button" class="linkbtn mmact" title=${TERM.title} onClick=${onTerm}>${TERM.label}</button>`}</p>${

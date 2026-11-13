@@ -1,12 +1,14 @@
 //! A PR of yours as one row of the My PRs band: the title, the state's mark and word, the words under it, its age,
 //! and whether its card is open. Read from the entry of `myPrs` and the state `minestate` put on it; the template
-//! (crates/features/pages/templates/my_prs.html) only writes it out. An opened card carries its steps (`minesteps`).
+//! (crates/features/pages/templates/my_prs.html) only writes it out. An opened card carries its steps (`minesteps`)
+//! and its Not ready fold (`minefold`) as you left it.
 use std::cmp::Ordering;
 
 use prw_core::{clock, when};
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, text, truthy, Entry};
+use crate::minefold;
 use crate::minequeue::Queue;
 
 /// The row's mark by the state's colour: amber needs you, red is yours to fix, blue moves. The rest waits.
@@ -177,8 +179,14 @@ impl<'a> Row<'a> {
         })
     }
 
-    /// The row as the template writes it; `open` is `open()`'s answer.
-    pub(crate) fn json(&self, answer: &Value, now: i64, open: bool) -> Value {
+    /// The row as the template writes it; `open` is `open()`'s answer, `kept` gives what you left kept by its key.
+    pub(crate) fn json(
+        &self,
+        answer: &Value,
+        now: i64,
+        open: bool,
+        kept: &dyn Fn(&str) -> Option<Value>,
+    ) -> Value {
         let (pr, state) = (&self.pr, self.state());
         let (repo, number) = (text(&pr["repo"]), &pr["number"]);
         let moved = Some(self.active()).filter(|at| *at != 0);
@@ -187,6 +195,10 @@ impl<'a> Row<'a> {
         let head: String = text(&pr["head"]).chars().take(7).collect();
         let fact = self.fact(answer, now, open);
         let steps = if open { list(&pr["mineSteps"]) } else { &[] };
+        let fold = match open {
+            true => minefold::kept(&pr["mineFold"], &self.key(), kept),
+            false => Value::Null,
+        };
         json!({
             "key": self.key(), "id": format!("mine-{repo}-{number}"), "repo": repo, "number": number,
             "title": pr["title"], "url": pr["url"], "lines": pr["lines"], "draft": truthy(&pr["draft"]),
@@ -194,7 +206,7 @@ impl<'a> Row<'a> {
             "icon": state["icon"], "tip": state["title"], "mark": self.mark(), "calls": self.calls(),
             "activeAt": pr["activeAt"], "age": age.map(when::span),
             "old": age.is_some_and(|age| age > limit.unwrap_or(clock::AGE_OLD)), "open": open,
-            "fact": fact.map(Fact::json), "steps": steps,
+            "fact": fact.map(Fact::json), "steps": steps, "fold": fold,
         })
     }
 }

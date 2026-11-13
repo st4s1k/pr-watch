@@ -252,7 +252,7 @@ fn item(ui: &mut Ui, key: &str, f: &Flight, unit: Option<f64>, web: &str, sessio
     pressed
 }
 
-/// The Parts row of an item built in parts: the part in hand, then its slice and its last push today, that push's commit a
+/// The Parts row of an item built in parts: the part in hand, then its last push today, that push's commit a
 /// link as on the Commit row, and today's pushes
 fn parts_row(ui: &mut Ui, p: &PartsRow, web: &str) {
     let (head, before, after) = p.words();

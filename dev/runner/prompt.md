@@ -62,7 +62,7 @@ and never start anything with run_in_background.
    line or a sentence over 25 words (the skill's check.py), and names the lines. Fix the file and run it again. The
    queue is a folder: the runner moves your item's file when your commit ships, so write nothing to WORK.md. An item
    built in parts stays queued until its last part; its text changes only through the file the RUNNER NOTE names. The
-   build that splits it writes "Built in <N> parts" in its text. Each part writes "Part N built <date>: <what>" there,
+   build that splits it, or cuts a part into more parts, writes its one "Built in <N> parts" line and its numbered list again in its text. Each part writes "Part N built <date>: <what>" there,
    its commit's subject is "<title before its colon>, part N: <what>". The dev board reads these words. The runner
    counts an item's builds by its text: when it does not change, it stops as "no progress". Add a DECISIONS.md rule if one was settled. Then the SonarQube check (the maintainer, 2026-10-24:
    "would be nice to ship releases without sonar issues"), after your tests pass: run

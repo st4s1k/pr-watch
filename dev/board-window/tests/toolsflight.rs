@@ -107,11 +107,11 @@ fn a_record_at_merge_shows_merge_held_with_no_counter_and_the_item_out_of_the_qu
 }
 
 #[test]
-fn times_of_the_slice_before_do_not_end_this_build() {
-    // a new slice of an item built in parts: its check, merge and live times are the slice before's, older than this build
+fn times_of_the_part_before_do_not_end_this_build() {
+    // a new part of an item built in parts: its check, merge and live times are the part before's, older than this build
     let record = json!({"item": "The tool.", "stage": "build", "since": "2026-10-30T10:04:00",
         "at": {"build": "2026-10-30T10:04:00", "check": "2026-10-30T09:40:00", "merge": "2026-10-30T09:48:00", "live": "2026-10-30T09:48:00"}});
-    let f = item_of(&world("slice", record));
+    let f = item_of(&world("part", record));
     assert_eq!(words(&f.stages[0]), (Running, "26", "min", "being built"), "its real minutes, never 0");
     assert_eq!(f.since, "10:04", "the head's time is the one Build counts from");
 }
@@ -120,7 +120,7 @@ fn times_of_the_slice_before_do_not_end_this_build() {
 fn an_item_built_in_parts_has_a_parts_row_with_its_pushes_of_today() {
     let t = world("parts", json!({"item": "The tool.", "stage": "build", "since": "2026-10-30T10:04:00"}));
     assert_eq!(parts_row(&t, &[]), None, "an item with no parts has no row");
-    t.file("queue/items/the-tool.md", "Built in 8 parts.\nPart 3 built 2026-10-29: the oak.\nPart 4, first slice built 2026-10-30: the elm.\n");
+    t.file("queue/items/the-tool.md", "Built in 8 parts.\nPart 1 built 2026-10-27: the ash.\nPart 2 built 2026-10-28: the elm.\nPart 3 built 2026-10-29: the oak.\n");
     let log = [
         "2026-10-29 23:10 start: The tool.",
         "2026-10-29 23:50   pushed aaaaaaa to main",
@@ -132,15 +132,15 @@ fn an_item_built_in_parts_has_a_parts_row_with_its_pushes_of_today() {
         "2026-10-30 09:30 start: The tool.",
         "2026-10-30 09:48   pushed d4b4406 to main",
     ];
-    assert_eq!(parts_row(&t, &log).as_deref(), Some("Part 4 of 8 · 2nd slice · last push 09:48 d4b4406 · 2 pushes today"));
-    assert_eq!(parts_row(&t, &log[..6]).as_deref(), Some("Part 4 of 8 · 2nd slice · last push 09:20 ccccccc · 1 push today"));
-    // no push of this item today: the row ends after the slice
-    assert_eq!(parts_row(&t, &log[..5]).as_deref(), Some("Part 4 of 8 · 2nd slice"));
-    // a part with no slice built yet leaves the slice out; an item that names no total leaves that out
-    t.file("queue/items/the-tool.md", "Built in 8 parts.\nPart 3 built 2026-10-29: the oak.\n");
-    assert_eq!(parts_row(&t, &[]).as_deref(), Some("Part 4 of 8"));
-    t.file("queue/items/the-tool.md", "Part 1 built 2026-10-29: the oak.\nPart 2, second slice built 2026-10-30: the elm.\n");
-    assert_eq!(parts_row(&t, &[]).as_deref(), Some("Part 2 · 3rd slice"));
+    assert_eq!(parts_row(&t, &log).as_deref(), Some("Part 4 of 8 · last push 09:48 d4b4406 · 2 pushes today"));
+    assert_eq!(parts_row(&t, &log[..6]).as_deref(), Some("Part 4 of 8 · last push 09:20 ccccccc · 1 push today"));
+    // no push of this item today: the row ends after the part
+    assert_eq!(parts_row(&t, &log[..5]).as_deref(), Some("Part 4 of 8"));
+    // a new total changes the row; an item that names no total leaves that out
+    t.file("queue/items/the-tool.md", "Built in 10 parts.\nPart 3 built 2026-10-29: the oak.\n");
+    assert_eq!(parts_row(&t, &[]).as_deref(), Some("Part 4 of 10"));
+    t.file("queue/items/the-tool.md", "Part 1 built 2026-10-29: the oak.\n");
+    assert_eq!(parts_row(&t, &[]).as_deref(), Some("Part 2"));
 }
 
 #[test]

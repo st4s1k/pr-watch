@@ -12,9 +12,9 @@ use prw_dev::reader::shipping::StageState;
 use prw_dev::reader::stages::{Stage, StageName};
 use prw_dev::Recorder;
 
-/// Part 4 of 8 at its 2nd slice, 5 pushes today
+/// Part 4 of 8, 5 pushes today
 fn parts() -> PartsRow {
-    PartsRow { part: 4, total: Some(8), slice: Some(2), pushes: 5, last_push: Some(("15:48".into(), "d4b4406".into())) }
+    PartsRow { part: 4, total: Some(8), pushes: 5, last_push: Some(("15:48".into(), "d4b4406".into())) }
 }
 
 /// The board with the Tools lane open, building an item for 26 minutes, its session's last step `age` seconds old
@@ -50,7 +50,7 @@ fn says(h: &H, words: &str) -> bool {
 #[test]
 fn the_card_says_the_part_in_hand_and_the_last_step_under_build() {
     let mut h = building(20, Some(parts()));
-    for words in ["Parts", "Part 4 of 8", "· 2nd slice · last push 15:48", "d4b4406", "· 5 pushes today", "read items.rs · 20 s ago"] {
+    for words in ["Parts", "Part 4 of 8", "· last push 15:48", "d4b4406", "· 5 pushes today", "read items.rs · 20 s ago"] {
         assert!(says(&h, words), "the card does not say \"{words}\"");
     }
     let frame = card(&h, "TOOLS IN FLIGHT").frame;

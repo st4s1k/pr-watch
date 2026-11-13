@@ -5,7 +5,7 @@
 // clone took it, the runners restarted) are held, with no counter. Done before the stage it is in, waiting after. No record, or one
 // that says done, is no item in flight; a record that is no JSON, or says a stage, size, kind or builder the window does not
 // know, is an error shown red, not an empty lane. A stage ends at the next one's start only when that is not before its own
-// (a time left by the slice before ends nothing). An item built in parts has a Parts row (partsrow.rs), and Build says its
+// (a time left by the part before ends nothing). An item built in parts has a Parts row (partsrow.rs), and Build says its
 // session's last step (laststep.rs). It was tools.ts in devboard/hooks/reader/.
 use crate::error::IoAt;
 use crate::Error;
@@ -134,7 +134,7 @@ fn stages(r: &Record, paused: Option<Timestamp>, now: Timestamp) -> Vec<Stage> {
             let timed = i < 2;
             let stop = if i == current { paused.unwrap_or(now) } else { now };
             let start = time(i);
-            let end = time(i + 1).filter(|end| start.is_none_or(|start| *end >= start)); // an end before its start is the slice before's
+            let end = time(i + 1).filter(|end| start.is_none_or(|start| *end >= start)); // an end before its start is the part before's
             let took = minutes(start, end, stop, r.held.get(key).copied().unwrap_or(0));
             match i.cmp(&current) {
                 std::cmp::Ordering::Less => match took.filter(|_| timed) {

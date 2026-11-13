@@ -13,6 +13,7 @@ use prw_core::{clock, memory, store};
 use serde_json::{json, Value};
 
 use crate::look::Pages;
+use crate::Error;
 
 pub fn routes() -> Router<Pages> {
     Router::new()
@@ -42,11 +43,11 @@ struct Press {
 enum Refused {
     /// The status has no card of that key.
     NoSuchCard,
-    Failed(String),
+    Failed(Error),
 }
 
-impl From<String> for Refused {
-    fn from(said: String) -> Refused {
+impl From<Error> for Refused {
+    fn from(said: Error) -> Refused {
         Refused::Failed(said)
     }
 }
@@ -63,26 +64,26 @@ impl MyPrsBand {
 
     /// The band of the status `answer`, each card open as its kept fold says. A fold kept for a word the card no
     /// longer has is forgotten, so it does not come back with the word: its row is emptied (no row is ever deleted).
-    fn band_of(&self, answer: &Value, db: &mut Connection) -> Result<Value, String> {
+    fn band_of(&self, answer: &Value, db: &mut Connection) -> Result<Value, Error> {
         let read = |card: &str| memory::get(db, &fold_key(card)).ok().flatten();
         let kept = |card: &str| read(card).and_then(|text| serde_json::from_str(&text).ok());
         let band = (self.pages.setup.cards.band)(answer, &kept, clock::now());
         for card in band["stale"].as_array().into_iter().flatten() {
             let key = fold_key(card.as_str().unwrap_or_default());
-            memory::set(db, &key, "", clock::now()).map_err(|why| why.line)?;
+            memory::set(db, &key, "", clock::now())?;
         }
         Ok(band)
     }
 
     /// The band as it is now. With `press`, that fold is kept first. It reads the db: off the async thread.
     fn read(&self, press: Option<Press>) -> Result<Value, Refused> {
-        let answer = (self.pages.setup.status)()?;
-        let mut db = store::open(&self.pages.state_dir.db())?;
+        let answer = (self.pages.setup.status)().map_err(Error::Server)?;
+        let mut db = store::open(&self.pages.state_dir.db()).map_err(Error::CoreSaid)?;
         if let Some(Press { card, open }) = press {
             let keep =
                 (self.pages.setup.cards.fold)(&answer, &card, open).ok_or(Refused::NoSuchCard)?;
             memory::set(&mut db, &fold_key(&card), &keep.to_string(), clock::now())
-                .map_err(|why| why.line)?;
+                .map_err(Error::from)?;
         }
         Ok(self.band_of(&answer, &mut db)?)
     }
@@ -97,7 +98,7 @@ impl MyPrsBand {
                 (StatusCode::NOT_FOUND, "No such card.").into_response()
             }
             Ok(Err(Refused::Failed(said))) => {
-                (StatusCode::INTERNAL_SERVER_ERROR, said).into_response()
+                (StatusCode::INTERNAL_SERVER_ERROR, said.to_string()).into_response()
             }
             Err(why) => (StatusCode::INTERNAL_SERVER_ERROR, why.to_string()).into_response(),
         }

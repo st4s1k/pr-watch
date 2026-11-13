@@ -141,7 +141,7 @@ async fn pick_skill(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> R
     let choose = pages.setup.tickets.choose_mine;
     let kept = blocking(move || choose(&dir, &asked)).await;
     let error = match kept {
-        Some(Err(why)) => why,
+        Some(Err(why)) => why.to_string(),
         None => "the pick did not finish".into(),
         Some(Ok(())) => String::new(),
     };
@@ -175,7 +175,7 @@ async fn uninstall(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Re
         }
         Err(why) => pages.html(
             "settings_uninstalled.html",
-            json!({"lines": [why], "left": ["the uninstall did not finish"]}),
+            json!({"lines": [why.to_string()], "left": ["the uninstall did not finish"]}),
         ),
     }
 }

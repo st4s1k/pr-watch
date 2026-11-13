@@ -126,7 +126,7 @@ async fn save(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respons
     .unwrap_or_else(|| Err("It did not finish.".into()));
     match done {
         Ok(()) => InstructionsSection::new(&pages).shown(None, ""),
-        Err(why) => InstructionsSection::new(&pages).shown(Some(editing), &why),
+        Err(why) => InstructionsSection::new(&pages).shown(Some(editing), &why.to_string()),
     }
 }
 
@@ -139,7 +139,10 @@ async fn remove(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respo
     let done = blocking(move || remove(&dir, &json!({"id": id})))
         .await
         .unwrap_or_else(|| Err("It did not finish.".into()));
-    InstructionsSection::new(&pages).shown(None, done.err().as_deref().unwrap_or(""))
+    InstructionsSection::new(&pages).shown(
+        None,
+        &done.err().map(|why| why.to_string()).unwrap_or_default(),
+    )
 }
 
 /// The Instructions box of Settings › Tickets.

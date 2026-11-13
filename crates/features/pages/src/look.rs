@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 
 use crate::setup::Setup;
 use crate::templates::Templates;
+use crate::Error;
 
 /// The dashboard's own style files the pages share, in order: its tokens, fonts, shared rules (header, links, switch),
 /// buttons, fold caret and the "?"; then the parts only Settings uses. One link, `/look.css`, so no page copies them.
@@ -56,10 +57,9 @@ impl Pages {
     }
 
     /// Keep the look.
-    pub fn keep_ui(&self, ui: &Value) -> Result<(), String> {
-        store::open(&self.state_dir.db()).and_then(|mut db| {
-            keep::serve_put(&mut db, "ui", &ui.to_string()).map_err(|why| why.line)
-        })
+    pub fn keep_ui(&self, ui: &Value) -> Result<(), Error> {
+        let mut db = store::open(&self.state_dir.db()).map_err(Error::CoreSaid)?;
+        Ok(keep::serve_put(&mut db, "ui", &ui.to_string())?)
     }
 
     /// The saved theme, as the page's own look keeps it.
@@ -84,7 +84,7 @@ impl Pages {
 
     /// `template` rendered with the shared names and `context`'s (an object); a name the template uses that neither
     /// gives is an error.
-    pub fn render(&self, template: &str, context: &Value) -> Result<String, String> {
+    pub fn render(&self, template: &str, context: &Value) -> Result<String, Error> {
         let mut all = json!({
             "token": self.token,
             "theme": self.theme(),
@@ -101,7 +101,7 @@ impl Pages {
             Ok(html) => {
                 ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], html).into_response()
             }
-            Err(said) => (StatusCode::INTERNAL_SERVER_ERROR, said).into_response(),
+            Err(said) => (StatusCode::INTERNAL_SERVER_ERROR, said.to_string()).into_response(),
         }
     }
 }

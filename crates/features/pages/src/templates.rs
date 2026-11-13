@@ -8,6 +8,8 @@ use minijinja_autoreload::AutoReloader;
 use serde_json::Value;
 use tower_livereload::LiveReloadLayer;
 
+use crate::Error;
+
 /// Where the templates come from.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Source {
@@ -66,7 +68,7 @@ impl Templates {
         self.live.clone()
     }
 
-    pub fn render(&self, name: &str, context: &Value) -> Result<String, String> {
+    pub fn render(&self, name: &str, context: &Value) -> Result<String, Error> {
         let said = |why: minijinja::Error| {
             let mut text = format!("template {name}: {why:#}");
             let mut cause = std::error::Error::source(&why);
@@ -74,7 +76,7 @@ impl Templates {
                 text.push_str(&format!("\ncaused by: {next}"));
                 cause = next.source();
             }
-            text
+            Error::Template(text)
         };
         let env = self.reloader.acquire_env().map_err(said)?;
         env.get_template(name)

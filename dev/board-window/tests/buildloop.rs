@@ -602,7 +602,18 @@ fn a_retry_alone_item_and_a_refactor_item_park_when_the_build_does_not_finish() 
     assert_ne!(run(&mut refactor), LoopEnd::Stopping);
     assert!(refactor.has("park -: the build did not finish: FAILED x"), "{:?}", refactor.steps);
     assert!(!alone.says("stopping: the build session did not finish") && !refactor.says("stopping: the build session did not finish"));
-    assert_eq!(refactor.count("session plan"), 0); // the Refactor lane builds straight from the spec
+}
+
+// The Refactor lane plans its M and L items like the others, and not its S items
+#[test]
+fn a_refactor_m_and_l_item_get_a_plan_session_and_an_s_item_does_not() {
+    for (size, plans) in [("M", 1), ("L", 1), ("S", 0)] {
+        let mut w = kit("refactor", &[], vec![ended("READY /t/plan.md", "opus"), ended("FAILED x", "opus")]);
+        w.raw_work = Some(vec![Pick { size: size.into(), ..pick("Item.", "x") }]);
+        w.on_park = Some(|w| (w.raw_work, w.stopping) = (Some(vec![]), true));
+        run(&mut w);
+        assert_eq!(w.count("session plan"), plans, "{size}: {:?}", w.steps);
+    }
 }
 
 // :692

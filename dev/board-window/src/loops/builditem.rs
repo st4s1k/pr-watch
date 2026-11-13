@@ -47,10 +47,6 @@ impl Build for OneItem<'_> {
         if self.batch.len() > 1 { "M".to_string() } else { self.pick.size.clone() }
     }
 
-    fn no_plan(&self) -> bool {
-        self.w.lane() == "refactor"
-    }
-
     fn plan_task(&mut self, file: &str, wrong: &str) -> String {
         let (dev, lane) = (self.w.dev(), self.w.lane());
         plan_prompt(&self.w.plan_prompt(), &On { base: self.base, dev: &dev, lane: &lane }, file, wrong, &self.spec()) + &plan_batch_note(self.batch)

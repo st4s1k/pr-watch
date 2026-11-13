@@ -208,10 +208,6 @@ impl Build for OneItem<'_> {
         self.pick.size.clone()
     }
 
-    fn no_plan(&self) -> bool {
-        false
-    }
-
     fn plan_task(&mut self, file: &str, wrong: &str) -> String {
         let (prompt, item) = (self.w.plan_prompt(), self.pick.title.clone());
         self.task("", |tree, note| plan_prompt(&prompt, tree, file, wrong, &item, note))

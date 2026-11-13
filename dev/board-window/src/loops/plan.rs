@@ -29,8 +29,6 @@ pub trait Build {
     fn session(&mut self, task: &str, label: &str, ask: &Ask) -> End;
     /// S, M, L or XL; "" when it has none
     fn size(&self) -> String;
-    /// The Refactor lane: it builds straight from the spec (2026-10-30)
-    fn no_plan(&self) -> bool;
     /// The plan session's task; `wrong`: the build's words, "" at first
     fn plan_task(&mut self, file: &str, wrong: &str) -> String;
     /// The build session's task, with the plan ("" for none)
@@ -103,7 +101,7 @@ pub fn plan_and_build(b: &mut dyn Build) -> Option<End> {
             return None;
         }
         let mut plan = String::new();
-        if planned(&size) && !b.no_plan() {
+        if planned(&size) {
             b.stage("planning");
             let file = b.plan_file();
             let task = b.plan_task(&file, &wrong);

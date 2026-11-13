@@ -185,7 +185,7 @@ parks and the queue goes on. A release waits for the full suite.
   No session may set a wakeup or a timer, because `claude -p` stays up until a wakeup fires.
 - Plan and build (2026-10-15, the maintainer: "those lower models can be good with a good plan, and faster and
   cheaper"; `specs/plan-build-split.md`): an item of size M or larger gets a plan session, then a build session that
-  follows the plan, test first; the Refactor lane gets no plan session and builds straight from the spec. A build or fix that fails gets one more session on Opus, high, then today's path.
+  follows the plan, test first, in every lane, the Refactor lane too. A build or fix that fails gets one more session on Opus, high, then today's path.
 - Ticket work comes first (2026-10-21, the maintainer: "ticket flow never waits on the dev pipeline"): while a ticket
   session waits for the Mac, no runner starts an item, a session, a check or a release.
 - Nothing on the maintainer's screen: every session's prompt says no window, no app, no `open`, no osascript, never

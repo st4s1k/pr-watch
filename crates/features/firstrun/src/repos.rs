@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::Error;
 use prw_core::clock;
 use prw_core::github::Github;
 use prw_settings::github;
@@ -46,19 +47,21 @@ fn lines(out: &str, since: &str) -> Vec<String> {
 }
 
 /// The repos where you opened or reviewed a PR in the last 90 days before `now`, the most worked first.
-pub fn worked(host: &str, now: i64) -> Result<Vec<Worked>, String> {
+pub fn worked(host: &str, now: i64) -> Result<Vec<Worked>, Error> {
     let since = clock::day(now - DAYS * 86_400);
-    let github = Github::find()?;
+    let github = Github::find().map_err(Error::Github)?;
     let search = |query: String, date: &str| {
         github
             .searched(host, &query, date)
             .map(|out| lines(&out, &since))
     };
-    let opened = search(format!("is:pr author:@me created:>={since}"), "created_at")?;
+    let opened = search(format!("is:pr author:@me created:>={since}"), "created_at")
+        .map_err(Error::Github)?;
     let reviewed = search(
         format!("is:pr reviewed-by:@me updated:>={since}"),
         "updated_at",
-    )?;
+    )
+    .map_err(Error::Github)?;
     let mut counts: BTreeMap<String, (usize, usize)> = BTreeMap::new();
     for repo in opened {
         counts.entry(repo).or_default().0 += 1;
@@ -85,8 +88,10 @@ pub struct Seen {
 }
 
 /// Every repo you can see on `host`: your own, your orgs' and where you collaborate, archived ones left out.
-pub fn seen(host: &str) -> Result<Vec<Seen>, String> {
-    let out = Github::find()?.visible(host)?;
+pub fn seen(host: &str) -> Result<Vec<Seen>, Error> {
+    let out = Github::find()
+        .and_then(|github| github.visible(host))
+        .map_err(Error::Github)?;
     Ok(out
         .lines()
         .filter_map(|line| {
@@ -104,7 +109,7 @@ static REMEMBERED: Mutex<Option<HashMap<String, Remembered>>> = Mutex::new(None)
 
 /// `seen`, asked of gh at most every five minutes per host (the first run's search and Settings' search share it).
 #[allow(clippy::disallowed_methods)] // stray until app-root
-pub fn seen_kept(host: &str) -> Result<Arc<Vec<Seen>>, String> {
+pub fn seen_kept(host: &str) -> Result<Arc<Vec<Seen>>, Error> {
     let held = || {
         REMEMBERED
             .lock()
@@ -128,6 +133,6 @@ pub fn unreadable(host: &str, repo: &str) -> Option<String> {
 }
 
 /// The account gh posts as on `host`.
-pub fn login(host: &str) -> Result<String, String> {
-    github::login_of(host)
+pub fn login(host: &str) -> Result<String, Error> {
+    github::login_of(host).map_err(Error::Github)
 }

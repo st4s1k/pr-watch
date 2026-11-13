@@ -1,6 +1,7 @@
 //! Start watching: config.json through Settings' own checks (your GitHub host and login, the ticked repos and Automatic
 //! review, every other key as it was or at its default), the review skills when Automatic review is on, and what the
 //! first check said.
+use crate::Error;
 use prw_core::statedir::StateDir;
 use std::fs;
 
@@ -74,20 +75,20 @@ pub fn save_config(state_dir: &StateDir, ask: &Ask) -> Result<Vec<String>, Vec<S
 }
 
 /// The review skills, as `prw install --skills` installs them.
-pub fn install_skills(state_dir: &StateDir) -> Result<String, String> {
+pub fn install_skills(state_dir: &StateDir) -> Result<String, Error> {
     let ask = skills::Ask {
         force: false,
         dry: false,
         review: true,
         extras: &[],
     };
-    skills::install(state_dir, &ask)?;
+    skills::install(state_dir, &ask).map_err(Error::Skills)?;
     Ok("Review skills installed".into())
 }
 
 /// The first check as the check's steps kept it: Ok is "First check OK: 3 repos, 7 open PRs", Err what failed, with the
 /// repo named (`said` is what the check itself answered when it did not run).
-pub fn checked(steps: &Value, said: &str) -> Result<String, String> {
+pub fn checked(steps: &Value, said: &str) -> Result<String, Error> {
     let read = &steps["steps"][0];
     if read["state"] == "done" {
         let summary = read["summary"]
@@ -102,11 +103,11 @@ pub fn checked(steps: &Value, said: &str) -> Result<String, String> {
         .flatten()
         .filter_map(|line| line["text"].as_str())
         .collect();
-    Err(if lines.is_empty() {
+    Err(Error::FirstCheck(if lines.is_empty() {
         said.to_string()
     } else {
         lines.join("; ")
-    })
+    }))
 }
 
 /// What a run again starts from: the saved repos and the saved switch.

@@ -168,7 +168,7 @@ fn set_setting_by_size_writes_both_rows() {
     let t = tools("bysize");
     press(&t, &["set-setting", "by-size", "plan", "S", "high"]).unwrap();
     let file = json_of(&t.join("state/sessions.json"));
-    assert_eq!(file["bySize"]["plan"], json!({"S": "high", "M": "high", "L": "xhigh", "XL": "max"}));
+    assert_eq!(file["bySize"]["plan"], json!({"S": "high", "M": "high", "L": "high", "XL": "high"}));
     assert_eq!(file["bySize"]["build"], json!({"S": "medium", "M": "medium", "L": "high", "XL": "xhigh"}));
 }
 

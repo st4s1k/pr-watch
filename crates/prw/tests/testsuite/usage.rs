@@ -115,6 +115,11 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     assert_eq!(tab["failed"], Value::Null);
     api(&server, "/api/usage");
     assert_eq!(fake.seen().len(), 1);
+    let agent = fake.seen()[0].header("user-agent").map(str::to_string);
+    assert!(
+        agent.is_some_and(|agent| agent.starts_with("claude-code/")),
+        "the plan read names itself like Claude Code"
+    );
 
     // the week budget is full for one more pass: the review waits, its card says why, one notification a day
     let (args, log) = (w.log("b-args"), w.log("b"));

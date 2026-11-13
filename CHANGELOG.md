@@ -8,6 +8,9 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The plan read names itself to the usage address
+- **Fixed** The usage address refuses the plan read with 429 later. The read now sends `User-Agent: claude-code/2.1.0`; before, it sent none, and the address answered 429 sooner. Nothing else on the Usage tab changes.
+
 ### A fix push moves the PRs built on it
 
 - **Fixed** A PR of yours built on another now follows the other's fix push. Before, a fix push left the PR on the old head and it went to Conflicts with main. The push now keeps the head it replaced as `rebased-from`, so the next check moves the PR `--onto` the new head.

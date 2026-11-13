@@ -124,20 +124,28 @@ fn transition<'a>(listed: &'a [Value], status: &str) -> Option<&'a Value> {
         .find(|one| path::plain(one["to"]["name"].as_str().unwrap_or("")) == path::plain(status))
 }
 
-/// Whether the story's status comment says QA cannot test it: its "Can QA test it: No" line, or "For QA: No: why".
+/// Whether the story's status comment says QA cannot test it: its "Can QA test it: No" line, "For QA: No: why", or a
+/// "For QA" heading line whose first line with text under it starts with "No".
 fn qa_cannot(jira: &Jira, story: &str) -> Result<bool, Fail> {
     for comment in prw_jira::comments(jira, story)? {
         let Some(text) = prw_jira::status_text(&comment) else {
             continue;
         };
         let says_no = |line: &str, label: &str| {
-            let line = line.trim().to_lowercase();
             line.strip_prefix(label)
                 .is_some_and(|rest| rest.trim_start_matches(':').trim().starts_with("no"))
         };
-        return Ok(text
+        let lines: Vec<String> = text
             .lines()
-            .any(|line| says_no(line, "can qa test it") || says_no(line, "for qa")));
+            .map(|line| line.trim().to_lowercase())
+            .filter(|line| !line.is_empty())
+            .collect();
+        return Ok(lines.iter().enumerate().any(|(at, line)| {
+            says_no(line, "can qa test it")
+                || says_no(line, "for qa")
+                || (line.trim_end_matches(':') == "for qa"
+                    && lines.get(at + 1).is_some_and(|next| next.starts_with("no")))
+        }));
     }
     Ok(false)
 }

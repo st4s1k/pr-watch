@@ -5,6 +5,7 @@ use prw_core::check::Round;
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::door;
+use prw_core::fold::fold;
 use prw_core::keep;
 use prw_core::pass::Pass;
 use prw_core::prkey::PrKey;
@@ -17,9 +18,12 @@ use prw_core::uncounted;
 use prw_core::wire::{usage, Failure};
 use serde_json::{json, Value};
 
-use crate::autofix;
+use crate::autofix::{self, noted, TAKEN};
+use crate::closed::UNCHANGED;
+use crate::items::DETAIL;
 use crate::picture::{Mark, Picture};
 use crate::pr::Pr;
+use crate::read::oldrows::old_prefixes;
 use crate::waits;
 
 pub const PR: &str = "pr";
@@ -325,6 +329,79 @@ impl Ctx<'_> {
                 door::park(self.conn, PR, key, &line)
             }
             Some(_) | None => Ok(false),
+        }
+    }
+
+    /// Whether the fix session took the PR `key` in the stay that began at `since`.
+    pub fn fix_took(&self, key: &str, since: i64) -> bool {
+        noted(self.conn, TAKEN, key, since).is_some()
+    }
+
+    /// Whether the finding is on a line the PR did not change (Already there): it holds nothing.
+    pub fn existing(&self, pr: &str, id: &str) -> bool {
+        keep::note_get(self.conn, DETAIL, &format!("{pr}/{id}"))
+            .ok()
+            .flatten()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .is_some_and(|detail| detail["existing"] == true)
+    }
+
+    /// The keys of the merged PRs to read again: a branch is deleted on GitHub after the merge (by hand, or a rule of the
+    /// repo), and the Merged list says so only if it is read again. Only a PR on the list within `keep` seconds of now,
+    /// whose branch was there at the last read and is not PR Watch's to delete, is worth a call.
+    pub fn merged_to_read_again(&self, keep: i64) -> Result<Vec<String>, Failure> {
+        let mut keys = Vec::new();
+        for kept in door::list(self.conn, self.reg, Some(PR))? {
+            let on_the_list = Pr::parse(&kept.state) == Some(Pr::Merged)
+                && self.now - clock::parse(&kept.since).unwrap_or(0) <= keep
+                && keep::note_get(self.conn, MERGED_GONE, &kept.key)?.is_none()
+                && keep::note_get(self.conn, BRANCH_DELETED, &kept.key)?.is_none();
+            if on_the_list {
+                let picture = self.picture(&kept.key)?;
+                if picture.branch_there && !picture.fork {
+                    keys.push(kept.key);
+                }
+            }
+        }
+        Ok(keys)
+    }
+
+    /// Fold every row under a watched repo's long name into the short-name row.
+    pub fn fold_old_rows(&mut self, repos: &[Repo]) -> Result<(), Failure> {
+        let kept = door::list(self.conn, self.reg, Some(PR))?;
+        for repo in repos {
+            for prefix in old_prefixes(repo) {
+                for row in &kept {
+                    let old = row.key.strip_prefix(&prefix);
+                    if let Some(number) = old.and_then(|number| number.parse().ok()) {
+                        let new = PrKey::new(&repo.name, number).to_string();
+                        fold(self.conn, &row.key, &new)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Take out of each picture the approving notes settled with "not changed", and their count: the approval asks
+    /// nothing more, so the note is no open comment and Merge does not wait for it.
+    pub fn mute_settled(&self, pictures: &mut [Picture]) {
+        let conn = &*self.conn;
+        for picture in pictures {
+            let key = picture.key.clone();
+            let settled = |id: &str| {
+                keep::note_get(conn, "said", &format!("{key}/{id}"))
+                    .ok()
+                    .flatten()
+                    .is_some_and(|word| word.starts_with(UNCHANGED))
+            };
+            let (muted, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut picture.threads)
+                .into_iter()
+                .partition(|thread| thread.approved && settled(&thread.id));
+            picture.threads = kept;
+            let counted =
+                u32::try_from(muted.iter().filter(|thread| !thread.answered).count()).unwrap_or(0);
+            picture.teammate_comments = picture.teammate_comments.saturating_sub(counted);
         }
     }
 }

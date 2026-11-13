@@ -1,6 +1,7 @@
 //! The code's shape holds a ratchet (DECISIONS "The code is types with methods", "The architecture check is never raised"):
 //! per crate, the loose functions that take the state folder, a connection, a `Ctx`, a repo or a card first; the
-//! collection aliases; the functions that take a tuple. The counts only go down.
+//! collection aliases; the functions that take a tuple; and the layout (`code_layout.rs`): the files that hold no type and
+//! the impl blocks outside the file of their type. The counts only go down.
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -181,6 +182,9 @@ pub(crate) struct Counts {
     pub context_first: Vec<String>,
     pub collection_aliases: Vec<String>,
     pub tuple_args: Vec<String>,
+    pub files_without_type: Vec<String>,
+    pub impls_outside_type_file: Vec<String>,
+    pub fat_libs: Vec<String>,
 }
 
 fn starts_word(b: &[u8], i: usize, word: &str) -> bool {
@@ -422,6 +426,12 @@ fn totals() -> (Numbers, BTreeMap<String, Counts>) {
         all.collection_aliases.extend(one.collection_aliases);
         all.tuple_args.extend(one.tuple_args);
     }
+    for (key, layout) in super::code_layout::layouts() {
+        let all = found.entry(key).or_default();
+        all.files_without_type = layout.files_without_type;
+        all.impls_outside_type_file = layout.impls_outside_type_file;
+        all.fat_libs = layout.fat_libs;
+    }
     let numbers = found
         .iter()
         .map(|(key, c)| {
@@ -429,6 +439,9 @@ fn totals() -> (Numbers, BTreeMap<String, Counts>) {
                 ("context_first", c.context_first.len()),
                 ("collection_aliases", c.collection_aliases.len()),
                 ("tuple_args", c.tuple_args.len()),
+                ("files_without_type", c.files_without_type.len()),
+                ("impls_outside_type_file", c.impls_outside_type_file.len()),
+                ("fat_libs", c.fat_libs.len()),
             ]);
             (key.clone(), row)
         })
@@ -470,6 +483,9 @@ fn each_crate_holds_its_baseline() {
             let places = match *what {
                 "context_first" => &found[key].context_first,
                 "collection_aliases" => &found[key].collection_aliases,
+                "files_without_type" => &found[key].files_without_type,
+                "impls_outside_type_file" => &found[key].impls_outside_type_file,
+                "fat_libs" => &found[key].fat_libs,
                 _ => &found[key].tuple_args,
             };
             lines.extend(off_line(key, what, *now, was, places));

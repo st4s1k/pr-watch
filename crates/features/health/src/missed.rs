@@ -14,7 +14,7 @@ use prw_core::{clock, store};
 use serde_json::Value;
 
 use crate::flow::DAY;
-use crate::Problem;
+use crate::problem::Problem;
 
 /// The keys a move's why names: its words that are a key somewhere in the log.
 fn named<'a>(why: &'a str, keys: &HashSet<&str>) -> Vec<&'a str> {

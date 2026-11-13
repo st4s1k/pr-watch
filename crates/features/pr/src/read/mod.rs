@@ -2,12 +2,10 @@
 //! The app runs the check and tells the read when.
 mod behind;
 mod faillog;
-mod merged;
 mod node;
-mod oldrows;
+pub(crate) mod oldrows;
 mod query;
 mod repo;
-mod settled;
 mod ticket;
 
 use std::collections::{HashMap, HashSet};

@@ -3,7 +3,7 @@
 //! (sessions, errors, moves) has no line of its own until it is red.
 use prw_core::statedir::StateDir;
 
-use crate::Problem;
+use crate::problem::Problem;
 
 /// One listed check: its id, its name, what to do when it is red, and a warning if it has one (amber, no problem).
 pub struct Line {
@@ -27,11 +27,11 @@ fn line(id: &str, name: &str, fix: &'static str) -> Line {
 pub fn listed(
     state_dir: &StateDir,
     problems: &[Problem],
-    update_warning: crate::UpdateWarning,
+    update_warning: crate::health::UpdateWarning,
 ) -> Vec<Line> {
     let found = |id: &str| problems.iter().any(|p| p.id == id);
     let settings = state_dir.settings();
-    let mut lines = vec![line("config", "Config", crate::fix_of("config"))];
+    let mut lines = vec![line("config", "Config", crate::health::fix_of("config"))];
     if !problems.iter().any(|p| p.rule() == "gh") {
         let repos = settings.watched();
         let mut hosts: Vec<&str> = repos.iter().map(|repo| repo.host_or_default()).collect();
@@ -44,7 +44,7 @@ pub fn listed(
             lines.push(line(
                 &format!("login:{host}"),
                 &format!("GitHub login on {host}"),
-                crate::fix_of("login"),
+                crate::health::fix_of("login"),
             ));
         }
         for repo in &repos {
@@ -52,17 +52,21 @@ pub fn listed(
                 lines.push(line(
                     &format!("repo:{}", repo.name),
                     &format!("Repo {}", repo.name),
-                    crate::fix_of("repo"),
+                    crate::health::fix_of("repo"),
                 ));
             }
         }
     }
-    lines.push(line("state", "State folder", crate::fix_of("state")));
+    lines.push(line(
+        "state",
+        "State folder",
+        crate::health::fix_of("state"),
+    ));
     if state_dir.claude_wanted() && settings.setting("auto_review")["background"] != false {
         lines.push(line(
             "background",
             "Background reviews",
-            crate::fix_of("background"),
+            crate::health::fix_of("background"),
         ));
     }
     let mut updates = line("updates", "Updates", "Check for updates looks now.");

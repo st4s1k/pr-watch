@@ -11,7 +11,8 @@ use serde_json::{json, Value};
 
 use crate::order::{self, Needs, Steps, ENDED};
 use crate::ticket::Ticket;
-use crate::{autofix, button, prs, read, waiting};
+use crate::work::Work;
+use crate::{autofix, button, event, firstpr, prs, read, waiting};
 
 /// The steps a session works in: Stop ends them.
 const RUNNING: [&str; 4] = ["read", "plan", "build", "test"];
@@ -166,6 +167,26 @@ pub fn shown(
     if story_open && first.is_some_and(startable) {
         head["button"] = button::labeled("Start");
     }
+}
+
+/// Build it: one move by you with the page's version, then the plan session's conversation goes on as the build.
+pub fn build_it(
+    state_dir: &StateDir,
+    reg: &Registry,
+    conn: &mut Connection,
+    key: &str,
+    version: &Value,
+    now: i64,
+) -> Result<String, String> {
+    let (ok, line) =
+        Ticket::of(conn, key).press((conn, reg), event::StepEvent::BuildIt, version, now);
+    if !ok {
+        return Err(line);
+    }
+    if let (Some(base), Some(here)) = (firstpr::base_named(state_dir, key), Work::of(conn, key)) {
+        here.on_base(&base, key);
+    }
+    Ticket::of(conn, key).build_session(state_dir, conn)
 }
 
 #[cfg(test)]

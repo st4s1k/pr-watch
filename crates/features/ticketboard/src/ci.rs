@@ -1,11 +1,10 @@
-//! A PR's CI and reviews: GitHub's answer as plain facts, the CI line, and the word a PR gets, worst first. Pure.
+//! A PR's CI and reviews: the CI line and the word a PR gets, worst first (`Review::of`, GitHub's answer as plain facts, is in facts.rs). Pure.
 use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use crate::facts::{nodes, text, Check, GhPr, Review, Run};
+use crate::facts::{text, Check, GhPr, Review, Run};
 use crate::model::Tone;
-use crate::says::pr_says;
 
 /// The GraphQL query the facts ask for one PR.
 pub const PR_QUERY: &str = "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){
@@ -19,7 +18,7 @@ commits(last:1){nodes{commit{oid statusCheckRollup{contexts(first:100){nodes{__t
 ... on StatusContext{context state description targetUrl isRequired(pullRequestNumber:$number)}}}}}}}}}}";
 
 /// One entry of GraphQL's check rollup as a check: the bucket as `gh pr checks` names it.
-fn check_of(c: &Value) -> Check {
+pub(crate) fn check_of(c: &Value) -> Check {
     if c["__typename"] == "StatusContext" {
         let bucket = match c["state"].as_str() {
             Some("SUCCESS") => "pass",
@@ -50,45 +49,6 @@ fn check_of(c: &Value) -> Check {
         required: c["isRequired"].as_bool() == Some(true),
         url: text(c, "detailsUrl"),
         note: String::new(),
-    }
-}
-
-impl Review {
-    /// GraphQL's pullRequest as plain facts: the head the checks ran on, the checks, the review decision, approvals,
-    /// change requests, unresolved threads, and of those the comments to answer (unresolved, last word not the
-    /// author's). No pull request in the answer: the default review.
-    pub fn of(raw: &Value) -> Review {
-        let p = &raw["data"]["repository"]["pullRequest"];
-        if p.as_object().is_none_or(|o| o.is_empty()) {
-            return Review::default();
-        }
-        let me = p["author"]["login"].as_str().unwrap_or_default();
-        let commit = nodes(&p["commits"])
-            .last()
-            .map_or(Value::Null, |c| c["commit"].clone());
-        let contexts = &commit["statusCheckRollup"]["contexts"];
-        let reviews = nodes(&p["latestOpinionatedReviews"]);
-        let threads: Vec<&Value> = nodes(&p["reviewThreads"])
-            .into_iter()
-            .filter(|t| t["isResolved"].as_bool() != Some(true))
-            .collect();
-        let last = |t: &Value| -> String {
-            nodes(&t["comments"])
-                .last()
-                .map_or(String::new(), |c| text(&c["author"], "login"))
-        };
-        let state = |wanted: &str| reviews.iter().filter(|r| r["state"] == wanted).count();
-        let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
-        Review {
-            head: text(&commit, "oid"),
-            checks: nodes(contexts).into_iter().map(check_of).collect(),
-            decision: text(p, "reviewDecision"),
-            approvals: count(state("APPROVED")),
-            changes: count(state("CHANGES_REQUESTED")),
-            threads: count(threads.len()),
-            comments: count(threads.iter().filter(|t| last(t) != me).count()),
-            said: pr_says(p),
-        }
     }
 }
 

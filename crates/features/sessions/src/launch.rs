@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use prw_core::fable::Fable;
-use prw_core::git::{said, Git};
 use prw_core::prkey::PrKey;
 use prw_core::session::{env, start};
 use prw_core::statedir::StateDir;
@@ -94,26 +93,6 @@ fn start_as(
 /// page's terminal on a session whose host ended. Its folder, model and words are the kind's, as at its first start.
 pub fn resume(state_dir: &StateDir, id: &str) -> Result<(), String> {
     resume_with(state_dir, id, "")
-}
-
-impl Record {
-    /// This ended session goes on with `text`. Origin is fetched in its folder first, so a session taken up days
-    /// later reads today's main: its own `git fetch` is refused. The session still goes on when the fetch fails.
-    pub fn go_on(&self, state_dir: &StateDir, text: &str) -> Result<(), String> {
-        if !self.folder.is_empty() {
-            let fetched = Git::find().and_then(|git| {
-                git.run(Path::new(&self.folder), &["fetch", "--quiet", "origin"])
-                    .map_err(said)
-            });
-            if let Err(why) = fetched {
-                log::action(&format!(
-                    "{}: origin not fetched before it goes on: {why}",
-                    self.id
-                ));
-            }
-        }
-        resume_with(state_dir, &self.id, text)
-    }
 }
 
 /// `resume`, and the session hears `input` first (a resumed conversation has its first prompt already).

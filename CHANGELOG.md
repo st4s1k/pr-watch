@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A type's methods sit in the type's file, part 1
+
+- **Changed** Nothing changes for you, only the code. `Ticket`, `GithubPr`, `Ctx`, `Record`, `ReviewPass`, `Review`,
+  `Problem` and `App` now hold their methods in their own file. The impl blocks outside their type's file fell from 84 to 49.
+- **Added** The shape guard (`code_layout.rs`) counts three things. One is the source files that hold no type.
+  One is the impl blocks outside their type's file. One is the `lib.rs` files that hold more than their `mod` list.
+  The files with no type fell from 361 to 347.
+
 ## v1.374.31 · 2026-11-13
 
 ### Serve and prw words call one method of a type

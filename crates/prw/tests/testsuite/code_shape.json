@@ -2,141 +2,258 @@
   "activity": {
     "collection_aliases": 0,
     "context_first": 8,
+    "fat_libs": 0,
+    "files_without_type": 2,
+    "impls_outside_type_file": 0,
     "tuple_args": 1
   },
   "cards": {
     "collection_aliases": 0,
     "context_first": 14,
+    "fat_libs": 0,
+    "files_without_type": 18,
+    "impls_outside_type_file": 11,
     "tuple_args": 2
   },
   "chat": {
     "collection_aliases": 0,
     "context_first": 32,
+    "fat_libs": 1,
+    "files_without_type": 7,
+    "impls_outside_type_file": 0,
     "tuple_args": 1
   },
   "core": {
     "collection_aliases": 0,
     "context_first": 66,
+    "fat_libs": 0,
+    "files_without_type": 19,
+    "impls_outside_type_file": 29,
     "tuple_args": 6
   },
   "errors": {
     "collection_aliases": 0,
     "context_first": 15,
+    "fat_libs": 1,
+    "files_without_type": 5,
+    "impls_outside_type_file": 0,
     "tuple_args": 0
   },
   "firstrun": {
     "collection_aliases": 0,
     "context_first": 7,
+    "fat_libs": 0,
+    "files_without_type": 2,
+    "impls_outside_type_file": 0,
     "tuple_args": 0
   },
   "fix": {
     "collection_aliases": 0,
     "context_first": 62,
+    "fat_libs": 1,
+    "files_without_type": 9,
+    "impls_outside_type_file": 0,
     "tuple_args": 10
   },
   "guard": {
     "collection_aliases": 0,
     "context_first": 0,
+    "fat_libs": 1,
+    "files_without_type": 11,
+    "impls_outside_type_file": 0,
     "tuple_args": 4
   },
   "health": {
     "collection_aliases": 0,
     "context_first": 20,
+    "fat_libs": 0,
+    "files_without_type": 5,
+    "impls_outside_type_file": 0,
     "tuple_args": 0
   },
   "install": {
     "collection_aliases": 0,
     "context_first": 35,
+    "fat_libs": 1,
+    "files_without_type": 3,
+    "impls_outside_type_file": 0,
     "tuple_args": 0
   },
   "jira": {
     "collection_aliases": 0,
     "context_first": 12,
+    "fat_libs": 1,
+    "files_without_type": 15,
+    "impls_outside_type_file": 0,
+    "tuple_args": 0
+  },
+  "libfile": {
+    "collection_aliases": 0,
+    "context_first": 0,
+    "fat_libs": 1,
+    "files_without_type": 2,
+    "impls_outside_type_file": 0,
     "tuple_args": 0
   },
   "loop": {
     "collection_aliases": 0,
     "context_first": 14,
+    "fat_libs": 0,
+    "files_without_type": 4,
+    "impls_outside_type_file": 0,
     "tuple_args": 1
   },
   "merge": {
     "collection_aliases": 0,
     "context_first": 31,
+    "fat_libs": 1,
+    "files_without_type": 4,
+    "impls_outside_type_file": 0,
     "tuple_args": 2
   },
   "newticket": {
     "collection_aliases": 0,
     "context_first": 34,
+    "fat_libs": 0,
+    "files_without_type": 6,
+    "impls_outside_type_file": 0,
     "tuple_args": 3
   },
   "pages": {
     "collection_aliases": 0,
     "context_first": 2,
+    "fat_libs": 0,
+    "files_without_type": 15,
+    "impls_outside_type_file": 7,
     "tuple_args": 1
   },
   "pr": {
     "collection_aliases": 0,
     "context_first": 51,
+    "fat_libs": 1,
+    "files_without_type": 21,
+    "impls_outside_type_file": 2,
     "tuple_args": 6
   },
   "prw": {
     "collection_aliases": 0,
     "context_first": 3,
+    "fat_libs": 0,
+    "files_without_type": 19,
+    "impls_outside_type_file": 0,
     "tuple_args": 4
   },
   "push": {
     "collection_aliases": 1,
     "context_first": 47,
+    "fat_libs": 1,
+    "files_without_type": 5,
+    "impls_outside_type_file": 0,
     "tuple_args": 5
   },
   "reads": {
     "collection_aliases": 0,
     "context_first": 13,
+    "fat_libs": 0,
+    "files_without_type": 4,
+    "impls_outside_type_file": 0,
     "tuple_args": 1
   },
   "rebase": {
     "collection_aliases": 0,
     "context_first": 48,
+    "fat_libs": 1,
+    "files_without_type": 5,
+    "impls_outside_type_file": 0,
     "tuple_args": 15
   },
   "reviews": {
     "collection_aliases": 2,
     "context_first": 229,
+    "fat_libs": 1,
+    "files_without_type": 31,
+    "impls_outside_type_file": 0,
     "tuple_args": 29
   },
   "serve": {
     "collection_aliases": 0,
     "context_first": 1,
+    "fat_libs": 1,
+    "files_without_type": 25,
+    "impls_outside_type_file": 0,
     "tuple_args": 0
   },
   "sessions": {
     "collection_aliases": 0,
     "context_first": 76,
+    "fat_libs": 1,
+    "files_without_type": 13,
+    "impls_outside_type_file": 0,
     "tuple_args": 11
   },
   "settings": {
     "collection_aliases": 2,
     "context_first": 52,
+    "fat_libs": 0,
+    "files_without_type": 24,
+    "impls_outside_type_file": 0,
     "tuple_args": 5
   },
   "switch": {
     "collection_aliases": 0,
     "context_first": 28,
+    "fat_libs": 1,
+    "files_without_type": 2,
+    "impls_outside_type_file": 0,
+    "tuple_args": 0
+  },
+  "testkit": {
+    "collection_aliases": 0,
+    "context_first": 0,
+    "fat_libs": 1,
+    "files_without_type": 9,
+    "impls_outside_type_file": 0,
+    "tuple_args": 0
+  },
+  "ticketboard": {
+    "collection_aliases": 0,
+    "context_first": 0,
+    "fat_libs": 1,
+    "files_without_type": 2,
+    "impls_outside_type_file": 0,
     "tuple_args": 0
   },
   "tickets": {
     "collection_aliases": 3,
     "context_first": 237,
+    "fat_libs": 0,
+    "files_without_type": 47,
+    "impls_outside_type_file": 0,
     "tuple_args": 40
   },
   "updates": {
     "collection_aliases": 0,
     "context_first": 28,
+    "fat_libs": 1,
+    "files_without_type": 6,
+    "impls_outside_type_file": 0,
     "tuple_args": 5
   },
   "usage": {
     "collection_aliases": 1,
     "context_first": 22,
+    "fat_libs": 1,
+    "files_without_type": 5,
+    "impls_outside_type_file": 0,
     "tuple_args": 1
+  },
+  "writing": {
+    "collection_aliases": 0,
+    "context_first": 0,
+    "fat_libs": 1,
+    "files_without_type": 2,
+    "impls_outside_type_file": 0,
+    "tuple_args": 0
   }
 }
+

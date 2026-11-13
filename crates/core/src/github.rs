@@ -2,36 +2,35 @@
 //! for a call that did not answer, and every write answers one closed `Wrote`. A crate that wants something on GitHub
 //! asks this type; no other crate runs `gh`. Its stand-in in tests is the testkit's fake `gh` on PATH.
 #![allow(clippy::disallowed_methods)] // core owns the outside world
+use std::path::Path;
 use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::footer;
 use crate::gh::{Failed, Gh};
 use crate::settings::Repo;
 
+use account::brief;
+use reviews::says_gone;
+use threads::RESOLVE;
+
 mod account;
-mod branches;
-mod create;
-mod downloads;
 mod edit;
-mod first;
-mod hide;
-mod merge;
+mod pr;
 mod reviews;
 mod state;
 mod threads;
-mod view;
 mod wrote;
 
 pub use account::Unread;
 pub use edit::Edit;
-pub use hide::outdated;
+pub use pr::outdated;
 pub use reviews::{Facts, Inline, Standing};
 pub use state::PrState;
 pub use threads::Thread;
 pub use wrote::{Why, Wrote};
 
+pub use pr::GithubPr;
 use wrote::{classify, said};
 
 /// The limit of every call to GitHub (`PRW_GH_LIMIT_MS` shortens it for tests).
@@ -179,74 +178,372 @@ impl Github {
             )
         }))
     }
-}
 
-/// One PR on GitHub: its repo and number are held, so a method asks only for what is new.
-pub struct GithubPr<'a> {
-    github: &'a Github,
-    repo: &'a Repo,
-    number: u64,
-}
-
-impl GithubPr<'_> {
-    /// A comment on the PR's conversation with the `footer` on it: what PR Watch says in its own name.
-    pub fn note(&self, body: &str) -> Wrote {
-        self.comment(&footer::add(body, footer::SHORT))
+    /// `gh <args>` on `host`: its stdout, or the reason with how far the call got, read before the words are flattened
+    /// (a call killed at its limit got no answer).
+    fn asked(&self, host: &str, args: &[&str]) -> Result<String, Unread> {
+        self.run(host, args, "").map_err(|failed| Unread {
+            reach: failed.reach(),
+            why: brief(said(&failed)),
+        })
     }
 
-    /// One comment in the PR's conversation (`body` is posted as it is: the caller frames it, see `footer`).
-    pub fn comment(&self, body: &str) -> Wrote {
-        let path = format!("repos/{}/issues/{}/comments", self.repo.repo, self.number);
-        self.github.write(
-            self.repo,
-            &["api", &path, "--jq", ".id", "-f", &format!("body={body}")],
+    /// The account `gh` posts as on `host`.
+    pub fn login(&self, host: &str) -> Result<String, Unread> {
+        self.asked(host, &["api", "user", "--jq", ".login"])
+            .map(|out| out.trim().to_string())
+    }
+
+    /// None when `gh` can read `repo` (owner/repo) on `host`, else why not.
+    pub fn unreadable(&self, host: &str, repo: &str) -> Option<Unread> {
+        self.asked(
+            host,
+            &["api", &format!("repos/{repo}"), "--jq", "{n: .full_name}"],
         )
+        .err()
     }
 
-    /// One reply in a review thread (`thread` is its node id); the `footer` goes on at the end.
-    pub fn reply(&self, thread: &str, body: &str) -> Wrote {
-        let body = footer::add(body, footer::SHORT);
-        self.github.write(
-            self.repo,
+    /// The PRs a search finds, one line each: `<repository_url>\t<date>`, `date` being the field to give (`created_at`
+    /// or `updated_at`).
+    pub fn searched(&self, host: &str, query: &str, date: &str) -> Result<String, String> {
+        self.read_on(
+            host,
+            &[
+                "api",
+                "search/issues",
+                "--paginate",
+                "-X",
+                "GET",
+                "-f",
+                &format!("q={query}"),
+                "-f",
+                "per_page=100",
+                "--jq",
+                &format!(".items[] | [.repository_url, .{date}] | @tsv"),
+            ],
+        )
+        .map_err(brief)
+    }
+
+    /// Every repo you can see on `host`, archived ones left out, one line each: `<owner/repo>\t<true if private>`.
+    pub fn visible(&self, host: &str) -> Result<String, String> {
+        self.read_on(
+            host,
+            &[
+                "api",
+                "user/repos?per_page=100&sort=pushed&affiliation=owner,collaborator,organization_member",
+                "--paginate",
+                "--jq",
+                r#".[] | select(.archived | not) | [.full_name, (.private | tostring)] | @tsv"#,
+            ],
+        )
+        .map_err(brief)
+    }
+
+    /// Whether `gh` is signed in on `host`.
+    pub fn signed_in(&self, host: &str) -> bool {
+        self.read_on(host, &["auth", "status"]).is_ok()
+    }
+
+    /// True when `host` does not answer for lack of a network: a timeout, DNS, a refused or reset connection.
+    pub fn unreachable(&self, host: &str) -> bool {
+        self.look(host, &["api", "rate_limit"])
+            .is_err_and(|failed| failed.is_network())
+    }
+
+    /// One page of branches: GraphQL's answer for `query` with its `extra` variables after the owner and the name.
+    fn refs(&self, repo: &Repo, query: &str, extra: &[(&str, &str)]) -> Result<Value, String> {
+        let (owner, name) = repo.repo.split_once('/').unwrap_or(("", &repo.repo));
+        let mut fields = vec![
+            format!("query={query}"),
+            format!("owner={owner}"),
+            format!("name={name}"),
+        ];
+        fields.extend(extra.iter().map(|(name, value)| format!("{name}={value}")));
+        let mut args = vec!["api", "graphql"];
+        for field in &fields {
+            args.extend(["-f", field]);
+        }
+        let out = self.read(repo, &args)?;
+        let page: Value = serde_json::from_str(&out)
+            .map_err(|why| format!("GitHub's answer for {} is no JSON: {why}", repo.name))?;
+        Ok(page["data"]["repository"]["refs"].clone())
+    }
+
+    /// The names of the branches that GitHub's search finds for `key` (the first 100).
+    pub fn branches_named(&self, repo: &Repo, key: &str) -> Result<Vec<String>, String> {
+        Ok(names(&self.refs(repo, NAMED, &[("key", key)])?))
+    }
+
+    /// Every branch name of the repo, `PAGES` pages at most.
+    pub fn branches(&self, repo: &Repo) -> Result<Vec<String>, String> {
+        let mut found = Vec::new();
+        let mut after = String::new();
+        for _ in 0..PAGES {
+            let extra: Vec<(&str, &str)> = if after.is_empty() {
+                vec![]
+            } else {
+                vec![("after", &after)]
+            };
+            let refs = self.refs(repo, ALL, &extra)?;
+            found.extend(names(&refs));
+            let cursor = &refs["pageInfo"]["endCursor"];
+            if refs["pageInfo"]["hasNextPage"] != true || !cursor.is_string() {
+                break;
+            }
+            after = cursor.as_str().unwrap_or_default().into();
+        }
+        Ok(found)
+    }
+
+    /// The open PRs on `branch`: based on it or opened from it, by number.
+    pub fn open_prs_on(&self, repo: &Repo, branch: &str) -> Result<Vec<String>, String> {
+        let owner = repo.repo.split('/').next().unwrap_or_default();
+        let quoted = encode(branch, false);
+        let mut found = Vec::new();
+        for side in [format!("base={quoted}"), format!("head={owner}:{quoted}")] {
+            let path = format!("repos/{}/pulls?state=open&{side}&per_page=10", repo.repo);
+            let out = self.read(repo, &["api", &path, "--jq", ".[].number"])?;
+            found.extend(out.split_whitespace().map(String::from));
+        }
+        found.sort();
+        found.dedup();
+        Ok(found)
+    }
+
+    /// The branch deleted on GitHub; one gone already is `Already`.
+    pub fn delete_branch(&self, repo: &Repo, branch: &str) -> Wrote {
+        let path = format!(
+            "repos/{}/git/refs/heads/{}",
+            repo.repo,
+            encode(branch, true)
+        );
+        match self.write(repo, &["api", "-X", "DELETE", &path]) {
+            Wrote::Refused(why) if why.0.to_lowercase().contains(MISSING) => Wrote::Already,
+            other => other,
+        }
+    }
+
+    /// `gh pr create` for `branch` onto `base`, ready for review (never a draft): `Done` holds the PR's address.
+    pub fn create_pr(
+        &self,
+        repo: &Repo,
+        branch: &str,
+        base: &str,
+        title: &str,
+        body: &Path,
+    ) -> Wrote {
+        let wrote = self.write(
+            repo,
+            &[
+                "pr",
+                "create",
+                "--repo",
+                &repo.repo,
+                "--base",
+                base,
+                "--head",
+                branch,
+                "--title",
+                title,
+                "--body-file",
+                &body.to_string_lossy(),
+            ],
+        );
+        match wrote {
+            Wrote::Done(out) => Wrote::Done(out.lines().last().unwrap_or_default().trim().into()),
+            other => other,
+        }
+    }
+
+    /// The file `name` of release `tag` of `repo` on `host`, saved in `folder` over what is there. Err: why not.
+    pub fn download(
+        &self,
+        host: &str,
+        repo: &str,
+        tag: &str,
+        name: &str,
+        folder: &Path,
+    ) -> Result<(), String> {
+        let args: Vec<String> = [
+            "release",
+            "download",
+            tag,
+            "-R",
+            &format!("{host}/{repo}"),
+            "-p",
+            name,
+            "-D",
+            &folder.to_string_lossy(),
+            "--clobber",
+        ]
+        .map(String::from)
+        .to_vec();
+        self.read_within(host, &args, DOWNLOAD)
+            .map(drop)
+            .map_err(|failed| said(&failed))
+    }
+
+    /// `repo` cloned into `target` with no checkout (a worktree is made from it later).
+    pub fn clone_repo(&self, repo: &Repo, target: &str) -> Result<(), Failed> {
+        let args: Vec<String> = [
+            "repo",
+            "clone",
+            &repo.repo,
+            target,
+            "--",
+            "--quiet",
+            "--no-checkout",
+        ]
+        .map(String::from)
+        .into();
+        self.read_within(repo.host_or_default(), &args, CLONE)
+            .map(drop)
+    }
+
+    /// The failed jobs of an Actions run, run again.
+    pub fn rerun_failed(&self, repo: &Repo, run: &str) -> Wrote {
+        self.write(repo, &["run", "rerun", run, "-R", &repo.repo, "--failed"])
+    }
+
+    /// The comment with this REST id deleted; one gone already (404) is `Already`.
+    pub fn delete_comment(&self, repo: &Repo, id: &str) -> Wrote {
+        let path = format!("repos/{}/issues/comments/{id}", repo.repo);
+        match self.write(repo, &["api", &path, "-X", "DELETE"]) {
+            Wrote::Refused(why) if says_gone(&why.0) => Wrote::Already,
+            other => other,
+        }
+    }
+
+    /// The thread (its node id) marked resolved.
+    pub fn resolve(&self, repo: &Repo, thread: &str) -> Wrote {
+        let query = format!("query={RESOLVE}");
+        self.write(
+            repo,
             &[
                 "api",
                 "graphql",
                 "-f",
-                &format!("query={REPLY}"),
+                &query,
                 "-f",
-                &format!("thread={thread}"),
-                "-f",
-                &format!("body={body}"),
+                &format!("id={thread}"),
             ],
         )
     }
 
-    /// The commits of the PR (the first 100) as (GitHub login, author email) each: who made them. A commit GitHub
-    /// cannot tie to an account has no login.
-    pub fn commits(&self) -> Result<Vec<(String, String)>, String> {
-        let path = format!(
-            "repos/{}/pulls/{}/commits?per_page=100",
-            self.repo.repo, self.number
-        );
-        let listed: Value = serde_json::from_str(&self.github.read(self.repo, &["api", &path])?)
-            .map_err(|why| why.to_string())?;
-        let text = |commit: &Value, at: &[&str]| {
-            at.iter()
-                .fold(commit, |here, name| &here[*name])
-                .as_str()
-                .unwrap_or_default()
-                .to_string()
-        };
-        Ok(listed
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|commit| {
-                (
-                    text(commit, &["author", "login"]),
-                    text(commit, &["commit", "author", "email"]),
-                )
-            })
-            .collect())
+    /// The open PRs of a repo (the first 100): number, title, author and branch, as GitHub's list gives them.
+    pub fn open_prs(&self, repo: &Repo) -> Result<Vec<Value>, String> {
+        let out = self.read(
+            repo,
+            &[
+                "pr",
+                "list",
+                "--repo",
+                &repo.repo,
+                "--state",
+                "open",
+                "--limit",
+                "100",
+                "--json",
+                "number,title,author,headRefName",
+            ],
+        )?;
+        Ok(serde_json::from_str(&out).unwrap_or_default())
+    }
+
+    /// The URL of the open PR on `branch`, when GitHub has one.
+    pub fn open_pr_on(&self, repo: &Repo, branch: &str) -> Result<Option<String>, String> {
+        let out = self.read(
+            repo,
+            &[
+                "pr",
+                "list",
+                "--repo",
+                &repo.repo,
+                "--head",
+                branch,
+                "--state",
+                "open",
+                "--json",
+                "url",
+                "--jq",
+                ".[0].url // empty",
+            ],
+        )?;
+        Ok(Some(out.trim().to_string()).filter(|url| !url.is_empty()))
+    }
+
+    /// True when `gh search code` finds `name` in the repo's code.
+    pub fn code_holds(&self, repo: &Repo, name: &str) -> Result<bool, String> {
+        let out = self.read(
+            repo,
+            &[
+                "search", "code", name, "--repo", &repo.repo, "--json", "path", "--limit", "1",
+            ],
+        )?;
+        let found: Value = serde_json::from_str(&out).unwrap_or(Value::Null);
+        Ok(found.as_array().is_some_and(|list| !list.is_empty()))
+    }
+
+    /// The Actions runs at `head` that failed: their ids.
+    pub fn failed_runs(&self, repo: &Repo, head: &str) -> Result<Vec<String>, String> {
+        let out = self.read(
+            repo,
+            &[
+                "run",
+                "list",
+                "-R",
+                &repo.repo,
+                "--commit",
+                head,
+                "--status",
+                "failure",
+                "--json",
+                "databaseId",
+                "--jq",
+                ".[].databaseId",
+            ],
+        )?;
+        Ok(out.split_whitespace().map(String::from).collect())
     }
 }
+
+// The branches of a repo on origin, as GitHub's GraphQL lists them.
+const NAMED: &str = "query($owner: String!, $name: String!, $key: String!) { repository(owner: $owner, name: $name) \
+    { refs(refPrefix: \"refs/heads/\", query: $key, first: 100) { nodes { name } } } }";
+const ALL: &str = "query($owner: String!, $name: String!, $after: String) { repository(owner: $owner, name: $name) \
+    { refs(refPrefix: \"refs/heads/\", first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { name } } } }";
+/// Pages per repo at most: 2000 branches.
+const PAGES: usize = 20;
+
+/// What GitHub answers when the branch to delete is not there.
+const MISSING: &str = "reference does not exist";
+
+/// Percent-encoded for a URL's query (or, with `slashes`, a path that keeps its `/`).
+fn encode(text: &str, slashes: bool) -> String {
+    text.bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                char::from(byte).to_string()
+            }
+            b'/' if slashes => "/".into(),
+            other => format!("%{other:02X}"),
+        })
+        .collect()
+}
+
+fn names(refs: &Value) -> Vec<String> {
+    refs["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|node| node["name"].as_str().map(String::from))
+        .collect()
+}
+
+// The files GitHub hands out: a release's archive, and a repo's clone.
+/// The limit of a download: an archive is far bigger than any answer.
+const DOWNLOAD: Duration = Duration::from_secs(900);
+
+/// The limit of a clone.
+const CLONE: Duration = Duration::from_secs(600);

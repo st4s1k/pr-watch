@@ -9,7 +9,7 @@ use prw_core::table::Registry;
 use prw_core::{claimed, clock, door, store};
 use serde_json::Value;
 
-use crate::Problem;
+use crate::problem::Problem;
 
 /// Seconds a state, a picture or a read may be young or old.
 const FRESH: i64 = 10 * 60;

@@ -40,16 +40,6 @@ const ENTERS: [&str; 4] = [".enter(", ".fall_behind(", ".fix_again(", ".start_re
 const KEPT: &[(&str, &str, &str)] = &[
     (
         "pr",
-        "fixes_staged_push",
-        "Fixing to Pushing is the session's word only; the done of a fix goes by `next()` to Staged, and no advance is sent as a session",
-    ),
-    (
-        "pr",
-        "solved",
-        "Conflicts with main to In review is the session's word only; the done of a conflict session goes by `next()`, sent as the app",
-    ),
-    (
-        "pr",
         "new_head",
         "three picks (from Behind main, Check failing, Pushing) lose the lookup to the row before them in the same from and to (`rebased`, `fixed`, `pushed`)",
     ),

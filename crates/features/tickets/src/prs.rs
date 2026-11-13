@@ -4,12 +4,17 @@ use std::collections::HashMap;
 
 use prw_core::github::Github;
 use prw_core::prkey::PrKey;
+use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::table::Who;
 use prw_core::{door, keep};
-use prw_pr::engine::PR;
+use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
 use prw_pr::pictures::MERGED_NOTE;
+use prw_pr::pr::Pr as PrState;
+use prw_pr::request::PullRequest;
+use prw_sessions::record;
 
 /// One PR of a ticket.
 #[derive(Clone, Debug)]
@@ -44,6 +49,35 @@ impl Pr {
                 !(file.ends_with(".md") || file.starts_with("docs/") || file.ends_with(".txt"))
             })
         })
+    }
+
+    /// A claim took this PR's ticket: a card in Fixing moves to Your call, naming `why`, and its fix session ends. A
+    /// card whose fix session is gone would stay in Fixing with no owner.
+    pub(crate) fn leave_fixing(&self, ctx: &mut Ctx, why: &str) {
+        let named = self.key();
+        let Ok(Some(card)) = PullRequest::read(ctx, &named) else {
+            return;
+        };
+        if !card.is_fixing() {
+            return;
+        }
+        let _ = card.enter(ctx, PrState::YourCall, Who::App, why);
+        for session in record::live(ctx.conn).unwrap_or_default() {
+            if session.pr == named && session.kind == Kind::Fix {
+                let _ = prw_sessions::end::close(ctx.conn, ctx.state_dir, &session);
+            }
+        }
+    }
+
+    /// The claim `why` on this PR's ticket is given back: a card it took out of Fixing goes back, where its fix
+    /// session starts again.
+    pub(crate) fn back_to_fixing(&self, ctx: &mut Ctx, why: &str) {
+        let Ok(Some(card)) = PullRequest::read(ctx, &self.key()) else {
+            return;
+        };
+        if card.is_your_call() && card.kept().why == why {
+            let _ = card.fix_again(ctx, Who::App, "you gave the ticket back");
+        }
     }
 }
 

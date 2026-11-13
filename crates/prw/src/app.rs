@@ -2,22 +2,31 @@
 //! through its `register`, and its verbs are what `prw` does: `run` does one call, `check` looks at GitHub once and
 //! `serve` runs the page's server. A feature crate never names it: the loop of `prw serve` knows it as the one that
 //! checks.
-mod act;
 mod acts;
-mod check;
-mod serve;
 
 use std::sync::Arc;
 
 use prw_core::action::Action;
+use prw_core::check::{Place, Round};
+use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::store::{Connection, Store};
 use prw_core::table::Registry;
-use prw_core::wire::{refused, usage, Args, Failure, Reply};
-use prw_pr::engine::Ctx;
+use prw_core::wire::{self, refused, usage, Args, Failure, Reply};
+use prw_core::{keep, log};
+use prw_pr::check::{Check, Progress, Report, Said};
+use prw_pr::engine::{Answer, Ctx};
+use prw_pr::pictures;
+use prw_pr::read::Repos;
+use prw_push::checkout::Press;
+use prw_tickets::ticket::Ticket;
 
-use crate::{help, settingswords};
+use crate::{
+    cards, chatwords, errorwords, fixwords, flowwords, follow, help, installwords, mergewords,
+    passwords, pushwords, rebasewords, reviewwords, sessions, settingswords, state, tickets,
+    ticketwords, updatewords, watchwords, words,
+};
 
 pub struct App {
     state_dir: StateDir,
@@ -96,6 +105,209 @@ impl App {
             (None, _) => Err(usage(help::unknown(&words))),
         }
     }
+
+    fn act(self, args: &Args, command: &[String], action: Action) -> Reply {
+        let state_dir = &self.state_dir;
+        match action {
+            Action::Version => Ok(words::version(args)),
+            Action::Db => words::db(&self, args),
+            Action::Paths => Ok(words::paths(state_dir, args)),
+            Action::Tables => Ok(words::tables(&self, args)),
+            Action::State(said) => state::run(&self, args, said),
+            Action::Flow(said) => flowwords::run(&self, args, said),
+            Action::Check => self.check_once(args),
+            Action::LogsRotate => words::rotate(state_dir),
+            Action::LogsOpen(name) => follow::open_log(state_dir, name),
+            Action::EventsFollow => follow::events(&self),
+            Action::Report { text, number } => errorwords::report(&self, args, text, number),
+            Action::Errors => errorwords::errors(&self, args),
+            Action::ErrorsAck(ids) => errorwords::acknowledge(&self, args, ids),
+            Action::Health => errorwords::health(&self, args),
+            Action::Daily => state_dir.run_daily(self.registry()),
+            Action::Serve => self.serve(args),
+            Action::Quit => prw_serve::Serve::of(state_dir).quit(),
+            Action::Press(button) => prw_serve::Serve::of(state_dir).press(button, args.json()),
+            Action::Cards => cards::run(&self, args),
+            Action::Host(id) => sessions::host(state_dir, args, id, command),
+            Action::Attach(id) => sessions::attach(state_dir, id),
+            Action::Send { id, text } => sessions::send(state_dir, id, &text.join(" ")),
+            Action::Screen(id) => sessions::screen(state_dir, args, id),
+            Action::Sessions => sessions::list(&self, args),
+            Action::ChatSessions(said) => chatwords::sessions(&self, said),
+            Action::SessionsStart(kind) => sessions::start_job(state_dir, args, kind),
+            Action::SessionsRestart { id, text } => sessions::restart(&self, id, &text.join(" ")),
+            Action::SessionsTell { pr, text } => sessions::tell(&self, pr, &text.join(" ")),
+            Action::Chat(said) => chatwords::chat(&self, args, said),
+            Action::TicketDraft(said) => chatwords::ticket_draft(&self, said),
+            Action::ReadRefs(said) => settingswords::read_refs(state_dir, args, said),
+            Action::Read(said) => chatwords::read(&self, said),
+            Action::Event { id, word } => sessions::event(state_dir, id, word),
+            Action::SessionStart => sessions::session_start(&self, args),
+            Action::GuardWords(kind) => prw_guard::kind_words(args, kind),
+            Action::MacWaits => prw_guard::mac_waits(state_dir, args),
+            Action::Checkout(pr) => pushwords::checkout(&self, pr),
+            Action::CheckoutKeep(pr) => pushwords::checkout_press(&self, pr, Press::Keep),
+            Action::CheckoutThrow(pr) => pushwords::checkout_press(&self, pr, Press::Throw),
+            Action::FixesStaged(pr) => pushwords::fixes_staged(&self, args, pr),
+            Action::Reply { pr, id, text } => {
+                pushwords::reply(&self, args, (pr, id), &text.join(" "))
+            }
+            Action::ReplyDrop { pr, id, text } => pushwords::reply_drop(&self, (pr, id), text),
+            Action::PrEdit(pr) => pushwords::pr_edit(&self, args, pr),
+            Action::Switch { key, name, value } => pushwords::switch(&self, key, name, value),
+            Action::Conflict(said) => rebasewords::run(&self, args, said),
+            Action::Fix(said) => fixwords::run(&self, args, said),
+            Action::ReviewQueue(said) => reviewwords::run(&self, said),
+            Action::Review(said) => passwords::run(&self, args, said),
+            Action::Merge(said) => mergewords::run(&self, args, said),
+            Action::Jira(said) => prw_jira::run(state_dir, args, said),
+            Action::Ticketboard(said) => prw_ticketboard::run(state_dir, said),
+            Action::Tickets => tickets::run(&self, args),
+            Action::Ticket(said) => ticketwords::run(&self, args, said),
+            Action::NotifyTest => settingswords::notify_test(),
+            Action::AutoReviewHours(said) => settingswords::hours(state_dir, said),
+            Action::Switches { repo, number } => {
+                settingswords::pr_switches(state_dir, args, repo, number)
+            }
+            Action::Config(key) => settingswords::config(state_dir, key),
+            Action::Rules => settingswords::rules(args),
+            Action::InstallOldFiles => installwords::old_files(state_dir, args),
+            Action::InstallSwitch => installwords::switch(&self, args),
+            Action::Install => installwords::install(state_dir, args),
+            Action::Uninstall => installwords::uninstall(state_dir, args),
+            Action::Setup => installwords::setup(state_dir),
+            Action::Watch(said) => watchwords::run(&self, said),
+            Action::Update(said) => updatewords::run(state_dir, args, said),
+            Action::WritingCheck(paths) => prw_writing::run(paths),
+        }
+    }
+
+    fn serve(self, args: &Args) -> Reply {
+        prw_switch::on_start(&self.state_dir, &self.registry);
+        let app = Arc::new(self);
+        let kept = app.state_dir.clone();
+        prw_serve::run(
+            &app.state_dir,
+            args,
+            app.registry.clone(),
+            app.clone(),
+            Box::new(move || prw_switch::on_listen(&kept)),
+        )
+    }
+
+    /// `prw check --once [--json]`: the check, told as text or as JSON.
+    fn check_once(&self, args: &Args) -> Reply {
+        if !args.has("--once") {
+            return Err(usage("usage: prw check --once [--json]"));
+        }
+        let report = self.check(&mut |_| {})?;
+        Ok(if args.json() {
+            wire::json(report.json())
+        } else {
+            report.text()
+        })
+    }
+
+    /// The read. The old rows fold first, then `repos` are read on GitHub.
+    fn read(&self, ctx: &mut Ctx, repos: &[Repo]) -> Result<Repos, Failure> {
+        ctx.fold_old_rows(repos)?;
+        // beside the old-rows fold: the park a refused claim left on a ticket's step
+        Ticket::unpark_claimed(ctx.conn)?;
+        Repos::read(ctx, &self.state_dir, repos)
+    }
+
+    /// The cards. The pictures are made ready, then the names and each PR's picture are written, and the reviews mark
+    /// each repo read for the first time. It gives the count of names kept and each PR's answer.
+    fn cards(
+        &self,
+        ctx: &mut Ctx,
+        repos: &[Repo],
+        read: &mut Repos,
+    ) -> Result<(usize, Vec<Answer>), Failure> {
+        read.finish(ctx, repos);
+        let names = keep::put_names(ctx.conn, &read.names, ctx.now)?;
+        let answers = pictures::apply(ctx, &read.found)?;
+        let read_well = |repo: &Repo| !read.failed.iter().any(|(name, _)| *name == repo.name);
+        let looked: Vec<(String, bool)> = repos
+            .iter()
+            .map(|repo| (repo.name.clone(), read_well(repo)))
+            .collect();
+        prw_reviews::firstlook::mark(ctx, &self.state_dir, &looked, &read.seen, &read.found)?;
+        Ok((names, answers))
+    }
+}
+
+// `App::act`: the word dispatch. Each arm is one call on the file that owns the action's words.
+
+// `App::serve`: `prw serve`, the page's server, with the switch's steps before it starts and once it listens. The
+// server's check loop gets the app as the one that checks.
+
+// `App::check`: one check of GitHub, for `prw check --once [--json]` and for the loop of `prw serve`. It goes through
+// the read, the cards and the act, then the Jira read and the sweeps. The app asks each owner itself for what hands
+// back a value: the tickets for the Jira step, the reviews for the first look and the passes in line.
+impl Check for App {
+    /// One check, now, on the app's own database.
+    fn check(&self, progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
+        let mut conn = self.open()?;
+        let settings = self.state_dir.settings();
+        let repos = settings.watched();
+        let mut ctx = Ctx::new(&mut conn, &self.registry, &self.state_dir, &settings);
+        let mut read = self.read(&mut ctx, &repos)?;
+        progress(Progress::Read { repos: &read.timed });
+        let (names, answers) = self.cards(&mut ctx, &repos, &mut read)?;
+        progress(Progress::Cards {
+            cards: read.found.len(),
+        });
+        let mut round = ctx.round(&repos, &read.failed, &mut read.found);
+        let lines = acted(&mut round, &answers);
+        progress(Progress::Act { lines });
+        let jira = prw_tickets::check(round.state_dir, round.registry, round.conn, round.now);
+        round.run(Place::After);
+        let report = read.report(repos.len(), names, answers, jira);
+        log::action(report.summary().trim_end());
+        Ok(report)
+    }
+
+    /// The review passes the drop cut off are paused. A database that does not open is left for the next check.
+    fn offline(&self) {
+        if let Ok(mut conn) = self.open() {
+            let mut ctx = self.ctx(&mut conn);
+            prw_reviews::act::offline(&mut ctx, &self.state_dir);
+        }
+    }
+}
+
+/// The act, and what it did as lines. The steps on the written cards run first. Then the story line, so a message told
+/// in this check carries the PRs' state as it is now. Then the switches act, each on its own so its log is its own.
+/// Their lines are shown as rebase, reviews, merge, push. Last comes one line for each PR whose card moved, parked or
+/// started a job.
+fn acted(round: &mut Round, answers: &[Answer]) -> Vec<Said> {
+    round.run(Place::Cards);
+    round.run(Place::Before);
+    let push = said(round, Place::Push);
+    let rebase = said(round, Place::Rebase);
+    round.run(Place::Fix);
+    let reviews = said(round, Place::Reviews);
+    let merge = said(round, Place::Merge);
+    let queued = prw_reviews::act::queued(&Ctx::of(round));
+    let mut lines = acts::lines(&[rebase, reviews, merge, push], queued);
+    lines.extend(
+        answers
+            .iter()
+            .filter(|answer| answer.moved || answer.parked || answer.start.is_some())
+            .map(|answer| {
+                (
+                    format!("{}: {}", PrKey::shown_of(&answer.key), answer.state),
+                    answer.parked,
+                )
+            }),
+    );
+    lines
+}
+
+/// The lines the steps of `place` wrote in the actions log.
+fn said(round: &mut Round, place: Place) -> Vec<String> {
+    log::captured(|| round.run(place)).1
 }
 
 #[cfg(test)]

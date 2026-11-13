@@ -1,11 +1,13 @@
 //! A story and its subtasks: what one session says across them. One session works them one after another and asks
 //! under the key of the ticket it is on, so the story's row and card show the questions open among all of them, each
-//! under its key, and the line of where the subtasks' PRs stand (prstand.rs).
+//! under its key, and the line of where the subtasks' PRs stand (`pr_line`).
 use std::collections::HashMap;
 
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
+use crate::prs::Pr;
+use crate::stage;
 use crate::ticket::Ticket;
 use crate::words;
 
@@ -61,7 +63,7 @@ impl<'a> Family<'a> {
     }
 
     /// The story's stage line: its own kept step `base` with the open questions of its family added (`asks` the first,
-    /// `told` all, each with its key), and `stand` (where the subtasks' PRs are, prstand.rs) in the words' place while
+    /// `told` all, each with its key), and `stand` (where the subtasks' PRs are, `pr_line`) in the words' place while
     /// the story's own step is none or at its PR. A story whose family says nothing keeps `base` as it is.
     pub fn stage(
         &self,
@@ -93,6 +95,37 @@ impl<'a> Family<'a> {
             line["text"] = json!(text);
         }
         Some(line)
+    }
+
+    /// The story's PR line from its subtasks' PRs, none while they have none: "PRs open · 2 of 5 merged · #109 in review", or
+    /// "3 PRs merged" once none is open. A story has no PR of its own. The word after the counts is the first open PR's
+    /// state.
+    pub fn pr_line(&self, conn: &Connection, prs: &HashMap<String, Vec<Pr>>) -> Option<String> {
+        let all: Vec<&Pr> = self
+            .subtasks()
+            .iter()
+            .filter_map(|key| prs.get(key))
+            .flatten()
+            .collect();
+        let merged = all.iter().filter(|pr| pr.merged).count();
+        let open: Vec<&&Pr> = all.iter().filter(|pr| pr.open()).collect();
+        let Some(first) = open.first() else {
+            return match merged {
+                0 => None,
+                1 => Some("1 PR merged".into()),
+                many => Some(format!("{many} PRs merged")),
+            };
+        };
+        let word = stage::pr_word(conn, first);
+        let waits = if word.is_empty() {
+            format!("#{}", first.number)
+        } else {
+            format!("#{} {word}", first.number)
+        };
+        Some(format!(
+            "PRs open · {merged} of {} merged · {waits}",
+            merged + open.len()
+        ))
     }
 
     /// True when the ticket or one of its subtasks has a step kept: its row has the Steps link.

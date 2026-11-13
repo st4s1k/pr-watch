@@ -196,7 +196,7 @@ fn a_ticket_step_jira_contradicts_is_a_truth_problem() {
             "merged",
         ],
     );
-    // a session of PR Watch's is on it: with none the check ends the step as Over (tickets/late.rs)
+    // a session of PR Watch's is on it: with none the check ends the step as Over (`finish_late` in tickets/ticket.rs)
     let folder = w.folder("plan").display().to_string();
     w.start("p", "plan", &["--ticket", "API-2", "--folder", &folder]);
     check(&w, "2026-11-02T09:20:00Z");

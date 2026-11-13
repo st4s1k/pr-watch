@@ -1,5 +1,5 @@
 //! Where a ticket works: the repo picked for it and the checkout made, kept under its key. The plan session starts
-//! there (ticketwork.rs holds the clicks that start, stop and resume it), and Build it puts the folder on the plan's base.
+//! there (`ticket.rs` holds the clicks that start, stop and resume it), and Build it puts the folder on the plan's base.
 use std::path::Path;
 
 use prw_core::git::{said, Git};
@@ -12,7 +12,7 @@ use prw_sessions::launch;
 use prw_sessions::options::Job;
 use serde_json::{json, Value};
 
-use crate::{finish, pick, pickcode, prs, read, startfiles};
+use crate::{pick, pickcode, prs, read, startfiles, ticket};
 
 const NOTE: &str = "ticket-work";
 
@@ -127,7 +127,7 @@ impl Work {
                 "{key} is already at Planning: skip `prw step {key} read` (it is refused), start at the survey.\n"
             ));
         }
-        if finish::finishes(state_dir) {
+        if ticket::finishes(state_dir) {
             text.push_str("Finish in Jira: on.\n");
         }
         if !rules.is_empty() {

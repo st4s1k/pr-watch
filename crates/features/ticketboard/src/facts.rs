@@ -4,6 +4,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+use crate::ci::check_of;
+use crate::says::pr_says;
+
 /// A name in a folder, and whether it is a folder.
 pub struct Entry {
     pub name: String,
@@ -161,4 +164,43 @@ pub trait Facts: Sync {
     fn mtime(&self, path: &Path) -> Option<i64>;
     /// Milliseconds since 1970 now.
     fn now_ms(&self) -> i64;
+}
+
+impl Review {
+    /// GraphQL's pullRequest as plain facts: the head the checks ran on, the checks, the review decision, approvals,
+    /// change requests, unresolved threads, and of those the comments to answer (unresolved, last word not the
+    /// author's). No pull request in the answer: the default review.
+    pub fn of(raw: &Value) -> Review {
+        let p = &raw["data"]["repository"]["pullRequest"];
+        if p.as_object().is_none_or(|o| o.is_empty()) {
+            return Review::default();
+        }
+        let me = p["author"]["login"].as_str().unwrap_or_default();
+        let commit = nodes(&p["commits"])
+            .last()
+            .map_or(Value::Null, |c| c["commit"].clone());
+        let contexts = &commit["statusCheckRollup"]["contexts"];
+        let reviews = nodes(&p["latestOpinionatedReviews"]);
+        let threads: Vec<&Value> = nodes(&p["reviewThreads"])
+            .into_iter()
+            .filter(|t| t["isResolved"].as_bool() != Some(true))
+            .collect();
+        let last = |t: &Value| -> String {
+            nodes(&t["comments"])
+                .last()
+                .map_or(String::new(), |c| text(&c["author"], "login"))
+        };
+        let state = |wanted: &str| reviews.iter().filter(|r| r["state"] == wanted).count();
+        let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+        Review {
+            head: text(&commit, "oid"),
+            checks: nodes(contexts).into_iter().map(check_of).collect(),
+            decision: text(p, "reviewDecision"),
+            approvals: count(state("APPROVED")),
+            changes: count(state("CHANGES_REQUESTED")),
+            threads: count(threads.len()),
+            comments: count(threads.iter().filter(|t| last(t) != me).count()),
+            said: pr_says(p),
+        }
+    }
 }

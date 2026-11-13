@@ -2,8 +2,6 @@
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::GithubPr;
-
 /// A PR's state as GitHub says it now. `Unknown` is any answer that is not one of the three, or none.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PrState {
@@ -43,14 +41,6 @@ impl PrState {
             Word::Closed => PrState::Closed,
             Word::Other => PrState::Unknown,
         }
-    }
-}
-
-impl GithubPr<'_> {
-    /// The PR's state; `Unknown` when GitHub does not answer.
-    pub fn state(&self) -> PrState {
-        self.view("state,mergeCommit")
-            .map_or(PrState::Unknown, |pr| PrState::parse(&pr))
     }
 }
 

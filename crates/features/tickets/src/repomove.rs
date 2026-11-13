@@ -23,7 +23,7 @@ fn restart(state_dir: &StateDir, id: &str, text: &str, how: &Restart) -> Result<
             let session =
                 record::get(&conn, id)?.ok_or_else(|| format!("no session {id} is kept"))?;
             end::close(&mut conn, state_dir, &session)?;
-            launch::resume_with(state_dir, id, text)
+            launch::resume_with(state_dir, id, text).map_err(String::from)
         }
         Restart::Detached => {
             let mut command =

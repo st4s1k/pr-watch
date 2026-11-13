@@ -161,7 +161,7 @@ impl Work {
             input: &input,
             short: false,
         };
-        launch::start(state_dir, &job).and_then(|got| started(got, key))
+        started(launch::start(state_dir, &job)?, key)
     }
 
     /// Build it puts the ticket's folder on the plan's base (`Base: API-5443`): the session's tests need the base

@@ -63,7 +63,7 @@ pub fn start(
                 &format!("Its session did not start: {why}"),
                 now,
             );
-            Err(why)
+            Err(why.into())
         }
     }
 }

@@ -4,6 +4,7 @@
 //! caller then sends its PR or ticket to Your call). "No session starts another or hands it work"
 //! (dev/specs/state-machine.md): the judge asks, the app moves.
 
+use crate::Error;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -64,7 +65,7 @@ impl Judge<'_> {
 
     /// Starts the judge for `session`, which shows `sign`. Ok(false): the session had its 3 looks in 12 hours, none
     /// starts (one line in actions.log).
-    pub fn wake(&mut self, session: &Record, sign: Sign, now: i64) -> Result<bool, String> {
+    pub fn wake(&mut self, session: &Record, sign: Sign, now: i64) -> Result<bool, Error> {
         let mut kept = self.looks(&session.id, now);
         if kept.len() >= LIMIT {
             log::action(&format!(
@@ -108,21 +109,21 @@ impl Judge<'_> {
         Entry::of_session(self.conn, session, silent, now, note).keep(self.conn, &session.id);
     }
 
-    fn live(&self, id: &str) -> Result<Record, String> {
+    fn live(&self, id: &str) -> Result<Record, Error> {
         record::get(self.conn, id)?
             .filter(|session| session.state != "ended")
-            .ok_or_else(|| format!("{id} is not a live session"))
+            .ok_or_else(|| Error::NotLive(id.into()))
     }
 
     /// `note`: leave the session as it is, and say why.
-    pub fn note(&mut self, id: &str, why: &str, now: i64) -> Result<(), String> {
+    pub fn note(&mut self, id: &str, why: &str, now: i64) -> Result<(), Error> {
         let session = self.live(id)?;
         self.moved(&session, &format!("left alone: {why}"), now);
         Ok(())
     }
 
     /// `tell`: one message to the session.
-    pub fn tell(&mut self, id: &str, text: &str, now: i64) -> Result<(), String> {
+    pub fn tell(&mut self, id: &str, text: &str, now: i64) -> Result<(), Error> {
         let session = self.live(id)?;
         tell::send(self.state_dir, &session, text)?;
         self.moved(&session, &format!("told: {text}"), now);
@@ -131,7 +132,7 @@ impl Judge<'_> {
 
     /// `resume`: close the session and start it again in its conversation, once (the restart rule of `event`: the
     /// second time is Your call).
-    pub fn resume(&mut self, id: &str, now: i64) -> Result<Resumed, String> {
+    pub fn resume(&mut self, id: &str, now: i64) -> Result<Resumed, Error> {
         let session = self.live(id)?;
         if session.restarted {
             self.moved(&session, "stuck again after a restart: Your call", now);
@@ -151,7 +152,7 @@ impl Judge<'_> {
     }
 
     /// `close`: end the session. Its PR or ticket goes to Your call at the caller.
-    pub fn close(&mut self, id: &str, why: &str, now: i64) -> Result<Record, String> {
+    pub fn close(&mut self, id: &str, why: &str, now: i64) -> Result<Record, Error> {
         let session = self.live(id)?;
         self.moved(&session, &format!("closed: {why}"), now);
         end::close(self.conn, self.state_dir, &session)?;
@@ -159,9 +160,8 @@ impl Judge<'_> {
     }
 
     /// What `prw watch log <session>` prints: the watch log, then the last calls.
-    pub fn log_text(&self, id: &str) -> Result<String, String> {
-        let session =
-            record::get(self.conn, id)?.ok_or_else(|| format!("no session {id} is kept"))?;
+    pub fn log_text(&self, id: &str) -> Result<String, Error> {
+        let session = record::get(self.conn, id)?.ok_or_else(|| Error::NoSession(id.into()))?;
         let mut text = format!(
             "{id} · {} · {} · since {}\n\nWatch log:\n",
             session.kind,

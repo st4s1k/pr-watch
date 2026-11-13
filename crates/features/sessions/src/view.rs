@@ -1,5 +1,6 @@
 //! The sessions as people and the page read them: the live hosts with what their records say, and the Sessions sheet
 //! (every session prw started, live or ended, and any host no record knows).
+use crate::Error;
 use prw_core::clock;
 use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
@@ -43,7 +44,7 @@ fn merge(host: &mut Value, record: &Record) {
 }
 
 /// The live hosts, each with the state and the live line of its record.
-pub fn live(state_dir: &StateDir, conn: &Connection) -> Result<Vec<Value>, String> {
+pub fn live(state_dir: &StateDir, conn: &Connection) -> Result<Vec<Value>, Error> {
     let records = record::live(conn)?;
     let mut hosts = Client::new(state_dir).list();
     for host in &mut hosts {
@@ -55,7 +56,7 @@ pub fn live(state_dir: &StateDir, conn: &Connection) -> Result<Vec<Value>, Strin
 }
 
 /// The Sessions button's count: `{"live": the sessions prw holds now, "rogue": the hosts no record knows}`.
-pub fn badge(state_dir: &StateDir, conn: &Connection) -> Result<Value, String> {
+pub fn badge(state_dir: &StateDir, conn: &Connection) -> Result<Value, Error> {
     let sheet = sheet(state_dir, conn)?;
     let rogue = sheet.iter().filter(|one| one["rogue"] == true).count();
     let live = sheet
@@ -66,7 +67,7 @@ pub fn badge(state_dir: &StateDir, conn: &Connection) -> Result<Value, String> {
 }
 
 /// Every session prw started, newest first, and the hosts no live record knows (rogue: nothing owns them).
-pub fn sheet(state_dir: &StateDir, conn: &Connection) -> Result<Vec<Value>, String> {
+pub fn sheet(state_dir: &StateDir, conn: &Connection) -> Result<Vec<Value>, Error> {
     let hosts = Client::new(state_dir).list();
     let records = record::all(conn)?;
     let mut sheet: Vec<Value> = records

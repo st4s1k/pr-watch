@@ -1,6 +1,7 @@
 //! Which session hears about a PR, and telling it. A session hears each piece of work once.
 
 use crate::record::{self, Record};
+use crate::Error;
 use prw_core::keep;
 use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
@@ -57,11 +58,13 @@ pub fn stopped(conn: &Connection, key: &str, session: &str) -> bool {
 }
 
 /// Send `text` to the session.
-pub fn send(state_dir: &StateDir, session: &Record, text: &str) -> Result<(), String> {
-    Client::new(state_dir).send(
-        &session.host,
-        &crate::story::added(state_dir, session, text),
-    )
+pub fn send(state_dir: &StateDir, session: &Record, text: &str) -> Result<(), Error> {
+    Client::new(state_dir)
+        .send(
+            &session.host,
+            &crate::story::added(state_dir, session, text),
+        )
+        .map_err(Error::Core)
 }
 
 /// Tell the session `text` about `heard` (the ids of the work in it) unless it heard just that already. Ok(true): sent.
@@ -73,12 +76,12 @@ pub fn once(
     key: &str,
     heard: &str,
     text: &str,
-) -> Result<bool, String> {
+) -> Result<bool, Error> {
     if stopped(conn, key, &session.id) {
         return Ok(false);
     }
     let note = format!("{}/{key}", session.id);
-    let Some(before) = keep::note_claim(conn, TOLD, &note, heard).map_err(|why| why.line)? else {
+    let Some(before) = keep::note_claim(conn, TOLD, &note, heard)? else {
         return Ok(false);
     };
     if let Err(why) = send(state_dir, session, text) {
@@ -86,8 +89,8 @@ pub fn once(
             Some(ids) => keep::note_put(conn, TOLD, &note, &ids),
             None => keep::note_del(conn, TOLD, &note),
         };
-        return Err(undone.map_or_else(|failure| failure.line, |()| why));
+        return Err(undone.map_or_else(Error::from, |()| why));
     }
-    self::heard(conn, (&session.id, key), heard, now).map_err(|why| why.line)?;
+    self::heard(conn, (&session.id, key), heard, now)?;
     Ok(true)
 }

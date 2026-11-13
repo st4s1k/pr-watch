@@ -3,6 +3,7 @@
 //! waiting for Build it counts nothing. A plan, build, check or conflict session logs on its own ticket; a fix session
 //! splits its time over the tickets of the PRs it pushed, else logs on its own. What was logged is kept, one note per
 //! session and ticket, so time is posted once.
+use crate::Error;
 use serde_json::{json, Value};
 
 use prw_core::jira::{Fail, Jira, Worklog, Wrote};
@@ -171,7 +172,7 @@ fn keep_mark(
     key: &str,
     share: i64,
     last: i64,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     let before = keep::note_get(conn, NOTE, &note_key(session, key))
         .ok()
         .flatten()
@@ -179,7 +180,7 @@ fn keep_mark(
         .and_then(|note| note["seconds"].as_i64())
         .unwrap_or(0);
     let note = json!({"seconds": before + share, "upto": last}).to_string();
-    keep::note_put(conn, NOTE, &note_key(session, key), &note).map_err(|why| why.line)
+    keep::note_put(conn, NOTE, &note_key(session, key), &note).map_err(Error::from)
 }
 
 /// Logs the time the session worked since its last mark, with `jira`, on its tickets (or on `only`, one of them, as

@@ -2,6 +2,7 @@
 //! session's latest event and its state are kept in pr-watch.db; prw serve sees the db change and takes it at once.
 //! Nothing here guesses from the session's screen.
 
+use crate::Error;
 use prw_core::statedir::StateDir;
 use prw_core::{clock, store};
 use serde_json::Value;
@@ -43,19 +44,17 @@ fn tool_line(hook: &Value) -> String {
 }
 
 /// Applies one event of the session `id`; `input` is the hook's JSON (empty or not JSON: no more than the word).
-pub fn apply(state_dir: &StateDir, id: &str, word: &str, input: &str) -> Result<String, String> {
+pub fn apply(state_dir: &StateDir, id: &str, word: &str, input: &str) -> Result<String, Error> {
     if ![
         "stop", "approval", "idle", "end", "tool", "status", "prompt",
     ]
     .contains(&word)
     {
-        return Err(format!(
-            "{word} is not an event: stop, approval, idle, end, tool, status, prompt"
-        ));
+        return Err(Error::NotAnEvent(word.into()));
     }
     let hook: Value = serde_json::from_str(input).unwrap_or_default();
-    let mut conn = store::open(&state_dir.db())?;
-    let session = record::get(&conn, id)?.ok_or_else(|| format!("no session {id} is kept"))?;
+    let mut conn = store::open(&state_dir.db()).map_err(Error::Core)?;
+    let session = record::get(&conn, id)?.ok_or_else(|| Error::NoSession(id.into()))?;
     // the status line and the prompt hook only print the ticket's PRs' state: the session's record stays as it is
     match word {
         "status" => {
@@ -75,7 +74,7 @@ pub fn apply(state_dir: &StateDir, id: &str, word: &str, input: &str) -> Result<
     }
     // a turn that ends with a run going and no line is sent back (exit 2, the words on stderr)
     if word == "stop" && !crate::now::owed(&session, &hook).is_empty() {
-        return Err(crate::now::SAY.into());
+        return Err(Error::SayFirst);
     }
     let at = clock::now();
     let base = || Change {
@@ -128,7 +127,7 @@ fn ended(
     state_dir: &StateDir,
     session: &Record,
     at: i64,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     let gone = Change {
         event: "end",
         ..Change::default()

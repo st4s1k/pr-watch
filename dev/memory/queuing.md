@@ -17,7 +17,7 @@ Every UI change, however small, gets a rendered mockup before it is queued. Beha
 **How:** the mockup or lines go in the reply that proposes the item, the item file comes the turn after the answer.
 - Offer 2-4 variants side by side, named A/B, recommend one. One sheet with every state numbered, real size (WORK.md has the mock tools). Check the shot before showing it, marks aligned, bottom not cut.
 - Every mockup brief says "run the ux-check skill first" and the frontend-design skill, and asks for the ux-check verdict table on the final picture. I read it before showing (2026-11-07 Jobs card, Play icons).
-- dev/pictures/mock.py loads the real CSS, so prefix a mock's own classes (a plain `.row` took the dashboard style, 2026-10-08).
+- `prw-dev run mock <folder>` loads the real CSS, so prefix a mock's own classes (a plain `.row` took the dashboard style, 2026-10-08).
 - Sample text uses made-up names (dev/pictures/neutral-words.txt). A real ticket prefix reached main in a PNG on 2026-11-01.
 - A mock draws every row the ask covers, even rows a queued item adds later (2026-11-07 Jobs card timers).
 - "Take it now" for a UI item, offer the picture in one line, never start a mockup agent (2026-11-03).

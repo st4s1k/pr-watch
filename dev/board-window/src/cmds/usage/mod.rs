@@ -21,6 +21,7 @@ mod week;
 mod workday;
 
 use jiff::tz::TimeZone;
+use crate::Error;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -36,7 +37,7 @@ pub struct World {
     pub tools: PathBuf,
     pub claude: PathBuf,
     pub tz: TimeZone,
-    pub fetch: Box<dyn Fn() -> Result<Value, String>>,
+    pub fetch: Box<dyn Fn() -> Result<Value, Error>>,
     /// The plan's type from Claude Code's login ("ultra"); none when it does not say. Asked only on a live fetch
     pub kind: Box<dyn Fn() -> Option<String>>,
 }
@@ -45,7 +46,7 @@ impl World {
     /// The real world. PRW_PLAN, a file with Anthropic's answer (a test of the binary), stands in for Anthropic as PRW_NOW
     /// stands in for the clock: no file there means no login
     pub fn real(tools: &Path) -> World {
-        let fetch: Box<dyn Fn() -> Result<Value, String>> = match std::env::var_os("PRW_PLAN") {
+        let fetch: Box<dyn Fn() -> Result<Value, Error>> = match std::env::var_os("PRW_PLAN") {
             Some(file) => Box::new(move || Ok(std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null))),
             None => Box::new(plan::fetch),
         };
@@ -111,22 +112,22 @@ fn session(w: &World, sids: &[String]) -> String {
 }
 
 /// `usage --since ISO`: all use on this Mac since a moment, every session
-fn since(w: &World, at: Option<&String>) -> Result<String, String> {
-    let (text, at) = at.and_then(|t| w.moment(t).map(|at| (t, at))).ok_or("usage: prw-dev run usage --since ISO")?;
+fn since(w: &World, at: Option<&String>) -> Result<String, Error> {
+    let (text, at) = at.and_then(|t| w.moment(t).map(|at| (t, at))).ok_or_else(|| Error::Usage("usage: prw-dev run usage --since ISO".into()))?;
     let rows = logs::load_all(w, at);
     Ok(format!("{:.2} M units since {text} ({} replies)", logs::sum(&rows, |_| true) / 1e6, rows.len()))
 }
 
 /// `usage --calibrate W F WEEK_RESET WINDOW_RESET`: what /usage says now, W % of the week and F % of the 5 h window, and when
 /// each resets; later runs estimate both from it
-fn calibrate(w: &World, rest: &[String], now: i64) -> Result<String, String> {
-    let wrong = || "usage: prw-dev run usage --calibrate W F WEEK_RESET WINDOW_RESET (ISO times)".to_string();
+fn calibrate(w: &World, rest: &[String], now: i64) -> Result<String, Error> {
+    let wrong = || Error::Usage("usage: prw-dev run usage --calibrate W F WEEK_RESET WINDOW_RESET (ISO times)".into());
     let [week, window, week_reset, window_reset] = rest else { return Err(wrong()) };
     let (Ok(week), Ok(window), Some(week_reset), Some(window_reset)) = (week.parse::<f64>(), window.parse::<f64>(), w.moment(week_reset), w.moment(window_reset)) else {
         return Err(wrong());
     };
     if week == 0.0 || window == 0.0 {
-        return Err("--calibrate: 0 % cannot calibrate".into());
+        return Err(Error::Refused("--calibrate: 0 % cannot calibrate".into()));
     }
     let rows = logs::load_all(w, now - 8 * DAY);
     let week_units = logs::sum(&rows, |r| r.at >= week_reset - WEEK);
@@ -137,21 +138,21 @@ fn calibrate(w: &World, rest: &[String], now: i64) -> Result<String, String> {
     Ok(format!("calibrated: 1 % of the week = {:.2} M units, 1 % of a 5 h window = {:.2} M units", week_per / 1e6, window_per / 1e6))
 }
 
-/// `usage <args>` as the text it prints, by its form; a wait of `--gate` is the `Err` (its words start with `gate::WAITS`)
-pub fn text(w: &World, args: &[String], now: i64) -> Result<String, String> {
+/// `usage <args>` as the text it prints, by its form; a wait of `--gate` is `Error::Waits` (its words start with `gate::WAITS`)
+pub fn text(w: &World, args: &[String], now: i64) -> Result<String, Error> {
     let Some((form, rest)) = args.split_first() else { return Ok(report_text(w, now)) };
     match form.as_str() {
         "--series" => Ok(series_text(w, now)),
         "--figures" => Ok(figures_text(w, now)),
-        "--gate" => gate::gate(w, rest, now).map_or(Ok(String::new()), Err),
+        "--gate" => gate::gate(w, rest, now).map_or(Ok(String::new()), |why| Err(Error::Waits(why))),
         "--session" => Ok(session(w, rest)),
         "--since" => since(w, rest.first()),
         "--calibrate" => calibrate(w, rest, now),
-        _ => Err("usage: prw-dev run usage [--series | --figures | --gate [POINTS] [--cost C] [--running R] | --session SID.. | --since ISO | --calibrate W F WEEK_RESET WINDOW_RESET]".into()),
+        _ => Err(Error::Usage("usage: prw-dev run usage [--series | --figures | --gate [POINTS] [--cost C] [--running R] | --session SID.. | --since ISO | --calibrate W F WEEK_RESET WINDOW_RESET]".into())),
     }
 }
 
 /// `prw-dev run usage <args>`
-pub fn run(tools: &Path, args: &[String]) -> Result<String, String> {
+pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
     text(&World::real(tools), args, jiff::Timestamp::now().as_millisecond())
 }

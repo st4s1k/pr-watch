@@ -61,7 +61,7 @@ pub struct Shell {
 impl Runner for Shell {
     fn run(&self, args: &[String]) -> Result<String, String> {
         if let Some(answer) = crate::cmds::run(&self.tools, args, true) {
-            return answer;
+            return answer.map_err(|e| e.to_string());
         }
         let out = crate::bundle::part(&self.tools)
             .args(args)

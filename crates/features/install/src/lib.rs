@@ -4,6 +4,7 @@
 pub mod board;
 pub mod check;
 mod config;
+mod error;
 pub mod extras;
 pub mod hook;
 pub mod howto;
@@ -14,4 +15,5 @@ pub mod rules;
 pub mod skills;
 pub mod uninstall;
 
+pub use error::Error;
 pub use install::{fix, Install};

@@ -10,6 +10,7 @@ use prw_core::statedir::StateDir;
 
 use crate::release;
 use crate::skills;
+use crate::Error;
 
 /// A file both you and the release changed on the same lines.
 pub struct Clash {
@@ -39,11 +40,17 @@ fn files(dir: &Path, under: &Path, into: &mut Vec<PathBuf>) {
     }
 }
 
-fn put(file: &Path, bytes: &[u8]) -> Result<(), String> {
+fn put(file: &Path, bytes: &[u8]) -> Result<(), Error> {
     if let Some(folder) = file.parent() {
-        fs::create_dir_all(folder).map_err(|why| format!("{}: {why}", folder.display()))?;
+        fs::create_dir_all(folder).map_err(|why| Error::File {
+            path: folder.to_path_buf(),
+            why,
+        })?;
     }
-    fs::write(file, bytes).map_err(|why| format!("{}: {why}", file.display()))
+    fs::write(file, bytes).map_err(|why| Error::File {
+        path: file.to_path_buf(),
+        why,
+    })
 }
 
 /// Merge one file: Ok(true) when the copy changed, Err(()) when the changes clash.
@@ -80,7 +87,7 @@ fn carry_renamed_bases(state_dir: &StateDir, shipped: &[String]) {
 
 /// Merge every installed skill with the release at `release_dir`. A skill with no copy is not installed, so not ours to
 /// merge; one with a copy and no base is kept as yours and named in `kept`.
-pub fn update(state_dir: &StateDir, release_dir: &Path) -> Result<Merged, String> {
+pub fn update(state_dir: &StateDir, release_dir: &Path) -> Result<Merged, Error> {
     let git = Git::find().ok();
     let ships = release::skills_in(release_dir);
     let mut done = Merged::default();
@@ -104,7 +111,10 @@ pub fn update(state_dir: &StateDir, release_dir: &Path) -> Result<Merged, String
         files(&new, &new, &mut list);
         for rel in &list {
             let (mine, was, now) = (copy.join(rel), base.join(rel), new.join(rel));
-            let release_text = fs::read(&now).map_err(|why| format!("{}: {why}", now.display()))?;
+            let release_text = fs::read(&now).map_err(|why| Error::File {
+                path: now.clone(),
+                why,
+            })?;
             let (yours, before) = (fs::read(&mine).ok(), fs::read(&was).ok());
             if before.as_deref() == Some(release_text.as_slice()) {
                 continue;
@@ -142,7 +152,10 @@ pub fn update(state_dir: &StateDir, release_dir: &Path) -> Result<Merged, String
             }
         }
         done.merged += drop_helpers(&copy, &base, &list);
-        fs::remove_dir_all(&base).map_err(|why| format!("{}: {why}", base.display()))?;
+        fs::remove_dir_all(&base).map_err(|why| Error::File {
+            path: base.clone(),
+            why,
+        })?;
         copy_base(&new, &base)?;
     }
     Ok(done)
@@ -164,11 +177,11 @@ fn drop_helpers(copy: &Path, base: &Path, shipped: &[PathBuf]) -> usize {
 }
 
 /// The release's files as the new merge base.
-fn copy_base(from: &Path, to: &Path) -> Result<(), String> {
+fn copy_base(from: &Path, to: &Path) -> Result<(), Error> {
     let mut list = Vec::new();
     files(from, from, &mut list);
     for rel in list {
-        let bytes = fs::read(from.join(&rel)).map_err(|why| why.to_string())?;
+        let bytes = fs::read(from.join(&rel))?;
         put(&to.join(&rel), &bytes)?;
     }
     Ok(())

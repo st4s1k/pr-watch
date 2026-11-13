@@ -173,7 +173,8 @@ pub fn event(state_dir: &StateDir, id: &str, word: &str) -> Reply {
 pub fn session_start(app: &App, args: &Args) -> Reply {
     let state_dir = app.state_dir();
     if args.has("--install") {
-        let done = prw_install::hook::change(state_dir, false, false).map_err(usage)?;
+        let done = prw_install::hook::change(state_dir, false, false)
+            .map_err(|why| usage(why.to_string()))?;
         return Ok(format!(
             "session-start: {} in {}\n",
             done.status,

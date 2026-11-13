@@ -9,6 +9,7 @@ pub mod conversation;
 pub mod debate;
 pub mod done;
 pub mod engine;
+pub mod error;
 pub mod event;
 pub mod flow;
 pub mod item;
@@ -31,4 +32,5 @@ pub mod seen;
 pub mod unsent;
 pub mod waits;
 
+pub use error::Error;
 pub use pr::register;

@@ -17,6 +17,7 @@ use crate::check::{Call, JiraStep, RepoRead, Report};
 use crate::engine::{Answer, Ctx, PR};
 use crate::picture::Picture;
 use crate::pictures;
+use crate::Error;
 use prw_core::check::Place;
 use prw_core::github::Github;
 use prw_core::notify::Notice;
@@ -54,7 +55,7 @@ fn read_all(
     repos: &[settings::Repo],
     known: &[Vec<u64>],
     again: &[String],
-) -> Vec<(Timed, Result<Got, String>)> {
+) -> Vec<(Timed, Result<Got, Error>)> {
     let Some(github) = github else {
         return Vec::new();
     };
@@ -72,7 +73,7 @@ fn read_all(
             .into_iter()
             .map(|task| {
                 task.join()
-                    .unwrap_or_else(|_| (Timed::default(), Err("a read panicked".into())))
+                    .unwrap_or_else(|_| (Timed::default(), Err(Error::Panicked)))
             })
             .collect()
     })
@@ -142,7 +143,7 @@ impl Repos {
         repo: &settings::Repo,
         known: &[u64],
         took: Timed,
-        read: Result<Got, String>,
+        read: Result<Got, Error>,
     ) {
         let mut one = RepoRead {
             name: repo.name.clone(),
@@ -162,6 +163,7 @@ impl Repos {
                 }
             }
             Err(why) => {
+                let why = why.to_string();
                 if let Some(line) = Faillog::of(&repo.name).failed(ctx.conn, &why, ctx.now) {
                     log::action(&line);
                 }

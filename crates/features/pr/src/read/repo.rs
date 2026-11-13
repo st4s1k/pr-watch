@@ -13,6 +13,7 @@ use serde_json::Value;
 
 use super::behind;
 use super::query::{self, BATCH};
+use crate::Error;
 
 /// When one repo's read ran and its gh calls, whether it came out or not.
 #[derive(Default)]
@@ -72,7 +73,7 @@ impl<'a> Repo<'a> {
     /// Read the repo; `known` are the numbers of its PRs prw keeps. Err: one line for the check's report. The timing
     /// comes either way.
     #[allow(clippy::disallowed_methods)] // stray until app-root
-    pub fn read(&self, known: &[u64]) -> (Timed, Result<Got, String>) {
+    pub fn read(&self, known: &[u64]) -> (Timed, Result<Got, Error>) {
         let began = Instant::now();
         let mut timed = Timed {
             start: clock::wall_ms(),
@@ -88,9 +89,9 @@ impl<'a> Repo<'a> {
         known: &[u64],
         began: Instant,
         calls: &mut Vec<Call>,
-    ) -> Result<Got, String> {
+    ) -> Result<Got, Error> {
         let (github, repo, limit) = (self.github, self.repo, self.limit);
-        let mut ask = |name: String, args: Vec<String>| -> Result<String, String> {
+        let mut ask = |name: String, args: Vec<String>| -> Result<String, Error> {
             let left = limit.saturating_sub(began.elapsed());
             let start = clock::wall_ms();
             let answer = github.read_within(&repo.host, &args, left);
@@ -102,12 +103,14 @@ impl<'a> Repo<'a> {
             });
             match answer {
                 Ok(out) => Ok(out),
-                Err(Failed::TimedOut) => Err(format!(
-                    "reading {} took over {}: stopped, tried again at the next check",
-                    repo.name,
-                    limit_text(limit)
-                )),
-                Err(Failed::Said(why)) => Err(format!("reading {} failed: {why}", repo.name)),
+                Err(Failed::TimedOut) => Err(Error::TimedOut {
+                    repo: repo.name.clone(),
+                    limit: limit_text(limit),
+                }),
+                Err(Failed::Said(why)) => Err(Error::Failed {
+                    repo: repo.name.clone(),
+                    why,
+                }),
             }
         };
         let listed = ask("open PRs".into(), query::open_numbers(&repo.repo))?;
@@ -125,8 +128,10 @@ impl<'a> Repo<'a> {
             let first = at * BATCH + 1;
             let name = format!("PRs {first}–{}", first + batch.len() - 1);
             let answer = ask(name, query::graphql(&repo.repo, batch))?;
-            let body: Value = serde_json::from_str(&answer)
-                .map_err(|why| format!("reading {} gave no JSON: {why}", repo.name))?;
+            let body: Value = serde_json::from_str(&answer).map_err(|why| Error::NoJson {
+                repo: repo.name.clone(),
+                why,
+            })?;
             let main = body["data"]["repository"]["defaultBranchRef"]["name"]
                 .as_str()
                 .unwrap_or_default();

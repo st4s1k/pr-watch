@@ -6,26 +6,25 @@ use prw_core::home;
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
+use crate::Error;
+
 /// config.json as saved: Err says why it does not read (a file that is not there is `Ok(None)`).
-pub fn read_raw(state_dir: &StateDir) -> Result<Option<Value>, String> {
+pub fn read_raw(state_dir: &StateDir) -> Result<Option<Value>, Error> {
     let text = match fs::read_to_string(state_dir.config()) {
         Ok(text) => text,
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(why) => return Err(format!("config.json cannot be read: {why}")),
+        Err(why) => return Err(Error::Unreadable(why)),
     };
     match serde_json::from_str::<Value>(&text) {
         Ok(raw) if raw.is_object() => Ok(Some(raw)),
-        Ok(_) => Err("config.json is not a JSON object".into()),
-        Err(why) => Err(format!(
-            "config.json does not parse: line {}: {why}",
-            why.line()
-        )),
+        Ok(_) => Err(Error::NotObject),
+        Err(why) => Err(Error::NoParse(why)),
     }
 }
 
 /// What keeps config.json from being read, in one line; None when it reads or is not there yet.
 pub fn broken(state_dir: &StateDir) -> Option<String> {
-    read_raw(state_dir).err()
+    read_raw(state_dir).err().map(|why| why.to_string())
 }
 
 /// A path as typed, with `~` for your home folder.

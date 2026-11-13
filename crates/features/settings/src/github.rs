@@ -8,6 +8,8 @@ use prw_core::process::STOPPED;
 use prw_core::reach::Reach;
 use serde_json::{json, Map, Value};
 
+use crate::Error;
+
 /// What a repo's row says when its read got no answer.
 pub const UNCHECKED: &str = "not checked, GitHub does not answer";
 /// What a host's line says when a call to it got no answer.
@@ -48,8 +50,8 @@ fn silent(unread: &Unread) -> bool {
 }
 
 /// The account gh posts as on `host`.
-pub fn login_of(host: &str) -> Result<String, String> {
-    login_asked(host).map_err(|unread| unread.why)
+pub fn login_of(host: &str) -> Result<String, Error> {
+    login_asked(host).map_err(|unread| Error::Refused(unread.why))
 }
 
 /// None when gh can read owner/repo on host, else the error.

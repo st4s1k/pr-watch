@@ -7,6 +7,7 @@ mod check;
 mod checkparts;
 pub mod defaults;
 pub mod effective;
+mod error;
 pub mod fields;
 pub mod file;
 pub mod github;
@@ -35,3 +36,4 @@ pub mod undo;
 pub mod value;
 
 pub use check::{asked, validate};
+pub use error::Error;

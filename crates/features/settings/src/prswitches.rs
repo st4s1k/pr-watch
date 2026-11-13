@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 
 use crate::file::read_raw;
 use crate::switches::hours_words;
+use crate::Error;
 
 fn gate(key: &str, default: bool, settings: &Settings) -> bool {
     settings.setting(key)["on"].as_bool().unwrap_or(default)
@@ -56,16 +57,16 @@ fn one(name: &str, on: bool, held: Option<&str>, more: &str, extra: Value) -> Va
 }
 
 /// `{"repo", "pr", per switch {"on", "held_by", "active", "words", ...}}`, or why there is none.
-pub fn read(state_dir: &StateDir, pr: &PrKey) -> Result<Value, String> {
+pub fn read(state_dir: &StateDir, pr: &PrKey) -> Result<Value, Error> {
     let repo = pr.repo();
     let settings = Settings::of(state_dir);
     let watched = settings
         .repo(repo)
-        .ok_or_else(|| format!("unknown repo {repo}"))?;
+        .ok_or_else(|| Error::UnknownRepo(repo.to_string()))?;
     if let Some(why) = refusal(&watched, pr) {
-        return Err(why);
+        return Err(Error::Refused(why));
     }
-    let conn = store::open(&state_dir.db())?;
+    let conn = store::open(&state_dir.db()).map_err(Error::CoreSaid)?;
     let key = pr.to_string();
     let own = |name: &str| {
         keep::switch(&conn, &key, name)

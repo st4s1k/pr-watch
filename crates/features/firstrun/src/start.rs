@@ -48,7 +48,7 @@ fn compose(old: Option<Value>, ask: &Ask, me: &str) -> Value {
 pub fn save_config(state_dir: &StateDir, ask: &Ask) -> Result<Vec<String>, Vec<String>> {
     let me = github::login_of(ask.host)
         .map_err(|why| vec![format!("gh is not signed in to {} ({why})", ask.host)])?;
-    let old = file::read_raw(state_dir).map_err(|why| vec![why])?;
+    let old = file::read_raw(state_dir).map_err(|why| vec![why.to_string()])?;
     let mut raw = compose(old, ask, &me);
     if let Some(preset) = ask.preset {
         raw = presetapply::apply(&raw, preset).0;
@@ -60,7 +60,7 @@ pub fn save_config(state_dir: &StateDir, ask: &Ask) -> Result<Vec<String>, Vec<S
             .map(|(_, why)| why.as_str().unwrap_or("not valid").to_string())
             .collect());
     }
-    save::save(state_dir, &clean, true, "the first run").map_err(|why| vec![why])?;
+    save::save(state_dir, &clean, true, "the first run").map_err(|why| vec![why.to_string()])?;
     let config = state_dir.config();
     let backup = config.with_extension("json.bak");
     if !backup.exists() {

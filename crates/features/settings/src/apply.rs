@@ -123,7 +123,7 @@ pub fn apply(
         "dashboard: Settings"
     });
     if let Err(why) = save(state_dir, &clean, true, who) {
-        return json!({"ok": false, "errors": {"_": why}, "config": clean});
+        return json!({"ok": false, "errors": {"_": why.to_string()}, "config": clean});
     }
     let applied = format!(
         "config.json saved{}",

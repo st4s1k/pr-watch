@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use crate::defaults::expanded;
 use crate::file::{expand, moved, read_raw};
+use crate::Error;
 
 /// The install's folder (the one holding `dashboard/`), found from where prw runs.
 fn repo_dir() -> Option<String> {
@@ -16,9 +17,8 @@ fn repo_dir() -> Option<String> {
 }
 
 /// What `prw config <key>` prints; Err says why there is nothing to print.
-pub fn get(state_dir: &StateDir, key: &str) -> Result<String, String> {
-    let raw = read_raw(state_dir)?
-        .ok_or_else(|| format!("no config at {}", state_dir.config().display()))?;
+pub fn get(state_dir: &StateDir, key: &str) -> Result<String, Error> {
+    let raw = read_raw(state_dir)?.ok_or_else(|| Error::NoConfigAt(state_dir.config()))?;
     let config = expanded(&moved(&raw));
     if key == "services" {
         return Ok(config["repos"]
@@ -49,7 +49,7 @@ pub fn get(state_dir: &StateDir, key: &str) -> Result<String, String> {
         other => config
             .get(other)
             .cloned()
-            .ok_or_else(|| format!("no such setting: {other}"))?,
+            .ok_or_else(|| Error::Refused(format!("no such setting: {other}")))?,
     };
     Ok(match &value {
         Value::Array(list) if list.iter().all(Value::is_string) => list

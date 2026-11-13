@@ -25,7 +25,7 @@ pub fn first(state_dir: &StateDir, host: &str, repos: &[&str]) -> Result<String,
             why: why.as_str().unwrap_or("not valid").into(),
         });
     }
-    save::save(state_dir, &clean, true, "prw install").map_err(Error::Settings)?;
+    save::save(state_dir, &clean, true, "prw install")?;
     Ok(format!(
         "config: {} (signed in as {me} on {host}, {} repos)",
         state_dir.config().display(),

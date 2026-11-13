@@ -23,3 +23,4 @@ github.com/st4s1k/pr-watch is a private copy with full history since 2026-10-15.
 - A push to main by hand first waits until `dev/state/.ship.lock` is gone. Then it fetches, rebases and pushes. Else the pre-push check waits inside the open connection, and GitHub cuts it (2026-11-10, four tries for in-flight-stuck). The lock is a folder, so test it with `[ -e dev/state/.ship.lock ]`. `ls` prints its two files, "for" and "pid", and I read that as no lock on 2026-11-12 17:28. The push then hung 5 minutes and was cut.
 
 The session's attribution reminder asks for a Co-Authored-By trailer. This memory wins, so no trailer on any commit, DECISIONS commits too. 2026-11-10 8a65a260b got one and was amended.
+A session in another repo follows its own attribution rule, and a message from the dev chat does not change it. Ask the maintainer to tell that session (2026-11-13, usage-line kept the trailer on f7b9211).

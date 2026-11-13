@@ -211,8 +211,8 @@ fn reworded(q: &Queue, list: &str, start: &str, file: &str) -> Told {
 }
 
 /// What a scope's groom session did, in one line for queue.log: the cuts and moves that went to later/, those moved to the queue, those
-/// deleted (one that left outright counts as deleted), those folded into another (their why starts "folded into"), those cut through an
-/// inbox (no `to`), those reworded. The moved-to-queued, folded, cut and reworded parts show only above 0
+/// deleted (one that left outright counts as deleted), those folded into another (their why starts "folded into"), those cut
+/// outright (no `to`), those reworded. The moved-to-queued, folded, cut and reworded parts show only above 0
 pub fn summary(record: &Map<String, Value>, lists: &[&str]) -> String {
     let word = |n: &Value, key: &str| n[key].as_str().unwrap_or("").to_string();
     let mine = |kind: &str| -> Vec<Value> {
@@ -234,7 +234,7 @@ pub fn summary(record: &Map<String, Value>, lists: &[&str]) -> String {
         part(changed.iter().filter(to("queued")).collect(), "to queued", false),
         part(deleted, "deleted", true),
         part(dropped.iter().filter(is_fold).collect(), "folded", false),
-        part(dropped.iter().filter(|n| n.get("to").is_none()).collect(), "cut", false), // through an inbox: the runner parks it as cut
+        part(dropped.iter().filter(|n| n.get("to").is_none()).collect(), "cut", false), // no `to`: the runner parks it as cut
         part(changed.iter().filter(to("reworded")).collect(), "reworded", false),
     ];
     parts.into_iter().flatten().collect::<Vec<_>>().join(" · ")

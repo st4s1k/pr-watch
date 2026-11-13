@@ -1,4 +1,4 @@
-// A runner's red errors (the stop of either runner, an inbox file not applied, a Stuck row) as error records for the errors
+// A runner's red errors (the stop of either runner, an item not queued, a Stuck row) as error records for the errors
 // loop (src/errors/runner.rs): what each source gives, and what is no error. One id is node's own, so a record taken by node's
 // loop is the same record here. They were runner/ts/tests/runnererrors.test.mjs. The records' taking: tests/errorwatch.rs.
 use jiff::civil::date;
@@ -25,7 +25,7 @@ fn each_of_the_four_runner_errors_is_one_record_with_its_source_and_lane_tools()
     let d = json!({
         "runner": stop("the build session did not finish", "09:15", "An item."),
         "bugs": {"runner": stop("no result line", "10:00", "A bug.")},
-        "not_applied": [{"time": "2026-10-26 11:05", "lane": "testfix", "text": "inbox not applied: fatal: unable to read tree"},
+        "not_applied": [{"time": "2026-10-26 11:05", "lane": "testfix", "text": "not queued: fatal: unable to read tree"},
             {"time": "2026-10-26 11:06", "lane": "bugs", "text": "not dropped: x.txt"}, {"time": "2026-10-26 11:07", "lane": "", "text": "not queued: y.item"}],
         "stuck": [stuck("bugs-off", "warning", "1 bug waits: the bug runner is not running", "08:00"), stuck("x", "error", "no time", "")],
     });
@@ -34,7 +34,7 @@ fn each_of_the_four_runner_errors_is_one_record_with_its_source_and_lane_tools()
     assert_eq!(rows, [
         json!(["Runner", "error", "stopped: the build session did not finish", "2026-10-26T09:15:00"]),
         json!(["Bug runner", "error", "stopped: no result line", "2026-10-26T10:00:00"]),
-        json!(["Tests runner", "error", "inbox not applied: fatal: unable to read tree", "2026-10-26T11:05:00"]),
+        json!(["Tests runner", "error", "not queued: fatal: unable to read tree", "2026-10-26T11:05:00"]),
         json!(["Bug runner", "error", "not dropped: x.txt", "2026-10-26T11:06:00"]),
         json!(["Runner", "error", "not queued: y.item", "2026-10-26T11:07:00"]),
         json!(["Stuck", "warning", "1 bug waits: the bug runner is not running", "2026-10-26T08:00:00"]),

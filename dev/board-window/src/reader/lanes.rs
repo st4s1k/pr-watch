@@ -200,7 +200,7 @@ pub fn stopped(kept: &mut Kept, lines: &[String]) -> Option<Stopped> {
     Some(Stopped { item, why, said, time: lines[at].get(11..16).unwrap_or("").to_string() })
 }
 
-/// An inbox file a runner could not put in the queue: the log line's time ("2026-10-31 09:15"), the runner ("" the feature
+/// A line queue-add or a queue move could not queue: the log line's time ("2026-10-31 09:15"), the runner ("" the feature
 /// runner, bugs, testfix or refactor) and what it said
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct NotApplied {
@@ -209,10 +209,9 @@ pub struct NotApplied {
     pub text: String,
 }
 
-static NOT_APPLIED: LazyLock<Regex> = LazyLock::new(|| re(r"^(\[bugs\] |\[testfix\] |\[rust\] )?  ((not (queued|dropped)|inbox not applied): .+)$"));
+static NOT_APPLIED: LazyLock<Regex> = LazyLock::new(|| re(r"^(\[bugs\] |\[testfix\] |\[rust\] )?  (not queued: .+)$"));
 
-/// What either runner could not put from its inbox in the queue in the last day, oldest first. An apply that fails again says
-/// so at each look: only its first line counts, so it is told once
+/// What a runner could not queue in the last day, oldest first
 pub fn not_applied(log: &[String], now: Timestamp) -> Vec<NotApplied> {
     let since = now.as_second() - 24 * 3600;
     let mut out: Vec<NotApplied> = vec![];
@@ -223,10 +222,7 @@ pub fn not_applied(log: &[String], now: Timestamp) -> Vec<NotApplied> {
         let Some(c) = NOT_APPLIED.captures(text(l)) else { continue };
         let lane = c.get(1).map_or("", |m| m.as_str().trim().trim_matches(|ch| ch == '[' || ch == ']'));
         let n = NotApplied { time: l.get(..16).unwrap_or("").to_string(), lane: lane.to_string(), text: c[2].to_string() };
-        let again = n.text.starts_with("inbox not applied") && out.iter().any(|o| o.text == n.text && o.lane == n.lane);
-        if !again {
-            out.push(n);
-        }
+        out.push(n);
     }
     out
 }

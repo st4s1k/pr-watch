@@ -2,7 +2,7 @@
 // a fresh worktree on its own branch, then handed to the landing (toolsland.rs); a session that asks or did not finish parks;
 // one cut off is built afresh later, not a try; no worktree stops; an empty queue waits; a file it cannot read is said, never
 // "empty"; the usage gate, the lock on origin, a VIP mark, "pause here"; an item that does not move, one built in parts; the
-// plan session of an M item, a wrong plan, one more build on Opus; the old inbox before the groom; new code asks the restart.
+// plan session of an M item, a wrong plan, one more build on Opus; new code asks the restart.
 // Ported from runner/ts/tests/toolsloop.test.mjs. The real git and the real queue: toolsloopreal.rs.
 use jiff::civil::date;
 use jiff::tz::TimeZone;
@@ -56,7 +56,6 @@ struct Kit {
     restarts: u32,
     pause_at: String,              // the lane's "pause here" title
     wait: String,                  // the lane's wait by a rule
-    old: Vec<(String, String, String)>, // the old inbox's files: name, title, why queue-add refuses it ("": taken)
     on_sleep: Option<fn(&mut Kit)>,
     on_ready: Option<fn(&mut Kit) -> bool>, // the wait before a session; none: it may start
 }
@@ -250,14 +249,6 @@ impl ToolsWorld for Kit {
     fn new_items(&mut self) -> Vec<String> {
         next(&mut self.news).unwrap_or_default()
     }
-    fn old_inbox(&mut self) -> Vec<(String, String)> {
-        self.old.iter().map(|(name, title, _)| (name.clone(), title.clone())).collect()
-    }
-    fn take_old(&mut self, name: &str) -> String {
-        self.step(format!("take old {name}"));
-        let at = self.old.iter().position(|(n, ..)| n == name).unwrap();
-        self.old.remove(at).2 // taken: the file is gone from the old inbox
-    }
     fn branch_exists(&mut self, branch: &str) -> bool {
         self.branches.iter().any(|kept| kept == branch)
     }
@@ -314,7 +305,6 @@ fn an_item_is_built_then_landed() {
     assert_eq!(w.tasks, [build_prompt("PROMPT\n", &TREE, ITEM, &item_note(T, "x.json", PART))]);
     assert_eq!(w.asks, [("S".to_string(), Ask::default())]);
     assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 1);
-    assert!(!w.steps.iter().any(|step| step.starts_with("take old"))); // an empty old inbox does nothing
 }
 
 #[test]
@@ -622,21 +612,6 @@ fn new_code_asks_the_restart() {
     stopped.on_sleep = Some(stop);
     assert_eq!(tools_loop(&mut stopped), LoopEnd::Stopped);
     assert_eq!(stopped.restarts, 0);
-}
-
-#[test]
-fn the_old_inbox_goes_before_the_groom() {
-    let mut w = kit();
-    w.items = vec![Some(small())];
-    w.old = vec![("a.item".into(), "Tagged.".into(), String::new()), ("b.item".into(), String::new(), "no *(size · kind)* tag".into())];
-    w.news = vec![vec!["Small.".into()]];
-    w.sessions = vec![ended("PARKED x", "opus")];
-    tools_loop(&mut w);
-    assert!(w.at("take old a.item") < w.at("take old b.item") && w.at("take old b.item") < w.at("groom"));
-    assert!(w.says("  taken from the old inbox: Tagged."));
-    assert!(w.says("  not taken from the old inbox: b.item: no *(size · kind)* tag")); // no title: its file's name
-    assert_eq!(w.grooms[0], ["Small."]); // the titles of the files added since the last look
-    assert!(w.at("groom") < w.at("fresh tree"));
 }
 
 #[test]

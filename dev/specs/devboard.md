@@ -80,7 +80,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   button says "Building…". The old window removes the pid file only while it holds its own pid. The new window
   waits for the old one's lock (`state/prw-dev.lock`), stops the old pid if it stays past 30 s, then opens.
 - **It reads** itself, in Rust, on a thread (`live.rs`), with no node: at the start, when a file changes in `state/`,
-  `queue/`, `sessions/` or `inbox/` (the `notify` crate) once it has been quiet for 60 ms, never twice within 250 ms
+  `queue/` or `sessions/` (the `notify` crate) once it has been quiet for 60 ms, never twice within 250 ms
   (`MIN_GAP`) nor within twice what a read took, and every 30 s for the clock. A changed file shows within 0.5 s
   (`tests/live.rs`). The files a running session writes at every step (`live.log`, `<answer>.live`, `suite-<sha7>.log`)
   wake no read: a build would keep the window reading all the while. A read that breaks
@@ -106,7 +106,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   `resume` while the top Pause is on, else `resume <runner>` for each of the five paused on their own; Stop all
   `stop-all now|after` (a menu); Start all `start`; a row's Pause and Resume and In flight's Pause runner and Resume runner `pause|resume <runner>` (Resume on every row
   under the top Pause), and Pause job and Resume job in the Tests lane's Test runs part `pause|resume tests`; Start `start-<runner>`, Start job `start-tests`;
-  Park `queuedir park tools …`, or `queuedir parkinbox …` and, when the title is no inbox item, `park - …`; Unpark
+  Park `queuedir park tools …` on a tools row, else `park - …`; Unpark
   `unpark …`; Restart to update `prw-dev restart <x,y,w,h>`; VIP `vip|unvip <runner> <title>`; Pause here `pause-at <runner> <title>` and Unpause `pause-at <runner>` (Park, VIP and Pause here are a queue row's right-click menu, its tooltip "Right-click: Park, VIP, Pause here"; Unpause is that menu's third entry on the paused row; the paused item's row is amber with a pause mark, "Builds stop before this item"; rows under it fade); Queue it (the Later tables) `queuedir queue-it <lane> <id>`; Mark all
   seen `lane-mark <runner> doneSeen …`; Clear done `errorwatch --clear-shown <ids>`, greyed with "No finished error to clear." while no error is done, and Clear on one finished error's row `errorwatch --clear-shown <id>` (an unfinished error has none); End and Clean up (each asks in a
   menu first; every End is a right-click menu, on runner and other-Claude rows; your own rows have none) `endsession <pid> <session id|runner> …`; Session opens the session's steps under its card, no command (`sessionview.rs`: one row per step, the time when the minute changes, a word, one headline and a chevron for the whole command and result; a running session follows live; a click in its steps selects it (accent border, `wheel::select`, key SESSION): selected, the wheel scrolls its steps only, also at their top and end; not selected, the wheel goes to the devboard; a click elsewhere or Esc deselects; Close ends it; greyed with its reason on hover while no session of its lane runs: the step's name, or the ps error; Clean up too while nothing is idle); model, effort,
@@ -179,7 +179,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
 The maintainer, 2026-10-21: "group sections in cards by build, bug, test", yes to the mockup
 (`dev/mockups/tests-lane/tests-lane.png`, middle and right panels). The board is one column. The top group comes
 first with no heading (the maintainer, 2026-10-21: "sessions and released go into shared, but there will be no shared
-heading and no log heading, cause it's on top, the first one"): Runners, Usage, Sessions, Released; Waiting on the side. Stuck is a Status popup row; Notifications and Errors are cards.
+heading and no log heading, cause it's on top, the first one"): Runners, Usage, Sessions, Released. Stuck is a Status popup row; Notifications and Errors are cards.
 Then five lanes under Queues, **Features**, **Bugs**, **Tests**, **Tools**, **Refactor** (`board-window/src/lane.rs`), each over its In flight card, its Done, its Queue and its Parked (the cards are
 titled In flight, Done, Queue and Parked: the maintainer, 2026-11-08: "done section should be above the queue section"). A heading is an icon, the name, a pill (Building since 04:04, Idle, Waits for Bugs, Paused by you, Paused for usage, Not read)
 and "N waiting, done, parked" (0 too; done green, parked amber, else grey), and a dim rule under it. A click on the heading's words folds the lane to that line,
@@ -216,7 +216,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   "10-24 09:12  <title>  <why>", newest first, Queue's dropdown, 4 at first; an empty Parked is not drawn (the heading
   says "0 parked"). The features, bugs and tests parks are the files in `dev/queue/parked/<lane>/` (`board-window/src/ship/park.rs`), the why as the runner
   wrote it, "parked by you" for a Park. The tools'
-  parks are files in `dev/queue/parked/tools/` too ("Parked: <time> · <why>" last; `prw-dev run queuedir park`). Waiting on the side has no Parked row any more. The window reads Parked itself, typed, from
+  parks are files in `dev/queue/parked/tools/` too ("Parked: <time> · <why>" last; `prw-dev run queuedir park`). The window reads Parked itself, typed, from
   the item files (`board-window/src/reader/parked.rs`, with `items.rs` for the file and its checks): a cut item says
   "cut: <why>", a wait adds " · waits: <a>; <b>", or " · can't check '<text>'" for one it does not know. A file that fails its checks
   shows its reason in red where its row would be and counts in Status's Read row. The row
@@ -247,11 +247,11 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   Doctors reads Idle, or Running while a doctor session runs, as the other jobs do; its hover starts with the count ("Refactor 1 of 3 in 12 h", or "None in 12 h") over a line for every lane (2026-11-08, the dev chat added it).
   An unreadable clock (`state/groom-check.json` or `state/docsweep.json`) shows its reason in red in place of Last run
   and Next run.
-- Waiting on the side. Inbox is read by `reader/waiting.rs`; the groom has no row, it asks nothing (2026-11-08, the dev chat added it). `waiting.needs` is "Needs your answer", the list
+- "Needs your answer" is /progress only (the group "Waiting on the side" and the inbox are gone, the maintainer, 2026-11-11). The groom has no row, it asks nothing (2026-11-08). `waiting.needs` (`reader/waiting.rs`) is the list
   /progress prints (`progress/lines.rs`) with each lane's parked rows that wait on you. Cut
   items and items waiting for a switch or another item are left out.
   Its why starts "after the switch", or says "waits for" and not "waits for the maintainer" (judged on the words before
-  the " · waits: " tail). Those stay under Parked, with their why. A row that cannot be read has "?" and its reason in red, counted in the header.
+  the " · waits: " tail). Those stay under Parked, with their why. A list that cannot be read is counted in the header.
 
 ## The Tests lane (2026-10-22)
 

@@ -1,6 +1,6 @@
 // The board's read, kept up to date: the window makes it itself, on a thread, from the files (reader/); no node and no command
 // (the read in Rust, part 15). It takes the usage that slow.rs leaves and runs neither git fetch nor usage call. A watcher on
-// the folders the read comes from (state/, queue/, sessions/, inbox/) says "changed"; a change is read once it has been
+// the folders the read comes from (state/, queue/, sessions/) says "changed"; a change is read once it has been
 // quiet for a moment, and never twice within MIN_GAP, nor within twice the time a read took (a changed file shows in 0.5 s).
 // Every 30 s it reads anyway, for the clock's words. A read that breaks is told as a failure; the board keeps the last good one.
 use eframe::egui::Context;
@@ -20,7 +20,7 @@ const QUIET: Duration = Duration::from_millis(60);
 /// Read even when nothing changed, for the clock's words
 const EVERY: Duration = Duration::from_secs(30);
 /// The folders the read comes from, in the tools folder
-const WATCHED: [&str; 4] = ["state", "queue", "sessions", "inbox"];
+const WATCHED: [&str; 3] = ["state", "queue", "sessions"];
 
 /// One read: the board's data, or why it failed
 pub type Reading = Result<Value, Error>;

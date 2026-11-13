@@ -59,7 +59,7 @@ fn right_click_opens_park_vip_pause_here_and_each_runs_its_command() {
         [
             format!("pause-at queue {full1}"),
             format!("vip queue {full0}"),
-            format!("queuedir parkinbox {full0} parked by you")
+            format!("park - parked by you {full0} app")
         ]
     );
 }

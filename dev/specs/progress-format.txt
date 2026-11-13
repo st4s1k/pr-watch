@@ -10,7 +10,7 @@ Running now
   Tests    v1.106.2, full suite · 3 of ~14 min · ends about 16:20
   Tools    The groom runs once a day · building
   Bugs     stopped since 04:05: a rebase failed on "test_changed … fails on v1.92.0"
-           11 in its list, 9 more in the inbox
+           11 in its list
 
 Needs your answer
   1. Drop bug "stage line draws its circles over the line"? Fixed in 37281a8.

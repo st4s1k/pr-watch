@@ -1,12 +1,11 @@
-// The verbs that make an item from text (the twin of queuedir.mjs's replace, replace-part, drop-part, fold and parkinbox): the item's
-// words replaced, one part of a fold replaced or dropped, queued items folded into one, an inbox file kept parked. Each writes the
+// The verbs that make an item from text (the twin of queuedir.mjs's replace, replace-part, drop-part and fold): the item's
+// words replaced, one part of a fold replaced or dropped, and queued items folded into one. Each writes the
 // folder and says one queue.log line; committing and pushing is `Queue::save`, called by cmds/queuedir.rs.
-use super::inbox::{inbox_files, INBOXES};
 use super::pair::{md_of, pairs_in, read_item, rel_of, write_item, write_pair, write_whole, FOLDERS};
-use super::text::{from_text, inbox_title, no_dots, slug_of, text_of, title_of_text};
-use super::{by, now, Queue};
+use super::text::{from_text, no_dots, slug_of, text_of};
+use super::{by, Queue};
 use crate::Error;
-use crate::reader::items::{lanes, Item, Why};
+use crate::reader::items::{lanes, Item};
 use crate::reader::parts::{need_of, total_of_item};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -153,39 +152,6 @@ impl Queue {
         self.retarget(ids, Some(&id), &format!("folded into {title}"));
         self.say(&format!("{lane}: folded {} items into {title} by {}", ids.len(), by()));
         Ok(id)
-    }
-
-    /// `text` written as a parked pair of the lane with `why` (a cut when it starts "cut: "); its id (`name`, or `name-2`, `-3` ... when
-    /// taken), or why not
-    fn write_parked(&self, lane: &str, name: &str, text: &str, why: &str) -> Result<String, Error> {
-        let id = self.fresh_id(name);
-        let got = from_text(&id, lane, text, &self.titles_of(lane))?;
-        let mark = |w: &str| Some(Why { at: now(), why: w.to_string() });
-        let (parked, cut) = match why.strip_prefix("cut: ") {
-            Some(cut) => (None, mark(cut)),
-            None => (mark(why), None),
-        };
-        write_pair(&self.root, "parked", &Item { parked, cut, ..got.item }, &got.md)?;
-        Ok(id)
-    }
-
-    /// The inbox file (dev/inbox/, inbox/bugs/, inbox/tests/, inbox/refactor/) whose title is `title` kept in parked/<lane>/ with `why`,
-    /// the file out of the inbox (the board's Park on a row the runner has not yet put in a queue). The title; none when no file; why not
-    /// when the file makes no item (it stays)
-    pub fn park_inbox(&self, title: &str, why: &str) -> Result<Option<String>, Error> {
-        let want = no_dots(title);
-        for (dir, lane) in INBOXES {
-            let dir = self.tools.join(dir);
-            let found = inbox_files(&dir).into_iter().find(|(_, text)| no_dots(&inbox_title(text)) == want || no_dots(&title_of_text(text)) == want);
-            let Some((file, text)) = found else { continue };
-            let text = text.trim_end();
-            let own = title_of_text(text);
-            let own = if own.is_empty() { title.to_string() } else { own };
-            self.write_parked(lane, &slug(&own), text, why)?;
-            let _ = fs::remove_file(dir.join(file));
-            return Ok(Some(own));
-        }
-        Ok(None)
     }
 }
 

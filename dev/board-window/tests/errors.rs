@@ -161,11 +161,7 @@ fn a_queued_item_gone_from_every_folder_is_dropped() {
     t.file("queue/items/other.md", &format!("Why: Error {ID} again.\n"));
     assert_eq!(status(&t, &store, &[]), Status::Queued);
     std::fs::remove_file(t.path().join("queue/parked/bugs/other.json")).unwrap();
-    // an inbox file waiting to be applied
-    t.file("inbox/bugs/new.item", "**Gone item.**\nWhy: x\n");
-    assert_eq!(status(&t, &store, &[]), Status::Queued);
     // an item file that cannot be read could be this one: not dropped, and said
-    std::fs::remove_file(t.path().join("inbox/bugs/new.item")).unwrap();
     t.file("queue/bugs/broken.json", "{ not json");
     let got = read(&t, &store, &[]).unwrap();
     assert_eq!(got.rows[0].status, Status::Queued);

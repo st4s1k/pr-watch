@@ -95,9 +95,6 @@ fn a_bug_item_lands_in_the_tests_queue_folder() {
     assert!(real.queue().contains("**prw::testsuite::status::the_x fails on v1.2.3.**"));
     let (again, why) = real.add(&item, "tests");
     assert!(!again && why.starts_with("not queued: already queued as"), "{why}");
-    fs::create_dir_all(w.q.tools.join("inbox/tests")).unwrap();
-    fs::write(w.q.tools.join("inbox/tests/one.item"), "**From the inbox.** *(S · bug)* words\n").unwrap();
-    assert!(real.queue().starts_with("**From the inbox.**")); // the inbox's items first
 
     real.flaky("2026-10-07 14:41 abc1234 prw::m::t\n");
     assert_eq!(real.flaky_log().trim(), "2026-10-07 14:41 abc1234 prw::m::t");

@@ -6741,6 +6741,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   reads it there. Why: since the switch on 31 Oct the loop had called `pr-watch-ctl.sh`, which the app no longer
   ships, and it said nothing. PR Watch's Errors link showed 29 open errors while the row showed none in progress. The
   maintainer took the quiz's picks on 2026-11-03 (items errors-loop-reads-prw and rust-error-records-carry-release).
+  Then (2026-11-13). The row says "not queued" only, as `inbox-take` is gone and so is its "inbox not applied". Tools
+  item inbox-goes.
 - **A fix that is no commit is done without a push, and its session is told once to apply it.** When every finding is
   settled and the diff your session sent for the review's read names only files that exist on this Mac outside the
   repo (a description it wrote in its scratchpad), no push can carry it: the findings fixed locally become `done` (the
@@ -7048,6 +7050,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   a runner that stopped with a word stays down until Resume.
   Was: only the top Pause held the jobs.
   Why: the maintainer on 2026-11-07, "I want to be able to pause any job I want". Tools item jobs-card.
+  Then (2026-11-13). The devboard's group "Waiting on the side" is gone, and so are `dev/inbox/` and `inbox-take`. An
+  inbox file never waited on the maintainer: the runner took it in at its next pass. "Needs your answer" stays in
+  /progress only. Why: the maintainer on 2026-11-11, "your picks btw". The picks were to remove the group and its inbox
+  count, with no "Needs your answer" in its place. Tools item inbox-goes.
 - **A queue item is a JSON file in its state's folder that points to its markdown content (2026-10-27).** Content:
   `dev/queue/items/<id>.md`, prose, never moves, never parsed. State: `dev/queue/<lane>|parked|later|done/.../<id>.json`
   with fixed, checked keys (title, size, kind, lane, content, queued, pinned, confirmed, waits, valuable, parked, cut,

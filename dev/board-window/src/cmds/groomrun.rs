@@ -99,10 +99,9 @@ pub fn fold_rules(t: &str, repo: &str, scope: &str) -> String {
     let tools = scope == "tools";
     let lane = if tools { "--lane tools" } else { "[--lane bugs for a Bugs item, --lane refactor for a Refactor item]" };
     let drop = if tools { "tools" } else { "<queue|bugs|refactor>" };
-    let inbox = if tools { "." } else { " (a part still pending in the inbox: delete its file instead)." };
     let how = format!(
         "To fold: put the merged item in a file and run {t}/{PROGRAM} run queue-add <name> <file> {lane} --force, then for each part still queued \
-{t}/{PROGRAM} run groom drop {drop} \"<part title start>\" \"folded into <the merged title>\"{inbox}"
+{t}/{PROGRAM} run groom drop {drop} \"<part title start>\" \"folded into <the merged title>\"."
     );
     format!(
         "Then carry out these rules yourself. \
@@ -161,8 +160,7 @@ maintainer's words or the fuller spec), and proven: \
 started by the runner; nobody is watching. {news} The lists: the item files of the app queue ({t}/queue/app/), \
 the Bugs ({t}/queue/bugs/), the Refactor lane ({t}/queue/refactor/), the parked ones that wait for the maintainer ({t}/queue/parked/app/, \
 {t}/queue/parked/bugs/, {t}/queue/parked/refactor/) and the later ones ({t}/queue/later/app/, {t}/queue/later/bugs/, \
-{t}/queue/later/refactor/), one file per item, and the inbox's pending items ({t}/inbox/*.item, \
-{t}/inbox/bugs/*.item). \
+{t}/queue/later/refactor/), one file per item. \
 Read the new items first. {overlap}Check every item against DECISIONS.md (git -C {repo} show \
 origin/main:DECISIONS.md, its lines starting \"- **\") and the newest decisions (git -C {repo} log -5 -p \
 origin/main -- DECISIONS.md), and each new item against every other item. Shipped (what it asks is on main \

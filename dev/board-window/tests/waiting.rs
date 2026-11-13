@@ -1,34 +1,19 @@
-// The Waiting card, read by the window from real files in a made-up tools folder: the inbox's items to apply, the
-// docs sweep (and "No sweep yet"), what waits on you, and a time said as pr-watch says it. The groom asks nothing, so it has
+// What waits on you, read by the window from real files in a made-up tools folder, the docs sweep (and "No sweep yet"),
+// and a time said as pr-watch says it. The groom asks nothing, so it has
 // no row (the maintainer, 2026-11-08).
 mod common;
-use common::saved;
 use prw_dev::reader::jobrows::Job;
 use prw_dev::reader::parked;
 use prw_dev::reader::waiting::{self, Need, Waiting};
 use prw_dev::reader::when::said;
 use prw_dev::reader::{overlay, Kept};
-use prw_dev::Board;
-use common::{drawn_from, Tools, WIDE};
-use egui_kittest::kittest::Queryable;
+use common::Tools;
 use serde_json::json;
 
 fn waiting_in(t: &Tools) -> Waiting {
     let mut kept = Kept::default();
     let parked = parked::read(&mut kept, t.path());
-    waiting::read(t.path(), &parked)
-}
-
-/// The saved read with the Waiting card and the header's count made from `t`'s files
-fn drawn(t: &Tools) -> common::H {
-    let mut made = json!({});
-    overlay(&mut Kept::default(), t.path(), &mut made);
-    let mut r = saved();
-    r["waiting"] = made["waiting"].clone();
-    r["jobs"] = made["jobs"].clone();
-    let own = made["unread"].as_array().unwrap().iter().filter(|x| x.as_str().unwrap().starts_with("Waiting"));
-    r["unread"] = json!(own.collect::<Vec<_>>());
-    drawn_from(Board::new(r), WIDE)
+    waiting::read(&parked)
 }
 
 fn docs_job(t: &Tools) -> Job {
@@ -54,18 +39,6 @@ fn a_docs_sweep_says_its_count_and_when() {
     let job = docs_job(&t);
     assert_eq!(job.last, hm);
     assert!(job.tip.contains("Last sweep queued: 2."), "{}", job.tip);
-}
-
-#[test]
-fn two_inbox_items_read_two_to_apply() {
-    let t = Tools::new("inbox");
-    t.file("inbox/a.item", "**A.**\n");
-    t.file("inbox/b.item", "**B.**\n");
-    t.file("inbox/.c.item", "hidden");
-    t.file("inbox/d.txt", "not an item");
-    assert_eq!(waiting_in(&t).inbox, Ok(2));
-    let h = drawn(&t);
-    h.get_by_label_contains("To apply");
 }
 
 #[test]

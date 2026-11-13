@@ -322,6 +322,17 @@ fn an_unknown_name_is_refused_with_no_shell() {
 }
 
 #[test]
+fn inbox_take_is_no_command() {
+    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+        .args(["run", "inbox-take", "app"])
+        .env("PR_WATCH_TOOLS", tools("no-inbox-take"))
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("prw-dev run: no command inbox-take"));
+}
+
+#[test]
 fn the_door_runs_a_moved_command_and_prints_help() {
     let t = tools("door-gate");
     let run = |w: &[&str]| Command::new(env!("CARGO_BIN_EXE_prw-dev")).arg("run").args(w).env("PR_WATCH_TOOLS", &t).output().unwrap();

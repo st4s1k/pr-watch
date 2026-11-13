@@ -10,7 +10,7 @@ use crate::read::{folder, holds, tests_job as job_of, Lane};
 use crate::reader::queue::QueueRow;
 use crate::reader::testsjob::{JobState, Outcome};
 use crate::room::plain;
-use crate::run::{cmd, now_iso, or_else, Cmd};
+use crate::run::{cmd, now_iso, Cmd};
 use crate::tables::{PauseMark, Row};
 use crate::theme::{regular, semibold, BODY, RED, SMALL, TEXT, TEXT3};
 use crate::Board;
@@ -72,17 +72,14 @@ pub fn suite_log(ui: &mut Ui, b: &mut Board) {
 
 const BY_YOU: &str = "parked by you";
 
-/// What a queue row's Park, VIP and Pause here run (Pause here marks the item the runner stops before; on the paused row it takes the mark away): Park puts the item in parked/ (the tools lane's by queuedir, the others by the
-/// inbox and `park`, parkio.ts); VIP marks it, un-VIP takes the mark off
+/// What a queue row's Park, VIP and Pause here run (Pause here marks the item the runner stops before; on the paused row it takes the mark away): Park puts the item in parked/ (the tools lane's by queuedir, the others by
+/// `park`, parkio.ts); VIP marks it, un-VIP takes the mark off
 pub fn queue_command(lane: &str, what: &str, row: &Row) -> Cmd {
     let title = row.title.as_str();
     match what {
         "Park" if lane == "tools" => cmd(&["queuedir", "park", "tools", title, BY_YOU]),
-        // an inbox item is parked in the inbox; a queue row is not one, and `park` takes it from the queue (parkio.ts)
-        "Park" => or_else(
-            cmd(&["queuedir", "parkinbox", title, BY_YOU]),
-            &["park", "-", BY_YOU, title, folder(lane)],
-        ),
+        // `park` takes the row from the queue (parkio.ts)
+        "Park" => cmd(&["park", "-", BY_YOU, title, folder(lane)]),
         "Pause here" if row.pause == PauseMark::Yours => cmd(&["pause-at", lane]), // Unpause
         "Pause here" => cmd(&["pause-at", lane, title]),
         // a lifted row has no mark of its own: un-VIP takes off the marked item's, in that item's lane

@@ -6,7 +6,7 @@ use crate::controls::{self, dropdown};
 use crate::icons::Icon;
 use crate::parts::{cut, pill, quiet};
 use crate::reader::checklog::{self, CheckLog};
-use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT, TEXT3};
+use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT3};
 use crate::Board;
 use eframe::egui::Ui;
 use std::sync::atomic::{AtomicBool, Ordering};

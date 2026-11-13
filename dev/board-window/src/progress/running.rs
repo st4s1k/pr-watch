@@ -72,7 +72,7 @@ fn room_wait(p: Option<&GatePause>) -> String {
     format!("waits for room{}", p.filter(|p| !p.until.is_empty()).map_or(String::new(), |p| format!(" · about {}", p.until)))
 }
 
-/// A runner as a row needs it: its state, what it does, what waits in its list and inbox, its words when it waits for work
+/// A runner as a row needs it: its state, what it does, what waits in its list, its words when it waits for work
 /// (`idle`) and the lines only it has (`more`)
 struct Lane<'a> {
     state: &'a str,
@@ -80,13 +80,12 @@ struct Lane<'a> {
     paused: Option<&'a GatePause>,
     doing: Vec<String>,
     count: usize,
-    inbox: usize,
     idle: Option<String>,
     more: Vec<String>,
 }
 
-/// A runner's lines: what it does and then a state worth saying, else its state and what waits ("11 in its list, 9 more in the
-/// inbox"); then its own lines. `by_you`: the board's Stop stopped everything
+/// A runner's lines: what it does and then a state worth saying, else its state and what waits
+/// ("11 in its list"); then its own lines. `by_you`: the board's Stop stopped everything
 fn lane(l: Lane, by_you: bool) -> Vec<String> {
     let mut state = match l.state {
         "off" => "not running (start it with prw-dev run start)".to_string(),
@@ -102,13 +101,7 @@ fn lane(l: Lane, by_you: bool) -> Vec<String> {
         ("paused", _, _) => state = room_wait(l.paused),
         _ => {}
     }
-    let waits = if l.count > 0 || l.inbox > 0 {
-        let list = if l.count > 0 { format!("{} in its list", l.count) } else { "nothing in its list".to_string() };
-        let inbox = if l.inbox > 0 { format!(", {}{} in the inbox", l.inbox, if l.count > 0 { " more" } else { "" }) } else { String::new() };
-        vec![format!("{list}{inbox}")]
-    } else {
-        vec![]
-    };
+    let waits = if l.count > 0 { vec![format!("{} in its list", l.count)] } else { vec![] };
     let mut lines = if !l.doing.is_empty() {
         let mut lines = l.doing;
         if !state.is_empty() && l.state != "waiting" {
@@ -137,9 +130,9 @@ fn state_word(s: State) -> &'static str {
     }
 }
 
-/// The inbox files a runner could not apply ('' the feature runner, 'bugs')
+/// The items a runner could not queue ('' the feature runner, 'bugs')
 fn not_applied(ex: &Extra, lane: &str) -> Vec<String> {
-    ex.not_applied.iter().filter(|n| n.lane == lane).map(|n| format!("inbox at {}: {}", n.time.get(11..).unwrap_or(""), n.text)).collect()
+    ex.not_applied.iter().filter(|n| n.lane == lane).map(|n| format!("at {}: {}", n.time.get(11..).unwrap_or(""), n.text)).collect()
 }
 
 /// How long the build of the row being built is expected to take, minutes
@@ -199,7 +192,7 @@ fn build(r: &Value, ex: &Extra, by_you: bool) -> Vec<String> {
         _ => {}
     }
     let idle = format!("{}{}", if queue.rows.is_empty() { "waiting for an item" } else { "between items" }, if ex.last.is_empty() { String::new() } else { format!(" · last: {}", ex.last) });
-    lane(Lane { state, stopped: runner.stopped.as_ref(), paused: runner.paused.as_ref(), doing: now, count: queue.rows.len(), inbox: ex.inbox_of("queue"), idle: Some(idle), more }, by_you)
+    lane(Lane { state, stopped: runner.stopped.as_ref(), paused: runner.paused.as_ref(), doing: now, count: queue.rows.len(), idle: Some(idle), more }, by_you)
 }
 
 /// Tools: the tools runner and its item in flight at its stage, with its builder's note
@@ -224,11 +217,10 @@ fn tools(r: &Value, ex: &Extra, by_you: bool) -> Vec<String> {
         Err(why) => more.extend(unknown("the tools item in flight", &why.to_string())),
     }
     let count = read::queue(r, "tools").rows.len();
-    lane(Lane { state: state_word(runner.state), stopped: runner.stopped.as_ref(), paused: None, doing: now, count, inbox: 0, idle: None, more }, by_you)
+    lane(Lane { state: state_word(runner.state), stopped: runner.stopped.as_ref(), paused: None, doing: now, count, idle: None, more }, by_you)
 }
 
-/// Bugs: the bug runner; Fixes: the tests runner; Refactor: the Refactor runner, the same with their own words (`inbox`: the lane its
-/// inbox files name)
+/// Bugs: the bug runner; Fixes: the tests runner; Refactor: the Refactor runner, the same with their own words 
 fn bugs(r: &Value, ex: &Extra, key: &str, noun: &str, by_you: bool) -> Vec<String> {
     let runner: Runner = match read::runner(r, key) {
         Ok(runner) => runner,
@@ -240,7 +232,7 @@ fn bugs(r: &Value, ex: &Extra, key: &str, noun: &str, by_you: bool) -> Vec<Strin
     let idle = format!("waiting for {article} {noun} (it looks at main every 5 min)");
     let lane_key = if key == "queue" { "" } else { key };
     lane(
-        Lane { state: state_word(runner.state), stopped: runner.stopped.as_ref(), paused: runner.paused.as_ref(), doing: now, count: queue.rows.len(), inbox: ex.inbox_of(key), idle: Some(idle), more: not_applied(ex, lane_key) },
+        Lane { state: state_word(runner.state), stopped: runner.stopped.as_ref(), paused: runner.paused.as_ref(), doing: now, count: queue.rows.len(), idle: Some(idle), more: not_applied(ex, lane_key) },
         by_you,
     )
 }

@@ -8,38 +8,17 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// What a press runs: commands one after the other (each the words after `prw-dev run`), stopped at the first
-/// that fails; none: the press only changes the view. A call of the one word ELSE parts them: the calls after it run only
-/// when the ones before it failed
+/// that fails; none: the press only changes the view
 pub type Cmd = Vec<Vec<String>>;
-
-/// The call that parts a command's first way from its second (`or_else`)
-const ELSE: &str = "||";
 
 /// A command of one call, from its words
 pub fn cmd(words: &[&str]) -> Cmd {
     vec![words.iter().map(|w| w.to_string()).collect()]
 }
 
-/// The command `first`, and when it fails the call `words` instead (a park: the inbox's item first, else the queue's)
-pub fn or_else(mut first: Cmd, words: &[&str]) -> Cmd {
-    first.push(vec![ELSE.to_string()]);
-    first.extend(cmd(words));
-    first
-}
-
-/// Runs a command's calls with `runner`: its last answer, or the first failure; after ELSE the calls run only if the
-/// ones before failed
+/// Runs a command's calls with `runner`: its last answer, or the first failure
 pub fn run_steps(runner: &dyn Runner, steps: &[Vec<String>]) -> Result<String, Error> {
-    let at = steps.iter().position(|s| s.first().map(String::as_str) == Some(ELSE));
-    let (way, other) = match at {
-        Some(i) => (&steps[..i], &steps[i + 1..]),
-        None => (steps, &steps[..0]),
-    };
-    let first = way.iter().try_fold(String::new(), |_, args| runner.run(args));
-    if first.is_ok() || other.is_empty() {
-        return first;
-    }
-    other.iter().try_fold(String::new(), |_, args| runner.run(args))
+    steps.iter().try_fold(String::new(), |_, args| runner.run(args))
 }
 
 /// This Mac's time now as the runner writes it ("2026-10-29T10:41:07"), from `date`
@@ -117,7 +96,6 @@ pub fn failure_line(why: &str) -> String {
 pub struct Recorder {
     calls: Arc<Mutex<Vec<Vec<String>>>>,
     answer: Arc<Mutex<Result<String, String>>>,
-    refused: Arc<Mutex<Option<String>>>,
     slow: Arc<Mutex<Duration>>,
 }
 
@@ -126,7 +104,6 @@ impl Recorder {
         Recorder {
             calls: Arc::default(),
             answer: Arc::new(Mutex::new(Ok(String::new()))),
-            refused: Arc::default(),
             slow: Arc::default(),
         }
     }
@@ -141,11 +118,6 @@ impl Recorder {
         *self.slow.lock().unwrap() = time;
     }
 
-    /// A call with this word in it fails (the others answer as told)
-    pub fn refuses(&self, word: &str) {
-        *self.refused.lock().unwrap() = Some(word.to_string());
-    }
-
     /// The calls so far, each as its words joined by a space
     pub fn calls(&self) -> Vec<String> {
         let all = self.calls.lock().unwrap();
@@ -157,11 +129,6 @@ impl Runner for Recorder {
     fn run(&self, args: &[String]) -> Result<String, Error> {
         self.calls.lock().unwrap().push(args.to_vec());
         std::thread::sleep(*self.slow.lock().unwrap());
-        if let Some(word) = self.refused.lock().unwrap().as_ref() {
-            if args.contains(word) {
-                return Err(Error::Failed(format!("{word} refused")));
-            }
-        }
         self.answer.lock().unwrap().clone().map_err(Error::Failed)
     }
 }

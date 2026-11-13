@@ -29,7 +29,7 @@ pub struct Failed {
 
 /// What the bug items need of the world besides a job's own
 pub trait BugWorld: JobWorld {
-    /// The queue's text now: the inboxes' items, and the queued items of app, bugs and tests
+    /// The queue's text now: the queued items of app, bugs and tests
     fn queue(&mut self) -> String;
     /// tests-job.json: `test` failed, or was queued
     fn tests_job(&mut self, step: Step, tag: &str, test: &str);

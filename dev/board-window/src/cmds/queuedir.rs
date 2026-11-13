@@ -1,5 +1,5 @@
 // `prw-dev run queuedir <verb> ...`, the queue folder by hand and for the runner (the twin of runner/ts/queuedir.mjs's `run`): the verbs that
-// move an item between the folder's folders, the verbs that make an item from text (replace, replace-part, drop-part, fold, parkinbox) and
+// move an item between the folder's folders, the verbs that make an item from text (replace, replace-part, drop-part, fold) and
 // sync. One commit on branch `queue`, pushed at once, one lock for the whole call (state/queue-folder.lock.d, the one every writer of the folder takes).
 // Exit 0 when the change is on origin; 1 with one line on stderr for a refusal or a wrong call; 1 with no line when the push failed
 // (queue.log says why).
@@ -10,7 +10,7 @@ use crate::Error;
 use std::path::Path;
 
 /// The verbs this runs
-pub const VERBS: [&str; 17] = ["ensure", "sync", "done", "fold", "drop", "remove", "replace", "replace-part", "drop-part", "park", "parkinbox", "retry", "pin", "unpark", "later", "move", "queue-it"];
+pub const VERBS: [&str; 16] = ["ensure", "sync", "done", "fold", "drop", "remove", "replace", "replace-part", "drop-part", "park", "retry", "pin", "unpark", "later", "move", "queue-it"];
 
 /// The wrong-call text, as queuedir.mjs said it
 pub const USAGE: &str = "queuedir: the queue as a folder of item files (dev/queue/<lane>/<id>.json and dev/queue/items/<id>.md)
@@ -30,7 +30,6 @@ pub const USAGE: &str = "queuedir: the queue as a folder of item files (dev/queu
   prw-dev run queuedir drop-part <lane> <name> <part> <why>  one part out of a fold, its file removed; the last part is refused
                                                       (replace, replace-part and drop-part are refused on an item being built)
   prw-dev run queuedir park <lane> <name> <why>      the item to parked/<lane>/ with its time and why
-  prw-dev run queuedir parkinbox <title> <why>       an inbox file (dev/inbox/, bugs/, tests/) to a parked item with its time and why
   prw-dev run queuedir retry <lane> <name> <why>      the item stays queued, pinned first, marked 'Retry alone: <why>'
   prw-dev run queuedir pin <lane> <name> <why>        the queued item first in its lane, pinned (refused while it builds)
   prw-dev run queuedir unpark <lane> <name>          a parked item back in the lane, parked and cut off, its queued time new
@@ -84,7 +83,7 @@ fn edited(q: &Queue, done: Result<(), Error>, message: &str) -> Went {
 fn wanted(how: &str, count: usize) -> bool {
     match how {
         "ensure" | "sync" => count == 1,
-        "unpark" | "queue-it" | "parkinbox" => count == 3,
+        "unpark" | "queue-it" => count == 3,
         "fold" => count >= 6,
         "replace" => count == 4 || count == 5, // replace may name its commit
         "replace-part" | "drop-part" => count == 5,
@@ -97,7 +96,7 @@ fn go(q: &Queue, args: &[String]) -> Went {
     if !q.ensure() {
         return Went::NotPushed;
     }
-    let lane_ok = matches!(how, "ensure" | "sync" | "parkinbox") || args.get(1).is_some_and(|l| crate::reader::items::lanes().any(|(k, _)| k == l));
+    let lane_ok = matches!(how, "ensure" | "sync") || args.get(1).is_some_and(|l| crate::reader::items::lanes().any(|(k, _)| k == l));
     if !wanted(how, args.len()) || !lane_ok {
         return Went::Refused(USAGE.to_string());
     }
@@ -109,11 +108,6 @@ fn go(q: &Queue, args: &[String]) -> Went {
     with_lock(&lock, || match how {
         "sync" if q.sync() => Went::Pushed,
         "sync" => Went::NotPushed,
-        "parkinbox" => match q.park_inbox(word(1), word(2)) {
-            Err(why) => Went::Refused(why.to_string()),
-            Ok(None) => Went::Refused(format!("queuedir parkinbox: no inbox item '{}'", word(1))),
-            Ok(Some(title)) => edited(q, Ok(()), &format!("parked: {title}")),
-        },
         "fold" => fold(q, word(1), word(2), word(3), &args[4..]),
         _ => change(q, how, word(1), word(2), word(3), word(4)),
     })

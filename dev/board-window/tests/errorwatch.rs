@@ -44,7 +44,7 @@ fn record(id: &str, more: Value) -> Value {
 
 /// A runner's own error, as runner.rs makes one
 fn runner(more: Value) -> Value {
-    let mut r = json!({"id": RUNNER, "severity": "error", "source": "Tests runner", "message": "inbox not applied: x", "detail": null, "link": null,
+    let mut r = json!({"id": RUNNER, "severity": "error", "source": "Tests runner", "message": "not queued: x", "detail": null, "link": null,
         "failingSince": "2026-10-06T20:00:00", "firstSeen": "k", "count": 1, "lane": "tools"});
     r.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
     r
@@ -428,8 +428,8 @@ fn lines_prints_a_records_dev_line_once() {
     k.runner = Some(vec![runner(json!({}))]);
     k.take(0);
     assert_eq!(k.cli(&["--lines", RUNNER]), ""); // no outcome yet: no line
-    k.cli(&["--outcome", RUNNER, "bug", "The inbox applies a tree."]);
-    assert_eq!(k.cli(&["--lines", RUNNER]), "Error: Tests runner: inbox not applied: x. Queued: tools bug \"The inbox applies a tree.\".");
+    k.cli(&["--outcome", RUNNER, "bug", "The queue takes a tree."]);
+    assert_eq!(k.cli(&["--lines", RUNNER]), "Error: Tests runner: not queued: x. Queued: tools bug \"The queue takes a tree.\".");
     assert_eq!(k.cli(&["--lines", RUNNER]), ""); // told: not again
     assert_eq!(k.store[0]["toldDev"], "2026-10-06T21:00:00");
 }

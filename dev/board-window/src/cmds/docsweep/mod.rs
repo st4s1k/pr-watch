@@ -11,8 +11,8 @@
 //   docsweep queue [--unfinished]               after the session: one docs item ("Docs sweep: <pages>.", S, M over 4 pages), a bullet per
 //                                               page with its drifts and its pictures to re-shoot in it, through queue-add. A page under
 //                                               dev/ is queued only when DEV_PAGES names it, in the tools lane, its own item. A page a
-//                                               waiting sweep item names (the queue folder, parked items, the inbox) is left; when a sweep
-//                                               item waits in the queue or the inbox, the new pages fold into it: it goes out (its files
+//                                               waiting sweep item names (the queue folder, parked items) is left; when a sweep
+//                                               item waits in the queue, the new pages fold into it: it goes out (its files
 //                                               deleted) and the one new item holds both, every Confirmed line kept. --unfinished: the
 //                                               session did not end READY, so the next sweep starts from this one's "from". Prints what it
 //                                               did, in one line for queue.log
@@ -32,9 +32,8 @@ use super::told::{failed, print, said, Told};
 use crate::control::RealTmux;
 use crate::error::IoAt;
 use crate::pictures::pngdpi;
-use crate::queue::inbox::inbox_files;
 use crate::queue::pair::{files_of, md_of, pairs_in, rel_of};
-use crate::queue::text::{text_of, title_of_text};
+use crate::queue::text::text_of;
 use crate::queue::{iso_now, Queue};
 use crate::ship::world::Real as Ship;
 use crate::ship::World as _;
@@ -129,16 +128,12 @@ struct Waits {
     files: Vec<PathBuf>,
 }
 
-/// The lane's items that wait: its queue folder, the inbox's files for the app, then the ones parked for the maintainer
+/// The lane's items that wait: its queue folder, then the ones parked for the maintainer
 fn waiting_items(q: &Queue, lane: &str) -> Vec<Waits> {
     let mut found: Vec<Waits> = vec![];
     for i in pairs_in(&q.root, lane) {
         let files = files_of(&rel_of("queued", lane, &i.id), &i).iter().map(|file| q.root.join(file)).collect();
         found.push(Waits { title: i.title.clone(), text: text_of(&i, &md_of(&q.root, &i)), files });
-    }
-    if lane == "app" {
-        let inbox = q.tools.join("inbox");
-        found.extend(inbox_files(&inbox).into_iter().map(|(name, text)| Waits { title: title_of_text(&text), text, files: vec![inbox.join(name)] }));
     }
     found.extend(pairs_in(&q.root, &format!("parked/{lane}")).into_iter().map(|i| Waits { title: i.title.clone(), text: text_of(&i, &md_of(&q.root, &i)), files: vec![] }));
     found

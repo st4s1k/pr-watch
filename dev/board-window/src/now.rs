@@ -83,10 +83,10 @@ pub fn apply(read: &mut Value, args: &[String]) -> Option<Value> {
             let on = word(0) == "vip";
             rows(read, lane, |q| q.rows.iter_mut().filter(|x| x.title == word(2)).for_each(|x| x.vip = on));
         }
-        "queuedir" if word(1) == "park" || word(1) == "parkinbox" => {
-            let title = if word(1) == "park" { word(3) } else { word(2) };
+        // `park - <by> <title> <folder>` and `queuedir park <lane> <title> <why>`: the title is the fourth word of both
+        "park" | "queuedir" if word(0) == "park" || word(1) == "park" => {
             for l in LANES {
-                rows(read, l, |q| q.rows.retain(|x| x.title != title));
+                rows(read, l, |q| q.rows.retain(|x| x.title != word(3)));
             }
         }
         "errorwatch" if word(1) == "--clear-shown" => {

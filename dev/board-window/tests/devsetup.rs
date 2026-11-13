@@ -146,6 +146,21 @@ fn macos_names_developer_tools_only_when_a_first_start_is_slow() {
 }
 
 #[test]
+fn state_removes_an_inbox_with_no_file() {
+    let (top, repo) = clone("inbox");
+    let inbox = repo.join("dev/inbox");
+    fs::create_dir_all(inbox.join("bugs/done")).unwrap();
+    let out = setup(&top, &repo, "state", &[]);
+    assert!(said(&out).contains("inbox: removed (nothing reads it)"), "{}", said(&out));
+    assert!(!inbox.exists(), "an inbox of empty folders is gone");
+    write(&inbox.join("a.item"), "**A.**\n");
+    let out = setup(&top, &repo, "state", &[]);
+    assert!(said(&out).contains("inbox: holds files, left as it is"), "{}", said(&out));
+    assert!(inbox.join("a.item").exists(), "an inbox with a file stays");
+    let _ = fs::remove_dir_all(&top);
+}
+
+#[test]
 fn a_wrong_part_prints_the_parts_and_exits_2() {
     let (top, repo) = clone("wrong");
     let out = setup(&top, &repo, "nonsense", &[]);

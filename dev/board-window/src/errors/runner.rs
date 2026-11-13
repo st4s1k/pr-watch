@@ -1,5 +1,5 @@
 // The runners' own red errors as error records, for the errors loop to triage like PR Watch's (the maintainer, 2026-10-26:
-// "Errors, sorted, and I'm told"): a stop of either runner, an inbox file not applied, a Stuck row. Each is a record of the
+// "Errors, sorted, and I'm told"): a stop of either runner, an item not queued, a Stuck row. Each is a record of the
 // tools lane, whose id holds the error's own key: the same error is one record, however often it is read. Pure: the board's
 // data comes in (progress/json.rs). Twin of runner/ts/runnererrors.ts, which is gone.
 use super::store::said;
@@ -12,7 +12,7 @@ static OWN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(stopped|bugs-stopp
 static CLOCK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[0-9]{2}:[0-9]{2}$").expect("a fixed pattern"));
 static FULL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2})$").expect("a fixed pattern"));
 
-/// An inbox's runner
+/// A lane's runner
 fn source_of(lane: &str) -> &'static str {
     match lane {
         "bugs" => "Bug runner",

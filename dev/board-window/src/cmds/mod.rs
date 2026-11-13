@@ -4,7 +4,7 @@
 // live here too (overlap).
 // `side-by-side` (the pictures, pictures/) is here too, with `progress`, `health-check`, `tools-flight` and `live`.
 // `queuedir` (queuedir.rs) runs here whole: the moves, the verbs that make an item from text, and sync. `queue-add` (queueadd.rs),
-// `unpark` (unpark.rs) and `inbox-take` (inboxtake.rs) run here whole too, with the fold question (`queue-propose`, queuepropose.rs).
+// `unpark` (unpark.rs) run here whole too, with the fold question (`queue-propose`, queuepropose.rs).
 // `groom` (groom.rs, its session groomrun.rs) and `docsweep` (docsweep/) run here whole (part 6, the seventh slice). The runners' switches (control/: pause, resume, pause-at, status, start-<runner>, stop-<runner>, start-tests,
 // stop-tests, stop-errors, unwatch), the starts (start, boot, restart, restart-wait) and the Stop (stop, stop-all, stop-wait) run here whole, as do the health loop (health-loop), the lock on origin (origin-lock take) and `health` (control/health.rs).
 // `vip` and `unvip` (queue/vip.rs) and `part-built` (partbuilt.rs) run here whole too (part 6, the first slice), as do `park` and `release`
@@ -34,7 +34,6 @@ pub mod groomcheck;
 pub mod groomrun;
 pub mod itemwriter;
 pub mod healthcheck;
-pub mod inboxtake;
 pub mod lanemark;
 pub mod limitalert;
 pub mod limited;
@@ -144,7 +143,6 @@ const HELP: &[(&str, &str, &str)] = &[
     ("queue-add", queueadd::ARGS, queueadd::HELP),
     ("queue-propose", queuepropose::ARGS, queuepropose::HELP),
     ("unpark", unpark::ARGS, unpark::HELP),
-    ("inbox-take", inboxtake::ARGS, inboxtake::HELP),
     ("groom", groom::ARGS, groom::HELP),
     ("docsweep", docsweep::ARGS, docsweep::HELP),
     ("item", itemwriter::ARGS, itemwriter::HELP),
@@ -163,7 +161,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("tools-loop", "", "the tools runner's loop (tmux pr-watch-tools-runner): the tools' own queue built one item at a time, each in a fresh worktree, then checked and landed or parked.\nIt ends on its stop (stop-tools). Exit 0 stopped, 1 stopping (said why in queue.log: the watchdog looks)."),
     ("gate-ask", "", "a runner's ask at the usage gate before its next build (LANE names the runner): the build's cost and what the other runners' builds still spend, then `usage --gate`.\nOne ask at a time (state/.gate-ask); one let go leaves its claim (state/.gate-claims.json). Exit 0 there is room, 1 it waits (state/queue.log says why)."),
     ("tools-land", crate::toolsland::cmd::ARGS, "the tools runner's second half by hand: land (its own check, one fix session, the push to main, the item out of its queue, the clone taking main),\npark (the item to parked/tools/ with the why, its branch kept) and settle (the clone takes main once nothing is in the way). Exit 0 done, parked too; 2 a wrong call."),
-    ("queuedir", "<ensure|sync|done|fold|drop|remove|replace|replace-part|drop-part|park|parkinbox|retry|pin|unpark|later|move|queue-it> ...", "the queue folder by hand and for the runner, one commit on branch queue pushed at once: ensure (the worktree there), sync (files written by hand committed, the branch pulled and pushed), done <lane> <name> <sha>, fold <lane> <size> <title> <id> <id>..., drop <lane> <name> <why>, remove <lane> <name> <word>, replace <lane> <name> <file> [sha], replace-part <lane> <name> <part> <file>, drop-part <lane> <name> <part> <why>, park|retry|pin|later <lane> <name> <why>, parkinbox <title> <why>, unpark|queue-it <lane> <name>, move <lane> <name> <to lane>. Exit 0 when the change is on origin, 1 when refused or not pushed; a wrong call says each form."),
+    ("queuedir", "<ensure|sync|done|fold|drop|remove|replace|replace-part|drop-part|park|retry|pin|unpark|later|move|queue-it> ...", "the queue folder by hand and for the runner, one commit on branch queue pushed at once: ensure (the worktree there), sync (files written by hand committed, the branch pulled and pushed), done <lane> <name> <sha>, fold <lane> <size> <title> <id> <id>..., drop <lane> <name> <why>, remove <lane> <name> <word>, replace <lane> <name> <file> [sha], replace-part <lane> <name> <part> <file>, drop-part <lane> <name> <part> <why>, park|retry|pin|later <lane> <name> <why>, unpark|queue-it <lane> <name>, move <lane> <name> <to lane>. Exit 0 when the change is on origin, 1 when refused or not pushed; a wrong call says each form."),
 ];
 
 /// Runs a moved command with the words after `prw-dev run`; none when the command is not one of the moved ones.
@@ -267,7 +265,6 @@ pub fn main(args: &[String]) -> i32 {
         "queuedir" => return queuedir::main(&tools, &args[1..]), // 1 refused or not pushed
         "queue-add" => return queueadd::main(&tools, &args[1..]), // 1 refused, 2 a lane that is none
         "unpark" => return unpark::main(&tools, &args[1..]),
-        "inbox-take" => return inboxtake::main(&tools, &args[1..]),
         "vip" | "unvip" => return told::print(crate::queue::vip::main(&tools, args)), // 2 a wrong call, no such item, or no mark to take off
         "part-built" => return partbuilt::main(&tools, &args[1..]), // 1 no fold or a wrong N
         "park" => return crate::ship::park::main(&tools, &args[1..]), // 1 no item, 2 a wrong call

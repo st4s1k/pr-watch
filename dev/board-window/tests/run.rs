@@ -151,11 +151,7 @@ fn a_queue_row_parks_and_marks_vip_and_a_parked_row_comes_back() {
     right_click(&mut h, &queued);
     click(&mut h, "Park", 0);
     wait_for(&mut h, &rec, 2);
-    // an inbox item is parked by its first call alone; a queue row is not one (see the next test)
-    assert_eq!(
-        rec.calls(),
-        [format!("vip queue {full}"), format!("queuedir parkinbox {full} parked by you")]
-    );
+    assert_eq!(rec.calls(), [format!("vip queue {full}"), format!("park - parked by you {full} app")]);
     let parked = &r["parked"]["queue"]["rows"][0];
     hover(&mut h, &first(parked));
     click(&mut h, "Unpark", 0);
@@ -164,23 +160,6 @@ fn a_queue_row_parks_and_marks_vip_and_a_parked_row_comes_back() {
         rec.calls()[2],
         format!("unpark app {} {}", title(&parked["title"]), title(&parked["file"]))
     );
-}
-
-#[test]
-fn a_queue_row_that_is_no_inbox_item_is_parked_from_the_queue() {
-    let rec = Recorder::new();
-    rec.refuses("parkinbox"); // `queuedir parkinbox` finds no inbox item of that title
-    let r = read();
-    let full = title(&next(&r, "queue", 0)["title"]);
-    let mut h = running(r.clone(), &rec, WIDE);
-    right_click(&mut h, &first(&next(&r, "queue", 0)));
-    click(&mut h, "Park", 0);
-    wait_for(&mut h, &rec, 2);
-    assert_eq!(
-        rec.calls(),
-        [format!("queuedir parkinbox {full} parked by you"), format!("park - parked by you {full} app")]
-    );
-    assert!(h.state().failed.is_empty(), "the second way worked: {:?}", h.state().failed);
 }
 
 #[test]

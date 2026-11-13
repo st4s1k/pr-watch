@@ -21,7 +21,7 @@ use std::time::Duration;
 /// The cards in reading order, with the first folds (Settings, Jobs settings, Notifications, Errors and Sessions folded to
 /// their header, the Tools lane too): Usage first, then Runners, Jobs, Notifications and Errors; a lane's
 /// header comes before its parts, and an empty Done, Parked or Later is not drawn (the day case has rows in all of them)
-const CARDS: [&str; 38] = [
+const CARDS: [&str; 37] = [
     "USAGE",
     "WEEK CHART",
     "RUNNERS",
@@ -30,7 +30,6 @@ const CARDS: [&str; 38] = [
     "JOBSET",
     "NOTIFICATIONS",
     "ERRORS",
-    "WAITING",
     "SESSIONS",
     "RELEASED",
     "QUEUES",
@@ -63,12 +62,11 @@ const CARDS: [&str; 38] = [
 ];
 
 /// The sections and the lanes: each a card as wide as the others
-const SECTIONS: [&str; 12] = [
+const SECTIONS: [&str; 11] = [
     "RUNNERS",
     "NOTIFICATIONS",
     "ERRORS",
     "USAGE",
-    "WAITING",
     "SESSIONS",
     "RELEASED",
     "FEATURES",
@@ -264,7 +262,7 @@ fn no_text_runs_past_its_box_or_widens_the_cards() {
         let screen = h.ctx.content_rect();
         let (left, full) = (
             card(&h, "RUNNERS").frame.max.x,
-            card(&h, "WAITING").frame.max.x,
+            card(&h, "SESSIONS").frame.max.x,
         );
         for d in drawn(&h.ctx) {
             let over = |a: f32, b: f32| a > b + 0.5;

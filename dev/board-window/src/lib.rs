@@ -128,7 +128,7 @@ pub use parts::{drawn, Drawn};
 pub use links::web;
 pub use pin::heads;
 pub use tables::hovered_row;
-pub use run::{cmd, or_else, Cmd, Recorder, Runner, Shell};
+pub use run::{cmd, Cmd, Recorder, Runner, Shell};
 pub use runners::band_words;
 pub use status::{summary, watchdog_words};
 
@@ -382,7 +382,6 @@ impl Board {
                 columns::top(ui, self);
                 notes::notifications(ui, self);
                 notes::errors(ui, self);
-                side::waiting(ui, self);
                 side::sessions(ui, self);
                 side::released(ui, self);
                 lane::all(ui, self);

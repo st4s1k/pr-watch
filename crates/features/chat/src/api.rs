@@ -73,7 +73,7 @@ pub fn send(
                 200,
                 json!({"ok": true, "messages": [], "chat": spec::public(&Chat::get(conn, &chat.id).unwrap_or(chat))}),
             ),
-            Err(why) => answer(409, &why),
+            Err(why) => answer(409, &why.to_string()),
         };
     }
     match session::send(state_dir, conn, &chat, (text, &offered), now) {
@@ -84,7 +84,7 @@ pub fn send(
                 json!({"ok": true, "messages": added, "chat": spec::public(&chat)}),
             )
         }
-        Err(why) => answer(409, &why),
+        Err(why) => answer(409, &why.to_string()),
     }
 }
 
@@ -104,7 +104,7 @@ pub fn stop(
             200,
             json!({"ok": true, "chat": spec::public(&Chat::get(conn, &chat.id).unwrap_or(chat))}),
         ),
-        Err(why) => answer(409, &why),
+        Err(why) => answer(409, &why.to_string()),
     }
 }
 
@@ -124,7 +124,7 @@ pub fn close(
             200,
             json!({"ok": true, "chat": spec::public(&Chat::get(conn, &chat.id).unwrap_or(chat))}),
         ),
-        Err(why) => answer(409, &why),
+        Err(why) => answer(409, &why.to_string()),
     }
 }
 

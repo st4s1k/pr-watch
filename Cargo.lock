@@ -1821,6 +1821,7 @@ dependencies = [
  "prw-usage",
  "rusqlite",
  "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

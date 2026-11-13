@@ -84,7 +84,7 @@ impl Real {
     }
 
     /// What a command of the queue refused, as a queue.log line
-    fn refused<T>(&mut self, went: Result<T, String>) {
+    fn refused<T, E: std::fmt::Display>(&mut self, went: Result<T, E>) {
         if let Err(why) = went {
             self.ship.say(&format!("  {why}"));
         }

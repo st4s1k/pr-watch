@@ -93,7 +93,7 @@ pub fn vip_done(ship: &Ship, name: &str) {
 pub fn new_items(ship: &Ship) -> Vec<String> {
     let (q, lane) = (&ship.q, ship.lane.folder.as_str());
     if let Err(why) = queuedir::run_on(q, &["sync".to_string()]) {
-        q.say(&why);
+        q.say(&why.to_string());
     }
     let all = q.items_in("queued", lane);
     let file = ship.state(&format!("queue-seen-{lane}.json"));

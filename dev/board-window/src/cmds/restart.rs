@@ -7,6 +7,9 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use crate::error::IoAt;
+use crate::Error;
+
 /// The program to start: the app's own (its link in the apps folder points at this crate's program), so a restart
 /// started from the app stays the app in the Dock; else the crate's program
 pub fn program(krate: &Path, apps: &Path) -> PathBuf {
@@ -27,36 +30,36 @@ pub fn last_error(said: &str) -> String {
 pub fn restart_with(
     tools: &Path,
     place: Option<&str>,
-    build: impl FnOnce() -> Result<(), String>,
-    start: impl FnOnce(&Path, &[String]) -> Result<(), String>,
-) -> Result<String, String> {
-    build().map_err(|said| last_error(&said))?;
-    fs::create_dir_all(tools.join("state")).map_err(|e| e.to_string())?;
+    build: impl FnOnce() -> Result<(), Error>,
+    start: impl FnOnce(&Path, &[String]) -> Result<(), Error>,
+) -> Result<String, Error> {
+    build().map_err(|said| Error::Failed(last_error(&said.to_string())))?;
+    fs::create_dir_all(tools.join("state"))?;
     let program = program(&tools.join("board-window"), Path::new("/Applications"));
     start(&program, &[tools.display().to_string(), place.unwrap_or("restart").to_string()])?;
     Ok("restarted".into())
 }
 
 /// cargo builds the crate; its words when it fails
-pub fn build(tools: &Path) -> Result<(), String> {
+pub fn build(tools: &Path) -> Result<(), Error> {
     let manifest = tools.join("board-window/Cargo.toml");
-    let out = Command::new(crate::bundle::cargo()).args(["build", "--release", "--manifest-path"]).arg(manifest).current_dir(tools).output().map_err(|e| e.to_string())?;
-    if out.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&out.stderr).to_string()) }
+    let out = Command::new(crate::bundle::cargo()).args(["build", "--release", "--manifest-path"]).arg(manifest).current_dir(tools).output()?;
+    if out.status.success() { Ok(()) } else { Err(Error::Failed(String::from_utf8_lossy(&out.stderr).to_string())) }
 }
 
 /// Starts the program apart from this one (its own process group), what it says going to state/prw-dev.log
-fn start(tools: &Path, program: &Path, argv: &[String]) -> Result<(), String> {
-    let log = OpenOptions::new().create(true).append(true).open(tools.join("state/prw-dev.log")).map_err(|e| e.to_string())?;
-    let err = log.try_clone().map_err(|e| e.to_string())?;
+fn start(tools: &Path, program: &Path, argv: &[String]) -> Result<(), Error> {
+    let log = OpenOptions::new().create(true).append(true).open(tools.join("state/prw-dev.log"))?;
+    let err = log.try_clone()?;
     Command::new(program).args(argv).current_dir(tools).stdin(Stdio::null()).stdout(log).stderr(err).process_group(0)
-        .spawn().map(|_| ()).map_err(|e| format!("{}: {e}", program.display()))
+        .spawn().map(|_| ()).at(program.display().to_string())
 }
 
-pub fn run(tools: &Path, args: &[String]) -> Result<String, String> {
+pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
     if args.first().map(String::as_str) != Some("restart") {
         return match crate::bundle::main(&["open".to_string()]) {
             0 => Ok(String::new()),
-            _ => Err("could not open the devboard".into()),
+            _ => Err(Error::Failed("could not open the devboard".into())),
         };
     }
     restart_with(tools, args.get(1).map(String::as_str), || build(tools), |program, argv| start(tools, program, argv))

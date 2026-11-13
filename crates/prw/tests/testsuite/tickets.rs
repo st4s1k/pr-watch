@@ -5198,6 +5198,9 @@ mod tickets_on_prs {
         let (w, _jira) = setup(&[ticket("API-6003", "Add the void flag")]);
         github(&w, &[(167, "API-6003", "open")]);
         check(&w, "2026-11-02T09:00:00Z");
+        // The server runs on the real clock: its daily step would archive the check's log of that earlier day, and
+        // under load that could land after the refusal's line. Archive it first, so the step finds nothing to move.
+        assert_eq!(w.s.prw_with(&[], "", &["logs", "rotate"]).code, 0);
         let server = serve(&w, "refused");
 
         let refused = post(&server, "/api/tickets/start", &json!({"key": "API-6003"}));

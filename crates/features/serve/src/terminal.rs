@@ -13,15 +13,11 @@ use axum::http::{header, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use prw_core::prkey::PrKey;
 use prw_core::session::relay::{self, Relay};
-use prw_core::statedir::StateDir;
-use prw_core::store;
-use prw_sessions::launch;
-use prw_sessions::record::{self, Record};
 use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
+use crate::asked::Asked;
 
 /// Terminals open at once (tabs, windows).
 const MAX_OPEN: usize = 8;
@@ -88,61 +84,9 @@ fn ok() -> Response {
     Json(json!({"ok": true})).into_response()
 }
 
-/// The session a request names: by its id or its Claude id (`session`), its PR (`repo` and `pr`) or its ticket; the newest.
-pub(crate) fn pick(conn: &store::Connection, request: &Value) -> Result<Record, Refused> {
-    let number = match &request["pr"] {
-        Value::Number(number) => number.as_u64(),
-        Value::String(number) => number.parse().ok(),
-        _ => None,
-    };
-    let pr = request["repo"]
-        .as_str()
-        .zip(number)
-        .map(|(repo, number)| PrKey::new(repo, number).to_string())
-        .unwrap_or_default();
-    let ticket = request["ticket"].as_str().unwrap_or_default();
-    let session = request["session"].as_str().unwrap_or_default();
-    // a ticket's "Open terminal" of Start in my session names your session, not the ticket's plan or build
-    let yours = |one: &Record| request["mine"] != true || one.kind == prw_core::session::Kind::Mine;
-    let all = record::all(conn).map_err(|why| refuse(StatusCode::INTERNAL_SERVER_ERROR, &why))?;
-    all.into_iter()
-        .find(|one| {
-            (!session.is_empty() && (one.id == session || one.claude == session))
-                || (session.is_empty() && !pr.is_empty() && one.pr == pr)
-                || (session.is_empty()
-                    && pr.is_empty()
-                    && !ticket.is_empty()
-                    && one.key == ticket
-                    && yours(one))
-        })
-        .ok_or_else(|| {
-            refuse(
-                StatusCode::NOT_FOUND,
-                "nothing to reopen: no session was started for it",
-            )
-        })
-}
-
 fn size(request: &Value, name: &str, low: u64, high: u64, default: u64) -> u16 {
     let wanted = request[name].as_u64().unwrap_or(default).clamp(low, high);
     u16::try_from(wanted).unwrap_or(u16::MAX)
-}
-
-/// The session of the request with a host that answers: a session whose host ended is resumed first.
-fn running(state_dir: &StateDir, request: &Value) -> Result<(Record, bool), Refused> {
-    let conn = store::open(&state_dir.db())
-        .map_err(|why| refuse(StatusCode::INTERNAL_SERVER_ERROR, &why))?;
-    let session = pick(&conn, request)?;
-    if session.state != "ended" && state_dir.session_info(&session.host).is_ok() {
-        return Ok((session, false));
-    }
-    launch::resume(state_dir, &session.id).map_err(|why| {
-        refuse(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("The session did not reopen: {why}"),
-        )
-    })?;
-    Ok((session, true))
 }
 
 async fn open(State(app): State<App>, Json(request): Json<Value>) -> Response {
@@ -154,7 +98,7 @@ async fn open(State(app): State<App>, Json(request): Json<Value>) -> Response {
         );
     }
     let (state_dir, asked) = (shared.state_dir.clone(), request.clone());
-    let found = tokio::task::spawn_blocking(move || running(&state_dir, &asked)).await;
+    let found = tokio::task::spawn_blocking(move || Asked::of(&asked).running(&state_dir)).await;
     let (session, reopened) = match found {
         Ok(Ok(found)) => found,
         Ok(Err((code, message))) => return said(code, &message),

@@ -65,7 +65,7 @@ async fn apply(State(app): State<App>) -> Response {
 fn restart(shared: Arc<Shared>) {
     tokio::spawn(async move {
         tokio::time::sleep(Duration::from_secs(1)).await;
-        if let Err(why) = crate::restart::start_next(&shared.state_dir) {
+        if let Err(why) = crate::restart::NextServe::of(&shared.state_dir).start() {
             prw_core::log::action(&format!("serve: not started again after the update: {why}"));
         }
         let _ = shared.quit.send(true);

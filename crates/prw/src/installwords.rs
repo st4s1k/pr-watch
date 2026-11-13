@@ -98,7 +98,7 @@ pub fn uninstall(state_dir: &StateDir, args: &Args) -> Reply {
         leave_app: args.has("--leave-app"),
     };
     if !ask.dry {
-        prw_serve::quit(state_dir)?;
+        prw_serve::Serve::of(state_dir).quit()?;
     }
     let done = uninstall::run(state_dir, &ask).map_err(refused)?;
     if args.json() {
@@ -116,7 +116,7 @@ pub fn uninstall(state_dir: &StateDir, args: &Args) -> Reply {
 
 /// `prw setup`: the setup page in your browser.
 pub fn setup(state_dir: &StateDir) -> Reply {
-    let url = prw_serve::url(state_dir, "/setup")?;
+    let url = prw_serve::Serve::of(state_dir).url("/setup")?;
     open::path(Path::new(&url)).map_err(usage)?;
     Ok("the setup page is open in your browser\n".into())
 }

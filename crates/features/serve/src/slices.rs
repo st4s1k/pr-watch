@@ -1,26 +1,15 @@
 //! The stream's slices: the parts of /api/status the page puts in place when the stream sends them, with no full read.
-//! `errors`: the Errors badge and the announcements of the last 15 minutes (the page's toasts); `session`: the passes
+//! `errors` (errorslice.rs): the Errors badge and the announcements of the last 15 minutes (the page's toasts); `session`: the passes
 //! that run and their cards' locks.
 use std::collections::HashMap;
 
 use prw_core::clock;
 use prw_core::prkey::PrKey;
-use prw_core::store::Connection;
 use serde_json::{json, Map, Value};
 
 use crate::app::Shared;
 use crate::cards;
-
-/// How far back the toasts go: a page opened later than that toasts none of them.
-const TOASTS: i64 = 15 * 60;
-
-/// The Errors badge and the recent announcements; None when the records cannot be read.
-pub fn errors(conn: &Connection, now: i64) -> Option<Value> {
-    let records = prw_errors::list(conn, true).ok()?;
-    let (open, worst) = prw_errors::summary(&records);
-    let notices = prw_errors::json::notices(&records, now - TOASTS);
-    Some(json!({"errors": {"open": open, "worst": worst}, "notices": notices}))
-}
+use crate::errorslice::ErrorSlice;
 
 /// The passes that run (`background.running`) and the lock and reason of each of their cards, from the page's state.
 pub fn session(state: &Value) -> Value {
@@ -58,7 +47,7 @@ pub fn read(shared: &Shared) -> Vec<(&'static str, Value)> {
     if let Some(errors) = shared
         .reader()
         .ok()
-        .and_then(|conn| errors(&conn, clock::now()))
+        .and_then(|conn| ErrorSlice::of(&conn).read(clock::now()))
     {
         found.push(("errors", errors));
     }

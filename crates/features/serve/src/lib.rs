@@ -3,8 +3,11 @@
 mod action;
 mod address;
 mod app;
+mod asked;
 mod cards;
 mod chatroutes;
+mod dataversion;
+mod errorslice;
 mod exportpress;
 mod files;
 mod firstrun;
@@ -25,6 +28,7 @@ mod reports;
 mod restart;
 mod reviewpress;
 mod routes;
+mod running;
 mod runs;
 mod sessions;
 mod settingspress;
@@ -49,8 +53,7 @@ use app::{App, Shared};
 use prw_loop::Watcher;
 use prw_pr::check::Check;
 
-pub use quit::run as quit;
-pub use quit::{get, press, url};
+pub use quit::Serve;
 
 /// `prw serve [--state-dir <dir>] [--page-dir <dir>]`: prints the address the app reads, then serves until Quit.
 /// `checker` is the one the check loop asks for each check. `after_listen` runs in the background once the server
@@ -64,7 +67,7 @@ pub fn run(
 ) -> Reply {
     folder::settle();
     let pages = page::find_dir(args.flag("--page-dir")).map_err(usage)?;
-    let _lock = match once::take(state_dir, args.has("--restarted"))? {
+    let _lock = match once::Once::of(state_dir).take(args.has("--restarted"))? {
         Ok(lock) => lock,
         Err(said) => return Ok(said.into()),
     };
@@ -86,8 +89,9 @@ async fn serve(
 ) -> Result<(), prw_core::wire::Failure> {
     let db = state_dir.db();
     let mut conn = store::open(&db).map_err(usage)?;
-    let token = address::token(&mut conn)?;
-    let listener = address::bind(&mut conn).await?;
+    let mut address = address::Address::of(&mut conn);
+    let token = address.token()?;
+    let listener = address.bind().await?;
     let port = listener
         .local_addr()
         .map_err(|why| usage(why.to_string()))?

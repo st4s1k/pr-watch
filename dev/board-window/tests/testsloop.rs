@@ -9,7 +9,7 @@ use jiff::{Timestamp, Zoned};
 use prw_dev::cmds::sonarcheck::Issue;
 use prw_dev::ship::macwait::{Hold, MacWait};
 use prw_dev::testsjob::bugs::BugWorld;
-use prw_dev::testsjob::pick::{crates_of, packages_of, plan_run, Kind, Pkg};
+use prw_dev::testsjob::pick::{crates_of, hour_due, packages_of, plan_run, Kind, Pkg};
 use prw_dev::testsjob::sonarlook::{Scan, Seen, SonarWorld};
 use prw_dev::testsjob::state::Step;
 use prw_dev::testsjob::suite::Ran;
@@ -42,6 +42,7 @@ struct Made {
     base: String,
     night: Option<Timestamp>,
     night_line: String,
+    hour: Option<Timestamp>,
     stopped: bool,
     paused: bool,
     waits: Vec<MacWait>,
@@ -67,6 +68,7 @@ fn made() -> Made {
         base: String::new(),
         night: Some(at(7, 3, 0).timestamp()),
         night_line: "0 2 * * *".into(),
+        hour: None,
         stopped: false,
         paused: false,
         waits: vec![],
@@ -210,6 +212,12 @@ impl TestsWorld for Made {
     fn ran_the_night(&mut self, at: &Zoned) {
         self.calls.push("night".to_string());
         self.night = Some(at.timestamp());
+    }
+    fn hour_ran(&mut self) -> Option<Timestamp> {
+        self.hour
+    }
+    fn started_the_hour(&mut self, at: Option<&Zoned>) {
+        self.hour = at.map(Zoned::timestamp);
     }
     fn code(&mut self) -> String {
         if self.codes.len() > 1 { self.codes.pop_front().unwrap() } else { self.codes.front().cloned().unwrap_or_default() }
@@ -487,4 +495,36 @@ fn the_night_run_follows_its_line() {
     off.night_line = String::new();
     off.look();
     assert!(off.did("night").is_empty(), "an empty line is Off: no night run");
+}
+
+#[test]
+fn the_hour_gap_is_59_and_61_minutes_none_ever_and_across_midnight() {
+    let at_s = |d: i8, h: i8, m: i8| at(d, h, m).timestamp();
+    let now = at(7, 15, 0);
+    assert!(!hour_due(&now, Some(at_s(7, 14, 1)))); // 59 min
+    assert!(hour_due(&now, Some(at_s(7, 13, 59)))); // 61 min
+    assert!(hour_due(&now, None));
+    assert!(!hour_due(&at(8, 0, 20), Some(at_s(7, 23, 30)))); // 50 min across midnight
+    assert!(hour_due(&at(8, 0, 40), Some(at_s(7, 23, 30)))); // 70 min
+}
+
+#[test]
+fn a_release_waits_for_the_hour_and_the_night_run_does_not() {
+    let mut w = made();
+    w.hour = Some(at(7, 14, 0).timestamp()); // a run started 41 min ago
+    assert!(matches!(w.look(), Look::Nap));
+    assert!(w.did("run").is_empty() && w.did("checkout").is_empty(), "no run inside the hour: {:?}", w.calls);
+    assert!(w.said.iter().any(|line| line.starts_with("tests v1.2.3: waits")));
+    w.now = at(7, 15, 1); // the hour is over: the newest tag runs
+    w.runs.push_back(done(0, "Summary [ 1.0s] 9 tests run: 9 passed"));
+    w.look();
+    assert_eq!(w.tested, "v1.2.3");
+    assert_eq!(w.hour, Some(at(7, 15, 1).timestamp()), "the start is kept");
+    let mut n = made(); // the night's run is due, a run started 10 min ago
+    n.tested = "v1.2.3".into();
+    n.night = Some(at(6, 2, 30).timestamp());
+    n.hour = Some(at(7, 14, 31).timestamp());
+    n.runs.push_back(done(0, "Summary [ 1.0s] 9 tests run: 9 passed"));
+    n.look();
+    assert_eq!(n.did("night").len(), 1);
 }

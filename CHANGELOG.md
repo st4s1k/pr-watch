@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Sessions may read a range of lines with `sed -n`
+
+- **Fixed** A background session is no longer refused when it reads part of a file with `sed -n 195,300p <file>`.
+  The Errors card no longer shows that warning. `sed` only prints lines (`Np`, `N,Mp`, `/re/p`) in the session's folders.
+- **Changed** `sed -i`, `--in-place` and the `w`, `e` and `r` commands are still refused.
+
 ## v1.375.1 · 2026-11-13
 
 ### Core's GitHub calls return a typed error

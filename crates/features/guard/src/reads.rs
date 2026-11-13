@@ -24,8 +24,8 @@ const DENIED: [&str; 14] = [
     "-fls",
 ];
 
-/// The permission rules of the two checks, `pgrep` and `bash -n`.
-pub const CHECKS: [&str; 2] = ["pgrep", "bash -n"];
+/// The permission rules of the three checks, `pgrep`, `bash -n` and `sed -n`.
+pub const CHECKS: [&str; 3] = ["pgrep", "bash -n", "sed -n"];
 
 /// `pgrep` only lists: the flags f, l and a and one pattern.
 pub fn pgrep(args: &[String]) -> Result<(), String> {
@@ -51,6 +51,51 @@ pub fn syntax(args: &[String], cwd: &Path, limits: &Limits) -> Result<(), String
             Ok(())
         }
         _ => Err("bash runs only as bash -n <script> in your folder".into()),
+    }
+}
+
+/// The rest of `text` after one sed address: a line number, `$` or `/regex/` (no `\\`, so it ends at the first `/`).
+fn address(text: &str) -> Option<&str> {
+    if let Some(inner) = text.strip_prefix('/') {
+        return inner.find('/').map(|end| &inner[end + 1..]);
+    }
+    let rest = text.trim_start_matches(|c: char| c.is_ascii_digit());
+    if rest.len() < text.len() {
+        Some(rest)
+    } else {
+        text.strip_prefix('$')
+    }
+}
+
+/// A script that only prints lines: `Np`, `N,Mp`, `/re/p`. Never `w`, `e`, `r` or a second command.
+fn print_only(script: &str) -> bool {
+    if script.contains(['\\', '\n', ';']) {
+        return false;
+    }
+    let Some(rest) = address(script) else {
+        return script == "p";
+    };
+    match rest.strip_prefix(',') {
+        Some(second) => address(second) == Some("p"),
+        None => rest == "p",
+    }
+}
+
+/// What a refused `sed` says.
+pub const SED_ONLY: &str = "sed runs only as sed -n 'N,Mp' <file> (print lines) in your folders";
+
+/// The files of `sed -n <print-only script> <files>`, which reads a part of a file; `-i`, `w`, `e`, `r` and the like give none.
+pub fn sed_files(args: &[String]) -> Option<&[String]> {
+    match args {
+        [flag, script, files @ ..]
+            if flag == "-n"
+                && print_only(script)
+                && !files.is_empty()
+                && !files.iter().any(|file| file.starts_with('-')) =>
+        {
+            Some(files)
+        }
+        _ => None,
     }
 }
 

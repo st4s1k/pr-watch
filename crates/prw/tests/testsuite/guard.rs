@@ -811,6 +811,39 @@ fn a_session_checks_a_scripts_syntax_with_bash_n_in_its_folder() {
     }
 }
 
+#[test]
+fn a_session_reads_line_ranges_with_sed_n_print_only() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+    let run = |command: &str| bash(&s, &build, &folder, command);
+    for command in [
+        "sed -n 195,300p a.txt".to_string(),
+        "sed -n 5p a.txt".to_string(),
+        "sed -n '/foo/p' a.txt".to_string(),
+        "sed -n '2,$p' a.txt".to_string(),
+        format!("sed -n 1,3p {folder}/a.txt"),
+    ] {
+        assert_eq!(run(&command).code, 0, "{command}");
+    }
+    for command in [
+        "sed -i s/a/b/ a.txt",
+        "sed --in-place 1p a.txt",
+        "sed -n 1p -i a.txt",
+        "sed -n '1w out' a.txt",
+        "sed -n '1,2w out' a.txt",
+        "sed -n 1e a.txt",
+        "sed -n '1r x' a.txt",
+        "sed -n 1p;1w_out a.txt",
+        "sed -n '/a\\/,/w x/p' a.txt",
+        "sed -n 1p",
+        "sed -n 1p /etc/passwd",
+        "sed s/a/b/ a.txt",
+        "sed -e 1p a.txt",
+    ] {
+        assert!(refused(&run(command)), "{command}");
+    }
+}
+
 /// The names on a kind's skills list, as its session calls them, without the plugin's prefix.
 fn listed_skills(s: &Sandbox, kind: &str) -> Vec<String> {
     words(s, kind)["skills"]

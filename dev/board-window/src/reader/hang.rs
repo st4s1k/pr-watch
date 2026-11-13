@@ -33,6 +33,7 @@ static TESTS_RUN: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} runs its chang
 static SYSTEMS: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} runs on the three systems"));
 static CARGO_RUN: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} runs cargo"));
 static CARGO_WAIT: LazyLock<Regex> = LazyLock::new(|| re(r"  waits for the \w+ runner's (?:cargo tests|devboard window tests)"));
+static JOB_WAIT: LazyLock<Regex> = LazyLock::new(|| re(r"  waits for the runner's tests job run of")); // the tests job runs the suite: it ends by itself
 static CHECKED_ON: LazyLock<Regex> = LazyLock::new(|| {
     re(r"  \w{7} parses|  \w{7} passes cargo|  \w{7} on windows, linux, macos: green|  \w{7} passes its changed files' tests|  \w{7} replayed over main")
 });
@@ -260,6 +261,8 @@ pub struct Running {
     pub session: Option<&'static str>,
     /// Its newest line says it waits in line for another runner's cargo or devboard window tests
     pub queued: bool,
+    /// Its newest line says it waits for the tests job's run (a wait on purpose, whoever holds the cargo lock)
+    pub job: bool,
     /// It began with the ship itself: its time is ps's, a second off at each look
     pub first: bool,
 }
@@ -269,10 +272,10 @@ pub struct Running {
 /// release; none while it waits on purpose (GitHub not reachable, the usage limit)
 pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Running> {
     let from = start.as_millisecond().div_euclid(60_000) * 60_000; // the log's times are whole minutes
-    let mut r = Some(Running { step: Step::Check, since: start, usual: u.check, session: None, queued: false, first: true });
+    let mut r = Some(Running { step: Step::Check, since: start, usual: u.check, session: None, queued: false, job: false, first: true });
     for l in lines {
         let Some(at) = stamp_at(l).filter(|t| t.as_millisecond() >= from) else { continue };
-        let now = |step, usual, session| Some(Running { step, since: at, usual, session, queued: false, first: false });
+        let now = |step, usual, session| Some(Running { step, since: at, usual, session, queued: false, job: false, first: false });
         if CHECK_FAILED.is_match(l) || ONE_MORE.is_match(l) {
             r = now(Step::Check, u.fix, Some("fix")); // a check that failed, or the next fix session
         } else if l.contains("  fix session: ") {
@@ -287,6 +290,8 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
             r = now(Step::Check, u.cargo, None);
         } else if CARGO_WAIT.is_match(l) {
             r = r.map(|x| Running { queued: true, ..x });
+        } else if JOB_WAIT.is_match(l) {
+            r = r.map(|x| Running { job: true, ..x });
         } else if CHECKED_ON.is_match(l) {
             r = now(Step::Push, u.push, None);
         } else if pushed_sha(l).is_some() {
@@ -302,7 +307,7 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
 /// a push or a release while the other runner holds the ship lock (`theirs`), a line for the cargo tests lock while the other
 /// runner holds it (`cargo`)
 pub fn waits(r: &Running, held: bool, theirs: bool, cargo: bool) -> bool {
-    (r.session.is_some() && held) || (theirs && r.step != Step::Check) || (r.queued && cargo)
+    (r.session.is_some() && held) || (theirs && r.step != Step::Check) || (r.queued && cargo) || r.job
 }
 
 /// The watchdog gave up on that lane's stuck stage: its newest stuck line says "left for the maintainer". `name`: the lane as

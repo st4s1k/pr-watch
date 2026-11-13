@@ -172,7 +172,7 @@ fn units(r: &Record, sessions: &Sessions, built: &[Built]) -> Option<f64> {
         return None;
     }
     if r.stage == StageName::Build {
-        let running = sessions.runner.iter().find(|s| s.lane == "tools" && s.label == "build")?;
+        let running = sessions.runner.iter().find(|s| s.lane == "tools" && matches!(s.label.as_str(), "build" | "review"))?; // a review is the build's own stage
         return running.cost.as_ref().ok().and_then(|c| match c {
             Cost::Units(u) => Some(*u),
             Cost::Tokens(_) => None,
@@ -191,7 +191,7 @@ fn queued(kept: &mut Kept, tools: &Path, title: &str) -> Option<(String, String)
 
 /// The build session's last step and its age at `stop` (now, or when a pause began); none past Build, or with no step yet
 fn last_step(r: &Record, sessions: &Sessions, stop: Timestamp) -> Option<LastStep> {
-    let s = sessions.runner.iter().find(|s| r.stage == StageName::Build && s.lane == "tools" && s.label == "build")?;
+    let s = sessions.runner.iter().find(|s| r.stage == StageName::Build && s.lane == "tools" && matches!(s.label.as_str(), "build" | "review"))?;
     let age = (stop.as_second() - s.step_at?).max(0) as u64;
     Some(LastStep { words: s.step_words.clone(), age }).filter(|l| !l.words.is_empty())
 }

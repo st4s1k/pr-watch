@@ -31,7 +31,7 @@ const SAME_START: i64 = 3600;
 /// The runners' session names, as the second line of an answer's .how gives them
 const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "refactor"];
 /// The labels of a runner's own sessions
-const OWN: [&str; 4] = ["plan", "build", "fix", "rebase"];
+const OWN: [&str; 5] = ["plan", "build", "review", "fix", "rebase"];
 
 /// What each runner's and job's sessions used of the week so far, M units
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]

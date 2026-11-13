@@ -59,17 +59,22 @@ pub struct RunsOn {
     pub effort: String,
     /// When Antigravity's refusal wait ends (seconds since 1970), for a Claude session that took over from it
     pub out_till: Option<i64>,
+    /// The review after this build: its model in words and its effort; none for a session with no review after it
+    #[serde(default)]
+    pub review: Option<(String, String)>,
 }
 
 impl RunsOn {
-    /// "Antigravity · Sonnet 5.5 high"; a Claude session while Antigravity is out adds " (Antigravity out till 04:41)", or
-    /// the date and time when that is not today ("Fri 6 Nov 18:41"), as the Settings foot says a wait's end
+    /// "Antigravity · Sonnet 5.5 high"; a build with a review after it adds " · review Opus 5.5 high" (before the Antigravity
+    /// note); a Claude session while Antigravity is out adds " (Antigravity out till 04:41)", or the date and time when that is
+    /// not today ("Fri 6 Nov 18:41"), as the Settings foot says a wait's end
     pub fn words(&self, now: Timestamp, zone: &TimeZone) -> String {
         let source = if self.on == On::Antigravity { "Antigravity" } else { "Claude" };
         let effort = if self.effort.is_empty() { String::new() } else { format!(" {}", self.effort) };
+        let review = self.review.as_ref().map_or(String::new(), |(model, effort)| format!(" · review {model} {effort}"));
         let out = self.out_till.filter(|_| self.on == On::Claude).and_then(|t| when::back(t, now, zone, ""));
         let out = out.map_or(String::new(), |till| format!(" (Antigravity out till {till})"));
-        format!("{source} · {}{effort}{out}", self.model)
+        format!("{source} · {}{effort}{review}{out}", self.model)
     }
 }
 
@@ -266,15 +271,24 @@ fn runs_on(answer: Option<&Path>, models: &[ModelRow]) -> Result<RunsOn, String>
     // what live saw Claude start on counts for a Claude run only: an Antigravity run goes on in the answer of a Claude one
     let live = if on == On::Claude { models::name(&said(answer, ".model")) } else { String::new() };
     let model = json["model"].as_str().unwrap_or("").trim();
-    let model = match (live.as_str(), models.iter().find(|m| m.alias == model)) {
-        ("", Some(row)) => row.version.clone(),
-        ("", None) => models::name(model),
-        _ => models::without_big(&live).to_string(),
-    };
+    let model = if live.is_empty() { version_words(model, models) } else { models::without_big(&live).to_string() };
     if model.is_empty() {
         return Err(unknown(format!("{} names no model", file.display())));
     }
     let effort = json["effort"].as_str().unwrap_or("").trim();
     let effort = if effort.is_empty() && on == On::Claude { said(answer, ".effort") } else { effort.to_string() };
-    Ok(RunsOn { on, model, effort, out_till: json["out_till"].as_i64().filter(|t| *t > 0) })
+    let review = review_on(&json["review"], models);
+    Ok(RunsOn { on, model, effort, out_till: json["out_till"].as_i64().filter(|t| *t > 0), review })
+}
+
+/// A model's alias in words: its row's version, else the id in words
+fn version_words(alias: &str, models: &[ModelRow]) -> String {
+    models.iter().find(|m| m.alias == alias).map_or_else(|| models::name(alias), |row| row.version.clone())
+}
+
+/// The review after a build, from <answer>.source's "review": its model in words and its effort; none when it is not there or
+/// names no model
+fn review_on(review: &Value, models: &[ModelRow]) -> Option<(String, String)> {
+    let model = version_words(review["model"].as_str()?.trim(), models);
+    (!model.is_empty()).then(|| (model, review["effort"].as_str().unwrap_or("").trim().to_string()))
 }

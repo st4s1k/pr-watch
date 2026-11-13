@@ -189,6 +189,14 @@ impl ToolsWorld for Real {
         starts::plan_prompt(self.ship())
     }
 
+    fn review_prompt(&mut self) -> String {
+        starts::review_prompt(self.ship())
+    }
+
+    fn review_on(&mut self, size: &str) -> String {
+        starts::review_on(self.ship(), size)
+    }
+
     fn plan_file(&mut self, slug: &str) -> String {
         starts::plan_file(self.ship(), slug)
     }

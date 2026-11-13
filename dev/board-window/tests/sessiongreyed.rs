@@ -30,7 +30,7 @@ fn rust_session(minutes: u64) -> RunnerSession {
         minutes,
         lane: "refactor".into(),
         cost: Ok(Cost::Units(0.4)),
-        runs_on: Ok(RunsOn { on: On::Claude, model: "Opus 5.5".into(), effort: "high".into(), out_till: None }),
+        runs_on: Ok(RunsOn { on: On::Claude, model: "Opus 5.5".into(), effort: "high".into(), out_till: None, review: None }),
         step: String::new(),
         step_words: String::new(),
         step_at: None,

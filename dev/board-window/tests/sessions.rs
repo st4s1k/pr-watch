@@ -473,3 +473,27 @@ fn a_session_under_the_second_refactor_builder_is_its_own() {
     assert_eq!(got.runner.len(), 1, "{:?}", got.runner);
     assert_eq!(got.runner[0].lane, "refactor2", "not the feature runner's (the empty lane)");
 }
+
+#[test]
+fn runs_on_names_the_review_after_the_build() {
+    let w = World::new("sessions-review");
+    let name = "20261031-100000-build.txt";
+    let table = runner_table(&w.t.path().join("sessions").join(name).to_string_lossy(), "claude -p # x");
+    let models = vec![
+        ModelRow { alias: "fable".into(), version: "Fable 5.2".into(), line: String::new() },
+        ModelRow { alias: "opus".into(), version: "Opus 5.5".into(), line: String::new() },
+    ];
+    let words = |source: &str| {
+        w.answer(name, "103", &[(".source", source)]);
+        let got = sessions::read(&mut Kept::default(), &w.dirs(), &Ok(ps_lines(&table)), &models, at(NOW));
+        got.runner[0].runs_on.clone().unwrap().words(at(NOW), &zone())
+    };
+    assert_eq!(words(r#"{"source":"claude","model":"fable","effort":"high","out_till":0,"review":{"model":"fable","effort":"high"}}"#), "Claude · Fable 5.2 high · review Fable 5.2 high");
+    assert_eq!(words(r#"{"source":"claude","model":"fable","effort":"high","out_till":0,"review":{"model":"opus","effort":"high"}}"#), "Claude · Fable 5.2 high · review Opus 5.5 high");
+    assert_eq!(words(r#"{"source":"claude","model":"fable","effort":"high","out_till":0}"#), "Claude · Fable 5.2 high"); // an S build: none
+    let out = at("2026-10-31T04:41:00+02:00").as_second();
+    assert_eq!(
+        words(&format!(r#"{{"source":"claude","model":"opus","effort":"high","out_till":{out},"review":{{"model":"opus","effort":"high"}}}}"#)),
+        "Claude · Opus 5.5 high · review Opus 5.5 high (Antigravity out till 04:41)" // the review words stand before the note
+    );
+}

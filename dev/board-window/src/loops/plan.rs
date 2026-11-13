@@ -3,8 +3,10 @@
 // writes the plan to a file, the build session follows it and its text goes into the build's prompt. A build that finds the
 // plan wrong ends with "plan wrong: <why>": one more plan with those words, then one more build. A build that fails gets one
 // more session on Opus, high, in a clean folder; none when it ran on Opus already. An S item has no plan session: its queue
-// text names its files and tests. Pure: the lane's own parts of one item come in as a `Build`.
-use crate::session::End;
+// text names its files and tests. After a READY build of an M, L or XL item the runner starts a review session itself
+// (runner/prompt-review.md, the Review row of By size); its finds go to one fix session, two rounds at most. Pure: the lane's own parts of one item come in as a `Build`.
+use crate::session::agy::is_fable;
+use crate::session::{reviewed, End};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -35,6 +37,16 @@ pub trait Build {
     fn build_task(&mut self, plan: &str) -> String;
     /// The build folder clean for the next session; false: it cannot be
     fn fresh(&mut self, first: bool) -> bool;
+    /// A new file for the review's finds, state/plans/<lane>-<slug>-review.md (its folder made)
+    fn review_file(&mut self) -> String;
+    /// The review session's task: it reviews commit `sha` and writes its finds to `file`
+    fn review_task(&mut self, file: &str, sha: &str) -> String;
+    /// The review row for this item's size, "<model> <effort> <workflows>"
+    fn review_on(&mut self) -> String;
+    /// Whether this item gets a review after its build (the lane may say no: a batch is built as M but is a commit for each item)
+    fn reviewed(&self) -> bool {
+        reviewed(&self.size())
+    }
     /// What the item is doing now, planning or building
     fn stage(&mut self, note: &str);
 }
@@ -127,7 +139,9 @@ pub fn plan_and_build(b: &mut dyn Build) -> Option<End> {
             (wrong, first) = (why, false);
             continue;
         }
+        let mut retried = false; // the build that is READY now was the retry's
         if failed(&end) && !end.model.to_lowercase().contains("opus") {
+            retried = true;
             b.say("  the build did not finish: one more, on Opus, high");
             ask.before.push(name_of(&end.answer));
             if !b.fresh(false) {
@@ -137,6 +151,75 @@ pub fn plan_and_build(b: &mut dyn Build) -> Option<End> {
             let task = b.build_task(if why.is_empty() { &plan } else { "" });
             end = b.session(&task, "build", &Ask { retry: true, ..ask.clone() });
         }
+        if end.result.starts_with("READY") && b.reviewed() {
+            let plan = if why.is_empty() { plan.as_str() } else { "" }; // a plan the build found wrong is not told again
+            end = review_rounds(b, &size, plan, end, &mut ask, retried);
+        }
         return Some(end);
     }
+}
+
+/// The count of finds in a review's answer, `READY <N> finds`; none when it says no such thing
+pub fn finds_of(result: &str) -> Option<usize> {
+    static FINDS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^READY (\d+) finds?\b").expect("a fixed pattern"));
+    FINDS.captures(result).and_then(|found| found[1].parse().ok())
+}
+
+/// How many finds the fix says it fixed, `fixed <M>` (`fixed <M> of <N>`); none when it does not say
+fn fixed_of(result: &str) -> Option<usize> {
+    static FIXED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"fixed (\d+)").expect("a fixed pattern"));
+    FIXED.captures(result).and_then(|found| found[1].parse().ok())
+}
+
+/// The fix session's words for the review's finds, after the build prompt (`finds`: the review's file; `sha`: the commit it
+/// reviewed; `n`: how many)
+pub fn review_note(finds: &str, sha: &str, n: usize) -> String {
+    format!(
+        "\n\nRUNNER NOTE, overrides step 1 and the base above: your commit {sha} is built in this folder; check out nothing. A review found these {n} things. Fix each real one, test first. Run your check again. Fold the fix into that ONE commit (git commit --amend). End `READY <full sha> <title> · fixed <M> of {n}`, and name each find you dropped and why. The finds:\n\n{finds}"
+    )
+}
+
+/// The review's model and effort as its queue.log line says them: the row's, or Opus at high when the row is Fable and the
+/// session ran on another model (Fable's limit made it start again on Opus)
+fn review_words(on: &str, ran: &str) -> String {
+    let mut words = on.split_whitespace();
+    let (model, effort) = (words.next().unwrap_or("default"), words.next().unwrap_or("default"));
+    if is_fable(model) && !ran.is_empty() && !is_fable(ran) { "opus high".to_string() } else { format!("{model} {effort}") }
+}
+
+/// The review after a build that is READY: at most two rounds, each a review session and, for its finds, a fix session in the
+/// same folder that folds the fix into the one commit. Returns the end the lane takes: the last fix's, the build's when a review
+/// finds nothing or has no answer (the build goes on), a fix that is not READY as it is (the lane parks it, or builds again)
+fn review_rounds(b: &mut dyn Build, size: &str, plan: &str, mut end: End, ask: &mut Ask, retry: bool) -> End {
+    let on = b.review_on();
+    for _ in 0..2 {
+        let sha = end.result.split(' ').nth(1).unwrap_or("").to_string();
+        let file = b.review_file();
+        b.stage("reviewing");
+        let task = b.review_task(&file, &sha);
+        let made = b.session(&task, "review", &Ask::default());
+        ask.before.push(name_of(&made.answer));
+        let words = review_words(&on, &made.model);
+        let finds = finds_of(&made.result);
+        let text = if finds.is_some_and(|n| n > 0) { b.read(&file).trim().to_string() } else { String::new() };
+        let Some(n) = finds.filter(|n| *n == 0 || !text.is_empty()) else {
+            let said = if made.result.is_empty() { "cut off" } else { made.result.as_str() };
+            b.say(&format!("review: {size}, {words}, no answer ({said})"));
+            return end;
+        };
+        if n == 0 {
+            b.say(&format!("review: {size}, {words}, 0 finds, 0 fixed"));
+            return end;
+        }
+        b.stage("fixing the review's finds");
+        let task = b.build_task(plan) + &review_note(&text, &sha, n);
+        let fix = b.session(&task, "build", &Ask { retry, ..ask.clone() }); // the retry's commit is fixed on the retry's model
+        let fixed = fixed_of(&fix.result).map_or("fixed not said".to_string(), |m| format!("{m} fixed"));
+        b.say(&format!("review: {size}, {words}, {n} finds, {fixed}"));
+        end = fix;
+        if !end.result.starts_with("READY") {
+            return end;
+        }
+    }
+    end
 }

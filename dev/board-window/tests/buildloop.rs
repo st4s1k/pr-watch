@@ -302,6 +302,12 @@ impl BuildWorld for Kit {
     fn plan_file(&mut self, slug: &str) -> String {
         format!("/t/state/plans/x-{slug}.md")
     }
+    fn review_prompt(&mut self) -> String {
+        "REVIEW".into()
+    }
+    fn review_on(&mut self, size: &str) -> String {
+        (if size == "M" { "opus high off" } else { "fable high off" }).into()
+    }
     fn session(&mut self, task: &str, label: &str, size: &str, ask: &Ask) -> End {
         self.step(format!("session {label}"));
         self.tasks.push(task.into());
@@ -748,4 +754,67 @@ fn a_vip_marked_during_the_wait_before_a_session_goes_first() {
     });
     run(&mut w);
     assert_eq!(w.built()[0], "Second.");
+}
+
+/// An M item as the queue folder gives it
+fn medium() -> Pick {
+    Pick { size: "M".into(), ..pick("Item.", "x") }
+}
+
+// The runner's review after an M, L or XL build, on the Review row's model; an S build has none
+#[test]
+fn an_m_build_is_reviewed_once_and_an_s_build_is_not() {
+    let mut w = kit("", &[], vec![ended("READY /t/plan.md", "opus"), ready("sha1", "Item."), ended("READY 0 finds", "opus")]);
+    (w.raw_work, w.stop_after) = (Some(vec![medium()]), 3);
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.starting("session"), ["session plan", "session build", "session review"]);
+    assert!(w.says("review: M, opus high, 0 finds, 0 fixed"), "{:?}", w.said);
+    assert!(w.tasks[2].contains("RUNNER NOTE: review `git -C ../pr-watch-work/dev show sha1`; edit and commit nothing; write the finds to /t/state/plans/x-item-review.md."), "{}", w.tasks[2]);
+    assert!(w.has("ship sha1"), "{:?}", w.steps);
+    let mut small = kit("", &[], vec![ready("sha1", "Item.")]);
+    (small.raw_work, small.stop_after) = (Some(vec![pick("Item.", "x")]), 1);
+    run(&mut small);
+    assert_eq!(small.count("session"), 1);
+    assert!(small.said_like(&["review"]).is_empty());
+}
+
+#[test]
+fn review_finds_get_a_fix_and_a_second_review_and_no_third() {
+    let sessions = vec![
+        ended("READY /t/plan.md", "opus"),
+        ready("sha1", "Item."),
+        ended("READY 2 finds", "opus"),
+        ended("READY sha2 Item. · fixed 2 of 2", "opus"),
+        ended("READY 1 find", "opus"),
+        ended("READY sha3 Item. · fixed 1 of 1", "opus"),
+    ];
+    let mut w = kit("", &[], sessions);
+    (w.raw_work, w.stop_after) = (Some(vec![medium()]), 6);
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.starting("session"), ["session plan", "session build", "session review", "session build", "session review", "session build"]);
+    assert_eq!(w.said_like(&["review"]), ["review: M, opus high, 2 finds, 2 fixed", "review: M, opus high, 1 finds, 1 fixed"]);
+    assert!(w.tasks[3].contains("your commit sha1 is built in this folder; check out nothing. A review found these 2 things.") && w.tasks[3].ends_with("THE PLAN"), "{}", w.tasks[3]);
+    assert!(w.tasks[5].contains("your commit sha2 is built in this folder"), "{}", w.tasks[5]);
+    assert!(w.has("ship sha3") && w.count("ship") == 1, "{:?}", w.steps);
+}
+
+#[test]
+fn a_review_with_no_answer_lets_the_build_go_on() {
+    let mut w = kit("", &[], vec![ended("READY /t/plan.md", "opus"), ready("sha1", "Item."), ended("", "opus")]);
+    (w.raw_work, w.stop_after) = (Some(vec![medium()]), 3);
+    run(&mut w);
+    assert!(w.says("review: M, opus high, no answer (cut off)") && w.has("ship sha1"), "{:?} {:?}", w.said, w.steps);
+}
+
+#[test]
+fn a_fix_that_does_not_finish_goes_to_the_lane_as_it_is_and_a_big_review_says_its_model() {
+    let mut w = kit("", &[], vec![ended("READY /t/plan.md", "opus"), ready("sha1", "Item."), ended("READY 1 find", "opus"), ended("FAILED Item. · no way", "opus")]);
+    (w.raw_work, w.stop_after) = (Some(vec![medium()]), 4);
+    run(&mut w);
+    assert_eq!(w.count("session"), 4); // no second review
+    assert!(w.says("review: M, opus high, 1 finds, fixed not said") && !w.has("ship sha1"), "{:?}", w.steps);
+    let mut l = kit("", &[], vec![ended("READY /t/plan.md", "opus"), ready("sha1", "Item."), ended("READY 0 finds", "opus")]);
+    (l.raw_work, l.stop_after) = (Some(vec![Pick { size: "L".into(), ..pick("Item.", "x") }]), 3);
+    run(&mut l);
+    assert!(l.says("review: L, opus high, 0 finds, 0 fixed"), "{:?}", l.said); // the row says Fable, the session ran on Opus
 }

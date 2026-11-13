@@ -11,6 +11,7 @@ mod files;
 #[allow(dead_code)]
 #[path = "../../../../crates/features/serve/src/sheet.rs"]
 mod sheet;
+use sheet::Sheet;
 
 pub const DESCRIPTION: &str = r#"prw-dev run mock <folder> [--theme springnight] [--width 2280] [--height 1100] [--no-open] [--plain]
 Shoots a mockup sheet with the dashboard's real styles and prints the PNG's path. <folder> holds body.html and, if wanted,
@@ -35,11 +36,12 @@ body { background: #0c0e10 !important; background-image: none !important; paddin
 
 /// The page's own style: index.html's `<style>` with its slots filled as the page does, then the parts it asks for later
 pub fn style(dir: &Path) -> String {
-    let index = sheet::own(&sheet::read(dir, "index.html"));
+    let sheet = Sheet::new(dir);
+    let index = Sheet::own(&sheet.read("index.html"));
     let from = index.find("<style>").map_or(0, |at| at + 7);
     let css = &index[from..index[from..].find("</style>").map_or(index.len(), |end| from + end)];
-    let filled = sheet::style_slots(dir).iter().fold(css.to_string(), |css, (mark, text)| css.replace(mark, &text()));
-    format!("{filled}\n{}", sheet::joined(dir, &sheet::all_later(".css")))
+    let filled = sheet.style_slots().iter().fold(css.to_string(), |css, (mark, text)| css.replace(mark, &text()));
+    format!("{filled}\n{}", sheet.joined(&Sheet::all_later(".css")))
 }
 
 /// An icon the page's script names (`  spinner: '<svg…>'`)
@@ -113,7 +115,7 @@ pub fn run(tools: &Path, rest: &[String]) -> Result<String, Error> {
     let body = std::fs::read_to_string(folder.join("body.html")).map_err(|e| Error::Failed(format!("mock: {}/body.html: {e}", folder.display())))?;
     let extra = std::fs::read_to_string(folder.join("extra.css")).unwrap_or_default();
     let css = if o.plain { extra } else { format!("{}\n{SHEET}\n{extra}", style(&dir)) };
-    let page = html(&name, &o.theme, &css, &body, &sheet::read(&dir, "index.html"));
+    let page = html(&name, &o.theme, &css, &body, &Sheet::new(&dir).read("index.html"));
     let (page_path, png) = (folder.join(format!("{name}.html")), folder.join(format!("{name}.png")));
     std::fs::write(&page_path, page).map_err(|e| Error::Failed(format!("mock: {}: {e}", page_path.display())))?;
     chrome::shoot(&page_path, &png, o.width, o.height)?;

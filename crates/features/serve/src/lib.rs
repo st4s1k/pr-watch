@@ -31,6 +31,7 @@ mod running;
 mod runs;
 mod sessions;
 mod settingspress;
+mod sheet;
 mod slices;
 mod stream;
 mod terminal;

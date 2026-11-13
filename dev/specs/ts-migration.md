@@ -22,11 +22,10 @@ ratchet counts only files git sees (`git ls-files --cached --others --exclude-st
 | File | Why |
 |---|---|
 | pictures/shoot.py, page-shots.py, panel-states.py | Drive the Python app itself: import its `tests/sandbox.py` (temp HOME, fake gh) and `tests/browser.py` |
-| pictures/pagecss.py | Reads `dashboard/pages.py`'s Python source (ast) to build the page's styles as the server does |
-| pictures/mock.py, chrome.py | mock.py is built on pagecss.py; chrome.py is its headless Chrome |
-| devboard/tests/headless.py, test_contrast.py, test_mock.py | Test the above through the app's `tests/browser.py` |
+| pictures/chrome.py | The headless Chrome of the pictures tools |
+| devboard/tests/headless.py, test_contrast.py | Test the above through the app's `tests/browser.py` |
 
-9 files. `devboard/check.sh`'s readers part then runs only these tests.
+7 files. `devboard/check.sh`'s readers part then runs only these tests.
 
 Deleted by item 1 (the maintainer, 2026-10-22: yes): `old/findings-to-channel.py` (a stopgap until "Send to channel",
 shipped) and `examples/example_body.py` (one hand-made example); nothing calls either.

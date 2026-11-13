@@ -40,6 +40,7 @@ pub mod limited;
 pub mod linuxtest;
 pub mod livestream;
 pub mod mergedrivers;
+pub mod mock;
 pub mod overlap;
 pub mod partbuilt;
 pub mod queueadd;
@@ -93,6 +94,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("errorwatch", "--take|--outcome|--back|--settle|--lines|--ack|--untake|--clear-shown ...", "the installed PR Watch's error records, for the errors loop and the board's Errors card. One call at a time, under a lock.\nA wrong call says each option."),
     ("git-hooks", "", "the git hooks installed: dev-git-hook linked as commit-msg, pre-commit, pre-push and post-merge in state/git-hooks, and core.hooksPath set to that folder (prw-dev run setup githooks)."),
     ("live-after", "<sha> [part]...", "what the post-merge hook starts after a pull: the program built from main, then setup with the parts the pulled commits named (none: the build alone). Its output is in state/live-after.log."),
+    ("mock", "<folder> [--theme T] [--width W] [--height H] [--no-open] [--plain]", "shoots a mockup folder (body.html, extra.css) with the dashboard's real styles and prints the PNG's path (-h lists every option)."),
     ("side-by-side", "<built.png> <mockup.png> --out <picture.png>", "the built part next to its accepted mockup, in one picture (-h lists every option)."),
     ("setup", "[part]...", "this Mac ready to develop from this clone: the parts work, state, agent, board, hooks, memory, githooks, rust, mirror, sonar, ci, macos, check, or only those named; changes only what is missing, says what it did; exit 0 ready, 1 something still needed, 2 a wrong call."),
     ("source", "<runner|bugs|testfix|tools|refactor> <subscription|api|antigravity>", "what a runner's sessions run on, as the board's Settings radio sets it (the maintainer, 2026-10-25); \"runner\" is the feature runner."),
@@ -170,6 +172,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "usage" => usage::run(tools, rest),
         "set-setting" => setsetting::run(tools, rest, board),
         "side-by-side" => sidebyside::run(tools, rest),
+        "mock" => mock::run(tools, rest),
         "source" => source(tools, rest, board),
         "prw-dev" | "board-window" => restart::run(tools, rest),
         "groom-check" => groomcheck::run(tools, rest),

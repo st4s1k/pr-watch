@@ -3,7 +3,7 @@
 The maintainer (2026-10-03), on the parked idea of a Layout switch next to Themes (Cards today, Compact one line per
 PR, Board with the bands as columns side by side): "the parked idea should be in the queue, and should be adaptive".
 
-Mockup first (`mock.py` / the foundation's gallery): one sheet with Cards, Compact and Board at 1600, 1240, 900 and 390
+Mockup first (`prw-dev run mock` / the foundation's gallery): one sheet with Cards, Compact and Board at 1600, 1240, 900 and 390
 px, and the switch in the header; the maintainer picks; then build. Put the question in the WAITING line,
 end WAITING with the question until the look is picked (the runner parks the item).
 

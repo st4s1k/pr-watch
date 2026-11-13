@@ -106,9 +106,12 @@ struct Kept<'a> {
 /// One row as the tab draws it.
 fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let hover = [
-        row["parent"]["key"]
-            .as_str()
-            .map(|key| format!("{key}: {}", row["parent"]["title"].as_str().unwrap_or(""))),
+        row["parent"]["key"].as_str().map(|key| {
+            format!(
+                "Parent {key}: {}",
+                row["parent"]["title"].as_str().unwrap_or("")
+            )
+        }),
         row["type"]
             .as_str()
             .filter(|kind| !kind.is_empty())
@@ -170,7 +173,9 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     if kept.family.has_steps(kept.conn) {
         drawn["map"] = json!(true);
     }
-    if let Some(link) = card::on_prs(kept.conn, key, row["parent"]["key"].as_str()) {
+    // My PRs files a row under its parent only when the list draws it there (`nested`), as the groups' `story` does
+    let story = row["parent"]["key"].as_str().filter(|_| kept.nested);
+    if let Some(link) = card::on_prs(kept.conn, key, story) {
         drawn["onPrs"] = json!(link);
     }
     drawn

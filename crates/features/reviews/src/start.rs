@@ -19,7 +19,7 @@ use crate::pass::ReviewPass;
 use crate::queue::{self, Entry};
 use crate::rules::{self, Rules};
 use crate::startfault;
-use crate::{limit, plan, time};
+use crate::{limit, plan, time, Error};
 
 /// The queue the passes of other people's PRs are in.
 pub const PRS: &str = "prs";
@@ -188,14 +188,12 @@ pub fn free(ctx: &Ctx, state_dir: &StateDir, queue: &str) -> Result<usize, Failu
 
 /// Start the session of the queued pass `key`. If a newer review replaces its PR's older review session, that one is
 /// closed first. `None`: dropped, or a session holds the PR; its line is logged. `Err`: a real fault.
-pub fn begin(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<String>, String> {
-    let pr_key = key.parse::<PrKey>().map_err(|bad| bad.to_string())?;
+pub fn begin(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<String>, Error> {
+    let pr_key = key.parse::<PrKey>()?;
     let (repo, number) = (pr_key.repo(), pr_key.number());
-    let picture = ctx.picture(key).map_err(|why| why.line)?;
+    let picture = ctx.picture(key)?;
     let number = number.to_string();
-    let by_hand = queue::get(ctx.conn, key)
-        .map_err(|why| why.line)?
-        .is_some_and(|entry| entry.asked.is_some());
+    let by_hand = queue::get(ctx.conn, key)?.is_some_and(|entry| entry.asked.is_some());
     let short = crate::short::of(ctx.conn, key);
     if !by_hand
         && short.is_none()
@@ -205,7 +203,7 @@ pub fn begin(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<St
             .advance(ctx, PassEvent::Drop, Who::App)
             .and_then(|_| queue::del(ctx.conn, key))
             .and_then(|()| holds::clear(ctx.conn, key));
-        dropped.map_err(|why| why.line)?;
+        dropped?;
         prw_core::log::action(&format!(
             "{key} is not reviewed by itself: its pass is dropped"
         ));
@@ -217,7 +215,7 @@ pub fn begin(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<St
     } else if picture.mine {
         crate::mine::first_words((repo, &gh_repo), &number)
     } else {
-        let news = ReviewPass::of(key).news(ctx).map_err(|why| why.line)?;
+        let news = ReviewPass::of(key).news(ctx)?;
         first_words((repo, &gh_repo), &number, &picture.head, (by_hand, &news))
     };
     let job = Job {
@@ -239,7 +237,7 @@ pub fn begin(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<St
     };
     let mut started = go()?;
     if let Started::Has(older) = &started {
-        if closes::replace(ctx, state_dir, key, older).map_err(|why| why.line)? {
+        if closes::replace(ctx, state_dir, key, older)? {
             started = go()?;
         }
     }
@@ -261,7 +259,7 @@ pub fn begin(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<St
                 .and_then(|()| queue::del(ctx.conn, key))
                 .and_then(|()| holds::clear(ctx.conn, key))
                 .and_then(|()| limit::count(ctx.conn, ctx.now));
-            kept.map_err(|why| why.line)?;
+            kept?;
             if let Some((kind, _)) = short {
                 record::relabel(ctx.conn, &id, kind.session)?;
             }
@@ -345,7 +343,7 @@ pub fn next(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
             }
             Err(why) => {
                 prw_core::log::action(&format!("{key}: the review did not start: {why}"));
-                startfault::note(ctx, state_dir, &key, &why);
+                startfault::note(ctx, state_dir, &key, &why.to_string());
             }
         }
     }

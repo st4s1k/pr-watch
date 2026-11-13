@@ -222,7 +222,7 @@
     "files_without_type": 28,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
-    "string_errors": 14,
+    "string_errors": 0,
     "tuple_args": 29
   },
   "serve": {

@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 use crate::pass::ReviewPass;
 use crate::queue::{self, Entry};
 use crate::rules::{self, QUEUES};
-use crate::{busy, holds, hung, limit, pass, start, view};
+use crate::{busy, holds, hung, limit, pass, start, view, Error};
 
 pub struct Said {
     pub ok: bool,
@@ -231,29 +231,27 @@ fn front(ctx: &mut Ctx, state_dir: &StateDir, key: &str, toast: &str) -> Said {
 }
 
 /// Make room for `key` as `how` says: pause the review that started last by itself, add a worker, or wait.
-fn busy_answer(
-    ctx: &mut Ctx,
-    state_dir: &StateDir,
-    key: &str,
-    how: &str,
-) -> Result<String, String> {
+fn busy_answer(ctx: &mut Ctx, state_dir: &StateDir, key: &str, how: &str) -> Result<String, Error> {
     let queue = start::queue_of(ctx, key);
     match how {
         "pause" => {
             let victim = last_by_itself(ctx, queue).ok_or("no review runs that can be paused")?;
-            pause_it(ctx, state_dir, &victim, Some(key)).map_err(|why| why.line)?;
+            pause_it(ctx, state_dir, &victim, Some(key))?;
         }
         "add" => {
             let now = rules::at_once(state_dir, queue) as u64;
             if now >= rules::MOST {
-                return Err(format!("{} workers is the most", rules::MOST));
+                return Err(Error::Refused(format!(
+                    "{} workers is the most",
+                    rules::MOST
+                )));
             }
             set_at_once(state_dir, queue, now + 1)?;
         }
         "wait" => return Ok("waits at the front".into()),
-        other => return Err(format!("{other} is not a way")),
+        other => return Err(Error::Refused(format!("{other} is not a way"))),
     }
-    start::next(ctx, state_dir).map_err(|why| why.line)?;
+    start::next(ctx, state_dir)?;
     Ok(
         if ReviewPass::of(key).state(ctx).ok().flatten().as_deref() == Some("running") {
             "review started".into()
@@ -497,8 +495,8 @@ pub fn listed(ctx: &Ctx, state_dir: &StateDir) -> Vec<String> {
     queue::in_order(entries, ctx.now, rules::read(state_dir).max_wait)
 }
 
-fn set_at_once(state_dir: &StateDir, queue: &str, n: u64) -> Result<(), String> {
-    Settings::put(state_dir, &["auto_review", "at_once", queue], json!(n))
+fn set_at_once(state_dir: &StateDir, queue: &str, n: u64) -> Result<(), Error> {
+    Settings::put(state_dir, &["auto_review", "at_once", queue], json!(n)).map_err(Error::CoreSaid)
 }
 
 /// How many passes of a queue run at once, 1 to 8. A higher number asks first; it saves with `ack`.

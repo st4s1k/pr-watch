@@ -7,22 +7,17 @@ use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
 
 use crate::claim::{self, Lock};
 use crate::lockbody::{self, Ended, Running};
 use crate::passsteps::{self, Ending, Pass};
-use crate::{lockqa, plan, runs};
+use crate::{lockqa, plan, runs, Error};
 
 /// The six steps of a review.
 pub const STEPS: [&str; 6] = prw_pr::lockline::STEPS;
 /// How often the body is refreshed.
 pub const REFRESH: i64 = 60;
 pub(crate) const OFF: &str = "Lock off: this review no longer holds the merge.";
-
-fn line(why: Failure) -> String {
-    why.line
-}
 
 /// The lock while the pass runs, with the questions it has asked so far.
 fn running(
@@ -31,8 +26,8 @@ fn running(
     lock: &Lock,
     now: i64,
     state_dir: &StateDir,
-) -> Result<String, String> {
-    let plan = lockqa::load(conn, key).map_err(line)?;
+) -> Result<String, Error> {
+    let plan = lockqa::load(conn, key)?;
     let pass = Running {
         step: lock.step.clamp(1, 6) as usize,
         detail: &lock.detail,
@@ -79,14 +74,14 @@ fn finished(
     lock: &Lock,
     now: i64,
     (state_dir, early): (&StateDir, bool),
-) -> Result<String, String> {
-    let plan = lockqa::load(conn, key).map_err(line)?;
-    let comments = runs::counted(conn, key).map_err(line)?;
+) -> Result<String, Error> {
+    let plan = lockqa::load(conn, key)?;
+    let comments = runs::counted(conn, key)?;
     // A pass that ended early has only its own skips: the steps after where it stopped are to come, not skipped.
     let skipped = if early {
         lock.skips.clone()
     } else {
-        let moves = runs::moves(conn, key).map_err(line)?;
+        let moves = runs::moves(conn, key)?;
         finished_skips(lock, &moves, comments)
     };
     let ended = Ended {
@@ -110,7 +105,7 @@ pub fn put_up(
     (repo, pr): (&Repo, &PrKey),
     (session, head): (&str, &str),
     (now, state_dir): (i64, &StateDir),
-) -> Result<Lock, String> {
+) -> Result<Lock, Error> {
     let key = &pr.to_string();
     let mut lock = Lock {
         session: session.into(),
@@ -121,13 +116,11 @@ pub fn put_up(
         ..Lock::default()
     };
     let body = running(conn, key, &lock, now, state_dir)?;
-    lock.id = Github::find()
-        .map_err(|e| e.to_string())?
+    lock.id = Github::find()?
         .pr(repo, pr.number())
         .review("REQUEST_CHANGES", head, &body, &[])
-        .landed()
-        .map_err(|e| e.to_string())?;
-    claim::put_lock(conn, key, &lock).map_err(line)?;
+        .landed()?;
+    claim::put_lock(conn, key, &lock)?;
     Ok(lock)
 }
 
@@ -145,19 +138,17 @@ pub fn refresh(
     (repo, pr): (&Repo, &PrKey),
     lock: &mut Lock,
     (now, state_dir): (i64, &StateDir),
-) -> Result<(), String> {
+) -> Result<(), Error> {
     let key = &pr.to_string();
     if !dismissed_by_hand(repo, pr, lock) {
         let body = running(conn, key, lock, now, state_dir)?;
-        Github::find()
-            .map_err(|e| e.to_string())?
+        Github::find()?
             .pr(repo, pr.number())
             .edit_review(&lock.id, &body)
-            .landed()
-            .map_err(|e| e.to_string())?;
+            .landed()?;
     }
     lock.at = now;
-    claim::put_lock(conn, key, lock).map_err(line)
+    Ok(claim::put_lock(conn, key, lock)?)
 }
 
 /// The lock is off already: its review is dismissed or gone, or its PR is no longer open.
@@ -174,22 +165,16 @@ pub fn take_off(
     lock: &Lock,
     (now, state_dir): (i64, &StateDir),
     early: bool,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     let key = &pr.to_string();
     if off_already(repo, pr, lock) {
         prw_core::log::action(&format!("{key}: the lock was off already: record dropped"));
-        return claim::drop_lock(conn, key).map_err(line);
+        return Ok(claim::drop_lock(conn, key)?);
     }
     let body = finished(conn, key, lock, now, (state_dir, early))?;
-    let github = Github::find().map_err(|e| e.to_string())?;
+    let github = Github::find()?;
     let on_github = github.pr(repo, pr.number());
-    on_github
-        .edit_review(&lock.id, &body)
-        .landed()
-        .map_err(|e| e.to_string())?;
-    on_github
-        .dismiss(&lock.id, OFF)
-        .landed()
-        .map_err(|e| e.to_string())?;
-    claim::drop_lock(conn, key).map_err(line)
+    on_github.edit_review(&lock.id, &body).landed()?;
+    on_github.dismiss(&lock.id, OFF).landed()?;
+    Ok(claim::drop_lock(conn, key)?)
 }

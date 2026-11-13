@@ -346,7 +346,7 @@ pub fn sweep(ctx: &mut Ctx, state_dir: &StateDir) -> usize {
                     lock_recovered(state_dir, &key);
                     off += 1;
                 }
-                Err(why) => lock_still_on(state_dir, at, &why),
+                Err(why) => lock_still_on(state_dir, at, &why.to_string()),
             }
         }
     }

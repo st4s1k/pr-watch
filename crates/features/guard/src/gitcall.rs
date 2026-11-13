@@ -8,6 +8,7 @@ use prw_core::lent::Lent;
 use crate::keptoff;
 use crate::limits::Limits;
 use crate::pass::Pass;
+use crate::Error;
 
 const READS: [&str; 12] = [
     "diff",
@@ -36,7 +37,7 @@ const DENIED: [&str; 6] = [
     "--no-index",
 ];
 
-pub fn check(args: &[String], cwd: &Path, limits: &Limits) -> Result<Pass, String> {
+pub fn check(args: &[String], cwd: &Path, limits: &Limits) -> Result<Pass, Error> {
     let (folder, args) = match args {
         [flag, folder, rest @ ..] if flag == "-C" => (Path::new(folder.as_str()), rest),
         _ => (Path::new("."), args),
@@ -48,16 +49,16 @@ pub fn check(args: &[String], cwd: &Path, limits: &Limits) -> Result<Pass, Strin
         return Err("git's own options (-c, --git-dir) can run commands; leave them out".into());
     }
     if sub == "push" {
-        return Err(push_line(limits));
+        return Err(Error::Refused(push_line(limits)));
     }
     if is_lent(args, (folder, cwd), limits) {
         return Ok(Pass::Lent);
     }
     if let Some(line) = keptoff::line(&format!("git {sub}")) {
-        return Err(line.into());
+        return Err(Error::KeptOff(line));
     }
     if !READS.contains(&sub.as_str()) && !limits.spec.git_writes.contains(&sub.as_str()) {
-        return Err(format!(
+        return Err(Error::Refused(format!(
             "PR Watch does git {sub}. You may read ({}){}",
             READS.join(", "),
             if limits.spec.git_writes.is_empty() {
@@ -65,7 +66,7 @@ pub fn check(args: &[String], cwd: &Path, limits: &Limits) -> Result<Pass, Strin
             } else {
                 format!(" and {}", limits.spec.git_writes.join(", "))
             }
-        ));
+        )));
     }
     if sub == "update-index" {
         chmod_x(&args[1..], (folder, cwd), limits)?;
@@ -77,9 +78,9 @@ pub fn check(args: &[String], cwd: &Path, limits: &Limits) -> Result<Pass, Strin
         .iter()
         .find(|arg| DENIED.iter().any(|denied| arg.contains(denied)))
     {
-        return Err(format!(
+        return Err(Error::Refused(format!(
             "{option} can write a file or run a command; leave it out"
-        ));
+        )));
     }
     if !limits.may_write(&folder.to_string_lossy(), cwd) {
         return Err("git runs only in your own folder".into());
@@ -88,7 +89,7 @@ pub fn check(args: &[String], cwd: &Path, limits: &Limits) -> Result<Pass, Strin
 }
 
 /// `update-index` only as `--chmod=+x <path>…`, each path inside the session's own folder.
-fn chmod_x(rest: &[String], (folder, cwd): (&Path, &Path), limits: &Limits) -> Result<(), String> {
+fn chmod_x(rest: &[String], (folder, cwd): (&Path, &Path), limits: &Limits) -> Result<(), Error> {
     match rest {
         [flag, paths @ ..] if flag == "--chmod=+x" => {
             inside(paths, folder, cwd, limits, CHMOD_ONLY)
@@ -98,7 +99,7 @@ fn chmod_x(rest: &[String], (folder, cwd): (&Path, &Path), limits: &Limits) -> R
 }
 
 /// Put a file back as HEAD has it: `checkout HEAD -- <path>…` or `restore <path>…`, nothing else.
-fn put_back(args: &[String], folder: &Path, cwd: &Path, limits: &Limits) -> Result<(), String> {
+fn put_back(args: &[String], folder: &Path, cwd: &Path, limits: &Limits) -> Result<(), Error> {
     match args {
         [sub, head, dashes, paths @ ..]
             if sub == "checkout" && head == "HEAD" && dashes == "--" =>
@@ -117,7 +118,7 @@ fn inside(
     cwd: &Path,
     limits: &Limits,
     refused: &str,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     let within = |path: &String| {
         !path.starts_with('-')
             && !path.split(['/', '\\']).any(|part| part == "..")

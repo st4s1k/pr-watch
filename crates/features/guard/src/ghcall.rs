@@ -1,6 +1,7 @@
 //! gh: only the reads the kind may do. A merge, a review, an edit, a comment or any change through the API is PR Watch's.
 use crate::keptoff;
 use crate::limits::Limits;
+use crate::Error;
 use prw_core::action::Word;
 
 /// The reads that open a page in your browser with `--web` (`-w`), each with the one other short switch that may come
@@ -63,7 +64,7 @@ fn method(args: &[String]) -> Option<&str> {
 
 /// `gh api`: a read. A GET is, with or without fields (they are query parameters); so is a search path with fields.
 /// Another method, `--input`, a field on any other path (gh sends POST) and a mutation are not.
-fn api(args: &[String]) -> Result<(), String> {
+fn api(args: &[String]) -> Result<(), Error> {
     let refuse = || {
         Err("gh api only reads for you: -X GET (or none), -f only with GET or on a search/ path; no other -X, --input or mutation".into())
     };
@@ -97,7 +98,7 @@ fn full_name_hint(limits: &Limits) -> &'static str {
     }
 }
 
-pub fn check(args: &[String], limits: &Limits) -> Result<(), String> {
+pub fn check(args: &[String], limits: &Limits) -> Result<(), Error> {
     let line = args
         .iter()
         .take(2)
@@ -108,7 +109,7 @@ pub fn check(args: &[String], limits: &Limits) -> Result<(), String> {
         return Err("PR Watch merges and reviews, you do not".into());
     }
     if let Some(kept) = keptoff::line(&format!("gh {line}")) {
-        return Err(kept.into());
+        return Err(Error::KeptOff(kept));
     }
     let allowed = limits
         .spec
@@ -116,16 +117,16 @@ pub fn check(args: &[String], limits: &Limits) -> Result<(), String> {
         .iter()
         .any(|read| line == *read || (*read == "api" && line.starts_with("api")));
     if !allowed {
-        return Err(format!(
+        return Err(Error::Refused(format!(
             "gh {line} is not one of your reads. You may run: gh {}{}",
             limits.spec.gh.join(", gh "),
             full_name_hint(limits)
-        ));
+        )));
     }
     if opens_page(&line, args.get(2..).unwrap_or_default()) {
-        return Err(format!(
+        return Err(Error::Refused(format!(
             "gh {line} --web opens a page in your browser; read it here with gh {line} (add --json for fields)"
-        ));
+        )));
     }
     if args.first().is_some_and(|first| first == "api") {
         return api(args);

@@ -136,6 +136,7 @@ fn senders() -> Vec<(String, String)> {
     files
         .iter()
         .filter(|path| path.components().any(|part| part.as_os_str() == "src"))
+        .filter(|path| path.components().all(|part| part.as_os_str() != "tests"))
         .map(|path| (path.strip_prefix(root()).unwrap(), code_of(path)))
         .filter(|(_, code)| {
             !code.contains("pub fn table() -> TableDef")

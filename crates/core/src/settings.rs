@@ -107,18 +107,5 @@ pub fn within(hours: Option<(u32, u32)>, minutes: u32) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Repo;
-
-    #[test]
-    fn gh_takes_the_enterprise_host_before_the_name_but_not_github_com() {
-        assert_eq!(
-            Repo::at("ghe.acme.test", "acme/orders").gh_arg(),
-            "ghe.acme.test/acme/orders"
-        );
-        assert_eq!(
-            Repo::at("github.com", "acme/orders").gh_arg(),
-            "acme/orders"
-        );
-    }
-}
+#[path = "tests/settings.rs"]
+mod tests;

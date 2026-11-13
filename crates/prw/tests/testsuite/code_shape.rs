@@ -185,6 +185,7 @@ pub(crate) struct Counts {
     pub files_without_type: Vec<String>,
     pub impls_outside_type_file: Vec<String>,
     pub fat_libs: Vec<String>,
+    pub inline_tests: Vec<String>,
 }
 
 fn starts_word(b: &[u8], i: usize, word: &str) -> bool {
@@ -431,6 +432,7 @@ fn totals() -> (Numbers, BTreeMap<String, Counts>) {
         all.files_without_type = layout.files_without_type;
         all.impls_outside_type_file = layout.impls_outside_type_file;
         all.fat_libs = layout.fat_libs;
+        all.inline_tests = layout.inline_tests;
     }
     let numbers = found
         .iter()
@@ -442,6 +444,7 @@ fn totals() -> (Numbers, BTreeMap<String, Counts>) {
                 ("files_without_type", c.files_without_type.len()),
                 ("impls_outside_type_file", c.impls_outside_type_file.len()),
                 ("fat_libs", c.fat_libs.len()),
+                ("inline_tests", c.inline_tests.len()),
             ]);
             (key.clone(), row)
         })
@@ -486,6 +489,7 @@ fn each_crate_holds_its_baseline() {
                 "files_without_type" => &found[key].files_without_type,
                 "impls_outside_type_file" => &found[key].impls_outside_type_file,
                 "fat_libs" => &found[key].fat_libs,
+                "inline_tests" => &found[key].inline_tests,
                 _ => &found[key].tuple_args,
             };
             lines.extend(off_line(key, what, *now, was, places));

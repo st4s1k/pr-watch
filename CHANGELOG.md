@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Layout, part 6: inline tests leave the type's file
+
+- **Changed** Nothing changes for you, only the code's layout. The 154 test modules that sat inside source files now
+  live in `tests/<file>.rs` beside them, so reading a type no longer loads its tests. A guard counts the ones left,
+  and that count is 0.
+
 ### Layout, part 5: every `lib.rs` is its module list, and small helper files join their type
 
 - **Changed** Nothing changes for you, only the code's layout. The 20 `lib.rs` files that held code now keep only

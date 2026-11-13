@@ -5,6 +5,7 @@
     "fat_libs": 0,
     "files_without_type": 2,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 1
   },
   "cards": {
@@ -13,6 +14,7 @@
     "fat_libs": 0,
     "files_without_type": 11,
     "impls_outside_type_file": 2,
+    "inline_tests": 0,
     "tuple_args": 1
   },
   "chat": {
@@ -21,6 +23,7 @@
     "fat_libs": 0,
     "files_without_type": 7,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 1
   },
   "core": {
@@ -29,6 +32,7 @@
     "fat_libs": 0,
     "files_without_type": 12,
     "impls_outside_type_file": 4,
+    "inline_tests": 0,
     "tuple_args": 6
   },
   "errors": {
@@ -37,6 +41,7 @@
     "fat_libs": 0,
     "files_without_type": 4,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 0
   },
   "firstrun": {
@@ -45,6 +50,7 @@
     "fat_libs": 0,
     "files_without_type": 2,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 0
   },
   "fix": {
@@ -53,6 +59,7 @@
     "fat_libs": 0,
     "files_without_type": 9,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 10
   },
   "guard": {
@@ -61,6 +68,7 @@
     "fat_libs": 0,
     "files_without_type": 11,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 4
   },
   "health": {
@@ -69,6 +77,7 @@
     "fat_libs": 0,
     "files_without_type": 5,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 0
   },
   "install": {
@@ -77,6 +86,7 @@
     "fat_libs": 0,
     "files_without_type": 3,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 0
   },
   "jira": {
@@ -85,6 +95,7 @@
     "fat_libs": 0,
     "files_without_type": 15,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 0
   },
   "libfile": {
@@ -93,6 +104,7 @@
     "fat_libs": 0,
     "files_without_type": 2,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 0
   },
   "loop": {
@@ -101,6 +113,7 @@
     "fat_libs": 0,
     "files_without_type": 4,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 1
   },
   "merge": {
@@ -109,6 +122,7 @@
     "fat_libs": 0,
     "files_without_type": 4,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 2
   },
   "newticket": {
@@ -117,6 +131,7 @@
     "fat_libs": 0,
     "files_without_type": 6,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 3
   },
   "pages": {
@@ -125,6 +140,7 @@
     "fat_libs": 0,
     "files_without_type": 12,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 1
   },
   "pr": {
@@ -133,6 +149,7 @@
     "fat_libs": 0,
     "files_without_type": 21,
     "impls_outside_type_file": 2,
+    "inline_tests": 0,
     "tuple_args": 6
   },
   "prw": {
@@ -141,6 +158,7 @@
     "fat_libs": 0,
     "files_without_type": 19,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 4
   },
   "push": {
@@ -149,6 +167,7 @@
     "fat_libs": 0,
     "files_without_type": 4,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 5
   },
   "reads": {
@@ -157,6 +176,7 @@
     "fat_libs": 0,
     "files_without_type": 4,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 1
   },
   "rebase": {
@@ -165,6 +185,7 @@
     "fat_libs": 0,
     "files_without_type": 3,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 15
   },
   "reviews": {
@@ -173,6 +194,7 @@
     "fat_libs": 0,
     "files_without_type": 28,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 29
   },
   "serve": {
@@ -181,6 +203,7 @@
     "fat_libs": 0,
     "files_without_type": 24,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 0
   },
   "sessions": {
@@ -189,6 +212,7 @@
     "fat_libs": 0,
     "files_without_type": 13,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 11
   },
   "settings": {
@@ -197,6 +221,7 @@
     "fat_libs": 0,
     "files_without_type": 24,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 5
   },
   "switch": {
@@ -205,6 +230,7 @@
     "fat_libs": 0,
     "files_without_type": 2,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 0
   },
   "testkit": {
@@ -213,6 +239,7 @@
     "fat_libs": 0,
     "files_without_type": 9,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 0
   },
   "ticketboard": {
@@ -221,6 +248,7 @@
     "fat_libs": 0,
     "files_without_type": 2,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 0
   },
   "tickets": {
@@ -229,6 +257,7 @@
     "fat_libs": 0,
     "files_without_type": 47,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 40
   },
   "updates": {
@@ -237,6 +266,7 @@
     "fat_libs": 0,
     "files_without_type": 5,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 5
   },
   "usage": {
@@ -245,6 +275,7 @@
     "fat_libs": 0,
     "files_without_type": 5,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 1
   },
   "writing": {
@@ -253,6 +284,7 @@
     "fat_libs": 0,
     "files_without_type": 2,
     "impls_outside_type_file": 0,
+    "inline_tests": 0,
     "tuple_args": 0
   }
 }

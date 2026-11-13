@@ -1,0 +1,51 @@
+use super::*;
+use crate::wire::usage;
+
+#[test]
+fn a_word_of_jira_parses_into_its_ticket_and_its_own_fields() {
+    assert_eq!(parse(&["login"]), Ok(JiraWord::Login));
+    assert_eq!(
+        parse(&["fetch", "SHOP-12"]),
+        Ok(JiraWord::Fetch {
+            key: "SHOP-12",
+            file: None
+        })
+    );
+    assert_eq!(
+        parse(&["transition", "SHOP-12", "31"]),
+        Ok(JiraWord::Transition {
+            key: "SHOP-12",
+            id: Some("31")
+        })
+    );
+    assert_eq!(
+        parse(&["description", "SHOP-12", "put", "body.md"]),
+        Ok(JiraWord::DescriptionPut {
+            key: "SHOP-12",
+            file: "body.md"
+        })
+    );
+    assert_eq!(
+        parse(&["changes", "SHOP-12", "SHOP-13"]),
+        Ok(JiraWord::Changes(&["SHOP-12", "SHOP-13"]))
+    );
+}
+
+#[test]
+fn any_other_shape_parses_into_the_line_that_says_how_jira_is_written() {
+    for rest in [
+        &[][..],
+        &["root"],
+        &["fetch", "SHOP-12", "a", "b"],
+        &["description", "SHOP-12", "drop", "body.md"],
+        &["board"],
+    ] {
+        assert_eq!(
+            parse(rest),
+            Err(usage(format!(
+                "that is not how prw jira is written: {WORDS}"
+            ))),
+            "{rest:?}"
+        );
+    }
+}

@@ -1,0 +1,34 @@
+use prw_core::power::Power;
+
+use super::*;
+
+#[test]
+fn a_check_the_loop_began_runs_for_the_power_until_the_loop_ends_it() {
+    let dir = StateDir::new(std::env::temp_dir().join(format!("prw-steps-{}", std::process::id())));
+    let began = clock::parse("2026-10-30T08:00:00Z").unwrap();
+    begin(&dir, began);
+    assert!(Power::of(&dir).checking(began + 60));
+    failed(&dir, "stopped", began + 30);
+    assert!(!Power::of(&dir).checking(began + 60));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_jira_row_still_running_two_minutes_after_the_check_kept_the_last_read() {
+    let row = |ended: &str| json!({"endedAt": ended, "steps": [{"key": "jira", "state": "running", "summary": ""}]});
+    let began = clock::parse("2026-10-30T08:00:00Z").unwrap();
+    let (mut soon, mut late) = (row("2026-10-30T08:00:00Z"), row("2026-10-30T08:00:00Z"));
+    settle(&mut soon, began + JIRA_WAIT - 1);
+    settle(&mut late, began + JIRA_WAIT);
+    assert_eq!(soon["steps"][0]["state"], "running");
+    assert_eq!(late["steps"][0]["state"], "skipped");
+    assert_eq!(late["steps"][0]["summary"], "kept the last read");
+}
+
+#[test]
+fn the_seconds_of_steps_that_follow_each_other_add_up_to_no_more_than_the_whole() {
+    let stops = [1_000, 1_190, 2_450, 2_460, 7_999];
+    let parts: f64 = stops.windows(2).map(|pair| took(pair[0], pair[1])).sum();
+    assert!(parts <= took(stops[0], stops[4]) + 1e-9, "{parts}");
+    assert_eq!(took(0, 3_290), 3.2);
+}

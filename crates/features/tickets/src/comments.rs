@@ -85,16 +85,5 @@ fn row(site: &str, key: &str, comment: &Value) -> Value {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_reply_carries_its_parent_and_a_first_comment_none() {
-        let reply = row("https://j", "A-1", &json!({"id": "8", "parentId": "7"}));
-        assert_eq!(reply["parent"], "7");
-        let numeric = row("https://j", "A-1", &json!({"id": "8", "parentId": 7}));
-        assert_eq!(numeric["parent"], "7");
-        let first = row("https://j", "A-1", &json!({"id": "7"}));
-        assert!(first.get("parent").is_none());
-    }
-}
+#[path = "tests/comments.rs"]
+mod tests;

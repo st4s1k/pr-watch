@@ -139,16 +139,5 @@ pub fn shown(state_dir: &StateDir, conn: &mut Connection, fresh: bool) -> Value 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn categories_kept() {
-        let mut conn = Connection::open_in_memory().unwrap();
-        conn.execute("CREATE TABLE serve (name TEXT PRIMARY KEY, value TEXT)", [])
-            .unwrap();
-        let found = json!({"cats": {"Closed": "done"}, "ids": {}});
-        keep::serve_put(&mut conn, KEY, &found.to_string()).unwrap();
-        assert_eq!(categories(&conn)["Closed"], "done");
-    }
-}
+#[path = "tests/statuses.rs"]
+mod tests;

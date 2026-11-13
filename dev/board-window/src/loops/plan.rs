@@ -80,7 +80,7 @@ pub fn cannot_check(result: &str) -> String {
     said_after(&CANNOT_CHECK, result)
 }
 
-/// A build that ends "already fixed/built at base": the item is in the base it builds on (it is being shipped): no failure
+/// A build or plan that ends "already fixed/built at base": the item is in its base. No failure while its ship runs; else parked
 pub fn already_built(result: &str) -> bool {
     static ALREADY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)already (?:fixed|built|done) at base").expect("a fixed pattern"));
     ALREADY.is_match(result)
@@ -121,6 +121,9 @@ pub fn plan_and_build(b: &mut dyn Build) -> Option<End> {
             ask.plans.push(name_of(&made.answer));
             if made.stopped || made.limited || made.offline || made.login || made.credit {
                 return Some(made);
+            }
+            if already_built(&made.result) {
+                return Some(made); // "all parts are built": no build session follows, the lane reads it as a build's end
             }
             if made.result.starts_with("READY") {
                 plan = b.read(&file).trim().to_string();

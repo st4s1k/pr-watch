@@ -13,7 +13,7 @@ fn read(name: &str, file: Option<&str>) -> Result<BuildLock, String> {
     if let Some(text) = file {
         t.file("state/origin-lock.json", text);
     }
-    originlock::read(&mut Kept::default(), &t.path().join("state"), NOW)
+    originlock::read(&mut Kept::default(), &t.path().join("state"), NOW).map_err(|why| why.to_string())
 }
 
 fn lock(host: &str, mine: bool, offline: bool, renewed: i64) -> String {

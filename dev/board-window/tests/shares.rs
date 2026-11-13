@@ -44,7 +44,7 @@ impl World {
     }
 
     fn read(&self, alive: &[Proc]) -> Shares {
-        shares::read(&mut Kept::default(), self.tools.path(), &self.claude, alive, Some(at("2026-10-26 07:00").as_second()), &TimeZone::system())
+        shares::read(&mut Kept::default(), self.tools.path(), &self.claude, alive, Some(at("2026-10-26 07:00").as_second()), &TimeZone::system()).map_err(|why| why.to_string())
     }
 
     fn store(&self) -> Value {
@@ -107,7 +107,7 @@ fn no_calibration_is_no_week_and_a_week_that_moved_starts_the_file_again() {
     let w = World::new("noweek");
     w.session("20261029-050000-build.txt", "sid-1", "tools", "READY x y", &[reply("m1", "2026-10-29T03:00:00.000Z", "claude-opus-5-5", 1_000_000)]);
     let none = shares::read(&mut Kept::default(), w.tools.path(), &w.claude, &[], None, &TimeZone::system());
-    assert_eq!(none, Err("the week's start is not known: no usage calibration".to_string()));
+    assert_eq!(none.unwrap_err().to_string(), "the week's start is not known: no usage calibration");
     assert!(w.read(&[]).is_ok());
     let start = w.store()["start"].as_i64().unwrap();
     // the same week, its start moved by seconds: kept; a week later: a new file

@@ -4,6 +4,7 @@
 // from the full run. Then the whole log: the full run's, then the rerun's, its last 4000 lines (the cut ones counted). The log is
 // sessions/suite-<sha7>.log of the release's commit (`git rev-list -n1 <tag>`) and its .rerun. It was suitelog.ts and the
 // failures and checks of failedtests.ts in devboard/hooks/reader/. A log that is gone says so, with its path.
+use crate::Error;
 use super::donegit::git;
 use super::sessions::work_of;
 use regex::Regex;
@@ -118,22 +119,22 @@ fn root_of(tools: &Path) -> String {
 
 /// The suite log of the release `tag` (or `main <sha7>`): what failed first, then the log's last lines. Why not, when it cannot be read: git cannot
 /// find the tag, or the log is gone
-pub fn read(tools: &Path, tag: &str) -> Result<SuiteLog, String> {
+pub fn read(tools: &Path, tag: &str) -> Result<SuiteLog, Error> {
     let sha = match tag.strip_prefix("main ") {
         Some(short) => short.to_string(), // a release cut's suite: the tag is its sha7
         None => git(&tools.join(".."), &["rev-list", "-n1", tag], &format!("git rev-list of {tag}"))?.trim().to_string(),
     };
     let sha = sha.as_str();
     if sha.is_empty() {
-        return Err(format!("No suite log for {tag}."));
+        return Err(Error::Unread(format!("No suite log for {tag}.")));
     }
     let path = tools.join("sessions").join(format!("suite-{}.log", &sha[..sha.len().min(7)]));
     let shown = format!("sessions/{}", path.file_name().and_then(|n| n.to_str()).unwrap_or(""));
     let text = |p: &Path| std::fs::read(p).map(|b| String::from_utf8_lossy(&b).into_owned());
     let full = match text(&path) {
         Ok(t) => t,
-        Err(e) if e.kind() == ErrorKind::NotFound => return Err(format!("No suite log for {tag}: {shown} is gone.")),
-        Err(e) => return Err(format!("{shown}: {e}")),
+        Err(e) if e.kind() == ErrorKind::NotFound => return Err(Error::Unread(format!("No suite log for {tag}: {shown} is gone."))),
+        Err(e) => return Err(Error::IoAt { at: shown, source: e }),
     };
     let rerun = text(&PathBuf::from(format!("{}.rerun", path.display()))).ok();
     let (full, rerun): (Vec<&str>, Option<Vec<&str>>) = (full.lines().collect(), rerun.as_deref().map(|t| t.lines().collect()));

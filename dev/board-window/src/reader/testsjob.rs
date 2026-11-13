@@ -4,6 +4,7 @@
 // first line of the error, queued as a bug item or already queued) and the SonarQube note. From state/tests-job.json, its lines in
 // queue.log (jobs.rs) and the process table. A tests-job.json that is no JSON, or says a state the window has no word for, is an
 // error shown red; a field missing is the job's own default, not red. It was block() in devboard/hooks/reader/testsjob.ts.
+use crate::Error;
 use super::flight::hm;
 use super::holds::iso;
 use super::jobs::{newer, suite_minutes, tests_run, walk, Ran, Run};
@@ -114,7 +115,7 @@ impl TestsJob {
 }
 
 /// The state the file says, none when it says none; an error for a word the window has no word for
-fn state_of(word: &str) -> Result<Option<JobState>, String> {
+fn state_of(word: &str) -> Result<Option<JobState>, Error> {
     Ok(Some(match word {
         "" => return Ok(None),
         "running" => JobState::Running,
@@ -123,7 +124,7 @@ fn state_of(word: &str) -> Result<Option<JobState>, String> {
         "failed" => JobState::Failed,
         "paused" => JobState::Paused,
         "off" => JobState::Off,
-        other => return Err(format!("{FILE}: state \"{other}\" is not running, idle, passed, failed, paused or off")),
+        other => return Err(Error::Unread(format!("{FILE}: state \"{other}\" is not running, idle, passed, failed, paused or off"))),
     }))
 }
 
@@ -165,24 +166,24 @@ pub struct Around<'a> {
 }
 
 /// The tests job from its state file, its lines in the log and the process table: `alive` is whether `prw-dev run tests` runs
-pub fn read(kept: &mut Kept, state: &Path, log: &[String], table: &Result<Vec<Proc>, String>) -> Result<TestsJob, String> {
+pub fn read(kept: &mut Kept, state: &Path, log: &[String], table: &Result<Vec<Proc>, Error>) -> Result<TestsJob, Error> {
     read_from(kept, &state.join("tests-job.json"), log, table)
 }
 
 /// The same with the job's state file given (a check of a state names another)
-pub fn read_from(kept: &mut Kept, path: &Path, log: &[String], table: &Result<Vec<Proc>, String>) -> Result<TestsJob, String> {
+pub fn read_from(kept: &mut Kept, path: &Path, log: &[String], table: &Result<Vec<Proc>, Error>) -> Result<TestsJob, Error> {
     read_at(kept, path, log, table, &Around { now: Timestamp::now(), latest: "", failing_now: 0, rerunning: None })
 }
 
 /// The same as of `around`: the time, the newest release and what the suite that runs now has so far
-pub fn read_at(kept: &mut Kept, path: &Path, log: &[String], table: &Result<Vec<Proc>, String>, around: &Around) -> Result<TestsJob, String> {
-    let alive = table.as_ref().map_err(String::clone)?.iter().any(|p| runs(&p.command, "tests"));
+pub fn read_at(kept: &mut Kept, path: &Path, log: &[String], table: &Result<Vec<Proc>, Error>, around: &Around) -> Result<TestsJob, Error> {
+    let alive = table.as_ref().map_err(Error::again)?.iter().any(|p| runs(&p.command, "tests"));
     let file = match kept.read(path) {
         None => Value::Null,
-        Some(said) => serde_json::from_str::<Value>(&said).map_err(|e| format!("{FILE} is not JSON: {e}"))?,
+        Some(said) => serde_json::from_str::<Value>(&said).map_err(|e| Error::Unread(format!("{FILE} is not JSON: {e}")))?,
     };
     if !file.is_null() && !file.is_object() {
-        return Err(format!("{FILE} is not a record"));
+        return Err(Error::Unread(format!("{FILE} is not a record")));
     }
     let given = state_of(&text(&file, "state"))?;
     let (runs, _) = walk(log);
@@ -271,7 +272,7 @@ pub fn read_at(kept: &mut Kept, path: &Path, log: &[String], table: &Result<Vec<
 /// What the suite the tests job runs now has so far, for /progress's Tests row: how many tests it has failed (its full run still
 /// goes on: the failures in sessions/suite-<sha7>.log of the test checkout's commit), or how many failed tests its rerun runs
 /// again. Nothing when the job runs no suite. `test` is the test checkout
-pub fn live(tools: &Path, test: &Path, table: &[Proc], log: &[String]) -> Result<(usize, Option<usize>), String> {
+pub fn live(tools: &Path, test: &Path, table: &[Proc], log: &[String]) -> Result<(usize, Option<usize>), Error> {
     let jobs = super::procs::job_suites_in(table, test)?;
     let Some(job) = jobs.first() else { return Ok((0, None)) };
     if walk(log).0.last().is_some_and(Run::rerunning) {

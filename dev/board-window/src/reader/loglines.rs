@@ -1,6 +1,7 @@
 // The Log card's lines (the read in Rust, part 4): the last 30 stamped lines of queue.log (and the archive days before it),
 // newest first, each "<when> <the text, cut at character 240>". It was `data.log` in devboard/hooks/reader/progress.ts.
 // A queue.log that is not there is an error, drawn red, never an empty log.
+use crate::Error;
 use super::when;
 use jiff::civil::DateTime;
 use jiff::{Timestamp, Zoned};
@@ -17,9 +18,9 @@ fn stamp(line: &str, now: &Zoned) -> Option<Timestamp> {
 }
 
 /// The Log's lines of queue.log's `lines` (`there`: the file exists), seen at `now`
-pub fn read(lines: &[String], there: bool, now: &Zoned) -> Result<Vec<String>, String> {
+pub fn read(lines: &[String], there: bool, now: &Zoned) -> Result<Vec<String>, Error> {
     if !there {
-        return Err("state/queue.log is not there".into());
+        return Err(Error::Unread("state/queue.log is not there".into()));
     }
     let stamped: Vec<(Timestamp, &String)> = lines.iter().filter_map(|l| Some((stamp(l, now)?, l))).collect();
     let skip = stamped.len().saturating_sub(MOST);

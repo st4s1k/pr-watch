@@ -1,6 +1,7 @@
 // The watchdog as one typed value (the read in Rust, part 3): whether it runs (its command in the process table; red when
 // ps could not say, never "Off"), the doctors it used in 12 h, the lanes that used all of them, and what it said last,
 // from queue.log. It was watchdog() in devboard/hooks/reader/progress.ts.
+use crate::Error;
 use super::doctors::{self, Full};
 use super::procs::{runs, Proc};
 use super::{hm_of, Kept};
@@ -35,9 +36,9 @@ impl Watchdog {
 }
 
 /// The watchdog as of `now` (seconds since 1970): `log` is queue.log's lines, `table` the process table or why it is none
-pub fn read(kept: &mut Kept, state: &Path, log: &[String], table: &Result<Vec<Proc>, String>, now: i64) -> Watchdog {
+pub fn read(kept: &mut Kept, state: &Path, log: &[String], table: &Result<Vec<Proc>, Error>, now: i64) -> Watchdog {
     let (doctors, full, each) = doctors::read(kept, state, now);
-    let running = table.as_ref().map(|t| t.iter().any(|p| runs(&p.command, "watch"))).map_err(Clone::clone);
+    let running = table.as_ref().map(|t| t.iter().any(|p| runs(&p.command, "watch"))).map_err(|why| why.to_string());
     Watchdog { running, doctors, full, each, last: lines(log, "").0 }
 }
 

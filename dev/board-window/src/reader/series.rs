@@ -3,6 +3,7 @@
 // inside it), where the week's last 12 h open, the seven day names, the week's start, and the builds' and PR Watch's own
 // courses. Checked as devboard/hooks/reader/usage.ts seriesOf() checked it; one that fails the check is an error with its
 // reason, never an empty week.
+use crate::Error;
 use super::Kept;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -47,16 +48,16 @@ fn path(v: &Value) -> Vec<[f64; 2]> {
 }
 
 /// The series the file's text says, or why it is none
-pub fn parse(text: &str) -> Result<WeekSeries, String> {
-    let s: Value = serde_json::from_str(text).map_err(|e| format!("state/.progress-series is not JSON: {e}"))?;
+pub fn parse(text: &str) -> Result<WeekSeries, Error> {
+    let s: Value = serde_json::from_str(text).map_err(|e| Error::Unread(format!("state/.progress-series is not JSON: {e}")))?;
     let points = path(&s["points"]);
     if !s["points"].is_array() || points.is_empty() {
-        return Err("state/.progress-series: no points".into());
+        return Err(Error::Unread("state/.progress-series: no points".into()));
     }
-    let opens = s["opens"].as_f64().ok_or("state/.progress-series: opens is not a number")?;
+    let opens = s["opens"].as_f64().ok_or_else(|| Error::Unread("state/.progress-series: opens is not a number".into()))?;
     let days: Vec<String> = s["days"].as_array().map(|d| d.iter().map(|x| x.as_str().unwrap_or("").to_string()).collect()).unwrap_or_default();
     if days.len() != 7 {
-        return Err(format!("state/.progress-series: {} day names, not 7", days.len()));
+        return Err(Error::Unread(format!("state/.progress-series: {} day names, not 7", days.len())));
     }
     Ok(WeekSeries {
         points,
@@ -71,11 +72,11 @@ pub fn parse(text: &str) -> Result<WeekSeries, String> {
 }
 
 /// The week hour by hour: none while the file is not there
-pub fn read(kept: &mut Kept, tools: &Path) -> Result<Option<WeekSeries>, String> {
+pub fn read(kept: &mut Kept, tools: &Path) -> Result<Option<WeekSeries>, Error> {
     let file = tools.join("state/.progress-series");
     match kept.read(&file) {
         Some(text) => parse(&text).map(Some),
-        None if file.exists() => Err("state/.progress-series cannot be read".into()),
+        None if file.exists() => Err(Error::Unread("state/.progress-series cannot be read".into())),
         None => Ok(None),
     }
 }

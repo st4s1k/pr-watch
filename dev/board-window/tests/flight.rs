@@ -3,6 +3,7 @@
 // waiting, running, done, failed or held; a stage that is stuck; the title of a part; what a build cost; the last release. No
 // tmux, no real state.
 mod common;
+use prw_dev::Error;
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::flight::{self, InFlight, Flight};
 use prw_dev::reader::items::{Kind, Size};
@@ -242,7 +243,7 @@ fn a_state_the_window_has_no_word_for_is_red_and_counted() {
     let with = flight::Inputs { tools: w.t.path(), test_dir: &w.test, runners: &runners, apart: &lines, log: &[], table: &w.table, panes: &w.panes, sessions: &w.sessions, held: &w.held, built: &[], usual: &[], watchdog: &w.watchdog };
     let flights = flight::read(&mut Default::default(), &with, w.now);
     let queue = &flights.iter().find(|(k, _)| *k == "queue").unwrap().1;
-    assert_eq!(queue.as_ref().unwrap_err(), "Push: no word for held");
+    assert_eq!(queue.as_ref().unwrap_err().to_string(), "Push: no word for held");
     assert_eq!(flight::unread(&flights), ["In flight: Features: Push: no word for held"]);
 }
 
@@ -253,7 +254,7 @@ fn nothing_in_flight_is_the_last_release_or_nothing() {
     let s7 = &sha[..7];
     let shipped = [format!("10:11   {s7} parses"), format!("10:12   pushed {sha} to main")];
     let said = [shipped[0].as_str(), shipped[1].as_str(), "10:20   released v1.2.3 (the release)"];
-    let of = |flights: &common::Flights, key: &str| flights.iter().find(|(k, _)| *k == key).unwrap().1.clone();
+    let of = |flights: &common::Flights, key: &str| flights.iter().find(|(k, _)| *k == key).unwrap().1.as_ref().map(Clone::clone).map_err(|why| why.to_string());
     assert_eq!(of(&w.flights(&said), "queue"), Ok(InFlight::Released { version: "v1.2.3".into(), at: Some("10:20".into()) }));
     // the tag holds the commit but no line says when it was cut: no time, never a guess
     let flights = w.flights(&[shipped[0].as_str(), shipped[1].as_str()]);
@@ -264,7 +265,7 @@ fn nothing_in_flight_is_the_last_release_or_nothing() {
 #[test]
 fn a_runner_that_could_not_be_read_has_no_in_flight_of_its_own() {
     let w = Lanes::new("unread", LOOPS);
-    let runners: Vec<_> = ["queue", "bugs", "testfix", "tools", "refactor"].iter().map(|k| (*k, Err("ps: exit 1".to_string()))).collect();
+    let runners: Vec<_> = ["queue", "bugs", "testfix", "tools", "refactor"].iter().map(|k| (*k, Err(Error::Failed("ps: exit 1".to_string())))).collect();
     let with = flight::Inputs { tools: w.t.path(), test_dir: &w.test, runners: &runners, apart: &[], log: &[], table: &[], panes: &[], sessions: &w.sessions, held: &w.held, built: &[], usual: &[], watchdog: &w.watchdog };
     assert!(flight::read(&mut Default::default(), &with, w.now).is_empty(), "its card already says why");
 }

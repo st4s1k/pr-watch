@@ -3,6 +3,7 @@
 // grey waits); the header's buttons say "all". Read from the painted words and dots, on the saved read with edits.
 mod common;
 use common::saved;
+use prw_dev::Error;
 use prw_dev::reader::holds::How;
 use prw_dev::reader::runner::{self, State};
 use prw_dev::theme::Tone;
@@ -152,7 +153,7 @@ fn a_runner_that_could_not_be_read_shows_why_in_red_and_the_header_counts_it() {
     for lane in LANES {
         r["runners"][lane] = json!({ "Err": why });
     }
-    let all: Vec<(&'static str, Result<runner::Runner, String>)> = LANES.iter().map(|l| (*l, Err(why.to_string()))).collect();
+    let all: Vec<(&'static str, Result<runner::Runner, Error>)> = LANES.iter().map(|l| (*l, Err(Error::Failed(why.to_string())))).collect();
     r["unread"] = json!(runner::unread(&all));
     let mut h = rows(r, WIDE);
     for name in NAMES {

@@ -31,7 +31,7 @@ fn record(id: &str, kind: &str, title: &str, taken: &str) -> Value {
 fn read(t: &Tools, store: &[Value], log: &[&str]) -> Result<Errors, String> {
     t.file("state/errors.json", &json!(store).to_string());
     let lines: Vec<String> = log.iter().map(|l| format!("2026-10-31 {l}")).collect();
-    errors::read(&mut Kept::default(), t.path(), &lines, true, &now())
+    errors::read(&mut Kept::default(), t.path(), &lines, true, &now()).map_err(|why| why.to_string())
 }
 
 /// The words painted inside a card
@@ -219,10 +219,10 @@ fn a_kind_banana_is_red_and_counted() {
 fn an_errors_json_that_is_no_json_is_red_not_0_counts() {
     let t = Tools::new("nojson");
     t.file("state/errors.json", "{ not json");
-    let err = errors::read(&mut Kept::default(), t.path(), &[], true, &now()).unwrap_err();
+    let err = errors::read(&mut Kept::default(), t.path(), &[], true, &now()).unwrap_err().to_string();
     assert!(err.starts_with("state/errors.json is not JSON"), "{err}");
     t.file("state/errors.json", r#"{"id": "x"}"#);
-    let err = errors::read(&mut Kept::default(), t.path(), &[], true, &now()).unwrap_err();
+    let err = errors::read(&mut Kept::default(), t.path(), &[], true, &now()).unwrap_err().to_string();
     assert_eq!(err, "state/errors.json is not a list");
     // the overlay counts it for the header, the card shows the reason and no 0 counts
     t.file("state/errors.json", "{ not json");

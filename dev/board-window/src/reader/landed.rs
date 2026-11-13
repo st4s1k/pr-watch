@@ -5,6 +5,7 @@
 // An item still queued but gone from every item folder, by title and by record, was dropped. One git log and one read of
 // the item files a read, one tag lookup per fix found. It was devboard/hooks/reader/landed.ts (the follow rule is in
 // errors.rs).
+use crate::Error;
 use super::donegit::git;
 use super::errors::{key, Status};
 use super::items::{self, dots_off};
@@ -36,7 +37,7 @@ fn id_regex(id: &str) -> Option<Regex> {
 
 /// The first release tag (v<digit>…) that holds the commit, by the tags' dates. A tag found never changes (a later tag is a later
 /// one), so it is kept by the commit; a commit no tag holds yet is asked again
-fn first_tag(kept: &mut Kept, repo: &Path, sha: &str) -> Result<Option<String>, String> {
+fn first_tag(kept: &mut Kept, repo: &Path, sha: &str) -> Result<Option<String>, Error> {
     if let Some(tag) = kept.tags.get(sha) {
         return Ok(Some(tag.clone()));
     }
@@ -50,11 +51,11 @@ fn first_tag(kept: &mut Kept, repo: &Path, sha: &str) -> Result<Option<String>, 
 
 /// The ends of the followed titles. A git call that fails is the reason: with no word of main, an item gone from the folders
 /// may be a fix as well as a drop
-pub fn landed(kept: &mut Kept, tools: &Path, titles: &BTreeMap<String, Open>) -> Result<Landed, String> {
+pub fn landed(kept: &mut Kept, tools: &Path, titles: &BTreeMap<String, Open>) -> Result<Landed, Error> {
     let mut found = BTreeMap::new();
     let Some(first) = titles.values().map(|o| o.taken).min() else { return Ok(Landed { ended: found, bad: vec![] }) };
     let repo = tools.parent().unwrap_or(tools);
-    let since = jiff::Timestamp::from_second(first).map_err(|e| e.to_string())?;
+    let since = jiff::Timestamp::from_second(first)?;
     let log = git(
         repo,
         &["log", "origin/main", &format!("--since={since}"), "--format=%H%x1f%ct%x1f%s%x1f%b%x1e"],
@@ -84,13 +85,13 @@ pub fn landed(kept: &mut Kept, tools: &Path, titles: &BTreeMap<String, Open>) ->
         Ok(titles) => titles.into_iter().for_each(|title| {
             found.insert(title, Status::Dropped);
         }),
-        Err(why) => bad.push(why),
+        Err(why) => bad.push(why.to_string()),
     }
     Ok(Landed { ended: found, bad })
 }
 
 /// The text of every item file there is: the inboxes' .item files, and each lane's queued and parked items (title and text)
-fn item_texts(kept: &mut Kept, tools: &Path) -> Result<String, String> {
+fn item_texts(kept: &mut Kept, tools: &Path) -> Result<String, Error> {
     let mut texts = vec![];
     for inbox in [tools.join("inbox"), tools.join("inbox/bugs")] {
         let Ok(entries) = fs::read_dir(&inbox) else { continue };
@@ -103,7 +104,7 @@ fn item_texts(kept: &mut Kept, tools: &Path) -> Result<String, String> {
         for sub in [dir.to_string(), format!("parked/{dir}")] {
             let listed = items::folder(kept, &queue, &sub);
             if let Some(why) = listed.bad.first() {
-                return Err(format!("an item file cannot be read, so a dropped item cannot be told: {why}"));
+                return Err(Error::Unread(format!("an item file cannot be read, so a dropped item cannot be told: {why}")));
             }
             texts.extend(listed.rows.iter().map(|(item, md, _)| format!("{}\n{md}", item.title)));
         }
@@ -119,7 +120,7 @@ fn title_pattern(title: &str) -> Option<Regex> {
 
 /// The queued titles no item file holds, by title or by error record. Item files that cannot be read could hold one: then
 /// none is told dropped, and why
-fn gone(kept: &mut Kept, tools: &Path, queued: &[(&String, &Open)]) -> Result<Vec<String>, String> {
+fn gone(kept: &mut Kept, tools: &Path, queued: &[(&String, &Open)]) -> Result<Vec<String>, Error> {
     if queued.is_empty() {
         return Ok(vec![]);
     }

@@ -3,6 +3,7 @@
 // read once. The view is shown under the Sessions card, which is drawn open or folded alike.
 mod common;
 use common::{drawn_from, picture, saved, settle, texts_and_dots, H, WIDE};
+use prw_dev::Error;
 use prw_dev::sessionview::{follow, Target, View};
 use prw_dev::theme::RED;
 use prw_dev::Board;
@@ -216,7 +217,7 @@ fn the_grip_has_the_resize_cursor_while_the_pointer_is_on_it() {
 fn both_close_buttons_are_bare_22_squares() {
     let mut board = Board::new(saved());
     board.session = Some(View::from_entries("SESSIONS", "build", &[words("hello")]));
-    board.suite = Some(Err("gone".into()));
+    board.suite = Some(Err(Error::Unread("gone".into())));
     let mut h = drawn_from(board, WIDE);
     for name in ["Close", "Close log"] {
         let r = h.get_by_label(name).rect();

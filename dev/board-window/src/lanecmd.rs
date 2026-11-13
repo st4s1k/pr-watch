@@ -38,7 +38,10 @@ pub fn tests_job(ui: &mut Ui, b: &mut Board) {
 /// The suite log opened by Log, in place under the card until Close: what failed first (each failed test or check and the lines
 /// that say why), then the log's last lines and how many earlier ones are not shown; the reason in red when it cannot be read
 pub fn suite_log(ui: &mut Ui, b: &mut Board) {
-    let Some(log) = b.suite.clone() else {
+    let Some(log) = b.suite.as_ref().map(|log| match log {
+        Ok(log) => Ok(log.clone()),
+        Err(why) => Err(why.to_string()),
+    }) else {
         return;
     };
     part(

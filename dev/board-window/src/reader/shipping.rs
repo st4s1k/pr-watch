@@ -2,6 +2,7 @@
 // for each of its check, push and release whether it waits, runs, is done or failed; its version and the commit pushed.
 // Git gives the title, the tag that holds the pushed commit, and whether a build changed only WORK.md. It was shipping()
 // in devboard/hooks/reader/shipping.ts.
+use crate::Error;
 use super::donegit::git;
 use super::lanes::stamp_at;
 use super::runners::Releasing;
@@ -101,7 +102,7 @@ pub(crate) fn title(subject: &str) -> String {
 pub type ShipRun = (String, u64, String);
 
 /// A ship that runs and wrote no line yet: its check runs since it started
-fn checking(repo: &Path, run: &ShipRun) -> Result<Ship, String> {
+fn checking(repo: &Path, run: &ShipRun) -> Result<Ship, Error> {
     let subject = git(repo, &["log", "-1", "--format=%s", &run.0], "git log of the commit being shipped")?;
     let commit = run.0.chars().take(7).collect();
     Ok(Ship { step: "scripts".into(), secs: Some(run.1), ..Ship::begun(commit, title(&subject), StageState::Running) })
@@ -123,7 +124,7 @@ fn step_of(rest: &[String], sha: &str) -> String {
 }
 
 /// Whether the commit changed WORK.md and nothing else (nothing the app ships)
-fn only_work_md(repo: &Path, sha: &str) -> Result<bool, String> {
+fn only_work_md(repo: &Path, sha: &str) -> Result<bool, Error> {
     let said = git(repo, &["show", "--name-only", "--format=", sha], "git show of the pushed commit")?;
     let files: Vec<&str> = said.lines().map(str::trim).filter(|f| !f.is_empty()).collect();
     Ok(!files.is_empty() && files.iter().all(|f| *f == "WORK.md"))
@@ -156,7 +157,7 @@ fn check_of(rest: &[String], sha: &str, running: bool) -> StageState {
 /// `release_now`: the release being cut now; `run`: the ship that runs now, if one does; `releases`: false for
 /// the tests runner, whose push goes out with the next release; none when no item reached its check. A git call that fails
 /// is an error: the commit it names is not there to read
-pub fn read(repo: &Path, lines: &[String], release_now: Option<&Releasing>, run: Option<&ShipRun>, releases: bool, now: Timestamp) -> Result<Option<Ship>, String> {
+pub fn read(repo: &Path, lines: &[String], release_now: Option<&Releasing>, run: Option<&ShipRun>, releases: bool, now: Timestamp) -> Result<Option<Ship>, Error> {
     let checked = lines.iter().rposition(|l| CHECKED.is_match(l));
     if let Some(run) = run {
         let began = now.as_millisecond() - i64::try_from(run.1).unwrap_or(0) * 1000;

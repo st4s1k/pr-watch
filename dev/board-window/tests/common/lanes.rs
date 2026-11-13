@@ -2,6 +2,7 @@
 // sessions, holds and finished builds given, and the log written to state/queue.log. Its read runs the real runners' read
 // and then the lanes' In flight, as the window's overlay does.
 use super::{at, Tools};
+use prw_dev::Error;
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::flight::{self, Flight, InFlight};
 use prw_dev::reader::holds::Holds;
@@ -13,7 +14,7 @@ use prw_dev::reader::Kept;
 use jiff::Timestamp;
 use std::path::PathBuf;
 
-pub type Flights = Vec<(&'static str, Result<InFlight, String>)>;
+pub type Flights = Vec<(&'static str, Result<InFlight, Error>)>;
 
 /// The feature runner's loop (pane 200) and the bug runner's (pane 300)
 pub const LOOPS: &str = "  200     1    10:00 /x/board-window/target/release/prw-dev run loop\n  300     1    10:00 /x/board-window/target/release/prw-dev run loop\n";
@@ -62,7 +63,7 @@ impl Lanes {
     }
 
     /// The five runners as read from the log
-    pub fn runners(&self, said: &[&str]) -> Vec<(&'static str, Result<Runner, String>)> {
+    pub fn runners(&self, said: &[&str]) -> Vec<(&'static str, Result<Runner, Error>)> {
         let lines = self.log(said);
         let with = runner::Inputs { table: &Ok(self.table.clone()), panes: &self.panes, sessions: &self.sessions, held: &self.held, whole: false, now: self.now };
         runner::read(&mut Kept::default(), self.t.path(), &lanes::split(&lines), &with)

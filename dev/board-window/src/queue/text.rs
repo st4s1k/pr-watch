@@ -2,6 +2,7 @@
 // titleOf): what `replace`, `fold` and `parkinbox` read. The pair is the item's fields and its .md; a line the fields cannot hold
 // stays in the .md with a note.
 use super::pair::rel_of;
+use crate::Error;
 use crate::reader::items::{check, is_sha, Item};
 use regex::Regex;
 use serde_json::{json, Map, Value};
@@ -248,7 +249,10 @@ pub fn from_text(id: &str, lane: &str, text: &str, titles: &HashMap<String, Stri
     }
     let rel = rel_of("queued", lane, id);
     let item = check(&Value::Object(f.rec).to_string(), &rel, lane)
-        .map_err(|why| format!("{id}: {}", why.strip_prefix(&format!("{rel}: ")).unwrap_or(&why)))?;
+        .map_err(|why| match why {
+            Error::Item { why, .. } => format!("{id}: {why}"),
+            other => format!("{id}: {other}"),
+        })?;
     let to_later = f.to_later && item.done.is_none();
     Ok(Converted { item, md: kept.join("\n").trim().to_string() + "\n", later: to_later, notes })
 }

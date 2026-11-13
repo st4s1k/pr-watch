@@ -4,6 +4,7 @@
 // in <id>/**/*.jsonl. Each reply counts once, weighed: input 1, cache write 1.25 (5 min) or 2 (1 h), cache read 0.1,
 // output 5; Fable 2.0; Sonnet is 0.6 of Opus and Haiku 0.2. A log is read on from where the last read stopped, a part at a time,
 // and the places are kept in state/.progress-board-costs.json so a restart does not read every log again.
+use crate::Error;
 use serde::{Deserialize, Serialize};
 use jiff::Timestamp;
 use serde_json::Value;
@@ -171,13 +172,13 @@ pub fn read_on(path: &Path, place: &mut Place) {
 }
 
 /// The session id and folder of the Claude session `pid`, or why there are none
-pub fn record_of(claude: &Path, pid: &str) -> Result<(String, String), String> {
+pub fn record_of(claude: &Path, pid: &str) -> Result<(String, String), Error> {
     let file = claude.join("sessions").join(format!("{pid}.json"));
-    let text = fs::read_to_string(&file).map_err(|_| format!("no record of session {pid} ({})", file.display()))?;
-    let json: Value = serde_json::from_str(&text).map_err(|e| format!("{} is not JSON: {e}", file.display()))?;
+    let text = fs::read_to_string(&file).map_err(|_| Error::Unread(format!("no record of session {pid} ({})", file.display())))?;
+    let json: Value = serde_json::from_str(&text).map_err(|e| Error::Unread(format!("{} is not JSON: {e}", file.display())))?;
     match json["sessionId"].as_str().filter(|s| !s.is_empty()) {
         Some(sid) => Ok((sid.to_string(), json["cwd"].as_str().unwrap_or("").to_string())),
-        None => Err(format!("{} names no session", file.display())),
+        None => Err(Error::Unread(format!("{} names no session", file.display()))),
     }
 }
 
@@ -250,11 +251,11 @@ pub fn note_of(claude: &Path, pid: &str) -> Option<String> {
 }
 
 /// What the Claude session `pid` cost so far in M units (two decimals), or why it cannot be said
-pub fn cost(claude: &Path, pid: &str, places: &mut Places) -> Result<f64, String> {
+pub fn cost(claude: &Path, pid: &str, places: &mut Places) -> Result<f64, Error> {
     let (sid, cwd) = record_of(claude, pid)?;
     let logs = logs_of(claude, &sid, &cwd);
     if logs.is_empty() {
-        return Err(format!("no log for session {sid} under {}", claude.join("projects").display()));
+        return Err(Error::Unread(format!("no log for session {sid} under {}", claude.join("projects").display())));
     }
     let mut total = 0.0;
     for log in logs {

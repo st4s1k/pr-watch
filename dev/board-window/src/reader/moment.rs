@@ -4,6 +4,8 @@
 // stand in for them, for a test of the binary: PRW_NOW (a local time, "2026-10-31T16:08"), PRW_PS (a file of ps lines, as
 // `ps -ax -o pid=,ppid=,etime=,command=` prints them) and PRW_PANES (a file of "session pid" lines, as tmux's panes). Where
 // a suite of the tests job works (lsof) is still asked of this Mac.
+use crate::error::IoAt;
+use crate::Error;
 use super::procs::{self, Proc};
 use jiff::tz::TimeZone;
 use jiff::Zoned;
@@ -13,7 +15,7 @@ pub struct Moment {
     /// This Mac's time now
     pub zoned: Zoned,
     /// Every process now, or why ps could not say (an empty table would read as "nothing runs")
-    pub table: Result<Vec<Proc>, String>,
+    pub table: Result<Vec<Proc>, Error>,
     /// Every tmux pane now: (its session's name, the pid of its first process)
     pub panes: Vec<(String, String)>,
     /// Where the model rows' cache (.claude.json) is
@@ -65,7 +67,7 @@ impl Moment {
         let config = env("CLAUDE_CONFIG_DIR");
         let state = tools.join("state");
         let table = match env("PRW_PS") {
-            Some(file) => std::fs::read_to_string(&file).map(|t| procs::ps_lines(&t)).map_err(|e| format!("PRW_PS {}: {e}", file.display())),
+            Some(file) => std::fs::read_to_string(&file).at(format!("PRW_PS {}", file.display())).map(|t| procs::ps_lines(&t)),
             None => procs::ps(),
         };
         let panes = match env("PRW_PANES") {

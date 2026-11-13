@@ -508,6 +508,31 @@ fn the_board_error_keeps_its_words_and_exit_codes() {
     assert_eq!(Error::Failed("f".into()).exit_code(), 1);
     assert_eq!(Error::Part("p".into()).exit_code(), 1);
     assert_eq!(Error::Part("usage: x".into()).exit_code(), 2);
+    // the reader's own words: a file it cannot read, as the board's JSON rows carry them
+    assert_eq!(Error::Unread("x".into()).to_string(), "x");
+    assert_eq!(Error::Unread("x".into()).exit_code(), 1);
+    assert_eq!(serde_json::to_value(Err::<u8, Error>(Error::Unread("x".into()))).unwrap(), serde_json::json!({"Err": "x"}));
+    // a queue file's fault keeps its path apart from its words
+    let item = Error::Item { rel: "queued/app/a.json".into(), why: "id is null".into() };
+    assert_eq!(item.to_string(), "queued/app/a.json: id is null");
+    assert_eq!(item.exit_code(), 1);
+}
+
+#[test]
+fn an_error_read_again_keeps_its_variant_words_and_cause() {
+    use prw_dev::error::IoAt;
+    use prw_dev::Error;
+    assert!(matches!(Error::Failed("ps: exit 1".into()).again(), Error::Failed(w) if w == "ps: exit 1"));
+    assert!(matches!(Error::Unread("not JSON".into()).again(), Error::Unread(w) if w == "not JSON"));
+    let io = Err::<(), _>(std::io::Error::from(std::io::ErrorKind::NotFound)).at("PRW_PS").unwrap_err();
+    match io.again() {
+        Error::IoAt { at, source } => assert_eq!((at.as_str(), source.kind()), ("PRW_PS", std::io::ErrorKind::NotFound)),
+        other => panic!("the io error lost its variant: {other}"),
+    }
+    let json = serde_json::from_str::<u8>("{").unwrap_err();
+    let (words, again) = (json.to_string(), Error::Json(json).again());
+    assert!(matches!(again, Error::Json(_)));
+    assert_eq!(again.to_string(), words);
 }
 
 /// The door's `Error` of a wrong call: set-setting, side-by-side and source say it with `Usage` (exit 2), a refusal is `Refused` (exit 1)

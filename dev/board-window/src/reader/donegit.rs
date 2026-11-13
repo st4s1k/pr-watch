@@ -1,5 +1,7 @@
 // The git calls of every lane's Done (done.rs): the queue branch's done and part commits of a lane, main's commits with
 // the release each went live with, and the Sonar word of the commits' messages. A call that fails says why.
+use crate::error::IoAt;
+use crate::Error;
 use super::holds::iso;
 use std::path::Path;
 use std::process::Command;
@@ -15,19 +17,19 @@ pub struct Commit {
 }
 
 /// What git printed, or the first line it said when it failed
-pub(crate) fn git(repo: &Path, args: &[&str], what: &str) -> Result<String, String> {
+pub(crate) fn git(repo: &Path, args: &[&str], what: &str) -> Result<String, Error> {
     let out = Command::new("git")
         .arg("-C")
         .arg(repo)
         .args(args)
         .env("GIT_OPTIONAL_LOCKS", "0")
         .output()
-        .map_err(|e| format!("{what} failed: {e}"))?;
+        .at(format!("{what} failed"))?;
     if out.status.success() {
         return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
     }
     let said = String::from_utf8_lossy(&out.stderr);
-    Err(format!("{what} failed: {}", said.lines().next().unwrap_or("no reason given")))
+    Err(Error::Failed(format!("{what} failed: {}", said.lines().next().unwrap_or("no reason given"))))
 }
 
 /// "done: <title> (<sha>)" or "part: <title> (<sha>)": the title and the sha ("" for a part that names no commit)
@@ -41,7 +43,7 @@ fn subject(s: &str) -> Option<(&str, &str)> {
 }
 
 /// The lane's done and part commits on the queue branch, as the clone and GitHub have it, newest first
-pub fn queue_commits(repo: &Path, id: &str) -> Result<Vec<Commit>, String> {
+pub fn queue_commits(repo: &Path, id: &str) -> Result<Vec<Commit>, Error> {
     let (done, open) = (format!(":(top)done/{id}"), format!(":(top){id}"));
     let log = git(
         repo,
@@ -58,7 +60,7 @@ pub fn queue_commits(repo: &Path, id: &str) -> Result<Vec<Commit>, String> {
         };
         let at = time
             .parse::<jiff::Timestamp>()
-            .map_err(|_| format!("the time of {sha}'s commit does not read: \"{time}\""))?;
+            .map_err(|_| Error::Unread(format!("the time of {sha}'s commit does not read: \"{time}\"")))?;
         let file = lines.find(|l| l.ends_with(".json")).unwrap_or("").to_string();
         out.push(Commit { queue: queue.to_string(), at, title: title.to_string(), sha: sha.to_string(), file });
     }
@@ -74,7 +76,7 @@ pub struct Live {
 
 /// Main's commits (first parents) from `since` on, newest first, each with the time of the release that carried it live
 /// (the next commit tagged v<digit>, itself when it is one); the ones after the last release are left out
-pub fn live_on_main(repo: &Path, since: jiff::Timestamp) -> Result<Vec<Live>, String> {
+pub fn live_on_main(repo: &Path, since: jiff::Timestamp) -> Result<Vec<Live>, Error> {
     let since = format!("--since={since}");
     let log = git(
         repo,
@@ -113,7 +115,7 @@ fn sonar_word(message: &str) -> Option<String> {
 }
 
 /// The Sonar word of each commit's message (by the sha as asked); a commit with none, or not there, is left out
-pub fn sonar_words(repo: &Path, shas: &[&str]) -> Result<Vec<(String, String)>, String> {
+pub fn sonar_words(repo: &Path, shas: &[&str]) -> Result<Vec<(String, String)>, Error> {
     let mut args = vec!["log", "--no-walk=unsorted", "--ignore-missing", "-s", "--format=%x00%H%n%B"];
     args.extend(shas);
     let log = git(repo, &args, "git log for the Sonar words")?;

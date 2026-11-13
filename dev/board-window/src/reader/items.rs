@@ -2,6 +2,7 @@
 // <id>.json per item in dev/queue/<folder>/ or parked|later|done/<folder>/, with the .md its `content` names. Typed:
 // serde checks the shapes (a size, a kind, no unknown key), `check` the rest. A file that fails says why in one line.
 // The Queue (queue.rs) reads its lanes with the same Item (part 6 of the read in Rust).
+use crate::Error;
 use super::holds::{PAUSE_ROWS, RUNNERS};
 pub use super::sizes::{Kind, Size};
 use super::Kept;
@@ -208,16 +209,17 @@ fn done_fault(d: &Done) -> Option<String> {
 
 /// The item a file's text gives, or one line naming the first fault, starting with `rel` (the path under dev/queue);
 /// the file's folder (`folder`) is the lane and its name the id
-pub fn check(text: &str, rel: &str, folder: &str) -> Result<Item, String> {
-    let json: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("{rel}: {e}"))?;
+pub fn check(text: &str, rel: &str, folder: &str) -> Result<Item, Error> {
+    let at = |why: String| Error::Item { rel: rel.into(), why };
+    let json: serde_json::Value = serde_json::from_str(text).map_err(|e| at(e.to_string()))?;
     if let Some((key, _)) = json.as_object().and_then(|o| o.iter().find(|(_, v)| v.is_null())) {
-        return Err(format!("{rel}: {key} is null, leave it out")); // item.ts took a missing field, never a null one
+        return Err(at(format!("{key} is null, leave it out"))); // item.ts took a missing field, never a null one
     }
-    let item: Item = serde_json::from_value(json).map_err(|e| format!("{rel}: {e}"))?;
+    let item: Item = serde_json::from_value(json).map_err(|e| at(e.to_string()))?;
     let file = rel.rsplit('/').next().unwrap_or(rel);
     let stem = file.strip_suffix(".json").unwrap_or(file);
     match fault(&item, stem, folder) {
-        Some(why) => Err(format!("{rel}: {why}")),
+        Some(why) => Err(at(why)),
         None => Ok(item),
     }
 }
@@ -259,7 +261,7 @@ fn read_folder(kept: &mut Kept, queue: &Path, sub: &str, with_md: bool) -> Liste
                 let md = item.content.first().filter(|_| with_md).and_then(|c| kept.read(&queue.join(c)));
                 out.rows.push((item, md.unwrap_or_default().trim().to_string(), path));
             }
-            Err(why) => out.bad.push(why),
+            Err(why) => out.bad.push(why.to_string()),
         }
     }
     out

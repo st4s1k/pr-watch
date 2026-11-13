@@ -251,7 +251,7 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
         auto_weekend,
         keep,
         pieces: pace.filter(|_| daily).map_or(vec![], |line| pieces(kept, tools, line)),
-        series: series::read(kept, tools),
+        series: series::read(kept, tools).map_err(|why| why.to_string()),
         chart: Value::Null,
         gate,
     }

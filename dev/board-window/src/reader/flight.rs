@@ -3,6 +3,7 @@
 // built; else the last release, or nothing. For the Features, Bugs, Tests and Refactor lanes (the Tools lane's is tools.rs). A stage
 // that is stuck says so (hang.rs). A state the window has no word for, or a git call that fails, is that lane's error, shown red
 // and counted in the header: never a guess. Rust only.
+use crate::Error;
 use super::building::{Building, Session};
 use super::buildcosts::{self, Built};
 use super::fold;
@@ -107,7 +108,7 @@ pub struct Inputs<'a> {
     pub tools: &'a Path,
     /// The test checkout (the work folder's test): where an item's own suite runs
     pub test_dir: &'a Path,
-    pub runners: &'a [(&'static str, Result<Runner, String>)],
+    pub runners: &'a [(&'static str, Result<Runner, Error>)],
     pub apart: &'a [(&'static str, Vec<String>)],
     pub log: &'a [String],
     pub table: &'a [Proc],
@@ -145,7 +146,7 @@ pub(super) fn hm(at: Timestamp) -> String {
 
 /// The In flight of the Features, Bugs, Tests and Refactor lanes, keyed as the read keys its lanes; a lane whose runner could not be
 /// read has none (its card says why)
-pub fn read(kept: &mut Kept, with: &Inputs, now: Timestamp) -> Vec<(&'static str, Result<InFlight, String>)> {
+pub fn read(kept: &mut Kept, with: &Inputs, now: Timestamp) -> Vec<(&'static str, Result<InFlight, Error>)> {
     let trees = runner::trees(with.table, with.panes);
     let lock = kept.read(&with.tools.join("state/.ship.lock/pid")).unwrap_or_default().trim().to_string();
     let cargo_lock = std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".cargo/prw-test.lock/pid"));
@@ -166,11 +167,11 @@ pub fn read(kept: &mut Kept, with: &Inputs, now: Timestamp) -> Vec<(&'static str
 }
 
 /// The lines for the header's "N not read": each lane's In flight that could not be made, with its reason
-pub fn unread(flights: &[(&'static str, Result<InFlight, String>)]) -> Vec<String> {
+pub fn unread(flights: &[(&'static str, Result<InFlight, Error>)]) -> Vec<String> {
     flights.iter().filter_map(|(key, f)| Some(format!("In flight: {}: {}", super::done::name(key), f.as_ref().err()?))).collect()
 }
 
-fn lane(kept: &mut Kept, c: &Ctx) -> Result<InFlight, String> {
+fn lane(kept: &mut Kept, c: &Ctx) -> Result<InFlight, Error> {
     let u = hang::usuals(c.lines, c.with.log);
     let ship = c.runner.ship.as_ref();
     let (testing, rerun) = if c.row.key == "queue" { own_suites(c)? } else { (None, None) };
@@ -225,7 +226,7 @@ pub(super) fn units(c: &Ctx, building: Option<&Building>, commit: &str, item: &s
 }
 
 /// The item being built, nothing in flight before it
-fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<Flight, String> {
+fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<Flight, Error> {
     let item = dots_off(&b.item);
     let (size, kind, parts, vip) = item_file(kept, c, &item);
     let first = parts.first().map_or("", String::as_str);

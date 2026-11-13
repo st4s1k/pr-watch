@@ -2,6 +2,7 @@
 // devboard/hooks/reader/holds.ts, usage.ts's held, lanePauses and pauseAts, and stop.ts), as one typed `Holds`. The files
 // of before the move to the ids are read too. A time it cannot read is an error, drawn red: never a default (the read in
 // Rust, part 3).
+use crate::Error;
 use super::{hm_of, record, Kept};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -173,13 +174,13 @@ fn day_and_hm(stamp: &str, now: &jiff::Zoned) -> String {
 
 /// Since when a hold written as `value` in `file`: its "HH:MM"; an empty file is now (as node reads it); a time it cannot
 /// read is an error naming the file and the value
-fn since((value, file): &(String, String), now: &jiff::Zoned) -> At {
+fn since((value, file): &(String, String), now: &jiff::Zoned) -> Result<String, Error> {
     if value.is_empty() {
         return Ok(now.strftime("%H:%M").to_string());
     }
     match iso(value) {
         Some(_) => Ok(day_and_hm(value, now)),
-        None => Err(format!("{file}: paused \"{value}\" is not a time")),
+        None => Err(Error::Unread(format!("{file}: paused \"{value}\" is not a time"))),
     }
 }
 
@@ -218,7 +219,7 @@ fn pause(kept: &mut Kept, state: &Path, paused: &Paused, now: &jiff::Zoned) -> O
         _ => vec![],
     };
     if let Some(at) = paused.get(ALL) {
-        return Some(Pause { by: By::You, since: since(at, now), waiting_for: red });
+        return Some(Pause { by: By::You, since: since(at, now).map_err(|why| why.to_string()), waiting_for: red });
     }
     if red.is_empty() {
         return None;
@@ -338,8 +339,8 @@ pub fn read_at(kept: &mut Kept, state: &Path, now: &jiff::Zoned) -> Holds {
     let held = paused(kept, state, moved, &mut bad);
     let lanes = PAUSE_ROWS
         .iter()
-        .filter_map(|(id, name)| Some(((*name).to_string(), since(held.get(*id)?, now))))
+        .filter_map(|(id, name)| Some(((*name).to_string(), since(held.get(*id)?, now).map_err(|why| why.to_string()))))
         .collect();
-    let jobs = JOB_PAUSES.iter().filter_map(|(id, key)| Some(((*key).to_string(), since(held.get(*id)?, now)))).collect();
+    let jobs = JOB_PAUSES.iter().filter_map(|(id, key)| Some(((*key).to_string(), since(held.get(*id)?, now).map_err(|why| why.to_string())))).collect();
     Holds { pause: pause(kept, state, &held, now), lanes, jobs, here: here(kept, state, moved), stops: stops(kept, state), stop: stop(kept, state), freeze: freeze(kept, state), bad, off: off(kept, state) }
 }

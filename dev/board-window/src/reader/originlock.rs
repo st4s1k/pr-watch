@@ -2,6 +2,7 @@
 // builds at a time, the one that holds the lock. No file is none held, a lock not renewed for 30 min is free, and a file made
 // offline (it has renewed 0) is read before that age. A file that is no JSON is an error, shown red: never "none held". Node's
 // own `origin_lock` sentence could not tell "Here" from none, so nothing uses it any more.
+use crate::Error;
 use super::Kept;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -39,9 +40,9 @@ pub enum BuildLock {
 }
 
 /// The lock as of `now` (seconds since 1970)
-pub fn read(kept: &mut Kept, state: &Path, now: i64) -> Result<BuildLock, String> {
+pub fn read(kept: &mut Kept, state: &Path, now: i64) -> Result<BuildLock, Error> {
     let Some(text) = kept.read(&state.join("origin-lock.json")) else { return Ok(BuildLock::NoneHeld) };
-    let file: Option<LockFile> = serde_json::from_str(&text).map_err(|e| format!("state/origin-lock.json does not parse: {e}"))?;
+    let file: Option<LockFile> = serde_json::from_str(&text).map_err(|e| Error::Unread(format!("state/origin-lock.json does not parse: {e}")))?;
     Ok(match file {
         None => BuildLock::NoneHeld,
         Some(f) if f.offline => BuildLock::NoNetwork { mine: f.mine },

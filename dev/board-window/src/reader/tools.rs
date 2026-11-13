@@ -7,6 +7,8 @@
 // know, is an error shown red, not an empty lane. A stage ends at the next one's start only when that is not before its own
 // (a time left by the slice before ends nothing). An item built in parts has a Parts row (partsrow.rs), and Build says its
 // session's last step (laststep.rs). It was tools.ts in devboard/hooks/reader/.
+use crate::error::IoAt;
+use crate::Error;
 use super::buildcosts::{self, Built};
 use super::flight::{hm, By, Flight, InFlight};
 use super::hang::hours_minutes;
@@ -64,21 +66,21 @@ const STAGES: [(StageName, &str, &str, &str, f64); 4] = [
 ];
 
 /// A time the record names, or why it is none
-fn time(what: &str, v: &Value) -> Result<Timestamp, String> {
-    v.as_str().and_then(iso).ok_or_else(|| format!("{FILE}: {what} {v} is not a time"))
+fn time(what: &str, v: &Value) -> Result<Timestamp, Error> {
+    v.as_str().and_then(iso).ok_or_else(|| Error::Unread(format!("{FILE}: {what} {v} is not a time")))
 }
 
 /// Seconds a pause held a stage: a number, or the digits of one
-fn seconds(stage: &str, v: &Value) -> Result<u64, String> {
+fn seconds(stage: &str, v: &Value) -> Result<u64, Error> {
     let given = v.as_f64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()));
-    given.filter(|x| x.is_finite()).map(|x| x.max(0.0) as u64).ok_or_else(|| format!("{FILE}: held {stage} {v} is not a number of seconds"))
+    given.filter(|x| x.is_finite()).map(|x| x.max(0.0) as u64).ok_or_else(|| Error::Unread(format!("{FILE}: held {stage} {v} is not a number of seconds")))
 }
 
 /// The record in the file's text: none when it names no item or its stage is done; an error for anything it cannot take
-fn parse(said: &str) -> Result<Option<Record>, String> {
-    let v: Value = serde_json::from_str(said).map_err(|e| format!("{FILE} is not JSON: {e}"))?;
+fn parse(said: &str) -> Result<Option<Record>, Error> {
+    let v: Value = serde_json::from_str(said).map_err(|e| Error::Unread(format!("{FILE} is not JSON: {e}")))?;
     if !v.is_object() {
-        return Err(format!("{FILE} is not a record"));
+        return Err(Error::Unread(format!("{FILE} is not a record")));
     }
     let item = text(&v, "item");
     let stage = Some(text(&v, "stage")).filter(|s| !s.is_empty()).unwrap_or_else(|| "build".into());
@@ -86,17 +88,17 @@ fn parse(said: &str) -> Result<Option<Record>, String> {
         return Ok(None);
     }
     let word = |key: &str| Some(text(&v, key)).filter(|w| !w.is_empty());
-    let stage = STAGES.iter().find(|s| s.1 == stage).map(|s| s.0).ok_or(format!("{FILE}: stage \"{stage}\" is not build, check, merge, live or done"))?;
-    let size = word("size").map(|w| serde_json::from_value(Value::String(w.clone())).map_err(|_| format!("{FILE}: size \"{w}\" is not S, M, L or XL"))).transpose()?;
-    let kind = word("kind").map(|w| serde_json::from_value(Value::String(w.clone())).map_err(|_| format!("{FILE}: kind \"{w}\" is not a kind"))).transpose()?;
+    let stage = STAGES.iter().find(|s| s.1 == stage).map(|s| s.0).ok_or_else(|| Error::Unread(format!("{FILE}: stage \"{stage}\" is not build, check, merge, live or done")))?;
+    let size = word("size").map(|w| serde_json::from_value(Value::String(w.clone())).map_err(|_| Error::Unread(format!("{FILE}: size \"{w}\" is not S, M, L or XL")))).transpose()?;
+    let kind = word("kind").map(|w| serde_json::from_value(Value::String(w.clone())).map_err(|_| Error::Unread(format!("{FILE}: kind \"{w}\" is not a kind")))).transpose()?;
     let by = match word("by").as_deref() {
         None | Some("runner") => By::Runner,
         Some("hand") => By::Hand,
-        Some(other) => return Err(format!("{FILE}: by \"{other}\" is neither runner nor hand")),
+        Some(other) => return Err(Error::Unread(format!("{FILE}: by \"{other}\" is neither runner nor hand"))),
     };
     let since = word("since").map(|_| time("since", &v["since"])).transpose()?;
-    let at = v["at"].as_object().into_iter().flatten().map(|(k, t)| Ok((k.clone(), time(&format!("at {k}"), t)?))).collect::<Result<_, String>>()?;
-    let held = v["held"].as_object().into_iter().flatten().map(|(k, n)| Ok((k.clone(), seconds(k, n)?))).collect::<Result<_, String>>()?;
+    let at = v["at"].as_object().into_iter().flatten().map(|(k, t)| Ok((k.clone(), time(&format!("at {k}"), t)?))).collect::<Result<_, Error>>()?;
+    let held = v["held"].as_object().into_iter().flatten().map(|(k, n)| Ok((k.clone(), seconds(k, n)?))).collect::<Result<_, Error>>()?;
     let failed = match &v["failed"] {
         Value::Object(_) => Some(Failed { what: text(&v["failed"], "what"), at: time("failed.at", &v["failed"]["at"])? }),
         _ => None,
@@ -105,7 +107,7 @@ fn parse(said: &str) -> Result<Option<Record>, String> {
 }
 
 /// The record whoever builds wrote: none when there is none or its stage is done; why it cannot be read otherwise
-pub fn record(kept: &mut Kept, state: &Path) -> Result<Option<Record>, String> {
+pub fn record(kept: &mut Kept, state: &Path) -> Result<Option<Record>, Error> {
     kept.read(&state.join("tools-flight.json")).map_or(Ok(None), |said| parse(&said))
 }
 
@@ -154,13 +156,12 @@ fn stages(r: &Record, paused: Option<Timestamp>, now: Timestamp) -> Vec<Stage> {
 }
 
 /// Whether the clone has main: its origin/main is an ancestor of its main. Exit 1 is "not yet"; any other failure is an error
-fn clone_has_main(tools: &Path) -> Result<bool, String> {
-    let out = Command::new("git").arg("-C").arg(tools).args(["merge-base", "--is-ancestor", "origin/main", "main"]).env("GIT_OPTIONAL_LOCKS", "0").output();
-    let out = out.map_err(|e| format!("git merge-base of origin/main failed: {e}"))?;
+fn clone_has_main(tools: &Path) -> Result<bool, Error> {
+    let out = Command::new("git").arg("-C").arg(tools).args(["merge-base", "--is-ancestor", "origin/main", "main"]).env("GIT_OPTIONAL_LOCKS", "0").output().at("git merge-base of origin/main failed")?;
     match out.status.code() {
         Some(0) => Ok(true),
         Some(1) => Ok(false),
-        _ => Err(format!("git merge-base of origin/main failed: {}", String::from_utf8_lossy(&out.stderr).lines().next().unwrap_or("no reason given"))),
+        _ => Err(Error::Failed(format!("git merge-base of origin/main failed: {}", String::from_utf8_lossy(&out.stderr).lines().next().unwrap_or("no reason given")))),
     }
 }
 
@@ -197,8 +198,8 @@ fn last_step(r: &Record, sessions: &Sessions, stop: Timestamp) -> Option<LastSte
 }
 
 /// The item in flight of the Tools lane, or why it cannot be made; `record` as read, `lines` the lane's lines of queue.log
-pub fn read(kept: &mut Kept, tools: &Path, record: &Result<Option<Record>, String>, sessions: &Sessions, built: &[Built], lines: &[String], now: Timestamp) -> Result<InFlight, String> {
-    let Some(r) = record.as_ref().map_err(String::clone)? else { return Ok(InFlight::Nothing) };
+pub fn read(kept: &mut Kept, tools: &Path, record: &Result<Option<Record>, Error>, sessions: &Sessions, built: &[Built], lines: &[String], now: Timestamp) -> Result<InFlight, Error> {
+    let Some(r) = record.as_ref().map_err(Error::again)? else { return Ok(InFlight::Nothing) };
     let paused = tools_paused_at(kept, &tools.join("state"));
     let mut all = stages(r, paused, now);
     let stop = paused.unwrap_or(now);

@@ -3,6 +3,7 @@
 // take from the builds that finished (read once and kept), and a broken item file as a red line counted in the header.
 mod common;
 use common::saved;
+use prw_dev::Error;
 use prw_dev::reader::buildcosts::{expected, minutes_of};
 use prw_dev::reader::building::{Building, Session};
 use prw_dev::reader::items::{Kind, Listed, Size};
@@ -34,7 +35,7 @@ fn no_prices() -> Prices<'static> {
 }
 
 /// A lane's Queue rows from the folder, with these runners' builds
-fn lane(t: &Tools, key: &str, runners: &[(&'static str, Result<Runner, String>)], prices: &Prices) -> Listed<QueueRow> {
+fn lane(t: &Tools, key: &str, runners: &[(&'static str, Result<Runner, Error>)], prices: &Prices) -> Listed<QueueRow> {
     let all = queue::read(&mut Kept::default(), t.path(), runners, &Ok(None), prices, now());
     all.into_iter().find(|(k, _)| *k == key).unwrap().1
 }

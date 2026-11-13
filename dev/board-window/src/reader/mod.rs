@@ -96,6 +96,7 @@ pub mod when;
 
 pub use kept::Kept;
 pub use moment::Moment;
+use crate::Error;
 use serde_json::{json, Map, Value};
 use std::path::Path;
 
@@ -177,7 +178,7 @@ pub fn overlay_at(kept: &mut Kept, tools: &Path, at: &Moment, read: &mut Value) 
     flights.push(("tools", tools::read(kept, tools, &record, &people, &built, own, now)));
     let gone = doctors::Down { runners: &runners, flights: &flights, held: &held, table, panes, state: &state, now };
     doctors::down(&mut dog.full, &gone);
-    let job = table.as_ref().map_err(Clone::clone).and_then(|t| testsjob::live(tools, &test_dir, t, &log)).and_then(|(failing_now, rerunning)| {
+    let job = table.as_ref().map_err(Error::again).and_then(|t| testsjob::live(tools, &test_dir, t, &log)).and_then(|(failing_now, rerunning)| {
         testsjob::read_at(kept, &at.tests_job, &log, table, &testsjob::Around { now, latest: at.latest.as_deref().unwrap_or(""), failing_now, rerunning })
     });
     let found = errors::read(kept, tools, &log, at.log.is_file(), zoned);
@@ -210,7 +211,7 @@ pub fn overlay_at(kept: &mut Kept, tools: &Path, at: &Moment, read: &mut Value) 
     let job_rows = jobrows::read(kept, tools, zoned, panes, &dog, &people.runner, &held);
     let shares = match table {
         Ok(alive) => shares::read(kept, tools, claude, alive, used.week_from(), zoned.time_zone()),
-        Err(why) => Err(format!("the sessions that run are not known: {why}")),
+        Err(why) => Err(Error::Unread(format!("the sessions that run are not known: {why}"))),
     };
     let mut unread = done::unread(&made);
     unread.extend(held.unread());

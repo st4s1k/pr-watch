@@ -30,6 +30,14 @@ pub enum Error {
     /// What a program or a service said when it failed: git's stderr, docker, an HTTP status.
     #[error("{0}")]
     Failed(String),
+    /// The reader could not read a file of `state/` or make sense of it: its words say which.
+    #[error("{0}")]
+    Unread(String),
+    #[error(transparent)]
+    Time(#[from] jiff::Error),
+    /// A queue file that does not pass its checks: its path under `dev/queue` and the first fault, said as `<rel>: <why>`.
+    #[error("{rel}: {why}")]
+    Item { rel: String, why: String },
     /// What a devboard part not yet converted said, a `String` until its part is converted.
     #[error("{0}")]
     Part(String),
@@ -43,6 +51,28 @@ impl From<String> for Error {
 }
 
 impl Error {
+    /// The same error again, for a table or a record that every reader of a read gets its own copy of: the variant and the
+    /// words stay; a cause that cannot be copied is made again from its words (an io error keeps its kind), and an HTTP
+    /// error, which cannot be, becomes `Failed`.
+    pub fn again(&self) -> Error {
+        use serde::de::Error as _;
+        let io = |e: &std::io::Error| std::io::Error::new(e.kind(), e.to_string());
+        match self {
+            Error::Usage(w) => Error::Usage(w.clone()),
+            Error::Waits(w) => Error::Waits(w.clone()),
+            Error::IoAt { at, source } => Error::IoAt { at: at.clone(), source: io(source) },
+            Error::Io(e) => Error::Io(io(e)),
+            Error::Json(e) => Error::Json(serde_json::Error::custom(e)),
+            Error::Http(e) => Error::Failed(e.to_string()),
+            Error::Refused(w) => Error::Refused(w.clone()),
+            Error::Failed(w) => Error::Failed(w.clone()),
+            Error::Unread(w) => Error::Unread(w.clone()),
+            Error::Time(e) => Error::Time(e.clone()),
+            Error::Item { rel, why } => Error::Item { rel: rel.clone(), why: why.clone() },
+            Error::Part(w) => Error::Part(w.clone()),
+        }
+    }
+
     /// The exit code of a `prw-dev run` command: 2 for a wrong word or a build that waits, 1 for the rest.
     /// A part not yet converted says a wrong word by starting with `usage:`; that goes with `Part`.
     pub fn exit_code(&self) -> i32 {

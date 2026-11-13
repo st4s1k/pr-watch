@@ -1,5 +1,7 @@
 // The processes (part 3 of the item): ps's lines as a table, the processes under a runner's tmux session, the ones under
 // the tests job, each runner session's label and a ship that runs. It was devboard/hooks/reader/procs.ts.
+use crate::error::IoAt;
+use crate::Error;
 use std::collections::{HashMap, HashSet};
 use std::process::Command;
 
@@ -58,18 +60,18 @@ pub fn ps_lines(text: &str) -> Vec<Proc> {
 }
 
 /// Every process now, or why ps could not say (an empty table would read as "nothing runs")
-pub fn ps() -> Result<Vec<Proc>, String> {
+pub fn ps() -> Result<Vec<Proc>, Error> {
     ps_by("/bin/ps")
 }
 
 /// The same with `program` as ps: a program that cannot start, or exits with an error, gives "ps: exit 1: <its last line>"
-pub fn ps_by(program: &str) -> Result<Vec<Proc>, String> {
-    let out = Command::new(program).args(PS).output().map_err(|e| format!("ps: {e}"))?;
+pub fn ps_by(program: &str) -> Result<Vec<Proc>, Error> {
+    let out = Command::new(program).args(PS).output().at("ps")?;
     if !out.status.success() {
         let code = out.status.code().map_or("a signal".to_string(), |c| c.to_string());
         let err = String::from_utf8_lossy(&out.stderr);
         let last = err.lines().rev().find(|l| !l.trim().is_empty()).map_or(String::new(), |l| format!(": {}", l.trim()));
-        return Err(format!("ps: exit {code}{last}"));
+        return Err(Error::Failed(format!("ps: exit {code}{last}")));
     }
     Ok(ps_lines(&String::from_utf8_lossy(&out.stdout)))
 }
@@ -194,21 +196,21 @@ pub fn ship_run(table: &[Proc], pids: &HashSet<String>) -> Option<(String, u64, 
 /// The suites an item runs itself: `tests/run.sh` processes that are not under the tests job and work in `dir` (the test
 /// checkout; a build session's own runs in the work folder are not it). One `lsof` for all of them, only when some run; a
 /// process that has gone by then is left out. It was suites() in devboard/hooks/reader/building.ts
-pub fn suites_in(table: &[Proc], dir: &std::path::Path) -> Result<Vec<Proc>, String> {
+pub fn suites_in(table: &[Proc], dir: &std::path::Path) -> Result<Vec<Proc>, Error> {
     suites_where(table, dir, false)
 }
 
 /// The same for the suites the tests job runs
-pub fn job_suites_in(table: &[Proc], dir: &std::path::Path) -> Result<Vec<Proc>, String> {
+pub fn job_suites_in(table: &[Proc], dir: &std::path::Path) -> Result<Vec<Proc>, Error> {
     suites_where(table, dir, true)
 }
 
-fn suites_where(table: &[Proc], dir: &std::path::Path, of_job: bool) -> Result<Vec<Proc>, String> {
+fn suites_where(table: &[Proc], dir: &std::path::Path, of_job: bool) -> Result<Vec<Proc>, Error> {
     let mine: Vec<&Proc> = table.iter().filter(|p| p.command.contains("/bin/bash tests/run.sh") && under_job(&p.pid, table) == of_job).collect();
     let real = dir.canonicalize();
     let Some(real) = real.ok().filter(|_| !mine.is_empty()) else { return Ok(vec![]) }; // none run, or no test checkout
     let pids = mine.iter().map(|p| p.pid.as_str()).collect::<Vec<_>>().join(",");
-    let out = Command::new("lsof").args(["-a", "-d", "cwd", "-Fpn", "-p", &pids]).output().map_err(|e| format!("lsof: {e}"))?;
+    let out = Command::new("lsof").args(["-a", "-d", "cwd", "-Fpn", "-p", &pids]).output().at("lsof")?;
     let (mut here, mut pid) = (HashSet::new(), "");
     let said = String::from_utf8_lossy(&out.stdout).into_owned();
     for line in said.lines() {

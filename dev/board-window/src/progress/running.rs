@@ -221,7 +221,7 @@ fn tools(r: &Value, ex: &Extra, by_you: bool) -> Vec<String> {
             now.push(format!("{} · {stage}{}", short(&f.item), if f.note.is_empty() { String::new() } else { format!(" · {}", f.note) }));
         }
         Ok(None) => {}
-        Err(why) => more.extend(unknown("the tools item in flight", why)),
+        Err(why) => more.extend(unknown("the tools item in flight", &why.to_string())),
     }
     let count = read::queue(r, "tools").rows.len();
     lane(Lane { state: state_word(runner.state), stopped: runner.stopped.as_ref(), paused: None, doing: now, count, inbox: 0, idle: None, more }, by_you)

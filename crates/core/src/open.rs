@@ -9,27 +9,23 @@ use std::process::{Command, Stdio};
 
 use serde_json::json;
 
+use crate::error::Error;
+
 /// Open `path` with its program.
-pub fn path(path: &Path) -> Result<(), String> {
+pub fn path(path: &Path) -> Result<(), Error> {
     run("open", path)
 }
 
 /// Show `path` where it lives: macOS selects the file in Finder; elsewhere its folder opens.
-pub fn reveal(path: &Path) -> Result<(), String> {
+pub fn reveal(path: &Path) -> Result<(), Error> {
     run("reveal", path)
 }
 
-fn run(what: &str, target: &Path) -> Result<(), String> {
+fn run(what: &str, target: &Path) -> Result<(), Error> {
     if let Some(log) = std::env::var_os("PRW_OPEN_LOG") {
         let line = json!({"what": what, "path": target});
-        let mut file = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(log)
-            .map_err(|why| why.to_string())?;
-        return file
-            .write_all(format!("{line}\n").as_bytes())
-            .map_err(|why| why.to_string());
+        let mut file = OpenOptions::new().create(true).append(true).open(log)?;
+        return Ok(file.write_all(format!("{line}\n").as_bytes())?);
     }
     let mut command = system(what == "reveal", target);
     let status = command
@@ -37,14 +33,11 @@ fn run(what: &str, target: &Path) -> Result<(), String> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
-        .map_err(|why| format!("the system's opener did not start: {why}"))?;
+        .map_err(Error::OpenerNotStarted)?;
     if status.success() {
         Ok(())
     } else {
-        Err(format!(
-            "the system's opener failed for {}",
-            target.display()
-        ))
+        Err(Error::OpenerFailed(target.to_path_buf()))
     }
 }
 

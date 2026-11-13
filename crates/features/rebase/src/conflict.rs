@@ -65,7 +65,7 @@ pub fn start(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<String, E
     let mut folder = Checkouts::new(state_dir).pr_worktree(&pr);
     if !git.rebasing(&folder) {
         folder = unsaved::ensure(ctx, state_dir, (&repo, &pr), &picture)?;
-        checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base]).map_err(Error::Git)?;
+        checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base])?;
         let upstream = format!("refs/remotes/origin/{}", picture.base);
         start::keep_now(ctx, &git, &folder, key, (&picture.head, &upstream))?;
         if attempt::start(&git, &folder, &upstream, None)? == Attempt::Clean {

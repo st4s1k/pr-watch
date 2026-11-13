@@ -34,18 +34,12 @@ pub enum Error {
     NoClaude,
     #[error("claude did not answer in time")]
     ClaudeTimedOut,
-    /// What the claude module or `claude plugin` said, a `String` until core is converted.
+    /// What the core said: Claude Code's settings, the config, the system's installer.
     #[error("{0}")]
-    Claude(String),
-    /// What the settings said, a `String` until it is converted.
-    #[error("{0}")]
-    Settings(String),
+    Core(#[from] prw_core::Error),
     /// What the settings crate said.
     #[error("{0}")]
     SettingsFile(#[from] prw_settings::Error),
-    /// What the system's installer said, a `String` until core is converted.
-    #[error("{0}")]
-    Fix(String),
     #[error("ticket board: not installed, {0}")]
     BoardNotInstalled(#[source] Box<Error>),
     #[error("ticket board: not removed, {0}")]

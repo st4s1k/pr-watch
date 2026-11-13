@@ -74,7 +74,9 @@ pub fn answer(query: &HashMap<String, String>) -> Value {
     };
     let here = match Here::find() {
         Ok(here) => here,
-        Err(why) => return json!({"ok": false, "entries": [], "more": false, "message": why}),
+        Err(why) => {
+            return json!({"ok": false, "entries": [], "more": false, "message": why.to_string()})
+        }
     };
     let entries = notes::sections(&here.changelog());
     let (running, wanted) = (

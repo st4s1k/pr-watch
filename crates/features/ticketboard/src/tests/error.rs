@@ -3,8 +3,8 @@ use super::*;
 #[test]
 fn the_ticketboard_errors_keep_their_words() {
     assert_eq!(
-        Error::Git("git is not found".into()).to_string(),
-        "git is not found"
+        Error::Core(prw_core::Error::NoGit).to_string(),
+        "git is not installed: PR Watch pushes through it"
     );
     assert_eq!(
         Error::NoTicketsFolder {

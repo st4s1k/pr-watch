@@ -52,7 +52,7 @@ pub struct App {
 impl Shared {
     /// A connection of its own for a read: the writing one is not held while the cards are put together.
     pub fn reader(&self) -> Result<Connection, String> {
-        prw_core::store::open(&self.state_dir.db())
+        prw_core::store::open(&self.state_dir.db()).map_err(|why| why.to_string())
     }
 
     pub fn with_db<T>(&self, work: impl FnOnce(&mut Connection) -> T) -> T {

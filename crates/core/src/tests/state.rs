@@ -94,8 +94,8 @@ fn the_table_walks_every_state_and_lists_the_drawn_moves_first() {
             (Some("off"), "smash", "broken", false),
         ]
     );
-    assert_eq!(table.check(), Ok(()));
-    assert_eq!(sound::<Light>(), Ok(()));
+    table.check().unwrap();
+    sound::<Light>().unwrap();
 }
 
 #[test]

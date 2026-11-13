@@ -78,7 +78,7 @@ impl MyPrsBand {
     /// The band as it is now. With `press`, that fold is kept first. It reads the db: off the async thread.
     fn read(&self, press: Option<Press>) -> Result<Value, Refused> {
         let answer = (self.pages.setup.status)().map_err(Error::Server)?;
-        let mut db = store::open(&self.pages.state_dir.db()).map_err(Error::CoreSaid)?;
+        let mut db = store::open(&self.pages.state_dir.db()).map_err(Error::from)?;
         if let Some(Press { card, open }) = press {
             let keep =
                 (self.pages.setup.cards.fold)(&answer, &card, open).ok_or(Refused::NoSuchCard)?;

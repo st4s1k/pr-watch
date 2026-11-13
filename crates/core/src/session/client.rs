@@ -1,5 +1,6 @@
 //! One-shot requests to a host: what it is, its screen, a message for it, and the list of the live sessions. Blocking:
 //! these words start no runtime.
+use crate::error::Error;
 use crate::statedir::StateDir;
 use std::io;
 
@@ -19,53 +20,62 @@ impl<'a> Client<'a> {
     }
 
     /// Asks the session `id` one thing and gives its JSON answer.
-    fn ask(&self, id: &str, request: Frame) -> Result<Value, String> {
+    fn ask(&self, id: &str, request: Frame) -> Result<Value, Error> {
         let mut conn = Connector::new(self.state)
             .connect(id)
             .map_err(|why| match why.kind() {
                 io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused => {
-                    format!("no session {id} is running")
+                    Error::NotRunning(id.to_string())
                 }
-                _ => format!("session {id}: {why}"),
+                _ => Error::Session {
+                    id: id.to_string(),
+                    why,
+                },
             })?;
-        let broken = |why: io::Error| format!("session {id}: {why}");
+        let broken = |why| Error::Session {
+            id: id.to_string(),
+            why,
+        };
         Frame::hello().write(&mut conn).map_err(broken)?;
         // The host's version is the lower of the two when it differs; the requests here exist in every version.
         match Frame::read(&mut conn).map_err(broken)? {
             Some(Frame {
                 kind: Kind::Hello, ..
             }) => {}
-            _ => return Err(format!("session {id} does not answer as a host")),
+            _ => return Err(Error::NotAHost(id.to_string())),
         }
         request.write(&mut conn).map_err(broken)?;
         let answer = Frame::read(&mut conn)
             .map_err(broken)?
-            .ok_or_else(|| format!("session {id} closed without an answer"))?;
-        serde_json::from_slice(&answer.body).map_err(|why| format!("session {id}: {why}"))
+            .ok_or_else(|| Error::NoAnswer(id.to_string()))?;
+        serde_json::from_slice(&answer.body).map_err(|why| Error::BadAnswer {
+            id: id.to_string(),
+            why,
+        })
     }
 
     /// What the session is: id, job, ticket, PR, since, attached, pid.
-    pub fn info(&self, id: &str) -> Result<Value, String> {
+    pub fn info(&self, id: &str) -> Result<Value, Error> {
         self.ask(id, Frame::new(Kind::Info, Vec::new()))
     }
 
     /// The session's screen: `cols`, `rows` and its `lines`.
-    pub fn screen(&self, id: &str) -> Result<Value, String> {
+    pub fn screen(&self, id: &str) -> Result<Value, Error> {
         self.ask(id, Frame::new(Kind::Screen, Vec::new()))
     }
 
     /// Types `text` into the session as a line.
-    pub fn send(&self, id: &str, text: &str) -> Result<(), String> {
+    pub fn send(&self, id: &str, text: &str) -> Result<(), Error> {
         self.ask(id, Frame::new(Kind::Send, text)).map(|_| ())
     }
 
     /// Types `keys` into the session as they are, with no Enter after them.
-    pub fn press(&self, id: &str, keys: &[u8]) -> Result<(), String> {
+    pub fn press(&self, id: &str, keys: &[u8]) -> Result<(), Error> {
         self.ask(id, Frame::new(Kind::Press, keys)).map(|_| ())
     }
 
     /// Closes the session: its program is killed and its host ends.
-    pub fn end(&self, id: &str) -> Result<(), String> {
+    pub fn end(&self, id: &str) -> Result<(), Error> {
         self.ask(id, Frame::new(Kind::End, Vec::new())).map(|_| ())
     }
 

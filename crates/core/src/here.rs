@@ -4,6 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::error::Error;
 use crate::git::{self, Git};
 
 pub struct Here {
@@ -14,27 +15,24 @@ pub struct Here {
 }
 
 impl Here {
-    pub fn find() -> Result<Here, String> {
+    pub fn find() -> Result<Here, Error> {
         let start = match std::env::var_os("PRW_RELEASE_DIR").filter(|dir| !dir.is_empty()) {
             Some(dir) => PathBuf::from(dir),
-            None => std::env::current_exe()
-                .map_err(|why| format!("prw's own place is not known: {why}"))?,
+            None => std::env::current_exe().map_err(Error::NoOwnPlace)?,
         };
         Here::find_from(&start)
     }
 
     /// `start` itself is followed to the real file first: prw reached through a link (`~/.local/bin/prw`) is the
     /// app's own.
-    fn find_from(start: &Path) -> Result<Here, String> {
+    fn find_from(start: &Path) -> Result<Here, Error> {
         let start = fs::canonicalize(start).unwrap_or_else(|_| start.to_path_buf());
         for dir in start.ancestors() {
             if dir.join("VERSION").is_file() {
                 let app = dir
                     .ancestors()
                     .find(|up| up.extension().is_some_and(|ext| ext == "app"))
-                    .ok_or(
-                        "this copy has a VERSION file but is in no .app: it cannot swap itself",
-                    )?;
+                    .ok_or(Error::NoApp)?;
                 return Ok(Here {
                     dir: dir.into(),
                     app: Some(app.into()),
@@ -47,7 +45,7 @@ impl Here {
                 });
             }
         }
-        Err("this copy is neither the app nor a git checkout: it does not update itself".into())
+        Err(Error::NotHere)
     }
 
     fn file(&self, name: &str) -> String {
@@ -100,13 +98,15 @@ impl Here {
 
     /// (remote, branch, ref) a checkout updates from, e.g. ("origin", "main", "origin/main"): `wanted` is the setting
     /// `update_branch` (`main` or `origin/main`); empty, the branch this copy tracks.
-    pub fn track(&self, git: &Git, wanted: &str) -> Result<(String, String, String), String> {
-        let run = |args: &[&str]| git.run(&self.dir, args).map_err(said);
+    pub fn track(&self, git: &Git, wanted: &str) -> Result<(String, String, String), Error> {
+        let run = |args: &[&str]| {
+            git.run(&self.dir, args)
+                .map_err(|failed| Error::Git(said(failed)))
+        };
         let remotes = run(&["remote"])?;
         let wanted = if wanted.is_empty() {
-            run(&["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]).map_err(|_| {
-                "the current branch has no upstream; set update_branch (e.g. main)".to_string()
-            })?
+            run(&["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])
+                .map_err(|_| Error::NoUpstream)?
         } else {
             wanted.to_string()
         };
@@ -127,7 +127,7 @@ impl Here {
         fs::read_to_string(self.dir.join("CHANGELOG.md")).unwrap_or_default()
     }
 
-    pub fn git(&self) -> Result<Git, String> {
+    pub fn git(&self) -> Result<Git, Error> {
         Git::find()
     }
 }

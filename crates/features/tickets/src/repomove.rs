@@ -20,7 +20,7 @@ pub enum Restart {
 fn restart(state_dir: &StateDir, id: &str, text: &str, how: &Restart) -> Result<(), Error> {
     match how {
         Restart::Now => {
-            let mut conn = prw_core::store::open(&state_dir.db()).map_err(Error::CoreSaid)?;
+            let mut conn = prw_core::store::open(&state_dir.db())?;
             let session = record::get(&conn, id)?
                 .ok_or_else(|| Error::Refused(format!("no session {id} is kept")))?;
             end::close(&mut conn, state_dir, &session)?;

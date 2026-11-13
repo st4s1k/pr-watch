@@ -72,7 +72,7 @@ fn cached_in(
 impl Real {
     pub fn open() -> Result<Real, Error> {
         Ok(Real {
-            git: Git::find().map_err(Error::Git)?,
+            git: Git::find()?,
             github: Github::find().ok(),
             fresh: false,
         })

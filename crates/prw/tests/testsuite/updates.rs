@@ -1257,7 +1257,6 @@ mod updates_error_words {
     fn the_updates_errors_keep_their_words() {
         use prw_updates::Error;
         let said = |error: Error| error.to_string();
-        assert_eq!(said(Error::Here("it said".into())), "it said");
         assert_eq!(said(Error::Git("it said".into())), "it said");
         assert_eq!(
             said(Error::NoUpstream),

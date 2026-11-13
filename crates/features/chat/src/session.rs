@@ -55,7 +55,7 @@ pub fn start(
     };
     match launch::start(state_dir, &job) {
         Ok(Started::Started(id) | Started::Has(id)) => {
-            Chat::set(conn, &chat.id, Some(&id), "started", "").map_err(Error::Core)
+            Ok(Chat::set(conn, &chat.id, Some(&id), "started", "")?)
         }
         Err(why) => {
             status(
@@ -114,8 +114,7 @@ pub fn send(
         &text,
         &json!({"sent": true, "attachments": []}),
         now,
-    )
-    .map_err(Error::Core)?;
+    )?;
     let (kept, more) = attach::keep(state_dir, &chat.id, n, offered, |text| cleaned(chat, text));
     if !kept.is_empty() {
         Chat::mark(conn, &chat.id, n, "attachments", json!(kept));
@@ -123,10 +122,15 @@ pub fn send(
     let mut first = n;
     let line = attach::said_cut(&[cut, more].concat());
     if !line.is_empty() {
-        first = first.min(
-            Chat::add(conn, &chat.id, "app", "status", &line, &json!({}), now)
-                .map_err(Error::Core)?,
-        );
+        first = first.min(Chat::add(
+            conn,
+            &chat.id,
+            "app",
+            "status",
+            &line,
+            &json!({}),
+            now,
+        )?);
     }
     let told = attach::told(&text, &kept);
     // a told session waits for this answer: it goes to that session, and the chat's own gets nothing
@@ -157,8 +161,7 @@ pub fn send(
                 &format!("Its session did not take your message: {why}"),
                 now,
             );
-        })
-        .map_err(Error::Core)?;
+        })?;
     let change = Change {
         state: Some(Session::Working),
         event: "prompt",
@@ -189,8 +192,7 @@ pub fn end(
         None,
         if keeps { "stopped" } else { ENDED },
         "",
-    )
-    .map_err(Error::Core)?;
+    )?;
     ask::close_all(conn, &chat.id)?;
     let said = match why {
         IDLE_WHY => "Its session ended after 30 idle minutes.".to_string(),
@@ -242,7 +244,7 @@ pub fn close(
         return Ok(());
     }
     end(state_dir, conn, chat, "closed by you", now)?;
-    Chat::set(conn, &chat.id, None, ENDED, "").map_err(Error::Core)
+    Ok(Chat::set(conn, &chat.id, None, ENDED, "")?)
 }
 
 /// Stop: the session ends, the chat stays.
@@ -255,7 +257,7 @@ pub fn stop(
     if live(conn, chat).is_some() {
         let record = live(conn, chat).ok_or(Error::NoSession)?;
         end::close(conn, state_dir, &record)?;
-        Chat::set(conn, &chat.id, None, "stopped", "").map_err(Error::Core)?;
+        Chat::set(conn, &chat.id, None, "stopped", "")?;
         status(
             conn,
             &chat.id,

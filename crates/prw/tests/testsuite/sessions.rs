@@ -2537,7 +2537,10 @@ mod sessions_error_words {
             "/some/folder cannot be made: no room"
         );
         assert_eq!(said(Error::from(prw_core::wire::refused("kept"))), "kept");
-        assert_eq!(said(Error::Core("it said".into())), "it said");
+        assert_eq!(
+            said(Error::Core(prw_core::Error::Said("it said".into()))),
+            "it said"
+        );
         assert_eq!(
             said(Error::NotAnEvent("nap".into())),
             "nap is not an event: stop, approval, idle, end, tool, status, prompt"

@@ -1,6 +1,7 @@
 //! `prw attach`: your terminal in raw mode shows the session. Keys, output and the window's size are relayed; on
 //! attach the host's screen copy comes first, so the screen shows at once. Ctrl-] or closing the window detaches
 //! and the program goes on.
+use crate::error::Error;
 use crate::statedir::StateDir;
 use std::io::{Read, Write};
 use std::time::Duration;
@@ -19,8 +20,8 @@ const DETACH_KEY: u8 = 0x1d;
 struct Raw;
 
 impl Raw {
-    fn on() -> Result<Raw, String> {
-        enable_raw_mode().map_err(|_| "prw attach needs a terminal".to_string())?;
+    fn on() -> Result<Raw, Error> {
+        enable_raw_mode().map_err(|_| Error::NoTerminal)?;
         Ok(Raw)
     }
 }
@@ -42,27 +43,29 @@ impl<'a> Attach<'a> {
     }
 
     /// Shows session `id` until you detach or its program ends. Gives the program's exit code when it ended.
-    pub fn run(&self, id: &str) -> Result<Option<i32>, String> {
+    pub fn run(&self, id: &str) -> Result<Option<i32>, Error> {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
-            .build()
-            .map_err(|why| why.to_string())?;
+            .build()?;
         let result = runtime.block_on(self.watch(id));
         runtime.shutdown_background();
         result
     }
 
-    async fn watch(&self, id: &str) -> Result<Option<i32>, String> {
+    async fn watch(&self, id: &str) -> Result<Option<i32>, Error> {
         let mut conn = Connector::new(self.state)
             .connect_async(id)
             .await
-            .map_err(|_| format!("no session {id} is running"))?;
-        let broken = |why: std::io::Error| format!("session {id}: {why}");
+            .map_err(|_| Error::NotRunning(id.to_string()))?;
+        let broken = |why| Error::Session {
+            id: id.to_string(),
+            why,
+        };
         conn.write_all(&Frame::hello().bytes())
             .await
             .map_err(broken)?;
         let _host = Frame::read_async(&mut conn).await.map_err(broken)?;
-        let (cols, rows) = size().map_err(|_| "prw attach needs a terminal".to_string())?;
+        let (cols, rows) = size().map_err(|_| Error::NoTerminal)?;
         let raw = Raw::on()?;
         conn.write_all(&Frame::size(Kind::Attach, cols, rows).bytes())
             .await

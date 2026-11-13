@@ -102,7 +102,7 @@ pub fn remove(state_dir: &StateDir, dry: bool) -> (Tally, Vec<String>) {
         let shown = worktree.display();
         let ready = git
             .as_ref()
-            .map_err(Clone::clone)
+            .map_err(|why| why.to_string())
             .and_then(|git| {
                 clone_of(&worktree)
                     .map(|clone| (git, clone))

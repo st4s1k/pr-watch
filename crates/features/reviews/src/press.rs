@@ -496,7 +496,11 @@ pub fn listed(ctx: &Ctx, state_dir: &StateDir) -> Vec<String> {
 }
 
 fn set_at_once(state_dir: &StateDir, queue: &str, n: u64) -> Result<(), Error> {
-    Settings::put(state_dir, &["auto_review", "at_once", queue], json!(n)).map_err(Error::CoreSaid)
+    Ok(Settings::put(
+        state_dir,
+        &["auto_review", "at_once", queue],
+        json!(n),
+    )?)
 }
 
 /// How many passes of a queue run at once, 1 to 8. A higher number asks first; it saves with `ack`.

@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn the_table_is_whole() {
-    assert_eq!(table().check(), Ok(()));
+    table().check().unwrap();
 }
 
 #[test]

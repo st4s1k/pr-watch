@@ -67,7 +67,7 @@ pub async fn end_rogue(app: &App, id: &str) -> Response {
         ),
         Some(_) => match Client::new(&app.shared.state_dir).end(id) {
             Ok(()) => Json(json!({"ok": true})).into_response(),
-            Err(why) => failed(StatusCode::INTERNAL_SERVER_ERROR, &why),
+            Err(why) => failed(StatusCode::INTERNAL_SERVER_ERROR, &why.to_string()),
         },
     }
 }

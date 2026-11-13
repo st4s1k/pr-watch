@@ -6,6 +6,7 @@ use std::sync::Mutex;
 
 use serde::Deserialize;
 
+use crate::error::Error;
 use crate::settings::{hours_of, within, Repo};
 use crate::statedir::StateDir;
 
@@ -31,9 +32,9 @@ impl Settings {
 
     /// Save one key of `config.json` (`path` names it, `["auto_review", "at_once", "prs"]`), keeping every other key as it
     /// is: written whole to a temp file and renamed over the config.
-    pub fn put(state: &StateDir, path: &[&str], value: serde_json::Value) -> Result<(), String> {
+    pub fn put(state: &StateDir, path: &[&str], value: serde_json::Value) -> Result<(), Error> {
         let (file, Some((last, parents))) = (state.config(), path.split_last()) else {
-            return Err("which setting?".into());
+            return Err(Error::NoSetting);
         };
         let mut config = Self::read(state);
         if !config.is_object() {
@@ -47,11 +48,11 @@ impl Settings {
             at = &mut at[*name];
         }
         at[*last] = value;
-        let text = serde_json::to_string_pretty(&config).map_err(|why| why.to_string())?;
+        let text = serde_json::to_string_pretty(&config)?;
         let temp = file.with_extension("json.tmp");
         fs::write(&temp, format!("{text}\n"))
             .and_then(|()| fs::rename(&temp, &file))
-            .map_err(|why| format!("{} is not saved: {why}", file.display()))
+            .map_err(|why| Error::NotSaved { path: file, why })
     }
 
     fn read(state: &StateDir) -> serde_json::Value {

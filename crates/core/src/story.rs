@@ -5,6 +5,7 @@ use std::collections::HashSet;
 
 use serde_json::{json, Value};
 
+use crate::error::Error;
 use crate::store::Connection;
 use crate::{claimed, clock, keep};
 
@@ -60,7 +61,7 @@ impl Story {
     }
 
     /// Keep one more decision, made at `now`.
-    pub fn decide(&self, conn: &mut Connection, said: &Decision, now: i64) -> Result<(), String> {
+    pub fn decide(&self, conn: &mut Connection, said: &Decision, now: i64) -> Result<(), Error> {
         let mut all = self.decisions(conn);
         let id = format!("d{}", all.len() + 1);
         let mut one = json!({"id": id, "text": said.text, "link": said.link, "at": clock::stamp(now),
@@ -69,7 +70,11 @@ impl Story {
             one["settles"] = json!(old);
         }
         all.push(one);
-        keep::note_put(conn, DECISIONS, &self.key, &Value::Array(all).to_string())
-            .map_err(|failure| failure.line)
+        Ok(keep::note_put(
+            conn,
+            DECISIONS,
+            &self.key,
+            &Value::Array(all).to_string(),
+        )?)
     }
 }

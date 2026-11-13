@@ -55,7 +55,7 @@ pub fn auto(state_dir: &StateDir) -> Value {
         return answer("none", "auto_update is off");
     }
     let info = match Here::find()
-        .map_err(Error::Here)
+        .map_err(Error::from)
         .and_then(|here| look::local_state(state_dir, &here, here.git().ok().as_ref(), &cfg, None))
     {
         Ok(info) => info,

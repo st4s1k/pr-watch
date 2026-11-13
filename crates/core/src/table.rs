@@ -4,6 +4,7 @@
 use rusqlite::Connection;
 
 use crate::check::{Place, Step};
+use crate::error::Error;
 use crate::session::Kind;
 
 /// An enum of states with `ALL`, its list, made from the same names: the list cannot miss a state.
@@ -339,24 +340,31 @@ impl TableDef {
     }
 
     /// Ok when every row names states that exist, every state is reached, and every state but an end has a way out.
-    pub fn check(&self) -> Result<(), String> {
+    pub fn check(&self) -> Result<(), Error> {
         let name = self.name;
         for row in &self.rows {
             for id in row.from.into_iter().chain([row.to]) {
                 if self.state(id).is_none() {
-                    return Err(format!("{name}: row '{}' names {id}, no state", row.event));
+                    return Err(Error::RowNamesNoState {
+                        table: name.to_string(),
+                        event: row.event.to_string(),
+                        id: id.to_string(),
+                    });
                 }
             }
         }
         for state in &self.states {
             if !self.rows.iter().any(|row| row.to == state.id) {
-                return Err(format!("{name}: {} is never reached", state.id));
+                return Err(Error::Unreached {
+                    table: name.to_string(),
+                    state: state.id.to_string(),
+                });
             }
             if !state.end && self.next_from(state.id).next().is_none() {
-                return Err(format!(
-                    "{name}: {} is not an end and has no way out",
-                    state.id
-                ));
+                return Err(Error::NoWayOut {
+                    table: name.to_string(),
+                    state: state.id.to_string(),
+                });
             }
         }
         Ok(())

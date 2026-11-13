@@ -9,7 +9,7 @@ use crate::Error;
 /// How many rules were taken out (`dry`: how many would be); Err says why the file was left alone.
 pub fn remove(state_dir: &StateDir, dry: bool) -> Result<usize, Error> {
     let path = claude::settings_path().ok_or(Error::NoHome)?;
-    let mut settings = claude::read_settings(&path).map_err(Error::Claude)?;
+    let mut settings = claude::read_settings(&path)?;
     let ours: Vec<String> = permissions::rules()
         .iter()
         .map(|rule| rule.trim_matches('"').to_string())
@@ -25,9 +25,7 @@ pub fn remove(state_dir: &StateDir, dry: bool) -> Result<usize, Error> {
     });
     let taken = before - allow.len();
     if taken > 0 && !dry {
-        ClaudeSettings::new(state_dir)
-            .write(&path, &settings)
-            .map_err(Error::Claude)?;
+        ClaudeSettings::new(state_dir).write(&path, &settings)?;
     }
     Ok(taken)
 }
@@ -44,7 +42,7 @@ fn old(rule: &str) -> bool {
 /// of yours is added). How many old rules went; Err says why the file was left alone.
 pub fn switch(state_dir: &StateDir, dry: bool) -> Result<usize, Error> {
     let path = claude::settings_path().ok_or(Error::NoHome)?;
-    let mut settings = claude::read_settings(&path).map_err(Error::Claude)?;
+    let mut settings = claude::read_settings(&path)?;
     let Some(allow) = settings["permissions"]["allow"].as_array_mut() else {
         return Ok(0);
     };
@@ -60,8 +58,6 @@ pub fn switch(state_dir: &StateDir, dry: bool) -> Result<usize, Error> {
             allow.push(rule);
         }
     }
-    ClaudeSettings::new(state_dir)
-        .write(&path, &settings)
-        .map_err(Error::Claude)?;
+    ClaudeSettings::new(state_dir).write(&path, &settings)?;
     Ok(taken)
 }

@@ -56,7 +56,7 @@ fn start_as(
     resumes: bool,
     from: Option<&str>,
 ) -> Result<Started, Error> {
-    let mut conn = store::open(&state_dir.db()).map_err(Error::Core)?;
+    let mut conn = store::open(&state_dir.db())?;
     end::reap(&mut conn, state_dir)?;
     // a session that goes on in a conversation is a resume, which no limit held before
     if from.is_none() {
@@ -64,7 +64,7 @@ fn start_as(
             return Err(Error::Held(why));
         }
     }
-    let claude = env::claude().map_err(Error::Core)?;
+    let claude = env::claude()?;
     let wanted = Record {
         id: job.name(),
         kind: job.kind,
@@ -73,7 +73,7 @@ fn start_as(
         job: job.kind.word().into(),
         claude: match from {
             Some(claude) => claude.into(),
-            None => env::new_claude_id().map_err(Error::Core)?,
+            None => env::new_claude_id()?,
         },
         since: clock::now(),
         began: clock::now(),
@@ -102,7 +102,7 @@ pub fn resume(state_dir: &StateDir, id: &str) -> Result<(), Error> {
 
 /// `resume`, and the session hears `input` first (a resumed conversation has its first prompt already).
 pub fn resume_with(state_dir: &StateDir, id: &str, input: &str) -> Result<(), Error> {
-    let mut conn = store::open(&state_dir.db()).map_err(Error::Core)?;
+    let mut conn = store::open(&state_dir.db())?;
     let session = record::get(&conn, id)?.ok_or_else(|| Error::NoSession(id.into()))?;
     let kind = session.kind;
     if kind == Kind::Mine {
@@ -124,7 +124,7 @@ pub fn resume_with(state_dir: &StateDir, id: &str, input: &str) -> Result<(), Er
         input,
         short: false,
     };
-    let claude = env::claude().map_err(Error::Core)?;
+    let claude = env::claude()?;
     record::restart(&mut conn, id, clock::now())?;
     go(&mut conn, state_dir, &job, &session, &claude, true)
 }
@@ -182,7 +182,7 @@ fn run(
         folder: options.folder.clone(),
         why,
     })?;
-    env::trust(&options.folder).map_err(Error::Core)?;
+    env::trust(&options.folder)?;
     let mut command = vec![
         claude.display().to_string(),
         if resume { "--resume" } else { "--session-id" }.into(),
@@ -239,9 +239,8 @@ fn run(
         ticket: job.ticket,
         pr: &session.pr,
     };
-    Launch::new(state_dir)
-        .start(id, &label, &setup, &command)
-        .map_err(Error::Core)
+    Launch::new(state_dir).start(id, &label, &setup, &command)?;
+    Ok(())
 }
 
 /// The conversation of a resumed session already has its first prompt: it hears only what the job brings.

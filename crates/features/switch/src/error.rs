@@ -8,9 +8,9 @@ pub enum Error {
     /// A kept row's refusal, with the words it had.
     #[error("{0}")]
     Stored(String),
-    /// What opening pr-watch.db said, a `String` until the store is converted.
+    /// What the core said: opening pr-watch.db.
     #[error("{0}")]
-    Db(String),
+    Core(#[from] prw_core::Error),
     #[error("{} is the home folder or the root, not prw's state folder: nothing is deleted", .0.display())]
     TooWide(PathBuf),
     #[error("it is not a worktree (no .git file)")]

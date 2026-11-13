@@ -15,6 +15,7 @@ use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
 use super::endpoint::{Duplex, Listener};
 use super::frame::{Frame, Kind, PROTOCOL};
 use super::last::LastScreens;
+use crate::error::Error;
 use crate::log::Logs;
 use crate::statedir::StateDir;
 use crate::wire::{split_command, Args};
@@ -146,7 +147,7 @@ impl<'a> Host<'a> {
         Self { state }
     }
 
-    async fn serve(&self, meta: Meta) -> Result<u8, String> {
+    async fn serve(&self, meta: Meta) -> Result<u8, Error> {
         let pair = native_pty_system()
             .openpty(PtySize {
                 rows: START_SIZE.1,
@@ -154,7 +155,7 @@ impl<'a> Host<'a> {
                 pixel_width: 0,
                 pixel_height: 0,
             })
-            .map_err(|why| format!("no terminal: {why}"))?;
+            .map_err(|why| Error::NoPty(why.to_string()))?;
         let mut command = CommandBuilder::new(&meta.command[0]);
         command.args(&meta.command[1..]);
         if let Ok(folder) = std::env::current_dir() {
@@ -164,24 +165,27 @@ impl<'a> Host<'a> {
         let mut child = pair
             .slave
             .spawn_command(command)
-            .map_err(|why| format!("cannot run {}: {why}", meta.command[0]))?;
+            .map_err(|why| Error::CannotRun {
+                command: meta.command[0].clone(),
+                why: why.to_string(),
+            })?;
         drop(pair.slave);
         let mut output = pair
             .master
             .try_clone_reader()
-            .map_err(|why| format!("no reader: {why}"))?;
+            .map_err(|why| Error::NoReader(why.to_string()))?;
         let terminal: Shared = Arc::new(Mutex::new(Terminal {
             keys: pair
                 .master
                 .take_writer()
-                .map_err(|why| format!("no writer: {why}"))?,
+                .map_err(|why| Error::NoWriter(why.to_string()))?,
             master: pair.master,
             killer: child.clone_killer(),
             screen: vt100::Parser::new(nonzero(START_SIZE.1), nonzero(START_SIZE.0), 0),
             watchers: Vec::new(),
             count: 0,
         }));
-        let mut listener = Listener::bind(self.state, &meta.id).map_err(|why| why.to_string())?;
+        let mut listener = Listener::bind(self.state, &meta.id)?;
 
         let (ended, mut ends) = unbounded_channel::<()>();
         let drawn = terminal.clone();

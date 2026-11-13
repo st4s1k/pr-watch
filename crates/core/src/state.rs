@@ -4,6 +4,7 @@
 //! machine, and the one way to send it a move, is the door's `Machine` (`door/machine.rs`).
 use std::collections::BTreeSet;
 
+use crate::error::Error;
 use crate::table::{Row, StateDef, TableDef, Who};
 
 /// A machine's messages: each has the word the table, the logs and the stored rows keep.
@@ -108,11 +109,11 @@ pub fn table_of<S: State>() -> TableDef {
 /// Ok when a machine is sound: its states have their own ids, every link has a sender, every event of the machine is
 /// some link's, and the table of the walk passes `TableDef::check` (every state reached, every one but an end with a
 /// way out). Each machine's own tests call it.
-pub fn sound<S: State>() -> Result<(), String> {
+pub fn sound<S: State>() -> Result<(), Error> {
     let name = S::TABLE;
     let ids: BTreeSet<&str> = S::ALL.iter().map(|state| state.def().id).collect();
     if ids.len() != S::ALL.len() {
-        return Err(format!("{name}: two states share an id"));
+        return Err(Error::SharedId(name.to_string()));
     }
     let links: Vec<Link<S>> = S::first()
         .iter()
@@ -125,13 +126,19 @@ pub fn sound<S: State>() -> Result<(), String> {
         .chain(S::shared().into_iter().map(|(_, link)| link))
         .collect();
     if let Some(link) = links.iter().find(|link| link.by.is_empty()) {
-        return Err(format!("{name}: {link:?} has no sender"));
+        return Err(Error::NoSender {
+            table: name.to_string(),
+            link: format!("{link:?}"),
+        });
     }
     if let Some(event) = S::Event::ALL
         .iter()
         .find(|event| links.iter().all(|link| link.event != **event))
     {
-        return Err(format!("{name}: {event:?} is no link's event"));
+        return Err(Error::NoLinkEvent {
+            table: name.to_string(),
+            event: format!("{event:?}"),
+        });
     }
     table_of::<S>().check()
 }

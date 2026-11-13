@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use reqwest::blocking::Client;
 use serde_json::Value;
 
+use crate::error::Error;
 use crate::home;
 
 const ENTRY: &str = "Claude Code-credentials";
@@ -36,7 +37,7 @@ pub struct Plan {
 
 /// The plan now; the error says why not in a few words ("not logged in to Claude Code", "HTTP 401", "the answer
 /// changed", "no network").
-pub fn read() -> Result<Plan, String> {
+pub fn read() -> Result<Plan, Error> {
     let started = Instant::now();
     let limit = limit();
     let (address, token, kind) = match std::env::var("PRW_PLAN_ADDRESS") {
@@ -59,19 +60,19 @@ pub fn read() -> Result<Plan, String> {
                 .max(Duration::from_millis(1)),
         )
         .build()
-        .map_err(|_| "no network".to_string())?;
+        .map_err(|_| Error::NoNetwork)?;
     let answer = client
         .get(address)
         .bearer_auth(token)
         .header("anthropic-beta", "oauth-2025-04-20")
         .header("User-Agent", USER_AGENT)
         .send()
-        .map_err(|_| "no network".to_string())?;
+        .map_err(|_| Error::NoNetwork)?;
     if !answer.status().is_success() {
-        return Err(format!("HTTP {}", answer.status().as_u16()));
+        return Err(Error::Http(answer.status().as_u16()));
     }
-    let body: Value = answer.json().map_err(|_| "no network".to_string())?;
-    parse(&body, kind).ok_or_else(|| "the answer changed".into())
+    let body: Value = answer.json().map_err(|_| Error::NoNetwork)?;
+    parse(&body, kind).ok_or(Error::AnswerChanged)
 }
 
 fn limit() -> Duration {
@@ -110,13 +111,13 @@ pub fn parse(body: &Value, kind: Option<String>) -> Option<Plan> {
 
 /// Claude Code's access token and plan type: the secret store's item (a JSON text with `claudeAiOauth.accessToken` and
 /// `.subscriptionType`, or the token itself), else Claude Code's file.
-fn login(limit: Duration) -> Result<(String, Option<String>), String> {
+fn login(limit: Duration) -> Result<(String, Option<String>), Error> {
     let stored = secret_store_item(limit).or_else(credentials_file);
     let stored = stored.as_deref();
     stored
         .and_then(token_in)
         .map(|token| (token, stored.and_then(kind_in)))
-        .ok_or_else(|| "not logged in to Claude Code".into())
+        .ok_or(Error::NotLoggedIn)
 }
 
 /// macOS: Apple's own `security` command reads the item, as Claude Code does, so the Keychain asks for no password

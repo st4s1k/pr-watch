@@ -6,6 +6,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
+use crate::error::Error;
 use crate::process::{self, Failed};
 use crate::programs;
 use crate::session::env;
@@ -24,8 +25,8 @@ pub struct Turn<'a> {
 }
 
 /// The turn's answer. An error says why there is none: no `claude`, a failure, a stop at the limit.
-pub fn ask(turn: &Turn) -> Result<String, String> {
-    let claude = programs::find("claude").ok_or("Claude Code was not found")?;
+pub fn ask(turn: &Turn) -> Result<String, Error> {
+    let claude = programs::find("claude").ok_or(Error::NoClaudeCode)?;
     let tools = TOOLS.join(",");
     let mut command = Command::new(claude);
     env::quiet(&mut command)
@@ -41,7 +42,7 @@ pub fn ask(turn: &Turn) -> Result<String, String> {
     command.current_dir(turn.folder);
     match process::run(command, "claude", turn.limit) {
         Ok(reply) => Ok(reply.out),
-        Err(Failed::TimedOut) => Err(format!("{} went past its time limit", turn.name)),
-        Err(Failed::Said(why)) => Err(why),
+        Err(Failed::TimedOut) => Err(Error::TurnTimedOut(turn.name.to_string())),
+        Err(Failed::Said(why)) => Err(Error::Said(why)),
     }
 }

@@ -23,14 +23,10 @@ pub enum Error {
     NotAKey(#[from] prw_core::prkey::NotAKey),
     #[error("{0}")]
     NoRandom(#[from] getrandom::Error),
-    /// What the core said as a plain line (the store, the session host, a checkout, a turn): a `String` until the core
-    /// converts them.
-    #[error("{0}")]
-    CoreSaid(String),
     /// What the keep's notes said, as the words of a failure.
     #[error("{0}")]
     Stored(String),
-    /// What git said, a `String` until the core converts it.
+    /// What git said: its last words.
     #[error("{0}")]
     Git(String),
     /// What the ticket's version said: the page shows an old one, serve answers 409.

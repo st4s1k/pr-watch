@@ -54,10 +54,9 @@ impl Work {
         let watched = Settings::of(state_dir)
             .repo(repo)
             .ok_or_else(|| Error::NotYourRepo(repo.to_string()))?;
-        let git = Git::find().map_err(Error::Git)?;
-        checkouts::for_ticket(&git, state_dir, &watched, key)
-            .map(|folder| Some(folder.display().to_string()))
-            .map_err(Error::Git)
+        let git = Git::find()?;
+        let folder = checkouts::for_ticket(&git, state_dir, &watched, key)?;
+        Ok(Some(folder.display().to_string()))
     }
 
     /// The repos of the parent's merged PRs that changed code (a docs-only PR says nothing of where the work is).
@@ -177,7 +176,7 @@ impl Work {
         }
         let folder = Path::new(&self.folder);
         let target = format!("origin/{base}");
-        let moved = Git::find().map_err(Error::Git).and_then(|git| {
+        let moved = Git::find().map_err(Error::from).and_then(|git| {
             let run = |args: &[&str]| git.run(folder, args).map_err(Error::from);
             run(&["fetch", "--quiet", "origin"])?;
             run(&["rev-parse", "--verify", "--quiet", &target])?;

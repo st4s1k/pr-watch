@@ -6,7 +6,7 @@ use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
-use prw_core::checkouts::{self, UNSAVED};
+use prw_core::checkouts;
 use prw_core::git::Git;
 use prw_core::settings::Repo;
 use prw_core::wire::{refused, usage, Failure};
@@ -35,7 +35,7 @@ pub fn ensure(
     pr: &PrKey,
     picture: &Picture,
 ) -> Result<PathBuf, Error> {
-    let git = Git::find().map_err(Error::Git)?;
+    let git = Git::find()?;
     let place = Checkouts::new(state_dir).pr_worktree(pr);
     Stopped(&place).give_up(ctx);
     let live = session_in(ctx, &place).is_some();
@@ -47,12 +47,9 @@ pub fn ensure(
         (&picture.branch, &picture.head),
         live,
     )
-    .map_err(|why| {
-        if why.starts_with(UNSAVED) {
-            Error::Unsaved(why)
-        } else {
-            Error::Git(why)
-        }
+    .map_err(|why| match why {
+        prw_core::Error::Unsaved(_) => Error::Unsaved(why.to_string()),
+        other => Error::Core(other),
     })
 }
 

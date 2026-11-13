@@ -52,7 +52,7 @@ fn open_mine(shared: &Shared, request: &Value) -> (u16, Value) {
     };
     let folder = match repo.your_folder_or_why() {
         Ok(folder) => folder,
-        Err(why) => return refuse(409, why),
+        Err(why) => return refuse(409, why.to_string()),
     };
     match mine::open(&shared.state_dir, &pr, &folder, &prompt) {
         Ok(_) => (

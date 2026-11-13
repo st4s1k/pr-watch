@@ -158,7 +158,7 @@ fn deliver(
         ask.state = was;
         ask.at = was_at;
         put(conn, chat, ask)?;
-        return Err(Error::Core(why));
+        return Err(why.into());
     }
     let change = Change {
         state: Some(Session::Working),

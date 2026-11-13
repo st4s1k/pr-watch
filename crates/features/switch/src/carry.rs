@@ -237,5 +237,5 @@ fn close(
 
 /// Open pr-watch.db (made when it is not there).
 pub fn open(state_dir: &StateDir) -> Result<Connection, Error> {
-    store::open(&state_dir.db()).map_err(Error::Db)
+    Ok(store::open(&state_dir.db())?)
 }

@@ -55,7 +55,11 @@ fn a_broken_table_is_caught() {
         }],
         ..TableDef::default()
     };
-    assert!(table.check().unwrap_err().contains("no way out"));
+    assert!(table
+        .check()
+        .unwrap_err()
+        .to_string()
+        .contains("no way out"));
     table.rows.push(Row {
         from: Some("fixing"),
         event: "x",
@@ -63,5 +67,5 @@ fn a_broken_table_is_caught() {
         by: none,
         drawn: true,
     });
-    assert!(table.check().unwrap_err().contains("no state"));
+    assert!(table.check().unwrap_err().to_string().contains("no state"));
 }

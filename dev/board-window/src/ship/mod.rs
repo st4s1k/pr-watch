@@ -203,8 +203,9 @@ pub trait ShipWorld: World {
     /// The fix folder, clean, at that sha; false: it could not
     fn fix_tree(&mut self, sha: &str) -> bool;
     /// fmt, clippy, the tests and the doctests in the fix folder's Rust workspace, into that log: the failing step and the
-    /// tests it named. The wait for the cargo lock and the start of the tests are said in queue.log
-    fn cargo(&mut self, sha: &str, log: &str) -> Vec<String>;
+    /// tests it named (`guard_only`: just the app's layout guard, for a commit of devboard source). The wait for the cargo lock
+    /// and the start of the tests are said in queue.log
+    fn cargo(&mut self, sha: &str, log: &str, guard_only: bool) -> Vec<String>;
     /// origin/main..<sha>, oldest first
     fn base_commits(&mut self, sha: &str) -> Vec<Commit>;
     /// Whether a queued item has that subject as its title

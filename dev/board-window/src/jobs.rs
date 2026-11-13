@@ -55,6 +55,7 @@ fn run_now(key: &str, running: bool) -> Result<Cmd, &'static str> {
         "release" => Err("The cut starts by itself when main has unreleased changes."),
         "tests" => Err("The full suite runs in each release cut, before the tag."),
         "systems" => Err("The check starts at its time when crates/ changed."),
+        "itemwriter" => Err("The item writer starts on request: prw-dev item."),
         _ => Err("The errors triage starts on new errors, never by hand."),
     }
 }
@@ -150,7 +151,11 @@ fn table(ui: &mut Ui, b: &mut Board) {
                                 row.col(|ui| {
                                     let (icon, name, verb) = if j.paused { (Icon::Play, "Resume job", "resume") } else { (Icon::Pause, "Pause job", "pause") };
                                     let lane = if j.key == "tests" { "tests" } else { pause_id(&j.key) }; // the tests job's Pause is its lane's
-                                    quiet(ui, b, icon, name, &j.key, true, cmd(&[verb, lane]));
+                                    if lane.is_empty() {
+                                        quiet_why(ui, b, icon, name, &j.key, Some("The item writer runs on request: nothing to pause."), vec![]);
+                                    } else {
+                                        quiet(ui, b, icon, name, &j.key, true, cmd(&[verb, lane]));
+                                    }
                                 });
                                 row.col(|ui| session_cell(ui, b, &j.key));
                                 row.col(|ui| {

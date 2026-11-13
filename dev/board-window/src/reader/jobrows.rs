@@ -1,5 +1,5 @@
-// The seven timed and background jobs in the Jobs table's order: the four Claude jobs (Groom, Docs sweep, Doctors, Errors
-// triage), then the release cut, the tests job and the Windows and Linux check (the maintainer, 2026-11-07: "a job needs
+// The eight timed and background jobs in the Jobs table's order: the four Claude jobs (Groom, Docs sweep, Doctors, Errors
+// triage), then the release cut, the tests job, the Windows and Linux check and the Item writer, which runs on request (the maintainer, 2026-11-07: "a job needs
 // to have info about when it runs"). Each row's state, whether it runs now (its tmux session or a runner session with its
 // label), its last run, its next run (the time of its When line, then its rule as text: jobclock.rs; the doctors' and the
 // triage's rule alone), its hover, and why its clock could not be read.
@@ -98,14 +98,21 @@ fn idle(key: &str, name: &str, next: &str, tip: String) -> Job {
     Job { key: key.into(), name: name.into(), state: "Idle".into(), running: false, last: "not yet".into(), next: next.into(), tip, why: None, paused: false }
 }
 
-/// The seven jobs before a read has run
+/// The Item writer's key and name: a row of its own, not in JOBS (no model, no When line) nor TIMERS (no clock)
+pub const ITEM_WRITER: (&str, &str) = ("itemwriter", "Item writer");
+
+/// The eight jobs before a read has run
 pub fn defaults() -> Vec<Job> {
     let claude = JOBS.iter().map(|&(key, name, _)| match key {
         "doctor" => idle(key, name, event(key), doctors_tip(&[])),
         "triage" => idle(key, name, event(key), String::new()),
         _ => idle(key, name, "at the next look", String::new()),
     });
-    claude.chain(TIMERS.iter().map(|&(key, name)| idle(key, name, "at the next look", String::new()))).collect()
+    let (key, name) = ITEM_WRITER;
+    claude
+        .chain(TIMERS.iter().map(|&(key, name)| idle(key, name, "at the next look", String::new())))
+        .chain([idle(key, name, "on request", String::new())])
+        .collect()
 }
 
 /// A job paused by you since `at`: its State says so and its next run waits for Resume. A time that could not be read is
@@ -147,7 +154,14 @@ fn timer(kept: &mut Kept, tools: &Path, now: &Zoned, panes: &[(String, String)],
     Job { state: if running { "Running".into() } else { "Idle".into() }, running, last, next, ..idle(key, name, "", String::new()) }
 }
 
-/// The seven jobs in `JOBS` then `TIMERS` order; `held`: the pauses
+/// The Item writer's row: Running while a `pr-watch-item-*` tmux session lives, Idle after; it runs on request, so it has no clock
+fn item_writer(panes: &[(String, String)]) -> Job {
+    let running = panes.iter().any(|(s, _)| s.starts_with(crate::cmds::itemwriter::PREFIX));
+    let (key, name) = ITEM_WRITER;
+    Job { state: if running { "Running".into() } else { "Idle".into() }, running, last: String::new(), ..idle(key, name, "on request", String::new()) }
+}
+
+/// The eight jobs in `JOBS`, `TIMERS` then the Item writer's order; `held`: the pauses
 pub fn read(
     kept: &mut Kept,
     tools: &Path,
@@ -175,6 +189,7 @@ pub fn read(
     claude
         .into_iter()
         .chain(timers)
+        .chain([item_writer(panes)])
         .map(|job| match held.job_paused(&job.key) {
             Some(at) => held_job(job, at),
             None => job,

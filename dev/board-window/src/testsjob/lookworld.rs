@@ -11,10 +11,9 @@ use super::world::Real;
 use crate::cmds::files::{pretty, put_beside};
 use crate::cmds::limited;
 use crate::cmds::sonarcheck::{all_issues, scan_error, Issue};
-use crate::cmds::sonarscan::{sonar_api, sonar_text};
+use crate::cmds::sonarscan::{sonar_api, sonar_cli, sonar_text};
 use serde_json::{json, Value};
 use std::fs;
-use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
@@ -22,10 +21,6 @@ const STARTED: &str = "sonar: started its stopped container"; // what the scan s
 const SCAN_LIMIT: Duration = Duration::from_secs(30 * 60); // a scan that takes longer is stuck (Docker hung): scan failed
 const SEEN: &str = "sonar-seen.json";
 const OPEN: &str = "/api/issues/search?componentKeys=pr-watch&issueStatuses=OPEN,CONFIRMED";
-
-fn sonar() -> PathBuf {
-    PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share/sonarqube-cli/bin/sonar")
-}
 
 impl SonarWorld for Real {
     fn main_commit(&mut self) -> String {
@@ -64,11 +59,11 @@ impl SonarWorld for Real {
     }
 
     fn issues(&mut self) -> Result<Vec<Issue>, String> {
-        all_issues(&sonar(), "pr-watch", "&impactSoftwareQualities=RELIABILITY,SECURITY")
+        Ok(all_issues(&sonar_cli(), "pr-watch", "&impactSoftwareQualities=RELIABILITY,SECURITY")?)
     }
 
     fn maintainability(&mut self) -> Result<u64, String> {
-        let answer = sonar_api(&sonar(), "get", &format!("{OPEN}&impactSoftwareQualities=MAINTAINABILITY&ps=1"), None)?;
+        let answer = sonar_api(&sonar_cli(), "get", &format!("{OPEN}&impactSoftwareQualities=MAINTAINABILITY&ps=1"), None)?;
         answer["total"].as_u64().ok_or("sonar api: no total in its answer".to_string())
     }
 
@@ -85,8 +80,9 @@ impl SonarWorld for Real {
 
     /// The comment first: a refused mark then leaves only a comment
     fn mark_false(&mut self, key: &str, why: &str) -> Result<(), String> {
-        sonar_text(&sonar(), "post", "/api/issues/add_comment", Some(&json!({ "issue": key, "text": why }).to_string()))?;
-        sonar_text(&sonar(), "post", "/api/issues/do_transition", Some(&json!({ "issue": key, "transition": "falsepositive" }).to_string())).map(|_| ())
+        sonar_text(&sonar_cli(), "post", "/api/issues/add_comment", Some(&json!({ "issue": key, "text": why }).to_string()))?;
+        sonar_text(&sonar_cli(), "post", "/api/issues/do_transition", Some(&json!({ "issue": key, "transition": "falsepositive" }).to_string()))?;
+        Ok(())
     }
 
     fn sonar_line(&mut self, text: &str) {

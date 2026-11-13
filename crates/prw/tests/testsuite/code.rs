@@ -412,7 +412,8 @@ mod code_shape {
     //! The code's shape holds a ratchet (DECISIONS "The code is types with methods", "The architecture check is never raised"):
     //! per crate, the loose functions that take the state folder, a connection, a `Ctx`, a repo or a card first; the
     //! collection aliases; the functions that take a tuple; and the layout (`code.rs` block `code_layout`): the files that hold no type and
-    //! the impl blocks outside the file of their type. The counts only go down.
+    //! the impl blocks outside the file of their type; and the functions that return `Result<_, String>` (DECISIONS
+    //! "Errors are typed inside a crate and carried with context at the edge"). The counts only go down.
     use serde_json::Value;
     use std::collections::BTreeMap;
     use std::path::{Path, PathBuf};
@@ -593,6 +594,7 @@ mod code_shape {
         pub context_first: Vec<String>,
         pub collection_aliases: Vec<String>,
         pub tuple_args: Vec<String>,
+        pub string_errors: Vec<String>,
         pub files_without_type: Vec<String>,
         pub impls_outside_type_file: Vec<String>,
         pub fat_libs: Vec<String>,
@@ -691,6 +693,21 @@ mod code_shape {
         }
     }
 
+    /// Whether a return type is `Result<_, String>`: two arguments, the second a plain `String`.
+    fn is_string_error(ret: &str) -> bool {
+        let Some((head, args)) = ret.trim().trim_start_matches("->").split_once('<') else {
+            return false;
+        };
+        let is_result = head.trim().rsplit("::").next() == Some("Result");
+        let parts = top_level_split(args, b',');
+        is_result
+            && parts.len() == 2
+            && parts[1]
+                .trim()
+                .strip_prefix("String")
+                .is_some_and(|rest| rest.trim() == ">")
+    }
+
     fn is_tuple(ty: &str) -> bool {
         let (_, rest) = bare(ty);
         rest.starts_with('(') && !rest[1..].trim_start().starts_with(')')
@@ -735,7 +752,7 @@ mod code_shape {
         Some((name, top_level_split(inner, b','), &code[after..ret_end]))
     }
 
-    /// The three counts of one file's blanked code.
+    /// The counts of one file's blanked code.
     pub(crate) fn shape(file: &str, code: &str) -> Counts {
         let b = code.as_bytes();
         let (mut found, mut stack, mut head, mut line) = (Counts::default(), Vec::new(), 0, 1);
@@ -764,6 +781,9 @@ mod code_shape {
                             (parts.len() > 1).then(|| (parts[0], p[parts[0].len() + 1..].trim()))
                         })
                         .collect();
+                    if is_string_error(ret) {
+                        found.string_errors.push(place.clone());
+                    }
                     if split.iter().any(|(_, ty)| is_tuple(ty)) {
                         found.tuple_args.push(place.clone());
                     }
@@ -801,7 +821,8 @@ mod code_shape {
 
     /// What the maintainer must read when a count is off.
     pub(crate) const NOBODY: &str = "Write the type, not the function: a method on the type that owns the state folder, \
-connection, Ctx, repo or card (DECISIONS \"The code is types with methods\"). Nobody raises a number (DECISIONS \
+connection, Ctx, repo or card (DECISIONS \"The code is types with methods\"). An error is the crate's `Error` enum \
+made with thiserror, never a `String`. Nobody raises a number (DECISIONS \
 \"The architecture check is never raised\").";
 
     /// A failure line for one count: above its baseline names the first three places, below says to lower it.
@@ -837,6 +858,7 @@ connection, Ctx, repo or card (DECISIONS \"The code is types with methods\"). No
             all.context_first.extend(one.context_first);
             all.collection_aliases.extend(one.collection_aliases);
             all.tuple_args.extend(one.tuple_args);
+            all.string_errors.extend(one.string_errors);
         }
         for (key, layout) in super::code_layout::layouts() {
             let all = found.entry(key).or_default();
@@ -852,6 +874,7 @@ connection, Ctx, repo or card (DECISIONS \"The code is types with methods\"). No
                     ("context_first", c.context_first.len()),
                     ("collection_aliases", c.collection_aliases.len()),
                     ("tuple_args", c.tuple_args.len()),
+                    ("string_errors", c.string_errors.len()),
                     ("files_without_type", c.files_without_type.len()),
                     ("impls_outside_type_file", c.impls_outside_type_file.len()),
                     ("fat_libs", c.fat_libs.len()),
@@ -876,11 +899,18 @@ mod t { fn b(conn: &Connection) {} }
 type Rows = Vec<Row>;
 fn c(x: (u8, u8)) {}
 fn d(dir: &StateDir) {}
+fn e() -> Result<(), String> {}
+fn f(
+    x: u8,
+) -> Result<Vec<u8>, String> {}
+fn g() -> Result<(), Vec<String>> {}
+fn h() -> io::Result<String> {}
 "#;
         let found = shape("x.rs", &code(text));
         assert_eq!(found.context_first, vec!["x.rs:2 a", "x.rs:10 d"]);
         assert_eq!(found.collection_aliases, vec!["x.rs:8 Rows"]);
         assert_eq!(found.tuple_args, vec!["x.rs:9 c"]);
+        assert_eq!(found.string_errors, vec!["x.rs:11 e", "x.rs:12 f"]);
     }
 
     #[test]
@@ -901,6 +931,7 @@ fn d(dir: &StateDir) {}
                     "impls_outside_type_file" => &found[key].impls_outside_type_file,
                     "fat_libs" => &found[key].fat_libs,
                     "inline_tests" => &found[key].inline_tests,
+                    "string_errors" => &found[key].string_errors,
                     _ => &found[key].tuple_args,
                 };
                 lines.extend(off_line(key, what, *now, was, places));

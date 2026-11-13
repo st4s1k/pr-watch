@@ -318,7 +318,8 @@ leave For QA as it is, and run no `prw jira qa` (it refuses). Why: the maintaine
 2. **The QA call** (only when the message says this merge is the story's last). The note covers every subtask the
    message lists, not only your change. Can a tester see anything? Test code, build or docs only: nothing, so the note is "No: <why>", and the why is never "not yet". Else
    numbered steps, with real values, what to expect at each step, and where it runs: dev, once the run on main for the
-   merge commit passed. Write it to `$WORK/qa.md`.
+   merge commit passed. Write it to `$WORK/qa.md`. A query you cannot run in dev here still goes in the steps, as
+   written from the code, with "Not run in dev" on its step. Never write "No steps yet" in its place, and never values you did not see.
 3. **The status comment.** Edit it ("The status comment"): your row says "Merged (<sha>)". Then, only at the story's last merge, `prw jira qa $KEY
    $WORK/qa.md`: PR Watch puts the note under For QA in the story's one status comment, replacing that whole part,
    and leaves the rest as it is.
@@ -327,7 +328,8 @@ leave For QA as it is, and run no `prw jira qa` (it refuses). Why: the maintaine
 5. **A question** someone left in a Jira comment on your ticket: answer it in the thread (rule 6's reply), by the
    writing-std skill.
 6. **Done.** `prw step $KEY done`. PR Watch's row then says what its move did ("Moved to Closed", or the question
-   to move it), and the story's next subtask may start.
+   to move it), and the story's next subtask may start. Your last message names each query marked "Not run in dev",
+   so your user can run it.
 
 ## plan.md
 

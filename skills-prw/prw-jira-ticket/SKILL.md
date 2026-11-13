@@ -266,7 +266,8 @@ to Closed once all its PRs merged, the story to Ready to Test after its last mer
 The subtask's close comment (what merged, where it is deployed) goes up with its Closed move, also unasked: the user,
 2026-10-13, "close the subtask without asking from now on". So does the story's status-comment update that goes with
 its Ready to Test move (2026-10-14, after a held "post it": "why are you waiting for me?"). A new comment with content
-of its own (a gap, a question) and a new ticket still wait for their word.
+of its own (a gap, a question) and a new ticket still wait for their word. In a session PR Watch started, PR Watch
+makes these moves and the session writes no close comment.
 
 ```bash
 prw jira transition ABC-123        # status + allowed moves (id: name -> status)

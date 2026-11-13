@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The shipped skills say what a session PR Watch started does after the merge
+
+- **Changed** Nothing changes in the app. The skills `prw-ticket-workflow`, `prw-jira-ticket` and `prw-pr-implement`
+  now say one thing. In a session PR Watch started, PR Watch makes the Jira moves. The session writes no close comment.
+- **Changed** A query the session cannot run in dev goes in the For QA steps, as written from the code. It carries the
+  mark "Not run in dev", never "No steps yet". The session's last message names each such query.
+
 ### A conflict on a PR your session holds goes to that session
 
 - **Added** A conflict with main on a PR a session of yours holds is sent to that session once, with the rebase to run.

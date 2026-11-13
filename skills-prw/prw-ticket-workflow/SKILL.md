@@ -794,7 +794,7 @@ times while PR Watch said "Flaky, not this PR: re-run the job".
   nowhere (TEAM.md names the team's GitHub host).
   **QA can use whatever TEAM.md lists** (the HTTP API, the database, the message topics). Every step is a call ready to
   send (method, path, header, body), a query that runs as given, or a topic, key and the records expected in order.
-  Check the table and column names against the code, and add whatever setup a query needs (TEAM.md lists it). A query you put in the status comment is run once in the team's database console before it is posted: post it only when it ran as written and returned the values you name. Each
+  Check the table and column names against the code, and add whatever setup a query needs (TEAM.md lists it). A query you put in the status comment is run once in the team's database console before it is posted: post it only when it ran as written and returned the values you name. In a session PR Watch started that cannot reach the console, post the query with the mark "Not run in dev", as prw-pr-implement says. Each
   Expected line names its AC and shows real values. Whatever none of these show goes under "Not visible to QA", with
   the automated test that checks it. A case that needs a write QA cannot make goes there too, with the automated test that covers it. TEAM.md says what QA can write; a read-only database is the usual case. Why: a note gave a case whose rows only a write could set up, and the tester had to ask the developer for test data.
   "When" names the merge that puts it in dev and any other team's ticket a step
@@ -810,6 +810,7 @@ times while PR Watch said "Flaky, not this PR: re-run the job".
   move it through the statuses TEAM.md names, to the one QA picks up, yourself (print the moves first), with the status
   comment's For QA section up to date: that is the comment for QA. A ticket whose For QA says "Can QA test it: No"
   goes to the closed status (TEAM.md names its move), never to Ready to Test. Say the story's status in the reply.
+  In a session PR Watch started, PR Watch makes these moves and the session writes no close comment.
 - **A merged PR's branch is deleted, unasked, in the same step.** `git fetch -p`, then for the PR's branch:
   `git cherry -v main <branch>` must print only `-` lines (squash merges need this; `git branch -d` refuses them),
   not checked out in any `git worktree list` entry, then `git branch -D <branch>` and say its old sha in the reply.

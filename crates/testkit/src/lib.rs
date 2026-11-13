@@ -8,17 +8,6 @@ mod jira;
 mod sandbox;
 mod sweep;
 
-/// The variables that switch Claude Code's telemetry off. A sandbox removes them from the real environment, so a test
-/// sees only what PR Watch itself sets.
-pub const QUIET_NAMES: [&str; 6] = [
-    "DISABLE_TELEMETRY",
-    "DISABLE_ERROR_REPORTING",
-    "DISABLE_FEEDBACK_COMMAND",
-    "DISABLE_BUG_COMMAND",
-    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY",
-    "DO_NOT_TRACK",
-];
-
 pub use jira::{FakeJira, Seen};
-pub use sandbox::{build_fakes, git_remote, Run, Sandbox};
+pub use sandbox::{build_fakes, git_remote, Run, Sandbox, QUIET_NAMES};
 pub use sweep::{processes, sweep, Process};

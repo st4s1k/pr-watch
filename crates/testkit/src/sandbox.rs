@@ -11,6 +11,17 @@ use serde_json::Value;
 static COUNT: AtomicUsize = AtomicUsize::new(0);
 static BUILT: Once = Once::new();
 
+/// The variables that switch Claude Code's telemetry off. A sandbox removes them from the real environment, so a test
+/// sees only what PR Watch itself sets.
+pub const QUIET_NAMES: [&str; 6] = [
+    "DISABLE_TELEMETRY",
+    "DISABLE_ERROR_REPORTING",
+    "DISABLE_FEEDBACK_COMMAND",
+    "DISABLE_BUG_COMMAND",
+    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY",
+    "DO_NOT_TRACK",
+];
+
 /// What one run of a program said.
 pub struct Run {
     pub code: i32,
@@ -231,7 +242,7 @@ impl Sandbox {
             .env("GIT_ALLOW_PROTOCOL", "file")
             .env_remove("PRW_PLAN_ADDRESS")
             .env_remove("PRW_NOW");
-        for name in crate::QUIET_NAMES {
+        for name in QUIET_NAMES {
             command.env_remove(name);
         }
         command

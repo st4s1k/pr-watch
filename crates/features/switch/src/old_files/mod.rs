@@ -18,7 +18,9 @@ use prw_core::{clock, home, log, memory, version};
 
 use self::names::{KINDS, SKILLS_PATH};
 use self::remove::Tally;
-use super::{agent, carry, claude, tmux, TMUX, VERSION};
+use crate::claude::Claude;
+use crate::switch::{TMUX, VERSION};
+use crate::{agent, carry, tmux};
 
 /// Kept with the version that deleted the files and the time.
 const DONE: &str = "old-files-deleted";
@@ -176,7 +178,7 @@ pub fn run(state_dir: &StateDir, dry: bool) -> Result<Vec<String>, String> {
     if let (false, Some(state)) = (dry, step.state) {
         memory::set(&mut conn, TMUX, state, clock::now()).map_err(|why| why.line)?;
     }
-    lines.extend(claude(state_dir, dry));
+    lines.extend(Claude::new(state_dir).lines(dry));
 
     if !dry {
         let now = clock::now();

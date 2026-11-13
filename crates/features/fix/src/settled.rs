@@ -2,6 +2,7 @@
 //! with one of four outcomes. Each outcome uses the moves an item already has, so the log names it.
 use std::path::Path;
 
+use prw_core::git::Git;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
@@ -16,7 +17,7 @@ use prw_push::nopush::PushedHead;
 use prw_push::predit::Edited;
 
 use crate::items::{closable, cut, item, ANSWERABLE, SAID_AT};
-use crate::{comments, finding, fix_job, hand, items as fixes, place, staged};
+use crate::{comments, finding, hand, items as fixes};
 
 /// What a refusal says to a session whose fix needs no staging: the review agreed, and the head has it already.
 const IN_HEAD: &str =
@@ -410,4 +411,48 @@ impl Of<'_, '_> {
         self.lend_if_change(ctx, row)?;
         Ok(format!("{} not mine", row.item))
     }
+}
+
+/// The job the fix session runs on `key` (its id), or why none runs.
+fn fix_job(ctx: &Ctx, key: &str) -> Result<String, Failure> {
+    let kept = PullRequest::load(ctx, key)?.into_kept();
+    if kept.job.starts_with("fix-") {
+        Ok(kept.job)
+    } else {
+        Err(refused(format!(
+            "no fix job runs on {key}: it is {}",
+            ctx.word(&kept.state)
+        )))
+    }
+}
+
+/// Where a fix is: the folder named, else the folder the word runs in. It must be a worktree.
+fn place(folder: Option<&str>) -> Result<String, Failure> {
+    let there = match folder {
+        Some(folder) => Path::new(folder).to_path_buf(),
+        None => std::env::current_dir().unwrap_or_default(),
+    };
+    if there.join(".git").exists() {
+        Ok(there.display().to_string())
+    } else {
+        Err(refused(format!(
+            "say where the fix is: {} is no worktree (--folder <path>)",
+            there.display()
+        )))
+    }
+}
+
+/// A fix of code is staged in `folder` (a worktree): the mark "fixed locally" waits for it.
+fn staged(folder: &str) -> Result<(), Failure> {
+    let git = Git::find().map_err(usage)?;
+    if git
+        .run(Path::new(folder), &["diff", "--cached", "--quiet"])
+        .is_ok()
+    {
+        return Err(refused(format!(
+            "nothing is staged in {folder}: `git add` the fix first ({})",
+            prw_push::nopush::NO_STAGE
+        )));
+    }
+    Ok(())
 }

@@ -4,11 +4,12 @@
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 
-use prw_core::check::Round;
+use prw_core::check::{Place, Round};
 use prw_core::checkouts::{FIX_STARTED as STARTED, FIX_STOPPED};
 use prw_core::door::{self, Kept};
 use prw_core::session::Kind;
 use prw_core::state::State;
+use prw_core::table::Registry;
 use prw_core::wire::{usage, Failure};
 use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, PR};
@@ -290,4 +291,9 @@ fn network(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         keep::note_del(ctx.conn, "net", &name)?;
     }
     Ok(())
+}
+
+/// Auto-fix acts at each check, in its turn among the switches.
+pub fn register(registry: &mut Registry) {
+    registry.add_step(Place::Fix, run);
 }

@@ -8,6 +8,8 @@ mod world;
 pub use world::{busy, in_use, Busy, Real, World};
 
 use crate::cmds::files::say;
+use crate::error::IoAt;
+use crate::Error;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -21,7 +23,7 @@ const IDLE: u64 = 24 * HOUR; // the net deletes a target/ untouched this long
 const LOW_GB: f64 = 30.0; // under this much free disk the net skips the wait
 const GB: u64 = 1_000_000_000;
 
-pub fn run(tools: &Path, args: &[String]) -> Result<String, String> {
+pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     match words.as_slice() {
         ["stamp", folder] => stamp(Path::new(folder)),
@@ -32,7 +34,7 @@ pub fn run(tools: &Path, args: &[String]) -> Result<String, String> {
             let clone = tools.parent().unwrap_or(tools);
             Ok(net_at(&Real, tools, &[crate::reader::sessions::work_of(tools), clone.join(".claude/worktrees")]))
         }
-        _ => Err(ARGS.into()),
+        _ => Err(Error::Usage(ARGS.into())),
     }
 }
 
@@ -52,27 +54,28 @@ fn targets(folder: &Path) -> Vec<PathBuf> {
 /// cargo-sweep; none: said on stderr, which the runner's queue.log keeps
 fn sweeper() -> Option<PathBuf> {
     let program = crate::cmds::devsetup::home().join(".cargo/bin/cargo-sweep");
-    if !program.is_file() {
+    let installed = program.is_file();
+    if !installed {
         eprintln!("target-sweep: {NO_SWEEP}");
     }
-    program.is_file().then_some(program)
+    installed.then_some(program)
 }
 
 /// `cargo-sweep sweep <how> <path>`, with cargo on its PATH (it asks cargo where the target folder is, so no
 /// CARGO_TARGET_DIR)
-fn sweep(program: &Path, how: &str, path: &Path) -> Result<(), String> {
+fn sweep(program: &Path, how: &str, path: &Path) -> Result<(), Error> {
     let bin = program.parent().unwrap_or(program);
     let path_env = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default());
-    let out = Command::new(program).args(["sweep", how]).arg(path).env("PATH", path_env).env_remove("CARGO_TARGET_DIR").output().map_err(|e| format!("cargo-sweep: {e}"))?;
+    let out = Command::new(program).args(["sweep", how]).arg(path).env("PATH", path_env).env_remove("CARGO_TARGET_DIR").output().at("cargo-sweep")?;
     if out.status.success() {
         return Ok(());
     }
     let err = String::from_utf8_lossy(&out.stderr);
-    Err(format!("cargo-sweep sweep {how} {}: {}", path.display(), err.lines().last().unwrap_or("failed")))
+    Err(Error::Failed(format!("cargo-sweep sweep {how} {}: {}", path.display(), err.lines().last().unwrap_or("failed"))))
 }
 
 /// Before a build: each build file marked unread, then cargo-sweep's stamp in target/, where git never sees it
-pub fn stamp(folder: &Path) -> Result<String, String> {
+pub fn stamp(folder: &Path) -> Result<String, Error> {
     let Some(program) = sweeper() else { return Ok(String::new()) };
     for root in roots(folder) {
         let target = root.join("target");
@@ -83,7 +86,7 @@ pub fn stamp(folder: &Path) -> Result<String, String> {
 }
 
 /// After a build: what it did not read deleted, and the incremental files. No cargo ran since the stamp: nothing deleted
-pub fn used(tools: &Path, folder: &Path) -> Result<String, String> {
+pub fn used(tools: &Path, folder: &Path) -> Result<String, Error> {
     let Some(program) = sweeper() else { return Ok(String::new()) };
     let mut freed = 0;
     for root in roots(folder) {
@@ -96,7 +99,7 @@ pub fn used(tools: &Path, folder: &Path) -> Result<String, String> {
         }
         let before = disk::size(&target);
         let moved = root.join(STAMP); // where --file reads it
-        fs::rename(&stamp, &moved).map_err(|e| format!("{}: {e}", stamp.display()))?;
+        fs::rename(&stamp, &moved).at(stamp.display().to_string())?;
         let swept = sweep(&program, "--file", &root);
         let _ = fs::remove_file(&moved);
         swept?;

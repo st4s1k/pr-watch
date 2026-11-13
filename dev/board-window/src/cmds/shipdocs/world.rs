@@ -3,9 +3,11 @@
 // check, run in the caller's folder. It was runner/ts/shipdocsworld.mjs.
 use super::diff::{self, Added};
 use super::{Ran, World};
+use crate::error::IoAt;
 use crate::pictures::neutral::{self, Pair};
 use crate::pictures::realwords::{self, Shown};
 use crate::pictures::swifttool;
+use crate::Error;
 use std::io::{ErrorKind, Read};
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Component, Path, PathBuf};
@@ -49,13 +51,13 @@ impl World for Real {
         whole.display().to_string()
     }
 
-    fn read(&mut self, path: &str) -> Result<String, String> {
-        let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+    fn read(&mut self, path: &str) -> Result<String, Error> {
+        let bytes = std::fs::read(path).at(path)?;
         Ok(String::from_utf8_lossy(&bytes).into_owned()) // bad bytes read as node read them
     }
 
-    fn write(&mut self, path: &str, text: &str) -> Result<(), String> {
-        std::fs::write(path, text).map_err(|e| format!("{path}: {e}"))
+    fn write(&mut self, path: &str, text: &str) -> Result<(), Error> {
+        std::fs::write(path, text).at(path)
     }
 
     fn added(&mut self, paths: &[&str]) -> Vec<Added> {
@@ -66,13 +68,13 @@ impl World for Real {
         diff::changed(&self.wt).into_iter().filter(|name| diff::is_look(name) && is_png(&self.wt.join(name))).collect() // sorted: a set
     }
 
-    fn shows(&mut self, picture: &str) -> Result<Vec<Shown>, String> {
+    fn shows(&mut self, picture: &str) -> Result<Vec<Shown>, Error> {
         let tools = self.tools.clone();
         if self.pairs.is_none() {
-            self.pairs = Some(neutral::pairs(&tools, &neutral::config(&tools))?);
+            self.pairs = Some(neutral::pairs(&tools, &neutral::config(&tools)).map_err(Error::Part)?);
         }
         let swift = |name: &str, args: &[String], given: &str| swifttool::run(&tools, name, args, given);
-        realwords::check(&swift, &self.wt.join(picture), self.pairs.as_deref().unwrap_or_default(), None, false)
+        realwords::check(&swift, &self.wt.join(picture), self.pairs.as_deref().unwrap_or_default(), None, false).map_err(Error::Part)
     }
 
     fn writing(&mut self, section: &str) -> Option<Ran> {

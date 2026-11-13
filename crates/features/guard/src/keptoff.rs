@@ -34,8 +34,3 @@ pub(crate) fn line(step: &str) -> Option<&'static str> {
         .find(|(name, _)| *name == step)
         .map(|(_, line)| *line)
 }
-
-/// True when `line` is the line of a step kept off on purpose.
-pub(crate) fn says(line: &str) -> bool {
-    STEPS.iter().any(|(_, kept)| *kept == line)
-}

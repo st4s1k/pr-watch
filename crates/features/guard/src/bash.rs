@@ -11,6 +11,7 @@ use crate::pass::Pass;
 use crate::prwcall;
 use crate::reads;
 use crate::shell;
+use crate::Error;
 
 /// What a refused call is told to do instead, for a program that is not the kind's.
 fn not_yours(program: &str, limits: &Limits) -> String {
@@ -32,7 +33,7 @@ pub fn check(
     text: &str,
     (cwd, session): (&Path, Option<&str>),
     limits: &Limits,
-) -> Result<Pass, String> {
+) -> Result<Pass, Error> {
     let words = shell::words(text)?;
     let (program, args) = words.split_first().expect("a command has a program");
     let name = program.rsplit(['/', '\\']).next().unwrap_or(program);
@@ -40,10 +41,12 @@ pub fn check(
         return prwcall::check(program, args, limits).map(|()| Pass::Plain);
     }
     if program.contains('/') && !builds::own_script(program) {
-        return Err(format!("name the program, not a path ({program})"));
+        return Err(Error::Refused(format!(
+            "name the program, not a path ({program})"
+        )));
     }
     if let Some(line) = keptoff::line(name) {
-        return Err(line.into());
+        return Err(Error::KeptOff(line));
     }
     match name {
         "git" => gitcall::check(args, cwd, limits),
@@ -58,8 +61,8 @@ pub fn check(
             reads::check(name, args, (cwd, session), limits).map(|()| Pass::Plain)
         }
         _ if limits.spec.builds => builds::check(&words, cwd, limits)
-            .map_err(|why| why.unwrap_or_else(|| not_yours(name, limits)))
+            .map_err(|why| why.unwrap_or_else(|| Error::Refused(not_yours(name, limits))))
             .map(|()| Pass::Heavy),
-        _ => Err(not_yours(name, limits)),
+        _ => Err(Error::Refused(not_yours(name, limits))),
     }
 }

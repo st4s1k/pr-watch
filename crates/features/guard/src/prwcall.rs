@@ -3,18 +3,24 @@ use prw_core::action::Word;
 use prw_core::wire::Args;
 
 use crate::limits::Limits;
+use crate::Error;
 
 const FLAGS: [&str; 1] = ["--state-dir"];
 
-pub fn check(program: &str, args: &[String], limits: &Limits) -> Result<(), String> {
+pub fn check(program: &str, args: &[String], limits: &Limits) -> Result<(), Error> {
     if program.contains(['/', '\\']) && program != limits.prw {
-        return Err(format!("run `prw`, not {program}"));
+        return Err(Error::Refused(format!("run `prw`, not {program}")));
     }
     if let Some(flag) = args.iter().find(|arg| FLAGS.contains(&arg.as_str())) {
-        return Err(format!("{flag} points prw at another state; leave it out"));
+        return Err(Error::Refused(format!(
+            "{flag} points prw at another state; leave it out"
+        )));
     }
     let Some(name) = args.first() else {
-        return Err(format!("`prw` needs a word: {}", names(limits)));
+        return Err(Error::Refused(format!(
+            "`prw` needs a word: {}",
+            names(limits)
+        )));
     };
     let said = Word::parse(name);
     if said == Some(Word::Guard) {
@@ -29,11 +35,11 @@ pub fn check(program: &str, args: &[String], limits: &Limits) -> Result<(), Stri
         .iter()
         .find(|word| Some(word.name) == said)
     else {
-        return Err(format!(
+        return Err(Error::Refused(format!(
             "prw {name} is not a word of a {} session. Your words: {}",
             limits.kind.word(),
             names(limits)
-        ));
+        )));
     };
     if asks_help(args) {
         return Ok(());
@@ -61,7 +67,10 @@ pub fn check(program: &str, args: &[String], limits: &Limits) -> Result<(), Stri
             .copied()
             .filter(|form| !form.is_empty())
             .collect();
-        return Err(format!("prw {name} takes {}", forms.join(", ")));
+        return Err(Error::Refused(format!(
+            "prw {name} takes {}",
+            forms.join(", ")
+        )));
     }
     if word.name == Word::Jira {
         return jira(args, limits);
@@ -77,7 +86,7 @@ fn asks_help(args: &[String]) -> bool {
 
 /// `prw guard words <own kind> [--json]` prints the kind's table, as prw's help tells a session; the hook form
 /// `prw guard <limits>` stays refused.
-fn guard_words(args: &[String], limits: &Limits) -> Result<(), String> {
+fn guard_words(args: &[String], limits: &Limits) -> Result<(), Error> {
     let rest: Vec<&str> = args[1..].iter().map(String::as_str).collect();
     match rest.as_slice() {
         ["words", kind] | ["words", kind, "--json"] | ["words", "--json", kind]
@@ -85,13 +94,16 @@ fn guard_words(args: &[String], limits: &Limits) -> Result<(), String> {
         {
             Ok(())
         }
-        _ => Err(format!("prw guard takes words {}", limits.kind.word())),
+        _ => Err(Error::Refused(format!(
+            "prw guard takes words {}",
+            limits.kind.word()
+        ))),
     }
 }
 
 /// `prw sessions <chat> list | read <who> | tell <who> "<text>"`: a chat talks to the sessions of its card, never starts or
 /// ends one (PR Watch's own `sessions start` is not a chat's word).
-fn sessions(args: &[String]) -> Result<(), String> {
+fn sessions(args: &[String]) -> Result<(), Error> {
     let id = args
         .get(1)
         .is_some_and(|id| id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit()));
@@ -103,7 +115,7 @@ fn sessions(args: &[String]) -> Result<(), String> {
 
 /// `prw jira`: a comment, the QA note, or a move with an id, only on the ticket, its story and the story's subtasks; `description
 /// put` and `changes --mark` write the ticket or your folders, so no session makes them; the other words only read.
-fn jira(args: &[String], limits: &Limits) -> Result<(), String> {
+fn jira(args: &[String], limits: &Limits) -> Result<(), Error> {
     let form = args.get(1).map_or("", String::as_str);
     let operands: Vec<&str> = args[1..]
         .iter()
@@ -134,7 +146,7 @@ fn jira(args: &[String], limits: &Limits) -> Result<(), String> {
     {
         return Ok(());
     }
-    Err(format!(
+    Err(Error::Refused(format!(
         "you may write to Jira only on {}, not on {}",
         limits.jira_keys.join(", "),
         if key.is_empty() {
@@ -142,7 +154,7 @@ fn jira(args: &[String], limits: &Limits) -> Result<(), String> {
         } else {
             key
         }
-    ))
+    )))
 }
 
 fn names(limits: &Limits) -> String {

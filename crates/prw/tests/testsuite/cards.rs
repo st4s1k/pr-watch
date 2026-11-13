@@ -1212,6 +1212,268 @@ mod cards_mine_state {
     }
 }
 
+mod cards_mine_steps {
+    //! An opened My PRs card's steps (Review, Fix, Push, Merge) are worked out by `prw`
+    //! (crates/features/cards/src/minesteps.rs) and only read: minestrip.js, maprows.js and tourchapters.js lost
+    //! the tables. Each test but the last reads the steps of one entry of `myPrs`.
+    use std::fs;
+    use std::path::Path;
+
+    use prw_cards::minesteps::MineSteps;
+    use prw_core::clock;
+    use serde_json::{json, Value};
+
+    const NOW: &str = "2026-11-02T10:00:00Z";
+    const REVIEWED: &str = "2026-11-02T09:22:00Z";
+
+    /// The steps of one entry at `NOW`, in a zone with no offset.
+    fn steps(pr: Value) -> Value {
+        std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+        MineSteps::json(&pr, clock::parse(NOW).unwrap())
+    }
+
+    /// #12 of orders with `more` over it, its review of its head found `findings`.
+    fn reviewed(findings: Value, more: Value) -> Value {
+        let mut pr = json!({"repo": "orders", "number": 12, "current": true, "head": "abcdef0123",
+            "review": {"findings": findings, "reviewedAt": REVIEWED}});
+        for (key, value) in more.as_object().unwrap() {
+            pr[key] = value.clone();
+        }
+        pr
+    }
+
+    fn two_open() -> Value {
+        json!([{"id": "f1"}, {"id": "f2"}])
+    }
+
+    /// The step of this name: its state and fact.
+    fn said(steps: &Value, name: &str) -> (String, String) {
+        let step = steps
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|step| step["name"] == name)
+            .unwrap_or_else(|| panic!("no step {name}: {steps:#}"));
+        let (state, fact) = (step["state"].as_str(), step["fact"].as_str());
+        (state.unwrap().to_string(), fact.unwrap().to_string())
+    }
+
+    fn step<'a>(steps: &'a Value, name: &str) -> &'a Value {
+        steps
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|step| step["name"] == name)
+            .unwrap()
+    }
+
+    fn pair(state: &str, fact: &str) -> (String, String) {
+        (state.to_string(), fact.to_string())
+    }
+
+    #[test]
+    fn a_running_review_leaves_the_steps_after_it_waiting() {
+        let running = json!({"repo": "orders", "number": 12,
+            "background": {"phase": "reviewing", "startedAt": REVIEWED}});
+        let s = steps(running.clone());
+        assert_eq!(said(&s, "Review"), pair("run", "since 09:22"));
+        assert_eq!(said(&s, "Fix"), pair("wait", "after the review"));
+        assert_eq!(said(&s, "Push"), pair("wait", "after the fixes"));
+        let mut paused = running;
+        paused["background"]["paused"] = json!("2026-11-02T09:30:00Z");
+        assert_eq!(said(&steps(paused), "Review"), pair("wait", "paused"));
+        let new = json!({"repo": "orders", "number": 12, "review": {"findings": []}});
+        assert_eq!(said(&steps(new), "Review"), pair("wait", "new push"));
+        let none = json!({"repo": "orders", "number": 12});
+        assert_eq!(said(&steps(none), "Review"), pair("wait", "not yet"));
+    }
+
+    #[test]
+    fn fix_says_who_has_the_open_items() {
+        let owners = |owner: Value| reviewed(two_open(), json!({"thread": {"owners": owner}}));
+        let stuck = owners(json!({"f1": {"kind": "stuck", "since": REVIEWED, "who": "API-12"}}));
+        assert_eq!(said(&steps(stuck), "Fix"), pair("stuck", "0 of 2 · stuck"));
+
+        let on_it = owners(json!({"f1": {"kind": "on it", "since": "2026-11-02T09:57:00Z"}}));
+        let s = steps(on_it);
+        assert_eq!(said(&s, "Fix"), pair("run", "0 of 2 · on it 3 min"));
+        let fix = step(&s, "Fix");
+        assert_eq!(
+            (&fix["lead"], &fix["clock"], &fix["since"]),
+            (
+                &json!("0 of 2 · on it "),
+                &json!("3 min"),
+                &json!("2026-11-02T09:57:00Z")
+            )
+        );
+
+        let told = reviewed(
+            two_open(),
+            json!({"thread": {"owners": {}, "tell": {"state": "telling", "name": "API-12-orders",
+                "session": "API-12-orders", "told": {"status": "delivered", "at": REVIEWED}}}}),
+        );
+        let s = steps(told);
+        assert_eq!(said(&s, "Fix"), pair("run", "0 of 2 · with API-12"));
+        assert_eq!(
+            step(&s, "Fix")["link"],
+            json!({"id": "API-12-orders", "name": "API-12"})
+        );
+        assert_eq!(step(&s, "Fix")["lead"], "0 of 2 · with ");
+
+        let starts = reviewed(
+            two_open(),
+            json!({"thread": {"tell": {"state": "off", "startsAt": "2026-11-02T10:10:00Z"}}}),
+        );
+        assert_eq!(
+            said(&steps(starts), "Fix"),
+            pair("waits", "0 of 2 · fix session starts at 10:10")
+        );
+
+        let nobody = reviewed(two_open(), json!({}));
+        assert_eq!(said(&steps(nobody), "Fix"), pair("you", "0 of 2 · yours"));
+        let check = owners(json!({"check:lint": {"kind": "stuck", "since": REVIEWED}}));
+        assert_eq!(
+            said(&steps(check), "Fix"),
+            pair("you", "0 of 2 · yours"),
+            "a check's owner is not an item's"
+        );
+    }
+
+    #[test]
+    fn push_says_staged_fixes_and_auto_push() {
+        let staged = |more: Value| reviewed(json!([{"id": "f1", "mark": "fixed locally"}]), more);
+        assert_eq!(
+            said(&steps(staged(json!({}))), "Push"),
+            pair("you", "yours to push")
+        );
+        let auto = staged(json!({"autoFix": {"on": true}, "fixPush": {"on": true}}));
+        assert_eq!(said(&steps(auto), "Push"), pair("run", "Auto-push"));
+        let held = staged(json!({"fixPush": {"line": {"needs": true}}}));
+        assert_eq!(said(&steps(held), "Push"), pair("you", "held"));
+
+        let line = json!({"sha": "abcdef0123", "ids": ["f1", "f2"], "others": []});
+        let pushed = reviewed(
+            json!([{"id": "f1", "mark": "done"}]),
+            json!({"fixPush": {"line": line}}),
+        );
+        let s = steps(pushed);
+        assert_eq!(said(&s, "Push"), pair("done", "pushed abcdef0"));
+        assert_eq!(step(&s, "Push")["push"], 2);
+        let other = reviewed(
+            json!([{"id": "f1", "mark": "done"}]),
+            json!({"fixPush": {"line": {"sha": "9999999", "ids": ["f1"]}}}),
+        );
+        assert_eq!(
+            step(&steps(other), "Push")["push"],
+            0,
+            "another head's push"
+        );
+    }
+
+    #[test]
+    fn merge_says_the_first_open_point_else_what_it_waits_for() {
+        let item =
+            |kind: &str, say: &str, owner: &str| json!({"kind": kind, "say": say, "owner": owner});
+        let ready =
+            |items: Value| reviewed(json!([]), json!({"ready": {"line": {"items": items}}}));
+        let asks = ready(json!([item("findings", "2 findings · API-12", "API-12")]));
+        assert_eq!(said(&steps(asks), "Merge"), pair("waits", "2 findings"));
+        let base = ready(json!([item("base", "waits for #109 to merge", "#109")]));
+        assert_eq!(said(&steps(base), "Merge"), pair("waits", "after #109"));
+        let fixed = ready(json!([item("fixed", "3 fixed · PAY-1", "PAY-1")]));
+        assert_eq!(said(&steps(fixed), "Merge").1, "3 fixed");
+        let yours = ready(json!([item("draft", "It is a draft", "you")]));
+        assert_eq!(said(&steps(yours), "Merge"), pair("you", "It is a draft"));
+
+        let approval = steps(reviewed(json!([]), json!({})));
+        assert_eq!(said(&approval, "Merge"), pair("waits", "an approval"));
+        assert_eq!(step(&approval, "Merge")["person"], true);
+        assert_eq!(step(&approval, "Merge")["life"], "waiting");
+
+        let approved = |more: Value| {
+            let mut pr = reviewed(json!([]), json!({"reviewDecision": "APPROVED"}));
+            pr["merge"] = more;
+            pr
+        };
+        let next = approved(json!({"kind": "ready", "text": "merges when green"}));
+        assert_eq!(said(&steps(next), "Merge"), pair("run", "merges next"));
+        let none = reviewed(json!([]), json!({"reviewDecision": "APPROVED"}));
+        assert_eq!(said(&steps(none), "Merge"), pair("you", "yours to merge"));
+        let red = reviewed(
+            json!([]),
+            json!({"reviewDecision": "APPROVED", "ci": {"state": "red"}}),
+        );
+        assert_eq!(said(&steps(red), "Merge"), pair("you", "the check"));
+    }
+
+    #[test]
+    fn a_fix_session_at_work_breathes_with_its_words() {
+        let at_work = |busy: bool| {
+            reviewed(
+                two_open(),
+                json!({"thread": {"owners": {"f1": {"kind": "on it", "since": REVIEWED}}},
+                    "live": [{"fix": true, "busy": busy, "now": "running tests",
+                    "nowSince": "2026-11-02T09:58:00Z"}]}),
+            )
+        };
+        let s = steps(at_work(true));
+        let fix = step(&s, "Fix");
+        assert_eq!(
+            (
+                &fix["life"],
+                &fix["doing"],
+                &fix["doingSince"],
+                &fix["doingClock"]
+            ),
+            (
+                &json!("active"),
+                &json!("running tests"),
+                &json!("2026-11-02T09:58:00Z"),
+                &json!("2 min")
+            )
+        );
+        assert!(fix["label"]
+            .as_str()
+            .unwrap()
+            .ends_with(", running tests · 2 min"));
+        let idle = steps(at_work(false));
+        assert_eq!(
+            (&step(&idle, "Fix")["life"], &step(&idle, "Fix")["doing"]),
+            (&json!(""), &json!(""))
+        );
+    }
+
+    #[test]
+    fn the_page_draws_the_steps_prw_works_out() {
+        let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard/ui");
+        let read = |file: &str| fs::read_to_string(ui.join(file)).unwrap();
+        let strip = read("minestrip/minestrip.js");
+        for gone in ["const REVIEW", "const FIX", "const PUSH", "function merge"] {
+            assert!(!strip.contains(gone), "minestrip.js still holds {gone}");
+        }
+        assert!(!read("minemove/minemove.js").contains("sessionTone"));
+        assert!(read("statemap/maprows.js").contains("mineSteps"));
+        let states = read("statemap/mapstates.js");
+        assert!(
+            states.contains("mineSteps") && !states.contains("reviewDecision"),
+            "mapstates.js: the gallery's card gives its steps, not the fields the page worked them from"
+        );
+        let map = read("statemap/statemap.js");
+        assert!(
+            map.contains("mapRows.withCard(map, pr)") && !map.contains("withCard(map, pr, view)"),
+            "statemap.js: the map reads the card's steps, no view"
+        );
+        assert!(read("tourchapters/tourchapters.js").contains("mineSteps"));
+        let card = read("minecard/minecard.js");
+        let on_row = card.split("function onRow").nth(1).unwrap();
+        let on_row = on_row.split("function html").next().unwrap();
+        assert!(
+            !on_row.contains("mineStrip.html"),
+            "prw draws an opened card's steps"
+        );
+    }
+}
+
 mod cards_pills {
     //! My PRs cards, the pills and lines the old card had (dev/specs/rust-parity.md): the Base moved pill, the link on
     //! Changes requested and the commit count, from the facts GitHub gives. `prw` runs as a program with the fake gh.

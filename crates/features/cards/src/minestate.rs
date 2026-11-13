@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 
 use crate::mineentry::{findings_word, list, said, text, truthy, Entry};
 use crate::minequeue::Queue;
+use crate::minesteps::MineSteps;
 
 /// The row's line of a wait mark: this many characters of its first line.
 const SHORT: usize = 60;
@@ -291,11 +292,7 @@ impl MineState {
     fn team(mut self, pr: &Entry) -> Self {
         let from = &pr["fromReviewers"];
         let asks: Vec<&str> = list(&from["changesRequested"]).iter().map(text).collect();
-        let settled = ["mark", "resolved", "noted", "answered"];
-        let left: Vec<&Value> = list(&from["threads"])
-            .iter()
-            .filter(|thread| settled.iter().all(|key| !truthy(&thread[*key])))
-            .collect();
+        let left = pr.open_comments();
         let own = matches!(self.kind, Kind::Reviewing | Kind::Queued);
         if own || asks.is_empty() && left.is_empty() {
             return self;
@@ -447,18 +444,24 @@ fn set_by(mark: &Value, now: i64) -> String {
     }
 }
 
-/// Puts `mineState` on every card of yours in the status: the key `state` is the state machine's id.
+/// Puts `mineState` and `mineSteps` on every card of yours in the status: the key `state` is the state machine's id.
 pub fn on_cards(answer: &mut Value, now: i64) {
-    let states: Vec<Value> = list(&answer["myPrs"])
+    let states: Vec<(Value, Value)> = list(&answer["myPrs"])
         .iter()
-        .map(|card| MineState::of(card, answer, now).json())
+        .map(|card| {
+            (
+                MineState::of(card, answer, now).json(),
+                MineSteps::json(card, now),
+            )
+        })
         .collect();
-    for (card, state) in answer["myPrs"]
+    for (card, (state, steps)) in answer["myPrs"]
         .as_array_mut()
         .into_iter()
         .flatten()
         .zip(states)
     {
         card["mineState"] = state;
+        card["mineSteps"] = steps;
     }
 }

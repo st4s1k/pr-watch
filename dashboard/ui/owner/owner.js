@@ -36,7 +36,6 @@ const ownerUi = (() => {
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const CHECK = "check:";                               // a check's item id: "check:<name>" (bin/thread/)
   const checkId = c => CHECK + c.name;                  // also the check's word under it (ui/ci/)
-  const isCheck = id => id.startsWith(CHECK);
   const tellOf = pr => (pr.thread || {}).tell || {};
   const candidates = t => (t.menu || []).filter(one => one.session && one.session !== t.session);   // the sessions an item may go to: yours in the repo's clones (bin/devsession/devsession.py switchable())
   const link = (what, pr, ids, text, title) => `<button class="olink" data-owner-do="${what}" data-owner="${esc(keyOf(pr))}" data-ids="${
@@ -81,7 +80,6 @@ const ownerUi = (() => {
     return `<div class="ownerline${again ? " red" : ""}">PR Watch ran it again at ${esc(v.when(r.at))} · ${again ? "failed again" : "running"}</div>`;
   }
   const check = (pr, c, view) => (c.rerun && c.rerun.by !== "you" ? rerun(c, view || PAGE()) : "") + html(pr, checkId(c), view);   // yours: on the check's line (ui/ci/)
-  const STUCK = ["stuck", "review stuck"];
   const movable = pr => Object.entries((pr.thread || {}).owners || {}).filter(([, o]) => o.kind !== "review stuck" && !o.comment).map(([id]) => id);   // one session per PR: a switch sends the findings and checks it holds (a teammate's comment goes by its own words)
   const stuckWord = (what, min) => `${what} · stuck ${min} min`;   // the row's word: "2 findings · stuck 22 min" (ui/minemove/)
 
@@ -114,5 +112,5 @@ const ownerUi = (() => {
     "nobody claimed it": {pr: card({f1: {kind: "waits", acts: "nobody", ids: ["f1", "f5"]}, f5: {kind: "waits"}}, {state: "none", session: null,
       name: null}), ids: ["f1", "f5"]},
     "the review is stuck": {pr: card({f2: {kind: "review stuck", since: ago(21), nudged: ago(11)}}), ids: ["f2"]},
-  }}), {html, check, checkId, isCheck, bind, begin, start, starts, yours, noSession, ticking, clock, tick, candidates, movable, stuckWord, started, minutes, STUCK, view: PAGE});
+  }}), {html, check, checkId, bind, begin, start, starts, yours, noSession, ticking, clock, tick, candidates, movable, stuckWord, started, minutes, view: PAGE});
 })();

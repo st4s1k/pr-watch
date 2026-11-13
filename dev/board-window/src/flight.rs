@@ -181,7 +181,12 @@ fn item(ui: &mut Ui, key: &str, f: &Flight, unit: Option<f64>, web: &str, sessio
         if let Some(s) = session {
             row(ui, "Runs on", |ui| match &s.runs_on {
                 Ok(on) => {
-                    ui.label(RichText::new(on.words(Timestamp::now(), &TimeZone::system())).color(TEXT3));
+                    let words = on.words(Timestamp::now(), &TimeZone::system()); // cut at the card's edge: the hover says the whole row
+                    let hover = match &on.review {
+                        Some((model, effort)) => format!("{words}\nThe review after this build runs on {model} at {effort}."),
+                        None => words.clone(),
+                    };
+                    ui.add(egui::Label::new(RichText::new(words).color(TEXT3)).truncate()).on_hover_text(hover);
                 }
                 Err(why) => {
                     ui.label(RichText::new("source unknown").color(RED)).on_hover_text(why);

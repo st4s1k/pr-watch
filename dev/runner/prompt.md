@@ -44,11 +44,7 @@ and never start anything with run_in_background.
    maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern". Shoot nothing and make no side-by-side
    picture: the maintainer checks the look in the app (the maintainer, 2026-10-23: "yes" to dropping the look builds'
    shot step). Pictures already in tests/looks/ stay where they are.
-4. Review: an S item skips this step: its own tests, written first, are its check (the maintainer, 2026-10-13: "yes I
-   want fast development", to save the review's third of a build's cost). For an M, L or XL item: spawn ONE review subagent (Agent tool with `model: "opus"` and `effort: "high"` in the call, the maintainer, 2026-10-15: a build on a cheaper model must not review on it; never Sonnet or Haiku) on the diff: behaviour, edge cases, a missing test,
-   the house rules. Start it with run_in_background false and wait for its answer: claude -p stops what still runs
-   10 min after your last turn (2026-10-09: a build lost its review so, and ended with no READY line). Fix what it
-   finds that is real (at most two rounds). For a Refactor item of M or larger, the review also asks: does the type live in the crate that owns the job; does the diff add a crate edge; does it add text for a closed set; does it use its siblings' name and shape; does it read top-down. No Workflow tool.
+4. Review: none here. After you end, the runner reviews an M, L or XL item, and its finds come back to you.
 5. Docs, then commit. The tour (`TOUR` in dashboard/index.html) follows the page: a part the item adds gets a stop
    (in its chapter, in page order; before the chapters ship: first list if it is everyday, else More), one it
    removes loses its stop, one it renames or changes gets new words; the tour's page test passes. A stop is a
@@ -105,7 +101,7 @@ clean, and SOLID"). For every change:
   change: a stale comment fixed, dead code removed, a name made clear, a copy folded into one function, a long
   function split. Behaviour stays the same; in your item's commit. Bigger than about one function, or reaching files
   your item does not touch: queue it as its own item instead.
-- The review subagent checks these on the diff, as well as behaviour; on an S item, with no review, you check them.
+- The runner's review checks these on the diff, as well as behaviour; on an S item, with no review, you check them.
 
 Automate what repeats (the maintainer, 2026-10-02: "if your doing something multiple times, the same thing with
 configurable variables, then it can be code instead of ai, saving the tokens"): when your item makes a review session

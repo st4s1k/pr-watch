@@ -178,6 +178,12 @@ impl ToolsWorld for Kit {
     fn flight(&mut self, args: &[&str]) {
         self.flights.push(args.join(" "));
     }
+    fn review_prompt(&mut self) -> String {
+        "REVIEWPROMPT\n".into()
+    }
+    fn review_on(&mut self, size: &str) -> String {
+        (if size == "M" { "opus high off" } else { "fable high off" }).into()
+    }
     fn session(&mut self, task: &str, label: &str, size: &str, ask: &Ask) -> End {
         self.step(format!("session {label}"));
         self.tasks.push(task.into());
@@ -555,25 +561,25 @@ fn the_prompts_are_nodes_word_for_word() {
 fn an_m_item_is_planned_first() {
     let mut w = kit();
     w.part = "a part left by a build cut short".into();
-    w.sessions = vec![ended(&format!("READY {PLAN}"), "opus"), ready_end()];
+    w.sessions = vec![ended(&format!("READY {PLAN}"), "opus"), ready_end(), ended("READY 0 finds", "opus")];
     assert_eq!(build_item(&mut w, &sized(ITEM, "M")), Built::Built);
-    assert_eq!(w.sessions_ran(), ["session plan", "session build"]);
+    assert_eq!(w.sessions_ran(), ["session plan", "session build", "session review"]);
     assert_eq!(w.tasks[0], plan_prompt("PLANPROMPT\n", &TREE, PLAN, "", ITEM, &item_note(T, "x.json", "")));
     assert_eq!(w.tasks[1], build_prompt("PROMPT\n", &TREE, ITEM, &item_note(T, "x.json", PART)) + &plan_note("THE PLAN", "PARKED "));
     assert_eq!(w.flights[..3], [format!("build --item {ITEM} --branch {BRANCH} --by runner"), "build --note planning".to_string(), "build --note building".to_string()]);
     let build = Ask { plans: vec!["a.txt".into()], ..Ask::default() }; // the plan's cost is the item's
-    assert_eq!(w.asks, [("M".to_string(), Ask::default()), ("M".to_string(), build)]);
+    assert_eq!(w.asks[..2], [("M".to_string(), Ask::default()), ("M".to_string(), build)]);
     assert_eq!(w.part, ""); // cleared before the build
 }
 
 #[test]
 fn a_wrong_plan_gets_one_more_plan() {
     let mut w = kit();
-    w.sessions = vec![ended(&format!("READY {PLAN}"), "opus"), ended("PARKED plan wrong: no such file", "sonnet"), ended(&format!("READY {PLAN}"), "opus"), ready_end()];
+    w.sessions = vec![ended(&format!("READY {PLAN}"), "opus"), ended("PARKED plan wrong: no such file", "sonnet"), ended(&format!("READY {PLAN}"), "opus"), ready_end(), ended("READY 0 finds", "opus")];
     assert_eq!(build_item(&mut w, &sized(ITEM, "M")), Built::Built);
     assert!(w.says("  the build found the plan wrong (no such file): one more plan"));
     let kept: Vec<&str> = w.steps.iter().filter(|s| ["drop tree", "fresh tree", "session"].iter().any(|start| s.starts_with(start))).map(String::as_str).collect();
-    assert_eq!(kept, ["fresh tree tools/first-item", "session plan", "session build", "drop tree tools/first-item", "fresh tree tools/first-item", "session plan", "session build"]);
+    assert_eq!(kept, ["fresh tree tools/first-item", "session plan", "session build", "drop tree tools/first-item", "fresh tree tools/first-item", "session plan", "session build", "session review"]);
     assert!(w.tasks[2].contains(" The build found your last plan wrong: no such file. Correct the plan."));
     assert_eq!(w.asks[3].1, Ask { retry: false, plans: vec!["a.txt".into(), "a.txt".into()], before: vec!["a.txt".into()] });
     assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 1);
@@ -675,4 +681,20 @@ fn gate_sleep_and_tries() {
     assert!(!built.stuck("b")); // another text counts from one
     built.again(); // a build cut off is not a try
     assert_eq!([built.stuck("b"), built.stuck("b"), built.stuck("b")], [false, false, true]);
+}
+
+#[test]
+fn an_m_tools_item_is_reviewed_before_it_lands() {
+    let mut w = kit();
+    w.sessions = vec![ended(&format!("READY {PLAN}"), "opus"), ready_end(), ended("READY 0 finds", "opus")];
+    assert_eq!(build_item(&mut w, &sized(ITEM, "M")), Built::Built);
+    assert_eq!(w.sessions_ran(), ["session plan", "session build", "session review"]);
+    let at = |step: &str| w.steps.iter().position(|s| s == step).unwrap_or(usize::MAX);
+    assert!(at("session review") < at(&format!("land {ITEM} {BRANCH}")), "{:?}", w.steps);
+    assert!(w.tasks[2].starts_with("REVIEWPROMPT\n\nRUNNER NOTE: review `git -C /c/pr-watch-work/tools show abc`; edit and commit nothing; write the finds to /t/state/plans/tools-first-item-review.md."), "{}", w.tasks[2]);
+    assert!(w.says("review: M, opus high, 0 finds, 0 fixed") && w.flights.contains(&"build --note reviewing".to_string()), "{:?}", w.flights);
+    let mut small = kit(); // an S item has no review
+    small.sessions = vec![ready_end()];
+    build_item(&mut small, &self::small());
+    assert_eq!(small.sessions_ran(), ["session build"]);
 }

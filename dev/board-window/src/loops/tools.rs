@@ -9,6 +9,7 @@
 // is toolsworld.rs.
 use super::pass::{gate_wait, idle_wait, nap, new_code, pause_here, stopped, vip_past_gate, LockGate, LoopEnd, PassWorld, Tries, BETWEEN};
 use super::plan::{plan_and_build, plan_note, Ask, Build};
+use super::prompts::review_prompt;
 use crate::queue::text::slug_of;
 use crate::session::End;
 use crate::ship::short;
@@ -87,6 +88,10 @@ pub trait ToolsWorld: PassWorld {
     fn prompt(&mut self) -> String;
     /// runner/prompt-plan.md
     fn plan_prompt(&mut self) -> String;
+    /// runner/prompt-review.md
+    fn review_prompt(&mut self) -> String;
+    /// The Review row for that size, "<model> <effort> <workflows>"
+    fn review_on(&mut self, size: &str) -> String;
     /// A new plan file, state/plans/tools-<slug>.md (its folder made)
     fn plan_file(&mut self, slug: &str) -> String;
     /// Returns once a Claude session may start: true; false when its stop came first
@@ -227,6 +232,19 @@ impl Build for OneItem<'_> {
         }
         self.w.drop_tree(self.branch);
         self.w.fresh_tree(self.branch)
+    }
+
+    fn review_file(&mut self) -> String {
+        self.w.plan_file(&format!("{}-review", slug_of(&self.pick.title)))
+    }
+
+    fn review_task(&mut self, file: &str, sha: &str) -> String {
+        let (prompt, item) = (self.w.review_prompt(), self.pick.title.clone());
+        self.task("", |tree, note| review_prompt(&prompt, tree.wt, sha, file, &format!("{item}{note}"), false))
+    }
+
+    fn review_on(&mut self) -> String {
+        self.w.review_on(&self.pick.size)
     }
 
     /// The board's In flight says planning, then building

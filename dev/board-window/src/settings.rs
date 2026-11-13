@@ -10,9 +10,9 @@
 // facts (sources.rs). The four jobs have a Settings part of their own under the Jobs table (jobset.rs). Words as the
 // terminal board's SessionSettings.tsx. What is drawn is the typed Settings the reader made (reader/settings.rs): a
 // value it does not know is shown red as it is stored, the reason on hover, never as a default.
-use crate::controls::{flip, pick, sized, widest_face};
+use crate::controls::{flip, pick, pick_barred, sized, widest_face, Barred};
 use crate::read::settings as settings_of;
-use crate::reader::settings::{BySize, Known, LaneSet, Settings, SIZE_EFFORTS};
+use crate::reader::settings::{review_model, BySize, Known, LaneSet, Settings, SIZE_EFFORTS};
 use crate::run::{cmd, Cmd};
 use crate::runners::RUNNERS;
 use crate::sources::{self, source_pick};
@@ -86,7 +86,13 @@ fn wide(ui: &Ui) -> Option<Wide> {
     let ctx = ui.ctx();
     let widest = |names: Vec<String>| widest_face(ctx, names);
     let runners = |f: &dyn Fn(&str) -> String| RUNNERS.iter().map(|(k, _)| f(owner(k))).collect::<Vec<_>>();
-    let size = |i: usize| widest(["plan", "build"].map(|st| format!("by size {st} {}", SIZES[i].to_lowercase())).to_vec());
+    let size = |i: usize| {
+        let mut names = ["plan", "build"].map(|st| format!("by size {st} {}", SIZES[i].to_lowercase())).to_vec();
+        if i > 0 {
+            names.extend(["model", "effort"].map(|what| format!("by size review {} {what}", SIZES[i].to_lowercase()))); // the Review row's faces (S has none)
+        }
+        widest(names)
+    };
     let runner = LANES.iter().fold(text_width(ui, "Runner", regular(BODY)), |m, n| m.max(text_width(ui, n, semibold(BODY))));
     Some(Wide {
         runner,
@@ -216,7 +222,7 @@ const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
 
 /// What the heading cell says on hover
 const BY_SIZE_HEADING: &str =
-    "The effort a plan or build session takes when its runner's effort is By size, for each item size.";
+    "The effort a plan or build session takes when its runner's effort is By size, for each item size. The Review row holds the model and the effort of the review after an M, L or XL build.";
 
 /// The air, over the table's own spacing, between the runners' table and By size: By size is a part of its own, not the
 /// table's last row
@@ -273,7 +279,52 @@ fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool
                     }
                 });
             }
+            // the Review row: a model over an effort for M, L and XL; an S item has no review
+            body.row(2.0 * CONTROL_HIGH + 8.0, |mut row| {
+                row.col(|ui| {
+                    ui.label(row_name("Review"));
+                });
+                for (i, size) in SIZES.into_iter().enumerate() {
+                    row.col(|ui| review_cell(ui, b, s, size, faces[i]));
+                }
+            });
         });
+}
+
+/// One size's cell of the Review row: its model over its effort, or "no review" for a size that has none
+fn review_cell(ui: &mut Ui, b: &mut Board, s: &Settings, size: &str, wide: f32) {
+    let Some(cell) = s.by_size.review.get(size) else {
+        ui.add_space(ui.spacing().button_padding.x); // as far in as the faces' words
+        ui.label(RichText::new("no review").color(TEXT3))
+            .on_hover_text("An S item has no review: its tests, written first, are its check.");
+        return;
+    };
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        sized(ui, wide, |ui| {
+            review_pick(ui, b, s, size, "model", &cell.model);
+            review_pick(ui, b, s, size, "effort", &cell.effort);
+        });
+    });
+}
+
+/// The model or effort dropdown of a size's review (`got`: red when the reader does not know it). Sonnet and Haiku are greyed
+/// in the model list: "never for a review"
+fn review_pick(ui: &mut Ui, b: &mut Board, s: &Settings, size: &str, what: &str, got: &Known) {
+    let id = format!("by size review {} {what}", size.to_lowercase());
+    let set = |value: &str| cmd(&["set-setting", "by-size", "review", size, what, value]);
+    if what == "effort" {
+        match got {
+            Ok(e) => pick(ui, b, &id, e, &SIZE_EFFORTS, &[], None, set),
+            Err(why) => red_pick(ui, b, &id, why, &SIZE_EFFORTS, set),
+        }
+        return;
+    }
+    let (list, never) = (models(s), s.models.iter().filter(|m| !review_model(&m.alias)).map(|m| m.version.clone()).collect::<Vec<_>>());
+    match got {
+        Ok(alias) => pick_barred(ui, b, &id, &model(s, alias), &list, &[], None, &Barred { options: &never, note: "never for a review" }, |label| set(&model_key(s, label))),
+        Err(why) => red_pick(ui, b, &id, why, &list, |label| set(&model_key(s, label))),
+    }
 }
 
 /// The dropdown of the effort a size takes in a stage's row (`got` is what the reader made of it: red when it is not

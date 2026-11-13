@@ -43,11 +43,7 @@ Write README, specs and follow-up items by the `writing-std` skill (`skills-prw/
    plugin check, the Python left and its tests, the strings) in the foreground, and fix what fails,
    until it passes. When board-window/ changed, also `$HOME/.cargo/bin/cargo nextest run --manifest-path board-window/Cargo.toml
    <each test you wrote, by name>` (a doctest: `cargo test --doc <name>`); never the whole window suite (the runner's check runs it under one lock).
-4. Review: an S item skips this step: its own tests, written first, are its check (the maintainer, 2026-10-13: "yes I
-   want fast development", to save the review's third of a build's cost). For an M, L or XL item: spawn ONE review subagent (Agent tool with `model: "opus"` and `effort: "high"` in the call, the maintainer, 2026-10-15: a build on a cheaper model must not review on it; never Sonnet or Haiku) on your diff: behaviour, edge
-   cases, a missing test, the house rules. Start it with run_in_background false and wait for its answer: claude -p
-   stops what still runs 10 min after your last turn. Fix what it finds that is real (at most two rounds), then run
-   the check again (as in step 3). No Workflow tool.
+4. Review: none here. After you end, the runner reviews an M, L or XL item, and its finds come back to you.
 5. SonarQube check (the maintainer, 2026-10-24: "would be nice to ship releases without sonar issues"), after your
    tests pass: run `$HOME/.cargo/bin/cargo run -q --release --manifest-path board-window/Cargo.toml --bin prw-dev -- run sonar-check ..` (your own copy, from your dev/). Give that Bash call a timeout of 240000 ms (the check may take 3 minutes). It lists each issue your change
    added and ends with a line `Sonar: clean`, `Sonar: N new`, `Sonar: skipped, <why>` or `Sonar: clean (no code)`.

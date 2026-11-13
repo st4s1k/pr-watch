@@ -176,6 +176,7 @@ pub fn stage_of(label: &str) -> &str {
     match label {
         job if JOBS.iter().any(|(key, ..)| *key == job) => job,
         "plan" => "plan",
+        "review" => "review",
         _ => "build",
     }
 }
@@ -270,17 +271,28 @@ struct Source<'a> {
     model: &'a str,
     effort: &'a str,
     out_till: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    review: Option<Review<'a>>,
+}
+
+/// The review after a build: its model and effort
+#[derive(Serialize)]
+struct Review<'a> {
+    model: &'a str,
+    effort: &'a str,
 }
 
 /// Where a run goes and on which model, for the dev board's runner row (<answer>.source, JSON): Antigravity with its model
 /// and effort, or Claude with the lane's (empty for "default": the board reads what live saw), and when Antigravity is out
-/// till when a Claude run follows a refusal (seconds since 1970, 0 for none)
-pub fn source_of(on_agy: bool, s: &Settings, pool: Pool, out_till: i64) -> String {
+/// till when a Claude run follows a refusal (seconds since 1970, 0 for none); `review`: the settings of the review after this build
+/// (an M, L or XL build), none for a session with no review after it
+pub fn source_of(on_agy: bool, s: &Settings, pool: Pool, out_till: i64, review: Option<&Settings>) -> String {
+    let review = review.map(|r| Review { model: &r.model, effort: &r.effort });
     let name = agy_name(s, pool);
     let source = if on_agy {
-        Source { source: "antigravity", model: &name, effort: agy_effort(s), out_till: 0 }
+        Source { source: "antigravity", model: &name, effort: agy_effort(s), out_till: 0, review }
     } else {
-        Source { source: "claude", model: &s.model, effort: &s.effort, out_till }
+        Source { source: "claude", model: &s.model, effort: &s.effort, out_till, review }
     };
     serde_json::to_string(&source).unwrap_or_default()
 }
@@ -318,9 +330,19 @@ fn low_pool(w: &mut dyn World, pool: Pool) -> bool {
 /// What Claude Code's `fable` alias must mean (it needs Claude Code 2.1.321 or later; before that it is 5.1)
 pub const FABLE_ID: &str = "claude-fable-5-2";
 
-/// The effort a size had on Opus before its plan went to Fable: XL max, L xhigh, any other xhigh
-fn before_fable(size: &str) -> &'static str {
-    if size == "XL" { "max" } else { "xhigh" }
+/// The effort a session had on Opus before its model went to Fable: a review high, a plan of an XL item max, any other xhigh
+fn before_fable(label: &str, size: &str) -> &'static str {
+    match (label, size) {
+        ("review", _) => "high",
+        (_, "XL") => "max",
+        _ => "xhigh",
+    }
+}
+
+/// Whether an item of that size gets a review after its build: an M, L or XL item (an S item's tests, written first, are its
+/// check; the maintainer, 2026-10-13: "yes I want fast development")
+pub fn reviewed(size: &str) -> bool {
+    matches!(size, "M" | "L" | "XL")
 }
 
 /// "default" for a setting that is not said
@@ -338,6 +360,7 @@ pub fn session(w: &mut dyn World, task: &str, label: &str, mut opts: Opts) -> En
     };
     let ran_of = |model: &str, effort: &str| format!("{} · {} · workflows {}", or_default(model), or_default(effort), if s.flows.is_empty() { "off" } else { s.flows.as_str() });
     let ran = ran_of(&s.model, &s.effort);
+    let review = (label == "build" && reviewed(&opts.size)).then(|| w.settings("review", &opts.size)); // what the review after this build runs on, for the board's row
     let listed = w.agy_catalog(); // Antigravity's models and efforts
     let mut cs = if not_claudes(&s.model, &listed) { Settings { model: String::new(), ..s.clone() } } else { s.clone() }; // the subscription has no Gemini and no GPT-OSS: its own default model
     let how = format!("{stage} · {ran}"); // the .how file; queue.log's line has the stage when label is not it
@@ -388,7 +411,7 @@ pub fn session(w: &mut dyn World, task: &str, label: &str, mut opts: Opts) -> En
         answer = w.answer_file(label);
         w.write(&format!("{answer}.how"), &format!("{how}\n{}\n{pauses}\n{costs}", if lane.is_empty() { "runner" } else { lane.as_str() })); // the dev board's Watch names it; a runner's own Pause finds its sessions by the third line
         w.started(&answer);
-        w.write(&format!("{answer}.source"), &source_of(on_agy, if on_agy { &s } else { &cs }, pool, out_till)); // where it runs, for the board's row
+        w.write(&format!("{answer}.source"), &source_of(on_agy, if on_agy { &s } else { &cs }, pool, out_till, review.as_ref())); // where it runs, for the board's row
         if on_agy {
             let told = if sid.is_empty() { format!("{prompt}\n\n{}", w.agy_note()) } else { prompt.clone() };
             w.claude(&answer, label, &agy_args(&told, &sid, &s, pool, &listed), "agy");
@@ -422,7 +445,7 @@ pub fn session(w: &mut dyn World, task: &str, label: &str, mut opts: Opts) -> En
         }
         if !on_agy && is_fable(&cs.model) && fable_limited(&text, &err) {
             // Fable's own limit: the session starts again at once on Opus at the effort the size had before (no wait, no holding)
-            cs = Settings { model: "opus".into(), effort: before_fable(&opts.size).into(), flows: cs.flows.clone() };
+            cs = Settings { model: "opus".into(), effort: before_fable(label, &opts.size).into(), flows: cs.flows.clone() };
             w.say(&format!("  {label} session: Fable's limit ({FABLE_ID}) is reached: it starts again at once on Opus at {}", cs.effort));
             (prompt, sid, sid_agy) = (base.clone(), String::new(), false);
             continue;

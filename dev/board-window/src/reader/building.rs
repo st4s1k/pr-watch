@@ -38,7 +38,7 @@ pub struct Building {
 /// last "start:" line in `lines`; none when no such session runs, or the runner has started nothing
 pub fn of(lane: &str, sessions: &[RunnerSession], lines: &[String], table: &[Proc], now: Timestamp) -> Option<Building> {
     let start = lines.iter().rev().find(|l| l.contains(" start: "))?;
-    let s = sessions.iter().find(|s| s.lane == lane && matches!(s.label.as_str(), "build" | "plan"))?;
+    let s = sessions.iter().find(|s| s.lane == lane && matches!(s.label.as_str(), "build" | "plan" | "review"))?; // the review after a build is the item still being built
     let seconds = table.iter().find(|p| p.pid == s.pid).map_or(s.minutes * 60, |p| p.secs);
     let ran = stamp_at(start).map_or(0, |at| u64::try_from(now.as_second() - at.as_second()).unwrap_or(0) / 60);
     let stage = if s.label == "plan" { Session::Plan } else { Session::Build };

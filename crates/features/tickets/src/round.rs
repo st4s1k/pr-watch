@@ -4,6 +4,7 @@
 //! session hears nothing until the last question has an answer. Then the whole round goes as one message. The last
 //! answer is never kept before the session got the message: a refused send leaves that question open.
 
+use crate::Error;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -31,19 +32,19 @@ fn line(text: &str) -> String {
 }
 
 /// (the round as one line, its questions) for the questions `prw ask` was given.
-pub fn lines(asked: &[One]) -> Result<(String, Vec<Value>), String> {
+pub fn lines(asked: &[One]) -> Result<(String, Vec<Value>), Error> {
     let mut kept = Vec::new();
     for one in asked {
         let question = line(&one.question);
         if question.is_empty() || question.chars().count() > LONGEST_QUESTION {
-            return Err(format!(
+            return Err(Error::Refused(format!(
                 "a question is one line of 1 to {LONGEST_QUESTION} characters"
-            ));
+            )));
         }
         kept.push(json!({"question": question, "recommended": line(&one.recommended), "why": line(&one.why)}));
     }
     let text = match kept.as_slice() {
-        [] => return Err("a round has at least one question".into()),
+        [] => return Err(Error::Refused("a round has at least one question".into())),
         [only] => only["question"].as_str().unwrap_or("").to_string(),
         _ => kept
             .iter()
@@ -60,10 +61,10 @@ pub fn keep_round(
     conn: &mut Connection,
     key: &str,
     (text, questions): (&str, &[Value]),
-) -> Result<(), String> {
+) -> Result<(), Error> {
     let marks = vec![Value::Null; questions.len()];
     let kept = json!({"question": text, "questions": questions, "marks": marks});
-    keep::note_put(conn, ROUND, key, &kept.to_string()).map_err(|failure| failure.line)
+    keep::note_put(conn, ROUND, key, &kept.to_string()).map_err(Error::from)
 }
 
 /// The questions of the round the ticket asks now and the marks so far, one per question; none when it asks a plain
@@ -106,20 +107,22 @@ pub fn shown(conn: &Connection, key: &str) -> Option<Value> {
 
 /// The marks after `asked` on a copy of `kept`. asked: {n, accept: true} (its recommended answer; one you wrote is left
 /// as it is: Accept all never overwrites one), {n, text} (your own words) or {n, clear: true}.
-fn marked(questions: &[Value], kept: &[Value], asked: &[Value]) -> Result<Vec<Value>, String> {
+fn marked(questions: &[Value], kept: &[Value], asked: &[Value]) -> Result<Vec<Value>, Error> {
     let mut marks = kept.to_vec();
     for one in asked {
         let n = one["n"]
             .as_u64()
             .map(|n| n as usize)
             .filter(|n| *n < questions.len())
-            .ok_or("There is no such question")?;
+            .ok_or_else(|| Error::Refused("There is no such question".into()))?;
         if one["clear"] == true {
             marks[n] = Value::Null;
         } else if one["accept"] == true {
             let recommended = questions[n]["recommended"].as_str().unwrap_or("");
             if recommended.is_empty() {
-                return Err("It has no recommended answer to accept".into());
+                return Err(Error::Refused(
+                    "It has no recommended answer to accept".into(),
+                ));
             }
             if marks[n].is_null() || marks[n]["accepted"] == true {
                 marks[n] = json!({"text": recommended, "accepted": true});
@@ -127,7 +130,7 @@ fn marked(questions: &[Value], kept: &[Value], asked: &[Value]) -> Result<Vec<Va
         } else {
             let text = one["text"].as_str().unwrap_or("").trim();
             if text.is_empty() || text.chars().count() > LONGEST {
-                return Err(format!("An answer is 1 to {LONGEST} characters"));
+                return Err(Error::AnswerLength);
             }
             marks[n] = json!({"text": text, "accepted": false});
         }
@@ -166,13 +169,14 @@ pub fn press(
     conn: &mut Connection,
     (key, asked): (&str, &[Value]),
     now: i64,
-) -> Result<String, String> {
-    let (questions, kept) = open(conn, key).ok_or("It asks you nothing now")?;
+) -> Result<String, Error> {
+    let (questions, kept) =
+        open(conn, key).ok_or_else(|| Error::Refused("It asks you nothing now".into()))?;
     let marks = marked(&questions, &kept, asked)?;
     if marks.iter().any(Value::is_null) {
         let text = words::asked(conn, key).unwrap_or_default();
         let saved = json!({"question": text, "questions": questions, "marks": marks});
-        keep::note_put(conn, ROUND, key, &saved.to_string()).map_err(|failure| failure.line)?;
+        keep::note_put(conn, ROUND, key, &saved.to_string())?;
         return Ok(String::new());
     }
     let told = format!(

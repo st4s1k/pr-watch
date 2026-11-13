@@ -152,7 +152,7 @@
     "files_without_type": 6,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
-    "string_errors": 10,
+    "string_errors": 0,
     "tuple_args": 3
   },
   "pages": {
@@ -282,7 +282,7 @@
     "files_without_type": 2,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
-    "string_errors": 2,
+    "string_errors": 0,
     "tuple_args": 0
   },
   "tickets": {
@@ -292,7 +292,7 @@
     "files_without_type": 47,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
-    "string_errors": 88,
+    "string_errors": 0,
     "tuple_args": 40
   },
   "updates": {

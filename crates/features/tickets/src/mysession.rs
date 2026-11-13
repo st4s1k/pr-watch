@@ -4,6 +4,7 @@
 //! and permissions, no guard. You drive it; PR Watch only opens it and keeps off the ticket with a claim (made before
 //! it opens, and let go again when it does not open). While that session runs the row's menu has Open terminal.
 
+use crate::Error;
 use prw_core::config::Settings;
 use prw_core::log;
 use prw_core::session::Kind;
@@ -64,20 +65,22 @@ pub fn start(
     conn: &mut Connection,
     key: &str,
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     let skill = mine::usable(state_dir)?;
     let data = read::kept(conn);
     let rows = read::all(&data);
     let row = rows
         .iter()
         .find(|row| row["key"] == key)
-        .ok_or_else(|| format!("{key} is not among your tickets: the check reads Jira"))?;
+        .ok_or_else(|| Error::NotAmongYours(key.to_string()))?;
     let story = row["parent"]["key"].as_str();
     if yours_runs(conn, key) {
-        return Err("Your session on it runs already: Open terminal is in its row's menu".into());
+        return Err(Error::Refused(
+            "Your session on it runs already: Open terminal is in its row's menu".into(),
+        ));
     }
     if let Some(why) = refusal(conn, key, story) {
-        return Err(why);
+        return Err(Error::Refused(why));
     }
     let kept_repo = Work::of(conn, story.unwrap_or(key)).map(|one| one.repo);
     let settings = Settings::of(state_dir);
@@ -85,9 +88,11 @@ pub fn start(
         .filter(|repo| settings.repo(repo).is_some())
         .unwrap_or_else(|| Work::pick_repo(state_dir, conn, row));
     let repo = settings.repo(&named).ok_or_else(|| {
-        format!("{key}: PR Watch cannot tell which repo it belongs to: Start asks, or name it in the ticket")
+        Error::Refused(format!(
+            "{key}: PR Watch cannot tell which repo it belongs to: Start asks, or name it in the ticket"
+        ))
     })?;
-    let folder = repo.your_folder_or_why()?;
+    let folder = repo.your_folder_or_why().map_err(Error::Refused)?;
     let made = claims::held(conn, key).is_none();
     claims::claim(state_dir, reg, conn, (key, BY), now)?;
     let prompt = format!("Use the {skill} skill: let's work on {key}");
@@ -103,7 +108,7 @@ pub fn start(
             if made {
                 let _ = claims::unclaim(state_dir, reg, conn, key, now);
             }
-            Err(format!("Your session did not open: {why}"))
+            Err(Error::Refused(format!("Your session did not open: {why}")))
         }
     }
 }

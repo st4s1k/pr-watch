@@ -1,5 +1,6 @@
 //! The reader's facts from the machine: git by its program (through core's `Git`), GitHub by its (core's `Github`),
 //! the files by `std::fs`. GitHub's answers are kept 30 seconds in the temp folder, shared by every session.
+use crate::Error;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -69,9 +70,9 @@ fn cached_in(
 }
 
 impl Real {
-    pub fn open() -> Result<Real, String> {
+    pub fn open() -> Result<Real, Error> {
         Ok(Real {
-            git: Git::find()?,
+            git: Git::find().map_err(Error::Git)?,
             github: Github::find().ok(),
             fresh: false,
         })

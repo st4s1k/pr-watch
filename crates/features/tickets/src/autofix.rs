@@ -4,6 +4,7 @@
 //! flipped on a PR is never set again by a check. The card's switch sets both on the ticket's open PRs now and for the
 //! ones that come; a flip of the top switch does so for the tickets that follow it.
 
+use crate::Error;
 use prw_core::config::Settings;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
@@ -43,7 +44,7 @@ pub fn start_choice(
     state_dir: &StateDir,
     key: &str,
     picked: Option<bool>,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     match picked {
         Some(picked) if picked != top(state_dir) => flip(conn, key, picked).map(|_| ()),
         _ => Ok(()),
@@ -51,12 +52,13 @@ pub fn start_choice(
 }
 
 /// The card's Fully automatic switch (or Start's dialog) on `key`: kept for its PRs to come, and set on its open PRs.
-pub fn flip(conn: &mut Connection, key: &str, on: bool) -> Result<String, String> {
+pub fn flip(conn: &mut Connection, key: &str, on: bool) -> Result<String, Error> {
     if Work::of(conn, key).is_none() {
-        return Err(format!("no session of PR Watch's is on {key}"));
+        return Err(Error::Refused(format!(
+            "no session of PR Watch's is on {key}"
+        )));
     }
-    keep::note_put(conn, NOTE, key, if on { "on" } else { "off" })
-        .map_err(|failure| failure.line)?;
+    keep::note_put(conn, NOTE, key, if on { "on" } else { "off" })?;
     let open: Vec<String> = prs::by_ticket(conn)
         .get(key)
         .into_iter()
@@ -66,7 +68,7 @@ pub fn flip(conn: &mut Connection, key: &str, on: bool) -> Result<String, String
         .collect();
     for pr in &open {
         for name in NAMES {
-            keep::put_switch(conn, pr, name, on).map_err(|failure| failure.line)?;
+            keep::put_switch(conn, pr, name, on)?;
         }
     }
     Ok(format!(

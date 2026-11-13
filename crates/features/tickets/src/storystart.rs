@@ -2,6 +2,7 @@
 //! sprint as it is"): it starts the first open subtask by the usual Start checks and lines the later ones up to wait;
 //! the chain then goes on by itself, one subtask at a time. Stop on the story ends the chain. The subtask rows show
 //! their place in the order, and the story row its Start and Stop.
+use crate::Error;
 use std::collections::HashMap;
 
 use prw_core::statedir::StateDir;
@@ -51,7 +52,7 @@ pub fn start(
     version: &Value,
     full: Option<bool>,
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     let data = read::kept(conn);
     let rows = read::all(&data);
     if !rows.iter().any(|row| row["parent"]["key"] == key) {
@@ -63,7 +64,9 @@ pub fn start(
     let steps = Ticket::with_steps(conn, &rows);
     let open = open(&steps, &live(&rows, &needs, key));
     let Some(first) = open.first() else {
-        return Err(format!("{key}: no subtask of yours is open"));
+        return Err(Error::Refused(format!(
+            "{key}: no subtask of yours is open"
+        )));
     };
     let said =
         Ticket::of(conn, first).start_by(state_dir, reg, conn, &Value::Null, Who::You, now)?;
@@ -83,7 +86,7 @@ pub fn stop(
     key: &str,
     version: &Value,
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     let data = read::kept(conn);
     let rows = read::all(&data);
     let turns = order::turns(&rows, &order::needs(conn, &rows), key);
@@ -103,7 +106,7 @@ pub fn stop(
         stopped += 1;
     }
     if stopped == 0 {
-        return Err(format!("{key}: nothing of it runs"));
+        return Err(Error::Refused(format!("{key}: nothing of it runs")));
     }
     Ok(format!("{key}: stopped, {stopped} subtask(s)"))
 }
@@ -177,12 +180,8 @@ pub fn build_it(
     key: &str,
     version: &Value,
     now: i64,
-) -> Result<String, String> {
-    let (ok, line) =
-        Ticket::of(conn, key).press((conn, reg), event::StepEvent::BuildIt, version, now);
-    if !ok {
-        return Err(line);
-    }
+) -> Result<String, Error> {
+    Ticket::of(conn, key).press((conn, reg), event::StepEvent::BuildIt, version, now)?;
     if let (Some(base), Some(here)) = (firstpr::base_named(state_dir, key), Work::of(conn, key)) {
         here.on_base(&base, key);
     }

@@ -1,9 +1,10 @@
 //! Where a ticket works: the repo picked for it and the checkout made, kept under its key. The plan session starts
 //! there (`ticket.rs` holds the clicks that start, stop and resume it), and Build it puts the folder on the plan's base.
+use crate::Error;
 use prw_core::config::Settings;
 use std::path::Path;
 
-use prw_core::git::{said, Git};
+use prw_core::git::Git;
 use prw_core::jira::adf;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
@@ -35,27 +36,28 @@ impl Work {
         })
     }
 
-    pub fn keep(&self, conn: &mut Connection, key: &str) -> Result<(), String> {
+    pub fn keep(&self, conn: &mut Connection, key: &str) -> Result<(), Error> {
         keep::note_put(
             conn,
             NOTE,
             key,
             &json!({"repo": self.repo, "folder": self.folder}).to_string(),
         )
-        .map_err(|failure| failure.line)
+        .map_err(Error::from)
     }
 
     /// The folder of `repo` for `key`, made: none (and no repo) when none is named.
-    pub fn checkout(state_dir: &StateDir, repo: &str, key: &str) -> Result<Option<String>, String> {
+    pub fn checkout(state_dir: &StateDir, repo: &str, key: &str) -> Result<Option<String>, Error> {
         if repo.is_empty() {
             return Ok(None);
         }
         let watched = Settings::of(state_dir)
             .repo(repo)
-            .ok_or_else(|| format!("{repo} is not one of your repos"))?;
-        let git = Git::find()?;
+            .ok_or_else(|| Error::NotYourRepo(repo.to_string()))?;
+        let git = Git::find().map_err(Error::Git)?;
         checkouts::for_ticket(&git, state_dir, &watched, key)
             .map(|folder| Some(folder.display().to_string()))
+            .map_err(Error::Git)
     }
 
     /// The repos of the parent's merged PRs that changed code (a docs-only PR says nothing of where the work is).
@@ -90,7 +92,7 @@ impl Work {
     }
 
     /// The repo and checkout `row`'s plan works in: the repo picked, its folder made.
-    pub fn prepare(state_dir: &StateDir, conn: &Connection, row: &Value) -> Result<Work, String> {
+    pub fn prepare(state_dir: &StateDir, conn: &Connection, row: &Value) -> Result<Work, Error> {
         let key = row["key"].as_str().unwrap_or("");
         let picked = Work::pick_repo(state_dir, conn, row);
         let folder = Work::checkout(state_dir, &picked, key)?;
@@ -143,11 +145,13 @@ impl Work {
         state_dir: &StateDir,
         row: &Value,
         at_plan: bool,
-    ) -> Result<String, String> {
+    ) -> Result<String, Error> {
         let key = row["key"].as_str().unwrap_or("");
         let folder = state_dir.ticket_work(key);
-        std::fs::create_dir_all(&folder)
-            .map_err(|why| format!("{} cannot be made: {why}", folder.display()))?;
+        std::fs::create_dir_all(&folder).map_err(|why| Error::NotMade {
+            folder: folder.to_path_buf(),
+            why,
+        })?;
         let rules = startfiles::write(state_dir, &self.repo, &folder)?;
         let input = self.brief(row, state_dir, (at_plan, &rules));
         let job = Job {
@@ -173,8 +177,8 @@ impl Work {
         }
         let folder = Path::new(&self.folder);
         let target = format!("origin/{base}");
-        let moved = Git::find().and_then(|git| {
-            let run = |args: &[&str]| git.run(folder, args).map_err(said);
+        let moved = Git::find().map_err(Error::Git).and_then(|git| {
+            let run = |args: &[&str]| git.run(folder, args).map_err(Error::from);
             run(&["fetch", "--quiet", "origin"])?;
             run(&["rev-parse", "--verify", "--quiet", &target])?;
             if !run(&["status", "--porcelain", "--untracked-files=no"])?.is_empty() {
@@ -190,7 +194,7 @@ impl Work {
     }
 }
 
-fn started(started: launch::Started, key: &str) -> Result<String, String> {
+fn started(started: launch::Started, key: &str) -> Result<String, Error> {
     match started {
         launch::Started::Started(id) => Ok(format!("{key}: started, session {id}")),
         launch::Started::Has(id) => Ok(format!("{key}: session {id} already runs")),

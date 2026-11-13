@@ -13,7 +13,7 @@ use prw_errors::Report;
 use prw_sessions::record;
 use serde_json::{json, Value};
 
-use crate::{draft, plan};
+use crate::{draft, plan, Error};
 
 const NOT_THERE: &str = "That draft is not there any more.";
 
@@ -75,7 +75,7 @@ fn links(jira: &Jira, key: &str, given: &[Value]) -> Vec<String> {
     if given.is_empty() {
         return Vec::new();
     }
-    let said = |one: &Value, why: &str| {
+    let said = |one: &Value, why: &dyn std::fmt::Display| {
         format!(
             "{} {} ({why})",
             one["kind"].as_str().unwrap_or(""),
@@ -96,7 +96,7 @@ fn links(jira: &Jira, key: &str, given: &[Value]) -> Vec<String> {
                 "/rest/api/3/issueLink",
                 &json!({"type": {"name": name}, "inwardIssue": inward_issue, "outwardIssue": outward_issue}),
             )
-            .map_err(plan::failed)
+            .map_err(Error::from)
         });
         if let Err(why) = sent {
             undone.push(said(one, &why));
@@ -114,7 +114,7 @@ fn take(conn: &mut Connection, chat: &str) -> Result<Value, (u16, Value)> {
         }
         free
     })
-    .map_err(|why| answer(500, &why, json!({})))?;
+    .map_err(|why| answer(500, &why.to_string(), json!({})))?;
     if taken {
         Ok(found)
     } else {
@@ -269,7 +269,7 @@ pub fn create(
 /// The one create: the project's screen, the sibling, the draft's own values, then one POST. The key it made, and whether
 /// the ticket is assigned to you.
 fn send(state_dir: &StateDir, jira: &Jira, found: &Value) -> Result<(String, bool), (u16, Value)> {
-    let said = |why: String| answer(409, &why, json!({}));
+    let said = |why: Error| answer(409, &why.to_string(), json!({}));
     let given = &found["fields"];
     let project = given["project"].as_str().unwrap_or("");
     let (type_id, meta) =

@@ -2,6 +2,7 @@
 //! it, and your answer (a text and the link to where it was decided) goes to the session, is kept with the question and
 //! becomes a decision of the story, as an agreement you add yourself with its link does. The newest decision wins.
 
+use crate::Error;
 use prw_core::clock;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -76,15 +77,15 @@ pub fn questions(conn: &Connection, keys: &[&str], site: &str) -> Vec<Value> {
     found
 }
 
-fn checked(text: &str, link: &str) -> Result<(String, String), String> {
+fn checked(text: &str, link: &str) -> Result<(String, String), Error> {
     let (text, link) = (text.trim(), link.trim());
     if text.is_empty() || text.chars().count() > LONGEST {
-        return Err(format!("An answer is 1 to {LONGEST} characters"));
+        return Err(Error::AnswerLength);
     }
     let linked = (link.starts_with("http://") || link.starts_with("https://"))
         && !link.contains(char::is_whitespace);
     if !linked {
-        return Err(NO_LINK.into());
+        return Err(Error::Refused(NO_LINK.into()));
     }
     Ok((text.into(), link.into()))
 }
@@ -95,7 +96,7 @@ pub fn decision(
     key: &str,
     (text, link): (&str, &str),
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     let (text, link) = checked(text, link)?;
     let said = Decision {
         text: &text,
@@ -103,7 +104,9 @@ pub fn decision(
         question: None,
         settles: None,
     };
-    Story::of(conn, key).decide(conn, &said, now)?;
+    Story::of(conn, key)
+        .decide(conn, &said, now)
+        .map_err(Error::CoreSaid)?;
     Ok(format!("{key}: decision kept"))
 }
 
@@ -114,13 +117,16 @@ pub fn answer(
     (key, id): (&str, &str),
     (text, link): (&str, &str),
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     let (text, link) = checked(text, link)?;
     let mut all = words::questions(conn, key);
     let one = all
         .iter_mut()
         .find(|one| one["id"] == id)
-        .ok_or_else(|| format!("{key} has no question {id}"))?;
+        .ok_or_else(|| Error::NoQuestion {
+            key: key.to_string(),
+            id: id.to_string(),
+        })?;
     let title = one["parts"]["title"].as_str().unwrap_or(id).to_string();
     let said = crate::longanswer::carried(state_dir, key, &format!("answer-{id}.md"), &text)?;
     let told = format!(
@@ -133,7 +139,9 @@ pub fn answer(
     one["answer"] = json!({"text": text, "link": link, "at": clock::stamp(now)});
     let sent = Ticket::of(conn, key)
         .tell(state_dir, conn, &told)
-        .map_err(|why| format!("No session of PR Watch's took your answer: {why}"))?;
+        .map_err(|why| {
+            Error::Refused(format!("No session of PR Watch's took your answer: {why}"))
+        })?;
     words::keep_questions(conn, key, &all)?;
     let from = format!("{key}/{id}");
     let said = Decision {
@@ -142,6 +150,8 @@ pub fn answer(
         question: Some(&from),
         settles: settles.as_deref(),
     };
-    Story::of(conn, key).decide(conn, &said, now)?;
+    Story::of(conn, key)
+        .decide(conn, &said, now)
+        .map_err(Error::CoreSaid)?;
     Ok(format!("Sent to {sent}"))
 }

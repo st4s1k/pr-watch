@@ -1,6 +1,7 @@
 //! A ticket's work moved to another watched repo: a checkout there, the work kept, the session's conversation going on in
 //! the new folder. Asked by your yes to "Move to <repo>?" or by the session itself (`prw repo`).
 
+use crate::Error;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_sessions::{end, launch, record};
@@ -16,18 +17,17 @@ pub enum Restart {
 }
 
 #[allow(clippy::disallowed_methods)] // stray: no owner item yet
-fn restart(state_dir: &StateDir, id: &str, text: &str, how: &Restart) -> Result<(), String> {
+fn restart(state_dir: &StateDir, id: &str, text: &str, how: &Restart) -> Result<(), Error> {
     match how {
         Restart::Now => {
-            let mut conn = prw_core::store::open(&state_dir.db())?;
-            let session =
-                record::get(&conn, id)?.ok_or_else(|| format!("no session {id} is kept"))?;
+            let mut conn = prw_core::store::open(&state_dir.db()).map_err(Error::CoreSaid)?;
+            let session = record::get(&conn, id)?
+                .ok_or_else(|| Error::Refused(format!("no session {id} is kept")))?;
             end::close(&mut conn, state_dir, &session)?;
-            launch::resume_with(state_dir, id, text).map_err(String::from)
+            launch::resume_with(state_dir, id, text).map_err(Error::from)
         }
         Restart::Detached => {
-            let mut command =
-                std::process::Command::new(std::env::current_exe().map_err(|why| why.to_string())?);
+            let mut command = std::process::Command::new(std::env::current_exe()?);
             command
                 .args(["sessions", "restart", id, text])
                 .stdin(std::process::Stdio::null())
@@ -38,7 +38,7 @@ fn restart(state_dir: &StateDir, id: &str, text: &str, how: &Restart) -> Result<
             command
                 .spawn()
                 .map(|_| ())
-                .map_err(|why| format!("the move cannot start: {why}"))
+                .map_err(|why| Error::Refused(format!("the move cannot start: {why}")))
         }
     }
 }
@@ -51,11 +51,11 @@ pub fn move_repo(
     key: &str,
     name: &str,
     how: &Restart,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     crate::words::move_check(state_dir, conn, key, name)?;
     let session = Ticket::of(conn, key)
         .last_session(conn)
-        .ok_or_else(|| format!("no session of PR Watch works on {key}"))?;
+        .ok_or_else(|| Error::NoSessionWorks(key.to_string()))?;
     let folder = Work::checkout(state_dir, name, key)?.unwrap_or_default();
     Work {
         repo: name.into(),

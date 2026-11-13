@@ -234,22 +234,35 @@ pub fn settle(w: &mut dyn WatchWorld, ids: &[String]) -> String {
     if told.is_empty() { "nothing to settle".to_string() } else { told.join(", ") }
 }
 
+/// The queued item a decided record belongs to: its title, none when it has no item
+fn item_title(e: &Entry) -> Option<String> {
+    let title = e.get("outcome")?.get("title")?.as_str()?;
+    (!title.is_empty()).then(|| cut(&words(title), 60))
+}
+
 /// The dev chat's lines for those records the triage decided, each once (marked told, saved)
 pub fn lines(w: &mut dyn WatchWorld, ids: &[String]) -> Vec<String> {
     let (mut kept, now) = (w.store(), w.now());
-    let mut out = vec![];
+    let mut told: Vec<(Option<String>, Vec<String>)> = vec![]; // per queued item (None: no item), its records' lines
     for i in ids {
         let Some(e) = newest(&kept, i).map(|place| &mut kept[place]) else { continue };
         if !truthy(e.get("outcome")) || truthy(e.get("toldDev")) {
             continue;
         }
-        out.push(dev_line(e));
+        let (title, line) = (item_title(e), dev_line(e));
+        match told.iter_mut().find(|(t, _)| title.is_some() && *t == title) {
+            Some((_, lines)) => lines.push(line),
+            None => told.push((title, vec![line])),
+        }
         e.insert("toldDev".into(), json!(super::store::at(&now)));
     }
-    if !out.is_empty() {
+    if !told.is_empty() {
         w.save_store(&kept);
     }
-    out
+    told.into_iter().map(|(title, mut lines)| match title.filter(|_| lines.len() > 1) {
+        Some(t) => format!("{} records fold into the queued item \"{t}\".", lines.len()), // one message per item
+        None => lines.remove(0),
+    }).collect()
 }
 
 /// One call, as its command line says it

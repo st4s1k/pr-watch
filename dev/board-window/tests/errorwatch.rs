@@ -531,3 +531,27 @@ fn the_real_world_queues_one_that_came_back_in_this_process() {
     assert_eq!((&outcome["kind"], &outcome["title"], &outcome["fixedIn"]), (&json!("back"), &json!(AGAIN), &json!("v1.156.0")));
     assert!(!made.q.tools.join("state/.errors-told.json.lock.d").exists());
 }
+
+#[test]
+fn lines_fold_records_of_one_queued_item_into_one_message() {
+    let mut k = Made::new();
+    k.taken(&["a", "b", "c", "d"]);
+    for i in ["a", "b", "c", "d"] {
+        k.cli(&["--outcome", i, "already", "Item one."]);
+    }
+    assert_eq!(k.cli(&["--lines", "a", "b", "c", "d"]), "4 records fold into the queued item \"Item one.\".");
+}
+
+#[test]
+fn lines_give_each_queued_item_its_own_count_and_a_record_with_no_item_its_own_line() {
+    let mut k = Made::new();
+    k.taken(&["a", "b", "c", "d", "e"]);
+    for (i, kind, text) in [("a", "already", "One."), ("b", "already", "Two."), ("c", "already", "One."), ("d", "already", "Two."), ("e", "network", "drop")] {
+        k.cli(&["--outcome", i, kind, text]);
+    }
+    let out = k.cli(&["--lines", "a", "b", "c", "d", "e"]);
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines[..2], ["2 records fold into the queued item \"One.\".", "2 records fold into the queued item \"Two.\"."]);
+    assert_eq!(lines.len(), 3);
+    assert!(lines[2].ends_with("Network drop, nothing queued."), "{out}");
+}

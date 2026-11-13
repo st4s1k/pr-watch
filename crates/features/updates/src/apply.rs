@@ -79,7 +79,7 @@ pub fn apply(state_dir: &StateDir, how: &str) -> Value {
         Some(&found),
     ) {
         Ok(info) => info,
-        Err(why) => return failed(why),
+        Err(why) => return failed(why.to_string()),
     };
     if let Some(error) = info["error"].as_str() {
         return failed(error);

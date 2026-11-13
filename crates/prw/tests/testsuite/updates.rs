@@ -1251,3 +1251,29 @@ mod release_cut {
         assert_eq!(place("/some/folder/repo.git"), None);
     }
 }
+
+mod updates_error_words {
+    #[test]
+    fn the_updates_errors_keep_their_words() {
+        use prw_updates::Error;
+        let said = |error: Error| error.to_string();
+        assert_eq!(said(Error::Here("it said".into())), "it said");
+        assert_eq!(said(Error::Git("it said".into())), "it said");
+        assert_eq!(
+            said(Error::NoUpstream),
+            "this copy does not say where its releases are"
+        );
+        assert_eq!(said(Error::NoGit), "git is not installed");
+        assert_eq!(
+            said(Error::NoGitCheckout),
+            "git is not installed: a checkout updates through it"
+        );
+        assert_eq!(said(Error::from(std::io::Error::other("gone"))), "gone");
+        let bad = serde_json::from_str::<serde_json::Value>("nonsense").unwrap_err();
+        let text = bad.to_string();
+        assert_eq!(
+            said(Error::NotJson(bad)),
+            format!("the release list is not JSON: {text}")
+        );
+    }
+}

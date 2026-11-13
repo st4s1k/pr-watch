@@ -10,10 +10,11 @@ use std::path::Path;
 
 use prw_core::git::Git;
 use prw_core::statedir::StateDir;
-use prw_core::{clock, here, notify};
+use prw_core::{clock, notify};
 use prw_errors::Report;
 
 use crate::time;
+use crate::Error;
 
 /// The kept folder of an update at `now`: `20261106-082512`.
 fn stamp(now: i64) -> String {
@@ -23,7 +24,7 @@ fn stamp(now: i64) -> String {
 }
 
 /// The tracked skill files with local changes (a rename: both names).
-fn changed(git: &Git, dir: &Path) -> Result<BTreeSet<String>, String> {
+fn changed(git: &Git, dir: &Path) -> Result<BTreeSet<String>, Error> {
     let listing = git
         .read(
             dir,
@@ -35,8 +36,7 @@ fn changed(git: &Git, dir: &Path) -> Result<BTreeSet<String>, String> {
                 "skills",
             ],
             &[],
-        )
-        .map_err(here::said)?
+        )?
         .1;
     Ok(listing
         .lines()
@@ -53,10 +53,8 @@ pub fn keep(
     git: &Git,
     dir: &Path,
     (old, new): (&str, &str),
-) -> Result<Vec<String>, String> {
-    let replaced = git
-        .run(dir, &["diff", "--name-only", old, new, "--", "skills"])
-        .map_err(here::said)?;
+) -> Result<Vec<String>, Error> {
+    let replaced = git.run(dir, &["diff", "--name-only", old, new, "--", "skills"])?;
     let replaced: BTreeSet<&str> = replaced.lines().collect();
     let edited: Vec<String> = changed(git, dir)?
         .into_iter()
@@ -80,13 +78,13 @@ pub fn keep(
             .and_then(|()| fs::copy(&source, &target).map(|_| ()));
         if let Err(why) = done {
             let _ = fs::remove_dir_all(&kept);
-            return Err(why.to_string());
+            return Err(Error::Copy(why));
         }
         copied += 1;
     }
     let mut args = vec!["checkout", "HEAD", "--"];
     args.extend(edited.iter().map(String::as_str));
-    git.run(dir, &args).map_err(here::said)?;
+    git.run(dir, &args)?;
     Ok(vec![told(state_dir, &edited, (copied, &kept))])
 }
 

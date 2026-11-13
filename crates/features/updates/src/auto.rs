@@ -12,6 +12,7 @@ use prw_errors::Report;
 use serde_json::{json, Value};
 
 use crate::time::{self, Window};
+use crate::Error;
 use crate::{apply, look, notes, quick, saved};
 
 /// The first bullet of the newest release's changelog section, without its Added/Changed/Fixed tag.
@@ -54,10 +55,16 @@ pub fn auto(state_dir: &StateDir) -> Value {
         return answer("none", "auto_update is off");
     }
     let info = match Here::find()
+        .map_err(Error::Here)
         .and_then(|here| look::local_state(state_dir, &here, here.git().ok().as_ref(), &cfg, None))
     {
         Ok(info) => info,
-        Err(why) => return answer("none", why.chars().take(200).collect::<String>()),
+        Err(why) => {
+            return answer(
+                "none",
+                why.to_string().chars().take(200).collect::<String>(),
+            )
+        }
     };
     if !info["error"].is_null() || info["behind"].as_u64().unwrap_or(0) == 0 {
         return answer("none", info["error"].as_str().unwrap_or("up to date"));

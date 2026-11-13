@@ -1,4 +1,4 @@
-// The saved state folders of /progress, tests/progress/<case>/: a tools folder's files (state/, queue/, sessions/, inbox/,
+// The saved state folders of /progress, tests/progress/<case>/: a tools folder's files (state/, queue/, sessions/,
 // usage/, home/ with Claude's records, work/), and beside them what stands in for the Mac: ps.txt, panes.txt, now.txt, plan.json
 // (what Anthropic answers about the plan, in this Mac's time with no zone; none: no login), releases.txt (tag, time and subjects of the repo's releases, tab
 // separated; the log names a commit by its release, {sha:v1.2.3}), pushes.txt (time, subject, file and text of a push to main after the releases: the tools' or a board's own), done.txt (lane, id, time and title of an item done, tab separated, and

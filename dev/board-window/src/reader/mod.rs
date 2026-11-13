@@ -19,7 +19,7 @@
 // cost and take (buildcosts.rs): part 6, the Tools lane's too (part 8).
 // done.rs reads every lane's Done from the queue branch's done and part commits (donegit.rs: its git calls), typed.
 // items.rs reads an item file, typed and checked as devboard/hooks/reader/item.ts checked it; parked.rs and later.rs make
-// every lane's Parked and Later rows from them; waiting.rs the Waiting card's inbox, groom, docs sweep and "Needs your
+// every lane's Parked and Later rows from them; waiting.rs "Needs your
 // answer"; when.rs says a time.
 // flight.rs makes the In flight of the Features, Bugs, Tests and Refactor lanes (hang.rs: when a stage is stuck; stages.rs, buildspan.rs
 // and parts.rs: its words), tools.rs the Tools lane's, queue and flight, from the record whoever builds writes (part 7 and 8).
@@ -207,7 +207,7 @@ pub fn overlay_at(kept: &mut Kept, tools: &Path, at: &Moment, read: &mut Value) 
     let lanes = made.lanes.iter().map(|(key, d)| ((*key).to_string(), json!(d))).collect();
     read.insert("done".into(), Value::Object(lanes));
     let (parked, later) = (parked::read(kept, tools), later::read(kept, tools));
-    let waiting = waiting::read(tools, &parked);
+    let waiting = waiting::read(&parked);
     let job_rows = jobrows::read(kept, tools, zoned, panes, &dog, &people.runner, &held);
     let shares = match table {
         Ok(alive) => shares::read(kept, tools, claude, alive, used.week_from(), zoned.time_zone()),

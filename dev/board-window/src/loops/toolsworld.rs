@@ -1,15 +1,13 @@
 // The tools loop's world (tools.rs), read and written for real (it was runner/ts/toolsworld.mjs): the landing's world
 // (toolsland/world.rs: git in the pr-watch repo, the item's worktree, the queue folder, tools-flight, the check, the push) and a
 // pass's (lane.rs: the usage gate, the lock on origin, the waits, and the lane's queue by the queue rule with its VIP marks). On
-// top of them: the groom, the old inbox, the plan files. The landing, the groom, the old inbox's add and the flight run in this
+// top of them: the groom, the plan files. The landing, the groom and the flight run in this
 // process.
 use super::lane::{self, HasPass, Pass};
 use super::plan::Ask;
 use super::starts;
 use super::tools::{Pick, ToolsWorld};
-use crate::cmds::{groom, queueadd};
-use crate::queue::text::title_of_text;
-use crate::queue::Queue;
+use crate::cmds::groom;
 use crate::session::End;
 use crate::ship::macwait::{self, Hold};
 use crate::ship::world::{as_runner, Real as Ship};
@@ -26,34 +24,6 @@ pub struct Real {
     pass: Pass,
 }
 
-/// The *.item files left in the old tools inbox (`dir`: inbox/tools/), by name: each with its title
-pub fn old_inbox(dir: &Path) -> Vec<(String, String)> {
-    let mut names: Vec<String> = fs::read_dir(dir).into_iter().flatten().filter_map(|entry| entry.ok()?.file_name().into_string().ok()).collect();
-    names.retain(|name| name.ends_with(".item"));
-    names.sort();
-    let titled = |name: String| {
-        let title = title_of_text(&fs::read_to_string(dir.join(&name)).unwrap_or_default());
-        (name, title)
-    };
-    names.into_iter().map(titled).collect()
-}
-
-/// One of them through queue-add (no fold question: a runner's add asks none), then to done/ there, as <name>.failed when it
-/// was refused. "" when queued, else the why: its last line of errors
-pub fn take_old(q: &Queue, dir: &Path, name: &str) -> String {
-    let stem = name.strip_suffix(".item").unwrap_or(name);
-    let added = queueadd::add_on(q, &[stem.to_string(), dir.join(name).display().to_string(), "--lane".to_string(), LANE.to_string()]);
-    let last = added.err.trim().lines().last().unwrap_or("").trim().to_string();
-    let why = match (added.code, last.is_empty()) {
-        (0, _) => String::new(),
-        (_, true) => "queue-add failed".to_string(),
-        (_, false) => last,
-    };
-    let _ = fs::create_dir_all(dir.join("done"));
-    let _ = fs::rename(dir.join(name), dir.join("done").join(if why.is_empty() { name.to_string() } else { format!("{name}.failed") }));
-    why
-}
-
 impl Real {
     /// The world of this tools folder; LANE says the runner (cmd.rs sets tools)
     pub fn at(tools: &Path) -> Real {
@@ -66,10 +36,6 @@ impl Real {
 
     fn tools(&self) -> &Path {
         &self.land.ship.q.tools
-    }
-
-    fn inbox(&self) -> std::path::PathBuf {
-        self.tools().join("inbox").join(LANE)
     }
 }
 
@@ -163,14 +129,6 @@ impl ToolsWorld for Real {
 
     fn new_items(&mut self) -> Vec<String> {
         as_runner(|| lane::new_items(self.ship()))
-    }
-
-    fn old_inbox(&mut self) -> Vec<(String, String)> {
-        old_inbox(&self.inbox())
-    }
-
-    fn take_old(&mut self, name: &str) -> String {
-        take_old(&self.ship().q, &self.inbox(), name)
     }
 
     fn branch_exists(&mut self, branch: &str) -> bool {

@@ -13,12 +13,12 @@ Running now
            failed: tests.test_changed.TestA.test_moves: expected 3, got 4
            failed: tests.test_card.TestB.test_draws: boom
            flaky: test_card_order passed on the second run
-           inbox at 09:15: inbox not applied: 2026-10-31-bad.item has no bold title
+           at 09:15: not queued: a title with no size tag
            watchdog: the bug runner has not moved for 40 min, restarted it (11:10)
   Tests    not running: new releases go untested (the watchdog starts it again)
   Tools    stopped by you
   Bugs     stopped by you
-           inbox at 09:15: not queued: a bug that is already queued
+           at 09:15: not queued: a bug that is already queued
   Fixes    stopped by you
   Refactor stopped by you
   Errors   1 came back this week, after v1.105.9: The empty card list is back after its fix shipped

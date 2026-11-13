@@ -1,5 +1,5 @@
 // An item's old text ("**title** *(S · kind)*", its lines, its words) and the pair it makes (the twin of item.ts's fromText, textOf and
-// titleOf): what `replace`, `fold` and `parkinbox` read. The pair is the item's fields and its .md; a line the fields cannot hold
+// titleOf): what `replace` and `fold` read. The pair is the item's fields and its .md; a line the fields cannot hold
 // stays in the .md with a note.
 use super::pair::rel_of;
 use crate::Error;
@@ -39,12 +39,6 @@ pub(crate) fn slug_of(title: &str) -> String {
     }
     let out: String = out.trim_start_matches('-').chars().take(40).collect();
     out.trim_end_matches('-').to_string()
-}
-
-/// The first bold words of an inbox file, anywhere in it, without their closing full stops
-pub(super) fn inbox_title(text: &str) -> String {
-    static BOLD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\*\*(.*?\S)\*\*").expect("a fixed pattern"));
-    BOLD.captures(text).map_or(String::new(), |c| c[1].trim_end_matches('.').to_string())
 }
 
 /// An item and its .md as the old .item text: its head lines, its words, then Done or Shipped and Parked last (item.ts's textOf)

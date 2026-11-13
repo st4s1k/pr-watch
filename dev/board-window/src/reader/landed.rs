@@ -12,7 +12,6 @@ use super::items::{self, dots_off};
 use super::Kept;
 use regex::Regex;
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::Path;
 
 /// A followed title: when it was taken (seconds, to the minute), the error records it came from, and whether it is still
@@ -90,15 +89,9 @@ pub fn landed(kept: &mut Kept, tools: &Path, titles: &BTreeMap<String, Open>) ->
     Ok(Landed { ended: found, bad })
 }
 
-/// The text of every item file there is: the inboxes' .item files, and each lane's queued and parked items (title and text)
+/// The text of every item file there is: each lane's queued and parked items (title and text)
 fn item_texts(kept: &mut Kept, tools: &Path) -> Result<String, Error> {
     let mut texts = vec![];
-    for inbox in [tools.join("inbox"), tools.join("inbox/bugs")] {
-        let Ok(entries) = fs::read_dir(&inbox) else { continue };
-        let mut names: Vec<_> = entries.filter_map(|e| e.ok()?.file_name().into_string().ok()).filter(|n| n.ends_with(".item")).collect();
-        names.sort();
-        texts.extend(names.iter().filter_map(|n| kept.read(&inbox.join(n))));
-    }
     let queue = tools.join("queue");
     for (dir, _) in items::lanes() {
         for sub in [dir.to_string(), format!("parked/{dir}")] {

@@ -1,5 +1,5 @@
 // The build loop's world (build.rs), read and written for real (it was runner/ts/buildworld.mjs): git in the clone and the
-// lane's build folder; the queue folder with the inbox's take, the groom and the park, all in this process; the ship beside
+// lane's build folder; the queue folder with the groom and the park, all in this process; the ship beside
 // the next build (shipbeside.rs); the replay onto a fixed item (ship/world.rs). A pass's own world and the lane's queue are
 // lane.rs, its sessions starts.rs; what this builder holds (its build, its ship) is builders.rs.
 use super::batch::failing_of;
@@ -11,7 +11,7 @@ use super::prompts::{name_of, tests_section};
 use super::shipbeside::{self, How};
 use super::starts;
 use super::tools::Pick;
-use crate::cmds::{files, groom, inboxtake, lanemark, queuedir, targetsweep};
+use crate::cmds::{files, groom, lanemark, queuedir, targetsweep};
 use crate::control::stopworld::keep_work;
 use crate::queue::git::Ran;
 use crate::queue::pair::{read_item, rel_of};
@@ -122,15 +122,8 @@ impl BuildWorld for Real {
         self.ship.main_head()
     }
 
-    /// The hand-dropped items go into the queue folder first, by the runner
+    /// The titles of the items added since the last look (queuedir sync first)
     fn new_items(&mut self) -> Vec<String> {
-        let took = as_runner(|| inboxtake::take_on(&self.ship.q, &[self.folder()]));
-        if !took.err.trim().is_empty() {
-            files::say(&self.ship.q.tools, took.err.trim_end());
-        }
-        if took.code != 0 {
-            self.ship.say("  inbox not applied: inbox-take failed (its error above in queue.log)");
-        }
         as_runner(|| lane::new_items(&self.ship))
     }
 

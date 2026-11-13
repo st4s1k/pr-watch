@@ -237,7 +237,7 @@ impl World {
     pub fn new(name: &str) -> World {
         let dir = std::env::temp_dir().join(format!("board-window-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
-        for sub in ["state", "queue", "sessions", "inbox"] {
+        for sub in ["state", "queue", "sessions"] {
             fs::create_dir_all(dir.join(sub)).unwrap();
         }
         let program = dir.join("board-window/target/release/prw-dev");
@@ -317,7 +317,7 @@ pub fn texts_and_dots(h: &Harness<'static, Board>) -> (Vec<Text>, Vec<(Pos2, f32
     out
 }
 
-/// A tools folder (`<dir>/dev`) in the target's tmp folder with real queue, items, state and inbox files; its parent is a
+/// A tools folder (`<dir>/dev`) in the target's tmp folder with real queue, items and state files; its parent is a
 /// git repo with no commit, so the read's git calls fail at once and never reach a real repo
 pub struct Tools(PathBuf);
 

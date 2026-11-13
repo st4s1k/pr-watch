@@ -100,12 +100,6 @@ fn record(w: &World) -> Value {
     serde_json::from_str(&fs::read_to_string(w.q.tools.join("state/docsweep.json")).unwrap()).unwrap()
 }
 
-fn inbox(w: &World) -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(w.q.tools.join("inbox")).map(|d| d.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect()).unwrap_or_default();
-    names.sort();
-    names
-}
-
 #[test]
 fn begin_starts_from_the_last_finished_sweep() {
     let w = sweeping("begin");
@@ -219,34 +213,18 @@ Change only what drifted; the page's other words stay.\nConfirmed: the maintaine
     assert!(text.contains(&format!("\n- {CARDS_PAGE}\n  - It still says Press Check;")), "{text}");
     assert!(text.contains("\"fold them\""), "{text}"); // a maintainer line stays
     assert_eq!(text.matches("Confirmed: the maintainer, 2026-10-13").count(), 1);
-
-    let older = sweeping("fold-inbox"); // an old-style one in the inbox folds too, its file gone
-    file(&older.q.tools, "inbox/02-docs-readme-md.item", "**README.md still says Check; it is Check now since v1.3.1.** *(S · docs)*\nThe docs sweep of 2026-10-19 found README.md no longer matches the app.\n\
-- It still says Check; it is Check now since v1.3.1.\nChange only what drifted; the page's other words stay.\nConfirmed: the maintainer, 2026-10-13: \"x\"\n".as_bytes());
-    sweep(&older, &["begin"]);
-    drift(&older, CARDS_PAGE, "Press Check", "Check now");
-    assert_eq!(sweep(&older, &["queue"]), format!("1 queued: {CARDS_PAGE}"));
-    assert!(inbox(&older).is_empty());
-    let text = only(&older, "app");
-    assert!(text.starts_with(&format!("**Docs sweep: README.md, {CARDS_PAGE}.**")), "{text}");
-    assert!(text.contains("\n- README.md\n  - It still says Check; it is Check now since v1.3.1.\n"), "{text}");
 }
 
 #[test]
 fn a_page_whose_sweep_item_waits_is_left() {
     let waits = format!("**{CARDS_PAGE} still says Press Check; it is Check now since v1.3.1.** *(S · docs)* x\n");
-    for place in ["queue", "parked", "inbox"] {
+    for place in ["queue", "parked"] {
         let w = sweeping(&format!("waits-{place}"));
-        if place == "inbox" {
-            file(&w.q.tools, "inbox/02-docs-cards.item", waits.as_bytes());
-        } else {
-            queued(&w, "docs-cards", &waits, place == "parked");
-        }
+        queued(&w, "docs-cards", &waits, place == "parked");
         sweep(&w, &["begin"]);
         drift(&w, CARDS_PAGE, "Press Check", "Check now");
         assert_eq!(sweep(&w, &["queue"]), format!("0 queued · 1 already queued: {CARDS_PAGE}"), "{place}");
         assert_eq!(ids(&w, "app"), if place == "queue" { vec!["docs-cards"] } else { vec![] }, "{place}");
-        assert_eq!(inbox(&w), if place == "inbox" { vec!["02-docs-cards.item"] } else { vec![] }, "{place}");
         assert_eq!(record(&w)["waiting"], json!([CARDS_PAGE]), "{place}");
     }
 }

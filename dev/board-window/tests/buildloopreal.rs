@@ -177,12 +177,6 @@ fn the_loops_own_queue_moves_are_the_runners() {
     let (w, mut real) = made("runner-moves", "refactor");
     put(&w.q, "queued", "refactor", "old-one", "Old one.", json!({}), true);
     assert!(real.new_items().is_empty()); // the first look only notes the files there are
-    let inbox = w.q.tools.join("inbox/refactor");
-    fs::create_dir_all(&inbox).unwrap();
-    fs::write(inbox.join("01-new.item"), "**A rust one.** *(S · bug)* Words of a rust one.\n").unwrap(); // dropped by hand
-    assert_eq!(real.new_items(), ["A rust one."]);
-    assert!(w.q.root.join("refactor/a-rust-one.json").exists() && !inbox.join("01-new.item").exists());
-    assert!(!log(&w.q).contains("inbox not applied"), "{}", log(&w.q));
 
     real.drop_item("Old one.", "passes on main abc1234: done, no session");
     assert!(!w.q.root.join("refactor/old-one.json").exists());

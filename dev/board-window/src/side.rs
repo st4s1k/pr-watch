@@ -1,5 +1,5 @@
-// The cards between Usage and the lanes: Waiting on the side, Sessions (its Log opens under it), Released, as the
-// terminal board's Waiting.tsx, Sessions.tsx, Log.tsx and Released.tsx.
+// The cards between Usage and the lanes: Sessions (its Log opens under it), Released, as the
+// terminal board's Sessions.tsx, Log.tsx and Released.tsx.
 use crate::cards::{chevron, section, Head};
 use crate::cells::ROW_HIGH;
 use crate::controls::{action, menu_action, Kind};
@@ -8,49 +8,19 @@ use crate::run::cmd;
 use crate::sessionrow::{session_row, End, SessionRow};
 use crate::sessionview::{self, Target};
 use crate::icons::Icon;
-use crate::parts::{cut, fact, fill, grid};
+use crate::parts::{cut, fact};
 use crate::lane::unread_lines;
-use crate::read::{log as log_of, released as released_of, sessions as sessions_of, waiting as waiting_of};
+use crate::read::{log as log_of, released as released_of, sessions as sessions_of};
 use crate::reader::releases::Made;
 use crate::reader::sessions::{runner_words, Own};
 use crate::links::{commit, named, release};
 use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
-use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT, TEXT2, TEXT3};
+use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{
     self, collapsing_header::CollapsingState, vec2, Align, Label, Layout, RichText, Sense, Ui, UiBuilder,
 };
 use jiff::{tz::TimeZone, Timestamp};
-
-pub fn waiting(ui: &mut Ui, b: &mut Board) {
-    let mine = waiting_of(&b.read);
-    // a row that could not be read shows "?" and its reason, in red
-    let row = |name, shown: Result<(String, String), String>| match shown {
-        Ok((n, words)) => (name, n, words, false),
-        Err(why) => (name, "?".to_string(), why, true),
-    };
-    let rows = [row("Inbox", mine.inbox.map(|n| (n.to_string(), (if n == 0 { "Empty" } else { "To apply" }).to_string())))];
-    section(
-        ui,
-        b,
-        false,
-        Head::new("WAITING", "Waiting on the side"),
-        |_, _| {},
-        |ui, _| {
-            grid(ui, "waiting", 3, |ui| {
-                for (name, n, words, red) in rows {
-                    ui.label(RichText::new(name).color(TEXT2));
-                    ui.label(RichText::new(n).font(semibold(BODY)).color(TEXT));
-                    ui.horizontal(|ui| {
-                        fill(ui);
-                        drop(cut(ui, &words, regular(BODY), if red { RED } else { TEXT3 }));
-                    });
-                    ui.end_row();
-                }
-            });
-        },
-    );
-}
 
 /// The air above each Sessions subheading (the maintainer, 2026-10-31: "a little bit of space above runners and your
 /// pr-watch sessions"), so it stands with the rows under it

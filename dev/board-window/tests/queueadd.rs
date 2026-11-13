@@ -1,10 +1,10 @@
-// queue-add, unpark and inbox-take in Rust (src/cmds/queueadd.rs, unpark.rs, inboxtake.rs; src/queue/add.rs, checks.rs, scrub.rs, inbox.rs):
+// queue-add and unpark in Rust (src/cmds/queueadd.rs, unpark.rs; src/queue/add.rs, checks.rs, scrub.rs):
 // made-up clones with a bare origin in temp folders, nothing of this Mac's read or written. They were runner/ts/tests/queueadd (but its three
-// fold-proposal tests), inboxtake and unpark. Dropped with their node: the flaky park, the comfort check, the archive sort.
+// fold-proposal tests) and unpark. Dropped with their node: the flaky park, the comfort check, the archive sort.
 #[path = "common/queueworld.rs"]
 mod queueworld;
 use prw_dev::cmds::queuepropose::{propose, ProposeWorld};
-use prw_dev::cmds::{inboxtake, queueadd, unpark};
+use prw_dev::cmds::{queueadd, unpark};
 use prw_dev::queue::checks::{place_line, with_record};
 use prw_dev::queue::scrub::{said, scrub, strings_pattern};
 use queueworld::*;
@@ -43,26 +43,6 @@ fn add(w: &World, name: &str, text: &str, flags: &[&str]) -> (i32, String, Strin
     (said.code, said.out, said.err)
 }
 
-fn take(w: &World, lane: &str) -> (i32, String, String) {
-    let said = inboxtake::take_on(&w.q, &[lane.to_string()].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>());
-    (said.code, said.out.trim().to_string(), said.err)
-}
-
-fn inbox(w: &World, lane: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
-    let dir = if lane == "app" { w.q.tools.join("inbox") } else { w.q.tools.join("inbox").join(lane) };
-    fs::create_dir_all(&dir).unwrap();
-    for (name, text) in files {
-        fs::write(dir.join(name), text).unwrap();
-    }
-    dir
-}
-
-fn names(dir: &Path) -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(dir).map(|d| d.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect()).unwrap_or_default();
-    names.sort();
-    names
-}
-
 #[test]
 fn a_tools_item_is_a_pair_on_origin_at_the_rules_place() {
     let w = ready("add-tools");
@@ -86,7 +66,6 @@ fn a_tools_item_is_a_pair_on_origin_at_the_rules_place() {
     assert_eq!(dashed.0, 0, "{}", dashed.2);
     assert_eq!(json_of(&w.q, "tools/dashed.json")["title"], "Dashed one.");
     assert_eq!(git(&w.origin, &["rev-parse", "main"]), main);
-    assert!(!w.q.tools.join("inbox").exists());
 }
 
 #[test]
@@ -202,70 +181,6 @@ fn the_place_line_quotes_titles_as_pythons_repr() {
 }
 
 #[test]
-fn an_inbox_item_becomes_a_pair_and_its_file_goes_to_done() {
-    for lane in ["app", "bugs", "tests", "refactor"] {
-        let w = ready(&format!("take-{lane}"));
-        let dir = inbox(&w, lane, &[("01-from-inbox.item", &item("From the inbox.", "S", "docs", "Queued: 2026-10-20 09:30\n")), ("02-plain.item", &bug("Plain one."))]);
-        let then = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000); // the plain file's own time
-        fs::OpenOptions::new().write(true).open(dir.join("02-plain.item")).unwrap().set_modified(then).unwrap();
-        let stamp = jiff::Timestamp::from_second(1_700_000_000).unwrap().to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%d %H:%M").to_string();
-        assert_eq!(take(&w, lane), (0, "took 2".to_string(), String::new()), "{lane}");
-        assert_eq!(files(&w.q, lane), ["from-the-inbox.json", "plain-one.json"], "{lane}");
-        let first = json_of(&w.q, &format!("{lane}/from-the-inbox.json"));
-        assert_eq!((&first["title"], &first["queued"]), (&json!("From the inbox."), &json!("2026-10-20 09:30")));
-        let stamped = json_of(&w.q, &format!("{lane}/plain-one.json"));
-        assert_eq!(stamped["queued"], stamp.as_str(), "{lane}: stamped from its file's time");
-        assert!(on_origin(&w).contains(&format!("{lane}/plain-one.json")), "{lane}");
-        assert!(log(&w.q).contains("planned, 2 written"), "{lane}");
-        assert_eq!(names(&dir).into_iter().filter(|n| n.ends_with(".item")).count(), 0, "{lane}");
-        assert_eq!(names(&dir.join("done")), ["01-from-inbox.item", "02-plain.item"], "{lane}");
-        fs::write(dir.join("remove-old.txt"), "Old one\n").unwrap(); // a remove file stays where it is
-        assert_eq!(take(&w, lane).1, "nothing to take");
-        assert!(dir.join("remove-old.txt").exists(), "{lane}");
-    }
-}
-
-#[test]
-fn an_item_already_queued_is_not_taken_twice() {
-    let w = ready("take-twice");
-    let dir = inbox(&w, "app", &[("01-same.item", &bug("Same one."))]);
-    assert_eq!(take(&w, "app").1, "took 1");
-    fs::write(dir.join("02-same.item"), bug("Same one.")).unwrap();
-    assert_eq!(take(&w, "app"), (0, "took 0".to_string(), String::new()));
-    assert_eq!(files(&w.q, "app"), ["same-one.json"]);
-    let empty = ready("take-empty");
-    assert_eq!(take(&empty, "app"), (0, "nothing to take".to_string(), String::new()));
-    assert_eq!(take(&empty, "tools").0, 1);
-    assert_eq!(take(&empty, "").0, 1);
-    assert!(take(&empty, "tools").2.starts_with("usage: prw-dev run inbox-take <app|bugs|tests>"));
-}
-
-#[test]
-fn a_refused_item_takes_back_the_others() {
-    let w = ready("take-back");
-    put(&w.q, "queued", "app", "base", "Base.", json!({}), true);
-    let refused = bug("Second.") + "Needs: item base#2 done\n"; // a part of an item with no parts: the add refuses it
-    let dir = inbox(&w, "app", &[("01-first.item", &bug("First.")), ("02-second.item", &refused)]);
-    let (code, _, err) = take(&w, "app");
-    assert_eq!(code, 1);
-    assert_eq!(err, "inbox-take: 2 items planned, the folder did not match: nothing taken\n");
-    assert_eq!(files(&w.q, "app"), ["base.json"]);
-    assert_eq!(names(&w.q.root.join("items")), ["base.md"]); // the .md made are taken back too
-    assert!(log(&w.q).contains("the counts differ: nothing taken"));
-    assert_eq!(names(&dir), ["01-first.item", "02-second.item"]);
-}
-
-#[test]
-fn a_file_that_is_no_item_goes_to_done_failed() {
-    let w = ready("take-failed");
-    let dir = inbox(&w, "app", &[("01-bad.item", "No bold title here.\n"), ("02-good.item", &bug("Good one."))]);
-    assert_eq!(take(&w, "app").1, "took 1");
-    assert_eq!(files(&w.q, "app"), ["good-one.json"]);
-    assert_eq!(names(&dir.join("done")), ["01-bad.item.failed", "02-good.item"]);
-    assert!(log(&w.q).contains("not queued: 01-bad.item: "));
-}
-
-#[test]
 fn unpark_of_an_item_file_queues_it_in_its_lane() {
     std::env::set_var("QUEUE_NO_FOLD", "1"); // no fold question: no session is asked
     let w = ready("unpark-file");
@@ -284,7 +199,6 @@ fn unpark_of_an_item_file_queues_it_in_its_lane() {
     assert_eq!(files(&w.q, "tests"), ["tests-test-a-a-test-one-fails-on-v1-2-3.json"]);
     assert_eq!(unpark("bugs", "A parked bug.", Some(&bug("A parked bug."))), 0);
     assert_eq!(files(&w.q, "bugs"), ["a-parked-bug.json"]);
-    assert!(!w.q.tools.join("inbox").exists()); // no remove file: it would drop the item just put back
     assert_eq!(unpark("app", "Gone.", None), 1);
     assert_eq!(unpark::main(&w.q.tools, &["app".to_string(), "Gone.".to_string(), w.tmp.join("nowhere.item").display().to_string()]), 1);
     assert_eq!(unpark::main(&w.q.tools, &["nowhere".to_string(), "Gone.".to_string()]), 1);
@@ -299,7 +213,6 @@ fn a_parked_pair_goes_back_through_queuedir() {
     assert_eq!(unpark::main(&w.q.tools, &args), 0);
     assert!(!rel.exists());
     assert!(json_of(&w.q, "app/parked-feature.json").get("cut").is_none());
-    assert!(!w.q.tools.join("inbox").exists()); // not through the inbox
     assert_eq!(last(&w), "unparked: Parked feature.");
 }
 

@@ -9,7 +9,7 @@ never start anything with run_in_background.
 Where you work: the tools are the pr-watch repo's dev/ folder. Your folder (the RUNNER NOTE below names it) is a
 fresh worktree of the repo on your branch, made from main; your working directory is its dev/, so every path here is
 from there. Change only files under it: the rest is pr-watch itself, which the other runners build. Never touch
-{TOOLS} itself (the live folder: the running runners and the dev board read it), its state/, sessions/ or inbox/ (but
+{TOOLS} itself (the live folder: the running runners and the dev board read it), its state/ or sessions/ (but
 the files the RUNNER NOTE names: your item's file to read, and the one file for its new text);
 never start, stop, signal or restart a runner or a tmux session; never run a `prw-dev run` command of the live folder (start, stop,
 ship, push, park, ...); of your own copy only `check` and `sonar-check`; the program's other commands only as this prompt or your item says, and progress only with

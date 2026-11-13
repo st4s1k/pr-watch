@@ -3,8 +3,7 @@
 // middle of the window, the rest margins on both sides, the header bar full width.
 // With BOARD_PICTURES=<folder> each test also saves its picture there, at 144 dpi.
 mod common;
-use common::saved;
-use common::{board, card, drawn_from, fold, picture, settle, tall, WIDE};
+use common::{board, card, fold, picture, settle, tall, WIDE};
 
 use prw_dev::{drawn, Board};
 use eframe::egui::{self, Rect};
@@ -24,7 +23,8 @@ fn the_top_is_one_column_usage_first() {
     for window in [1700.0, 800.0] {
         let h = board(window);
         let callout = h.get_by_label("Builds wait for room").rect();
-        let column = ["USAGE", "RUNNERS", "NOTIFICATIONS", "ERRORS", "WAITING"].map(|k| at(&h, k));
+        let column = ["USAGE", "RUNNERS", "NOTIFICATIONS", "ERRORS", "SESSIONS"].map(|k| at(&h, k));
+        assert!(h.query_by_label_contains("Waiting on the side").is_none(), "the group is gone");
         assert!(
             column[1].min.y >= column[0].max.y && callout.min.y >= column[1].max.y - 0.5 && column[2].min.y >= callout.max.y,
             "at {window} the order is not Usage, Runners, the callout, Notifications"

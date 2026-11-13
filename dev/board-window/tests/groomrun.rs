@@ -296,7 +296,7 @@ fn the_prompts_name_their_lists_and_never_ask() {
         assert!(task.ends_with("End with exactly one last line: READY groom, or FAILED groom · <why>."), "{scope}");
     }
     let q = groom_prompt("/t", "/r", "queues", &titles(&["New bug."]));
-    assert!(has(&q, r"\(/t/queue/app/\), the Bugs \(/t/queue/bugs/\), the Refactor lane \(/t/queue/refactor/\), the parked ones .* the inbox's pending items \(/t/inbox/\*\.item, "));
+    assert!(has(&q, r"\(/t/queue/app/\), the Bugs \(/t/queue/bugs/\), the Refactor lane \(/t/queue/refactor/\), the parked ones .* one file per item\. Read the new items first"));
     for words in [
         "against DECISIONS.md (git -C /r show origin/main:DECISIONS.md",
         "git -C /r log -5 -p origin/main -- DECISIONS.md",

@@ -7,6 +7,7 @@
 #[path = "common/queueworld.rs"]
 mod queueworld;
 use prw_dev::ship::macwait::MacWait;
+use prw_dev::ship::suite::Suite;
 use prw_dev::ship::world::Real as Ship;
 use prw_dev::ship::Lane;
 use prw_dev::testsjob::bugs::{bug_item, BugWorld, Failed};
@@ -106,16 +107,10 @@ fn a_bug_item_lands_in_the_tests_queue_folder() {
     assert_eq!((&file["state"], &file["tag"], &file["kind"], &file["sonar"]), (&"running".into(), &"v1.2.3".into(), &"nightly".into(), &"2 new queued, 5 maintainability".into()));
     assert!(!state.join("tests-job.json.tmp").exists());
 
-    assert_eq!((real.tested_tag(), real.night_ran()), (String::new(), None));
-    real.tested("v1.2.3");
-    let now = real.now();
-    real.ran_the_night(&now);
-    assert_eq!(real.tested_tag(), "v1.2.3");
-    assert_eq!(fs::read_to_string(state.join(".tested-tag")).unwrap(), "v1.2.3\n");
-    assert_eq!(real.night_ran().map(|at| at.as_second()), Some(now.timestamp().as_second()));
-    assert_eq!(real.hour_ran(), None);
-    real.started_the_hour(Some(&now));
-    assert_eq!(real.hour_ran().map(|at| at.as_second()), Some(now.timestamp().as_second()));
+    assert_eq!(real.scanned_tag(), String::new());
+    real.scanned("v1.2.3");
+    assert_eq!(real.scanned_tag(), "v1.2.3");
+    assert_eq!(fs::read_to_string(state.join(".scanned-tag")).unwrap(), "v1.2.3\n");
 
     assert!(!real.stopped() && !real.paused());
     fs::write(state.join("holds.json"), r#"{"paused": {"suite": "2026-10-07T14:00:00"}}"#).unwrap();
@@ -153,26 +148,29 @@ fn a_run_holds_the_cargo_lock_and_the_doctests_count() {
     assert_eq!(real.checkout(&sha), "");
     let home = w.tmp.join("cargo");
     real.cargo = home.clone();
-    let suite = real.suite_log("abc1234def");
+    let suite = real.suite_log(&sha);
     let none = real.run(&[], 4, &suite);
     assert!(matches!(&none, Ran::Done { status: 127, lines } if lines.len() == 1 && lines[0].ends_with("cargo/bin/cargo: not found")), "no cargo: said, no run");
 
     made_up_cargo(&home);
     let held = format!("lock held by {}", std::process::id());
-    let mut run = |nextest: &str, doc: &str, names: &[String]| {
+    let mut release = |nextest: &str, doc: &str| {
         fs::write(home.join("nextest"), nextest).unwrap();
         fs::write(home.join("doc"), doc).unwrap();
-        let Ran::Done { status, lines } = real.run(names, 4, &suite) else { panic!("nobody waits") };
+        let ended = real.release_suite(&sha);
         assert!(!home.join("prw-test.lock").exists(), "let go after the run");
-        (status, lines)
+        (ended, fs::read_to_string(&suite).unwrap().lines().map(String::from).collect::<Vec<_>>())
     };
     let whole = ["cargo nextest run --no-fail-fast --test-threads 4 --workspace", &held, "cargo test --doc --workspace", &held].map(String::from);
-    assert_eq!(run("0", "0", &[]), (0, whole.to_vec())); // the lock is this process's through both steps
-    assert_eq!(run("0", "5", &[]).0, 5); // a doctest that fails fails the run
-    assert_eq!(run("3", "0", &[]).0, 3); // the first status that is not 0
-    let alone = run("3", "0", &words(&["prw::m::t", "core::t"]));
-    assert_eq!(alone, (3, vec!["cargo nextest run --no-fail-fast --test-threads 4 --workspace -E package(=prw) & (test(=m::t) | test(=t)) | package(=core) & (test(=t))".to_string(), held.clone()])); // a rerun by name: no doctests
-    assert!(log(&w.q).is_empty(), "nobody held the lock: no wait is said");
+    assert_eq!(release("0", "0"), (Suite::Green, whole.to_vec())); // the lock is this process's through the checkout and both steps
+    assert!(matches!(release("0", "5").0, Suite::Red { .. }), "a doctest that fails fails the run");
+    assert!(matches!(release("3", "0").0, Suite::Red { .. }), "the first status that is not 0");
+    fs::write(home.join("nextest"), "3").unwrap();
+    fs::write(home.join("doc"), "0").unwrap();
+    let Ran::Done { status, lines } = real.run(&words(&["prw::m::t", "core::t"]), 4, &suite) else { panic!("nobody waits") };
+    let alone = (status, lines);
+    assert_eq!(alone, (3, vec!["cargo nextest run --no-fail-fast --test-threads 4 --workspace -E package(=prw) & (test(=m::t) | test(=t)) | package(=core) & (test(=t))".to_string()])); // a rerun by name: no doctests, and no lock of its own
+    assert!(!log(&w.q).contains("waits"), "nobody held the lock: no wait is said");
 }
 
 fn alive(pid: i32) -> bool {

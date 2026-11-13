@@ -1,6 +1,6 @@
 // When a timed job runs (src/reader/jobclock.rs): a cron line, due once a time of it passed since the job last started (the
 // anacron rule: a time missed while the Mac sleeps runs at the next look), an empty line is Off, a line croner refuses is an error.
-// The 02:00 cases are the tests job's night run, from tests/testsloop.rs.
+// The 02:00 cases are cron cases, for any job; the tests job has no line.
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
@@ -58,13 +58,13 @@ fn the_line_is_the_stored_one_else_the_default_and_a_stored_wrong_one_reads_as_o
     assert_eq!(line_in(stored, "groom"), "0 6 * * *");
     assert_eq!(line_in(stored, "docsweep"), "", "an empty line is Off");
     assert_eq!(line_in(stored, "systems"), "", "a line that does not read is Off");
-    assert_eq!(line_in(stored, "tests"), "0 2 * * *", "the default");
+    assert_eq!(line_in(stored, "tests"), "", "the tests job has no line: the release cut runs its suite");
     assert_eq!(line_in("not json", "release"), "0 * * * *");
-    assert_eq!(TIMED.map(|(k, _)| k), ["groom", "docsweep", "release", "tests", "systems"]);
+    assert_eq!(TIMED.map(|(k, _)| k), ["groom", "docsweep", "release", "systems"]);
     assert_eq!(stamp(0), None);
 }
 
-// the tests job's night run, as testsloop.rs had it: the line "0 2 * * *"
+// a line "0 2 * * *", as the tests job had it
 #[test]
 fn the_night_run_is_due_after_two() {
     let night = "0 2 * * *";

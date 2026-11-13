@@ -1,5 +1,5 @@
 // The seven timed and background jobs in the Jobs table's order: the four Claude jobs (Groom, Docs sweep, Doctors, Errors
-// triage), then the release cut, the tests' night run and the Windows and Linux check (the maintainer, 2026-11-07: "a job needs
+// triage), then the release cut, the tests job and the Windows and Linux check (the maintainer, 2026-11-07: "a job needs
 // to have info about when it runs"). Each row's state, whether it runs now (its tmux session or a runner session with its
 // label), its last run, its next run (the time of its When line, then its rule as text: jobclock.rs; the doctors' and the
 // triage's rule alone), its hover, and why its clock could not be read.
@@ -124,7 +124,7 @@ fn started(kept: &mut Kept, tools: &Path, file: &str) -> Option<Timestamp> {
     jobclock::stamp(seconds)
 }
 
-/// A timer's row (the release cut, the tests' night run, the Windows and Linux check): its last start from the file the
+/// A timer's row (the release cut, the Windows and Linux check): its last start from the file the
 /// watchdog or the tests job keeps, its next run from its When line, running while its session runs
 fn timer(kept: &mut Kept, tools: &Path, now: &Zoned, panes: &[(String, String)], key: &str, name: &str) -> Job {
     let text = kept.read(&tools.join("state/sessions.json")).unwrap_or_default();
@@ -133,12 +133,13 @@ fn timer(kept: &mut Kept, tools: &Path, now: &Zoned, panes: &[(String, String)],
         "release" => (started(kept, tools, ".watchdog-cut"), panes.iter().any(|(s, _)| s == CUT)),
         "systems" => (started(kept, tools, ".watchdog-systems"), panes.iter().any(|(s, _)| s == SYSTEMS)),
         _ => {
-            let night = kept.read(&tools.join("state/.night-ran")).and_then(|t| iso(t.trim()));
             let job = kept.json(&tools.join("state/tests-job.json"));
-            (night, job.is_some_and(|j| j["state"] == "running")) // its tmux session never ends: the suite running is the state
+            let last = job.as_ref().and_then(|j| j["since"].as_str()).and_then(|t| iso(t));
+            (last, job.is_some_and(|j| j["state"] == "running")) // its tmux session never ends: the suite running is the state
         }
     };
     let next = match jobclock::next_words(&line, last, now).as_str() {
+        _ if key == "tests" => event(key).to_string(), // no time of its own: the release cut runs it
         "Off" => "Off".to_string(),
         when => format!("{when} · {}", event(key)),
     };

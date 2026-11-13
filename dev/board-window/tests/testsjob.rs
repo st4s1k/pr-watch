@@ -309,3 +309,11 @@ fn a_paused_job_sends_no_tests_job_note() {
     common::fold(&mut h, "Notifications");
     h.get_by_label_contains(note);
 }
+
+#[test]
+fn a_release_cuts_suite_reads_as_a_run_of_its_main_commit() {
+    let t = Tools::new("cutsuite");
+    let log = ["09:00 tests main abc1234: the full suite, for the release", "09:30   suite abc1234: ALL CHECKS PASSED (Ran 900 tests in 1.0s) · 30 min", "09:31 tests main abc1234: passed"];
+    let got = job(&t, None, &log, JOB).unwrap();
+    assert_eq!((got.state, got.tag.as_str(), got.result, got.failed.len()), (JobState::Passed, "main abc1234", Some(Outcome::Passed), 0));
+}

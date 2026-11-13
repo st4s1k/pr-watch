@@ -139,7 +139,8 @@ fn set_setting_when_keeps_the_line() {
     let set = prw_dev::reader::settings::read(&mut prw_dev::reader::Kept::default(), &t.join("state"), &t.join("sessions"), &t.join("home"));
     assert_eq!(set.when["groom"], Ok("0 6 * * *".to_string()));
     assert_eq!(set.when["docsweep"], Ok(String::new()));
-    assert_eq!(set.when["tests"], Ok("0 2 * * *".to_string()), "the default till set");
+    assert!(!set.when.contains_key("tests"), "the tests job has no line");
+    assert!(press(&t, &["set-setting", "tests", "when", "0 2 * * *"]).unwrap_err().starts_with("usage:"), "its suite runs in the release cut");
     assert!(log(&t).contains("setting: groom when: 15 12 * * * → 0 6 * * *, by you, on the board"), "{}", log(&t));
     assert!(press(&t, &["set-setting", "doctor", "when", "0 6 * * *"]).unwrap_err().starts_with("usage:"), "the doctors have no time");
     assert!(press(&t, &["set-setting", "release", "model", "opus"]).unwrap_err().starts_with("usage:"), "a timer has no model");

@@ -43,13 +43,13 @@ fn there_is_a_row_for_each_of_the_seven_jobs() {
             ("doctor", "Doctors"),
             ("triage", "Errors triage"),
             ("release", "Release cut"),
-            ("tests", "Tests night run"),
+            ("tests", "Full suite"),
             ("systems", "Windows and Linux check"),
         ]
     );
     let h = drawn_from(Board::new(board_with_jobs(rows)), WIDE);
     let jobs = card(&h, "JOBS").frame;
-    for name in ["Groom", "Docs sweep", "Doctors", "Errors triage", "Release cut", "Tests night run", "Windows and Linux check"] {
+    for name in ["Groom", "Docs sweep", "Doctors", "Errors triage", "Release cut", "Full suite", "Windows and Linux check"] {
         let in_jobs = h.query_all_by_label(name).any(|n| jobs.contains(n.rect().center()));
         assert!(in_jobs, "no {name} row in Jobs");
     }
@@ -215,7 +215,7 @@ fn seven_rows_with_their_words() {
     let now = local("2026-11-06T14:00:00").unwrap().timestamp().as_second();
     t.file("state/sessions.json", &json!({"docsweep": {"when": ""}, "groom": {"when": "15 12 * * *"}}).to_string());
     t.file("state/.watchdog-cut", &format!("{}\n", now - 7200));
-    t.file("state/.night-ran", "2026-11-06T02:10:00\n");
+    t.file("state/tests-job.json", &json!({"state": "idle", "since": "2026-11-06T02:10:00"}).to_string());
     t.file("state/.watchdog-systems", &format!("{}\n", now - 3600));
     let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![("pr-watch-release-again".into(), "1".into())]);
     assert_eq!(rows.len(), 7);
@@ -225,10 +225,9 @@ fn seven_rows_with_their_words() {
     assert_eq!(row(&rows, "triage").next, "on new errors · one batch per 10 min");
     let cut = row(&rows, "release");
     assert_eq!((cut.last.as_str(), cut.state.as_str()), ("12:00", "Running"), "its last start, running while its session runs");
-    assert_eq!(cut.next, "at the next look · when main has unreleased changes and the newest tag is 1 h old", "the hourly line passed");
-    let night = row(&rows, "tests");
-    assert_eq!(night.last, "02:10");
-    assert!(night.next.starts_with("Sat 7 Nov 02:00 · ") && night.next.ends_with(" · and after each release"), "{}", night.next);
+    assert_eq!(cut.next, "at the next look · when main has unreleased changes and the newest tag is 1 h old · waits for the bugs above the mark, then the full suite", "the hourly line passed");
+    let suite = row(&rows, "tests");
+    assert_eq!((suite.last.as_str(), suite.next.as_str()), ("02:10", "in each release cut, before the tag"));
     let systems = row(&rows, "systems");
     assert_eq!((systems.last.as_str(), systems.state.as_str()), ("13:00", "Idle"));
     assert!(systems.next.starts_with("18:40 · ") && systems.next.ends_with(" · when crates/ changed"), "{}", systems.next);

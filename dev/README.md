@@ -163,7 +163,7 @@ up to the calendar, their own budget, their own rate. Each keeps its own numbers
 headless session builds and commits the first item and ends with `READY <sha>`. What an earlier build left uncommitted
 goes on a branch `stopped/dev-<time>` (found 2026-10-09: an earlier build's leftovers stop the next one). The
 runner (no tokens) then checks the item and pushes it; each failed check gets one fix session, then the item
-parks and the queue goes on. Shipping never waits for the full suite.
+parks and the queue goes on. A release waits for the full suite.
 - A release is one chain (the maintainer, 2026-11-13 03:18: "existing bugs finish, tests run, failed tests are fixed, tests
   green, release is a go"). The bugs and refactor items queued at the last release finish. Then the full suite runs on
   main's head (`ship/suite.rs`, in the test checkout under the cargo lock). Red: its failures are queued in the tests
@@ -173,9 +173,8 @@ parks and the queue goes on. Shipping never waits for the full suite.
   fully covered by its own tests (2026-10-26: "no feature build goes untested (fully)").
 - The tests job (`prw-dev run tests`, in `board-window/src/testsjob/`; tmux
   `pr-watch-tests`; the maintainer, 2026-10-06: "tests can be a separate parallel job on the
-  release tag or something, and you can add bugfixes to the queue later") tests the newest release once an hour (`state/.hour-ran` keeps the last start); every run is the
-  whole workspace, by `cargo nextest run` and `cargo test --doc`. The changed-files pick is gone (2026-11-13). A real failure becomes an S · bug item. After each run it scans origin/main with SonarQube and checks the
-  bundled third-party files for known holes (2026-10-27: "Queue it").
+  release tag or something, and you can add bugfixes to the queue later") runs no suite. On each new release tag it checks the bundled third-party files for known holes and scans origin/main with
+  SonarQube (`state/.scanned-tag` keeps the last tag; 2026-10-27: "Queue it"). The full suite runs in the release cut (`ship/suite.rs`), under the cargo lock, by `cargo nextest run` and `cargo test --doc`; its run shows on the Test runs card. A real failure becomes an S · bug item.
 - The errors loop (tmux `pr-watch-errors`; the maintainer, 2026-10-06: "why isn't it auto handled by the main job ...
   orchestrator"): PR Watch's new error records, and the runners' own red errors, get a short triage session that queues
   a defect or says why not. An error whose fix shipped already is "back" (2026-10-12: "not fixing the same thing over
@@ -289,14 +288,14 @@ each need and whether it is done, and why the item waits. The session moves item
 It merges items that ask the same. It asks nothing: a reason in the maintainer's word or a look change with no mockup stays where it is, and the newer of two decisions wins. The refill is the third sweep. A lane holds under 3 queued items while its later or parked
 holds one, and something changed since the last sweep. Then a sweep reads only the later and parked items and fills the lane to 5, bugs first.
 It runs at most 2 a day. A session that moved something tells `pr-watch-dev` once, in the words of its `queue.log` line. One that did nothing tells nobody.
-The Jobs card, under Runners, has seven rows: Groom, Docs sweep, Doctors, Errors triage, Release cut, Tests night run and the Windows and Linux check. A row starts with Pause
+The Jobs card, under Runners, has seven rows: Groom, Docs sweep, Doctors, Errors triage, Release cut, Full suite and the Windows and Linux check. A row starts with Pause
 (Resume while the job is paused), then shows Session, State, Last run, Next run and Run now. A paused job's State reads
 "Paused by you · <time>" in amber and its Next run reads "on Resume". Run now still starts a paused Groom or Docs sweep by hand. Next run is the next time of the job's When line (`reader/jobclock.rs`), the line in words, then the job's own rule as text; "Off" for an empty line, "at the next look" when a time passed since the last start; the doctors and the triage show their rule alone. Share of the week is a percent.
 Run now is an icon on every row. Where it cannot act it is greyed and its hover says why. The doctors and the triage start on
-their own cause; the release cut, the night run and the systems check start at their time (their Run now is greyed, with the reason). Groom and Docs sweep wait while their session runs. The Groom row shows when its last sweep began and when the next is due; the code check and the last weekly sweep are in its hover. Groom's Run now (2026-11-07) runs `groom-check start`, which starts
+their own cause; the release cut and the systems check start at their time, the full suite runs in the release cut (their Run now is greyed, with the reason). Groom and Docs sweep wait while their session runs. The Groom row shows when its last sweep began and when the next is due; the code check and the last weekly sweep are in its hover. Groom's Run now (2026-11-07) runs `groom-check start`, which starts
 `prw-dev run groom sweep` with `PRW_GROOM_NOW=1` in `pr-watch-groom-sweep`. While that session lives the icon is greyed
 and says "Running", so a second never starts. Under the table the card has its own Settings part, folded at first. It has
-Job, Model, Effort, Source and When, one line a job. When is the cron line of Groom and the Docs sweep (croner's words beside it; a wrong line has a red frame and is not written; empty is Off; the doctors and the triage say "on trouble"). A second table, Timer and When, sets the release cut, the night run and the systems check (`set-setting <job> when "<line>"`). A job whose Source is Antigravity picks its Model from the models agy
+Job, Model, Effort, Source and When, one line a job. When is the cron line of Groom and the Docs sweep (croner's words beside it; a wrong line has a red frame and is not written; empty is Off; the doctors and the triage say "on trouble"). A second table, Timer and When, sets the release cut and the systems check (`set-setting <job> when "<line>"`). A job whose Source is Antigravity picks its Model from the models agy
 offers, by agy's names, and its Effort from that model's efforts. A model with no efforts shows "none", greyed. A stored
 effort the model lacks shows red, as stored. The Runners card's Settings holds the five runners and By size. Every
 dropdown face of a column is one width, and By size stands under the runners' columns.

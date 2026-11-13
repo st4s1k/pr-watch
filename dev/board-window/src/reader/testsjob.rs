@@ -1,5 +1,5 @@
-// The tests job (the read in Rust, part 9): `prw-dev run tests`, on each new release tag beside the builds, the tests of its
-// changed files, once a night the full suite. What the window draws of it: its state (running, idle, passed, failed, paused, or
+// The tests job (the read in Rust, part 9): `prw-dev run tests` runs no suite: on each new release tag the bundled files' and
+// SonarQube's looks; the release cut runs the suite (tag `main <sha7>`). What the window draws of it: its state (running, idle, passed, failed, paused, or
 // off when its process does not run), the release it ran last, the result (passed or failed), the failed tests (name, the
 // first line of the error, queued as a bug item or already queued) and the SonarQube note. From state/tests-job.json, its lines in
 // queue.log (jobs.rs) and the process table. A tests-job.json that is no JSON, or says a state the window has no word for, is an
@@ -204,7 +204,7 @@ pub fn read_at(kept: &mut Kept, path: &Path, log: &[String], table: &Result<Vec<
     let expected = if changed { None } else { suite_minutes(log) };
     let tests = if changed { run.and_then(|r| r.tests) } else { run.and_then(|r| r.tests).filter(|t| *t != 0).or_else(|| tests_run(log)) };
     let flaky = run.map_or(0, |r| r.flaky);
-    let next = if newer(around.latest, &tag) { around.latest.to_string() } else { String::new() };
+    let next = if tag.starts_with('v') && newer(around.latest, &tag) { around.latest.to_string() } else { String::new() }; // `main <sha7>` has no newer tag
     let now = around.now;
     let at_of = |t: Timestamp| when::said(t, &now.to_zoned(TimeZone::system()));
     let base = TestsJob {

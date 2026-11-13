@@ -6306,7 +6306,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   | app (features) | Fully covered: each behaviour, each "What you'll see" and "Expected" line gets a test, written first and seen failing; a look line gets its component or page test too. |
   | bugs and tools | A test that fails without the change, only where a break hurts (pushes, merges, replies, state, a runner, the queue); none for looks. |
   | page tests | Parked until maintenance, apart from the feature exception above and the tests queue fixing old ones. |
-  | tests job | Tests the newest release's changed files once an hour and runs the full suite once a night; a failure goes to the tests queue. |
+  | tests job | The release runs the full suite on main's head before it tags; a failure goes to the tests queue. The tests job only scans each new release (SonarQube, bundled files). |
 
   Why: the item's own words, the maintainer, 2026-10-27: "no, drop test-later, queue it". The rule sat in eight places, so
   the 2026-10-26 "features fully covered" change reached builders by a side note. The `.test-later` switch (builders write

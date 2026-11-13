@@ -28,7 +28,7 @@ pub const JOBS: [(&str, &str, &str); 4] = [
     ("triage", "Errors triage", "plan"),
 ];
 /// The timers that are no Claude jobs, which have a When line and no model: each key in sessions.json and its name on the board
-pub const TIMERS: [(&str, &str); 3] = [("release", "Release cut"), ("tests", "Tests night run"), ("systems", "Windows and Linux check")];
+pub const TIMERS: [(&str, &str); 3] = [("release", "Release cut"), ("tests", "Full suite"), ("systems", "Windows and Linux check")];
 const EFFORTS: [&str; 7] = [
     "default", "by-size", "low", "medium", "high", "xhigh", "max",
 ];

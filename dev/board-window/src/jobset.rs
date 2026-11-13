@@ -12,6 +12,7 @@
 use crate::controls::{dropdown, pick, sized, widest_face};
 use crate::read::settings as settings_of;
 use crate::reader::jobclock;
+use crate::reader::jobclock::TIMED;
 use crate::reader::settings::{job, JobSet, Settings, Source, JOBS, JOB_EFFORTS, TIMERS};
 use crate::run::cmd;
 use crate::settings::{effort, head_name, model, model_key, models, red_pick, row_name, text_width};
@@ -149,7 +150,7 @@ fn timers(ui: &mut Ui, b: &mut Board, set: &Settings, name: f32) {
             }
         })
         .body(|mut body| {
-            for (key, name_of) in TIMERS {
+            for (key, name_of) in TIMERS.into_iter().filter(|(key, _)| TIMED.iter().any(|(k, _)| k == key)) {
                 body.row(CONTROL_HIGH, |mut row| {
                     row.col(|ui| {
                         ui.label(row_name(name_of));

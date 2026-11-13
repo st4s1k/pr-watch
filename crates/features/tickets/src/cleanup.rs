@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::prs;
 use crate::ticket::Ticket;
-use crate::work::{keep_work, work_of, Work};
+use crate::work::Work;
 
 const OVER: [&str; 3] = ["finishing", "over", "done"];
 
@@ -22,7 +22,7 @@ pub fn run(conn: &mut Connection, state_dir: &StateDir, rows: &[&Value]) -> Vec<
     let live = record::live(conn).unwrap_or_default();
     let mut lines = Vec::new();
     for (key, ticket) in &steps {
-        let Some(work) = work_of(conn, key).filter(|work| !work.folder.is_empty()) else {
+        let Some(work) = Work::of(conn, key).filter(|work| !work.folder.is_empty()) else {
             continue;
         };
         let ended = prs
@@ -34,14 +34,11 @@ pub fn run(conn: &mut Connection, state_dir: &StateDir, rows: &[&Value]) -> Vec<
         }
         match remove(state_dir, key, &work) {
             Ok(true) => {
-                let _ = keep_work(
-                    conn,
-                    key,
-                    &Work {
-                        repo: work.repo.clone(),
-                        folder: String::new(),
-                    },
-                );
+                let _ = Work {
+                    repo: work.repo.clone(),
+                    folder: String::new(),
+                }
+                .keep(conn, key);
                 let line = format!("{key}: its checkout in {} is removed", work.repo);
                 log::action(&line);
                 lines.push(line);

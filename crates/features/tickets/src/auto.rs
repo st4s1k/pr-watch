@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use crate::event::StepEvent;
 use crate::ticket::Ticket;
-use crate::{branches, button, claims, order, prs, read, who, work};
+use crate::{branches, button, claims, order, prs, read, who};
 
 /// The steps whose session plans or builds: they count against Sessions at once.
 const BUSY: [&str; 5] = ["read", "plan", "plan_ready", "build", "test"];
@@ -140,7 +140,8 @@ fn plan(
                 lines.extend(Ticket::of(conn, key).wait((conn, reg), now));
             }
         } else if room > 0 && (!started_by_hand || idle(state_dir, conn, key)) {
-            match work::start_by(state_dir, reg, conn, (key, Who::App), &Value::Null, now) {
+            match Ticket::of(conn, key).start_by(state_dir, reg, conn, &Value::Null, Who::App, now)
+            {
                 Ok(said) => {
                     room -= 1;
                     lines.push(format!("{key}: Plan by itself: {said}"));
@@ -180,7 +181,7 @@ fn build(
                 Who::App,
                 now,
             )
-            .and_then(|_| work::build_session(state_dir, conn, key));
+            .and_then(|_| Ticket::of(conn, key).build_session(state_dir, conn));
         lines.push(match built {
             Ok(said) => format!("{key}: Build by itself: {said}"),
             Err(why) => format!("{key}: Build by itself did not build it: {why}"),

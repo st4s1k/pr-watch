@@ -3,7 +3,7 @@ use prw_core::states;
 
 use crate::event::StepEvent;
 use crate::flow::TABLE;
-use crate::work;
+use crate::ticket::Ticket;
 use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::table::{Owner, Rule, StateDef, TableDef, Who};
@@ -217,7 +217,7 @@ const PLANNING: [Step; 2] = [Step::Read, Step::Plan];
 /// CLI. It sits on the steps, not on a sender (it missed twice: 2026-11-03 Start and Plan only, 2026-11-05 the wait).
 const NO_PLAN_WHILE_ON_IT: Rule = Rule {
     name: "no plan session while someone is on the ticket",
-    check: |conn, key| work::on_it_by_pr(conn, key).map_or(Ok(()), Err),
+    check: |conn, key| Ticket::of(conn, key).on_it_by_pr(conn).map_or(Ok(()), Err),
 };
 
 pub fn table() -> TableDef {

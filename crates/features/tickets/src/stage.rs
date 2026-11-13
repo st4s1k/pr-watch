@@ -11,7 +11,8 @@ use serde_json::{json, Value};
 use crate::moves::lowered;
 use crate::prs::Pr;
 use crate::ticket::Ticket;
-use crate::{claims, ended, remind, step, waiting, words, work};
+use crate::work::Work;
+use crate::{claims, ended, remind, step, waiting, words};
 
 /// Whose move it is, as the row says it.
 fn owner_word(owner: Owner) -> &'static str {
@@ -59,7 +60,7 @@ pub fn of(
     Some(
         json!({"state": state, "word": known.word, "version": ticket.version().to_string(), "text": text,
         "reminded": remind::said(conn, "step", key, since), "asks": words::asked(conn, key),
-        "needed": words::needed(conn, key), "repo": work::work_of(conn, key).map(|work| work.repo)}),
+        "needed": words::needed(conn, key), "repo": Work::of(conn, key).map(|work| work.repo)}),
     )
 }
 

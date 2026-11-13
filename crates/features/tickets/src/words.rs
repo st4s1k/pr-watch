@@ -12,7 +12,8 @@ use serde_json::{json, Value};
 use crate::event::StepEvent;
 use crate::question::{Question, QuestionEvent};
 use crate::ticket::Ticket;
-use crate::{asks, firstpr, mirror, prs, unsent, work};
+use crate::work::Work;
+use crate::{asks, firstpr, mirror, prs, unsent};
 
 /// A step word: the event it is on the step table, and the state it reaches.
 const STEPS: [(&str, StepEvent, &str); 7] = [
@@ -48,7 +49,7 @@ pub fn step(
     now: i64,
 ) -> Result<String, String> {
     if word == "pr" && Ticket::of(conn, key).kept_state() != Some("pr") {
-        let repo = work::work_of(conn, key)
+        let repo = Work::of(conn, key)
             .map(|here| here.repo)
             .unwrap_or_default();
         if firstpr::open_one(conn, key, &repo).is_none() {
@@ -91,8 +92,8 @@ pub(crate) fn reached(
         })?;
     match word {
         "planned" => {
-            let repo = work::work_of(conn, key)
-                .map_or_else(String::new, |work| format!("Repo: {}", work.repo));
+            let repo =
+                Work::of(conn, key).map_or_else(String::new, |work| format!("Repo: {}", work.repo));
             mirror::show(
                 conn,
                 key,
@@ -388,9 +389,9 @@ pub fn move_check(
     conn: &Connection,
     key: &str,
     name: &str,
-) -> Result<work::Work, String> {
+) -> Result<Work, String> {
     let now =
-        work::work_of(conn, key).ok_or_else(|| format!("no session of PR Watch works on {key}"))?;
+        Work::of(conn, key).ok_or_else(|| format!("no session of PR Watch works on {key}"))?;
     let watched: Vec<String> = state_dir
         .settings()
         .watched()

@@ -7,9 +7,11 @@ use prw_core::store::Connection;
 use serde_json::{json, Value};
 
 use crate::drafts::Drafts;
+use crate::family::Family;
 use crate::prs::Pr;
 use crate::ticket::Ticket;
-use crate::{autofix, dialog, plan, round, say, stage, storywork, unsent, words, work};
+use crate::work::Work;
+use crate::{autofix, dialog, plan, round, say, stage, unsent, words};
 
 /// The link from a row to its card on My PRs while PR Watch's session runs on the ticket: the card of its story.
 pub fn on_prs(conn: &Connection, key: &str, story: Option<&str>) -> Option<String> {
@@ -43,16 +45,13 @@ fn question_of(state_dir: &StateDir, conn: &Connection, key: &str) -> Option<Val
 
 /// The card of `key`, or null: `state_dir` holds the drafts, `prs` are the ticket's PRs. A story's card lists the
 /// questions its session asked under its `family`'s keys too, each under its key.
-pub fn of(
-    state_dir: &StateDir,
-    conn: &Connection,
-    (key, family): (&str, &[String]),
-    prs: &[Pr],
-) -> Value {
-    let Some(work) = work::work_of(conn, key) else {
+pub fn of(state_dir: &StateDir, conn: &Connection, family: &Family, prs: &[Pr]) -> Value {
+    let key = family.key();
+    let Some(work) = Work::of(conn, key) else {
         return Value::Null;
     };
-    let questions: Vec<Value> = storywork::keys(key, family)
+    let questions: Vec<Value> = family
+        .keys()
         .iter()
         .filter_map(|one| question_of(state_dir, conn, one))
         .collect();

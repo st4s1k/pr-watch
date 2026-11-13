@@ -19,7 +19,7 @@ pub fn by_needs(mut left: Vec<&QueueRow>) -> Vec<&QueueRow> {
 /// (the last of its needs when none is in `next`); nothing when it waits for none
 pub fn after_note(x: &QueueRow, next: &[&QueueRow]) -> String {
     let furthest = x.after.iter().max_by_key(|n| next.iter().position(|o| o.id == **n));
-    furthest.map_or(String::new(), |need| format!("after {need}"))
+    furthest.map_or(String::new(), |need| format!("after {need}{}", if x.after_parked.contains(need) { " (parked)" } else { "" }))
 }
 
 /// The item the note's "after" names: the same one `after_note` says

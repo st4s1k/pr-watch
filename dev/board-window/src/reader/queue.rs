@@ -10,6 +10,7 @@ use super::buildcosts::{price, Built};
 use super::holds::{PAUSE_ROWS, RUNNERS};
 use super::items::{self, dots_off, same_title, Item, Kind, Listed, Size};
 use super::order;
+use super::parked::waits_on_you;
 use super::parts;
 use super::vipneeds::{self, Lift, Lifter};
 use super::runner::Runner;
@@ -48,6 +49,8 @@ pub struct QueueRow {
     pub waits_short: String,
     /// The ids of the items it needs and are not done
     pub after: Vec<String>,
+    /// Those of `after` that are parked
+    pub after_parked: Vec<String>,
     /// The spec its text names, its full path, when the file is there
     pub spec: String,
     pub md: String,
@@ -116,17 +119,37 @@ pub(crate) fn known(kept: &mut Kept, queue: &Path) -> Known {
     all
 }
 
-/// What a row waits for, in full and short (`lane`: the row's own). Full: "waits for <title>" for a need in the queue or parked,
-/// one in later or in no folder "<title or id>: not in the queue", a part need says its part ("<head>, part 5 of 8"), the parts
-/// joined by " · ". Short: the first need's head ("Guard tests hold the code's shape"), its lane in brackets when it is another
-/// lane's, then "+N more". `text_of`: a queued, parked or later item's text by id
+/// The item that really blocks a need: down the chain of needs of queued items to the first that is not queued (parked, later,
+/// in no folder) or has no open need left. It stops at an item it has seen
+fn blocker<'a>(id: &'a str, known: &'a Known) -> &'a str {
+    let (mut cur, mut seen) = (id, vec![id]);
+    while let Some((item, At::Queued)) = known.get(cur) {
+        let open = item.needs.iter().map(|n| parts::need_of(n).0).find(|n| !matches!(known.get(*n), Some((_, At::Done))));
+        match open {
+            Some(next) if !seen.contains(&next) => {
+                seen.push(next);
+                cur = next;
+            }
+            _ => break,
+        }
+    }
+    cur
+}
+
+/// What a row waits for, in full and short (`lane`: the row's own). Full: "waits for <title>" of the item that really blocks
+/// (`blocker`); "waits for your answer on <title>" when that one is parked and waits on you; "<title> (parked)" when parked for
+/// another reason; one in later or in no folder "<title or id>: not in the queue"; a part need says its part ("<head>, part 5
+/// of 8"); the parts joined by " · ". Short: the first need's head ("Guard tests hold the code's shape"), its lane in brackets
+/// when it is another lane's, then "+N more". `text_of`: a queued, parked or later item's text by id
 fn wait_words(needs: &[String], known: &Known, lane: &str, mut text_of: impl FnMut(&str) -> Option<String>) -> (String, String) {
     let mut part = |need: &String| {
-        let (id, n) = parts::need_of(need);
+        let (own, n) = parts::need_of(need);
+        let id = blocker(own, known);
         let Some((item, at)) = known.get(id) else {
             let said = format!("{need}: not in the queue");
-            return (said.clone(), said);
+            return (said.clone(), said, false);
         };
+        let n = n.filter(|_| id == own);
         let (title, head) = match n {
             Some(n) => {
                 let total = parts::total_of_item(item.content.len(), &text_of(id).unwrap_or_default());
@@ -136,13 +159,19 @@ fn wait_words(needs: &[String], known: &Known, lane: &str, mut text_of: impl FnM
             None => (item.title.clone(), parts::short_head(&item.title)),
         };
         let other = if item.lane == lane { String::new() } else { format!(" ({})", item.lane) };
-        let gone = if matches!(at, At::Queued | At::Parked) { "" } else { ": not in the queue" };
-        (format!("{title}{gone}"), format!("{head}{other}{gone}"))
+        let yours = *at == At::Parked && item.parked.as_ref().is_some_and(|p| waits_on_you(&p.why));
+        let tail = match at {
+            At::Parked if !yours => " (parked)",
+            At::Queued | At::Parked => "",
+            _ => ": not in the queue",
+        };
+        (format!("{title}{tail}"), format!("{head}{other}{tail}"), yours)
     };
-    let all: Vec<(String, String)> = needs.iter().map(&mut part).collect();
-    let full = all.iter().map(|(f, _)| f.as_str()).collect::<Vec<_>>().join(" · ");
+    let all: Vec<(String, String, bool)> = needs.iter().map(&mut part).collect();
+    let full = all.iter().map(|(f, _, _)| f.as_str()).collect::<Vec<_>>().join(" · ");
     let more = if all.len() > 1 { format!(" +{} more", all.len() - 1) } else { String::new() };
-    (format!("waits for {full}"), format!("waits for {}{more}", all.first().map_or("", |(_, s)| s)))
+    let verb = if all.first().is_some_and(|(_, _, y)| *y) { "waits for your answer on" } else { "waits for" };
+    (format!("{verb} {full}"), format!("{verb} {}{more}", all.first().map_or("", |(_, s, _)| s)))
 }
 
 /// An item's text, the first of its files, when it is not done (a done item's needs are met whole)
@@ -233,7 +262,8 @@ fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str,
                         after.push(id);
                     }
                 }
-                ((r.waits, r.waits_short), r.after) = (wait_words(&unmet, known, ids.0, |id| text_in(kept, &queue, known, id)), after);
+                r.after_parked = after.iter().filter(|a| matches!(known.get(*a), Some((_, At::Parked)))).cloned().collect();
+                ((r.waits, r.waits_short), r.after) =(wait_words(&unmet, known, ids.0, |id| text_in(kept, &queue, known, id)), after);
             }
         }
         rows.push(r);

@@ -25,5 +25,9 @@ You dig into one topic of pr-watch. Your working folder is the repo. The brief n
   already does such actions. Widening a guard or a relay is a workaround. Example, 2026-11-09: a chat
   ask to add reviewers belongs to the card chat (DECISIONS 73d4f29c0), not to the build session's guard.
 - Layout: Facts (paths and times), Cause, Queued items, Options, Pick (it names the owning DECISIONS entry), Questions for the maintainer.
+- Each option has its pros and its cons, with one concrete example each. The pick is argued and defended: why it
+  beats each other option, and what it costs. The maintainer decides from this text alone (the maintainer,
+  2026-11-13 03:22: "well argumented and defended, with pros and cons covered, and given that info I can make a
+  decision").
 - Write by the writing-std skill. Short plain sentences under 25 words, no colon in mid-sentence, items by title. Then run `prw writing check dev/topics/<name>.md` and fix what it flags in your section.
 - End with a short report of the pick and the questions.

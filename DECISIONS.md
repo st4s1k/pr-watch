@@ -3929,6 +3929,22 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-10): the tests job runs once an hour on the newest release, not after every release, and the night
   run stays. A break may then sit in a release up to an hour. Why: it ran 35 times on 2026-11-09 for 375 minutes. The
   maintainer picked "Hourly" at 00:33 (topic too-many-tests).
+  Then (2026-11-13 03:13, test-before-release): a release waits for the full suite. The runner runs it on the
+  commit before it tags and publishes; a red run releases nothing, and its failures come back as bug items as
+  before. The hourly run and the night's run after a release go. Was: ship first, then the tests job on the newest
+  release once an hour, and the full suite at night. Why: the full suite now takes 14 min (v1.374.29, 02:11-02:25),
+  not the 44 min of the Python and headless Chrome days this rule was made for; a changed-files run takes 6-10 min.
+  The maintainer, 03:08: "a test job should just run before the release and release should wait for it, this is a
+  rudiment from before python to rust migration", then 03:13 picked "Full suite every release".
+  Then (2026-11-13 03:20): the release is a chain on the release mark (bug-freeze-line, 2026-11-09). When a release
+  is due, the bugs above the mark finish; bugs queued after it wait for the next release. Then the full suite runs on
+  main's head; its failures go to the tests lane and are fixed; the suite runs again, and green releases. One run
+  covers every lane's commits since the last release. A test still red after its fix item failed twice is parked,
+  and the runner writes a waiting topic for it in `dev/topics/` (the test, both failed fixes, their logs). The dev
+  chat reminds the maintainer of it with the other open topics, so the chain never stops unseen (the maintainer,
+  03:20). Why: the maintainer, 03:16: "features release waits
+  for tests run, tests run waits for bugs to finish", then 03:18: "existing bugs finish, tests run, failed tests are
+  fixed, tests green, release is a go".
 - **Bugs have their own queue and their own runner, and run before features.** WORK.md's "Bugs (in order)" holds every
   item tagged bug (the maintainer's bug reports, the errors triage's defects; the tests job's failures no longer: they
   have their own queue, below); a second runner works it beside the feature runner, in its own folders, and the two take
@@ -7271,6 +7287,18 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   names you, not PR Watch: "Behind main · you claimed API-5412". Why: API-5412 was claimed by Start in my session,
   and its PR #194 sat behind main. The unclaim refused because of the ticket's own PR, and the card said PR Watch
   should act. The maintainer, 00:59: "a button that restores the ownership to the app"; picked at 01:05.
+  Then (2026-11-13 03:03, give-back-name): Give back is named Claim, and a claim is ownership: one owner at a time,
+  a move hands it over and the old owner is told. Claim is a red word on the row and asks first, worded by the
+  server: which session has the ticket, working or idle since when, and that PR Watch may then rebase and push its
+  PRs. On yes the old session's hold on the PRs ends at once, as the fix hold's take, and its words on them are
+  refused with "is taken"; it keeps running and gets one message, and may claim again. A session's `prw claim-ticket`
+  still ends PR Watch's session with no question. The row names the owner ("Claimed by ORD-034-orders · idle"), and a
+  claim names the Claude session that ran the word again, as the Python app did. A `Claim` type reads the note into
+  an owner enum, and the planning steps' door asks for no claim. App item, folded into mytickets-row-words. Why:
+  "Give back" read as letting go, while it hands the ticket to PR Watch; and it moved nothing from a running session
+  of yours, asked nothing, and named nobody, since the Rust port lost the claimer's name. The maintainer, 02:31:
+  "name it just Claim", "there should be safeguards, maybe a confirmation dialog", 02:32 "remember borrowchecker?",
+  then 03:00 picked keep the session running and told, and keep a session's claim with no question.
 - **Settings › Usage in prw keeps its state in pr-watch.db, and a held review names the limit (2026-10-30).** The
   reading (5 min), the failed read, the units a % costs, the resume hold, what holds each kind and the day told are
   notes of pr-watch.db (`usage-plan`, `usage-per-point`, `usage-held`, `usage-waits`, `usage-told`), not the files of
@@ -7723,6 +7751,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   from the gate of 2026-10-07). Why: the reset of 2026-11-11 10:38 emptied the chart, set Calendar to 0.0 % and
   spoiled the calibration (topic usage-chart-refill). The maintainer, 10:46: "this reset only resets fable's usage
   there's no full reset". Then 10:48: "the climb should be the real usage".
+  Then (2026-11-13 03:03, day-used-negative): a day's use counts its climbs, with each fall's drop added back, in the
+  Week chart's tooltip, the Day view's table, its hours and its rows (`day_who`); the day's allowed share stays what
+  the week had left at the day's start. A day with a fall has one more row, "Resets gave back ≈ N %". The lines and
+  bands stay levels and keep the fall. Folded into tools item day-axis-zeros. Why: Thu 12 Nov read "-11.7 % used,
+  29.2 % under", Builds -17.5 %, because the day's use was the level at its end less the level at its start, across
+  two resets. By the climbs it is 73.9 % used, 56.4 % over. The maintainer, 02:36: "weird stuff", then 03:00 picked
+  the reset row and building it though no reset is left.
 - **Messages to people outside the team carry only questions, with no recommended answer (2026-11-04).** In the skill
   writing-std, "Questions for others" splits by reader. To people outside the team who decide (the architect,
   Compliance), a message states the facts and the options and does not recommend. To the user, a session recommends as
@@ -7834,6 +7869,28 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   rules where it was written with care, and lost them where it grew fast with no check. The maintainer, 2026-11-09
   12:47: "I meant for the whole project, we have a lot of loose functions and not much composition", then 13:20
   "Allow call-line changes", "Wait for quiet lanes", "Guard first", "New and moved code" (topic code-composition).
+  Then (2026-11-13 02:56, rust-file-shape): a type's file holds its struct, all its impls and its trait impls; a new
+  method goes in that file, never in a new one. A folder is a module for one job, and its files are that job's types;
+  a folder with no job of its own, or with one file, moves up a level. Tests leave the type's file: it keeps
+  `#[cfg(test)] #[path = "tests/<type>.rs"] mod tests;` and the tests sit in `tests/` beside it. A crate's testsuite
+  is one file per feature. A file over about 800 lines means the type has too many jobs: the type splits into smaller
+  types, one job each, each in its own file; the file is never cut by line count (the maintainer, 02:57). The split is composition: the big type holds the
+  smaller ones as fields and hands calls to them. No `Deref` to fake a parent type, and no big trait whose default
+  methods stand in for a base class (the maintainer, 02:58, "ok" to composition over inheritance). This holds in the app and
+  the devboard. Why: the app has 1004 Rust files and the devboard 544, half with no type; `Card` has impls in 9 files
+  and `StateDir` in 18. Refactor items kept methods where the functions sat, so each added a file. Inline tests make
+  every read of a type load its tests. The maintainer, 02:26: "I want less files in rust, I want struct centric
+  files", then 02:53 folders stay to group a responsibility and to scan by eye, 02:55 tests in their own folders to
+  save tokens, 02:56 "Yes, queue it".
+- **Errors are typed inside a crate and carried with context at the edge: thiserror and anyhow (2026-11-13).** Each
+  crate of the app and the devboard has one `Error` enum made with thiserror, for the errors a caller acts on, with
+  `#[from]` for the causes it wraps. The edges use anyhow with `.context("what was being done")`: `main`, serve
+  handlers, `prw` words and devboard commands. No `Result<_, String>` in new or moved code; a caller never tests an
+  error's words. New and moved code follow it now; Refactor items convert crate by crate, and the guard count of
+  string errors only goes down. Why: neither crate was used, no error type existed, and 806 functions returned a
+  `String` as their error (445 in crates/, 361 in the devboard), so a cause was lost and callers matched words. The
+  usual Rust split, a tested design. The maintainer, 03:14: "should we use anyhow or thiserror, or even a combination
+  of both?", then 03:15 picked "Both, by layer" and "New and moved code, plus Refactor items" (topic error-crates).
 - **A subtask with nothing to code is your own task: `prw own <KEY> "<why>"` hands it back (2026-11-09).** A plan or
   build session says it last, after plan.md and `prw now`. It takes a subtask or a lone ticket, never a story. It is
   a claim marked as an own task, so the ticket stays out of Plan, its session ends and Start is blocked. My tickets

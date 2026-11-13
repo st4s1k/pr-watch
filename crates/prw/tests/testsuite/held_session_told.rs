@@ -4,7 +4,7 @@
 use crate::common;
 
 use crate::claimed_ticket::{actions, story_read};
-use crate::pr_fix::{github, prw, CONFIG, FIX, T0, T10, T9};
+use crate::fix::pr_fix::{github, prw, CONFIG, FIX, T0, T10, T9};
 use common::gitworld::{remote, Remote};
 use common::server::Server;
 use common::{tag_env, World};

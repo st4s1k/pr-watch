@@ -15,4 +15,5 @@ Clear by topic, not by size. A topic is settled when its decision is in DECISION
 - A new topic while one is open waits in `dev/topics/<name>.md` (state waiting, their words word for word, pictures in dev/topics/images). A background dig starts on it at once (2026-11-03). Steps are in dev/skills/settle/SKILL.md and DECISIONS "Chats settle by topic, not by size". dev/topics is git-ignored (work names, screenshots).
 - A topic that waits only on agents counts as settled. Save and clear at once, carrying the new message. Never work the new topic in the old chat.
 - A big chat gets /handover (saves the open topic, clears, continues the same topic). Hand over past about 5 MB once the topic waits only on agents, with `settle save` and done false.
+- Changing a topic's state line to settled is not settling. Each settled topic gets the settle skill at once. On 2026-11-13 seven topics were set settled by hand in one chat, with no hand-over and no clear.
 - The settle sweep keeps a topic whose state holds "follow-up", whatever word comes first (2026-11-08 fixing-not-freed).

@@ -47,7 +47,8 @@ folder.
    question that depends on an earlier answer waits for the next round. **Each question has a recommended answer,
    worded so that a "yes" accepts it** ("Use the api repo."), and one line of why. Each question is one line of at most
    500 characters: `ask` refuses a longer one, so put the detail in `$WORK/notes.md` and name it. Your user answers on
-   PR Watch's page; the answer comes to you as PR Watch's message. **Look up facts, never ask them:** what the
+   PR Watch's page; the answer comes to you as PR Watch's message. When their answer is a question, answer it with
+   `prw ask $KEY --again "<reply>"`, then stop: your question opens again as it was. **Look up facts, never ask them:** what the
    ticket, the code and the reference repos can answer. Your base is never a
    question: the Branch step's rule picks it. A question answered elsewhere (your user did it another way, or said
    it in the session): take it back with `prw unask $KEY "<why>"`. A step never clears it.
@@ -179,8 +180,7 @@ easily view them and copy them for people who make the architectural or design d
    first repo): then write what you found in `$WORK/notes.md`, then ask, and name the repo and why. When your user
    says yes to the repo you asked about, or names a repo PR Watch watches, run `prw repo $KEY <repo>`, then stop. PR
    Watch ends this session and starts a new one in that repo, with your notes. Never move on a question or a doubt
-   ("why would you start it in ops?"): answer it, then ask the same "Move to <repo>?" again with `prw ask`. Their
-   answer comes with no chat id, so the answer goes in the new ask (500 characters at most). A change the criteria need in another repo PR Watch watches goes in the
+   ("why would you start it in ops?"): answer it, then ask the same "Move to <repo>?" again with `prw ask $KEY --again "<reply>"`. A change the criteria need in another repo PR Watch watches goes in the
    plan, one line per repo: `Also in: <repo>: <the change>`, and `Merges first: <repo>` when one PR must merge before
    the other. At `step planned`, PR Watch starts its own session there, same ticket ("A part in another repo"). Only
    a repo PR Watch does not watch goes in `Also needs:`, with `prw ticket-needed $KEY --what "<the change>" --why
@@ -385,10 +385,10 @@ Nothing else is written anywhere.
 | A change in another watched repo | — | one line per repo in `plan.md`; PR Watch starts its session there | `Also in: <repo>: <change>`, `Merges first: <repo>` |
 | A ticket the work needs | PR Watch's line "<NEW> is created" | nothing in Jira; one ask, then you go on | `prw ticket-needed $KEY --what "<line>" --why "<line>"` |
 | An ask for a ticket whose work went into a PR of your ticket | — | the ask leaves My tickets | `prw ticket-needed-done $KEY <id> --why "<line>"` |
-| A question for your user | their answer, as PR Watch's message | one question, at most 500 characters, then stop | `prw ask $KEY "<question>"` |
+| A question for your user | their answer, as PR Watch's message | one question, at most 500 characters, then stop | `prw ask $KEY "<question>"`; an answer that is a question: `prw ask $KEY --again "<reply>"` |
 | A question for someone else | their answer, as PR Watch's message, with its link | one question in parts; then what you read of the answer | `prw question $KEY --for "<who>" --blocks "<what>\|none" --file <json>`, `prw decided $KEY <id> "<what you read>"` |
 | Your question, answered elsewhere | — | taken back from the card, with why | `prw unask $KEY "<why>"` |
-| The repo | the one PR Watch picked | another, only on a yes to your ask or a watched repo's name; a question gets an answer and the ask again; then stop | `prw repo $KEY <repo>` |
+| The repo | the one PR Watch picked | another, only on a yes to your ask or a watched repo's name; a question gets your reply with `--again`; then stop | `prw repo $KEY <repo>` |
 | The plan | — | `$WORK/plan.md`, and notes in `$WORK/notes.md` | the Write and Edit tools |
 | The branch | origin/main, or an open PR's branch your change needs | nothing: PR Watch makes the one branch, named after the key | `Base:` line of `plan.md` |
 | The PR | — | its title, description and base | `prw pr-staged $KEY --title … --message-file … --body-file …` opens it; then `prw pr-edit <repo#number> --body-file <file>`, `prw pr-edit <repo#number> --base <branch>` for a base the plan got wrong, never after the PR below merged |

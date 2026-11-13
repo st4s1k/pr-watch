@@ -2,7 +2,8 @@
 //! each question has its recommended answer and why. On the card you Accept it, write your own, or Accept all; each
 //! press keeps the marks on the ticket (one per question: null, or {text, accepted}) so a reload shows them, and the
 //! session hears nothing until the last question has an answer. Then the whole round goes as one message. The last
-//! answer is never kept before the session got the message: a refused send leaves that question open.
+//! answer is never kept before the session got the message: a refused send leaves that question open. The marks stay
+//! after the round goes, so a round asked again shows them.
 
 use crate::Error;
 use prw_core::keep;
@@ -62,9 +63,13 @@ pub fn keep_round(
     key: &str,
     (text, questions): (&str, &[Value]),
 ) -> Result<(), Error> {
-    let marks = vec![Value::Null; questions.len()];
-    let kept = json!({"question": text, "questions": questions, "marks": marks});
-    keep::note_put(conn, ROUND, key, &kept.to_string()).map_err(Error::from)
+    let kept = kept_round(text, questions, &vec![Value::Null; questions.len()]);
+    keep::note_put(conn, ROUND, key, &kept).map_err(Error::from)
+}
+
+/// The round `question` with its `questions` and the `marks` so far, as kept.
+fn kept_round(question: &str, questions: &[Value], marks: &[Value]) -> String {
+    json!({"question": question, "questions": questions, "marks": marks}).to_string()
 }
 
 /// The questions of the round the ticket asks now and the marks so far, one per question; none when it asks a plain
@@ -173,10 +178,9 @@ pub fn press(
     let (questions, kept) =
         open(conn, key).ok_or_else(|| Error::Refused("It asks you nothing now".into()))?;
     let marks = marked(&questions, &kept, asked)?;
+    let text = words::asked(conn, key).unwrap_or_default();
     if marks.iter().any(Value::is_null) {
-        let text = words::asked(conn, key).unwrap_or_default();
-        let saved = json!({"question": text, "questions": questions, "marks": marks});
-        keep::note_put(conn, ROUND, key, &saved.to_string())?;
+        keep::note_put(conn, ROUND, key, &kept_round(&text, &questions, &marks))?;
         return Ok(String::new());
     }
     let told = format!(
@@ -184,6 +188,8 @@ pub fn press(
         composed(&questions, &marks)
     );
     Ticket::of(conn, key).tell(state_dir, conn, &told)?;
+    // the marks stay after the round goes: asked again, it shows them
+    keep::note_put(conn, ROUND, key, &kept_round(&text, &questions, &marks))?;
     words::answered(reg, conn, key, now)?;
     Ok(String::new())
 }

@@ -29,7 +29,8 @@ const ticketCard = (() => {
   // Question: each question (under its key when it is not the row's, or one of several), then the server's line of
   // your answer, or yours on its way ("sending…"), or the box (your words and why back in it when a send was
   // refused, the server's q.unsent after a reload); a new question gets a new box. Each draft the question names
-  // (q.drafts) folds under it with its text and Copy (ui/draftfold/); a round's fold under its own questions
+  // (q.drafts) folds under it with its text and Copy (ui/draftfold/); a round's fold under its own questions. When your
+  // answer was a question, q.reply (the session's reply) shows above the question that opened again
   const said = text => html`<p class="tq tdim tsaid">${text}</p>`;
   // a round of questions (q.round: ui/answerround/): each with its recommended answer, Accept and Write your own
   const round = (q, busy, why, onMark) => html`<${answerRound.AnswerRound} q=${q} busy=${busy} why=${why(q)}
@@ -39,7 +40,7 @@ const ticketCard = (() => {
     : html`<${answerBox.AnswerBox} key=${q.key + ":" + q.text} text=${sent ? sent.text : q.unsent || ""} why=${sent ? sent.why : ""}
       busy=${busy} onSend=${text => onAnswer(q, text)}/>`}`;
   const question = (q, keyed, sent, busy, onAnswer, onMark, why) => html`<div class="tqone" data-q=${q.key}>${keyed &&
-    html`<div class="tdim">${q.key}</div>`}${q.round ? round(q, busy, why, onMark) : single(q, sent, busy, onAnswer)}</div>`;
+    html`<div class="tdim">${q.key}</div>`}${q.reply && said(q.reply)}${q.round ? round(q, busy, why, onMark) : single(q, sent, busy, onAnswer)}</div>`;
   // In its window: the dialog's question ("1 of 2" of several), each choice a button; one of several choices is
   // answered in the window
   const dialog = (d, busy, onChoose) => html`<div><p class="tq">${d.text}${d.of > 1 && html` <span class="tdim">· ${
@@ -111,6 +112,8 @@ const ticketCard = (() => {
   const samples = {
     asks: card({tone: "you", questions: [{key: "API-191", text: "Which market states count as void: only Voided, or Cancelled too? The ticket "
         + "says \"void\", the parent API-100 lists both.", answer: null}], steps: steps(1, "you"), criteria: criteria("", "", "")}),
+    again: card({tone: "you", questions: [{key: "API-191", text: "Which market states count as void: only Voided, or Cancelled too?",
+      answer: null, reply: "Both: the parent API-100 lists Voided and Cancelled."}], steps: steps(1, "you"), criteria: criteria("", "", "")}),
     round: card({tone: "you", steps: steps(1, "you"), criteria: criteria("", "", ""), questions: [{key: "API-191", text: "1. … 2. …",
       answer: null, left: 2, acceptAll: true, round: [
         {n: 0, text: "Which market states count as void?", recommended: "Voided and Cancelled", why: "The parent API-100 lists both.", said: ""},
@@ -146,6 +149,7 @@ const ticketCard = (() => {
   return Object.assign(part("ticketcard", {kind: "card", note: "A ticket's card under its row.", draw, frame: "ticketcard-frame", states: shown({
     "asks you": {c: samples.asks, r: row},
     "plan ready": {c: samples.ready, r: Object.assign({}, row, {button: {label: "Build it", act: "build", primary: true}})},
+    "a question asked again": {c: samples.again, r: row},
     "a round of questions": {c: samples.round, r: row},
     "a round that names a draft": {c: samples.roundDraft, r: row},
     "your answer sending": {c: samples.asks, r: row, busy: true, sent: {text: "Both, Voided and Cancelled"}},

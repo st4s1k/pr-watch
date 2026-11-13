@@ -28,12 +28,16 @@ const STEPS: [(&str, StepEvent, &str); 7] = [
     ("done", StepEvent::Delivered, "done"),
 ];
 const ASKED: &str = "ticket-ask";
+/// The session's reply to your answer, kept while the question it opened again is open.
+pub(crate) const REPLY: &str = "ticket-reply";
+/// The most characters of a reply: a line, not a report.
+const LONGEST_REPLY: usize = 2000;
 
 fn by(session: &str) -> Who<'_> {
     Who::Session(if session.is_empty() { "cli" } else { session })
 }
 
-fn note(conn: &Connection, kind: &str, key: &str) -> Option<String> {
+pub(crate) fn note(conn: &Connection, kind: &str, key: &str) -> Option<String> {
     keep::note_get(conn, kind, key).ok().flatten()
 }
 
@@ -173,10 +177,53 @@ pub fn ask(
     }
     advance_question(reg, conn, key, (QuestionEvent::Ask, by(session)), now)?;
     put(conn, ASKED, key, text.trim())?;
+    keep::note_del(conn, REPLY, key)?;
     crate::round::keep_round(conn, key, (text.trim(), questions))?;
     mirror::show(conn, key, ("ask", text.trim()), "session", json!({}), now);
     Ok(format!(
         "{key}: asked; wait for the answer, PR Watch brings it"
+    ))
+}
+
+/// `prw ask <KEY> --again "<reply>"`: your answer was a question; the session replies and your question opens again, as it
+/// was. Only right after your answer: a step or a new ask since ends it.
+pub fn ask_again(
+    reg: &Registry,
+    conn: &mut Connection,
+    session: &str,
+    key: &str,
+    reply: &str,
+    now: i64,
+) -> Result<String, Error> {
+    let reply = reply.trim();
+    if reply.is_empty() {
+        return Err(Error::Usage("usage: prw ask <KEY> --again \"<reply>\""));
+    }
+    if reply.chars().count() > LONGEST_REPLY {
+        return Err(Error::Refused(format!(
+            "a reply is 1 to {LONGEST_REPLY} characters"
+        )));
+    }
+    if asked(conn, key).is_some() {
+        return Err(Error::Refused(format!(
+            "{key} has a question open: your user has not answered it yet"
+        )));
+    }
+    if Question::of(conn, key).state().is_none() {
+        return Err(Error::Refused(format!(
+            "{key} never asked: `--again` reopens a question your user answered"
+        )));
+    }
+    if !Question::answered_last(conn, key) {
+        return Err(Error::Refused(format!(
+            "{key}: a step or a new ask came after the answer: ask with `prw ask`"
+        )));
+    }
+    advance_question(reg, conn, key, (QuestionEvent::Ask, by(session)), now)?;
+    put(conn, REPLY, key, reply)?;
+    mirror::show(conn, key, ("say", reply), "session", json!({}), now);
+    Ok(format!(
+        "{key}: answered and asked again; wait for the answer, PR Watch brings it"
     ))
 }
 
@@ -195,6 +242,7 @@ pub fn unask(
         return Err(Error::Refused(format!("{key} has no open question")));
     }
     advance_question(reg, conn, key, (QuestionEvent::Answer, by(session)), now)?;
+    keep::note_del(conn, REPLY, key)?;
     mirror::show(
         conn,
         key,
@@ -212,6 +260,7 @@ pub fn unask(
 /// Your answer arrived: the question is answered, as you.
 pub fn answered(reg: &Registry, conn: &mut Connection, key: &str, now: i64) -> Result<(), Error> {
     advance_question(reg, conn, key, (QuestionEvent::Answer, Who::You), now)?;
+    keep::note_del(conn, REPLY, key)?;
     unsent::clear(conn, key)
 }
 

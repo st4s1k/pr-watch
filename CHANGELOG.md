@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A session answers your question and asks its own again
+
+- **Added** When your answer to a ticket's question is a question, the session replies with `prw ask <KEY> --again "<reply>"`.
+  Its reply shows above the question on the card and in the ticket's chat, and the question opens again in the same words.
+- **Added** A round of questions asked again keeps the answers you gave. Your next press sends it to the session again.
+
 ## v1.376.0 · 2026-11-13
 
 ### A story has one QA note, written by the session of its last merge

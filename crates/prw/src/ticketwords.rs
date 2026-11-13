@@ -63,6 +63,13 @@ pub fn run(app: &App, args: &Args, said: Parsed<Ticket>) -> Reply {
             };
             prw_tickets::open_first_pr(state_dir, registry, &mut conn, (key, &me), &first, now)
         }
+        Ticket::Ask(key) if args.has("--again") => {
+            if args.words().len() > 2 {
+                return Err(usage(ASK_USAGE));
+            }
+            let reply = args.flag("--again").unwrap_or("");
+            prw_tickets::ask_again(registry, &mut conn, &me, key, reply, now)
+        }
         Ticket::Ask(key) => {
             let asked = round_of(args).ok_or_else(|| usage(ASK_USAGE))?;
             let (line, questions) = prw_tickets::round_lines(&asked).map_err(usage)?;
@@ -135,7 +142,7 @@ fn stops_on<'a>(said: &Ticket<'a>) -> Option<&'a str> {
     }
 }
 
-const ASK_USAGE: &str = "usage: prw ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...]";
+const ASK_USAGE: &str = "usage: prw ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | prw ask <KEY> --again \"<reply>\"";
 
 /// The questions of `prw ask <KEY> <words>`: a text starts a question, --recommended and --why set the question just
 /// before them. None for no question, or a flag with no question before it or no value.

@@ -19,7 +19,7 @@ const DAY: u64 = jobclock::DAY as u64;
 const WEEK: u64 = jobclock::WEEK as u64;
 const CARDS: &str = "# Cards\n\nPress **Check** to look again.\n\n![The cards](cards.png)\n\n<img src=\"cards-open.png\" width=\"400\">\n\n![Gone](gone.png) and `![a ticket's file](attachment/content/123)`\n";
 const CARDS_PAGE: &str = "docs/using/cards/README.md";
-const WITH: &str = "with docs/development/make-screenshots.sh (themes.png: make-theme-preview.sh)";
+const WAITS: &str = "is not retaken: no picture tool runs since the Python app went (ee1e77342), and none is drawn by hand. It waits for a Rust-app picture shooter.";
 
 /// The head of a PNG of that size: all the size's reader looks at
 fn png(width: u32, height: u32) -> Vec<u8> {
@@ -138,8 +138,8 @@ fn pictures_of_a_drifted_page_are_listed_at_their_size() {
     drift(&w, CARDS_PAGE, "Press Check", "Check now");
     sweep(&w, &["queue"]);
     let text = only(&w, "app");
-    assert!(text.contains(&format!("- Re-shoot docs/using/cards/cards.png: {WITH}, at its size (40 × 20 px), never by hand.\n")), "{text}");
-    assert!(text.contains(&format!("- Re-shoot docs/using/cards/cards-open.png: {WITH}, at its size (30 × 12 px), never by hand.\n")), "{text}");
+    assert!(text.contains(&format!("- The picture docs/using/cards/cards.png (40 × 20 px) {WAITS}\n")), "{text}");
+    assert!(text.contains(&format!("- The picture docs/using/cards/cards-open.png (30 × 12 px) {WAITS}\n")), "{text}");
     for not in ["dashboard.png", "gone.png", "attachment"] {
         assert!(!text.contains(not), "{not}: {text}"); // another page's, a missing file, a link in code
     }
@@ -149,7 +149,7 @@ fn pictures_of_a_drifted_page_are_listed_at_their_size() {
     sweep(&alone, &["queue"]);
     let text = only(&alone, "app");
     assert!(text.starts_with("**Docs sweep: README.md.** *(S · docs)*\n"), "{text}");
-    assert!(text.contains(&format!("  - Re-shoot docs/using/dashboard.png, its look changed in v1.3.1: {WITH}, at its size (64 × 32 px)")), "{text}");
+    assert!(text.contains(&format!("  - The picture docs/using/dashboard.png (64 × 32 px, its look changed in v1.3.1) {WAITS}")), "{text}");
 }
 
 #[test]
@@ -162,7 +162,7 @@ fn five_pages_make_one_m_item() {
     assert_eq!(sweep(&w, &["queue"]), format!("2 queued: README.md, {CARDS_PAGE}"));
     let text = only(&w, "app"); // one item, a bullet per page, its drifts under it
     assert!(text.starts_with(&format!("**Docs sweep: README.md, {CARDS_PAGE}.** *(S · docs)*\n")), "{text}");
-    assert!(text.contains("\n- README.md\n  - It still says Check; it is Check now since v1.3.1.\n  - It still says five tabs; it is six tabs since v1.3.0.\n  - Re-shoot docs/using/dashboard.png: with"), "{text}");
+    assert!(text.contains("\n- README.md\n  - It still says Check; it is Check now since v1.3.1.\n  - It still says five tabs; it is six tabs since v1.3.0.\n  - The picture docs/using/dashboard.png (64 × 32 px) is not retaken: no picture tool"), "{text}");
     assert!(text.contains("these pages no longer matching the app."), "{text}");
     assert_eq!(text.matches("Confirmed: the maintainer, 2026-10-13").count(), 1);
     let many = sweeping("many");
@@ -242,7 +242,7 @@ fn paths_are_tidied_and_nothing_drifted_says_so() {
     assert_eq!(sweep(&w, &["picture", &whole, "./docs/using/dashboard.png", "v1.3.1"]), "picture to re-shoot on README.md: docs/using/dashboard.png");
     drift(&w, "README.md", "Check", "Check now");
     assert_eq!(sweep(&w, &["queue"]), format!("2 queued: {CARDS_PAGE}, README.md"));
-    assert_eq!(only(&w, "app").matches("Re-shoot docs/using/dashboard.png").count(), 1);
+    assert_eq!(only(&w, "app").matches("The picture docs/using/dashboard.png").count(), 1);
     let (code, _, err) = docsweep::run_on(&w.q, &["drift".to_string(), "README.md".to_string()]);
     assert!(code == 1 && err.starts_with("usage: prw-dev run docsweep begin | drift "), "{code} {err}");
 }

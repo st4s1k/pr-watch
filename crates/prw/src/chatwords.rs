@@ -88,7 +88,7 @@ fn read_usage(kind: Option<prw_core::session::Kind>) -> String {
 /// One address of the page, read from the server that runs.
 fn address(state_dir: &StateDir, at: &str) -> Reply {
     prw_reads::addresses::read(at, |path| {
-        let (status, body) = prw_serve::get(state_dir, path)?;
+        let (status, body) = prw_serve::Serve::of(state_dir).get(path)?;
         if status == 200 {
             Ok(body)
         } else if status == 404 || status == 405 {

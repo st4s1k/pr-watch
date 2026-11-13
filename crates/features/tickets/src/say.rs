@@ -67,9 +67,9 @@ fn finishing(conn: &Connection, key: &str, prs: &[Pr]) -> String {
     }
 }
 
-/// The reason of the own task `key` was handed back as, while it is at Not yours.
+/// The reason of the own task `key` was handed back as, while it is at Not yours or done.
 fn own_task_of(conn: &Connection, key: &str, step: Option<&str>) -> Option<String> {
-    (step == Some("not_yours"))
+    matches!(step, Some("not_yours" | "done"))
         .then(|| claims::own_task(conn, key))
         .flatten()
 }
@@ -79,15 +79,15 @@ fn own_task_of(conn: &Connection, key: &str, step: Option<&str>) -> Option<Strin
 pub fn of(state_dir: &StateDir, conn: &Connection, key: &str, plan: &Plan, prs: &[Pr]) -> Value {
     let step = Ticket::of(conn, key).step_word();
     let step = step.as_deref();
-    let (say, yours) = if step == Some("done") {
+    let (say, yours) = if let Some(why) = own_task_of(conn, key, step) {
+        (format!("your own task · {why}."), true)
+    } else if step == Some("done") {
         return json!({"say": "the delivery is done.", "owner": NOT_YOU, "tone": ""});
     } else if step == Some("stopped") {
         (
             "you stopped it. Resume goes on from its plan.".to_string(),
             true,
         )
-    } else if let Some(why) = own_task_of(conn, key, step) {
-        (format!("your own task · {why}."), true)
     } else if ended::of(state_dir, conn, key).is_some() {
         (
             "its session ended. Resume goes on from its plan.".to_string(),

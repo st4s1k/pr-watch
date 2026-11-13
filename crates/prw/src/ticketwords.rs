@@ -51,7 +51,7 @@ pub fn run(app: &App, args: &Args, said: Parsed<Ticket>) -> Reply {
             if step == "pr" {
                 still_here(&conn, key)?;
             }
-            prw_tickets::say_step(registry, &mut conn, &me, (key, step), now)
+            prw_tickets::say_step(registry, state_dir, &mut conn, &me, (key, step), now)
         }
         Ticket::PrStaged(key) => {
             still_here(&conn, key)?;

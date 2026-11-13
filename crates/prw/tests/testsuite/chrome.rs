@@ -2587,8 +2587,8 @@ mod settings_controls {
         );
         assert_eq!(
             got["all"].as_array().unwrap().len(),
-            4,
-            "start, PR opened, merged, story done: {got}"
+            5,
+            "start, PR opened, merged, story done, a part by hand: {got}"
         );
         assert_eq!(
             got["picked"],

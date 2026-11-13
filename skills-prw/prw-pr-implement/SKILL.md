@@ -56,6 +56,10 @@ folder.
    itself: `step $KEY pr` is refused while no PR is open, so never say it before.
    A ticket with nothing to code (a walk or a check by hand): write plan.md, `prw now`, then `prw own $KEY "<why>"`
    last; it ends this session.
+   A ticket with code and a part by hand (a walk in staging no session can run): write `By hand: <what>` in plan.md,
+   build the code as always, and ask your user nothing about the hand part. After the merge PR Watch moves the
+   ticket to Pending, and it is your user's own task once you say `step $KEY done`. No code at all stays `prw own`.
+   Why: the maintainer, 2026-11-11: "put it in pending after code is merged, and I'll resolve it in chats".
    **A step or ask that answers "Stop:" (exit 3) means your user claimed the ticket, or it is no longer theirs to
    push** (reassigned, Done or out of its sprint: `step $KEY pr` asks Jira first). Run nothing more for it, push
    nothing. Leave your branch, your folder and the plan as they are.
@@ -323,7 +327,7 @@ done.
 ## plan.md
 
 PR Watch reads this file for the row and the card: keep the shape. The card reads only the lines "Repo:",
-"Why this repo:", "Also in:", "Merges first:", "Also needs:", "Tests not run here:" and "Not run by CI:", and the
+"Why this repo:", "Also in:", "Merges first:", "Also needs:", "Tests not run here:", "Not run by CI:" and "By hand:", and the
 criteria, each
 "- [planned|test written|done] <criterion>" with "  Test:" on the line under it. Beyond those, any other line or
 section is free, but no line outside the criteria starts with "- [planned]", "- [test written]" or "- [done]": the
@@ -343,6 +347,7 @@ Merges first: api
 Also needs: a ticket for ops, which PR Watch does not watch: the cancel queue's size
 Tests not run here: the database is not reachable
 Not run by CI: OrderControllerIT, it needs Docker, which the CI lacks
+By hand: walk the cancel flow in staging, no session can reach it
 
 ## Acceptance
 
@@ -355,7 +360,7 @@ Not run by CI: OrderControllerIT, it needs Docker, which the CI lacks
   Cannot fail first: the race does not show on demand; 12 runs passed with the change
 ```
 
-Leave out `Also in:`, `Merges first:`, `Also needs:`, `Tests not run here:`, `Not run by CI:` and `Cannot fail
+Leave out `Also in:`, `Merges first:`, `Also needs:`, `Tests not run here:`, `Not run by CI:`, `By hand:` and `Cannot fail
 first:` when they do not apply. A `## Posted` section comes last, only once you posted something your user's answer
 asked for (rule 6): one line each, where and the text.
 

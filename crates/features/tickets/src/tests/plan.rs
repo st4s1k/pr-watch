@@ -1,6 +1,17 @@
 use super::*;
 
 #[test]
+fn by_hand_line_first_counts_empty_is_none() {
+    let plan = parse("By hand: walk the flow\nBy hand: another\n");
+    assert_eq!(plan.hand.as_deref(), Some("walk the flow"));
+    assert_eq!(parse("By hand:\n").hand, None);
+    assert_eq!(
+        parse("By hand:   \nBy hand: later\n").hand.as_deref(),
+        Some("later")
+    );
+}
+
+#[test]
 fn the_plan_lines_and_criteria_are_read_and_the_first_of_each_counts() {
     let plan = parse(
             "Repo: api\nWhy this repo: it owns orders\nRepo: web\nAlso in: web: the Cancel button\n\

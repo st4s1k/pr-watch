@@ -15,7 +15,7 @@ use crate::event::StepEvent;
 use crate::question::{Question, QuestionEvent};
 use crate::ticket::Ticket;
 use crate::work::Work;
-use crate::{asks, firstpr, mirror, prs, unsent};
+use crate::{asks, claims, firstpr, mirror, plan, prs, unsent};
 
 /// A step word: the event it is on the step table, and the state it reaches.
 const STEPS: [(&str, StepEvent, &str); 7] = [
@@ -42,9 +42,11 @@ fn put(conn: &mut Connection, kind: &str, key: &str, value: &str) -> Result<(), 
 }
 
 /// `prw step <KEY> <word>`: the ticket's step as its session reports it. The step it is on already says nothing new.
-/// `pr` is the word `prw pr-staged` says for the session, once the PR exists: none open, it is refused.
+/// `pr` is the word `prw pr-staged` says for the session, once the PR exists: none open, it is refused. `done` on a ticket
+/// whose plan says `By hand:` makes it your own task too.
 pub fn step(
     reg: &Registry,
+    state_dir: &StateDir,
     conn: &mut Connection,
     session: &str,
     (key, word): (&str, &str),
@@ -60,7 +62,18 @@ pub fn step(
             )));
         }
     }
-    reached(reg, conn, session, (key, word), now)
+    let line = reached(reg, conn, session, (key, word), now)?;
+    // a ticket with a part by hand is your own task once its delivery is done
+    let hand = (word == "done")
+        .then(|| plan::of(state_dir, key).hand)
+        .flatten();
+    let Some(what) = hand else {
+        return Ok(line);
+    };
+    let by = if session.is_empty() { "cli" } else { session };
+    let own = claims::own(state_dir, reg, conn, (key, by, &what), now)
+        .unwrap_or_else(|refused| refused.to_string());
+    Ok(format!("{line}\n{own}"))
 }
 
 /// The step a word reaches, with no look for a PR: `prw pr-staged` has just opened it.

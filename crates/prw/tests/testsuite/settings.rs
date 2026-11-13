@@ -2377,6 +2377,21 @@ mod settings_page {
         server.stop();
     }
 
+    #[test]
+    fn jira_moves_has_the_hand_row() {
+        let s = Sandbox::new(PRW);
+        s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "jira_site": "https://acme.example"}"#);
+        world(&s);
+        s.jira_login();
+        let server = Server::start(&s, &[]);
+        let tickets = page(&server, "/settings/tickets").body;
+        assert!(
+            tickets.contains(r#"name="tickets.jira_moves.hand.status""#),
+            "{tickets}"
+        );
+        server.stop();
+    }
+
     /// The headings and the field names of Automation under its fold, in the order drawn: a heading as `# Name`.
     fn fold_order(html: &str) -> Vec<String> {
         let fold = html

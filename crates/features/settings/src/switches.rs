@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 
 use crate::file::{hours_of, hours_on, read_raw};
 use crate::save::save;
-use crate::{pattern, set};
+use crate::{pattern, set, Error};
 
 pub struct Switch {
     /// What the page and the words call it (`auto-fix` of `auto-fix-on`).
@@ -105,7 +105,7 @@ pub fn flip(
     on: bool,
     repo: Option<&str>,
     who: &str,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     let Some(name) = repo else {
         set::key(state_dir, switch.path, json!(on), who)?;
         let said = if on && !switch.short.is_empty() {
@@ -116,7 +116,10 @@ pub fn flip(
         return Ok(said);
     };
     if switch.id != "auto-review" {
-        return Err(format!("{} has no switch per repo", switch.name));
+        return Err(Error::Refused(format!(
+            "{} has no switch per repo",
+            switch.name
+        )));
     }
     let mut raw = set::open(state_dir)?;
     let hit = raw["repos"].as_array_mut().and_then(|repos| {
@@ -125,7 +128,7 @@ pub fn flip(
             .find(|entry| entry["name"] == json!(name) || entry["repo"] == json!(name))
     });
     let Some(entry) = hit else {
-        return Err(format!("unknown repo {name}"));
+        return Err(Error::UnknownRepo(name.to_string()));
     };
     match (entry.as_object_mut(), on) {
         (Some(map), true) => map.remove("auto_review"),
@@ -141,7 +144,7 @@ pub fn flip(
 }
 
 /// `auto-review-hours <from> <to>` or `on` or `off`: the working hours, local time, 24 h.
-pub fn hours(state_dir: &StateDir, said: Hours, who: &str) -> Result<String, String> {
+pub fn hours(state_dir: &StateDir, said: Hours, who: &str) -> Result<String, Error> {
     match said {
         Hours::On => put_hours(state_dir, ("", ""), Some(true), who),
         Hours::Off => put_hours(state_dir, ("", ""), Some(false), who),
@@ -156,7 +159,7 @@ pub fn put_hours(
     (from, to): (&str, &str),
     on: Option<bool>,
     who: &str,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     let raw = read_raw(state_dir)?.unwrap_or_else(|| json!({}));
     let saved = hours_of(&raw);
     let time = |given: &str, end: &str, default: &str| {
@@ -166,7 +169,9 @@ pub fn put_hours(
                 .and_then(pattern::hhmm)
                 .unwrap_or_else(|| default.to_string()))
         } else {
-            pattern::hhmm(given).ok_or("a time of day, 24 h (HH:MM, e.g. 08:00)".to_string())
+            pattern::hhmm(given).ok_or(Error::Refused(
+                "a time of day, 24 h (HH:MM, e.g. 08:00)".into(),
+            ))
         }
     };
     let (from, to) = (time(from, "from", "08:00")?, time(to, "to", "19:00")?);

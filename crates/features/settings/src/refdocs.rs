@@ -5,6 +5,8 @@ use std::path::{Component, Path};
 
 use sha2::{Digest, Sha256};
 
+use crate::Error;
+
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
@@ -64,8 +66,8 @@ pub(crate) fn file_hash(folder: &str, path: &str) -> String {
 }
 
 /// The hash that stands for the folder's commit: over each file's path and hash, in path order.
-pub(crate) fn hash(folder: &str) -> Result<String, String> {
-    fs::read_dir(folder).map_err(|_| "folder cannot be read".to_string())?;
+pub(crate) fn hash(folder: &str) -> Result<String, Error> {
+    fs::read_dir(folder).map_err(|_| Error::from("folder cannot be read"))?;
     let mut sum = Sha256::new();
     for path in files(folder) {
         sum.update(format!("{path}\0{}\n", file_hash(folder, &path)));
@@ -74,9 +76,10 @@ pub(crate) fn hash(folder: &str) -> Result<String, String> {
 }
 
 /// One level of `dir` by name, a folder with "/" after it.
-pub(crate) fn ls(folder: &str, dir: &str) -> Result<String, String> {
-    let at = inside(folder, dir).ok_or_else(|| format!("{dir}: not in the folder"))?;
-    let entries = fs::read_dir(&at).map_err(|why| format!("{dir}: {why}"))?;
+pub(crate) fn ls(folder: &str, dir: &str) -> Result<String, Error> {
+    let at =
+        inside(folder, dir).ok_or_else(|| Error::Refused(format!("{dir}: not in the folder")))?;
+    let entries = fs::read_dir(&at).map_err(|why| Error::Refused(format!("{dir}: {why}")))?;
     let mut names: Vec<String> = entries
         .flatten()
         .filter(|entry| visible(&entry.file_name()))
@@ -95,9 +98,10 @@ pub(crate) fn ls(folder: &str, dir: &str) -> Result<String, String> {
 }
 
 /// The text of one file.
-pub(crate) fn show(folder: &str, path: &str) -> Result<String, String> {
-    let file = inside(folder, path).ok_or_else(|| format!("{path}: not in the folder"))?;
+pub(crate) fn show(folder: &str, path: &str) -> Result<String, Error> {
+    let file =
+        inside(folder, path).ok_or_else(|| Error::Refused(format!("{path}: not in the folder")))?;
     fs::read(&file)
         .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-        .map_err(|why| format!("{path}: {why}"))
+        .map_err(|why| Error::Refused(format!("{path}: {why}")))
 }

@@ -8,7 +8,7 @@ use serde_json::json;
 
 use crate::fields::{broken, field, whole};
 use crate::file::read_raw;
-use crate::{set, switches};
+use crate::{set, switches, Error};
 
 /// 60 -> "1 min", 3600 -> "1 h", 0 -> "manual".
 pub fn interval_text(seconds: i64) -> String {
@@ -20,15 +20,15 @@ pub fn interval_text(seconds: i64) -> String {
     }
 }
 
-fn need_config(state_dir: &StateDir) -> Result<(), String> {
+fn need_config(state_dir: &StateDir) -> Result<(), Error> {
     match read_raw(state_dir)? {
         Some(_) => Ok(()),
-        None => Err("no config.json yet: run the setup first".into()),
+        None => Err(Error::NoConfig),
     }
 }
 
 /// A header preset or the panel's duration: `check_interval`, or with `after` the after-hours one.
-fn interval(state_dir: &StateDir, after: bool, seconds: Option<i64>) -> Result<String, String> {
+fn interval(state_dir: &StateDir, after: bool, seconds: Option<i64>) -> Result<String, Error> {
     let key = if after {
         "after_hours_interval"
     } else {
@@ -64,7 +64,7 @@ fn interval(state_dir: &StateDir, after: bool, seconds: Option<i64>) -> Result<S
 }
 
 /// What's new's "Don't show this after updates" and Settings' switch: `update_show_whats_new`.
-fn whats_new(state_dir: &StateDir, on: Option<bool>) -> Result<String, String> {
+fn whats_new(state_dir: &StateDir, on: Option<bool>) -> Result<String, Error> {
     let on = on.ok_or("on: true or false")?;
     need_config(state_dir)?;
     set::key(
@@ -99,10 +99,10 @@ impl Press<'_> {
     }
 
     /// The working hours' picker and switch: a time left out (empty) keeps the saved one, and so does `on` left out.
-    fn hours(&self, from: &str, to: &str, on: Option<bool>) -> Result<String, String> {
+    fn hours(&self, from: &str, to: &str, on: Option<bool>) -> Result<String, Error> {
         need_config(self.state_dir)?;
         switches::put_hours(self.state_dir, (from, to), on, &self.by)
-            .map_err(|why| format!("Not saved: {why}"))
+            .map_err(|why| Error::Refused(format!("Not saved: {why}")))
     }
 
     /// A switch by its word, `<id>-on`, `<id>-off` or `repo-<id>-on|off` on `repo`: None when the word names no
@@ -123,9 +123,9 @@ impl Press<'_> {
     }
 }
 
-fn said(result: Result<String, String>) -> (bool, String) {
+fn said(result: Result<String, Error>) -> (bool, String) {
     match result {
         Ok(message) => (true, message),
-        Err(message) => (false, message),
+        Err(why) => (false, why.to_string()),
     }
 }

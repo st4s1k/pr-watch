@@ -4,8 +4,9 @@ use prw_core::statedir::StateDir;
 
 use serde_json::{json, Value};
 
-use crate::file::{broken, read_raw};
+use crate::file::read_raw;
 use crate::save::save;
+use crate::Error;
 
 /// Who a word or a press is, in the settings log: `PR_WATCH_BY`, else the word itself.
 pub fn by(word: &str) -> String {
@@ -16,10 +17,7 @@ pub fn by(word: &str) -> String {
 }
 
 /// config.json as it is, for a change: an error says why it cannot be changed (it does not read).
-pub fn open(state_dir: &StateDir) -> Result<Value, String> {
-    if let Some(why) = broken(state_dir) {
-        return Err(why);
-    }
+pub fn open(state_dir: &StateDir) -> Result<Value, Error> {
     Ok(read_raw(state_dir)?.unwrap_or_else(|| json!({})))
 }
 
@@ -36,7 +34,7 @@ pub fn put(raw: &mut Value, path: &[&str], value: Value) {
 }
 
 /// Save `path` = `value`, as `who`.
-pub fn key(state_dir: &StateDir, path: &[&str], value: Value, who: &str) -> Result<(), String> {
+pub fn key(state_dir: &StateDir, path: &[&str], value: Value, who: &str) -> Result<(), Error> {
     let mut raw = open(state_dir)?;
     put(&mut raw, path, value);
     save(state_dir, &raw, false, who)

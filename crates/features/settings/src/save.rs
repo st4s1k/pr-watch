@@ -8,13 +8,14 @@ use serde_json::{json, Value};
 
 use crate::defaults::expanded;
 use crate::file::{moved, read_raw};
+use crate::Error;
 
 /// One change: the key, its old value and its new one (null, null for a repo that comes or goes).
 pub type Change = (String, Value, Value);
 
 /// Write `clean` as config.json (`backup`: the version that reads goes to config.json.bak first, one that does not to
 /// config.json.broken), then one line of what changed, with `by`.
-pub fn save(state_dir: &StateDir, clean: &Value, backup: bool, by: &str) -> Result<(), String> {
+pub fn save(state_dir: &StateDir, clean: &Value, backup: bool, by: &str) -> Result<(), Error> {
     let file = state_dir.config();
     let old = read_raw(state_dir);
     if backup && file.exists() {
@@ -22,18 +23,21 @@ pub fn save(state_dir: &StateDir, clean: &Value, backup: bool, by: &str) -> Resu
         let temp = file.with_extension("json.bak.tmp");
         fs::copy(&file, &temp)
             .and_then(|_| fs::rename(&temp, file.with_extension(format!("json.{target}"))))
-            .map_err(|why| format!("the backup is not kept: {why}"))?;
+            .map_err(Error::NoBackup)?;
     }
     let mut written = clean.clone();
     if let Some(map) = written.as_object_mut() {
         map.remove("state_dir");
     }
-    let text = serde_json::to_string_pretty(&written).map_err(|why| why.to_string())?;
+    let text = serde_json::to_string_pretty(&written)?;
     let temp = file.with_extension("json.tmp");
     fs::create_dir_all(state_dir)
         .and_then(|()| fs::write(&temp, format!("{text}\n")))
         .and_then(|()| fs::rename(&temp, &file))
-        .map_err(|why| format!("{} is not saved: {why}", file.display()))?;
+        .map_err(|why| Error::NotSaved {
+            path: file.clone(),
+            why,
+        })?;
     if let Ok(Some(old)) = old {
         let said = changes(&old, clean)
             .iter()

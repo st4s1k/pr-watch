@@ -201,10 +201,10 @@ impl Fields {
 /// An old .item text as the pair. `titles`: a title with its full stops off, its item's id (what "Pinned: after <title>" names). The
 /// tag sits right after the title, else it is the first one anywhere (taken out of the .md); none gives size S and the lane's kind,
 /// with a note. A line it cannot map stays in the .md and adds a note. Else one line saying why not: the id, then the fault
-pub fn from_text(id: &str, lane: &str, text: &str, titles: &HashMap<String, String>) -> Result<Converted, String> {
+pub fn from_text(id: &str, lane: &str, text: &str, titles: &HashMap<String, String>) -> Result<Converted, Error> {
     let title = title_of_text(text);
     if title.is_empty() {
-        return Err(format!("{id}: no bold title"));
+        return Err(Error::Refused(format!("{id}: no bold title")));
     }
     let after = HEAD.replace(text, "").to_string();
     let mut notes = vec![];
@@ -250,8 +250,8 @@ pub fn from_text(id: &str, lane: &str, text: &str, titles: &HashMap<String, Stri
     let rel = rel_of("queued", lane, id);
     let item = check(&Value::Object(f.rec).to_string(), &rel, lane)
         .map_err(|why| match why {
-            Error::Item { why, .. } => format!("{id}: {why}"),
-            other => format!("{id}: {other}"),
+            Error::Item { why, .. } => Error::Item { rel: id.to_string(), why },
+            other => Error::Refused(format!("{id}: {other}")),
         })?;
     let to_later = f.to_later && item.done.is_none();
     Ok(Converted { item, md: kept.join("\n").trim().to_string() + "\n", later: to_later, notes })

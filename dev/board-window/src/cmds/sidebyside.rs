@@ -291,8 +291,8 @@ pub fn parse(args: &[String], config: &str) -> Result<Options, Error> {
 /// What the run reaches outside itself: the real words (neutral.rs's pairs), headless Chrome and the Swift tools; the tests give their own
 pub struct World<'a> {
     pub pairs: Vec<Pair>,
-    pub shoot: &'a dyn Fn(&Path, &Path, u32, u32) -> Result<(), String>,
-    pub swift: &'a dyn Fn(&str, &[String], &str) -> Result<String, String>,
+    pub shoot: &'a dyn Fn(&Path, &Path, u32, u32) -> Result<(), Error>,
+    pub swift: &'a dyn Fn(&str, &[String], &str) -> Result<String, Error>,
 }
 
 /// Node's path.resolve: absolute, `..` and `.` gone
@@ -318,7 +318,7 @@ fn neutral_copy(a: &Options, page: &str, w: &World, shot: &Path) -> Result<(), E
     let text = with_base(&neutral::page(&html, &w.pairs), &folder); // its own files
     let file = PathBuf::from(format!("{}.html", shot.display()));
     std::fs::write(&file, text).at(file.display().to_string())?;
-    Ok((w.shoot)(&file, shot, width, height)?)
+    (w.shoot)(&file, shot, width, height)
 }
 
 /// Stops the run while the shot picture shows a real word; `blur`: the built half's are blurred first. The halves meet halfway

@@ -3,6 +3,8 @@
 // ~/.cache/chrome-headless-shell/current: no updater). Its own profile, mock keychain, basic password store; killed as soon as
 // the PNG is written (it does not always exit by itself). No window: nothing shows on the screen.
 use super::pngdpi;
+use crate::error::IoAt;
+use crate::Error;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -33,7 +35,7 @@ fn written(png: &Path) -> bool {
 }
 
 /// Shoots file `html` at `width` x `height` CSS px into `png`; an error when Chrome wrote nothing
-pub fn shoot(html: &Path, png: &Path, width: u32, height: u32) -> Result<(), String> {
+pub fn shoot(html: &Path, png: &Path, width: u32, height: u32) -> Result<(), Error> {
     let _ = std::fs::remove_file(png);
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     let profile = std::env::temp_dir().join(format!("mock-chrome-{}-{nanos}", std::process::id()));
@@ -63,6 +65,6 @@ pub fn shoot(html: &Path, png: &Path, width: u32, height: u32) -> Result<(), Str
     }
     let _ = Command::new("pkill").arg("-f").arg(format!("user-data-dir={}", profile.display())).status();
     let _ = std::fs::remove_dir_all(&profile);
-    let data = std::fs::read(png).map_err(|_| "no screenshot written".to_string())?;
-    std::fs::write(png, pngdpi::with_dpi(&data, 144)).map_err(|e| format!("{}: {e}", png.display()))
+    let data = std::fs::read(png).map_err(|_| Error::Failed("no screenshot written".into()))?;
+    std::fs::write(png, pngdpi::with_dpi(&data, 144)).at(png.display().to_string())
 }

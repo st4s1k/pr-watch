@@ -39,7 +39,7 @@ impl Made {
     }
 
     /// readwords: each line's matches of the pattern it is given, 10 px a letter, 20 px high; blurboxes: the call kept, the lines it touches gone
-    fn swift(&self, name: &str, args: &[String], given: &str) -> Result<String, String> {
+    fn swift(&self, name: &str, args: &[String], given: &str) -> Result<String, Error> {
         if name == "blurboxes" {
             self.blurred.borrow_mut().push(args[1..].join(" "));
             let boxes: Vec<Vec<f64>> = args[1..].iter().map(|b| b.split(',').map(|n| n.parse().unwrap()).collect()).collect();
@@ -49,7 +49,7 @@ impl Made {
             });
             return Ok(String::new());
         }
-        let pattern = Regex::new(given.trim()).map_err(|e| e.to_string())?;
+        let pattern = Regex::new(given.trim()).map_err(|e| Error::Failed(e.to_string()))?;
         let mut out = String::new();
         for (text, x, y) in self.lines.borrow().iter() {
             for m in pattern.find_iter(text) {
@@ -64,10 +64,10 @@ impl Made {
 }
 
 /// A shot of 2 x the window in black; nothing written, and an error, for the page named
-fn shoot(fail: &'static str) -> impl Fn(&Path, &Path, u32, u32) -> Result<(), String> {
+fn shoot(fail: &'static str) -> impl Fn(&Path, &Path, u32, u32) -> Result<(), Error> {
     move |html, out, w, h| {
         if html.file_name().unwrap().to_str().unwrap() == fail {
-            return Err("no screenshot written".to_string());
+            return Err(Error::Failed("no screenshot written".to_string()));
         }
         fs::write(out, png(2 * w, 2 * h, false)).unwrap();
         Ok(())

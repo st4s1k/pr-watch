@@ -80,7 +80,7 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
             }
             match (&l.runner, &l.flight) {
                 // not "nothing runs": what runs is not known
-                (Err(why), _) | (_, Err(why)) => quiet(ui, why.as_str(), RED),
+                (Err(why), _) | (_, Err(why)) => quiet(ui, why.to_string(), RED),
                 (_, Ok(InFlight::Item(f))) => {
                     let pressed = item(ui, l.key, f, unit, &b.web, runner_session(r, l.key), f.vip);
                     if pressed == Some(StageName::Check) {

@@ -7,6 +7,7 @@
 // build shows: three runners woken at once never all start. A read that fails is said and the gate looks at the week alone;
 // when builds may use the whole week (gate.json's mode) there is no read. The tools loop asks in its own process (`ask_at`).
 use super::cmd::panic_line;
+use crate::Error;
 use crate::reader::gaterule::{Gate, Mode};
 use crate::ship::world::Real as Ship;
 use crate::ship::World as _;
@@ -39,7 +40,7 @@ pub struct Claim {
 pub trait GateWorld {
     fn say(&mut self, line: &str);
     fn sleep(&mut self, seconds: u64);
-    fn board(&mut self) -> Result<Value, String>;
+    fn board(&mut self) -> Result<Value, Error>;
     fn usage(&mut self, figures: &[String]) -> bool;
     fn now(&mut self) -> Timestamp;
 }
@@ -145,8 +146,8 @@ impl GateWorld for Real<'_> {
     }
 
     /// Read in this process: a read that fails in the program is the why
-    fn board(&mut self) -> Result<Value, String> {
-        catch_unwind(AssertUnwindSafe(|| crate::progress::read(self.tools))).map_err(|panic| panic_line(panic.as_ref()))
+    fn board(&mut self) -> Result<Value, Error> {
+        catch_unwind(AssertUnwindSafe(|| crate::progress::read(self.tools))).map_err(|panic| Error::Failed(panic_line(panic.as_ref())))
     }
 
     /// `usage --gate <figures>`, in this process. A usage tool that fails in the program: no build starts, said

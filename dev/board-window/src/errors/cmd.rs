@@ -6,6 +6,7 @@ use super::watch::errorwatch;
 use super::world::Real;
 use super::{errors_loop, ErrorsWorld, NAP};
 use crate::loops::cmd::{until_stop, Words};
+use crate::Error;
 use std::path::Path;
 
 /// Always 0: the loop ends at Stop
@@ -34,7 +35,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
 }
 
 /// The devboard's press (Clear on its Errors card), in the window's own process: what it printed, or what it failed with
-pub fn press(tools: &Path, args: &[String]) -> Result<String, String> {
+pub fn press(tools: &Path, args: &[String]) -> Result<String, Error> {
     let (out, errs) = call(tools, args);
-    if errs.is_empty() { Ok(out.join("\n")) } else { Err(errs.join("\n")) }
+    if errs.is_empty() { Ok(out.join("\n")) } else { Err(Error::Failed(errs.join("\n"))) }
 }

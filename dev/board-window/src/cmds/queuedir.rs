@@ -5,6 +5,7 @@
 // (queue.log says why).
 use super::files::with_lock;
 use crate::queue::Queue;
+use crate::error::IoAt;
 use crate::Error;
 use std::path::Path;
 
@@ -59,23 +60,23 @@ fn states(how: &str) -> &'static [&'static str] {
 }
 
 /// A move's result saved: a refused move is said for the board's Errors too, nothing is committed
-fn saved(q: &Queue, moved: Result<(), String>, message: &str) -> Went {
+fn saved(q: &Queue, moved: Result<(), Error>, message: &str) -> Went {
     match moved {
         Ok(()) if q.save(message) => Went::Pushed,
         Ok(()) => Went::NotPushed,
         Err(why) => {
             q.not_queued(&format!("queue move: {why}"));
-            Went::Refused(why)
+            Went::Refused(why.to_string())
         }
     }
 }
 
 /// An edit's result saved: a refusal is said on stderr only, nothing is committed
-fn edited(q: &Queue, done: Result<(), String>, message: &str) -> Went {
+fn edited(q: &Queue, done: Result<(), Error>, message: &str) -> Went {
     match done {
         Ok(()) if q.save(message) => Went::Pushed,
         Ok(()) => Went::NotPushed,
-        Err(why) => Went::Refused(why),
+        Err(why) => Went::Refused(why.to_string()),
     }
 }
 
@@ -109,14 +110,14 @@ fn go(q: &Queue, args: &[String]) -> Went {
         "sync" if q.sync() => Went::Pushed,
         "sync" => Went::NotPushed,
         "parkinbox" => match q.park_inbox(word(1), word(2)) {
-            Err(why) => Went::Refused(why),
+            Err(why) => Went::Refused(why.to_string()),
             Ok(None) => Went::Refused(format!("queuedir parkinbox: no inbox item '{}'", word(1))),
             Ok(Some(title)) => edited(q, Ok(()), &format!("parked: {title}")),
         },
         "fold" => fold(q, word(1), word(2), word(3), &args[4..]),
         _ => change(q, how, word(1), word(2), word(3), word(4)),
     })
-    .unwrap_or_else(|why| Went::Refused(why.into()))
+    .unwrap_or_else(|why| Went::Refused(why.to_string()))
 }
 
 /// `fold <lane> <size> <title> <id> <id>...` with the lock held
@@ -144,9 +145,9 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
     if text && state == "queued" && !by_runner && q.is_building(lane, &title) {
         return Went::Refused(format!("queuedir {how}: '{title}' is building now (the last start: line of the {lane} lane names it); change it after the build ends"));
     }
-    let read = |file: &str| std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"));
+    let read = |file: &str| std::fs::read_to_string(file).at(file);
     let base = last.rsplit('/').next().unwrap_or(last);
-    let ok = |r: Result<String, String>| r.map(|_| ());
+    let ok = |r: Result<String, Error>| r.map(|_| ());
     match how {
         "replace" => edited(q, read(last).and_then(|t| q.replace(lane, &name, &t, state)), &format!("part: {title}{}", if more.is_empty() { String::new() } else { format!(" ({more})") })),
         "replace-part" => edited(q, read(more).and_then(|t| q.replace_part(lane, &name, last, &t, state)), &format!("words: {title} ({base})")),

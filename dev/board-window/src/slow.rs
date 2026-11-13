@@ -9,6 +9,7 @@
 // kept list is stale, at most once a day while all is well.
 use notify::{RecursiveMode, Watcher};
 use crate::reader::agy::{self, AgyCatalog};
+use crate::error::IoAt;
 use crate::Error;
 use crate::restart;
 use std::io::Read;
@@ -82,8 +83,8 @@ fn run(call: &[String], dir: &Path, limit: Duration) -> String {
 
 /// What `call` prints when it succeeds; else why not: "agy: exit 1: <its last line of errors>", or that it did not start
 /// or did not answer in time
-pub(crate) fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String, String> {
-    let (program, args) = call.split_first().ok_or("no command")?;
+pub(crate) fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String, Error> {
+    let (program, args) = call.split_first().ok_or_else(|| Error::Failed("no command".into()))?;
     let name = Path::new(program).file_name().map_or(program.clone(), |n| n.to_string_lossy().into_owned());
     let mut child = Command::new(program)
         .args(args)
@@ -92,7 +93,7 @@ pub(crate) fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("{name}: {e}"))?;
+        .at(&name)?;
     let all = |pipe: Option<Box<dyn Read + Send>>| {
         std::thread::spawn(move || {
             let mut text = String::new();
@@ -118,14 +119,14 @@ pub(crate) fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String
     };
     // a call stopped at its limit is not waited for: a helper it started may hold its pipes open long after
     let Some(status) = status else {
-        return Err(format!("{name}: no answer in {} s", limit.as_secs()));
+        return Err(Error::Failed(format!("{name}: no answer in {} s", limit.as_secs())));
     };
     let (out, err) = (out.join().unwrap_or_default(), err.join().unwrap_or_default());
     match status {
         s if s.success() => Ok(out),
         s => {
             let last = err.lines().rev().find(|l| !l.trim().is_empty()).map_or(String::new(), |l| format!(": {}", l.trim()));
-            Err(format!("{name}: exit {}{last}", s.code().map_or("by a signal".to_string(), |c| c.to_string())))
+            Err(Error::Failed(format!("{name}: exit {}{last}", s.code().map_or("by a signal".to_string(), |c| c.to_string()))))
         }
     }
 }
@@ -140,11 +141,11 @@ pub(crate) fn keep(tools: &Path, name: &str, text: &str) {
 }
 
 /// What the quota call gave, as state/.progress-quota.json keeps it: when, whether it worked, its output, why it failed
-fn quota_json(answer: &Result<String, String>) -> String {
+fn quota_json(answer: &Result<String, Error>) -> String {
     let at = jiff::Timestamp::now().as_second();
     let (ok, out, err) = match answer {
-        Ok(text) => (true, text.as_str(), ""),
-        Err(why) => (false, "", why.as_str()),
+        Ok(text) => (true, text.clone(), String::new()),
+        Err(why) => (false, String::new(), why.to_string()),
     };
     serde_json::json!({"at": at, "ok": ok, "out": out, "err": err}).to_string()
 }

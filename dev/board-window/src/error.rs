@@ -38,16 +38,12 @@ pub enum Error {
     /// A queue file that does not pass its checks: its path under `dev/queue` and the first fault, said as `<rel>: <why>`.
     #[error("{rel}: {why}")]
     Item { rel: String, why: String },
-    /// What a devboard part not yet converted said, a `String` until its part is converted.
+    /// A queue file whose lane is not the folder it lies in: `<rel>: lane "<lane>" but its folder is <folder>`. The lane repair acts on it.
+    #[error("{rel}: lane \"{lane}\" but its folder is {folder}")]
+    WrongLane { rel: String, lane: String, folder: String },
+    /// The words of a `Told` command (its code, its out and its err), which `cmds/told.rs` turns into an error.
     #[error("{0}")]
     Part(String),
-}
-
-/// A part still on `String` keeps `?`: its words are carried as they are (`#[from]` needs a cause that is an `Error`).
-impl From<String> for Error {
-    fn from(words: String) -> Error {
-        Error::Part(words)
-    }
 }
 
 impl Error {
@@ -69,25 +65,19 @@ impl Error {
             Error::Unread(w) => Error::Unread(w.clone()),
             Error::Time(e) => Error::Time(e.clone()),
             Error::Item { rel, why } => Error::Item { rel: rel.clone(), why: why.clone() },
+            Error::WrongLane { rel, lane, folder } => Error::WrongLane { rel: rel.clone(), lane: lane.clone(), folder: folder.clone() },
             Error::Part(w) => Error::Part(w.clone()),
         }
     }
 
     /// The exit code of a `prw-dev run` command: 2 for a wrong word or a build that waits, 1 for the rest.
-    /// A part not yet converted says a wrong word by starting with `usage:`; that goes with `Part`.
+    /// A `Told` command says a wrong word by starting with `usage:`; that goes with `Part`.
     pub fn exit_code(&self) -> i32 {
         match self {
             Error::Usage(_) | Error::Waits(_) => 2,
             Error::Part(words) if words.starts_with("usage:") => 2,
             _ => 1,
         }
-    }
-}
-
-/// The words of the parts still on `String` keep `?` working. Goes when the last part is converted.
-impl From<Error> for String {
-    fn from(why: Error) -> String {
-        why.to_string()
     }
 }
 

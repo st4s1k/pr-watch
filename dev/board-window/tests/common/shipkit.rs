@@ -3,6 +3,7 @@
 // goes well unless a test says otherwise. Used by park.rs, release.rs, push.rs, shipmark.rs and ship.rs.
 #![allow(dead_code)] // each test file uses some of these
 
+use prw_dev::Error;
 use std::collections::BTreeMap;
 use prw_dev::ship::macwait::MacWait;
 use prw_dev::ship::mark::Flight;
@@ -210,8 +211,9 @@ impl World for Kit {
         self.step(format!("keep the log of {version}"));
         format!("/t/sessions/release-{version}-failed-1146.log")
     }
-    fn mac_waits(&mut self) -> Result<Vec<MacWait>, String> {
-        if self.macs.len() > 1 { self.macs.remove(0) } else { self.macs.first().cloned().unwrap_or(Ok(vec![])) }
+    fn mac_waits(&mut self) -> Result<Vec<MacWait>, Error> {
+        let at = if self.macs.len() > 1 { self.macs.remove(0) } else { self.macs.first().cloned().unwrap_or(Ok(vec![])) };
+        at.map_err(Error::Failed)
     }
     fn is_ancestor(&mut self, _a: &str, _b: &str) -> bool {
         if self.ancestors.is_empty() { true } else { self.ancestors.remove(0) }

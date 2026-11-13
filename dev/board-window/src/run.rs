@@ -1,6 +1,7 @@
 // What a press runs, on a thread of its own so the window never waits: one of the commands moved into Rust (cmds/) runs
 // in this process; any other is the program's own part, `prw-dev run <args>` (PRW_BY=board, so queue.log says a press from the
 // board). A press that fails comes back as a line in Notifications. Tests use the Recorder in place of the shell.
+use crate::Error;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
@@ -28,7 +29,7 @@ pub fn or_else(mut first: Cmd, words: &[&str]) -> Cmd {
 
 /// Runs a command's calls with `runner`: its last answer, or the first failure; after ELSE the calls run only if the
 /// ones before failed
-pub fn run_steps(runner: &dyn Runner, steps: &[Vec<String>]) -> Result<String, String> {
+pub fn run_steps(runner: &dyn Runner, steps: &[Vec<String>]) -> Result<String, Error> {
     let at = steps.iter().position(|s| s.first().map(String::as_str) == Some(ELSE));
     let (way, other) = match at {
         Some(i) => (&steps[..i], &steps[i + 1..]),
@@ -50,7 +51,7 @@ pub fn now_iso() -> String {
 
 /// Runs one command (the words after `prw-dev run`): what it printed, or why it failed
 pub trait Runner: Send + Sync {
-    fn run(&self, args: &[String]) -> Result<String, String>;
+    fn run(&self, args: &[String]) -> Result<String, Error>;
 }
 
 /// The real one: a moved command in this process, else the program's own part in the tools folder
@@ -59,16 +60,15 @@ pub struct Shell {
 }
 
 impl Runner for Shell {
-    fn run(&self, args: &[String]) -> Result<String, String> {
+    fn run(&self, args: &[String]) -> Result<String, Error> {
         if let Some(answer) = crate::cmds::run(&self.tools, args, true) {
-            return answer.map_err(|e| e.to_string());
+            return answer;
         }
         let out = crate::bundle::part(&self.tools)
             .args(args)
             .current_dir(&self.tools)
             .env("PRW_BY", "board")
-            .output()
-            .map_err(|e| e.to_string())?;
+            .output()?;
         let said = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim().to_string();
         if out.status.success() {
             return Ok(said(&out.stdout));
@@ -77,7 +77,7 @@ impl Runner for Shell {
             .into_iter()
             .find(|s| !s.is_empty())
             .unwrap_or_else(|| format!("exit {}", out.status.code().unwrap_or(1)));
-        Err(why)
+        Err(Error::Failed(why))
     }
 }
 
@@ -93,7 +93,7 @@ pub enum Then {
 pub struct Done {
     pub what: String,
     pub then: Then,
-    pub answer: Result<String, String>,
+    pub answer: Result<String, Error>,
 }
 
 /// The last line of a failure, at most 140 characters, as the terminal board said it (parkio.ts failureLine)
@@ -154,14 +154,14 @@ impl Recorder {
 }
 
 impl Runner for Recorder {
-    fn run(&self, args: &[String]) -> Result<String, String> {
+    fn run(&self, args: &[String]) -> Result<String, Error> {
         self.calls.lock().unwrap().push(args.to_vec());
         std::thread::sleep(*self.slow.lock().unwrap());
         if let Some(word) = self.refused.lock().unwrap().as_ref() {
             if args.contains(word) {
-                return Err(format!("{word} refused"));
+                return Err(Error::Failed(format!("{word} refused")));
             }
         }
-        self.answer.lock().unwrap().clone()
+        self.answer.lock().unwrap().clone().map_err(Error::Failed)
     }
 }

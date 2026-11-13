@@ -2,6 +2,7 @@
 // (vendor.rs). The first scan sets the baseline and queues nothing, a key is queued once with one item per lane, a false
 // positive a build named is marked and not queued, Docker down is a line and no stop, and a hole in a bundled file is one bug
 // item. They were runner/ts/tests/sonar.test.mjs and vendored.test.mjs. No server, no Docker and no OSV-Scanner is asked.
+use prw_dev::Error;
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
@@ -88,19 +89,19 @@ impl SonarWorld for Made {
         self.scans += 1;
         std::mem::take(&mut self.scan)
     }
-    fn issues(&mut self) -> Result<Vec<Issue>, String> {
-        self.issues.clone()
+    fn issues(&mut self) -> Result<Vec<Issue>, Error> {
+        self.issues.clone().map_err(Error::Failed)
     }
-    fn maintainability(&mut self) -> Result<u64, String> {
+    fn maintainability(&mut self) -> Result<u64, Error> {
         Ok(5)
     }
     fn messages(&mut self, from: &str, to: &str) -> Vec<String> {
         assert_eq!((from, to), ("old", "new"));
         self.messages.clone()
     }
-    fn mark_false(&mut self, key: &str, why: &str) -> Result<(), String> {
+    fn mark_false(&mut self, key: &str, why: &str) -> Result<(), Error> {
         if self.no_mark {
-            return Err("sonar api post /api/issues/do_transition failed: Insufficient privileges\nmore".to_string());
+            return Err(Error::Failed("sonar api post /api/issues/do_transition failed: Insufficient privileges\nmore".to_string()));
         }
         self.marked.push((key.to_string(), why.to_string()));
         Ok(())
@@ -111,8 +112,8 @@ impl SonarWorld for Made {
 }
 
 impl VendorWorld for Made {
-    fn vendor_files(&mut self) -> Result<(Vec<Vendored>, Vec<String>), String> {
-        self.vendor.clone()
+    fn vendor_files(&mut self) -> Result<(Vec<Vendored>, Vec<String>), Error> {
+        self.vendor.clone().map_err(Error::Failed)
     }
     fn osv(&mut self, lock: &str) -> Osv {
         assert!(lock.contains("\"node_modules/htmx.org\""), "{lock}");

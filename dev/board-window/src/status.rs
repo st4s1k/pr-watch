@@ -12,6 +12,7 @@
 // "Build as drawn"): only one Mac's runners build at a time. Another Mac building is normal, so that row is plain and
 // not counted. The lock is read in Rust (reader/originlock.rs).
 use crate::clock;
+use crate::Error;
 use crate::icons::Icon;
 use crate::read::{build_lock, holds, runner as runner_of, stuck, watchdog as watchdog_of};
 use crate::reader::doctors::MOST;
@@ -71,7 +72,7 @@ fn stuck_check(r: &Value) -> Check {
     let mut check = Check { name: "Stuck", tone: Tone::Good, state: "Nothing stuck".into(), more: String::new(), lines: vec![], things: 0, help: "" };
     match stuck(r) {
         Err(why) => {
-            (check.tone, check.state, check.lines, check.things) = (Tone::Bad, "Not read".into(), vec![why], 1);
+            (check.tone, check.state, check.lines, check.things) = (Tone::Bad, "Not read".into(), vec![why.to_string()], 1);
         }
         Ok(rows) if !rows.is_empty() => {
             check.tone = if rows.iter().any(|x| x.tone == Weight::Error) { Tone::Bad } else { Tone::Warn };
@@ -128,7 +129,7 @@ fn since(iso: &str, now: &Zoned) -> Option<String> {
 /// Where the builds run, by what the lock says: this Mac ("Here"), another Mac and since when, no lock held (this Mac took none,
 /// and no build waits for it), or no network. Another Mac building, and no lock held, are normal: plain and not counted. No
 /// network is not: it keeps builds from starting here, amber and counted
-fn builds(lock: &Result<BuildLock, String>, now: &Zoned) -> Check {
+fn builds(lock: &Result<BuildLock, Error>, now: &Zoned) -> Check {
     let mut check = Check { name: "Builds", tone: Tone::Plain, state: String::new(), more: String::new(), lines: vec![], things: 0, help: BUILDS };
     match lock {
         Err(_) => (check.tone, check.state) = (Tone::Bad, "Not read".into()), // the Read row counts it and says why

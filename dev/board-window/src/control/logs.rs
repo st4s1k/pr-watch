@@ -4,6 +4,8 @@
 // sessions' files the keep days after their last write and the mockups' Chrome profiles. Once a day, under one lock. The health loop
 // (healthloop.rs) calls it each pass.
 use crate::cmds::files;
+use crate::error::IoAt;
+use crate::Error;
 use jiff::civil::Date;
 use jiff::{Span, Timestamp, Zoned};
 use std::fs;
@@ -65,33 +67,33 @@ fn tidy(dir: &Path) {
 }
 
 /// archive/<file> added as a gzip member to <file>.gz (gunzip reads both); the plain file goes. A gzip that fails keeps it
-fn compress(archive: &Path, file: &str) -> Result<(), String> {
-    let out = Command::new("/usr/bin/gzip").arg("-c").arg(archive.join(file)).output().map_err(|e| format!("gzip: {e}"))?;
+fn compress(archive: &Path, file: &str) -> Result<(), Error> {
+    let out = Command::new("/usr/bin/gzip").arg("-c").arg(archive.join(file)).output().at("gzip")?;
     if !out.status.success() {
-        return Err(format!("gzip {file}: {}", String::from_utf8_lossy(&out.stderr).trim()));
+        return Err(Error::Failed(format!("gzip {file}: {}", String::from_utf8_lossy(&out.stderr).trim())));
     }
     let zipped = archive.join(format!("{file}.gz"));
-    let mut to = fs::OpenOptions::new().create(true).append(true).open(&zipped).map_err(|e| format!("{}: {e}", zipped.display()))?;
-    to.write_all(&out.stdout).map_err(|e| format!("{}: {e}", zipped.display()))?;
-    fs::remove_file(archive.join(file)).map_err(|e| format!("{file}: {e}"))
+    let mut to = fs::OpenOptions::new().create(true).append(true).open(&zipped).at(zipped.display().to_string())?;
+    to.write_all(&out.stdout).at(zipped.display().to_string())?;
+    fs::remove_file(archive.join(file)).at(file)
 }
 
 /// state/<name> moved to archive/<to>; its text added when <to> exists. The log is made again at once, empty, for a reader that opens it
-fn move_log(state: &Path, archive: &Path, name: &str, to: &str) -> Result<(), String> {
+fn move_log(state: &Path, archive: &Path, name: &str, to: &str) -> Result<(), Error> {
     let (from, to) = (state.join(name), archive.join(to));
-    fs::create_dir_all(archive).map_err(|e| e.to_string())?;
+    fs::create_dir_all(archive)?;
     if to.exists() {
-        let text = fs::read(&from).map_err(|e| format!("{name}: {e}"))?;
-        fs::OpenOptions::new().append(true).open(&to).and_then(|mut f| f.write_all(&text)).map_err(|e| format!("{}: {e}", to.display()))?;
-        fs::remove_file(&from).map_err(|e| format!("{name}: {e}"))?;
+        let text = fs::read(&from).at(name)?;
+        fs::OpenOptions::new().append(true).open(&to).and_then(|mut f| f.write_all(&text)).at(to.display().to_string())?;
+        fs::remove_file(&from).at(name)?;
     } else {
-        fs::rename(&from, &to).map_err(|e| format!("{name}: {e}"))?;
+        fs::rename(&from, &to).at(name)?;
     }
-    fs::OpenOptions::new().create(true).append(true).open(&from).map(|_| ()).map_err(|e| format!("{name}: {e}"))
+    fs::OpenOptions::new().create(true).append(true).open(&from).map(|_| ()).at(name)
 }
 
 /// The step, once a day: yesterday's moves and zips, then the clean-ups (each on its own: one that fails does not stop the others)
-pub fn rotate(tools: &Path, now: &Zoned) -> Result<(), String> {
+pub fn rotate(tools: &Path, now: &Zoned) -> Result<(), Error> {
     let (state, archive) = (tools.join("state"), tools.join("state/archive"));
     let (marker, today) = (state.join(".logs-day"), now.strftime("%Y-%m-%d").to_string());
     let marked = || fs::read_to_string(&marker).unwrap_or_default().trim() == today;
@@ -118,16 +120,16 @@ pub fn rotate(tools: &Path, now: &Zoned) -> Result<(), String> {
             move_log(&state, &archive, name, &format!("{}-{day}.log", name.trim_end_matches(".log")))?;
             moved += 1;
         }
-        fs::write(&marker, format!("{today}\n")).map_err(|e| e.to_string())?; // the logs are moved: a failure below must not move them again in 30 s
+        fs::write(&marker, format!("{today}\n"))?; // the logs are moved: a failure below must not move them again in 30 s
         let keep = keep_days(&state);
         let mut removed = 0;
-        let mut clean = |what: &dyn Fn() -> Result<usize, String>| match what() {
+        let mut clean = |what: &dyn Fn() -> Result<usize, Error>| match what() {
             Ok(n) => removed += n,
             Err(why) => files::say(tools, &format!("logs: a clean-up failed: {why}")),
         };
         clean(&|| {
             let old: Vec<String> = files::names(&archive).into_iter().filter(|f| archive_day(f).is_some_and(|d| too_old(d, &today, keep))).collect();
-            old.iter().try_for_each(|f| fs::remove_file(archive.join(f)).map_err(|e| format!("{f}: {e}")))?;
+            old.iter().try_for_each(|f| fs::remove_file(archive.join(f)).at(f))?;
             Ok(old.len())
         });
         clean(&|| {
@@ -136,14 +138,14 @@ pub fn rotate(tools: &Path, now: &Zoned) -> Result<(), String> {
                 let limit = if path.to_string_lossy().ends_with(".txt.sid") { SID_DAYS } else { keep };
                 too_old(&day_of(*at, now), &today, limit)
             }).map(|(path, _)| path).collect();
-            old.iter().try_for_each(|p| fs::remove_file(p).map_err(|e| format!("{}: {e}", p.display())))?;
+            old.iter().try_for_each(|p| fs::remove_file(p).at(p.display().to_string()))?;
             tidy(&sessions);
             Ok(old.len())
         });
         clean(&|| {
             let mocks = fs::read_dir(tools.join("mockups")).map(|d| d.flatten().map(|e| e.path().join(".chrome")).collect::<Vec<_>>()).unwrap_or_default();
             let there: Vec<PathBuf> = mocks.into_iter().filter(|p| p.exists()).collect();
-            there.iter().try_for_each(|p| (if p.is_dir() { fs::remove_dir_all(p) } else { fs::remove_file(p) }).map_err(|e| format!("{}: {e}", p.display())))?;
+            there.iter().try_for_each(|p| (if p.is_dir() { fs::remove_dir_all(p) } else { fs::remove_file(p) }).at(p.display().to_string()))?;
             Ok(there.len())
         });
         files::say(tools, &format!("logs: moved {moved} to archive, removed {removed} old files"));

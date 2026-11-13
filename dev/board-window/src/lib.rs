@@ -342,7 +342,7 @@ impl Board {
                         self.read = Arc::new(old);
                     }
                     self.holds.failed(&d.what, Arc::make_mut(&mut self.read));
-                    self.fail(format!("{} failed: {}", d.what, run::failure_line(&why)), jiff::Timestamp::now().as_millisecond());
+                    self.fail(format!("{} failed: {}", d.what, run::failure_line(&why.to_string())), jiff::Timestamp::now().as_millisecond());
                 }
                 (Ok(_), Then::Nothing | Then::Restart) => {}
             }

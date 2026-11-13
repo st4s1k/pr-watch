@@ -23,6 +23,7 @@ pub mod world;
 use crate::control::holds::{Holds, Stop, ALL};
 use crate::control::runners::{builders_of, REFACTOR2};
 use crate::control::id_of;
+use crate::Error;
 use crate::loops::cmd::panic_line;
 use crate::reader::procs::Proc;
 use crate::session::End;
@@ -113,9 +114,9 @@ pub trait WatchWorld {
     /// PR Watch's checks are Manual (check_interval 0)
     fn manual_checks(&mut self) -> bool;
     /// What `prw tables --json` gave, or why it gave none
-    fn tables(&mut self) -> Result<Value, String>;
+    fn tables(&mut self) -> Result<Value, Error>;
     /// What `prw state moves --since <since> --json` gave
-    fn moves(&mut self, since: &str) -> Result<Value, String>;
+    fn moves(&mut self, since: &str) -> Result<Value, Error>;
     /// Words for the dev chat: why it was not reached, none when it was
     fn tell(&mut self, text: &str) -> Option<String>;
     /// What `groom-check tick` printed

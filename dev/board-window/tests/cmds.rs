@@ -499,9 +499,7 @@ fn the_board_error_keeps_its_words_and_exit_codes() {
     assert_eq!(Error::Refused("no such item".into()).to_string(), "no such item");
     assert_eq!(Error::Failed("HTTP 500".into()).to_string(), "HTTP 500");
     assert_eq!(Error::Part("held".into()).to_string(), "held");
-    assert_eq!(String::from(Error::Refused("x".into())), "x");
     assert_eq!(serde_json::to_string(&Error::Failed("x".into())).unwrap(), "\"x\"");
-    assert_eq!(Error::from("from a part".to_string()).to_string(), "from a part");
     assert_eq!(Error::Usage("u".into()).exit_code(), 2);
     assert_eq!(Error::Waits("w".into()).exit_code(), 2);
     assert_eq!(Error::Refused("r".into()).exit_code(), 1);
@@ -516,6 +514,10 @@ fn the_board_error_keeps_its_words_and_exit_codes() {
     let item = Error::Item { rel: "queued/app/a.json".into(), why: "id is null".into() };
     assert_eq!(item.to_string(), "queued/app/a.json: id is null");
     assert_eq!(item.exit_code(), 1);
+    // a queue file in the wrong lane folder is its own variant, with the same words
+    let lane = Error::WrongLane { rel: "queued/app/a.json".into(), lane: "bugs".into(), folder: "app".into() };
+    assert_eq!(lane.to_string(), "queued/app/a.json: lane \"bugs\" but its folder is app");
+    assert_eq!(lane.exit_code(), 1);
 }
 
 #[test]

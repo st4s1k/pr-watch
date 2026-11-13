@@ -6,6 +6,7 @@
 use super::flow::{merged, moves_of, signals_of, tables_of, Move, Signal, Table, EVERY, FILE};
 use super::sleep::SLEEP_FILE;
 use super::WatchWorld;
+use crate::Error;
 use crate::cmds::files::pretty;
 use crate::devchat::NAME as DEV;
 use crate::reader::hang::notes;
@@ -31,10 +32,10 @@ fn save(w: &mut dyn WatchWorld, kept: &Kept) {
 }
 
 /// The tables and the moves of this look, or the one reason a read failed
-fn reads(w: &mut dyn WatchWorld, now: Timestamp) -> Result<(Vec<Table>, Vec<Move>), String> {
-    let tables = tables_of(&w.tables()?).ok_or("prw tables gave no tables list")?;
+fn reads(w: &mut dyn WatchWorld, now: Timestamp) -> Result<(Vec<Table>, Vec<Move>), Error> {
+    let tables = tables_of(&w.tables()?).ok_or_else(|| Error::Unread("prw tables gave no tables list".to_string()))?;
     let yesterday = (now - SignedDuration::from_hours(24)).to_zoned(TimeZone::UTC).strftime("%Y-%m-%d").to_string(); // UTC, as prw reads it
-    let moves = moves_of(&w.moves(&yesterday)?).ok_or("prw state moves gave no moves list")?;
+    let moves = moves_of(&w.moves(&yesterday)?).ok_or_else(|| Error::Unread("prw state moves gave no moves list".to_string()))?;
     Ok((tables, moves))
 }
 
@@ -48,6 +49,7 @@ pub fn flow_look(w: &mut dyn WatchWorld) {
     let (tables, moves) = match reads(w, now) {
         Ok(read) => read,
         Err(failed) => {
+            let failed = failed.to_string();
             if failed != saved.failed {
                 w.say(&format!("watchdog: flow: {failed}")); // said once; the signals stay as they were
             }

@@ -1,6 +1,7 @@
 // `prw-dev app`: installs PR Watch (Devboard).app in /Applications and writes state/Devboard.dmg.
 // `prw-dev open`: installs the app when it is missing or its link is dead, then opens it.
 // The app's program is a link to this clone's release build, so it always runs the latest build and knows its clone.
+use crate::Error;
 use icns::{IconFamily, IconType, PixelFormat};
 use image::imageops::{resize, FilterType};
 use std::fs;
@@ -82,20 +83,20 @@ fn plist() -> String {
     )
 }
 
-fn icns() -> Result<Vec<u8>, String> {
+fn icns() -> Result<Vec<u8>, Error> {
     static CACHED: OnceLock<Vec<u8>> = OnceLock::new();
     if let Some(bytes) = CACHED.get() {
         return Ok(bytes.clone());
     }
-    let base = image::load_from_memory(ICON).map_err(|e| e.to_string())?.to_rgba8();
+    let base = image::load_from_memory(ICON).map_err(|e| Error::Failed(e.to_string()))?.to_rgba8();
     let mut family = IconFamily::new();
     for &(kind, px) in TYPES {
         let scaled = resize(&base, px, px, FilterType::Lanczos3);
-        let pic = icns::Image::from_data(PixelFormat::RGBA, px, px, scaled.into_raw()).map_err(|e| e.to_string())?;
-        family.add_icon_with_type(&pic, kind).map_err(|e| e.to_string())?;
+        let pic = icns::Image::from_data(PixelFormat::RGBA, px, px, scaled.into_raw())?;
+        family.add_icon_with_type(&pic, kind)?;
     }
     let mut out = Vec::new();
-    family.write(&mut out).map_err(|e| e.to_string())?;
+    family.write(&mut out)?;
     let _ = CACHED.set(out.clone());
     Ok(out)
 }
@@ -111,34 +112,34 @@ pub fn remove_old(dirs: &[&Path]) {
 }
 
 /// Writes `<apps>/<NAME>.app`; replaces one only when it is the devboard's own
-pub fn make(tools: &Path, apps: &Path) -> Result<PathBuf, String> {
+pub fn make(tools: &Path, apps: &Path) -> Result<PathBuf, Error> {
     let app = apps.join(format!("{NAME}.app"));
     if app.exists() {
         let own = fs::read_to_string(app.join("Contents/Info.plist")).is_ok_and(|p| p.contains(ID));
         if !own {
-            return Err(format!("{} is not the devboard's: left as it is.", app.display()));
+            return Err(Error::Refused(format!("{} is not the devboard's: left as it is.", app.display())));
         }
-        fs::remove_dir_all(&app).map_err(|e| e.to_string())?;
+        fs::remove_dir_all(&app)?;
     }
     let (macos, res) = (app.join("Contents/MacOS"), app.join("Contents/Resources"));
     for d in [&macos, &res] {
-        fs::create_dir_all(d).map_err(|e| e.to_string())?;
+        fs::create_dir_all(d)?;
     }
-    fs::write(app.join("Contents/Info.plist"), plist()).map_err(|e| e.to_string())?;
-    fs::write(res.join("devboard.icns"), icns()?).map_err(|e| e.to_string())?;
-    std::os::unix::fs::symlink(program_of(tools), macos.join("prw-dev")).map_err(|e| e.to_string())?;
+    fs::write(app.join("Contents/Info.plist"), plist())?;
+    fs::write(res.join("devboard.icns"), icns()?)?;
+    std::os::unix::fs::symlink(program_of(tools), macos.join("prw-dev"))?;
     Ok(app)
 }
 
 /// Stages `<NAME>.app` and an `Applications` link in `dir` for the DMG
-pub fn stage(tools: &Path, dir: &Path) -> Result<PathBuf, String> {
-    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+pub fn stage(tools: &Path, dir: &Path) -> Result<PathBuf, Error> {
+    fs::create_dir_all(dir)?;
     let app = make(tools, dir)?;
     let link = dir.join("Applications");
     if link.symlink_metadata().is_ok() {
         let _ = fs::remove_file(&link);
     }
-    std::os::unix::fs::symlink("/Applications", link).map_err(|e| e.to_string())?;
+    std::os::unix::fs::symlink("/Applications", link)?;
     Ok(app)
 }
 
@@ -146,8 +147,8 @@ pub fn stage(tools: &Path, dir: &Path) -> Result<PathBuf, String> {
 pub fn open_app(
     tools: &Path,
     apps: &Path,
-    mut launch: impl FnMut(&Path) -> Result<(), String>,
-) -> Result<bool, String> {
+    mut launch: impl FnMut(&Path) -> Result<(), Error>,
+) -> Result<bool, Error> {
     let home = std::env::var("HOME").unwrap_or_default();
     let home_apps = Path::new(&home).join("Applications");
     remove_old(&[&home_apps, apps]);
@@ -160,13 +161,13 @@ pub fn open_app(
     Ok(made)
 }
 
-fn make_dmg(tools: &Path) -> Result<(PathBuf, PathBuf), String> {
+fn make_dmg(tools: &Path) -> Result<(PathBuf, PathBuf), Error> {
     let home = std::env::var("HOME").unwrap_or_default();
     remove_old(&[&Path::new(&home).join("Applications"), Path::new("/Applications")]);
     let app = make(tools, Path::new("/Applications"))?;
     let stage_dir = tools.join("state/devboard-dmg");
     if stage_dir.exists() {
-        fs::remove_dir_all(&stage_dir).map_err(|e| e.to_string())?;
+        fs::remove_dir_all(&stage_dir)?;
     }
     stage(tools, &stage_dir)?;
     let dmg = tools.join("state/Devboard.dmg");
@@ -176,20 +177,18 @@ fn make_dmg(tools: &Path) -> Result<(PathBuf, PathBuf), String> {
         .arg(&stage_dir)
         .args(["-fs", "HFS+", "-format", "UDZO", "-ov"])
         .arg(&dmg)
-        .status()
-        .map_err(|e| e.to_string())?;
+        .status()?;
     if !created.success() {
-        return Err("hdiutil create failed.".into());
+        return Err(Error::Failed("hdiutil create failed.".into()));
     }
     let verified = Command::new("hdiutil")
         .arg("verify")
         .arg(&dmg)
         .stdout(Stdio::null())
-        .status()
-        .map_err(|e| e.to_string())?;
+        .status()?;
     if !verified.success() {
         let _ = fs::remove_file(&dmg);
-        return Err("hdiutil verify failed.".into());
+        return Err(Error::Failed("hdiutil verify failed.".into()));
     }
     Ok((app, dmg))
 }
@@ -204,7 +203,7 @@ pub fn main(args: &[String]) -> i32 {
         let apps = Path::new("/Applications");
         open_app(&tools, apps, |app| {
             let ok = Command::new("/usr/bin/open").arg(app).status().is_ok_and(|s| s.success());
-            ok.then_some(()).ok_or_else(|| format!("could not open {}.", app.display()))
+            ok.then_some(()).ok_or_else(|| Error::Failed(format!("could not open {}.", app.display())))
         })
         .map(|made| {
             let app = apps.join(format!("{NAME}.app"));

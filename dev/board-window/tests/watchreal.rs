@@ -99,16 +99,16 @@ fn script(path: &Path, body: &str) {
 #[test]
 fn the_prw_reads_pass_their_words_and_give_their_json_and_a_failing_prw_is_a_reason() {
     let (dir, mut w) = at_home("prw");
-    assert_eq!(w.tables(), Err("prw is not found".to_string()));
+    assert_eq!(w.tables().map_err(|e| e.to_string()), Err("prw is not found".to_string()));
     let prw = dir.join(".local/bin/prw");
     script(&prw, &format!("echo \"$@\" >> \"{}/prw.args\"\necho '{{\"version\":1,\"tables\":[]}}'", dir.display()));
-    assert_eq!(w.tables(), Ok(json!({"version": 1, "tables": []})));
-    assert_eq!(w.moves("2026-11-02"), Ok(json!({"version": 1, "tables": []})));
+    assert_eq!(w.tables().map_err(|e| e.to_string()), Ok(json!({"version": 1, "tables": []})));
+    assert_eq!(w.moves("2026-11-02").map_err(|e| e.to_string()), Ok(json!({"version": 1, "tables": []})));
     assert_eq!(fs::read_to_string(dir.join("prw.args")).unwrap(), "tables --json\nstate moves --since 2026-11-02 --json\n");
     script(&prw, "echo oops >&2; exit 2");
-    assert_eq!(w.tables(), Err("prw tables --json failed (exit 2): oops".to_string()));
+    assert_eq!(w.tables().map_err(|e| e.to_string()), Err("prw tables --json failed (exit 2): oops".to_string()));
     script(&prw, "echo '{\"version\":2}'");
-    assert_eq!(w.moves("2026-11-02"), Err("prw state moves --since 2026-11-02 --json is version 2, the dev tools read 1".to_string()));
+    assert_eq!(w.moves("2026-11-02").map_err(|e| e.to_string()), Err("prw state moves --since 2026-11-02 --json is version 2, the dev tools read 1".to_string()));
     assert!(!w.yields(), "a read of the Mac's waits that fails holds nothing");
     let _ = fs::remove_dir_all(&dir);
 }

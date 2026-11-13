@@ -5,6 +5,7 @@
 // and reopens is not queued again. Docker or the server down: one line, no failure. The world comes in as a `SonarWorld`; the
 // real one is lookworld.rs. Twin of runner/ts/sonar.ts, which is gone; tests/sonarlook.rs.
 use super::{name_of, Item, JobWorld};
+use crate::Error;
 use crate::cmds::sonarcheck::Issue;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -35,13 +36,13 @@ pub trait SonarWorld: JobWorld {
     /// `sonar-rescan --quiet`
     fn scan(&mut self) -> Scan;
     /// The open reliability and security issues, or why the server did not answer
-    fn issues(&mut self) -> Result<Vec<Issue>, String>;
+    fn issues(&mut self) -> Result<Vec<Issue>, Error>;
     /// The open maintainability count
-    fn maintainability(&mut self) -> Result<u64, String>;
+    fn maintainability(&mut self) -> Result<u64, Error>;
     /// The commit messages on main after `from` up to `to`; none when `from` is gone
     fn messages(&mut self, from: &str, to: &str) -> Vec<String>;
     /// False positive on the server, `why` as its comment, or why it was refused
-    fn mark_false(&mut self, key: &str, why: &str) -> Result<(), String>;
+    fn mark_false(&mut self, key: &str, why: &str) -> Result<(), Error>;
     /// The Tests heading's words, in tests-job.json
     fn sonar_line(&mut self, text: &str);
 }
@@ -126,7 +127,7 @@ pub fn sonar_look(w: &mut dyn SonarWorld, tag: &str) {
     let (all, maintain) = match asked {
         Ok(found) => found,
         Err(why) => {
-            w.say(&format!("sonar: failed, {}", first_line(&why))); // a server that does not answer: a line, not a stop
+            w.say(&format!("sonar: failed, {}", first_line(&why.to_string()))); // a server that does not answer: a line, not a stop
             return w.sonar_line("scan failed");
         }
     };
@@ -145,7 +146,7 @@ pub fn sonar_look(w: &mut dyn SonarWorld, tag: &str) {
                 keys.push(i.key.clone()); // marked: the queue below skips it
                 w.say(&format!("  sonar {tag}: {}: false positive, {}", i.key, fp.why));
             }
-            Err(why) => w.say(&format!("  sonar {tag}: {}: not marked, {}", i.key, first_line(&why))), // refused: queued below as before
+            Err(why) => w.say(&format!("  sonar {tag}: {}: not marked, {}", i.key, first_line(&why.to_string()))), // refused: queued below as before
         }
     }
     let fresh: Vec<&Issue> = all.iter().filter(|i| !keys.contains(&i.key)).collect();

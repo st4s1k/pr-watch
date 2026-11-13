@@ -21,6 +21,7 @@ use crate::ship::macwait::{who_waits, Hold, MacWait, POLL};
 use bugs::BugWorld;
 use jiff::Zoned;
 use crate::ship::short;
+use crate::Error;
 use crate::ship::suite::Suite;
 use regex::Regex;
 use sonarlook::{sonar_look, SonarWorld};
@@ -74,7 +75,7 @@ pub trait TestsWorld: BugWorld + SonarWorld + VendorWorld {
     /// True while a ticket session waits for the Mac, its line said once (ship/macwait.rs)
     fn holds(&mut self, hold: &mut Hold) -> bool;
     /// The ticket sessions that wait for the Mac, or why the read failed
-    fn mac_waits(&mut self) -> Result<Vec<MacWait>, String>;
+    fn mac_waits(&mut self) -> Result<Vec<MacWait>, Error>;
     /// The newest release tag, vX.Y.Z, fetched first; "" when none
     fn newest_tag(&mut self) -> String;
     /// state/.scanned-tag: the last tag the looks ran on

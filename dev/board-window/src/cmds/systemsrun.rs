@@ -151,7 +151,7 @@ impl RunWorld for Real {
         let ran = crate::slow::ran(&call, &self.repo, Duration::from_secs(seconds));
         let back = match &ran {
             Ok(printed) => printed.clone(),
-            Err(why) => format!("{}\n", why.replacen("env:", "gh:", 1)), // the call goes through env
+            Err(why) => format!("{}\n", why.to_string().replacen("env:", "gh:", 1)), // the call goes through env
         };
         self.log(&format!("$ gh {}\n{back}", args.join(" ")));
         ran.unwrap_or_default()

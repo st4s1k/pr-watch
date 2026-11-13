@@ -22,6 +22,7 @@ use crate::queue::{now, Queue, BRANCH};
 use crate::reader::testsjob::newest_release;
 use crate::session::cmd::start_as;
 use crate::testsjob::{self, bugs::queue_bugs};
+use crate::Error;
 use crate::session::world::Flags;
 use crate::session::{End, Opts};
 use jiff::{Timestamp, Zoned};
@@ -126,15 +127,15 @@ pub(crate) fn line_out(tools: &Path, tag: &str, line: &str, loud: bool) {
 }
 
 /// What `asked` ("prw mac-waits --json") gave: its JSON, or why it gave none. `status`: none when a signal ended it
-fn read_of(asked: &str, status: Option<i32>, stdout: &str, stderr: &str) -> Result<Value, String> {
+fn read_of(asked: &str, status: Option<i32>, stdout: &str, stderr: &str) -> Result<Value, Error> {
     if status != Some(0) {
         let why = stderr.lines().map(str::trim).find(|l| !l.is_empty()).map(|l| format!(": {l}")).unwrap_or_default();
-        return Err(format!("{asked} failed (exit {}){why}", status.map_or("null".to_string(), |s| s.to_string())));
+        return Err(Error::Failed(format!("{asked} failed (exit {}){why}", status.map_or("null".to_string(), |s| s.to_string()))));
     }
-    let json: Value = serde_json::from_str(stdout).map_err(|_| format!("{asked} printed no JSON"))?;
+    let json: Value = serde_json::from_str(stdout).map_err(|_| Error::Unread(format!("{asked} printed no JSON")))?;
     if json["version"].as_i64() != Some(VERSION) {
         let version = json.get("version").map_or("undefined".to_string(), Value::to_string);
-        return Err(format!("{asked} is version {version}, the dev tools read {VERSION}"));
+        return Err(Error::Failed(format!("{asked} is version {version}, the dev tools read {VERSION}")));
     }
     Ok(json)
 }
@@ -173,13 +174,13 @@ pub(crate) fn prw_path() -> PathBuf {
 }
 
 /// `prw <words>` read as JSON, with `limit` to answer: its JSON, or why it gave none (twin of `prwJson` and prw.ts's `readOf`)
-pub(crate) fn ask_prw(prw: &Path, words: &[&str], limit: Duration) -> Result<Value, String> {
+pub(crate) fn ask_prw(prw: &Path, words: &[&str], limit: Duration) -> Result<Value, Error> {
     let asked = format!("prw {}", words.join(" "));
-    let did_not = |why: &dyn std::fmt::Display| format!("{asked} did not run ({why})");
+    let did_not = |why: &dyn std::fmt::Display| Error::Failed(format!("{asked} did not run ({why})"));
     match output_within(Command::new(prw).args(words), limit) {
         Ok(Some(out)) => read_of(&asked, out.status.code(), &String::from_utf8_lossy(&out.stdout), &String::from_utf8_lossy(&out.stderr)),
         Ok(None) => Err(did_not(&format!("no answer in {} s", limit.as_secs()))),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err("prw is not found".to_string()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(Error::Failed("prw is not found".to_string())),
         Err(e) => Err(did_not(&e)),
     }
 }
@@ -337,7 +338,7 @@ pub fn not_last_part(text: &str) -> bool {
 }
 
 /// One queuedir verb on that queue: why it was refused or not pushed
-fn queuedir_on(q: &Queue, words: &[&str]) -> Result<String, crate::Error> {
+fn queuedir_on(q: &Queue, words: &[&str]) -> Result<String, Error> {
     queuedir::run_on(q, &words.iter().map(|word| word.to_string()).collect::<Vec<_>>())
 }
 
@@ -448,7 +449,7 @@ impl World for Real {
         keep_failed(&self.release_log(version), jiff::Timestamp::now()).display().to_string()
     }
 
-    fn mac_waits(&mut self) -> Result<Vec<MacWait>, String> {
+    fn mac_waits(&mut self) -> Result<Vec<MacWait>, Error> {
         waits_of(&ask_prw(&prw_path(), &["mac-waits", "--json"], ASK_LIMIT)?)
     }
 

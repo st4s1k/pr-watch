@@ -4,6 +4,7 @@ mod common;
 use prw_dev::quota::{self, popup_rows};
 use prw_dev::reader::quota::{parse, Limit, Quota, Span};
 use prw_dev::theme::Tone;
+use prw_dev::Error;
 
 const OUT: &str = "Gemini Models\tWeekly Limit Remaining\t89%\t2026-11-01T19:26:27Z
 Gemini Models\tFive Hour Limit Remaining\t100%\t2026-10-31T03:00:26Z
@@ -38,7 +39,7 @@ fn a_bad_line_and_a_failed_agy_are_red() {
     let why = |i: usize| got[i].as_ref().unwrap_err().clone();
     assert!(why(0).contains("lots") && why(1).contains("only two") && why(2).contains("Monthly") && why(3).contains("soon"));
     // a failed agy is the popup's red line, with its words
-    let rows = popup_rows(&Some(Err("agy: exit 1: not signed in".to_string())), at("2026-10-31T00:00:00Z"));
+    let rows = popup_rows(&Some(Err(Error::Unread("agy: exit 1: not signed in".to_string()))), at("2026-10-31T00:00:00Z"));
     assert_eq!(rows.len(), 1);
     assert!(rows[0].red && rows[0].cells[0].contains("not signed in"));
     // a bad limit line is a red row of its own
@@ -62,7 +63,7 @@ fn the_links_tone() {
     assert_eq!(quota::tone(&q(0, 70)), Tone::Bad);
     assert_eq!(quota::tone(&q(60, 70)), Tone::Plain);
     assert_eq!(quota::tone(&None), Tone::Plain);
-    assert_eq!(quota::tone(&Some(Err("agy: gone".into()))), Tone::Plain);
+    assert_eq!(quota::tone(&Some(Err(Error::Unread("agy: gone".into())))), Tone::Plain);
 }
 
 #[test]

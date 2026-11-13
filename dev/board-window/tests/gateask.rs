@@ -2,6 +2,7 @@
 // typed read, the claim one the gate lets go leaves for the others, one ask at a time, a read that fails said, no read with the
 // whole week. Then the room's own cases on `gate_room`. Ported from runner/ts/tests/gateask.test.mjs and
 // devboard/tests/gateroom.test.ts. No test reads the live state/ or asks the real usage tool.
+use prw_dev::Error;
 use jiff::Timestamp;
 use prw_dev::loops::gate::{ask, gate_room, GateWorld};
 use prw_dev::reader::settings::{Settings, Source};
@@ -45,9 +46,9 @@ impl GateWorld for Fake {
         }
     }
 
-    fn board(&mut self) -> Result<Value, String> {
+    fn board(&mut self) -> Result<Value, Error> {
         self.reads += 1;
-        self.board.clone()
+        self.board.clone().map_err(Error::Failed)
     }
 
     fn usage(&mut self, figures: &[String]) -> bool {

@@ -2,6 +2,7 @@
 // (it replaced node's stringscrub.ts). 2026-10-06: queued items quoting a repo's name failed a suite; 2026-10-19: the bug runner's queue
 // commit was refused for a home path and a team repo's name and it sat idle two days. Pure: the tool reads <repo>/tests/strings.sh
 // and hands its text here.
+use crate::Error;
 use regex::{Regex, RegexBuilder};
 use std::sync::LazyLock;
 
@@ -15,10 +16,10 @@ pub fn strings_pattern(strings_sh: &str) -> Option<String> {
 
 /// (text, how many): a home path becomes ~, a match of the pattern "team-repo" (a match with a digit "…"), its edge characters kept.
 /// No pattern: the text as it is. A pattern that does not compile is why not
-pub fn scrub(text: &str, pattern: Option<&str>) -> Result<(String, usize), String> {
+pub fn scrub(text: &str, pattern: Option<&str>) -> Result<(String, usize), Error> {
     static HOME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"/Users/[^/\s`'"]+"#).expect("a fixed pattern"));
     let Some(pattern) = pattern else { return Ok((text.to_string(), 0)) };
-    let words = RegexBuilder::new(pattern).case_insensitive(true).multi_line(true).build().map_err(|e| format!("the strings pattern does not compile: {e}"))?;
+    let words = RegexBuilder::new(pattern).case_insensitive(true).multi_line(true).build().map_err(|e| Error::Failed(format!("the strings pattern does not compile: {e}")))?;
     let mut count = HOME.find_iter(text).count();
     let text = HOME.replace_all(text, "~"); // a home path whatever the user, before the words are looked at
     let text = words.replace_all(&text, |m: &regex::Captures| {

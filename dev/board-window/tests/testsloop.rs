@@ -3,6 +3,7 @@
 // result, a release with no checkout is said, Stop, Pause and a waiting ticket start no look, a rerun that passes queues flakes,
 // new code starts the job again between two looks. They were runner/ts/tests/testsloop.test.mjs, suite.test.mjs and
 // checkout.test.mjs. Nothing real runs.
+use prw_dev::Error;
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
@@ -124,23 +125,23 @@ impl SonarWorld for Made {
     fn scan(&mut self) -> Scan {
         unreachable!("the same main is not scanned")
     }
-    fn issues(&mut self) -> Result<Vec<Issue>, String> {
+    fn issues(&mut self) -> Result<Vec<Issue>, Error> {
         Ok(vec![])
     }
-    fn maintainability(&mut self) -> Result<u64, String> {
+    fn maintainability(&mut self) -> Result<u64, Error> {
         Ok(0)
     }
     fn messages(&mut self, _: &str, _: &str) -> Vec<String> {
         vec![]
     }
-    fn mark_false(&mut self, _: &str, _: &str) -> Result<(), String> {
+    fn mark_false(&mut self, _: &str, _: &str) -> Result<(), Error> {
         Ok(())
     }
     fn sonar_line(&mut self, _: &str) {}
 }
 
 impl VendorWorld for Made {
-    fn vendor_files(&mut self) -> Result<(Vec<Vendored>, Vec<String>), String> {
+    fn vendor_files(&mut self) -> Result<(Vec<Vendored>, Vec<String>), Error> {
         self.calls.push("vendor".to_string());
         Ok((vec![], vec![]))
     }
@@ -163,7 +164,7 @@ impl TestsWorld for Made {
     fn holds(&mut self, _: &mut Hold) -> bool {
         !self.waits.is_empty()
     }
-    fn mac_waits(&mut self) -> Result<Vec<MacWait>, String> {
+    fn mac_waits(&mut self) -> Result<Vec<MacWait>, Error> {
         Ok(self.later.clone())
     }
     fn newest_tag(&mut self) -> String {

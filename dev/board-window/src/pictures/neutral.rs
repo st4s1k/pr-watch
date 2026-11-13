@@ -11,6 +11,8 @@
 //   2026-10-13: a teammate's login was only there.
 // A picture inside the page (a screenshot) is blurred: its words cannot be swapped. It was pictures/neutral.ts and
 // neutral.mjs.
+use crate::error::IoAt;
+use crate::Error;
 use fancy_regex::{Captures, Regex};
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};
@@ -290,12 +292,12 @@ fn read_json(path: &Path) -> Value {
 
 /// Every pair of neutral-words.txt (in git: its form, and no real word), then this Mac's neutral-words.local.txt ($NEUTRAL_WORDS
 /// names another), when it has one
-pub fn known(tools: &Path) -> Result<Vec<Pair>, String> {
+pub fn known(tools: &Path) -> Result<Vec<Pair>, Error> {
     let words = tools.join("pictures").join("neutral-words.txt");
-    let mut pairs = listed(&std::fs::read_to_string(&words).map_err(|e| format!("{}: {e}", words.display()))?);
+    let mut pairs = listed(&std::fs::read_to_string(&words).at(words.display().to_string())?);
     let local = std::env::var_os("NEUTRAL_WORDS").filter(|w| !w.is_empty()).map_or_else(|| tools.join("pictures").join("neutral-words.local.txt"), PathBuf::from);
     if local.is_file() {
-        pairs.extend(listed(&std::fs::read_to_string(&local).map_err(|e| format!("{}: {e}", local.display()))?));
+        pairs.extend(listed(&std::fs::read_to_string(&local).at(local.display().to_string())?));
     }
     Ok(pairs)
 }
@@ -316,7 +318,7 @@ fn authors_of(config: &Path) -> Vec<Pair> {
 }
 
 /// Every real word with its neutral one: the word lists', the config's and authors.json's
-pub fn pairs(tools: &Path, config: &Path) -> Result<Vec<Pair>, String> {
+pub fn pairs(tools: &Path, config: &Path) -> Result<Vec<Pair>, Error> {
     let mut all = known(tools)?;
     all.extend(configured(&read_json(config)));
     all.extend(authors_of(config));

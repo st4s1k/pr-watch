@@ -3,6 +3,8 @@
 // every worktree of the clone runs the main clone's program. Git skips a hook that is not there without a word, so
 // `install` refuses while the program is not built.
 use crate::bundle::part;
+use crate::error::IoAt;
+use crate::Error;
 use crate::reader::procs;
 use std::io::Read;
 use std::os::unix::fs::{symlink, PermissionsExt};
@@ -246,28 +248,28 @@ pub fn main(argv0: &str, args: &[String]) -> i32 {
 }
 
 /// One link made to point at the program; whether it changed
-fn link(program: &Path, at: &Path) -> Result<bool, String> {
+fn link(program: &Path, at: &Path) -> Result<bool, Error> {
     if std::fs::read_link(at).is_ok_and(|t| t == program) {
         return Ok(false);
     }
     let _ = std::fs::remove_file(at);
-    symlink(program, at).map_err(|e| format!("{}: {e}", at.display()))?;
+    symlink(program, at).at(at.display().to_string())?;
     Ok(true)
 }
 
 /// `prw-dev run git-hooks`: the links of state/git-hooks, then the clone's core.hooksPath at that folder. Says what
 /// changed, or that nothing did
-pub fn install(tools: &Path) -> Result<String, String> {
-    let tools = std::path::absolute(tools).map_err(|e| e.to_string())?;
+pub fn install(tools: &Path) -> Result<String, Error> {
+    let tools = std::path::absolute(tools)?;
     if !tools.join("../.git").is_dir() {
-        return Err(format!("{} is not a clone's own folder (its .git is no folder): run it in the clone, not a worktree", tools.join("..").display()));
+        return Err(Error::Refused(format!("{} is not a clone's own folder (its .git is no folder): run it in the clone, not a worktree", tools.join("..").display())));
     }
     let program = tools.join(PROGRAM);
     if !program.is_file() {
-        return Err("dev-git-hook not built: prw-dev run setup board first".into());
+        return Err(Error::Refused("dev-git-hook not built: prw-dev run setup board first".into()));
     }
     let folder = tools.join("state/git-hooks");
-    std::fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    std::fs::create_dir_all(&folder).at(folder.display().to_string())?;
     let mut changed = Vec::new();
     for name in HOOKS {
         if link(&program, &folder.join(name))? {
@@ -275,11 +277,11 @@ pub fn install(tools: &Path) -> Result<String, String> {
         }
     }
     let repo = tools.join("..");
-    let current = Command::new("git").arg("-C").arg(&repo).args(["config", "core.hooksPath"]).output().map_err(|e| format!("git: {e}"))?;
+    let current = Command::new("git").arg("-C").arg(&repo).args(["config", "core.hooksPath"]).output().at("git")?;
     if String::from_utf8_lossy(&current.stdout).trim() != folder.to_string_lossy() {
-        let set = Command::new("git").arg("-C").arg(&repo).args(["config", "core.hooksPath"]).arg(&folder).status().map_err(|e| format!("git: {e}"))?;
+        let set = Command::new("git").arg("-C").arg(&repo).args(["config", "core.hooksPath"]).arg(&folder).status().at("git")?;
         if !set.success() {
-            return Err("git config core.hooksPath failed".into());
+            return Err(Error::Failed("git config core.hooksPath failed".into()));
         }
         changed.push(format!("core.hooksPath set to {}", folder.display()));
     }

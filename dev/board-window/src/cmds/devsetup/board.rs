@@ -107,7 +107,7 @@ pub fn githooks(s: &mut Setup) {
     match crate::githooks::install(&s.t) {
         Ok(said) => s.say(said),
         Err(said) => {
-            s.say(said);
+            s.say(said.to_string());
             s.need("prw-dev run setup board, then prw-dev run setup githooks");
         }
     }

@@ -108,6 +108,6 @@ pub use storystart::{build_it, start, stop};
 pub use ticket::STALE;
 pub use view::{answer, groups_of};
 pub use words::{
-    ask, asked as open_question, decided, question, step as say_step, ticket_needed,
+    ask, ask_again, asked as open_question, decided, question, step as say_step, ticket_needed,
     ticket_needed_done, unask,
 };

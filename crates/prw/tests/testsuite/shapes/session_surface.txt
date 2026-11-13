@@ -134,6 +134,7 @@ plan prw unask
 plan prw writing check
 prompts-and-skills prw ack
 prompts-and-skills prw ask
+prompts-and-skills prw ask --again
 prompts-and-skills prw ask --recommended --why
 prompts-and-skills prw change
 prompts-and-skills prw change --finding --why

@@ -69,7 +69,7 @@ pub fn send(
     let id = longanswer::carried(state_dir, key, FILE, text.trim())
         .and_then(|said| {
             let told = if target.is_some() {
-                format!("Your user asks, and has not decided: {said}\nAnswer them in your reply, then ask your question again with `prw ask`.")
+                format!("Your user asks, and has not decided: {said}\nAnswer them with `prw ask {key} --again \"<reply>\"`, then stop.")
             } else {
                 format!("Your user answers: {said}")
             };

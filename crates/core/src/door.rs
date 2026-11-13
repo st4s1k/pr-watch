@@ -415,32 +415,49 @@ impl Refused<'_> {
     }
 }
 
+const MOVE_COLUMNS: &str = "id, tbl, key, event, frm, \"to\", \"by\", at, why, version, refused";
+
+fn move_row(row: &rusqlite::Row) -> rusqlite::Result<MoveRow> {
+    Ok(MoveRow {
+        id: row.get(0)?,
+        tbl: row.get(1)?,
+        key: row.get(2)?,
+        event: row.get(3)?,
+        from: row.get(4)?,
+        to: row.get(5)?,
+        by: row.get(6)?,
+        at: clock::stamp(row.get(7)?),
+        why: row.get(8)?,
+        version: row.get(9)?,
+        refused: row.get::<_, i64>(10)? != 0,
+    })
+}
+
 /// The moves made at or after `since` (seconds), oldest first.
 pub fn moves(conn: &Connection, since: i64) -> Result<Vec<MoveRow>, Failure> {
     let mut query = conn
-        .prepare(
-            "SELECT id, tbl, key, event, frm, \"to\", \"by\", at, why, version, refused FROM moves
-             WHERE at >= ?1 ORDER BY id",
-        )
+        .prepare(&format!(
+            "SELECT {MOVE_COLUMNS} FROM moves WHERE at >= ?1 ORDER BY id"
+        ))
         .map_err(broken)?;
-    let rows = query
-        .query_map([since], |row| {
-            Ok(MoveRow {
-                id: row.get(0)?,
-                tbl: row.get(1)?,
-                key: row.get(2)?,
-                event: row.get(3)?,
-                from: row.get(4)?,
-                to: row.get(5)?,
-                by: row.get(6)?,
-                at: clock::stamp(row.get(7)?),
-                why: row.get(8)?,
-                version: row.get(9)?,
-                refused: row.get::<_, i64>(10)? != 0,
-            })
-        })
-        .map_err(broken)?;
+    let rows = query.query_map([since], move_row).map_err(broken)?;
     rows.collect::<Result<_, _>>().map_err(broken)
+}
+
+impl MoveRow {
+    /// The newest move of `key` on `tbl` that the door took (not a refused one), none when it never moved.
+    pub fn last(conn: &Connection, tbl: &str, key: &str) -> Result<Option<MoveRow>, Failure> {
+        conn.query_row(
+            &format!(
+                "SELECT {MOVE_COLUMNS} FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0
+             ORDER BY id DESC LIMIT 1"
+            ),
+            [tbl, key],
+            move_row,
+        )
+        .optional()
+        .map_err(broken)
+    }
 }
 
 /// Delete everything kept for one key: its state, its moves and its picture. Ok(false): it had nothing.

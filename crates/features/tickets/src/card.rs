@@ -29,6 +29,9 @@ fn question_of(state_dir: &StateDir, conn: &Connection, key: &str) -> Option<Val
     if !found.is_empty() {
         one["drafts"] = json!(found);
     }
+    if let Some(reply) = crate::question::Question::replied(conn, key) {
+        one["reply"] = json!(reply);
+    }
     if let Some(Value::Object(round)) = round::shown(conn, key) {
         for (name, value) in round {
             one[name] = value;

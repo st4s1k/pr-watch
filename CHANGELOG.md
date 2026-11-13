@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A story with no QA note asks on its row and never moves by itself
+- **Fixed** A story whose For QA note is empty no longer moves to Ready to Test by itself. Its row in My tickets asks
+  "For QA is empty. Write the note, or does it need none?" with "Write the note" and "It needs none".
+- **Fixed** Fully automatic does not answer this question. "Write the note" opens the story's status comment in Jira;
+  "It needs none" moves the story at once. A note written later ends the question.
+- **Fixed** The line "No: not yet" under For QA, which the first PR's session leaves, now counts as an empty note. It no
+  longer closes the story as "QA cannot test it". The `prw-pr-implement` skill now says to write exactly that line.
+
 ### A session's rows on a My PRs card are its own under its short name
 - **Fixed** A session whose name ends with the repo's name now keeps its answered rows in its own group.
   Before, PR Watch named that group by the full name, so the rows had no menu, no hover and no live words.

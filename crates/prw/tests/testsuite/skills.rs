@@ -806,3 +806,17 @@ fn a_session_can_run_every_command_its_skill_teaches() {
         refused.join("\n")
     );
 }
+
+/// The first PR's session leaves "No: not yet" under For QA, and PR Watch reads exactly that line as an empty note: the
+/// skill that tells the session names the code's words.
+#[test]
+fn the_implement_skill_writes_the_words_the_empty_note_check_reads() {
+    for tree in trees() {
+        let text = fs::read_to_string(tree.join("prw-pr-implement/SKILL.md")).unwrap();
+        assert!(
+            text.contains(&format!("exactly \"{}\"", prw_tickets::QA_NOT_YET)),
+            "the skill does not name {:?} as the first PR's For QA",
+            prw_tickets::QA_NOT_YET
+        );
+    }
+}

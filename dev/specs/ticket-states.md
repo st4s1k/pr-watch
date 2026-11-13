@@ -112,6 +112,8 @@ Progress. When all its subtasks are done, yours and others', the story goes to R
 yes, else to Closed. A subtask of someone else still open makes the story wait. Someone else's story never moves (T3).
 The move at the last merge waits: no merged ticket of the story still finishing, and main's run of the last merge
 commit green. Red or running: nothing moves or is asked, and the row says why. No runs on main: no wait.
+A story with no QA note (no status comment, no For QA under it, or only "No: not yet") never moves, Fully automatic too:
+its row asks "Write the note" (a link to Jira) or "It needs none" (the move at once). A note written later ends the question.
 
 **T13. Every Jira write works the same way** (new). Code reads first and writes only if Jira is not there yet. The
 start's record keeps the write as "wanted" until Jira confirms it, and code tries again at every check. From the

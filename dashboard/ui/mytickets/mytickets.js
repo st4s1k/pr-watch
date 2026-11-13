@@ -118,7 +118,10 @@ const myTickets = (() => {
   const button = (r, t) => r.button && html`<button class=${"small tkbtn" + (r.button.primary ? " primary" : "")} title=${r.button.title || undefined}
     disabled=${!!pressing} onClick=${pressed(r, t)}>${pressing === r.key ? "…" : r.button.label}</button>`;
   // a move asked of you (bin/tickets/move.py): Move (primary) and Not now at the row's right; its question is the owner line
-  const asked = (r, onAct) => r.jira && r.jira.ask && html`<button class="small primary" disabled=${!!pressing}
+  // an empty For QA note instead asks "Write the note" (a link to it in Jira) and "It needs none" (the move at once)
+  const asked = (r, onAct) => r.jira && r.jira.ask && r.jira.ask.note ? html`<a class="small tkbtn primary" href=${r.jira.href} target="_blank" rel="noopener">Write the note</a>
+    <button class="small" disabled=${!!pressing} onClick=${press(r.key, "jiramove", onAct, {point: r.jira.ask.point, yes: true})}>It needs none</button>`
+    : r.jira && r.jira.ask && html`<button class="small primary" disabled=${!!pressing}
     onClick=${press(r.key, "jiramove", onAct, {point: r.jira.ask.point, yes: true})}>Move</button>
     <button class="small" disabled=${!!pressing} onClick=${press(r.key, "jiramove", onAct, {point: r.jira.ask.point, yes: false})}>Not now</button>`;
   // a Jira call that failed, or what a story move waits for (a link to main's run when it is red), muted under the row

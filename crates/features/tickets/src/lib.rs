@@ -92,6 +92,7 @@ pub use instructions::listed as instructions;
 pub use left::{keep_sprint, stop as left};
 pub use mine::choose as choose_mine;
 pub use moves::answer as move_answer;
+pub use moves::NOT_YET as QA_NOT_YET;
 pub use mysession::start as start_mine;
 pub use others::card;
 pub use others::{answer as answer_question, decision};

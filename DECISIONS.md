@@ -4041,6 +4041,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   builds, a release goes out anyway 3 hours after the last one. Why: the maintainer, 19:15, wanted releases to wait
   for the bugs already queued, but not for new bugs. At 19:41 the maintainer said yes to all three questions. The mark
   moves by itself, a release goes out after 3 hours, and features wait as below. Both marks mark a row, not a line.
+  Then (2026-11-13 03:42) a release waits for the refactor items queued at the last release too, with their own
+  mark. Why: the maintainer, 03:42, wanted the release to wait for the refactor queue the same as for bugs.
   Then (2026-11-09 19:45) when the usage gate holds the builds for more than 3 hours, the release goes out at once.
   Why: the maintainer, 19:45, "if waits for limit is more than 3 hours, doesn't make sense to wait".
   The 3 hours after the last release stays too, for short holds one after another. Why: the maintainer, 20:01, "ok".

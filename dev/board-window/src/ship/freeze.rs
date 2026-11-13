@@ -1,7 +1,7 @@
-// The bugs a release waits for: the ones queued at the last release (the list `freeze` in the bug runner's lane file; the
-// maintainer, 2026-11-09 19:41: "yes" to a release that waits for the bugs queued, not for new ones). The usage gate may hold
-// the builds; a hold over 3 hours, or 3 hours since the last release, lets a release out with the bugs done so far (the
-// maintainer, 2026-11-09 19:45 and 20:01).
+// The bugs and refactor items a release waits for: the ones queued at the last release (the list `freeze` in their lane files).
+// The maintainer, 2026-11-09 19:41: "yes" to a release that waits for the bugs queued, not for new ones; 2026-11-13 03:42: the
+// refactor items too. The usage gate may hold the builds; a hold over 3 hours, or 3 hours since the last release, lets a release
+// out with the items done so far (the maintainer, 2026-11-09 19:45 and 20:01).
 use super::World;
 use crate::loops::pass::room_end;
 use crate::reader::lanes;
@@ -9,23 +9,36 @@ use jiff::Zoned;
 
 const THREE_HOURS: i64 = 3 * 3600;
 
-/// The listed bugs still queued; none when the look failed. No list yet: the bugs queued now are the list
-pub fn left(w: &mut dyn World) -> Option<Vec<String>> {
-    let now = w.bugs_now()?;
-    let Some(listed) = w.freeze() else {
-        w.keep_freeze(&now);
+/// The queues a release waits for
+pub const LISTS: [&str; 2] = ["bugs", "refactor"];
+
+/// The listed items of that queue folder still queued; none when the look failed. No list yet: the items queued now are the list
+pub fn left(w: &mut dyn World, folder: &str) -> Option<Vec<String>> {
+    let now = w.queued_now(folder)?;
+    let Some(listed) = w.freeze(folder) else {
+        w.keep_freeze(folder, &now);
         return Some(now);
     };
     Some(now.into_iter().filter(|id| listed.contains(id)).collect())
 }
 
-/// Why a cut waits ("" when it does not): bugs of the list are left, and no 3-hour rule lets it out. A rule that lets it out is said
+/// How many of that folder's list are left; a folder with no list yet gets one (the items queued now) and holds nothing
+fn count(w: &mut dyn World, folder: &str) -> usize {
+    if w.freeze(folder).is_none() {
+        if let Some(now) = w.queued_now(folder) {
+            w.keep_freeze(folder, &now);
+        }
+        return 0;
+    }
+    left(w, folder).map_or(0, |l| l.len())
+}
+
+/// Why a cut waits (none when it does not): items of a list are left, and no 3-hour rule lets it out. A rule that lets it out is said
 pub fn hold(w: &mut dyn World) -> Option<String> {
-    if w.freeze().is_none() {
-        reset(w); // no list yet: the bugs queued now are the list, and nothing waits
+    let (bugs, refactor) = (count(w, "bugs"), count(w, "refactor"));
+    if bugs + refactor == 0 {
         return None;
     }
-    let left = left(w).filter(|l| !l.is_empty())?;
     if let Some(wait) = w.gate_wait() {
         if wait > THREE_HOURS {
             w.say("  release goes out: the usage gate holds the builds for over 3 hours");
@@ -36,14 +49,23 @@ pub fn hold(w: &mut dyn World) -> Option<String> {
             return None;
         }
     }
-    let n = left.len();
-    Some(format!("  release waits for {n} bug{} queued at the last release", if n == 1 { "" } else { "s" }))
+    let plural = |n: usize| if n == 1 { "" } else { "s" };
+    let mut parts = vec![];
+    if bugs > 0 {
+        parts.push(format!("{bugs} bug{}", plural(bugs)));
+    }
+    if refactor > 0 {
+        parts.push(format!("{refactor} refactor item{}", plural(refactor)));
+    }
+    Some(format!("  release waits for {} queued at the last release", parts.join(" and ")))
 }
 
-/// A release went out: the bugs queued now are the list
+/// A release went out: the items queued now are the lists
 pub fn reset(w: &mut dyn World) {
-    if let Some(now) = w.bugs_now() {
-        w.keep_freeze(&now);
+    for folder in LISTS {
+        if let Some(now) = w.queued_now(folder) {
+            w.keep_freeze(folder, &now);
+        }
     }
 }
 

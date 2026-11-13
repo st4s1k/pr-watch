@@ -149,7 +149,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   measured room is too small; the pid is in the hover of the name and the state. The runner writes each session's source, model, effort and
   out-till in `<answer>.source` when it starts it (`board-window/src/session/mod.rs` `source_of`); a session with none, or one the read cannot
   tell, shows "source unknown" in red. The lane's In flight has a "Runs on" row with the same words.
-  The Bugs queue also marks the first row the next release leaves out (not in the `freeze` list of `state/lane-bugs.json`)
+  The Bugs and Refactor queues also mark the first row the next release leaves out (not in the `freeze` list of their lane file)
   with a teal tag before its title, hover "Not in the next release"; rows under it do not fade; a sorted list shows none.
 - **The week figure** ("This week 71.3 %", pill "8.8 % ahead"): the pill and the week's lines in the charts take their
   colour from the number only (the maintainer, 2026-10-30): red when ahead of the calendar by more than the gate's

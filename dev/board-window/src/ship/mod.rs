@@ -141,13 +141,13 @@ pub trait World {
     /// The item with this title out of that queue folder, done with that sha (a part built: its new words in). "" when marked or
     /// nothing more to try (said); else why it failed and may work later
     fn queue_done(&mut self, folder: &str, title: &str, sha: &str) -> String;
-    /// The ids of the bugs queued on origin/queue now, but those of a bug push that is on main and not yet marked; none when the
-    /// look failed (freeze.rs)
-    fn bugs_now(&mut self) -> Option<Vec<String>>;
-    /// The bugs queued at the last release; none: no list yet
-    fn freeze(&mut self) -> Option<Vec<String>>;
+    /// The ids queued in that queue folder on origin/queue now, but those of a push that is on main and not yet marked; none when
+    /// the look failed (freeze.rs)
+    fn queued_now(&mut self, folder: &str) -> Option<Vec<String>>;
+    /// The ids of that folder queued at the last release; none: no list yet
+    fn freeze(&mut self, folder: &str) -> Option<Vec<String>>;
     /// That list kept
-    fn keep_freeze(&mut self, ids: &[String]);
+    fn keep_freeze(&mut self, folder: &str, ids: &[String]);
     /// The seconds the usage gate holds the bug runner's builds still; none: it does not
     fn gate_wait(&mut self) -> Option<i64>;
     /// When the newest release was cut (seconds since 1970), 0 when none

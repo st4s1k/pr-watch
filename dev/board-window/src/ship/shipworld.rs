@@ -209,7 +209,7 @@ impl ShipWorld for Real {
         if std::env::var("VIP").is_ok_and(|vip| vip == "1") {
             return 0;
         }
-        freeze::left(self).map_or(0, |left| left.len())
+        freeze::left(self, "bugs").map_or(0, |left| left.len())
     }
 
     /// The session runs in the built program (`prw-dev run session fix <clone> <end file> <prompt> ...`, session/cmd.rs), a process

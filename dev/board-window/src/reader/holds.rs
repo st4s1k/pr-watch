@@ -84,10 +84,10 @@ pub struct Holds {
     #[serde(default)]
     pub stops: BTreeMap<String, String>,
     pub stop: Option<Stop>,
-    /// The ids of the bugs queued at the last release (`freeze` in the bug runner's lane file): the next release waits for them;
-    /// none: no list yet
+    /// By lane key ("bugs", "refactor"), the ids queued at the last release (`freeze` in the lane's file): the next release waits
+    /// for them; no entry: no list yet
     #[serde(default)]
-    pub freeze: Option<Vec<String>>,
+    pub freeze: BTreeMap<String, Vec<String>>,
     /// What it could not read in holds.json (not JSON, or a paused value that is no text)
     #[serde(default)]
     pub bad: Vec<String>,
@@ -98,6 +98,11 @@ pub struct Holds {
 }
 
 impl Holds {
+    /// The index of the first of these ids that was not queued at the last release (the lane's `freeze` list); none with no list
+    pub fn left_out(&self, lane: &str, ids: &[&str]) -> Option<usize> {
+        let listed = self.freeze.get(lane)?;
+        ids.iter().position(|id| !listed.iter().any(|l| l == id))
+    }
     /// The lines for the header's "N not read": each time it could not read
     pub fn unread(&self) -> Vec<String> {
         let times = self.pause.iter().map(|p| &p.since).chain(self.lanes.values()).chain(self.jobs.values());
@@ -280,10 +285,16 @@ fn stop(kept: &mut Kept, state: &Path) -> Option<Stop> {
     })
 }
 
-/// The bugs a release waits for: the `freeze` list in the bug runner's lane file
-fn freeze(kept: &mut Kept, state: &Path) -> Option<Vec<String>> {
-    let json = kept.json(&state.join(crate::cmds::lanemark::file_name(state, "bugs")))?;
-    json.get("freeze")?.as_array().map(|ids| ids.iter().filter_map(|id| id.as_str().map(String::from)).collect())
+/// The items a release waits for: the `freeze` list in each lane's file
+fn freeze(kept: &mut Kept, state: &Path) -> BTreeMap<String, Vec<String>> {
+    let mut lists = BTreeMap::new();
+    for lane in crate::ship::freeze::LISTS {
+        let Some(json) = kept.json(&state.join(crate::cmds::lanemark::file_name(state, lane))) else { continue };
+        if let Some(ids) = json.get("freeze").and_then(|v| v.as_array()) {
+            lists.insert(lane.to_string(), ids.iter().filter_map(|id| id.as_str().map(String::from)).collect());
+        }
+    }
+    lists
 }
 
 /// What `prw-dev run` writes to holds.json's "waiting" when you switch a lane or the watchdog off

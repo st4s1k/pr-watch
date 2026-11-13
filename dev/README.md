@@ -366,10 +366,12 @@ loop and the ship: `bugs_queued` in `board-window/src/ship/shipworld.rs`). The b
 
 It waits only for the bugs queued at the last release (the maintainer, 2026-11-09 19:41: yes to a list kept at each release):
 their ids are the `freeze` list in `state/lane-bugs.json` (`ship/freeze.rs`), reset at each release to the bugs queued then.
-A cut waits for the same bugs, one `queue.log` line says "release waits for N bugs queued at the last release". Two 3-hour
+The Refactor queue has the same list in `state/lane-refactor.json` (2026-11-13 03:42); the feature runner waits for bugs only.
+A cut waits for the same bugs and refactor items, one `queue.log` line says "release waits for 1 bug and 2 refactor items
+queued at the last release" (it names only the counts above 0). Two 3-hour
 rules let it out (2026-11-09 19:45 and 20:01): the usage gate holds the builds for over 3 hours, or holds them while the last
 release is 3 hours old. A doctor's `prw-dev run release again` and its push never wait: that version was decided. The Bugs
-queue draws a teal tag before the first row not in the next release.
+and Refactor queues draw a teal tag before the first row not in the next release.
 
 ## VIP (2026-10-27)
 

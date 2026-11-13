@@ -258,10 +258,10 @@ impl Real {
         self.q.tools.join("sessions").join(format!("release-{version}.log"))
     }
 
-    /// The bug runner's lane file, where the list of bugs a release waits for is kept
-    fn freeze_file(&self) -> PathBuf {
+    /// That queue's lane file, where the list of items a release waits for is kept
+    fn freeze_file(&self, folder: &str) -> PathBuf {
         let state = self.q.tools.join("state");
-        state.join(lanemark::file_name(&state, "bugs"))
+        state.join(lanemark::file_name(&state, folder))
     }
 
     fn flight_file(&self, folder: &str) -> PathBuf {
@@ -479,14 +479,14 @@ impl World for Real {
         self.q.exact(folder, title).len() == 1
     }
 
-    /// The item files in bugs/ on origin/queue, fetched fresh, less those of a push that is on main and not yet marked
-    fn bugs_now(&mut self) -> Option<Vec<String>> {
+    /// The item files in that folder on origin/queue, fetched fresh, less those of a push that is on main and not yet marked
+    fn queued_now(&mut self, folder: &str) -> Option<Vec<String>> {
         let _ = files::with_lock(&self.state("queue-folder.lock.d"), || self.q.git(&["fetch", "-q", "origin", BRANCH]));
-        let listed = self.q.git(&["ls-tree", "--name-only", &format!("origin/{BRANCH}"), "bugs/"]);
+        let listed = self.q.git(&["ls-tree", "--name-only", &format!("origin/{BRANCH}"), &format!("{folder}/")]);
         if !listed.ok() {
             return None;
         }
-        let pushed: Vec<String> = self.flight("bugs").filter(|f| f.pushed).map_or(vec![], |f| f.titles.iter().flat_map(|t| self.q.exact("bugs", t)).collect());
+        let pushed: Vec<String> = self.flight(folder).filter(|f| f.pushed).map_or(vec![], |f| f.titles.iter().flat_map(|t| self.q.exact(folder, t)).collect());
         let stems = listed.stdout.lines().filter(|name| name.ends_with(".item") || name.ends_with(".json")).filter_map(|name| {
             let file = name.rsplit('/').next()?;
             Some(file.rsplit_once('.')?.0.to_string())
@@ -494,13 +494,13 @@ impl World for Real {
         Some(stems.filter(|id| !pushed.contains(id)).collect())
     }
 
-    fn freeze(&mut self) -> Option<Vec<String>> {
-        let record: Value = serde_json::from_str(&fs::read_to_string(self.freeze_file()).ok()?).ok()?;
+    fn freeze(&mut self, folder: &str) -> Option<Vec<String>> {
+        let record: Value = serde_json::from_str(&fs::read_to_string(self.freeze_file(folder)).ok()?).ok()?;
         record.get("freeze")?.as_array().map(|ids| ids.iter().filter_map(|id| id.as_str().map(String::from)).collect())
     }
 
-    fn keep_freeze(&mut self, ids: &[String]) {
-        let _ = files::update_record(&self.freeze_file(), |record| {
+    fn keep_freeze(&mut self, folder: &str, ids: &[String]) {
+        let _ = files::update_record(&self.freeze_file(folder), |record| {
             record.insert("freeze".into(), ids.into());
         });
     }

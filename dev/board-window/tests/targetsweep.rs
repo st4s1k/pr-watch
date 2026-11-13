@@ -3,6 +3,7 @@
 // on a tiny workspace; the others stand in for the processes, the free disk and the clock.
 use prw_dev::cmds::targetsweep::{drop_at, hook_tree, net_at, run, World};
 use prw_dev::reader::procs::Proc;
+use prw_dev::Error;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -40,11 +41,11 @@ struct Fake {
 }
 
 impl World for Fake {
-    fn procs(&self) -> Result<Vec<Proc>, String> {
-        self.procs.clone()
+    fn procs(&self) -> Result<Vec<Proc>, Error> {
+        self.procs.clone().map_err(Error::Failed)
     }
-    fn cwds(&self) -> Result<Vec<(String, PathBuf)>, String> {
-        self.cwds.clone()
+    fn cwds(&self) -> Result<Vec<(String, PathBuf)>, Error> {
+        self.cwds.clone().map_err(Error::Failed)
     }
     fn free_gb(&self, _at: &Path) -> f64 {
         self.free

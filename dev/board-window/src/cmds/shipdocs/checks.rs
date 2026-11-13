@@ -10,6 +10,7 @@
 //   update. Past sections are not checked.
 // They were runner/ts/handcheck.ts, namecheck.ts and writingcheck.ts.
 use super::diff::Added;
+use crate::Error;
 use super::Ran;
 use crate::bundle::PROGRAM;
 use crate::pictures::realwords::{said, Shown};
@@ -50,7 +51,7 @@ pub fn hand_refusal(mut added: Vec<Added>) -> Option<String> {
 
 /// What ship-docs says when a picture of the build shows a real word, or cannot be read; else none. `shows`: the real words a
 /// picture shows, an error when it cannot read them; `tools`: the tools root
-pub fn name_refusal(pictures: &[String], shows: &mut dyn FnMut(&str) -> Result<Vec<Shown>, String>, tools: &str) -> Option<String> {
+pub fn name_refusal(pictures: &[String], shows: &mut dyn FnMut(&str) -> Result<Vec<Shown>, Error>, tools: &str) -> Option<String> {
     let mut told = Vec::new();
     let mut shown_any = false;
     for name in pictures {

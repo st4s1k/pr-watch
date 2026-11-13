@@ -18,6 +18,7 @@ use crate::ship::macwait::{self, Hold, MacWait, POLL};
 use crate::ship::world::{quiet_git, Real as Ship};
 use crate::ship::suite::Suite;
 use crate::ship::{short, World as _};
+use crate::Error;
 use jiff::Zoned;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -68,7 +69,7 @@ impl Real {
     }
 
     /// A sweep of the build files that failed is a line
-    fn swept(&mut self, sweep: Result<String, String>) {
+    fn swept(&mut self, sweep: Result<String, Error>) {
         if let Err(why) = sweep {
             self.say(&format!("  target-sweep: {why}"));
         }

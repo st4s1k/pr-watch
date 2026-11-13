@@ -1,7 +1,9 @@
 // What target-sweep asks this Mac: the processes, the folder each works in, the free disk and the clock (a test stands in
 // for them), and whether a folder is in use. Any error counts as in use: a cleanup once deleted a target/ while nextest
 // ran there, because its check broke on a failed cd (2026-11-08).
+use crate::error::IoAt;
 use crate::reader::procs::{self, Proc};
+use crate::Error;
 use std::collections::HashSet;
 use std::ffi::CString;
 use std::fs;
@@ -11,9 +13,9 @@ use std::process::Command;
 use std::time::SystemTime;
 
 pub trait World {
-    fn procs(&self) -> Result<Vec<Proc>, String>;
+    fn procs(&self) -> Result<Vec<Proc>, Error>;
     /// Each process's pid and the folder it works in
-    fn cwds(&self) -> Result<Vec<(String, PathBuf)>, String>;
+    fn cwds(&self) -> Result<Vec<(String, PathBuf)>, Error>;
     /// The free disk where <at> is, in GB; an error counts as 100 GB
     fn free_gb(&self, at: &Path) -> f64;
     fn now(&self) -> SystemTime;
@@ -22,14 +24,14 @@ pub trait World {
 pub struct Real;
 
 impl World for Real {
-    fn procs(&self) -> Result<Vec<Proc>, String> {
-        procs::ps()
+    fn procs(&self) -> Result<Vec<Proc>, Error> {
+        procs::ps().map_err(Error::Part)
     }
 
-    fn cwds(&self) -> Result<Vec<(String, PathBuf)>, String> {
-        let out = Command::new("lsof").args(["-a", "-d", "cwd", "-Fpn"]).output().map_err(|e| format!("lsof: {e}"))?;
+    fn cwds(&self) -> Result<Vec<(String, PathBuf)>, Error> {
+        let out = Command::new("lsof").args(["-a", "-d", "cwd", "-Fpn"]).output().at("lsof")?;
         if !out.status.success() {
-            return Err(format!("lsof: {}", out.status));
+            return Err(Error::Failed(format!("lsof: {}", out.status)));
         }
         let (mut found, mut pid) = (vec![], "");
         let said = String::from_utf8_lossy(&out.stdout).into_owned();

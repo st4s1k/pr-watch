@@ -174,6 +174,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "prw-dev" | "board-window" => restart::run(tools, rest),
         "groom-check" => groomcheck::run(tools, rest),
         "queuedir" => queuedir::run(tools, rest),
+        "target-sweep" => targetsweep::run(tools, rest),
         _ => return Some(parts(tools, name, rest, args, board)?.map_err(Error::Part)),
     };
     Some(done)
@@ -189,7 +190,6 @@ fn parts(tools: &Path, name: &str, rest: &[String], args: &[String], board: bool
         "antigravity" => switches::antigravity(tools, rest),
         "overlap" => overlap::run(tools, rest),
         "git-hooks" => crate::githooks::install(tools),
-        "target-sweep" => targetsweep::run(tools, rest),
         "test-sweep" => testsweep::run(tools, rest),
         "vip" | "unvip" => told::press(crate::queue::vip::main(tools, args)),
         "park" => crate::ship::park::press(tools, rest),

@@ -13,6 +13,7 @@
 mod act;
 mod attempt;
 pub mod conflict;
+mod error;
 mod guards;
 mod linemap;
 mod note;
@@ -28,3 +29,4 @@ mod turn;
 mod unsaved;
 
 pub use act::register;
+pub use error::Error;

@@ -5,6 +5,8 @@ use std::path::Path;
 use prw_core::git::{said, Git};
 use prw_push::stopped::Stopped;
 
+use crate::Error;
+
 /// The commits `--continue` may take one after another.
 const MOST: usize = 100;
 
@@ -23,7 +25,7 @@ pub fn start(
     folder: &Path,
     upstream: &str,
     since: Option<&str>,
-) -> Result<Attempt, String> {
+) -> Result<Attempt, Error> {
     let mut args = vec![
         "-c",
         "rerere.enabled=true",
@@ -41,33 +43,26 @@ pub fn start(
     match git.run(folder, &args) {
         Ok(_) => Ok(Attempt::Clean),
         Err(_) if git.rebasing(folder) => carry_on(git, folder),
-        Err(why) => Err(said(why)),
+        Err(why) => Err(Error::Git(said(why))),
     }
 }
 
 /// Continue a stopped rebase while git has nothing in conflict (a replayed resolution); the files when it has.
-pub fn carry_on(git: &Git, folder: &Path) -> Result<Attempt, String> {
+pub fn carry_on(git: &Git, folder: &Path) -> Result<Attempt, Error> {
     for _ in 0..MOST {
         if !git.rebasing(folder) {
             return Ok(Attempt::Clean);
         }
-        let files = Stopped(folder)
-            .unmerged(git)
-            .map_err(|why| why.to_string())?;
+        let files = Stopped(folder).unmerged(git)?;
         if !files.is_empty() {
             return Ok(Attempt::Stopped(files));
         }
         let more = git.run(folder, &["-c", "core.editor=true", "rebase", "--continue"]);
         if let Err(why) = more {
-            if git.rebasing(folder)
-                && Stopped(folder)
-                    .unmerged(git)
-                    .map_err(|why| why.to_string())?
-                    .is_empty()
-            {
-                return Err(said(why));
+            if git.rebasing(folder) && Stopped(folder).unmerged(git)?.is_empty() {
+                return Err(Error::Git(said(why)));
             }
         }
     }
-    Err("the rebase did not end".into())
+    Err(Error::NotEnded)
 }

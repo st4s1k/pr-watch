@@ -12,6 +12,7 @@ use rusqlite::{params, Row};
 
 use crate::rules::{self, Facts, SEVERITIES};
 use crate::text;
+use crate::Error;
 
 const DETAIL_MAX: usize = 4000;
 const COLUMNS: &str =
@@ -410,8 +411,8 @@ fn list_in(conn: &Connection, all: bool) -> rusqlite::Result<Vec<Record>> {
 }
 
 /// The records, newest first; without `all` only the open ones.
-pub fn list(conn: &Connection, all: bool) -> Result<Vec<Record>, String> {
-    list_in(conn, all).map_err(|why| format!("pr-watch.db: {why}"))
+pub fn list(conn: &Connection, all: bool) -> Result<Vec<Record>, Error> {
+    Ok(list_in(conn, all)?)
 }
 
 /// How many are open and the worst severity among them: the Errors badge.
@@ -445,26 +446,22 @@ pub struct Occurrence {
 }
 
 /// The occurrences after row `after` (oldest first), at most `limit`.
-pub fn history(conn: &Connection, after: i64, limit: usize) -> Result<Vec<Occurrence>, String> {
-    let broken = |why: rusqlite::Error| format!("pr-watch.db: {why}");
+pub fn history(conn: &Connection, after: i64, limit: usize) -> Result<Vec<Occurrence>, Error> {
     let mut statement = conn
-        .prepare("SELECT id, at, error_id, source, severity, repo, message, detail FROM error_history WHERE id > ?1 ORDER BY id LIMIT ?2")
-        .map_err(broken)?;
-    let rows = statement
-        .query_map(params![after, limit as i64], |row| {
-            Ok(Occurrence {
-                n: row.get(0)?,
-                at: row.get(1)?,
-                id: row.get(2)?,
-                source: row.get(3)?,
-                severity: row.get(4)?,
-                repo: row.get(5)?,
-                message: row.get(6)?,
-                detail: row.get(7)?,
-            })
+        .prepare("SELECT id, at, error_id, source, severity, repo, message, detail FROM error_history WHERE id > ?1 ORDER BY id LIMIT ?2")?;
+    let rows = statement.query_map(params![after, limit as i64], |row| {
+        Ok(Occurrence {
+            n: row.get(0)?,
+            at: row.get(1)?,
+            id: row.get(2)?,
+            source: row.get(3)?,
+            severity: row.get(4)?,
+            repo: row.get(5)?,
+            message: row.get(6)?,
+            detail: row.get(7)?,
         })
-        .map_err(broken)?;
-    rows.collect::<rusqlite::Result<Vec<_>>>().map_err(broken)
+    })?;
+    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }
 
 /// The daily step: the occurrences past `days` go.

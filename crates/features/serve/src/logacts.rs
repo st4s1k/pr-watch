@@ -56,9 +56,10 @@ pub fn reveal_logs(app: &App) -> Response {
 /// `support-bundle`: a zip of the logs, the records and config.json with its tokens blanked.
 pub fn support_bundle(app: &App) -> Response {
     let shared = &app.shared;
-    let made = shared
-        .reader()
-        .and_then(|conn| prw_activity::bundle::make(&shared.state_dir, &conn, clock::now()));
+    let made = shared.reader().and_then(|conn| {
+        prw_activity::bundle::make(&shared.state_dir, &conn, clock::now())
+            .map_err(|why| why.to_string())
+    });
     match made {
         Err(why) => said(false, why),
         Ok(file) => {

@@ -68,7 +68,7 @@ const ERRORS_SHAPE: u32 = 2;
 /// `prw errors [--all] [--json]`: the open ones, or all of them.
 pub fn errors(app: &App, args: &Args) -> Reply {
     let conn = app.open()?;
-    let all = prw_errors::list(&conn, true).map_err(usage)?;
+    let all = prw_errors::list(&conn, true).map_err(|why| usage(why.to_string()))?;
     let (open, worst) = prw_errors::summary(&all);
     let shown: Vec<&Record> = all
         .iter()

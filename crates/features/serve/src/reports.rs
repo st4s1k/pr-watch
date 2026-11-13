@@ -36,7 +36,7 @@ fn panel(app: &App, message: Option<&str>) -> Response {
     let shared = &app.shared;
     let read = shared
         .reader()
-        .and_then(|conn| prw_errors::list(&conn, true));
+        .and_then(|conn| prw_errors::list(&conn, true).map_err(|why| why.to_string()));
     match read {
         Err(why) => failed(why),
         Ok(records) => {
@@ -180,9 +180,9 @@ async fn logs_sheet(State(app): State<App>, Query(query): Query_) -> Response {
             json!({"error": "which log? name=events or errors, and after or before as a number"});
         return (StatusCode::BAD_REQUEST, Json(said)).into_response();
     };
-    let read = app
-        .shared
-        .reader()
-        .and_then(|conn| logs::answer(&app.shared.state_dir, &conn, &ask, clock::now()));
+    let read = app.shared.reader().and_then(|conn| {
+        logs::answer(&app.shared.state_dir, &conn, &ask, clock::now())
+            .map_err(|why| why.to_string())
+    });
     read.map_or_else(failed, |found| Json(found).into_response())
 }

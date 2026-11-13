@@ -1749,6 +1749,7 @@ name = "prw"
 version = "0.1.0"
 dependencies = [
  "portable-pty",
+ "prw-activity",
  "prw-cards",
  "prw-chat",
  "prw-core",
@@ -1793,6 +1794,7 @@ dependencies = [
  "prw-core",
  "prw-errors",
  "serde_json",
+ "thiserror 2.0.21",
  "zip",
 ]
 
@@ -1853,6 +1855,7 @@ dependencies = [
  "prw-core",
  "rusqlite",
  "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

@@ -69,13 +69,13 @@ fn by_size_takes_the_stages_row_and_the_items_size() {
         let sized = ["tools", "--stage", stage, "--size", size];
         said(if size.is_empty() { &sized[..3] } else { &sized[..] }, &by(sizes))
     };
-    assert_eq!(line_of("plan", "XL", Value::Null), "opus max off"); // no bySize: the defaults
+    assert_eq!(line_of("plan", "XL", Value::Null), "fable high off"); // no bySize: the defaults
     assert_eq!(line_of("build", "XL", Value::Null), "sonnet xhigh off");
-    assert_eq!(line_of("plan", "XL", json!({"XL": "high"})), "opus high off"); // an old flat map: the Plan row
+    assert_eq!(line_of("plan", "XL", json!({"XL": "high"})), "fable high off"); // an old flat map: the Plan row
     assert_eq!(line_of("build", "XL", json!({"XL": "high"})), "sonnet xhigh off");
     assert_eq!(line_of("build", "S", json!({"build": {"S": "x"}})), "sonnet medium off"); // a bad cell: its default
     assert_eq!(line_of("build", "L", json!({"build": {"L": "max"}})), "sonnet max off");
-    assert_eq!(line_of("plan", "L", json!({"build": {"L": "max"}})), "opus xhigh off"); // the other row as it is
+    assert_eq!(line_of("plan", "L", json!({"build": {"L": "max"}})), "fable high off"); // the other row as it is
     assert_eq!(line_of("plan", "", Value::Null), "opus high off"); // no size said: M's
     assert_eq!(line_of("build", "", Value::Null), "sonnet medium off");
     // a set effort stays; "default" is said only to a caller that passes none; another lane has its own

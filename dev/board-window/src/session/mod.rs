@@ -315,6 +315,14 @@ fn low_pool(w: &mut dyn World, pool: Pool) -> bool {
     }
 }
 
+/// What Claude Code's `fable` alias must mean (it needs Claude Code 2.1.321 or later; before that it is 5.1)
+pub const FABLE_ID: &str = "claude-fable-5-2";
+
+/// The effort a size had on Opus before its plan went to Fable: XL max, L xhigh, any other xhigh
+fn before_fable(size: &str) -> &'static str {
+    if size == "XL" { "max" } else { "xhigh" }
+}
+
 /// "default" for a setting that is not said
 fn or_default(value: &str) -> &str {
     if value.is_empty() { "default" } else { value }
@@ -328,10 +336,10 @@ pub fn session(w: &mut dyn World, task: &str, label: &str, mut opts: Opts) -> En
         (false, Some(own)) => own,
         (false, None) => w.settings(stage, &opts.size),
     };
-    let ran_of = |model: &str| format!("{} · {} · workflows {}", or_default(model), or_default(&s.effort), if s.flows.is_empty() { "off" } else { s.flows.as_str() });
-    let ran = ran_of(&s.model);
+    let ran_of = |model: &str, effort: &str| format!("{} · {} · workflows {}", or_default(model), or_default(effort), if s.flows.is_empty() { "off" } else { s.flows.as_str() });
+    let ran = ran_of(&s.model, &s.effort);
     let listed = w.agy_catalog(); // Antigravity's models and efforts
-    let cs = if not_claudes(&s.model, &listed) { Settings { model: String::new(), ..s.clone() } } else { s.clone() }; // the subscription has no Gemini and no GPT-OSS: its own default model
+    let mut cs = if not_claudes(&s.model, &listed) { Settings { model: String::new(), ..s.clone() } } else { s.clone() }; // the subscription has no Gemini and no GPT-OSS: its own default model
     let how = format!("{stage} · {ran}"); // the .how file; queue.log's line has the stage when label is not it
     let costs = if opts.plans.is_empty() && opts.before.is_empty() { String::new() } else { format!("{}\n{}\n", opts.plans.join(" "), opts.before.join(" ")) }; // the dev board adds these sessions to this one's cost
     let mut parts = vec![w.charter().trim().to_string(), task.to_string(), SCREEN_RULE.to_string()];
@@ -412,6 +420,13 @@ pub fn session(w: &mut dyn World, task: &str, label: &str, mut opts: Opts) -> En
             sid_agy = false;
             continue;
         }
+        if !on_agy && is_fable(&cs.model) && fable_limited(&text, &err) {
+            // Fable's own limit: the session starts again at once on Opus at the effort the size had before (no wait, no holding)
+            cs = Settings { model: "opus".into(), effort: before_fable(&opts.size).into(), flows: cs.flows.clone() };
+            w.say(&format!("  {label} session: Fable's limit ({FABLE_ID}) is reached: it starts again at once on Opus at {}", cs.effort));
+            (prompt, sid, sid_agy) = (base.clone(), String::new(), false);
+            continue;
+        }
         if !on_agy && login_end(&text, &err) {
             waits::login_failed(w); // the login is gone: the lanes wait for it, nothing is resumed
             break;
@@ -452,7 +467,7 @@ pub fn session(w: &mut dyn World, task: &str, label: &str, mut opts: Opts) -> En
     let shown = match (on_agy, pool) {
         (true, Pool::Claude) => ran.clone(),
         (true, _) => ran.replacen(or_default(&s.model), &agy_name(&s, pool), 1), // the log names the model that ran
-        (false, _) => ran_of(&cs.model),
+        (false, _) => ran_of(&cs.model, &cs.effort),
     };
     let said = if result.is_empty() { format!("no result line (see {answer})") } else { result.clone() };
     w.say(&format!("  {label} session: {said} · {used} · {}", if stage == label { shown } else { format!("{stage} · {shown}") }));

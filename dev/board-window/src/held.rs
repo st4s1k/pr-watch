@@ -135,7 +135,7 @@ fn session_refusals(message: &str, guard: &str) -> Vec<String> {
         .split('`')
         .skip(1)
         .step_by(2)
-        .filter(|c| !c.contains('\n'))
+        .filter(|c| !c.contains('\n') && !has_placeholder(c))
         .map(|c| json!({"tool_name": "Bash", "tool_input": {"command": c}}))
         .collect();
     let paths = message.split(|c: char| c.is_whitespace() || "`'\",;()".contains(c)).filter(|w| w.contains('/') && w.starts_with(['/', '~', '$']));
@@ -143,11 +143,30 @@ fn session_refusals(message: &str, guard: &str) -> Vec<String> {
     calls.iter().filter_map(|call| try_guard(guard, call)).collect()
 }
 
+// A `<word>` is a blank for the reader to fill in, not a redirect: such a text is not a command to try
+fn has_placeholder(text: &str) -> bool {
+    regex::Regex::new(r"<[A-Za-z][\w .-]*>").expect("pattern").is_match(text)
+}
+
+// The trial runs on a state folder of its own, so the guard's refusal record never reaches the installed PR Watch.
+// The one file the guard reads for its answer (`lent.json`, the handed changes) is copied in.
 fn try_guard(guard: &str, call: &Value) -> Option<String> {
-    let mut child = Command::new("sh").args(["-c", guard]).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().ok()?;
-    child.stdin.take()?.write_all(call.to_string().as_bytes()).ok()?;
-    let out = child.wait_with_output().ok()?;
+    let trial = std::env::temp_dir().join(format!("dev-guard-trial-{}-{:?}", std::process::id(), std::thread::current().id()).replace(['(', ')'], ""));
+    std::fs::create_dir_all(&trial).ok()?;
+    let real = std::env::var_os("PRW_STATE_DIR").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".pr-watch")));
+    if let Some(real) = real {
+        let _ = std::fs::copy(real.join("lent.json"), trial.join("lent.json"));
+    }
+    let out = run_guard(guard, call, &trial);
+    let _ = std::fs::remove_dir_all(&trial);
+    let out = out?;
     (out.status.code() == Some(2)).then(|| format!("session guard: {}", String::from_utf8_lossy(&out.stderr).trim()))
+}
+
+fn run_guard(guard: &str, call: &Value, state: &Path) -> Option<std::process::Output> {
+    let mut child = Command::new("sh").args(["-c", guard]).env("PRW_STATE_DIR", state).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().ok()?;
+    child.stdin.take()?.write_all(call.to_string().as_bytes()).ok()?;
+    child.wait_with_output().ok()
 }
 
 // The file of the DECISIONS lines already shown in this hook's session

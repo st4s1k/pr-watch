@@ -9,10 +9,12 @@ pub mod card;
 pub mod card_words;
 pub mod clean;
 mod context;
+mod error;
 pub mod session;
 pub mod spec;
 pub mod time;
 pub mod view;
 pub mod words;
 
+pub use error::Error;
 pub use session::register;

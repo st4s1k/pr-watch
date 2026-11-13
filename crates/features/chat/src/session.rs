@@ -2,6 +2,7 @@
 //! 30 idle minutes. The Ticket chat is never the ticket's session and never touches it. The thread stays whatever the
 //! session does.
 
+use crate::Error;
 use prw_core::chat::{Chat, ENDED, NEW_TICKET};
 use prw_core::check::{Place, Round};
 use prw_core::session::client::Client;
@@ -41,7 +42,7 @@ pub fn start(
     chat: &Chat,
     extra: &str,
     now: i64,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     let input = context::text(state_dir, chat, extra);
     let job = Job {
         kind: Kind::Chat,
@@ -54,7 +55,7 @@ pub fn start(
     };
     match launch::start(state_dir, &job) {
         Ok(Started::Started(id) | Started::Has(id)) => {
-            Chat::set(conn, &chat.id, Some(&id), "started", "")
+            Chat::set(conn, &chat.id, Some(&id), "started", "").map_err(Error::Core)
         }
         Err(why) => {
             status(
@@ -74,13 +75,13 @@ pub fn ensure(
     conn: &mut Connection,
     chat: &Chat,
     now: i64,
-) -> Result<Record, String> {
+) -> Result<Record, Error> {
     if let Some(record) = live(conn, chat) {
         return Ok(record);
     }
     start(state_dir, conn, chat, "", now)?;
-    let started = Chat::get(conn, &chat.id).ok_or("the chat is gone")?;
-    live(conn, &started).ok_or_else(|| "its session did not start".to_string())
+    let started = Chat::get(conn, &chat.id).ok_or(Error::Gone)?;
+    live(conn, &started).ok_or(Error::NotStarted)
 }
 
 /// A text through the chat's secret cut: the New ticket chat cuts, the Ticket chat keeps all. (The text, what was cut.)
@@ -102,7 +103,7 @@ pub fn send(
     chat: &Chat,
     (text, offered): (&str, &Offered),
     now: i64,
-) -> Result<Vec<Value>, String> {
+) -> Result<Vec<Value>, Error> {
     let (text, cut) = cleaned(chat, text);
     let since = ask::replies_since_you(conn, &chat.id);
     let n = Chat::add(
@@ -113,7 +114,8 @@ pub fn send(
         &text,
         &json!({"sent": true, "attachments": []}),
         now,
-    )?;
+    )
+    .map_err(Error::Core)?;
     let (kept, more) = attach::keep(state_dir, &chat.id, n, offered, |text| cleaned(chat, text));
     if !kept.is_empty() {
         Chat::mark(conn, &chat.id, n, "attachments", json!(kept));
@@ -121,15 +123,10 @@ pub fn send(
     let mut first = n;
     let line = attach::said_cut(&[cut, more].concat());
     if !line.is_empty() {
-        first = first.min(Chat::add(
-            conn,
-            &chat.id,
-            "app",
-            "status",
-            &line,
-            &json!({}),
-            now,
-        )?);
+        first = first.min(
+            Chat::add(conn, &chat.id, "app", "status", &line, &json!({}), now)
+                .map_err(Error::Core)?,
+        );
     }
     let told = attach::told(&text, &kept);
     // a told session waits for this answer: it goes to that session, and the chat's own gets nothing
@@ -160,7 +157,8 @@ pub fn send(
                 &format!("Its session did not take your message: {why}"),
                 now,
             );
-        })?;
+        })
+        .map_err(Error::Core)?;
     let change = Change {
         state: Some(Session::Working),
         event: "prompt",
@@ -180,7 +178,7 @@ pub fn end(
     chat: &Chat,
     why: &str,
     now: i64,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     if let Some(record) = live(conn, chat) {
         end::close(conn, state_dir, &record)?;
     }
@@ -191,7 +189,8 @@ pub fn end(
         None,
         if keeps { "stopped" } else { ENDED },
         "",
-    )?;
+    )
+    .map_err(Error::Core)?;
     ask::close_all(conn, &chat.id)?;
     let said = match why {
         IDLE_WHY => "Its session ended after 30 idle minutes.".to_string(),
@@ -238,12 +237,12 @@ pub fn close(
     conn: &mut Connection,
     chat: &Chat,
     now: i64,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     if chat.state == ENDED {
         return Ok(());
     }
     end(state_dir, conn, chat, "closed by you", now)?;
-    Chat::set(conn, &chat.id, None, ENDED, "")
+    Chat::set(conn, &chat.id, None, ENDED, "").map_err(Error::Core)
 }
 
 /// Stop: the session ends, the chat stays.
@@ -252,11 +251,11 @@ pub fn stop(
     conn: &mut Connection,
     chat: &Chat,
     now: i64,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     if live(conn, chat).is_some() {
-        let record = live(conn, chat).ok_or("no session")?;
+        let record = live(conn, chat).ok_or(Error::NoSession)?;
         end::close(conn, state_dir, &record)?;
-        Chat::set(conn, &chat.id, None, "stopped", "")?;
+        Chat::set(conn, &chat.id, None, "stopped", "").map_err(Error::Core)?;
         status(
             conn,
             &chat.id,

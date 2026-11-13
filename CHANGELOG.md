@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a story closing late when its QA note says no under the heading
+- **Fixed** A ticket whose status comment has a "For QA" heading with "No: <why>" under it now moves to Closed after
+  its merge. Its row says "Closed: QA cannot test it". Before, only a one-line "For QA: No" was read.
+
 ### A ticket with a part by hand goes to Pending after its merge
 
 - **Added** A ticket whose plan says `By hand: <what>` goes to Pending after its PR merges, not to Closed or Ready to Test. It then shows as your own task with what is left by hand. You close it in Jira.

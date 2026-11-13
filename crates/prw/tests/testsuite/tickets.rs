@@ -3472,6 +3472,17 @@ mod tickets_jira {
     .to_string()
     }
 
+    /// A status comment in the shape the skill writes: a "Status" heading, then a "For QA" heading with `under` as paragraphs.
+    fn skill_status_comment(under: &[&str]) -> String {
+        let block = |kind: &str, text: &str| json!({"type": kind, "content": [{"type": "text", "text": text}]});
+        let mut content = vec![block("heading", "Status"), block("paragraph", "Done.")];
+        content.push(block("heading", "For QA"));
+        content.extend(under.iter().map(|line| block("paragraph", line)));
+        json!({"total": 1, "comments": [{"id": "5", "created": "2026-10-28T09:00:00.000+0000", "author": {"displayName": "Me"},
+        "body": {"type": "doc", "content": content}}]})
+        .to_string()
+    }
+
     fn moves(pr: (&str, &str), merge: (&str, &str), story: (&str, &str)) -> Value {
         let one = |(status, how): (&str, &str)| json!({"status": status, "how": how});
         json!({"start": {"status": "—", "how": "auto"}, "pr": one(pr), "merge": one(merge), "story": one(story)})
@@ -3837,6 +3848,60 @@ mod tickets_jira {
                     moved.to_string()
                 )],
                 "QA says {says}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_for_qa_heading_with_no_under_it_goes_to_closed_and_steps_under_it_go_to_ready_to_test() {
+        let steps = ["Open the page.", "No spinner shows."];
+        for (under, moved) in [
+            (&["No: only test code changes"][..], "31"),
+            (&steps[..], "41"),
+        ] {
+            let mut routes = base(&[issue(
+                "API-2",
+                "Add the thing",
+                "Task",
+                ("Pending", "indeterminate"),
+                Some("active"),
+            )]);
+            routes.extend([
+                (
+                    "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+                    ticket_status("Pending", "indeterminate"),
+                ),
+                (
+                    "GET /rest/api/3/issue/API-2/comment?startAt=0&maxResults=100&orderBy=-created"
+                        .into(),
+                    skill_status_comment(under),
+                ),
+                (
+                    "GET /rest/api/3/issue/API-2/transitions".into(),
+                    transitions(&[
+                        ("31", "Close", "Closed", "done"),
+                        ("41", "Test", "Ready to Test", "indeterminate"),
+                    ]),
+                ),
+                (
+                    "POST /rest/api/3/issue/API-2/transitions".into(),
+                    String::new(),
+                ),
+            ]);
+            let jira = start(&routes);
+            let s = sandbox(
+                &jira,
+                moves(("—", "auto"), ("—", "auto"), ("Ready to Test", "auto")),
+            );
+            pr(&s, true);
+            check(&s);
+            assert_eq!(
+                sent(&jira),
+                [(
+                    "/rest/api/3/issue/API-2/transitions".to_string(),
+                    moved.to_string()
+                )],
+                "under the heading: {under:?}"
             );
         }
     }

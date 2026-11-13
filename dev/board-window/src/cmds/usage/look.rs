@@ -10,7 +10,7 @@ use super::series::{across, parts, runner_ids, week_walk};
 use super::week::iso;
 use super::workday::{average, end_hour, learned, Workday, DAYS};
 use super::{World, DAY, HOUR, WEEK};
-use crate::curve::{pause_cal, shape_of, Shape, DAY_END};
+use crate::curve::{pause_cal, shape_of, Shape};
 use crate::reader::gaterule::{Gate, Mode};
 use serde_json::json;
 
@@ -83,7 +83,7 @@ fn builds_now(w: &World, rows: &[Row], used: f64, week_reset: i64, now: i64) -> 
     (walk.last().map_or(0.0, |p| p.1), walk)
 }
 
-/// Your average work day (% of the week) and usual end of day (hours), worked out once a day from the last 28 days' logs
+/// Your average work day and weekend day (% of the week) and usual end of day (hours), worked out once a day from the last 28 days' logs
 /// (usage/usage-workday.json); the default work day and 18:00 before they can be (no calibration, no logs)
 pub fn work_day(w: &World, now: i64) -> Workday {
     let file = w.usage("usage-workday.json");
@@ -93,10 +93,12 @@ pub fn work_day(w: &World, now: i64) -> Workday {
         let ids = runner_ids(w, now - DAYS * DAY);
         let rows = load_all(w, now - (DAYS + 1) * DAY);
         let per_pct = w.json(&w.usage("usage-calibration.json")).and_then(|c| c["week_per_pct"].as_f64()).filter(|p| *p != 0.0);
-        (per_pct.and_then(|p| average(&rows, &root, &ids, p, now, &w.tz)), end_hour(&rows, &root, &ids, now, &w.tz))
+        let mean = |weekend| per_pct.and_then(|p| average(&rows, &root, &ids, p, weekend, now, &w.tz));
+        (mean(false), mean(true), end_hour(&rows, &root, &ids, now, &w.tz))
     };
-    let (day, end) = learned(&today, w.json(&file).as_ref(), compute, |v| w.put(&file, &v));
-    Workday { day: day.unwrap_or(Gate::default().keep_day), end }
+    let (day, weekend, end) = learned(&today, w.json(&file).as_ref(), compute, |v| w.put(&file, &v));
+    let keep = Gate::default().keep_day; // before they are learned
+    Workday { day: day.unwrap_or(keep), weekend: weekend.unwrap_or(keep), end }
 }
 
 /// Where the builds' wait stops: the week's last 12 h, but never in auto or auto (daily) (they keep to the reset)
@@ -106,13 +108,13 @@ pub fn builds_opens(mode: Mode, week_reset: i64) -> i64 {
 
 /// Where the week may go for the builds, %: 100, auto (daily) less the share kept for you
 pub fn top_of(mode: Mode, g: &Gate, now: i64, reset: i64, work: Option<Workday>, tz: &jiff::tz::TimeZone) -> f64 {
-    if mode == Mode::AutoDaily { 100.0 - lines::kept(g, mode, now, reset, work.map(|k| k.day), work.map_or(DAY_END, |k| k.end), tz) } else { 100.0 }
+    if mode == Mode::AutoDaily { 100.0 - lines::kept(g, mode, now, reset, work, tz) } else { 100.0 }
 }
 
 /// The gate's look in budget, rate, auto and auto (daily) mode: whether the builds wait, from their own course (told to the
 /// devboard), the builds' own use now, their line now and, in auto (daily), the work day and end it keeps. Auto (daily)'s
 /// pieces are kept in state/gate-pieces.json when one is new
-pub fn watch_builds(w: &World, g: &Gate, rows: &[Row], used: f64, week_reset: i64, now: i64) -> (f64, Track, Option<Workday>) {
+pub fn watch_builds(w: &World, g: &Gate, rows: &[Row], used: f64, week_reset: i64, now: i64) -> (f64, Track, Option<Workday>, Option<f64>) {
     let mode = g.mode;
     let (own, walk) = builds_now(w, rows, used, week_reset, now);
     let start = week_reset - WEEK;
@@ -124,14 +126,16 @@ pub fn watch_builds(w: &World, g: &Gate, rows: &[Row], used: f64, week_reset: i6
     if let Some(k) = work {
         let file = w.state("gate-pieces.json");
         let saved = pieces::load(w, w.json(&file).as_ref(), week_reset);
-        made = pieces::update(g, &saved, &walk, &week, now, week_reset, k.day, k.end, &w.tz);
+        made = pieces::update(g, &saved, &walk, &week, now, week_reset, k, &w.tz);
         if !pieces::same(&made, &saved) {
             w.put(&file, &pieces::text(week_reset, &made, &w.tz));
         }
     }
-    let line_for = if daily { pieces::line_for(&made, week_reset, &w.tz) } else { lines::line_maker(mode, g, &walk, start, week_reset, &week, None, DAY_END, &w.tz) };
+    let line_for = if daily { pieces::line_for(&made, week_reset, &w.tz) } else { lines::line_maker(mode, g, &walk, start, week_reset, &week, None, &w.tz) };
     hold(w, Some(week_reset), lines::waited(&walk, &*line_for, builds_opens(mode, week_reset)));
-    (own, line_for(now), work)
+    let today = lines::day_start(now, week_reset, &w.tz);
+    let day_from = made.iter().find(|p| p.at >= today).map(|p| p.y0); // where the day's builds began
+    (own, line_for(now), work, day_from)
 }
 
 /// What the pause line's gate says: the calendar now, in %; the week's last 12 h and where they start; when the line reaches
@@ -165,6 +169,7 @@ pub struct Builds<'a> {
     pub track: Track,
     pub g: &'a Gate,
     pub work: Option<Workday>,
+    pub day_from: Option<f64>, // auto (daily): the builds' use where today's first piece began
 }
 
 /// The pace words' numbers: the week against the pace line, the gate's times and the builds' own use
@@ -209,7 +214,8 @@ pub fn pace_fields(w: &World, g: &Gate, used: f64, week_reset: i64, now: i64, po
         Track::Curve(_) => (0.0, 0.0),
     };
     if b.mode == Mode::AutoDaily {
-        (p.builds, p.from, p.allowed) = (Some(r1(b.own - y0)), Some(r1(y0)), Some(r1(bg.line - y0)));
+        let from = b.day_from.unwrap_or(y0); // a day's numbers, though pace pieces come each hour
+        (p.builds, p.from, p.allowed) = (Some(r1(b.own - from)), Some(r1(from)), Some(r1(bg.line - from)));
     } else {
         p.builds = Some(r1(b.own));
         if matches!(b.mode, Mode::Auto | Mode::Rate) {
@@ -237,8 +243,8 @@ pub fn looked(w: &World, g: &Gate, rows: &[Row], used: f64, week_reset: i64, now
             pace_fields(w, g, used, week_reset, now, p, None, drop)
         }
         Mode::Budget | Mode::Rate | Mode::Auto | Mode::AutoDaily => {
-            let (own, track, work) = watch_builds(w, g, rows, used, week_reset, now);
-            pace_fields(w, &Gate::default(), used, week_reset, now, points, Some(&Builds { mode: g.mode, own, track, g, work }), 0.0)
+            let (own, track, work, day_from) = watch_builds(w, g, rows, used, week_reset, now);
+            pace_fields(w, &Gate::default(), used, week_reset, now, points, Some(&Builds { mode: g.mode, own, track, g, work, day_from }), 0.0)
         }
         Mode::Whole | Mode::Workdays | Mode::Share => {
             hold(w, None, None);

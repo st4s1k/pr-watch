@@ -9,7 +9,7 @@ use crate::gate::{builds_of, calendar_of, day_end_of, pace_ms, points_of, used_o
 use crate::gatebox::{day_name, tenth};
 use crate::pause::{pause_at, pause_mark};
 use crate::reader::gaterule::Mode;
-use crate::reader::usage::Usage;
+use crate::reader::usage::{Usage, KEEP_DAY};
 use crate::theme::Tone;
 use jiff::tz::TimeZone;
 
@@ -92,7 +92,7 @@ pub fn note(mode: Mode, u: &Usage, tz: &TimeZone) -> String {
             )
         }
         Mode::AutoDaily => match u.auto_day {
-            Some(day) => format!("keeps your {} a work day, the rest evenly", pct(day)),
+            Some(day) => format!("keeps your {} a work day and {} a weekend day, the rest evenly", pct(day), pct(u.auto_weekend.unwrap_or(KEEP_DAY))),
             None => "learns your work day, the rest evenly".into(),
         },
     }
@@ -184,10 +184,11 @@ fn piece_room(u: &Usage, tz: &TimeZone) -> Option<f64> {
 /// Auto (daily)'s sentence, the maintainer's own words
 fn daily(u: &Usage, tz: &TimeZone) -> String {
     let Some(day) = u.auto_day else { return "It has not learned your work day yet.".into() };
+    let weekend = u.auto_weekend.unwrap_or(KEEP_DAY);
     let (Some(keep), Some(used)) = (u.keep, used_of(u)) else { return "The work days left and the week used are not read.".into() };
     let room = piece_room(u, tz).unwrap_or_else(|| (100.0 - used - keep).max(0.0)); // the line's own room, else what is left now
     format!(
-        "You use about {day:.1}\u{a0}% a work day, and {keep:.0}\u{a0}% stays yours. Builds get {room:.0}\u{a0}% until {}, \
+        "You use about {day:.1}\u{a0}% a work day and {weekend:.1}\u{a0}% a weekend day, and {keep:.0}\u{a0}% stays yours. Builds get {room:.0}\u{a0}% until {}, \
          evenly.",
         reset_of(u)
     )

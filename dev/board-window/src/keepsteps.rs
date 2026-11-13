@@ -1,6 +1,7 @@
 // The red "builds stop" line as a staircase (the terminal board's keepsteps.ts, gone with it). In work days and auto (daily) the
-// share kept for you drops by one work day each time a work day ends (the maintainer, 2026-10-27: "shouldn't it be a
-// staircase?"), so the line steps up there: the week's start, then each Mon-Fri's end hour. Share mode is one flat step.
+// share kept for you drops by one day each time a day ends (the maintainer, 2026-10-27: "shouldn't it be a staircase?"), so
+// the line steps up there: the week's start, then each Mon-Fri's end hour, in auto (daily) Sat and Sun too, which keep a
+// weekend day. Share mode is one flat step.
 use crate::clock::{self, iso};
 use crate::curve::WEEK_MS;
 use crate::gate::{day_end_of, keep_line};
@@ -41,21 +42,22 @@ pub fn keep_steps(u: &Usage, tz: &TimeZone) -> Option<Vec<Step>> {
     if mode != Mode::Workdays && mode != Mode::AutoDaily {
         return whole();
     }
-    let share = if mode == Mode::Workdays { u.gate.keep_day } else { u.auto_day.unwrap_or(KEEP_DAY) };
+    let daily = mode == Mode::AutoDaily;
+    let (day, weekend) = if daily { (u.auto_day.unwrap_or(KEEP_DAY), Some(u.auto_weekend.unwrap_or(KEEP_DAY))) } else { (u.gate.keep_day, None) };
     let end = day_end_of(u);
     let first = clock::date_of(start, tz)?;
     let mut breaks = vec![start];
     for d in 0..=7 {
         let day = clock::at(first, d, (end * 3600.0).ceil() as i64, tz)?; // the end hour, to the second
         let work = (1..=5).contains(&clock::weekday(day, tz)?);
-        if work && day > start && (day as f64) < start as f64 + WEEK_MS {
+        if (work || daily) && day > start && (day as f64) < start as f64 + WEEK_MS {
             breaks.push(day);
         }
     }
     let x = |t: i64| (t - start) as f64 / WEEK_MS * 100.0;
     let mut steps: Vec<Step> = vec![];
     for (i, &t) in breaks.iter().enumerate() {
-        let y = 100.0 - 100f64.min(share * clock::workdays_left(t, reset, end, tz)? as f64);
+        let y = 100.0 - clock::kept_left(t, reset, end, day, weekend, tz)?;
         let to = breaks.get(i + 1).map_or(100.0, |&next| x(next));
         match steps.last_mut() {
             Some(last) if last.y == y => last.to = to,

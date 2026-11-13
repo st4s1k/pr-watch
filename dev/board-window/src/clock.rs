@@ -130,9 +130,9 @@ pub fn day_start(now: i64, reset: i64, tz: &TimeZone) -> Option<i64> {
     }
 }
 
-/// The work days (Mon to Fri) from now to the reset: today only while it is before the end of the work day, `end` hours
-/// (to the whole second)
-fn workdays(now: i64, reset: i64, end: f64, tz: &TimeZone) -> Option<Vec<Date>> {
+/// The days from now to the reset, work days (Mon to Fri) or weekend days (Sat, Sun): today only while it is before the end
+/// of the work day, `end` hours (to the whole second)
+fn days(now: i64, reset: i64, end: f64, tz: &TimeZone, work: bool) -> Option<Vec<Date>> {
     let n = zoned(now, tz)?;
     let secs = i64::from(n.hour()) * 3600 + i64::from(n.minute()) * 60 + i64::from(n.second());
     let mut day = n
@@ -142,7 +142,7 @@ fn workdays(now: i64, reset: i64, end: f64, tz: &TimeZone) -> Option<Vec<Date>> 
     let last = date_of(reset, tz)?;
     let mut days = vec![];
     while day < last {
-        if (1..=5).contains(&day.weekday().to_sunday_zero_offset()) {
+        if (1..=5).contains(&day.weekday().to_sunday_zero_offset()) == work {
             days.push(day);
         }
         day = day.tomorrow().ok()?;
@@ -152,11 +152,41 @@ fn workdays(now: i64, reset: i64, end: f64, tz: &TimeZone) -> Option<Vec<Date>> 
 
 /// How many work days are left
 pub fn workdays_left(now: i64, reset: i64, end: f64, tz: &TimeZone) -> Option<i64> {
-    Some(workdays(now, reset, end, tz)?.len() as i64)
+    Some(days(now, reset, end, tz, true)?.len() as i64)
+}
+
+/// How many weekend days (Sat, Sun) are left
+pub fn weekend_days_left(now: i64, reset: i64, end: f64, tz: &TimeZone) -> Option<i64> {
+    Some(days(now, reset, end, tz, false)?.len() as i64)
+}
+
+/// The share kept for your own work, %: `day` a work day left, `weekend` a weekend day left (none: none kept for them), at
+/// most 100. The one owner of the kept share
+pub fn kept_left(now: i64, reset: i64, end: f64, day: f64, weekend: Option<f64>, tz: &TimeZone) -> Option<f64> {
+    let work = day * workdays_left(now, reset, end, tz)? as f64;
+    let rest = weekend.unwrap_or(0.0) * weekend_days_left(now, reset, end, tz)? as f64;
+    Some((work + rest).min(100.0))
 }
 
 /// Their names, "Thu"
 pub fn workday_names(now: i64, reset: i64, end: f64, tz: &TimeZone) -> Vec<String> {
-    let days = workdays(now, reset, end, tz).unwrap_or_default();
+    let days = days(now, reset, end, tz, true).unwrap_or_default();
     days.iter().map(|d| d.strftime("%a").to_string()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_kept_share_counts_the_weekend() {
+        let tz = TimeZone::get("Europe/Berlin").unwrap();
+        let t = |s: &str| iso(s, &tz).unwrap();
+        let reset = t("2026-11-16T07:00:00");
+        // Tue 13:01: Tue to Fri = 4 × 10, Sat and Sun = 2 × 5
+        assert_eq!(kept_left(t("2026-11-10T13:01:00"), reset, 18.0, 10.0, Some(5.0), &tz), Some(50.0));
+        // Sat 10:00: no work day, 2 weekend days
+        assert_eq!(kept_left(t("2026-11-14T10:00:00"), reset, 18.0, 10.0, Some(5.0), &tz), Some(10.0));
+        assert_eq!(kept_left(t("2026-11-10T13:01:00"), reset, 18.0, 10.0, None, &tz), Some(40.0), "no weekend share: none kept");
+    }
 }

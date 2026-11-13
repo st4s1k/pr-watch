@@ -13,7 +13,6 @@ use super::logs::load_all;
 use super::look::{self, is_auto, r1, said, side};
 use super::week::week_now;
 use super::{World, WEEK};
-use crate::curve::DAY_END;
 use crate::reader::gaterule::{Gate, Mode};
 use std::path::Path;
 
@@ -92,7 +91,7 @@ fn auto_why(w: &World, bg: &BudgetGate, own: f64, used: f64, l: &Line, keep: f64
 fn builds_words(w: &World, g: &Gate, rows: &[super::logs::Row], (used, reset): (f64, i64), now: i64, need: (f64, f64), over: Option<&Path>) -> Option<String> {
     let (cost, running) = need;
     let mode = g.mode;
-    let (own, track, work) = look::watch_builds(w, g, rows, used, reset, now);
+    let (own, track, work, _) = look::watch_builds(w, g, rows, used, reset, now);
     let top = look::top_of(mode, g, now, reset, work, &w.tz);
     let (keep, bg) = (100.0 - top, lines::gate(own, used, &track, now, look::builds_opens(mode, reset), cost + running, top));
     if !bg.waits {
@@ -156,8 +155,8 @@ pub fn gate(w: &World, rest: &[String], now: i64) -> Option<String> {
     if mode == Mode::Workdays || mode == Mode::Share {
         look::hold(w, None, None);
         let (used, reset) = week?; // no override and no last-12-h exemption
-        let end = if mode == Mode::Workdays { look::work_day(w, now).end } else { DAY_END };
-        let keep = lines::kept(&g, mode, now, reset, None, end, &w.tz);
+        let work = (mode == Mode::Workdays).then(|| look::work_day(w, now));
+        let keep = lines::kept(&g, mode, now, reset, work, &w.tz);
         return (used + cost + running > 100.0 - keep)
             .then(|| format!("{WAITS}{} % of the week is used; {} % is kept for your own work.{}", num(r1(used)), num(keep), needs(cost, running)));
     }

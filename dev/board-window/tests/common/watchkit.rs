@@ -355,6 +355,7 @@ impl WatchWorld for Made {
         self.groom.clone()
     }
     fn target_net(&mut self) {}
+    fn orphan_net(&mut self) {}
     fn swept_ago(&mut self) -> Option<u64> {
         self.swept
     }

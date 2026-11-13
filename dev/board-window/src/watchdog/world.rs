@@ -15,11 +15,12 @@ use crate::control::{real_on, RealTmux, Tmux};
 use crate::loops::lane::stamp_of;
 use crate::reader::log::past_lines;
 use crate::reader::procs::{self, Proc};
+use crate::reader::sessions::work_of;
 use crate::reader::Kept;
 use crate::session::world::{tell_dev, Flags};
 use crate::session::{cmd as session, End, Opts};
 use crate::ship::world::{ask_prw, line_out, prw_path, Real as Ship};
-use crate::ship::{cargo, World as _};
+use crate::ship::{cargo, leftovers, World as _};
 use crate::testsjob::yielding::clocks_slept;
 use serde_json::{json, Value};
 use std::fs;
@@ -273,6 +274,13 @@ impl WatchWorld for Real {
     /// In this process; its lines are in queue.log
     fn target_net(&mut self) {
         let _ = told::survived(|| targetsweep::run(&self.ship.q.tools, &["net".to_string()]));
+    }
+
+    fn orphan_net(&mut self) {
+        let line = leftovers::end_orphans(&work_of(&self.ship.q.tools));
+        if !line.is_empty() {
+            self.say(&line);
+        }
     }
 
     fn swept_ago(&mut self) -> Option<u64> {

@@ -464,6 +464,8 @@ Test leftovers: a killed test process leaves its `prw-sandbox-<pid>-<n>` folder 
 Each nextest run sweeps them at its start (`.config/nextest.toml`, the testkit's `sweep-leftovers`). `prw-dev run
 test-sweep <folder>` sweeps when a session, a cargo check or a tests job run ends. A folder goes, after its session hosts
 are killed, when the pid in its name is dead. It stays when the check cannot tell.
+When a session ends, every process in its folder ends, shell loops too, with a parent or not. The watchdog also ends, each
+pass, any process with no parent under the work folders (never tmux or `prw-dev`) and says so in queue.log.
 
 ## Health, the dev board and the session
 

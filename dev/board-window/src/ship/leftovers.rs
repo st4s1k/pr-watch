@@ -20,9 +20,17 @@ pub fn inside<'a>(procs: &'a [Proc], dir: &str, me: i32) -> Vec<&'a Proc> {
     procs.iter().filter(|p| p.pid > 1 && p.pid != me && (format!("{}/", p.cwd).starts_with(&under) || p.command.contains(&under))).collect()
 }
 
-/// The pids to end: those inside `dir` with no parent left (launchd is 1)
+/// The pids to end when a session ends: all inside `dir`, with a parent or not (2026-11-09: 40 shell loops still had a live
+/// parent shell when the sweep looked, and were missed; nothing of a finished session may stay)
 pub fn leftover(procs: &[Proc], dir: &str, me: i32) -> Vec<i32> {
-    inside(procs, dir, me).into_iter().filter(|p| p.ppid == 1).map(|p| p.pid).collect()
+    inside(procs, dir, me).into_iter().map(|p| p.pid).collect()
+}
+
+/// The pids the watchdog ends: no parent (launchd is 1), their folder under `root`, never a tmux server or a `prw-dev`
+pub fn orphans(procs: &[Proc], root: &str, me: i32) -> Vec<i32> {
+    let under = format!("{}/", root.trim_end_matches('/'));
+    let owned = |p: &Proc| p.command.contains("tmux") || p.command.contains("prw-dev");
+    procs.iter().filter(|p| p.pid > 1 && p.pid != me && p.ppid == 1 && format!("{}/", p.cwd).starts_with(&under) && !owned(p)).map(|p| p.pid).collect()
 }
 
 /// The queue.log line for what was ended ("" when none)
@@ -67,9 +75,21 @@ pub fn end(dir: &Path, what: &str, live: &Path) -> String {
     }
     let real = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf()); // lsof says the real path (/private/var, not /var)
     let pids = leftover(&processes(), &real.display().to_string(), std::process::id() as i32);
-    for pid in &pids {
-        // SAFETY: SIGKILL to a process with no parent left that runs in this check's own folder
+    kill_all(&pids);
+    ended_line(pids.len(), what)
+}
+
+/// The watchdog's second net: ends the orphans under the work folder `root` (the live tools folder is outside it); the line to say
+pub fn end_orphans(root: &Path) -> String {
+    let real = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let pids = orphans(&processes(), &real.display().to_string(), std::process::id() as i32);
+    kill_all(&pids);
+    ended_line(pids.len(), "work folders that no session owned")
+}
+
+fn kill_all(pids: &[i32]) {
+    for pid in pids {
+        // SAFETY: SIGKILL to a process in a finished session's own folder
         unsafe { libc::kill(*pid, libc::SIGKILL) };
     }
-    ended_line(pids.len(), what)
 }

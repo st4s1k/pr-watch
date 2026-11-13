@@ -1978,6 +1978,7 @@ dependencies = [
  "prw-tickets",
  "rusqlite",
  "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -2138,6 +2139,7 @@ dependencies = [
  "prw-jira",
  "serde_json",
  "sha2",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -2154,6 +2156,7 @@ dependencies = [
  "prw-usage",
  "rusqlite",
  "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

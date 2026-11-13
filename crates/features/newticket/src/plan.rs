@@ -1,28 +1,21 @@
 //! What Create sends to Jira, worked out from Jira's own create screen. A new ticket copies from its sibling (`like`)
 //! every field the screen has that the sibling set, except the planning fields and the labels; the draft's own values
 //! come on top. A field the screen requires that neither gives is missing: the chat asks for it, nothing is guessed.
-use prw_core::jira::{Fail, Jira};
+use crate::Error;
+use prw_core::jira::Jira;
 use serde_json::{json, Map, Value};
 
 const ISSUE: &str = "/rest/api/3/issue";
 /// Fields Jira or the draft fill by themselves.
 const AUTO: [&str; 5] = ["project", "issuetype", "summary", "description", "reporter"];
 
-pub fn failed(fail: Fail) -> String {
-    match fail {
-        Fail::NoLogin(line) | Fail::Refused(line) | Fail::Failed { line, .. } => line,
-    }
-}
-
 /// (the type's id, the fields of its create screen) in `project`.
 pub fn createmeta(
     jira: &Jira,
     project: &str,
     type_name: &str,
-) -> Result<(String, Vec<Value>), String> {
-    let types = jira
-        .get(&format!("{ISSUE}/createmeta/{project}/issuetypes"))
-        .map_err(failed)?;
+) -> Result<(String, Vec<Value>), Error> {
+    let types = jira.get(&format!("{ISSUE}/createmeta/{project}/issuetypes"))?;
     let list = types["issueTypes"].as_array().cloned().unwrap_or_default();
     let found = list
         .iter()
@@ -39,31 +32,30 @@ pub fn createmeta(
         })
         .ok_or_else(|| {
             let names: Vec<&str> = list.iter().filter_map(|one| one["name"].as_str()).collect();
-            format!(
-                "{project} has no ticket type {type_name}; it has: {}",
-                names.join(", ")
-            )
+            Error::NoTicketType {
+                project: project.to_string(),
+                type_name: type_name.to_string(),
+                has: names.join(", "),
+            }
         })?;
     let id = found["id"].as_str().unwrap_or("").to_string();
-    let meta = jira
-        .get(&format!(
-            "{ISSUE}/createmeta/{project}/issuetypes/{id}?maxResults=200"
-        ))
-        .map_err(failed)?;
+    let meta = jira.get(&format!(
+        "{ISSUE}/createmeta/{project}/issuetypes/{id}?maxResults=200"
+    ))?;
     Ok((id, meta["fields"].as_array().cloned().unwrap_or_default()))
 }
 
 /// The fields of the ticket `key` to copy from; none for no key.
-pub fn sibling(jira: &Jira, key: &str) -> Result<Value, String> {
+pub fn sibling(jira: &Jira, key: &str) -> Result<Value, Error> {
     if key.is_empty() {
         return Ok(json!({}));
     }
-    Ok(jira.get(&format!("{ISSUE}/{key}")).map_err(failed)?["fields"].clone())
+    Ok(jira.get(&format!("{ISSUE}/{key}"))?["fields"].clone())
 }
 
 /// A custom field's value in the shape its kind takes: the id of a choice, a list of them, a list of strings, a number,
 /// an account, else what the skill's create_value gives or the text.
-fn custom(schema: &Value, value: &str, words: &str) -> Result<Value, String> {
+fn custom(schema: &Value, value: &str, words: &str) -> Result<Value, Error> {
     let parts: Vec<&str> = value
         .split(',')
         .map(str::trim)
@@ -81,7 +73,7 @@ fn custom(schema: &Value, value: &str, words: &str) -> Result<Value, String> {
         "number" => value
             .parse::<f64>()
             .map(|n| json!(n))
-            .map_err(|_| format!("{value:?} is not a number")),
+            .map_err(|_| Error::NotANumber(value.to_string())),
         "user" => Ok(json!({"accountId": value})),
         _ => Ok(prw_jira::create_value(
             schema,
@@ -92,7 +84,7 @@ fn custom(schema: &Value, value: &str, words: &str) -> Result<Value, String> {
 }
 
 /// The draft's own values as Jira's fields. `me`: the account id "me" stands for.
-fn own(draft: &Value, meta: &[Value], me: &str) -> Result<Map<String, Value>, String> {
+fn own(draft: &Value, meta: &[Value], me: &str) -> Result<Map<String, Value>, Error> {
     let given = &draft["fields"];
     let text = |name: &str| given[name].as_str().unwrap_or("");
     let mut fields = Map::new();
@@ -125,7 +117,7 @@ fn own(draft: &Value, meta: &[Value], me: &str) -> Result<Map<String, Value>, St
         let sprint = meta
             .iter()
             .find(|one| one["name"] == "Sprint")
-            .ok_or("this ticket type's create screen has no Sprint field")?;
+            .ok_or(Error::NoSprintField)?;
         let id = sprint["fieldId"].as_str().unwrap_or("");
         let value = text("sprint");
         fields.insert(
@@ -160,7 +152,7 @@ pub fn fields_of(
     meta: &[Value],
     like: &Value,
     me: &str,
-) -> Result<Value, String> {
+) -> Result<Value, Error> {
     let given = &draft["fields"];
     let mut fields = json!({"project": {"key": given["project"]}, "issuetype": {"id": type_id}, "summary": given["summary"]});
     if draft["body"].as_str().is_some_and(|body| !body.is_empty()) {
@@ -217,7 +209,7 @@ pub fn allowed(field: &Value) -> Vec<String> {
 
 /// What Create would copy and leave, for the preview's two lines: {copied, left, missing}; none while the draft has no
 /// project.
-pub fn plan(jira: &Jira, draft: &Value) -> Result<Option<Value>, String> {
+pub fn plan(jira: &Jira, draft: &Value) -> Result<Option<Value>, Error> {
     let given = &draft["fields"];
     let project = given["project"].as_str().unwrap_or("");
     if project.is_empty() {
@@ -241,7 +233,7 @@ pub fn plan(jira: &Jira, draft: &Value) -> Result<Option<Value>, String> {
 }
 
 /// (Jira's link type name, true when the words are the inward ones) for the words of a link ("is blocked by").
-pub fn link_id(kinds: &[Value], kind: &str) -> Result<(String, bool), String> {
+pub fn link_id(kinds: &[Value], kind: &str) -> Result<(String, bool), Error> {
     let low = kind.to_lowercase();
     let lower = |one: &Value, name: &str| one[name].as_str().unwrap_or("").to_lowercase();
     for one in kinds {
@@ -259,18 +251,16 @@ pub fn link_id(kinds: &[Value], kind: &str) -> Result<(String, bool), String> {
         .collect();
     names.sort_unstable();
     names.dedup();
-    Err(format!(
-        "Jira has no link called {kind:?}; it has: {}",
-        names.join(", ")
-    ))
+    Err(Error::NoLinkKind {
+        kind: kind.to_string(),
+        has: names.join(", "),
+    })
 }
 
 /// The link types of the site.
-pub fn link_types(jira: &Jira) -> Result<Vec<Value>, String> {
-    Ok(
-        jira.get("/rest/api/3/issueLinkType").map_err(failed)?["issueLinkTypes"]
-            .as_array()
-            .cloned()
-            .unwrap_or_default(),
-    )
+pub fn link_types(jira: &Jira) -> Result<Vec<Value>, Error> {
+    Ok(jira.get("/rest/api/3/issueLinkType")?["issueLinkTypes"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default())
 }

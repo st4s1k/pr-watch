@@ -5,6 +5,7 @@
 //! the last one presses Enter once more, on Claude Code's review of the answers. A question that takes several choices
 //! is answered in the window. A question answered in the window itself is not counted: the card offers it until its
 //! result is in the transcript.
+use crate::Error;
 use std::io::{Read, Seek, SeekFrom};
 
 use prw_core::session::client::Client;
@@ -119,34 +120,40 @@ pub fn choose(
     conn: &mut Connection,
     key: &str,
     asked: &Value,
-) -> Result<String, String> {
-    let opened = of(conn, key)
-        .ok_or_else(|| format!("PR Watch's session is not asking in {key}'s window"))?;
+) -> Result<String, Error> {
+    let opened = of(conn, key).ok_or_else(|| {
+        Error::Refused(format!(
+            "PR Watch's session is not asking in {key}'s window"
+        ))
+    })?;
     if (&opened["id"], &opened["n"]) != (&asked["id"], &asked["question"]) {
-        return Err("Its question in the window changed: look at it again".into());
+        return Err(Error::Refused(
+            "Its question in the window changed: look at it again".into(),
+        ));
     }
     if opened["multi"] == true {
-        return Err("It takes several choices: answer it in its window".into());
+        return Err(Error::Refused(
+            "It takes several choices: answer it in its window".into(),
+        ));
     }
     let choices = opened["choices"].as_array().map_or(0, Vec::len);
     let choice = asked["choice"]
         .as_u64()
         .and_then(|place| usize::try_from(place).ok())
         .filter(|place| *place < choices)
-        .ok_or("No such choice")?;
+        .ok_or_else(|| Error::Refused("No such choice".into()))?;
     let (at, of) = (
         opened["n"].as_u64().unwrap_or(0),
         opened["of"].as_u64().unwrap_or(1),
     );
     let session = Ticket::of(conn, key)
         .last_session(conn)
-        .ok_or("no session")?;
+        .ok_or_else(|| Error::Refused("no session".into()))?;
     Client::new(state_dir)
         .press(&session.id, &keys_of(choice, of > 1 && at + 1 == of))
-        .map_err(|why| format!("Its window did not take the keys: {why}"))?;
+        .map_err(|why| Error::Refused(format!("Its window did not take the keys: {why}")))?;
     let id = opened["id"].as_str().unwrap_or("");
-    keep::note_put(conn, NOTE, key, &format!("{id}\t{}", at + 1))
-        .map_err(|failure| failure.line)?;
+    keep::note_put(conn, NOTE, key, &format!("{id}\t{}", at + 1))?;
     let label = opened["choices"][choice].as_str().unwrap_or("");
     log::action(&format!(
         "{key}: your choice on My tickets went to PR Watch's session's window: {label}"

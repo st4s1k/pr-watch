@@ -1,6 +1,7 @@
 //! The skill of Start in my session, picked in Settings › Tickets: kept beside your instructions in
 //! `instructions/mine.json` ({"skill"}), one line in the settings log for each change.
 
+use crate::Error;
 use prw_core::log::{self, Logs};
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
@@ -32,17 +33,17 @@ pub fn shown(state_dir: &StateDir) -> Value {
 }
 
 /// Settings' pick ({"skill"}, "" for none): refused for a skill that is not installed.
-pub fn choose(state_dir: &StateDir, asked: &Value) -> Result<(), String> {
+pub fn choose(state_dir: &StateDir, asked: &Value) -> Result<(), Error> {
     let skill = asked["skill"].as_str().unwrap_or("").trim().to_string();
     if !skill.is_empty() && !skills().contains(&skill) {
-        return Err(format!("No installed skill named {skill}"));
+        return Err(Error::NoSkill(skill.to_string()));
     }
     if picked(state_dir) == skill {
         return Ok(());
     }
     std::fs::create_dir_all(folder(state_dir))
         .and_then(|()| std::fs::write(file(state_dir), json!({"skill": skill}).to_string()))
-        .map_err(|why| format!("your pick is not saved: {why}"))?;
+        .map_err(|why| Error::Refused(format!("your pick is not saved: {why}")))?;
     let said = if skill.is_empty() { "none" } else { &skill };
     Logs::new(state_dir).line(
         log::SETTINGS,
@@ -54,17 +55,19 @@ pub fn choose(state_dir: &StateDir, asked: &Value) -> Result<(), String> {
 const PICK_FIRST: &str = "Pick your skill first: Settings › Tickets › Start in my session";
 
 /// The skill Start in my session opens, or why it cannot: none picked, or the one picked is no longer installed.
-pub fn usable(state_dir: &StateDir) -> Result<String, String> {
+pub fn usable(state_dir: &StateDir) -> Result<String, Error> {
     let skill = picked(state_dir);
     if skill.is_empty() {
-        return Err(PICK_FIRST.into());
+        return Err(Error::Refused(PICK_FIRST.into()));
     }
     let missing = gone(state_dir, &json!({"kind": "skill", "value": skill}));
     if missing.is_empty() {
         return Ok(skill);
     }
     let mut first = missing.chars();
-    Err(first.next().map_or(String::new(), |letter| {
-        letter.to_uppercase().collect::<String>() + first.as_str()
-    }))
+    Err(Error::Refused(
+        first.next().map_or(String::new(), |letter| {
+            letter.to_uppercase().collect::<String>() + first.as_str()
+        }),
+    ))
 }

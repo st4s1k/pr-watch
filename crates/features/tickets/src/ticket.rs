@@ -1,6 +1,7 @@
 //! A ticket as prw holds it: its key and the row the door kept for its step. Its actions are methods: callers ask the
 //! ticket to move, they do not build the door's call. A ticket with no step yet has no row; its first move makes one.
 
+use crate::Error;
 use prw_core::config::Settings;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -130,8 +131,8 @@ impl Ticket {
     }
 
     /// Takes the ticket out of the step table: it has no step and starts over.
-    pub fn forget(&self, conn: &mut Connection) -> Result<bool, String> {
-        door::forget(conn, TABLE, self.key()).map_err(|failure| failure.line)
+    pub fn forget(&self, conn: &mut Connection) -> Result<bool, Error> {
+        door::forget(conn, TABLE, self.key()).map_err(Error::from)
     }
 
     /// The plan and build sessions of this ticket alive now.
@@ -145,15 +146,15 @@ impl Ticket {
 
     /// The version a click pinned: none when it sent none (a script or a test), the kept one when it matches. A click
     /// that read another version is refused as stale.
-    pub fn pinned(&self, sent: &Value) -> Result<Option<i64>, String> {
+    pub fn pinned(&self, sent: &Value) -> Result<Option<i64>, Error> {
         if sent.is_null() {
             return Ok(None);
         }
-        let read = version_of(sent).ok_or(STALE)?;
+        let read = version_of(sent).ok_or(Error::Stale)?;
         if read == self.version() {
             Ok(Some(read))
         } else {
-            Err(STALE.into())
+            Err(Error::Stale)
         }
     }
 
@@ -176,11 +177,9 @@ impl Ticket {
         (conn, reg): (&mut Connection, &Registry),
         advance: Advance<Step>,
         now: i64,
-    ) -> Result<Moved, String> {
+    ) -> Result<Moved, Error> {
         let (event, who) = (advance.event(), advance.who());
-        let moved = advance
-            .send(conn, reg, now)
-            .map_err(|failure| failure.line)?;
+        let moved = advance.send(conn, reg, now)?;
         if event == StepEvent::BuildIt {
             crate::mirror::built(conn, self.key(), who, now);
         }
@@ -201,7 +200,7 @@ impl Ticket {
         (event, why): (StepEvent, &str),
         who: Who,
         now: i64,
-    ) -> Result<Moved, String> {
+    ) -> Result<Moved, Error> {
         // the job of the state the event leads to: asked of the table before the move
         let job_kind = reg.table(TABLE).and_then(|table| {
             let to = table
@@ -217,22 +216,17 @@ impl Ticket {
         self.send((conn, reg), advance, now)
     }
 
-    /// A click of My tickets: `event` as you, pinned to the version the page showed. (ok, the line when not): a click
-    /// with no version moves on whatever is kept, one with another version is refused as stale.
+    /// A click of My tickets: `event` as you, pinned to the version the page showed. A click with no version moves on
+    /// whatever is kept, one with another version is refused as `Error::Stale`.
     pub fn press(
         &self,
         at: (&mut Connection, &Registry),
         event: StepEvent,
         version: &Value,
         now: i64,
-    ) -> (bool, String) {
-        match self
-            .pinned(version)
-            .and_then(|pinned| self.move_as(at, (event, Who::You), pinned, now))
-        {
-            Ok(()) => (true, String::new()),
-            Err(line) => (false, line),
-        }
+    ) -> Result<(), Error> {
+        let pinned = self.pinned(version)?;
+        self.move_as(at, (event, Who::You), pinned, now)
     }
 
     /// `event` as `who`, pinned to `version` when given: you press, or the app's Plan by itself starts it.
@@ -242,7 +236,7 @@ impl Ticket {
         (event, who): (StepEvent, Who),
         version: Option<i64>,
         now: i64,
-    ) -> Result<(), String> {
+    ) -> Result<(), Error> {
         let why = if who == Who::You {
             "pressed on My tickets"
         } else {
@@ -288,10 +282,13 @@ impl Ticket {
 
     /// The line saying a branch on origin names this ticket (someone is on it by hand); none when no branch does. A
     /// branch that cannot be looked up is no answer: an error.
-    fn on_origin(&self, state_dir: &StateDir) -> Result<Option<String>, String> {
+    fn on_origin(&self, state_dir: &StateDir) -> Result<Option<String>, Error> {
         let key = self.key();
-        let found = branches::naming(state_dir, key)
-            .map_err(|why| format!("{key}: its branches on origin cannot be read: {why}"))?;
+        let found = branches::naming(state_dir, key).map_err(|why| {
+            Error::Refused(format!(
+                "{key}: its branches on origin cannot be read: {why}"
+            ))
+        })?;
         Ok((!found.is_empty()).then(|| {
             format!(
                 "{key}: someone is on it, a branch on origin names it ({})",
@@ -324,7 +321,7 @@ impl Ticket {
         state_dir: &StateDir,
         conn: &Connection,
         own_pr_counts: bool,
-    ) -> Result<Option<String>, String> {
+    ) -> Result<Option<String>, Error> {
         let key = self.key();
         let by_pr = if own_pr_counts {
             self.on_it_by_pr(conn)
@@ -341,7 +338,7 @@ impl Ticket {
     }
 
     /// `found`, and a claim on it (or on its story) too: what every way into Starting asks first.
-    pub fn on_it(&self, state_dir: &StateDir, conn: &Connection) -> Result<Option<String>, String> {
+    pub fn on_it(&self, state_dir: &StateDir, conn: &Connection) -> Result<Option<String>, Error> {
         match claims::held(conn, self.key()) {
             Some(line) => Ok(Some(line)),
             None => self.found(state_dir, conn, true),
@@ -357,7 +354,7 @@ impl Ticket {
         conn: &mut Connection,
         version: &Value,
         now: i64,
-    ) -> Result<String, String> {
+    ) -> Result<String, Error> {
         self.start_by(state_dir, reg, conn, version, Who::You, now)
     }
 
@@ -370,7 +367,7 @@ impl Ticket {
         version: &Value,
         who: Who,
         now: i64,
-    ) -> Result<String, String> {
+    ) -> Result<String, Error> {
         let key = self.key();
         let pinned = self.pinned(version)?;
         match self.step_word().as_deref() {
@@ -381,29 +378,34 @@ impl Ticket {
             Some(_) if who == Who::You && ended::of(state_dir, conn, key).is_some() => {
                 return ended::resume(state_dir, conn, key)
             }
-            Some(state) => return Err(format!("{key} is already {}", state.replace('_', " "))),
+            Some(state) => {
+                return Err(Error::Refused(format!(
+                    "{key} is already {}",
+                    state.replace('_', " ")
+                )))
+            }
         }
         if let Some(line) = claims::held(conn, key) {
-            return Err(line);
+            return Err(Error::Refused(line));
         }
         if let Some(line) = self.pr_hold(conn) {
-            return Err(line); // a PR in any state: not started
+            return Err(Error::Refused(line)); // a PR in any state: not started
         }
         if let Some(line) = who::teammate_pr(conn, key) {
-            return Err(line);
+            return Err(Error::Refused(line));
         }
         let data = read::kept(conn);
         let rows = read::all(&data);
         let row = rows
             .iter()
             .find(|row| row["key"] == key)
-            .ok_or_else(|| format!("{key} is not among your tickets: the check reads Jira"))?;
+            .ok_or_else(|| Error::NotAmongYours(key.to_string()))?;
         if row["mine"] != true {
-            return Err(format!("{key} is not yours in Jira"));
+            return Err(Error::Refused(format!("{key} is not yours in Jira")));
         }
         if who == Who::You && row["category"] == read::PROGRESS {
             if let Some(line) = self.on_origin(state_dir)? {
-                return Err(line);
+                return Err(Error::Refused(line));
             }
         }
         let work = Work::prepare(state_dir, conn, row)?;
@@ -429,13 +431,13 @@ impl Ticket {
         state_dir: &StateDir,
         conn: &mut Connection,
         row: &Value,
-    ) -> Result<String, String> {
+    ) -> Result<String, Error> {
         let key = self.key();
         if !self.sessions(conn).is_empty() {
             return Ok(format!("{key}: a session works on it"));
         }
         if let Some(line) = self.on_it(state_dir, conn)? {
-            return Err(line);
+            return Err(Error::Refused(line));
         }
         if let Some(session) = self.last_session(conn) {
             session.go_on(
@@ -464,7 +466,7 @@ impl Ticket {
         conn: &mut Connection,
         version: &Value,
         now: i64,
-    ) -> Result<String, String> {
+    ) -> Result<String, Error> {
         let pinned = self.pinned(version)?;
         self.move_as((conn, reg), (StepEvent::Stop, Who::You), pinned, now)?;
         let ended: Vec<String> = self
@@ -501,14 +503,14 @@ impl Ticket {
         conn: &mut Connection,
         version: &Value,
         now: i64,
-    ) -> Result<String, String> {
+    ) -> Result<String, Error> {
         let key = self.key();
         let pinned = self.pinned(version)?;
         let session = self
             .last_session(conn)
-            .ok_or_else(|| format!("{key} has no session to resume"))?;
+            .ok_or_else(|| Error::Refused(format!("{key} has no session to resume")))?;
         if let Some(line) = self.on_it(state_dir, conn)? {
-            return Err(line);
+            return Err(Error::Refused(line));
         }
         self.move_as((conn, reg), (StepEvent::Resume, Who::You), pinned, now)?;
         let said = format!("{key}: resumed, session {} goes on", session.id);
@@ -526,7 +528,7 @@ impl Ticket {
         &self,
         state_dir: &StateDir,
         conn: &mut Connection,
-    ) -> Result<String, String> {
+    ) -> Result<String, Error> {
         let key = self.key();
         let input =
             "Build it: your user said yes to the plan. Go on with the build, as the prw:prw-pr-implement skill says.";
@@ -569,19 +571,21 @@ impl Ticket {
         state_dir: &StateDir,
         conn: &mut Connection,
         text: &str,
-    ) -> Result<String, String> {
+    ) -> Result<String, Error> {
         let key = self.key();
         let session = self
             .last_session(conn)
             .or_else(|| Ticket::of(conn, &Story::of(conn, key).key).last_session(conn))
-            .ok_or_else(|| format!("{key} has no session"))?;
+            .ok_or_else(|| Error::Refused(format!("{key} has no session")))?;
         let text = &prw_sessions::story::added(state_dir, &session, text);
         if Ticket::of(conn, &session.key)
             .sessions(conn)
             .iter()
             .any(|one| one.id == session.id)
         {
-            Client::new(state_dir).send(&session.host, text)?;
+            Client::new(state_dir)
+                .send(&session.host, text)
+                .map_err(Error::CoreSaid)?;
         } else {
             session.go_on(state_dir, text)?;
         }

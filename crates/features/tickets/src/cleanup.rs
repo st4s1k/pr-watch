@@ -1,9 +1,10 @@
 //! A ticket's checkout goes once the ticket's work is over: its step is finishing, over or done, every PR of it is merged
 //! or closed, no session works in the folder and nothing in it is unsaved. Anything else leaves it as it is.
+use crate::Error;
 use prw_core::config::Settings;
 use std::path::Path;
 
-use prw_core::git::{said, Git};
+use prw_core::git::Git;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{checkouts, log};
@@ -52,19 +53,19 @@ pub fn run(conn: &mut Connection, state_dir: &StateDir, rows: &[&Value]) -> Vec<
 }
 
 /// Removes `work`'s worktree unless something unsaved is in it: false when it stays.
-fn remove(state_dir: &StateDir, key: &str, work: &Work) -> Result<bool, String> {
+fn remove(state_dir: &StateDir, key: &str, work: &Work) -> Result<bool, Error> {
     let folder = Path::new(&work.folder);
     if !folder.exists() {
         return Ok(true);
     }
-    let git = Git::find()?;
-    let status = git.run(folder, &["status", "--porcelain"]).map_err(said)?;
+    let git = Git::find().map_err(Error::Git)?;
+    let status = git.run(folder, &["status", "--porcelain"])?;
     if !status.trim().is_empty() {
         return Ok(false);
     }
     let watched = Settings::of(state_dir)
         .repo(&work.repo)
-        .ok_or_else(|| format!("{} is not one of your repos", work.repo))?;
-    checkouts::remove_ticket(&git, state_dir, &watched, key)?;
+        .ok_or_else(|| Error::NotYourRepo(work.repo.to_string()))?;
+    checkouts::remove_ticket(&git, state_dir, &watched, key).map_err(Error::Git)?;
     Ok(true)
 }

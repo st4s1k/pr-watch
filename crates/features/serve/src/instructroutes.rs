@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use crate::app::App;
 use crate::tickets::work;
 
-type Change = fn(&StateDir, &Value) -> Result<(), String>;
+type Change = fn(&StateDir, &Value) -> Result<(), prw_tickets::Error>;
 
 pub fn routes() -> Router<App> {
     Router::new()
@@ -55,7 +55,7 @@ async fn apply(app: State<App>, request: Value, change: Change) -> Response {
         let mut said = prw_tickets::instructions(&shared.state_dir);
         said["ok"] = json!(result.is_ok());
         if let Err(message) = &result {
-            said["message"] = json!(message);
+            said["message"] = json!(message.to_string());
         }
         (if result.is_ok() { 200 } else { 400 }, said)
     })

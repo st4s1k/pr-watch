@@ -7,6 +7,7 @@
 //! conversation up again and gives it its one start again. The record clears once a session runs. A ticket whose
 //! question is open has no Ended: it asks you (side state Asks you, no Errors record), whoever ended its session.
 
+use crate::Error;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -72,11 +73,11 @@ fn source(key: &str) -> String {
 }
 
 /// Resume on a ticket whose session ended: the same conversation goes on, and a later end is started again once.
-pub fn resume(state_dir: &StateDir, conn: &mut Connection, key: &str) -> Result<String, String> {
-    let session =
-        of(state_dir, conn, key).ok_or_else(|| format!("{key} has no ended session to resume"))?;
+pub fn resume(state_dir: &StateDir, conn: &mut Connection, key: &str) -> Result<String, Error> {
+    let session = of(state_dir, conn, key)
+        .ok_or_else(|| Error::Refused(format!("{key} has no ended session to resume")))?;
     if let Some(line) = Ticket::of(conn, key).on_it(state_dir, conn)? {
-        return Err(line);
+        return Err(Error::Refused(line));
     }
     record::set_restarted(conn, &session.id, false)?;
     session.go_on(state_dir, GO_ON)?;

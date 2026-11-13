@@ -5,6 +5,7 @@ pub mod acceptance;
 pub mod board;
 pub mod checks;
 pub mod ci;
+mod error;
 pub mod facts;
 #[cfg(test)]
 pub mod fake;
@@ -19,4 +20,5 @@ pub mod tickets;
 pub mod words;
 pub mod work;
 
+pub use error::Error;
 pub use locate::run;

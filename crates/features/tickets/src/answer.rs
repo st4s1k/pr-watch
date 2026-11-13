@@ -3,6 +3,7 @@
 //! again. Any other question is answered by the reply. The answer is a message, not a move: it carries the step's
 //! version and nothing else.
 
+use crate::Error;
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -49,12 +50,13 @@ pub fn send(
     (key, text): (&str, &str),
     version: &Value,
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     Ticket::of(conn, key).pinned(version)?;
     if text.trim().is_empty() {
-        return Err("Write your answer".into());
+        return Err(Error::Refused("Write your answer".into()));
     }
-    let question = words::asked(conn, key).ok_or_else(|| format!("{key} asks nothing now"))?;
+    let question =
+        words::asked(conn, key).ok_or_else(|| Error::Refused(format!("{key} asks nothing now")))?;
     let target = move_target(&question);
     let moved = target
         .as_deref()
@@ -75,10 +77,10 @@ pub fn send(
         })
         .map_err(|why| {
             // the box keeps your words, and the question stays open, till they arrive
-            match unsent::keep_text(conn, key, (&question, text)) {
+            Error::Refused(match unsent::keep_text(conn, key, (&question, text)) {
                 Ok(()) => format!("Its session did not get your answer: {why}"),
                 Err(kept) => format!("Its session did not get your answer: {why} ({kept})"),
-            }
+            })
         })?;
     words::answered(reg, conn, key, now)?;
     Ok(format!("Sent to {id}"))

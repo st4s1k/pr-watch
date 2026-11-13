@@ -21,6 +21,8 @@ mod dialog;
 mod draft;
 mod drafts;
 mod ended;
+mod error;
+pub use error::Error;
 pub mod event;
 mod family;
 mod firstpr;

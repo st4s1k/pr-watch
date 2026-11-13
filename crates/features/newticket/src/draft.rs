@@ -4,6 +4,7 @@
 //! looks-like (a ticket that may be the same), customfield_*. `shown`: the words of a value Jira knows by an id.
 //! `before`: an edit's ticket as it was read. `history`: the draft before each change, so Undo puts it back. Each call
 //! that changes the draft counts one version.
+use crate::Error;
 use prw_core::store::{self, Connection};
 use rusqlite::{params, OptionalExtension};
 use serde_json::{json, Value};
@@ -26,10 +27,6 @@ const KEYED: [&str; 3] = ["parent", "like", "looks-like"];
 const HISTORY: usize = 50;
 /// Characters of a value in a Changed line.
 const SHORT: usize = 70;
-
-fn broken(why: rusqlite::Error) -> String {
-    format!("pr-watch.db: {why}")
-}
 
 /// A ticket key such as SHOP-12.
 pub fn is_key(text: &str) -> bool {
@@ -87,14 +84,13 @@ pub fn update<T>(
     conn: &mut Connection,
     chat: &str,
     change: impl FnOnce(&mut Value) -> T,
-) -> Result<(Value, T), String> {
-    let tx = store::write(conn).map_err(broken)?;
+) -> Result<(Value, T), Error> {
+    let tx = store::write(conn)?;
     let kept: Option<String> = tx
         .query_row("SELECT data FROM drafts WHERE chat = ?1", [chat], |row| {
             row.get(0)
         })
-        .optional()
-        .map_err(broken)?;
+        .optional()?;
     let mut draft = kept
         .and_then(|data| serde_json::from_str(&data).ok())
         .unwrap_or_else(fresh);
@@ -102,9 +98,8 @@ pub fn update<T>(
     tx.execute(
         "INSERT INTO drafts (chat, data) VALUES (?1, ?2) ON CONFLICT(chat) DO UPDATE SET data = ?2",
         params![chat, draft.to_string()],
-    )
-    .map_err(broken)?;
-    tx.commit().map_err(broken)?;
+    )?;
+    tx.commit()?;
     Ok((draft, answer))
 }
 
@@ -137,9 +132,9 @@ pub fn short(text: &str) -> String {
 }
 
 /// (name, value) of "name=value". Why in words for a pair no field takes.
-pub fn parse(pair: &str) -> Result<(String, String), String> {
+pub fn parse(pair: &str) -> Result<(String, String), Error> {
     let Some((name, value)) = pair.split_once('=') else {
-        return Err(format!("{pair:?} is not name=value"));
+        return Err(Error::NotNameValue(pair.to_string()));
     };
     let (name, value) = (name.trim(), value.trim());
     let custom = name
@@ -147,21 +142,19 @@ pub fn parse(pair: &str) -> Result<(String, String), String> {
         .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
     if name == "link" {
         if link_parts(value).is_none() {
-            return Err(
-                "link= takes \"<kind> <KEY>\", for example \"is blocked by SHOP-12\"".into(),
-            );
+            return Err(Error::LinkTakes);
         }
     } else if name == "unlink" {
         if !is_key(value) {
-            return Err("unlink= takes a ticket key".into());
+            return Err(Error::UnlinkTakesKey);
         }
     } else if !FIELDS.contains(&name) && !custom {
-        return Err(format!(
-            "{name} is not a field of the draft; its fields: {}, link, unlink, customfield_<n>",
-            FIELDS.join(", ")
-        ));
+        return Err(Error::NotAField {
+            name: name.to_string(),
+            fields: FIELDS.join(", "),
+        });
     } else if KEYED.contains(&name) && !value.is_empty() && !is_key(value) {
-        return Err(format!("{name} takes a ticket key such as SHOP-12"));
+        return Err(Error::TakesKey(name.to_string()));
     } else if name == "project"
         && !value.is_empty()
         && !(value.starts_with(|c: char| c.is_ascii_uppercase())
@@ -169,7 +162,7 @@ pub fn parse(pair: &str) -> Result<(String, String), String> {
                 .chars()
                 .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'))
     {
-        return Err("project takes the project's key such as SHOP".into());
+        return Err(Error::ProjectTakesKey);
     }
     Ok((name.to_string(), value.to_string()))
 }

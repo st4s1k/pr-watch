@@ -2913,6 +2913,7 @@ mod tickets_flow {
             "/api/tickets/build",
             &json!({"key": "API-2", "version": "0"}),
         );
+        assert_eq!(old.code, 409, "a stale click is a conflict");
         assert_eq!(old.json()["ok"], false);
         assert_eq!(old.json()["message"], "This ticket changed: reload");
         assert_eq!(kept(&w, "API-2")["state"], "plan_ready");
@@ -7513,7 +7514,7 @@ mod ticket_type {
     use prw_core::table::Registry;
     use prw_core::table::Who;
     use prw_tickets::event::StepEvent;
-    use prw_tickets::ticket::{Ticket, STALE};
+    use prw_tickets::ticket::Ticket;
     use serde_json::{json, Value};
     use testkit::Sandbox;
 
@@ -7572,14 +7573,20 @@ mod ticket_type {
             .unwrap();
 
         let ticket = Ticket::of(&conn, "ABC-1");
-        assert_eq!(ticket.pinned(&Value::Null), Ok(None));
-        assert_eq!(ticket.pinned(&json!(1)), Ok(Some(1)));
-        assert_eq!(ticket.pinned(&json!("1")), Ok(Some(1)));
-        assert_eq!(ticket.pinned(&json!(7)), Err(STALE.to_string()));
-        assert_eq!(ticket.pinned(&json!("x")), Err(STALE.to_string()));
+        assert_eq!(ticket.pinned(&Value::Null).ok(), Some(None));
+        assert_eq!(ticket.pinned(&json!(1)).ok(), Some(Some(1)));
+        assert_eq!(ticket.pinned(&json!("1")).ok(), Some(Some(1)));
+        assert!(matches!(
+            ticket.pinned(&json!(7)),
+            Err(prw_tickets::Error::Stale)
+        ));
+        assert!(matches!(
+            ticket.pinned(&json!("x")),
+            Err(prw_tickets::Error::Stale)
+        ));
 
-        let (ok, line) = ticket.press((&mut conn, &reg), StepEvent::Plan, &json!(7), 101);
-        assert_eq!((ok, line.as_str()), (false, STALE));
+        let pressed = ticket.press((&mut conn, &reg), StepEvent::Plan, &json!(7), 101);
+        assert!(matches!(pressed, Err(prw_tickets::Error::Stale)));
         assert_eq!(Ticket::of(&conn, "ABC-1").id(), "read", "nothing moved");
     }
 
@@ -8628,5 +8635,96 @@ mod act_triage_assign {
         check(&w, SAID);
         assert!(!turns(&w).is_empty(), "a turn was asked");
         assert!(common::quiet_starts(&w.s) >= 1);
+    }
+}
+
+mod tickets_error_words {
+    #[test]
+    fn the_tickets_errors_keep_their_words() {
+        use prw_tickets::Error;
+        let said = |error: Error| error.to_string();
+        assert_eq!(
+            said(Error::from(rusqlite::Error::InvalidQuery)),
+            format!("pr-watch.db: {}", rusqlite::Error::InvalidQuery)
+        );
+        assert_eq!(said(Error::from(std::io::Error::other("gone"))), "gone");
+        let broken_json = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
+        assert_eq!(
+            said(Error::from(broken_json)),
+            serde_json::from_str::<serde_json::Value>("{")
+                .unwrap_err()
+                .to_string()
+        );
+        assert_eq!(
+            said(Error::from(prw_core::Error::NoGh)),
+            "gh is not installed: PR Watch reads GitHub through it"
+        );
+        assert_eq!(said(Error::from(prw_core::wire::refused("kept"))), "kept");
+        assert_eq!(
+            said(Error::from(prw_core::git::Failed::Said("git said".into()))),
+            "git said"
+        );
+        assert_eq!(said(Error::Git("clone said".into())), "clone said");
+        assert_eq!(
+            said(Error::TryAgain(prw_core::Error::NoGh)),
+            "gh is not installed: PR Watch reads GitHub through it: say the word again"
+        );
+        assert_eq!(
+            said(Error::from(
+                "nope".parse::<prw_core::prkey::PrKey>().unwrap_err()
+            )),
+            "nope is not a PR (repo#number)"
+        );
+        assert_eq!(
+            said(Error::CoreSaid("the core said".into())),
+            "the core said"
+        );
+        assert_eq!(said(Error::Stale), prw_tickets::STALE);
+        assert_eq!(said(Error::NoJiraKey("x".into())), "x is no Jira key");
+        assert_eq!(
+            said(Error::NotYourRepo("r".into())),
+            "r is not one of your repos"
+        );
+        assert_eq!(
+            said(Error::NoSkill("s".into())),
+            "No installed skill named s"
+        );
+        assert_eq!(
+            said(Error::NotWritten {
+                path: "/some/file".into(),
+                why: std::io::Error::other("no room"),
+            }),
+            "/some/file cannot be written: no room"
+        );
+        assert_eq!(
+            said(Error::NotMade {
+                folder: "/some/folder".into(),
+                why: std::io::Error::other("no room"),
+            }),
+            "/some/folder cannot be made: no room"
+        );
+        assert_eq!(
+            said(Error::NotAmongYours("ABC-1".into())),
+            "ABC-1 is not among your tickets: the check reads Jira"
+        );
+        assert_eq!(
+            said(Error::NoSessionWorks("ABC-1".into())),
+            "no session of PR Watch works on ABC-1"
+        );
+        assert_eq!(
+            said(Error::NoQuestion {
+                key: "ABC-1".into(),
+                id: "q1".into()
+            }),
+            "ABC-1 has no question q1"
+        );
+        assert_eq!(
+            said(Error::AnswerLength),
+            "An answer is 1 to 20000 characters"
+        );
+        assert_eq!(said(Error::NoAsk("a1".into())), "no ask a1 waits");
+        assert_eq!(said(Error::Usage("usage: prw ask")), "usage: prw ask");
+        assert_eq!(said(Error::Refused("a sentence".into())), "a sentence");
+        assert_eq!(String::from(Error::Stale), prw_tickets::STALE);
     }
 }

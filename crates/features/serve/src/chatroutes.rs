@@ -108,7 +108,7 @@ fn ticket_answer(
                 json!({"ok": true, "message": message, "messages": Chat::messages(conn, &chat.id, n - 1)}),
             )
         }
-        Err(why) => (409, json!({"ok": false, "message": why})),
+        Err(why) => (409, json!({"ok": false, "message": why.to_string()})),
     })
 }
 

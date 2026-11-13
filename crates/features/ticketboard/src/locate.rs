@@ -14,6 +14,7 @@ use crate::real::Real;
 use crate::tickets::{Tickets, Xml};
 use crate::words::{basename, key_of, keys_in};
 use crate::work::Work;
+use crate::Error;
 
 pub struct Story {
     pub root: PathBuf,
@@ -73,16 +74,20 @@ impl Story {
         root: &Path,
         tickets: &Tickets,
         key: &str,
-    ) -> Result<PathBuf, String> {
+    ) -> Result<PathBuf, Error> {
         let here = basename(root);
         let shown = tickets.root.display();
         if key.is_empty() {
-            return Err(format!("{here} has no tickets folder in {shown}. Type /ticketboard with a ticket key, such as ABC-123."));
+            return Err(Error::NoTicketsFolder {
+                here,
+                shown: shown.to_string(),
+            });
         }
         let Some(folder) = tickets.story_folder(key) else {
-            return Err(format!(
-                "{key} has no story folder in {shown}. Save the export with the jira-ticket skill."
-            ));
+            return Err(Error::NoStoryFolder {
+                key: key.to_string(),
+                shown: shown.to_string(),
+            });
         };
         let first = folder
             .strip_prefix(&tickets.root)
@@ -92,8 +97,10 @@ impl Story {
             .map(|part| part.as_os_str().to_string_lossy().into_owned())
             .unwrap_or_default();
         let top = Self::sibling_repo(facts, root, &service).and_then(|repo| facts.root(&repo));
-        top.ok_or_else(|| {
-            format!("{key} belongs to {service}, and no repo of that name is beside {here}.")
+        top.ok_or_else(|| Error::NoRepoBeside {
+            key: key.to_string(),
+            service,
+            here,
         })
     }
 
@@ -121,7 +128,7 @@ impl Story {
                 Err(why) => {
                     return Err(NotFound {
                         away: Some(true),
-                        ..NotFound::because(why)
+                        ..NotFound::because(why.to_string())
                     })
                 }
             }
@@ -343,7 +350,7 @@ impl Probe {
 /// `prw ticketboard probe <folder>`: one JSON line, what the board's session start asks of a folder.
 fn probe(state_dir: &StateDir, folder: &str) -> Reply {
     let tickets = prw_jira::tickets_dir(state_dir)?;
-    let real = Real::open().map_err(usage)?;
+    let real = Real::open().map_err(|why| usage(why.to_string()))?;
     Ok(format!(
         "{}\n",
         Probe::of(&real, Path::new(folder), &tickets).to_json()

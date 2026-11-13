@@ -5,6 +5,7 @@
 //! PR Watch looks after the PR again and starts no plan. A ticket whose PRs all merged or closed is not given back: it
 //! stays Not yours until Jira shows Done. An own task with an open PR of yours is given back by the check (`owndone`).
 
+use crate::Error;
 use prw_core::door::Moved;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -57,7 +58,7 @@ pub fn claim(
     conn: &mut Connection,
     (key, by): (&str, &str),
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     keep_claim(state_dir, reg, conn, (key, by), None, now)
 }
 
@@ -69,19 +70,23 @@ pub fn own(
     conn: &mut Connection,
     (key, by, why): (&str, &str, &str),
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     if !is_key(key) {
-        return Err(format!("{key} is no Jira key"));
+        return Err(Error::NoJiraKey(key.to_string()));
     }
     if why.trim().is_empty() {
-        return Err("own needs the reason: prw own <KEY> \"<why>\"".into());
+        return Err(Error::Refused(
+            "own needs the reason: prw own <KEY> \"<why>\"".into(),
+        ));
     }
     let data = read::kept(conn);
     if read::all(&data)
         .iter()
         .any(|row| row["parent"]["key"] == key)
     {
-        return Err("own takes a subtask or a lone ticket".into());
+        return Err(Error::Refused(
+            "own takes a subtask or a lone ticket".into(),
+        ));
     }
     let said = keep_claim(state_dir, reg, conn, (key, by), Some(why), now)?;
     Ok(if said.contains("claimed already") {
@@ -103,9 +108,9 @@ fn keep_claim(
     (key, by): (&str, &str),
     own: Option<&str>,
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     if !is_key(key) {
-        return Err(format!("{key} is no Jira key"));
+        return Err(Error::NoJiraKey(key.to_string()));
     }
     if let Some(before) = claimed::kept(conn, key) {
         return Ok(format!(
@@ -118,7 +123,7 @@ fn keep_claim(
     if let Some(why) = own {
         note["own"] = json!(why);
     }
-    keep::note_put(conn, claimed::NOTE, key, &note.to_string()).map_err(|failure| failure.line)?;
+    keep::note_put(conn, claimed::NOTE, key, &note.to_string())?;
     let reached = reach(conn, key);
     let rows = read::kept(conn);
     let rows = read::all(&rows);
@@ -195,7 +200,7 @@ pub fn unclaim(
     conn: &mut Connection,
     key: &str,
     now: i64,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     GiveBack {
         state_dir,
         reg,
@@ -217,10 +222,10 @@ impl GiveBack<'_> {
     /// `key` is given back: its tickets at Not yours with no PR of yours are back in plan, their sessions going on;
     /// one with an open PR of yours goes to PR open and starts no plan; one whose PRs all ended stays. A teammate's
     /// PR or a branch on origin refuses, and so does `key` itself with every PR ended.
-    pub(crate) fn key(&self, conn: &mut Connection, key: &str) -> Result<String, String> {
+    pub(crate) fn key(&self, conn: &mut Connection, key: &str) -> Result<String, Error> {
         let (state_dir, reg, by, now) = (self.state_dir, self.reg, self.by, self.now);
         if !is_key(key) {
-            return Err(format!("{key} is no Jira key"));
+            return Err(Error::NoJiraKey(key.to_string()));
         }
         if claimed::kept(conn, key).is_none() {
             return Ok(format!("{key}: nobody claimed it."));
@@ -236,18 +241,18 @@ impl GiveBack<'_> {
         let all_prs = prs::by_ticket(conn);
         let prs_of = |one: &str| all_prs.get(one).map_or(&[][..], Vec::as_slice);
         if at_not_yours(key) && matches!(Yours::of(conn, key, prs_of(key)), Yours::Ended) {
-            return Err(format!(
+            return Err(Error::Refused(format!(
                 "{key}: its PRs all merged or closed. It stays Not yours until Jira shows Done."
-            ));
+            )));
         }
         for one in reach(conn, key) {
             if at_not_yours(&one) {
                 if let Some(line) = Ticket::of(conn, &one).found(state_dir, conn, false)? {
-                    return Err(line);
+                    return Err(Error::Refused(line));
                 }
             }
         }
-        keep::note_del(conn, claimed::NOTE, key).map_err(|failure| failure.line)?;
+        keep::note_del(conn, claimed::NOTE, key)?;
         let mut ctx = Ctx {
             conn,
             reg,

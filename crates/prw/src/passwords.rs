@@ -97,7 +97,9 @@ fn on_pr(
             state_dir,
             &pr.to_string(),
             (id, args.flag("--file")),
-            prw_tickets::ask_architect,
+            |conn, ticket, pr, asked| {
+                prw_tickets::ask_architect(conn, ticket, pr, asked).map_err(String::from)
+            },
         ),
         PassMove::ConflictStart => prw_reviews::conflictpass::start(ctx, state_dir, (repo, pr), id),
         PassMove::ConflictEnd => {

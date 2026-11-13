@@ -62,10 +62,18 @@ pub fn setup(app: &App) -> Setup {
         docs: prw_updates::docs_base(),
         tickets: Tickets {
             instructions: prw_tickets::instructions,
-            add_instruction: prw_tickets::add_instruction,
-            edit_instruction: prw_tickets::edit_instruction,
-            remove_instruction: prw_tickets::remove_instruction,
-            choose_mine: prw_tickets::choose_mine,
+            add_instruction: |state_dir, asked| {
+                prw_tickets::add_instruction(state_dir, asked).map_err(String::from)
+            },
+            edit_instruction: |state_dir, asked| {
+                prw_tickets::edit_instruction(state_dir, asked).map_err(String::from)
+            },
+            remove_instruction: |state_dir, asked| {
+                prw_tickets::remove_instruction(state_dir, asked).map_err(String::from)
+            },
+            choose_mine: |state_dir, asked| {
+                prw_tickets::choose_mine(state_dir, asked).map_err(String::from)
+            },
             jira_moves: prw_tickets::jira_moves,
         },
         cards: Cards {

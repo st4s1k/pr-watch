@@ -1,0 +1,52 @@
+//! What a new ticket's job could not do (DECISIONS "Errors are typed inside a crate and carried with context at the
+//! edge"). The pattern is `crates/features/firstrun/src/error.rs`; each message is the words people read.
+use prw_core::jira::Fail;
+
+/// What the newticket crate could not do.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("pr-watch.db: {0}")]
+    Db(#[from] rusqlite::Error),
+    /// What Jira answered.
+    #[error("{0}")]
+    Jira(Fail),
+    #[error("{0:?} is not a number")]
+    NotANumber(String),
+    #[error("this ticket type's create screen has no Sprint field")]
+    NoSprintField,
+    #[error("{project} has no ticket type {type_name}; it has: {has}")]
+    NoTicketType {
+        project: String,
+        type_name: String,
+        has: String,
+    },
+    #[error("Jira has no link called {kind:?}; it has: {has}")]
+    NoLinkKind { kind: String, has: String },
+    #[error("{0:?} is not name=value")]
+    NotNameValue(String),
+    #[error("link= takes \"<kind> <KEY>\", for example \"is blocked by SHOP-12\"")]
+    LinkTakes,
+    #[error("unlink= takes a ticket key")]
+    UnlinkTakesKey,
+    #[error(
+        "{name} is not a field of the draft; its fields: {fields}, link, unlink, customfield_<n>"
+    )]
+    NotAField { name: String, fields: String },
+    #[error("{0} takes a ticket key such as SHOP-12")]
+    TakesKey(String),
+    #[error("project takes the project's key such as SHOP")]
+    ProjectTakesKey,
+}
+
+impl From<Fail> for Error {
+    fn from(fail: Fail) -> Self {
+        Self::Jira(fail)
+    }
+}
+
+/// Until every caller crate is converted: a caller that still returns `String` keeps its `?` and its words.
+impl From<Error> for String {
+    fn from(why: Error) -> String {
+        why.to_string()
+    }
+}

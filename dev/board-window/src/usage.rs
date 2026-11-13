@@ -182,6 +182,20 @@ mod tests {
         }
     }
 
+    /// The maintainer, 2026-11-13: "no need to spread out stuff": at a wide width the cells stay packed to the left,
+    /// each name above its value
+    #[test]
+    fn in_a_wide_window_the_cells_stay_packed_left_with_every_name_above_its_value() {
+        use egui_kittest::kittest::Queryable;
+        let h = drawn(1900.0);
+        let last = h.get_by_label("Runs out").rect();
+        assert!(last.min.x < 1900.0 / 2.0 - 100.0, "the last cell starts well left of the middle: {last:?}");
+        for (name, value) in [("This week", "80.0"), ("Calendar", "76.9"), ("5-hour window", "45")] {
+            let (name, value) = (h.get_by_label(name).rect(), h.get_by_label_contains(value).rect());
+            assert!(name.max.y <= value.min.y + 1.0, "name above value: {name:?} against {value:?}");
+        }
+    }
+
     #[test]
     fn too_narrow_for_a_row_the_figures_are_one_column() {
         use egui_kittest::kittest::Queryable;
@@ -229,7 +243,7 @@ pub fn runs_words(u: &Usage, reset: &str) -> (String, Tone) {
 }
 
 /// The four figures (the 5-hour window, the week, the calendar, when the week runs out), each with its note under its
-/// value: in one row of equal cells when each figure fits its cell with the name above, else in one column (the
+/// value: in one row of cells packed to the left when each figure fits its cell with the name above, else in one column (the
 /// maintainer, 2026-11-09: three figures at 550 pt stood in a column with room for a row). With no usage line the reason is said in red and no
 /// figure is drawn: a number it cannot read is never 0
 pub fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
@@ -267,16 +281,21 @@ pub fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
         ),
     ]).collect();
     // too narrow for a row (a card, the top bar's popup): one column of rows, each name beside its value where both
-    // fit, else above it; else one row of equal cells, each cell's note and pills under its value
+    // fit, else above it; else one row of cells, each cell's note and pills under its value
     if ui.available_width() < row(ui, &all) {
         let above = ui.available_width() < beside(ui, &all);
         grid(ui, "figures", if above { 1 } else { 2 }, |ui| all.iter().for_each(|f| stacked(ui, f, above)));
     } else {
-        ui.columns(all.len(), |cols| {
-            // one rule for every cell: names beside their values only where all of them fit so, else all above
-            let above = cols[0].available_width() < beside(&cols[0], &all);
-            for (i, (ui, f)) in cols.iter_mut().zip(&all).enumerate() {
-                grid(ui, &format!("figure {i}"), if above { 1 } else { 2 }, |ui| stacked(ui, f, above));
+        // names above their values, each cell as wide as the widest figure, packed to the left (the maintainer,
+        // 2026-11-13: "no need to spread out stuff")
+        let cell = cell(ui, &all);
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = CELL_GAP;
+            for (i, f) in all.iter().enumerate() {
+                ui.vertical(|ui| {
+                    ui.set_width(cell);
+                    grid(ui, &format!("figure {i}"), 1, |ui| stacked(ui, f, true));
+                });
             }
         });
     }
@@ -323,16 +342,23 @@ fn beside(ui: &Ui, rows: &[Figure]) -> f32 {
     widest(&|f| width(ctx, f.0, regular(BODY))) + value + gap + 4.0
 }
 
-/// How wide one row of equal cells must be for every figure to fit its cell with its name above it: the widest of any
-/// name, value, note or single pill (the pills wrap under each other), times the cells, and the gaps between
-fn row(ui: &Ui, all: &[Figure]) -> f32 {
-    let (ctx, gap) = (ui.ctx(), ui.spacing().item_spacing.x);
-    let cell = all.iter().map(|(name, value, _, pills, note)| {
+/// The gap between two figures' cells in a row
+const CELL_GAP: f32 = 48.0;
+
+/// How wide one cell of a row must be for its figure to fit with its name above it: the widest of any name, value,
+/// note or single pill (the pills wrap under each other)
+fn cell(ui: &Ui, all: &[Figure]) -> f32 {
+    let ctx = ui.ctx();
+    all.iter().map(|(name, value, _, pills, note)| {
         let pill = pills.iter().map(|p| width(ctx, &p.0, semibold(SMALL)) + 12.0).fold(0.0, f32::max);
         width(ctx, name, regular(BODY)).max(width(ctx, value, semibold(BODY))).max(width(ctx, note, regular(BODY))).max(pill)
-    }).fold(0.0, f32::max) + 4.0;
+    }).fold(0.0, f32::max) + 4.0
+}
+
+/// How wide a row of figures must be: the cells and the gaps between them
+fn row(ui: &Ui, all: &[Figure]) -> f32 {
     let n = all.len() as f32;
-    n * cell + (n - 1.0) * gap
+    n * cell(ui, all) + (n - 1.0) * CELL_GAP
 }
 
 /// A legend's mark: a line, a dashed line, or a band's square, in its colour, and its name

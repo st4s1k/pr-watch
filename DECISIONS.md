@@ -5750,6 +5750,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-10-31): a time or a date is never cut; the words before it give way first, or the line wraps (tools item
   times-never-cut). Why: the maintainer's screenshots, "Resets Mon 07:…" on the Usage card and "Sat / 11: / 20" in the
   week hover.
+  Then (2026-11-14 01:42): an opened row wraps its title in its own Title cell. It no longer repeats it as a first
+  line below, in every table. The Later table drops its Kept because column. The valuable field stays in the file and
+  shows in the opened row. Each lane header adds a grey "N later" after parked. Why: the maintainer said the repeated
+  title "looks duplicate", and Kept because cut titles to about 22 characters. "Yes, one item" to [later-titles-4].
 
 - **The Rust plan's choices (2026-10-29).** dev/specs/rust-migration.md holds the order of every piece and its
   "Decided" list: only prw opens pr-watch.db; prw is required; logs through tracing (not tracing-appender); the bugs
@@ -6999,11 +7003,16 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   (dev/notes/groom-moves-2026-11-13.md). The maintainer, 2026-11-13, quiz: done with commit, park with its why, move
   the lane.
   Then (2026-11-14, 00:59). The groom sorts across all lanes, as the priority sweep of 2026-11-13 did
-  (dev/topics/queue-priority.md). It pins first what the maintainer asked for and the bugs that hurt daily use. It
-  uses VIP only to break a stall between lanes, as VIP skips the usage gate. Each pin and VIP has its why in the log.
-  Why: the sweep found the app lane stuck for a day, the bugs waiting on app items and the app waiting on the bugs. The
-  maintainer, 2026-11-14: "it should be the groom's job it being able to see the big picture over all queues", then
-  quiz: pin, VIP only for a stall; fold into groom-freer.
+  (dev/topics/queue-priority.md). It may change the queues any way it sees fit: order, pins, VIP, folds, words, lanes,
+  parks, later. Each move has its why in the log. One exception: a delete opens a topic in dev/topics/ for the
+  maintainer, and the item stays until it is settled. `groom cut` parks the item and writes `dev/topics/delete-<id>.md`
+  from the session's four lines, Why, Replaced by, Proof and Lost if deleted. The maintainer picks Delete, Keep or Later
+  in the chat quiz. Keep is written in the item, so the groom never cuts it again for the same why. The dev chat never
+  picks alone, in any mode. Why: the sweep found the app lane stuck for a day, the bugs waiting on app items and the app waiting on
+  the bugs. The maintainer, 2026-11-14: "it should be the groom's job it being able to see the big picture over all
+  queues", then 01:01: "the groom can edit any way it sees fit the queues, with one exception, when it deletes, it must
+  open a topic". This replaces the 00:59 quiz (pin, VIP only for a stall) and the moves kept as the maintainer's at
+  18:40.
 - **Background Claude jobs are jobs, not runners. One Jobs table shows when each runs, and each has its own cron line,
   model, effort and source (2026-11-07).** The groom, the docs sweep, the doctors and the errors triage have no lane
   and no items. The

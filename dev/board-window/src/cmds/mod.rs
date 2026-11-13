@@ -166,10 +166,14 @@ const HELP: &[(&str, &str, &str)] = &[
 /// `board`: the press came from the devboard (queue.log then says "by you, on the board")
 pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, Error>> {
     let (name, rest) = args.split_first()?;
-    if name == "usage" {
-        return Some(usage::run(tools, rest));
-    }
-    Some(parts(tools, name, rest, args, board)?.map_err(Error::Part))
+    let done = match name.as_str() {
+        "usage" => usage::run(tools, rest),
+        "set-setting" => setsetting::run(tools, rest, board),
+        "side-by-side" => sidebyside::run(tools, rest),
+        "source" => source(tools, rest, board),
+        _ => return Some(parts(tools, name, rest, args, board)?.map_err(Error::Part)),
+    };
+    Some(done)
 }
 
 /// The moved commands whose part is not yet converted: their errors are words. Goes with the last part.
@@ -178,15 +182,12 @@ fn parts(tools: &Path, name: &str, rest: &[String], args: &[String], board: bool
         "gate-set" => gateset::run(tools, rest, board),
         "lane-mark" => lanemark::run(tools, rest),
         "endsession" => endsession::run(rest),
-        "set-setting" => setsetting::run(tools, rest, board),
         "api-credit" => switches::api_credit(tools, rest),
         "antigravity" => switches::antigravity(tools, rest),
         "prw-dev" | "board-window" => restart::run(tools, rest),
         "overlap" => overlap::run(tools, rest),
         "groom-check" => groomcheck::run(tools, rest),
-        "source" => source(tools, rest, board),
         "git-hooks" => crate::githooks::install(tools),
-        "side-by-side" => sidebyside::run(tools, rest),
         "queuedir" => queuedir::run(tools, rest),
         "target-sweep" => targetsweep::run(tools, rest),
         "test-sweep" => testsweep::run(tools, rest),
@@ -201,10 +202,10 @@ fn parts(tools: &Path, name: &str, rest: &[String], args: &[String], board: bool
 const SOURCE_USAGE: &str = "usage: prw-dev run source <runner|bugs|testfix|tools|refactor> <subscription|api|antigravity>";
 
 /// `source <runner> <source>`: what a runner's sessions run on (set-setting's `source` part, its two words checked first)
-fn source(tools: &Path, rest: &[String], board: bool) -> Result<String, String> {
-    let (Some(runner), Some(value)) = (rest.first(), rest.get(1)) else { return Err(SOURCE_USAGE.to_string()) };
+fn source(tools: &Path, rest: &[String], board: bool) -> Result<String, Error> {
+    let (Some(runner), Some(value)) = (rest.first(), rest.get(1)) else { return Err(Error::Usage(SOURCE_USAGE.to_string())) };
     if !setsetting::RUNNERS.contains(&runner.as_str()) || !setsetting::SOURCES.contains(&value.as_str()) {
-        return Err(SOURCE_USAGE.to_string());
+        return Err(Error::Usage(SOURCE_USAGE.to_string()));
     }
     setsetting::run(tools, &[runner.clone(), "source".to_string(), value.clone()], board)
 }

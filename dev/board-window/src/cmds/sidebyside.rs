@@ -6,6 +6,7 @@ use crate::pictures::neutral::{self, swap, Pair};
 use crate::pictures::pngdpi;
 use crate::pictures::realwords::{check, said};
 use crate::pictures::{chrome, swifttool};
+use crate::error::{Error, IoAt};
 use base64::Engine;
 use std::path::{Component, Path, PathBuf};
 
@@ -90,8 +91,8 @@ pub struct Picture {
     pub size: (u32, u32),
 }
 
-fn picture(file: &str, scale: Option<u32>) -> Result<Picture, String> {
-    let data = std::fs::read(file).map_err(|e| format!("{file}: {e}"))?;
+fn picture(file: &str, scale: Option<u32>) -> Result<Picture, Error> {
+    let data = std::fs::read(file).at(file)?;
     Ok(Picture { file: file.to_string(), size: pngdpi::size(&data, file, scale)?, data: base64::engine::general_purpose::STANDARD.encode(data) })
 }
 
@@ -128,11 +129,11 @@ pub struct Figure<'a> {
 
 /// One side: its name line (the file named, the picture's by default, with neutral names), then the picture or its clip; as wide
 /// as the wider
-pub fn figure(title: &str, picture: &Picture, with: &Figure) -> Result<Side, String> {
+pub fn figure(title: &str, picture: &Picture, with: &Figure) -> Result<Side, Error> {
     let (width, height) = picture.size;
     let (x, y, w, h) = with.clip.unwrap_or((0, 0, width, height));
     if w == 0 || h == 0 || x.saturating_add(w) > width || y.saturating_add(h) > height {
-        return Err(format!("--mockup-clip {x},{y},{w},{h} is not inside the mockup ({width} x {height} px)"));
+        return Err(Error::Refused(format!("--mockup-clip {x},{y},{w},{h} is not inside the mockup ({width} x {height} px)")));
     }
     let file = with.named.filter(|n| !n.is_empty()).unwrap_or(&picture.file);
     let name = format!("{title} · {} · {w} px wide{}", swap(last_name(file), with.pairs), with.note);
@@ -145,12 +146,12 @@ pub fn figure(title: &str, picture: &Picture, with: &Figure) -> Result<Side, Str
 }
 
 /// The built half of an earlier side-by-side picture as it is: its name line and its shot, as wide as figure() drew them
-pub fn kept(picture: &Picture, width: i64, built_name: &str) -> Result<Side, String> {
+pub fn kept(picture: &Picture, width: i64, built_name: &str) -> Result<Side, Error> {
     let (full, high) = picture.size;
     let narrow = u32::try_from(width).unwrap_or(0); // none, or too wide for any picture: refused below
     let wide = side_width(&format!("Built · {built_name} · {width} px wide"), narrow);
     if narrow == 0 || PAD.saturating_add(wide) > full {
-        return Err(format!("--redraw {width}: {} is {full} px wide", last_name(&picture.file)));
+        return Err(Error::Refused(format!("--redraw {width}: {} is {full} px wide", last_name(&picture.file))));
     }
     let h = high.saturating_sub(2 * PAD);
     Ok((format!("<figure style=\"width:{wide}px\">{}</figure>", shown(&picture.data, full, high, Some((PAD, PAD, wide, h)))), wide, h))
@@ -190,14 +191,14 @@ fn edge_of(device_width: u32, built_width: u32, width: u32) -> f64 {
     (PAD as f64 + built_width as f64 + GAP as f64 / 2.0) * device_width as f64 / width as f64
 }
 
-fn clip_of(text: &str) -> Result<Option<Clip>, String> {
+fn clip_of(text: &str) -> Result<Option<Clip>, Error> {
     if text.is_empty() {
         return Ok(None);
     }
     let parts: Vec<Option<u32>> = text.split(',').map(|p| p.trim()).map(|p| if p.bytes().all(|b| b.is_ascii_digit()) { p.parse().ok() } else { None }).collect();
     match parts[..] {
         [Some(x), Some(y), Some(w), Some(h)] => Ok(Some((x, y, w, h))),
-        _ => Err(format!("--mockup-clip {text}: give X,Y,W,H in CSS px, e.g. 0,60,750,1400")),
+        _ => Err(Error::Refused(format!("--mockup-clip {text}: give X,Y,W,H in CSS px, e.g. 0,60,750,1400"))),
     }
 }
 
@@ -220,12 +221,12 @@ pub struct Options {
 }
 
 /// A wrong call: the usage and the error
-fn wrong(why: String) -> String {
-    format!("{USAGE}\nside-by-side: error: {why}")
+fn wrong(why: String) -> Error {
+    Error::Usage(format!("{USAGE}\nside-by-side: error: {why}"))
 }
 
 /// A whole number, as argparse's int reads it: an optional sign, digits, spaces round it
-fn integer(flag: &str, value: &str) -> Result<i64, String> {
+fn integer(flag: &str, value: &str) -> Result<i64, Error> {
     let text = value.trim();
     let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
     let ok = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
@@ -233,12 +234,12 @@ fn integer(flag: &str, value: &str) -> Result<i64, String> {
 }
 
 /// A scale: a whole number that is not below 0
-fn scale(flag: &str, value: &str) -> Result<u32, String> {
+fn scale(flag: &str, value: &str) -> Result<u32, Error> {
     u32::try_from(integer(flag, value)?).map_err(|_| wrong(format!("argument {flag}: invalid int value: '{value}'")))
 }
 
 /// The arguments as argparse read them; a wrong call is an error with the usage (`config`: the config's default)
-pub fn parse(args: &[String], config: &str) -> Result<Options, String> {
+pub fn parse(args: &[String], config: &str) -> Result<Options, Error> {
     let mut o = Options { built_name: "built.png".to_string(), config: config.to_string(), ..Options::default() };
     let (mut given, mut out, mut at): (Vec<&str>, bool, usize) = (Vec::new(), false, 0);
     while at < args.len() {
@@ -310,28 +311,28 @@ fn resolve(path: &str) -> PathBuf {
 }
 
 /// Shoots the mockup's page again into `shot`, at the mockup's size, with neutral names (neutral.rs)
-fn neutral_copy(a: &Options, page: &str, w: &World, shot: &Path) -> Result<(), String> {
+fn neutral_copy(a: &Options, page: &str, w: &World, shot: &Path) -> Result<(), Error> {
     let (width, height) = picture(&a.mockup, a.mockup_scale)?.size;
-    let html = std::fs::read_to_string(page).map_err(|e| format!("{page}: {e}"))?;
+    let html = std::fs::read_to_string(page).at(page)?;
     let folder = resolve(page).parent().map(|p| p.display().to_string()).unwrap_or_default();
     let text = with_base(&neutral::page(&html, &w.pairs), &folder); // its own files
     let file = PathBuf::from(format!("{}.html", shot.display()));
-    std::fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()))?;
-    (w.shoot)(&file, shot, width, height)
+    std::fs::write(&file, text).at(file.display().to_string())?;
+    Ok((w.shoot)(&file, shot, width, height)?)
 }
 
 /// Stops the run while the shot picture shows a real word; `blur`: the built half's are blurred first. The halves meet halfway
 /// across the gap, in the picture's device px
-fn checked(png: &Path, built_width: u32, width: u32, w: &World, blur: bool) -> Result<(), String> {
+fn checked(png: &Path, built_width: u32, width: u32, w: &World, blur: bool) -> Result<(), Error> {
     let device = picture(&png.to_string_lossy(), Some(1))?.size.0;
     let shown = check(w.swift, png, &w.pairs, Some(edge_of(device, built_width, width)), blur).map_err(|e| {
-        format!("side-by-side: the picture's words could not be read, so real names cannot be ruled out: {e}. Nothing was written.")
+        Error::Failed(format!("side-by-side: the picture's words could not be read, so real names cannot be ruled out: {e}. Nothing was written."))
     })?;
-    if shown.is_empty() { Ok(()) } else { Err(REAL.replace("{said}", &said(&shown, "The picture"))) }
+    if shown.is_empty() { Ok(()) } else { Err(Error::Refused(REAL.replace("{said}", &said(&shown, "The picture")))) }
 }
 
 /// The two halves, shot, checked and written to `out` (`temp`: the files beside it that are made on the way)
-fn build(a: &Options, w: &World, clip: Option<Clip>, page: &str, out: &Path, temp: &str) -> Result<(), String> {
+fn build(a: &Options, w: &World, clip: Option<Clip>, page: &str, out: &Path, temp: &str) -> Result<(), Error> {
     let pairs = &w.pairs[..];
     let right = if a.as_drawn {
         figure("Mockup", &picture(&a.mockup, a.mockup_scale)?, &Figure { named: None, clip, note: "", pairs })?
@@ -344,29 +345,29 @@ fn build(a: &Options, w: &World, clip: Option<Clip>, page: &str, out: &Path, tem
         None => figure("Built", &picture(&a.built, a.built_scale)?, &Figure { named: None, clip: None, note: "", pairs })?,
     };
     let (html, width, height) = sheet(&left, &right);
-    std::fs::write(format!("{temp}.html"), html).map_err(|e| format!("{temp}.html: {e}"))?;
+    std::fs::write(format!("{temp}.html"), html).at(format!("{temp}.html"))?;
     (w.shoot)(Path::new(&format!("{temp}.html")), Path::new(&format!("{temp}.png")), width, height)?;
     checked(Path::new(&format!("{temp}.png")), left.1, width, w, a.blur_built)?;
-    std::fs::rename(format!("{temp}.png"), out).map_err(|e| format!("{}: {e}", out.display())) // only now: with --redraw, out is the picture read
+    std::fs::rename(format!("{temp}.png"), out).at(out.display().to_string()) // only now: with --redraw, out is the picture read
 }
 
 /// The picture written to its place; its path. A run that stops writes nothing and leaves no file beside it
-pub fn draw(a: &Options, w: &World) -> Result<String, String> {
+pub fn draw(a: &Options, w: &World) -> Result<String, Error> {
     let clip = clip_of(&a.mockup_clip)?;
     for file in [&a.built, &a.mockup] {
         picture(file, None)?; // both PNGs, before anything is written
     }
     let page = if a.mockup_page.is_empty() { Path::new(&a.mockup).with_extension("html").display().to_string() } else { a.mockup_page.clone() };
     if !a.as_drawn && !Path::new(&page).is_file() {
-        return Err(if a.mockup_page.is_empty() {
+        return Err(Error::Refused(if a.mockup_page.is_empty() {
             NO_PAGE.replace("{mockup}", &a.mockup).replace("{page}", last_name(&page))
         } else {
             format!("side-by-side: --mockup-page {page}: no such file")
-        });
+        }));
     }
     let out = resolve(&a.out);
     let folder = out.parent().map(Path::to_path_buf).unwrap_or_default();
-    std::fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    std::fs::create_dir_all(&folder).at(folder.display().to_string())?;
     let temp = folder.join(format!(".{}", out.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())).display().to_string();
     let done = build(a, w, clip, &page, &out, &temp);
     for made in [".html", ".png", ".png.blur.png", ".mockup.png", ".mockup.png.html"] {
@@ -376,7 +377,7 @@ pub fn draw(a: &Options, w: &World) -> Result<String, String> {
 }
 
 /// `side-by-side <built.png> <mockup.png> --out <picture.png>`: the picture's path, or why it was not made
-pub fn run(tools: &Path, rest: &[String]) -> Result<String, String> {
+pub fn run(tools: &Path, rest: &[String]) -> Result<String, Error> {
     let options = parse(rest, &neutral::config(tools).to_string_lossy())?;
     if options.help {
         return Ok(help());

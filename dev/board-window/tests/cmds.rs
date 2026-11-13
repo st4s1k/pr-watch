@@ -508,3 +508,34 @@ fn the_board_error_keeps_its_words_and_exit_codes() {
     assert_eq!(Error::Part("p".into()).exit_code(), 1);
     assert_eq!(Error::Part("usage: x".into()).exit_code(), 2);
 }
+
+/// The door's `Error` of a wrong call: set-setting, side-by-side and source say it with `Usage` (exit 2), a refusal is `Refused` (exit 1)
+fn why(t: &Path, w: &[&str]) -> prw_dev::Error {
+    cmds::run(t, &words(w), false).expect("a moved command").unwrap_err()
+}
+
+#[test]
+fn set_setting_side_by_side_and_source_keep_their_exit_codes() {
+    use prw_dev::Error;
+    let t = tools("exitcodes");
+    let wrong = why(&t, &["set-setting", "by-size", "S", "high"]);
+    assert!(matches!(wrong, Error::Usage(_)), "{wrong:?}");
+    assert_eq!(wrong.exit_code(), 2);
+    assert!(wrong.to_string().starts_with("usage: set-setting"));
+    let sonnet = why(&t, &["set-setting", "by-size", "review", "L", "model", "sonnet"]);
+    assert!(matches!(sonnet, Error::Refused(_)), "{sonnet:?}");
+    assert_eq!(sonnet.exit_code(), 1);
+    assert_eq!(sonnet.to_string(), "by size review L model \"sonnet\": a review never runs on Sonnet or Haiku");
+    let cron = why(&t, &["set-setting", "groom", "when", "61 * * * *"]);
+    assert!(matches!(cron, Error::Refused(_)), "{cron:?}");
+    assert_eq!(cron.exit_code(), 1);
+    let bare = why(&t, &["side-by-side"]);
+    assert!(matches!(bare, Error::Usage(_)), "{bare:?}");
+    assert_eq!(bare.exit_code(), 2);
+    let said = bare.to_string();
+    assert!(said.starts_with("usage: side-by-side"), "{said}");
+    assert!(said.contains("side-by-side: error: the following arguments are required: built, mockup, --out"), "{said}");
+    let cloudy = why(&t, &["source", "bugs", "cloudy"]);
+    assert!(matches!(cloudy, Error::Usage(_)), "{cloudy:?}");
+    assert_eq!(cloudy.exit_code(), 2);
+}

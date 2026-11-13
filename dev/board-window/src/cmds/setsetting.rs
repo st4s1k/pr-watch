@@ -4,6 +4,7 @@
 // <model|effort> <value>`: the model or effort of the review after an M, L or XL build (never Sonnet or Haiku). It was
 // runner/ts/tools/set-setting.mjs and settingwrite.mjs. The lane changed is written whole under its id; every other
 // key stays as it is.
+use crate::error::Error;
 use super::files::{object, pretty, put_beside, say, who, with_lock};
 use crate::reader::jobclock::{self, TIMED};
 use crate::reader::settings::{by_size, job, lane, model_ok, review_model, BySize, LaneSet, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, BY_SIZE_REVIEW, JOBS, JOB_EFFORTS, LANES, SIZE_EFFORTS};
@@ -22,6 +23,11 @@ pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor>
 <groom|docsweep|doctor|triage> <model|effort|source> <value> | \
 <groom|docsweep|release|tests|systems> when \"<cron line, empty for off>\" | keep-logs-days <7 to 365> | \
 by-size <plan|build> <S|M|L|XL> <effort> | by-size review <M|L|XL> <model|effort> <value>";
+
+/// A wrong call: the usage
+fn wrong() -> Error {
+    Error::Usage(USAGE.to_string())
+}
 
 /// The text of a known value, or its default
 fn known(got: &Result<String, String>, default: &str) -> Value {
@@ -76,14 +82,14 @@ fn shown(lane: &Value, part: &str) -> String {
 }
 
 /// sessions.json changed by `change` (which gives the words for queue.log), under the lock, written whole
-fn edit(tools: &Path, change: impl FnOnce(&mut Map<String, Value>) -> Option<(String, String, String)>) -> Result<Option<(String, String, String)>, String> {
+fn edit(tools: &Path, change: impl FnOnce(&mut Map<String, Value>) -> Option<(String, String, String)>) -> Result<Option<(String, String, String)>, Error> {
     let file = tools.join("state/sessions.json");
     let lock = tools.join("state/sessions.json.lock");
-    with_lock(&lock, || {
+    Ok(with_lock(&lock, || {
         let mut all = object(&file);
         let said = change(&mut all);
         put_beside(&file, &(pretty(&Value::Object(all)) + "\n")).map(|_| said)
-    })?
+    })??)
 }
 
 /// queue.log: the setting's name, what it was and is, and who changed it
@@ -92,8 +98,8 @@ fn tell(tools: &Path, board: bool, said: Option<(String, String, String)>) {
     say(tools, &format!("setting: {name}: {was} → {now}, {}", who(board)));
 }
 
-fn keep_days(tools: &Path, text: &str) -> Result<Option<(String, String, String)>, String> {
-    let days = text.parse::<i64>().ok().filter(|d| (KEEP_DAYS..=MAX_DAYS).contains(d)).ok_or(USAGE)?;
+fn keep_days(tools: &Path, text: &str) -> Result<Option<(String, String, String)>, Error> {
+    let days = text.parse::<i64>().ok().filter(|d| (KEEP_DAYS..=MAX_DAYS).contains(d)).ok_or_else(wrong)?;
     edit(tools, |all| {
         let was = all.get("keepLogsDays").map_or(KEEP_DAYS.to_string(), |v| v.as_i64().map_or(v.to_string(), |n| n.to_string()));
         all.insert("keepLogsDays".into(), json!(days));
@@ -101,9 +107,9 @@ fn keep_days(tools: &Path, text: &str) -> Result<Option<(String, String, String)
     })
 }
 
-fn by_size_cell(tools: &Path, stage: &str, size: &str, effort: &str) -> Result<Option<(String, String, String)>, String> {
+fn by_size_cell(tools: &Path, stage: &str, size: &str, effort: &str) -> Result<Option<(String, String, String)>, Error> {
     if !["plan", "build"].contains(&stage) || !SIZES.contains(&size) || !SIZE_EFFORTS.contains(&effort) {
-        return Err(USAGE.into());
+        return Err(wrong());
     }
     edit(tools, |all| {
         let mut now = by_size_json(&by_size(all));
@@ -129,15 +135,15 @@ fn by_size_json(rows: &BySize) -> Value {
 }
 
 /// One cell of the Review row: the model or the effort of the review for that size; a Sonnet or a Haiku is refused, nothing saved
-fn by_size_review(tools: &Path, size: &str, part: &str, value: &str) -> Result<Option<(String, String, String)>, String> {
+fn by_size_review(tools: &Path, size: &str, part: &str, value: &str) -> Result<Option<(String, String, String)>, Error> {
     if !BY_SIZE_REVIEW.iter().any(|(s, ..)| *s == size) || !["model", "effort"].contains(&part) {
-        return Err(USAGE.into());
+        return Err(wrong());
     }
     if part == "model" && !review_model(value) {
-        return Err(format!("by size review {size} model \"{value}\": a review never runs on Sonnet or Haiku"));
+        return Err(Error::Refused(format!("by size review {size} model \"{value}\": a review never runs on Sonnet or Haiku")));
     }
     if (part == "model" && !model_ok(value)) || (part == "effort" && !SIZE_EFFORTS.contains(&value)) {
-        return Err(USAGE.into());
+        return Err(wrong());
     }
     edit(tools, |all| {
         let mut now = by_size_json(&by_size(all));
@@ -148,10 +154,10 @@ fn by_size_review(tools: &Path, size: &str, part: &str, value: &str) -> Result<O
     })
 }
 
-fn lane_part(tools: &Path, runner: &str, part: &str, value: Option<&str>) -> Result<Option<(String, String, String)>, String> {
+fn lane_part(tools: &Path, runner: &str, part: &str, value: Option<&str>) -> Result<Option<(String, String, String)>, Error> {
     let at = RUNNERS.iter().position(|r| *r == runner);
     if at.is_none() || !PARTS.contains(&part) || (part != "workflows" && value.is_none_or(str::is_empty)) {
-        return Err(USAGE.into());
+        return Err(wrong());
     }
     let (key, id) = LANES[at.unwrap_or_default()];
     edit(tools, |all| {
@@ -171,12 +177,12 @@ fn lane_part(tools: &Path, runner: &str, part: &str, value: Option<&str>) -> Res
     })
 }
 
-fn job_part(tools: &Path, key: &str, part: &str, value: &str) -> Result<Option<(String, String, String)>, String> {
+fn job_part(tools: &Path, key: &str, part: &str, value: &str) -> Result<Option<(String, String, String)>, Error> {
     if part == "when" {
         return when_part(tools, key, value);
     }
     if !JOBS.iter().any(|(k, ..)| *k == key) {
-        return Err(USAGE.into()); // the release cut, the tests and the systems check have a When line only
+        return Err(wrong()); // the release cut, the tests and the systems check have a When line only
     }
     let ok = match part {
         "model" => model_ok(value),
@@ -185,7 +191,7 @@ fn job_part(tools: &Path, key: &str, part: &str, value: &str) -> Result<Option<(
         _ => false,
     };
     if !ok {
-        return Err(USAGE.into());
+        return Err(wrong());
     }
     if (part, value) == ("source", "antigravity") {
         crate::reader::agy::mark_stale(&tools.join("state")); // its pickers list agy's models: the list is read again now
@@ -214,11 +220,11 @@ fn job_part(tools: &Path, key: &str, part: &str, value: &str) -> Result<Option<(
 }
 
 /// The cron line of a timed job (`when`): a line croner reads, or empty for Off; a line it refuses stays unwritten and the old one stays
-fn when_part(tools: &Path, key: &str, value: &str) -> Result<Option<(String, String, String)>, String> {
+fn when_part(tools: &Path, key: &str, value: &str) -> Result<Option<(String, String, String)>, Error> {
     if !TIMED.iter().any(|(k, _)| *k == key) {
-        return Err(USAGE.into());
+        return Err(wrong());
     }
-    jobclock::parse(value).map_err(|why| format!("{key} when \"{value}\": {why}"))?;
+    jobclock::parse(value).map_err(|why| Error::Refused(format!("{key} when \"{value}\": {why}")))?;
     edit(tools, |all| {
         let was = jobclock::line_in(&serde_json::to_string(all).unwrap_or_default(), key);
         let mut now = all.get(key).and_then(Value::as_object).cloned().unwrap_or_default();
@@ -228,7 +234,7 @@ fn when_part(tools: &Path, key: &str, value: &str) -> Result<Option<(String, Str
     })
 }
 
-pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, String> {
+pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, Error> {
     let at = |i: usize| args.get(i).map(String::as_str);
     let said = match at(0).unwrap_or("") {
         "keep-logs-days" => keep_days(tools, at(1).unwrap_or(""))?,

@@ -3,6 +3,7 @@
 // And the names guard's pattern and swap, which Rust's regex engine reads, not node's. Chrome and the Swift tools are made up
 // here: nothing is shot or read for real.
 use fancy_regex::Regex;
+use prw_dev::error::Error;
 use prw_dev::cmds::sidebyside::{draw, parse, World};
 use prw_dev::pictures::{neutral, pngdpi, realwords};
 use serde_json::json;
@@ -88,7 +89,7 @@ fn world(name: &str) -> World1 {
     World1 { dir, out }
 }
 
-fn call(w: &World1, built: &Path, extra: &[&str], made: &Made, fail: &'static str) -> Result<String, String> {
+fn call(w: &World1, built: &Path, extra: &[&str], made: &Made, fail: &'static str) -> Result<String, Error> {
     let mut args: Vec<String> = [built.to_str().unwrap(), w.dir.join("mock.png").to_str().unwrap(), "--out", w.out.to_str().unwrap()]
         .iter().map(|s| s.to_string()).collect();
     args.extend(extra.iter().map(|s| s.to_string()));
@@ -110,7 +111,7 @@ fn a_built_half_with_a_teams_key_is_refused_and_blur_built_blurs_it() {
     let w = world("refuse");
     let made = Made::new(&[("waits for XYZ-1", 100.0, 160.0), ("API-1 by dora-ivy", 640.0, 160.0)]);
     let built = w.dir.join("built.png");
-    let refused = call(&w, &built, &[], &made, "").unwrap_err();
+    let refused = call(&w, &built, &[], &made, "").unwrap_err().to_string();
     assert!(
         refused.contains("side-by-side: The picture still shows real words, and PR Watch's tracked files keep none:\n  XYZ-1, in the built half\nA word in the built half"),
         "{refused}"
@@ -131,7 +132,7 @@ fn a_failed_shot_keeps_the_earlier_picture_and_leaves_no_files() {
     let made = Made::new(&[]);
     for fail in [".item.png.html", ".item.png.mockup.png.html"] {
         // the picture's shot, the mockup's copy
-        let err = call(&w, &w.out, &["--redraw", "300"], &made, fail).unwrap_err();
+        let err = call(&w, &w.out, &["--redraw", "300"], &made, fail).unwrap_err().to_string();
         assert!(err.contains("no screenshot written"), "{fail}: {err}");
         assert_eq!(fs::read(&w.out).unwrap(), before, "{fail}");
         assert_eq!(looks(&w), vec!["item.png".to_string()], "{fail}");

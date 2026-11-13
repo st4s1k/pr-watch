@@ -1,6 +1,7 @@
 //! The sessions as the page draws them: the Sessions sheet's rows (live first, what each row can do, the hosts nothing
 //! owns in red) and, on a card, the line of the session working on its PR (`live`) and its review session once it has
 //! closed (`past`). What a session is stays in the records; this only words it.
+use crate::Error;
 use std::collections::HashMap;
 
 use prw_core::clock;
@@ -167,7 +168,7 @@ fn order(rows: &mut [Value]) {
 }
 
 /// `GET /api/sessions`: one page of rows, with the counts of the whole sheet.
-pub fn sheet(state_dir: &StateDir, conn: &Connection, page: usize) -> Result<Value, String> {
+pub fn sheet(state_dir: &StateDir, conn: &Connection, page: usize) -> Result<Value, Error> {
     let hosts = Client::new(state_dir).list();
     let records = record::all(conn)?;
     let mut rows: Vec<Value> = records
@@ -241,7 +242,7 @@ fn closed(record: &Record) -> Value {
 }
 
 /// The PRs whose conflict session lives, by `<repo>#<number>`: the session's id and when its host began.
-pub fn solving(conn: &Connection) -> Result<HashMap<String, (String, i64)>, String> {
+pub fn solving(conn: &Connection) -> Result<HashMap<String, (String, i64)>, Error> {
     Ok(record::all(conn)?
         .into_iter()
         .filter(|record| {
@@ -270,7 +271,7 @@ fn name_solver(card: &mut Value, who: &str) {
 
 /// Puts `live` and `past` on every card of the status: the lines of the sessions that work on a PR, and the review
 /// session of one that has none now; `solve` and the conflict point's owner while its conflict session lives.
-pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), String> {
+pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), Error> {
     let solving = solving(conn)?;
     let mut lines: HashMap<String, Vec<Value>> = HashMap::new();
     let mut past: HashMap<String, Value> = HashMap::new();

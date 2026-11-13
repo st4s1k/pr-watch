@@ -4,6 +4,7 @@
 pub mod did;
 mod doing;
 pub mod end;
+mod error;
 pub mod event;
 pub mod images;
 pub mod judge;
@@ -34,4 +35,5 @@ pub mod worked;
 pub mod yours;
 
 mod session;
+pub use error::Error;
 pub use session::{closes_at, overdue, register, state_word, Session, SessionEvent};

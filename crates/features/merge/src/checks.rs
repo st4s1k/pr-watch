@@ -212,7 +212,7 @@ fn start(ctx: &mut Ctx, key: &str, picture: &Picture) -> Result<String, Error> {
         input: &text,
         short: false,
     };
-    match launch::start(ctx.state_dir, &job).map_err(Error::Sessions)? {
+    match launch::start(ctx.state_dir, &job)? {
         Started::Started(id) => Ok(format!("the check session {id} started")),
         Started::Has(id) => Ok(format!("{id} holds it already")),
     }

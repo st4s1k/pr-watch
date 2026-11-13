@@ -1025,7 +1025,10 @@ mod merge_error_words {
         use prw_core::wire::refused;
         use prw_merge::Error;
         assert_eq!(Error::NoAnswer("no answer".into()).to_string(), "no answer");
-        assert_eq!(Error::Sessions("it said".into()).to_string(), "it said");
+        assert_eq!(
+            Error::Sessions(prw_sessions::Error::NotKept("s1".into())).to_string(),
+            "s1 is not kept"
+        );
         let stored = Error::from(refused("the checkout said no"));
         assert_eq!(stored.to_string(), "the checkout said no");
         let bad = "nonsense".parse::<prw_core::prkey::PrKey>().unwrap_err();

@@ -35,7 +35,7 @@ fn a_fourth_look_in_12_hours_is_refused() {
         conn: &mut conn,
     }
     .wake(&session(), Sign::Silent, NOW);
-    assert_eq!(got, Ok(false));
+    assert!(matches!(got, Ok(false)));
     drop(std::fs::remove_dir_all(&*dir));
 }
 

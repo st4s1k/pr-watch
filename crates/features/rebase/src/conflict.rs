@@ -95,10 +95,10 @@ pub fn start(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<String, E
         short: false,
     };
     let tree = Worktree { state_dir, pr: &pr };
-    let mut started = launch::start(state_dir, &job).map_err(Error::Sessions)?;
+    let mut started = launch::start(state_dir, &job)?;
     if let Started::Has(holder) = &started {
         if tree.made_way(ctx, holder)? {
-            started = launch::start(state_dir, &job).map_err(Error::Sessions)?;
+            started = launch::start(state_dir, &job)?;
         }
     }
     let of_conflict = |id: &str| {

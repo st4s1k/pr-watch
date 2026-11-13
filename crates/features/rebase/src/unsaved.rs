@@ -77,16 +77,13 @@ impl Worktree<'_> {
     /// conflict session's. Its Claude conversation is kept and Auto-fix takes it up again. True when it was closed.
     /// Any other holder stays, and so does a fix session with a file of its own staged or unsaved in the folder.
     pub fn made_way(&self, ctx: &mut Ctx, holder: &str) -> Result<bool, Error> {
-        let Some(fix) = record::get(ctx.conn, holder)
-            .map_err(Error::Sessions)?
-            .filter(|one| one.kind == Kind::Fix)
-        else {
+        let Some(fix) = record::get(ctx.conn, holder)?.filter(|one| one.kind == Kind::Fix) else {
             return Ok(false);
         };
         if !Stopped(&self.folder()).holds_only_the_rebase() {
             return Ok(false);
         }
-        prw_sessions::end::close(ctx.conn, self.state_dir, &fix).map_err(Error::Sessions)?;
+        prw_sessions::end::close(ctx.conn, self.state_dir, &fix)?;
         log::action(&format!(
             "{}: {holder} closed: the conflict session takes the PR",
             self.pr

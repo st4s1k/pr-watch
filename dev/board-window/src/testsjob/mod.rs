@@ -24,7 +24,7 @@ use crate::ship::macwait::{who_waits, Hold, MacWait, POLL};
 use bugs::{queue_bugs, BugWorld};
 use jiff::{Timestamp, Zoned};
 use crate::reader::jobclock;
-use pick::{plan_run, Kind, Pkg};
+use pick::{hour_due, plan_run, Kind, Pkg};
 use regex::Regex;
 use sonarlook::{sonar_look, SonarWorld};
 use state::Step;
@@ -91,6 +91,10 @@ pub trait TestsWorld: BugWorld + SonarWorld + VendorWorld {
     /// state/.night-ran: when the last night's run ended
     fn night_ran(&mut self) -> Option<Timestamp>;
     fn ran_the_night(&mut self, at: &Zoned);
+    /// state/.hour-ran: when the last run started (a release's or the night's), so a release is tested at most once an hour
+    fn hour_ran(&mut self) -> Option<Timestamp>;
+    /// none: the run did not count, so the same release may run again at once
+    fn started_the_hour(&mut self, at: Option<&Zoned>);
     /// The cron line of the night's run (state/sessions.json `tests.when`, 02:00 each day till set); Off is an empty line
     fn night_line(&mut self) -> String {
         jobclock::default_line("tests").into()
@@ -164,6 +168,13 @@ pub fn tests_look(w: &mut dyn TestsWorld, told: &mut BTreeSet<String>, hold: &mu
         w.tests_job(Step::Idle, "", "");
         return Look::Nap;
     }
+    if !night && !hour_due(&now, w.hour_ran()) {
+        if told.insert(format!("hour {tag}")) {
+            w.say(&format!("tests {tag}: waits, a run started within the hour")); // once a tag
+        }
+        w.tests_job(Step::Idle, "", "");
+        return Look::Nap;
+    }
     if w.paused() {
         w.tests_job(Step::Paused, &tag, ""); // a new suite waits for Resume
         return Look::Nap;
@@ -186,10 +197,16 @@ pub fn tests_look(w: &mut dyn TestsWorld, told: &mut BTreeSet<String>, hold: &mu
     let plan = plan_run(w, &sha, &since, night);
     w.say(&format!("tests {tag}: {}, beside the builds", plan.said));
     w.tests_job(Step::Running, &tag, plan.kind.as_str());
+    let started = w.now();
+    w.started_the_hour(Some(&started)); // when it starts, so a long run does not stack
     let ran = suite(w, &sha, &plan);
     match ran.end {
-        End::Slept => return Look::Again, // no bugs from that run
+        End::Slept => {
+            w.started_the_hour(None);
+            return Look::Again; // no bugs from that run
+        }
         End::Yielded => {
+            w.started_the_hour(None);
             w.say(&format!("tests {tag}: yielded: {}; this release runs again after", who_waits(&ran.yielded)));
             w.tests_job(Step::Idle, "", ""); // untested: the same tag again after
             return Look::Hold;

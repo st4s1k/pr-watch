@@ -7,6 +7,7 @@
 // made-up one in tests/linuxtest.rs); `Real` is docker by its path, each call under a time limit (limited.rs).
 use super::limited::{self, Ended};
 use super::sonarcheck::dashes;
+use crate::error::{Error, IoAt};
 use crate::ship::cargo::rust_root;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
@@ -31,7 +32,7 @@ extern "C" fn signalled(signal: libc::c_int) {
 pub trait LinuxWorld {
     fn docker_up(&mut self) -> bool;
     fn has_image(&mut self) -> bool;
-    fn build_image(&mut self) -> Result<(), String>; // from rust:1, with the tools cargo test needs
+    fn build_image(&mut self) -> Result<(), Error>; // from rust:1, with the tools cargo test needs
     fn remove(&mut self, name: &str); // docker rm -f; none to remove is fine
     fn run(&mut self, name: &str, limit_minutes: u64) -> Ended;
     fn say(&mut self, line: &str);
@@ -48,7 +49,7 @@ pub fn linux_test(w: &mut dyn LinuxWorld, lane: &str) -> String {
         return said(w, "Linux: skipped, Docker not running".into());
     }
     let name = container_name(lane);
-    let last = ran(w, &name).unwrap_or_else(|why| format!("Linux: skipped, {}", why.lines().next().unwrap_or("")));
+    let last = ran(w, &name).unwrap_or_else(|why| format!("Linux: skipped, {}", why.to_string().lines().next().unwrap_or("")));
     let last = said(w, last);
     w.remove(&name); // --rm took it already, or a run that never ended well left it
     last
@@ -60,7 +61,7 @@ fn said(w: &mut dyn LinuxWorld, last: String) -> String {
 }
 
 /// One run in the container `name`, its log's tail said: the last line
-fn ran(w: &mut dyn LinuxWorld, name: &str) -> Result<String, String> {
+fn ran(w: &mut dyn LinuxWorld, name: &str) -> Result<String, Error> {
     if !w.has_image() {
         w.build_image()?;
     }
@@ -134,14 +135,14 @@ impl LinuxWorld for Real {
     fn has_image(&mut self) -> bool {
         self.ask(&["image", "inspect", IMAGE])
     }
-    fn build_image(&mut self) -> Result<(), String> {
+    fn build_image(&mut self) -> Result<(), Error> {
         let path = std::env::temp_dir().join(format!("prw-linux-test-{}.dockerfile", std::process::id()));
         let file = fs::write(&path, dockerfile()).and_then(|()| File::open(&path));
         let _ = fs::remove_file(&path); // the open file is all the build reads
         let mut cmd = self.docker(&["build", "-t", IMAGE, "-"]);
-        cmd.stdin(file.map_err(|e| format!("image build failed: {e}"))?);
+        cmd.stdin(file.at("image build failed")?);
         let ended = self.limited(cmd, BUILD, &mut kill);
-        if ended.status == 0 { Ok(()) } else { Err(format!("image build failed: {}", ended.log.trim().lines().last().unwrap_or(""))) }
+        if ended.status == 0 { Ok(()) } else { Err(Error::Failed(format!("image build failed: {}", ended.log.trim().lines().last().unwrap_or("")))) }
     }
     fn remove(&mut self, name: &str) {
         self.rm(name);

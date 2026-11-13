@@ -35,7 +35,7 @@ pub fn write_whole(path: &Path, text: &str) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
-    put_beside(path, text)
+    Ok(put_beside(path, text)?)
 }
 
 /// The item written to the folder of `state`; its path under `root`, or why not (nothing written)

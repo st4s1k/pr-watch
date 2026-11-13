@@ -27,6 +27,7 @@
 use super::files::{object, update_record, with_lock};
 use super::groomrun::{groom_on, real, sweep_on};
 use super::told::{failed, print, said, Told};
+use crate::error::Error;
 use crate::queue::checks::py_repr;
 use crate::queue::pair::pairs_in;
 use crate::queue::{iso_now, Queue};
@@ -140,7 +141,7 @@ fn seek(q: &Queue, list: &str, start: &str) -> Option<Hit> {
 
 /// `change` run on the item `start` of `list` under the queue's lock, as the groom. A refused change is said, kept in queue.log for the
 /// board's Errors, and nothing is noted
-fn changing<T>(q: &Queue, verb: &str, list: &str, start: &str, change: impl FnOnce(&Hit) -> Result<T, String>) -> Result<(Hit, T), Told> {
+fn changing<T>(q: &Queue, verb: &str, list: &str, start: &str, change: impl FnOnce(&Hit) -> Result<T, Error>) -> Result<(Hit, T), Told> {
     if !q.ensure() {
         return Err(failed(1, format!("groom {verb}: the queue folder dev/queue is not there (see queue.log)")));
     }
@@ -176,7 +177,7 @@ fn moved(q: &Queue, list: &str, start: &str, to: &str, why: &str) -> Told {
     }
     let done = changing(q, "move", list, start, |hit| {
         if hit.state == to {
-            return Err(format!("{} is {to} already", hit.title));
+            return Err(Error::Refused(format!("{} is {to} already", hit.title)));
         }
         match (to, hit.state) {
             ("later", _) => q.later(hit.lane, &hit.name, why),

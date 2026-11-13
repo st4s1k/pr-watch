@@ -22,6 +22,7 @@ pub mod stopworld;
 
 use crate::cmds::files;
 use crate::cmds::told::{self, Told};
+use crate::error::Error;
 use crate::reader::doctors::LANES;
 pub use stopworld::Ends;
 use jiff::Zoned;
@@ -230,7 +231,7 @@ pub fn ask_restart(tools: &Path, names: &[&str]) {
 }
 
 /// The words of a press of the devboard: stdout when it ended well, else the words as the error
-pub fn press(tools: &Path, args: &[String], board: bool) -> Result<String, String> {
+pub fn press(tools: &Path, args: &[String], board: bool) -> Result<String, Error> {
     told::press(main(tools, args, board))
 }
 

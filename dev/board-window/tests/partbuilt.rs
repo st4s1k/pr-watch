@@ -14,13 +14,14 @@ fn start() -> Vec<String> {
 #[test]
 fn a_part_built_is_one_line_and_a_wrong_call_says_why() {
     let parts = |title: &str| if title == "Push words" { 3 } else { 0 };
-    assert_eq!(part_built(&start(), parts, "2", " the notes "), Ok("  part 2 of 3 built: the notes".to_string()));
+    let said = |lines: &[String], parts: &dyn Fn(&str) -> usize, n: &str, words: &str| part_built(lines, parts, n, words).map_err(|e| e.to_string());
+    assert_eq!(said(&start(), &parts, "2", " the notes "), Ok("  part 2 of 3 built: the notes".to_string()));
     let no = |why: &str| Err(format!("part-built: {why}"));
-    assert_eq!(part_built(&start(), parts, "4", "x"), no("part 4 is not 1..3"));
-    assert_eq!(part_built(&start(), parts, "x", "x"), no("part x is not 1..3"));
-    assert_eq!(part_built(&start(), parts, "1", " "), no("no words"));
-    assert_eq!(part_built(&start(), |_| 1, "1", "x"), no("Push words is no fold"));
-    assert_eq!(part_built(&[], parts, "1", "x"), no("this lane started no item"));
+    assert_eq!(said(&start(), &parts, "4", "x"), no("part 4 is not 1..3"));
+    assert_eq!(said(&start(), &parts, "x", "x"), no("part x is not 1..3"));
+    assert_eq!(said(&start(), &parts, "1", " "), no("no words"));
+    assert_eq!(said(&start(), &|_| 1, "1", "x"), no("Push words is no fold"));
+    assert_eq!(said(&[], &parts, "1", "x"), no("this lane started no item"));
 }
 
 // The command over a made-up clone: the lane's start: line is in yesterday's archived log, not in today's

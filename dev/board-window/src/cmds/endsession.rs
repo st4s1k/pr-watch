@@ -4,6 +4,7 @@
 // than the record says (a crashed session leaves its record, and its pid may go to another program). "runner" in place
 // of the id is a runner's session, which keeps no record: ended while a claude runs by that pid. Twin of
 // runner/ts/tools/endsession.mjs and endsession.ts. One line each: ended N, gone N or failed N: <why>.
+use crate::error::Error;
 use crate::reader::procs::run_of;
 use serde_json::Value;
 
@@ -61,11 +62,11 @@ fn end(pid: &str, sid: &str) -> String {
     format!("ended {pid}")
 }
 
-pub fn run(args: &[String]) -> Result<String, String> {
+pub fn run(args: &[String]) -> Result<String, Error> {
     if args.is_empty() || args.len() % 2 == 1 {
-        return Err(USAGE.into());
+        return Err(Error::Usage(USAGE.into()));
     }
     let lines: Vec<String> = args.chunks(2).map(|pair| end(&pair[0], &pair[1])).collect();
     let said = lines.join("\n");
-    if lines.iter().any(|l| l.starts_with("failed ")) { Err(said) } else { Ok(said) }
+    if lines.iter().any(|l| l.starts_with("failed ")) { Err(Error::Failed(said)) } else { Ok(said) }
 }

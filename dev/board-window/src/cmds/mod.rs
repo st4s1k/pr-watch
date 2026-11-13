@@ -175,26 +175,26 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "groom-check" => groomcheck::run(tools, rest),
         "queuedir" => queuedir::run(tools, rest),
         "target-sweep" => targetsweep::run(tools, rest),
-        _ => return Some(parts(tools, name, rest, args, board)?.map_err(Error::Part)),
-    };
-    Some(done)
-}
-
-/// The moved commands whose part is not yet converted: their errors are words. Goes with the last part.
-fn parts(tools: &Path, name: &str, rest: &[String], args: &[String], board: bool) -> Option<Result<String, String>> {
-    Some(match name {
         "gate-set" => gateset::run(tools, rest, board),
         "lane-mark" => lanemark::run(tools, rest),
         "endsession" => endsession::run(rest),
         "api-credit" => switches::api_credit(tools, rest),
         "antigravity" => switches::antigravity(tools, rest),
         "overlap" => overlap::run(tools, rest),
-        "git-hooks" => crate::githooks::install(tools),
         "test-sweep" => testsweep::run(tools, rest),
         "vip" | "unvip" => told::press(crate::queue::vip::main(tools, args)),
+        n if control::NAMES.contains(&n) => control::press(tools, args, board),
+        _ => return Some(parts(tools, name, rest)?.map_err(Error::Part)),
+    };
+    Some(done)
+}
+
+/// The moved commands whose part is not yet converted: their errors are words. Goes with the last part.
+fn parts(tools: &Path, name: &str, rest: &[String]) -> Option<Result<String, String>> {
+    Some(match name {
+        "git-hooks" => crate::githooks::install(tools),
         "park" => crate::ship::park::press(tools, rest),
         "errorwatch" => crate::errors::cmd::press(tools, rest), // the devboard's Clear: no node
-        n if control::NAMES.contains(&n) => control::press(tools, args, board),
         _ => return None,
     })
 }

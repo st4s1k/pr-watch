@@ -2,6 +2,7 @@
 // state/lane-<lane>.json (the file the runners and the watchdog write, under the same lock). Twin of
 // setLaneMark in runner/ts/lanestate.mjs.
 use super::files::update_record;
+use crate::error::Error;
 use crate::reader::holds::PAUSE_ROWS;
 use serde_json::Value;
 use std::path::Path;
@@ -17,11 +18,11 @@ pub(crate) fn file_name(state: &Path, lane: &str) -> String {
     format!("lane-{id}.json")
 }
 
-pub fn run(tools: &Path, args: &[String]) -> Result<String, String> {
+pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
     let at = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
     let (lane, kind, text) = (at(0), at(1), at(2));
     if !KINDS.contains(&kind) {
-        return Err(USAGE.into());
+        return Err(Error::Usage(USAGE.into()));
     }
     let state = tools.join("state");
     update_record(&state.join(file_name(&state, lane)), |marks| {

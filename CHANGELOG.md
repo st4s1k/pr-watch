@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Layout, part 4: a card's kept notes become small types, and each page's methods leave `Pages`
+
+- **Changed** Nothing changes for you, only the code's layout. `Card` now holds `Items`, `ReviewNotes`, `PushNotes` and
+  `MergeNotes`, and each view of a card (`Turn`, `Ready`, `MergeLine`, `Team`) is a small type that borrows it. Each
+  page's methods that sat on `Pages` move to a type in the page's file. Impl blocks outside their type's file fall from
+  11 to 2 in cards and from 7 to 0 in pages.
+
 ### Layout, part 3: reading and saving a setting moves onto `Settings`
 - **Changed** Nothing changes for you, only the code's layout. `StateDir::settings` and `StateDir::put_setting` are now
   `Settings::of` and `Settings::put`, in the file of the type they serve. Files with an `impl StateDir` outside its file

@@ -128,10 +128,11 @@ async fn reviewed(State(app): State<App>, Query(ask): Ask) -> Response {
         .reader()
         .map_err(|why| why.to_string())
         .and_then(|conn| {
-            prw_cards::all_in(&conn, &shared.registry, &shared.state_dir)
+            prw_cards::Card::all_in(&conn, &shared.registry, &shared.state_dir)
                 .and_then(|cards| {
                     let card = cards.iter().find(|card| card.key == key);
-                    card.map(|card| card.review_map(&conn, &cards)).transpose()
+                    card.map(|card| prw_cards::ReviewMap::new(card).json(&conn, &cards))
+                        .transpose()
                 })
                 .map_err(|why| why.line)
         });

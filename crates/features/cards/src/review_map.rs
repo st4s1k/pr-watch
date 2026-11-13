@@ -1,5 +1,5 @@
 //! A teammate's PR's Stages map, GET /api/map/review: the ten states it went through and is in. Nothing is kept for
-//! it: Now is the card's band (`Card::stage`), Done is walked from the kept pass moves, and the rounds are the ones the
+//! it: Now is the card's band (`Turn::stage`), Done is walked from the kept pass moves, and the rounds are the ones the
 //! card already reads (`rounds.rs`).
 use prw_core::door::{self, MoveRow};
 use prw_core::prkey::PrKey;
@@ -8,10 +8,11 @@ use prw_core::wire::Failure;
 use prw_core::{clock, store::Connection};
 use serde_json::{json, Value};
 
+use crate::card::Card;
 use crate::map::{kind, ticket_prs};
-use crate::read::Card;
 use crate::reviewed::{self, Reviewed};
 use crate::rounds;
+use crate::turn::Turn;
 
 /// One step of the walk: the state it went to, from where, and the move's own facts.
 struct Step {
@@ -69,11 +70,20 @@ fn done_row(table: &TableDef, steps: &[Step], state: Reviewed, pass: &[MoveRow])
     })
 }
 
-impl Card {
-    /// This teammate's PR's map; `cards` are all the cards, for the ticket's other PRs.
-    pub fn review_map(&self, conn: &Connection, cards: &[Card]) -> Result<Value, Failure> {
-        let (card, key) = (self, self.key.as_str());
-        let now = card.stage();
+/// A teammate's PR's map.
+pub struct ReviewMap<'a> {
+    card: &'a Card,
+}
+
+impl<'a> ReviewMap<'a> {
+    pub fn new(card: &'a Card) -> Self {
+        Self { card }
+    }
+
+    /// The map; `cards` are all the cards, for the ticket's other PRs.
+    pub fn json(&self, conn: &Connection, cards: &[Card]) -> Result<Value, Failure> {
+        let (card, key) = (self.card, self.card.key.as_str());
+        let now = Turn::new(card).stage();
         let pass: Vec<MoveRow> = door::moves(conn, 0)?
             .into_iter()
             .filter(|row| row.tbl == "pass" && row.key == key && !row.refused)

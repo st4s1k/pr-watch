@@ -4,6 +4,7 @@
 // quiet for a moment, and never twice within MIN_GAP, nor within twice the time a read took (a changed file shows in 0.5 s).
 // Every 30 s it reads anyway, for the clock's words. A read that breaks is told as a failure; the board keeps the last good one.
 use eframe::egui::Context;
+use crate::error::Error;
 use crate::reader::{overlay, Kept};
 use notify::{RecursiveMode, Watcher};
 use serde_json::{json, Value};
@@ -22,7 +23,16 @@ const EVERY: Duration = Duration::from_secs(30);
 const WATCHED: [&str; 4] = ["state", "queue", "sessions", "inbox"];
 
 /// One read: the board's data, or why it failed
-pub type Reading = Result<Value, String>;
+pub type Reading = Result<Value, Error>;
+
+/// Two readings say the same: the same data, or a failure in the same words
+fn same(a: &Reading, b: &Reading) -> bool {
+    match (a, b) {
+        (Ok(x), Ok(y)) => x == y,
+        (Err(x), Err(y)) => x.to_string() == y.to_string(),
+        _ => false,
+    }
+}
 
 /// A running reader: its readings arrive on `rx`; it stops when this is dropped
 pub struct Live {
@@ -55,7 +65,7 @@ pub fn read(tools: &Path, kept: &mut Kept) -> Reading {
 pub fn guarded(read: impl FnOnce() -> Value) -> Reading {
     catch_unwind(AssertUnwindSafe(read)).map_err(|e| {
         let why = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| (*s).to_string())).unwrap_or_default();
-        format!("the read broke: {why}")
+        Error::Failed(format!("the read broke: {why}"))
     })
 }
 
@@ -104,10 +114,13 @@ pub fn start_with(tools: &Path, ctx: Option<Context>, read: impl Fn(&Path, &mut 
             let reading = read(&tools, &mut kept);
             last = Some(Instant::now());
             gap = MIN_GAP.max(began.elapsed() * 2);
-            if shown.as_ref() == Some(&reading) {
+            if shown.as_ref().is_some_and(|last| same(last, &reading)) {
                 continue; // the same as the last: nothing to draw again
             }
-            shown = Some(reading.clone());
+            shown = Some(match &reading {
+                Ok(read) => Ok(read.clone()),
+                Err(why) => Err(why.again()),
+            });
             if send.send(reading).is_err() {
                 return; // the board is gone
             }

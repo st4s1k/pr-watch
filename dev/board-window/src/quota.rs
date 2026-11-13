@@ -5,6 +5,7 @@
 // 04:41" (the refill time in local time, a date with it for another day than today's, as sources.rs says a wait).
 // A line agy gave that cannot be read, or an agy that failed, is a red row with its words; before the first run it says so.
 use crate::reader::quota::{Limit, Quota, Span};
+use crate::Error;
 use crate::reader::when;
 use crate::theme::{regular, semibold, Tone, BODY, RED, TEXT, TEXT2, TEXT3};
 use eframe::egui::{self, Popup, RichText, Ui};
@@ -17,7 +18,7 @@ const LOW: u8 = 25;
 const CLAUDE: &str = "Claude";
 
 /// The link's tone: the lowest % left of the Claude models in either span: 0 is red, under 25 amber, else (or unknown) plain
-pub fn tone(quota: &Option<Result<Quota, String>>) -> Tone {
+pub fn tone(quota: &Option<Result<Quota, Error>>) -> Tone {
     let Some(Ok(q)) = quota else { return Tone::Plain };
     let lowest = q.limits.iter().flatten().filter(|l| l.family.starts_with(CLAUDE)).filter_map(|l| l.left).min();
     match lowest {
@@ -81,10 +82,10 @@ pub fn rows_in(q: &Quota, now: i64, zone: &TimeZone) -> Vec<Row> {
 }
 
 /// The rows to draw for the last run: none read yet, agy failed, or its lines
-pub fn popup_rows(quota: &Option<Result<Quota, String>>, now: i64) -> Vec<Row> {
+pub fn popup_rows(quota: &Option<Result<Quota, Error>>, now: i64) -> Vec<Row> {
     match quota {
         None => vec![Row { cells: ["Not read yet".into(), String::new(), String::new()], red: false }],
-        Some(Err(why)) => vec![red(why.clone())],
+        Some(Err(why)) => vec![red(why.to_string())],
         Some(Ok(q)) => rows_in(q, now, &TimeZone::system()),
     }
 }
@@ -96,7 +97,7 @@ fn hm(secs: i64) -> String {
 }
 
 /// The Quota link, as the Billing link beside it looks, tinted by its tone; a click opens the popup
-pub fn link(ui: &mut Ui, quota: &Option<Result<Quota, String>>) {
+pub fn link(ui: &mut Ui, quota: &Option<Result<Quota, Error>>) {
     let mut words = RichText::new("Quota").font(regular(BODY));
     if tone(quota) != Tone::Plain {
         words = words.color(tone(quota).colour());

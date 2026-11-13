@@ -20,6 +20,7 @@ use crate::reader::Kept;
 use crate::session::world::{tell_dev, Flags};
 use crate::session::{cmd as session, End, Opts};
 use crate::ship::world::{ask_prw, line_out, prw_path, Real as Ship};
+use crate::Error;
 use crate::ship::{cargo, leftovers, World as _};
 use crate::testsjob::yielding::clocks_slept;
 use serde_json::{json, Value};
@@ -254,11 +255,11 @@ impl WatchWorld for Real {
         config.is_some_and(|config| config["check_interval"] == 0)
     }
 
-    fn tables(&mut self) -> Result<Value, String> {
+    fn tables(&mut self) -> Result<Value, Error> {
         ask_prw(&prw_path(), &["tables", "--json"], PRW_LIMIT)
     }
 
-    fn moves(&mut self, since: &str) -> Result<Value, String> {
+    fn moves(&mut self, since: &str) -> Result<Value, Error> {
         ask_prw(&prw_path(), &["state", "moves", "--since", since, "--json"], PRW_LIMIT)
     }
 

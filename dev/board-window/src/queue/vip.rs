@@ -6,6 +6,8 @@
 use super::moves::Found;
 use super::text::no_dots;
 use super::Queue;
+use crate::error::IoAt;
+use crate::Error;
 use crate::cmds::files;
 use crate::cmds::told::{self, Told};
 use crate::control::{refused, tag_of};
@@ -40,10 +42,10 @@ pub(crate) fn marks(q: &Queue, id: &str) -> Vec<Value> {
 }
 
 /// The lane's marks written: one JSON line; the file goes with its last mark. An error: why it could not be written
-fn save(q: &Queue, id: &str, list: &[Value]) -> Result<(), String> {
+fn save(q: &Queue, id: &str, list: &[Value]) -> Result<(), Error> {
     let Some(file) = file(q, id) else { return Ok(()) };
     let wrote = if list.is_empty() { fs::remove_file(&file) } else { fs::write(&file, format!("{}\n", serde_json::to_string(list).expect("marks write"))) };
-    wrote.map_err(|e| format!("{}: {e}", file.display()))
+    wrote.at(file.display().to_string())
 }
 
 /// The lane's marks as its loop sees them (it was `liveVip` in runner/ts/vip.ts): those whose item left the queue (shipped,
@@ -67,7 +69,7 @@ pub(crate) fn text(q: &Queue, id: &str) -> String {
 }
 
 /// That one item's mark gone (it shipped, or unvip took it off); an error when the file could not be written
-pub(crate) fn done(q: &Queue, id: &str, name: &str) -> Result<(), String> {
+pub(crate) fn done(q: &Queue, id: &str, name: &str) -> Result<(), Error> {
     let list = marks(q, id);
     let left: Vec<Value> = list.iter().filter(|m| m["item"] != name).cloned().collect();
     if left.len() == list.len() { Ok(()) } else { save(q, id, &left) }
@@ -125,7 +127,7 @@ pub fn vip_on(q: &Queue, args: &[String], at: &str) -> Told {
     };
     list.push(json!({"item": hit.name, "title": hit.title, "who": "you", "at": at}));
     if let Err(why) = save(q, id, &list) {
-        return told::failed(1, why); // nothing is said to be marked that is not
+        return told::failed(1, why.to_string()); // nothing is said to be marked that is not
     }
     files::say(&q.tools, &format!("{}VIP: {} (by you)", tag_of(state), hit.title));
     told::said(format!("{label} builds \"{}\" {place}, past the gate and Bugs; your Pause still holds it\n", hit.title))
@@ -142,7 +144,7 @@ pub fn unvip_on(q: &Queue, args: &[String]) -> Told {
         return refused(format!("\"{}\" is not VIP", hit.title));
     }
     if let Err(why) = done(q, id, &hit.name) {
-        return told::failed(1, why);
+        return told::failed(1, why.to_string());
     }
     files::say(&q.tools, &format!("{}un-VIP: {} (by you)", tag_of(state), hit.title));
     told::said(format!("\"{}\" is no longer VIP\n", hit.title))

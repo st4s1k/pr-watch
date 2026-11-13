@@ -4,6 +4,7 @@
 // read that fails counts as no wait, its reason said once.
 use super::World;
 use crate::progress::lines::hm;
+use crate::Error;
 use serde_json::Value;
 
 pub const POLL: u64 = 10; // seconds between two looks while a ticket session waits
@@ -26,8 +27,8 @@ pub struct Hold {
 }
 
 /// The sessions in what `prw mac-waits --json` printed
-pub fn waits_of(json: &Value) -> Result<Vec<MacWait>, String> {
-    let Some(waits) = json["waits"].as_array() else { return Err("prw mac-waits gave no waits list".to_string()) };
+pub fn waits_of(json: &Value) -> Result<Vec<MacWait>, Error> {
+    let Some(waits) = json["waits"].as_array() else { return Err(Error::Unread("prw mac-waits gave no waits list".to_string())) };
     let one = |m: &Value| MacWait {
         pid: m["pid"].as_i64().unwrap_or(0),
         since: m["since"].as_f64().filter(|t| t.is_finite()),
@@ -64,6 +65,7 @@ pub fn waiting(w: &mut dyn World, h: &mut Hold) -> Vec<MacWait> {
             list
         }
         Err(why) => {
+            let why = why.to_string();
             if h.told != why {
                 w.say(&format!("  mac-waits: {why}: the runners go on as before"));
             }

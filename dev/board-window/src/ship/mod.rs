@@ -26,6 +26,7 @@ pub mod syntax;
 pub mod world;
 
 use crate::control::tag_of;
+use crate::Error;
 use crate::reader::doctors::{LANES, RUNNERS};
 use crate::reader::lanes::REFACTOR2;
 use macwait::MacWait;
@@ -126,7 +127,7 @@ pub trait World {
     /// That log kept as release-<version>-failed-<HHMM>.log: its path
     fn keep_failed(&mut self, version: &str) -> String;
     /// The ticket sessions that wait for the Mac, or why the read failed
-    fn mac_waits(&mut self) -> Result<Vec<MacWait>, String>;
+    fn mac_waits(&mut self) -> Result<Vec<MacWait>, Error>;
     /// Whether commit `a` is under `b` (origin/main under a sha: main did not move)
     fn is_ancestor(&mut self, a: &str, b: &str) -> bool;
     /// That sha's commits that are not on origin/main replayed over it in the work folder `ship`: the new sha, "" when it could not

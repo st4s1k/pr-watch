@@ -5,7 +5,7 @@
 mod common;
 use prw_dev::live::{self, Reading};
 use prw_dev::reader::Kept;
-use prw_dev::Board;
+use prw_dev::{Board, Error};
 use common::{settle, Tools, World};
 use eframe::egui;
 use egui_kittest::Harness;
@@ -24,7 +24,7 @@ fn counting(fail: PathBuf) -> impl Fn(&Path, &mut Kept) -> Reading + Send + 'sta
     let runs = AtomicI64::new(0);
     move |_, _| {
         if fail.exists() {
-            return Err("read broke".into());
+            return Err(Error::Failed("read broke".into()));
         }
         Ok(json!({"n": runs.fetch_add(1, Ordering::SeqCst) + 1}))
     }
@@ -119,7 +119,7 @@ fn a_changed_file_shows_within_half_a_second() {
 #[test]
 fn a_read_that_panics_is_a_failed_read_not_a_stopped_thread() {
     let failed = live::guarded(|| panic!("a file was odd"));
-    assert_eq!(failed.unwrap_err(), "the read broke: a file was odd");
+    assert_eq!(failed.unwrap_err().to_string(), "the read broke: a file was odd");
     assert_eq!(live::guarded(|| json!({"a": 1})).unwrap(), json!({"a": 1}));
 }
 

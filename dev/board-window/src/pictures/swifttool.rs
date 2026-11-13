@@ -1,6 +1,8 @@
 // Runs the pictures' Swift tools (readwords.swift, blurboxes.swift): each is built once into ~/.cache/pr-watch-pictures/, named by
 // its source's crc32, and run from there (swift reading the script builds it again each run: 17 s, not 10). $SWIFT_TOOLS names a
 // folder with them as programs instead: the tests' fakes. It was pictures/swifttool.mjs, which named its builds by sha1.
+use crate::error::IoAt;
+use crate::Error;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -12,50 +14,45 @@ fn last(text: &str, n: usize) -> String {
 }
 
 /// The tool's program: the fake one, else the built one, built now when its source changed
-fn program(tools: &Path, name: &str) -> Result<PathBuf, String> {
+fn program(tools: &Path, name: &str) -> Result<PathBuf, Error> {
     if let Some(fakes) = std::env::var_os("SWIFT_TOOLS").filter(|f| !f.is_empty()) {
         return Ok(Path::new(&fakes).join(name));
     }
     let source = tools.join("pictures").join(format!("{name}.swift"));
-    let text = std::fs::read(&source).map_err(|e| format!("{}: {e}", source.display()))?;
+    let text = std::fs::read(&source).at(source.display().to_string())?;
     let cache = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cache").join("pr-watch-pictures");
     let built = cache.join(format!("{name}-{:08x}", crc32fast::hash(&text)));
     if !built.is_file() {
         let _ = std::fs::create_dir_all(&cache);
         let part = cache.join(format!("{name}-{:08x}.{}", crc32fast::hash(&text), std::process::id())); // two builds at once each write their own, then one wins
-        let made = Command::new("swiftc").args(["-O"]).arg(&source).arg("-o").arg(&part).output();
-        let failed = match &made {
-            Ok(o) if o.status.success() => None,
-            Ok(o) => Some(last(&String::from_utf8_lossy(&o.stderr), 800)),
-            Err(e) => Some(e.to_string()),
-        };
-        if let Some(why) = failed {
-            return Err(format!("{name}.swift does not build: {why}"));
+        let made = Command::new("swiftc").args(["-O"]).arg(&source).arg("-o").arg(&part).output().at(format!("{name}.swift does not build"))?;
+        if !made.status.success() {
+            return Err(Error::Failed(format!("{name}.swift does not build: {}", last(&String::from_utf8_lossy(&made.stderr), 800))));
         }
-        std::fs::rename(&part, &built).map_err(|e| format!("{name}: {e}"))?;
+        std::fs::rename(&part, &built).at(name)?;
     }
     Ok(built)
 }
 
 /// The tool's output; `given` goes to its input
-pub fn run(tools: &Path, name: &str, args: &[String], given: &str) -> Result<String, String> {
+pub fn run(tools: &Path, name: &str, args: &[String], given: &str) -> Result<String, Error> {
     let mut child = Command::new(program(tools, name)?)
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("{name}: {e}"))?;
-    let mut input = child.stdin.take().ok_or_else(|| format!("{name}: no input"))?;
+        .at(name)?;
+    let mut input = child.stdin.take().ok_or_else(|| Error::Failed(format!("{name}: no input")))?;
     let given = given.to_string();
     let feeder = std::thread::spawn(move || {
         let _ = input.write_all(given.as_bytes()); // a tool that stops reading early is its own failure
     });
-    let done = child.wait_with_output().map_err(|e| format!("{name}: {e}"))?;
+    let done = child.wait_with_output().at(name)?;
     let _ = feeder.join();
     if done.status.success() {
         return Ok(String::from_utf8_lossy(&done.stdout).into_owned());
     }
     let (err, out) = (String::from_utf8_lossy(&done.stderr), String::from_utf8_lossy(&done.stdout));
-    Err(format!("{name}: {}", last(if err.is_empty() { &out } else { &err }, 800)))
+    Err(Error::Failed(format!("{name}: {}", last(if err.is_empty() { &out } else { &err }, 800))))
 }

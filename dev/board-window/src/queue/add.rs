@@ -3,6 +3,7 @@
 use super::pair::{pairs_in, write_pair};
 use super::text::from_text;
 use super::Queue;
+use crate::Error;
 use crate::reader::items::lanes;
 use crate::reader::order::{order, turn};
 use crate::reader::Kept;
@@ -10,11 +11,11 @@ use crate::reader::Kept;
 impl Queue {
     /// `text` (the old "**title** *(S · kind)*" text) as a new pair in the lane's queue, or in later/ when it is Placed last; the id
     /// it got (`name`, or `name-2`, `-3` ... when taken), or why not (nothing written)
-    pub fn add(&self, lane: &str, name: &str, text: &str) -> Result<String, String> {
+    pub fn add(&self, lane: &str, name: &str, text: &str) -> Result<String, Error> {
         let id = self.fresh_id(name);
         let got = from_text(&id, lane, text, &self.titles_of(lane))?;
         if let Some(fault) = self.part_fault_of(&got.item.needs) {
-            return Err(format!("{id}: {fault}"));
+            return Err(Error::Refused(format!("{id}: {fault}")));
         }
         write_pair(&self.root, if got.later { "later" } else { "queued" }, &got.item, &got.md)?;
         Ok(id)

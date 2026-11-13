@@ -184,19 +184,12 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "test-sweep" => testsweep::run(tools, rest),
         "vip" | "unvip" => told::press(crate::queue::vip::main(tools, args)),
         n if control::NAMES.contains(&n) => control::press(tools, args, board),
-        _ => return Some(parts(tools, name, rest)?.map_err(Error::Part)),
-    };
-    Some(done)
-}
-
-/// The moved commands whose part is not yet converted: their errors are words. Goes with the last part.
-fn parts(tools: &Path, name: &str, rest: &[String]) -> Option<Result<String, String>> {
-    Some(match name {
         "git-hooks" => crate::githooks::install(tools),
         "park" => crate::ship::park::press(tools, rest),
         "errorwatch" => crate::errors::cmd::press(tools, rest), // the devboard's Clear: no node
         _ => return None,
-    })
+    };
+    Some(done)
 }
 
 const SOURCE_USAGE: &str = "usage: prw-dev run source <runner|bugs|testfix|tools|refactor> <subscription|api|antigravity>";

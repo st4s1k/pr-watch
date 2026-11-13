@@ -71,10 +71,10 @@ impl World for Real {
     fn shows(&mut self, picture: &str) -> Result<Vec<Shown>, Error> {
         let tools = self.tools.clone();
         if self.pairs.is_none() {
-            self.pairs = Some(neutral::pairs(&tools, &neutral::config(&tools)).map_err(Error::Part)?);
+            self.pairs = Some(neutral::pairs(&tools, &neutral::config(&tools))?);
         }
         let swift = |name: &str, args: &[String], given: &str| swifttool::run(&tools, name, args, given);
-        realwords::check(&swift, &self.wt.join(picture), self.pairs.as_deref().unwrap_or_default(), None, false).map_err(Error::Part)
+        realwords::check(&swift, &self.wt.join(picture), self.pairs.as_deref().unwrap_or_default(), None, false)
     }
 
     fn writing(&mut self, section: &str) -> Option<Ran> {

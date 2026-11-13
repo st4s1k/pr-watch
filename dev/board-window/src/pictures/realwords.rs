@@ -6,6 +6,7 @@
 // ship-docs checks a build's tests/looks/ pictures (cmds/shipdocs/checks.rs). Pure: the Swift tools are run
 // by the caller's Swift (swifttool.rs). It was pictures/realwords.ts.
 use super::neutral::{named, Pair, KEPT};
+use crate::Error;
 use fancy_regex::Regex;
 use serde::Deserialize;
 use std::collections::BTreeSet;
@@ -19,7 +20,7 @@ const UNREAD: &str = r#"its name line "Mockup · …" did not read, so its other
 pub const ROUNDS: usize = 3; // a blur can make the word beside it read as another (API-12 as APT-12)
 
 /// A Swift tool run (swifttool.rs): its output; the last is what goes to its input; an error when it could not
-pub type Swift<'a> = &'a dyn Fn(&str, &[String], &str) -> Result<String, String>;
+pub type Swift<'a> = &'a dyn Fn(&str, &[String], &str) -> Result<String, Error>;
 
 /// A word the picture shows, and its box in the picture's device px
 #[derive(Deserialize, Clone, Debug)]
@@ -83,16 +84,16 @@ fn by_place(a: &Word, b: &Word) -> std::cmp::Ordering {
 
 /// The real words the picture shows, from the top, and the edge: the one given, which needs the mockup's name line to read (else
 /// an error), or that line's left, the top one; None when the picture has none
-fn read(swift: Swift, png: &Path, pairs: &[Pair], edge: Option<f64>) -> Result<(Vec<Word>, Option<f64>), String> {
+fn read(swift: Swift, png: &Path, pairs: &[Pair], edge: Option<f64>) -> Result<(Vec<Word>, Option<f64>), Error> {
     let out = swift("readwords", &[png.to_string_lossy().to_string()], &pattern(pairs))?;
     let mut found: Vec<Word> = Vec::new();
     for line in out.split(['\r', '\n']).filter(|l| !l.trim().is_empty()) {
-        found.push(serde_json::from_str(line).map_err(|e| format!("readwords: {e}"))?);
+        found.push(serde_json::from_str(line).map_err(|e| Error::Unread(format!("readwords: {e}")))?);
     }
     let mut captions: Vec<&Word> = found.iter().filter(|w| is_caption(w)).collect();
     captions.sort_by(|a, b| by_place(a, b));
     if edge.is_some() && captions.is_empty() {
-        return Err(UNREAD.to_string());
+        return Err(Error::Unread(UNREAD.to_string()));
     }
     let at = edge.or(captions.first().map(|w| w.x));
     let mut words: Vec<Word> = found.iter().filter(|w| !is_caption(w)).cloned().collect();
@@ -104,7 +105,7 @@ fn read(swift: Swift, png: &Path, pairs: &[Pair], edge: Option<f64>) -> Result<(
 /// for a picture side-by-side has just drawn: its name line ("Mockup · …") must read, else the reading failed (an error). With no
 /// edge, the name line's left; a picture with none is one part (a shot from before the build) and is read whole. `blur`: the
 /// built half's words are blurred, and the picture read again, until none is left, at most ROUNDS times
-pub fn check(swift: Swift, png: &Path, pairs: &[Pair], edge: Option<f64>, blur: bool) -> Result<Vec<Shown>, String> {
+pub fn check(swift: Swift, png: &Path, pairs: &[Pair], edge: Option<f64>, blur: bool) -> Result<Vec<Shown>, Error> {
     let (mut words, mut at) = read(swift, png, pairs, edge)?;
     for _ in 0..(if blur && at.is_some() { ROUNDS } else { 0 }) {
         let here = at.unwrap_or(0.0);

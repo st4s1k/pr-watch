@@ -1,5 +1,6 @@
 // A PNG's size in CSS px and its dpi: the scale comes from its pHYs chunk (144 dpi is a 2x shot), and a shot gets 144 dpi so
 // Preview shows it at real size. Port of pictures/sidebyside.ts's pngSize and withDpi.
+use crate::Error;
 const PNG: [u8; 8] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 fn be(data: &[u8], at: usize) -> u32 {
@@ -13,9 +14,9 @@ fn round(x: f64) -> u32 {
 
 /// (width, height) in CSS px: the PNG's pixels over its scale, the one given, else 2 at 144 dpi and 1 with no dpi (its pHYs
 /// chunk). `file`: its name in the refusal
-pub fn size(data: &[u8], file: &str, scale: Option<u32>) -> Result<(u32, u32), String> {
+pub fn size(data: &[u8], file: &str, scale: Option<u32>) -> Result<(u32, u32), Error> {
     if data.len() < 24 || data[..8] != PNG {
-        return Err(format!("{file}: not a PNG"));
+        return Err(Error::Unread(format!("{file}: not a PNG")));
     }
     let (width, height) = (be(data, 16), be(data, 20));
     let mut scale = scale.filter(|s| *s != 0);

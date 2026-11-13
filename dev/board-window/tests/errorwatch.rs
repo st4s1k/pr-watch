@@ -12,6 +12,7 @@ use prw_dev::errors::cameback::{holds, opened, opening};
 use prw_dev::errors::store::Entry;
 use prw_dev::errors::watch::{ack, errorwatch, look, take, untake, Told, WatchWorld, USAGE};
 use prw_dev::errors::world::Real;
+use prw_dev::Error;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::fs;
@@ -132,10 +133,10 @@ impl WatchWorld for Made {
     fn read_failed(&mut self, why: Option<&str>) {
         self.unread.push(why.map(String::from));
     }
-    fn read(&mut self, path: &str) -> Result<String, String> {
-        self.files.get(path).cloned().ok_or_else(|| format!("{path}: no such file"))
+    fn read(&mut self, path: &str) -> Result<String, Error> {
+        self.files.get(path).cloned().ok_or_else(|| Error::Failed(format!("{path}: no such file")))
     }
-    fn write(&mut self, path: &str, text: &str) -> Result<(), String> {
+    fn write(&mut self, path: &str, text: &str) -> Result<(), Error> {
         self.files.insert(path.into(), text.into());
         Ok(())
     }
@@ -216,7 +217,7 @@ fn a_batch_given_back_is_new_again_and_records_are_acknowledged_through_pr_watch
     assert_eq!(ack(&mut k, &words(&["p", "q", "r"])), 3); // many ids, one call
     assert_eq!(k.calls.last().unwrap(), &words(&["errors-ack", "p", "q", "r"]));
     k.read = Some((2, String::new())); // no prw
-    assert_eq!(look(&mut k), Err("prw did not run".to_string()));
+    assert_eq!(look(&mut k).map_err(|e| e.to_string()), Err("prw did not run".to_string()));
 }
 
 #[test]

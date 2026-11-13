@@ -7,6 +7,8 @@ use super::runner::runner_errors;
 use super::store::{entries_of, kept, Entry};
 use super::watch::{self, Told, WatchWorld};
 use super::ErrorsWorld;
+use crate::error::IoAt;
+use crate::Error;
 use crate::cmds::livestream::py_json;
 use crate::cmds::{files, healthcheck, queueadd};
 use crate::control::holds::{self, ALL};
@@ -129,12 +131,12 @@ impl WatchWorld for Real {
         self.unread = why.map(String::from);
     }
 
-    fn read(&mut self, path: &str) -> Result<String, String> {
-        fs::read_to_string(path).map_err(|why| format!("{path}: {why}"))
+    fn read(&mut self, path: &str) -> Result<String, Error> {
+        fs::read_to_string(path).at(path)
     }
 
-    fn write(&mut self, path: &str, text: &str) -> Result<(), String> {
-        fs::write(path, text).map_err(|why| format!("{path}: {why}"))
+    fn write(&mut self, path: &str, text: &str) -> Result<(), Error> {
+        fs::write(path, text).at(path)
     }
 
     /// In this process, with no fold question

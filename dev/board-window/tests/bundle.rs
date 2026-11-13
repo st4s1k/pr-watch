@@ -162,7 +162,7 @@ fn another_apps_folder_is_left_alone() {
     let other = apps.join("PR Watch (Devboard).app/Contents");
     fs::create_dir_all(&other).unwrap();
     fs::write(other.join("Info.plist"), "<string>com.someone.else</string>").unwrap();
-    let err = make(&tools, &apps).unwrap_err();
+    let err = make(&tools, &apps).unwrap_err().to_string();
     assert!(err.contains("is not the devboard's") && err.contains(&apps.display().to_string()), "{err}");
     assert!(other.join("Info.plist").exists());
 }

@@ -3,6 +3,7 @@
 // run, and a hole becomes one bug item. No OSV-Scanner: one queue.log line, no failure. The world comes in as a `VendorWorld`;
 // the real one is lookworld.rs. Twin of runner/ts/vendored.ts, which is gone; tests/sonarlook.rs.
 use super::{name_of, Item, JobWorld};
+use crate::Error;
 use crate::cmds::files::pretty;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
@@ -34,7 +35,7 @@ pub enum Osv {
 
 pub trait VendorWorld: JobWorld {
     /// The list, and the files in dashboard/vendor/ (both empty: the release has no such folder); or why they did not read
-    fn vendor_files(&mut self) -> Result<(Vec<Vendored>, Vec<String>), String>;
+    fn vendor_files(&mut self) -> Result<(Vec<Vendored>, Vec<String>), Error>;
     /// OSV-Scanner on a package-lock.json text
     fn osv(&mut self, lock: &str) -> Osv;
 }
@@ -51,8 +52,8 @@ pub fn lock_of(listed: &[Vendored]) -> String {
 }
 
 /// The holes in OSV-Scanner's JSON answer: one per package, version and advisory
-pub fn holes_of(answer: &str) -> Result<Vec<Hole>, String> {
-    let json: Value = serde_json::from_str(answer).map_err(|e| format!("OSV-Scanner's answer is no JSON: {e}"))?;
+pub fn holes_of(answer: &str) -> Result<Vec<Hole>, Error> {
+    let json: Value = serde_json::from_str(answer).map_err(|e| Error::Unread(format!("OSV-Scanner's answer is no JSON: {e}")))?;
     let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
     let text = |value: &Value| value.as_str().unwrap_or("").to_string();
     let mut holes = vec![];
@@ -81,11 +82,11 @@ pub fn hole_item(h: &Hole, tag: &str) -> Item {
 /// One look after a run on release `tag`. A scanner that cannot run is a line, not a stop
 pub fn vendor_look(w: &mut dyn VendorWorld, tag: &str) {
     if let Err(why) = looked(w, tag) {
-        w.say(&format!("osv {tag}: failed, {}", why.lines().next().unwrap_or("")));
+        w.say(&format!("osv {tag}: failed, {}", why.to_string().lines().next().unwrap_or("")));
     }
 }
 
-fn looked(w: &mut dyn VendorWorld, tag: &str) -> Result<(), String> {
+fn looked(w: &mut dyn VendorWorld, tag: &str) -> Result<(), Error> {
     let (listed, files) = w.vendor_files()?;
     if listed.is_empty() && files.is_empty() {
         return Ok(()); // no dashboard/vendor/ in this release
@@ -99,7 +100,7 @@ fn looked(w: &mut dyn VendorWorld, tag: &str) -> Result<(), String> {
             w.say(&format!("osv {tag}: OSV-Scanner is not installed, vendor files not checked"));
             return Ok(());
         }
-        Osv::Failed(why) => return Err(why),
+        Osv::Failed(why) => return Err(Error::Failed(why)),
         Osv::Json(answer) => answer,
     };
     for hole in holes_of(&answer)? {

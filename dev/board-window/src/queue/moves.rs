@@ -4,6 +4,7 @@
 use super::pair::{delete_pair, files_of, move_item, pairs_in, read_item, rel_of, write_item};
 use super::text::{no_dots, slug_of, title_of_text};
 use super::{by, now, vip, Queue};
+use crate::Error;
 use crate::reader::items::{is_version, lanes, Done, Item, Why};
 use crate::reader::lanes::{start_item, text};
 use crate::reader::parts::need_of;
@@ -96,9 +97,9 @@ impl Queue {
 
     /// The path under the queue folder of the pair `name` in `state`, when its JSON is there; else why not: an old .item file waits
     /// for the conversion (sync)
-    pub(super) fn pair_at(&self, state: &str, lane: &str, name: &str) -> Result<String, String> {
+    pub(super) fn pair_at(&self, state: &str, lane: &str, name: &str) -> Result<String, Error> {
         let rel = rel_of(state, lane, name);
-        if self.root.join(&rel).exists() { Ok(rel) } else { Err(format!("{}: not a pair yet (waits for the conversion)", rel.trim_end_matches(".json"))) }
+        if self.root.join(&rel).exists() { Ok(rel) } else { Err(Error::Refused(format!("{}: not a pair yet (waits for the conversion)", rel.trim_end_matches(".json")))) }
     }
 
     /// The first of `states` that has the item's JSON (else the first: pair_at says why not)
@@ -113,7 +114,7 @@ impl Queue {
 
     /// The item moved from state `from` to `to`, `change` applied to its fields, one queue.log line with `why`; the new path. A plan
     /// file of an item that is done or parked goes: it has done its work
-    pub(super) fn mv(&self, lane: &str, name: &str, from: &str, to: &str, change: impl FnOnce(Item) -> Item, why: &str) -> Result<String, String> {
+    pub(super) fn mv(&self, lane: &str, name: &str, from: &str, to: &str, change: impl FnOnce(Item) -> Item, why: &str) -> Result<String, Error> {
         let pair = self.pair_at(from, lane, name)?;
         let mut title = name.to_string();
         let went = move_item(&self.root, &pair, to, |i| {
@@ -128,47 +129,47 @@ impl Queue {
     }
 
     /// The lane's item kept in parked/<lane>/ with `why`
-    pub fn park(&self, lane: &str, name: &str, why: &str) -> Result<String, String> {
+    pub fn park(&self, lane: &str, name: &str, why: &str) -> Result<String, Error> {
         self.mv(lane, name, "queued", "parked", |i| Item { parked: Some(Why { at: now(), why: why.to_string() }), ..i }, why)
     }
 
     /// The parked item back in <lane>/ without its parked, cut and retry fields, its queued time new (the age starts again);
     /// its name
-    pub fn unpark(&self, lane: &str, name: &str, why: &str) -> Result<String, String> {
+    pub fn unpark(&self, lane: &str, name: &str, why: &str) -> Result<String, Error> {
         self.mv(lane, name, "parked", "queued", |i| Item { queued: Some(now()), ..unmarked(i) }, why).map(|_| name.to_string())
     }
 
     /// The item kept queued, pinned to the top and marked "Retry alone: <why>": the tests runner builds it alone next
-    pub fn retry(&self, lane: &str, name: &str, why: &str) -> Result<String, String> {
+    pub fn retry(&self, lane: &str, name: &str, why: &str) -> Result<String, Error> {
         self.mv(lane, name, "queued", "queued", |i| Item { pinned: Some(true), retry: Some(why.to_string()), ..i }, &format!("retry alone: {why}"))
     }
 
     /// The item kept queued and pinned to the top of its lane (the groom pins the head of a lane that cannot build)
-    pub fn pin(&self, lane: &str, name: &str, why: &str) -> Result<String, String> {
+    pub fn pin(&self, lane: &str, name: &str, why: &str) -> Result<String, Error> {
         self.mv(lane, name, "queued", "queued", |i| Item { pinned: Some(true), ..i }, &format!("pinned first: {why}"))
     }
 
     /// The item (queued or parked) kept in later/<lane>/ with "Valuable: <why>", its parked and cut fields off
-    pub fn later(&self, lane: &str, name: &str, why: &str) -> Result<String, String> {
+    pub fn later(&self, lane: &str, name: &str, why: &str) -> Result<String, Error> {
         let from = self.where_is(lane, name, &["queued", "parked"]);
         self.mv(lane, name, from, "later", |i| Item { valuable: Some(why.to_string()), ..unmarked(i) }, why)
     }
 
     /// The later item back in <lane>/ with a new queued time (its Valuable line stays: a cut sends it back to later/)
-    pub fn queue_it(&self, lane: &str, name: &str) -> Result<String, String> {
+    pub fn queue_it(&self, lane: &str, name: &str) -> Result<String, Error> {
         self.mv(lane, name, "later", "queued", |i| Item { queued: Some(now()), ..i }, "queued again")
     }
 
     /// The item moved to the lane `to`, every field kept: queued time, needs, confirmed, pins. Its words stay where they are
     /// (items/ holds no lane)
-    pub fn move_lane(&self, lane: &str, name: &str, to: &str, state: &str) -> Result<String, String> {
+    pub fn move_lane(&self, lane: &str, name: &str, to: &str, state: &str) -> Result<String, Error> {
         let pair = self.pair_at(state, lane, name)?;
         if !lanes().any(|(l, _)| l == to) || to == lane {
-            return Err(format!("{pair}: no other lane '{to}'"));
+            return Err(Error::Refused(format!("{pair}: no other lane '{to}'")));
         }
         let at = rel_of(state, to, name);
         if self.root.join(&at).exists() {
-            return Err(format!("{at}: already there"));
+            return Err(Error::Refused(format!("{at}: already there")));
         }
         let title = self.title_in(lane, name, state);
         let went = move_item(&self.root, &pair, state, |i| Item { lane: to.to_string(), ..i })?;
@@ -178,16 +179,16 @@ impl Queue {
 
     /// The pair at `rel` (in `from`) deleted when git has all its files as they are: the log line names the commit to restore them
     /// from. Else why not: kept (a file git never saw, or changed since, would not come back whole)
-    fn delete_saved(&self, lane: &str, rel: &str, from: &str, why: &str) -> Result<(), String> {
+    fn delete_saved(&self, lane: &str, rel: &str, from: &str, why: &str) -> Result<(), Error> {
         let item = read_item(&self.root, rel)?;
         let files = files_of(rel, &item);
         if files.iter().any(|p| !self.git(&["cat-file", "-e", &format!("HEAD:{p}")]).ok()) {
-            return Err(format!("{rel}: not in git yet, kept"));
+            return Err(Error::Refused(format!("{rel}: not in git yet, kept")));
         }
         let mut status = vec!["status", "--porcelain", "--"];
         status.extend(files.iter().map(String::as_str));
         if !self.git(&status).stdout.trim().is_empty() {
-            return Err(format!("{rel}: changed since the last commit, kept"));
+            return Err(Error::Refused(format!("{rel}: changed since the last commit, kept")));
         }
         let sha = self.git(&["rev-parse", "--short", "HEAD"]).stdout.trim().to_string();
         delete_pair(&self.root, rel);
@@ -196,7 +197,7 @@ impl Queue {
     }
 
     /// The pair deleted, from the queue, later/ or parked/ (the first it is in), the log line saying `why`
-    pub fn remove(&self, lane: &str, name: &str, why: &str) -> Result<(), String> {
+    pub fn remove(&self, lane: &str, name: &str, why: &str) -> Result<(), Error> {
         let from = self.where_is(lane, name, &["queued", "later", "parked"]);
         let pair = self.pair_at(from, lane, name)?;
         self.delete_saved(lane, &pair, from, why)
@@ -204,7 +205,7 @@ impl Queue {
 
     /// The lane's item cut with `why`: one with a Valuable line goes to later/, any other is deleted (git keeps it), one that
     /// shipped, is done, passes on main, merged or was replaced leaves outright. Where it went: "later", "deleted" or "left"
-    pub fn drop(&self, lane: &str, name: &str, why: &str) -> Result<&'static str, String> {
+    pub fn drop(&self, lane: &str, name: &str, why: &str) -> Result<&'static str, Error> {
         let pair = self.pair_at("queued", lane, name)?;
         let item = read_item(&self.root, &pair)?;
         if is_replaced(why) {
@@ -220,7 +221,7 @@ impl Queue {
 
     /// The item moved to done/<lane>/ with `mark`: its JSON with done {sha} or {version}; refused when that is no sha. A VIP's done
     /// file says so (its mark in state/vip-<lane>.json goes with it)
-    pub fn done(&self, lane: &str, name: &str, mark: &str) -> Result<String, String> {
+    pub fn done(&self, lane: &str, name: &str, mark: &str) -> Result<String, Error> {
         let vip = vip::marks(self, lane).iter().any(|m| m["item"] == name);
         let done = if is_version(mark) { Done { sha: None, version: Some(mark.to_string()) } } else { Done { sha: Some(mark.to_string()), version: None } };
         let went = self.mv(lane, name, "queued", "done", |i| Item { done: Some(done), vip: if vip { Some(true) } else { i.vip }, ..i }, &format!("done {mark}"))?;

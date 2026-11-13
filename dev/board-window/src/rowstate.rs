@@ -5,6 +5,7 @@ use crate::read::holds;
 use crate::reader::holds::{At, By};
 use crate::reader::runner::{Runner, State};
 use crate::theme::Tone;
+use crate::Error;
 use serde_json::Value;
 
 /// The runners' own pauses, by lane: the main runner's is queue
@@ -33,10 +34,10 @@ pub fn restart(runner: &Runner) -> Option<&'static str> {
 
 /// A runner's state word, its tone, and whether a session of its own runs. `lane` is the runner's lane key in the read
 /// (queue, bugs, testfix, tools, refactor); `runner` is what the reader made of it: one it could not read says why, in red
-pub fn state(r: &Value, lane: &str, runner: &Result<Runner, String>) -> (String, Tone, bool) {
+pub fn state(r: &Value, lane: &str, runner: &Result<Runner, Error>) -> (String, Tone, bool) {
     let runner = match runner {
         Ok(runner) => runner,
-        Err(why) => return (why.clone(), Tone::Bad, false),
+        Err(why) => return (why.to_string(), Tone::Bad, false),
     };
     if !runner.running {
         return ("Not running".into(), Tone::Warn, false);

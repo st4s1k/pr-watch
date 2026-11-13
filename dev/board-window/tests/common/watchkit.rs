@@ -4,6 +4,7 @@
 // lists. It was runner/ts/tests/watchkit.mjs, controlkit.mjs and flowkit.mjs. Used by watchlook.rs, flowlook.rs and watchdaily.rs.
 #![allow(dead_code)] // each test file uses some of these
 
+use prw_dev::Error;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use prw_dev::control::holds::{Holds, Stop};
@@ -338,13 +339,13 @@ impl WatchWorld for Made {
     fn manual_checks(&mut self) -> bool {
         self.manual
     }
-    fn tables(&mut self) -> Result<Value, String> {
+    fn tables(&mut self) -> Result<Value, Error> {
         assert!(!self.tables_fail, "boom");
-        self.tables.clone()
+        self.tables.clone().map_err(Error::Failed)
     }
-    fn moves(&mut self, since: &str) -> Result<Value, String> {
+    fn moves(&mut self, since: &str) -> Result<Value, Error> {
         self.sinces.push(since.into());
-        self.moves.clone()
+        self.moves.clone().map_err(Error::Failed)
     }
     fn tell(&mut self, text: &str) -> Option<String> {
         self.told.push(text.into());

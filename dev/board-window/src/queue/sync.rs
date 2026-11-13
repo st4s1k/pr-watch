@@ -4,6 +4,7 @@
 use super::pair::{read_item, to_json, FOLDERS};
 use super::Queue;
 use crate::reader::items::{check, lanes, Item};
+use crate::Error;
 use serde_json::Value;
 use std::collections::HashSet;
 use std::fs;
@@ -87,7 +88,7 @@ impl Queue {
                     let rel = format!("{folder}{lane}/{name}");
                     match read_item(&self.root, &rel) {
                         Ok(item) => items.push((rel, item)),
-                        Err(fault) => refused.push(fault),
+                        Err(fault) => refused.push(fault.to_string()),
                     }
                 }
             }
@@ -106,7 +107,7 @@ impl Queue {
             for (lane, _) in lanes() {
                 for name in jsons_in(&self.root.join(format!("{folder}{lane}"))) {
                     let rel = format!("{folder}{lane}/{name}");
-                    if !read_item(&self.root, &rel).is_err_and(|f| f.contains(" but its folder is ")) {
+                    if !read_item(&self.root, &rel).is_err_and(|f| matches!(f, Error::WrongLane { .. })) {
                         continue;
                     }
                     let Some(mut json) = fs::read_to_string(self.root.join(&rel)).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) else { continue };

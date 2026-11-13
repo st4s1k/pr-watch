@@ -17,7 +17,7 @@ use crate::links::{named, page};
 use crate::tables::{col, table, Cell, Col, Row, Table};
 use crate::theme::{Tone, CONTROL_HIGH, TEXT, TEXT2};
 use crate::whatsnew::head;
-use crate::Board;
+use crate::{Board, Error};
 use eframe::egui::{vec2, Align, Label, Layout, RichText, Sense, TextStyle, Ui};
 
 /// One note: the key it is marked seen by, its words and its tone. The key is the event, so a later event with the same words
@@ -198,7 +198,7 @@ fn titles(ui: &mut Ui, key: &str, lines: &[String]) {
 }
 
 /// The head's facts: the counts; no errors yet said as such; what could not be read in red, never a calm 0
-fn facts(found: &Result<Errors, String>) -> Vec<crate::parts::Fact> {
+fn facts(found: &Result<Errors, Error>) -> Vec<crate::parts::Fact> {
     let Ok(e) = found else { return vec![fact("not read", "", Tone::Bad)] };
     if e.none_yet && e.bad.is_empty() {
         return vec![fact("", "No errors yet", Tone::Plain)];
@@ -237,7 +237,7 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
         |ui, b| {
             let e = match &found {
                 Ok(e) => e,
-                Err(why) => return unread_lines(ui, &[why.clone()]),
+                Err(why) => return unread_lines(ui, &[why.to_string()]),
             };
             let rows: Vec<Row> = e
                 .rows

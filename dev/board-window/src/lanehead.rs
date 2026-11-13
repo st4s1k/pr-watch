@@ -1,5 +1,6 @@
 // A lane's header row: its icon and name (the maintainer, 2026-10-30: "hard to distinguish which queue is which quickly
 // visually"), its state as a pill, its counts as facts. The same row is drawn again, pinned (pin.rs).
+use crate::after::by_needs;
 use crate::cards::Head;
 use crate::icons::Icon;
 use crate::parts::{fact, Fact};
@@ -101,7 +102,7 @@ fn item(l: &Lane) -> Option<&Flight> {
 /// Why a lane that builds nothing is idle: its next item waits for a need, or only Later holds items; none when nothing says.
 /// `short`: the wait in the header's short words (a read saved before them has the full ones)
 fn idle(l: &Lane, short: bool) -> Option<String> {
-    match l.queue.rows.iter().find(|x| !x.building) {
+    match by_needs(l.queue.rows.iter().filter(|x| !x.building).collect()).first() { // the table's row 1
         Some(x) if !x.waits.is_empty() => Some(format!("Idle · {}", if short && !x.waits_short.is_empty() { &x.waits_short } else { &x.waits })),
         Some(_) => None,
         None if l.later.rows.is_empty() => None,

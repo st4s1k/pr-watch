@@ -1,12 +1,12 @@
 {
-  "cmds": 54,
+  "cmds": 38,
   "control": 4,
   "errors": 6,
   "loops": 2,
   "pictures": 8,
   "queue": 31,
   "reader": 67,
-  "ship": 7,
+  "ship": 6,
   "src": 20,
   "testsjob": 12,
   "watchdog": 5

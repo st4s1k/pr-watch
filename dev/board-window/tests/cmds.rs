@@ -261,14 +261,15 @@ fn a_failed_restart_build_starts_nothing_and_says_its_error() {
     let why = cmds::restart::restart_with(
         &t,
         None,
-        || Err("warning: x\nerror: could not compile `prw-dev`\n\nnote: more\n".into()),
+        || Err(prw_dev::Error::Failed("warning: x\nerror: could not compile `prw-dev`\n\nnote: more\n".into())),
         |_, _| {
             started.set(true);
             Ok(())
         },
     )
     .unwrap_err();
-    assert_eq!(why, "error: could not compile `prw-dev`");
+    assert!(matches!(why, prw_dev::Error::Failed(_)), "{why:?}");
+    assert_eq!(why.to_string(), "error: could not compile `prw-dev`");
     assert!(!started.get());
 }
 
@@ -538,4 +539,18 @@ fn set_setting_side_by_side_and_source_keep_their_exit_codes() {
     let cloudy = why(&t, &["source", "bugs", "cloudy"]);
     assert!(matches!(cloudy, Error::Usage(_)), "{cloudy:?}");
     assert_eq!(cloudy.exit_code(), 2);
+}
+
+#[test]
+fn groom_check_and_queuedir_keep_their_exit_codes() {
+    use prw_dev::Error;
+    let t = tools("exitcodes-queue");
+    let wrong = why(&t, &["groom-check", "nope"]);
+    assert!(matches!(wrong, Error::Usage(_)), "{wrong:?}");
+    assert_eq!(wrong.exit_code(), 2);
+    assert!(wrong.to_string().starts_with("usage: groom-check"));
+    let refused = why(&t, &["queuedir", "no-such-verb"]);
+    assert!(matches!(refused, Error::Refused(_)), "{refused:?}");
+    assert_eq!(refused.exit_code(), 1);
+    assert!(refused.to_string().starts_with("queuedir: the queue as a folder"));
 }

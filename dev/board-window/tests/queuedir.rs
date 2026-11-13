@@ -19,7 +19,7 @@ use queueworld::*;
 
 fn call(q: &Queue, args: &[&str]) -> Result<String, String> {
     let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-    queuedir::run_on(q, &args)
+    queuedir::run_on(q, &args).map_err(|e| e.to_string())
 }
 
 fn add(q: &Queue, id: &str, title: &str) {

@@ -6,6 +6,7 @@ mod claude;
 mod claudedefault;
 mod custom;
 mod docspage;
+mod error;
 mod form;
 mod interval;
 mod jiralogin;
@@ -40,6 +41,7 @@ mod view;
 mod yours;
 
 pub use cards::Cards;
+pub use error::{Error, Handed};
 pub use routes::{router, LIVE_STREAM};
 pub use setup::{FirstCheck, PhoneState, PhoneSwitch, Setup, Status, Uninstall};
 pub use templates::{Source, Templates};

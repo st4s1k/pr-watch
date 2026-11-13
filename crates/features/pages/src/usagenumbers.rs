@@ -11,22 +11,28 @@ use serde_json::{json, Value};
 use crate::look::Pages;
 use crate::settings::blocking;
 use crate::usagechart;
+use crate::Error;
 
 pub fn routes() -> Router<Pages> {
     Router::new().route("/settings/usage/numbers", get(numbers))
 }
 
-fn answer(state_dir: &StateDir) -> Result<Value, String> {
-    let mut conn = store::open(&state_dir.db())?;
-    let passes = prw_sessions::usage::passes(&conn).map_err(|why| why.line)?;
-    prw_usage::answer::answer(&mut conn, state_dir, clock::now(), &passes).map_err(|why| why.line)
+fn answer(state_dir: &StateDir) -> Result<Value, Error> {
+    let mut conn = store::open(&state_dir.db()).map_err(Error::CoreSaid)?;
+    let passes = prw_sessions::usage::passes(&conn)?;
+    Ok(prw_usage::answer::answer(
+        &mut conn,
+        state_dir,
+        clock::now(),
+        &passes,
+    )?)
 }
 
 async fn numbers(State(pages): State<Pages>) -> Response {
     let dir = pages.state_dir.clone();
     let found = blocking(move || answer(&dir))
         .await
-        .unwrap_or_else(|| Err("the read did not finish".into()));
+        .unwrap_or(Err(Error::NotFinished));
     let data = match found {
         Ok(found) => {
             json!({"loaded": true, "read": found["read"], "lines": found["lines"], "failed": found["failed"],
@@ -35,7 +41,7 @@ async fn numbers(State(pages): State<Pages>) -> Response {
                 "error": ""})
         }
         Err(why) => {
-            json!({"loaded": true, "read": false, "lines": [], "failed": null, "head": "", "waits": "", "kinds": [], "spend": "", "chart": null, "error": why})
+            json!({"loaded": true, "read": false, "lines": [], "failed": null, "head": "", "waits": "", "kinds": [], "spend": "", "chart": null, "error": why.to_string()})
         }
     };
     pages.html("tool_usage_numbers.html", json!({"data": data}))

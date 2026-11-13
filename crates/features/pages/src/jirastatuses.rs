@@ -7,6 +7,7 @@ use axum::Router;
 use prw_core::{clock, store};
 use serde_json::{json, Value};
 
+use crate::error::Error;
 use crate::look::Pages;
 use crate::settings::blocking;
 
@@ -33,18 +34,20 @@ fn refused(why: &str, kept: bool) -> String {
 async fn part(pages: &Pages, fresh: bool) -> Response {
     let (dir, moves) = (pages.state_dir.clone(), pages.setup.tickets.jira_moves);
     let read = blocking(move || {
-        let mut conn = store::open(&dir.db())?;
-        Ok::<Value, String>(moves(&dir, &mut conn, fresh))
+        let mut conn = store::open(&dir.db()).map_err(Error::CoreSaid)?;
+        Ok::<Value, Error>(moves(&dir, &mut conn, fresh))
     })
     .await
-    .unwrap_or_else(|| Err("the read did not finish".into()));
+    .unwrap_or(Err(Error::NotFinished));
     let data = match read {
         Ok(found) => {
             let at = found["at"].as_str().map(clock_of).unwrap_or_default();
             let error = refused(found["failed"].as_str().unwrap_or(""), !at.is_empty());
             json!({"loaded": true, "names": found["names"], "projects": found["projects"], "at": at, "error": error})
         }
-        Err(why) => json!({"loaded": true, "names": [], "projects": [], "at": "", "error": why}),
+        Err(why) => {
+            json!({"loaded": true, "names": [], "projects": [], "at": "", "error": why.to_string()})
+        }
     };
     pages.html("tool_statuses.html", json!({"data": data}))
 }

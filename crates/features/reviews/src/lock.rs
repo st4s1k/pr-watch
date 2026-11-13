@@ -121,10 +121,12 @@ pub fn put_up(
         ..Lock::default()
     };
     let body = running(conn, key, &lock, now, state_dir)?;
-    lock.id = Github::find()?
+    lock.id = Github::find()
+        .map_err(|e| e.to_string())?
         .pr(repo, pr.number())
         .review("REQUEST_CHANGES", head, &body, &[])
-        .landed()?;
+        .landed()
+        .map_err(|e| e.to_string())?;
     claim::put_lock(conn, key, &lock).map_err(line)?;
     Ok(lock)
 }
@@ -147,10 +149,12 @@ pub fn refresh(
     let key = &pr.to_string();
     if !dismissed_by_hand(repo, pr, lock) {
         let body = running(conn, key, lock, now, state_dir)?;
-        Github::find()?
+        Github::find()
+            .map_err(|e| e.to_string())?
             .pr(repo, pr.number())
             .edit_review(&lock.id, &body)
-            .landed()?;
+            .landed()
+            .map_err(|e| e.to_string())?;
     }
     lock.at = now;
     claim::put_lock(conn, key, lock).map_err(line)
@@ -177,9 +181,15 @@ pub fn take_off(
         return claim::drop_lock(conn, key).map_err(line);
     }
     let body = finished(conn, key, lock, now, (state_dir, early))?;
-    let github = Github::find()?;
+    let github = Github::find().map_err(|e| e.to_string())?;
     let on_github = github.pr(repo, pr.number());
-    on_github.edit_review(&lock.id, &body).landed()?;
-    on_github.dismiss(&lock.id, OFF).landed()?;
+    on_github
+        .edit_review(&lock.id, &body)
+        .landed()
+        .map_err(|e| e.to_string())?;
+    on_github
+        .dismiss(&lock.id, OFF)
+        .landed()
+        .map_err(|e| e.to_string())?;
     claim::drop_lock(conn, key).map_err(line)
 }

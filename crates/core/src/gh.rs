@@ -6,6 +6,8 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
 
+use crate::Error;
+
 pub use crate::process::{Failed, Reply};
 
 /// Where gh lives when it is not on PATH.
@@ -21,7 +23,7 @@ pub struct Gh {
 }
 
 impl Gh {
-    pub fn find() -> Result<Gh, String> {
+    pub fn find() -> Result<Gh, Error> {
         let program = which::which("gh")
             .ok()
             .or_else(|| {
@@ -30,7 +32,7 @@ impl Gh {
                     .map(PathBuf::from)
                     .find(|place| place.is_file())
             })
-            .ok_or("gh is not installed: PR Watch reads GitHub through it")?;
+            .ok_or(Error::NoGh)?;
         Ok(Gh { program })
     }
 

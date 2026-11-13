@@ -42,7 +42,7 @@
     "files_without_type": 12,
     "impls_outside_type_file": 4,
     "inline_tests": 0,
-    "string_errors": 91,
+    "string_errors": 58,
     "tuple_args": 6
   },
   "errors": {

@@ -7,7 +7,7 @@ use super::{short, ShipWorld, World};
 use serde::{Deserialize, Serialize};
 
 /// The item(s) in flight, the commit and its subject (a rebase keeps the subject), and whether it is on main
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Flight {
     pub titles: Vec<String>,
     pub sha: String,
@@ -15,6 +15,18 @@ pub struct Flight {
     pub subject: String,
     #[serde(default)]
     pub pushed: bool,
+    /// The item's text as its first ship began: a ship shipped again judges an edit by it
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub text: String,
+    /// Its commit passed the checks and waits only for the push: a ship shipped again skips them (the push replays over main and checks that)
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub checked: bool,
+    /// The items that followed the first on this commit, each with its text when it joined: an edit of one is seen too
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub later: Vec<(String, String)>,
+    /// A held, checked record a VIP ship began over: it waits behind, and is the record again when the VIP's item is marked
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub behind: Option<Box<Flight>>,
 }
 
 /// The folder's record, when it is for `sha`: the same commit, or one with its subject (a rebase or a fix keeps it)
@@ -35,8 +47,9 @@ pub fn mark_shipped(w: &mut dyn World, folder: &str, titles: &[String], sha: &st
         }
     }
     let Some(record) = record_of(w, folder, sha) else { return }; // another item's record stays as it is
-    let kept = Flight { titles: left, sha: sha.to_string(), pushed: true, ..record };
-    w.set_flight(folder, if kept.titles.is_empty() { None } else { Some(&kept) });
+    let kept = Flight { titles: left, sha: sha.to_string(), pushed: true, behind: None, ..record.clone() };
+    let next = if !kept.titles.is_empty() { Some(kept) } else { record.behind.map(|held| *held) }; // a held record behind it is the record now
+    w.set_flight(folder, next.as_ref());
 }
 
 /// What an earlier ship left: items on main still queued
@@ -55,11 +68,68 @@ pub fn title_for(w: &mut dyn World, folder: &str, sha: &str, given: &str) -> Str
     record.and_then(|record| record.titles.into_iter().next()).unwrap_or_default()
 }
 
-/// A ship begins: its item is in flight
-pub fn note_ship(w: &mut dyn World, folder: &str, sha: &str, title: &str) {
+/// A ship begins: its item is in flight. The record of this very commit, not pushed (a held ship shipped again), is kept with
+/// its titles, and its text is the text seen. Else a new record with `seen`. The text a ship judges an edit by
+pub fn note_ship(w: &mut dyn World, folder: &str, sha: &str, title: &str, seen: Option<String>) -> Option<String> {
+    if let Some(record) = w.flight(folder).filter(|record| record.sha == sha && !record.pushed) {
+        w.set_flight(folder, Some(&record));
+        return Some(record.text).filter(|text| !text.is_empty()).or(seen);
+    }
     let subject = w.subject(sha);
+    let behind = w.flight(folder).and_then(|old| if old.pushed { old.behind } else { Some(Box::new(old)).filter(|old| old.checked) }); // a held commit is not lost to this ship
     let named = if title.is_empty() { subject.clone() } else { title.to_string() };
-    w.set_flight(folder, Some(&Flight { titles: vec![named], sha: sha.to_string(), subject, pushed: false }));
+    let text = seen.clone().unwrap_or_default();
+    w.set_flight(folder, Some(&Flight { titles: vec![named], sha: sha.to_string(), subject, pushed: false, text, behind, ..Flight::default() }));
+    seen
+}
+
+/// A ship held for Bugs: the record is for `sha` (the commit the ship checked), still not pushed
+pub fn note_held(w: &mut dyn World, folder: &str, sha: &str) {
+    if let Some(record) = record_of(w, folder, sha) {
+        w.set_flight(folder, Some(&Flight { sha: sha.to_string(), pushed: false, checked: true, ..record }));
+    }
+}
+
+/// The record of a checked commit that waits for its push, shipped again: none when it is pushed, or when its commit or its
+/// item is gone (said, and the record dropped)
+pub fn resumable(w: &mut dyn World, folder: &str) -> Option<Flight> {
+    let record = w.flight(folder).filter(|record| !record.pushed && record.checked)?; // a ship that stopped is not shipped again
+    let why = if w.subject(&record.sha).is_empty() {
+        "its commit is gone"
+    } else if !record.titles.first().is_some_and(|title| w.queued_as(folder, title)) {
+        "its item left the queue"
+    } else {
+        return Some(record);
+    };
+    w.say(&format!("  {} dropped from the shipping record: {why}", short(&record.sha)));
+    w.set_flight(folder, None);
+    None
+}
+
+/// A ship is in flight and a held record waits behind it
+pub fn held_behind(w: &mut dyn World, folder: &str) -> bool {
+    w.flight(folder).is_some_and(|record| !record.pushed && record.behind.is_some())
+}
+
+/// A commit kept on top of the held record's commit: the record is for it, with both items. The new commit is not checked yet
+pub fn follow(w: &mut dyn ShipWorld, folder: &str, sha: &str, title: &str) {
+    let Some(record) = w.flight(folder).filter(|record| !record.pushed && w.is_ancestor(&record.sha, sha)) else { return };
+    let (subject, text) = (w.subject(sha), w.item_text(title).unwrap_or_default());
+    let (mut titles, mut later) = (record.titles.clone(), record.later.clone());
+    titles.push(title.to_string());
+    later.push((title.to_string(), text));
+    w.set_flight(folder, Some(&Flight { titles, later, sha: sha.to_string(), subject, checked: false, ..record }));
+}
+
+/// The record of `sha`, not pushed, says its checks passed: a ship shipped again skips them
+pub fn is_checked(w: &mut dyn World, folder: &str, sha: &str) -> bool {
+    w.flight(folder).is_some_and(|record| record.sha == sha && !record.pushed && record.checked)
+}
+
+/// A later item on the record changed since it joined: said, and the ship pushes nothing
+pub fn later_changed(w: &mut dyn ShipWorld, folder: &str, sha: &str) -> bool {
+    let later = w.flight(folder).filter(|record| !record.pushed).map(|record| record.later).unwrap_or_default();
+    later.iter().any(|(title, text)| !text.is_empty() && item_changed(w, sha, title, Some(text)))
 }
 
 /// `sha` landed on main (before the release, which takes minutes): its item is on main

@@ -194,12 +194,12 @@ fn a_park_that_finds_no_item_stops() {
 #[test]
 fn a_restart_with_no_title_takes_the_recorded_one_and_an_earlier_push_is_marked_first() {
     let mut w = kit();
-    w.flights = vec![("app".into(), Flight { titles: vec!["Recorded item.".into()], sha: "older00".into(), subject: w.subject.clone(), pushed: false })];
+    w.flights = vec![("app".into(), Flight { titles: vec!["Recorded item.".into()], sha: "older00".into(), subject: w.subject.clone(), pushed: false, text: String::new(), ..Default::default() })];
     assert_eq!(ship(&mut w, &lane(""), SHA, ""), Shipped::Shipped); // a rebased sha: the same subject
     assert_eq!(w.steps_of("done"), ["done app Recorded item. abc1234def"]);
 
     let mut left = kit();
-    left.flights = vec![("app".into(), Flight { titles: vec!["Left item.".into()], sha: "older00".into(), subject: "Another subject".into(), pushed: true })];
+    left.flights = vec![("app".into(), Flight { titles: vec!["Left item.".into()], sha: "older00".into(), subject: "Another subject".into(), pushed: true, text: String::new(), ..Default::default() })];
     assert_eq!(ship(&mut left, &lane(""), SHA, TITLE), Shipped::Shipped);
     assert_eq!(left.steps[0], "done app Left item. older00", "on main since an earlier ship: marked before anything else");
     assert_eq!(left.steps_of("done").len(), 2);
@@ -231,7 +231,18 @@ fn an_item_changed_since_the_build_began_is_held() {
     w.texts = vec![Some("The words at the start.".into()), Some("New words.".into())];
     assert_eq!(ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
     assert_eq!(w.said.last().unwrap(), "  abc1234 not pushed: its item changed since the build began");
-    assert_eq!(w.steps, ["flight app First item."], "nothing pushed, the record stays");
+    assert_eq!(w.steps, ["flight app First item.", "flight app none"], "nothing pushed, the record goes: it is built again");
+}
+
+#[test]
+fn a_resumed_ship_keeps_its_record_and_judges_an_edit_by_the_recorded_text() {
+    let mut w = kit();
+    let record = Flight { titles: vec![TITLE.into()], sha: SHA.into(), subject: w.subject.clone(), pushed: false, text: "Old.".into(), ..Default::default() };
+    w.flights = vec![("app".into(), record)];
+    w.texts = vec![Some("New.".into())]; // the item now
+    assert_eq!(ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
+    assert!(w.flights.is_empty(), "{:?}", w.flights);
+    assert!(w.steps_of("push").is_empty());
 }
 
 #[test]
@@ -268,6 +279,7 @@ fn bugs_queued_hold_the_feature_runners_push() {
     assert_eq!(ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
     assert_eq!(w.said.last().unwrap(), "  abc1234 not pushed: 8 bugs queued");
     assert!(w.steps_of("push").is_empty() && w.steps_of("hold").is_empty());
+    assert!(w.flights.iter().all(|(_, record)| !record.pushed) && w.flights.len() == 1, "{:?}", w.flights); // it waits for its push
     for other in ["bugs", "testfix", "tools", "refactor"] {
         let mut w = kit();
         w.bugs = 8;
@@ -554,4 +566,24 @@ fn each_failed_test_is_named_with_the_line_after_its_panic() {
     assert_eq!(nextest_failures(&log), named); // each once, in the order they came; an error found is never lost again
     assert!(nextest_failures("     Summary [ 1s] 9 tests run: 9 passed\n        PASS [ 1s] ( 1/9) a b\n").is_empty());
     assert_eq!(alone_of("prw-core::t"), "cargo nextest run -E 'package(=prw-core) & (test(=t))'");
+}
+
+#[test]
+fn an_edit_of_a_later_item_on_a_resumed_record_holds_it_and_a_checked_record_skips_the_checks() {
+    let mut w = kit();
+    let record = Flight {
+        titles: vec![TITLE.into(), "Second item.".into()],
+        sha: SHA.into(),
+        subject: w.subject.clone(),
+        text: "T.".into(),
+        checked: true,
+        later: vec![("Second item.".into(), "Old.".into())],
+        ..Default::default()
+    };
+    w.flights = vec![("app".into(), record)];
+    w.texts = vec![Some("T.".into()), Some("T.".into()), Some("New.".into())]; // the first unchanged, the second edited
+    assert_eq!(ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
+    assert!(w.flights.is_empty(), "{:?}", w.flights);
+    assert!(w.steps_of("push").is_empty());
+    assert!(w.steps_of("syntax").is_empty() && w.steps_of("cargo").is_empty(), "{:?}", w.steps); // checked before: not again
 }

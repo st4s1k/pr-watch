@@ -21,7 +21,7 @@ use crate::reader::Kept;
 use crate::session::End;
 use crate::ship::cargo::run_alone;
 use crate::ship::world::{as_runner, Real as Ship};
-use crate::ship::{park, ShipWorld, World as _, MAIN};
+use crate::ship::{mark, park, ShipWorld, World as _, MAIN};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -183,6 +183,27 @@ impl BuildWorld for Real {
         let title = if title.is_empty() { self.ship.subject(sha) } else { title.to_string() }; // the first one has no title given: its subject
         let ship = shipbeside::start(&self.ship, &self.how, sha, &title, past);
         self.builder.ship(title, ship);
+    }
+
+    fn resumable(&mut self) -> Option<(String, String)> {
+        let folder = self.folder();
+        let record = mark::resumable(&mut self.ship, &folder)?;
+        Some((record.sha, record.titles.into_iter().next()?))
+    }
+
+    fn held_behind(&mut self) -> bool {
+        let folder = self.folder();
+        mark::held_behind(&mut self.ship, &folder)
+    }
+
+    fn follow(&mut self, sha: &str, from: &str, title: &str) -> String {
+        let folder = self.folder();
+        let Some(record) = self.ship.flight(&folder).filter(|record| !record.pushed) else { return sha.to_string() };
+        let kept = if self.ship.is_ancestor(&record.sha, sha) { sha.to_string() } else { self.replay(sha, &record.sha, from) };
+        if !kept.is_empty() {
+            mark::follow(&mut self.ship, &folder, &kept, title);
+        }
+        kept
     }
 
     fn shipped(&mut self) -> String {

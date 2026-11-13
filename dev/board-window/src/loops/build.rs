@@ -49,6 +49,14 @@ pub trait BuildWorld: PassWorld {
     /// The ship of a built commit starts, beside the next build. `title`: its item's as the build started ("": by its
     /// subject); `past`: a VIP item, not held for Bugs
     fn ship(&mut self, sha: &str, title: &str, past: bool);
+    /// A built commit that waits for its push (its record in state/shipping-<folder>.json, not pushed): its sha and first
+    /// title; none when there is none, or its commit or item is gone
+    fn resumable(&mut self) -> Option<(String, String)>;
+    /// A ship runs and a held commit waits behind it in the record (a VIP ship began over it)
+    fn held_behind(&mut self) -> bool;
+    /// A commit kept on top of that held one (built on `from`, the held one before its fix: replayed onto it when it is not on it):
+    /// the record is for it, with both items. Its sha as kept; "" when it does not replay (the item is built again)
+    fn follow(&mut self, sha: &str, from: &str, title: &str) -> String;
     /// That ship waited for: shipped, parked, held, retried, unpushed or else
     fn shipped(&mut self) -> String;
     /// The lane's shipped mark: the sha this runner put on main last

@@ -13,6 +13,7 @@ use super::plan::{already_built, cannot_check, plan_and_build};
 use super::prompts::idle_words;
 use super::tools::Pick;
 use crate::session::End;
+use crate::ship::short;
 
 /// A look at the Bugs queue each pass: the count, said once when it turns from none to some ("waits: 8 bugs queued"), and once
 /// when it goes back to none; the board is told the count each look
@@ -73,6 +74,17 @@ impl Run<'_> {
             }
         }
         self.w.fetch();
+        if self.shipping && vip.is_none() && self.w.held_behind() && !self.finish(false) {
+            return Err(STOPPING); // a VIP ship runs over a held commit: it is waited for, then the held one ships
+        }
+        if !self.shipping && vip.is_none() {
+            if let Some((sha, title)) = self.w.resumable().filter(|(_, title)| self.w.claim(title)) {
+                self.w.say(&format!("shipping {} again, checked and waiting for its push", short(&sha))); // a held commit is never built again
+                self.w.ship(&sha, &title, false);
+                (self.shipping, self.base) = (true, sha);
+                self.start.clear();
+            }
+        }
         if !self.base.is_empty() && self.start.is_empty() && self.w.on_main(&self.base.clone()) {
             self.base.clear(); // its item shipped: main's list is the one to read
         }

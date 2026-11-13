@@ -16,8 +16,8 @@
 // names it. --failed: the check failed on WHAT ("tests", "type check") and a fix session is on it; the record keeps the
 // failure's time (failed.at) for the board, and only the call that names it (the next check call, or another stage, drops it).
 // Writes state/tools-flight.json (--to another file) whole: a temp file beside it, then a rename. Each stage keeps when it
-// began (at), so the board says how long each took. Build starts afresh at each slice of an item built in parts and again
-// when its build session begins: the times and the pauses of the slice before go, so Build never ends before it began.
+// began (at), so the board says how long each took. Build starts afresh at each part of an item built in parts and again
+// when its build session begins: the times and the pauses of the part before go, so Build never ends before it began.
 use super::files;
 use crate::error::Error;
 use crate::reader::{items, Kept};
@@ -97,10 +97,10 @@ pub fn moved(mut old: Map<String, Value>, args: &[String], find: &dyn Fn(&str) -
     }
     let mut at = old.get("at").and_then(Value::as_object).cloned().unwrap_or_default();
     let came = text(old.get("stage")) != stage;
-    // Build starts afresh when a slice begins (a move to build, or the item named again) and when its build session does
+    // Build starts afresh when a part begins (a move to build, or the item named again) and when its build session does
     let afresh = stage == "build" && (came || !item.is_empty() || arg(args, "--note", "").starts_with(SESSION));
     if afresh {
-        at.clear(); // the check, merge, live and done times left are the slice before's
+        at.clear(); // the check, merge, live and done times left are the part before's
         old.remove("held"); // and so is the time a pause held it
     }
     if came || afresh {

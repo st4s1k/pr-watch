@@ -635,13 +635,13 @@ fn queue_done_or_part() {
     assert!(stay.has("take main"));
 
     let mut closes = kit(); // one part left and no part text: this build was the last part, the item is done
-    closes.text = "**X** *(S · bug)* Built in 3 parts.\nPart 1 built 2026-11-03: a.\nPart 2, second slice built: b.\n".into();
+    closes.text = "**X** *(S · bug)* Built in 3 parts.\nPart 1 built 2026-11-03: a.\nPart 2 built: b.\n".into();
     land(&mut closes, ITEM, BRANCH);
     assert!(closes.has(&format!("queue done {ITEM} wthead0")));
     assert!(!closes.said.iter().any(|line| line.contains("stays queued")));
 
     let mut last = kit(); // every part built: closed
-    last.text = "**X** *(S · bug)* Built in 2 parts.\nPart 1 built: a.\nPart 2, last slice built: b.\n".into();
+    last.text = "**X** *(S · bug)* Built in 2 parts.\nPart 1 built: a.\nPart 2 built: b.\n".into();
     land(&mut last, ITEM, BRANCH);
     assert!(last.has(&format!("queue done {ITEM} wthead0")));
 

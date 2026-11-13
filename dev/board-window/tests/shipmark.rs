@@ -69,12 +69,14 @@ fn a_mark_that_fails_is_said_and_kept_in_the_record() {
 
 #[test]
 fn parts_left_are_counted_from_the_items_words() {
-    assert!(more_parts("Built in 3 parts: a, b, c.\nPart 1 built 2026-11-07.\nPart 2, first slice built.\n"));
-    assert!(!more_parts("Built in 2 parts.\nPart 1 built.\nPart 2, second slice built.\n"));
+    assert!(more_parts("Built in 3 parts: a, b, c.\nPart 1 built 2026-11-07.\nPart 2 built.\n"));
+    assert!(!more_parts("Built in 2 parts.\nPart 1 built.\nPart 2 built.\n"));
     assert!(!more_parts("Part 1 built.\n")); // no "Built in" line: the mark stays to the last part
     assert!(more_parts("Built in 2 parts.\nParts are built one by one.\n")); // no part named: none built
     assert!(!not_last_part("Built in 3 parts.\nPart 1 built.\nPart 2 built.\n")); // one left: a build with no part text was the last
     assert!(not_last_part("Built in 3 parts.\nPart 1 built.\n"));
+    assert!(more_parts("Built in three parts.\nPart 1 built.\nPart 2 built.\n")); // a total in words counts too
+    assert!(not_last_part("Built in five parts.\nPart 1 built.\n"));
     assert!(!not_last_part("Words only.\n"));
     assert!(!more_parts("Tests: an item \"Built in 3 parts\" with two lines is done.\n")); // a quoted one is talk about parts, not the item's own line
     assert!(not_last_part("He asked for \"Built in 9 parts\". Built in 3 parts.\nPart 1 built.\n")); // the item's own line still counts
@@ -166,4 +168,19 @@ fn a_vip_ship_over_a_held_record_keeps_it_behind_and_it_is_the_record_again_when
     mark_pushed_in(&mut w, "app", &FOLDERS, "vip00bbb");
     let now = &w.flights[0].1;
     assert_eq!((now.sha.as_str(), now.titles.as_slice(), now.pushed), (BUILT, ["Held item.".to_string()].as_slice(), false));
+}
+
+#[test]
+fn an_item_with_its_parts_in_words_stays_until_its_last_part() {
+    let queueworld::World { tmp: _tmp, origin: _origin, clone: _clone, q } = queueworld::ready("mark-words");
+    queueworld::put(&q, "queued", "tools", "big", "Big item.", json!({}), false);
+    fs::write(q.root.join("items/big.md"), "Built in three parts.\nPart 1 built.\n").unwrap();
+    assert!(q.save("added"));
+    let mut w = Real::on(q, Lane::of("tools", "", "", ""));
+    assert_eq!(w.queue_done("tools", "Big item", "abcdef0123"), "");
+    assert_eq!(w.said, ["  'Big item' has parts left and its build wrote no part text: it stays queued"]);
+    assert_eq!(queueworld::files(&w.q, "tools"), ["big.json"]);
+    fs::write(w.q.root.join("items/big.md"), "Built in three parts.\nPart 1 built.\nPart 2 built.\n").unwrap();
+    assert_eq!(w.queue_done("tools", "Big item", "abcdef0123"), "");
+    assert!(queueworld::files(&w.q, "tools").is_empty(), "the last part closes its item");
 }

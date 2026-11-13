@@ -21,6 +21,7 @@ Write the plan by the `writing-std` skill (`skills-prw/writing-std/SKILL.md`).
    - Goal: one line. A plan, like an item, is short: what you'll see first, then the smallest build (the maintainer,
      2026-10-22: "is our development too 'right', this is a pet project after all"); an XL item is split into parts,
      each its own item, never planned whole.
+   - A part too big for one build is cut into more parts: the plan tells the build to write the item's "Built in N parts" line and its numbered list again, with the new parts in place.
    - Files: each file and the change in it, by function (new PR Watch code goes in its feature crate under
      crates/features/); and in those files, the small cleanups near the change
      the boy-scout rule asks (DECISIONS.md), at most about one function each.

@@ -22,17 +22,17 @@ use crate::queue::{now, Queue, BRANCH};
 use crate::reader::testsjob::newest_release;
 use crate::session::cmd::start_as;
 use crate::testsjob::{self, bugs::queue_bugs};
+use crate::reader::parts::parts_left;
 use crate::Error;
 use crate::session::world::Flags;
 use crate::session::{End, Opts};
 use jiff::{Timestamp, Zoned};
-use regex::Regex;
 use serde_json::Value;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::{mpsc, LazyLock};
+use std::sync::mpsc;
 use std::time::Duration;
 
 pub(crate) const LOCK: &str = ".ship.lock";
@@ -314,16 +314,6 @@ pub fn drivers(tools: &Path) -> Vec<String> {
         format!("merge.ratchet.driver={run} ratchet-merge %O %A %B"),
     ];
     pairs.into_iter().flat_map(|pair| ["-c".to_string(), pair]).collect()
-}
-
-/// The parts still to build, by the item's text: its "Built in N parts" line, less the lines with "Part K" and "built" (also
-/// "Part 5, fifth slice built"). No "Built in" line: none. One in quote marks is talk about parts, not the item's own line: the
-/// item about this rule quoted one and never left the queue, 2026-11-12
-fn parts_left(text: &str) -> usize {
-    static TOTAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?m)(?:^|[^"“])Built in ([0-9]+) parts"#).expect("a fixed pattern"));
-    static BUILT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^.*\bPart [0-9]+\b.*\bbuilt\b").expect("a fixed pattern"));
-    let total = TOTAL.captures(text).and_then(|found| found[1].parse::<usize>().ok()).unwrap_or(0);
-    total.saturating_sub(BUILT.find_iter(text).count())
 }
 
 /// More parts to build, by the item's text
@@ -622,7 +612,7 @@ mod tests {
         assert_eq!(sessions_in(&table, &pids), [("/t/dev/sessions/1-doctor.txt".to_string(), "doctor".to_string())], "the session's live");
         let life = crate::watchdog::look::life_files(&table, &pids); // the watchdog's ship, in this tools folder
         assert!(life.contains(&"/t/dev/sessions/tests-abc1234.log".to_string()), "{life:?}");
-        let doctor = Regex::new(&crate::control::restart::doctor_pattern(Path::new("/t/dev"))).unwrap(); // the restart's look for a doctor
+        let doctor = regex::Regex::new(&crate::control::restart::doctor_pattern(Path::new("/t/dev"))).unwrap(); // the restart's look for a doctor
         assert!(doctor.is_match(&table[1].command), "{}", table[1].command);
     }
 

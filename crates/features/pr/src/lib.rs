@@ -31,24 +31,4 @@ pub mod seen;
 pub mod unsent;
 pub mod waits;
 
-use prw_core::table::Registry;
-
-pub fn register(registry: &mut Registry) {
-    registry.add(pr::table());
-    registry.add(item::table());
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_tables_are_whole() {
-        let mut registry = Registry::default();
-        register(&mut registry);
-        assert_eq!(registry.names(), ["pr", "item"]);
-        for table in registry.tables() {
-            table.check().unwrap();
-        }
-    }
-}
+pub use pr::register;

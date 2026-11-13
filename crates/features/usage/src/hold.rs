@@ -34,6 +34,14 @@ pub struct Held {
     pub until: i64,
 }
 
+impl Held {
+    /// The one-sentence reason a pass of this kind is held now, as a start refuses: "PR Watch waits for its week
+    /// budget until about Tue 23:30".
+    pub fn refusal(&self, now: i64) -> String {
+        words::waits_told(self, now)
+    }
+}
+
 /// One period of the plan, in % of it: the plan's own use, PR Watch's, what the running passes still cost, one more
 /// pass; its reset (None for an idle window) and start.
 struct Period {

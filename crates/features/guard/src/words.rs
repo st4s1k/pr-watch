@@ -5,8 +5,9 @@ use serde_json::{json, Value};
 use prw_core::paths;
 
 use prw_core::session::Kind;
+use prw_core::wire::{json, usage, Args, Reply};
 
-use crate::kinds::{spec, Allowed};
+use crate::kinds::{self, spec, Allowed};
 use crate::reads;
 
 const ENDING: &str = "Run one plain command per call, no pipe, && or $(…).";
@@ -102,4 +103,14 @@ pub fn table(kind: Kind) -> Value {
         "permissions": permissions(kind),
         "block": block(kind),
     })
+}
+
+/// `prw guard words <kind> [--json]`: the kind's table, and the block of its first prompt.
+pub fn kind_words(args: &Args, kind: &str) -> Reply {
+    let kind = kinds::parse(kind)
+        .ok_or_else(|| usage(format!("{kind} is no kind of session: {}", kinds::names())))?;
+    if args.json() {
+        return Ok(json(table(kind)));
+    }
+    Ok(block(kind))
 }

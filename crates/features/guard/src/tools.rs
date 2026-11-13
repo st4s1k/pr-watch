@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use crate::bash;
 use crate::limits::Limits;
-use crate::Pass;
+use crate::pass::Pass;
 
 const READERS: [&str; 4] = ["Read", "Glob", "Grep", "LS"];
 const WRITERS: [&str; 4] = ["Write", "Edit", "MultiEdit", "NotebookEdit"];

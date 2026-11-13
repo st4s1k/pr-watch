@@ -48,5 +48,5 @@ pub fn held(
     let passes = passes(conn).map_err(|why| why.line)?;
     let held = prw_usage::hold::check(conn, state_dir, kind.word(), now, &passes)
         .map_err(|why| why.line)?;
-    Ok(held.map(|held| prw_usage::refusal(&held, now)))
+    Ok(held.map(|held| held.refusal(now)))
 }

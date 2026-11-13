@@ -11,7 +11,6 @@ use prw_core::{clock, log, notify};
 use prw_errors::Report;
 use serde_json::{json, Value};
 
-use crate::hold;
 use crate::time::{self, Window};
 use crate::{apply, look, notes, quick, saved};
 
@@ -98,7 +97,7 @@ pub fn auto(state_dir: &StateDir) -> Value {
     } else if result["ok"] == true {
         return answer("none", reason);
     } else if result["retry"] == true {
-        hold::wait_auto(state_dir, &release, &reason, time::RETRY);
+        wait_auto(state_dir, &release, &reason, time::RETRY);
         saved::remember(
             state_dir,
             json!({"autoRetry": {"release": release, "at": clock::stamp(clock::now())}}),
@@ -167,4 +166,20 @@ pub fn tick(state_dir: &StateDir) -> bool {
         && !power.checking(now)
         && auto(state_dir)["action"] == "updated"
         && crate::swapped_app()
+}
+
+/// An automatic update of `release` that does not install now and is tried again after `after` seconds: `autoWait`
+/// (the Update button and its dialog say it), and one actions.log line the first time per release and reason.
+pub fn wait_auto(state_dir: &StateDir, release: &str, why: &str, after: i64) {
+    let saved = saved::read(state_dir);
+    let before = &saved["autoWait"];
+    if (before["release"].as_str(), before["why"].as_str()) != (Some(release), Some(why)) {
+        log::action(&format!("auto-update of {release} not now: {why}"));
+    }
+    let now = clock::now();
+    saved::remember(
+        state_dir,
+        json!({"autoResult": null, "autoWait": {"release": release, "why": why, "at": clock::stamp(now),
+            "next": clock::stamp(now + after)}}),
+    );
 }

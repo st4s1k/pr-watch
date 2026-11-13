@@ -4,7 +4,7 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{fail, Failure};
+use super::{archive, fail, folder, search, text, Failure, Reply, USAGE};
 
 /// Where a row's root is: under the home folder, or under the checkout the command runs in.
 enum Base {
@@ -169,4 +169,61 @@ fn checkout_of(dir: &Path) -> Option<PathBuf> {
     real.ancestors()
         .find(|folder| folder.join(".git").exists())
         .map(Path::to_path_buf)
+}
+
+/// The reply for the arguments of `libfile`: they choose a read of a folder, a jar or a file, or a search.
+pub fn read(args: &[String]) -> Reply {
+    let (shown, entry) = match args {
+        [flag] if flag == "--help" || flag == "-h" => return Ok(format!("{USAGE}\n")),
+        [flag, ..] if flag.starts_with("--") && flag != "--help" => {
+            let (_, caches) = here()?;
+            return Err(caches.path_first(flag));
+        }
+        [path] => (path, ""),
+        [path, flag, ..] if flag.starts_with("--") => {
+            let query = search::parse(&args[1..])?;
+            let (home, caches) = here()?;
+            let real = resolve(path, &home)?;
+            return search::run(&caches, &real, path, &query);
+        }
+        [path, entry] => (path, entry.as_str()),
+        _ => return Err(fail(2, USAGE.into())),
+    };
+    let (home, caches) = here()?;
+    let real = resolve(shown, &home)?;
+    caches.check(&real, shown)?;
+    if real.is_dir() {
+        folder::read(&caches, &real, shown, entry)
+    } else if real.extension().is_some_and(|ext| ext == "jar") {
+        archive::read(&real, shown, entry)
+    } else if entry.is_empty() {
+        text(
+            fs::read(&real).map_err(|why| fail(2, format!("{shown} could not be read: {why}")))?,
+            shown,
+        )
+    } else {
+        Err(fail(
+            2,
+            format!("{shown} is not a jar or a folder: it has no entry {entry}"),
+        ))
+    }
+}
+
+fn here() -> Result<(String, Caches), Failure> {
+    let home = env::var("HOME").map_err(|_| fail(2, "HOME is not set".into()))?;
+    let caches = Caches::here(&home);
+    Ok((home, caches))
+}
+
+fn resolve(shown: &str, home: &str) -> Result<PathBuf, Failure> {
+    fs::canonicalize(expand(shown, home)).map_err(|_| fail(2, format!("no such file: {shown}")))
+}
+
+/// `path` with a leading `~/` as the home folder.
+fn expand(path: &str, home: &str) -> PathBuf {
+    match path.strip_prefix("~/") {
+        Some(rest) => Path::new(home).join(rest),
+        None if path == "~" => PathBuf::from(home),
+        None => PathBuf::from(path),
+    }
 }

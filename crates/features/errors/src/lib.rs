@@ -5,18 +5,10 @@ pub mod login;
 mod oldstate;
 mod records;
 mod rules;
-mod samecause;
 pub mod text;
 
-use prw_core::check::Place;
-use prw_core::table::Registry;
-
+pub use oldstate::register;
 pub use records::{
     acknowledge, announce_recovered, caller, forget_old, history, list, recovered, release_from,
     report, session, summary, Occurrence, Record, Report,
 };
-
-/// The old state folders are looked for after each check.
-pub fn register(registry: &mut Registry) {
-    registry.add_step(Place::After, oldstate::look);
-}

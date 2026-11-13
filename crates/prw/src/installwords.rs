@@ -57,7 +57,7 @@ pub fn install(state_dir: &StateDir, args: &Args) -> Reply {
         host: args.flag("--host").unwrap_or(""),
         repos: &repos,
     };
-    let mut lines = prw_install::run(state_dir, &ask).map_err(refused)?;
+    let mut lines = ask.run(state_dir).map_err(refused)?;
     lines.push(if ask.dry {
         "Dry run: nothing was changed.".into()
     } else {
@@ -69,7 +69,9 @@ pub fn install(state_dir: &StateDir, args: &Args) -> Reply {
 /// `prw install --switch [--dry-run]`: prw takes over from the old app, once (what it does is in prw-switch).
 pub fn switch(app: &App, args: &Args) -> Reply {
     let dry = args.has("--dry-run");
-    let mut lines = prw_switch::run(app.state_dir(), app.registry(), dry).map_err(refused)?;
+    let mut lines = prw_switch::Switch::new(app.state_dir(), app.registry())
+        .run(dry)
+        .map_err(refused)?;
     lines.push(if dry {
         "Dry run: nothing was changed.".into()
     } else {

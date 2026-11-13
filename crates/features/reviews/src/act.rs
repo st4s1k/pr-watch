@@ -4,10 +4,12 @@
 use prw_core::check::Round;
 use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
+use prw_core::session::env;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
+use prw_errors::Report;
 use prw_pr::engine::Ctx;
 use prw_pr::pictures::open_keys;
 use prw_pr::request::PullRequest;
@@ -18,8 +20,8 @@ use crate::pass::ReviewPass;
 use crate::queue::{self, Entry};
 use crate::rules::{self, Rules};
 use crate::{
-    claim, closes, holds, hung, lacking, level, netcut, plan, refschange, short, shortlook, start,
-    textpass, ticketprint, view,
+    claim, closes, holds, hung, level, netcut, plan, refschange, short, shortlook, start, textpass,
+    ticketprint, view,
 };
 
 /// The note of why a PR gets no pass by itself (its size).
@@ -29,7 +31,7 @@ pub const NOT_STARTED: &str = "notstarted";
 pub(crate) fn run(round: &mut Round) {
     let (state_dir, offline) = (round.state_dir, round.offline());
     let ctx = &mut Ctx::of(round);
-    lacking::run(state_dir);
+    lacking(state_dir);
     crate::session::sweep(ctx, state_dir);
     let done = closes::run(ctx, state_dir)
         .and_then(|()| settle(ctx, state_dir))
@@ -236,4 +238,27 @@ fn queue_if_needed(
         pass.news_put(ctx, &news)?;
     }
     queue::put(ctx.conn, key, &Entry::seen(&picture, ctx.now))
+}
+
+const LACKING_SOURCE: &str = "background reviews";
+
+/// While Automatic review and background sessions are on, a Claude Code that is not installed is in Errors at each
+/// check (a pass cannot start without it); the record closes once it is there or the sessions are off.
+fn lacking(state_dir: &StateDir) {
+    let rules = rules::read(state_dir);
+    if rules.on && rules.background && env::claude().is_err() {
+        let mut error = Report::new(
+            LACKING_SOURCE,
+            "warning",
+            "Background reviews cannot start: Claude Code is not installed",
+        );
+        error.fix_hint = Some(
+            "Install it: ⚙ Settings → Re-run setup → Check, Fix next to Claude Code. Or turn Automatic review off."
+                .into(),
+        );
+        error.recovers = true;
+        prw_errors::report(state_dir, &error);
+    } else {
+        prw_errors::recovered(state_dir, LACKING_SOURCE);
+    }
 }

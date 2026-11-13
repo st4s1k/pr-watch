@@ -1,8 +1,10 @@
 //! A pass in the `pass` table: its moves through the door, the session that runs it, the head it ended on.
+use prw_core::check::Place;
 use prw_core::door::{self, Machine, Moved};
 use prw_core::pass::{Pass, PassEvent};
+use prw_core::state::table_of;
 use prw_core::store::Connection;
-use prw_core::table::Who;
+use prw_core::table::{Registry, TableDef, Who};
 use prw_core::wire::{usage, Failure};
 use prw_core::{clock, keep};
 use prw_pr::done;
@@ -314,3 +316,17 @@ impl ReviewPass<'_> {
         Ok(())
     }
 }
+
+pub fn register(registry: &mut Registry) {
+    registry.add(table());
+    registry.add_step(Place::Cards, crate::oldguard::sweep);
+    registry.add_step(Place::Reviews, crate::act::run);
+}
+
+fn table() -> TableDef {
+    table_of::<Pass>()
+}
+
+#[cfg(test)]
+#[path = "tests/pass.rs"]
+mod tests;

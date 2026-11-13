@@ -6,8 +6,9 @@ use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::path::Path;
 
-use prw_core::check::Round;
+use prw_core::check::{Place, Round};
 use prw_core::git::Git;
+use prw_core::table::Registry;
 use prw_core::{checkouts, keep, log};
 use prw_pr::engine::{Ctx, PUSH_NOTE_DUE};
 use prw_pr::pictures::open_keys;
@@ -117,4 +118,9 @@ fn worktrees(ctx: &Ctx, state_dir: &StateDir) {
             }
         }
     }
+}
+
+/// Auto-push acts at each check, in its turn among the switches.
+pub fn register(registry: &mut Registry) {
+    registry.add_step(Place::Push, run);
 }

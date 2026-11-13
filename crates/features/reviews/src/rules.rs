@@ -124,3 +124,8 @@ pub fn reviews_in(queue: &str) -> &'static str {
         "PR reviews"
     }
 }
+
+/// Your own PRs of the repo get a private review by themselves.
+pub fn private_review_on(state_dir: &StateDir, repo: &str) -> bool {
+    private_on(state_dir, &read(state_dir), repo)
+}

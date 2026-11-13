@@ -10,12 +10,4 @@ pub mod checks;
 pub mod merge;
 pub mod waits;
 
-use prw_core::check::Place;
-use prw_core::table::Registry;
-
-/// Each base's red checks are noted before the cards are written, and the way to the merge is walked in its turn among
-/// the switches.
-pub fn register(registry: &mut Registry) {
-    registry.add_step(Place::Base, checks::main);
-    registry.add_step(Place::Merge, act::run);
-}
+pub use act::register;

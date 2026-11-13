@@ -6,7 +6,7 @@ use crate::flow::PICKS;
 use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
-use prw_core::table::{Expect, Owner, StateDef, TableDef, Who};
+use prw_core::table::{Expect, Owner, Registry, StateDef, TableDef, Who};
 
 states!(Pr {
     Draft,
@@ -386,12 +386,11 @@ pub fn table() -> TableDef {
     table.true_while(&rest, OPEN_FACTS)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_state_has_links_with_a_sender_and_every_event_has_a_link() {
-        assert_eq!(prw_core::state::sound::<Pr>(), Ok(()));
-    }
+pub fn register(registry: &mut Registry) {
+    registry.add(table());
+    registry.add(crate::item::table());
 }
+
+#[cfg(test)]
+#[path = "tests/pr.rs"]
+mod tests;

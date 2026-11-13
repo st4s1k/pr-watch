@@ -229,3 +229,8 @@ pub fn install(
     }
     Ok(old)
 }
+
+/// True when this copy is the desktop app: after an update `prw serve` ends and starts again from the new app.
+pub fn swapped_app() -> bool {
+    Here::find().is_ok_and(|here| here.app.is_some())
+}

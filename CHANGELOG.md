@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Layout, part 5: every `lib.rs` is its module list, and small helper files join their type
+
+- **Changed** Nothing changes for you, only the code's layout. The 20 `lib.rs` files that held code now keep only
+  their `mod` and `pub use` lines. The code moved to the file of the type it serves, such as `session.rs` in
+  sessions and `install.rs` in install. Files that hold no type fall from 330 to 321.
+
 ### Layout, part 4: a card's kept notes become small types, and each page's methods leave `Pages`
 
 - **Changed** Nothing changes for you, only the code's layout. `Card` now holds `Items`, `ReviewNotes`, `PushNotes` and

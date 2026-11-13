@@ -18,9 +18,3 @@ pub use words::TURN_ON;
 mod zigzag;
 
 pub use share::Pass;
-
-/// The one-sentence reason a pass of `kind` is held now, as a start refuses: "PR Watch waits for its week budget until
-/// about Tue 23:30". None: nothing holds it.
-pub fn refusal(held: &hold::Held, now: i64) -> String {
-    words::waits_told(held, now)
-}

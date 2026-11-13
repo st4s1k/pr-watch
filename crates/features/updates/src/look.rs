@@ -390,6 +390,18 @@ pub fn look_now(state_dir: &StateDir) -> Value {
     json!({"ok": ok, "message": message, "install": install, "notNow": later, "update": status(state_dir)})
 }
 
+/// Where this copy's docs are read: `https://<host>/<owner>/<repo>/blob/main/docs`, from the app's own `UPSTREAM` or the
+/// checkout's remote; empty when this copy is on no GitHub, so a page links to no docs rather than to a dead address.
+pub fn docs_base() -> String {
+    let git = Git::find().ok();
+    Here::find()
+        .ok()
+        .and_then(|here| here.upstream(git.as_ref()))
+        .map_or_else(String::new, |(host, repo)| {
+            format!("https://{host}/{repo}/blob/main/docs")
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

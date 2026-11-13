@@ -16,13 +16,6 @@ pub mod push;
 pub mod reply;
 mod reread;
 pub mod stopped;
-mod told;
 pub mod waiting;
 
-use prw_core::check::Place;
-use prw_core::table::Registry;
-
-/// Auto-push acts at each check, in its turn among the switches.
-pub fn register(registry: &mut Registry) {
-    registry.add_step(Place::Push, act::run);
-}
+pub use act::register;

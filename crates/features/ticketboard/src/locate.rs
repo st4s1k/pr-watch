@@ -4,9 +4,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use prw_core::action::{Parsed, Ticketboard};
+use prw_core::statedir::StateDir;
+use prw_core::wire::{usage, Reply};
 use serde_json::{json, Value};
 
 use crate::facts::Facts;
+use crate::real::Real;
 use crate::tickets::{Tickets, Xml};
 use crate::words::{basename, key_of, keys_in};
 use crate::work::Work;
@@ -333,6 +337,23 @@ impl Probe {
             said["branch"] = json!(branch);
         }
         said
+    }
+}
+
+/// `prw ticketboard probe <folder>`: one JSON line, what the board's session start asks of a folder.
+fn probe(state_dir: &StateDir, folder: &str) -> Reply {
+    let tickets = prw_jira::tickets_dir(state_dir)?;
+    let real = Real::open().map_err(usage)?;
+    Ok(format!(
+        "{}\n",
+        Probe::of(&real, Path::new(folder), &tickets).to_json()
+    ))
+}
+
+/// Do one word of the reader. The call is parsed in prw-core (`Ticketboard`).
+pub fn run(state_dir: &StateDir, said: Parsed<Ticketboard>) -> Reply {
+    match said? {
+        Ticketboard::Probe(folder) => probe(state_dir, folder),
     }
 }
 

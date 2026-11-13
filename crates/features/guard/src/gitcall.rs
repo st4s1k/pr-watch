@@ -5,8 +5,9 @@ use prw_core::action::Word;
 use prw_core::home;
 use prw_core::lent::Lent;
 
+use crate::keptoff;
 use crate::limits::Limits;
-use crate::{keptoff, Pass};
+use crate::pass::Pass;
 
 const READS: [&str; 12] = [
     "diff",

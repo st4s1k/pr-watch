@@ -14,9 +14,10 @@ use prw_pr::done;
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{self, PrItem};
+use prw_sessions::tell;
 
 use crate::lease::{self, Sent};
-use crate::{local, note, post, told};
+use crate::{local, note, post};
 
 /// The note that keeps the head a push replaced (key: the PR): a PR built on it is moved `--onto` the new head from it.
 pub const REBASED_FROM: &str = "rebased-from";
@@ -126,7 +127,7 @@ pub fn run(
                 keep::note_put(ctx.conn, LOST, key, &staged.head)?;
             }
             if let Some(head) = &pushed {
-                told::pushed(ctx, state_dir, key, (head, &ids));
+                tell_pushed(ctx, state_dir, key, (head, &ids));
             }
             outcome
         }
@@ -203,4 +204,36 @@ fn end(ctx: &mut Ctx, repo: &Repo, key: &str, job: &str, outcome: &Outcome) -> R
         Outcome::Refused(_) => {}
     }
     Ok(())
+}
+
+// The word to the session that holds the PR once its fixes are pushed: what PR Watch did, and what is left for the
+// session. PR Watch never resolves a thread: the session settles them itself.
+/// The rule of the pr-fix skill for the threads after a push.
+const SETTLE: &str = "resolve the threads that are fixed with `prw resolve`, and keep open, with a reply saying why, the ones you disagree with or that wait on something";
+
+/// The text: the push, the items it fixed, and the threads to settle.
+fn pushed_text(key: &PrKey, head: &str, ids: &[String]) -> String {
+    let (repo, number) = (key.repo(), key.number());
+    let fixes = if ids.is_empty() {
+        String::new()
+    } else {
+        format!(", which fixes {}", ids.join(", "))
+    };
+    format!(
+        "PR Watch pushed {}{fixes}, and posted your replies. Now {SETTLE}. `prw threads {repo} {number}` lists them with their ids.",
+        head.get(..7).unwrap_or(head)
+    )
+}
+
+/// Tell the session that holds the PR, if one does, that its fixes are pushed. A word that did not arrive is only logged.
+fn tell_pushed(ctx: &Ctx, state_dir: &StateDir, key: &str, (head, ids): (&str, &[String])) {
+    let (Some(session), Ok(named)) = (tell::holder(ctx.conn, key), key.parse::<PrKey>()) else {
+        return;
+    };
+    if let Err(why) = tell::send(state_dir, &session, &pushed_text(&named, head, ids)) {
+        log::action(&format!(
+            "{key}: the session {} was not told of the push: {why}",
+            session.id
+        ));
+    }
 }

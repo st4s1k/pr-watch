@@ -3,11 +3,12 @@
 //! session does.
 
 use prw_core::chat::{Chat, ENDED, NEW_TICKET};
-use prw_core::check::Round;
+use prw_core::check::{Place, Round};
 use prw_core::session::client::Client;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::table::Registry;
 use prw_sessions::end;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
@@ -264,4 +265,9 @@ pub fn stop(
         );
     }
     Ok(())
+}
+
+/// The chats are swept after each check.
+pub fn register(registry: &mut Registry) {
+    registry.add_step(Place::After, sweep);
 }

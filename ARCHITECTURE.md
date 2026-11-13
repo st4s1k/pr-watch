@@ -28,7 +28,7 @@ dev/             the development tools (the queue runner, the devboard, specs); 
 ## Rules the code follows
 
 - **Three layers**: `core` touches the outside world; a feature reaches it only through core; `prw` only wires. The crate
-  graph is 7 deep, held by `owners.rs` (it never grows).
+  graph is 7 deep, held by `code.rs` block `owners` (it never grows).
 - **One owner per fact**: state lives in `pr-watch.db`, written in one transaction each; a worker or a page never
   keeps its own copy.
 - **State machines are tables**: a new state is a row, an enum case the compiler makes every `match` handle.
@@ -60,8 +60,8 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 | action | `Action`, with its words in `Word`; the page's `Button`, with its words in `ButtonWord` | core | a finding's mark and the busy question's answer stay text in their `Button` | none queued |
 | root | `App` | prw | none: the read of `App::check` is `prw_pr::read` and main's CI is `prw_pr::mainred` | app-root |
 
-Two tests hold the counts and only let them fall: `code_shape.rs` (loose functions, collection aliases, tuple arguments, per
-crate) and `owners.rs` (crate edges and depth, `.as_str()` matches, `_ =>` arms on our own enums). Clippy bans `Gh::find`,
+Two tests hold the counts and only let them fall: `code.rs` block `code_shape` (loose functions, collection aliases, tuple arguments, per
+crate) and `code.rs` block `owners` (crate edges and depth, `.as_str()` matches, `_ =>` arms on our own enums). Clippy bans `Gh::find`,
 `Command::new` and the clock reads outside `core` (`crates/clippy.toml`).
 
 How to run the tests and cut a release: [Development](docs/development/README.md).

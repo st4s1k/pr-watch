@@ -1,89 +1,37 @@
-//! The one test program of `prw`: every old test file is a module here, so cargo links and macOS checks one program,
-//! not seventy. A new test file goes here as a `mod` line (see `one_program.rs`).
+//! The one test program of `prw`: cargo links and macOS checks one program, not seventy. Each family of tests is one
+//! file here. A new test goes in its family's file as a `mod <name> { }` block, a page test in `chrome.rs` (see
+//! `code.rs` block `one_program`).
 #![allow(clippy::disallowed_methods)] // tests run git, cargo and the fakes
 
 mod common;
 
-mod act_rules_write;
-mod act_switch;
 mod cards;
 mod chat;
 mod check_loop;
 mod chrome;
 mod code;
-mod controls;
-mod controls_own;
-mod errors_health;
-mod errors_release;
-mod first_run;
+mod errors;
 mod fix;
 mod github;
-mod ground_and_door;
 mod guard;
-mod guard_gh_api;
-mod guard_own_output;
-mod health_flow;
-mod health_red_rows;
-mod health_stream;
+mod health;
 mod install;
 mod jira;
-mod jobs;
-mod leftovers_guard;
-mod lookpage;
 mod merge;
 mod newticket;
-mod page_rules;
 mod pages;
-mod phone_switch;
 mod pr;
 mod push;
-mod rawlooks;
 mod reads;
 mod rebase;
-mod refs_docs_folder;
-mod release_cut;
 mod replies;
 mod reviews;
 mod serve;
-mod serve_once;
-mod session_docker_images;
-mod session_events;
-mod session_now;
-mod session_page;
-mod session_screen;
-mod session_skills;
-mod session_surface;
-mod session_ticket_folder;
-mod session_tool_words;
-mod session_watch;
 mod sessions;
-mod sessions_end_and_flow;
 mod settings;
-mod settings_claude;
-mod settings_jira_ux;
-mod settings_keep;
-mod settings_look;
-mod settings_page;
-mod settings_rows;
-mod settings_screens;
-mod settings_stylesheet;
-mod settings_tools;
-mod settings_undo_key;
-mod settings_usage_ux;
 mod skills;
-mod status_header;
-mod status_reviews;
-mod status_runs;
-mod status_sessions;
-mod status_threads;
 mod switch;
-mod switch_app;
-mod switch_old_files;
 mod tickets;
-mod update_branch;
 mod updates;
 mod usage;
-mod usage_chart;
-mod usage_plans;
-mod word_checks_first;
-mod writing_tells;
+mod writing;

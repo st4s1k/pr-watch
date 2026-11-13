@@ -2367,7 +2367,7 @@ mod leftovers_pull {
     //! The old `pullnote` (dev/specs/rust-parity.md): after PR Watch pushed a PR's fixes, a Claude of yours on the PR's
     //! branch whose checkout lacks that push hears once, at its prompt, to pull. `prw` runs as a program.
     use crate::common::World;
-    use crate::session_page::{clone_of, git, hook, picture, CONFIG, T0};
+    use crate::sessions::session_page::{clone_of, git, hook, picture, CONFIG, T0};
     use serde_json::json;
 
     const SHA: &str = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";

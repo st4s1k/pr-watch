@@ -2,7 +2,7 @@
 
 Read this page before any mockup, ux-check or build of the page. It gathers the look rules of `DECISIONS.md`.
 A double-quoted text here is the title of a DECISIONS entry. The entry stays the source. Read it in full before
-you decide by it. `crates/prw/tests/testsuite/page_rules.rs` holds each rule that code can check.
+you decide by it. `crates/prw/tests/testsuite/pages.rs` (block `page_rules`) holds each rule that code can check.
 
 ## The index
 

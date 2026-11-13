@@ -1,6 +1,7 @@
 //! When an error is announced: the first time in each stretch, "still failing" every `errors.still_failing_minutes`
 //! while it goes on, "works again" once it stayed fixed. Rules only: records.rs keeps them and sends the notice.
 use prw_core::clock;
+use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 
 use crate::text;
@@ -34,7 +35,7 @@ pub fn fixing(facts: &Facts, now: i64) -> bool {
 
 /// How often "still failing" is said, in minutes (0: never).
 pub fn still_failing_minutes(state_dir: &StateDir) -> i64 {
-    state_dir.settings().setting("errors")["still_failing_minutes"]
+    Settings::of(state_dir).setting("errors")["still_failing_minutes"]
         .as_i64()
         .map_or(STILL_FAILING_MINUTES, |minutes| minutes.max(0))
 }

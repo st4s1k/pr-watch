@@ -3,6 +3,7 @@
 //! again. Any other question is answered by the reply. The answer is a message, not a move: it carries the step's
 //! version and nothing else.
 
+use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
@@ -33,8 +34,7 @@ fn picked(state_dir: &StateDir, reply: &str, target: &str) -> Option<String> {
     if YES.contains(&reply.as_str()) {
         return Some(target.to_string());
     }
-    state_dir
-        .settings()
+    Settings::of(state_dir)
         .watched()
         .into_iter()
         .map(|repo| repo.name)

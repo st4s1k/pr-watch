@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Layout, part 3: reading and saving a setting moves onto `Settings`
+- **Changed** Nothing changes for you, only the code's layout. `StateDir::settings` and `StateDir::put_setting` are now
+  `Settings::of` and `Settings::put`, in the file of the type they serve. Files with an `impl StateDir` outside its file
+  go from 5 to 4 in core.
+
 ### Layout, part 2: the methods of the state folder move to the types they serve
 
 - **Changed** Nothing changes for you. The methods that sat on `StateDir` in `prw-core` move to small types, one per

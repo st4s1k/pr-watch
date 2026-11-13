@@ -3,6 +3,7 @@
 //! failure (a login, a repo) is the check's own to report.
 
 use prw_core::claudenet::ClaudeNet;
+use prw_core::config::Settings;
 use prw_core::github::Github;
 use prw_core::statedir::StateDir;
 
@@ -40,7 +41,7 @@ pub fn waiting_for(state_dir: &StateDir) -> Option<Place> {
 
 /// True when a host of the watched repos does not answer.
 fn github_gone(state_dir: &StateDir) -> bool {
-    let repos = state_dir.settings().watched();
+    let repos = Settings::of(state_dir).watched();
     let Ok(github) = Github::find() else {
         return false;
     };

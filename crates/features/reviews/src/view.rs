@@ -3,6 +3,7 @@
 //! the owner of the passes (here) and read by the cards, one note per PR; the passes that run, by queue, are one note of
 //! their own, which `background` turns into the status's part.
 
+use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::wire::Failure;
@@ -158,7 +159,7 @@ pub fn write(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         cards.push((key.clone(), json!({"queued": with_short(ctx, key, note)})));
     }
     let mut running: Vec<String> = Vec::new();
-    let session_minutes = state_dir.settings().session_minutes();
+    let session_minutes = Settings::of(state_dir).session_minutes();
     for (state, paused) in [("running", false), ("paused", true)] {
         for key in ReviewPass::keys_in(ctx, state)? {
             let since_secs = door::read(ctx.conn, pass::PASS, &key)?.map_or(0, |kept| kept.since);

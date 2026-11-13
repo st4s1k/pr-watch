@@ -2,6 +2,7 @@
 //! sprint open (its tickets in a fold per Jira status under it, in the board's order), "Started, outside this sprint", a fold per future sprint,
 //! "Backlog", a fold per past sprint, "Done, no sprint". A story goes as one unit with its subtasks under it, placed
 //! by the story's row. A row that is someone else's is grey and says whose it is.
+use prw_core::config::Settings;
 use std::collections::{HashMap, HashSet};
 
 use chrono::DateTime;
@@ -464,8 +465,7 @@ fn rank(line: &Value) -> usize {
 }
 
 fn site_of(state_dir: &StateDir) -> String {
-    state_dir
-        .settings()
+    Settings::of(state_dir)
         .setting("jira_site")
         .as_str()
         .unwrap_or("")
@@ -510,7 +510,7 @@ pub fn answer(state_dir: &StateDir, conn: &Connection) -> Value {
     if data["site"].as_str() != Some(site.as_str()) {
         data = json!({});
     }
-    let flow = state_dir.settings().setting("tickets");
+    let flow = Settings::of(state_dir).setting("tickets");
     let flow = json!({"plan": flow["auto_plan"] == true, "build": flow["auto_build"] == true, "full": flow["auto_full"] == true});
     let base = json!({"flow": flow, "startFull": flow["full"], "versions": {}, "questions": []});
     if !signed {

@@ -1,5 +1,6 @@
 //! The PRs of each ticket, from the pictures the check kept: yours that name the ticket, in repo and number order; and
 //! a teammate's open one that names it.
+use prw_core::config::Settings;
 use std::collections::HashMap;
 
 use prw_core::github::Github;
@@ -38,7 +39,7 @@ impl Pr {
     /// True when the PR changed a file that is not documentation; gh failing says no.
     pub fn changes_code(&self, state_dir: &StateDir) -> bool {
         let (Some(watched), Ok(github), Ok(number)) = (
-            state_dir.settings().repo(&self.repo),
+            Settings::of(state_dir).repo(&self.repo),
             Github::find(),
             self.number.parse::<u64>(),
         ) else {

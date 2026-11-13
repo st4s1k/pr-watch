@@ -4,6 +4,7 @@
 //! A branch names a key when the key stands in it on its own, in any case: "API-12-void" and "feature/api-12" do;
 //! "API-120" and "XSBK-12" do not.
 
+use prw_core::config::Settings;
 use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
@@ -31,7 +32,7 @@ pub fn names(branch: &str, key: &str) -> bool {
 pub fn naming(state_dir: &StateDir, key: &str) -> Result<Vec<String>, String> {
     let github = Github::find()?;
     let mut found = Vec::new();
-    for repo in state_dir.settings().watched() {
+    for repo in Settings::of(state_dir).watched() {
         found.extend(
             github
                 .branches_named(&repo, key)
@@ -107,7 +108,7 @@ pub fn look(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec<St
     let before = kept(conn);
     let mut lines = Vec::new();
     let mut found: serde_json::Map<String, Value> = serde_json::Map::new();
-    for repo in state_dir.settings().watched() {
+    for repo in Settings::of(state_dir).watched() {
         let listed = Github::find().and_then(|github| github.branches(&repo));
         let source = format!("tickets:branches:{}", repo.name);
         let named = match listed {

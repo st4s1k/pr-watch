@@ -1,6 +1,7 @@
 //! Settings on the page: `/api/config` (as saved, and a save), Undo and its rollback, `/api/rules/check`, the team
 //! presets, the reference repos and "Add them for me". The page's buttons of Settings that go through `/api/action` are
 //! `button` and `switch`. What each does is in prw-settings; a save from the phone may not change a risky key.
+use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
 
 use axum::extract::State;
@@ -109,7 +110,7 @@ type Change = fn(&StateDir, &Path, &Value) -> Value;
 
 const CHANGES: [(&str, Change); 3] = [
     ("/api/presets/save", |dir, built, request| {
-        presets::save(dir, built, &dir.settings().github_host(), request)
+        presets::save(dir, built, &Settings::of(dir).github_host(), request)
     }),
     ("/api/presets/delete", |dir, built, request| {
         presets::delete(dir, built, request)

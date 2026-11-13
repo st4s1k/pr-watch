@@ -1,6 +1,7 @@
 //! Starting a session for a job: claim its place, then claude in a host, set up the same way for every kind. A kind
 //! gives only its `Options`; the environment, the Docker config, the folder trust, the guard, the attribution off and
 //! the id of Claude's session are the same for all.
+use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -205,7 +206,7 @@ fn run(
             file.display().to_string(),
         ]);
     }
-    let tickets = state_dir.settings().setting("tickets_dir");
+    let tickets = Settings::of(state_dir).setting("tickets_dir");
     if let Some(dir) = tickets_folder(tickets.as_str().unwrap_or(""), options.words) {
         command.extend(["--add-dir".into(), dir.display().to_string()]);
     }
@@ -298,8 +299,7 @@ fn environment(state_dir: &StateDir, prw: &Path, job: &Job, id: &str) -> Vec<(St
                 .into_owned(),
         ),
     ];
-    let host = state_dir
-        .settings()
+    let host = Settings::of(state_dir)
         .watched()
         .into_iter()
         .find(|repo| repo.name == job.repo)
@@ -361,7 +361,7 @@ fn settings_json(
         "read": read_folders(state_dir, options.words, on_ticket),
         "jira_keys": [job.ticket],
         "keys_file": if on_ticket { state_dir.session_keys(id) } else { PathBuf::new() },
-        "tickets_dir": state_dir.settings().setting("tickets_dir").as_str().unwrap_or(""),
+        "tickets_dir": Settings::of(state_dir).setting("tickets_dir").as_str().unwrap_or(""),
         "prw": prw,
     });
     let guard = format!(

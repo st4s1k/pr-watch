@@ -2,6 +2,7 @@
 //! config, Edit, Duplicate, Delete (a built-in one is only hidden here), Restore built-ins; each change is saved at
 //! once, never a change for Save. Use is `tools.rs`'. The list and the checks are prw-settings'; an editor opens at
 //! the top of the box, a wrong field says why under it, and a change made in another tab is told before it is lost.
+use prw_core::config::Settings;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -174,8 +175,7 @@ impl Pages {
     }
 
     fn preset_host(&self) -> String {
-        self.state_dir
-            .settings()
+        Settings::of(&self.state_dir)
             .setting("github_host")
             .as_str()
             .filter(|host| !host.is_empty())
@@ -194,7 +194,7 @@ impl Pages {
 
     /// Your config as a preset: the repos you watch with their switches, your hours, check interval and Jira team.
     fn config_presets(&self) -> Value {
-        let settings = self.state_dir.settings();
+        let settings = Settings::of(&self.state_dir);
         let host = self.preset_host();
         let hours = settings.setting("working_hours");
         let on = hours["on"] == json!(true);

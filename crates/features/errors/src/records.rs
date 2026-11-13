@@ -1,6 +1,7 @@
 //! The records of pr-watch.db's `errors` table: one per distinct error (its key), counted, announced by the rules, and
 //! every occurrence a row of `error_history` (the Logs sheet's Errors tab). Nothing here raises: a failure to report
 //! must not stop what failed.
+use prw_core::config::Settings;
 use std::sync::OnceLock;
 
 use prw_core::power::Power;
@@ -311,7 +312,7 @@ fn save(tx: &rusqlite::Transaction, record: &Record) -> rusqlite::Result<()> {
 /// One notification for a record's announcement. Outside the working hours, or with the Notifications switch off, only
 /// a critical one is sent.
 fn announce(state_dir: &StateDir, record: &Record) {
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     let working = settings.notifications_on() && settings.working_at(clock::now());
     if !working && record.severity != "critical" {
         return;

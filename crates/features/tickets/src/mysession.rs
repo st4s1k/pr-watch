@@ -4,6 +4,7 @@
 //! and permissions, no guard. You drive it; PR Watch only opens it and keeps off the ticket with a claim (made before
 //! it opens, and let go again when it does not open). While that session runs the row's menu has Open terminal.
 
+use prw_core::config::Settings;
 use prw_core::log;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
@@ -79,7 +80,7 @@ pub fn start(
         return Err(why);
     }
     let kept_repo = Work::of(conn, story.unwrap_or(key)).map(|one| one.repo);
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     let named = kept_repo
         .filter(|repo| settings.repo(repo).is_some())
         .unwrap_or_else(|| Work::pick_repo(state_dir, conn, row));

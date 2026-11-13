@@ -4,6 +4,7 @@
 //! checks.
 mod acts;
 
+use prw_core::config::Settings;
 use std::sync::Arc;
 
 use prw_core::action::Action;
@@ -79,14 +80,13 @@ impl App {
             conn,
             &self.registry,
             &self.state_dir,
-            &self.state_dir.settings(),
+            &Settings::of(&self.state_dir),
         )
     }
 
     /// The repo the app watches that `name` names.
     pub fn watched(&self, name: &str) -> Result<Repo, Failure> {
-        self.state_dir
-            .settings()
+        Settings::of(&self.state_dir)
             .repo_called(name)
             .ok_or_else(|| refused(format!("{name} is not a repo prw watches")))
     }
@@ -250,7 +250,7 @@ impl Check for App {
     /// One check, now, on the app's own database.
     fn check(&self, progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
         let mut conn = self.open()?;
-        let settings = self.state_dir.settings();
+        let settings = Settings::of(&self.state_dir);
         let repos = settings.watched();
         let mut ctx = Ctx::new(&mut conn, &self.registry, &self.state_dir, &settings);
         let mut read = self.read(&mut ctx, &repos)?;
@@ -345,9 +345,11 @@ mod tests {
     #[test]
     fn the_app_reads_a_state_folder_with_nothing_in_it_as_no_repos_push_and_fix_on_merge_off() {
         let app = App::new(StateDir::new("/no/such/state/folder"));
-        assert!(app.state_dir.settings().watched().is_empty());
-        assert!(app.state_dir.settings().auto_push() && app.state_dir.settings().auto_fix());
-        assert!(!app.state_dir.settings().auto_merge());
+        assert!(Settings::of(&app.state_dir).watched().is_empty());
+        assert!(
+            Settings::of(&app.state_dir).auto_push() && Settings::of(&app.state_dir).auto_fix()
+        );
+        assert!(!Settings::of(&app.state_dir).auto_merge());
     }
 
     #[test]

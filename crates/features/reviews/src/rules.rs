@@ -1,5 +1,6 @@
 //! What config.json says about reviews: the Automatic review switch and each repo's own, the limits, how many passes
 //! run at once per queue and what the busy question does. Read only, as the page saved them.
+use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 
 /// The queues of passes, each with its own workers: `prs` is other people's PRs.
@@ -26,7 +27,7 @@ fn number(setting: &serde_json::Value, key: &str) -> Option<u64> {
 }
 
 pub fn read(state_dir: &StateDir) -> Rules {
-    let settings = state_dir.settings();
+    let settings = Settings::of(state_dir);
     let review = settings.setting("auto_review");
     Rules {
         on: review["on"].as_bool().unwrap_or(true),
@@ -54,7 +55,7 @@ impl Rules {
 
 /// Automatic review takes the PRs of `repo` by itself: the global switch and the repo's own (on until it is turned off).
 pub fn auto_on(state_dir: &StateDir, rules: &Rules, repo: &str) -> bool {
-    let entry = state_dir.settings().setting("repos");
+    let entry = Settings::of(state_dir).setting("repos");
     let own = entry
         .as_array()
         .into_iter()
@@ -71,7 +72,7 @@ pub fn auto_on(state_dir: &StateDir, rules: &Rules, repo: &str) -> bool {
 
 /// Private review: your own PRs get a review by themselves (`auto_review.mine.on`, on until it is turned off).
 pub fn mine_on(state_dir: &StateDir) -> bool {
-    state_dir.settings().setting("auto_review")["mine"]["on"]
+    Settings::of(state_dir).setting("auto_review")["mine"]["on"]
         .as_bool()
         .unwrap_or(true)
 }
@@ -84,7 +85,7 @@ pub fn private_on(state_dir: &StateDir, rules: &Rules, repo: &str) -> bool {
 
 /// How many passes of `queue` run at once (1 to 8, 1 unless the settings say more).
 pub fn at_once(state_dir: &StateDir, queue: &str) -> usize {
-    let found = state_dir.settings().setting("auto_review")["at_once"][queue].as_u64();
+    let found = Settings::of(state_dir).setting("auto_review")["at_once"][queue].as_u64();
     usize::try_from(
         found
             .filter(|n| (1..=AT_ONCE_MOST).contains(n))
@@ -95,7 +96,7 @@ pub fn at_once(state_dir: &StateDir, queue: &str) -> usize {
 
 /// What a PR sent to the front of a full queue does: `ask`, `pause`, `add` or `wait`.
 pub fn when_busy(state_dir: &StateDir) -> String {
-    match state_dir.settings().setting("auto_review")["when_busy"].as_str() {
+    match Settings::of(state_dir).setting("auto_review")["when_busy"].as_str() {
         Some(how @ ("pause" | "add" | "wait")) => how.into(),
         _ => "ask".into(),
     }

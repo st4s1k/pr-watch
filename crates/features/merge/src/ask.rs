@@ -29,7 +29,7 @@ const SEARCH: &str = "query($q: String!) { search(query: $q, type: ISSUE, first:
 const GIVEN: [&str; 4] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED"];
 
 pub fn run(ctx: &mut Ctx) -> Result<(), Failure> {
-    let settings = ctx.state_dir.settings();
+    let settings = Settings::of(ctx.state_dir);
     let (first_on, again_on) = (
         settings.ask_reviewers(),
         // asking a person again is a request to them: only inside the working hours

@@ -1,6 +1,7 @@
 //! A pass that hangs: its session went idle with the pass still Running, or the pass ran past its time limit
 //! (`auto_review.session_minutes`) with no word from its session. The app ends it, which frees its worker.
 
+use prw_core::config::Settings;
 use prw_core::door;
 use prw_core::keep;
 use prw_core::pass::PassEvent;
@@ -21,7 +22,7 @@ const LIMIT_STOP: &str = "pass-limit";
 
 /// Ends each Running pass whose session is idle or whose time is up.
 pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-    let seconds = state_dir.settings().session_minutes() * 60;
+    let seconds = Settings::of(state_dir).session_minutes() * 60;
     for key in ReviewPass::keys_in(ctx, "running")? {
         let Some(kept) = door::read(ctx.conn, pass::PASS, &key)? else {
             continue;

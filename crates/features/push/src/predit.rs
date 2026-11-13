@@ -2,6 +2,7 @@
 //! a session of yours that holds the PR (title and description only). No session writes on GitHub:
 //! PR Watch makes the edit through `Github`, says in the Activity which session asked, and keeps a note that the
 //! description was edited, which `prw settled <id> no-code` finds.
+use prw_core::config::Settings;
 use std::path::Path;
 
 use prw_core::github::{Edit, Github};
@@ -136,8 +137,7 @@ impl Ask<'_, '_> {
         }
         let key = pr.to_string();
         let asker = self.asker(&key)?;
-        let repo = state_dir
-            .settings()
+        let repo = Settings::of(state_dir)
             .repo(pr.repo())
             .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
         if let Some(base) = edit.base {

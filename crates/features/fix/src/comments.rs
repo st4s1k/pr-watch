@@ -1,5 +1,6 @@
 //! A teammate's comment on your PR: the fix session's word on it (`prw settled`, `prw your-call`) with the reply it drafts, posted after
 //! the push; and the card's Mark (here only, nothing changes on GitHub) and Post (a draft, once, now).
+use prw_core::config::Settings;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -101,8 +102,7 @@ pub fn post(
     let key = pr.to_string();
     PullRequest::load(ctx, &key)?;
     let repo = pr.repo();
-    let watched = state_dir
-        .settings()
+    let watched = Settings::of(state_dir)
         .repo(repo)
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
     let draft = keep::Replies::on(ctx.conn)

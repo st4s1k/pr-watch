@@ -1,6 +1,7 @@
 //! The statuses Settings › Tickets › Jira moves picks from: each issue type's of the project of each ticket of the kept
 //! read (`/rest/api/3/project/<KEY>/statuses`), kept a day in `pr-watch.db`, read again for a new site or project, or
 //! when asked.
+use prw_core::config::Settings;
 use prw_core::jira::Jira;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -37,8 +38,7 @@ fn kept(conn: &Connection) -> Value {
 
 /// {"names", "ids": {status id: name}, "cats": {name: category key}, "projects", "at"}: as kept; read again when `fresh`, a day old, or another site's or projects'.
 fn statuses(state_dir: &StateDir, conn: &mut Connection, fresh: bool, now: i64) -> Value {
-    let site = state_dir
-        .settings()
+    let site = Settings::of(state_dir)
         .setting("jira_site")
         .as_str()
         .unwrap_or("")

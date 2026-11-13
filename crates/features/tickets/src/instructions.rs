@@ -1,6 +1,7 @@
 //! Your instructions: your own files, skills and texts on top of pr-implement, set in Settings › Claude Code. Read in place
 //! where the old app keeps them: `<state folder>/instructions/list.json` ({"items": [{"id", "where", "kind", "value"}]})
 //! and a text's words beside it as `<name>.md`. A `where` of "" is every repo, else a watched repo's name.
+use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
 
 use prw_core::home;
@@ -96,8 +97,7 @@ pub(crate) fn gone(state_dir: &StateDir, item: &Value) -> String {
 /// GET /api/tickets/instructions: the list with each one's text, what is gone and whether its repo is still watched,
 /// the watched repos, the installed skills and the skill of Start in my session.
 pub fn listed(state_dir: &StateDir) -> Value {
-    let repos: Vec<String> = state_dir
-        .settings()
+    let repos: Vec<String> = Settings::of(state_dir)
         .watched()
         .into_iter()
         .map(|repo| repo.name)

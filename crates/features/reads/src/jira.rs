@@ -1,4 +1,5 @@
 //! What a chat reads of Jira: `read board [open|<words>]` and `read ticket <KEY>`. Reads only.
+use prw_core::config::Settings;
 use prw_core::jira::{adf, Jira};
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure};
@@ -24,8 +25,7 @@ fn quoted(words: &str) -> String {
 /// assignee.
 pub fn board(state_dir: &StateDir, words: &[&str]) -> Result<String, Failure> {
     let jira = open(state_dir)?;
-    let project = state_dir
-        .settings()
+    let project = Settings::of(state_dir)
         .setting("jira_project")
         .as_str()
         .map(String::from)

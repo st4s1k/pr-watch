@@ -10,6 +10,7 @@ use prw_dev::cmds::shipdocs::diff::{added, Added};
 use prw_dev::cmds::shipdocs::world::Real;
 use prw_dev::cmds::shipdocs::{ship_docs, Ran, World};
 use prw_dev::pictures::realwords::Shown;
+use prw_dev::Error;
 use queueworld::git;
 use regex::Regex;
 use std::collections::BTreeMap;
@@ -82,9 +83,9 @@ impl Made {
         match section {
             Some(text) => {
                 self.files.insert(FILE.into(), text.into());
-                ship_docs(self, &folder, &["--changelog".to_string(), FILE.to_string()])
+                ship_docs(self, &folder, &["--changelog".to_string(), FILE.to_string()]).map_err(|e| e.to_string())
             }
-            None => ship_docs(self, &folder, &[]),
+            None => ship_docs(self, &folder, &[]).map_err(|e| e.to_string()),
         }
     }
 }
@@ -96,10 +97,10 @@ impl World for Made {
     fn folder(&self) -> String {
         self.folder.clone()
     }
-    fn read(&mut self, path: &str) -> Result<String, String> {
-        self.files.get(path).cloned().ok_or(format!("no {path}"))
+    fn read(&mut self, path: &str) -> Result<String, Error> {
+        self.files.get(path).cloned().ok_or_else(|| Error::Failed(format!("no {path}")))
     }
-    fn write(&mut self, path: &str, text: &str) -> Result<(), String> {
+    fn write(&mut self, path: &str, text: &str) -> Result<(), Error> {
         self.files.insert(path.into(), text.into());
         self.written.insert(path.into(), text.into());
         Ok(())
@@ -110,8 +111,8 @@ impl World for Made {
     fn pictures(&mut self) -> Vec<String> {
         self.pictures.clone()
     }
-    fn shows(&mut self, picture: &str) -> Result<Vec<Shown>, String> {
-        self.shows.get(picture).cloned().unwrap_or(Ok(Vec::new()))
+    fn shows(&mut self, picture: &str) -> Result<Vec<Shown>, Error> {
+        self.shows.get(picture).cloned().unwrap_or(Ok(Vec::new())).map_err(Error::Failed)
     }
     fn writing(&mut self, section: &str) -> Option<Ran> {
         self.check.clone().unwrap_or_else(|| Some(writing(&self.files[section], section)))

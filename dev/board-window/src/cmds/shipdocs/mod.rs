@@ -12,6 +12,7 @@ pub mod checks;
 pub mod diff;
 pub mod world;
 use crate::pictures::realwords::Shown;
+use crate::Error;
 use crate::reader::log::split_lines;
 use regex::Regex;
 use std::collections::HashMap;
@@ -53,14 +54,14 @@ pub trait World {
     /// The build folder, absolute: which runner ships
     fn folder(&self) -> String;
     /// A file's text; none: an error
-    fn read(&mut self, path: &str) -> Result<String, String>;
-    fn write(&mut self, path: &str, text: &str) -> Result<(), String>;
+    fn read(&mut self, path: &str) -> Result<String, Error>;
+    fn write(&mut self, path: &str, text: &str) -> Result<(), Error>;
     /// The lines the build adds under these paths (diff.rs)
     fn added(&mut self, paths: &[&str]) -> Vec<diff::Added>;
     /// Its side-by-side pictures: new or changed tests/looks/*.png, real PNGs
     fn pictures(&mut self) -> Vec<String>;
     /// The real words a picture shows (realwords::check); an error when it cannot be read
-    fn shows(&mut self, picture: &str) -> Result<Vec<Shown>, String>;
+    fn shows(&mut self, picture: &str) -> Result<Vec<Shown>, Error>;
     /// `prw writing check` run on the section file; none: no prw
     fn writing(&mut self, section: &str) -> Option<Ran>;
 }
@@ -80,8 +81,8 @@ pub fn untagged(text: &str, everywhere: bool) -> Vec<String> {
 }
 
 /// CHANGELOG.md with the section in, as "### <title>" under "## Unreleased" (made when there is none)
-pub fn with_section(text: &str, section: &str) -> Result<String, String> {
-    let Some(first) = text.find("\n## ") else { return Err("CHANGELOG.md has no \"## \" section".into()) };
+pub fn with_section(text: &str, section: &str) -> Result<String, Error> {
+    let Some(first) = text.find("\n## ") else { return Err(Error::Refused("CHANGELOG.md has no \"## \" section".into())) };
     let (intro, rest) = text.split_at(first + 1);
     let section = UNRELEASED.replace(section, "");
     let section = TITLE.replace(&section, "### ");
@@ -97,9 +98,9 @@ fn format_refusal(bad: &[String]) -> Option<String> {
 
 /// The run: Ok when it went, else what it refuses (all at once, so one fix and one rerun). `args`: the options after the
 /// worktree, in pairs
-pub fn ship_docs(w: &mut dyn World, wt: &str, args: &[String]) -> Result<(), String> {
+pub fn ship_docs(w: &mut dyn World, wt: &str, args: &[String]) -> Result<(), Error> {
     let opts: HashMap<&str, &str> = args.chunks_exact(2).map(|pair| (pair[0].as_str(), pair[1].as_str())).collect();
-    let failed = |why: String| format!("ship-docs: {why}");
+    let failed = |why: Error| Error::Failed(format!("ship-docs: {why}"));
     let (pictures, tools) = (w.pictures(), w.tools());
     let mut refused = vec![checks::hand_refusal(w.added(&[PAGES]))]; // the hand cursor, copied from a mockup
     refused.push(checks::name_refusal(&pictures, &mut |name| w.shows(name), &tools)); // real names
@@ -116,13 +117,13 @@ pub fn ship_docs(w: &mut dyn World, wt: &str, args: &[String]) -> Result<(), Str
     }
     let told: Vec<String> = refused.into_iter().flatten().collect();
     if !told.is_empty() {
-        return Err(told.join("\n\n"));
+        return Err(Error::Refused(told.join("\n\n")));
     }
     if file.is_some() {
         let path = format!("{wt}/CHANGELOG.md");
         let text = with_section(&w.read(&path).map_err(failed)?, &section).map_err(failed)?;
         if let Some(bad) = format_refusal(&untagged(&text, false)) {
-            return Err(format!("{bad}\n(already in CHANGELOG.md: fix them there; nothing was written)")); // also lines written into it by hand
+            return Err(Error::Refused(format!("{bad}\n(already in CHANGELOG.md: fix them there; nothing was written)"))); // also lines written into it by hand
         }
         w.write(&path, &text).map_err(failed)?;
     }

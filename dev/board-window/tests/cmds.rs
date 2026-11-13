@@ -554,3 +554,13 @@ fn groom_check_and_queuedir_keep_their_exit_codes() {
     assert_eq!(refused.exit_code(), 1);
     assert!(refused.to_string().starts_with("queuedir: the queue as a folder"));
 }
+
+#[test]
+fn target_sweep_keeps_its_exit_code() {
+    use prw_dev::Error;
+    let t = tools("sweep-exit");
+    let wrong = why(&t, &["target-sweep", "nope"]);
+    assert!(matches!(wrong, Error::Usage(_)), "{wrong:?}");
+    assert_eq!(wrong.exit_code(), 2);
+    assert!(wrong.to_string().starts_with("usage: prw-dev run target-sweep"));
+}

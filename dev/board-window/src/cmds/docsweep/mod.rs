@@ -30,6 +30,7 @@ use super::files::{object, update_record};
 use super::queueadd;
 use super::told::{failed, print, said, Told};
 use crate::control::RealTmux;
+use crate::error::IoAt;
 use crate::pictures::pngdpi;
 use crate::queue::inbox::inbox_files;
 use crate::queue::pair::{files_of, md_of, pairs_in, rel_of};
@@ -37,6 +38,7 @@ use crate::queue::text::{text_of, title_of_text};
 use crate::queue::{iso_now, Queue};
 use crate::ship::world::Real as Ship;
 use crate::ship::World as _;
+use crate::Error;
 use item::{bullets, is_sweep, lane_of, picture_links, still_queued, summary, sweep_pages, swept, Drift, PageLines, Picture};
 use serde_json::{json, Map, Value};
 use std::fs;
@@ -143,15 +145,15 @@ fn waiting_items(q: &Queue, lane: &str) -> Vec<Waits> {
 }
 
 /// `text` queued in `lane` through queue-add (it takes the queue's lock itself, and asks no fold question); else why not
-fn put(q: &Queue, text: &str, lane: &str) -> Result<(), String> {
+fn put(q: &Queue, text: &str, lane: &str) -> Result<(), Error> {
     let name = if lane == "app" { "docs-sweep".to_string() } else { format!("docs-sweep-{lane}") };
     let path = q.tools.join("sessions").join(format!("{name}.item"));
-    fs::create_dir_all(q.tools.join("sessions")).and_then(|()| fs::write(&path, text)).map_err(|e| format!("{}: {e}", path.display()))?;
+    fs::create_dir_all(q.tools.join("sessions")).and_then(|()| fs::write(&path, text)).at(path.display().to_string())?;
     let told = queueadd::add_on(q, &[name, path.display().to_string(), "--force".to_string(), "--lane".to_string(), lane.to_string()]);
     if told.code == 0 {
         return Ok(());
     }
-    Err(told.err.lines().rfind(|l| !l.trim().is_empty()).map_or(format!("queue-add exit {}", told.code), |l| l.trim().to_string()))
+    Err(Error::Failed(told.err.lines().rfind(|l| !l.trim().is_empty()).map_or(format!("queue-add exit {}", told.code), |l| l.trim().to_string())))
 }
 
 /// The waiting sweep item `old` goes out, the new one holds it: its files deleted. What each held, to put it back
@@ -213,7 +215,7 @@ fn queue_lane(q: &Queue, lane: &str, pages: &[&String], drifts: &[Drift], named:
     for (page, _) in fresh {
         match &put {
             Ok(()) => went.queued.push(page),
-            Err(why) => went.failed.push((page, why.clone())),
+            Err(why) => went.failed.push((page, why.to_string())),
         }
     }
 }

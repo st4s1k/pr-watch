@@ -1,8 +1,9 @@
 // A built item shipped (it was runner/ts/ship.ts; `prw-dev run ship <sha> [answer file] [title]`): the parse check
 // (syntax.rs), the cargo check of a commit under crates/ (cargo.rs: this Mac's; the three systems run once a day on main's
 // head) and, for a feature or a bug, the coverage check (covered.rs), one fix session for each check that fails, then the push
-// (none when its item was parked, dropped or edited meanwhile: held) and the release under the ship lock (push.rs). Shipping
-// never waits for the full suite (the tests job tests each release). A check that timed out twice on a file, or a fix folder
+// (none when its item was parked, dropped or edited meanwhile: held) under the ship lock (push.rs); the push keeps its bump for the
+// hourly cut, which runs the full suite (release.rs). Shipping never waits for the full suite. A check that timed
+// out twice on a file, or a fix folder
 // that could not be checked out, stops the ship with no fix session: the runner stops, the watchdog's doctor looks. A fix
 // session that does not finish or leaves the check failing gets one more, on Opus, high (none when it ran on Opus). Still
 // failing after those, or a fix session that did not finish: the item is parked (park.rs, found by the title its build started
@@ -14,8 +15,7 @@ use super::covered::covered_check;
 use super::each::ship_each;
 use super::macwait::{hold_while, Hold};
 use super::park::park;
-use super::push::push_and_release;
-use super::release;
+use super::push::push_and_note;
 use super::syntax::syntax_check;
 use super::world::Real;
 use super::{mark, short, Lane, SessionEnd, ShipWorld};
@@ -27,7 +27,7 @@ const NAMED: usize = 3; // the files a park names, at most
 pub const CUT_WAIT: u64 = 1800;
 const USAGE: &str = "usage: prw-dev run ship <sha> [answer file] [title]";
 
-/// How a ship ended: on main and released, parked (the queue goes on), held (Bugs are queued, or its item changed: the branch
+/// How a ship ended: on main, parked (the queue goes on), held (Bugs are queued, or its item changed: the branch
 /// is kept, the item is neither shipped nor parked), or the runner stops: unpushed (main moved and the item does not replay
 /// over it) or stopping (anything else)
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -149,7 +149,7 @@ pub(super) fn shown(name: &str) -> String {
     format!("../pr-watch-work/{name}")
 }
 
-/// `sha` checked, fixed once for each check that fails, pushed and released by the runner of `lane`; `given`: its item's title
+/// `sha` checked, fixed once for each check that fails, pushed by the runner of `lane`; `given`: its item's title
 /// as its build started ("": by its subject)
 pub fn ship(w: &mut dyn ShipWorld, lane: &Lane, sha: &str, given: &str) -> Shipped {
     let folder = lane.folder.as_str();
@@ -277,7 +277,7 @@ fn ship_checked(w: &mut dyn ShipWorld, lane: &Lane, sha: &str, title: &str, seen
             w.say(&format!("  {} not pushed: {bugs} bugs queued", short(&each.sha)));
             return Shipped::Held;
         }
-        let Some(landed) = push_and_release(w, &lane.env, &each.sha, Some(&lane.folder), release::release_cut) else { return Shipped::Unpushed };
+        let Some(landed) = push_and_note(w, &lane.env, &each.sha, Some(&lane.folder)) else { return Shipped::Unpushed };
         let own = if title.is_empty() { w.subject(&landed) } else { title.to_string() };
         let titles: Vec<String> = each.shipped.unwrap_or_else(|| vec![own]).into_iter().filter(|t| !t.is_empty()).collect();
         mark::mark_shipped(w, &lane.folder, &titles, &landed);

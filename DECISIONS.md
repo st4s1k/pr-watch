@@ -3945,6 +3945,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   03:20). Why: the maintainer, 03:16: "features release waits
   for tests run, tests run waits for bugs to finish", then 03:18: "existing bugs finish, tests run, failed tests are
   fixed, tests green, release is a go".
+  Then (2026-11-13): built as that chain (`dev/board-window/src/ship/suite.rs`). A push keeps its bump in
+  `state/.release-kind` and releases nothing. The hourly cut is the one release, with one suite for every lane's commits.
+  The changed-files pick of the tests job is gone, so every run is the whole workspace. The suite's 14 min is over the
+  10 min goal of "The suite has a budget", and the goal stays. Each release now waits about 14 min, and the ship lock is
+  held through it.
 - **Bugs have their own queue and their own runner, and run before features.** WORK.md's "Bugs (in order)" holds every
   item tagged bug (the maintainer's bug reports, the errors triage's defects; the tests job's failures no longer: they
   have their own queue, below); a second runner works it beside the feature runner, in its own folders, and the two take
@@ -7819,7 +7824,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `pr-watch-refactor-2`), its folders `refactor` and `refactor-fix`, its queue.log tag `[refactor] `. Its items make the Rust
   code faster, simpler or closer to Rust's own idiom, and each names its gain as a number: ms saved, lines deleted, lints
   cleared. An item changes no behaviour, so its tests pass unchanged. No number, no item: that keeps the lane from
-  rewriting working code without end. Its push is released at once, like the app's and the bugs' (2026-11-06).
+  rewriting working code without end. Its push is released at once, like the app's and the bugs' (2026-11-06). Then: see "Shipping never waits for the full suite".
   The port's items left the lane. A bug goes to the bugs lane; a behaviour, feature, parity or polish item goes to the app
   lane. Both lanes build Rust and ship it as the Refactor lane does: the cargo check (fmt, clippy, nextest, doctests),
   the rebase with a short session on a clash, the release; their build prompts carry the cargo words too

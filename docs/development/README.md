@@ -39,7 +39,7 @@ The rules are in [`DECISIONS.md`](../../DECISIONS.md); [`ARCHITECTURE.md`](../..
 - **The dashboard's components** live in `dashboard/ui/<part>/`: `<part>.js` (one Preact component, written with htm:
   `${value}`, never `{value}`) and `<part>.css` (in `@layer components`, colours as `var(--…)` only). Preact and htm
   are one vendored file, `dashboard/vendor/preact-htm.js`; no package manager, no build step. `prw serve` serves the
-  page's files as they are, in the order `crates/features/serve/src/files.rs` lists them: a new file in `ui/` goes
+  page's files as they are, in the order `crates/features/serve/src/sheet.rs` lists them: a new file in `ui/` goes
   into that list.
 - **`dashboard/ui/api.js`** is the page's one way to the server (`api.get`, `api.post`, `api.listen`); **`store.js`**
   holds what each component shows, one slice each. **`tokens.css`** holds every theme's colours, the spaces and the

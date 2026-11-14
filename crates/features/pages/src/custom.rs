@@ -7,7 +7,7 @@ use prw_core::{clock, store};
 use prw_settings::fields;
 use serde_json::{json, Value};
 
-use crate::interval;
+use crate::interval::Interval;
 use crate::table::{self, Kind};
 use crate::Error;
 
@@ -65,7 +65,7 @@ impl CustomIntervals {
                 let Some(seconds) = fields::whole(at).filter(|s| *s > 0) else {
                     continue;
                 };
-                if !KINDS.contains(&kind) || interval::is_preset(kind, seconds) {
+                if !KINDS.contains(&kind) || Interval::is_preset(kind, seconds) {
                     continue;
                 }
                 changed |= self.put(kind, seconds);

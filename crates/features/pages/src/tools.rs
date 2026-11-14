@@ -10,14 +10,17 @@ use serde_json::{json, Map, Value};
 
 use crate::claude::ClaudeSection;
 use crate::form::Form;
+use crate::jiralogin::JiraLogin;
+use crate::jirastatuses::JiraStatuses;
 use crate::look::Pages;
 use crate::phone::PhoneSection;
 use crate::presetedit::Presets;
+use crate::refsbox::RefsBox;
+use crate::reposearch::RepoSearch;
 use crate::sections::{self, Section};
 use crate::settings::{blocking, failed, own, patched, Page, SettingsPage};
-use crate::{
-    claude, jiralogin, jirastatuses, phone, presetedit, refsbox, reposearch, usagenumbers, yours,
-};
+use crate::usagenumbers::UsageNumbers;
+use crate::{claude, phone, presetedit, yours};
 
 const SCRIPT: &str = concat!(
     include_str!("../static/pick.js"),
@@ -36,15 +39,15 @@ pub fn routes() -> Router<Pages> {
         .route("/settings/repos/preset", post(use_preset))
         .route("/settings/tickets/mine", post(pick_skill))
         .route("/settings/uninstall", post(uninstall))
-        .merge(jiralogin::routes())
+        .merge(JiraLogin::routes())
         .merge(claude::routes())
         .merge(yours::routes())
         .merge(presetedit::routes())
-        .merge(refsbox::routes())
-        .merge(reposearch::routes())
+        .merge(RefsBox::routes())
+        .merge(RepoSearch::routes())
         .merge(phone::routes())
-        .merge(jirastatuses::routes())
-        .merge(usagenumbers::routes())
+        .merge(JiraStatuses::routes())
+        .merge(UsageNumbers::routes())
 }
 
 async fn script() -> Response {
@@ -194,11 +197,11 @@ impl<'a> ToolsSection<'a> {
     pub(crate) fn data(&self, section: &Section, sent: &Form) -> Value {
         match section.key {
             "repos" => {
-                json!({"presets": Presets::new(self.pages).listed(), "refs": refsbox::data(&self.pages.state_dir, "")})
+                json!({"presets": Presets::new(self.pages).listed(), "refs": RefsBox::data(&self.pages.state_dir, "")})
             }
             "usage" => json!({"usage_numbers": {"loaded": false}}),
             "tickets" => json!({"mine": self.mine(""), "statuses": {"loaded": false}}),
-            "jira" => jiralogin::data(sent),
+            "jira" => JiraLogin::data(sent),
             "claude" => ClaudeSection::new(self.pages).data(),
             "phone" => json!({"phone": PhoneSection::new(self.pages).data()}),
             _ => json!({}),

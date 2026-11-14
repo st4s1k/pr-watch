@@ -20,75 +20,80 @@ use crate::app::{App, Shared};
 /// The update's turn, in the clock's seconds.
 const TURN: f64 = 60.0;
 
-pub fn routes() -> Router<App> {
-    Router::new()
-        .route("/api/update/check", post(check))
-        .route("/api/update", post(apply))
-        .route("/api/whatsnew", get(whatsnew))
-}
+/// The update's addresses and its loop.
+pub struct UpdatePress;
 
-async fn work(run: impl FnOnce() -> Value + Send + 'static) -> Value {
-    tokio::task::spawn_blocking(run)
-        .await
-        .unwrap_or_else(|why| json!({"ok": false, "message": format!("update failed: {why}")}))
-}
-
-async fn check(State(app): State<App>) -> Response {
-    let dir = app.shared.state_dir.clone();
-    let answer = work(move || prw_updates::look_now(&dir)).await;
-    let code = if answer["ok"] == true {
-        StatusCode::OK
-    } else {
-        StatusCode::INTERNAL_SERVER_ERROR
-    };
-    (code, Json(answer)).into_response()
-}
-
-async fn apply(State(app): State<App>) -> Response {
-    let dir = app.shared.state_dir.clone();
-    let mut answer = work(move || prw_updates::apply(&dir, "update")).await;
-    let restarting = answer["updated"] == true && prw_updates::swapped_app();
-    answer["restarting"] = json!(restarting);
-    let code = if answer["ok"] == true {
-        StatusCode::OK
-    } else {
-        StatusCode::CONFLICT
-    };
-    if restarting {
-        restart(app.shared.clone());
+impl UpdatePress {
+    pub fn routes() -> Router<App> {
+        Router::new()
+            .route("/api/update/check", post(Self::check))
+            .route("/api/update", post(Self::apply))
+            .route("/api/whatsnew", get(Self::whatsnew))
     }
-    (code, Json(answer)).into_response()
-}
 
-/// This serve ends a second after now and the new app's serve takes its place on the same port and token, whether or
-/// not the app's window runs (a window that runs starts its own as well: the second start finds the first). The old
-/// app's word that it leaves, and its exit, are waited for (10 s at most): the new serve opens the app again, with the
-/// window the old one had.
-fn restart(shared: Arc<Shared>) {
-    tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_secs(1)).await;
-        let reopen = shared.app.gone(Duration::from_secs(10)).await;
-        if let Err(why) = crate::restart::NextServe::of(&shared.state_dir).start(reopen) {
-            prw_core::log::action(&format!("serve: not started again after the update: {why}"));
+    async fn work(run: impl FnOnce() -> Value + Send + 'static) -> Value {
+        tokio::task::spawn_blocking(run)
+            .await
+            .unwrap_or_else(|why| json!({"ok": false, "message": format!("update failed: {why}")}))
+    }
+
+    async fn check(State(app): State<App>) -> Response {
+        let dir = app.shared.state_dir.clone();
+        let answer = Self::work(move || prw_updates::look_now(&dir)).await;
+        let code = if answer["ok"] == true {
+            StatusCode::OK
+        } else {
+            StatusCode::INTERNAL_SERVER_ERROR
+        };
+        (code, Json(answer)).into_response()
+    }
+
+    async fn apply(State(app): State<App>) -> Response {
+        let dir = app.shared.state_dir.clone();
+        let mut answer = Self::work(move || prw_updates::apply(&dir, "update")).await;
+        let restarting = answer["updated"] == true && prw_updates::swapped_app();
+        answer["restarting"] = json!(restarting);
+        let code = if answer["ok"] == true {
+            StatusCode::OK
+        } else {
+            StatusCode::CONFLICT
+        };
+        if restarting {
+            Self::restart(app.shared.clone());
         }
-        let _ = shared.quit.send(true);
-    });
-}
+        (code, Json(answer)).into_response()
+    }
 
-async fn whatsnew(Query(ask): Query<HashMap<String, String>>) -> Json<Value> {
-    Json(work(move || prw_updates::whatsnew(&ask)).await)
-}
+    /// This serve ends a second after now and the new app's serve takes its place on the same port and token, whether or
+    /// not the app's window runs (a window that runs starts its own as well: the second start finds the first). The old
+    /// app's word that it leaves, and its exit, are waited for (10 s at most): the new serve opens the app again, with the
+    /// window the old one had.
+    fn restart(shared: Arc<Shared>) {
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            let reopen = shared.app.gone(Duration::from_secs(10)).await;
+            if let Err(why) = crate::restart::NextServe::of(&shared.state_dir).start(reopen) {
+                prw_core::log::action(&format!("serve: not started again after the update: {why}"));
+            }
+            let _ = shared.quit.send(true);
+        });
+    }
 
-/// The update's turns until Quit.
-pub async fn follow(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
-    loop {
-        let dir = shared.state_dir.clone();
-        if let Ok(true) = tokio::task::spawn_blocking(move || prw_updates::tick(&dir)).await {
-            restart(shared.clone());
-        }
-        tokio::select! {
-            _ = tokio::time::sleep(prw_core::clock::real(TURN)) => {}
-            _ = stop.changed() => return,
+    async fn whatsnew(Query(ask): Query<HashMap<String, String>>) -> Json<Value> {
+        Json(Self::work(move || prw_updates::whatsnew(&ask)).await)
+    }
+
+    /// The update's turns until Quit.
+    pub async fn follow(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
+        loop {
+            let dir = shared.state_dir.clone();
+            if let Ok(true) = tokio::task::spawn_blocking(move || prw_updates::tick(&dir)).await {
+                Self::restart(shared.clone());
+            }
+            tokio::select! {
+                _ = tokio::time::sleep(prw_core::clock::real(TURN)) => {}
+                _ = stop.changed() => return,
+            }
         }
     }
 }

@@ -15,193 +15,195 @@ use prw_newticket::api as newticket;
 use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
-use crate::tickets::work;
 
 type Ask = Query<HashMap<String, String>>;
 
-pub fn routes() -> Router<App> {
-    Router::new()
-        .route("/api/chat", get(read))
-        .route("/api/chat/open", post(open))
-        // files go with a message, up to 8 MB each and any number: the request is no smaller than they are
-        .route(
-            "/api/chat/send",
-            post(send).layer(DefaultBodyLimit::disable()),
-        )
-        .route("/api/chat/stop", post(stop))
-        .route("/api/chat/close", post(close))
-        .route("/api/chat/undo", post(undo))
-        .route("/api/chat/seen", post(seen))
-        .route("/api/ticketchat", get(ticket_chats))
-        .route("/api/newticket/draft", get(draft))
-        .route("/api/newticket/create", post(create))
-        .route("/api/newticket/update", post(update))
-        .route("/api/newticket/unlink", post(unlink))
-        .route("/api/newticket/title", post(title))
-        .route("/api/newticket/needed", get(needed))
-        .route("/api/newticket/needed/open", post(needed_open))
-        .route("/api/newticket/needed/dismiss", post(needed_dismiss))
-}
+/// The chats' addresses.
+pub struct ChatRoutes;
 
-/// Run `act` on the writing connection, on a thread that may block.
-async fn on_db(
-    app: State<App>,
-    act: impl FnOnce(&Shared, &mut Connection) -> (u16, Value) + Send + 'static,
-) -> Response {
-    work(app, move |shared| shared.with_db(|conn| act(shared, conn))).await
-}
-
-async fn read(app: State<App>, Query(ask): Ask) -> Response {
-    on_db(app, move |_, conn| {
-        let since = ask
-            .get("since")
-            .and_then(|since| since.parse().ok())
-            .unwrap_or(0);
-        view::read(
-            conn,
-            ask.get("id").map_or("", String::as_str),
-            since,
-            clock::now(),
-        )
-    })
-    .await
-}
-
-async fn open(app: State<App>, Json(request): Json<Value>) -> Response {
-    on_db(app, move |shared, conn| {
-        api::open(&shared.state_dir, conn, &request, "", clock::now())
-    })
-    .await
-}
-
-/// What you type in the Ticket chat while the story's session asks is its answer, word for word, as My tickets' card
-/// sends it; any other message is the chat's own.
-fn ticket_answer(
-    shared: &Shared,
-    conn: &mut Connection,
-    request: &Value,
-    now: i64,
-) -> Option<(u16, Value)> {
-    let chat = Chat::get(conn, request["id"].as_str()?).filter(|chat| chat.spec == TICKET)?;
-    let text = request["text"]
-        .as_str()
-        .filter(|text| !text.trim().is_empty())?;
-    let messages = Chat::messages(conn, &chat.id, 0);
-    let asked = messages.iter().rev().find(|one| one["kind"] == "ask")?;
-    let key = asked["fields"]["key"].as_str()?;
-    let line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
-    let open = prw_tickets::question::Question::asked(conn, key)
-        .filter(|open| *open == line(asked["text"].as_str().unwrap_or("")))?;
-    let _ = open;
-    let said = prw_tickets::Answer { key, text }.send(
-        &shared.state_dir,
-        &shared.registry,
-        conn,
-        &Value::Null,
-        now,
-    );
-    Some(match said {
-        Ok(message) => {
-            let n = Chat::add(conn, &chat.id, "you", "say", text, &json!({}), now).unwrap_or(0);
-            (
-                200,
-                json!({"ok": true, "message": message, "messages": Chat::messages(conn, &chat.id, n - 1)}),
+impl ChatRoutes {
+    pub fn routes() -> Router<App> {
+        Router::new()
+            .route("/api/chat", get(Self::read))
+            .route("/api/chat/open", post(Self::open))
+            // files go with a message, up to 8 MB each and any number: the request is no smaller than they are
+            .route(
+                "/api/chat/send",
+                post(Self::send).layer(DefaultBodyLimit::disable()),
             )
-        }
-        Err(why) => (409, json!({"ok": false, "message": why.to_string()})),
-    })
-}
+            .route("/api/chat/stop", post(Self::stop))
+            .route("/api/chat/close", post(Self::close))
+            .route("/api/chat/undo", post(Self::undo))
+            .route("/api/chat/seen", post(Self::seen))
+            .route("/api/ticketchat", get(Self::ticket_chats))
+            .route("/api/newticket/draft", get(Self::draft))
+            .route("/api/newticket/create", post(Self::create))
+            .route("/api/newticket/update", post(Self::update))
+            .route("/api/newticket/unlink", post(Self::unlink))
+            .route("/api/newticket/title", post(Self::title))
+            .route("/api/newticket/needed", get(Self::needed))
+            .route("/api/newticket/needed/open", post(Self::needed_open))
+            .route("/api/newticket/needed/dismiss", post(Self::needed_dismiss))
+    }
 
-async fn send(app: State<App>, Json(request): Json<Value>) -> Response {
-    on_db(app, move |shared, conn| {
-        let now = clock::now();
-        ticket_answer(shared, conn, &request, now)
-            .unwrap_or_else(|| api::send(&shared.state_dir, conn, &request, now))
-    })
-    .await
-}
+    async fn read(app: State<App>, Query(ask): Ask) -> Response {
+        app.0
+            .on_db(move |_, conn| {
+                let since = ask
+                    .get("since")
+                    .and_then(|since| since.parse().ok())
+                    .unwrap_or(0);
+                view::read(
+                    conn,
+                    ask.get("id").map_or("", String::as_str),
+                    since,
+                    clock::now(),
+                )
+            })
+            .await
+    }
 
-async fn stop(app: State<App>, Json(request): Json<Value>) -> Response {
-    on_db(app, move |shared, conn| {
-        api::stop(&shared.state_dir, conn, &request, clock::now())
-    })
-    .await
-}
+    async fn open(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .on_db(move |shared, conn| {
+                api::open(&shared.state_dir, conn, &request, "", clock::now())
+            })
+            .await
+    }
 
-async fn close(app: State<App>, Json(request): Json<Value>) -> Response {
-    on_db(app, move |shared, conn| {
-        api::close(&shared.state_dir, conn, &request, clock::now())
-    })
-    .await
-}
+    /// What you type in the Ticket chat while the story's session asks is its answer, word for word, as My tickets' card
+    /// sends it; any other message is the chat's own.
+    fn ticket_answer(
+        shared: &Shared,
+        conn: &mut Connection,
+        request: &Value,
+        now: i64,
+    ) -> Option<(u16, Value)> {
+        let chat = Chat::get(conn, request["id"].as_str()?).filter(|chat| chat.spec == TICKET)?;
+        let text = request["text"]
+            .as_str()
+            .filter(|text| !text.trim().is_empty())?;
+        let messages = Chat::messages(conn, &chat.id, 0);
+        let asked = messages.iter().rev().find(|one| one["kind"] == "ask")?;
+        let key = asked["fields"]["key"].as_str()?;
+        let line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let open = prw_tickets::question::Question::asked(conn, key)
+            .filter(|open| *open == line(asked["text"].as_str().unwrap_or("")))?;
+        let _ = open;
+        let said = prw_tickets::Answer { key, text }.send(
+            &shared.state_dir,
+            &shared.registry,
+            conn,
+            &Value::Null,
+            now,
+        );
+        Some(match said {
+            Ok(message) => {
+                let n = Chat::add(conn, &chat.id, "you", "say", text, &json!({}), now).unwrap_or(0);
+                (
+                    200,
+                    json!({"ok": true, "message": message, "messages": Chat::messages(conn, &chat.id, n - 1)}),
+                )
+            }
+            Err(why) => (409, json!({"ok": false, "message": why.to_string()})),
+        })
+    }
 
-async fn undo(app: State<App>, Json(request): Json<Value>) -> Response {
-    on_db(app, move |_, conn| {
-        api::undo(conn, &request, newticket::undo, clock::now())
-    })
-    .await
-}
+    async fn send(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .on_db(move |shared, conn| {
+                let now = clock::now();
+                Self::ticket_answer(shared, conn, &request, now)
+                    .unwrap_or_else(|| api::send(&shared.state_dir, conn, &request, now))
+            })
+            .await
+    }
 
-async fn seen(app: State<App>, Json(request): Json<Value>) -> Response {
-    on_db(app, move |_, conn| api::seen(conn, &request)).await
-}
+    async fn stop(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .on_db(move |shared, conn| api::stop(&shared.state_dir, conn, &request, clock::now()))
+            .await
+    }
 
-async fn ticket_chats(app: State<App>, Query(ask): Ask) -> Response {
-    on_db(app, move |_, conn| {
-        let keys = ask.get("keys").cloned().unwrap_or_default();
-        let wanted: Vec<&str> = keys
-            .split(',')
-            .map(str::trim)
-            .filter(|key| !key.is_empty())
-            .collect();
-        (200, view::ticket_chats(conn, &wanted))
-    })
-    .await
-}
+    async fn close(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .on_db(move |shared, conn| api::close(&shared.state_dir, conn, &request, clock::now()))
+            .await
+    }
 
-async fn draft(app: State<App>, Query(ask): Ask) -> Response {
-    on_db(app, move |_, conn| {
-        newticket::read(conn, &json!({"chat": ask.get("chat")}))
-    })
-    .await
-}
+    async fn undo(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .on_db(move |_, conn| api::undo(conn, &request, newticket::undo, clock::now()))
+            .await
+    }
 
-async fn create(app: State<App>, Json(request): Json<Value>) -> Response {
-    on_db(app, move |shared, conn| {
-        newticket::make(&shared.state_dir, conn, &request, clock::now())
-    })
-    .await
-}
+    async fn seen(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0.on_db(move |_, conn| api::seen(conn, &request)).await
+    }
 
-async fn update(app: State<App>, Json(request): Json<Value>) -> Response {
-    on_db(app, move |shared, conn| {
-        newticket::change(&shared.state_dir, conn, &request, clock::now())
-    })
-    .await
-}
+    async fn ticket_chats(app: State<App>, Query(ask): Ask) -> Response {
+        app.0
+            .on_db(move |_, conn| {
+                let keys = ask.get("keys").cloned().unwrap_or_default();
+                let wanted: Vec<&str> = keys
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|key| !key.is_empty())
+                    .collect();
+                (200, view::ticket_chats(conn, &wanted))
+            })
+            .await
+    }
 
-async fn unlink(app: State<App>, Json(request): Json<Value>) -> Response {
-    on_db(app, move |_, conn| newticket::unlink(conn, &request)).await
-}
+    async fn draft(app: State<App>, Query(ask): Ask) -> Response {
+        app.0
+            .on_db(move |_, conn| newticket::read(conn, &json!({"chat": ask.get("chat")})))
+            .await
+    }
 
-async fn title(app: State<App>, Json(request): Json<Value>) -> Response {
-    on_db(app, move |_, conn| {
-        newticket::title(&request, conn, clock::now())
-    })
-    .await
-}
+    async fn create(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .on_db(move |shared, conn| {
+                newticket::make(&shared.state_dir, conn, &request, clock::now())
+            })
+            .await
+    }
 
-async fn needed(app: State<App>) -> Response {
-    on_db(app, |_, conn| newticket::needed(conn)).await
-}
+    async fn update(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .on_db(move |shared, conn| {
+                newticket::change(&shared.state_dir, conn, &request, clock::now())
+            })
+            .await
+    }
 
-async fn needed_open(app: State<App>, Json(request): Json<Value>) -> Response {
-    on_db(app, move |shared, conn| {
-        newticket::needed_open(&shared.state_dir, conn, &request, clock::now())
-    })
-    .await
-}
+    async fn unlink(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .on_db(move |_, conn| newticket::unlink(conn, &request))
+            .await
+    }
 
-async fn needed_dismiss(app: State<App>, Json(request): Json<Value>) -> Response {
-    on_db(app, move |_, conn| newticket::dismiss(conn, &request)).await
+    async fn title(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .on_db(move |_, conn| newticket::title(&request, conn, clock::now()))
+            .await
+    }
+
+    async fn needed(app: State<App>) -> Response {
+        app.0.on_db(|_, conn| newticket::needed(conn)).await
+    }
+
+    async fn needed_open(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .on_db(move |shared, conn| {
+                newticket::needed_open(&shared.state_dir, conn, &request, clock::now())
+            })
+            .await
+    }
+
+    async fn needed_dismiss(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .on_db(move |_, conn| newticket::dismiss(conn, &request))
+            .await
+    }
 }

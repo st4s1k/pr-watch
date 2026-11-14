@@ -3,15 +3,24 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use axum::extract::State;
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use axum::Router;
 use prw_core::statedir::StateDir;
 use prw_core::{keep, store};
 use serde_json::{json, Value};
 
+use crate::screen::Screen;
 use crate::setup::Setup;
 use crate::templates::Templates;
 use crate::Error;
+use crate::{gallery, mine, settings, setup};
+
+const HTMX: &[u8] = include_bytes!("../static/htmx.min.js");
+/// Places a "?" tooltip and opens it on a tap (`Templates::tip`).
+const TIP: &str = include_str!("../static/tip.js");
 
 /// The dashboard's own style files the pages share, in order: its tokens, fonts, shared rules (header, links, switch),
 /// buttons, fold caret and the "?"; then the parts only Settings uses. One link, `/look.css`, so no page copies them.
@@ -47,6 +56,59 @@ pub struct Pages {
 }
 
 impl Pages {
+    /// The address the live reload's script listens on, outside the token rule while it exists.
+    pub const LIVE_STREAM: &str = "/_tower-livereload/event-stream";
+
+    /// The routes of the htmx pages, ready to merge into the listener's router.
+    pub fn router<S: Clone + Send + Sync + 'static>(self) -> Router<S> {
+        let live = self.templates.live();
+        let first_run = self.setup.clone();
+        let router = Router::new()
+            .route("/vendor/htmx.js", get(Self::htmx))
+            .route("/tip.js", get(Self::tip))
+            .route("/look.css", get(Self::look).with_state(self.clone()))
+            .merge(settings::routes().with_state(self.clone()))
+            .merge(Screen::routes().with_state(self.clone()))
+            .merge(mine::routes().with_state(self.clone()))
+            .merge(gallery::routes(self.clone()))
+            .merge(setup::routes(self, first_run));
+        match live {
+            Some(layer) => router
+                .route(Self::LIVE_STREAM, get(|| async { StatusCode::NOT_FOUND }))
+                .layer(layer.request_predicate(
+                    |request: &axum::http::Request<axum::body::Body>| {
+                        !request.headers().contains_key("hx-request")
+                    },
+                )),
+            None => router,
+        }
+    }
+
+    async fn htmx() -> Response {
+        (
+            [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+            HTMX,
+        )
+            .into_response()
+    }
+
+    async fn tip() -> Response {
+        (
+            [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+            TIP,
+        )
+            .into_response()
+    }
+
+    /// The dashboard's style, for every page that wears it.
+    async fn look(State(pages): State<Pages>) -> Response {
+        (
+            [(header::CONTENT_TYPE, "text/css; charset=utf-8")],
+            pages.stylesheet(),
+        )
+            .into_response()
+    }
+
     /// The page's look as it is kept (`{theme, motion, ...}`): an object, empty while none is kept.
     pub fn ui(&self) -> Value {
         let saved = store::open(&self.state_dir.db())

@@ -15,29 +15,33 @@ use serde_json::{json, Value};
 use crate::app::{App, Shared};
 use crate::error::Uninstall;
 
-/// Uninstall, then stop this prw serve a second after the answer went out.
-pub async fn run(shared: Arc<Shared>, ask: Ask) -> Result<Outcome, Uninstall> {
-    let dir = shared.state_dir.clone();
-    let done = tokio::task::spawn_blocking(move || uninstall::run(&dir, &ask)).await??;
-    tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_secs(1)).await;
-        let _ = shared.quit.send(true);
-    });
-    Ok(done)
-}
+/// The Uninstall press.
+pub struct InstallPress;
 
-async fn uninstall(State(app): State<App>, Json(request): Json<Value>) -> Response {
-    if request["preview"] == json!(true) {
-        return Json(json!({"ok": true, "holds": [], "errors": []})).into_response();
+impl InstallPress {
+    /// Uninstall, then stop this prw serve a second after the answer went out.
+    pub async fn run(shared: Arc<Shared>, ask: Ask) -> Result<Outcome, Uninstall> {
+        let dir = shared.state_dir.clone();
+        let done = tokio::task::spawn_blocking(move || uninstall::run(&dir, &ask)).await??;
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            let _ = shared.quit.send(true);
+        });
+        Ok(done)
     }
-    let ask = Ask {
-        keep: request["keep"]
-            .as_bool()
-            .unwrap_or(!request["purge"].as_bool().unwrap_or(false)),
-        dry: false,
-        leave_app: request["inApp"] == json!(true),
-    };
-    match run(app.shared.clone(), ask).await {
+
+    async fn uninstall(State(app): State<App>, Json(request): Json<Value>) -> Response {
+        if request["preview"] == json!(true) {
+            return Json(json!({"ok": true, "holds": [], "errors": []})).into_response();
+        }
+        let ask = Ask {
+            keep: request["keep"]
+                .as_bool()
+                .unwrap_or(!request["purge"].as_bool().unwrap_or(false)),
+            dry: false,
+            leave_app: request["inApp"] == json!(true),
+        };
+        match Self::run(app.shared.clone(), ask).await {
         Ok(done) => Json(json!({
             "ok": true, "lines": done.lines, "left": done.left, "nothingLeft": done.left.is_empty(),
         }))
@@ -48,8 +52,9 @@ async fn uninstall(State(app): State<App>, Json(request): Json<Value>) -> Respon
         )
             .into_response(),
     }
-}
+    }
 
-pub fn routes() -> Router<App> {
-    Router::new().route("/api/setup/uninstall", post(uninstall))
+    pub fn routes() -> Router<App> {
+        Router::new().route("/api/setup/uninstall", post(Self::uninstall))
+    }
 }

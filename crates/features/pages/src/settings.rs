@@ -15,15 +15,15 @@ use serde_json::{json, Map, Value};
 use crate::claudedefault::Claude;
 use crate::custom::CustomIntervals;
 use crate::form::Form;
-use crate::jiralogin;
+use crate::jiralogin::JiraLogin;
 use crate::look::Pages;
 use crate::repos;
 use crate::rules;
 use crate::sections::{self, Section, SECTIONS};
-use crate::sure;
+use crate::sure::Sure;
 use crate::table::{self, Kind};
 use crate::tools::{self, ToolsSection};
-use crate::undoview;
+use crate::undoview::UndoView;
 use crate::values::{canon, set, shown, Doc};
 use crate::view::{self, Ask};
 use crate::Error;
@@ -300,7 +300,7 @@ async fn save(
         .map_or(String::new(), |(_, text)| text.clone());
     let agreed = sent.one("sure") == "1";
     // Jira's Work email and API token are the token's own Save's: this one hands a typed pair back to the boxes
-    let typed = jiralogin::typed(&sent);
+    let typed = JiraLogin::typed(&sent);
     let mut sent = own(section, sent);
     sent.extend(typed.iter().cloned());
     let Ok(doc) = SettingsPage::new(&pages).doc() else {
@@ -317,7 +317,7 @@ async fn save(
         );
     };
     // Save was pressed before the check put the question on it: nothing is saved, and the form comes back asking
-    if !agreed && !sure::question(&doc, &defaults::page(), &sent).is_null() {
+    if !agreed && !Sure::question(&doc, &defaults::page(), &sent).is_null() {
         return failed(&pages, section, &sent, Map::new());
     }
     let (next, config, look) = patched(&doc, section, &sent);
@@ -352,7 +352,7 @@ async fn save(
         note = "Saved.".into();
     }
     if !typed.is_empty() {
-        note = format!("{note} {}", jiralogin::WAITS);
+        note = format!("{note} {}", JiraLogin::WAITS);
     }
     let page = Page {
         section,
@@ -375,7 +375,7 @@ async fn undo_list(State(pages): State<Pages>, Path(key): Path<String>) -> Respo
     let listed = blocking(move || undo::preview(&dir))
         .await
         .unwrap_or_else(|| json!({"changes": [], "why": "The list did not finish."}));
-    let mut shown = undoview::view(&listed);
+    let mut shown = UndoView::view(&listed);
     shown["section"] = json!({"key": section.key});
     pages.html("undo_dialog.html", shown)
 }
@@ -534,7 +534,7 @@ impl<'a> SettingsPage<'a> {
             "first": first, "advanced": advanced, "open": forced || self.section_is_open(section),
             "broken": doc.err().map(ToString::to_string), "changed": changed, "undo": can_undo || doc.is_err(), "note": page.note,
             "strays": strays, "unanswered": unanswered(page.notes), "rules": fields::page().to_string(), "rule_rows": rule_rows, "grid": grid, "picked": true, "config_path": self.config_path(),
-            "sure": doc.map_or(Value::Null, |doc| sure::question(doc, &defaults, page.sent)),
+            "sure": doc.map_or(Value::Null, |doc| Sure::question(doc, &defaults, page.sent)),
         })
     }
 

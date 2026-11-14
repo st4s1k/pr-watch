@@ -8,7 +8,7 @@ fn each_line_names_the_setting_and_words_its_values_in_settings_units() {
             {"key": "repos", "now": ["web"], "back": ["api"]},
             {"key": "tickets.jira_moves.start.status", "now": "Done", "back": "—"},
         ], "at": "2026-11-05T14:32:00Z", "by": "Settings", "mark": "abc"});
-    let list = view(&preview);
+    let list = UndoView::view(&preview);
     let rows = list["rows"].as_array().unwrap();
     let line = |key: &str| rows.iter().find(|r| r["key"] == key).unwrap().clone();
     assert_eq!(line("check_interval")["section"], "Checking");

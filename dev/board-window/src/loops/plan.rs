@@ -80,18 +80,28 @@ pub fn cannot_check(result: &str) -> String {
     said_after(&CANNOT_CHECK, result)
 }
 
+/// A refactor build that ends "crate cycle <a> -> <b>": its park's why, "" when not. It starts with the line "who must answer:
+/// <who>" when the end has one, then the cycle (no title: the row has it)
+pub fn crate_cycle(result: &str) -> String {
+    static CYCLE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(crate cycle [^·]*?)\s*(?:·\s*(who must answer:.*))?$").expect("a fixed pattern"));
+    CYCLE.captures(result).map_or(String::new(), |c| match c.get(2) {
+        Some(who) => format!("{}; {}", who.as_str().trim(), c[1].trim()),
+        None => c[1].trim().to_string(),
+    })
+}
+
 /// A build or plan that ends "already fixed/built at base": the item is in its base. No failure while its ship runs; else parked
 pub fn already_built(result: &str) -> bool {
     static ALREADY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)already (?:fixed|built|done) at base").expect("a fixed pattern"));
     ALREADY.is_match(result)
 }
 
-/// A session that failed: not cut off, and its answer no READY, WAITING, "cannot check here" or "already built at base" (no
+/// A session that failed: not cut off, and its answer no READY, WAITING, "cannot check here", "crate cycle" or "already built at base" (no
 /// Opus retry for those: it would repeat the same checks, 2026-10-23)
 pub fn failed(end: &End) -> bool {
     let cut = end.stopped || end.limited || end.offline || end.login || end.credit;
     let answered = end.result.starts_with("READY ") || end.result.starts_with("WAITING ");
-    !cut && !answered && cannot_check(&end.result).is_empty() && !already_built(&end.result)
+    !cut && !answered && cannot_check(&end.result).is_empty() && crate_cycle(&end.result).is_empty() && !already_built(&end.result)
 }
 
 /// An answer file's name: what follows its last /

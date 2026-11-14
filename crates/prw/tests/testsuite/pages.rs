@@ -292,6 +292,56 @@ mod page_rules {
         }
     }
 
+    /// Classes that two parts style alone on 2026-11-14. A name only leaves this list.
+    const SHARED: [&str; 4] = ["onerow", "s2", "tgroup", "tkcard"];
+
+    /// The part of a stylesheet: the folder after `ui/` (a part's files are one part).
+    fn part(name: &str) -> &str {
+        name.strip_prefix("ui/")
+            .unwrap_or(name)
+            .split('/')
+            .next()
+            .unwrap_or(name)
+    }
+
+    #[test]
+    fn a_bare_class_is_styled_by_one_part() {
+        let mut owners: std::collections::BTreeMap<String, std::collections::BTreeSet<&str>> =
+            Default::default();
+        let sheets = ui("css");
+        for (name, css) in &sheets {
+            for class in rawlooks::bare_classes(css) {
+                owners.entry(class).or_default().insert(part(name));
+            }
+        }
+        let mut faults = Vec::new();
+        for (class, parts) in &owners {
+            let shared = SHARED.contains(&class.as_str());
+            if parts.len() > 1 && !shared {
+                let parts: Vec<&str> = parts.iter().copied().collect();
+                faults.push(format!(
+                    "`.{class}` is styled alone by {}. Give one part its own name.",
+                    parts.join(", ")
+                ));
+            }
+        }
+        for class in SHARED {
+            if owners.get(class).is_none_or(|parts| parts.len() < 2) {
+                faults.push(format!(
+                    "`.{class}` is styled alone by one part only: drop it from SHARED."
+                ));
+            }
+        }
+        assert!(faults.is_empty(), "{}", faults.join("\n"));
+    }
+
+    #[test]
+    fn a_planted_bare_class_is_found() {
+        let found = rawlooks::bare_classes(".a { } .b .c { } .d, .e:hover { }  (x) { .f { } }");
+        let want: std::collections::BTreeSet<String> = ["a", "d", "f"].map(String::from).into();
+        assert_eq!(found, want);
+    }
+
     #[test]
     fn components_use_colour_tokens_only() {
         for (name, css) in ui("css") {
@@ -743,7 +793,6 @@ const KEPT: &[(&str, &str, usize)] = &[
     ("spacing", "dashboard/ui/criteria/criteria.css", 6),
     ("spacing", "dashboard/ui/didpanel/didpanel.css", 18),
     ("spacing", "dashboard/ui/draftfold/draftfold.css", 5),
-    ("spacing", "dashboard/ui/draftpreview/draftpreview.css", 11),
     ("spacing", "dashboard/ui/dropdown/dropdown.css", 4),
     ("spacing", "dashboard/ui/duration/duration.css", 4),
     ("spacing", "dashboard/ui/findings/findings.css", 23),
@@ -1640,6 +1689,26 @@ mod rawlooks {
             selector.replace_range(start..(end + 1).min(selector.len()), &opened);
         }
         selector
+    }
+
+    /// Each class that a selector of `css` names alone (`.name`, nothing before or after it): `.a:hover`, `.b .a` and
+    /// `.a.b` do not count.
+    pub fn bare_classes(css: &str) -> std::collections::BTreeSet<String> {
+        let mut found = std::collections::BTreeSet::new();
+        for (selectors, _) in rules(css) {
+            for selector in split(&selectors) {
+                let selector = selector.trim();
+                let name = selector.strip_prefix('.');
+                if let Some(name) = name.filter(|n| {
+                    !n.is_empty()
+                        && n.chars()
+                            .all(|c| c.is_alphanumeric() || c == '-' || c == '_')
+                }) {
+                    found.insert(name.to_string());
+                }
+            }
+        }
+        found
     }
 
     /// The selectors of a list, cut at the commas that are not inside brackets.

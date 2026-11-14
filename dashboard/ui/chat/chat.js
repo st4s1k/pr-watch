@@ -56,6 +56,12 @@ const chatPart = (() => {
       const el = list.current; if (!el) return;
       if (atEnd.current) el.scrollTop = el.scrollHeight; else setAway(true);
     }, [last(messages)]);
+    useEffect(() => {                                   // the list's height changes (the slot's view opens or grows), so stay at the end if you were there
+      const el = list.current; if (!el || typeof ResizeObserver === "undefined") return;
+      const watch = new ResizeObserver(() => { if (atEnd.current) el.scrollTop = el.scrollHeight; });
+      watch.observe(el);
+      return () => watch.disconnect();
+    }, []);
     const scrolled = () => {
       setMenu(null);
       const el = list.current; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR;

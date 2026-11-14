@@ -99,6 +99,19 @@ impl fmt::Display for Fail {
 }
 
 impl Fail {
+    /// Whether Jira's answer found `field` wrong and nothing else, as in "HTTP 400: assignee: Please select a valid
+    /// user.". An answer that also names another field is not about `field` alone.
+    pub fn about(&self, field: &str) -> bool {
+        let Fail::Failed { line, .. } = self else {
+            return false;
+        };
+        let prefix = format!("{field}: ");
+        line.split_once(": ").is_some_and(|(_, found)| {
+            let mut found = found.split("; ").peekable();
+            found.peek().is_some() && found.all(|one| one.starts_with(&prefix))
+        })
+    }
+
     /// The HTTP status Jira gave, when it gave one.
     pub fn status(&self) -> Option<u16> {
         match self {

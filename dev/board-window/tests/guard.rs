@@ -21,7 +21,17 @@ fn stash_pop_is_refused_and_a_named_push_or_list_is_allowed() {
 #[test]
 fn pkill_that_matches_itself_is_refused() {
     assert!(refusal(&bash("pkill -f board-window/target/release/prw-dev")).is_some());
-    assert!(refusal(&bash("pkill -f '[b]oard-window/target/release/prw-dev'")).is_none());
+    let home = std::env::var("HOME").unwrap();
+    // the old allowed line, `[b]oard-window/...`, names no absolute folder: pkill-wide refuses it now, on purpose
+    assert!(refusal(&bash(&format!("pkill -f '{home}/Workspace/pr-watch/dev/[b]oard-window/target/release/prw-dev'"))).is_none());
+}
+
+#[test]
+fn a_pkill_that_names_no_absolute_folder_is_refused() {
+    let home = std::env::var("HOME").unwrap();
+    assert!(refusal(&bash("pkill -f '[n]extest run --no-fail-fast'")).is_some());
+    assert!(refusal(&bash(&format!("pkill -f '{home}/Workspace/pr-watch-work.noindex/x/[t]arget'"))).is_none());
+    assert!(refusal(&bash("pgrep -f '[n]extest'")).is_none());
 }
 
 #[test]

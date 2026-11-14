@@ -45,7 +45,7 @@ fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool, unit: Option<f64>) {
         b,
         first,
         lane_head(l, &b.read),
-        |_, _| {},
+        |ui, b| crate::lanecmd::builder_buttons(ui, b, l),
         |ui, b| {
             ui.add_space(6.0); // a little air under the title row
             flight(ui, b, l, unit);

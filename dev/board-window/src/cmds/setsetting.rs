@@ -13,13 +13,14 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 pub const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "refactor"]; // a runner's name here, its row in LANES by place
-const PARTS: [&str; 6] = ["plan.model", "plan.effort", "build.model", "build.effort", "workflows", "source"];
+const PARTS: [&str; 7] = ["plan.model", "plan.effort", "build.model", "build.effort", "workflows", "source", "builders"];
 pub const SOURCES: [&str; 3] = ["subscription", "api", "antigravity"];
 const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
 const KEEP_DAYS: i64 = 7;
 const MAX_DAYS: i64 = 365;
 pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor> \
 <plan.model|plan.effort|build.model|build.effort|workflows|source> [value] | \
+<runner|bugs|testfix|refactor> builders <1 or more> | \
 <groom|docsweep|doctor|triage> <model|effort|source> <value> | \
 <groom|docsweep|release|tests|systems> when \"<cron line, empty for off>\" | keep-logs-days <7 to 365> | \
 by-size <plan|build> <S|M|L|XL> <effort> | by-size review <M|L|XL> <model|effort> <value>";
@@ -56,6 +57,11 @@ fn changed(lane: &mut Value, part: &str, value: Option<&str>) {
             let now = value.map_or(lane["workflows"] != true, |v| v == "true");
             lane["workflows"] = json!(now);
         }
+        "builders" => {
+            if let Some(n) = value.and_then(|v| v.parse::<u32>().ok()) {
+                lane["builders"] = json!(n);
+            }
+        }
         "source" => {
             if let Some(v) = value.filter(|v| SOURCES.contains(v)) {
                 lane["source"] = json!(v);
@@ -77,6 +83,7 @@ fn shown(lane: &Value, part: &str) -> String {
         Some(Value::Bool(b)) => (if *b { "on" } else { "off" }).into(),
         Some(Value::String(s)) => s.clone(),
         Some(other) => other.to_string(),
+        None if part == "builders" => "1".into(),
         None => "undefined".into(),
     }
 }
@@ -160,6 +167,12 @@ fn lane_part(tools: &Path, runner: &str, part: &str, value: Option<&str>) -> Res
         return Err(wrong());
     }
     let (key, id) = LANES[at.unwrap_or_default()];
+    if part == "builders" {
+        if runner == "tools" {
+            return Err(Error::Refused("tools builders: the tools runner has one builder".into()));
+        }
+        value.and_then(|v| v.parse::<u32>().ok()).filter(|n| *n >= 1).ok_or_else(wrong)?;
+    }
     edit(tools, |all| {
         let got = all.get(id).or_else(|| all.get(key)).and_then(Value::as_object).cloned().unwrap_or_default();
         let mut now = Value::Object(got.clone()); // every key stays (refactor.builders too); the checked parts go over it

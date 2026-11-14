@@ -176,7 +176,6 @@
       "contains_as_str": 3
     },
     "pages": {
-      "contains_as_str": 2,
       "match_as_str": 1,
       "wildcard_own_enum": 2
     },

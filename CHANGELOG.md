@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Screen 1 keeps the reason an install failed and says Installing…
+
+- **Fixed** On a new Mac, the first screen keeps the reason an install or sign-in failed under its row. It stays until
+  you press that row's button again or the row turns green. Before, it was gone after 2 seconds.
+- **Changed** While an installer runs, its button says "Installing…" and cannot be pressed. Only the first missing step has
+  the main button.
+- **Changed** Without the GitHub CLI, the sign-in row has no button and says "After the GitHub CLI is installed."
+
 ### A finding and a comment on an opened My PRs card open as PR Watch draws them
 
 - **Changed** A finding, a teammate's comment and your call, opened on a My PRs card, are drawn by PR Watch. A fix you

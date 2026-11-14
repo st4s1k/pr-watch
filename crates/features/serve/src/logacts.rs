@@ -7,6 +7,7 @@ use prw_core::{clock, open};
 use serde_json::json;
 
 use crate::app::App;
+use crate::error::Read;
 
 fn said(ok: bool, message: String) -> Response {
     let code = if ok {
@@ -57,11 +58,10 @@ pub fn reveal_logs(app: &App) -> Response {
 pub fn support_bundle(app: &App) -> Response {
     let shared = &app.shared;
     let made = shared.reader().and_then(|conn| {
-        prw_activity::bundle::make(&shared.state_dir, &conn, clock::now())
-            .map_err(|why| why.to_string())
+        prw_activity::bundle::make(&shared.state_dir, &conn, clock::now()).map_err(Read::from)
     });
     match made {
-        Err(why) => said(false, why),
+        Err(why) => said(false, why.to_string()),
         Ok(file) => {
             let name = file
                 .file_name()

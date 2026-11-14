@@ -169,14 +169,7 @@ pub fn install(
         ));
     }
     let _ = fs::remove_dir_all(&unpack);
-    let opened = fs::File::open(&archive)
-        .map_err(|why| why.to_string())
-        .and_then(|file| {
-            zip::ZipArchive::new(file)
-                .and_then(|mut zip| zip.extract(&unpack))
-                .map_err(|why| why.to_string())
-        });
-    opened.map_err(|why| {
+    let unpacked = |why: &dyn std::fmt::Display| {
         refuse(
             "copy",
             format!(
@@ -184,7 +177,11 @@ pub fn install(
                 release.version
             ),
         )
-    })?;
+    };
+    let file = fs::File::open(&archive).map_err(|why| unpacked(&why))?;
+    zip::ZipArchive::new(file)
+        .and_then(|mut zip| zip.extract(&unpack))
+        .map_err(|why| unpacked(&why))?;
     let fresh = fs::read_dir(&unpack)
         .into_iter()
         .flatten()

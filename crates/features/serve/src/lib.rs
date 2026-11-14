@@ -7,6 +7,7 @@ mod asked;
 mod cards;
 mod chatroutes;
 mod dataversion;
+mod error;
 mod errorslice;
 mod exportpress;
 mod files;

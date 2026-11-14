@@ -12,6 +12,7 @@ use prw_core::prkey::PrKey;
 use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
+use crate::error::Read;
 use crate::header;
 
 type Ask = Query<HashMap<String, String>>;
@@ -47,25 +48,23 @@ async fn status(State(app): State<App>) -> Response {
 
 /// The whole state the page paints: the cards, the header's parts and what the updates know. A press of the page is
 /// answered with it too, which the page puts in place of its own.
-pub async fn state(app: &App) -> Result<Value, String> {
+pub async fn state(app: &App) -> Result<Value, Read> {
     let shared = app.shared.clone();
     let read = tokio::task::spawn_blocking(move || read_state(&shared))
         .await
-        .map_err(|why| why.to_string())
+        .map_err(Read::from)
         .and_then(|read| read);
     add_update(app, read).await
 }
 
 /// The state from the kept records, without `update`: it blocks, so off the async thread.
-pub fn read_state(shared: &Shared) -> Result<Value, String> {
+pub fn read_state(shared: &Shared) -> Result<Value, Read> {
     let conn = shared.reader()?;
-    let mut answer = prw_cards::status(&shared.state_dir, &conn, &shared.registry, clock::now())
-        .map_err(|why| why.line)?;
+    let mut answer = prw_cards::status(&shared.state_dir, &conn, &shared.registry, clock::now())?;
     header::add(shared, &conn, &mut answer);
     prw_sessions::page::on_cards(&conn, &mut answer)?;
-    prw_reviews::runs::on_cards(&conn, &mut answer).map_err(|why| why.line)?;
-    prw_fix::thread::on_cards(&conn, &shared.state_dir, clock::now(), &mut answer)
-        .map_err(|why| why.to_string())?;
+    prw_reviews::runs::on_cards(&conn, &mut answer)?;
+    prw_fix::thread::on_cards(&conn, &shared.state_dir, clock::now(), &mut answer)?;
     // last: a card's state reads what the calls above put on it (its thread's owners)
     prw_cards::minestate::on_cards(&mut answer, clock::now());
     Ok(answer)
@@ -83,7 +82,7 @@ pub async fn put_state(app: &App, answer: &mut Value) {
 }
 
 /// The answer with `update`: what the updates know now (prw-updates reads git, so off the async thread).
-async fn add_update(app: &App, read: Result<Value, String>) -> Result<Value, String> {
+async fn add_update(app: &App, read: Result<Value, Read>) -> Result<Value, Read> {
     let dir = app.shared.state_dir.clone();
     let update = tokio::task::spawn_blocking(move || prw_updates::status(&dir)).await;
     read.map(|mut answer| {
@@ -93,7 +92,7 @@ async fn add_update(app: &App, read: Result<Value, String>) -> Result<Value, Str
 }
 
 /// The summary's `update`: the version on offer while one is, else null (the menu bar's badge).
-async fn add_offer(app: &App, read: Result<Value, String>) -> Result<Value, String> {
+async fn add_offer(app: &App, read: Result<Value, Read>) -> Result<Value, Read> {
     let dir = app.shared.state_dir.clone();
     let update = tokio::task::spawn_blocking(move || prw_updates::status(&dir)).await;
     read.map(|mut answer| {
@@ -108,12 +107,9 @@ async fn add_offer(app: &App, read: Result<Value, String>) -> Result<Value, Stri
 
 async fn summary(State(app): State<App>) -> Response {
     let shared = &app.shared;
-    let read = shared
-        .reader()
-        .map_err(|why| why.to_string())
-        .and_then(|conn| {
-            prw_cards::summary(&shared.state_dir, &conn, &shared.registry).map_err(|why| why.line)
-        });
+    let read = shared.reader().and_then(|conn| {
+        prw_cards::summary(&shared.state_dir, &conn, &shared.registry).map_err(Read::from)
+    });
     answered(add_offer(&app, read).await)
 }
 
@@ -125,18 +121,15 @@ async fn reviewed(State(app): State<App>, Query(ask): Ask) -> Response {
         ask.get("number").and_then(|n| n.parse().ok()).unwrap_or(0),
     )
     .to_string();
-    let read = shared
-        .reader()
-        .map_err(|why| why.to_string())
-        .and_then(|conn| {
-            prw_cards::Card::all_in(&conn, &shared.registry, &shared.state_dir)
-                .and_then(|cards| {
-                    let card = cards.iter().find(|card| card.key == key);
-                    card.map(|card| prw_cards::ReviewMap::new(card).json(&conn, &cards))
-                        .transpose()
-                })
-                .map_err(|why| why.line)
-        });
+    let read = shared.reader().and_then(|conn| {
+        prw_cards::Card::all_in(&conn, &shared.registry, &shared.state_dir)
+            .and_then(|cards| {
+                let card = cards.iter().find(|card| card.key == key);
+                card.map(|card| prw_cards::ReviewMap::new(card).json(&conn, &cards))
+                    .transpose()
+            })
+            .map_err(Read::from)
+    });
     answered_map(read)
 }
 
@@ -153,27 +146,24 @@ async fn map(State(app): State<App>, Query(ask): Ask, which: Which) -> Response 
             which,
         ),
     };
-    let read = shared
-        .reader()
-        .map_err(|why| why.to_string())
-        .and_then(|conn| {
-            // a story's map lists its subtasks; any other ticket's is its own steps
-            if let Some(story) = ask
-                .get("ticket")
-                .and_then(|ticket| prw_tickets::story_map(&conn, ticket))
-            {
-                return Ok(Some(story));
-            }
-            // a ticket the app treats as stopped (its row draws Resume) does not run on its map either
-            let stopped = matches!(which, Which::Ticket)
-                && prw_tickets::stopped(&shared.state_dir, &conn, &key);
-            prw_cards::map(&conn, &shared.registry, &key, &which, stopped).map_err(|why| why.line)
-        });
+    let read = shared.reader().and_then(|conn| {
+        // a story's map lists its subtasks; any other ticket's is its own steps
+        if let Some(story) = ask
+            .get("ticket")
+            .and_then(|ticket| prw_tickets::story_map(&conn, ticket))
+        {
+            return Ok(Some(story));
+        }
+        // a ticket the app treats as stopped (its row draws Resume) does not run on its map either
+        let stopped =
+            matches!(which, Which::Ticket) && prw_tickets::stopped(&shared.state_dir, &conn, &key);
+        prw_cards::map(&conn, &shared.registry, &key, &which, stopped).map_err(Read::from)
+    });
     answered_map(read)
 }
 
 /// A map's answer: the map, 404 for a PR nothing is kept for, or the failure.
-fn answered_map(read: Result<Option<Value>, String>) -> Response {
+fn answered_map(read: Result<Option<Value>, Read>) -> Response {
     match read {
         Ok(Some(found)) => Json(found).into_response(),
         Ok(None) => (

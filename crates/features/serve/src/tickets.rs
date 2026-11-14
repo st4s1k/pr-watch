@@ -81,7 +81,7 @@ fn tab(shared: &Shared, fresh: bool) -> Value {
             answer["checking"] = json!(Power::of(&shared.state_dir).checking(clock::now()));
             answer
         }
-        Err(why) => json!({"ok": false, "message": why}),
+        Err(why) => json!({"ok": false, "message": why.to_string()}),
     }
 }
 
@@ -103,7 +103,7 @@ async fn groups(app: State<App>, Query(ask): Ask) -> Response {
                 prw_tickets::groups_of(&shared.state_dir, &conn, &asked),
             )
         }
-        Err(why) => (500, json!({"ok": false, "message": why})),
+        Err(why) => (500, json!({"ok": false, "message": why.to_string()})),
     })
     .await
 }
@@ -112,7 +112,7 @@ async fn comments(app: State<App>, Query(ask): Ask) -> Response {
     let key = ask.get("key").cloned().unwrap_or_default();
     work(app, move |shared| match shared.reader() {
         Ok(conn) => prw_tickets::comments(&shared.state_dir, &conn, &key),
-        Err(why) => (500, json!({"ok": false, "message": why})),
+        Err(why) => (500, json!({"ok": false, "message": why.to_string()})),
     })
     .await
 }

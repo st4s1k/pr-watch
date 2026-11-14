@@ -13,6 +13,7 @@ use prw_reviews::runs;
 use serde_json::json;
 
 use crate::app::App;
+use crate::error::Read;
 
 pub fn routes() -> Router<App> {
     Router::new().route("/api/runs", get(answer))
@@ -51,11 +52,11 @@ async fn answer(State(app): State<App>, Query(ask): Query<HashMap<String, String
         } else {
             runs::one(&conn, &key, at).map(|run| run.map(|run| json!({"run": run})))
         }
-        .map_err(|why| why.line)
+        .map_err(Read::from)
     });
     match read {
         Ok(Some(found)) => Json(found).into_response(),
         Ok(None) => failed(StatusCode::NOT_FOUND, "no such run"),
-        Err(why) => failed(StatusCode::INTERNAL_SERVER_ERROR, &why),
+        Err(why) => failed(StatusCode::INTERNAL_SERVER_ERROR, &why.to_string()),
     }
 }

@@ -5661,6 +5661,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   show on hover. The green go-on ring is back on the Week chart, its time on hover only. Why: the maintainer,
   2026-11-09 14:42, on the chart-limits dig: "picked mode but for every mode, I pick another, I see different stuff
   in the chart", and "ok" to the ring.
+  Then (2026-11-14). The usage gate's hold has one word, "Waits for room · <time>", in grey on every card. Those are Runners, the lane header, the queue row, In flight, the band and Usage. "Paused" is only for the maintainer's own pause. This replaces the amber "Paused for usage · goes on 18:12" of 2026-10-30 and the "builds held" pill. The gate's wait is grey everywhere, which ends its amber exception. Every card reads the hold from one source, the gate's own file `state/gate-held.json`, not from runners' log lines. Why: the maintainer, 2026-11-14 04:12, "yes on ux1", after 04:08, "1. what names list them". The dev chat took the Recommended pick, "Waits for room · <time>" in grey everywhere, while the maintainer was away. Tools item `waits-for-room`.
+  Then (2026-11-14). The devboard gets a parts picture and a rule test. The picture is in `dev/board-window/tests/look.rs` and shows every shared part in normal, hover, disabled, busy and error. The test refuses raw colours, raw sizes and `TableBuilder::new` outside `theme.rs` and `tables.rs`, and its allow-list only shrinks. Why, the maintainer, 2026-11-14 04:08, "3. yes". Tools item `devboard-parts-rules`.
 
 - **The dev board reads the state in Rust, inside the window (2026-10-29).** The window reads dev/state, the queue
   folder and the logs itself (serde_json), keeps the read in memory and reads a file again only when it changes.
@@ -7084,6 +7086,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-13). The devboard's group "Waiting on the side" is gone, and so are `dev/inbox/` and `inbox-take`. An
   inbox file never waited on the maintainer: the runner took it in at its next pass. "Needs your answer" stays in
   /progress only. Why: the maintainer on 2026-11-11, "your picks btw". The picks were to remove the group and its inbox
+  Then (2026-11-14). A runner's and a job's "Share of the week" is called "Share of use". It is each one's part of what the week used, and the parts add up to 100 %. It was a runner's units over 1 % of the week with the resets added back, so five runners read 131 % while This week said 49.7 %. Why, the maintainer, 2026-11-14 04:08, "2. yes". Tools item `share-of-use`.
   count, with no "Needs your answer" in its place. Tools item inbox-goes.
 - **A queue item is a JSON file in its state's folder that points to its markdown content (2026-10-27).** Content:
   `dev/queue/items/<id>.md`, prose, never moves, never parsed. State: `dev/queue/<lane>|parked|later|done/.../<id>.json`

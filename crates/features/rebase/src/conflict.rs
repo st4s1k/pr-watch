@@ -8,7 +8,7 @@ use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Failure};
-use prw_core::{checkouts, keep, log};
+use prw_core::{checkouts, log};
 use prw_pr::done;
 use prw_pr::engine::Ctx;
 use prw_pr::pr::Pr;
@@ -204,7 +204,7 @@ pub fn call(
     if git.rebasing(&folder) {
         let _ = git.run(&folder, &["rebase", "--abort"]);
     }
-    keep::note_put(ctx.conn, "call", &key, why)?;
+    prw_sessions::called::Called { pr: &key, why }.keep(ctx)?;
     start::clear(ctx, &key)?;
     log::action(&format!("{key}: conflict: your call: {why}"));
     done::apply(ctx, &key, Pr::YourCall.id(), &job)?;

@@ -3850,6 +3850,26 @@ mod my_prs_band {
     }
 
     #[test]
+    fn a_session_call_row_opens_on_its_reason() {
+        let why = "The failure is outside the repo.";
+        let point = json!({"point": 7, "kind": "sessioncall", "say": "The check session could not fix test",
+            "owner": "you", "words": why});
+        let line = json!({"state": "not", "left": 1, "checks": false, "items": [point.clone()]});
+        let mut open = pr(1, "2026-11-02T09:00:00Z", reviewed(json!([])));
+        open["calls"] = json!([{"key": "call:sessioncall"}]);
+        open["ready"] = json!({"missing": [point], "line": line});
+        let drawn = band(&status(json!([open]), json!({})));
+        let rows = drawn["cards"][0]["fold"]["rows"].as_array().unwrap();
+        let row = rows
+            .iter()
+            .find(|row| row["kind"] == "sessioncall")
+            .expect("its row");
+        assert_eq!(row["body"], true);
+        assert_eq!(row["open"], true);
+        assert_eq!(row["opens"]["text"], why);
+    }
+
+    #[test]
     fn a_press_on_a_fold_part_is_kept() {
         let s = watching(&[(401, node(401, "me", "Mine", json!({})))]);
         let server = Server::start(&s, &[("PRW_NOW", T0)]);

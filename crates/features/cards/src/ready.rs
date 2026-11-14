@@ -7,9 +7,11 @@ use serde_json::{json, Value};
 
 use prw_core::checkouts;
 
+use prw_pr::jobs::Job;
 use prw_pr::pr::Pr;
 
 use crate::card::Card;
+use crate::minefold::SESSION_CALL;
 
 pub(crate) fn plural(count: u32, one: &str) -> String {
     format!("{count} {one}{}", if count == 1 { "" } else { "s" })
@@ -266,6 +268,9 @@ impl<'a> Ready<'a> {
     /// Point 7: what waits for your call. A card in Your call with a teammate's comment open says how many fix sessions
     /// ended and how many comments are still open, once; any other call says only that it is yours.
     fn call_point(&self) -> Value {
+        if let Some(item) = self.session_call_point() {
+            return item;
+        }
         let comments = self.card.pic.teammate_comments;
         if self.card.state != Pr::YourCall || comments == 0 {
             return plain(7, "calls", "Waits for your call · you", "you");
@@ -284,6 +289,40 @@ impl<'a> Ready<'a> {
             item["link"] = link;
         }
         item
+    }
+
+    /// Point 7 of a card whose check or conflict session made the call: what it could not settle, and its reason.
+    fn session_call_point(&self) -> Option<Value> {
+        let (job, call) = self.card.session_call()?;
+        let pic = &self.card.pic;
+        let say = if job == Job::Conflict {
+            format!(
+                "The conflict session could not settle the conflict with {}",
+                if pic.base.is_empty() {
+                    "main"
+                } else {
+                    &pic.base
+                }
+            )
+        } else {
+            let names: Vec<&str> = pic
+                .checks
+                .rows
+                .iter()
+                .map(|row| row.name.as_str())
+                .collect();
+            format!(
+                "The check session could not fix {}",
+                if names.is_empty() {
+                    "the check".to_string()
+                } else {
+                    names.join(", ")
+                }
+            )
+        };
+        let mut item = plain(7, SESSION_CALL, &say, "you");
+        item["words"] = json!(call.why);
+        Some(item)
     }
 
     /// The first open comment as a link to it on GitHub, "and N more" when several: {text, url}. None without a url.

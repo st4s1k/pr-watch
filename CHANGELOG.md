@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A failing check's card says what PR Watch tried
+- **Added** The opened card of a failing check says "PR Watch ran it again at 12:29 · failed again" and "Check session
+  <name> looked at 12:47 and told you"; the name opens its screen. After your Re-run the row says "re-running ·
+  started 23:38".
+- **Changed** The call row of a check or conflict session reads "The check session could not fix test" and starts
+  open on the session's reason. `prw-merge` keeps each rerun with its time and who ran it.
+
 ### A ticket's PR cards on My PRs reach the band's edges
 
 - **Fixed** On My PRs, the PR cards of a story, of a ticket with several PRs and under "No ticket" sat 18 px inside the band on each side. They now have the same edges as a card with no group.

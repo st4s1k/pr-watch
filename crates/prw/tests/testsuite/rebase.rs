@@ -317,6 +317,29 @@ pub(crate) mod pr_rebase {
     }
 
     #[test]
+    fn a_conflict_call_says_on_the_card_that_the_conflict_session_could_not_settle_it() {
+        let w = World::new(ON);
+        conflicting(&w);
+        check(&w.s);
+        let run =
+            w.s.prw(&["conflicts-call", "orders", "167", "Which side wins?"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let server = Server::start(&w.s, &[]);
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        server.stop();
+        let missing = status["myPrs"][0]["ready"]["missing"].clone();
+        let point = missing
+            .as_array()
+            .and_then(|all| all.iter().find(|point| point["kind"] == "sessioncall"))
+            .unwrap_or_else(|| panic!("no session call in {missing}"));
+        assert_eq!(
+            point["say"],
+            "The conflict session could not settle the conflict with main"
+        );
+        assert_eq!(point["words"], "Which side wins?");
+    }
+
+    #[test]
     fn the_trial_merge_finds_a_conflict_github_has_not_seen() {
         let w = World::new(ON);
         let remote = remote(&w.s);

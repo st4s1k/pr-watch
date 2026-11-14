@@ -2001,7 +2001,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
 - **My PRs: a colour and a word per state, what needs you first, every card folds.** Amber findings, red behind main
   or conflicts, blue reviewing, grey queued, base moved or not reviewed, green clean, in the mark and the words of
   the card's row (look A: no coloured edge). The ones that need you come first and open; the rest are one row. A
-  click on the row opens or folds a card until its word changes; a `#my-prs/<repo>/<n>` link always opens it.
+  click on the row opens or folds a card until the next press; a `#my-prs/<repo>/<n>` link always opens it.
   Under the row's words, what it waits for and on whom ("waits for API-12", "waits for an approval").
   A muted › before each title, right on a closed row, down on an opened one. Opened, as `mockups/cardparts` (C2 + ›,
   `specs/mycard-parts-accepted.png`): the card on its own darker flat surface (78 % panel, 22 % black, a faint edge,
@@ -2078,7 +2078,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   your calls, "an approval", the open items), who is on the rest under it ("API-7 on 2 items"), else why ("test
   failed", "pick a session"). A session on it keeps the state's words (amber findings, "waits for API-12"), and so
   do the states with a word of their own (reviewing, queued, behind, a story's wait). The menu-bar panel keeps the
-  state's words. A card you folded or opened stays so until the row's word changes, not its minutes stuck.
+  state's words.
   `ui/minesay/` loses the lines that whose move now says: your calls, your approval in a session's window, a session
   that did not get the findings, said not mine or ended, and none told. The page grows by 2 KB: dashboard_bytes
   raised to 1059398.
@@ -2117,6 +2117,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   gone.
   Then (2026-10-26) a My PRs card's title gets its own line, two at most, then "…"; the state sentence sits on the
   next line at the same left edge on every card (see "A PR's number sits in a column", Then 2026-10-26).
+  Then (2026-11-14) a press on a row opens or folds the card until the next press, not until its word changes; the
+  kept row holds open or closed only. Was: a click opens or folds a card until its word changes. The band reuses a status under 10 s old. Why: the folds looked dead: each
+  press read the whole state again, 1.7 to 2.9 s, and #207 folded itself when its word went green (topic
+  my-prs-folds-dead).
 - **A My PRs card opens with "Ready" or "Not ready · N left"; its fold lists only the points not green, each with its
   owner.** One module decides (`bin/myprs/ready.py`), on the head, with seven points: (1) the private review read this
   head and nothing of it is open or only in your checkout; (2) every teammate comment answered and read; (3) every

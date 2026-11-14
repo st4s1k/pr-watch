@@ -120,7 +120,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   green again or the PR moves to a new head.
 - The ones that need you come first, open; the rest are one line each. Within each state, the PR that last moved
   is on top. A click on the row opens or folds it, and its **›** turns (with the keys: Tab to the row, then
-  Enter); it stays so until the card's word changes.
+  Enter); it stays so until you press it again.
 - Under the row's state words, *"ready"* (*"ready · waits for an approval"* while it has none) or the first thing
   missing with who acts: *"2 findings · API-12"*, *"test failed · API-12"*, *"Conflicts with main · you"*, *"Behind main · you claimed API-12"* (a ticket you claimed). A thing a
   session is on names that session, never you.

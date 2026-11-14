@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### My PRs: a card row press shows at once
+
+- **Fixed** A press on a card's row opens or folds it at once, even while the server is busy. The band reuses a status under 10 seconds old.
+- **Fixed** A card you opened or folded stays so when its state changes, until you press it again.
+
 ### Core and testkit: one file per type
 
 - **Changed** Nothing changes for you, only the code. In `prw-core`, files without a type fall from 12 to 4 and

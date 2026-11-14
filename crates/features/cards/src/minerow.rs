@@ -93,32 +93,11 @@ impl<'a> Row<'a> {
             .then(newest)
     }
 
-    /// What a kept fold is kept for: the state's kind and word, and whether it needs you. The minutes an item is
-    /// stuck are not a new word.
-    pub(crate) fn fold_kind(&self) -> String {
-        let word = text(&self.state()["word"]);
-        let minutes = |tail: &str| {
-            let count = tail.strip_suffix(" min").unwrap_or("");
-            !count.is_empty() && count.bytes().all(|b| b.is_ascii_digit())
-        };
-        let said = match word.rsplit_once(" · stuck ") {
-            Some((what, tail)) if minutes(tail) => what,
-            _ => word,
-        };
-        let needs = if self.needs() { " needs" } else { "" };
-        format!("{} {said}{needs}", self.kind())
-    }
-
-    /// A kept fold (`{open, kind}`) holds while the card's word is the one it was kept for.
-    pub(crate) fn holds(&self, kept: &Value) -> bool {
-        kept["kind"] == self.fold_kind().as_str()
-    }
-
-    /// Whether the card is open: as you left it (`kept`) while that holds; else what needs you or waits for your
+    /// Whether the card is open: as you left it (`kept`: `true`, `false`, or an old row's `{open, kind}`, read by its open); else what needs you or waits for your
     /// call is open, the rest folded.
     pub(crate) fn open(&self, kept: Option<&Value>) -> bool {
-        match kept.filter(|kept| self.holds(kept)) {
-            Some(kept) => truthy(&kept["open"]),
+        match kept {
+            Some(kept) => truthy(kept.get("open").unwrap_or(kept)),
             None => self.needs() || self.calls() > 0,
         }
     }

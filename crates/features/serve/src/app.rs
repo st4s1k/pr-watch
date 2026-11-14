@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use prw_core::laststatus::LastStatus;
 use prw_core::log;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
@@ -37,6 +38,8 @@ pub struct Shared {
     pub registry: Arc<Registry>,
     /// The check loop: Check now, the power, the status.
     pub watcher: Arc<Watcher>,
+    /// The last status read and when: the band's reads under 10 s reuse it.
+    pub last: LastStatus,
     /// Quit: prw serve ends.
     pub quit: watch::Sender<bool>,
 }
@@ -124,6 +127,7 @@ async fn serve(
         terminals: Default::default(),
         registry,
         watcher: watcher.clone(),
+        last: LastStatus::default(),
         quit,
     });
     let local = App {

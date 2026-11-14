@@ -2926,7 +2926,7 @@ mod my_prs_band {
     }
 
     #[test]
-    fn a_card_opens_by_the_rule_until_a_press_and_again_when_its_word_changes() {
+    fn a_card_opens_by_the_rule_until_a_press_and_stays_when_its_word_changes() {
         let open = reviewed(json!([{"id": "f1"}]));
         let mut called = reviewed(json!([]));
         called["calls"] = json!([{"key": "call:f2"}]);
@@ -2960,14 +2960,9 @@ mod my_prs_band {
             "a call and what needs you are open, the rest folded"
         );
 
-        let folded = mineband::fold(&answer, "orders#2", false).unwrap();
-        assert_eq!(
-            folded,
-            json!({"open": false, "kind": "findings 1 finding needs"})
-        );
-        let opened = mineband::fold(&answer, "orders#1", true).unwrap();
-        assert_eq!(opened, json!({"open": true, "kind": "clean Nothing found"}));
-        assert_eq!(mineband::fold(&answer, "orders#9", true), None);
+        assert!(mineband::has(&answer, "orders#2"));
+        assert!(!mineband::has(&answer, "orders#9"));
+        let (folded, opened) = (json!(false), json!(true));
         let kept = |key: &str| match key {
             "orders#2" => Some(folded.clone()),
             "orders#1" => Some(opened.clone()),
@@ -2982,39 +2977,23 @@ mod my_prs_band {
             ],
             "your press is kept"
         );
+
+        // the word changed: #2 is green now, and the press still holds
+        let green = status(
+            json!([pr(2, "2026-11-02T08:00:00Z", reviewed(json!([])))]),
+            json!({}),
+        );
         assert_eq!(
-            mineband::band(&answer, &kept, now())["stale"],
-            json!([]),
-            "both still hold"
+            opens(&green, &kept),
+            [said("orders#2", false)],
+            "the word changed, the press holds"
         );
 
-        let other = |key: &str| {
+        // an old row that holds a word reads as its open
+        let old = |key: &str| {
             (key == "orders#2").then(|| json!({"open": false, "kind": "queued Queued"}))
         };
-        assert_eq!(
-            opens(&answer, &other)[1],
-            said("orders#2", true),
-            "kept for another word: the rule again"
-        );
-        assert_eq!(
-            mineband::band(&answer, &other, now())["stale"],
-            json!(["orders#2"]),
-            "and that fold is to be forgotten: it must not come back with its word"
-        );
-
-        // the minutes an item is stuck are not a new word
-        let stuck = |since: &str| {
-            let mut late = reviewed(json!([{"id": "f1"}]));
-            late["thread"] = json!({"owners": {"f1": {"kind": "stuck", "since": since}}});
-            status(json!([pr(2, "2026-11-02T08:00:00Z", late)]), json!({}))
-        };
-        let (before, after) = (stuck("2026-11-02T09:40:00Z"), stuck("2026-11-02T09:30:00Z"));
-        let kept = mineband::fold(&before, "orders#2", false).unwrap();
-        assert_eq!(kept["kind"], "findings 1 finding needs");
-        assert_eq!(
-            opens(&after, &|_| Some(kept.clone())),
-            [said("orders#2", false)]
-        );
+        assert_eq!(opens(&answer, &old)[1], said("orders#2", false));
     }
 
     #[test]
@@ -3134,7 +3113,7 @@ mod my_prs_band {
         );
 
         // open, a ready line is the fold's under the row, not the row's
-        let opened = mineband::band(&answer, &|key| mineband::fold(&answer, key, true), now());
+        let opened = mineband::band(&answer, &|_| Some(json!(true)), now());
         let first = &opened["cards"].as_array().unwrap();
         let one = first.iter().find(|card| card["number"] == 1).unwrap();
         assert_eq!((&one["open"], &one["fact"]), (&json!(true), &Value::Null));
@@ -3164,6 +3143,25 @@ mod my_prs_band {
     fn check(s: &Sandbox) {
         let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
         assert_eq!(run.code, 0, "{}", run.err);
+    }
+
+    #[test]
+    fn a_band_read_inside_ten_seconds_shows_the_status_kept_not_a_new_read() {
+        let s = watching(&[(401, node(401, "me", "Mine", json!({})))]);
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let first = server.page("/my-prs").body;
+        assert_eq!(first.matches("card minecard").count(), 1, "{first}");
+        open_prs(
+            &s,
+            &[
+                (401, node(401, "me", "Mine", json!({}))),
+                (402, node(402, "me", "Other", json!({}))),
+            ],
+        );
+        check(&s);
+        let again = server.page("/my-prs").body;
+        assert_eq!(again.matches("card minecard").count(), 1, "{again}");
+        server.stop();
     }
 
     #[test]
@@ -3234,7 +3232,7 @@ mod my_prs_band {
         let shut = server.form("/my-prs/fold", &[("key", "orders#401"), ("open", "0")]);
         assert!(shut.body.contains(folded), "{}", shut.body);
 
-        // a fold kept for another word is forgotten at the next read, so it cannot come back with that word
+        // a press is kept as open or closed only; an old row with a word reads as its open
         let memory = |value: Option<&str>| -> String {
             let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
             let key = "fold.mine.orders#401";
@@ -3247,15 +3245,13 @@ mod my_prs_band {
             })
             .unwrap()
         };
-        assert_eq!(
-            memory(None),
-            r#"{"kind":"unreviewed Not reviewed yet","open":false}"#
-        );
-        memory(Some(r#"{"kind":"clean Nothing found","open":true}"#));
-        let ruled = server.page("/my-prs").body;
-        assert!(ruled.contains(folded), "the rule again: {ruled}");
-        assert_eq!(memory(None), "", "forgotten");
-        assert!(server.page("/my-prs").body.contains(folded));
+        assert_eq!(memory(None), "false");
+        let old = r#"{"kind":"clean Nothing found","open":true}"#;
+        memory(Some(old));
+        let read = server.page("/my-prs").body;
+        assert!(read.contains(open), "an old row reads as its open: {read}");
+        assert_eq!(memory(None), old, "nothing forgotten");
+        memory(Some("false"));
 
         let unknown = server.form("/my-prs/fold", &[("key", "orders#999"), ("open", "1")]);
         assert_eq!(unknown.code, 404, "{}", unknown.body);

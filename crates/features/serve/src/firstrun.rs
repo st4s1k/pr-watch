@@ -21,7 +21,15 @@ pub fn setup(app: &App) -> Setup {
     let (shared, on_phone) = (app.shared.clone(), app.shared.clone());
     let (state, cards) = (app.shared.clone(), app.shared.clone());
     Setup {
-        status: Arc::new(move || crate::cards::read_state(&cards).map_err(Into::into)),
+        // the band's status: the last read while under 10 s old, else a fresh one
+        status: Arc::new(move || {
+            let fresh = || crate::cards::read_state(&cards);
+            cards
+                .last
+                .recent()
+                .map_or_else(fresh, Ok)
+                .map_err(Into::into)
+        }),
         phone_state: Arc::new(move || state.phone.answer(&state)),
         phone_switch: Arc::new(move |on| {
             let shared = on_phone.clone();
@@ -78,7 +86,7 @@ pub fn setup(app: &App) -> Setup {
         },
         cards: Cards {
             band: prw_cards::mineband::band,
-            fold: prw_cards::mineband::fold,
+            has: prw_cards::mineband::has,
         },
     }
 }

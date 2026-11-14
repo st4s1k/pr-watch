@@ -1,6 +1,6 @@
 //! The My PRs band as `prw` draws it (`GET /my-prs`): how many PRs, how many in each state, whether anything goes
-//! to GitHub by itself, and each card's row in the band's order. A fold you pressed is kept as `{open, kind}` and
-//! holds until the card's word changes: from then on it is `stale`, and whoever keeps the folds forgets it.
+//! to GitHub by itself, and each card's row in the band's order. A fold you pressed is kept as open or closed and
+//! holds until your next press.
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, truthy};
@@ -19,31 +19,28 @@ const COUNTS: [(&[&str], &str); 6] = [
 /// The switches that send to GitHub by themselves: with one on, the note no longer says "nothing goes to GitHub".
 const WRITERS: [&str; 2] = ["autoRebase", "autoMerge"];
 
-/// The band from the status `answer`. `kept` gives a card's kept fold by its key ("orders#12"), none when you never
-/// pressed its row, and a part of its fold by "orders#12 ready". `stale` names the cards whose kept fold was for another word: the rule opens or folds them again.
+/// The band from the status `answer`. `kept` gives a card's kept fold (`true` or `false`) by its key ("orders#12"), none
+/// when you never pressed its row, and a part of its fold by "orders#12 ready".
 pub fn band(answer: &Value, kept: &dyn Fn(&str) -> Option<Value>, now: i64) -> Value {
     let mut rows: Vec<Row> = list(&answer["myPrs"]).iter().map(Row::of).collect();
     rows.sort_by(Row::order);
-    let (mut cards, mut stale) = (Vec::new(), Vec::new());
-    for row in &rows {
-        let fold = kept(&row.key());
-        if fold.as_ref().is_some_and(|fold| !row.holds(fold)) {
-            stale.push(row.key());
-        }
-        cards.push(row.json(answer, now, row.open(fold.as_ref()), kept));
-    }
+    let cards: Vec<Value> = rows
+        .iter()
+        .map(|row| row.json(answer, now, row.open(kept(&row.key()).as_ref()), kept))
+        .collect();
     json!({
         "count": rows.len(), "counts": counts(&rows),
         "writes": WRITERS.iter().any(|switch| truthy(&answer[*switch]["on"])),
-        "cards": cards, "stale": stale,
+        "cards": cards,
     })
 }
 
-/// What to keep for a press on the row of the card `key`: `{open, kind}`. None when the status has no such card.
-pub fn fold(answer: &Value, key: &str, open: bool) -> Option<Value> {
-    let mut rows = list(&answer["myPrs"]).iter().map(Row::of);
-    let row = rows.find(|row| row.key() == key)?;
-    Some(json!({"open": open, "kind": row.fold_kind()}))
+/// Whether the status has a card of this key.
+pub fn has(answer: &Value, key: &str) -> bool {
+    list(&answer["myPrs"])
+        .iter()
+        .map(Row::of)
+        .any(|row| row.key() == key)
 }
 
 /// "2 need you", "1 reviewing", ...: the ones that need you first, and counted only there.

@@ -100,6 +100,8 @@ pub fn y_marks(base: f64, floor: f64, high: f64) -> Vec<(f64, String)> {
 /// The y axis's step: a few round numbers up the day's height
 pub fn step(high: f64) -> f64 {
     match high {
+        h if h > 90.0 => 20.0,
+        h if h > 40.0 => 10.0,
         h if h > 16.0 => 5.0,
         h if h > 6.0 => 2.0,
         h if h > 2.0 => 1.0,
@@ -121,6 +123,9 @@ mod tests {
 
     #[test]
     fn the_height_steps_in_round_numbers() {
+        assert_eq!(step(95.0), 20.0);
+        assert_eq!(step(80.0), 10.0);
+        assert_eq!(step(54.0), 10.0);
         assert_eq!(step(18.1), 5.0);
         assert_eq!(step(13.9), 2.0);
         assert_eq!(step(4.0), 1.0);

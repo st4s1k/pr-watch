@@ -2,7 +2,7 @@
 // board's DayChart.tsx, DayWho.tsx and daychart.ts draw it from the window's own numbers (usage.chart.days): one
 // day of the week, the one that holds now or one picked on the week chart, hour by hour from the reset's hour to the
 // same hour next day. Over the chart: "Day", the step to the day before and after, back to the week, and who used how
-// much that day. The chart: the day's use from 0 at its first hour as three bands by who (the builds at the foot, PR
+// much that day. The chart: the day's use as three bands, levels from 0 %, by who (the builds at the foot, PR
 // Watch, your sessions on top), the calendar and what the week allowed that day, where builds stop (red), the builds'
 // line (blue, dashed) and their own use; on the day that holds now the week from now, dotted, and the gate's room for
 // the next build as a bar on the dot. Under the bands, in the same plot so the hours line up, each hour by who. Then

@@ -4,11 +4,11 @@
 use eframe::egui::{Color32, Rgba};
 use egui_plot::{FilledArea, PlotUi};
 
-/// The area from 0 up to the points, in `colour` at `alpha`, as `Line::fill` drew it
-pub fn under(p: &mut PlotUi<'_>, pts: &[[f64; 2]], colour: Color32, alpha: f32) {
+/// The area from `foot` up to the points, in `colour` at `alpha`, as `Line::fill` drew it
+pub fn under(p: &mut PlotUi<'_>, pts: &[[f64; 2]], foot: f64, colour: Color32, alpha: f32) {
     let xs: Vec<f64> = pts.iter().map(|q| q[0]).collect();
-    let tops: Vec<f64> = pts.iter().map(|q| q[1]).collect();
-    let floor = vec![0.0; xs.len()];
+    let tops: Vec<f64> = pts.iter().map(|q| q[1].max(foot)).collect();
+    let floor = vec![foot; xs.len()];
     let fill = Rgba::from(colour).to_opaque().multiply(alpha);
     p.add(
         FilledArea::new("", &xs, &floor, &tops)

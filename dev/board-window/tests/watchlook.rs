@@ -138,6 +138,25 @@ fn a_failed_release_gets_a_doctor_and_is_cut_again_in_its_own_lane_and_its_own_t
 }
 
 #[test]
+fn a_third_builders_failed_release_is_cut_again_as_builder_3() {
+    let mut w = Made { results: [doc("READY - doctor · ok")].into(), log: vec![ago(1, "[bugs 3]   release v1.80.1 failed (see x)")], ..world() };
+    w.set("sessions.json", r#"{"bugs":{"builders":3}}"#);
+    w.alive(&["pr-watch-tests", "pr-watch-bugs", "pr-watch-bugs-3"]);
+    look_once(&mut w);
+    assert_eq!(w.started, ["pr-watch-release-again LANE=bugs BUILDER=3 /t/board-window/target/release/prw-dev run release again"]);
+}
+
+#[test]
+fn a_builder_over_the_count_is_watched_while_it_runs() {
+    let mut w = world();
+    w.set("sessions.json", r#"{"bugs":{"builders":2}}"#);
+    w.alive(&["pr-watch-tests", "pr-watch-bugs-3"]);
+    w.pane("pr-watch-bugs-3", "100"); // the look finds it among the panes
+    look_once(&mut w);
+    assert!(w.file(".watchdog-up").contains("pr-watch-bugs-3"), "still on its item: still watched");
+}
+
+#[test]
 fn a_release_doctors_commit_is_pushed_before_any_new_cut() {
     let mut w = Made { results: [doc("READY 69faa9160000000000000000000000000000abcd doctor · picture fixed")].into(), log: vec![ago(1, "  release v1.80.0 failed (see x)")], ..world() };
     w.alive(&["pr-watch-tests", "pr-watch-queue"]);
@@ -670,7 +689,17 @@ fn a_systems_look_that_fails_is_one_line_never_the_watchdogs_end() {
 }
 
 #[test]
-fn with_one_refactor_builder_the_watchdog_leaves_the_second_alone() {
+fn the_watchdog_starts_builders_up_to_the_count_and_leaves_the_rest() {
+    let mut three = world();
+    three.set("sessions.json", r#"{"bugs":{"builders":3}}"#);
+    three.set(".watchdog-up", "pr-watch-bugs-3\n");
+    look_once(&mut three);
+    assert_eq!(names(&three.started), ["pr-watch-bugs-3"], "a gone third builder starts again");
+    let mut two = world();
+    two.set("sessions.json", r#"{"bugs":{"builders":2}}"#);
+    two.set(".watchdog-up", "pr-watch-bugs-3\n");
+    look_once(&mut two);
+    assert!(two.started.is_empty(), "over the count: not watched");
     let mut two = world();
     two.set("sessions.json", r#"{"refactor":{"builders":2}}"#);
     two.set(".watchdog-up", "pr-watch-refactor-2\n");

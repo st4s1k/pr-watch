@@ -2,8 +2,9 @@
 // new line from the lane, no new step from the session, the Mac's sleep not counted), how a runner ended, and a release that
 // failed. Pure: what is seen comes in as a Look. It was devboard/hooks/reader/lanehang.ts and
 // runner/ts/trouble.ts; tests/watchstuck.rs.
-use super::lanes::{lanes, lines_of, Lane};
+use super::lanes::{lines_of, Lane};
 use crate::bundle::PROGRAM;
+use crate::control::builder::of_tmux;
 use crate::reader::hang::{self, Note, Step};
 use crate::reader::jobs::{suite_minutes, walk};
 use crate::reader::lanes::{stamp_at, text};
@@ -83,7 +84,11 @@ fn last_step(steps: &str, now: Timestamp) -> Option<Timestamp> {
 pub fn look_of<'a>(l: &Lane, s: &'a Seen, steps_of: &mut dyn FnMut(&str) -> String, mtime_of: &mut dyn FnMut(&str) -> Option<i64>) -> Look<'a> {
     let tree_of = |o: &Lane| procs::trees_in(&s.table, &s.panes, &[o.tmux]).remove(0);
     let tree = tree_of(l);
-    let theirs = |pid: &str| !pid.is_empty() && !tree.contains(pid) && lanes().iter().any(|o| o.runner && o.key != "tools" && o.key != l.key && tree_of(o).contains(pid));
+    let mut names: Vec<&str> = s.panes.iter().map(|(name, _)| name.as_str()).filter(|name| *name != l.tmux && of_tmux(name).is_some_and(|(row, _)| row.0 != "tools")).collect();
+    names.sort();
+    names.dedup();
+    let others = procs::trees_in(&s.table, &s.panes, &names); // every other runner's, builders too
+    let theirs = |pid: &str| !pid.is_empty() && !tree.contains(pid) && others.iter().any(|t| t.contains(pid));
     let mut steps: HashMap<String, Option<Timestamp>> = HashMap::new();
     for (answer, label) in procs::sessions_in(&s.table, &tree) {
         let step = last_step(&steps_of(&answer), s.now); // a session that works is no hang, though its lane is quiet

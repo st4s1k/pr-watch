@@ -155,7 +155,7 @@ fn each_runner_is_named_by_its_lane_and_a_doctor_by_who() {
     assert_eq!(of("tools", "", ""), ["the tools runner", "[tools] ", "", "tools"]); // it shares the feature runner's shipped mark
     assert_eq!(of("refactor", "1", ""), ["the Refactor runner", "[refactor] ", "refactor", "refactor"]);
     assert_eq!(of("refactor", "2", ""), ["the Refactor runner", "[refactor 2] ", "refactor2", "refactor"]);
-    assert_eq!(of("bugs", "2", ""), ["the bug runner", "[bugs] ", "bugs", "bugs"]); // only the Refactor lane has a second builder
+    assert_eq!(of("bugs", "2", ""), ["the bug runner", "[bugs 2] ", "bugs2", "bugs"]); // any build lane has more builders
     assert_eq!(of("nonsense", "", ""), ["the runner", "", "", "app"]);
     assert_eq!(of("bugs", "", "a doctor"), ["a doctor", "[bugs] ", "bugs", "bugs"]);
     assert_eq!(Lane::of("", "", "", "bugs").folder, "bugs"); // the board's Park names the row's queue folder

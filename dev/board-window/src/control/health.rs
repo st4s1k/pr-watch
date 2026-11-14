@@ -3,7 +3,8 @@
 // answer. Six rules, each a function of the facts; `facts` reads them for real and read only. The board's own read is made in this
 // process (progress::data), so it can fail no more.
 use super::holds::{held, Holds, ALL, OFF_WHY, WATCHDOG_KEY};
-use super::runners::{key_of, HEALTH, REFACTOR2, WATCHDOG};
+use super::builder::{builders_of, kept, marks, name, tmux, BUILD_LANES};
+use super::runners::{key_of, HEALTH, WATCHDOG};
 use super::World;
 use crate::cmds::told::{self, Told};
 use crate::reader::doctors::LANES;
@@ -29,7 +30,7 @@ pub struct Facts {
     pub health: Value,                    // state/health.json
     pub logs_day: String,                 // state/.logs-day: the day of the last log cleanup, "" when none
     pub folders: BTreeMap<String, usize>, // the items waiting in dev/queue/<lane id>/
-    pub builders: u32,                    // the Refactor lane's builders: 1 or 2
+    pub sessions: String,                 // state/sessions.json's text: each build lane's builders
     pub board: Value,                     // the board's data (progress --json --peek)
 }
 
@@ -74,10 +75,12 @@ struct Lane {
     pause: Option<&'static str>,
 }
 
-/// The eight lanes of the table, then the Refactor lane's second builder
-fn lanes_table() -> Vec<Lane> {
+/// The eight lanes of the table, then the build lanes' builders 2 up (`sessions`: state/sessions.json)
+fn lanes_table(sessions: &str) -> Vec<Lane> {
     let mut all: Vec<Lane> = LANES.iter().enumerate().map(|(i, l)| Lane { key: l.1, name: l.3, tmux: l.4, runner: i < 5, pause: (i < 6).then_some(l.0) }).collect();
-    all.push(Lane { key: "refactor2", name: "the second Refactor runner", tmux: REFACTOR2, runner: true, pause: Some("refactor") });
+    for l in LANES.iter().take(5).filter(|l| BUILD_LANES.contains(&l.0)) {
+        all.extend((2..=builders_of(sessions, l.0)).map(|n| Lane { key: kept(marks("", l.1, n)), name: kept(name(l.3, n)), tmux: kept(tmux(l.4, n)), runner: true, pause: Some(l.0) }));
+    }
     all
 }
 
@@ -128,9 +131,9 @@ pub fn lanes_run(f: &Facts) -> Vec<Problem> {
         return vec![];
     }
     let own = lanes::watched(&f.lines);
-    let table = lanes_table();
-    let wanted = table.iter().filter(|l| l.tmux != REFACTOR2 || f.builders >= 2); // builder 2 is no lane with one builder
-    wanted
+    let table = lanes_table(&f.sessions);
+    table
+        .iter()
         .filter_map(|l| {
             let mine = of(&own, l.key);
             if f.up.contains(l.tmux) || left_to_you(f, l, mine) {
@@ -282,7 +285,8 @@ fn waiting(w: &World, id: &str) -> usize {
 /// The facts, for real and read only. The board first, tmux and the folders right after: they change least in between
 fn facts(w: &World) -> Facts {
     let board = crate::progress::data(w.tools);
-    let table = lanes_table();
+    let sessions = w.read("sessions.json");
+    let table = lanes_table(&sessions);
     let up = [WATCHDOG, HEALTH].into_iter().chain(table.iter().map(|l| l.tmux)).filter(|name| w.tmux.has(name)).map(String::from).collect();
     let folders = LANES.iter().take(5).map(|l| (l.0.to_string(), waiting(w, l.0))).collect();
     let restarts = w.named(super::runners::MARK).iter().filter_map(|n| n.strip_prefix(super::runners::MARK)).map(String::from).collect();
@@ -300,7 +304,7 @@ fn facts(w: &World) -> Facts {
         health: serde_json::from_str(&w.read("health.json")).unwrap_or(json!({})),
         logs_day: w.read(".logs-day").trim().to_string(),
         folders,
-        builders: super::builder::builders_of(&w.read("sessions.json"), "refactor"),
+        sessions,
         board,
     }
 }

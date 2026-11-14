@@ -13,8 +13,6 @@ use std::path::Path;
 
 pub(crate) const QUEUE: &str = "pr-watch-queue";
 pub(crate) const REFACTOR: &str = "pr-watch-refactor";
-// the watchdog, the health check and the reader still use it, until parts 2 and 3
-pub(crate) const REFACTOR2: &str = "pr-watch-refactor-2";
 pub(crate) const TOOLS: &str = "pr-watch-tools-runner";
 pub(crate) const TESTS: &str = "pr-watch-tests";
 pub(crate) const BUGS: &str = "pr-watch-bugs";

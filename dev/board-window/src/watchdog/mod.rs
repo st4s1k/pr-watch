@@ -21,15 +21,13 @@ pub mod trouble;
 pub mod world;
 
 use crate::control::holds::{Holds, Stop, ALL};
-use crate::control::builder::builders_of;
-use crate::control::runners::REFACTOR2;
 use crate::control::id_of;
 use crate::Error;
 use crate::loops::cmd::panic_line;
 use crate::reader::procs::Proc;
 use crate::session::End;
 use jiff::Timestamp;
-use lanes::{lane_lines, lanes, left_to_you, lines_of, Lane, HAND};
+use lanes::{builders, lane_lines, lanes, left_to_you, lines_of, Lane, HAND};
 use look::{look_of, Look, Seen};
 use serde_json::Value;
 use std::cell::RefCell;
@@ -184,6 +182,14 @@ pub(crate) fn look_at<'a>(w: &mut dyn WatchWorld, l: &Lane, s: &'a Seen) -> Look
     look_of(l, s, &mut |answer| world.borrow_mut().steps(answer), &mut |path| world.borrow_mut().mtime(path))
 }
 
+/// Every lane a look takes: the fixed ones, then the build lanes' builders 2 up (and any over the count still running)
+fn watched(w: &mut dyn WatchWorld, panes: &[(String, String)]) -> Vec<Lane> {
+    let mut all = lanes();
+    let sessions = w.read("sessions.json");
+    all.extend(builders(&sessions, panes));
+    all
+}
+
 /// A runner paused by you: the header's Pause or its own; the tests job by its own
 fn paused_by_you(w: &mut dyn WatchWorld, l: &Lane) -> bool {
     let paused = w.holds().paused;
@@ -195,13 +201,12 @@ fn paused_by_you(w: &mut dyn WatchWorld, l: &Lane) -> bool {
 pub fn look_once(w: &mut dyn WatchWorld) -> bool {
     let now = see_now(w);
     let mut up: Vec<String> = w.read(UP).lines().filter(|name| !name.is_empty()).map(String::from).collect();
-    let one = builders_of(&w.read("sessions.json"), "refactor") == 1;
-    for l in lanes() {
+    for l in watched(w, &now.panes) {
         if w.stopped() {
             return false;
         }
-        // one builder: the second is off, not down; a planned restart starts it itself; paused by you: no doctor until Resume
-        if (one && l.tmux == REFACTOR2) || w.there(&format!(".restart-{}", l.tmux)) || paused_by_you(w, &l) {
+        // a planned restart starts it itself; paused by you: no doctor until Resume (a builder over the count is watched only while it runs)
+        if w.there(&format!(".restart-{}", l.tmux)) || paused_by_you(w, &l) {
             continue;
         }
         let k = look_at(w, &l, &now);
@@ -227,7 +232,8 @@ pub fn look_once(w: &mut dyn WatchWorld) -> bool {
 /// saved before is made a line, once
 pub fn first_marks(w: &mut dyn WatchWorld) {
     let log = lane_lines(&w.lines());
-    for l in lanes() {
+    let panes = w.panes();
+    for l in watched(w, &panes) {
         let mine = lines_of(&log, l.key);
         let saved = w.lane_mark(l.key, "seen");
         let body = saved.strip_suffix('\n').unwrap_or(&saved);

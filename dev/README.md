@@ -430,8 +430,7 @@ lane's names. Builder n (2 or more) adds n: its tmux session `pr-watch-bugs-3`, 
 lines `[bugs 3] `, its mark `bugs3`. One rule in `board-window/src/control/builder.rs` names them. `state/builders-<lane>.json` holds the titles each
 builder builds or ships; one never takes another's, nor another part of the same item. All obey the lane's Pause and Stop after.
 Start and restart run builders 1 to n. A builder whose number is over the count ends after its item. Tests and pushes stay one at a
-time. The watchdog, the health check and the devboard's In flight still watch only builders 1 and 2 of Refactor (parts 2 and 3 of
-the item), and the buttons that set the count come in part 4. The move of the old names (state files, the `rust` key in holds.json, queue-turns.json and sessions.json) is done; `start` only writes the mark `.lane-refactor` when it is missing.
+time. The watchdog and the health check watch builders 1 to n of every build lane; a builder over the count is not watched. The devboard's In flight still shows only Refactor's two (part 3), and the buttons that set the count come in part 4. The move of the old names (state files, the `rust` key in holds.json, queue-turns.json and sessions.json) is done; `start` only writes the mark `.lane-refactor` when it is missing.
 
 A fold (an item with 2 or more part files) is built whole, as one commit. Its build runs `prw-dev run part-built <N> <words>`
 after each part (the build prompt says so); that is one line in queue.log. In flight then says "part 3 of 7: <words>" while

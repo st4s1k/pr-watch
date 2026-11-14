@@ -58,7 +58,7 @@ fn world() -> Facts {
         health: json!({"green": true, "at": iso_seconds(1), "failing": [], "red_since": null}),
         logs_day: "2026-10-28".into(),
         folders: ["app", "bugs", "refactor", "tests", "tools"].iter().map(|id| (id.to_string(), 0)).collect::<BTreeMap<_, _>>(),
-        builders: 2,
+        sessions: r#"{"refactor":{"builders":2}}"#.into(),
         board: board(),
     }
 }
@@ -145,8 +145,11 @@ fn a_lane_gone_is_a_problem_unless_you_stopped_it() {
     let errors = holding(without(world(), "pr-watch-errors"), r#"{"paused": {"all": "2026-10-28T13:00:00"}}"#);
     assert_eq!(lines(lanes_run, &errors), ["the errors loop is not running · watchdog"], "a Pause never holds a loop");
     let second = without(world(), "pr-watch-refactor-2");
-    assert_eq!(lines(lanes_run, &second), ["the second Refactor runner is not running · watchdog"]);
-    assert_eq!(lines(lanes_run, &Facts { builders: 1, ..second }), none(), "it counts only with 2 builders");
+    assert_eq!(lines(lanes_run, &second), ["builder 2 of the Refactor runner is not running · watchdog"]);
+    assert_eq!(lines(lanes_run, &Facts { sessions: String::new(), ..second }), none(), "it counts only with 2 builders");
+    let mut third = Facts { sessions: r#"{"bugs":{"builders":3}}"#.into(), ..world() };
+    third.up.insert("pr-watch-bugs-2".into());
+    assert_eq!(lines(lanes_run, &third), ["builder 3 of the bug runner is not running · watchdog"]);
 }
 
 #[test]

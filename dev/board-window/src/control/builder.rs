@@ -3,6 +3,8 @@
 use super::tag_of;
 use crate::reader::doctors::{LANES, RUNNERS};
 use serde_json::Value;
+use std::collections::BTreeSet;
+use std::sync::Mutex;
 
 /// The lanes that run builders (their LANES ids; the tools runner has its own loop, one builder)
 pub(crate) const BUILD_LANES: [&str; 4] = ["app", "bugs", "tests", "refactor"];
@@ -11,6 +13,25 @@ pub(crate) const BUILD_LANES: [&str; 4] = ["app", "bugs", "tests", "refactor"];
 pub(crate) fn builders_of(sessions: &str, lane: &str) -> u32 {
     let n = serde_json::from_str::<Value>(sessions).ok().and_then(|j| j.get(lane)?.get("builders")?.as_u64());
     n.filter(|n| *n >= 1).map_or(1, |n| n.min(u32::MAX as u64) as u32)
+}
+
+static NAMES: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+
+/// A name that lives for the whole run, the same one each time it is asked (the watched lanes hold `&'static str`s; one string
+/// is kept per builder name ever seen, never one per look)
+pub(crate) fn kept(name: String) -> &'static str {
+    let mut names = NAMES.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(known) = names.get(name.as_str()) {
+        return known;
+    }
+    let leaked: &'static str = Box::leak(name.into_boxed_str());
+    names.insert(leaked);
+    leaked
+}
+
+/// What queue.log and the board call builder n of a lane: "builder 3 of the bug runner"
+pub(crate) fn name(lane_name: &str, n: u32) -> String {
+    format!("builder {n} of {lane_name}")
 }
 
 /// Builder n's tmux session
@@ -49,6 +70,12 @@ pub(crate) fn of_tmux(name: &str) -> Option<(&'static (&'static str, &'static st
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kept_gives_one_name_once() {
+        assert!(std::ptr::eq(kept("a-2".into()), kept("a-2".into())));
+        assert_eq!(name("the bug runner", 3), "builder 3 of the bug runner");
+    }
 
     #[test]
     fn builders_of_reads_any_lane() {

@@ -7,9 +7,9 @@ use super::look::{ended, life_of, procs_of, release_in, said, stop_in, stuck_in,
 use super::{look_at, mark, see_now, seen, WatchWorld};
 use crate::bundle::run_line;
 use crate::control::holds::OFF_WHY;
-use crate::control::runners::{key_of, REFACTOR2, TESTS};
+use crate::control::builder::of_tmux;
+use crate::control::runners::{key_of, TESTS};
 use crate::progress::lines::hm;
-use crate::reader::doctors::{LANES, RUNNERS};
 use crate::reader::hang::{awake, hours_minutes, usually};
 use crate::reader::procs::labels;
 use crate::ship::short;
@@ -52,12 +52,11 @@ fn after(words: &str, then: &str) -> String {
     if then.is_empty() { words.to_string() } else { format!("{words}; {then}") }
 }
 
-/// LANE= of that runner: "" for the feature runner
-fn env_of(l: &Lane) -> &'static str {
-    if l.tmux == REFACTOR2 {
-        return "refactor BUILDER=2";
-    }
-    LANES.iter().take(RUNNERS).find(|row| row.2 == l.key && row.0 != "app").map_or("", |row| row.1)
+/// LANE= of that runner ("" for the feature runner), then BUILDER= for builder 2 up
+fn env_of(l: &Lane) -> String {
+    let Some((row, n)) = of_tmux(l.tmux) else { return String::new() };
+    let state = if row.0 == "app" { "" } else { row.1 };
+    if n >= 2 { format!("{state} BUILDER={n}") } else { state.to_string() }
 }
 
 /// A release that failed: one doctor, then cut again

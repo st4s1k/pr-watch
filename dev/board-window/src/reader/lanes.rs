@@ -1,7 +1,9 @@
 // The runners' own lines in queue.log (the read in Rust, part 5): whose each line is, the usage gate's pause, why a runner
 // stopped, and what it waits for at the ship lock. It was devboard/hooks/reader/lanes.ts, lockwait.ts and finished.ts.
 // The tests job's own lines are found in jobs.rs.
+use super::doctors::{LANES, RUNNERS};
 use super::jobs::job_lines;
+use crate::control::builder::{self, kept, BUILD_LANES};
 use super::Kept;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -103,13 +105,30 @@ pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
 /// groom's or the sweep's. The health loop writes none
 pub fn watched(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
     let mut all = split(log);
+    all.retain(|(key, _)| *key != "refactor2"); // part 3 takes it out of split
     if let Some((_, items)) = all.iter_mut().find(|(key, _)| *key == "queue") {
         items.retain(|l| !NOT_A_LANE.is_match(l));
     }
     let job = job_lines(log);
     all.push(("tests", log.iter().enumerate().filter(|(i, _)| job.contains(i)).map(|(_, l)| l.clone()).collect()));
     all.push(("errors", tagged(log, ERRORS)));
+    all.extend(builders_lines(log));
     all
+}
+
+/// The lines of each builder 2 or more of a build lane, keyed by its mark ("bugs2", "queue3", "refactor2"), in the order first seen
+fn builders_lines(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
+    let mut seen: Vec<(String, u32)> = vec![];
+    for l in log {
+        let Some(tag) = text(l).strip_prefix('[').and_then(|rest| rest.split_once("] ")).map(|(tag, _)| tag) else { continue };
+        let Some((state, n)) = tag.split_once(' ').filter(|_| numbered(text(l))) else { continue };
+        let Ok(n) = n.parse::<u32>() else { continue };
+        let build = LANES.iter().take(RUNNERS).any(|row| row.1 == state && BUILD_LANES.contains(&row.0));
+        if n >= 2 && build && !seen.iter().any(|(s, m)| s == state && *m == n) {
+            seen.push((state.to_string(), n));
+        }
+    }
+    seen.into_iter().map(|(state, n)| (kept(builder::marks("", &state, n)), tagged(log, &builder::tag(&state, n)))).collect()
 }
 
 /// The lines of the runner whose queue.log lines start `tag`, the tag taken off; its gate notes kept as they are
@@ -243,6 +262,17 @@ pub fn lock_wait(lines: &[String]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{split, watched};
+
+    #[test]
+    fn watched_keys_every_builder_by_its_mark() {
+        let log = ["2026-11-04 10:00 [bugs 2] start: X.", "2026-11-04 10:01 [queue 3] start: Y.", "2026-11-04 10:02 [refactor 2] start: Z."].map(String::from);
+        let all = watched(&log);
+        let of = |key: &str| all.iter().filter(|(k, _)| *k == key).map(|(_, l)| l.clone()).collect::<Vec<_>>();
+        assert_eq!(of("bugs2"), [["2026-11-04 10:00 start: X."]]);
+        assert_eq!(of("queue3"), [["2026-11-04 10:01 start: Y."]]);
+        assert_eq!(of("refactor2"), [["2026-11-04 10:02 start: Z."]], "once, from the generic key");
+        assert!(of("queue")[0].is_empty() && of("bugs")[0].is_empty());
+    }
 
     #[test]
     fn split_leaves_the_second_refactor_builders_lines_out_of_every_lane() {

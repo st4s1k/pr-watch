@@ -89,14 +89,13 @@ fn ticket_answer(
     let asked = messages.iter().rev().find(|one| one["kind"] == "ask")?;
     let key = asked["fields"]["key"].as_str()?;
     let line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
-    let open = prw_tickets::open_question(conn, key)
+    let open = prw_tickets::question::Question::asked(conn, key)
         .filter(|open| *open == line(asked["text"].as_str().unwrap_or("")))?;
     let _ = open;
-    let said = prw_tickets::send_answer(
+    let said = prw_tickets::Answer { key, text }.send(
         &shared.state_dir,
         &shared.registry,
         conn,
-        (key, text),
         &Value::Null,
         now,
     );

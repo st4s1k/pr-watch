@@ -276,7 +276,11 @@ fn edit(
 
 /// The tickets the Ticket chat of `chat` may edit: its own and its subtasks.
 fn own_tickets(conn: &Connection, chat: &Chat) -> Vec<String> {
-    prw_tickets::card(conn, chat.args["key"].as_str().unwrap_or("")).0
+    prw_tickets::Others {
+        key: chat.args["key"].as_str().unwrap_or(""),
+    }
+    .card(conn)
+    .0
 }
 
 /// `prw ticket-draft ...` as the session `me` runs it (empty: a terminal). A call that names no chat or no word is

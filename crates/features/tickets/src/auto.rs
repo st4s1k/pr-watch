@@ -15,11 +15,12 @@ use prw_core::{clock, log};
 use serde_json::{json, Value};
 
 use crate::branches::Branches;
+use crate::button::Button;
 use crate::event::StepEvent;
 use crate::order::Needs;
 use crate::ticket::Ticket;
 use crate::who::OnTicket;
-use crate::{button, claims, prs, read};
+use crate::{claims, prs, read};
 
 /// The steps whose session plans or builds: they count against Sessions at once.
 const BUSY: [&str; 5] = ["read", "plan", "plan_ready", "build", "test"];
@@ -118,7 +119,7 @@ impl Auto<'_> {
     fn idle(&self, conn: &Connection, key: &str) -> bool {
         !prs::has_any(conn, key)
             && OnTicket { conn, key }.teammate_pr().is_none()
-            && button::no_session(conn, key)
+            && Button { conn, key }.no_session()
             && Branches {
                 state_dir: self.state_dir,
             }
@@ -143,7 +144,7 @@ impl Auto<'_> {
             .filter(|(row, key)| {
                 Self::fresh(conn, &steps, key)
                     && needs.blocker(&rows, &steps, key).is_none()
-                    && (row["category"] != read::PROGRESS || button::nobody(conn, key, false))
+                    && (row["category"] != read::PROGRESS || Button { conn, key }.nobody(false))
             })
             .map(|(_, key)| key.to_string())
             .collect()

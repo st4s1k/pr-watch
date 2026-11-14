@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Tickets, the tab and the words: one file per type
+
+- **Changed** Nothing changes for you, only the code. In `prw-tickets`, 23 files of the tab and the session's words
+  each hold one type (`Answer`, `Asks`, `Button`, `Card`, `Instructions`, `Words` and others). Their functions are
+  its methods. Files without a type fall from 23 to 0.
+
 ### A chat's first message holds the thread, a lone Task is its own story, and its key is told
 
 - **Fixed** A chat's first prompt now holds the thread so far, so the message that starts its session is no longer lost.

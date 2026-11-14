@@ -15,9 +15,10 @@ use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{log, paths, settings};
 
+use crate::prs;
 use crate::ticket::Ticket;
+use crate::words::Words;
 use crate::work::Work;
-use crate::{prs, words};
 
 /// What the session wrote: the PR's title, the commit message's file and the description's file.
 pub struct Given<'a> {
@@ -264,7 +265,7 @@ pub fn open(
     // the PR's own fix session works in a worktree of its own: this one lets go of the branch
     let _ = git.run(&folder, &["checkout", "--quiet", "--detach"]);
     if !part && step.as_deref() != Some("pr") {
-        words::reached(reg, conn, session, (key, "pr"), now)?;
+        Words { session, key }.reached(reg, conn, "pr", now)?;
     }
     log::action(&format!("tickets: {key}: PR opened {address}"));
     Ok(format!("{key}: PR opened {address}"))

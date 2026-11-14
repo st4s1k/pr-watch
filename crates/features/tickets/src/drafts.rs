@@ -1,7 +1,8 @@
 //! The drafts a question names: a `jira-comment-*.md`, or any `.md` in the ticket's folder, listed under the question
 //! by its file name, never by its path (the files sit in a folder owned by the sessions' user: a path alone reaches
-//! nobody). The text of one is `draft.rs`'s.
+//! nobody). `read` gives the text of one.
 use prw_core::statedir::StateDir;
+use std::io::Read;
 
 use serde_json::{json, Value};
 
@@ -9,10 +10,20 @@ use crate::claims::is_key;
 
 const QUOTES: [char; 5] = ['"', '\'', '`', '(', '<'];
 const ENDINGS: [char; 9] = [',', ';', ':', '.', '?', '!', ')', '>', '"'];
+/// Bytes of a draft read.
+const LONGEST: u64 = 200_000;
 
 /// A comment's draft, as the jira-ticket skill names it.
 fn comment(name: &str) -> bool {
     name.starts_with("jira-comment-") && name.ends_with(".md")
+}
+
+/// A draft's file name: a `.md` name with no folder in it and no "..".
+fn plain(name: &str) -> bool {
+    name.ends_with(".md")
+        && !name.starts_with('.')
+        && !name.contains("..")
+        && !name.contains(['/', '\\'])
 }
 
 /// The drafts of ticket `key`, read from its folder under the state folder.
@@ -81,6 +92,36 @@ impl Drafts<'_> {
                 one["drafts"] = json!(new);
                 listed.extend(new);
             }
+        }
+    }
+    /// GET /api/tickets/draft {key, name}: (200, {"ok", "name", "text"}), (404) for one not there, (400) for a key that
+    /// is no Jira key or a name that is no `.md` file name. Read only from inside the ticket's folder: never a path.
+    pub fn read(&self, name: &str) -> (u16, Value) {
+        if !is_key(self.key) || !plain(name) {
+            return (
+                400,
+                json!({"ok": false, "message": "Name a ticket's key and a draft's file name"}),
+            );
+        }
+        let gone = (
+            404,
+            json!({"ok": false, "message": format!("Draft not found: {name}")}),
+        );
+        let folder = self.state_dir.join("tickets").join(self.key);
+        let Ok(file) = folder.join(name).canonicalize() else {
+            return gone;
+        };
+        if folder.canonicalize().ok().as_deref() != file.parent() {
+            return gone;
+        }
+        let mut bytes = Vec::new();
+        match std::fs::File::open(&file).and_then(|open| open.take(LONGEST).read_to_end(&mut bytes))
+        {
+            Ok(_) => {
+                let text = String::from_utf8_lossy(&bytes);
+                (200, json!({"ok": true, "name": name, "text": text}))
+            }
+            Err(_) => gone,
         }
     }
 }

@@ -122,7 +122,11 @@ async fn groups(app: State<App>, Query(ask): Ask) -> Response {
 async fn comments(app: State<App>, Query(ask): Ask) -> Response {
     let key = ask.get("key").cloned().unwrap_or_default();
     work(app, move |shared| match shared.reader() {
-        Ok(conn) => prw_tickets::comments(&shared.state_dir, &conn, &key),
+        Ok(conn) => prw_tickets::Comments {
+            state_dir: &shared.state_dir,
+            key: &key,
+        }
+        .listed(&conn),
         Err(why) => (500, json!({"ok": false, "message": why.to_string()})),
     })
     .await
@@ -216,13 +220,10 @@ async fn start(app: State<App>, Json(request): Json<Value>) -> Response {
 /// Start in my session: {"key"}: your own session opens on the ticket, in your folder of its repo.
 async fn mine(app: State<App>, Json(request): Json<Value>) -> Response {
     click(app, "mine", request, |shared, registry, conn, request| {
-        prw_tickets::start_mine(
-            &shared.state_dir,
-            registry,
-            conn,
-            &key_of(request),
-            clock::now(),
-        )
+        prw_tickets::MySession {
+            state_dir: &shared.state_dir,
+        }
+        .start(registry, conn, &key_of(request), clock::now())
     })
     .await
 }
@@ -293,11 +294,14 @@ async fn resume(app: State<App>, Json(request): Json<Value>) -> Response {
 async fn answer(app: State<App>, Json(request): Json<Value>) -> Response {
     click(app, "answer", request, |shared, registry, conn, request| {
         let text = request["text"].as_str().unwrap_or("");
-        prw_tickets::send_answer(
+        prw_tickets::Answer {
+            key: &key_of(request),
+            text,
+        }
+        .send(
             &shared.state_dir,
             registry,
             conn,
-            (&key_of(request), text),
             &request["version"],
             clock::now(),
         )
@@ -339,10 +343,13 @@ async fn build(app: State<App>, Json(request): Json<Value>) -> Response {
 async fn question(app: State<App>, Json(request): Json<Value>) -> Response {
     click(app, "question", request, |shared, _, conn, request| {
         let text = |name: &str| request[name].as_str().unwrap_or("").to_string();
-        prw_tickets::answer_question(
+        prw_tickets::Others {
+            key: &key_of(request),
+        }
+        .answer(
             &shared.state_dir,
             conn,
-            (&key_of(request), &text("id")),
+            &text("id"),
             (&text("text"), &text("link")),
             clock::now(),
         )
@@ -354,12 +361,10 @@ async fn question(app: State<App>, Json(request): Json<Value>) -> Response {
 async fn decision(app: State<App>, Json(request): Json<Value>) -> Response {
     click(app, "decision", request, |_, _, conn, request| {
         let text = |name: &str| request[name].as_str().unwrap_or("").to_string();
-        prw_tickets::decision(
-            conn,
-            &key_of(request),
-            (&text("text"), &text("link")),
-            clock::now(),
-        )
+        prw_tickets::Others {
+            key: &key_of(request),
+        }
+        .decision(conn, (&text("text"), &text("link")), clock::now())
     })
     .await
 }

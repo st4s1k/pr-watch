@@ -34,7 +34,10 @@ fn failed(state_dir: &StateDir, fail: &Fail, what: &str) -> (u16, Value) {
             line,
         } if (400..500).contains(code) => answer(
             409,
-            &format!("Jira did not accept it: {line}. Ask in the chat to change it."),
+            &format!(
+                "Jira did not accept it: {}. Ask in the chat to change it.",
+                line.trim_end_matches('.')
+            ),
             json!({}),
         ),
         Fail::Refused(_) | Fail::NoLogin(_) | Fail::Failed { .. } => {

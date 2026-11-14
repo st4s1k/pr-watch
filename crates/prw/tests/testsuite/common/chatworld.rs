@@ -67,7 +67,16 @@ pub fn get(server: &Server, path: &str) -> Value {
 /// A story of yours in project api, its create screen, and a sibling that carries the label "iCore". The check reads
 /// it `CHECKS` times; every other route answers once and then repeats.
 pub fn jira_with_create(mine: &[Value]) -> FakeJira {
-    let mut routes = base(mine);
+    jira_with_create_and(mine, &[])
+}
+
+/// `jira_with_create`, with `first` routes put before the others: a route listed again answers next.
+pub fn jira_with_create_and(mine: &[Value], first: &[(&str, &str)]) -> FakeJira {
+    let mut routes: Vec<(String, String)> = first
+        .iter()
+        .map(|(key, body)| (key.to_string(), body.to_string()))
+        .collect();
+    routes.extend(base(mine));
     for _ in 0..CHECKS {
         routes.extend([(SEARCH.into(), page(mine)), (SEARCH.into(), page(&[]))]);
     }

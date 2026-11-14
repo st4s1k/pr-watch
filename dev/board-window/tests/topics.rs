@@ -112,12 +112,14 @@ fn startup_has_no_resume_words() {
 
 #[test]
 fn clear_in_an_away_mode_names_the_mode_its_notes_file_and_no_quiz() {
-    for (mode, notes) in [("night", "dev/topics/overnight.md"), ("remote", "dev/topics/away.md"), ("backpack", "dev/topics/away.md")] {
+    for mode in ["away", "night", "remote", "backpack"] {
         let w = World::new(&format!("mode-{mode}"));
         w.set_mode(mode);
         let text = w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#);
         let line = text.lines().find(|l| l.contains("Dev mode")).unwrap_or_else(|| panic!("{mode}: {text}"));
-        assert!(line.contains(&format!("Dev mode is {mode}")) && line.contains(notes) && line.contains("No quiz"), "{line}");
+        assert!(line.contains(&format!("Dev mode is {mode}")) && line.contains("dev/topics/away.md"), "{line}");
+        assert!(line.contains("blocker becomes a topic") && line.contains("no quiz") && line.contains("no push"), "{line}");
+        assert!(!line.contains("overnight"), "{line}");
         assert!(text.find("sends \"resume\"").unwrap() < text.find("Dev mode").unwrap(), "{text}");
     }
 }
@@ -126,8 +128,10 @@ fn clear_in_an_away_mode_names_the_mode_its_notes_file_and_no_quiz() {
 fn clear_with_the_mode_off_or_unreadable_says_nothing_of_a_mode() {
     let w = World::new("mode-off");
     assert!(!w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#).contains("Dev mode"), "no file");
-    w.set_mode("off");
-    assert!(!w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#).contains("Dev mode"), "off");
+    for mode in ["normal", "off"] {
+        w.set_mode(mode);
+        assert!(!w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#).contains("Dev mode"), "{mode}");
+    }
     fs::write(w.0.join(".pr-watch/dev-mode.json"), "not json").unwrap();
     assert!(!w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#).contains("Dev mode"), "not json");
 }
@@ -165,10 +169,9 @@ fn no_prompt_ever_renames_the_chat() {
 }
 
 #[test]
-fn the_mode_notes_files_are_not_listed_as_open_topics() {
+fn the_away_notes_file_is_not_listed_as_an_open_topic() {
     let w = World::new("modes");
     fs::write(w.tools().join("topics/away.md"), "# away\n\nNotes.\n\nState: open. Opened: 2026-11-06\n").unwrap();
-    fs::write(w.tools().join("topics/overnight.md"), "# overnight\n\nNotes.\n\nState: open. Opened: 2026-11-05\n").unwrap();
     assert_eq!(list(&open(&w.tools())), "- a: First thing. (open)\n- b: Second thing. (waiting)");
 }
 

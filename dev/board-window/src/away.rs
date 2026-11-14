@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 /// How much of the transcript's end is read: the turn's start is in it unless the turn is very long
 const TAIL: u64 = 8 << 20;
 
-/// `~/.pr-watch/dev-mode.json`, which `.claude/skills/mode/mode.sh` writes
+/// `~/.pr-watch/dev-mode.json`, which `prw-dev run mode` writes
 pub fn mode_file() -> PathBuf {
     PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".pr-watch/dev-mode.json")
 }
@@ -23,15 +23,19 @@ pub fn refusal(hook: &Value, mode_file: &Path) -> Option<String> {
         started_by_resume(&tail(Path::new(path))?).then(|| "a resume turn".to_string())
     })?;
     Some(format!(
-        "No quiz: the maintainer may be away ({away}). Take your Recommended pick when it can be undone, and say \"Went with <pick>: <why>\". Otherwise write the question into the topic file and the hand-over, and go on."
+        "No quiz: the maintainer may be away ({away}). Take your Recommended pick when it can be undone, and say \"Went with <pick>, <why>\". Otherwise write a topic in dev/topics/ and go on; it is raised at normal."
     ))
 }
 
-/// The mode in the file when it is night, remote or backpack; None for off, no file or a file that is not JSON
+/// The modes `prw-dev run mode` sets
+pub const MODES: [&str; 2] = ["normal", "away"];
+
+/// The mode in the file when it is away, or night, remote or backpack from before the one away mode; None for normal
+/// (or the old off), no file or a file that is not JSON
 pub fn away_mode(file: &Path) -> Option<String> {
     let v: Value = serde_json::from_str(&std::fs::read_to_string(file).ok()?).ok()?;
     let mode = v.get("mode")?.as_str()?;
-    ["night", "remote", "backpack"].contains(&mode).then(|| mode.to_string())
+    ["away", "night", "remote", "backpack"].contains(&mode).then(|| mode.to_string())
 }
 
 // The last TAIL bytes of the transcript, from the first whole line

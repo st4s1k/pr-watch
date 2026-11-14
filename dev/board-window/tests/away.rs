@@ -1,4 +1,4 @@
-// The dev guard refuses a quiz while the maintainer may be away (src/away.rs): mode night, remote or backpack (remote is also the daytime absence), or a
+// The dev guard refuses a quiz while the maintainer may be away (src/away.rs): mode away (or the old night, remote, backpack), or a
 // turn the settle mod started with "resume" that the maintainer has typed nothing into. The rows are the real shapes
 // of this chat's transcript at 2026-11-06 02:47 (00:47Z), when the 02:50 quiz stood still until 09:20.
 use prw_dev::away::refusal;
@@ -62,7 +62,7 @@ fn quiz(d: &Dir, rows: &[String]) -> Value {
 }
 
 fn off(d: &Dir) -> PathBuf {
-    mode(d, "off")
+    mode(d, "normal")
 }
 
 #[test]
@@ -71,12 +71,12 @@ fn the_02_50_quiz_on_the_settle_mods_resume_turn_is_refused_with_the_way_out() {
     let why = refusal(&quiz(&d, &resume_turn()), &off(&d)).expect("refused");
     assert!(why.starts_with("No quiz: the maintainer may be away (a resume turn)."), "{why}");
     assert!(why.contains("Take your Recommended pick"), "{why}");
-    assert!(why.contains("Went with <pick>: <why>"), "{why}");
-    assert!(why.contains("topic file and the hand-over"), "{why}");
+    assert!(why.contains("Went with <pick>, <why>"), "{why}");
+    assert!(why.contains("dev/topics/") && why.contains("raised at normal"), "{why}");
 }
 
 #[test]
-fn a_quiz_in_a_turn_the_maintainer_typed_passes_with_mode_off() {
+fn a_quiz_in_a_turn_the_maintainer_typed_passes_with_mode_normal() {
     let d = dir("typed");
     let mut rows = resume_turn();
     rows.extend([typed(), tool_result()]);
@@ -92,20 +92,24 @@ fn a_typed_message_with_no_origin_counts_as_typed() {
 }
 
 #[test]
-fn mode_night_remote_and_backpack_refuse_a_quiz_even_in_a_typed_turn() {
+fn mode_away_and_the_old_night_remote_and_backpack_refuse_a_quiz_even_in_a_typed_turn() {
     let d = dir("modes");
     let rows = [typed(), tool_result()];
-    for m in ["night", "remote", "backpack"] {
+    for m in ["away", "night", "remote", "backpack"] {
         let why = refusal(&quiz(&d, &rows), &mode(&d, m)).unwrap_or_default();
         assert!(why.starts_with(&format!("No quiz: the maintainer may be away (mode {m}).")), "{m}: {why}");
+        assert!(why.contains("Went with <pick>, <why>"), "{m}: {why}");
+        assert!(why.contains("dev/topics/") && why.contains("raised at normal"), "{m}: {why}");
     }
 }
 
-// 2026-11-06: mode away was folded into remote; mode.sh maps `set away` to remote, so the word is never in the file
 #[test]
-fn the_word_away_is_no_mode_any_more() {
-    let d = dir("noaway");
-    assert!(refusal(&quiz(&d, &[typed(), tool_result()]), &mode(&d, "away")).is_none());
+fn mode_normal_and_the_old_off_pass_a_quiz_in_a_typed_turn() {
+    let d = dir("normal");
+    let rows = [typed(), tool_result()];
+    for m in ["normal", "off"] {
+        assert!(refusal(&quiz(&d, &rows), &mode(&d, m)).is_none(), "{m}");
+    }
 }
 
 #[test]
@@ -125,7 +129,7 @@ fn only_a_quiz_is_refused() {
     let d = dir("tool");
     let mut hook = quiz(&d, &resume_turn());
     hook["tool_name"] = json!("Bash");
-    assert!(refusal(&hook, &mode(&d, "night")).is_none());
+    assert!(refusal(&hook, &mode(&d, "away")).is_none());
 }
 
 #[test]
@@ -133,7 +137,7 @@ fn the_binary_exits_2_on_the_resume_turn_and_0_on_a_typed_one() {
     let d = dir("bin");
     let home = d.0.join("home");
     std::fs::create_dir_all(home.join(".pr-watch")).unwrap();
-    std::fs::write(home.join(".pr-watch/dev-mode.json"), r#"{"mode":"off"}"#).unwrap();
+    std::fs::write(home.join(".pr-watch/dev-mode.json"), r#"{"mode":"normal"}"#).unwrap();
     let run = |hook: &Value| {
         let mut child = Command::new(env!("CARGO_BIN_EXE_dev-guard")).env("HOME", &home).env("TMPDIR", &d.0)
             .stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();

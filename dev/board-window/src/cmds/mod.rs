@@ -42,6 +42,7 @@ pub mod linuxtest;
 pub mod livestream;
 pub mod mergedrivers;
 pub mod mock;
+pub mod mode;
 pub mod overlap;
 pub mod partbuilt;
 pub mod queueadd;
@@ -74,6 +75,7 @@ use std::path::{Path, PathBuf};
 /// Each moved command: its name, its arguments and what it does (the words of `prw-dev run help`)
 const HELP: &[(&str, &str, &str)] = &[
     ("gate-set", "<json>", "the usage gate's file written whole: its fields now, the json's fields over them, e.g. '{\"mode\":\"auto\"}'."),
+    ("mode", "[normal|away]", "the dev chat's mode in ~/.pr-watch/dev-mode.json: away takes no quiz and no push to the phone, a blocker becomes a topic raised at normal. No word prints the mode and, when away, the notes file dev/topics/away.md."),
     ("lane-mark", "<lane> <kind> <text>", "the devboard's Mark all seen: that lane's mark of that kind kept in state/lane-<lane>.json."),
     ("endsession", "<pid> <session id|runner> [<pid> <session id|runner> ...]", "the devboard's End and Clean up on its Sessions card: each pid ended only while it is still that session."),
     ("set-setting", "<runner|bugs|testfix|tools|refactor> <part> [value] | <groom|docsweep|doctor|triage> <model|effort|source> <value> | <groom|docsweep|release|tests|systems> when \"<cron line, empty for off>\" | keep-logs-days <7 to 365> | by-size <plan|build> <S|M|L|XL> <effort>", "one runner or job setting changed in state/sessions.json (the devboard's presses run it); workflows takes true or false. when: the job's cron line, refused when croner cannot read it; an empty line is Off."),
@@ -181,6 +183,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "target-sweep" => targetsweep::run(tools, rest),
         "gate-set" => gateset::run(tools, rest, board),
         "lane-mark" => lanemark::run(tools, rest),
+        "mode" => mode::run(tools, rest),
         "endsession" => endsession::run(rest),
         "api-credit" => switches::api_credit(tools, rest),
         "antigravity" => switches::antigravity(tools, rest),

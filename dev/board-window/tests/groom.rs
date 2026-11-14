@@ -97,20 +97,29 @@ fn drop_notes_where_a_queued_item_went() {
     assert_eq!(last(&w), "dropped: Shipped one."); // on origin
     assert_eq!(state(&w, "groom.json")["dropped"], json!([{"list": "tools", "title": "Shipped one", "why": "in abc1234", "to": "left"}]));
     assert!(log(&w.q).contains("(in abc1234) by the groom"), "{}", log(&w.q));
-    assert_eq!(run(&w, &["drop", "tools", "Plain", "board polish"]).0, 0);
-    assert_eq!(run(&w, &["drop", "tools", "Good", "not now"]).0, 0);
-    assert_eq!(noted(&w, "dropped"), vec![pair("Shipped one", "left"), pair("Plain one", "deleted"), pair("Good one", "later")]);
-    assert_eq!((files(&w.q, "tools"), files(&w.q, "later/tools")), (vec![], vec!["good-one.json".to_string()]));
-    let gone = run(&w, &["drop", "tools", "Shipped", "again"]); // nothing to drop
+    assert_eq!(run(&w, &["drop", "tools", "Plain", "folded into Good one"]).0, 0);
+    assert_eq!(run(&w, &["drop", "tools", "Good", "merged into Shipped one"]).0, 0);
+    assert_eq!(noted(&w, "dropped"), vec![pair("Shipped one", "left"), pair("Plain one", "left"), pair("Good one", "left")]);
+    assert!(files(&w.q, "tools").is_empty());
+    let gone = run(&w, &["drop", "tools", "Shipped", "in abc1234"]); // nothing to drop
     assert_eq!((gone.0, gone.2.as_str()), (1, "groom drop: no item of tools starts with 'Shipped'\n"));
-    put(&w.q, "queued", "tools", "kept-one", "Kept one.", json!({}), false); // git never saw it: kept
-    let kept = run(&w, &["drop", "tools", "Kept", "board polish"]);
-    assert_eq!((kept.0, kept.2.as_str()), (1, "groom drop: tools/kept-one.json: not in git yet, kept\n"));
-    assert!(log(&w.q).contains("not queued: queue move: tools/kept-one.json: not in git yet, kept"), "{}", log(&w.q));
     run(&w, &["begin", "queues"]); // the tools' notes stay
     assert_eq!(noted(&w, "dropped").len(), 3);
     run(&w, &["begin", "tools"]);
     assert_eq!(state(&w, "groom.json")["dropped"], json!([]));
+}
+
+#[test]
+fn drop_refuses_a_cut() {
+    let w = ready("groom-drop-cut");
+    states(&w);
+    let cut = run(&w, &["drop", "tools", "Now", "board polish"]);
+    assert_eq!((cut.0, cut.2.as_str()), (1, "groom drop: a cut, use groom cut\n"));
+    assert_eq!(files(&w.q, "tools"), vec!["now.json"]);
+    assert_eq!(run(&w, &["drop", "tools", "Now", "folded into X"]).0, 0);
+    assert!(files(&w.q, "tools").is_empty());
+    assert_eq!(run(&w, &["drop", "tools", "Later", "split into A and B"]).0, 0);
+    assert!(files(&w.q, "later/tools").is_empty());
 }
 
 #[test]
@@ -149,10 +158,125 @@ fn move_goes_to_queued_or_later() {
     assert_eq!(run(&w, &["move", "tools", "Nothing", "queued", "x"]).0, 1); // no such item: said, nothing noted
     let there = run(&w, &["move", "tools", "Later", "queued", "x"]);
     assert_eq!((there.0, there.2.as_str()), (1, "groom move: Later one. is queued already\n"));
-    let wrong = run(&w, &["move", "tools", "Later", "parked", "x"]);
-    assert_eq!((wrong.0, wrong.2.as_str()), (1, "groom move: to queued or later, not 'parked'\n"));
+    let wrong = run(&w, &["move", "tools", "Later", "nowhere", "x"]);
+    assert_eq!(wrong.0, 1);
     assert_eq!(files(&w.q, "tools"), vec!["lat.json", "par.json"]);
     assert_eq!((last(&w), noted(&w, "changed").len()), ("groom: Now one: queued → later".to_string(), 3));
+}
+
+#[test]
+fn move_reaches_every_place_with_its_why() {
+    let w = ready("groom-move-all");
+    states(&w);
+    assert_eq!(run(&w, &["move", "tools", "Now", "parked", "waits on mockup"]).0, 0);
+    assert_eq!(json_of(&w.q, "parked/tools/now.json")["parked"]["why"], json!("waits on mockup"));
+    assert!(log(&w.q).contains("tools: Now one.: queued → parked (waits on mockup) by the groom"), "{}", log(&w.q));
+
+    let bad = run(&w, &["move", "tools", "Parked", "done", "no sha here"]);
+    assert_eq!(bad.0, 1);
+    assert_eq!(run(&w, &["move", "tools", "Parked", "done", "abc1234 shipped on main"]).0, 0);
+    assert_eq!(json_of(&w.q, "done/tools/par.json")["done"]["sha"], json!("abc1234"));
+    assert!(log(&w.q).contains("tools: Parked one.: parked → done (done abc1234) by the groom"), "{}", log(&w.q));
+
+    put(&w.q, "queued", "tools", "pin-me", "Pin me.", json!({}), true);
+    assert_eq!(run(&w, &["move", "tools", "Pin me", "pinned", "unblocks the lane"]).0, 0);
+    assert_eq!(json_of(&w.q, "tools/pin-me.json")["pinned"], json!(true));
+    assert!(log(&w.q).contains("tools: Pin me.: queued → queued (pinned first: unblocks the lane) by the groom"), "{}", log(&w.q));
+
+    assert_eq!(run(&w, &["move", "tools", "Pin me", "bugs", "a bug by kind"]).0, 0);
+    assert_eq!(json_of(&w.q, "bugs/pin-me.json")["lane"], json!("bugs"));
+    assert!(log(&w.q).contains("tools: Pin me.: moved to the bugs lane (a bug by kind) by the groom"), "{}", log(&w.q));
+}
+
+fn write_four(w: &World, name: &str, text: &str) -> String {
+    let path = w.tmp.join(name);
+    fs::write(&path, text).unwrap();
+    path.to_str().unwrap().to_string()
+}
+
+const FOUR: &str = "Why: start date passed\nReplaced by: nothing\nProof: Valuable line\nLost if deleted: the trial plan\n";
+
+#[test]
+fn cut_parks_the_item_and_writes_the_topic() {
+    let w = ready("groom-cut");
+    states(&w);
+    let file = write_four(&w, "four.txt", FOUR);
+    for (start, id, was) in [("Now", "now", "Was: queued"), ("Later", "lat", "Was: later"), ("Parked", "par", "Was: parked, \"a question\"")] {
+        let sha = git(&w.q.root, &["rev-parse", "--short", "HEAD"]);
+        assert_eq!(run(&w, &["cut", "tools", start, &file]).0, 0, "{start}");
+        let parked = json_of(&w.q, &format!("parked/tools/{id}.json"));
+        assert_eq!(parked["parked"]["why"], json!(format!("waits for the maintainer, delete or keep? Topic delete-{id}")));
+        let topic = fs::read_to_string(w.q.tools.join(format!("topics/delete-{id}.md"))).unwrap();
+        for want in [
+            "State: waiting (the groom would delete it; it waits parked for your pick). Opened: ",
+            &format!("Item: tools {id}, S, bug."),
+            was,
+            "Why: start date passed",
+            "Replaced by: nothing",
+            "Proof: Valuable line",
+            "Lost if deleted: the trial plan",
+            &format!("Restore after a delete: {sha}."),
+            &format!("prw-dev run groom settle {id} delete"),
+        ] {
+            assert!(topic.contains(want), "{id}: missing {want} in:\n{topic}");
+        }
+    }
+}
+
+#[test]
+fn cut_refuses_a_file_missing_a_line() {
+    let w = ready("groom-cut-missing");
+    states(&w);
+    for key in ["Why:", "Replaced by:", "Proof:", "Lost if deleted:"] {
+        let body: String = FOUR.lines().filter(|l| !l.starts_with(key)).map(|l| format!("{l}\n")).collect();
+        let file = write_four(&w, "bad.txt", &body);
+        let res = run(&w, &["cut", "tools", "Now", &file]);
+        assert!(res.0 == 1 && res.2.contains(key), "{key}: {res:?}");
+    }
+}
+
+#[test]
+fn settle_does_each_pick() {
+    let w = ready("groom-settle");
+    states(&w);
+    let file = write_four(&w, "four.txt", FOUR);
+    for start in ["Now", "Parked", "Later"] {
+        assert_eq!(run(&w, &["cut", "tools", start, &file]).0, 0);
+    }
+    assert_eq!(run(&w, &["settle", "now", "delete"]).0, 0);
+    assert!(!w.q.root.join("parked/tools/now.json").exists() && !w.q.root.join("tools/now.json").exists());
+    assert!(log(&w.q).lines().any(|l| l.contains("deleted on the maintainer's pick, topic delete-now") && l.ends_with("by hand")), "{}", log(&w.q));
+    let now_topic = fs::read_to_string(w.q.tools.join("topics/delete-now.md")).unwrap();
+    assert!(now_topic.contains("State: settled (") && now_topic.contains("; delete). Opened: "), "{now_topic}");
+
+    assert_eq!(run(&w, &["settle", "par", "keep"]).0, 0);
+    let par = json_of(&w.q, "parked/tools/par.json");
+    assert_eq!(par["parked"]["why"], json!("a question"));
+    assert!(par["confirmed"].as_array().unwrap().iter().any(|c| c.as_str().unwrap().ends_with(": start date passed")), "{par}");
+    let par_topic = fs::read_to_string(w.q.tools.join("topics/delete-par.md")).unwrap();
+    assert!(par_topic.contains("; keep). Opened: "), "{par_topic}");
+
+    assert_eq!(run(&w, &["settle", "lat", "later"]).0, 1); // needs a why
+    assert_eq!(run(&w, &["settle", "lat", "later", "save for Q1"]).0, 0);
+    assert_eq!(json_of(&w.q, "later/tools/lat.json")["valuable"], json!("save for Q1"));
+    let lat_topic = fs::read_to_string(w.q.tools.join("topics/delete-lat.md")).unwrap();
+    assert!(lat_topic.contains("; later). Opened: "), "{lat_topic}");
+    assert_eq!(run(&w, &["settle", "lat", "delete"]).0, 1); // settled already
+}
+
+#[test]
+fn a_kept_item_is_not_cut_again_for_that_why() {
+    let w = ready("groom-kept-cut");
+    states(&w);
+    let file = write_four(&w, "four.txt", FOUR);
+    assert_eq!(run(&w, &["cut", "tools", "Now", &file]).0, 0);
+    assert!(run(&w, &["cut", "tools", "Now", &file]).2.contains("exists already"));
+    assert_eq!(run(&w, &["settle", "now", "keep"]).0, 0);
+    let same = write_four(&w, "same.txt", &FOUR.replace("start date passed", "  START DATE PASSED "));
+    let refused = run(&w, &["cut", "tools", "Now", &same]);
+    assert!(refused.0 == 1 && refused.2.contains("was kept for that why already"), "{refused:?}");
+    let other = write_four(&w, "other.txt", &FOUR.replace("start date passed", "another reason"));
+    assert_eq!(run(&w, &["cut", "tools", "Now", &other]).0, 0);
 }
 
 #[test]
@@ -181,10 +305,14 @@ fn summary_counts_each_kind() {
             {"list": "bugs", "title": "B", "why": "dup"}, {"list": "tools", "title": "L", "why": "valuable", "to": "later"},
             {"list": "queue", "title": "G", "why": "in abc1234", "to": "left"}],
         "changed": [{"list": "tools", "title": "Now one", "why": "y", "to": "later"}, {"list": "tools", "title": "Later one", "why": "x", "to": "queued"},
-            {"list": "tools", "title": "Parked one", "why": "words rewritten", "to": "reworded"}]});
+            {"list": "tools", "title": "Hold", "why": "w", "to": "parked"}, {"list": "tools", "title": "Shipped", "why": "abc1234", "to": "done"},
+            {"list": "tools", "title": "Top", "why": "first", "to": "pinned"}, {"list": "tools", "title": "Moved", "why": "bug", "to": "bugs"},
+            {"list": "tools", "title": "Parked one", "why": "words rewritten", "to": "reworded"}, {"list": "tools", "title": "Cut one", "why": "gone", "to": "topic"}]});
     fs::write(w.q.tools.join("state/groom.json"), record.to_string()).unwrap();
-    assert_eq!(run(&w, &["summary", "all"]).1, "2 to later: L (tools: valuable); Now one (tools: y) · 1 to queued: Later one (tools: x) · 2 deleted: D (bugs: dup); G (queue: in abc1234) · \
-1 folded: P (bugs: folded into M) · 1 cut: B (bugs: dup) · 1 reworded: Parked one (tools: words rewritten)\n");
+    assert_eq!(run(&w, &["summary", "all"]).1, "2 to later: L (tools: valuable); Now one (tools: y) · 1 to queued: Later one (tools: x) · \
+1 parked: Hold (tools: w) · 1 done: Shipped (tools: abc1234) · 1 pinned: Top (tools: first) · 1 to another lane: Moved (tools: bug) · \
+2 deleted: D (bugs: dup); G (queue: in abc1234) · 1 folded: P (bugs: folded into M) · 1 cut: B (bugs: dup) · \
+1 reworded: Parked one (tools: words rewritten) · 1 to a delete topic: Cut one (tools: gone)\n");
     assert_eq!(run(&w, &["summary", "queues"]).1, "0 to later · 2 deleted: D (bugs: dup); G (queue: in abc1234) · 1 folded: P (bugs: folded into M) · 1 cut: B (bugs: dup)\n"); // a scope sees only its lists
 }
 

@@ -43,6 +43,7 @@ pub enum Fate {
     Cut,
 }
 
+#[derive(Default)]
 pub struct World {
     pub live: Vec<Entry>,
     pub fates: HashMap<String, (String, Fate)>, // id -> (title, fate)

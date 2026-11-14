@@ -31,6 +31,7 @@ pub mod files;
 pub mod gateset;
 pub mod groom;
 pub mod groomcheck;
+pub mod groomcut;
 pub mod groomrun;
 pub mod itemwriter;
 pub mod healthcheck;

@@ -330,10 +330,10 @@ fn low_pool(w: &mut dyn World, pool: Pool) -> bool {
 /// What Claude Code's `fable` alias must mean (it needs Claude Code 2.1.321 or later; before that it is 5.1)
 pub const FABLE_ID: &str = "claude-fable-5-2";
 
-/// The effort a session had on Opus before its model went to Fable: a review high, a plan of an XL item max, any other xhigh
+/// The effort a session had on Opus before its model went to Fable: a review or a groom high, a plan of an XL item max, any other xhigh
 fn before_fable(label: &str, size: &str) -> &'static str {
     match (label, size) {
-        ("review", _) => "high",
+        ("review" | "groom", _) => "high",
         (_, "XL") => "max",
         _ => "xhigh",
     }

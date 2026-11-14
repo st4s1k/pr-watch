@@ -10,3 +10,4 @@ metadata:
 - Every new markdown text passes `prw writing check` before it is saved (DECISIONS "One writing-std skill holds every writing standard"). Put it in a scratch file, fix what it flags. A quoted message goes in a `>` blockquote, which the check skips.
 - A time in a note comes from `date '+%H:%M'`, run in its own call first. Never in the note's command, never guessed (2026-11-03 and 11-05, nine wrong times). A message's time is the one in the topic-check hook's line.
 - A committed note names no job repo, job session or job person. Write "#139" or "a job session". tests/strings.sh refuses the commit (2026-11-05). Topic files are not committed.
+- Every DECISIONS.md addition, by me or by an agent's brief, goes through the writing-std skill before its commit (the maintainer, 2026-11-14 20:05, on the DECISIONS pass: "always use writing-std when adding decisions"). An agent brief that adds a decision says so.

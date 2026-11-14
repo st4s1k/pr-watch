@@ -9,7 +9,7 @@ use prw_dev::{dockpath, live, once, restart, slow, Board, Shell};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-const USAGE: &str = "usage: prw-dev <tools folder>"; // what a wrong call and --help print
+const USAGE: &str = "usage: prw-dev <tools folder>  (the commands: prw-dev run help)"; // what a wrong call, help and --help print
 
 fn main() -> eframe::Result {
     let path = std::env::var("PATH").unwrap_or_default();
@@ -17,8 +17,8 @@ fn main() -> eframe::Result {
     std::env::set_var("PATH", dockpath::fixed(&path, &home));
     // `prw-dev progress <tools> [flags]`: /progress's lines (progress/), no window
     let args: Vec<String> = std::env::args().skip(1).collect();
-    // `--help` and `-h` print the usage before any folder is made
-    if args.first().is_some_and(|a| a == "--help" || a == "-h") {
+    // `help`, `--help` and `-h` print the usage before any folder is made
+    if args.first().is_some_and(|a| a == "help" || a == "--help" || a == "-h") {
         println!("{USAGE}");
         return Ok(());
     }

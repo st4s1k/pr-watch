@@ -1556,3 +1556,31 @@ mod guard_error_words {
         assert_eq!(none.to_string(), "odd is no kind of session (a, b)");
     }
 }
+
+#[test]
+fn a_build_session_checks_docker_and_looks_at_the_maven_settings_and_sockets() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+    for command in [
+        "docker info",
+        "docker version",
+        "docker info --format \"{{.ServerVersion}}\"",
+        "ls ~/.m2/settings.xml /var/run/docker.sock ~/.docker/run/docker.sock",
+        "stat /var/run/docker.sock",
+    ] {
+        let said = bash(&s, &build, &folder, command);
+        assert_eq!(said.code, 0, "{command}: {}", said.err);
+    }
+    for command in [
+        "docker run alpine",
+        "docker ps",
+        "docker info --format",
+        "cat /var/run/docker.sock",
+    ] {
+        assert!(refused(&bash(&s, &build, &folder, command)), "{command}");
+    }
+    let review = limits("review", &folder, &[]);
+    for command in ["docker info", "ls /var/run/docker.sock"] {
+        assert!(refused(&bash(&s, &review, &folder, command)), "{command}");
+    }
+}

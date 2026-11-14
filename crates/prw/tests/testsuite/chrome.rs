@@ -950,7 +950,8 @@ mod my_prs_groups {
         let s = Sandbox::new(common::PRW);
         s.config(r#"{"me": "me", "repos": [], "check_interval": 0}"#);
         let server = Server::start(&s, &[]);
-        let later = common::browser::body_of(server.api("GET", "/api/later?name=mytickets", &json!({})));
+        let later =
+            common::browser::body_of(server.api("GET", "/api/later?name=mytickets", &json!({})));
         let script = r##"const LATER = LATER_JSON, real = window.fetch.bind(window);
   window.fetch = async (url, options = {}) => String(url).split("?")[0].endsWith("/api/later") ? Response.json(LATER) : real(url, options);
   await later("mytickets");
@@ -971,7 +972,11 @@ mod my_prs_groups {
         let Some(got) = common::browser::run(&server, "/", &script) else {
             return;
         };
-        assert_eq!(got["groups"], json!(3), "a story, API-1 and No ticket: {got}");
+        assert_eq!(
+            got["groups"],
+            json!(3),
+            "a story, API-1 and No ticket: {got}"
+        );
         let plain = &got["0"];
         for number in ["21", "22", "31", "32", "41"] {
             assert_eq!(

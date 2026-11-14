@@ -4,7 +4,9 @@ use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
+use prw_pr::call::Call;
 use prw_pr::picture::Picture;
+use prw_pr::rerun::Rerun;
 use prw_pr::waits::{Held, Mark};
 use serde_json::{json, Value};
 
@@ -20,6 +22,10 @@ pub struct MergeNotes {
     pub branch_deleted: bool,
     /// What GitHub answered when it refused to delete the merged PR's branch; empty without a refusal.
     pub branch_refused: String,
+    /// The call a check or conflict session made, when one did.
+    pub call: Option<Call>,
+    /// What was done about each failing check: its rerun, by check name.
+    pub reruns: Vec<(String, Rerun)>,
 }
 
 impl MergeNotes {
@@ -32,6 +38,8 @@ impl MergeNotes {
             gone: keep::note_get(conn, "merged-gone", key)?.is_some(),
             branch_deleted: keep::note_get(conn, "branch-deleted", key)?.is_some(),
             branch_refused: keep::note_get(conn, "branch-refused", key)?.unwrap_or_default(),
+            call: Call::of(conn, key)?,
+            reruns: Rerun::of(conn, key)?,
         })
     }
 

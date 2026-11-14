@@ -38,7 +38,7 @@ const WAITING: [&str; 7] = [
 /// Their act is in their body.
 const SAID: [&str; 2] = ["go", "afterClosed"];
 /// The kinds that open to something: the page fills them (`readyfold.fill`).
-const BODIES: [&str; 11] = [
+const BODIES: [&str; 12] = [
     "finding",
     "comment",
     "change",
@@ -50,7 +50,10 @@ const BODIES: [&str; 11] = [
     "afterClosed",
     "behind",
     "merge",
+    SESSION_CALL,
 ];
+/// The call of a check or conflict session: its row starts open on the session's reason.
+pub(crate) const SESSION_CALL: &str = "sessioncall";
 const SEVERITY: [(&str, &str); 3] = [
     ("critical", "Critical: the review found a real fault"),
     ("major", "Major: a fault to fix before merge"),
@@ -236,6 +239,7 @@ impl<'a> MineFold<'a> {
         };
         let item = Item {
             reference: reference.to_string(),
+            call: kind == SESSION_CALL,
             ..Item::new(kind, id, mark, title)
         };
         Line {

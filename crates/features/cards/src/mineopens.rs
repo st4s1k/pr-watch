@@ -5,6 +5,7 @@
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, said, text, truthy, Entry};
+use crate::minefold::SESSION_CALL;
 use crate::mineitems::{js_string, MineItems};
 use crate::mineownerline::OwnerLine;
 use crate::minereplies::Replies;
@@ -66,6 +67,7 @@ pub fn opened(
                 "finding" => opens.finding(&id),
                 "comment" => opens.comment(&id),
                 "ended" => opens.ended(),
+                SESSION_CALL => opens.session_call(),
                 _ => Value::Null,
             };
             row["opens"] = body;
@@ -213,6 +215,16 @@ impl Opens<'_> {
     fn comment(&self, id: &str) -> Value {
         self.thread_of(id)
             .map_or(Value::Null, |thread| self.one(thread))
+    }
+
+    /// The row of a session's call: the reason it gave, from the ready point.
+    fn session_call(&self) -> Value {
+        let missing = &self.pr.0["ready"]["missing"];
+        let words = list(missing)
+            .iter()
+            .find(|point| text(&point["kind"]) == SESSION_CALL)
+            .map_or("", |point| text(&point["words"]));
+        json!({"kind": SESSION_CALL, "text": words})
     }
 
     /// The call row: each open comment that is not a call.

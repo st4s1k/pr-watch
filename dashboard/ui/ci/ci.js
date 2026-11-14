@@ -84,6 +84,7 @@ const ciUi = (() => {
     "both, a long name, no link": of(check("integration-tests-against-the-staging-database-with-seed-data", true, {url: null, run: null}),
       check("labeler", false, {at: null})),
     "a required check a pass read": of(check("test", true, {found: reading})),
+    "PR Watch's re-run, and its check session told you": of(check("test", true, {rerun: {at: "2026-10-06T19:50:00Z", ok: true, why: "", by: "app"}, session: {name: "ORD-5-orders-167-check", at: "2026-10-06T20:10:00Z"}})),
     "your re-run of it, running": of(check("test", true, {rerun: {at: "2026-10-06T19:50:00Z", ok: true, why: "", by: "you"}})),
     "your session's word on one": said(of(check("labeler", false)), "labeler",
       "noted, no change: not required, it only labels the size"),

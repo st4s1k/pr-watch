@@ -6,7 +6,7 @@
 // (a session PR Watch started), and its line ends "switch the session above" (its name in the card's sentence,
 // ui/minemove/) while another session runs; nobody: begin(), under the card, only while something is open and no
 // session is on it: "<name> holds it" while your own session holds the ticket, else the one "Start a fix session". A red required check also says PR Watch's re-run
-// (bin/checksession/checktell.py), then its check session is "on it". candidates() is also the session's name menu (ui/telling/), the one place to switch the
+// (bin/checksession/checktell.py), then its check session is "on it", or the one that looked and told you (its kept screen). candidates() is also the session's name menu (ui/telling/), the one place to switch the
 // session; a switch there asks first, then sends the items owned (movable()) to the session picked. An item stuck turns the
 // card red, its word "2 findings · stuck 22 min" (prw says both: pr.mineState).
 // The maintainer (2026-10-08): "I see yellow and red, and I don't see anybody fixing it". A view gives the times and
@@ -78,7 +78,8 @@ const ownerUi = (() => {
     const again = c.at && c.at > r.at;                   // it ended after the re-run: it failed again
     return `<div class="ownerline${again ? " red" : ""}">PR Watch ran it again at ${esc(v.when(r.at))} · ${again ? "failed again" : "running"}</div>`;
   }
-  const check = (pr, c, view) => (c.rerun && c.rerun.by !== "you" ? rerun(c, view || PAGE()) : "") + html(pr, checkId(c), view);   // yours: on the check's line (ui/ci/)
+  const told = (c, v) => c.session ? `<div class="ownerline">Check session ${sessionLink.text({id: c.session.name, name: c.session.name, ended: true})} looked at ${esc(v.when(c.session.at))} and told you</div>` : "";   // its call: the kept screen, view only
+  const check = (pr, c, view) => (c.rerun && c.rerun.by !== "you" ? rerun(c, view || PAGE()) : "") + told(c, view || PAGE()) + html(pr, checkId(c), view);   // yours: on the check's line (ui/ci/)
   const movable = pr => Object.entries((pr.thread || {}).owners || {}).filter(([, o]) => o.kind !== "review stuck" && !o.comment).map(([id]) => id);   // one session per PR: a switch sends the findings and checks it holds (a teammate's comment goes by its own words)
   const stuckWord = (what, min) => `${what} · stuck ${min} min`;   // the row's word: "2 findings · stuck 22 min" (ui/minemove/)
 

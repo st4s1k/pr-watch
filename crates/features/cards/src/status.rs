@@ -24,15 +24,6 @@ fn config(state_dir: &StateDir) -> Value {
         .unwrap_or_default()
 }
 
-/// The failing required checks as the card lists them: the name, GitHub's page, when it ended and the Actions run.
-fn failing(pic: &Picture) -> Vec<Value> {
-    pic.checks
-        .rows
-        .iter()
-        .map(|row| json!({"name": row.name, "required": true, "url": row.url, "at": row.at, "run": row.run()}))
-        .collect()
-}
-
 /// The red line of a PR that lacks its base: the base, its short head (main's, not another PR's branch), where the
 /// branch left it, how many commits it lacks and the PR whose branch the base is.
 fn behind_main(pic: &Picture) -> Value {
@@ -93,7 +84,7 @@ impl<'a> Shown<'a> {
             "repo": card.repo, "number": card.number, "title": pic.title, "url": url, "branch": pic.branch,
             "head": pic.head, "lines": pic.size, "draft": pic.draft, "author": pic.author, "authorName": card.author_name,
             "ticket": (!pic.ticket.is_empty()).then_some(&pic.ticket),
-            "ci": {"state": ci, "failing": failing(pic), "pending": pic.checks.pending},
+            "ci": {"state": ci, "failing": card.failing_checks(), "pending": pic.checks.pending},
             "behindMain": behind_main(pic), "rebase": card.push.rebase_part(&pic.head),
             "mergeState": pic.merge_state, "missingChecks": pic.missing_checks,
             "reviewDecision": if pic.approvals > 0 { "APPROVED" } else if pic.waits.iter().any(|w| w == "changes requested") { "CHANGES_REQUESTED" } else { "" },

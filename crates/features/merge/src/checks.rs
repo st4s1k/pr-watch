@@ -1,6 +1,7 @@
 //! Check failing. Main's own checks are read before a check settles the PRs (a red base blames no PR); a required check
 //! that is red runs again once at each head; still red at the next check, the check session starts in the PR's
 //! worktree. Its words: `prw check-staged` (the fixes pushed like any fix) and `prw check-call` (your call).
+//! What was tried is kept for the card: each rerun (`prw_pr::rerun`, PR Watch's or yours) and the call (`prw_pr::call`).
 
 use prw_core::check::Round;
 use prw_core::config::Settings;
@@ -10,12 +11,13 @@ use prw_core::session::Kind;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
-use prw_core::{keep, log};
+use prw_core::{clock, keep, log};
 use prw_pr::done;
 use prw_pr::engine::{main_key, Ctx, MAIN_RED, RERUN};
 use prw_pr::picture::Picture;
 use prw_pr::pictures::{self, open_keys};
 use prw_pr::request::PullRequest;
+use prw_pr::rerun::Rerun;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
 use prw_sessions::owner;
@@ -107,11 +109,33 @@ pub fn rerun(ctx: &mut Ctx) -> Result<(), Failure> {
                 continue;
             }
         };
+        let mut refused: Vec<(String, String)> = Vec::new();
         for id in &runs {
             match github.rerun_failed(&repo, id).landed() {
                 Ok(_) => log::action(&format!("{key}: run {id} runs again")),
-                Err(why) => log::action(&format!("{key}: run {id} was not run again: {why}")),
+                Err(why) => {
+                    log::action(&format!("{key}: run {id} was not run again: {why}"));
+                    refused.push((id.clone(), why.to_string()));
+                }
             }
+        }
+        for row in &picture.checks.rows {
+            let Some(run) = row.run().filter(|run| runs.iter().any(|id| id == run)) else {
+                continue;
+            };
+            let why = refused
+                .iter()
+                .find(|(id, _)| id == run)
+                .map(|(_, why)| why.clone())
+                .unwrap_or_default();
+            let tried = Rerun {
+                at: clock::stamp(ctx.now),
+                by: "app".into(),
+                head: picture.head.clone(),
+                ok: why.is_empty(),
+                why,
+            };
+            tried.put(ctx.conn, &key, &row.name)?;
         }
         keep::note_put(ctx.conn, RERUN, &key, &picture.head)?;
     }
@@ -156,6 +180,16 @@ pub fn press(ctx: &mut Ctx, pr: &PrKey, check: &str) -> (bool, String) {
     match Github::find().and_then(|github| github.rerun_failed(&repo, run).landed()) {
         Ok(_) => {
             log::action(&format!("{key}: run {run} of {check} runs again, by you"));
+            let tried = Rerun {
+                at: clock::stamp(ctx.now),
+                by: "you".into(),
+                head: picture.head.clone(),
+                ok: true,
+                why: String::new(),
+            };
+            if let Err(why) = tried.put(ctx.conn, &key, check) {
+                log::action(&why.line);
+            }
             (true, format!("{toast}: {check}'s failed jobs run again"))
         }
         Err(why) => (false, format!("{toast}: {check} not re-run: {why}")),
@@ -229,7 +263,7 @@ pub fn call(ctx: &mut Ctx, pr_key: &PrKey, why: &str) -> Result<String, Failure>
         )));
     }
     let kept = pr.into_kept();
-    keep::note_put(ctx.conn, "call", &key, why)?;
+    prw_sessions::called::Called { pr: &key, why }.keep(ctx)?;
     log::action(&format!("{key}: check: your call: {why}"));
     done::apply(ctx, &key, "told_you", &kept.job)?;
     Ok(format!("{key}: your call: {why}\n"))

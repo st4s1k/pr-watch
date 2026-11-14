@@ -73,6 +73,7 @@
 {%- if o.kind == "finding" %}{{ finding(o, key, local) }}
 {%- elif o.kind == "comment" %}{{ comment(o, key, local) }}
 {%- elif o.kind == "ended" %}{% for one in o.parts %}{{ comment(one, key, local) }}{% endfor %}
+{%- elif o.kind == "sessioncall" %}<span class="ttext">{{ o.text }}</span>
 {%- endif -%}
 {%- endmacro -%}
 {%- if opened is defined %}{{ opens(opened, key, local) }}{% endif -%}

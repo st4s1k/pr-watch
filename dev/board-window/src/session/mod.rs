@@ -75,7 +75,7 @@ pub fn second_look() -> impl FnMut() -> bool {
 /// whether the account's usage limit (Fable's alone: `fable_limit`), the network, its login or the API credit stopped it, how
 /// long to wait for that limit, the model it ran on (the lane's; for "default" the one Claude Code said it started on, ""
 /// when none), and whether its stop came while it waited to start again
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Clone, Debug, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct End {
     pub result: String,

@@ -18,6 +18,8 @@ use crate::queue::pair::rel_of;
 use crate::queue::text::slug_of;
 use crate::session::{cmd::start, world::tell_dev, End, Opts};
 use crate::ship::covered::page_tests;
+use crate::ship::rebase;
+use crate::ship::rebaseworld::Clash;
 use crate::ship::shipworld::temp_dir;
 use crate::ship::world::{as_runner, own_env, quiet_git, Real as Ship, LOCK as SHIP_LOCK};
 use crate::ship::{World as _, MAIN};
@@ -36,6 +38,7 @@ pub struct Real {
     pub ship: Ship,
     pub cargo_lock: PathBuf,
     pub check: fn(&Path) -> Command, // the check's command for a tools folder, its words still to add
+    pub start: fn(&Path, &Path, &str, &str, Opts) -> End, // a Claude session: tools, folder, task, label (session/cmd.rs's start; a test's made-up one)
 }
 
 /// git status --porcelain's paths
@@ -51,7 +54,7 @@ impl Real {
     /// The world of this tools folder; LANE says the runner (cmd.rs sets tools)
     pub fn at(tools: &Path) -> Real {
         let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
-        Real { ship: Ship::at(tools, ""), cargo_lock: home.join(".cargo/prw-test.lock"), check: cargo_run }
+        Real { ship: Ship::at(tools, ""), cargo_lock: home.join(".cargo/prw-test.lock"), check: cargo_run, start }
     }
 
     pub(crate) fn tree(&self) -> PathBuf {
@@ -184,7 +187,7 @@ impl LandWorld for Real {
 
     fn session(&mut self, task: &str, label: &str, retry: bool) -> End {
         let opts = Opts { retry, ends: control::id_of("tools"), ..Opts::default() };
-        start(&self.ship.q.tools, &self.in_tree(), task, label, opts)
+        (self.start)(&self.ship.q.tools, &self.in_tree(), task, label, opts)
     }
 
     fn read(&mut self, path: &str) -> String {
@@ -437,5 +440,28 @@ impl LandWorld for Real {
 
     fn give_up(&mut self) {
         self.git(&self.tree(), &["rebase", "--abort"]);
+    }
+
+    /// The other lanes' short session (ship/rebase.rs), started in the clone as theirs are (its prompt names the worktree from
+    /// there); the ship's fix folder is swapped for the worktree while it runs (the tools lane's is the feature runner's).
+    /// The branch moves to the result; else the worktree is back on the branch, and the session's end is the why
+    fn settle_clash(&mut self, branch: &str) -> Result<(), End> {
+        let tree = self.tree();
+        let (start, tools, repo) = (self.start, self.ship.q.tools.clone(), self.ship.q.repo.clone());
+        let sha = self.head(&tree.display().to_string());
+        let fork = self.out(&tree, &["merge-base", MAIN, "HEAD"]);
+        let own = std::mem::replace(&mut self.ship.lane.fix, TREE.to_string());
+        let mut last = End::default(); // the session's end: why it did not settle
+        let mut session = |task: &str, label: &str| {
+            last = start(&tools, &repo, task, label, Opts { ends: control::id_of("tools"), ..Opts::default() });
+            last.clone()
+        };
+        let moved = rebase::rebase_fix(&mut Clash { w: &mut self.ship, session: &mut session }, &sha, MAIN, &fork);
+        self.ship.lane.fix = own;
+        if !moved.is_empty() && self.logged(&tree, &["checkout", "-q", "-B", branch, &moved]) {
+            return Ok(());
+        }
+        self.logged(&tree, &["checkout", "-q", branch]); // the item's commit, on its branch as before (rebase_fix leaves it detached)
+        Err(last)
     }
 }

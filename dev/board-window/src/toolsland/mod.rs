@@ -7,9 +7,9 @@
 // commit pushed to main under the ship lock the other runners push with. A change only under dev/ makes no release. Its file
 // in the queue folder moves to done/tools/ after the push (a part built: its new text replaces the file). Then the clone takes
 // it: a fast-forward of the live folder, which waits while the clone is off main, has commits of its own or edits in the way;
-// runner files changed: the runners restart. Still failing, a clash with main (one in the board's version line alone settles
-// itself: versionclash.rs) or a session that asks: its file moves to parked/tools/ (main never moves), its branch kept for a
-// look. Each stage goes to state/tools-flight.json, for the devboard's Tools In flight. The world comes in as a `LandWorld`;
+// runner files changed: the runners restart. A clash with main goes to one short session (ship/rebase.rs; one in the board's version line alone settles
+// itself first: versionclash.rs). Still failing, a clash the session did not settle or a session that asks: its file moves to
+// parked/tools/ (main never moves), its branch kept for a look. Each stage goes to state/tools-flight.json, for the devboard's Tools In flight. The world comes in as a `LandWorld`;
 // the real one is world.rs. The tools loop (loops/tools.rs) calls `land`, `park_item` and `settle_live` in its own process.
 pub mod checkparts;
 pub mod cmd;
@@ -143,6 +143,8 @@ pub trait LandWorld {
     fn settle(&mut self, path: &str, text: &str) -> Option<Vec<String>>;
     /// The stopped rebase given up
     fn give_up(&mut self);
+    /// The worktree's clash with main settled by the short session the other lanes use (ship/rebase.rs's rebase_fix), its branch moved to the result; else the worktree stays on the branch and the last session's end says why
+    fn settle_clash(&mut self, branch: &str) -> Result<(), End>;
 }
 
 /// Why the check did not pass; `clash`: a clash with main, which no fix session mends
@@ -214,9 +216,25 @@ pub fn verify(w: &mut dyn LandWorld, branch: &str, log: &str, passed: &str) -> R
         return failed(format!("nothing was committed on {branch}"));
     }
     w.fetch();
+    let mut settled = false; // a clash settled by a session: only the check catches a wrong merge
     if !w.on_main() {
         if let Some(clash) = rebase_settled(w) {
-            return Err(Failed { why: format!("it clashes with main ({}): rebase it by hand", named(&clash)), clash: true }); // one in the board's version line alone was settled
+            w.flight(&["check", "--note", "a short session settles a clash with main"]);
+            while let Err(end) = w.settle_clash(branch) {
+                if !(end.limited || end.credit) {
+                    let reason = if end.result.is_empty() {
+                        "no result line"
+                    } else if end.result.starts_with("READY") {
+                        "its result is not on main" // it said ready, rebase_fix found the commit not on main
+                    } else {
+                        said(&end.result)
+                    };
+                    return Err(Failed { why: format!("it clashes with main ({}) and the short session did not settle it: {reason}", named(&clash)), clash: true });
+                }
+                w.say(&if end.limited { format!("  the usage limit stopped the short session: again {}", end.limit_wait.again) } else { "  the API credit ran out in the short session: again in 30 min".to_string() });
+                w.sleep(if end.limited { end.limit_wait.seconds } else { CUT_WAIT }); // a cut waits, as the fix session does
+            }
+            settled = true;
         }
         let wt = w.wt();
         let head = short(&w.head(&wt));
@@ -226,7 +244,7 @@ pub fn verify(w: &mut dyn LandWorld, branch: &str, log: &str, passed: &str) -> R
     if !pages.is_empty() {
         return failed(format!("a page test in a bug or tools commit: {}", named(&pages)));
     }
-    if !passed.is_empty() && w.changed_since(passed).is_some_and(|since| notes_only(&since)) {
+    if !settled && !passed.is_empty() && w.changed_since(passed).is_some_and(|since| notes_only(&since)) {
         w.say("  no new check: since it passed, main gained only words or pr-watch's own files");
         return Ok(());
     }

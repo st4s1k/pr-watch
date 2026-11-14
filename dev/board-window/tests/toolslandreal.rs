@@ -6,6 +6,8 @@
 // restart would ask this Mac's tmux), starts a session, or tells the dev chat. The steps on a made-up world: toolsland.rs.
 #[path = "common/queueworld.rs"]
 mod queueworld;
+use prw_dev::session::ends::LimitWait;
+use prw_dev::session::{End, Opts};
 use prw_dev::ship::world::Real as Ship;
 use prw_dev::ship::Lane;
 use prw_dev::toolsland::notes::NOTES_COMMIT;
@@ -38,6 +40,25 @@ struct Made {
     checks: PathBuf, // each run of the made-up check: its words
 }
 
+/// A made-up short session: no end of its own, the rebase not settled
+fn ended(result: &str) -> End {
+    End { result: result.into(), answer: String::new(), limited: false, fable_limit: false, offline: false, login: false, credit: false, limit_wait: LimitWait { seconds: 0, again: String::new() }, model: String::new(), stopped: false }
+}
+
+fn failing_session(_tools: &Path, _dir: &Path, _task: &str, _label: &str, _opts: Opts) -> End {
+    ended("FAILED rebase · x")
+}
+
+/// A made-up short session that settles `app.ts` as both sides and goes on with the rebase, in the worktree the prompt names from
+/// the clone (it starts in the clone, as the other lanes': the worktree is work/tools beside it)
+fn settling_session(_tools: &Path, clone: &Path, _task: &str, _label: &str, _opts: Opts) -> End {
+    let dir = &clone.parent().unwrap().join("work/tools/dev");
+    write(&dir.join("app.ts"), "both\n");
+    git(dir, &["add", "app.ts"]);
+    git(dir, &["-c", "core.editor=true", "rebase", "--continue"]);
+    ended(&format!("READY {} rebase", git(dir, &["rev-parse", "HEAD"])))
+}
+
 fn write(path: &Path, text: &str) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, text).unwrap();
@@ -68,7 +89,7 @@ fn made(name: &str, files: &[(&str, &str)]) -> Made {
     ship.work = w.tmp.join("work");
     ship.loud = false;
     let tree = ship.work.join("tools");
-    Made { real: Real { ship, cargo_lock: w.tmp.join("cargo.lock"), check: made_up }, w, other, tree, checks }
+    Made { real: Real { ship, cargo_lock: w.tmp.join("cargo.lock"), check: made_up, start: failing_session }, w, other, tree, checks }
 }
 
 impl Made {
@@ -169,17 +190,33 @@ fn only_the_version_clashes() {
 #[test]
 fn another_line_clashes_gives_up() {
     let mut m = made("about", &[(PLUGIN, &board("1.40.1", "The board.")), ("app.ts", "start\n")]);
+    m.real.start = failing_session;
     m.built(&[(PLUGIN, &board("1.41.0", "The item says.")), ("app.ts", "item\n")]);
     m.ahead(&[(PLUGIN, &board("1.42.0", "Main says.")), ("app.ts", "main\n")], "Main moved");
     land(&mut m.real, ITEM, BRANCH);
     assert_eq!(m.origin(&["log", "-1", "--format=%s", "main"]), "Main moved", "nothing landed: {}", log(&m.w.q));
     let why = json_of(&m.w.q, "parked/tools/first-item.json")["parked"]["why"].as_str().unwrap().to_string();
-    let files = why.strip_prefix("it clashes with main (").and_then(|rest| rest.strip_suffix(&format!("): rebase it by hand; its branch: {BRANCH}")));
+    let files = why.strip_prefix("it clashes with main (").and_then(|rest| rest.strip_suffix(&format!(") and the short session did not settle it: rebase · x; its branch: {BRANCH}")));
     let mut files: Vec<&str> = files.unwrap_or_else(|| panic!("{why}")).split(' ').collect();
     files.sort();
     assert_eq!(files, ["app.ts", PLUGIN]);
     assert_eq!(m.clone(&["log", "-1", "--format=%s", BRANCH]), "The item", "the item is back on its own commit");
     assert!(!fs::read_to_string(m.checks).is_ok_and(|ran| !ran.is_empty()), "no check ran");
+}
+
+#[test]
+fn a_clash_the_session_settles_lands() {
+    let mut m = made("settles", &[("app.ts", "start\n")]);
+    m.real.start = settling_session;
+    m.built(&[("app.ts", "item\n")]);
+    m.ahead(&[("app.ts", "main\n")], "Main moved");
+    land(&mut m.real, ITEM, BRANCH);
+    assert_eq!(m.origin(&["log", "-2", "--format=%s", "main"]), "The item\nMain moved", "{}", log(&m.w.q));
+    assert_eq!(m.origin(&["show", "main:dev/app.ts"]), "both");
+    assert!(fs::read_to_string(&m.checks).is_ok_and(|ran| !ran.is_empty()), "the check ran");
+    assert!(log(&m.w.q).contains("clashes with main (dev/app.ts): a short session settles it"), "{}", log(&m.w.q));
+    let done_at = m.origin(&["log", "-1", "--format=%H", "--grep=^done: ", "queue"]);
+    assert!(m.origin(&["show", &format!("{done_at}:done/tools/first-item.json")]).contains("done"), "its file is in done/tools");
 }
 
 #[test]

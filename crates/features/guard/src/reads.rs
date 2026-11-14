@@ -100,6 +100,14 @@ pub fn sed_files(args: &[String]) -> Option<&[String]> {
     }
 }
 
+/// What a build session may look at with `ls` or `stat`, never read: the private package repo's settings and the Docker
+/// sockets, to tell "no Docker" from a failing test.
+const LOOK_ONLY: [&str; 3] = [
+    "~/.m2/settings.xml",
+    "/var/run/docker.sock",
+    "~/.docker/run/docker.sock",
+];
+
 pub fn is_read(program: &str) -> bool {
     READS.contains(&program)
 }
@@ -127,7 +135,10 @@ pub fn check(
     }
     let outside = args.iter().find(|arg| {
         let far = arg.starts_with(['/', '~']) || arg.split(['/', '\\']).any(|part| part == "..");
-        far && !limits.may_read(arg, cwd) && !limits.is_own_tool_output(arg, cwd, session)
+        let look = limits.spec.builds
+            && ["ls", "stat"].contains(&program)
+            && LOOK_ONLY.iter().any(|path| path == arg);
+        far && !look && !limits.may_read(arg, cwd) && !limits.is_own_tool_output(arg, cwd, session)
     });
     match outside {
         Some(path) => Err(Error::Refused(format!(

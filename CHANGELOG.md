@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A build session may look at Docker and its settings
+
+- **Fixed** A build session can now run `docker info` and `docker version` (with `--format`) and list `~/.m2/settings.xml`,
+  `/var/run/docker.sock` and `~/.docker/run/docker.sock` with `ls` or `stat`. Before, the guard refused them and each
+  refusal became an Errors record. It still cannot read the settings file or run any other `docker` command.
+
 ### Tickets, the check's side: one file per type
 
 - **Changed** Nothing changes for you, only the code. In `prw-tickets`, 21 files of the check each hold one type

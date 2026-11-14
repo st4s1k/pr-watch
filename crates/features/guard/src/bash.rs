@@ -56,6 +56,7 @@ pub fn check(
             let files = reads::sed_files(args).ok_or_else(|| reads::SED_ONLY.to_string())?;
             reads::check("sed", files, (cwd, session), limits).map(|()| Pass::Plain)
         }
+        "docker" if limits.spec.builds => builds::docker(args).map(|()| Pass::Plain),
         "bash" => reads::syntax(args, cwd, limits).map(|()| Pass::Plain),
         _ if reads::is_read(name) => {
             reads::check(name, args, (cwd, session), limits).map(|()| Pass::Plain)

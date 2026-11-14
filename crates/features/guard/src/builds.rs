@@ -42,6 +42,29 @@ pub fn starts_build<S: AsRef<str>>(program: &str, args: &[S]) -> bool {
     (starts.is_empty() || starts.contains(&word(0))) && (!python || word(1) == "pytest")
 }
 
+/// `docker info` and `docker version` only read the daemon's state, with the `--format` option and its template. Light:
+/// no wait for a loaded computer.
+pub fn docker(args: &[String]) -> Result<(), Error> {
+    if docker_read(args) {
+        Ok(())
+    } else {
+        Err(Error::Refused(
+            "docker runs only as docker info or docker version (with --format)".into(),
+        ))
+    }
+}
+
+fn docker_read(args: &[String]) -> bool {
+    match args {
+        [word, rest @ ..] if word == "info" || word == "version" => match rest {
+            [] => true,
+            [flag, template] => (flag == "--format" || flag == "-f") && !template.is_empty(),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
 /// `Ok` when `words` is a build in a folder of the session; `Err(None)` when it is no build at all.
 pub fn check(words: &[String], cwd: &Path, limits: &Limits) -> Result<(), Option<Error>> {
     let (program, args) = words.split_first().ok_or(None)?;

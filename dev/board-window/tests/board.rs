@@ -141,13 +141,13 @@ fn all_open(mode: &str) -> Harness<'static, Board> {
 }
 
 /// No section line touches or crosses a tree's guide line (the maintainer, 2026-11-13: nested content, its lines
-/// included, stays in the content cell): at the Queues level and at a lane's, each line inside starts right of the guide,
+/// included, stays in the content cell): at the Lanes level and at a lane's, each line inside starts right of the guide,
 /// and the line above a nested lane starts at the lane's chevron
 #[test]
 fn no_line_inside_a_tree_touches_its_guide_line() {
     let h = board(WIDE);
     let (_, lines) = painted(&h);
-    for title in ["Queues", "Tests"] {
+    for title in ["Lanes", "Tests"] {
         let gx = h.get_by_label(&format!("fold {title}")).rect().min.x + 8.0;
         let guide = lines
             .iter()
@@ -199,17 +199,17 @@ fn every_card_is_drawn_in_reading_order() {
             "no {lane} lane"
         );
     }
-    let queues = h.get_by_label("fold Queues").rect().min.x;
+    let group = h.get_by_label("fold Lanes").rect().min.x;
     for lane in LANES {
         let x = h.get_by_label(&format!("fold {lane}")).rect().min.x;
-        assert!((x - queues - 20.0).abs() < 0.5, "{lane} is not one step in under Queues: {x} vs {queues}");
+        assert!((x - group - 20.0).abs() < 0.5, "{lane} is not one step in under Lanes: {x} vs {group}");
     }
     assert!(
         h.query_by_label("Builds wait for room").is_some(),
         "no callout for the gate's hold"
     );
     assert!(h.query_by_label("Status").is_some(), "no Status button");
-    assert!(h.query_by_label("Queues").is_some(), "no Queues title");
+    assert!(h.query_by_label("Lanes").is_some(), "no Lanes title");
     assert!(
         h.query_all_by_label_contains("Builds go on about").count() > 0,
         "no pause mark in a queue"

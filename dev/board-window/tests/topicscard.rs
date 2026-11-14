@@ -1,4 +1,4 @@
-// The Topics section under the Queues lanes (src/topicscard.rs), and the Queues title that folds the group. A temp tools
+// The Topics section under the lanes (src/topicscard.rs), and the Lanes title that folds the group. A temp tools
 // folder with three topics, never the live dev/topics.
 mod common;
 use common::{card, fold, picture, saved, settle, H};
@@ -59,7 +59,7 @@ fn a_row_per_topic_waiting_first_and_the_settled_ones_in_a_closed_fold() {
     assert!(h.query_by_label("follow-up").is_some(), "a row shows the state word, not its reason");
     assert_eq!(a.height(), 22.0);
     assert!(row(&h, "c").is_none(), "a settled topic shows with its fold closed");
-    assert!(card(&h, "TOPICS").frame.min.y > card(&h, "QUEUES").frame.max.y - 1.0, "Topics is not under Queues");
+    assert!(card(&h, "TOPICS").frame.min.y > card(&h, "QUEUES").frame.max.y - 1.0, "Topics is not under Lanes");
     fold(&mut h, "Settled");
     assert!(row(&h, "c").is_some(), "no settled row once its fold opens");
     let frame = card(&h, "TOPICS").frame;
@@ -111,12 +111,12 @@ fn the_queues_title_folds_the_group_and_each_lane_keeps_its_own_fold() {
     let w = World::new("queues");
     let mut h = board(&w);
     let lane = |h: &H| h.query_by_label("fold Features").is_some();
-    assert!(lane(&h), "the lanes are not under an open Queues");
-    fold(&mut h, "Queues");
-    assert!(!lane(&h), "the lanes stay after Queues folds");
-    assert!(h.query_by_label("fold Topics").is_some(), "Topics folded with Queues");
-    assert!(h.get_by_label("Queues").rect().min.y < card(&h, "TOPICS").frame.min.y);
-    fold(&mut h, "Queues");
+    assert!(lane(&h), "the lanes are not under an open Lanes");
+    fold(&mut h, "Lanes");
+    assert!(!lane(&h), "the lanes stay after Lanes folds");
+    assert!(h.query_by_label("fold Topics").is_some(), "Topics folded with Lanes");
+    assert!(h.get_by_label("Lanes").rect().min.y < card(&h, "TOPICS").frame.min.y);
+    fold(&mut h, "Lanes");
     assert!(lane(&h), "the lanes do not come back");
     fold(&mut h, "Features"); // a lane's own fold still works inside the group
     assert!(!h.state().folded.contains("FEATURES"), "the lane's own fold does not open");

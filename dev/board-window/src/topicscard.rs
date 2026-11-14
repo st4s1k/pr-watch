@@ -1,4 +1,4 @@
-// The Topics section, right under Queues: one 22 pt row per topic of dev/topics (its name, its state and its one line, cut
+// The Topics section, right under Lanes: one 22 pt row per topic of dev/topics (its name, its state and its one line, cut
 // to fit), waiting ones first as `prw-dev topics list` orders them; a click opens a row to its whole line and its file.
 // The settled ones sit in a fold at the bottom, closed at first. The folder is read again at each regular read of the
 // board (Board::reading drops the copy), never on every frame.

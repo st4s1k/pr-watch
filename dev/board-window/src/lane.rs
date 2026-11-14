@@ -1,4 +1,4 @@
-// The lanes under the Queues title, each a card under its header (Features, Bugs, Tests, Tools, Refactor: its state as a
+// The lanes under the Lanes title, each a card under its header (Features, Bugs, Tests, Tools, Refactor: its state as a
 // pill, its counts as facts): In flight (flight.rs), then its Done, Queue, Parked and Later tables (the maintainer, 2026-11-08: "done section
 // should be above the queue section"); an empty Done or Parked
 // is not drawn. As the terminal board's LaneGroup.tsx, Lane.tsx, Done.tsx and Parked.tsx.
@@ -14,7 +14,7 @@ use crate::queuecard;
 use crate::later::later;
 use crate::flight::flight;
 use crate::icons::Icon;
-use crate::lanehead::lane_head;
+use crate::lanehead::{lane_head, totals};
 use crate::parts::{fact, Fact};
 use crate::reader::flight::InFlight;
 use crate::read::{lanes, builders, usage, Lane};
@@ -28,7 +28,7 @@ pub fn all(ui: &mut Ui, b: &mut Board) {
     let r = b.read.clone();
     let unit = usage(&r).week_unit; // the week's unit once for the five lanes
     // one fold for the whole group, open at first and kept like the others; each lane keeps its own inside it
-    section(ui, b, false, Head::new("QUEUES", "Queues").tree(true), |_, _| {}, |ui, b| {
+    section(ui, b, false, Head::new("QUEUES", "Lanes").facts(totals(&lanes(&r))).tree(true), |_, _| {}, |ui, b| {
         for (i, l) in lanes(&r).iter().enumerate() {
             if i > 0 {
                 ui.add_space(LANE_GAP);
@@ -36,7 +36,7 @@ pub fn all(ui: &mut Ui, b: &mut Board) {
             lane(ui, b, l, i == 0, unit); // the first lane comes right under the title: no line between them
         }
     });
-    topicscard::topics(ui, b); // a sibling of Queues, not inside it
+    topicscard::topics(ui, b); // a sibling of Lanes, not inside it
 }
 
 fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool, unit: Option<f64>) {

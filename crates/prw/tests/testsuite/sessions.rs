@@ -35,6 +35,9 @@ impl Term {
         let from = s.command(Path::new(PRW));
         let mut command = CommandBuilder::new(PRW);
         command.args(args);
+        if let Some(dir) = from.get_current_dir() {
+            command.cwd(dir);
+        }
         for (key, value) in from.get_envs() {
             match value {
                 Some(value) => command.env(key, value),

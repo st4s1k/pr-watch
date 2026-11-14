@@ -23,7 +23,13 @@ fn jira(state_dir: &StateDir) -> Result<Jira, Failure> {
 
 /// One Changed line for what `parts` say on the kept draft `found`, its Undo the version before; none: "nothing
 /// changed".
-fn changed(conn: &mut Connection, chat: &str, found: &Value, parts: &[String], now: i64) -> String {
+pub(crate) fn changed(
+    conn: &mut Connection,
+    chat: &str,
+    found: &Value,
+    parts: &[String],
+    now: i64,
+) -> String {
     let before = found["version"].as_i64().unwrap_or(1) - 1;
     if parts.is_empty() {
         return "nothing changed\n".into();

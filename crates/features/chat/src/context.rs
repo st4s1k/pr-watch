@@ -20,7 +20,7 @@ const ONLY_THE_CHAT: &str = "You talk to your user only through the chat: they r
 Nothing else shows in the chat: what you only think or print in your window is not seen.\n";
 
 const NEW_TICKET_TEXT: &str = "Your user wants a Jira ticket drafted in chat {id}. You only draft: never create or edit a ticket yourself. \
-PR Watch creates or edits it only when your user presses Create in Jira… after the preview. Write the ticket with the \
+PR Watch creates or edits it only when your user presses Create it, in the draft row or its view. Write the ticket with the \
 prw-write-ticket skill and every sentence to the prw-writing-std skill.\n\
 Draft with `prw ticket-draft {id} <word>`: `set <field>=<value>...` (type, project, parent, summary, assignee, sprint, labels, \
 priority, like, looks-like, customfield_<n>, link=<kind> <KEY>, unlink=<KEY>; a value Jira knows by an id is `<id> (<words>)`; \

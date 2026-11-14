@@ -152,6 +152,13 @@ impl Chat {
             .unwrap_or_default()
     }
 
+    /// The newest message of `kind`, if the chat has one.
+    pub fn newest(conn: &Connection, id: &str, kind: &str) -> Option<Value> {
+        Self::messages(conn, id, 0)
+            .into_iter()
+            .rfind(|one| one["kind"] == kind)
+    }
+
     pub fn last_n(conn: &Connection, id: &str) -> i64 {
         conn.query_row(
             "SELECT COALESCE(MAX(n), 0) FROM chat_messages WHERE chat = ?1",

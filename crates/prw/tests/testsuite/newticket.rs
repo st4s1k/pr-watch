@@ -923,3 +923,103 @@ fn a_new_key_told_to_no_session_is_sent_once_when_one_runs_again() {
     assert_eq!(typed_lines(&w, needle), 1, "and only once");
     server.stop();
 }
+
+#[test]
+fn the_draft_read_names_its_fields_and_its_newest_change() {
+    let (w, _jira) = setup_new();
+    let server = serve_at(&w, "nt", T0);
+    let id = open(&server, "New ticket", json!({"about": "retry"}));
+    let session = format!("{id}-chat");
+    let run = |words: &[&str]| say(&w, (&session, "nt"), words);
+    let set = run(&[
+        "ticket-draft",
+        &id,
+        "set",
+        "type=Sub-task",
+        "project=api",
+        "parent=API-5121",
+        "summary=Add the retry flag",
+        "like=API-5121",
+    ]);
+    assert_eq!(set.code, 0, "{}", set.err);
+    assert_eq!(run(&["ticket-draft", &id, "body", BODY]).code, 0);
+    let draft = get(&server, &format!("/api/newticket/draft?chat={id}"));
+    assert_eq!(draft["parent"], "API-5121", "{draft}");
+    assert_eq!(draft["like"], "API-5121", "{draft}");
+    assert!(draft["copied"].is_array(), "{draft}");
+    assert_eq!(draft["empty"], json!(["Assignee", "Sprint"]), "{draft}");
+    assert_eq!(
+        draft["ready"],
+        json!(!of_kind(&server, &id, "draft").is_empty()),
+        "ready is: the session posted the draft card: {draft}"
+    );
+    let newest = of_kind(&server, &id, "changed").pop().expect("a change");
+    assert_eq!(draft["change"]["n"], newest["n"], "{draft}");
+    assert_eq!(draft["change"]["text"], newest["text"], "{draft}");
+    server.stop();
+}
+
+#[test]
+fn a_title_typed_in_the_view_is_one_changed_line_undone_from_the_chat() {
+    let (w, jira) = setup_new();
+    let server = serve_at(&w, "nt", T0);
+    let id = open(&server, "New ticket", json!({"about": "retry"}));
+    let session = format!("{id}-chat");
+    let set = say(
+        &w,
+        (&session, "nt"),
+        &["ticket-draft", &id, "set", "summary=Add the retry flag"],
+    );
+    assert_eq!(set.code, 0, "{}", set.err);
+    let path = format!("/api/newticket/draft?chat={id}");
+    let before = get(&server, &path);
+    let empty = post(
+        &server,
+        "/api/newticket/title",
+        &json!({"chat": id, "summary": "  "}),
+    );
+    assert_eq!(empty["ok"], false, "{empty}");
+    let typed = post(
+        &server,
+        "/api/newticket/title",
+        &json!({"chat": id, "summary": "Add the retry flag, capped"}),
+    );
+    assert_eq!(typed["ok"], true, "{typed}");
+    let after = get(&server, &path);
+    assert_eq!(
+        after["version"].as_i64(),
+        Some(before["version"].as_i64().unwrap() + 1)
+    );
+    assert_eq!(after["summary"], "Add the retry flag, capped");
+    let changed = of_kind(&server, &id, "changed");
+    assert_eq!(changed.len(), 2, "{changed:?}");
+    let last = changed.last().unwrap();
+    assert!(last["fields"]["undo"].is_string(), "{last}");
+    let undone = post(
+        &server,
+        "/api/chat/undo",
+        &json!({"id": id, "n": last["n"]}),
+    );
+    assert_eq!(undone["ok"], true, "{undone}");
+    assert_eq!(get(&server, &path)["summary"], "Add the retry flag");
+    assert!(jira.writes().is_empty(), "{:?}", jira.writes());
+    server.stop();
+}
+
+/// `ui/tourchapters/tourchapters.js`: the New ticket chapter tells where the draft opens.
+#[test]
+fn the_tour_says_the_new_ticket_draft_opens_beside_the_chat() {
+    let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard/ui");
+    let tour = std::fs::read_to_string(ui.join("tourchapters/tourchapters.js")).unwrap();
+    let chapter = tour
+        .split(r#"title: "New ticket.""#)
+        .nth(1)
+        .unwrap()
+        .split("example:")
+        .next()
+        .unwrap();
+    assert!(
+        chapter.contains("Open ›") && !chapter.contains("Paste anything"),
+        "tourchapters.js: {chapter}"
+    );
+}

@@ -22,6 +22,8 @@ const SHA: &str = "abc1234def5678";
 const LOG: &str = "/t/sessions/suite-abc1234.log";
 const FAILS: &str = "        FAIL [   0.9s] ( 3/9) prw::testsuite status::the_x\n--- STDERR ---\nthread 'status::the_x' panicked at src/a.rs:1:1:\nleft is not right\n     Summary [ 1.0s] 9 tests run: 8 passed, 1 failed";
 
+const PAGE_FAILS: &str = "        FAIL [   0.9s] ( 3/9) prw::testsuite chrome::gallery::the_gallery_renders_clean_in_every_theme\n--- STDERR ---\nthread 'the_gallery' panicked at src/a.rs:1:1:\nleft is not right\n     Summary [ 1.0s] 9 tests run: 8 passed, 1 failed";
+
 fn at(day: i8, h: i8, m: i8) -> Zoned {
     date(2026, 10, day).at(h, m, 0, 0).to_zoned(TimeZone::system()).unwrap()
 }
@@ -218,6 +220,16 @@ fn the_tests_job_runs_no_suite_of_its_own() {
     w.calls.clear();
     assert!(matches!(w.look(), Look::Nap)); // scanned: nothing, no state written over a release suite that runs
     assert!(w.calls.is_empty());
+}
+
+// 2026-11-14: a suite with only a page test red let the release go, yet the card said "failed" with no test named
+#[test]
+fn a_suite_with_only_page_tests_red_names_them_as_page_tests() {
+    let mut w = made();
+    w.runs = VecDeque::from([done(100, PAGE_FAILS), done(100, PAGE_FAILS)]);
+    assert!(matches!(release_suite(&mut w, SHA), Suite::Red { .. }));
+    let page = "prw::testsuite::chrome::gallery::the_gallery_renders_clean_in_every_theme";
+    assert_eq!(w.did("state"), ["state running main abc1234 nightly".to_string(), format!("state pages main abc1234 {page}")]);
 }
 
 // The release cut's suite is the card's run

@@ -54,7 +54,12 @@ fn main() -> eframe::Result {
     // started from the Dock the app has no tools argument (or a -psn one): its clone is where its link points
     let from_app = args.first().is_none_or(|a| a.starts_with("-psn"));
     let own = from_app.then(|| std::env::current_exe().ok().and_then(|e| prw_dev::bundle::tools_of(&e))).flatten();
-    let Some(tools) = own.or_else(|| args.first().filter(|_| !from_app).map(PathBuf::from)) else {
+    // a window opens only for a folder that holds the tools' files (runner/); any other word is a mistyped command
+    let given = args.first().filter(|a| !from_app && PathBuf::from(a).join("runner").is_dir());
+    let Some(tools) = own.or_else(|| given.map(PathBuf::from)) else {
+        if let Some(word) = args.first().filter(|_| !from_app) {
+            eprintln!("unknown command {word}");
+        }
         eprintln!("{USAGE}");
         std::process::exit(2);
     };

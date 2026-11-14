@@ -1,5 +1,5 @@
 // The dev chat's Stop hook (src/livestate.rs): a press told on a job PR or ticket with no live read goes back once.
-use prw_dev::livestate::block;
+use prw_dev::livestate::LiveState;
 use serde_json::json;
 
 fn said(text: &str) -> String {
@@ -15,32 +15,32 @@ fn user() -> String {
 #[test]
 fn the_two_past_cases_go_back() {
     let recap = [user(), ran("cat plan.md"), said("Press Approve on API-5110.")].join("\n");
-    let r = block(&json!({}), &recap).unwrap();
+    let r = LiveState::block(&json!({}), &recap).unwrap();
     assert!(r.contains("on API-5110 and read no live state"));
     let code = [user(), ran("grep -rn aside src"), said("Press Set aside on orders #195.")].join("\n");
-    assert!(block(&json!({}), &code).unwrap().contains("orders #195"));
-    assert!(block(&json!({}), &[user(), said("Press Set aside on orders#195.")].join("\n")).unwrap().contains("orders #195"));
+    assert!(LiveState::block(&json!({}), &code).unwrap().contains("orders #195"));
+    assert!(LiveState::block(&json!({}), &[user(), said("Press Set aside on orders#195.")].join("\n")).unwrap().contains("orders #195"));
 }
 
 #[test]
 fn a_live_read_in_the_turn_passes() {
     for cmd in ["gh pr view 195 --repo x/orders", "gh pr checks 195", "git -C ~/.pr-watch/checkouts/orders status", "prw status", "sqlite3 ~/.pr-watch/pr-watch.db 'select 1'"] {
         let t = [user(), ran(cmd), said("Press Set aside on orders #195.")].join("\n");
-        assert!(block(&json!({}), &t).is_none(), "{cmd}");
+        assert!(LiveState::block(&json!({}), &t).is_none(), "{cmd}");
     }
 }
 
 #[test]
 fn a_read_of_an_earlier_turn_does_not_count_and_no_press_passes() {
     let old = [user(), ran("gh pr view 195"), user(), said("Press Set aside on orders #195.")].join("\n");
-    assert!(block(&json!({}), &old).is_some());
-    assert!(block(&json!({}), &[user(), said("Orders #195 is merged.")].join("\n")).is_none());
+    assert!(LiveState::block(&json!({}), &old).is_some());
+    assert!(LiveState::block(&json!({}), &[user(), said("Orders #195 is merged.")].join("\n")).is_none());
 }
 
 #[test]
 fn the_second_stop_passes() {
     let t = [user(), said("Press Set aside on orders #195.")].join("\n");
-    assert!(block(&json!({"stop_hook_active": true}), &t).is_none());
+    assert!(LiveState::block(&json!({"stop_hook_active": true}), &t).is_none());
 }
 
 /// The hook's binary run in a HOME whose dev-mode.json says `mode`: its exit code

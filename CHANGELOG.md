@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The Merged list reads clean in the catalogue
+
+- **Fixed** Nothing changes for you, only the gallery. Settings' column captions no longer push the Merged list's heading aside, and a line's × stays inside its box.
+
 ### Serve and pages: one file per type
 
 - **Changed** Nothing changes for you, only the code. In `prw-serve`, the files of the addresses and the presses each

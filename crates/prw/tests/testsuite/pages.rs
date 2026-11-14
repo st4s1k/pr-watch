@@ -809,7 +809,7 @@ const KEPT: &[(&str, &str, usize)] = &[
     ("spacing", "dashboard/ui/logrow/logrow.css", 3),
     ("spacing", "dashboard/ui/logsheet/logsheet.css", 15),
     ("spacing", "dashboard/ui/merged/merged.css", 2),
-    ("spacing", "dashboard/ui/mergedlist/mergedlist.css", 11),
+    ("spacing", "dashboard/ui/mergedlist/mergedlist.css", 10),
     ("spacing", "dashboard/ui/mineflow/mineflow.css", 9),
     ("spacing", "dashboard/ui/minemove/minemove.css", 4),
     ("spacing", "dashboard/ui/mineopen/mineopen.css", 11),

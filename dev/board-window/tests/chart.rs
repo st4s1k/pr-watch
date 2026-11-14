@@ -63,12 +63,17 @@ fn the_chart_s_numbers_agree_with_the_typescript_model() {
         let mut chart = read["usage"]["chart"].clone();
         // Made after the terminal board's model, so not in its saved reads; tests/usagecalendar.rs and chartlimits.rs check them
         for day in chart["days"].as_array_mut().into_iter().flatten() {
-            for key in ["calendar_up", "pause", "go_on"] {
+            for key in ["calendar_up", "pause", "go_on", "floor"] {
                 day.as_object_mut().map(|d| d.remove(key));
             }
         }
+        // A day's use now counts its climbs, so "who" differs from the terminal board's saved reads; src/daywho.rs's own tests check it
+        let mut want = case.clone();
+        for day in chart["days"].as_array_mut().into_iter().flatten().chain(want["days"].as_array_mut().into_iter().flatten()) {
+            day.as_object_mut().map(|d| d.remove("who"));
+        }
         for key in ["room", "steps", "plan", "days"] {
-            if let Some(why) = differs(&format!("{name} {key}"), &chart[key], &case[key]) {
+            if let Some(why) = differs(&format!("{name} {key}"), &chart[key], &want[key]) {
                 panic!("{why}");
             }
         }

@@ -11,7 +11,7 @@ use prw_core::{claude, programs};
 use serde_json::Value;
 
 use crate::release;
-use crate::Error;
+use crate::BoardError;
 
 const PLUGIN: &str = "ticketboard@pr-watch";
 const LINKED: &str = "ticket board: linked from your copy";
@@ -46,19 +46,19 @@ pub fn state() -> Board {
 
 /// `claude plugin ...`: Ok when it ended well, else the last line it said.
 #[allow(clippy::disallowed_methods)] // stray: no owner item yet
-fn plugin(arguments: &[&str]) -> Result<(), Error> {
-    let claude = programs::find("claude").ok_or(Error::NoClaude)?;
+fn plugin(arguments: &[&str]) -> Result<(), BoardError> {
+    let claude = programs::find("claude").ok_or(BoardError::NoClaude)?;
     let mut command = Command::new(claude);
     env::quiet(&mut command).arg("plugin").args(arguments);
     match process::run(command, "claude", LIMIT) {
         Ok(_) => Ok(()),
-        Err(Failed::TimedOut) => Err(Error::ClaudeTimedOut),
-        Err(Failed::Said(why)) => Err(Error::Said(why)),
+        Err(Failed::TimedOut) => Err(BoardError::TimedOut),
+        Err(Failed::Said(why)) => Err(BoardError::Said(why)),
     }
 }
 
 /// The marketplace of this release added and the plugin installed for you.
-pub fn install(dry: bool) -> Result<String, Error> {
+pub fn install(dry: bool) -> Result<String, BoardError> {
     match state() {
         Board::Linked => return Ok(LINKED.into()),
         Board::On => return Ok("ticket board: already installed".into()),
@@ -72,10 +72,10 @@ pub fn install(dry: bool) -> Result<String, Error> {
     plugin(&adding)
         .and_then(|()| plugin(&["install", PLUGIN, "--scope", "user"]))
         .map(|()| "ticket board: installed as a Claude Code plugin".into())
-        .map_err(|why| Error::BoardNotInstalled(Box::new(why)))
+        .map_err(|why| BoardError::NotInstalled(Box::new(why)))
 }
 
-pub fn remove(dry: bool) -> Result<String, Error> {
+pub fn remove(dry: bool) -> Result<String, BoardError> {
     match state() {
         Board::Linked => return Ok(LINKED.into()),
         Board::Off => return Ok("ticket board: not installed".into()),
@@ -86,5 +86,5 @@ pub fn remove(dry: bool) -> Result<String, Error> {
     }
     plugin(&["uninstall", PLUGIN, "--scope", "user"])
         .map(|()| "ticket board: removed".into())
-        .map_err(|why| Error::BoardNotRemoved(Box::new(why)))
+        .map_err(|why| BoardError::NotRemoved(Box::new(why)))
 }

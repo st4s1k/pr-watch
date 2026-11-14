@@ -13,6 +13,7 @@ pub mod keys;
 pub mod launch;
 pub mod listed;
 pub mod messenger;
+mod messengererror;
 pub mod mine;
 pub mod now;
 pub mod once;
@@ -38,4 +39,5 @@ pub mod yours;
 
 mod session;
 pub use error::Error;
+pub use messengererror::MessengerError;
 pub use session::{closes_at, overdue, register, state_word, Session, SessionEvent};

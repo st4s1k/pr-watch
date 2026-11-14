@@ -48,15 +48,6 @@ pub enum Error {
     /// The usage limit's sentence.
     #[error("{0}")]
     Held(String),
-    #[error("{0} takes no session messages")]
-    NoMessages(String),
-    #[error("the send took more than {0} s")]
-    SendTimedOut(u64),
-    /// What the messenger said it could not send.
-    #[error("{0}")]
-    Messenger(String),
-    #[error("the messenger said neither SENT nor FAILED")]
-    NoVerdict,
 }
 
 impl From<prw_core::wire::Failure> for Error {

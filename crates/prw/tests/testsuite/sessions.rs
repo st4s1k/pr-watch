@@ -2565,8 +2565,10 @@ mod word_checks_first {
 mod sessions_error_words {
     #[test]
     fn the_sessions_errors_keep_their_words() {
-        use prw_sessions::Error;
-        let said = |error: Error| error.to_string();
+        use prw_sessions::{Error, MessengerError};
+        fn said(error: impl ToString) -> String {
+            error.to_string()
+        }
         assert_eq!(
             said(Error::from(rusqlite::Error::InvalidQuery)),
             format!("pr-watch.db: {}", rusqlite::Error::InvalidQuery)
@@ -2605,16 +2607,16 @@ mod sessions_error_words {
         assert_eq!(said(Error::MineRuns), "your session on it runs already");
         assert_eq!(said(Error::Held("limit".into())), "limit");
         assert_eq!(
-            said(Error::NoMessages("s1".into())),
+            said(MessengerError::NoMessages("s1".into())),
             "s1 takes no session messages"
         );
         assert_eq!(
-            said(Error::SendTimedOut(90)),
+            said(MessengerError::TimedOut(90)),
             "the send took more than 90 s"
         );
-        assert_eq!(said(Error::Messenger("it said".into())), "it said");
+        assert_eq!(said(MessengerError::Said("it said".into())), "it said");
         assert_eq!(
-            said(Error::NoVerdict),
+            said(MessengerError::NoVerdict),
             "the messenger said neither SENT nor FAILED"
         );
         assert_eq!(

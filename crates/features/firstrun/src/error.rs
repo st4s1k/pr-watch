@@ -24,7 +24,7 @@ pub enum Error {
     Settings(#[from] prw_settings::Error),
     /// What installing the review skills said.
     #[error("{0}")]
-    Skills(#[from] prw_install::Error),
+    Skills(#[from] prw_install::SkillsError),
     /// What the first check said, with the repos that failed.
     #[error("{0}")]
     FirstCheck(String),

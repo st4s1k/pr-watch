@@ -3,7 +3,7 @@
 //! sessions may share, and prints SENT, HELD (a message held for an approval) or FAILED and why. It has SendMessage
 //! and nothing else, runs in the state folder and ends within `LIMIT`: no session stays open for it. A session that
 //! takes no messages is not sent to.
-use crate::Error;
+use crate::MessengerError;
 use std::process::Command;
 use std::time::Duration;
 
@@ -32,7 +32,7 @@ fn prompt(to: &Listed, text: &str) -> String {
 }
 
 /// The last line of the run's answer that starts with SENT, HELD or FAILED: Ok for the first two, else why not.
-fn verdict(out: &str) -> Result<(), Error> {
+fn verdict(out: &str) -> Result<(), MessengerError> {
     let said = out
         .lines()
         .rev()
@@ -42,19 +42,19 @@ fn verdict(out: &str) -> Result<(), Error> {
             return Ok(());
         }
         if let Some(why) = line.strip_prefix("FAILED") {
-            return Err(Error::Messenger(
+            return Err(MessengerError::Said(
                 why.trim_start_matches([':', ' ', '-']).to_string(),
             ));
         }
     }
-    Err(Error::NoVerdict)
+    Err(MessengerError::NoVerdict)
 }
 
 /// Send `text` to the session of yours `to`.
 #[allow(clippy::disallowed_methods)] // stray: no owner item yet
-pub fn send(state_dir: &StateDir, to: &Listed, text: &str) -> Result<(), Error> {
+pub fn send(state_dir: &StateDir, to: &Listed, text: &str) -> Result<(), MessengerError> {
     if to.socket.is_empty() {
-        return Err(Error::NoMessages(to.name.clone()));
+        return Err(MessengerError::NoMessages(to.name.clone()));
     }
     let mut run = Command::new(env::claude()?);
     env::quiet(&mut run)
@@ -76,8 +76,8 @@ pub fn send(state_dir: &StateDir, to: &Listed, text: &str) -> Result<(), Error> 
         ]);
     let reply =
         process::run(run, "claude", Duration::from_secs(LIMIT)).map_err(|why| match why {
-            Failed::TimedOut => Error::SendTimedOut(LIMIT),
-            Failed::Said(said) => Error::Messenger(said),
+            Failed::TimedOut => MessengerError::TimedOut(LIMIT),
+            Failed::Said(said) => MessengerError::Said(said),
         })?;
     verdict(&reply.out)
 }

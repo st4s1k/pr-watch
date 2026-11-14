@@ -7,6 +7,7 @@
 use prw_dev::Error;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
+use prw_dev::control::health::Problem;
 use prw_dev::control::holds::{Holds, Stop};
 use prw_dev::reader::procs::Proc;
 use prw_dev::session::ends::{no_reset, LimitWait};
@@ -109,6 +110,8 @@ pub struct Made {
     pub manual: bool,
     pub tables: Result<Value, String>,
     pub moves: Result<Value, String>,
+    pub dev: Vec<Problem>,                 // the dev health's problems
+    pub app: Result<Value, String>,        // what prw health --json gave
     pub tells: VecDeque<Option<String>>, // what the dev chat answers, one a message; none left: sent
     pub groom: String,
     pub swept: Option<u64>,
@@ -161,6 +164,8 @@ pub fn world() -> Made {
         manual: false,
         tables: Ok(json!({"version": 1, "tables": []})),
         moves: Ok(json!({"version": 1, "moves": []})),
+        dev: vec![],
+        app: Ok(json!({"version": 1, "green": true, "checks": []})),
         tells: VecDeque::new(),
         groom: String::new(),
         swept: Some(0),
@@ -199,6 +204,10 @@ impl Made {
     }
     pub fn pane(&mut self, session: &str, pid: &str) {
         self.panes.push((session.into(), pid.into()));
+    }
+    /// state/healthlook.json as saved
+    pub fn healthlook(&self) -> Value {
+        serde_json::from_str(&self.file("healthlook.json")).unwrap_or(Value::Null)
     }
     /// state/flow.json as saved
     pub fn flow(&self) -> Value {
@@ -346,6 +355,12 @@ impl WatchWorld for Made {
     fn moves(&mut self, since: &str) -> Result<Value, Error> {
         self.sinces.push(since.into());
         self.moves.clone().map_err(Error::Failed)
+    }
+    fn dev_problems(&mut self) -> Vec<Problem> {
+        self.dev.clone()
+    }
+    fn app_health(&mut self) -> Result<Value, Error> {
+        self.app.clone().map_err(Error::Failed)
     }
     fn tell(&mut self, text: &str) -> Option<String> {
         self.told.push(text.into());

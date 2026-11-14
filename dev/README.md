@@ -224,7 +224,7 @@ parks and the queue goes on. A release waits for the full suite.
 - The watchdog fixes whatever goes wrong, in every lane (2026-10-08, the maintainer: "fixing is your responsibility,
   or rather orchestrators responisiblity, the main runner"; `specs/watchdog.md`): one doctor session per kind of
   trouble, at most 3 in 12 h a lane. The flow watch (2026-10-21, the maintainer: "a monitoring of some sort, to catch
-  bugs in flow in time") reads PR Watch's moves and tables through prw and tells the dev session one line per new signal.
+  bugs in flow in time") reads PR Watch's moves and tables through prw and tells the dev session one line per new signal. The health look tells it each new problem of `prw-dev run health` and `prw health` that waits for the maintainer or the dev session, once.
   The watchdog runs in Rust, as `prw-dev run watch` in `board-window/src/watchdog/` (tmux `pr-watch-watchdog` runs
   that program itself). It starts again by itself on a new build of `prw-dev`.
 - A built item that comes a third time unchanged stops the runner ("no progress on ... twice"; 2026-10-08: the

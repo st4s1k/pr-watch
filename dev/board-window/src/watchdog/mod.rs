@@ -6,7 +6,7 @@
 // responsibility, or rather orchestrators responisiblity, the main runner", then "too narrow of a rule" on one that only
 // unstuck runners. It starts again by itself on a new build of the program. After the devboard's Stop nothing starts again;
 // a runner or the tests job paused by you gets no doctor until Resume. It also reads PR Watch's moves through prw every 10 min
-// and tells the dev chat what flowed wrong (flowlook.rs), and starts the daily jobs (daily.rs).
+// and tells the dev chat what flowed wrong (flowlook.rs) and each new health problem (healthlook.rs), and starts the daily jobs (daily.rs).
 // Pure: the world comes in as a WatchWorld, the real one in world.rs. Twin of runner/ts/watchdog.ts, which is gone;
 // tests/watchlook.rs.
 pub mod cmd;
@@ -14,6 +14,7 @@ pub mod daily;
 pub mod doctor;
 pub mod flow;
 pub mod flowlook;
+pub mod healthlook;
 pub mod lanes;
 pub mod look;
 pub mod sleep;
@@ -116,6 +117,10 @@ pub trait WatchWorld {
     fn tables(&mut self) -> Result<Value, Error>;
     /// What `prw state moves --since <since> --json` gave
     fn moves(&mut self, since: &str) -> Result<Value, Error>;
+    /// `prw-dev run health`'s problems, found in this process
+    fn dev_problems(&mut self) -> Vec<crate::control::health::Problem>;
+    /// What `prw health --json` gave (exit 1, not green, is a read), or why it gave none
+    fn app_health(&mut self) -> Result<Value, Error>;
     /// Words for the dev chat: why it was not reached, none when it was
     fn tell(&mut self, text: &str) -> Option<String>;
     /// What `groom-check tick` printed
@@ -269,6 +274,7 @@ pub fn watch(w: &mut dyn WatchWorld) {
             daily::cut_left(w);
             flowlook::flow_look(w); // PR Watch's flow, at most once per 10 min
         });
+        guarded(w, "health look", healthlook::health_look); // the dev and app health, at most once per 10 min
         guarded(w, "systems look", |w| {
             daily::systems_due(w); // the three systems' run at its When time, in a session of its own
             daily::finder_due(w); // the Refactor lane's finder pass, once a day

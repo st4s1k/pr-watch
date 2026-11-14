@@ -175,6 +175,14 @@ fn left_for_the_maintainer_after_the_last_look() {
 }
 
 #[test]
+fn a_refactor_park_that_waits_for_the_maintainer_is_left_for_you() {
+    let parked = at(10, "queue folder: refactor: Errors: x: queued → parked (waits for the maintainer: a or b?) by the runner");
+    let found = left_for_you(&Facts { lines: vec![parked], ..world() });
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].owner, "maintainer");
+}
+
+#[test]
 fn the_board_agrees_with_folders_tmux_and_log() {
     assert_eq!(lines(board_agrees, &world()), none());
     let tools = |over: Value| {

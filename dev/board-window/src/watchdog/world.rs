@@ -1,7 +1,7 @@
 // The watchdog's world, read and written for real: the switches' world (control/) with its tmux, state/'s files and the lanes'
 // marks, queue.log with its kept past days, the clock, a nap that Stop ends, the doctor session in the clone, the processes
 // (ps) and the tmux panes, the holds and the health check, the Mac's sleep and dark wake, Claude's newest write, the program's
-// own stamp and the watchdog's start again in its tmux pane, PR Watch's tables and moves through prw, a word to the dev chat,
+// own stamp and the watchdog's start again in its tmux pane, PR Watch's tables, moves and health through prw, the dev health, a word to the dev chat,
 // the release clock (git in the clone), the groom's tick and the build files' net in this process. Twin of
 // runner/ts/watchworld.mjs, flowworld.mjs's reads, releasetime.mjs and codestamp.mjs, which are gone; tests/watchreal.rs.
 use super::daily::app_unreleased;
@@ -19,7 +19,7 @@ use crate::reader::sessions::work_of;
 use crate::reader::Kept;
 use crate::session::world::{tell_dev, Flags};
 use crate::session::{cmd as session, End, Opts};
-use crate::ship::world::{ask_prw, line_out, prw_path, Real as Ship};
+use crate::ship::world::{ask_prw, ask_prw_ok, line_out, prw_path, Real as Ship};
 use crate::Error;
 use crate::ship::{cargo, leftovers, World as _};
 use crate::testsjob::yielding::clocks_slept;
@@ -261,6 +261,14 @@ impl WatchWorld for Real {
 
     fn moves(&mut self, since: &str) -> Result<Value, Error> {
         ask_prw(&prw_path(), &["state", "moves", "--since", since, "--json"], PRW_LIMIT)
+    }
+
+    fn dev_problems(&mut self) -> Vec<crate::control::health::Problem> {
+        self.control(|w| crate::control::health::problems(&crate::control::health::facts(w)))
+    }
+
+    fn app_health(&mut self) -> Result<Value, Error> {
+        ask_prw_ok(&prw_path(), &["health", "--json"], PRW_LIMIT, &[0, 1])
     }
 
     fn tell(&mut self, text: &str) -> Option<String> {

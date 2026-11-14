@@ -119,6 +119,14 @@ line a new signal, once: said stays set. A session that is not there, or a send 
 next look and writes "watchdog: flow: pr-watch-dev not reached (<why>)" to queue.log. A message held for an approval
 counts as said. The dev session triages (README.md, the flow watch).
 
+## The health look
+
+`healthlook.rs` runs after the flow look, at most once per 10 min. It reads `control::health::problems` (the dev health, in
+this process; only owners maintainer and dev session) and `prw health --json` (the checks that are not green; exit 1 is a read).
+A problem's key holds no time (`dev: <rule>: <what>`, `app: <id>: <level>`). `state/healthlook.json` is `{at, failed, told}`.
+Each new key is told once, one line, in one message to `pr-watch-dev`; one that clears leaves `told` and is told again when it
+comes back. A read that fails is one queue.log line, "watchdog: health: <why>", said again only when it changes. A chat not reached is one line on each look that has something to tell.
+
 ## The three systems' daily run
 
 The watchdog starts `prw-dev run systems-day` at its cron line (`daily.rs`; 18:40 till set in Settings; `state/.watchdog-systems` keeps when it last started; its own Pause `systems` holds it)

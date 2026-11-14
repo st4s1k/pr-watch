@@ -169,9 +169,8 @@ struct Followed {
     want: BTreeMap<String, i64>, // when the first record of the title was taken, to the minute (seconds since 1970)
 }
 
-/// Each item a triage queued (a bug, or one that came back), where it is: queued, building, shipping, pushed, fixed in vX.Y.Z,
-/// parked; only the bug runner's lines after the record was taken count (errors.ts follow(), line for line)
-fn follow(entries: &[Entry], log: &[String]) -> Followed {
+/// When the first queued record of each title was taken, to the minute (seconds since 1970)
+fn want_of(entries: &[Entry]) -> BTreeMap<String, i64> {
     let mut want: BTreeMap<String, i64> = BTreeMap::new();
     for e in entries {
         let Some(taken) = e.get("taken").and_then(Value::as_str).and_then(iso) else { continue };
@@ -183,6 +182,13 @@ fn follow(entries: &[Entry], log: &[String]) -> Followed {
             *at = (*at).min(minute);
         }
     }
+    want
+}
+
+/// Each item a triage queued (a bug, or one that came back), where it is: queued, building, shipping, pushed, fixed in vX.Y.Z,
+/// parked; only the bug runner's lines after the record was taken count (errors.ts follow(), line for line)
+fn follow(entries: &[Entry], log: &[String]) -> Followed {
+    let want = want_of(entries);
     let mut state: BTreeMap<String, Status> = want.keys().map(|t| (t.clone(), Status::Queued)).collect();
     if want.is_empty() {
         return Followed { state, want };
@@ -253,6 +259,21 @@ fn records_of(entries: &[Entry]) -> BTreeMap<String, Vec<String>> {
         }
     }
     ids
+}
+
+/// Every title the triage queued in state/errors.json, for the slow thread's look at main (landed.rs)
+pub(crate) fn open_in_store(kept: &mut Kept, tools: &Path) -> BTreeMap<String, Open> {
+    let Some(text) = kept.read(&tools.join("state/errors.json")) else { return BTreeMap::new() };
+    let Ok(Value::Array(list)) = serde_json::from_str::<Value>(&text) else { return BTreeMap::new() };
+    let entries: Vec<Entry> = list.iter().filter_map(|e| e.as_object().cloned()).collect();
+    let ids = records_of(&entries);
+    want_of(&entries)
+        .into_iter()
+        .map(|(t, taken)| {
+            let ids = ids.get(&t).cloned().unwrap_or_default();
+            (t, Open { taken, ids, queued: true })
+        })
+        .collect()
 }
 
 /// Where a record stands: what main's commits and the item files say (`ended`), else the bug runner's lines (errors.ts

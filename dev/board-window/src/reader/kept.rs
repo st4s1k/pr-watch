@@ -7,7 +7,7 @@ use std::time::SystemTime;
 
 use super::transcripts::Places;
 
-type Mark = Option<(SystemTime, u64)>;
+pub(crate) type Mark = Option<(SystemTime, u64)>;
 
 #[derive(Default)]
 pub struct Kept {
@@ -22,6 +22,8 @@ pub struct Kept {
     pub(crate) tags: HashMap<String, String>,
     /// A file of a queue commit (git show), by "<commit>:<path>": a commit never changes; None for one it does not have (done.rs)
     pub(crate) shown: HashMap<String, Option<String>>,
+    /// Git's answer by repo and arguments, with the refs stamp it was made at (donegit.rs `kept_git`)
+    pub(crate) said: HashMap<Vec<String>, (Vec<Mark>, String)>,
 }
 
 impl Kept {
@@ -32,9 +34,7 @@ impl Kept {
 
     /// The text `get` makes of the file, kept as `read` keeps a file (a zipped day is unzipped once)
     pub fn load(&mut self, path: &Path, get: impl FnOnce(&Path) -> Option<String>) -> Option<String> {
-        let mark = fs::metadata(path)
-            .ok()
-            .map(|m| (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len()));
+        let mark = mark(path);
         if let Some((was, text)) = self.files.get(path) {
             if *was == mark {
                 return text.clone();
@@ -50,6 +50,11 @@ impl Kept {
     pub fn json(&mut self, path: &Path) -> Option<serde_json::Value> {
         serde_json::from_str(&self.read(path)?).ok()
     }
+}
+
+/// A file's size and time, None when it is missing
+pub(crate) fn mark(path: &Path) -> Mark {
+    fs::metadata(path).ok().map(|m| (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len()))
 }
 
 /// Writes `text` whole to `file` (another process may read it): a temp file, then moved into place; whether it worked

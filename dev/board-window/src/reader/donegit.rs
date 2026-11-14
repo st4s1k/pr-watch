@@ -3,8 +3,20 @@
 use crate::error::IoAt;
 use crate::Error;
 use super::holds::iso;
-use std::path::Path;
+use super::kept::{mark, Mark};
+use super::Kept;
+use std::cell::Cell;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+
+thread_local! {
+    static RUNS: Cell<usize> = const { Cell::new(0) }; // git spawned on this thread, for the tests
+}
+
+/// How many times git was spawned on this thread
+pub(crate) fn runs() -> usize {
+    RUNS.with(Cell::get)
+}
 
 /// What a done or part commit on the queue branch says: the queue commit itself, its time, its title, the main commit it
 /// names and the first .json file it touched
@@ -18,6 +30,7 @@ pub struct Commit {
 
 /// What git printed, or the first line it said when it failed
 pub(crate) fn git(repo: &Path, args: &[&str], what: &str) -> Result<String, Error> {
+    RUNS.with(|r| r.set(r.get() + 1));
     let out = Command::new("git")
         .arg("-C")
         .arg(repo)
@@ -42,12 +55,18 @@ fn subject(s: &str) -> Option<(&str, &str)> {
     (!title.is_empty()).then_some((title, sha))
 }
 
-/// The lane's done and part commits on the queue branch, as the clone and GitHub have it, newest first
-pub fn queue_commits(repo: &Path, id: &str) -> Result<Vec<Commit>, Error> {
-    let (done, open) = (format!(":(top)done/{id}"), format!(":(top){id}"));
-    let log = git(
+/// Whether the path on the queue branch is in lane `id` (`<id>/...` or `done/<id>/...`)
+pub(crate) fn in_lane(path: &str, id: &str) -> bool {
+    path.strip_prefix("done/").unwrap_or(path).strip_prefix(id).is_some_and(|r| r.starts_with('/'))
+}
+
+/// Every lane's done and part commits on the queue branch, as the clone and GitHub have it, newest first
+pub fn queue_commits(kept: &mut Kept, repo: &Path) -> Result<Vec<Commit>, Error> {
+    let log = kept_git(
+        kept,
         repo,
-        &["log", "queue", "origin/queue", "--name-only", "--format=%x00%H%x09%cI%x09%s", "--", &done, &open],
+        QUEUE,
+        &["log", "queue", "origin/queue", "--name-only", "--format=%x00%H%x09%cI%x09%s"],
         "git log of the queue branch",
     )?;
     let mut out = vec![];
@@ -76,11 +95,12 @@ pub struct Live {
 
 /// Main's commits (first parents) from `since` on, newest first, each with the time of the release that carried it live
 /// (the next commit tagged v<digit>, itself when it is one); the ones after the last release are left out
-pub fn live_on_main(repo: &Path, since: jiff::Timestamp) -> Result<Vec<Live>, Error> {
+pub fn live_on_main(kept: &mut Kept, repo: &Path, since: jiff::Timestamp) -> Result<Vec<Live>, Error> {
     let since = format!("--since={since}");
-    let log = git(
+    let log = kept_git(
+        kept,
         repo,
-        &["log", "--first-parent", "--format=%H%x09%cI%x09%D%x09%s", "origin/main", &since],
+        MAIN, &["log", "--first-parent", "--format=%H%x09%cI%x09%D%x09%s", "origin/main", &since],
         "git log of main",
     )?;
     let mut live = vec![];
@@ -115,10 +135,10 @@ fn sonar_word(message: &str) -> Option<String> {
 }
 
 /// The Sonar word of each commit's message (by the sha as asked); a commit with none, or not there, is left out
-pub fn sonar_words(repo: &Path, shas: &[&str]) -> Result<Vec<(String, String)>, Error> {
+pub fn sonar_words(kept: &mut Kept, repo: &Path, shas: &[&str]) -> Result<Vec<(String, String)>, Error> {
     let mut args = vec!["log", "--no-walk=unsorted", "--ignore-missing", "-s", "--format=%x00%H%n%B"];
     args.extend(shas);
-    let log = git(repo, &args, "git log for the Sonar words")?;
+    let log = kept_git(kept, repo, MAIN, &args, "git log for the Sonar words")?;
     let mut words = vec![];
     for record in log.split('\0').skip(1) {
         let (full, message) = record.split_once('\n').unwrap_or((record, ""));
@@ -128,4 +148,45 @@ pub fn sonar_words(repo: &Path, shas: &[&str]) -> Result<Vec<(String, String)>, 
         words.extend(shas.iter().filter(|s| full.starts_with(**s)).map(|s| (s.to_string(), word.clone())));
     }
     Ok(words)
+}
+
+/// The git dir the refs live in (a worktree's own dir points to it by `commondir`)
+fn common_dir(repo: &Path) -> Option<PathBuf> {
+    let dot = repo.join(".git");
+    if dot.is_dir() {
+        return Some(dot);
+    }
+    let text = std::fs::read_to_string(&dot).ok()?;
+    let dir = repo.join(text.lines().find_map(|l| l.strip_prefix("gitdir: "))?.trim());
+    Some(match std::fs::read_to_string(dir.join("commondir")) {
+        Ok(common) => dir.join(common.trim()),
+        Err(_) => dir,
+    })
+}
+
+/// The refs a queue log reads, and those main logs and tag lookups read: a call is kept until one of its own moves
+pub(crate) const QUEUE: &[&str] = &["refs/heads/queue", "refs/remotes/origin/queue", "packed-refs"];
+pub(crate) const MAIN: &[&str] = &["refs/remotes/origin/main", "packed-refs", "refs/tags"];
+
+/// The marks of the refs the kept git calls read: git writes a ref by a rename, so a change moves its mark
+fn refs_stamp(repo: &Path, paths: &[&str]) -> Option<Vec<Mark>> {
+    let dir = common_dir(repo)?;
+    Some(paths.iter().map(|p| mark(&dir.join(p))).collect())
+}
+
+/// What `git` prints, kept until a ref it reads moves: a read with no fetch or push spawns no git. A failure is never kept
+pub(crate) fn kept_git(kept: &mut Kept, repo: &Path, reads: &[&str], args: &[&str], what: &str) -> Result<String, Error> {
+    let Some(stamp) = refs_stamp(repo, reads) else { return git(repo, args, what) };
+    let key: Vec<String> = std::iter::once(repo.to_string_lossy().into_owned()).chain(args.iter().map(|a| a.to_string())).collect();
+    if let Some((was, text)) = kept.said.get(&key) {
+        if *was == stamp {
+            return Ok(text.clone());
+        }
+    }
+    let text = git(repo, args, what)?;
+    if kept.said.len() > 64 {
+        kept.said.clear(); // the sha lists of old reads
+    }
+    kept.said.insert(key, (stamp, text.clone()));
+    Ok(text)
 }

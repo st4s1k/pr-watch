@@ -761,6 +761,49 @@ mod session_now {
         w.run(&[("PR_WATCH_BACKGROUND", ID)], "", &all)
     }
 
+    /// A chat's session with a thread of the given (who, kind) messages; its id.
+    fn chat_with(w: &World, thread: &[(&str, &str)]) -> String {
+        let folder = w.folder("chat-0a1b2c3d");
+        let flags = ["--ticket", "0a1b2c3d", "--folder", folder.to_str().unwrap()];
+        let id: String = w.start("a", "chat", &flags)["id"].as_str().unwrap().into();
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        for (n, (who, kind)) in thread.iter().enumerate() {
+            db.execute(
+                "INSERT INTO chat_messages (chat, n, at, who, kind, text, fields) VALUES ('0a1b2c3d', ?1, 0, ?2, ?3, 't', '{}')",
+                rusqlite::params![n as i64 + 1, who, kind],
+            )
+            .unwrap();
+        }
+        id
+    }
+
+    #[test]
+    fn a_chat_turn_that_ends_with_your_message_last_is_sent_back_once() {
+        let w = World::new(CONFIG);
+        at(&w, T0);
+        let id = chat_with(&w, &[("you", "say")]);
+        let sent_back = w.event("a", &id, "stop", "{}");
+        assert_eq!(sent_back.code, 2, "{}", sent_back.err);
+        assert!(
+            sent_back.err.contains("prw chat 0a1b2c3d say"),
+            "{}",
+            sent_back.err
+        );
+        let active = json!({"stop_hook_active": true}).to_string();
+        assert_eq!(w.event("a", &id, "stop", &active).code, 0);
+    }
+
+    #[test]
+    fn a_chat_turn_after_any_message_of_the_session_ends() {
+        for kind in ["say", "changed", "draft"] {
+            let w = World::new(CONFIG);
+            at(&w, T0);
+            let id = chat_with(&w, &[("you", "say"), ("session", kind), ("app", "status")]);
+            let stopped = w.event("a", &id, "stop", "{}");
+            assert_eq!(stopped.code, 0, "{kind}: {}", stopped.err);
+        }
+    }
+
     #[test]
     fn a_session_keeps_its_line_and_a_turn_with_a_run_and_no_line_is_sent_back_once() {
         let w = World::new(CONFIG);

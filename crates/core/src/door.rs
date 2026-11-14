@@ -505,6 +505,26 @@ impl MoveRow {
         moves.reverse();
         Ok(moves)
     }
+
+    /// The moves the door took for `key` after its newest `event` move (all of them when it has none), oldest first.
+    pub fn after_last(
+        conn: &Connection,
+        tbl: &str,
+        key: &str,
+        event: &str,
+    ) -> Result<Vec<MoveRow>, Failure> {
+        let mut query = conn
+            .prepare(&format!(
+                "SELECT {MOVE_COLUMNS} FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0
+                 AND id > COALESCE((SELECT MAX(id) FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0 AND event = ?3), 0)
+                 ORDER BY id"
+            ))
+            .map_err(broken)?;
+        let rows = query
+            .query_map([tbl, key, event], move_row)
+            .map_err(broken)?;
+        rows.collect::<Result<_, _>>().map_err(broken)
+    }
 }
 
 /// Delete everything kept for one key: its state, its moves and its picture. Ok(false): it had nothing.

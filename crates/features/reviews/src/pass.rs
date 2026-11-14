@@ -1,19 +1,19 @@
 //! A pass in the `pass` table: its moves through the door, the session that runs it, the head it ended on.
 use prw_core::check::Place;
-use prw_core::door::{self, Machine, Moved};
+use prw_core::door::{self, Machine, MoveRow, Moved};
 use prw_core::pass::{Pass, PassEvent};
 use prw_core::state::table_of;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, TableDef, Who};
-use prw_core::wire::{usage, Failure};
+use prw_core::wire::{refused, Failure};
 use prw_core::{clock, keep};
-use prw_pr::engine::{Ctx, PASS_MARK, PASS_SESSION, PASS_SHORT, REVIEW_END};
+use prw_pr::engine::{Ctx, PASS_MARK, PASS_SESSION, PASS_SHORT};
 use prw_pr::jobs::Job;
 use prw_pr::picture::Mark;
 use prw_pr::request::PullRequest;
-use serde::{Deserialize, Serialize};
 
 use crate::act::Act;
+use crate::claim::Claim;
 use crate::closes::Close;
 use crate::oldguard::OldGuard;
 use crate::plan::PlanLimit;
@@ -28,19 +28,48 @@ const RESUME: &str = "pass-resume";
 /// Who did something since the PR's last review, for the pass that is for it (key: the PR).
 const NEWS: &str = "pass-news";
 
-#[derive(Clone, Default, Deserialize, Serialize)]
-#[serde(default)]
-pub(crate) struct End {
-    pub(crate) session: String,
-    pub(crate) head: String,
-    pub(crate) verdict: String,
-    pub(crate) note: Option<String>,
-    pub(crate) no_mark: bool,
-    pub(crate) author: String,
-    pub(crate) at: i64,
-    /// pending, ok or failed
-    pub(crate) state: String,
-    pub(crate) line: String,
+/// The verdict's why when the comment review carried the triage note.
+pub(crate) const CARRIED: &str = "carried";
+
+/// The pass's end while it posts (state Ending), read from its row and its moves since the session's `end`.
+pub(crate) struct Ending {
+    /// The row's version: a receipt is sent pinned to it.
+    pub(crate) version: i64,
+    /// When the pass last moved (every receipt renews it).
+    pub(crate) since: i64,
+    /// The newest move's event: `end`, a receipt, `take` or `fail`.
+    pub(crate) last: String,
+    /// The effects that went, each with its why: `lock-off`, `verdict`, `note` and `mark`.
+    pub(crate) receipts: Vec<(String, String)>,
+    /// Why the last posting failed, until the next one takes it up.
+    pub(crate) failed: Option<String>,
+}
+
+impl Ending {
+    pub(crate) fn has(&self, event: PassEvent) -> bool {
+        self.receipts.iter().any(|(word, _)| word == event.as_str())
+    }
+
+    /// The verdict was a comment review: it carried the triage, so no note of its own is due.
+    pub(crate) fn carried(&self) -> bool {
+        self.receipts
+            .iter()
+            .any(|(word, why)| word == PassEvent::Verdict.as_str() && why == CARRIED)
+    }
+
+    /// One effect's receipt, pinned to the version this poster holds: a refusal means another poster took the end over.
+    pub(crate) fn receipt(
+        &mut self,
+        ctx: &mut Ctx,
+        key: &str,
+        event: PassEvent,
+        why: &str,
+    ) -> Result<(), Failure> {
+        self.version = ReviewPass::of(key)
+            .receipt(ctx, event, self.version, why)
+            .map_err(|_| refused(format!("{key}: the end was taken over")))?;
+        Ok(())
+    }
 }
 
 /// The review pass of one PR, by its key: its moves through the door, the session that runs it and the head it ended on
@@ -236,26 +265,67 @@ impl<'a> ReviewPass<'a> {
 
 /// The pass's end, as the session asked for it and as posting it went.
 impl ReviewPass<'_> {
-    pub(crate) fn end(&self, ctx: &Ctx) -> Result<Option<End>, Failure> {
-        let key = self.key();
-        keep::note_get(ctx.conn, REVIEW_END, key)?
-            .map(|text| {
-                serde_json::from_str(&text)
-                    .map_err(|why| usage(format!("{REVIEW_END} of {key}: {why}")))
-            })
-            .transpose()
+    /// The end while the pass is Ending; none in any other state.
+    pub(crate) fn ending(&self, ctx: &Ctx) -> Result<Option<Ending>, Failure> {
+        let machine = Machine::<Pass>::read(ctx.conn, self.key())?;
+        let Some(row) = machine
+            .row()
+            .filter(|_| machine.state() == Some(Pass::Ending))
+        else {
+            return Ok(None);
+        };
+        let moves = MoveRow::after_last(ctx.conn, PASS, self.key(), PassEvent::End.as_str())?;
+        let last = moves.last();
+        Ok(Some(Ending {
+            version: row.version,
+            since: row.since,
+            last: last
+                .map_or(PassEvent::End.as_str(), |one| one.event.as_str())
+                .into(),
+            receipts: moves
+                .iter()
+                .filter(|one| {
+                    matches!(
+                        PassEvent::parse(&one.event),
+                        Some(
+                            PassEvent::LockOff
+                                | PassEvent::Verdict
+                                | PassEvent::Note
+                                | PassEvent::Mark
+                        )
+                    )
+                })
+                .map(|one| (one.event.clone(), one.why.clone()))
+                .collect(),
+            failed: last
+                .filter(|one| one.event == PassEvent::Fail.as_str())
+                .map(|one| one.why.clone()),
+        }))
     }
 
-    pub(crate) fn put_end(&self, ctx: &mut Ctx, end: &End) -> Result<(), Failure> {
-        let text =
-            serde_json::to_string(end).map_err(|why| usage(format!("{REVIEW_END}: {why}")))?;
-        keep::note_put(ctx.conn, REVIEW_END, self.key(), &text)
+    /// One move of the end pinned to the version the poster holds: the new version. A refusal means another poster moved it.
+    pub(crate) fn receipt(
+        &self,
+        ctx: &mut Ctx,
+        event: PassEvent,
+        version: i64,
+        why: &str,
+    ) -> Result<i64, Failure> {
+        let machine = Machine::<Pass>::read(ctx.conn, self.key())?;
+        match machine
+            .advance(event, Who::App)
+            .why(why)
+            .pinned(Some(version))
+            .send(ctx.conn, ctx.reg, ctx.now)?
+        {
+            Moved::Moved { version, .. } | Moved::Same { version, .. } => Ok(version),
+        }
     }
 
     /// The run the pass was: finished with the comments it posted, or stopped when it was ended early.
-    pub(crate) fn keep_run(&self, ctx: &mut Ctx, end: &End) {
+    pub(crate) fn keep_run(&self, ctx: &mut Ctx, claim: &Claim, no_mark: bool) {
         let findings = Runs::posted(ctx.conn, self.key()).unwrap_or_default();
-        let how = if end.no_mark {
+        let how = if no_mark {
             How::Stopped
         } else {
             How::Finished { findings }
@@ -264,8 +334,8 @@ impl ReviewPass<'_> {
             ctx,
             self.key(),
             &Ended {
-                session: &end.session,
-                head: &end.head,
+                session: &claim.session,
+                head: &claim.head,
                 private: false,
                 how,
             },
@@ -274,27 +344,32 @@ impl ReviewPass<'_> {
 
     /// A posting for the PR is on its way.
     pub fn end_pending(&self, ctx: &Ctx) -> bool {
-        self.end(ctx)
+        self.ending(ctx)
             .ok()
             .flatten()
-            .is_some_and(|end| end.state == "pending")
+            .is_some_and(|ending| ending.failed.is_none())
     }
 
     /// What the pass end still has to do, in a line: a posting on its way, or one that failed and waits for the
     /// session to end the pass again.
     pub fn end_waiting(&self, ctx: &Ctx) -> Option<String> {
-        let end = self.end(ctx).ok().flatten()?;
-        match end.state.as_str() {
-            "pending" => Some("pass end: posting, not finished".into()),
-            "failed" => Some(format!("pass end: failed, {}", end.line)),
-            _ => None,
-        }
+        let ending = self.ending(ctx).ok().flatten()?;
+        Some(match ending.failed {
+            None => "pass end: posting, not finished".into(),
+            Some(line) => format!("pass end: failed, {line}"),
+        })
     }
 
     /// The pass is over: its worker is free and it does not start again for this head.
     pub(crate) fn settle(&self, ctx: &mut Ctx, session: &str, head: &str) -> Result<(), Failure> {
-        if self.state(ctx)?.as_deref() == Some("running") {
-            self.advance(ctx, PassEvent::Done, Who::Session(session))?;
+        let state = self.state(ctx)?;
+        if matches!(state.as_deref(), Some("running" | "ending")) {
+            let by = if state.as_deref() == Some("ending") {
+                Who::App
+            } else {
+                Who::Session(session)
+            };
+            self.advance(ctx, PassEvent::Done, by)?;
             self.ended_on(ctx, head)?;
             Close::pass_ended(ctx, self.key())?;
             let word = if Runs::posted(ctx.conn, self.key())? > 0 {

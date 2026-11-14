@@ -827,7 +827,7 @@ mod github_owner_reviews {
             {"args": ["api", "graphql"], "stdout": "{}"}
         ]));
         let github = Github::find().expect("the fake gh");
-        github.pr(&repo(), 167).hide_review("55").unwrap();
+        github.pr(&repo(), 167).hide_review("55").landed().unwrap();
         let calls = seen(&s);
         assert!(calls[1].contains("minimizeComment") && calls[1].ends_with("-f id=PRR_1"));
     }

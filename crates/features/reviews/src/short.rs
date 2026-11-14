@@ -5,6 +5,7 @@
 //! the day's limit when it starts and ends without marking a head read. What a kind leaves on GitHub is one comment on
 //! the PR, and the one it left before gone (`replace`); nothing is posted unless gh posts as you.
 
+use prw_core::door;
 use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::log;
@@ -16,8 +17,9 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
-use prw_pr::engine::{Ctx, PASS_SHORT};
+use prw_pr::engine::{Ctx, PASS, PASS_SHORT};
 use prw_pr::picture::Picture;
+use serde::{Deserialize, Serialize};
 
 use crate::act::Act;
 use crate::hung::Hung;
@@ -32,6 +34,32 @@ use prw_pr::request::PullRequest;
 const DONE: &str = "short-done";
 /// The note of the comment a kind left on a PR (key: `<kind key>/<PR>`).
 const COMMENT: &str = "short-comment";
+
+/// The comment a kind left, and the run that left it.
+#[derive(Deserialize, Serialize)]
+struct Left {
+    id: String,
+    run: i64,
+}
+
+impl Left {
+    /// A bare id (before runs were named) is a comment of run 0.
+    fn read(raw: &str) -> Left {
+        serde_json::from_str(raw).unwrap_or_else(|_| Left {
+            id: raw.into(),
+            run: 0,
+        })
+    }
+
+    /// The comment is this run's: a run is named by its pass row's time, and 0 names none.
+    fn is_of(&self, run: i64) -> bool {
+        run != 0 && self.run == run
+    }
+
+    fn text(&self) -> String {
+        serde_json::to_string(self).unwrap_or_default()
+    }
+}
 
 pub struct Kind {
     pub key: &'static str,
@@ -147,7 +175,7 @@ impl Kind {
             if !Act::reviewable(ctx, &key)
                 || matches!(
                     ReviewPass::of(&key).state(ctx)?.as_deref(),
-                    Some("queued" | "running" | "paused")
+                    Some("queued" | "running" | "paused" | "ending")
                 )
             {
                 continue;
@@ -207,17 +235,32 @@ impl Kind {
         }
         let key = pr.to_string();
         let at = format!("{}/{key}", self.key);
-        let earlier = keep::note_get(ctx.conn, COMMENT, &at)?;
+        let earlier = keep::note_get(ctx.conn, COMMENT, &at)?.map(|raw| Left::read(&raw));
+        // the pass row's `since` names the run: a second post of the same run makes no second comment
+        let run = door::read(ctx.conn, PASS, &key)?.map_or(0, |kept| kept.since);
+        if let Some(left) = earlier.as_ref().filter(|left| left.is_of(run)) {
+            let said = format!("{key}: the {} is already posted ({})", self.noun, left.id);
+            return Ok(format!("{said}\n"));
+        }
         let github = Github::find().map_err(|why| refused(format!("not posted: {why}")))?;
         let id = github
             .pr(repo, pr.number())
             .note(body)
             .landed()
             .map_err(|why| refused(format!("not posted: {why}")))?;
-        keep::note_put(ctx.conn, COMMENT, &at, &id)?;
+        keep::note_put(
+            ctx.conn,
+            COMMENT,
+            &at,
+            &Left {
+                id: id.clone(),
+                run,
+            }
+            .text(),
+        )?;
         let mut said = format!("{key}: the {} posted as one PR comment ({id})", self.noun);
         if let Some(old) = earlier {
-            match github.delete_comment(repo, &old).landed() {
+            match github.delete_comment(repo, &old.id).landed() {
                 Ok(_) => said.push_str(", the earlier one deleted"),
                 Err(why) => log::action(&format!(
                     "{key}: the earlier {} comment was not deleted: {why}",
@@ -247,3 +290,7 @@ impl Kind {
         View::write(ctx, state_dir)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/short.rs"]
+mod tests;

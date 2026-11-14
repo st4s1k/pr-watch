@@ -393,16 +393,17 @@ impl GithubPr<'_> {
         Ok(data["data"]["repository"]["pullRequest"].clone())
     }
 
-    /// Fold a review of ours away (GitHub's "outdated" fold), by its REST id.
-    pub fn hide_review(&self, id: &str) -> Result<(), Error> {
+    /// Fold a review of ours away (GitHub's "outdated" fold), by its REST id. A review that is gone is `Already`.
+    pub fn hide_review(&self, id: &str) -> Wrote {
         let path = format!("{}/{id}", self.reviews_path());
-        let node = self
+        match self
             .github
-            .read(self.repo, &["api", &path, "--jq", ".node_id"])?;
-        self.github
-            .minimize(self.repo, node.trim())
-            .landed()
-            .map(drop)
+            .read(self.repo, &["api", &path, "--jq", ".node_id"])
+        {
+            Ok(node) => self.github.minimize(self.repo, node.trim()),
+            Err(Error::Gone(_)) => Wrote::Already,
+            Err(other) => Wrote::Refused(Why(other.to_string())),
+        }
     }
 
     /// How the head `to` stands to the head `from`, GitHub's word for it: "ahead" (only commits added), "identical",
@@ -455,6 +456,16 @@ impl GithubPr<'_> {
             self.repo,
             &["pr", "diff", &number, "--repo", &self.repo.repo],
         )
+    }
+
+    /// The last 100 comments in the PR's conversation, as GitHub's list gives them.
+    pub fn conversation(&self) -> Result<Vec<Value>, Error> {
+        let path = format!(
+            "repos/{}/issues/{}/comments?per_page=100",
+            self.repo.repo, self.number
+        );
+        let out = self.github.read(self.repo, &["api", &path])?;
+        serde_json::from_str(&out).map_err(|_| Error::NotJson)
     }
 
     /// The inline comments of the PR's review threads, as GitHub's list gives them.

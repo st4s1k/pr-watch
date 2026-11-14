@@ -2642,13 +2642,13 @@ mod controls_own {
     }
 }
 
-mod gallery {
+pub mod gallery {
     //! The parts catalogue (`/gallery`, dashboard/gallery.html): every part of `dashboard/ui/` and every template part is
     //! in it with its kind, and a control has its five states or a reason. The tests read the files and the served page (the
     //! render test and the box test, which need a browser, are a page test for the tests lane: not in a tools commit).
     use crate::common;
 
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, BTreeSet};
     use std::fs;
     use std::path::{Path, PathBuf};
 
@@ -2659,7 +2659,9 @@ mod gallery {
     use testkit::Sandbox;
 
     /// The folders of `dashboard/ui/` that draw no part of their own, the number at the build. The list only shrinks.
-    const NO_STATES_MAX: usize = 86;
+    const NO_STATES_MAX: usize = 85;
+    /// The classes two part folders style alone, the number at the build. The list only shrinks.
+    const SHARED_MAX: usize = 7;
     /// The kinds that are controls: they give the five states, or a reason for each they lack.
     const CONTROL_KINDS: [&str; 4] = ["button", "row", "menu", "fold"];
     const STATES: [&str; 5] = ["normal", "hover", "disabled", "busy", "error"];
@@ -2804,16 +2806,139 @@ mod gallery {
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 
+    /// The `*.css` files of one folder of `dashboard/ui/`, joined.
+    fn folder_css(folder: &str) -> String {
+        fs::read_dir(root().join("dashboard/ui").join(folder))
+            .unwrap()
+            .flatten()
+            .filter(|file| file.path().extension().is_some_and(|ext| ext == "css"))
+            .map(|file| fs::read_to_string(file.path()).unwrap())
+            .collect()
+    }
+
+    /// A selector list cut at its commas outside brackets: `:is(.a, .b)` stays whole.
+    fn split_top_level(text: &str) -> Vec<&str> {
+        let (mut parts, mut depth, mut start) = (Vec::new(), 0i32, 0);
+        for (at, ch) in text.char_indices() {
+            match ch {
+                '(' | '[' => depth += 1,
+                ')' | ']' => depth -= 1,
+                ',' if depth == 0 => {
+                    parts.push(&text[start..at]);
+                    start = at + 1;
+                }
+                _ => {}
+            }
+        }
+        parts.push(&text[start..]);
+        parts
+    }
+
+    /// The classes a css text styles alone as a selector (`.x`, `.x:hover`), not inside a longer one (`.a .x`, `.a.x`).
+    fn lone_classes(css: &str) -> BTreeSet<String> {
+        let comments = Regex::new(r"(?s)/\*.*?\*/").unwrap();
+        let css = comments.replace_all(css, "");
+        let rules = Regex::new(r"([^{}]*)\{").unwrap();
+        let lone = Regex::new(r"^\.([\w-]+)(?::{1,2}[\w-]+(?:\([^)]*\))?)*$").unwrap();
+        let mut found = BTreeSet::new();
+        for rule in rules.captures_iter(&css) {
+            let text = rule[1].trim();
+            if text.starts_with('@') {
+                continue;
+            }
+            for selector in split_top_level(text) {
+                if let Some(caught) = lone.captures(selector.trim()) {
+                    found.insert(format!(".{}", &caught[1]));
+                }
+            }
+        }
+        found
+    }
+
+    /// The widths each theme is drawn at: a desktop and a phone.
+    pub const WIDTHS: [u32; 2] = [1240, 390];
+
+    /// The themes and the widths that show one problem.
+    #[derive(Default)]
+    pub struct Seen {
+        pub themes: BTreeSet<String>,
+        pub widths: BTreeSet<u32>,
+    }
+
+    /// One line per problem: its themes, and its width when only one of the two shows it.
+    pub fn report(found: &BTreeMap<String, Seen>) -> Vec<String> {
+        found
+            .iter()
+            .map(|(problem, seen)| {
+                let n = seen.themes.len();
+                match seen.widths.iter().collect::<Vec<_>>().as_slice() {
+                    [w] if WIDTHS.len() > 1 => format!("{problem} [{n} themes, {w} px]"),
+                    _ => format!("{problem} [{n} themes]"),
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_problem_seen_at_one_width_names_its_width() {
+        let both = |w: &[u32]| Seen {
+            themes: ["x".to_string(), "y".to_string()].into(),
+            widths: w.iter().copied().collect(),
+        };
+        let found = BTreeMap::from([
+            ("a".to_string(), both(&[1240, 390])),
+            (
+                "b".to_string(),
+                Seen {
+                    themes: ["x".to_string()].into(),
+                    widths: [390].into(),
+                },
+            ),
+        ]);
+        assert_eq!(report(&found), ["a [2 themes]", "b [1 themes, 390 px]"]);
+    }
+
+    fn shared_classes() -> BTreeMap<String, String> {
+        let file = root().join("crates/prw/tests/testsuite/css_shared_classes.json");
+        serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn no_two_part_folders_style_one_class_alone() {
+        let listed = shared_classes();
+        assert!(
+            listed.len() <= SHARED_MAX,
+            "css_shared_classes.json has {} classes; it only shrinks ({SHARED_MAX})",
+            listed.len()
+        );
+        let mut folders_of: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for folder in ui_files().keys() {
+            for class in lone_classes(&folder_css(folder)) {
+                folders_of.entry(class).or_default().push(folder.clone());
+            }
+        }
+        let mut wrong = Vec::new();
+        for (class, folders) in &folders_of {
+            if folders.len() > 1 && !listed.contains_key(class) {
+                wrong.push(format!(
+                    "{class}: styled alone by {}: put it under its part, or list it with a reason",
+                    folders.join(", ")
+                ));
+            }
+        }
+        for class in listed.keys() {
+            if folders_of.get(class).map_or(0, Vec::len) < 2 {
+                wrong.push(format!("{class}: no longer shared, take it off the list"));
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
     #[test]
     fn a_part_whose_css_has_a_hover_rule_draws_its_hover() {
         let mut wrong = Vec::new();
         for (folder, files) in ui_files() {
-            let css: String = fs::read_dir(root().join("dashboard/ui").join(&folder))
-                .unwrap()
-                .flatten()
-                .filter(|file| file.path().extension().is_some_and(|ext| ext == "css"))
-                .map(|file| fs::read_to_string(file.path()).unwrap())
-                .collect();
+            let css = folder_css(&folder);
             if !css.contains(":hover") {
                 continue;
             }

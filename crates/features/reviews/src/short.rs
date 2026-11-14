@@ -13,7 +13,7 @@ use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 
 use crate::level::{self, Level};
-use crate::rules::{self, Rules};
+use crate::rules::Rules;
 
 /// The note of a queued or running short pass (key: the PR): `<kind key>\t<what made it due>`.
 pub const NOTE: &str = "pass-short";
@@ -101,7 +101,7 @@ pub fn wanted(
         return None;
     }
     let level = level::of(state_dir, repo, &picture.author);
-    if level.level == "none" || !(kind.on)(&level) || !rules::auto_on(state_dir, rules, repo) {
+    if level.level == "none" || !(kind.on)(&level) || !rules.auto_on(state_dir, repo) {
         return None;
     }
     if rules.too_big(picture.size).is_some() {

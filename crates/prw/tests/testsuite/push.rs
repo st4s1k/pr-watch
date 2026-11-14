@@ -1566,7 +1566,7 @@ mod push_moved_mergeable {
     use prw_pr::engine::{Ctx, PR};
     use prw_pr::picture::Picture;
     use prw_push::lease;
-    use prw_reviews::standing;
+    use prw_reviews::Standing;
     use testkit::Sandbox;
 
     use crate::common::PRW;
@@ -1606,7 +1606,7 @@ mod push_moved_mergeable {
         let kept = keep::picture(&conn, PR, KEY).unwrap().unwrap();
         let after: Picture = serde_json::from_str(&kept).unwrap();
         assert_eq!(after.head, "new");
-        standing::lines(&after)
+        Standing(&after).lines()
     }
 
     #[test]

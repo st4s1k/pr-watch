@@ -248,7 +248,7 @@ impl App {
             .iter()
             .map(|repo| (repo.name.clone(), read_well(repo)))
             .collect();
-        prw_reviews::firstlook::mark(ctx, &self.state_dir, &looked, &read.seen, &read.found)?;
+        prw_reviews::FirstLook::mark(ctx, &self.state_dir, &looked, &read.seen, &read.found)?;
         Ok((names, answers))
     }
 }
@@ -292,7 +292,7 @@ impl Check for App {
     fn offline(&self) {
         if let Ok(mut conn) = self.open() {
             let mut ctx = self.ctx(&mut conn);
-            prw_reviews::act::offline(&mut ctx, &self.state_dir);
+            prw_reviews::Act::offline(&mut ctx, &self.state_dir);
         }
     }
 }
@@ -309,7 +309,7 @@ fn acted(round: &mut Round, answers: &[Answer]) -> Vec<Said> {
     round.run(Place::Fix);
     let reviews = said(round, Place::Reviews);
     let merge = said(round, Place::Merge);
-    let queued = prw_reviews::act::queued(&Ctx::of(round));
+    let queued = prw_reviews::Act::queued(&Ctx::of(round));
     let mut lines = acts::lines(&[rebase, reviews, merge, push], queued);
     lines.extend(
         answers

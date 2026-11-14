@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Reviews, the queue and the presses: one file per type
+
+- **Changed** Nothing changes for you, only the code. In `prw-reviews`, the files of the queue and its presses each
+  hold one type (`Act`, `Start`, `Day`, `Press`, `Lock`, `PrivateReview` and others). Their functions are its
+  methods. Files without a type fall from 28 to 10.
+
 ### The chat bar and your bubble read clean in the catalogue
 
 - **Fixed** In the Dark theme, the time and quotes in your own chat bubble are easier to read.

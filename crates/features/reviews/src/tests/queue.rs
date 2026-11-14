@@ -20,13 +20,13 @@ fn a_short_pass_starts_after_every_full_review_but_after_none_asked_for() {
         at(900, false, None),
         at(500, false, Some(1)),
     ];
-    let order = in_order(entries, 100, 900);
+    let order = Entry::in_order(entries, 100, 900);
     assert_eq!(
         order,
         ["pr500falseSome(1)", "pr900falseNone", "pr1trueNone"]
     );
     // a short pass that waited past max_wait does not jump the full reviews
-    let late = in_order(vec![at(1, true, None), at(900, false, None)], 100_000, 900);
+    let late = Entry::in_order(vec![at(1, true, None), at(900, false, None)], 100_000, 900);
     assert_eq!(late, ["pr900falseNone", "pr1trueNone"]);
 }
 
@@ -150,11 +150,17 @@ fn passes_of_the_same_size_and_time_start_your_newest_pr_first_and_anothers_lowe
         )
     };
     let yours = vec![at("api#99", true), at("api#315", true), at("web#7", true)];
-    assert_eq!(in_order(yours, 100, 900), ["api#315", "api#99", "web#7"]);
+    assert_eq!(
+        Entry::in_order(yours, 100, 900),
+        ["api#315", "api#99", "web#7"]
+    );
     let theirs = vec![
         at("api#315", false),
         at("api#99", false),
         at("web#7", false),
     ];
-    assert_eq!(in_order(theirs, 100, 900), ["api#99", "api#315", "web#7"]);
+    assert_eq!(
+        Entry::in_order(theirs, 100, 900),
+        ["api#99", "api#315", "web#7"]
+    );
 }

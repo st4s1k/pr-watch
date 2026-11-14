@@ -22,7 +22,7 @@ type Press = fn(&mut Ctx, &StateDir, &Value) -> (u16, Value);
 /// The presses: an address and the function that answers it.
 const PRESSES: [(&str, Press); 8] = [
     ("/api/approve", |ctx, dir, request| {
-        prw_reviews::approve::press(ctx, dir, request)
+        prw_reviews::Approve::press(ctx, dir, request)
     }),
     ("/api/waits/set", |ctx, _, request| {
         waits::press_set(ctx, request)

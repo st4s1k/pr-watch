@@ -49,7 +49,7 @@ pub fn fixes_staged(app: &App, args: &Args, pr: Parsed<PrKey>) -> Reply {
         state_dir,
         &pr,
         (args.flag("--folder"), note.as_deref()),
-        prw_reviews::private_review_on(state_dir, pr.repo()),
+        prw_reviews::Rules::private_review_on(state_dir, pr.repo()),
     )?;
     Ok(if args.json() {
         let mut body = staged.answer.json();

@@ -12,9 +12,11 @@ use prw_errors::Report;
 use prw_pr::engine::Ctx;
 use serde_json::Value;
 
-use crate::claim::{self, Claim};
+use crate::claim::Claim;
+use crate::lock::Lock;
 use crate::pass::ReviewPass;
-use crate::{endpass, level, lock, lockqa, runs, standing};
+use crate::standing::Standing;
+use crate::{endpass, level, lock, lockqa, runs};
 
 type Said = Result<String, Failure>;
 
@@ -24,7 +26,7 @@ fn gh(result: Result<String, prw_core::GithubError>) -> Said {
 
 /// The session this call runs in.
 fn held(ctx: &Ctx, key: &str, session: &str) -> Result<Claim, Failure> {
-    claim::held(ctx.conn, key, ctx.now)?
+    Claim::held(ctx.conn, key, ctx.now)?
         .filter(|claim| claim.session == session)
         .ok_or_else(|| refused(format!("session {session} holds no claim on {key}")))
 }
@@ -61,7 +63,7 @@ pub fn claim_pr(
     let key = pr.to_string();
     let facts = reviewable(state_dir, repo, pr, full)?;
     let head = head.unwrap_or(&facts.head);
-    claim::take(
+    Claim::take(
         ctx.conn,
         &key,
         Claim::new(session, head, &facts.author, ctx.now),
@@ -83,7 +85,7 @@ pub fn start_pass(
     let facts = reviewable(state_dir, repo, pr, full)?;
     // a pass for news takes the head its earlier pass reviewed
     let news = !ReviewPass::of(&key).news(ctx)?.is_empty();
-    claim::take(
+    Claim::take(
         ctx.conn,
         &key,
         Claim::new(session, &facts.head, &facts.author, ctx.now),
@@ -95,10 +97,10 @@ pub fn start_pass(
         .picture(&key)
         .is_ok_and(|pic| pic.approved_by_me() && pic.head == facts.head);
     if approved && !level.comments_only() {
-        claim::drop_approval(ctx.conn, &key, Some(&facts.head))?;
+        Claim::drop_approval(ctx.conn, &key, Some(&facts.head))?;
     }
     lockqa::clear(ctx.conn, &key)?;
-    let mut lock = match lock::put_up(
+    let mut lock = match Lock::put_up(
         ctx.conn,
         (repo, pr),
         (session, &facts.head),
@@ -106,7 +108,7 @@ pub fn start_pass(
     ) {
         Ok(lock) => lock,
         Err(line) => {
-            claim::release(ctx.conn, &key, session)?;
+            Claim::release(ctx.conn, &key, session)?;
             return Err(refused(format!("{key}: the lock did not go up: {line}")));
         }
     };
@@ -116,7 +118,7 @@ pub fn start_pass(
         prw_core::log::action(&format!("{key}: older reviews not folded: {why}"));
     }
     // the old app's status loop pushes the running body at once after the lock goes up: the same two edits
-    if let Err(why) = lock::refresh(ctx.conn, (repo, pr), &mut lock, (ctx.now, state_dir)) {
+    if let Err(why) = lock.refresh(ctx.conn, (repo, pr), (ctx.now, state_dir)) {
         prw_core::log::action(&format!("{key}: first status not pushed: {why}"));
     }
     let _ = runs::begin(ctx, &key, session, 1);
@@ -124,7 +126,7 @@ pub fn start_pass(
         "head: {}\nbase: {}\n{}author: {}\nlock: {}\nreview level: {}\nverdict: {}\npass: {}\n",
         facts.head,
         facts.base,
-        standing::lines(&ctx.picture(&key).unwrap_or_default()),
+        Standing(&ctx.picture(&key).unwrap_or_default()).lines(),
         facts.author,
         lock.id,
         level.level,
@@ -162,7 +164,7 @@ pub fn heartbeat(
     let session = beat.session;
     let key = pr.to_string();
     held(ctx, &key, session)?;
-    let mut lock = claim::lock(ctx.conn, &key)?
+    let mut lock = Lock::get(ctx.conn, &key)?
         .filter(|lock| lock.session == session)
         .ok_or_else(|| refused(format!("{key} has no lock of session {session}")))?;
     for word in &beat.skips {
@@ -181,7 +183,8 @@ pub fn heartbeat(
     }
     lock.detail = beat.detail.map_or(lock.detail.clone(), str::to_string);
     lock.waiting = beat.waiting.unwrap_or_default().to_string();
-    lock::refresh(ctx.conn, (repo, pr), &mut lock, (ctx.now, state_dir)).map_err(refused)?;
+    lock.refresh(ctx.conn, (repo, pr), (ctx.now, state_dir))
+        .map_err(refused)?;
     let _ = runs::moved(ctx, &key, lock.step as usize);
     Ok(format!(
         "{key}: lock at step {} of 6\n",
@@ -283,15 +286,15 @@ pub fn release(
     (pr, session): (&PrKey, &str),
 ) -> Said {
     let key = pr.to_string();
-    let held = claim::held(ctx.conn, &key, ctx.now)?.filter(|claim| claim.session == session);
+    let held = Claim::held(ctx.conn, &key, ctx.now)?.filter(|claim| claim.session == session);
     if held.is_some() && !ReviewPass::of(&key).end_pending(ctx) {
         runs::stopped(ctx, &key, false);
     }
-    let off = match claim::lock(ctx.conn, &key)?.filter(|lock| lock.session == session) {
-        Some(lock) => lock::take_off(ctx.conn, (repo, pr), &lock, (ctx.now, state_dir), true),
+    let off = match Lock::get(ctx.conn, &key)?.filter(|lock| lock.session == session) {
+        Some(lock) => lock.take_off(ctx.conn, (repo, pr), (ctx.now, state_dir), true),
         None => Ok(()),
     };
-    claim::release(ctx.conn, &key, session)?;
+    Claim::release(ctx.conn, &key, session)?;
     if let Some(held) = held {
         ReviewPass::of(&key).settle(ctx, session, &held.head)?;
     }
@@ -301,10 +304,10 @@ pub fn release(
 
 pub fn status(ctx: &Ctx, key: &str) -> Result<String, Failure> {
     let mut parts = Vec::new();
-    if let Some(head) = claim::reviewed(ctx.conn, key)? {
+    if let Some(head) = Claim::reviewed(ctx.conn, key)? {
         parts.push(format!("reviewed {head}"));
     }
-    if let Some(claim) = claim::held(ctx.conn, key, ctx.now)? {
+    if let Some(claim) = Claim::held(ctx.conn, key, ctx.now)? {
         parts.push(format!("claimed by {} at {}", claim.session, claim.head));
     }
     Ok(format!(
@@ -322,7 +325,7 @@ pub fn status(ctx: &Ctx, key: &str) -> Result<String, Failure> {
 pub fn sweep(ctx: &mut Ctx, state_dir: &StateDir) -> usize {
     let mut off = 0;
     let settings = Settings::of(state_dir);
-    for (key, lock) in claim::locks(ctx.conn).unwrap_or_default() {
+    for (key, lock) in Lock::all(ctx.conn).unwrap_or_default() {
         let Some((repo, pr)) = key
             .parse::<PrKey>()
             .ok()
@@ -330,18 +333,18 @@ pub fn sweep(ctx: &mut Ctx, state_dir: &StateDir) -> usize {
         else {
             continue;
         };
-        let live = claim::held(ctx.conn, &key, ctx.now)
+        let live = Claim::held(ctx.conn, &key, ctx.now)
             .ok()
             .flatten()
             .is_some_and(|claim| claim.session == lock.session);
         if live && !ReviewPass::of(&key).end_pending(ctx) {
             let mut lock = lock;
             if ctx.now - lock.at >= lock::REFRESH {
-                let _ = lock::refresh(ctx.conn, (&repo, &pr), &mut lock, (ctx.now, state_dir));
+                let _ = lock.refresh(ctx.conn, (&repo, &pr), (ctx.now, state_dir));
             }
         } else if !live {
             let at = (&repo, &pr);
-            match lock::take_off(ctx.conn, at, &lock, (ctx.now, state_dir), true) {
+            match lock.take_off(ctx.conn, at, (ctx.now, state_dir), true) {
                 Ok(()) => {
                     lock_recovered(state_dir, &key);
                     off += 1;

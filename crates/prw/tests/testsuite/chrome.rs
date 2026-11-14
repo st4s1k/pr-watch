@@ -936,6 +936,53 @@ mod my_prs_band {
     }
 }
 
+mod my_prs_groups {
+    //! A ticket's group on My PRs (ui/ticketgroups/) adds no side room of its own: a card in a story's group, in the "No
+    //! ticket" group and in a ticket's own group has the left and right edge of a card straight in the band (DECISIONS
+    //! 2026-10-23, "My PRs groups PRs by ticket"; My tickets' sprint heading padding had leaked in through `.tgroup`).
+    use crate::common;
+    use common::server::Server;
+    use serde_json::json;
+    use testkit::Sandbox;
+
+    #[test]
+    fn a_card_in_a_group_has_the_edges_of_a_plain_card() {
+        let s = Sandbox::new(common::PRW);
+        s.config(r#"{"me": "me", "repos": [], "check_interval": 0}"#);
+        let server = Server::start(&s, &[]);
+        let later = common::browser::body_of(server.api("GET", "/api/later?name=mytickets", &json!({})));
+        let script = r##"const LATER = LATER_JSON, real = window.fetch.bind(window);
+  window.fetch = async (url, options = {}) => String(url).split("?")[0].endsWith("/api/later") ? Response.json(LATER) : real(url, options);
+  await later("mytickets");
+  const ex = (number, ticket) => ({pr: {repo: "api", number, ticket, title: "t"}, s: {word: "w", colour: "green", needs: false, rank: 5}});
+  const info = (key, more = {}) => Object.assign({key, story: key, title: key, url: "#", card: null, running: false}, more);
+  const card = x => `<div class="card minecard open" data-edge="${x ? x.pr.number : 0}"><div class="top">c</div></div>`;
+  const band = document.createElement("div");
+  band.className = "band mine";
+  band.innerHTML = card(null) + ticketGroups.html([ex(21, "API-8"), ex(22, "API-9"), ex(31, "API-1"), ex(32, "API-1"), ex(41, "")],
+    {"API-8": info("API-8", {story: "API-5"}), "API-9": info("API-9", {story: "API-5"}), "API-5": info("API-5"), "API-1": info("API-1")}, card, false);
+  (document.getElementById("prs") || document.body).append(band);
+  const edge = el => { const r = el.getBoundingClientRect(); return [Math.round(r.left * 10) / 10, Math.round(r.right * 10) / 10]; };
+  const out = {};
+  for (const el of band.querySelectorAll(".minecard")) out[el.dataset.edge] = edge(el);
+  out.groups = band.querySelectorAll("section.tgroup").length;
+  return out;"##
+        .replace("LATER_JSON", &later);
+        let Some(got) = common::browser::run(&server, "/", &script) else {
+            return;
+        };
+        assert_eq!(got["groups"], json!(3), "a story, API-1 and No ticket: {got}");
+        let plain = &got["0"];
+        for number in ["21", "22", "31", "32", "41"] {
+            assert_eq!(
+                &got[number], plain,
+                "PR {number}'s card has a plain card's edges: {got}"
+            );
+        }
+        server.stop();
+    }
+}
+
 mod session_row {
     use crate::common;
     use common::server::Server;

@@ -61,20 +61,20 @@
   .tkrow .why > :is(span, a) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .tkrow .mk { margin-top: 0; }
   .tkrow .tkown.pstate.dim .why { color: var(--muted); font-weight: 400; }
-  .tgroup { padding: 12px var(--pad) 4px; color: var(--title); font-weight: 650; font-size: var(--size-body); }
+  .band.tickets .tgroup { padding: 12px var(--pad) 4px; color: var(--title); font-weight: 650; font-size: var(--size-body); }
   .band.tickets > .tgroup:not(.fold) { padding-bottom: var(--space-s); }   /* room above an opened row's surface */
-  .tgroup span { color: var(--muted); font-weight: 500; }
-  .tgroup.fold { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 12px; padding-bottom: 10px; line-height: 1.4; }
+  .band.tickets .tgroup span { color: var(--muted); font-weight: 500; }
+  .band.tickets .tgroup.fold { border-top: 1px solid var(--line); padding-top: 12px; padding-bottom: 10px; line-height: 1.4; }
   /* the fold's grid owns the left gap (ui/foldpiece/foldindent.css): the root fold takes the band's --pad once, bars and rows none */
   .band.tickets > .fp { padding-left: var(--pad); }
-  .tgroup.fold { padding-left: 0; }
+  .band.tickets .tgroup.fold { padding-left: 0; }
   .fp.on + .fp > .tgroup.fold { border-top: 0; }   /* an open group's line ends clean: no line across under it, no T */
   .tgbody .tkrow:not(.open) { margin-left: calc(-1 * var(--wash-in)); padding-left: var(--wash-in); }   /* its wash reaches out, its words stay on the fold's edge */
   .tgbody .tkrow + .tkrow::before { left: var(--wash-in); }
   .tgbody .tkrow.open, .tgbody .tkcard { margin-left: -8px; }   /* an opened row and its card are one surface, its caret where it was */
   .tgbody .tkrow.open { padding-left: 8px; }
-  .tgroup.fold:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-  .tgroup > .fcaret { color: inherit; }               /* Later's caret in its words' colour (mockups/carets, column A) */
+  .band.tickets .tgroup.fold:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .band.tickets .tgroup > .fcaret { color: inherit; }               /* Later's caret in its words' colour (mockups/carets, column A) */
   .band.tickets.stale .tkrow, .band.tickets.stale .tgroup { opacity: .55; }   /* a read that failed: the last one, greyed */
   .tkrow[tabindex] { outline-offset: -2px; }
   @container (max-width: 760px) {                       /* a phone: caret, key, title, the owner line */

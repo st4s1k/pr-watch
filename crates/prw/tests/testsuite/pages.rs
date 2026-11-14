@@ -293,7 +293,7 @@ mod page_rules {
     }
 
     /// Classes that two parts style alone on 2026-11-14. A name only leaves this list.
-    const SHARED: [&str; 4] = ["onerow", "s2", "tgroup", "tkcard"];
+    const SHARED: [&str; 3] = ["onerow", "s2", "tkcard"];
 
     /// The part of a stylesheet: the folder after `ui/` (a part's files are one part).
     fn part(name: &str) -> &str {
@@ -817,7 +817,7 @@ const KEPT: &[(&str, &str, usize)] = &[
     ("spacing", "dashboard/ui/minerow/minerow.css", 16),
     ("spacing", "dashboard/ui/minestrip/minestrip.css", 7),
     ("spacing", "dashboard/ui/modelweek/modelweek.css", 5),
-    ("spacing", "dashboard/ui/mytickets/mytickets.css", 23),
+    ("spacing", "dashboard/ui/mytickets/mytickets.css", 22),
     ("spacing", "dashboard/ui/needsyou/needsyou.css", 2),
     ("spacing", "dashboard/ui/newticket/newticket.css", 2),
     ("spacing", "dashboard/ui/nextround/nextround.css", 7),

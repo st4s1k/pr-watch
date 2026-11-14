@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A ticket's PR cards on My PRs reach the band's edges
+
+- **Fixed** On My PRs, the PR cards of a story, of a ticket with several PRs and under "No ticket" sat 18 px inside the band on each side. They now have the same edges as a card with no group.
+
 ### The devboard's Parts list reads more title forms
 
 - **Fixed** Nothing changes for you, only the devboard. Its Parts list gave no title to a part named as "1 title; 2 title" or in a "Part N: title" line. It now reads both.

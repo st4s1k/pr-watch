@@ -12,7 +12,7 @@ use prw_fix::{claim, comments, hand, items, report, taken};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_push::waiting as push_waiting;
-use prw_reviews::session;
+use prw_reviews::SessionWords;
 
 use crate::app::App;
 
@@ -48,8 +48,8 @@ pub fn run(app: &App, args: &Args, said: Parsed<Fix>) -> Reply {
         Fix::NetFailed { pr, step, error } => report::net_failed(&mut ctx, &pr, step, error),
         Fix::PostReplies(pr) => report::post_replies(&mut ctx, state_dir, &pr),
         Fix::Waiting(pr) => waiting(&ctx, &pr.to_string()),
-        Fix::Threads(pr) => session::threads(&app.watched(pr.repo())?, &pr),
-        Fix::Resolve { repo, thread } => session::resolve(&app.watched(repo)?, thread),
+        Fix::Threads(pr) => SessionWords::threads(&app.watched(pr.repo())?, &pr),
+        Fix::Resolve { repo, thread } => SessionWords::resolve(&app.watched(repo)?, thread),
         Fix::Now(doing) => now(&mut ctx, args, doing),
         Fix::Gone(word) => Err(refused(gone(word))),
     }

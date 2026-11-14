@@ -11,11 +11,13 @@ use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use serde::{Deserialize, Serialize};
 
-use crate::lockbody::{self, Ended, Running};
+use crate::lockbody::{Ended, LockBody, Running};
+use crate::lockqa::{Plan, Source};
 use crate::note::Note;
-use crate::passsteps::{self, Ending, Pass};
+use crate::passsteps::{Ending, Pass};
 use crate::plan::PlanLimit;
-use crate::{lockqa, runs, Error};
+use crate::runs::Runs;
+use crate::Error;
 
 /// The six steps of a review.
 pub const STEPS: [&str; 6] = prw_pr::lockline::STEPS;
@@ -69,7 +71,7 @@ impl Lock {
         now: i64,
         state_dir: &StateDir,
     ) -> Result<String, Error> {
-        let plan = lockqa::load(conn, key)?;
+        let plan = Plan::load(conn, key)?;
         let pass = Running {
             step: self.step.clamp(1, 6) as usize,
             detail: &self.detail,
@@ -77,10 +79,10 @@ impl Lock {
             skips: &self.skips,
             minutes: (now - self.began) / 60,
         };
-        Ok(lockbody::running(
+        Ok(LockBody::running(
             &pass,
             &plan,
-            &lockqa::sources(state_dir),
+            &Source::all(state_dir),
             now,
         ))
     }
@@ -101,7 +103,7 @@ impl Lock {
             last: STEPS.len(),
             comments: comments.unwrap_or_default(),
         };
-        passsteps::steps(&pass, &[], &ending)
+        pass.steps(&[], &ending)
             .iter()
             .enumerate()
             .filter(|(_, step)| step["state"] == "skipped")
@@ -117,13 +119,13 @@ impl Lock {
         now: i64,
         (state_dir, early): (&StateDir, bool),
     ) -> Result<String, Error> {
-        let plan = lockqa::load(conn, key)?;
-        let comments = runs::counted(conn, key)?;
+        let plan = Plan::load(conn, key)?;
+        let comments = Runs::counted(conn, key)?;
         // A pass that ended early has only its own skips: the steps after where it stopped are to come, not skipped.
         let skipped = if early {
             self.skips.clone()
         } else {
-            let moves = runs::moves(conn, key)?;
+            let moves = Runs::moves(conn, key)?;
             self.finished_skips(&moves, comments)
         };
         let ended = Ended {
@@ -133,11 +135,11 @@ impl Lock {
             at: now,
             goes_on: PlanLimit::stopped_until(conn, key).filter(|_| early),
         };
-        let repos = lockqa::sources(state_dir);
+        let repos = Source::all(state_dir);
         Ok(if early {
-            lockbody::stopped(self.step.clamp(1, 6) as usize, &ended, &plan, &repos)
+            LockBody::stopped(self.step.clamp(1, 6) as usize, &ended, &plan, &repos)
         } else {
-            lockbody::finished(&ended, &plan, &repos)
+            LockBody::finished(&ended, &plan, &repos)
         })
     }
 

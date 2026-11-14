@@ -99,7 +99,7 @@ impl Close {
             return Ok(false);
         }
         end::close(ctx.conn, state_dir, &session).map_err(refused)?;
-        let short = crate::short::of(ctx.conn, key).map(|(kind, _)| kind.noun);
+        let short = crate::short::Kind::of(ctx.conn, key).map(|(kind, _)| kind.noun);
         log::action(&format!(
             "{key}: {id} closed: {}",
             Self::why_closed(session.kind, short)

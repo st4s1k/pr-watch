@@ -2661,7 +2661,7 @@ pub mod gallery {
     /// The folders of `dashboard/ui/` that draw no part of their own, the number at the build. The list only shrinks.
     const NO_STATES_MAX: usize = 85;
     /// The classes two part folders style alone, the number at the build. The list only shrinks.
-    const SHARED_MAX: usize = 7;
+    const SHARED_MAX: usize = 5;
     /// The kinds that are controls: they give the five states, or a reason for each they lack.
     const CONTROL_KINDS: [&str; 4] = ["button", "row", "menu", "fold"];
     const STATES: [&str; 5] = ["normal", "hover", "disabled", "busy", "error"];

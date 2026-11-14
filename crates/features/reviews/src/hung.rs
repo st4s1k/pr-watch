@@ -16,9 +16,11 @@ use crate::act::Act;
 use crate::claim::Claim;
 use crate::goon::Goon;
 use crate::holds::Hold;
+use crate::pass;
 use crate::pass::ReviewPass;
 use crate::queue::Entry;
-use crate::{pass, runs};
+use crate::runs::Runs;
+use crate::short::Kind;
 
 /// The head a pass was stopped on at its time limit: the first such stop is tried once more.
 const LIMIT_STOP: &str = "pass-limit";
@@ -45,7 +47,7 @@ impl Hung {
                 let head = Self::ended_head(ctx, &key)?;
                 if late
                     && !idle
-                    && crate::short::of(ctx.conn, &key).is_none()
+                    && Kind::of(ctx.conn, &key).is_none()
                     && Self::try_again(ctx, &key, &head)?
                 {
                     continue;
@@ -76,7 +78,7 @@ impl Hung {
         Self::end_session(ctx, state_dir, key)?;
         ReviewPass::of(key).advance(ctx, event, who)?;
         let mine = ctx.picture(key).is_ok_and(|picture| picture.mine);
-        runs::stopped(ctx, key, mine);
+        Runs::stopped(ctx, key, mine);
         Ok(())
     }
 

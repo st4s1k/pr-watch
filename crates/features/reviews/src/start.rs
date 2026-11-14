@@ -207,7 +207,7 @@ impl Start {
         let picture = ctx.picture(key)?;
         let number = number.to_string();
         let by_hand = Entry::get(ctx.conn, key)?.is_some_and(|entry| entry.asked.is_some());
-        let short = crate::short::of(ctx.conn, key);
+        let short = crate::short::Kind::of(ctx.conn, key);
         if !by_hand
             && short.is_none()
             && !Act::by_itself(ctx, state_dir, &Rules::read(state_dir), key)
@@ -222,7 +222,7 @@ impl Start {
             ));
             return Ok(None);
         }
-        let gh_repo = crate::checkspass::gh_repo(state_dir, repo);
+        let gh_repo = crate::checkspass::ChecksPass::gh_repo(state_dir, repo);
         let words = if let Some((kind, _)) = short {
             (kind.words)(repo, &number)
         } else if picture.mine {

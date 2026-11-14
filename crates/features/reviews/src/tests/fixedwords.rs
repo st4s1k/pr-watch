@@ -7,7 +7,7 @@
 use prw_core::footer::Footer;
 
 use crate::lock::OFF;
-use crate::lockbody::{self, Ended, Running};
+use crate::lockbody::{Ended, LockBody, Running};
 use crate::lockqa::{Plan, Question, Searched, Source};
 use prw_settings::refs::Kind;
 
@@ -103,7 +103,7 @@ fn running_lock(waiting: &str) -> String {
         skips: &skips,
         minutes: 4,
     };
-    lockbody::running(&pass, &plan(), &repos(), MOMENT)
+    LockBody::running(&pass, &plan(), &repos(), MOMENT)
 }
 
 /// The lock's texts, each built with sample values.
@@ -119,12 +119,12 @@ fn the_lock_and_the_verdict() -> Vec<(&'static str, String, bool)> {
         ),
         (
             "the finished lock",
-            lockbody::finished(&ended(&comments_skipped), &plan(), &repos()),
+            LockBody::finished(&ended(&comments_skipped), &plan(), &repos()),
             true,
         ),
         (
             "the stopped lock",
-            lockbody::stopped(3, &ended(&ticket_skipped), &plan(), &repos()),
+            LockBody::stopped(3, &ended(&ticket_skipped), &plan(), &repos()),
             true,
         ),
         ("the dismissal", OFF.to_string(), false),

@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Reviews, the session's words, the lock and the short passes: one file per type
+
+- **Changed** Nothing changes for you, only the code. In `prw-reviews`, 12 files now hold one new type each:
+  `SessionWords`, `EndPass`, `Runs`, `LockBody`, `ChecksPass`, `ConflictPass`, `TextPass`, `RefsChange`,
+  `TicketPrint`, `Settle`, `Criteria` and `Reported`. Their functions are methods. `Kind`, `Found`, `Wrongs` and `Plan`
+  take theirs too.
+- **Changed** The files `lockrows`, `shortlook`, `shortpost` and `mark` folded into the file of their type, and
+  `fixedwords` moved to `tests/`. Files without a type fall from 10 to 0.
+
 ### Screen 1 keeps the reason an install failed and says Installing…
 
 - **Fixed** On a new Mac, the first screen keeps the reason an install or sign-in failed under its row. It stays until

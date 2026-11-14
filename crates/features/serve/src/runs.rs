@@ -9,7 +9,7 @@ use axum::routing::get;
 use axum::{Json, Router};
 use prw_core::clock;
 use prw_core::prkey::PrKey;
-use prw_reviews::runs;
+use prw_reviews::Runs;
 use serde_json::json;
 
 use crate::app::App;
@@ -48,9 +48,9 @@ async fn answer(State(app): State<App>, Query(ask): Query<HashMap<String, String
     }
     let read = app.shared.reader().and_then(|conn| {
         if at.is_empty() {
-            runs::list(&conn, &key).map(|listed| Some(json!({"runs": listed})))
+            Runs::list(&conn, &key).map(|listed| Some(json!({"runs": listed})))
         } else {
-            runs::one(&conn, &key, at).map(|run| run.map(|run| json!({"run": run})))
+            Runs::one(&conn, &key, at).map(|run| run.map(|run| json!({"run": run})))
         }
         .map_err(Read::from)
     });

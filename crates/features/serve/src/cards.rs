@@ -65,7 +65,7 @@ pub fn read_state(shared: &Shared) -> Result<Value, Read> {
     let mut answer = prw_cards::status(&shared.state_dir, &conn, &shared.registry, clock::now())?;
     header::add(shared, &conn, &mut answer);
     prw_sessions::page::on_cards(&conn, &mut answer)?;
-    prw_reviews::runs::on_cards(&conn, &mut answer)?;
+    prw_reviews::Runs::on_cards(&conn, &mut answer)?;
     prw_fix::thread::on_cards(&conn, &shared.state_dir, clock::now(), &mut answer)?;
     // last: a card's state reads what the calls above put on it (its thread's owners)
     prw_cards::minestate::on_cards(&mut answer, clock::now());

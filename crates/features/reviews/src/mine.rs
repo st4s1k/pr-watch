@@ -24,12 +24,17 @@ use prw_sessions::record;
 use serde::Deserialize;
 
 use crate::closes::Close;
-use crate::findings::Read;
+use crate::criteria::Criteria;
+use crate::findings::{Found, Read};
 use crate::pass::ReviewPass;
+use crate::refschange::RefsChange;
+use crate::runs::Runs;
 use crate::standing::Standing;
 use crate::start::Start;
+use crate::textpass::TextPass;
+use crate::ticketprint::{Decided, TicketPrint};
 use crate::view::View;
-use crate::{criteria, findings, refschange, runs, textpass, ticketprint};
+use crate::{criteria, runs};
 
 /// What a recheck is told when the ticket changed since the last review.
 const CHANGED_LINE: &str = "ticket: changed since the last review ({say}): read it and its parent again first; write \"acs\" again from the new text";
@@ -46,7 +51,7 @@ struct Written {
     #[serde(default)]
     summary: String,
     #[serde(default)]
-    findings: Vec<findings::Found>,
+    findings: Vec<Found>,
     /// The ticket's criteria, one by one (`criteria`): the rows, the heading the ticket gives them, the ticket they are
     /// in and whether it numbers them.
     #[serde(default)]
@@ -197,14 +202,14 @@ impl PrivateReview {
         ticket_lines: impl FnOnce(&Connection, &str, &str) -> Vec<String>,
     ) -> Result<String, Failure> {
         Self::review_job(ctx, key, session)?;
-        runs::begin(ctx, key, session, runs::PRIVATE_FIRST)?;
+        Runs::begin(ctx, key, session, runs::PRIVATE_FIRST)?;
         Close::pass_began(ctx, key)?;
         let picture = ctx.picture(key)?;
-        let changed = ticketprint::marked(ctx.conn, key);
-        let decided_at = ticketprint::Decided::at(ctx.conn, key);
-        let refs_marked = refschange::marked(ctx.conn, key).is_some();
-        let text_edited = textpass::marked(ctx.conn, key).is_some();
-        let refs_due = refschange::begin(
+        let changed = TicketPrint::marked(ctx.conn, key);
+        let decided_at = Decided::at(ctx.conn, key);
+        let refs_marked = RefsChange::marked(ctx.conn, key).is_some();
+        let text_edited = TextPass::marked(ctx.conn, key).is_some();
+        let refs_due = RefsChange::begin(
             ctx,
             state_dir,
             key,
@@ -212,10 +217,10 @@ impl PrivateReview {
             &picture.head,
             changed.is_some() || text_edited,
         )?;
-        let text_only = textpass::begin(ctx, key, changed.is_some() || refs_marked)?;
+        let text_only = TextPass::begin(ctx, key, changed.is_some() || refs_marked)?;
         let short = text_only || refs_due.as_ref().is_some_and(|(only, _)| *only);
         if !short {
-            ticketprint::take(ctx, state_dir, key, &picture.ticket)?;
+            TicketPrint::take(ctx, state_dir, key, &picture.ticket)?;
         }
         let rows = items::list(ctx, key)?;
         let mut said = format!(
@@ -247,7 +252,7 @@ impl PrivateReview {
                 }
             }
             let again = changed.is_some() && decided_at.is_none();
-            for line in criteria::start_lines(ctx, key, &picture.ticket, again) {
+            for line in Criteria::start_lines(ctx, key, &picture.ticket, again) {
                 said.push_str(&format!("{line}\n"));
             }
         }
@@ -267,7 +272,7 @@ impl PrivateReview {
         }
         let earlier: Vec<&ItemRow> = rows.iter().filter(|row| row.kind == "finding").collect();
         if text_only {
-            said.push_str(&textpass::start_lines(ctx, key, &earlier)?);
+            said.push_str(&TextPass::start_lines(ctx, key, &earlier)?);
         } else if short {
             said.push_str(&format!(
             "earlier findings: {} stay as they are; name none of them \"earlier\" or \"fixed\"\n",
@@ -278,10 +283,10 @@ impl PrivateReview {
         } else {
             said.push_str("earlier findings:\n");
             for row in earlier {
-                said.push_str(&format!("{}\n", findings::line(ctx, key, row)?));
+                said.push_str(&format!("{}\n", Found::line(ctx, key, row)?));
             }
         }
-        said.push_str(&findings::debating_lines(ctx, key)?);
+        said.push_str(&Found::debating_lines(ctx, key)?);
         if let Some((false, ref line)) = refs_due {
             said.push_str(&format!("{line}\n"));
         }
@@ -326,8 +331,8 @@ impl PrivateReview {
                 written.head
             )));
         }
-        let refs_only = refschange::finish(ctx, state_dir, key, session, &head)?;
-        let text_only = textpass::only(ctx, key)?;
+        let refs_only = RefsChange::finish(ctx, state_dir, key, session, &head)?;
+        let text_only = TextPass::only(ctx, key)?;
         let read = match (text_only, refs_only) {
             (true, _) => Read::Text,
             (false, true) => Read::References,
@@ -336,7 +341,7 @@ impl PrivateReview {
         let ticket = ctx.picture(key)?.ticket;
         let mut found = written.findings;
         let table = match read {
-            Read::Code => criteria::next(
+            Read::Code => Criteria::next(
                 ctx,
                 key,
                 (&ticket, &head),
@@ -352,11 +357,11 @@ impl PrivateReview {
             )?,
             Read::References | Read::Text => None,
         };
-        findings::keep_all(ctx, key, &job, &found, read)?;
+        Found::keep_all(ctx, key, &job, &found, read)?;
         if let Some(table) = &table {
-            criteria::keep_table(ctx, key, table)?;
+            Criteria::keep_table(ctx, key, table)?;
         }
-        textpass::finish(ctx, key)?;
+        TextPass::finish(ctx, key)?;
         let asked = ask_architect(ctx.conn, &ticket, key, (&written.decisions, ctx.now));
         match asked {
         Ok(ids) if !ids.is_empty() => prw_core::log::action(&format!(
@@ -381,7 +386,7 @@ impl PrivateReview {
         let how = runs::How::Finished {
             findings: open.len(),
         };
-        let _ = runs::end(
+        let _ = Runs::end(
             ctx,
             key,
             &runs::Ended {

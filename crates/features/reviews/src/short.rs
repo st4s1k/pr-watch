@@ -1,24 +1,39 @@
 //! Short passes on other people's PRs (`bin/shortpasses/` is the reference): a short session that does one job and posts
 //! no review: no claim, no lock, no verdict. Two kinds today, each a row of `KINDS`: the conflict pass suggests how to
 //! resolve a conflict with main, the failing-check pass looks into the failing required checks at the PR's head. A
-//! kind is due when the PR's picture says so; it is queued by `shortlook`, waits after the full reviews, counts toward
-//! the day's limit when it starts and ends without marking a head read.
+//! kind is due when the PR's picture says so; it is queued by `Kind::look`, waits after the full reviews, counts toward
+//! the day's limit when it starts and ends without marking a head read. What a kind leaves on GitHub is one comment on
+//! the PR, and the one it left before gone (`replace`); nothing is posted unless gh posts as you.
 
+use prw_core::github::Github;
 use prw_core::keep;
+use prw_core::log;
+use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
 use prw_core::session;
+use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::table::Who;
+use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
+use prw_pr::pictures::open_keys;
 
+use crate::act::Act;
+use crate::hung::Hung;
 use crate::level::{self, Level};
+use crate::pass::ReviewPass;
+use crate::queue::Entry;
 use crate::rules::Rules;
+use crate::view::View;
 
 /// The note of a queued or running short pass (key: the PR): `<kind key>\t<what made it due>`.
 pub const NOTE: &str = "pass-short";
 /// The note of what a kind was last queued for (key: `<kind key>/<PR>`).
 const DONE: &str = "short-done";
+/// The note of the comment a kind left on a PR (key: `<kind key>/<PR>`).
+const COMMENT: &str = "short-comment";
 
 pub struct Kind {
     pub key: &'static str,
@@ -78,57 +93,159 @@ const CHECKS: Kind = Kind {
 /// The kinds, in the order a PR is looked at.
 pub const KINDS: [Kind; 2] = [CONFLICT, CHECKS];
 
-pub fn find(key: &str) -> Option<&'static Kind> {
-    KINDS.iter().find(|kind| kind.key == key)
-}
-
-/// The kind and the cause of the short pass queued or running on `key`, if there is one.
-pub fn of(conn: &Connection, key: &str) -> Option<(&'static Kind, String)> {
-    let note = keep::note_get(conn, NOTE, key).ok().flatten()?;
-    let (kind, due) = note.split_once('\t')?;
-    Some((find(kind)?, due.to_string()))
-}
-
-/// Whether a short pass of `kind` is wanted on `key`: another person's open PR that is not Not reviewed, the kind's
-/// switch on for it, Automatic review on for its repo and the PR within the size limit.
-pub fn wanted(
-    state_dir: &StateDir,
-    rules: &Rules,
-    (kind, picture): (&Kind, &Picture),
-) -> Option<String> {
-    let repo = PrKey::repo_of(&picture.key)?;
-    if picture.mine || picture.draft || picture.merged || picture.closed {
-        return None;
+impl Kind {
+    pub fn find(key: &str) -> Option<&'static Self> {
+        KINDS.iter().find(|kind| kind.key == key)
     }
-    let level = level::of(state_dir, repo, &picture.author);
-    if level.level == "none" || !(kind.on)(&level) || !rules.auto_on(state_dir, repo) {
-        return None;
+
+    /// The kind and the cause of the short pass queued or running on `key`, if there is one.
+    pub fn of(conn: &Connection, key: &str) -> Option<(&'static Self, String)> {
+        let note = keep::note_get(conn, NOTE, key).ok().flatten()?;
+        let (kind, due) = note.split_once('\t')?;
+        Some((Self::find(kind)?, due.to_string()))
     }
-    if rules.too_big(picture.size).is_some() {
-        return None;
+
+    /// Whether a short pass of this kind is wanted on the PR of `picture`: another person's open PR that is not Not
+    /// reviewed, the kind's switch on for it, Automatic review on for its repo and the PR within the size limit.
+    pub fn wanted(&self, state_dir: &StateDir, rules: &Rules, picture: &Picture) -> Option<String> {
+        let repo = PrKey::repo_of(&picture.key)?;
+        if picture.mine || picture.draft || picture.merged || picture.closed {
+            return None;
+        }
+        let level = level::of(state_dir, repo, &picture.author);
+        if level.level == "none" || !(self.on)(&level) || !rules.auto_on(state_dir, repo) {
+            return None;
+        }
+        if rules.too_big(picture.size).is_some() {
+            return None;
+        }
+        (self.due)(picture)
     }
-    (kind.due)(picture)
-}
 
-/// Whether `kind` was queued for exactly this cause before: it does not go in line again for it.
-pub fn done(conn: &Connection, kind: &Kind, key: &str, due: &str) -> bool {
-    keep::note_get(conn, DONE, &format!("{}/{key}", kind.key))
-        .ok()
-        .flatten()
-        .as_deref()
-        == Some(due)
-}
+    /// Whether this kind was queued for exactly this cause before: it does not go in line again for it.
+    pub fn done(&self, conn: &Connection, key: &str, due: &str) -> bool {
+        keep::note_get(conn, DONE, &format!("{}/{key}", self.key))
+            .ok()
+            .flatten()
+            .as_deref()
+            == Some(due)
+    }
 
-pub fn mark_done(
-    ctx: &mut Ctx,
-    kind: &Kind,
-    key: &str,
-    due: &str,
-) -> Result<(), prw_core::wire::Failure> {
-    keep::note_put(ctx.conn, DONE, &format!("{}/{key}", kind.key), due)
-}
+    pub fn mark_done(&self, ctx: &mut Ctx, key: &str, due: &str) -> Result<(), Failure> {
+        keep::note_put(ctx.conn, DONE, &format!("{}/{key}", self.key), due)
+    }
 
-/// The note for `ReviewPass::queue_short`.
-pub fn note(kind: &Kind, due: &str) -> String {
-    format!("{}\t{due}", kind.key)
+    /// The note for `ReviewPass::queue_short`.
+    pub fn note(&self, due: &str) -> String {
+        format!("{}\t{due}", self.key)
+    }
+
+    /// Each check: every open PR of someone else that has no pass in line gets the first kind that is due for it, once
+    /// for each cause (the conflict at this head, these failing checks at this head). The working hours and the day's
+    /// limit hold a queued pass at its start (`Start::holds_for`), like any other.
+    pub fn look(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+        let rules = Rules::read(state_dir);
+        for key in open_keys(ctx)? {
+            if !Act::reviewable(ctx, &key)
+                || matches!(
+                    ReviewPass::of(&key).state(ctx)?.as_deref(),
+                    Some("queued" | "running" | "paused")
+                )
+            {
+                continue;
+            }
+            let picture = ctx.picture(&key)?;
+            for kind in &KINDS {
+                let Some(due) = kind.wanted(state_dir, &rules, &picture) else {
+                    continue;
+                };
+                if kind.done(ctx.conn, &key, &due) {
+                    continue;
+                }
+                ReviewPass::of(&key).queue_short(ctx, &kind.note(&due))?;
+                Entry {
+                    at: ctx.now,
+                    lines: picture.size,
+                    short: true,
+                    ..Entry::default()
+                }
+                .put(ctx.conn, &key)?;
+                kind.mark_done(ctx, &key, &due)?;
+                log::action(&format!("{key}: a {} goes in line", kind.noun));
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// Where a short session writes its file (the session's own folder).
+    pub fn file_of(state_dir: &StateDir, session: &str, name: &str) -> std::path::PathBuf {
+        state_dir.join("jobs").join(session).join(name)
+    }
+
+    /// The short pass of this kind runs on `key`, or why this word refuses.
+    pub fn running(&self, ctx: &Ctx, key: &str) -> Result<(), Failure> {
+        match Self::of(ctx.conn, key) {
+            Some((found, _)) if found.key == self.key => Ok(()),
+            _ => Err(refused(format!(
+                "no {} runs on {key}: this word is for the session of one",
+                self.noun
+            ))),
+        }
+    }
+
+    /// `body` is posted as a comment of the PR; the comment this kind left before is deleted after. Returns a line.
+    pub fn replace(
+        &self,
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        (repo, pr): (&Repo, &PrKey),
+        body: &str,
+    ) -> Result<String, Failure> {
+        if !prw_errors::login::confirmed(state_dir, repo) {
+            return Err(refused(
+                "not posted: gh does not post as you on this host".to_string(),
+            ));
+        }
+        let key = pr.to_string();
+        let at = format!("{}/{key}", self.key);
+        let earlier = keep::note_get(ctx.conn, COMMENT, &at)?;
+        let github = Github::find().map_err(|why| refused(format!("not posted: {why}")))?;
+        let id = github
+            .pr(repo, pr.number())
+            .note(body)
+            .landed()
+            .map_err(|why| refused(format!("not posted: {why}")))?;
+        keep::note_put(ctx.conn, COMMENT, &at, &id)?;
+        let mut said = format!("{key}: the {} posted as one PR comment ({id})", self.noun);
+        if let Some(old) = earlier {
+            match github.delete_comment(repo, &old).landed() {
+                Ok(_) => said.push_str(", the earlier one deleted"),
+                Err(why) => log::action(&format!(
+                    "{key}: the earlier {} comment was not deleted: {why}",
+                    self.noun
+                )),
+            }
+        }
+        log::action(&said);
+        Ok(format!("{said}\n"))
+    }
+
+    /// The short pass has said its end word (or nothing to post): it is over at once. Its pass is Ended (a short pass
+    /// keeps no run), its worker is free, no head is marked read and its session stays as it is.
+    pub fn finish(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        key: &str,
+        session: &str,
+    ) -> Result<(), Failure> {
+        let pass = ReviewPass::of(key);
+        if pass.state(ctx)?.as_deref() != Some("running") {
+            return Ok(());
+        }
+        let head = Hung::ended_head(ctx, key)?;
+        pass.advance(ctx, PassEvent::Done, Who::Session(session))?;
+        pass.ended_on(ctx, &head)?;
+        View::write(ctx, state_dir)
+    }
 }

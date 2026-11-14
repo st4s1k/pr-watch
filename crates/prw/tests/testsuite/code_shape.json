@@ -217,13 +217,13 @@
   },
   "reviews": {
     "collection_aliases": 2,
-    "context_first": 99,
+    "context_first": 0,
     "fat_libs": 0,
-    "files_without_type": 10,
+    "files_without_type": 0,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "string_errors": 0,
-    "tuple_args": 29
+    "tuple_args": 28
   },
   "serve": {
     "collection_aliases": 0,

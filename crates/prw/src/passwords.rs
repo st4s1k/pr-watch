@@ -9,10 +9,7 @@ use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Args, Reply};
 use prw_pr::engine::Ctx;
-use prw_reviews::{
-    session::{self, Beat},
-    Ask,
-};
+use prw_reviews::{Ask, Beat, ChecksPass, ConflictPass, EndPass, Plan, SessionWords, Settle};
 
 use crate::app::App;
 
@@ -32,11 +29,11 @@ pub fn run(app: &App, args: &Args, said: Parsed<Pass>) -> Reply {
     };
     let repo_of = |name: &str| app.watched(name);
     match said? {
-        Pass::Tidy => Ok(session::tidy(&mut ctx, state_dir)),
+        Pass::Tidy => Ok(SessionWords::tidy(&mut ctx, state_dir)),
         Pass::Status { repo, pr } => {
-            session::status(&ctx, &PrKey::said(&repo_of(repo)?.name, pr)?.to_string())
+            SessionWords::status(&ctx, &PrKey::said(&repo_of(repo)?.name, pr)?.to_string())
         }
-        Pass::Resolve { repo, thread } => session::resolve(&repo_of(repo)?, thread),
+        Pass::Resolve { repo, thread } => SessionWords::resolve(&repo_of(repo)?, thread),
         Pass::OnPr { repo, pr, step } => {
             let repo: Repo = repo_of(repo)?;
             let pr = PrKey::said(&repo.name, pr)?;
@@ -54,7 +51,7 @@ fn on_pr(
     (step, id): (PassMove, &str),
 ) -> Reply {
     match step {
-        PassMove::Claim => session::claim_pr(
+        PassMove::Claim => SessionWords::claim_pr(
             ctx,
             state_dir,
             repo,
@@ -62,9 +59,9 @@ fn on_pr(
             (id, args.flag("--head"), args.has("--full")),
         ),
         PassMove::StartPass => {
-            session::start_pass(ctx, state_dir, repo, pr, (id, args.has("--full")))
+            SessionWords::start_pass(ctx, state_dir, repo, pr, (id, args.has("--full")))
         }
-        PassMove::Heartbeat => session::heartbeat(
+        PassMove::Heartbeat => SessionWords::heartbeat(
             ctx,
             state_dir,
             (repo, pr),
@@ -76,17 +73,17 @@ fn on_pr(
                 skips: args.all("--skip"),
             },
         ),
-        PassMove::Plan(said) => prw_reviews::plan(ctx.conn, &pr.to_string(), said),
-        PassMove::Threads => session::threads(repo, pr),
-        PassMove::Hide(review) => session::hide(repo, pr, review),
-        PassMove::Post(file) => session::post(ctx, repo, pr, id, file),
-        PassMove::Release => session::release(ctx, state_dir, repo, (pr, id)),
+        PassMove::Plan(said) => Plan::command(ctx.conn, &pr.to_string(), said),
+        PassMove::Threads => SessionWords::threads(repo, pr),
+        PassMove::Hide(review) => SessionWords::hide(repo, pr, review),
+        PassMove::Post(file) => SessionWords::post(ctx, repo, pr, id, file),
+        PassMove::Release => SessionWords::release(ctx, state_dir, repo, (pr, id)),
         PassMove::EndPass => end_pass(ctx, state_dir, args, (repo, pr), id),
         PassMove::Settle {
             finding,
             verdict,
             texts,
-        } => prw_reviews::settle::verdict(ctx, &pr.to_string(), id, (finding, verdict, texts)),
+        } => Settle::verdict(ctx, &pr.to_string(), id, (finding, verdict, texts)),
         PassMove::SelfStart => prw_reviews::PrivateReview::start(
             ctx,
             state_dir,
@@ -105,15 +102,15 @@ fn on_pr(
                 prw_tickets::ForReview { ticket }.ask_architect(conn, pr, verdicts, now)
             },
         ),
-        PassMove::ConflictStart => prw_reviews::conflictpass::start(ctx, state_dir, (repo, pr), id),
+        PassMove::ConflictStart => ConflictPass::start(ctx, state_dir, (repo, pr), id),
         PassMove::ConflictEnd => {
-            prw_reviews::conflictpass::end(ctx, state_dir, (repo, pr), (id, args.has("--none")))
+            ConflictPass::end(ctx, state_dir, (repo, pr), (id, args.has("--none")))
         }
-        PassMove::ChecksStart => prw_reviews::checkspass::start(ctx, state_dir, (repo, pr), id),
+        PassMove::ChecksStart => ChecksPass::start(ctx, state_dir, (repo, pr), id),
         PassMove::ChecksEnd => {
-            prw_reviews::checkspass::end(ctx, state_dir, (repo, pr), (id, args.has("--none")))
+            ChecksPass::end(ctx, state_dir, (repo, pr), (id, args.has("--none")))
         }
-        PassMove::Finish => prw_reviews::finish(ctx, state_dir, repo, pr).map(|()| String::new()),
+        PassMove::Finish => EndPass::finish(ctx, state_dir, repo, pr).map(|()| String::new()),
     }
 }
 
@@ -144,7 +141,7 @@ fn end_pass(
     let head = args
         .flag("--head")
         .ok_or_else(|| usage("end-pass needs --head, the head you read"))?;
-    prw_reviews::end_pass(
+    EndPass::run(
         ctx,
         state_dir,
         repo,

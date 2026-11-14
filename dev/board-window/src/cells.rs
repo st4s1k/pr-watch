@@ -8,7 +8,6 @@ use crate::parts::{cut, pill};
 use crate::rowmenu::{own_tip, STOPS};
 use crate::tables::{jump_to, Cell, PauseMark, Row};
 use crate::widths::width;
-use crate::partslist::NO_TITLE;
 use crate::reader::parts::PartMark;
 use crate::theme::{regular, Tone, AMBER, BODY, CONTROL_HIGH, GREEN, PRWATCH, SMALL, TEXT, TEXT2, TEXT3};
 use crate::Board;
@@ -79,10 +78,9 @@ fn note(ui: &mut Ui, r: &Row, faded: bool) {
     }
 }
 
-/// A title's colour: plain text; a part still to come is quieter, and a part with no title quieter still
-fn title_ink(words: &str, r: &Row) -> Color32 {
+/// A title's colour: plain text; a part still to come is quieter
+fn title_ink(r: &Row) -> Color32 {
     match r.mark {
-        _ if words == NO_TITLE => TEXT3,
         Some(PartMark::ToCome) => TEXT2,
         _ => TEXT,
     }
@@ -104,7 +102,7 @@ fn part_mark(ui: &mut Ui, number: &str, r: &Row, faded: bool) {
 
 /// The title cut to the room less the note's, then the note
 fn titled(ui: &mut Ui, words: &str, r: &Row, faded: bool) {
-    let ink = fade(title_ink(words, r), faded);
+    let ink = fade(title_ink(r), faded);
     if r.note.is_empty() {
         return cut_here(ui, words, regular(BODY), ink);
     }
@@ -126,7 +124,7 @@ pub fn open_title(ui: &mut Ui, words: &str, r: &Row, faded: bool) -> f32 {
     ui.add_space(pad);
     ui.horizontal_wrapped(|ui| {
         marks(ui, r);
-        ui.add(Label::new(RichText::new(words).color(fade(title_ink(words, r), faded))).wrap());
+        ui.add(Label::new(RichText::new(words).color(fade(title_ink(r), faded))).wrap());
         if !r.note.is_empty() {
             note(ui, r, faded);
         }

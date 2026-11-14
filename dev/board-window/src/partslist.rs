@@ -11,9 +11,6 @@ use crate::theme::TEXT3;
 use crate::Board;
 use eframe::egui::{RichText, Ui};
 
-/// What a part's words say when the item's text gives it no title
-pub const NO_TITLE: &str = "no title in the item's text";
-
 const COLUMNS: [tables::Col; 4] = [col("#", Cell::Mark), col("When", Cell::Time), col("Commit", Cell::Commit), col("Part", Cell::Title)];
 const PAGE: usize = 8; // the rows of a page
 
@@ -40,9 +37,8 @@ impl PartsList<'_> {
             .list
             .iter()
             .map(|l| {
-                let words = if l.words.is_empty() { NO_TITLE.to_string() } else { l.words.clone() };
                 Row {
-                    cells: vec![l.n.to_string(), when(l, &self.row.since), l.commit.clone(), words],
+                    cells: vec![l.n.to_string(), when(l, &self.row.since), l.commit.clone(), l.words.clone()],
                     title: format!("part {}", l.n), // one title for each row: a press opens that row only
                     mark: Some(if l.mark == PartMark::Hand && self.row.since.is_empty() { PartMark::ToCome } else { l.mark }), // no build in hand: no spinner
                     url: commit(self.web, &l.commit).unwrap_or_default(),

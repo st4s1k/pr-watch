@@ -275,3 +275,25 @@ fn a_shipped_item_gone_from_the_disk_is_read_from_its_done_commit() {
     assert_eq!(titles(&rows), ["X"], "the shipped commit is no row");
     assert_eq!((rows[0].size.as_str(), rows[0].vip, rows[0].md.as_str()), ("L", true, "Why: x."));
 }
+
+#[test]
+fn a_read_with_unchanged_refs_spawns_no_git() {
+    let r = Repo::new("nogit");
+    let b7 = r.b[..7].to_string();
+    r.done("tools", "x", "X", &r.a, 30);
+    r.done("app", "y", "Y", &r.b, 20);
+    let mut kept = Kept::default();
+    let before = prw_dev::reader::git_runs();
+    let first = read(&mut kept, &r.tools()).lanes;
+    let n = prw_dev::reader::git_runs();
+    assert_eq!(n - before, 4, "one queue log for all five lanes, main's log, x's show and the Sonar log");
+    let again = read(&mut kept, &r.tools()).lanes;
+    assert_eq!(prw_dev::reader::git_runs(), n, "no ref moved: no git spawned");
+    assert_eq!(format!("{first:?}"), format!("{again:?}"));
+    // a new queue commit moves the queue refs: one queue log runs for all five lanes, main's does not
+    r.done("tools", "z", "Z", &r.b, 10);
+    let last = read(&mut kept, &r.tools()).lanes;
+    assert_eq!(prw_dev::reader::git_runs() - n, 3, "one queue log for all five lanes, z's show and the Sonar log");
+    let tools = last.into_iter().find(|(k, _)| *k == "tools").unwrap().1.unwrap();
+    assert!(titles(&tools).contains(&"Z"), "{b7}");
+}

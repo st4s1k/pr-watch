@@ -39,6 +39,11 @@ pub mod agy;
 pub mod doctors;
 pub mod done;
 pub(crate) mod donegit;
+
+/// How many times git was spawned on this thread, for the tests
+pub fn git_runs() -> usize {
+    donegit::runs()
+}
 pub mod docsclock;
 pub mod errors;
 pub mod flight;
@@ -53,7 +58,7 @@ pub mod jobrows;
 pub(crate) mod jobs;
 mod kept;
 pub mod lanes;
-mod landed;
+pub mod landed;
 pub mod later;
 pub mod laststep;
 pub mod log;

@@ -5,7 +5,7 @@
 // version it has there ("Ticket board 0.37.4"). A version is read once per commit and kept in state/.progress-boards.json (a
 // commit never changes). A Devboard row is one start of the window on new code (the restart record, whatsnew.rs), no git. A
 // git call that fails, or a version it cannot read, is a line in `bad` and that row is left out.
-use super::donegit::git;
+use super::donegit::{git, kept_git, MAIN};
 use crate::Error;
 use super::holds::iso;
 use super::kept::save;
@@ -62,7 +62,7 @@ fn devboard(tools: &Path, now: &Zoned) -> Vec<Release> {
 fn ticketboard(kept: &mut Kept, tools: &Path, now: &Zoned, bad: &mut Vec<String>) -> Vec<Release> {
     let repo = tools.parent().unwrap_or(tools);
     let args = ["log", "--first-parent", "--format=%x00%H%x09%cI%x09%s", "-n", READ, "origin/main", "--", PLUGIN];
-    let log = match git(repo, &args, "git log of main") {
+    let log = match kept_git(kept, repo, MAIN, &args, "git log of main") {
         Ok(log) => log,
         Err(why) => {
             bad.push(format!("Released: {why}"));

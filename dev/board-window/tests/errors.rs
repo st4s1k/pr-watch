@@ -30,8 +30,10 @@ fn record(id: &str, kind: &str, title: &str, taken: &str) -> Value {
 /// The Errors read from the store and these lines of 2026-10-31 (a queue.log that is there)
 fn read(t: &Tools, store: &[Value], log: &[&str]) -> Result<Errors, String> {
     t.file("state/errors.json", &json!(store).to_string());
+    let mut kept = Kept::default();
+    prw_dev::reader::landed::keep(&mut kept, t.path());
     let lines: Vec<String> = log.iter().map(|l| format!("2026-10-31 {l}")).collect();
-    errors::read(&mut Kept::default(), t.path(), &lines, true, &now()).map_err(|why| why.to_string())
+    errors::read(&mut kept, t.path(), &lines, true, &now()).map_err(|why| why.to_string())
 }
 
 /// The words painted inside a card
@@ -294,12 +296,46 @@ fn a_tag_found_is_kept_for_the_next_read() {
     t.file("state/errors.json", &json!([record(ID, "bug", "Fix the thing.", OLD)]).to_string());
     let mut kept = Kept::default();
     let now = now();
+    prw_dev::reader::landed::keep(&mut kept, t.path());
     let first = errors::read(&mut kept, t.path(), &[], true, &now).unwrap();
     assert_eq!(first.rows[0].status, Status::Fixed("v1.2.4".into()));
     // a tag that holds a commit never changes: the same Kept asks git no more (the tag is gone from git, and still said)
     git(t.path().parent().unwrap(), &ago(0), &["tag", "-d", "v1.2.4"]);
+    prw_dev::reader::landed::keep(&mut kept, t.path());
     let again = errors::read(&mut kept, t.path(), &[], true, &now).unwrap();
     assert_eq!(again.rows[0].status, Status::Fixed("v1.2.4".into()));
     // a commit no tag holds yet is asked again
-    assert_eq!(errors::read(&mut Kept::default(), t.path(), &[], true, &now).unwrap().rows[0].status, Status::Unreleased);
+    let mut fresh = Kept::default();
+    prw_dev::reader::landed::keep(&mut fresh, t.path());
+    assert_eq!(errors::read(&mut fresh, t.path(), &[], true, &now).unwrap().rows[0].status, Status::Unreleased);
+}
+
+#[test]
+fn a_read_with_unchanged_main_spawns_no_git() {
+    let t = Tools::new("nogit");
+    t.item("bugs", "fix", json!({"title": "Fix the thing.", "lane": "bugs"}));
+    main_with(&t, "First");
+    commit_files(&t, "Fix the thing", &[("b.txt", "b")]);
+    git(t.path().parent().unwrap(), &ago(0), &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    t.file("state/errors.json", &json!([record(ID, "bug", "Fix the thing.", OLD)]).to_string());
+    let mut kept = Kept::default();
+    let now = now();
+    let before = prw_dev::reader::git_runs();
+    assert_eq!(errors::read(&mut kept, t.path(), &[], true, &now).unwrap().rows[0].status, Status::Queued);
+    assert_eq!(prw_dev::reader::git_runs(), before, "landed's git calls run off the reader");
+    prw_dev::reader::landed::keep(&mut kept, t.path());
+    let n = prw_dev::reader::git_runs();
+    assert!(n > before);
+    assert_eq!(errors::read(&mut kept, t.path(), &[], true, &now).unwrap().rows[0].status, Status::Unreleased);
+    assert_eq!(prw_dev::reader::git_runs(), n, "the reader reads state/.progress-landed.json, not git");
+    prw_dev::reader::landed::keep(&mut kept, t.path());
+    assert_eq!(prw_dev::reader::git_runs(), n, "main did not move: no git spawned on the slow thread either");
+    git(t.path().parent().unwrap(), &ago(0), &["update-ref", "refs/heads/queue", "HEAD"]); // a queue commit is not a move of main
+    prw_dev::reader::landed::keep(&mut kept, t.path());
+    assert_eq!(prw_dev::reader::git_runs(), n, "the queue moved, main did not: no git spawned");
+    tag_head(&t, "v1.2.4");
+    prw_dev::reader::landed::keep(&mut kept, t.path());
+    let after_tag = prw_dev::reader::git_runs();
+    assert_eq!(errors::read(&mut kept, t.path(), &[], true, &now).unwrap().rows[0].status, Status::Fixed("v1.2.4".into()));
+    assert_eq!(prw_dev::reader::git_runs(), after_tag, "still no git on the reader after a ref move");
 }

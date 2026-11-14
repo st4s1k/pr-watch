@@ -5,7 +5,7 @@
 // its title). One push of one item is one row, however many commits name it. Only Mark all seen empties it: the lane's
 // file keeps the time. A read that fails is an Err with its reason, drawn in red (donegit.rs holds the git calls).
 use crate::Error;
-use super::donegit::{git, live_on_main, queue_commits, sonar_words, Commit, Live};
+use super::donegit::{git, in_lane, live_on_main, queue_commits, sonar_words, Commit, Live};
 use super::holds::{iso, PAUSE_ROWS, RUNNERS};
 use super::Kept;
 use crate::room::plain;
@@ -132,26 +132,23 @@ fn row(at: jiff::Timestamp, sha: String, c: &Commit) -> DoneRow {
 pub fn read(kept: &mut Kept, tools: &Path) -> Read {
     let (state, repo) = (tools.join("state"), tools.join(".."));
     let moved = kept.read(&state.join(".lane-ids")).is_some();
-    let lanes = &PAUSE_ROWS[..RUNNERS];
-    let commits: Vec<_> = lanes.iter().map(|(id, _)| queue_commits(&repo, id)).collect();
-    let oldest_app = lanes
-        .iter()
-        .zip(&commits)
-        .filter(|((_, key), _)| *key != TOOLS)
-        .filter_map(|(_, c)| c.as_ref().ok()?.iter().map(|c| c.at).min())
-        .min();
-    let live = oldest_app.map(|at| live_on_main(&repo, at - jiff::SignedDuration::from_hours(24)));
+    let all = queue_commits(kept, &repo);
+    let oldest_app = all
+        .as_ref()
+        .ok()
+        .and_then(|cs| cs.iter().filter(|c| !in_lane(&c.file, TOOLS)).map(|c| c.at).min());
+    let live = oldest_app.map(|at| live_on_main(kept, &repo, at - jiff::SignedDuration::from_hours(24)));
     let flight = live_in_flight(kept, &state);
     let mut out = vec![];
-    for ((id, key), commits) in lanes.iter().zip(commits) {
-        let done = commits.and_then(|commits| {
+    for (id, key) in &PAUSE_ROWS[..RUNNERS] {
+        let done = all.as_ref().map_err(Error::again).and_then(|commits| {
             let seen = mark(kept, &state, moved, id, key)?;
             let live = match (*key == TOOLS, &live) {
                 (false, Some(l)) => Some(l.as_deref().map_err(Error::again)?),
                 _ => None,
             };
             let mut rows = vec![];
-            for c in &commits {
+            for c in commits.iter().filter(|c| in_lane(&c.file, id)) {
                 let Some((at, sha)) = shown(c, live) else { continue };
                 let in_flight = *key == TOOLS && flight.as_deref() == Some(plain(&c.title).as_str());
                 if !in_flight && seen.is_none_or(|s| at >= s) {
@@ -173,12 +170,12 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Read {
         });
         out.push((*key, done.map_err(|why| why.to_string())));
     }
-    let sonar = with_sonar(&repo, &mut out);
+    let sonar = with_sonar(kept, &repo, &mut out);
     Read { lanes: out, sonar }
 }
 
 /// Puts each row's Sonar word on it, one git call for all; why it failed when it did
-fn with_sonar(repo: &Path, lanes: &mut [(&'static str, LaneDone)]) -> Option<String> {
+fn with_sonar(kept: &mut Kept, repo: &Path, lanes: &mut [(&'static str, LaneDone)]) -> Option<String> {
     let mut shas: Vec<String> = lanes.iter().filter_map(|(_, d)| d.as_ref().ok()).flatten().map(|r| r.sha.clone()).collect();
     shas.retain(|s| !s.is_empty());
     shas.sort_unstable();
@@ -186,7 +183,7 @@ fn with_sonar(repo: &Path, lanes: &mut [(&'static str, LaneDone)]) -> Option<Str
     if shas.is_empty() {
         return None;
     }
-    let words = match sonar_words(repo, &shas.iter().map(String::as_str).collect::<Vec<_>>()) {
+    let words = match sonar_words(kept, repo, &shas.iter().map(String::as_str).collect::<Vec<_>>()) {
         Ok(w) => w,
         Err(why) => return Some(why.to_string()),
     };

@@ -3,7 +3,8 @@
 // Antigravity's quota (every 5 min). None holds a read, a draw or a button (DECISIONS "The dev board reads the state in Rust, inside the window"). The usage
 // call's figures and its series are kept whole in state/.progress-usage and state/.progress-series, and the quota's
 // answer, or why it failed, in state/.progress-quota.json, where the read takes them, and each run asks for a read. After
-// each fetch the clone's main is checked for newer program code (restart.rs: Restart to update).
+// each fetch (and when state/errors.json changes) `landed::keep` keeps main's fixes of the error records in
+// state/.progress-landed.json, and the clone's main is checked for newer program code (restart.rs: Restart to update).
 // A quota answer also ends the refusal wait of a pool it shows above 0 % left (stalewait.rs).
 // A fourth thread keeps Antigravity's models and efforts in state/agy-models.json (reader/agy.rs): it reads agy when the
 // kept list is stale, at most once a day while all is well.
@@ -164,10 +165,14 @@ fn quiet_build(tools: &Path, window_newer: bool, built: &mut Option<String>) {
 pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<AtomicBool>) -> Slow {
     let tools = tools.to_path_buf();
     let (gate_tx, gate_rx) = channel::<()>();
+    let (err_tx, err_rx) = channel::<()>();
     let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-        let gate = |p: &std::path::PathBuf| p.file_name().is_some_and(|n| n == "gate.json");
-        if event.is_ok_and(|e| e.paths.iter().any(gate)) {
+        let named = |want: &str| event.as_ref().is_ok_and(|e| e.paths.iter().any(|p| p.file_name().is_some_and(|n| n == want)));
+        if named("gate.json") {
             let _ = gate_tx.send(());
+        }
+        if named("errors.json") {
+            let _ = err_tx.send(());
         }
     })
     .ok()
@@ -203,15 +208,34 @@ pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<AtomicBool
     });
     std::thread::spawn(move || {
         let mut built = None; // the program commit the last quiet build was for (restart::rebuild)
+        let mut kept = crate::reader::Kept::default();
         loop {
             run(&calls.fetch, &fetch_in, FETCH_LIMIT);
+            crate::reader::landed::keep(&mut kept, &fetch_in);
             let window_newer = (calls.newer)(&fetch_in);
             newer.store(window_newer, Ordering::Relaxed);
             if fetch_wake.send(()).is_err() {
                 return; // the board is gone
             }
             quiet_build(&fetch_in, window_newer, &mut built);
-            std::thread::sleep(FETCH_EVERY);
+            let end = Instant::now() + FETCH_EVERY;
+            loop {
+                let left = end.saturating_duration_since(Instant::now());
+                match err_rx.recv_timeout(left) {
+                    Ok(()) => {
+                        while err_rx.recv_timeout(QUIET).is_ok() {}
+                        crate::reader::landed::keep(&mut kept, &fetch_in);
+                        if fetch_wake.send(()).is_err() {
+                            return;
+                        }
+                    }
+                    Err(RecvTimeoutError::Timeout) => break,
+                    Err(RecvTimeoutError::Disconnected) => {
+                        std::thread::sleep(left);
+                        break;
+                    }
+                }
+            }
         }
     });
     std::thread::spawn(move || loop {

@@ -4618,6 +4618,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   (dev/topics/parallel-in-lane.md). Two builders ship about 1.6 times the items. The maintainer, on running checks at
   once too: "go with A". One check at a time first. Two checks at once with half the test threads each is for later,
   after a day of the Mac's load.
+  Then (2026-11-14 22:04, add-builder-button). Any build lane runs any count of builders. The maintainer sets the
+  count with Add builder and Remove builder on the lane's row, which shows the count between them. Tools stays at one
+  builder. Its row draws the pair greyed, and the hover says "The Tools lane builds one item at a time." A Later item
+  asks whether Tools should run more. Why: the maintainer picked any lane, any count on 2026-11-08, but the build left
+  Tools out and the row gave no reason. Tools runs its own loop in one worktree, and the load was 149 on 10 cores at
+  21:43.
 - **Claude Code is logged out only when it says so.** `claude auth status` with `"loggedIn": false`, or a failed check
   with no answer in it, is "not logged in" and its fix. A check that does not answer in 30 s is "did not answer its
   login check". There is no login fix, and the PRs wait for the next check. A good answer is kept 10 min

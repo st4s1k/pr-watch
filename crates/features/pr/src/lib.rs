@@ -2,6 +2,7 @@
 //! check as the others see it: who runs it, what it reads on GitHub (the PRs and main's CI) and what it reports.
 #![deny(clippy::wildcard_enum_match_arm)]
 pub mod autofix;
+pub mod call;
 pub mod change;
 pub mod check;
 pub mod closed;
@@ -28,6 +29,7 @@ pub mod pr;
 pub mod read;
 pub mod replaced;
 pub mod request;
+pub mod rerun;
 pub mod seen;
 pub mod unsent;
 pub mod waits;

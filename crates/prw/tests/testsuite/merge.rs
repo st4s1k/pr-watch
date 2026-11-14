@@ -264,6 +264,112 @@ pub(crate) mod pr_merge {
         assert_eq!(state(&w.s, "orders#167"), "your_call");
     }
 
+    /// The one required check of PR 167, named `test`, an Actions run.
+    fn named_test() -> Value {
+        json!({"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "FAILURE",
+        "isRequired": true, "completedAt": "2026-11-13T12:00:00Z",
+        "detailsUrl": "https://github.com/acme/orders/actions/runs/555/job/9"})
+    }
+
+    fn failing_rows(w: &World, now: &str) -> (Value, Value) {
+        let server = Server::start(&w.s, &[("PRW_NOW", now)]);
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        server.stop();
+        let card = status["myPrs"][0].clone();
+        (
+            card["ci"]["failing"].clone(),
+            card["ready"]["missing"].clone(),
+        )
+    }
+
+    #[test]
+    fn a_check_call_says_on_the_card_what_pr_watch_tried() {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        red_with(&w, &remote, named_test(), vec![main_checks("success")]);
+        let at = |now: &str, args: &[&str]| {
+            let run = w.s.prw_with(&[("PRW_NOW", now)], "", args);
+            assert_eq!(run.code, 0, "{}", run.err);
+        };
+        at("2026-11-13T12:29:00Z", &["check", "--once"]);
+        let mut again = named_test();
+        again["completedAt"] = json!("2026-11-13T12:40:00Z");
+        red_with(&w, &remote, again, vec![main_checks("success")]);
+        at("2026-11-13T12:47:00Z", &["check", "--once"]);
+        assert_eq!(state(&w.s, "orders#167"), "check_failing");
+        let why = "The failure is outside the repo: the runner has no network.";
+        at(
+            "2026-11-13T12:48:00Z",
+            &["check-call", "orders", "167", why],
+        );
+        assert_eq!(state(&w.s, "orders#167"), "your_call");
+
+        let (rows, missing) = failing_rows(&w, "2026-11-13T12:50:00Z");
+        assert_eq!(rows[0]["name"], "test");
+        assert_eq!(rows[0]["rerun"]["by"], "app", "{rows}");
+        assert_eq!(rows[0]["rerun"]["ok"], true);
+        assert_eq!(rows[0]["rerun"]["at"], "2026-11-13T12:29:00Z");
+        // The check ended after the rerun: the card says "failed again".
+        assert_eq!(rows[0]["at"], "2026-11-13T12:40:00Z");
+        assert_eq!(rows[0]["session"]["name"], "ORD-5-orders-167-check");
+        assert_eq!(rows[0]["session"]["at"], "2026-11-13T12:47:00Z");
+        let point = missing
+            .as_array()
+            .and_then(|all| all.iter().find(|point| point["kind"] == "sessioncall"))
+            .unwrap_or_else(|| panic!("no session call in {missing}"));
+        assert_eq!(point["say"], "The check session could not fix test");
+        assert_eq!(point["words"], why);
+    }
+
+    #[test]
+    fn your_rerun_says_re_running_on_the_card() {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        red_with(&w, &remote, named_test(), vec![]);
+        let run = w.s.prw_with(
+            &[("PRW_NOW", "2026-11-13T23:30:00Z")],
+            "",
+            &["check", "--once"],
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+        let server = Server::start(&w.s, &[("PRW_NOW", "2026-11-13T23:38:00Z")]);
+        let press = server.api(
+            "POST",
+            "/api/action",
+            &json!({"action": "check-rerun", "repo": "orders", "pr": 167, "check": "test"}),
+        );
+        assert_eq!(press.code, 200, "{}", press.body);
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        server.stop();
+        let rerun = &status["myPrs"][0]["ci"]["failing"][0]["rerun"];
+        assert_eq!(rerun["by"], "you", "{rerun}");
+        assert_eq!(rerun["ok"], true);
+        assert_eq!(rerun["at"], "2026-11-13T23:38:00Z");
+        // The check ended before the press: the card says "re-running · started 23:38".
+        assert_eq!(
+            status["myPrs"][0]["ci"]["failing"][0]["at"],
+            "2026-11-13T12:00:00Z"
+        );
+    }
+
+    #[test]
+    fn a_check_without_an_actions_run_gets_no_rerun_line() {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        let mut outside = named_test();
+        outside["detailsUrl"] = json!("https://ci.example.com/build/9");
+        red_with(&w, &remote, outside, vec![main_checks("success")]);
+        let run = w.s.prw_with(
+            &[("PRW_NOW", "2026-11-13T12:29:00Z")],
+            "",
+            &["check", "--once"],
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+        let (rows, _) = failing_rows(&w, "2026-11-13T12:30:00Z");
+        assert_eq!(rows[0]["name"], "test");
+        assert_eq!(rows[0]["rerun"], json!(null), "{rows}");
+    }
+
     /// Your PR 167 at `head`, reviewed by you, and approved by ann when `approval` says so; all green.
     fn approved(s: &Sandbox, head: &str, approval: bool, more: Vec<Value>) {
         let (number, mut node) = mine(167, (head, BRANCH, "main"), "clean");

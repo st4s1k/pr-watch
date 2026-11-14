@@ -8,7 +8,9 @@ use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::wire::{refused, Failure};
 use prw_core::{claimed, clock, door, keep};
+use prw_pr::call::Call;
 use prw_pr::engine::{PASS_MARK, PRIVATE, QUESTIONS};
+use prw_pr::jobs::Job;
 use prw_pr::picture::{Mark, Picture};
 use prw_pr::pr::Pr;
 use serde_json::{json, Value};
@@ -62,6 +64,46 @@ pub struct Card {
 }
 
 impl Card {
+    /// The call of the check or conflict session that moved the card to Your call (its move says "<job> done: told_you");
+    /// any other Your call has none, so an old note shows nowhere.
+    pub fn session_call(&self) -> Option<(Job, &Call)> {
+        let job = Job::of_id(self.why.split(' ').next()?)
+            .filter(|job| matches!(job, Job::Check | Job::Conflict))?;
+        let call = self
+            .merge
+            .call
+            .as_ref()
+            .filter(|_| self.state == Pr::YourCall)?;
+        Some((job, call))
+    }
+
+    /// The failing required checks as the card lists them: the name, GitHub's page, when it ended, the Actions run, what
+    /// was done about it at this head (its rerun) and the check session that looked at it and told you.
+    pub fn failing_checks(&self) -> Vec<Value> {
+        let pic = &self.pic;
+        let rerun = |name: &str| {
+            self.merge
+                .reruns
+                .iter()
+                .find(|(check, kept)| check == name && kept.head == pic.head)
+                .map(|(_, kept)| json!({"at": kept.at, "ok": kept.ok, "why": kept.why, "by": kept.by}))
+        };
+        let session = self
+            .session_call()
+            .filter(|(job, call)| *job == Job::Check && !call.session.is_empty())
+            .map(|(_, call)| json!({"name": call.session, "at": call.at}));
+        pic.checks
+            .rows
+            .iter()
+            .map(|row| {
+                json!({
+                    "name": row.name, "required": true, "url": row.url, "at": row.at, "run": row.run(),
+                    "rerun": rerun(&row.name), "session": session,
+                })
+            })
+            .collect()
+    }
+
     /// The owner as people read it.
     pub fn owner_name(&self) -> String {
         match self.owner.as_str() {

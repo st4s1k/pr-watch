@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The devboard's Parts list reads more title forms
+
+- **Fixed** Nothing changes for you, only the devboard. Its Parts list gave no title to a part named as "1 title; 2 title" or in a "Part N: title" line. It now reads both.
+
+### The devboard's Parts list reads more title forms
+
+- **Fixed** Nothing changes for you, only the devboard. Its Parts list gave no title to a part named as "1 title; 2 title" or in a "Part N: title" line. It now reads both.
+
 ### The Merged list reads clean in the catalogue
 
 - **Fixed** Nothing changes for you, only the gallery. Settings' column captions no longer push the Merged list's heading aside, and a line's × stays inside its box.

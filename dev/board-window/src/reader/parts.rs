@@ -31,7 +31,7 @@ const NUMBERS: [&str; 12] = ["one", "two", "three", "four", "five", "six", "seve
 static TOTAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?i)(?:^|[^"“])\bBuilt in (\w+) parts\b"#).expect("a fixed pattern"));
 static BUILT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bPart (\d+) built\b").expect("a fixed pattern"));
 static BUILT_WORDS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bPart (\d+) built(?: (\d{4})-(\d{2}-\d{2}))?[^:.]*: (.+)").expect("a fixed pattern"));
-static LIST_NUM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\((\d+)\)").expect("a fixed pattern"));
+static PART_LINE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^\s*Part (\d+): (.+)").expect("a fixed pattern"));
 static NEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bNext, part (\d+): (.+)").expect("a fixed pattern"));
 static SAID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(.+?), part (\d+): (.+)$").expect("a fixed pattern"));
 
@@ -177,17 +177,19 @@ pub fn in_flight(item: &str, md: &str, said: Option<&str>) -> String {
     part_title(&head, n, total, &words)
 }
 
-/// The "(1) … ; (2) …" list after the TOTAL match: each part's title in order (1, 2, 3…), stopping at a break
+/// The list after the TOTAL match, "(1) … ; (2) …" or "1 … ; 2 …": each part's title in order (1, 2, 3…), stopping where the
+/// numbers stop
 fn titles_of(own: &str) -> Vec<String> {
     let Some(m) = TOTAL.find(own) else { return vec![] };
     let after = &own[m.end()..];
-    let mut spans = vec![];
-    for c in LIST_NUM.captures_iter(after) {
-        let whole = c.get(0).expect("a match");
-        if c[1].parse::<usize>().ok() != Some(spans.len() + 1) {
-            break;
-        }
-        spans.push((whole.start(), whole.end()));
+    let mut spans: Vec<(usize, usize)> = vec![];
+    loop {
+        let k = spans.len() + 1;
+        let from = spans.last().map_or(0, |s| s.1);
+        let lead = if k == 1 { "[;:]" } else { ";" };
+        let Ok(re) = Regex::new(&format!(r"\({k}\)|{lead}\s*{k}\s+")) else { break };
+        let Some(f) = re.find(&after[from..]) else { break };
+        spans.push((from + f.start(), from + f.end()));
     }
     let trim = |s: &str| s.trim_matches(|c: char| c.is_whitespace() || c == ';' || c == '.').to_string();
     spans
@@ -203,11 +205,17 @@ fn titles_of(own: &str) -> Vec<String> {
         .collect()
 }
 
+/// The titles from "Part N: <title>" lines, by part number
+fn part_lines_of(md: &str) -> HashMap<u32, String> {
+    PART_LINE.captures_iter(md).filter_map(|c| Some((c[1].parse().ok()?, words_of(&c[2])))).collect()
+}
+
 /// An item's parts as lines for the Parts list; none when the text says it has no parts
 pub fn lines_of(md: &str) -> Vec<PartLine> {
     let Some(parts) = parts_of(md) else { return vec![] };
     let own = md.split_whitespace().collect::<Vec<_>>().join(" ");
     let titles = titles_of(&own);
+    let lone = part_lines_of(md);
     let mut built_lines: HashMap<u32, (String, String)> = HashMap::new();
     for c in BUILT_WORDS.captures_iter(md) {
         if let Ok(n) = c[1].parse::<u32>() {
@@ -218,7 +226,7 @@ pub fn lines_of(md: &str) -> Vec<PartLine> {
     let count = parts.total.unwrap_or(0).max(parts.built + 1).max(titles.len() as u32);
     (1..=count)
         .map(|n| {
-            let title = titles.get((n - 1) as usize).cloned().unwrap_or_default();
+            let title = titles.get((n - 1) as usize).cloned().or_else(|| lone.get(&n).cloned()).unwrap_or_default();
             if n <= parts.built {
                 let (when, said) = built_lines.remove(&n).unwrap_or_default();
                 let words = if said.is_empty() { title } else { said };
@@ -317,5 +325,15 @@ mod tests {
                 PartLine { n: 4, mark: PartMark::ToCome, when: String::new(), commit: String::new(), words: String::new() },
             ]
         );
+    }
+
+    #[test]
+    fn a_title_reads_from_a_plain_number_list_or_a_part_line() {
+        let words = |md: &str| lines_of(md).into_iter().map(|l| l.words).collect::<Vec<_>>();
+        let md = "Built in 4 parts: 1 the oak (leaves, bark); 2 the elm; 3 the ash; 4 the fir. Why: 2 more reasons.\n\
+            Part 1 built 2026-10-27.\nPart 2 built 2026-10-28: the elm legs.\n";
+        assert_eq!(words(md), ["the oak (leaves, bark)", "the elm legs", "the ash", "the fir"]);
+        let md = "Built in 3 parts.\nPart 1 built 2026-10-27.\nPart 2: the elm\nPart 3: the ash.\n";
+        assert_eq!(words(md), ["", "the elm", "the ash"]);
     }
 }

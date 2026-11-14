@@ -21,7 +21,7 @@ pub(crate) const LANES: [(&str, &str); 5] = [
     ("tools", "tools"),
     ("refactor", "refactor"),
 ];
-/// The background Claude jobs: each key in sessions.json, its name on the board, and the stage it borrowed before
+/// The background Claude jobs: each key in sessions.json, its name on the board, and the stage it borrows (the groom defaults to Fable high)
 pub const JOBS: [(&str, &str, &str); 4] = [
     ("groom", "Groom", "plan"),
     ("docsweep", "Docs sweep", "build"),
@@ -261,19 +261,21 @@ pub(crate) fn by_size(all: &Map<String, Value>) -> BySize {
     }
 }
 
-/// A background job's settings: its own key in `all`, falling back to the Features runner's line for the stage it borrowed
-/// (with `by-size` read as M's cell of that stage's By size row)
+/// A background job's settings: its own key in `all`, falling back to Fable at high for the groom and to the Features runner's line
+/// for the stage any other job borrows (with `by-size` read as M's cell of that stage's By size row)
 pub(crate) fn job(all: &Map<String, Value>, key: &str) -> JobSet {
+    const GROOM: (&str, &str) = ("fable", "high");
     let app = lane(&record(all.get("app").or_else(|| all.get(""))), "app");
     let sizes = by_size(all);
     let stage_name = JOBS.iter().find(|(k, ..)| *k == key).map_or("plan", |(.., s)| *s);
     let part = if stage_name == "plan" { &app.plan } else { &app.build };
-    let default_model = part.model.as_deref().unwrap_or(if stage_name == "plan" { "opus" } else { "sonnet" });
+    let stage_model = part.model.as_deref().unwrap_or(if stage_name == "plan" { "opus" } else { "sonnet" });
     let m_effort = sizes.row(stage_name).get("M").and_then(|e| e.as_deref().ok()).unwrap_or(if stage_name == "plan" { "high" } else { "medium" });
-    let default_effort = match part.effort.as_deref() {
+    let stage_effort = match part.effort.as_deref() {
         Ok(e) if e != "by-size" => e,
         _ => m_effort,
     };
+    let (default_model, default_effort) = if key == "groom" { GROOM } else { (stage_model, stage_effort) };
     let default_source = app.source.unwrap_or(Source::Api);
     let got = record(all.get(key));
     let src = if field(&got, "source").is_some() { source(&got, key).map_err(|why| why.to_string()) } else { Ok(default_source) };

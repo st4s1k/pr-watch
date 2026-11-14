@@ -5,12 +5,13 @@
 //                                          or a 3-day item); the queue folder's items are the list, its name the turn's key
 //   groom begin <queues|tools|all>         a groom session starts: that scope's part of state/groom.json afresh, the other scope's kept.
 //                                          queues: queue, bugs and refactor; tools: tools; all: every lane (the model sweep's)
-//   groom drop <list> <title start> <why>  that session drops an item it proved shipped or there twice: its file on `queue`, to later/
-//                                          when it has a Valuable line, else deleted (git keeps it); shipped, done or replaced leaves
-//                                          outright; a later or parked item is deleted
-//   groom move <list> <title start> <queued|later> <why>
-//                                          a later or parked item whose reason is gone back to the queue, or a queued one that disagrees
-//                                          with a decision to later
+//   groom drop <list> <title start> <why>  that session drops an item whose why says it shipped, merged or folded into another (leaves
+//                                          outright; a later or parked item is deleted); a real cut is refused (use groom cut)
+//   groom cut <list> <title start> <file>  a real cut: parks the item and opens topics/delete-<id>.md from the four lines in <file>
+//   groom settle <id> delete|keep|later [<why>]
+//                                          carries out the maintainer's pick on topics/delete-<id>.md and marks the topic settled
+//   groom move <list> <title start> <queued|later|parked|done|pinned|queue|bugs|refactor|tools> <why>
+//                                          moves an item between states or lanes, or pins it first in its lane, with <why> in queue.log
 //   groom words <list> <title start> <file>
 //                                          that item's words replaced by the file's, no bold title line (a deleted path fixed); its title,
 //                                          tag, needs and Confirmed lines stay
@@ -22,23 +23,25 @@
 //                                          (nothing wanted: none)
 //
 // state/groom.json: {"at": ISO, "dropped": [{list, title, why, to}], "changed": [{list, title, why, to}]}; to of a drop: "later", "deleted"
-// or "left"; of a change: "queued", "later" or "reworded". state/queue-turns.json: {"app": 0, "bugs": 0, ...}: each list's next slot of
-// the six (S S S M M L).
+// or "left"; of a change: "queued", "later", "parked", "done", "pinned", a lane word, "reworded" or "topic". state/queue-turns.json:
+// {"app": 0, "bugs": 0, ...}: each list's next slot of the six (S S S M M L).
 use super::files::{object, update_record, with_lock};
+use super::groomcut;
 use super::groomrun::{groom_on, real, sweep_on};
 use super::told::{failed, print, said, Told};
 use crate::error::Error;
 use crate::queue::checks::py_repr;
+use crate::queue::moves::is_replaced;
 use crate::queue::pair::pairs_in;
 use crate::queue::{iso_now, Queue};
-use crate::reader::items::lanes;
+use crate::reader::items::{is_sha, lanes};
 use crate::reader::{order, Kept};
 use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::Path;
 
-pub const ARGS: &str = "turn <folder> <queue|bugs> <title> | begin <queues|tools|all> | drop <queue|bugs|refactor|tools> <title start> <why> | move <queue|bugs|refactor|tools> <title start> <queued|later> <why> | words <queue|bugs|refactor|tools> <title start> <file> | summary <queues|tools|all> | sweep | <queues|tools> [<Queue|Bugs|Refactor|tools> <title>...]";
-pub const HELP: &str = "the queues kept in order by themselves (the maintainer, 2026-10-07: \"you can even groom the queue\"). turn: a runner started that item, its list's turn moves on. begin, <queues|tools>: a groom session starts, or runs (with the titles a runner just added to that list). sweep: the model sweep, when one is due. drop: it drops an item it proved shipped or there twice. move: a later or parked item back to the queue, or a queued one to later. words: an item's text rewritten from a file. summary: what the session did, in one line for state/queue.log.";
+pub const ARGS: &str = "turn <folder> <queue|bugs> <title> | begin <queues|tools|all> | drop <queue|bugs|refactor|tools> <title start> <why> | cut <queue|bugs|refactor|tools> <title start> <file> | settle <id> <delete|keep|later> [why] | move <queue|bugs|refactor|tools> <title start> <queued|later|parked|done|pinned|queue|bugs|refactor|tools> <why> | words <queue|bugs|refactor|tools> <title start> <file> | summary <queues|tools|all> | sweep | <queues|tools> [<Queue|Bugs|Refactor|tools> <title>...]";
+pub const HELP: &str = "the queues kept in order by themselves (the maintainer, 2026-10-07: \"you can even groom the queue\"). turn: a runner started that item, its list's turn moves on. begin, <queues|tools>: a groom session starts, or runs (with the titles a runner just added to that list). sweep: the model sweep, when one is due. drop: it drops a fold part, a split or a replaced item. cut: parks an item and opens topics/delete-<id>.md. settle: carries out the maintainer's pick on a delete topic. move: moves an item between states or lanes, or pins it. words: an item's text rewritten from a file. summary: what the session did, in one line for state/queue.log.";
 
 /// The lists a groom session names, by their state names
 const LISTS: [&str; 4] = ["queue", "bugs", "refactor", "tools"];
@@ -54,7 +57,7 @@ fn scope(name: &str) -> Option<&'static [&'static str]> {
 }
 
 /// A title without the full stops at its end
-fn chop(title: &str) -> &str {
+pub(super) fn chop(title: &str) -> &str {
     title.trim_end_matches('.')
 }
 
@@ -106,7 +109,7 @@ fn begin(q: &Queue, lists: &[&str]) -> Told {
 }
 
 /// One note at the end of the record's `kind` list: where the item of `list` went and why
-fn note(q: &Queue, kind: &str, list: &str, title: &str, why: &str, to: &str) {
+pub(super) fn note(q: &Queue, kind: &str, list: &str, title: &str, why: &str, to: &str) {
     let _ = update_record(&record_of(q), |r| {
         r.entry("at").or_insert(json!(""));
         for k in ["dropped", "changed"] {
@@ -119,16 +122,16 @@ fn note(q: &Queue, kind: &str, list: &str, title: &str, why: &str, to: &str) {
 }
 
 /// An item a verb found: its lane's folder, its file name, the state it stands in, its title
-struct Hit {
-    lane: &'static str,
-    name: String,
-    state: &'static str,
-    title: String,
+pub(super) struct Hit {
+    pub(super) lane: &'static str,
+    pub(super) name: String,
+    pub(super) state: &'static str,
+    pub(super) title: String,
 }
 
 /// The item of `list` whose title starts so. A whole title in any of queued, later and parked beats a start of one (as queuedir's own
 /// verbs do), then queued, later, parked
-fn seek(q: &Queue, list: &str, start: &str) -> Option<Hit> {
+pub(super) fn seek(q: &Queue, list: &str, start: &str) -> Option<Hit> {
     let lane = lanes().find(|(_, state)| *state == list)?.0;
     [true, false].into_iter().find_map(|exact_only| {
         ["queued", "later", "parked"].into_iter().find_map(|state| {
@@ -141,7 +144,7 @@ fn seek(q: &Queue, list: &str, start: &str) -> Option<Hit> {
 
 /// `change` run on the item `start` of `list` under the queue's lock, as the groom. A refused change is said, kept in queue.log for the
 /// board's Errors, and nothing is noted
-fn changing<T>(q: &Queue, verb: &str, list: &str, start: &str, change: impl FnOnce(&Hit) -> Result<T, Error>) -> Result<(Hit, T), Told> {
+pub(super) fn changing<T>(q: &Queue, verb: &str, list: &str, start: &str, change: impl FnOnce(&Hit) -> Result<T, Error>) -> Result<(Hit, T), Told> {
     if !q.ensure() {
         return Err(failed(1, format!("groom {verb}: the queue folder dev/queue is not there (see queue.log)")));
     }
@@ -156,9 +159,11 @@ fn changing<T>(q: &Queue, verb: &str, list: &str, start: &str, change: impl FnOn
     }
 }
 
-/// A queued item goes to later/ when it is valuable, else it is deleted (git keeps it); shipped, done or replaced leaves outright; a
-/// later or parked one is deleted
+/// Fold parts, splits and shipped items leave as today; a real cut is refused (use `groom cut`)
 fn dropped(q: &Queue, list: &str, start: &str, why: &str) -> Told {
+    if !is_replaced(why) {
+        return failed(1, "groom drop: a cut, use groom cut".into());
+    }
     let done = changing(q, "drop", list, start, |hit| {
         let to = if hit.state == "queued" { q.drop(hit.lane, &hit.name, why)? } else { q.remove(hit.lane, &hit.name, why).map(|()| "deleted")? };
         q.save(&format!("dropped: {}", hit.title));
@@ -170,19 +175,35 @@ fn dropped(q: &Queue, list: &str, start: &str, why: &str) -> Told {
     })
 }
 
-/// A later or parked item back in the queue, or a queued one to later/ with `why` as its Valuable line
+/// Moves an item to `queued`, `later`, `parked`, `done`, `pinned`, or another list's lane, with `why` in queue.log
 fn moved(q: &Queue, list: &str, start: &str, to: &str, why: &str) -> Told {
-    if to != "queued" && to != "later" {
-        return failed(1, format!("groom move: to queued or later, not {}", py_repr(to)));
+    let to_lane = lanes().find(|(_, state)| *state == to).map(|(l, _)| l);
+    if !matches!(to, "queued" | "later" | "parked" | "done" | "pinned") && to_lane.is_none() {
+        return failed(1, format!("groom move: to queued, later, parked, done, pinned or a list, not {}", py_repr(to)));
     }
     let done = changing(q, "move", list, start, |hit| {
-        if hit.state == to {
+        if matches!(to, "queued" | "later") && hit.state == to {
             return Err(Error::Refused(format!("{} is {to} already", hit.title)));
         }
         match (to, hit.state) {
             ("later", _) => q.later(hit.lane, &hit.name, why),
-            (_, "later") => q.queue_it(hit.lane, &hit.name),
-            _ => q.unpark(hit.lane, &hit.name, why),
+            ("queued", "later") => q.queue_it(hit.lane, &hit.name),
+            ("queued", _) => q.unpark(hit.lane, &hit.name, why),
+            ("parked", _) => q.park(hit.lane, &hit.name, why),
+            ("done", _) => {
+                let mark = why.split_whitespace().next().unwrap_or("");
+                if !is_sha(mark) {
+                    return Err(Error::Refused(format!("done needs a commit sha first, not {}", py_repr(why))));
+                }
+                q.done(hit.lane, &hit.name, mark)
+            }
+            ("pinned", _) => {
+                if q.is_building(hit.lane, &hit.title) {
+                    return Err(Error::Refused(format!("'{}' is building now", hit.title)));
+                }
+                q.pin(hit.lane, &hit.name, why)
+            }
+            _ => q.move_lane(hit.lane, &hit.name, to_lane.unwrap_or(to), hit.state, why),
         }?;
         q.save(&format!("groom: {}: {} → {to}", chop(&hit.title), hit.state));
         Ok(())
@@ -210,9 +231,10 @@ fn reworded(q: &Queue, list: &str, start: &str, file: &str) -> Told {
     })
 }
 
-/// What a scope's groom session did, in one line for queue.log: the cuts and moves that went to later/, those moved to the queue, those
-/// deleted (one that left outright counts as deleted), those folded into another (their why starts "folded into"), those cut
-/// outright (no `to`), those reworded. The moved-to-queued, folded, cut and reworded parts show only above 0
+/// What a scope's groom session did, in one line for queue.log: the cuts and moves that went to later/, those moved to the queue,
+/// parked, done, pinned or another lane, those deleted (one that left outright counts as deleted), those folded into another (their
+/// why starts "folded into"), those cut outright (no `to`), those reworded or sent to a delete topic. Only "to later" and "deleted"
+/// show at 0
 pub fn summary(record: &Map<String, Value>, lists: &[&str]) -> String {
     let word = |n: &Value, key: &str| n[key].as_str().unwrap_or("").to_string();
     let mine = |kind: &str| -> Vec<Value> {
@@ -232,10 +254,15 @@ pub fn summary(record: &Map<String, Value>, lists: &[&str]) -> String {
     let parts = [
         part(later, "to later", true),
         part(changed.iter().filter(to("queued")).collect(), "to queued", false),
+        part(changed.iter().filter(to("parked")).collect(), "parked", false),
+        part(changed.iter().filter(to("done")).collect(), "done", false),
+        part(changed.iter().filter(to("pinned")).collect(), "pinned", false),
+        part(changed.iter().filter(|n| n["to"].as_str().is_some_and(|t| LISTS.contains(&t))).collect(), "to another lane", false),
         part(deleted, "deleted", true),
         part(dropped.iter().filter(is_fold).collect(), "folded", false),
         part(dropped.iter().filter(|n| n.get("to").is_none()).collect(), "cut", false), // no `to`: the runner parks it as cut
         part(changed.iter().filter(to("reworded")).collect(), "reworded", false),
+        part(changed.iter().filter(to("topic")).collect(), "to a delete topic", false),
     ];
     parts.into_iter().flatten().collect::<Vec<_>>().join(" · ")
 }
@@ -248,6 +275,8 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
         ("turn", 4, _) if lanes().any(|(_, state)| state == word(2)) => turn(q, word(1), word(2), word(3)),
         ("begin", 2, Some(lists)) => begin(q, lists),
         ("drop", 4, _) if list => dropped(q, word(1), word(2), word(3)),
+        ("cut", 4, _) if list => groomcut::cut(q, word(1), word(2), word(3)),
+        ("settle", 3 | 4, _) if matches!(word(2), "delete" | "keep" | "later") => groomcut::settle(q, word(1), word(2), word(3)),
         ("move", 5, _) if list => moved(q, word(1), word(2), word(3), word(4)),
         ("words", 4, _) if list => reworded(q, word(1), word(2), word(3)),
         ("summary", 2, Some(lists)) => said(format!("{}\n", summary(&object(&record_of(q)), lists))),

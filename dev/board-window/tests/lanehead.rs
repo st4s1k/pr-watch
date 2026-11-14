@@ -1,7 +1,9 @@
 // The lane pill names the step the lane is on (the maintainer, 2026-10-31): "Building · since 05:51", "Checking · cargo",
 // "Pushing", "Releasing v1.270.0", and on the Tools lane "Merging" and "Going live", both held. Typed flights; no window opens.
 mod common;
+use common::{click, running, saved, settle, wait_for, WIDE};
 use prw_dev::lanehead::step;
+use prw_dev::Recorder;
 use prw_dev::reader::flight::Flight;
 use prw_dev::reader::shipping::StageState::{self, Done, Held, Running, Waits};
 use prw_dev::reader::stages::{Stage, StageName::{self, Build, Check, Live, Merge, Push, Release}};
@@ -249,4 +251,37 @@ mod drawn_tag {
         assert!(h.query_by_label_contains(&format!("Idle · {FULL}")).is_some(), "no hover with the full words");
         picture(&mut h, "lane-tag-narrow-hover", Some(Rect::from_min_max(pos2(0.0, tag.min.y - 20.0), pos2(520.0, tag.max.y + 120.0))));
     }
+}
+
+/// The board with the Bugs lane at `n` builders and its runner `on`
+fn builders_board(n: u32, on: bool, rec: &Recorder) -> egui_kittest::Harness<'static, prw_dev::Board> {
+    let mut r = saved();
+    r["settings"]["lanes"]["bugs"]["builders"] = n.into();
+    r["runners"]["bugs"]["Ok"]["running"] = on.into();
+    let mut h = running(r, rec, WIDE);
+    settle(&mut h);
+    h
+}
+
+#[test]
+fn add_builder_writes_the_count_and_starts_it() {
+    let rec = Recorder::new();
+    let mut h = builders_board(2, true, &rec);
+    click(&mut h, "Add builder", 1);
+    wait_for(&mut h, &rec, 2);
+    assert_eq!(rec.calls(), ["set-setting bugs builders 3", "start-bugs"]);
+    let rec = Recorder::new();
+    let mut h = builders_board(2, true, &rec);
+    click(&mut h, "Remove builder", 1);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["set-setting bugs builders 1"]);
+}
+
+#[test]
+fn one_builder_greys_remove_and_tools_has_no_buttons() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let h = builders_board(1, false, &Recorder::new());
+    let each = |label: &str| h.query_all_by_label(label).count();
+    assert!(h.query_all_by_label("Remove builder").all(|n| n.accesskit_node().is_disabled()), "Remove builder is on at one builder");
+    assert_eq!((each("Add builder"), each("Remove builder")), (4, 4), "one pair for each build lane, none for Tools");
 }

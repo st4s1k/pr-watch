@@ -114,3 +114,22 @@ pub fn unpark_command(l: &Lane, row: &Row) -> Cmd {
 pub fn mark_seen(l: &Lane) -> Cmd {
     cmd(&["lane-mark", l.key, "doneSeen", &now_iso()])
 }
+
+/// The lane's title buttons "+ Add builder" and "−" (the maintainer, 2026-11-08: "any lane, any count"): they write the lane's
+/// count (set-setting <runner> builders <n>); + also starts the new builder when the lane runs, − lets the last one end after its item.
+/// The Tools lane has one builder: no buttons. Drawn right to left, so the row reads "+ Add builder  −"
+pub fn builder_buttons(ui: &mut Ui, b: &mut Board, l: &Lane) {
+    if l.key == "tools" {
+        return;
+    }
+    let own = if l.key == "queue" { "" } else { l.key };
+    let n = crate::read::settings(&b.read).lanes.get(own).map_or(1, |s| s.builders);
+    let runner = crate::settings::owner(own);
+    let set = |count: u32| cmd(&["set-setting", runner, "builders", &count.to_string()]);
+    controls::quiet_tip(ui, b, Icon::Minus, "Remove builder", l.name, "The last builder stops after its item.", (n < 2).then_some("One builder is the least."), set(n.saturating_sub(1).max(1)));
+    let mut steps = set(n + 1);
+    if l.runner.as_ref().is_ok_and(|r| r.running) {
+        steps.extend(cmd(&[&format!("start-{}", l.key)]));
+    }
+    action(ui, b, Icon::Plus, "Add builder", l.name, Kind::Plain, steps);
+}

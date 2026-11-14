@@ -30,6 +30,7 @@ const BUTTONS: &[(&str, &str, &str)] = &[
     ("Pause job", "", ""),
     ("Resume job", "", ""),
     ("Start job", "", ""),
+    ("Add builder", "", "Writes one more builder for this lane. It starts when the lane runs, then builds the next free item."),
     ("Park", "", ""),
     ("Unpark", "", ""),
     ("Close log", "", ""),

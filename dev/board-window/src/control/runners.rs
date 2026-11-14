@@ -93,9 +93,11 @@ pub(crate) fn start_runner(w: &World, name: &str, first: &str) -> bool {
         return false;
     }
     w.remove(&format!("{MARK}{name}")); // started by hand: its old restart mark would end it again
-    let id = key_of(name);
-    set_text(&w.dir(), Kind::Stopped, id, "");
-    set_wait(&w.dir(), id, "");
+    if of_tmux(name).map_or(true, |(_, n)| n < 2) { // an extra builder added to a lane that runs keeps the lane's "Stop after"
+        let id = key_of(name);
+        set_text(&w.dir(), Kind::Stopped, id, "");
+        set_wait(&w.dir(), id, "");
+    }
     w.tmux.start(name, &runner_command(&w.tools.display().to_string(), name, first));
     true
 }

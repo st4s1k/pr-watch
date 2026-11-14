@@ -275,8 +275,8 @@ fn later_world(rows: &[(&str, &str, &str)]) -> Value {
 
 #[test]
 fn an_opened_later_row_uses_the_tables_width() {
-    // the maintainer, 2026-11-03, variant A: an opened row keeps its first line; its text goes under it, from the Title
-    // column's left edge to the table's right edge
+    // the maintainer, 2026-11-03, variant A: an opened row's text goes under it, from the Title column's left edge to the
+    // table's right edge; its title shows once, whole in its Title cell (2026-11-14, "Yes, one item")
     let (title, valuable) = (
         "The open row keeps its place when the board reads again",
         "Every read closes the row you are reading, and a table that keeps its open row by id helps every list on the board; small once the id is kept",
@@ -289,25 +289,21 @@ fn an_opened_later_row_uses_the_tables_width() {
     settle(&mut h);
     let grew = card(&h, "FEATURES LATER").frame.height() - before;
     assert!((240.0..=320.0).contains(&grew), "the card grew by {grew}");
-    let mut found = rects_of(&h, valuable);
-    found.sort_by(|a, b| a.min.y.total_cmp(&b.min.y));
-    assert_eq!(found.len(), 2, "the valuable line shows cut and whole: {found:?}");
-    let mut titles = rects_of(&h, title);
-    titles.sort_by(|a, b| a.min.y.total_cmp(&b.min.y));
-    assert_eq!(titles.len(), 2, "the title shows cut and whole: {titles:?}");
-    let (cut, whole) = (titles[0], titles[1]);
-    assert!(found[0].width() < found[1].width(), "the first line's is cut: {found:?}");
-    assert!((found[1].min.x - cut.min.x).abs() <= 1.0, "the text starts at the Title column: {found:?} {cut:?}");
-    assert!((whole.min.x - cut.min.x).abs() <= 1.0 && whole.min.y > cut.max.y, "the whole title is under the first line");
+    let found = rects_of(&h, valuable);
+    assert_eq!(found.len(), 1, "the valuable line shows once, whole: {found:?}");
+    let titles = rects_of(&h, title);
+    assert_eq!(titles.len(), 1, "the title shows once: {titles:?}");
+    assert!((found[0].min.x - titles[0].min.x).abs() <= 1.0, "the text starts at the Title column: {found:?} {titles:?}");
+    assert!(found[0].min.y > titles[0].max.y, "the valuable line is under the title");
 }
 
 #[test]
 fn hovering_a_later_row_does_not_move_its_line() {
     let mut h = drawn_from(Board::new(later_world(&[("First later", "kept one", ""), ("Second later", "kept two", "")])), 1100.0);
     fold(&mut h, "Later");
-    let before = rect_of(&h, "kept two");
+    let before = rect_of(&h, "Second later");
     hover(&mut h, "Second later");
-    let after = rect_of(&h, "kept two");
+    let after = rect_of(&h, "Second later");
     assert!((before.min - after.min).length() < 0.5 && (before.width() - after.width()).abs() < 0.5, "{before:?} {after:?}");
     assert!(h.query_all(By::new().label("Queue it")).count() > 0, "Queue it shows");
 }

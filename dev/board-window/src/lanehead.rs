@@ -23,12 +23,12 @@ pub fn icon(lane: &str) -> Icon {
     }
 }
 
-/// The done count: green while some are new, a red "?" when the lane's Done could not be read
-fn done_fact(l: &Lane) -> Fact {
-    match &l.done {
-        Ok(rows) if rows.is_empty() => fact(0, "done", Tone::Plain),
-        Ok(rows) => Fact { lit: true, ..fact(rows.len(), "done", Tone::Good) }, // new Done: the word is green too (the maintainer, 2026-11-08)
-        Err(_) => fact("?", "done", Tone::Bad),
+/// The done count: green while some are new, a red "?" when the lane's Done could not be read (`None`)
+fn done_fact(count: Option<usize>) -> Fact {
+    match count {
+        Some(0) => fact(0, "done", Tone::Plain),
+        Some(n) => Fact { lit: true, ..fact(n, "done", Tone::Good) }, // new Done: the word is green too (the maintainer, 2026-11-08)
+        None => fact("?", "done", Tone::Bad),
     }
 }
 
@@ -40,11 +40,32 @@ fn grooming(r: &serde_json::Value, lane: &str) -> bool {
 }
 
 /// The parked count: amber, the word too, while any is parked (the maintainer, 2026-11-08: like done, but amber)
-fn parked_fact(l: &Lane) -> Fact {
-    match l.parked.rows.len() {
+fn parked_fact(count: usize) -> Fact {
+    match count {
         0 => fact(0, "parked", Tone::Plain),
         n => Fact { lit: true, ..fact(n, "parked", Tone::Warn) },
     }
+}
+
+/// The counts of a header, in the order they read: waiting, done (`None`: it could not be read), parked, later. Later is always
+/// plain (the maintainer, 2026-11-14)
+fn counts((waiting, done, parked, later): Counts) -> Vec<Fact> {
+    vec![fact(waiting, "waiting", Tone::Plain), done_fact(done), parked_fact(parked), fact(later, "later", Tone::Plain)]
+}
+
+/// Waiting, done (`None`: not read), parked, later
+type Counts = (usize, Option<usize>, usize, usize);
+
+/// A lane's counts: what waits (not what builds now), its Done, its Parked and its Later
+fn lane_counts(l: &Lane) -> Counts {
+    (l.queue.rows.iter().filter(|x| !x.building).count(), l.done.as_ref().ok().map(Vec::len), l.parked.rows.len(), l.later.rows.len())
+}
+
+/// The Lanes title's counts: the lanes' added up, in the same look; one Done that could not be read makes the sum a "?"
+pub fn totals(lanes: &[Lane]) -> Vec<Fact> {
+    let each: Vec<_> = lanes.iter().map(lane_counts).collect();
+    let done = each.iter().map(|c| c.1).sum::<Option<usize>>();
+    counts((each.iter().map(|c| c.0).sum(), done, each.iter().map(|c| c.2).sum(), each.iter().map(|c| c.3).sum()))
 }
 
 /// `r`: the read, for a pause of yours, which goes before any step (the maintainer, 2026-10-31: "paused shows building")
@@ -63,11 +84,7 @@ pub fn lane_head(l: &Lane, r: &serde_json::Value) -> Head<'static> {
     Head::new(l.title, l.name)
         .pill(words, tone, busy)
         .pill_tip(tip.unwrap_or_default())
-        .facts(vec![
-            fact(l.queue.rows.iter().filter(|x| !x.building).count(), "waiting", Tone::Plain),
-            done_fact(l),
-            parked_fact(l),
-        ])
+        .facts(counts(lane_counts(l)))
         .icon(Some(icon(l.key)))
         .tree(true)
         .nested()

@@ -1,4 +1,4 @@
-// A lane's Later table: the items kept in dev/queue/later/, folded at first, each with the Valuable line that kept it, and
+// A lane's Later table: the items kept in dev/queue/later/, folded at first, each with its Valuable line when opened, and
 // Queue it on a hovered row.
 use crate::cards::{part, Head};
 use crate::icons::Icon;
@@ -10,11 +10,10 @@ use crate::theme::Tone;
 use crate::Board;
 use eframe::egui::Ui;
 
-const LATER: [Col; 4] = [
+const LATER: [Col; 3] = [
     col("Queued", Cell::Time),
     col("Name", Cell::Name),
     col("Title", Cell::Title),
-    col("Kept because", Cell::Quiet),
 ];
 
 /// The lane's later items (dev/queue/later/): folded at first, each with the Valuable line that kept it, and Queue it
@@ -34,7 +33,7 @@ pub fn later(ui: &mut Ui, b: &mut Board, l: &Lane) {
     let rows = items
         .iter()
         .map(|x| Row {
-            cells: vec![x.day.clone(), x.id.clone(), x.title.clone(), x.valuable.clone()],
+            cells: vec![x.day.clone(), x.id.clone(), x.title.clone()],
             title: x.title.clone(),
             name: x.id.clone(),
             more: [vec![x.valuable.clone()], text_line(&x.md)].concat(),

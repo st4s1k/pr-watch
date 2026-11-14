@@ -215,13 +215,9 @@ fn a_table_stays_inside_its_card() {
     assert!(texts_and_dots(&h).0.iter().any(|t| t.words == "for 16\u{a0}min" && flight.contains_rect(t.rect)), "the Building line says how long, inside its card");
     within(&h, "REFACTOR IN FLIGHT");
     let later = card(&h, "REFACTOR LATER").frame;
-    let reasons: Vec<_> = texts_and_dots(&h).0.into_iter().filter(|t| t.words.starts_with("new work") && later.contains_rect(t.rect)).collect();
-    assert_eq!(reasons.len(), 6);
-    assert!(reasons.iter().all(|t| t.rect.height() < 22.0), "a reason is one line");
-    for (n, t) in reasons.iter().enumerate() {
-        let title = texts_and_dots(&h).0.into_iter().find(|x| x.words.starts_with(&format!("A later item number {}", n + 1))).expect("a title");
-        assert!((t.rect.center().y - title.rect.center().y).abs() < 2.0, "a reason sits on its row's line");
-    }
+    let titles: Vec<_> = texts_and_dots(&h).0.into_iter().filter(|t| t.words.starts_with("A later item number") && later.contains_rect(t.rect)).collect();
+    assert_eq!(titles.len(), 6);
+    assert!(titles.iter().all(|t| t.rect.height() < 22.0), "a title is one line");
     let frame = card(&h, KEY).frame;
     let kind = texts_and_dots(&h).0.into_iter().any(|t| t.words.starts_with("a-surpris") && frame.contains_rect(t.rect));
     assert!(kind, "a kind of any word shows");

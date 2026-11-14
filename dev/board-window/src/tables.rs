@@ -3,11 +3,11 @@
 // click on a column's name sorts by it (again: the other way, a third time: off); the row under the pointer takes egui's hover fill and
 // shows its actions in a slot at the end of the last column (Unpark, Clear), so its line never moves on hover. A queue
 // row has no buttons: its Park, VIP and Pause here are its right-click menu (rowmenu.rs). A click on a row opens it in
-// place, keeping its first line; its text goes under the row, across the table from the Title column, one row open on
+// place, its title whole and wrapped in its Title cell; its text goes under the row, across the table from the Title column, one row open on
 // the whole board; a second click folds it (the maintainer, 2026-10-29, quiz "Expand in place": no window over the
 // board). A VIP row has a violet bar at its left edge and a faint violet tint (rowmenu.rs). In flight shows it by a VIP pill and a violet bar (flight.rs). The row where builds pause is amber with a pause mark, and it and the rows
 // under it fade, as the terminal board fades what waits. Under a long list: its footer (pages.rs); the wheel over it moves its rows (wheel.rs).
-use crate::cells::{first_line, open_text, show_cell, ROW_HIGH, TWO_HIGH};
+use crate::cells::{first_line, open_text, open_title, show_cell, ROW_HIGH, TWO_HIGH};
 use crate::tablesort::{sort_by, sorted};
 use crate::reader::parts::PartMark;
 use crate::reader::vipneeds::Lifter;
@@ -296,7 +296,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                     closed
                 };
                 crate::rowmenu::new_row(&ctx); // its own hover texts are counted from here
-                let (mut took, mut title_at, mut cut) = (None, None, false); // the Title cell's words and left edge
+                let (mut took, mut title_at, mut title_high) = (None, None, closed); // the Title cell's left edge and the height of its whole title
                 let gap = ctx.global_style().spacing.item_spacing.y;
                 body.row(high, |mut row| {
                     // lit while the pointer is anywhere on the row: egui_extras lights it only while the row
@@ -310,31 +310,40 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                             tint(ui, r, c == 0);
                             let (left, top) = (ui.max_rect().left(), ui.max_rect().top());
                             if kind == Cell::Title {
-                                title_at = Some((left, cell.as_str()));
-                            }
-                            let mut draw = |ui: &mut Ui| {
-                                if room == 0.0 {
-                                    cut |= show_cell(ui, kind, cell, r, faded);
-                                    return;
-                                }
-                                let line = Layout::left_to_right(Align::Center);
-                                let words = vec2((ui.available_width() - room).max(0.0), closed);
-                                cut |= ui
-                                    .allocate_ui_with_layout(words, line, |ui| show_cell(ui, kind, cell, r, faded))
-                                    .inner;
-                                if acts {
-                                    ui.with_layout(line, |ui| actions(ui, b, t.actions, t.act, r));
-                                }
-                            };
-                            if !open {
-                                return draw(ui);
+                                title_at = Some(left);
                             }
                             let right = ui.max_rect().right();
-                            first_line(ui, closed, draw);
-                            if c == last {
-                                let (from, words) = title_at.unwrap_or((left, ""));
-                                let area = Rect::from_min_max(pos2(from, top + closed), pos2(right, top + 10_000.0));
-                                took = Some(closed + open_text(ui, area, words, r, cut, faded, &mut b.marks));
+                            if open && kind == Cell::Title {
+                                // the whole title wrapped in its cell; the actions stay at the top, right of it
+                                let words = (ui.available_width() - room).max(0.0);
+                                ui.with_layout(Layout::left_to_right(Align::Min), |ui| {
+                                    let wrapped = Layout::top_down(Align::Min);
+                                    let own = ui.allocate_ui_with_layout(vec2(words, 0.0), wrapped, |ui| open_title(ui, cell, r, faded));
+                                    title_high = title_high.max(own.inner);
+                                    if acts {
+                                        actions(ui, b, t.actions, t.act, r);
+                                    }
+                                });
+                            } else {
+                                let mut draw = |ui: &mut Ui| {
+                                    if room == 0.0 {
+                                        return show_cell(ui, kind, cell, r, faded);
+                                    }
+                                    let line = Layout::left_to_right(Align::Center);
+                                    let words = vec2((ui.available_width() - room).max(0.0), closed);
+                                    ui.allocate_ui_with_layout(words, line, |ui| show_cell(ui, kind, cell, r, faded));
+                                    if acts {
+                                        ui.with_layout(line, |ui| actions(ui, b, t.actions, t.act, r));
+                                    }
+                                };
+                                if !open {
+                                    return draw(ui);
+                                }
+                                first_line(ui, closed, draw);
+                            }
+                            if open && c == last {
+                                let area = Rect::from_min_max(pos2(title_at.unwrap_or(left), top + title_high), pos2(right, top + 10_000.0));
+                                took = Some(title_high + open_text(ui, area, r, faded, &mut b.marks));
                             }
                         });
                     }

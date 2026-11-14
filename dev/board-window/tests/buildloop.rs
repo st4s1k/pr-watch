@@ -597,6 +597,15 @@ fn a_build_that_cannot_check_here_parks_and_one_already_in_the_base_goes_on() {
     assert_eq!(alone.titles.iter().filter(|title| *title == "First.").count(), 1);
 }
 
+#[test]
+fn a_refactor_build_that_ends_on_a_crate_cycle_parks_with_no_second_session() {
+    let end = "FAILED Move it. · crate cycle prw-pr -> prw · who must answer: the maintainer";
+    let mut w = kit("refactor", &["Move it.", ""], vec![ended(end, "sonnet")]);
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert!(w.asks.iter().all(|(_, ask)| !ask.retry));
+    assert!(w.has("park -: who must answer: the maintainer; crate cycle prw-pr -> prw"));
+}
+
 // :650
 #[test]
 fn a_tests_item_that_passes_on_main_is_dropped_with_no_session() {

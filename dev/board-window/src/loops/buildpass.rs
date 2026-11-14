@@ -9,7 +9,7 @@ use super::build::BuildWorld;
 use super::builditem::{OneItem, Rechecker};
 use super::buildrun::{Run, LONGEST_NET_WAIT};
 use super::pass::{gate_wait, idle_wait, nap, nap_stop, pause_here, stopped, vip_past_gate, LockGate, LoopEnd, IDLE_WAIT};
-use super::plan::{already_built, cannot_check, plan_and_build};
+use super::plan::{already_built, cannot_check, crate_cycle, plan_and_build};
 use super::prompts::idle_words;
 use super::tools::Pick;
 use crate::session::End;
@@ -165,7 +165,7 @@ impl Run<'_> {
         let end = plan_and_build(&mut OneItem { w: self.w, pick: &pick, base: &from, batch: &batch }).expect("its build folder is always made clean");
         self.w.sweep("used");
         let cut = end.stopped || end.limited || end.offline || end.login || end.credit;
-        let over = end.result.starts_with("WAITING") || !cannot_check(&end.result).is_empty() || !cut;
+        let over = end.result.starts_with("WAITING") || !cannot_check(&end.result).is_empty() || !crate_cycle(&end.result).is_empty() || !cut;
         if vip.is_some() && !end.result.starts_with("READY") && over {
             self.w.vip_done(&pick.name); // a build cut off is the same build again: its mark stays; a READY one's goes with its ship
         }
@@ -175,6 +175,7 @@ impl Run<'_> {
     /// What the build's end means for its item: shipped beside, parked, built again, or the runner stops
     fn ended(&mut self, end: &End, item: &str, from: String, batch: &[BatchItem], vip: bool) -> Next {
         let (sha, cannot) = (end.result.split_whitespace().nth(1).unwrap_or(""), cannot_check(&end.result));
+        let cycle = crate_cycle(&end.result);
         let could_not = format!("stopping: could not park {item}");
         let lane = self.w.lane();
         if end.result.starts_with("READY") {
@@ -195,6 +196,10 @@ impl Run<'_> {
         } else if !cannot.is_empty() {
             if !self.finish(false) || !self.park_it("-", &cannot, item, &could_not) {
                 return STOPPING; // no commit, no retry: parked with its words, the lane goes on
+            }
+        } else if !cycle.is_empty() {
+            if !self.finish(false) || !self.park_it("-", &cycle, item, &could_not) {
+                return STOPPING; // a crate cycle is the maintainer's to answer: parked with its words, no second session
             }
         } else if already_built(&end.result) && self.shipping {
             self.w.say(&format!("  \"{item}\" is already in the base: not a failure")); // it is being shipped: the next pass picks again

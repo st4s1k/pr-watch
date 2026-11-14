@@ -58,11 +58,11 @@ pub fn day(ui: &mut Ui, b: &mut Board, u: &Usage) {
         let high = num(d, "high");
         if list(&d["builds"]["line"])
             .iter()
-            .any(|piece| !crate::dayscale::runs(&points(piece), high).is_empty())
+            .any(|piece| !crate::dayscale::runs(&points(piece), num(d, "floor"), high).is_empty())
         {
             marks.push(Swatch::dashed("Builds' line", BUILDS));
         }
-        if !crate::dayscale::runs(&crate::dayscale::steps(d), high).is_empty() {
+        if !crate::dayscale::runs(&crate::dayscale::steps(d), num(d, "floor"), high).is_empty() {
             marks.push(Swatch::dashed("Builds stop", RED));
         }
         legend(ui, &marks);
@@ -82,7 +82,7 @@ pub fn day(ui: &mut Ui, b: &mut Board, u: &Usage) {
 
 /// Whether the day draws the week from now (dotted): today's, when its path is in the day's height
 pub fn has_week_from_now(d: &Value) -> bool {
-    d["today"].as_bool() == Some(true) && !crate::dayscale::runs(&points(&d["zig"]), num(d, "high")).is_empty()
+    d["today"].as_bool() == Some(true) && !crate::dayscale::runs(&points(&d["zig"]), num(d, "floor"), num(d, "high")).is_empty()
 }
 
 /// Why the calendar line starts late: it begins under the day's start, until the hour it reaches it (or all day)
@@ -208,6 +208,11 @@ fn table(ui: &mut Ui, d: &Value) {
             );
             ui.label(RichText::new(format!("{:.1} %", num(most, "all"))).color(TEXT2));
             ui.end_row();
+            if let Some(back) = d["who"]["gave_back"].as_f64() {
+                ui.label(RichText::new("Resets gave back").color(TEXT3));
+                ui.label(RichText::new(format!("≈ {back:.0} %")).color(TEXT2));
+                ui.end_row();
+            }
         });
     let (from, to) = (num(d, "from"), num(d, "to"));
     let allowed = point(&d["allowed"][1]).map(|p| p[1]).unwrap_or(0.0);

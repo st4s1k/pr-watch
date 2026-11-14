@@ -4,6 +4,7 @@
 use super::pair::{delete_pair, files_of, move_item, pairs_in, read_item, rel_of, write_item};
 use super::text::{no_dots, slug_of, title_of_text};
 use super::{by, now, vip, Queue};
+use crate::control::builder;
 use crate::Error;
 use crate::reader::items::{is_version, lanes, Done, Item, Why};
 use crate::reader::building::open_start;
@@ -79,8 +80,8 @@ impl Queue {
     pub fn is_building(&self, lane: &str, title: &str) -> bool {
         let Ok(log) = fs::read_to_string(self.tools.join("state/queue.log")) else { return false };
         let log: Vec<String> = log.split('\n').map(str::to_string).collect();
-        let keys: &[&str] = match lane { "tests" => &["testfix"], "refactor" => &["refactor", "refactor2"], "bugs" => &["bugs"], "tools" => &["tools"], _ => &["queue"] };
-        split(&log).iter().filter(|(key, _)| keys.contains(key)).any(|(_, lines)| open_start(lines).is_some_and(|at| no_dots(&start_item(&lines[at])) == no_dots(title)))
+        let state = match lane { "tests" => "testfix", "refactor" => "refactor", "bugs" => "bugs", "tools" => "tools", _ => "queue" };
+        split(&log).iter().filter(|(key, _)| *key == state || builder::of_key(key).is_some_and(|(l, _)| l.1 == state)).any(|(_, lines)| open_start(lines).is_some_and(|at| no_dots(&start_item(&lines[at])) == no_dots(title)))
     }
 
     /// The path under the queue folder of the pair `name` in `state`, when its JSON is there; else why not: an old .item file waits

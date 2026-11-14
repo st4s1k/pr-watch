@@ -938,3 +938,19 @@ fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
     assert!(!common::holds_of(&h.state().read).here.contains_key("queue"), "the row is back");
     assert!(h.state().failed.iter().any(|f| f.words.starts_with("Pause here") && f.words.ends_with("failed: it broke")), "{:?}", h.state().failed);
 }
+
+#[test]
+fn each_running_builder_has_its_own_in_flight_card_and_an_off_one_none() {
+    let mut r = saved();
+    for (key, running) in [("bugs2", true), ("bugs3", false)] {
+        r["runners"][key] = r["runners"]["bugs"].clone();
+        r["runners"][key]["Ok"]["running"] = running.into();
+        r["flights"][key] = serde_json::json!({"Ok": "Nothing"});
+    }
+    let mut h = common::running(r, &Recorder::new(), WIDE);
+    tall(&mut h);
+    let keys: Vec<String> = drawn(&h.ctx).into_iter().map(|d| d.key).collect();
+    assert!(keys.contains(&"BUGS 2 IN FLIGHT".to_string()), "no card for the running builder 2: {keys:?}");
+    assert!(!keys.contains(&"BUGS 3 IN FLIGHT".to_string()), "a card for builder 3 that is off");
+    assert!(h.query_by_label("In flight, builder 2").is_some(), "no head naming builder 2");
+}

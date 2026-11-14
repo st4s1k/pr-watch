@@ -3,6 +3,7 @@
 // says why. The stuck lane's head (the item at the root of its chain) is what `tend` pins first.
 use super::checks::Flag;
 use super::world::{Entry, Place, World};
+use crate::control::builder;
 use crate::reader::hang::hours_minutes;
 use crate::reader::items::{self, dots_off};
 use crate::reader::{lanes, parts};
@@ -17,10 +18,10 @@ pub fn last_done(log: &[String], folder: &str) -> Option<i64> {
     log.iter().filter(|l| re.is_match(lanes::text(l))).filter_map(|l| lanes::stamp_at(l)).map(|t| t.as_second()).max()
 }
 
-/// What the runner of `state` started last: the title and the time (the Refactor lane has a second runner)
+/// What the runner of `state` started last: the title and the time (a lane may have builders 2..n)
 pub fn started(log: &[String], state: &str) -> Option<(String, i64)> {
     let runners = lanes::split(log);
-    let mine = runners.iter().filter(|(k, _)| *k == state || (state == "refactor" && *k == "refactor2"));
+    let mine = runners.iter().filter(|(k, _)| *k == state || builder::of_key(k).is_some_and(|(lane, _)| lane.1 == state));
     let last = |lines: &Vec<String>| lines.iter().rev().find(|l| lanes::text(l).starts_with("start: ")).and_then(|l| Some((lanes::start_item(lanes::text(l)), lanes::stamp_at(l)?.as_second())));
     mine.filter_map(|(_, lines)| last(lines)).max_by_key(|(_, at)| *at)
 }

@@ -5,6 +5,7 @@
 // "about 0 min". The Tools lane's rows are read the same way (part 8): the item in flight first and marked while it is built
 // or checked, with what its build session spent so far, out of the queue once it waits to merge or go live (tools.rs reads
 // its record).
+use crate::control::builder;
 use crate::Error;
 use super::buildcosts::{price, Built};
 use super::holds::{PAUSE_ROWS, RUNNERS};
@@ -230,7 +231,7 @@ fn building_row(kept: &mut Kept, queue: &Path, tools: &Path, id: &str, title: &s
 /// One lane's Queue (`ids`: its folder and its state name): the item being built first, then its folder's items in the
 /// runner's order, the VIP-marked ones right after the first; `out`: an item that is no queue item any more (it waits to merge
 /// or go live)
-fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str, &str), (building, out): (Option<&str>, Option<&str>), vip: &[Lift], now: Timestamp) -> Listed<QueueRow> {
+fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str, &str), (building, out): (Option<&str>, &[&str]), vip: &[Lift], now: Timestamp) -> Listed<QueueRow> {
     let (queue, state) = (tools.join("queue"), tools.join("state"));
     let mut listed = items::folder(kept, &queue, ids.0);
     let found: Vec<(Item, String)> = std::mem::take(&mut listed.rows).into_iter().map(|(i, md, _)| (i, md)).collect();
@@ -247,7 +248,7 @@ fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str,
     let plain: Vec<Item> = found.iter().map(|(i, _)| i.clone()).collect();
     for i in order::order(&plain, order::turn(kept, &state, ids.0, ids.1), now) {
         let (item, md) = &found[i];
-        if [building, out].into_iter().flatten().any(|t| same_title(&item.title, t)) {
+        if building.iter().chain(out).any(|t| same_title(&item.title, t)) {
             continue;
         }
         let mut r = row(item, md, tools, rows.len() + 1);
@@ -282,11 +283,11 @@ pub fn read(kept: &mut Kept, tools: &Path, runners: &[(&'static str, Result<Runn
         let usual = prices.usual.iter().find(|(key, _)| key == name).and_then(|(_, m)| *m);
         let listed = if *name == "tools" {
             let (building, out) = match record {
-                Ok(Some(r)) if matches!(r.stage, StageName::Build | StageName::Check) => (Some(r.item.as_str()), None),
-                Ok(Some(r)) => (None, Some(r.item.as_str())),
-                _ => (None, None),
+                Ok(Some(r)) if matches!(r.stage, StageName::Build | StageName::Check) => (Some(r.item.as_str()), vec![]),
+                Ok(Some(r)) => (None, vec![r.item.as_str()]),
+                _ => (None, vec![]),
             };
-            let mut listed = lane(kept, tools, &mut known_of, (id, name), (building, out), &vip, now);
+            let mut listed = lane(kept, tools, &mut known_of, (id, name), (building, &out), &vip, now);
             price(&mut listed.rows, prices.built, usual, prices.unit, None);
             // what its item spent: its build session's cost so far; in its check, with no session, all of its cost
             let in_check = prices.tools_ran.is_none() && matches!(record, Ok(Some(r)) if r.stage == StageName::Check);
@@ -298,9 +299,9 @@ pub fn read(kept: &mut Kept, tools: &Path, runners: &[(&'static str, Result<Runn
         } else {
             let runner = runners.iter().find(|(key, _)| key == name).and_then(|(_, r)| r.as_ref().ok());
             let building = runner.and_then(|r| r.building.as_ref());
-            // builder 2's item leaves the Refactor list: its own part shows it
-            let second = if *name == "refactor" { runners.iter().find(|(key, _)| *key == "refactor2").and_then(|(_, r)| r.as_ref().ok()).and_then(|r| r.building.as_ref()) } else { None };
-            let mut listed = lane(kept, tools, &mut known_of, (id, name), (building.map(|b| b.item.as_str()), second.map(|b| b.item.as_str())), &vip, now);
+            // the items of builders 2..n leave the lane's list: each one's own part shows it
+            let others: Vec<&str> = runners.iter().filter(|(key, _)| builder::of_key(key).is_some_and(|(l, _)| l.1 == *name)).filter_map(|(_, r)| Some(r.as_ref().ok()?.building.as_ref()?.item.as_str())).collect();
+            let mut listed = lane(kept, tools, &mut known_of, (id, name), (building.map(|b| b.item.as_str()), &others), &vip, now);
             price(&mut listed.rows, prices.built, usual, prices.unit, building);
             listed
         };

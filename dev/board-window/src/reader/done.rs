@@ -6,6 +6,7 @@
 // file keeps the time. A read that fails is an Err with its reason, drawn in red (donegit.rs holds the git calls).
 use crate::Error;
 use super::donegit::{git, in_lane, live_on_main, queue_commits, sonar_words, Commit, Live};
+use crate::control::builder;
 use super::holds::{iso, PAUSE_ROWS, RUNNERS};
 use super::Kept;
 use crate::room::plain;
@@ -44,12 +45,14 @@ const TOOLS: &str = "tools";
 
 /// A lane's name in the words of a red line
 pub(crate) fn name(key: &str) -> &'static str {
+    if let Some((lane, n)) = builder::of_key(key) {
+        return builder::kept(format!("{} {n}", name(lane.1))); // "Refactor 2"
+    }
     match key {
         "queue" => "Features",
         "bugs" => "Bugs",
         "testfix" => "Tests",
         "tools" => "Tools",
-        "refactor2" => "Refactor 2",
         _ => "Refactor",
     }
 }

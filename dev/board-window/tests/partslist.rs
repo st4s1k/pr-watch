@@ -93,12 +93,13 @@ fn the_three_kinds_of_line_read_so() {
 }
 
 #[test]
-fn a_part_with_no_title_says_so() {
+fn a_part_with_no_title_draws_an_empty_cell() {
     let mut p = parts(4);
     p.list[3].words = String::new();
     let mut h = building(Some(p));
     fold(&mut h, "Part 3 of 4");
-    assert!(says(&h, "no title in the item's text"));
+    assert!(!says(&h, "no title in the item's text"), "an empty Part cell says nothing");
+    assert!(says(&h, "to come") && !says(&h, "the oak drawer"), "the row stays, its Part cell is empty");
 }
 
 #[test]

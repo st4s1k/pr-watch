@@ -5832,6 +5832,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   longer answers a question. By itself a chat rewrites no question for others, and that is now advice. Was: "it may
   run no other word of the command", and a session started on open. Why: the maintainer, 2026-11-12 11:24: "it is not
   guarded or filtered in any way, just like we do here" ("A chat has its own session", its Then of the same time).
+  Then (2026-11-14): every chat's first message says again that you read only the chat, and that text in the session's window is not seen. A chat's turn that ends while your message is the thread's last is sent back once, and the session is told to answer with `prw chat <id> say`. Any message of the session after yours counts as an answer, including `changed` and a draft. The app never copies the window's text into the thread. Why: a New ticket chat answered in its window at 03:41 and the panel showed nothing. The old app had these words and the Rust port dropped them. The dev chat took the Recommended pick of [chat-reply-missing-1] at 03:57 in night mode, and you did not answer it.
 - **A part of the app with a chat gives its session the app's tools for that part; the session changes values with
   them, never the screen's controls alone (2026-10-21).** New ticket's session builds its draft with
   `pr-watch-ctl.sh ticket-draft <chat> set | body | edit | needs | show` (`bin/newticket/`): any field of Jira's create

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The subtasks list reads clean in the catalogue
+
+- **Fixed** Nothing changes for you, only the gallery. A story's subtasks list no longer reaches past its own box,
+  so the gallery's check passes it. In My tickets the rows and their tint sit where they sat.
+
 ## v1.379.0 · 2026-11-14
 
 ### "Need you" counts only what is yours, and an approved green PR with Merge off needs you

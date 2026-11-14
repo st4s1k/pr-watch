@@ -253,7 +253,7 @@ for the item: its id leaves the Needs of every queued, later and parked item. A 
 back in the queue.
 
 `prw-dev run overlap <item>` lists the queued items that name the same files. The groom session runs it for each new
-item and folds it with one it names only when both change the same code for the same goal, or ask the same thing. A file both only name (README, DECISIONS, CHANGELOG, a mod.rs, lib.rs or main.rs list) is no reason. Items linked by Needs stay apart. `queue-add` asks for no `Speeds:` line; the comfort check ended on 2026-11-07 (DECISIONS: "the hold has ended, so queue-add asks for no \"Speeds:\" line and comfort no longer goes to `later/` by default").
+item and folds by feature, in every lane (2026-11-14, the dev chat added it; DECISIONS, the groom's entry): all the items for one feature, such as the gallery items or the New ticket chat items, become one item shipped in parts, its text saying "Built in <N> parts: 1 ...; 2 ...". Items linked by Needs become its parts in that order. A file both only name (README, DECISIONS, CHANGELOG, a mod.rs, lib.rs or main.rs list) is still no reason. `queue-add` asks for no `Speeds:` line; the comfort check ended on 2026-11-07 (DECISIONS: "the hold has ended, so queue-add asks for no \"Speeds:\" line and comfort no longer goes to `later/` by default").
 
 Grooming by itself. The groom oversees every queue (the maintainer, 2026-11-07 01:45: "the groom is an overseer of the whole
 devboard and it grooms the queues, making sure they make sense and are correctly organized, like an orchestrator").

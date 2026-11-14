@@ -4,6 +4,7 @@
 // no answer, a Pause or an overlap that cannot be read the item stays queued alone. Exit 0 always, also for an item that is not there.
 // The twin of what runner/ts/queueadd.ts, queueaddworld.mjs and tools/queue-propose.mjs were: `propose` takes the world as a
 // `ProposeWorld`; the real one is below.
+use super::groomrun::FOLD_BY_FEATURE;
 use super::overlap;
 use super::told::survived;
 use crate::queue::checks::title;
@@ -51,8 +52,7 @@ fn question(lane: &str, id: &str, text: &str, same: &[Same]) -> String {
         "The new item {id} was just queued in the {lane} queue:\n\n{text}\n\nThese queued items of the same lane name the same files: \
 {named}. Their files: {{TOOLS}}/queue/{lane}/<id>.json and {{TOOLS}}/queue/items/<id>.md. \
 Read them, with the new item (read only; change nothing). Should the new item be folded with one or more of them into one item? \
-Fold only when both change the same code (the same function, command or screen part) for the same goal, or ask the same \
-thing; a file both only name is no reason. Items linked by Needs stay apart. An item is built whole in one session, up to XL. \
+{FOLD_BY_FEATURE} \
 End with exactly one last line: `FOLD <S|M|L|XL> <id> <id>... · <the fold's title>` (the ids: the new item and the ones it \
 folds with) or `ALONE`."
     )

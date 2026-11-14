@@ -16,6 +16,7 @@ Every UI change, however small, gets a rendered mockup before it is queued. Beha
 
 **How:** the mockup or lines go in the reply that proposes the item, the item file comes the turn after the answer.
 - Offer 2-4 variants side by side, named A/B, recommend one. One sheet with every state numbered, real size (WORK.md has the mock tools). Check the shot before showing it, marks aligned, bottom not cut.
+- The mockup brief names every option of the dig, each drawn as its own panel beside today. A sheet of today and the pick is no choice (2026-11-14 day-view-colors: "there's only one option in the pic").
 - Every mockup brief says "run the ux-check skill first" and the frontend-design skill, and asks for the ux-check verdict table on the final picture. I read it before showing (2026-11-07 Jobs card, Play icons).
 - `prw-dev run mock <folder>` loads the real CSS, so prefix a mock's own classes (a plain `.row` took the dashboard style, 2026-10-08).
 - Sample text uses made-up names (dev/pictures/neutral-words.txt). A real ticket prefix reached main in a PNG on 2026-11-01.

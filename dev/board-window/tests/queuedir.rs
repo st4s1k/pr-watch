@@ -906,3 +906,29 @@ fn replace_keeps_a_done_mark_and_reaches_a_part_in_a_folder() {
     fs::remove_dir_all(w.q.root.join("items/sub")).unwrap();
     assert!(call(&w.q, &["replace-part", "tools", "d", "items/sub/d-2.md", &part]).is_ok(), "the part's folder is made");
 }
+
+/// Writes the world's queue.log (the runner's, as `is_building` reads it)
+fn write_log(q: &Queue, lines: &[&str]) {
+    let dir = q.tools.join("state");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("queue.log"), lines.join("\n") + "\n").unwrap();
+}
+
+#[test]
+fn an_item_whose_build_failed_and_parked_is_not_building() {
+    let w = ready("building-ended");
+    write_log(&w.q, &[
+        "2026-11-09 13:20 [tools] start: Fix the thing",
+        "2026-11-09 13:31 [tools]   build session: FAILED no commit",
+        "2026-11-09 13:31 [tools]   parked: no commit",
+    ]);
+    assert!(!w.q.is_building("tools", "Fix the thing"));
+}
+
+#[test]
+fn a_start_with_nothing_after_it_is_building() {
+    let w = ready("building-open");
+    write_log(&w.q, &["2026-11-09 13:20 [tools] start: Fix the thing"]);
+    assert!(w.q.is_building("tools", "Fix the thing"));
+    assert!(!w.q.is_building("tools", "Another thing"));
+}

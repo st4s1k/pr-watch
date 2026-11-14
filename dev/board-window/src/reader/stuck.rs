@@ -3,6 +3,7 @@
 // lane out of the watchdog's doctors (red only while it is down: doctors.rs). Red first, then amber. The watchdog off is no row
 // here: Status's Watchdog row says it, so it is counted once. It was stuck() in devboard/hooks/reader/stuck.ts and failing() in
 // lanes.ts.
+use crate::control::builder;
 use crate::Error;
 use super::donegit::git;
 use super::doctors::MOST;
@@ -52,8 +53,10 @@ pub struct Seen<'a> {
 }
 
 /// The runners that wait for an item: lane key, name, and what they wait for
-const WAITING: [(&str, &str, &str); 4] =
-    [("bugs", "bug runner", "bug"), ("testfix", "tests runner", "failing test"), ("refactor", "Refactor runner", "Refactor item"), ("refactor2", "second Refactor runner", "Refactor item")];
+const WAITING: [(&str, &str, &str); 3] = [("bugs", "the bug runner", "bug"), ("testfix", "the tests runner", "failing test"), ("refactor", "the Refactor runner", "Refactor item")];
+
+/// What the feature lane's builders wait for
+const FEATURE: (&str, &str, &str) = ("queue", "the runner", "feature");
 
 fn row(key: String, tone: Tone, what: String, since: &str) -> StuckRow {
     StuckRow { key, tone, what, since: since.to_string() }
@@ -73,14 +76,24 @@ pub fn rows(seen: &Seen) -> Vec<StuckRow> {
         let short = test.rsplit('.').next().unwrap_or(test);
         rows.push(row(format!("failed:{test}"), Tone::Error, format!("{short} failed: {error}"), ""));
     }
-    for (key, name, noun) in WAITING {
+    let builders: Vec<(&'static str, String, &str, &str)> = seen
+        .runners
+        .iter()
+        .filter_map(|(key, _)| {
+            let (lane, n) = builder::of_key(key)?;
+            let (_, name, noun) = WAITING.iter().chain([&FEATURE]).find(|w| w.0 == lane.1)?;
+            Some((*key, builder::name(name, n), lane.1, *noun))
+        })
+        .collect();
+    let lanes = WAITING.iter().map(|(key, name, noun)| (*key, name.to_string(), *key, *noun)).chain(builders);
+    for (key, name, lane, noun) in lanes {
         let Some(r) = runner(key) else { continue };
-        let waiting = seen.queued.iter().find(|(k, _)| *k == key).map_or(0, |(_, n)| *n);
-        if let Some(red) = stopped(name, &format!("{key}-"), r) {
+        let waiting = seen.queued.iter().find(|(k, _)| *k == lane).map_or(0, |(_, n)| *n); // a builder waits for its lane's queue
+        if let Some(red) = stopped(name.strip_prefix("the ").unwrap_or(&name), &format!("{key}-"), r) {
             rows.push(red);
         } else if r.state == State::Off && !seen.stop && waiting > 0 {
             let s = if waiting == 1 { "" } else { "s" };
-            rows.push(row(format!("{key}-off"), Tone::Warning, format!("{waiting} {noun}{s} wait: the {name} is not running"), ""));
+            rows.push(row(format!("{key}-off"), Tone::Warning, format!("{waiting} {noun}{s} wait: {name} is not running"), ""));
         }
     }
     for l in &seen.dog.full {

@@ -16,6 +16,17 @@ fn builders_of_reads_any_lane() {
 }
 
 #[test]
+fn of_key_reads_a_builders_key() {
+    for (key, lane, n) in [("refactor2", "refactor", 2), ("queue3", "app", 3), ("testfix2", "tests", 2)] {
+        let (row, got) = of_key(key).unwrap();
+        assert_eq!((row.0, got), (lane, n), "{key}");
+    }
+    for none in ["tools2", "bugs1", "bugs"] {
+        assert!(of_key(none).is_none(), "{none}");
+    }
+}
+
+#[test]
 fn one_rule_names_builder_n() {
     assert_eq!(tmux("pr-watch-refactor", 2), "pr-watch-refactor-2");
     assert_eq!(tag("refactor", 2), "[refactor 2] ");

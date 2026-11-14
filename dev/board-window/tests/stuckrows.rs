@@ -239,3 +239,12 @@ fn the_items_own_failed_tests_come_from_its_suite_log() {
     assert_eq!(got, want.map(|(a, b)| (a.to_string(), b.to_string())));
     assert_eq!(stuck::failed_in(&t.path().join("sessions/suite-gone.log")), vec![], "no log yet");
 }
+
+#[test]
+fn an_off_builder_says_its_number() {
+    let w = Lanes::new("stuck-builder", ONLY_QUEUE);
+    w.t.file("state/sessions.json", r#"{"bugs":{"builders":2}}"#);
+    let rows = rows_of(&w, &["10:00 start: x"], &[("bugs", 2)], &dog(true, vec![]), false);
+    let words: Vec<&str> = rows.iter().map(|r| r.what.as_str()).collect();
+    assert_eq!(words, vec!["2 bugs wait: the bug runner is not running", "2 bugs wait: builder 2 of the bug runner is not running"]);
+}

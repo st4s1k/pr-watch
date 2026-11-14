@@ -240,10 +240,10 @@ fn a_ps_that_cannot_run_is_red_for_every_runner() {
     let mut case = Case::new("");
     case.table = Err(Error::Failed("ps: exit 1: operation not permitted".into()));
     let all = case.read(&t, &["2026-10-30 09:00 start: x", "2026-10-30 09:05   build session: READY abc x"]);
-    assert_eq!(all.len(), 6);
+    assert_eq!(all.len(), 5);
     assert!(all.iter().all(|(_, r)| r.as_ref().unwrap_err().to_string() == "ps: exit 1: operation not permitted"));
     let lines = runner::unread(&all);
-    assert_eq!(lines.len(), 6);
+    assert_eq!(lines.len(), 5);
     assert_eq!(lines[0], "Runners: Features: ps: exit 1: operation not permitted");
     // and no queue.log: every runner says so
     let gone = Case::new(BOTH);
@@ -335,4 +335,20 @@ fn a_tests_program_is_no_feature_runner_and_a_push_by_hand_is_one() {
     assert!(!of(&all, "queue").running, "a test's own loop");
     let all = Case::new("  200     1    10:00 /x/board-window/target/release/prw-dev run push abc1234\n").read(&t, &["2026-10-30 09:00 start: x"]);
     assert!(of(&all, "queue").running, "a push by hand counts, as bash's did");
+}
+
+#[test]
+fn every_builder_of_a_lane_is_read_by_its_key() {
+    let t = Tools::new("builders-bugs");
+    t.file("state/sessions.json", r#"{"bugs":{"builders":3}}"#);
+    let mut case = Case::new(&format!("{BOTH}  600     1    10:00 /x/board-window/target/release/prw-dev run loop\n  700     1    10:00 /x/board-window/target/release/prw-dev run loop\n"));
+    case.panes.retain(|(tmux, _)| tmux != "pr-watch-bugs");
+    for (tmux, pid) in [("pr-watch-bugs-2", "600"), ("pr-watch-bugs-3", "700")] {
+        case.panes.push((tmux.into(), pid.into()));
+    }
+    let all = case.read(&t, &["2026-10-30 10:00 [bugs 3] start: X"]);
+    assert!(of(&all, "bugs2").running);
+    assert_eq!(of(&all, "bugs3").state, State::Building);
+    assert_eq!(of(&all, "bugs3").building.unwrap().item, "X");
+    assert_eq!(of(&all, "bugs").state, State::Off);
 }

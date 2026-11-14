@@ -32,8 +32,9 @@ use jiff::{tz::TimeZone, Timestamp};
 pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
     let key = format!("{} IN FLIGHT", l.title);
     let owner = l.name.to_lowercase();
-    let second = l.key == "refactor2";
-    let lane = if second { "refactor" } else { l.key }; // both Refactor builder share the lane's Pause
+    let builder = crate::control::builder::of_key(l.key);
+    let lane = builder.map_or(l.key, |(row, _)| row.1); // a lane's builders share its Pause
+    let head = builder.map_or("In flight".to_string(), |(_, n)| format!("In flight, builder {n}"));
     let (logs, running) = match &l.flight {
         Ok(InFlight::Item(f)) => (f.check_logs.as_slice(), f.stages.iter().any(|s| s.name == StageName::Check && s.state == StageState::Running)),
         _ => (&[][..], false),
@@ -43,7 +44,7 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
         ui,
         b,
         true,
-        Head::new(&key, if second { "In flight, builder 2" } else { "In flight" }),
+        Head::new(&key, &head),
         |ui, b| {
             // Session opens the runner's session steps under this card; greyed with its reason while no session
             // runs (Check, Push, Merge, Live and Release run none)

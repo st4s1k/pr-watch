@@ -16,7 +16,6 @@ const BUGS: &str = "[bugs] ";
 const TOOLS: &str = "[tools] ";
 const TESTFIX: &str = "[testfix] ";
 const REFACTOR: &str = "[refactor] ";
-pub(crate) const REFACTOR2: &str = "[refactor 2] ";
 const ERRORS: &str = "errors: ";
 
 fn re(pattern: &str) -> Regex {
@@ -88,7 +87,7 @@ pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
         let note = note_of(log, i);
         let line = note.unwrap_or(l);
         let words = text(line);
-        if job.contains(&i) || numbered(words) || [ERRORS, TOOLS, TESTFIX, REFACTOR, REFACTOR2].iter().any(|tag| words.starts_with(tag)) {
+        if job.contains(&i) || numbered(words) || [ERRORS, TOOLS, TESTFIX, REFACTOR].iter().any(|tag| words.starts_with(tag)) {
             continue;
         }
         if words.starts_with(BUGS) && stamped(line) {
@@ -97,7 +96,9 @@ pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
             items.push(l.clone());
         }
     }
-    vec![("queue", items), ("bugs", bugs), ("testfix", tagged(log, TESTFIX)), ("tools", tagged(log, TOOLS)), ("refactor", tagged(log, REFACTOR)), ("refactor2", tagged(log, REFACTOR2))]
+    let mut all = vec![("queue", items), ("bugs", bugs), ("testfix", tagged(log, TESTFIX)), ("tools", tagged(log, TOOLS)), ("refactor", tagged(log, REFACTOR))];
+    all.extend(builders_lines(log));
+    all
 }
 
 /// The lines each lane the watchdog watches has, keyed as `split` keys them, then the tests job's (tests) and the errors loop's
@@ -105,14 +106,12 @@ pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
 /// groom's or the sweep's. The health loop writes none
 pub fn watched(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
     let mut all = split(log);
-    all.retain(|(key, _)| *key != "refactor2"); // part 3 takes it out of split
     if let Some((_, items)) = all.iter_mut().find(|(key, _)| *key == "queue") {
         items.retain(|l| !NOT_A_LANE.is_match(l));
     }
     let job = job_lines(log);
     all.push(("tests", log.iter().enumerate().filter(|(i, _)| job.contains(i)).map(|(_, l)| l.clone()).collect()));
     all.push(("errors", tagged(log, ERRORS)));
-    all.extend(builders_lines(log));
     all
 }
 
@@ -275,13 +274,15 @@ mod tests {
     }
 
     #[test]
-    fn split_leaves_the_second_refactor_builders_lines_out_of_every_lane() {
-        let log = ["2026-11-04 10:00 [refactor 2] start: an item", "2026-11-04 10:01 [refactor] start: another"].map(String::from);
+    fn split_gives_each_builder_its_own_lines() {
+        let log = ["2026-11-04 10:00 [refactor 2] start: an item", "2026-11-04 10:01 [refactor] start: another", "2026-11-04 10:02 [bugs 2] start: a bug"].map(String::from);
         let lanes = split(&log);
         let of = |key: &str| lanes.iter().find(|(k, _)| *k == key).unwrap().1.clone();
         assert!(of("queue").is_empty(), "not in the feature runner's lines");
         assert_eq!(of("refactor"), ["2026-11-04 10:01 start: another"], "nor in the Refactor runner's");
         assert_eq!(of("refactor2"), ["2026-11-04 10:00 start: an item"], "its own lines are its lane's");
+        assert_eq!(of("bugs2"), ["2026-11-04 10:02 start: a bug"]);
+        assert!(of("bugs").is_empty());
     }
 
     #[test]

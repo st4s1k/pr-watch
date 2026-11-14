@@ -15,6 +15,9 @@ pub(crate) fn builders_of(sessions: &str, lane: &str) -> u32 {
     n.filter(|n| *n >= 1).map_or(1, |n| n.min(u32::MAX as u64) as u32)
 }
 
+/// A row of the doctors' LANES table
+pub(crate) type LaneRow = (&'static str, &'static str, &'static str, &'static str, &'static str, &'static str);
+
 static NAMES: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
 
 /// A name that lives for the whole run, the same one each time it is asked (the watched lanes hold `&'static str`s; one string
@@ -56,7 +59,7 @@ pub(crate) fn folders(dev: &str, n: u32) -> (String, String) {
 
 /// The lane row and builder number of a runner's tmux session: the exact tmux of a runner is builder 1; `<tmux>-<n>`, n of 2
 /// or more, is builder n of a build lane. Whole names only (pr-watch-testfix is no suffix of pr-watch-tests)
-pub(crate) fn of_tmux(name: &str) -> Option<(&'static (&'static str, &'static str, &'static str, &'static str, &'static str, &'static str), u32)> {
+pub(crate) fn of_tmux(name: &str) -> Option<(&'static LaneRow, u32)> {
     if let Some(row) = LANES.iter().take(RUNNERS).find(|l| l.4 == name) {
         return Some((row, 1));
     }
@@ -65,6 +68,34 @@ pub(crate) fn of_tmux(name: &str) -> Option<(&'static (&'static str, &'static st
         let n = digits.parse::<u32>().ok().filter(|n| *n >= 2 && digits.bytes().all(|b| b.is_ascii_digit()))?;
         Some((row, n))
     })
+}
+
+/// Every builder that is there to read: the lane's count from sessions.json, and any builder over it among the tmux `panes`
+/// (it ends after its item, and is read till then); builders 2 and up only, by lane then number
+pub(crate) fn present(sessions: &str, panes: &[(String, String)]) -> Vec<(&'static LaneRow, u32)> {
+    let mut all = Vec::new();
+    for r in LANES.iter().take(RUNNERS).filter(|r| BUILD_LANES.contains(&r.0)) {
+        let count = builders_of(sessions, r.0);
+        let mut ns: Vec<u32> = (2..=count).collect();
+        ns.extend(panes.iter().filter_map(|(tmux, _)| of_tmux(tmux)).filter(|(row, n)| row.0 == r.0 && *n > count).map(|(_, n)| n));
+        ns.sort_unstable();
+        ns.dedup();
+        all.extend(ns.into_iter().map(|n| (r, n)));
+    }
+    all
+}
+
+/// Builder n's read key ("bugs2", "queue3")
+pub(crate) fn key(row: &LaneRow, n: u32) -> &'static str {
+    kept(marks("", row.1, n))
+}
+
+/// The lane row and number of a builder's read key: n of 2 or more, the rest a build lane's state name
+pub(crate) fn of_key(key: &str) -> Option<(&'static LaneRow, u32)> {
+    let state = key.trim_end_matches(|c: char| c.is_ascii_digit());
+    let n = key[state.len()..].parse::<u32>().ok().filter(|n| *n >= 2)?;
+    let row = LANES.iter().take(RUNNERS).find(|r| r.1 == state && BUILD_LANES.contains(&r.0))?;
+    Some((row, n))
 }
 
 #[cfg(test)]

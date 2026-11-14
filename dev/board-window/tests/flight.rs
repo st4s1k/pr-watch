@@ -343,3 +343,14 @@ fn a_check_waiting_for_the_cargo_lock_says_so() {
     assert_eq!(check.step, "cargo");
     assert!(check.detail.starts_with("cargo runs"), "{}", check.detail);
 }
+
+#[test]
+fn a_third_bugs_builder_has_its_own_flight() {
+    let mut w = Lanes::new("bugs3", &format!("{LOOPS}  700     1    10:00 /x/board-window/target/release/prw-dev run loop\n  701   700     9:00 claude -p go\n"));
+    w.panes.push(("pr-watch-bugs-3".into(), "700".into()));
+    w.t.item("bugs", "third", json!({"title": "The third builder's bug."}));
+    w.sessions.runner = vec![session("bugs3", "build", "701", 9, "")];
+    let flights = w.flights(&["10:21 [bugs 3] start: The third builder's bug."]);
+    assert_eq!(item_of(&flights, "bugs3").item, "The third builder's bug");
+    assert!(!matches!(flights.iter().find(|(k, _)| *k == "bugs").map(|(_, f)| f), Some(Ok(InFlight::Item(_)))), "the lane's own has none");
+}

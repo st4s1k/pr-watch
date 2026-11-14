@@ -2,6 +2,7 @@
 // it runs and on which model; yours and the other Claude sessions on this Mac, and what Clean up ends (claudes.rs); a
 // record that does not parse or a ps that cannot run is a red line, a cost or a source it cannot read is an error drawn
 // red and counted in the header, never a 0 or nothing. It was devboard/hooks/reader/sessions.ts.
+use crate::control::builder;
 use crate::Error;
 use super::claudes;
 use super::laststep;
@@ -208,8 +209,16 @@ fn runner_sessions(kept: &mut Kept, dirs: &Dirs, table: &[Proc], panes: &[(Strin
     if found.is_empty() {
         return vec![];
     }
-    let lanes = [("bugs", "pr-watch-bugs"), ("testfix", "pr-watch-testfix"), ("tools", "pr-watch-tools-runner"), ("refactor", "pr-watch-refactor"), ("refactor2", "pr-watch-refactor-2")];
-    let trees = procs::trees_in(table, panes, &lanes.map(|(_, tmux)| tmux));
+    let mut lanes = vec![("bugs", "pr-watch-bugs"), ("testfix", "pr-watch-testfix"), ("tools", "pr-watch-tools-runner"), ("refactor", "pr-watch-refactor")];
+    for (tmux, _) in panes {
+        if let Some((row, n)) = builder::of_tmux(tmux).filter(|(_, n)| *n >= 2) {
+            let key = builder::key(row, n);
+            if !lanes.iter().any(|(k, _)| *k == key) {
+                lanes.push((key, builder::kept(tmux.clone())));
+            }
+        }
+    }
+    let trees = procs::trees_in(table, panes, &lanes.iter().map(|(_, tmux)| *tmux).collect::<Vec<_>>());
     found
         .into_iter()
         .map(|(p, label, answer)| {

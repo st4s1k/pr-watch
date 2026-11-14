@@ -519,3 +519,8 @@ fn runs_on_names_the_review_after_the_build() {
         "Claude · Opus 5.5 high · review Opus 5.5 high (Antigravity out till 04:41)" // the review words stand before the note
     );
 }
+
+#[test]
+fn a_features_builder_session_is_named_for_its_lane() {
+    assert_eq!(prw_dev::runners::session_name("queue2", "build"), "Features build");
+}

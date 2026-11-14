@@ -3,6 +3,7 @@
 // built; else the last release, or nothing. For the Features, Bugs, Tests and Refactor lanes (the Tools lane's is tools.rs). A stage
 // that is stuck says so (hang.rs). A state the window has no word for, or a git call that fails, is that lane's error, shown red
 // and counted in the header: never a guess. Rust only.
+use crate::control::builder::{self, kept};
 use crate::Error;
 use super::building::{Building, Session};
 use super::buildcosts::{self, Built};
@@ -83,24 +84,34 @@ pub enum InFlight {
     Nothing,
 }
 
-/// A lane of the four: its key in the read, its queue folder, the lane a build's .how names, how the watchdog names it, its
-/// sessions' lane ("" for the feature runner) and its place among the runners' trees
+/// A lane of the four, or a builder 2 or more of one: its key in the read, its queue folder, the lane a build's .how names, how
+/// the watchdog names it and its sessions' lane ("" for the feature runner)
 pub(super) struct Row {
     pub(super) key: &'static str,
     pub(super) folder: &'static str,
     pub(super) how: &'static str,
     pub(super) dog: &'static str,
     pub(super) own: &'static str,
-    pub(super) tree: usize,
 }
 
-const ROWS: [Row; 5] = [
-    Row { key: "queue", folder: "app", how: "runner", dog: "the runner", own: "", tree: 0 },
-    Row { key: "bugs", folder: "bugs", how: "bugs", dog: "the bug runner", own: "bugs", tree: 1 },
-    Row { key: "testfix", folder: "tests", how: "testfix", dog: "the tests runner", own: "testfix", tree: 2 },
-    Row { key: "refactor", folder: "refactor", how: "refactor", dog: "the Refactor runner", own: "refactor", tree: 4 },
-    Row { key: "refactor2", folder: "refactor", how: "refactor", dog: "the second Refactor runner", own: "refactor2", tree: 5 },
+/// The four lanes; the builders 2..n follow them (`rows`)
+const ROWS: [Row; 4] = [
+    Row { key: "queue", folder: "app", how: "runner", dog: "the runner", own: "" },
+    Row { key: "bugs", folder: "bugs", how: "bugs", dog: "the bug runner", own: "bugs" },
+    Row { key: "testfix", folder: "tests", how: "testfix", dog: "the tests runner", own: "testfix" },
+    Row { key: "refactor", folder: "refactor", how: "refactor", dog: "the Refactor runner", own: "refactor" },
 ];
+
+/// The four, then one row for each runner key that is a builder 2 or more: its lane's folder and how, its own key
+fn rows(runners: &[(&'static str, Result<Runner, Error>)]) -> Vec<Row> {
+    let mut all: Vec<Row> = ROWS.into();
+    for (key, _) in runners {
+        let Some((lane, n)) = builder::of_key(key) else { continue };
+        let Some(base) = ROWS.iter().find(|r| r.key == lane.1) else { continue };
+        all.push(Row { key, folder: base.folder, how: base.how, dog: kept(builder::name(base.dog, n)), own: key });
+    }
+    all
+}
 
 /// What the read of the lanes' In flight is made from: the runners as read, each runner's own lines and the whole log, the
 /// process table and tmux panes, the sessions, the holds, the builds that finished, each runner's usual build and the watchdog
@@ -147,19 +158,21 @@ pub(super) fn hm(at: Timestamp) -> String {
 /// The In flight of the Features, Bugs, Tests and Refactor lanes, keyed as the read keys its lanes; a lane whose runner could not be
 /// read has none (its card says why)
 pub fn read(kept: &mut Kept, with: &Inputs, now: Timestamp) -> Vec<(&'static str, Result<InFlight, Error>)> {
-    let trees = runner::trees(with.table, with.panes);
+    let keys: Vec<&str> = with.runners.iter().map(|(k, _)| *k).collect();
+    let trees = runner::trees(with.table, with.panes, &keys);
     let lock = kept.read(&with.tools.join("state/.ship.lock/pid")).unwrap_or_default().trim().to_string();
     let cargo_lock = std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".cargo/prw-test.lock/pid"));
     let cargo_lock = cargo_lock.and_then(|p| kept.read(&p)).unwrap_or_default().trim().to_string();
     let vip = vipneeds::lifted(kept, with.tools);
     let asleep = hang::notes(&kept.read(&with.tools.join("state/.mac-sleep")).unwrap_or_default());
     let mut out = vec![];
-    for row in &ROWS {
+    for row in &rows(with.runners) {
         let Some(runner) = with.runners.iter().find(|(k, _)| *k == row.key).and_then(|(_, r)| r.as_ref().ok()) else { continue };
         let lines = with.apart.iter().find(|(k, _)| *k == row.key).map_or(&[][..], |(_, l)| l.as_slice());
-        let held = with.held.pause.is_some() || with.held.lanes.contains_key(if row.key == "refactor2" { "refactor" } else { row.key });
-        let theirs = !lock.is_empty() && [0, 1, 2, 4, 5].iter().filter(|i| **i != row.tree).any(|i| trees[*i].contains(&lock));
-        let cargo = !cargo_lock.is_empty() && [0, 1, 2, 4, 5].iter().filter(|i| **i != row.tree).any(|i| trees[*i].contains(&cargo_lock));
+        let held = with.held.pause.is_some() || with.held.lanes.contains_key(builder::of_key(row.key).map_or(row.key, |(lane, _)| lane.1));
+        let others = |pid: &str| keys.iter().enumerate().any(|(i, k)| *k != row.key && *k != "tools" && trees[i].contains(pid)); // not its own, nor the tools runner's
+        let theirs = !lock.is_empty() && others(&lock);
+        let cargo = !cargo_lock.is_empty() && others(&cargo_lock);
         let c = Ctx { row, with, runner, lines, now, held, theirs, cargo, asleep: asleep.clone(), vip: &vip };
         out.push((row.key, lane(kept, &c)));
     }

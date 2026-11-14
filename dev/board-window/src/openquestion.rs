@@ -1,15 +1,14 @@
 // The dev chat's Stop hook (`dev-open-question`): a reply that ends with a choice for the maintainer and made no
 // AskUserQuestion call goes back once, to ask it as a quiz (the maintainer, 2026-10-24: "if you need decisions give me
-// a quiz"; 2026-11-01: "Lessons become checks"). Passes in mode remote (no quizzes while they drive), for a question
+// a quiz"; 2026-11-01: "Lessons become checks"). Passes in mode away (no quizzes while they are away: away.rs), for a question
 // with no choice in it ("What's next?"), and on a second stop in the same turn (stop_hook_active), so it never loops.
 use serde_json::Value;
-use std::fs;
 
 pub const REASON: &str = "open-question: your reply ends with a choice and no quiz. An open choice goes in AskUserQuestion, never in prose. Ask it as a quiz.";
 
-/// The reason to send the reply back, or None to let it end. `remote`: the maintainer is driving, no quizzes.
-pub fn block(hook: &Value, transcript: &str, remote: bool) -> Option<String> {
-    if remote || hook["stop_hook_active"].as_bool().unwrap_or(false) {
+/// The reason to send the reply back, or None to let it end. `away`: the maintainer is away, no quizzes.
+pub fn block(hook: &Value, transcript: &str, away: bool) -> Option<String> {
+    if away || hook["stop_hook_active"].as_bool().unwrap_or(false) {
         return None;
     }
     let (last, asked) = turn(transcript);
@@ -46,11 +45,4 @@ fn turn(transcript: &str) -> (String, bool) {
         }
     }
     (last, asked)
-}
-
-/// Mode remote is on in ~/.pr-watch/dev-mode.json (.claude/skills/mode)
-pub fn remote_mode() -> bool {
-    let path = std::env::var("HOME").map(|h| format!("{h}/.pr-watch/dev-mode.json")).unwrap_or_default();
-    let mode = fs::read_to_string(path).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok());
-    mode.is_some_and(|m| m["mode"] == "remote")
 }

@@ -407,7 +407,6 @@ fn save_passes_when_the_other_topic_waits_and_mode_notes_are_no_topics() {
     let repo = Repo::new("waitother");
     topic_file(&repo, "a", "open. Opened: 2026-11-06 10:14.");
     topic_file(&repo, "b", "waiting (after a). Opened: 2026-11-06 10:14.");
-    topic_file(&repo, "overnight", "open. Opened: 2026-11-05 03:45.");
     topic_file(&repo, "away", "open. Opened: 2026-11-05 03:45.");
     let s = saving("a");
     assert!(refusals(&s, &repo.0).is_empty(), "{:?}", refusals(&s, &repo.0));

@@ -17,8 +17,8 @@ pub struct Topic {
     pub state: String,
 }
 
-/// The notes files of the modes (dev/topics/away.md, overnight.md): they are not topics
-const MODE_NOTES: [&str; 2] = ["away", "overnight"];
+/// The notes file of the away mode (dev/topics/away.md): it is no topic
+const MODE_NOTES: [&str; 1] = ["away"];
 
 /// The topic files as /settle writes them: "# <name>", one line, "State: <s>. Opened: <date>"
 fn parse(stem: &str, text: &str) -> Topic {
@@ -120,11 +120,12 @@ const RESUME_WORDS: &str = "The maintainer ran /clear, or /settle did; the settl
 crons outlive /clear (CronList shows them): what they check needs no checking again now. Answer in a few short lines, \
 then go on.";
 
-/// The dev mode, its notes file and the quiz rule, for a chat that cleared in night, remote or backpack. The chat has
-/// kept no night notes after a clear that did not say the mode (2026-11-07 05:17).
+/// The dev mode, its notes file and the quiz rule, for a chat that cleared in an away mode. The chat has kept no
+/// notes after a clear that did not say the mode (2026-11-07 05:17).
 fn mode_line(mode: &str) -> String {
-    let notes = if mode == "night" { "dev/topics/overnight.md" } else { "dev/topics/away.md" };
-    format!("Dev mode is {mode}. Its notes go in {notes}. No quiz is asked until the maintainer asks something.")
+    format!(
+        "Dev mode is {mode}. Its notes go in dev/topics/away.md. A blocker becomes a topic in dev/topics/, raised when the mode goes back to normal: no quiz, no push."
+    )
 }
 
 /// What the hook hands Claude, in order: the /clear words, the dev mode when away, the hand-over, the list, how to pick

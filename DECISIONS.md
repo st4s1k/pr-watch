@@ -5876,7 +5876,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   a ticket and assign it to me, from there in my tickets we can start its implementation". When the work goes into a PR of the same
   ticket instead, the story's session closes the ask with `ticket-needed-done <KEY> <id> --why "<line>"` (state
   withdrawn); an ask of another story is refused (2026-10-29).
-  Then (2026-11-14) a Task under an epic is a lone ticket. Its draft is a subtask of the Task and never of the epic. `ticket-needed` uses the one story rule of `crates/features/tickets/src/points.rs`. When the session that asked has ended, the new key goes to the story's running session. A failed tell is tried again at each check and sent once. Was: the epic became the story, and only the asking session was told. The old app did both (`bin/neededtell.py`). Item port-chat-losses.
+  Then (2026-11-14) a Task under an epic is a lone ticket. Its draft is a subtask of the Task and never of the epic. `ticket-needed` uses the one story rule of `crates/core/src/claimed.rs`. When the session that asked has ended, the new key goes to the story's running session. A failed tell is tried again at each check and sent once. Was: the epic became the story, and only the asking session was told. The old app did both (`bin/neededtell.py`). Item port-chat-losses.
   Confirmed: "dev chat, 2026-11-14 04:03, night mode, Recommended pick of [jira-assignee-name-2]".
 - **A teammate's comment that comes after your PR merged, inside its ticket: the session asks you first, a new PR
   on the same ticket or a new ticket (2026-10-29).** The session that gets it (the PR's fix session, or the story's

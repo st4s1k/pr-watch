@@ -7,6 +7,7 @@
 //! PRs merged, and a ticket handed back with `prw own` and no PR takes it too. Nothing under a story that is not yours.
 use std::collections::{HashMap, HashSet};
 
+use prw_core::claimed::story_in;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -42,14 +43,6 @@ const STARTED: [&str; 8] = [
 ];
 const OWN: &str = "Its PR merged";
 
-/// The story a ticket belongs to: its parent, only when the ticket is a real subtask. A Task under an epic is a lone
-/// ticket, as in the old app's `search.story`.
-pub fn story_of(row: &Value) -> Option<&str> {
-    row["parent"]["key"]
-        .as_str()
-        .filter(|_| row["subtask"] == true)
-}
-
 pub fn words(point: &str) -> &'static str {
     WORDS
         .iter()
@@ -77,7 +70,7 @@ pub fn foreign(read: &Value) -> HashSet<String> {
         .collect();
     all.iter()
         .filter(|row| row["mine"] == true)
-        .filter_map(|row| story_of(row))
+        .filter_map(|row| story_in(row))
         .filter(|story| !yours.contains(story))
         .map(String::from)
         .collect()
@@ -107,7 +100,7 @@ impl<'a> Story<'a> {
         let mut subtasks: Vec<&Value> = rows
             .iter()
             .copied()
-            .filter(|row| story_of(row) == Some(key))
+            .filter(|row| story_in(row) == Some(key))
             .collect();
         subtasks.sort_by_key(|row| row["key"].as_str().unwrap_or_default());
         Self { subtasks, prs }
@@ -158,7 +151,7 @@ pub fn qa_waits(key: &str, conn: &Connection) -> Option<String> {
     let read = read::kept(conn);
     let all = read::all(&read);
     let row = all.iter().find(|row| row["key"] == key)?;
-    let story = story_of(row).unwrap_or(key);
+    let story = story_in(row).unwrap_or(key);
     let prs = prs::by_ticket(conn);
     let open = Story::of(&all, story, &prs).open()?;
     Some(format!(
@@ -195,7 +188,7 @@ pub fn found(
         if !todo(key) || !begun {
             continue;
         }
-        let story = story_of(row).filter(|story| todo(story));
+        let story = story_in(row).filter(|story| todo(story));
         for one in std::iter::once(*key).chain(story) {
             if !started.iter().any(|seen| seen == one) {
                 started.push(one.to_string());
@@ -217,7 +210,7 @@ pub fn found(
             merged.insert(key.as_str());
             out.push(if plan::of(state_dir, key).hand.is_some() {
                 ((*key).clone(), "hand", words("hand").to_string())
-            } else if story_of(rows[key.as_str()]).is_some() {
+            } else if story_in(rows[key.as_str()]).is_some() {
                 ((*key).clone(), "merge", words("merge").to_string())
             } else {
                 ((*key).clone(), "story", OWN.to_string())
@@ -237,7 +230,7 @@ pub fn found(
             .map(|key| (key.to_string(), "hand", words("hand").to_string())),
     );
     let all: Vec<&Value> = rows.values().copied().collect();
-    let mut named: Vec<&str> = all.iter().filter_map(|row| story_of(row)).collect();
+    let mut named: Vec<&str> = all.iter().filter_map(|row| story_in(row)).collect();
     named.sort_unstable();
     named.dedup();
     for story in named {

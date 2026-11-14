@@ -3,7 +3,7 @@ use prw_core::check::Place;
 use super::*;
 
 #[test]
-fn the_app_registers_the_story_line_one_step_for_each_switch_and_four_for_after() {
+fn the_app_registers_the_story_line_one_step_for_each_switch_and_five_for_after() {
     let app = App::new(StateDir::new(""));
     let steps = |place| app.registry.steps(place).count();
     assert_eq!(steps(Place::Before), 1);
@@ -16,7 +16,7 @@ fn the_app_registers_the_story_line_one_step_for_each_switch_and_four_for_after(
     ] {
         assert_eq!(steps(switch), 1, "{switch:?}");
     }
-    assert_eq!(steps(Place::After), 4);
+    assert_eq!(steps(Place::After), 5);
 }
 
 #[test]

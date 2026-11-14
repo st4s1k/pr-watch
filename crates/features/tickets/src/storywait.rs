@@ -42,7 +42,7 @@ impl Wait {
     ) -> Option<Wait> {
         let mut tickets: Vec<String> = read::all(read)
             .into_iter()
-            .filter(|row| points::story_of(row) == Some(key))
+            .filter(|row| prw_core::claimed::story_in(row) == Some(key))
             .filter_map(|row| row["key"].as_str().map(String::from))
             .collect();
         if tickets.is_empty() {

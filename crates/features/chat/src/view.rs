@@ -12,7 +12,7 @@ const ASKS: [&str; 3] = ["ask", "plan", "ticket-needed"];
 /// What ends a wait: a question taken back, the build, the PR.
 const ENDS: [&str; 2] = ["status", "pr-ready"];
 /// Not worth a line.
-const QUIET: [&str; 2] = ["status", "working"];
+pub(crate) const QUIET: [&str; 2] = ["status", "working"];
 
 fn said(message: &Value) -> String {
     let text = message["fields"]["label"]

@@ -26,11 +26,47 @@ fn both_chats_first_message_says_you_read_only_the_chat() {
             last: 0,
             seen: 0,
         };
-        let first = text(&state_dir, &chat, "");
+        let first = text(&state_dir, &chat, "", &[]);
         assert!(
             first.contains("only through the chat") && first.contains("is not seen"),
             "{spec}: {first}"
         );
         assert!(first.contains("prw chat 0a1b2c3d say"), "{spec}: {first}");
     }
+}
+
+#[test]
+fn the_thread_so_far_skips_app_lines_and_keeps_the_newest_40() {
+    let mut thread: Vec<Value> = (0..45)
+        .map(|n| serde_json::json!({"who": "you", "kind": "say", "text": format!("m{n}"), "fields": {}}))
+        .collect();
+    thread.insert(
+        3,
+        serde_json::json!({"who": "app", "kind": "status", "text": "app line", "fields": {}}),
+    );
+    let said = so_far(&thread);
+    let lines: Vec<&str> = said
+        .lines()
+        .filter(|one| one.starts_with("You: "))
+        .collect();
+    assert_eq!(lines.len(), 40);
+    assert!(!said.contains("app line"));
+    assert_eq!(lines.last(), Some(&"You: m44"));
+    assert_eq!(so_far(&[]), "");
+}
+
+#[test]
+fn the_newest_message_goes_in_whole_and_older_ones_are_cut() {
+    let long = "x".repeat(2000);
+    let thread: Vec<Value> = [&long, &long]
+        .iter()
+        .map(|text| serde_json::json!({"who": "you", "kind": "say", "text": text, "fields": {}}))
+        .collect();
+    let said = so_far(&thread);
+    let lines: Vec<&str> = said
+        .lines()
+        .filter(|one| one.starts_with("You: "))
+        .collect();
+    assert_eq!(lines[0].len(), "You: ".len() + 800);
+    assert_eq!(lines[1].len(), "You: ".len() + 2000);
 }

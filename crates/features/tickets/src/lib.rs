@@ -68,6 +68,7 @@ mod storywait;
 mod strays;
 mod testing;
 pub mod ticket;
+pub mod told;
 mod triage;
 mod unsent;
 mod view;

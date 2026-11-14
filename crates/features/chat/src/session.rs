@@ -35,15 +35,16 @@ fn status(conn: &mut Connection, chat: &str, text: &str, now: i64) {
     let _ = Chat::add(conn, chat, "app", "status", text, &json!({}), now);
 }
 
-/// Starts the chat's session (or takes the one it had up again) with the chat's context as its first message.
+/// Starts the chat's session (or takes the one it had up again) with the chat's context as its first message. True when
+/// this start made the session, so its first message holds the thread; false when a live one already held the chat.
 pub fn start(
     state_dir: &StateDir,
     conn: &mut Connection,
     chat: &Chat,
     extra: &str,
     now: i64,
-) -> Result<(), Error> {
-    let input = context::text(state_dir, chat, extra);
+) -> Result<bool, Error> {
+    let input = context::text(state_dir, chat, extra, &Chat::messages(conn, &chat.id, 0));
     let job = Job {
         kind: Kind::Chat,
         repo: "",
@@ -54,8 +55,10 @@ pub fn start(
         short: false,
     };
     match launch::start(state_dir, &job) {
-        Ok(Started::Started(id) | Started::Has(id)) => {
-            Ok(Chat::set(conn, &chat.id, Some(&id), "started", "")?)
+        Ok(started) => {
+            let (Started::Started(id) | Started::Has(id)) = &started;
+            Chat::set(conn, &chat.id, Some(id), "started", "")?;
+            Ok(matches!(started, Started::Started(_)))
         }
         Err(why) => {
             status(
@@ -69,19 +72,19 @@ pub fn start(
     }
 }
 
-/// The chat's live session, started first when it has none.
+/// The chat's live session, started first when it has none; true when this call started it (see `start`).
 pub fn ensure(
     state_dir: &StateDir,
     conn: &mut Connection,
     chat: &Chat,
     now: i64,
-) -> Result<Record, Error> {
+) -> Result<(Record, bool), Error> {
     if let Some(record) = live(conn, chat) {
-        return Ok(record);
+        return Ok((record, false));
     }
-    start(state_dir, conn, chat, "", now)?;
+    let made = start(state_dir, conn, chat, "", now)?;
     let started = Chat::get(conn, &chat.id).ok_or(Error::Gone)?;
-    live(conn, &started).ok_or(Error::NotStarted)
+    Ok((live(conn, &started).ok_or(Error::NotStarted)?, made))
 }
 
 /// A text through the chat's secret cut: the New ticket chat cuts, the Ticket chat keeps all. (The text, what was cut.)
@@ -94,7 +97,7 @@ fn cleaned(chat: &Chat, text: &str) -> (String, Vec<String>) {
 }
 
 /// Your message: kept in the thread with its files and texts (`attach/<n>` of the chat's folder) and typed into the
-/// chat's session, which starts first when it has none. The replies of told sessions since your last message go along
+/// chat's session; a message that starts the session is in its first prompt instead. The replies of told sessions since your last message go along
 /// with it ("Since your last message: …"); each attachment goes by its name and where it is. While a told session
 /// waits for your answer (it asked back), the message goes to that session instead, and the chat's own is not started.
 pub fn send(
@@ -139,13 +142,16 @@ pub fn send(
         sent?;
         return Ok(Chat::messages(conn, &chat.id, first - 1));
     }
-    let record = match ensure(state_dir, conn, chat, now) {
-        Ok(record) => record,
+    let (record, in_prompt) = match ensure(state_dir, conn, chat, now) {
+        Ok(found) => found,
         Err(why) => {
             Chat::mark(conn, &chat.id, n, "sent", json!(false));
             return Err(why);
         }
     };
+    if in_prompt {
+        return Ok(Chat::messages(conn, &chat.id, first - 1));
+    }
     let typed = if since.is_empty() {
         told
     } else {

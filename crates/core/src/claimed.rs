@@ -22,12 +22,21 @@ pub fn rows(read: &Value) -> impl Iterator<Item = &Value> {
         .flat_map(|name| read[name].as_array().into_iter().flatten())
 }
 
-/// The story of a subtask in the kept read of your tickets.
+/// The story a ticket belongs to: its parent, only when the ticket is a real subtask. A Task under an epic is a lone
+/// ticket, as in the old app's `search.story`.
+pub fn story_in(row: &Value) -> Option<&str> {
+    row["parent"]["key"]
+        .as_str()
+        .filter(|_| row["subtask"] == true)
+}
+
+/// The story of a real subtask in the kept read of your tickets; none for a Task under an epic.
 pub fn story_of(conn: &Connection, key: &str) -> Option<String> {
     let read = Claims(conn).read()?;
     let story = rows(&read)
         .find(|row| row["key"] == key)
-        .and_then(|row| row["parent"]["key"].as_str().map(String::from));
+        .and_then(story_in)
+        .map(String::from);
     story
 }
 

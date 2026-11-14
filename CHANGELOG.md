@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A chat's first message holds the thread, a lone Task is its own story, and its key is told
+
+- **Fixed** A chat's first prompt now holds the thread so far, so the message that starts its session is no longer lost.
+  The newest message goes in whole; older ones are cut at 800 characters.
+- **Fixed** A ticket that a Task's session asks for is drafted under that Task, not under its epic.
+- **Changed** A Task under an epic now keeps its own decisions, not its epic's. Decisions kept under the epic stay there.
+- **Fixed** The new key reaches the story's running session when the asking session has ended. A failed tell is tried
+  again at each check, for an ask of the last day, and sent once.
+
 ### The New ticket draft looks up an assignee in Jira
 
 - **Fixed** A name you give as the assignee is now looked up in Jira. One match keeps its account id and shows the name;

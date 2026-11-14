@@ -20,7 +20,7 @@ fn a_subtask_names_its_storys_title_number() {
 #[test]
 fn a_subtask_is_held_by_its_storys_claim_and_nobody_else_is() {
     let mut conn = conn();
-    let read = r#"{"rows": [{"key": "ORD-5", "parent": {"key": "ORD-1"}}], "family": []}"#;
+    let read = r#"{"rows": [{"key": "ORD-5", "subtask": true, "parent": {"key": "ORD-1"}}], "family": []}"#;
     keep::serve_put(&mut conn, READ, read).expect("the read");
     assert!(held(&conn, "ORD-5").is_none(), "no claim, no hold");
     keep::note_put(&mut conn, NOTE, "ORD-1", r#"{"by": "you", "at": "t"}"#).expect("claim");
@@ -31,4 +31,15 @@ fn a_subtask_is_held_by_its_storys_claim_and_nobody_else_is() {
         held(&conn, "").is_none(),
         "a PR that names no ticket is free"
     );
+}
+
+#[test]
+fn a_task_under_an_epic_is_its_own_story() {
+    let mut conn = conn();
+    let read = r#"{"rows": [{"key": "ORD-5", "subtask": true, "parent": {"key": "ORD-1"}},
+        {"key": "ORD-7", "subtask": false, "parent": {"key": "EP-1"}}], "family": []}"#;
+    keep::serve_put(&mut conn, READ, read).expect("the read");
+    assert_eq!(story_of(&conn, "ORD-5").as_deref(), Some("ORD-1"));
+    assert_eq!(story_of(&conn, "ORD-7"), None);
+    assert_eq!(crate::story::Story::of(&conn, "ORD-7").key, "ORD-7");
 }

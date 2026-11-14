@@ -447,7 +447,7 @@ pub fn follow(
         read::all(read)
             .into_iter()
             .find(|row| row["key"] == key)
-            .and_then(|row| points::story_of(row).map(String::from))
+            .and_then(|row| prw_core::claimed::story_in(row).map(String::from))
     };
     // nothing for a story that is not yours or its subtasks: a Jira write cannot be taken back
     let reached: Vec<_> = points::found(state_dir, conn, read)

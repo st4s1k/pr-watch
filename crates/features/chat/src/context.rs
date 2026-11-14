@@ -4,6 +4,16 @@
 use prw_core::chat::{Chat, NEW_TICKET, TICKET};
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
+use serde_json::Value;
+
+use crate::{attach, view::QUIET};
+
+/// The thread goes into the first prompt: a session started again, or by a first message, reads what was said.
+const SO_FAR: &str = "\nThe chat so far (you may have been started again; your user may have written while you were away):\n";
+/// The newest messages the first prompt holds.
+const RECENT: usize = 40;
+/// The longest an older message is kept in the first prompt, in characters; the newest goes in whole.
+const LONGEST_LINE: usize = 800;
 
 /// Every chat's first message holds it: the session's window is not read, only the thread.
 const ONLY_THE_CHAT: &str = "You talk to your user only through the chat: they read what you send with `prw chat {id} say`. \
@@ -31,8 +41,47 @@ end a session, push, commit, merge or write to Jira. `prw ticket-draft {id} edit
 of its subtasks that your user applies with Update. A text your user will paste elsewhere goes alone in its own message, so Copy takes only it. \
 Such a text is a Jira comment, a message to a colleague or a query. Write every message to the prw-writing-std skill.\n{extra}";
 
-/// The first message of the chat's session.
-pub fn text(state_dir: &StateDir, chat: &Chat, extra: &str) -> String {
+/// The thread as lines "<who>: <text>": the newest 40 messages without the app's own status lines; "" when there is none.
+fn so_far(messages: &[Value]) -> String {
+    let said: Vec<&Value> = messages
+        .iter()
+        .filter(|one| !QUIET.contains(&one["kind"].as_str().unwrap_or("")))
+        .collect();
+    let recent = &said[said.len().saturating_sub(RECENT)..];
+    let lines: Vec<String> = recent
+        .iter()
+        .enumerate()
+        .map(|(at, one)| {
+            let longest = if at + 1 == recent.len() {
+                usize::MAX
+            } else {
+                LONGEST_LINE
+            };
+            let who = match one["who"].as_str() {
+                Some("you") => "You",
+                _ => one["fields"]["from"].as_str().unwrap_or("Session"),
+            };
+            let text: String = one["text"]
+                .as_str()
+                .unwrap_or("")
+                .chars()
+                .take(longest)
+                .collect();
+            let attachments = one["fields"]["attachments"]
+                .as_array()
+                .map_or(&[][..], Vec::as_slice);
+            format!("{who}: {}\n", attach::told(&text, attachments))
+        })
+        .collect();
+    if lines.is_empty() {
+        String::new()
+    } else {
+        format!("{SO_FAR}{}", lines.concat())
+    }
+}
+
+/// The first message of the chat's session: what it is for, then the thread so far (`messages`).
+pub fn text(state_dir: &StateDir, chat: &Chat, extra: &str, messages: &[Value]) -> String {
     let settings = Settings::of(state_dir);
     let repos = settings
         .watched()
@@ -56,13 +105,14 @@ pub fn text(state_dir: &StateDir, chat: &Chat, extra: &str) -> String {
         TICKET => TICKET_TEXT,
         _ => "",
     };
-    format!("{ONLY_THE_CHAT}{template}")
+    let first = format!("{ONLY_THE_CHAT}{template}")
         .replace("{id}", &chat.id)
         .replace("{key}", chat.args["key"].as_str().unwrap_or(""))
         .replace("{site}", &value("jira_site"))
         .replace("{team}", &value("jira_team"))
         .replace("{repos}", &repos)
-        .replace("{extra}", &format!("{about}{extra}"))
+        .replace("{extra}", &format!("{about}{extra}"));
+    format!("{first}{}", so_far(messages))
 }
 
 #[cfg(test)]

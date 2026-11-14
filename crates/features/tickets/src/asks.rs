@@ -1,6 +1,6 @@
 //! The asks of a ticket's session for a ticket: `prw ticket-needed` says one is needed, My tickets shows it, and the
 //! New ticket chat drafts it. Each ask is {id, key, story, what, why, session, at, count, state, chat, how, created,
-//! told, hidden, withdrawn}. state: open, chat (a chat drafts it; it reads as open again when that chat ended with
+//! yours, told, hidden, withdrawn}. `yours`: the new ticket is assigned to you. `told`: its asker heard the key (or is being told it now). state: open, chat (a chat drafts it; it reads as open again when that chat ended with
 //! nothing created), created (the key is in `created`), not needed, withdrawn (its own story's session took the work).
 use crate::Error;
 use prw_core::chat::{Chat, ENDED};

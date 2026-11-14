@@ -27,7 +27,7 @@ use crate::ended::Ended;
 use crate::event::StepEvent;
 use crate::flow::TABLE;
 use crate::left::Left;
-use crate::points::{story_of, Story as StoryRows};
+use crate::points::Story as StoryRows;
 use crate::step::Step;
 use crate::who::OnTicket;
 use crate::work::Work;
@@ -673,7 +673,7 @@ pub(crate) fn tell_to_finish(
     let story = rows
         .iter()
         .find(|row| row["key"] == key)
-        .and_then(|row| story_of(row))
+        .and_then(|row| prw_core::claimed::story_in(row))
         .map(|story| StoryRows::of(&rows, story, &prs));
     let word = merged_word(key, &merged_number(conn, key), story.as_ref());
     Some(match Ticket::of(conn, key).tell(state_dir, conn, &word) {

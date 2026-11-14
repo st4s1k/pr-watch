@@ -100,22 +100,24 @@ pub fn remove(state_dir: &StateDir, dry: bool) -> (Tally, Vec<String>) {
     let git = Git::find();
     for worktree in worktrees {
         let shown = worktree.display();
-        let ready = git
-            .as_ref()
-            .map_err(|why| why.to_string())
-            .and_then(|git| {
-                clone_of(&worktree)
-                    .map(|clone| (git, clone))
-                    .map_err(|why| why.to_string())
-            })
-            .and_then(|(git, clone)| work(git, &worktree).map_or(Ok((git, clone)), Err));
-        let (git, clone) = match ready {
+        let git = match &git {
+            Ok(git) => git,
             Err(why) => {
                 lines.push(format!("worktree kept, {why}: {shown}"));
                 continue;
             }
-            Ok(ready) => ready,
         };
+        let clone = match clone_of(&worktree) {
+            Ok(clone) => clone,
+            Err(why) => {
+                lines.push(format!("worktree kept, {why}: {shown}"));
+                continue;
+            }
+        };
+        if let Some(why) = work(git, &worktree) {
+            lines.push(format!("worktree kept, {why}: {shown}"));
+            continue;
+        }
         if dry {
             lines.push(format!(
                 "worktree would be removed: {shown} ({})",

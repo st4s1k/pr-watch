@@ -13,6 +13,7 @@ use prw_errors::{json as record_json, Report};
 use serde_json::{json, Value};
 
 use crate::app::App;
+use crate::error::Read;
 
 type Query_ = Query<HashMap<String, String>>;
 
@@ -36,7 +37,7 @@ fn panel(app: &App, message: Option<&str>) -> Response {
     let shared = &app.shared;
     let read = shared
         .reader()
-        .and_then(|conn| prw_errors::list(&conn, true).map_err(|why| why.to_string()));
+        .and_then(|conn| prw_errors::list(&conn, true).map_err(Read::from));
     match read {
         Err(why) => failed(why),
         Ok(records) => {
@@ -181,8 +182,7 @@ async fn logs_sheet(State(app): State<App>, Query(query): Query_) -> Response {
         return (StatusCode::BAD_REQUEST, Json(said)).into_response();
     };
     let read = app.shared.reader().and_then(|conn| {
-        logs::answer(&app.shared.state_dir, &conn, &ask, clock::now())
-            .map_err(|why| why.to_string())
+        logs::answer(&app.shared.state_dir, &conn, &ask, clock::now()).map_err(Read::from)
     });
     read.map_or_else(failed, |found| Json(found).into_response())
 }

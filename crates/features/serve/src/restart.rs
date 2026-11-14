@@ -3,6 +3,8 @@
 use prw_core::statedir::StateDir;
 use std::process::{Command, Stdio};
 
+use crate::error::Restart;
+
 /// The next `prw serve` of one settings folder.
 pub struct NextServe<'a>(&'a StateDir);
 
@@ -13,8 +15,8 @@ impl<'a> NextServe<'a> {
 
     /// Starts it from this program's path, which the swap made the new app's.
     #[allow(clippy::disallowed_methods)] // stray: no owner item yet
-    pub fn start(&self) -> Result<(), String> {
-        let program = std::env::current_exe().map_err(|why| why.to_string())?;
+    pub fn start(&self) -> Result<(), Restart> {
+        let program = std::env::current_exe().map_err(Restart::NoOwnPlace)?;
         let mut command = Command::new(program);
         command
             .arg("serve")
@@ -26,6 +28,6 @@ impl<'a> NextServe<'a> {
             .stderr(Stdio::null());
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
-        command.spawn().map(|_| ()).map_err(|why| why.to_string())
+        command.spawn().map(|_| ()).map_err(Restart::NotStarted)
     }
 }

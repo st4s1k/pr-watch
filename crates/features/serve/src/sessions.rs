@@ -15,6 +15,7 @@ use serde_json::json;
 use tokio::sync::watch;
 
 use crate::app::{App, Shared};
+use crate::error::Read;
 
 /// How often the sessions are looked over: hosts gone, sessions idle too long.
 const TICK: Duration = Duration::from_secs(30);
@@ -36,10 +37,10 @@ async fn list(State(app): State<App>, Query(ask): Query<HashMap<String, String>>
     let read = app
         .shared
         .reader()
-        .and_then(|conn| page::sheet(&app.shared.state_dir, &conn, page).map_err(String::from));
+        .and_then(|conn| page::sheet(&app.shared.state_dir, &conn, page).map_err(Read::from));
     match read {
         Ok(sheet) => Json(sheet).into_response(),
-        Err(why) => failed(StatusCode::INTERNAL_SERVER_ERROR, &why),
+        Err(why) => failed(StatusCode::INTERNAL_SERVER_ERROR, &why.to_string()),
     }
 }
 
@@ -49,7 +50,7 @@ pub async fn end_rogue(app: &App, id: &str) -> Response {
     let sheet = app
         .shared
         .reader()
-        .and_then(|conn| view::sheet(&app.shared.state_dir, &conn).map_err(String::from));
+        .and_then(|conn| view::sheet(&app.shared.state_dir, &conn).map_err(Read::from));
     let Ok(sheet) = sheet else {
         return failed(
             StatusCode::INTERNAL_SERVER_ERROR,

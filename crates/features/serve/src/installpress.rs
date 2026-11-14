@@ -13,14 +13,12 @@ use prw_install::uninstall::{self, Ask, Outcome};
 use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
+use crate::error::Uninstall;
 
 /// Uninstall, then stop this prw serve a second after the answer went out.
-pub async fn run(shared: Arc<Shared>, ask: Ask) -> Result<Outcome, String> {
+pub async fn run(shared: Arc<Shared>, ask: Ask) -> Result<Outcome, Uninstall> {
     let dir = shared.state_dir.clone();
-    let done = tokio::task::spawn_blocking(move || uninstall::run(&dir, &ask))
-        .await
-        .map_err(|why| why.to_string())
-        .and_then(|done| done.map_err(|why| why.to_string()))?;
+    let done = tokio::task::spawn_blocking(move || uninstall::run(&dir, &ask)).await??;
     tokio::spawn(async move {
         tokio::time::sleep(Duration::from_secs(1)).await;
         let _ = shared.quit.send(true);
@@ -46,7 +44,7 @@ async fn uninstall(State(app): State<App>, Json(request): Json<Value>) -> Respon
         .into_response(),
         Err(why) => (
             StatusCode::BAD_REQUEST,
-            Json(json!({"ok": false, "lines": [why]})),
+            Json(json!({"ok": false, "lines": [why.to_string()]})),
         )
             .into_response(),
     }

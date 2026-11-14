@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Below 820 px the cards take the whole width
+
+- **Fixed** On a phone or a window under 820 px, the page is now one column and the cards use the whole width.
+  Before, they got 61 % of it unless you had dragged the side column.
+
 ## v1.378.1 · 2026-11-14
 
 ### Tickets, the tab and the words: one file per type

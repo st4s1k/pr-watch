@@ -11,13 +11,15 @@ use prw_core::store::Connection;
 use prw_core::{clock, jira};
 use serde_json::{json, Value};
 
+use crate::auto::{queued, Auto};
+use crate::ended::Ended;
 use crate::family::{self, Family};
+use crate::order::Needs;
 use crate::prs::{self, Pr};
+use crate::storystart::StoryStart;
 use crate::ticket::Ticket;
-use crate::{
-    auto, button, card, ended, moves, mysession, order, others, read, stage, storystart, triage,
-    waiting, who,
-};
+use crate::who::OnTicket;
+use crate::{button, card, moves, mysession, others, read, stage, triage};
 use crate::{path, statusfolds::Folds};
 
 const NOBODY: &str = "Nobody";
@@ -128,6 +130,9 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let stage_state = stage_line
         .as_ref()
         .and_then(|one| one["state"].as_str().map(String::from));
+    let ended = Ended {
+        state_dir: kept.state_dir,
+    };
     let now = if theirs {
         let whose = row["assignee"]
             .as_str()
@@ -135,7 +140,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
             .or(kept.sorted)
             .unwrap_or(NOBODY);
         json!({"kind": "theirs", "tone": "", "text": whose, "title": "Not yours: PR Watch leaves it alone"})
-    } else if let Some(line) = ended::line(kept.state_dir, kept.conn, key) {
+    } else if let Some(line) = ended.line(kept.conn, key) {
         line
     } else if let Some(shown) = (!read::done(row)).then(|| prs::shown(kept.prs)).flatten() {
         stage::pr_line(kept.conn, kept.prs, stage_state.as_deref()).unwrap_or_else(|| {
@@ -147,12 +152,13 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
         && kept.prs.is_empty()
         && button::no_session(kept.conn, key)
     {
-        who::line(kept.conn, key)
-            .or_else(|| {
-                kept.queued
-                    .map(|(place, most)| waiting::queued(place, most))
-            })
-            .unwrap_or(Value::Null)
+        OnTicket {
+            conn: kept.conn,
+            key,
+        }
+        .line()
+        .or_else(|| kept.queued.map(|(place, most)| queued(place, most)))
+        .unwrap_or(Value::Null)
     } else {
         Value::Null
     };
@@ -528,13 +534,16 @@ pub fn answer(state_dir: &StateDir, conn: &Connection) -> Value {
     let said = moves::said(conn, clock::now());
     let prs = prs::by_ticket(conn);
     let steps = Ticket::with_steps(conn, &all);
-    let needs = order::needs(conn, &all);
+    let needs = Needs::of(conn, &all);
     let keys: Vec<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
     let heads: HashSet<&str> = all
         .iter()
         .filter_map(|row| row["parent"]["key"].as_str())
         .collect();
-    let (queue, most) = (auto::queue(state_dir, conn, &data), auto::most(state_dir));
+    let (queue, most) = {
+        let auto = Auto { state_dir };
+        (auto.queue(conn, &data), auto.most())
+    };
     let sorted = triage::words(conn, &data);
     let families = family::all(&all);
     let mut lines: HashMap<String, Value> = all
@@ -552,7 +561,7 @@ pub fn answer(state_dir: &StateDir, conn: &Connection) -> Value {
                 conn,
                 me: data["me"].as_str().unwrap_or(""),
                 prs: prs.get(&key).map_or(&[], Vec::as_slice),
-                blocker: order::blocker(&all, (&steps, &needs), &key),
+                blocker: needs.blocker(&all, &steps, &key),
                 by_itself: flow["build"] == true,
                 queued: queue
                     .iter()
@@ -585,7 +594,7 @@ pub fn answer(state_dir: &StateDir, conn: &Connection) -> Value {
     lift_owner(&units, &mut lines);
     for story in &keys {
         if heads.contains(story) {
-            storystart::shown(conn, &all, &steps, &needs, story, &mut lines);
+            StoryStart::shown(conn, &all, &steps, &needs, story, &mut lines);
         }
     }
     let mut shown = groups(&units, &lines, &data, &Folds::kept(state_dir, conn, &data));

@@ -6,10 +6,11 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
+use crate::ended::Ended;
 use crate::plan::Plan;
 use crate::prs::Pr;
 use crate::ticket::Ticket;
-use crate::{claims, dialog, ended, words};
+use crate::{claims, dialog, words};
 
 const YOU: &str = "You:";
 const NOT_YOU: &str = "Nothing for you now:";
@@ -79,6 +80,7 @@ fn own_task_of(conn: &Connection, key: &str, step: Option<&str>) -> Option<Strin
 pub fn of(state_dir: &StateDir, conn: &Connection, key: &str, plan: &Plan, prs: &[Pr]) -> Value {
     let step = Ticket::of(conn, key).step_word();
     let step = step.as_deref();
+    let ended = Ended { state_dir };
     let (say, yours) = if let Some(why) = own_task_of(conn, key, step) {
         (format!("your own task · {why}."), true)
     } else if step == Some("done") {
@@ -88,7 +90,7 @@ pub fn of(state_dir: &StateDir, conn: &Connection, key: &str, plan: &Plan, prs: 
             "you stopped it. Resume goes on from its plan.".to_string(),
             true,
         )
-    } else if ended::of(state_dir, conn, key).is_some() {
+    } else if ended.of(conn, key).is_some() {
         (
             "its session ended. Resume goes on from its plan.".to_string(),
             true,

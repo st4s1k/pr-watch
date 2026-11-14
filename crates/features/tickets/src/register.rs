@@ -2,12 +2,13 @@
 use prw_core::check::Place;
 use prw_core::table::Registry;
 
-use crate::{question, step, storyline};
+use crate::storyline::StoryLine;
+use crate::{question, step};
 
 pub fn register(registry: &mut Registry) {
     registry.add(step::table());
     registry.add(question::table());
-    registry.add_step(Place::Before, storyline::write);
+    registry.add_step(Place::Before, StoryLine::write);
 }
 
 #[cfg(test)]

@@ -26,6 +26,13 @@ fn pr_of(id: &str, ticket: &str, number: &str) -> Option<String> {
     Some(PrKey::new(repo, number.parse().ok()?).to_string())
 }
 
+/// The fix sessions no record knows, at `now`, with the check's read `data`.
+pub struct Strays<'a> {
+    pub state_dir: &'a StateDir,
+    pub data: &'a serde_json::Value,
+    pub now: i64,
+}
+
 /// True when the kept read has `ticket` in Done.
 fn closed(data: &serde_json::Value, ticket: &str) -> bool {
     read::all(data)
@@ -33,52 +40,54 @@ fn closed(data: &serde_json::Value, ticket: &str) -> bool {
         .any(|row| row["key"] == ticket && read::done(row))
 }
 
-fn over(conn: &Connection, key: &str) -> bool {
-    door::read(conn, "pr", key)
-        .ok()
-        .flatten()
-        .and_then(|kept| prw_pr::pr::Pr::parse(&kept.state))
-        .is_some_and(prw_pr::pr::Pr::has_ended)
-}
+impl Strays<'_> {
+    fn over(conn: &Connection, key: &str) -> bool {
+        door::read(conn, "pr", key)
+            .ok()
+            .flatten()
+            .and_then(|kept| prw_pr::pr::Pr::parse(&kept.state))
+            .is_some_and(prw_pr::pr::Pr::has_ended)
+    }
 
-/// The check's turn: each such session is ended; the lines say which.
-pub fn end(
-    state_dir: &StateDir,
-    conn: &Connection,
-    data: &serde_json::Value,
-    now: i64,
-) -> Vec<String> {
-    let owned: Vec<String> = record::live(conn)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|one| one.host)
-        .collect();
-    let mut lines = Vec::new();
-    for host in Client::new(state_dir).list() {
-        let (id, ticket, number) = (
-            host["id"].as_str().unwrap_or_default(),
-            host["ticket"].as_str().unwrap_or_default(),
-            host["pr"].as_str().unwrap_or_default(),
-        );
-        let since = host["since"].as_str().and_then(clock::parse).unwrap_or(now);
-        let Some(key) = pr_of(id, ticket, number) else {
-            continue;
-        };
-        if host["job"] != FIX
-            || owned.iter().any(|one| one == id)
-            || host["attached"] == true
-            || now - since < IDLE
-            || !closed(data, ticket)
-            || !over(conn, &key)
-        {
-            continue;
-        }
-        if Client::new(state_dir).end(id).is_ok() {
-            lines.push(format!(
+    /// The check's turn: each such session is ended; the lines say which.
+    pub fn end(&self, conn: &Connection) -> Vec<String> {
+        let Self {
+            state_dir,
+            data,
+            now,
+        } = *self;
+        let owned: Vec<String> = record::live(conn)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|one| one.host)
+            .collect();
+        let mut lines = Vec::new();
+        for host in Client::new(state_dir).list() {
+            let (id, ticket, number) = (
+                host["id"].as_str().unwrap_or_default(),
+                host["ticket"].as_str().unwrap_or_default(),
+                host["pr"].as_str().unwrap_or_default(),
+            );
+            let since = host["since"].as_str().and_then(clock::parse).unwrap_or(now);
+            let Some(key) = pr_of(id, ticket, number) else {
+                continue;
+            };
+            if host["job"] != FIX
+                || owned.iter().any(|one| one == id)
+                || host["attached"] == true
+                || now - since < IDLE
+                || !closed(data, ticket)
+                || !Self::over(conn, &key)
+            {
+                continue;
+            }
+            if Client::new(state_dir).end(id).is_ok() {
+                lines.push(format!(
                 "{key}: the session on {ticket} ended: ticket closed, PR merged or closed, idle {} h",
                 (now - since) / 3600
             ));
+            }
         }
+        lines
     }
-    lines
 }

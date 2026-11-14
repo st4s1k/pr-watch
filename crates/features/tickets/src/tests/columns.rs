@@ -39,7 +39,8 @@ fn rank_by_the_board() {
         &["Testing"],
         &["Closed", "Won't Do"],
     ]);
-    let at = |board: &Columns, name: &str| rank(board, &cats, name, category_of(&cats, name));
+    let at =
+        |board: &Columns, name: &str| board.rank(&cats, name, Columns::category_of(&cats, name));
     let names = ["Pending", "Ready to Test", "Testing", "Closed", "Won't Do"];
     let ranks: Vec<_> = names.iter().map(|n| at(&one, n)).collect();
     assert!(ranks.windows(2).all(|pair| pair[0] < pair[1]), "{ranks:?}");
@@ -55,13 +56,14 @@ fn passed_by_column_order() {
         .iter()
         .map(|name| vec![name.to_string()])
         .collect();
-    let check = |status, category| passed(Some(&columns), status, category, "Ready to Test");
+    let check =
+        |status, category| Columns::passed(Some(&columns), status, category, "Ready to Test");
     assert!(check("Pending", "done"));
     assert!(check("Verified on Dev", "indeterminate"));
     assert!(check("Ready to Test", "indeterminate"));
     assert!(!check("Pending", "indeterminate"));
     assert!(!check("Blocked", "indeterminate"));
-    assert!(!passed(
+    assert!(!Columns::passed(
         None,
         "Verified on Dev",
         "indeterminate",

@@ -8,7 +8,7 @@ use super::suite::Ran;
 use super::{gitlock, release_suite, yielding, Item, JobWorld, Lock, TestsWorld};
 use crate::cmds::{targetsweep, testsweep};
 use crate::control::holds::{self, ALL};
-use crate::control::runners::{tests_command, TESTS};
+use crate::control::runners::{retried, tests_command, TESTS};
 use crate::control::id_of;
 use crate::loops::cmd as loops;
 use crate::loops::lane::stamp_of;
@@ -182,7 +182,7 @@ impl TestsWorld for Real {
 
     /// Its pane's process ended and the job started in it afresh
     fn again(&mut self) {
-        let command = tests_command(&self.ship.q.tools.display().to_string());
+        let command = retried(&tests_command(&self.ship.q.tools.display().to_string())); // the new build may be half written
         let _ = Command::new("tmux").args(["respawn-pane", "-k", "-t", TESTS, &command]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
     }
 

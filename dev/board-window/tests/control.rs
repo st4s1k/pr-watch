@@ -553,7 +553,7 @@ fn restart_marks_each_runner_that_runs_and_waits_in_its_own_session() {
         "kill pr-watch-watchdog".to_string(),
         format!("start pr-watch-watchdog {NICE} {t}/board-window/target/release/prw-dev run watch"),
         format!("start pr-watch-tests {NICE} {t}/board-window/target/release/prw-dev run tests"),
-        format!("start pr-watch-restart LANE= {t}/board-window/target/release/prw-dev run restart-wait"),
+        format!("start pr-watch-restart n=0; until LANE= {t}/board-window/target/release/prw-dev run restart-wait; do n=$((n+1)); [ $n -ge 12 ] && break; sleep 10; done"),
     ]);
     for mark in [".restart-pr-watch-bugs", ".restart-pr-watch-tools-runner", ".restarting"] {
         assert!(lab.state(mark).exists(), "{mark}");

@@ -59,6 +59,12 @@ pub(crate) fn watchdog_command(t: &str) -> String {
     format!("{NICE} {} watch", run_line(Path::new(t)))
 }
 
+/// A command that starts again, up to 12 times 10 s apart, while it ends with a failure: a respawn on a new build meets the
+/// program half written (2026-11-14: the watchdog never came back after a code change at 10:33). A clean end stays an end
+pub(crate) fn retried(command: &str) -> String {
+    format!("n=0; until {command}; do n=$((n+1)); [ $n -ge 12 ] && break; sleep 10; done")
+}
+
 /// The command of a loop beside the runners: the health check every 30 s (the runners and the dev board read health.json), PR
 /// Watch's new error records triaged, the full suite on each release
 fn loop_command(t: &str, name: &str) -> String {

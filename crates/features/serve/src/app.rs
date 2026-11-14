@@ -16,6 +16,7 @@ use prw_pr::check::Check;
 use tokio::sync::{broadcast, watch};
 
 use crate::address::Address;
+use crate::error::{Read, Start};
 use crate::once::Once;
 use crate::phone::Phone;
 use crate::routes::router;
@@ -51,8 +52,8 @@ pub struct App {
 
 impl Shared {
     /// A connection of its own for a read: the writing one is not held while the cards are put together.
-    pub fn reader(&self) -> Result<Connection, String> {
-        prw_core::store::open(&self.state_dir.db()).map_err(|why| why.to_string())
+    pub fn reader(&self) -> Result<Connection, Read> {
+        Ok(store::open(&self.state_dir.db())?)
     }
 
     pub fn with_db<T>(&self, work: impl FnOnce(&mut Connection) -> T) -> T {
@@ -84,7 +85,7 @@ pub fn run(
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-        .map_err(|why| usage(format!("no runtime: {why}")))?;
+        .map_err(|why| usage(Start::NoRuntime(why)))?;
     runtime.block_on(serve(state_dir, pages, registry, checker, after_listen))?;
     runtime.shutdown_timeout(Duration::from_secs(2));
     Ok(String::new())
@@ -102,10 +103,7 @@ async fn serve(
     let mut address = Address::of(&mut conn);
     let token = address.token()?;
     let listener = address.bind().await?;
-    let port = listener
-        .local_addr()
-        .map_err(|why| usage(why.to_string()))?
-        .port();
+    let port = listener.local_addr().map_err(usage)?.port();
     let kept = state_dir.clone();
     std::panic::set_hook(Box::new(move |info| {
         let said = format!("serve: a task panicked: {info}");

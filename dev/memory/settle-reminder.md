@@ -2,7 +2,10 @@
 name: settle-reminder
 description: "Clear by topic, not chat size; run /settle myself at once when a topic settles; a new topic waits in dev/topics/; the hand-over points at the waiting ones"
 metadata:
+  node_type: memory
   type: feedback
+  originSessionId: 3dc01813-f91f-4032-8807-2e8083b3e8c4
+  modified: 2026-11-14T01:30:40.905Z
 ---
 
 Clear by topic, not by size. A topic is settled when its decision is in DECISIONS.md, its item is queued and the maintainer's last reply raises nothing more. Then I run the settle skill myself, at once (2026-11-01, 2026-11-08 "settle after every settled topic"). The 15 MB size hook is only a backstop.
@@ -19,4 +22,5 @@ Clear by topic, not by size. A topic is settled when its decision is in DECISION
 - The settle sweep keeps a topic whose state holds "follow-up", whatever word comes first (2026-11-08 fixing-not-freed).
 - Always check the open topics (`/topics`, dev/topics/) and ask the maintainer to address them, so few stay open. They do not want 20+ open: too much decision making. While they are away, decide alone with the Recommended pick and write the reasons in the topic and DECISIONS (2026-11-13 03:00).
 - Never bring a bare topic: each one gets a dig first (facts, options each with pros and cons, a pick argued and defended against each other option, at most three questions; enough to decide from alone, 03:22), and I ask with the pick as Recommended. A topic a runner writes (a test red after two fixes, DECISIONS 2026-11-13 03:20) gets its dig as soon as I see it (2026-11-13 03:21).
+- At night, while the maintainer sleeps, settle each topic as it closes, and hand over once the chat passes about 5 MB, even with no topic open. That stops the chat growing all night and wasting usage (2026-11-14 03:30, "don't forget to settle, handover and clear sometimes").
 - 2026-11-13 02:45-03:27: I worked six topics in one chat and marked them settled only when the maintainer asked "when should settle happen?". The moment a decision is written and its queue agent is started, run /settle in that same reply; a new message then rides along as `carried`, never worked here.

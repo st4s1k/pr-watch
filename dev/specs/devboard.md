@@ -180,7 +180,7 @@ The maintainer, 2026-10-21: "group sections in cards by build, bug, test", yes t
 (`dev/mockups/tests-lane/tests-lane.png`, middle and right panels). The board is one column. The top group comes
 first with no heading (the maintainer, 2026-10-21: "sessions and released go into shared, but there will be no shared
 heading and no log heading, cause it's on top, the first one"): Runners, Usage, Sessions, Released. Stuck is a Status popup row; Notifications and Errors are cards.
-Then five lanes under Queues, **Features**, **Bugs**, **Tests**, **Tools**, **Refactor** (`board-window/src/lane.rs`), each over its In flight card, its Done, its Queue and its Parked (the cards are
+Then five lanes under Lanes (its title adds up their waiting, done, parked and later counts), **Features**, **Bugs**, **Tests**, **Tools**, **Refactor** (`board-window/src/lane.rs`), each over its In flight card, its Done, its Queue and its Parked (the cards are
 titled In flight, Done, Queue and Parked: the maintainer, 2026-11-08: "done section should be above the queue section"). A heading is an icon, the name, a pill (Building since 04:04, Idle, Waits for Bugs, Paused by you, Paused for usage, Not read)
 and "N waiting, done, parked" (0 too; done green, parked amber, else grey), and a dim rule under it. A click on the heading's words folds the lane to that line,
 as a card's title line does; a folded lane draws none of its cards. The Tools lane is folded at first.

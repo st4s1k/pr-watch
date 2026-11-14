@@ -1,7 +1,8 @@
 // How a table's cells show their words: a row's place, its title (the pause mark before it, a grey note after it, an
 // error's triage line under it), a pill, what explains it, when, a sha; faded from the row where builds pause. An open row (a
-// click opened it in place) keeps its first line, as a closed row has it; its whole title and what the read has about
-// it go under that line, across the table from the Title column's left edge (tables.rs draws them in the last cell).
+// click opened it in place) has its title whole and wrapped in its own Title cell, the other cells on its first line; the
+// line under the title and what the read has about it go under that, across the table from the Title column's left edge
+// (tables.rs draws them in the last cell).
 use crate::icons::Icon;
 use crate::parts::{cut, pill};
 use crate::rowmenu::{own_tip, STOPS};
@@ -60,12 +61,11 @@ fn marks(ui: &mut Ui, r: &Row) {
 }
 
 /// A cell's words cut to the cell; when they are cut, their full text is the one hover text there (not the row's tip too)
-fn cut_here(ui: &mut Ui, words: &str, font: FontId, colour: Color32) -> bool {
+fn cut_here(ui: &mut Ui, words: &str, font: FontId, colour: Color32) {
     let (res, was_cut) = cut(ui, words, font, colour);
     if was_cut {
         own_tip(&res);
     }
-    was_cut
 }
 
 /// A row's grey note after its title (the maintainer, 2026-11-02: "after <item>" by the title)
@@ -101,8 +101,8 @@ fn part_mark(ui: &mut Ui, number: &str, r: &Row, faded: bool) {
     ui.label(RichText::new(number).color(fade(TEXT3, faded)));
 }
 
-/// The title cut to the room less the note's, then the note. Says whether the title was cut
-fn titled(ui: &mut Ui, words: &str, r: &Row, faded: bool) -> bool {
+/// The title cut to the room less the note's, then the note
+fn titled(ui: &mut Ui, words: &str, r: &Row, faded: bool) {
     let ink = fade(title_ink(words, r), faded);
     if r.note.is_empty() {
         return cut_here(ui, words, regular(BODY), ink);
@@ -110,18 +110,32 @@ fn titled(ui: &mut Ui, words: &str, r: &Row, faded: bool) -> bool {
     let gap = 6.0;
     let room = ui.available_width() - gap - width(ui.ctx(), &r.note, regular(SMALL));
     let line = Layout::left_to_right(Align::Center);
-    let was_cut = ui
-        .allocate_ui_with_layout(vec2(room.max(20.0), ui.available_height()), line, |ui| {
-            cut_here(ui, words, regular(BODY), ink)
-        })
-        .inner;
+    ui.allocate_ui_with_layout(vec2(room.max(20.0), ui.available_height()), line, |ui| {
+        cut_here(ui, words, regular(BODY), ink);
+    });
     ui.add_space(gap - ui.spacing().item_spacing.x);
     note(ui, r, faded);
-    was_cut
 }
 
-/// Draws one cell. Says whether a Title cell cut its title or its line under it (the open row then shows them whole)
-pub fn show_cell(ui: &mut Ui, kind: Cell, words: &str, r: &Row, faded: bool) -> bool {
+/// An open row's Title cell: its marks, its whole title wrapped, its grey note after it, centred in a closed row's height
+/// at the first line. Gives the height it takes (the row grows to it)
+pub fn open_title(ui: &mut Ui, words: &str, r: &Row, faded: bool) -> f32 {
+    let line = ui.ctx().fonts_mut(|f| f.row_height(&regular(BODY)));
+    let pad = ((ROW_HIGH - line) / 2.0).max(0.0);
+    ui.add_space(pad);
+    ui.horizontal_wrapped(|ui| {
+        marks(ui, r);
+        ui.add(Label::new(RichText::new(words).color(fade(title_ink(words, r), faded))).wrap());
+        if !r.note.is_empty() {
+            note(ui, r, faded);
+        }
+    });
+    ui.add_space(pad);
+    ui.min_rect().height()
+}
+
+/// Draws one cell
+pub fn show_cell(ui: &mut Ui, kind: Cell, words: &str, r: &Row, faded: bool) {
     match kind {
         Cell::Number => {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -144,17 +158,11 @@ pub fn show_cell(ui: &mut Ui, kind: Cell, words: &str, r: &Row, faded: bool) -> 
                 .ctx()
                 .fonts_mut(|f| f.row_height(&top) + f.row_height(&low))
                 + 2.0;
-            return ui
-                .allocate_ui_with_layout(
-                    egui::vec2(ui.available_width(), high),
-                    Layout::top_down(Align::Min),
-                    |ui| {
-                        ui.spacing_mut().item_spacing.y = 2.0;
-                        let title = cut_here(ui, words, top, fade(TEXT, faded));
-                        cut_here(ui, &r.under, low, fade(TEXT3, faded)) | title
-                    },
-                )
-                .inner;
+            ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), high), Layout::top_down(Align::Min), |ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                cut_here(ui, words, top, fade(TEXT, faded));
+                cut_here(ui, &r.under, low, fade(TEXT3, faded));
+            });
         }
         Cell::Pill if !words.is_empty() => {
             pill(ui, words, pill_tone(words), false);
@@ -183,7 +191,6 @@ pub fn show_cell(ui: &mut Ui, kind: Cell, words: &str, r: &Row, faded: bool) -> 
             );
         }
     }
-    false
 }
 
 /// An open row's cells, on its first line (`high`, the height a closed row has) as a closed row has them
@@ -209,11 +216,10 @@ fn line_breaks(md: &str) -> String {
     out
 }
 
-/// An open row's text (its title `words`), in `area` (under the first line, from the Title column's left edge to the table's right edge):
-/// the title whole and wrapped and the line under it when the cell cut them (`whole`), what the read has, the link, then
-/// the item's Markdown. Gives the height it takes: egui_extras wants a row's height before it is drawn, so the table
-/// keeps it for the next frame
-pub fn open_text(ui: &mut Ui, area: Rect, words: &str, r: &Row, whole: bool, faded: bool, cache: &mut CommonMarkCache) -> f32 {
+/// An open row's text, in `area` (under the title, from the Title column's left edge to the table's right edge): the line
+/// under the title, what the read has, the link, then the item's Markdown. Gives the height it takes: egui_extras wants a
+/// row's height before it is drawn, so the table keeps it for the next frame
+pub fn open_text(ui: &mut Ui, area: Rect, r: &Row, faded: bool, cache: &mut CommonMarkCache) -> f32 {
     let pad = ((ROW_HIGH - ui.spacing().interact_size.y) / 2.0).max(0.0);
     let all = ui.scope_builder(
         UiBuilder::new().max_rect(area).layout(Layout::top_down(Align::Min)),
@@ -221,11 +227,8 @@ pub fn open_text(ui: &mut Ui, area: Rect, words: &str, r: &Row, whole: bool, fad
             // wider than the cell, so far as the table goes, and no higher than the row
             ui.set_clip_rect(Rect::from_x_y_ranges(area.x_range(), ui.clip_rect().y_range()));
             ui.spacing_mut().item_spacing.y = 4.0;
-            if whole {
-                ui.add(Label::new(RichText::new(words).color(fade(TEXT, faded))).wrap());
-                if !r.under.is_empty() {
-                    ui.add(Label::new(RichText::new(&r.under).font(regular(SMALL)).color(fade(TEXT3, faded))).wrap());
-                }
+            if !r.under.is_empty() {
+                ui.add(Label::new(RichText::new(&r.under).font(regular(SMALL)).color(fade(TEXT3, faded))).wrap());
             }
             for line in &r.more {
                 ui.add(Label::new(RichText::new(line).color(fade(TEXT2, faded))).wrap());

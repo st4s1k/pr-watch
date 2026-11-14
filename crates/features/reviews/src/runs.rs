@@ -10,7 +10,7 @@ use prw_pr::engine::Ctx;
 use prw_sessions::did;
 use serde_json::{json, Value};
 
-use crate::claim;
+use crate::lock::Lock;
 use crate::lock::STEPS;
 use crate::pass::ReviewPass;
 use crate::passsteps::{self, Ending, Pass};
@@ -209,7 +209,7 @@ fn progress(conn: &Connection, key: &str) -> Result<Option<Value>, Failure> {
         skips: &[],
     };
     let steps = passsteps::steps(&pass, &rows, &Ending::Running);
-    let lock = claim::lock(conn, key)?.unwrap_or_default();
+    let lock = Lock::get(conn, key)?.unwrap_or_default();
     let changed = rows.last().map_or(0, |row| row.at).max(lock.at).max(began);
     Ok(Some(json!({
         "step": step, "of": STEPS.len(), "name": STEPS[step - 1], "detail": lock.detail, "waiting": null,

@@ -1,6 +1,6 @@
 //! The short passes' look at each check: every open PR of someone else that has no pass in line gets the first kind that
 //! is due for it, once for each cause (the conflict at this head, these failing checks at this head). The working hours
-//! and the day's limit hold a queued pass at its start (`start::holds_for`), like any other.
+//! and the day's limit hold a queued pass at its start (`Start::holds_for`), like any other.
 
 use prw_core::log;
 use prw_core::statedir::StateDir;
@@ -8,15 +8,16 @@ use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::pictures::open_keys;
 
+use crate::act::Act;
 use crate::pass::ReviewPass;
-use crate::queue::{self, Entry};
-use crate::rules;
-use crate::{act, short};
+use crate::queue::Entry;
+use crate::rules::Rules;
+use crate::short;
 
 pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-    let rules = rules::read(state_dir);
+    let rules = Rules::read(state_dir);
     for key in open_keys(ctx)? {
-        if !act::reviewable(ctx, &key)
+        if !Act::reviewable(ctx, &key)
             || matches!(
                 ReviewPass::of(&key).state(ctx)?.as_deref(),
                 Some("queued" | "running" | "paused")
@@ -33,16 +34,13 @@ pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
                 continue;
             }
             ReviewPass::of(&key).queue_short(ctx, &short::note(kind, &due))?;
-            queue::put(
-                ctx.conn,
-                &key,
-                &Entry {
-                    at: ctx.now,
-                    lines: picture.size,
-                    short: true,
-                    ..Entry::default()
-                },
-            )?;
+            Entry {
+                at: ctx.now,
+                lines: picture.size,
+                short: true,
+                ..Entry::default()
+            }
+            .put(ctx.conn, &key)?;
             short::mark_done(ctx, kind, &key, &due)?;
             log::action(&format!("{key}: a {} goes in line", kind.noun));
             break;

@@ -3,7 +3,7 @@
 //! in one line; what they do is in prw-reviews.
 use prw_core::action::{Parsed, ReviewQueue};
 use prw_core::wire::{refused, Reply};
-use prw_reviews::press::{self, Said};
+use prw_reviews::{Press, Said};
 
 use crate::app::App;
 
@@ -21,13 +21,13 @@ pub fn run(app: &App, said: Parsed<ReviewQueue>) -> Reply {
     let mut ctx = app.ctx(&mut conn);
     let state_dir = app.state_dir();
     match said? {
-        ReviewQueue::Now(pr) => line(press::now(&mut ctx, state_dir, &pr)),
-        ReviewQueue::Stop(pr) => line(press::stop(&mut ctx, state_dir, &pr)),
-        ReviewQueue::Reset => line(press::order(&mut ctx, state_dir, &[], true, None)),
-        ReviewQueue::Listed => Ok(press::listed(&ctx, state_dir)
+        ReviewQueue::Now(pr) => line(Press::now(&mut ctx, state_dir, &pr)),
+        ReviewQueue::Stop(pr) => line(Press::stop(&mut ctx, state_dir, &pr)),
+        ReviewQueue::Reset => line(Press::order(&mut ctx, state_dir, &[], true, None)),
+        ReviewQueue::Listed => Ok(Press::listed(&ctx, state_dir)
             .iter()
             .map(|key| format!("{key}\n"))
             .collect()),
-        ReviewQueue::Order(keys) => line(press::order(&mut ctx, state_dir, keys, false, None)),
+        ReviewQueue::Order(keys) => line(Press::order(&mut ctx, state_dir, keys, false, None)),
     }
 }

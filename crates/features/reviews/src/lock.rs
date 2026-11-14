@@ -3,178 +3,221 @@
 //! record of what the pass did.
 
 use prw_core::github::{Github, Standing};
+use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::wire::Failure;
+use serde::{Deserialize, Serialize};
 
-use crate::claim::{self, Lock};
 use crate::lockbody::{self, Ended, Running};
+use crate::note::Note;
 use crate::passsteps::{self, Ending, Pass};
-use crate::{lockqa, plan, runs, Error};
+use crate::plan::PlanLimit;
+use crate::{lockqa, runs, Error};
 
 /// The six steps of a review.
 pub const STEPS: [&str; 6] = prw_pr::lockline::STEPS;
 /// How often the body is refreshed.
 pub const REFRESH: i64 = 60;
 pub(crate) const OFF: &str = "Lock off: this review no longer holds the merge.";
+const LOCK: &str = "review-lock";
 
-/// The lock while the pass runs, with the questions it has asked so far.
-fn running(
-    conn: &Connection,
-    key: &str,
-    lock: &Lock,
-    now: i64,
-    state_dir: &StateDir,
-) -> Result<String, Error> {
-    let plan = lockqa::load(conn, key)?;
-    let pass = Running {
-        step: lock.step.clamp(1, 6) as usize,
-        detail: &lock.detail,
-        waiting: &lock.waiting,
-        skips: &lock.skips,
-        minutes: (now - lock.began) / 60,
-    };
-    Ok(lockbody::running(
-        &pass,
-        &plan,
-        &lockqa::sources(state_dir),
-        now,
-    ))
+/// The lock a pass put up: a change request that holds the merge while it runs.
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Lock {
+    pub id: String,
+    pub session: String,
+    pub head: String,
+    pub step: u32,
+    pub detail: String,
+    /// What the pass waits for, if it does.
+    pub waiting: String,
+    /// The steps it skips from its start, each with why in a few words.
+    pub skips: Vec<(usize, String)>,
+    pub began: i64,
+    pub at: i64,
 }
 
-/// The steps a finished pass skipped, each with why: its own skips and the steps it never entered.
-fn finished_skips(
-    lock: &Lock,
-    moves: &[(usize, i64)],
-    comments: Option<usize>,
-) -> Vec<(usize, String)> {
-    let why: Vec<(usize, &str)> = lock
-        .skips
-        .iter()
-        .map(|(step, short)| (*step, short.as_str()))
-        .collect();
-    let pass = Pass { moves, skips: &why };
-    let ending = Ending::Finished {
-        last: STEPS.len(),
-        comments: comments.unwrap_or_default(),
-    };
-    passsteps::steps(&pass, &[], &ending)
-        .iter()
-        .enumerate()
-        .filter(|(_, step)| step["state"] == "skipped")
-        .map(|(at, step)| (at + 1, step["why"].as_str().unwrap_or_default().to_string()))
-        .collect()
-}
+impl Lock {
+    pub fn get(conn: &Connection, key: &str) -> Result<Option<Lock>, Failure> {
+        Note::read(conn, LOCK, key)
+    }
 
-/// The lock once the pass is over: what it did, what it skipped and what it checked.
-fn finished(
-    conn: &Connection,
-    key: &str,
-    lock: &Lock,
-    now: i64,
-    (state_dir, early): (&StateDir, bool),
-) -> Result<String, Error> {
-    let plan = lockqa::load(conn, key)?;
-    let comments = runs::counted(conn, key)?;
-    // A pass that ended early has only its own skips: the steps after where it stopped are to come, not skipped.
-    let skipped = if early {
-        lock.skips.clone()
-    } else {
-        let moves = runs::moves(conn, key)?;
-        finished_skips(lock, &moves, comments)
-    };
-    let ended = Ended {
-        head: &lock.head,
-        comments,
-        skipped: &skipped,
-        at: now,
-        goes_on: plan::stopped_until(conn, key).filter(|_| early),
-    };
-    let repos = lockqa::sources(state_dir);
-    Ok(if early {
-        lockbody::stopped(lock.step.clamp(1, 6) as usize, &ended, &plan, &repos)
-    } else {
-        lockbody::finished(&ended, &plan, &repos)
-    })
-}
+    pub fn all(conn: &Connection) -> Result<Vec<(String, Lock)>, Failure> {
+        Ok(keep::notes(conn, LOCK)?
+            .into_iter()
+            .filter_map(|(key, value)| Some((key, serde_json::from_str(&value).ok()?)))
+            .collect())
+    }
 
-/// Put the lock up for `session`. Err: why GitHub did not take it.
-pub fn put_up(
-    conn: &mut Connection,
-    (repo, pr): (&Repo, &PrKey),
-    (session, head): (&str, &str),
-    (now, state_dir): (i64, &StateDir),
-) -> Result<Lock, Error> {
-    let key = &pr.to_string();
-    let mut lock = Lock {
-        session: session.into(),
-        head: head.into(),
-        step: 1,
-        began: now,
-        at: now,
-        ..Lock::default()
-    };
-    let body = running(conn, key, &lock, now, state_dir)?;
-    lock.id = Github::find()?
-        .pr(repo, pr.number())
-        .review("REQUEST_CHANGES", head, &body, &[])
-        .landed()?;
-    claim::put_lock(conn, key, &lock)?;
-    Ok(lock)
-}
+    pub fn put(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
+        Note::write(conn, LOCK, key, self)
+    }
 
-/// The lock's review as someone left it by hand: dismissed or gone. Never written on again.
-fn dismissed_by_hand(repo: &Repo, pr: &PrKey, lock: &Lock) -> bool {
-    matches!(
-        Github::find().and_then(|github| github.pr(repo, pr.number()).standing(&lock.id)),
-        Ok(Standing::Dismissed | Standing::Gone)
-    )
-}
+    pub fn del(conn: &mut Connection, key: &str) -> Result<(), Failure> {
+        keep::note_del(conn, LOCK, key)
+    }
 
-/// The running body again, with the step and the detail it is at; a lock GitHub shows dismissed is left as it is.
-pub fn refresh(
-    conn: &mut Connection,
-    (repo, pr): (&Repo, &PrKey),
-    lock: &mut Lock,
-    (now, state_dir): (i64, &StateDir),
-) -> Result<(), Error> {
-    let key = &pr.to_string();
-    if !dismissed_by_hand(repo, pr, lock) {
-        let body = running(conn, key, lock, now, state_dir)?;
-        Github::find()?
+    /// The lock while the pass runs, with the questions it has asked so far.
+    fn running(
+        &self,
+        conn: &Connection,
+        key: &str,
+        now: i64,
+        state_dir: &StateDir,
+    ) -> Result<String, Error> {
+        let plan = lockqa::load(conn, key)?;
+        let pass = Running {
+            step: self.step.clamp(1, 6) as usize,
+            detail: &self.detail,
+            waiting: &self.waiting,
+            skips: &self.skips,
+            minutes: (now - self.began) / 60,
+        };
+        Ok(lockbody::running(
+            &pass,
+            &plan,
+            &lockqa::sources(state_dir),
+            now,
+        ))
+    }
+
+    /// The steps a finished pass skipped, each with why: its own skips and the steps it never entered.
+    fn finished_skips(
+        &self,
+        moves: &[(usize, i64)],
+        comments: Option<usize>,
+    ) -> Vec<(usize, String)> {
+        let why: Vec<(usize, &str)> = self
+            .skips
+            .iter()
+            .map(|(step, short)| (*step, short.as_str()))
+            .collect();
+        let pass = Pass { moves, skips: &why };
+        let ending = Ending::Finished {
+            last: STEPS.len(),
+            comments: comments.unwrap_or_default(),
+        };
+        passsteps::steps(&pass, &[], &ending)
+            .iter()
+            .enumerate()
+            .filter(|(_, step)| step["state"] == "skipped")
+            .map(|(at, step)| (at + 1, step["why"].as_str().unwrap_or_default().to_string()))
+            .collect()
+    }
+
+    /// The lock once the pass is over: what it did, what it skipped and what it checked.
+    fn finished(
+        &self,
+        conn: &Connection,
+        key: &str,
+        now: i64,
+        (state_dir, early): (&StateDir, bool),
+    ) -> Result<String, Error> {
+        let plan = lockqa::load(conn, key)?;
+        let comments = runs::counted(conn, key)?;
+        // A pass that ended early has only its own skips: the steps after where it stopped are to come, not skipped.
+        let skipped = if early {
+            self.skips.clone()
+        } else {
+            let moves = runs::moves(conn, key)?;
+            self.finished_skips(&moves, comments)
+        };
+        let ended = Ended {
+            head: &self.head,
+            comments,
+            skipped: &skipped,
+            at: now,
+            goes_on: PlanLimit::stopped_until(conn, key).filter(|_| early),
+        };
+        let repos = lockqa::sources(state_dir);
+        Ok(if early {
+            lockbody::stopped(self.step.clamp(1, 6) as usize, &ended, &plan, &repos)
+        } else {
+            lockbody::finished(&ended, &plan, &repos)
+        })
+    }
+
+    /// Put the lock up for `session`. Err: why GitHub did not take it.
+    pub fn put_up(
+        conn: &mut Connection,
+        (repo, pr): (&Repo, &PrKey),
+        (session, head): (&str, &str),
+        (now, state_dir): (i64, &StateDir),
+    ) -> Result<Lock, Error> {
+        let key = &pr.to_string();
+        let mut lock = Lock {
+            session: session.into(),
+            head: head.into(),
+            step: 1,
+            began: now,
+            at: now,
+            ..Lock::default()
+        };
+        let body = lock.running(conn, key, now, state_dir)?;
+        lock.id = Github::find()?
             .pr(repo, pr.number())
-            .edit_review(&lock.id, &body)
+            .review("REQUEST_CHANGES", head, &body, &[])
             .landed()?;
+        lock.put(conn, key)?;
+        Ok(lock)
     }
-    lock.at = now;
-    Ok(claim::put_lock(conn, key, lock)?)
-}
 
-/// The lock is off already: its review is dismissed or gone, or its PR is no longer open.
-fn off_already(repo: &Repo, pr: &PrKey, lock: &Lock) -> bool {
-    Github::find().is_ok_and(|github| github.pr(repo, pr.number()).review_off(&lock.id))
-}
-
-/// The final body, then the dismissal; the lock's record goes only when both were taken. A lock that is off already
-/// (dismissed by hand, gone, or on a PR that ended) is only dropped from the record. `early`: the pass ended
-/// before its end, so the body says where it stopped, never "Reviewed".
-pub fn take_off(
-    conn: &mut Connection,
-    (repo, pr): (&Repo, &PrKey),
-    lock: &Lock,
-    (now, state_dir): (i64, &StateDir),
-    early: bool,
-) -> Result<(), Error> {
-    let key = &pr.to_string();
-    if off_already(repo, pr, lock) {
-        prw_core::log::action(&format!("{key}: the lock was off already: record dropped"));
-        return Ok(claim::drop_lock(conn, key)?);
+    /// The lock's review as someone left it by hand: dismissed or gone. Never written on again.
+    fn dismissed_by_hand(&self, repo: &Repo, pr: &PrKey) -> bool {
+        matches!(
+            Github::find().and_then(|github| github.pr(repo, pr.number()).standing(&self.id)),
+            Ok(Standing::Dismissed | Standing::Gone)
+        )
     }
-    let body = finished(conn, key, lock, now, (state_dir, early))?;
-    let github = Github::find()?;
-    let on_github = github.pr(repo, pr.number());
-    on_github.edit_review(&lock.id, &body).landed()?;
-    on_github.dismiss(&lock.id, OFF).landed()?;
-    Ok(claim::drop_lock(conn, key)?)
+
+    /// The running body again, with the step and the detail it is at; a lock GitHub shows dismissed is left as it is.
+    pub fn refresh(
+        &mut self,
+        conn: &mut Connection,
+        (repo, pr): (&Repo, &PrKey),
+        (now, state_dir): (i64, &StateDir),
+    ) -> Result<(), Error> {
+        let key = &pr.to_string();
+        if !self.dismissed_by_hand(repo, pr) {
+            let body = self.running(conn, key, now, state_dir)?;
+            Github::find()?
+                .pr(repo, pr.number())
+                .edit_review(&self.id, &body)
+                .landed()?;
+        }
+        self.at = now;
+        Ok(self.put(conn, key)?)
+    }
+
+    /// The lock is off already: its review is dismissed or gone, or its PR is no longer open.
+    fn off_already(&self, repo: &Repo, pr: &PrKey) -> bool {
+        Github::find().is_ok_and(|github| github.pr(repo, pr.number()).review_off(&self.id))
+    }
+
+    /// The final body, then the dismissal; the lock's record goes only when both were taken. A lock that is off already
+    /// (dismissed by hand, gone, or on a PR that ended) is only dropped from the record. `early`: the pass ended
+    /// before its end, so the body says where it stopped, never "Reviewed".
+    pub fn take_off(
+        &self,
+        conn: &mut Connection,
+        (repo, pr): (&Repo, &PrKey),
+        (now, state_dir): (i64, &StateDir),
+        early: bool,
+    ) -> Result<(), Error> {
+        let key = &pr.to_string();
+        if self.off_already(repo, pr) {
+            prw_core::log::action(&format!("{key}: the lock was off already: record dropped"));
+            return Ok(Self::del(conn, key)?);
+        }
+        let body = self.finished(conn, key, now, (state_dir, early))?;
+        let github = Github::find()?;
+        let on_github = github.pr(repo, pr.number());
+        on_github.edit_review(&self.id, &body).landed()?;
+        on_github.dismiss(&self.id, OFF).landed()?;
+        Ok(Self::del(conn, key)?)
+    }
 }

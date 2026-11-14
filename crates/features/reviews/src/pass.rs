@@ -14,7 +14,10 @@ use prw_pr::picture::Mark;
 use prw_pr::request::PullRequest;
 use serde::{Deserialize, Serialize};
 
-use crate::closes;
+use crate::act::Act;
+use crate::closes::Close;
+use crate::oldguard::OldGuard;
+use crate::plan::PlanLimit;
 use crate::runs::{self, Ended, How};
 
 pub use prw_pr::engine::PASS;
@@ -150,7 +153,7 @@ impl<'a> ReviewPass<'a> {
             &serde_json::to_string(&mark).unwrap_or_default(),
         )?;
         keep::note_del(ctx.conn, RESUME, key)?;
-        crate::plan::forget(ctx.conn, key)?;
+        PlanLimit::forget(ctx.conn, key)?;
         if by_hand {
             keep::note_put(ctx.conn, BY_HAND, key, "1")?;
         } else {
@@ -292,7 +295,7 @@ impl ReviewPass<'_> {
         if self.state(ctx)?.as_deref() == Some("running") {
             self.advance(ctx, PassEvent::Done, Who::Session(session))?;
             self.ended_on(ctx, head)?;
-            closes::pass_ended(ctx, self.key())?;
+            Close::pass_ended(ctx, self.key())?;
             let word = if runs::posted(ctx.conn, self.key())? > 0 {
                 "findings"
             } else {
@@ -319,8 +322,8 @@ impl ReviewPass<'_> {
 
 pub fn register(registry: &mut Registry) {
     registry.add(table());
-    registry.add_step(Place::Cards, crate::oldguard::sweep);
-    registry.add_step(Place::Reviews, crate::act::run);
+    registry.add_step(Place::Cards, OldGuard::sweep);
+    registry.add_step(Place::Reviews, Act::run);
 }
 
 fn table() -> TableDef {

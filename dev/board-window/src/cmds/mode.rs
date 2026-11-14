@@ -12,7 +12,7 @@ pub const USAGE: &str = "usage: mode [normal|away]";
 /// Keys the backpack mode left in the file: it paused runners by a hotspot check that is gone
 const BACKPACK_KEYS: [&str; 2] = ["paused", "hotspot_routers"];
 
-/// The dev chat's mode command, run from the tools folder
+/// The dev chat's mode, kept in one file next to the tools folder's notes
 pub struct Mode<'a> {
     tools: &'a Path,
 }
@@ -23,30 +23,29 @@ impl<'a> Mode<'a> {
     }
 
     pub fn run(&self, args: &[String]) -> Result<String, Error> {
-    let file = mode_file();
-    match args {
-        [] => Ok(self.show(&file)),
-        [mode] if MODES.contains(&mode.as_str()) => {
-            update_record(&file, |record| {
-                record.insert("mode".into(), mode.clone().into());
-                BACKPACK_KEYS.iter().for_each(|key| {
-                    record.remove(*key);
-                });
-            })?;
-            Ok(format!("mode: {mode}"))
+        let file = mode_file();
+        match args {
+            [] => Ok(self.show(&file)),
+            [mode] if MODES.contains(&mode.as_str()) => {
+                update_record(&file, |record| {
+                    record.insert("mode".into(), mode.clone().into());
+                    BACKPACK_KEYS.iter().for_each(|key| {
+                        record.remove(*key);
+                    });
+                })?;
+                Ok(format!("mode: {mode}"))
+            }
+            _ => Err(Error::Usage(USAGE.into())),
         }
-        _ => Err(Error::Usage(USAGE.into())),
     }
-}
 
     /// The mode, and while away the notes file with its line count
     fn show(&self, file: &Path) -> String {
-        let tools = self.tools;
-    if away_mode(file).is_none() {
-        return "mode: normal".into();
+        if away_mode(file).is_none() {
+            return "mode: normal".into();
+        }
+        let notes = self.tools.join("topics/away.md");
+        let lines = std::fs::read_to_string(&notes).map_or(0, |text| text.lines().count());
+        format!("mode: away\naway notes: {} ({lines} lines); read the newest section back when the mode goes back to normal", notes.display())
     }
-    let notes = tools.join("topics/away.md");
-    let lines = std::fs::read_to_string(&notes).map_or(0, |text| text.lines().count());
-    format!("mode: away\naway notes: {} ({lines} lines); read the newest section back when the mode goes back to normal", notes.display())
-}
 }

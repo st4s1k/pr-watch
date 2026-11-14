@@ -11,8 +11,8 @@ use prw_pr::item::ItemEvent;
 use prw_pr::items::{PrItem, DETAIL};
 use prw_pr::request::PullRequest;
 
-use crate::closes;
-use crate::press::{named, no, said, Said};
+use crate::closes::Close;
+use crate::press::{Press, Said};
 
 /// The item move each mark makes.
 fn event_of(mark: &str) -> Option<ItemEvent> {
@@ -35,23 +35,23 @@ pub fn finding(
     mark: &str,
     why: &str,
 ) -> Said {
-    let (key, toast) = match named(state_dir, pr) {
+    let (key, toast) = match Press::named(state_dir, pr) {
         Ok(named) => named,
         Err(said) => return said,
     };
     let yours =
         PullRequest::is_open_at(ctx, &key) && ctx.picture(&key).is_ok_and(|picture| picture.mine);
     if !yours {
-        return no(format!("{toast} is not one of your open PRs"));
+        return Said::no(format!("{toast} is not one of your open PRs"));
     }
     let Some(event) = event_of(mark) else {
-        return no(format!("{toast}: {mark:?} is not a mark"));
+        return Said::no(format!("{toast}: {mark:?} is not a mark"));
     };
     if keep::note_get(ctx.conn, DETAIL, &format!("{key}/{id}")).is_ok_and(|found| found.is_none()) {
-        return no(format!("{toast}: no finding {id}"));
+        return Said::no(format!("{toast}: no finding {id}"));
     }
     if let Err(why) = PrItem::of(&key, id).advance(ctx, event, Who::You, "") {
-        return no(format!("{toast}: {}", why.line));
+        return Said::no(format!("{toast}: {}", why.line));
     }
     let kept = match (mark.strip_prefix("pick:"), why) {
         (Some(side), _) => keep::note_put(ctx.conn, "picked", &format!("{key}/{id}"), side),
@@ -59,10 +59,10 @@ pub fn finding(
         (None, why) => keep::note_put(ctx.conn, "said", &format!("{key}/{id}"), why),
     };
     if let Err(why) = kept {
-        return no(format!("{toast}: {}", why.line));
+        return Said::no(format!("{toast}: {}", why.line));
     }
     crate::wrongs::Wrongs(ctx).ended(&key, id, mark);
-    let _ = closes::check(ctx, state_dir, &key);
+    let _ = Close::check(ctx, state_dir, &key);
     let word = if mark.is_empty() { "open again" } else { mark };
-    said(true, format!("{toast}: {id} marked {word}"))
+    Said::new(true, format!("{toast}: {id} marked {word}"))
 }

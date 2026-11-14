@@ -87,12 +87,16 @@ fn on_pr(
             verdict,
             texts,
         } => prw_reviews::settle::verdict(ctx, &pr.to_string(), id, (finding, verdict, texts)),
-        PassMove::SelfStart => {
-            prw_reviews::mine::start(ctx, state_dir, &pr.to_string(), id, |conn, ticket, repo| {
+        PassMove::SelfStart => prw_reviews::PrivateReview::start(
+            ctx,
+            state_dir,
+            &pr.to_string(),
+            id,
+            |conn, ticket, repo| {
                 prw_tickets::ForReview { ticket }.start_lines(state_dir, conn, repo)
-            })
-        }
-        PassMove::SelfEnd => prw_reviews::mine::end(
+            },
+        ),
+        PassMove::SelfEnd => prw_reviews::PrivateReview::end(
             ctx,
             state_dir,
             &pr.to_string(),

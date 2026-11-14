@@ -15,9 +15,12 @@ use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
 
 use crate::claim;
+use crate::claim::Claim;
+use crate::claim::Triage;
 use crate::level::{self, Level};
-use crate::lock;
+use crate::lock::Lock;
 use crate::pass::{End, ReviewPass, END};
+use crate::view::View;
 use crate::Error;
 
 const ANSWER: Duration = Duration::from_secs(25);
@@ -51,7 +54,7 @@ pub fn run(
     ask: &Ask,
 ) -> Result<String, Failure> {
     let key = pr.to_string();
-    let claim = claim::held(ctx.conn, &key, ctx.now)?
+    let claim = Claim::held(ctx.conn, &key, ctx.now)?
         .filter(|claim| claim.session == ask.session)
         .ok_or_else(|| refused(format!("session {} holds no claim on {key}", ask.session)))?;
     if ask.no_mark && (ask.verdict != "none" || ask.note.is_some()) {
@@ -150,7 +153,7 @@ pub fn finish(ctx: &mut Ctx, state_dir: &StateDir, repo: &Repo, pr: &PrKey) -> R
         return Ok(());
     };
     let outcome = post_all(ctx, state_dir, repo, pr, &end);
-    claim::release(ctx.conn, &key, &end.session)?;
+    Claim::release(ctx.conn, &key, &end.session)?;
     match outcome {
         Ok(()) => {
             pass.keep_run(ctx, &end);
@@ -163,7 +166,7 @@ pub fn finish(ctx: &mut Ctx, state_dir: &StateDir, repo: &Repo, pr: &PrKey) -> R
         }
     }
     pass.put_end(ctx, &end)?;
-    crate::view::write(ctx, state_dir)
+    View::write(ctx, state_dir)
 }
 
 /// Pending posts nobody is doing any more, done by the check.
@@ -193,9 +196,9 @@ fn post_all(
 ) -> Result<(), Error> {
     let key = pr.to_string();
     let at = (repo, pr);
-    let held = claim::lock(ctx.conn, &key)?;
+    let held = Lock::get(ctx.conn, &key)?;
     if let Some(held) = held.filter(|held| held.session == end.session) {
-        lock::take_off(ctx.conn, at, &held, (ctx.now, state_dir), end.no_mark)?;
+        held.take_off(ctx.conn, at, (ctx.now, state_dir), end.no_mark)?;
     }
     let facts = Github::find()?.pr(repo, pr.number()).facts()?;
     if facts.open {
@@ -214,7 +217,7 @@ fn post_all(
         }
     }
     if !end.no_mark {
-        claim::mark(ctx.conn, &key, &end.head)?;
+        Claim::mark(ctx.conn, &key, &end.head)?;
         ReviewPass::of(&key).settle(ctx, &end.session, &end.head)?;
     }
     Ok(())
@@ -241,12 +244,12 @@ fn verdict(
         "approve" => ("APPROVE", String::new()),
         // Findings that stand post nothing: the lock was the change request, and a dropped approval stays gone.
         "request" => {
-            claim::offer(ctx.conn, key, None)?;
+            Claim::offer(ctx.conn, key, None)?;
             return Ok(false);
         }
         _ => return Ok(false),
     };
-    let old = claim::note(ctx.conn, key)?;
+    let old = Triage::get(ctx.conn, key)?;
     let github = Github::find()?;
     let on_github = github.pr(repo, pr.number());
     let wrote = match event {
@@ -257,14 +260,14 @@ fn verdict(
     let carried = end.verdict == "comment";
     if carried {
         let triage = claim::Triage { id, review: true };
-        claim::put_note(ctx.conn, key, &triage)?;
+        triage.put(ctx.conn, key)?;
         triage.replace(old, repo, pr)?;
     }
     let offer = (carried && !level.comments_only()).then_some(head);
     if offer.is_some() || event == "APPROVE" {
-        claim::drop_approval(ctx.conn, key, None)?;
+        Claim::drop_approval(ctx.conn, key, None)?;
     }
-    claim::offer(ctx.conn, key, offer)?;
+    Claim::offer(ctx.conn, key, offer)?;
     Ok(carried)
 }
 
@@ -294,10 +297,10 @@ fn triage_note(
     let github = Github::find()?;
     let on_github = github.pr(repo, pr.number());
     let open = Thread::any_open(&on_github.threads()?, &repo.me);
-    let old = claim::note(ctx.conn, key)?;
+    let old = Triage::get(ctx.conn, key)?;
     let id = on_github.note(&framed(head, open, text)).landed()?;
     let triage = claim::Triage { id, review: false };
-    claim::put_note(ctx.conn, key, &triage)?;
+    triage.put(ctx.conn, key)?;
     triage.replace(old, repo, pr)
 }
 

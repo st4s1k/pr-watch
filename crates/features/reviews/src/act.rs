@@ -15,250 +15,262 @@ use prw_pr::pictures::open_keys;
 use prw_pr::request::PullRequest;
 use prw_sessions::{end, record};
 
+use crate::claim::Claim;
+use crate::closes::Close;
+use crate::firstlook::FirstLook;
 use crate::goon::Goon;
+use crate::holds::Hold;
+use crate::hung::Hung;
+use crate::netcut::NetCut;
 use crate::pass::ReviewPass;
-use crate::queue::{self, Entry};
-use crate::rules::{self, Rules};
-use crate::{
-    claim, closes, holds, hung, level, netcut, plan, refschange, short, shortlook, start, textpass,
-    ticketprint, view,
-};
+use crate::plan::PlanLimit;
+use crate::queue::Entry;
+use crate::rules::Rules;
+use crate::start::Start;
+use crate::view::View;
+use crate::{level, refschange, short, shortlook, start, textpass, ticketprint};
 
 /// The note of why a PR gets no pass by itself (its size).
 pub const NOT_STARTED: &str = "notstarted";
 
-/// A check that could not reach GitHub pauses the passes its network drop cut off.
-pub(crate) fn run(round: &mut Round) {
-    let (state_dir, offline) = (round.state_dir, round.offline());
-    let ctx = &mut Ctx::of(round);
-    lacking(state_dir);
-    crate::session::sweep(ctx, state_dir);
-    let done = closes::run(ctx, state_dir)
-        .and_then(|()| settle(ctx, state_dir))
-        .and_then(|()| ticketprint::watch(ctx, state_dir))
-        .and_then(|()| refschange::watch(ctx, state_dir))
-        .and_then(|()| textpass::watch(ctx))
-        .and_then(|()| shortlook::run(ctx, state_dir))
-        .and_then(|()| discover(ctx, state_dir))
-        .and_then(|()| start::next(ctx, state_dir))
-        .and_then(|()| {
-            if offline {
-                netcut::run(ctx, state_dir)
-            } else {
-                Ok(())
-            }
-        })
-        .and_then(|()| view::write(ctx, state_dir));
-    if let Err(why) = done {
-        log::action(&format!("review: {}", why.line));
-    }
-}
-
-/// While GitHub or Claude cannot be reached, nothing is checked; the passes the drop cut off are paused.
-pub fn offline(ctx: &mut Ctx, state_dir: &StateDir) {
-    let done = netcut::run(ctx, state_dir).and_then(|()| view::write(ctx, state_dir));
-    if let Err(why) = done {
-        log::action(&format!("review: {}", why.line));
-    }
-}
-
-/// How many passes wait in line to start.
-pub fn queued(ctx: &Ctx) -> usize {
-    ReviewPass::keys_in(ctx, "queued").map_or(0, |keys| keys.len())
-}
-
-/// A pass whose session ended is over; it does not start again by itself for that head.
-fn settle(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-    let _ = end::reap(ctx.conn, state_dir);
-    plan::run(ctx, state_dir)?;
-    Goon::new(ctx, state_dir).run();
-    hung::run(ctx, state_dir)?;
-    for state in ["running", "paused"] {
-        for key in ReviewPass::keys_in(ctx, state)? {
-            let pass = ReviewPass::of(&key);
-            let id = pass.session(ctx)?.unwrap_or_default();
-            let live = record::get(ctx.conn, &id)
-                .ok()
-                .flatten()
-                .is_some_and(|session| session.state != "ended");
-            if !live {
-                for held in claim::of_session(ctx.conn, &id)? {
-                    claim::release(ctx.conn, &held, &id)?;
-                }
-                let (event, who) = if state == "running" {
-                    (PassEvent::Done, Who::Session(&id))
-                } else {
-                    (PassEvent::Drop, Who::App)
-                };
-                pass.advance(ctx, event, who)?;
-                holds::clear(ctx.conn, &key)?;
-                let head = match pass.head_read(ctx)? {
-                    Some(head) => head,
-                    None => ctx.picture(&key)?.head,
-                };
-                pass.ended_on(ctx, &head)?;
-            }
-        }
-    }
-    Ok(())
-}
-
-/// Whether the PR is still one to review: open, and not a draft or one you moved to Quiet by hand (yours too: its
-/// review is private, and yours is never moved by hand).
-pub fn reviewable(ctx: &Ctx, key: &str) -> bool {
-    let Ok(pr) = PullRequest::load(ctx, key) else {
-        return false;
-    };
-    pr.is_open()
-        && ctx
-            .picture(key)
-            .is_ok_and(|p| p.mine || (!p.draft && !pr.is_held()))
-}
-
-/// Whether Automatic review takes the PR by itself: your own PR follows Private review; another person's, the level
-/// that wins for it (the repo's switch off counts as Only when you ask), which must be Full review or Comments only.
-pub(crate) fn by_itself(ctx: &Ctx, state_dir: &StateDir, rules: &Rules, key: &str) -> bool {
-    let repo = PrKey::repo_of(key).unwrap_or(key);
-    if start::queue_of(ctx, key) == start::MINE {
-        return rules::private_on(state_dir, rules, repo);
-    }
-    let author = ctx
-        .picture(key)
-        .map(|picture| picture.author)
-        .unwrap_or_default();
-    rules.on
-        && matches!(
-            level::for_auto(state_dir, repo, &author),
-            "full" | "comments"
-        )
-}
-
-fn discover(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-    let rules = rules::read(state_dir);
-    let open = open_keys(ctx)?;
-    for key in ReviewPass::keys_in(ctx, "queued")? {
-        let asked = queue::get(ctx.conn, &key)?.is_some_and(|entry| entry.asked.is_some());
-        let retry = queue::get(ctx.conn, &key)?.is_some_and(|entry| entry.retry);
-        let wanted = reviewable(ctx, &key)
-            && match short::of(ctx.conn, &key) {
-                Some((kind, due)) => ctx.picture(&key).is_ok_and(|picture| {
-                    short::wanted(state_dir, &rules, (kind, &picture)).as_deref()
-                        == Some(due.as_str())
-                }),
-                None => asked || retry || by_itself(ctx, state_dir, &rules, &key),
-            };
-        if !wanted {
-            ReviewPass::of(&key).advance(ctx, PassEvent::Drop, Who::App)?;
-            queue::del(ctx.conn, &key)?;
-            holds::clear(ctx.conn, &key)?;
-        } else if let Some(mut entry) = queue::get(ctx.conn, &key)? {
-            entry.look(&ctx.picture(&key)?, ctx.now);
-            queue::put(ctx.conn, &key, &entry)?;
-        }
-    }
-    for (key, _) in keep::notes(ctx.conn, NOT_STARTED)? {
-        if !reviewable(ctx, &key) {
-            keep::note_del(ctx.conn, NOT_STARTED, &key)?;
-        }
-    }
-    for key in open {
-        if !reviewable(ctx, &key) {
-            continue;
-        }
-        let pr = PullRequest::load(ctx, &key)?;
-        let in_review = pr.is_in_review() && pr.kept().job.starts_with("review-");
-        let picture = ctx.picture(&key)?;
-        // another's PR waits on GitHub; yours, whatever it does now (while no session works on it), has a private
-        // review of each head it never met
-        let waiting = !picture.reviewed()
-            && if picture.mine {
-                start::holder(ctx, &key)?.is_none()
-            } else {
-                pr.waits_for_github()
-            };
-        // yours, in any state, also has one for a change of its ticket, its references or its title or description
-        let marked = picture.mine
-            && start::holder(ctx, &key)?.is_none()
-            && text_or_sources_changed(ctx, &key);
-        if !in_review && !waiting && !marked {
-            continue;
-        }
-        queue_if_needed(ctx, state_dir, &rules, &key)?;
-    }
-    Ok(())
-}
-
-/// A mark is set: the ticket, a reference file or the title or description changed since the last pass.
-fn text_or_sources_changed(ctx: &Ctx, key: &str) -> bool {
-    ticketprint::marked(ctx.conn, key).is_some()
-        || refschange::marked(ctx.conn, key).is_some()
-        || textpass::marked(ctx.conn, key).is_some()
-}
-
-/// A PR with a head not reviewed gets a pass by itself, if Auto review is on for its repo and it is not over the size
-/// limit; one that was stopped or ended on this head waits for a new head, for news (a reply, a review or a resolved
-/// thread after the last pass began: one pass, then the next news) or for a change of its ticket, references or text.
-fn queue_if_needed(
-    ctx: &mut Ctx,
-    state_dir: &StateDir,
-    rules: &Rules,
-    key: &str,
-) -> Result<(), Failure> {
-    if matches!(
-        ReviewPass::of(key).state(ctx)?.as_deref(),
-        Some("queued" | "running" | "paused")
-    ) {
-        return Ok(());
-    }
-    if crate::firstlook::holds(ctx, key)? {
-        return Ok(());
-    }
-    let picture = ctx.picture(key)?;
-    let out_of_date =
-        text_or_sources_changed(ctx, key) || picture.staged_unread || picture.debate_unread;
-    let news = picture.news();
-    if !out_of_date
-        && news.is_empty()
-        && ReviewPass::of(key).ended_head(ctx)?.as_deref() == Some(picture.head.as_str())
-    {
-        return Ok(());
-    }
-    if !by_itself(ctx, state_dir, rules, key) {
-        // no review will read the staged fixes or the answers: they go on
-        prw_pr::debate::forget(ctx.conn, key)?;
-        return keep::note_del(ctx.conn, prw_pr::engine::STAGED_UNREAD, key);
-    }
-    if let Some(why) = rules.too_big(picture.size) {
-        return keep::note_put(ctx.conn, NOT_STARTED, key, &why);
-    }
-    keep::note_del(ctx.conn, NOT_STARTED, key)?;
-    let pass = ReviewPass::of(key);
-    pass.queue(ctx)?;
-    if !news.is_empty() {
-        pass.news_put(ctx, &news)?;
-    }
-    queue::put(ctx.conn, key, &Entry::seen(&picture, ctx.now))
-}
+/// What the app does to review passes after each check.
+pub struct Act;
 
 const LACKING_SOURCE: &str = "background reviews";
 
-/// While Automatic review and background sessions are on, a Claude Code that is not installed is in Errors at each
-/// check (a pass cannot start without it); the record closes once it is there or the sessions are off.
-fn lacking(state_dir: &StateDir) {
-    let rules = rules::read(state_dir);
-    if rules.on && rules.background && env::claude().is_err() {
-        let mut error = Report::new(
-            LACKING_SOURCE,
-            "warning",
-            "Background reviews cannot start: Claude Code is not installed",
-        );
-        error.fix_hint = Some(
+impl Act {
+    /// A check that could not reach GitHub pauses the passes its network drop cut off.
+    pub(crate) fn run(round: &mut Round) {
+        let (state_dir, offline) = (round.state_dir, round.offline());
+        let ctx = &mut Ctx::of(round);
+        Self::lacking(state_dir);
+        crate::session::sweep(ctx, state_dir);
+        let done = Close::run(ctx, state_dir)
+            .and_then(|()| Self::settle(ctx, state_dir))
+            .and_then(|()| ticketprint::watch(ctx, state_dir))
+            .and_then(|()| refschange::watch(ctx, state_dir))
+            .and_then(|()| textpass::watch(ctx))
+            .and_then(|()| shortlook::run(ctx, state_dir))
+            .and_then(|()| Self::discover(ctx, state_dir))
+            .and_then(|()| Start::next(ctx, state_dir))
+            .and_then(|()| {
+                if offline {
+                    NetCut::run(ctx, state_dir)
+                } else {
+                    Ok(())
+                }
+            })
+            .and_then(|()| View::write(ctx, state_dir));
+        if let Err(why) = done {
+            log::action(&format!("review: {}", why.line));
+        }
+    }
+
+    /// While GitHub or Claude cannot be reached, nothing is checked; the passes the drop cut off are paused.
+    pub fn offline(ctx: &mut Ctx, state_dir: &StateDir) {
+        let done = NetCut::run(ctx, state_dir).and_then(|()| View::write(ctx, state_dir));
+        if let Err(why) = done {
+            log::action(&format!("review: {}", why.line));
+        }
+    }
+
+    /// How many passes wait in line to start.
+    pub fn queued(ctx: &Ctx) -> usize {
+        ReviewPass::keys_in(ctx, "queued").map_or(0, |keys| keys.len())
+    }
+
+    /// A pass whose session ended is over; it does not start again by itself for that head.
+    fn settle(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+        let _ = end::reap(ctx.conn, state_dir);
+        PlanLimit::run(ctx, state_dir)?;
+        Goon::new(ctx, state_dir).run();
+        Hung::run(ctx, state_dir)?;
+        for state in ["running", "paused"] {
+            for key in ReviewPass::keys_in(ctx, state)? {
+                let pass = ReviewPass::of(&key);
+                let id = pass.session(ctx)?.unwrap_or_default();
+                let live = record::get(ctx.conn, &id)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|session| session.state != "ended");
+                if !live {
+                    for held in Claim::of_session(ctx.conn, &id)? {
+                        Claim::release(ctx.conn, &held, &id)?;
+                    }
+                    let (event, who) = if state == "running" {
+                        (PassEvent::Done, Who::Session(&id))
+                    } else {
+                        (PassEvent::Drop, Who::App)
+                    };
+                    pass.advance(ctx, event, who)?;
+                    Hold::clear(ctx.conn, &key)?;
+                    let head = match pass.head_read(ctx)? {
+                        Some(head) => head,
+                        None => ctx.picture(&key)?.head,
+                    };
+                    pass.ended_on(ctx, &head)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether the PR is still one to review: open, and not a draft or one you moved to Quiet by hand (yours too: its
+    /// review is private, and yours is never moved by hand).
+    pub fn reviewable(ctx: &Ctx, key: &str) -> bool {
+        let Ok(pr) = PullRequest::load(ctx, key) else {
+            return false;
+        };
+        pr.is_open()
+            && ctx
+                .picture(key)
+                .is_ok_and(|p| p.mine || (!p.draft && !pr.is_held()))
+    }
+
+    /// Whether Automatic review takes the PR by itself: your own PR follows Private review; another person's, the level
+    /// that wins for it (the repo's switch off counts as Only when you ask), which must be Full review or Comments only.
+    pub(crate) fn by_itself(ctx: &Ctx, state_dir: &StateDir, rules: &Rules, key: &str) -> bool {
+        let repo = PrKey::repo_of(key).unwrap_or(key);
+        if Start::queue_of(ctx, key) == start::MINE {
+            return rules.private_on(state_dir, repo);
+        }
+        let author = ctx
+            .picture(key)
+            .map(|picture| picture.author)
+            .unwrap_or_default();
+        rules.on
+            && matches!(
+                level::for_auto(state_dir, repo, &author),
+                "full" | "comments"
+            )
+    }
+
+    fn discover(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+        let rules = Rules::read(state_dir);
+        let open = open_keys(ctx)?;
+        for key in ReviewPass::keys_in(ctx, "queued")? {
+            let asked = Entry::get(ctx.conn, &key)?.is_some_and(|entry| entry.asked.is_some());
+            let retry = Entry::get(ctx.conn, &key)?.is_some_and(|entry| entry.retry);
+            let wanted = Self::reviewable(ctx, &key)
+                && match short::of(ctx.conn, &key) {
+                    Some((kind, due)) => ctx.picture(&key).is_ok_and(|picture| {
+                        short::wanted(state_dir, &rules, (kind, &picture)).as_deref()
+                            == Some(due.as_str())
+                    }),
+                    None => asked || retry || Self::by_itself(ctx, state_dir, &rules, &key),
+                };
+            if !wanted {
+                ReviewPass::of(&key).advance(ctx, PassEvent::Drop, Who::App)?;
+                Entry::del(ctx.conn, &key)?;
+                Hold::clear(ctx.conn, &key)?;
+            } else if let Some(mut entry) = Entry::get(ctx.conn, &key)? {
+                entry.look(&ctx.picture(&key)?, ctx.now);
+                entry.put(ctx.conn, &key)?;
+            }
+        }
+        for (key, _) in keep::notes(ctx.conn, NOT_STARTED)? {
+            if !Self::reviewable(ctx, &key) {
+                keep::note_del(ctx.conn, NOT_STARTED, &key)?;
+            }
+        }
+        for key in open {
+            if !Self::reviewable(ctx, &key) {
+                continue;
+            }
+            let pr = PullRequest::load(ctx, &key)?;
+            let in_review = pr.is_in_review() && pr.kept().job.starts_with("review-");
+            let picture = ctx.picture(&key)?;
+            // another's PR waits on GitHub; yours, whatever it does now (while no session works on it), has a private
+            // review of each head it never met
+            let waiting = !picture.reviewed()
+                && if picture.mine {
+                    Start::holder(ctx, &key)?.is_none()
+                } else {
+                    pr.waits_for_github()
+                };
+            // yours, in any state, also has one for a change of its ticket, its references or its title or description
+            let marked = picture.mine
+                && Start::holder(ctx, &key)?.is_none()
+                && Self::text_or_sources_changed(ctx, &key);
+            if !in_review && !waiting && !marked {
+                continue;
+            }
+            Self::queue_if_needed(ctx, state_dir, &rules, &key)?;
+        }
+        Ok(())
+    }
+
+    /// A mark is set: the ticket, a reference file or the title or description changed since the last pass.
+    fn text_or_sources_changed(ctx: &Ctx, key: &str) -> bool {
+        ticketprint::marked(ctx.conn, key).is_some()
+            || refschange::marked(ctx.conn, key).is_some()
+            || textpass::marked(ctx.conn, key).is_some()
+    }
+
+    /// A PR with a head not reviewed gets a pass by itself, if Auto review is on for its repo and it is not over the size
+    /// limit; one that was stopped or ended on this head waits for a new head, for news (a reply, a review or a resolved
+    /// thread after the last pass began: one pass, then the next news) or for a change of its ticket, references or text.
+    fn queue_if_needed(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        rules: &Rules,
+        key: &str,
+    ) -> Result<(), Failure> {
+        if matches!(
+            ReviewPass::of(key).state(ctx)?.as_deref(),
+            Some("queued" | "running" | "paused")
+        ) {
+            return Ok(());
+        }
+        if FirstLook::holds(ctx, key)? {
+            return Ok(());
+        }
+        let picture = ctx.picture(key)?;
+        let out_of_date = Self::text_or_sources_changed(ctx, key)
+            || picture.staged_unread
+            || picture.debate_unread;
+        let news = picture.news();
+        if !out_of_date
+            && news.is_empty()
+            && ReviewPass::of(key).ended_head(ctx)?.as_deref() == Some(picture.head.as_str())
+        {
+            return Ok(());
+        }
+        if !Self::by_itself(ctx, state_dir, rules, key) {
+            // no review will read the staged fixes or the answers: they go on
+            prw_pr::debate::forget(ctx.conn, key)?;
+            return keep::note_del(ctx.conn, prw_pr::engine::STAGED_UNREAD, key);
+        }
+        if let Some(why) = rules.too_big(picture.size) {
+            return keep::note_put(ctx.conn, NOT_STARTED, key, &why);
+        }
+        keep::note_del(ctx.conn, NOT_STARTED, key)?;
+        let pass = ReviewPass::of(key);
+        pass.queue(ctx)?;
+        if !news.is_empty() {
+            pass.news_put(ctx, &news)?;
+        }
+        Entry::seen(&picture, ctx.now).put(ctx.conn, key)
+    }
+
+    /// While Automatic review and background sessions are on, a Claude Code that is not installed is in Errors at each
+    /// check (a pass cannot start without it); the record closes once it is there or the sessions are off.
+    fn lacking(state_dir: &StateDir) {
+        let rules = Rules::read(state_dir);
+        if rules.on && rules.background && env::claude().is_err() {
+            let mut error = Report::new(
+                LACKING_SOURCE,
+                "warning",
+                "Background reviews cannot start: Claude Code is not installed",
+            );
+            error.fix_hint = Some(
             "Install it: ⚙ Settings → Re-run setup → Check, Fix next to Claude Code. Or turn Automatic review off."
                 .into(),
         );
-        error.recovers = true;
-        prw_errors::report(state_dir, &error);
-    } else {
-        prw_errors::recovered(state_dir, LACKING_SOURCE);
+            error.recovers = true;
+            prw_errors::report(state_dir, &error);
+        } else {
+            prw_errors::recovered(state_dir, LACKING_SOURCE);
+        }
     }
 }

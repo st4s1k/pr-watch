@@ -20,58 +20,60 @@ pub struct Hold {
     pub limit: Option<String>,
 }
 
-pub fn kept(conn: &Connection, key: &str) -> Result<Vec<Hold>, Failure> {
-    Ok(keep::note_get(conn, KIND, key)?
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default())
-}
+impl Hold {
+    pub fn kept(conn: &Connection, key: &str) -> Result<Vec<Hold>, Failure> {
+        Ok(keep::note_get(conn, KIND, key)?
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default())
+    }
 
-/// Keep `holds` as the pass's record; a reason that was held already keeps its `since`.
-pub fn put(conn: &mut Connection, key: &str, mut holds: Vec<Hold>) -> Result<(), Failure> {
-    let before = kept(conn, key)?;
-    for hold in &mut holds {
-        if let Some(old) = before.iter().find(|old| old.reason == hold.reason) {
-            hold.since = old.since;
+    /// Keep `holds` as the pass's record; a reason that was held already keeps its `since`.
+    pub fn put(conn: &mut Connection, key: &str, mut holds: Vec<Hold>) -> Result<(), Failure> {
+        let before = Self::kept(conn, key)?;
+        for hold in &mut holds {
+            if let Some(old) = before.iter().find(|old| old.reason == hold.reason) {
+                hold.since = old.since;
+            }
         }
+        if holds == before {
+            return Ok(());
+        }
+        if holds.is_empty() {
+            return keep::note_del(conn, KIND, key);
+        }
+        keep::note_put(
+            conn,
+            KIND,
+            key,
+            &serde_json::to_string(&holds).unwrap_or_default(),
+        )
     }
-    if holds == before {
-        return Ok(());
+
+    pub fn clear(conn: &mut Connection, key: &str) -> Result<(), Failure> {
+        Self::put(conn, key, Vec::new())
     }
-    if holds.is_empty() {
-        return keep::note_del(conn, KIND, key);
+
+    /// The hold that ends last.
+    pub fn latest(holds: &[Hold]) -> Option<&Hold> {
+        holds
+            .iter()
+            .max_by_key(|hold| hold.until.unwrap_or(i64::MAX))
     }
-    keep::note_put(
-        conn,
-        KIND,
-        key,
-        &serde_json::to_string(&holds).unwrap_or_default(),
-    )
-}
 
-pub fn clear(conn: &mut Connection, key: &str) -> Result<(), Failure> {
-    put(conn, key, Vec::new())
-}
+    fn json(&self) -> Value {
+        json!({
+            "reason": self.reason, "since": clock::stamp(self.since), "until": self.until.map(clock::stamp),
+            "limit": self.limit,
+        })
+    }
 
-/// The hold that ends last.
-pub fn latest(holds: &[Hold]) -> Option<&Hold> {
-    holds
-        .iter()
-        .max_by_key(|hold| hold.until.unwrap_or(i64::MAX))
-}
-
-fn json_of(hold: &Hold) -> Value {
-    json!({
-        "reason": hold.reason, "since": clock::stamp(hold.since), "until": hold.until.map(clock::stamp),
-        "limit": hold.limit,
-    })
-}
-
-/// The card's words for the holds: the one that wins and all of them.
-pub fn card(holds: &[Hold]) -> (Value, Vec<Value>) {
-    (
-        latest(holds).map_or(Value::Null, json_of),
-        holds.iter().map(json_of).collect(),
-    )
+    /// The card's words for the holds: the one that wins and all of them.
+    pub fn card(holds: &[Hold]) -> (Value, Vec<Value>) {
+        (
+            Self::latest(holds).map_or(Value::Null, Self::json),
+            holds.iter().map(Self::json).collect(),
+        )
+    }
 }
 
 #[cfg(test)]

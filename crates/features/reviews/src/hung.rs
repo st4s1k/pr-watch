@@ -12,98 +12,106 @@ use prw_core::wire::{usage, Failure};
 use prw_pr::engine::Ctx;
 use prw_sessions::{end, record};
 
+use crate::act::Act;
+use crate::claim::Claim;
 use crate::goon::Goon;
+use crate::holds::Hold;
 use crate::pass::ReviewPass;
-use crate::queue::{self, Entry};
-use crate::{act, claim, holds, pass, runs};
+use crate::queue::Entry;
+use crate::{pass, runs};
 
 /// The head a pass was stopped on at its time limit: the first such stop is tried once more.
 const LIMIT_STOP: &str = "pass-limit";
 
-/// Ends each Running pass whose session is idle or whose time is up.
-pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-    let seconds = Settings::of(state_dir).session_minutes() * 60;
-    for key in ReviewPass::keys_in(ctx, "running")? {
-        let Some(kept) = door::read(ctx.conn, pass::PASS, &key)? else {
-            continue;
+/// A pass that hangs and what ends it.
+pub struct Hung;
+
+impl Hung {
+    /// Ends each Running pass whose session is idle or whose time is up.
+    pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+        let seconds = Settings::of(state_dir).session_minutes() * 60;
+        for key in ReviewPass::keys_in(ctx, "running")? {
+            let Some(kept) = door::read(ctx.conn, pass::PASS, &key)? else {
+                continue;
+            };
+            let idle = ReviewPass::of(&key)
+                .session(ctx)?
+                .and_then(|id| record::get(ctx.conn, &id).ok().flatten())
+                .is_some_and(|session| session.state == "idle")
+                && !Goon::new(ctx, state_dir).holds(&key);
+            let late = uncounted::awake(kept.since, ctx.now) >= seconds;
+            if idle || late {
+                Self::end_running(ctx, state_dir, &key, (PassEvent::Hung, Who::App))?;
+                let head = Self::ended_head(ctx, &key)?;
+                if late
+                    && !idle
+                    && crate::short::of(ctx.conn, &key).is_none()
+                    && Self::try_again(ctx, &key, &head)?
+                {
+                    continue;
+                }
+                ReviewPass::of(&key).ended_on(ctx, &head)?;
+                Entry::del(ctx.conn, &key)?;
+                Hold::clear(ctx.conn, &key)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn ended_head(ctx: &Ctx, key: &str) -> Result<String, Failure> {
+        Ok(match ReviewPass::of(key).head_read(ctx)? {
+            Some(head) => head,
+            None => ctx.picture(key)?.head,
+        })
+    }
+
+    /// Ends the pass of `key` (Running or Paused) by `move_by` (event, who): its session closes and its claim goes, its
+    /// run so far is saved, its worker is free. Works whatever its PR's state.
+    pub fn end_running(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        key: &str,
+        (event, who): (PassEvent, Who),
+    ) -> Result<(), Failure> {
+        Self::end_session(ctx, state_dir, key)?;
+        ReviewPass::of(key).advance(ctx, event, who)?;
+        let mine = ctx.picture(key).is_ok_and(|picture| picture.mine);
+        runs::stopped(ctx, key, mine);
+        Ok(())
+    }
+
+    /// The first stop at the time limit for this head queues the pass once more, last in line; true when it did.
+    fn try_again(ctx: &mut Ctx, key: &str, head: &str) -> Result<bool, Failure> {
+        if keep::note_get(ctx.conn, LIMIT_STOP, key)?.as_deref() == Some(head)
+            || !Act::reviewable(ctx, key)
+        {
+            return Ok(false);
+        }
+        keep::note_put(ctx.conn, LIMIT_STOP, key, head)?;
+        ReviewPass::of(key).queue(ctx)?;
+        let lines = ctx.picture(key).map_or(0, |picture| picture.size);
+        let entry = Entry {
+            at: ctx.now,
+            lines,
+            retry: true,
+            ..Entry::default()
         };
-        let idle = ReviewPass::of(&key)
+        entry.put(ctx.conn, key)?;
+        Ok(true)
+    }
+
+    fn end_session(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<(), Failure> {
+        let session = ReviewPass::of(key)
             .session(ctx)?
             .and_then(|id| record::get(ctx.conn, &id).ok().flatten())
-            .is_some_and(|session| session.state == "idle")
-            && !Goon::new(ctx, state_dir).holds(&key);
-        let late = uncounted::awake(kept.since, ctx.now) >= seconds;
-        if idle || late {
-            end_running(ctx, state_dir, &key, (PassEvent::Hung, Who::App))?;
-            let head = ended_head(ctx, &key)?;
-            if late
-                && !idle
-                && crate::short::of(ctx.conn, &key).is_none()
-                && try_again(ctx, &key, &head)?
-            {
-                continue;
+            .filter(|session| session.state != "ended");
+        if let Some(session) = session {
+            end::close(ctx.conn, state_dir, &session).map_err(usage)?;
+            // a later pass is a new session: it takes the PR at once, not after the claim goes stale
+            for held in Claim::of_session(ctx.conn, &session.id)? {
+                Claim::release(ctx.conn, &held, &session.id)?;
             }
-            ReviewPass::of(&key).ended_on(ctx, &head)?;
-            queue::del(ctx.conn, &key)?;
-            holds::clear(ctx.conn, &key)?;
         }
+        Ok(())
     }
-    Ok(())
-}
-
-pub(crate) fn ended_head(ctx: &Ctx, key: &str) -> Result<String, Failure> {
-    Ok(match ReviewPass::of(key).head_read(ctx)? {
-        Some(head) => head,
-        None => ctx.picture(key)?.head,
-    })
-}
-
-/// Ends the pass of `key` (Running or Paused) by `move_by` (event, who): its session closes and its claim goes, its
-/// run so far is saved, its worker is free. Works whatever its PR's state.
-pub fn end_running(
-    ctx: &mut Ctx,
-    state_dir: &StateDir,
-    key: &str,
-    (event, who): (PassEvent, Who),
-) -> Result<(), Failure> {
-    end_session(ctx, state_dir, key)?;
-    ReviewPass::of(key).advance(ctx, event, who)?;
-    let mine = ctx.picture(key).is_ok_and(|picture| picture.mine);
-    runs::stopped(ctx, key, mine);
-    Ok(())
-}
-
-/// The first stop at the time limit for this head queues the pass once more, last in line; true when it did.
-fn try_again(ctx: &mut Ctx, key: &str, head: &str) -> Result<bool, Failure> {
-    if keep::note_get(ctx.conn, LIMIT_STOP, key)?.as_deref() == Some(head)
-        || !act::reviewable(ctx, key)
-    {
-        return Ok(false);
-    }
-    keep::note_put(ctx.conn, LIMIT_STOP, key, head)?;
-    ReviewPass::of(key).queue(ctx)?;
-    let lines = ctx.picture(key).map_or(0, |picture| picture.size);
-    let entry = Entry {
-        at: ctx.now,
-        lines,
-        retry: true,
-        ..Entry::default()
-    };
-    queue::put(ctx.conn, key, &entry)?;
-    Ok(true)
-}
-
-fn end_session(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<(), Failure> {
-    let session = ReviewPass::of(key)
-        .session(ctx)?
-        .and_then(|id| record::get(ctx.conn, &id).ok().flatten())
-        .filter(|session| session.state != "ended");
-    if let Some(session) = session {
-        end::close(ctx.conn, state_dir, &session).map_err(usage)?;
-        // a later pass is a new session: it takes the PR at once, not after the claim goes stale
-        for held in claim::of_session(ctx.conn, &session.id)? {
-            claim::release(ctx.conn, &held, &session.id)?;
-        }
-    }
-    Ok(())
 }

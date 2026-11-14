@@ -16,70 +16,75 @@ use crate::act::NOT_STARTED;
 pub const NEXT_PUSH: &str = "from the next push (repo just added)";
 const HELD: &str = "firstlook";
 
-fn file(state_dir: &StateDir) -> std::path::PathBuf {
-    state_dir.config().with_file_name("looked-repos.json")
-}
+/// The first look at a repo just added: its open PRs are not reviewed.
+pub struct FirstLook;
 
-fn looked(state_dir: &StateDir) -> HashSet<String> {
-    std::fs::read_to_string(file(state_dir))
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
-}
+impl FirstLook {
+    fn file(state_dir: &StateDir) -> std::path::PathBuf {
+        state_dir.config().with_file_name("looked-repos.json")
+    }
 
-/// What a PR looks like to the hold: its head and how many words and reviews are on it.
-fn signature(picture: &Picture) -> String {
-    format!(
-        "{}|{}|{}",
-        picture.head,
-        picture.said.len(),
-        picture.reviews.len()
-    )
-}
+    fn looked(state_dir: &StateDir) -> HashSet<String> {
+        std::fs::read_to_string(Self::file(state_dir))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    }
 
-/// After a check read `repos` (name, read well): the PRs it found in a repo not looked at before wait for a push.
-/// `known`: the repos that had PRs in the state before this check.
-pub fn mark(
-    ctx: &mut Ctx,
-    state_dir: &StateDir,
-    repos: &[(String, bool)],
-    known: &HashSet<String>,
-    found: &[Picture],
-) -> Result<(), Failure> {
-    let mut done = looked(state_dir);
-    let before = done.len();
-    for (repo, read_well) in repos {
-        if !read_well || known.contains(repo) || !done.insert(repo.clone()) {
-            continue;
+    /// What a PR looks like to the hold: its head and how many words and reviews are on it.
+    fn signature(picture: &Picture) -> String {
+        format!(
+            "{}|{}|{}",
+            picture.head,
+            picture.said.len(),
+            picture.reviews.len()
+        )
+    }
+
+    /// After a check read `repos` (name, read well): the PRs it found in a repo not looked at before wait for a push.
+    /// `known`: the repos that had PRs in the state before this check.
+    pub fn mark(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        repos: &[(String, bool)],
+        known: &HashSet<String>,
+        found: &[Picture],
+    ) -> Result<(), Failure> {
+        let mut done = Self::looked(state_dir);
+        let before = done.len();
+        for (repo, read_well) in repos {
+            if !read_well || known.contains(repo) || !done.insert(repo.clone()) {
+                continue;
+            }
+            // yours wait for no push: a PR of yours never met gets its private review at once
+            for picture in found
+                .iter()
+                .filter(|one| PrKey::repo_of(&one.key) == Some(repo.as_str()) && !one.mine)
+            {
+                keep::note_put(ctx.conn, HELD, &picture.key, &Self::signature(picture))?;
+                keep::note_put(ctx.conn, NOT_STARTED, &picture.key, NEXT_PUSH)?;
+            }
         }
-        // yours wait for no push: a PR of yours never met gets its private review at once
-        for picture in found
-            .iter()
-            .filter(|one| PrKey::repo_of(&one.key) == Some(repo.as_str()) && !one.mine)
-        {
-            keep::note_put(ctx.conn, HELD, &picture.key, &signature(picture))?;
-            keep::note_put(ctx.conn, NOT_STARTED, &picture.key, NEXT_PUSH)?;
+        if done.len() != before {
+            let _ = std::fs::write(
+                Self::file(state_dir),
+                serde_json::to_string(&done).unwrap_or_default(),
+            );
         }
+        Ok(())
     }
-    if done.len() != before {
-        let _ = std::fs::write(
-            file(state_dir),
-            serde_json::to_string(&done).unwrap_or_default(),
-        );
-    }
-    Ok(())
-}
 
-/// Whether the PR still waits for its first push or word: its head, words and reviews are as the first look left them.
-/// Any change ends the wait and the rules say what to do.
-pub fn holds(ctx: &mut Ctx, key: &str) -> Result<bool, Failure> {
-    let Some(kept) = keep::note_get(ctx.conn, HELD, key)? else {
-        return Ok(false);
-    };
-    if kept == signature(&ctx.picture(key)?) {
-        return Ok(true);
+    /// Whether the PR still waits for its first push or word: its head, words and reviews are as the first look left them.
+    /// Any change ends the wait and the rules say what to do.
+    pub fn holds(ctx: &mut Ctx, key: &str) -> Result<bool, Failure> {
+        let Some(kept) = keep::note_get(ctx.conn, HELD, key)? else {
+            return Ok(false);
+        };
+        if kept == Self::signature(&ctx.picture(key)?) {
+            return Ok(true);
+        }
+        keep::note_del(ctx.conn, HELD, key)?;
+        keep::note_del(ctx.conn, NOT_STARTED, key)?;
+        Ok(false)
     }
-    keep::note_del(ctx.conn, HELD, key)?;
-    keep::note_del(ctx.conn, NOT_STARTED, key)?;
-    Ok(false)
 }

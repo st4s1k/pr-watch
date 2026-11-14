@@ -21,9 +21,9 @@ pub fn add(shared: &Shared, conn: &Connection, answer: &mut Value) {
         json!({"check": rules["check_interval"], "after": rules["after_hours_interval"]});
     answer["health"] = prw_loop::health(&watcher);
     answer["watcher"] = watcher;
-    let today = prw_reviews::started_today(conn, now).unwrap_or(0);
+    let today = prw_reviews::Day::started(conn, now).unwrap_or(0);
     answer["autoReview"] = headerview::auto_review(state_dir, today, minutes, timing.after_hours());
-    answer["background"] = prw_reviews::background(conn, state_dir);
+    answer["background"] = prw_reviews::View::background(conn, state_dir);
     let mut running: Vec<String> = prw_sessions::page::solving(conn)
         .map(|solving| solving.into_keys().collect())
         .unwrap_or_default();

@@ -6,7 +6,7 @@
 //! to Claude Code's `--append-system-prompt-file` (`sessions/options.rs`). An instruction whose file, skill or text is
 //! gone stops the start, and its words say which. Why: your instructions win over the skill's defaults, and a long
 //! text on the command line would not start.
-use crate::Error;
+use crate::InstructionsError;
 use prw_core::statedir::StateDir;
 use std::path::Path;
 
@@ -82,12 +82,12 @@ fn body(state_dir: &StateDir, item: &Value) -> String {
 }
 
 /// instructions.md: the top, then a numbered part per instruction. The words of the first one gone are the error.
-fn page(state_dir: &StateDir, items: &[Value]) -> Result<String, Error> {
+fn page(state_dir: &StateDir, items: &[Value]) -> Result<String, InstructionsError> {
     let mut parts = vec![TOP.replace("{skill}", OWN)];
     for (number, item) in items.iter().enumerate() {
         let why = instructions::gone(state_dir, item);
         if !why.is_empty() {
-            return Err(Error::Refused(why));
+            return Err(InstructionsError::Refused(why));
         }
         let value = item["value"].as_str().unwrap_or("");
         let head = match item["kind"].as_str().unwrap_or("") {
@@ -107,12 +107,12 @@ fn page(state_dir: &StateDir, items: &[Value]) -> Result<String, Error> {
 }
 
 /// Writes `page_of` to `target`, or removes the page of a start before when there is nothing to say.
-fn put(state_dir: &StateDir, target: &Path, page_of: &[Value]) -> Result<(), Error> {
+fn put(state_dir: &StateDir, target: &Path, page_of: &[Value]) -> Result<(), InstructionsError> {
     if page_of.is_empty() {
         let _ = std::fs::remove_file(target);
         return Ok(());
     }
-    std::fs::write(target, page(state_dir, page_of)?).map_err(|why| Error::NotWritten {
+    std::fs::write(target, page(state_dir, page_of)?).map_err(|why| InstructionsError::NotWritten {
         path: target.to_path_buf(),
         why,
     })
@@ -147,7 +147,7 @@ fn names(picked: &[Value]) -> Vec<String> {
 
 /// skills.md: each skill of `names` with its text as it is installed now. None of them installed: the file of a start
 /// before goes and the launch is given none.
-fn write_skills(target: &Path, picked: &[Value]) -> Result<(), Error> {
+fn write_skills(target: &Path, picked: &[Value]) -> Result<(), InstructionsError> {
     let parts: Vec<String> = names(picked)
         .iter()
         .filter_map(|name| {
@@ -164,15 +164,17 @@ fn write_skills(target: &Path, picked: &[Value]) -> Result<(), Error> {
         return Ok(());
     }
     let page = [SKILLS_TOP.to_string()].into_iter().chain(parts);
-    std::fs::write(target, page.collect::<Vec<_>>().join("\n")).map_err(|why| Error::NotWritten {
-        path: target.to_path_buf(),
-        why,
+    std::fs::write(target, page.collect::<Vec<_>>().join("\n")).map_err(|why| {
+        InstructionsError::NotWritten {
+            path: target.to_path_buf(),
+            why,
+        }
     })
 }
 
 /// At a start in `repo`: the three files written in `folder`; the sentence the first prompt adds, "" with no
 /// instructions for that repo. The words of the first instruction that is gone are the error: no start.
-pub fn write(state_dir: &StateDir, repo: &str, folder: &Path) -> Result<String, Error> {
+pub fn write(state_dir: &StateDir, repo: &str, folder: &Path) -> Result<String, InstructionsError> {
     let picked = chosen(instructions::items(state_dir), repo);
     let everyone: Vec<Value> = picked
         .iter()

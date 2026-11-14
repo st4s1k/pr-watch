@@ -11,7 +11,12 @@ pub(crate) const BUILD_LANES: [&str; 4] = ["app", "bugs", "tests", "refactor"];
 
 /// How many builders a lane has: `<lane>.builders` in sessions.json when it is a number of 1 or more, else 1
 pub(crate) fn builders_of(sessions: &str, lane: &str) -> u32 {
-    let n = serde_json::from_str::<Value>(sessions).ok().and_then(|j| j.get(lane)?.get("builders")?.as_u64());
+    count(serde_json::from_str::<Value>(sessions).ok().as_ref().and_then(|j| j.get(lane)))
+}
+
+/// The count in a lane's record: its `builders` when it is a number of 1 or more, else 1 (the one rule)
+pub(crate) fn count(lane: Option<&Value>) -> u32 {
+    let n = lane.and_then(|l| l.get("builders")?.as_u64());
     n.filter(|n| *n >= 1).map_or(1, |n| n.min(u32::MAX as u64) as u32)
 }
 

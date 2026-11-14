@@ -50,7 +50,7 @@ pub fn review_model(m: &str) -> bool {
     !m.contains("sonnet") && !m.contains("haiku")
 }
 
-/// A value that is right, or why it is not: the file, what it is and its value in quotes
+/// A value that is right, or the reason it is not: the file, what it is and its value in quotes
 pub type Known = Result<String, String>;
 
 /// What a runner's sessions run on
@@ -76,6 +76,12 @@ pub struct LaneSet {
     pub build: Stage,
     pub workflows: bool,
     pub source: Result<Source, String>,
+    #[serde(default = "one")]
+    pub builders: u32, // how many builders the lane runs (1 or more)
+}
+
+fn one() -> u32 {
+    1
 }
 
 /// One background job's settings
@@ -90,7 +96,7 @@ pub struct JobSet {
 impl Default for LaneSet {
     fn default() -> Self {
         let stage = |model: &str| Stage { model: Ok(model.into()), effort: Ok("by-size".into()) };
-        LaneSet { plan: stage("opus"), build: stage("sonnet"), workflows: false, source: Ok(Source::Api) }
+        LaneSet { plan: stage("opus"), build: stage("sonnet"), workflows: false, source: Ok(Source::Api), builders: 1 }
     }
 }
 
@@ -221,7 +227,7 @@ pub(crate) fn lane(got: &Map<String, Value>, id: &str) -> LaneSet {
     } else {
         (stage(got.get("plan"), &format!("{id} plan"), "opus"), stage(got.get("build"), &format!("{id} build"), "sonnet"))
     };
-    LaneSet { plan, build, workflows, source: source(got, id).map_err(|why| why.to_string()) }
+    LaneSet { plan, build, workflows, source: source(got, id).map_err(|why| why.to_string()), builders: crate::control::builder::count(Some(&Value::Object(got.clone()))) }
 }
 
 /// One row of By size: each size of `got` checked, `defaults` where it is not there
@@ -298,7 +304,7 @@ fn when(all: &Map<String, Value>, key: &str) -> Result<String, Error> {
 fn sessions_json(kept: &mut Kept, state: &Path) -> (BTreeMap<String, LaneSet>, BTreeMap<String, JobSet>, BTreeMap<String, Known>, BySize) {
     let broken = |why: String| {
         let stage = Stage { model: Err(why.clone()), effort: Err(why.clone()) };
-        let lane = LaneSet { plan: stage.clone(), build: stage, workflows: false, source: Err(why.clone()) };
+        let lane = LaneSet { plan: stage.clone(), build: stage, workflows: false, source: Err(why.clone()), builders: 1 };
         let lanes = LANES.iter().map(|(key, _)| ((*key).to_string(), lane.clone())).collect();
         let bad_job = JobSet { model: Err(why.clone()), effort: Err(why.clone()), source: Err(why.clone()) };
         let jobs = JOBS.iter().map(|(key, ..)| ((*key).to_string(), bad_job.clone())).collect();

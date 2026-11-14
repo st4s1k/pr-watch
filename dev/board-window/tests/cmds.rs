@@ -636,3 +636,18 @@ fn a_press_that_ends_with_code_2_is_the_part_words_not_a_wrong_call() {
     assert_eq!(refusal.to_string(), "\"X\" is not VIP");
     assert!(matches!(press(failed(1, "no".into())), Err(Error::Part(_))));
 }
+
+#[test]
+fn set_setting_builders_writes_a_number_and_refuses_tools_and_zero() {
+    let t = tools("builders-count");
+    fs::write(t.join("state/sessions.json"), r#"{"bugs":{"workflows":true}}"#).unwrap();
+    press(&t, &["set-setting", "bugs", "builders", "3"]).unwrap();
+    let file = json_of(&t.join("state/sessions.json"));
+    assert_eq!(file["bugs"]["builders"], 3, "a number, not text");
+    assert_eq!(file["bugs"]["workflows"], true, "the lane's other keys stay");
+    assert!(log(&t).contains("setting: bugs builders: 1 → 3"), "{}", log(&t));
+    for bad in ["0", "x"] {
+        assert!(press(&t, &["set-setting", "bugs", "builders", bad]).unwrap_err().starts_with("usage:"), "{bad}");
+    }
+    assert!(press(&t, &["set-setting", "tools", "builders", "2"]).unwrap_err().contains("one builder"));
+}

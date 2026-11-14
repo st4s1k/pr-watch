@@ -875,3 +875,14 @@ fn keep_work_puts_what_is_uncommitted_on_a_branch_and_leaves_the_folder_clean() 
     assert_eq!(git(&dev, &["log", "-1", "--format=%s", &branch]), "Stopped by you: what the session left uncommitted");
     let _ = fs::remove_dir_all(&base);
 }
+
+#[test]
+fn start_adds_a_builder_to_a_running_lane_and_keeps_its_stop_after() {
+    let lab = Lab::new("add", &["pr-watch-bugs"]);
+    lab.put("sessions.json", r#"{"bugs": {"builders": 2}}"#);
+    lab.put("holds.json", r#"{"stopped": {"bugs": {"at": "x", "why": ""}}}"#);
+    lab.run(&["start-bugs"]);
+    assert_eq!(lab.calls().len(), 1, "{:?}", lab.calls());
+    assert!(lab.calls()[0].starts_with("start pr-watch-bugs-2 "), "{:?}", lab.calls());
+    assert!(lab.holds()["stopped"].get("bugs").is_some(), "the Stop after stays: {}", lab.holds());
+}

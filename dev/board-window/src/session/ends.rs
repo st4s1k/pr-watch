@@ -92,7 +92,7 @@ const AFTER_RESET: i64 = 60; // seconds after the reset before the session start
 const LONGEST: i64 = 5 * 3600; // a reset further away than this: LIMIT_WAIT instead
 
 /// The wait in seconds, and what the runner says: "again at 20:51 (the limit resets 20:50)" or "again in 30 min"
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Clone, Debug, PartialEq, Default)]
 pub struct LimitWait {
     pub seconds: u64,
     pub again: String,

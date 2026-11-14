@@ -1,6 +1,6 @@
 // A tools item from built to landed or parked (src/toolsland/) on a made-up world that records each step: the check passed,
 // the item pushed to main under the land lock and the ship lock, the clone taking main; runner files restart the runners; a
-// clone that cannot take main yet; one fix session for a failed check, one more on Opus, then the park; a clash parks at once;
+// clone that cannot take main yet; one fix session for a failed check, one more on Opus, then the park; a clash goes to a short session, parked when it fails;
 // a main that moved before the push, with no new check when it gained only words; a push that waits for GitHub; the queue
 // folder after the push; the version bump and the check's rerun. Ported from runner/ts/tests/toolsland.test.mjs,
 // versionclash.test.mjs and checkparts.test.mjs. The real git: toolslandreal.rs.
@@ -42,6 +42,7 @@ struct Kit {
     clash: Option<Vec<String>>,         // the files a rebase on main stops at
     stages_now: [String; 3],            // a file in conflict: before the item, on main, in the item
     clash_after: Option<Vec<String>>,   // the files in conflict once a clash was settled
+    clash_settles: Vec<Result<(), End>>, // each short session for a clash: settled, or its end; none left: a bare end
     settled: String,
     mains: Vec<bool>,                   // main under the worktree's HEAD at each look; none left: on_main_now
     pushes: Vec<bool>,                  // each push; none left: it went
@@ -79,6 +80,7 @@ fn kit() -> Kit {
         clash: None,
         stages_now: Default::default(),
         clash_after: None,
+        clash_settles: vec![],
         settled: String::new(),
         mains: vec![],
         pushes: vec![],
@@ -309,6 +311,15 @@ impl LandWorld for Kit {
     fn give_up(&mut self) {
         self.step("give up".into());
     }
+    fn settle_clash(&mut self, _branch: &str) -> Result<(), End> {
+        self.step("clash session".into());
+        let settled = next(&mut self.clash_settles).unwrap_or_else(|| Err(ended("", "sonnet")));
+        if settled.is_ok() {
+            self.clash = None;
+            self.on_main_now = true;
+        }
+        settled
+    }
 }
 
 /// The board's plugin.json
@@ -452,16 +463,72 @@ fn still_failing_parks_with_log() {
 }
 
 #[test]
-fn clash_parks_at_once() {
+fn clash_goes_to_a_short_session_then_the_check() {
+    let mut w = kit();
+    w.on_main_now = false;
+    w.clash = Some(names(&["a.ts"]));
+    w.clash_settles = vec![Ok(())];
+    land(&mut w, ITEM, BRANCH);
+    let at = |step: &str| w.steps.iter().position(|s| s == step).unwrap();
+    assert!(at("give up") < at("clash session") && at("clash session") < at("check"));
+    assert!(w.landed());
+    assert!(w.tasks.is_empty(), "no fix session");
+    assert!(w.says("  rebased on main: wthead0"));
+}
+
+#[test]
+fn clash_the_session_cannot_settle_parks() {
     let mut w = kit();
     w.item_file = "/t/queue/tools/first-item.json".into();
     w.on_main_now = false;
     w.clash = Some(names(&["a.ts", "b.ts"]));
     land(&mut w, ITEM, BRANCH);
-    assert!(w.has(&format!("queue parked {ITEM} · it clashes with main (a.ts b.ts): rebase it by hand; its branch: {BRANCH}")));
-    assert!(w.has("give up"));
+    assert!(w.has(&format!("queue parked {ITEM} · it clashes with main (a.ts b.ts) and the short session did not settle it: no result line; its branch: {BRANCH}")));
+    assert!(w.has("clash session") && !w.has("check"));
     assert!(w.tasks.is_empty(), "no fix session");
+}
 
+#[test]
+fn clash_session_failure_names_why_and_a_cut_waits() {
+    let mut w = kit();
+    w.item_file = "/t/queue/tools/first-item.json".into();
+    w.on_main_now = false;
+    w.clash = Some(names(&["a.ts"]));
+    let mut cut = ended("", "sonnet");
+    cut.limited = true;
+    w.clash_settles = vec![Err(cut), Err(ended("FAILED rebase · both sides moved a.ts", "sonnet"))];
+    land(&mut w, ITEM, BRANCH);
+    assert_eq!(w.slept, [1800]); // the cut waited, then the session ran again
+    assert_eq!(w.count("clash session"), 2);
+    assert!(w.has(&format!("queue parked {ITEM} · it clashes with main (a.ts) and the short session did not settle it: rebase · both sides moved a.ts; its branch: {BRANCH}")));
+}
+
+#[test]
+fn clash_session_ready_but_not_on_main_says_so() {
+    let mut w = kit();
+    w.item_file = "/t/queue/tools/first-item.json".into();
+    w.on_main_now = false;
+    w.clash = Some(names(&["a.ts"]));
+    w.clash_settles = vec![Err(ended("READY abc rebase", "sonnet"))];
+    land(&mut w, ITEM, BRANCH);
+    assert!(w.has(&format!("queue parked {ITEM} · it clashes with main (a.ts) and the short session did not settle it: its result is not on main; its branch: {BRANCH}")));
+}
+
+#[test]
+fn settled_clash_checks_again_after_words_only() {
+    let mut w = kit();
+    w.mains = vec![true, false, false]; // first check on main; the push sees main moved; the next look rebases
+    w.clash = Some(names(&["specs/x.md"]));
+    w.since = vec![Some(names(&["specs/x.md"]))];
+    w.clash_settles = vec![Ok(())];
+    land(&mut w, ITEM, BRANCH);
+    assert_eq!((w.count("clash session"), w.count("check")), (1, 2));
+    assert!(!w.says("  no new check: since it passed, main gained only words or pr-watch's own files"));
+    assert!(w.landed());
+}
+
+#[test]
+fn clash_cases() {
     let mut moved = kit(); // main moved with no clash: rebased, said
     moved.on_main_now = false;
     land(&mut moved, ITEM, BRANCH);
@@ -477,6 +544,7 @@ fn clash_parks_at_once() {
     assert_eq!(version.said[..2], ["  only the board's version clashed with main: 1.42.0 bumped to 1.43.0, as the item bumped its own".to_string(), "  rebased on main: wthead0".into()]);
     let at = |step: &str| version.steps.iter().position(|s| s == step).unwrap();
     assert!(at(&format!("settle {PLUGIN}")) < at("check"));
+    assert!(!version.has("clash session"));
 
     let mut about = kit(); // the description clashes too: parked, the rebase given up
     about.item_file = "/t/queue/tools/first-item.json".into();
@@ -484,8 +552,8 @@ fn clash_parks_at_once() {
     about.clash = Some(names(&[PLUGIN]));
     about.stages_now = [board("1.40.1", "The board."), board("1.42.0", "Main."), board("1.41.0", "Item.")];
     land(&mut about, ITEM, BRANCH);
-    assert!(about.has(&format!("queue parked {ITEM} · it clashes with main ({PLUGIN}): rebase it by hand; its branch: {BRANCH}")));
-    assert!(about.has("give up") && !about.has(&format!("settle {PLUGIN}")));
+    assert!(about.has(&format!("queue parked {ITEM} · it clashes with main ({PLUGIN}) and the short session did not settle it: no result line; its branch: {BRANCH}")));
+    assert!(about.has("clash session") && !about.has(&format!("settle {PLUGIN}")));
 }
 
 #[test]

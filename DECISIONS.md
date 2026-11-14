@@ -5842,6 +5842,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   nothing fills is asked in the chat as a question, never guessed. The maintainer, 2026-10-17: "too many controls, check
   write-ticket skill, it handles many parts, it should be used to autofill values", and "there should always be a chat
   and the app should have tools to affect the configurations for the given part of the app, that the session can use".
+  Then (2026-11-14) `set assignee=<name>` looks the person up with Jira's people search, the one mentions use. One match keeps the account id and shows the name. No match or several refuse the `set`, list names, and the session asks you in the chat. `set` says "Changed" when the kept value changes even if the shown words stay, and `show` prints the whole draft. A `show` of a version that has a row adds no row, and the newest row alone has Create in Jira…. Was: `set` kept any text as the assignee, Jira refused it at your press, and `show` printed only "kept draft". Why: on 2026-11-14 at 03:47 a draft with a Jira display name as the assignee failed with "Please select a valid user.". Item draft-assignee-lookup.
+  Confirmed: "dev chat, 2026-11-14 04:03, night mode, Recommended pick of [jira-assignee-name-1]".
 - **PR Watch creates or edits a Jira ticket only on your press, after its preview (2026-10-21).** The New ticket session
   drafts; it never writes to Jira (the guard refuses `jira-create.py` and `jira-description.py` to it). Create in Jira…
   on the draft's card opens the preview above the reply box; only **Create it** (or **Update**) makes PR Watch's server
@@ -5872,6 +5874,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   a ticket and assign it to me, from there in my tickets we can start its implementation". When the work goes into a PR of the same
   ticket instead, the story's session closes the ask with `ticket-needed-done <KEY> <id> --why "<line>"` (state
   withdrawn); an ask of another story is refused (2026-10-29).
+  Then (2026-11-14) a Task under an epic is a lone ticket. Its draft is a subtask of the Task and never of the epic. `ticket-needed` uses the one story rule of `crates/features/tickets/src/points.rs`. When the session that asked has ended, the new key goes to the story's running session. A failed tell is tried again at each check and sent once. Was: the epic became the story, and only the asking session was told. The old app did both (`bin/neededtell.py`). Item port-chat-losses.
+  Confirmed: "dev chat, 2026-11-14 04:03, night mode, Recommended pick of [jira-assignee-name-2]".
 - **A teammate's comment that comes after your PR merged, inside its ticket: the session asks you first, a new PR
   on the same ticket or a new ticket (2026-10-29).** The session that gets it (the PR's fix session, or the story's
   once that one ended) changes nothing, asks for no ticket and replies in no thread before your answer: it runs
@@ -6888,6 +6892,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   the topic session-no-end. Was: a rebase, a push, or a session start or stop was a step you pressed first (14:04).
   Why: the maintainer, 12:46: "also, I want to be able to manipulate the flow from chat to make course corrections if
   needed". Item card-chat-steps.
+  Then (2026-11-14) a chat's first prompt holds the thread so far. A message that starts a session is in it and is not typed again. Was: the Rust port dropped the thread, so the message that started a Ticket chat's session never reached it. The old app kept it (`bin/chat/session.py`, `SO_FAR`). Item port-chat-losses.
+  Confirmed: "dev chat, 2026-11-14 04:03, night mode, Recommended pick of [jira-assignee-name-2]".
+  Then (2026-11-14) the family refusal of `prw ticket-draft` goes with the word list, and the chat may draft a new subtask under its own ticket. A change on any other card asks with buttons and runs on your press, by the hard-asks rule above, and is never refused. Two words are added, `prw jira parent <KEY> <PARENT>` and `prw jira assign <KEY> <name|me>`, as the 2026-11-12 12:46 Then says every move gets a word. Was: the Ticket chat's `ticket-draft` took only `edit`, `body` and `set summary=`. It worked on its own ticket and its subtasks. No word moved a ticket under a parent. Why: on 2026-11-14 at 03:57 and 04:04 a Ticket chat refused to move a ticket or draft a new subtask. The maintainer moved it by hand. Items chat-own-session and jira-parent-assign.
+  Confirmed: "dev chat, 2026-11-14 04:03, night mode, Recommended pick of [jira-assignee-name-3]".
 - **A runner resumed under the top Pause ends the top pause; the others stay paused on their own (2026-10-27).** The
   top Pause holds every runner. Resume on one runner removes it and pauses each other runner on its own button; the top
   Pause then pauses only the runners still going. Why: the maintainer, "it's not a global pause anymore, and if I press

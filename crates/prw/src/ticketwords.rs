@@ -52,7 +52,7 @@ pub fn run(app: &App, args: &Args, said: Parsed<Ticket>) -> Reply {
             if step == "pr" {
                 still_here(&conn, key)?;
             }
-            prw_tickets::say_step(registry, state_dir, &mut conn, &me, (key, step), now)
+            prw_tickets::Words { session: &me, key }.step(registry, state_dir, &mut conn, step, now)
         }
         Ticket::PrStaged(key) => {
             still_here(&conn, key)?;
@@ -69,7 +69,7 @@ pub fn run(app: &App, args: &Args, said: Parsed<Ticket>) -> Reply {
                 return Err(usage(ASK_USAGE));
             }
             let reply = args.flag("--again").unwrap_or("");
-            prw_tickets::ask_again(registry, &mut conn, &me, key, reply, now)
+            prw_tickets::Words { session: &me, key }.ask_again(registry, &mut conn, reply, now)
         }
         Ticket::Ask(key) => {
             let asked = round_of(args).ok_or_else(|| usage(ASK_USAGE))?;
@@ -80,25 +80,28 @@ pub fn run(app: &App, args: &Args, said: Parsed<Ticket>) -> Reply {
                 } else {
                     Vec::new()
                 };
-            prw_tickets::ask(registry, &mut conn, &me, (key, &line, &questions), now)
+            prw_tickets::Words { session: &me, key }.ask(
+                registry,
+                &mut conn,
+                (&line, &questions),
+                now,
+            )
         }
         Ticket::Unask { key, why } => {
-            prw_tickets::unask(registry, &mut conn, &me, (key, &why.join(" ")), now)
+            prw_tickets::Words { session: &me, key }.unask(registry, &mut conn, &why.join(" "), now)
         }
         Ticket::Question(key) => {
             let given = ["--for", "--blocks", "--file", "--pr"].map(|name| (name, args.flag(name)));
-            prw_tickets::question(&mut conn, key, &given, now)
+            prw_tickets::Words { session: &me, key }.question(&mut conn, &given, now)
         }
         Ticket::Decided { key, id, read } => {
-            prw_tickets::decided(&mut conn, (key, id, &read.join(" ")))
+            prw_tickets::Words { session: &me, key }.decided(&mut conn, id, &read.join(" "))
         }
         Ticket::Repo { key, name } => {
             prw_tickets::move_repo(state_dir, &mut conn, key, name, &Restart::Detached)
         }
-        Ticket::Needed(key) => prw_tickets::ticket_needed(
+        Ticket::Needed(key) => prw_tickets::Words { session: &me, key }.ticket_needed(
             &mut conn,
-            &me,
-            key,
             (
                 args.flag("--what").unwrap_or(""),
                 args.flag("--why").unwrap_or(""),
@@ -112,12 +115,11 @@ pub fn run(app: &App, args: &Args, said: Parsed<Ticket>) -> Reply {
                 kept.map(|own| own.key).unwrap_or_default()
             };
             let key = key.map_or_else(own, String::from);
-            prw_tickets::ticket_needed_done(
-                &mut conn,
-                (&me, &key, id),
-                args.flag("--why").unwrap_or(""),
-                now,
-            )
+            prw_tickets::Words {
+                session: &me,
+                key: &key,
+            }
+            .ticket_needed_done(&mut conn, id, args.flag("--why").unwrap_or(""), now)
         }
         Ticket::Wrong { how, .. } => return Err(how),
     };

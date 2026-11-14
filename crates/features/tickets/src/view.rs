@@ -12,14 +12,19 @@ use prw_core::{clock, jira};
 use serde_json::{json, Value};
 
 use crate::auto::{queued, Auto};
+use crate::button::Button;
+use crate::card::Card;
 use crate::ended::Ended;
 use crate::family::{self, Family};
+use crate::mysession::MySession;
 use crate::order::Needs;
+use crate::others::Others;
 use crate::prs::{self, Pr};
+use crate::stage::Stage;
 use crate::storystart::StoryStart;
 use crate::ticket::Ticket;
 use crate::who::OnTicket;
-use crate::{button, card, moves, mysession, others, read, stage, triage};
+use crate::{moves, read, triage};
 use crate::{path, statusfolds::Folds};
 
 const NOBODY: &str = "Nobody";
@@ -126,7 +131,11 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let (shown, ptone) = priority(row["priority"].as_str().unwrap_or(""));
     let theirs = row["mine"] != true;
     let key = row["key"].as_str().unwrap_or("");
-    let stage_line = stage::of(kept.state_dir, kept.conn, key, kept.blocker, kept.by_itself);
+    let stage_line = Stage {
+        conn: kept.conn,
+        key,
+    }
+    .of(kept.state_dir, kept.blocker, kept.by_itself);
     let stage_state = stage_line
         .as_ref()
         .and_then(|one| one["state"].as_str().map(String::from));
@@ -143,14 +152,18 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     } else if let Some(line) = ended.line(kept.conn, key) {
         line
     } else if let Some(shown) = (!read::done(row)).then(|| prs::shown(kept.prs)).flatten() {
-        stage::pr_line(kept.conn, kept.prs, stage_state.as_deref()).unwrap_or_else(|| {
+        Stage::pr_line(kept.conn, kept.prs, stage_state.as_deref()).unwrap_or_else(|| {
             json!({"kind": "pr", "text": format!("PR #{} · on My PRs", shown.number),
                 "href": format!("#my-prs/{}/{}", shown.repo, shown.number)})
         })
     } else if !read::done(row)
         && stage_state.is_none()
         && kept.prs.is_empty()
-        && button::no_session(kept.conn, key)
+        && (Button {
+            conn: kept.conn,
+            key,
+        })
+        .no_session()
     {
         OnTicket {
             conn: kept.conn,
@@ -165,7 +178,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let mut drawn = json!({
         "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
         "tone": tone(row), "points": points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
-        "button": button::of(kept.state_dir, kept.conn, row, stage_state.as_deref(), (kept.prs, kept.head, kept.nested && row["subtask"] == true)), "card": card::of(kept.state_dir, kept.conn, &kept.family, kept.prs), "menu": mysession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, others::shown(kept.conn, row["parent"]["key"].as_str().unwrap_or(key))),
+        "button": Button { conn: kept.conn, key }.of(kept.state_dir, row, stage_state.as_deref(), (kept.prs, kept.head, kept.nested && row["subtask"] == true)), "card": Card { state_dir: kept.state_dir, family: &kept.family, prs: kept.prs }.of(kept.conn), "menu": MySession { state_dir: kept.state_dir }.menu(kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, Others { key: row["parent"]["key"].as_str().unwrap_or(key) }.shown(kept.conn)),
     });
     if let Some(stage) = kept.family.stage(kept.conn, stage_line, kept.stand.clone()) {
         drawn["stage"] = stage;
@@ -181,7 +194,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     }
     // My PRs files a row under its parent only when the list draws it there (`nested`), as the groups' `story` does
     let story = row["parent"]["key"].as_str().filter(|_| kept.nested);
-    if let Some(link) = card::on_prs(kept.conn, key, story) {
+    if let Some(link) = Card::on_prs(kept.conn, key, story) {
         drawn["onPrs"] = json!(link);
     }
     drawn
@@ -616,7 +629,7 @@ pub fn answer(state_dir: &StateDir, conn: &Connection) -> Value {
     } else {
         String::new()
     };
-    let questions = others::questions(conn, &keys, &site);
+    let questions = Others::questions(conn, &keys, &site);
     let answer = json!({"login": true, "kept": data["at"].is_string(), "lastRead": last_read(&data, signed), "note": note,
         "stale": failed && !rows.is_empty(), "refused": data["refused"] == true, "count": open,
         "points": data["points"] == true, "groups": shown, "versions": versions,

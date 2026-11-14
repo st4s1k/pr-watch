@@ -89,7 +89,7 @@ fn on_pr(
         } => prw_reviews::settle::verdict(ctx, &pr.to_string(), id, (finding, verdict, texts)),
         PassMove::SelfStart => {
             prw_reviews::mine::start(ctx, state_dir, &pr.to_string(), id, |conn, ticket, repo| {
-                prw_tickets::review_start_lines(state_dir, conn, ticket, repo)
+                prw_tickets::ForReview { ticket }.start_lines(state_dir, conn, repo)
             })
         }
         PassMove::SelfEnd => prw_reviews::mine::end(
@@ -97,7 +97,9 @@ fn on_pr(
             state_dir,
             &pr.to_string(),
             (id, args.flag("--file")),
-            prw_tickets::ask_architect,
+            |conn, ticket, pr, (verdicts, now)| {
+                prw_tickets::ForReview { ticket }.ask_architect(conn, pr, verdicts, now)
+            },
         ),
         PassMove::ConflictStart => prw_reviews::conflictpass::start(ctx, state_dir, (repo, pr), id),
         PassMove::ConflictEnd => {

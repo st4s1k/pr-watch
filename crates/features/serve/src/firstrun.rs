@@ -69,18 +69,26 @@ pub fn setup(app: &App) -> Setup {
         support: install_dir(app).join("support.json"),
         docs: prw_updates::docs_base(),
         tickets: Tickets {
-            instructions: prw_tickets::instructions,
+            instructions: |state_dir| prw_tickets::Instructions { state_dir }.listed(),
             add_instruction: |state_dir, asked| {
-                prw_tickets::add_instruction(state_dir, asked).map_err(Into::into)
+                prw_tickets::Instructions { state_dir }
+                    .add(asked)
+                    .map_err(Into::into)
             },
             edit_instruction: |state_dir, asked| {
-                prw_tickets::edit_instruction(state_dir, asked).map_err(Into::into)
+                prw_tickets::Instructions { state_dir }
+                    .edit(asked)
+                    .map_err(Into::into)
             },
             remove_instruction: |state_dir, asked| {
-                prw_tickets::remove_instruction(state_dir, asked).map_err(Into::into)
+                prw_tickets::Instructions { state_dir }
+                    .remove(asked)
+                    .map_err(Into::into)
             },
             choose_mine: |state_dir, asked| {
-                prw_tickets::choose_mine(state_dir, asked).map_err(Into::into)
+                prw_tickets::Instructions { state_dir }
+                    .choose_mine(asked)
+                    .map_err(Into::into)
             },
             jira_moves: |state_dir, conn, fresh| {
                 prw_tickets::Statuses { state_dir }.shown(conn, fresh)

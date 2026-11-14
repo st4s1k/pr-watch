@@ -6,7 +6,10 @@ use prw_core::store::Connection;
 
 pub fn of(conn: &Connection, chat: &Chat) -> Card {
     if chat.spec == TICKET {
-        let (keys, prs) = prw_tickets::card(conn, chat.args["key"].as_str().unwrap_or(""));
+        let (keys, prs) = prw_tickets::Others {
+            key: chat.args["key"].as_str().unwrap_or(""),
+        }
+        .card(conn);
         return Card {
             keys,
             prs,
@@ -15,7 +18,7 @@ pub fn of(conn: &Connection, chat: &Chat) -> Card {
     }
     let asked = chat.args["needed"]
         .as_str()
-        .and_then(|id| prw_tickets::asks::get(conn, id));
+        .and_then(|id| prw_tickets::Asks::get(conn, id));
     Card {
         ids: asked
             .and_then(|ask| ask["session"].as_str().map(String::from))

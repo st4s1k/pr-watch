@@ -73,6 +73,20 @@ impl Pr {
         serde_json::from_str(&facts).ok()
     }
 
+    /// The state word of the PR as a row's line says it: "in review", "waits for GitHub".
+    pub(crate) fn word(&self, conn: &Connection) -> String {
+        let table = prw_pr::pr::table();
+        door::read(conn, "pr", &self.key())
+            .ok()
+            .flatten()
+            .and_then(|kept| {
+                table
+                    .state(&kept.state)
+                    .map(|known| crate::moves::lowered(known.word))
+            })
+            .unwrap_or_default()
+    }
+
     /// `<repo>#<number>`, the key the PR's state is kept under.
     pub fn key(&self) -> String {
         PrKey::new(&self.repo, self.number.parse().unwrap_or(0)).to_string()

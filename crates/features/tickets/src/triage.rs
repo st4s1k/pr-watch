@@ -20,8 +20,10 @@ use prw_core::{clock, keep, log};
 use prw_errors::Report;
 use serde_json::{json, Value};
 
+use crate::button::Button;
+use crate::instructions::Instructions;
 use crate::ticket::Ticket;
-use crate::{button, claims, instructions, prs, read};
+use crate::{claims, prs, read};
 
 const KEY: &str = "tickets-triage";
 const SOURCE: &str = "tickets:triage";
@@ -86,7 +88,7 @@ fn untouched<'a>(conn: &Connection, rows: &[&'a Value]) -> Vec<Story<'a>> {
         let one = key(row);
         !steps.contains_key(one)
             && claims::held(conn, one).is_none()
-            && button::nobody(conn, one, prs::has_any(conn, one))
+            && Button { conn, key: one }.nobody(prs::has_any(conn, one))
     };
     rows.iter()
         .filter(|row| row["mine"] == true && row["subtask"] == false && !read::done(row))
@@ -199,7 +201,7 @@ fn sort(
     (story, due): (&Story, &[&Value]),
     now: i64,
 ) -> Result<String, Error> {
-    let rules = instructions::for_triage(state_dir)?;
+    let rules = Instructions { state_dir }.for_triage()?;
     let text = prompt(story, due, &rules);
     let (model, effort) = Settings::of(state_dir).model_of("planning");
     let reply = turn::ask(&Turn {

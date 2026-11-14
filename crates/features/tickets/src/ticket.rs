@@ -23,6 +23,7 @@ use prw_sessions::record::{self, Record};
 use serde_json::Value;
 
 use crate::branches::Branches;
+use crate::button::Button;
 use crate::ended::Ended;
 use crate::event::StepEvent;
 use crate::flow::TABLE;
@@ -31,7 +32,7 @@ use crate::points::Story as StoryRows;
 use crate::step::Step;
 use crate::who::OnTicket;
 use crate::work::Work;
-use crate::{button, claims, prs, read};
+use crate::{claims, prs, read};
 
 pub const STALE: &str = "This ticket changed: reload";
 
@@ -340,7 +341,7 @@ impl Ticket {
         if by_pr.is_some() {
             return Ok(by_pr);
         }
-        if prs::by_ticket(conn).contains_key(key) || !button::no_session(conn, key) {
+        if prs::by_ticket(conn).contains_key(key) || !(Button { conn, key }).no_session() {
             return Ok(None);
         }
         self.on_origin(state_dir)

@@ -11,39 +11,47 @@ const NOT_STARTED: &str = "not started";
 /// The state a subtask Jira closed shows without a step, as a delivered one does (ticket-states.md, row 12).
 const CLOSED: &str = "Done";
 
-/// {"ok", "story", "title", "subtasks": [{"key", "title", "state", "label", "since", "running"}]}; none when `key` is no story of
-/// the kept read or no subtask of it has a step kept.
-pub fn of(conn: &Connection, key: &str) -> Option<Value> {
-    let data = read::kept(conn);
-    let rows = read::all(&data);
-    let head = rows.iter().find(|row| row["key"] == key)?;
-    let table = step::table();
-    let subtasks: Vec<(bool, Value)> = family::all(&rows)
-        .remove(key)?
-        .iter()
-        .map(|sub| {
-            let ticket = Ticket::of(conn, sub);
-            let word = ticket
-                .has_step()
-                .then(|| table.state(ticket.id()))
-                .flatten()
-                .map(|state| state.word);
-            let row = rows.iter().find(|row| row["key"] == sub.as_str());
-            let title = row.map_or("", |row| row["title"].as_str().unwrap_or(""));
-            let closed = word.is_none() && row.is_some_and(|row| read::done(row));
-            let shown = word.or(closed.then_some(CLOSED));
-            let started = word.is_some();
-            (
-                started,
-                json!({"key": sub, "title": title, "state": shown,
-                    "label": shown.unwrap_or(NOT_STARTED),
-                    "running": !ticket.sessions(conn).is_empty(),
-                    "since": ticket.since().map(clock::stamp)}),
-            )
+/// The map of the story `story`.
+pub struct StoryMap<'a> {
+    pub story: &'a str,
+}
+
+impl StoryMap<'_> {
+    /// {"ok", "story", "title", "subtasks": [{"key", "title", "state", "label", "since", "running"}]}; none when `key` is no story of
+    /// the kept read or no subtask of it has a step kept.
+    pub fn of(&self, conn: &Connection) -> Option<Value> {
+        let key = self.story;
+        let data = read::kept(conn);
+        let rows = read::all(&data);
+        let head = rows.iter().find(|row| row["key"] == key)?;
+        let table = step::table();
+        let subtasks: Vec<(bool, Value)> = family::all(&rows)
+            .remove(key)?
+            .iter()
+            .map(|sub| {
+                let ticket = Ticket::of(conn, sub);
+                let word = ticket
+                    .has_step()
+                    .then(|| table.state(ticket.id()))
+                    .flatten()
+                    .map(|state| state.word);
+                let row = rows.iter().find(|row| row["key"] == sub.as_str());
+                let title = row.map_or("", |row| row["title"].as_str().unwrap_or(""));
+                let closed = word.is_none() && row.is_some_and(|row| read::done(row));
+                let shown = word.or(closed.then_some(CLOSED));
+                let started = word.is_some();
+                (
+                    started,
+                    json!({"key": sub, "title": title, "state": shown,
+                        "label": shown.unwrap_or(NOT_STARTED),
+                        "running": !ticket.sessions(conn).is_empty(),
+                        "since": ticket.since().map(clock::stamp)}),
+                )
+            })
+            .collect();
+        subtasks.iter().any(|(started, _)| *started).then(|| {
+            let subtasks: Vec<Value> = subtasks.into_iter().map(|(_, one)| one).collect();
+            json!({"ok": true, "story": key, "title": head["title"].as_str().unwrap_or(""), "subtasks": subtasks})
         })
-        .collect();
-    subtasks.iter().any(|(started, _)| *started).then(|| {
-        let subtasks: Vec<Value> = subtasks.into_iter().map(|(_, one)| one).collect();
-        json!({"ok": true, "story": key, "title": head["title"].as_str().unwrap_or(""), "subtasks": subtasks})
-    })
+    }
 }

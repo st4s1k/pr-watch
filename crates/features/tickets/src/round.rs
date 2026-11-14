@@ -12,9 +12,9 @@ use prw_core::store::Connection;
 use prw_core::table::Registry;
 use serde_json::{json, Value};
 
-use crate::others::LONGEST;
+use crate::others::Others;
+use crate::question::Question;
 use crate::ticket::Ticket;
-use crate::words;
 
 const ROUND: &str = "ticket-round";
 /// The most characters of a question: one question, not a report.
@@ -78,7 +78,7 @@ fn open(conn: &Connection, key: &str) -> Option<(Vec<Value>, Vec<Value>)> {
     let kept: Value =
         serde_json::from_str(&keep::note_get(conn, ROUND, key).ok().flatten()?).ok()?;
     let questions = kept["questions"].as_array().filter(|all| !all.is_empty())?;
-    if words::asked(conn, key)? != kept["question"].as_str()? {
+    if Question::asked(conn, key)? != kept["question"].as_str()? {
         return None;
     }
     let marks = match kept["marks"].as_array() {
@@ -134,7 +134,7 @@ fn marked(questions: &[Value], kept: &[Value], asked: &[Value]) -> Result<Vec<Va
             }
         } else {
             let text = one["text"].as_str().unwrap_or("").trim();
-            if text.is_empty() || text.chars().count() > LONGEST {
+            if text.is_empty() || text.chars().count() > Others::LONGEST {
                 return Err(Error::AnswerLength);
             }
             marks[n] = json!({"text": text, "accepted": false});
@@ -178,7 +178,7 @@ pub fn press(
     let (questions, kept) =
         open(conn, key).ok_or_else(|| Error::Refused("It asks you nothing now".into()))?;
     let marks = marked(&questions, &kept, asked)?;
-    let text = words::asked(conn, key).unwrap_or_default();
+    let text = Question::asked(conn, key).unwrap_or_default();
     if marks.iter().any(Value::is_null) {
         keep::note_put(conn, ROUND, key, &kept_round(&text, &questions, &marks))?;
         return Ok(String::new());
@@ -190,7 +190,7 @@ pub fn press(
     Ticket::of(conn, key).tell(state_dir, conn, &told)?;
     // the marks stay after the round goes: asked again, it shows them
     keep::note_put(conn, ROUND, key, &kept_round(&text, &questions, &marks))?;
-    words::answered(reg, conn, key, now)?;
+    Question::answered(reg, conn, key, now)?;
     Ok(String::new())
 }
 

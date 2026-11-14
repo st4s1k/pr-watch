@@ -196,7 +196,7 @@ fn words(ask: &Value) -> Value {
 
 /// `GET /api/newticket/needed`.
 pub fn needed(conn: &Connection) -> (u16, Value) {
-    let asks: Vec<Value> = prw_tickets::asks::listed(conn).iter().map(words).collect();
+    let asks: Vec<Value> = prw_tickets::Asks::listed(conn).iter().map(words).collect();
     (200, json!({"asks": asks}))
 }
 
@@ -213,11 +213,11 @@ pub fn needed_open(
         .filter(|how| ["open", "chat"].contains(how));
     let ask = request["id"]
         .as_str()
-        .and_then(|id| prw_tickets::asks::get(conn, id))
-        .map(|ask| prw_tickets::asks::reads(conn, &ask));
+        .and_then(|id| prw_tickets::Asks::get(conn, id))
+        .map(|ask| prw_tickets::Asks::reads(conn, &ask));
     let (Some(how), Some(ask)) = (
         how,
-        ask.filter(|ask| prw_tickets::asks::LIVE.contains(&ask["state"].as_str().unwrap_or(""))),
+        ask.filter(|ask| prw_tickets::Asks::LIVE.contains(&ask["state"].as_str().unwrap_or(""))),
     ) else {
         return missing(NO_ASK);
     };
@@ -253,7 +253,7 @@ pub fn needed_open(
         what = ask["what"].as_str().unwrap_or(""),
         why = ask["why"].as_str().unwrap_or(""),
     );
-    prw_tickets::asks::edit(conn, id, &[], |one| {
+    prw_tickets::Asks::edit(conn, id, &[], |one| {
         one["state"] = json!("chat");
         one["chat"] = json!(record.id);
         one["how"] = json!(how);
@@ -275,7 +275,7 @@ pub fn needed_open(
 pub fn dismiss(conn: &mut Connection, request: &Value) -> (u16, Value) {
     match request["id"]
         .as_str()
-        .and_then(|id| prw_tickets::asks::dismiss(conn, id))
+        .and_then(|id| prw_tickets::Asks::dismiss(conn, id))
     {
         Some(_) => (200, json!({"ok": true})),
         None => missing(NO_ASK),

@@ -18,10 +18,11 @@ use prw_sessions::record::{self, Record};
 use serde_json::{json, Value};
 
 use crate::auto::Auto;
+use crate::question::Question;
 use crate::step::Step;
 use crate::testing::Testing;
 use crate::ticket::Ticket;
-use crate::{prs, read, words};
+use crate::{prs, read};
 
 /// The steps whose session has work to do: its end leaves the ticket with nobody on it.
 const SESSION_STEPS: [Step; 4] = [Step::Read, Step::Plan, Step::Build, Step::Test];
@@ -61,7 +62,7 @@ impl Ended<'_> {
     pub fn of(&self, conn: &Connection, key: &str) -> Option<Record> {
         let ticket = Ticket::of(conn, key);
         ticket.step().filter(|step| SESSION_STEPS.contains(step))?;
-        if !ticket.sessions(conn).is_empty() || words::asked(conn, key).is_some() {
+        if !ticket.sessions(conn).is_empty() || Question::asked(conn, key).is_some() {
             return None;
         }
         ticket

@@ -14,7 +14,9 @@ use prw_sessions::launch;
 use prw_sessions::options::Job;
 use serde_json::{json, Value};
 
-use crate::{pick, pickcode, prs, read, startfiles, ticket};
+use crate::pick::RepoPick;
+use crate::startfiles::StartFiles;
+use crate::{prs, read, ticket};
 
 const NOTE: &str = "ticket-work";
 
@@ -81,13 +83,14 @@ impl Work {
         let names: Vec<&str> = watched.iter().map(|repo| repo.name.as_str()).collect();
         let text = adf::plain(&row["descriptionDoc"]);
         let title = row["title"].as_str().unwrap_or("");
-        let own = pick::own_text(title, &texts(&row["components"]), &text);
+        let own = RepoPick::own_text(title, &texts(&row["components"]), &text);
         let story = story_text(&read::all(&read::kept(conn)), row);
         let parent = row["parent"]["key"].as_str().unwrap_or("");
         let from_parent = Work::parent_repos(state_dir, conn, parent);
         let from_parent: Vec<&str> = from_parent.iter().map(String::as_str).collect();
-        let by_code = || pickcode::repo(&watched, &format!("{title} {text}"));
-        pick::repo(&names, &own, &story, &from_parent)
+        let by_code = || RepoPick::by_code(&watched, &format!("{title} {text}"));
+        RepoPick { names: &names }
+            .repo(&own, &story, &from_parent)
             .map(String::from)
             .or_else(by_code)
             .or_else(|| (names.len() == 1).then(|| names[0].to_string()))
@@ -159,7 +162,11 @@ impl Work {
             folder: folder.to_path_buf(),
             why,
         })?;
-        let rules = startfiles::write(state_dir, &self.repo, &folder)?;
+        let rules = StartFiles {
+            state_dir,
+            repo: &self.repo,
+        }
+        .write(&folder)?;
         let input = self.brief(row, state_dir, (at_plan, &rules));
         let job = Job {
             kind: Kind::Plan,
@@ -214,7 +221,7 @@ fn story_text(rows: &[&Value], row: &Value) -> String {
     rows.iter()
         .find(|one| !parent.is_empty() && one["key"] == parent)
         .map(|story| {
-            pick::own_text(
+            RepoPick::own_text(
                 story["title"].as_str().unwrap_or(""),
                 &texts(&story["components"]),
                 &adf::plain(&story["descriptionDoc"]),

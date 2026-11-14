@@ -8,7 +8,7 @@ use prw_sessions::record::{self, Record};
 use rusqlite::params;
 use serde_json::{json, Value};
 
-use crate::asks;
+use crate::asks::Asks;
 
 /// What the session hears once the ticket exists: the key, the ask it answers, the story it is a subtask of, whether it
 /// is yours, and where to put it.
@@ -88,7 +88,7 @@ impl<'a> Told<'a> {
             .send(&session.host, &line(ask))
             .is_err()
         {
-            asks::edit(self.conn, id, &[], |one| one["told"] = json!(false));
+            Asks::edit(self.conn, id, &[], |one| one["told"] = json!(false));
         }
     }
 }
@@ -96,7 +96,7 @@ impl<'a> Told<'a> {
 /// After each check: a shown created ask whose key nobody heard yet is told.
 pub(crate) fn sweep(round: &mut Round) {
     let mut told = Told::of(round.state_dir, &mut *round.conn);
-    let all = asks::all(told.conn);
+    let all = Asks::all(told.conn);
     for ask in all {
         if ask["state"] == "created"
             && ask["hidden"] != true

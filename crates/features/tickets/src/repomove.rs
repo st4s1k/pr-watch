@@ -7,6 +7,7 @@ use prw_core::store::Connection;
 use prw_sessions::{end, launch, record};
 
 use crate::ticket::Ticket;
+use crate::words::Words;
 use crate::work::Work;
 
 /// How a moved session starts again: by this process, or by a helper that outlives the session that called us (the
@@ -52,7 +53,7 @@ pub fn move_repo(
     name: &str,
     how: &Restart,
 ) -> Result<String, Error> {
-    crate::words::move_check(state_dir, conn, key, name)?;
+    Words { session: "", key }.move_check(state_dir, conn, name)?;
     let session = Ticket::of(conn, key)
         .last_session(conn)
         .ok_or_else(|| Error::NoSessionWorks(key.to_string()))?;
@@ -63,7 +64,7 @@ pub fn move_repo(
     }
     .keep(conn, key)?;
     record::retarget(conn, &session.id, session.kind, &folder)?;
-    let line = crate::words::moved_line(name);
+    let line = Words::moved_line(name);
     restart(
         state_dir,
         &session.id,

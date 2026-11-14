@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 
 use crate::app::App;
 use crate::tickets::work;
+use prw_tickets::{Drafts, Instructions};
 
 type Change = fn(&StateDir, &Value) -> Result<(), prw_tickets::InstructionsError>;
 
@@ -19,19 +20,19 @@ pub fn routes() -> Router<App> {
         .route("/api/tickets/instructions", get(list))
         .route(
             "/api/tickets/instructions/add",
-            change(prw_tickets::add_instruction),
+            change(|state_dir, asked| Instructions { state_dir }.add(asked)),
         )
         .route(
             "/api/tickets/instructions/edit",
-            change(prw_tickets::edit_instruction),
+            change(|state_dir, asked| Instructions { state_dir }.edit(asked)),
         )
         .route(
             "/api/tickets/instructions/remove",
-            change(prw_tickets::remove_instruction),
+            change(|state_dir, asked| Instructions { state_dir }.remove(asked)),
         )
         .route(
             "/api/tickets/instructions/mine",
-            change(prw_tickets::choose_mine),
+            change(|state_dir, asked| Instructions { state_dir }.choose_mine(asked)),
         )
         .route("/api/tickets/draft", get(draft))
 }
@@ -43,7 +44,13 @@ fn change(how: Change) -> axum::routing::MethodRouter<App> {
 
 async fn list(app: State<App>) -> Response {
     work(app, |shared| {
-        (200, prw_tickets::instructions(&shared.state_dir))
+        (
+            200,
+            Instructions {
+                state_dir: &shared.state_dir,
+            }
+            .listed(),
+        )
     })
     .await
 }
@@ -52,7 +59,10 @@ async fn list(app: State<App>) -> Response {
 async fn apply(app: State<App>, request: Value, change: Change) -> Response {
     work(app, move |shared| {
         let result = change(&shared.state_dir, &request);
-        let mut said = prw_tickets::instructions(&shared.state_dir);
+        let mut said = Instructions {
+            state_dir: &shared.state_dir,
+        }
+        .listed();
         said["ok"] = json!(result.is_ok());
         if let Err(message) = &result {
             said["message"] = json!(message.to_string());
@@ -66,7 +76,11 @@ async fn apply(app: State<App>, request: Value, change: Change) -> Response {
 async fn draft(app: State<App>, Query(ask): Query<HashMap<String, String>>) -> Response {
     work(app, move |shared| {
         let text = |name: &str| ask.get(name).cloned().unwrap_or_default();
-        prw_tickets::draft(&shared.state_dir, &text("key"), &text("name"))
+        Drafts {
+            state_dir: &shared.state_dir,
+            key: &text("key"),
+        }
+        .read(&text("name"))
     })
     .await
 }

@@ -19,7 +19,7 @@ fn world() -> (Connection, StateDir) {
 #[test]
 fn a_tell_that_fails_leaves_the_key_untold_for_the_next_check() {
     let (mut conn, dir) = world();
-    let (ask, _) = asks::ask(
+    let (ask, _) = Asks::ask(
         &mut conn,
         ("API-1", "API-1"),
         ("Add the line", "It is missing"),
@@ -28,7 +28,7 @@ fn a_tell_that_fails_leaves_the_key_untold_for_the_next_check() {
     )
     .unwrap();
     let id = ask["id"].as_str().unwrap();
-    let created = asks::edit(&mut conn, id, &[], |one| {
+    let created = Asks::edit(&mut conn, id, &[], |one| {
         one["state"] = json!("created");
         one["created"] = json!("API-2");
     })
@@ -37,7 +37,7 @@ fn a_tell_that_fails_leaves_the_key_untold_for_the_next_check() {
     Told::of(&dir, &mut conn).tell(&created);
 
     assert_eq!(
-        asks::get(&conn, id).unwrap()["told"],
+        Asks::get(&conn, id).unwrap()["told"],
         false,
         "no host answered, so the next check tries again"
     );

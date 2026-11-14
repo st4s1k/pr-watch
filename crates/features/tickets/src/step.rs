@@ -3,10 +3,13 @@ use prw_core::states;
 
 use crate::event::StepEvent;
 use crate::flow::TABLE;
+use crate::storyline::StoryLine;
 use crate::ticket::Ticket;
+use crate::{question, told};
+use prw_core::check::Place;
 use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Link, State};
-use prw_core::table::{Owner, Rule, StateDef, TableDef, Who};
+use prw_core::table::{Owner, Registry, Rule, StateDef, TableDef, Who};
 
 states!(Step {
     Read,
@@ -229,6 +232,14 @@ pub fn table() -> TableDef {
             &[def(Step::Finishing).id, def(Step::Done).id],
             DELIVERED_FACTS,
         )
+}
+
+/// The step and question tables, and the step the check runs before the rest.
+pub fn register(registry: &mut Registry) {
+    registry.add(table());
+    registry.add(question::table());
+    registry.add_step(Place::Before, StoryLine::write);
+    registry.add_step(Place::After, told::sweep);
 }
 
 #[cfg(test)]

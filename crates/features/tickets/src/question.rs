@@ -1,10 +1,14 @@
 //! The question a session asks you on a ticket: asked, then answered by you, or taken back by the session.
+use crate::Error;
 use prw_core::door::{self, Machine};
 use prw_core::events;
 use prw_core::state::{link, table_of, Event, Link, State};
 use prw_core::states;
 use prw_core::store::Connection;
-use prw_core::table::{Owner, StateDef, TableDef, Who};
+use prw_core::table::{Owner, Registry, StateDef, TableDef, Who};
+use prw_core::{clock, keep};
+use prw_pr::engine::QUESTIONS;
+use serde_json::{json, Value};
 
 states!(Question { Asked, Answered });
 
@@ -69,6 +73,11 @@ impl State for Question {
 }
 
 impl Question {
+    /// The note holding the text of the question a ticket's session has open.
+    pub(crate) const ASKED: &'static str = "ticket-ask";
+    /// The session's reply to your answer, kept while the question it opened again is open.
+    pub(crate) const REPLY: &'static str = "ticket-reply";
+
     /// The question of the ticket `key`, as the door keeps it.
     pub fn of(conn: &Connection, key: &str) -> Machine<Question> {
         Machine::of(key, door::read(conn, Self::TABLE, key).ok().flatten())
@@ -93,8 +102,99 @@ impl Question {
 
     /// The session's reply to your answer, while the question it opened again is open.
     pub fn replied(conn: &Connection, key: &str) -> Option<String> {
-        crate::words::asked(conn, key)?;
-        crate::words::note(conn, crate::words::REPLY, key)
+        Self::asked(conn, key)?;
+        keep::note_get(conn, Self::REPLY, key).ok().flatten()
+    }
+
+    /// The question a ticket's session has open, if one is.
+    pub fn asked(conn: &Connection, key: &str) -> Option<String> {
+        let open = Self::of(conn, key).state() == Some(Question::Asked);
+        open.then(|| keep::note_get(conn, Self::ASKED, key).ok().flatten())
+            .flatten()
+    }
+
+    /// Your answer arrived: the question is answered, as you.
+    pub fn answered(
+        reg: &Registry,
+        conn: &mut Connection,
+        key: &str,
+        now: i64,
+    ) -> Result<(), Error> {
+        Self::advance(reg, conn, key, (QuestionEvent::Answer, Who::You), now)?;
+        keep::note_del(conn, Self::REPLY, key)?;
+        crate::answer::Answer::clear_unsent(conn, key)
+    }
+
+    /// One move of the ticket's question through the door.
+    pub fn advance(
+        reg: &Registry,
+        conn: &mut Connection,
+        key: &str,
+        (event, who): (QuestionEvent, Who),
+        now: i64,
+    ) -> Result<(), Error> {
+        Self::of(conn, key)
+            .advance(event, who)
+            .why("its session asks")
+            .send(conn, reg, now)
+            .map(|_| ())
+            .map_err(Error::from)
+    }
+
+    /// The questions for someone else of `key`, each {id, for, blocks, parts, pr, asked, decided}.
+    pub fn all(conn: &Connection, key: &str) -> Vec<Value> {
+        keep::note_get(conn, QUESTIONS, key)
+            .ok()
+            .flatten()
+            .and_then(|text| serde_json::from_str::<Vec<Value>>(&text).ok())
+            .unwrap_or_default()
+    }
+
+    /// Keep the questions of `key` as given.
+    pub fn keep_all(conn: &mut Connection, key: &str, all: &[Value]) -> Result<(), Error> {
+        keep::note_put(
+            conn,
+            QUESTIONS,
+            key,
+            &Value::Array(all.to_vec()).to_string(),
+        )
+        .map_err(Error::from)
+    }
+
+    /// What a question stops, as the person wrote it: "" for nothing ("none", "nothing" or no words).
+    pub(crate) fn blocks_text(blocks: &str) -> &str {
+        let text = blocks.trim();
+        if matches!(text.to_lowercase().as_str(), "" | "none" | "nothing") {
+            ""
+        } else {
+            text
+        }
+    }
+
+    /// What the kept question `one` stops: "" when it stops nothing and is built as the ticket says.
+    pub(crate) fn blocks_of(one: &Value) -> &str {
+        Self::blocks_text(one["blocks"].as_str().unwrap_or(""))
+    }
+
+    /// Keep a question for `role` on `key`, its id returned. `pr`: the PR it is about; `decision`: the decision of
+    /// the story a private review found the architecture against (its answer settles that one).
+    pub(crate) fn add(
+        conn: &mut Connection,
+        key: &str,
+        (role, blocks, parts): (&str, &str, &Value),
+        (pr, decision): (Option<&str>, Option<&str>),
+        now: i64,
+    ) -> Result<String, Error> {
+        let mut all = Self::all(conn, key);
+        let id = format!("q{}", all.len() + 1);
+        let mut one = json!({"id": id, "for": role, "blocks": Self::blocks_text(blocks), "parts": parts, "pr": pr,
+            "asked": clock::stamp(now), "decided": null});
+        if let Some(decision) = decision {
+            one["decision"] = json!(decision);
+        }
+        all.push(one);
+        Self::keep_all(conn, key, &all)?;
+        Ok(id)
     }
 }
 

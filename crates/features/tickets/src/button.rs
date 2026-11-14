@@ -19,70 +19,88 @@ use crate::read;
 use crate::ticket::Ticket;
 use crate::who::OnTicket;
 
-/// The row's button of this `label`: it presses `start`.
-pub(crate) fn labeled(label: &str) -> Value {
-    json!({"label": label, "act": "start", "primary": false})
+/// The row's button of the ticket `key`.
+pub struct Button<'a> {
+    pub conn: &'a Connection,
+    pub key: &'a str,
 }
 
-/// True when no plan, build or session of yours (Start in my session) has ever worked on `key`: a review of a
-/// teammate's PR that names it is no work on the ticket.
-pub fn no_session(conn: &Connection, key: &str) -> bool {
-    record::all(conn).is_ok_and(|all| {
-        all.iter()
-            .all(|one| one.key != key || !matches!(one.kind, Kind::Plan | Kind::Build | Kind::Mine))
-    })
-}
-
-/// True when nothing is on `key`: no PR of yours in any state, no session of PR Watch's, no teammate's PR and no branch
-/// on origin (as the check last saw them).
-pub fn nobody(conn: &Connection, key: &str, has_pr: bool) -> bool {
-    !has_pr && no_session(conn, key) && OnTicket { conn, key }.line().is_none()
-}
-
-/// True when the app treats `key` as stopped: you stopped it, or its session ended with no Stop of yours. The row draws
-/// Resume for it, and its map does not run.
-pub fn stopped(state_dir: &StateDir, conn: &Connection, key: &str) -> bool {
-    Ticket::of(conn, key)
-        .step_word()
-        .is_some_and(|step| step == "stopped")
-        || Ended { state_dir }.of(conn, key).is_some()
-}
-
-/// Give back: it presses `unclaim`; the hover says what follows. None on a ticket whose PRs all ended: it stays Not
-/// yours until Jira shows Done.
-fn give_back(found: &Yours) -> Value {
-    let hover = match found {
-        Yours::Open(_) => "PR Watch rebases and watches its PR again. No plan starts.",
-        Yours::Nothing => "PR Watch plans it again.",
-        Yours::Ended => return Value::Null,
-    };
-    json!({"label": "Give back", "act": "unclaim", "primary": false, "title": hover})
-}
-
-/// The row's button, `null` for none. `step` is its kept step's state, `prs` the PRs of yours that name it, in any
-/// state, `head` that it is a story with subtasks (`storystart` gives it Start), `nested` that it is a subtask whose story
-/// is on the tab (it has no Start of its own, only Resume).
-pub fn of(
-    state_dir: &StateDir,
-    conn: &Connection,
-    row: &Value,
-    step: Option<&str>,
-    (prs, head, nested): (&[Pr], bool, bool),
-) -> Value {
-    if row["mine"] != true || read::done(row) {
-        return Value::Null;
+impl Button<'_> {
+    /// The row's button of this `label`: it presses `start`.
+    pub(crate) fn labeled(label: &str) -> Value {
+        json!({"label": label, "act": "start", "primary": false})
     }
-    let key = row["key"].as_str().unwrap_or("");
-    if claimed::kept(conn, key).is_some() && claims::own_task(conn, key).is_none() {
-        return give_back(&Yours::of(conn, key, prs));
+
+    /// True when no plan, build or session of yours (Start in my session) has ever worked on `key`: a review of a
+    /// teammate's PR that names it is no work on the ticket.
+    pub fn no_session(&self) -> bool {
+        let key = self.key;
+        record::all(self.conn).is_ok_and(|all| {
+            all.iter().all(|one| {
+                one.key != key || !matches!(one.kind, Kind::Plan | Kind::Build | Kind::Mine)
+            })
+        })
     }
-    if head {
-        return Value::Null;
+
+    /// True when nothing is on `key`: no PR of yours in any state, no session of PR Watch's, no teammate's PR and no branch
+    /// on origin (as the check last saw them).
+    pub fn nobody(&self, has_pr: bool) -> bool {
+        !has_pr
+            && self.no_session()
+            && OnTicket {
+                conn: self.conn,
+                key: self.key,
+            }
+            .line()
+            .is_none()
     }
-    let startable = row["category"] == read::TODO || row["category"] == read::PROGRESS;
-    match step {
-        Some(_) if stopped(state_dir, conn, key) => labeled("Resume"),
-        None if startable && !nested && nobody(conn, key, !prs.is_empty()) => labeled("Start"),
-        _ => Value::Null,
+
+    /// True when the app treats `key` as stopped: you stopped it, or its session ended with no Stop of yours. The row draws
+    /// Resume for it, and its map does not run.
+    pub fn stopped(&self, state_dir: &StateDir) -> bool {
+        let Self { conn, key } = *self;
+        Ticket::of(conn, key)
+            .step_word()
+            .is_some_and(|step| step == "stopped")
+            || Ended { state_dir }.of(conn, key).is_some()
+    }
+
+    /// Give back: it presses `unclaim`; the hover says what follows. None on a ticket whose PRs all ended: it stays Not
+    /// yours until Jira shows Done.
+    fn give_back(found: &Yours) -> Value {
+        let hover = match found {
+            Yours::Open(_) => "PR Watch rebases and watches its PR again. No plan starts.",
+            Yours::Nothing => "PR Watch plans it again.",
+            Yours::Ended => return Value::Null,
+        };
+        json!({"label": "Give back", "act": "unclaim", "primary": false, "title": hover})
+    }
+
+    /// The row's button, `null` for none. `step` is its kept step's state, `prs` the PRs of yours that name it, in any
+    /// state, `head` that it is a story with subtasks (`storystart` gives it Start), `nested` that it is a subtask whose story
+    /// is on the tab (it has no Start of its own, only Resume).
+    pub fn of(
+        &self,
+        state_dir: &StateDir,
+        row: &Value,
+        step: Option<&str>,
+        (prs, head, nested): (&[Pr], bool, bool),
+    ) -> Value {
+        let Self { conn, key } = *self;
+        if row["mine"] != true || read::done(row) {
+            return Value::Null;
+        }
+        if claimed::kept(conn, key).is_some() && claims::own_task(conn, key).is_none() {
+            return Self::give_back(&Yours::of(conn, key, prs));
+        }
+        if head {
+            return Value::Null;
+        }
+        let startable = row["category"] == read::TODO || row["category"] == read::PROGRESS;
+        match step {
+            Some(_) if self.stopped(state_dir) => Self::labeled("Resume"),
+            None if startable && !nested && self.nobody(!prs.is_empty()) => Self::labeled("Start"),
+            _ => Value::Null,
+        }
     }
 }

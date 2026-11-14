@@ -12,10 +12,11 @@ use serde_json::{json, Value};
 
 use crate::auto::ordinal;
 use crate::autofix::AutoFix;
+use crate::button::Button;
 use crate::order::{Needs, Steps, ENDED};
 use crate::ticket::Ticket;
 use crate::work::Work;
-use crate::{button, event, firstpr, prs, read};
+use crate::{event, firstpr, prs, read};
 
 /// The steps a session works in: Stop ends them.
 const RUNNING: [&str; 4] = ["read", "plan", "build", "test"];
@@ -178,11 +179,11 @@ impl StoryStart<'_> {
             row_of(rows, key).is_some_and(|row| {
                 row["category"] == read::TODO || row["category"] == read::PROGRESS
             }) && step_of(steps, key).is_none()
-                && button::nobody(conn, key, prs::has_any(conn, key))
+                && Button { conn, key }.nobody(prs::has_any(conn, key))
         };
         let story_open = row_of(rows, story).is_some_and(|row| !read::done(row));
         if story_open && first.is_some_and(startable) {
-            head["button"] = button::labeled("Start");
+            head["button"] = Button::labeled("Start");
         }
     }
 }

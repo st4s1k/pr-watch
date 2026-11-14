@@ -153,13 +153,17 @@ async fn map(State(app): State<App>, Query(ask): Ask, which: Which) -> Response 
         // a story's map lists its subtasks; any other ticket's is its own steps
         if let Some(story) = ask
             .get("ticket")
-            .and_then(|ticket| prw_tickets::story_map(&conn, ticket))
+            .and_then(|ticket| (prw_tickets::StoryMap { story: ticket }).of(&conn))
         {
             return Ok(Some(story));
         }
         // a ticket the app treats as stopped (its row draws Resume) does not run on its map either
-        let stopped =
-            matches!(which, Which::Ticket) && prw_tickets::stopped(&shared.state_dir, &conn, &key);
+        let stopped = matches!(which, Which::Ticket)
+            && prw_tickets::Button {
+                conn: &conn,
+                key: &key,
+            }
+            .stopped(&shared.state_dir);
         prw_cards::map(&conn, &shared.registry, &key, &which, stopped).map_err(Read::from)
     });
     answered_map(read)

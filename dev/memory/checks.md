@@ -68,3 +68,5 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | A command that times out into the background is stopped at once with TaskStop. | dev/memory/checks.md | A command of mine timed out into the background and was left running: the 03:49 prw-dev help ran 8 h at 2 GB and filled the Mac's memory. |
 | A dig opens no window and starts no browser or app. | dev/agents/dig.md | A dig opened app windows with a WebKit probe and headless Chrome, and the maintainer saw PR Watch windows flash. |
 | No AI trailer on commits. | memory/git-and-github.md | A commit to main carried a Claude co-author line. It stays on main. |
+| A quiz answer "I don't understand" or "elaborate" gets a plain explanation and the same question again, never a pick of mine. | memory/talking-to-the-maintainer.md | 2026-11-14 02:05 [source-switch-stays-2] got "i dont understand"; I added the line to the item alone and never explained. |
+| run /settle at once when the last answer raises nothing more | dev/memory/settle-reminder.md | after the maintainer's last answer closed the topic, I waited instead of running /settle at once |

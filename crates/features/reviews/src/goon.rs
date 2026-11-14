@@ -12,7 +12,8 @@ use prw_sessions::record::{self, Record};
 
 use crate::pass::ReviewPass;
 use crate::passsteps::PRIVATE;
-use crate::{runs, short};
+use crate::runs::Runs;
+use crate::short::Kind;
 
 /// The note of the messages (key: the PR): `<when the session began>:<count>:<when the last was sent>`.
 const NOTE: &str = "reviewgoon";
@@ -42,14 +43,14 @@ impl<'a, 'c> Goon<'a, 'c> {
     /// What is open for the running pass of `key`, empty when it is owed no message.
     fn items(&self, key: &str, session: &Record) -> String {
         let ctx = &*self.ctx;
-        if short::of(ctx.conn, key).is_some()
+        if Kind::of(ctx.conn, key).is_some()
             || ReviewPass::of(key).end_waiting(ctx).is_some()
             || !session.line.waits.is_empty()
             || session.event == "approval"
         {
             return String::new();
         }
-        let step = runs::moves(ctx.conn, key)
+        let step = Runs::moves(ctx.conn, key)
             .ok()
             .and_then(|moves| moves.last().map(|(step, _)| *step));
         let Some(step) = step else {

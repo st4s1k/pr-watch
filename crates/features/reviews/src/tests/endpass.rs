@@ -1,18 +1,18 @@
-use super::framed;
+use super::EndPass;
 
 #[test]
 fn the_triage_note_starts_with_the_line_pr_watch_builds_and_the_sessions_file_goes_under_it() {
     let head = "abc1234def5678";
     assert_eq!(
-        framed(head, false, "Fixed in `def5678`.\n"),
+        EndPass::framed(head, false, "Fixed in `def5678`.\n"),
         "**Triage: head `abc1234`.** Nothing outstanding.\n\nFixed in `def5678`."
     );
     assert_eq!(
-        framed(head, false, ""),
+        EndPass::framed(head, false, ""),
         "**Triage: head `abc1234`.** Nothing outstanding."
     );
     assert_eq!(
-        framed(head, true, "Fix the guard."),
+        EndPass::framed(head, true, "Fix the guard."),
         "**Triage: head `abc1234`.**\n\nFix the guard."
     );
 }
@@ -20,7 +20,7 @@ fn the_triage_note_starts_with_the_line_pr_watch_builds_and_the_sessions_file_go
 #[test]
 fn the_built_first_line_passes_the_writing_check() {
     for open in [true, false] {
-        let note = framed("abc1234def", open, "");
+        let note = EndPass::framed("abc1234def", open, "");
         let (lines, _) = prw_writing::report("note", &note);
         assert!(
             !lines.iter().any(|l| l.contains("unslop 13")),

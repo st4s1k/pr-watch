@@ -3,7 +3,7 @@
 // never "stopping" or "stopped". One that does not run stays as it is, and one you stopped after its item stays stopped.
 use super::holds::{held, old_names, read, set_hold, Kind, OFF_WHY, WATCHDOG_KEY};
 use super::builder::{builders_of, of_tmux};
-use super::runners::{key_of, running, start_named, start_runner, start_watchdog, ERRORS, HEALTH, MARK, RESTART, TESTS, WATCHDOG};
+use super::runners::{key_of, retried, running, start_named, start_runner, start_watchdog, ERRORS, HEALTH, MARK, RESTART, TESTS, WATCHDOG};
 use super::start::STOPPED;
 use super::{lines, World};
 use crate::bundle::{program_of, run_line};
@@ -69,7 +69,7 @@ pub(crate) fn ask_restart(w: &World, names: &[&str]) {
     if w.tmux.has(RESTART) {
         w.tmux.kill(RESTART);
     }
-    w.tmux.start(RESTART, &format!("LANE= {} restart-wait", run_line(&w.tools)));
+    w.tmux.start(RESTART, &retried(&format!("LANE= {} restart-wait", run_line(&w.tools)))); // the new build may be half written
 }
 
 /// The tmux sessions of these runners
